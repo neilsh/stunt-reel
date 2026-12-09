@@ -81,6 +81,12 @@ _Source: [the paired render draws the capture's cel](../../work/2026-12/1548_int
 
 _Source: [what picks the OP_ANIMATE frame](../../work/2026-11/222_op-animate/journal.md#2026-11-11-what-picks-the-op_animate-frame)._
 
+**The game explosion cels' colours.**
+In `BOMB.ALL`'s cels `0x1F01`-`0x1F09` (raw, 64×50), palette entries `216` (240,136,0), `217` (252,184,0), `218` (252,228,0) and `219` (252,244,236) are 60-69% of each cel's opaque pixels; the white `219` is 22-28% of the early cels and 4% of `0x1F09`.
+The rest are greys (14-29%, more on the early cels), a tan range (entries 74-91, up to 25% in the last two) and a pale blue (entries 236/237, up to 6%, in `0x1F01`).
+The open-model path tints its stand-in cels along `216`-`219`, dark to bright (`FIRE_RAMP` in `open_model_cels.rs`), so the fireball reads yellow-white; it adds no grey or tan (`[Bounded Observation]`: one film's archive, a visual match, not pixel parity).
+_Source: [per-cel counts and method on #2029](https://github.com/neilsh/stunt-reel/issues/2029#issuecomment-7524687122); no journal._
+
 **Where an explosion slot stands.**
 `[Bounded Observation]`, two films, from the `.FLM` slots alone.
 In `INTRO`, slot 10 draws shape `0x7F04` moving +x at about 0.06 m a tick until tick 2691, and from 2692 to 2723 draws the explosion `0x0106`, standing still a step further on; slot 16 (`0x0107`, 2710 to 2743) stands at the same point, so what blows up is the slot's own earlier shape, which no slot draws once the explosion starts.

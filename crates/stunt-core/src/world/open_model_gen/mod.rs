@@ -1,29 +1,38 @@
 //! Clean-room procedural open-model meshes by generator name (issue #1863), authored in a unit box; no game geometry.
 
+mod animal;
+mod dock;
+mod infrastructure;
+mod landmark;
+mod letters;
+mod lowpoly_tree;
+mod marker;
 mod nature;
+mod scenery;
+mod scenery_ground;
+mod scenery_ship;
+mod signs;
+mod stadium;
+mod stonehenge;
 
 use super::open_model::{MeshPart, OpenModelMesh, crease_normals};
 use super::open_model_plane::PROPELLER_OPERAND;
 use super::open_model_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
-use nature::hexahedron;
+pub use animal::{ANIMAL_COLOURS, ANIMAL_KINDS};
+pub use letters::LETTER_NAMES;
+pub(super) use nature::hexahedron;
 
-/// Generator names [`generator_mesh`] knows, besides the `vehicle:<kind>:<colour>` family (`VEHICLE_KINDS`, `VEHICLE_COLOURS`).
+/// Generator names [`generator_mesh`] knows, besides the `vehicle:<kind>:<colour>`, `animal:<kind>:<colour>` and `person:<pose>:<colour>` families and [`LETTER_NAMES`] (`VEHICLE_KINDS`, `VEHICLE_COLOURS`, `PERSON_POSES`, `PERSON_COLOURS`).
 pub const GENERATORS: &[&str] = &[
     "balloon",
     "paraglider",
     "boat",
     "bird",
-    "letter:A",
-    "letter:D",
-    "letter:I",
-    "letter:L",
-    "letter:N",
-    "letter:S",
-    "letter:T",
-    "letter:U",
     "camera_rig",
     "egg",
     "fried_egg",
+    "plate",
+    "sphere",
     "post",
     "helicopter",
     "helicopter:tandem",
@@ -57,6 +66,153 @@ pub const GENERATORS: &[&str] = &[
     "tower:water",
     "tower:bridge",
     "billboard",
+    "landmark:pyramid",
+    "landmark:pyramid:stepped",
+    "landmark:arch",
+    "landmark:arch:curve",
+    "landmark:skyscraper",
+    "landmark:skyscraper:spire",
+    "landmark:skyscraper:twin",
+    "landmark:tower:clock",
+    "landmark:tower:round",
+    "landmark:tower:mound",
+    "landmark:tower:dome",
+    "landmark:observatory",
+    "landmark:hall:dome",
+    "landmark:hall:columns",
+    "landmark:hall:tower",
+    "landmark:hall:pool",
+    "landmark:temple",
+    "landmark:pagoda",
+    "landmark:stadium",
+    "landmark:ring:5",
+    "landmark:drum",
+    "landmark:fountain",
+    "landmark:butte",
+    "landmark:stones",
+    "landmark:head",
+    "landmark:statue",
+    "landmark:figure:dog",
+    "landmark:figure:sphinx",
+    "landmark:cafe",
+    "landmark:platform:oil",
+    "landmark:shells",
+    "landmark:ruin:0",
+    "landmark:ruin:1",
+    "landmark:ruin:2",
+    "landmark:ruin:3",
+    "landmark:ruin:4",
+    "landmark:ruin:5",
+    "landmark:ruin:6",
+    "stadium:hall",
+    "stadium:hall:plain",
+    "stadium:bowl:blue:brown",
+    "stadium:bowl:blue:green",
+    "stadium:bowl:blue:green:rim",
+    "stadium:bowl:brown:pitch",
+    "stadium:seats",
+    "stadium:stand",
+    "stadium:field",
+    "stonehenge:trilithon",
+    "stonehenge:row",
+    "scenery:tower:suspension",
+    "scenery:canopy:octagon",
+    "scenery:canopy:square",
+    "scenery:plaza:figures",
+    "scenery:plant:flat:0",
+    "scenery:plant:flat:1",
+    "scenery:plant:basin",
+    "scenery:statue:plinth",
+    "scenery:statue:gold",
+    "scenery:blocks:scattered",
+    "scenery:fountain:tiers",
+    "scenery:complex:0",
+    "scenery:complex:1",
+    "scenery:complex:2",
+    "scenery:complex:3",
+    "scenery:yard:lines",
+    "scenery:pad:cables",
+    "scenery:rail:yard",
+    "scenery:rail:outline",
+    "scenery:lawn:triangle",
+    "scenery:wall:stepped",
+    "scenery:strip:maroon",
+    "ship:bow:0",
+    "ship:stern:0",
+    "ship:deck:narrow",
+    "ship:deck:taper",
+    "ship:bow:thin",
+    "ship:stern:thin",
+    "ship:bow:1",
+    "ship:deck:flare",
+    "ship:deck:wide",
+    "ship:deck:end",
+    "ship:island:0",
+    "ship:island:wedge",
+    "ship:island:tall",
+    "ship:island:block",
+    "ship:hull:boat",
+    "ship:bow:thin:z",
+    "ship:deck:end:t",
+    "ship:deck:taper:z",
+    "ship:island:block:t",
+    "ship:island:tall:t",
+    "ship:island:wedge:t",
+    "ship:stern:thin:z",
+    "ship:deck:narrow:z",
+    "ship:hull:boat:z",
+    "ship:island:0:z",
+    "ship:stern:0:z",
+    "scenery:wedge:slate",
+    "scenery:camo:sand",
+    "scenery:camo:khaki",
+    "scenery:hedge:tree:0",
+    "scenery:hedge:tree:1",
+    "scenery:hedge:line",
+    "scenery:plate:striped",
+    "scenery:spikes:0",
+    "scenery:spikes:1",
+    "scenery:spikes:2",
+    "scenery:park:pond",
+    "scenery:lot:lights",
+    "scenery:slab:slant",
+    "scenery:slab:rhomb",
+    "scenery:slab:railed",
+    "scenery:hills:crossroads",
+    "scenery:hills:crossroads:2",
+    "scenery:roads:sparse",
+    "scenery:roads:sparse:2",
+    "scenery:slab:ell",
+    "scenery:patches:scrub",
+    "scenery:roundabout",
+    "scenery:roundabout:wide",
+    "scenery:roads:diamond",
+    "scenery:roads:pair",
+    "scenery:roads:bend",
+    "scenery:roads:bend:thin",
+    "scenery:road:kink",
+    "scenery:road:diagonal",
+    "scenery:lawn:road",
+    "scenery:lawn:lake",
+    "scenery:block:brick",
+    "scenery:block:olive",
+    "scenery:strip:water:0",
+    "scenery:strip:water:1",
+    "scenery:strip:water:2",
+    "scenery:strip:water:3",
+    "scenery:strip:water:4",
+    "scenery:strip:water:5",
+    "scenery:line:water:0",
+    "scenery:line:water:1",
+    "scenery:line:water:2",
+    "scenery:lines:grid",
+    "scenery:lines:grid:2",
+    "scenery:rail:bands",
+    "scenery:rocks:0",
+    "scenery:rocks:1",
+    "scenery:rocks:2",
+    "scenery:rocks:3",
+    "scenery:rocks:4",
     "flat:road",
     "flat:highway",
     "flat:road:diag",
@@ -67,16 +223,28 @@ pub const GENERATORS: &[&str] = &[
     "flat:coast",
     "flat:lake",
     "flat:fields",
+    "flat:farm",
     "flat:patch:olive",
     "flat:patch:grass",
     "flat:triangle:grey",
     "flat:triangle:olive",
     "flat:triangle:grass",
     "tree:round",
+    "tree:lowpoly:broadleaf",
+    "tree:lowpoly:round",
+    "tree:lowpoly:oak",
+    "tree:lowpoly:birch",
+    "tree:lowpoly:willow",
+    "tree:lowpoly:pine",
+    "tree:lowpoly:poplar:mid",
+    "strip:palms",
     "tree:row",
     "tree:row:diag",
     "tree:row:diag2",
     "bush:clump",
+    "rock:grey",
+    "cactus:green",
+    "tent:camo",
     "fence:rail",
     "wall:brick",
     "wall:stone",
@@ -93,6 +261,7 @@ pub const GENERATORS: &[&str] = &[
     "bridge:cable",
     "bridge:cable:fall",
     "bridge:hangers",
+    "bridge:hangers:up",
     "bridge:truss",
     "bridge:piers",
     "bridge:pier",
@@ -104,6 +273,10 @@ pub const GENERATORS: &[&str] = &[
     "hill:corner:sand",
     "hill:corner:olive",
     "hill:notch:sand",
+    "crater",
+    "crater:edge",
+    "crater:pool",
+    "crater:dam",
     "flat:fill:grey",
     "flat:fill:sand",
     "flat:fill:lawn",
@@ -111,8 +284,71 @@ pub const GENERATORS: &[&str] = &[
     "flat:fill:water",
     "flat:fill:olive",
     "flat:fill:dark",
+    "tile:towel:red",
+    "tile:towel:sand",
+    "tile:green",
+    "tile:fairway",
+    "tile:path:diag",
+    "mound:fairway",
+    "hedge:maze",
+    "blocks:stone",
+    "cloud:bank",
     "fence:edge",
     "bridge:arch:half",
+    "ferris_wheel",
+    "windmill",
+    "bridge:draw",
+    "blank",
+    "sign",
+    "marker:bullseye",
+    "marker:target",
+    "marker:hand:point",
+    "marker:hand:point-left",
+    "marker:hand:thumb",
+    "marker:totem",
+    "marker:panel",
+    "marker:race-flag:white-black",
+    "marker:race-flag:red-black",
+    "marker:race-flag:hex",
+    "marker:billboard:logo",
+    "flag:bands-h:black-red-yellow",
+    "flag:bands-h:green-yellow-red",
+    "flag:bands-h:red-white",
+    "flag:bands-h:red-white-black",
+    "flag:bands-h:yellow-blue-red",
+    "flag:bands-v:black-yellow-red",
+    "flag:bands-v:blue-white-red",
+    "flag:bands-v:blue-yellow",
+    "flag:bands-v:green-white-red",
+    "flag:bands-v:red-white",
+    "flag:bands-v:yellow-white-green",
+    "flag:canton:blue-blue-white",
+    "flag:canton:blue-red-white",
+    "flag:canton:red-blue-blue",
+    "flag:chevron:black-blue-yellow",
+    "flag:cross:blue-red",
+    "flag:cross:blue-yellow",
+    "flag:cross:red-white",
+    "flag:diamond:green-yellow-navy",
+    "flag:disc:white-blue",
+    "flag:disc:white-red",
+    "flag:ensign:navy-red-white",
+    "flag:hoist:black-blue-yellow",
+    "flag:hoist:blue-white-red",
+    "flag:hoist:red-green-black",
+    "flag:hoist:white-red",
+    "flag:plain:blue",
+    "flag:plain:green",
+    "flag:plain:navy",
+    "flag:plain:red",
+    "flag:plain:white",
+    "flag:plain:yellow",
+    "dock:basin",
+    "dock:pier",
+    "dock:harbour",
+    "dock:harbour:blocks",
+    "dock:basin:flat",
+    "dock:pier:flat",
 ];
 
 /// Gores around the balloon's envelope.
@@ -191,13 +427,6 @@ const HULL: Paint = Paint {
     base: 0,
     dim: 7,
     bright: 12,
-};
-
-/// The block letters: the shadow ramp's upper levels.
-const LETTER: Paint = Paint {
-    base: 0,
-    dim: 8,
-    bright: 13,
 };
 
 /// The fried egg's yolk: the light end of the 32-level sand ramp.
@@ -306,51 +535,14 @@ const WHITE_SIDES: usize = 16;
 /// Sides of the fried egg's yolk.
 const YOLK_SIDES: usize = 12;
 
-/// The glyph of `letter:A`, one row per string top to bottom, `#` filled.
-const LETTER_A: [&str; 7] = [
-    ".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#",
-];
-
-/// The glyph of `letter:D`.
-const LETTER_D: [&str; 7] = [
-    "####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####.",
-];
-
-/// The glyph of `letter:I`.
-const LETTER_I: [&str; 7] = [
-    "#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####",
-];
-
-/// The glyph of `letter:L`.
-const LETTER_L: [&str; 7] = [
-    "#....", "#....", "#....", "#....", "#....", "#....", "#####",
-];
-
-/// The glyph of `letter:N`.
-const LETTER_N: [&str; 7] = [
-    "#...#", "##..#", "#.#.#", "#.#.#", "#..##", "#...#", "#...#",
-];
-
-/// The glyph of `letter:S`.
-const LETTER_S: [&str; 7] = [
-    ".####", "#....", "#....", ".###.", "....#", "....#", "####.",
-];
-
-/// The glyph of `letter:T`.
-const LETTER_T: [&str; 7] = [
-    "#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#..",
-];
-
-/// The glyph of `letter:U`.
-const LETTER_U: [&str; 7] = [
-    "#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###.",
-];
-
 /// The `name` generator's mesh in a unit box, or `None` when no generator has that name.
 #[must_use]
 pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
     let mut mesh = generated_mesh(name)?;
     if name.starts_with("vehicle:")
+        || name.starts_with("tree:lowpoly:")
+        || name.starts_with("animal:")
+        || name.starts_with("person:")
         || matches!(
             name,
             "boat" | "balloon" | "paraglider" | "helicopter" | "helicopter:tandem" | "bird"
@@ -365,23 +557,25 @@ pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
 const VEHICLE_CREASE_DEG: f32 = 40.0;
 
 fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
+    if name.starts_with("letter:") {
+        return letters::mesh(name);
+    }
     match name {
+        // A shape the terrain or the ground already draws (#2028): nothing, not its box.
+        "blank" => Some(OpenModelMesh::default()),
         "balloon" => Some(balloon()),
         "paraglider" => Some(paraglider()),
         "boat" => Some(boat()),
         "bird" => Some(bird()),
-        "letter:A" => Some(letter(LETTER_A)),
-        "letter:D" => Some(letter(LETTER_D)),
-        "letter:I" => Some(letter(LETTER_I)),
-        "letter:L" => Some(letter(LETTER_L)),
-        "letter:N" => Some(letter(LETTER_N)),
-        "letter:S" => Some(letter(LETTER_S)),
-        "letter:T" => Some(letter(LETTER_T)),
-        "letter:U" => Some(letter(LETTER_U)),
         "camera_rig" => Some(camera_rig()),
         "egg" => Some(egg()),
+        "plate" => Some(plate()),
+        "sphere" => Some(lat_long_sphere(WALL_GREY)),
         "fried_egg" => Some(fried_egg()),
         "post" => Some(post()),
+        "bench:wood" => Some(bench_wood()),
+        "bin:trash" => Some(bin_trash()),
+        "trough" => Some(trough()),
         "helicopter" => Some(helicopter()),
         "helicopter:tandem" => Some(tandem_helicopter()),
         "building:flat:grey" => Some(flat_building(WALL_GREY)),
@@ -414,7 +608,24 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "tower:water" => Some(tower_water()),
         "tower:bridge" => Some(tower_bridge()),
         "billboard" => Some(billboard()),
-        _ => nature::mesh(name).or_else(|| super::open_model_vehicle::vehicle_mesh(name)),
+        "rock:grey" => Some(nature::rock()),
+        "cactus:green" => Some(nature::cactus()),
+        "tent:camo" => Some(nature::tent()),
+        _ => nature::mesh(name)
+            .or_else(|| lowpoly_tree::mesh(name))
+            .or_else(|| infrastructure::mesh(name))
+            .or_else(|| landmark::mesh(name))
+            .or_else(|| scenery::mesh(name))
+            .or_else(|| scenery_ground::mesh(name))
+            .or_else(|| scenery_ship::mesh(name))
+            .or_else(|| animal::mesh(name))
+            .or_else(|| signs::mesh(name))
+            .or_else(|| marker::mesh(name))
+            .or_else(|| dock::mesh(name))
+            .or_else(|| stadium::mesh(name))
+            .or_else(|| stonehenge::mesh(name))
+            .or_else(|| super::open_model_vehicle::vehicle_mesh(name))
+            .or_else(|| super::open_model_person::person_mesh(name)),
     }
 }
 
@@ -629,35 +840,6 @@ fn bird_ring((z, y, half_width, half_height): (f32, f32, f32, f32)) -> [[f32; 3]
     ]
 }
 
-/// The block letter `rows` as one merged box per run of filled cells, in a unit box.
-fn letter(rows: [&str; 7]) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    for (row, glyph) in rows.iter().enumerate() {
-        let mut run: Option<(usize, usize)> = None;
-        for (column, cell) in glyph.bytes().enumerate() {
-            if cell == b'#' {
-                let start = run.map_or(column, |(start, _)| start);
-                run = Some((start, column));
-            } else if let Some((start, end)) = run.take() {
-                push_letter_run(&mut mesh, start, end, row);
-            }
-        }
-        if let Some((start, end)) = run {
-            push_letter_run(&mut mesh, start, end, row);
-        }
-    }
-    mesh
-}
-
-/// Appends the run `start..=end` of glyph `row`'s filled cells as one box.
-fn push_letter_run(mesh: &mut OpenModelMesh, start: usize, end: usize, row: usize) {
-    let x0 = start as f32 / 5.0;
-    let x1 = (end as f32 + 1.0) / 5.0;
-    let top = 1.0 - row as f32 / 7.0;
-    let bottom = 1.0 - (row as f32 + 1.0) / 7.0;
-    cuboid(mesh, [x0, bottom, 0.0], [x1, top, 1.0], LETTER);
-}
-
 /// The camera rig as a tripod, head, body, lens and film reel, in a unit box.
 fn camera_rig() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
@@ -678,6 +860,18 @@ fn camera_rig() -> OpenModelMesh {
 
 /// The egg as a closed latitude-longitude sphere in a unit box, which the fit stretches into an ellipsoid.
 fn egg() -> OpenModelMesh {
+    lat_long_sphere(CREAM)
+}
+
+/// A production plate or panel: a closed slab filling the unit box, which its thin axis sets.
+fn plate() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0; 3], [1.0; 3], WALL_GREY);
+    mesh
+}
+
+/// A closed latitude-longitude sphere filling the unit box in one paint.
+fn lat_long_sphere(paint: Paint) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     let ring = |band: usize, segment: usize| -> [f32; 3] {
         let latitude =
@@ -705,12 +899,12 @@ fn egg() -> OpenModelMesh {
             let f0 = ring(below, segment);
             let f1 = ring(below, next);
             if band == 0 {
-                tri(&mut mesh, b0, f1, f0, CREAM);
+                tri(&mut mesh, b0, f1, f0, paint);
             } else if below == EGG_BANDS {
-                tri(&mut mesh, b0, b1, f0, CREAM);
+                tri(&mut mesh, b0, b1, f0, paint);
             } else {
-                tri(&mut mesh, b0, b1, f1, CREAM);
-                tri(&mut mesh, b0, f1, f0, CREAM);
+                tri(&mut mesh, b0, b1, f1, paint);
+                tri(&mut mesh, b0, f1, f0, paint);
             }
         }
     }
@@ -1318,15 +1512,91 @@ pub(super) fn cuboid(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], pai
     }
 }
 
+/// A park bench: a seat, a backrest and two end frames, all in one wood tone (#2090).
+fn bench_wood() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.42, 0.0], [1.0, 0.52, 0.45], WALL_TAN);
+    cuboid(&mut mesh, [0.0, 0.52, 0.0], [1.0, 0.95, 0.1], WALL_TAN);
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [0.08, 0.42, 0.45], ROOF_DARK);
+    cuboid(&mut mesh, [0.92, 0.0, 0.0], [1.0, 0.42, 0.45], ROOF_DARK);
+    mesh
+}
+
+/// A dark wheelie bin: a tall body with a slightly wider lid (#2090).
+fn bin_trash() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.1, 0.0, 0.1], [0.9, 0.9, 0.9], ROOF_DARK);
+    cuboid(&mut mesh, [0.05, 0.9, 0.05], [0.95, 1.0, 0.95], WALL_GREY);
+    mesh
+}
+
+/// An open trough: a floor and four low walls around it (#2090).
+fn trough() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.2, 1.0], WALL_GREY);
+    cuboid(&mut mesh, [0.0, 0.2, 0.0], [1.0, 0.5, 0.1], WALL_GREY);
+    cuboid(&mut mesh, [0.0, 0.2, 0.9], [1.0, 0.5, 1.0], WALL_GREY);
+    cuboid(&mut mesh, [0.0, 0.2, 0.1], [0.1, 0.5, 0.9], WALL_GREY);
+    cuboid(&mut mesh, [0.9, 0.2, 0.1], [1.0, 0.5, 0.9], WALL_GREY);
+    mesh
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
     #[test]
+    fn the_sphere_and_plate_fill_the_unit_box() {
+        for name in ["sphere", "plate"] {
+            let mesh = generator_mesh(name).expect("a known generator");
+            let corners = || mesh.triangles.iter().flat_map(|(c, _)| c.iter());
+            for axis in 0..3 {
+                let low = corners().map(|c| c[axis]).fold(f32::MAX, f32::min);
+                let high = corners().map(|c| c[axis]).fold(f32::MIN, f32::max);
+                assert!(
+                    low.abs() < 1e-5 && (high - 1.0).abs() < 1e-5,
+                    "{name} axis {axis}"
+                );
+            }
+        }
+        let sphere = generator_mesh("sphere").expect("sphere");
+        let (corners, _) = &sphere.triangles[1];
+        let distance = corners[0]
+            .iter()
+            .map(|v| (v - 0.5) * (v - 0.5))
+            .sum::<f32>()
+            .sqrt();
+        assert!((distance - 0.5).abs() < 1e-5);
+    }
+
+    #[test]
+    fn the_egg_mesh_is_unchanged() {
+        // Pinned from egg() before lat_long_sphere was factored out.
+        let egg = egg();
+        assert_eq!(egg.triangles.len(), 80);
+        let (corners, paint) = &egg.triangles[0];
+        assert_eq!(*paint, 62, "the cream palette index");
+        let expected = [
+            [0.5, 1.0, 0.5],
+            [0.676_776_65, 0.933_012_7, 0.676_776_65],
+            [0.75, 0.933_012_7, 0.5],
+        ];
+        for (corner, want) in corners.iter().zip(expected) {
+            for (value, want) in corner.iter().zip(want) {
+                assert!((value - want).abs() < 1e-6);
+            }
+        }
+    }
+
+    #[test]
     fn every_generator_gives_a_mesh_in_the_unit_box() {
-        for &name in GENERATORS {
+        for &name in GENERATORS.iter().chain(LETTER_NAMES) {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
-            let least = if nature::FLAT.contains(&name) { 1 } else { 12 };
+            let least = match name {
+                "blank" => 0,
+                _ if nature::FLAT.contains(&name) || dock::FLAT.contains(&name) => 1,
+                _ => 12,
+            };
             assert!(
                 mesh.triangles.len() >= least,
                 "{name} has at least {least} triangles: a ground piece one, a solid one a box's 12"
@@ -1364,11 +1634,6 @@ mod tests {
     #[test]
     fn an_unknown_generator_has_no_mesh() {
         assert!(generator_mesh("nope").is_none());
-    }
-
-    #[test]
-    fn an_unknown_letter_has_no_mesh() {
-        assert!(generator_mesh("letter:Q").is_none());
     }
 
     #[test]
@@ -1488,8 +1753,14 @@ mod tests {
     }
 
     #[test]
+    fn blank_draws_no_triangles() {
+        let mesh = generator_mesh("blank").expect("blank is a generator");
+        assert!(mesh.triangles.is_empty());
+    }
+
+    #[test]
     fn every_generator_triangle_has_area() {
-        for &name in GENERATORS {
+        for &name in GENERATORS.iter().chain(LETTER_NAMES) {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             for (corners, _) in &mesh.triangles {
                 assert!(
@@ -1504,11 +1775,10 @@ mod tests {
     fn every_generator_is_closed() {
         use std::collections::BTreeMap;
 
-        // Ground pieces are one-sided quads on the ground, not closed.
-        for &name in GENERATORS
-            .iter()
-            .filter(|name| !nature::FLAT.contains(name))
-        {
+        // Ground pieces are one-sided quads on the ground, not closed; so is the palm strip's.
+        for &name in GENERATORS.iter().chain(LETTER_NAMES).filter(|name| {
+            !nature::FLAT.contains(name) && !dock::FLAT.contains(name) && **name != "strip:palms"
+        }) {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             let mut edges = BTreeMap::new();
             for (corners, _) in &mesh.triangles {

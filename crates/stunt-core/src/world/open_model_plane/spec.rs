@@ -497,9 +497,9 @@ pub struct Markings {
         serde(default, skip_serializing_if = "is_default_ramp")
     )]
     pub code_paint: Ramp,
-    /// Thin dark rings round the fuselage at its cowl, wing-root and tail joins.
-    #[cfg_attr(feature = "serde", serde(default, skip_serializing_if = "is_false"))]
-    pub panel_lines: bool,
+    /// Thin dark rings round the fuselage, spaced by the plane's family; none when unset.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub panel_lines: Option<PanelLines>,
     /// A panel on top of the nose from the canopy forward.
     #[cfg_attr(feature = "serde", serde(default))]
     pub anti_glare: Option<Ramp>,
@@ -514,13 +514,29 @@ fn is_default_ramp(r: &Ramp) -> bool {
     *r == Ramp::default()
 }
 
-#[cfg(feature = "serde")]
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "serde's skip_serializing_if signature"
+/// Where a plane's panel lines ring its fuselage.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(rename_all = "kebab-case")
 )]
-const fn is_false(b: &bool) -> bool {
-    !*b
+pub enum PanelLines {
+    /// Evenly spaced section joins along a stressed-skin jet.
+    Jet,
+    /// A pair at the cowl, one at the wing root and one at the tail of a piston warbird.
+    Prop,
+}
+
+impl PanelLines {
+    /// The rings' places, as shares of the fuselage's length from tail 0 to nose 1.
+    #[must_use]
+    pub const fn along(self) -> &'static [f32] {
+        match self {
+            Self::Jet => &[0.16, 0.32, 0.48, 0.64, 0.84],
+            Self::Prop => &[0.14, 0.44, 0.80, 0.88],
+        }
+    }
 }
 
 /// A painted code: one to [`Code::MAX_LEN`] of `A`-`Z`, `0`-`9` and `-`.
@@ -534,7 +550,10 @@ pub struct Code(String);
 
 impl Code {
     /// The most characters a code holds.
-    pub const MAX_LEN: usize = 6;
+    pub const MAX_LEN: usize = 8;
+    /// The made-up nationality mark every committed code starts with: the ITU allocates no
+    /// call-sign prefix beginning with Q (kept for Q codes), so no state registers aircraft under it.
+    pub const FICTIONAL_PREFIX: &str = "Q-";
 
     /// Its characters.
     #[must_use]

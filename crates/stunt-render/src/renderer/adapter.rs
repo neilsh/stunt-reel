@@ -181,6 +181,7 @@ pub(super) fn open_device(
         memory_hints: wgpu::MemoryHints::Performance,
         experimental_features: wgpu::ExperimentalFeatures::disabled(),
         trace: wgpu::Trace::Off,
+        default_queue: wgpu::QueueDescriptor::default(),
     }))
     .map_err(|error| RenderError::DeviceRequest(error.to_string()))
 }

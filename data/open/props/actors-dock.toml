@@ -1,0 +1,31 @@
+# Dock and pier actor rows split out of actors.toml, which outgrew 24 KiB.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-dock"
+
+[[prop]]
+id = 0x0326
+generator = "dock:basin"
+
+[[prop]]
+id = 0x0327
+generator = "dock:basin"
+
+[[prop]]
+id = 0x034C
+generator = "dock:pier"
+
+[[prop]]
+id = 0x0351
+generator = "dock:harbour"
+
+[[prop]]
+id = 0x0352
+generator = "dock:harbour"
+
+[[prop]]
+id = 0x0353
+generator = "dock:harbour:blocks"
+
+[[prop]]
+id = 0x03E7
+generator = "dock:pier:flat"

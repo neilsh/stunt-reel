@@ -14,7 +14,7 @@ workspace = true
 [dependencies]
 thiserror.workspace = true
 stunt-core = { path = "../stunt-core", features = ["bytemuck"] }
-wgpu = "30.0"
+wgpu = "31.0"
 bytemuck = { workspace = true, features = ["derive"] }
 glam.workspace = true
 pollster = "1.0"

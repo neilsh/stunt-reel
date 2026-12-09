@@ -25,7 +25,16 @@ Such a run refuses `--workers`, which splits the store, and `--bank-span-ticks` 
 
 A still shows what the same tick of a full render shows: the modern look reads nothing from an earlier frame, so clouds drift, smoke streams and explosions age as pure functions of the film tick ([I4]) (`scene/smoke.rs` and `scene/blast/mod.rs` in `stunt-core`, the cloud noise in `mode13h.wgsl`).
 
+## Fixed open-model stills for a PR
+
+`mise run open-model-stills` renders five fixed ticks (LOCATION 2000, CTRY 1000, INTRO 1009, INTRUD2 9700, TRAINTNL 584), each as one sheet with the film played on its own `.ALL` beside the same tick with `--force-open-models`.
+An open-model PR attaches these sheets in its project thread; merging does not wait on anyone looking at them.
+It needs `mise run public-assets -- fetch` for the kit, and `mise run cloud-assets -- fetch corpus-community-films-all` for INTRUD2.
+Sheets go to `build/scratch/open-model-stills/<film>_<tick>.png`, or to `--out-dir DIR`; `--only ctry,location` picks films, and arguments after `--` reach `stuntreel` (for example `-- --look modern`).
+The `game` panel is our render of the film's archive, not a DOSBox capture, because INTRUD2 has no capture.
+
 ## How long it takes
 
 In a cloud session on lavapipe (2026-12-08), CTRY on the stand-in island (`--flm … --open-models`, `-- --clouds`) took 6 s for three ticks in both looks, against 112 s for the whole film to video in the modern look with `--clouds`; three captured CTRY ticks in both looks with `--no-build` took 1.5 s.
 Each is one run, a smoke check rather than a measurement.
+All five open-model stills with a fresh release build took 19 s in a cloud session on lavapipe (2026-12-08), and 18 s with `--no-build`.

@@ -137,9 +137,17 @@ run = "uv run python python/scripts/worktree_init.py review"
 description = "[re] Check one .glb with no GPU: the Khronos glTF validator, then a PNG render by Blender on the CPU or F3D (mise run glb-check -- <file.glb> [--time S] [--renderer blender|f3d] [--validate-only]); needs `npm ci` in tools/glb-check and blender or f3d on PATH"
 run = "uv run python python/scripts/glb_check.py"
 
+[tasks.letter-glbs]
+description = "[re] Generate the extruded Quantico Bold letter glyphs in assets/packs/quantico-letters/ with Blender's bpy, set up in build/bpy-venv on first use (mise run letter-glbs -- [--only A,g,arrow_up] [--check])"
+run = "uv run python python/scripts/letter_glbs.py"
+
 [tasks.blender-set-zip]
 description = "[re] Zip the Blender .SET add-on in tools/blender-set to build/stunt_set.zip, ready for Blender's Install from Disk (mise run blender-set-zip)"
 run = "uv run python python/scripts/blender_set_zip.py"
+
+[tasks.bake-people]
+description = "[re] Bake the posed people (assets/packs/quaternius/posed/<id>.glb) from the Modular rigs and data/open/person_poses.toml with Blender and refresh their HASHES.tsv lines; --fit prints grid-searched pose values instead (mise run bake-people -- [--only 0x3B02,..] [--fit]); needs bpy 5.3.1 (BAKE_PYTHON, a python with the bpy wheel) or blender on PATH"
+run = "uv run python python/scripts/bake_people.py"
 
 [tasks.pr-threads]
 description = "[work] A pull request's unresolved review threads, one line each with the comment id to reply to, then its review-body findings; or reply in and resolve a thread. Uses GraphQL, or in a cloud session the proxy's REST thread routes (mise run pr-threads -- <number> [--all] | [--reply <id> --body <text>|--body-file <path>] [--resolve <id>])"
@@ -360,6 +368,12 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 depends = ["ensure"]
 description = "[re] Render one film tick once per named variant plus the game frame, and draw the labelled panels side by side (mise run scene-compare -- <FILM.FLM> <TICK> --variant NAME[:ENV=VAL[,ENV=VAL...]] [--variant ...] [--no-game] [--no-build] [--out PNG] [-- <extra stuntreel args>])"
 run = "uv run python python/scripts/scene_compare.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[tasks.open-model-stills]
+depends = ["ensure"]
+description = "[parity] Render the fixed open-model reference stills, each film's game render beside its open-model render (LOCATION 2000, CTRY 1000, INTRO 1009, INTRUD2 9700, TRAINTNL 584), for an open-model PR's project thread (mise run open-model-stills -- [--out-dir DIR] [--only FILM,..] [--no-build] [-- <extra stuntreel args>])"
+run = "uv run python python/scripts/open_model_stills.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.prop-sheet]
