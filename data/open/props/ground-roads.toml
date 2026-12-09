@@ -1,0 +1,334 @@
+# Flat roads, highways, runways and grey paving.
+# How rows are placed and what each key means: README.md beside this file.
+group = "ground-roads"
+
+[[prop]]
+id = 0x020D
+generator = "flat:road"
+
+[[prop]]
+id = 0x031C
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x041E
+generator = "flat:road"
+
+[[prop]]
+id = 0x0420
+generator = "flat:road"
+
+[[prop]]
+id = 0x0422
+generator = "flat:road:diag2"
+
+[[prop]]
+id = 0x0423
+generator = "flat:triangle:grey"
+
+[[prop]]
+id = 0x0424
+generator = "flat:triangle:grey"
+
+[[prop]]
+id = 0x042D
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x042E
+generator = "flat:road:diag2"
+
+[[prop]]
+id = 0x042F
+generator = "flat:road:diag2"
+
+[[prop]]
+id = 0x0439
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x043A
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x043B
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x043C
+generator = "flat:triangle:grey"
+
+[[prop]]
+id = 0x043D
+generator = "flat:triangle:grey"
+
+[[prop]]
+id = 0x0457
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0461
+min = [-4.0, 7.95, -16.0]
+max = [4.0, 8.05, 16.0]
+generator = "flat:road"
+
+[[prop]]
+id = 0x04C2
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x04C3
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x04D5
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x04DA
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04DB
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04DC
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04DD
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04DE
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04DF
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04E0
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04E1
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04E2
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04E3
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04E7
+generator = "flat:road:bend"
+
+[[prop]]
+id = 0x04EB
+generator = "flat:road:bend2"
+
+[[prop]]
+id = 0x04EF
+generator = "flat:road:bend"
+
+[[prop]]
+id = 0x04F3
+generator = "flat:road:bend2"
+
+[[prop]]
+id = 0x04F4
+generator = "flat:road"
+
+[[prop]]
+id = 0x04F5
+generator = "flat:road"
+
+[[prop]]
+id = 0x051B
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
+id = 0x051D
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
+id = 0x0520
+generator = "flat:highway"
+
+[[prop]]
+id = 0x0522
+generator = "flat:highway"
+
+[[prop]]
+id = 0x0528
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
+id = 0x052A
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
+id = 0x052D
+generator = "flat:highway"
+
+[[prop]]
+id = 0x052F
+generator = "flat:highway"
+
+[[prop]]
+id = 0x0544
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0545
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0546
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x054B
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0550
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0555
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x055A
+generator = "flat:road:bend"
+
+[[prop]]
+id = 0x0566
+generator = "flat:road"
+yaw = 1
+
+[[prop]]
+id = 0x056C
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0572
+generator = "flat:road"
+
+[[prop]]
+id = 0x0589
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x05C3
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x064A
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x064B
+generator = "flat:road"
+
+[[prop]]
+id = 0x064C
+generator = "flat:road"
+
+[[prop]]
+id = 0x064F
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x06B6
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x06D1
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x06D3
+generator = "flat:road"
+
+[[prop]]
+id = 0x06D5
+generator = "flat:road"
+
+[[prop]]
+id = 0x06D7
+generator = "flat:road"
+
+[[prop]]
+id = 0x06DC
+generator = "flat:road"
+
+[[prop]]
+id = 0x0743
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0748
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0749
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x074A
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x074B
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x074C
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x074D
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x074E
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x074F
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x07C1
+generator = "flat:highway"
+
+[[prop]]
+id = 0x07C6
+generator = "flat:fill:grey"

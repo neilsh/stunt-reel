@@ -16,7 +16,7 @@
 //! 4. its grandparent directory;
 //! 5. `sidata/` or `SIDATA/` inside the parent directory (a sibling of the archive's directory).
 
-use crate::island_features::StandIn;
+use crate::island_features::{OpenModels, Role};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
@@ -29,13 +29,14 @@ use stunt_core::contracts::{
 };
 use stunt_core::flm::{FilmTimeline, SliceKeyframe, TIMELINE_HZ, TIMELINE_TICK_SECONDS};
 use stunt_core::font::PFont;
+use stunt_core::island::PlayerIsland;
 use stunt_core::link::{LinkError, SHAPE_INDEX_LIMIT};
 use stunt_core::scene::{
     FilmScene, SceneError, SceneInputs, SceneReport, ShapeNames, ShapeSource, WorldStats,
 };
 use stunt_core::sod::{AngleBank, DecodeMode, ShadeLight, SodStop, decode_sod, decode_sod_painted};
 use stunt_core::vfs::{ResRegions, res_regions};
-use stunt_core::world::UnbakedProps;
+use stunt_core::world::{SceneryTree, UnbakedProps};
 use stunt_parity::FilmId;
 
 use crate::link::find_ci;
@@ -144,6 +145,65 @@ pub(crate) fn read_anchor_table(
         .map_or_default(|data| parse_anchor_table(&data)))
 }
 
+/// The island's tables as read from disk: `SIDATA`'s files, or a `PLAYONE.EXE`'s image.
+#[derive(Default)]
+struct Island {
+    /// `ANCHORPT.DAT`, or the image's anchor records.
+    anchors: Option<Vec<u8>>,
+    /// `MAP.BIN`; never with `from_player`.
+    map: Option<Vec<u8>>,
+    /// `SCENERY.scn`, or the image's 16-bit tree when `from_player`.
+    scenery: Option<Vec<u8>>,
+    /// Whether the tables came from a `PLAYONE.EXE`.
+    from_player: bool,
+}
+
+/// The island for a scene whose archive is `base`: `--player`'s, else the scenery files,
+/// else a `PLAYONE.EXE` found as a scenery file when `SCENERY.scn` is not, as the
+/// playone-dist kit holds one beside its `VAULT` (ADR 0067).
+///
+/// # Errors
+///
+/// A located file that cannot be read, or a `--player` with no island in it; a found
+/// `PLAYONE.EXE` with none is warned about and passed over.
+fn read_island(src: &SceneSources<'_>, base: &Path) -> Result<Island, String> {
+    if let Some(player) = src.player {
+        return player_island(player);
+    }
+    let scenery = read_scenery_file(src.sidata, base, "SCENERY.scn")?;
+    if scenery.is_none()
+        && let Some(player) = find_scenery_file(src.sidata, base, "PLAYONE.EXE")?
+    {
+        match player_island(&player) {
+            Ok(island) => return Ok(island),
+            Err(e) => eprintln!("[stuntreel warning] {e}; not used"),
+        }
+    }
+    Ok(Island {
+        anchors: read_scenery_file(src.sidata, base, "ANCHORPT.DAT")?,
+        map: read_scenery_file(src.sidata, base, "MAP.BIN")?,
+        scenery,
+        from_player: false,
+    })
+}
+
+/// The island in the `PLAYONE.EXE` at `path`.
+fn player_island(path: &Path) -> Result<Island, String> {
+    let island = PlayerIsland::from_exe(&read_file(path)?)
+        .map_err(|e| format!("island from {}: {e}", path.display()))?;
+    println!(
+        "[stuntreel] scene: island from {} ({} PLAYONE)",
+        path.display(),
+        island.build
+    );
+    Ok(Island {
+        anchors: Some(island.anchor_table),
+        map: None,
+        scenery: Some(island.tree),
+        from_player: true,
+    })
+}
+
 /// Which files to build a scene from, as chosen on the command line.
 pub(crate) struct SceneSources<'a> {
     pub(crate) flm: Option<&'a Path>,
@@ -154,6 +214,9 @@ pub(crate) struct SceneSources<'a> {
     pub(crate) sidata: Option<&'a Path>,
     /// `PFONT.BIN` for the credits; `None` looks it up as a scenery file.
     pub(crate) font: Option<&'a Path>,
+    /// `PLAYONE.EXE` whose island the world is built from (`--player`); `None` uses the
+    /// scenery files, or a `PLAYONE.EXE` found as one ([`read_island`]).
+    pub(crate) player: Option<&'a Path>,
     /// Length of the synthetic orbit; real films are capped by the caller.
     pub(crate) max_ticks: Option<usize>,
     /// How many times `PLAYONE`'s level of detail the scenery draws at; 1 is `PLAYONE`'s.
@@ -162,9 +225,14 @@ pub(crate) struct SceneSources<'a> {
     /// display-list order, as the parity look draws them
     /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
     pub(crate) paint_actors: bool,
-    /// The clean-room stand-in island (`--stand-in-island`): the world is built from it, never
+    /// The clean-room open-model island (`--open-models`): the world is built from it, never
     /// from the scenery files, and its boxes fill in for missing actor shapes.
-    pub(crate) stand_in: Option<&'a StandIn>,
+    pub(crate) open_models: Option<&'a OpenModels>,
+    /// With `open_models` and no archive or game tree: build the world from `player`'s island
+    /// (the playone-dist kit's) with every shape, scenery and actor, drawn as its open model
+    /// ([`OpenModels::lookup`]), rather than from `features.toml` (issue #1928). No `.ALL` is
+    /// read.
+    pub(crate) kit_layout: bool,
 }
 
 /// Builds the film scene once and prints its diagnostics.
@@ -303,7 +371,7 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
             src.flm
                 .map_or_else(|| game_search_base(tree), Path::to_path_buf),
         ),
-        (None, None) if src.stand_in.is_some() => (ShapeFiles::None, PathBuf::new()),
+        (None, None) if src.open_models.is_some() => (ShapeFiles::None, PathBuf::new()),
         (None, None) => {
             let model = load_or_create_model(src.sod, src.sidata, src.paint_actors)?;
             println!("[stuntreel] scene: single model {}", model.name);
@@ -317,25 +385,46 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
         }
     };
 
-    let (anchors, map, scenery) = if let Some(stand_in) = src.stand_in {
-        let f = &stand_in.features;
+    let kit = src
+        .open_models
+        .filter(|_| src.kit_layout && matches!(files, ShapeFiles::None));
+    let island = if let Some(open_model) = kit {
+        let player = src
+            .player
+            .ok_or("open models on the kit island need its PLAYONE.EXE")?;
+        let island = player_island(player)?;
         println!(
-            "[stuntreel] scene: stand-in island ({} grids, {} runways, {} rails, {} boxes; {} prop boxes)",
+            "[stuntreel] scene: open models on the kit island ({} prop rows, {} shapes.csv rows)",
+            open_model.props.len(),
+            open_model.shapes.len()
+        );
+        island
+    } else if let Some(open_model) = src.open_models {
+        let f = &open_model.features;
+        println!(
+            "[stuntreel] scene: open-model island ({} grids, {} runways, {} rails, {} boxes; {} prop boxes)",
             f.grids.len(),
             f.runways.len(),
             f.rails.len(),
             f.boxes.len(),
-            stand_in.props.len()
+            open_model.props.len()
         );
-        (None, None, None)
+        Island::default()
     } else {
-        (
-            read_scenery_file(src.sidata, &base, "ANCHORPT.DAT")?,
-            read_scenery_file(src.sidata, &base, "MAP.BIN")?,
-            read_scenery_file(src.sidata, &base, "SCENERY.scn")?,
-        )
+        read_island(src, &base)?
+    };
+    let (anchors, map) = (island.anchors.as_deref(), island.map.as_deref());
+    let scenery = match (&island.scenery, island.from_player) {
+        (Some(bytes), true) => Some(SceneryTree::Image(bytes)),
+        (Some(bytes), false) => Some(SceneryTree::Scn(bytes)),
+        (None, _) => None,
     };
     let regions = files.split()?;
+    let (actor_models, scenery_models) = match (kit, src.open_models) {
+        (Some(open_model), _) => (open_model.actors(), open_model.all(Role::Scenery)),
+        (None, Some(open_model)) => (open_model.props.clone(), Vec::new()),
+        (None, None) => (Vec::new(), Vec::new()),
+    };
     let inputs = SceneInputs {
         film: &[],
         shapes: match &files {
@@ -343,19 +432,44 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
             ShapeFiles::Res { .. } => Some(ShapeSource::Res(&regions)),
             ShapeFiles::None => None,
         },
-        anchors: anchors.as_deref(),
-        map: map.as_deref(),
-        scenery: scenery.as_deref(),
+        anchors,
+        map,
+        scenery,
+        // The kit island keeps `PLAYONE`'s `SP_1NODE` cut, its far substitutes drawn as their
+        // catch-all boxes: near shapes at every distance took about 6 times the frame time on CTRY
+        // (work/2026-12/1928_playone-island-models/README.md).
         scenery_detail: src.scenery_detail,
         paint_actors: src.paint_actors,
-        stand_in: src.stand_in.map(|s| &s.features),
-        stand_in_props: src.stand_in.map_or(&[], |s| s.props.as_slice()),
+        open_models: src
+            .open_models
+            .filter(|_| kit.is_none())
+            .map(|s| &s.features),
+        open_model_props: &actor_models,
+        open_model_scenery: &scenery_models,
+        open_hills: kit.map_or(&[], |o| o.hills.as_slice()),
     };
 
     let (scene, report) = FilmScene::load_with_timeline(timeline, &inputs)
         .map_err(|e| files.describe(&e, &regions, &base))?;
+    // Without shape files no image chunk is read, so the open models' explosion and smoke
+    // shapes draw the pack's cels.
+    let scene = match (&files, src.open_models) {
+        (ShapeFiles::None, Some(open_model)) => scene.with_images(open_model.cels.clone()),
+        _ => scene,
+    };
+    // Whenever open models draw, the island draws in their palette, which their colours were
+    // snapped to (issue #1949); a film drawn from its shapes alone keeps the game's.
+    let scene = match src.open_models.and_then(|o| o.palette.clone()) {
+        Some(palette) => scene.with_island_palette(palette),
+        None => scene,
+    };
     let world_build = scene.world_build();
-    print_report(&scene, &report, anchors.is_some());
+    let anchor_source = if island.from_player {
+        "PLAYONE.EXE"
+    } else {
+        "ANCHORPT.DAT"
+    };
+    print_report(&scene, &report, anchors.is_some().then_some(anchor_source));
     // The renderer uploads every shape the scene holds, and a scene holds the shapes its world
     // places, baked into the world mesh, too (research/makeone-exe/superset.md section 2).
     let scene = scene.drawn_only();
@@ -381,7 +495,7 @@ enum ShapeFiles {
         dir: PathBuf,
         files: Vec<(PathBuf, Vec<u8>)>,
     },
-    /// No shape files: every actor draws its stand-in box (`--stand-in-island`).
+    /// No shape files: every actor draws its open-model box (`--open-models`).
     None,
 }
 
@@ -505,7 +619,7 @@ fn partial_shapes(scene: &FilmScene) -> Vec<(u16, SodStop)> {
 }
 
 /// Prints what loaded: models, partial SODs, anchors, world, and the film's extent.
-fn print_report(scene: &FilmScene, report: &SceneReport, anchor_file_found: bool) {
+fn print_report(scene: &FilmScene, report: &SceneReport, anchors: Option<&str>) {
     let partial = partial_shapes(scene);
     println!(
         "[stuntreel] scene: {} models loaded, {} skipped, {} partial",
@@ -527,10 +641,10 @@ fn print_report(scene: &FilmScene, report: &SceneReport, anchor_file_found: bool
     }
     println!(
         "[stuntreel] anchors: {}",
-        match (report.anchors_loaded, anchor_file_found) {
-            (true, _) => "loaded from ANCHORPT.DAT",
-            (false, true) => "ANCHORPT.DAT found but empty",
-            (false, false) => "ANCHORPT.DAT not found",
+        match (report.anchors_loaded, anchors) {
+            (true, Some(source)) => format!("loaded from {source}"),
+            (false, Some(source)) => format!("{source} found but empty"),
+            (_, None) => "ANCHORPT.DAT not found".to_string(),
         }
     );
     match (&report.world, scene.world()) {
@@ -689,6 +803,8 @@ fn create_default_aircraft_ir() -> SodModelIr {
         decal_tie: 0,
         list_rank: 0,
         floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     };
     ir.vertices = vec![
         vertex([0.0, 0.5, 4.0], 40, 0),   // nose

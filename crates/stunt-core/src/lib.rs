@@ -15,6 +15,8 @@ pub mod credits;
 pub mod flm;
 pub mod font;
 pub mod frame;
+pub mod island;
+pub mod island_palette;
 pub mod link;
 #[cfg(test)]
 mod props;

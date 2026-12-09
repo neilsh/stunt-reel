@@ -19,7 +19,7 @@ It scopes to the film playback runtime (`PLAYONE.EXE`) and its batch linker (`MA
 A *Stunt Island* film is a deterministic, pre-recorded choreography whose static stage setups, camera cuts, actor world trajectories, articulated subobject states and sound triggers are baked into a `.FLM` choreography stream and its paired `.ALL` scene archive.
 
 Three principles govern the method, which is asset-isolated format analysis, evidence-tiered documentation and offline test-driven verification:
-1. **Asset isolation:** Retail executables and assets are only an external specification oracle, never committed or distributed with engine code; the few documented, credited exceptions are in `[I7]`.
+1. **Asset isolation:** Retail executables and assets are only an external specification oracle, never committed or distributed with engine code; the few documented, credited exceptions, and the player kit the project site serves, are in `[I7]`.
 2. **Evidentiary Confidence Tiering:** every recovered struct, offset and opcode carries a machine-checked tier tag (§ 2.4).
 3. **Hierarchical Routing & Tokenized Contract Anchors:** 1-hop routing tables (`docs/ARCHITECTURE.md`) and test-verified contract anchors (§ 2.4) keep agents free of context bloat and citation drift.
 
@@ -118,9 +118,10 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md); open 
 
   * Retail binaries and data files (`corpus/`) are gitignored, never committed or downloaded in CI.
     Two small game-derived tables are committed as documented exceptions because `[I3]` rendering needs them: the 256-entry master palette and the 18-entry SOD scale table.
-    The clean-room stand-in island's data files (`data/island/`: feature positions and sizes, actor boxes and plane kinds by shape, and the pack model each shape draws as) are a further documented exception.
+    The clean-room open-model island's data files (`data/open/`: feature positions and sizes, actor boxes and plane kinds by shape, the pack model each shape draws as, and the anchor indices and colour of each `OP_TAP` hill) are a further documented exception.
     Illustrative comparison images, and composite videos holding at most 10 s of captured footage per clip, that a note cites are the third exception.
     All are credited and not relicensed ([`NOTICE.md`][notice]).
+  * The handbook's free PLAYONE kit (the demo's unmodified `PLAYONE.EXE`, `PFONT.BIN`, `VDATA.BIN` and two stock films) is distributed as one pinned zip that each Pages deploy from `main` copies from the private bucket into the site (it deploys without it, warning, when the read secrets are unset); the repository commits only its README and its pin in `manifests/public-assets.toml`, never its game files, and no test reads it ([ADR 0067](adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)).
   * `crates/stunt-core` may depend on small, pure-Rust crates that do no I/O and touch no windowing, GPU, audio or emulator code, so unit and contract tests compile and run 100% offline in $< 2\text{ seconds}$.
     Each added crate is justified in the PR that adds it ([ADR 0002](adr/0002-stunt-core-may-take-small-dependencies.md)).
 
@@ -175,7 +176,7 @@ Which code path is governed by which seam, anchor and note: [`ARCHITECTURE.md`](
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | **`G01`** | Formatting, lints, types & doc anchors | All crates, `python/stunt_reel`, `docs/` | `mise run check` | Exit `0`, no warnings; anchors (§ 2.4), doc tiers and links validate | **Yes** |
 | **`G02`** | Asset-isolated VFS extraction | Seam 1, `[I7]`, `[I8]` | `cargo test -p stunt-core --test it -- vfs_spec:: vfs_fuzz::` | 100% byte match on `synthetic_minimal.res`; uppercase 8.3 lookup | **Yes** |
-| **`G03`** | Arena scene graph & attribute welding | Seam 3, `[I1]`, `[I2]`, `[I3]` | `cargo test -p stunt-core --test it -- sod_spec:: sod_fuzz::` | `size_of::<SodVertex>() == 36`; flat `NodeId(u32)` arena; sharp facet normals preserved | **Yes** |
+| **`G03`** | Arena scene graph & attribute welding | Seam 3, `[I1]`, `[I2]`, `[I3]` | `cargo test -p stunt-core --test it -- sod_spec:: sod_fuzz::` | `size_of::<SodVertex>() == 44`; flat `NodeId(u32)` arena; sharp facet normals preserved | **Yes** |
 | **`G04`** | Synthetic `.FLM`, cut-aware `[I4]` & oracle trajectory | Seam 2, `[I1]`, `[I4]` | `cargo test -p stunt-core --all-features --test it -- flm_spec:: flm_fuzz::` | $\text{RMSE}_{\text{pos}} \le 0.01\text{ m}$ vs. `oracle_intro_trajectory.json`, `compute_position_rmse` sampling `FilmTimeline` at each oracle tick (50 Hz) of `build_synthetic_intro_flm` (test support); $\alpha = 0$ on cuts | **Yes** |
 | **`G05`** | glTF export structure on synthetic fixtures; the Python exporter and its SSIM gate gave way to `crates/stunt-gltf` (`[I6]`) | Seam 3, `[I5]` | `cargo test -p stunt-gltf` | Exported `.glb` parses back with matching accessor bounds, decal offset and camera orientation | **Yes** |
 | **`G07`** | Captured-vs-rendered parity loop | Seams 2 and 4, `[I3]`, `[I5]`, `[I6]` | `mise run capture-ref`, then render the film headless and score it with `stuntreel parity` ([Score a render change](howto/score-a-render-change.md)) | `report.json` carries `mean_ssim`, `min_ssim`, `mean_iou`, `sky_indices` for every sampled frame, and `i6_gate` (`initial` at $\text{mean\_ssim\_scored} \ge 0.88$, `sign_off` at $\ge 0.90$; the exit code is unchanged) | Local Corpus |

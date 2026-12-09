@@ -295,13 +295,13 @@ fn resource_id(name: &str) -> Option<u16> {
 #[cfg(test)]
 mod posable_tests {
     use super::*;
-    use crate::world::{PlaneKind, PropClass, PropStandIn, stand_in_shape};
+    use crate::world::{PlaneKind, PropClass, PropOpenModel, open_model_shape};
 
     /// An authored shape with joint turns is posed by the bank; one without, or a shape the
     /// streams lack, has no decode.
     #[test]
-    fn a_posable_stand_in_decodes_posed_by_the_bank() {
-        let prop = |plane| PropStandIn {
+    fn a_posable_open_model_decodes_posed_by_the_bank() {
+        let prop = |plane| PropOpenModel {
             id: 1,
             min: [-5.0, 0.0, -4.0],
             max: [5.0, 2.0, 4.0],
@@ -312,9 +312,11 @@ mod posable_tests {
             sprite: false,
             plane: Some(PlaneKind::spec(plane)),
             mesh: None,
+            colour: None,
+            dressing: None,
         };
-        let spinning = stand_in_shape(&prop(PlaneKind::Prop));
-        let jet = stand_in_shape(&prop(PlaneKind::Jet));
+        let spinning = open_model_shape(&prop(PlaneKind::Prop));
+        let jet = open_model_shape(&prop(PlaneKind::Jet));
         let relit = RelitShapes::new(HashMap::new(), ShadeLight::WORLD_0X2D)
             .with_posable([(1, &spinning), (2, &jet)]);
         let bank = AngleBank::REST.with(0x14, 0x4000);

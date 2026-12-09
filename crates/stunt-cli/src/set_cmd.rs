@@ -276,10 +276,12 @@ fn export_glb_cmd(
             sod: None,
             sidata: Some(dir),
             font: None,
+            player: None,
             max_ticks: None,
             scenery_detail: 1,
             paint_actors: false,
-            stand_in: None,
+            open_models: None,
+            kit_layout: false,
         })?;
         scene.world().map(|world| world.baked().0)
     } else {

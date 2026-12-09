@@ -11,9 +11,11 @@ use super::ground_order::GroundOrder;
 use super::ground_split;
 use super::map_bin::parse_map_bin_linked;
 use super::mesh::{Bake, PropModels, PropRun, build_world_ir_with, lod_condition};
+use super::open_hill::OpenHill;
 use super::placed::PlacementRecords;
 use super::scenery::{
-    LodGate, Placement, Placements, ScnStop, place_props, reaches_a_pixel, scale_reach_may_drop,
+    LodGate, Placement, Placements, SceneryTree, ScnStop, place_props, reaches_a_pixel,
+    scale_reach_may_drop,
 };
 use super::tap_props::{TapFailure, anchored_models};
 use super::terrain::{GroundPlane, TerrainRun, TerrainSurface};
@@ -26,8 +28,9 @@ pub struct WorldInputs<'a> {
     pub anchors: &'a [AnchorPoint],
     /// Raw `MAP.BIN` bytes (30-byte terrain patch records), if found.
     pub map: Option<&'a [u8]>,
-    /// Raw `SCENERY.scn` bytes (little-endian 32-bit BSP words), if found.
-    pub scenery: Option<&'a [u8]>,
+    /// The scenery tree, if found. An [`SceneryTree::Image`] tree's Ground polygons are the
+    /// terrain, and `map` is ignored.
+    pub scenery: Option<SceneryTree<'a>>,
     /// Camera eye positions in time order, in `[I1]` metres. Props that stay sub-pixel along
     /// the polyline through them are not built; empty keeps every prop. They also choose each
     /// `SP_1NODE`'s level of detail (both in the `scenery` module), and which props carry
@@ -52,6 +55,9 @@ pub struct WorldInputs<'a> {
     /// `PLAYONE` loads each tapped anchor less the shape's own origin, so the world decodes
     /// these again at their placement rather than using `shapes`' copy.
     pub anchored_shapes: &'a HashMap<u16, Vec<u8>>,
+    /// Open models of `OP_TAP` hills, drawn from `anchors` at each placement of a hill whose
+    /// stream `anchored_shapes` lacks (issue #1928).
+    pub open_hills: &'a [OpenHill],
     /// The light those shapes are decoded under, as for the rest of `shapes`.
     pub light: ShadeLight,
 }
@@ -283,8 +289,15 @@ pub(crate) fn build_world_placed(
         chains: &placements.chains,
     };
 
+    // `PLAYONE`'s own tree comes with no `MAP.BIN`: its Ground polygons are the terrain.
+    let (map_areas, groups) = if let Some(SceneryTree::Image(_)) = inputs.scenery {
+        ground_split::tree_ground(pts, &placements.ground_leaves, &placements.grounds)
+    } else {
+        let groups =
+            ground_split::verified_groups(pts, &map_areas, &map_links, &placements.grounds);
+        (map_areas, groups)
+    };
     let terrain = TerrainSurface::new(pts, &map_areas, base_y);
-    let groups = ground_split::verified_groups(pts, &map_areas, &map_links, &placements.grounds);
     let gates = ground_split::gates(map_areas.len(), &groups, base_y);
     let (ir, prop_runs, spans, unbaked, terrain_runs) = build_world_ir_with(
         pts, &map_areas, &terrain, &fixed, &models, base_y, &gates, bake,
@@ -446,13 +459,14 @@ mod tests {
         let inputs = WorldInputs {
             anchors,
             map: None,
-            scenery: Some(&scenery),
+            scenery: Some((&scenery).into()),
             view_eyes: &eyes,
             max_zoom: 1.0,
             max_lod_shift: 1,
             min_corner_depth: 0.804,
             scenery_detail: 1,
             anchored_shapes: &streams,
+            open_hills: &[],
             light: ShadeLight::default(),
         };
         build_world(&inputs, &shapes).expect("a world").props_placed
@@ -514,13 +528,14 @@ mod tests {
             let inputs = WorldInputs {
                 anchors: &[],
                 map: None,
-                scenery: Some(&scenery),
+                scenery: Some((&scenery).into()),
                 view_eyes: &eyes,
                 max_zoom: 1.0,
                 max_lod_shift: 0,
                 min_corner_depth: 0.804,
                 scenery_detail: 1,
                 anchored_shapes: &HashMap::new(),
+                open_hills: &[],
                 light: ShadeLight::default(),
             };
             let world = build_world(&inputs, &shapes).expect("a world");

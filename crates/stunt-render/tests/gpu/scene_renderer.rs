@@ -42,6 +42,8 @@ fn triangle(name: &str, visibility: VisibilityCondition) -> SodModelIr {
         decal_tie: 0,
         list_rank: 0,
         floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     };
     let mut ir = SodModelIr::new(name);
     ir.vertices = vec![vertex(-1.0, -1.0), vertex(1.0, -1.0), vertex(0.0, 1.0)];
@@ -783,6 +785,8 @@ fn ground_gradient(half: f32, west: u8, east: u8) -> SodModelIr {
         decal_tie: 0,
         list_rank: 0,
         floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     };
     let mut ir = SodModelIr::new("GROUND");
     ir.vertices = vec![
@@ -1134,6 +1138,8 @@ fn ground_vertex(x: f32, z: f32, palette_index: u8, flags: u8, class: u8) -> Sod
         decal_tie: 0,
         list_rank: 0,
         floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     }
 }
 
@@ -1355,6 +1361,8 @@ fn a_ground_outline_does_not_cover_the_line_after_it() {
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         })
         .to_vec();
         let rail_indices = vec![0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2];
@@ -1492,6 +1500,8 @@ fn push_mesh(ir: &mut SodModelIr, name: &str, triangles: &[[[f32; 3]; 3]], class
                 decal_tie: 0,
                 list_rank: 0,
                 floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
             });
         }
         // Clockwise, as the pipeline culls back faces.
@@ -1769,6 +1779,8 @@ fn unbaked_props_world() -> World {
         decal_tie: 0,
         list_rank,
         floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     };
     let quad = SharedMesh {
         shape: 0x31,

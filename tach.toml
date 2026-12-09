@@ -67,6 +67,7 @@ layer = "capture"
 [[modules]]
 paths = [
     "stunt_reel.ab_timing",
+    "stunt_reel.modern_bench",
     "stunt_reel.icount",
     "stunt_reel.batch_films",
     "stunt_reel.batch_ledger",
@@ -171,3 +172,17 @@ depends_on = ["stunt_reel.build_pairing", "stunt_reel.game_builds", "stunt_reel.
 path = "stunt_reel.cloud_assets"
 layer = "tooling"
 depends_on = ["stunt_reel.references"]
+
+# Tooling: public_assets, the PLAYONE kit zip (ADR 0067). Allowed cloud_assets for its curl
+# download.
+[[modules]]
+path = "stunt_reel.public_assets"
+layer = "tooling"
+depends_on = ["stunt_reel.cloud_assets"]
+
+# Tooling: open_props, the `data/open/props/` group files: which file a prop row lives in, and
+# reading them all.
+[[modules]]
+path = "stunt_reel.open_props"
+layer = "tooling"
+depends_on = []

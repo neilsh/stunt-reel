@@ -30,3 +30,5 @@ Every turn re-sends the whole conversation, so the loop costs turns times contex
 8. **Never commit `DBG_*` switches.**
    `git restore <paths>` removes them.
    Parse a switch's value with `std::env::var(...).ok().and_then(|v| v.parse().ok())`, never `is_ok()` (`"0"` counts as set; the sweep's identical-variant warning catches it, [`probes.md`](../../../research/parity/measurement/probes.md) section 8).
+9. **Iterate on stills, not full renders.**
+   A visual change is checked with stills at a few ticks in either look (`mise run frame -- --look both`: [Render quick stills of a film](../../../docs/howto/render-quick-stills.md)); the full render is kept for the PR's final pictures.

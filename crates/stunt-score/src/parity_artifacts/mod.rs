@@ -10,6 +10,7 @@ use std::path::{Path, PathBuf};
 use serde::Serialize;
 use serde_json::Value;
 use stunt_core::contracts::PaletteControls;
+use stunt_core::island_palette::IslandPalette;
 use stunt_core::scene::ViewCamera;
 use stunt_parity::{
     ArtifactError as SchemaError, CameraPose, CaptureSet, FilmId, Geometry, RENDER_SCHEMA_VERSION,
@@ -175,6 +176,8 @@ pub struct RenderJournal {
     geometry: Geometry,
     ticks: Vec<RenderTick>,
     store: StoreWriter,
+    /// The open-model island's recolouring of every film palette, as the renderer draws it.
+    island: Option<IslandPalette>,
 }
 
 impl std::fmt::Debug for RenderJournal {
@@ -213,7 +216,16 @@ impl RenderJournal {
             store: StoreWriter::new(dir, &geometry),
             geometry,
             ticks: Vec::new(),
+            island: None,
         })
+    }
+
+    /// Checks and stores each page against its film palette recoloured by `island`, as a scene
+    /// drawn in the open-model island's palette is (issue #1949).
+    #[must_use]
+    pub fn with_island_palette(mut self, island: Option<IslandPalette>) -> Self {
+        self.island = island;
+        self
     }
 
     /// Stores the page drawn for film-clock `tick` with `controls` from `camera`; `credits`
@@ -236,6 +248,7 @@ impl RenderJournal {
         page: PageView<'_>,
     ) -> Result<(), StoreError> {
         let palette = controls.film_palette();
+        let palette = self.island.as_ref().map_or(palette, |i| i.apply(&palette));
         check_derivable(&palette, page.indices, page.rgba, page.width).map_err(|message| {
             StoreError::Corrupt {
                 path: self.dir.clone(),

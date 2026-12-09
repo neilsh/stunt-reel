@@ -7,6 +7,11 @@ child processes beside ``cargo test --workspace``, which skips ``gpu`` (``test =
 ``crates/stunt-render/Cargo.toml``). Dealing from the listed names puts every test, a new
 module's included, in exactly one shard. See issue #1775 and ADR 0016.
 
+``STUNT_GPU_PART=k/n`` splits the run across *n* machines (CI jobs, issue #1898): the sorted
+names are first dealt into *n* parts, and only part *k* is sharded here, without
+``cargo test --workspace``; ``0/n`` runs only ``cargo test --workspace``. Unset, it runs both
+in full.
+
 With arguments (``mise run test-rust -- -p stunt-core``) it runs one ``cargo test --all-features``
 with them instead, ``--workspace`` added unless they name a package; ``gpu`` then runs only
 when they name it (``--test gpu``).
@@ -29,6 +34,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 SHARDS_ENV = "STUNT_GPU_SHARDS"
+PART_ENV = "STUNT_GPU_PART"
 DEFAULT_SHARDS = 3
 CARGO = ["cargo", "test", "--locked", "--workspace", "--all-features"]
 PACKAGE_DIR = Path("crates") / "stunt-render"
@@ -43,6 +49,21 @@ def shard_count(env: dict[str, str] | os._Environ[str]) -> int:
         return max(1, int(raw))
     except ValueError:
         raise SystemExit(f"{SHARDS_ENV}={raw!r} is not a whole number") from None
+
+
+def gpu_part(env: dict[str, str] | os._Environ[str]) -> tuple[int, int] | None:
+    """The ``(k, n)`` that ``STUNT_GPU_PART=k/n`` names, ``0 <= k <= n``; ``None`` when unset."""
+    raw = env.get(PART_ENV, "").strip()
+    if not raw:
+        return None
+    k, sep, n = raw.partition("/")
+    try:
+        part, parts = int(k), int(n)
+    except ValueError:
+        part = parts = -1
+    if not sep or parts < 1 or not 0 <= part <= parts:
+        raise SystemExit(f"{PART_ENV}={raw!r} is not k/n with 0 <= k <= n and n >= 1")
+    return part, parts
 
 
 def deal(names: Sequence[str], shards: int) -> list[list[str]]:
@@ -107,41 +128,51 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args:
         return subprocess.run(passthrough(args), check=False).returncode  # noqa: S603
     shards = shard_count(os.environ)
+    split = gpu_part(os.environ)
+    run_workspace = split is None or split[0] == 0
     # Build both halves before running either, so no test runs beside a compile.
-    executable = gpu_executable()
-    built = subprocess.run([*CARGO, "--no-run"], check=False)  # noqa: S603 - fixed arguments
-    if built.returncode != 0:
-        return built.returncode
-    listed = subprocess.run(  # noqa: S603 - the binary cargo just built
-        [str(executable), "--list", "--format", "terse"],
-        capture_output=True,
-        text=True,
-        check=True,
-    )
-    names = parse_list(listed.stdout)
-    if not names:
-        print("[test-rust] the gpu binary listed no tests", flush=True)
-        return 1
-    hands = deal(names, shards)
+    executable = gpu_executable() if split is None or split[0] else None
+    if run_workspace:
+        built = subprocess.run([*CARGO, "--no-run"], check=False)  # noqa: S603 - fixed arguments
+        if built.returncode != 0:
+            return built.returncode
+    hands: list[list[str]] = []
+    if executable is not None:
+        listed = subprocess.run(  # noqa: S603 - the binary cargo just built
+            [str(executable), "--list", "--format", "terse"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        names = parse_list(listed.stdout)
+        if not names:
+            print("[test-rust] the gpu binary listed no tests", flush=True)
+            return 1
+        if split is not None:
+            part, parts = split
+            dealt = deal(names, parts)
+            names = dealt[part - 1] if part <= len(dealt) else []
+        hands = deal(names, shards)
+    where = "" if split is None else f"part {split[0]}/{split[1]} "
     # cargo runs an integration test from its package directory with this variable set.
     package = PACKAGE_DIR.resolve()
     gpu_env = {**os.environ, "CARGO_MANIFEST_DIR": str(package)}
-    jobs: list[tuple[str, list[str], Path | None, dict[str, str]]] = [
-        ("cargo test --workspace (gpu excluded)", CARGO, None, dict(os.environ)),
-    ]
+    jobs: list[tuple[str, list[str], Path | None, dict[str, str]]] = []
+    if run_workspace:
+        jobs.append(("cargo test --workspace (gpu excluded)", CARGO, None, dict(os.environ)))
     jobs += [
         (
-            f"gpu shard {i + 1}/{len(hands)} ({len(hand)} tests)",
-            [str(executable), "--exact", *hand],
+            f"gpu {where}shard {i + 1}/{len(hands)} ({len(hand)} tests)",
+            [str(executable), "--exact", *hand],  # hands is empty without an executable
             package,
             gpu_env,
         )
         for i, hand in enumerate(hands)
     ]
-    with ThreadPoolExecutor(max_workers=len(jobs)) as pool:
+    with ThreadPoolExecutor(max_workers=max(1, len(jobs))) as pool:
         results = list(pool.map(lambda job: _run(job[1], job[2], job[3]), jobs))
     summary = [
-        f"[test-rust] {label:<44} {'ok' if code == 0 else 'FAIL'} ({elapsed:.0f}s)"
+        f"[test-rust] {label:<48} {'ok' if code == 0 else 'FAIL'} ({elapsed:.0f}s)"
         for (label, *_), (code, _, elapsed) in zip(jobs, results, strict=True)
     ]
     print("\n".join(summary), flush=True)

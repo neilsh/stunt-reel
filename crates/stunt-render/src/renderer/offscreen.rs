@@ -60,8 +60,9 @@ struct InFlight {
     /// Index into `OffscreenTarget::readbacks` holding this frame's copy.
     readback: usize,
     /// The submission that wrote the copy; the readback waits for this one only, so a later
-    /// frame's submission keeps running while this page is mapped.
-    submission: wgpu::SubmissionIndex,
+    /// frame's submission keeps running while this page is mapped; `None` (no index from the
+    /// backend) waits for every submission.
+    submission: Option<wgpu::SubmissionIndex>,
     /// What the frame paints over its page, owned because the frame is gone by readback.
     overlay: Option<Overlay>,
 }
@@ -88,6 +89,7 @@ impl OffscreenTarget {
             format: COLOR_FORMAT,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let color_view = color_texture.create_view(&wgpu::TextureViewDescriptor::default());
 
@@ -100,6 +102,7 @@ impl OffscreenTarget {
             format: PLANE_FORMAT,
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_SRC,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
         let plane_view = plane_texture.create_view(&wgpu::TextureViewDescriptor::default());
 
@@ -330,7 +333,7 @@ impl OffscreenTarget {
             self.size.width,
             COLOR_TEXEL_BYTES,
             self.padded_row_bytes,
-            &frame.submission,
+            frame.submission.as_ref(),
         )?;
         let words: Vec<u32> = read_back(
             device,
@@ -338,7 +341,7 @@ impl OffscreenTarget {
             self.size.width,
             PLANE_TEXEL_BYTES,
             self.plane_padded_row_bytes,
-            &frame.submission,
+            frame.submission.as_ref(),
         )?
         .as_chunks::<4>()
         .0
