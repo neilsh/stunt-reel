@@ -143,19 +143,28 @@ def _models(value: object, what: str) -> tuple[str, ...]:
     return tuple(cast("list[str]", value))
 
 
-def _asset_row(value: object, path: Path, number: int) -> AssetRow:
-    """One ``[[asset]]`` row, rejecting a row that names both an id and a class or neither."""
+def _asset_rows(value: object, path: Path, number: int) -> list[AssetRow]:
+    """The mapping rows one ``[[asset]]`` row makes: one per prop id for an ``ids`` row (#2164),
+    else the row itself; raises ``ValueError`` unless it names exactly one of id, ids and class."""
     what = f"{path}: asset row {number}"
     row = _table(value, what)
     prop_id = row.get("id")
+    prop_ids = row.get("ids")
     class_name = row.get("class")
-    if (prop_id is None) == (class_name is None):
-        raise ValueError(f"{what} needs exactly one of id or class")
-    return AssetRow(
-        None if prop_id is None else _prop_id(prop_id, what),
-        None if class_name is None else _class_name(class_name, what),
-        _models(row.get("models"), what),
-    )
+    if sum(x is not None for x in (prop_id, prop_ids, class_name)) != 1:
+        raise ValueError(f"{what} needs exactly one of id, ids or class")
+    models = _models(row.get("models"), what)
+    if prop_ids is not None:
+        if not isinstance(prop_ids, list) or not prop_ids:
+            raise ValueError(f"{what}: ids must be a non-empty list")
+        return [AssetRow(_prop_id(i, what), None, models) for i in prop_ids]
+    return [
+        AssetRow(
+            None if prop_id is None else _prop_id(prop_id, what),
+            None if class_name is None else _class_name(class_name, what),
+            models,
+        )
+    ]
 
 
 def _prop_row(value: object, path: Path, number: int, group: str) -> Prop:
@@ -183,7 +192,7 @@ def read_assets(path: Path) -> list[AssetRow]:
     rows = data.get("asset", [])
     if not isinstance(rows, list):
         raise TypeError(f"{path}: asset must be an array of tables")
-    return [_asset_row(row, path, number) for number, row in enumerate(rows, 1)]
+    return [r for number, row in enumerate(rows, 1) for r in _asset_rows(row, path, number)]
 
 
 def read_props(open_dir: Path) -> list[Prop]:

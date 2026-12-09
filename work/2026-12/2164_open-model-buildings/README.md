@@ -2,7 +2,7 @@
 title: "Draw generator-copied buildings with CC0 open models"
 started: 2026-12-09
 issue: 2164
-outcome: ""
+outcome: "33 standalone buildings (#2202), 5 form-specific (#2204) and 182 lots, towers and blocks as Kenney composites (#2206) draw open models; hangars, control towers and 4 other forms left for #2207"
 ---
 
 # Draw generator-copied buildings with CC0 open models
@@ -22,11 +22,14 @@ A picture check of every original (shape-views, front and top) shows most of tho
 
 ## PRs
 
-1. **A**: the 33 standalone buildings (mostly the 0x40xx actor buildings) take the Kenney model of their kind that fits their box: Suburban for houses, Commercial for shops and offices, Industrial for sheds and works.
-2. **B** (D1): composites for the multi-building props above, Kenney buildings laid out inside each box, and Building Kit pieces where no whole model fits.
-3. **C** (D2): form-specific models from the CC0 packs Neil listed, fetched on his laptop to branch `claude/2164-asset-staging`: hangars, control towers, the silos 0x03DD and 0x03DE, civic tower 0x401E, stilt house 0x4044, mural wall 0x401B, 0x0515, 0x05C5.
+1. **A** (#2202, merged): the 33 standalone buildings (mostly the 0x40xx actor buildings) take the Kenney model of their kind that fits their box: Suburban for houses, Commercial for shops and offices, Industrial for sheds and works.
+2. **C** (#2204): form-specific models from Neil's list, fetched on his laptop to branch `claude/2164-asset-staging`: the stilt house 0x4044 (Elbolilloduro Stilt Shed, stilts shortened), silos 0x03DD and 0x03DE and water tower 0x407E (Kenney Industrial), barn 0x4084 (Poly Pizza, CC-BY).
+   The rest of the list failed the 1.5x guard or read as the wrong kind; the PR body lists why.
+3. **B** (D1): a `split = true` mapping row keeps a prop's generator mesh but draws each building mass in it (`stunt_core::world::building_masses`) as the best-fitting of its `models`, a wide mass cut into up to `lots` x `lots` lots; 182 lot tiles, towers, town blocks and city tiles.
+   Town blocks take Kenney's low-detail models, one per mass (`lots = 1`): they tile the city, and detailed models there raised PONCA's world from 16.8 M to 232 M vertices (19.6 M as committed).
 
-Churches and landmarks keep their generators; the non-building rows stay as they are.
+Hangars, control towers, the civic tower 0x401E, the mural wall 0x401B, 0x0515 and 0x03E3 still draw their generators: no model in reach fit them, and the Building Kit piece composites D1 named for such forms were not built; #2207 follows up.
+Churches and landmarks keep their generators (the standing stone 0x407C keeps its Nature Kit model); non-building rows, sparse town blocks (whose generator draws trees) and pads and fields keep their generators.
 
 ## Handoff
 

@@ -12,6 +12,9 @@
 # colours (white becomes the tint); only the sand mesa and peak scatters set one, so stones and bushes take the sand (#2178); other open models keep the Kenney palette (#2028).
 # `texture` draws a row's model with another texture under assets/packs/, such as a kit's
 # `Models/Textures/variation-a.png` (#2044).
+# `ids = [..]` maps several props alike in place of one `id`. A `split = true` row keeps the prop's
+# generator mesh but draws each building mass in it as the one of `models` that fits it best (#2164),
+# cut into at most `lots` by `lots` lots (default 4).
 
 [[asset]]
 id = 0x4142
@@ -374,6 +377,185 @@ models = ["kenney/City Kit - Industrial/Models/GLB format/building-h.glb"]
 [[asset]]
 id = 0x4097
 models = ["kenney/City Kit - Industrial/Models/GLB format/building-s.glb"]
+
+# Generator-copied lots, blocks and towers (issue #2164): a `split = true` row keeps each prop's
+# generator mesh but draws each of its building masses as the one of `models` whose proportions fit
+# it best, a wide mass first cut into up to 4 x 4 lots; the ground and plazas stay. Houses on lots
+# take Suburban models, towers and town blocks Commercial ones, other city tiles any of the three kits.
+
+# Lots: houses on a lawn or yard.
+[[asset]]
+split = true
+ids = [
+  0x0665, 0x0676, 0x0677, 0x0678, 0x0679, 0x067A, 0x067B, 0x067C,
+  0x067E, 0x067F, 0x0681, 0x0682, 0x0685, 0x0687, 0x0688, 0x0689,
+  0x068A, 0x068B, 0x068D, 0x068E, 0x068F, 0x0693, 0x0695, 0x0696,
+  0x0697, 0x0698, 0x0699, 0x069F, 0x06A0, 0x06A1, 0x06A3, 0x06A5,
+  0x06A6, 0x06A8, 0x06AA, 0x06AB, 0x06AC, 0x06AE, 0x06AF, 0x06B0,
+  0x06B2, 0x06B4, 0x06B5, 0x06BA, 0x06DE, 0x06DF, 0x06EA, 0x06ED,
+  0x06EE, 0x0725,
+]
+models = [
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-a.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-b.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-c.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-d.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-e.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-f.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-g.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-h.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-i.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-j.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-k.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-l.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-m.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-n.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-o.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-p.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-q.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-r.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-s.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-t.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-u.glb",
+]
+
+# Towers, most on a podium.
+[[asset]]
+split = true
+ids = [
+  0x0610, 0x0612, 0x0613, 0x0615, 0x0616, 0x0618, 0x0619, 0x061B,
+  0x061C, 0x061E, 0x061F, 0x0621, 0x0624, 0x0627, 0x062A, 0x062C,
+  0x062D, 0x062F, 0x0630, 0x0632, 0x0633, 0x0635, 0x0636, 0x0639,
+  0x072B, 0x072C,
+]
+models = [
+  "kenney/City Kit - Commercial/Models/GLB format/building-a.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-b.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-c.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-d.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-e.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-f.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-g.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-h.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-i.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-j.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-k.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-l.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-m.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-n.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-skyscraper-a.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-skyscraper-b.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-skyscraper-c.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-skyscraper-d.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-skyscraper-e.glb",
+]
+
+# Town blocks: one low-detail model per mass, as they tile the city.
+[[asset]]
+split = true
+lots = 1
+ids = [
+  0x02C7, 0x02C8, 0x02C9, 0x02CA, 0x02CB, 0x02CC, 0x02CD, 0x02D0,
+  0x02D1, 0x02D2, 0x02D3, 0x02D4, 0x02D5, 0x02D6, 0x02D7, 0x02D8,
+  0x02D9, 0x02DA, 0x02DB, 0x02DC, 0x02DD, 0x02DE, 0x02DF, 0x02E0,
+  0x02E1, 0x02E2, 0x02E3, 0x02E4, 0x02E5, 0x02E6,
+]
+models = [
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-a.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-b.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-c.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-d.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-e.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-f.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-g.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-h.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-i.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-j.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-k.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-l.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-m.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-n.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-wide-a.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-wide-b.glb",
+]
+
+# City tiles, compounds and long rows.
+[[asset]]
+split = true
+ids = [
+  0x0372, 0x03F1, 0x03F9, 0x03FB, 0x0462, 0x046D, 0x0471, 0x04BD,
+  0x04C5, 0x05A0, 0x0666, 0x0668, 0x0672, 0x0673, 0x067D, 0x0683,
+  0x068C, 0x0690, 0x0691, 0x0694, 0x069B, 0x069C, 0x069D, 0x06A2,
+  0x06A4, 0x06A7, 0x06A9, 0x06AD, 0x06BC, 0x06BD, 0x06BE, 0x06BF,
+  0x06C0, 0x06C1, 0x06C2, 0x06C3, 0x06C4, 0x06C6, 0x06E0, 0x06E1,
+  0x06E2, 0x06E5, 0x06E6, 0x06E7, 0x06E8, 0x06E9, 0x06EB, 0x06EC,
+  0x06EF, 0x06F0, 0x06F1, 0x06F2, 0x06F3, 0x06F4, 0x06F5, 0x06F6,
+  0x06F7, 0x06F8, 0x06F9, 0x06FA, 0x06FB, 0x06FC, 0x06FD, 0x06FE,
+  0x06FF, 0x0703, 0x071E, 0x071F, 0x0720, 0x072A, 0x0736, 0x0737,
+  0x0750, 0x0751, 0x4052, 0x4085,
+]
+models = [
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-a.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-b.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-c.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-d.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-e.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-f.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-g.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-h.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-i.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-j.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-k.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-l.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-m.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-n.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-o.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-p.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-q.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-r.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-s.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-t.glb",
+  "kenney/City Kit - Suburban/Models/GLB format/building-type-u.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-a.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-b.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-c.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-d.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-e.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-f.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-g.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-h.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-i.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-j.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-k.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-l.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-m.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-n.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-skyscraper-a.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-skyscraper-b.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-skyscraper-c.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-skyscraper-d.glb",
+  "kenney/City Kit - Commercial/Models/GLB format/building-skyscraper-e.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-a.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-b.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-c.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-d.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-e.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-f.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-g.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-h.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-i.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-j.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-k.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-l.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-m.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-n.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-o.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-p.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-q.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-r.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-s.glb",
+  "kenney/City Kit - Industrial/Models/GLB format/building-t.glb",
+]
 
 # Vehicles (issue #1928 step 8): Kenney car models within the 1.5x proportion guard; the rest
 # of the vehicle and military shapes draw props/ `vehicle:` generators.

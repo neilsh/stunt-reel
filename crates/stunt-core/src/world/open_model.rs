@@ -1568,6 +1568,89 @@ fn push_fitted_mesh(
     push_framed_mesh(ir, p, mesh, mesh, scenery_class)
 }
 
+/// How `frame` fits a box from `min` to `max`: the quarter turns that line its longer horizontal
+/// axis up with the box's (plus its own `yaw_quarters`), its turned bounds' minimum corner, and the
+/// stretch on each axis that fills the box.
+fn box_fit(frame: &OpenModelMesh, min: [f32; 3], max: [f32; 3]) -> (u8, [f32; 3], [f32; 3]) {
+    let frame_corners = || frame.triangles.iter().flat_map(|(t, _)| t.iter().copied());
+    let (lo, hi) = bounds(frame_corners());
+    let mesh_long_x = hi[0] - lo[0] >= hi[2] - lo[2];
+    let box_long_x = max[0] - min[0] >= max[2] - min[2];
+    let turns = frame
+        .yaw_quarters
+        .wrapping_add(u8::from(mesh_long_x != box_long_x))
+        % 4;
+    let turn = |mut q: [f32; 3]| {
+        for _ in 0..turns {
+            q = quarter_turn(q);
+        }
+        q
+    };
+    let (lo, hi) = bounds(frame_corners().map(turn));
+    let scale = [0, 1, 2].map(|i| {
+        let along = |v: [f32; 3]| v.get(i).copied().unwrap_or(0.0);
+        (along(max) - along(min)) / (along(hi) - along(lo)).max(1e-6)
+    });
+    (turns, lo, scale)
+}
+
+impl OpenModelMesh {
+    /// This mesh placed in the box from `min` to `max` as a prop of that box draws it: turned so
+    /// its longer horizontal axis lies along the box's (plus `yaw_quarters`), then stretched to
+    /// fill it. The result needs no turn, so a prop of that box draws it unchanged; it has no
+    /// turning `parts`.
+    #[must_use]
+    pub fn fitted(&self, min: [f32; 3], max: [f32; 3]) -> Self {
+        let (turns, lo, scale) = box_fit(self, min, max);
+        let turn = |mut q: [f32; 3]| {
+            for _ in 0..turns {
+                q = quarter_turn(q);
+            }
+            q
+        };
+        let place = |q: [f32; 3]| {
+            let [tx, ty, tz] = turn(q);
+            let ([lx, ly, lz], [sx, sy, sz], [mx, my, mz]) = (lo, scale, min);
+            [
+                (tx - lx).mul_add(sx, mx),
+                (ty - ly).mul_add(sy, my),
+                (tz - lz).mul_add(sz, mz),
+            ]
+        };
+        let fit_normal = |n: [f32; 3]| {
+            let [tx, ty, tz] = turn(n);
+            let [sx, sy, sz] = scale;
+            let n = [tx / sx, ty / sy, tz / sz];
+            let [x, y, z] = n;
+            let length = z.mul_add(z, x.mul_add(x, y * y)).sqrt().max(1e-12);
+            n.map(|v| v / length)
+        };
+        Self {
+            triangles: self
+                .triangles
+                .iter()
+                .map(|(t, c)| (t.map(place), *c))
+                .collect(),
+            yaw_quarters: 0,
+            parts: Vec::new(),
+            smooth: self
+                .smooth
+                .iter()
+                .map(|s| SmoothTriangle {
+                    normals: s.normals.map(fit_normal),
+                    ..*s
+                })
+                .collect(),
+            corner_colours: self.corner_colours.clone(),
+            corner_normals: self
+                .corner_normals
+                .iter()
+                .map(|n| n.map(fit_normal))
+                .collect(),
+        }
+    }
+}
+
 /// [`push_fitted_mesh`] for `mesh` placed as `frame` is: `frame`'s bounds and yaw fit it into
 /// `p`'s box, so `mesh` may reach past them.
 #[expect(
@@ -1582,22 +1665,13 @@ fn push_framed_mesh(
     scenery_class: u8,
 ) -> Vec<JointTurn> {
     let base = arena_index(ir.vertices.len());
-    let frame_corners = || frame.triangles.iter().flat_map(|(t, _)| t.iter().copied());
-    let (lo, hi) = bounds(frame_corners());
-    let mesh_long_x = hi[0] - lo[0] >= hi[2] - lo[2];
-    let box_long_x = p.max[0] - p.min[0] >= p.max[2] - p.min[2];
-    let turns = (frame.yaw_quarters + u8::from(mesh_long_x != box_long_x)) % 4;
+    let (turns, lo, [sx, sy, sz]) = box_fit(frame, p.min, p.max);
     let turn = |mut q: [f32; 3]| {
         for _ in 0..turns {
             q = quarter_turn(q);
         }
         q
     };
-    let (lo, hi) = bounds(frame_corners().map(turn));
-    let [sx, sy, sz] = [0, 1, 2].map(|i| {
-        let along = |v: [f32; 3]| v.get(i).copied().unwrap_or(0.0);
-        (along(p.max) - along(p.min)) / (along(hi) - along(lo)).max(1e-6)
-    });
     let place = |q: [f32; 3]| {
         let [x, y, z] = turn(q);
         [

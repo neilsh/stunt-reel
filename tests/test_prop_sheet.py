@@ -359,6 +359,29 @@ def test_an_asset_row_needs_exactly_one_of_id_and_class(tmp_path: Path) -> None:
         prop_sheet.read_assets(path)
 
 
+def test_an_ids_row_maps_each_of_its_props(tmp_path: Path) -> None:
+    path = tmp_path / "prop_assets.toml"
+    path.write_text(
+        '[[asset]]\nids = [0x1100, 0x1101]\nsplit = true\nmodels = ["a.glb"]\n', encoding="utf-8"
+    )
+    rows = prop_sheet.read_assets(path)
+    assert [(r.prop_id, r.models) for r in rows] == [(0x1100, ("a.glb",)), (0x1101, ("a.glb",))]
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        'ids = [0x1100]\nid = 0x1101\nmodels = ["a.glb"]\n',
+        'ids = []\nmodels = ["a.glb"]\n',
+    ],
+)
+def test_a_bad_ids_row_is_rejected(tmp_path: Path, row: str) -> None:
+    path = tmp_path / "prop_assets.toml"
+    path.write_text("[[asset]]\n" + row, encoding="utf-8")
+    with pytest.raises(ValueError, match="ids"):
+        prop_sheet.read_assets(path)
+
+
 def test_render_cells_runs_shape_views_once_per_side(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
