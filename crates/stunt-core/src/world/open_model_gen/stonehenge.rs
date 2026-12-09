@@ -1,5 +1,6 @@
-//! Generators for the standing stones of issue #2119: trilithons of rough uprights under a
-//! lintel, each a clean-room mesh authored long in `x` in a unit box standing on `y = 0`.
+//! Generators for the standing stones of issue #2119: straight tapered uprights under a lintel
+//! spanning `x`, each a clean-room mesh in a square unit footprint (a tie counts as long in `x`)
+//! standing on `y = 0`.
 
 use super::nature::hexahedron;
 use super::{OpenModelMesh, Paint, cuboid};
