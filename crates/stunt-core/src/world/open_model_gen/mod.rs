@@ -8,6 +8,7 @@ mod letters;
 mod lowpoly_tree;
 mod nature;
 mod signs;
+mod stadium;
 
 use super::open_model::{MeshPart, OpenModelMesh, crease_normals};
 use super::open_model_plane::PROPELLER_OPERAND;
@@ -98,6 +99,15 @@ pub const GENERATORS: &[&str] = &[
     "landmark:ruin:4",
     "landmark:ruin:5",
     "landmark:ruin:6",
+    "stadium:hall",
+    "stadium:hall:plain",
+    "stadium:bowl:blue:brown",
+    "stadium:bowl:blue:green",
+    "stadium:bowl:blue:green:rim",
+    "stadium:bowl:brown:pitch",
+    "stadium:seats",
+    "stadium:stand",
+    "stadium:field",
     "flat:road",
     "flat:highway",
     "flat:road:diag",
@@ -478,6 +488,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| animal::mesh(name))
             .or_else(|| signs::mesh(name))
             .or_else(|| dock::mesh(name))
+            .or_else(|| stadium::mesh(name))
             .or_else(|| super::open_model_vehicle::vehicle_mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
