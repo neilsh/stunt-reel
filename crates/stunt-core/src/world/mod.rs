@@ -48,7 +48,7 @@ pub use open_hill::OpenHill;
 pub use open_model::{
     Axis, CityGrid, Coast, District, IslandFeatures, LAND_COLOUR, LOT_COLOUR, MeshPart,
     OpenModelBox, OpenModelMesh, PropClass, PropOpenModel, RAIL_COLOUR, ROAD_COLOUR, RUNWAY_COLOUR,
-    Rail, RoadKit, Runway, SEA_COLOUR, SmoothTriangle, box_faces, build_open_model_world,
+    Rail, RoadKit, Runway, SEA_COLOUR, Scatter, SmoothTriangle, box_faces, build_open_model_world,
     class_colour, drop_town_roads, grid_streets, open_model_shape, strip_quad,
 };
 pub use open_model_gen::{ANIMAL_COLOURS, ANIMAL_KINDS, GENERATORS, LETTER_NAMES, generator_mesh};

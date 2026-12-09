@@ -109,6 +109,7 @@ impl OpenHill {
             }),
             colour: Some(self.colour),
             dressing: None,
+            scatter: None,
         })
     }
 }

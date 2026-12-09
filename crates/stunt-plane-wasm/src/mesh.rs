@@ -146,6 +146,7 @@ pub fn plane_mesh(
         mesh: None,
         colour: None,
         dressing: None,
+        scatter: None,
     };
     let mut ir = open_model_shape(&prop);
     lift_decals(&mut ir, min, max);

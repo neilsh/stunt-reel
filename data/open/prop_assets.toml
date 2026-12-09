@@ -6,7 +6,9 @@
 # generator. Props without a row keep their generator, plane model or box. A `dress = true` row
 # (with `look = "modern"`, by id only, on a prop with a model or generator) instead adds its model
 # on that model's open face under the modern look, fitted to the face rather than the box; its
-# `yaw` is 0 or 2, the opposite face. `tint = [r, g, b]` multiplies a row's model
+# `yaw` is 0 or 2, the opposite face. A dress row with `scatter = N` instead tries N times to place one
+# of its `models` (a model listed twice is picked twice as often) over the flanks of that model
+# under the modern look, `size = [lo, hi]` as shares of its height, kept off the top and off the `avoid` paint indices (#2178). `tint = [r, g, b]` multiplies a row's model
 # colours (white becomes the tint); no row sets one, as open models keep the Kenney palette (#2028).
 # `texture` draws a row's model with another texture under assets/packs/, such as a kit's
 # `Models/Textures/variation-a.png` (#2044).
@@ -528,6 +530,73 @@ models = ["quaternius/Tank Pack/GLB/Tank2.glb"]
 [[asset]]
 id = 0x3E2A
 models = ["quaternius/Tank Pack/GLB/Tank2.glb"]
+
+# Sand mesas and peaks (issue #2178): Nature Kit stones, and one bush in seven picks, scattered on the
+# flanks under the modern look; no cacti (Neil). `avoid = [38]` keeps clear of the asphalt roads (paint 38);
+# the tunnel mountains 0x05E2-0x05E5 are left out so no stone covers a portal's bore.
+
+[[asset]]
+id = 0x05DB
+dress = true
+look = "modern"
+scatter = 30
+size = [0.1, 0.22]
+avoid = [38]
+models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
+
+[[asset]]
+id = 0x05DC
+dress = true
+look = "modern"
+scatter = 30
+size = [0.1, 0.22]
+avoid = [38]
+models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
+
+[[asset]]
+id = 0x05DD
+dress = true
+look = "modern"
+scatter = 30
+size = [0.1, 0.22]
+avoid = [38]
+models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
+
+[[asset]]
+id = 0x05DF
+dress = true
+look = "modern"
+scatter = 30
+size = [0.1, 0.22]
+avoid = [38]
+models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
+
+[[asset]]
+id = 0x05E9
+dress = true
+look = "modern"
+scatter = 30
+size = [0.1, 0.22]
+avoid = [38]
+models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
+
+[[asset]]
+id = 0x05E7
+dress = true
+look = "modern"
+scatter = 30
+size = [0.1, 0.22]
+avoid = [38]
+models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
+
+[[asset]]
+id = 0x05F5
+dress = true
+look = "modern"
+scatter = 30
+size = [0.1, 0.22]
+avoid = [38]
+models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeB.glb", "kenney/Nature Kit/Models/GLTF format/stone_largeC.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallA.glb", "kenney/Nature Kit/Models/GLTF format/stone_smallB.glb", "kenney/Nature Kit/Models/GLTF format/stone_tallA.glb", "kenney/Nature Kit/Models/GLTF format/plant_bush.glb"]
 
 # Letters (issue #2110): every letter:<token> generator draws its extruded glyph (Quantico Bold; arrows drawn) from
 # this folder (python/scripts/letter_glbs.py), keeping the block glyph where a file is missing.
