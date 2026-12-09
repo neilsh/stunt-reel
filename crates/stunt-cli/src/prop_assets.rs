@@ -155,7 +155,10 @@ fn check_rows(file: &AssetsFile) -> Result<(), String> {
             if row.scatter.is_none() && (row.size.is_some() || !row.avoid.is_empty()) {
                 return Err("size and avoid need scatter".to_owned());
             }
-            if row.size.is_some_and(|[lo, hi]| !(lo > 0.0 && hi >= lo)) {
+            if row
+                .size
+                .is_some_and(|[lo, hi]| !(lo > 0.0 && hi >= lo && hi.is_finite()))
+            {
                 return Err("a scatter row's size is [smallest, largest] shares above 0".to_owned());
             }
         } else if row.scatter.is_some() || row.size.is_some() || !row.avoid.is_empty() {
@@ -1068,6 +1071,7 @@ mod tests {
             "[[asset]]\nid = 0x05E9\nscatter = 5\nmodels = [\"a.glb\"]\n",
             "[[asset]]\nid = 0x05E9\ndress = true\nlook = \"modern\"\nsize = [0.1, 0.2]\nmodels = [\"a.glb\"]\n",
             "[[asset]]\nid = 0x05E9\ndress = true\nlook = \"modern\"\nscatter = 5\nsize = [nan, 0.2]\nmodels = [\"a.glb\"]\n",
+            "[[asset]]\nid = 0x05E9\ndress = true\nlook = \"modern\"\nscatter = 5\nsize = [0.1, inf]\nmodels = [\"a.glb\"]\n",
             "[[asset]]\nid = 0x05E9\ndress = true\nlook = \"modern\"\nscatter = 5\nsize = [0.3, 0.1]\nmodels = [\"a.glb\"]\n",
         ] {
             let file: AssetsFile = toml::from_str(bad).expect("mapping parses");
