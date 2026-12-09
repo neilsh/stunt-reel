@@ -1,0 +1,240 @@
+# actors-bridge rows split out of actors.toml when it outgrew 24 KiB.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-bridge"
+
+[[prop]]
+id = 0x0228
+solid = true
+generator = "bridge:cable:fall"
+
+[[prop]]
+id = 0x0229
+solid = true
+generator = "bridge:cable:fall"
+
+[[prop]]
+id = 0x022B
+solid = true
+generator = "bridge:cable:fall"
+
+[[prop]]
+id = 0x022C
+solid = true
+generator = "bridge:cable:fall"
+
+[[prop]]
+id = 0x022E
+solid = true
+generator = "bridge:cable:fall"
+
+[[prop]]
+id = 0x022F
+solid = true
+generator = "bridge:cable:fall"
+
+[[prop]]
+id = 0x0231
+solid = true
+generator = "bridge:cable:fall"
+
+[[prop]]
+id = 0x0232
+solid = true
+generator = "bridge:cable:fall"
+
+[[prop]]
+id = 0x023C
+min = [-4.0, 7.5, -4.0]
+max = [4.0, 8.5, 4.0]
+solid = true
+generator = "bridge:truss"
+
+[[prop]]
+id = 0x023F
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x0240
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x024D
+solid = true
+generator = "bridge:truss"
+
+[[prop]]
+id = 0x0272
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x0273
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x0274
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x0275
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x0276
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x0277
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x0278
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x0279
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x027A
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x027B
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x027C
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x027D
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x027E
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x027F
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x0280
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x0281
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x0292
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x02E8
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02E9
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02EA
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02EB
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02F4
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02F5
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02F6
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02F7
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x034D
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x044C
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x044E
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x044F
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x058B
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x05D9
+solid = true
+generator = "bridge:piers"
+
+[[prop]]
+id = 0x4029
+solid = true
+generator = "bridge:draw"
+
+[[prop]]
+id = 0x4034
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x4035
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x406A
+solid = true
+generator = "bridge:deck"

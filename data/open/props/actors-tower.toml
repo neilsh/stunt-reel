@@ -1,0 +1,105 @@
+# actors-tower rows split out of actors.toml when it outgrew 24 KiB.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-tower"
+
+[[prop]]
+id = 0x0242
+min = [-6.0, 0.0, -1.0]
+max = [6.0, 16.0, 1.0]
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x0243
+min = [-6.0, 0.0, -1.0]
+max = [6.0, 16.0, 1.0]
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x0245
+min = [-6.0, 0.0, -1.0]
+max = [6.0, 16.0, 1.0]
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x0248
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x0249
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x024B
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x0282
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 12.4, 6.0]
+solid = true
+generator = "tower:castle"
+
+[[prop]]
+id = 0x0291
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 19.1, 6.0]
+solid = true
+generator = "tower:castle"
+
+[[prop]]
+id = 0x0316
+min = [-2.0, 0.0, -2.0]
+max = [2.0, 30.0, 2.0]
+solid = true
+generator = "tower:control"
+
+[[prop]]
+id = 0x04F9
+solid = true
+generator = "tower:control"
+
+[[prop]]
+id = 0x3F27
+solid = true
+generator = "tower:water"
+
+[[prop]]
+id = 0x3F4F
+solid = true
+generator = "tower:water"
+
+[[prop]]
+id = 0x4015
+solid = true
+generator = "tower:castle"
+
+[[prop]]
+id = 0x4016
+solid = true
+generator = "tower:castle"
+
+[[prop]]
+id = 0x4039
+solid = true
+generator = "tower:water"
+
+[[prop]]
+id = 0x407E
+solid = true
+generator = "tower:control"
+
+[[prop]]
+id = 0x4086
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x408D
+solid = true
+generator = "tower:water"

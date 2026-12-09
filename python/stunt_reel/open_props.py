@@ -13,6 +13,18 @@ lazy from pathlib import Path
 
 #: Every group file, with what it holds.
 GROUPS: dict[str, str] = {
+    "actors-billboard": "the actors' billboard rows, split out when actors outgrew 24 KiB",
+    "actors-boat": "the actors' boat rows, split out when actors outgrew 24 KiB",
+    "actors-bridge": "the actors' bridge rows, split out when actors outgrew 24 KiB",
+    "actors-fence": "the actors' fence rows, split out when actors outgrew 24 KiB",
+    "actors-flag": "the actors' flag rows, split out when actors outgrew 24 KiB",
+    "actors-plate": "the actors' plate rows, split out when actors outgrew 24 KiB",
+    "actors-post": "the actors' post rows, split out when actors outgrew 24 KiB",
+    "actors-pylon": "the actors' pylon rows, split out when actors outgrew 24 KiB",
+    "actors-sign": "the actors' sign rows, split out when actors outgrew 24 KiB",
+    "actors-tower": "the actors' tower rows, split out when actors outgrew 24 KiB",
+    "actors-wall": "the actors' wall rows, split out when actors outgrew 24 KiB",
+    "actors-wires": "the actors' wires rows, split out when actors outgrew 24 KiB",
     "actors": "vault and actor shapes that are no vehicle or letter: eggs, birds, the camera rig, plates, spheres",
     "actors-building": "the actors' building rows, split out when actors outgrew 24 KiB",
     "actors-flat": "the actors' flat ground and fill rows, split out when actors outgrew 24 KiB",
@@ -56,7 +68,28 @@ ROAD_GROUND = ("flat:road", "flat:highway", "flat:runways", "flat:fill:grey", "f
 WATER_GROUND = ("flat:coast", "flat:lake", "flat:fill:water")
 AIR_KINDS = frozenset({"helicopter", "balloon", "zeppelin", "ufo", "paraglider", "satellite"})
 #: ``actors`` kinds that hold their own ``actors-<kind>.toml``; the group outgrew 24 KiB.
-ACTOR_SPLIT_KINDS = frozenset({"building", "dock", "flat", "ramp", "rock", "scenery"})
+ACTOR_SPLIT_KINDS = frozenset(
+    {
+        "building",
+        "dock",
+        "flat",
+        "ramp",
+        "rock",
+        "scenery",
+        "billboard",
+        "boat",
+        "bridge",
+        "fence",
+        "flag",
+        "plate",
+        "post",
+        "pylon",
+        "sign",
+        "tower",
+        "wall",
+        "wires",
+    }
+)
 
 
 def _kind(generator: str) -> str:
