@@ -1,7 +1,7 @@
 ---
 title: "Distill research/playone-exe/angle-bank.md"
 started: 2026-12-08
-outcome: ""
+outcome: "Note distilled under its budget; the frame-spacing table, the labelled-picture tables and the #1353, #1641, #1657 and #1726 rounds live in journal.md."
 ---
 # Distill `angle-bank.md`
 
