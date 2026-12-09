@@ -7,6 +7,7 @@ mod landmark;
 mod letters;
 mod lowpoly_tree;
 mod nature;
+mod scenery;
 mod signs;
 
 use super::open_model::{MeshPart, OpenModelMesh, crease_normals};
@@ -98,6 +99,26 @@ pub const GENERATORS: &[&str] = &[
     "landmark:ruin:4",
     "landmark:ruin:5",
     "landmark:ruin:6",
+    "scenery:tower:suspension",
+    "scenery:canopy:octagon",
+    "scenery:canopy:square",
+    "scenery:plaza:figures",
+    "scenery:plant:flat:0",
+    "scenery:plant:flat:1",
+    "scenery:plant:basin",
+    "scenery:statue:plinth",
+    "scenery:statue:gold",
+    "scenery:blocks:scattered",
+    "scenery:fountain:tiers",
+    "scenery:complex:0",
+    "scenery:complex:1",
+    "scenery:complex:2",
+    "scenery:complex:3",
+    "scenery:yard:lines",
+    "scenery:pad:cables",
+    "scenery:rail:yard",
+    "scenery:rail:outline",
+    "scenery:lawn:triangle",
     "flat:road",
     "flat:highway",
     "flat:road:diag",
@@ -475,6 +496,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| lowpoly_tree::mesh(name))
             .or_else(|| infrastructure::mesh(name))
             .or_else(|| landmark::mesh(name))
+            .or_else(|| scenery::mesh(name))
             .or_else(|| animal::mesh(name))
             .or_else(|| signs::mesh(name))
             .or_else(|| dock::mesh(name))
