@@ -17,6 +17,12 @@ id = 0x02A6
 generator = "hill:peak:grass"
 
 [[prop]]
+id = 0x036B
+solid = true
+generator = "arch:tan"
+yaw = 1
+
+[[prop]]
 id = 0x03DA
 generator = "hill:peak:grass"
 

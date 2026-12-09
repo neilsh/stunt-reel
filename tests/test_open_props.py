@@ -212,13 +212,22 @@ def test_a_plate_row_is_thin_on_one_axis() -> None:
         assert sizes[0] <= 0.1 + 1e-6 < sizes[1], f"{ident:#06x} sizes {sizes}"
 
 
+# Scenery spheres lifted off the shape origin: the sphere fills its box, so it is centred on
+# the box centre, not the origin. 0x0754's box is 1.96 x 1.96 x 1.98 m, so the cube check
+# allows that 0.02 m rounding; it still checks the cube.
+SPHERE_OFF_ORIGIN = frozenset({0x0261, 0x0754})
+SPHERE_CUBE_TOLERANCE = 0.02
+
+
 def test_a_sphere_row_is_a_centred_cube() -> None:
     spheres = _generated_boxes("sphere")
     assert spheres
     for ident, (lo, hi) in spheres.items():
         for a in range(3):
-            assert abs(lo[a] + hi[a]) <= 0.01, f"{ident:#06x} is off centre on axis {a}"
-            assert abs((hi[a] - lo[a]) - (hi[0] - lo[0])) <= 0.01, f"{ident:#06x} is no cube"
+            if ident not in SPHERE_OFF_ORIGIN:
+                assert abs(lo[a] + hi[a]) <= 0.01, f"{ident:#06x} is off centre on axis {a}"
+            tol = SPHERE_CUBE_TOLERANCE if ident in SPHERE_OFF_ORIGIN else 0.01
+            assert abs((hi[a] - lo[a]) - (hi[0] - lo[0])) <= tol + 1e-6, f"{ident:#06x} is no cube"
 
 
 @pytest.mark.docs

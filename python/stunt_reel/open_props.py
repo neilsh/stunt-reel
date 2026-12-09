@@ -14,6 +14,8 @@ lazy from pathlib import Path
 #: Every group file, with what it holds.
 GROUPS: dict[str, str] = {
     "actors": "vault and actor shapes that are no vehicle or letter: eggs, birds, the camera rig, plates, spheres",
+    "actors-building": "the actors' building rows, split out when actors outgrew 24 KiB",
+    "actors-flat": "the actors' flat ground and fill rows, split out when actors outgrew 24 KiB",
     "actors-letters": "the block letters and symbols, drawn by letter generators",
     "buildings": "buildings, hangars, churches and small building props",
     "buildings-lots": "house lots and town blocks",
@@ -49,6 +51,8 @@ STRUCTURE_CATEGORIES = frozenset(
 ROAD_GROUND = ("flat:road", "flat:highway", "flat:runways", "flat:fill:grey", "flat:triangle:grey")
 WATER_GROUND = ("flat:coast", "flat:lake", "flat:fill:water")
 AIR_KINDS = frozenset({"helicopter", "balloon", "zeppelin", "ufo", "paraglider", "satellite"})
+#: ``actors`` kinds that hold their own ``actors-<kind>.toml``; the group outgrew 24 KiB.
+ACTOR_SPLIT_KINDS = frozenset({"building", "flat"})
 
 
 def _kind(generator: str) -> str:
@@ -94,7 +98,11 @@ def group_of(row: dict[str, Any], shape: dict[str, str] | None) -> str:
         return "vehicles-road"
     if cls == "building":
         return "buildings"
-    return "actors-letters" if kind == "letter" else "actors"
+    if kind == "letter":
+        return "actors-letters"
+    if kind in ACTOR_SPLIT_KINDS:
+        return f"actors-{kind}"
+    return "actors"
 
 
 def read_shapes(open_dir: Path) -> dict[int, dict[str, str]]:

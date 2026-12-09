@@ -340,6 +340,10 @@ solid = true
 generator = "fence:edge"
 
 [[prop]]
+id = 0x0390
+generator = "cactus:green"
+
+[[prop]]
 id = 0x03CE
 min = [-6.0, 0.0, -6.0]
 max = [6.0, 19.1, 6.0]
@@ -521,6 +525,11 @@ min = [-8.0, 0.0, -4.0]
 max = [8.0, 31.9, 4.0]
 solid = true
 generator = "bridge:pier"
+
+[[prop]]
+id = 0x0578
+solid = true
+generator = "landmark:platform:oil"
 
 [[prop]]
 id = 0x058A
