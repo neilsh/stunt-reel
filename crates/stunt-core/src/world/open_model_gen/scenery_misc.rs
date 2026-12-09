@@ -931,6 +931,16 @@ const TABLE: &[(&str, &[Part])] = &[
         )],
     ),
     (
+        "scenery:block:brown",
+        &[Part(
+            &[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+            0.0,
+            1.0,
+            1.0,
+            HANGAR_OLIVE,
+        )],
+    ),
+    (
         "scenery:posts:wires",
         &[
             Part(
@@ -988,7 +998,7 @@ const TABLE: &[(&str, &[Part])] = &[
                 0.04,
                 1.0,
                 0.05,
-                WALL_TAN,
+                WALL_WHITE,
             ),
             Part(
                 &[[0.43, 0.43], [0.57, 0.43], [0.57, 0.57], [0.43, 0.57]],

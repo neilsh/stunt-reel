@@ -310,7 +310,7 @@ generator = "scenery:block:brick"
 [[prop]]
 id = 0x05A6
 solid = true
-generator = "scenery:pennant:float"
+generator = "scenery:block:brown"
 
 [[prop]]
 id = 0x05A9
