@@ -71,6 +71,21 @@ pub(super) const NAMES: &[&str] = &[
     "lot:small:corner:tl",
     "lot:small:corner:br",
     "lot:small:trapezoid",
+    "building:compound:three",
+    "building:diamond",
+    "building:tower:pyramid",
+    "building:tower:wings:diamond",
+    "building:tower:wings:oval",
+    "building:compound:mast:dark",
+    "building:compound:mast:pale",
+    "building:compound:low",
+    "building:slab:a",
+    "building:slab:b",
+    "building:slab:c",
+    "building:slab:d",
+    "building:slab:e",
+    "building:slab:f",
+    "building:gable:board",
 ];
 
 /// Appends the box `[u0, v0]..[u1, v1]` from `low` to `high`.
@@ -248,6 +263,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
             &[],
             &[],
         ),
+        _ if base.starts_with("building:") => mass(base)?,
         _ => {
             if let Some(index) = base.strip_prefix("town_block:sparse:") {
                 sparse_block(index.parse::<usize>().ok().filter(|&i| i < SPARSE.len())?)
@@ -259,6 +275,124 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     fill_plan(&mut mesh);
     orient(&mut mesh, long_z, half);
     Some(mesh)
+}
+
+/// The slanted dark slabs `building:slab:a` to `f`: a plan, and how far the top shrinks.
+const SLABS: [(&[[f32; 2]], f32); 6] = [
+    (&[[0.15, 0.2], [0.5, 0.0], [1.0, 0.8], [0.6, 1.0]], 1.0),
+    (&[[0.15, 0.0], [0.7, 0.1], [0.9, 1.0], [0.35, 0.9]], 1.0),
+    (&[[0.0, 0.25], [1.0, 0.0], [1.0, 0.7], [0.0, 1.0]], 1.0),
+    (&[[0.0, 0.75], [0.8, 0.0], [1.0, 0.2], [0.2, 1.0]], 1.0),
+    (&[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]], 0.55),
+    (&[[0.2, 0.0], [0.7, 0.0], [1.0, 1.0], [0.0, 1.0]], 1.0),
+];
+
+/// A building mass named `name`, in sheet coordinates, or `None` for another name.
+fn mass(name: &str) -> Option<OpenModelMesh> {
+    let mut mesh = OpenModelMesh::default();
+    match name {
+        "building:compound:three" => {
+            block(&mut mesh, [0.0, 0.3], [0.25, 0.9], 0.0, 0.35, WALL_GREY);
+            block(&mut mesh, [0.3, 0.45], [0.45, 0.85], 0.0, 0.25, WALL_GREY);
+            block(&mut mesh, [0.5, 0.3], [0.75, 0.9], 0.0, 0.4, MAUVE);
+            block(&mut mesh, [0.82, 0.05], [1.0, 0.4], 0.0, 1.0, WALL_GREY);
+            block(&mut mesh, [0.85, 0.08], [0.97, 0.37], 1.0, 1.0, ROOF_DARK);
+        }
+        "building:diamond" => {
+            plan_top(
+                &mut mesh,
+                &[[0.5, 0.0], [1.0, 0.5], [0.5, 1.0], [0.0, 0.5]],
+                0.0,
+                1.0,
+                1.0,
+                ROOF_DARK,
+            );
+        }
+        "building:tower:pyramid" => {
+            plan_top(
+                &mut mesh,
+                &[[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]],
+                0.0,
+                0.15,
+                0.6,
+                GREY_GREEN,
+            );
+            block(&mut mesh, [0.2, 0.2], [0.8, 0.8], 0.15, 0.7, WALL_BRICK);
+            block(&mut mesh, [0.48, 0.48], [0.52, 0.52], 0.7, 1.0, ROOF_DARK);
+        }
+        "building:tower:wings:diamond" | "building:tower:wings:oval" => {
+            block(&mut mesh, [0.0, 0.1], [0.45, 0.9], 0.0, 0.3, MAUVE);
+            block(&mut mesh, [0.12, 0.3], [0.33, 0.7], 0.3, 1.0, WALL_GREY);
+            if name.ends_with("diamond") {
+                plan_top(
+                    &mut mesh,
+                    &[[0.8, 0.3], [0.95, 0.5], [0.8, 0.7], [0.65, 0.5]],
+                    0.0,
+                    0.1,
+                    1.0,
+                    WALL_WHITE,
+                );
+            } else {
+                round_prism(&mut mesh, (0.8, 0.5), 0.15, 0.0, 0.1, 8, GREY_GREEN);
+            }
+        }
+        "building:compound:mast:dark" | "building:compound:mast:pale" => {
+            let mast = if name.ends_with("dark") {
+                ROOF_DARK
+            } else {
+                WALL_WHITE
+            };
+            block(&mut mesh, [0.0, 0.45], [0.5, 0.6], 0.0, 0.14, ROOF_DARK);
+            block(&mut mesh, [0.3, 0.62], [0.9, 0.85], 0.0, 0.14, ROOF_DARK);
+            block(&mut mesh, [0.55, 0.15], [1.0, 0.35], 0.0, 0.2, WALL_BRICK);
+            block(&mut mesh, [0.6, 0.38], [0.72, 0.5], 0.0, 1.0, mast);
+        }
+        "building:compound:low" => {
+            block(&mut mesh, [0.0, 0.45], [0.5, 0.6], 0.0, 0.14, ROOF_DARK);
+            block(&mut mesh, [0.3, 0.62], [0.9, 0.85], 0.0, 0.14, ROOF_DARK);
+            block(&mut mesh, [0.55, 0.15], [1.0, 0.35], 0.0, 0.2, WALL_BRICK);
+            block(&mut mesh, [0.65, 0.41], [0.67, 0.43], 0.0, 1.0, WALL_GREY);
+        }
+        "building:gable:board" => {
+            // Two triangular gable ends a long span apart.
+            gable_roof(&mut mesh, [0.0, 0.0, 0.0], [0.08, 1.0, 1.0], ROOF_DARK);
+            gable_roof(&mut mesh, [0.92, 0.0, 0.0], [1.0, 1.0, 1.0], ROOF_DARK);
+        }
+        _ => {
+            let letter = name.strip_prefix("building:slab:")?;
+            let index = usize::from(letter.bytes().next()?.checked_sub(b'a')?);
+            let &(points, top) = SLABS.get(index)?;
+            plan_top(&mut mesh, points, 0.0, 1.0, top, ROOF_DARK);
+        }
+    }
+    Some(mesh)
+}
+
+/// Appends a convex plan prism from `low` to `high`, its top scaled by `top` about the centre.
+fn plan_top(
+    mesh: &mut OpenModelMesh,
+    points: &[[f32; 2]],
+    low: f32,
+    high: f32,
+    top: f32,
+    paint: Paint,
+) {
+    #[expect(clippy::cast_precision_loss, reason = "a polygon has a few corners")]
+    let n = points.len() as f32;
+    let cu = points.iter().map(|p| p[0]).sum::<f32>() / n;
+    let cv = points.iter().map(|p| p[1]).sum::<f32>() / n;
+    prism(
+        mesh,
+        points,
+        |[u, v], end| {
+            if end {
+                [cu + (u - cu) * top, high, cv + (v - cv) * top]
+            } else {
+                [u, low, v]
+            }
+        },
+        paint,
+    );
 }
 
 /// The small building in a large lot named `name`, outline included.

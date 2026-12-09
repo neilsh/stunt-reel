@@ -103,6 +103,11 @@ solid = true
 generator = "building:flat:grey"
 
 [[prop]]
+id = 0x05A0
+solid = true
+generator = "building:compound:three:t"
+
+[[prop]]
 id = 0x05E1
 solid = true
 generator = "building:flat:grey"
@@ -227,6 +232,11 @@ solid = true
 generator = "building:gable:grey"
 
 [[prop]]
+id = 0x0668
+solid = true
+generator = "building:diamond"
+
+[[prop]]
 id = 0x0673
 solid = true
 generator = "building:gable:brick"
@@ -272,6 +282,11 @@ solid = true
 generator = "building:gable:grey"
 
 [[prop]]
+id = 0x06B8
+solid = true
+generator = "building:tower:pyramid"
+
+[[prop]]
 id = 0x06BC
 solid = true
 generator = "building:gable:brick"
@@ -300,6 +315,16 @@ generator = "building:flat:grey"
 id = 0x06C6
 solid = true
 generator = "building:gable:brick"
+
+[[prop]]
+id = 0x06CB
+solid = true
+generator = "building:tower:wings:diamond:t"
+
+[[prop]]
+id = 0x06CC
+solid = true
+generator = "building:tower:wings:oval:t"
 
 [[prop]]
 id = 0x06E2
@@ -377,6 +402,21 @@ solid = true
 generator = "building:flat:grey"
 
 [[prop]]
+id = 0x071E
+solid = true
+generator = "building:compound:mast:dark:t"
+
+[[prop]]
+id = 0x071F
+solid = true
+generator = "building:compound:mast:pale:t"
+
+[[prop]]
+id = 0x0720
+solid = true
+generator = "building:compound:low:t"
+
+[[prop]]
 id = 0x072A
 solid = true
 generator = "building:flat:grey"
@@ -397,14 +437,49 @@ solid = true
 generator = "building:flat:grey"
 
 [[prop]]
+id = 0x07C8
+solid = true
+generator = "building:slab:a:z"
+
+[[prop]]
+id = 0x07CA
+solid = true
+generator = "building:slab:b:z"
+
+[[prop]]
+id = 0x07D5
+solid = true
+generator = "building:slab:c:z"
+
+[[prop]]
+id = 0x07D8
+solid = true
+generator = "building:gable:board:t"
+
+[[prop]]
+id = 0x07E1
+solid = true
+generator = "building:slab:d:t"
+
+[[prop]]
 id = 0x07E3
 solid = true
 generator = "building:tower:grey"
 
 [[prop]]
+id = 0x07E5
+solid = true
+generator = "building:slab:e"
+
+[[prop]]
 id = 0x07E7
 solid = true
 generator = "building:flat:grey"
+
+[[prop]]
+id = 0x07EC
+solid = true
+generator = "building:slab:f:z"
 
 [[prop]]
 id = 0x07EE
