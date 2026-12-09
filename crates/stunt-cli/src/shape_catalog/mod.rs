@@ -9,7 +9,7 @@
 //! data root: the names are the game's own strings (`NOTICE.md`), so the catalog is never
 //! committed. The renderer reads none of it.
 
-mod census;
+pub(crate) mod census;
 mod report;
 mod screen;
 #[cfg(test)]

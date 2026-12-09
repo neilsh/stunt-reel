@@ -40,6 +40,7 @@ mod playback;
 mod prop_assets;
 mod scene;
 mod set_cmd;
+mod shape_boxes;
 mod shape_catalog;
 mod shape_views;
 mod sod_census;
@@ -118,6 +119,13 @@ fn main() {
         }
         Some("map-contacts") => {
             if let Err(e) = map_contacts::run(subcommand_args) {
+                eprintln!("[stuntreel error] {e}");
+                std::process::exit(1);
+            }
+            return;
+        }
+        Some("shape-boxes") => {
+            if let Err(e) = shape_boxes::run(subcommand_args) {
                 eprintln!("[stuntreel error] {e}");
                 std::process::exit(1);
             }
