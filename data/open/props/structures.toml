@@ -468,6 +468,11 @@ id = 0x037E
 generator = "flat:fill:grey"
 
 [[prop]]
+id = 0x037F
+solid = true
+generator = "scenery:board:tan"
+
+[[prop]]
 id = 0x0388
 solid = true
 generator = "fence:rail"
@@ -517,6 +522,16 @@ generator = "cactus:green"
 id = 0x03C6
 solid = true
 generator = "scenery:fountain:tiers"
+
+[[prop]]
+id = 0x03C8
+solid = true
+generator = "scenery:mailbox:dark:z"
+
+[[prop]]
+id = 0x03C9
+solid = true
+generator = "scenery:mailbox:light:z"
 
 [[prop]]
 id = 0x03CE
@@ -576,6 +591,16 @@ min = [-10.0, 0.0, -4.0]
 max = [10.0, 83.0, 4.0]
 solid = true
 generator = "tower:bridge"
+
+[[prop]]
+id = 0x03E0
+solid = true
+generator = "scenery:ramp:legs:z"
+
+[[prop]]
+id = 0x03E1
+solid = true
+generator = "scenery:blocks:scatter:z"
 
 [[prop]]
 id = 0x03E4
@@ -810,6 +835,11 @@ max = [4.0, 8.2, 42.0]
 generator = "wires"
 
 [[prop]]
+id = 0x05A4
+solid = true
+generator = "scenery:pennant:orange:z"
+
+[[prop]]
 id = 0x05A7
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 8.2, 4.0]
@@ -831,6 +861,16 @@ generator = "pylon"
 [[prop]]
 id = 0x05B9
 generator = "pylon"
+
+[[prop]]
+id = 0x05C7
+solid = true
+generator = "scenery:sign:board:sage:z"
+
+[[prop]]
+id = 0x05C8
+solid = true
+generator = "scenery:sign:board:green:z"
 
 [[prop]]
 id = 0x05CB
@@ -968,6 +1008,11 @@ generator = "tunnel:portal"
 yaw = 1
 
 [[prop]]
+id = 0x0649
+solid = true
+generator = "scenery:post:crossbar"
+
+[[prop]]
 id = 0x064E
 min = [-3.9, 0.0, -0.9]
 max = [3.9, 19.5, 0.9]
@@ -996,6 +1041,16 @@ solid = true
 generator = "billboard"
 
 [[prop]]
+id = 0x0657
+solid = true
+generator = "scenery:lamp:street:z"
+
+[[prop]]
+id = 0x0659
+solid = true
+generator = "scenery:lamp:street:z:t"
+
+[[prop]]
 id = 0x065B
 solid = true
 generator = "sign"
@@ -1016,6 +1071,11 @@ min = [-1.7, 0.0, -1.7]
 max = [1.7, 7.8, 1.7]
 solid = true
 generator = "tower:water"
+
+[[prop]]
+id = 0x0667
+solid = true
+generator = "scenery:tank:round"
 
 [[prop]]
 id = 0x06B7

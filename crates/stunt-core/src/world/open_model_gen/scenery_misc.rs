@@ -16,11 +16,18 @@ const MAUVE: Paint = Paint {
     bright: 16,
 };
 
-/// The marker orange.
+/// The pennants' orange: the effect ramp's orange end, which the island recolour leaves alone.
 const ORANGE: Paint = Paint {
-    base: 80,
-    dim: 10,
-    bright: 15,
+    base: 200,
+    dim: 0,
+    bright: 1,
+};
+
+/// The grey green of the road signs' boards.
+const GREY_GREEN: Paint = Paint {
+    base: 160,
+    dim: 2,
+    bright: 6,
 };
 
 /// One slab: its plan `[u, v]`, from `low` to `high`, its top scaled about the plan's centre.
@@ -1000,7 +1007,7 @@ const TABLE: &[(&str, &[Part])] = &[
                 0.45,
                 1.0,
                 1.0,
-                SAGE,
+                GREY_GREEN,
             ),
             Part(
                 &[[0.45, 0.02], [0.55, 0.02], [0.55, 0.06], [0.45, 0.06]],
@@ -1139,7 +1146,7 @@ const TABLE: &[(&str, &[Part])] = &[
                 0.95,
                 1.0,
                 1.0,
-                SAGE,
+                GREY_GREEN,
             ),
         ],
     ),
