@@ -1,7 +1,7 @@
 ---
 title: "Distill research/formats/auxiliary/set.md"
 started: 2026-12-05
-outcome: ""
+outcome: "set.md distilled to current truth; the stride correction, the TYPESET flip method and the closed backlog rows live in journal.md."
 ---
 # Distill `set.md`
 

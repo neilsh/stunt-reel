@@ -7,7 +7,7 @@ sidebar_label: ".SET scenery & world layout"
 ## 1. Overview & File Identification
 
 A `.SET` file is a complete *Stunt Island* scene: the stage's global settings, its props and its scripted events.
-`STUNT.EXE`'s Set Designer alone writes and reads it; the string evidence is in [`research/stunt-exe/sets.md`](../../stunt-exe/sets.md).
+Of the game's three executables only `STUNT.EXE` reads and writes it (`TYPESET.EXE`, a retail utility, also reads it); the string evidence is in [`research/stunt-exe/sets.md`](../../stunt-exe/sets.md).
 Neither `makeone.img` nor `playone.img` contains the `.SET` string — both reference only `VAULT\*.TKE`, `VAULT\*.FLM`, `VAULT\SPOOL.$$$` and `VAULT\*.*` — so the film linker and the player reach a set through the `.ALL` archive rather than by opening the file.
 
 - **Magic bytes:** none.
@@ -142,7 +142,7 @@ A field named *unknown* has no reading yet.
 The dumps print every Anim value, Acceleration and Distance Anim as 0 in the 7 sets the corpus holds, so the fields above that name them come from `TYPESET` byte flips on four `BOMBING.SET` props (Face, Spot and two Free; no Seek, Follow or Attach prop).
 Every flipped anim word prints within 1 of $\text{value} \times 360 / 65536 \times 50$, so `0x4000` prints 4500 and `0x0001` prints 0; the Yawing, Heading Yaw and Offset Yaw anims print negated, as the yaw angles do, and the roll and pitch anims do not.
 That scale is degrees per second for a word in BAM per tick at 50 Hz, and the heading anims would then be the rates of `+0x28` and `+0x2A`; both readings are `[Supported Inference]`, since no flip shows a prop move.
-Where a prop's dump had no line for a field, flipping its bytes showed no change: `+0x22`–`+0x27` on the Spot prop and on the Free prop in a recording slot, and `+0x2C`–`+0x2F` and `+0x32` on the Face prop.
+Where a prop's dump had no line for a field, flipping its bytes showed no change: `+0x22`–`+0x27` on the Spot prop and on the Free prop in a recording slot, whose dumps print no Roll, Pitch or Yaw, and `+0x2C`–`+0x2F` and `+0x32` on the Face prop, whose dump prints no heading or Acceleration.
 On the Spot prop a `+0x31` of `0x01` prints an empty method name and `0x02` to `0x20` print `(null)`, with no other line changed, `0x40` changes nothing, and `0x80` and `0xFF` change which lines it prints; on the Face and Free props every nonzero value tried changes which lines print.
 `+0x18`–`+0x19` and `+0x35`–`+0x3D` (every single-bit flip and the fills `0x00` and `0xFF` of each byte), bit 0 of `+0x02` and bits 1, 3 and 4 of `+0x03` printed no change on any of the four props; `TYPESET` does not print them, which leaves open whether the game reads them.
 `[Bounded Observation]`: one set and one `TYPESET` build (MD5 `40a0c481…`).
@@ -164,7 +164,7 @@ Bit 5 is the editor's EXP switch and bit 3 its COLL: on two `BALLOON.SET` props,
 Bits 4, 6 and 7 are never set in the 2,032 records, and flipping bit 0 on four `BOMBING.SET` props, and bits 4, 6 and 7 on one, changes no printed line. `[Bounded Observation]`
 In `STUNT.EXE`, bit 0 is the mark the game clears on every active actor each tick and sets when it moves one, so a set stores whatever it held when saved; set in 2,028 of 2,032 records.
 `change collideability` and `change auto zoom` write bits 3 and 2, and auto zoom runs in flight while bit 2 is set. `[Established]`
-_Source: [header fields and flag bits](../../../work/2026-12/1798_set-remaining-fields/journal.md#2026-12-05-time-of-day-initial-view-tuning-bytes-and-the-shadow-and-explode-bits); [STUNT.EXE's prop loader](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)._
+_Source: [flips](../../../work/2026-11/835_set-prop-fields/journal.md#2026-11-24-typeset-byte-flips-on-four-bombingset-prop-records); [129 sets](../../../work/2026-11/483_set-prop-slots/journal.md#2026-11-20-prop-slot-rules-and-columns-on-all-129-sets); [header fields and flag bits](../../../work/2026-12/1798_set-remaining-fields/journal.md#2026-12-05-time-of-day-initial-view-tuning-bytes-and-the-shadow-and-explode-bits); [STUNT.EXE's prop loader](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe)._
 
 ### 3.3 Prop Placement Flags (`placement_flags`, `+0x03`)
 
@@ -184,7 +184,7 @@ Bit 1 is set in 1,991 records, bit 3 in 882 and bit 4 in 1,810; bits 5 to 7 are 
 It sets bit 1, which the flight start clears for a prop whose `+0x34` bit 6 hides it, and which `change visibility` sets and clears.
 It sets bits 3 and 4 and clears bits 5 to 7; then, for every prop but slot 0's, it clears bits 1 and 2 when the shape is 0 (the loader sets bit 1 again afterwards), and for a Face or Free prop only, clears bit 3 when speed (`+0x1E`) and acceleration (`+0x32`) are both 0 and bit 4 when the watch object (`+0x1A`) is negative and the three anims (`+0x22`–`+0x27`) are 0.
 Recomputed this way, bits 3 and 4 match the stored bits in all 679 records of the 36 retail sets outside slot 0. `[Supported Inference]`
-_Source: [STUNT.EXE's prop loader](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe); [flag bits](../../../work/2026-12/1798_set-remaining-fields/journal.md#2026-12-05-time-of-day-initial-view-tuning-bytes-and-the-shadow-and-explode-bits)._
+_Source: [flips](../../../work/2026-11/835_set-prop-fields/journal.md#2026-11-24-typeset-byte-flips-on-four-bombingset-prop-records); [129 sets](../../../work/2026-11/483_set-prop-slots/journal.md#2026-11-20-prop-slot-rules-and-columns-on-all-129-sets); [STUNT.EXE's prop loader](../../../work/2026-12/1618_set-rule-engine/journal.md#2026-12-02-the-rule-engine-and-the-prop-loader-in-stuntexe); [flag bits](../../../work/2026-12/1798_set-remaining-fields/journal.md#2026-12-05-time-of-day-initial-view-tuning-bytes-and-the-shadow-and-explode-bits)._
 
 ### 3.4 Prop Display Flags (`display_flags`, `+0x34`)
 
