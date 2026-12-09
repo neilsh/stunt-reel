@@ -376,7 +376,7 @@ def build(row: dict, colours: dict) -> bpy.types.Object:
         pose(arm, feet, row)
     kind = row.get("prop", "")
     if kind:
-        cols = dict(colours, cap=row.get("cap", colours["dark"]), hook=colours["hook"])
+        cols = dict(colours, cap=row.get("cap", colours["dark"]))
         mw = arm.matrix_world
         span = (mw @ arm.pose.bones["Wrist.L"].tail - mw @ arm.pose.bones["Wrist.R"].tail).length
         place(arm, kind, build_prop(kind, row.get("prop_size", 0.0), cols, span), row)
