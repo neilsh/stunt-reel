@@ -180,12 +180,43 @@ mod tests {
         assert!(mesh("stonehenge:none").is_none());
     }
 
+    /// The x range and the mean z of the first upright's corners at height `y`.
+    fn upright_at(y: f32) -> (f32, f32) {
+        let mesh = mesh("stonehenge:trilithon").expect("trilithon");
+        let corners: Vec<[f32; 3]> = mesh
+            .triangles
+            .iter()
+            .flat_map(|(corners, _)| corners.iter().copied())
+            .filter(|c| (c[1] - y).abs() < 1e-6 && c[0] < 0.5)
+            .collect();
+        assert!(!corners.is_empty(), "the upright has corners at {y}");
+        let lo = corners.iter().map(|c| c[0]).fold(f32::MAX, f32::min);
+        let hi = corners.iter().map(|c| c[0]).fold(f32::MIN, f32::max);
+        let z = corners.iter().map(|c| c[2]).sum::<f32>() / corners.len() as f32;
+        (hi - lo, z)
+    }
+
     #[test]
-    fn uprights_are_not_straight_boxes() {
-        let trilithon = mesh("stonehenge:trilithon").expect("trilithon");
+    fn uprights_lean_and_taper() {
+        let (foot_width, foot_z) = upright_at(0.0);
+        let (top_width, top_z) = upright_at(super::LINTEL_LOW);
         assert!(
-            trilithon.triangles.len() > 60,
-            "rings, not a 12-triangle box"
+            top_width < foot_width,
+            "the shoulder is narrower than the foot"
+        );
+        assert!(
+            (top_z - foot_z).abs() > 1e-4,
+            "the top leans off the foot's centre"
+        );
+    }
+
+    #[test]
+    fn stones_use_the_grey_ramp() {
+        assert_eq!(super::STONE.base, 32);
+        assert_eq!(
+            super::LICHEN.base,
+            32,
+            "lichen is the same ramp, brighter levels"
         );
     }
 }
