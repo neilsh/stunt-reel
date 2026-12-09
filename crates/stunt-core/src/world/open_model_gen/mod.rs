@@ -1,12 +1,19 @@
 //! Clean-room procedural open-model meshes by generator name (issue #1863), authored in a unit box; no game geometry.
 
 mod animal;
+mod dock;
 mod infrastructure;
 mod landmark;
 mod letters;
 mod lowpoly_tree;
+mod marker;
 mod nature;
+mod scenery;
+mod scenery_ground;
+mod scenery_ship;
 mod signs;
+mod stadium;
+mod stonehenge;
 
 use super::open_model::{MeshPart, OpenModelMesh, crease_normals};
 use super::open_model_plane::PROPELLER_OPERAND;
@@ -97,6 +104,109 @@ pub const GENERATORS: &[&str] = &[
     "landmark:ruin:4",
     "landmark:ruin:5",
     "landmark:ruin:6",
+    "stadium:hall",
+    "stadium:hall:plain",
+    "stadium:bowl:blue:brown",
+    "stadium:bowl:blue:green",
+    "stadium:bowl:blue:green:rim",
+    "stadium:bowl:brown:pitch",
+    "stadium:seats",
+    "stadium:stand",
+    "stadium:field",
+    "stonehenge:trilithon",
+    "stonehenge:row",
+    "scenery:tower:suspension",
+    "scenery:canopy:octagon",
+    "scenery:canopy:square",
+    "scenery:plaza:figures",
+    "scenery:plant:flat:0",
+    "scenery:plant:flat:1",
+    "scenery:plant:basin",
+    "scenery:statue:plinth",
+    "scenery:statue:gold",
+    "scenery:blocks:scattered",
+    "scenery:fountain:tiers",
+    "scenery:complex:0",
+    "scenery:complex:1",
+    "scenery:complex:2",
+    "scenery:complex:3",
+    "scenery:yard:lines",
+    "scenery:pad:cables",
+    "scenery:rail:yard",
+    "scenery:rail:outline",
+    "scenery:lawn:triangle",
+    "scenery:wall:stepped",
+    "scenery:strip:maroon",
+    "ship:bow:0",
+    "ship:stern:0",
+    "ship:deck:narrow",
+    "ship:deck:taper",
+    "ship:bow:thin",
+    "ship:stern:thin",
+    "ship:bow:1",
+    "ship:deck:flare",
+    "ship:deck:wide",
+    "ship:deck:end",
+    "ship:island:0",
+    "ship:island:wedge",
+    "ship:island:tall",
+    "ship:island:block",
+    "ship:hull:boat",
+    "ship:bow:thin:z",
+    "ship:deck:end:t",
+    "ship:deck:taper:z",
+    "ship:island:block:t",
+    "ship:island:tall:t",
+    "ship:island:wedge:t",
+    "ship:stern:thin:z",
+    "ship:deck:narrow:z",
+    "ship:hull:boat:z",
+    "ship:island:0:z",
+    "ship:stern:0:z",
+    "scenery:wedge:slate",
+    "scenery:spikes:0",
+    "scenery:spikes:1",
+    "scenery:spikes:2",
+    "scenery:park:pond",
+    "scenery:lot:lights",
+    "scenery:slab:slant",
+    "scenery:slab:rhomb",
+    "scenery:slab:railed",
+    "scenery:hills:crossroads",
+    "scenery:hills:crossroads:2",
+    "scenery:roads:sparse",
+    "scenery:roads:sparse:2",
+    "scenery:slab:ell",
+    "scenery:patches:scrub",
+    "scenery:roundabout",
+    "scenery:roundabout:wide",
+    "scenery:roads:diamond",
+    "scenery:roads:pair",
+    "scenery:roads:bend",
+    "scenery:roads:bend:thin",
+    "scenery:road:kink",
+    "scenery:road:diagonal",
+    "scenery:lawn:road",
+    "scenery:lawn:lake",
+    "scenery:block:brick",
+    "scenery:block:olive",
+    "scenery:strip:water:0",
+    "scenery:strip:water:1",
+    "scenery:strip:water:2",
+    "scenery:strip:water:3",
+    "scenery:strip:water:4",
+    "scenery:strip:water:5",
+    "scenery:line:water:0",
+    "scenery:line:water:1",
+    "scenery:line:water:2",
+    "scenery:lines:grid",
+    "scenery:lines:grid:2",
+    "scenery:rail:bands",
+    "scenery:rocks:0",
+    "scenery:rocks:1",
+    "scenery:rocks:2",
+    "scenery:rocks:3",
+    "scenery:rocks:4",
     "flat:road",
     "flat:highway",
     "flat:road:diag",
@@ -145,6 +255,7 @@ pub const GENERATORS: &[&str] = &[
     "bridge:cable",
     "bridge:cable:fall",
     "bridge:hangers",
+    "bridge:hangers:up",
     "bridge:truss",
     "bridge:piers",
     "bridge:pier",
@@ -156,6 +267,10 @@ pub const GENERATORS: &[&str] = &[
     "hill:corner:sand",
     "hill:corner:olive",
     "hill:notch:sand",
+    "crater",
+    "crater:edge",
+    "crater:pool",
+    "crater:dam",
     "flat:fill:grey",
     "flat:fill:sand",
     "flat:fill:lawn",
@@ -179,26 +294,55 @@ pub const GENERATORS: &[&str] = &[
     "bridge:draw",
     "blank",
     "sign",
+    "marker:bullseye",
+    "marker:target",
+    "marker:hand:point",
+    "marker:hand:point-left",
+    "marker:hand:thumb",
+    "marker:totem",
+    "marker:panel",
+    "marker:race-flag:white-black",
+    "marker:race-flag:red-black",
+    "marker:race-flag:hex",
+    "marker:billboard:logo",
     "flag:bands-h:black-red-yellow",
     "flag:bands-h:green-yellow-red",
+    "flag:bands-h:red-white",
     "flag:bands-h:red-white-black",
     "flag:bands-h:yellow-blue-red",
+    "flag:bands-v:black-yellow-red",
     "flag:bands-v:blue-white-red",
+    "flag:bands-v:blue-yellow",
     "flag:bands-v:green-white-red",
     "flag:bands-v:red-white",
     "flag:bands-v:yellow-white-green",
     "flag:canton:blue-blue-white",
     "flag:canton:blue-red-white",
     "flag:canton:red-blue-blue",
+    "flag:chevron:black-blue-yellow",
     "flag:cross:blue-red",
     "flag:cross:blue-yellow",
+    "flag:cross:red-white",
+    "flag:diamond:green-yellow-navy",
     "flag:disc:white-blue",
     "flag:disc:white-red",
+    "flag:ensign:navy-red-white",
     "flag:hoist:black-blue-yellow",
     "flag:hoist:blue-white-red",
     "flag:hoist:red-green-black",
     "flag:hoist:white-red",
+    "flag:plain:blue",
+    "flag:plain:green",
+    "flag:plain:navy",
     "flag:plain:red",
+    "flag:plain:white",
+    "flag:plain:yellow",
+    "dock:basin",
+    "dock:pier",
+    "dock:harbour",
+    "dock:harbour:blocks",
+    "dock:basin:flat",
+    "dock:pier:flat",
 ];
 
 /// Gores around the balloon's envelope.
@@ -465,8 +609,15 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| lowpoly_tree::mesh(name))
             .or_else(|| infrastructure::mesh(name))
             .or_else(|| landmark::mesh(name))
+            .or_else(|| scenery::mesh(name))
+            .or_else(|| scenery_ground::mesh(name))
+            .or_else(|| scenery_ship::mesh(name))
             .or_else(|| animal::mesh(name))
             .or_else(|| signs::mesh(name))
+            .or_else(|| marker::mesh(name))
+            .or_else(|| dock::mesh(name))
+            .or_else(|| stadium::mesh(name))
+            .or_else(|| stonehenge::mesh(name))
             .or_else(|| super::open_model_vehicle::vehicle_mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
@@ -1437,7 +1588,7 @@ mod tests {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             let least = match name {
                 "blank" => 0,
-                _ if nature::FLAT.contains(&name) => 1,
+                _ if nature::FLAT.contains(&name) || dock::FLAT.contains(&name) => 1,
                 _ => 12,
             };
             assert!(
@@ -1619,11 +1770,9 @@ mod tests {
         use std::collections::BTreeMap;
 
         // Ground pieces are one-sided quads on the ground, not closed; so is the palm strip's.
-        for &name in GENERATORS
-            .iter()
-            .chain(LETTER_NAMES)
-            .filter(|name| !nature::FLAT.contains(name) && **name != "strip:palms")
-        {
+        for &name in GENERATORS.iter().chain(LETTER_NAMES).filter(|name| {
+            !nature::FLAT.contains(name) && !dock::FLAT.contains(name) && **name != "strip:palms"
+        }) {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             let mut edges = BTreeMap::new();
             for (corners, _) in &mesh.triangles {

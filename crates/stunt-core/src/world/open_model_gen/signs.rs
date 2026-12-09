@@ -1,7 +1,7 @@
 //! Generators for the signs and flags family of issue #2054: `sign`, a plate on a centred pole,
 //! and `flag:<pattern>:<colours>`, simplified colour bands of our own on a pole, each in a unit box.
 
-use super::{OpenModelMesh, Paint, ROOF_DARK, cuboid};
+use super::{OpenModelMesh, Paint, ROOF_DARK, cuboid, quad, tri};
 
 /// The flag patterns, each with the fewest and most colours it takes.
 pub(super) const FLAG_PATTERNS: &[(&str, usize, usize)] = &[
@@ -12,6 +12,9 @@ pub(super) const FLAG_PATTERNS: &[(&str, usize, usize)] = &[
     ("cross", 2, 2),
     ("canton", 3, 3),
     ("disc", 2, 2),
+    ("chevron", 3, 3),
+    ("diamond", 3, 3),
+    ("ensign", 3, 3),
 ];
 
 /// The flag colour names, each on a ramp an older generator already paints with.
@@ -22,6 +25,7 @@ pub(super) const FLAG_COLOURS: &[(&str, Paint)] = &[
     ("green", GREEN),
     ("yellow", YELLOW),
     ("black", BLACK),
+    ("navy", NAVY),
 ];
 
 /// The red ramp of the vehicle and roof paints.
@@ -61,6 +65,54 @@ const BLACK: Paint = Paint {
     bright: 4,
 };
 
+/// The deep blue of the effect ramp at 205, which the island recolour leaves alone.
+const NAVY: Paint = Paint {
+    base: 200,
+    dim: 5,
+    bright: 5,
+};
+
+/// Appends the convex cloth-plane polygon `corners` (`(x, y)`) as a closed slab through `MARK_Z`.
+fn mark(mesh: &mut OpenModelMesh, corners: &[[f32; 2]], paint: Paint) {
+    let at = |[x, y]: [f32; 2], z: f32| [x, y, z];
+    let Some((&first, rest)) = corners.split_first() else {
+        return;
+    };
+    for pair in rest.windows(2) {
+        if let &[b, c] = pair {
+            tri(
+                mesh,
+                at(first, MARK_Z.0),
+                at(c, MARK_Z.0),
+                at(b, MARK_Z.0),
+                paint,
+            );
+            tri(
+                mesh,
+                at(first, MARK_Z.1),
+                at(b, MARK_Z.1),
+                at(c, MARK_Z.1),
+                paint,
+            );
+        }
+    }
+    for (&a, &b) in corners
+        .iter()
+        .zip(rest.iter().chain(core::iter::once(&first)))
+    {
+        quad(
+            mesh,
+            [
+                at(a, MARK_Z.0),
+                at(b, MARK_Z.0),
+                at(b, MARK_Z.1),
+                at(a, MARK_Z.1),
+            ],
+            paint,
+        );
+    }
+}
+
 /// The flag pole's `x` extent, at the box's min-x side.
 const POLE_X: (f32, f32) = (0.0, 0.06);
 
@@ -90,7 +142,7 @@ fn colour(name: &str) -> Option<Paint> {
         .map(|&(_, paint)| paint)
 }
 
-/// The flag of `pattern` in `colours`, on a pole at min x, or `None` for an unknown pattern or the
+/// The flag of `pattern` in `colours`, on a pole at max x, or `None` for an unknown pattern or the
 /// wrong number of colours.
 fn flag(pattern: &str, colours: &[Paint]) -> Option<OpenModelMesh> {
     let &(_, least, most) = FLAG_PATTERNS.iter().find(|(known, ..)| *known == pattern)?;
@@ -182,7 +234,50 @@ fn flag(pattern: &str, colours: &[Paint]) -> Option<OpenModelMesh> {
                 b,
             );
         }
+        "chevron" => {
+            for (k, paint) in [(0.0, b), (1.0, c), (2.0, b)] {
+                let lo = y1 - (y1 - y0) * (k + 1.0) / 3.0;
+                let hi = y1 - (y1 - y0) * k / 3.0;
+                rect(&mut mesh, [x0, lo], [x1, hi], CLOTH_Z, paint);
+            }
+            let tip = [x0 + (x1 - x0) * 0.3, f32::midpoint(y0, y1)];
+            mark(&mut mesh, &[[x0, y0], tip, [x0, y1]], a);
+        }
+        "diamond" => {
+            rect(&mut mesh, [x0, y0], [x1, y1], CLOTH_Z, a);
+            let (cx, cy) = (f32::midpoint(x0, x1), f32::midpoint(y0, y1));
+            let (dx, dy) = ((x1 - x0) * 0.42, (y1 - y0) * 0.4);
+            mark(
+                &mut mesh,
+                &[[cx - dx, cy], [cx, cy - dy], [cx + dx, cy], [cx, cy + dy]],
+                b,
+            );
+            let half = (y1 - y0) * 0.18;
+            rect(
+                &mut mesh,
+                [cx - half, cy - half],
+                [cx + half, cy + half],
+                (MARK_Z.0 - 0.01, MARK_Z.1 + 0.01),
+                c,
+            );
+        }
+        "ensign" => {
+            rect(&mut mesh, [x0, y0], [x1, y1], CLOTH_Z, a);
+            let corner = [f32::midpoint(x0, x1), f32::midpoint(y0, y1)];
+            rect(&mut mesh, [x0, corner[1]], [corner[0], y1], MARK_Z, b);
+            let (cx, cy) = (f32::midpoint(x0, corner[0]), f32::midpoint(corner[1], y1));
+            let thick = (MARK_Z.0 - 0.01, MARK_Z.1 + 0.01);
+            rect(&mut mesh, [cx - 0.04, corner[1]], [cx + 0.04, y1], thick, c);
+            rect(&mut mesh, [x0, cy - 0.03], [corner[0], cy + 0.03], thick, c);
+        }
         _ => return None,
+    }
+    // Built with the pole at min x, then mirrored so the cloth flies to -x as the game's do.
+    for (corners, _) in &mut mesh.triangles {
+        corners.swap(1, 2);
+        for c in corners.iter_mut() {
+            c[0] = 1.0 - c[0];
+        }
     }
     Some(mesh)
 }
@@ -211,7 +306,7 @@ mod tests {
     }
 
     #[test]
-    fn a_flag_pole_stands_on_the_ground_at_min_x() {
+    fn a_flag_pole_stands_on_the_ground_at_max_x() {
         let mesh = mesh("flag:bands-h:red-white-blue").expect("a known flag");
         let pole = corners_of(&mesh, ROOF_DARK);
         assert!(
@@ -223,14 +318,18 @@ mod tests {
             "the pole spans the full height"
         );
         assert!(
-            pole.iter().all(|c| c[0] <= POLE_X.1),
-            "the pole is at min x"
+            pole.iter().all(|c| c[0] >= 1.0 - POLE_X.1),
+            "the pole is at max x"
         );
         let cloth = corners_of(&mesh, RED);
-        assert!(cloth.iter().all(|c| c[1] >= CLOTH_Y.0 && c[0] >= POLE_X.1));
         assert!(
-            cloth.iter().any(|c| (c[0] - 1.0).abs() < 1e-6),
-            "the cloth reaches +x"
+            cloth
+                .iter()
+                .all(|c| c[1] >= CLOTH_Y.0 && c[0] <= 1.0 - POLE_X.1)
+        );
+        assert!(
+            cloth.iter().any(|c| c[0].abs() < 1e-6),
+            "the cloth reaches -x"
         );
     }
 
@@ -240,6 +339,9 @@ mod tests {
             ("flag:bands-v:green-white-red", [GREEN, WHITE, RED]),
             ("flag:canton:blue-red-white", [BLUE, RED, WHITE]),
             ("flag:hoist:black-yellow-green", [BLACK, YELLOW, GREEN]),
+            ("flag:chevron:black-blue-yellow", [BLACK, BLUE, YELLOW]),
+            ("flag:diamond:green-yellow-navy", [GREEN, YELLOW, NAVY]),
+            ("flag:ensign:navy-red-white", [NAVY, RED, WHITE]),
         ] {
             let mesh = mesh(name).expect("a known flag");
             for paint in colours {

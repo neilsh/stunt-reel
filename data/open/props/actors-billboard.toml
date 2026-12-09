@@ -1,0 +1,38 @@
+# actors-billboard rows split out of actors.toml when it outgrew 24 KiB.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-billboard"
+
+[[prop]]
+id = 0x0653
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x0655
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3F07
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3F08
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3F36
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x3F52
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x402A
+solid = true
+generator = "billboard"

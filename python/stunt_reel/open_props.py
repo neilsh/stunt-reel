@@ -13,10 +13,26 @@ lazy from pathlib import Path
 
 #: Every group file, with what it holds.
 GROUPS: dict[str, str] = {
+    "actors-billboard": "the actors' billboard rows, split out when actors outgrew 24 KiB",
+    "actors-boat": "the actors' boat rows, split out when actors outgrew 24 KiB",
+    "actors-bridge": "the actors' bridge rows, split out when actors outgrew 24 KiB",
+    "actors-fence": "the actors' fence rows, split out when actors outgrew 24 KiB",
+    "actors-flag": "the actors' flag rows, split out when actors outgrew 24 KiB",
+    "actors-plate": "the actors' plate rows, split out when actors outgrew 24 KiB",
+    "actors-post": "the actors' post rows, split out when actors outgrew 24 KiB",
+    "actors-pylon": "the actors' pylon rows, split out when actors outgrew 24 KiB",
+    "actors-sign": "the actors' sign rows, split out when actors outgrew 24 KiB",
+    "actors-tower": "the actors' tower rows, split out when actors outgrew 24 KiB",
+    "actors-wall": "the actors' wall rows, split out when actors outgrew 24 KiB",
+    "actors-wires": "the actors' wires rows, split out when actors outgrew 24 KiB",
     "actors": "vault and actor shapes that are no vehicle or letter: eggs, birds, the camera rig, plates, spheres",
     "actors-building": "the actors' building rows, split out when actors outgrew 24 KiB",
     "actors-flat": "the actors' flat ground and fill rows, split out when actors outgrew 24 KiB",
+    "actors-dock": "the actors' dock and pier rows, split out when actors outgrew 24 KiB",
+    "actors-scenery": "the actors' one-off scenery rows (#2121), split out when actors outgrew 24 KiB",
     "actors-letters": "the block letters and symbols, drawn by letter generators",
+    "actors-ramp": "the actors' ramp rows, split out when actors outgrew 24 KiB",
+    "actors-rock": "the actors' rock rows, split out when actors outgrew 24 KiB",
     "buildings": "buildings, hangars, churches and small building props",
     "buildings-lots": "house lots and town blocks",
     "ground-fill": "flat fields, patches, triangles and fills that are not road or water",
@@ -52,7 +68,28 @@ ROAD_GROUND = ("flat:road", "flat:highway", "flat:runways", "flat:fill:grey", "f
 WATER_GROUND = ("flat:coast", "flat:lake", "flat:fill:water")
 AIR_KINDS = frozenset({"helicopter", "balloon", "zeppelin", "ufo", "paraglider", "satellite"})
 #: ``actors`` kinds that hold their own ``actors-<kind>.toml``; the group outgrew 24 KiB.
-ACTOR_SPLIT_KINDS = frozenset({"building", "flat"})
+ACTOR_SPLIT_KINDS = frozenset(
+    {
+        "building",
+        "dock",
+        "flat",
+        "ramp",
+        "rock",
+        "scenery",
+        "billboard",
+        "boat",
+        "bridge",
+        "fence",
+        "flag",
+        "plate",
+        "post",
+        "pylon",
+        "sign",
+        "tower",
+        "wall",
+        "wires",
+    }
+)
 
 
 def _kind(generator: str) -> str:
@@ -77,6 +114,8 @@ def group_of(row: dict[str, Any], shape: dict[str, str] | None) -> str:
         return "structures" if generator.startswith("tunnel") else "hills"
     if category == "tree":
         return "nature"
+    if generator.startswith("crater"):
+        return "hills"
     if category == "town block" or (category == "building" and generator.startswith("lot:")):
         return "buildings-lots"
     if category == "building":
@@ -94,7 +133,7 @@ def group_of(row: dict[str, Any], shape: dict[str, str] | None) -> str:
         return "markers"
     if kind == "hill":
         return "hills"
-    if kind == "tunnel":
+    if kind in {"tunnel", "stadium", "stonehenge"}:
         return "structures"
     if cls == "train":
         return "vehicles-rail"

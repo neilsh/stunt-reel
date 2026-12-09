@@ -38,112 +38,34 @@ max = [0.6, 0.2, 0.5]
 generator = "fried_egg"
 
 [[prop]]
-id = 0x0228
+id = 0x021F
 solid = true
-generator = "bridge:cable:fall"
+generator = "tree:lowpoly:round:olive:mid"
 
 [[prop]]
-id = 0x0229
+id = 0x0220
 solid = true
-generator = "bridge:cable:fall"
+generator = "tree:lowpoly:round:olive:mid"
 
 [[prop]]
-id = 0x022B
+id = 0x0222
 solid = true
-generator = "bridge:cable:fall"
+generator = "tree:lowpoly:round:olive:mid"
 
 [[prop]]
-id = 0x022C
+id = 0x0223
 solid = true
-generator = "bridge:cable:fall"
+generator = "tree:lowpoly:round:olive:mid"
 
 [[prop]]
-id = 0x022E
+id = 0x0225
 solid = true
-generator = "bridge:cable:fall"
+generator = "tree:lowpoly:round:olive:mid"
 
 [[prop]]
-id = 0x022F
+id = 0x0226
 solid = true
-generator = "bridge:cable:fall"
-
-[[prop]]
-id = 0x0231
-solid = true
-generator = "bridge:cable:fall"
-
-[[prop]]
-id = 0x0232
-solid = true
-generator = "bridge:cable:fall"
-
-[[prop]]
-id = 0x023C
-min = [-4.0, 7.5, -4.0]
-max = [4.0, 8.5, 4.0]
-solid = true
-generator = "bridge:truss"
-
-[[prop]]
-id = 0x0242
-min = [-6.0, 0.0, -1.0]
-max = [6.0, 16.0, 1.0]
-solid = true
-generator = "tower:bridge"
-
-[[prop]]
-id = 0x0243
-min = [-6.0, 0.0, -1.0]
-max = [6.0, 16.0, 1.0]
-solid = true
-generator = "tower:bridge"
-
-[[prop]]
-id = 0x0245
-min = [-6.0, 0.0, -1.0]
-max = [6.0, 16.0, 1.0]
-solid = true
-generator = "tower:bridge"
-
-[[prop]]
-id = 0x0248
-solid = true
-generator = "tower:bridge"
-
-[[prop]]
-id = 0x0249
-solid = true
-generator = "tower:bridge"
-
-[[prop]]
-id = 0x024B
-solid = true
-generator = "tower:bridge"
-
-[[prop]]
-id = 0x024D
-solid = true
-generator = "bridge:truss"
-
-[[prop]]
-id = 0x025A
-solid = true
-generator = "ramp:road"
-
-[[prop]]
-id = 0x025B
-solid = true
-generator = "ramp:road"
-
-[[prop]]
-id = 0x025D
-solid = true
-generator = "ramp:road"
-
-[[prop]]
-id = 0x025E
-solid = true
-generator = "ramp:road"
+generator = "tree:lowpoly:round:olive:mid"
 
 [[prop]]
 id = 0x0261
@@ -156,13 +78,6 @@ solid = true
 generator = "barn:open"
 
 [[prop]]
-id = 0x0282
-min = [-6.0, 0.0, -6.0]
-max = [6.0, 12.4, 6.0]
-solid = true
-generator = "tower:castle"
-
-[[prop]]
 id = 0x0290
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 12.8, 0.0]
@@ -170,26 +85,34 @@ solid = true
 generator = "arch"
 
 [[prop]]
-id = 0x0291
-min = [-6.0, 0.0, -6.0]
-max = [6.0, 19.1, 6.0]
+id = 0x0299
 solid = true
-generator = "tower:castle"
+generator = "tree:lowpoly:round:olive:mid"
 
 [[prop]]
-id = 0x0292
+id = 0x029B
 solid = true
-generator = "bridge:deck"
+generator = "tree:lowpoly:round:olive:mid"
 
 [[prop]]
-id = 0x0298
+id = 0x029C
 solid = true
-generator = "post"
+generator = "tree:lowpoly:round:olive:mid"
 
 [[prop]]
-id = 0x02A9
+id = 0x029E
 solid = true
-generator = "wall:stone"
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x029F
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x02C7
+solid = true
+generator = "town_block:0"
 
 [[prop]]
 id = 0x02C8
@@ -237,11 +160,44 @@ solid = true
 generator = "town_block:5"
 
 [[prop]]
-id = 0x0316
-min = [-2.0, 0.0, -2.0]
-max = [2.0, 30.0, 2.0]
+id = 0x02D7
 solid = true
-generator = "tower:control"
+generator = "town_block:1"
+
+[[prop]]
+id = 0x02D9
+solid = true
+generator = "town_block:2"
+
+[[prop]]
+id = 0x02DB
+solid = true
+generator = "town_block:3"
+
+[[prop]]
+id = 0x02DD
+solid = true
+generator = "town_block:4"
+
+[[prop]]
+id = 0x02DF
+solid = true
+generator = "town_block:5"
+
+[[prop]]
+id = 0x02E1
+solid = true
+generator = "town_block:0"
+
+[[prop]]
+id = 0x02E3
+solid = true
+generator = "town_block:1"
+
+[[prop]]
+id = 0x02E5
+solid = true
+generator = "town_block:2"
 
 [[prop]]
 id = 0x032E
@@ -255,81 +211,114 @@ solid = true
 generator = "lot:house:2"
 
 [[prop]]
-id = 0x0415
+id = 0x035F
 solid = true
-generator = "ramp"
+generator = "tree:lowpoly:round:olive:dark"
 
 [[prop]]
-id = 0x0416
-min = [-8.0, 0.0, -8.0]
-max = [8.0, 3.4, 6.0]
+id = 0x0360
 solid = true
-generator = "ramp"
+generator = "tree:lowpoly:round:olive:mid"
 
 [[prop]]
-id = 0x0419
+id = 0x0362
 solid = true
-generator = "ramp"
+generator = "tree:lowpoly:round:olive:mid"
 
 [[prop]]
-id = 0x041B
+id = 0x0363
 solid = true
-generator = "ramp"
+generator = "tree:lowpoly:round:olive:mid"
 
 [[prop]]
-id = 0x0426
+id = 0x0365
 solid = true
-generator = "ramp"
+generator = "tree:lowpoly:round:olive:mid"
 
 [[prop]]
-id = 0x0428
+id = 0x0366
 solid = true
-generator = "ramp"
+generator = "tree:lowpoly:round:olive:mid"
 
 [[prop]]
-id = 0x0431
+id = 0x03A2
 solid = true
-generator = "ramp"
+generator = "tree:lowpoly:pine"
 
 [[prop]]
-id = 0x0432
+id = 0x03A6
 solid = true
-generator = "ramp"
+generator = "tree:lowpoly:pine"
 
 [[prop]]
-id = 0x0435
+id = 0x03AA
 solid = true
-generator = "ramp"
+generator = "tree:lowpoly:pine"
 
 [[prop]]
-id = 0x0437
+id = 0x03AE
 solid = true
-generator = "ramp"
+generator = "tree:lowpoly:pine"
 
 [[prop]]
-id = 0x043F
+id = 0x03B2
 solid = true
-generator = "ramp"
+generator = "tree:lowpoly:pine"
 
 [[prop]]
-id = 0x0441
+id = 0x03B5
 solid = true
-generator = "ramp"
+generator = "tree:row"
 
 [[prop]]
-id = 0x044C
+id = 0x03B6
 solid = true
-generator = "bridge:deck"
+generator = "tree:row"
 
 [[prop]]
-id = 0x044E
+id = 0x03B7
 solid = true
-generator = "bridge:deck"
+generator = "tree:row"
 
 [[prop]]
-id = 0x044F
+id = 0x03B8
 solid = true
-generator = "bridge:deck"
+generator = "tree:row"
+
+[[prop]]
+id = 0x03B9
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03BA
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03BB
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03BC
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03BD
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03F3
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x03F6
+solid = true
+generator = "hedge"
 
 [[prop]]
 id = 0x046A
@@ -342,14 +331,89 @@ solid = true
 generator = "lot:house"
 
 [[prop]]
-id = 0x04F9
+id = 0x04AF
 solid = true
-generator = "tower:control"
+generator = "tree:lowpoly:round:olive:mid"
 
 [[prop]]
-id = 0x058B
+id = 0x04B0
 solid = true
-generator = "bridge:deck"
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x04B2
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x04B3
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x04B5
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x04B6
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0502
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0503
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0505
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0506
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0509
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x050C
+solid = true
+generator = "bush:clump"
+
+[[prop]]
+id = 0x050D
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x050F
+solid = true
+generator = "bush:clump"
+
+[[prop]]
+id = 0x0510
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0512
+solid = true
+generator = "bush:clump"
+
+[[prop]]
+id = 0x0513
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
 
 [[prop]]
 id = 0x0597
@@ -357,39 +421,39 @@ solid = true
 generator = "tree:lowpoly:round:olive:middark"
 
 [[prop]]
-id = 0x05A8
-min = [-4.0, 0.0, -4.0]
-max = [4.0, 8.2, 4.0]
-generator = "pylon"
-
-[[prop]]
-id = 0x05B4
-generator = "pylon"
-
-[[prop]]
-id = 0x05B5
-generator = "pylon"
-
-[[prop]]
-id = 0x05B7
-generator = "pylon"
-
-[[prop]]
-id = 0x05B8
-generator = "pylon"
-
-[[prop]]
-id = 0x05BA
-generator = "pylon"
-
-[[prop]]
-id = 0x05BB
-generator = "pylon"
-
-[[prop]]
-id = 0x05D9
+id = 0x0598
 solid = true
-generator = "bridge:piers"
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x059A
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x059B
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x059D
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x059E
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x05C9
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x066F
+solid = true
+generator = "town_block:3"
 
 [[prop]]
 id = 0x0671
@@ -397,9 +461,89 @@ solid = true
 generator = "church"
 
 [[prop]]
+id = 0x0677
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x067A
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x067C
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0680
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0686
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0688
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x068A
+solid = true
+generator = "lot:house"
+
+[[prop]]
 id = 0x0692
 solid = true
 generator = "hangar:curved:olive"
+
+[[prop]]
+id = 0x0698
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x069A
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x069E
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06A0
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06A6
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x06AB
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x06AF
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06B1
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06B3
+solid = true
+generator = "lot:house"
 
 [[prop]]
 id = 0x06B5
@@ -427,9 +571,69 @@ solid = true
 generator = "lot:house"
 
 [[prop]]
+id = 0x0753
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
 id = 0x0754
 solid = true
 generator = "sphere"
+
+[[prop]]
+id = 0x0756
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0757
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0759
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x075A
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0770
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x0773
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x0774
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x0777
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x077B
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x077C
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x077F
+solid = true
+generator = "tree:row"
 
 [[prop]]
 id = 0x0780
@@ -437,129 +641,109 @@ solid = true
 generator = "lot:house"
 
 [[prop]]
+id = 0x0783
+solid = true
+generator = "tree:row:diag2"
+
+[[prop]]
 id = 0x0784
 solid = true
 generator = "lot:house"
 
 [[prop]]
-id = 0x3A02
+id = 0x0787
 solid = true
-generator = "plate"
+generator = "tree:row:diag2"
 
 [[prop]]
-id = 0x3A03
+id = 0x078B
 solid = true
-generator = "plate"
+generator = "tree:row:diag2"
 
 [[prop]]
-id = 0x3A04
+id = 0x078F
 solid = true
-generator = "plate"
+generator = "tree:row:diag2"
 
 [[prop]]
-id = 0x3A05
+id = 0x079B
 solid = true
-generator = "plate"
+generator = "hedge"
 
 [[prop]]
-id = 0x3A06
+id = 0x07A1
 solid = true
-generator = "plate"
+generator = "tree:row"
 
 [[prop]]
-id = 0x3A07
+id = 0x07A2
 solid = true
-generator = "plate"
+generator = "tree:row"
 
 [[prop]]
-id = 0x3A08
+id = 0x07A3
 solid = true
-generator = "plate"
+generator = "tree:row"
 
 [[prop]]
-id = 0x3A09
+id = 0x07A4
 solid = true
-generator = "plate"
+generator = "tree:row"
 
 [[prop]]
-id = 0x3A0A
+id = 0x07A5
 solid = true
-generator = "plate"
+generator = "tree:row"
 
 [[prop]]
-id = 0x3A0B
+id = 0x07A6
 solid = true
-generator = "plate"
+generator = "tree:lowpoly:round:olive:mid"
 
 [[prop]]
-id = 0x3A0D
+id = 0x07A7
 solid = true
-generator = "plate"
+generator = "tree:lowpoly:round:olive:mid"
 
 [[prop]]
-id = 0x3A0E
+id = 0x07A8
 solid = true
-generator = "plate"
+generator = "tree:row"
 
 [[prop]]
-id = 0x3A0F
+id = 0x07A9
 solid = true
-generator = "plate"
+generator = "tree:row"
 
 [[prop]]
-id = 0x3A11
+id = 0x07AA
 solid = true
-generator = "plate"
+generator = "tree:row"
 
 [[prop]]
-id = 0x3A15
+id = 0x07AB
 solid = true
-generator = "plate"
+generator = "tree:row"
 
 [[prop]]
-id = 0x3A16
+id = 0x07AC
 solid = true
-generator = "plate"
+generator = "tree:row"
 
 [[prop]]
-id = 0x3A18
+id = 0x07AD
 solid = true
-generator = "plate"
+generator = "tree:row"
 
 [[prop]]
-id = 0x3A19
+id = 0x07AE
 solid = true
-generator = "plate"
+generator = "tree:row"
 
 [[prop]]
-id = 0x3A1A
+id = 0x07AF
 solid = true
-generator = "plate"
-
-[[prop]]
-id = 0x3A1C
-solid = true
-generator = "plate"
-
-[[prop]]
-id = 0x3A1D
-solid = true
-generator = "plate"
-
-[[prop]]
-id = 0x3A20
-solid = true
-generator = "plate"
-
-[[prop]]
-id = 0x3A21
-solid = true
-generator = "plate"
-
-[[prop]]
-id = 0x3A25
-solid = true
-generator = "plate"
+generator = "tree:row"
 
 [[prop]]
 id = 0x3A26
@@ -571,41 +755,6 @@ generator = "camera_rig"
 id = 0x3A27
 solid = true
 generator = "camera_rig"
-
-[[prop]]
-id = 0x3A28
-solid = true
-generator = "plate"
-
-[[prop]]
-id = 0x3A30
-solid = true
-generator = "plate"
-
-[[prop]]
-id = 0x3A33
-solid = true
-generator = "plate"
-
-[[prop]]
-id = 0x3A37
-solid = true
-generator = "plate"
-
-[[prop]]
-id = 0x3A38
-solid = true
-generator = "plate"
-
-[[prop]]
-id = 0x3A3C
-solid = true
-generator = "plate"
-
-[[prop]]
-id = 0x3A43
-solid = true
-generator = "plate"
 
 [[prop]]
 id = 0x3A4C
@@ -806,41 +955,6 @@ generator = "sphere"
 id = 0x3A7A
 solid = true
 generator = "sphere"
-
-[[prop]]
-id = 0x3A81
-solid = true
-generator = "plate"
-
-[[prop]]
-id = 0x3A83
-solid = true
-generator = "plate"
-
-[[prop]]
-id = 0x3A8C
-solid = true
-generator = "plate"
-
-[[prop]]
-id = 0x3A9C
-solid = true
-generator = "plate"
-
-[[prop]]
-id = 0x3A9E
-solid = true
-generator = "plate"
-
-[[prop]]
-id = 0x3AA1
-solid = true
-generator = "plate"
-
-[[prop]]
-id = 0x3AA4
-solid = true
-generator = "plate"
 
 [[prop]]
 id = 0x3B02
@@ -1183,39 +1297,9 @@ id = 0x3F06
 generator = "tile:towel:sand"
 
 [[prop]]
-id = 0x3F07
-solid = true
-generator = "billboard"
-
-[[prop]]
-id = 0x3F08
-solid = true
-generator = "billboard"
-
-[[prop]]
-id = 0x3F09
-solid = true
-generator = "rock:grey"
-
-[[prop]]
-id = 0x3F0A
-solid = true
-generator = "rock:grey"
-
-[[prop]]
-id = 0x3F0B
-solid = true
-generator = "rock:grey"
-
-[[prop]]
 id = 0x3F0C
 solid = true
 generator = "bench:wood"
-
-[[prop]]
-id = 0x3F0D
-solid = true
-generator = "post"
 
 [[prop]]
 id = 0x3F0E
@@ -1246,11 +1330,6 @@ generator = "cloud:bank"
 id = 0x3F13
 pass_through = true
 generator = "cloud:bank"
-
-[[prop]]
-id = 0x3F14
-solid = true
-generator = "fence:rail"
 
 [[prop]]
 id = 0x3F15
@@ -1291,16 +1370,6 @@ id = 0x3F20
 generator = "tile:fairway"
 
 [[prop]]
-id = 0x3F21
-solid = true
-generator = "post"
-
-[[prop]]
-id = 0x3F22
-solid = true
-generator = "post"
-
-[[prop]]
 id = 0x3F23
 generator = "blocks:stone"
 
@@ -1309,48 +1378,13 @@ id = 0x3F24
 generator = "tile:green"
 
 [[prop]]
-id = 0x3F25
-solid = true
-generator = "pylon"
-
-[[prop]]
-id = 0x3F27
-solid = true
-generator = "tower:water"
-
-[[prop]]
 id = 0x3F28
 solid = true
 generator = "hedge"
 
 [[prop]]
-id = 0x3F29
-solid = true
-generator = "fence:rail"
-
-[[prop]]
-id = 0x3F2A
-solid = true
-generator = "wall:stone"
-
-[[prop]]
-id = 0x3F2B
-solid = true
-generator = "wall:stone"
-
-[[prop]]
 id = 0x3F2D
 generator = "tile:path:diag"
-
-[[prop]]
-id = 0x3F2E
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x3F2F
-solid = true
-generator = "post"
 
 [[prop]]
 id = 0x3F30
@@ -1358,89 +1392,9 @@ solid = true
 generator = "hedge:maze"
 
 [[prop]]
-id = 0x3F32
-solid = true
-generator = "fence:rail"
-
-[[prop]]
-id = 0x3F33
-solid = true
-generator = "fence:edge"
-
-[[prop]]
-id = 0x3F36
-solid = true
-generator = "billboard"
-
-[[prop]]
 id = 0x3F37
 solid = true
 generator = "hedge"
-
-[[prop]]
-id = 0x3F38
-solid = true
-generator = "post"
-
-[[prop]]
-id = 0x3F39
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x3F3A
-solid = true
-generator = "post"
-
-[[prop]]
-id = 0x3F3B
-solid = true
-generator = "post"
-
-[[prop]]
-id = 0x3F3C
-solid = true
-generator = "post"
-
-[[prop]]
-id = 0x3F3D
-pass_through = true
-generator = "fence:rail"
-
-[[prop]]
-id = 0x3F3E
-solid = true
-generator = "post"
-
-[[prop]]
-id = 0x3F3F
-solid = true
-generator = "post"
-
-[[prop]]
-id = 0x3F40
-solid = true
-generator = "post"
-
-[[prop]]
-id = 0x3F41
-solid = true
-generator = "post"
-
-[[prop]]
-id = 0x3F42
-pass_through = true
-generator = "pylon"
-
-[[prop]]
-id = 0x3F43
-solid = true
-generator = "post"
-
-[[prop]]
-id = 0x3F44
-solid = true
-generator = "post"
 
 [[prop]]
 id = 0x3F4B
@@ -1451,21 +1405,6 @@ generator = "bin:trash"
 id = 0x3F4D
 solid = true
 generator = "trough"
-
-[[prop]]
-id = 0x3F4F
-solid = true
-generator = "tower:water"
-
-[[prop]]
-id = 0x3F52
-solid = true
-generator = "billboard"
-
-[[prop]]
-id = 0x3F53
-solid = true
-generator = "fence:rail"
 
 [[prop]]
 id = 0x4003
@@ -1491,16 +1430,6 @@ generator = "landmark:tower:clock"
 id = 0x400E
 solid = true
 generator = "landmark:pagoda"
-
-[[prop]]
-id = 0x4015
-solid = true
-generator = "tower:castle"
-
-[[prop]]
-id = 0x4016
-solid = true
-generator = "tower:castle"
 
 [[prop]]
 id = 0x4017
@@ -1558,24 +1487,9 @@ solid = true
 generator = "landmark:fountain"
 
 [[prop]]
-id = 0x4029
-solid = true
-generator = "bridge:draw"
-
-[[prop]]
-id = 0x402A
-solid = true
-generator = "billboard"
-
-[[prop]]
 id = 0x402C
 solid = true
 generator = "landmark:head"
-
-[[prop]]
-id = 0x402D
-solid = true
-generator = "pylon"
 
 [[prop]]
 id = 0x402E
@@ -1583,53 +1497,14 @@ solid = true
 generator = "landmark:skyscraper"
 
 [[prop]]
-id = 0x4030
-solid = true
-generator = "fence:rail"
-
-[[prop]]
 id = 0x4031
 solid = true
 generator = "ferris_wheel"
 
 [[prop]]
-id = 0x4033
-solid = true
-generator = "wall:stone"
-
-[[prop]]
-id = 0x4034
-solid = true
-generator = "bridge:deck"
-
-[[prop]]
-id = 0x4035
-solid = true
-generator = "bridge:deck"
-
-[[prop]]
 id = 0x4036
 solid = true
 generator = "arch"
-
-[[prop]]
-id = 0x4039
-solid = true
-generator = "tower:water"
-
-[[prop]]
-id = 0x403B
-min = [-3.05, -2.54, -1.07]
-max = [3.05, 0.0, -0.97]
-solid = true
-generator = "wall:stone"
-
-[[prop]]
-id = 0x403C
-min = [-3.05, -2.54, 0.97]
-max = [3.05, 0.0, 1.07]
-solid = true
-generator = "wall:stone"
 
 [[prop]]
 id = 0x4043
@@ -1650,11 +1525,6 @@ generator = "landmark:observatory"
 id = 0x404E
 solid = true
 generator = "landmark:tower:dome"
-
-[[prop]]
-id = 0x404F
-solid = true
-generator = "pylon"
 
 [[prop]]
 id = 0x4050
@@ -1695,11 +1565,6 @@ generator = "landmark:pyramid"
 id = 0x4067
 solid = true
 generator = "hangar:curved:grey"
-
-[[prop]]
-id = 0x406A
-solid = true
-generator = "bridge:deck"
 
 [[prop]]
 id = 0x406B
@@ -1761,11 +1626,6 @@ solid = true
 generator = "landmark:stones"
 
 [[prop]]
-id = 0x407E
-solid = true
-generator = "tower:control"
-
-[[prop]]
 id = 0x4080
 solid = true
 generator = "landmark:shells"
@@ -1774,11 +1634,6 @@ generator = "landmark:shells"
 id = 0x4081
 solid = true
 generator = "landmark:hall:dome"
-
-[[prop]]
-id = 0x4086
-solid = true
-generator = "tower:bridge"
 
 [[prop]]
 id = 0x4089
@@ -1796,11 +1651,6 @@ solid = true
 generator = "landmark:temple"
 
 [[prop]]
-id = 0x408D
-solid = true
-generator = "tower:water"
-
-[[prop]]
 id = 0x408E
 solid = true
 generator = "landmark:hall:pool"
@@ -1809,34 +1659,6 @@ generator = "landmark:hall:pool"
 id = 0x408F
 solid = true
 generator = "windmill"
-
-[[prop]]
-id = 0x4090
-min = [-0.2, 0.0, -0.7]
-max = [0.2, 7.3, 1.1]
-solid = true
-generator = "post"
-
-[[prop]]
-id = 0x4091
-min = [-1.7, 0.0, -0.5]
-max = [1.7, 3.0, 0.7]
-solid = true
-generator = "post"
-
-[[prop]]
-id = 0x4092
-solid = true
-generator = "pylon"
-
-[[prop]]
-id = 0x4099
-solid = true
-generator = "pylon"
-
-[[prop]]
-id = 0x4132
-generator = "boat"
 
 [[prop]]
 id = 0x7F0E

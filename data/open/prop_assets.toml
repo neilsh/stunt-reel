@@ -421,30 +421,99 @@ models = ["kenney/Nature Kit/Models/GLTF format/tree_pineRoundE.glb"]
 id = 0x3B34
 models = ["kenney/Nature Kit/Models/GLTF format/tree_pineSmallA.glb"]
 
-# Standing crew (issue #2047): Blocky Characters figures, our pick per shape within the stretch guard.
+# Standing crew (issue #2125): the posed Modular rigs baked by `mise run bake-people` (#2079, #2124);
+# the person generator in props/actors.toml stays the fallback for any id without a row here.
 [[asset]]
 id = 0x3B02
-models = ["kenney/Blocky Characters/Models/GLB format/character-a.glb"]
+models = ["quaternius/posed/3b02.glb"]
+
+[[asset]]
+id = 0x3B03
+models = ["quaternius/posed/3b03.glb"]
+
+[[asset]]
+id = 0x3B06
+models = ["quaternius/posed/3b06.glb"]
 
 [[asset]]
 id = 0x3B07
-models = ["kenney/Blocky Characters/Models/GLB format/character-b.glb"]
+models = ["quaternius/posed/3b07.glb"]
+
+[[asset]]
+id = 0x3B0D
+models = ["quaternius/posed/3b0d.glb"]
+
+[[asset]]
+id = 0x3B0E
+models = ["quaternius/posed/3b0e.glb"]
+
+[[asset]]
+id = 0x3B0F
+models = ["quaternius/posed/3b0f.glb"]
 
 [[asset]]
 id = 0x3B14
-models = ["kenney/Blocky Characters/Models/GLB format/character-e.glb"]
+models = ["quaternius/posed/3b14.glb"]
+
+[[asset]]
+id = 0x3B18
+models = ["quaternius/posed/3b18.glb"]
+
+[[asset]]
+id = 0x3B19
+models = ["quaternius/posed/3b19.glb"]
+
+[[asset]]
+id = 0x3B1A
+models = ["quaternius/posed/3b1a.glb"]
+
+[[asset]]
+id = 0x3B1B
+models = ["quaternius/posed/3b1b.glb"]
+
+[[asset]]
+id = 0x3B1C
+models = ["quaternius/posed/3b1c.glb"]
+
+[[asset]]
+id = 0x3B1D
+models = ["quaternius/posed/3b1d.glb"]
 
 [[asset]]
 id = 0x3B1E
-models = ["kenney/Blocky Characters/Models/GLB format/character-g.glb"]
+models = ["quaternius/posed/3b1e.glb"]
 
 [[asset]]
 id = 0x3B1F
-models = ["kenney/Blocky Characters/Models/GLB format/character-k.glb"]
+models = ["quaternius/posed/3b1f.glb"]
+
+[[asset]]
+id = 0x3B20
+models = ["quaternius/posed/3b20.glb"]
+
+[[asset]]
+id = 0x3B21
+models = ["quaternius/posed/3b21.glb"]
+
+[[asset]]
+id = 0x3B23
+models = ["quaternius/posed/3b23.glb"]
+
+[[asset]]
+id = 0x3B24
+models = ["quaternius/posed/3b24.glb"]
 
 [[asset]]
 id = 0x3B25
-models = ["kenney/Blocky Characters/Models/GLB format/character-p.glb"]
+models = ["quaternius/posed/3b25.glb"]
+
+[[asset]]
+id = 0x3B26
+models = ["quaternius/posed/3b26.glb"]
+
+[[asset]]
+id = 0x3B27
+models = ["quaternius/posed/3b27.glb"]
 
 # Hangar (issue #2053).
 [[asset]]
@@ -459,3 +528,8 @@ models = ["quaternius/Tank Pack/GLB/Tank2.glb"]
 [[asset]]
 id = 0x3E2A
 models = ["quaternius/Tank Pack/GLB/Tank2.glb"]
+
+# Letters (issue #2110): every letter:<token> generator draws its extruded glyph (Quantico Bold; arrows drawn) from
+# this folder (python/scripts/letter_glbs.py), keeping the block glyph where a file is missing.
+[letters]
+dir = "quantico-letters/Models"
