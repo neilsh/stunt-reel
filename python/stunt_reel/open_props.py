@@ -78,6 +78,8 @@ def group_of(row: dict[str, Any], shape: dict[str, str] | None) -> str:
         return "structures" if generator.startswith("tunnel") else "hills"
     if category == "tree":
         return "nature"
+    if generator.startswith("crater"):
+        return "hills"
     if category == "town block" or (category == "building" and generator.startswith("lot:")):
         return "buildings-lots"
     if category == "building":
