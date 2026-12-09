@@ -13,9 +13,9 @@ const STONE: Paint = Paint {
 
 /// Lichen-pale grey on the upper courses, a few levels up the same ramp.
 const LICHEN: Paint = Paint {
-    base: 36,
-    dim: 2,
-    bright: 10,
+    base: 32,
+    dim: 6,
+    bright: 14,
 };
 
 /// Height of the uprights' tops, where the lintel sits.
@@ -134,5 +134,58 @@ fn stack(mesh: &mut OpenModelMesh, rings: &[[[f32; 3]; 4]]) {
     if let (Some(&[a, b, c, d]), Some(&[e, f, g, h])) = (rings.first(), rings.last()) {
         quad(mesh, [a, b, c, d], STONE);
         quad(mesh, [e, h, g, f], LICHEN);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::mesh;
+
+    fn extent(name: &str) -> ([f32; 3], [f32; 3]) {
+        let mesh = mesh(name).expect("a stonehenge generator");
+        let mut lo = [f32::MAX; 3];
+        let mut hi = [f32::MIN; 3];
+        for (corners, _) in &mesh.triangles {
+            for corner in corners {
+                for (axis, &value) in corner.iter().enumerate() {
+                    lo[axis] = lo[axis].min(value);
+                    hi[axis] = hi[axis].max(value);
+                }
+            }
+        }
+        (lo, hi)
+    }
+
+    #[test]
+    fn stones_fill_the_unit_box_along_x_and_y() {
+        for name in ["stonehenge:trilithon", "stonehenge:row"] {
+            let (lo, hi) = extent(name);
+            assert!(
+                lo[0].abs() < 1e-6 && lo[1].abs() < 1e-6,
+                "{name} starts at 0: {lo:?}"
+            );
+            assert!(
+                (hi[0] - 1.0).abs() < 1e-6 && (hi[1] - 1.0).abs() < 1e-6,
+                "{name} reaches 1: {hi:?}"
+            );
+            assert!(lo[2] >= 0.0 && hi[2] <= 1.0, "{name} stays inside z");
+        }
+    }
+
+    #[test]
+    fn stones_are_deterministic_and_unknown_names_give_none() {
+        let a = mesh("stonehenge:row").expect("row");
+        let b = mesh("stonehenge:row").expect("row");
+        assert_eq!(a.triangles, b.triangles);
+        assert!(mesh("stonehenge:none").is_none());
+    }
+
+    #[test]
+    fn uprights_are_not_straight_boxes() {
+        let trilithon = mesh("stonehenge:trilithon").expect("trilithon");
+        assert!(
+            trilithon.triangles.len() > 60,
+            "rings, not a 12-triangle box"
+        );
     }
 }
