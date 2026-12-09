@@ -191,7 +191,14 @@ pub(crate) fn assemble(
     let regions = split(&shapes, log)?;
     let (actor_models, scenery_models) = match (kit, open_models) {
         (Some(open_model), _) => (open_model.actors(), open_model.all(Role::Scenery)),
-        (None, Some(open_model)) => (open_model.props.clone(), Vec::new()),
+        (None, Some(open_model)) => (
+            open_model
+                .props
+                .iter()
+                .filter_map(|p| open_model.lookup(p.id, Role::Actor))
+                .collect(),
+            Vec::new(),
+        ),
         (None, None) => (Vec::new(), Vec::new()),
     };
     let inputs = SceneInputs {

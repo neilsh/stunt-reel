@@ -461,13 +461,7 @@ fn film_pass(
             let ours = scored
                 .zip(drawn)
                 .and_then(|((_, models), draw)| {
-                    models.lookup(draw.shape_id, Role::Actor).map(|m| {
-                        Aabb {
-                            min: m.min,
-                            max: m.max,
-                        }
-                        .transformed(&draw.world_matrix)
-                    })
+                    open_actor_box(models, draw.shape_id, &draw.world_matrix)
                 })
                 .unwrap_or(bounds);
             subjects.push(Subject {
@@ -599,4 +593,21 @@ fn film_pass(
             score
         }),
     }
+}
+
+/// The open-model box of an actor of `shape_id` drawn by the game scene's `world_matrix`.
+/// That matrix already takes the shape's lift out (`lifted`), so the box that holds the lift,
+/// the scenery one, lands where the game's box does.
+pub(crate) fn open_actor_box(
+    models: &OpenModels,
+    shape_id: u16,
+    world_matrix: &[f32; 16],
+) -> Option<Aabb> {
+    models.lookup(shape_id, Role::Scenery).map(|m| {
+        Aabb {
+            min: m.min,
+            max: m.max,
+        }
+        .transformed(world_matrix)
+    })
 }
