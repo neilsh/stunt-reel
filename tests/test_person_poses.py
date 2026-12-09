@@ -69,3 +69,14 @@ def test_refresh_hashes_replaces_only_the_posed_lines(tmp_path: Path) -> None:
     load_bake_people().refresh_hashes(hashes, tmp_path)
     digest = hashlib.sha256(b"x").hexdigest()
     assert hashes.read_text() == f"A/b.glb\t00\nposed/3b02.glb\t{digest}\n"
+
+
+def test_prop_assets_map_each_person_to_its_posed_glb_once() -> None:
+    """Each person id has one prop_assets row naming its baked glb (#2125); no id is mapped twice."""
+    rows = tomllib.loads((OPEN / "prop_assets.toml").read_text())["asset"]
+    ids = [row["id"] for row in rows if "id" in row]
+    assert len(ids) == len(set(ids))
+    for row in ROWS:
+        assert row["id"] in ids, hex(row["id"])
+        model = f"quaternius/posed/{row['id']:04x}.glb"
+        assert [model] == next(r for r in rows if r.get("id") == row["id"])["models"]
