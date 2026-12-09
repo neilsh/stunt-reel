@@ -61,6 +61,20 @@ class = "car"
 generator = "vehicle:box_truck:brown"
 
 [[prop]]
+id = 0x411E
+min = [-0.4, 0.0, -1]
+max = [0.4, 0.7, 1]
+class = "car"
+generator = "vehicle:sports:blue"
+
+[[prop]]
+id = 0x411F
+min = [-0.4, 0.0, -1]
+max = [0.4, 0.7, 1]
+class = "car"
+generator = "vehicle:sports:red"
+
+[[prop]]
 id = 0x4120
 class = "car"
 

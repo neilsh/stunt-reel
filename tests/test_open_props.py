@@ -102,6 +102,13 @@ BOX_EXCEPTIONS = {
     0x010E: "tiny actor sized by hand",
     0x010F: "tiny actor sized by hand",
     0x3D2D: "tiny actor sized by hand",
+    0x4115: "no shapes.csv box; sized like tall ship 0x4114",
+    0x4117: "no shapes.csv box; sized like tall ship 0x4114",
+    0x411E: "no shapes.csv box; sized by hand like a road car",
+    0x411F: "no shapes.csv box; sized by hand like a road car",
+    0x416A: "no shapes.csv box; sized like train car 0x416C",
+    0x416B: "no shapes.csv box; sized like train car 0x416C",
+    0x416D: "no shapes.csv box; sized like train car 0x416C",
 }
 
 
