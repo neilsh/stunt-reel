@@ -1,8 +1,11 @@
 //! Looks, the kit, and a film's scene built from bytes.
 
+use stunt_core::contracts::palette::MODE_13H_PALETTE;
+use stunt_core::credits::{ClipRect, CreditLines, draw_credits};
 use stunt_core::flm::FilmTimeline;
 use stunt_core::font::PFont;
 use stunt_core::island::PlayerIsland;
+use stunt_core::island_palette::IslandPalette;
 use stunt_core::scene::{FilmScene, SceneInputs, ShapeSource};
 use stunt_core::world::SceneryTree;
 use stunt_render::{Explosions, Look, ModernEffects, RenderOptions, Smoke};
@@ -111,6 +114,44 @@ impl Kit {
     }
 }
 
+/// The credits raster's width: `PLAYONE`'s 320-column Mode 13h page.
+pub const CREDITS_WIDTH: usize = 320;
+/// The credits raster's height: the 200-row page, which the 4:3 frame shows whole (`[I6]`).
+pub const CREDITS_HEIGHT: usize = 200;
+
+/// `lines` as 320x200 RGBA rows, drawn as `PLAYONE.EXE` draws its credits.
+///
+/// Centred over the whole page as the native renderer's pages draw them, ink 255 over a
+/// colour 0 shadow in the colours of the palette `island` recolours; every other pixel is
+/// transparent.
+#[must_use]
+pub fn credits_rgba(font: &PFont, island: Option<&IslandPalette>, lines: &CreditLines) -> Vec<u8> {
+    let palette = island.map_or(MODE_13H_PALETTE, |island| island.apply(&MODE_13H_PALETTE));
+    let mut rgba = vec![0; CREDITS_WIDTH * CREDITS_HEIGHT * 4];
+    let rect = ClipRect {
+        left: 0,
+        top: 0,
+        right: 319,
+        bottom: 199,
+    };
+    draw_credits(font, lines, rect, &mut |x, y, index| {
+        let (Ok(x), Ok(y)) = (usize::try_from(x), usize::try_from(y)) else {
+            return;
+        };
+        if x >= CREDITS_WIDTH || y >= CREDITS_HEIGHT {
+            return;
+        }
+        let Some(&(r, g, b)) = palette.get(usize::from(index)) else {
+            return;
+        };
+        let at = (y * CREDITS_WIDTH + x) * 4;
+        if let Some(pixel) = rgba.get_mut(at..at + 4) {
+            pixel.copy_from_slice(&[r, g, b, 255]);
+        }
+    });
+    rgba
+}
+
 /// The player's three looks.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PlayerLook {
@@ -207,6 +248,44 @@ mod tests {
         }
         assert!(PlayerLook::Diagnostic.options().labels);
         assert!(!PlayerLook::Classic.options().labels);
+    }
+
+    #[test]
+    fn credits_draw_ink_over_a_shadow_on_a_transparent_page() {
+        let font = PFont::parse(include_bytes!(
+            "../../../tests/fixtures/synthetic_pfont.bin"
+        ))
+        .unwrap();
+        let rgba = credits_rgba(&font, None, &CreditLines::new(*b"IL", *b"1"));
+        assert_eq!(rgba.len(), CREDITS_WIDTH * CREDITS_HEIGHT * 4);
+        let pixels: Vec<&[u8]> = rgba
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| p[3] == 255)
+            .map(|p| &p[..])
+            .collect();
+        let ink = MODE_13H_PALETTE[255];
+        let shadow = MODE_13H_PALETTE[0];
+        assert!(
+            pixels.iter().any(|p| p[..3] == [ink.0, ink.1, ink.2]),
+            "no ink drawn"
+        );
+        assert!(
+            pixels
+                .iter()
+                .any(|p| p[..3] == [shadow.0, shadow.1, shadow.2]),
+            "no shadow drawn"
+        );
+        assert!(
+            rgba.as_chunks::<4>()
+                .0
+                .iter()
+                .all(|p| p[3] == 0 || p[3] == 255)
+        );
+        // Nothing to draw leaves the page transparent.
+        let blank = credits_rgba(&font, None, &CreditLines::new(Vec::new(), Vec::new()));
+        assert!(blank.iter().all(|&byte| byte == 0));
     }
 
     #[test]
