@@ -14,7 +14,7 @@ An open-model film is judged instead by whether its actors touch, pass inside an
 `stuntreel map-contacts --score-open-models data/open` (task `mise run open-model-score`) samples each film's timeline with no renderer, as `map-contacts` does, and tests every subject-tick (the camera eye and each drawn actor) twice:
 
 - **Game**: the actor's decoded box against each placement's extent box and collision solids, as [`map-contacts`](../surveys/island-feature-dependence.md) classifies them: `near` (within 10 m), `box` (within 1 m of the extent box, clear of every solid), `solid` (within 1 m of a solid).
-- **Ours**: the actor's open-model box (`OpenModels::lookup` for actors, through the same world matrix; the game box when it has none) against each placement's twin, the open-model box of its shape at its position (`lookup` for scenery: the `props/` row, else the `shapes.csv` box with its lift).
+- **Ours**: the actor's open-model box (`OpenModels::lookup` for scenery, which holds the shape's lift, through the same world matrix, which takes the lift out as it does for the game box; the game box when it has none) against each placement's twin, the open-model box of its shape at its position (`lookup` for scenery: the `props/` row, else the `shapes.csv` box with its lift).
   The twin is solid throughout unless its row is not `solid` or is `pass_through` (a tunnel), when it is box-only.
   A shape with no open model has no twin.
 

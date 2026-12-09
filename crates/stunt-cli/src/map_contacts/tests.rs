@@ -496,3 +496,38 @@ fn a_long_strip_is_cut_into_pieces_no_longer_than_its_width_or_16_m() {
     let wide = super::recall::pieces([0.0, 0.0], [100.0, 0.0], 50.0);
     assert_eq!(wide.len(), 2);
 }
+
+/// An actor's open-model box, through the game's actor matrix (which takes the lift out),
+/// lands on the game box rather than a lift below it.
+#[test]
+fn an_actors_open_box_lands_on_its_game_box() {
+    use crate::island_features::{OpenModels, parse_island_features, parse_props, parse_shapes};
+    let shapes = parse_shapes(concat!(
+        "id,res,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,category\n",
+        "0x4043,STRUCTUR,-1.00,-5.00,-1.00,1.00,3.00,1.00,5.00,grass,\n",
+    ))
+    .expect("shapes");
+    let props = parse_props("[[prop]]\nid = 0x4043\nsolid = true\n", &shapes).expect("props");
+    let models = OpenModels {
+        features: parse_island_features("[coast]\ncentre = [0, 0]\nradius = 10\n")
+            .expect("features"),
+        props,
+        shapes,
+        hills: Vec::new(),
+        cels: std::collections::HashMap::new(),
+        palette: None,
+    };
+    // An actor at (10, 25, 0): its matrix takes out the 5 m lift the decoder adds to every
+    // vertex, so the game box spans the shape's own -5..3 about the actor, 20..28.
+    let mut matrix = [0.0; 16];
+    for i in [0, 5, 10, 15] {
+        if let Some(v) = matrix.get_mut(i) {
+            *v = 1.0;
+        }
+    }
+    if let Some(t) = matrix.get_mut(12..15) {
+        t.copy_from_slice(&[10.0, 20.0, 0.0]);
+    }
+    let ours = super::open_actor_box(&models, 0x4043, &matrix).expect("box");
+    assert_eq!((ours.min, ours.max), ([9.0, 20.0, -1.0], [11.0, 28.0, 1.0]));
+}
