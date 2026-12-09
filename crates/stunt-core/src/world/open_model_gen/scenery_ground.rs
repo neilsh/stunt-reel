@@ -1,5 +1,5 @@
-//! Generators for the ground and road one-offs of issue #2149: strips, roundabouts, spikes,
-//! rock scatters, lawns and road lines, each a table of pieces laid out as the top-view sheet
+//! Generators for the ground and road one-offs of issues #2149 and #2167: strips, roundabouts,
+//! spikes, rock scatters, lawns, road lines, camo patches, hedge walls and a striped plate, each a table of pieces laid out as the top-view sheet
 //! shows the original (see [`super::scenery::turn`]).
 
 use super::scenery::{BLUE, LAWN, PERIWINKLE, SAGE, SLAB, line, turn};
@@ -42,7 +42,7 @@ const CAMO_GREEN: Paint = Paint {
     bright: 8,
 };
 
-/// Grey-green sign plate: the grey ramp's light levels.
+/// Pale grey sign plate: the grey ramp's light levels.
 const PLATE: Paint = Paint {
     base: 32,
     dim: 16,
@@ -1178,11 +1178,11 @@ const TABLE: &[(&str, &[Piece])] = &[
     (
         "scenery:plate:striped",
         &[
-            Slab(rect!(0.06, 0.0, 1.0, 1.0), 0.0, 1.0, 1.0, PLATE),
+            Slab(rect!(0.06, 0.0, 1.0, 1.0), 0.0, 0.94, 1.0, PLATE),
             Slab(rect!(0.0, 0.4, 0.19, 0.6), 0.9, 1.0, 1.0, WALL_BRICK),
-            Slab(rect!(0.24, 0.4, 0.41, 0.6), 0.97, 1.0, 1.0, WALL_TAN),
-            Slab(rect!(0.47, 0.4, 0.66, 0.6), 0.97, 1.0, 1.0, BLUE),
-            Slab(rect!(0.70, 0.4, 0.89, 0.6), 0.97, 1.0, 1.0, WALL_TAN),
+            Slab(rect!(0.24, 0.4, 0.41, 0.6), 0.94, 1.0, 1.0, WALL_TAN),
+            Slab(rect!(0.47, 0.4, 0.66, 0.6), 0.94, 1.0, 1.0, BLUE),
+            Slab(rect!(0.70, 0.4, 0.89, 0.6), 0.94, 1.0, 1.0, WALL_TAN),
         ],
     ),
 ];

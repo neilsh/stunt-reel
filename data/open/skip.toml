@@ -1,5 +1,6 @@
 # Shape ids that draw nothing visible in the game, so no open model is needed (issue #2122).
 # Not a prop file: the loader reads only data/open/props/*.toml. Each id was checked from its picture (kind "blank").
+# 0x079E and 0x07A0 (#2167) show only an edge-on line in the side view and nothing from above, so they are skipped too.
 ids = [
   0x020C,
   0x0215,
