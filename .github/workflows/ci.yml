@@ -284,7 +284,7 @@ jobs:
             target
           key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
       - name: Save the py lane's Cargo cache
-        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.cargo-cache-py.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && matrix.half == 'py' }}
+        if: ${{ !cancelled() && (github.ref == 'refs/heads/main' || github.head_ref == 'claude/project-thread-83ilis') && steps.cargo-cache-py.outputs.cache-hit != 'true' && env.DOCS_ONLY != 'true' && matrix.half == 'py' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
