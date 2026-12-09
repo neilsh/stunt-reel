@@ -74,6 +74,9 @@ Nothing here is a fact about Stunt Island.
   * A fresh subagent reviews each spec or plan and the author revises it before presenting it, so the user sees the revised version.
   * A [startable](agents/issue-tracker.md#conventions) issue labelled `status:ready-for-agent` goes straight to a plan, or to implementation when it needs none; brainstorming is for the rest.
   * A tentative plan for a `model-tier:light` or small issue skips `status:plan-review`: once a fresh-context review of the plan comment finds no open decision, it goes straight to `status:ready-for-agent`; medium and larger plans still wait for Neil's review (Neil, 2026-12-08).
+* **A `light` or `medium` plan ends with a dsh-ready brief** (Neil, 2026-12-09).
+  The planner closes it with a `## Implementer brief (dsh-ready)` section at the detail of [A detailed plan before dsh](../.agents/skills/running-unattended/loop-and-bounds.md#a-detailed-plan-before-dsh), each step marked `dsh` or `Claude, not dsh` with a one-line reason; a step that waits on a choice is marked `Claude, open: <the choice>`, and an open choice that is the owner's sends the plan to `status:plan-review`.
+  The brief does not change the issue's tier: a `medium` issue with one already goes to dsh first (above).
 * **A Claude Project** (a coordinator and one thread per issue) follows [`harness/claude-projects.md`](harness/claude-projects.md).
 * No harness enforces any of this for you: `mise.toml` and `gate.py` enforce the gate, and the rest is reviewed.
 
