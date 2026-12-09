@@ -30,7 +30,7 @@ Beyond each shape's bounding box, no names, shape geometry or bytes of a game fi
 - Unplaced flags, wires, bridges, fences, signs and vehicles (issue #2112): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
 - One-off scenery (issues #2121 and #2149): `scenery:` generators drawn from a picture of each original (`scenery.rs`, `scenery_ground.rs`), boxes from shapes.csv.
 - Unplaced buildings (issue #2113): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
-- Flagged flat footprints, sparse town blocks and small lots (issue #2162): boxes from `shapes.csv`; new `flat:footprint:*`, `town_block:sparse:*` and `lot:small:*` generators drawn by footprint and mass from a picture of each shape, the `:z` and `:t` suffixes turning them to the box; the flat footprints are not solid.
+- Flagged flat footprints, sparse town blocks, small lots and building masses (issue #2162): boxes from `shapes.csv`; new `flat:footprint:*`, `town_block:sparse:*`, `lot:small:*` and `building:*` mass generators drawn by footprint and mass from a picture of each shape, the `:z` and `:t` suffixes turning them to the box; the flat footprints are not solid.
 - Unplaced trees, tree rows and hedges (issue #2114): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
 
 ## Keys
