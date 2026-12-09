@@ -11,12 +11,42 @@ id = 0x3C03
 generator = "letter:hash"
 
 [[prop]]
+id = 0x3C04
+generator = "letter:dollar"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C05
+generator = "letter:percent"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
 id = 0x3C06
 generator = "letter:amp"
 
 [[prop]]
+id = 0x3C07
+generator = "letter:lparen"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C08
+generator = "letter:rparen"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
 id = 0x3C09
 generator = "letter:star"
+
+[[prop]]
+id = 0x3C0A
+generator = "letter:plus"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
 
 [[prop]]
 id = 0x3C0B
@@ -35,8 +65,20 @@ id = 0x3C0E
 generator = "letter:arrow_down"
 
 [[prop]]
+id = 0x3C0F
+generator = "letter:arrow_left"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
 id = 0x3C10
 generator = "letter:arrow_right"
+
+[[prop]]
+id = 0x3C11
+generator = "letter:arrow_up"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
 
 [[prop]]
 id = 0x3C12
@@ -167,12 +209,24 @@ id = 0x3C31
 generator = "letter:I"
 
 [[prop]]
+id = 0x3C32
+generator = "letter:j"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
 id = 0x3C33
 generator = "letter:J"
 
 [[prop]]
 id = 0x3C34
 generator = "letter:k"
+
+[[prop]]
+id = 0x3C35
+generator = "letter:K"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
 
 [[prop]]
 id = 0x3C36
@@ -217,6 +271,12 @@ generator = "letter:P"
 [[prop]]
 id = 0x3C40
 generator = "letter:q"
+
+[[prop]]
+id = 0x3C41
+generator = "letter:Q"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
 
 [[prop]]
 id = 0x3C42
@@ -267,6 +327,12 @@ id = 0x3C4D
 generator = "letter:W"
 
 [[prop]]
+id = 0x3C4E
+generator = "letter:x"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
 id = 0x3C4F
 generator = "letter:X"
 
@@ -279,8 +345,56 @@ id = 0x3C51
 generator = "letter:Y"
 
 [[prop]]
+id = 0x3C52
+generator = "letter:z"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C53
+generator = "letter:Z"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C54
+generator = "letter:excl"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C55
+generator = "letter:hash"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C56
+generator = "letter:dollar"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C57
+generator = "letter:percent"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
 id = 0x3C58
 generator = "letter:amp"
+
+[[prop]]
+id = 0x3C59
+generator = "letter:lparen"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C5A
+generator = "letter:rparen"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
 
 [[prop]]
 id = 0x3C5B
@@ -307,6 +421,36 @@ id = 0x3C60
 generator = "letter:slash"
 
 [[prop]]
+id = 0x3C61
+generator = "letter:colon"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C62
+generator = "letter:semicolon"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C63
+generator = "letter:less"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C64
+generator = "letter:equals"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C65
+generator = "letter:greater"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
 id = 0x3C66
 generator = "letter:question"
 
@@ -315,12 +459,48 @@ id = 0x3C67
 generator = "letter:at"
 
 [[prop]]
+id = 0x3C68
+generator = "letter:arrow_down"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
 id = 0x3C69
 generator = "letter:arrow_left"
 
 [[prop]]
 id = 0x3C6A
 generator = "letter:arrow_right"
+
+[[prop]]
+id = 0x3C6B
+generator = "letter:arrow_up"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C6C
+generator = "letter:backslash"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C6D
+generator = "letter:underscore"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C6E
+generator = "letter:lbrace"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C6F
+generator = "letter:rbrace"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
 
 [[prop]]
 id = 0x3C70
@@ -355,6 +535,36 @@ id = 0x3C77
 generator = "letter:colon"
 
 [[prop]]
+id = 0x3C78
+generator = "letter:less"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C79
+generator = "letter:equals"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C7A
+generator = "letter:greater"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C7B
+generator = "letter:question"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3C7C
+generator = "letter:at"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
 id = 0x3C7D
 generator = "letter:a"
 
@@ -363,6 +573,12 @@ id = 0x3C7E
 min = [-4.9, 0.0, -2.0]
 max = [4.9, 15.6, 2.0]
 generator = "letter:A"
+
+[[prop]]
+id = 0x3C7F
+generator = "letter:b"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
 
 [[prop]]
 id = 0x3C80
@@ -375,6 +591,12 @@ generator = "letter:c"
 [[prop]]
 id = 0x3C82
 generator = "letter:C"
+
+[[prop]]
+id = 0x3C83
+generator = "letter:d"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
 
 [[prop]]
 id = 0x3C84
@@ -423,6 +645,12 @@ id = 0x3C8E
 min = [-3.9, 0.0, -2.0]
 max = [-1.0, 15.6, 2.0]
 generator = "letter:I"
+
+[[prop]]
+id = 0x3C8F
+generator = "letter:j"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
 
 [[prop]]
 id = 0x3C90
@@ -481,6 +709,12 @@ id = 0x3C9C
 generator = "letter:P"
 
 [[prop]]
+id = 0x3C9D
+generator = "letter:q"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
 id = 0x3C9E
 generator = "letter:Q"
 
@@ -523,8 +757,20 @@ max = [3.9, 15.6, 2.0]
 generator = "letter:U"
 
 [[prop]]
+id = 0x3CA7
+generator = "letter:v"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
 id = 0x3CA8
 generator = "letter:V"
+
+[[prop]]
+id = 0x3CA9
+generator = "letter:w"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
 
 [[prop]]
 id = 0x3CAA
@@ -547,6 +793,12 @@ id = 0x3CAE
 generator = "letter:Y"
 
 [[prop]]
+id = 0x3CAF
+generator = "letter:z"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
 id = 0x3CB0
 generator = "letter:Z"
 
@@ -557,3 +809,15 @@ generator = "letter:backslash"
 [[prop]]
 id = 0x3CB2
 generator = "letter:underscore"
+
+[[prop]]
+id = 0x3CB3
+generator = "letter:lbrace"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
+
+[[prop]]
+id = 0x3CB4
+generator = "letter:rbrace"
+min = [-4.88, -7.81, -1.95]
+max = [4.88, 7.81, 1.95]
