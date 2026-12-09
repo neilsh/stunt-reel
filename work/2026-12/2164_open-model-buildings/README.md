@@ -11,7 +11,7 @@ Plan and Neil's decisions (D1, D2) are on the issue.
 
 ## Survey
 
-367 prop rows draw a building-family generator (`building:*`, `lot:*`, `town_block:*`, `hangar:*`, `tower:control`, `flat:footprint:*`, `church`, `barn:*`) across every `data/open/props/` file; 167 have a Kenney City Kit or Modular Buildings model inside the 1.5x stretch guard.
+367 prop rows draw a building-family generator (`building:*`, `lot:*`, `town_block:*`, `hangar:*`, `tower:control`, `flat:footprint:*`, `church`, `barn:*`) across every `data/open/props/` file; 167 have a Kenney City Kit or Modular Buildings model inside the 1.5x stretch guard (the issue's 277 and 135 counted only `buildings.toml`, `buildings-lots.toml` and `actors-building.toml`).
 A picture check of every original (shape-views, front and top) shows most of those fits are not single buildings:
 
 - city lot tiles 0x0666-0x06FF and 0x0372-0x046D: a lawn or yard with one to four small buildings on part of it;
