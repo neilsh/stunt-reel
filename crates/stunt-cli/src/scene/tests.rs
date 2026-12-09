@@ -1,5 +1,6 @@
 use super::*;
 use std::sync::atomic::{AtomicU32, Ordering};
+use stunt_core::contracts::SodVertex;
 
 /// A unique empty directory under the system temp dir, removed on drop.
 struct TempTree(PathBuf);
