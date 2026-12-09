@@ -78,14 +78,24 @@ pub(crate) fn family_colour(family: &str) -> u8 {
 impl OpenModels {
     /// The open model shape `id` draws as in `role`, in lookup order: its `props/` row (a
     /// model the row names, `prop_assets.toml`'s, `planes.toml`'s or a `generator`, else the
-    /// row's box, which already holds the lift), then its `shapes.csv` catch-all box in its
-    /// family's colour, lifted for [`Role::Scenery`]. `None` for an id in neither, and for a
-    /// blank row: such a shape is not drawn.
+    /// row's box), then its `shapes.csv` catch-all box in its family's colour. A `props/` box
+    /// holds the shape's `shapes.csv` lift and a catch-all box does not; each is lifted for
+    /// [`Role::Scenery`] only, as `PLAYONE.EXE` places scene-tree shapes but draws a film actor
+    /// at its origin. `None` for an id in neither, and for a blank row: such a shape is not
+    /// drawn.
     pub(crate) fn lookup(&self, id: u16, role: Role) -> Option<PropOpenModel> {
+        let row = self.shapes.iter().find(|r| r.id == id);
         if let Some(prop) = self.props.iter().find(|p| p.id == id) {
-            return Some(prop.clone());
+            let mut prop = prop.clone();
+            if role == Role::Actor
+                && let Some(lift) = row.map(|r| r.lift)
+            {
+                prop.min[1] -= lift;
+                prop.max[1] -= lift;
+            }
+            return Some(prop);
         }
-        let row = self.shapes.iter().find(|r| r.id == id)?;
+        let row = row?;
         let (mut min, mut max) = row.bounds?;
         if role == Role::Scenery {
             min[1] += row.lift;
@@ -1107,7 +1117,7 @@ mod tests {
         .expect("props");
         let shapes = parse_shapes(concat!(
             "id,res,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,category\n",
-            "0x0101,VEHICLES,-9,-9,-9,9,9,9,0.00,gray,\n",
+            "0x0101,VEHICLES,-9,-9,-9,9,9,9,0.50,gray,\n",
             "0x0102,SCENERY1,-2.00,-1.00,-3.00,2.00,1.00,3.00,5.00,grass,building\n",
             "0x0103,SCENERY1,-4,0,-4,4,0,4,0,sand,flat piece\n",
             "0x0202,SCENERY1,,,,,,,,,hill\n",
@@ -1127,6 +1137,9 @@ mod tests {
             (car.class, car.max, car.colour),
             (PropClass::Car, [1.0, 1.0, 2.0], None)
         );
+        // A film actor stands at its origin: the row's box loses the lift it holds.
+        let car = open.lookup(0x0101, Role::Actor).expect("props row");
+        assert_eq!((car.min, car.max), ([-1.0, -0.5, -2.0], [1.0, 0.5, 2.0]));
         let scenery = open.lookup(0x0102, Role::Scenery).expect("catch-all");
         assert_eq!(
             (scenery.min, scenery.max),
