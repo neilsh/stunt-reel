@@ -1,0 +1,108 @@
+# actors-rock rows split out of actors.toml when it outgrew 24 KiB.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-rock"
+
+[[prop]]
+id = 0x047D
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x0487
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x0489
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x048B
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x048D
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x048E
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x0490
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x0492
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x0494
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x0496
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x0498
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x049A
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x049C
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x049E
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x04A2
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x04A3
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x04A4
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x04A5
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x04A6
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x04A7
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x04A8
+solid = true
+generator = "rock:grey"
