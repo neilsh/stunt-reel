@@ -320,6 +320,11 @@ id = 0x0354
 generator = "dock:basin:flat"
 
 [[prop]]
+id = 0x0356
+solid = true
+generator = "scenery:slab:rhomb"
+
+[[prop]]
 id = 0x035B
 solid = true
 generator = "scenery:statue:plinth"
@@ -459,6 +464,16 @@ yaw = 2
 id = 0x03E6
 generator = "flat:coast"
 yaw = 2
+
+[[prop]]
+id = 0x03ED
+solid = true
+generator = "scenery:slab:railed"
+
+[[prop]]
+id = 0x03EE
+solid = true
+generator = "scenery:slab:railed"
 
 [[prop]]
 id = 0x03F5
@@ -683,6 +698,36 @@ generator = "pylon"
 [[prop]]
 id = 0x05CB
 generator = "flat:fill:water"
+
+[[prop]]
+id = 0x05CF
+solid = true
+generator = "scenery:strip:water:0"
+
+[[prop]]
+id = 0x05D1
+solid = true
+generator = "scenery:strip:water:1"
+
+[[prop]]
+id = 0x05D3
+solid = true
+generator = "scenery:strip:water:2"
+
+[[prop]]
+id = 0x05D5
+solid = true
+generator = "scenery:strip:water:3"
+
+[[prop]]
+id = 0x05D6
+solid = true
+generator = "scenery:strip:water:4"
+
+[[prop]]
+id = 0x05D7
+solid = true
+generator = "scenery:strip:water:5"
 
 [[prop]]
 id = 0x05D8
@@ -913,6 +958,11 @@ generator = "tunnel:portal"
 yaw = 1
 
 [[prop]]
+id = 0x07D1
+solid = true
+generator = "scenery:rocks:0"
+
+[[prop]]
 id = 0x07D3
 solid = true
 generator = "tunnel:portal"
@@ -924,10 +974,20 @@ solid = true
 generator = "rock:grey"
 
 [[prop]]
+id = 0x07D9
+solid = true
+generator = "scenery:rocks:1"
+
+[[prop]]
 id = 0x07DA
 solid = true
 generator = "tunnel:portal"
 yaw = 1
+
+[[prop]]
+id = 0x07DD
+solid = true
+generator = "scenery:rocks:2"
 
 [[prop]]
 id = 0x07DE
@@ -949,6 +1009,16 @@ generator = "rock:grey"
 id = 0x07E6
 solid = true
 generator = "rock:grey"
+
+[[prop]]
+id = 0x07E8
+solid = true
+generator = "scenery:rocks:3"
+
+[[prop]]
+id = 0x07EB
+solid = true
+generator = "scenery:rocks:4"
 
 [[prop]]
 id = 0x07ED

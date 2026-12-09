@@ -544,14 +544,6 @@ id = 0x05C4
 generator = "flat:fill:dark"
 
 [[prop]]
-id = 0x05D2
-generator = "flat:farm"
-
-[[prop]]
-id = 0x05D4
-generator = "flat:farm"
-
-[[prop]]
 id = 0x05DA
 generator = "flat:fill:grey"
 

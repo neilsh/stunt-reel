@@ -9,14 +9,14 @@ use super::{
 };
 
 /// Deep water and a dark roof: the sky ramp's deep end.
-const BLUE: Paint = Paint {
+pub(super) const BLUE: Paint = Paint {
     base: 224,
     dim: 0,
     bright: 4,
 };
 
 /// A canopy's or a pad's periwinkle: the cold steel ramp's bluish levels.
-const PERIWINKLE: Paint = Paint {
+pub(super) const PERIWINKLE: Paint = Paint {
     base: 144,
     dim: 8,
     bright: 15,
@@ -30,7 +30,7 @@ const LAMP: Paint = Paint {
 };
 
 /// Weathered sage blocks: the olive hill ramp.
-const SAGE: Paint = Paint {
+pub(super) const SAGE: Paint = Paint {
     base: 176,
     dim: 4,
     bright: 12,
@@ -47,7 +47,7 @@ const PINK: Paint = Paint {
 ///
 /// The bodies below are written as the top-view sheets show the originals, which is a half turn
 /// from the generator frame, so every helper turns its corners before it draws.
-fn turn([x, y, z]: [f32; 3]) -> [f32; 3] {
+pub(super) fn turn([x, y, z]: [f32; 3]) -> [f32; 3] {
     [1.0 - x, y, 1.0 - z]
 }
 
@@ -97,14 +97,14 @@ fn beam(
 }
 
 /// A lawn: the green ramp.
-const LAWN: Paint = Paint {
+pub(super) const LAWN: Paint = Paint {
     base: 192,
     dim: 3,
     bright: 6,
 };
 
 /// A flat piece's slab thickness in the unit box.
-const SLAB: f32 = 0.02;
+pub(super) const SLAB: f32 = 0.02;
 
 /// The mesh for the scenery generator `name`, or `None` for another name.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
@@ -178,7 +178,13 @@ fn ramp(
 }
 
 /// Appends a thin bar on the ground from `a` to `b` in plan, `half` wide each side.
-fn line(mesh: &mut OpenModelMesh, [ax, az]: [f32; 2], [bx, bz]: [f32; 2], half: f32, paint: Paint) {
+pub(super) fn line(
+    mesh: &mut OpenModelMesh,
+    [ax, az]: [f32; 2],
+    [bx, bz]: [f32; 2],
+    half: f32,
+    paint: Paint,
+) {
     let y = SLAB / 2.0;
     let pull = |v: f32| v.clamp(2.0 * half, 1.0 - 2.0 * half);
     let [ax, az, bx, bz] = [ax, az, bx, bz].map(pull);

@@ -9,6 +9,7 @@ mod lowpoly_tree;
 mod marker;
 mod nature;
 mod scenery;
+mod scenery_ground;
 mod signs;
 
 use super::open_model::{MeshPart, OpenModelMesh, crease_normals};
@@ -120,6 +121,52 @@ pub const GENERATORS: &[&str] = &[
     "scenery:rail:yard",
     "scenery:rail:outline",
     "scenery:lawn:triangle",
+    "scenery:wall:stepped",
+    "scenery:strip:maroon",
+    "scenery:wedge:slate",
+    "scenery:spikes:0",
+    "scenery:spikes:1",
+    "scenery:spikes:2",
+    "scenery:park:pond",
+    "scenery:lot:lights",
+    "scenery:slab:slant",
+    "scenery:slab:rhomb",
+    "scenery:slab:railed",
+    "scenery:hills:crossroads",
+    "scenery:hills:crossroads:2",
+    "scenery:roads:sparse",
+    "scenery:roads:sparse:2",
+    "scenery:slab:ell",
+    "scenery:patches:scrub",
+    "scenery:roundabout",
+    "scenery:roundabout:wide",
+    "scenery:roads:diamond",
+    "scenery:roads:pair",
+    "scenery:roads:bend",
+    "scenery:roads:bend:thin",
+    "scenery:road:kink",
+    "scenery:road:diagonal",
+    "scenery:lawn:road",
+    "scenery:lawn:lake",
+    "scenery:block:brick",
+    "scenery:block:olive",
+    "scenery:strip:water:0",
+    "scenery:strip:water:1",
+    "scenery:strip:water:2",
+    "scenery:strip:water:3",
+    "scenery:strip:water:4",
+    "scenery:strip:water:5",
+    "scenery:line:water:0",
+    "scenery:line:water:1",
+    "scenery:line:water:2",
+    "scenery:lines:grid",
+    "scenery:lines:grid:2",
+    "scenery:rail:bands",
+    "scenery:rocks:0",
+    "scenery:rocks:1",
+    "scenery:rocks:2",
+    "scenery:rocks:3",
+    "scenery:rocks:4",
     "flat:road",
     "flat:highway",
     "flat:road:diag",
@@ -510,6 +557,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| infrastructure::mesh(name))
             .or_else(|| landmark::mesh(name))
             .or_else(|| scenery::mesh(name))
+            .or_else(|| scenery_ground::mesh(name))
             .or_else(|| animal::mesh(name))
             .or_else(|| signs::mesh(name))
             .or_else(|| marker::mesh(name))
