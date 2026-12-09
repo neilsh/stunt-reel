@@ -57,7 +57,7 @@ The 8-recording-slot reading in [`formats/flm.md`](formats/flm.md) `Q-FLM-10` is
 |---|---|
 | 8 recording slots, 1 = stunt aircraft, 2 = spotter (62, 78) | [`formats/flm.md`](formats/flm.md) `Q-FLM-10` |
 | `recording_mode` is Off/Auto/On, and events override it (97) | [`formats/auxiliary/set.md`](formats/auxiliary/set.md) § 2.1 |
-| IF/AND/THEN operator vocabulary (88–95) | [`formats/auxiliary/set-events.md`](formats/auxiliary/set-events.md) § 2, [`set.md`](formats/auxiliary/set.md) `[BK-SET-05]` |
+| IF/AND/THEN operator vocabulary (88–95) | [`formats/auxiliary/set-events.md`](formats/auxiliary/set-events.md) § 2 and § 3 |
 | Authored limits: 40 prop slots, 64 events, 655 s (62, 87, 90) | [`GLOSSARY.md`](../GLOSSARY.md); `set.md` § 2.1 |
 | Zoom 0.2 to 7.99, default 1.0 (80) | [`formats/concepts/coordinates-and-units.md`](formats/concepts/coordinates-and-units.md) § 3.5 |
 | Set, Take, Event, Flag, Prop slot, Recording slot, Camera angle, Sound slot, Authored limit | [`GLOSSARY.md`](../GLOSSARY.md) |
