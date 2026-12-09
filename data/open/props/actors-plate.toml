@@ -1,0 +1,193 @@
+# actors-plate rows split out of actors.toml when it outgrew 24 KiB.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-plate"
+
+[[prop]]
+id = 0x3A02
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A03
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A04
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A05
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A06
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A07
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A08
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A09
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A0A
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A0B
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A0D
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A0E
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A0F
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A11
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A15
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A16
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A18
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A19
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A1A
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A1C
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A1D
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A20
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A21
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A25
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A28
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A30
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A33
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A37
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A38
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A3C
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A43
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A81
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A83
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A8C
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A9C
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3A9E
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3AA1
+solid = true
+generator = "plate"
+
+[[prop]]
+id = 0x3AA4
+solid = true
+generator = "plate"

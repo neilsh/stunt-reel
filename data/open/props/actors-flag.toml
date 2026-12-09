@@ -1,0 +1,78 @@
+# actors-flag rows split out of actors.toml when it outgrew 24 KiB.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-flag"
+
+[[prop]]
+id = 0x05A5
+solid = true
+generator = "flag:canton:red-blue-blue"
+
+[[prop]]
+id = 0x0706
+solid = true
+generator = "flag:canton:red-blue-blue"
+
+[[prop]]
+id = 0x0707
+solid = true
+generator = "flag:canton:red-blue-blue"
+
+[[prop]]
+id = 0x070E
+solid = true
+generator = "flag:canton:red-blue-blue"
+
+[[prop]]
+id = 0x070F
+solid = true
+generator = "flag:canton:red-blue-blue"
+
+[[prop]]
+id = 0x0713
+solid = true
+generator = "flag:canton:red-blue-blue"
+
+[[prop]]
+id = 0x0714
+solid = true
+generator = "flag:canton:red-blue-blue"
+
+[[prop]]
+id = 0x0719
+solid = true
+generator = "flag:canton:red-blue-blue"
+
+[[prop]]
+id = 0x0728
+solid = true
+generator = "flag:bands-v:green-white-red"
+
+[[prop]]
+id = 0x072E
+solid = true
+generator = "flag:cross:blue-red"
+
+[[prop]]
+id = 0x072F
+solid = true
+generator = "flag:canton:red-blue-blue"
+
+[[prop]]
+id = 0x0731
+solid = true
+generator = "flag:canton:blue-red-white"
+
+[[prop]]
+id = 0x0732
+solid = true
+generator = "flag:plain:red"
+
+[[prop]]
+id = 0x0734
+solid = true
+generator = "flag:bands-h:red-white-black"
+
+[[prop]]
+id = 0x0735
+solid = true
+generator = "flag:bands-h:red-white-black"
