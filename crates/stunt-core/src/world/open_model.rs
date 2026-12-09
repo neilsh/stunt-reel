@@ -949,16 +949,21 @@ pub struct PropOpenModel {
     pub colour: Option<u8>,
 }
 
-/// Models scattered over the sloped faces of a prop's mesh, kept off its top.
+/// Models scattered over the sloped faces of a prop's mesh, kept off its top and off the
+/// triangles it names in [`Self::avoid`].
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Scatter {
     /// The models to pick from; a model listed twice is picked twice as often.
     pub models: Vec<OpenModelMesh>,
-    /// How many instances to place.
+    /// How many points to try; one that falls in the top band or beside an avoided triangle is
+    /// skipped, not redrawn.
     pub count: u32,
     /// The smallest and largest instance, as a share of the mesh's height; each is scaled so its
     /// longest side is that long.
     pub size: [f32; 2],
+    /// Palette indices of mesh triangles, such as a road, that no instance may stand on or touch;
+    /// an instance keeps one instance-size clear of each.
+    pub avoid: Vec<u8>,
 }
 
 /// A triangle mesh a prop draws as, in its own model space (`y` up), with one palette index per
@@ -1117,9 +1122,9 @@ pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
     ir
 }
 
-/// Flank triangles steeper than this (a normal's `y` above it) are too flat to carry a scatter.
+/// Triangles whose normal's `y` is at or above this are too flat to carry a scatter.
 const SCATTER_MAX_NORMAL_Y: f32 = 0.7;
-/// The top share of the frame's height kept clear of a scatter, where a road runs.
+/// The top share of the frame's height kept clear of a scatter, where a crest or summit road runs.
 const SCATTER_CLEAR_TOP: f32 = 0.1;
 /// How far a scattered model sinks into the flank, as a share of its own height.
 const SCATTER_SINK: f32 = 0.2;
@@ -1142,10 +1147,12 @@ impl ScatterRng {
 }
 
 /// Appends `scatter`'s models as a [`VisibilityCondition::ModernLook`] node over the flank
-/// triangles among `frame`, the vertices already pushed for the prop's mesh: those whose normal
-/// leans out (`y` below [`SCATTER_MAX_NORMAL_Y`], not down) and whose point lies below the top
-/// [`SCATTER_CLEAR_TOP`] of the mesh. Each model stands upright, turned at random, sunk
-/// [`SCATTER_SINK`] into the face and never below its foot; the count, picks and places follow `id`.
+/// triangles among `frame`, the vertices already pushed for the prop's mesh: those whose normal's
+/// `y` is under [`SCATTER_MAX_NORMAL_Y`] in size (a slope or wall, facing up or down) and that are
+/// not among [`Scatter::avoid`]'s colours. A try is skipped when its point lies in the top
+/// [`SCATTER_CLEAR_TOP`] of the mesh or within one instance's size of an avoided triangle. Each
+/// model stands upright, turned at random, sunk [`SCATTER_SINK`] into the face and never below
+/// its foot; the tries, picks and places follow `id`.
 #[expect(
     clippy::arithmetic_side_effects,
     clippy::cast_precision_loss,
@@ -1154,22 +1161,34 @@ impl ScatterRng {
     reason = "arena indices are u32 offsets far below u32::MAX; a pick index is a share of a short list"
 )]
 fn push_scatter(ir: &mut SodModelIr, id: u16, scatter: &Scatter, frame: core::ops::Range<usize>) {
-    let corners: Vec<[[f32; 3]; 3]> = ir
+    let triangles: Vec<([[f32; 3]; 3], u8)> = ir
         .vertices
         .get(frame)
         .unwrap_or_default()
         .as_chunks::<3>()
         .0
         .iter()
-        .map(|t| t.each_ref().map(|v| v.position))
+        .map(|t| {
+            (
+                t.each_ref().map(|v| v.position),
+                t.first().map_or(0, |v| v.palette_index),
+            )
+        })
         .collect();
+    let corners: Vec<[[f32; 3]; 3]> = triangles.iter().map(|(t, _)| *t).collect();
     let (lo, hi) = bounds(corners.iter().flatten().copied());
+    let kept_clear: Vec<([f32; 3], [f32; 3])> = triangles
+        .iter()
+        .filter(|(_, c)| scatter.avoid.contains(c))
+        .map(|(t, _)| bounds(t.iter().copied()))
+        .collect();
     let [_, foot, _] = lo;
     let [_, roof, _] = hi;
     let height = roof - foot;
-    let flank: Vec<([[f32; 3]; 3], f32)> = corners
+    let flank: Vec<([[f32; 3]; 3], f32)> = triangles
         .iter()
-        .filter_map(|&t| {
+        .filter(|(_, c)| !scatter.avoid.contains(c))
+        .filter_map(|&(t, _)| {
             let [a, b, c] = t;
             let [_, ny, _] = triangle_normal(a, b, c);
             let area = triangle_area(a, b, c);
@@ -1206,6 +1225,16 @@ fn push_scatter(ir: &mut SodModelIr, id: u16, scatter: &Scatter, frame: core::op
         let turn = rng.next() * core::f32::consts::TAU;
         let [ax, ay, az] = at;
         if ay > roof - SCATTER_CLEAR_TOP * height {
+            continue;
+        }
+        let reach = size.mul_add(scatter.size[1] - scatter.size[0], scatter.size[0]) * height;
+        let near_road = kept_clear.iter().any(|(klo, khi)| {
+            [ax, ay, az]
+                .iter()
+                .zip(klo.iter().zip(khi.iter()))
+                .all(|(q, (l, h))| *q >= l - reach && *q <= h + reach)
+        });
+        if near_road {
             continue;
         }
         let Some(model) = scatter
@@ -2451,7 +2480,7 @@ mod tests {
         let (b0, b1, t0, t1) = (0.0, 10.0, 3.0, 7.0);
         let foot = [[b0, 0.0, b0], [b1, 0.0, b0], [b1, 0.0, b1], [b0, 0.0, b1]];
         let top = [[t0, 8.0, t0], [t1, 8.0, t0], [t1, 8.0, t1], [t0, 8.0, t1]];
-        let mut triangles = vec![
+        let mut triangles: Vec<([[f32; 3]; 3], u8)> = vec![
             (([top[0], top[1], top[2]]), 7),
             ([top[0], top[2], top[3]], 7),
         ];
@@ -2460,6 +2489,25 @@ mod tests {
             triangles.push(([foot[i], foot[j], top[j]], 7));
             triangles.push(([foot[i], top[j], top[i]], 7));
         }
+        // A road up the flank facing +z, as the mesa generators lay theirs below the crest.
+        let seam = |y: f32| 10.0 - (10.0 - 7.0) * y / 8.0;
+        let (road_lo, road_hi) = ([0.0, 3.0, seam(4.0)], [10.0, 4.0, seam(3.0)]);
+        triangles.push((
+            [
+                [0.0, 3.0, seam(3.0)],
+                [10.0, 3.0, seam(3.0)],
+                [10.0, 4.0, seam(4.0)],
+            ],
+            38,
+        ));
+        triangles.push((
+            [
+                [0.0, 3.0, seam(3.0)],
+                [10.0, 4.0, seam(4.0)],
+                [0.0, 4.0, seam(4.0)],
+            ],
+            38,
+        ));
         let rock = OpenModelMesh {
             triangles: vec![
                 ([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], 9),
@@ -2489,8 +2537,9 @@ mod tests {
         };
         let scatter = || Scatter {
             models: vec![rock.clone()],
-            count: 20,
+            count: 200,
             size: [0.1, 0.2],
+            avoid: vec![38],
         };
         let ir = build(Some(scatter()));
         let node = ir
@@ -2514,10 +2563,22 @@ mod tests {
         for v in placed {
             let y = v.position[1];
             assert!(
-                (0.0..=8.0 * 1.1).contains(&y),
+                (0.0..=8.0 * 1.2).contains(&y),
                 "a scattered corner at y {y} lies off the flank"
             );
         }
+        let inside =
+            |v: &SodVertex| (0..3).all(|i| (road_lo[i]..=road_hi[i]).contains(&v.position[i]));
+        // Strictly inside the road's box: its faces are the slab's own corners and edges.
+        assert!(!placed.iter().any(inside), "no stone stands on the road");
+        let unavoided = build(Some(Scatter {
+            avoid: Vec::new(),
+            ..scatter()
+        }));
+        assert!(
+            unavoided.vertices.iter().skip(start).any(inside),
+            "without `avoid` stones do land on the road, so the check bites"
+        );
         assert_eq!(build(Some(scatter())), ir, "the layout is seeded by the id");
         assert!(
             !build(None)

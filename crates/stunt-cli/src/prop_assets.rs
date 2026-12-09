@@ -121,13 +121,16 @@ struct AssetRow {
     dress: bool,
     #[serde(default)]
     look: Option<String>,
-    /// How many of `models` (all of them, each listed copy a pick) a dress row scatters over its
-    /// shape's flanks, instead of fitting one to its open face (#2178).
+    /// How many tries a dress row makes to place one of its `models` (each listed copy a pick) on
+    /// its shape's flanks, instead of fitting one to its open face (#2178).
     #[serde(default)]
     scatter: Option<u32>,
     /// A scatter's smallest and largest instance, as shares of its shape's height.
     #[serde(default)]
     size: Option<[f32; 2]>,
+    /// A scatter's palette indices of mesh triangles it keeps clear, such as a road's.
+    #[serde(default)]
+    avoid: Vec<u8>,
     #[serde(default)]
     tint: Option<[u8; 3]>,
     /// A texture under `assets/packs/` drawn in place of the model's own base-colour texture,
@@ -149,11 +152,14 @@ fn check_rows(file: &AssetsFile) -> Result<(), String> {
             if row.yaw % 2 == 1 {
                 return Err("a dress row's yaw is 0 or 2 (its face or the opposite one)".to_owned());
             }
-            if row.scatter.is_some() && row.size.is_some_and(|[lo, hi]| lo <= 0.0 || hi < lo) {
+            if row.scatter.is_none() && (row.size.is_some() || !row.avoid.is_empty()) {
+                return Err("size and avoid need scatter".to_owned());
+            }
+            if row.size.is_some_and(|[lo, hi]| !(lo > 0.0 && hi >= lo)) {
                 return Err("a scatter row's size is [smallest, largest] shares above 0".to_owned());
             }
-        } else if row.scatter.is_some() || row.size.is_some() {
-            return Err("scatter and size need dress = true".to_owned());
+        } else if row.scatter.is_some() || row.size.is_some() || !row.avoid.is_empty() {
+            return Err("scatter, size and avoid need dress = true".to_owned());
         } else if row.look.is_some() {
             return Err("look needs dress = true".to_owned());
         }
@@ -303,6 +309,7 @@ pub(crate) fn apply_prop_assets(
                 models,
                 count: row.scatter.unwrap_or(0),
                 size: row.size.unwrap_or([0.05, 0.12]),
+                avoid: row.avoid.clone(),
             });
         }
     }
@@ -1059,6 +1066,8 @@ mod tests {
         assert_eq!(pick_scatter_row(&file, &p).map(|r| r.models.len()), Some(2));
         for bad in [
             "[[asset]]\nid = 0x05E9\nscatter = 5\nmodels = [\"a.glb\"]\n",
+            "[[asset]]\nid = 0x05E9\ndress = true\nlook = \"modern\"\nsize = [0.1, 0.2]\nmodels = [\"a.glb\"]\n",
+            "[[asset]]\nid = 0x05E9\ndress = true\nlook = \"modern\"\nscatter = 5\nsize = [nan, 0.2]\nmodels = [\"a.glb\"]\n",
             "[[asset]]\nid = 0x05E9\ndress = true\nlook = \"modern\"\nscatter = 5\nsize = [0.3, 0.1]\nmodels = [\"a.glb\"]\n",
         ] {
             let file: AssetsFile = toml::from_str(bad).expect("mapping parses");
