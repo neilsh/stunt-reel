@@ -167,8 +167,8 @@ impl Player {
 }
 
 impl Player {
-    /// Plays `film` in `look` from its start. On failure the previous film keeps playing, and
-    /// `self.film` holds whichever film is on screen.
+    /// Plays `film` in `look` from its start. On failure the previous film keeps playing and
+    /// stays in `self.film`; with no previous film, `self.film` keeps the one that failed.
     fn load(&mut self, film: (Vec<u8>, Vec<u8>), look: PlayerLook) -> Result<(), JsValue> {
         let scene = match self.kit.scene(&film.0, &film.1, look) {
             Ok(scene) => scene,
