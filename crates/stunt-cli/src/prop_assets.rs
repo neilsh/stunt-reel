@@ -2,6 +2,7 @@
 //! each model becomes a [`OpenModelMesh`] with one palette index per triangle (`[I3]`).
 
 use crate::assets::OpenAssets;
+use crate::glb_import::Texture;
 
 use serde::Deserialize;
 #[cfg(test)]
@@ -55,7 +56,7 @@ fn letter_tokens(
         .iter()
         .filter(|p| p.rsplit_once('.').is_some_and(|(_, ext)| ext == "toml"))
     {
-        let Some(text) = assets.text(path)? else {
+        let Ok(Some(text)) = assets.text(path) else {
             continue;
         };
         let value: toml::Table = toml::from_str(&text).map_err(|e| format!("{path}: {e}"))?;
@@ -181,7 +182,7 @@ pub(crate) fn apply_prop_assets(
     island: Option<&IslandPalette>,
 ) -> Result<(), String> {
     let mapping = assets.open_key("prop_assets.toml");
-    let Some(text) = assets.text(&mapping)? else {
+    let Ok(Some(text)) = assets.text(&mapping) else {
         return Ok(());
     };
     let file: AssetsFile = toml::from_str(&text).map_err(|e| format!("{mapping}: {e}"))?;
@@ -424,12 +425,11 @@ fn snapper_search(lab: &[[f32; 4]], rgb: [f32; 3], first: usize, end: usize) -> 
 }
 
 /// Texel of `image` at `uv`, wrapped, as 0–255 RGB.
-fn sample(image: &gltf::image::Data, uv: [f32; 2]) -> Option<[f32; 3]> {
-    let channels = match image.format {
-        gltf::image::Format::R8G8B8 => 3,
-        gltf::image::Format::R8G8B8A8 => 4,
-        _ => return None,
-    };
+fn sample(image: &Texture, uv: [f32; 2]) -> Option<[f32; 3]> {
+    let channels = image.channels;
+    if channels == 0 {
+        return None;
+    }
     let w = usize::try_from(image.width).ok()?;
     let h = usize::try_from(image.height).ok()?;
     #[expect(
@@ -453,7 +453,7 @@ fn sample(image: &gltf::image::Data, uv: [f32; 2]) -> Option<[f32; 3]> {
 /// Mean texel of `image` over the UV rectangle bounding the triangle `uv`, on an 8 x 8 grid, when
 /// that rectangle spans at least a texel on both axes, as a painted face does (Blocky
 /// Characters); `None` for a swatch point or a one-texel-wide gradient strip (colormap kits).
-fn sample_painted_face(image: &gltf::image::Data, uv: [[f32; 2]; 3]) -> Option<[f32; 3]> {
+fn sample_painted_face(image: &Texture, uv: [[f32; 2]; 3]) -> Option<[f32; 3]> {
     const STEPS: u8 = 8;
     let (mut lo, mut hi) = ([f32::INFINITY; 2], [f32::NEG_INFINITY; 2]);
     for [u, v] in uv {
@@ -499,10 +499,10 @@ fn load_glb(
             let rgba = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
                 .map_err(|e| format!("{t}: {e}"))?
                 .into_rgba8();
-            Ok::<_, String>(gltf::image::Data {
+            Ok::<_, String>(Texture {
                 width: rgba.width(),
                 height: rgba.height(),
-                format: gltf::image::Format::R8G8B8A8,
+                channels: 4,
                 pixels: rgba.into_raw(),
             })
         })
@@ -683,10 +683,10 @@ mod tests {
                 }
             })
             .collect();
-        let image = gltf::image::Data {
+        let image = Texture {
             width: 4,
             height: 4,
-            format: gltf::image::Format::R8G8B8,
+            channels: 3,
             pixels,
         };
         let face = sample_painted_face(&image, [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]]);

@@ -301,7 +301,7 @@ pub(crate) fn load_open_models(assets: &OpenAssets<'_>) -> Result<OpenModels, St
     };
     let pack = "kenney/smoke-particles";
     let cels = if assets
-        .list(&assets.pack_key(&format!("{pack}/")))?
+        .list(&format!("{}/", assets.pack_key(pack)))?
         .is_empty()
     {
         HashMap::new()
@@ -773,12 +773,8 @@ pub(crate) fn load_props(assets: &OpenAssets<'_>) -> Result<Vec<PropOpenModel>, 
         None => Vec::new(),
     };
     let single = assets.open_key("props.toml");
-    let paths: Vec<String> = assets
-        .list(&assets.open_key("props/"))?
-        .into_iter()
-        .filter(|p| p.rsplit_once('.').is_some_and(|(_, ext)| ext == "toml"))
-        .collect();
-    if paths.is_empty() {
+    let listed = assets.list(&assets.open_key("props/"))?;
+    if listed.is_empty() {
         return parse_props(&assets.required_text(&single)?, &shapes)
             .map_err(|e| format!("{single}: {e}"));
     }
@@ -788,6 +784,10 @@ pub(crate) fn load_props(assets: &OpenAssets<'_>) -> Result<Vec<PropOpenModel>, 
             assets.open
         ));
     }
+    let paths: Vec<String> = listed
+        .into_iter()
+        .filter(|p| p.rsplit_once('.').is_some_and(|(_, ext)| ext == "toml"))
+        .collect();
     let mut props = Vec::new();
     let mut home: HashMap<u16, String> = HashMap::new();
     for path in &paths {
