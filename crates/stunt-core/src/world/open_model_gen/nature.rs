@@ -63,6 +63,7 @@ pub(super) const SOLID: &[&str] = &[
     "bridge:cable",
     "bridge:cable:fall",
     "bridge:hangers",
+    "bridge:hangers:up",
     "bridge:truss",
     "bridge:piers",
     "bridge:pier",
@@ -241,7 +242,8 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "bridge:arch:half" => bridge_arch(true),
         "bridge:cable" => bridge_cable(false),
         "bridge:cable:fall" => bridge_cable(true),
-        "bridge:hangers" => bridge_hangers(),
+        "bridge:hangers" => bridge_hangers(false),
+        "bridge:hangers:up" => bridge_hangers(true),
         "bridge:truss" => bridge_truss(),
         "bridge:piers" => bridge_piers(),
         "bridge:pier" => bridge_pier(),
@@ -922,10 +924,11 @@ fn bridge_cable(fall: bool) -> OpenModelMesh {
     mesh
 }
 
-/// A sloping cable along `x` from `y = 1` at `x = 0` down to `y = 0.3`, with hangers to `y = 0`.
-fn bridge_hangers() -> OpenModelMesh {
+/// A sloping cable along `x` from `y = 1` at `x = 0` down to `y = 0.3` (rising instead when `up`),
+/// with hangers to `y = 0`.
+fn bridge_hangers(up: bool) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
-    let cable = |x: f32| 1.0 - 0.7 * x;
+    let cable = |x: f32| if up { 0.3 + 0.7 * x } else { 1.0 - 0.7 * x };
     push_curve(
         &mut mesh,
         &[[0.0, cable(0.0)], [1.0, cable(1.0)]],
@@ -1496,6 +1499,21 @@ fn hill_shelf(paint: Paint) -> OpenModelMesh {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hanger_cables_slope_down_or_up_along_x() {
+        let top_at = |up: bool, x: f32| {
+            bridge_hangers(up)
+                .triangles
+                .iter()
+                .flat_map(|(corners, _)| corners.iter())
+                .filter(|c| (c[0] - x).abs() < 1e-6)
+                .map(|c| c[1])
+                .fold(0.0f32, f32::max)
+        };
+        assert!(top_at(false, 0.0) > top_at(false, 1.0));
+        assert!(top_at(true, 0.0) < top_at(true, 1.0));
+    }
 
     #[test]
     fn every_name_has_a_mesh_and_ground_pieces_lie_flat() {
