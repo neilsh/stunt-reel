@@ -341,7 +341,7 @@ fn load_font(path: &Path) -> Result<PFont, String> {
 fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Duration), String> {
     let film = src.flm.map(named_file).transpose()?;
     let timeline = match &film {
-        Some(file) => parse_film(file)?,
+        Some(file) => parse_film(file).map_err(|e| e.to_string())?,
         None => synthetic_orbit(src.max_ticks),
     };
 
@@ -407,7 +407,8 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
             paint_actors: src.paint_actors,
         },
         &mut PrintLog,
-    )?;
+    )
+    .map_err(|e| e.to_string())?;
     Ok((assembled.scene, identity, assembled.world_build))
 }
 

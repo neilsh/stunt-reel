@@ -100,16 +100,57 @@ pub(crate) struct Assembled {
     pub(crate) world_build: Duration,
 }
 
+/// Why a scene could not be assembled; its text is the CLI's message.
+#[derive(Debug)]
+pub(crate) enum AssembleError {
+    /// A named file (film, `RES` file or loose model) did not parse.
+    Parse { name: String, error: String },
+    /// The film parsed but holds no slices.
+    NoSlices { name: String },
+    /// No `RES` file in `dir` holds shapes.
+    NoShapeFiles { dir: String },
+    /// The scene did not load from the archive `name` (empty with no shape files).
+    Archive { name: String, error: SceneError },
+    /// Two `RES` files share a resource index.
+    DuplicateIndex { names: Vec<String>, index: u8 },
+    /// The scene did not load from the `RES` files in `dir`.
+    Res { dir: String, error: SceneError },
+}
+
+impl std::fmt::Display for AssembleError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Parse { name, error } => write!(f, "parse {name}: {error}"),
+            Self::NoSlices { name } => write!(f, "{name}: film contains no slices"),
+            Self::NoShapeFiles { dir } => write!(
+                f,
+                "no .RES file in {dir} holds shapes (res_index below 0x{SHAPE_INDEX_LIMIT:02X})"
+            ),
+            Self::Archive { name, error } => write!(f, "parse {name}: {error}"),
+            Self::DuplicateIndex { names, index } => {
+                write!(f, "{} share index 0x{index:02X}", names.join(" and "))
+            }
+            Self::Res { dir, error } => write!(f, "{dir}: {error}"),
+        }
+    }
+}
+
+impl std::error::Error for AssembleError {}
+
 /// Parses the film `file`; a film with no slices is an error too.
 ///
 /// # Errors
 ///
 /// A film that does not parse or has no slices, naming the file.
-pub(crate) fn parse_film(file: &NamedBytes) -> Result<FilmTimeline, String> {
-    let timeline =
-        FilmTimeline::from_bytes(&file.bytes).map_err(|e| format!("parse {}: {e}", file.name))?;
+pub(crate) fn parse_film(file: &NamedBytes) -> Result<FilmTimeline, AssembleError> {
+    let timeline = FilmTimeline::from_bytes(&file.bytes).map_err(|e| AssembleError::Parse {
+        name: file.name.clone(),
+        error: e.to_string(),
+    })?;
     if timeline.slices().is_empty() {
-        return Err(format!("{}: film contains no slices", file.name));
+        return Err(AssembleError::NoSlices {
+            name: file.name.clone(),
+        });
     }
     Ok(timeline)
 }
@@ -122,7 +163,7 @@ pub(crate) fn parse_film(file: &NamedBytes) -> Result<FilmTimeline, String> {
 pub(crate) fn assemble(
     files: SceneFiles<'_>,
     log: &mut dyn AssemblyLog,
-) -> Result<Assembled, String> {
+) -> Result<Assembled, AssembleError> {
     let SceneFiles {
         timeline,
         shapes,
@@ -175,7 +216,7 @@ pub(crate) fn assemble(
     };
 
     let (scene, report) = FilmScene::load_with_timeline(timeline, &inputs)
-        .map_err(|e| describe(&shapes, &e, &regions))?;
+        .map_err(|e| describe(&shapes, e, &regions))?;
     // Without shape files no image chunk is read, so the open models' explosion and smoke
     // shapes draw the pack's cels.
     let scene = match (&shapes, open_models) {
@@ -212,51 +253,63 @@ pub(crate) fn assemble(
 fn split<'a>(
     shapes: &'a ShapeFiles,
     log: &mut dyn AssemblyLog,
-) -> Result<Vec<ResRegions<'a>>, String> {
+) -> Result<Vec<ResRegions<'a>>, AssembleError> {
     let ShapeFiles::Res { dir, files } = shapes else {
         return Ok(Vec::new());
     };
     let regions = files
         .iter()
-        .map(|file| res_regions(&file.bytes).map_err(|e| format!("parse {}: {e}", file.name)))
+        .map(|file| {
+            res_regions(&file.bytes).map_err(|e| AssembleError::Parse {
+                name: file.name.clone(),
+                error: e.to_string(),
+            })
+        })
         .collect::<Result<Vec<_>, _>>()?;
     let shape_files = regions
         .iter()
         .filter(|r| r.index < SHAPE_INDEX_LIMIT)
         .count();
     if shape_files == 0 {
-        return Err(format!(
-            "no .RES file in {dir} holds shapes (res_index below 0x{SHAPE_INDEX_LIMIT:02X})"
-        ));
+        return Err(AssembleError::NoShapeFiles { dir: dir.clone() });
     }
     log.res_shapes(shape_files, dir);
     Ok(regions)
 }
 
 /// The message for a scene that would not load from `shapes`.
-fn describe(shapes: &ShapeFiles, error: &SceneError, regions: &[ResRegions<'_>]) -> String {
+fn describe(shapes: &ShapeFiles, error: SceneError, regions: &[ResRegions<'_>]) -> AssembleError {
     let ShapeFiles::Res { dir, files } = shapes else {
         let archive = match shapes {
             ShapeFiles::Archive(file) => file.name.as_str(),
             _ => "",
         };
-        return format!("parse {archive}: {error}");
+        return AssembleError::Archive {
+            name: archive.to_owned(),
+            error,
+        };
     };
     if let SceneError::Res(LinkError::DuplicateIndex { index }) = error {
-        let names: Vec<&str> = files
+        let names = files
             .iter()
             .zip(regions)
-            .filter(|(_, r)| r.index == *index)
-            .map(|(file, _)| file.name.as_str())
+            .filter(|(_, r)| r.index == index)
+            .map(|(file, _)| file.name.clone())
             .collect();
-        return format!("{} share index 0x{index:02X}", names.join(" and "));
+        return AssembleError::DuplicateIndex { names, index };
     }
-    format!("{dir}: {error}")
+    AssembleError::Res {
+        dir: dir.clone(),
+        error,
+    }
 }
 
 /// Decodes the loose model, painted when `painted` is set (it is drawn as an actor), or
 /// returns the synthetic aircraft when there is none.
-fn decode_loose_model(model: Option<&LooseModel>, painted: bool) -> Result<SodModelIr, String> {
+fn decode_loose_model(
+    model: Option<&LooseModel>,
+    painted: bool,
+) -> Result<SodModelIr, AssembleError> {
     let Some(model) = model else {
         return Ok(create_default_aircraft_ir());
     };
@@ -274,7 +327,10 @@ fn decode_loose_model(model: Option<&LooseModel>, painted: bool) -> Result<SodMo
     } else {
         decode_sod(bytes, &model.stem, anchors, DecodeMode::Strict)
     };
-    decoded.map_err(|e| format!("parse {}: {e}", model.file.name))
+    decoded.map_err(|e| AssembleError::Parse {
+        name: model.file.name.clone(),
+        error: e.to_string(),
+    })
 }
 
 /// A circular fly-by around the origin: one keyframe per 20 ms tick, 60 by default.
