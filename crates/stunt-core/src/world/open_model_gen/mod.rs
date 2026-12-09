@@ -36,6 +36,7 @@ pub const GENERATORS: &[&str] = &[
     "plate",
     "sphere",
     "post",
+    "wireframe",
     "helicopter",
     "helicopter:tandem",
     "building:flat:grey",
@@ -675,6 +676,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "sphere" => Some(lat_long_sphere(WALL_GREY)),
         "fried_egg" => Some(fried_egg()),
         "post" => Some(post()),
+        "wireframe" => Some(wireframe()),
         "bench:wood" => Some(bench_wood()),
         "bin:trash" => Some(bin_trash()),
         "trough" => Some(trough()),
@@ -1028,6 +1030,25 @@ fn post() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     cuboid(&mut mesh, [0.45, 0.0, 0.45], [0.55, 0.85, 0.55], HULL);
     cuboid(&mut mesh, [0.55, 0.65, 0.48], [1.0, 1.0, 0.52], TAIL);
+    mesh
+}
+
+/// Half the thickness of a [`wireframe`] edge, as a share of the unit box.
+const WIRE_HALF: f32 = 0.015;
+
+/// The unit box's 12 edges as thin bars: what a shape with no data draws as, so it marks the
+/// place without standing in for a form nobody knows.
+fn wireframe() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let (lo, hi) = (WIRE_HALF * 2.0, 1.0 - WIRE_HALF * 2.0);
+    for a in [0.0, hi] {
+        for b in [0.0, hi] {
+            let (a1, b1) = (a + lo, b + lo);
+            cuboid(&mut mesh, [0.0, a, b], [1.0, a1, b1], WALL_WHITE);
+            cuboid(&mut mesh, [a, 0.0, b], [a1, 1.0, b1], WALL_WHITE);
+            cuboid(&mut mesh, [a, b, 0.0], [a1, b1, 1.0], WALL_WHITE);
+        }
+    }
     mesh
 }
 

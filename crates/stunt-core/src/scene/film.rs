@@ -24,7 +24,7 @@ use crate::vfs::VfsError;
 use crate::world::{
     Bake, GroundPlane, IslandFeatures, OpenHill, Placements, ProbeActor, PropClass, PropOpenModel,
     Rail, SceneryTree, ScnStop, SlotEntry, TapFailure, UnbakedProps, World, WorldInputs,
-    build_open_model_world, build_world_placed, drop_town_roads, open_model_shape,
+    build_open_model_world, build_world_placed, drop_town_roads, generator_mesh, open_model_shape,
     place_props_among, scenery_shape_ids,
 };
 
@@ -138,7 +138,8 @@ pub struct SceneReport {
 const MAX_GROUND_GAP: f32 = 0.6;
 
 /// Adds an open-model box for each of `actors` that `shapes` lacks: its row of `props`, else a
-/// 1 m `other` box. Shape 0, which every film's empty slots name, gets none. A car, train or plane
+/// 1 m `other` wireframe box (a shape with no data, such as a film's own custom shape whose
+/// `.ALL` is missing). Shape 0, which every film's empty slots name, gets none. A car, train or plane
 /// model whose lowest point, turned and placed by each of its film poses (`poses`, by shape),
 /// stays up to [`MAX_GROUND_GAP`] above `y = 0` is brought down to it, so its wheels touch the
 /// flat open-model ground at the attitude the film rests it in (a taildragger's raised nose): a
@@ -162,7 +163,7 @@ fn fill_open_model_shapes(
                 flat: false,
                 sprite: false,
                 plane: None,
-                mesh: None,
+                mesh: generator_mesh("wireframe"),
                 colour: None,
                 dressing: None,
                 scatter: None,
