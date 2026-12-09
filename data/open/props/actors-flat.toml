@@ -60,8 +60,36 @@ id = 0x02F9
 generator = "flat:fill:grey"
 
 [[prop]]
+id = 0x02FB
+generator = "flat:footprint:slant:z"
+
+[[prop]]
+id = 0x02FC
+generator = "flat:footprint:notch:z"
+
+[[prop]]
+id = 0x02FD
+generator = "flat:footprint:step:pool:z"
+
+[[prop]]
+id = 0x02FE
+generator = "flat:footprint:step:down:z"
+
+[[prop]]
 id = 0x0306
 generator = "flat:fill:sand"
+
+[[prop]]
+id = 0x0309
+generator = "flat:footprint:l:t"
+
+[[prop]]
+id = 0x030A
+generator = "flat:footprint:l:wide:t"
+
+[[prop]]
+id = 0x030B
+generator = "flat:footprint:step:t"
 
 [[prop]]
 id = 0x030D
@@ -78,6 +106,14 @@ generator = "flat:triangle:olive"
 [[prop]]
 id = 0x031D
 generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0321
+generator = "flat:footprint:l:t"
+
+[[prop]]
+id = 0x0322
+generator = "flat:footprint:l:wide:t"
 
 [[prop]]
 id = 0x0323

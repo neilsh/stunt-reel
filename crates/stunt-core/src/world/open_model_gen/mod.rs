@@ -1,6 +1,7 @@
 //! Clean-room procedural open-model meshes by generator name (issue #1863), authored in a unit box; no game geometry.
 
 mod animal;
+mod buildings;
 mod dock;
 mod infrastructure;
 mod landmark;
@@ -61,6 +62,25 @@ pub const GENERATORS: &[&str] = &[
     "town_block:5",
     "town_block:6",
     "town_block:7",
+    "flat:footprint:l",
+    "flat:footprint:l:wide",
+    "flat:footprint:step",
+    "flat:footprint:slant",
+    "flat:footprint:notch",
+    "flat:footprint:step:pool",
+    "flat:footprint:step:down",
+    "town_block:sparse:0",
+    "town_block:sparse:1",
+    "town_block:sparse:2",
+    "town_block:sparse:3",
+    "town_block:sparse:4",
+    "town_block:sparse:5",
+    "town_block:sparse:6",
+    "lot:small:gable",
+    "lot:small:pair",
+    "lot:small:corner:tl",
+    "lot:small:corner:br",
+    "lot:small:trapezoid",
     "pylon",
     "wires",
     "tower:castle",
@@ -686,6 +706,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| scenery_ground::mesh(name))
             .or_else(|| scenery_ship::mesh(name))
             .or_else(|| scenery_misc::mesh(name))
+            .or_else(|| buildings::mesh(name))
             .or_else(|| animal::mesh(name))
             .or_else(|| signs::mesh(name))
             .or_else(|| marker::mesh(name))
