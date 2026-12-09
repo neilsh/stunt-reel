@@ -31,6 +31,14 @@ async function fetchKit(): Promise<Uint8Array> {
   return new Uint8Array(bytes);
 }
 
+/** On Android, Advanced Protection can turn WebGPU off (so can Chrome's GPU blocklist): say so. */
+function androidHint() {
+  const link = document.createElement("a");
+  link.href = "https://support.google.com/android/answer/16339980";
+  link.textContent = "Advanced Protection";
+  status.append(" On Android, ", link, " may turn WebGPU off; chrome://gpu shows whether it is enabled.");
+}
+
 /** The adapter must offer clip-distances, which the classic look's shaders enable. */
 async function webgpuProblem(): Promise<string | null> {
   if (!("gpu" in navigator)) return "This browser has no WebGPU. Try desktop Chrome.";
@@ -124,6 +132,7 @@ async function main() {
   const problem = await webgpuProblem();
   if (problem) {
     say(problem, true);
+    if (/Android/i.test(navigator.userAgent) && !problem.includes("clip-distances")) androidHint();
     return;
   }
   say("Downloading the player and the demo kit…");
