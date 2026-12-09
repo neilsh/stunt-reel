@@ -16,6 +16,7 @@
 //! (`docs/SPEC.md` `[I3]`).
 
 use glam::Vec3;
+use stunt_core::island_palette::IslandPalette;
 use stunt_core::scene::{
     BlastDraw, BlastGround, BlastSolid, DrawSource, SMOKE_CELS, SceneFrame, SmokeDraw, SpriteDraw,
 };
@@ -885,6 +886,7 @@ impl ParticleGpu {
         smoke: Smoke,
         mode: Explosions,
         spark_style: Sparks,
+        island: Option<&IslandPalette>,
     ) -> Option<Self> {
         if smoke == Smoke::Cels && mode == Explosions::Cels {
             return None;
@@ -898,6 +900,7 @@ impl ParticleGpu {
             bytemuck::cast_slice(&vertices),
         );
         let day = stunt_core::contracts::PaletteControls::default().film_palette();
+        let day = island.map_or(day, |i| i.apply(&day));
         let (smoke_index, day_luma) = smoke_grey(&day);
         Some(Self {
             smoke,
@@ -941,6 +944,7 @@ impl ParticleGpu {
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         frame: &SceneFrame,
+        palette: &[(u8, u8, u8); 256],
         eye: Vec3,
     ) -> SpriteLights {
         let made: Vec<(usize, f32, Particles)> = frame
@@ -960,7 +964,6 @@ impl ParticleGpu {
             .filter(|_| self.smoke == Smoke::Billboards)
             .flat_map(|smoke| smoke_particles(smoke, frame.tick).spheres)
             .collect();
-        let palette = frame.palette.film_palette();
         let (r, g, b) = palette
             .get(usize::from(self.smoke_index))
             .copied()

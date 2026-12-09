@@ -111,6 +111,7 @@ impl SpriteAtlas {
                 format: wgpu::TextureFormat::R8Uint,
                 usage: wgpu::TextureUsages::TEXTURE_BINDING,
                 view_formats: &[],
+                texture_binding_view_dimension: None,
             },
             wgpu::util::TextureDataOrder::LayerMajor,
             &packed.texels(images.into_iter()),
@@ -177,6 +178,8 @@ pub(crate) fn quad_ir() -> SodModelIr {
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         });
     }
     ir.indices.extend([0, 1, 2, 0, 2, 3]);

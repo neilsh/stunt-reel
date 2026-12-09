@@ -8,7 +8,9 @@ use std::fmt::Write as _;
 
 use serde::Serialize;
 
+use super::agreement::Score;
 use super::geometry::{FLAT_M, GROUND_RUN_MIN_M, GroundRun, Kind, Target, TickHit, round2};
+use super::recall::Recall;
 
 /// The document schema version; bump on any change a reader must know.
 pub(crate) const SCHEMA: u32 = 1;
@@ -173,6 +175,12 @@ pub(crate) struct FilmDoc {
     pub(crate) depends: Option<&'static str>,
     /// Its placement rows.
     pub(crate) placements: Vec<FilmPlacementDoc>,
+    /// Contact recall against each `--open-models`, in order.
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    pub(crate) recall: Vec<Recall>,
+    /// The open-model score under `--score-open-models`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub(crate) score: Option<Score>,
     /// Its ground runs.
     pub(crate) ground: Vec<GroundDoc>,
 }
@@ -302,6 +310,10 @@ pub(crate) struct FilmResult {
     pub(crate) rows: BTreeMap<u32, FilmRow>,
     /// Ground runs.
     pub(crate) ground: Vec<GroundRun>,
+    /// Contact recall against each `--open-models`, in order.
+    pub(crate) recall: Vec<Recall>,
+    /// The open-model score under `--score-open-models`.
+    pub(crate) score: Option<Score>,
 }
 
 impl FilmResult {
@@ -316,6 +328,8 @@ impl FilmResult {
             point_ticks: 0,
             rows: BTreeMap::new(),
             ground: Vec::new(),
+            recall: Vec::new(),
+            score: None,
         }
     }
 }
@@ -458,6 +472,8 @@ fn film_doc(film: FilmResult, targets: &[Target]) -> FilmDoc {
         point_ticks,
         rows,
         ground,
+        recall,
+        score,
     } = film;
     if let Some(error) = error {
         return FilmDoc {
@@ -469,6 +485,8 @@ fn film_doc(film: FilmResult, targets: &[Target]) -> FilmDoc {
             point_ticks,
             depends: None,
             placements: Vec::new(),
+            recall: Vec::new(),
+            score: None,
             ground: Vec::new(),
         };
     }
@@ -506,6 +524,8 @@ fn film_doc(film: FilmResult, targets: &[Target]) -> FilmDoc {
         point_ticks,
         depends: Some(depends),
         placements,
+        recall,
+        score,
         ground,
     }
 }
@@ -712,6 +732,68 @@ fn optional_metres(value: Option<f32>) -> String {
 /// An optional tick, empty when absent.
 fn optional_tick(value: Option<u32>) -> String {
     value.map_or_else(String::new, |tick| tick.to_string())
+}
+
+/// One row per film and open-model island, `islands` naming them in order:
+/// `film,island,flat,flat_matched,solid,solid_matched,extra`.
+pub(crate) fn recall_csv(document: &Document, islands: &[String]) -> String {
+    let mut out = String::from("film,island,flat,flat_matched,solid,solid_matched,extra\n");
+    for film in &document.films {
+        for (r, island) in film.recall.iter().zip(islands) {
+            let _ = writeln!(
+                out,
+                "{},{},{},{},{},{},{}",
+                quote(&film.name),
+                quote(island),
+                r.flat,
+                r.flat_matched,
+                r.solid,
+                r.solid_matched,
+                r.extra
+            );
+        }
+    }
+    out
+}
+
+/// One row per film scored under `--score-open-models`: `film,contact_ticks,matched_ticks,recall,
+/// actor_in_rock,missed_solid,framing_jaccard`, then the 16 placement counts `g<game>_o<ours>`
+/// over the kinds `none`, `near`, `box`, `solid`; a ratio with no denominator is empty.
+pub(crate) fn score_csv(document: &Document) -> String {
+    const KINDS: [&str; 4] = ["none", "near", "box", "solid"];
+    let mut out = String::from(
+        "film,contact_ticks,matched_ticks,recall,actor_in_rock,missed_solid,framing_jaccard",
+    );
+    for game in KINDS {
+        for ours in KINDS {
+            let _ = write!(out, ",g{game}_o{ours}");
+        }
+    }
+    out.push('\n');
+    let ratio = |value: Option<f64>| value.map_or_else(String::new, |v| format!("{v:.4}"));
+    for film in &document.films {
+        let Some(score) = &film.score else {
+            continue;
+        };
+        let _ = write!(
+            out,
+            "{},{},{},{},{},{},{}",
+            quote(&film.name),
+            score.contact_ticks,
+            score.matched_ticks,
+            ratio(score.recall()),
+            score.actor_in_rock(),
+            score.missed_solid(),
+            ratio(score.framing())
+        );
+        for row in &score.confusion {
+            for count in row {
+                let _ = write!(out, ",{count}");
+            }
+        }
+        out.push('\n');
+    }
+    out
 }
 
 /// A CSV field quoted with doubled quotes, as the film name always is.

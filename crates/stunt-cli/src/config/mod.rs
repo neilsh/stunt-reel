@@ -12,8 +12,8 @@ use stunt_render::{
 };
 
 use crate::{
-    export, film_slots, link, map_contacts, set_cmd, shape_catalog, shape_views, sod_census,
-    sod_trace,
+    export, film_shapes, film_slots, link, map_contacts, set_cmd, shape_catalog, shape_views,
+    sod_census, sod_trace,
 };
 
 /// Options as clap parses them, before cross-option rules and companion discovery.
@@ -91,6 +91,13 @@ struct Options {
     /// grandparent, and a sidata directory there (the engine root holds it, beside VAULT)
     #[arg(long, value_name = "PFONT.BIN")]
     font: Option<PathBuf>,
+    /// Play on the island in this PLAYONE.EXE (the playone-dist kit's, or a Patch #3 build)
+    /// instead of ANCHORPT.DAT, MAP.BIN and SCENERY.scn; without the flag, a PLAYONE.EXE found
+    /// where those files are searched for is used when SCENERY.scn is not found; a film with no
+    /// archive, game tree or model draws every shape as an open model on it (default: the kit's,
+    /// found in the data root); with --open-models and an archive or game tree it is not used
+    #[arg(long, value_name = "PLAYONE.EXE")]
+    player: Option<PathBuf>,
     /// Render the film to a video container (.mp4, .webm, .mkv, .avi) via ffmpeg
     #[arg(long, value_name = "FILE")]
     video: Option<PathBuf>,
@@ -127,8 +134,8 @@ struct Options {
     software_only: bool,
     /// How the film is shaded: mode13h (flat palette indices, what is scored against PLAYONE),
     /// modern (viewer-only lighting and fog) or diagnostic (viewer-only: each object its own
-    /// colour, outlines, ground grid); neither viewer-only look with --out-dir, whose store
-    /// holds Mode 13h
+    /// colour, outlines, ground grid); a viewer-only look takes --out-dir only with --at-ticks,
+    /// writing `DIR/tick_NNNNN.png` stills instead of the store, which holds Mode 13h
     #[arg(long, value_enum, value_name = "LOOK", default_value_t = LookArg::Mode13h)]
     look: LookArg,
     /// With --look modern: leave the colour ungraded (no added saturation, contrast or warm shift)
@@ -181,11 +188,23 @@ struct Options {
     /// town shows its houses rather than their stand-ins (default 32; 1 is PLAYONE's)
     #[arg(long, value_name = "N", value_parser = clap::value_parser!(u8).range(1..))]
     scenery_detail: Option<u8>,
-    /// Play on the clean-room stand-in island in DIR (`--stand-in-island=DIR`) (default the repository's data/island)
-    /// instead of ANCHORPT.DAT, MAP.BIN and SCENERY.scn; its props.toml boxes stand in for
-    /// actor shapes the archive or game tree lacks, or for all of them with neither
-    #[arg(long, value_name = "DIR", num_args = 0..=1, require_equals = true, default_missing_value = "data/island")]
-    stand_in_island: Option<PathBuf>,
+    /// Open models from DIR (`--open-models=DIR`) (default the repository's data/open): a film
+    /// with no archive or game tree draws every shape as one on the kit island when the kit is
+    /// found, else plays on DIR's features.toml island; with an archive or game tree, the
+    /// features.toml island, its props/ boxes standing in for the actor shapes it lacks
+    #[arg(
+        long = "open-models",
+        alias = "stand-in-island",
+        value_name = "DIR",
+        num_args = 0..=1,
+        require_equals = true,
+        default_missing_value = "data/open"
+    )]
+    open_models: Option<PathBuf>,
+    /// Play the film on the kit island with open models even when its .ALL is beside it,
+    /// which is then not read (a film with no .ALL plays so whenever the kit is found)
+    #[arg(long, conflicts_with_all = ["all", "game", "sod"])]
+    force_open_models: bool,
     /// With --look diagnostic: draw no object labels (each shows its name over its archive and
     /// item number)
     #[arg(long)]
@@ -324,6 +343,8 @@ pub(crate) struct CliConfig {
     /// `PFONT.BIN` named with `--font`; `None` searches as for the scenery files, from the
     /// archive and then from the film.
     pub font_path: Option<PathBuf>,
+    /// `PLAYONE.EXE` whose island the world is built from (`--player`).
+    pub player_path: Option<PathBuf>,
     pub width: u32,
     pub height: u32,
     /// Draw the scene into the top this-many rows of the frame only (`--viewport-rows`).
@@ -342,8 +363,12 @@ pub(crate) struct CliConfig {
     /// How many times `PLAYONE`'s level of detail the scenery draws at (`--scenery-detail`):
     /// [`MODERN_SCENERY_DETAIL`] by default in the modern look, 1 in any other.
     pub scenery_detail: u8,
-    /// `--stand-in-island`'s directory; `data/island`, the default, is searched for upward.
-    pub stand_in_island: Option<PathBuf>,
+    /// `--open-models`'s directory; `data/open`, the default, is searched for upward.
+    pub open_models: Option<PathBuf>,
+    /// `--force-open-models`: the film's `.ALL` is not looked up beside it.
+    pub force_open_models: bool,
+    /// Whether `--clear-index` named `clear_index`.
+    pub clear_index_named: bool,
     /// Whether actor shapes are painted in display-list order: the parity look only
     /// (`docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md`).
     pub paint_actors: bool,
@@ -406,6 +431,7 @@ impl CliConfig {
             rotor_arm_ticks,
             sidata: sidata_dir,
             font: font_path,
+            player: player_path,
             video: video_path,
             frame_step,
             sample_count,
@@ -429,7 +455,8 @@ impl CliConfig {
             sparks_over_sprites,
             spark_width,
             scenery_detail,
-            stand_in_island,
+            open_models,
+            force_open_models,
             no_labels,
             headless,
             report_memory,
@@ -535,7 +562,13 @@ impl CliConfig {
         }
 
         // With `--game` the shapes need no archive, so none is looked for beside the film.
-        if sod_path.is_none() && game_dir.is_none() {
+        if force_open_models && (flm_path.is_none() || all_path.is_some()) {
+            return Err(
+                "--force-open-models plays a film without its archive; name its .FLM only"
+                    .to_string(),
+            );
+        }
+        if sod_path.is_none() && game_dir.is_none() && !force_open_models {
             if let Some(flm) = &flm_path
                 && all_path.is_none()
             {
@@ -555,10 +588,24 @@ impl CliConfig {
         if let Some(name) = viewer_look
             && out_dir.is_some()
         {
-            return Err(format!(
-                "--look {name} is viewer-only and the render store holds Mode 13h renders; \
-                 drop --out-dir (use -o for a still or --video for a film)"
-            ));
+            if tick_list.is_none() {
+                return Err(format!(
+                    "--look {name} is viewer-only and the render store holds Mode 13h renders; \
+                     drop --out-dir (use -o for a still, --at-ticks for stills or --video for a film)"
+                ));
+            }
+            for (set, flag) in [
+                (bank_span_ticks.is_some(), "--bank-span-ticks"),
+                (rotor_arm_ticks.is_some(), "--rotor-arm-ticks"),
+                (workers > 1, "--workers"),
+            ] {
+                if set {
+                    return Err(format!(
+                        "{flag} serves the Mode 13h render store scored against a capture; \
+                         --look {name} with --at-ticks writes stills only"
+                    ));
+                }
+            }
         }
 
         for (flag, on) in [
@@ -612,6 +659,7 @@ impl CliConfig {
         };
 
         let has_shapes = all_path.is_some() || game_dir.is_some();
+        let clear_index_named = clear_index.is_some();
         let clear_index = clear_index.unwrap_or(if has_shapes { 233 } else { 180 });
 
         Ok(Self {
@@ -626,6 +674,7 @@ impl CliConfig {
             rotor_arm_ticks: rotor_arm_ticks.unwrap_or_default(),
             sidata_dir,
             font_path,
+            player_path,
             width,
             height,
             viewport_rows,
@@ -658,7 +707,9 @@ impl CliConfig {
                 LookArg::Modern => scenery_detail.unwrap_or(MODERN_SCENERY_DETAIL),
                 LookArg::Mode13h | LookArg::Diagnostic => 1,
             },
-            stand_in_island,
+            open_models,
+            force_open_models,
+            clear_index_named,
             paint_actors: look == LookArg::Mode13h,
             labels: look == LookArg::Diagnostic && !no_labels,
             headless,
@@ -822,7 +873,7 @@ fn parse_fps(text: &str) -> Result<f32, String> {
 fn after_help() -> String {
     let indent = |usage: &str| format!("  {}", usage.replace('\n', "\n  "));
     format!(
-        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
+        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
          Interactive Keyboard Controls:\n  \
          Space   Pause / Resume timeline playback\n  \
          C       Toggle between Authored Camera and Free-Cam\n  \
@@ -838,6 +889,7 @@ fn after_help() -> String {
         indent(&sod_census::usage()),
         indent(&sod_trace::usage()),
         indent(&film_slots::usage()),
+        indent(&film_shapes::usage()),
         indent(&set_cmd::usage()),
         indent(&link::usage()),
     )

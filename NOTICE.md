@@ -1,31 +1,58 @@
 # NOTICE
 
+**Independent fan project, not sold by us.**
+
 This repository is an unofficial, non-commercial research and preservation project for *Stunt Island* (1992, Walt Disney Computer Software / The Assembly Line).
 It is not affiliated with, authorised by, or endorsed by The Walt Disney Company or The Assembly Line.
 "Stunt Island" and related marks are trademarks of The Walt Disney Company.
 
+## What the licence covers
+
+The MIT/Apache-2.0 and CC BY 4.0 licences cover only this project's own work in this repository.
+They do not cover the game, its files, its name or logos, or the [game-derived data](#game-derived-data) below; none of those are ours to license.
+
+## Names
+
+"Stunt Reel" is this project's name; *Stunt Island* is the game's, and not ours.
+None of our licences grants a right to use either name as a brand (Apache-2.0 section 6, CC BY 4.0 section 2(b)(2)).
+We ask that a fork or a commercial build use a name of its own, not use the game's name or logos as its branding, and not suggest it is official or endorsed by us or the game's rights holders.
+Saying it is built on code from stunt-reel is fine.
+
 ## No game assets
 
-No game executables, films, archives, artwork, audio, or manual scans are distributed here.
+No game executables, films, archives, artwork, audio, or manual scans are part of this repository, apart from the credited exceptions below.
 `corpus/` is gitignored, and you must supply your own lawfully obtained copy of any retail files.
 Tests run offline against synthetic fixtures.
 
+## Distribution terms of the player
+
+The Stunt Island handbook, Chapter 8, "PLAYONE Program" (OCR in `corpus/siarchive/Docs/Manual/SIManual.txt`), lists the files a film is distributed with: `PLAYONE.EXE`, the film's `.FLM` and `.ALL`, `VDATA.BIN`, `SETUP.BAT`, `INSTALL.EXE`, `INSTALL.CFG`, `PFONT.BIN` and `DRIVER1.BIN` to `DRIVER3.BIN`.
+It then says: "The files listed may be copied and distributed freely, as can the films you've created. However, all other files that make up the Stunt Island program are copyrighted and it is illegal to distribute them to others."
+That is a 1992 statement by the publisher, not a licence text, and it covers only those files.
+On the strength of it, the project site serves the demo's own player and its CTRY and INTRO films, unmodified, as one zip (that the grant covers the demo's own films is our inference) ([ADR 0067](docs/adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)); our licences add no rights to it, and the project will take it down if asked.
+
 ## Game-derived data
 
-Two small tables are committed because the renderer needs them for format fidelity, and four small data files so the stock films can play without the game's island and shapes.
-The tables and the first three data files are game-derived and are not relicensed by this project:
+Two small tables are committed because the renderer needs them for format fidelity, and six small data files so the stock films can play without the game's island and shapes.
+The tables and the first five data files are game-derived and are not relicensed by this project:
 
 - `MODE_13H_PALETTE` (768 bytes: 256 RGB triples), the Stunt Island master palette (240 scene entries + 16 UI entries).
   It was transcribed from the community `SODParse/pal.h` in the Stunt Island Central archive and re-encoded as 6-bit DAC levels shifted left by two.
   It is committed in two places, kept identical so the Rust table cannot drift from its pin: `crates/stunt-core/src/contracts/palette/mod.rs` and the test pin `tests/fixtures/mode13h_palette.json`.
+  The web plane toy (`crates/stunt-plane-wasm`, #1891) compiles this table into the WebAssembly the project site serves at `toys/plane/`, so a previewed plane takes its palette colours from it.
 - `SOD_SCALE_TABLE` (18 floating-point entries), the scale table from the community `SODParse/SOD.H` (Dave Palmowski), matching the historical `DECODE.C` implementation.
   It is committed once, in `crates/stunt-core/src/sod/vm.rs`.
-- `data/island/features.toml`, `data/island/props.toml` and `data/island/prop_assets.toml`, the clean-room stand-in island, actor boxes (#1846) and the pack model a shape draws as (#1851).
-  `features.toml` and `props.toml` hold positions, sizes and box extents in metres, worked out once by analysis outside this repository and simplified by hand, and the films' own shape references in `props.toml`, so a film's actor finds its box; `prop_assets.toml` holds only shape references, our classes and paths to pack models.
-  `props.toml` also marks each plane shape `prop` or `jet` (#1850): `prop` where `stuntreel sod-census --rot` on the stock corpus reports the shape running `ROTZ` on word `0x14`, the propeller turn ([`sod-vm-generators.md`](research/playone-exe/sod-vm-generators.md)), and `jet` by default for the other fixed-wing planes; the plane models it picks are our own.
+- `data/open/features.toml`, `data/open/props/*.toml` and `data/open/prop_assets.toml`, the clean-room open-model island, actor boxes (#1846) and the pack model a shape draws as (#1851).
+  `features.toml` and the `props/` files hold positions, sizes and box extents in metres, worked out once by analysis outside this repository and simplified by hand, and the films' own shape references in `props/`, so a film's actor finds its box; a `props/` row holds a box only where it differs from the `shapes.csv` box, mostly by rounding; `prop_assets.toml` holds only shape references, our classes and paths to pack models.
+  `props/` also marks each plane shape `prop` or `jet` (#1850): `prop` where `stuntreel sod-census --rot` on the stock corpus reports the shape running `ROTZ` on word `0x14`, the propeller turn ([`sod-vm-generators.md`](research/playone-exe/sod-vm-generators.md)), and `jet` by default for the other fixed-wing planes; the plane models it picks are our own.
+  Since #1894, `features.toml` also holds the island's road, motorway and bridge-deck network, its rivers, moat and harbour basins, and its paved lots at reduced resolution: polylines and strips traced once, outside this repository, through the centres of the island's flat road, water and lot placements, snapped to a grid (80 m for motorways, 12 to 48 m for the rest), simplified to within 8 m and given our own widths, so it is the island's layout in outline, not its tiles.
   Beyond those game-derived positions, sizes, each actor shape's bounding box and plane kind, they hold no names, shape geometry or bytes of a game file, and no tool that extracts the positions, sizes or boxes is committed.
-- `data/island/planes.toml` (#1884) is ours: for each plane shape reference, the real aircraft we judged it depicts and our own part parameters (wing count, sweep, engines, paint ramps and so on) as shares of that shape's `props.toml` box, chosen by eye from renders of the shapes; no vertex, face or colour in it was read from a game file, and no tool extracts them.
+- `data/open/shapes.csv` (#1928), one row per stock shape id the PLAYONE scenery tree places or a corpus film creates: the shape's bounding box and lift in metres, measured once by analysis outside this repository, the colour family the shape catalog reports, our own category for each near scenery shape, and counts of corpus films whose actors touch the shape.
+  The owner confirmed bounding-box sizes only, as game-derived functional data like the `props/` boxes; it holds no names, vertices, faces or bytes of a game file, and no tool that measures it is committed.
+- `data/open/hills.toml` (#1928), one row per `OP_TAP` hill shape (14): the indices into PLAYONE's anchor table that the shape's `OP_TAP` loads and the palette index of its first face, both read with `stuntreel sod-trace`; the owner confirmed these (2026-12-07). It holds no coordinates, faces or bytes of a game file; the sheets drawn from those anchors are ours (`world::OpenHill`), and the anchors themselves come from the user's own kit `PLAYONE.EXE` at run time.
+- `data/open/planes.toml` (#1884) is ours: for each plane shape reference, the real aircraft we judged it depicts and our own part parameters (wing count, sweep, engines, paint ramps and so on) as shares of that shape's `props/` box or of its open model fuselage and wings (#1905), chosen by eye from renders of the shapes; no vertex, face or colour in it was read from a game file, and no tool extracts them.
   A row replaces the shape's `prop` or `jet` preset, so a shape the census calls `jet` may still draw with a propeller.
+- `data/open/palette.toml` (#1949) is ours: 18 anchor colours picked by hand in the style of the Kenney packs, which the open-model island recolours the scene palette entries toward; no colour in it was read from a game file.
 
 ## Archive manifests
 
@@ -80,14 +107,29 @@ Key credits:
 - **Fabrice Bellard** — LZEXE; `python/stunt_reel/unlzexe.py` is a minimal Python unpacker written for analysis, not a copy of LZEXE, and `python/scripts/unlzexe.py` is its CLI.
 - **Adrian Stephens** — original Assembly Line engine developer.
 - **Neil Halelamien** — original `.SET` format notes (2004).
+- **Rand Monster contributors** — [lowpoly-tree-generator](https://github.com/pajama-studio/lowpoly-tree-generator) (MIT, © 2026); `crates/stunt-core/src/world/open_model_gen/lowpoly_tree.rs` ports its trunk, branch and canopy recipes to Rust for the broadleaf, oak, birch and willow trees, without its CSG step, and carries its MIT licence text; the `round` crown the island's trees use is our own.
 
-## Stand-in model packs
+## Open model packs
 
-`assets/packs/` holds third-party 3D models, made independently of the game, that the clean-room stand-in island can draw in place of missing game shapes; `data/island/prop_assets.toml` names the ones it draws.
+`assets/packs/` holds third-party 3D models and images, and meshes this repository generates from a third-party font, all made independently of the game, that the clean-room open-model island can draw in place of missing game shapes and sprite cels; `data/open/prop_assets.toml` names the models it draws and `stunt-cli`'s `open_model_cels.rs` the images.
 
-- **Kenney** (<https://kenney.nl>), `assets/packs/kenney/`: Car, Nature, City (Suburban, Commercial, Industrial, Roads) and Train kits, each released as CC0 1.0 on its kenney.nl page, copied from the [shorepine/kenney](https://github.com/shorepine/kenney) mirror at the commit `PACK.toml` names, with a SHA-256 per file in `HASHES.tsv`; the mirror's one `LICENSE.txt`, kept as found, is Kenney's standard CC0 text and is headed with another kit's name (Castle Kit), which this pack does not hold.
+- **Kenney** (<https://kenney.nl>), `assets/packs/kenney/`: Car, Nature, City (Suburban, Commercial, Industrial, Roads), Train, Blocky Characters, Space, Building, Modular Buildings, Retro Urban, Road Pack, Racing, Watercraft, Mini Forest, Factory and Survival kits, each released as CC0 1.0 on its kenney.nl page, copied unmodified from Kenney's official downloads at the versions `PACK.toml` names, each file kept at its path in the kit's download (each kit's `License.txt`, its GLB models with their `Textures/` (a `colormap.png`, or the painted textures of Blocky Characters and Retro Urban), or glTF-folder models for Nature, Space, Racing and Road Pack, and `Models/Textures/`, which holds colour-variation textures for the four City kits), with a SHA-256 per file in `HASHES.tsv`; each kit keeps its own `License.txt`, Kenney's standard CC0 text, with only its line endings, trailing spaces and any byte-order mark normalised.
+  `assets/packs/kenney/smoke-particles/` holds 14 PNGs of Kenney's Smoke Particles pack (CC0 1.0, its `license.txt` kept with only its line endings normalised), downloaded from <https://kenney.nl/assets/smoke-particles> and flattened out of their per-colour folders, unmodified; the open-model island draws its explosion and smoke cels from them.
   Credit is not required by CC0 and is given here with thanks.
+- **Quaternius** (<https://opengameart.org/users/quaternius>), `assets/packs/quaternius/`: Ultimate Nature Pack, Posed Background Characters, Street Pack, Ships, Farm Animals and Animated Human, each from Quaternius's OpenGameArt upload (the Modular Men and Women rigs below come from quaternius.com), whose zip carries a `License.txt` dedicating it under CC0 1.0 (kept with only its line endings, trailing spaces and byte-order mark normalised).
+  Car Pack, Public Transport, Buildings (less its 630 KB `Bank`, over the repository's file-size cap) and Animals Pack come from OpenGameArt uploads whose zips carry no licence file; each page states CC0 1.0, and `PACK.toml` records that.
+  Each model is converted from the pack's FBX to GLB with Blender, its geometry and materials otherwise unchanged; the Farm Animals and Animated Human GLBs keep their armature and one animation each.
+  `PACK.toml` names each pack's page and zip, and `HASHES.tsv` pins every file.
+  Tank Pack (June 2019) comes from a local copy of Quaternius's download, not OpenGameArt; its zip carries a `License.txt` dedicating it under CC0 1.0. Only `Tank2.glb` is kept, decimated to half its triangles (the geometry is otherwise unchanged) to fit the repository's file-size cap, and it draws the two tank ids whose boxes it fits within the 1.5x guard (#2106).
+  Ultimate Modular Men (Feb 2022) and Ultimate Modular Women (April 2022) come from quaternius.com downloads whose zips carry a `License.txt` dedicating them under CC0 1.0 (the Women zip's copy names the Men pack; it is kept as shipped, normalised as above); they are the rigs posed for the island's people (#2079).
+  Only `Casual_2.glb` (men) and `Casual.glb` (women) are kept, each modified from the pack's glTF to fit the repository's file-size cap: the Idle and Run animations only, animation channels that hold the rest pose dropped, texture coordinates (the models are untextured) dropped, skin weights stored as 8-bit and normals as 16-bit (`KHR_mesh_quantization`); geometry, materials and armature are otherwise unchanged.
+  `posed/` holds one static GLB per person shape derived from those two rigs: posed, some given a modelled prop (camera, clapperboard, microphone, cap or a pickup bar under a hook), and recoloured to the island palette by `tools/bake-people/pose_people.py` from `data/open/person_poses.toml`, the armature applied and the animations dropped (#2124).
+  A quaternius.com download is used only when its zip carries a CC0 `License.txt`: quaternius.com now offers its packs under its own licence (QAL), which bars redistributing them, so no pack is taken from it under that licence.
+  Credit is not required by CC0 and is given here with thanks.
+- **Quantico** (<https://github.com/google/fonts/tree/main/ofl/quantico>), `assets/packs/quantico-letters/`: one extruded glyph mesh per `letter:` generator, made by `python/scripts/letter_glbs.py` from the Quantico Bold font (the four `arrow_*` meshes are drawn by the script, as Quantico has no arrows), which is licensed under the SIL Open Font License 1.1 with the Reserved Font Name "Quantico".
+  The meshes are distributed under that same licence, and `OFL.txt` beside them is its text, with trailing spaces trimmed.
+  The font file itself is not committed: the script downloads it and checks it against the SHA-256 that `PACK.toml` pins.
 
-Packs are added only under CC0 (a policy, not yet checked by CI); each `PACK.toml` names its licence, source and the source's commit or version.
+Packs are added only under CC0, or the SIL Open Font License 1.1 for meshes made from a font (a policy, not yet checked by CI); each `PACK.toml` names its licence and source, and its `HASHES.tsv` pins the files where a download carries no version.
 
 Dependencies retain their own licences; `cargo deny` enforces the Rust allow-list and the Python tooling dependencies are dev-only. dosbox-automation, ffmpeg and Kaitai Struct are external prerequisites, not bundled here.

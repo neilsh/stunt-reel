@@ -17,7 +17,7 @@ Draw orthographic top, side and front views of an archive's shapes, one `<ID>.pn
 cargo run --release -p stunt-cli -- shape-views --archive target/linked/superset/SUPERSET.ALL --shapes 7F02..=7F38 --out build/scratch/views
 ```
 
-`--stand-in` draws each shape that has a stand-in prop in `data/island` as that stand-in instead, so a second run into another directory gives the game-vs-stand-in pair for a contact sheet.
+`--open-models` draws each shape that has an open-model prop in `data/open` as that open model instead, so a second run into another directory gives the game-vs-open-model pair for a contact sheet.
 
 ## Find the shapes a switch changes
 

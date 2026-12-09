@@ -1,0 +1,9 @@
+# The handbook's free PLAYONE kit: uploaded to the private R2 bucket, served by the
+# project site under base_url (ADR 0067).
+# `mise run public-assets -- build` rewrites the key, sha256 and bytes lines.
+[playone-dist]
+bucket = "stunt-reel-internal-assets"
+base_url = "https://neilsh.github.io/stunt-reel/kit"
+key = "v1/playone-dist-09f5de7722dafbb1.zip"
+sha256 = "09f5de7722dafbb13a0f0d0c6665d0b7288bcf80126690e8095f1c04db416982"
+bytes = 233565

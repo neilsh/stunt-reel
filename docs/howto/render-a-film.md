@@ -13,6 +13,31 @@ Interactive playback follows the authored 50 Hz timeline and interpolates betwee
 
 `ANCHORPT.DAT`, `MAP.BIN`, and `SCENERY.scn` are searched for in `--sidata <dir>` first, then the archive's directory, its parent and grandparent, then `sidata/` or `SIDATA/` inside the parent (filename case ignored); the demo's `corpus/siarchive/Developer/FreeFlight/SIDATA` needs an explicit `--sidata`.
 
+## Watch it on the island in `PLAYONE.EXE`
+
+```bash
+mise run public-assets -- fetch
+cargo run -p stunt-cli -- "<data root>/playone-dist/VAULT/CTRY.FLM" --all "<data root>/playone-dist/VAULT/CTRY.ALL"
+```
+
+The playone-dist kit ([ADR 0067](../adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)) holds no `SIDATA` files, so the world is built from the scenery tree and anchor table in its `PLAYONE.EXE`, found where the scenery files are searched for, and its credits font is the kit's `PFONT.BIN`.
+The ground is the tree's own Ground polygons rather than `MAP.BIN`'s records.
+`--player <PLAYONE.EXE>` names one explicitly, the unpatched or the Patch #3 build, and wins over the scenery files.
+It differs from the `SIDATA` island parity renders are built on: it draws patch 131, whose anchors 51, 68 and 71 are sentinels in FreeFlight's `ANCHORPT.DAT` ([`anchorpt.md`](../../research/formats/auxiliary/anchorpt.md) section 3.2).
+
+## Watch a film with no `.ALL` on the kit island
+
+```bash
+mise run public-assets -- fetch
+cargo run -p stunt-cli -- "<data root>/corpus/siarchive/Films/FLMOnly/AIRWAR.FLM"
+```
+
+A film named with no `.ALL` beside it, no `--all`, `--game` or `--sod`, plays on the kit's island (its `PLAYONE.EXE` in `<data root>/playone-dist/`, `<data root>` being `STUNT_DATA_ROOT` or `stunt-reel.data` beside the checkout, or `--player`'s) with every shape drawn as an open model (issue #1928): a `data/open/props/` row's model or box, else its `data/open/shapes.csv` box in its colour family; a blank row (the `OP_TAP` hills) draws nothing.
+The explosion shapes and `SMOKE.BIN` draw their sprites with cels made from Kenney's Smoke Particles pack (`assets/packs/kenney/smoke-particles/`) in place of the game's.
+No `.ALL` is read.
+`--force-open-models` plays a film that has its `.ALL` this way too, for comparison.
+Without the kit, such a film plays as before, and `--open-models` plays it on the `features.toml` island.
+
 ## Watch it lit and fogged
 
 ```bash
@@ -31,7 +56,7 @@ stuntreel --look diagnostic --headless <film and flags as above> -o still.png
 ```
 
 `--look diagnostic` colours each object by what it is, outlines it and lays a world grid over the ground, to read which object a pixel belongs to and which draws over which.
-It has no lighting, fog, grade or vignette, so `--no-grade` and `--no-vignette` stay modern-only; like `--look modern` it is a viewer, and `--out-dir` refuses it.
+It has no lighting, fog, grade or vignette, so `--no-grade` and `--no-vignette` stay modern-only; like `--look modern` it is a viewer, and `--out-dir` refuses it except with `--at-ticks`, which writes stills ([Render quick stills of a film](render-quick-stills.md)).
 Each filled object's colour (not the overlay, a shadow or an outline) is its base colour times a facing factor, `0.55 + 0.45 * abs(normal . view)`, which keeps it reading as solid; a fragment with no facet normal (pre-shaded, disc, a line with no facet) takes `0.45 + 0.75 * luma` of its palette colour at full brightness, at most 1.2.
 `hue(k)` is HSV with hue `fract(k * 0.618034)`, saturation 0.6 and value 1.
 
@@ -116,6 +141,7 @@ A `LOCATION` worker peaked at about 953 MiB (0.93 GiB) on Linux lavapipe before 
 
 `mise run frame -- --film intro --ticks 48,92,1009 [--crop x0,y0,x1,y1] [--scale N] [--no-build]` renders the listed ticks in one process and writes each beside its reference capture frame; a tick the capture holds no frame for is rendered, and its nearest captured ticks are printed instead of a picture; PNGs and the render store go to `build/scratch/frame/<film>/`.
 `stuntreel --at-ticks T,T,... --out-dir DIR` is the underlying flag.
+For the modern look, or a film with no capture, see [Render quick stills of a film](render-quick-stills.md).
 
 ## Compare its looks in one video
 

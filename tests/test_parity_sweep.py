@@ -53,8 +53,6 @@ from stunt_reel.parity_cli import parse_var  # noqa: E402
 from stunt_reel.parity_judge import Variant  # noqa: E402
 from stunt_reel.parity_pipeline import Score  # noqa: E402
 
-pytestmark = pytest.mark.windows
-
 
 def _geometry() -> Geometry:
     return Geometry(width=320, height=200, viewport_rows=185)

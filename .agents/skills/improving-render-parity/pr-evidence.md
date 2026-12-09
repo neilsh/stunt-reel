@@ -3,6 +3,7 @@
 Part of the [`improving-render-parity`](SKILL.md) skill.
 
 A PR that changes rendered output — anything that moves a pixel `stuntreel` draws, from `crates/stunt-render/`, the SOD VM, the world builder, the palette or the timeline — shows it: one picture per film it moves, the capture beside the render before and after, in the PR body's **Evidence** section with that film's `mise run parity` line before and after.
+An open-model PR also posts the `mise run open-model-stills` sheets in its project thread ([how-to](../../../docs/howto/render-quick-stills.md#fixed-open-model-stills-for-a-pr)).
 
 ```
 - [ ] 1. Pick the ticks where the change shows most (the frames the parity score moved, or the ones the PR is about); CTRY and INTRO at least, plus any batch film the PR targets

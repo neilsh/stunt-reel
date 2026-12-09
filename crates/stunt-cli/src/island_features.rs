@@ -1,28 +1,212 @@
-//! Reads the clean-room stand-in island (`data/island/features.toml`) and actor boxes
-//! (`data/island/props.toml`), issue #1846.
+//! Reads the clean-room open-model island (`data/open/features.toml`) and actor boxes
+//! (`data/open/props/`), issue #1846, and the catch-all boxes of `data/open/shapes.csv`
+//! that every other stock shape draws as (issue #1928).
 
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use stunt_core::contracts::MODE_13H_PALETTE;
+use stunt_core::island_palette::IslandPalette;
 
 use serde::Deserialize;
+use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{
-    Axis, CityGrid, Coast, IslandFeatures, PlaneKind, PlaneSpec, PropClass, PropStandIn, Rail,
-    Runway, StandInBox, class_colour, generator_mesh,
+    Axis, CityGrid, Coast, IslandFeatures, OpenHill, OpenModelBox, PlaneKind, PlaneSpec, PropClass,
+    PropOpenModel, Rail, Runway, class_colour, generator_mesh,
 };
 
-/// Palette index of a stand-in tunnel's walls (`[I3]`).
+/// Palette index of an open-model tunnel's walls (`[I3]`).
 const TUNNEL_COLOUR: u8 = 13;
 
-/// The stand-in island and the actor boxes that fill in for missing shapes.
+/// The open-model island and the actor boxes that fill in for missing shapes.
 #[derive(Clone, Debug)]
-pub(crate) struct StandIn {
+pub(crate) struct OpenModels {
     pub(crate) features: IslandFeatures,
-    pub(crate) props: Vec<PropStandIn>,
+    pub(crate) props: Vec<PropOpenModel>,
+    /// `shapes.csv`'s rows; empty when the directory has none.
+    pub(crate) shapes: Vec<ShapeRow>,
+    /// `hills.toml`'s `OP_TAP` hills; empty when the directory has none.
+    pub(crate) hills: Vec<OpenHill>,
+    /// The explosion and smoke cels by image id (`crate::open_model_cels`); empty when the
+    /// pack is not beside the directory.
+    pub(crate) cels: HashMap<u16, SpriteImage>,
+    /// `palette.toml`'s recolouring; `None` when the directory has none.
+    pub(crate) palette: Option<IslandPalette>,
 }
 
-/// The committed stand-in directory: the first `data/island` holding `features.toml` above
-/// the working directory or the executable, else `data/island` as given.
+/// One `shapes.csv` row: a stock shape's decoded box in its own axes, without the lift.
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct ShapeRow {
+    pub(crate) id: u16,
+    /// `min` and `max` corners; `None` for a blank row (an `OP_TAP` hill, or no vertices).
+    pub(crate) bounds: Option<([f32; 3], [f32; 3])>,
+    /// Metres the decoder adds to `y`, which a scenery placement adds and an actor never does.
+    pub(crate) lift: f32,
+    /// The shape catalog's colour family, empty when it has none.
+    pub(crate) family: String,
+}
+
+/// Height in `[I1]` metres below which a catch-all box draws as a flat quad.
+const FLAT_HEIGHT: f32 = 0.05;
+
+/// What an open model is drawn for: a placement of the scenery tree or a film's actor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum Role {
+    Scenery,
+    Actor,
+}
+
+/// Palette index a catch-all box of colour family `family` draws in (`[I3]`): a typical shade
+/// of the shape catalog's family range (`earth` is mostly greens, `twilight` browns); [`class_colour`]'s `other` for an unknown family.
+pub(crate) fn family_colour(family: &str) -> u8 {
+    match family {
+        "shadow" => 10,
+        "crimson" => 22,
+        "gray" => 44,
+        "sand" => 76,
+        "olive" => 110,
+        "twilight" => 133,
+        "steel" => 146,
+        "grass" => 174,
+        "earth" => 196,
+        "sky-water" => 226,
+        _ => class_colour(PropClass::Other),
+    }
+}
+
+impl OpenModels {
+    /// The open model shape `id` draws as in `role`, in lookup order: its `props/` row (a
+    /// model the row names, `prop_assets.toml`'s, `planes.toml`'s or a `generator`, else the
+    /// row's box, which already holds the lift), then its `shapes.csv` catch-all box in its
+    /// family's colour, lifted for [`Role::Scenery`]. `None` for an id in neither, and for a
+    /// blank row: such a shape is not drawn.
+    pub(crate) fn lookup(&self, id: u16, role: Role) -> Option<PropOpenModel> {
+        if let Some(prop) = self.props.iter().find(|p| p.id == id) {
+            return Some(prop.clone());
+        }
+        let row = self.shapes.iter().find(|r| r.id == id)?;
+        let (mut min, mut max) = row.bounds?;
+        if role == Role::Scenery {
+            min[1] += row.lift;
+            max[1] += row.lift;
+        }
+        Some(PropOpenModel {
+            id,
+            min,
+            max,
+            class: PropClass::Other,
+            solid: true,
+            pass_through: false,
+            // A box with no height (a road, a field) draws as its one quad.
+            flat: max[1] - min[1] < FLAT_HEIGHT,
+            sprite: false,
+            plane: None,
+            mesh: None,
+            colour: Some(family_colour(&row.family)),
+            dressing: None,
+        })
+    }
+
+    /// [`Self::lookup`] of every id `props/` or `shapes.csv` holds, in `role`.
+    pub(crate) fn all(&self, role: Role) -> Vec<PropOpenModel> {
+        let mut ids: Vec<u16> = self
+            .props
+            .iter()
+            .map(|p| p.id)
+            .chain(self.shapes.iter().map(|r| r.id))
+            .collect();
+        ids.sort_unstable();
+        ids.dedup();
+        ids.into_iter()
+            .filter_map(|id| self.lookup(id, role))
+            .collect()
+    }
+
+    /// The actor models: [`Self::all`] for actors, with an empty box for each blank
+    /// `shapes.csv` row, so such an actor (`SMOKE.BIN`, a sprite-only shape) draws nothing
+    /// rather than the scene's 1 m fallback box.
+    pub(crate) fn actors(&self) -> Vec<PropOpenModel> {
+        let mut props = self.all(Role::Actor);
+        for row in self.shapes.iter().filter(|r| r.bounds.is_none()) {
+            if !self.props.iter().any(|p| p.id == row.id) {
+                props.push(PropOpenModel {
+                    id: row.id,
+                    min: [0.0; 3],
+                    max: [0.0; 3],
+                    class: PropClass::Other,
+                    solid: false,
+                    pass_through: false,
+                    flat: true,
+                    sprite: false,
+                    plane: None,
+                    mesh: None,
+                    colour: None,
+                    dressing: None,
+                });
+            }
+        }
+        props
+    }
+}
+
+/// Parses `shapes.csv` (header `id,res,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,...`).
+pub(crate) fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, String> {
+    let mut lines = text.lines();
+    let header: Vec<&str> = lines.next().unwrap_or_default().split(',').collect();
+    let column = |name: &str| {
+        header
+            .iter()
+            .position(|h| *h == name)
+            .ok_or_else(|| format!("no {name} column"))
+    };
+    let id_at = column("id")?;
+    let min_at = [column("min_x")?, column("min_y")?, column("min_z")?];
+    let max_at = [column("max_x")?, column("max_y")?, column("max_z")?];
+    let lift_at = column("lift")?;
+    let family_at = column("family")?;
+    lines
+        .enumerate()
+        .filter(|(_, line)| !line.trim().is_empty())
+        .map(|(n, line)| {
+            let fields: Vec<&str> = line.split(',').collect();
+            let field = |at: usize| fields.get(at).copied().unwrap_or_default().trim();
+            let at = || format!("row {}", n + 2);
+            let id = u16::from_str_radix(field(id_at).trim_start_matches("0x"), 16)
+                .map_err(|e| format!("{}: id: {e}", at()))?;
+            let number = |at_: usize| {
+                field(at_)
+                    .parse::<f32>()
+                    .map_err(|e| format!("{}: {e}", at()))
+            };
+            let [min_x, ..] = min_at;
+            let bounds = if field(min_x).is_empty() {
+                None
+            } else {
+                let [a, b, c] = min_at.map(number);
+                let min = [a?, b?, c?];
+                let [a, b, c] = max_at.map(number);
+                let max = [a?, b?, c?];
+                ordered(min, max, &format!("shape {id:#06x}"))?;
+                Some((min, max))
+            };
+            let lift = if field(lift_at).is_empty() {
+                0.0
+            } else {
+                number(lift_at)?
+            };
+            Ok(ShapeRow {
+                id,
+                bounds,
+                lift,
+                family: field(family_at).to_string(),
+            })
+        })
+        .collect()
+}
+
+/// The committed open model directory: the first `data/open` holding `features.toml` above
+/// the working directory or the executable, else `data/open` as given.
 pub(crate) fn default_dir() -> PathBuf {
-    let relative = Path::new("data/island");
+    let relative = Path::new("data/open");
     let starts = [std::env::current_dir().ok(), std::env::current_exe().ok()];
     starts
         .iter()
@@ -33,11 +217,49 @@ pub(crate) fn default_dir() -> PathBuf {
         .unwrap_or_else(|| relative.to_path_buf())
 }
 
-/// Reads `features.toml` and `props.toml` from `dir`, applying `planes.toml`'s plane specs when
+/// The playone-dist kit's `PLAYONE.EXE` in the data root (ADR 0067): under
+/// `STUNT_DATA_ROOT`, else under the first `<dir>.data` beside a directory above the working
+/// directory or the executable (`stunt-reel.data` beside the primary checkout).
+pub(crate) fn find_kit_player() -> Option<PathBuf> {
+    let in_root = |root: &Path| {
+        let kit = root.join("playone-dist");
+        ["PLAYONE.EXE", "playone.exe"]
+            .into_iter()
+            .map(|name| kit.join(name))
+            .find(|path| path.is_file())
+    };
+    if let Some(root) = std::env::var_os("STUNT_DATA_ROOT") {
+        return in_root(Path::new(&root));
+    }
+    let starts = [std::env::current_dir().ok(), std::env::current_exe().ok()];
+    starts
+        .iter()
+        .flatten()
+        .flat_map(|start| start.ancestors())
+        .find_map(|dir| {
+            let mut name = dir.file_name()?.to_os_string();
+            name.push(".data");
+            in_root(&dir.with_file_name(name))
+        })
+}
+
+/// Reads `features.toml` and the props ([`read_props`]) from `dir`, applying `planes.toml`'s plane specs when
 /// present, and giving props and city grids the pack
-/// models `prop_assets.toml` maps them to, read from `assets/packs` two levels above `dir`.
-pub(crate) fn read_stand_in(dir: &Path) -> Result<StandIn, String> {
-    let mut props = read_props(&dir.join("props.toml"))?;
+/// models `prop_assets.toml` maps them to, read from `assets/packs` two levels above `dir`, their
+/// colours and the smoke cels' snapped to the palette `palette.toml` recolours, when present.
+pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
+    let palette_toml = dir.join("palette.toml");
+    let palette = if palette_toml.is_file() {
+        parse_palette(&read_text(&palette_toml)?)
+            .map_err(|e| format!("{}: {e}", palette_toml.display()))?
+    } else {
+        None
+    };
+    // Pack models snap to the colours the island will draw, so they keep their own.
+    let snap = palette
+        .as_ref()
+        .map_or(MODE_13H_PALETTE, |p| p.apply(&MODE_13H_PALETTE));
+    let mut props = read_props(dir)?;
     let planes = dir.join("planes.toml");
     if planes.is_file() {
         apply_planes(&mut props, &read_text(&planes)?)
@@ -49,13 +271,92 @@ pub(crate) fn read_stand_in(dir: &Path) -> Result<StandIn, String> {
         &mut features,
         &dir.join("prop_assets.toml"),
         &dir.join("../../assets/packs"),
+        &snap,
+        palette.as_ref(),
     )?;
-    Ok(StandIn { features, props })
+    let shapes_csv = dir.join("shapes.csv");
+    let shapes = if shapes_csv.is_file() {
+        parse_shapes(&read_text(&shapes_csv)?)
+            .map_err(|e| format!("{}: {e}", shapes_csv.display()))?
+    } else {
+        Vec::new()
+    };
+    let hills_toml = dir.join("hills.toml");
+    let hills = if hills_toml.is_file() {
+        parse_hills(&read_text(&hills_toml)?)
+            .map_err(|e| format!("{}: {e}", hills_toml.display()))?
+    } else {
+        Vec::new()
+    };
+    let pack = dir.join("../../assets/packs/kenney/smoke-particles");
+    let cels = if pack.is_dir() {
+        crate::open_model_cels::read_cels(&pack, &snap)?
+    } else {
+        HashMap::new()
+    };
+    Ok(OpenModels {
+        features,
+        props,
+        shapes,
+        hills,
+        cels,
+        palette,
+    })
+}
+
+/// Parses `palette.toml`: its `anchors`, each an `[r, g, b]` triple; `None` when it lists none.
+pub(crate) fn parse_palette(text: &str) -> Result<Option<IslandPalette>, String> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct PaletteFile {
+        anchors: Vec<(u8, u8, u8)>,
+    }
+    let file: PaletteFile = toml::from_str(text).map_err(|e| e.to_string())?;
+    Ok(IslandPalette::new(&file.anchors))
+}
+
+/// Parses `hills.toml`, rejecting an unknown field, an id given twice or a hill with fewer than
+/// two anchors.
+pub(crate) fn parse_hills(text: &str) -> Result<Vec<OpenHill>, String> {
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Row {
+        id: u16,
+        anchors: Vec<u16>,
+        colour: u8,
+        #[serde(default)]
+        foot: Option<[f32; 2]>,
+    }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct HillsFile {
+        #[serde(default)]
+        hill: Vec<Row>,
+    }
+    let file: HillsFile = toml::from_str(text).map_err(|e| e.to_string())?;
+    let mut seen = std::collections::BTreeSet::new();
+    file.hill
+        .into_iter()
+        .map(|r| {
+            if !seen.insert(r.id) {
+                return Err(format!("hill {:#06x} appears twice", r.id));
+            }
+            if r.anchors.len() < 2 {
+                return Err(format!("hill {:#06x} needs two or more anchors", r.id));
+            }
+            Ok(OpenHill {
+                id: r.id,
+                anchors: r.anchors,
+                colour: r.colour,
+                foot: r.foot,
+            })
+        })
+        .collect()
 }
 
 /// Gives each prop that a `planes.toml` row names that row's plane spec (issue #1884), replacing its `plane`
 /// preset; rejects a row whose id has no prop or appears twice, or an unknown field.
-pub(crate) fn apply_planes(props: &mut [PropStandIn], text: &str) -> Result<(), String> {
+pub(crate) fn apply_planes(props: &mut [PropOpenModel], text: &str) -> Result<(), String> {
     #[derive(Deserialize)]
     struct PlanesFile {
         #[serde(default)]
@@ -80,7 +381,7 @@ pub(crate) fn apply_planes(props: &mut [PropStandIn], text: &str) -> Result<(), 
         let prop = props
             .iter_mut()
             .find(|p| p.id == id)
-            .ok_or_else(|| format!("plane {id:#06x} has no prop in props.toml"))?;
+            .ok_or_else(|| format!("plane {id:#06x} has no prop in props/"))?;
         prop.plane = Some(spec);
     }
     Ok(())
@@ -100,6 +401,12 @@ struct FeaturesFile {
     runway: Vec<RunwayRow>,
     #[serde(default)]
     rail: Vec<RailRow>,
+    #[serde(default)]
+    road: Vec<RailRow>,
+    #[serde(default)]
+    lot: Vec<RunwayRow>,
+    #[serde(default)]
+    water: Vec<RailRow>,
     #[serde(default, rename = "box")]
     boxes: Vec<BoxRow>,
 }
@@ -174,8 +481,25 @@ fn axis(open: Option<&str>, what: &str) -> Result<Option<Axis>, String> {
     }
 }
 
-/// Parses the stand-in island's features, rejecting a non-positive width, radius or block,
-/// a rail of fewer than 2 points and a box whose `min` exceeds its `max`.
+/// `rows` as polylines named `what` in errors, rejecting one of fewer than 2 points or a
+/// non-positive width.
+fn polylines(rows: Vec<RailRow>, what: &str) -> Result<Vec<Rail>, String> {
+    rows.into_iter()
+        .map(|r| {
+            if r.points.len() < 2 {
+                return Err(format!("{what} needs 2 points, has {}", r.points.len()));
+            }
+            Ok(Rail {
+                width: positive(r.width, &format!("{what} width"))?,
+                points: r.points,
+            })
+        })
+        .collect()
+}
+
+/// Parses the open-model island's features, rejecting a non-positive width (of a runway, lot, rail,
+/// road or water), radius or block, a rail, road or water line of fewer than 2 points and a box
+/// whose `min` exceeds its `max`.
 pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String> {
     let file: FeaturesFile = toml::from_str(text).map_err(|e| e.to_string())?;
     let coast = Coast {
@@ -206,16 +530,16 @@ pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String
             })
         })
         .collect::<Result<_, String>>()?;
-    let rails = file
-        .rail
+    let rails = polylines(file.rail, "rail")?;
+    let roads = polylines(file.road, "road")?;
+    let water = polylines(file.water, "water")?;
+    let lots = file
+        .lot
         .into_iter()
         .map(|r| {
-            if r.points.len() < 2 {
-                return Err(format!("rail needs 2 points, has {}", r.points.len()));
-            }
-            Ok(Rail {
-                width: positive(r.width, "rail width")?,
-                points: r.points,
+            Ok(Runway {
+                ends: r.ends,
+                width: positive(r.width, "lot width")?,
             })
         })
         .collect::<Result<_, String>>()?;
@@ -231,7 +555,7 @@ pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String
                 "tunnel" => TUNNEL_COLOUR,
                 other => class_colour(prop_class(other)?),
             };
-            Ok(StandInBox {
+            Ok(OpenModelBox {
                 min: b.min,
                 max: b.max,
                 open: axis(b.open.as_deref(), "box")?,
@@ -244,10 +568,13 @@ pub(crate) fn parse_island_features(text: &str) -> Result<IslandFeatures, String
         coast,
         grids,
         runways,
+        lots,
+        water,
         rails,
         boxes,
         districts: Vec::new(),
-        roads: Vec::new(),
+        roads,
+        road_kit: None,
     })
 }
 
@@ -259,6 +586,9 @@ pub(crate) fn read_island_features(path: &Path) -> Result<IslandFeatures, String
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct PropsFile {
+    /// The group a `props/` file holds, which must be its file stem.
+    #[serde(default)]
+    group: Option<String>,
     #[serde(default)]
     prop: Vec<PropRow>,
 }
@@ -271,17 +601,32 @@ struct PropsFile {
 )]
 struct PropRow {
     id: u16,
-    min: [f32; 3],
-    max: [f32; 3],
+    /// Both or neither; neither takes the `shapes.csv` box ([`default_box`]).
+    #[serde(default)]
+    min: Option<[f32; 3]>,
+    #[serde(default)]
+    max: Option<[f32; 3]>,
+    #[serde(default = "other_class")]
     class: String,
+    #[serde(default)]
     solid: bool,
+    #[serde(default)]
     pass_through: bool,
+    #[serde(default)]
     flat: bool,
+    #[serde(default)]
     sprite: bool,
     #[serde(default)]
     plane: Option<String>,
     #[serde(default)]
     generator: Option<String>,
+    /// Quarter turns about `+y` for the `generator`'s mesh, on top of its long-axis fit.
+    #[serde(default)]
+    yaw: Option<u8>,
+}
+
+fn other_class() -> String {
+    "other".to_owned()
 }
 
 fn prop_class(word: &str) -> Result<PropClass, String> {
@@ -307,17 +652,63 @@ fn plane_kind(word: &str) -> Result<PlaneKind, String> {
     })
 }
 
-/// Parses the actor boxes, rejecting an unknown class, plane kind or generator and a `min` exceeding its `max`.
-pub(crate) fn parse_props(text: &str) -> Result<Vec<PropStandIn>, String> {
+/// Parses the actor boxes, a row without `min`/`max` taking its `shapes` box ([`default_box`]),
+/// rejecting an unknown class, plane kind or generator, a `min` exceeding its `max`, only one of
+/// `min` and `max`, and a boxless row that is a plane or has no `shapes` box.
+pub(crate) fn parse_props(text: &str, shapes: &[ShapeRow]) -> Result<Vec<PropOpenModel>, String> {
     let file: PropsFile = toml::from_str(text).map_err(|e| e.to_string())?;
+    props_of(file, shapes)
+}
+
+/// A boxless prop row's box: its `shapes.csv` box raised by its `lift`, a zero-thickness axis
+/// widened by 0.05 m each side.
+fn default_box(id: u16, shapes: &[ShapeRow]) -> Result<([f32; 3], [f32; 3]), String> {
+    let row = shapes.iter().find(|r| r.id == id);
+    let Some((mut min, mut max)) = row.and_then(|r| r.bounds) else {
+        return Err(format!(
+            "prop {id:#06x}: no min/max and no shapes.csv box to default to"
+        ));
+    };
+    let lift = row.map_or(0.0, |r| r.lift);
+    min[1] += lift;
+    max[1] += lift;
+    for (lo, hi) in min.iter_mut().zip(max.iter_mut()) {
+        if *hi - *lo < 1e-6 {
+            *lo -= 0.05;
+            *hi += 0.05;
+        }
+    }
+    Ok((min, max))
+}
+
+fn props_of(file: PropsFile, shapes: &[ShapeRow]) -> Result<Vec<PropOpenModel>, String> {
     file.prop
         .into_iter()
         .map(|p| {
-            ordered(p.min, p.max, &format!("prop {:#06x}", p.id))?;
-            Ok(PropStandIn {
+            let (min, max) = match (p.min, p.max) {
+                (Some(min), Some(max)) => (min, max),
+                (None, None) if p.plane.is_some() => {
+                    return Err(format!(
+                        "prop {:#06x}: a plane row needs its own min and max",
+                        p.id
+                    ));
+                }
+                (None, None) => default_box(p.id, shapes)?,
+                _ => {
+                    return Err(format!(
+                        "prop {:#06x}: give both min and max, or neither",
+                        p.id
+                    ));
+                }
+            };
+            ordered(min, max, &format!("prop {:#06x}", p.id))?;
+            if p.yaw.is_some() && p.generator.is_none() {
+                return Err(format!("prop {:#06x}: yaw needs a generator", p.id));
+            }
+            Ok(PropOpenModel {
                 id: p.id,
-                min: p.min,
-                max: p.max,
+                min,
+                max,
                 class: prop_class(&p.class)?,
                 solid: p.solid,
                 pass_through: p.pass_through,
@@ -333,17 +724,81 @@ pub(crate) fn parse_props(text: &str) -> Result<Vec<PropStandIn>, String> {
                     .generator
                     .as_deref()
                     .map(|name| {
-                        generator_mesh(name).ok_or_else(|| format!("unknown generator {name:?}"))
+                        let mut mesh = generator_mesh(name)
+                            .ok_or_else(|| format!("unknown generator {name:?}"))?;
+                        mesh.yaw_quarters = p.yaw.unwrap_or(0) % 4;
+                        Ok::<_, String>(mesh)
                     })
                     .transpose()?,
+                colour: None,
+                dressing: None,
             })
         })
         .collect()
 }
 
-/// Reads [`parse_props`] from `path`.
-pub(crate) fn read_props(path: &Path) -> Result<Vec<PropStandIn>, String> {
-    parse_props(&read_text(path)?).map_err(|e| format!("{}: {e}", path.display()))
+/// Reads the props of the open model folder `dir`: every `props/*.toml` group file in name
+/// order, else the one `props.toml`. Refuses both at once, an id in two files, a group file
+/// whose `group` is not its stem, and a group file's ids out of ascending order.
+pub(crate) fn read_props(dir: &Path) -> Result<Vec<PropOpenModel>, String> {
+    let shapes_csv = dir.join("shapes.csv");
+    let shapes = if shapes_csv.is_file() {
+        parse_shapes(&read_text(&shapes_csv)?)
+            .map_err(|e| format!("{}: {e}", shapes_csv.display()))?
+    } else {
+        Vec::new()
+    };
+    let folder = dir.join("props");
+    let single = dir.join("props.toml");
+    if !folder.is_dir() {
+        return parse_props(&read_text(&single)?, &shapes)
+            .map_err(|e| format!("{}: {e}", single.display()));
+    }
+    if single.exists() {
+        return Err(format!(
+            "{}: both props/ and props.toml; keep one",
+            dir.display()
+        ));
+    }
+    let mut paths: Vec<PathBuf> = std::fs::read_dir(&folder)
+        .map_err(|e| format!("{}: {e}", folder.display()))?
+        .filter_map(|entry| entry.ok().map(|e| e.path()))
+        .filter(|p| p.extension().is_some_and(|x| x == "toml"))
+        .collect();
+    paths.sort();
+    let mut props = Vec::new();
+    let mut home: HashMap<u16, String> = HashMap::new();
+    for path in &paths {
+        let name = path
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let stem = path
+            .file_stem()
+            .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
+        let at = |e: String| format!("{}: {e}", path.display());
+        let file: PropsFile = toml::from_str(&read_text(path)?).map_err(|e| at(e.to_string()))?;
+        if file.group.as_deref() != Some(stem.as_str()) {
+            return Err(at(format!(
+                "group must be {stem:?}, found {:?}",
+                file.group
+            )));
+        }
+        let ids: Vec<u16> = file.prop.iter().map(|p| p.id).collect();
+        let backwards = ids.windows(2).find_map(|pair| match *pair {
+            [a, b] if a >= b => Some((a, b)),
+            _ => None,
+        });
+        if let Some((a, b)) = backwards {
+            return Err(at(format!("ids out of order: {a:#06x} before {b:#06x}")));
+        }
+        for &id in &ids {
+            if let Some(other) = home.insert(id, name.clone()) {
+                return Err(format!("prop {id:#06x} is in both {other} and {name}"));
+            }
+        }
+        props.extend(props_of(file, &shapes).map_err(at)?);
+    }
+    Ok(props)
 }
 
 #[cfg(test)]
@@ -352,14 +807,137 @@ mod tests {
 
     #[test]
     fn the_committed_files_parse() {
-        let stand_in = read_stand_in(&default_dir()).expect("committed stand-in");
-        let f = &stand_in.features;
+        let open_model = read_open_models(&default_dir()).expect("committed open model");
+        let f = &open_model.features;
         assert_eq!(
             (f.grids.len(), f.runways.len(), f.rails.len(), f.boxes.len()),
             (2, 4, 2, 2)
         );
+        assert!(
+            f.roads.len() > 100 && f.lots.len() > 10,
+            "layer 1 (#1894) is present"
+        );
         assert!((f.coast.radius - 9200.0).abs() < f32::EPSILON);
-        assert!(stand_in.props.len() > 50);
+        assert!(open_model.props.len() > 50);
+    }
+
+    /// `read_props` of a scratch folder holding `files` under `props/` (and `props.toml` when
+    /// `single`), named for `case`.
+    fn read_scratch_props(
+        case: &str,
+        files: &[(&str, &str)],
+        single: bool,
+    ) -> Result<usize, String> {
+        let dir =
+            std::env::temp_dir().join(format!("stunt-reel-props-{case}-{}", std::process::id()));
+        drop(std::fs::remove_dir_all(&dir));
+        std::fs::create_dir_all(dir.join("props")).map_err(|e| e.to_string())?;
+        for (name, text) in files {
+            std::fs::write(dir.join("props").join(name), text).map_err(|e| e.to_string())?;
+        }
+        if single {
+            std::fs::write(dir.join("props.toml"), "").map_err(|e| e.to_string())?;
+        }
+        let read = read_props(&dir).map(|props| props.len());
+        drop(std::fs::remove_dir_all(&dir));
+        read
+    }
+
+    #[test]
+    fn group_files_read_together_and_refuse_a_misplaced_row() {
+        let row = |id: &str| format!("[[prop]]\nid = {id}\nmin = [0, 0, 0]\nmax = [1, 1, 1]\n");
+        let a = format!("group = \"a\"\n{}{}", row("0x0101"), row("0x0102"));
+        let b = format!("group = \"b\"\n{}", row("0x0103"));
+        assert_eq!(
+            read_scratch_props("ok", &[("a.toml", &a), ("b.toml", &b)], false),
+            Ok(3)
+        );
+
+        let twice = format!("group = \"b\"\n{}", row("0x0102"));
+        let err = read_scratch_props("twice", &[("a.toml", &a), ("b.toml", &twice)], false);
+        assert!(
+            err.unwrap_err()
+                .contains("0x0102 is in both a.toml and b.toml")
+        );
+
+        let named = read_scratch_props("named", &[("c.toml", &a)], false).unwrap_err();
+        assert!(named.contains("group must be \"c\""), "{named}");
+
+        let order = format!("group = \"a\"\n{}{}", row("0x0102"), row("0x0101"));
+        let order = read_scratch_props("order", &[("a.toml", &order)], false).unwrap_err();
+        assert!(order.contains("ids out of order"), "{order}");
+
+        let both = read_scratch_props("both", &[("a.toml", &a)], true).unwrap_err();
+        assert!(both.contains("both props/ and props.toml"), "{both}");
+    }
+
+    #[test]
+    fn a_boxless_row_takes_its_lifted_shapes_box() {
+        let shapes = parse_shapes(concat!(
+            "id,res,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,category\n",
+            "0x0101,VEHICLES,-1,-0.5,-2,1,0.5,2,0.50,gray,\n",
+            "0x0102,VEHICLES,-1,0,-2,1,0,2,0.00,gray,\n",
+            "0x0103,VEHICLES,,,,,,,,gray,\n",
+        ))
+        .expect("shapes");
+        let props = parse_props("[[prop]]\nid = 0x0101\n[[prop]]\nid = 0x0102\n", &shapes)
+            .expect("boxless rows parse");
+        assert_eq!(
+            (props[0].min, props[0].max),
+            ([-1.0, 0.0, -2.0], [1.0, 1.0, 2.0])
+        );
+        assert_eq!(
+            (props[1].min, props[1].max),
+            ([-1.0, -0.05, -2.0], [1.0, 0.05, 2.0])
+        );
+        for (row, words) in [
+            ("[[prop]]\nid = 0x0103\n", "no shapes.csv box"),
+            ("[[prop]]\nid = 0x0104\n", "no shapes.csv box"),
+            ("[[prop]]\nid = 0x0101\nplane = \"jet\"\n", "plane row"),
+            (
+                "[[prop]]\nid = 0x0101\nmin = [0, 0, 0]\n",
+                "both min and max",
+            ),
+        ] {
+            let err = parse_props(row, &shapes).unwrap_err();
+            assert!(err.contains(words), "{err}");
+        }
+    }
+
+    /// A rider row reads its defaults and refuses an unknown key (#2012); a rider's own rider
+    /// parses and the builder drops it (`a_rider_adds_parts_above_the_host_inside_its_box`).
+    #[test]
+    fn a_rider_parses_with_defaults_and_refuses_unknown_keys() {
+        let row = "[rider]\nalong = [0.1, 0.6]\nspan = 0.4\nheight = 0.3\n[rider.plane]\n";
+        let spec: PlaneSpec = toml::from_str(row).expect("rider parses");
+        let rider = spec.rider.expect("a rider");
+        assert_eq!((rider.gap, rider.struts), (0.0, 0));
+        assert!(rider.plane.rider.is_none());
+        let wrong = row.replace("span = 0.4", "span = 0.4\nwidth = 1");
+        let err = toml::from_str::<PlaneSpec>(&wrong).unwrap_err();
+        assert!(err.to_string().contains("width"), "{err}");
+    }
+
+    #[test]
+    fn a_row_takes_class_and_flags_by_default() {
+        let props = parse_props(
+            "[[prop]]\nid = 0x0101\nmin = [0, 0, 0]\nmax = [1, 1, 1]\n",
+            &[],
+        )
+        .expect("bare row parses");
+        assert_eq!(props[0].class, PropClass::Other);
+        assert!(!props[0].solid && !props[0].pass_through && !props[0].flat && !props[0].sprite);
+    }
+
+    #[test]
+    fn water_parses_as_polylines() {
+        let text = "[coast]\ncentre = [0, 0]\nradius = 10\n[[water]]\npoints = [[0, 0], [10, 0]]\nwidth = 12\n";
+        let f = parse_island_features(text).expect("parses");
+        assert_eq!(f.water.len(), 1);
+        let one =
+            "[coast]\ncentre = [0, 0]\nradius = 10\n[[water]]\npoints = [[0, 0]]\nwidth = 12\n";
+        let err = parse_island_features(one).expect_err("one point");
+        assert!(err.contains("water needs 2 points"), "{err}");
     }
 
     #[test]
@@ -370,9 +948,37 @@ mod tests {
     }
 
     #[test]
+    fn a_road_and_a_lot_parse() {
+        let text = "[coast]\ncentre = [0, 0]\nradius = 10\n[[road]]\npoints = [[0, 0], [10, 0], [20, 5]]\nwidth = 4\n[[lot]]\nends = [[0, 0], [20, 0]]\nwidth = 30\n";
+        let f = parse_island_features(text).expect("road and lot parse");
+        assert_eq!(f.roads.len(), 1);
+        assert_eq!(f.roads[0].points.len(), 3);
+        assert_eq!(f.roads[0].width, 4.0);
+        assert_eq!(f.lots.len(), 1);
+        assert_eq!(f.lots[0].ends, [[0.0, 0.0], [20.0, 0.0]]);
+        assert_eq!(f.lots[0].width, 30.0);
+    }
+
+    #[test]
+    fn a_road_needs_two_points() {
+        let text =
+            "[coast]\ncentre = [0, 0]\nradius = 10\n[[road]]\npoints = [[0, 0]]\nwidth = 4\n";
+        let err = parse_island_features(text).unwrap_err();
+        assert!(err.contains("road needs 2 points"), "{err}");
+    }
+
+    #[test]
+    fn a_zero_lot_width_is_refused_by_name() {
+        let text =
+            "[coast]\ncentre = [0, 0]\nradius = 10\n[[lot]]\nends = [[0, 0], [1, 0]]\nwidth = 0\n";
+        let err = parse_island_features(text).unwrap_err();
+        assert!(err.contains("lot width"), "{err}");
+    }
+
+    #[test]
     fn a_prop_with_min_over_max_is_refused() {
         let text = "[[prop]]\nid = 1\nmin = [1, 0, 0]\nmax = [0, 1, 1]\nclass = \"car\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\n";
-        let err = parse_props(text).unwrap_err();
+        let err = parse_props(text, &[]).unwrap_err();
         assert!(err.contains("exceeds"), "{err}");
     }
 
@@ -383,20 +989,20 @@ mod tests {
                 "[[prop]]\nid = 1\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"plane\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\nplane = \"{plane}\"\n"
             )
         };
-        let props = parse_props(&row("prop")).expect("prop parses");
+        let props = parse_props(&row("prop"), &[]).expect("prop parses");
         assert_eq!(
             props.first().and_then(|p| p.plane.clone()),
             Some(PlaneKind::Prop.spec())
         );
-        let err = parse_props(&row("glider")).unwrap_err();
+        let err = parse_props(&row("glider"), &[]).unwrap_err();
         assert!(err.contains("unknown plane"), "{err}");
     }
 
     #[test]
     fn a_plane_row_replaces_its_props_preset() {
         let row = "[[prop]]\nid = 0x7F04\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"plane\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\nplane = \"prop\"\n";
-        let mut props = parse_props(row).expect("prop parses");
-        let planes = "[[plane]]\nid = 0x7F04\naircraft = \"triplane\"\ngear = \"none\"\n[[plane.wings]]\ny = 0.5\nz = 0.7\nspan = 1.0\nchord = [0.2, 0.2]\n";
+        let mut props = parse_props(row, &[]).expect("prop parses");
+        let planes = "[[plane]]\nid = 0x7F04\naircraft = \"triplane\"\ngear = \"none\"\n[[plane.wings]]\nmount = 0.5\nalong = 0.7\nspan = 1.0\nchord = [0.2, 0.2]\n";
         apply_planes(&mut props, planes).expect("plane row parses");
         let spec = props[0].plane.as_ref().expect("a spec");
         assert_eq!(spec.wings.len(), 1);
@@ -415,15 +1021,15 @@ mod tests {
 
     #[test]
     fn every_committed_plane_fits_its_box() {
-        let stand_in = read_stand_in(&default_dir()).expect("committed stand-ins load");
-        let planes: Vec<_> = stand_in
+        let open_model = read_open_models(&default_dir()).expect("committed open models load");
+        let planes: Vec<_> = open_model
             .props
             .iter()
             .filter(|p| p.plane.is_some())
             .collect();
         assert!(planes.len() >= 45, "{}", planes.len());
         for p in planes {
-            let shape = stunt_core::world::stand_in_shape(p);
+            let shape = stunt_core::world::open_model_shape(p);
             for v in &shape.vertices {
                 let inside = (0..3)
                     .all(|i| p.min[i] - 1e-3 <= v.position[i] && v.position[i] <= p.max[i] + 1e-3);
@@ -443,12 +1049,167 @@ mod tests {
                 "[[prop]]\nid = 1\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"other\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\ngenerator = \"{generator}\"\n"
             )
         };
-        let props = parse_props(&row("balloon")).expect("balloon parses");
+        let props = parse_props(&row("balloon"), &[]).expect("balloon parses");
         assert!(
             props.first().is_some_and(|p| p.mesh.is_some()),
             "balloon has a mesh"
         );
-        let err = parse_props(&row("nope")).unwrap_err();
+        let err = parse_props(&row("nope"), &[]).unwrap_err();
         assert!(err.contains("unknown generator"), "{err}");
+        let turned = parse_props(&format!("{}yaw = 3\n", row("hedge")), &[]).expect("yaw parses");
+        assert_eq!(
+            turned
+                .first()
+                .and_then(|p| p.mesh.as_ref())
+                .map(|m| m.yaw_quarters),
+            Some(3),
+            "yaw turns the generator's mesh"
+        );
+        let err = parse_props(
+            &row("hedge").replace("generator = \"hedge\"", "yaw = 1"),
+            &[],
+        )
+        .unwrap_err();
+        assert!(err.contains("yaw needs a generator"), "{err}");
+    }
+
+    /// One lookup, in order: a `props/` row (its model, else its box, as written), then the
+    /// `shapes.csv` box in its family's colour, lifted only for scenery; a blank row draws
+    /// nothing, as scenery not at all and as an actor an empty box.
+    #[test]
+    fn the_lookup_takes_the_props_row_then_the_catch_all_box() {
+        let props = parse_props(
+            "[[prop]]\nid = 0x0101\nmin = [-1.0, 0.0, -2.0]\nmax = [1.0, 1.0, 2.0]\nclass = \"car\"\nsolid = true\npass_through = false\nflat = false\nsprite = false\n",
+            &[],
+        )
+        .expect("props");
+        let shapes = parse_shapes(concat!(
+            "id,res,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,category\n",
+            "0x0101,VEHICLES,-9,-9,-9,9,9,9,0.00,gray,\n",
+            "0x0102,SCENERY1,-2.00,-1.00,-3.00,2.00,1.00,3.00,5.00,grass,building\n",
+            "0x0103,SCENERY1,-4,0,-4,4,0,4,0,sand,flat piece\n",
+            "0x0202,SCENERY1,,,,,,,,,hill\n",
+        ))
+        .expect("shapes");
+        let open = OpenModels {
+            features: parse_island_features("[coast]\ncentre = [0, 0]\nradius = 10\n")
+                .expect("features"),
+            props,
+            shapes,
+            hills: Vec::new(),
+            cels: HashMap::new(),
+            palette: None,
+        };
+        let car = open.lookup(0x0101, Role::Scenery).expect("props row");
+        assert_eq!(
+            (car.class, car.max, car.colour),
+            (PropClass::Car, [1.0, 1.0, 2.0], None)
+        );
+        let scenery = open.lookup(0x0102, Role::Scenery).expect("catch-all");
+        assert_eq!(
+            (scenery.min, scenery.max),
+            ([-2.0, 4.0, -3.0], [2.0, 6.0, 3.0])
+        );
+        assert_eq!(scenery.colour, Some(family_colour("grass")));
+        let actor = open.lookup(0x0102, Role::Actor).expect("catch-all");
+        assert_eq!(
+            (actor.min, actor.max),
+            ([-2.0, -1.0, -3.0], [2.0, 1.0, 3.0])
+        );
+        assert!(open.lookup(0x0103, Role::Scenery).expect("flat").flat);
+        assert_eq!(open.lookup(0x0202, Role::Scenery), None);
+        assert_eq!(open.lookup(0x7777, Role::Actor), None);
+        let ids = |props: &[PropOpenModel]| props.iter().map(|p| p.id).collect::<Vec<_>>();
+        assert_eq!(ids(&open.all(Role::Scenery)), [0x0101, 0x0102, 0x0103]);
+        let actors = open.actors();
+        assert_eq!(ids(&actors), [0x0101, 0x0102, 0x0103, 0x0202]);
+        assert_eq!(actors[3].max, [0.0; 3]);
+    }
+
+    /// The hills films pass only through the empty part of (map-contacts survey, issue #1966).
+    const BOX_ONLY_HILLS: [u16; 14] = [
+        0x0213, 0x02A5, 0x02A6, 0x03DA, 0x0401, 0x042A, 0x0443, 0x0445, 0x0446, 0x0447, 0x0448,
+        0x05DE, 0x05E8, 0x05EE,
+    ];
+
+    #[test]
+    fn no_box_only_hill_draws_as_a_catch_all_box() {
+        let open = read_open_models(&default_dir()).expect("committed open models");
+        for id in BOX_ONLY_HILLS {
+            let row = open.props.iter().find(|p| p.id == id);
+            let row = row.unwrap_or_else(|| panic!("{id:#06x} has no props/ row"));
+            assert!(row.mesh.is_some(), "{id:#06x} draws a generator");
+            assert!(!row.solid, "{id:#06x} is not solid");
+        }
+    }
+
+    #[test]
+    fn the_committed_hills_cover_every_blank_hill_row_and_bad_rows_are_refused() {
+        let open = read_open_models(&default_dir()).expect("committed open models");
+        let blank_hills: Vec<u16> = open
+            .shapes
+            .iter()
+            .filter(|r| r.bounds.is_none() && matches!(r.id, 0x0202..=0x0208 | 0x0402..=0x0408))
+            .map(|r| r.id)
+            .collect();
+        let hills: Vec<u16> = open.hills.iter().map(|h| h.id).collect();
+        assert_eq!(hills, blank_hills);
+        let row = "[[hill]]\nid = 1\nanchors = [1, 2]\ncolour = 3\n";
+        assert!(
+            parse_hills(&format!("{row}{row}"))
+                .unwrap_err()
+                .contains("twice")
+        );
+        assert!(
+            parse_hills("[[hill]]\nid = 1\nanchors = [1]\ncolour = 3\n")
+                .unwrap_err()
+                .contains("two or more")
+        );
+        parse_hills(&format!("{row}size = 2\n")).unwrap_err();
+    }
+
+    #[test]
+    fn test_parse_hills_reads_foot() {
+        let hills = parse_hills(
+            "[[hill]]\nid = 1\nanchors = [1, 2]\ncolour = 3\nfoot = [0.25, 0.75]\n\
+             [[hill]]\nid = 2\nanchors = [3, 4]\ncolour = 5\n",
+        )
+        .expect("hills");
+        assert_eq!(hills[0].foot, Some([0.25, 0.75]));
+        assert_eq!(hills[1].foot, None);
+    }
+
+    #[test]
+    fn the_committed_shapes_table_parses() {
+        let open = read_open_models(&default_dir()).expect("committed open models");
+        assert!(open.shapes.len() > 2000);
+        assert!(open.shapes.iter().any(|r| r.bounds.is_none()));
+    }
+
+    #[test]
+    fn the_committed_wires_and_pylons_let_a_plane_through() {
+        let props = read_props(&default_dir()).expect("committed props");
+        // Overhead wires and pylons, issue #1952: films fly under and between them.
+        for id in [
+            0x0411, 0x0413, 0x058C, 0x058D, 0x05A7, 0x05B3, 0x05B6, 0x05B9,
+        ] {
+            let p = props.iter().find(|p| p.id == id).expect("shipped row");
+            assert!(!p.solid, "{id:#06x} is solid");
+        }
+    }
+
+    #[test]
+    fn the_committed_island_palette_loads_its_anchors() {
+        let open = read_open_models(&default_dir()).expect("committed open models");
+        let palette = open.palette.expect("data/open/palette.toml");
+        let out = palette.apply(&MODE_13H_PALETTE);
+        assert_ne!(out[..200], MODE_13H_PALETTE[..200]);
+        assert_eq!(out[200..], MODE_13H_PALETTE[200..]);
+    }
+
+    #[test]
+    fn a_palette_file_with_an_unknown_field_is_refused() {
+        parse_palette("anchors = []\ntint = 1").unwrap_err();
+        assert_eq!(parse_palette("anchors = []"), Ok(None));
     }
 }

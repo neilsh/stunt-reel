@@ -14,12 +14,17 @@
     "astro-mermaid": "2.2.0",
     "github-slugger": "2.0.0",
     "katex": "0.18.11",
+    "lil-gui": "0.21.0",
     "mermaid": "12.3.0",
     "rehype-katex": "7.0.1",
     "remark-math": "6.0.0",
-    "starlight-links-validator": "0.27.0"
+    "starlight-links-validator": "0.27.0",
+    "three": "0.187.0"
   },
   "overrides": {
     "katex": "0.18.11"
+  },
+  "devDependencies": {
+    "@types/three": "0.187.0"
   }
 }

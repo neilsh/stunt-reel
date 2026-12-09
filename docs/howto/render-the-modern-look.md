@@ -1,7 +1,7 @@
 # Render the modern look
 
 `--look modern` lights the film in RGB against its sun, with a sky fill, hazes distance blue-grey and fogs it toward the horizon sky, through pipelines and shader entry points beside the parity ones; `--look mode13h` is the default.
-It is for showing a film, not for scoring one: `--out-dir` refuses it, since the render store holds Mode 13h renders that are scored, and `stuntreel shape-views` stays on the Mode 13h look.
+It is for showing a film, not for scoring one: `--out-dir` refuses it, since the render store holds Mode 13h renders that are scored, except with `--at-ticks`, which writes stills instead ([Render quick stills of a film](render-quick-stills.md)); and `stuntreel shape-views` stays on the Mode 13h look.
 How each part draws is in [The modern look](../modern-look.md), [its shadows, finishes and detail](../modern-look-finishes.md) and [its particles](../modern-look-particles.md).
 The film and its flags are those of [Render a film in the native engine](render-a-film.md#watch-it).
 

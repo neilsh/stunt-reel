@@ -165,6 +165,10 @@ _Avoid_: extracted asset, proprietary blob
 The game-derived constants above are the only documented exceptions.
 _Avoid_: cleanroom
 
+**Open model**: A model the project made itself from no game geometry, named open so it reads as freely usable: the island's feature boxes and the prop shapes that stand in for missing game shapes, played with `stuntreel --open-models`.
+Its data lives in `data/open/`, and [`NOTICE.md`](NOTICE.md) describes the packs it may draw.
+_Avoid_: stand-in, stand-ins (the old name; the game's `SP_1NODE` far substitute keeps "stand-in")
+
 ## Production (authoring)
 
 Vocabulary the handbook uses for the authoring front end.

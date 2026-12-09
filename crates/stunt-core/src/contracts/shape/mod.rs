@@ -133,6 +133,13 @@ pub struct SodVertex {
     /// (`research/playone-exe/sod-vm.md#vector-accumulator`). The renderer moves the vertex that
     /// many register units left, up and nearer in view space; 0 moves nothing.
     pub floor_bias: f32,
+    /// A true colour for the modern look, sRGB `[r, g, b, 255]`, interpolated across the
+    /// triangle in place of `palette_index`; all zero for none. Only open models set it, and
+    /// only `Look::Modern` reads it, so a scored look still draws the palette index (`[I3]`).
+    pub true_colour: [u8; 4],
+    /// The smooth normal the modern look lights a [`Self::true_colour`] vertex by, as signed
+    /// 8-bit `[x, y, z, 0]` over 127; all zero to light by the facet.
+    pub smooth_normal: [i8; 4],
 }
 
 // Manual bytemuck trait implementations to eliminate mandatory crate dependencies
@@ -245,6 +252,9 @@ pub enum VisibilityCondition {
         /// Visibility threshold on the dot product between `normal` and the view direction.
         max_dot: f32,
     },
+    /// Visible only under the renderer's modern look: an open-model dressing such as a cave
+    /// mouth on a tunnel portal (issue #1965), which the parity look never draws.
+    ModernLook,
 }
 
 /// Functional classification of an intermediate scene graph node.

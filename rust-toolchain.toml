@@ -4,3 +4,5 @@ channel = "1.100.0"
 # (docs/toolchain.md, "Dependency updates"); `mise.toml` names the same component as
 # `llvm-tools`, so either installer must provide it or coverage depends on which one ran last.
 components = ["rustfmt", "clippy", "llvm-tools-preview"]
+# The web plane toy (crates/stunt-plane-wasm) builds for wasm32; mise.toml names the same target.
+targets = ["wasm32-unknown-unknown"]

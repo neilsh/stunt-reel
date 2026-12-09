@@ -62,9 +62,10 @@ struct Options {
     /// Directory searched first for ANCHORPT.DAT
     #[arg(long, value_name = "DIR")]
     sidata: Option<PathBuf>,
-    /// Draw each shape that has a stand-in prop in the committed `data/island` as that stand-in
-    #[arg(long = "stand-in")]
-    stand_in: bool,
+    /// Draw each shape as its open model in the committed `data/open` (a `props/` row, else
+    /// its shapes.csv catch-all box, lifted as scenery); a shape with neither keeps its geometry
+    #[arg(long = "open-models", alias = "stand-in")]
+    open_models: bool,
     /// Output directory for one PNG per shape (named by its hex id) and manifest.json
     #[arg(long, value_name = "DIR")]
     out: PathBuf,
@@ -349,19 +350,23 @@ fn load_shapes(options: &Options) -> Result<Selection, ViewsError> {
         shapes.retain(|id, _| ids.contains(id));
         errors.retain(|id, _| ids.contains(id));
     }
-    if options.stand_in {
-        swap_in_stand_ins(&crate::island_features::default_dir(), &mut shapes)?;
+    if options.open_models {
+        swap_in_open_models(&crate::island_features::default_dir(), &mut shapes)?;
     }
     Ok((shapes, errors))
 }
 
-/// Replaces each shape that has a stand-in prop in `dir` with that stand-in; the others keep
-/// their game geometry.
-fn swap_in_stand_ins(dir: &Path, shapes: &mut BTreeMap<u16, SodModelIr>) -> Result<(), ViewsError> {
-    let stand_in = crate::island_features::read_stand_in(dir)?;
-    for prop in &stand_in.props {
-        if let Some(shape) = shapes.get_mut(&prop.id) {
-            *shape = stunt_core::world::stand_in_shape(prop);
+/// Replaces each shape with the open model `dir` draws it as on the kit island
+/// ([`crate::island_features::OpenModels::lookup`] as scenery: a `props/` row, else the
+/// `shapes.csv` catch-all box); a shape with neither, or a blank row, keeps its game geometry.
+fn swap_in_open_models(
+    dir: &Path,
+    shapes: &mut BTreeMap<u16, SodModelIr>,
+) -> Result<(), ViewsError> {
+    let open_model = crate::island_features::read_open_models(dir)?;
+    for (&id, shape) in shapes.iter_mut() {
+        if let Some(prop) = open_model.lookup(id, crate::island_features::Role::Scenery) {
+            *shape = stunt_core::world::open_model_shape(&prop);
         }
     }
     Ok(())

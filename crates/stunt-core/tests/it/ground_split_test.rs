@@ -96,13 +96,14 @@ fn world(anchors: &[AnchorPoint], map: &[u8], scenery: Option<&[u8]>) -> World {
     let inputs = WorldInputs {
         anchors,
         map: Some(map),
-        scenery,
+        scenery: scenery.map(Into::into),
         view_eyes: &[],
         max_zoom: 1.0,
         max_lod_shift: 1,
         min_corner_depth: 0.804,
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     build_world(&inputs, &HashMap::new()).expect("world")

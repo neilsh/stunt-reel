@@ -1,0 +1,75 @@
+# actors-pylon rows split out of actors.toml when it outgrew 24 KiB.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-pylon"
+
+[[prop]]
+id = 0x0459
+generator = "pylon"
+
+[[prop]]
+id = 0x045A
+generator = "pylon"
+
+[[prop]]
+id = 0x045B
+generator = "pylon"
+
+[[prop]]
+id = 0x05A8
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 8.2, 4.0]
+generator = "pylon"
+
+[[prop]]
+id = 0x05B4
+generator = "pylon"
+
+[[prop]]
+id = 0x05B5
+generator = "pylon"
+
+[[prop]]
+id = 0x05B7
+generator = "pylon"
+
+[[prop]]
+id = 0x05B8
+generator = "pylon"
+
+[[prop]]
+id = 0x05BA
+generator = "pylon"
+
+[[prop]]
+id = 0x05BB
+generator = "pylon"
+
+[[prop]]
+id = 0x3F25
+solid = true
+generator = "pylon"
+
+[[prop]]
+id = 0x3F42
+pass_through = true
+generator = "pylon"
+
+[[prop]]
+id = 0x402D
+solid = true
+generator = "pylon"
+
+[[prop]]
+id = 0x404F
+solid = true
+generator = "pylon"
+
+[[prop]]
+id = 0x4092
+solid = true
+generator = "pylon"
+
+[[prop]]
+id = 0x4099
+solid = true
+generator = "pylon"
