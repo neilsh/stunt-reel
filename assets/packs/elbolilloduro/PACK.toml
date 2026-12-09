@@ -1,0 +1,7 @@
+name = "elbolilloduro"
+licence = "CC0-1.0"
+source = "Elbolilloduro's PSX-style models from psx.poly.pizza, the page's GLB download with its embedded JPEG textures re-encoded as PNG at most 128 px a side (the engine reads PNG only, and the file-size cap); its stilts shortened by 1.8 m (house nodes lowered, columns scaled) to fit prop 0x4044's box within the stretch guard; nothing else edited (upstream_sha256 pins the download). The item folder's licence.txt records its page, author, licence badge and source file as read on 2026-12-09"
+upstream = "https://psx.poly.pizza"
+
+[items]
+"stilt-shed" = { url = "https://psx.poly.pizza/m/QE9jS5gsi5", author = "Elbolilloduro", licence = "CC0-1.0", upstream_sha256 = "d6a9175a7389e83d020a1fc331e3cbb3dae775cc2e5fd79010f302d48a6130eb" }

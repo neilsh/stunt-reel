@@ -517,6 +517,34 @@ models = ["quaternius/posed/3b26.glb"]
 id = 0x3B27
 models = ["quaternius/posed/3b27.glb"]
 
+# Form-specific buildings (issue #2164): a model of the same kind for buildings whose form matters,
+# checked against each original's picture; the Poly Pizza barn is CC-BY 3.0, credited in NOTICE.md.
+
+# grain silo
+[[asset]]
+id = 0x03DD
+models = ["kenney/City Kit - Industrial/Models/GLB format/chimney-small.glb"]
+
+# grain silo
+[[asset]]
+id = 0x03DE
+models = ["kenney/City Kit - Industrial/Models/GLB format/chimney-small.glb"]
+
+# house on stilts
+[[asset]]
+id = 0x4044
+models = ["elbolilloduro/stilt-shed/stilt-shed.glb"]
+
+# water tower on legs
+[[asset]]
+id = 0x407E
+models = ["kenney/City Kit - Industrial/Models/GLB format/water-tower.glb"]
+
+# barn
+[[asset]]
+id = 0x4084
+models = ["polypizza/barn/barn.glb"]
+
 # Hangar (issue #2053).
 [[asset]]
 id = 0x403A
