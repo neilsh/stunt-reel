@@ -1,7 +1,7 @@
 //! Generators for the scenery families of issue #1928 step 7 beyond buildings: flat ground pieces,
 //! trees and bushes, fences and walls, tunnel portals and bridges, each in a unit box.
 
-use super::{OpenModelMesh, Paint, cuboid, prism, quad, tri};
+use super::{OpenModelMesh, Paint, cuboid, gable_roof, prism, quad, tri};
 
 #[cfg(test)]
 /// The flat ground pieces' generator names: each is one-sided quads on `y = 0`, wound upward,
@@ -79,6 +79,9 @@ pub(super) const SOLID: &[&str] = &[
     "hill:spur:sand",
     "mound:fairway",
     "hedge:maze",
+    "rock:grey",
+    "cactus:green",
+    "tent:camo",
 ];
 
 /// One palette index on every face (`[I3]`): ground pieces are unshaded.
@@ -256,6 +259,9 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "tile:path:diag" => mirror_x(flat_path_diag()),
         "mound:fairway" => mound(GRASS_HILL),
         "hedge:maze" => hedge_maze(),
+        "rock:grey" => rock(),
+        "cactus:green" => cactus(),
+        "tent:camo" => tent(),
         "blocks:stone" => blocks(STONE),
         "cloud:bank" => cloud_bank(),
         _ => return None,
@@ -502,6 +508,65 @@ fn bush_clump() -> OpenModelMesh {
     prism(&mut mesh, (0.32, 0.38), 0.32, 0.0, 1.0, 8, LEAF);
     prism(&mut mesh, (0.7, 0.32), 0.3, 0.0, 0.75, 8, LEAF);
     prism(&mut mesh, (0.62, 0.72), 0.28, 0.0, 0.6, 8, LEAF);
+    mesh
+}
+
+/// The boulder's eight corners, indexed as a [`hexahedron`]'s: the low ring then the high one,
+/// with fixed offsets that keep its silhouette irregular.
+const BOULDER: [[f32; 3]; 8] = [
+    [0.04, 0.00, 0.10],
+    [0.84, 0.00, 0.00],
+    [0.12, 0.66, 0.04],
+    [0.78, 0.94, 0.16],
+    [0.00, 0.00, 0.88],
+    [0.96, 0.00, 0.78],
+    [0.18, 0.72, 0.94],
+    [0.90, 0.58, 0.84],
+];
+
+/// A low-poly faceted boulder on `y = 0`: an irregular eight-cornered blob about 1 m across.
+pub(super) fn rock() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let [b000, b100, b010, b110, b001, b101, b011, b111] = BOULDER;
+    let corner = |x: bool, y: bool, z: bool| match (x, y, z) {
+        (false, false, false) => b000,
+        (true, false, false) => b100,
+        (false, true, false) => b010,
+        (true, true, false) => b110,
+        (false, false, true) => b001,
+        (true, false, true) => b101,
+        (false, true, true) => b011,
+        (true, true, true) => b111,
+    };
+    hexahedron(&mut mesh, corner, ROCK);
+    mesh
+}
+
+/// A cactus standing for a plant about 2.5 m tall: a six-sided column and two short arms.
+pub(super) fn cactus() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    prism(&mut mesh, (0.5, 0.5), 0.16, 0.0, 1.0, 6, LEAF);
+    // Each arm leaves the trunk in a short box, then turns up in another.
+    cuboid(&mut mesh, [0.18, 0.42, 0.42], [0.38, 0.54, 0.58], LEAF);
+    cuboid(&mut mesh, [0.18, 0.42, 0.42], [0.30, 0.70, 0.58], LEAF);
+    cuboid(&mut mesh, [0.62, 0.58, 0.42], [0.82, 0.70, 0.58], LEAF);
+    cuboid(&mut mesh, [0.70, 0.58, 0.42], [0.82, 0.86, 0.58], LEAF);
+    mesh
+}
+
+/// The camouflage tent's wall height as a share of its total height.
+const TENT_WALL: f32 = 0.62;
+
+/// A low camouflage tent: a wide box body under a shallow pitched roof, in the unit box.
+pub(super) fn tent() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, TENT_WALL, 1.0], SCRUB);
+    gable_roof(
+        &mut mesh,
+        [0.0, TENT_WALL, 0.0],
+        [1.0, 1.0, 1.0],
+        DARK_GREEN,
+    );
     mesh
 }
 

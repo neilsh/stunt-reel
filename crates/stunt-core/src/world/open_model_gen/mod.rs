@@ -123,6 +123,9 @@ pub const GENERATORS: &[&str] = &[
     "tree:row:diag",
     "tree:row:diag2",
     "bush:clump",
+    "rock:grey",
+    "cactus:green",
+    "tent:camo",
     "fence:rail",
     "wall:brick",
     "wall:stone",
@@ -449,6 +452,9 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "tower:water" => Some(tower_water()),
         "tower:bridge" => Some(tower_bridge()),
         "billboard" => Some(billboard()),
+        "rock:grey" => Some(nature::rock()),
+        "cactus:green" => Some(nature::cactus()),
+        "tent:camo" => Some(nature::tent()),
         _ => nature::mesh(name)
             .or_else(|| lowpoly_tree::mesh(name))
             .or_else(|| infrastructure::mesh(name))
