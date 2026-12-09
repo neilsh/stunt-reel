@@ -17,6 +17,9 @@ on:
       - "site/**"
       - "crates/stunt-core/**"
       - "crates/stunt-plane-wasm/**"
+      - "crates/stunt-player-wasm/**"
+      - "crates/stunt-render/**"
+      - "crates/stunt-scene/**"
       - "data/open/**"
       - "Cargo.toml"
       - "Cargo.lock"
@@ -62,7 +65,8 @@ jobs:
         with:
           # No uv: site-prep runs on the pinned interpreter and imports only the standard
           # library and this repository's package, so nothing needs a virtualenv. Rust and
-          # wasm-bindgen build the plane toy's WebAssembly (mise run wasm-plane, #1891).
+          # wasm-bindgen build the plane toy's and the film player's WebAssembly (mise run wasm-plane,
+          # #1891, and wasm-player, #2136).
           install_args: bun python rust
       - name: Cache bun
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
