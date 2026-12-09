@@ -144,8 +144,8 @@ def _models(value: object, what: str) -> tuple[str, ...]:
 
 
 def _asset_rows(value: object, path: Path, number: int) -> list[AssetRow]:
-    """One ``[[asset]]`` row, one per prop id for an ``ids`` row (#2164), rejecting a row that
-    names none or more than one of id, ids and class."""
+    """The mapping rows one ``[[asset]]`` row makes: one per prop id for an ``ids`` row (#2164),
+    else the row itself; raises ``ValueError`` unless it names exactly one of id, ids and class."""
     what = f"{path}: asset row {number}"
     row = _table(value, what)
     prop_id = row.get("id")

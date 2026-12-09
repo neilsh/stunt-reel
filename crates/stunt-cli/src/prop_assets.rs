@@ -167,11 +167,14 @@ impl AssetRow {
 fn check_rows(file: &AssetsFile) -> Result<(), String> {
     for row in &file.asset {
         if !row.ids.is_empty() && (row.id.is_some() || row.class.is_some()) {
-            return Err("a row names ids, or one id, or a class".to_owned());
+            return Err("a row with ids names no id or class".to_owned());
         }
         if row.dress {
             if row.class.is_some() || !row.ids.is_empty() {
                 return Err("a dress row needs an id".to_owned());
+            }
+            if row.split || row.lots.is_some() {
+                return Err("split and lots need a row without dress".to_owned());
             }
             if row.look.as_deref() != Some("modern") {
                 return Err("a dress row needs look = \"modern\"".to_owned());
@@ -1427,6 +1430,26 @@ mod tests {
             .expect("a valid dress row");
     }
 
+    #[test]
+    fn check_rows_rejects_bad_ids_and_split_rows() {
+        let check = |text: &str| {
+            let file: AssetsFile = toml::from_str(text).expect("mapping parses");
+            check_rows(&file)
+        };
+        for bad in [
+            "[[asset]]\nids = [1, 2]\nid = 3\nmodels = [\"m.glb\"]\n",
+            "[[asset]]\nids = [1, 2]\nclass = \"car\"\nmodels = [\"m.glb\"]\n",
+            "[[asset]]\nclass = \"car\"\nsplit = true\nmodels = [\"m.glb\"]\n",
+            "[[asset]]\nids = [1, 2]\nsplit = true\nmodels = []\n",
+            "[[asset]]\nids = [1, 2]\nlots = 2\nmodels = [\"m.glb\"]\n",
+            "[[asset]]\nid = 1\ndress = true\nlook = \"modern\"\nsplit = true\nmodels = [\"d.glb\"]\n",
+        ] {
+            assert!(check(bad).is_err(), "{bad}");
+        }
+        check("[[asset]]\nids = [1, 2]\nsplit = true\nlots = 1\nmodels = [\"m.glb\"]\n")
+            .expect("a valid split row");
+    }
+
     /// A class row nothing takes is dead weight that misleads a reader (#1956).
     #[test]
     fn every_class_row_matches_a_committed_prop() {
@@ -1482,6 +1505,22 @@ mod tests {
                     "{id:#06x} takes another row"
                 );
                 let generator = prop.mesh.as_ref().expect("split prop has a generator");
+                // Stacked masses sit on each other, never inside: a cap grows its own tier.
+                let masses =
+                    building_masses(&generator.fitted(prop.min, prop.max), MIN_MASS_HEIGHT).masses;
+                for (a, (alo, ahi)) in masses.iter().enumerate() {
+                    for (blo, bhi) in masses.iter().skip(a + 1) {
+                        let apart =
+                            |l: f32, h: f32, ol: f32, oh: f32| h - ol <= 0.5 || oh - l <= 0.5;
+                        let [al, bl, ah, bh] = [*alo, *blo, *ahi, *bhi];
+                        assert!(
+                            apart(al[0], ah[0], bl[0], bh[0])
+                                || apart(al[2], ah[2], bl[2], bh[2])
+                                || apart(al[1], ah[1], bl[1], bh[1]),
+                            "{id:#06x}: masses {alo:?}..{ahi:?} and {blo:?}..{bhi:?} overlap"
+                        );
+                    }
+                }
                 let mesh = compose_masses(
                     prop,
                     generator,

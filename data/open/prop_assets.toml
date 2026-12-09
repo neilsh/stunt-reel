@@ -13,7 +13,8 @@
 # `texture` draws a row's model with another texture under assets/packs/, such as a kit's
 # `Models/Textures/variation-a.png` (#2044).
 # `ids = [..]` maps several props alike in place of one `id`. A `split = true` row keeps the prop's
-# generator mesh but draws each building mass in it as the one of `models` that fits it best (#2164).
+# generator mesh but draws each building mass in it as the one of `models` that fits it best (#2164),
+# cut into at most `lots` by `lots` lots (default 4).
 
 [[asset]]
 id = 0x4142

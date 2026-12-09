@@ -81,11 +81,22 @@ pub fn building_masses(mesh: &OpenModelMesh, min_height: f32) -> Masses {
         .values()
         .map(|(_, lo, _)| lo[1])
         .fold(f32::INFINITY, f32::min);
-    let over = |masses: &[([f32; 3], [f32; 3])], lo: [f32; 3], hi: [f32; 3]| {
+    // The topmost mass under the centre of `lo`..`hi` whose top is at or below its bottom: what
+    // a piece there stands on.
+    let under = |masses: &[([f32; 3], [f32; 3])], lo: [f32; 3], hi: [f32; 3]| {
         let centre = [lo[0].midpoint(hi[0]), lo[2].midpoint(hi[2])];
-        masses.iter().copied().find(|(mlo, mhi)| {
-            centre[0] >= mlo[0] && centre[0] <= mhi[0] && centre[1] >= mlo[2] && centre[1] <= mhi[2]
-        })
+        masses
+            .iter()
+            .enumerate()
+            .filter(|(_, (mlo, mhi))| {
+                centre[0] >= mlo[0]
+                    && centre[0] <= mhi[0]
+                    && centre[1] >= mlo[2]
+                    && centre[1] <= mhi[2]
+                    && mhi[1] <= lo[1] + GROUND_SLACK
+            })
+            .max_by(|(_, (_, a)), (_, (_, b))| a[1].total_cmp(&b[1]))
+            .map(|(index, _)| index)
     };
     let mut pieces: Vec<_> = pieces.into_values().collect();
     pieces.sort_by(|a, b| a.1[1].total_cmp(&b.1[1]));
@@ -94,8 +105,9 @@ pub fn building_masses(mesh: &OpenModelMesh, min_height: f32) -> Masses {
     for (tris, lo, hi) in pieces {
         let tall = hi[1] - lo[1] >= min_height;
         let grounded = lo[1] <= floor + GROUND_SLACK;
-        let stacked =
-            over(&masses, lo, hi).is_some_and(|(_, mhi)| (lo[1] - mhi[1]).abs() <= GROUND_SLACK);
+        let stacked = under(&masses, lo, hi)
+            .and_then(|index| masses.get(index))
+            .is_some_and(|(_, mhi)| lo[1] - mhi[1] <= GROUND_SLACK);
         if tall && (grounded || stacked) {
             masses.push((lo, hi));
         } else {
@@ -104,10 +116,10 @@ pub fn building_masses(mesh: &OpenModelMesh, min_height: f32) -> Masses {
     }
     let mut keep = Vec::new();
     for (tris, lo, hi) in rest {
-        let under = (lo[1] > floor + GROUND_SLACK)
-            .then(|| over(&masses, lo, hi))
+        let base = (lo[1] > floor + GROUND_SLACK)
+            .then(|| under(&masses, lo, hi))
             .flatten();
-        match under.and_then(|found| masses.iter_mut().find(|m| **m == found)) {
+        match base.and_then(|index| masses.get_mut(index)) {
             // A cap on a mass: the mass grows to its top, so the model replacing both does.
             Some(mass) => mass.1[1] = mass.1[1].max(hi[1]),
             None => keep.extend(tris),
@@ -187,6 +199,47 @@ mod tests {
             vec![
                 ([0.0, 0.0, 0.0], [30.0, 5.0, 30.0]),
                 ([10.0, 5.0, 10.0], [20.0, 50.0, 20.0])
+            ]
+        );
+    }
+
+    #[test]
+    fn a_cap_on_a_tower_on_a_podium_grows_the_tower() {
+        let mut triangles = walls([0.0, 0.0, 0.0], [30.0, 5.0, 30.0]);
+        triangles.extend(walls([10.0, 5.0, 10.0], [20.0, 50.0, 20.0]));
+        triangles.extend(walls([12.0, 50.0, 12.0], [18.0, 50.5, 18.0]));
+        let mesh = OpenModelMesh {
+            triangles,
+            ..OpenModelMesh::default()
+        };
+        let split = building_masses(&mesh, 1.0);
+        assert!(split.keep.is_empty());
+        assert_eq!(
+            split.masses,
+            vec![
+                ([0.0, 0.0, 0.0], [30.0, 5.0, 30.0]),
+                ([10.0, 5.0, 10.0], [20.0, 50.5, 20.0])
+            ]
+        );
+    }
+
+    #[test]
+    fn three_tiers_are_three_masses() {
+        let mut triangles = walls([0.0, 0.0, 0.0], [30.0, 5.0, 30.0]);
+        triangles.extend(walls([5.0, 5.0, 5.0], [25.0, 20.0, 25.0]));
+        triangles.extend(walls([10.0, 20.0, 10.0], [20.0, 50.0, 20.0]));
+        let mesh = OpenModelMesh {
+            triangles,
+            ..OpenModelMesh::default()
+        };
+        let split = building_masses(&mesh, 1.0);
+        assert!(split.keep.is_empty());
+        assert_eq!(
+            split.masses,
+            vec![
+                ([0.0, 0.0, 0.0], [30.0, 5.0, 30.0]),
+                ([5.0, 5.0, 5.0], [25.0, 20.0, 25.0]),
+                ([10.0, 20.0, 10.0], [20.0, 50.0, 20.0])
             ]
         );
     }
