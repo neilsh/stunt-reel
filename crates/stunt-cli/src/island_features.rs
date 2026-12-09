@@ -4,6 +4,8 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+
+use crate::assets::OpenAssets;
 use stunt_core::contracts::MODE_13H_PALETTE;
 use stunt_core::island_palette::IslandPalette;
 
@@ -243,56 +245,68 @@ pub(crate) fn find_kit_player() -> Option<PathBuf> {
         })
 }
 
-/// Reads `features.toml` and the props ([`read_props`]) from `dir`, applying `planes.toml`'s plane specs when
+/// Reads `features.toml` and the props ([`load_props`]) from `dir`, applying `planes.toml`'s plane specs when
 /// present, and giving props and city grids the pack
 /// models `prop_assets.toml` maps them to, read from `assets/packs` two levels above `dir`, their
 /// colours and the smoke cels' snapped to the palette `palette.toml` recolours, when present.
 pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
-    let palette_toml = dir.join("palette.toml");
-    let palette = if palette_toml.is_file() {
-        parse_palette(&read_text(&palette_toml)?)
-            .map_err(|e| format!("{}: {e}", palette_toml.display()))?
-    } else {
-        None
+    let (source, open) = crate::assets::dir_source(dir);
+    load_open_models(&OpenAssets {
+        source: &source,
+        open,
+        packs: "assets/packs/".to_owned(),
+    })
+}
+
+/// [`read_open_models`] through `assets`: its open-model folder's tables, and the packs
+/// `prop_assets.toml` and the smoke cels name.
+pub(crate) fn load_open_models(assets: &OpenAssets<'_>) -> Result<OpenModels, String> {
+    let optional = |name: &str| assets.text(&assets.open_key(name));
+    let palette = match optional("palette.toml")? {
+        Some(text) => {
+            parse_palette(&text).map_err(|e| format!("{}: {e}", assets.open_key("palette.toml")))?
+        }
+        None => None,
     };
     // Pack models snap to the colours the island will draw, so they keep their own.
     let snap = palette
         .as_ref()
         .map_or(MODE_13H_PALETTE, |p| p.apply(&MODE_13H_PALETTE));
-    let mut props = read_props(dir)?;
-    let planes = dir.join("planes.toml");
-    if planes.is_file() {
-        apply_planes(&mut props, &read_text(&planes)?)
-            .map_err(|e| format!("{}: {e}", planes.display()))?;
+    let mut props = load_props(assets)?;
+    if let Some(text) = optional("planes.toml")? {
+        apply_planes(&mut props, &text)
+            .map_err(|e| format!("{}: {e}", assets.open_key("planes.toml")))?;
     }
-    let mut features = read_island_features(&dir.join("features.toml"))?;
+    let features_key = assets.open_key("features.toml");
+    let mut features = parse_island_features(&assets.required_text(&features_key)?)
+        .map_err(|e| format!("{features_key}: {e}"))?;
     crate::prop_assets::apply_prop_assets(
         &mut props,
         &mut features,
-        &dir.join("prop_assets.toml"),
-        &dir.join("../../assets/packs"),
+        assets,
         &snap,
         palette.as_ref(),
     )?;
-    let shapes_csv = dir.join("shapes.csv");
-    let shapes = if shapes_csv.is_file() {
-        parse_shapes(&read_text(&shapes_csv)?)
-            .map_err(|e| format!("{}: {e}", shapes_csv.display()))?
-    } else {
-        Vec::new()
+    let shapes = match optional("shapes.csv")? {
+        Some(text) => {
+            parse_shapes(&text).map_err(|e| format!("{}: {e}", assets.open_key("shapes.csv")))?
+        }
+        None => Vec::new(),
     };
-    let hills_toml = dir.join("hills.toml");
-    let hills = if hills_toml.is_file() {
-        parse_hills(&read_text(&hills_toml)?)
-            .map_err(|e| format!("{}: {e}", hills_toml.display()))?
-    } else {
-        Vec::new()
+    let hills = match optional("hills.toml")? {
+        Some(text) => {
+            parse_hills(&text).map_err(|e| format!("{}: {e}", assets.open_key("hills.toml")))?
+        }
+        None => Vec::new(),
     };
-    let pack = dir.join("../../assets/packs/kenney/smoke-particles");
-    let cels = if pack.is_dir() {
-        crate::open_model_cels::read_cels(&pack, &snap)?
-    } else {
+    let pack = "kenney/smoke-particles";
+    let cels = if assets
+        .list(&assets.pack_key(&format!("{pack}/")))?
+        .is_empty()
+    {
         HashMap::new()
+    } else {
+        crate::open_model_cels::read_cels(assets, pack, &snap)?
     };
     Ok(OpenModels {
         features,
@@ -740,43 +754,48 @@ fn props_of(file: PropsFile, shapes: &[ShapeRow]) -> Result<Vec<PropOpenModel>, 
 /// Reads the props of the open model folder `dir`: every `props/*.toml` group file in name
 /// order, else the one `props.toml`. Refuses both at once, an id in two files, a group file
 /// whose `group` is not its stem, and a group file's ids out of ascending order.
+#[cfg(test)]
 pub(crate) fn read_props(dir: &Path) -> Result<Vec<PropOpenModel>, String> {
-    let shapes_csv = dir.join("shapes.csv");
-    let shapes = if shapes_csv.is_file() {
-        parse_shapes(&read_text(&shapes_csv)?)
-            .map_err(|e| format!("{}: {e}", shapes_csv.display()))?
-    } else {
-        Vec::new()
+    let (source, open) = crate::assets::dir_source(dir);
+    load_props(&OpenAssets {
+        source: &source,
+        open,
+        packs: "assets/packs/".to_owned(),
+    })
+}
+
+/// The props rule of `read_props` through `assets`: every `props/*.toml` group file in name order,
+/// else the one `props.toml`.
+pub(crate) fn load_props(assets: &OpenAssets<'_>) -> Result<Vec<PropOpenModel>, String> {
+    let shapes_csv = assets.open_key("shapes.csv");
+    let shapes = match assets.text(&shapes_csv)? {
+        Some(text) => parse_shapes(&text).map_err(|e| format!("{shapes_csv}: {e}"))?,
+        None => Vec::new(),
     };
-    let folder = dir.join("props");
-    let single = dir.join("props.toml");
-    if !folder.is_dir() {
-        return parse_props(&read_text(&single)?, &shapes)
-            .map_err(|e| format!("{}: {e}", single.display()));
+    let single = assets.open_key("props.toml");
+    let paths: Vec<String> = assets
+        .list(&assets.open_key("props/"))?
+        .into_iter()
+        .filter(|p| p.rsplit_once('.').is_some_and(|(_, ext)| ext == "toml"))
+        .collect();
+    if paths.is_empty() {
+        return parse_props(&assets.required_text(&single)?, &shapes)
+            .map_err(|e| format!("{single}: {e}"));
     }
-    if single.exists() {
+    if assets.bytes(&single)?.is_some() {
         return Err(format!(
             "{}: both props/ and props.toml; keep one",
-            dir.display()
+            assets.open
         ));
     }
-    let mut paths: Vec<PathBuf> = std::fs::read_dir(&folder)
-        .map_err(|e| format!("{}: {e}", folder.display()))?
-        .filter_map(|entry| entry.ok().map(|e| e.path()))
-        .filter(|p| p.extension().is_some_and(|x| x == "toml"))
-        .collect();
-    paths.sort();
     let mut props = Vec::new();
     let mut home: HashMap<u16, String> = HashMap::new();
     for path in &paths {
-        let name = path
-            .file_name()
-            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-        let stem = path
-            .file_stem()
-            .map_or_else(String::new, |s| s.to_string_lossy().into_owned());
-        let at = |e: String| format!("{}: {e}", path.display());
-        let file: PropsFile = toml::from_str(&read_text(path)?).map_err(|e| at(e.to_string()))?;
+        let name = path.rsplit('/').next().unwrap_or_default().to_owned();
+        let stem = name.strip_suffix(".toml").unwrap_or(&name).to_owned();
+        let at = |e: String| format!("{path}: {e}");
+        let file: PropsFile =
+            toml::from_str(&assets.required_text(path)?).map_err(|e| at(e.to_string()))?;
         if file.group.as_deref() != Some(stem.as_str()) {
             return Err(at(format!(
                 "group must be {stem:?}, found {:?}",

@@ -1,7 +1,7 @@
 //! Fits third-party model packs (`assets/packs/`) to open-model props by `data/open/prop_assets.toml`:
 //! each model becomes a [`OpenModelMesh`] with one palette index per triangle (`[I3]`).
 
-use std::path::Path;
+use crate::assets::OpenAssets;
 
 use serde::Deserialize;
 #[cfg(test)]
@@ -45,22 +45,20 @@ fn letter_file(token: &str) -> String {
 
 /// Each prop id of the open model folder `dir` whose `generator` is `letter:<token>`, with its
 /// token, read from `props/*.toml` or `props.toml`.
-fn letter_tokens(dir: &Path) -> Result<std::collections::HashMap<u16, String>, String> {
-    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(dir.join("props")).map_or_else(
-        |_| Vec::new(),
-        |d| d.filter_map(|e| e.ok().map(|e| e.path())).collect(),
-    );
-    files.push(dir.join("props.toml"));
+fn letter_tokens(
+    assets: &OpenAssets<'_>,
+) -> Result<std::collections::HashMap<u16, String>, String> {
+    let mut files = assets.list(&assets.open_key("props/"))?;
+    files.push(assets.open_key("props.toml"));
     let mut tokens = std::collections::HashMap::new();
     for path in files
         .iter()
-        .filter(|p| p.extension().is_some_and(|e| e == "toml"))
+        .filter(|p| p.rsplit_once('.').is_some_and(|(_, ext)| ext == "toml"))
     {
-        let Ok(text) = std::fs::read_to_string(path) else {
+        let Some(text) = assets.text(path)? else {
             continue;
         };
-        let value: toml::Table =
-            toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        let value: toml::Table = toml::from_str(&text).map_err(|e| format!("{path}: {e}"))?;
         let rows = value.get("prop").and_then(toml::Value::as_array);
         for row in rows.into_iter().flatten() {
             let id = row.get("id").and_then(toml::Value::as_integer);
@@ -178,36 +176,35 @@ fn pick_dress_row<'a>(file: &'a AssetsFile, p: &PropOpenModel) -> Option<&'a Ass
 pub(crate) fn apply_prop_assets(
     props: &mut [PropOpenModel],
     features: &mut IslandFeatures,
-    mapping: &Path,
-    packs: &Path,
+    assets: &OpenAssets<'_>,
     snap: &[(u8, u8, u8); 256],
     island: Option<&IslandPalette>,
 ) -> Result<(), String> {
-    let Ok(text) = std::fs::read_to_string(mapping) else {
+    let mapping = assets.open_key("prop_assets.toml");
+    let Some(text) = assets.text(&mapping)? else {
         return Ok(());
     };
-    let file: AssetsFile =
-        toml::from_str(&text).map_err(|e| format!("{}: {e}", mapping.display()))?;
-    check_rows(&file).map_err(|e| format!("{}: {e}", mapping.display()))?;
+    let file: AssetsFile = toml::from_str(&text).map_err(|e| format!("{mapping}: {e}"))?;
+    check_rows(&file).map_err(|e| format!("{mapping}: {e}"))?;
     let mut cache: std::collections::HashMap<MeshKey, OpenModelMesh> =
         std::collections::HashMap::new();
-    let letters = match (&file.letters, mapping.parent()) {
-        (Some(row), Some(dir)) => Some((row, letter_tokens(dir)?)),
-        _ => None,
+    let letters = match &file.letters {
+        Some(row) => Some((row, letter_tokens(assets)?)),
+        None => None,
     };
     for p in props.iter_mut() {
         if let Some((row, tokens)) = &letters
             && let Some(token) = tokens.get(&p.id)
             && p.mesh.is_some()
         {
-            let path = packs.join(&row.dir).join(letter_file(token));
-            if path.is_file() {
+            let path = assets.pack_key(&format!("{}/{}", row.dir, letter_file(token)));
+            if assets.bytes(&path)?.is_some() {
                 let yaw = p.mesh.as_ref().map_or(0, |m| m.yaw_quarters);
-                let key = (path.display().to_string(), yaw, None, None);
+                let key = (path.clone(), yaw, None, None);
                 let mesh = if let Some(m) = cache.get(&key) {
                     m.clone()
                 } else {
-                    let mut m = load_glb(&path, snap, island, None, None)?;
+                    let mut m = load_glb(assets, &path, snap, island, None, None)?;
                     m.yaw_quarters = yaw;
                     cache.insert(key, m.clone());
                     m
@@ -224,9 +221,10 @@ pub(crate) fn apply_prop_assets(
             if let Some(m) = cache.get(&key) {
                 return Ok(Some(m.clone()));
             }
-            let texture = row.texture.as_ref().map(|t| packs.join(t));
+            let texture = row.texture.as_ref().map(|t| assets.pack_key(t));
             let mut m = load_glb(
-                &packs.join(model),
+                assets,
+                &assets.pack_key(model),
                 snap,
                 island,
                 row.tint,
@@ -246,8 +244,7 @@ pub(crate) fn apply_prop_assets(
             if p.mesh.is_none() {
                 return Err(format!(
                     "{}: prop {:#06X} has a dress row but no mesh for it to stand on",
-                    mapping.display(),
-                    p.id
+                    mapping, p.id
                 ));
             }
             p.dressing = load(row)?;
@@ -258,14 +255,23 @@ pub(crate) fn apply_prop_assets(
         let slot = features
             .districts
             .get_mut(row.grid)
-            .ok_or_else(|| format!("{}: no grid {}", mapping.display(), row.grid))?;
-        let textures: Vec<Option<std::path::PathBuf>> = std::iter::once(None)
-            .chain(row.textures.iter().map(|t| Some(packs.join(t))))
+            .ok_or_else(|| format!("{mapping}: no grid {}", row.grid))?;
+        let textures: Vec<Option<String>> = std::iter::once(None)
+            .chain(row.textures.iter().map(|t| Some(assets.pack_key(t))))
             .collect();
         let models = textures
             .iter()
             .flat_map(|t| row.models.iter().map(move |m| (m, t)))
-            .map(|(m, t)| load_glb(&packs.join(m), snap, island, row.tint, t.as_deref()))
+            .map(|(m, t)| {
+                load_glb(
+                    assets,
+                    &assets.pack_key(m),
+                    snap,
+                    island,
+                    row.tint,
+                    t.as_deref(),
+                )
+            })
             .collect::<Result<_, _>>()?;
         *slot = Some(District {
             models,
@@ -278,8 +284,9 @@ pub(crate) fn apply_prop_assets(
         .roads
         .as_ref()
         .map(|r| {
-            let load =
-                |m: &String| load_glb(&packs.join(m), snap, island, None, None).map(pave_kerbs);
+            let load = |m: &String| {
+                load_glb(assets, &assets.pack_key(m), snap, island, None, None).map(pave_kerbs)
+            };
             Ok::<_, String>(RoadKit {
                 straight: load(&r.straight)?,
                 bend: load(&r.bend)?,
@@ -478,18 +485,19 @@ fn sample_painted_face(image: &gltf::image::Data, uv: [[f32; 2]; 3]) -> Option<[
 /// `tint` multiplies the base colour first, so white texels take the tint and dark ones stay dark.
 /// `texture`, when given, replaces every textured material's base-colour image.
 fn load_glb(
-    path: &Path,
+    assets: &OpenAssets<'_>,
+    path: &str,
     snap: &[(u8, u8, u8); 256],
     island: Option<&IslandPalette>,
     tint: Option<[u8; 3]>,
-    texture: Option<&Path>,
+    texture: Option<&str>,
 ) -> Result<OpenModelMesh, String> {
-    let (doc, buffers, images) =
-        gltf::import(path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let (doc, buffers, images) = crate::glb_import::import(assets, path)?;
     let swap = texture
         .map(|t| {
-            let rgba = image::open(t)
-                .map_err(|e| format!("{}: {e}", t.display()))?
+            let bytes = assets.bytes(t)?.ok_or_else(|| format!("{t}: not found"))?;
+            let rgba = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
+                .map_err(|e| format!("{t}: {e}"))?
                 .into_rgba8();
             Ok::<_, String>(gltf::image::Data {
                 width: rgba.width(),
@@ -503,7 +511,7 @@ fn load_glb(
     let scene = doc
         .default_scene()
         .or_else(|| doc.scenes().next())
-        .ok_or_else(|| format!("{}: no scene", path.display()))?;
+        .ok_or_else(|| format!("{path}: no scene"))?;
     let mut stack: Vec<(gltf::Node<'_>, glam::Mat4)> =
         scene.nodes().map(|n| (n, glam::Mat4::IDENTITY)).collect();
     while let Some((node, parent)) = stack.pop() {
@@ -512,7 +520,7 @@ fn load_glb(
         stack.extend(node.children().map(|c| (c, world)));
         let Some(m) = node.mesh() else { continue };
         for prim in m.primitives() {
-            let reader = prim.reader(|b| buffers.get(b.index()).map(|d| &d.0[..]));
+            let reader = prim.reader(|b| buffers.get(b.index()).map(Vec::as_slice));
             let Some(positions) = reader.read_positions() else {
                 continue;
             };
@@ -633,6 +641,34 @@ fn to_u8(v: f32) -> u8 {
 
 #[cfg(test)]
 mod tests {
+    /// [`load_glb`] of the file at `path`, with `texture`'s image when given.
+    fn load_glb_path(
+        path: &std::path::Path,
+        snap: &[(u8, u8, u8); 256],
+        island: Option<&IslandPalette>,
+        tint: Option<[u8; 3]>,
+        texture: Option<&std::path::Path>,
+    ) -> Result<OpenModelMesh, String> {
+        let source = crate::assets::DirSource::new("/");
+        let assets = OpenAssets {
+            source: &source,
+            open: String::new(),
+            packs: String::new(),
+        };
+        let key = |p: &std::path::Path| {
+            let p = std::path::absolute(p).expect("absolute");
+            p.to_string_lossy().trim_start_matches('/').to_owned()
+        };
+        load_glb(
+            &assets,
+            &key(path),
+            snap,
+            island,
+            tint,
+            texture.map(key).as_deref(),
+        )
+    }
+
     use super::*;
 
     #[test]
@@ -702,7 +738,7 @@ mod tests {
         // Edges `+x`, `+z`, `-x`, `-z`: a corner touches the middle of an edge only where the
         // asphalt reaches it.
         let opens = |model: &str| -> [bool; 4] {
-            let mesh = load_glb(&packs.join(model), &MODE_13H_PALETTE, None, None, None)
+            let mesh = load_glb_path(&packs.join(model), &MODE_13H_PALETTE, None, None, None)
                 .expect("road piece loads");
             let corners: Vec<[f32; 3]> = mesh.triangles.iter().flat_map(|(t, _)| *t).collect();
             [(0, 0.5), (2, 0.5), (0, -0.5), (2, -0.5)].map(|(axis, side): (usize, f32)| {
@@ -737,7 +773,7 @@ mod tests {
     #[test]
     fn paved_road_pieces_have_no_kerb_above_the_asphalt() {
         let root = crate::test_support::workspace_root();
-        let mesh = load_glb(
+        let mesh = load_glb_path(
             &root.join("assets/packs/kenney/City Kit - Roads/Models/GLB format/road-straight.glb"),
             &MODE_13H_PALETTE,
             None,
@@ -800,7 +836,7 @@ mod tests {
             .chain(districts)
             .chain(roads)
         {
-            let mesh = load_glb(
+            let mesh = load_glb_path(
                 &root.join("assets/packs").join(model),
                 &MODE_13H_PALETTE,
                 None,
@@ -820,7 +856,7 @@ mod tests {
     #[test]
     fn corner_colours_keep_the_texture_unsnapped_and_normals_are_unit() {
         let root = crate::test_support::workspace_root();
-        let mesh = load_glb(
+        let mesh = load_glb_path(
             &root
                 .join("assets/packs/kenney/City Kit - Commercial/Models/GLB format/building-a.glb"),
             &MODE_13H_PALETTE,
@@ -874,7 +910,7 @@ mod tests {
             let token = name.strip_prefix("letter:").expect("letter: prefix");
             let path = dir.join(letter_file(token));
             total += std::fs::metadata(&path).expect("glyph file").len();
-            let mesh = load_glb(&path, &snap, Some(&palette), None, None).expect(token);
+            let mesh = load_glb_path(&path, &snap, Some(&palette), None, None).expect(token);
             let (lo, hi) = mesh.triangles.iter().flat_map(|(t, _)| t).fold(
                 ([f32::MAX; 3], [f32::MIN; 3]),
                 |(lo, hi), c| {
@@ -944,11 +980,34 @@ mod tests {
                 crate::island_features::read_island_features(&root.join("data/open/features.toml"))
                     .expect("features");
             let mut props = [block()];
+            let glyph = format!(
+                "assets/packs/quantico-letters/Models/{}",
+                letter_file("excl")
+            );
+            let source: stunt_scene::MemSource = [
+                (
+                    "open/props/actors-letters.toml".to_owned(),
+                    std::fs::read(dir.join("props/actors-letters.toml")).expect("props"),
+                ),
+                (
+                    "open/prop_assets.toml".to_owned(),
+                    std::fs::read(dir.join("prop_assets.toml")).expect("mapping"),
+                ),
+                (
+                    glyph.clone(),
+                    std::fs::read(root.join(&glyph)).expect("glyph"),
+                ),
+            ]
+            .into_iter()
+            .collect();
             apply_prop_assets(
                 &mut props,
                 &mut features,
-                &dir.join("prop_assets.toml"),
-                &root.join("assets/packs"),
+                &OpenAssets {
+                    source: &source,
+                    open: "open/".to_owned(),
+                    packs: "assets/packs/".to_owned(),
+                },
                 &MODE_13H_PALETTE,
                 None,
             )
@@ -1095,7 +1154,7 @@ mod tests {
                 .as_ref()
                 .map(|t| root.join("assets/packs").join(t));
             for model in &row.models {
-                let mesh = load_glb(
+                let mesh = load_glb_path(
                     &root.join("assets/packs").join(model),
                     &MODE_13H_PALETTE,
                     None,
@@ -1131,8 +1190,8 @@ mod tests {
         let root = crate::test_support::workspace_root();
         let kit = root.join("assets/packs/kenney/City Kit - Suburban/Models");
         let path = kit.join("GLB format/building-type-a.glb");
-        let plain = load_glb(&path, &MODE_13H_PALETTE, None, None, None).expect("model loads");
-        let swapped = load_glb(
+        let plain = load_glb_path(&path, &MODE_13H_PALETTE, None, None, None).expect("model loads");
+        let swapped = load_glb_path(
             &path,
             &MODE_13H_PALETTE,
             None,
@@ -1149,8 +1208,8 @@ mod tests {
         let root = crate::test_support::workspace_root();
         let path =
             root.join("assets/packs/kenney/City Kit - Commercial/Models/GLB format/building-a.glb");
-        let plain = load_glb(&path, &MODE_13H_PALETTE, None, None, None).expect("model loads");
-        let grey = load_glb(&path, &MODE_13H_PALETTE, None, Some([128, 128, 128]), None)
+        let plain = load_glb_path(&path, &MODE_13H_PALETTE, None, None, None).expect("model loads");
+        let grey = load_glb_path(&path, &MODE_13H_PALETTE, None, Some([128, 128, 128]), None)
             .expect("model loads");
         let pairs: Vec<_> = plain
             .corner_colours
