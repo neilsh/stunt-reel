@@ -1,6 +1,7 @@
 //! Clean-room procedural open-model meshes by generator name (issue #1863), authored in a unit box; no game geometry.
 
 mod animal;
+mod dock;
 mod infrastructure;
 mod landmark;
 mod letters;
@@ -199,6 +200,12 @@ pub const GENERATORS: &[&str] = &[
     "flag:hoist:red-green-black",
     "flag:hoist:white-red",
     "flag:plain:red",
+    "dock:basin",
+    "dock:pier",
+    "dock:harbour",
+    "dock:harbour:blocks",
+    "dock:basin:flat",
+    "dock:pier:flat",
 ];
 
 /// Gores around the balloon's envelope.
@@ -467,6 +474,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| landmark::mesh(name))
             .or_else(|| animal::mesh(name))
             .or_else(|| signs::mesh(name))
+            .or_else(|| dock::mesh(name))
             .or_else(|| super::open_model_vehicle::vehicle_mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
@@ -1437,7 +1445,7 @@ mod tests {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             let least = match name {
                 "blank" => 0,
-                _ if nature::FLAT.contains(&name) => 1,
+                _ if nature::FLAT.contains(&name) || dock::FLAT.contains(&name) => 1,
                 _ => 12,
             };
             assert!(
@@ -1619,11 +1627,9 @@ mod tests {
         use std::collections::BTreeMap;
 
         // Ground pieces are one-sided quads on the ground, not closed; so is the palm strip's.
-        for &name in GENERATORS
-            .iter()
-            .chain(LETTER_NAMES)
-            .filter(|name| !nature::FLAT.contains(name) && **name != "strip:palms")
-        {
+        for &name in GENERATORS.iter().chain(LETTER_NAMES).filter(|name| {
+            !nature::FLAT.contains(name) && !dock::FLAT.contains(name) && **name != "strip:palms"
+        }) {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             let mut edges = BTreeMap::new();
             for (corners, _) in &mesh.triangles {
