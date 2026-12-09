@@ -6,8 +6,8 @@
 //! a flash, a fireball that grows to the cel's edge and dies down, then black smoke that shrinks away,
 //! following how much of each game frame is opaque.
 
+use crate::assets::OpenAssets;
 use std::collections::HashMap;
-use std::path::Path;
 
 use image::imageops::FilterType;
 use stunt_core::scene::SMOKE_CELS;
@@ -55,7 +55,8 @@ const LUMA_SPAN: (f32, f32) = (0.25, 0.7);
 /// # Errors
 /// Names the file when a pack image is missing or does not decode.
 pub(crate) fn read_cels(
-    dir: &Path,
+    assets: &OpenAssets<'_>,
+    dir: &str,
     snap: &[(u8, u8, u8); 256],
 ) -> Result<HashMap<u16, SpriteImage>, String> {
     let explosion = EXPLOSION_CELS.iter().zip(EXPLOSION_FRAMES);
@@ -63,9 +64,12 @@ pub(crate) fn read_cels(
     explosion
         .chain(smoke)
         .map(|(&id, (file, fill))| {
-            let path = dir.join(file);
-            let rgba = image::open(&path)
-                .map_err(|e| format!("{}: {e}", path.display()))?
+            let path = assets.pack_key(&format!("{dir}/{file}"));
+            let bytes = assets
+                .bytes(&path)?
+                .ok_or_else(|| format!("{path}: not found"))?;
+            let rgba = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
+                .map_err(|e| format!("{path}: {e}"))?
                 .to_rgba8();
             let tint = file.starts_with("flash") || file.starts_with("explosion");
             Ok((id, cel(&rgba, fill, tint, snap)))
@@ -150,13 +154,22 @@ fn cel(rgba: &image::RgbaImage, fill: f32, tint: bool, snap: &[(u8, u8, u8); 256
 mod tests {
     use super::*;
 
+    fn read_pack_cels(snap: &[(u8, u8, u8); 256]) -> Result<HashMap<u16, SpriteImage>, String> {
+        let source = crate::assets::repo_source();
+        read_cels(
+            &crate::assets::repo_assets(&source),
+            "kenney/smoke-particles",
+            snap,
+        )
+    }
+
     fn pack() -> std::path::PathBuf {
         crate::test_support::workspace_root().join("assets/packs/kenney/smoke-particles")
     }
 
     #[test]
     fn every_explosion_and_smoke_cel_is_read() {
-        let cels = read_cels(&pack(), &stunt_core::contracts::MODE_13H_PALETTE).unwrap();
+        let cels = read_pack_cels(&stunt_core::contracts::MODE_13H_PALETTE).unwrap();
         assert_eq!(cels.len(), 16);
         for id in EXPLOSION_CELS.iter().chain(&SMOKE_CELS) {
             let cel = &cels[id];
@@ -167,7 +180,7 @@ mod tests {
 
     #[test]
     fn the_fireball_grows_then_shrinks() {
-        let cels = read_cels(&pack(), &stunt_core::contracts::MODE_13H_PALETTE).unwrap();
+        let cels = read_pack_cels(&stunt_core::contracts::MODE_13H_PALETTE).unwrap();
         let opaque = |id: u16| cels[&id].pixels.iter().filter(|&&p| p != 0).count();
         assert!(opaque(0x1F01) < opaque(0x1F08));
         assert!(opaque(0x1F0C) < opaque(0x1F08));
@@ -176,7 +189,8 @@ mod tests {
     #[test]
     fn a_missing_pack_names_the_file() {
         let err = read_cels(
-            Path::new("/nonexistent"),
+            &crate::assets::repo_assets(&crate::assets::DirSource::new("/nonexistent")),
+            "kenney/smoke-particles",
             &stunt_core::contracts::MODE_13H_PALETTE,
         )
         .unwrap_err();
@@ -191,8 +205,8 @@ mod tests {
             .take(200)
             .skip(1)
             .for_each(|e| *e = (255, 0, 255));
-        let a = read_cels(&pack(), &game).unwrap();
-        let b = read_cels(&pack(), &dark).unwrap();
+        let a = read_pack_cels(&game).unwrap();
+        let b = read_pack_cels(&dark).unwrap();
         assert!(SMOKE_CELS.iter().any(|id| a[id].pixels != b[id].pixels));
     }
 
@@ -205,7 +219,7 @@ mod tests {
     #[test]
     fn the_fireball_is_yellow_white_not_red() {
         let palette = stunt_core::contracts::MODE_13H_PALETTE;
-        let cels = read_cels(&pack(), &palette).unwrap();
+        let cels = read_pack_cels(&palette).unwrap();
         let mut sums = [0u32; 3];
         let mut count = 0u32;
         for &pixel in &cels[&0x1F08].pixels {
@@ -229,7 +243,7 @@ mod tests {
     #[test]
     fn smoke_cels_are_untinted() {
         let palette = stunt_core::contracts::MODE_13H_PALETTE;
-        let cels = read_cels(&pack(), &palette).unwrap();
+        let cels = read_pack_cels(&palette).unwrap();
         let explosion = EXPLOSION_CELS.iter().copied().zip(EXPLOSION_FRAMES);
         let smoke = SMOKE_CELS
             .iter()

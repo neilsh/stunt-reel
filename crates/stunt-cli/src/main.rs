@@ -24,10 +24,12 @@
 //! - `[I6]` 4:3 physical aspect ratio: the Mode 13h look letterboxes to 4:3; the viewer looks
 //!   widen a wider page's view (Hor+).
 
+mod assets;
 mod config;
 mod export;
 mod film_shapes;
 mod film_slots;
+mod glb_import;
 mod headless;
 mod island_features;
 mod link;
