@@ -119,11 +119,12 @@ pub const CREDITS_WIDTH: usize = 320;
 /// The credits raster's height: the 200-row page, which the 4:3 frame shows whole (`[I6]`).
 pub const CREDITS_HEIGHT: usize = 200;
 
-/// `lines` as 320x200 RGBA rows, drawn as `PLAYONE.EXE` draws its credits.
+/// `lines` as 320x200 RGBA rows, in `PLAYONE.EXE`'s glyphs, ink and shadow.
 ///
-/// Centred over the whole page as the native renderer's pages draw them, ink 255 over a
-/// colour 0 shadow in the colours of the palette `island` recolours; every other pixel is
-/// transparent.
+/// Ink 255 over a colour 0 shadow, in the colours of the palette `island` recolours; every
+/// other pixel is transparent. The text is centred over all 200 rows, as a render without
+/// `--viewport-rows` centres it, not in `PLAYONE`'s 185-row view
+/// (`research/formats/auxiliary/pfont.md` section 4).
 #[must_use]
 pub fn credits_rgba(font: &PFont, island: Option<&IslandPalette>, lines: &CreditLines) -> Vec<u8> {
     let palette = island.map_or(MODE_13H_PALETTE, |island| island.apply(&MODE_13H_PALETTE));
