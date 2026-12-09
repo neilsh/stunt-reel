@@ -1,0 +1,158 @@
+// The film player page: fetches and checks the kit zip, opens the WebGPU player on the canvas,
+// and wires the controls and drag-and-drop to it.
+import init, { Player } from "../wasm/player/stunt_player_wasm.js";
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const canvas = $<HTMLCanvasElement>("view");
+const stage = $<HTMLDivElement>("stage");
+const status = $<HTMLDivElement>("status");
+const filmSelect = $<HTMLSelectElement>("film");
+const lookSelect = $<HTMLSelectElement>("look");
+const speedSelect = $<HTMLSelectElement>("speed");
+const playButton = $<HTMLButtonElement>("play");
+const seek = $<HTMLInputElement>("seek");
+const time = $<HTMLSpanElement>("time");
+
+function say(text: string, error = false) {
+  status.textContent = text;
+  status.classList.toggle("error", error);
+}
+
+const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+
+async function fetchKit(): Promise<Uint8Array> {
+  const { kitUrl, kitSha256 } = document.body.dataset;
+  const response = await fetch(kitUrl!);
+  if (!response.ok) throw new Error(`could not download the demo kit (${response.status} ${kitUrl})`);
+  const bytes = await response.arrayBuffer();
+  const sum = hex(await crypto.subtle.digest("SHA-256", bytes));
+  if (sum !== kitSha256) throw new Error(`the demo kit's checksum is ${sum}, not the pinned ${kitSha256}`);
+  return new Uint8Array(bytes);
+}
+
+/** The adapter must offer clip-distances, which the classic look's shaders enable. */
+async function webgpuProblem(): Promise<string | null> {
+  if (!("gpu" in navigator)) return "This browser has no WebGPU. Try desktop Chrome.";
+  const adapter = await (navigator as any).gpu.requestAdapter({ powerPreference: "high-performance" });
+  if (!adapter) return "WebGPU is present but offered no adapter: it may be turned off, or this GPU is not supported.";
+  if (!adapter.features.has("clip-distances")) return "This browser's WebGPU lacks the clip-distances feature the player needs. Try desktop Chrome.";
+  return null;
+}
+
+let player: Player;
+let dropped: { name: string; flm: Uint8Array; all: Uint8Array } | null = null;
+let paused = false;
+let seeking = false; // the seek bar is held, so playback must not move it
+
+/** Fits the canvas's drawing size to its displayed size, in device pixels. */
+function fitCanvas() {
+  const scale = window.devicePixelRatio || 1;
+  const width = Math.max(1, Math.round(canvas.clientWidth * scale));
+  const height = Math.max(1, Math.round(canvas.clientHeight * scale));
+  if (canvas.width !== width || canvas.height !== height) {
+    canvas.width = width;
+    canvas.height = height;
+    player?.resize(width, height);
+  }
+}
+
+function load() {
+  const look = lookSelect.value;
+  const film = filmSelect.value;
+  const started = performance.now();
+  try {
+    if (film.startsWith("kit:")) {
+      player.load_kit_film(film.slice(4), look);
+    } else if (dropped) {
+      player.load_film(dropped.flm, dropped.all, look);
+    }
+  } catch (error) {
+    say(`Could not load the film: ${error}`, true);
+    return;
+  }
+  seek.max = String(player.total_ticks());
+  player.set_paused(paused);
+  player.set_speed(Number(speedSelect.value));
+  say(`${filmSelect.selectedOptions[0].text}: ${(player.total_ticks() / Player.ticks_per_second()).toFixed(1)} s, loaded in ${Math.round(performance.now() - started)} ms.`);
+}
+
+function changeLook() {
+  const started = performance.now();
+  try {
+    player.set_look(lookSelect.value);
+  } catch (error) {
+    say(`Could not switch the look: ${error}`, true);
+    return;
+  }
+  say(`${lookSelect.selectedOptions[0].text} look in ${Math.round(performance.now() - started)} ms; the first frames may stutter while the browser compiles its shaders.`);
+}
+
+async function drop(files: FileList) {
+  const byExt = (ext: string) => [...files].find((f) => f.name.toUpperCase().endsWith(ext));
+  const flm = byExt(".FLM");
+  const all = byExt(".ALL");
+  if (!flm || !all) {
+    say("Drop a film's .FLM and its .ALL together.", true);
+    return;
+  }
+  dropped = { name: flm.name, flm: new Uint8Array(await flm.arrayBuffer()), all: new Uint8Array(await all.arrayBuffer()) };
+  let option = filmSelect.querySelector<HTMLOptionElement>('option[value="dropped"]');
+  if (!option) {
+    option = new Option("", "dropped");
+    filmSelect.add(option);
+  }
+  option.text = `${flm.name} (yours)`;
+  filmSelect.value = "dropped";
+  load();
+}
+
+let last = performance.now();
+function tick(now: number) {
+  fitCanvas();
+  player.frame(Math.min(0.25, (now - last) / 1000));
+  last = now;
+  const t = player.tick();
+  if (!seeking) seek.value = String(Math.round(t));
+  time.textContent = `${(t / Player.ticks_per_second()).toFixed(1)} s`;
+  requestAnimationFrame(tick);
+}
+
+async function main() {
+  const problem = await webgpuProblem();
+  if (problem) {
+    say(problem, true);
+    return;
+  }
+  say("Downloading the player and the demo kit…");
+  const [, kit] = await Promise.all([init(), fetchKit()]);
+  fitCanvas();
+  player = await Player.open(canvas, kit);
+  player.resize(canvas.width, canvas.height);
+  load();
+
+  for (const control of [filmSelect, lookSelect, speedSelect, playButton, seek]) control.disabled = false;
+  filmSelect.addEventListener("change", load);
+  lookSelect.addEventListener("change", changeLook);
+  speedSelect.addEventListener("change", () => player.set_speed(Number(speedSelect.value)));
+  playButton.addEventListener("click", () => {
+    paused = !paused;
+    player.set_paused(paused);
+    playButton.textContent = paused ? "Play" : "Pause";
+  });
+  for (const held of ["pointerdown", "keydown"]) seek.addEventListener(held, () => (seeking = true));
+  for (const done of ["pointerup", "pointercancel", "keyup", "change"]) seek.addEventListener(done, () => (seeking = false));
+  seek.addEventListener("input", () => player.seek(Number(seek.value)));
+  stage.addEventListener("dragover", (event) => {
+    event.preventDefault();
+    stage.classList.add("dragging");
+  });
+  stage.addEventListener("dragleave", () => stage.classList.remove("dragging"));
+  stage.addEventListener("drop", (event) => {
+    event.preventDefault();
+    stage.classList.remove("dragging");
+    if (event.dataTransfer) drop(event.dataTransfer.files);
+  });
+  requestAnimationFrame(tick);
+}
+
+main().catch((error) => say(`The player could not start: ${error}`, true));

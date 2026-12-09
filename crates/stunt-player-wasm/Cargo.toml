@@ -1,0 +1,30 @@
+[package]
+name = "stunt-player-wasm"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# The research site's film player (#2136): plays a kit film, or a dropped .FLM and .ALL, on a
+# canvas with WebGPU. `mise run wasm-player` builds it into site/src/wasm/player.
+
+[lints]
+workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+stunt-core = { path = "../stunt-core" }
+stunt-render = { path = "../stunt-render" }
+stunt-scene = { path = "../stunt-scene" }
+thiserror.workspace = true
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { version = "31.0", features = ["fragile-send-sync-non-atomic-wasm"] }
+wasm-bindgen.workspace = true
+wasm-bindgen-futures = "0.4"
+web-sys = { version = "0.3", features = ["HtmlCanvasElement", "console"] }

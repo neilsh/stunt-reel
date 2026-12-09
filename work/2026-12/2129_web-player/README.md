@@ -14,4 +14,6 @@ Plan: [`plan.md`](plan.md).
 The owner approved the plan and all 13 recommendations on 2026-12-09.
 Phase 0, the spike (#2134), is done: [`journal.md`](journal.md) has its measurements and a go, and [`spike.patch`](spike.patch) its code.
 The owner's Safari, Firefox and GPU frame-rate results are still to come.
-Phase 1 (#2135) is next; each phase gets its own issue linked from #2129.
+Phase 1 (#2135) is under way; each phase gets its own issue linked from #2129.
+A first cut of phase 2 (#2136) is on the research site at `player/` (`crates/stunt-player-wasm`, `site/src/pages/player.astro`): the kit films with their own `.ALL`, a dropped `.FLM` and `.ALL`, the three looks, play, pause, seek and speed.
+Still to come for #2136: open models (after #2135 moves their loading into `stunt-scene`), the kit films' open-model toggle (D12), the open-asset zip, the licences and credits page, and the clip-distances shader variant if Firefox or Safari need it.

@@ -201,15 +201,24 @@ run = [
 ]
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.wasm-player]
+description = "[site] Build the film player's WebAssembly (crates/stunt-player-wasm) into site/src/wasm/player; mise run site runs it first. Needs wasm-bindgen 0.2.129 on PATH, as wasm-plane does"
+depends = ["ensure"]
+run = [
+  "cargo build --locked --release -p stunt-player-wasm --target wasm32-unknown-unknown",
+  "wasm-bindgen --target web --out-dir site/src/wasm/player {{config_root}}/target/wasm32-unknown-unknown/release/stunt_player_wasm.wasm",
+]
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.site]
-description = "[site] Build the research site into site/dist: mise run site-prep and wasm-plane, then Starlight, failing on a broken link or anchor; the Pages workflow deploys this build"
-depends = ["site-prep", "wasm-plane"]
+description = "[site] Build the research site into site/dist: mise run site-prep, wasm-plane and wasm-player, then Starlight, failing on a broken link or anchor; the Pages workflow deploys this build"
+depends = ["site-prep", "wasm-plane", "wasm-player"]
 dir = "{{config_root}}/site"
 run = ["bun install --frozen-lockfile", "bun run build"]
 
 [tasks.site-serve]
-description = "[site] Preview the research site at http://localhost:4321/stunt-reel/, after mise run site-prep and wasm-plane"
-depends = ["site-prep", "wasm-plane"]
+description = "[site] Preview the research site at http://localhost:4321/stunt-reel/, after mise run site-prep, wasm-plane and wasm-player"
+depends = ["site-prep", "wasm-plane", "wasm-player"]
 dir = "{{config_root}}/site"
 run = ["bun install --frozen-lockfile", "bun run dev"]
 
@@ -745,8 +754,8 @@ env = { CARGO_HOME = "{{vars.cargo_home}}", CARGO_TARGET_DIR = "{{config_root}}/
 
 [tasks.check-wasm]
 depends = ["ensure"]
-description = "[gate] Check the web crates (stunt-plane-wasm, stunt-render, stunt-scene) build for wasm32, in a target directory of its own"
-run = "cargo check --locked -p stunt-plane-wasm -p stunt-render -p stunt-scene --target wasm32-unknown-unknown"
+description = "[gate] Check the web crates (stunt-plane-wasm, stunt-player-wasm, stunt-render, stunt-scene) build for wasm32, in a target directory of its own"
+run = "cargo check --locked -p stunt-plane-wasm -p stunt-player-wasm -p stunt-render -p stunt-scene --target wasm32-unknown-unknown"
 env = { CARGO_HOME = "{{vars.cargo_home}}", CARGO_TARGET_DIR = "{{config_root}}/target/wasm", CARGO_INCREMENTAL = "0" }
 
 [tasks.cov-py]
