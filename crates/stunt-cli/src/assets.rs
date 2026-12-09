@@ -62,11 +62,20 @@ impl AssetSource for DirSource {
         let Some(dir) = dir.filter(|d| d.is_dir()) else {
             return Ok(Vec::new());
         };
+        // The folder as the disk spells it, which a key in another case may not.
+        let spelt = dir.strip_prefix(&self.root).map_or_else(
+            |_| prefix.to_owned(),
+            |rel| {
+                rel.components()
+                    .map(|c| format!("{}/", c.as_os_str().to_string_lossy()))
+                    .collect()
+            },
+        );
         let mut keys = Vec::new();
         for entry in std::fs::read_dir(&dir).map_err(error)? {
             let entry = entry.map_err(error)?;
             if entry.path().is_file() {
-                keys.push(format!("{prefix}{}", entry.file_name().to_string_lossy()));
+                keys.push(format!("{spelt}{}", entry.file_name().to_string_lossy()));
             }
         }
         keys.sort_unstable();
@@ -282,6 +291,11 @@ mod tests {
         let listed = source.list("data/").unwrap();
         assert!(listed.iter().all(|k| !k.ends_with("/open")), "{listed:?}");
         assert!(source.list("no-such/").unwrap().is_empty());
+        let listed = source.list("DATA/OPEN/").unwrap();
+        assert!(
+            listed.contains(&"data/open/features.toml".to_owned()),
+            "{listed:?}"
+        );
     }
 
     #[test]
@@ -291,5 +305,48 @@ mod tests {
         assert_eq!(open, "data/open/");
         assert!(source.read("assets/packs").unwrap().is_none());
         assert!(!source.list("data/open/").unwrap().is_empty());
+    }
+
+    fn memory(files: &[(&str, &[u8])]) -> stunt_scene::MemSource {
+        files
+            .iter()
+            .map(|(k, b)| ((*k).to_owned(), b.to_vec()))
+            .collect()
+    }
+
+    #[test]
+    fn props_beside_props_toml_are_refused_even_without_group_files() {
+        let source = memory(&[("o/props/readme.txt", b"x"), ("o/props.toml", b"")]);
+        let assets = OpenAssets {
+            source: &source,
+            open: "o/".to_owned(),
+            packs: "p/".to_owned(),
+        };
+        let err = crate::island_features::load_props(&assets).unwrap_err();
+        assert!(err.contains("both props/ and props.toml"), "{err}");
+    }
+
+    #[test]
+    fn an_unreadable_mapping_or_props_table_is_skipped_as_before() {
+        let features = crate::island_features::read_island_features(
+            &crate::test_support::workspace_root().join("data/open/features.toml"),
+        )
+        .expect("features");
+        for mapping in [&[0xFF, 0xFE][..], b"[letters]\ndir = \"x\"\n"] {
+            let source = memory(&[("o/prop_assets.toml", mapping), ("o/props/a.toml", &[0xFF])]);
+            let assets = OpenAssets {
+                source: &source,
+                open: "o/".to_owned(),
+                packs: "p/".to_owned(),
+            };
+            crate::prop_assets::apply_prop_assets(
+                &mut [],
+                &mut features.clone(),
+                &assets,
+                &stunt_core::contracts::MODE_13H_PALETTE,
+                None,
+            )
+            .expect("a table that is not text is skipped");
+        }
     }
 }
