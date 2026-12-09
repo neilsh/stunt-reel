@@ -451,9 +451,39 @@ solid = true
 generator = "hedge"
 
 [[prop]]
+id = 0x0669
+solid = true
+generator = "town_block:sparse:0"
+
+[[prop]]
+id = 0x066A
+solid = true
+generator = "town_block:sparse:1"
+
+[[prop]]
+id = 0x066B
+solid = true
+generator = "town_block:sparse:2:z"
+
+[[prop]]
+id = 0x066C
+solid = true
+generator = "town_block:sparse:3"
+
+[[prop]]
+id = 0x066D
+solid = true
+generator = "town_block:sparse:4:z"
+
+[[prop]]
+id = 0x066E
+solid = true
+generator = "town_block:sparse:5:z"
+
+[[prop]]
 id = 0x066F
 solid = true
-generator = "town_block:3"
+generator = "town_block:sparse:6:z"
 
 [[prop]]
 id = 0x0671
@@ -476,9 +506,24 @@ solid = true
 generator = "lot:house"
 
 [[prop]]
+id = 0x067E
+solid = true
+generator = "lot:small:gable:t"
+
+[[prop]]
 id = 0x0680
 solid = true
 generator = "lot:house"
+
+[[prop]]
+id = 0x0682
+solid = true
+generator = "lot:small:pair:t"
+
+[[prop]]
+id = 0x0684
+solid = true
+generator = "lot:small:corner:tl:t"
 
 [[prop]]
 id = 0x0686
@@ -496,9 +541,19 @@ solid = true
 generator = "lot:house"
 
 [[prop]]
+id = 0x068D
+solid = true
+generator = "lot:small:corner:br:t"
+
+[[prop]]
 id = 0x0692
 solid = true
 generator = "hangar:curved:olive"
+
+[[prop]]
+id = 0x0696
+solid = true
+generator = "lot:small:trapezoid:z"
 
 [[prop]]
 id = 0x0698
@@ -519,6 +574,11 @@ generator = "lot:house"
 id = 0x06A0
 solid = true
 generator = "lot:house"
+
+[[prop]]
+id = 0x06A3
+solid = true
+generator = "lot:small:corner:br:t"
 
 [[prop]]
 id = 0x06A6

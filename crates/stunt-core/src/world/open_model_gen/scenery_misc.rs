@@ -1595,7 +1595,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
 
 /// Stretches `mesh` in `x` and `z` to span exactly `0..1`, keeping its heights, so the
 /// fitting's long-axis test sees a tie and a flat piece stays flat.
-fn fill_plan(mesh: &mut OpenModelMesh) {
+pub(super) fn fill_plan(mesh: &mut OpenModelMesh) {
     let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
     for &[x, _, z] in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
         lo = [lo[0].min(x), lo[1].min(z)];
