@@ -244,43 +244,15 @@ solid = true
 generator = "tower:control"
 
 [[prop]]
-id = 0x0326
-generator = "dock:basin"
-
-[[prop]]
-id = 0x0327
-generator = "dock:basin"
-
-[[prop]]
 id = 0x032E
 solid = true
 generator = "arch:tan"
 yaw = 1
 
 [[prop]]
-id = 0x034C
-generator = "dock:pier"
-
-[[prop]]
-id = 0x0351
-generator = "dock:harbour"
-
-[[prop]]
-id = 0x0352
-generator = "dock:harbour"
-
-[[prop]]
-id = 0x0353
-generator = "dock:harbour:blocks"
-
-[[prop]]
 id = 0x0358
 solid = true
 generator = "lot:house:2"
-
-[[prop]]
-id = 0x03E7
-generator = "dock:pier:flat"
 
 [[prop]]
 id = 0x0415
