@@ -8,9 +8,49 @@ solid = true
 generator = "scenery:wall:stepped"
 
 [[prop]]
+id = 0x0216
+solid = true
+generator = "scenery:plank:z"
+
+[[prop]]
 id = 0x0218
 solid = true
 generator = "scenery:strip:maroon"
+
+[[prop]]
+id = 0x0234
+solid = true
+generator = "scenery:rail:posts:z"
+
+[[prop]]
+id = 0x0239
+solid = true
+generator = "scenery:rail:posts:z"
+
+[[prop]]
+id = 0x023E
+solid = true
+generator = "scenery:rail:posts:z"
+
+[[prop]]
+id = 0x0246
+solid = true
+generator = "scenery:rail:posts:z"
+
+[[prop]]
+id = 0x024F
+solid = true
+generator = "scenery:deck:stripe"
+
+[[prop]]
+id = 0x0250
+solid = true
+generator = "scenery:bridge:ramps"
+
+[[prop]]
+id = 0x0251
+solid = true
+generator = "scenery:wires:span"
 
 [[prop]]
 id = 0x0268
@@ -88,9 +128,34 @@ solid = true
 generator = "scenery:camo:sand"
 
 [[prop]]
+id = 0x0373
+solid = true
+generator = "scenery:sign:frame:z"
+
+[[prop]]
 id = 0x0374
 solid = true
 generator = "scenery:camo:khaki"
+
+[[prop]]
+id = 0x03D0
+solid = true
+generator = "scenery:truss:twin:z"
+
+[[prop]]
+id = 0x03E8
+solid = true
+generator = "scenery:ramp:diag:z"
+
+[[prop]]
+id = 0x03EB
+solid = true
+generator = "scenery:ramp:dogleg:z"
+
+[[prop]]
+id = 0x03EC
+solid = true
+generator = "scenery:ramp:slant:z"
 
 [[prop]]
 id = 0x03F8
@@ -136,6 +201,11 @@ generator = "scenery:roads:sparse:2"
 id = 0x0463
 solid = true
 generator = "scenery:slab:ell"
+
+[[prop]]
+id = 0x0464
+solid = true
+generator = "scenery:rubble:olive:t"
 
 [[prop]]
 id = 0x0478
@@ -238,6 +308,21 @@ solid = true
 generator = "scenery:block:olive"
 
 [[prop]]
+id = 0x065D
+solid = true
+generator = "scenery:posts:wire"
+
+[[prop]]
+id = 0x0660
+solid = true
+generator = "scenery:posts:pair:z"
+
+[[prop]]
+id = 0x0662
+solid = true
+generator = "scenery:posts:pair:z"
+
+[[prop]]
 id = 0x06C7
 solid = true
 generator = "scenery:lines:grid"
@@ -278,6 +363,36 @@ solid = true
 generator = "scenery:hedge:tree:1"
 
 [[prop]]
+id = 0x079C
+solid = true
+generator = "scenery:wire:diag"
+
+[[prop]]
 id = 0x079F
 solid = true
 generator = "scenery:hedge:line"
+
+[[prop]]
+id = 0x07C7
+solid = true
+generator = "scenery:fence:broken:z"
+
+[[prop]]
+id = 0x07D7
+solid = true
+generator = "scenery:rubble:grey:0:t"
+
+[[prop]]
+id = 0x07DC
+solid = true
+generator = "scenery:rubble:grey:1:t"
+
+[[prop]]
+id = 0x07E9
+solid = true
+generator = "scenery:rubble:grey:2:z"
+
+[[prop]]
+id = 0x07EA
+solid = true
+generator = "scenery:rubble:grey:3:z"

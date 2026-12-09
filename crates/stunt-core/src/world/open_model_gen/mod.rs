@@ -10,6 +10,7 @@ mod marker;
 mod nature;
 mod scenery;
 mod scenery_ground;
+mod scenery_misc;
 mod scenery_ship;
 mod signs;
 mod stadium;
@@ -137,6 +138,71 @@ pub const GENERATORS: &[&str] = &[
     "scenery:lawn:triangle",
     "scenery:wall:stepped",
     "scenery:strip:maroon",
+    "scenery:plank",
+    "scenery:rail:posts",
+    "scenery:deck:stripe",
+    "scenery:bridge:ramps",
+    "scenery:wires:span",
+    "scenery:tank:stack",
+    "scenery:legs:four",
+    "scenery:board:tan",
+    "scenery:mailbox:dark",
+    "scenery:mailbox:light",
+    "scenery:truss:twin",
+    "scenery:ramp:legs",
+    "scenery:blocks:scatter",
+    "scenery:ramp:diag",
+    "scenery:ramp:dogleg",
+    "scenery:ramp:slant",
+    "scenery:rubble:olive",
+    "scenery:blocks:pair",
+    "scenery:pennant:orange",
+    "scenery:pennant:float",
+    "scenery:posts:wires",
+    "scenery:rocket:cone",
+    "scenery:sign:board:sage",
+    "scenery:sign:board:green",
+    "scenery:trailer:flat",
+    "scenery:trailer:legs",
+    "scenery:crate:red",
+    "scenery:post:crossbar",
+    "scenery:lamp:street",
+    "scenery:posts:wire",
+    "scenery:posts:pair",
+    "scenery:tank:round",
+    "scenery:wire:diag",
+    "scenery:fence:broken",
+    "scenery:rubble:grey:0",
+    "scenery:rubble:grey:1",
+    "scenery:rubble:grey:2",
+    "scenery:rubble:grey:3",
+    "scenery:sign:frame",
+    "scenery:blocks:scatter:z",
+    "scenery:fence:broken:z",
+    "scenery:lamp:street:z",
+    "scenery:lamp:street:z:t",
+    "scenery:mailbox:dark:z",
+    "scenery:mailbox:light:z",
+    "scenery:pennant:orange:z",
+    "scenery:plank:z",
+    "scenery:posts:pair:z",
+    "scenery:posts:wires:t",
+    "scenery:rail:posts:z",
+    "scenery:ramp:diag:z",
+    "scenery:ramp:dogleg:z",
+    "scenery:ramp:legs:z",
+    "scenery:ramp:slant:z",
+    "scenery:rubble:grey:0:t",
+    "scenery:rubble:grey:1:t",
+    "scenery:rubble:grey:2:z",
+    "scenery:rubble:grey:3:z",
+    "scenery:rubble:olive:t",
+    "scenery:sign:board:green:z",
+    "scenery:sign:board:sage:z",
+    "scenery:sign:frame:z",
+    "scenery:trailer:flat:z",
+    "scenery:trailer:legs:z",
+    "scenery:truss:twin:z",
     "ship:bow:0",
     "ship:stern:0",
     "ship:deck:narrow",
@@ -618,6 +684,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| scenery::mesh(name))
             .or_else(|| scenery_ground::mesh(name))
             .or_else(|| scenery_ship::mesh(name))
+            .or_else(|| scenery_misc::mesh(name))
             .or_else(|| animal::mesh(name))
             .or_else(|| signs::mesh(name))
             .or_else(|| marker::mesh(name))
