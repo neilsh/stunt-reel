@@ -8,7 +8,7 @@ use serde::Deserialize;
 #[cfg(test)]
 use stunt_core::contracts::MODE_13H_PALETTE;
 use stunt_core::island_palette::{IslandPalette, oklab};
-use stunt_core::world::{District, IslandFeatures, OpenModelMesh, PropOpenModel, RoadKit};
+use stunt_core::world::{District, IslandFeatures, OpenModelMesh, PropOpenModel, RoadKit, Scatter};
 
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -120,6 +120,16 @@ struct AssetRow {
     dress: bool,
     #[serde(default)]
     look: Option<String>,
+    /// How many tries a dress row makes to place one of its `models` (each listed copy a pick) on
+    /// its shape's flanks, instead of fitting one to its open face (#2178).
+    #[serde(default)]
+    scatter: Option<u32>,
+    /// A scatter's smallest and largest instance, as shares of its shape's height.
+    #[serde(default)]
+    size: Option<[f32; 2]>,
+    /// A scatter's palette indices of mesh triangles it keeps clear, such as a road's.
+    #[serde(default)]
+    avoid: Vec<u8>,
     #[serde(default)]
     tint: Option<[u8; 3]>,
     /// A texture under `assets/packs/` drawn in place of the model's own base-colour texture,
@@ -141,6 +151,17 @@ fn check_rows(file: &AssetsFile) -> Result<(), String> {
             if row.yaw % 2 == 1 {
                 return Err("a dress row's yaw is 0 or 2 (its face or the opposite one)".to_owned());
             }
+            if row.scatter.is_none() && (row.size.is_some() || !row.avoid.is_empty()) {
+                return Err("size and avoid need scatter".to_owned());
+            }
+            if row
+                .size
+                .is_some_and(|[lo, hi]| !(lo > 0.0 && hi >= lo && hi.is_finite()))
+            {
+                return Err("a scatter row's size is [smallest, largest] shares above 0".to_owned());
+            }
+        } else if row.scatter.is_some() || row.size.is_some() || !row.avoid.is_empty() {
+            return Err("scatter, size and avoid need dress = true".to_owned());
         } else if row.look.is_some() {
             return Err("look needs dress = true".to_owned());
         }
@@ -163,9 +184,18 @@ fn pick_row<'a>(file: &'a AssetsFile, p: &PropOpenModel) -> Option<&'a AssetRow>
         })
 }
 
-/// The dress row beside `p`'s shape: the row with `dress` set and `p`'s id.
+/// The dress row beside `p`'s shape: the row with `dress` set, `p`'s id and no `scatter`.
 fn pick_dress_row<'a>(file: &'a AssetsFile, p: &PropOpenModel) -> Option<&'a AssetRow> {
-    file.asset.iter().find(|r| r.dress && r.id == Some(p.id))
+    file.asset
+        .iter()
+        .find(|r| r.dress && r.scatter.is_none() && r.id == Some(p.id))
+}
+
+/// The scatter row of `p`'s shape: the row with `dress` and `scatter` set and `p`'s id.
+fn pick_scatter_row<'a>(file: &'a AssetsFile, p: &PropOpenModel) -> Option<&'a AssetRow> {
+    file.asset
+        .iter()
+        .find(|r| r.dress && r.scatter.is_some() && r.id == Some(p.id))
 }
 
 /// Gives each of `props` the model its `prop_assets.toml` row names, and each city grid a
@@ -249,6 +279,39 @@ pub(crate) fn apply_prop_assets(
                 ));
             }
             p.dressing = load(row)?;
+        }
+        if let Some(row) = pick_scatter_row(&file, p) {
+            if p.mesh.is_none() {
+                return Err(format!(
+                    "{}: prop {:#06X} has a scatter row but no mesh for it to stand on",
+                    mapping.display(),
+                    p.id
+                ));
+            }
+            let mut models = Vec::new();
+            for model in &row.models {
+                let key = (model.clone(), 0, row.tint, row.texture.clone());
+                if let Some(m) = cache.get(&key) {
+                    models.push(m.clone());
+                    continue;
+                }
+                let texture = row.texture.as_ref().map(|t| packs.join(t));
+                let m = load_glb(
+                    &packs.join(model),
+                    snap,
+                    island,
+                    row.tint,
+                    texture.as_deref(),
+                )?;
+                cache.insert(key, m.clone());
+                models.push(m);
+            }
+            p.scatter = Some(Scatter {
+                models,
+                count: row.scatter.unwrap_or(0),
+                size: row.size.unwrap_or([0.05, 0.12]),
+                avoid: row.avoid.clone(),
+            });
         }
     }
     features.districts = vec![None; features.grids.len()];
@@ -1040,6 +1103,7 @@ mod tests {
             mesh,
             colour: None,
             dressing: None,
+            scatter: None,
         }
     }
 
@@ -1089,6 +1153,30 @@ mod tests {
             pick_row(&only_dress, &p).is_none(),
             "a dress row is no mesh row"
         );
+    }
+
+    #[test]
+    fn a_scatter_row_is_neither_a_mesh_nor_a_face_dress_row() {
+        let file: AssetsFile = toml::from_str(concat!(
+            "[[asset]]\nid = 0x05E9\ndress = true\nlook = \"modern\"\nscatter = 5\n",
+            "size = [0.1, 0.2]\nmodels = [\"a.glb\", \"b.glb\"]\n",
+        ))
+        .expect("mapping parses");
+        check_rows(&file).expect("a valid scatter row");
+        let p = car(0x05E9, None);
+        assert!(pick_row(&file, &p).is_none());
+        assert!(pick_dress_row(&file, &p).is_none());
+        assert_eq!(pick_scatter_row(&file, &p).map(|r| r.models.len()), Some(2));
+        for bad in [
+            "[[asset]]\nid = 0x05E9\nscatter = 5\nmodels = [\"a.glb\"]\n",
+            "[[asset]]\nid = 0x05E9\ndress = true\nlook = \"modern\"\nsize = [0.1, 0.2]\nmodels = [\"a.glb\"]\n",
+            "[[asset]]\nid = 0x05E9\ndress = true\nlook = \"modern\"\nscatter = 5\nsize = [nan, 0.2]\nmodels = [\"a.glb\"]\n",
+            "[[asset]]\nid = 0x05E9\ndress = true\nlook = \"modern\"\nscatter = 5\nsize = [0.1, inf]\nmodels = [\"a.glb\"]\n",
+            "[[asset]]\nid = 0x05E9\ndress = true\nlook = \"modern\"\nscatter = 5\nsize = [0.3, 0.1]\nmodels = [\"a.glb\"]\n",
+        ] {
+            let file: AssetsFile = toml::from_str(bad).expect("mapping parses");
+            assert!(check_rows(&file).is_err(), "{bad}");
+        }
     }
 
     #[test]

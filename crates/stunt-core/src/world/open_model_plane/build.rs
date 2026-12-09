@@ -671,6 +671,7 @@ mod tests {
             mesh: None,
             colour: None,
             dressing: None,
+            scatter: None,
         }
     }
 

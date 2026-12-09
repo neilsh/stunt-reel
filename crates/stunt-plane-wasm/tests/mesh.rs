@@ -255,6 +255,7 @@ fn the_first_flat_vertex_takes_its_palette_colour() {
         mesh: None,
         colour: None,
         dressing: None,
+        scatter: None,
     };
     let ir = open_model_shape(&prop);
     let first = ir.vertices.first().expect("the preset has vertices");
@@ -312,6 +313,7 @@ fn a_smooth_gouraud_corner_takes_its_shade_colour() {
         mesh: None,
         colour: None,
         dressing: None,
+        scatter: None,
     });
     let polygon = ir.gouraud.first().unwrap();
     let corner = usize::try_from(polygon.corners[0]).unwrap();
