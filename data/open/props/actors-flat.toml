@@ -7,6 +7,18 @@ id = 0x020B
 generator = "flat:road"
 
 [[prop]]
+id = 0x0211
+generator = "flat:fill:field"
+
+[[prop]]
+id = 0x0218
+generator = "flat:fill:field"
+
+[[prop]]
+id = 0x023B
+generator = "flat:road"
+
+[[prop]]
 id = 0x028C
 generator = "flat:fill:sand"
 
@@ -23,6 +35,54 @@ id = 0x028F
 generator = "flat:fill:sand"
 
 [[prop]]
+id = 0x02AC
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x02AE
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x02B0
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x02F8
+generator = "flat:triangle:grey"
+
+[[prop]]
+id = 0x02F9
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x02FA
+generator = "flat:patch:olive"
+
+[[prop]]
+id = 0x0306
+generator = "flat:fill:sand"
+
+[[prop]]
+id = 0x030D
+generator = "flat:triangle:olive"
+
+[[prop]]
+id = 0x030F
+generator = "flat:triangle:olive"
+
+[[prop]]
+id = 0x0313
+generator = "flat:triangle:olive"
+
+[[prop]]
+id = 0x0319
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
 id = 0x031D
 generator = "flat:fill:grey"
 
@@ -33,6 +93,11 @@ generator = "flat:fill:field"
 [[prop]]
 id = 0x0375
 generator = "flat:fields"
+
+[[prop]]
+id = 0x03E9
+generator = "flat:coast"
+yaw = 2
 
 [[prop]]
 id = 0x041D
@@ -55,8 +120,146 @@ id = 0x042C
 generator = "flat:fill:grey"
 
 [[prop]]
+id = 0x0449
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
+id = 0x044A
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
+id = 0x0451
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0453
+generator = "flat:fill:grey"
+
+[[prop]]
 id = 0x0458
 generator = "flat:road:diag2"
+
+[[prop]]
+id = 0x0463
+generator = "flat:fill:dark"
+
+[[prop]]
+id = 0x0470
+generator = "flat:fill:dark"
+
+[[prop]]
+id = 0x0472
+generator = "flat:fill:dark"
+
+[[prop]]
+id = 0x04AD
+generator = "flat:triangle:olive"
+
+[[prop]]
+id = 0x04B7
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04B8
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04BB
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04BC
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04BF
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04C0
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04C4
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04C6
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04C7
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04C8
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04C9
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04CA
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04CB
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04CC
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04CD
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04CE
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04CF
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04D0
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04D1
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x04D2
+generator = "flat:road:bend"
+
+[[prop]]
+id = 0x04D3
+generator = "flat:runways"
+yaw = 1
 
 [[prop]]
 id = 0x04E4
@@ -107,12 +310,34 @@ id = 0x04F2
 generator = "flat:road:bend"
 
 [[prop]]
+id = 0x04F6
+generator = "flat:fill:field"
+
+[[prop]]
+id = 0x04FA
+generator = "flat:fill:dark"
+
+[[prop]]
+id = 0x0514
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0519
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
 id = 0x051A
 generator = "flat:highway"
 yaw = 1
 
 [[prop]]
 id = 0x051C
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
+id = 0x051E
 generator = "flat:highway"
 yaw = 1
 
@@ -125,12 +350,36 @@ id = 0x0521
 generator = "flat:highway"
 
 [[prop]]
+id = 0x0523
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
+id = 0x0524
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
+id = 0x0525
+generator = "flat:road"
+
+[[prop]]
+id = 0x0526
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
 id = 0x0527
 generator = "flat:highway"
 yaw = 1
 
 [[prop]]
 id = 0x0529
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
+id = 0x052B
 generator = "flat:highway"
 yaw = 1
 
@@ -143,12 +392,45 @@ id = 0x052E
 generator = "flat:highway"
 
 [[prop]]
+id = 0x0530
+generator = "flat:road"
+
+[[prop]]
+id = 0x0531
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
+id = 0x0532
+generator = "flat:road"
+
+[[prop]]
+id = 0x0533
+generator = "flat:fill:dark"
+
+[[prop]]
+id = 0x053E
+generator = "flat:road"
+
+[[prop]]
 id = 0x053F
 generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x0540
 generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0541
+generator = "flat:road"
+
+[[prop]]
+id = 0x0542
+generator = "flat:road"
+
+[[prop]]
+id = 0x0543
+generator = "flat:road:diag2"
 
 [[prop]]
 id = 0x0547
@@ -161,6 +443,10 @@ generator = "flat:fill:grey"
 [[prop]]
 id = 0x0549
 generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x054A
+generator = "flat:road:diag2"
 
 [[prop]]
 id = 0x054C
@@ -199,6 +485,18 @@ id = 0x0556
 generator = "flat:fill:grey"
 
 [[prop]]
+id = 0x0557
+generator = "flat:road:diag2"
+
+[[prop]]
+id = 0x0558
+generator = "flat:road:diag2"
+
+[[prop]]
+id = 0x0559
+generator = "flat:road:diag2"
+
+[[prop]]
 id = 0x055B
 generator = "flat:road:bend"
 
@@ -211,13 +509,49 @@ id = 0x055D
 generator = "flat:road:bend"
 
 [[prop]]
+id = 0x055E
+generator = "flat:road:diag2"
+
+[[prop]]
 id = 0x055F
 generator = "flat:road"
 yaw = 1
 
 [[prop]]
+id = 0x0560
+generator = "flat:road"
+
+[[prop]]
+id = 0x0561
+generator = "flat:road"
+
+[[prop]]
+id = 0x0562
+generator = "flat:road"
+
+[[prop]]
+id = 0x0564
+generator = "flat:road"
+
+[[prop]]
 id = 0x0567
 generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0568
+generator = "flat:road:diag2"
+
+[[prop]]
+id = 0x0569
+generator = "flat:road:diag2"
+
+[[prop]]
+id = 0x056A
+generator = "flat:road:diag2"
+
+[[prop]]
+id = 0x056B
+generator = "flat:road:diag2"
 
 [[prop]]
 id = 0x056D
@@ -225,12 +559,66 @@ generator = "flat:road"
 yaw = 1
 
 [[prop]]
+id = 0x056E
+generator = "flat:road"
+
+[[prop]]
+id = 0x056F
+generator = "flat:road"
+
+[[prop]]
+id = 0x0570
+generator = "flat:road"
+
+[[prop]]
+id = 0x0579
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x057C
+generator = "flat:patch:olive"
+
+[[prop]]
 id = 0x057D
 generator = "flat:fill:field"
 
 [[prop]]
+id = 0x057F
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0581
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x0583
+generator = "flat:fill:lawn"
+
+[[prop]]
+id = 0x0586
+generator = "flat:patch:olive"
+
+[[prop]]
+id = 0x0587
+generator = "flat:triangle:olive"
+
+[[prop]]
 id = 0x05A1
 generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x05A3
+generator = "flat:fill:field"
+
+[[prop]]
+id = 0x05A6
+generator = "flat:fill:field"
+
+[[prop]]
+id = 0x05C4
+generator = "flat:fill:dark"
 
 [[prop]]
 id = 0x05D2
@@ -239,6 +627,30 @@ generator = "flat:farm"
 [[prop]]
 id = 0x05D4
 generator = "flat:farm"
+
+[[prop]]
+id = 0x05DA
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0607
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0608
+generator = "flat:fill:field"
+
+[[prop]]
+id = 0x0663
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x06C7
+generator = "flat:road"
+
+[[prop]]
+id = 0x06C8
+generator = "flat:road"
 
 [[prop]]
 id = 0x06CA
@@ -257,12 +669,76 @@ id = 0x06DB
 generator = "flat:road"
 
 [[prop]]
+id = 0x0738
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x0739
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x073A
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x073B
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x073C
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x073E
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x073F
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
+id = 0x0740
+generator = "flat:runways"
+yaw = 1
+
+[[prop]]
 id = 0x07B5
 generator = "flat:road:diag2"
 
 [[prop]]
+id = 0x07BE
+generator = "flat:road"
+
+[[prop]]
+id = 0x07BF
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
 id = 0x07C0
 generator = "flat:highway"
+
+[[prop]]
+id = 0x07C2
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
+id = 0x07C3
+generator = "flat:highway"
+yaw = 1
+
+[[prop]]
+id = 0x07C4
+generator = "flat:highway"
+yaw = 1
 
 [[prop]]
 id = 0x3F16

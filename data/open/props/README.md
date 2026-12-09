@@ -22,6 +22,7 @@ Beyond each shape's bounding box, no names, shape geometry or bytes of a game fi
 - A box that departs from `shapes.csv` is listed, with its reason, in `BOX_EXCEPTIONS` in `tests/test_open_props.py`.
 - Box-only hills (issue #1966): no anchors, so a generator sized to the box, non-solid as the game has only box ticks there.
 - Unplaced scenery far-LOD copies (issue #2104): each the generator of the covered id it reuses, with the same box.
+- Unplaced ground, road, hill and rock scenery (issue #2111): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
 
 ## Keys
 
@@ -49,4 +50,4 @@ In order:
 
 Find an id with `rg 'id = 0x3E57' data/open/props/`.
 The loader refuses an id in two files, a file whose `group` is not its name, and rows out of id order.
-A file stays under 24 KiB; past that it splits by kind into `<group>-<kind>.toml`, with `group_of` taught the split: `actors` keeps its `building:` and `flat:` rows in `actors-building.toml` and `actors-flat.toml`.
+A file stays under 24 KiB; past that it splits by kind into `<group>-<kind>.toml`, with `group_of` taught the split: `actors` keeps its `building:`, `flat:`, `hill:` and `rock:` rows in `actors-building.toml`, `actors-flat.toml`, `actors-hill.toml` and `actors-rock.toml`.
