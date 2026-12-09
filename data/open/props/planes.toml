@@ -66,6 +66,13 @@ class = "plane"
 plane = "jet"
 
 [[prop]]
+id = 0x7F0C
+min = [-2.16, -0.07, -2.11]
+max = [2.16, 0.88, 2.12]
+class = "plane"
+plane = "prop"
+
+[[prop]]
 id = 0x7F0D
 min = [-3.6, 0.0, -4.5]
 max = [3.6, 2.0, 2.9]
@@ -262,6 +269,13 @@ class = "plane"
 plane = "jet"
 
 [[prop]]
+id = 0x7F2A
+min = [-1.41, 0.00, -1.44]
+max = [1.41, 0.65, 0.70]
+class = "plane"
+plane = "prop"
+
+[[prop]]
 id = 0x7F2B
 min = [-3.6, 0.0, -4.5]
 max = [3.6, 2.1, 3.0]
@@ -304,6 +318,20 @@ class = "plane"
 plane = "jet"
 
 [[prop]]
+id = 0x7F32
+min = [-2.16, -0.10, -2.03]
+max = [2.16, 1.54, 3.85]
+class = "plane"
+plane = "jet"
+
+[[prop]]
+id = 0x7F33
+min = [-1.84, -0.01, -1.76]
+max = [1.84, 1.20, 1.40]
+class = "plane"
+plane = "prop"
+
+[[prop]]
 id = 0x7F34
 min = [-1.95, -0.07, -4.27]
 max = [1.95, 2.01, 2.92]
@@ -318,8 +346,22 @@ class = "plane"
 plane = "jet"
 
 [[prop]]
+id = 0x7F36
+min = [-1.41, 0.00, -1.44]
+max = [1.41, 0.65, 0.70]
+class = "plane"
+plane = "prop"
+
+[[prop]]
 id = 0x7F37
 min = [-1.4, 0.0, -1.4]
 max = [1.4, 0.6, 0.7]
 class = "plane"
 plane = "jet"
+
+[[prop]]
+id = 0x7F38
+min = [-1.41, 0.00, -1.44]
+max = [1.41, 0.65, 0.70]
+class = "plane"
+plane = "prop"

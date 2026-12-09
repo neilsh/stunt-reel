@@ -1958,3 +1958,248 @@ fin_flash = ["red", "white", "blue"]
 [plane.markings.insignia]
 kind = "roundel"
 colours = ["blue", "white", "red"]
+
+[[plane]]
+id = 0x7F2A
+aircraft = "Curtiss JN-4 Jenny (blue, Curtis Jenny)"
+struts = true
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.07
+half_height = 0.16
+profile = "fighter"
+nose = "cowl"
+paint = "blue"
+[[plane.wings]]
+mount = 1.0
+gap = 0.19
+along = 0.78
+span = 1.0
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "blue"
+[[plane.wings]]
+mount = -0.3125
+along = 0.76
+span = 0.92
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "blue"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.4
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "blue"
+[[plane.engines]]
+kind = "prop"
+on = "nose"
+at = [0.0, 0.0, -0.01]
+length = 0.0
+radius = 0.38
+
+[[plane]]
+id = 0x7F36
+aircraft = "Curtiss JN-4 Jenny (red, Jenny 1)"
+struts = true
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.07
+half_height = 0.16
+profile = "fighter"
+nose = "cowl"
+paint = "red"
+[[plane.wings]]
+mount = 1.0
+gap = 0.19
+along = 0.78
+span = 1.0
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "red"
+[[plane.wings]]
+mount = -0.3125
+along = 0.76
+span = 0.92
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "red"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.4
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "red"
+[[plane.engines]]
+kind = "prop"
+on = "nose"
+at = [0.0, 0.0, -0.01]
+length = 0.0
+radius = 0.38
+
+[[plane]]
+id = 0x7F38
+aircraft = "Curtiss JN-4 Jenny (olive, Jenny 3)"
+struts = true
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.07
+half_height = 0.16
+profile = "fighter"
+nose = "cowl"
+paint = "olive"
+[[plane.wings]]
+mount = 1.0
+gap = 0.19
+along = 0.78
+span = 1.0
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "olive"
+[[plane.wings]]
+mount = -0.3125
+along = 0.76
+span = 0.92
+chord = [0.2, 0.2]
+sweep = 0.0
+dihedral = 0.0
+paint = "olive"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.4
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "olive"
+[[plane.engines]]
+kind = "prop"
+on = "nose"
+at = [0.0, 0.0, -0.01]
+length = 0.0
+radius = 0.38
+
+[[plane]]
+id = 0x7F33
+aircraft = "P-51D Mustang (olive drab, military)"
+gear = "taildragger"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.45
+half_width = 0.08
+half_height = 0.18
+profile = "fighter"
+nose = "cowl"
+paint = "olive"
+[plane.canopy]
+kind = "bubble"
+along = [0.5, 0.68]
+[[plane.wings]]
+mount = -0.5
+along = 0.74
+span = 1.0
+chord = [0.24, 0.14]
+sweep = 0.03
+dihedral = 0.06
+paint = "olive"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.45
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "olive"
+[[plane.engines]]
+kind = "prop"
+on = "nose"
+at = [0.0, 0.1111, -0.01]
+length = 0.0
+radius = 0.4
+
+[[plane]]
+id = 0x7F32
+aircraft = "Learjet 60 (silver, Silver Falcon)"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.4
+half_width = 0.07
+half_height = 0.16
+profile = "tube"
+nose = "point"
+paint = "grey"
+[plane.canopy]
+kind = "windows"
+along = [0.4, 0.85]
+[[plane.wings]]
+mount = -0.625
+along = 0.6
+span = 1.0
+chord = [0.3, 0.1]
+sweep = 0.3
+dihedral = 0.08
+paint = "grey"
+[plane.tail]
+kind = "t"
+fin_height = 0.7
+fin_chord = 0.2
+tailplane_span = 0.35
+tailplane_chord = 0.12
+paint = "grey"
+[[plane.engines]]
+kind = "jet"
+on = "fuselage"
+at = [-0.1, 0.75, 0.32]
+mirror = true
+length = 0.15
+radius = 0.13
+
+[[plane]]
+id = 0x7F0C
+aircraft = "Cessna 172 (red, Red Hawk)"
+gear = "tricycle"
+[plane.fuselage]
+z = [0.0, 1.0]
+y = 0.42
+half_width = 0.08
+half_height = 0.2
+profile = "fighter"
+nose = "cowl"
+paint = "red"
+[plane.canopy]
+kind = "bubble"
+along = [0.6, 0.76]
+[[plane.wings]]
+mount = 1.0
+gap = 0.06
+along = 0.7
+span = 1.0
+chord = [0.2, 0.18]
+sweep = 0.0
+dihedral = 0.04
+paint = "red"
+[plane.tail]
+kind = "conventional"
+fin_height = 0.5
+fin_chord = 0.16
+tailplane_span = 0.38
+tailplane_chord = 0.13
+paint = "red"
+[[plane.engines]]
+kind = "prop"
+on = "nose"
+at = [0.0, 0.0, -0.01]
+length = 0.0
+radius = 0.33
