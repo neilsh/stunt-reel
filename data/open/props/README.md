@@ -28,6 +28,7 @@ Beyond each shape's bounding box, no names, shape geometry or bytes of a game fi
 - Unplaced stadium scenery (issue #2116): boxes from `shapes.csv`; new `stadium:*` generators (octagonal halls and bowls, stand sections, a seating slab and a marked field), picked from pictures of the shape; flat ids are not solid.
 - Unplaced flags, wires, bridges, fences, signs and vehicles (issue #2112): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
 - One-off scenery (issues #2121 and #2149): `scenery:` generators drawn from a picture of each original (`scenery.rs`, `scenery_ground.rs`), boxes from shapes.csv.
+- Unplaced buildings (issue #2113): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
 
 ## Keys
 
