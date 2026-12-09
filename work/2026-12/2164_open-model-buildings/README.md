@@ -29,7 +29,7 @@ A picture check of every original (shape-views, front and top) shows most of tho
    Town blocks take Kenney's low-detail models, one per mass (`lots = 1`): they tile the city, and detailed models there raised PONCA's world from 16.8 M to 232 M vertices (19.6 M as committed).
 
 Hangars, control towers, the civic tower 0x401E, the mural wall 0x401B, 0x0515 and 0x03E3 still draw their generators: no model in reach fit them, and the Building Kit piece composites D1 named for such forms were not built; #2207 follows up.
-Churches and landmarks keep their own open models; non-building rows, sparse town blocks (whose generator draws trees) and pads and fields keep their generators.
+Churches and landmarks keep their generators (the standing stone 0x407C keeps its Nature Kit model); non-building rows, sparse town blocks (whose generator draws trees) and pads and fields keep their generators.
 
 ## Handoff
 
