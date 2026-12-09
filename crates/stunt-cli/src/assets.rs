@@ -66,9 +66,11 @@ impl AssetSource for DirSource {
         let spelt = dir.strip_prefix(&self.root).map_or_else(
             |_| prefix.to_owned(),
             |rel| {
-                rel.components()
-                    .map(|c| format!("{}/", c.as_os_str().to_string_lossy()))
-                    .collect()
+                rel.components().fold(String::new(), |mut key, c| {
+                    key.push_str(&c.as_os_str().to_string_lossy());
+                    key.push('/');
+                    key
+                })
             },
         );
         let mut keys = Vec::new();
