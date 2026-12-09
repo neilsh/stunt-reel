@@ -2,7 +2,7 @@
 //! small buildings in large lots, each drawn by footprint and mass from the prop sheet's top
 //! view (`u` across, `v` down) rather than copied from the original's vertices.
 //!
-//! The `:z` suffix of [`super::scenery_ship`] pre-turns a mesh for a box long in `z`.
+//! The `:z` and `:t` suffixes of [`super::scenery_ship`] quarter- and half-turn a mesh to its box.
 
 use super::prism as round_prism;
 use super::scenery::{BLUE, LAWN};
@@ -146,7 +146,7 @@ fn sparse_block(index: usize) -> OpenModelMesh {
         .unwrap_or_default()
         .wrapping_mul(2_654_435_761)
         .wrapping_add(7);
-    // A fraction in `0..1` with 8 bits of resolution; a pick below `n` from the same draw.
+    // The next 16-bit draw; `unit` turns one into a fraction in `0..1` and `take` into a cell.
     let mut next = || {
         state = state.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
         state >> 16
