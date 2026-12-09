@@ -69,6 +69,56 @@ solid = true
 generator = "hill:peak:olive"
 
 [[prop]]
+id = 0x047E
+generator = "crater:pool"
+
+[[prop]]
+id = 0x047F
+generator = "crater:pool"
+
+[[prop]]
+id = 0x0480
+generator = "crater:edge"
+yaw = 1
+
+[[prop]]
+id = 0x0481
+generator = "crater:edge"
+yaw = 1
+
+[[prop]]
+id = 0x0482
+generator = "crater:edge"
+yaw = 3
+
+[[prop]]
+id = 0x0483
+generator = "crater:edge"
+yaw = 3
+
+[[prop]]
+id = 0x0484
+generator = "crater:edge"
+yaw = 3
+
+[[prop]]
+id = 0x0485
+generator = "crater:edge"
+yaw = 3
+
+[[prop]]
+id = 0x049F
+generator = "crater"
+
+[[prop]]
+id = 0x04A0
+generator = "crater"
+
+[[prop]]
+id = 0x04A1
+generator = "crater"
+
+[[prop]]
 id = 0x05DE
 min = [-12.0, 0.0, -4.0]
 max = [7.5, 20.0, 4.0]
