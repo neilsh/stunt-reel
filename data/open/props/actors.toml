@@ -126,26 +126,6 @@ solid = true
 generator = "bridge:truss"
 
 [[prop]]
-id = 0x025A
-solid = true
-generator = "ramp:road"
-
-[[prop]]
-id = 0x025B
-solid = true
-generator = "ramp:road"
-
-[[prop]]
-id = 0x025D
-solid = true
-generator = "ramp:road"
-
-[[prop]]
-id = 0x025E
-solid = true
-generator = "ramp:road"
-
-[[prop]]
 id = 0x0261
 solid = true
 generator = "sphere"
@@ -255,66 +235,16 @@ solid = true
 generator = "lot:house:2"
 
 [[prop]]
-id = 0x0415
+id = 0x03D1
 solid = true
-generator = "ramp"
+generator = "tunnel:portal"
+yaw = 1
 
 [[prop]]
-id = 0x0416
-min = [-8.0, 0.0, -8.0]
-max = [8.0, 3.4, 6.0]
+id = 0x03D2
 solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x0419
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x041B
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x0426
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x0428
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x0431
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x0432
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x0435
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x0437
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x043F
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x0441
-solid = true
-generator = "ramp"
+generator = "tunnel:portal"
+yaw = 1
 
 [[prop]]
 id = 0x044C
@@ -330,16 +260,6 @@ generator = "bridge:deck"
 id = 0x044F
 solid = true
 generator = "bridge:deck"
-
-[[prop]]
-id = 0x0466
-solid = true
-generator = "hill:peak:olive"
-
-[[prop]]
-id = 0x0468
-solid = true
-generator = "hill:peak:olive"
 
 [[prop]]
 id = 0x046A
@@ -400,13 +320,6 @@ generator = "pylon"
 id = 0x05D9
 solid = true
 generator = "bridge:piers"
-
-[[prop]]
-id = 0x05F0
-min = [-12.0, 0.0, -6.0]
-max = [12.0, 15.0, 6.0]
-generator = "hill:corner:sand"
-yaw = 1
 
 [[prop]]
 id = 0x05F3
@@ -485,6 +398,36 @@ generator = "lot:house"
 id = 0x0784
 solid = true
 generator = "lot:house"
+
+[[prop]]
+id = 0x07CC
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x07CE
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x07D3
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x07DA
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x07DE
+solid = true
+generator = "tunnel:portal"
+yaw = 1
 
 [[prop]]
 id = 0x3A02
@@ -1238,21 +1181,6 @@ solid = true
 generator = "billboard"
 
 [[prop]]
-id = 0x3F09
-solid = true
-generator = "rock:grey"
-
-[[prop]]
-id = 0x3F0A
-solid = true
-generator = "rock:grey"
-
-[[prop]]
-id = 0x3F0B
-solid = true
-generator = "rock:grey"
-
-[[prop]]
 id = 0x3F0C
 solid = true
 generator = "bench:wood"
@@ -1388,11 +1316,6 @@ id = 0x3F2D
 generator = "tile:path:diag"
 
 [[prop]]
-id = 0x3F2E
-solid = true
-generator = "ramp"
-
-[[prop]]
 id = 0x3F2F
 solid = true
 generator = "post"
@@ -1426,11 +1349,6 @@ generator = "hedge"
 id = 0x3F38
 solid = true
 generator = "post"
-
-[[prop]]
-id = 0x3F39
-solid = true
-generator = "ramp"
 
 [[prop]]
 id = 0x3F3A
@@ -1501,11 +1419,6 @@ generator = "trough"
 id = 0x3F4F
 solid = true
 generator = "tower:water"
-
-[[prop]]
-id = 0x3F50
-solid = true
-generator = "hill:peak:grass"
 
 [[prop]]
 id = 0x3F52
