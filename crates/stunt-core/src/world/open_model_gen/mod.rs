@@ -158,6 +158,7 @@ pub const GENERATORS: &[&str] = &[
     "scenery:blocks:pair",
     "scenery:pennant:orange",
     "scenery:pennant:float",
+    "scenery:block:brown",
     "scenery:posts:wires",
     "scenery:rocket:cone",
     "scenery:sign:board:sage",

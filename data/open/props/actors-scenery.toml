@@ -118,6 +118,16 @@ solid = true
 generator = "scenery:slab:slant"
 
 [[prop]]
+id = 0x035C
+solid = true
+generator = "scenery:tank:stack"
+
+[[prop]]
+id = 0x035D
+solid = true
+generator = "scenery:legs:four"
+
+[[prop]]
 id = 0x036F
 solid = true
 generator = "scenery:blocks:scattered"
@@ -218,6 +228,16 @@ solid = true
 generator = "scenery:yard:lines"
 
 [[prop]]
+id = 0x0516
+solid = true
+generator = "scenery:blocks:pair"
+
+[[prop]]
+id = 0x0517
+solid = true
+generator = "scenery:blocks:pair"
+
+[[prop]]
 id = 0x053E
 solid = true
 generator = "scenery:roundabout"
@@ -290,7 +310,22 @@ generator = "scenery:block:brick"
 [[prop]]
 id = 0x05A6
 solid = true
-generator = "scenery:block:olive"
+generator = "scenery:block:brown"
+
+[[prop]]
+id = 0x05A9
+solid = true
+generator = "scenery:posts:wires:t"
+
+[[prop]]
+id = 0x05AB
+solid = true
+generator = "scenery:rocket:cone"
+
+[[prop]]
+id = 0x05CA
+solid = true
+generator = "scenery:sign:board:sage:z"
 
 [[prop]]
 id = 0x05D2
@@ -303,9 +338,24 @@ solid = true
 generator = "scenery:line:water:2"
 
 [[prop]]
+id = 0x05F9
+solid = true
+generator = "scenery:trailer:flat:z"
+
+[[prop]]
+id = 0x05FA
+solid = true
+generator = "scenery:trailer:legs:z"
+
+[[prop]]
 id = 0x0608
 solid = true
 generator = "scenery:block:olive"
+
+[[prop]]
+id = 0x060B
+solid = true
+generator = "scenery:crate:red"
 
 [[prop]]
 id = 0x065D
