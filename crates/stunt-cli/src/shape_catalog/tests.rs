@@ -82,6 +82,8 @@ fn vertex(palette_index: u8) -> SodVertex {
         decal_tie: 0,
         list_rank: 0,
         floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     }
 }
 

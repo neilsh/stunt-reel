@@ -213,21 +213,31 @@ jobs:
           restore-keys: |
             ${{ runner.os }}-cargo-v3-${{ matrix.cache }}-
             ${{ runner.os }}-cargo-v3-
+      - name: Name this runner's CPU for the Mesa shader cache
+        if: env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu')
+        id: cpu
+        # #1910: lavapipe's cache holds machine code JIT-compiled for the CPU that saved it, and
+        # its own key misses some CPU features, so another runner model's entries killed GPU
+        # shards with SIGILL (exit -4). Keying by the CPU's flags restores only this model's entries.
+        # Flags alone were not enough: runners with the same flags line still hit SIGILL from
+        # another runner's entries, so the key also names family, model and stepping.
+        run: echo "flags=$(grep -E '^(cpu family|model|model name|stepping|flags)[[:space:]]*:' /proc/cpuinfo | sort -u | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - name: Restore the Mesa shader cache
         if: env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu')
         id: mesa-cache
         # #1909: lavapipe compiles every shader and pipeline anew in each GPU test, and the
         # disk cache turns that into a load (a 20-test sample: 48 s warm, 56 s with an empty cache).
-        # Mesa keys entries by shader hash, so a stale entry is only dead weight, never wrong.
+        # Mesa keys entries by shader hash, so a stale entry is only dead weight; but they are
+        # machine code for the saving runner's CPU, so the key names the CPU's flags too.
         # The key names the lavapipe pin (.claude/cloud-setup.sh), the shader sources and the
         # lockfile (naga's output); a miss restores the newest entry for this lane. Only a push
         # to main saves it (the step after the tests), so a pull request reads and never writes.
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/stunt-mesa-shaders
-          key: ${{ runner.os }}-mesa-v1-${{ matrix.lane }}-${{ hashFiles('.claude/cloud-setup.sh', 'Cargo.lock', 'crates/stunt-render/src/shaders/*.wgsl') }}
+          key: ${{ runner.os }}-mesa-v3-${{ steps.cpu.outputs.flags }}-${{ matrix.lane }}-${{ hashFiles('.claude/cloud-setup.sh', 'Cargo.lock', 'crates/stunt-render/src/shaders/*.wgsl') }}
           restore-keys: |
-            ${{ runner.os }}-mesa-v1-${{ matrix.lane }}-
+            ${{ runner.os }}-mesa-v3-${{ steps.cpu.outputs.flags }}-${{ matrix.lane }}-
       - name: Point Mesa at the shader cache
         if: env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu')
         run: echo "MESA_SHADER_CACHE_DIR=$HOME/.cache/stunt-mesa-shaders" >> "$GITHUB_ENV"
@@ -320,18 +330,25 @@ jobs:
   coverage:
     name: Test coverage (ubuntu)
     # Issue #860. Reported, not enforced: no floor, no patch rule, and not a required check,
-    # since `quality` decides whether the tests pass. The job prints a Rust table with a row
-    # per crate and a Python table with a row per package into the job summary and keeps the
-    # lcov, XML and JSON files as an artifact. No Codecov or Coveralls (an outside service,
+    # since `quality` decides whether the tests pass. `coverage-report` prints a Rust table
+    # with a row per crate and a Python table with a row per package into the job summary and
+    # keeps the lcov, XML and JSON files as an artifact. No Codecov or Coveralls (an outside service,
     # and an action the allowlist does not admit) and no pull-request comment bot (it needs
     # `pull-requests: write`). A test that fails under instrumentation fails this job,
     # visibly. The mise tasks do the work, so a local `mise run cov-rust` / `cov-py`
-    # measures what this does. Issue #1776: it runs on pushes to main and manual runs, never
+    # measures what the parts do together. Issue #1776: it runs on pushes to main and manual runs, never
     # on a pull request, so a PR's wall time is the quality job's (about 14 minutes saved).
+    # Issue #1967: the Rust run is a matrix of parts as in `quality`'s GPU lanes (STUNT_GPU_PART:
+    # 0/2 the workspace tests and Python coverage, 1/2 and 2/2 half the gpu tests each); each
+    # part uploads its own lcov tracefile and `coverage-report` sums them and prints the tables.
     needs: scope
     if: ${{ !cancelled() && github.event_name != 'pull_request' }}
     runs-on: ubuntu-24.04 # the lavapipe pin is a 24.04 package
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ["0/2", "1/2", "2/2"]
     permissions:
       contents: read
     env:
@@ -390,8 +407,9 @@ jobs:
       - uses: taiki-e/install-action@86f7a0ffb25f40114606501a311ebcfaf882ea32 # v2.88.0
         with:
           tool: cargo-llvm-cov@0.9.1
-      - name: Cache Cargo
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore the Cargo cache
+        id: cargo-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
             ~/.cargo/registry
@@ -401,8 +419,10 @@ jobs:
             target
             !target/coverage
           # `!target/coverage`: the files a run measured must not come back from a cache, or a
-          # run whose cov-rust fails before its report would summarize and upload the lcov.info
-          # of the run that saved the cache.
+          # part whose cov-rust-part fails before its report would upload the tracefile of the
+          # run that saved the cache.
+          # Issue #1967: the three parts share this key, and only part 0/2 saves it (the step
+          # after the tests), since it builds the whole workspace and a gpu part does not.
           # Its own key: the entry holds the instrumented build (target/llvm-cov-target), not
           # the gate's check and matrix lanes. An entry is saved once per key, so with
           # `quality`'s key whichever job saved first would own it, and the other would
@@ -410,26 +430,46 @@ jobs:
           key: ${{ runner.os }}-cargo-cov-v1-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
           restore-keys: |
             ${{ runner.os }}-cargo-cov-v1-
+      - name: Name this runner's CPU for the Mesa shader cache
+        id: cpu
+        # As in `quality`: lavapipe's entries are machine code for the CPU that saved them (#1910).
+        run: echo "flags=$(grep -E '^(cpu family|model|model name|stepping|flags)[[:space:]]*:' /proc/cpuinfo | sort -u | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - name: Restore the Mesa shader cache
         id: mesa-cache
         # #1909: lavapipe compiles every shader and pipeline anew in each GPU test, and the
         # disk cache turns that into a load (a 20-test sample: 48 s warm, 56 s with an empty cache).
-        # Mesa keys entries by shader hash, so a stale entry is only dead weight, never wrong.
+        # Mesa keys entries by shader hash, so a stale entry is only dead weight; but they are
+        # machine code for the saving runner's CPU, so the key names the CPU's flags too.
         # The key names the lavapipe pin (.claude/cloud-setup.sh), the shader sources and the
         # lockfile (naga's output); a miss restores the newest entry for this lane. Only a push
         # to main saves it (the step after the tests), so a pull request reads and never writes.
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/stunt-mesa-shaders
-          key: ${{ runner.os }}-mesa-v1-cov-${{ hashFiles('.claude/cloud-setup.sh', 'Cargo.lock', 'crates/stunt-render/src/shaders/*.wgsl') }}
+          key: ${{ runner.os }}-mesa-v3-${{ steps.cpu.outputs.flags }}-cov${{ strategy.job-index }}-${{ hashFiles('.claude/cloud-setup.sh', 'Cargo.lock', 'crates/stunt-render/src/shaders/*.wgsl') }}
           restore-keys: |
-            ${{ runner.os }}-mesa-v1-cov-
+            ${{ runner.os }}-mesa-v3-${{ steps.cpu.outputs.flags }}-cov${{ strategy.job-index }}-
       - name: Point Mesa at the shader cache
         run: echo "MESA_SHADER_CACHE_DIR=$HOME/.cache/stunt-mesa-shaders" >> "$GITHUB_ENV"
       - name: Install Python environment
         run: uv sync --locked --all-groups
       - name: Rust test coverage
-        run: mise run cov-rust
+        env:
+          # On this step only: the Python tests of test_rust.py expect it unset.
+          STUNT_GPU_PART: ${{ matrix.part }}
+        run: mise run cov-rust-part
+      - name: Save the Cargo cache
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && matrix.part == '0/2' && steps.cargo-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cargo/registry
+            ~/.cargo/git
+            .cache/cargo/registry
+            .cache/cargo/git
+            target
+            !target/coverage
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
       - name: Save the Mesa shader cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.mesa-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -438,16 +478,69 @@ jobs:
           key: ${{ steps.mesa-cache.outputs.cache-primary-key }}
       - name: Python test coverage
         # Also after a failed Rust step: one failure should not hide the other language.
-        if: ${{ !cancelled() }}
+        # One part runs it, so the Python tests run once per push.
+        if: ${{ !cancelled() && matrix.part == '0/2' }}
         env:
           # The gate's `STEP_ENV` in `python/scripts/gate.py`; change both together.
           PYTEST_ADDOPTS: "-n auto --dist loadgroup"
         run: mise run cov-py
-      - name: Coverage summary
-        # Runs after a failed test step too, so a partial table still shows; the step fails
-        # itself when a coverage file is missing.
+      - name: Keep this part's coverage files
         if: ${{ !cancelled() }}
-        run: mise run cov-summary >> "$GITHUB_STEP_SUMMARY"
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          # `/` is not allowed in an artifact name: part 0/2 uploads coverage-part-0.
+          name: coverage-part-${{ strategy.job-index }}
+          path: target/coverage/lcov-part-*.info
+          if-no-files-found: warn
+          retention-days: 1
+      - name: Keep the Python coverage files
+        # Their own artifact, from the one part that runs cov-py: with them in every part's
+        # artifact, `merge-multiple` wrote several copies over one another into a corrupt JSON.
+        if: ${{ !cancelled() && matrix.part == '0/2' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: coverage-python
+          path: |
+            target/coverage/coverage.xml
+            target/coverage/coverage.json
+          if-no-files-found: warn
+          retention-days: 1
+
+  coverage-report:
+    name: Test coverage report
+    # Issue #1967: sums the `coverage` parts' lcov tracefiles and prints the tables. Runs after
+    # a failed part too, so a partial table still shows; cov-merge fails when any of the three parts is missing.
+    needs: coverage
+    if: ${{ !cancelled() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      MISE_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+        with:
+          install_args: python
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: coverage-part-*
+          path: target/coverage
+          merge-multiple: true
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: coverage-python
+          path: target/coverage
+      - name: Merge the Rust parts
+        run: mise run cov-merge
+      - name: Coverage summary
+        # The step fails itself when a coverage file is missing.
+        if: ${{ !cancelled() }}
+        # Also into the log, where a "could not be read" line is visible without the summary page.
+        run: |
+          set -o pipefail
+          mise run cov-summary | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Keep the coverage files
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

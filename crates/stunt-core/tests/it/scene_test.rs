@@ -98,6 +98,7 @@ fn scene_inputs(film: &[u8]) -> SceneInputs<'_> {
         open_models: None,
         open_model_props: &[],
         open_model_scenery: &[],
+        open_hills: &[],
     }
 }
 
@@ -542,6 +543,7 @@ fn open_box(id: u16, h: f32, colour: u8) -> stunt_core::world::PropOpenModel {
         plane: None,
         mesh: None,
         colour: Some(colour),
+        dressing: None,
     }
 }
 
@@ -561,6 +563,7 @@ fn with_no_shape_source_the_scenery_places_its_open_models() {
         scenery: Some((&scenery).into()),
         open_model_props: &actor_models,
         open_model_scenery: &scenery_models,
+        open_hills: &[],
         ..scene_inputs(&film)
     })
     .expect("load");

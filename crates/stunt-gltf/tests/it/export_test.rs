@@ -425,6 +425,8 @@ fn hierarchy_visibility_and_joints_are_preserved() {
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         });
     }
     ir.indices = vec![0, 1, 2];
@@ -538,6 +540,7 @@ pub(crate) fn load(film: &[u8], all: &[u8]) -> FilmScene {
         open_models: None,
         open_model_props: &[],
         open_model_scenery: &[],
+        open_hills: &[],
     })
     .expect("load")
     .0
@@ -720,6 +723,7 @@ fn actors_with_different_shapes_get_separate_meshes() {
         open_models: None,
         open_model_props: &[],
         open_model_scenery: &[],
+        open_hills: &[],
     })
     .expect("load");
     let glb = parse_glb(&export_scene_frame(&scene, 0.0).expect("export"));
@@ -847,6 +851,7 @@ fn world_is_exported_as_an_identity_node() {
         open_models: None,
         open_model_props: &[],
         open_model_scenery: &[],
+        open_hills: &[],
     })
     .expect("load");
 
@@ -879,6 +884,8 @@ fn unbaked_prop_world() -> World {
         decal_tie: 0,
         list_rank,
         floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     };
     let identity = Mat4::IDENTITY.to_cols_array();
     let mut ir = SodModelIr::new("WORLD_SCENERY");
@@ -1192,6 +1199,7 @@ fn frame_without_actors_still_has_a_camera() {
         open_models: None,
         open_model_props: &[],
         open_model_scenery: &[],
+        open_hills: &[],
     })
     .expect("load");
     let bytes = export_scene_frame(&scene, 0.0).expect("export");
@@ -1212,6 +1220,8 @@ fn flagged_vertex(position: [f32; 3], flags: u8) -> SodVertex {
         decal_tie: 0,
         list_rank: 0,
         floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     }
 }
 
@@ -1592,6 +1602,8 @@ fn a_block_exports_as_an_axis_aligned_cube() {
                 decal_tie: 0,
                 list_rank: 0,
                 floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
             }
         })
         .collect();

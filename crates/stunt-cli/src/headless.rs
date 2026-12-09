@@ -11,7 +11,9 @@ use stunt_core::contracts::PaletteControls;
 use stunt_core::flm::CAMERA_FORWARD;
 use stunt_core::scene::{FilmScene, RotorArm, SceneFrame, ViewCamera};
 use stunt_parity::{AdapterClass, FilmId, Geometry, RenderAdapter};
-use stunt_render::{FfmpegVideoWriter, Offscreen, PageSink, RenderedPage, Renderer, SinkError};
+use stunt_render::{
+    FfmpegVideoWriter, Look, Offscreen, PageSink, RenderedPage, Renderer, SinkError,
+};
 
 use crate::config::CliConfig;
 use crate::memory_report::MemoryReport;
@@ -25,6 +27,17 @@ use stunt_score::parity_artifacts::{PageView, RenderJournal, TickBank};
 /// render store instead.
 fn sample_png_name(index: usize) -> String {
     format!("sample_{index:04}.png")
+}
+
+/// File name written under --out-dir for a whole tick of a viewer-only look, which has no
+/// render store.
+fn tick_png_name(tick: usize) -> String {
+    format!("tick_{tick:05}.png")
+}
+
+/// Whether a run in `look` fills the render store; a viewer-only look writes tick PNGs instead.
+const fn fills_store(look: Look) -> bool {
+    matches!(look, Look::Mode13h)
 }
 
 /// Saves tightly packed RGBA8 bytes as a PNG.
@@ -98,6 +111,11 @@ impl SampleSink {
     ) -> Result<(), String> {
         if let Some(out_dir) = &self.out_dir {
             match key {
+                SampleKey::Tick(tick) if self.journal.is_none() => {
+                    let frame_path = out_dir.join(tick_png_name(tick));
+                    save_rgba_png(&frame_path, page.width(), page.height(), page.rgba())
+                        .map_err(|e| format!("{key}: {e}"))?;
+                }
                 SampleKey::Tick(tick) => {
                     let tick = u32::try_from(tick)
                         .map_err(|_| format!("{key}: tick does not fit a u32"))?;
@@ -283,7 +301,11 @@ pub(crate) fn run_headless(
     let journal = config
         .out_dir
         .as_ref()
-        .map(|dir| RenderJournal::begin(dir, film, geometry))
+        .filter(|_| fills_store(config.look))
+        .map(|dir| {
+            RenderJournal::begin(dir, film, geometry)
+                .map(|j| j.with_island_palette(scene.island_palette().cloned()))
+        })
         .transpose()
         .map_err(|error| error.to_string())?;
     let mut sink = SampleSink {
@@ -398,6 +420,7 @@ mod tests {
     fn evenly_spaced_samples_are_named_by_their_index() {
         assert_eq!(sample_png_name(1), "sample_0001.png");
         assert_eq!(sample_png_name(140), "sample_0140.png");
+        assert_eq!(tick_png_name(300), "tick_00300.png");
     }
 
     /// Scratch directory removed on drop.
@@ -500,6 +523,27 @@ mod tests {
         assert!(dir.0.join("sample_0003.png").is_file());
         assert_eq!(sink.written_frames, 1);
         assert_eq!(sink.written_video_frames, 0);
+    }
+
+    #[test]
+    fn only_the_mode13h_look_fills_the_store() {
+        assert!(fills_store(Look::Mode13h));
+        assert!(!fills_store(Look::Modern));
+        assert!(!fills_store(Look::Diagnostic));
+    }
+
+    #[test]
+    fn a_tick_with_no_store_lands_in_a_png_named_by_its_tick() {
+        let dir = TempDir::new("tick-png");
+        let mut sink = SampleSink {
+            journal: None,
+            ..store_sink(&dir.0)
+        };
+        sink.write(SampleKey::Tick(300), facts(), &page())
+            .expect("write");
+        assert!(dir.0.join("tick_00300.png").is_file());
+        assert!(!dir.0.join("render.json").exists());
+        assert_eq!(sink.written_frames, 1);
     }
 
     #[test]

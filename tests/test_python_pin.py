@@ -406,9 +406,12 @@ def _gate_import_load_violations(source: str) -> list[str]:
                 for alias in node.names
                 if alias.name.split(".")[0] == "stunt_reel"
             )
-        elif isinstance(node, ast.ImportFrom) and node.module is not None:
-            if node.module.split(".")[0] == "stunt_reel":
-                violations.append(f"line {node.lineno} imports from {node.module}")
+        elif (
+            isinstance(node, ast.ImportFrom)
+            and node.module is not None
+            and node.module.split(".")[0] == "stunt_reel"
+        ):
+            violations.append(f"line {node.lineno} imports from {node.module}")
     return violations
 
 

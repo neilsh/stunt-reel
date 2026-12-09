@@ -137,9 +137,17 @@ run = "uv run python python/scripts/worktree_init.py review"
 description = "[re] Check one .glb with no GPU: the Khronos glTF validator, then a PNG render by Blender on the CPU or F3D (mise run glb-check -- <file.glb> [--time S] [--renderer blender|f3d] [--validate-only]); needs `npm ci` in tools/glb-check and blender or f3d on PATH"
 run = "uv run python python/scripts/glb_check.py"
 
+[tasks.letter-glbs]
+description = "[re] Generate the extruded Quantico Bold letter glyphs in assets/packs/quantico-letters/ with Blender's bpy, set up in build/bpy-venv on first use (mise run letter-glbs -- [--only A,g,arrow_up] [--check])"
+run = "uv run python python/scripts/letter_glbs.py"
+
 [tasks.blender-set-zip]
 description = "[re] Zip the Blender .SET add-on in tools/blender-set to build/stunt_set.zip, ready for Blender's Install from Disk (mise run blender-set-zip)"
 run = "uv run python python/scripts/blender_set_zip.py"
+
+[tasks.bake-people]
+description = "[re] Bake the posed people (assets/packs/quaternius/posed/<id>.glb) from the Modular rigs and data/open/person_poses.toml with Blender and refresh their HASHES.tsv lines; --fit prints grid-searched pose values instead (mise run bake-people -- [--only 0x3B02,..] [--fit]); needs bpy 5.3.1 (BAKE_PYTHON, a python with the bpy wheel) or blender on PATH"
+run = "uv run python python/scripts/bake_people.py"
 
 [tasks.pr-threads]
 description = "[work] A pull request's unresolved review threads, one line each with the comment id to reply to, then its review-body findings; or reply in and resolve a thread. Uses GraphQL, or in a cloud session the proxy's REST thread routes (mise run pr-threads -- <number> [--all] | [--reply <id> --body <text>|--body-file <path>] [--resolve <id>])"
@@ -290,6 +298,13 @@ description = "[perf] Time variants of a headless render in interleaved rounds (
 run = "uv run python python/scripts/ab.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.modern-bench]
+# Imports parity_pipeline, so it names the shared cargo home like ab (tests/test_worktree_layout.py).
+depends = ["ensure"]
+description = "[perf] Time the modern look per reference film with defaults and each effect switched, on lavapipe or the GPU; writes figures.json and table.md and flags a ms/frame regression past --margin over --baseline (mise run modern-bench -- --out DIR [--films A,B] [--variants A,B] [--rounds N] [--adapter lavapipe|gpu] [--baseline FILE] [--margin 0.20] | --compare FILE --baseline FILE)"
+run = "uv run python python/scripts/modern_bench.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.icount]
 # Builds nothing, but imports parity_pipeline through ab_timing, so it names the shared cargo home like ab.
 depends = ["ensure"]
@@ -339,7 +354,7 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.frame]
 depends = ["ensure"]
-description = "[parity] Render film ticks in one process and write each beside its reference capture frame (mise run frame -- --film intro --ticks 48,92,1009 [--crop x0,y0,x1,y1] [--scale N] [--no-build] [--software-only] [--var DBG_X=0,1]; --var draws one panel per value after the capture)"
+description = "[parity] Render film ticks in one process per look and write each beside its reference capture frame (mise run frame -- (--film intro | --flm PATH [--open-models]) --ticks 48,92,1009 [--look mode13h|modern|both] [--crop x0,y0,x1,y1] [--scale N] [--no-build] [--software-only] [--var DBG_X=0,1] [-- <modern-look flags>]; --var draws one panel per value after the capture)"
 run = "uv run python python/scripts/parity_frame.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
@@ -347,6 +362,24 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 depends = ["ensure"]
 description = "[re] Run stuntreel shape-views once per DBG_* value and draw only the shapes whose geometry hash changed (mise run shape-diff -- --var DBG_X=0,1 [--shapes IDS|FILE] [--archive X.ALL] [--views top,side,front] [--tile PX] [--no-build]; the archive defaults to SUPERSET.ALL)"
 run = "uv run python python/scripts/shape_diff.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[tasks.scene-compare]
+depends = ["ensure"]
+description = "[re] Render one film tick once per named variant plus the game frame, and draw the labelled panels side by side (mise run scene-compare -- <FILM.FLM> <TICK> --variant NAME[:ENV=VAL[,ENV=VAL...]] [--variant ...] [--no-game] [--no-build] [--out PNG] [-- <extra stuntreel args>])"
+run = "uv run python python/scripts/scene_compare.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[tasks.open-model-stills]
+depends = ["ensure"]
+description = "[parity] Render the fixed open-model reference stills, each film's game render beside its open-model render (LOCATION 2000, CTRY 1000, INTRO 1009, INTRUD2 9700, TRAINTNL 584), for an open-model PR's project thread (mise run open-model-stills -- [--out-dir DIR] [--only FILM,..] [--no-build] [-- <extra stuntreel args>])"
+run = "uv run python python/scripts/open_model_stills.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[tasks.prop-sheet]
+depends = ["ensure"]
+description = "[re] Draw one labelled contact sheet of every open-model prop beside its original shape (mise run prop-sheet -- [--group G,..] [--ids 0x..,..] [--out PNG] [--archive X.ALL] [--views top,side,front] [--tile PX] [--no-build]; the archive defaults to SUPERSET.ALL)"
+run = "uv run python python/scripts/prop_sheet.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.batch-parity]
@@ -453,6 +486,12 @@ depends = ["ensure"]
 run = "uv run python python/scripts/map_contacts.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.open-model-score]
+description = "[re] Score each corpus film's contacts and framing drawn with data/open's open models (recall, actor-in-rock, framing) into <data root>/catalog/open-model-score/ (mise run open-model-score -- [--vault-only] [--limit N] [--out DIR] [--data-root DIR])"
+depends = ["ensure"]
+run = "uv run python python/scripts/open_model_score.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.capture-compare]
 description = "[capture] Compare two frame captures of one film page by page, paired by film_tick, or by render tick with --pair render: identical pages, differing pixels, equal palettes (mise run capture-compare -- <capture A> <capture B> [--shift N] [--pair tag|render])"
 run = "uv run python python/scripts/capture_compare.py"
@@ -472,6 +511,10 @@ run = "uv run python python/scripts/cloud_assets.py"
 [tasks.public-assets]
 description = "[session] Build or fetch the handbook's free PLAYONE kit zip in the public R2 bucket; fetch needs no credentials (mise run public-assets -- [--data-root DIR] build|fetch|status; ADR 0067)"
 run = "uv run python python/scripts/public_assets.py"
+
+[tasks.doctor]
+description = "[session] Check the environment without starting or fetching anything, one line per tool: dsh, blender, the lavapipe Vulkan ICD, uv and the data root's archives; --cloud makes dsh, the ICD and the archives required (mise run doctor -- [--cloud])"
+run = "uv run python python/scripts/doctor.py \"$@\""
 
 [tasks.cloud-session-start]
 description = "[session] The SessionStart hook: in a cloud session only, rerun the cloud setup, fetch the game archives, build the game trees and SUPERSET.ALL (ADR 0039)"
@@ -516,6 +559,9 @@ if [ -x /opt/kache/bin/kache ] && [ -n "${CLAUDE_ENV_FILE:-}" ]; then
     'export KACHE_CACHE_DIR=/opt/kache/store' \
     'export KACHE_CONFIG=/etc/kache/config.toml' >>"$CLAUDE_ENV_FILE"
 fi
+# Doctor is diagnostic: its lines and exit status go to the log, so the hook still exits 0
+# with one stdout line whether or not a tool or archive is missing.
+mise run doctor -- --cloud >>"$log" 2>&1 || true
 '''
 run_windows = "exit 0"
 
@@ -635,7 +681,7 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.cov-rust]
 depends = ["ensure"]
-description = "[coverage] Test coverage of the whole Rust workspace (GPU tests included; they skip without an adapter, and STUNT_REQUIRE_GPU=1 fails instead); prints the summary and writes target/coverage/lcov.info (the CI `coverage` job)"
+description = "[coverage] Test coverage of the whole Rust workspace (GPU tests included; they skip without an adapter, and STUNT_REQUIRE_GPU=1 fails instead); prints the summary and writes target/coverage/lcov.info (the CI `coverage` job runs cov-rust-part instead)"
 # Stable toolchain: line and region coverage, no --branch or doctests (nightly). The regex drops
 # the integration test files (crates/*/tests/) and the registry sources (CARGO_HOME sits inside
 # the checkout, where llvm-cov does not take them for dependencies) from the denominator;
@@ -652,6 +698,18 @@ run = [
   "cargo llvm-cov report --ignore-filename-regex \"crates.[a-z-]+.tests.|.registry.src.\" --lcov --output-path target/coverage/lcov.info",
 ]
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[tasks.cov-rust-part]
+depends = ["ensure"]
+description = "[coverage] One part of a sharded Rust coverage run: STUNT_GPU_PART=0/n the workspace tests, k/n the k-th deal of the gpu tests; writes target/coverage/lcov-part-<k>.info (the CI `coverage` matrix, python/scripts/cov_rust_part.py)"
+run = "python python/scripts/cov_rust_part.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[tasks.cov-merge]
+description = "[coverage] Sum the target/coverage/lcov-part-{0,1,2}.info files cov-rust-part wrote into target/coverage/lcov.info (python/scripts/lcov_merge.py)"
+# The three part names follow ci.yml's coverage matrix (STUNT_GPU_PART 0/2, 1/2, 2/2): a missing
+# part fails the merge instead of understating the table.
+run = "python python/scripts/lcov_merge.py target/coverage/lcov.info target/coverage/lcov-part-0.info target/coverage/lcov-part-1.info target/coverage/lcov-part-2.info"
 
 [tasks.test-py]
 description = "[gate] Run Python pytest suite; `mise run test-py -- <path> [-k <expr>]` runs part of it"
@@ -702,7 +760,7 @@ run = [
 ]
 
 [tasks.cov-summary]
-description = "[coverage] The coverage tables (per crate, per package) from the files cov-rust and cov-py wrote, as Markdown for a job summary (python/scripts/cov_summary.py)"
+description = "[coverage] The coverage tables (per crate, per package) from the files cov-rust (or cov-merge) and cov-py wrote, as Markdown for a job summary (python/scripts/cov_summary.py)"
 run = "python python/scripts/cov_summary.py"
 
 # The three gate tasks dispatch one script (ADR 0014; lanes: ADR 0016). The step list is the
@@ -765,7 +823,9 @@ run = "python python/scripts/gate.py all --full"
 # test carries it too, so a pull request proves tach runs on Windows (ADR 0050).
 [tasks.check-windows-smoke]
 description = "[gate] Windows-only smoke: the tests marked `windows` (junctions, reparse points, .cache links, build locks, tach's module layers)"
-run = "uv run pytest -m windows"
+# Across every core as the gate runs pytest (ADR 0040): serial, the ~1,550 tests took 7.7 min,
+# the pull request's slowest job.
+run = "uv run pytest -m windows -n auto --dist loadgroup --durations=20"
 
 [tasks.verify-corpus]
 description = "[session] Compile research/formats/**/*.ksy and check them against local corpus/ files (opt-in; corpus is gitignored)"

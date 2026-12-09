@@ -88,3 +88,12 @@ fn articulated_joint_turn_roundtrips_and_defaults_to_none() {
     let old: NodeKind = serde_json::from_str(legacy).expect("legacy joint loads");
     assert!(matches!(old, NodeKind::ArticulatedJoint { turn: None, .. }));
 }
+
+/// The modern-look gate survives a JSON roundtrip (#1965).
+#[cfg(feature = "serde")]
+#[test]
+fn modern_look_visibility_roundtrips() {
+    let json = serde_json::to_string(&VisibilityCondition::ModernLook).expect("serializes");
+    let back: VisibilityCondition = serde_json::from_str(&json).expect("deserializes");
+    assert_eq!(back, VisibilityCondition::ModernLook);
+}

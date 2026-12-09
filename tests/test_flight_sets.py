@@ -9,11 +9,8 @@ from pathlib import Path
 from typing import cast
 
 import flight_sets
-import pytest
 
 from stunt_reel import link
-
-pytestmark = pytest.mark.windows
 
 REPO = Path(__file__).resolve().parents[1]
 NAMES = [

@@ -446,6 +446,7 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
             .map(|s| &s.features),
         open_model_props: &actor_models,
         open_model_scenery: &scenery_models,
+        open_hills: kit.map_or(&[], |o| o.hills.as_slice()),
     };
 
     let (scene, report) = FilmScene::load_with_timeline(timeline, &inputs)
@@ -455,6 +456,12 @@ fn build_film_scene(src: &SceneSources<'_>) -> Result<(FilmScene, FilmId, Durati
     let scene = match (&files, src.open_models) {
         (ShapeFiles::None, Some(open_model)) => scene.with_images(open_model.cels.clone()),
         _ => scene,
+    };
+    // Whenever open models draw, the island draws in their palette, which their colours were
+    // snapped to (issue #1949); a film drawn from its shapes alone keeps the game's.
+    let scene = match src.open_models.and_then(|o| o.palette.clone()) {
+        Some(palette) => scene.with_island_palette(palette),
+        None => scene,
     };
     let world_build = scene.world_build();
     let anchor_source = if island.from_player {
@@ -796,6 +803,8 @@ fn create_default_aircraft_ir() -> SodModelIr {
         decal_tie: 0,
         list_rank: 0,
         floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
     };
     ir.vertices = vec![
         vertex([0.0, 0.5, 4.0], 40, 0),   // nose

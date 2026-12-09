@@ -86,7 +86,7 @@ The coordinator does step 1 and any claim release (`Released claim: <why>.`, swa
 
 ## A detailed plan before dsh
 
-A `model-tier:medium` issue goes to dsh only when Neil names dsh ([`harness.md`](../../../docs/harness.md#policy-any-agent)).
+A `model-tier:medium` issue goes to dsh first when it holds a detailed plan (an `## Implementation plan` or `## Implementer brief (dsh-ready)` comment at the detail below), or when Neil names dsh ([`harness.md`](../../../docs/harness.md#policy-any-agent)).
 Before dispatch, an Opus planner claims it, posts a `## Implementation plan` comment with `--body-file`, and releases the claim, as [Planning an issue](#planning-an-issue-statusneeds-plan) does, unless the issue already holds a plan at this detail.
 A detailed plan names files and functions with line anchors at a stated `origin/main` SHA, the step-by-step approach, the tests to add with what each asserts, checkable acceptance criteria, verification commands, and what is out of scope.
 The coordinator checks it against the issue and dispatches; it goes to `status:plan-review` only when it raises a decision that is the owner's, overriding the planning flow's ambiguity route for this case.

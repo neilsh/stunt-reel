@@ -10,5 +10,6 @@
 )]
 
 mod set_cmd_test;
+mod set_roundtrip_test;
 mod timing_test;
 mod workers_test;

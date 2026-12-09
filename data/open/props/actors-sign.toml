@@ -1,0 +1,8 @@
+# actors-sign rows split out of actors.toml when it outgrew 24 KiB.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-sign"
+
+[[prop]]
+id = 0x0373
+solid = true
+generator = "sign"

@@ -1,0 +1,1673 @@
+# Vault and actor shapes that are no vehicle: eggs, birds, the camera rig, plates, spheres.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors"
+
+[[prop]]
+id = 0x0101
+min = [0.0, 0.0, 0.0]
+max = [0.2, 0.2, 0.7]
+
+[[prop]]
+id = 0x0105
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 8.0, 4.0]
+sprite = true
+
+[[prop]]
+id = 0x0106
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 8.0, 4.0]
+sprite = true
+
+[[prop]]
+id = 0x0107
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 8.0, 4.0]
+sprite = true
+
+[[prop]]
+id = 0x010E
+min = [0.0, 0.0, 0.0]
+max = [0.2, 0.2, 0.2]
+generator = "egg"
+
+[[prop]]
+id = 0x010F
+min = [-0.5, 0.0, -0.5]
+max = [0.6, 0.2, 0.5]
+generator = "fried_egg"
+
+[[prop]]
+id = 0x021F
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0220
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0222
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0223
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0225
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0226
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0261
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x0263
+solid = true
+generator = "barn:open"
+
+[[prop]]
+id = 0x0290
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 12.8, 0.0]
+solid = true
+generator = "arch"
+
+[[prop]]
+id = 0x0299
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x029B
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x029C
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x029E
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x029F
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x02C7
+solid = true
+generator = "town_block:0"
+
+[[prop]]
+id = 0x02C8
+solid = true
+generator = "town_block:1"
+
+[[prop]]
+id = 0x02CA
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 16.0, 21.0]
+solid = true
+generator = "town_block:3"
+
+[[prop]]
+id = 0x02CC
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 16.0, 21.0]
+solid = true
+generator = "town_block:3"
+
+[[prop]]
+id = 0x02CE
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 20.0, 21.0]
+solid = true
+generator = "hangar:open:grey"
+
+[[prop]]
+id = 0x02D0
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 24.0, 21.0]
+solid = true
+generator = "town_block:1"
+
+[[prop]]
+id = 0x02D2
+solid = true
+generator = "town_block:3"
+
+[[prop]]
+id = 0x02D4
+min = [-21.0, 0.0, -15.1]
+max = [15.1, 32.0, 21.0]
+solid = true
+generator = "town_block:5"
+
+[[prop]]
+id = 0x02D7
+solid = true
+generator = "town_block:1"
+
+[[prop]]
+id = 0x02D9
+solid = true
+generator = "town_block:2"
+
+[[prop]]
+id = 0x02DB
+solid = true
+generator = "town_block:3"
+
+[[prop]]
+id = 0x02DD
+solid = true
+generator = "town_block:4"
+
+[[prop]]
+id = 0x02DF
+solid = true
+generator = "town_block:5"
+
+[[prop]]
+id = 0x02E1
+solid = true
+generator = "town_block:0"
+
+[[prop]]
+id = 0x02E3
+solid = true
+generator = "town_block:1"
+
+[[prop]]
+id = 0x02E5
+solid = true
+generator = "town_block:2"
+
+[[prop]]
+id = 0x032E
+solid = true
+generator = "arch:tan"
+yaw = 1
+
+[[prop]]
+id = 0x0358
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x035F
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0360
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0362
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0363
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0365
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0366
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x03A2
+solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03A6
+solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03AA
+solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03AE
+solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03B2
+solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03B5
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03B6
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03B7
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03B8
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03B9
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03BA
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03BB
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03BC
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03BD
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x03F3
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x03F6
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x046A
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x046C
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x04AF
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x04B0
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x04B2
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x04B3
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x04B5
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x04B6
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0502
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0503
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0505
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0506
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0509
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x050C
+solid = true
+generator = "bush:clump"
+
+[[prop]]
+id = 0x050D
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x050F
+solid = true
+generator = "bush:clump"
+
+[[prop]]
+id = 0x0510
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0512
+solid = true
+generator = "bush:clump"
+
+[[prop]]
+id = 0x0513
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0597
+solid = true
+generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
+id = 0x0598
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x059A
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x059B
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x059D
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x059E
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x05C9
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x066F
+solid = true
+generator = "town_block:3"
+
+[[prop]]
+id = 0x0671
+solid = true
+generator = "church"
+
+[[prop]]
+id = 0x0677
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x067A
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x067C
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0680
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0686
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0688
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x068A
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0692
+solid = true
+generator = "hangar:curved:olive"
+
+[[prop]]
+id = 0x0698
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x069A
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x069E
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06A0
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06A6
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x06AB
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x06AF
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06B1
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06B3
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06B5
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06BA
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06DF
+solid = true
+generator = "lot:house:2"
+
+[[prop]]
+id = 0x06EA
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x06EE
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0753
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0754
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x0756
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0757
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0759
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x075A
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0770
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x0773
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x0774
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x0777
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x077B
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x077C
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x077F
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x0780
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0783
+solid = true
+generator = "tree:row:diag2"
+
+[[prop]]
+id = 0x0784
+solid = true
+generator = "lot:house"
+
+[[prop]]
+id = 0x0787
+solid = true
+generator = "tree:row:diag2"
+
+[[prop]]
+id = 0x078B
+solid = true
+generator = "tree:row:diag2"
+
+[[prop]]
+id = 0x078F
+solid = true
+generator = "tree:row:diag2"
+
+[[prop]]
+id = 0x079B
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x07A1
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07A2
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07A3
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07A4
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07A5
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07A6
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x07A7
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x07A8
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07A9
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07AA
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07AB
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07AC
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07AD
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07AE
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x07AF
+solid = true
+generator = "tree:row"
+
+[[prop]]
+id = 0x3A26
+min = [-0.1, 0.0, -0.3]
+max = [0.1, 0.4, 0.3]
+generator = "camera_rig"
+
+[[prop]]
+id = 0x3A27
+solid = true
+generator = "camera_rig"
+
+[[prop]]
+id = 0x3A4C
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A4D
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A4E
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A4F
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A50
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A51
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A52
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A53
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A54
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A55
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A56
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A57
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A58
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A59
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A5A
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A5B
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A5C
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A5E
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A5F
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A60
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A61
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A62
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A64
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A66
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A67
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A6A
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A6C
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A6E
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A6F
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A70
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A71
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A72
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A73
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A74
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A75
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A76
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A77
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A78
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A79
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3A7A
+solid = true
+generator = "sphere"
+
+[[prop]]
+id = 0x3B02
+class = "person"
+generator = "person:standing:brown"
+
+[[prop]]
+id = 0x3B03
+class = "person"
+generator = "person:holding:blue"
+
+[[prop]]
+id = 0x3B04
+generator = "cactus:green"
+
+[[prop]]
+id = 0x3B05
+generator = "cactus:green"
+
+[[prop]]
+id = 0x3B06
+class = "person"
+generator = "person:camera:olive"
+
+[[prop]]
+id = 0x3B07
+class = "person"
+generator = "person:holding:red"
+
+[[prop]]
+id = 0x3B08
+
+[[prop]]
+id = 0x3B09
+generator = "animal:small:brown"
+
+[[prop]]
+id = 0x3B0A
+
+[[prop]]
+id = 0x3B0B
+
+[[prop]]
+id = 0x3B0C
+generator = "animal:bird:white"
+
+[[prop]]
+id = 0x3B0D
+class = "person"
+generator = "person:hanging:olive"
+
+[[prop]]
+id = 0x3B0E
+class = "person"
+generator = "person:hanging:grey"
+
+[[prop]]
+id = 0x3B0F
+class = "person"
+generator = "person:hanging:grey"
+yaw = 2
+
+[[prop]]
+id = 0x3B10
+generator = "animal:large:brown"
+
+[[prop]]
+id = 0x3B11
+generator = "animal:large:tan"
+
+[[prop]]
+id = 0x3B12
+generator = "animal:large:black"
+
+[[prop]]
+id = 0x3B13
+solid = true
+
+[[prop]]
+id = 0x3B14
+class = "person"
+generator = "person:arms_out:red"
+
+[[prop]]
+id = 0x3B15
+generator = "animal:low:tan"
+
+[[prop]]
+id = 0x3B16
+generator = "animal:low:tan"
+
+[[prop]]
+id = 0x3B17
+solid = true
+
+[[prop]]
+id = 0x3B18
+class = "person"
+generator = "person:standing:green"
+
+[[prop]]
+id = 0x3B19
+class = "person"
+generator = "person:holding:grey"
+
+[[prop]]
+id = 0x3B1A
+class = "person"
+generator = "person:holding:grey"
+
+[[prop]]
+id = 0x3B1B
+class = "person"
+generator = "person:running:tan"
+yaw = 1
+
+[[prop]]
+id = 0x3B1C
+class = "person"
+generator = "person:holding:blue"
+
+[[prop]]
+id = 0x3B1D
+class = "person"
+generator = "person:arms_out:red"
+
+[[prop]]
+id = 0x3B1E
+class = "person"
+generator = "person:holding:green"
+
+[[prop]]
+id = 0x3B1F
+class = "person"
+generator = "person:holding:blue"
+
+[[prop]]
+id = 0x3B20
+class = "person"
+generator = "person:camera:red"
+
+[[prop]]
+id = 0x3B21
+class = "person"
+generator = "person:camera:black"
+
+[[prop]]
+id = 0x3B22
+generator = "animal:small:grey"
+
+[[prop]]
+id = 0x3B23
+class = "person"
+generator = "person:hanging:black"
+
+[[prop]]
+id = 0x3B24
+class = "person"
+generator = "person:hanging:black"
+yaw = 2
+
+[[prop]]
+id = 0x3B25
+class = "person"
+generator = "person:arms_out:blue"
+
+[[prop]]
+id = 0x3B26
+class = "person"
+generator = "person:arms_out:white"
+
+[[prop]]
+id = 0x3B27
+class = "person"
+generator = "person:standing:brown"
+
+[[prop]]
+id = 0x3B28
+solid = true
+generator = "tree:lowpoly:round:grey:mid"
+
+[[prop]]
+id = 0x3B29
+solid = true
+generator = "tree:lowpoly:round:grey:mid"
+
+[[prop]]
+id = 0x3B2A
+min = [-1.6, 0.0, -1.6]
+max = [1.6, 3.4, 1.6]
+generator = "tree:lowpoly:round:grey:mid"
+
+[[prop]]
+id = 0x3B2B
+solid = true
+generator = "tree:lowpoly:round:grey:light"
+
+[[prop]]
+id = 0x3B2C
+min = [-0.9, 0.0, -0.9]
+max = [0.9, 2.5, 0.9]
+
+[[prop]]
+id = 0x3B2D
+solid = true
+generator = "tree:lowpoly:round:grey:light"
+
+[[prop]]
+id = 0x3B2E
+min = [-2.9, 0.0, -2.9]
+max = [3.0, 5.2, 3.0]
+generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
+id = 0x3B2F
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x3B30
+min = [-2.9, 0.0, -2.9]
+max = [3.0, 4.3, 3.0]
+generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
+id = 0x3B31
+solid = true
+
+[[prop]]
+id = 0x3B32
+solid = true
+
+[[prop]]
+id = 0x3B33
+solid = true
+
+[[prop]]
+id = 0x3B34
+solid = true
+
+[[prop]]
+id = 0x3B35
+solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x3B36
+solid = true
+generator = "tree:lowpoly:poplar:mid"
+
+[[prop]]
+id = 0x3B37
+solid = true
+generator = "tree:lowpoly:poplar:middark"
+
+[[prop]]
+id = 0x3B38
+solid = true
+generator = "tree:lowpoly:poplar:middark"
+
+[[prop]]
+id = 0x3B39
+min = [-1.9, 0.0, -2.1]
+max = [1.9, 6.0, 2.0]
+
+[[prop]]
+id = 0x3B3A
+min = [-2.2, 0.0, -2.3]
+max = [2.2, 5.1, 2.3]
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x3B3B
+solid = true
+generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
+id = 0x3B3C
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x3B3D
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x3B3E
+min = [-1.6, 0.0, -1.6]
+max = [1.6, 5.6, 1.6]
+
+[[prop]]
+id = 0x3B3F
+solid = true
+generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
+id = 0x3B40
+solid = true
+generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
+id = 0x3B41
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x3B42
+solid = true
+generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
+id = 0x3B43
+solid = true
+generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
+id = 0x3B44
+solid = true
+generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
+id = 0x3F02
+generator = "tile:towel:red"
+
+[[prop]]
+id = 0x3F03
+generator = "tile:towel:red"
+
+[[prop]]
+id = 0x3F04
+generator = "tile:towel:sand"
+
+[[prop]]
+id = 0x3F05
+generator = "tile:towel:red"
+
+[[prop]]
+id = 0x3F06
+generator = "tile:towel:sand"
+
+[[prop]]
+id = 0x3F0C
+solid = true
+generator = "bench:wood"
+
+[[prop]]
+id = 0x3F0E
+solid = true
+generator = "tent:camo"
+
+[[prop]]
+id = 0x3F0F
+pass_through = true
+generator = "cloud:bank"
+
+[[prop]]
+id = 0x3F10
+pass_through = true
+generator = "cloud:bank"
+
+[[prop]]
+id = 0x3F11
+pass_through = true
+generator = "cloud:bank"
+
+[[prop]]
+id = 0x3F12
+pass_through = true
+generator = "cloud:bank"
+
+[[prop]]
+id = 0x3F13
+pass_through = true
+generator = "cloud:bank"
+
+[[prop]]
+id = 0x3F15
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x3F19
+solid = true
+generator = "bush:clump"
+
+[[prop]]
+id = 0x3F1A
+solid = true
+generator = "mound:fairway"
+
+[[prop]]
+id = 0x3F1B
+solid = true
+generator = "mound:fairway"
+
+[[prop]]
+id = 0x3F1C
+solid = true
+generator = "mound:fairway"
+
+[[prop]]
+id = 0x3F1D
+solid = true
+generator = "mound:fairway"
+
+[[prop]]
+id = 0x3F1F
+generator = "tile:fairway"
+
+[[prop]]
+id = 0x3F20
+generator = "tile:fairway"
+
+[[prop]]
+id = 0x3F23
+generator = "blocks:stone"
+
+[[prop]]
+id = 0x3F24
+generator = "tile:green"
+
+[[prop]]
+id = 0x3F28
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x3F2D
+generator = "tile:path:diag"
+
+[[prop]]
+id = 0x3F30
+solid = true
+generator = "hedge:maze"
+
+[[prop]]
+id = 0x3F37
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x3F4B
+solid = true
+generator = "bin:trash"
+
+[[prop]]
+id = 0x3F4D
+solid = true
+generator = "trough"
+
+[[prop]]
+id = 0x4003
+solid = true
+generator = "landmark:alcatraz"
+
+[[prop]]
+id = 0x4004
+solid = true
+generator = "landmark:arch"
+
+[[prop]]
+id = 0x4009
+solid = true
+generator = "landmark:drum"
+
+[[prop]]
+id = 0x400B
+solid = true
+generator = "landmark:tower:clock"
+
+[[prop]]
+id = 0x400E
+solid = true
+generator = "landmark:pagoda"
+
+[[prop]]
+id = 0x4017
+solid = true
+generator = "church"
+
+[[prop]]
+id = 0x4019
+solid = true
+generator = "landmark:skyscraper"
+
+[[prop]]
+id = 0x4020
+solid = true
+generator = "landmark:tower:round"
+
+[[prop]]
+id = 0x4021
+solid = true
+generator = "landmark:tower:mound"
+
+[[prop]]
+id = 0x4022
+solid = true
+generator = "landmark:stadium"
+
+[[prop]]
+id = 0x4023
+solid = true
+generator = "barn:open"
+
+[[prop]]
+id = 0x4024
+solid = true
+generator = "barn:open"
+
+[[prop]]
+id = 0x4025
+solid = true
+generator = "landmark:butte"
+
+[[prop]]
+id = 0x4026
+solid = true
+generator = "landmark:cafe"
+
+[[prop]]
+id = 0x4027
+solid = true
+generator = "landmark:figure:dog"
+
+[[prop]]
+id = 0x4028
+solid = true
+generator = "landmark:fountain"
+
+[[prop]]
+id = 0x402C
+solid = true
+generator = "landmark:head"
+
+[[prop]]
+id = 0x402E
+solid = true
+generator = "landmark:skyscraper"
+
+[[prop]]
+id = 0x4031
+solid = true
+generator = "ferris_wheel"
+
+[[prop]]
+id = 0x4036
+solid = true
+generator = "arch"
+
+[[prop]]
+id = 0x4043
+solid = true
+generator = "landmark:statue"
+
+[[prop]]
+id = 0x4049
+solid = true
+generator = "landmark:pyramid:stepped"
+
+[[prop]]
+id = 0x404D
+solid = true
+generator = "landmark:observatory"
+
+[[prop]]
+id = 0x404E
+solid = true
+generator = "landmark:tower:dome"
+
+[[prop]]
+id = 0x4050
+solid = true
+generator = "landmark:platform:oil"
+
+[[prop]]
+id = 0x4055
+solid = true
+generator = "landmark:hall:tower"
+
+[[prop]]
+id = 0x405B
+solid = true
+generator = "landmark:hall:columns"
+
+[[prop]]
+id = 0x405C
+solid = true
+generator = "landmark:ring:5"
+
+[[prop]]
+id = 0x4063
+solid = true
+generator = "landmark:pyramid"
+
+[[prop]]
+id = 0x4064
+solid = true
+generator = "landmark:pyramid"
+
+[[prop]]
+id = 0x4065
+solid = true
+generator = "landmark:pyramid"
+
+[[prop]]
+id = 0x4067
+solid = true
+generator = "hangar:curved:grey"
+
+[[prop]]
+id = 0x406B
+solid = true
+generator = "landmark:ruin:0"
+
+[[prop]]
+id = 0x406C
+solid = true
+generator = "landmark:ruin:1"
+
+[[prop]]
+id = 0x406D
+solid = true
+generator = "landmark:ruin:2"
+
+[[prop]]
+id = 0x406E
+solid = true
+generator = "landmark:ruin:3"
+
+[[prop]]
+id = 0x406F
+solid = true
+generator = "landmark:ruin:4"
+
+[[prop]]
+id = 0x4070
+solid = true
+generator = "landmark:ruin:5"
+
+[[prop]]
+id = 0x4071
+solid = true
+generator = "landmark:ruin:6"
+
+[[prop]]
+id = 0x4077
+solid = true
+generator = "landmark:figure:sphinx"
+
+[[prop]]
+id = 0x4078
+solid = true
+generator = "landmark:arch:curve"
+
+[[prop]]
+id = 0x407B
+solid = true
+generator = "landmark:stones"
+
+[[prop]]
+id = 0x407C
+solid = true
+
+[[prop]]
+id = 0x407D
+solid = true
+generator = "landmark:stones"
+
+[[prop]]
+id = 0x4080
+solid = true
+generator = "landmark:shells"
+
+[[prop]]
+id = 0x4081
+solid = true
+generator = "landmark:hall:dome"
+
+[[prop]]
+id = 0x4089
+solid = true
+generator = "landmark:skyscraper:spire"
+
+[[prop]]
+id = 0x408A
+solid = true
+generator = "landmark:skyscraper:twin"
+
+[[prop]]
+id = 0x408B
+solid = true
+generator = "landmark:temple"
+
+[[prop]]
+id = 0x408E
+solid = true
+generator = "landmark:hall:pool"
+
+[[prop]]
+id = 0x408F
+solid = true
+generator = "windmill"
+
+[[prop]]
+id = 0x7F0E
+min = [-0.2, 0.0, -0.1]
+max = [0.2, 0.2, 0.2]
+generator = "bird"
+
+[[prop]]
+id = 0x7F31
+min = [-1.0, 0.0, -0.4]
+max = [1.0, 0.3, 0.4]
+generator = "bird"

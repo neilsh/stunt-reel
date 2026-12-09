@@ -32,7 +32,8 @@ Windows gets a smoke test rather than the whole gate on pull requests because ev
 Pushes to `main` run the full `check-windows` too: `gate.py all --full`, so every Rust and Python step — format, lint, module layers, typecheck, rustdoc, both test suites in parallel, the no-default-features matrix and the wasm32 check — with the Kaitai compiler and prek required; GPU tests skip without a driver.
 `workflow_dispatch` runs the jobs a push to `main` runs, on any branch.
 A separate job checks the declared MSRV (`1.100`), with a Cargo cache keyed on the lockfile and that toolchain, skipping when `Cargo.toml`'s `rust-version` and `mise.toml`'s rust pin name the same major.minor; a `cargo deny` job enforces the dependency policy.
-A `coverage` job on Ubuntu, on pushes to `main` and manual runs but never on a pull request ([issue #1776](https://github.com/neilsh/stunt-reel/issues/1776)), runs `mise run cov-rust` and `cov-py` with lavapipe and `STUNT_REQUIRE_GPU=1`, appends a Rust table with a row per crate and a Python table with a row per package to the job summary and keeps the lcov, XML and JSON files as an artifact ([issue #860](https://github.com/neilsh/stunt-reel/issues/860)).
+A `coverage` job on Ubuntu, on pushes to `main` and manual runs but never on a pull request ([issue #1776](https://github.com/neilsh/stunt-reel/issues/1776)), runs the Rust tests under coverage in three parallel parts (`mise run cov-rust-part` with `STUNT_GPU_PART` 0/2, 1/2 and 2/2: the workspace tests, then half the `gpu` tests each; [issue #1967](https://github.com/neilsh/stunt-reel/issues/1967)) and `cov-py` in the first, with lavapipe and `STUNT_REQUIRE_GPU=1`.
+A `coverage-report` job sums the parts' lcov tracefiles (`mise run cov-merge`), appends a Rust table with a row per crate and a Python table with a row per package to the job summary and keeps the lcov, XML and JSON files as an artifact ([issue #860](https://github.com/neilsh/stunt-reel/issues/860)).
 It reports absolute figures only: no floor, no outside service, and it is not a required check, since `quality` decides whether the tests pass.
 Its instrumented build has a cargo cache key of its own.
 The cargo cache falls back to the newest previous lockfile through `restore-keys`, so a dependency bump rebuilds a delta instead of the whole workspace — a cold gate run measured 10m40 against 4m19 warm.
@@ -56,6 +57,10 @@ Every test in it wraps its body in `common::gpu_test`, which holds one process-w
 The join is the point (`[Bounded Observation]`, one NVIDIA RTX 4070 laptop): a thread that had used NVIDIA's OpenGL driver (`nvoglv64.dll`, reached through the software-only adapter's all-backends instance, or a dropped GL instance's `wgpu-hal WGL Instance Thread`) and exited after the lock was released ran its `DllMain` detach holding the loader lock, and deadlocked against the next test's Vulkan `request_device` loading a DLL (12 hangs in 150 runs without the join, none in 200 with it).
 For the same reason a test that builds its own `wgpu::Instance` leaves out `Backends::GL`: wgpu ends the WGL thread after the instance drops, outside any lock.
 _Source: [2026-11-07: GPU tests hang on an NVIDIA laptop](../work/2026-11/distill-development/journal.md#2026-11-07-gpu-tests-hang-on-an-nvidia-laptop)._
+
+On Linux the tests of one process share one device and its scene pipelines (`GpuContext`, `common::shared_context`), since making the pipelines took most of opening a renderer on lavapipe; elsewhere each test opens its own device until a run on NVIDIA's Windows driver shows sharing keeps clear of the deadlock above.
+One run each on a 4-vCPU cloud box (lavapipe, warm Mesa cache, one process, `--test-threads 4`) took the whole binary 71 s against 418 s on main ([#1910](https://github.com/neilsh/stunt-reel/issues/1910)).
+CI's Mesa shader cache is keyed by the runner's CPU flags. `[Hypothesis]` lavapipe's entries are machine code for the CPU that saved them, and restoring another runner model's entries is why GPU shards crashed with SIGILL (exit -4) after a cache restore in three runs on 2026-12-07 (#1910).
 
 ## A PermissionError on Windows
 

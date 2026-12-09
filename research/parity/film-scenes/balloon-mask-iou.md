@@ -59,7 +59,7 @@ _Source: [the canopy's vector program sets the walls' facing flag](../../../work
 
 Since #1707 an actor's `REJ` gates take the verdict of its register program replayed in integers per draw ([facing flags](../../playone-exe/sod-vm-facing.md#facing-flags-op_rej-and-op_ifvis)), which passes the right wall.
 At 749 the capture's wall covers 110 pixels of rows 60 to 123; ours drew none of them, 44 after #1707 and 55 since list-order painting (ADR 0066), every one where the capture does; after #1707 it filled column 225 from row 64 to 96, and since ADR 0066 it draws 36 of the capture's 38 wall pixels there in rows 60 to 99 (`[Bounded Observation]`, one frame).
-The capture's wall is two columns wide there, and its second column is the top face's in ours, as in rows 100 to 123: `PLAYONE` paints the wall over the top faces' edge column, which ours leaves to the top face.
+The capture's wall is two columns wide there, and its second column is the top face's in ours, as in rows 100 to 123: our wall's vertices fall a column short of `PLAYONE`'s registers there (open questions).
 _Source: [an integer register replay decides `REJ`'s gates per draw](../../../work/2026-12/1707_rej-replay/journal.md#2026-12-03-an-integer-register-replay-decides-rejs-gates-per-draw), [#1713's re-measure](https://github.com/neilsh/stunt-reel/issues/1713)._
 
 ## Ruled out
@@ -70,7 +70,7 @@ _Source: [an integer register replay decides `REJ`'s gates per draw](../../../wo
 
 * **The canopy's end walls as `REJ` rounding a grazing dot product** (2026-12-03): `REJ`'s integer arithmetic on the model points floored through the view hides flag 150 at 749 on each of 2,592 floor combinations of its modelled registers (smallest dot `+3812`, `[Supported Inference]`), so the integer gate #1703's plan proposed would draw nothing more ([`REJ`'s own rounding](../../../work/2026-12/1703_canopy-rej-integer/journal.md#2026-12-03-rejs-own-rounding-cannot-pass-the-end-walls-face)).
 
-* **The canopy's end wall's second column as paint order** (2026-12-07, `5d08f66`, lavapipe): with `0x7F08` painted in list order (ADR 0066) our wall draws 55 of the capture's 110 wall pixels (indices 33 to 41, rows 60 to 123, columns 218 to 231) at 749, against 44 before; flipping every `SORT` flag of the draw leaves those 55 pixels as they were (column 226: 3 of the capture's 48) while the frame's index agreement falls from 0.9772 to 0.9721, so neither the drawn order nor its full flip paints the second column (`[Bounded Observation]`, one tick); whether our wall polygon reaches it is open, since a wall and top face that no `SORT` splits keep their order under both (throwaway switch flipping `PaintOrder::flags`, [#1713](https://github.com/neilsh/stunt-reel/issues/1713)).
+* **The canopy's end wall's second column as paint order** (2026-12-07, `5d08f66`, lavapipe): with `0x7F08` painted in list order (ADR 0066) our wall draws 55 of the capture's 110 wall pixels (indices 33 to 41, rows 60 to 123, columns 218 to 231) at 749, against 44 before; flipping every `SORT` flag of the draw leaves those 55 pixels as they were (column 226: 3 of the capture's 48) while the frame's index agreement falls from 0.9772 to 0.9721, so neither the drawn order nor its full flip paints the second column (`[Bounded Observation]`, one tick); our wall polygon does not reach it (open questions) (throwaway switch flipping `PaintOrder::flags`, [#1713](https://github.com/neilsh/stunt-reel/issues/1713)).
 
 * **The ring junction offset as the fill rule or the in-shape paint order** (2026-12-03): every ring facet's edge is already outlined and edge-walked, and painting the shapes in list order or its reverse left the junctions where they were while adding mismatched pixels (3,305 to 3,436 and 3,599 at tick 606) ([the junctions move as vertices](../../../work/2026-12/1682_balloon-ring-shift/journal.md#2026-12-03-the-ring-facets-junctions-move-as-vertices-not-by-fill-order)).
 
@@ -78,9 +78,11 @@ _Source: [an integer register replay decides `REJ`'s gates per draw](../../../wo
 
 None open on the mask IoU's two causes: the straight-down camera and the zenith sky are both fixed and the sun disc is drawn ([`attribution.md`](../surveys/attribution.md#open-questions) open questions 5 and 6).
 
-* **The canopy's right end wall's second column** ([#1713](https://github.com/neilsh/stunt-reel/issues/1713)).
-  Its `REJ` flag follows the replayed floors and `0x7F08` is painted in list order ([ADR 0066](../../../docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md)); at 749 our wall, about 0.9 degrees off edge-on, draws 36 of the capture's 38 wall pixels in column 225 of rows 60 to 99 and none of its 38 in column 226.
-  Open: whether an order no `SORT` decides or our coverage keeps it out of column 226; coverage is what `PLAYONE`'s spans that include both ends ([`sod-vm-spans.md`](../../playone-exe/sod-vm-spans.md#polygon-spans-include-both-ends)) would fit (`[Hypothesis]`).
+* **The canopy's right end wall's second column** ([#2005](https://github.com/neilsh/stunt-reel/issues/2005)).
+  At 749 `PLAYONE`'s integer registers put the canopy's top-surface corners on the wall's side at columns 226.03 to 226.21 and its under-surface corners at 225.61 to 225.94, so its inclusive spans fill columns 225 and 226 in rows 62 to 97, as the capture does in rows 60 to 99; ours puts the top corners, from float positions and the mean floor bias, left of 226.0, and the wall painted alone fills column 225 only (`[Supported Inference]`, one frame; our vertex positions inferred from that render, not read out).
+  So coverage keeps it out, from the vertices and not the span rule, which our outline already follows.
+  Open: whether placing painted actors' vertices on the replayed registers raises the films.
+  _Source: [the wall's corners in the registers](../../../work/2026-12/1713_canopy-wall-column/journal.md#2026-12-08-the-walls-top-corners-sit-003-to-021-px-right-of-column-226s-edge-in-playones-registers)._
 * **Which face owns an edge two faces share** (#1690).
   `PLAYONE` gives the shared row to the face it paints later; ours gives it by depth, to the earlier face on 749's rows 97 and 110.
 * **Frames the lens-zoomed floors lower** (#1682).

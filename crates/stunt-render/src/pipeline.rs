@@ -267,12 +267,12 @@ impl RenderPipelines {
     pub(crate) fn vertex_buffer_layout() -> wgpu::VertexBufferLayout<'static> {
         // Assert compile-time layout compatibility with Invariant [I2] / Seam 3
         const _: () = assert!(
-            size_of::<SodVertex>() == 36,
-            "SodVertex is a 36-byte vertex"
+            size_of::<SodVertex>() == 44,
+            "SodVertex is a 44-byte vertex"
         );
         const _: () = assert!(align_of::<SodVertex>() == 4, "SodVertex is 4-byte aligned");
 
-        const ATTRIBUTES: [wgpu::VertexAttribute; 5] = [
+        const ATTRIBUTES: [wgpu::VertexAttribute; 7] = [
             // Location 0: position [x, y, z] in metric meters (12 bytes)
             wgpu::VertexAttribute {
                 format: wgpu::VertexFormat::Float32x3,
@@ -302,6 +302,18 @@ impl RenderPipelines {
                 format: wgpu::VertexFormat::Float32,
                 offset: 32,
                 shader_location: 6,
+            },
+            // Location 8: true_colour, the modern look's sRGB corner colour (4 bytes)
+            wgpu::VertexAttribute {
+                format: wgpu::VertexFormat::Unorm8x4,
+                offset: 36,
+                shader_location: 8,
+            },
+            // Location 9: smooth_normal, the modern look's corner normal (4 bytes)
+            wgpu::VertexAttribute {
+                format: wgpu::VertexFormat::Snorm8x4,
+                offset: 40,
+                shader_location: 9,
             },
         ];
 
@@ -1687,8 +1699,8 @@ mod tests {
     #[test]
     fn test_vertex_buffer_layout_stride_and_offsets() {
         let layout = RenderPipelines::vertex_buffer_layout();
-        assert_eq!(layout.array_stride, 36);
-        assert_eq!(layout.attributes.len(), 5);
+        assert_eq!(layout.array_stride, 44);
+        assert_eq!(layout.attributes.len(), 7);
         assert_eq!(layout.attributes[0].offset, 0);
         assert_eq!(layout.attributes[1].offset, 12);
         assert_eq!(layout.attributes[2].offset, 24);
@@ -1696,6 +1708,10 @@ mod tests {
         assert_eq!(layout.attributes[3].shader_location, 4);
         assert_eq!(layout.attributes[4].offset, 32);
         assert_eq!(layout.attributes[4].shader_location, 6);
+        assert_eq!(layout.attributes[5].offset, 36);
+        assert_eq!(layout.attributes[5].shader_location, 8);
+        assert_eq!(layout.attributes[6].offset, 40);
+        assert_eq!(layout.attributes[6].shader_location, 9);
         let apex = RenderPipelines::apex_buffer_layout();
         assert_eq!(apex.attributes.len(), 3);
         assert_eq!(apex.array_stride, 24);

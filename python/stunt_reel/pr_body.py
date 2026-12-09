@@ -3,6 +3,8 @@
 A body names that issue on a ``Fixes``, ``Closes`` or ``Part of`` line.
 ``pr_lint`` fails a body without one and ``merge_bar`` reads the links it names, so both
 match the one pattern defined here (#983).
+A title may name its issue as ``(#N)``; :func:`title_closure_notes` notes a body that neither
+closes nor scopes that number.
 """
 
 from __future__ import annotations
@@ -16,6 +18,27 @@ LINKED = re.compile(r"(?:Fixes|Closes|Part of) #(\d+)(?!\d)")
 def issue_links(body: str) -> list[re.Match[str]]:
     """Every ``Fixes``, ``Closes`` or ``Part of #N`` link in *body*, in body order."""
     return list(LINKED.finditer(body))
+
+
+#: A pull request title's issue number, as ``fix(x): a thing (#1234)`` names it.
+TITLE_LINK = re.compile(r"\(#(\d+)\)")
+
+
+def title_closure_notes(title: str, body: str) -> list[str]:
+    """The note for a title naming ``(#N)`` the body neither closes nor scopes, else none.
+
+    A ``Fixes``, ``Closes`` or ``Part of #N`` link for that number satisfies it, since
+    ``Part of`` says what is left. Another number does not, and neither does no link.
+    Never a failure: a caller prints it as a note.
+    """
+    match = TITLE_LINK.search(title)
+    if match is None:
+        return []
+    number = int(match.group(1))
+    if any(int(link.group(1)) == number for link in issue_links(body)):
+        return []
+    note = f"title names #{number} but the body neither closes nor says what is left of #{number}"
+    return [note]
 
 
 #: The last line every pull request body ends with, as the system reminder gives it.

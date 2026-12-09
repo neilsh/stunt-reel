@@ -102,6 +102,7 @@ fn nothing_to_build_yields_none() {
         min_corner_depth: 0.804,
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     assert!(build_world(&inputs, &HashMap::new()).is_none());
@@ -118,6 +119,7 @@ fn nothing_to_build_yields_none() {
         min_corner_depth: 0.804,
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     assert!(build_world(&inputs, &HashMap::new()).is_none());
@@ -136,6 +138,7 @@ fn anchors_without_map_get_a_fallback_ground_plane() {
         min_corner_depth: 0.804,
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &HashMap::new()).expect("world");
@@ -173,6 +176,7 @@ fn terrain_patch_maps_anchors_into_i1() {
         min_corner_depth: 0.804,
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &HashMap::new()).expect("world");
@@ -203,6 +207,7 @@ fn patch_indexing_beyond_the_anchor_table_is_rejected() {
         min_corner_depth: 0.804,
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &HashMap::new()).expect("world");
@@ -225,6 +230,7 @@ fn patch_touching_a_sentinel_anchor_is_counted_but_not_drawn() {
         min_corner_depth: 0.804,
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &HashMap::new()).expect("world");
@@ -255,6 +261,7 @@ fn scenery_drops_props_that_stay_subpixel_along_the_camera_path() {
             min_corner_depth: 0.804,
             scenery_detail: 1,
             anchored_shapes: &HashMap::new(),
+            open_hills: &[],
             light: ShadeLight::default(),
         };
         build_world(&inputs, &shapes).expect("world").props_placed
@@ -312,6 +319,7 @@ fn scenery_places_deduplicated_props_offset_into_i1() {
         min_corner_depth: 0.804,
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &shapes).expect("world");
@@ -364,6 +372,7 @@ fn scenery_only_world_is_still_built() {
         min_corner_depth: 0.804,
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &HashMap::new()).expect("world");
@@ -394,6 +403,7 @@ fn decal_meshes_of_props_go_to_a_child_batch() {
         min_corner_depth: 0.804,
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &shapes).expect("world");
@@ -459,6 +469,7 @@ fn bounds_cover_every_vertex() {
         min_corner_depth: 0.804,
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &HashMap::new()).expect("world");
@@ -485,6 +496,7 @@ fn cyclic_scenery_list_stops_promptly_and_reports_it() {
         min_corner_depth: 0.804,
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &fixture_shapes(0x0105)).expect("world");
@@ -509,6 +521,7 @@ fn well_formed_scenery_reports_no_stop() {
         min_corner_depth: 0.804,
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &HashMap::new()).expect("world");
@@ -542,6 +555,7 @@ fn each_placement_keeps_a_record_of_its_node_path_and_collision_lists() {
         min_corner_depth: 0.804,
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &shapes).expect("world");
@@ -630,6 +644,7 @@ fn after_entry(eye: [f32; 3], target: [f32; 3], position: [f32; 3], extent: i32)
         min_corner_depth: 0.804,
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let world = build_world(&inputs, &shapes).expect("world");
@@ -701,6 +716,7 @@ fn a_shared_build_expands_to_the_baked_build() {
         min_corner_depth: 0.804,
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
+        open_hills: &[],
         light: ShadeLight::default(),
     };
     let baked = build_world_as(&inputs, &shapes, Bake::All).expect("world");

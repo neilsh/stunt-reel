@@ -657,6 +657,8 @@ mod tests {
                         decal_tie: 0,
                         list_rank: 0,
                         floor_bias: 0.0,
+                        true_colour: [0; 4],
+                        smooth_normal: [0; 4],
                     });
                 }
                 self.ir.indices.extend([
@@ -1154,6 +1156,8 @@ mod tests {
             decal_tie: 0,
             list_rank: rank,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         }
     }
 
@@ -1478,6 +1482,8 @@ mod tests {
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         }
     }
 

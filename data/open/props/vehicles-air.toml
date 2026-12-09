@@ -1,0 +1,72 @@
+# Helicopters, balloons, airships, UFOs and the paraglider.
+# How rows are placed and what each key means: README.md beside this file.
+group = "vehicles-air"
+
+[[prop]]
+id = 0x3E12
+class = "plane"
+generator = "helicopter:tandem"
+
+[[prop]]
+id = 0x3E3E
+class = "plane"
+generator = "helicopter"
+
+[[prop]]
+id = 0x3E57
+min = [-4.4, -0.2, -5.8]
+max = [4.4, 2.5, 6.9]
+class = "plane"
+generator = "helicopter"
+
+[[prop]]
+id = 0x4106
+generator = "balloon"
+
+[[prop]]
+id = 0x412D
+min = [-3.5, -5.5, -3.5]
+max = [3.5, 4.6, 3.5]
+generator = "balloon"
+
+[[prop]]
+id = 0x412E
+generator = "balloon"
+
+[[prop]]
+id = 0x412F
+generator = "balloon"
+
+[[prop]]
+id = 0x4130
+generator = "balloon"
+
+[[prop]]
+id = 0x4160
+generator = "vehicle:ufo:grey"
+
+[[prop]]
+id = 0x4163
+generator = "vehicle:zeppelin:white"
+
+[[prop]]
+id = 0x4164
+generator = "vehicle:zeppelin:grey"
+
+[[prop]]
+id = 0x4172
+generator = "vehicle:ufo:black"
+
+[[prop]]
+id = 0x4173
+generator = "vehicle:ufo:black"
+
+[[prop]]
+id = 0x4174
+generator = "vehicle:ufo:black"
+
+[[prop]]
+id = 0x7F08
+min = [-0.9, 0.0, -1.0]
+max = [0.9, 2.0, 0.5]
+generator = "paraglider"

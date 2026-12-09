@@ -205,6 +205,12 @@ struct VertexInput {
     // its `MAP.BIN` area + 1 in the low half and, in the high half, + 1 of the area across its
     // patch's edge from this corner to the next (0 for none); 0 for every other vertex.
     @location(7) terrain_edge: u32,
+    // `SodVertex::true_colour`: an open model's sRGB corner colour that the modern look draws in
+    // place of the palette index; alpha 0 for none.
+    @location(8) true_colour: vec4<f32>,
+    // `SodVertex::smooth_normal`: the corner normal the modern look lights `true_colour` by; zero
+    // to light by the facet.
+    @location(9) smooth_normal: vec4<f32>,
 };
 
 struct VertexOutput {
@@ -1248,12 +1254,15 @@ struct TerrainVertexOutput {
     // `diagnostic_terrain_input`): the vertex's eye-relative position, its lighting normal and its
     // decal tie, class and shadow flag. The parity fragments ignore them.
     @location(10) @interpolate(perspective) eye_pos: vec3<f32>,
-    @location(11) @interpolate(flat) normal: vec3<f32>,
+    // Interpolated, so an open model's corner normals (`VertexInput::smooth_normal`) shade
+    // smoothly; any other vertex's is its facet's, the same at every corner.
+    @location(11) @interpolate(perspective) normal: vec3<f32>,
     // `x` the decal tie; `y` the vertex's scenery class (the base slice holds world props as
     // well as terrain, and the diagnostic look tints a flat prop by it); `z` nonzero for a
-    // shadow draw (`ModelUniform` `layer.y`). One location, so `disc` and `facet` fit the
-    // device's 15.
-    @location(12) @interpolate(flat) tie_class_shadow: vec3<u32>,
+    // shadow draw (`ModelUniform` `layer.y`); `w` an open model's true colour
+    // (`VertexInput::true_colour`, `pack4x8unorm`, flat: the provoking corner's), 0 for none.
+    // One location, so `disc` and `facet` fit the device's 15.
+    @location(12) @interpolate(flat) tie_class_shadow: vec4<u32>,
     @location(13) disc: vec4<f32>,
     // `modern_facet_normal`, for a pre-shaded world polygon's cast sun shadow.
     @location(14) @interpolate(flat) facet: vec3<f32>,
@@ -1339,8 +1348,20 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
     out.clip_xyw = out.clip_position.xyw;
     out.eye_pos = eye_pos.xyz;
     out.normal = modern_normal(in);
+    let corner = in.smooth_normal.xyz;
+    if (modern.raster.z != 0.0 && dot(out.normal, out.normal) > 0.0 && dot(corner, corner) > 1e-6
+        && model.layer.y == 0u) {
+        // In the modern look alone, an open model's corner normal, on its facet's side, as
+        // `modern_light_normal` lights one.
+        let n = normalize((model.model_matrix * vec4<f32>(corner, 0.0)).xyz);
+        out.normal = select(-n, n, dot(n, out.normal) >= 0.0);
+    }
     out.facet = modern_facet_normal(in);
-    out.tie_class_shadow = vec3<u32>(in.attr.w, in.attr.z, model.layer.y);
+    var colour = 0u;
+    if (in.true_colour.a > 0.5 && model.layer.y == 0u) {
+        colour = pack4x8unorm(in.true_colour);
+    }
+    out.tie_class_shadow = vec4<u32>(in.attr.w, in.attr.z, model.layer.y, colour);
     return out;
 }
 
@@ -1618,6 +1639,10 @@ struct ModernVertexOutput {
     // `modern_facet_normal`: the facet normal, a pre-shaded polygon's too; zero for a shadow, a
     // disc and a line with no facet.
     @location(11) @interpolate(flat) facet: vec3<f32>,
+    // `VertexInput::true_colour`, interpolated across the triangle; alpha 0 for none.
+    @location(12) @interpolate(perspective) true_colour: vec4<f32>,
+    // `VertexInput::smooth_normal` turned eye-relative, interpolated; zero for none.
+    @location(13) @interpolate(perspective) smooth_normal: vec3<f32>,
 };
 
 struct ModernEdgeVertexOutput {
@@ -1634,6 +1659,8 @@ struct ModernEdgeVertexOutput {
     @location(9) disc: vec4<f32>,
     @location(10) @interpolate(perspective) gloss: vec3<f32>,
     @location(11) @interpolate(flat) facet: vec3<f32>,
+    @location(12) @interpolate(perspective) true_colour: vec4<f32>,
+    @location(13) @interpolate(perspective) smooth_normal: vec3<f32>,
     @builtin(clip_distances) clip_distances: array<f32, 4>,
 };
 
@@ -1706,6 +1733,10 @@ fn modern_vertex(in: VertexInput) -> ModernVertexOutput {
     out.disc = modern_perfdisk_disc(in, v.disc);
     out.gloss = modern_gloss_normal(in);
     out.facet = modern_facet_normal(in);
+    if (model.layer.y == 0u) {
+        out.true_colour = in.true_colour;
+        out.smooth_normal = (model.model_matrix * vec4<f32>(in.smooth_normal.xyz, 0.0)).xyz;
+    }
     return out;
 }
 
@@ -1870,6 +1901,9 @@ fn vs_modern_edge(in: VertexInput, @builtin(instance_index) instance: u32) -> Mo
     out.disc = v.disc;
     out.gloss = v.gloss;
     out.facet = v.facet;
+    // An outline keeps its palette colour: its line lights by its edge's facet, not the corners'.
+    out.true_colour = vec4<f32>(0.0);
+    out.smooth_normal = vec3<f32>(0.0);
     let c = out.clip_position;
     let band = EDGE_CLIP_BAND * c.w;
     out.clip_distances = viewer_edge_clip(in, array<f32, 4>(band - c.x, band + c.x, band - c.y, band + c.y));
@@ -2594,6 +2628,11 @@ fn modern_light_normal(in: ModernVertexOutput) -> vec3<f32> {
         return normalize(n);
     }
     var n = in.normal;
+    if (dot(n, n) > 0.0 && dot(in.smooth_normal, in.smooth_normal) > 1e-6) {
+        // An open model's corner normals, interpolated, lit on the facet's side.
+        let corner = normalize(in.smooth_normal);
+        n = select(-corner, corner, dot(corner, n) >= 0.0);
+    }
     if (dot(n, in.eye_pos) > 0.0) {
         n = -n;
     }
@@ -2751,6 +2790,10 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     let i0 = i32(floor(s));
     let i1 = min(i0 + 1, 255);
     var base = mix(modern_palette(i0), modern_palette(i1), s - floor(s));
+    // An open model's own colour stands in for the palette's (#1950); a shadow keeps its index.
+    if (in.true_colour.a > 0.5) {
+        base = in.true_colour.rgb;
+    }
     let unlit = base;
     // The normal the explosions light: the lit normal, or a pre-shaded facet's turned toward the
     // eye; zero for a shadow and a line with no facet.
@@ -3918,8 +3961,14 @@ fn modern_terrain_input(in: TerrainVertexOutput) -> ModernVertexOutput {
     m.shape = in.shape;
     m.eye_pos = in.eye_pos;
     m.normal = in.normal;
+    if (dot(in.normal, in.normal) > 0.0) {
+        m.normal = normalize(in.normal);
+    }
     m.disc = in.disc;
     m.facet = in.facet;
+    if (in.tie_class_shadow.w != 0u) {
+        m.true_colour = unpack4x8unorm(in.tie_class_shadow.w);
+    }
     return m;
 }
 

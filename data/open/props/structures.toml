@@ -1,0 +1,1228 @@
+# Bridges, ramps, fences, walls, tunnels, towers, masts, docks, signs and stands.
+# How rows are placed and what each key means: README.md beside this file.
+group = "structures"
+
+[[prop]]
+id = 0x0219
+solid = true
+generator = "stadium:hall"
+
+[[prop]]
+id = 0x021A
+solid = true
+generator = "stadium:hall"
+
+[[prop]]
+id = 0x021B
+solid = true
+generator = "stadium:hall"
+
+[[prop]]
+id = 0x021C
+solid = true
+generator = "stadium:hall:plain"
+
+[[prop]]
+id = 0x021D
+generator = "stadium:bowl:blue:brown"
+
+[[prop]]
+id = 0x022A
+min = [1.9, 7.9, -16.0]
+max = [2.0, 16.0, 16.0]
+solid = true
+generator = "bridge:cable:fall"
+
+[[prop]]
+id = 0x022D
+min = [1.9, 7.9, -16.0]
+max = [2.0, 16.0, 16.0]
+solid = true
+generator = "bridge:cable"
+
+[[prop]]
+id = 0x0230
+min = [-2.0, 7.9, -16.0]
+max = [-1.9, 16.0, 16.0]
+solid = true
+generator = "bridge:cable:fall"
+
+[[prop]]
+id = 0x0233
+min = [-2.0, 7.9, -16.0]
+max = [-1.9, 16.0, 16.0]
+solid = true
+generator = "bridge:cable"
+
+[[prop]]
+id = 0x0235
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x0236
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x0237
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x0238
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x023D
+min = [-4.0, 7.5, -4.0]
+max = [4.0, 8.5, 4.0]
+solid = true
+generator = "bridge:truss"
+
+[[prop]]
+id = 0x0244
+min = [-6.0, 0.0, -1.0]
+max = [6.0, 16.0, 1.0]
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x024A
+min = [-8.0, 0.0, -4.0]
+max = [8.0, 19.1, 4.0]
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x024E
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x0253
+min = [-16.0, 3.8, -2.0]
+max = [16.0, 12.0, -1.8]
+solid = true
+generator = "bridge:arch:half"
+
+[[prop]]
+id = 0x0255
+min = [-16.0, 3.8, -2.0]
+max = [16.0, 12.0, -1.8]
+solid = true
+generator = "bridge:arch:half"
+yaw = 2
+
+[[prop]]
+id = 0x0257
+min = [-16.0, 3.8, 1.8]
+max = [16.0, 12.0, 2.0]
+solid = true
+generator = "bridge:arch:half"
+
+[[prop]]
+id = 0x0259
+min = [-16.0, 3.8, 1.8]
+max = [16.0, 12.0, 2.0]
+solid = true
+generator = "bridge:arch:half"
+yaw = 2
+
+[[prop]]
+id = 0x025C
+solid = true
+generator = "ramp:road"
+
+[[prop]]
+id = 0x025F
+solid = true
+generator = "ramp:road"
+
+[[prop]]
+id = 0x0264
+min = [-10.0, 0.0, -0.1]
+max = [10.0, 0.4, 0.1]
+solid = true
+generator = "fence:rail"
+
+[[prop]]
+id = 0x0265
+solid = true
+generator = "stadium:bowl:blue:green:rim"
+
+[[prop]]
+id = 0x0266
+solid = true
+generator = "stadium:bowl:blue:green:rim"
+
+[[prop]]
+id = 0x0267
+solid = true
+generator = "stadium:seats"
+
+[[prop]]
+id = 0x0269
+solid = true
+generator = "stadium:bowl:blue:green"
+
+[[prop]]
+id = 0x026A
+solid = true
+generator = "stadium:bowl:blue:green"
+
+[[prop]]
+id = 0x026B
+solid = true
+generator = "stadium:bowl:blue:green:rim"
+
+[[prop]]
+id = 0x026C
+solid = true
+generator = "stadium:stand"
+
+[[prop]]
+id = 0x026D
+solid = true
+generator = "stadium:stand"
+
+[[prop]]
+id = 0x026E
+solid = true
+generator = "stadium:stand"
+yaw = 2
+
+[[prop]]
+id = 0x026F
+solid = true
+generator = "stadium:stand"
+
+[[prop]]
+id = 0x0270
+solid = true
+generator = "stadium:stand"
+
+[[prop]]
+id = 0x0271
+solid = true
+generator = "stadium:stand"
+
+[[prop]]
+id = 0x02A7
+solid = true
+generator = "scenery:canopy:octagon"
+
+[[prop]]
+id = 0x02B4
+min = [-2.0, 20.0, -92.0]
+max = [1.0, 79.0, 92.0]
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02B5
+min = [-1.0, 20.0, -92.0]
+max = [2.0, 79.0, 92.0]
+solid = true
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02B6
+min = [-1.0, 20.0, -92.0]
+max = [2.0, 79.0, 92.0]
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02B7
+min = [-2.0, 20.0, -92.0]
+max = [1.0, 79.0, 92.0]
+solid = true
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02B9
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x02BA
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x02BB
+min = [-2.0, 19.8, -32.0]
+max = [1.0, 78.6, 32.0]
+solid = true
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02BC
+min = [-1.0, 20.0, -32.0]
+max = [2.0, 78.6, 32.0]
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02BD
+min = [-1.0, 19.8, -32.0]
+max = [2.0, 78.6, 32.0]
+solid = true
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02BE
+min = [-2.0, 20.0, -32.0]
+max = [1.0, 78.6, 32.0]
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02BF
+min = [-2.0, 20.0, -32.0]
+max = [1.0, 50.6, 32.0]
+solid = true
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02C0
+min = [-1.0, 20.0, -32.0]
+max = [2.0, 50.6, 32.0]
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02C1
+min = [-1.0, 20.0, -32.0]
+max = [2.0, 50.6, 32.0]
+solid = true
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02C2
+min = [-2.0, 20.0, -32.0]
+max = [1.0, 50.6, 32.0]
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02C3
+min = [-2.0, 20.0, -32.0]
+max = [1.1, 32.5, 32.0]
+solid = true
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02C4
+min = [-1.0, 20.0, -32.0]
+max = [2.0, 32.5, 32.0]
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x02C5
+min = [-1.1, 20.0, -32.0]
+max = [2.0, 32.5, 32.0]
+solid = true
+generator = "bridge:hangers"
+yaw = 2
+
+[[prop]]
+id = 0x02C6
+min = [-2.0, 20.0, -32.0]
+max = [1.1, 32.5, 32.0]
+solid = true
+generator = "bridge:hangers"
+
+[[prop]]
+id = 0x0318
+min = [-2.0, 0.0, -2.0]
+max = [2.0, 30.0, 2.0]
+solid = true
+generator = "tower:control"
+
+[[prop]]
+id = 0x031B
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 12.4, 6.0]
+solid = true
+generator = "tower:castle"
+
+[[prop]]
+id = 0x0328
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 12.8, 0.0]
+solid = true
+generator = "arch"
+
+[[prop]]
+id = 0x0329
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x032A
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x032B
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x032C
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x032D
+solid = true
+generator = "arch:tan"
+yaw = 1
+
+[[prop]]
+id = 0x034E
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x034F
+solid = true
+generator = "scenery:plant:basin"
+
+[[prop]]
+id = 0x0354
+generator = "dock:basin:flat"
+
+[[prop]]
+id = 0x0356
+solid = true
+generator = "scenery:slab:rhomb"
+
+[[prop]]
+id = 0x0357
+solid = true
+generator = "building:flat:brick"
+
+[[prop]]
+id = 0x035B
+solid = true
+generator = "scenery:statue:plinth"
+
+[[prop]]
+id = 0x036D
+min = [-20.0, 0.0, -8.0]
+max = [20.0, 9.0, 8.0]
+solid = true
+generator = "bridge:piers"
+
+[[prop]]
+id = 0x0376
+solid = true
+generator = "stadium:bowl:brown:pitch"
+
+[[prop]]
+id = 0x0377
+generator = "stadium:bowl:brown:pitch"
+
+[[prop]]
+id = 0x0378
+solid = true
+generator = "building:gable:brick"
+
+[[prop]]
+id = 0x0379
+solid = true
+generator = "building:gable:brick"
+
+[[prop]]
+id = 0x037A
+solid = true
+generator = "building:gable:brick"
+
+[[prop]]
+id = 0x037B
+solid = true
+generator = "building:gable:brick"
+
+[[prop]]
+id = 0x037C
+generator = "stadium:field"
+
+[[prop]]
+id = 0x037D
+generator = "stadium:field"
+
+[[prop]]
+id = 0x037E
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x0388
+solid = true
+generator = "fence:rail"
+
+[[prop]]
+id = 0x0389
+solid = true
+generator = "fence:rail"
+
+[[prop]]
+id = 0x038A
+solid = true
+generator = "fence:rail"
+
+[[prop]]
+id = 0x038B
+solid = true
+generator = "fence:rail"
+
+[[prop]]
+id = 0x038C
+solid = true
+generator = "fence:edge"
+yaw = 2
+
+[[prop]]
+id = 0x038D
+solid = true
+generator = "fence:edge"
+yaw = 2
+
+[[prop]]
+id = 0x038E
+solid = true
+generator = "fence:edge"
+
+[[prop]]
+id = 0x038F
+solid = true
+generator = "fence:edge"
+
+[[prop]]
+id = 0x0390
+generator = "cactus:green"
+
+[[prop]]
+id = 0x03C6
+solid = true
+generator = "scenery:fountain:tiers"
+
+[[prop]]
+id = 0x03CE
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 19.1, 6.0]
+solid = true
+generator = "tower:castle"
+
+[[prop]]
+id = 0x03CF
+min = [-4.0, 18.6, -192.4]
+max = [4.0, 21.1, 192.4]
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x03D1
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x03D2
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x03D3
+solid = true
+generator = "bridge:pier"
+
+[[prop]]
+id = 0x03D8
+min = [-4.0, 18.5, -92.0]
+max = [4.0, 21.0, 92.0]
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x03D9
+min = [-4.0, 18.5, -92.0]
+max = [4.0, 21.0, 92.0]
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x03DB
+min = [-10.0, 0.0, -4.0]
+max = [10.0, 83.0, 4.0]
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x03DC
+min = [-10.0, 0.0, -4.0]
+max = [10.0, 83.0, 4.0]
+solid = true
+generator = "tower:bridge"
+
+[[prop]]
+id = 0x03E4
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x03E5
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x03E6
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x03ED
+solid = true
+generator = "scenery:slab:railed"
+
+[[prop]]
+id = 0x03EE
+solid = true
+generator = "scenery:slab:railed"
+
+[[prop]]
+id = 0x03F5
+min = [-4.9, 0.0, -0.4]
+max = [4.9, 2.0, 0.4]
+solid = true
+generator = "hedge"
+
+[[prop]]
+id = 0x040B
+generator = "vehicle:missile_up:grey"
+
+[[prop]]
+id = 0x0411
+min = [-4.0, 5.2, -4.0]
+max = [4.0, 8.2, 4.0]
+generator = "wires"
+
+[[prop]]
+id = 0x0413
+min = [-4.0, 5.2, -4.0]
+max = [4.0, 8.2, 4.0]
+generator = "wires"
+
+[[prop]]
+id = 0x0417
+min = [-8.0, 0.0, -8.0]
+max = [8.0, 3.4, 6.0]
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x041A
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x041C
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0427
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0429
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0433
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0436
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0438
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0440
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0442
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0444
+solid = true
+generator = "bridge:piers"
+
+[[prop]]
+id = 0x044D
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x045F
+min = [-4.0, 0.0, -24.0]
+max = [4.0, 8.0, 24.0]
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0460
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x04D4
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x04D6
+solid = true
+generator = "ramp"
+
+[[prop]]
+id = 0x0534
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x0535
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x0536
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x0537
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x0538
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x0539
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x053A
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x053B
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x053C
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x053D
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x0573
+min = [-20.0, 0.0, -8.0]
+max = [20.0, 9.0, 8.0]
+solid = true
+generator = "bridge:piers"
+
+[[prop]]
+id = 0x0574
+min = [-20.0, 0.0, -8.0]
+max = [20.0, 9.0, 8.0]
+solid = true
+generator = "bridge:piers"
+
+[[prop]]
+id = 0x0575
+min = [-20.0, 0.0, -8.0]
+max = [20.0, 9.0, 8.0]
+solid = true
+generator = "bridge:piers"
+
+[[prop]]
+id = 0x0576
+solid = true
+generator = "bridge:pier"
+
+[[prop]]
+id = 0x0577
+min = [-8.0, 0.0, -4.0]
+max = [8.0, 31.9, 4.0]
+solid = true
+generator = "bridge:pier"
+
+[[prop]]
+id = 0x0578
+solid = true
+generator = "landmark:platform:oil"
+
+[[prop]]
+id = 0x058A
+solid = true
+generator = "bridge:deck"
+
+[[prop]]
+id = 0x058C
+min = [-42.0, 3.8, -4.0]
+max = [42.0, 8.2, 4.0]
+generator = "wires"
+
+[[prop]]
+id = 0x058D
+min = [-4.0, 3.8, -42.0]
+max = [4.0, 8.2, 42.0]
+generator = "wires"
+
+[[prop]]
+id = 0x05A7
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 8.2, 4.0]
+generator = "pylon"
+
+[[prop]]
+id = 0x05AA
+solid = true
+generator = "church"
+
+[[prop]]
+id = 0x05B3
+generator = "pylon"
+
+[[prop]]
+id = 0x05B6
+generator = "pylon"
+
+[[prop]]
+id = 0x05B9
+generator = "pylon"
+
+[[prop]]
+id = 0x05CB
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x05CF
+solid = true
+generator = "scenery:strip:water:0"
+
+[[prop]]
+id = 0x05D1
+solid = true
+generator = "scenery:strip:water:1"
+
+[[prop]]
+id = 0x05D3
+solid = true
+generator = "scenery:strip:water:2"
+
+[[prop]]
+id = 0x05D5
+solid = true
+generator = "scenery:strip:water:3"
+
+[[prop]]
+id = 0x05D6
+solid = true
+generator = "scenery:strip:water:4"
+
+[[prop]]
+id = 0x05D7
+solid = true
+generator = "scenery:strip:water:5"
+
+[[prop]]
+id = 0x05D8
+min = [-1.5, 0.0, -6.0]
+max = [1.5, 10.3, 6.0]
+solid = true
+generator = "bridge:piers"
+
+[[prop]]
+id = 0x05E0
+min = [-1.5, 7.5, -2.0]
+max = [1.5, 10.3, 2.0]
+solid = true
+generator = "bridge:pier"
+
+[[prop]]
+id = 0x05E2
+min = [-12.0, 0.0, -4.0]
+max = [6.8, 15.0, 4.0]
+solid = true
+generator = "tunnel:mountain"
+
+[[prop]]
+id = 0x05E3
+solid = true
+generator = "tunnel:mountain"
+
+[[prop]]
+id = 0x05E4
+min = [-6.8, 0.0, -4.0]
+max = [12.0, 15.0, 4.0]
+solid = true
+generator = "tunnel:mountain2"
+
+[[prop]]
+id = 0x05E5
+solid = true
+generator = "tunnel:mountain2"
+
+[[prop]]
+id = 0x05E6
+min = [-4.0, 0.0, -6.0]
+max = [4.0, 18.0, 6.0]
+solid = true
+generator = "tunnel:hill"
+yaw = 1
+
+[[prop]]
+id = 0x05F1
+min = [-2.0, 0.0, -6.0]
+max = [2.0, 12.0, 6.0]
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x05F2
+min = [-2.0, 0.0, -6.0]
+max = [2.0, 12.0, 6.0]
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x05F3
+min = [-2.0, 0.0, -6.0]
+max = [2.0, 12.0, 6.0]
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x05F4
+min = [-2.0, 0.0, -6.0]
+max = [2.0, 12.0, 6.0]
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x05F7
+solid = true
+generator = "scenery:plate:striped"
+
+[[prop]]
+id = 0x0641
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x0642
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x0643
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x064E
+min = [-3.9, 0.0, -0.9]
+max = [3.9, 19.5, 0.9]
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x0650
+min = [-3.9, 0.0, -0.9]
+max = [3.9, 19.5, 0.9]
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x0652
+min = [-0.9, 0.0, -3.9]
+max = [0.9, 19.5, 3.9]
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x0654
+min = [-0.9, 0.0, -3.9]
+max = [0.9, 19.5, 3.9]
+solid = true
+generator = "billboard"
+
+[[prop]]
+id = 0x065B
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x065F
+solid = true
+generator = "bridge:pier"
+
+[[prop]]
+id = 0x0661
+solid = true
+generator = "bridge:pier"
+
+[[prop]]
+id = 0x0664
+min = [-1.7, 0.0, -1.7]
+max = [1.7, 7.8, 1.7]
+solid = true
+generator = "tower:water"
+
+[[prop]]
+id = 0x06B7
+solid = true
+generator = "scenery:statue:gold"
+
+[[prop]]
+id = 0x0705
+solid = true
+generator = "flag:ensign:navy-red-white"
+
+[[prop]]
+id = 0x0708
+solid = true
+generator = "flag:bands-h:red-white"
+
+[[prop]]
+id = 0x0709
+solid = true
+generator = "flag:chevron:black-blue-yellow"
+
+[[prop]]
+id = 0x070A
+solid = true
+generator = "flag:hoist:white-red"
+
+[[prop]]
+id = 0x070D
+solid = true
+generator = "flag:bands-v:blue-yellow"
+
+[[prop]]
+id = 0x0710
+solid = true
+generator = "flag:bands-v:black-yellow-red"
+
+[[prop]]
+id = 0x0715
+solid = true
+generator = "flag:diamond:green-yellow-navy"
+
+[[prop]]
+id = 0x0718
+solid = true
+generator = "flag:bands-v:red-white"
+
+[[prop]]
+id = 0x071D
+solid = true
+generator = "flag:cross:red-white"
+
+[[prop]]
+id = 0x0721
+solid = true
+generator = "flag:bands-h:green-yellow-red"
+
+[[prop]]
+id = 0x0726
+solid = true
+generator = "flag:bands-v:green-white-red"
+
+[[prop]]
+id = 0x072D
+solid = true
+generator = "flag:cross:blue-red"
+
+[[prop]]
+id = 0x0730
+solid = true
+generator = "flag:canton:blue-red-white"
+
+[[prop]]
+id = 0x0733
+solid = true
+generator = "flag:bands-h:red-white-black"
+
+[[prop]]
+id = 0x0744
+solid = true
+generator = "tower:control"
+
+[[prop]]
+id = 0x075B
+solid = true
+generator = "building:gable:brick"
+
+[[prop]]
+id = 0x07B7
+solid = true
+generator = "wall:stone"
+
+[[prop]]
+id = 0x07C9
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x07CB
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x07CC
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x07CD
+solid = true
+generator = "stonehenge:trilithon"
+
+[[prop]]
+id = 0x07CE
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x07CF
+solid = true
+generator = "stonehenge:trilithon"
+
+[[prop]]
+id = 0x07D1
+solid = true
+generator = "scenery:rocks:0"
+
+[[prop]]
+id = 0x07D3
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x07D4
+solid = true
+generator = "stonehenge:row"
+
+[[prop]]
+id = 0x07D6
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x07D9
+solid = true
+generator = "scenery:rocks:1"
+
+[[prop]]
+id = 0x07DA
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x07DB
+solid = true
+generator = "stonehenge:trilithon"
+
+[[prop]]
+id = 0x07DD
+solid = true
+generator = "scenery:rocks:2"
+
+[[prop]]
+id = 0x07DE
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x07DF
+solid = true
+generator = "stonehenge:trilithon"
+
+[[prop]]
+id = 0x07E2
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x07E4
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x07E6
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x07E8
+solid = true
+generator = "scenery:rocks:3"
+
+[[prop]]
+id = 0x07EB
+solid = true
+generator = "scenery:rocks:4"
+
+[[prop]]
+id = 0x07ED
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x07EF
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x4088
+solid = true
+generator = "tunnel:portal"

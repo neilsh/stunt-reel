@@ -1,5 +1,6 @@
 //! The film scene: the timeline bound to its shapes and world, and the frame it draws.
 
+use crate::island_palette::IslandPalette;
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
@@ -19,10 +20,10 @@ use crate::sod::{AngleBank, ShadeLight, faces_view};
 use crate::sprite::SpriteImage;
 use crate::vfs::VfsError;
 use crate::world::{
-    Bake, GroundPlane, IslandFeatures, Placements, ProbeActor, PropClass, PropOpenModel, Rail,
-    SceneryTree, ScnStop, SlotEntry, TapFailure, UnbakedProps, World, WorldInputs,
-    build_open_model_world, build_world_placed, open_model_shape, place_props_among,
-    scenery_shape_ids,
+    Bake, GroundPlane, IslandFeatures, OpenHill, Placements, ProbeActor, PropClass, PropOpenModel,
+    Rail, SceneryTree, ScnStop, SlotEntry, TapFailure, UnbakedProps, World, WorldInputs,
+    build_open_model_world, build_world_placed, drop_town_roads, open_model_shape,
+    place_props_among, scenery_shape_ids,
 };
 
 use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
@@ -81,6 +82,9 @@ pub struct SceneInputs<'a> {
     /// not placed. Its row wins over
     /// `open_model_props` for an id that is both a placed shape and an actor's.
     pub open_model_scenery: &'a [PropOpenModel],
+    /// Open models of the `OP_TAP` hills, drawn from `anchors` where the tree places a hill
+    /// whose shape `shapes` does not supply (issue #1928).
+    pub open_hills: &'a [OpenHill],
 }
 
 /// Why a film scene could not be built.
@@ -133,14 +137,16 @@ const MAX_GROUND_GAP: f32 = 0.6;
 
 /// Adds an open-model box for each of `actors` that `shapes` lacks: its row of `props`, else a
 /// 1 m `other` box. Shape 0, which every film's empty slots name, gets none. A car, train or plane
-/// model whose lowest film height (`lowest`, by shape) leaves its box floor up to
-/// [`MAX_GROUND_GAP`] above `y = 0` is stretched down to it, so its wheels touch the flat
-/// open-model ground.
+/// model whose lowest point, turned and placed by each of its film poses (`poses`, by shape),
+/// stays up to [`MAX_GROUND_GAP`] above `y = 0` is brought down to it, so its wheels touch the
+/// flat open-model ground at the attitude the film rests it in (a taildragger's raised nose): a
+/// car or train box's floor is stretched down, a plane's whole box is lowered, since stretching
+/// a pitched plane would grow it well past the game's.
 fn fill_open_model_shapes(
     shapes: &mut HashMap<u16, SodModelIr>,
     actors: &HashSet<u16>,
     props: &[PropOpenModel],
-    lowest: &HashMap<u16, f32>,
+    poses: &HashMap<u16, Vec<[f32; 16]>>,
 ) {
     for &id in actors.iter().filter(|&&id| id != 0) {
         if let Entry::Vacant(slot) = shapes.entry(id) {
@@ -156,26 +162,57 @@ fn fill_open_model_shapes(
                 plane: None,
                 mesh: None,
                 colour: None,
+                dressing: None,
             };
             let prop = props.iter().find(|p| p.id == id).unwrap_or(&fallback);
             let wheeled = matches!(
                 prop.class,
                 PropClass::Car | PropClass::Train | PropClass::Plane
             );
-            let gap = lowest.get(&id).map_or(0.0, |y| y + prop.min[1]);
-            if wheeled
-                && (prop.mesh.is_some() || prop.plane.is_some())
-                && gap > 0.0
-                && gap <= MAX_GROUND_GAP
-            {
-                let mut grounded = prop.clone();
-                grounded.min[1] -= gap;
-                slot.insert(open_model_shape(&grounded));
-            } else {
-                slot.insert(open_model_shape(prop));
+            let mut shape = open_model_shape(prop);
+            let poses = poses.get(&id).map_or(&[][..], Vec::as_slice);
+            if wheeled && (prop.mesh.is_some() || prop.plane.is_some()) {
+                let gap = lowest_point(&shape, poses);
+                if gap > 0.0 && gap <= MAX_GROUND_GAP {
+                    // Moving the box moves the turned floor by less than the gap, so a few rounds
+                    // close what one leaves.
+                    let mut grounded = prop.clone();
+                    let mut gap = gap;
+                    for _ in 0..GROUNDING_ROUNDS {
+                        grounded.min[1] -= gap;
+                        if prop.class == PropClass::Plane {
+                            grounded.max[1] -= gap;
+                        }
+                        shape = open_model_shape(&grounded);
+                        gap = lowest_point(&shape, poses);
+                        if gap.abs() < GROUNDING_TOLERANCE {
+                            break;
+                        }
+                    }
+                }
             }
+            slot.insert(shape);
         }
     }
+}
+
+/// Most stretches [`fill_open_model_shapes`] makes to ground one model.
+const GROUNDING_ROUNDS: usize = 4;
+/// A grounded model's floor is this close to `y = 0`, in `[I1]` metres.
+const GROUNDING_TOLERANCE: f32 = 0.005;
+
+/// The lowest world `y` of `shape`'s vertices over `poses` (actor world matrices, column-major);
+/// infinite with no pose or vertex.
+fn lowest_point(shape: &SodModelIr, poses: &[[f32; 16]]) -> f32 {
+    poses
+        .iter()
+        .flat_map(|m| {
+            shape.vertices.iter().map(move |v| {
+                let [x, y, z] = v.position;
+                m[1] * x + m[5] * y + m[9] * z + m[13]
+            })
+        })
+        .fold(f32::INFINITY, f32::min)
 }
 
 /// Width of the road an open-model car's ground track lays down, in `[I1]` metres.
@@ -448,6 +485,9 @@ pub struct FilmScene {
     placed_extents: HashMap<u16, ShapeExtent>,
     /// Frames of the shapes' sprites, by resource id.
     images: HashMap<u16, SpriteImage>,
+    /// The open-model island's palette, applied over every frame's film palette; `None` keeps
+    /// the game's.
+    island_palette: Option<IslandPalette>,
     /// The actors' shape streams, to decode again under each actor's light.
     relit: RelitShapes,
     /// Wall-clock time [`Self::load_with_timeline`] spent building the world, the scenery walk
@@ -511,6 +551,7 @@ impl FilmScene {
             shape_names: ShapeNames::default(),
             placed_extents: HashMap::new(),
             images: HashMap::new(),
+            island_palette: None,
             relit: RelitShapes::default(),
             world_build: Duration::ZERO,
             blasts: false,
@@ -569,6 +610,19 @@ impl FilmScene {
     pub fn with_images(mut self, images: HashMap<u16, SpriteImage>) -> Self {
         self.images = images;
         self
+    }
+
+    /// Draws the scene in `palette` over the film's own (issue #1949).
+    #[must_use]
+    pub fn with_island_palette(mut self, palette: IslandPalette) -> Self {
+        self.island_palette = Some(palette);
+        self
+    }
+
+    /// The open-model island's palette, when the scene draws in one.
+    #[must_use]
+    pub fn island_palette(&self) -> Option<&IslandPalette> {
+        self.island_palette.as_ref()
     }
 
     /// Records how long the world took to build.
@@ -768,21 +822,30 @@ impl FilmScene {
                     .entry(prop.id)
                     .or_insert_with(|| open_model_shape(prop));
             }
+            // A hill is placed only if it has a shared model; the world draws each placement
+            // from the anchors instead (`world::OpenHill`).
+            for hill in inputs.open_hills.iter().filter(|h| placed.contains(&h.id)) {
+                if let Some(prop) = hill.placed(&anchors, [0.0; 3]) {
+                    decoded
+                        .shapes
+                        .entry(hill.id)
+                        .or_insert_with(|| open_model_shape(&prop));
+                }
+            }
         }
         if !inputs.open_model_props.is_empty() {
-            let mut lowest: HashMap<u16, f32> = HashMap::new();
+            let mut poses: HashMap<u16, Vec<[f32; 16]>> = HashMap::new();
             for actor in timeline.slices().iter().flat_map(|s| &s.record.actors) {
-                let y = actor.position_meters[1];
-                lowest
+                poses
                     .entry(actor.shape_id)
-                    .and_modify(|low| *low = low.min(y))
-                    .or_insert(y);
+                    .or_default()
+                    .push(actor.compute_world_matrix());
             }
             fill_open_model_shapes(
                 &mut decoded.shapes,
                 &actor_shapes,
                 inputs.open_model_props,
-                &lowest,
+                &poses,
             );
         }
         let world_started = Instant::now();
@@ -799,6 +862,7 @@ impl FilmScene {
                 .collect();
             // Cars drive on roads: each car actor's ground track becomes a road strip.
             let mut features = features.clone();
+            drop_town_roads(&mut features);
             features
                 .roads
                 .extend(car_roads(&timeline, inputs.open_model_props));
@@ -815,6 +879,7 @@ impl FilmScene {
                     min_corner_depth,
                     scenery_detail: inputs.scenery_detail,
                     anchored_shapes: &decoded.anchored,
+                    open_hills: inputs.open_hills,
                     light,
                 },
                 &decoded.shapes,
@@ -1417,6 +1482,42 @@ mod tests {
     use crate::sod::DecodeMode;
     use crate::world::PlacementRecords;
 
+    /// A pose's turn counts: a model pitched nose-up about its origin reaches lower than its
+    /// unturned floor, at its tail.
+    #[test]
+    fn the_lowest_point_turns_each_vertex_by_its_pose() {
+        let vertex = |position: [f32; 3]| crate::contracts::SodVertex {
+            position,
+            normal: [0.0, 1.0, 0.0],
+            palette_index: 7,
+            flags: 0,
+            scenery_class: 0,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
+        };
+        let mut shape = SodModelIr::new("PLANE");
+        shape.vertices = vec![vertex([0.0, 0.0, 1.0]), vertex([0.0, 0.0, -1.0])];
+        let mut level = [0.0; 16];
+        for i in [0, 5, 10, 15] {
+            level[i] = 1.0;
+        }
+        level[13] = 0.5;
+        assert!((lowest_point(&shape, &[level]) - 0.5).abs() < 1e-6);
+        // Nose up 30 degrees about x: y' = y cos - z sin, so the tail (-z) falls by 0.5.
+        let (sin, cos) = 30.0f32.to_radians().sin_cos();
+        let mut pitched = level;
+        pitched[6] = sin;
+        pitched[9] = -sin;
+        pitched[5] = cos;
+        pitched[10] = cos;
+        let low = lowest_point(&shape, &[pitched]);
+        assert!(low.abs() < 1e-5, "the tail reaches the ground: {low}");
+        assert_eq!(lowest_point(&shape, &[]), f32::INFINITY);
+    }
+
     /// A scene whose one shadowed actor, extent 2 m, stands at `y = 6.5` and `z = 5` and at
     /// `x` from each `(tick, x)` key, over one placed object at the origin with one code-8 box
     /// spanning `[I1]` `x` -10 to 0, `y` 2 to 6 (top 6) and `z` 0 to 10.
@@ -1520,6 +1621,43 @@ mod tests {
             prop_runs: Vec::new(),
         };
         FilmScene::new(timeline, HashMap::from([(9, tree)]), Some(world))
+    }
+
+    /// An authored open-model sprite shape has no header to decode, so its slot takes the game
+    /// shape's extent; a headerless shape with no such extent has no slot (#1956).
+    #[test]
+    fn drawn_after_takes_an_authored_sprite_shape_from_its_game_extent() {
+        let scene = code_8_box_scene(&[(0, -5.0)]);
+        let sprite_id = (0..=u16::MAX)
+            .find(|&id| crate::world::open_model_sprite_extent(id).is_some())
+            .expect("a sprite-only stock shape");
+        let shape = crate::world::open_model_sprite_shape(sprite_id).expect("its sprite shape");
+        assert!(shape.decode().is_none(), "an authored shape has no header");
+        let camera = CameraTransform {
+            eye: [0.0, 10.0, 40.0],
+            target: [0.0, 0.0, 0.0],
+            ..CameraTransform::default()
+        };
+        let actor = |shape_id| ActorTransform {
+            actor_id: 0,
+            model_name: String::new(),
+            shape_id,
+            rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            position_meters: [-5.0, 6.5, 5.0],
+            state_mask: 0,
+            casts_shadow: false,
+            view: false,
+            joint_angles_bam: Vec::new(),
+        };
+        assert!(
+            scene
+                .drawn_after(&camera, &actor(sprite_id), &shape)
+                .is_some()
+        );
+        let none = (0..=u16::MAX)
+            .find(|&id| crate::world::open_model_sprite_extent(id).is_none())
+            .expect("a shape with no sprite extent");
+        assert!(scene.drawn_after(&camera, &actor(none), &shape).is_none());
     }
 
     /// The `y` of the one actor's shadow in `scene` at `tick`.
@@ -1754,6 +1892,8 @@ mod tests {
             decal_tie: 0,
             list_rank: 0,
             floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         };
         mesh.vertices = vec![corner; 3];
         mesh.indices = vec![0, 1, 2];

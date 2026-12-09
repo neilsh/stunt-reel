@@ -3,6 +3,7 @@
 //! Complies with Architectural Invariant `[I3]` (Authentic 8-bit VGA Mode 13h palette index color mapping).
 
 use stunt_core::contracts::{MODE_13H_PALETTE, PaletteControls};
+use stunt_core::island_palette::IslandPalette;
 
 /// Width of the palette lookup texture in texels (256 distinct palette indices).
 pub const PALETTE_LUT_WIDTH: u32 = 256;
@@ -74,6 +75,8 @@ pub(crate) struct PaletteLut {
     palette: [(u8, u8, u8); 256],
     /// Controls the texture was built from; `None` for the static table.
     controls: Option<PaletteControls>,
+    /// The open-model island's recolouring, applied over every palette uploaded.
+    island: Option<IslandPalette>,
 }
 
 impl PaletteLut {
@@ -94,10 +97,18 @@ impl PaletteLut {
         })
     }
 
-    /// Initializes and uploads the 256x32 palette texture to GPU memory.
-    pub(crate) fn new(device: &wgpu::Device, queue: &wgpu::Queue) -> Self {
+    /// Initializes and uploads the 256x32 palette texture to GPU memory, every palette it holds
+    /// recoloured by `island` when given.
+    pub(crate) fn new(
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        island: Option<IslandPalette>,
+    ) -> Self {
         let bind_group_layout = Self::create_bind_group_layout(device);
-        let lut_bytes = build_palette_lut_bytes();
+        let palette = island
+            .as_ref()
+            .map_or(MODE_13H_PALETTE, |i| i.apply(&MODE_13H_PALETTE));
+        let lut_bytes = build_palette_lut_bytes_from(&palette);
 
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("stunt_mode13h_palette_lut_texture"),
@@ -112,6 +123,7 @@ impl PaletteLut {
             format: wgpu::TextureFormat::Rgba8Unorm,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
+            texture_binding_view_dimension: None,
         });
 
         Self::write_texture(queue, &texture, &lut_bytes);
@@ -131,8 +143,9 @@ impl PaletteLut {
             texture,
             bind_group,
             bind_group_layout,
-            palette: MODE_13H_PALETTE,
+            palette,
             controls: None,
+            island,
         }
     }
 
@@ -141,6 +154,11 @@ impl PaletteLut {
         if self.controls != Some(controls) {
             self.upload(queue, &controls.film_palette(), Some(controls));
         }
+    }
+
+    /// The palette currently loaded, the island's recolouring applied.
+    pub(crate) fn palette(&self) -> [(u8, u8, u8); 256] {
+        self.palette
     }
 
     /// Normalized `(R, G, B)` of `index` in the palette currently loaded.
@@ -164,8 +182,13 @@ impl PaletteLut {
         palette: &[(u8, u8, u8); 256],
         controls: Option<PaletteControls>,
     ) {
-        Self::write_texture(queue, &self.texture, &build_palette_lut_bytes_from(palette));
-        self.palette = *palette;
+        let palette = self.island.as_ref().map_or(*palette, |i| i.apply(palette));
+        Self::write_texture(
+            queue,
+            &self.texture,
+            &build_palette_lut_bytes_from(&palette),
+        );
+        self.palette = palette;
         self.controls = controls;
     }
 

@@ -1,0 +1,87 @@
+# actors-wires rows split out of actors.toml when it outgrew 24 KiB.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-wires"
+
+[[prop]]
+id = 0x0293
+generator = "wires"
+
+[[prop]]
+id = 0x0294
+generator = "wires"
+
+[[prop]]
+id = 0x0303
+generator = "wires"
+
+[[prop]]
+id = 0x0304
+generator = "wires"
+
+[[prop]]
+id = 0x0305
+generator = "wires"
+
+[[prop]]
+id = 0x0317
+generator = "wires"
+
+[[prop]]
+id = 0x03F2
+generator = "wires"
+
+[[prop]]
+id = 0x058E
+generator = "wires"
+
+[[prop]]
+id = 0x058F
+generator = "wires"
+
+[[prop]]
+id = 0x05AD
+generator = "wires"
+
+[[prop]]
+id = 0x05AE
+generator = "wires"
+
+[[prop]]
+id = 0x05AF
+generator = "wires"
+
+[[prop]]
+id = 0x05CE
+generator = "wires"
+
+[[prop]]
+id = 0x05D0
+generator = "wires"
+
+[[prop]]
+id = 0x05F8
+generator = "wires"
+
+[[prop]]
+id = 0x0648
+generator = "wires"
+
+[[prop]]
+id = 0x0658
+generator = "wires"
+
+[[prop]]
+id = 0x065A
+generator = "wires"
+
+[[prop]]
+id = 0x06CF
+generator = "wires"
+
+[[prop]]
+id = 0x07BC
+generator = "wires"
+
+[[prop]]
+id = 0x07C5
+generator = "wires"
