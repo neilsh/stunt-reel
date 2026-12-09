@@ -459,3 +459,8 @@ models = ["quaternius/Tank Pack/GLB/Tank2.glb"]
 [[asset]]
 id = 0x3E2A
 models = ["quaternius/Tank Pack/GLB/Tank2.glb"]
+
+# Letters (issue #2110): every letter:<token> generator draws its extruded Quantico Bold glyph from
+# this folder (python/scripts/letter_glbs.py), keeping the block glyph where a file is missing.
+[letters]
+dir = "quantico-letters/Models"

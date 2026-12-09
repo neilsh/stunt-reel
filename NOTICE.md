@@ -123,7 +123,10 @@ Key credits:
   Tank Pack (June 2019) comes from a local copy of Quaternius's download, not OpenGameArt; its zip carries a `License.txt` dedicating it under CC0 1.0. Only `Tank2.glb` is kept, decimated to half its triangles (the geometry is otherwise unchanged) to fit the repository's file-size cap, and it draws the two tank ids whose boxes it fits within the 1.5x guard (#2106).
   Only these CC0 copies are used: quaternius.com now offers its newer packs under its own licence (QAL), which bars redistributing them, so no pack is taken from it under that licence.
   Credit is not required by CC0 and is given here with thanks.
+- **Quantico** (<https://github.com/google/fonts/tree/main/ofl/quantico>), `assets/packs/quantico-letters/`: one extruded glyph mesh per `letter:` generator, made by `python/scripts/letter_glbs.py` from the Quantico Bold font, which is licensed under the SIL Open Font License 1.1 with the Reserved Font Name "Quantico"; `OFL.txt` beside the meshes is that licence.
+  The font file itself is not committed: the script downloads it and checks the SHA-256 `PACK.toml` pins.
+  The meshes are a work made with the font, not a modified font, and the font keeps its name.
 
-Packs are added only under CC0 (a policy, not yet checked by CI); each `PACK.toml` names its licence and source, and its `HASHES.tsv` pins the files where a download carries no version.
+Packs are added only under CC0, or the SIL Open Font License 1.1 for meshes made from a font (a policy, not yet checked by CI); each `PACK.toml` names its licence and source, and its `HASHES.tsv` pins the files where a download carries no version.
 
 Dependencies retain their own licences; `cargo deny` enforces the Rust allow-list and the Python tooling dependencies are dev-only. dosbox-automation, ffmpeg and Kaitai Struct are external prerequisites, not bundled here.
