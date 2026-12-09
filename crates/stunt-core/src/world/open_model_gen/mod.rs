@@ -10,6 +10,7 @@ mod marker;
 mod nature;
 mod scenery;
 mod scenery_ground;
+mod scenery_ship;
 mod signs;
 mod stadium;
 mod stonehenge;
@@ -136,6 +137,35 @@ pub const GENERATORS: &[&str] = &[
     "scenery:lawn:triangle",
     "scenery:wall:stepped",
     "scenery:strip:maroon",
+    "ship:bow:0",
+    "ship:stern:0",
+    "ship:deck:narrow",
+    "ship:deck:taper",
+    "ship:bow:thin",
+    "ship:stern:thin",
+    "ship:bow:1",
+    "ship:deck:flare",
+    "ship:deck:wide",
+    "ship:deck:end",
+    "ship:island:0",
+    "ship:island:wedge",
+    "ship:island:tall",
+    "ship:island:block",
+    "ship:hull:boat",
+    "ship:bow:thin:z",
+    "ship:deck:end:t",
+    "ship:deck:taper:z",
+    "ship:island:block:t",
+    "ship:island:tall:t",
+    "ship:island:wedge:t",
+    "ship:stern:thin:z",
+    "ship:bow:thin:z",
+    "ship:deck:narrow:z",
+    "ship:deck:taper:z",
+    "ship:hull:boat:z",
+    "ship:island:0:z",
+    "ship:stern:0:z",
+    "ship:stern:thin:z",
     "scenery:wedge:slate",
     "scenery:spikes:0",
     "scenery:spikes:1",
@@ -584,6 +614,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| landmark::mesh(name))
             .or_else(|| scenery::mesh(name))
             .or_else(|| scenery_ground::mesh(name))
+            .or_else(|| scenery_ship::mesh(name))
             .or_else(|| animal::mesh(name))
             .or_else(|| signs::mesh(name))
             .or_else(|| marker::mesh(name))

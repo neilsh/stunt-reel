@@ -65,11 +65,11 @@ const BLACK: Paint = Paint {
     bright: 4,
 };
 
-/// The deep blue of the effect ramp at 205 and 206, which the island recolour leaves alone.
+/// The deep blue of the effect ramp at 205, which the island recolour leaves alone.
 const NAVY: Paint = Paint {
     base: 200,
     dim: 5,
-    bright: 6,
+    bright: 5,
 };
 
 /// Appends the convex cloth-plane polygon `corners` (`(x, y)`) as a closed slab through `MARK_Z`.
@@ -142,7 +142,7 @@ fn colour(name: &str) -> Option<Paint> {
         .map(|&(_, paint)| paint)
 }
 
-/// The flag of `pattern` in `colours`, on a pole at min x, or `None` for an unknown pattern or the
+/// The flag of `pattern` in `colours`, on a pole at max x, or `None` for an unknown pattern or the
 /// wrong number of colours.
 fn flag(pattern: &str, colours: &[Paint]) -> Option<OpenModelMesh> {
     let &(_, least, most) = FLAG_PATTERNS.iter().find(|(known, ..)| *known == pattern)?;
@@ -272,6 +272,13 @@ fn flag(pattern: &str, colours: &[Paint]) -> Option<OpenModelMesh> {
         }
         _ => return None,
     }
+    // Built with the pole at min x, then mirrored so the cloth flies to -x as the game's do.
+    for (corners, _) in &mut mesh.triangles {
+        corners.swap(1, 2);
+        for c in corners.iter_mut() {
+            c[0] = 1.0 - c[0];
+        }
+    }
     Some(mesh)
 }
 
@@ -299,7 +306,7 @@ mod tests {
     }
 
     #[test]
-    fn a_flag_pole_stands_on_the_ground_at_min_x() {
+    fn a_flag_pole_stands_on_the_ground_at_max_x() {
         let mesh = mesh("flag:bands-h:red-white-blue").expect("a known flag");
         let pole = corners_of(&mesh, ROOF_DARK);
         assert!(
@@ -311,14 +318,18 @@ mod tests {
             "the pole spans the full height"
         );
         assert!(
-            pole.iter().all(|c| c[0] <= POLE_X.1),
-            "the pole is at min x"
+            pole.iter().all(|c| c[0] >= 1.0 - POLE_X.1),
+            "the pole is at max x"
         );
         let cloth = corners_of(&mesh, RED);
-        assert!(cloth.iter().all(|c| c[1] >= CLOTH_Y.0 && c[0] >= POLE_X.1));
         assert!(
-            cloth.iter().any(|c| (c[0] - 1.0).abs() < 1e-6),
-            "the cloth reaches +x"
+            cloth
+                .iter()
+                .all(|c| c[1] >= CLOTH_Y.0 && c[0] <= 1.0 - POLE_X.1)
+        );
+        assert!(
+            cloth.iter().any(|c| c[0].abs() < 1e-6),
+            "the cloth reaches -x"
         );
     }
 
