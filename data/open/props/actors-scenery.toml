@@ -83,6 +83,16 @@ solid = true
 generator = "scenery:blocks:scattered"
 
 [[prop]]
+id = 0x0371
+solid = true
+generator = "scenery:camo:sand"
+
+[[prop]]
+id = 0x0374
+solid = true
+generator = "scenery:camo:khaki"
+
+[[prop]]
 id = 0x03F8
 solid = true
 generator = "scenery:complex:0"
@@ -256,3 +266,18 @@ generator = "scenery:rail:yard"
 id = 0x0741
 solid = true
 generator = "scenery:rail:outline"
+
+[[prop]]
+id = 0x0788
+solid = true
+generator = "scenery:hedge:tree:0"
+
+[[prop]]
+id = 0x078C
+solid = true
+generator = "scenery:hedge:tree:1"
+
+[[prop]]
+id = 0x079F
+solid = true
+generator = "scenery:hedge:line"
