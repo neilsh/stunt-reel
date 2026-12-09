@@ -249,6 +249,11 @@ id = 0x06CD
 generator = "flat:fill:grey"
 
 [[prop]]
+id = 0x06D9
+generator = "flat:road"
+yaw = 1
+
+[[prop]]
 id = 0x06DA
 generator = "flat:road"
 
@@ -259,6 +264,10 @@ generator = "flat:road"
 [[prop]]
 id = 0x07B5
 generator = "flat:road:diag2"
+
+[[prop]]
+id = 0x07BD
+generator = "flat:highway"
 
 [[prop]]
 id = 0x07C0

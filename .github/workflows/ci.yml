@@ -219,7 +219,9 @@ jobs:
         # #1910: lavapipe's cache holds machine code JIT-compiled for the CPU that saved it, and
         # its own key misses some CPU features, so another runner model's entries killed GPU
         # shards with SIGILL (exit -4). Keying by the CPU's flags restores only this model's entries.
-        run: echo "flags=$(grep -m1 '^flags' /proc/cpuinfo | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        # Flags alone were not enough: runners with the same flags line still hit SIGILL from
+        # another runner's entries, so the key also names family, model and stepping.
+        run: echo "flags=$(grep -E '^(cpu family|model|model name|stepping|flags)[[:space:]]*:' /proc/cpuinfo | sort -u | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - name: Restore the Mesa shader cache
         if: env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu')
         id: mesa-cache
@@ -233,9 +235,9 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/stunt-mesa-shaders
-          key: ${{ runner.os }}-mesa-v2-${{ steps.cpu.outputs.flags }}-${{ matrix.lane }}-${{ hashFiles('.claude/cloud-setup.sh', 'Cargo.lock', 'crates/stunt-render/src/shaders/*.wgsl') }}
+          key: ${{ runner.os }}-mesa-v3-${{ steps.cpu.outputs.flags }}-${{ matrix.lane }}-${{ hashFiles('.claude/cloud-setup.sh', 'Cargo.lock', 'crates/stunt-render/src/shaders/*.wgsl') }}
           restore-keys: |
-            ${{ runner.os }}-mesa-v2-${{ steps.cpu.outputs.flags }}-${{ matrix.lane }}-
+            ${{ runner.os }}-mesa-v3-${{ steps.cpu.outputs.flags }}-${{ matrix.lane }}-
       - name: Point Mesa at the shader cache
         if: env.DOCS_ONLY != 'true' && startsWith(matrix.lane, 'rust-gpu')
         run: echo "MESA_SHADER_CACHE_DIR=$HOME/.cache/stunt-mesa-shaders" >> "$GITHUB_ENV"
@@ -431,7 +433,7 @@ jobs:
       - name: Name this runner's CPU for the Mesa shader cache
         id: cpu
         # As in `quality`: lavapipe's entries are machine code for the CPU that saved them (#1910).
-        run: echo "flags=$(grep -m1 '^flags' /proc/cpuinfo | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+        run: echo "flags=$(grep -E '^(cpu family|model|model name|stepping|flags)[[:space:]]*:' /proc/cpuinfo | sort -u | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
       - name: Restore the Mesa shader cache
         id: mesa-cache
         # #1909: lavapipe compiles every shader and pipeline anew in each GPU test, and the
@@ -444,9 +446,9 @@ jobs:
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.cache/stunt-mesa-shaders
-          key: ${{ runner.os }}-mesa-v2-${{ steps.cpu.outputs.flags }}-cov${{ strategy.job-index }}-${{ hashFiles('.claude/cloud-setup.sh', 'Cargo.lock', 'crates/stunt-render/src/shaders/*.wgsl') }}
+          key: ${{ runner.os }}-mesa-v3-${{ steps.cpu.outputs.flags }}-cov${{ strategy.job-index }}-${{ hashFiles('.claude/cloud-setup.sh', 'Cargo.lock', 'crates/stunt-render/src/shaders/*.wgsl') }}
           restore-keys: |
-            ${{ runner.os }}-mesa-v2-${{ steps.cpu.outputs.flags }}-cov${{ strategy.job-index }}-
+            ${{ runner.os }}-mesa-v3-${{ steps.cpu.outputs.flags }}-cov${{ strategy.job-index }}-
       - name: Point Mesa at the shader cache
         run: echo "MESA_SHADER_CACHE_DIR=$HOME/.cache/stunt-mesa-shaders" >> "$GITHUB_ENV"
       - name: Install Python environment
