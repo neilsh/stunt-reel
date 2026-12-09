@@ -6,7 +6,9 @@ mod infrastructure;
 mod landmark;
 mod letters;
 mod lowpoly_tree;
+mod marker;
 mod nature;
+mod scenery;
 mod signs;
 mod stadium;
 
@@ -108,6 +110,26 @@ pub const GENERATORS: &[&str] = &[
     "stadium:seats",
     "stadium:stand",
     "stadium:field",
+    "scenery:tower:suspension",
+    "scenery:canopy:octagon",
+    "scenery:canopy:square",
+    "scenery:plaza:figures",
+    "scenery:plant:flat:0",
+    "scenery:plant:flat:1",
+    "scenery:plant:basin",
+    "scenery:statue:plinth",
+    "scenery:statue:gold",
+    "scenery:blocks:scattered",
+    "scenery:fountain:tiers",
+    "scenery:complex:0",
+    "scenery:complex:1",
+    "scenery:complex:2",
+    "scenery:complex:3",
+    "scenery:yard:lines",
+    "scenery:pad:cables",
+    "scenery:rail:yard",
+    "scenery:rail:outline",
+    "scenery:lawn:triangle",
     "flat:road",
     "flat:highway",
     "flat:road:diag",
@@ -193,6 +215,17 @@ pub const GENERATORS: &[&str] = &[
     "bridge:draw",
     "blank",
     "sign",
+    "marker:bullseye",
+    "marker:target",
+    "marker:hand:point",
+    "marker:hand:point-left",
+    "marker:hand:thumb",
+    "marker:totem",
+    "marker:panel",
+    "marker:race-flag:white-black",
+    "marker:race-flag:red-black",
+    "marker:race-flag:hex",
+    "marker:billboard:logo",
     "flag:bands-h:black-red-yellow",
     "flag:bands-h:green-yellow-red",
     "flag:bands-h:red-white-black",
@@ -485,8 +518,10 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| lowpoly_tree::mesh(name))
             .or_else(|| infrastructure::mesh(name))
             .or_else(|| landmark::mesh(name))
+            .or_else(|| scenery::mesh(name))
             .or_else(|| animal::mesh(name))
             .or_else(|| signs::mesh(name))
+            .or_else(|| marker::mesh(name))
             .or_else(|| dock::mesh(name))
             .or_else(|| stadium::mesh(name))
             .or_else(|| super::open_model_vehicle::vehicle_mesh(name))

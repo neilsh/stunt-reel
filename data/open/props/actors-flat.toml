@@ -3,8 +3,18 @@
 group = "actors-flat"
 
 [[prop]]
+id = 0x0201
+solid = true
+generator = "flat:fill:olive"
+
+[[prop]]
 id = 0x020B
 generator = "flat:road"
+
+[[prop]]
+id = 0x0217
+solid = true
+generator = "flat:fill:olive"
 
 [[prop]]
 id = 0x023B

@@ -69,7 +69,7 @@ fn face(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], c: [f32; 3], paint: 
 
 /// Appends a closed `sides`-sided frustum about `(x, z)` from radius `r0` at `low` to `r1` (zero
 /// for a cone) at `high`, its first corner at angle `phase`.
-fn frustum(
+pub(super) fn frustum(
     mesh: &mut OpenModelMesh,
     (x, z): (f32, f32),
     (r0, r1): (f32, f32),
@@ -97,7 +97,7 @@ fn frustum(
 
 /// Appends a closed square frustum on `min.y..max.y`, its base `min..max` in plan and its top
 /// inset by `inset` of the base on each side (0.5 for a pyramid).
-fn pyramid_frustum(
+pub(super) fn pyramid_frustum(
     mesh: &mut OpenModelMesh,
     min: [f32; 3],
     max: [f32; 3],

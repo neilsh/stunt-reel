@@ -209,6 +209,11 @@ solid = true
 generator = "stadium:stand"
 
 [[prop]]
+id = 0x02A7
+solid = true
+generator = "scenery:canopy:octagon"
+
+[[prop]]
 id = 0x02B4
 min = [-2.0, 20.0, -92.0]
 max = [1.0, 79.0, 92.0]
@@ -381,8 +386,18 @@ generator = "flat:coast"
 yaw = 2
 
 [[prop]]
+id = 0x034F
+solid = true
+generator = "scenery:plant:basin"
+
+[[prop]]
 id = 0x0354
 generator = "dock:basin:flat"
+
+[[prop]]
+id = 0x035B
+solid = true
+generator = "scenery:statue:plinth"
 
 [[prop]]
 id = 0x036D
@@ -457,6 +472,11 @@ generator = "fence:edge"
 [[prop]]
 id = 0x0390
 generator = "cactus:green"
+
+[[prop]]
+id = 0x03C6
+solid = true
+generator = "scenery:fountain:tiers"
 
 [[prop]]
 id = 0x03CE
@@ -892,6 +912,11 @@ min = [-1.7, 0.0, -1.7]
 max = [1.7, 7.8, 1.7]
 solid = true
 generator = "tower:water"
+
+[[prop]]
+id = 0x06B7
+solid = true
+generator = "scenery:statue:gold"
 
 [[prop]]
 id = 0x0744
