@@ -3,7 +3,7 @@
 //! its side view shows them. The `:z` and `:t` suffixes of [`super::scenery_ship`] orient them.
 
 use super::scenery::{BLUE, LAWN, SAGE};
-use super::scenery_ship::{fit, orient, prism, suffixes};
+use super::scenery_ship::{orient, prism, suffixes};
 use super::{
     HANGAR_OLIVE, ISLAND_ROCK as ROCK, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_GREY,
     WALL_TAN, WALL_WHITE,
@@ -82,39 +82,39 @@ const TABLE: &[(&str, &[Part])] = &[
         "scenery:deck:stripe",
         &[
             Part(
-                &[[0.0, 0.4], [1.0, 0.4], [1.0, 0.6], [0.0, 0.6]],
+                &[[0.0, 0.25], [1.0, 0.25], [1.0, 0.75], [0.0, 0.75]],
                 0.0,
-                0.05,
+                0.03,
                 1.0,
                 MAUVE,
             ),
             Part(
                 &[[0.0, 0.47], [1.0, 0.47], [1.0, 0.53], [0.0, 0.53]],
+                0.03,
                 0.05,
-                0.07,
                 1.0,
                 BLUE,
             ),
             Part(
-                &[[0.0, 0.48], [0.01, 0.48], [0.01, 0.52], [0.0, 0.52]],
+                &[[0.49, 0.0], [0.51, 0.0], [0.51, 0.02], [0.49, 0.02]],
                 0.0,
                 1.0,
                 1.0,
                 BLUE,
             ),
             Part(
-                &[[0.99, 0.48], [1.0, 0.48], [1.0, 0.52], [0.99, 0.52]],
+                &[[0.49, 0.98], [0.51, 0.98], [0.51, 1.0], [0.49, 1.0]],
                 0.0,
                 1.0,
                 1.0,
                 BLUE,
             ),
             Part(
-                &[[0.0, 0.49], [1.0, 0.49], [1.0, 0.51], [0.0, 0.51]],
-                0.97,
+                &[[0.49, 0.0], [0.51, 0.0], [0.51, 1.0], [0.49, 1.0]],
+                0.5,
+                0.52,
                 1.0,
-                1.0,
-                BLUE,
+                ROOF_DARK,
             ),
         ],
     ),
@@ -169,59 +169,144 @@ const TABLE: &[(&str, &[Part])] = &[
         "scenery:wires:span",
         &[
             Part(
-                &[[0.25, 0.52], [0.75, 0.52], [0.75, 0.48], [0.25, 0.48]],
-                0.9,
-                0.95,
+                &[[0.0, 0.0], [0.2, 0.0], [0.2, 0.1], [0.0, 0.1]],
+                0.0,
+                0.02,
+                1.0,
+                ROOF_DARK,
+            ),
+            Part(
+                &[[0.0, 0.1], [0.2, 0.1], [0.2, 0.2], [0.0, 0.2]],
+                0.2,
+                0.22,
+                1.0,
+                ROOF_DARK,
+            ),
+            Part(
+                &[[0.0, 0.2], [0.2, 0.2], [0.2, 0.3], [0.0, 0.3]],
+                0.4,
+                0.42,
+                1.0,
+                ROOF_DARK,
+            ),
+            Part(
+                &[[0.0, 0.3], [0.2, 0.3], [0.2, 0.4], [0.0, 0.4]],
+                0.6,
+                0.62,
+                1.0,
+                ROOF_DARK,
+            ),
+            Part(
+                &[[0.0, 0.4], [0.2, 0.4], [0.2, 0.6], [0.0, 0.6]],
+                0.8,
+                0.82,
+                1.0,
+                ROOF_DARK,
+            ),
+            Part(
+                &[[0.0, 0.6], [0.2, 0.6], [0.2, 0.7], [0.0, 0.7]],
+                0.6,
+                0.62,
+                1.0,
+                ROOF_DARK,
+            ),
+            Part(
+                &[[0.0, 0.7], [0.2, 0.7], [0.2, 0.8], [0.0, 0.8]],
+                0.4,
+                0.42,
+                1.0,
+                ROOF_DARK,
+            ),
+            Part(
+                &[[0.0, 0.8], [0.2, 0.8], [0.2, 0.9], [0.0, 0.9]],
+                0.2,
+                0.22,
+                1.0,
+                ROOF_DARK,
+            ),
+            Part(
+                &[[0.0, 0.9], [0.2, 0.9], [0.2, 1.0], [0.0, 1.0]],
+                0.0,
+                0.02,
+                1.0,
+                ROOF_DARK,
+            ),
+            Part(
+                &[[0.8, 0.0], [1.0, 0.0], [1.0, 0.1], [0.8, 0.1]],
+                0.0,
+                0.02,
+                1.0,
+                ROOF_DARK,
+            ),
+            Part(
+                &[[0.8, 0.1], [1.0, 0.1], [1.0, 0.2], [0.8, 0.2]],
+                0.2,
+                0.22,
+                1.0,
+                ROOF_DARK,
+            ),
+            Part(
+                &[[0.8, 0.2], [1.0, 0.2], [1.0, 0.3], [0.8, 0.3]],
+                0.4,
+                0.42,
+                1.0,
+                ROOF_DARK,
+            ),
+            Part(
+                &[[0.8, 0.3], [1.0, 0.3], [1.0, 0.4], [0.8, 0.4]],
+                0.6,
+                0.62,
+                1.0,
+                ROOF_DARK,
+            ),
+            Part(
+                &[[0.8, 0.4], [1.0, 0.4], [1.0, 0.6], [0.8, 0.6]],
+                0.8,
+                0.82,
+                1.0,
+                ROOF_DARK,
+            ),
+            Part(
+                &[[0.8, 0.6], [1.0, 0.6], [1.0, 0.7], [0.8, 0.7]],
+                0.6,
+                0.62,
+                1.0,
+                ROOF_DARK,
+            ),
+            Part(
+                &[[0.8, 0.7], [1.0, 0.7], [1.0, 0.8], [0.8, 0.8]],
+                0.4,
+                0.42,
+                1.0,
+                ROOF_DARK,
+            ),
+            Part(
+                &[[0.8, 0.8], [1.0, 0.8], [1.0, 0.9], [0.8, 0.9]],
+                0.2,
+                0.22,
+                1.0,
+                ROOF_DARK,
+            ),
+            Part(
+                &[[0.8, 0.9], [1.0, 0.9], [1.0, 1.0], [0.8, 1.0]],
+                0.0,
+                0.02,
+                1.0,
+                ROOF_DARK,
+            ),
+            Part(
+                &[[0.2, 0.49], [0.8, 0.49], [0.8, 0.51], [0.2, 0.51]],
+                0.8,
+                0.82,
                 1.0,
                 BLUE,
             ),
             Part(
-                &[
-                    [-0.007, 0.257],
-                    [0.243, 0.507],
-                    [0.257, 0.493],
-                    [0.007, 0.243],
-                ],
-                0.0,
-                0.05,
+                &[[0.49, 0.49], [0.51, 0.49], [0.51, 0.51], [0.49, 0.51]],
+                0.82,
                 1.0,
-                ROOF_DARK,
-            ),
-            Part(
-                &[
-                    [0.007, 0.757],
-                    [0.257, 0.507],
-                    [0.243, 0.493],
-                    [-0.007, 0.743],
-                ],
-                0.0,
-                0.05,
                 1.0,
-                ROOF_DARK,
-            ),
-            Part(
-                &[
-                    [0.993, 0.243],
-                    [0.743, 0.493],
-                    [0.757, 0.507],
-                    [1.007, 0.257],
-                ],
-                0.0,
-                0.05,
-                1.0,
-                ROOF_DARK,
-            ),
-            Part(
-                &[
-                    [1.007, 0.743],
-                    [0.757, 0.493],
-                    [0.743, 0.507],
-                    [0.993, 0.757],
-                ],
-                0.0,
-                0.05,
-                1.0,
-                ROOF_DARK,
+                BLUE,
             ),
         ],
     ),
@@ -1142,39 +1227,25 @@ const TABLE: &[(&str, &[Part])] = &[
         "scenery:posts:wire",
         &[
             Part(
-                &[[0.0, 0.47], [1.0, 0.47], [1.0, 0.53], [0.0, 0.53]],
-                0.95,
+                &[[0.0, 0.45], [1.0, 0.45], [1.0, 0.55], [0.0, 0.55]],
+                0.97,
                 1.0,
                 1.0,
                 ROOF_DARK,
             ),
             Part(
-                &[[0.0, 0.49], [0.012, 0.49], [0.012, 0.51], [0.0, 0.51]],
+                &[[0.2, 0.0], [0.21, 0.0], [0.21, 1.0], [0.2, 1.0]],
                 0.0,
-                0.95,
+                0.05,
                 1.0,
-                MAUVE,
+                ORANGE,
             ),
             Part(
-                &[[0.33, 0.49], [0.342, 0.49], [0.342, 0.51], [0.33, 0.51]],
+                &[[0.4, 0.0], [0.41, 0.0], [0.41, 1.0], [0.4, 1.0]],
                 0.0,
-                0.95,
+                0.05,
                 1.0,
-                MAUVE,
-            ),
-            Part(
-                &[[0.66, 0.49], [0.672, 0.49], [0.672, 0.51], [0.66, 0.51]],
-                0.0,
-                0.95,
-                1.0,
-                MAUVE,
-            ),
-            Part(
-                &[[0.988, 0.49], [1.0, 0.49], [1.0, 0.51], [0.988, 0.51]],
-                0.0,
-                0.95,
-                1.0,
-                MAUVE,
+                ORANGE,
             ),
         ],
     ),
@@ -1476,9 +1547,16 @@ const TABLE: &[(&str, &[Part])] = &[
             Part(
                 &[[0.4, 0.5], [0.7, 0.5], [0.7, 1.0], [0.4, 1.0]],
                 0.0,
-                0.4,
+                0.03,
                 1.0,
                 STEEL_RED,
+            ),
+            Part(
+                &[[0.4, 0.5], [0.7, 0.5], [0.7, 1.0], [0.4, 1.0]],
+                0.03,
+                0.3,
+                0.9,
+                WALL_WHITE,
             ),
         ],
     ),
@@ -1507,13 +1585,70 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
             paint,
         );
     }
-    fit(&mut mesh);
+    fill_plan(&mut mesh);
     orient(&mut mesh, long_z, half);
     Some(mesh)
 }
 
+/// Stretches `mesh` in `x` and `z` to span exactly `0..1`, keeping its heights, so the
+/// fitting's long-axis test sees a tie and a flat piece stays flat.
+fn fill_plan(mesh: &mut OpenModelMesh) {
+    let (mut lo, mut hi) = ([f32::MAX; 2], [f32::MIN; 2]);
+    for &[x, _, z] in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
+        lo = [lo[0].min(x), lo[1].min(z)];
+        hi = [hi[0].max(x), hi[1].max(z)];
+    }
+    let f = |v: f32, l: f32, h: f32| ((v - l) / (h - l).max(f32::EPSILON)).clamp(0.0, 1.0);
+    for (corners, _) in &mut mesh.triangles {
+        for c in corners.iter_mut() {
+            *c = [f(c[0], lo[0], hi[0]), c[1], f(c[2], lo[1], hi[1])];
+        }
+    }
+}
+
 #[cfg(test)]
 mod tests {
+    use super::mesh;
+
+    /// The `(min, max)` corners of `name`'s mesh.
+    fn bounds(name: &str) -> ([f32; 3], [f32; 3]) {
+        let mesh = mesh(name).expect("a table name has a mesh");
+        assert!(!mesh.triangles.is_empty(), "{name} is empty");
+        mesh.triangles.iter().flat_map(|(t, _)| t.iter()).fold(
+            ([f32::MAX; 3], [f32::MIN; 3]),
+            |(lo, hi), c| {
+                (
+                    [lo[0].min(c[0]), lo[1].min(c[1]), lo[2].min(c[2])],
+                    [hi[0].max(c[0]), hi[1].max(c[1]), hi[2].max(c[2])],
+                )
+            },
+        )
+    }
+
+    #[test]
+    fn every_one_off_fills_its_plan_and_keeps_its_heights() {
+        for (name, parts) in super::TABLE {
+            let (lo, hi) = bounds(name);
+            for (axis, (l, h)) in [(0, (lo[0], hi[0])), (2, (lo[2], hi[2]))] {
+                assert!(
+                    l.abs() < 1e-5 && (h - 1.0).abs() < 1e-5,
+                    "{name} axis {axis}"
+                );
+            }
+            let top = parts.iter().map(|p| p.2).fold(0.0f32, f32::max);
+            assert!((hi[1] - top).abs() < 1e-5, "{name} keeps its height");
+        }
+    }
+
+    #[test]
+    fn the_turn_suffixes_move_an_uneven_piece() {
+        let plain = mesh("scenery:ramp:slant").expect("known");
+        for name in ["scenery:ramp:slant:z", "scenery:ramp:slant:t"] {
+            let turned = mesh(name).expect("known");
+            assert_ne!(plain.triangles, turned.triangles, "{name}");
+        }
+    }
+
     #[test]
     fn every_one_off_is_a_listed_generator() {
         for (name, _) in super::TABLE {
