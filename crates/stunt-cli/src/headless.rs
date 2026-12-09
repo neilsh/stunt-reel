@@ -18,7 +18,9 @@ use stunt_render::{
 use crate::config::CliConfig;
 use crate::memory_report::MemoryReport;
 use crate::page_slot::PageSlot;
-use crate::playback::{Playback, SampleKey, capture_tick, shard_samples};
+use stunt_scene::clock::capture_tick;
+
+use crate::playback::{Playback, SampleKey, shard_samples};
 use crate::scene::SceneTimes;
 use crate::timing_report::TimingReport;
 use stunt_score::parity_artifacts::{PageView, RenderJournal, TickBank};

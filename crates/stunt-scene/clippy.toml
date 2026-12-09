@@ -1,0 +1,40 @@
+# The workspace clippy.toml plus the file-free rule: this crate runs in a browser, where file,
+# environment, process and clock calls fail or panic at run time, which a wasm32 build check
+# does not catch (#2135). Assets come through an AssetSource; the caller passes time.
+allow-unwrap-in-tests = true
+allow-expect-in-tests = true
+allow-panic-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-dbg-in-tests = true
+allow-print-in-tests = true
+disallowed-types = [
+  { path = "std::time::Instant", reason = "no wall clock on wasm32: the caller passes elapsed time" },
+  { path = "std::time::SystemTime", reason = "no wall clock on wasm32" },
+  { path = "std::fs::File", reason = "read assets through an AssetSource" },
+  { path = "std::fs::OpenOptions", reason = "read assets through an AssetSource" },
+  { path = "std::path::Path", reason = "assets are '/'-separated AssetSource keys" },
+  { path = "std::path::PathBuf", reason = "assets are '/'-separated AssetSource keys" },
+  { path = "std::process::Command", reason = "no processes on wasm32" },
+]
+disallowed-methods = [
+  { path = "std::env::var", reason = "no environment on wasm32: the caller passes settings" },
+  { path = "std::env::var_os", reason = "no environment on wasm32" },
+  { path = "std::env::vars", reason = "no environment on wasm32" },
+  { path = "std::env::vars_os", reason = "no environment on wasm32" },
+  { path = "std::env::args", reason = "no command line on wasm32" },
+  { path = "std::env::args_os", reason = "no command line on wasm32" },
+  { path = "std::env::current_dir", reason = "no file system on wasm32" },
+  { path = "std::env::temp_dir", reason = "no file system on wasm32" },
+  { path = "std::fs::read", reason = "read assets through an AssetSource" },
+  { path = "std::fs::read_to_string", reason = "read assets through an AssetSource" },
+  { path = "std::fs::read_dir", reason = "list assets through an AssetSource" },
+  { path = "std::fs::metadata", reason = "no file system on wasm32" },
+  { path = "std::fs::symlink_metadata", reason = "no file system on wasm32" },
+  { path = "std::fs::canonicalize", reason = "no file system on wasm32" },
+  { path = "std::fs::write", reason = "the crate writes no files" },
+  { path = "std::fs::create_dir_all", reason = "the crate writes no files" },
+  { path = "std::fs::remove_file", reason = "the crate writes no files" },
+  { path = "std::fs::copy", reason = "the crate writes no files" },
+  { path = "std::time::Instant::now", reason = "no wall clock on wasm32: the caller passes elapsed time" },
+  { path = "std::time::SystemTime::now", reason = "no wall clock on wasm32" },
+]

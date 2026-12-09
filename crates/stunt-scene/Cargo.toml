@@ -1,0 +1,19 @@
+[package]
+name = "stunt-scene"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+stunt-core = { path = "../stunt-core" }
+thiserror.workspace = true
+# miniz_oxide (flate2's pure-Rust backend) inflates the deflate entries; zip enables no backend itself.
+flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
