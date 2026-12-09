@@ -361,6 +361,7 @@ fn push_district(ir: &mut SodModelIr, grid: &CityGrid, district: &District, clea
                         mesh: None,
                         colour: None,
                         dressing: None,
+                        scatter: None,
                     };
                     push_fitted_mesh(ir, &p, &mesh, SCENERY_PROP);
                 }
@@ -421,6 +422,7 @@ fn push_road_tile(
         mesh: None,
         colour: None,
         dressing: None,
+        scatter: None,
     };
     let mesh = OpenModelMesh {
         yaw_quarters: 0,
@@ -940,8 +942,23 @@ pub struct PropOpenModel {
     /// A model drawn beside its shape under the modern look only, fitted to the open face of its
     /// `mesh`, which it leaves unchanged; ignored on a prop without a `mesh`.
     pub dressing: Option<OpenModelMesh>,
+    /// Rocks and plants scattered over the flanks of its `mesh` under the modern look only (#2178);
+    /// ignored on a prop without a `mesh`.
+    pub scatter: Option<Scatter>,
     /// Palette index its box, flat quad or sprite draws in instead of its class colour (`[I3]`).
     pub colour: Option<u8>,
+}
+
+/// Models scattered over the sloped faces of a prop's mesh, kept off its top.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Scatter {
+    /// The models to pick from; a model listed twice is picked twice as often.
+    pub models: Vec<OpenModelMesh>,
+    /// How many instances to place.
+    pub count: u32,
+    /// The smallest and largest instance, as a share of the mesh's height; each is scaled so its
+    /// longest side is that long.
+    pub size: [f32; 2],
 }
 
 /// A triangle mesh a prop draws as, in its own model space (`y` up), with one palette index per
@@ -1076,6 +1093,14 @@ pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
     if let (Some(dress), Some(frame)) = (&p.dressing, &p.mesh) {
         push_dressing(&mut ir, p, dress, frame);
     }
+    if let (Some(scatter), Some(_)) = (&p.scatter, &p.mesh) {
+        push_scatter(
+            &mut ir,
+            p.id,
+            scatter,
+            0..usize::try_from(decal_vertex).unwrap_or(0),
+        );
+    }
     for turn in turns {
         ir.allocate_node(
             "OPEN_MODEL_PART",
@@ -1090,6 +1115,168 @@ pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
         );
     }
     ir
+}
+
+/// Flank triangles steeper than this (a normal's `y` above it) are too flat to carry a scatter.
+const SCATTER_MAX_NORMAL_Y: f32 = 0.7;
+/// The top share of the frame's height kept clear of a scatter, where a road runs.
+const SCATTER_CLEAR_TOP: f32 = 0.1;
+/// How far a scattered model sinks into the flank, as a share of its own height.
+const SCATTER_SINK: f32 = 0.2;
+
+/// A seeded generator, so a prop scatters the same way on every render.
+struct ScatterRng(u32);
+
+impl ScatterRng {
+    /// The next value in `0.0..1.0`.
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "the top 24 bits of a u32 fit an f32 exactly"
+    )]
+    fn next(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 17;
+        self.0 ^= self.0 << 5;
+        (self.0 >> 8) as f32 / 16_777_216.0
+    }
+}
+
+/// Appends `scatter`'s models as a [`VisibilityCondition::ModernLook`] node over the flank
+/// triangles among `frame`, the vertices already pushed for the prop's mesh: those whose normal
+/// leans out (`y` below [`SCATTER_MAX_NORMAL_Y`], not down) and whose point lies below the top
+/// [`SCATTER_CLEAR_TOP`] of the mesh. Each model stands upright, turned at random, sunk
+/// [`SCATTER_SINK`] into the face and never below its foot; the count, picks and places follow `id`.
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::cast_precision_loss,
+    clippy::cast_possible_truncation,
+    clippy::cast_sign_loss,
+    reason = "arena indices are u32 offsets far below u32::MAX; a pick index is a share of a short list"
+)]
+fn push_scatter(ir: &mut SodModelIr, id: u16, scatter: &Scatter, frame: core::ops::Range<usize>) {
+    let corners: Vec<[[f32; 3]; 3]> = ir
+        .vertices
+        .get(frame)
+        .unwrap_or_default()
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .map(|t| t.each_ref().map(|v| v.position))
+        .collect();
+    let (lo, hi) = bounds(corners.iter().flatten().copied());
+    let [_, foot, _] = lo;
+    let [_, roof, _] = hi;
+    let height = roof - foot;
+    let flank: Vec<([[f32; 3]; 3], f32)> = corners
+        .iter()
+        .filter_map(|&t| {
+            let [a, b, c] = t;
+            let [_, ny, _] = triangle_normal(a, b, c);
+            let area = triangle_area(a, b, c);
+            (ny.abs() < SCATTER_MAX_NORMAL_Y && area > 1e-3).then_some((t, area))
+        })
+        .collect();
+    let total: f32 = flank.iter().map(|(_, a)| a).sum();
+    if flank.is_empty() || scatter.models.is_empty() || height <= 0.0 || total <= 0.0 {
+        return;
+    }
+    let mut rng = ScatterRng(u32::from(id).wrapping_mul(2_654_435_761) | 1);
+    let vertex_offset = arena_index(ir.vertices.len());
+    let index_offset = arena_index(ir.indices.len());
+    for _ in 0..scatter.count {
+        let mut want = rng.next() * total;
+        let [pa, pb, pc] = flank
+            .iter()
+            .find(|(_, a)| {
+                want -= a;
+                want <= 0.0
+            })
+            .or_else(|| flank.first())
+            .map_or([[0.0; 3]; 3], |(t, _)| *t);
+        let (mut r1, mut r2) = (rng.next(), rng.next());
+        if r1 + r2 > 1.0 {
+            (r1, r2) = (1.0 - r1, 1.0 - r2);
+        }
+        let at = [0, 1, 2].map(|i| {
+            let along = |q: [f32; 3]| q.get(i).copied().unwrap_or(0.0);
+            (along(pc) - along(pa)).mul_add(r2, (along(pb) - along(pa)).mul_add(r1, along(pa)))
+        });
+        let model_pick = rng.next();
+        let size = rng.next();
+        let turn = rng.next() * core::f32::consts::TAU;
+        let [ax, ay, az] = at;
+        if ay > roof - SCATTER_CLEAR_TOP * height {
+            continue;
+        }
+        let Some(model) = scatter
+            .models
+            .get((model_pick * scatter.models.len() as f32) as usize)
+        else {
+            continue;
+        };
+        let (mlo, mhi) = bounds(model.triangles.iter().flat_map(|(t, _)| t.iter().copied()));
+        let longest = [0, 1, 2]
+            .map(|i| mhi.get(i).copied().unwrap_or(0.0) - mlo.get(i).copied().unwrap_or(0.0))
+            .into_iter()
+            .fold(1e-6, f32::max);
+        let [mx0, my0, mz0] = mlo;
+        let [mx1, my1, mz1] = mhi;
+        let scale =
+            (size.mul_add(scatter.size[1] - scatter.size[0], scatter.size[0])) * height / longest;
+        let (sin, cos) = turn.sin_cos();
+        let place = |[qx, qy, qz]: [f32; 3]| {
+            let x = (qx - mx0.midpoint(mx1)) * scale;
+            let z = (qz - mz0.midpoint(mz1)) * scale;
+            [
+                x.mul_add(cos, z * sin) + ax,
+                (ay + (qy - my0 - SCATTER_SINK * (my1 - my0)) * scale).max(foot),
+                (-x).mul_add(sin, z * cos) + az,
+            ]
+        };
+        for (index, (t, colour)) in model.triangles.iter().enumerate() {
+            let [a, c, b] = t.map(place);
+            let normal = triangle_normal(a, c, b);
+            let start = ir.vertices.len();
+            for position in [a, b, c] {
+                push_vertex(ir, position, normal, *colour, 0, 0);
+            }
+            if let (Some(&[r0, r1, r2]), Some(pushed)) = (
+                model.corner_colours.get(index),
+                ir.vertices.get_mut(start..),
+            ) {
+                for (v, [r, g, b]) in pushed.iter_mut().zip([r0, r2, r1]) {
+                    v.true_colour = [r, g, b, 255];
+                }
+            }
+            let first = arena_index(start);
+            ir.indices.extend([first, first + 1, first + 2]);
+        }
+    }
+    let vertex_count = arena_index(ir.vertices.len()) - vertex_offset;
+    if vertex_count == 0 {
+        return;
+    }
+    ir.allocate_node(
+        "OPEN_MODEL_SCATTER",
+        None,
+        IDENTITY_MATRIX,
+        VisibilityCondition::ModernLook,
+        NodeKind::Mesh {
+            vertex_offset,
+            vertex_count,
+            index_offset,
+            index_count: arena_index(ir.indices.len()) - index_offset,
+            is_decal: false,
+        },
+    );
+}
+
+/// The area of the triangle `a`, `b`, `c`.
+fn triangle_area(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> f32 {
+    let [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+    let (cx, cy, cz) = (uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx);
+    0.5 * (cx * cx + cy * cy + cz * cz).sqrt()
 }
 
 /// The share of the open face's width, along the frame's `z`, a dressing spans, centred.
@@ -2055,6 +2242,7 @@ mod tests {
             mesh,
             colour: None,
             dressing: None,
+            scatter: None,
         };
         let inside =
             |p: &PropOpenModel, q: [f32; 3]| (0..3).all(|i| p.min[i] <= q[i] && q[i] <= p.max[i]);
@@ -2132,6 +2320,7 @@ mod tests {
             sprite: false,
             plane: None,
             dressing: None,
+            scatter: None,
         };
         let ir = open_model_shape(&p);
         let colours: Vec<[u8; 4]> = ir.vertices.iter().map(|v| v.true_colour).collect();
@@ -2171,6 +2360,7 @@ mod tests {
             sprite: false,
             plane: None,
             dressing,
+            scatter: None,
         };
         let bare = open_model_shape(&p(None));
         let dressed = open_model_shape(&p(Some(cube(9))));
@@ -2242,6 +2432,7 @@ mod tests {
                 sprite: false,
                 plane: None,
                 dressing: Some(dress),
+                scatter: None,
             });
             for v in ir.vertices.iter().filter(|v| v.palette_index == 9) {
                 let smooth = v.smooth_normal.map(|c| f32::from(c) / 127.0);
@@ -2250,6 +2441,91 @@ mod tests {
                 assert!(dot > 0.99, "yaw {yaw_quarters}: {smooth:?} vs {facet:?}");
             }
         }
+    }
+
+    /// A scatter stands on a mesh's slopes under the modern look only, off its top, and the same
+    /// way on every build (#2178).
+    #[test]
+    fn a_scatter_stands_on_the_flanks_in_a_modern_look_node() {
+        // A frustum 10 wide at the foot and 4 at the top, 8 high; its four slopes are 8 triangles.
+        let (b0, b1, t0, t1) = (0.0, 10.0, 3.0, 7.0);
+        let foot = [[b0, 0.0, b0], [b1, 0.0, b0], [b1, 0.0, b1], [b0, 0.0, b1]];
+        let top = [[t0, 8.0, t0], [t1, 8.0, t0], [t1, 8.0, t1], [t0, 8.0, t1]];
+        let mut triangles = vec![
+            (([top[0], top[1], top[2]]), 7),
+            ([top[0], top[2], top[3]], 7),
+        ];
+        for i in 0..4 {
+            let j = (i + 1) % 4;
+            triangles.push(([foot[i], foot[j], top[j]], 7));
+            triangles.push(([foot[i], top[j], top[i]], 7));
+        }
+        let rock = OpenModelMesh {
+            triangles: vec![
+                ([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], 9),
+                ([[1.0, 0.0, 0.0], [1.0, 1.0, 0.0], [0.0, 1.0, 0.0]], 9),
+            ],
+            ..OpenModelMesh::default()
+        };
+        let build = |scatter| {
+            open_model_shape(&PropOpenModel {
+                mesh: Some(OpenModelMesh {
+                    triangles: triangles.clone(),
+                    ..OpenModelMesh::default()
+                }),
+                colour: None,
+                id: 0x05E9,
+                min: [0.0, 0.0, 0.0],
+                max: [10.0, 8.0, 10.0],
+                class: PropClass::Other,
+                solid: true,
+                pass_through: false,
+                flat: false,
+                sprite: false,
+                plane: None,
+                dressing: None,
+                scatter,
+            })
+        };
+        let scatter = || Scatter {
+            models: vec![rock.clone()],
+            count: 20,
+            size: [0.1, 0.2],
+        };
+        let ir = build(Some(scatter()));
+        let node = ir
+            .nodes
+            .iter()
+            .find(|n| n.name == "OPEN_MODEL_SCATTER")
+            .expect("a scatter node");
+        assert_eq!(node.visibility, VisibilityCondition::ModernLook);
+        let NodeKind::Mesh {
+            vertex_offset,
+            vertex_count,
+            ..
+        } = node.kind
+        else {
+            panic!("a mesh node");
+        };
+        assert!(vertex_count > 0 && vertex_count % 6 == 0, "{vertex_count}");
+        let start = usize::try_from(vertex_offset).expect("fits");
+        let end = start + usize::try_from(vertex_count).expect("fits");
+        let placed = ir.vertices.get(start..end).expect("its vertices");
+        for v in placed {
+            let y = v.position[1];
+            assert!(
+                (0.0..=8.0 * 1.1).contains(&y),
+                "a scattered corner at y {y} lies off the flank"
+            );
+        }
+        assert_eq!(build(Some(scatter())), ir, "the layout is seeded by the id");
+        assert!(
+            !build(None)
+                .nodes
+                .iter()
+                .any(|n| n.name == "OPEN_MODEL_SCATTER"),
+            "no scatter, no node"
+        );
     }
 
     /// A dressing with two quarter turns stands on the frame's greatest-`x` face instead (#1965).
@@ -2276,6 +2552,7 @@ mod tests {
             sprite: false,
             plane: None,
             dressing: Some(cube(9, 2)),
+            scatter: None,
         });
         let placed: Vec<_> = dressed
             .vertices
@@ -2309,6 +2586,7 @@ mod tests {
             sprite: false,
             plane: None,
             dressing: None,
+            scatter: None,
         };
         for v in &open_model_shape(&p).vertices {
             assert_eq!(v.true_colour, [0; 4]);
@@ -2402,6 +2680,7 @@ mod tests {
             sprite: false,
             plane: None,
             dressing: None,
+            scatter: None,
         };
         assert_eq!(open_model_shape(&boxed).indices.len(), 36, "six box faces");
         let mut open = boxed;
