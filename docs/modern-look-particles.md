@@ -1,0 +1,96 @@
+# The modern look: particles
+
+How the modern look draws explosions and `SMOKE.BIN`'s smoke columns; [The modern look](modern-look.md) covers its geometry, light, fog and sky, and [Render the modern look](howto/render-the-modern-look.md) its commands and flags.
+
+## Explosions
+
+`--explosions` picks how an explosion draws; with every choice but `cels` it is lit 3D spheres of fire and smoke and spark streaks in true depth, in place of its cels ([#1741](https://github.com/neilsh/stunt-reel/issues/1741)).
+
+| `--explosions` | Spheres |
+|---|---|
+| `textured-facets` (default) | 80 faces, each lit by its face's normal, the noise texture taken at the smooth sphere's normal so it varies across each facet |
+| `spheres` | 320 faces, smooth |
+| `faceted` | 80 faces, each lit and textured by its face's normal, one tone a facet |
+| `cels` | none: the film's cels, as the modern look drew them before |
+
+An explosion is an `OP_ANIMATE` whose bank word is the slot's animate word (selector `0x16`) and whose table holds more than one frame, as the stock explosion shapes' are ([`sod-animate.md` § 2](../research/playone-exe/sod-animate.md#2-frame-selection)); `SMOKE.BIN`'s smoke column (selector `0x10`) is not one: it is a [smoke column](#smoke-columns).
+It is found whether or not the archive holds the cel the word picks, so the particles never blink where a demo archive lacks a cel (`stunt_core::scene::BlastDraw`, `scene/blast/mod.rs`).
+
+**Age.**
+The fire follows an age from 0 to 1: the word over 65536 while it rises; once it falls, the age rises on from the peak's at the last rising step's rate, or at the rate that reaches 1 a tick after the fall's last, whichever is faster, so a fireball never re-ignites as the word falls and has burnt out when the slot goes (`blast_age`).
+A slot whose shape turns into the explosion starts new.
+Each slot's age at every whole tick is worked out once a scene from the timeline sampled once a tick (`BlastWords`), and a fractional tick takes the line between its whole ticks', so a frame samples nothing more.
+
+**Particles.**
+An explosion is 60 fire spheres bursting from the anchor under drag (a closed form in the age), rising, swelling, cooling white to soot and shrinking with the square root of their fade; 30 smoke spheres born from age 0.25 to 0.6, rising, spreading and shrinking away from 0.7; and 24 spark streaks on ballistic arcs, gone by an age of 0.25 to 0.5 (`particles.rs`).
+Fire emits along a heat ramp, limb-darkened and mottled by seeded 3D value noise, its white core past bloom's bright pass; soot and smoke, a palette grey, take the sun and sky fill; all of it fogs, grades and vignettes like the rest (`particle_colour` in `mode13h.wgsl`).
+Each particle's draws hash its slot, its sprite and its index, so a tick draws the same alone or in a span.
+
+**Solids.**
+No sphere or spark ends inside a solid listed below or under the ground the grid samples:
+
+- The emitter stands at least a quarter of the cel's side above the ground plane under the anchor, and every particle launches into the half-space above that plane.
+- The ground is the terrain's plane at each cell of a 9 by 9 grid 1.5 sides either way of the anchor; a sphere is held its radius above the planes of every cell its footprint covers.
+- The solids are, within 1.5 sides of the anchor, each placement's collision boxes and cubes, a box or cube leading to a nested list that holds a plane standing for what it bounds; a placement whose lists give no box, a view-facing prop and each actor stand as their shape's extent box (an actor's through its matrix).
+  A stand-in placement, a shadow-only actor and a shape with no extent stand for nothing, and a placement's or prop's extent box that holds the anchor is ground the explosion stands on and is left out.
+- What blows up is left out, so the fire engulfs it: the slot's own shape, any actor within 0.5 m of the anchor, and an actor at rest (moved no more than a millimetre over the tick before) whose box, grown by a quarter of the side, holds the anchor.
+  A moving actor farther than 0.5 m is never left out, so a vehicle driving past an explosion pushes the fire aside.
+- A sphere moves along its path from the emitter in four chords and stops where one first comes nearer a solid than its radius, so it cannot tunnel through a thin wall; a chord that starts nearer than that, as beside CTRY's pillar, stops only once it comes nearer still, so fire is thrown away from a wall instead of piling up at the emitter.
+  It is then pushed out of each solid along its nearest face and held above the ground, three rounds, and last shrunk to its clearance from the nearest solid and the ground, or dropped when that is under a hundredth of the side.
+- A spark whose arc, in 16 chords, meets a solid or goes under the ground is not drawn.
+
+In INTRO at tick 2730 the camera truck driving past the explosion (slot 12, about 2 m off and moving 2.9 m/s) stays solid, so the fireball sits above its roof where the original draws the cels over it; what blows up there is slot 10's earlier shape, which the explosion replaces.
+_Source: [The INTRO check](../work/2026-12/1741_modern-particles-production/journal.md#2026-12-04-particle-explosions-in-production)._
+
+**Draw order and light.**
+The spheres are opaque and drawn after the world's base and decal slices and before what the scenery walk places, so a prop, actor or unplaced sprite behind a sphere is hidden and a nearer one draws over it.
+The sparks are drawn right after the spheres, depth-tested but writing no depth, so a sprite the scenery walk places covers them wherever it stands, and a nearer prop, actor or unplaced sprite covers them; `--sparks-over-sprites` draws them last instead, so a spark shows over a nearer sprite.
+The fire lights the scene as [#1715's cel light](modern-look.md#lighting-and-fog) does, from the fire spheres' centroid weighted by heat and area, 0.15 of that light's gain at a full fireball, coloured by the mean heat, reaching 4 sides; other sprites' cel lights are merged with it by strength over distance (`particle_lights`).
+The particles cast no sun shadow.
+
+**Spark blend.**
+`--sparks` picks how a spark blends with what is behind it, and `--spark-width <SCALE>` (0.1 to 10, default 2.5) multiplies each streak's base width, 0.035 of the explosion's reach (`particles.rs`) ([#1750](https://github.com/neilsh/stunt-reel/issues/1750)):
+
+| `--sparks` | Spark |
+|---|---|
+| `hot` (default) | white-hot light at twice the brightness, added, so bloom's bright pass takes it |
+| `added` | yellow-white light added to the colour, as #1741 drew it (at `--spark-width 1`, over the sprites) |
+| `over` | premultiplied over at twice the added spark's coverage: a deep orange streak with a white core, hiding what is behind it |
+| `halo` | a dark halo three times as wide blended over first (0.6 of the coverage), then the added light |
+
+In the GPU test over a sand-coloured wall (`modern_particles.rs`), `halo` and `hot` differ from the background more than `added`, and `over` less (0.71 of `added` on lavapipe).
+At the base width a spark is one or two pixels across at 640x400 at INTRO's and CTRY's camera distances, and the blends look much alike there; at 2.5 times it, `hot` shows on INTRO's sand.
+_Source: [Spark blend options recorded](../work/2026-12/1750_spark-blend/journal.md#2026-12-05-spark-blend-options-recorded) and [Spark widths recorded](../work/2026-12/1750_spark-blend/journal.md#2026-12-05-spark-widths-recorded)._
+
+**Seams left.** A sprite the scenery walk places draws without a depth test, as the original's walk orders it, so one standing behind the fire still draws over it and over its sparks; the sparks write no depth, so a prop, actor or unplaced sprite drawn behind a spark also covers it, where one behind a sphere is hidden; at 2.5 times the base width a spark reads as a soft streak rather than a fine one; a collision plane in a placement's top list bounds nothing and is skipped; a placement standing over the anchor is left out whole.
+
+## Smoke columns
+
+`--smoke` picks how `SMOKE.BIN`'s smoke column draws: its cels, or a steady stream of smoke in place of them ([#1749](https://github.com/neilsh/stunt-reel/issues/1749)).
+
+| `--smoke` | Smoke |
+|---|---|
+| `cels` | the film's cels, as the modern look drew them before |
+| `particles` | opaque lit grey spheres in true depth, as an explosion's smoke, on the `--explosions` style's sphere mesh (the smooth one with `--explosions cels`) |
+| `billboards` (default) | soft lit grey discs facing the eye, blended over the scene |
+
+A smoke column is every `OP_ANIMATE` of one slot whose table holds `SMOKE.BIN`'s four cels, `0x1F11` to `0x1F14`, in any order, swept by the film clock (selector `0x10`), as each of `SMOKE.BIN`'s eleven sprites is ([`sod-animate.md` § 2](../research/playone-exe/sod-animate.md#2-frame-selection)); shape `0x7E49`'s eight-frame table on the same word is not one (`stunt_core::scene::SmokeDraw`, `scene/smoke.rs`).
+Its puffs run from the lowest centre to the highest, the lowest being the column's foot, and its side is the larger of its height and its largest puff.
+
+**Particles.**
+A column has no age: its cels loop from the clock for as long as the slot stands.
+Its smoke is 40 spheres, each rising over 200 ticks from the foot, lifted to a quarter of the foot puff's side above the ground, along the line through the puffs' centres, from a phase its draws give (`smoke_particles` in `particles.rs`).
+A sphere is 0.8 of the puffs' half side where it stands times a drawn 0.55 to 1 across, set off to the side by up to 0.7 of that half side and turning as it rises; it swells in over the first 0.12 of its life and shrinks away over the last 0.15, so none pops in or out as its age wraps.
+Each sphere's draws hash its slot and its index, and its age is the tick over 200 plus its phase, so a tick draws the same alone or in a span.
+Its grey and its light are an explosion's smoke's, and a column lights nothing.
+
+**Solids.**
+The ground and the solids are an explosion's ([above](#explosions)), taken round the foot at the column's side.
+A sphere's path stops only where its centre comes within a hundredth of the side of a solid, not within its radius, so the column rises past a solid beside it, thinning there, rather than piling up at its foot; the sphere is then pushed out, held above the ground and shrunk to its clearance as a fire sphere is.
+
+**Draw order.**
+The spheres are drawn with an explosion's.
+The discs are drawn after everything opaque and before the sparks, farthest centre first, depth-tested and writing neither depth nor the planes; each is 1.5 times its sphere's radius either way, shaded as the front half of that sphere seen from the eye and lit as a smoke sphere is, its opacity falling to nothing at the rim and broken up by the spheres' noise (`smoke_card_colour` in `mode13h.wgsl`).
+
+**Seams left.** No film in the local corpus places the column (shape `0x3A80`, or `GAME.RES`'s copy `0x010D`), so the recordings put it into INTRO and CTRY in another slot's place; the discs are sorted by their centres alone, so two that overlap can swap order between frames.
+_Source: [Smoke column styles recorded](../work/2026-12/1749_smoke-particles/journal.md#2026-12-05-smoke-column-styles-recorded)._

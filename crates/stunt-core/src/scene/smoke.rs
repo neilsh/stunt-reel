@@ -4,7 +4,7 @@
 //!
 //! A column has no age: its cels loop from the clock for as long as the slot stands, so the
 //! particles that replace them are a steady stream drawn from the tick alone (`[I4]`).
-//! `docs/howto/render-the-modern-look.md` describes the rules.
+//! `docs/modern-look-particles.md` describes the rules.
 
 use crate::contracts::ShapeSprite;
 

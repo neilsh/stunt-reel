@@ -275,7 +275,7 @@ def _skipped_ids() -> list[int]:
 
 def test_skipped_ids_have_no_prop_row() -> None:
     ids = _skipped_ids()
-    assert len(ids) == 75, f"expected 75 skipped ids, got {len(ids)}"
+    assert len(ids) == 77, f"expected 77 skipped ids, got {len(ids)}"
     assert len(ids) == len(set(ids)), "skipped ids repeat"
     prop_ids = {
         row["id"]
