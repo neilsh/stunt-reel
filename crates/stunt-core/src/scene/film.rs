@@ -4,7 +4,9 @@ use crate::island_palette::IslandPalette;
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use crate::clock::Instant;
 
 use super::labels::ShapeNames;
 use crate::anchor::parse_anchor_table;

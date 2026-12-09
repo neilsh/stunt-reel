@@ -50,6 +50,7 @@ pub use post::{
 };
 
 use crate::labels::{view_columns, view_rows};
+pub use adapter::{REQUIRED_FEATURES, acquire_async, required_limits};
 use adapter::{acquire, create_instance, offscreen_adapter, open_device};
 use credits::paint_credits;
 use labels::LabelPass;
@@ -811,14 +812,31 @@ impl Renderer {
             .create_surface(window)
             .map_err(|error| RenderError::SurfaceCreate(error.to_string()))?;
         let (adapter, device, queue) = acquire(&instance, Some(&surface), options)?;
+        Self::on_surface(scene, surface, &adapter, device, queue, options)
+    }
+
+    /// Opens a renderer on a surface whose adapter and device the caller acquired: the browser
+    /// path, which acquires them asynchronously ([`acquire_async`]) and keeps the device across
+    /// look switches.
+    ///
+    /// # Errors
+    /// [`RenderError::SurfaceConfig`] if the surface offers no format or alpha mode.
+    pub fn on_surface(
+        scene: &FilmScene,
+        surface: wgpu::Surface<'static>,
+        adapter: &wgpu::Adapter,
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+        options: RenderOptions,
+    ) -> Result<Self, RenderError> {
         // A window is resized at will, so its maps take the most texels.
         let camera_resources =
             CameraGpuResources::new(&device, options.look, options.effects, u32::MAX);
         let palette_lut = PaletteLut::new(&device, &queue, scene.island_palette().cloned());
-        let post = PostChain::open(&device, SurfaceTarget::format(&surface, &adapter)?, options);
+        let post = PostChain::open(&device, SurfaceTarget::format(&surface, adapter)?, options);
         let surface_target = SurfaceTarget::new(
             surface,
-            &adapter,
+            adapter,
             &device,
             post,
             options.look != Look::Mode13h,
@@ -861,7 +879,7 @@ impl Renderer {
             scene_pass.enable_labels(scene, labels.columns, labels.rows);
         }
         Ok(Self {
-            adapter: AdapterIdentity::of(&adapter),
+            adapter: AdapterIdentity::of(adapter),
             device,
             queue,
             pipelines,
