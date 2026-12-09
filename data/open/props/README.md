@@ -26,6 +26,7 @@ Beyond each shape's bounding box, no names, shape geometry or bytes of a game fi
 - Rotated scenery variants (issue #2105): each the generator of the covered id it reuses, with its own shapes.csv box, turned a quarter where its extents are swapped.
 - Unplaced ground, road, hill and rock scenery (issue #2111): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
 - Unplaced stadium scenery (issue #2116): boxes from `shapes.csv`; new `stadium:*` generators (octagonal halls and bowls, stand sections, a seating slab and a marked field), picked from pictures of the shape; flat ids are not solid.
+- Standing stones (issue #2119): boxes from `shapes.csv`; new `stonehenge:trilithon` and `stonehenge:row` generators, picked from pictures of the shape.
 - Unplaced flags, wires, bridges, fences, signs and vehicles (issue #2112): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
 - One-off scenery (issues #2121 and #2149): `scenery:` generators drawn from a picture of each original (`scenery.rs`, `scenery_ground.rs`), boxes from shapes.csv.
 
@@ -51,7 +52,7 @@ In order:
 
 1. A row with `plane` goes in `planes.toml` here, the boxes `data/open/planes.toml` dresses.
 2. A shape with a `shapes.csv` category goes by it, and a `crater` generator to `hills`: `flat piece` to `ground-water` (coast, lake and water generators), `ground-roads` (road, highway, runway and grey generators) or `ground-fill`; `hill` to `hills` (a tunnel generator to `structures`); `tree` to `nature`; `town block` and `building` lots to `buildings-lots`; other `building` to `buildings`; bridges, fences, walls, tunnels, towers and masts, water and docks, signs and small props, and stadiums to `structures`.
-3. Any other row goes by class and generator: `boat` to `vehicles-water`; helicopters, balloons, airships, UFOs, the paraglider and class `plane` to `vehicles-air`; the MILITARY catalog to `vehicles-military`; `train` to `vehicles-rail`; `car` and other `vehicle:` generators to `vehicles-road`; `hill:` generators to `hills` and `tunnel:` and `stadium:` generators to `structures`; class `building` to `buildings`; `letter:` generators to `actors-letters`; `building:`, `dock:`, `flat:` and `scenery:` generators to `actors-building`, `actors-dock`, `actors-flat` and `actors-scenery`; the rest to `actors`.
+3. Any other row goes by class and generator: `boat` to `vehicles-water`; helicopters, balloons, airships, UFOs, the paraglider and class `plane` to `vehicles-air`; the MILITARY catalog to `vehicles-military`; `train` to `vehicles-rail`; `car` and other `vehicle:` generators to `vehicles-road`; `hill:` generators to `hills` and `tunnel:`, `stadium:` and `stonehenge:` generators to `structures`; class `building` to `buildings`; `letter:` generators to `actors-letters`; `building:`, `dock:`, `flat:` and `scenery:` generators to `actors-building`, `actors-dock`, `actors-flat` and `actors-scenery`; the rest to `actors`.
 
 Find an id with `rg 'id = 0x3E57' data/open/props/`.
 The loader refuses an id in two files, a file whose `group` is not its name, and rows out of id order.
