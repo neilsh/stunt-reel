@@ -77,6 +77,9 @@ pub(super) const SOLID: &[&str] = &[
     "hill:pass:sand",
     "hill:shelf:sand",
     "hill:spur:sand",
+    "crater",
+    "crater:edge",
+    "crater:pool",
     "mound:fairway",
     "hedge:maze",
     "rock:grey",
@@ -251,6 +254,9 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "hill:notch:sand" => hill_notch(HILL_SAND),
         "hill:pass:sand" => mirror_x(hill_pass(HILL_SAND)),
         "hill:spur:sand" => hill_spur(HILL_SAND),
+        "crater" => crater(Crater::Ring),
+        "crater:edge" => crater(Crater::Edge),
+        "crater:pool" => crater(Crater::Pool),
         "hill:shelf:sand" => mirror_x(hill_shelf(HILL_SAND)),
         "tile:towel:red" => flat_stripes(TOWEL_RED, MARKING),
         "tile:towel:sand" => flat_stripes(SAND, TOWEL_RED),
@@ -1061,6 +1067,110 @@ fn hill_peak(paint: Paint) -> OpenModelMesh {
             [0.5, 0.5, 0.5],
             paint,
         );
+    }
+    mesh
+}
+
+/// The crater floor's height, as a share of the box (issue #2117).
+const CRATER_FLOOR: f32 = 0.45;
+/// The crater floor: dark shaded earth under the sand rim.
+const CRATER_EARTH: Paint = Paint {
+    base: 64,
+    dim: 1,
+    bright: 6,
+};
+
+/// Which piece of a rocky crater [`crater`] draws.
+#[derive(Clone, Copy)]
+enum Crater {
+    /// A whole crater: a sand rim round a dark floor with a pool in its middle.
+    Ring,
+    /// One side of a crater: the rim along the high-`x` side, the floor and a small pool toward `x = 0`.
+    Edge,
+    /// The middle of a crater: a broad pool, low sand rocks at the two low-`z` corners.
+    Pool,
+}
+
+/// A rocky crater with a blue pool, as a height field over the unit square, wound upward
+/// (issue #2117); the game splits big craters into [`Crater::Edge`] and [`Crater::Pool`] tiles.
+fn crater(kind: Crater) -> OpenModelMesh {
+    const N: usize = 16;
+    let profile = |d: f32| {
+        if d < 0.62 {
+            CRATER_FLOOR
+        } else if d < 0.8 {
+            CRATER_FLOOR + (1.0 - CRATER_FLOOR) * (d - 0.62) / 0.18
+        } else {
+            (1.0 - d) / 0.2
+        }
+    };
+    let height = |x: f32, z: f32| match kind {
+        Crater::Ring => {
+            let (dx, dz) = (2.0 * x - 1.0, 2.0 * z - 1.0);
+            let wobble = 1.0 + 0.07 * (3.0 * dz.atan2(dx)).sin();
+            profile((dx.abs().max(dz.abs()) * wobble).min(1.0))
+        }
+        Crater::Edge => profile((0.3 + 0.7 * x + 0.04 * (9.0 * z).sin()).clamp(0.0, 1.0)),
+        Crater::Pool => {
+            let corner = x.min(1.0 - x).hypot(z) / 0.32;
+            if corner < 1.0 {
+                CRATER_FLOOR + 0.3 * (1.0 - corner)
+            } else {
+                CRATER_FLOOR
+            }
+        }
+    };
+    let pool = |x: f32, z: f32| match kind {
+        Crater::Ring => (x - 0.5).hypot((z - 0.5) * 1.3) < 0.24,
+        Crater::Edge => x < 0.4 && (z - 0.45).abs() < 0.08 + 0.15 * (0.4 - x),
+        Crater::Pool => (x - 0.5).hypot((z - 0.6) * 0.8) < 0.45,
+    };
+    // The field stands on a skirt 0.05 tall, so its walls and floor close the mesh.
+    let lift = |y: f32| 0.05 + 0.95 * y;
+    let grid: Vec<f32> = (0..=N)
+        .map(|i| f32::from(u8::try_from(i).unwrap_or(0)) / 16.0)
+        .collect();
+    let at = |x: f32, z: f32| [x, lift(height(x, z)), z];
+    let mut mesh = OpenModelMesh::default();
+    let centre = [0.5, 0.02, 0.5];
+    for (x0, x1) in grid.iter().zip(grid.iter().skip(1)) {
+        for (z0, z1) in grid.iter().zip(grid.iter().skip(1)) {
+            let (p00, p10) = (at(*x0, *z0), at(*x1, *z0));
+            let (p01, p11) = (at(*x0, *z1), at(*x1, *z1));
+            for face in [[p00, p10, p11], [p00, p11, p01]] {
+                let [[ax, ay, az], [bx, by, bz], [qx, qy, qz]] = face;
+                let [cx, cy, cz] = [
+                    (ax + bx + qx) / 3.0,
+                    (ay + by + qy) / 3.0,
+                    (az + bz + qz) / 3.0,
+                ];
+                let low = cy <= lift(CRATER_FLOOR) + 1e-4;
+                let paint = if low && pool(cx, cz) {
+                    WATER
+                } else if low {
+                    CRATER_EARTH
+                } else {
+                    HILL_SAND
+                };
+                tri_out(&mut mesh, face, [cx, cy - 1.0, cz], paint);
+                let floor = face.map(|[x, _, z]| [x, 0.0, z]);
+                tri_out(&mut mesh, floor, [cx, 1.0, cz], CRATER_EARTH);
+            }
+        }
+    }
+    // The skirt: each border step of the field down to the floor.
+    for (t0, t1) in grid.iter().zip(grid.iter().skip(1)) {
+        for (a, b) in [
+            ([*t0, 0.0], [*t1, 0.0]),
+            ([*t0, 1.0], [*t1, 1.0]),
+            ([0.0, *t0], [0.0, *t1]),
+            ([1.0, *t0], [1.0, *t1]),
+        ] {
+            let (ta, tb) = (at(a[0], a[1]), at(b[0], b[1]));
+            let (fa, fb) = ([a[0], 0.0, a[1]], [b[0], 0.0, b[1]]);
+            tri_out(&mut mesh, [fa, fb, tb], centre, HILL_SAND);
+            tri_out(&mut mesh, [fa, tb, ta], centre, HILL_SAND);
+        }
     }
     mesh
 }
