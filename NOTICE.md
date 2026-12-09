@@ -111,7 +111,7 @@ Key credits:
 
 ## Open model packs
 
-`assets/packs/` holds third-party 3D models and images, made independently of the game, that the clean-room open-model island can draw in place of missing game shapes and sprite cels; `data/open/prop_assets.toml` names the models it draws and `stunt-cli`'s `open_model_cels.rs` the images.
+`assets/packs/` holds third-party 3D models and images, and meshes this repository generates from a third-party font, all made independently of the game, that the clean-room open-model island can draw in place of missing game shapes and sprite cels; `data/open/prop_assets.toml` names the models it draws and `stunt-cli`'s `open_model_cels.rs` the images.
 
 - **Kenney** (<https://kenney.nl>), `assets/packs/kenney/`: Car, Nature, City (Suburban, Commercial, Industrial, Roads), Train, Blocky Characters, Space, Building, Modular Buildings, Retro Urban, Road Pack, Racing, Watercraft, Mini Forest, Factory and Survival kits, each released as CC0 1.0 on its kenney.nl page, copied unmodified from Kenney's official downloads at the versions `PACK.toml` names, each file kept at its path in the kit's download (each kit's `License.txt`, its GLB models with their `Textures/` (a `colormap.png`, or the painted textures of Blocky Characters and Retro Urban), or glTF-folder models for Nature, Space, Racing and Road Pack, and `Models/Textures/`, which holds colour-variation textures for the four City kits), with a SHA-256 per file in `HASHES.tsv`; each kit keeps its own `License.txt`, Kenney's standard CC0 text, with only its line endings, trailing spaces and any byte-order mark normalised.
   `assets/packs/kenney/smoke-particles/` holds 14 PNGs of Kenney's Smoke Particles pack (CC0 1.0, its `license.txt` kept with only its line endings normalised), downloaded from <https://kenney.nl/assets/smoke-particles> and flattened out of their per-colour folders, unmodified; the open-model island draws its explosion and smoke cels from them.
@@ -123,9 +123,9 @@ Key credits:
   Tank Pack (June 2019) comes from a local copy of Quaternius's download, not OpenGameArt; its zip carries a `License.txt` dedicating it under CC0 1.0. Only `Tank2.glb` is kept, decimated to half its triangles (the geometry is otherwise unchanged) to fit the repository's file-size cap, and it draws the two tank ids whose boxes it fits within the 1.5x guard (#2106).
   Only these CC0 copies are used: quaternius.com now offers its newer packs under its own licence (QAL), which bars redistributing them, so no pack is taken from it under that licence.
   Credit is not required by CC0 and is given here with thanks.
-- **Quantico** (<https://github.com/google/fonts/tree/main/ofl/quantico>), `assets/packs/quantico-letters/`: one extruded glyph mesh per `letter:` generator, made by `python/scripts/letter_glbs.py` from the Quantico Bold font, which is licensed under the SIL Open Font License 1.1 with the Reserved Font Name "Quantico"; `OFL.txt` beside the meshes is that licence.
-  The font file itself is not committed: the script downloads it and checks the SHA-256 `PACK.toml` pins.
-  The meshes are a work made with the font, not a modified font, and the font keeps its name.
+- **Quantico** (<https://github.com/google/fonts/tree/main/ofl/quantico>), `assets/packs/quantico-letters/`: one extruded glyph mesh per `letter:` generator, made by `python/scripts/letter_glbs.py` from the Quantico Bold font (the four `arrow_*` meshes are drawn by the script, as Quantico has no arrows), which is licensed under the SIL Open Font License 1.1 with the Reserved Font Name "Quantico".
+  The meshes are distributed under that same licence, and `OFL.txt` beside them is its text, with trailing spaces trimmed.
+  The font file itself is not committed: the script downloads it and checks it against the SHA-256 that `PACK.toml` pins.
 
 Packs are added only under CC0, or the SIL Open Font License 1.1 for meshes made from a font (a policy, not yet checked by CI); each `PACK.toml` names its licence and source, and its `HASHES.tsv` pins the files where a download carries no version.
 

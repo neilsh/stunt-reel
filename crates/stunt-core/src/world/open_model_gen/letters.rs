@@ -1,5 +1,5 @@
 //! The block-letter font of `letter:<token>` generators (#2048): our own 5x7 glyphs, no game geometry.
-//! `data/open/prop_assets.toml`'s `[letters]` folder draws an extruded Quantico glyph in place of
+//! `data/open/prop_assets.toml`'s `[letters]` folder draws an extruded glyph (Quantico Bold, or a drawn arrow) in place of
 //! each (#2110); these blocks are the fallback where a token has no model.
 
 use super::super::open_model::OpenModelMesh;

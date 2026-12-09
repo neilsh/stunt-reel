@@ -19,6 +19,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tomllib
 import urllib.request
 from pathlib import Path
 
@@ -28,7 +29,6 @@ PACK = ROOT / "assets/packs/quantico-letters"
 VENV = ROOT / "build/bpy-venv"
 FONT = ROOT / "build/fonts/Quantico-Bold.ttf"
 FONT_URL = "https://raw.githubusercontent.com/google/fonts/main/ofl/quantico/Quantico-Bold.ttf"
-FONT_SHA256 = "e3a88a18c85bfa8c08577abb07e3d490e9264fc09c3c690c6de382c8628901ff"
 BPY_WHEEL = "https://download.blender.org/pypi/bpy/bpy-5.3.1-cp313-cp313-manylinux_2_28_x86_64.whl"
 BUDGET_BYTES = 4_000_000
 
@@ -111,9 +111,10 @@ def ensure_font() -> None:
         FONT.parent.mkdir(parents=True, exist_ok=True)
         with urllib.request.urlopen(FONT_URL) as r:
             FONT.write_bytes(r.read())
+    pinned = tomllib.loads((PACK / "PACK.toml").read_text(encoding="utf-8"))["font"]["sha256"]
     digest = hashlib.sha256(FONT.read_bytes()).hexdigest()
-    if digest != FONT_SHA256:
-        sys.exit(f"{FONT}: sha256 {digest}, expected {FONT_SHA256}")
+    if digest != pinned:
+        sys.exit(f"{FONT}: sha256 {digest}, PACK.toml pins {pinned}")
 
 
 def ensure_venv() -> Path:
@@ -210,6 +211,17 @@ def build(only: list[str]) -> None:
         )
 
 
+def write_hashes() -> None:
+    """Rewrites the pack's `HASHES.tsv`: a SHA-256 per file but itself and `PACK.toml`."""
+    files = sorted(
+        p.relative_to(PACK).as_posix()
+        for p in PACK.rglob("*")
+        if p.is_file() and p.name not in {"HASHES.tsv", "PACK.toml"}
+    )
+    lines = [f"{f}\t{hashlib.sha256((PACK / f).read_bytes()).hexdigest()}\n" for f in files]
+    (PACK / "HASHES.tsv").write_text("".join(lines), encoding="utf-8")
+
+
 def main() -> None:
     """Parses arguments, sets up bpy and the font, then builds or checks the pack."""
     parser = argparse.ArgumentParser(description=__doc__)
@@ -225,6 +237,7 @@ def main() -> None:
             ensure_font()
             python = ensure_venv()
             subprocess.run([str(python), __file__, "--in-bpy", "--only", args.only], check=True)  # noqa: S603 - fixed arguments
+            write_hashes()
     total = sum(p.stat().st_size for p in (PACK / "Models").glob("*.glb"))
     print(f"{PACK / 'Models'}: {total} bytes")
     if total > BUDGET_BYTES:

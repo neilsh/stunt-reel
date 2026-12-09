@@ -811,7 +811,7 @@ mod tests {
     }
 
     /// Every `letter:` generator has a committed glyph that loads with triangles, its front and
-    /// back faces snapping to a red entry and its sides to a light one (#2110).
+    /// back faces snapping to a red entry of the island palette and its sides to a light one (#2110).
     #[test]
     fn every_letter_has_a_two_tone_glyph() {
         let root = crate::test_support::workspace_root();
@@ -821,12 +821,19 @@ mod tests {
         let dir = root
             .join("assets/packs")
             .join(&file.letters.expect("a [letters] row").dir);
+        // The palette the island draws in, as `read_open_models` snaps pack models to it.
+        let palette = crate::island_features::parse_palette(
+            &std::fs::read_to_string(root.join("data/open/palette.toml")).expect("palette reads"),
+        )
+        .expect("palette parses")
+        .expect("an island palette");
+        let snap = palette.apply(&MODE_13H_PALETTE);
         let mut total = 0;
         for name in stunt_core::world::LETTER_NAMES {
             let token = name.strip_prefix("letter:").expect("letter: prefix");
             let path = dir.join(letter_file(token));
             total += std::fs::metadata(&path).expect("glyph file").len();
-            let mesh = load_glb(&path, &MODE_13H_PALETTE, None, None, None).expect(token);
+            let mesh = load_glb(&path, &snap, Some(&palette), None, None).expect(token);
             let (lo, hi) = mesh.triangles.iter().flat_map(|(t, _)| t).fold(
                 ([f32::MAX; 3], [f32::MIN; 3]),
                 |(lo, hi), c| {
@@ -845,7 +852,7 @@ mod tests {
             let colours: std::collections::BTreeSet<u8> =
                 mesh.triangles.iter().map(|(_, c)| *c).collect();
             assert_eq!(colours.len(), 2, "{token}: {colours:?}");
-            let rgb = |i: &u8| MODE_13H_PALETTE[usize::from(*i)];
+            let rgb = |i: &u8| snap[usize::from(*i)];
             let red = colours
                 .iter()
                 .map(rgb)
