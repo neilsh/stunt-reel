@@ -86,3 +86,17 @@ Chrome 158 on Windows, NVIDIA GeForce RTX 4070 Laptop GPU, 960x540, about 15 s p
 Go, conditional on the rows still unmeasured (memory, open-model load) and on Safari and Firefox; Chrome on a GPU holds 60 fps in every look.
 The wasm size, first-frame and own-`.ALL` world-build budgets are met by a wide margin, and every look draws in headless Chromium on a CPU adapter.
 Change for phase 1: treat open-model loading time as the main risk, and keep the clip-distances shader variant contingent on the owner's Safari and Firefox results.
+
+## Phase 1: the open-model load profiled (#2135)
+
+`CTRY.FLM` with `--force-open-models`, one still at tick 100, release build, in a 4-core cloud container (slower than the spike's: 8.0 s with open models against 0.64 s with the `.ALL`, so about 7.3 s of open-model load).
+Callgrind put 79% of the run's instructions in `read_open_models`, and 90% of those in `nearest_index_in`, which converted all 200 palette entries to `OKLab` for every triangle it snapped.
+glTF import, PNG decode included, was about 1% of the run; the fitting proper (`load_glb` less the snap) about 4%.
+
+The fix converts the palette once per thread and memoises each snapped colour.
+The run then takes 1.04 s, so the open-model load is about 0.4 s, and the frames, layers and palettes it writes are byte-identical to before.
+What remains of the load: the snap's memo misses, `generator_mesh` and `crease_normals` (about a fifth each of what is left), `IslandPalette::recolour`, and the glTF import.
+
+Bake-or-fit: fit at run time.
+The plan bakes only if the browser load stays over 1 s after cheap fixes; at 0.4 s natively, wasm's usual 1.5 to 2x puts it near 0.6 to 0.8 s.
+The browser figure itself waits for the loader to move into `stunt-scene`, since the open-model loader still reads files in `stunt-cli`.
