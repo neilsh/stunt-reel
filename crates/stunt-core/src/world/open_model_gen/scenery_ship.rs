@@ -198,12 +198,7 @@ const TABLE: &[(&str, Section)] = &[
 /// quarter-turns it for a box long in `z`, which the fitting turns back, and a `:t` suffix
 /// half-turns it where the fitting leaves it facing the other way.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
-    let (name, half) = name
-        .strip_suffix(":t")
-        .map_or((name, false), |base| (base, true));
-    let (base, long_z) = name
-        .strip_suffix(":z")
-        .map_or((name, false), |base| (base, true));
+    let (base, long_z, half) = suffixes(name);
     let (_, section) = TABLE.iter().find(|(n, _)| *n == base)?;
     let mut mesh = OpenModelMesh::default();
     let top = section.hull.iter().map(|p| p[1]).fold(0.0f32, f32::max);
@@ -248,21 +243,33 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         );
     }
     fit(&mut mesh);
-    if long_z {
-        for (corners, _) in &mut mesh.triangles {
-            for c in corners.iter_mut() {
+    orient(&mut mesh, long_z, half);
+    Some(mesh)
+}
+
+/// `name` without its `:z` and `:t` suffixes, and whether it had each.
+pub(super) fn suffixes(name: &str) -> (&str, bool, bool) {
+    let (name, half) = name
+        .strip_suffix(":t")
+        .map_or((name, false), |base| (base, true));
+    let (base, long_z) = name
+        .strip_suffix(":z")
+        .map_or((name, false), |base| (base, true));
+    (base, long_z, half)
+}
+
+/// Quarter-turns the fitted `mesh` when `long_z`, then half-turns it when `half`.
+pub(super) fn orient(mesh: &mut OpenModelMesh, long_z: bool, half: bool) {
+    for (corners, _) in &mut mesh.triangles {
+        for c in corners.iter_mut() {
+            if long_z {
                 *c = [c[2], c[1], 1.0 - c[0]];
             }
-        }
-    }
-    if half {
-        for (corners, _) in &mut mesh.triangles {
-            for c in corners.iter_mut() {
+            if half {
                 *c = [1.0 - c[0], c[1], 1.0 - c[2]];
             }
         }
     }
-    Some(mesh)
 }
 
 /// The ship hull's dark grey.
@@ -286,7 +293,7 @@ fn narrowest(plan: &[[f32; 2]]) -> Option<(f32, f32)> {
 }
 
 /// Appends the closed prism of the polygon `points`, placed by `at(point, end)` at either end.
-fn prism(
+pub(super) fn prism(
     mesh: &mut OpenModelMesh,
     points: &[[f32; 2]],
     at: impl Fn([f32; 2], bool) -> [f32; 3],
@@ -347,7 +354,7 @@ fn outward(mesh: &mut OpenModelMesh, [a, b, c]: [[f32; 3]; 3], inside: [f32; 3],
 }
 
 /// Stretches `mesh` to span exactly `0..1` on each axis.
-fn fit(mesh: &mut OpenModelMesh) {
+pub(super) fn fit(mesh: &mut OpenModelMesh) {
     let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
     for &[x, y, z] in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
         lo = [lo[0].min(x), lo[1].min(y), lo[2].min(z)];

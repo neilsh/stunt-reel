@@ -591,21 +591,21 @@ impl RenderPipelines {
         // so each pipeline (or look-only group) is created on a thread of its own (#1787).
         let edge_primitive = primitive_state(wgpu::PrimitiveTopology::LineList);
         std::thread::scope(|scope| {
-            let ground_pipeline = scope.spawn(|| {
+            let ground_pipeline = spawn(scope, || {
                 scene_pipeline(
                     "stunt_mode13h_ground_pipeline",
                     model_primitive,
                     ground_depth_stencil.clone(),
                 )
             });
-            let base_pipeline = scope.spawn(|| {
+            let base_pipeline = spawn(scope, || {
                 scene_pipeline(
                     "stunt_mode13h_base_pipeline",
                     model_primitive,
                     base_depth_stencil.clone(),
                 )
             });
-            let terrain_pipeline = scope.spawn(|| {
+            let terrain_pipeline = spawn(scope, || {
                 create_pipeline(
                     device,
                     "stunt_mode13h_terrain_pipeline",
@@ -616,7 +616,7 @@ impl RenderPipelines {
                     base_depth_stencil.clone(),
                 )
             });
-            let sprite_pipeline = scope.spawn(|| {
+            let sprite_pipeline = spawn(scope, || {
                 scene_pipeline(
                     "stunt_mode13h_sprite_pipeline",
                     model_primitive,
@@ -627,7 +627,7 @@ impl RenderPipelines {
                     },
                 )
             });
-            let decal_pipeline = scope.spawn(|| {
+            let decal_pipeline = spawn(scope, || {
                 scene_pipeline(
                     "stunt_mode13h_decal_pipeline",
                     model_primitive,
@@ -638,7 +638,7 @@ impl RenderPipelines {
             // model primitive with the `[I5]` decal depth: the bias then decides only ties with
             // other objects
             // (docs/adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md).
-            let actor_paint = scope.spawn(|| {
+            let actor_paint = spawn(scope, || {
                 (look == Look::Mode13h).then(|| ActorPaintPipelines {
                     paint: scene_pipeline(
                         "stunt_actor_paint_pipeline",
@@ -668,7 +668,7 @@ impl RenderPipelines {
                 })
             });
 
-            let ground_edge_pipeline = scope.spawn(|| {
+            let ground_edge_pipeline = spawn(scope, || {
                 scene_pipeline(
                     "stunt_ground_edge_pipeline",
                     edge_primitive,
@@ -677,7 +677,7 @@ impl RenderPipelines {
             });
             // The parity look's world outlines write each terrain line's depth from its patch's
             // plane (`fs_edge`), so the line widens the patch only over what lies behind it.
-            let edge_pipeline = scope.spawn(|| match look {
+            let edge_pipeline = spawn(scope, || match look {
                 Look::Mode13h => create_pipeline(
                     device,
                     "stunt_edge_pipeline",
@@ -701,7 +701,7 @@ impl RenderPipelines {
                     base_depth_stencil.clone(),
                 ),
             });
-            let edge_decal_pipeline = scope.spawn(|| {
+            let edge_decal_pipeline = spawn(scope, || {
                 scene_pipeline(
                     "stunt_edge_decal_pipeline",
                     edge_primitive,
@@ -711,7 +711,7 @@ impl RenderPipelines {
 
             // The modern look draws a shadow's colour in the composite, so its main pass writes the
             // plane alone.
-            let shadow_pipeline = scope.spawn(|| {
+            let shadow_pipeline = spawn(scope, || {
                 if look == Look::Modern {
                     let mut targets = targets.clone();
                     if let Some(Some(colour)) = targets.first_mut() {
@@ -734,7 +734,7 @@ impl RenderPipelines {
                     )
                 }
             });
-            let shadows = scope.spawn(|| {
+            let shadows = spawn(scope, || {
                 (look == Look::Modern).then(|| {
                     let box_layout =
                         device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -834,7 +834,7 @@ impl RenderPipelines {
                 })
             });
 
-            let particles = scope.spawn(|| {
+            let particles = spawn(scope, || {
                 // Only what the effects draw: the sparks' blend for particle explosions, the
                 // discs for billboard smoke.
                 let sparks =
@@ -854,7 +854,7 @@ impl RenderPipelines {
                 })
             });
 
-            let sprites = scope.spawn(|| {
+            let sprites = spawn(scope, || {
                 (look == Look::Modern).then(|| {
                     sprite_pipelines(
                         device,
@@ -868,7 +868,7 @@ impl RenderPipelines {
                 })
             });
 
-            let lamp_glow = scope.spawn(|| {
+            let lamp_glow = spawn(scope, || {
                 (look == Look::Modern).then(|| {
                     lamp_glow_pipeline(
                         device,
@@ -882,7 +882,7 @@ impl RenderPipelines {
             });
 
             // Letterbox bars: no vertex data, no bind groups, constant black output.
-            let bar_pipeline = scope.spawn(|| {
+            let bar_pipeline = spawn(scope, || {
                 create_pipeline(
                     device,
                     "stunt_letterbox_bar_pipeline",
@@ -895,7 +895,7 @@ impl RenderPipelines {
             });
 
             // Sky: first draw of the pass, ignores and never writes depth. It needs no model matrix.
-            let sky_pipeline = scope.spawn(|| {
+            let sky_pipeline = spawn(scope, || {
                 create_pipeline(
                     device,
                     "stunt_sky_pipeline",
@@ -1680,11 +1680,38 @@ fn particle_pipelines(
     }
 }
 
-/// The result of a scoped thread's job, re-raising its panic on this thread.
-fn join<T>(handle: std::thread::ScopedJoinHandle<'_, T>) -> T {
+/// A pipeline job: a scoped thread natively, run at once on wasm, which has no threads.
+#[cfg(not(target_arch = "wasm32"))]
+type Job<'scope, T> = std::thread::ScopedJoinHandle<'scope, T>;
+#[cfg(target_arch = "wasm32")]
+type Job<'scope, T> = (T, std::marker::PhantomData<&'scope ()>);
+
+/// Starts `f` as a [`Job`] in `scope`.
+#[cfg(not(target_arch = "wasm32"))]
+fn spawn<'scope, T: Send + 'scope>(
+    scope: &'scope std::thread::Scope<'scope, '_>,
+    f: impl FnOnce() -> T + Send + 'scope,
+) -> Job<'scope, T> {
+    scope.spawn(f)
+}
+#[cfg(target_arch = "wasm32")]
+fn spawn<'scope, T: Send + 'scope>(
+    _scope: &'scope std::thread::Scope<'scope, '_>,
+    f: impl FnOnce() -> T + Send + 'scope,
+) -> Job<'scope, T> {
+    (f(), std::marker::PhantomData)
+}
+
+/// The result of a [`Job`], re-raising a thread's panic on this thread.
+#[cfg(not(target_arch = "wasm32"))]
+fn join<T>(handle: Job<'_, T>) -> T {
     handle
         .join()
         .unwrap_or_else(|panic| std::panic::resume_unwind(panic))
+}
+#[cfg(target_arch = "wasm32")]
+fn join<T>(job: Job<'_, T>) -> T {
+    job.0
 }
 
 #[cfg(test)]

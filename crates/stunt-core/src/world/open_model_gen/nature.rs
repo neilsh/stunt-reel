@@ -78,6 +78,11 @@ pub(super) const SOLID: &[&str] = &[
     "hill:pass:sand",
     "hill:shelf:sand",
     "hill:spur:sand",
+    "hill:mesa:sand",
+    "hill:mesa:steep",
+    "hill:mesa:step",
+    "hill:mesa:ramp",
+    "hill:mesa:ramp2",
     "crater",
     "crater:edge",
     "crater:pool",
@@ -257,6 +262,11 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "hill:notch:sand" => hill_notch(HILL_SAND),
         "hill:pass:sand" => mirror_x(hill_pass(HILL_SAND)),
         "hill:spur:sand" => hill_spur(HILL_SAND),
+        "hill:mesa:sand" => mirror_x(mesa(HILL_SAND)),
+        "hill:mesa:steep" => mirror_x(mesa_steep(HILL_SAND)),
+        "hill:mesa:step" => mirror_x(mesa_step(HILL_SAND)),
+        "hill:mesa:ramp" => mirror_x(mesa_ramp(HILL_SAND)),
+        "hill:mesa:ramp2" => mirror_z(mirror_x(mesa_ramp(HILL_SAND))),
         "crater" => crater(Crater::Ring),
         "crater:edge" => crater(Crater::Edge),
         "crater:pool" => crater(Crater::Pool),
@@ -1493,6 +1503,149 @@ fn hill_shelf(paint: Paint) -> OpenModelMesh {
         },
         paint,
     );
+    mesh
+}
+
+/// `mesh` reflected across `z = 0.5`, its triangles rewound so their fronts still face out.
+fn mirror_z(mut mesh: OpenModelMesh) -> OpenModelMesh {
+    for (tri, _) in &mut mesh.triangles {
+        let [a, b, c] = tri.map(|[x, y, z]| [x, y, 1.0 - z]);
+        *tri = [a, c, b];
+    }
+    mesh
+}
+
+/// Appends the quad `[bottom-left, bottom-right, top-right, top-left]` of `(x, y)` points (a
+/// triangle repeats a point) extruded across `z0..z1`.
+fn extrude_z(mesh: &mut OpenModelMesh, quad: [[f32; 2]; 4], [z0, z1]: [f32; 2], paint: Paint) {
+    hexahedron(
+        mesh,
+        |i, j, k| {
+            let [bl, br, tr, tl] = quad;
+            let [x, y] = match (i, j) {
+                (false, false) => bl,
+                (true, false) => br,
+                (true, true) => tr,
+                (false, true) => tl,
+            };
+            [x, y, if k { z1 } else { z0 }]
+        },
+        paint,
+    );
+}
+
+/// Appends a thin road across `z0..z1` lying on the face from `(x0, y0)` to `(x1, y1)`.
+fn road_on(mesh: &mut OpenModelMesh, [x0, y0]: [f32; 2], [x1, y1]: [f32; 2], z: [f32; 2]) {
+    let lift = 0.015;
+    extrude_z(
+        mesh,
+        [
+            [x0, y0 - lift],
+            [x1, y1 - lift],
+            [x1, y1 + lift],
+            [x0, y0 + lift],
+        ],
+        z,
+        ASPHALT,
+    );
+}
+
+// The sand mesas take their shares off `shape-views`' top view (`x` across the page, `+z` up)
+// and side view (`z` across, `+z` right); each is mirrored in `x` by its caller.
+
+/// A flat-topped ridge across the box's depth carrying a road (0x05E9).
+fn mesa(paint: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    extrude_z(
+        &mut mesh,
+        [[0.0, 0.0], [1.0, 0.0], [0.83, 1.0], [0.5, 1.0]],
+        [0.0, 1.0],
+        paint,
+    );
+    road_on(&mut mesh, [0.5, 1.0], [0.83, 1.0], [0.0, 1.0]);
+    mesh
+}
+
+/// A steep peak with a shoulder on one flank and a road up it (0x05DF).
+fn mesa_steep(paint: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    extrude_z(
+        &mut mesh,
+        [[0.0, 0.0], [0.5, 0.0], [0.5, 0.5], [0.12, 0.5]],
+        [0.0, 1.0],
+        paint,
+    );
+    extrude_z(
+        &mut mesh,
+        [[0.12, 0.5], [0.5, 0.5], [0.5, 1.0], [0.5, 1.0]],
+        [0.0, 1.0],
+        paint,
+    );
+    extrude_z(
+        &mut mesh,
+        [[0.5, 0.0], [1.0, 0.0], [0.5, 1.0], [0.5, 1.0]],
+        [0.0, 1.0],
+        paint,
+    );
+    road_on(&mut mesh, [0.25, 0.67], [0.42, 0.9], [0.0, 1.0]);
+    mesh
+}
+
+/// A peak over the low-`z` part of the box beside a half-height plateau across its depth that
+/// carries a road (0x05DD).
+fn mesa_step(paint: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    extrude_z(
+        &mut mesh,
+        [[0.0, 0.0], [0.67, 0.0], [0.67, 0.5], [0.17, 0.5]],
+        [0.0, 1.0],
+        paint,
+    );
+    extrude_z(
+        &mut mesh,
+        [[0.33, 0.0], [1.0, 0.0], [0.67, 1.0], [0.67, 1.0]],
+        [0.0, 0.67],
+        paint,
+    );
+    road_on(&mut mesh, [0.18, 0.5], [0.52, 0.5], [0.0, 1.0]);
+    mesh
+}
+
+/// A ramp falling along `z` from a summit ridge, before it a low block whose top carries a road
+/// (0x05DB; 0x05DC is its mirror in `z`).
+fn mesa_ramp(paint: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    hexahedron(
+        &mut mesh,
+        |i, j, k| match (i, j, k) {
+            (false, false, false) => [0.0, 0.0, 0.4],
+            (true, false, false) => [0.75, 0.0, 0.4],
+            (false, true, false) => [0.38, 1.0, 0.4],
+            (true, true, false) => [0.62, 1.0, 0.4],
+            (false, _, true) => [0.25, 0.0, 1.0],
+            (true, _, true) => [1.0, 0.0, 1.0],
+        },
+        paint,
+    );
+    extrude_z(
+        &mut mesh,
+        [[0.0, 0.0], [0.75, 0.0], [0.75, 0.65], [0.0, 0.65]],
+        [0.2, 0.4],
+        paint,
+    );
+    extrude_z(
+        &mut mesh,
+        [[0.25, 0.0], [0.75, 0.0], [0.75, 0.65], [0.25, 0.65]],
+        [0.0, 0.2],
+        paint,
+    );
+    extrude_z(
+        &mut mesh,
+        [[0.38, 0.65], [0.62, 0.65], [0.62, 0.85], [0.38, 0.85]],
+        [0.2, 0.4],
+        paint,
+    );
+    road_on(&mut mesh, [0.38, 0.65], [0.62, 0.65], [0.0, 0.2]);
     mesh
 }
 

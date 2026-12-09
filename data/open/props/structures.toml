@@ -593,6 +593,11 @@ generator = "flat:coast"
 yaw = 2
 
 [[prop]]
+id = 0x03EA
+solid = true
+generator = "scenery:ramp:dogleg:z"
+
+[[prop]]
 id = 0x03ED
 solid = true
 generator = "scenery:slab:railed"
@@ -938,6 +943,11 @@ max = [2.0, 12.0, 6.0]
 solid = true
 generator = "tunnel:portal"
 yaw = 1
+
+[[prop]]
+id = 0x05F7
+solid = true
+generator = "scenery:plate:striped"
 
 [[prop]]
 id = 0x0641

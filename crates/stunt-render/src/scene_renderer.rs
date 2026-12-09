@@ -42,7 +42,9 @@
 
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::time::{Duration, Instant};
+use std::time::Duration;
+
+use stunt_core::clock::Instant;
 
 use glam::{Mat4, Vec3};
 
