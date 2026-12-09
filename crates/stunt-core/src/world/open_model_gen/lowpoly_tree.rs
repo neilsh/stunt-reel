@@ -926,4 +926,45 @@ mod tests {
         assert!(mesh("tree:lowpoly:round:pink:mid").is_none());
         assert!(mesh("tree:lowpoly:round:grey").is_none());
     }
+
+    #[test]
+    fn pine_poplars_and_palm_strip_have_meshes() {
+        assert!(mesh("tree:lowpoly:pine").is_some());
+        for leaf in ["light", "mid", "middark", "dark"] {
+            assert!(
+                mesh(&format!("tree:lowpoly:poplar:{leaf}")).is_some(),
+                "{leaf}"
+            );
+        }
+        assert!(mesh("tree:lowpoly:poplar:pink").is_none());
+        assert!(mesh("tree:lowpoly:poplar").is_none());
+    }
+
+    #[test]
+    fn palm_strip_palms_are_closed() {
+        use std::collections::BTreeMap;
+        let strip = mesh("strip:palms").expect("a mesh");
+        let mut edges = BTreeMap::new();
+        #[expect(clippy::cast_possible_truncation, reason = "unit-box corners")]
+        let key = |p: [f32; 3]| p.map(|v| (v * 10_000.0).round() as i32);
+        // The ground is flat grass (192) and sand (83); everything else is a palm.
+        for (corners, paint) in &strip.triangles {
+            if matches!(paint, 192 | 83) {
+                continue;
+            }
+            let [a, b, c] = corners.map(key);
+            for (s, e) in [(a, b), (b, c), (c, a)] {
+                *edges
+                    .entry(if s < e { (s, e) } else { (e, s) })
+                    .or_insert(0u32) += 1;
+            }
+        }
+        assert!(!edges.is_empty());
+        for (edge, count) in edges {
+            assert!(
+                count % 2 == 0,
+                "palm edge {edge:?} borders {count} triangles"
+            );
+        }
+    }
 }
