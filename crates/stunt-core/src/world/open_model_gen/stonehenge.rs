@@ -82,8 +82,7 @@ fn upright(mesh: &mut OpenModelMesh, x0: f32, x1: f32, seed: f32) {
     stack(mesh, &rings);
 }
 
-/// Appends the lintel over `x0..x1`: a rough slab seated slightly into the uprights, as if on
-/// tenons.
+/// Appends the lintel over `x0..x1`: a rough slab seated slightly into the uprights.
 fn lintel(mesh: &mut OpenModelMesh, x0: f32, x1: f32, seed: f32) {
     slab(mesh, [x0, LINTEL_LOW - 0.04, 0.15], [x1, 1.0, 0.85], seed);
 }
@@ -201,8 +200,8 @@ mod tests {
         let (foot_width, foot_z) = upright_at(0.0);
         let (top_width, top_z) = upright_at(super::LINTEL_LOW);
         assert!(
-            top_width < foot_width,
-            "the shoulder is narrower than the foot"
+            top_width < foot_width - 0.04,
+            "the shoulder is narrower than the foot by more than the clamped lean"
         );
         assert!(
             (top_z - foot_z).abs() > 1e-4,
@@ -213,10 +212,15 @@ mod tests {
     #[test]
     fn stones_use_the_grey_ramp() {
         assert_eq!(super::STONE.base, 32);
-        assert_eq!(
-            super::LICHEN.base,
-            32,
-            "lichen is the same ramp, brighter levels"
-        );
+        assert_eq!(super::LICHEN.base, 32);
+        for name in ["stonehenge:trilithon", "stonehenge:row"] {
+            let mesh = mesh(name).expect("a stonehenge generator");
+            for (_, colour) in &mesh.triangles {
+                assert!(
+                    (32..48).contains(colour),
+                    "{name}: colour {colour} is on the grey ramp's lower half"
+                );
+            }
+        }
     }
 }
