@@ -18,6 +18,62 @@ struct AssetsFile {
     district: Vec<DistrictRow>,
     #[serde(default)]
     roads: Option<RoadsRow>,
+    #[serde(default)]
+    letters: Option<LettersRow>,
+}
+
+/// The folder under `assets/packs/` holding one model per `letter:<token>` generator (#2110),
+/// drawn in place of its block glyph; a token with no model keeps the block glyph.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct LettersRow {
+    dir: String,
+}
+
+/// The model file of the `letter:<token>` generator `token`, distinct on a case-insensitive file
+/// system: `upper-A.glb`, `lower-a.glb`, `digit-0.glb`, else `<token>.glb`
+/// (`python/scripts/letter_glbs.py` writes the same names).
+fn letter_file(token: &str) -> String {
+    let mut chars = token.chars();
+    match (chars.next(), chars.next()) {
+        (Some(c), None) if c.is_ascii_uppercase() => format!("upper-{c}.glb"),
+        (Some(c), None) if c.is_ascii_lowercase() => format!("lower-{c}.glb"),
+        (Some(c), None) if c.is_ascii_digit() => format!("digit-{c}.glb"),
+        _ => format!("{token}.glb"),
+    }
+}
+
+/// Each prop id of the open model folder `dir` whose `generator` is `letter:<token>`, with its
+/// token, read from `props/*.toml` or `props.toml`.
+fn letter_tokens(dir: &Path) -> Result<std::collections::HashMap<u16, String>, String> {
+    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(dir.join("props")).map_or_else(
+        |_| Vec::new(),
+        |d| d.filter_map(|e| e.ok().map(|e| e.path())).collect(),
+    );
+    files.push(dir.join("props.toml"));
+    let mut tokens = std::collections::HashMap::new();
+    for path in files
+        .iter()
+        .filter(|p| p.extension().is_some_and(|e| e == "toml"))
+    {
+        let Ok(text) = std::fs::read_to_string(path) else {
+            continue;
+        };
+        let value: toml::Table =
+            toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+        let rows = value.get("prop").and_then(toml::Value::as_array);
+        for row in rows.into_iter().flatten() {
+            let id = row.get("id").and_then(toml::Value::as_integer);
+            let token = row
+                .get("generator")
+                .and_then(toml::Value::as_str)
+                .and_then(|g| g.strip_prefix("letter:"));
+            if let (Some(id), Some(token)) = (id.and_then(|i| u16::try_from(i).ok()), token) {
+                tokens.insert(id, token.to_owned());
+            }
+        }
+    }
+    Ok(tokens)
 }
 
 /// The road pieces grid streets and free roads draw as (#1880), each a model path.
@@ -135,7 +191,30 @@ pub(crate) fn apply_prop_assets(
     check_rows(&file).map_err(|e| format!("{}: {e}", mapping.display()))?;
     let mut cache: std::collections::HashMap<MeshKey, OpenModelMesh> =
         std::collections::HashMap::new();
+    let letters = match (&file.letters, mapping.parent()) {
+        (Some(row), Some(dir)) => Some((row, letter_tokens(dir)?)),
+        _ => None,
+    };
     for p in props.iter_mut() {
+        if let Some((row, tokens)) = &letters
+            && let Some(token) = tokens.get(&p.id)
+            && p.mesh.is_some()
+        {
+            let path = packs.join(&row.dir).join(letter_file(token));
+            if path.is_file() {
+                let yaw = p.mesh.as_ref().map_or(0, |m| m.yaw_quarters);
+                let key = (path.display().to_string(), yaw, None, None);
+                let mesh = if let Some(m) = cache.get(&key) {
+                    m.clone()
+                } else {
+                    let mut m = load_glb(&path, snap, island, None, None)?;
+                    m.yaw_quarters = yaw;
+                    cache.insert(key, m.clone());
+                    m
+                };
+                p.mesh = Some(mesh);
+            }
+        }
         let id = p.id;
         let mut load = |row: &AssetRow| -> Result<Option<OpenModelMesh>, String> {
             let Some(model) = row.models.get(usize::from(id) % row.models.len().max(1)) else {
@@ -729,6 +808,117 @@ mod tests {
             let length = n.iter().map(|v| v * v).sum::<f32>().sqrt();
             assert!((length - 1.0).abs() < 1e-3, "{n:?}");
         }
+    }
+
+    /// Every `letter:` generator has a committed glyph that loads with triangles, its front and
+    /// back faces snapping to a red entry of the island palette and its sides to a light one (#2110).
+    #[test]
+    fn every_letter_has_a_two_tone_glyph() {
+        let root = crate::test_support::workspace_root();
+        let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
+            .expect("mapping reads");
+        let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
+        let dir = root
+            .join("assets/packs")
+            .join(&file.letters.expect("a [letters] row").dir);
+        // The palette the island draws in, as `read_open_models` snaps pack models to it.
+        let palette = crate::island_features::parse_palette(
+            &std::fs::read_to_string(root.join("data/open/palette.toml")).expect("palette reads"),
+        )
+        .expect("palette parses")
+        .expect("an island palette");
+        let snap = palette.apply(&MODE_13H_PALETTE);
+        let mut total = 0;
+        for name in stunt_core::world::LETTER_NAMES {
+            let token = name.strip_prefix("letter:").expect("letter: prefix");
+            let path = dir.join(letter_file(token));
+            total += std::fs::metadata(&path).expect("glyph file").len();
+            let mesh = load_glb(&path, &snap, Some(&palette), None, None).expect(token);
+            let (lo, hi) = mesh.triangles.iter().flat_map(|(t, _)| t).fold(
+                ([f32::MAX; 3], [f32::MIN; 3]),
+                |(lo, hi), c| {
+                    (
+                        [0, 1, 2].map(|i| lo[i].min(c[i])),
+                        [0, 1, 2].map(|i| hi[i].max(c[i])),
+                    )
+                },
+            );
+            for i in 0..3 {
+                assert!(
+                    lo[i].abs() < 1e-3 && (hi[i] - 1.0).abs() < 1e-3,
+                    "{token} {lo:?} {hi:?}"
+                );
+            }
+            let colours: std::collections::BTreeSet<u8> =
+                mesh.triangles.iter().map(|(_, c)| *c).collect();
+            assert_eq!(colours.len(), 2, "{token}: {colours:?}");
+            let rgb = |i: &u8| snap[usize::from(*i)];
+            let red = colours
+                .iter()
+                .map(rgb)
+                .filter(|&(r, g, b)| u16::from(r) > u16::from(g.max(b)) + 40)
+                .count();
+            let light = colours
+                .iter()
+                .map(rgb)
+                .filter(|&(r, g, b)| r.min(g).min(b) > 150)
+                .count();
+            assert_eq!((red, light), (1, 1), "{token}: {colours:?}");
+        }
+        assert!(total < 4_000_000, "{total} bytes over the budget");
+    }
+
+    #[test]
+    fn letter_files_differ_by_case_on_any_file_system() {
+        assert_eq!(letter_file("A"), "upper-A.glb");
+        assert_eq!(letter_file("a"), "lower-a.glb");
+        assert_eq!(letter_file("0"), "digit-0.glb");
+        assert_eq!(letter_file("arrow_up"), "arrow_up.glb");
+        let names: std::collections::BTreeSet<String> = stunt_core::world::LETTER_NAMES
+            .iter()
+            .map(|n| letter_file(n.trim_start_matches("letter:")).to_lowercase())
+            .collect();
+        assert_eq!(names.len(), stunt_core::world::LETTER_NAMES.len());
+    }
+
+    /// A `letter:` prop draws its glyph model; with no file for its token it keeps the block glyph.
+    #[test]
+    fn a_letter_prop_takes_its_glyph_and_keeps_the_block_without_one() {
+        let root = crate::test_support::workspace_root();
+        let dir = std::env::temp_dir().join(format!("letters-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("props")).expect("temp dir");
+        std::fs::write(
+            dir.join("props/actors-letters.toml"),
+            "[[prop]]\nid = 0x3C02\ngenerator = \"letter:excl\"\n",
+        )
+        .expect("props write");
+        let block = || car(0x3C02, stunt_core::world::generator_mesh("letter:excl"));
+        let run = |folder: &str| {
+            std::fs::write(
+                dir.join("prop_assets.toml"),
+                format!("[letters]\ndir = \"{folder}\"\n"),
+            )
+            .expect("mapping write");
+            let mut features =
+                crate::island_features::read_island_features(&root.join("data/open/features.toml"))
+                    .expect("features");
+            let mut props = [block()];
+            apply_prop_assets(
+                &mut props,
+                &mut features,
+                &dir.join("prop_assets.toml"),
+                &root.join("assets/packs"),
+                &MODE_13H_PALETTE,
+                None,
+            )
+            .expect("applies");
+            props[0].mesh.clone()
+        };
+        let glyph = run("quantico-letters/Models");
+        assert_ne!(glyph, block().mesh, "the glyph replaces the block");
+        assert!(glyph.is_some_and(|m| !m.corner_normals.is_empty()));
+        assert_eq!(run("no-such-folder"), block().mesh);
+        std::fs::remove_dir_all(&dir).expect("temp dir removes");
     }
 
     /// The plan's proportion guard: stretching a model to its prop's box may change its aspect by at

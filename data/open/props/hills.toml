@@ -64,7 +64,17 @@ solid = true
 generator = "hill:peak:olive"
 
 [[prop]]
+id = 0x0466
+solid = true
+generator = "hill:peak:olive"
+
+[[prop]]
 id = 0x0467
+solid = true
+generator = "hill:peak:olive"
+
+[[prop]]
+id = 0x0468
 solid = true
 generator = "hill:peak:olive"
 
@@ -119,16 +129,40 @@ id = 0x04A1
 generator = "crater"
 
 [[prop]]
+id = 0x05DB
+generator = "hill:spur:sand"
+
+[[prop]]
+id = 0x05DC
+generator = "hill:spur:sand"
+
+[[prop]]
+id = 0x05DD
+generator = "hill:peak:sand"
+
+[[prop]]
 id = 0x05DE
 min = [-12.0, 0.0, -4.0]
 max = [7.5, 20.0, 4.0]
 generator = "hill:shelf:sand"
 
 [[prop]]
+id = 0x05DF
+generator = "hill:peak:sand"
+
+[[prop]]
+id = 0x05E7
+generator = "hill:peak:sand"
+
+[[prop]]
 id = 0x05E8
 min = [-2.2, 0.0, -2.0]
 max = [9.0, 10.0, 2.0]
 generator = "hill:pass:sand"
+
+[[prop]]
+id = 0x05E9
+generator = "hill:peak:sand"
 
 [[prop]]
 id = 0x05EE
@@ -142,3 +176,19 @@ id = 0x05EF
 min = [-12.0, 0.0, -6.0]
 max = [12.0, 15.0, 6.0]
 generator = "hill:spur:sand"
+
+[[prop]]
+id = 0x05F0
+min = [-12.0, 0.0, -6.0]
+max = [12.0, 15.0, 6.0]
+generator = "hill:corner:sand"
+yaw = 1
+
+[[prop]]
+id = 0x05F5
+generator = "hill:peak:sand"
+
+[[prop]]
+id = 0x3F50
+solid = true
+generator = "hill:peak:grass"
