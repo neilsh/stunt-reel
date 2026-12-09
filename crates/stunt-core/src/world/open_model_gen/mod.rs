@@ -420,6 +420,9 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "sphere" => Some(lat_long_sphere(WALL_GREY)),
         "fried_egg" => Some(fried_egg()),
         "post" => Some(post()),
+        "bench:wood" => Some(bench_wood()),
+        "bin:trash" => Some(bin_trash()),
+        "trough" => Some(trough()),
         "helicopter" => Some(helicopter()),
         "helicopter:tandem" => Some(tandem_helicopter()),
         "building:flat:grey" => Some(flat_building(WALL_GREY)),
@@ -1347,6 +1350,35 @@ pub(super) fn cuboid(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], pai
     ] {
         quad(mesh, corners, paint);
     }
+}
+
+/// A park bench: a seat, a backrest and two end frames, all in one wood tone (#2090).
+fn bench_wood() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.42, 0.0], [1.0, 0.52, 0.45], WALL_TAN);
+    cuboid(&mut mesh, [0.0, 0.52, 0.0], [1.0, 0.95, 0.1], WALL_TAN);
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [0.08, 0.42, 0.45], ROOF_DARK);
+    cuboid(&mut mesh, [0.92, 0.0, 0.0], [1.0, 0.42, 0.45], ROOF_DARK);
+    mesh
+}
+
+/// A dark wheelie bin: a tall body with a slightly wider lid (#2090).
+fn bin_trash() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.1, 0.0, 0.1], [0.9, 0.9, 0.9], ROOF_DARK);
+    cuboid(&mut mesh, [0.05, 0.9, 0.05], [0.95, 1.0, 0.95], WALL_GREY);
+    mesh
+}
+
+/// An open trough: a floor and four low walls around it (#2090).
+fn trough() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.2, 1.0], WALL_GREY);
+    cuboid(&mut mesh, [0.0, 0.2, 0.0], [1.0, 0.5, 0.1], WALL_GREY);
+    cuboid(&mut mesh, [0.0, 0.2, 0.9], [1.0, 0.5, 1.0], WALL_GREY);
+    cuboid(&mut mesh, [0.0, 0.2, 0.1], [0.1, 0.5, 0.9], WALL_GREY);
+    cuboid(&mut mesh, [0.9, 0.2, 0.1], [1.0, 0.5, 0.9], WALL_GREY);
+    mesh
 }
 
 #[cfg(test)]
