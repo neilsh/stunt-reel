@@ -1,0 +1,372 @@
+# Poses for the person shapes, baked by tools/bake-people/pose_people.py (`mise run bake-people`)
+# into assets/packs/quaternius/posed/<id>.glb from the CC0 Ultimate Modular rigs (#2079, #2124).
+#
+# Each [[person]] row: `id`; `rig` (men or women, matching the game figure); limbs as
+# [out, fwd] degrees (out: up from hanging, negative crosses the body; fwd: towards the front):
+# `arm_l`, `arm_r` (upper arms), `fore_l`, `fore_r` (forearms, default straight on);
+# `stride` and `spread` (legs, degrees), `hang = true` for a figure hanging by its hands; or `run = <0-1>` for a
+# frame of the rig's own Run action. `prop` names a prop the script models (camera,
+# clapperboard, hand_mic, boom, cap, hook), `prop_size` its length in metres, `boom_dir` the
+# boom's [out, fwd]. Colours are data/open/palette.toml anchors: `skin`, `hair`, `shirt`,
+# `trousers`, `shoes`, `cap`. `fit` holds the grid `--fit` searched; the row values are its pick.
+
+# Prop colours, palette anchors.
+[props]
+dark = [81, 85, 102]
+light = [230, 235, 240]
+metal = [150, 160, 180]
+
+[[person]]
+id = 0x3B02
+rig = "men"
+arm_l = [40, 10]
+arm_r = [40, 10]
+stride = 18
+spread = 4
+skin = [238, 200, 170]
+hair = [130, 95, 70]
+shirt = [170, 130, 95]
+trousers = [150, 60, 60]
+shoes = [130, 95, 70]
+fit = {stride = [10, 14, 18, 22, 26]}
+
+[[person]]
+id = 0x3B03
+rig = "men"
+arm_l = [80, 20]
+arm_r = [35, 10]
+stride = 8
+spread = 6
+prop = "boom"
+prop_size = 1.2
+boom_dir = [110, 30]
+skin = [205, 150, 115]
+hair = [130, 95, 70]
+shirt = [90, 160, 220]
+trousers = [200, 80, 75]
+shoes = [81, 85, 102]
+fit = {prop_size = [0.8, 1.0, 1.2, 1.4]}
+
+[[person]]
+id = 0x3B06
+rig = "men"
+arm_l = [50, 10]
+arm_r = [120, 0]
+fore_r = [-140, 0]
+stride = 0
+spread = 16
+prop = "camera"
+skin = [130, 95, 70]
+hair = [81, 85, 102]
+shirt = [90, 160, 220]
+trousers = [170, 130, 95]
+shoes = [81, 85, 102]
+fit = {arm_l = [[35, 10], [50, 10], [65, 10], [80, 10]], stride = [0, 4, 8], spread = [8, 12, 16]}
+
+[[person]]
+id = 0x3B07
+rig = "men"
+arm_l = [70, 5]
+arm_r = [85, 40]
+fore_r = [85, 85]
+stride = 6
+spread = 21
+skin = [238, 200, 170]
+hair = [130, 95, 70]
+shirt = [150, 60, 60]
+trousers = [60, 110, 180]
+shoes = [81, 85, 102]
+fit = {arm_l = [[70, 5], [85, 5], [100, 5]], arm_r = [[80, 70], [80, 55], [85, 40]], spread = [9, 15, 21]}
+
+[[person]]
+id = 0x3B0D
+rig = "men"
+arm_l = [165, 0]
+arm_r = [165, 0]
+spread = 4
+hang = true
+skin = [205, 150, 115]
+hair = [130, 95, 70]
+shirt = [72, 150, 70]
+trousers = [72, 150, 70]
+shoes = [130, 95, 70]
+fit = {spread = [0, 4, 8]}
+
+[[person]]
+id = 0x3B0E
+rig = "men"
+arm_l = [165, 0]
+arm_r = [165, 0]
+spread = 4
+hang = true
+prop = "hook"
+prop_size = 0.25
+skin = [130, 95, 70]
+hair = [81, 85, 102]
+shirt = [110, 118, 140]
+trousers = [110, 118, 140]
+shoes = [81, 85, 102]
+fit = {spread = [0, 4, 8]}
+
+[[person]]
+id = 0x3B0F
+rig = "men"
+arm_l = [165, 0]
+arm_r = [165, 0]
+spread = 4
+hang = true
+prop = "hook"
+prop_size = 0.25
+skin = [238, 200, 170]
+hair = [130, 95, 70]
+shirt = [110, 118, 140]
+trousers = [110, 118, 140]
+shoes = [81, 85, 102]
+fit = {spread = [0, 4, 8]}
+
+[[person]]
+id = 0x3B14
+rig = "men"
+arm_l = [55, 15]
+arm_r = [55, 15]
+fore_l = [50, 30]
+fore_r = [50, 30]
+stride = 10
+spread = 6
+prop = "cap"
+skin = [205, 150, 115]
+hair = [130, 95, 70]
+shirt = [200, 80, 75]
+trousers = [81, 85, 102]
+shoes = [81, 85, 102]
+cap = [150, 60, 60]
+fit = {stride = [0, 6, 12, 18]}
+
+[[person]]
+id = 0x3B18
+rig = "women"
+arm_l = [85, 30]
+arm_r = [20, 40]
+fore_r = [10, 80]
+stride = 5
+spread = 5
+skin = [238, 200, 170]
+hair = [130, 95, 70]
+shirt = [58, 120, 62]
+trousers = [58, 120, 62]
+shoes = [81, 85, 102]
+fit = {stride = [0, 5, 10, 15]}
+
+[[person]]
+id = 0x3B19
+rig = "men"
+arm_l = [110, 0]
+fore_l = [-120, 0]
+arm_r = [10, 80]
+stride = 5
+spread = 5
+prop = "hand_mic"
+skin = [130, 95, 70]
+hair = [81, 85, 102]
+shirt = [110, 118, 140]
+trousers = [110, 118, 140]
+shoes = [81, 85, 102]
+fit = {stride = [0, 5, 10, 15]}
+
+[[person]]
+id = 0x3B1A
+rig = "men"
+arm_l = [110, 0]
+fore_l = [-120, 0]
+arm_r = [10, 80]
+stride = 5
+spread = 5
+prop = "hand_mic"
+skin = [205, 150, 115]
+hair = [130, 95, 70]
+shirt = [110, 118, 140]
+trousers = [110, 118, 140]
+shoes = [81, 85, 102]
+fit = {stride = [0, 5, 10, 15]}
+
+[[person]]
+id = 0x3B1B
+rig = "men"
+run = 0.0
+skin = [238, 200, 170]
+hair = [130, 95, 70]
+shirt = [170, 130, 95]
+trousers = [170, 130, 95]
+shoes = [81, 85, 102]
+fit = {run = [0.0, 0.125, 0.25, 0.375, 0.5, 0.625, 0.75, 0.875]}
+
+[[person]]
+id = 0x3B1C
+rig = "men"
+arm_l = [65, 5]
+arm_r = [45, 10]
+fore_r = [30, 45]
+stride = 16
+spread = 6
+prop = "clapperboard"
+skin = [130, 95, 70]
+hair = [81, 85, 102]
+shirt = [60, 110, 180]
+trousers = [130, 95, 70]
+shoes = [230, 235, 240]
+fit = {arm_r = [[25, 30], [35, 20], [45, 10]], stride = [0, 8, 16], spread = [6, 12]}
+
+[[person]]
+id = 0x3B1D
+rig = "men"
+arm_l = [40, 10]
+arm_r = [40, 10]
+stride = 18
+spread = 4
+skin = [205, 150, 115]
+hair = [130, 95, 70]
+shirt = [150, 60, 60]
+trousers = [150, 60, 60]
+shoes = [81, 85, 102]
+fit = {stride = [10, 14, 18, 22, 26]}
+
+[[person]]
+id = 0x3B1E
+rig = "men"
+arm_l = [70, 5]
+arm_r = [85, 40]
+fore_r = [85, 85]
+stride = 6
+spread = 21
+skin = [130, 95, 70]
+hair = [81, 85, 102]
+shirt = [58, 120, 62]
+trousers = [130, 95, 70]
+shoes = [81, 85, 102]
+fit = {arm_l = [[70, 5], [85, 5], [100, 5]], arm_r = [[80, 70], [80, 55], [85, 40]], spread = [9, 15, 21]}
+
+[[person]]
+id = 0x3B1F
+rig = "men"
+arm_l = [70, 5]
+arm_r = [85, 40]
+fore_r = [85, 85]
+stride = 6
+spread = 21
+skin = [238, 200, 170]
+hair = [130, 95, 70]
+shirt = [60, 110, 180]
+trousers = [81, 85, 102]
+shoes = [81, 85, 102]
+fit = {arm_l = [[70, 5], [85, 5], [100, 5]], arm_r = [[80, 70], [80, 55], [85, 40]], spread = [9, 15, 21]}
+
+[[person]]
+id = 0x3B20
+rig = "men"
+arm_l = [50, 10]
+arm_r = [120, 0]
+fore_r = [-140, 0]
+stride = 0
+spread = 16
+prop = "camera"
+skin = [205, 150, 115]
+hair = [130, 95, 70]
+shirt = [200, 80, 75]
+trousers = [81, 85, 102]
+shoes = [81, 85, 102]
+fit = {arm_l = [[35, 10], [50, 10], [65, 10], [80, 10]], stride = [0, 4, 8], spread = [8, 12, 16]}
+
+[[person]]
+id = 0x3B21
+rig = "men"
+arm_l = [50, 10]
+arm_r = [120, 0]
+fore_r = [-140, 0]
+stride = 0
+spread = 16
+prop = "camera"
+skin = [130, 95, 70]
+hair = [81, 85, 102]
+shirt = [81, 85, 102]
+trousers = [81, 85, 102]
+shoes = [81, 85, 102]
+fit = {arm_l = [[35, 10], [50, 10], [65, 10], [80, 10]], stride = [0, 4, 8], spread = [8, 12, 16]}
+
+[[person]]
+id = 0x3B23
+rig = "men"
+arm_l = [165, 0]
+arm_r = [165, 0]
+spread = 4
+hang = true
+prop = "hook"
+prop_size = 0.25
+skin = [238, 200, 170]
+hair = [130, 95, 70]
+shirt = [150, 60, 60]
+trousers = [81, 85, 102]
+shoes = [81, 85, 102]
+fit = {spread = [0, 4, 8]}
+
+[[person]]
+id = 0x3B24
+rig = "men"
+arm_l = [165, 0]
+arm_r = [165, 0]
+spread = 4
+hang = true
+prop = "hook"
+prop_size = 0.25
+skin = [205, 150, 115]
+hair = [130, 95, 70]
+shirt = [150, 60, 60]
+trousers = [81, 85, 102]
+shoes = [81, 85, 102]
+fit = {spread = [0, 4, 8]}
+
+[[person]]
+id = 0x3B25
+rig = "men"
+arm_l = [55, 15]
+arm_r = [55, 15]
+fore_l = [50, 30]
+fore_r = [50, 30]
+stride = 10
+spread = 6
+skin = [130, 95, 70]
+hair = [81, 85, 102]
+shirt = [60, 110, 180]
+trousers = [110, 118, 140]
+shoes = [81, 85, 102]
+prop = "cap"
+cap = [150, 60, 60]
+fit = {stride = [0, 6, 12, 18]}
+
+[[person]]
+id = 0x3B26
+rig = "men"
+arm_l = [40, 10]
+arm_r = [40, 10]
+stride = 22
+spread = 4
+skin = [238, 200, 170]
+hair = [130, 95, 70]
+shirt = [230, 235, 240]
+trousers = [81, 85, 102]
+shoes = [81, 85, 102]
+fit = {stride = [12, 17, 22, 27, 32]}
+
+[[person]]
+id = 0x3B27
+rig = "women"
+arm_l = [85, 30]
+arm_r = [20, 40]
+fore_r = [10, 80]
+stride = 5
+spread = 5
+skin = [205, 150, 115]
+hair = [130, 95, 70]
+shirt = [130, 95, 70]
+trousers = [130, 95, 70]
+shoes = [81, 85, 102]
+fit = {stride = [0, 5, 10, 15]}
