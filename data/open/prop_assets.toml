@@ -239,6 +239,142 @@ id = 0x06E3
 models = ["kenney/City Kit - Suburban/Models/GLB format/building-type-m.glb"]
 texture = "kenney/City Kit - Suburban/Models/Textures/variation-b.png"
 
+# Generator-copied buildings (issue #2164): each standalone building whose generator copied the
+# original takes the Kenney model of its kind (Suburban houses, Commercial shops and offices,
+# Industrial sheds) that fits its box within the stretch guard, a repeat costing a little fit.
+
+[[asset]]
+id = 0x0357
+models = ["kenney/City Kit - Suburban/Models/GLB format/building-type-m.glb"]
+
+[[asset]]
+id = 0x0358
+models = ["kenney/City Kit - Suburban/Models/GLB format/building-type-m.glb"]
+
+[[asset]]
+id = 0x0409
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-j.glb"]
+
+[[asset]]
+id = 0x040A
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-k.glb"]
+
+[[asset]]
+id = 0x05BF
+models = ["kenney/City Kit - Suburban/Models/GLB format/building-type-h.glb"]
+
+[[asset]]
+id = 0x0602
+models = ["kenney/City Kit - Industrial/Models/GLB format/building-q.glb"]
+
+[[asset]]
+id = 0x063F
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-n.glb"]
+
+[[asset]]
+id = 0x0640
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-h.glb"]
+
+[[asset]]
+id = 0x07B8
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-g.glb"]
+
+[[asset]]
+id = 0x4007
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-e.glb"]
+
+[[asset]]
+id = 0x400C
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-k.glb"]
+
+[[asset]]
+id = 0x4018
+models = ["kenney/City Kit - Suburban/Models/GLB format/building-type-g.glb"]
+
+[[asset]]
+id = 0x401F
+models = ["kenney/City Kit - Suburban/Models/GLB format/building-type-d.glb"]
+
+[[asset]]
+id = 0x402B
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-e.glb"]
+
+[[asset]]
+id = 0x4037
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-e.glb"]
+
+[[asset]]
+id = 0x4038
+models = ["kenney/City Kit - Industrial/Models/GLB format/building-p.glb"]
+
+[[asset]]
+id = 0x403E
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-c.glb"]
+
+[[asset]]
+id = 0x403F
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-j.glb"]
+
+[[asset]]
+id = 0x4040
+models = ["kenney/City Kit - Suburban/Models/GLB format/building-type-k.glb"]
+
+[[asset]]
+id = 0x4041
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-c.glb"]
+
+[[asset]]
+id = 0x4047
+models = ["kenney/City Kit - Suburban/Models/GLB format/building-type-b.glb"]
+
+[[asset]]
+id = 0x404A
+models = ["kenney/City Kit - Industrial/Models/GLB format/building-l.glb"]
+
+[[asset]]
+id = 0x4057
+models = ["kenney/City Kit - Industrial/Models/GLB format/building-n.glb"]
+
+[[asset]]
+id = 0x4058
+models = ["kenney/City Kit - Industrial/Models/GLB format/building-d.glb"]
+
+[[asset]]
+id = 0x405D
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-c.glb"]
+
+[[asset]]
+id = 0x4068
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-c.glb"]
+
+[[asset]]
+id = 0x4072
+models = ["kenney/City Kit - Suburban/Models/GLB format/building-type-q.glb"]
+
+[[asset]]
+id = 0x4075
+models = ["kenney/City Kit - Suburban/Models/GLB format/building-type-n.glb"]
+
+[[asset]]
+id = 0x4076
+models = ["kenney/City Kit - Suburban/Models/GLB format/building-type-a.glb"]
+
+[[asset]]
+id = 0x4093
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-j.glb"]
+
+[[asset]]
+id = 0x4095
+models = ["kenney/City Kit - Commercial/Models/GLB format/building-e.glb"]
+
+[[asset]]
+id = 0x4096
+models = ["kenney/City Kit - Industrial/Models/GLB format/building-h.glb"]
+
+[[asset]]
+id = 0x4097
+models = ["kenney/City Kit - Industrial/Models/GLB format/building-s.glb"]
+
 # Vehicles (issue #1928 step 8): Kenney car models within the 1.5x proportion guard; the rest
 # of the vehicle and military shapes draw props/ `vehicle:` generators.
 [[asset]]
