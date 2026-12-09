@@ -1,0 +1,87 @@
+# The modern look: shadows, finishes and detail
+
+How the modern look shadows, smooths, grades and details a film; [The modern look](modern-look.md) covers its geometry, light, fog and sky, and [Render the modern look](howto/render-the-modern-look.md) its commands and flags.
+
+## Shadows
+
+An actor's shadow keeps `PLAYONE`'s shape and place, its shape flattened onto the ground under it ([`hero-shadow.md`](../research/parity/aircraft/hero-shadow.md)), but where the Mode 13h look fills it in index 0, black, the modern look darkens what is under it to half (`SHADOW_DARKEN` in `shadow.wgsl`), with a soft edge that goes from 10% to 90% of the change over 1 to 2 Mode 13h pixels (1.89 at 320x240 and 1.69 at 1280x960 in `modern_shadow.rs`'s GPU test).
+The main pass writes a shadow to the planes alone, so the index, layer and shape planes hold it as a Mode 13h page does; a mask pass then draws the frame's shadows into one mask against the main pass's depth, so overlapping shadow polygons, of one actor or of two, darken once, and a body that hides its shadow keeps its colour; two passes over the box round the shadows filter the mask with a tent of taps half a Mode 13h pixel apart, along x then along y, the second multiplying the colour after the grade and vignette and before the antialiasing pass (`renderer/shadow.rs`).
+The mask also marks the pixels of each actor that casts a shadow, which no shadow darkens, and under them the filter reads the shadow's whole footprint, hidden or not, so a plane standing on its shadow keeps its wheels' colour, with no lit fringe in the shadow round them.
+Anything else beside a visible part of a shadow, such as a prop, a sprite or an actor that casts none, can still take about 1 to 2 Mode 13h pixels of the filtered darkening, and so can the outlines the main pass strokes over a shadow.
+The mask carries the share of the shadow the fog leaves, so a far shadow fades with its ground, and a frame with no shadow runs none of these passes.
+
+### Sun shadows
+
+`--sun-shadows` casts shadows from the film's sun, the direction film variable 13 sets ([`light.md` § 1.4](../research/playone-exe/light.md#14-how-high-the-films-set-the-sun) lists how high the vault films set it), in place of the flat shadow above: the main pass still writes an actor's flat shadow to the planes, but the mask and filter passes do not run, so it darkens nothing.
+Before each frame three square depth maps are drawn from the sun, each the power of two at or above four texels a page row, 1024 to 2048 texels across (1024 up to 256 rows, 2048 above and in a window), orthographic and reaching 30, 150 and 750 m either side of a centre half that far ahead of the camera, their texels fixed in the world so edges hold still as the camera moves (`SunShadows` in `camera.rs`, `vs_sun_depth` in `mode13h.wgsl`).
+A prop or actor without disc rims whose box lies outside a map is not drawn into it.
+They hold what the frame draws: the world's base and decal slices in view, props and actors; lines, discs, spheres (so a tree's round crown), blocks, sprites and the flat shadows cast nothing, and neither does a hill outside the view.
+A lit facet keeps `mix(0.6, 1, direct)` of its colour, where `direct` rises from 0 at a grazing sun to 1 from a lambert of 0.25 and is cut by how much the maps hide the point (a 3x3 filtered lookup in the nearest map that holds it, blended into the next over each map's outer fifth and faded out at the far map's edge): a wall turned from the sun and the ground in a cast shadow take the same 0.6 share.
+A lit sphere's disc looks up the point each pixel shows on the sphere, not its centre, so a shadow's edge can cross a crown (`sphere_surface_point` in `mode13h.wgsl`).
+An `OP_PERFDISK` disc not in a pre-shaded colour takes a cast shadow like any lit facet, so LOCATION's ground circle carries the stones' shadows; a pre-shaded disc has no facet and takes none.
+A pre-shaded polygon (an actor's Gouraud polygon, a `SHADE*` fill), whose colour already carries the sun, darkens only in a cast shadow, to the same 0.6 share about its facet, outline included, and its highlight goes out there; a line with no facet (a `ZLINETO`) takes no cast shadow.
+Under a sun below about 3 degrees the maps are not drawn and the flat shadows darken as without the flag.
+On lavapipe at 1280x960 a frame of the prototype took about 30% longer with them on, over a `CTRY` and a `LOCATION` span.
+_Source: [Why the owner found CTRY's plane and LOCATION's canyon odd](../work/2026-12/1478_modern-sun-shadows/journal.md#2026-12-02-why-the-owner-found-ctrys-plane-and-locations-canyon-odd)._
+
+## Antialiasing
+
+The modern look smooths polygon edges by default with an FXAA pass over the finished colour, after the grade and vignette (FXAA 3.11 quality preset 12 at its published defaults, over Rec. 709 luma, in `post.wgsl`).
+It reads only the view rectangle, so the bars, the rows below `--viewport-rows` and the credits, painted after it, are untouched, and so are the planes; thin lines and outlines soften a little, and an edge whose luma contrast is under a sixth of its brighter side's luma, or under 1/12 in all, is left as it is, so two colours of similar brightness keep a hard edge.
+`--no-antialias` turns it off: with `--no-bloom` too, no post pass is built and the scene is drawn straight into the page; the other looks refuse it.
+
+## Grade, vignette and bloom
+
+Three finishes sit on top, grade, vignette and bloom, each on unless its `--no-` flag is given; with all three off the page is byte-identical to one rendered without them (with `--no-antialias`, or before the antialiasing pass).
+
+The grade raises saturation and contrast about mid-grey a little and warms the colour a touch, in the target's sRGB values (`ModernUniform::GRADE_SATURATION` 1.10, `GRADE_CONTRAST` 1.05, `GRADE_WARM` 0.010, added to red, 0.35 of it to green, taken from blue).
+The vignette darkens toward the corners by `1 - VIGNETTE * smoothstep(VIGNETTE_START, VIGNETTE_END, r)`, `r` the distance from the centre of the rectangle the scene is drawn into (the frame, or its top `--viewport-rows` rows headless) over its half-diagonal; `VIGNETTE` is 0.25, from 0.5 to 1.0 (`ModernUniform`).
+Both are applied to every modern fragment, the sky included, in `modern_finish` in the modern section of `mode13h.wgsl`; any letterbox bars are neither graded nor vignetted, and the planes are unchanged.
+
+Bloom lets the sun's glow and near-white surfaces bleed light past their edges, in the same post pass chain as the antialiasing (`renderer/post.rs`, `post.wgsl`).
+A bright pass takes the finished colour, graded, with the vignette undone so a bright corner still blooms, weighted by `smoothstep` of its Rec. 709 luma from `BLOOM_THRESHOLD_LOW` (0.86) to `BLOOM_THRESHOLD_HIGH` (0.90): the sky gradient and the horizon grey that distance fogs to (index 238, about 0.82) take nothing, the sun glow's core and palette whites such as entries 60 to 63 take nearly all.
+It is blurred by the dual-filter chain of Jimenez (SIGGRAPH 2014): 13-tap downsamples, the first level a quarter of the page (`BLOOM_FIRST_DIVISOR`, 4) and each later level half the last, until a level is at most `BLOOM_LEVEL_ROWS` (32) rows tall, then tent upsamples summed back up, so on a page over 128 rows tall the halo is roughly the same share of the picture, within a factor of two, at any size.
+The sum, times `BLOOM_INTENSITY` (0.5) over the number of levels and vignetted like the rest, is added to each pixel after FXAA.
+A pixel the halo does not reach gains exactly 0 and is byte-identical to the page with `--no-bloom`, with FXAA on or off; the bars, the rows below `--viewport-rows` and the planes are untouched, and with `--no-bloom` no bloom pass is built.
+
+## Surface detail
+
+Surface detail, not a finish, has their rules: on by default, and with `--no-detail` the page is byte-identical to one without it.
+The sky, actors and the planes are unchanged; of walls, only vertical prop facets in mid greys change ([windows](#building-windows)), building walls and a few others.
+
+### Ground materials
+
+Surface detail gives the ground a material chosen by the lit base colour's family (`ground_material` in `mode13h.wgsl`), as a colour multiplier applied before the fog mix, so distance fades it.
+It takes the terrain layer and a prop facet turned within about 18 degrees of straight up (`abs(normal.y) > 0.95`), which includes roofs and flat-topped props; water facets take the water detail instead (below).
+
+- Green (grass, fields): hue patches of about 160 m between yellow-green and blue-green at unchanged luma, a brightness swell with them, clumps of about 6 m and a fine speckle.
+- Warm (sand, dirt): wind ripples of 1.3 m, warped, with dune-scale shading of about 70 m and a speckle.
+- Grey (tarmac, concrete, rock): a fine aggregate of 0.3 m and stains of about 18 m.
+- Blue: nothing.
+
+A non-blue terrain facet steeper than about 18 degrees (fully by about 32) also takes warped strata keyed on height and a mottling.
+The pattern shows at `GROUND_AMP` (0.33, a third softer than the prototype) times `ModernUniform::DETAIL_SCALE` (2.0) times one minus the fog mix; it changes brightness and hue only, with no relief lighting.
+Each octave fades out where its cells are under about 2 px, so far ground does not shimmer.
+It is keyed on the ground point the pixel shows (`modern_surface_point` in `mode13h.wgsl` intersects the pixel's ray with the facet's plane), not the interpolated vertex position; so the material stays fixed to the terrain as the camera moves; its strength still varies with distance and fog, and the GPU test sees the same ground point from two camera positions 20 m apart along one view ray agree within 1.5%.
+The ground materials are static.
+
+### Building windows
+
+On a building's walls surface detail draws a grid of windows ([#1763](https://github.com/neilsh/stunt-reel/issues/1763)), so a city no longer reads as a field of grey boxes (`modern_windows` and the `WINDOW_*` constants in `mode13h.wgsl`).
+A wall is a lit (not pre-shaded) scenery prop facet within about 6 degrees of vertical (`abs(normal.y) <= 0.1`) drawn in the grey ramp's palette entries 36 to 58.
+That leaves out the slate greys (144-159, `LAND`'s hangars), entries 160-166, the ramp's darkest entries (32-35, the side of `LOCATION`'s oil platform) and its near-whites (59-63, `BOMB`'s church spire), which a rule on any neutral grey (the brainstorm prototype's) put windows on, in a sweep of 38 stills across the seven reference films; entries 36-58 also take in `LOCATION`'s bridge piers and its oil derrick's legs, which show a faint grid.
+The panes lie on world-space cells 3.2 m wide and 3.6 m tall, starting one floor above world height 1 m, since a wall does not know where its building stands, so no wall below world height 4.6 m takes windows: the lowest floor of a building standing near height 0 stays blank, but one on raised ground does not.
+Each pane is a dark glass tint mixed with the sky reflected about the wall, varied per cell, and scaled by one minus the fog mix; where a cell spans under about 12 pixels the grid fades toward its mean colour, gone by about 3, so far walls do not shimmer.
+The grid is static, so a tick renders the same every time.
+
+### Water ripples, glint and sky reflection
+
+On water surface detail draws moving ripples and a sun glint instead (`modern_detail`).
+Water is the ocean, plus any terrain or prop facet within about 18 degrees of level (`abs(normal.y) > 0.95`) whose unlit palette colour is in the blue family (`water_colour`: blue over red by more than 0.08 and not under green), so rivers and lakes take it; a blue flat roof would too, though none showed in a sample of 17 frames across the seven reference films.
+The ripples are three octaves of the same noise as a height field over the world's x and z, cells of 11 m, 4 m and 1.5 m, each drifting in its own direction at 0.4 to 1 m a second; each octave fades out by cell size as the ground materials do, and their slope tilts the water's normal.
+A ripple facing the eye brightens the water and one facing away darkens it, by about 3% RMS at `DETAIL_SCALE` 2, past 11% at about 1 water point in 1,000 (a numpy sample of the shader's noise), scaled by one minus the fog mix.
+They move with the film tick (`ModernUniform::detail[2]`, 50 a second, `[I4]`), not the wall clock, so a tick renders the same page every time, in `-o` stills and `--video` frames alike, and interactive playback's fractional ticks move them smoothly.
+All water also mixes toward the sky colour along the rippled reflection (`modern_sky_ray`), by Schlick Fresnel up to `WATER_REFLECT` (0.8) times one minus the fog mix, so it lightens toward the horizon; a reflection below the horizon is lifted just above it.
+The glint is a Blinn-Phong highlight at half strength on the rippled normal at half its slope (`GLINT_SLOPE`), mixed toward the sun colour (index 239) before the fog mix, so it fades only by the fog; the ripples break it into a streak.
+The sun it reflects stands on the camera's heading at 15 degrees up (`ModernUniform::GLINT_SUN_ELEVATION_DEGREES`, `GLINT_ON_HEADING`), not at the film's sun: in `CTRY.FLM`, `INTRO.FLM` and `LOCATION.FLM` variable 13 is `0x002D` (`LOCATION` sets 0 between ticks 1415 and 1779), whose sun stands within about a quarter of a degree of the zenith, so its mirror glint lies under the eye and never shows in a level view.
+The streak therefore lies on the camera's heading, about 15 degrees below the horizon, and shows wherever the view takes in the water there; it moves with the camera's heading as the view turns, so a steeply pitched view looks past it.

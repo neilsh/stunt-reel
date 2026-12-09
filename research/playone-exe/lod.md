@@ -269,7 +269,7 @@ _Source: [2026-11-11: what camera 1 loses](../../work/2026-11/403_intro-cam1-lod
 
 * `BOMB.ALL` lacks the finer levels of some `SP_1NODE` chains, consistent with `MAKEONE` linking what the film's camera draws at `PLAYONE`'s level of detail ([`linking.md`](../makeone-exe/linking.md) open question 1).
   `BOMB`'s lighthouse island, a chain of gates with split distances 1000, 500, 200 and 60, keeps only its coarse levels in `BOMB.ALL`: at three times the split distances and more it vanishes from tick 1904, leaving a boat, where `SUPERSET.ALL` draws the detailed lighthouse and jetty.
-* The modern look's `--scenery-detail` (32 by default) multiplies each positive split distance, so it keeps a gate at `PLAYONE`'s split distance when more of the shapes directly behind it are missing from the archive than placed ([`render-the-modern-look.md`](../../docs/howto/render-the-modern-look.md#scenery-detail)); the Mode 13h look is unchanged.
+* The modern look's `--scenery-detail` (32 by default) multiplies each positive split distance, so it keeps a gate at `PLAYONE`'s split distance when more of the shapes directly behind it are missing from the archive than placed ([`modern-look.md`](../../docs/modern-look.md#scenery-detail)); the Mode 13h look is unchanged.
 
 `[Bounded Observation]`: one film's archive.
 _Source: [2026-12-04: a detail factor on bomb's far town](../../work/2026-12/1738_modern-far-town/journal.md#2026-12-04-a-detail-factor-on-bombs-far-town)._
