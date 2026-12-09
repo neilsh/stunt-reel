@@ -1424,8 +1424,9 @@ fn road_on(mesh: &mut OpenModelMesh, [x0, y0]: [f32; 2], [x1, y1]: [f32; 2], z: 
     );
 }
 
-/// The sand mesas of issue #2130 take their shares off `shape-views`' top view (`x` across the
-/// page, `+z` up) and side view (`z` across, `+z` right); each is mirrored in `x` by its caller.
+// The sand mesas take their shares off `shape-views`' top view (`x` across the page, `+z` up)
+// and side view (`z` across, `+z` right); each is mirrored in `x` by its caller.
+
 /// A flat-topped ridge across the box's depth carrying a road (0x05E9).
 fn mesa(paint: Paint) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
