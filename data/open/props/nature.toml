@@ -104,7 +104,7 @@ solid = true
 [[prop]]
 id = 0x04F7
 solid = true
-generator = "tree:round"
+generator = "strip:palms"
 
 [[prop]]
 id = 0x0501

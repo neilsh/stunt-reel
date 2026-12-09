@@ -119,6 +119,9 @@ pub const GENERATORS: &[&str] = &[
     "tree:lowpoly:oak",
     "tree:lowpoly:birch",
     "tree:lowpoly:willow",
+    "tree:lowpoly:pine",
+    "tree:lowpoly:poplar:mid",
+    "strip:palms",
     "tree:row",
     "tree:row:diag",
     "tree:row:diag2",
@@ -1615,11 +1618,11 @@ mod tests {
     fn every_generator_is_closed() {
         use std::collections::BTreeMap;
 
-        // Ground pieces are one-sided quads on the ground, not closed.
+        // Ground pieces are one-sided quads on the ground, not closed; so is the palm strip's.
         for &name in GENERATORS
             .iter()
             .chain(LETTER_NAMES)
-            .filter(|name| !nature::FLAT.contains(name))
+            .filter(|name| !nature::FLAT.contains(name) && **name != "strip:palms")
         {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             let mut edges = BTreeMap::new();
