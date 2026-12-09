@@ -266,3 +266,28 @@ def test_animal_rows_name_an_animal_generator() -> None:
     wanted = {0x3B09, 0x3B0C, 0x3B10, 0x3B11, 0x3B12, 0x3B15, 0x3B16, 0x3B22}
     assert wanted <= generators.keys()
     assert all(generators[ident].startswith("animal:") for ident in wanted)
+
+
+def _skipped_ids() -> list[int]:
+    ids: list[int] = tomllib.loads((OPEN / "skip.toml").read_text(encoding="utf-8"))["ids"]
+    return ids
+
+
+def test_skipped_ids_have_no_prop_row() -> None:
+    ids = _skipped_ids()
+    assert len(ids) == 75, f"expected 75 skipped ids, got {len(ids)}"
+    assert len(ids) == len(set(ids)), "skipped ids repeat"
+    prop_ids = {
+        row["id"]
+        for path in FILES
+        for row in tomllib.loads(path.read_text(encoding="utf-8"))["prop"]
+    }
+    offenders = sorted(set(ids) & prop_ids)
+    assert not offenders, "skipped ids that also have a prop row:\n" + "\n".join(
+        f"{ident:#06x}" for ident in offenders
+    )
+
+
+def test_skipped_ids_are_sorted() -> None:
+    ids = _skipped_ids()
+    assert ids == sorted(ids)
