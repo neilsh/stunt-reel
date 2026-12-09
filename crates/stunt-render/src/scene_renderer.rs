@@ -524,7 +524,11 @@ type Pose = (ShadeLight, AngleBank);
 type LitDecode = (Outlined, Vec<GpuCorner>);
 
 /// The most relit decodes [`SceneRenderer`] keeps before it drops them all.
-const DECODE_CACHE_MAX: usize = 1024;
+///
+/// A flying actor's pose changes almost every frame, so most entries are never reused, and a
+/// decode is about 380 KB: 1024 entries held about 380 MiB on CTRY, and growing the browser's
+/// wasm memory toward that slowed each frame for the first 20 s (#2171).
+const DECODE_CACHE_MAX: usize = 64;
 
 /// An actor's shape decoded under the actor's own light and bank, with the decode last
 /// uploaded.
