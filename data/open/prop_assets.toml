@@ -9,7 +9,7 @@
 # `yaw` is 0 or 2, the opposite face. A dress row with `scatter = N` instead tries N times to place one
 # of its `models` (a model listed twice is picked twice as often) over the flanks of that model
 # under the modern look, `size = [lo, hi]` as shares of its height, kept off the top and off the `avoid` paint indices (#2178). `tint = [r, g, b]` multiplies a row's model
-# colours (white becomes the tint); only the mesa scatters set one, so stones and bushes take the sand (#2178); other open models keep the Kenney palette (#2028).
+# colours (white becomes the tint); only the sand mesa and peak scatters set one, so stones and bushes take the sand (#2178); other open models keep the Kenney palette (#2028).
 # `texture` draws a row's model with another texture under assets/packs/, such as a kit's
 # `Models/Textures/variation-a.png` (#2044).
 

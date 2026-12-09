@@ -1122,9 +1122,9 @@ pub fn open_model_shape(p: &PropOpenModel) -> SodModelIr {
     ir
 }
 
-/// Triangles whose normal's `y` is at or above this are too flat to carry a scatter.
-/// Triangles whose normal's `y` is under this are too upright (a wall) to carry one.
+/// Triangles whose outward normal's `y` is under this are too upright (a wall) to carry a scatter.
 const SCATTER_MIN_NORMAL_Y: f32 = 0.2;
+/// Triangles whose outward normal's `y` is at or above this are too flat to carry one.
 const SCATTER_MAX_NORMAL_Y: f32 = 0.7;
 /// The top share of the frame's height kept clear of a scatter, where a crest or summit road runs.
 const SCATTER_CLEAR_TOP: f32 = 0.1;
@@ -1150,8 +1150,8 @@ impl ScatterRng {
 
 /// Appends `scatter`'s models as a [`VisibilityCondition::ModernLook`] node over the flank
 /// triangles among `frame`, the vertices already pushed for the prop's mesh: those whose normal's
-/// `y` lies in [`SCATTER_MIN_NORMAL_Y`]..[`SCATTER_MAX_NORMAL_Y`] (a slope facing up, not a wall or a flat top) and that are
-/// not among [`Scatter::avoid`]'s colours. A try is skipped when its point lies in the top
+/// `y` lies in [`SCATTER_MIN_NORMAL_Y`]..[`SCATTER_MAX_NORMAL_Y`] (a slope facing up, not a wall
+/// or a flat top) and that are not among [`Scatter::avoid`]'s colours. A try is skipped when its point lies in the top
 /// [`SCATTER_CLEAR_TOP`] of the mesh or within one instance's size of an avoided triangle. Each
 /// model stands upright, turned at random, sunk [`SCATTER_SINK`] into the face and never below
 /// its foot; the tries, picks and places follow `id`.
