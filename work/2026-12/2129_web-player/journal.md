@@ -44,6 +44,16 @@ Load times below exclude network latency: the page was served from disk.
 | Frame rate | 60 fps classic, 30 fps modern on an integrated GPU | not measurable here: a CPU adapter ran 10–40 fps and says nothing about a GPU; needs the owner's machines |
 | Memory | at most 512 MB | not measured |
 
+## On the owner's GPU
+
+Chrome 158 on Windows, NVIDIA GeForce RTX 4070 Laptop GPU, 960x540, about 15 s per look (2026-12-09).
+
+- `clip-distances` offered, so every look draws.
+- 60 fps in classic, modern and diagnostic once warm; the first 2 s window ran at 1.5–43 fps while pipelines compiled.
+- Scene build about 20 ms, first adapter and device 182 ms (cold), renderer open 8–10 ms; look switch 2.5–7.8 ms, then a 2 s window at 11–44 fps.
+- CPU per frame 1.5–3.3 ms, but it rose by 0.2–0.4 ms every 2 s in every look without levelling off: something grows per frame, for phase 1 to find.
+- Firefox is not installed there, and Safari does not run on Windows; both remain untested.
+
 ## Browser features and limits
 
 - Chromium offers `clip-distances` (also on its CPU adapter), so `mode13h.wgsl`'s `enable clip_distances;` compiles and every look draws.
@@ -66,13 +76,13 @@ Load times below exclude network latency: the page was served from disk.
 
 ## Not done
 
-- Safari and Firefox, and frame time per look on a real GPU: the owner's machines, with the bundle posted in the thread.
+- Safari and Firefox (Chrome on a GPU is measured above).
 - CTRY with open models forced in the browser: needs phase 1's loading library; measured natively only.
 - The open-asset size (not re-measured) and memory (not measured).
 - Whether the deployed site serves the kit and whether Pages gzips a `.zip`: not checked; the kit is not deployed yet (#1918).
 
 ## Verdict
 
-Go, conditional on the rows still unmeasured (frame rate, memory, open-model load).
+Go, conditional on the rows still unmeasured (memory, open-model load) and on Safari and Firefox; Chrome on a GPU holds 60 fps in every look.
 The wasm size, first-frame and own-`.ALL` world-build budgets are met by a wide margin, and every look draws in headless Chromium on a CPU adapter.
 Change for phase 1: treat open-model loading time as the main risk, and keep the clip-distances shader variant contingent on the owner's Safari and Firefox results.
