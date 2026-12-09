@@ -117,7 +117,7 @@ pub(super) fn offscreen_adapter(options: RenderOptions) -> Result<wgpu::Adapter,
 /// The features the renderer's device requires: `CLIP_DISTANCES`, which clips the outline
 /// lines to a band around the view (`vs_edge` in `mode13h.wgsl`). wgpu's DX12 backend, WARP
 /// included, does not offer it.
-pub(crate) const REQUIRED_FEATURES: wgpu::Features = wgpu::Features::CLIP_DISTANCES;
+pub const REQUIRED_FEATURES: wgpu::Features = wgpu::Features::CLIP_DISTANCES;
 
 /// Whether an adapter offering `features` can open the renderer's device.
 fn offers_required_features(features: wgpu::Features) -> bool {
@@ -177,13 +177,57 @@ pub(super) fn open_device(
     pollster::block_on(adapter.request_device(&wgpu::DeviceDescriptor {
         label: Some("stunt_renderer_device"),
         required_features: REQUIRED_FEATURES,
-        required_limits: wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits()),
+        required_limits: required_limits(adapter),
         memory_hints: wgpu::MemoryHints::Performance,
         experimental_features: wgpu::ExperimentalFeatures::disabled(),
         trace: wgpu::Trace::Off,
         default_queue: wgpu::QueueDescriptor::default(),
     }))
     .map_err(|error| RenderError::DeviceRequest(error.to_string()))
+}
+
+/// The limits the renderer's device requests: downlevel defaults raised to *adapter*'s
+/// resolution limits.
+#[must_use]
+pub fn required_limits(adapter: &wgpu::Adapter) -> wgpu::Limits {
+    wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits())
+}
+
+/// The acquisition policy without blocking, for the browser: a high-performance adapter
+/// compatible with *surface* that offers [`REQUIRED_FEATURES`], then its device.
+///
+/// # Errors
+/// [`RenderError::NoGpuAdapter`] when no adapter offers the features;
+/// [`RenderError::DeviceRequest`] when the device cannot be opened.
+pub async fn acquire_async(
+    instance: &wgpu::Instance,
+    surface: &wgpu::Surface<'static>,
+) -> Result<(wgpu::Adapter, wgpu::Device, wgpu::Queue), RenderError> {
+    let adapter = instance
+        .request_adapter(&wgpu::RequestAdapterOptions {
+            power_preference: wgpu::PowerPreference::HighPerformance,
+            force_fallback_adapter: false,
+            compatible_surface: Some(surface),
+            ..Default::default()
+        })
+        .await
+        .map_err(|_| RenderError::NoGpuAdapter)?;
+    if !offers_required_features(adapter.features()) {
+        return Err(RenderError::NoGpuAdapter);
+    }
+    let (device, queue) = adapter
+        .request_device(&wgpu::DeviceDescriptor {
+            label: Some("stunt_renderer_device"),
+            required_features: REQUIRED_FEATURES,
+            required_limits: required_limits(&adapter),
+            memory_hints: wgpu::MemoryHints::Performance,
+            experimental_features: wgpu::ExperimentalFeatures::disabled(),
+            trace: wgpu::Trace::Off,
+            default_queue: wgpu::QueueDescriptor::default(),
+        })
+        .await
+        .map_err(|error| RenderError::DeviceRequest(error.to_string()))?;
+    Ok((adapter, device, queue))
 }
 
 /// A renderer instance over *backends*: every backend for a window, [`OFFSCREEN_BACKENDS`] offscreen.

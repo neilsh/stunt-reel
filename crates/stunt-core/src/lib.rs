@@ -10,6 +10,7 @@
 #![warn(clippy::arithmetic_side_effects)]
 
 pub mod anchor;
+pub mod clock;
 pub mod contracts;
 pub mod credits;
 pub mod flm;

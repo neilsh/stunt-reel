@@ -25,3 +25,7 @@ pollster = "1.0"
 name = "gpu"
 path = "tests/gpu/main.rs"
 test = false
+
+# The browser spike (#2134): wgpu's WebGPU objects are not Send on wasm without this.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { version = "31.0", features = ["fragile-send-sync-non-atomic-wasm"] }
