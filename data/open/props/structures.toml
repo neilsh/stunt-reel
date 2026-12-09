@@ -291,11 +291,20 @@ generator = "arch:tan"
 yaw = 1
 
 [[prop]]
+id = 0x034E
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
 id = 0x036D
 min = [-20.0, 0.0, -8.0]
 max = [20.0, 9.0, 8.0]
 solid = true
 generator = "bridge:piers"
+
+[[prop]]
+id = 0x037E
+generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x0388
@@ -358,6 +367,18 @@ solid = true
 generator = "bridge:deck"
 
 [[prop]]
+id = 0x03D1
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x03D2
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
 id = 0x03D3
 solid = true
 generator = "bridge:pier"
@@ -389,6 +410,21 @@ min = [-10.0, 0.0, -4.0]
 max = [10.0, 83.0, 4.0]
 solid = true
 generator = "tower:bridge"
+
+[[prop]]
+id = 0x03E4
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x03E5
+generator = "flat:coast"
+yaw = 2
+
+[[prop]]
+id = 0x03E6
+generator = "flat:coast"
+yaw = 2
 
 [[prop]]
 id = 0x03F5
@@ -494,6 +530,46 @@ solid = true
 generator = "ramp"
 
 [[prop]]
+id = 0x0534
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x0535
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x0536
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x0537
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x0538
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x0539
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x053A
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x053B
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x053C
+generator = "flat:fill:water"
+
+[[prop]]
+id = 0x053D
+generator = "flat:fill:water"
+
+[[prop]]
 id = 0x0573
 min = [-20.0, 0.0, -8.0]
 max = [20.0, 9.0, 8.0]
@@ -565,6 +641,10 @@ generator = "pylon"
 [[prop]]
 id = 0x05B9
 generator = "pylon"
+
+[[prop]]
+id = 0x05CB
+generator = "flat:fill:water"
 
 [[prop]]
 id = 0x05D8
@@ -716,6 +796,76 @@ generator = "tower:control"
 id = 0x07B7
 solid = true
 generator = "wall:stone"
+
+[[prop]]
+id = 0x07C9
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x07CB
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x07CC
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x07CE
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x07D3
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x07D6
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x07DA
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x07DE
+solid = true
+generator = "tunnel:portal"
+yaw = 1
+
+[[prop]]
+id = 0x07E2
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x07E4
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x07E6
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x07ED
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x07EF
+solid = true
+generator = "rock:grey"
 
 [[prop]]
 id = 0x4088

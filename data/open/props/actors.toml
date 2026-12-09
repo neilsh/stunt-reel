@@ -126,26 +126,6 @@ solid = true
 generator = "bridge:truss"
 
 [[prop]]
-id = 0x025A
-solid = true
-generator = "ramp:road"
-
-[[prop]]
-id = 0x025B
-solid = true
-generator = "ramp:road"
-
-[[prop]]
-id = 0x025D
-solid = true
-generator = "ramp:road"
-
-[[prop]]
-id = 0x025E
-solid = true
-generator = "ramp:road"
-
-[[prop]]
 id = 0x0261
 solid = true
 generator = "sphere"
@@ -253,68 +233,6 @@ yaw = 1
 id = 0x0358
 solid = true
 generator = "lot:house:2"
-
-[[prop]]
-id = 0x0415
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x0416
-min = [-8.0, 0.0, -8.0]
-max = [8.0, 3.4, 6.0]
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x0419
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x041B
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x0426
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x0428
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x0431
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x0432
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x0435
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x0437
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x043F
-solid = true
-generator = "ramp"
-
-[[prop]]
-id = 0x0441
-solid = true
-generator = "ramp"
 
 [[prop]]
 id = 0x044C
@@ -1193,21 +1111,6 @@ solid = true
 generator = "billboard"
 
 [[prop]]
-id = 0x3F09
-solid = true
-generator = "rock:grey"
-
-[[prop]]
-id = 0x3F0A
-solid = true
-generator = "rock:grey"
-
-[[prop]]
-id = 0x3F0B
-solid = true
-generator = "rock:grey"
-
-[[prop]]
 id = 0x3F0C
 solid = true
 generator = "bench:wood"
@@ -1343,11 +1246,6 @@ id = 0x3F2D
 generator = "tile:path:diag"
 
 [[prop]]
-id = 0x3F2E
-solid = true
-generator = "ramp"
-
-[[prop]]
 id = 0x3F2F
 solid = true
 generator = "post"
@@ -1381,11 +1279,6 @@ generator = "hedge"
 id = 0x3F38
 solid = true
 generator = "post"
-
-[[prop]]
-id = 0x3F39
-solid = true
-generator = "ramp"
 
 [[prop]]
 id = 0x3F3A

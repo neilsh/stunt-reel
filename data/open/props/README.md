@@ -24,6 +24,7 @@ Beyond each shape's bounding box, no names, shape geometry or bytes of a game fi
 - Unplaced scenery far-LOD copies (issue #2104): each the generator of the covered id it reuses, with the same box.
 - Rocky craters with pools (issue #2117): boxes from `shapes.csv`; new `crater`, `crater:edge` and `crater:pool` generators, the piece and yaw picked from pictures of the shape; non-solid like the box-only hills, as these are unplaced scenery with no film contacts to check.
 - Rotated scenery variants (issue #2105): each the generator of the covered id it reuses, with its own shapes.csv box, turned a quarter where its extents are swapped.
+- Unplaced ground, road, hill and rock scenery (issue #2111): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
 
 ## Keys
 
@@ -51,4 +52,4 @@ In order:
 
 Find an id with `rg 'id = 0x3E57' data/open/props/`.
 The loader refuses an id in two files, a file whose `group` is not its name, and rows out of id order.
-A file stays under 24 KiB; past that it splits by kind into `<group>-<kind>.toml`, with `group_of` taught the split: `actors` keeps its `building:` and `flat:` rows in `actors-building.toml` and `actors-flat.toml`.
+A file stays under 24 KiB; past that it splits by kind into `<group>-<kind>.toml`, with `group_of` taught the split: `actors` keeps its `building:`, `flat:`, `ramp:` and `rock:` rows in `actors-building.toml`, `actors-flat.toml`, `actors-ramp.toml` and `actors-rock.toml`.
