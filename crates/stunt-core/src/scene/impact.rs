@@ -203,3 +203,100 @@ pub struct ImpactDraw {
     /// The terrain patch's palette index under it; `None` off the map or without a world.
     pub colour: Option<u8>,
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::contracts::{
+        BankVariables, CameraTransform, PaletteControls, TrajectoryRecord,
+    };
+    use crate::flm::SliceKeyframe;
+
+    /// A film one slice a tick over `ticks`, slot 7 drawing shape 1 where `at(tick)` puts it.
+    fn film(ticks: std::ops::RangeInclusive<u32>, at: impl Fn(u32) -> [f32; 3]) -> FilmTimeline {
+        let slices = ticks
+            .map(|tick| SliceKeyframe {
+                record: TrajectoryRecord {
+                    tick,
+                    camera: CameraTransform::default(),
+                    actors: vec![ActorTransform {
+                        actor_id: 7,
+                        model_name: String::new(),
+                        shape_id: 1,
+                        rotation_quat: [0.0, 0.0, 0.0, 1.0],
+                        position_meters: at(tick),
+                        state_mask: 0,
+                        casts_shadow: false,
+                        view: false,
+                        joint_angles_bam: Vec::new(),
+                    }],
+                    audio_cues: Vec::new(),
+                    palette: PaletteControls::default(),
+                    bank: BankVariables::default(),
+                },
+                tick,
+                tick_duration: 1,
+            })
+            .collect();
+        FilmTimeline::new(slices, Vec::new())
+    }
+
+    /// The impacts over level ground at 0 of a body whose lowest point is its origin.
+    fn impacts(timeline: &FilmTimeline) -> Impacts {
+        Impacts::new(timeline, |_| Some(0.0), |a| Some((a.position_meters[1], 1.0)))
+    }
+
+    /// Falls from 20 m at 0.2 m a tick (10 m/s) and stops on the ground at tick 100.
+    fn drop(tick: u32) -> [f32; 3] {
+        #[expect(clippy::cast_precision_loss, reason = "small ticks")]
+        let y = (20.0 - 0.2 * tick as f32).max(0.0);
+        [5.0, y, -3.0]
+    }
+
+    #[test]
+    fn a_drop_onto_level_ground_hits_once_where_it_lands() {
+        let found = impacts(&film(0..=200, drop));
+        let [hit] = found.all() else {
+            panic!("one impact, got {:?}", found.all());
+        };
+        assert_eq!((hit.slot, hit.tick), (7, 100));
+        assert_eq!(hit.at, [5.0, 0.0, -3.0]);
+        assert!((hit.change() - 10.0).abs() < 0.01, "{}", hit.change());
+        assert_eq!(found, impacts(&film(0..=200, drop)), "the same film, the same impacts");
+    }
+
+    #[test]
+    fn driving_level_or_landing_gently_hits_nothing() {
+        #[expect(clippy::cast_precision_loss, reason = "small ticks")]
+        let drive = |t: u32| [0.4 * t as f32, 0.0, 0.0];
+        assert!(impacts(&film(0..=200, drive)).all().is_empty());
+        // A plane sinking at 1.5 m/s onto a runway at 60 m/s.
+        #[expect(clippy::cast_precision_loss, reason = "small ticks")]
+        let land = |t: u32| [1.2 * t as f32, (3.0 - 0.03 * t as f32).max(0.0), 0.0];
+        assert!(impacts(&film(0..=200, land)).all().is_empty());
+    }
+
+    #[test]
+    fn a_jump_or_a_drop_high_above_the_ground_hits_nothing() {
+        // A slot moved 500 m in a tick (a cut), then still.
+        let cut = |t: u32| if t < 50 { [0.0, 30.0, 0.0] } else { [0.0, 0.0, 500.0] };
+        assert!(impacts(&film(0..=100, cut)).all().is_empty());
+        // The same drop stopping 10 m up (on a roof the terrain does not know).
+        let roof = |t: u32| {
+            let [x, y, z] = drop(t);
+            [x, y.max(10.0), z]
+        };
+        assert!(impacts(&film(0..=200, roof)).all().is_empty());
+    }
+
+    #[test]
+    fn dust_is_up_for_its_life_from_the_tick_it_hits() {
+        let found = impacts(&film(0..=400, drop));
+        assert_eq!(found.live(99.5).count(), 0);
+        assert_eq!(found.live(100.0).count(), 1);
+        #[expect(clippy::cast_precision_loss, reason = "a small constant")]
+        let end = 100.0 + IMPACT_LIFE_TICKS as f32;
+        assert_eq!(found.live(end - 0.5).count(), 1);
+        assert_eq!(found.live(end).count(), 0);
+    }
+}

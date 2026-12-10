@@ -28,6 +28,21 @@ const DISC_LIGHTEN: f32 = 1.1;
 /// A chunk's brightness against its ground colour: darker than the ground.
 const CHUNK_DARKEN: f32 = 0.55;
 
+/// The share of a disc's radius kept clear of the ground and the solids: its soft rim may
+/// touch them, its core may not.
+pub(crate) const DISC_CORE: f32 = 0.5;
+
+/// The least radius drawn, in metres.
+const LEAST: f32 = 0.01;
+
+/// `centre` settled `share` of `radius` clear of the ground and the solids ([`Keep::settle`]),
+/// and `radius` shrunk so that share of it is clear; `None` once it is under [`LEAST`].
+fn fit(keep: Keep<'_>, centre: Vec3, radius: f32, share: f32) -> Option<(Vec3, f32)> {
+    let centre = keep.settle(centre, radius * share);
+    let radius = radius.min(keep.clearance(centre, radius * share) / share);
+    (radius >= LEAST).then_some((centre, radius))
+}
+
 /// One source of dust in a frame.
 pub(crate) struct Burst<'a> {
     /// The hash every particle of it starts from.
@@ -140,8 +155,9 @@ impl<'a> Burst<'a> {
             let radius = s * girth * (0.35 + 0.75 * e);
             let centre =
                 self.at + out_dir * (s * (0.3 + reach * e)) + up * (radius * 0.6 + s * lift * e);
-            let centre = keep.settle(centre, radius * 0.5);
-            out.push(self.disc(centre, radius, fade, shade, seed));
+            if let Some((centre, radius)) = fit(keep, centre, radius, DISC_CORE) {
+                out.push(self.disc(centre, radius, fade, shade, seed));
+            }
         }
         out
     }
@@ -179,8 +195,9 @@ impl<'a> Burst<'a> {
             let dir = (self.heading + side * spread).normalize_or_zero();
             let radius = s * girth * (0.4 + 0.9 * e);
             let centre = self.at + dir * (s * throw * e) + up * (radius * 0.6 + s * rise * e);
-            let centre = keep.settle(centre, radius * 0.5);
-            out.push(self.disc(centre, radius, fade.min(1.0) * 1.1, shade, seed));
+            if let Some((centre, radius)) = fit(keep, centre, radius, DISC_CORE) {
+                out.push(self.disc(centre, radius, fade.min(1.0) * 1.1, shade, seed));
+            }
         }
         out
     }
@@ -238,11 +255,10 @@ impl<'a> Burst<'a> {
             };
             let shrink = 1.0 - smoothstep(0.75, 1.0, u);
             let radius = size * shrink;
-            if radius < 0.01 {
-                continue;
-            }
             let centre = self.at + flat * along + up * (height.max(0.0) + radius);
-            let centre = keep.settle(centre, radius);
+            let Some((centre, radius)) = fit(keep, centre, radius, 1.0) else {
+                continue;
+            };
             out.push(Sphere {
                 kind: Kind::Smoke,
                 centre,
@@ -254,5 +270,99 @@ impl<'a> Burst<'a> {
             });
         }
         out
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use stunt_core::scene::{DrawSource, Impact};
+    use stunt_core::world::GroundPlane;
+
+    use super::*;
+
+    fn impact(solids: Vec<BlastSolid>, age: f32) -> ImpactDraw {
+        ImpactDraw {
+            source: DrawSource::Actor(7),
+            impact: Impact {
+                slot: 7,
+                shape: 1,
+                radius: 3.0,
+                clearance: 0.0,
+                tick: 100,
+                at: [10.0, 0.0, -5.0],
+                before: [12.0, -10.0, 0.0],
+                after: [6.0, 0.0, 0.0],
+            },
+            age,
+            ground: BlastGround::level(GroundPlane::LEVEL_ZERO),
+            solids,
+            colour: Some(91),
+        }
+    }
+
+    const STYLES: [Dust; 3] = [Dust::Ring, Dust::RingDebris, Dust::Spray];
+
+    /// Every disc's core and every chunk is clear of the ground and the solids.
+    fn assert_kept_out(draw: &ImpactDraw, style: Dust) {
+        let burst = Burst::of_impact(draw);
+        let keep = burst.keep();
+        let (discs, chunks) = burst.particles(style);
+        for (s, share) in discs
+            .iter()
+            .map(|s| (s, DISC_CORE))
+            .chain(chunks.iter().map(|s| (s, 1.0)))
+        {
+            let room = keep.clearance(s.centre, s.radius * share);
+            assert!(
+                room >= s.radius * share - 1e-3,
+                "{style:?} at {}: {s:?} has {room}",
+                draw.age
+            );
+        }
+    }
+
+    #[test]
+    fn dust_stays_above_the_ground_and_out_of_the_solids() {
+        // A wall in the spray's way and a car parked on the spot's edge.
+        let solids = vec![
+            BlastSolid::aligned([13.0, 0.0, -10.0], [13.5, 5.0, 0.0]),
+            BlastSolid::aligned([7.0, 0.0, -8.0], [9.0, 1.5, -6.5]),
+        ];
+        for style in STYLES {
+            for age in [0.5, 2.0, 5.0, 10.0, 20.0, 40.0, 70.0, 100.0, 140.0] {
+                assert_kept_out(&impact(solids.clone(), age), style);
+            }
+        }
+    }
+
+    #[test]
+    fn nothing_is_drawn_before_or_after_the_dust() {
+        #[expect(clippy::cast_precision_loss, reason = "a small constant")]
+        let life = IMPACT_LIFE_TICKS as f32;
+        for style in STYLES {
+            for age in [-1.0, life, life + 10.0] {
+                let (discs, chunks) = Burst::of_impact(&impact(Vec::new(), age)).particles(style);
+                assert!(discs.is_empty() && chunks.is_empty(), "{style:?} at {age}");
+            }
+            let (discs, _) = Burst::of_impact(&impact(Vec::new(), 10.0)).particles(style);
+            assert!(!discs.is_empty(), "{style:?} draws discs while up");
+            assert!(
+                discs.iter().all(|d| d.colour == Some(91)),
+                "ground-coloured"
+            );
+        }
+        assert!(
+            Burst::of_impact(&impact(Vec::new(), 10.0))
+                .particles(Dust::None)
+                .0
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn the_same_impact_gives_the_same_dust() {
+        let a = Burst::of_impact(&impact(Vec::new(), 12.5)).particles(Dust::RingDebris);
+        let b = Burst::of_impact(&impact(Vec::new(), 12.5)).particles(Dust::RingDebris);
+        assert_eq!(a, b);
     }
 }
