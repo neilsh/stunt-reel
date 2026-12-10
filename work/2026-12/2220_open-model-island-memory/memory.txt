@@ -98,3 +98,12 @@ d0cd3c8e028f2ba4f9d252241a81463f95c1479e6cf874f4b70e30ceb85af8c8  ./sz3-modern/t
 b5436d9b8964d333cc9498a2e277b73169329db74d837ea0e4ed15aee25ded22  ./sz3-modern/tick_08000.png
 # diff of the hash lists, logs excluded:
 (none)
+# Second round: .ALL path (no --force-open-models), whole films at --frame-step 10, main against the change; diff -r of the stores
+CTRY: 135 frames, identical
+INTRO: 383 frames, identical
+== new sz2-modern, the sweep's 66 ticks (100..9850 step 150)
+[stuntreel] world: 158 terrain patches, 73166 static props, 120188482 vertices, 120374832 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] memory scene built: rss 5917.0 MiB (peak so far 6073.2 MiB)
+[stuntreel] memory renderer opened: rss 7235.2 MiB (peak so far 7290.0 MiB)
+[stuntreel] memory frames rendered: rss 8083.5 MiB (peak so far 8271.8 MiB)
+[stuntreel] memory peak 8271.8 MiB
