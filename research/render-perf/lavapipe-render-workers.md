@@ -1,5 +1,5 @@
 ---
-summary: "How a headless render uses cores and RAM: LP_NUM_THREADS scaling, child processes against in-process VkDevices, `--workers`, and per-worker memory before and after #1093 and #1094."
+summary: "How a headless render uses cores and RAM: LP_NUM_THREADS scaling, child processes against in-process VkDevices, `--workers`, and per-worker memory before and after #1093, #1094 and #2220."
 ---
 # Parity: Render Workers and Memory on Lavapipe
 
@@ -71,6 +71,13 @@ What a render's memory goes to, per worker process, which sets the RAM each `--w
   The built scene fell `208.7` MiB on lavapipe (`323.5` to `114.8`) and the step to "renderer opened" a further `256.3` MiB, about the scene's and the renderer's CPU meshes (a mesh is about `253` MiB above); that those copies are what fell is inferred from their sizes, not isolated by a run that drops one.
   _Source: [#1094's gates](../../work/2026-11/999_frame-streamed-world/journal.md#2026-11-28-stage-d-the-un-baked-static-props-loop-memory-stores-and-gltf)._
 
+* **The renderer takes the world mesh instead of copying it since #2220, so the scene's mesh and the stream's are never both held (`[Bounded Observation]`, 2026-12-10, `70ea279` against #2220's change, cloud lavapipe, `--force-open-models`, one run each).**
+  `Renderer::offscreen` and `Renderer::surface` move the mesh out of the scene (`FilmScene::take_world_mesh`); before, the stream copied it and `run_headless` freed the scene's afterwards, so the peak held both, and the window never freed it.
+  The peak fell 3,208 MiB for SZ3 (83,191,141 vertices; 8,796.1 to 5,587.9 MiB), 349 and 338 MiB for INTRO in Mode 13h and modern (10,396,691 vertices), and 1 and 10 MiB for CTRY (181,055 vertices), with every store and still byte-identical; SZ2 (120,188,482 vertices), killed by a 15 GB container's memory limit before, rendered with a 7,521.2 MiB peak.
+  `Renderer::offscreen_on` and `Renderer::on_surface`, which open more than one renderer on a scene (tests and the browser's look switch), still copy.
+  The stream's buffer grows to at most the device's `max_buffer_size`, which the device requests at the adapter's own rather than the downlevel 256 MiB; a frame whose visible stream passes it draws no world and says so once.
+  _Source: [Taking the world mesh instead of copying it](../../work/2026-12/2220_open-model-island-memory/journal.md#2026-12-10-taking-the-world-mesh-instead-of-copying-it)._
+
 * **What un-baking the world could save (#920's memory case):** with the world not uploaded at all (Span A, one run each) the post-upload resident set fell 413.4 MiB on lavapipe (499.4 to 86.0) and 106.1 MiB on the RTX 4070 (267.8 to 161.7), and the peak 555.7 and 301.0 MiB, upper bounds on what un-baking could save.
   A CPU count puts 333.75 MiB in `LOCATION`'s world buffers, 318.04 MiB (95.4% of the vertices) in nodes un-baking would drop; un-baking would drop 281.5 MiB of buffers net with `outlined()` quads or 308.1 MiB with line-list outlines, once its 823 shapes and 28,434 per-placement entries are added (buffer bytes, not a measured fall; the world's `GpuNode` arena is 56.5 MiB of the 79.7 MiB between 333.75 and 413.4 MiB).
   Memory gives no go while no parity machine is short of it: the trigger to revisit is one whose cores, times a worker's peak, exceed its RAM: about 0.93 GiB on Linux lavapipe before #1093 (section 2), and about 0.72 GiB for a `LOCATION` render of ticks 12-120 on Windows lavapipe after it, with Linux not remeasured (the bullet above).
@@ -81,6 +88,7 @@ What a render's memory goes to, per worker process, which sets the RAM each `--w
 ## Ruled out
 
 * **In-process multi-`VkDevice` pooling for 4 workers (#916):** sharing one instance regresses on Ubuntu, and with one instance a device it still trails 4 child processes on both systems; section 2.
+* **#2220's modern-look panic on SZilla films as SZilla-specific, or as one world buffer past the device limit:** the plan's repro built a larger world for the stock `VAULT/LOCATION.FLM` (101,706,856 vertices) than for SZ3 on the same open-model island, and the world has no buffer of its own since #1093; the out-of-memory the double copy caused is the likely cause (`[Hypothesis]`), the panic itself not reproduced ([plan](https://github.com/neilsh/stunt-reel/issues/2220#issuecomment-7568647752)).
 
 ## Open questions
 

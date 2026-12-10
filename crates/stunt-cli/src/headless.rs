@@ -193,8 +193,8 @@ fn write_landed_pages(
 }
 
 /// Executes headless rendering without window creation; a render store records `film`, the
-/// identity of the bytes `scene` was built from. Frees `scene`'s world mesh once the renderer
-/// has copied it ([`FilmScene::release_world_mesh`]). `scene_times` is how long `scene` took to
+/// identity of the bytes `scene` was built from. The renderer takes `scene`'s world mesh
+/// ([`FilmScene::take_world_mesh`]). `scene_times` is how long `scene` took to
 /// build, for `--report-timing`.
 pub(crate) fn run_headless(
     config: &CliConfig,
@@ -264,8 +264,6 @@ pub(crate) fn run_headless(
         .map_err(|e| format!("Headless renderer failed: {e}"))?;
         timing.renderer_opened(open_started.elapsed(), renderer.upload_times());
         memory.stage("renderer opened");
-        scene.release_world_mesh();
-        memory.stage("world mesh released");
         println!(
             "[stuntreel] tick {start_tick} camera: eye={:?}, target={:?}, fov={}; {} actor draws",
             cam.eye,
@@ -323,10 +321,6 @@ pub(crate) fn run_headless(
         .map_err(|e| format!("Headless renderer failed: {e}"))?;
     timing.renderer_opened(open_started.elapsed(), renderer.upload_times());
     memory.stage("renderer opened");
-    // The renderer holds its own copy of the world mesh for the stream now, so the scene's is
-    // freed before the first frame (research/render-perf/lavapipe-render-workers.md section 3).
-    scene.release_world_mesh();
-    memory.stage("world mesh released");
     println!(
         "[stuntreel] camera forward: {}",
         if CAMERA_FORWARD[2] < 0.0 { "-Z" } else { "+Z" }

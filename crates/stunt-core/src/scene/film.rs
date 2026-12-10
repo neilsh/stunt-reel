@@ -23,7 +23,7 @@ use crate::sprite::SpriteImage;
 use crate::vfs::VfsError;
 use crate::world::{
     Bake, GroundPlane, IslandFeatures, OpenHill, Placements, ProbeActor, PropClass, PropOpenModel,
-    Rail, SceneryTree, ScnStop, SlotEntry, TapFailure, UnbakedProps, World, WorldInputs,
+    Rail, SceneryTree, ScnStop, SlotEntry, TapFailure, World, WorldInputs, WorldMesh,
     build_open_model_world, build_world_placed, drop_town_roads, generator_mesh, open_model_shape,
     place_props_among, scenery_shape_ids,
 };
@@ -988,11 +988,13 @@ impl FilmScene {
     /// returns the world with an empty mesh, which a renderer opened after this draws as
     /// nothing.
     pub fn release_world_mesh(&mut self) {
-        if let Some(world) = &mut self.world {
-            world.ir = SodModelIr::new(&world.ir.name);
-            world.prop_runs = Vec::new();
-            world.unbaked = UnbakedProps::default();
-        }
+        drop(self.take_world_mesh());
+    }
+
+    /// Moves the world's mesh out ([`World::take_mesh`]), leaving the scene as
+    /// [`Self::release_world_mesh`] does; `None` when the scene has no world.
+    pub fn take_world_mesh(&mut self) -> Option<WorldMesh> {
+        self.world.as_mut().map(World::take_mesh)
     }
 
     /// The static world, drawn with an identity transform.
@@ -1484,7 +1486,7 @@ mod tests {
     use super::*;
     use crate::contracts::VisibilityCondition;
     use crate::sod::DecodeMode;
-    use crate::world::PlacementRecords;
+    use crate::world::{PlacementRecords, UnbakedProps};
 
     /// A pose's turn counts: a model pitched nose-up about its origin reaches lower than its
     /// unturned floor, at its tail.

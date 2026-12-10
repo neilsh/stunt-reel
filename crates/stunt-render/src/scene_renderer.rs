@@ -55,7 +55,7 @@ use stunt_core::contracts::{
 use stunt_core::scene::{FilmScene, RelitShapes, SceneFrame, SpriteDraw};
 use stunt_core::sod::{AngleBank, ShadeLight};
 use stunt_core::sprite::SpriteImage;
-use stunt_core::world::{ArenaSpan, MeshSpans, World};
+use stunt_core::world::{ArenaSpan, MeshSpans, PlacementRecords, World, WorldMesh};
 
 use crate::camera::{
     CameraController, CameraGpuResources, Projection, eye_relative_matrix, terrain_ranks,
@@ -70,7 +70,7 @@ use crate::particles::{ParticleGpu, merge_lights};
 use crate::pipeline::{
     LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines, SpritePipelines,
 };
-use crate::renderer::{Explosions, Look, Smoke, Sparks, UploadTimes};
+use crate::renderer::{Look, ModernEffects, UploadTimes};
 use crate::sprite_atlas::{SpriteAtlas, quad_ir};
 use crate::sprite_light::{CelCounts, SpriteLights, sprite_lights};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
@@ -172,35 +172,30 @@ struct WorldPlacements {
 }
 
 impl WorldPlacements {
-    fn new(world: &World) -> Self {
+    /// The placements of `records` in the world mesh whose nodes are `nodes`.
+    fn new(nodes: &[SodNode], records: &PlacementRecords) -> Self {
         let mesh_node = |name: &str| {
-            world
-                .ir
-                .nodes
-                .iter()
-                .find(|n| n.name == name)
-                .and_then(|n| {
-                    let NodeKind::Mesh {
-                        index_offset,
-                        index_count,
-                        ..
-                    } = n.kind
-                    else {
-                        return None;
-                    };
-                    let end = index_offset.checked_add(index_count)?;
-                    Some((
-                        n.id,
-                        ArenaSpan {
-                            start: index_offset,
-                            end,
-                        },
-                    ))
-                })
+            nodes.iter().find(|n| n.name == name).and_then(|n| {
+                let NodeKind::Mesh {
+                    index_offset,
+                    index_count,
+                    ..
+                } = n.kind
+                else {
+                    return None;
+                };
+                let end = index_offset.checked_add(index_count)?;
+                Some((
+                    n.id,
+                    ArenaSpan {
+                        start: index_offset,
+                        end,
+                    },
+                ))
+            })
         };
-        let spans: Vec<Option<MeshSpans>> =
-            world.placements.records.iter().map(|r| r.mesh).collect();
-        let mut owner = vec![None; world.ir.nodes.len()];
+        let spans: Vec<Option<MeshSpans>> = records.records.iter().map(|r| r.mesh).collect();
+        let mut owner = vec![None; nodes.len()];
         for (record, span) in (0u32..).zip(&spans) {
             for node in span.iter().flat_map(|s| s.nodes.start..s.nodes.end) {
                 if let Some(slot) = owner.get_mut(node as usize) {
@@ -688,16 +683,16 @@ pub(crate) struct SceneRenderer {
 }
 
 impl SceneRenderer {
-    /// Uploads every shape of `scene`, and plans its world for the stream.
+    /// Uploads every shape of `scene`, and plans its world for the stream from `taken`, the
+    /// world mesh the caller took from `scene`, or from a copy of `scene`'s when `None`.
     #[must_use]
     pub(crate) fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         pipelines: &RenderPipelines,
         scene: &FilmScene,
-        smoke: Smoke,
-        explosions: Explosions,
-        sparks: Sparks,
+        taken: Option<WorldMesh>,
+        effects: &ModernEffects,
     ) -> Self {
         let layout = &pipelines.model_bind_group_layout;
         // Shapes drawn per frame (actors and view-facing props such as the flat trees) take
@@ -725,9 +720,9 @@ impl SceneRenderer {
             ParticleGpu::new(
                 device,
                 queue,
-                smoke,
-                explosions,
-                sparks,
+                effects.smoke,
+                effects.explosions,
+                effects.sparks,
                 scene.island_palette(),
             )
         });
@@ -752,18 +747,18 @@ impl SceneRenderer {
             .collect();
         let shapes_time = shapes_started.elapsed();
         let world_started = Instant::now();
-        let placements = scene.world().map_or_default(WorldPlacements::new);
         // The stream copies slices out of the mesh, so no device buffer holds the world. Each
         // streamed prop vertex carries its shape word, which the plane's shape word reads.
-        let world = scene.world().map(|w| {
-            let (model, source) = plan_stream(w);
-            StreamedWorld {
+        let (placements, world) = scene.world().map_or_default(|w| {
+            let (model, source, placements) = plan_stream(w, taken);
+            let world = StreamedWorld {
                 model,
                 source,
                 stream: WorldStream::default(),
                 buffers: StreamBuffers::default(),
                 reported: false,
-            }
+            };
+            (placements, Some(world))
         });
         let world_time = if world.is_some() {
             world_started.elapsed()
@@ -2055,23 +2050,42 @@ fn sprite_ir(image: &SpriteImage) -> SodModelIr {
     ir
 }
 
-/// `world` planned for the stream, and the source the stream copies from, owned.
-fn plan_stream(world: &World) -> (GpuModel, StreamSource) {
-    let (model, edges, unbaked_slices) =
-        GpuModel::plan_outlined(&world.ir, &world.unbaked, outlines_in_world);
-    let source = StreamSource {
-        unbaked: world.unbaked.clone(),
-        unbaked_slices,
-        terrain: world.terrain_runs.clone(),
-        ..StreamSource::new(
+/// `world` planned for the stream, the source the stream copies from, and where its placements
+/// lie in the mesh, from `taken`, the mesh taken from `world`, or from a copy of `world`'s mesh
+/// when `None`.
+fn plan_stream(
+    world: &World,
+    taken: Option<WorldMesh>,
+) -> (GpuModel, StreamSource, WorldPlacements) {
+    let (ir, unbaked) = taken.as_ref().map_or((&world.ir, &world.unbaked), |mesh| {
+        (&mesh.ir, &mesh.unbaked)
+    });
+    let (model, edges, unbaked_slices) = GpuModel::plan_outlined(ir, unbaked, outlines_in_world);
+    let placements = WorldPlacements::new(&ir.nodes, &world.placements);
+    // Only the parts the stream reads are copied, never the whole mesh.
+    let (vertices, indices, rank_spheres, prop_runs, unbaked) = match taken {
+        Some(mut mesh) => (
+            std::mem::take(&mut mesh.ir.vertices),
+            std::mem::take(&mut mesh.ir.indices),
+            std::mem::take(&mut mesh.ir.rank_spheres),
+            mesh.prop_runs,
+            mesh.unbaked,
+        ),
+        None => (
             world.ir.vertices.clone(),
             world.ir.indices.clone(),
-            edges,
-            world.prop_runs.clone(),
             world.ir.rank_spheres.clone(),
-        )
+            world.prop_runs.clone(),
+            world.unbaked.clone(),
+        ),
     };
-    (model, source)
+    let source = StreamSource {
+        unbaked,
+        unbaked_slices,
+        terrain: world.terrain_runs.clone(),
+        ..StreamSource::new(vertices, indices, edges, prop_runs, rank_spheres)
+    };
+    (model, source, placements)
 }
 
 /// Whether a world triangle with the corner `vertex` is outlined: a prop's or a terrain
@@ -2468,17 +2482,21 @@ mod tests {
         );
         assert!(baked.unbaked.nodes.is_empty());
 
-        let streamed = |world: &World| {
-            let (model, source) = plan_stream(world);
+        // `take` plans from the world's mesh moved out, as `Renderer::offscreen` does, rather
+        // than from a copy of it.
+        let streamed = |world: &World, take: bool| {
+            let mut world = world.clone();
+            let taken = take.then(|| world.take_mesh());
+            let (model, source, placements) = plan_stream(&world, taken);
             let mut list: Vec<GpuMeshSlice> = model.nodes.iter().filter_map(|n| n.mesh).collect();
             let mut stream = WorldStream::default();
             stream
                 .restage(&source.source(), &mut [&mut list], &[])
                 .expect("every slice is held");
-            (model, stream, list)
+            (model, stream, list, placements)
         };
-        let (model, stream, list) = streamed(&shared);
-        let (baked_model, baked_stream, baked_list) = streamed(&baked);
+        let (model, stream, list, _) = streamed(&shared, false);
+        let (baked_model, baked_stream, baked_list, _) = streamed(&baked, false);
         assert_eq!(model.bounds, baked_model.bounds);
         assert_eq!(model.discs, baked_model.discs);
         assert_eq!(model.nodes.len(), baked_model.nodes.len());
@@ -2532,6 +2550,24 @@ mod tests {
         assert_eq!(stream.indices, baked_stream.indices);
         assert_eq!(stream.edges, baked_stream.edges);
         assert!(!stream.edges.is_empty());
+        // A taken mesh plans, places and streams as a copied one.
+        for world in [&shared, &baked] {
+            let (model, stream, list, placements) = streamed(world, false);
+            let (taken_model, taken_stream, taken_list, taken_placements) = streamed(world, true);
+            assert_eq!(list, taken_list);
+            assert_eq!(model.bounds, taken_model.bounds);
+            let meshes =
+                |model: &GpuModel| model.nodes.iter().map(|node| node.mesh).collect::<Vec<_>>();
+            assert_eq!(meshes(&model), meshes(&taken_model));
+            assert_eq!(vertex_bits(&stream), vertex_bits(&taken_stream));
+            assert_eq!(apex_bits(&stream), apex_bits(&taken_stream));
+            assert_eq!(stream.indices, taken_stream.indices);
+            assert_eq!(stream.edges, taken_stream.edges);
+            assert_eq!(placements.base, taken_placements.base);
+            assert_eq!(placements.decal, taken_placements.decal);
+            assert_eq!(placements.spans, taken_placements.spans);
+            assert_eq!(placements.owner, taken_placements.owner);
+        }
         // The prop reaches both signs of zero on x.
         for zero in [-0.0f32, 0.0] {
             assert!(
@@ -2550,7 +2586,7 @@ mod tests {
     /// are the whole slice's outline, in order.
     #[test]
     fn a_sprite_between_two_baked_props_cuts_their_shared_slice() {
-        use super::{WorldPlacements, plan_stream};
+        use super::plan_stream;
         use crate::mesh::GpuMeshSlice;
         use crate::outline::numbered_boundary_edges;
         use crate::world_stream::WorldStream;
@@ -2647,8 +2683,7 @@ mod tests {
             "props share a slice in order"
         );
 
-        let placements = WorldPlacements::new(&world);
-        let (model, source) = plan_stream(&world);
+        let (model, source, placements) = plan_stream(&world, None);
         let cut_source = source.source();
         let (base_node, whole) = model
             .nodes

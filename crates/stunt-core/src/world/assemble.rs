@@ -139,6 +139,18 @@ pub struct GateNode {
     pub parent: u32,
 }
 
+/// The parts of a [`World`] only a renderer of its mesh reads: [`World::ir`],
+/// [`World::prop_runs`] and [`World::unbaked`], taken by [`World::take_mesh`].
+#[derive(Clone, Debug)]
+pub struct WorldMesh {
+    /// [`World::ir`].
+    pub ir: SodModelIr,
+    /// [`World::prop_runs`].
+    pub prop_runs: Vec<PropRun>,
+    /// [`World::unbaked`].
+    pub unbaked: UnbakedProps,
+}
+
 impl GateNode {
     /// The open node above every outermost branch: the `parent` of such a branch, and the
     /// `node` of a prop that stands behind none.
@@ -146,6 +158,17 @@ impl GateNode {
 }
 
 impl World {
+    /// Moves out [`Self::ir`], [`Self::prop_runs`] and [`Self::unbaked`], leaving an empty mesh
+    /// of the same name; every other field stays.
+    pub fn take_mesh(&mut self) -> WorldMesh {
+        let empty = SodModelIr::new(&self.ir.name);
+        WorldMesh {
+            ir: std::mem::replace(&mut self.ir, empty),
+            prop_runs: std::mem::take(&mut self.prop_runs),
+            unbaked: std::mem::take(&mut self.unbaked),
+        }
+    }
+
     /// The plane of the terrain triangle under `(x, z)` nearest height `y`, or the level
     /// plane `y = 0` off the map: PLAYONE's shadow queue `0x19FC` solves the height on one
     /// plane and takes `y = 0` for a null plane (`0x1A12`)

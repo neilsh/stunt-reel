@@ -393,7 +393,7 @@ fn draw_shapes(
         })
         .collect();
     let ids: Vec<u16> = shapes.keys().copied().collect();
-    let scene = FilmScene::new(
+    let mut scene = FilmScene::new(
         FilmTimeline::new(vec![], vec![]),
         shapes.into_iter().collect(),
         None,
@@ -424,7 +424,7 @@ fn draw_shapes(
                 Some(renderer) => renderer,
                 None => renderer.insert(
                     Renderer::offscreen(
-                        &scene,
+                        &mut scene,
                         Offscreen::new(tile, tile).edge_to_edge(),
                         Box::new(sink.clone()),
                         RenderOptions::default(),

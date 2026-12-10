@@ -184,13 +184,12 @@ fn film_pass(args: &Args, film: &Path) -> Result<FilmResult, String> {
     let offscreen = Offscreen::new(PAGE.width, PAGE.height).with_viewport_rows(PAGE.viewport_rows);
     let slot = PageSlot::default();
     let mut renderer = Renderer::offscreen(
-        &scene,
+        &mut scene,
         offscreen,
         Box::new(slot.clone()),
         stunt_render::RenderOptions::default(),
     )
     .map_err(|e| format!("{}: open the renderer: {e}", film.display()))?;
-    scene.release_world_mesh();
 
     // Two frames are in flight: each page lands one submission after its frame, so the
     // frame's actor shapes wait in `pending` until it does.

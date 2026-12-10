@@ -64,17 +64,24 @@ pub(crate) fn layout(stream: &WorldStream) -> StreamLayout {
     }
 }
 
-/// The capacity a buffer of `current` bytes needs to hold `needed`: `current` when it fits,
-/// otherwise the next power of two at or above `needed` and twice `current`, and at least
-/// [`MIN_CAPACITY`]. Never smaller than `current`.
-pub(crate) fn grown_capacity(current: u64, needed: u64) -> u64 {
-    if needed <= current {
-        return current;
+/// The capacity a buffer of `current` bytes needs to hold `needed` on a device whose buffers
+/// hold at most `limit` bytes: `current` when it fits, otherwise the next power of two at or
+/// above `needed` and twice `current`, and at least [`MIN_CAPACITY`], but no more than `limit`.
+/// Never smaller than `current`; `None` when `needed` passes `limit`.
+pub(crate) fn grown_capacity(current: u64, needed: u64, limit: u64) -> Option<u64> {
+    if needed > limit {
+        return None;
     }
-    needed
-        .max(current.saturating_mul(2))
-        .max(MIN_CAPACITY)
-        .next_power_of_two()
+    if needed <= current {
+        return Some(current);
+    }
+    Some(
+        needed
+            .max(current.saturating_mul(2))
+            .max(MIN_CAPACITY)
+            .next_power_of_two()
+            .min(limit),
+    )
 }
 
 /// The chunk a write compares with the bytes the buffer holds, in bytes.
@@ -141,12 +148,18 @@ pub(crate) struct StreamBuffers {
     resident: Vec<u8>,
     /// What this stream's writes have carried and copied so far.
     bytes: StreamBytes,
+    /// Whether a stream past the device's buffer limit has been reported.
+    warned: bool,
 }
 
 impl StreamBuffers {
     /// Uploads `stream`, writing only the chunks that differ from what the buffer holds, or all
-    /// of it into a new buffer when it does not fit; an empty stream writes nothing and draws
-    /// nothing.
+    /// of it into a new buffer when it does not fit; an empty stream, or one past the device's
+    /// `max_buffer_size` (reported once), writes nothing and draws nothing.
+    #[expect(
+        clippy::print_stderr,
+        reason = "the renderer has no logger; a world left undrawn must show in the run's output"
+    )]
     pub(crate) fn write(
         &mut self,
         device: &wgpu::Device,
@@ -157,7 +170,19 @@ impl StreamBuffers {
         if self.layout.len == 0 {
             return;
         }
-        let capacity = grown_capacity(self.capacity, self.layout.len);
+        let limit = device.limits().max_buffer_size;
+        let Some(capacity) = grown_capacity(self.capacity, self.layout.len, limit) else {
+            if !self.warned {
+                eprintln!(
+                    "[stuntreel] world stream of {} B passes the device's {limit} B buffer \
+                     limit; the world is not drawn this frame",
+                    self.layout.len
+                );
+                self.warned = true;
+            }
+            self.layout = StreamLayout::default();
+            return;
+        };
         if self.buffer.is_none() || capacity != self.capacity {
             self.resident.clear();
             self.buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
@@ -349,21 +374,56 @@ mod tests {
 
     #[test]
     fn capacity_keeps_doubles_rounds_up_and_never_shrinks() {
+        const NO_LIMIT: u64 = u64::MAX;
         let mib = 1u64 << 20;
-        assert_eq!(grown_capacity(0, 100), MIN_CAPACITY, "the floor");
-        assert_eq!(grown_capacity(8 * mib, 5 * mib), 8 * mib, "fits");
-        assert_eq!(grown_capacity(8 * mib, 8 * mib), 8 * mib, "fits exactly");
         assert_eq!(
-            grown_capacity(8 * mib, 8 * mib + 1),
-            16 * mib,
+            grown_capacity(0, 100, NO_LIMIT),
+            Some(MIN_CAPACITY),
+            "the floor"
+        );
+        assert_eq!(
+            grown_capacity(8 * mib, 5 * mib, NO_LIMIT),
+            Some(8 * mib),
+            "fits"
+        );
+        assert_eq!(
+            grown_capacity(8 * mib, 8 * mib, NO_LIMIT),
+            Some(8 * mib),
+            "fits exactly"
+        );
+        assert_eq!(
+            grown_capacity(8 * mib, 8 * mib + 1, NO_LIMIT),
+            Some(16 * mib),
             "at least double"
         );
         assert_eq!(
-            grown_capacity(8 * mib, 40 * mib),
-            64 * mib,
+            grown_capacity(8 * mib, 40 * mib, NO_LIMIT),
+            Some(64 * mib),
             "next power of two"
         );
-        assert_eq!(grown_capacity(64 * mib, 1), 64 * mib, "never shrinks");
-        assert_eq!(grown_capacity(16 * mib, 17 * mib), 32 * mib);
+        assert_eq!(
+            grown_capacity(64 * mib, 1, NO_LIMIT),
+            Some(64 * mib),
+            "never shrinks"
+        );
+        assert_eq!(grown_capacity(16 * mib, 17 * mib, NO_LIMIT), Some(32 * mib));
+    }
+
+    #[test]
+    fn a_grown_capacity_stops_at_the_limit() {
+        let mib = 1u64 << 20;
+        assert_eq!(grown_capacity(0, 200 * mib, 256 * mib), Some(256 * mib));
+        assert_eq!(grown_capacity(0, 256 * mib, 256 * mib), Some(256 * mib));
+        assert_eq!(
+            grown_capacity(128 * mib, 129 * mib, 200 * mib),
+            Some(200 * mib)
+        );
+    }
+
+    #[test]
+    fn a_stream_past_the_limit_is_refused() {
+        let mib = 1u64 << 20;
+        assert_eq!(grown_capacity(0, 256 * mib + 1, 256 * mib), None);
+        assert_eq!(grown_capacity(64 * mib, 256 * mib + 1, 256 * mib), None);
     }
 }
