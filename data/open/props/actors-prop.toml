@@ -1,4 +1,4 @@
-# actors-prop rows: the street furniture of issue #2290.
+# actors-prop rows: the street furniture of issue #2290 and the rest of the MISCELLA props of issue #2291.
 # How rows are placed and what each key means: README.md beside this file.
 group = "actors-prop"
 
@@ -8,9 +8,19 @@ solid = true
 generator = "prop:boombox"
 
 [[prop]]
+id = 0x3F08
+solid = true
+generator = "prop:pool"
+
+[[prop]]
 id = 0x3F0D
 solid = true
 generator = "prop:callbox"
+
+[[prop]]
+id = 0x3F14
+solid = true
+generator = "prop:coffin:z"
 
 [[prop]]
 id = 0x3F19
@@ -18,14 +28,44 @@ solid = true
 generator = "prop:bin:lid"
 
 [[prop]]
+id = 0x3F22
+solid = true
+generator = "prop:gun:bipod:z"
+
+[[prop]]
 id = 0x3F25
 solid = true
 generator = "prop:post:basin:z:t"
 
 [[prop]]
+id = 0x3F27
+solid = true
+generator = "prop:haystack"
+
+[[prop]]
 id = 0x3F29
 solid = true
 generator = "prop:bench:plank:z"
+
+[[prop]]
+id = 0x3F2A
+solid = true
+generator = "prop:beams:1:z"
+
+[[prop]]
+id = 0x3F2B
+solid = true
+generator = "prop:beams:2:z"
+
+[[prop]]
+id = 0x3F2E
+solid = true
+generator = "prop:lean-to:z:t"
+
+[[prop]]
+id = 0x3F32
+solid = true
+generator = "prop:grave:z:t"
 
 [[prop]]
 id = 0x3F33

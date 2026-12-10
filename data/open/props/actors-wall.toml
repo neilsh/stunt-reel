@@ -33,16 +33,6 @@ solid = true
 generator = "wall:stone"
 
 [[prop]]
-id = 0x3F2A
-solid = true
-generator = "wall:stone"
-
-[[prop]]
-id = 0x3F2B
-solid = true
-generator = "wall:stone"
-
-[[prop]]
 id = 0x4033
 solid = true
 generator = "wall:stone"

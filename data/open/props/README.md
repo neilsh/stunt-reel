@@ -43,6 +43,7 @@ Beyond each shape's bounding box, no names, shape geometry or bytes of a game fi
 - Power station stacks and transmission towers (issue #2216): `0x0316` and `0x0318` draw `tower:chimney` (near-white tiers, outside the palette range the modern look cuts windows into), the nine `0x05B3`-`0x05BB` towers `pylon:lattice`, from pictures of the shape.
 - Substation pads (issue #2229): `0x05A7` and `0x05A8` draw `transformer`, a tank with bushings and four conductors, from a picture of the shape.
 - Tall lattice structures (issue #2274): `0x4092` draws `crane:tower`, `0x4099` `mast:radio` and `0x402D` `tower:eiffel` (`towers.rs`), from pictures of the shape; the crane's jib runs along x, ending toward -x, because its box is long in z. The anchors `0x05A7`/`0x05A8` stay `transformer` (#2229).
+- The rest of the MISCELLA props (issue #2291): `prop:coffin`, `prop:grave`, `prop:haystack`, `prop:beams:1`/`:2`, `prop:gun:bipod`, `prop:pool` and `prop:lean-to` (`props.rs`), slab tables read from the prop sheet; the gun on its bipod and the pool follow the larger views, and the sheet shows the readings hold.
 
 ## Keys
 

@@ -65,11 +65,6 @@ solid = true
 generator = "tower:control"
 
 [[prop]]
-id = 0x3F27
-solid = true
-generator = "tower:water"
-
-[[prop]]
 id = 0x3F4F
 solid = true
 generator = "tower:water"
