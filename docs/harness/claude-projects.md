@@ -17,6 +17,12 @@ Routing, review and the gate are the [harness policy](../harness.md#policy-any-a
 Three or four Claude threads run at once when their `area:` labels are disjoint, plus more when the extra work runs on dsh or Haiku.
 dsh tasks may run in parallel with each other where their files do not overlap.
 
+## Device threads
+
+A thread that drives a session on the owner's device (a Remote Control session) restarts that session itself after 2 missed status checks in a row.
+A detached run, one started in the background on the device, is left alone, since a silent status check does not show that it stopped.
+Estimate a long device run's time and cost from its run ledger, not from one sample.
+
 ## Models
 
 The [routing policy](../harness.md#policy-any-agent) applies, with these project defaults:
@@ -36,4 +42,6 @@ The [routing policy](../harness.md#policy-any-agent) applies, with these project
 * Questions pending across threads go out as one digest from the coordinator, each with a recommended answer.
 * Render images are attached as PNGs in the thread, so the owner can annotate them, not only linked on GitHub.
 * A choice between visual options comes with a short animation of each option and of the original.
+* Before asking the owner to allow a host, a thread follows the whole download path, every host the tool fetches from, redirects and mirrors included, and asks for all of them in one request.
+  The allowance applies to new threads only, so a running session keeps its old network policy.
 * Facts a later thread needs go in the project's memory or, when they are repository facts, in the repository.
