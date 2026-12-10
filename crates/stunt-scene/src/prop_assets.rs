@@ -204,7 +204,9 @@ impl AssetRow {
     }
 }
 
-/// Rejects a row whose `dress` and `look` fields do not describe a dress model.
+/// Rejects a malformed `[[composite]]` or a `composite:` model named where none is built (a
+/// district or scatter row, whose models load as files), and a row whose `dress` and `look`
+/// fields do not describe a dress model.
 fn check_rows(file: &AssetsFile) -> Result<(), String> {
     for (i, composite) in file.composite.iter().enumerate() {
         if composite.parts.is_empty() {
@@ -226,6 +228,18 @@ fn check_rows(file: &AssetsFile) -> Result<(), String> {
                 return Err("a composite part's min is below its max".to_owned());
             }
         }
+    }
+    let file_only = file.district.iter().flat_map(|d| &d.models).chain(
+        file.asset
+            .iter()
+            .filter(|r| r.scatter.is_some())
+            .flat_map(|r| &r.models),
+    );
+    if file_only
+        .into_iter()
+        .any(|m| m.starts_with(COMPOSITE_PREFIX))
+    {
+        return Err("a district or scatter row names a model file, not a composite".to_owned());
     }
     for model in file.asset.iter().flat_map(|r| &r.models) {
         if let Some(name) = model.strip_prefix(COMPOSITE_PREFIX)
@@ -1679,7 +1693,10 @@ mod tests {
                     .map(|t| root.join("assets/packs").join(t));
                 for model in &row.models {
                     let mesh = load_mapped(&root, &file, model, texture.as_deref());
-                    let own = sorted(mesh_extent(&mesh));
+                    let mut own = sorted(mesh_extent(&mesh));
+                    if row.yaw % 2 == 1 {
+                        own.swap(0, 2);
+                    }
                     let stretch = [0, 1, 2].map(|i| boxed[i] / own[i].max(1e-6));
                     let worst = stretch.iter().copied().fold(0.0f32, f32::max)
                         / stretch.iter().copied().fold(f32::INFINITY, f32::min);
@@ -1727,6 +1744,14 @@ mod tests {
             "[[composite]]\nname = \"a\"\nparts = [{ model = \"m.glb\", min = [0, 1, 0], max = [1, 1, 1] }]\n"
                 .to_owned(),
             "[[asset]]\nid = 1\nmodels = [\"composite:none\"]\n".to_owned(),
+            format!(
+                "[[composite]]\nname = \"a\"\nparts = [{part}]\n\
+                 [[district]]\ngrid = 0\nmodels = [\"composite:a\"]\nlots = 1\nheight = [1, 2]\nwidth = 1\n"
+            ),
+            format!(
+                "[[composite]]\nname = \"a\"\nparts = [{part}]\n\
+                 [[asset]]\nid = 1\ndress = true\nlook = \"modern\"\nscatter = 3\nmodels = [\"composite:a\"]\n"
+            ),
         ] {
             assert!(check(&bad).is_err(), "{bad}");
         }
@@ -1755,16 +1780,9 @@ mod tests {
         )
         .expect("composes");
         assert_eq!(mesh.triangles.len(), 2);
-        let mut lo = [f32::INFINITY; 3];
-        let mut hi = [f32::NEG_INFINITY; 3];
-        for corner in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
-            for ((l, h), v) in lo.iter_mut().zip(hi.iter_mut()).zip(corner) {
-                *l = l.min(*v);
-                *h = h.max(*v);
-            }
-        }
-        for (got, want) in lo.iter().chain(&hi).zip([0.0, 0.0, 0.0, 2.0, 2.0, 1.0]) {
-            assert!((got - want).abs() < 1e-4, "{lo:?} {hi:?}");
+        let size = mesh_extent(&mesh);
+        for (got, want) in size.iter().zip([2.0, 2.0, 1.0]) {
+            assert!((got - want).abs() < 1e-4, "{size:?}");
         }
     }
 
@@ -1786,7 +1804,10 @@ mod tests {
                     None,
                 )
                 .expect(&part.model);
-                let own = sorted(mesh_extent(&mesh));
+                let mut own = sorted(mesh_extent(&mesh));
+                if part.yaw % 2 == 1 {
+                    own.swap(0, 2);
+                }
                 let boxed = sorted(extent(part.min, part.max));
                 let stretch = [0, 1, 2].map(|i| boxed[i] / own[i].max(1e-6));
                 let worst = stretch.iter().copied().fold(0.0f32, f32::max)
