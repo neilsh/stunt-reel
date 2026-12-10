@@ -488,10 +488,14 @@ run = "uv run python python/scripts/superset_all.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.shape-catalog]
-description = "[re] Catalog every stock shape and what each retail vault film shows of it, into <data root>/catalog/shapes/ (mise run shape-catalog -- [--frame-step N] [--top N] [--out DIR])"
+description = "[re] Catalog every stock shape and what each retail vault film shows of it, into <data root>/catalog/shapes/ (mise run shape-catalog -- [--frame-step N] [--top N] [--out DIR] [--films vault|kit|community|all] [--limit N])"
 depends = ["ensure"]
 run = "uv run python python/scripts/shape_catalog.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[tasks.open-gaps]
+description = "[re] Rank the stock shapes still drawn as boxes or left as wireframes by screen coverage across the catalogued films (#2252): <data root>/catalog/open-gaps/gaps.csv and gaps.md (mise run open-gaps -- [--catalog DIR] [--out DIR] [--top N])"
+run = "uv run python python/scripts/open_gaps.py"
 
 [tasks.map-contacts]
 description = "[re] Survey which island placements each corpus film touches, passes or frames, into <data root>/catalog/map-contacts/ (mise run map-contacts -- [--vault-only] [--limit N] [--out DIR] [--data-root DIR])"
