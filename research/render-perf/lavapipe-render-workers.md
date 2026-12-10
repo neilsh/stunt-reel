@@ -80,7 +80,7 @@ What a render's memory goes to, per worker process, which sets the RAM each `--w
 
 * **A gated prop mesh with triangles on the ground plane shares its other triangles since #2220 (`[Bounded Observation]`, 2026-12-10, #2220's second change against its parent `1fce643`, cloud lavapipe, one run each).**
   The flat triangles stay ground nodes; the rest is a shared mesh keyed by shape, mesh and which triangles the placement lays flat, so a tree on a hill and one on the plain share only with their like.
-  With `--force-open-models`, SZ3's mesh holds 1,435,994 of the 83,191,141 vertices it draws and its peak fell from 5,586.9 to 1,734.9 MiB (modern) and 5,423.9 to 1,598.9 MiB (Mode 13h), SZ2's from 7,515.9 to 1,918.1 MiB, and INTRO's by 384 to 388 MiB; Mode 13h stills and the `.ALL` path's stores are byte-identical.
+  With `--force-open-models`, SZ3's mesh holds 1,435,994 of the 83,191,141 vertices a full bake would and its peak fell from 5,586.9 to 1,734.9 MiB (modern) and 5,423.9 to 1,598.9 MiB (Mode 13h), SZ2's from 7,515.9 to 1,918.1 MiB, and INTRO's by 384 to 388 MiB; Mode 13h stills and the `.ALL` path's stores are byte-identical.
   A shared mesh now clears the corner colours and normals the bake clears, which moved 4 pixels of one SZ3 modern still to what `Bake::All` draws.
   _Source: [Sharing the part of a mesh off the ground plane](../../work/2026-12/2220_open-model-island-memory/journal.md#2026-12-10-sharing-the-part-of-a-mesh-off-the-ground-plane)._
 

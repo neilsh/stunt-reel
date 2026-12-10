@@ -24,4 +24,5 @@
   Peaks (main, then the change), MiB: CTRY Mode 13h 954.1 and 946.1, modern 1,103.2 and 1,086.8; INTRO Mode 13h 1,377.7 and 989.7, modern 1,534.3 and 1,150.8; SZ3 Mode 13h 5,423.9 and 1,598.9, modern 5,586.9 and 1,734.9; SZ2 modern 7,515.9 and 1,918.1 (120,188,482 vertices counted, 2,630,249 held); CTRY and INTRO `.ALL` 281.4 and 272.2, 348.4 and 350.0.
   Logs: [`sharing-memory.txt`](sharing-memory.txt).
 - **Verdict**: adopted; SZ3's peak falls to about a third and SZ2's to about a quarter, Mode 13h and the `.ALL` path unchanged.
+  The byte-identical requirement is waived for the 4 SZ3 modern pixels, which now match `Bake::All`.
 - **Lives in**: [`lavapipe-render-workers.md` § 3](../../../research/render-perf/lavapipe-render-workers.md#3-memory-per-worker).
