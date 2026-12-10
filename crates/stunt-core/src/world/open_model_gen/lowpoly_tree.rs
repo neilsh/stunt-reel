@@ -652,8 +652,8 @@ struct Clump {
 }
 
 /// Drops each triangle whose centroid lies inside a clump other than its own, the clump shrunk
-/// by `1 - irregularity` so its jittered surface stays outside: such a face is hidden in the
-/// crown from every side.
+/// by `1 - irregularity`, the least its jittered corners reach. Most such faces are hidden in
+/// the crown; one that pokes out of the other clump leaves a thin gap where the two meet.
 fn drop_hidden(tris: &mut Tris, clumps: &[Clump], irregularity: f32) {
     let shrink = 1.0 - irregularity;
     let mut index = 0;
@@ -979,7 +979,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
 mod tests {
     use super::{Clump, Paint, Tris, drop_hidden, mesh};
 
-    /// A face inside a clump not its own goes, trunk faces too; one inside only its own clump,
+    /// A face inside a clump not its own goes, a trunk face too; one inside only its own clump,
     /// or only within another's jitter margin, stays.
     #[test]
     fn a_face_inside_another_clump_is_dropped() {
