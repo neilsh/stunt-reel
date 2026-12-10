@@ -49,6 +49,7 @@ pub const GENERATORS: &[&str] = &[
     "hangar:curved:grey",
     "hangar:open:grey",
     "tower:control",
+    "tower:chimney",
     "church",
     "lot:house",
     "lot:house:2",
@@ -98,6 +99,7 @@ pub const GENERATORS: &[&str] = &[
     "building:slab:f",
     "building:gable:board",
     "pylon",
+    "pylon:lattice",
     "wires",
     "tower:castle",
     "tower:water",
@@ -647,6 +649,7 @@ pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
         || name.starts_with("tree:lowpoly:")
         || name.starts_with("animal:")
         || name.starts_with("person:")
+        || name == "tower:chimney"
         || matches!(
             name,
             "boat" | "balloon" | "paraglider" | "helicopter" | "helicopter:tandem" | "bird"
@@ -693,6 +696,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "hangar:curved:grey" => Some(hangar(WALL_GREY)),
         "hangar:open:grey" => Some(open_hangar(WALL_GREY, ROOF_DARK)),
         "tower:control" => Some(tower_control()),
+        "tower:chimney" => Some(tower_chimney()),
         "church" => Some(church()),
         "lot:house" => Some(lot_house()),
         "lot:house:2" => Some(lot_house_2()),
@@ -708,6 +712,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "town_block:6" => Some(town_block(6)),
         "town_block:7" => Some(town_block(7)),
         "pylon" => Some(pylon()),
+        "pylon:lattice" => Some(pylon_lattice()),
         "wires" => Some(wires()),
         "tower:castle" => Some(tower_castle()),
         "tower:water" => Some(tower_water()),
@@ -1169,6 +1174,101 @@ fn hangar(roof: Paint) -> OpenModelMesh {
     }
     cuboid(&mut mesh, [0.0, 0.0, 0.25], [0.02, 0.55, 0.75], ROOF_DARK);
     mesh
+}
+
+/// A power-station chimney: a red base band, two grey tiers and a red crown, in a unit box (#2216).
+fn tower_chimney() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    for (low, high, radius, paint) in [
+        (0.0, 0.18, 0.5, STEEL_RED),
+        (0.18, 0.5, 0.44, WALL_GREY),
+        (0.5, 0.82, 0.4, WALL_GREY),
+        (0.82, 1.0, 0.36, STEEL_RED),
+    ] {
+        prism(
+            &mut mesh,
+            (0.5, 0.5),
+            radius,
+            low,
+            high,
+            CHIMNEY_SIDES,
+            paint,
+        );
+    }
+    mesh
+}
+
+/// Sides of a chimney's bands.
+const CHIMNEY_SIDES: usize = 12;
+
+/// A lattice tower leg: its foot and its head as `(x, z)`; the head sits at `LATTICE_HEAD_Y`.
+type LatticeLeg = ((f32, f32), (f32, f32));
+
+const LEG_A: LatticeLeg = ((0.3, 0.2), (0.46, 0.46));
+const LEG_B: LatticeLeg = ((0.7, 0.2), (0.54, 0.46));
+const LEG_C: LatticeLeg = ((0.3, 0.8), (0.46, 0.54));
+const LEG_D: LatticeLeg = ((0.7, 0.8), (0.54, 0.54));
+
+/// The four faces of a lattice tower, each a pair of neighbouring legs.
+const LATTICE_FACES: [(LatticeLeg, LatticeLeg); 4] = [
+    (LEG_A, LEG_B),
+    (LEG_C, LEG_D),
+    (LEG_A, LEG_C),
+    (LEG_B, LEG_D),
+];
+
+/// The height of a lattice tower's leg heads.
+const LATTICE_HEAD_Y: f32 = 0.92;
+
+/// The point of `leg` at height `y`.
+fn lattice_leg_at(&((fx, fz), (hx, hz)): &LatticeLeg, y: f32) -> [f32; 3] {
+    let t = y / LATTICE_HEAD_Y;
+    [fx + (hx - fx) * t, y, fz + (hz - fz) * t]
+}
+
+/// The light-grey lattice transmission tower: four tapering legs, X-bracing and two cross-arms
+/// along x, in a unit box (#2216).
+fn pylon_lattice() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    for leg in [LEG_A, LEG_B, LEG_C, LEG_D] {
+        let (foot, head) = (
+            lattice_leg_at(&leg, 0.0),
+            lattice_leg_at(&leg, LATTICE_HEAD_Y),
+        );
+        bar(&mut mesh, foot, head, PYLON_LEG, WALL_WHITE);
+    }
+    cuboid(
+        &mut mesh,
+        [0.46, LATTICE_HEAD_Y, 0.46],
+        [0.54, 1.0, 0.54],
+        WALL_WHITE,
+    );
+    for (a, b) in &LATTICE_FACES {
+        for (low, high) in [(0.0, 0.3), (0.3, 0.55), (0.55, 0.75)] {
+            let (a_low, a_high) = (lattice_leg_at(a, low), lattice_leg_at(a, high));
+            let (b_low, b_high) = (lattice_leg_at(b, low), lattice_leg_at(b, high));
+            bar(&mut mesh, a_low, b_high, PYLON_LEG / 2.0, WALL_WHITE);
+            bar(&mut mesh, b_low, a_high, PYLON_LEG / 2.0, WALL_WHITE);
+        }
+    }
+    cuboid(&mut mesh, [0.0, 0.62, 0.47], [1.0, 0.66, 0.53], WALL_WHITE);
+    cuboid(&mut mesh, [0.1, 0.78, 0.47], [0.9, 0.82, 0.53], WALL_WHITE);
+    mesh
+}
+
+/// Appends a closed square tube of `side` between `a` and `b`, which differ in height.
+fn bar(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], side: f32, paint: Paint) {
+    let (low, high) = if a[1] <= b[1] { (a, b) } else { (b, a) };
+    let half = side / 2.0;
+    let ring = |[x, y, z]: [f32; 3]| -> [[f32; 3]; 4] {
+        [
+            [x - half, y, z + half],
+            [x + half, y, z + half],
+            [x + half, y, z - half],
+            [x - half, y, z - half],
+        ]
+    };
+    loft(mesh, &[ring(low), ring(high)], paint, paint, paint);
 }
 
 /// The control tower as a drum, a glazed cab and a roof, in a unit box.
@@ -1813,6 +1913,64 @@ mod tests {
                 assert!((hi - 1.0).abs() <= 1e-5, "{name}: max {hi} is one");
             }
         }
+    }
+
+    /// Whether `index` lies on `paint`'s ramp.
+    fn on_ramp(index: u8, paint: Paint) -> bool {
+        (paint.base.saturating_add(paint.dim)..=paint.base.saturating_add(paint.bright))
+            .contains(&index)
+    }
+
+    #[test]
+    fn the_chimney_is_red_at_both_ends_and_grey_between() {
+        let mesh = generator_mesh("tower:chimney").expect("chimney");
+        let paints_between = |low: f32, high: f32| -> Vec<u8> {
+            mesh.triangles
+                .iter()
+                .filter(|(corners, _)| {
+                    corners
+                        .iter()
+                        .all(|c| c[1] >= low - 1e-5 && c[1] <= high + 1e-5)
+                })
+                .map(|(_, paint)| *paint)
+                .collect()
+        };
+        assert!(
+            paints_between(0.0, 0.2)
+                .iter()
+                .any(|&p| on_ramp(p, STEEL_RED))
+        );
+        assert!(
+            paints_between(0.8, 1.0)
+                .iter()
+                .any(|&p| on_ramp(p, STEEL_RED))
+        );
+        assert!(
+            paints_between(0.2, 0.8)
+                .iter()
+                .all(|&p| on_ramp(p, WALL_GREY))
+        );
+        assert!(!paints_between(0.2, 0.8).is_empty());
+    }
+
+    #[test]
+    fn the_lattice_pylon_is_long_in_x_and_never_dark() {
+        let mesh = generator_mesh("pylon:lattice").expect("lattice pylon");
+        let (mut x, mut z) = (
+            (f32::INFINITY, f32::NEG_INFINITY),
+            (f32::INFINITY, f32::NEG_INFINITY),
+        );
+        for (corners, paint) in &mesh.triangles {
+            assert!(!on_ramp(*paint, ROOF_DARK), "no dark triangle");
+            for c in corners {
+                x = (x.0.min(c[0]), x.1.max(c[0]));
+                z = (z.0.min(c[2]), z.1.max(c[2]));
+            }
+        }
+        assert!(
+            x.1 - x.0 > z.1 - z.0,
+            "x extent {x:?} exceeds z extent {z:?}"
+        );
     }
 
     #[test]

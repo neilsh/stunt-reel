@@ -348,7 +348,7 @@ id = 0x0318
 min = [-2.0, 0.0, -2.0]
 max = [2.0, 30.0, 2.0]
 solid = true
-generator = "tower:control"
+generator = "tower:chimney"
 
 [[prop]]
 id = 0x031B
@@ -852,15 +852,15 @@ generator = "church"
 
 [[prop]]
 id = 0x05B3
-generator = "pylon"
+generator = "pylon:lattice"
 
 [[prop]]
 id = 0x05B6
-generator = "pylon"
+generator = "pylon:lattice"
 
 [[prop]]
 id = 0x05B9
-generator = "pylon"
+generator = "pylon:lattice"
 
 [[prop]]
 id = 0x05C7
