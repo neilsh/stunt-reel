@@ -1256,9 +1256,9 @@ fn lot_church() -> OpenModelMesh {
         &mut mesh,
         [
             [0.38, 0.25, 0.25],
-            [ridge[0], ridge[1], 0.25],
-            [ridge[0], ridge[1], 0.63],
             [0.38, 0.25, 0.63],
+            [ridge[0], ridge[1], 0.63],
+            [ridge[0], ridge[1], 0.25],
         ],
         ROOF_RED,
     );
@@ -1275,15 +1275,15 @@ fn lot_church() -> OpenModelMesh {
     tri(
         &mut mesh,
         [0.38, 0.25, 0.25],
-        [0.63, 0.25, 0.25],
         [ridge[0], ridge[1], 0.25],
+        [0.63, 0.25, 0.25],
         WALL_WHITE,
     );
     tri(
         &mut mesh,
         [0.38, 0.25, 0.63],
-        [ridge[0], ridge[1], 0.63],
         [0.63, 0.25, 0.63],
+        [ridge[0], ridge[1], 0.63],
         WALL_WHITE,
     );
     // The tower, then a four-sided spire to the top of the box.
