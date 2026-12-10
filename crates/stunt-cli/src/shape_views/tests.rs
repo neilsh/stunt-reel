@@ -266,7 +266,7 @@ fn each_view_of_a_synthetic_body_puts_its_nose_and_fin_where_the_issue_says() {
     fs::create_dir_all(&out).expect("create out");
     let shapes = BTreeMap::from([(0x7F00, finned_body())]);
     let views = [View::Top, View::Side, View::Front];
-    let entries = gpu_or_skip(|| draw_shapes(shapes, &BTreeMap::new(), &views, TILE, &out));
+    let entries = gpu_or_skip(|| draw_shapes(shapes, &BTreeMap::new(), None, &views, TILE, &out));
     let image = image::open(out.join("7F00.png"));
     drop(fs::remove_dir_all(&out));
     let Some(entries) = entries else { return };
@@ -392,11 +392,28 @@ fn open_model_replaces_only_shapes_with_an_open_model() {
         (0x7F02, fixture_shape()),
     ]);
     let island = crate::test_support::workspace_root().join("data/open");
-    swap_in_open_models(&island, &mut shapes).expect("committed open models load");
+    let palette = swap_in_open_models(&island, &mut shapes).expect("committed open models load");
+    assert!(
+        palette.is_some(),
+        "the views draw in the island palette the open models snapped to (#2062)"
+    );
     assert_eq!(shapes[&0x7F02].name, "OPEN_MODEL_7F02");
     assert_eq!(
         shapes[&0x0102].name, "OPEN_MODEL_0102",
         "the shapes.csv catch-all box"
     );
     assert_eq!(shapes[&0x0001], fixture_shape());
+}
+
+#[test]
+fn open_model_views_draw_in_the_island_palette_and_game_shapes_in_the_games() {
+    // An open model's colour is an island-palette index: index 30 is the Kenney bark's
+    // orange there and magenta in the game palette, which the sheets drew (#2062).
+    let island = crate::test_support::workspace_root().join("data/open");
+    let mut shapes = BTreeMap::from([(0x7F02, fixture_shape())]);
+    let palette = swap_in_open_models(&island, &mut shapes).expect("committed open models load");
+    let scene = views_scene(shapes.clone(), palette.clone());
+    assert_eq!(scene.island_palette(), palette.as_ref());
+    assert!(scene.island_palette().is_some());
+    assert_eq!(views_scene(shapes, None).island_palette(), None);
 }

@@ -24,6 +24,7 @@ use serde::Serialize;
 use sha2::{Digest as _, Sha256};
 use stunt_core::contracts::{PaletteControls, ShapeExtent, SodModelIr, VERTEX_FLAG_PRESHADED};
 use stunt_core::flm::FilmTimeline;
+use stunt_core::island_palette::IslandPalette;
 use stunt_core::scene::{
     ActorDraw, DrawSource, FilmScene, SceneFrame, ViewCamera, decode_archive_shapes,
 };
@@ -298,10 +299,17 @@ pub(crate) fn run(args: impl Iterator<Item = String>) -> Result<(), String> {
 
 /// Decodes the selected shapes, writes their images and `manifest.json`, and returns it.
 fn draw_views(options: &Options) -> Result<Manifest, ViewsError> {
-    let (shapes, errors) = load_shapes(options)?;
+    let (shapes, errors, island) = load_shapes(options)?;
     fs::create_dir_all(&options.out)
         .map_err(|e| format!("create {}: {e}", options.out.display()))?;
-    let entries = draw_shapes(shapes, &errors, &options.views, options.tile, &options.out)?;
+    let entries = draw_shapes(
+        shapes,
+        &errors,
+        island,
+        &options.views,
+        options.tile,
+        &options.out,
+    )?;
     let manifest = Manifest {
         archive: options.archive.display().to_string(),
         views: options.views.clone(),
@@ -315,8 +323,13 @@ fn draw_views(options: &Options) -> Result<Manifest, ViewsError> {
     Ok(manifest)
 }
 
-/// The selected shapes that decoded, and why each selected one that did not failed.
-type Selection = (BTreeMap<u16, SodModelIr>, BTreeMap<u16, String>);
+/// The selected shapes that decoded, why each selected one that did not failed, and the
+/// island palette they draw in when open models replaced them.
+type Selection = (
+    BTreeMap<u16, SodModelIr>,
+    BTreeMap<u16, String>,
+    Option<IslandPalette>,
+);
 
 /// Decodes the archive and keeps the shapes `--shapes` names (all of them without it).
 fn load_shapes(options: &Options) -> Result<Selection, ViewsError> {
@@ -350,33 +363,51 @@ fn load_shapes(options: &Options) -> Result<Selection, ViewsError> {
         shapes.retain(|id, _| ids.contains(id));
         errors.retain(|id, _| ids.contains(id));
     }
-    if options.open_models {
-        swap_in_open_models(&crate::island_features::default_dir(), &mut shapes)?;
-    }
-    Ok((shapes, errors))
+    let island = if options.open_models {
+        swap_in_open_models(&crate::island_features::default_dir(), &mut shapes)?
+    } else {
+        None
+    };
+    Ok((shapes, errors, island))
 }
 
 /// Replaces each shape with the open model `dir` draws it as on the kit island
 /// ([`crate::island_features::OpenModels::lookup`] as scenery: a `props/` row, else the
 /// `shapes.csv` catch-all box); a shape with neither, or a blank row, keeps its game geometry.
+/// Returns the island palette the open models snapped their colours to, which the views must
+/// draw in, as a film does: in the game's palette a snapped index can be another hue (#2062).
 fn swap_in_open_models(
     dir: &Path,
     shapes: &mut BTreeMap<u16, SodModelIr>,
-) -> Result<(), ViewsError> {
+) -> Result<Option<IslandPalette>, ViewsError> {
     let open_model = crate::island_features::read_open_models(dir)?;
     for (&id, shape) in shapes.iter_mut() {
         if let Some(prop) = open_model.lookup(id, crate::island_features::Role::Scenery) {
             *shape = stunt_core::world::open_model_shape(&prop);
         }
     }
-    Ok(())
+    Ok(open_model.palette)
 }
 
-/// Draws each shape's `views` into `out/<ID>.png` and returns the manifest rows of the
-/// shapes and the failed decodes, by id.
+/// The scene the views draw `shapes` from, in `island`'s palette when given.
+fn views_scene(shapes: BTreeMap<u16, SodModelIr>, island: Option<IslandPalette>) -> FilmScene {
+    let scene = FilmScene::new(
+        FilmTimeline::new(vec![], vec![]),
+        shapes.into_iter().collect(),
+        None,
+    );
+    match island {
+        Some(island) => scene.with_island_palette(island),
+        None => scene,
+    }
+}
+
+/// Draws each shape's `views`, in `island`'s palette when given, into `out/<ID>.png` and
+/// returns the manifest rows of the shapes and the failed decodes, by id.
 fn draw_shapes(
     shapes: BTreeMap<u16, SodModelIr>,
     errors: &BTreeMap<u16, String>,
+    island: Option<IslandPalette>,
     views: &[View],
     tile: u32,
     out: &Path,
@@ -393,11 +424,7 @@ fn draw_shapes(
         })
         .collect();
     let ids: Vec<u16> = shapes.keys().copied().collect();
-    let mut scene = FilmScene::new(
-        FilmTimeline::new(vec![], vec![]),
-        shapes.into_iter().collect(),
-        None,
-    );
+    let mut scene = views_scene(shapes, island);
     let sink = PageSlot::default();
     let mut renderer = None;
     for id in ids {
