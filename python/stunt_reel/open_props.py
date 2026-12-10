@@ -22,7 +22,7 @@ GROUPS: dict[str, str] = {
     "actors-post": "the actors' post rows, split out when actors outgrew 24 KiB",
     "actors-pylon": "the actors' pylon rows, split out when actors outgrew 24 KiB",
     "actors-tower": "the actors' tower rows, split out when actors outgrew 24 KiB",
-    "actors-tree": "the actors' tree and bush rows, split out when actors outgrew 24 KiB",
+    "actors-tree": "the actors' tree rows, split out when actors outgrew 24 KiB",
     "actors-wall": "the actors' wall rows, split out when actors outgrew 24 KiB",
     "actors-wires": "the actors' wires rows, split out when actors outgrew 24 KiB",
     "actors": "vault and actor shapes that are no vehicle or letter: eggs, birds, the camera rig, plates, spheres",
