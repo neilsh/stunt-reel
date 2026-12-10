@@ -97,6 +97,29 @@ The fix converts the palette once per thread and memoises each snapped colour.
 The run then takes 1.04 s, so the open-model load is about 0.4 s, and the frames, layers and palettes it writes are byte-identical to before.
 What remains of the load: the snap's memo misses, `generator_mesh` and `crease_normals` (about a fifth each of what is left), `IslandPalette::recolour`, and the glTF import.
 
-Bake-or-fit: fit at run time.
+Bake-or-fit: fit at run time (superseded by the wasm entry below).
 The plan bakes only if the browser load stays over 1 s after cheap fixes; at 0.4 s natively, wasm's usual 1.5 to 2x puts it near 0.6 to 0.8 s.
 The browser figure itself waits for the loader to move into `stunt-scene`, since the open-model loader still reads files in `stunt-cli`.
+
+## Phase 1: the open-model load in wasm (#2135)
+
+Measured with [`load-bench/`](load-bench/), which calls `stunt_scene::island_features::load_open_models` on a `MemSource` read from one stored (uncompressed) zip of `data/open` and `assets/packs` (75 MB), natively (`cargo build --release`, LTO, one codegen unit) and as a bare `wasm32-unknown-unknown` module under Node 22.23 (V8, the engine Chrome runs).
+Tree: `main` at `2edd16d`, in a 4-core cloud container.
+Each run times three loads in one process; the first wasm load includes V8's tier-up, so it is what a page sees once.
+`DIGEST=1` prints an FNV-1a digest of the loaded models' `Debug` text (features, props, shapes, hills, palette and cels sorted by id); every row below gave `6e4b3dea382af479` over 531,193,036 bytes, so no change moved the output.
+
+| Tree | Native loads (s) | Wasm loads (s) |
+|---|---|---|
+| `main` | 3.28, 2.90, 2.87 | 14.4, 8.6, 8.7 |
+| + each model's extent once per split | 1.08, 1.04, 1.02 | 2.20, 1.82, 1.80 |
+| + decoded textures and recolours memoised | 0.91, 0.92, 0.88 | 1.71, 1.25, 1.22 |
+
+The load has grown since the entry above measured about 0.4 s natively.
+Callgrind on `main` (one native load, 48.6 G instructions) put 92.7% in `apply_prop_assets`, most of it in `stretch_ratio`: `compose_masses` scores every model against each of a mass's lot grids (up to 16) and then each lot, and `stretch_ratio` walked the model's triangles for its bounds on every call.
+Taking each model's extent once cut the load to 12.3 G instructions.
+Of the 9.2 G left after the memos: generator meshes (`props_of`) 31%, `load_glb` 27% (PNG decode about 5% of the whole), the snap 12.7%, cloning cached meshes into each prop 9%, and `OpenModelMesh::fitted` 9%; none is a cheap fix on its own.
+Comparing the snap's cached palette as bytes rather than tuple by tuple was tried and dropped: 0.88, 0.89, 0.85 s natively and 1.73, 1.34, 1.32 s as wasm, no gain over the row before.
+
+Bake-or-fit, by the plan's rule (bake when the browser load stays over 1 s after the cheap fixes): bake.
+The first wasm load is 1.7 s and the warm ones about 1.2 s.
+They were taken under Node, whose V8 differs in version from a browser's; a margin of 0.7 s over the 1 s budget is wider than that is likely to close, but no browser was measured.
