@@ -75,7 +75,7 @@ What a render's memory goes to, per worker process, which sets the RAM each `--w
   `Renderer::offscreen` and `Renderer::surface` move the mesh out of the scene (`FilmScene::take_world_mesh`); before, the stream copied it and `run_headless` freed the scene's afterwards, so the peak held both, and the window never freed it.
   The peak fell 3,208 MiB for SZ3 (83,191,141 vertices; 8,796.1 to 5,587.9 MiB), 349 and 338 MiB for INTRO in Mode 13h and modern (10,396,691 vertices), and 1 and 10 MiB for CTRY (181,055 vertices), with every store and still byte-identical; SZ2 (120,188,482 vertices), killed by a 15 GB container's memory limit at `0aa19f1` in the plan's run, rendered with a 7,521.2 MiB peak.
   `Renderer::offscreen_on` and `Renderer::on_surface`, which open more than one renderer on a scene (tests and the browser's look switch), still copy.
-  The stream's buffer grows to at most the device's `max_buffer_size`, which the device requests at the adapter's own rather than the downlevel 256 MiB; a frame whose visible stream passes it draws no world and says so once.
+  The stream's buffer grows to at most the device's `max_buffer_size`, which the device requests at the adapter's own rather than the downlevel 256 MiB.
   _Source: [Taking the world mesh instead of copying it](../../work/2026-12/2220_open-model-island-memory/journal.md#2026-12-10-taking-the-world-mesh-instead-of-copying-it)._
 
 * **A gated prop mesh with triangles on the ground plane shares its other triangles since #2220 (`[Bounded Observation]`, 2026-12-10, #2220's second change against its parent `1fce643`, cloud lavapipe, one run each).**
@@ -83,6 +83,13 @@ What a render's memory goes to, per worker process, which sets the RAM each `--w
   With `--force-open-models`, SZ3's mesh holds 1,435,994 of the 83,191,141 vertices a full bake would and its peak fell from 5,586.9 to 1,734.9 MiB (modern) and 5,423.9 to 1,598.9 MiB (Mode 13h), SZ2's from 7,515.9 to 1,918.1 MiB, and INTRO's by 384 to 388 MiB; Mode 13h stills and the `.ALL` path's stores are byte-identical.
   A shared mesh now clears the corner colours and normals the bake clears, which moved 4 pixels of one SZ3 modern still to what `Bake::All` draws.
   _Source: [Sharing the part of a mesh off the ground plane](../../work/2026-12/2220_open-model-island-memory/journal.md#2026-12-10-sharing-the-part-of-a-mesh-off-the-ground-plane)._
+
+* **A frame whose world stream passes the device's `max_buffer_size` is cut between slices into several buffers since #2220; before, it drew no world (`[Bounded Observation]`, 2026-12-10, #2220's third change against `3eb4035`, cloud lavapipe, whose limit is 2,147,483,647 B).**
+  With `--force-open-models --look modern` at the default `--scenery-detail 32`, SZ3's first such frame streamed 2,448,830,008 B and SZ2's 2,219,555,664 B; SZ3's (ticks 5950 and 6100) held about 36 million vertices from about 24,000 slices.
+  On `3eb4035` 3 of SZ3's sweep stills (ticks 5500, 5950, 6100) and 5 of SZ2's (4450 to 4900, 5350) drew no terrain, scenery or props, and they draw them with the change; 4 more (SZ3 8650, 8800; SZ2 5800, 5950) looked undrawn by colour but were not reached with the change.
+  Such a frame is costly on lavapipe, whose buffers are host memory: SZ3 tick 5950 alone peaked at 10,336.0 and 10,352.9 MiB in two runs, and the sweeps of 66 ticks were killed by the 15 GB container's limit after 52 (SZ3) and 38 (SZ2) stills, where `3eb4035` finished them at 8,794.1 and 11,234.7 MiB peaks without drawing those worlds.
+  A stream within the limit draws as before: the `--scenery-detail 1` sweeps were byte-identical to `3eb4035`, and so were SZ3's Mode 13h, diagnostic and modern stills with the limit forced to 16 MiB, which cut 16 of 33 frames.
+  _Source: [Cutting a stream past the buffer limit](../../work/2026-12/2220_open-model-island-memory/journal.md#2026-12-10-cutting-a-stream-past-the-buffer-limit)._
 
 * **A round tree's crown drops the faces wholly inside another clump since #2220 (`[Bounded Observation]`, 2026-12-10, #2220's third change against its parent `f50eb31`, cloud lavapipe, `--force-open-models`, one run each).**
   A triangle goes when its three corners lie inside one other clump shrunk to the ellipsoid inside its faces at the least jitter: a round tree (`tree:lowpoly:round`) went from 1,776 to 1,479 triangles, SZ3's world, as the `world:` line counts it, from 83,194,705 to 72,023,347 vertices, and its peak from 1,733.1 to 1,717.3 MiB (modern) and 1,598.1 to 1,551.9 MiB (Mode 13h).

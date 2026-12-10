@@ -38,3 +38,20 @@
   Of the 18 stills, 3 moved: SZ3 tick 100 by 17 (modern) and 150 (Mode 13h, the store's second-2 preview) of 76,800 pixels, and CTRY tick 1100 Mode 13h by 58.
 - **Verdict**: adopted, the gap-free cut; the round tree's mesh is no longer closed, which `every_generator_is_closed` now exempts.
 - **Lives in**: [`lavapipe-render-workers.md` § 3](../../../research/render-perf/lavapipe-render-workers.md#3-memory-per-worker).
+
+## 2026-12-10: Cutting a stream past the buffer limit
+
+- **Question**: does #2220's panic still happen on `main`, and if not, what does a frame past the device's buffer limit do now?
+- **Method**: release `stuntreel` at `3eb4035` (main) and with the change, cloud lavapipe (4 vCPUs, 15 GB; `max_buffer_size` 2,147,483,647 B), one run each, from the repository root with `--headless --force-open-models --look modern --report-memory --out-dir D`: SZ3 and SZ2 (siarchive `Films/MultiFLM/SZilla/`) at the issue's sweep ticks (`100..9850` step 150), at `--scenery-detail 1` and the default 32; SZ3 and SZ2 Mode 13h at tick 100.
+  Stills compared with `cmp` between the builds, and, for ticks the change's runs did not reach, by mean colour difference against the `--scenery-detail 1` still of the same tick.
+  For the cut itself, a scratch build capped the limit at 16 MiB and rendered SZ3 at ticks `100..9850` step 300 in Mode 13h, diagnostic and modern (`--scenery-detail 1`), compared with `cmp` against the uncapped build.
+- **Result**: no panic and no validation error on any run.
+  On `3eb4035`, every run finished (SZ3 and SZ2 at `--scenery-detail 32` peaked at 8,794.1 and 11,234.7 MiB), but the default-detail runs printed "world stream of 2448830008 B (SZ2: 2219555664 B) passes the device's 2147483647 B buffer limit" (once a run, for its first such frame): 3 SZ3 stills (ticks 5500, 5950, 6100) and 5 SZ2 stills (4450 to 4900, 5350) differed from the change's and drew no terrain, scenery or props, only the sky, fog and actors; 4 more (SZ3 8650, 8800; SZ2 5800, 5950), which the change's runs did not reach, looked the same by colour difference.
+  Such a frame streams about 36 million vertices and 72 million outline indices from about 24,000 slices (the probes).
+  With the change, SZ3 tick 5950 draws its world at a 10,336.0 and a 10,352.9 MiB peak in two runs (13,006.8 MiB in a first version whose buffers also kept a CPU copy of what they held for the 4 KiB skip); in that version's scratch RSS probes RSS rose 2,764 MiB in the first frame's restage and 2,751 MiB in its write, and the second frame's write 5,687 MiB with nothing freed between (that the first frame's staging was still held is inferred, not isolated), so the 66-tick default-detail sweeps were killed by the container's limit after 52 (SZ3) and 38 (SZ2) stills.
+  At `--scenery-detail 1` (streams of 0.15 to 0.7 million vertices at SZ3's ticks 100, 4000 and 8000, by a scratch print) both sweeps were byte-identical to `3eb4035`, peaking 2,582.6 and 2,613.5 MiB.
+  Logs: [`stream-cut-memory.txt`](stream-cut-memory.txt); the before-and-after stills are in the PR.
+  With the 16 MiB cap, 16 of SZ3's 33 frames were cut into 2 to 7 buffers, none left a slice out, and every still matched the uncapped build in all three looks.
+- **Verdict**: adopted; the panic no longer reproduces, the frames compared that had an undrawn world in its place now draw it, and a stream that fits one buffer draws byte-identically.
+  The memory of a 36-million-vertex frame is what the stream costs; drawing repeated open models once each is #2263's.
+- **Lives in**: [`lavapipe-render-workers.md` § 3](../../../research/render-perf/lavapipe-render-workers.md#3-memory-per-worker) and [ADR 0060's amendment](../../../docs/adr/0060-the-static-world-is-streamed-each-frame-not-uploaded.md#amendment-2026-12-10-a-stream-past-the-buffer-limit-is-cut-between-slices).

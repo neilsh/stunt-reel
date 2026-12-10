@@ -1,0 +1,74 @@
+# #2220 stream cut: run logs (2026-12-10, cloud lavapipe)
+## base (3eb4035) SZ3-1, stills: 66
+[stuntreel] world: 158 terrain patches, 47458 static props, 73821361 vertices, 73994895 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] world props: 39222 un-baked nodes on 795 shared meshes, 1302626 vertices baked
+[stuntreel] memory scene built: rss 1018.0 MiB (peak so far 1179.2 MiB)
+[stuntreel] memory renderer opened: rss 1470.8 MiB (peak so far 1504.3 MiB)
+[stuntreel] memory frames rendered: rss 2405.0 MiB (peak so far 2641.7 MiB)
+[stuntreel] memory peak 2641.7 MiB
+## base (3eb4035) SZ3-32, stills: 66
+[stuntreel] world: 158 terrain patches, 128931 static props, 163305253 vertices, 163491723 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] world props: 98590 un-baked nodes on 1112 shared meshes, 3964680 vertices baked
+[stuntreel] memory scene built: rss 1403.8 MiB (peak so far 1570.4 MiB)
+[stuntreel] memory renderer opened: rss 1802.6 MiB (peak so far 1887.2 MiB)
+[stuntreel] world stream of 2448830008 B passes the device's 2147483647 B buffer limit; the world is not drawn this frame
+[stuntreel] memory frames rendered: rss 8361.5 MiB (peak so far 8794.1 MiB)
+[stuntreel] memory peak 8794.1 MiB
+## base (3eb4035) SZ2-1, stills: 66
+[stuntreel] world: 158 terrain patches, 73166 static props, 107846047 vertices, 108032397 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] world props: 58641 un-baked nodes on 1009 shared meshes, 2342879 vertices baked
+[stuntreel] memory scene built: rss 1216.2 MiB (peak so far 1380.6 MiB)
+[stuntreel] memory renderer opened: rss 1705.9 MiB (peak so far 1760.1 MiB)
+[stuntreel] memory frames rendered: rss 2424.2 MiB (peak so far 2619.2 MiB)
+[stuntreel] memory peak 2619.2 MiB
+## base (3eb4035) SZ2-32, stills: 66
+[stuntreel] world: 158 terrain patches, 139970 static props, 164832451 vertices, 165018921 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] world props: 98962 un-baked nodes on 1138 shared meshes, 4406124 vertices baked
+[stuntreel] memory scene built: rss 1458.8 MiB (peak so far 1625.9 MiB)
+[stuntreel] memory renderer opened: rss 1902.4 MiB (peak so far 1994.2 MiB)
+[stuntreel] world stream of 2219555664 B passes the device's 2147483647 B buffer limit; the world is not drawn this frame
+[stuntreel] memory frames rendered: rss 9555.0 MiB (peak so far 11234.7 MiB)
+[stuntreel] memory peak 11234.7 MiB
+## new (change) SZ3-1, stills: 66
+[stuntreel] world: 158 terrain patches, 47458 static props, 73821361 vertices, 73994895 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] world props: 39222 un-baked nodes on 795 shared meshes, 1302626 vertices baked
+[stuntreel] memory scene built: rss 1020.2 MiB (peak so far 1181.4 MiB)
+[stuntreel] memory renderer opened: rss 1472.2 MiB (peak so far 1505.9 MiB)
+[stuntreel] memory frames rendered: rss 2338.5 MiB (peak so far 2582.6 MiB)
+[stuntreel] memory peak 2582.6 MiB
+## new (change) SZ3-32, stills: 52
+[stuntreel] world: 158 terrain patches, 128931 static props, 163305253 vertices, 163491723 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] world props: 98590 un-baked nodes on 1112 shared meshes, 3964680 vertices baked
+[stuntreel] memory scene built: rss 1402.3 MiB (peak so far 1568.8 MiB)
+[stuntreel] memory renderer opened: rss 1804.6 MiB (peak so far 1889.0 MiB)
+## new (change) SZ2-1, stills: 66
+[stuntreel] world: 158 terrain patches, 73166 static props, 107846047 vertices, 108032397 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] world props: 58641 un-baked nodes on 1009 shared meshes, 2342879 vertices baked
+[stuntreel] memory scene built: rss 1217.0 MiB (peak so far 1379.6 MiB)
+[stuntreel] memory renderer opened: rss 1696.6 MiB (peak so far 1750.9 MiB)
+[stuntreel] memory frames rendered: rss 2418.9 MiB (peak so far 2613.5 MiB)
+[stuntreel] memory peak 2613.5 MiB
+## new (change) SZ2-32, stills: 38
+[stuntreel] world: 158 terrain patches, 139970 static props, 164832451 vertices, 165018921 indices, bounds X(-32000..32000) Y(-18.75..1100) Z(-32000..32000)
+[stuntreel] world props: 98962 un-baked nodes on 1138 shared meshes, 4406124 vertices baked
+[stuntreel] memory scene built: rss 1458.2 MiB (peak so far 1625.3 MiB)
+[stuntreel] memory renderer opened: rss 1905.6 MiB (peak so far 1996.9 MiB)
+## change, SZ3 tick 5950 alone (an earlier run of the same build peaked at 10336.0 MiB)
+[stuntreel] memory scene built: rss 1420.9 MiB (peak so far 1571.5 MiB)
+[stuntreel] memory renderer opened: rss 1813.7 MiB (peak so far 1898.2 MiB)
+[stuntreel] memory frames rendered: rss 7491.9 MiB (peak so far 10352.9 MiB)
+[stuntreel] memory peak 10352.9 MiB
+## forced 16 MiB limit, SZ3 ticks 100..9850 step 300
+modern: 16 of 33 frames cut; slices left out: 0; stills differing from the uncapped build: 0
+mode13h: 16 of 33 frames cut; slices left out: 0; stills differing from the uncapped build: 0
+diagnostic: 16 of 33 frames cut; slices left out: 0; stills differing from the uncapped build: 0
+## undrawn worlds on 3eb4035: stills differing between the builds (SZ3 5500 5950 6100; SZ2 4450 4600 4750 4900 5350), plus ticks the change's killed runs did not reach whose mean colour difference against --scenery-detail 1 passed 25 (SZ3 8650 8800; SZ2 5800 5950)
+## change (first version, buffers kept a CPU copy; its SZ3 tick 5950 alone peaked at 13006.8 MiB), scratch RSS probes around restage and write, SZ3 ticks 5950,6100
+DBG before restage 1798 MiB, lists 24386
+DBG after restage 4562 MiB, v 36049188 cap 54525952 i 36131826 cap 44040192 e 72098368 cap 92274688
+DBG after write 7313 MiB
+DBG before restage 7348 MiB, lists 24349
+DBG after restage 7577 MiB, v 35929956 cap 54525952 i 36011598 cap 44040192 e 71859904 cap 92274688
+DBG after write 13035 MiB
+## scratch print of streamed vertices per frame, SZ3 --scenery-detail 1, ticks 100,4000,8000: 152672, 224355, 701581
+## the --scenery-detail 1 sweeps: diff -rq of the change's stills against 3eb4035's printed nothing for SZ3 and SZ2
