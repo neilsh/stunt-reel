@@ -7,6 +7,7 @@
 use stunt_core::flm::TIMELINE_HZ;
 use stunt_core::scene::FilmScene;
 use stunt_player::camera::{CameraChoice, PlayerCamera, hero_position};
+use stunt_player::events::{FilmEvent, next_cut, previous_cut, scene_events, stepped};
 use stunt_render::Renderer;
 use stunt_scene::clock::{FilmClock, TickRange};
 use wasm_bindgen::prelude::*;
@@ -37,6 +38,8 @@ pub struct Player {
     queue: wgpu::Queue,
     renderer: Option<Renderer>,
     scene: Option<FilmScene>,
+    /// The loaded film's seek-bar events, sorted by tick.
+    events: Vec<FilmEvent>,
     film: Option<(Vec<u8>, Vec<u8>)>,
     /// The credits the last frame showed, and whether the page has yet to redraw them.
     credits: Option<CreditLines>,
@@ -83,6 +86,7 @@ impl Player {
             queue,
             renderer: None,
             scene: None,
+            events: Vec::new(),
             film: None,
             credits: None,
             credits_changed: false,
@@ -241,6 +245,35 @@ impl Player {
         self.clock.seek(tick);
     }
 
+    /// The loaded film's event ticks, sorted, parallel to [`Self::event_kinds`].
+    #[must_use]
+    pub fn event_ticks(&self) -> Vec<u32> {
+        self.events.iter().map(|event| event.tick).collect()
+    }
+
+    /// The loaded film's event kinds, parallel to [`Self::event_ticks`]: 0 a camera cut,
+    /// 1 an explosion, 2 a title.
+    #[must_use]
+    pub fn event_kinds(&self) -> Vec<u8> {
+        self.events.iter().map(|event| event.kind.code()).collect()
+    }
+
+    /// Moves the clock `ticks` whole ticks, stopping at the film's start and end.
+    pub fn step(&mut self, ticks: i32) {
+        self.clock
+            .seek(stepped(self.clock.tick(), ticks, self.total_ticks()));
+    }
+
+    /// Jumps to the previous camera cut; false when there is none before the clock.
+    pub fn previous_cut(&mut self) -> bool {
+        self.jump(previous_cut(&self.events, self.clock.tick()))
+    }
+
+    /// Jumps to the next camera cut; false when there is none after the clock.
+    pub fn next_cut(&mut self) -> bool {
+        self.jump(next_cut(&self.events, self.clock.tick()))
+    }
+
     /// The current film-clock tick.
     #[must_use]
     pub fn tick(&self) -> f32 {
@@ -263,6 +296,16 @@ impl Player {
 }
 
 impl Player {
+    /// Seeks to `tick` when there is one, and says whether there was.
+    fn jump(&mut self, tick: Option<u32>) -> bool {
+        let Some(tick) = tick else {
+            return false;
+        };
+        #[expect(clippy::cast_precision_loss, reason = "a film tick")]
+        self.clock.seek(tick as f32);
+        true
+    }
+
     /// Plays `film` in `look` from its start. On failure the previous film keeps playing and
     /// stays in `self.film`; with no previous film, `self.film` keeps the one that failed.
     fn load(&mut self, film: (Vec<u8>, Vec<u8>), look: PlayerLook) -> Result<(), JsValue> {
@@ -279,6 +322,7 @@ impl Player {
             Ok(renderer) => {
                 let total = scene.timeline().total_ticks() as usize;
                 self.clock = FilmClock::new(TickRange::new(None, total));
+                self.events = scene_events(&scene);
                 self.scene = Some(scene);
                 self.renderer = Some(renderer);
                 self.film = Some(film);

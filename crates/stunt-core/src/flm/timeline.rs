@@ -88,7 +88,7 @@ impl FilmTimeline {
 
     /// Attach the film's credits changes, in film order.
     #[must_use]
-    pub(crate) fn with_credits(mut self, credits: Vec<CreditsChange>) -> Self {
+    pub fn with_credits(mut self, credits: Vec<CreditsChange>) -> Self {
         self.credits = credits;
         self
     }
@@ -152,6 +152,12 @@ impl FilmTimeline {
             .partition_point(|change| change.tick as f32 <= tick);
         let last = shown.checked_sub(1)?;
         self.credits.get(last)?.lines.as_ref()
+    }
+
+    /// Every credits change (`0x99` sets, `0x98` clears) in film order.
+    #[must_use]
+    pub fn credits_changes(&self) -> &[CreditsChange] {
+        &self.credits
     }
 
     /// Total authored length in seconds.
