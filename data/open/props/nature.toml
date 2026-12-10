@@ -194,138 +194,138 @@ solid = true
 [[prop]]
 id = 0x075C
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:dark"
 
 [[prop]]
 id = 0x075D
 min = [-1.8, -0.5, -5.5]
 max = [5.5, 9.2, 1.8]
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:dark"
 
 [[prop]]
 id = 0x075E
 min = [-6.0, 1.8, -5.2]
 max = [5.0, 8.2, 6.0]
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:middark"
 
 [[prop]]
 id = 0x075F
 min = [-6.5, -1.5, -6.5]
 max = [3.5, 6.5, 5.8]
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:middark"
 
 [[prop]]
 id = 0x0760
 min = [-5.8, -0.5, -5.8]
 max = [5.5, 9.2, 4.5]
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:mid"
 
 [[prop]]
 id = 0x0761
 min = [-2.8, -0.8, -2.8]
 max = [5.5, 6.2, 6.2]
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:light"
 
 [[prop]]
 id = 0x0762
 min = [-6.8, 0.0, -4.0]
 max = [4.0, 8.0, 6.8]
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:dark"
 
 [[prop]]
 id = 0x0763
 min = [-4.8, 0.2, -5.2]
 max = [5.2, 8.0, 2.4]
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:middark"
 
 [[prop]]
 id = 0x0764
 min = [-6.5, 0.5, -5.8]
 max = [5.5, 7.5, 6.0]
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:middark"
 
 [[prop]]
 id = 0x0765
 min = [-3.8, 0.2, -3.8]
 max = [6.0, 7.8, 6.0]
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:mid"
 
 [[prop]]
 id = 0x0766
 min = [-6.0, 0.8, -7.2]
 max = [4.2, 8.0, 2.0]
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:mid"
 
 [[prop]]
 id = 0x0767
 min = [-5.2, 0.8, -5.2]
 max = [4.2, 6.5, 5.8]
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:mid"
 
 [[prop]]
 id = 0x0768
 min = [-5.0, -0.8, -2.8]
 max = [2.8, 10.8, 5.0]
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:light"
 
 [[prop]]
 id = 0x0769
 min = [-6.5, 1.0, -5.5]
 max = [5.8, 7.8, 6.0]
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:light"
 
 [[prop]]
 id = 0x076A
 min = [-3.8, 1.2, -4.8]
 max = [4.0, 6.8, 2.0]
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:middark"
 
 [[prop]]
 id = 0x076B
 min = [-5.2, 1.0, -4.5]
 max = [6.5, 8.0, 4.5]
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:middark"
 
 [[prop]]
 id = 0x076C
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:mid"
 
 [[prop]]
 id = 0x076D
 min = [-5.0, 1.2, -5.8]
 max = [5.8, 6.8, 5.0]
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:mid"
 
 [[prop]]
 id = 0x076E
 min = [-4.5, 0.5, -4.5]
 max = [5.8, 6.2, 4.2]
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:mid"
 
 [[prop]]
 id = 0x076F
 min = [-3.2, 0.8, -5.2]
 max = [5.2, 7.2, 3.2]
 solid = true
-generator = "bush:clump"
+generator = "tree:lowpoly:clump:middark"
 
 [[prop]]
 id = 0x0771
