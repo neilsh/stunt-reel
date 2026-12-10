@@ -293,7 +293,7 @@ const TABLE: &[(&str, &[Part])] = &[
             slab!(0.1, 0.3, 0.9, 0.55, 0.72, 0.82, HANGAR_OLIVE),
             slab!(0.1, 0.55, 0.9, 0.8, 0.62, 0.72, HANGAR_OLIVE),
             slab!(0.1, 0.8, 0.9, 0.9, 0.52, 0.62, HANGAR_OLIVE),
-            slab!(0.0, 0.9, 1.0, 1.0, 0.0, 0.5, WALL_TAN),
+            slab!(0.3, 0.9, 0.7, 1.0, 0.0, 0.5, HANGAR_OLIVE),
         ],
     ),
     (
@@ -311,7 +311,6 @@ const TABLE: &[(&str, &[Part])] = &[
         "prop:lean-to",
         &[
             slab!(0.0, 0.0, 1.0, 1.0, 0.0, 0.03, WALL_TAN),
-            slab!(0.0, 0.0, 1.0, 0.04, 0.03, 0.9, HANGAR_OLIVE),
             slab!(0.0, 0.0, 0.06, 0.06, 0.03, 1.0, LEAN_POST),
             slab!(0.94, 0.0, 1.0, 0.06, 0.03, 1.0, LEAN_POST),
             slab!(0.0, 0.0, 1.0, 0.2, 0.97, 1.0, WALL_TAN),

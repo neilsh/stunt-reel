@@ -20,7 +20,7 @@ generator = "prop:callbox"
 [[prop]]
 id = 0x3F14
 solid = true
-generator = "prop:coffin:z"
+generator = "prop:coffin:z:t"
 
 [[prop]]
 id = 0x3F19
