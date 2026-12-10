@@ -414,6 +414,7 @@ impl CliConfig {
             look: self.look,
             effects: self.effects,
             labels: self.labels,
+            stream_buffer_cap: None,
         }
     }
 

@@ -1857,3 +1857,46 @@ fn unbaked_props_draw_as_their_baked_world() {
         }
     });
 }
+
+/// A world stream cut into several buffers draws the page it draws from one, in every look:
+/// seven ground strips, one reaching behind the eye so the cut includes its crossings, under a
+/// buffer cap that cuts it into two buffers (three in Mode 13h, which cuts the near strip at
+/// the eye).
+#[test]
+fn a_stream_cut_into_several_buffers_draws_the_same_page() {
+    common::gpu_test(|| {
+        let strip = |near: f32, far: f32, index: u8| -> (Vec<SodVertex>, Vec<u32>) {
+            let corners = [[-30.0, far], [30.0, far], [30.0, near], [-30.0, near]]
+                .map(|[x, z]| ground_vertex(x, z, index, UNSHADED, SCENERY_TERRAIN));
+            (corners.to_vec(), vec![0, 1, 2, 0, 2, 3])
+        };
+        let mut parts: Vec<_> = (0u8..6)
+            .map(|k| {
+                let near = -20.0 - 25.0 * f32::from(k);
+                strip(near, near - 20.0, FIRST + 10 * k)
+            })
+            .collect();
+        parts.push(strip(20.0, -15.0, SECOND));
+        let scene = ground_world(parts);
+        for look in [Look::Mode13h, Look::Modern, Look::Diagnostic] {
+            let page = |cap: Option<u64>| {
+                let options = RenderOptions {
+                    look,
+                    stream_buffer_cap: cap,
+                    ..RenderOptions::default()
+                };
+                let mut test =
+                    common::gpu_or_skip_offscreen(&scene, Offscreen::default(), options)?;
+                Some(test.draw(&scene.frame(0.0)))
+            };
+            let (Some(whole), Some(cut)) = (page(None), page(Some(1_200))) else {
+                return;
+            };
+            assert!(
+                whole.layers().iter().filter(|&&l| l != LAYER_NONE).count() > 1_000,
+                "{look:?}: the strips draw"
+            );
+            assert!(whole == cut, "{look:?}: the cut stream draws another page");
+        }
+    });
+}

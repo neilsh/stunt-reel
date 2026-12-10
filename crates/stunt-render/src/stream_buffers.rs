@@ -284,6 +284,8 @@ pub(crate) struct StreamBuffers {
     bytes: StreamBytes,
     /// Whether a slice past the device's buffer limit has been reported.
     warned: bool,
+    /// A limit below the device's `max_buffer_size`, if any.
+    pub cap: Option<u64>,
 }
 
 impl StreamBuffers {
@@ -302,13 +304,16 @@ impl StreamBuffers {
         queue: &wgpu::Queue,
         stream: &WorldStream,
     ) {
-        let limit = device.limits().max_buffer_size;
+        let limit = self.cap.map_or(device.limits().max_buffer_size, |cap| {
+            cap.min(device.limits().max_buffer_size)
+        });
         let whole = ChunkSpan {
             vertices: 0..arena_index(stream.vertices.len()),
             indices: 0..arena_index(stream.indices.len()),
             edges: 0..arena_index(stream.edges.len()),
         };
-        let spans = if whole.layout().len <= limit {
+        let fits = whole.layout().len <= limit;
+        let spans = if fits {
             vec![whole]
         } else {
             let (spans, left_out) = chunk_spans(&stream.ends, limit);
@@ -324,8 +329,7 @@ impl StreamBuffers {
         // A chunk a cut frame needed and this one does not is dropped, its buffer with it.
         self.chunks.resize_with(spans.len(), StreamChunk::default);
         self.active = spans.len();
-        let whole = spans.len() == 1;
-        if !whole {
+        if !fits {
             // Past the limit the stream is gigabytes: no copy of it stays on the CPU.
             self.staging = Vec::new();
         }
@@ -354,7 +358,7 @@ impl StreamBuffers {
             let Some(buffer) = &chunk.buffer else {
                 continue;
             };
-            if whole {
+            if fits {
                 self.staging.clear();
                 pack(stream, &chunk.span, |bytes| {
                     self.staging.extend_from_slice(bytes);

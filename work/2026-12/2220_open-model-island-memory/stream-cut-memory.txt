@@ -72,3 +72,6 @@ DBG after restage 7577 MiB, v 35929956 cap 54525952 i 36011598 cap 44040192 e 71
 DBG after write 13035 MiB
 ## scratch print of streamed vertices per frame, SZ3 --scenery-detail 1, ticks 100,4000,8000: 152672, 224355, 701581
 ## the --scenery-detail 1 sweeps: diff -rq of the change's stills against 3eb4035's printed nothing for SZ3 and SZ2
+## final build (after review: empty-layout skip, inactive chunks dropped, cut decided by the whole stream's size), --scenery-detail 32 sweeps re-run
+SZ3 exit 137 stills 52
+SZ2 exit 137 stills 38
