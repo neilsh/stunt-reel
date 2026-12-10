@@ -14,9 +14,9 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x02CC,actors,kenney/City Kit - Commercial/Models/GLB format/low-detail-building-m.glb,0,city block of low grey box buildings,grid of city buildings,ok,opus,opus-regrade,
 0x02CE,actors,generator:hangar:open:grey,0,city block with one tall dark tower,single pitched-roof hangar,wrong-kind,opus,opus-adjudicated,2347
 0x02D0,actors,kenney/City Kit - Commercial/Models/GLB format/low-detail-building-a.glb,0,city block of grey buildings with green lot,grid of city buildings,ok,opus,opus-regrade,
-0x02D2,actors,kenney/City Kit - Commercial/Models/GLB format/low-detail-building-c.glb,0,city block with tall tower and low buildings,grid of city buildings,ok,opus,opus-regrade,
+0x02D2,actors,kenney/City Kit - Commercial/Models/GLB format/low-detail-building-c.glb,0,city block with tall tower and low buildings,grid of city buildings,ok,opus,opus-spot+regrade,
 0x02D4,actors,kenney/City Kit - Commercial/Models/GLB format/low-detail-building-e.glb,0,grey tall block with low wing,cluster of city buildings,wrong-look,opus,opus-adjudicated,2314
-0x02D7,actors,kenney/City Kit - Commercial/Models/GLB format/low-detail-building-h.glb,0,flat city block of grey and brown roofs,flat grid of city buildings,ok,opus,opus-regrade,
+0x02D7,actors,kenney/City Kit - Commercial/Models/GLB format/low-detail-building-h.glb,0,flat city block of grey and brown roofs,flat grid of city buildings,ok,opus,opus-spot+regrade,
 0x02D9,actors,kenney/City Kit - Commercial/Models/GLB format/low-detail-building-j.glb,0,flat city block of grey roofs,flat grid of city buildings,ok,opus,opus-regrade,
 0x02DB,actors,kenney/City Kit - Commercial/Models/GLB format/low-detail-building-l.glb,0,flat city block of grey roofs around courtyard,flat grid of city buildings,ok,opus,opus-regrade,
 0x02DD,actors,kenney/City Kit - Commercial/Models/GLB format/low-detail-building-n.glb,0,flat city block of mixed grey roofs,flat grid of city buildings,ok,opus,opus-regrade,
@@ -31,7 +31,7 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x046A,actors,generator:lot:house:2,0,long olive hexagonal prism between two green strips,lawn with two houses,wrong-kind,opus,opus-spot,2342
 0x046C,actors,generator:lot:house,0,green-framed square plot with low olive diamond mound,lawn with red-roofed house,wrong-kind,opus,opus-spot,2342
 0x05C9,actors,generator:hedge,0,dark green hedge wall,green hedge,ok,opus,opus-regrade,
-0x0669,actors,generator:town_block:sparse:0,0,scattered small houses and trees town block,houses and trees block,ok,opus,opus-regrade,
+0x0669,actors,generator:town_block:sparse:0,0,scattered small houses and trees town block,houses and trees block,ok,opus,opus-spot+regrade,
 0x066A,actors,generator:town_block:sparse:1,0,town block with road strip houses trees,houses trees along road,ok,opus,opus-regrade,
 0x066B,actors,generator:town_block:sparse:2:z,0,scattered L-shaped houses and trees,houses and trees block,ok,opus,opus-regrade,
 0x066C,actors,generator:town_block:sparse:3,0,dense small buildings few trees town block,buildings and trees block,ok,opus,opus-regrade,
@@ -48,7 +48,7 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x0684,actors,generator:lot:small:corner:tl:t,0,low pale green slab in lot corner,brown box in corner,wrong-look,opus,opus-regrade,2342
 0x0686,actors,generator:lot:house,0,grass lot with brown L-shaped patch and low block,red-roof house on grass lot,wrong-look,opus,,2342
 0x0688,actors,kenney/City Kit - Suburban/Models/GLB format/building-type-n.glb,0,lawn with low wedge-profile building at edge,gabled house mid-lawn,wrong-look,opus,opus-regrade,2318
-0x068A,actors,kenney/City Kit - Suburban/Models/GLB format/building-type-p.glb,0,grass lot with low house in corner,suburban house on grass lot,ok,opus,opus-regrade,
+0x068A,actors,kenney/City Kit - Suburban/Models/GLB format/building-type-p.glb,0,grass lot with low house in corner,suburban house on grass lot,ok,opus,opus-spot+regrade,
 0x068D,actors,kenney/City Kit - Suburban/Models/GLB format/building-type-s.glb,0,single dark grey-green square low block,grid of nine suburban houses,wrong-look,opus,,2318
 0x0692,actors,generator:hangar:curved:olive,0,olive box building with mauve roof,olive curved-roof hangar,wrong-look,opus,,2347
 0x0696,actors,kenney/City Kit - Suburban/Models/GLB format/building-type-g.glb,0,"dark wedge slab and low pale box, no grass",suburban houses on outlined lot,wrong-look,opus,,2318
@@ -73,7 +73,7 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x079B,actors,generator:hedge,0,thin straight green hedge line,thin green hedge line,ok,opus,opus-regrade,
 0x3A26,actors,generator:camera_rig,47,tan movie camera body with lens and reels,grey camera on tripod table,wrong-look,opus,,2361
 0x3A27,actors,generator:camera_rig,14,tan movie camera body with lens and reels,grey camera on tripod table,wrong-look,opus,,2361
-0x3A4C,actors,generator:sphere,13,large white sphere,grey faceted sphere,ok,opus,opus-regrade,
+0x3A4C,actors,generator:sphere,13,large white sphere,grey faceted sphere,ok,opus,opus-spot+regrade,
 0x3A4D,actors,generator:sphere,2,white ellipsoid ball,grey faceted sphere,ok,opus,opus-regrade,
 0x3A4E,actors,generator:sphere,2,white ellipsoid ball,grey faceted sphere,ok,opus,opus-regrade,
 0x3A4F,actors,generator:sphere,9,large white sphere,grey faceted sphere,ok,opus,opus-regrade,
@@ -87,14 +87,14 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x3A57,actors,generator:sphere,2,white ellipsoid ball,grey faceted sphere,ok,opus,opus-regrade,
 0x3A58,actors,generator:sphere,2,white ellipsoid ball,grey faceted sphere,ok,opus,opus-regrade,
 0x3A59,actors,generator:sphere,1,white ellipsoid ball or puff,grey faceted sphere,ok,opus,opus-regrade,
-0x3A5A,actors,generator:sphere,1,white ellipsoid ball or puff,grey faceted sphere,ok,opus,opus-regrade,
+0x3A5A,actors,generator:sphere,1,white ellipsoid ball or puff,grey faceted sphere,ok,opus,opus-spot+regrade,
 0x3A5B,actors,generator:sphere,2,white ellipsoid ball,grey faceted sphere,ok,opus,opus-regrade,
 0x3A5C,actors,generator:sphere,1,white ellipsoid ball or puff,grey faceted sphere,ok,opus,opus-regrade,
 0x3A5D,actors,generator:sphere,0,large white sphere,grey faceted sphere,ok,opus,opus-regrade,
 0x3A5E,actors,generator:sphere,3,white sphere or ovoid,grey faceted sphere,ok,opus,opus-regrade,
-0x3A5F,actors,generator:sphere,0,large white sphere,grey faceted sphere,ok,opus,opus-regrade,
+0x3A5F,actors,generator:sphere,0,large white sphere,grey faceted sphere,ok,opus,opus-spot+regrade,
 0x3A60,actors,generator:sphere,2,white ellipsoid ball,grey faceted sphere,ok,opus,opus-regrade,
-0x3A61,actors,generator:sphere,0,large white sphere,grey faceted sphere,ok,opus,opus-regrade,
+0x3A61,actors,generator:sphere,0,large white sphere,grey faceted sphere,ok,opus,opus-spot+regrade,
 0x3A62,actors,generator:sphere,1,white ellipsoid ball or puff,grey faceted sphere,ok,opus,opus-regrade,
 0x3A63,actors,generator:sphere,0,large white sphere,grey faceted sphere,ok,opus,opus-regrade,
 0x3A64,actors,generator:sphere,0,large white sphere,grey faceted sphere,ok,opus,opus-regrade,
@@ -148,7 +148,7 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x4003,actors,generator:landmark:alcatraz,6,elongated rocky island with prison buildings,square island with buildings,wrong-look,opus,,2334
 0x4004,actors,generator:landmark:arch,8,pink stone arch with green-topped roof,near-invisible pale arch,wrong-look,opus,,2334
 0x4009,actors,generator:landmark:drum,4,brown octagonal bandstand with dark band,grey-pink tapered octagonal drum,wrong-look,opus,,2335
-0x400B,actors,generator:landmark:tower:clock,4,clock tower with spire,tan tower with spire,ok,opus,opus-regrade,
+0x400B,actors,generator:landmark:tower:clock,4,clock tower with spire,tan tower with spire,ok,opus,opus-spot+regrade,
 0x400E,actors,generator:landmark:pagoda,2,pale green-roofed temple with red sign,green tiered pagoda,ok,opus,opus-regrade,
 0x4017,actors,generator:church,6,grey cathedral with twin spires and green roof,white church red roof one spire,wrong-look,opus,,2351
 0x4019,actors,generator:landmark:skyscraper,6,tall grey skyscraper with spire,grey skyscraper with spire,ok,opus,opus-regrade,
@@ -190,7 +190,7 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x407C,actors,kenney/Nature Kit/Models/GLTF format/stone_tallI.glb,2,grey-green tall standing stone slab,faint white tall stone,wrong-look,opus,,2327
 0x407D,actors,generator:landmark:stones,1,grey-green stone row with lintels,three separate dark slabs,wrong-look,opus,,2334
 0x4080,actors,generator:landmark:shells,1,opera house pointed sail shells,white boxy wedges,wrong-look,opus,,2335
-0x4081,actors,generator:landmark:hall:dome,2,white domed mausoleum with four minarets,domed hall with minarets,ok,opus,opus-regrade,
+0x4081,actors,generator:landmark:hall:dome,2,white domed mausoleum with four minarets,domed hall with minarets,ok,opus,opus-spot+regrade,
 0x4089,actors,generator:landmark:skyscraper:spire,5,grey lattice tower like Eiffel tower,white obelisk spire,wrong-look,opus,opus-adjudicated,2335
 0x408A,actors,generator:landmark:skyscraper:twin,13,twin skyscraper towers with antenna,twin dark towers,ok,opus,opus-regrade,
 0x408B,actors,generator:landmark:temple,7,tan adobe mission complex with arches and tower,tan stepped pyramid temple,wrong-look,opus,,2334
@@ -345,7 +345,7 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x072C,actors-building,kenney/City Kit - Commercial/Models/GLB format/building-m.glb,0,tall blue-grey tower block with annex,cluster of buildings with towers,wrong-look,opus,opus-adjudicated,2315
 0x0751,actors-building,kenney/City Kit - Suburban/Models/GLB format/building-type-n.glb,0,plain low brown flat-roofed block,cluster of green-roofed suburban houses,wrong-kind,opus,opus-spot,2319
 0x07B8,actors-building,kenney/City Kit - Commercial/Models/GLB format/building-g.glb,0,plain mauve-grey cube building,white-blue three-storey building,wrong-look,opus,,2315
-0x07C8,actors-building,generator:building:slab:a:z,0,mauve parallelogram slab building,dark parallelogram slab building,ok,opus,opus-regrade,
+0x07C8,actors-building,generator:building:slab:a:z,0,mauve parallelogram slab building,dark parallelogram slab building,ok,opus,opus-spot+regrade,
 0x07CA,actors-building,generator:building:slab:b:z,0,mauve parallelogram slab building,dark parallelogram slab building,ok,opus,opus-regrade,
 0x07D5,actors-building,generator:building:slab:c:z,0,mauve parallelogram slab building,dark parallelogram slab building,ok,opus,opus-regrade,
 0x07D8,actors-building,generator:building:gable:board:t,0,grey triangular gable end wall,dark triangular gable,ok,opus,opus-regrade,
@@ -357,7 +357,7 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x07EE,actors-building,generator:building:flat:grey,0,low irregular grey slab fragments,single low flat slab,wrong-look,opus,,2323
 0x3F45,actors-building,generator:building:tower:grey,3,grey cross gravestone on stepped base,grey pillar on plinth,wrong-look,opus,,2324
 0x3F46,actors-building,generator:building:tower:grey,2,grey cross gravestone on stepped base,grey pillar on plinth,wrong-look,opus,,2324
-0x3F47,actors-building,generator:building:tower:grey,1,black peaked headstone on stepped base,grey slab on base,wrong-look,opus,opus-regrade,2324
+0x3F47,actors-building,generator:building:tower:grey,1,black peaked headstone on stepped base,grey slab on base,wrong-look,opus,opus-spot+regrade,2324
 0x3F48,actors-building,generator:building:tower:grey,1,grey gabled headstone on stepped base,grey pillar on plinth,ok,opus,opus-regrade,
 0x3F49,actors-building,generator:building:tower:grey,1,grey gabled headstone on stepped base,grey pillar on plinth,ok,opus,opus-regrade,
 0x3F4A,actors-building,generator:building:flat:brick,4,red striped drum with emblem,brown brick block building,wrong-kind,opus,opus-spot,2323
@@ -413,7 +413,7 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x0734,actors-flag,generator:flag:bands-h:red-white-black,0,red-white-dark horizontal band flag,red-white-black band flag,ok,opus,,
 0x0735,actors-flag,generator:flag:bands-h:red-white-black,0,red-white-dark horizontal band flag,red-white-black band flag,ok,opus,,
 0x0201,actors-flat,generator:flat:fill:olive,0,olive flat strip,olive flat strip,ok,opus,opus-regrade,
-0x020B,actors-flat,generator:flat:road,0,thin grey road strip,thin grey road strip,ok,opus,opus-regrade,
+0x020B,actors-flat,generator:flat:road,0,thin grey road strip,thin grey road strip,ok,opus,opus-spot+regrade,
 0x0217,actors-flat,generator:flat:fill:olive,0,narrow olive ground strip,olive strip,ok,opus,opus-regrade,
 0x023B,actors-flat,generator:flat:road,0,grey road strip with centre line,grey road with dashed line,ok,opus,opus-regrade,
 0x028C,actors-flat,generator:flat:fill:sand,0,green land meeting blue water coastline tile,plain sand tile,wrong-look,opus,,2299
@@ -438,7 +438,7 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x0313,actors-flat,generator:flat:triangle:olive,0,flat dark green thin triangle,flat olive thin triangle,ok,opus,opus-regrade,
 0x031D,actors-flat,generator:flat:fill:grey,0,grey pad with two light stripe markings,plain grey square,wrong-look,opus,,2299
 0x0321,actors-flat,generator:flat:footprint:l:t,0,flat grey L-shaped pad,flat grey L shape,ok,opus,opus-regrade,
-0x0322,actors-flat,generator:flat:footprint:l:wide:t,0,flat grey wide L-shaped pad,flat grey wide L,ok,opus,opus-regrade,
+0x0322,actors-flat,generator:flat:footprint:l:wide:t,0,flat grey wide L-shaped pad,flat grey wide L,ok,opus,opus-spot+regrade,
 0x0323,actors-flat,generator:flat:fill:field,0,flat plain grey square pad,flat green field,wrong-look,opus,,2300
 0x0375,actors-flat,generator:flat:fields,0,patchwork of green tan brown fields,four-patch field quilt,ok,opus,opus-regrade,
 0x03E9,actors-flat,generator:flat:coast,0,irregular jagged bay of water in green land,straight coast strip with beach,wrong-look,opus,opus-regrade,2305
@@ -457,13 +457,13 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x04B8,actors-flat,generator:flat:runways,0,road strips along one edge with small building,three full-length road strips,wrong-look,opus,,2302
 0x04BB,actors-flat,generator:flat:runways,0,parallel grey road strips with faint markings,parallel grey dashed strips,ok,opus,opus-regrade,
 0x04BC,actors-flat,generator:flat:runways,0,parallel grey road strips,parallel grey dashed strips,ok,opus,opus-regrade,
-0x04BF,actors-flat,generator:flat:runways,0,parallel grey road strips,parallel grey dashed strips,ok,opus,opus-regrade,
+0x04BF,actors-flat,generator:flat:runways,0,parallel grey road strips,parallel grey dashed strips,ok,opus,opus-spot+regrade,
 0x04C0,actors-flat,generator:flat:runways,0,road strips with diagonal crossover and two octagonal pads,parallel grey dashed strips,wrong-look,opus,,2302
 0x04C4,actors-flat,generator:flat:runways,0,"square plaza with grass patches, blue X centre",parallel grey dashed strips,wrong-look,opus,,2302
 0x04C6,actors-flat,generator:flat:runways,0,road strips with X crossover marking,parallel grey dashed strips,wrong-look,opus,,2302
 0x04C7,actors-flat,generator:flat:runways,0,grey road strips joined in E shape,separate parallel dashed strips,wrong-look,opus,,2302
 0x04C8,actors-flat,generator:flat:runways,0,two small grey road strip pieces,two small grey dashed pieces,ok,opus,opus-regrade,
-0x04C9,actors-flat,generator:flat:runways,0,three parallel grey road strips,parallel grey dashed strips,ok,opus,opus-regrade,
+0x04C9,actors-flat,generator:flat:runways,0,three parallel grey road strips,parallel grey dashed strips,ok,opus,opus-spot+regrade,
 0x04CA,actors-flat,generator:flat:runways,0,"grey road pieces with stripes, diamonds, loop",three runway strip segments,wrong-look,opus,,2302
 0x04CB,actors-flat,generator:flat:runways,0,grey striped strips and small U loop,three runway strip segments,wrong-look,opus,,2302
 0x04CC,actors-flat,generator:flat:runways,0,"grey pad with triangle bracing, octagon markings",three parallel runway strips,wrong-look,opus,,2302
@@ -489,13 +489,13 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x04F6,actors-flat,generator:flat:fill:field,0,flat olive-green field square,flat dark green square,ok,opus,opus-regrade,
 0x04FA,actors-flat,generator:flat:fill:dark,0,olive triangular ridge prism (tent-like wedge),flat dark green strip,wrong-kind,opus,opus-spot,2300
 0x0514,actors-flat,generator:flat:fill:grey,0,low grey slab block,flat grey rectangle,wrong-look,opus,,2300
-0x0519,actors-flat,generator:flat:highway,0,strongly tapering highway wedge with median,straight highway with median,wrong-look,opus,opus-regrade,2306
+0x0519,actors-flat,generator:flat:highway,0,strongly tapering highway wedge with median,straight highway with median,wrong-look,opus,opus-spot+regrade,2306
 0x051A,actors-flat,generator:flat:highway,0,divided highway with olive median and dashes,divided highway with green median,ok,opus,opus-regrade,
 0x051C,actors-flat,generator:flat:highway,0,divided highway with olive median and dashes,divided highway with green median,ok,opus,opus-regrade,
 0x051E,actors-flat,generator:flat:highway,0,tapering divided highway with olive median,divided highway with green median,ok,opus,opus-regrade,
 0x051F,actors-flat,generator:flat:highway,0,highway where median narrows to point,straight highway with full median,wrong-look,opus,opus-regrade,2306
 0x0521,actors-flat,generator:flat:highway,0,tapered highway with thin wedge median,straight highway with full median,wrong-look,opus,opus-regrade,2306
-0x0523,actors-flat,generator:flat:highway,0,tapering highway strip with olive median,straight highway with green median,wrong-look,opus,opus-regrade,2306
+0x0523,actors-flat,generator:flat:highway,0,tapering highway strip with olive median,straight highway with green median,wrong-look,opus,opus-spot+regrade,2306
 0x0524,actors-flat,generator:flat:highway,0,highway wedge tapering almost to a point,rectangular highway with green median,wrong-look,opus,,2306
 0x0525,actors-flat,generator:flat:road,0,road narrowing to fading dashed lines,straight dashed road strip,wrong-look,opus,opus-regrade,2303
 0x0526,actors-flat,generator:flat:highway,0,highway splitting into two narrow forks,rectangular highway with green median,wrong-look,opus,,2306
@@ -533,10 +533,10 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x0567,actors-flat,generator:flat:fill:grey,0,flat grey parallelogram road piece,grey rectangle,wrong-look,opus,,2301
 0x0568,actors-flat,generator:flat:road:diag2,0,diagonal grey road parallelogram strip,diagonal grey road strip,ok,opus,opus-regrade,
 0x0569,actors-flat,generator:flat:road:diag2,0,narrow diagonal grey road strip,diagonal grey road strip,ok,opus,opus-regrade,
-0x056A,actors-flat,generator:flat:road:diag2,0,very thin diagonal grey road line,wide diagonal grey road strip,ok,opus,opus-regrade,
+0x056A,actors-flat,generator:flat:road:diag2,0,very thin diagonal grey road line,wide diagonal grey road strip,ok,opus,opus-spot+regrade,
 0x056D,actors-flat,generator:flat:road,0,plain grey road square,grey road with dashed line,ok,opus,opus-regrade,
 0x056E,actors-flat,generator:flat:road,0,grey road strip with thin edge line,grey road with dashed line,ok,opus,opus-regrade,
-0x056F,actors-flat,generator:flat:road,0,narrow grey road strip,narrow grey road strip,ok,opus,opus-regrade,
+0x056F,actors-flat,generator:flat:road,0,narrow grey road strip,narrow grey road strip,ok,opus,opus-spot+regrade,
 0x0570,actors-flat,generator:flat:road,0,very narrow grey road strip,very narrow grey strip,ok,opus,opus-regrade,
 0x0579,actors-flat,generator:flat:fill:grey,0,low grey slab,flat grey square,ok,opus,opus-regrade,
 0x057D,actors-flat,generator:flat:fill:field,0,green field with diagonal edge and grey corner,plain green rectangle,wrong-look,opus,,2301
@@ -1075,7 +1075,7 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x4040,buildings,kenney/City Kit - Suburban/Models/GLB format/building-type-k.glb,8,pale house with tan gabled roofs,white house with green roof,wrong-look,opus,,2317
 0x4041,buildings,kenney/City Kit - Commercial/Models/GLB format/building-c.glb,1,brown brick hall with stepped gable front,white multi-storey building,wrong-look,opus,,2313
 0x4042,buildings,generator:building:gable:tan,1,octagonal olive hut with conical roof,tan house with red gable roof,wrong-look,opus,,2325
-0x4044,buildings,elbolilloduro/stilt-shed/stilt-shed.glb,1,hut on stilts with ramp and chimney,shed on stilts,ok,opus,opus-regrade,
+0x4044,buildings,elbolilloduro/stilt-shed/stilt-shed.glb,1,hut on stilts with ramp and chimney,shed on stilts,ok,opus,opus-spot+regrade,
 0x4046,buildings,generator:building:flat:grey,6,brown wooden flatbed cart on wheels,flat grey box building,wrong-kind,opus,opus-spot,2323
 0x4047,buildings,kenney/City Kit - Suburban/Models/GLB format/building-type-b.glb,4,brown two-storey house with windows and red chimney,white house with green roof,wrong-look,opus,,2317
 0x4048,buildings,generator:church,3,grey stone chapel with arched windows,white church with red roof,wrong-look,opus,,2351
@@ -1121,7 +1121,7 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x02DE,buildings-lots,kenney/City Kit - Commercial/Models/GLB format/low-detail-building-wide-a.glb,54,city block of low mixed grey brown boxes,grid of low city buildings,ok,opus,opus-regrade,
 0x02E0,buildings-lots,kenney/City Kit - Commercial/Models/GLB format/low-detail-building-a.glb,51,city block of low grey boxes with green strip,grid of low city buildings,ok,opus,opus-regrade,
 0x02E2,buildings-lots,kenney/City Kit - Commercial/Models/GLB format/low-detail-building-c.glb,56,city block of low grey and brown boxes,grid of low city buildings,ok,opus,opus-regrade,
-0x02E4,buildings-lots,kenney/City Kit - Commercial/Models/GLB format/low-detail-building-e.glb,37,low city block patchwork of grey roofs,block of low buildings,ok,opus,opus-regrade,
+0x02E4,buildings-lots,kenney/City Kit - Commercial/Models/GLB format/low-detail-building-e.glb,37,low city block patchwork of grey roofs,block of low buildings,ok,opus,opus-spot+regrade,
 0x02E6,buildings-lots,kenney/City Kit - Commercial/Models/GLB format/low-detail-building-g.glb,39,low city block of grey buildings,block of low buildings,ok,opus,opus-regrade,
 0x0387,buildings-lots,generator:lot:house,4,grey paved lot with small maroon-roof building,green lot with red-roof house,wrong-look,opus,,2342
 0x0469,buildings-lots,generator:lot:house:2,4,olive field between dark green hedge strips,green lot with three houses,wrong-kind,opus,opus-spot,2342
@@ -1153,7 +1153,7 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x06A5,buildings-lots,kenney/City Kit - Suburban/Models/GLB format/building-type-a.glb,18,grass lot with pale house tan roof,tall houses olive roofs,wrong-look,opus,,2316
 0x06A8,buildings-lots,kenney/City Kit - Suburban/Models/GLB format/building-type-d.glb,18,grass lot with white house grey-green roof,white house on grass lot,ok,opus,opus-regrade,
 0x06AA,buildings-lots,kenney/City Kit - Suburban/Models/GLB format/building-type-f.glb,18,grass lot with white houses brown roofs,houses olive roofs on grass,wrong-look,opus,,2316
-0x06AC,buildings-lots,kenney/City Kit - Suburban/Models/GLB format/building-type-h.glb,15,white house with black roof on lawn,white house olive roof on lawn,wrong-look,opus,opus-regrade,2316
+0x06AC,buildings-lots,kenney/City Kit - Suburban/Models/GLB format/building-type-h.glb,15,white house with black roof on lawn,white house olive roof on lawn,wrong-look,opus,opus-spot+regrade,2316
 0x06AE,buildings-lots,kenney/City Kit - Suburban/Models/GLB format/building-type-j.glb,28,grass lot with rust-red barn-like house,grass lot with white houses,wrong-look,opus,,2316
 0x06B0,buildings-lots,kenney/City Kit - Suburban/Models/GLB format/building-type-l.glb,15,single long low building with brown roof on lawn,row of houses on lawn,wrong-look,opus,opus-regrade,2316
 0x06B2,buildings-lots,kenney/City Kit - Suburban/Models/GLB format/building-type-n.glb,15,one small house with tan driveway on lawn,three houses on lawn,wrong-look,opus,opus-regrade,2316
@@ -1244,7 +1244,7 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x04D5,ground-roads,generator:flat:fill:grey,8,grey square slab with blue edge,grey square tile,ok,opus,opus-regrade,
 0x04DA,ground-roads,generator:flat:runways,13,parallel runways joined by a side taxiway,three separate parallel strips,wrong-look,opus,opus-regrade,2302
 0x04DB,ground-roads,generator:flat:runways,7,grey comb-shaped joined taxiway paving,three separate dashed strips,wrong-look,opus,,2302
-0x04DC,ground-roads,generator:flat:runways,34,parallel grey runway and taxiway strips,parallel grey runway strips,ok,opus,opus-regrade,
+0x04DC,ground-roads,generator:flat:runways,34,parallel grey runway and taxiway strips,parallel grey runway strips,ok,opus,opus-spot+regrade,
 0x04DD,ground-roads,generator:flat:runways,28,parallel grey runway strips with taxiway turnoff,parallel grey runway strips,ok,opus,opus-regrade,
 0x04DE,ground-roads,generator:flat:runways,24,parallel runways joined by a diagonal taxiway,three separate parallel strips,wrong-look,opus,opus-regrade,2302
 0x04DF,ground-roads,generator:flat:runways,13,parallel runways joined by X crossover and side link,three separate parallel strips,wrong-look,opus,opus-regrade,2302
@@ -1273,7 +1273,7 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x0550,ground-roads,generator:flat:fill:grey,3,two curving marked roads side by side,plain grey square,wrong-look,opus,,2299
 0x0555,ground-roads,generator:flat:fill:grey,4,two bending marked roads,plain grey square,wrong-look,opus,,2299
 0x055A,ground-roads,generator:flat:road:bend,0,gentle road bend with dashed white centre line,plain grey curved band,wrong-look,opus,,2303
-0x0566,ground-roads,generator:flat:road,86,grey road with yellow edge lines and centre dashes,grey road with dashed centre,ok,opus,opus-regrade,
+0x0566,ground-roads,generator:flat:road,86,grey road with yellow edge lines and centre dashes,grey road with dashed centre,ok,opus,opus-spot+regrade,
 0x056C,ground-roads,generator:flat:fill:grey,45,diagonal parallelogram road with lane markings,plain grey rectangle,wrong-look,opus,,2298
 0x0572,ground-roads,generator:flat:road,116,grey road with yellow edges and centre dashes,grey road with dashed centre,ok,opus,opus-regrade,
 0x0589,ground-roads,generator:flat:fill:grey,19,plain grey paved rectangle,plain grey rectangle,ok,opus,opus-regrade,
@@ -1282,9 +1282,9 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x064B,ground-roads,generator:flat:road,4,plain grey strip,plain grey strip,ok,opus,opus-regrade,
 0x064C,ground-roads,generator:flat:road,3,plain grey narrow strip,narrow dashed road strip,ok,opus,opus-regrade,
 0x064F,ground-roads,generator:flat:fill:grey,10,plain grey square pad,plain grey square,ok,opus,opus-regrade,
-0x06B6,ground-roads,generator:flat:fill:grey,10,plain grey square pad,plain grey square,ok,opus,opus-regrade,
+0x06B6,ground-roads,generator:flat:fill:grey,10,plain grey square pad,plain grey square,ok,opus,opus-spot+regrade,
 0x06D1,ground-roads,generator:flat:fill:grey,47,grey strip with brown crosswise ties,plain grey strip,wrong-look,opus,,2298
-0x06D3,ground-roads,generator:flat:road,59,plain grey road strip,grey road with dashed centre,ok,opus,opus-regrade,
+0x06D3,ground-roads,generator:flat:road,59,plain grey road strip,grey road with dashed centre,ok,opus,opus-spot+regrade,
 0x06D5,ground-roads,generator:flat:road,63,very narrow grey road strip,very narrow grey strip,ok,opus,opus-regrade,
 0x06D7,ground-roads,generator:flat:road,59,narrow grey road strip,narrow grey road with dashes,ok,opus,opus-regrade,
 0x06DC,ground-roads,generator:flat:road,58,grey road with centre dashes,grey road with dashed centre,ok,opus,opus-regrade,
@@ -1853,7 +1853,7 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x4173,vehicles-air,generator:vehicle:ufo:black,3,brown flying saucer with alien pilot and fins,plain black flying saucer,wrong-look,opus,,2308
 0x4174,vehicles-air,generator:vehicle:ufo:black,4,brown alien craft with pilot and blue fins,black flying saucer,wrong-look,opus,,2308
 0x7F08,vehicles-air,generator:paraglider,17,red-white paraglider canopy with pilot,red-white striped paraglider,ok,opus,,
-0x3E02,vehicles-military,generator:vehicle:missile:grey,17,grey finned missile with red nose,grey finned missile,ok,opus,opus-regrade,
+0x3E02,vehicles-military,generator:vehicle:missile:grey,17,grey finned missile with red nose,grey finned missile,ok,opus,opus-spot+regrade,
 0x3E05,vehicles-military,generator:vehicle:field_gun:olive,3,mauve-grey field gun with shield,olive field gun,wrong-look,opus,,2309
 0x3E07,vehicles-military,generator:vehicle:bomb:olive,9,grey finned bomb,olive finned bomb,wrong-look,opus,,2307
 0x3E08,vehicles-military,generator:vehicle:bomb:grey,1,grey bomb with red nose and red fins,plain grey bomb,wrong-look,opus,opus-regrade,2307
@@ -1900,7 +1900,7 @@ id,group,generator,films,game_shape,ours,verdict,grader,checked,issue
 0x3E38,vehicles-military,generator:vehicle:launcher:olive,2,olive missile erector truck with raised rail,truck with grey cargo box,wrong-look,opus,,2307
 0x3E39,vehicles-military,generator:vehicle:launcher:olive,0,olive missile launcher truck,olive truck with grey container,ok,opus,opus-regrade,
 0x3E3A,vehicles-military,generator:vehicle:box_truck:olive,12,olive military cargo truck,olive box truck,ok,opus,opus-regrade,
-0x3E3B,vehicles-military,generator:vehicle:tank:olive,13,olive battle tank,olive tank,ok,opus,opus-regrade,
+0x3E3B,vehicles-military,generator:vehicle:tank:olive,13,olive battle tank,olive tank,ok,opus,opus-spot+regrade,
 0x3E3D,vehicles-military,generator:vehicle:missile_up:grey,2,short grey missile with red warhead and fins,plain grey rounded capsule,wrong-look,opus,opus-regrade,2308
 0x3E3F,vehicles-military,generator:vehicle:apc:olive,2,dark brown tracked APC,olive tracked APC with gun,wrong-look,opus,,2309
 0x3E40,vehicles-military,generator:vehicle:apc:olive,1,desert-tan wheeled armoured personnel carrier,olive tracked APC,wrong-look,opus,opus-regrade,2309

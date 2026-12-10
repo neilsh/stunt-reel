@@ -20,8 +20,8 @@ The `films` column is the sum of `films_scenery_solid`, `films_scenery_box_only`
 
 1. One id list per group file, ordered by films, cut into 224 sheets of 10 ids: `mise run prop-sheet -- --no-build --ids <ids> --tile 160`.
    Sheets, id lists, raw grades and the one-off scripts are in `/mnt/project-files/2272-audit/` (game-derived pictures stay out of the repository).
-2. **Calibration** on the 51 rows of 0x3F02-0x3F35 ([`calibration.csv`](calibration.csv)): the reference is #2271's 15 wrong-kind rows plus an Opus reading of the rest at `b73d115`, after PR 2293 had fixed the towels, boulders, tent and hedge; the 0x3F0C row reads either way and is left out, so the bar is 50 rows.
-   Sonnet matched 40 of 50 (80%) twice, the second time with the rubric's three-step method added, and both times missed 8 of the 15 known wrong-kind rows, grading by our generator label.
+2. **Calibration** on the 51 rows of 0x3F02-0x3F35 ([`calibration.csv`](calibration.csv)): the reference is #2271's 16 wrong-kind rows plus an Opus reading of the rest at `b73d115`, after PR 2293 had fixed the towels, boulders, tent and hedge; the 0x3F0C row reads either way and is left out, so the bar is 50 rows.
+   Sonnet matched 40 of 50 (80%) twice, the second time with the rubric's three-step method added, and both times missed 8 of the 16 known wrong-kind rows, grading by our generator label.
    Opus matched 48 of 50 (96%), graded 0x3F33 (a striped bench drawn as a fence) `unsure` and 0x3F23 `wrong-look`.
    Sonnet failed the bar, so Opus graded the bulk (decision 1 allows Opus when Sonnet fails); Haiku was not tried.
 3. **Bulk grading**: 15 Opus subagents, about 15 sheets each.
@@ -34,9 +34,9 @@ The `films` column is the sum of `films_scenery_solid`, `films_scenery_box_only`
    Their 377 remaining `ok` rows were graded again by fresh Opus subagents with the rubric's regrade notes, which name the misses the spot check found.
    89 became `wrong-look` and 1 `wrong-kind`.
    The plan had the coordinator regrade these rows itself; subagents did it to keep the coordinator's context small.
-6. A coordinator check of 30 random `wrong-look` rows not otherwise rechecked (20 viewed) found each a fair call; 0x0446 (a hill wedge) and 0x3E2E (a missile in a silo) are borderline.
+6. The plan had the coordinator view every `unsure` row at `--tile 300` and recheck every `wrong-look` row whose fix is not obvious; instead the `unsure` rows went to #2363 for that look, and a coordinator check of 30 random `wrong-look` rows not otherwise rechecked (20 viewed) found each a fair call; 0x0446 (a hill wedge) and 0x3E2E (a missile in a silo) are borderline.
 
-`checked` in `findings.csv` is `opus-spot` (second pass agreed), `opus-adjudicated` (settled by the coordinator), `opus-regrade` (regraded `ok` row) or empty (first pass only).
+`checked` in `findings.csv` is `opus-spot` (second pass agreed), `opus-adjudicated` (settled by the coordinator), `opus-regrade` (regraded `ok` row), `opus-spot+regrade` (both) or empty (first pass only).
 
 ## Counts
 
@@ -160,4 +160,4 @@ Each has a `Wrong kind of object` and a `Right kind, wrong look` table (id, game
 
 - The prop sheet shows several Kenney Nature Kit trees with blue crowns or pink trunks (0x03B1, 0x3B2C); #2326 asks to check the island-palette recolour before swapping models.
 - `shape-views` draws nothing for the zero-thickness production-tool plates, so no prop sheet can show them (#2363).
-- Sonnet is not a usable grader for this kind of sheet: it names what our generator label says rather than what the game shape shows.
+- Sonnet failed calibration on 0x3F02-0x3F35: it named what our generator label says rather than what the game shape shows.
