@@ -148,7 +148,10 @@ impl Player {
         if std::mem::take(&mut self.reseed_camera) {
             self.camera.choose(self.camera_choice, &frame.view, hero);
         }
-        self.camera.update(seconds, frame.view, hero);
+        let view = self
+            .camera
+            .authored_view(scene.timeline(), self.clock.tick(), frame.view);
+        self.camera.update(seconds, view, hero);
         if let Err(error) = renderer.draw(&frame, Some(self.camera.controller())) {
             web_sys::console::error_1(&js_error(format!("draw: {error}")));
         }
@@ -170,7 +173,35 @@ impl Player {
         Some(credits_rgba(font, scene.island_palette(), &lines))
     }
 
-    /// Chooses the camera: `film` (the film's own), `orbit` (round the stunt plane) or `free`.
+    /// The loaded film's own cameras as camera names (`camera-1` to `camera-8`), one per slot
+    /// the film views through, for [`Self::set_camera`].
+    #[must_use]
+    pub fn film_cameras(&self) -> Vec<String> {
+        self.scene.as_ref().map_or_else(Vec::new, |scene| {
+            CameraChoice::film_cameras(scene.timeline())
+                .into_iter()
+                .map(CameraChoice::name)
+                .collect()
+        })
+    }
+
+    /// False while the chosen film camera's slot holds no object, so the film's own camera
+    /// draws in its place; true for every other choice.
+    #[must_use]
+    pub fn camera_in_film(&self) -> bool {
+        let CameraChoice::Slot(slot) = self.camera.choice() else {
+            return true;
+        };
+        self.scene.as_ref().is_none_or(|scene| {
+            scene
+                .timeline()
+                .slot_camera(slot, self.clock.tick())
+                .is_some()
+        })
+    }
+
+    /// Chooses the camera: `film` (the film's own, with its cuts), `camera-N` (film camera N
+    /// throughout), `orbit` (round the stunt plane) or `free`.
     pub fn set_camera(&mut self, name: &str) -> Result<(), JsValue> {
         let choice =
             CameraChoice::parse(name).ok_or_else(|| js_error(format!("unknown camera {name}")))?;

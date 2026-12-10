@@ -24,7 +24,9 @@ pub use player::{
     SlotState,
 };
 pub(crate) use player::{dos_to_i1_actor_quat, dos_to_i1_position};
-pub use timeline::{FilmTimeline, SliceKeyframe, TIMELINE_HZ, TIMELINE_TICK_SECONDS};
+pub use timeline::{
+    FILM_CAMERA_SLOTS, FilmTimeline, SliceKeyframe, TIMELINE_HZ, TIMELINE_TICK_SECONDS,
+};
 
 /// Camera-space viewing axis that the film's view-slot rotation maps into world space.
 ///

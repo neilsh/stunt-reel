@@ -10,7 +10,7 @@
 use super::interpolate::{
     angle12, bam_to_radians, detect_camera_cut, focal_to_fov_y, quat_from_euler, rotate_quat,
 };
-use super::timeline::SliceKeyframe;
+use super::timeline::{FILM_CAMERA_SLOTS, SliceCameras, SliceKeyframe};
 use super::{CAMERA_FORWARD, CAMERA_LOOKAHEAD_METERS, FlmError};
 use crate::contracts::palette::PaletteControls;
 use crate::contracts::trajectory::{
@@ -232,6 +232,8 @@ pub(crate) struct FlmPlayer<'a> {
     default_camera_target: [f32; 3],
     /// Every `0x99` set and `0x98` clear so far, in film order.
     credits: Vec<CreditsChange>,
+    /// Each evaluated slice's view slot and camera slots, in film order.
+    cameras: Vec<SliceCameras>,
 }
 
 impl<'a> FlmPlayer<'a> {
@@ -260,6 +262,7 @@ impl<'a> FlmPlayer<'a> {
             focal_distance: 0.0,
             default_camera_target: [0.0, 0.0, 0.0],
             credits: Vec::new(),
+            cameras: Vec::new(),
         })
     }
 
@@ -308,6 +311,12 @@ impl<'a> FlmPlayer<'a> {
     #[inline]
     pub(crate) fn take_credits(&mut self) -> Vec<CreditsChange> {
         std::mem::take(&mut self.credits)
+    }
+
+    /// Take the cameras of the slices evaluated so far, one entry per slice.
+    #[inline]
+    pub(crate) fn take_cameras(&mut self) -> Vec<SliceCameras> {
+        std::mem::take(&mut self.cameras)
     }
 
     /// Take and clear any recorded parsing error.
@@ -547,41 +556,59 @@ impl<'a> FlmPlayer<'a> {
             .ok_or(FlmError::InvalidOpcode { opcode: c, offset })
     }
 
+    /// The vertical field of view every camera shares.
+    fn fov_degrees(&self) -> f32 {
+        if self.focal_distance > 0.0 {
+            focal_to_fov_y(self.focal_distance)
+        } else {
+            PLAYONE_FOV_Y_DEGREES
+        }
+    }
+
+    /// The camera live slot `idx` gives when the film views through it, with no cut flag.
+    fn slot_camera(&self, idx: usize) -> Option<CameraTransform> {
+        let slot = self.slots.get(idx).filter(|slot| slot.active)?;
+        let eye = slot.position_meters();
+        let (target, roll_radians) = view_from_words(eye, slot.rot_bam);
+        Some(CameraTransform {
+            eye,
+            target,
+            fov_degrees: self.fov_degrees(),
+            roll_radians,
+            cut_from_previous: false,
+            // Each camera's zoom word is the film variable of its view index (image `0x11FC`
+            // reads `[0x4888 + 0x7E + 2 * view_obj]`; research/playone-exe/lod.md section 2).
+            lens: self.variables.get(idx).copied().unwrap_or(0),
+            view_bam: Some(slot.rot_bam),
+        })
+    }
+
     /// Evaluate the player's current slot and variable state into a record.
     fn evaluate_slice(&mut self, sound_cues: Vec<AudioCue>) -> TrajectoryRecord {
         // Camera evaluation
         let view_idx = self.view_obj as usize;
-        let view_slot = self.slots.get(view_idx).filter(|slot| slot.active);
-        let (eye, target, roll) = if let Some(view_slot) = view_slot {
-            let eye = view_slot.position_meters();
-            let (target, roll) = view_from_words(eye, view_slot.rot_bam);
-            (eye, target, roll)
-        } else {
-            ([0.0, 10.0, 50.0], self.default_camera_target, 0.0)
-        };
-
         let cut = detect_camera_cut(self.view_obj, self.last_view_obj);
         self.last_view_obj = Some(self.view_obj);
-
-        let fov = if self.focal_distance > 0.0 {
-            focal_to_fov_y(self.focal_distance)
-        } else {
-            PLAYONE_FOV_Y_DEGREES
-        };
-
-        // Each camera's zoom word is the film variable of its view index (image `0x11FC`
-        // reads `[0x4888 + 0x7E + 2 * view_obj]`; research/playone-exe/lod.md section 2).
-        let lens = self.variables.get(view_idx).copied().unwrap_or(0);
-
         let camera = CameraTransform {
-            eye,
-            target,
-            fov_degrees: fov,
-            roll_radians: roll,
             cut_from_previous: cut,
-            lens,
-            view_bam: view_slot.map(|slot| slot.rot_bam),
+            ..self
+                .slot_camera(view_idx)
+                .unwrap_or_else(|| CameraTransform {
+                    eye: [0.0, 10.0, 50.0],
+                    target: self.default_camera_target,
+                    fov_degrees: self.fov_degrees(),
+                    roll_radians: 0.0,
+                    cut_from_previous: false,
+                    lens: self.variables.get(view_idx).copied().unwrap_or(0),
+                    view_bam: None,
+                })
         };
+        self.cameras.push(SliceCameras {
+            view_obj: self.view_obj,
+            slots: (0..FILM_CAMERA_SLOTS)
+                .filter_map(|slot| Some((slot, self.slot_camera(usize::from(slot))?)))
+                .collect(),
+        });
 
         // Every active slot, and the view slot only for its shadow: PLAYONE's scene walk
         // skips the view slot's actor draw (image `0x1E26`) but still queues the shadow of a

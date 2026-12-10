@@ -5,6 +5,7 @@
 
 use glam::Vec3;
 use stunt_core::contracts::TrajectoryRecord;
+use stunt_core::flm::{FILM_CAMERA_SLOTS, FilmTimeline};
 use stunt_core::scene::ViewCamera;
 use stunt_render::{CameraController, CameraMode};
 
@@ -33,18 +34,48 @@ pub enum CameraChoice {
     Orbit,
     /// A detached fly camera.
     Free,
+    /// One of the film's own cameras, by slot (0 is the handbook's camera 1), whether the
+    /// film has cut to it or not.
+    Slot(u8),
 }
 
 impl CameraChoice {
-    /// The choice named `film`, `orbit` or `free`.
+    /// The choice named `film`, `orbit`, `free` or `camera-N`, N being 1 to
+    /// [`FILM_CAMERA_SLOTS`].
     #[must_use]
     pub fn parse(name: &str) -> Option<Self> {
         match name {
             "film" => Some(Self::Film),
             "orbit" => Some(Self::Orbit),
             "free" => Some(Self::Free),
-            _ => None,
+            _ => {
+                let number: u8 = name.strip_prefix("camera-")?.parse().ok()?;
+                (1..=FILM_CAMERA_SLOTS)
+                    .contains(&number)
+                    .then(|| Self::Slot(number - 1))
+            }
         }
+    }
+
+    /// The name [`Self::parse`] reads.
+    #[must_use]
+    pub fn name(self) -> String {
+        match self {
+            Self::Film => "film".to_owned(),
+            Self::Orbit => "orbit".to_owned(),
+            Self::Free => "free".to_owned(),
+            Self::Slot(slot) => format!("camera-{}", u16::from(slot) + 1),
+        }
+    }
+
+    /// One `Slot` choice per camera the film views through, in slot order.
+    #[must_use]
+    pub fn film_cameras(timeline: &FilmTimeline) -> Vec<Self> {
+        timeline
+            .camera_slots()
+            .into_iter()
+            .map(Self::Slot)
+            .collect()
     }
 }
 
@@ -121,7 +152,9 @@ impl PlayerCamera {
         self.movement = ([0.0; 3], false);
         self.controller.set_authored_transform(*film);
         match choice {
-            CameraChoice::Film => self.controller.mode = CameraMode::Authored,
+            CameraChoice::Film | CameraChoice::Slot(_) => {
+                self.controller.mode = CameraMode::Authored;
+            }
             CameraChoice::Free => {
                 // The controller seeds the fly camera from the authored camera.
                 self.controller.mode = CameraMode::Authored;
@@ -145,11 +178,28 @@ impl PlayerCamera {
         }
     }
 
+    /// The authored view the choice draws at `tick`: the chosen slot's camera, or `film` (the
+    /// film's own camera) for every other choice and while that slot holds no live object.
+    #[must_use]
+    pub fn authored_view(
+        &self,
+        timeline: &FilmTimeline,
+        tick: f32,
+        film: ViewCamera,
+    ) -> ViewCamera {
+        match self.choice {
+            CameraChoice::Slot(slot) => timeline
+                .slot_camera(slot, tick)
+                .map_or(film, |camera| ViewCamera::from_authored(&camera)),
+            _ => film,
+        }
+    }
+
     /// Turns the view by a drag of (`dx`, `dy`) CSS pixels: round the hero in Orbit, in place in
     /// Free. Does nothing in Film.
     pub fn drag(&mut self, dx: f32, dy: f32) {
         match self.choice {
-            CameraChoice::Film => {}
+            CameraChoice::Film | CameraChoice::Slot(_) => {}
             CameraChoice::Orbit => {
                 self.orbit.yaw -= dx * ORBIT_SENSITIVITY;
                 self.orbit.elevation += dy * ORBIT_SENSITIVITY;
@@ -169,7 +219,7 @@ impl PlayerCamera {
             return;
         }
         match self.choice {
-            CameraChoice::Film => {}
+            CameraChoice::Film | CameraChoice::Slot(_) => {}
             CameraChoice::Orbit => {
                 self.orbit.distance *= factor;
                 self.clamp_orbit();
@@ -193,7 +243,7 @@ impl PlayerCamera {
     pub fn update(&mut self, seconds: f32, film: ViewCamera, hero: [f32; 3]) {
         self.controller.set_authored_transform(film);
         match self.choice {
-            CameraChoice::Film => {}
+            CameraChoice::Film | CameraChoice::Slot(_) => {}
             CameraChoice::Orbit => self.place_orbit(hero),
             CameraChoice::Free => {
                 let ([forward, right, up], fast) = self.movement;
@@ -433,6 +483,47 @@ mod tests {
         assert_eq!(CameraChoice::parse("orbit"), Some(CameraChoice::Orbit));
         assert_eq!(CameraChoice::parse("film"), Some(CameraChoice::Film));
         assert_eq!(CameraChoice::parse("free"), Some(CameraChoice::Free));
-        assert_eq!(CameraChoice::parse("x"), None);
+        assert_eq!(CameraChoice::parse("camera-1"), Some(CameraChoice::Slot(0)));
+        assert_eq!(CameraChoice::parse("camera-8"), Some(CameraChoice::Slot(7)));
+        for bad in ["x", "camera-0", "camera-9", "camera-", "camera-x"] {
+            assert_eq!(CameraChoice::parse(bad), None, "{bad}");
+        }
+        for choice in [
+            CameraChoice::Film,
+            CameraChoice::Free,
+            CameraChoice::Slot(3),
+        ] {
+            assert_eq!(CameraChoice::parse(&choice.name()), Some(choice));
+        }
+    }
+
+    fn view_timeline() -> FilmTimeline {
+        let film = include_bytes!("../../../tests/fixtures/synthetic_timeline.flm");
+        FilmTimeline::from_bytes(film).expect("timeline")
+    }
+
+    #[test]
+    fn a_film_camera_draws_its_slot_whatever_the_film_views() {
+        let timeline = view_timeline();
+        assert_eq!(
+            CameraChoice::film_cameras(&timeline),
+            [CameraChoice::Slot(0), CameraChoice::Slot(1)]
+        );
+        let mut camera = PlayerCamera::default();
+        camera.choose(CameraChoice::Slot(1), &film(), HERO);
+        assert_eq!(camera.controller().mode, CameraMode::Authored);
+        // At tick 1 the film views through slot 0; camera 2 shows slot 1.
+        let view = camera.authored_view(&timeline, 1.0, film());
+        let slot = timeline.slot_camera(1, 1.0).expect("slot 1 is live");
+        assert_eq!(view, ViewCamera::from_authored(&slot));
+        camera.drag(50.0, 50.0);
+        camera.update(1.0, view, HERO);
+        assert_eq!(camera.controller().authored, view, "input leaves it alone");
+        camera.choose(CameraChoice::Slot(5), &film(), HERO);
+        assert_eq!(
+            camera.authored_view(&timeline, 1.0, film()),
+            film(),
+            "an empty slot falls back to the film camera"
+        );
     }
 }
