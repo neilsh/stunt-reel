@@ -1175,6 +1175,16 @@ mod tests {
     }
 
     #[test]
+    fn the_committed_palette_takes_the_median_olive_not_grass() {
+        let open = read_open_models(&default_dir()).expect("committed open models");
+        let palette = open.palette.expect("data/open/palette.toml");
+        // Scene entry 73 is the road median's olive (112, 96, 60) (#2240).
+        let out = palette.recolour((112, 96, 60));
+        // Grass greens have G well above R; an olive has them close together.
+        assert!(out.1 <= out.0 + 20, "{out:?}");
+    }
+
+    #[test]
     fn a_palette_file_with_an_unknown_field_is_refused() {
         parse_palette("anchors = []\ntint = 1").unwrap_err();
         assert_eq!(parse_palette("anchors = []"), Ok(None));
