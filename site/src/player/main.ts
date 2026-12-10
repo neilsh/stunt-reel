@@ -118,25 +118,23 @@ async function drop(files: FileList) {
 
 /** Records the canvas as it is drawn, from the moment of the click until the next click (#2246). */
 let recorder: MediaRecorder | null = null;
-let clipChunks: Blob[] = [];
 
 function startRecording() {
   const type = ["video/webm;codecs=vp9", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t)) ?? "video/webm";
   const stream = canvas.captureStream(30);
   const next = new MediaRecorder(stream, { mimeType: type });
-  clipChunks = [];
+  const chunks: Blob[] = []; // this clip's own buffer, so a quick restart cannot mix two clips
   next.ondataavailable = (event) => {
-    if (event.data.size > 0) clipChunks.push(event.data);
+    if (event.data.size > 0) chunks.push(event.data);
   };
   next.onstop = () => {
-    const url = URL.createObjectURL(new Blob(clipChunks, { type: "video/webm" }));
+    const url = URL.createObjectURL(new Blob(chunks, { type: "video/webm" }));
     const name = filmSelect.selectedOptions[0].text.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "film";
     const link = document.createElement("a");
     link.href = url;
     link.download = `${name}-clip.webm`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(url), 10_000);
-    clipChunks = [];
   };
   next.start(1000);
   recorder = next;
