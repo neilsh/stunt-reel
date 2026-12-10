@@ -446,6 +446,12 @@ solid = true
 generator = "tree:lowpoly:round:olive:dark"
 
 [[prop]]
+id = 0x05A8
+min = [-4.0, 0.0, -4.0]
+max = [4.0, 8.2, 4.0]
+generator = "transformer"
+
+[[prop]]
 id = 0x05C9
 solid = true
 generator = "hedge"
