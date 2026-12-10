@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 import pytest
 
 from stunt_reel.tac import framebuffer, luagen, plan, playone
-from stunt_reel.tac.automation import MockAutomation
+from stunt_reel.tac.automation import MockAutomation, ServerError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Iterator, Sequence
@@ -265,6 +265,62 @@ def test_run_plan_traces_picks_then_dumps_in_chunks() -> None:
     assert dump.ranges == (b"\x01\x02",)
     assert len(dump.palette6) == 768
     assert result.trace.entry(picked[0]).film_tick == 2
+
+
+class _FlakyRunner:
+    """Answers HTTP 500 on its first *failures* scripts, then runs them on *mock*."""
+
+    def __init__(self, mock: MockAutomation, failures: int) -> None:
+        self.mock = mock
+        self.failures = failures
+        self.lock = threading.Lock()
+
+    def run_script(self, text: str, *, timeout: float) -> dict[str, Any]:
+        with self.lock:
+            failing = self.failures > 0
+            self.failures -= failing
+        if failing:
+            raise ServerError(500, "HTTP 500 Internal Server Error on GET /script/status: busy")
+        return self.mock.run_script(text, timeout=timeout)
+
+
+def _run_flaky(failures: int, lines: list[str]) -> plan.PlanResult:
+    flaky = _FlakyRunner(_runner(ENTRIES), failures)
+
+    @contextmanager
+    def opener() -> Iterator[_FlakyRunner]:
+        yield flaky
+
+    return plan.run_plan(
+        opener,
+        keys=KEYS,
+        layout=playone.UNPATCHED,
+        first=FIRST,
+        last=FIRST + len(ENTRIES) - 1,
+        pick=lambda trace: plan.pick_ticks(trace, FILM_TICKS),
+        timeout=5,
+        progress=lines.append,
+        parallel=1,
+    )
+
+
+def test_a_pass_that_gets_an_http_error_runs_again_on_a_fresh_emulator() -> None:
+    lines: list[str] = []
+
+    result = _run_flaky(plan.PASS_RETRIES, lines)
+
+    assert len(result.dumps) == len(ENTRIES) - 1
+    retries = [line for line in lines if "retry" in line]
+    assert retries == [
+        f"pass 1: HTTP 500 Internal Server Error on GET /script/status: busy; retry {n}/"
+        f"{plan.PASS_RETRIES} on a fresh emulator"
+        for n in range(1, plan.PASS_RETRIES + 1)
+    ]
+
+
+def test_a_pass_that_keeps_getting_http_errors_fails_with_the_last() -> None:
+    with pytest.raises(ServerError, match="busy"):
+        _run_flaky(plan.PASS_RETRIES + 1, [])
 
 
 def test_dump_passes_run_side_by_side_up_to_the_limit() -> None:
