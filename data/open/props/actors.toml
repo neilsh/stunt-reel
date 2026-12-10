@@ -284,7 +284,7 @@ generator = "lot:small:corner:br:t"
 [[prop]]
 id = 0x0692
 solid = true
-generator = "hangar:curved:olive"
+generator = "hangar:truss:olive"
 
 [[prop]]
 id = 0x0696
@@ -1130,7 +1130,7 @@ generator = "landmark:pyramid"
 [[prop]]
 id = 0x4067
 solid = true
-generator = "hangar:curved:grey"
+generator = "hangar:truss:grey"
 
 [[prop]]
 id = 0x406B
