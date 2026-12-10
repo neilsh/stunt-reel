@@ -106,3 +106,18 @@ generator = "rock:grey"
 id = 0x04A8
 solid = true
 generator = "rock:grey"
+
+[[prop]]
+id = 0x3F09
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x3F0A
+solid = true
+generator = "rock:grey"
+
+[[prop]]
+id = 0x3F0B
+solid = true
+generator = "rock:grey"
