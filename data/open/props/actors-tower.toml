@@ -57,7 +57,7 @@ id = 0x0316
 min = [-2.0, 0.0, -2.0]
 max = [2.0, 30.0, 2.0]
 solid = true
-generator = "tower:control"
+generator = "tower:chimney"
 
 [[prop]]
 id = 0x04F9

@@ -34,6 +34,7 @@ Beyond each shape's bounding box, no names, shape geometry or bytes of a game fi
 - Flagged flat footprints, sparse town blocks, small lots and building masses (issue #2162): boxes from `shapes.csv`; new `flat:footprint:*`, `town_block:sparse:*`, `lot:small:*` and `building:*` mass generators drawn by footprint and mass from a picture of each shape, the `:z` and `:t` suffixes turning them to the box; the flat footprints are not solid.
 - Unplaced trees, tree rows and hedges (issue #2114): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
 - Bush clumps (issue #2214): `0x075C`-`0x076F` draw `tree:lowpoly:clump:<leaf>`, three trunkless round crowns, with the leaf band picked from the mean colour of each shape's picture.
+- Power station stacks and transmission towers (issue #2216): `0x0316` and `0x0318` draw `tower:chimney`, the nine `0x05B3`-`0x05BB` towers `pylon:lattice`, from pictures of the shape.
 
 ## Keys
 
