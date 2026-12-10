@@ -124,3 +124,12 @@ The hook does not run where Claude Code loads no repo settings: a cloud session 
 Nothing is fetched there and no line is printed; run `CLAUDE_CODE_REMOTE=true mise run cloud-session-start` from the checkout instead.
 
 **Lives in** [`cloud-sessions.md`](../../../docs/cloud-sessions.md#the-sessionstart-hook) The SessionStart hook.
+
+## 2026-12-10: capture-video in a cloud thread
+
+On a 4-CPU project-thread container (data root `/home/user/stunt-reel.data`), `mise run capture-video -- --film corpus/stisldem/VAULT/CTRY.FLM` recorded 1,907 frames, 65 palette changes, in 47 s.
+Run alone and as three CTRY runs started together with an INTRO run (the four shared the 4 CPUs), each CTRY run took 46 s and every CTRY `capture.avi` had sha256 `e1e8cd33…`; INTRO recorded 5,383 frames in 97 s.
+`mise run video-derive -- reference-check ctry` on the stored capture read, against the pinned capture, pixel-equal rows 0..184 of min 95.9848%, median 99.9747%, with 31 of 121 pages exact (62 in the band class, 28 split).
+No Legion-made `capture.avi` was compared byte for byte; a community film (`FLMOnly` etc. have no `.ALL`) was not captured.
+
+**Lives in** [`cloud-sessions.md`](../../../docs/cloud-sessions.md#running-the-emulator) Running the emulator.

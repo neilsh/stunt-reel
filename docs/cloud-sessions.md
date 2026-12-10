@@ -82,8 +82,8 @@ Use it to check a new or resumed cloud environment.
 
 A cloud session runs dosbox-automation, so `capture-ref` and `make-all` work there (#293), and on CTRY `make-all` wrote the pinned `CTRY.ALL` byte for byte and `capture-ref`'s first 40 frames matched the pinned capture's tick and palette files _Source: [CTRY through dosbox-automation](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-ctry-through-dosbox-automation)._
 Its output is working output only: a cloud capture or archive is never promoted to a parity reference.
-`capture-video` also runs there: on 2026-12-10 CTRY recorded 1,907 frames in about 47 s and INTRO 5,383 frames in about 97 s, and three CTRY runs started together with an INTRO run on 4 CPUs each took the same 46 s and wrote byte-identical `capture.avi` files (the same hash as a run alone).
-Against the pinned CTRY capture `video-derive reference-check ctry` read a median 99.97% pixel-equal rows (minimum 95.98%, 31 of 121 pages exact); no Legion-made `capture.avi` was compared byte for byte.
+`capture-video` also runs there: CTRY recorded in about 47 s and INTRO in about 97 s, and CTRY captures made three at a time (beside an INTRO run) wrote the same file as one made alone _Source: [capture-video in a cloud thread](../work/2026-12/distill-cloud-sessions/journal.md#2026-12-10-capture-video-in-a-cloud-thread)._
+Against the pinned CTRY capture `reference-check` read median 99.97% pixel-equal rows; no Legion capture was compared byte for byte.
 `probe-light` launches the emulator through the same code but is untested in a cloud session.
 
 - **Pin.**
