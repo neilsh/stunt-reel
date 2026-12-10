@@ -1,18 +1,19 @@
-//! The world stream's GPU buffer: one growable buffer holding the frame's vertex, apex, index
-//! and outline sections, written once a frame.
+//! The world stream's GPU buffers: growable buffers holding the frame's vertex, apex, index and
+//! outline sections, written once a frame; one buffer unless the stream passes the device's
+//! buffer size limit.
 //!
-//! [`StreamBuffers::write`] packs a [`WorldStream`]'s four sections back to back and uploads the
-//! chunks that differ from the last frame's; [`StreamBuffers::draw_slices`] and
+//! [`StreamBuffers::write`] packs a [`WorldStream`]'s four sections back to back, each buffer
+//! holding its run of slices, and uploads them; [`StreamBuffers::draw_slices`] and
 //! [`StreamBuffers::draw_edges`] then draw the slices [`WorldStream::restage`] rewrote, as
 //! [`GpuModel`](crate::mesh::GpuModel) draws its own.
 
 use std::mem::size_of;
 use std::ops::Range;
 
-use stunt_core::contracts::SodVertex;
+use stunt_core::contracts::{SodVertex, arena_index};
 
 use crate::mesh::{ApexVertex, GpuMeshSlice};
-use crate::world_stream::WorldStream;
+use crate::world_stream::{StreamEnd, WorldStream};
 
 /// The smallest buffer the stream creates, in bytes.
 ///
@@ -50,11 +51,23 @@ fn section(start: u64, count: usize, stride: usize) -> Range<u64> {
 
 /// The sections of `stream` back to back: vertices, apex, indices, then outline indices, each
 /// exactly `count * stride` bytes long, since a draw is checked against the bound slice's size.
+#[cfg(test)]
 pub(crate) fn layout(stream: &WorldStream) -> StreamLayout {
-    let vertices = section(0, stream.vertices.len(), size_of::<SodVertex>());
-    let apex = section(vertices.end, stream.apex.len(), size_of::<ApexVertex>());
-    let indices = section(apex.end, stream.indices.len(), size_of::<u32>());
-    let edges = section(indices.end, stream.edges.len(), size_of::<u32>());
+    sections(
+        stream.vertices.len(),
+        stream.indices.len(),
+        stream.edges.len(),
+    )
+}
+
+/// The sections of `vertices` vertices (each with its apex), `indices` triangle indices and
+/// `edges` outline indices, back to back.
+fn sections(vertices: usize, indices: usize, edges: usize) -> StreamLayout {
+    let apex_count = vertices;
+    let vertices = section(0, vertices, size_of::<SodVertex>());
+    let apex = section(vertices.end, apex_count, size_of::<ApexVertex>());
+    let indices = section(apex.end, indices, size_of::<u32>());
+    let edges = section(indices.end, edges, size_of::<u32>());
     StreamLayout {
         len: edges.end,
         vertices,
@@ -128,37 +141,162 @@ impl StreamBytes {
         self.streamed += streamed;
         self.written += runs.iter().map(|run| run.len() as u64).sum::<u64>();
     }
+
+    /// Adds one frame of `len` bytes written whole.
+    fn add_whole(&mut self, len: u64) {
+        self.streamed += len;
+        self.written += len;
+    }
+}
+
+/// A run of consecutive streamed slices, as the stream's vertex, index and outline ranges it
+/// holds; its triangles and outline name only its own vertices.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct ChunkSpan {
+    /// The stream's vertices, and their apexes.
+    pub vertices: Range<u32>,
+    /// The stream's triangle indices.
+    pub indices: Range<u32>,
+    /// The stream's outline indices.
+    pub edges: Range<u32>,
+}
+
+impl ChunkSpan {
+    /// The span from the end of one slice (or the stream's start) to the end of a later one.
+    fn between(start: StreamEnd, end: StreamEnd) -> Self {
+        Self {
+            vertices: start.vertices..end.vertices,
+            indices: start.indices..end.indices,
+            edges: start.edges..end.edges,
+        }
+    }
+
+    /// The span's sections laid out back to back, as [`layout`] lays out a whole stream.
+    fn layout(&self) -> StreamLayout {
+        let count = |range: &Range<u32>| (range.end - range.start) as usize;
+        sections(
+            count(&self.vertices),
+            count(&self.indices),
+            count(&self.edges),
+        )
+    }
+}
+
+/// `stream` cut at its slices' [`WorldStream::ends`] into spans of consecutive slices, each laid
+/// out in at most `limit` bytes, in stream order, with the number of slices left out because
+/// one alone passes `limit`.
+pub(crate) fn chunk_spans(ends: &[StreamEnd], limit: u64) -> (Vec<ChunkSpan>, usize) {
+    let fits =
+        |start: StreamEnd, end: StreamEnd| ChunkSpan::between(start, end).layout().len <= limit;
+    let mut spans = Vec::new();
+    let mut left_out = 0;
+    let mut start = StreamEnd::default();
+    let mut last = start;
+    for &end in ends {
+        if fits(start, end) {
+            last = end;
+            continue;
+        }
+        if last != start {
+            spans.push(ChunkSpan::between(start, last));
+            start = last;
+        }
+        if fits(start, end) {
+            last = end;
+        } else {
+            left_out += 1;
+            start = end;
+            last = end;
+        }
+    }
+    if last != start {
+        spans.push(ChunkSpan::between(start, last));
+    }
+    (spans, left_out)
+}
+
+/// Passes `span` of `stream` to `put` in pieces, in the order [`ChunkSpan::layout`] lays it
+/// out, its triangle and outline indices rebased to the span's first vertex.
+fn pack(stream: &WorldStream, span: &ChunkSpan, mut put: impl FnMut(&[u8])) {
+    let range = |r: &Range<u32>| r.start as usize..r.end as usize;
+    let base = span.vertices.start;
+    put(bytemuck::cast_slice(
+        stream
+            .vertices
+            .get(range(&span.vertices))
+            .unwrap_or_default(),
+    ));
+    put(bytemuck::cast_slice(
+        stream.apex.get(range(&span.vertices)).unwrap_or_default(),
+    ));
+    let mut rebased = Vec::new();
+    for list in [
+        stream.indices.get(range(&span.indices)),
+        stream.edges.get(range(&span.edges)),
+    ] {
+        let list = list.unwrap_or_default();
+        if base == 0 {
+            put(bytemuck::cast_slice(list));
+            continue;
+        }
+        for piece in list.chunks(REBASE_PIECE) {
+            rebased.clear();
+            rebased.extend(piece.iter().map(|&at| at - base));
+            put(bytemuck::cast_slice(&rebased));
+        }
+    }
+}
+
+/// The indices [`pack`] rebases at a time.
+const REBASE_PIECE: usize = 1 << 14;
+
+/// One buffer of the stream, holding one [`ChunkSpan`]'s sections.
+#[derive(Debug, Default)]
+struct StreamChunk {
+    /// The buffer, created by the first non-empty write.
+    buffer: Option<wgpu::Buffer>,
+    /// `buffer`'s size in bytes.
+    capacity: u64,
+    /// The slices the last write put here.
+    span: ChunkSpan,
+    /// Where the last write put each section.
+    layout: StreamLayout,
+    /// The bytes `buffer` holds from its start: the last write's packed sections.
+    resident: Vec<u8>,
 }
 
 /// The GPU copy of a [`WorldStream`], rewritten each frame.
+///
+/// A stream that fits the device's `max_buffer_size` goes in one buffer; a larger one is cut
+/// between slices into several ([`chunk_spans`]), drawn in the same order.
 ///
 /// Two frames in flight need no second buffer: `write_buffer` is ordered on the queue after
 /// the submission that read the previous contents, and the renderer prepares once per submit.
 #[derive(Debug, Default)]
 pub(crate) struct StreamBuffers {
-    /// The buffer, created by the first non-empty write.
-    buffer: Option<wgpu::Buffer>,
-    /// `buffer`'s size in bytes.
-    capacity: u64,
-    /// Where the last write put each section.
-    layout: StreamLayout,
-    /// The packed sections, kept between frames.
+    /// The buffers, kept between frames; the first `active` hold this frame's stream.
+    chunks: Vec<StreamChunk>,
+    /// How many of `chunks` the last write filled.
+    active: usize,
+    /// The packed sections of a stream that fits one buffer, kept between frames.
     staging: Vec<u8>,
-    /// The bytes `buffer` holds from its start: the last write's packed sections.
-    resident: Vec<u8>,
     /// What this stream's writes have carried and copied so far.
     bytes: StreamBytes,
-    /// Whether a stream past the device's buffer limit has been reported.
+    /// Whether a slice past the device's buffer limit has been reported.
     warned: bool,
+    /// A limit below the device's `max_buffer_size`, if any.
+    cap: Option<u64>,
 }
 
 impl StreamBuffers {
-    /// Uploads `stream`, writing only the chunks that differ from what the buffer holds, or all
-    /// of it into a new buffer when it does not fit; an empty stream, or one past the device's
-    /// `max_buffer_size` (reported once), writes nothing and draws nothing.
+    /// Uploads `stream`. A stream within the device's `max_buffer_size` writes only the 4 KiB
+    /// pieces that differ from what its buffer holds, or all of it into a new buffer when it does
+    /// not fit; a larger one is cut into several buffers, each written whole, and a slice that
+    /// alone passes the limit (reported once) is not drawn. An empty stream writes nothing and
+    /// draws nothing.
     #[expect(
         clippy::print_stderr,
-        reason = "the renderer has no logger; a world left undrawn must show in the run's output"
+        reason = "the renderer has no logger; a slice left undrawn must show in the run's output"
     )]
     pub(crate) fn write(
         &mut self,
@@ -166,60 +304,104 @@ impl StreamBuffers {
         queue: &wgpu::Queue,
         stream: &WorldStream,
     ) {
-        self.layout = layout(stream);
-        if self.layout.len == 0 {
-            return;
-        }
-        let limit = device.limits().max_buffer_size;
-        let Some(capacity) = grown_capacity(self.capacity, self.layout.len, limit) else {
-            if !self.warned {
+        let device_limit = device.limits().max_buffer_size;
+        let limit = self.cap.map_or(device_limit, |cap| cap.min(device_limit));
+        let whole = ChunkSpan {
+            vertices: 0..arena_index(stream.vertices.len()),
+            indices: 0..arena_index(stream.indices.len()),
+            edges: 0..arena_index(stream.edges.len()),
+        };
+        let fits = whole.layout().len <= limit;
+        let spans = if fits {
+            vec![whole]
+        } else {
+            let (spans, left_out) = chunk_spans(&stream.ends, limit);
+            if left_out > 0 && !self.warned {
                 eprintln!(
-                    "[stuntreel] world stream of {} B passes the device's {limit} B buffer \
-                     limit; the world is not drawn this frame",
-                    self.layout.len
+                    "[stuntreel] {left_out} world slice(s) pass the device's {limit} B buffer \
+                     limit alone; they are not drawn"
                 );
                 self.warned = true;
             }
-            self.layout = StreamLayout::default();
-            return;
+            spans
         };
-        if self.buffer.is_none() || capacity != self.capacity {
-            self.resident.clear();
-            self.buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("stunt_world_stream"),
-                size: capacity,
-                usage: wgpu::BufferUsages::VERTEX
-                    | wgpu::BufferUsages::INDEX
-                    | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            }));
-            self.capacity = capacity;
+        // A chunk a cut frame needed and this one does not is dropped, its buffer with it.
+        self.chunks.resize_with(spans.len(), StreamChunk::default);
+        self.active = spans.len();
+        if !fits {
+            // Past the limit the stream is gigabytes: no copy of it stays on the CPU.
+            self.staging = Vec::new();
         }
-        self.staging.clear();
-        self.staging
-            .extend_from_slice(bytemuck::cast_slice(&stream.vertices));
-        self.staging
-            .extend_from_slice(bytemuck::cast_slice(&stream.apex));
-        self.staging
-            .extend_from_slice(bytemuck::cast_slice(&stream.indices));
-        self.staging
-            .extend_from_slice(bytemuck::cast_slice(&stream.edges));
-        debug_assert_eq!(
-            self.staging.len() as u64,
-            self.layout.len,
-            "the packed sections fill the layout"
-        );
-        let runs = dirty_runs(&self.staging, &self.resident);
-        self.bytes.add_frame(self.layout.len, &runs);
-        if let Some(buffer) = &self.buffer {
-            for run in runs {
-                let offset = run.start as u64;
-                if let Some(bytes) = self.staging.get(run) {
-                    queue.write_buffer(buffer, offset, bytes);
+        for (chunk, span) in self.chunks.iter_mut().zip(spans) {
+            chunk.layout = span.layout();
+            chunk.span = span;
+            if chunk.layout.len == 0 {
+                continue;
+            }
+            let Some(capacity) = grown_capacity(chunk.capacity, chunk.layout.len, limit) else {
+                chunk.layout = StreamLayout::default();
+                continue;
+            };
+            if chunk.buffer.is_none() || capacity != chunk.capacity {
+                chunk.resident.clear();
+                chunk.buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("stunt_world_stream"),
+                    size: capacity,
+                    usage: wgpu::BufferUsages::VERTEX
+                        | wgpu::BufferUsages::INDEX
+                        | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                }));
+                chunk.capacity = capacity;
+            }
+            let Some(buffer) = &chunk.buffer else {
+                continue;
+            };
+            if fits {
+                self.staging.clear();
+                pack(stream, &chunk.span, |bytes| {
+                    self.staging.extend_from_slice(bytes);
+                });
+                debug_assert_eq!(
+                    self.staging.len() as u64,
+                    chunk.layout.len,
+                    "the packed sections fill the layout"
+                );
+                let runs = dirty_runs(&self.staging, &chunk.resident);
+                self.bytes.add_frame(chunk.layout.len, &runs);
+                for run in runs {
+                    let offset = run.start as u64;
+                    if let Some(bytes) = self.staging.get(run) {
+                        queue.write_buffer(buffer, offset, bytes);
+                    }
                 }
+                std::mem::swap(&mut self.staging, &mut chunk.resident);
+            } else {
+                chunk.resident = Vec::new();
+                let Some(size) = wgpu::BufferSize::new(chunk.layout.len) else {
+                    continue;
+                };
+                let Some(mut view) = queue.write_buffer_with(buffer, 0, size) else {
+                    chunk.layout = StreamLayout::default();
+                    continue;
+                };
+                let mut at = 0;
+                pack(stream, &chunk.span, |bytes| {
+                    view.slice(at..at + bytes.len()).copy_from_slice(bytes);
+                    at += bytes.len();
+                });
+                debug_assert_eq!(
+                    at as u64, chunk.layout.len,
+                    "the packed sections fill the layout"
+                );
+                self.bytes.add_whole(chunk.layout.len);
             }
         }
-        std::mem::swap(&mut self.staging, &mut self.resident);
+    }
+
+    /// Caps each buffer at `cap` bytes below the device's limit; `None` lifts the cap.
+    pub(crate) fn set_cap(&mut self, cap: Option<u64>) {
+        self.cap = cap;
     }
 
     /// What this stream's writes have carried and copied so far.
@@ -227,18 +409,22 @@ impl StreamBuffers {
         self.bytes
     }
 
-    /// Encodes `meshes`' triangles into `rpass`, one `draw_indexed` a slice, the sections bound
-    /// once. The pipeline and bind groups must already be set.
+    /// Encodes `meshes`' triangles into `rpass`, one `draw_indexed` a slice, each chunk's
+    /// sections bound when its first slice draws. The pipeline and bind groups must already be
+    /// set.
     pub(crate) fn draw_slices(&self, rpass: &mut wgpu::RenderPass<'_>, meshes: &[GpuMeshSlice]) {
-        if !self.bind(rpass, &self.layout.indices) {
-            return;
-        }
+        let mut bound = None;
         for mesh in meshes {
-            rpass.draw_indexed(
-                mesh.index_offset..mesh.index_offset + mesh.index_count,
-                0,
-                0..1,
-            );
+            let Some(start) = self.place(
+                &mut bound,
+                rpass,
+                Section::Indices,
+                mesh.index_offset,
+                mesh.index_count,
+            ) else {
+                continue;
+            };
+            rpass.draw_indexed(start..start + mesh.index_count, 0, 0..1);
         }
     }
 
@@ -250,29 +436,70 @@ impl StreamBuffers {
         meshes: &[GpuMeshSlice],
         instances: u32,
     ) {
-        if !self.bind(rpass, &self.layout.edges) {
-            return;
-        }
-        for mesh in meshes.iter().filter(|m| m.edge_count > 0) {
-            rpass.draw_indexed(
-                mesh.edge_offset..mesh.edge_offset + mesh.edge_count,
-                0,
-                0..instances,
-            );
+        let mut bound = None;
+        for mesh in meshes {
+            let Some(start) = self.place(
+                &mut bound,
+                rpass,
+                Section::Edges,
+                mesh.edge_offset,
+                mesh.edge_count,
+            ) else {
+                continue;
+            };
+            rpass.draw_indexed(start..start + mesh.edge_count, 0, 0..instances);
         }
     }
 
-    /// Binds the vertex sections and `indices` as the index buffer; false, binding nothing,
-    /// while nothing was written or when the section is empty.
-    fn bind(&self, rpass: &mut wgpu::RenderPass<'_>, indices: &Range<u64>) -> bool {
-        let Some(buffer) = self.buffer.as_ref().filter(|_| !indices.is_empty()) else {
-            return false;
+    /// Binds the chunk holding the `count` stream indices of `section` from `offset` into
+    /// `rpass`, unless it is `bound` already, and returns `offset` within that chunk's section;
+    /// `None`, binding nothing, for an empty range or one no written chunk holds.
+    fn place(
+        &self,
+        bound: &mut Option<usize>,
+        rpass: &mut wgpu::RenderPass<'_>,
+        section: Section,
+        offset: u32,
+        count: u32,
+    ) -> Option<u32> {
+        if count == 0 {
+            return None;
+        }
+        let chunks = self.chunks.get(..self.active)?;
+        let range = |chunk: &StreamChunk| match section {
+            Section::Indices => chunk.span.indices.clone(),
+            Section::Edges => chunk.span.edges.clone(),
         };
-        rpass.set_vertex_buffer(0, buffer.slice(self.layout.vertices.clone()));
-        rpass.set_vertex_buffer(1, buffer.slice(self.layout.apex.clone()));
-        rpass.set_index_buffer(buffer.slice(indices.clone()), wgpu::IndexFormat::Uint32);
-        true
+        let at = chunks
+            .partition_point(|chunk| range(chunk).start <= offset)
+            .checked_sub(1)?;
+        let chunk = chunks.get(at).filter(|chunk| chunk.layout.len > 0)?;
+        let held = range(chunk);
+        if offset.checked_add(count)? > held.end {
+            return None;
+        }
+        if *bound != Some(at) {
+            let buffer = chunk.buffer.as_ref()?;
+            let indices = match section {
+                Section::Indices => chunk.layout.indices.clone(),
+                Section::Edges => chunk.layout.edges.clone(),
+            };
+            rpass.set_vertex_buffer(0, buffer.slice(chunk.layout.vertices.clone()));
+            rpass.set_vertex_buffer(1, buffer.slice(chunk.layout.apex.clone()));
+            rpass.set_index_buffer(buffer.slice(indices), wgpu::IndexFormat::Uint32);
+            *bound = Some(at);
+        }
+        Some(offset - held.start)
     }
+}
+
+/// Which index section of a chunk a draw reads.
+#[derive(Debug, Clone, Copy)]
+enum Section {
+    /// The triangle indices.
+    Indices,
+    /// The outline indices.
+    Edges,
 }
 
 #[cfg(test)]
@@ -425,5 +652,88 @@ mod tests {
         let mib = 1u64 << 20;
         assert_eq!(grown_capacity(0, 256 * mib + 1, 256 * mib), None);
         assert_eq!(grown_capacity(64 * mib, 256 * mib + 1, 256 * mib), None);
+    }
+    fn end(vertices: u32, indices: u32, edges: u32) -> StreamEnd {
+        StreamEnd {
+            vertices,
+            indices,
+            edges,
+        }
+    }
+
+    /// Bytes one vertex and its apex take.
+    const VERTEX: u64 = (size_of::<SodVertex>() + size_of::<ApexVertex>()) as u64;
+
+    #[test]
+    fn spans_cut_between_slices_and_fill_up_to_the_limit() {
+        // Three slices of 10 vertices, 12 indices and 6 outline indices each.
+        let ends = [end(10, 12, 6), end(20, 24, 12), end(30, 36, 18)];
+        let slice = 10 * VERTEX + 18 * 4;
+        let (spans, left_out) = chunk_spans(&ends, 2 * slice);
+        assert_eq!(left_out, 0);
+        assert_eq!(
+            spans,
+            [
+                ChunkSpan::between(StreamEnd::default(), ends[1]),
+                ChunkSpan::between(ends[1], ends[2]),
+            ]
+        );
+        for span in &spans {
+            assert!(span.layout().len <= 2 * slice);
+        }
+        let (whole, _) = chunk_spans(&ends, 3 * slice);
+        assert_eq!(whole, [ChunkSpan::between(StreamEnd::default(), ends[2])]);
+    }
+
+    #[test]
+    fn a_slice_alone_past_the_limit_is_left_out() {
+        let ends = [end(1, 3, 0), end(101, 303, 0), end(102, 306, 0)];
+        let (spans, left_out) = chunk_spans(&ends, 10 * VERTEX);
+        assert_eq!(left_out, 1);
+        assert_eq!(
+            spans,
+            [
+                ChunkSpan::between(StreamEnd::default(), ends[0]),
+                ChunkSpan::between(ends[1], ends[2]),
+            ]
+        );
+        assert_eq!(chunk_spans(&[], 1), (Vec::new(), 0));
+    }
+
+    /// The `u32` words of `bytes` in `range`.
+    fn words(bytes: &[u8], range: Range<u64>) -> Vec<u32> {
+        let (Ok(start), Ok(end)) = (usize::try_from(range.start), usize::try_from(range.end))
+        else {
+            return Vec::new();
+        };
+        bytes
+            .get(start..end)
+            .map_or_else(Vec::new, bytemuck::pod_collect_to_vec)
+    }
+
+    #[test]
+    fn a_packed_span_names_its_own_vertices_from_zero() {
+        let mut whole = stream(4, 0, 0);
+        whole.indices = vec![0, 1, 1, 2, 3, 2];
+        whole.edges = vec![0, 1, 2, 3];
+        let span = ChunkSpan {
+            vertices: 2..4,
+            indices: 3..6,
+            edges: 2..4,
+        };
+        let mut staging = Vec::new();
+        pack(&whole, &span, |bytes| staging.extend_from_slice(bytes));
+        let layout = span.layout();
+        assert_eq!(staging.len() as u64, layout.len);
+        assert_eq!(words(&staging, layout.indices), [0, 1, 0]);
+        assert_eq!(words(&staging, layout.edges), [0, 1]);
+        let from_zero = ChunkSpan {
+            vertices: 0..4,
+            indices: 0..6,
+            edges: 0..4,
+        };
+        staging.clear();
+        pack(&whole, &from_zero, |bytes| staging.extend_from_slice(bytes));
+        assert_eq!(words(&staging, from_zero.layout().indices), whole.indices);
     }
 }

@@ -203,6 +203,20 @@ pub(crate) struct WorldStream {
     pub edges: Vec<u32>,
     /// The streamed slices of the frame being restaged, before they replace the lists'.
     pub scratch: Vec<GpuMeshSlice>,
+    /// Where each streamed slice ends, in stream order: a slice's triangles and outline name
+    /// only the vertices between the previous end and its own.
+    pub ends: Vec<StreamEnd>,
+}
+
+/// The lengths of a [`WorldStream`]'s vertex, index and outline lists after one slice.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct StreamEnd {
+    /// [`WorldStream::vertices`]' length, which is also [`WorldStream::apex`]'s.
+    pub vertices: u32,
+    /// [`WorldStream::indices`]' length.
+    pub indices: u32,
+    /// [`WorldStream::edges`]' length.
+    pub edges: u32,
 }
 
 impl WorldStream {
@@ -234,6 +248,11 @@ impl WorldStream {
                 if let Some(clip) = clip {
                     slice = self.clip_last(slice, &clip);
                 }
+                self.ends.push(StreamEnd {
+                    vertices: arena_index(self.vertices.len()),
+                    indices: arena_index(self.indices.len()),
+                    edges: arena_index(self.edges.len()),
+                });
                 streamed.push(slice);
                 Ok(())
             })
@@ -415,6 +434,7 @@ impl WorldStream {
         self.apex.clear();
         self.indices.clear();
         self.edges.clear();
+        self.ends.clear();
     }
 
     /// Appends `slice`'s vertex window, rebased indices and rebased outline, and returns the
@@ -827,6 +847,21 @@ mod tests {
         assert_eq!(
             all.iter().map(|s| s.edge_offset).collect::<Vec<_>>(),
             [0, 8, 24, 32]
+        );
+        let end = |vertices, indices, edges| StreamEnd {
+            vertices,
+            indices,
+            edges,
+        };
+        assert_eq!(
+            stream.ends,
+            [
+                end(4, 6, 8),
+                end(12, 18, 24),
+                end(16, 24, 32),
+                end(20, 30, 40)
+            ],
+            "each slice's end, in stream order"
         );
         // Each streamed slice draws the same vertices, whole and in order, as its source.
         let sources = [slices[1], slices[3], slices[2], slices[4]];
@@ -1566,6 +1601,11 @@ mod tests {
         }
         let crossings = &stream.vertices[3..];
         assert_eq!(crossings.len(), 2, "one crossing per cut edge");
+        assert_eq!(
+            stream.ends.last().map(|end| end.vertices as usize),
+            Some(stream.vertices.len()),
+            "a slice's crossings end with it"
+        );
         for v in crossings {
             assert!(
                 (-v.position[2] - 0.1).abs() < 1e-6,

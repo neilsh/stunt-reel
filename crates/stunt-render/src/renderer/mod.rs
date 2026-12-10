@@ -369,6 +369,10 @@ pub struct RenderOptions {
     /// Needs the scene's font ([`FilmScene::with_font`]) and is ignored by every other look,
     /// whose pages are byte-identical with it on or off. Off by default.
     pub labels: bool,
+    /// The most bytes one world stream buffer may hold, below the device's `max_buffer_size`;
+    /// `None` (the default) is the device's. A smaller cap cuts the stream into more buffers,
+    /// which draws the same page.
+    pub stream_buffer_cap: Option<u64>,
 }
 
 impl Default for RenderOptions {
@@ -379,6 +383,7 @@ impl Default for RenderOptions {
             look: Look::Mode13h,
             effects: ModernEffects::default(),
             labels: false,
+            stream_buffer_cap: None,
         }
     }
 }
@@ -759,6 +764,7 @@ impl Renderer {
         );
         let mut scene_pass =
             SceneRenderer::new(&device, &queue, &pipelines, scene, taken, &options.effects);
+        scene_pass.cap_stream_buffers(options.stream_buffer_cap);
         let sun_depth = camera_resources.sun.as_ref().map(|sun| {
             crate::pipeline::sun_depth_pipeline(
                 &device,
@@ -885,6 +891,7 @@ impl Renderer {
         ));
         let mut scene_pass =
             SceneRenderer::new(&device, &queue, &pipelines, scene, taken, &options.effects);
+        scene_pass.cap_stream_buffers(options.stream_buffer_cap);
         let sun_depth = camera_resources.sun.as_ref().map(|sun| {
             crate::pipeline::sun_depth_pipeline(
                 &device,

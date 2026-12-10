@@ -1857,3 +1857,96 @@ fn unbaked_props_draw_as_their_baked_world() {
         }
     });
 }
+
+/// A world stream cut into several buffers draws the page it draws from one, in every look:
+/// seven ground strips, one reaching behind the eye so the cut includes its crossings, under a
+/// buffer cap that cuts it into two buffers (three in Mode 13h, which cuts the near strip at
+/// the eye).
+#[test]
+fn a_stream_cut_into_several_buffers_draws_the_same_page() {
+    common::gpu_test(|| {
+        let strip = |near: f32, far: f32, index: u8| -> (Vec<SodVertex>, Vec<u32>) {
+            let corners = [[-30.0, far], [30.0, far], [30.0, near], [-30.0, near]]
+                .map(|[x, z]| ground_vertex(x, z, index, UNSHADED, SCENERY_TERRAIN));
+            (corners.to_vec(), vec![0, 1, 2, 0, 2, 3])
+        };
+        let mut parts: Vec<_> = (0u8..6)
+            .map(|k| {
+                let near = -20.0 - 25.0 * f32::from(k);
+                strip(near, near - 20.0, FIRST + 10 * k)
+            })
+            .collect();
+        parts.push(strip(20.0, -15.0, SECOND));
+        let scene = ground_world(parts);
+        for look in [Look::Mode13h, Look::Modern, Look::Diagnostic] {
+            let page = |cap: Option<u64>| {
+                let options = RenderOptions {
+                    look,
+                    stream_buffer_cap: cap,
+                    ..RenderOptions::default()
+                };
+                let mut test =
+                    common::gpu_or_skip_offscreen(&scene, Offscreen::default(), options)?;
+                Some(test.draw(&scene.frame(0.0)))
+            };
+            let (Some(whole), Some(cut)) = (page(None), page(Some(1_200))) else {
+                return;
+            };
+            assert!(
+                whole.layers().iter().filter(|&&l| l != LAYER_NONE).count() > 1_000,
+                "{look:?}: the strips draw"
+            );
+            assert!(whole == cut, "{look:?}: the cut stream draws another page");
+        }
+    });
+}
+
+/// A stream past the cap is written whole every frame, keeping no CPU copy for the 4 KiB skip,
+/// even when the cut leaves one buffer because a slice alone passes the cap and is left out.
+#[test]
+fn a_cut_stream_is_written_whole_each_frame() {
+    common::gpu_test(|| {
+        let strip = |near: f32, quads: u16, index: u8| -> (Vec<SodVertex>, Vec<u32>) {
+            let mut vertices = Vec::new();
+            let mut indices = Vec::new();
+            for q in 0..quads {
+                let x = -30.0 + f32::from(q);
+                let first = u32::try_from(vertices.len()).unwrap();
+                vertices.extend(
+                    [
+                        [x, near - 10.0],
+                        [x + 1.0, near - 10.0],
+                        [x + 1.0, near],
+                        [x, near],
+                    ]
+                    .map(|[x, z]| ground_vertex(x, z, index, UNSHADED, SCENERY_TERRAIN)),
+                );
+                indices.extend([0, 1, 2, 0, 2, 3].map(|at| first + at));
+            }
+            (vertices, indices)
+        };
+        // Three one-quad strips fit one buffer; the 60-quad strip alone passes the cap.
+        let scene = ground_world(vec![
+            strip(-20.0, 1, FIRST),
+            strip(-35.0, 1, FIRST + 10),
+            strip(-50.0, 1, FIRST + 20),
+            strip(-65.0, 60, SECOND),
+        ]);
+        let options = RenderOptions {
+            stream_buffer_cap: Some(3_000),
+            ..RenderOptions::default()
+        };
+        let Some(mut test) = common::gpu_or_skip_offscreen(&scene, Offscreen::default(), options)
+        else {
+            return;
+        };
+        test.draw(&scene.frame(0.0));
+        test.draw(&scene.frame(0.0));
+        let bytes = test.renderer.stream_bytes().expect("a world streams");
+        assert!(bytes.streamed > 0, "the small strips stream");
+        assert_eq!(
+            bytes.written, bytes.streamed,
+            "an unchanged second frame is still written whole"
+        );
+    });
+}

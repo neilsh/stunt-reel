@@ -52,3 +52,11 @@ Instanced draws per shape cannot keep the stores byte-identical: the bake rounds
 * **A per-placement frustum test on the baked mesh** (#920 step 2). Rejected: it removes `0%` of the drawn world vertices, since each placement already has nodes of its own.
 * **Un-bake only (stage D) and keep the upload of what stays.** Leaves the upload and the splitting in place, so it removes less of what the owner's maintainability condition asks to simplify.
 * **One buffer per stream, each with its own write** (design note open call 1 (a)). The owner chose one buffer and one write a frame instead, as #596 packs a frame's uniforms into one write.
+
+## Amendment 2026-12-10: a stream past the buffer limit is cut between slices
+
+[#2220](https://github.com/neilsh/stunt-reel/issues/2220)'s approved plan ([step 3](https://github.com/neilsh/stunt-reel/issues/2220#issuecomment-7568647752)) left a second stream buffer until a frame was shown to pass the device's `max_buffer_size`.
+The open-model kit island at the default `--scenery-detail 32` shows it: SZ3's and SZ2's densest frames stream 2.2 to 2.9 GB, past lavapipe's 2 GiB, and drew no world ([journal](../../work/2026-12/2220_open-model-island-memory/journal.md#2026-12-10-cutting-a-stream-past-the-buffer-limit)).
+So "One write a frame into one growable buffer" and "No buffer splitting" hold only for a stream within the limit.
+A larger stream is cut between slices into runs, each in a buffer of its own laid out as the one buffer is, its indices rebased to its first vertex, and written whole, keeping no copy of its own between frames; the slices draw in the same order, each run's buffers bound before its first slice.
+A slice that alone passes the limit is not drawn, and the run says so once.
