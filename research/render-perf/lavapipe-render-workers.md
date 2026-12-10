@@ -84,6 +84,13 @@ What a render's memory goes to, per worker process, which sets the RAM each `--w
   A shared mesh now clears the corner colours and normals the bake clears, which moved 4 pixels of one SZ3 modern still to what `Bake::All` draws.
   _Source: [Sharing the part of a mesh off the ground plane](../../work/2026-12/2220_open-model-island-memory/journal.md#2026-12-10-sharing-the-part-of-a-mesh-off-the-ground-plane)._
 
+* **A round tree's crown drops the faces wholly inside another clump since #2220 (`[Bounded Observation]`, 2026-12-10, #2220's third change against its parent `f50eb31`, cloud lavapipe, `--force-open-models`, one run each).**
+  A triangle goes when its three corners lie inside one other clump shrunk to the ellipsoid inside its faces at the least jitter: a round tree (`tree:lowpoly:round`) went from 1,776 to 1,479 triangles, SZ3's world, as the `world:` line counts it, from 83,194,705 to 72,023,347 vertices, and its peak from 1,733.1 to 1,717.3 MiB (modern) and 1,598.1 to 1,551.9 MiB (Mode 13h).
+  Its stills moved 17 (modern) and 150 (Mode 13h) of 76,800 pixels at tick 100, and CTRY's Mode 13h tick 1100 by 58; INTRO's did not move.
+  Dropping on the centroid alone reached 966 triangles and 52,727,365 vertices but opened thin gaps where clumps meet.
+  The cut lands in the shared meshes, so the vertices the mesh holds do not change (SZ3 1,435,862 on main and the change).
+  _Source: [Dropping the round trees' hidden crown faces](../../work/2026-12/2220_open-model-island-memory/journal.md#2026-12-10-dropping-the-round-trees-hidden-crown-faces)._
+
 * **What un-baking the world could save (#920's memory case):** with the world not uploaded at all (Span A, one run each) the post-upload resident set fell 413.4 MiB on lavapipe (499.4 to 86.0) and 106.1 MiB on the RTX 4070 (267.8 to 161.7), and the peak 555.7 and 301.0 MiB, upper bounds on what un-baking could save.
   A CPU count puts 333.75 MiB in `LOCATION`'s world buffers, 318.04 MiB (95.4% of the vertices) in nodes un-baking would drop; un-baking would drop 281.5 MiB of buffers net with `outlined()` quads or 308.1 MiB with line-list outlines, once its 823 shapes and 28,434 per-placement entries are added (buffer bytes, not a measured fall; the world's `GpuNode` arena is 56.5 MiB of the 79.7 MiB between 333.75 and 413.4 MiB).
   Memory gives no go while no parity machine is short of it: the trigger to revisit is one whose cores, times a worker's peak, exceed its RAM: about 0.93 GiB on Linux lavapipe before #1093 (section 2), and about 0.72 GiB for a `LOCATION` render of ticks 12-120 on Windows lavapipe after it, with Linux not remeasured (the bullet above).
