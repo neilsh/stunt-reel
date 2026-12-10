@@ -339,7 +339,6 @@ pub const GENERATORS: &[&str] = &[
     "flat:triangle:grey",
     "flat:triangle:olive",
     "flat:triangle:grass",
-    "tree:round",
     "tree:lowpoly:broadleaf",
     "tree:lowpoly:round",
     "tree:lowpoly:oak",
@@ -348,10 +347,12 @@ pub const GENERATORS: &[&str] = &[
     "tree:lowpoly:pine",
     "tree:lowpoly:poplar:mid",
     "tree:lowpoly:clump:mid",
+    "tree:lowpoly:scatter:8:1:1.00:0.20:1.00",
+    "tree:lowpoly:edge:mid:1.00:0.53:0.58",
+    "tree:lowpoly:edge:mid:diag:1.00:0.45:0.98",
+    "tree:lowpoly:edge:mid:anti:thin:1.00:0.31:1.00",
+    "tree:lowpoly:edge:mid:thin:1.00:0.31:0.18",
     "strip:palms",
-    "tree:row",
-    "tree:row:diag",
-    "tree:row:diag2",
     "bush:clump",
     "rock:grey",
     "cactus:green",
@@ -2350,6 +2351,7 @@ mod tests {
                 && !dock::FLAT.contains(name)
                 && **name != "strip:palms"
                 && !name.starts_with("tree:lowpoly:round")
+                && !name.starts_with("tree:lowpoly:edge")
         }) {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             let mut edges = BTreeMap::new();
