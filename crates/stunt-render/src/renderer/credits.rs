@@ -69,6 +69,75 @@ pub(super) fn paint_credits(
     });
 }
 
+/// The 320x200 RGBA raster `paint_credits` paints from, unclipped by any viewport: palette
+/// colour and alpha 255 where `draw_credits` puts a pixel, all zero elsewhere.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "drawn by the window's credits overlay (#2208)")
+)]
+#[expect(
+    clippy::arithmetic_side_effects,
+    clippy::cast_possible_truncation,
+    clippy::cast_possible_wrap,
+    reason = "the checked pixel is inside the 320x200 raster and its constants fit i32"
+)]
+pub(super) fn credits_rgba(
+    font: &PFont,
+    lines: &CreditLines,
+    palette: &[(u8, u8, u8); 256],
+) -> Vec<u8> {
+    let mut rgba = vec![0; MODE13H_WIDTH * MODE13H_HEIGHT * 4];
+    draw_credits(
+        font,
+        lines,
+        ClipRect {
+            left: 0,
+            top: 0,
+            right: MODE13H_WIDTH as i32 - 1,
+            bottom: MODE13H_HEIGHT as i32 - 1,
+        },
+        &mut |x, y, index| {
+            let (Ok(px), Ok(py)) = (usize::try_from(x), usize::try_from(y)) else {
+                return;
+            };
+            if px >= MODE13H_WIDTH || py >= MODE13H_HEIGHT {
+                return;
+            }
+            let Some(&(r, g, b)) = palette.get(usize::from(index)) else {
+                return;
+            };
+            let at = (py * MODE13H_WIDTH + px) * 4;
+            if let Some(texel) = rgba.get_mut(at..at + 4) {
+                texel.copy_from_slice(&[r, g, b, 255]);
+            }
+        },
+    );
+    rgba
+}
+
+/// The Mode 13h texel, along one axis, whose `scaled_span` on an `extent`-pixel axis starting at
+/// `origin` contains page pixel `p`, or `None` when `p` is outside `origin..origin + extent`.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "drawn by the window's credits overlay (#2208)")
+)]
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "u64 holds origin + extent and (p - origin + 1) * mode for u32 inputs"
+)]
+pub(super) fn overlay_texel(p: u32, origin: u32, extent: u32, mode: u32) -> Option<u32> {
+    if extent == 0 {
+        return None;
+    }
+    let (p, origin) = (u64::from(p), u64::from(origin));
+    let end = origin + u64::from(extent);
+    if p < origin || p >= end {
+        return None;
+    }
+    let texel = ((p - origin + 1) * u64::from(mode) - 1) / u64::from(extent);
+    u32::try_from(texel).ok()
+}
+
 /// The page pixels, along one axis, that Mode 13h pixel `at` of `from` covers on a page `to`
 /// pixels long.
 fn scaled_span(at: i32, from: i32, to: i32) -> std::ops::Range<i32> {
@@ -200,5 +269,136 @@ mod tests {
             .filter(|&y| page.indices()[(y * 320 + 158) as usize] == 255)
             .collect();
         assert_eq!(ink, (102..110).collect::<Vec<_>>());
+    }
+
+    #[test]
+    fn overlay_texel_inverts_scaled_span() {
+        let frames = [
+            [0u32, 0, 320, 200],
+            [0, 0, 640, 480],
+            [0, 0, 960, 720],
+            [0, 0, 1280, 960],
+            [160, 0, 960, 720],
+        ];
+        for [x, y, width, height] in frames {
+            for (origin, extent, mode) in [(x, width, 320u32), (y, height, 200u32)] {
+                for p in 0..origin + extent + 3 {
+                    let texel = overlay_texel(p, origin, extent, mode);
+                    if p < origin || p >= origin + extent {
+                        assert_eq!(
+                            texel,
+                            None,
+                            "pixel {p} outside {origin}..{}",
+                            origin + extent
+                        );
+                        continue;
+                    }
+                    let texel = texel.expect("a pixel inside the axis has a texel");
+                    let span = scaled_span(
+                        i32::try_from(texel).expect("a texel fits i32"),
+                        i32::try_from(mode).expect("mode fits i32"),
+                        i32::try_from(extent).expect("extent fits i32"),
+                    );
+                    let offset = i32::try_from(p - origin).expect("offset fits i32");
+                    assert!(
+                        span.contains(&offset),
+                        "pixel {p} - {origin} not in {span:?} of texel {texel}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_overlay_composite_matches_paint_credits() {
+        use stunt_core::contracts::PaletteControls;
+        use stunt_core::credits::CreditLines;
+        use stunt_core::font::PFont;
+
+        let font = PFont::parse(include_bytes!(
+            "../../../../tests/fixtures/synthetic_pfont.bin"
+        ))
+        .expect("synthetic font");
+        let lines = CreditLines::new("I", "");
+        let palette = PaletteControls::default().film_palette();
+        let overlay = credits_rgba(&font, &lines, &palette);
+        assert_eq!(
+            overlay.len(),
+            MODE13H_WIDTH * MODE13H_HEIGHT * 4,
+            "credits_rgba size"
+        );
+
+        for (width, height, frame) in [
+            (640u32, 480u32, [0u32, 0, 640, 480]),
+            (1280, 720, [160, 0, 960, 720]),
+        ] {
+            let blank = vec![0u8; (width * height * 4) as usize];
+            let plane = vec![0u32; (width * height) as usize];
+            let shapes = vec![0u32; (width * height) as usize];
+            let mut painted =
+                RenderedPage::new(PageSize::new(width, height), blank.clone(), &plane, &shapes)
+                    .expect("page");
+            paint_credits(&mut painted, &font, &lines, frame, None, &palette);
+
+            let mut composited = blank;
+            for py in 0..height {
+                for px in 0..width {
+                    let (Some(tx), Some(ty)) = (
+                        overlay_texel(px, frame[0], frame[2], 320),
+                        overlay_texel(py, frame[1], frame[3], 200),
+                    ) else {
+                        continue;
+                    };
+                    let texel = (ty * 320 + tx) as usize * 4;
+                    if overlay[texel + 3] != 255 {
+                        continue;
+                    }
+                    let at = ((py * width + px) * 4) as usize;
+                    composited[at..at + 3].copy_from_slice(&overlay[texel..texel + 3]);
+                }
+            }
+
+            let mut painted_pixels = 0;
+            for (a, b) in painted
+                .rgba()
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(composited.as_chunks::<4>().0)
+            {
+                assert_eq!(
+                    &a[..3],
+                    &b[..3],
+                    "painted page differs from the hand composite"
+                );
+                if a[..3] != [0, 0, 0] {
+                    painted_pixels += 1;
+                }
+            }
+            assert!(painted_pixels > 0, "paint_credits painted nothing");
+        }
+    }
+
+    #[test]
+    fn no_lines_make_a_clear_overlay() {
+        use stunt_core::contracts::PaletteControls;
+        use stunt_core::credits::CreditLines;
+        use stunt_core::font::PFont;
+
+        let font = PFont::parse(include_bytes!(
+            "../../../../tests/fixtures/synthetic_pfont.bin"
+        ))
+        .expect("synthetic font");
+        let palette = PaletteControls::default().film_palette();
+        let overlay = credits_rgba(&font, &CreditLines::new("", ""), &palette);
+        assert_eq!(
+            overlay.len(),
+            256_000,
+            "a 320x200 RGBA overlay is 256000 bytes"
+        );
+        assert!(
+            overlay.iter().all(|&byte| byte == 0),
+            "empty credits do not clear the overlay"
+        );
     }
 }
