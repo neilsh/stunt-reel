@@ -25,6 +25,13 @@ const kitSha256 = field("sha256");
     <style is:global>
       html, body { margin: 0; height: 100%; background: #111; color: #eee; font: 13px system-ui, sans-serif; }
       body { display: flex; flex-direction: column; }
+      /* The element the Fullscreen button enlarges: the controls and the stage stay in it, so
+         they stay on top. Where the browser cannot fullscreen an element (iPhone Safari), the
+         .fill class pins it to the viewport instead, hiding the page chrome behind it. */
+      #player { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+      #player:fullscreen { background: #000; height: 100%; }
+      #player.fill { position: fixed; inset: 0; z-index: 10; background: #000; }
+      #player:fullscreen header, #player.fill header { padding-top: 6px; }
       header, footer { padding: 8px 12px; }
       header h1 { font-size: 16px; margin: 0 0 6px; }
       header a, footer a { color: #9cf; }
@@ -45,6 +52,7 @@ const kitSha256 = field("sha256");
     </style>
   </head>
   <body data-kit-url={kitUrl} data-kit-sha256={kitSha256}>
+    <main id="player">
     <header>
       <h1>Stunt Reel film player</h1>
       <div id="controls">
@@ -67,12 +75,14 @@ const kitSha256 = field("sha256");
         </select></label>
         <input id="seek" type="range" min="0" max="0" step="1" value="0" disabled aria-label="Position" />
         <span id="time">0.0 s</span>
+        <button id="fullscreen" type="button" aria-keyshortcuts="f">Fullscreen</button>
       </div>
       <div id="status">Loading…</div>
     </header>
     <div id="stage"><div id="frame"><canvas id="view" width="960" height="720"></canvas><canvas id="credits" width="320" height="200"></canvas></div></div>
+    </main>
     <footer>
-      <p>Drop a film's <code>.FLM</code> and its <code>.ALL</code> on the picture to play your own; it stays in your browser.
+      <p>Press <kbd>f</kbd> or use the Fullscreen button to fill the screen. Drop a film's <code>.FLM</code> and its <code>.ALL</code> on the picture to play your own; it stays in your browser.
         The island comes from the free <em>Stunt Island</em> demo's <code>PLAYONE.EXE</code>, which the page downloads.</p>
       <p><strong>Browsers:</strong> needs WebGPU with the <code>clip-distances</code> feature, which Chrome has offered since version 131; tested in desktop Chrome, and other Chromium browsers such as Edge should work.
         Firefox (<a href="https://github.com/neilsh/stunt-reel/issues/2176">#2176</a>) and Safari (<a href="https://github.com/neilsh/stunt-reel/issues/2177">#2177</a>) are untested; phones may lack WebGPU.
