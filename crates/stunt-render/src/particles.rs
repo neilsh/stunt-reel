@@ -22,7 +22,9 @@ use stunt_core::scene::{
 };
 
 use crate::pipeline::ParticlePipelines;
-use crate::renderer::{Explosions, Smoke, Sparks};
+use crate::renderer::{Dust, Explosions, Smoke, Sparks};
+
+mod dust;
 use crate::sprite_light::{SPRITE_LIGHT_GAIN, SPRITE_LIGHT_REACH, SPRITE_LIGHTS, SpriteLights};
 
 impl Explosions {
@@ -74,6 +76,10 @@ pub(crate) struct Sphere {
     pub(crate) heat: f32,
     /// Its noise texture's seed.
     pub(crate) seed: u32,
+    /// Smoke: its palette index, the smoke grey's when `None`.
+    pub(crate) colour: Option<u8>,
+    /// A disc's opacity scale, 1 for a sphere.
+    pub(crate) opacity: f32,
 }
 
 /// One spark streak, in world `[I1]` metres.
@@ -365,6 +371,8 @@ fn particles_ruled(blast: &BlastDraw, age: f32, rules: bool) -> Particles {
             radius,
             heat,
             seed,
+            colour: None,
+            opacity: 1.0,
         });
     };
     // A burst slowing under drag and rising, swelling, cooling white to soot, and shrinking by
@@ -516,6 +524,8 @@ pub(crate) fn smoke_particles(smoke: &SmokeDraw, tick: f32) -> Particles {
             radius,
             heat: grey,
             seed,
+            colour: None,
+            opacity: 1.0,
         });
     }
     out
@@ -860,6 +870,7 @@ pub(crate) struct ParticleGpu {
     smoke: Smoke,
     mode: Explosions,
     spark_style: Sparks,
+    dust: Dust,
     mesh: GrowBuffer,
     mesh_count: u32,
     spheres: GrowBuffer,
@@ -886,9 +897,10 @@ impl ParticleGpu {
         smoke: Smoke,
         mode: Explosions,
         spark_style: Sparks,
+        dust: Dust,
         island: Option<&IslandPalette>,
     ) -> Option<Self> {
-        if smoke == Smoke::Cels && mode == Explosions::Cels {
+        if smoke == Smoke::Cels && mode == Explosions::Cels && dust == Dust::None {
             return None;
         }
         let vertices = mode.mesh();
@@ -906,6 +918,7 @@ impl ParticleGpu {
             smoke,
             mode,
             spark_style,
+            dust,
             mesh,
             mesh_count: u32::try_from(vertices.len()).unwrap_or(0),
             spheres: GrowBuffer::default(),
@@ -958,12 +971,25 @@ impl ParticleGpu {
                     .map(|smoke| (smoke.actor, smoke.size, smoke_particles(smoke, frame.tick))),
             )
             .collect();
-        let cards: Vec<Sphere> = frame
+        let mut cards: Vec<Sphere> = frame
             .smoke
             .iter()
             .filter(|_| self.smoke == Smoke::Billboards)
             .flat_map(|smoke| smoke_particles(smoke, frame.tick).spheres)
             .collect();
+        let mut chunks: Vec<(usize, Sphere)> = Vec::new();
+        if self.dust != Dust::None {
+            let bursts = (frame.impacts.iter())
+                .map(|impact| (usize::MAX, dust::Burst::of_impact(impact)))
+                .chain(frame.blasts.iter().filter_map(|blast| {
+                    dust::Burst::of_blast(blast, blast.ground_colour).map(|b| (blast.actor, b))
+                }));
+            for (actor, burst) in bursts {
+                let (discs, bits) = burst.particles(self.dust);
+                cards.extend(discs);
+                chunks.extend(bits.into_iter().map(|s| (actor, s)));
+            }
+        }
         let (r, g, b) = palette
             .get(usize::from(self.smoke_index))
             .copied()
@@ -983,10 +1009,12 @@ impl ParticleGpu {
         };
         let spheres: Vec<SphereInstance> = made
             .iter()
-            .flat_map(|(actor, _, p)| {
+            .flat_map(|(actor, _, p)| p.spheres.iter().map(move |s| (*actor, s)))
+            .chain(chunks.iter().map(|(actor, s)| (*actor, s)))
+            .map(|(actor, s)| {
                 let layer = crate::pipeline::LAYER_FIRST_ACTOR
-                    + u32::try_from(*actor).unwrap_or(u32::MAX - 16);
-                p.spheres.iter().map(move |s| (layer, s))
+                    + u32::try_from(actor).unwrap_or(u32::MAX - 16);
+                (layer, s)
             })
             .map(|(layer, s)| {
                 let at = s.centre - eye;
@@ -997,7 +1025,7 @@ impl ParticleGpu {
                         s.seed,
                         u32::from(s.kind == Kind::Smoke),
                         layer,
-                        u32::from(self.smoke_index),
+                        u32::from(s.colour.unwrap_or(self.smoke_index)),
                     ],
                 }
             })
@@ -1009,8 +1037,13 @@ impl ParticleGpu {
                 let at = s.centre - eye;
                 let card = SphereInstance {
                     centre_radius: [at.x, at.y, at.z, s.radius],
-                    look: [s.heat, SMOKE_CARD_OPACITY, fade, 0.0],
-                    info: [s.seed, 1, 0, u32::from(self.smoke_index)],
+                    look: [s.heat, SMOKE_CARD_OPACITY * s.opacity, fade, 0.0],
+                    info: [
+                        s.seed,
+                        1,
+                        0,
+                        u32::from(s.colour.unwrap_or(self.smoke_index)),
+                    ],
                 };
                 (at.length(), card)
             })
@@ -1130,6 +1163,7 @@ mod tests {
             image_id: None,
             ground: BlastGround::level(GroundPlane::LEVEL_ZERO),
             solids,
+            ground_colour: None,
         }
     }
 

@@ -1,0 +1,258 @@
+//! The modern look's dust (#2255 prototype): where an actor hits the ground ([`ImpactDraw`]) or
+//! an explosion goes off on it ([`BlastDraw`]), soft ground-coloured discs and small chunks,
+//! drawn by the smoke discs' and the spheres' passes.
+//!
+//! As with the explosions, everything is a pure function of the impact and its age (`[I4]`): each
+//! particle's draws come from a hash of the slot, the trigger and its index, its place is
+//! closed-form in the age, and the ground and the solids round the impact keep it out
+//! ([`Keep`]).
+
+use glam::Vec3;
+use stunt_core::scene::{BlastDraw, BlastGround, BlastSolid, IMPACT_LIFE_TICKS, ImpactDraw};
+
+use super::{Draws, Keep, Kind, Sphere, basis, ease, mix, smoothstep, source_key};
+use crate::renderer::Dust;
+
+/// How long the dust discs last, in ticks: the chunks last [`IMPACT_LIFE_TICKS`].
+const DISC_LIFE_TICKS: f32 = 75.0;
+
+/// Gravity on the chunks, in metres a second squared.
+const GRAVITY: f32 = 9.8;
+
+/// The share of a chunk's speed left after its one bounce.
+const BOUNCE: f32 = 0.3;
+
+/// A disc's brightness against its ground colour: lighter than the ground.
+const DISC_LIGHTEN: f32 = 1.1;
+
+/// A chunk's brightness against its ground colour: darker than the ground.
+const CHUNK_DARKEN: f32 = 0.55;
+
+/// One source of dust in a frame.
+pub(crate) struct Burst<'a> {
+    /// The hash every particle of it starts from.
+    key: u64,
+    /// Where on the ground it starts, in `[I1]` metres.
+    at: Vec3,
+    /// Its scale in metres: about the ring's radius at its start.
+    scale: f32,
+    /// Its age as a share of its discs' life (0 to 1), and of its chunks'.
+    disc_age: f32,
+    chunk_age: f32,
+    /// The direction along the ground it was moving, unit, or zero.
+    heading: Vec3,
+    /// The ground's palette index under it.
+    colour: Option<u8>,
+    ground: &'a BlastGround,
+    solids: &'a [BlastSolid],
+}
+
+impl<'a> Burst<'a> {
+    /// The dust of a ground impact: scaled by its shape's radius and its strength.
+    pub(crate) fn of_impact(impact: &'a ImpactDraw) -> Self {
+        let i = &impact.impact;
+        let scale = (0.35 * i.radius).clamp(0.2, 2.0) * i.strength().sqrt();
+        let v = Vec3::from_array(i.before);
+        let flat = Vec3::new(v.x, 0.0, v.z);
+        #[expect(clippy::cast_precision_loss, reason = "a small constant")]
+        let life = IMPACT_LIFE_TICKS as f32;
+        Self {
+            key: mix(source_key(impact.source) ^ (u64::from(i.tick) << 32) ^ (5 << 56)),
+            at: Vec3::from_array(i.at),
+            scale,
+            disc_age: impact.age / DISC_LIFE_TICKS,
+            chunk_age: impact.age / life,
+            heading: flat.normalize_or_zero(),
+            colour: impact.colour,
+            ground: &impact.ground,
+            solids: &impact.solids,
+        }
+    }
+
+    /// The dust of an explosion whose anchor is within its cel's side of the ground, over the
+    /// explosion's own life; `None` for one higher up.
+    pub(crate) fn of_blast(blast: &'a BlastDraw, colour: Option<u8>) -> Option<Self> {
+        let plane = blast.ground.anchor;
+        let up = Vec3::from_array(plane.normal).normalize_or(Vec3::Y);
+        let centre = Vec3::from_array(blast.centre);
+        let height = up.dot(centre) - plane.offset;
+        if height > blast.size || blast.age <= 0.0 || blast.age >= 1.0 {
+            return None;
+        }
+        Some(Self {
+            key: mix(source_key(blast.source) ^ (u64::from(blast.ordinal) << 48) ^ (6 << 56)),
+            at: centre - up * height,
+            scale: 0.2 * blast.size,
+            disc_age: blast.age,
+            chunk_age: blast.age,
+            heading: Vec3::ZERO,
+            colour,
+            ground: &blast.ground,
+            solids: &blast.solids,
+        })
+    }
+
+    fn keep(&self) -> Keep<'a> {
+        Keep {
+            ground: self.ground,
+            solids: self.solids,
+        }
+    }
+
+    /// Its discs (`Kind::Smoke` spheres the smoke disc pass draws) and chunks (spheres) in
+    /// `style`; nothing for [`Dust::None`] or outside its life.
+    pub(crate) fn particles(&self, style: Dust) -> (Vec<Sphere>, Vec<Sphere>) {
+        match style {
+            Dust::None => (Vec::new(), Vec::new()),
+            Dust::Ring => (self.ring(16, 1.0), Vec::new()),
+            Dust::RingDebris => (self.ring(16, 1.0), self.chunks(16, false)),
+            Dust::Spray => (self.spray(), self.chunks(6, true)),
+        }
+    }
+
+    /// `count` discs born on the ground round the spot, rolling outward and a little up,
+    /// swelling and fading, `boost` times as large.
+    fn ring(&self, count: u64, boost: f32) -> Vec<Sphere> {
+        let u = self.disc_age;
+        if !(0.0..1.0).contains(&u) {
+            return Vec::new();
+        }
+        let up = Vec3::from_array(self.ground.anchor.normal).normalize_or(Vec3::Y);
+        let (a, b) = basis(up);
+        let keep = self.keep();
+        let s = self.scale * boost;
+        let fade = smoothstep(0.0, 0.04, u) * (1.0 - u).powf(1.5);
+        let mut out = Vec::new();
+        #[expect(clippy::cast_precision_loss, reason = "a handful of discs")]
+        let n = count as f32;
+        for i in 0..count {
+            let mut d = Draws::new(self.key, 1, i);
+            #[expect(clippy::cast_precision_loss, reason = "a handful of discs")]
+            let turn = (i as f32 + d.range(-0.35, 0.35)) / n;
+            let reach = d.range(1.8, 2.8);
+            let lift = d.range(0.2, 0.6);
+            let girth = d.range(0.5, 0.85);
+            let shade = d.range(0.9, 1.1);
+            let seed = d.seed();
+            let angle = std::f32::consts::TAU * turn;
+            let out_dir = a * angle.cos() + b * angle.sin();
+            let e = ease(u, 4.0);
+            let radius = s * girth * (0.35 + 0.75 * e);
+            let centre =
+                self.at + out_dir * (s * (0.3 + reach * e)) + up * (radius * 0.6 + s * lift * e);
+            let centre = keep.settle(centre, radius * 0.5);
+            out.push(self.disc(centre, radius, fade, shade, seed));
+        }
+        out
+    }
+
+    /// A directional kick-up: discs thrown forward along the heading and up in a cone, taller
+    /// and denser than the ring; the ring where there is no heading.
+    fn spray(&self) -> Vec<Sphere> {
+        if self.heading == Vec3::ZERO {
+            return self.ring(20, 1.2);
+        }
+        let u = self.disc_age;
+        if !(0.0..1.0).contains(&u) {
+            return Vec::new();
+        }
+        let up = Vec3::from_array(self.ground.anchor.normal).normalize_or(Vec3::Y);
+        let side = up.cross(self.heading).normalize_or_zero();
+        let keep = self.keep();
+        let s = self.scale;
+        let fade = smoothstep(0.0, 0.03, u) * (1.0 - u).powf(1.3);
+        let mut out = Vec::new();
+        for i in 0..24 {
+            let mut d = Draws::new(self.key, 2, i);
+            let spread = d.range(-0.6, 0.6);
+            let throw = d.range(1.5, 4.0);
+            let rise = d.range(0.6, 2.4);
+            let girth = d.range(0.55, 0.95);
+            let shade = d.range(0.9, 1.1);
+            let late = d.range(0.0, 0.25);
+            let seed = d.seed();
+            let v = ((u - late) / (1.0 - late)).clamp(0.0, 1.0);
+            if v <= 0.0 {
+                continue;
+            }
+            let e = ease(v, 3.5);
+            let dir = (self.heading + side * spread).normalize_or_zero();
+            let radius = s * girth * (0.4 + 0.9 * e);
+            let centre = self.at + dir * (s * throw * e) + up * (radius * 0.6 + s * rise * e);
+            let centre = keep.settle(centre, radius * 0.5);
+            out.push(self.disc(centre, radius, fade.min(1.0) * 1.1, shade, seed));
+        }
+        out
+    }
+
+    fn disc(&self, centre: Vec3, radius: f32, opacity: f32, shade: f32, seed: u32) -> Sphere {
+        Sphere {
+            kind: Kind::Smoke,
+            centre,
+            radius,
+            heat: 0.45 * DISC_LIGHTEN * shade,
+            seed,
+            colour: self.colour,
+            opacity,
+        }
+    }
+
+    /// `count` small chunks on ballistic arcs that bounce once, rest, and shrink away, half
+    /// ground-coloured and darkened, half the smoke grey; thrown forward along the heading when
+    /// `forward`, else every way.
+    fn chunks(&self, count: u64, forward: bool) -> Vec<Sphere> {
+        let u = self.chunk_age;
+        if !(0.0..1.0).contains(&u) {
+            return Vec::new();
+        }
+        #[expect(clippy::cast_precision_loss, reason = "a small constant")]
+        let t = u * IMPACT_LIFE_TICKS as f32 / 50.0;
+        let up = Vec3::from_array(self.ground.anchor.normal).normalize_or(Vec3::Y);
+        let (a, b) = basis(up);
+        let keep = self.keep();
+        let s = self.scale;
+        let speed = s.sqrt();
+        let mut out = Vec::new();
+        for i in 0..count {
+            let mut d = Draws::new(self.key, 4, i);
+            let angle = std::f32::consts::TAU * d.next();
+            let mut flat = a * angle.cos() + b * angle.sin();
+            if forward && self.heading != Vec3::ZERO {
+                flat = (self.heading * 1.5 + flat * 0.6).normalize_or_zero();
+            }
+            let vh = speed * d.range(1.5, 4.0);
+            let vy = speed * d.range(2.5, 5.5);
+            let size = s * d.range(0.05, 0.11);
+            let seed = d.seed();
+            let grey = i % 2 == 1;
+            let first = 2.0 * vy / GRAVITY;
+            let second = BOUNCE * first;
+            let (along, height) = if t < first {
+                (vh * t, vy * t - 0.5 * GRAVITY * t * t)
+            } else if t < first + second {
+                let k = t - first;
+                let vy2 = BOUNCE * vy;
+                (vh * first + 0.5 * vh * k, vy2 * k - 0.5 * GRAVITY * k * k)
+            } else {
+                (vh * first + 0.5 * vh * second, 0.0)
+            };
+            let shrink = 1.0 - smoothstep(0.75, 1.0, u);
+            let radius = size * shrink;
+            if radius < 0.01 {
+                continue;
+            }
+            let centre = self.at + flat * along + up * (height.max(0.0) + radius);
+            let centre = keep.settle(centre, radius);
+            out.push(Sphere {
+                kind: Kind::Smoke,
+                centre,
+                radius,
+                heat: if grey { 0.3 } else { 0.45 * CHUNK_DARKEN },
+                seed,
+                colour: if grey { None } else { self.colour },
+                opacity: 1.0,
+            });
+        }
+        out
+    }
+}

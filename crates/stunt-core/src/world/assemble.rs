@@ -180,6 +180,20 @@ impl World {
             .unwrap_or(GroundPlane::LEVEL_ZERO)
     }
 
+    /// The terrain patches under `(x, z)` level with the one nearest height `y`, each its
+    /// `MAP.BIN` area and palette index ([`TerrainSurface::colours_near`]).
+    #[must_use]
+    pub fn ground_colours(&self, x: f32, z: f32, y: f32) -> Vec<(u16, u8)> {
+        self.terrain.colours_near(x, z, y)
+    }
+
+    /// The palette index of the prop lying on the terrain at `(x, z)` near height `y`
+    /// ([`TerrainSurface::cover_near`]).
+    #[must_use]
+    pub fn cover_colour(&self, x: f32, z: f32, y: f32) -> Option<u8> {
+        self.terrain.cover_near(x, z, y)
+    }
+
     /// [`Self::ir`] and [`Self::prop_runs`] with [`Self::unbaked`] spliced back in: the mesh
     /// as the bake builds it with every prop's geometry in it.
     #[must_use]
@@ -349,6 +363,7 @@ pub(crate) fn build_world_placed(
         &drawn,
         &mesh,
     );
+    let terrain = terrain.with_cover(&ir);
     // `build_world_ir` always emits the ocean quad, so the extent exists.
     let bounds = unbaked.baked_extent(&ir)?;
     Some(World {

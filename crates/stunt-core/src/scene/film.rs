@@ -32,6 +32,7 @@ use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
 use super::blast::{
     BLAST_REST_METRES, BlastDraw, BlastGround, BlastSite, BlastWords, blast_solids, is_blast,
 };
+use super::impact::{IMPACT_DUST_SIZE, Impact, ImpactDraw, Impacts};
 use super::projection::{
     GateView, IDENTITY_MATRIX, OpenGates, ViewCamera, camera_heading, distance, facing_matrix,
     lifted, max_magnification, min_corner_depth, transform_point,
@@ -442,6 +443,8 @@ pub struct SceneFrame {
     /// The smoke columns among the actors' `OP_ANIMATE`s whose gate is open, drawn cel or not
     /// ([`SmokeDraw`]), in actor order.
     pub smoke: Vec<SmokeDraw>,
+    /// The ground impacts whose dust is up at this tick ([`ImpactDraw`]), in tick order.
+    pub impacts: Vec<ImpactDraw>,
     /// One draw per [`World::view_facing`] prop whose shape is in the table, turned with
     /// this tick's camera heading; drawn as props, never with a shadow.
     pub view_facing: Vec<ActorDraw>,
@@ -506,6 +509,11 @@ pub struct FilmScene {
     smoke: bool,
     /// What the explosions read every frame, built on the first frame that has any.
     blast_cache: OnceLock<BlastCache>,
+    /// Whether frames carry their ground impacts ([`SceneFrame::impacts`]); set by
+    /// [`Self::with_impacts`].
+    impacts: bool,
+    /// The scene's ground impacts, built on the first frame that asks.
+    impact_cache: OnceLock<Impacts>,
 }
 
 /// What a scene's explosions read every frame: each slot's ages and each shape's extent.
@@ -561,6 +569,8 @@ impl FilmScene {
             blasts: false,
             smoke: false,
             blast_cache: OnceLock::new(),
+            impacts: false,
+            impact_cache: OnceLock::new(),
         };
         scene.index_facing();
         scene
@@ -592,6 +602,50 @@ impl FilmScene {
     pub fn with_blasts(mut self) -> Self {
         self.blasts = true;
         self
+    }
+
+    /// Makes each frame carry its ground impacts ([`SceneFrame::impacts`]), which only the
+    /// modern look's dust reads; without it the list stays empty and costs nothing.
+    #[must_use]
+    pub fn with_impacts(mut self) -> Self {
+        self.impacts = true;
+        self
+    }
+
+    /// The scene's ground impacts ([`Impacts::new`]), built once.
+    pub fn impacts(&self) -> &Impacts {
+        self.impact_cache.get_or_init(|| {
+            Impacts::new(
+                &self.timeline,
+                |p| {
+                    let [x, y, z] = p;
+                    let plane = self
+                        .world
+                        .as_ref()
+                        .map_or(GroundPlane::LEVEL_ZERO, |w| w.ground_plane(x, z, y));
+                    let [nx, ny, nz] = plane.normal;
+                    (ny.abs() > 1e-4).then(|| (plane.offset - nx * x - nz * z) / ny)
+                },
+                |actor| {
+                    let shape = self.shapes.get(&actor.shape_id)?;
+                    let extent = shape.extent()?;
+                    let matrix = lifted(actor.compute_world_matrix(), shape);
+                    let lowest = (0..8)
+                        .map(|k: u8| {
+                            let corner = [0, 1, 2].map(|axis| {
+                                if k & (1 << axis) == 0 {
+                                    extent.min[axis]
+                                } else {
+                                    extent.max[axis]
+                                }
+                            });
+                            transform_point(&matrix, corner)[1]
+                        })
+                        .fold(f32::INFINITY, f32::min);
+                    Some((lowest, extent.radius))
+                },
+            )
+        })
     }
 
     /// Makes each frame carry its smoke columns ([`SceneFrame::smoke`]), which only the modern
@@ -1029,6 +1083,7 @@ impl FilmScene {
                 sprites: Vec::new(),
                 blasts: Vec::new(),
                 smoke: Vec::new(),
+                impacts: Vec::new(),
                 view_facing: Vec::new(),
                 palette: PaletteControls::default(),
                 credits: None,
@@ -1147,8 +1202,19 @@ impl FilmScene {
         } else {
             moving_draws(&actors, previous_actors.as_deref())
         };
-        let blasts = self.blasts(tick, &found, &actors, &view_facing, &moving);
+        let terrain_ranks = self
+            .world
+            .as_ref()
+            .map_or_default(|w| w.ground_order.ranks(dos_axes(record.camera.eye)));
+        let blasts = self.blasts(tick, &found, &actors, &view_facing, &moving, &terrain_ranks);
         let smoke = self.smoke(&puffs, &actors, &view_facing, &moving);
+        let impacts = self.impact_draws(
+            tick,
+            &actors,
+            &view_facing,
+            previous_actors.as_deref(),
+            &terrain_ranks,
+        );
         SceneFrame {
             tick,
             view: ViewCamera::from_authored(&record.camera),
@@ -1158,13 +1224,11 @@ impl FilmScene {
             sprites,
             blasts,
             smoke,
+            impacts,
             view_facing,
             palette: record.palette,
             credits: self.timeline.credits_at(tick).cloned(),
-            terrain_ranks: self
-                .world
-                .as_ref()
-                .map_or_default(|w| w.ground_order.ranks(dos_axes(record.camera.eye))),
+            terrain_ranks,
         }
     }
 
@@ -1259,6 +1323,7 @@ impl FilmScene {
         draws: &[ActorDraw],
         facing: &[ActorDraw],
         moving: &[bool],
+        ranks: &[u16],
     ) -> Vec<BlastDraw> {
         if found.is_empty() {
             return Vec::new();
@@ -1283,6 +1348,7 @@ impl FilmScene {
                     word: blast.word,
                     age: cache.words.age(blast.slot, tick).unwrap_or(0.0),
                     image_id: blast.image_id,
+                    ground_colour: self.ground_colour(blast.centre, ranks),
                     ground: self.ground_round(blast.centre, blast.size),
                     solids: blast_solids(
                         &site,
@@ -1345,6 +1411,82 @@ impl FilmScene {
                 })
             })
             .collect()
+    }
+
+    /// The [`ImpactDraw`]s of the impacts whose dust is up at `tick`, among the frame's actor
+    /// draws `draws` and view-facing props `facing`; `previous` the actors a tick before, as
+    /// for [`Self::blasts`]. Empty unless [`Self::with_impacts`].
+    fn impact_draws(
+        &self,
+        tick: f32,
+        draws: &[ActorDraw],
+        facing: &[ActorDraw],
+        previous: Option<&[ActorTransform]>,
+        ranks: &[u16],
+    ) -> Vec<ImpactDraw> {
+        if !self.impacts {
+            return Vec::new();
+        }
+        let live: Vec<Impact> = self.impacts().live(tick).copied().collect();
+        if live.is_empty() {
+            return Vec::new();
+        }
+        let cache = self.blast_cache.get_or_init(|| self.blast_cache());
+        let moving = moving_draws(draws, previous);
+        live.into_iter()
+            .map(|impact| {
+                let own = draws
+                    .iter()
+                    .position(|d| d.source == DrawSource::Actor(impact.slot))
+                    .unwrap_or(usize::MAX);
+                let site = BlastSite {
+                    centre: impact.at,
+                    size: IMPACT_DUST_SIZE,
+                    own,
+                    actors: draws,
+                    moving: &moving,
+                };
+                let [x, y, z] = impact.at;
+                #[expect(clippy::cast_precision_loss, reason = "film ticks are far below 2^24")]
+                let age = tick - impact.tick as f32;
+                ImpactDraw {
+                    source: DrawSource::Actor(impact.slot),
+                    impact,
+                    age,
+                    ground: self.ground_round(impact.at, IMPACT_DUST_SIZE),
+                    solids: blast_solids(
+                        &site,
+                        |id| cache.extents.get(&id).copied(),
+                        self.world.as_ref().map(|w| &w.placements),
+                        facing,
+                    ),
+                    colour: self.ground_colour([x, y, z], ranks),
+                }
+            })
+            .collect()
+    }
+
+    /// The palette index of the ground drawn under `p`: a prop lying on the terrain there (a
+    /// field, sand, a road), else of the terrain patches level under it the one the walk paints
+    /// last by `ranks` ([`SceneFrame::terrain_ranks`]); `None` off the map or without a world.
+    fn ground_colour(&self, p: [f32; 3], ranks: &[u16]) -> Option<u8> {
+        let [x, y, z] = p;
+        let world = self.world.as_ref()?;
+        let plane = world.ground_plane(x, z, y);
+        let [nx, ny, nz] = plane.normal;
+        let y = if ny.abs() > 1e-4 {
+            (plane.offset - nx * x - nz * z) / ny
+        } else {
+            y
+        };
+        if let Some(colour) = world.cover_colour(x, z, y) {
+            return Some(colour);
+        }
+        let patches = world.ground_colours(x, z, y);
+        patches
+            .iter()
+            .max_by_key(|(area, _)| ranks.get(usize::from(*area)).copied().unwrap_or(0))
+            .map(|&(_, colour)| colour)
     }
 
     /// The ground round `centre` for a blast or column `size` across ([`BlastGround::sampled`]),

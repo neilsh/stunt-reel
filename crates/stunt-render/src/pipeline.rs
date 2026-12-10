@@ -839,8 +839,9 @@ impl RenderPipelines {
                 // discs for billboard smoke.
                 let sparks =
                     (effects.explosions != Explosions::Cels).then_some(effects.sparks.blend);
-                let cards = effects.smoke == Smoke::Billboards;
-                let any = sparks.is_some() || effects.smoke != Smoke::Cels;
+                let dust = effects.dust != crate::renderer::Dust::None;
+                let cards = effects.smoke == Smoke::Billboards || dust;
+                let any = sparks.is_some() || effects.smoke != Smoke::Cels || dust;
                 (look == Look::Modern && any).then(|| {
                     particle_pipelines(
                         device,

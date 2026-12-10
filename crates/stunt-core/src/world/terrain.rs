@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 
 use crate::anchor::AnchorPoint;
-use crate::contracts::{SCENERY_TERRAIN, SodModelIr, SodVertex, arena_index};
+use crate::contracts::{SCENERY_TERRAIN, SodModelIr, SodVertex, VERTEX_FLAG_LINE, arena_index};
 
 use super::map_bin::MapArea;
 use super::mesh::{FLAGS_UNSHADED, UP};
@@ -444,6 +444,11 @@ const GROUND_LIE_TOLERANCE: f32 = 0.1;
 #[derive(Clone, Debug, Default)]
 pub struct TerrainSurface {
     triangles: Vec<[[f32; 3]; 3]>,
+    /// Each triangle's patch: its `MAP.BIN` area and its colour, a palette index.
+    colours: Vec<(u16, u8)>,
+    /// The world mesh's filled prop triangles lying on the terrain (fields, sand, roads), each
+    /// with its palette index, in mesh order ([`Self::with_cover`]).
+    cover: Vec<([[f32; 3]; 3], u8)>,
 }
 
 impl TerrainSurface {
@@ -457,18 +462,67 @@ impl TerrainSurface {
             })
             .collect();
         let mut triangles = Vec::new();
-        for area in map_areas {
+        let mut colours = Vec::new();
+        for (index, area) in map_areas.iter().enumerate() {
             let Some(corners) = patch_corners(&pts, anchors, area) else {
                 continue;
             };
             let [first, rest @ ..] = corners.as_slice() else {
                 continue;
             };
+            let index = u16::try_from(index).unwrap_or(u16::MAX);
             for (&b, &c) in rest.iter().zip(rest.iter().skip(1)) {
                 triangles.push([*first, b, c]);
+                colours.push((index, area.color));
             }
         }
-        Self { triangles }
+        Self {
+            triangles,
+            colours,
+            cover: Vec::new(),
+        }
+    }
+
+    /// Keeps the filled prop triangles of `ir` whose corners all lie within
+    /// [`GROUND_LIE_TOLERANCE`] of the terrain under them, for [`Self::cover_near`].
+    #[must_use]
+    pub(super) fn with_cover(mut self, ir: &SodModelIr) -> Self {
+        let vertex = |i: u32| ir.vertices.get(i as usize);
+        for tri in ir.indices.as_chunks::<3>().0 {
+            let [Some(a), Some(b), Some(c)] = tri.map(vertex) else {
+                continue;
+            };
+            let corners = [a, b, c];
+            if corners
+                .iter()
+                .any(|v| v.scenery_class == SCENERY_TERRAIN || v.flags & VERTEX_FLAG_LINE != 0)
+            {
+                continue;
+            }
+            let lies = corners.iter().all(|v| {
+                let [x, y, z] = v.position;
+                self.height_near(x, z, y)
+                    .is_some_and(|h| (h - y).abs() <= GROUND_LIE_TOLERANCE)
+            });
+            if lies {
+                self.cover
+                    .push((corners.map(|v| v.position), a.palette_index));
+            }
+        }
+        self
+    }
+
+    /// The palette index of the last prop triangle of [`Self::with_cover`] over `(x, z)` within
+    /// [`GROUND_LIE_TOLERANCE`] of height `y`; `None` where none is.
+    #[must_use]
+    pub fn cover_near(&self, x: f32, z: f32, y: f32) -> Option<u8> {
+        self.cover
+            .iter()
+            .rev()
+            .find(|(t, _)| {
+                height_over(t, x, z).is_some_and(|h| (h - y).abs() <= 2.0 * GROUND_LIE_TOLERANCE)
+            })
+            .map(|&(_, colour)| colour)
     }
 
     /// The height of the terrain triangle over `(x, z)` that is nearest `y`, where several
@@ -485,28 +539,60 @@ impl TerrainSurface {
         GroundPlane::through(t[0], t[1], t[2])
     }
 
+    /// The patches over `(x, z)` level with the one whose height there is nearest `y`, each
+    /// its `MAP.BIN` area and its palette index, in area order: overlapping flat patches, of
+    /// which the walk paints one last. Empty off the map.
+    #[must_use]
+    pub fn colours_near(&self, x: f32, z: f32, y: f32) -> Vec<(u16, u8)> {
+        const LEVEL: f32 = 0.05;
+        let Some((_, height)) = self.index_near(x, z, y) else {
+            return Vec::new();
+        };
+        let mut out: Vec<(u16, u8)> = (0..self.triangles.len())
+            .filter(|&i| {
+                self.height_in(i, x, z)
+                    .is_some_and(|h| (h - height).abs() <= LEVEL)
+            })
+            .filter_map(|i| self.colours.get(i).copied())
+            .collect();
+        out.dedup();
+        out
+    }
+
     /// The triangle over `(x, z)` whose height there is nearest `y`, with that height.
     fn triangle_near(&self, x: f32, z: f32, y: f32) -> Option<(&[[f32; 3]; 3], f32)> {
-        // A point on a shared edge counts for both triangles.
-        const EDGE_SLACK: f32 = -1e-4;
-        self.triangles
-            .iter()
-            .filter_map(|t| {
-                let denom = (t[1][2] - t[2][2]) * (t[0][0] - t[2][0])
-                    + (t[2][0] - t[1][0]) * (t[0][2] - t[2][2]);
-                if denom.abs() < 1e-9 {
-                    return None;
-                }
-                let a = ((t[1][2] - t[2][2]) * (x - t[2][0]) + (t[2][0] - t[1][0]) * (z - t[2][2]))
-                    / denom;
-                let b = ((t[2][2] - t[0][2]) * (x - t[2][0]) + (t[0][0] - t[2][0]) * (z - t[2][2]))
-                    / denom;
-                let c = 1.0 - a - b;
-                (a >= EDGE_SLACK && b >= EDGE_SLACK && c >= EDGE_SLACK)
-                    .then(|| (t, a * t[0][1] + b * t[1][1] + c * t[2][1]))
-            })
+        let (index, height) = self.index_near(x, z, y)?;
+        Some((self.triangles.get(index)?, height))
+    }
+
+    /// The index of the triangle over `(x, z)` whose height there is nearest `y`, with that
+    /// height.
+    fn index_near(&self, x: f32, z: f32, y: f32) -> Option<(usize, f32)> {
+        (0..self.triangles.len())
+            .filter_map(|index| Some((index, self.height_in(index, x, z)?)))
             .min_by(|(_, p), (_, q)| (p - y).abs().total_cmp(&(q - y).abs()))
     }
+
+    /// The height of triangle `index` over `(x, z)`; `None` when it is not over it.
+    fn height_in(&self, index: usize, x: f32, z: f32) -> Option<f32> {
+        height_over(self.triangles.get(index)?, x, z)
+    }
+}
+
+/// The height of triangle `t` over `(x, z)`; `None` when it is not over it.
+fn height_over(t: &[[f32; 3]; 3], x: f32, z: f32) -> Option<f32> {
+    // A point on a shared edge counts for both triangles.
+    const EDGE_SLACK: f32 = -1e-4;
+    let denom =
+        (t[1][2] - t[2][2]) * (t[0][0] - t[2][0]) + (t[2][0] - t[1][0]) * (t[0][2] - t[2][2]);
+    if denom.abs() < 1e-9 {
+        return None;
+    }
+    let a = ((t[1][2] - t[2][2]) * (x - t[2][0]) + (t[2][0] - t[1][0]) * (z - t[2][2])) / denom;
+    let b = ((t[2][2] - t[0][2]) * (x - t[2][0]) + (t[0][0] - t[2][0]) * (z - t[2][2])) / denom;
+    let c = 1.0 - a - b;
+    (a >= EDGE_SLACK && b >= EDGE_SLACK && c >= EDGE_SLACK)
+        .then(|| a * t[0][1] + b * t[1][1] + c * t[2][1])
 }
 
 /// The world vertices of a ground-decal prop snapped onto the terrain; `None` for any other prop.

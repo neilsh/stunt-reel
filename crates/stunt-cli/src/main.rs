@@ -233,6 +233,38 @@ fn main() {
     if config.effects.smoke != stunt_render::Smoke::Cels {
         scene = scene.with_smoke();
     }
+    if config.effects.dust != stunt_render::Dust::None {
+        scene = scene.with_impacts();
+    }
+    if let Some(at) = env::var_os("DBG_GROUND") {
+        let v: Vec<f32> = at.to_string_lossy().split(',').filter_map(|t| t.parse().ok()).collect();
+        if let (Some(w), [x, z]) = (scene.world(), v.as_slice()) {
+            println!("{:?} {:?}", w.ground_colours(*x, *z, 0.0), w.cover_colour(*x, *z, 0.0));
+        }
+        return;
+    }
+    if env::var_os("DBG_IMPACTS").is_some() {
+        // #2255 prototype census: the guessed ground impacts, as CSV.
+        println!("tick,slot,shape,radius,clearance,x,y,z,fall_mps,change_mps,speed_after_mps");
+        for i in scene.impacts().all() {
+            let speed = |v: [f32; 3]| (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+            println!(
+                "{},{},0x{:04X},{:.2},{:.2},{:.1},{:.1},{:.1},{:.1},{:.1},{:.1}",
+                i.tick,
+                i.slot,
+                i.shape,
+                i.radius,
+                i.clearance,
+                i.at[0],
+                i.at[1],
+                i.at[2],
+                -i.before[1],
+                i.change(),
+                speed(i.after)
+            );
+        }
+        return;
+    }
 
     if config.headless {
         if let Err(e) = headless::run_headless(&config, &mut scene, film, scene_times) {

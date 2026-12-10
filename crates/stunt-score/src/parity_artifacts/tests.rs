@@ -25,6 +25,7 @@ fn frame() -> SceneFrame {
         sprites: Vec::new(),
         blasts: Vec::new(),
         smoke: Vec::new(),
+        impacts: Vec::new(),
         view_facing: Vec::new(),
         palette: PaletteControls {
             sky: 0x2000,
