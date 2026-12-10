@@ -790,6 +790,34 @@ fn poplar(leaf: &str) -> Option<Tris> {
     Some(tris)
 }
 
+/// `tree:lowpoly:clump:<leaf>`: the forest's bush clumps (0x075C-0x076F), three trunkless
+/// round crowns on the ground in the round tree's leaf bands.
+fn clump_trio(leaf: &str) -> Option<Tris> {
+    let base = round_variant(&format!("tree:lowpoly:round:olive:{leaf}"))?;
+    let r = Recipe { seed: 37.0, ..base };
+    let shades = leaf_shades(r.leaf);
+    let mut tris = Tris::new();
+    // (x, z, radius, height) of each crown, as the prism clump placed them.
+    let crowns: [(f32, f32, f32, f32); 3] = [
+        (0.32, 0.38, 0.32, 1.0),
+        (0.70, 0.32, 0.30, 0.75),
+        (0.62, 0.72, 0.28, 0.60),
+    ];
+    for (k, &(x, z, radius, height)) in crowns.iter().enumerate() {
+        #[expect(clippy::cast_precision_loss, reason = "three crowns")]
+        let index = (k + 1) as f32;
+        clump(
+            &mut tris,
+            &r,
+            index,
+            [x, height / 2.0, z],
+            [radius, height / 2.0],
+            &shades,
+        );
+    }
+    Some(tris)
+}
+
 /// Grass crossed corner to corner by a sand strip, with four palms where 0x04F7 has them,
 /// sampled grass 192-194, sand 83, trunks 67-75. In unit coordinates.
 fn palm_strip() -> Tris {
@@ -878,9 +906,13 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     let tris = match name {
         "tree:lowpoly:pine" => pine(),
         "strip:palms" => palm_strip(),
-        _ => match name.strip_prefix("tree:lowpoly:poplar:") {
-            Some(leaf) => poplar(leaf)?,
-            None => build(&recipe(name)?),
+        _ => match (
+            name.strip_prefix("tree:lowpoly:clump:"),
+            name.strip_prefix("tree:lowpoly:poplar:"),
+        ) {
+            (Some(leaf), _) => clump_trio(leaf)?,
+            (None, Some(leaf)) => poplar(leaf)?,
+            (None, None) => build(&recipe(name)?),
         },
     };
     let mut lo = [f32::MAX; 3];
@@ -938,6 +970,16 @@ mod tests {
         }
         assert!(mesh("tree:lowpoly:poplar:pink").is_none());
         assert!(mesh("tree:lowpoly:poplar").is_none());
+    }
+
+    #[test]
+    fn every_clump_variant_has_a_mesh_and_a_bad_one_none() {
+        for leaf in ["light", "mid", "middark", "dark"] {
+            let tree = mesh(&format!("tree:lowpoly:clump:{leaf}")).expect("a known band");
+            assert!(tree.triangles.len() >= 3 * 80, "{leaf}");
+        }
+        assert!(mesh("tree:lowpoly:clump:pink").is_none());
+        assert!(mesh("tree:lowpoly:clump").is_none());
     }
 
     #[test]

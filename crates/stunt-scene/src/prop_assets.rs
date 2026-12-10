@@ -239,7 +239,7 @@ fn pick_scatter_row<'a>(file: &'a AssetsFile, p: &PropOpenModel) -> Option<&'a A
 /// with several models picks by the prop's id. A missing mapping
 /// file leaves everything as it was. Model colours snap to `snap`, the palette the island draws in;
 /// their modern-look corner colours take `island`'s hues ([`IslandPalette::recolour`]).
-pub(crate) fn apply_prop_assets(
+pub fn apply_prop_assets(
     props: &mut [PropOpenModel],
     features: &mut IslandFeatures,
     assets: &OpenAssets<'_>,
@@ -653,7 +653,7 @@ fn nearest_index(rgb: [f32; 3]) -> u8 {
 /// The palette index nearest `rgb`, as `nearest_index` picks, among every entry from `first`
 /// on, so a sprite cel's pixel never lands on the transparent index 0; a cel may take the
 /// effect colours a model may not.
-pub(crate) fn nearest_index_from(rgb: [f32; 3], palette: &[(u8, u8, u8); 256], first: usize) -> u8 {
+pub fn nearest_index_from(rgb: [f32; 3], palette: &[(u8, u8, u8); 256], first: usize) -> u8 {
     nearest_index_in(rgb, palette, first, palette.len())
 }
 
@@ -944,7 +944,7 @@ mod tests {
         tint: Option<[u8; 3]>,
         texture: Option<&std::path::Path>,
     ) -> Result<OpenModelMesh, String> {
-        let source = crate::assets::DirSource::new("/");
+        let source = crate::test_support::DirSource::new("/");
         let assets = OpenAssets {
             source: &source,
             open: String::new(),
@@ -1272,14 +1272,14 @@ mod tests {
             )
             .expect("mapping write");
             let mut features =
-                crate::island_features::read_island_features(&root.join("data/open/features.toml"))
+                crate::test_support::read_island_features(&root.join("data/open/features.toml"))
                     .expect("features");
             let mut props = [block()];
             let glyph = format!(
                 "assets/packs/quantico-letters/Models/{}",
                 letter_file("excl")
             );
-            let source: stunt_scene::MemSource = [
+            let source: crate::MemSource = [
                 (
                     "open/props/actors-letters.toml".to_owned(),
                     std::fs::read(dir.join("props/actors-letters.toml")).expect("props"),
@@ -1457,8 +1457,7 @@ mod tests {
         let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
             .expect("mapping reads");
         let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
-        let props =
-            crate::island_features::read_props(&root.join("data/open")).expect("props read");
+        let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
         for row in file.asset.iter().filter(|r| !r.names_ids()) {
             assert!(
                 props
@@ -1477,8 +1476,7 @@ mod tests {
         let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
             .expect("mapping reads");
         let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
-        let props =
-            crate::island_features::read_props(&root.join("data/open")).expect("props read");
+        let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
         let mut checked = 0;
         for row in file.asset.iter().filter(|r| r.split) {
             let models: Vec<OpenModelMesh> = row
@@ -1558,8 +1556,7 @@ mod tests {
         let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
             .expect("mapping reads");
         let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
-        let props =
-            crate::island_features::read_props(&root.join("data/open")).expect("props read");
+        let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
         let sorted = |d: [f32; 3]| [d[0].max(d[2]), d[1], d[0].min(d[2])];
         let mut checked = 0;
         for row in &file.asset {

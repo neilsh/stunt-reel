@@ -340,6 +340,7 @@ pub const GENERATORS: &[&str] = &[
     "tree:lowpoly:willow",
     "tree:lowpoly:pine",
     "tree:lowpoly:poplar:mid",
+    "tree:lowpoly:clump:mid",
     "strip:palms",
     "tree:row",
     "tree:row:diag",
