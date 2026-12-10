@@ -40,10 +40,6 @@ pub(super) const FLAT: &[&str] = &[
 #[cfg(test)]
 /// The solid generators: trees, bushes, fences, walls, tunnels and bridges.
 pub(super) const SOLID: &[&str] = &[
-    "tree:round",
-    "tree:row",
-    "tree:row:diag",
-    "tree:row:diag2",
     "bush:clump",
     "fence:rail",
     "fence:edge",
@@ -117,11 +113,6 @@ const LEAF: Paint = Paint {
     base: 168,
     dim: 2,
     bright: 14,
-};
-const TRUNK: Paint = Paint {
-    base: 128,
-    dim: 2,
-    bright: 9,
 };
 /// Barn walls: the red ramp's bright levels.
 const BARN_RED: Paint = Paint {
@@ -222,13 +213,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "flat:fill:water" => flat_bands(&[(1.0, WATER)]),
         "flat:fill:olive" => flat_bands(&[(1.0, SCRUB)]),
         "flat:fill:dark" => flat_bands(&[(1.0, DARK_GREEN)]),
-        "tree:round" => tree_round(),
-        "tree:row" => tree_row(
-            &[[0.1, 0.5], [0.3, 0.5], [0.5, 0.5], [0.7, 0.5], [0.9, 0.5]],
-            0.12,
-        ),
-        "tree:row:diag" => tree_row(&diagonal(false), 0.14),
-        "tree:row:diag2" => tree_row(&diagonal(true), 0.14),
         "bush:clump" => bush_clump(),
         "fence:rail" => fence_rail(),
         "fence:edge" => fence_edge(),
@@ -488,36 +472,6 @@ fn flat_strip(line: &[[f32; 2]], width: f32, paint: Paint) -> OpenModelMesh {
         let b1 = clamp([b[0] + sb[0], b[1] + sb[1]]);
         ground_tri(&mut mesh, a0, b0, b1, paint);
         ground_tri(&mut mesh, a0, b1, a1, paint);
-    }
-    mesh
-}
-
-/// Five points on the diagonal from `(0, 0)` to `(1, 1)`, or from `(1, 0)` to `(0, 1)` when
-/// `mirror`, kept `0.14` in from the corners.
-fn diagonal(mirror: bool) -> [[f32; 2]; 5] {
-    [0.14, 0.32, 0.5, 0.68, 0.86].map(|t| [if mirror { 1.0 - t } else { t }, t])
-}
-
-/// Appends a tree about `(x, z)`: a trunk to `0.35` and a two-tier canopy of `radius` to `1`.
-fn push_tree(mesh: &mut OpenModelMesh, (x, z): (f32, f32), radius: f32) {
-    prism(mesh, (x, z), radius * 0.16, 0.0, 0.35, 6, TRUNK);
-    prism(mesh, (x, z), radius, 0.3, 0.78, 8, LEAF);
-    prism(mesh, (x, z), radius * 0.7, 0.78, 1.0, 8, LEAF);
-}
-
-/// A broadleaf tree filling the unit box.
-fn tree_round() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    push_tree(&mut mesh, (0.5, 0.5), 0.5);
-    mesh
-}
-
-/// A row of trees, one at each of `spots`, canopies of `radius`.
-fn tree_row(spots: &[[f32; 2]], radius: f32) -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    for &[x, z] in spots {
-        let r = radius.min(x).min(1.0 - x).min(z).min(1.0 - z).max(0.05);
-        push_tree(&mut mesh, (x, z), r);
     }
     mesh
 }

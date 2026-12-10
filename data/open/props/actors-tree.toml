@@ -1,0 +1,542 @@
+# actors-tree rows split out of actors.toml when it outgrew 24 KiB.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-tree"
+
+[[prop]]
+id = 0x021F
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0220
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0222
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0223
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0225
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0226
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0299
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x029B
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x029C
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x029E
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x029F
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x035F
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0360
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0362
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0363
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0365
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0366
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x03A2
+solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03A6
+solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03AA
+solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03AE
+solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03B2
+solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x03B5
+solid = true
+generator = "tree:lowpoly:scatter:27:181:1.00:0.09:1.00"
+
+[[prop]]
+id = 0x03B6
+solid = true
+generator = "tree:lowpoly:scatter:22:182:1.00:0.09:1.00"
+
+[[prop]]
+id = 0x03B7
+solid = true
+generator = "tree:lowpoly:scatter:14:183:0.77:0.09:1.00"
+
+[[prop]]
+id = 0x03B8
+solid = true
+generator = "tree:lowpoly:scatter:29:184:1.00:0.09:1.00"
+
+[[prop]]
+id = 0x03B9
+solid = true
+generator = "tree:lowpoly:scatter:21:185:1.00:0.09:1.00"
+
+[[prop]]
+id = 0x03BA
+solid = true
+generator = "tree:lowpoly:scatter:16:186:0.89:0.09:1.00"
+
+[[prop]]
+id = 0x03BB
+solid = true
+generator = "tree:lowpoly:scatter:29:187:1.00:0.09:1.00"
+
+[[prop]]
+id = 0x03BC
+solid = true
+generator = "tree:lowpoly:scatter:24:188:1.00:0.09:1.00"
+
+[[prop]]
+id = 0x03BD
+solid = true
+generator = "tree:lowpoly:scatter:14:189:0.87:0.10:1.00"
+
+[[prop]]
+id = 0x04AF
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x04B0
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x04B2
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x04B3
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x04B5
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x04B6
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0502
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0503
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0505
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0506
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x0509
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x050C
+solid = true
+generator = "tree:lowpoly:clump:mid"
+
+[[prop]]
+id = 0x050D
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x050F
+solid = true
+generator = "tree:lowpoly:clump:mid"
+
+[[prop]]
+id = 0x0510
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0512
+solid = true
+generator = "tree:lowpoly:clump:mid"
+
+[[prop]]
+id = 0x0513
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0597
+solid = true
+generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
+id = 0x0598
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x059A
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x059B
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x059D
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x059E
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0753
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0756
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0757
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0759
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x075A
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x0770
+solid = true
+generator = "tree:lowpoly:scatter:3:112:1.00:0.19:0.97"
+
+[[prop]]
+id = 0x0773
+solid = true
+generator = "tree:lowpoly:edge:light:thin:1.00:0.31:0.18"
+
+[[prop]]
+id = 0x0774
+solid = true
+generator = "tree:lowpoly:scatter:3:116:0.97:0.19:1.00"
+
+[[prop]]
+id = 0x0777
+solid = true
+generator = "tree:lowpoly:edge:light:thin:0.18:0.31:1.00"
+
+[[prop]]
+id = 0x077B
+solid = true
+generator = "tree:lowpoly:edge:light:thin:1.00:0.31:0.18"
+
+[[prop]]
+id = 0x077C
+solid = true
+generator = "tree:lowpoly:scatter:3:124:0.95:0.16:1.00"
+
+[[prop]]
+id = 0x077F
+solid = true
+generator = "tree:lowpoly:edge:light:thin:0.18:0.31:1.00"
+
+[[prop]]
+id = 0x0783
+solid = true
+generator = "tree:lowpoly:edge:light:diag:thin:1.00:0.31:1.00"
+
+[[prop]]
+id = 0x0787
+solid = true
+generator = "tree:lowpoly:edge:light:diag:thin:1.00:0.31:1.00"
+
+[[prop]]
+id = 0x078B
+solid = true
+generator = "tree:lowpoly:edge:light:anti:thin:1.00:0.31:1.00"
+
+[[prop]]
+id = 0x078F
+solid = true
+generator = "tree:lowpoly:edge:light:anti:thin:1.00:0.31:1.00"
+
+[[prop]]
+id = 0x07A1
+solid = true
+generator = "tree:lowpoly:scatter:8:161:0.98:0.20:1.00"
+
+[[prop]]
+id = 0x07A2
+solid = true
+generator = "tree:lowpoly:scatter:7:162:1.00:0.20:0.73"
+
+[[prop]]
+id = 0x07A3
+solid = true
+generator = "tree:lowpoly:scatter:5:163:1.00:0.18:0.44"
+
+[[prop]]
+id = 0x07A4
+solid = true
+generator = "tree:lowpoly:scatter:5:164:1.00:0.24:0.61"
+
+[[prop]]
+id = 0x07A5
+solid = true
+generator = "tree:lowpoly:scatter:5:165:0.73:0.20:1.00"
+
+[[prop]]
+id = 0x07A6
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x07A7
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x07A8
+solid = true
+generator = "tree:lowpoly:scatter:9:168:0.97:0.20:1.00"
+
+[[prop]]
+id = 0x07A9
+solid = true
+generator = "tree:lowpoly:scatter:8:169:1.00:0.20:1.00"
+
+[[prop]]
+id = 0x07AA
+solid = true
+generator = "tree:lowpoly:scatter:6:170:0.73:0.18:1.00"
+
+[[prop]]
+id = 0x07AB
+solid = true
+generator = "tree:lowpoly:scatter:9:171:1.00:0.20:1.00"
+
+[[prop]]
+id = 0x07AC
+solid = true
+generator = "tree:lowpoly:scatter:7:172:0.98:0.20:1.00"
+
+[[prop]]
+id = 0x07AD
+solid = true
+generator = "tree:lowpoly:scatter:7:173:0.71:0.20:1.00"
+
+[[prop]]
+id = 0x07AE
+solid = true
+generator = "tree:lowpoly:scatter:5:174:0.72:0.20:1.00"
+
+[[prop]]
+id = 0x07AF
+solid = true
+generator = "tree:lowpoly:scatter:5:175:1.00:0.28:1.00"
+
+[[prop]]
+id = 0x3B28
+solid = true
+generator = "tree:lowpoly:round:grey:mid"
+
+[[prop]]
+id = 0x3B29
+solid = true
+generator = "tree:lowpoly:round:grey:mid"
+
+[[prop]]
+id = 0x3B2A
+min = [-1.6, 0.0, -1.6]
+max = [1.6, 3.4, 1.6]
+generator = "tree:lowpoly:round:grey:mid"
+
+[[prop]]
+id = 0x3B2B
+solid = true
+generator = "tree:lowpoly:round:grey:light"
+
+[[prop]]
+id = 0x3B2D
+solid = true
+generator = "tree:lowpoly:round:grey:light"
+
+[[prop]]
+id = 0x3B2E
+min = [-2.9, 0.0, -2.9]
+max = [3.0, 5.2, 3.0]
+generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
+id = 0x3B2F
+solid = true
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x3B30
+min = [-2.9, 0.0, -2.9]
+max = [3.0, 4.3, 3.0]
+generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
+id = 0x3B35
+solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x3B36
+solid = true
+generator = "tree:lowpoly:poplar:mid"
+
+[[prop]]
+id = 0x3B37
+solid = true
+generator = "tree:lowpoly:poplar:middark"
+
+[[prop]]
+id = 0x3B38
+solid = true
+generator = "tree:lowpoly:poplar:middark"
+
+[[prop]]
+id = 0x3B3A
+min = [-2.2, 0.0, -2.3]
+max = [2.2, 5.1, 2.3]
+generator = "tree:lowpoly:round:olive:mid"
+
+[[prop]]
+id = 0x3B3B
+solid = true
+generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
+id = 0x3B3C
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x3B3D
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x3B3F
+solid = true
+generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
+id = 0x3B40
+solid = true
+generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
+id = 0x3B41
+solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x3B42
+solid = true
+generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
+id = 0x3B43
+solid = true
+generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
+id = 0x3B44
+solid = true
+generator = "tree:lowpoly:round:olive:middark"

@@ -332,109 +332,109 @@ id = 0x0771
 min = [-4.7, 0.0, -5.4]
 max = [4.6, 4.9, 0.0]
 solid = true
-generator = "tree:row"
+generator = "tree:lowpoly:edge:light:1.00:0.53:0.58"
 
 [[prop]]
 id = 0x0772
 min = [-4.5, 0.0, -5.4]
 max = [4.7, 4.7, 0.0]
 solid = true
-generator = "tree:row"
+generator = "tree:lowpoly:edge:light:1.00:0.51:0.59"
 
 [[prop]]
 id = 0x0775
 min = [0.0, 0.0, -4.7]
 max = [5.4, 4.9, 4.6]
 solid = true
-generator = "tree:row"
+generator = "tree:lowpoly:edge:light:0.58:0.53:1.00"
 
 [[prop]]
 id = 0x0776
 min = [0.0, 0.0, -4.5]
 max = [5.4, 4.7, 4.7]
 solid = true
-generator = "tree:row"
+generator = "tree:lowpoly:edge:light:0.59:0.51:1.00"
 
 [[prop]]
 id = 0x0779
 min = [-4.6, 0.0, 0.0]
 max = [4.7, 4.9, 5.4]
 solid = true
-generator = "tree:row"
+generator = "tree:lowpoly:edge:light:1.00:0.53:0.58"
 
 [[prop]]
 id = 0x077A
 min = [-4.7, 0.0, 0.0]
 max = [4.5, 4.7, 5.4]
 solid = true
-generator = "tree:row"
+generator = "tree:lowpoly:edge:light:1.00:0.51:0.59"
 
 [[prop]]
 id = 0x077D
 min = [-5.4, 0.0, -4.6]
 max = [0.0, 4.9, 4.7]
 solid = true
-generator = "tree:row"
+generator = "tree:lowpoly:edge:light:0.58:0.53:1.00"
 
 [[prop]]
 id = 0x077E
 min = [-5.4, 0.0, -4.7]
 max = [0.0, 4.7, 4.5]
 solid = true
-generator = "tree:row"
+generator = "tree:lowpoly:edge:light:0.59:0.51:1.00"
 
 [[prop]]
 id = 0x0781
 min = [-5.0, 0.0, -4.8]
 max = [6.0, 5.0, 6.0]
 solid = true
-generator = "tree:row:diag2"
+generator = "tree:lowpoly:edge:light:diag:1.00:0.45:0.98"
 
 [[prop]]
 id = 0x0782
 min = [-4.9, 0.0, -4.8]
 max = [6.0, 4.7, 6.0]
 solid = true
-generator = "tree:row:diag2"
+generator = "tree:lowpoly:edge:light:diag:1.00:0.43:0.99"
 
 [[prop]]
 id = 0x0785
 min = [-6.0, 0.0, -6.0]
 max = [5.0, 5.0, 4.8]
 solid = true
-generator = "tree:row:diag2"
+generator = "tree:lowpoly:edge:light:diag:1.00:0.45:0.98"
 
 [[prop]]
 id = 0x0786
 min = [-6.0, 0.0, -6.0]
 max = [4.9, 4.7, 4.8]
 solid = true
-generator = "tree:row:diag2"
+generator = "tree:lowpoly:edge:light:diag:1.00:0.43:0.99"
 
 [[prop]]
 id = 0x0789
 min = [-4.8, 0.0, -6.0]
 max = [6.0, 5.0, 5.0]
 solid = true
-generator = "tree:row:diag2"
+generator = "tree:lowpoly:edge:light:anti:0.98:0.45:1.00"
 
 [[prop]]
 id = 0x078A
 min = [-4.8, 0.0, -6.0]
 max = [6.0, 4.7, 4.9]
 solid = true
-generator = "tree:row:diag2"
+generator = "tree:lowpoly:edge:light:anti:0.99:0.43:1.00"
 
 [[prop]]
 id = 0x078D
 min = [-6.0, 0.0, -5.0]
 max = [4.8, 5.0, 6.0]
 solid = true
-generator = "tree:row:diag2"
+generator = "tree:lowpoly:edge:light:anti:0.98:0.45:1.00"
 
 [[prop]]
 id = 0x078E
 min = [-6.0, 0.0, -4.9]
 max = [4.8, 4.7, 6.0]
 solid = true
-generator = "tree:row:diag2"
+generator = "tree:lowpoly:edge:light:anti:0.99:0.43:1.00"

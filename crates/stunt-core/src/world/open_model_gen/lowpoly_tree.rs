@@ -643,12 +643,11 @@ fn dome_crown(tris: &mut Tris, r: &Recipe) {
     drop_hidden(tris, &clumps, r.irregularity);
 }
 
-/// Where one clump lies: its triangles in the tri list, its centre and `[width, height]`
-/// radii.
+/// Where one clump lies: its triangles in the tri list, its centre and `[x, y, z]` radii.
 struct Clump {
     tris: Range<usize>,
     centre: V,
-    radii: [f32; 2],
+    radii: [f32; 3],
 }
 
 /// Drops each triangle whose corners all lie inside one clump other than its own, so it is
@@ -661,11 +660,11 @@ fn drop_hidden(tris: &mut Tris, clumps: &[Clump], irregularity: f32) {
         let at = index;
         index += 1;
         !clumps.iter().any(|clump| {
-            let [w, h] = clump.radii.map(|radius| radius * shrink);
+            let [rx, ry, rz] = clump.radii.map(|radius| radius * shrink);
             !clump.tris.contains(&at)
                 && corners.iter().all(|&corner| {
                     let d = sub(corner, clump.centre);
-                    (d[0] / w).powi(2) + (d[1] / h).powi(2) + (d[2] / w).powi(2) < 1.0
+                    (d[0] / rx).powi(2) + (d[1] / ry).powi(2) + (d[2] / rz).powi(2) < 1.0
                 })
         })
     });
@@ -712,6 +711,18 @@ fn clump(
     [w, h]: [f32; 2],
     shades: &[Paint; 3],
 ) -> Clump {
+    clump_xyz(tris, r, index, centre, [w, h, w], shades)
+}
+
+/// [`clump`] with its own radius on each axis.
+fn clump_xyz(
+    tris: &mut Tris,
+    r: &Recipe,
+    index: f32,
+    centre: V,
+    [rx, ry, rz]: [f32; 3],
+    shades: &[Paint; 3],
+) -> Clump {
     let (corners, faces) = rounded_icosahedron();
     let cluster_seed = r.seed + index * 101.0;
     let placed: Vec<V> = corners
@@ -719,7 +730,7 @@ fn clump(
         .map(|v| {
             let key = ((v[0] * 31.0 + v[1] * 47.0 + v[2] * 61.0) * 1000.0).round();
             let d = 1.0 + (hash01(cluster_seed, key, 11.0) * 2.0 - 1.0) * r.irregularity;
-            add(centre, [v[0] * w * d, v[1] * h * d, v[2] * w * d])
+            add(centre, [v[0] * rx * d, v[1] * ry * d, v[2] * rz * d])
         })
         .collect();
     #[expect(
@@ -735,7 +746,7 @@ fn clump(
     Clump {
         tris: start..tris.len(),
         centre,
-        radii: [w, h],
+        radii: [rx, ry, rz],
     }
 }
 
@@ -871,6 +882,301 @@ fn clump_trio(leaf: &str) -> Option<Tris> {
     Some(tris)
 }
 
+/// A box's `[width, height, depth]` over its longest side, as the generator names give them, so
+/// a crown drawn round in these units is still round once the mesh is fitted to the box.
+type Aspect = [f32; 3];
+
+/// Parses the `<w>:<h>:<d>` tail of a layout name: three ratios in `0..=1`, the longest side
+/// one (to two decimals).
+fn parse_aspect(parts: &[&str]) -> Option<Aspect> {
+    let [w, h, d] = parts else { return None };
+    let aspect = [w, h, d].map(|part| part.parse::<f32>().ok());
+    let [Some(w), Some(h), Some(d)] = aspect else {
+        return None;
+    };
+    let longest = w.max(h).max(d);
+    (w > 0.0 && h > 0.0 && d > 0.0 && (longest - 1.0).abs() < 0.011 && longest <= 1.011)
+        .then_some([w, h, d])
+}
+
+/// The four leaf bands, lightest first.
+const BANDS: [&str; 4] = ["light", "mid", "middark", "dark"];
+
+/// One round crown of radius `rho` at `at`, both in the box's proportions: no stretch is left
+/// for the fit to apply, so it stays round.
+fn round_crown(
+    tris: &mut Tris,
+    r: &Recipe,
+    index: f32,
+    at: V,
+    rho: f32,
+    shades: &[Paint; 3],
+) -> Clump {
+    clump_xyz(tris, r, index, at, [rho; 3], shades)
+}
+
+/// `tree:lowpoly:scatter:<count>:<seed>:<w>:<h>:<d>`: `count` separate trunkless round crowns
+/// scattered over the box (`aspect`), each in a hashed one of the four leaf bands, as the
+/// game's patches of lone trees (0x03B5 and kin) mix shades.
+fn scatter(count: u32, seed: u32, aspect: Aspect) -> Option<Tris> {
+    if !(1..=32).contains(&count) || seed > 999 {
+        return None;
+    }
+    let [w, h, d] = aspect;
+    let base = round_variant("tree:lowpoly:round:olive:mid")?;
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "a seed under 1000, a count under 33"
+    )]
+    let (seed_f, n) = (seed as f32 + 61.0, count as f32);
+    let r = Recipe {
+        seed: seed_f,
+        irregularity: 0.06,
+        ..base
+    };
+    let mut tris = Tris::new();
+    // Radius and (x, z) of each crown placed so far.
+    let mut placed: Vec<(f32, f32, f32)> = Vec::new();
+    for k in 0..count {
+        #[expect(clippy::cast_precision_loss, reason = "under 33")]
+        let index = k as f32 + 1.0;
+        let size = 0.35 / n.sqrt() * (0.7 + 0.6 * hash01(seed_f, index, 1.0));
+        let rho = size.min(0.48 * h).min(0.45 * w.min(d));
+        let mut spot = (rho, rho);
+        // Dart throwing: the first of 40 darts clear of every crown, else the last.
+        for attempt in 0..40u8 {
+            let salt = 2.0 + f32::from(attempt) * 2.0;
+            spot = (
+                rho + (w - 2.0 * rho) * hash01(seed_f, index, salt),
+                rho + (d - 2.0 * rho) * hash01(seed_f, index, salt + 1.0),
+            );
+            let clear = placed
+                .iter()
+                .all(|&(x, z, other)| (spot.0 - x).hypot(spot.1 - z) >= 1.3 * (rho + other));
+            if clear {
+                break;
+            }
+        }
+        placed.push((spot.0, spot.1, rho));
+    }
+    // Spread the centres so the outermost crowns' edges meet the box's sides, which keeps the
+    // fit from stretching them: only the centres move, never the sizes.
+    let spread = |at: fn(&(f32, f32, f32)) -> f32, side: f32| -> Box<dyn Fn(f32) -> f32> {
+        let first = placed.iter().min_by(|a, b| at(a).total_cmp(&at(b)));
+        let last = placed.iter().max_by(|a, b| at(a).total_cmp(&at(b)));
+        match (first, last) {
+            (Some(first), Some(last)) if at(last) - at(first) > 1e-4 => {
+                let (from, to) = (at(first), at(last));
+                let (low, high) = (first.2, side - last.2);
+                Box::new(move |v| low + (v - from) * (high - low) / (to - from))
+            }
+            _ => Box::new(move |_| side * 0.5),
+        }
+    };
+    let x_at = spread(|c| c.0, w);
+    let z_at = spread(|c| c.1, d);
+    for (k, &(x, z, rho)) in placed.iter().enumerate() {
+        #[expect(clippy::cast_precision_loss, reason = "under 33")]
+        let index = k as f32 + 1.0;
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "0..4"
+        )]
+        let band = (hash01(seed_f, index, 5.0) * 4.0) as usize % 4;
+        let shades =
+            leaf_shades(round_variant(&format!("tree:lowpoly:round:olive:{}", BANDS[band]))?.leaf);
+        let at = [x_at(x), h * 0.5, z_at(z)];
+        round_crown(&mut tris, &r, index, at, rho, &shades);
+    }
+    Some(tris)
+}
+
+/// A closed block over the rectangle `corners` (world x, z, counter-clockwise from above) from
+/// `y0` to `y1`, its faces turned outward.
+fn block(tris: &mut Tris, corners: [[f32; 2]; 4], [y0, y1]: [f32; 2], paint: Paint) {
+    let low = corners.map(|[x, z]| [x, y0, z]);
+    let high = corners.map(|[x, z]| [x, y1, z]);
+    let centre = mul(
+        low.iter()
+            .chain(&high)
+            .fold([0.0; 3], |sum, &p| add(sum, p)),
+        1.0 / 8.0,
+    );
+    let mut faces: Vec<[V; 3]> = vec![
+        [low[0], low[1], low[2]],
+        [low[0], low[2], low[3]],
+        [high[0], high[1], high[2]],
+        [high[0], high[2], high[3]],
+    ];
+    for k in 0..4 {
+        let next = (k + 1) % 4;
+        faces.push([low[k], low[next], high[next]]);
+        faces.push([low[k], high[next], high[k]]);
+    }
+    for [a, b, c] in faces {
+        let normal = cross(sub(b, a), sub(c, a));
+        let outward = dot(normal, sub(mul(add(add(a, b), c), 1.0 / 3.0), centre)) >= 0.0;
+        tris.push((if outward { [a, b, c] } else { [a, c, b] }, paint));
+    }
+}
+
+/// `tree:lowpoly:edge:<leaf>[:diag|:anti][:thin]:<w>:<h>:<d>`: a forest edge, a canopy block
+/// filling the box with round crowns studding its outer faces and its top, no trunks. Plain
+/// runs along the box's longer side; `diag` runs corner to corner as `/` seen from above
+/// (`x` falling as `z` rises), `anti` as `\`; `thin` is a single line of crowns. Crowns are
+/// round in world units by `aspect`.
+fn edge(leaf: &str, diag: Option<bool>, thin: bool, aspect: Aspect) -> Option<Tris> {
+    let base = round_variant(&format!("tree:lowpoly:round:olive:{leaf}"))?;
+    let r = Recipe {
+        seed: 43.0,
+        irregularity: 0.12,
+        ..base
+    };
+    let shades = leaf_shades(r.leaf);
+    let [w, h, d] = aspect;
+    // Crown centres by level: `true` for the high row, which stands on the block's top.
+    let mut spots: Vec<(f32, f32, bool)> = Vec::new();
+    // The core block as a rectangle on the ground, [centre, along, across] half-extents.
+    let (rho, core) = if let Some(mirror) = diag {
+        let side = f32::midpoint(w, d);
+        let rho = if thin { 0.08 * side } else { 0.13 * side }.min(0.45 * h);
+        // End centres of the line, a crown radius in from the corners.
+        let (start, end) = if mirror {
+            ([w - rho, rho], [rho, d - rho])
+        } else {
+            ([rho, rho], [w - rho, d - rho])
+        };
+        let length = (end[0] - start[0]).hypot(end[1] - start[1]);
+        let along = [(end[0] - start[0]) / length, (end[1] - start[1]) / length];
+        let across = [-along[1], along[0]];
+        let offsets: &[f32] = if thin {
+            &[0.0]
+        } else {
+            &[-0.5 * rho, 0.5 * rho]
+        };
+        let step = if thin { 1.7 * rho } else { 1.5 * rho };
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a few crowns"
+        )]
+        let steps = ((length / step).round() as usize).max(1);
+        for (line, &offset) in offsets.iter().enumerate() {
+            for k in 0..=steps {
+                #[expect(clippy::cast_precision_loss, reason = "a few crowns")]
+                let t = k as f32 / steps as f32 * length + if line == 1 { 0.5 * step } else { 0.0 };
+                if t > length {
+                    continue;
+                }
+                let x = start[0] + along[0] * t + across[0] * offset;
+                let z = start[1] + along[1] * t + across[1] * offset;
+                spots.push((x.clamp(rho, w - rho), z.clamp(rho, d - rho), true));
+                if !thin {
+                    spots.push((x.clamp(rho, w - rho), z.clamp(rho, d - rho), false));
+                }
+            }
+        }
+        let half = if thin { 0.7 * rho } else { 1.0 * rho };
+        let (a, b) = (length * 0.5 + 0.5 * rho, half);
+        let mid = [
+            f32::midpoint(start[0], end[0]),
+            f32::midpoint(start[1], end[1]),
+        ];
+        let corner = |sa: f32, sb: f32| {
+            [
+                (mid[0] + along[0] * a * sa + across[0] * b * sb).clamp(0.0, w),
+                (mid[1] + along[1] * a * sa + across[1] * b * sb).clamp(0.0, d),
+            ]
+        };
+        (
+            rho,
+            [
+                corner(-1.0, -1.0),
+                corner(1.0, -1.0),
+                corner(1.0, 1.0),
+                corner(-1.0, 1.0),
+            ],
+        )
+    } else {
+        // Along x when the box is longer in x, else along z; `(u, v)` are along and across.
+        let along_x = w >= d;
+        let (long, short) = if along_x { (w, d) } else { (d, w) };
+        let rho = if thin {
+            (0.5 * short).min(0.45 * h)
+        } else {
+            (0.2 * long).min(0.35 * short).min(0.45 * h)
+        };
+        let to_world = |u: f32, v: f32| if along_x { (u, v) } else { (v, u) };
+        let step = 1.5 * rho;
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "a few crowns"
+        )]
+        let columns = (((long - 2.0 * rho) / step).round().max(0.0) as usize) + 1;
+        let rows = if thin || short - 2.0 * rho < 0.3 * rho {
+            1
+        } else {
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "a few rows"
+            )]
+            let rows = (((short - 2.0 * rho) / step).round().max(0.0) as usize) + 1;
+            rows
+        };
+        for row in 0..rows {
+            for column in 0..columns {
+                #[expect(clippy::cast_precision_loss, reason = "a few crowns")]
+                let (fu, fv) = (
+                    if columns == 1 {
+                        0.5
+                    } else {
+                        column as f32 / (columns - 1) as f32
+                    },
+                    if rows == 1 {
+                        0.5
+                    } else {
+                        row as f32 / (rows - 1) as f32
+                    },
+                );
+                let u = rho + (long - 2.0 * rho) * fu;
+                let v = rho + (short - 2.0 * rho) * fv;
+                let (x, z) = to_world(u, v);
+                spots.push((x, z, true));
+                let rim = row == 0 || row + 1 == rows || column == 0 || column + 1 == columns;
+                if rim && !thin {
+                    spots.push((x, z, false));
+                }
+            }
+        }
+        let inset = if thin { 0.3 * rho } else { 0.5 * rho };
+        (
+            rho,
+            [
+                [inset, inset],
+                [w - inset, inset],
+                [w - inset, d - inset],
+                [inset, d - inset],
+            ],
+        )
+    };
+    let top = (h - 0.5 * rho).max(0.2 * h);
+    let mut tris = Tris::new();
+    block(&mut tris, core, [0.0, top], shades[1]);
+    let low = rho.max(0.0);
+    let mut clumps = Vec::new();
+    for (k, &(x, z, high)) in spots.iter().enumerate() {
+        #[expect(clippy::cast_precision_loss, reason = "a few dozen crowns")]
+        let index = k as f32 + 1.0;
+        let y = if high { h - rho } else { low.min(h - rho) };
+        clumps.push(round_crown(&mut tris, &r, index, [x, y, z], rho, &shades));
+    }
+    drop_hidden(&mut tris, &clumps, r.irregularity);
+    Some(tris)
+}
+
 /// Grass crossed corner to corner by a sand strip, with four palms where 0x04F7 has them,
 /// sampled grass 192-194, sand 83, trunks 67-75. In unit coordinates.
 fn palm_strip() -> Tris {
@@ -954,8 +1260,47 @@ fn palm_strip() -> Tris {
     tris
 }
 
+/// Whether `name` is a scatter or edge layout.
+fn is_layout(name: &str) -> bool {
+    name.starts_with("tree:lowpoly:scatter:") || name.starts_with("tree:lowpoly:edge:")
+}
+
+/// The scatter or edge layout `name`'s tri list and box proportions, `None` for a bad part.
+fn layout(name: &str) -> Option<(Tris, Aspect)> {
+    if let Some(rest) = name.strip_prefix("tree:lowpoly:scatter:") {
+        let parts: Vec<&str> = rest.split(':').collect();
+        let [count, seed, aspect @ ..] = parts.as_slice() else {
+            return None;
+        };
+        let aspect = parse_aspect(aspect)?;
+        return Some((
+            scatter(count.parse().ok()?, seed.parse().ok()?, aspect)?,
+            aspect,
+        ));
+    }
+    let rest = name.strip_prefix("tree:lowpoly:edge:")?;
+    let mut parts: Vec<&str> = rest.split(':').collect();
+    let leaf = parts.remove(0);
+    let mut diag = None;
+    let mut thin = false;
+    while let Some(&flag) = parts.first() {
+        match flag {
+            "diag" => diag = Some(true),
+            "anti" => diag = Some(false),
+            "thin" => thin = true,
+            _ => break,
+        }
+        parts.remove(0);
+    }
+    let aspect = parse_aspect(&parts)?;
+    Some((edge(leaf, diag, thin, aspect)?, aspect))
+}
+
 /// The `name` tree in the unit box, or `None` for another name.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
+    // The box proportions a layout is drawn in, which its mesh keeps: the fit turns a mesh to
+    // match the box's long side, so a mesh in the unit box would be turned for a z-long box.
+    let mut proportions = [1.0; 3];
     let tris = match name {
         "tree:lowpoly:pine" => pine(),
         "strip:palms" => palm_strip(),
@@ -965,6 +1310,11 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         ) {
             (Some(leaf), _) => clump_trio(leaf)?,
             (None, Some(leaf)) => poplar(leaf)?,
+            (None, None) if is_layout(name) => {
+                let (tris, aspect) = layout(name)?;
+                proportions = aspect;
+                tris
+            }
             (None, None) => build(&recipe(name)?),
         },
     };
@@ -982,8 +1332,9 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     lo[1] = 0.0;
     let mut mesh = OpenModelMesh::default();
     for (corners, paint) in tris {
-        let fitted =
-            corners.map(|p| [0, 1, 2].map(|k| ((p[k] - lo[k]) / (hi[k] - lo[k])).clamp(0.0, 1.0)));
+        let fitted = corners.map(|p| {
+            [0, 1, 2].map(|k| ((p[k] - lo[k]) / (hi[k] - lo[k])).clamp(0.0, 1.0) * proportions[k])
+        });
         let [a, b, c] = fitted;
         if super::area_squared(fitted) > 0.0 {
             tri(&mut mesh, a, b, c, paint);
@@ -994,7 +1345,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Clump, Paint, Tris, drop_hidden, mesh};
+    use super::{Clump, Paint, Tris, drop_hidden, mesh, rounded_icosahedron};
 
     /// A face wholly inside a clump not its own goes, a trunk face too; one inside only its own
     /// clump, poking out of the other, or only within its jitter margin, stays.
@@ -1021,12 +1372,12 @@ mod tests {
             Clump {
                 tris: 1..4,
                 centre: [0.0, 0.0, 0.0],
-                radii: [1.0, 1.0],
+                radii: [1.0, 1.0, 1.0],
             },
             Clump {
                 tris: 4..5,
                 centre: [1.6, 0.0, 0.0],
-                radii: [1.0, 1.0],
+                radii: [1.0, 1.0, 1.0],
             },
         ];
         drop_hidden(&mut tris, &clumps, 0.1);
@@ -1072,6 +1423,75 @@ mod tests {
         }
         assert!(mesh("tree:lowpoly:clump:pink").is_none());
         assert!(mesh("tree:lowpoly:clump").is_none());
+    }
+
+    #[test]
+    fn every_layout_variant_has_a_mesh_and_a_bad_one_none() {
+        let aspect = "1.00:0.40:0.50";
+        for leaf in ["light", "mid", "middark", "dark"] {
+            for flags in ["", "thin:", "diag:", "anti:thin:"] {
+                let name = format!("tree:lowpoly:edge:{leaf}:{flags}{aspect}");
+                assert!(mesh(&name).is_some(), "{name}");
+            }
+        }
+        for bad in [
+            "tree:lowpoly:scatter:0:1:1.00:0.20:1.00",
+            "tree:lowpoly:scatter:33:1:1.00:0.20:1.00",
+            "tree:lowpoly:scatter:8:1000:1.00:0.20:1.00",
+            "tree:lowpoly:scatter:8:1",
+            "tree:lowpoly:scatter:8:1:0.50:0.20:0.70",
+            "tree:lowpoly:edge:pink:1.00:0.40:0.50",
+            "tree:lowpoly:edge:mid",
+            "tree:lowpoly:edge:mid:diag",
+            "tree:lowpoly:edge:mid:1.00:0.40",
+        ] {
+            assert!(mesh(bad).is_none(), "{bad}");
+        }
+    }
+
+    /// `scatter` places exactly `count` crowns, each one whole clump of faces.
+    #[test]
+    fn scatter_places_count_crowns() {
+        let faces = rounded_icosahedron().1.len();
+        for count in [1, 3, 8, 32] {
+            let tree =
+                mesh(&format!("tree:lowpoly:scatter:{count}:3:1.00:0.20:1.00")).expect("a scatter");
+            assert_eq!(tree.triangles.len(), count * faces, "{count} crowns");
+        }
+    }
+
+    /// In the box it names, every crown of a scatter is round: its height is within
+    /// 0.8-1.25 of its width and of its depth, whatever the box's proportions.
+    #[test]
+    fn scattered_crowns_stay_round_in_the_box() {
+        let faces = rounded_icosahedron().1.len();
+        for aspect in [[1.0, 0.2, 1.0], [1.0, 0.18, 0.44], [0.71, 0.2, 1.0]] {
+            let name = format!(
+                "tree:lowpoly:scatter:8:1:{:.2}:{:.2}:{:.2}",
+                aspect[0], aspect[1], aspect[2]
+            );
+            let tree = mesh(&name).expect("a scatter");
+            for crown in tree.triangles.chunks(faces) {
+                let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
+                for (corners, _) in crown {
+                    for corner in corners {
+                        for k in 0..3 {
+                            let at = corner[k];
+                            lo[k] = lo[k].min(at);
+                            hi[k] = hi[k].max(at);
+                        }
+                    }
+                }
+                let size = [0, 1, 2].map(|k| hi[k] - lo[k]);
+                for (axis, side) in [(0, "width"), (2, "depth")] {
+                    let ratio = size[1] / size[axis];
+                    assert!(
+                        (0.8..=1.25).contains(&ratio),
+                        "{name}: a crown's height over its {side} is {ratio:.2}"
+                    );
+                }
+            }
+        }
     }
 
     #[test]
