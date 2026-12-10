@@ -993,7 +993,7 @@ id = 0x401B
 models = ["composite:mural-wall"]
 
 # Sheds (issue #2207): City Kit Industrial sheds where the original is a shed with a door or an arched barn;
-# the other hangar-class rows draw the hangar:truss generator.
+# 0x046F, 0x05C5, 0x05C6, 0x060A, 0x0692, 0x0745, 0x4067 and 0x4069 draw the hangar:truss generator.
 [[asset]]
 ids = [0x060C, 0x063E]
 models = ["kenney/City Kit - Industrial/Models/GLB format/building-k.glb"]

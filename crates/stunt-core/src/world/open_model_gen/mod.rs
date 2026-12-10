@@ -635,7 +635,7 @@ const STEEL_RED: Paint = Paint {
     bright: 12,
 };
 
-/// A hangar's curved roof: the olive ramp.
+/// A truss hangar's olive roof, seam strips and header beam: the olive ramp.
 const HANGAR_OLIVE: Paint = Paint {
     base: 96,
     dim: 6,
@@ -1210,7 +1210,7 @@ fn hangar(roof: Paint) -> OpenModelMesh {
     );
     let back = 1.0 - WALL;
     for x in [back, 1.0] {
-        let (a, b, c) = ([x, EAVE, 0.006], [x, EAVE, 0.994], [x, 0.98, 0.5]);
+        let (a, b, c) = ([x, EAVE, 0.006], [x, EAVE, 0.994], [x, 0.985, 0.5]);
         tri(&mut mesh, a, b, c, CHIMNEY_CONCRETE);
         tri(&mut mesh, c, b, a, CHIMNEY_CONCRETE);
     }
@@ -1241,7 +1241,7 @@ fn hangar(roof: Paint) -> OpenModelMesh {
             roof,
         );
     }
-    for x in [0.04, 0.27, 0.5, 0.73, 0.96] {
+    for x in [0.04, 0.5, 0.96] {
         let (x0, x1) = (x - STEEL / 2.0, x + STEEL / 2.0);
         cuboid(
             &mut mesh,
