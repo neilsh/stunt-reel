@@ -8,6 +8,11 @@ solid = true
 generator = "flag:canton:red-blue-blue"
 
 [[prop]]
+id = 0x3D03
+solid = true
+generator = "flag:bands-h:red-white-red"
+
+[[prop]]
 id = 0x3D04
 solid = true
 generator = "flag:hoist:black-blue-yellow"
@@ -21,6 +26,16 @@ generator = "flag:hoist:white-red"
 id = 0x3D06
 solid = true
 generator = "billboard"
+
+[[prop]]
+id = 0x3D07
+solid = true
+generator = "flag:bands-v:blue-yellow-blue"
+
+[[prop]]
+id = 0x3D08
+solid = true
+generator = "flag:bands-v:black-yellow-red"
 
 [[prop]]
 id = 0x3D09
@@ -38,6 +53,11 @@ solid = true
 generator = "post"
 
 [[prop]]
+id = 0x3D0C
+solid = true
+generator = "flag:diamond:green-yellow-navy"
+
+[[prop]]
 id = 0x3D0D
 solid = true
 generator = "marker:bullseye"
@@ -51,6 +71,16 @@ generator = "sign"
 id = 0x3D0F
 solid = true
 generator = "flag:bands-v:red-white"
+
+[[prop]]
+id = 0x3D10
+solid = true
+generator = "sign"
+
+[[prop]]
+id = 0x3D11
+solid = true
+generator = "flag:canton:blue-white-red"
 
 [[prop]]
 id = 0x3D12
@@ -83,6 +113,11 @@ solid = true
 generator = "flag:hoist:blue-white-red"
 
 [[prop]]
+id = 0x3D18
+solid = true
+generator = "flag:cross:red-white"
+
+[[prop]]
 id = 0x3D19
 solid = true
 generator = "sign"
@@ -93,9 +128,34 @@ solid = true
 generator = "billboard"
 
 [[prop]]
+id = 0x3D1B
+solid = true
+generator = "flag:bands-h:blue-black-white"
+
+[[prop]]
+id = 0x3D1C
+solid = true
+generator = "flag:cross:white-blue"
+
+[[prop]]
 id = 0x3D1D
 solid = true
 generator = "flag:plain:red"
+
+[[prop]]
+id = 0x3D1E
+solid = true
+generator = "flag:bands-h:red-white-black"
+
+[[prop]]
+id = 0x3D1F
+solid = true
+generator = "flag:bands-v:blue-white-red"
+
+[[prop]]
+id = 0x3D20
+solid = true
+generator = "sign"
 
 [[prop]]
 id = 0x3D21
@@ -148,6 +208,11 @@ solid = true
 generator = "flag:canton:blue-blue-white"
 
 [[prop]]
+id = 0x3D2B
+solid = true
+generator = "flag:bands-h:red-white-green"
+
+[[prop]]
 id = 0x3D2C
 solid = true
 generator = "sign"
@@ -164,9 +229,19 @@ solid = true
 generator = "sign"
 
 [[prop]]
+id = 0x3D2F
+solid = true
+generator = "flag:bands-v:green-white-yellow"
+
+[[prop]]
 id = 0x3D30
 solid = true
 generator = "flag:disc:white-blue"
+
+[[prop]]
+id = 0x3D31
+solid = true
+generator = "flag:bands-v:green-white-red"
 
 [[prop]]
 id = 0x3D32
@@ -184,6 +259,31 @@ solid = true
 generator = "flag:disc:white-red"
 
 [[prop]]
+id = 0x3D35
+solid = true
+generator = "flag:bands-h:green-white-red"
+
+[[prop]]
+id = 0x3D36
+solid = true
+generator = "flag:bands-h:red-white-red"
+
+[[prop]]
+id = 0x3D37
+solid = true
+generator = "flag:bands-h:yellow-green-red"
+
+[[prop]]
+id = 0x3D38
+solid = true
+generator = "flag:bands-h:red-white-blue"
+
+[[prop]]
+id = 0x3D39
+solid = true
+generator = "flag:bands-v:green-yellow-red"
+
+[[prop]]
 id = 0x3D3A
 solid = true
 generator = "sign"
@@ -192,6 +292,11 @@ generator = "sign"
 id = 0x3D3B
 solid = true
 generator = "flag:bands-v:green-white-red"
+
+[[prop]]
+id = 0x3D3C
+solid = true
+generator = "flag:bands-h:red-white"
 
 [[prop]]
 id = 0x3D3D
@@ -214,9 +319,34 @@ solid = true
 generator = "billboard"
 
 [[prop]]
+id = 0x3D41
+solid = true
+generator = "flag:bands-h:red-white-blue"
+
+[[prop]]
+id = 0x3D42
+solid = true
+generator = "flag:canton:blue-red-white"
+
+[[prop]]
+id = 0x3D43
+solid = true
+generator = "flag:bands-v:green-white-green"
+
+[[prop]]
 id = 0x3D44
 solid = true
 generator = "sign"
+
+[[prop]]
+id = 0x3D45
+solid = true
+generator = "flag:cross:red-white"
+
+[[prop]]
+id = 0x3D46
+solid = true
+generator = "flag:hoist:blue-white-red"
 
 [[prop]]
 id = 0x3D47
@@ -232,6 +362,11 @@ generator = "marker:race-flag:red-black"
 id = 0x3D49
 solid = true
 generator = "marker:race-flag:hex"
+
+[[prop]]
+id = 0x3D4A
+solid = true
+generator = "flag:plain:red"
 
 [[prop]]
 id = 0x3D4B
@@ -254,6 +389,11 @@ solid = true
 generator = "flag:disc:white-red"
 
 [[prop]]
+id = 0x3D4F
+solid = true
+generator = "flag:bands-h:red-yellow-red"
+
+[[prop]]
 id = 0x3D50
 solid = true
 generator = "sign"
@@ -262,6 +402,11 @@ generator = "sign"
 id = 0x3D51
 solid = true
 generator = "post"
+
+[[prop]]
+id = 0x3D52
+solid = true
+generator = "flag:bands-h:red-white-black"
 
 [[prop]]
 id = 0x3D53
@@ -280,6 +425,21 @@ generator = "marker:hand:thumb"
 
 [[prop]]
 id = 0x3D56
+solid = true
+generator = "marker:totem"
+
+[[prop]]
+id = 0x3D57
+solid = true
+generator = "marker:totem"
+
+[[prop]]
+id = 0x3D58
+solid = true
+generator = "marker:totem"
+
+[[prop]]
+id = 0x3D59
 solid = true
 generator = "marker:totem"
 
@@ -314,6 +474,16 @@ solid = true
 generator = "flag:bands-h:red-white-black"
 
 [[prop]]
+id = 0x3D60
+solid = true
+generator = "marker:hand:point"
+
+[[prop]]
 id = 0x3D61
+solid = true
+generator = "marker:hand:point-left"
+
+[[prop]]
+id = 0x3D62
 solid = true
 generator = "marker:hand:point-left"
