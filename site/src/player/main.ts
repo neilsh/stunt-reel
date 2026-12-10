@@ -11,6 +11,7 @@ const filmSelect = $<HTMLSelectElement>("film");
 const lookSelect = $<HTMLSelectElement>("look");
 const cameraSelect = $<HTMLSelectElement>("camera");
 const frameBox = $<HTMLDivElement>("frame");
+const cameraNote = $<HTMLDivElement>("camera-note");
 const speedSelect = $<HTMLSelectElement>("speed");
 const playButton = $<HTMLButtonElement>("play");
 const seek = $<HTMLInputElement>("seek");
@@ -83,6 +84,7 @@ function load() {
     return;
   }
   seek.max = String(player.total_ticks());
+  listFilmCameras();
   player.set_paused(paused);
   player.set_speed(Number(speedSelect.value));
   say(`${filmSelect.selectedOptions[0].text}: ${(player.total_ticks() / Player.ticks_per_second()).toFixed(1)} s, loaded in ${Math.round(performance.now() - started)} ms.`);
@@ -99,6 +101,25 @@ function changeLook() {
   say(`${lookSelect.selectedOptions[0].text} look in ${Math.round(performance.now() - started)} ms; the first frames may stutter while the browser compiles its shaders.`);
 }
 
+/** Lists the loaded film's own cameras under the picker's Film cameras group. A chosen camera
+ *  the new film lacks falls back to the film's cuts. */
+function listFilmCameras() {
+  const group = cameraSelect.querySelector<HTMLOptGroupElement>("#film-cameras")!;
+  const names = player.film_cameras();
+  const chosen = cameraSelect.value; // replacing the options can drop the selection
+  group.replaceChildren(...names.map((name) => new Option(`Camera ${name.slice("camera-".length)}`, name)));
+  group.hidden = names.length === 0;
+  if (!chosen.startsWith("camera-") || names.includes(chosen)) {
+    cameraSelect.value = chosen;
+  } else {
+    cameraSelect.value = "film";
+    changeCamera();
+  }
+}
+
+/** Orbit and Free take the picture's pointer and wheel; the film's cameras do not. */
+const steerable = () => cameraSelect.value === "orbit" || cameraSelect.value === "free";
+
 /** Camera choice: Orbit and Free take the picture's pointer, wheel and (Free) the WASD keys. */
 function changeCamera() {
   try {
@@ -108,9 +129,9 @@ function changeCamera() {
     return;
   }
   cameraSelect.blur(); // so the movement keys reach the page, not the picker
-  const steerable = cameraSelect.value !== "film";
-  frameBox.classList.toggle("steerable", steerable);
-  if (!steerable) {
+  const steering = steerable();
+  frameBox.classList.toggle("steerable", steering);
+  if (!steering) {
     pointers.clear();
     held.clear();
     sendMove();
@@ -134,7 +155,7 @@ function sendMove() {
 /** One pointer drags (the mouse, or one finger); two fingers pinch, which scales the orbit's
  *  distance or moves the free camera. The wheel does the same; Free also flies with WASD. */
 function wireSteering() {
-  const steering = () => cameraSelect.value !== "film";
+  const steering = steerable;
   frameBox.addEventListener("pointerdown", (event) => {
     if (!steering()) return;
     frameBox.setPointerCapture(event.pointerId);
@@ -262,6 +283,12 @@ function tick(now: number) {
   const t = player.tick();
   if (!seeking) seek.value = String(Math.round(t));
   time.textContent = `${(t / Player.ticks_per_second()).toFixed(1)} s`;
+  const standIn = !player.camera_in_film();
+  cameraNote.hidden = !standIn;
+  if (standIn) {
+    const text = `${cameraSelect.selectedOptions[0].text} is not in the film now: showing the film's camera`;
+    if (cameraNote.textContent !== text) cameraNote.textContent = text;
+  }
   requestAnimationFrame(tick);
 }
 

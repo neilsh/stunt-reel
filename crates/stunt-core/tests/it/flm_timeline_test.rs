@@ -216,3 +216,70 @@ fn test_view_words_interpolate_per_word() {
     let cos = (0..3).map(|i| chord[i] / cn * want[i]).sum::<f32>();
     assert!(cos.acos().to_degrees() > 0.5, "chord {chord:?}");
 }
+
+/// `slot_camera` of the slot the film views through is the film's own camera, at every
+/// keyframe and halfway to the next one unless that one cuts.
+fn assert_slot_camera_is_the_film_camera(film: &str, view_slots: &[u8], camera_slots: &[u8]) {
+    let bytes = fs::read(fixtures_dir().join(film)).expect("read fixture");
+    let timeline = FilmTimeline::from_bytes(&bytes).expect("timeline evaluates");
+    assert_eq!(timeline.camera_slots(), camera_slots, "{film}");
+    let slices = timeline.slices();
+    assert_eq!(slices.len(), view_slots.len(), "{film}");
+    let same = |slot: u8, tick: f32| {
+        let film_camera = timeline.sample(tick).expect("sample").camera;
+        let slot_camera = timeline.slot_camera(slot, tick).expect("slot is live");
+        let close = |a: [f32; 3], b: [f32; 3]| a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-5);
+        assert!(
+            close(slot_camera.eye, film_camera.eye),
+            "{film} eye at {tick}"
+        );
+        assert!(
+            close(slot_camera.target, film_camera.target),
+            "{film} target at {tick}"
+        );
+        assert!(
+            (slot_camera.roll_radians - film_camera.roll_radians).abs() < 1e-6,
+            "{film} roll at {tick}"
+        );
+        assert_eq!(slot_camera.lens, film_camera.lens, "{film} lens at {tick}");
+        assert_eq!(
+            slot_camera.view_bam, film_camera.view_bam,
+            "{film} words at {tick}"
+        );
+        assert!(!slot_camera.cut_from_previous, "a slot camera never cuts");
+    };
+    for (i, (slice, &slot)) in slices.iter().zip(view_slots).enumerate() {
+        same(slot, slice.tick as f32);
+        if let Some(next) = slices.get(i + 1)
+            && !next.record.camera.cut_from_previous
+            && next.tick > slice.tick
+        {
+            same(slot, (slice.tick + next.tick) as f32 / 2.0);
+        }
+    }
+}
+
+#[test]
+fn test_slot_camera_matches_the_film_camera_on_every_slice() {
+    assert_slot_camera_is_the_film_camera("synthetic_timeline.flm", &[0, 0, 1], &[0, 1]);
+    assert_slot_camera_is_the_film_camera("synthetic_view_turn.flm", &[0, 0], &[0]);
+}
+
+#[test]
+fn test_slot_camera_follows_a_slot_the_film_is_not_viewing() {
+    let timeline = timeline();
+    // Slot 1 is the actor until the cut at tick 12: its camera moves with it from tick 0.
+    let at = |tick: f32| timeline.slot_camera(1, tick).expect("slot 1 is live").eye;
+    assert!((at(0.0)[2] - 0.0).abs() < 1e-5);
+    assert!((at(1.0)[2] - 1.0).abs() < 1e-5, "blends between slices");
+    assert!((at(7.0)[2] - 2.0).abs() < 1e-5);
+    // Slot 0 keeps moving after the film cuts away from it.
+    let eye = timeline.slot_camera(0, 7.0).expect("slot 0 is live").eye;
+    assert!((eye[2] - 44.0).abs() < 1e-5, "blends across the cut slice");
+    assert_eq!(
+        timeline.slot_camera(5, 1.0),
+        None,
+        "an empty slot has no camera"
+    );
+    assert_eq!(timeline.slot_camera(8, 1.0), None, "past the camera slots");
+}

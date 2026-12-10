@@ -247,6 +247,44 @@ pub(crate) fn detect_camera_cut(current_view_obj: u8, last_view_obj: Option<u8>)
     last_view_obj.is_some_and(|last_v| current_view_obj != last_v)
 }
 
+/// The camera `alpha` of the way from `a` to `b`, with no cut flag: the blend both the film
+/// camera and [`FilmTimeline::slot_camera`](crate::flm::FilmTimeline::slot_camera) use.
+///
+/// A slot-driven camera blends each view angle word on its own, then builds the view through
+/// the 12-bit lookup (research/formats/concepts/timeline-and-ticks.md § 3.2); a camera without
+/// words keeps the look-at blend.
+pub(crate) fn blend_camera(
+    a: &CameraTransform,
+    b: &CameraTransform,
+    alpha: f32,
+) -> CameraTransform {
+    let eye = lerp_vec3(a.eye, b.eye, alpha);
+    let (target, roll_radians, view_bam) = match (a.view_bam, b.view_bam) {
+        (Some(wa), Some(wb)) => {
+            let mut words = wa;
+            for (word, end) in words.iter_mut().zip(wb) {
+                *word = lerp_angle_word(*word, end, alpha);
+            }
+            let (target, roll) = view_from_words(eye, words);
+            (target, roll, Some(words))
+        }
+        _ => (
+            lerp_vec3(a.target, b.target, alpha),
+            lerp_angle(a.roll_radians, b.roll_radians, alpha),
+            None,
+        ),
+    };
+    CameraTransform {
+        eye,
+        target,
+        fov_degrees: lerp_f32(a.fov_degrees, b.fov_degrees, alpha),
+        roll_radians,
+        cut_from_previous: false,
+        lens: lerp_variable(a.lens, b.lens, alpha),
+        view_bam,
+    }
+}
+
 /// Interpolate between two `TrajectoryRecord` frames for a sub-tick parameter `alpha` in `[0.0, 1.0]`.
 ///
 /// Invariant `[I4]`:
@@ -270,42 +308,9 @@ pub(crate) fn interpolate_trajectory(
         alpha_clamped
     };
 
-    let eye = lerp_vec3(record_a.camera.eye, record_b.camera.eye, eff_alpha);
-    // A slot-driven camera blends each view angle word on its own, then builds the view
-    // through the 12-bit lookup (research/formats/concepts/timeline-and-ticks.md § 3.2);
-    // a camera without words keeps the look-at blend.
-    let (target, roll_radians, view_bam) =
-        match (record_a.camera.view_bam, record_b.camera.view_bam) {
-            (Some(wa), Some(wb)) => {
-                let mut words = wa;
-                for (word, end) in words.iter_mut().zip(wb) {
-                    *word = lerp_angle_word(*word, end, eff_alpha);
-                }
-                let (target, roll) = view_from_words(eye, words);
-                (target, roll, Some(words))
-            }
-            _ => (
-                lerp_vec3(record_a.camera.target, record_b.camera.target, eff_alpha),
-                lerp_angle(
-                    record_a.camera.roll_radians,
-                    record_b.camera.roll_radians,
-                    eff_alpha,
-                ),
-                None,
-            ),
-        };
     let camera = CameraTransform {
-        eye,
-        target,
-        fov_degrees: lerp_f32(
-            record_a.camera.fov_degrees,
-            record_b.camera.fov_degrees,
-            eff_alpha,
-        ),
-        roll_radians,
         cut_from_previous: record_b.camera.cut_from_previous && alpha_clamped >= 1.0,
-        lens: lerp_variable(record_a.camera.lens, record_b.camera.lens, eff_alpha),
-        view_bam,
+        ..blend_camera(&record_a.camera, &record_b.camera, eff_alpha)
     };
 
     // Interpolate actors
