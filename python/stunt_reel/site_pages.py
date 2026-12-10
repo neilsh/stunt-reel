@@ -12,6 +12,7 @@ from pathlib import Path
 from urllib.parse import unquote
 lazy from collections.abc import Collection, Mapping, Sequence
 
+from stunt_reel import site_status
 from stunt_reel.frontmatter import read_frontmatter
 from stunt_reel.markdown_links import (
     HEADING_REGEX,
@@ -496,6 +497,20 @@ def prepare(root: Path, site_dir: Path) -> tuple[int, int]:
         target = docs / PAGE
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_bytes(parity_page.encode("utf-8"))
+    if site_status.PAGE in written:
+        raise ValueError(f"{written[site_status.PAGE]} and the status page both write status.md")
+    examples, sheets = site_status.known_differences(root, f"{BASE}/media/")
+    images |= sheets
+    open_dir = root / "data/open"
+    status = site_status.status_page(
+        site_status.coverage_history(root),
+        site_status.group_counts(open_dir) if (open_dir / "shapes.csv").is_file() else {},
+        site_status.read_parity(root, EXPECTED),
+        examples,
+        shallow=is_shallow(root),
+        history_url=page_url(PAGE) if parity_page is not None else None,
+    )
+    (docs / site_status.PAGE).write_bytes(status.encode("utf-8"))
     for image in sorted(images):
         target = media / image
         target.parent.mkdir(parents=True, exist_ok=True)
@@ -524,6 +539,7 @@ def prepare(root: Path, site_dir: Path) -> tuple[int, int]:
             sidebar.append({"label": section.group, "items": groups[section.group]})
     if parity_page is not None:
         sidebar.insert(1, {"label": "Parity over time", "slug": PAGE.removesuffix(".md")})
+    sidebar.insert(1, {"label": "Project status", "slug": site_status.PAGE.removesuffix(".md")})
     generated.mkdir(parents=True)
     spec = root / "docs/SPEC.md"
     tiers: list[dict[str, str]] = []

@@ -87,6 +87,7 @@ def test_prepare_writes_pages_media_and_sidebar(repo: Path) -> None:
     sidebar = json.loads((repo / "site/src/generated/sidebar.json").read_text())
     assert sidebar == [
         {"slug": "reading"},
+        {"label": "Project status", "slug": "status"},
         {"label": "Research notes", "items": [{"autogenerate": {"directory": "research"}}]},
         {"label": "Glossary", "slug": "glossary"},
     ]
@@ -102,7 +103,28 @@ def test_prepare_writes_the_parity_history_page(repo: Path) -> None:
     assert (docs / "parity-history.md").is_file()
     assert "History unavailable" in (docs / "parity-history.md").read_text(encoding="utf-8")
     sidebar = json.loads((repo / "site/src/generated/sidebar.json").read_text())
-    assert sidebar[1] == {"label": "Parity over time", "slug": "parity-history"}
+    assert sidebar[1:3] == [
+        {"label": "Project status", "slug": "status"},
+        {"label": "Parity over time", "slug": "parity-history"},
+    ]
+    status = (docs / "status.md").read_text(encoding="utf-8")
+    assert "| ctry | 0.9500 | 0.9400 |" in status
+    assert "(/stunt-reel/parity-history/)" in status
+
+
+def test_prepare_writes_the_status_page_with_its_example_sheets(repo: Path) -> None:
+    _write(
+        repo / "research/parity/error-categories.toml",
+        '[[category]]\nid = "shadow-missing"\ndefinition = "No shadow"\nexamples = ["b", "gone"]\n',
+    )
+    _write(repo / "research/parity/error-examples/b.png", b"\x89PNG")
+    prepare(repo, repo / "site")
+    status = (repo / "site/src/content/docs/status.md").read_text(encoding="utf-8")
+    assert "History unavailable" in status
+    assert "No expected parity scores" in status
+    assert "[b](/stunt-reel/media/research/parity/error-examples/b.png)" in status
+    assert "gone" not in status
+    assert (repo / "site/public/media/research/parity/error-examples/b.png").is_file()
 
 
 def test_prepare_writes_no_tiers_without_a_spec(repo: Path) -> None:
@@ -230,7 +252,7 @@ def _grouped(repo: Path) -> None:
 def test_prepare_nests_a_group_at_its_first_member(repo: Path) -> None:
     _grouped(repo)
     sidebar = json.loads((repo / "site/src/generated/sidebar.json").read_text())
-    assert sidebar[3:] == [
+    assert sidebar[4:] == [
         {
             "label": "Project docs",
             "items": [
@@ -315,7 +337,7 @@ def test_prepare_publishes_guides_with_their_order(repo: Path) -> None:
         text = (docs / f"{name}.md").read_text(encoding="utf-8")
         assert f"\n  order: {order}\n---" in text
     sidebar = json.loads((repo / "site/src/generated/sidebar.json").read_text())
-    assert sidebar[1:3] == [
+    assert sidebar[2:4] == [
         {"label": "Guides", "items": [{"autogenerate": {"directory": "guides"}}]},
         {"label": "Research notes", "items": [{"autogenerate": {"directory": "research"}}]},
     ]

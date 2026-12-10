@@ -96,10 +96,18 @@ paths = [
     "stunt_reel.parity_history",
     "stunt_reel.research_notes",
     "stunt_reel.site_pages",
+    "stunt_reel.site_status",
     "stunt_reel.work_items",
 ]
 layer = "tooling"
-depends_on = ["stunt_reel.frontmatter", "stunt_reel.markdown_links", "stunt_reel.parity_history"]
+depends_on = [
+    "stunt_reel.frontmatter",
+    "stunt_reel.markdown_links",
+    "stunt_reel.open_coverage",
+    "stunt_reel.open_props",
+    "stunt_reel.parity_history",
+    "stunt_reel.site_status",
+]
 
 # Tooling: worktree. Provisioning, seeding, cleaning, reviewing and reaping worktrees, and the uv
 # their tasks need.
