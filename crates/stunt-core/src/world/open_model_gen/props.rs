@@ -3,6 +3,7 @@
 //! out as the prop sheet's top view shows the original (`u` across, `v` down), with heights as
 //! its side view shows them; [`super::scenery_misc::table_mesh`] builds it.
 
+use super::marker::NAVY;
 use super::scenery::{LAWN, PERIWINKLE};
 use super::scenery_misc::{Part, table_mesh};
 use super::scenery_ship::orient;
@@ -13,13 +14,6 @@ use super::{
 
 /// The glass of a phone booth and a portable toilet's door.
 const GLASS: Paint = WALL_WHITE;
-
-/// The navy of a phone booth's roof band and the call box's plate: palette index 208, unshaded.
-const NAVY: Paint = Paint {
-    base: 208,
-    dim: 0,
-    bright: 0,
-};
 
 /// A portable toilet's blue: the cold steel ramp's bluish levels.
 const TOILET_BLUE: Paint = PERIWINKLE;
@@ -88,15 +82,18 @@ const TABLE: &[(&str, &[Part])] = &[
     (
         "prop:bench:slats",
         &[
-            slab!(0.0, 0.45, 0.03, 1.0, 0.0, 0.45, LAWN),
-            slab!(0.97, 0.45, 1.0, 1.0, 0.0, 0.45, LAWN),
-            slab!(0.0, 0.45, 1.0, 0.55, 0.45, 0.5, LAWN),
-            slab!(0.0, 0.6, 1.0, 0.7, 0.45, 0.5, LAWN),
-            slab!(0.0, 0.75, 1.0, 0.85, 0.45, 0.5, LAWN),
-            slab!(0.0, 0.9, 1.0, 1.0, 0.45, 0.5, LAWN),
-            slab!(0.0, 0.0, 1.0, 0.04, 0.55, 0.64, LAWN),
-            slab!(0.0, 0.0, 1.0, 0.04, 0.7, 0.79, LAWN),
-            slab!(0.0, 0.0, 1.0, 0.04, 0.85, 1.0, LAWN),
+            slab!(0.0, 0.0, 0.03, 0.1, 0.0, 0.45, LAWN),
+            slab!(0.97, 0.0, 1.0, 0.1, 0.0, 0.45, LAWN),
+            slab!(0.0, 0.9, 0.03, 1.0, 0.0, 0.45, LAWN),
+            slab!(0.97, 0.9, 1.0, 1.0, 0.0, 0.45, LAWN),
+            slab!(0.0, 0.0, 1.0, 0.1, 0.45, 0.5, LAWN),
+            slab!(0.0, 0.18, 1.0, 0.28, 0.45, 0.5, LAWN),
+            slab!(0.0, 0.36, 1.0, 0.46, 0.45, 0.5, LAWN),
+            slab!(0.0, 0.54, 1.0, 0.64, 0.45, 0.5, LAWN),
+            slab!(0.0, 0.72, 1.0, 0.82, 0.45, 0.5, LAWN),
+            slab!(0.0, 0.96, 1.0, 1.0, 0.55, 0.64, LAWN),
+            slab!(0.0, 0.96, 1.0, 1.0, 0.7, 0.79, LAWN),
+            slab!(0.0, 0.96, 1.0, 1.0, 0.85, 1.0, LAWN),
         ],
     ),
     (
@@ -125,7 +122,7 @@ const TABLE: &[(&str, &[Part])] = &[
                 0.8,
                 TOILET_BLUE,
             ),
-            slab!(0.25, 0.9, 0.75, 1.0, 0.05, 0.75, GLASS),
+            slab!(0.25, 0.0, 0.75, 0.1, 0.05, 0.75, GLASS),
             slab!(0.25, 0.15, 0.75, 0.5, 0.95, 1.0, GLASS),
         ],
     ),

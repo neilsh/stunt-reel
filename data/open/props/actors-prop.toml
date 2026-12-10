@@ -25,7 +25,7 @@ generator = "prop:post:basin:z:t"
 [[prop]]
 id = 0x3F29
 solid = true
-generator = "prop:bench:plank"
+generator = "prop:bench:plank:z"
 
 [[prop]]
 id = 0x3F33
