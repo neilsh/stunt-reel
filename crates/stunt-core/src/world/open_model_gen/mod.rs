@@ -573,6 +573,14 @@ const WALL_BRICK: Paint = Paint {
     bright: 6,
 };
 
+/// A chimney's white tiers: the grey ramp's near-whites (59-63), outside the palette range 36-58 the modern look cuts
+/// building windows into (#2216).
+const CHIMNEY_CONCRETE: Paint = Paint {
+    base: 59,
+    dim: 0,
+    bright: 4,
+};
+
 /// A red roof: the red ramp's dark levels.
 const ROOF_RED: Paint = Paint {
     base: 16,
@@ -1180,13 +1188,13 @@ fn hangar(roof: Paint) -> OpenModelMesh {
     mesh
 }
 
-/// A power-station chimney: a red base band, two grey tiers and a red crown, in a unit box (#2216).
+/// A power-station chimney: a red base band, two white tiers and a red crown, in a unit box (#2216).
 fn tower_chimney() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     for (low, high, radius, paint) in [
         (0.0, 0.18, 0.5, STEEL_RED),
-        (0.18, 0.5, 0.44, WALL_GREY),
-        (0.5, 0.82, 0.4, WALL_GREY),
+        (0.18, 0.5, 0.44, CHIMNEY_CONCRETE),
+        (0.5, 0.82, 0.4, CHIMNEY_CONCRETE),
         (0.82, 1.0, 0.36, STEEL_RED),
     ] {
         prism(
@@ -2011,7 +2019,7 @@ mod tests {
     }
 
     #[test]
-    fn the_chimney_is_red_at_both_ends_and_grey_between() {
+    fn the_chimney_is_red_at_both_ends_and_white_between() {
         let mesh = generator_mesh("tower:chimney").expect("chimney");
         let paints_between = |low: f32, high: f32| -> Vec<u8> {
             mesh.triangles
@@ -2037,7 +2045,7 @@ mod tests {
         assert!(
             paints_between(0.2, 0.8)
                 .iter()
-                .all(|&p| on_ramp(p, WALL_GREY))
+                .all(|&p| on_ramp(p, CHIMNEY_CONCRETE))
         );
         assert!(!paints_between(0.2, 0.8).is_empty());
     }
