@@ -6,7 +6,8 @@
 
 use stunt_core::flm::TIMELINE_HZ;
 use stunt_core::scene::FilmScene;
-use stunt_render::{CameraController, Renderer};
+use stunt_player::camera::{CameraChoice, PlayerCamera, hero_position};
+use stunt_render::Renderer;
 use stunt_scene::clock::{FilmClock, TickRange};
 use wasm_bindgen::prelude::*;
 
@@ -41,7 +42,10 @@ pub struct Player {
     credits: Option<CreditLines>,
     credits_changed: bool,
     look: PlayerLook,
-    camera: CameraController,
+    camera: PlayerCamera,
+    /// The camera restarts from the film's view at the next frame (a film or look just loaded).
+    reseed_camera: bool,
+    camera_choice: CameraChoice,
     clock: FilmClock,
     paused: bool,
     speed: f32,
@@ -83,7 +87,9 @@ impl Player {
             credits: None,
             credits_changed: false,
             look: PlayerLook::Classic,
-            camera: CameraController::default(),
+            camera: PlayerCamera::default(),
+            reseed_camera: false,
+            camera_choice: CameraChoice::Film,
             clock: FilmClock::new(TickRange::new(None, 0)),
             paused: false,
             speed: 1.0,
@@ -135,8 +141,15 @@ impl Player {
             self.credits.clone_from(&frame.credits);
             self.credits_changed = true;
         }
-        self.camera.set_authored_transform(frame.view);
-        if let Err(error) = renderer.draw(&frame, Some(&self.camera)) {
+        let hero = scene
+            .timeline()
+            .sample(self.clock.tick())
+            .map_or(frame.view.eye, |record| hero_position(&record));
+        if std::mem::take(&mut self.reseed_camera) {
+            self.camera.choose(self.camera_choice, &frame.view, hero);
+        }
+        self.camera.update(seconds, frame.view, hero);
+        if let Err(error) = renderer.draw(&frame, Some(self.camera.controller())) {
             web_sys::console::error_1(&js_error(format!("draw: {error}")));
         }
     }
@@ -155,6 +168,31 @@ impl Player {
             .clone()
             .unwrap_or_else(|| CreditLines::new(Vec::new(), Vec::new()));
         Some(credits_rgba(font, scene.island_palette(), &lines))
+    }
+
+    /// Chooses the camera: `film` (the film's own), `orbit` (round the stunt plane) or `free`.
+    pub fn set_camera(&mut self, name: &str) -> Result<(), JsValue> {
+        let choice =
+            CameraChoice::parse(name).ok_or_else(|| js_error(format!("unknown camera {name}")))?;
+        // The next frame starts the choice from the film's view.
+        self.camera_choice = choice;
+        self.reseed_camera = true;
+        Ok(())
+    }
+
+    /// A pointer drag of (`dx`, `dy`) CSS pixels: turns the orbit or the free view.
+    pub fn drag(&mut self, dx: f32, dy: f32) {
+        self.camera.drag(dx, dy);
+    }
+
+    /// A wheel or pinch step; `factor` above 1 moves the camera away, below 1 closer.
+    pub fn zoom(&mut self, factor: f32) {
+        self.camera.zoom(factor);
+    }
+
+    /// The held move keys as axes (each -1 to 1) and whether Shift is down; Free only.
+    pub fn set_move(&mut self, forward: f32, right: f32, up: f32, fast: bool) {
+        self.camera.set_move([forward, right, up], fast);
     }
 
     /// Pauses or resumes playback.
@@ -216,6 +254,7 @@ impl Player {
                 self.look = look;
                 self.credits = None;
                 self.credits_changed = true;
+                self.reseed_camera = true;
                 Ok(())
             }
             Err(error) => {

@@ -44,6 +44,9 @@ const kitSha256 = field("sha256");
       #frame { position: relative; width: min(100cqw, 100cqh * 4 / 3); aspect-ratio: 4 / 3; }
       #view, #credits { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
       #credits { image-rendering: pixelated; pointer-events: none; }
+      /* Orbit and Free take the picture's pointer: no page scroll or zoom gestures on it. */
+      #frame.steerable { touch-action: none; cursor: grab; }
+      #frame.steerable.steering { cursor: grabbing; }
       #stage.dragging { outline: 3px dashed #9cf; outline-offset: -6px; }
       #status { white-space: pre-wrap; margin-top: 6px; color: #bbb; }
       #status.error { color: #ffb0b0; font-weight: 600; }
@@ -65,6 +68,11 @@ const kitSha256 = field("sha256");
           <option value="modern">Modern</option>
           <option value="diagnostic">Diagnostic</option>
         </select></label>
+        <label>Camera <select id="camera" disabled>
+          <option value="film">Film cameras</option>
+          <option value="orbit">Orbit</option>
+          <option value="free">Free</option>
+        </select></label>
         <button id="play" type="button" disabled>Pause</button>
         <label>Speed <select id="speed" disabled>
           <option value="0.25">0.25x</option>
@@ -83,6 +91,8 @@ const kitSha256 = field("sha256");
     <div id="stage"><div id="frame"><canvas id="view" width="960" height="720"></canvas><canvas id="credits" width="320" height="200"></canvas></div></div>
     </main>
     <footer>
+      <p>Orbit circles the stunt plane: drag to turn, wheel or pinch to move in and out.
+        Free flies: drag to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, <kbd>Q</kbd> and <kbd>E</kbd> go down and up, <kbd>Shift</kbd> is faster, and the wheel or a two-finger pinch moves forward and back.</p>
       <p>Press <kbd>f</kbd> or use the Fullscreen button to fill the screen. Drop a film's <code>.FLM</code> and its <code>.ALL</code> on the picture to play your own; it stays in your browser.
         The island comes from the free <em>Stunt Island</em> demo's <code>PLAYONE.EXE</code>, which the page downloads.</p>
       <p><strong>Browsers:</strong> needs WebGPU with the <code>clip-distances</code> feature, which Chrome has offered since version 131; tested in desktop Chrome, and other Chromium browsers such as Edge should work.

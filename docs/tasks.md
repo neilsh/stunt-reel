@@ -20,7 +20,7 @@ For setup and project layout see the [development guide](development.md).
 | `typecheck` | `uv run mypy` (strict), once with `--platform win32` and once with `--platform linux` |
 | `doc` | rustdoc with `RUSTDOCFLAGS=-D warnings` |
 | `check-rust-matrix` | `stunt-core` without the `serde`/`bytemuck` features |
-| `check-wasm` | `stunt-plane-wasm`, `stunt-player-wasm`, `stunt-render` and `stunt-scene` build for `wasm32-unknown-unknown` |
+| `check-wasm` | `stunt-plane-wasm`, `stunt-player`, `stunt-player-wasm`, `stunt-render` and `stunt-scene` build for `wasm32-unknown-unknown` |
 | `test` | `cargo test --workspace --all-features`, with stunt-render's `gpu` binary run as parallel processes ([`test_rust.py`](../python/scripts/test_rust.py)), and `uv run pytest` |
 | `fmt-rust`, `fmt-py`, `fmt-check-rust`, `fmt-check-py`, `lint-rust`, `lint-py`, `test-rust`, `test-py` | single-language halves of the tasks above. Arguments after `--` reach the tool, so `mise run test-py -- tests/test_target_seed.py` runs one file; `test-rust` with arguments runs one `cargo test --all-features` with them, skipping `gpu` unless they name `--test gpu` |
 | `cov-rust` | `cargo llvm-cov` test coverage (line and region) of the whole Rust workspace, GPU tests included; prints a summary and writes `target/coverage/lcov.info`; not part of `check`; the local whole run |

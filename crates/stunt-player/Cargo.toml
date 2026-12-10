@@ -1,0 +1,21 @@
+[package]
+name = "stunt-player"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+# The film player's shared logic (#2277): the camera, and later film events (#2245) and picking
+# (#2249). Pure Rust with no browser or GPU-device dependency, so the gate tests it natively;
+# `stunt-player-wasm` only binds it to the page.
+
+[lints]
+workspace = true
+
+[dependencies]
+stunt-core = { path = "../stunt-core" }
+stunt-render = { path = "../stunt-render" }
+glam.workspace = true
