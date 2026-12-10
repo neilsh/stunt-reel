@@ -573,7 +573,7 @@ const WALL_BRICK: Paint = Paint {
     bright: 6,
 };
 
-/// A chimney's white tiers: the white ramp, outside the palette range 36-58 the modern look cuts
+/// A chimney's white tiers: the grey ramp's near-whites (59-63), outside the palette range 36-58 the modern look cuts
 /// building windows into (#2216).
 const CHIMNEY_CONCRETE: Paint = Paint {
     base: 59,
@@ -2019,7 +2019,7 @@ mod tests {
     }
 
     #[test]
-    fn the_chimney_is_red_at_both_ends_and_grey_between() {
+    fn the_chimney_is_red_at_both_ends_and_white_between() {
         let mesh = generator_mesh("tower:chimney").expect("chimney");
         let paints_between = |low: f32, high: f32| -> Vec<u8> {
             mesh.triangles
