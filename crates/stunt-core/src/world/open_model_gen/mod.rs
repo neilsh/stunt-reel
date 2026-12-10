@@ -47,8 +47,9 @@ pub const GENERATORS: &[&str] = &[
     "building:gable:grey",
     "building:gable:tan",
     "building:gable:brick",
-    "hangar:curved:olive",
-    "hangar:curved:grey",
+    "hangar:truss:olive",
+    "hangar:truss:grey",
+    "hangar:truss:blue",
     "hangar:open:grey",
     "tower:control",
     "tower:chimney",
@@ -634,7 +635,7 @@ const STEEL_RED: Paint = Paint {
     bright: 12,
 };
 
-/// A hangar's curved roof: the olive ramp.
+/// A truss hangar's olive roof, seam strips and header beam: the olive ramp.
 const HANGAR_OLIVE: Paint = Paint {
     base: 96,
     dim: 6,
@@ -654,9 +655,6 @@ const GRASS: Paint = Paint {
     dim: 1,
     bright: 7,
 };
-
-/// Segments across the hangar's curved roof.
-const HANGAR_STEPS: usize = 10;
 
 /// A pylon leg's square cross-section side.
 const PYLON_LEG: f32 = 0.04;
@@ -735,8 +733,9 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "building:gable:grey" => Some(gable_building(WALL_GREY, ROOF_DARK)),
         "building:gable:tan" => Some(gable_building(WALL_TAN, ROOF_RED)),
         "building:gable:brick" => Some(gable_building(WALL_BRICK, ROOF_DARK)),
-        "hangar:curved:olive" => Some(hangar(HANGAR_OLIVE)),
-        "hangar:curved:grey" => Some(hangar(WALL_GREY)),
+        "hangar:truss:olive" => Some(hangar(HANGAR_OLIVE)),
+        "hangar:truss:grey" => Some(hangar(WALL_GREY)),
+        "hangar:truss:blue" => Some(hangar(scenery::BLUE)),
         "hangar:open:grey" => Some(open_hangar(WALL_GREY, ROOF_DARK)),
         "tower:control" => Some(tower_control()),
         "tower:chimney" => Some(tower_chimney()),
@@ -1182,46 +1181,98 @@ fn open_hangar(wall: Paint, roof: Paint) -> OpenModelMesh {
     mesh
 }
 
-/// The curved-roof hangar and its door, painted `roof`, in a unit box.
+/// A truss hangar in a unit box (#2207): a gabled `roof` on cream walls with `roof` seam strips, the end
+/// at `x = 0` open with its two doors swung in against the side walls, steel trusses under the roof and
+/// a concrete floor, so its inside shows through the doorway.
 fn hangar(roof: Paint) -> OpenModelMesh {
+    const EAVE: f32 = 0.62;
+    const WALL: f32 = 0.02;
+    const STEEL: f32 = 0.018;
     let mut mesh = OpenModelMesh::default();
-    let point = |x: f32, step: usize| -> [f32; 3] {
-        let angle = core::f32::consts::PI * step as f32 / HANGAR_STEPS as f32;
-        let (sin, cos) = angle.sin_cos();
-        [x, sin, 0.5 - 0.5 * cos]
-    };
-    for (step, next) in (0..HANGAR_STEPS).zip(1..=HANGAR_STEPS) {
-        let b0 = point(0.0, step);
-        let b1 = point(0.0, next);
-        let f0 = point(1.0, step);
-        let f1 = point(1.0, next);
-        quad(&mut mesh, [b0, b1, f1, f0], roof);
+    let under = |z: f32| EAVE + (1.0 - EAVE) * (1.0 - (z - 0.5).abs() * 2.0) - 0.03;
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.01, 1.0], WALL_GREY);
+    for (z0, z1, strip) in [(0.006, 0.006 + WALL, 0.0), (0.994 - WALL, 0.994, 0.994)] {
+        cuboid(&mut mesh, [0.0, 0.0, z0], [1.0, EAVE, z1], CHIMNEY_CONCRETE);
+        for x in [0.2, 0.4, 0.6, 0.8] {
+            cuboid(
+                &mut mesh,
+                [x - 0.005, 0.0, strip],
+                [x + 0.005, EAVE, strip + 0.006],
+                roof,
+            );
+        }
     }
-    for (z0, z1) in [(0.0, 0.5), (0.5, 1.0)] {
-        quad(
+    cuboid(
+        &mut mesh,
+        [1.0 - WALL, 0.0, 0.006],
+        [1.0, EAVE, 0.994],
+        CHIMNEY_CONCRETE,
+    );
+    let back = 1.0 - WALL;
+    for x in [back, 1.0] {
+        let (a, b, c) = ([x, EAVE, 0.006], [x, EAVE, 0.994], [x, 0.985, 0.5]);
+        tri(&mut mesh, a, b, c, CHIMNEY_CONCRETE);
+        tri(&mut mesh, c, b, a, CHIMNEY_CONCRETE);
+    }
+    for z in [0.006, 0.994 - 0.03] {
+        cuboid(&mut mesh, [0.0, 0.0, z], [0.03, EAVE, z + 0.03], WALL_GREY);
+    }
+    cuboid(&mut mesh, [0.0, EAVE - 0.05, 0.0], [0.03, EAVE, 1.0], roof);
+    for (z0, z1) in [(0.026, 0.04), (0.96, 0.974)] {
+        cuboid(
             &mut mesh,
-            [
-                [0.0, 0.0, z0],
-                [1.0, 0.0, z0],
-                [1.0, 0.0, z1],
-                [0.0, 0.0, z1],
-            ],
+            [0.03, 0.0, z0],
+            [0.32, EAVE - 0.06, z1],
+            WALL_GREY,
+        );
+    }
+    let thick = 0.015;
+    for (low_z, high_z, low_y, high_y) in [(0.0, 0.5, EAVE, 1.0), (0.5, 1.0, 1.0, EAVE)] {
+        hexahedron(
+            &mut mesh,
+            |x_high, y_high, z_high| {
+                let ridge = if z_high { high_y } else { low_y };
+                [
+                    if x_high { 1.0 } else { 0.0 },
+                    ridge - if y_high { 0.0 } else { thick },
+                    if z_high { high_z } else { low_z },
+                ]
+            },
             roof,
         );
     }
-    for (x, flip) in [(0.0, true), (1.0, false)] {
-        let centre = [x, 0.0, 0.5];
-        for (step, next) in (0..HANGAR_STEPS).zip(1..=HANGAR_STEPS) {
-            let a = point(x, step);
-            let b = point(x, next);
-            if flip {
-                tri(&mut mesh, centre, b, a, roof);
-            } else {
-                tri(&mut mesh, centre, a, b, roof);
-            }
+    for x in [0.04, 0.5, 0.96] {
+        let (x0, x1) = (x - STEEL / 2.0, x + STEEL / 2.0);
+        cuboid(
+            &mut mesh,
+            [x0, EAVE - 0.03, 0.03],
+            [x1, EAVE - 0.03 + STEEL, 0.97],
+            WALL_GREY,
+        );
+        cuboid(
+            &mut mesh,
+            [x0, EAVE - 0.03, 0.5 - STEEL / 2.0],
+            [x1, under(0.5), 0.5 + STEEL / 2.0],
+            WALL_GREY,
+        );
+        let chord = EAVE - 0.03;
+        for (foot, head) in [(0.03, 0.5), (0.97, 0.5), (0.25, 0.4), (0.75, 0.6)] {
+            bar(
+                &mut mesh,
+                [x, chord, foot],
+                [x, under(head), head],
+                STEEL,
+                WALL_GREY,
+            );
         }
     }
-    cuboid(&mut mesh, [0.0, 0.0, 0.25], [0.02, 0.55, 0.75], ROOF_DARK);
+    for (min, max) in [
+        ([0.82, 0.01, 0.1], [0.94, 0.09, 0.22]),
+        ([0.84, 0.09, 0.12], [0.92, 0.15, 0.2]),
+        ([0.86, 0.01, 0.78], [0.94, 0.07, 0.86]),
+    ] {
+        cuboid(&mut mesh, min, max, WALL_TAN);
+    }
     mesh
 }
 
@@ -2151,8 +2202,9 @@ mod tests {
             "building:gable:grey",
             "building:gable:tan",
             "building:gable:brick",
-            "hangar:curved:olive",
-            "hangar:curved:grey",
+            "hangar:truss:olive",
+            "hangar:truss:grey",
+            "hangar:truss:blue",
             "hangar:open:grey",
             "tower:control",
             "church",
