@@ -1,10 +1,12 @@
 //! Gated props a shared build keeps out of the world mesh: each a node over a shared shape
 //! mesh at its placement, and the expansion back to the mesh the bake would have built.
 //!
-//! A `WORLD_GATED` node that draws its shape's mesh whole, from the shape's shared decode and
-//! not ground-snapped, need not hold its own copy of the vertices: they are the shared mesh's,
-//! moved by [`placed_position`]. Such a node stays in the world's IR with an empty window at
-//! the offsets its geometry would have had, and [`UnbakedProps`] names its mesh and placement
+//! A `WORLD_GATED` node, from the shape's shared decode and not ground-snapped, holds a shape
+//! mesh's triangles off the ground plane; its flat ones are ground nodes. It need not hold its
+//! own copy of the vertices: they are those of a mesh shared by every placement that lays the
+//! same triangles flat, moved by [`placed_position`]. Such a node stays in the world's IR
+//! with an empty window at the offsets its geometry would have had, and [`UnbakedProps`]
+//! names its mesh and placement
 //! (`docs/adr/0060-the-static-world-is-streamed-each-frame-not-uploaded.md`).
 
 use std::collections::HashMap;
@@ -29,7 +31,7 @@ pub fn placed_position(local: [f32; 3], pos: [f32; 3], base_y: f32) -> [f32; 3] 
     ]
 }
 
-/// A shape mesh as a gated placement draws it whole.
+/// A shape mesh's triangles off the ground plane, as a gated placement draws them.
 ///
 /// It holds the used vertices in first-use order (shape-local positions, scenery class
 /// `SCENERY_PROP`), indices into them, and the shape's rank sphere, if it has one, in shape
@@ -387,6 +389,9 @@ mod tests {
     fn with_tower(mut ir: SodModelIr, peak_x: f32) -> SodModelIr {
         let start = arena_index(ir.vertices.len());
         let mut peak = ir.vertices[0];
+        // Corner colours and normals the bake leaves out of the world, so a shared mesh must too.
+        peak.true_colour = [10, 20, 30, 255];
+        peak.smooth_normal = [0, 127, 0, 0];
         for (k, position) in [[-1.0, 0.5, 0.0], [1.0, 0.5, 0.0], [peak_x, 6.0, 0.0]]
             .into_iter()
             .enumerate()
@@ -465,7 +470,8 @@ mod tests {
         };
         let instances = [
             // Two placements of one shape back to back, then the same shape on the ground,
-            // whose flat triangles stay baked as ground nodes.
+            // whose flat triangles stay baked as ground nodes and whose peak un-bakes on a
+            // mesh of its own.
             lod(0x10, [200.0, 5.0, 0.0]),
             lod(0x10, [220.0, 5.0, 0.0]),
             reach(0x10, [240.0, 0.0, 0.0]),
@@ -525,10 +531,22 @@ mod tests {
         assert_eq!(none, UnbakedProps::default());
         let (rest, rest_runs, rest_spans, unbaked) = fixture(Bake::Shared);
 
-        // Three of shape 0x10 (and the odd and the far one), the whole ranked one, the lines,
-        // the decal, the tower and the two towers: on seven shared meshes.
-        assert_eq!(unbaked.nodes.len(), 11, "{:?}", unbaked.nodes);
-        assert_eq!(unbaked.meshes.len(), 7);
+        // Three of shape 0x10 (and the odd and the far one) whole and two by their peak, the
+        // ranked one whole and one by its peak, the lines, the decal, the tower and the two
+        // towers: on nine shared meshes, as a placement on the ground lays its tile flat.
+        assert_eq!(unbaked.nodes.len(), 14, "{:?}", unbaked.nodes);
+        assert_eq!(unbaked.meshes.len(), 9);
+        let peak_only = |pos: [f32; 3]| {
+            let bits = pos.map(f32::to_bits);
+            let node = unbaked
+                .nodes
+                .iter()
+                .find(|n| n.pos.map(f32::to_bits) == bits);
+            node.map(|n| unbaked.meshes[n.mesh as usize].indices.len())
+        };
+        assert_eq!(peak_only([240.0, 0.0, 0.0]), Some(3));
+        assert_eq!(peak_only([280.0, 0.0, 0.0]), Some(3));
+        assert_eq!(peak_only([200.0, 5.0, 0.0]), Some(9));
         let decals = unbaked.nodes.iter().filter(|n| {
             matches!(
                 rest.nodes[n.node.0 as usize].kind,

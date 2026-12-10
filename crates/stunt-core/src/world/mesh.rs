@@ -103,8 +103,8 @@ pub(super) fn record_prop_run(runs: &mut Vec<PropRun>, first: u32, end: u32, sha
 pub enum Bake {
     /// Every placement's geometry goes into the mesh.
     All,
-    /// A `WORLD_GATED` node drawing its shape's mesh whole, from the shared decode and not
-    /// ground-snapped, gets an empty window and an [`UnbakedNode`] instead.
+    /// A `WORLD_GATED` node, from the shared decode and not ground-snapped, gets an empty
+    /// window and an [`UnbakedNode`] over its mesh's triangles off the ground plane instead.
     Shared,
 }
 
@@ -318,30 +318,41 @@ pub(super) fn build_world_ir_with(
     )
 }
 
-/// The props a [`Bake::Shared`] build keeps out, and its shared meshes by shape and mesh.
+/// The props a [`Bake::Shared`] build keeps out, and its shared meshes by shape, mesh and
+/// flat triangles.
 #[derive(Default)]
 struct Sharing {
     props: UnbakedProps,
-    /// [`UnbakedProps::meshes`] by shape and the mesh's ordinal among the shape's meshes.
-    by_mesh: HashMap<(u16, usize), u32>,
+    /// [`UnbakedProps::meshes`] by shape, the mesh's ordinal among the shape's meshes, and the
+    /// ordinals of the mesh's triangles the placement lays on the ground plane.
+    by_mesh: HashMap<(u16, usize, Vec<usize>), u32>,
 }
 
 impl Sharing {
-    /// The shared mesh standing for `mesh`, ordinal `ordinal` of shape `placed.shape`, when the
-    /// placement draws every triangle of it off the ground plane, else `None`.
+    /// The shared mesh standing for the triangles of `mesh`, ordinal `ordinal` of shape
+    /// `placed.shape`, that the placement draws off the ground plane, or `None` when it draws
+    /// none or a triangle names a vertex outside the mesh.
+    ///
+    /// The flat triangles stay with the placement's ground nodes. Which triangles lie flat
+    /// depends on the placement's height, so placements share a mesh only when they lay the
+    /// same triangles flat.
     fn share(&mut self, mesh: &ShapeMesh<'_>, ordinal: usize, placed: Placed<'_>) -> Option<u32> {
-        let mut triangles = mesh.indices.as_chunks::<3>().0.iter().peekable();
-        triangles.peek()?;
-        let whole = triangles.all(|tri| {
-            prop_triangle(mesh, placed, tri).is_some_and(|corners| !lies_flat(&corners, placed))
-        });
-        if !whole {
+        let mut flat = Vec::new();
+        let mut standing = false;
+        for (k, tri) in mesh.indices.as_chunks::<3>().0.iter().enumerate() {
+            if lies_flat(&prop_triangle(mesh, placed, tri)?, placed) {
+                flat.push(k);
+            } else {
+                standing = true;
+            }
+        }
+        if !standing {
             return None;
         }
         let meshes = &mut self.props.meshes;
         let index = *self
             .by_mesh
-            .entry((placed.shape, ordinal))
+            .entry((placed.shape, ordinal, flat))
             .or_insert_with(|| {
                 meshes.push(shared_mesh(mesh, placed));
                 arena_index(meshes.len().saturating_sub(1))
@@ -350,8 +361,8 @@ impl Sharing {
     }
 }
 
-/// `mesh` with its vertices in first-use order at their shape-local positions, as
-/// [`push_prop_mesh`] appends the triangles of a placement that keeps them all.
+/// The triangles of `mesh` that lie off the ground plane at `placed`, with their vertices in
+/// first-use order at their shape-local positions, as [`push_prop_mesh`] appends them.
 ///
 /// It repeats `push_prop_mesh`'s selection rather than sharing it, because that appends
 /// placed positions; `unbaked`'s identity test guards that the two agree.
@@ -366,6 +377,9 @@ fn shared_mesh(mesh: &ShapeMesh<'_>, placed: Placed<'_>) -> SharedMesh {
         let Some(corners) = prop_triangle(mesh, placed, tri) else {
             continue;
         };
+        if lies_flat(&corners, placed) {
+            continue;
+        }
         for (local, v, _) in corners {
             let Some(slot) = remap.get_mut(local) else {
                 continue;
@@ -373,6 +387,8 @@ fn shared_mesh(mesh: &ShapeMesh<'_>, placed: Placed<'_>) -> SharedMesh {
             let index = *slot.get_or_insert_with(|| {
                 shared.vertices.push(SodVertex {
                     scenery_class: SCENERY_PROP,
+                    true_colour: [0; 4],
+                    smooth_normal: [0; 4],
                     ..*v
                 });
                 arena_index(shared.vertices.len().saturating_sub(1))

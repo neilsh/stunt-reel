@@ -12,3 +12,16 @@
   A second round checked the `.ALL` path the parity loop scores: CTRY and INTRO with their own `.ALL` (no `--force-open-models`), Mode 13h, the whole film at `--frame-step 10` (135 and 383 frames), gave byte-identical stores on main and the change; and SZ2 rendered the sweep's 66 ticks (`100..9850` step 150) with an 8,271.8 MiB peak.
 - **Verdict**: adopted; it changes no output and removes the second copy of the world during the open, and the window, which never freed the scene's copy, now holds one.
 - **Lives in**: [`lavapipe-render-workers.md` § 3](../../../research/render-perf/lavapipe-render-workers.md#3-memory-per-worker).
+
+## 2026-12-10: Sharing the part of a mesh off the ground plane
+
+- **Question**: does sharing the off-ground triangles of a gated prop mesh that also has flat ones, keyed by shape, mesh and the triangles the placement lays flat, cut the open-model island's baked vertices and peak memory, and leave every output byte-identical?
+- **Method**: release `stuntreel` built at `1fce643` (main) and at the change, run one after the other on a cloud session's lavapipe (4 vCPUs, 15 GB) with `--headless --software-only --report-memory --out-dir D` from the repository root: CTRY and INTRO (stisldem `VAULT/`) with `--force-open-models` at ticks 100, 700, 1100 and 300, 1350, 2500, and SZ3 (siarchive `Films/MultiFLM/SZilla/`) at ticks 100, 4000, 8000, each with `--look mode13h` and with `--look modern --scenery-detail 1`; CTRY and INTRO with their own `.ALL`, Mode 13h, `--frame-step 10`; SZ2 with SZ3's modern flags.
+  The outputs were compared with `diff -r` and `sha256sum`.
+- **Result**: every store and still matched byte for byte but one modern still, SZ3 tick 100, where 4 of 76,800 pixels moved by 1 to 3 levels, the same on a re-run.
+  A scratch switch that builds with `Bake::All` rendered that still exactly as the change does: main's shared meshes kept the shape's `true_colour` and `smooth_normal`, which the bake (`push_prop_mesh`) clears, so a shared tree drew a little differently from a baked one; `shared_mesh` now clears them too and the identity test's fixture carries them.
+  The un-baked nodes rose from 27, 8,212 and 10,367 to 196, 25,883 and 39,222 (CTRY, INTRO, SZ3), on 82, 425 and 795 shared meshes; the mesh holds 19,730, 465,972 and 1,435,994 vertices of the 181,055, 10,396,691 and 83,191,141 the `world:` line counts as baked.
+  Peaks (main, then the change), MiB: CTRY Mode 13h 954.1 and 946.1, modern 1,103.2 and 1,086.8; INTRO Mode 13h 1,377.7 and 989.7, modern 1,534.3 and 1,150.8; SZ3 Mode 13h 5,423.9 and 1,598.9, modern 5,586.9 and 1,734.9; SZ2 modern 7,515.9 and 1,918.1 (120,188,482 vertices counted, 2,630,249 held); CTRY and INTRO `.ALL` 281.4 and 272.2, 348.4 and 350.0.
+  Logs: [`sharing-memory.txt`](sharing-memory.txt).
+- **Verdict**: adopted; SZ3's peak falls to about a third and SZ2's to about a quarter, Mode 13h and the `.ALL` path unchanged.
+- **Lives in**: [`lavapipe-render-workers.md` § 3](../../../research/render-perf/lavapipe-render-workers.md#3-memory-per-worker).

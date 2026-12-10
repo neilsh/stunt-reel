@@ -586,8 +586,8 @@ fn print_report(scene: &FilmScene, report: &SceneReport, anchors: Option<&str>) 
 
 /// The report's `world:` and `world props:` lines for a world of `ir` with `unbaked` kept out.
 ///
-/// The counts are the mesh's as baked, so the `world:` line reads as it did before the props
-/// were un-baked.
+/// The `world:` line's counts are the mesh's as baked, so it reads as it did before the props
+/// were un-baked; the `world props:` line ends with the vertices the mesh holds.
 fn world_lines(stats: &WorldStats, ir: &SodModelIr, unbaked: &UnbakedProps) -> [String; 2] {
     let (min, max) = (stats.bounds.min, stats.bounds.max);
     let (vertices, indices) = unbaked.baked_counts(ir);
@@ -607,9 +607,10 @@ fn world_lines(stats: &WorldStats, ir: &SodModelIr, unbaked: &UnbakedProps) -> [
             max[2]
         ),
         format!(
-            "[stuntreel] world props: {} un-baked nodes on {} shared meshes",
+            "[stuntreel] world props: {} un-baked nodes on {} shared meshes, {} vertices baked",
             unbaked.nodes.len(),
-            unbaked.meshes.len()
+            unbaked.meshes.len(),
+            ir.vertices.len()
         ),
     ]
 }
