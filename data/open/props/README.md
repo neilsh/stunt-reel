@@ -70,3 +70,5 @@ In order:
 Find an id with `rg 'id = 0x3E57' data/open/props/`.
 The loader refuses an id in two files, a file whose `group` is not its name, and rows out of id order.
 A file stays under 24 KiB; past that it splits by kind into `<group>-<kind>.toml`, with `group_of` taught the split: `actors` keeps its `building:`, `dock:`, `flat:`, `ramp:`, `rock:` and `scenery:` rows in `actors-building.toml`, `actors-dock.toml`, `actors-flat.toml`, `actors-ramp.toml`, `actors-rock.toml` and `actors-scenery.toml`.
+
+Look rows from #2289: 0x3F02-0x3F06 (towels), 0x3F09-0x3F0B (boulders) and 0x3F15 (hedge) were set from the game's shape pictures, colours and layout only, no geometry.

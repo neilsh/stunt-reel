@@ -30,8 +30,11 @@ pub(super) const FLAT: &[&str] = &[
     "flat:fill:water",
     "flat:fill:olive",
     "flat:fill:dark",
-    "tile:towel:red",
-    "tile:towel:sand",
+    "tile:towel:stripes",
+    "tile:towel:blocks",
+    "tile:towel:diag",
+    "tile:towel:panel",
+    "tile:towel:quarters",
     "tile:green",
     "tile:fairway",
     "tile:path:diag",
@@ -46,6 +49,7 @@ pub(super) const SOLID: &[&str] = &[
     "wall:brick",
     "wall:stone",
     "hedge",
+    "hedge:ell",
     "arch",
     "arch:tan",
     "tunnel:mountain",
@@ -86,6 +90,7 @@ pub(super) const SOLID: &[&str] = &[
     "mound:fairway",
     "hedge:maze",
     "rock:grey",
+    "rock:stone",
     "cactus:green",
     "tent:camo",
 ];
@@ -180,6 +185,13 @@ const ROADBED: Paint = Paint {
 
 /// Towel stripes (issue #2056): the red ramp, unshaded.
 const TOWEL_RED: Paint = flat_paint(20);
+
+/// The towels' yellow: the palette's bright yellow ramp, as the signs use it.
+const TOWEL_YELLOW: Paint = Paint {
+    base: 64,
+    dim: 20,
+    bright: 30,
+};
 /// Cloud puffs (issue #2056): the grey ramp's top, white under the island palette.
 const CLOUD: Paint = Paint {
     base: 0,
@@ -219,6 +231,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "wall:brick" => wall(BRICK),
         "wall:stone" => wall(STONE),
         "hedge" => hedge(),
+        "hedge:ell" => hedge_ell(),
         "arch" => arch(STONE),
         "arch:tan" => arch(super::WALL_TAN),
         "tunnel:mountain" => tunnel_mountain(false),
@@ -256,14 +269,18 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "crater:pool" => crater(Crater::Pool),
         "crater:dam" => crater(Crater::Dam),
         "hill:shelf:sand" => mirror_x(hill_shelf(HILL_SAND)),
-        "tile:towel:red" => flat_stripes(TOWEL_RED, MARKING),
-        "tile:towel:sand" => flat_stripes(SAND, TOWEL_RED),
+        "tile:towel:stripes" => flat_stripes(TOWEL_RED, WATER),
+        "tile:towel:blocks" => towel_blocks(),
+        "tile:towel:diag" => flat_diag(TOWEL_YELLOW, WATER),
+        "tile:towel:panel" => towel_panel(),
+        "tile:towel:quarters" => flat_quarters([TOWEL_RED, TOWEL_YELLOW, WATER, DARK_GREEN]),
         "tile:green" => flat_ring(LAWN, SCRUB),
         "tile:fairway" => flat_bands(&[(0.15, SAND), (1.0, LAWN)]),
         "tile:path:diag" => mirror_x(flat_path_diag()),
         "mound:fairway" => mound(GRASS_HILL),
         "hedge:maze" => hedge_maze(),
         "rock:grey" => rock(),
+        "rock:stone" => rock_in(super::WALL_GREY),
         "cactus:green" => cactus(),
         "tent:camo" => tent(),
         "blocks:stone" => blocks(STONE),
@@ -500,6 +517,11 @@ const BOULDER: [[f32; 3]; 8] = [
 
 /// A low-poly faceted boulder on `y = 0`: an irregular eight-cornered blob about 1 m across.
 pub(super) fn rock() -> OpenModelMesh {
+    rock_in(ROCK)
+}
+
+/// [`rock`] in `paint`: the same faceted blob, another colour.
+pub(super) fn rock_in(paint: Paint) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     let [b000, b100, b010, b110, b001, b101, b011, b111] = BOULDER;
     let corner = |x: bool, y: bool, z: bool| match (x, y, z) {
@@ -512,7 +534,7 @@ pub(super) fn rock() -> OpenModelMesh {
         (false, true, true) => b011,
         (true, true, true) => b111,
     };
-    hexahedron(&mut mesh, corner, ROCK);
+    hexahedron(&mut mesh, corner, paint);
     mesh
 }
 
@@ -531,15 +553,20 @@ pub(super) fn cactus() -> OpenModelMesh {
 /// The camouflage tent's wall height as a share of its total height.
 const TENT_WALL: f32 = 0.62;
 
-/// A low camouflage tent: a wide box body under a shallow pitched roof, in the unit box.
+/// A low tan tent: a wide box body under a shallow pitched roof, in the unit box.
 pub(super) fn tent() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, TENT_WALL, 1.0], SCRUB);
+    cuboid(
+        &mut mesh,
+        [0.0, 0.0, 0.0],
+        [1.0, TENT_WALL, 1.0],
+        super::WALL_TAN,
+    );
     gable_roof(
         &mut mesh,
         [0.0, TENT_WALL, 0.0],
         [1.0, 1.0, 1.0],
-        DARK_GREEN,
+        super::WALL_TAN,
     );
     mesh
 }
@@ -586,6 +613,14 @@ fn wall(paint: Paint) -> OpenModelMesh {
 fn hedge() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 1.0, 1.0], LEAF);
+    mesh
+}
+
+/// A thin hedge along the `x = 0` and `z = 1` edges of its box: an L.
+fn hedge_ell() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [0.12, 1.0, 1.0], LEAF);
+    cuboid(&mut mesh, [0.0, 0.0, 0.88], [1.0, 1.0, 1.0], LEAF);
     mesh
 }
 
@@ -1237,6 +1272,100 @@ fn flat_stripes(a: Paint, b: Paint) -> OpenModelMesh {
     mesh
 }
 
+/// Tiles the unit square with cells: each rectangle `[u0, u1, v0, v1]` in `rects` (later ones on
+/// top) takes its paint, and the rest of the square takes `base`. No two cells overlap.
+fn flat_cells(mesh: &mut OpenModelMesh, base: Paint, rects: &[([f32; 4], Paint)]) {
+    let mut us = vec![0.0, 1.0];
+    let mut vs = vec![0.0, 1.0];
+    for ([u0, u1, v0, v1], _) in rects {
+        us.extend([*u0, *u1]);
+        vs.extend([*v0, *v1]);
+    }
+    us.sort_by(f32::total_cmp);
+    vs.sort_by(f32::total_cmp);
+    us.dedup();
+    vs.dedup();
+    for (&u0, &u1) in us.iter().zip(us.iter().skip(1)) {
+        for (&v0, &v1) in vs.iter().zip(vs.iter().skip(1)) {
+            let (cu, cv) = (u0.midpoint(u1), v0.midpoint(v1));
+            let paint = rects
+                .iter()
+                .rev()
+                .find(|([a0, a1, b0, b1], _)| (*a0..*a1).contains(&cu) && (*b0..*b1).contains(&cv))
+                .map_or(base, |(_, paint)| *paint);
+            ground(mesh, [u0, v0], [u1, v1], paint);
+        }
+    }
+}
+
+/// A towel of light blue with three navy blocks down its middle.
+fn towel_blocks() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let blocks = [0.1, 0.4, 0.75].map(|u| ([u, u + 0.15, 0.3, 0.7], WATER));
+    flat_cells(&mut mesh, super::scenery::PERIWINKLE, &blocks);
+    mesh
+}
+
+/// A towel of navy with a maroon panel in its centre.
+fn towel_panel() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    flat_cells(&mut mesh, WATER, &[([0.25, 0.75, 0.25, 0.75], TOWEL_RED)]);
+    mesh
+}
+
+/// Alternating bands of `a` and `b` running diagonally across the square, each a strip of
+/// `x - z` eighth of the square's full diagonal span wide, clipped to the square.
+fn flat_diag(a: Paint, b: Paint) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let square = vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+    for k in 0..8u8 {
+        let lo = -1.0 + 0.25 * f32::from(k);
+        let hi = lo + 0.25;
+        let paint = if k % 2 == 0 { a } else { b };
+        let low = clip_convex(&square, |[u, v]| u - v - lo);
+        let band = clip_convex(&low, |[u, v]| hi - (u - v));
+        if let Some((&first, rest)) = band.split_first() {
+            for (&a, &b) in rest.iter().zip(rest.iter().skip(1)) {
+                // Clipping can repeat a corner, which leaves a fan triangle with no area.
+                let cross =
+                    (a[0] - first[0]) * (b[1] - first[1]) - (a[1] - first[1]) * (b[0] - first[0]);
+                if cross.abs() > 1e-9 {
+                    ground_tri(&mut mesh, first, a, b, paint);
+                }
+            }
+        }
+    }
+    mesh
+}
+
+/// The convex polygon `poly` cut to where `side` is not negative (Sutherland-Hodgman).
+fn clip_convex(poly: &[[f32; 2]], side: impl Fn([f32; 2]) -> f32) -> Vec<[f32; 2]> {
+    let mut out = Vec::new();
+    for (&p, &q) in poly.iter().zip(poly.iter().cycle().skip(1)) {
+        let (sp, sq) = (side(p), side(q));
+        if sp >= 0.0 {
+            out.push(p);
+        }
+        if (sp >= 0.0) != (sq >= 0.0) {
+            let t = sp / (sp - sq);
+            out.push([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]);
+        }
+    }
+    out
+}
+
+/// Four triangles meeting at the square's centre, one per edge: south, east, north, west.
+fn flat_quarters(paints: [Paint; 4]) -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let c = [0.5, 0.5];
+    let [south, east, north, west] = paints;
+    ground_tri(&mut mesh, c, [0.0, 0.0], [1.0, 0.0], south);
+    ground_tri(&mut mesh, c, [1.0, 0.0], [1.0, 1.0], east);
+    ground_tri(&mut mesh, c, [1.0, 1.0], [0.0, 1.0], north);
+    ground_tri(&mut mesh, c, [0.0, 1.0], [0.0, 0.0], west);
+    mesh
+}
+
 /// An octagon of `inner` framed by `outer` out to the square's edge: a putting green.
 fn flat_ring(inner: Paint, outer: Paint) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
@@ -1674,6 +1803,28 @@ mod tests {
             let (s0, s1, s2) = (d(a, b), d(b, c), d(c, a));
             let inside = (s0 > 0.0 && s1 > 0.0 && s2 > 0.0) || (s0 < 0.0 && s1 < 0.0 && s2 < 0.0);
             assert!(!inside, "{a:?} {b:?} {c:?} blocks the notch");
+        }
+    }
+
+    #[test]
+    fn towels_cover_the_square_once() {
+        for name in [
+            "tile:towel:stripes",
+            "tile:towel:blocks",
+            "tile:towel:diag",
+            "tile:towel:panel",
+            "tile:towel:quarters",
+        ] {
+            let area: f32 = mesh(name)
+                .expect(name)
+                .triangles
+                .iter()
+                .map(|([a, b, c], _)| {
+                    let (u, v) = ([b[0] - a[0], b[2] - a[2]], [c[0] - a[0], c[2] - a[2]]);
+                    0.5 * (u[0] * v[1] - u[1] * v[0]).abs()
+                })
+                .sum();
+            assert!((area - 1.0).abs() < 1e-4, "{name} covers {area}");
         }
     }
 
