@@ -19,6 +19,9 @@ cargo run --release -p stunt-cli -- shape-views --archive target/linked/superset
 
 `--open-models` draws each shape that has an open-model prop in `data/open` as that open model instead, so a second run into another directory gives the game-vs-open-model pair for a contact sheet.
 
+Render the game shape before choosing an open model for it: a picture of its top and side views is what shows, for example, that a sand terrain piece is not a barn (#2197).
+A PR that adds or changes an open model attaches that picture.
+
 ## Find the shapes a switch changes
 
 `mise run shape-diff -- --var DBG_X=0,1 [--shapes IDS|FILE] [--archive X.ALL] [--views top,side,front] [--tile PX] [--no-build]` runs `stuntreel shape-views` once per value of a `DBG_*` switch and lists the shapes whose geometry hash or decode failure changes; `build/scratch/shape-diff/sheet.png` draws only those shapes, one column per value.

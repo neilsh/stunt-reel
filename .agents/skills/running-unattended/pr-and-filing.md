@@ -84,6 +84,9 @@ Part of the [`running-unattended`](SKILL.md) skill.
 5. **Merge bar:** Arm squash auto-merge (`gh pr merge <n> --squash --auto`) on a PR based on `main` only when all of these hold.
    Leave out `--delete-branch`: on a PR that merges at once it also deletes the local worktree holding the branch, and the repo deletes the remote branch on merge anyway.
    GitHub then merges once the `main` ruleset's required checks pass and every review thread is resolved, but it reads neither the review comment nor review-body findings, so arm last, and disarm (`gh pr merge <n> --disable-auto`) before pushing a fix.
+   No go-ahead from Neil is needed for this merge once CI is green and the review is clean (his standing rule, 2026-12-09 retro).
+   If a merge or an arm is refused, post a merge decision card to Neil at once, naming the merge and its target, without routing it through the coordinator first.
+   After arming, check the PR once, 30 minutes after its checks go green: if it is still open, re-run this bar and, when it still passes, merge it now at the reviewed head (cloud: the Merge now route in [`cloud.md`](../working-in-an-environment/cloud.md#github-rest-only)), since auto-merge has sat for hours with green CI (PRs 2175 and 2143).
    A stacked PR's base has no ruleset, so arming it would merge it into its parent without CI: arm it only once its parent has merged and GitHub has retargeted it to `main`.
    `gh pr merge` uses GraphQL, which a cloud session's proxy refuses: there, arm, disarm or merge through the REST routes in [`cloud.md`](../working-in-an-environment/cloud.md#github-rest-only).
    - No check has failed on `HEAD` (`mise run merge-bar`'s `ci` line), `mise run check` passed locally on that same commit, and any CodeRabbit review a person requested since the latest push has completed or had its step 4 check.

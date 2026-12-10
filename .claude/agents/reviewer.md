@@ -44,6 +44,7 @@ Write the comment to `build/scratch/review-<n>.md` and post it with `gh pr comme
 
 Its first line is exactly `Opus review at <7-char head SHA>: clean` or `Opus review at <7-char head SHA>: needs changes`.
 The verdict is `needs changes` when any finding is `blocking`, or a `nit` that must be fixed before merge; otherwise `clean`.
+An open-model PR whose body attaches no film frames comparing the game model with ours (side by side, same frame) gets a note for Neil on its own line, `Note for Neil (non-blocking): no game-vs-ours film frames attached; decide a follow-up`, and the verdict is unchanged: a missing frame is never a `blocking` or `nit` finding.
 An in-scope nit whose fix changes under about 30 lines must be fixed before merge; only a larger or out-of-scope nit is filed as a follow-up issue (Neil, 2026-12-08).
 Then give each finding as `file:line — problem — fix`, marked `blocking` or `nit`, and name its defect class with every instance of that class in the diff, the PR body, the journal and the work README's `outcome`, an unchanged line the diff makes false included, so one fix round clears the class.
 A clean verdict says `No findings`, what was checked (files, gates, commands), and what could not be verified.
