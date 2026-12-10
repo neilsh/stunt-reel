@@ -67,9 +67,9 @@ By latest record per film and stage: archive 47 ok and 40 skipped (sibling `.ALL
   In the community-film batch on Legion (2026-12-09), about 60 of 246 captures failed with `HTTP Error 500` from the dosbox-automation REST server partway through their window passes; two of them, rerun one at a time, captured fine.
   The client then dropped the reply body, so the cause is unknown.
   Not reproduced in a 4-core cloud container (2026-12-10): 4 films at once ran up to 32 emulators at a load average of about 70, each emulator at about 16% of a core against the 23% it takes at full speed, and of 6 films, 3 captured, `ufoact2-briefing` failed on an unrelated check (`final offset is 367223, expected the file size 364544`), and 2 were still capturing after 40 minutes when the run was stopped; none logged an HTTP error.
-  At Legion's rate of about 1 in 4, five clean captures happen by chance about a quarter of the time, so this one run does not rule out CPU starvation; Windows or Legion's load may also matter.
+  At Legion's rate of about 1 in 4, five films running with no HTTP error happen by chance about a quarter of the time, so this one run does not rule out CPU starvation; Windows or Legion's load may also matter.
   On Linux a port race cannot cause it: a second emulator on a taken port keeps running with its API off (`failed to bind ... the API is off`), and its client sees `401` until the 30 s launch timeout, a launch failure rather than a mid-pass `500`; Windows bind rules were not tested.
-  Since #2225 the error names the request and the start of the reply body, and a pass that gets one runs again on a fresh emulator, at most twice ([`plan.py`](../../../python/stunt_reel/tac/plan.py) `PASS_RETRIES`); a retry replays the same script from boot, and its trace is checked against pass 1 like any pass, so a film that drifts a tick between boots is caught as before.
+  Since #2225 the error names the request and the start of the reply body, and a pass that gets one runs again on a fresh emulator, at most twice ([`plan.py`](../../../python/stunt_reel/tac/plan.py) `PASS_RETRIES`); a retry replays the same script from boot, and passes the same skew check against pass 1 as a first try.
 * **Disk full.**
   The first full run died after 12 films (`WinError 112`): nothing deleted the render output.
   Fixed; see § 1.

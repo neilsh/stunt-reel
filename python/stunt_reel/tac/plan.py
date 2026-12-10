@@ -81,7 +81,8 @@ MAX_WINDOW_SKEW_TICKS: int = WINDOW_SPAN
 #: 0.23 of a core (§ 4.4), so eight use about two cores and leave room for other work.
 DEFAULT_PARALLEL_PASSES: int = 8
 #: Fresh emulators a pass may try again on after its emulator answers with an HTTP error (#2225).
-#: A retry replays the same script from boot and is checked against pass 1 like any pass.
+#: A retry replays the same script from boot; a retried dump or window pass passes the same skew
+#: check against pass 1 as a first try.
 PASS_RETRIES: int = 2
 #: Default seconds one pass may take; a full-length film runs for minutes.
 DEFAULT_TIMEOUT_SECONDS: float = 900.0
