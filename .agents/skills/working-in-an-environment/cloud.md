@@ -49,7 +49,7 @@ When a sweep's stderr ends a film's line with `check it on the GPU`, more than h
 
 ## Handing work to local-windows
 
-`capture-ref`, `capture-video` and `make-all` run here (dosbox-automation; CTRY takes about 47 s, and several runs can share the 4 CPUs), when the data root lies outside `/root`.
+`capture-ref`, `capture-video` and `make-all` run here (dosbox-automation; CTRY takes about 47 s; parallel runs were error-free for CTRY but about 60 of 246 community captures failed under `--jobs 4` on Legion, #2225), when the data root lies outside `/root`.
 `debug-x` breakpoint plans run here too, on DOSBox-X built from source: run `mise run dosbox-x-build` once per container first (about 6 minutes; [`cloud-sessions.md`](../../../docs/cloud-sessions.md#running-dosbox-xs-debugger)).
 The session lacks a window for `play`, GPU timing, Orca, Antigravity, the owner's `wrangler login`, and data-root files no cloud archive holds ([`manifests/cloud-assets.toml`](../../../manifests/cloud-assets.toml)).
 Work that needs one goes to [`local-windows`](local-windows.md):
