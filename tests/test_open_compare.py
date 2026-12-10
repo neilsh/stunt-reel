@@ -15,6 +15,10 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import open_compare  # noqa: E402
 
+# The tests compare Path objects, which differ by platform (a drive-less "/f/A.FLM" resolves
+# against the checkout's drive on Windows), so the Windows smoke job runs this module (#2381).
+pytestmark = pytest.mark.windows
+
 HIDDEN = "SHAPENAME"
 
 
@@ -64,7 +68,7 @@ def test_pick_frames_takes_the_film_with_the_largest_peak_and_its_path() -> None
     assert set(picks) == {0x0102}, "an id no film shows is absent"
     pick = picks[0x0102]
     assert (pick.film, pick.tick, pick.bounds, pick.pixels) == (
-        Path("/other/B.FLM"),
+        open_compare._film_path("/other/B.FLM"),
         9,
         (5, 6, 7, 8),
         30,
@@ -86,7 +90,7 @@ def test_pick_frames_prefers_a_whole_view_over_a_bigger_cut_off_one() -> None:
         ],
     )
     pick = open_compare.pick_frames([catalog], {0x0102})[0x0102]
-    assert (pick.film, pick.whole) == (Path("/f/B.FLM"), True)
+    assert (pick.film, pick.whole) == (open_compare._film_path("/f/B.FLM"), True)
 
 
 def test_pick_frames_keeps_the_first_film_on_a_tie() -> None:
@@ -102,7 +106,8 @@ def test_pick_frames_keeps_the_first_film_on_a_tie() -> None:
             }
         ],
     )
-    assert open_compare.pick_frames([catalog], {0x0102})[0x0102].film == Path("/f/A.FLM")
+    film = open_compare.pick_frames([catalog], {0x0102})[0x0102].film
+    assert film == open_compare._film_path("/f/A.FLM")
 
 
 def test_pick_frames_refuses_a_schema_1_catalog() -> None:
