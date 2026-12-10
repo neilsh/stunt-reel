@@ -107,6 +107,7 @@ function changeCamera() {
     say(`Could not switch the camera: ${error}`, true);
     return;
   }
+  cameraSelect.blur(); // so the movement keys reach the page, not the picker
   const steerable = cameraSelect.value !== "film";
   frameBox.classList.toggle("steerable", steerable);
   if (!steerable) {
@@ -173,19 +174,24 @@ function wireSteering() {
     },
     { passive: false },
   );
+  // Keys are read by position (event.code), so WASD sits right on AZERTY and other layouts.
+  const keyOf: Record<string, string> = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", KeyQ: "q", KeyE: "e", ShiftLeft: "shift", ShiftRight: "shift" };
   const typing = (event: KeyboardEvent) =>
-    event.target instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA|BUTTON)$/.test(event.target.tagName);
+    event.target instanceof HTMLElement && /^(INPUT|TEXTAREA)$/.test(event.target.tagName);
   document.addEventListener("keydown", (event) => {
     if (cameraSelect.value !== "free" || typing(event) || event.ctrlKey || event.metaKey || event.altKey) return;
-    const key = event.key.toLowerCase();
-    if ("wasdqe".includes(key) && key.length === 1) held.add(key);
+    const key = keyOf[event.code];
+    if (key) held.add(key);
     if (event.shiftKey) held.add("shift");
     else held.delete("shift");
     sendMove();
   });
   document.addEventListener("keyup", (event) => {
-    held.delete(event.key.toLowerCase());
+    const key = keyOf[event.code];
+    if (key) held.delete(key);
     if (!event.shiftKey) held.delete("shift");
+    // A key released while Cmd is down sends no keyup on macOS, so letting go of Cmd frees all.
+    if (event.key === "Meta") held.clear();
     sendMove();
   });
   window.addEventListener("blur", () => {

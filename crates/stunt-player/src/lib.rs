@@ -1,4 +1,4 @@
-//! The film player's shared logic, free of any browser or GPU device (#2277).
+//! The film player's shared logic, that needs no browser or GPU device (#2277).
 //!
 //! `stunt-player-wasm` binds it to the page; a native overlay could reuse it. Everything here
 //! builds and is tested natively by the gate.
