@@ -164,13 +164,21 @@ class Placement:
     stand_in: bool
 
 
-def placements(seg: bytes, root: int = 0, max_steps: int = PLACEMENT_STEPS) -> set[Placement]:
+def placements(
+    seg: bytes, root: int = 0, max_steps: int = PLACEMENT_STEPS, link_bias: int = 0
+) -> set[Placement]:
     """Every shape placement, with the position the ``SP_POS``/``SP_POSXZ`` nodes above it add.
 
     A subtree gets a copy of the position and the chain after it keeps its own, as in
     FreeFlight's ``simap.cpp``. Shared subtrees are walked once per path, not once per node.
+    ``link_bias`` is as for :func:`walk`.
     """
     found: set[Placement] = set()
+
+    def link(off: int) -> int:
+        word = _word(seg, off)
+        return word - link_bias if word else 0
+
     stack = [(root, 0, 0, 0)]
     steps = 0
     while stack:
@@ -186,28 +194,28 @@ def placements(seg: bytes, root: int = 0, max_steps: int = PLACEMENT_STEPS) -> s
                 x += _signed(seg, node + 2)
                 y += _signed(seg, node + 4)
                 z += _signed(seg, node + 6)
-                node = _word(seg, node + 8)
+                node = link(node + 8)
             elif kind == SP_POSXZ:
                 x += _signed(seg, node + 2)
                 z += _signed(seg, node + 4)
-                node = _word(seg, node + 6)
+                node = link(node + 6)
             elif kind == SP_1NODE:
                 if obj := _word(seg, node + 2):
                     found.add(Placement(obj, x, y, z, stand_in=True))
-                node = _word(seg, node + 8)
+                node = link(node + 8)
             elif kind in (SP_2NODE, SP_XPLANE, SP_ZPLANE, SP_HSLOPE, SP_VSLOPE, SP_GROUND):
                 ptr, nxt = (0x0C, 0x0E) if kind == SP_GROUND else (2, 4)
-                if child := _word(seg, node + ptr):
+                if child := link(node + ptr):
                     stack.append((child, x, y, z))
-                node = _word(seg, node + nxt)
+                node = link(node + nxt)
             elif kind == SP_GLEAF:
-                node = _word(seg, node + 2)
+                node = link(node + 2)
             elif kind == SP_LEAF:
                 found.add(Placement(_word(seg, node + 2), x, y, z, stand_in=False))
                 node = 0
             elif kind == SP_LIST:
                 cursor = node + 2
-                while child := _word(seg, cursor):
+                while child := link(cursor):
                     stack.append((child, x, y, z))
                     cursor += 2
                 node = 0
