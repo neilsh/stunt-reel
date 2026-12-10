@@ -23,19 +23,9 @@ solid = true
 generator = "fence:rail"
 
 [[prop]]
-id = 0x3F29
-solid = true
-generator = "fence:rail"
-
-[[prop]]
 id = 0x3F32
 solid = true
 generator = "fence:rail"
-
-[[prop]]
-id = 0x3F33
-solid = true
-generator = "fence:edge"
 
 [[prop]]
 id = 0x3F3D
