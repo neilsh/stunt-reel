@@ -2284,10 +2284,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "stunt-player"
+version = "0.1.0"
+dependencies = [
+ "glam",
+ "stunt-core",
+ "stunt-render",
+]
+
+[[package]]
 name = "stunt-player-wasm"
 version = "0.1.0"
 dependencies = [
  "stunt-core",
+ "stunt-player",
  "stunt-render",
  "stunt-scene",
  "thiserror 2.0.21",

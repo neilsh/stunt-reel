@@ -24,6 +24,7 @@ stunt-scene = { path = "../stunt-scene" }
 thiserror.workspace = true
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
+stunt-player = { path = "../stunt-player" }
 wgpu = { version = "31.0", features = ["fragile-send-sync-non-atomic-wasm"] }
 wasm-bindgen.workspace = true
 wasm-bindgen-futures = "0.4"

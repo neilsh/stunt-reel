@@ -9,6 +9,8 @@ const stage = $<HTMLDivElement>("stage");
 const status = $<HTMLDivElement>("status");
 const filmSelect = $<HTMLSelectElement>("film");
 const lookSelect = $<HTMLSelectElement>("look");
+const cameraSelect = $<HTMLSelectElement>("camera");
+const frameBox = $<HTMLDivElement>("frame");
 const speedSelect = $<HTMLSelectElement>("speed");
 const playButton = $<HTMLButtonElement>("play");
 const seek = $<HTMLInputElement>("seek");
@@ -97,6 +99,107 @@ function changeLook() {
   say(`${lookSelect.selectedOptions[0].text} look in ${Math.round(performance.now() - started)} ms; the first frames may stutter while the browser compiles its shaders.`);
 }
 
+/** Camera choice: Orbit and Free take the picture's pointer, wheel and (Free) the WASD keys. */
+function changeCamera() {
+  try {
+    player.set_camera(cameraSelect.value);
+  } catch (error) {
+    say(`Could not switch the camera: ${error}`, true);
+    return;
+  }
+  cameraSelect.blur(); // so the movement keys reach the page, not the picker
+  const steerable = cameraSelect.value !== "film";
+  frameBox.classList.toggle("steerable", steerable);
+  if (!steerable) {
+    pointers.clear();
+    held.clear();
+    sendMove();
+  }
+}
+
+const pointers = new Map<number, { x: number; y: number }>();
+let pinchSpan = 0;
+const held = new Set<string>();
+
+function pointerSpan() {
+  const [a, b] = [...pointers.values()];
+  return Math.hypot(a.x - b.x, a.y - b.y);
+}
+
+function sendMove() {
+  const axis = (plus: string, minus: string) => Number(held.has(plus)) - Number(held.has(minus));
+  player.set_move(axis("w", "s"), axis("d", "a"), axis("e", "q"), held.has("shift"));
+}
+
+/** One pointer drags (the mouse, or one finger); two fingers pinch, which scales the orbit's
+ *  distance or moves the free camera. The wheel does the same; Free also flies with WASD. */
+function wireSteering() {
+  const steering = () => cameraSelect.value !== "film";
+  frameBox.addEventListener("pointerdown", (event) => {
+    if (!steering()) return;
+    frameBox.setPointerCapture(event.pointerId);
+    pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
+    frameBox.classList.add("steering");
+    if (pointers.size === 2) pinchSpan = pointerSpan();
+  });
+  frameBox.addEventListener("pointermove", (event) => {
+    const previous = pointers.get(event.pointerId);
+    if (!previous || !steering()) return;
+    const next = { x: event.clientX, y: event.clientY };
+    pointers.set(event.pointerId, next);
+    if (pointers.size === 1) {
+      player.drag(next.x - previous.x, next.y - previous.y);
+    } else if (pointers.size === 2) {
+      const span = pointerSpan();
+      // Fingers moving apart bring the view closer: a factor below 1.
+      if (pinchSpan > 0 && span > 0) player.zoom(pinchSpan / span);
+      pinchSpan = span;
+    }
+  });
+  const release = (event: PointerEvent) => {
+    pointers.delete(event.pointerId);
+    if (pointers.size === 0) frameBox.classList.remove("steering");
+    pinchSpan = pointers.size === 2 ? pointerSpan() : 0;
+  };
+  frameBox.addEventListener("pointerup", release);
+  frameBox.addEventListener("pointercancel", release);
+  frameBox.addEventListener(
+    "wheel",
+    (event) => {
+      if (!steering()) return;
+      event.preventDefault();
+      // deltaMode 0 is pixels (about 100 a notch); lines and pages are rarer and coarser.
+      const notches = event.deltaY / (event.deltaMode === 0 ? 100 : 3);
+      player.zoom(Math.exp(0.15 * Math.max(-8, Math.min(8, notches))));
+    },
+    { passive: false },
+  );
+  // Keys are read by position (event.code), so WASD sits right on AZERTY and other layouts.
+  const keyOf: Record<string, string> = { KeyW: "w", KeyA: "a", KeyS: "s", KeyD: "d", KeyQ: "q", KeyE: "e", ShiftLeft: "shift", ShiftRight: "shift" };
+  const typing = (event: KeyboardEvent) =>
+    event.target instanceof HTMLElement && /^(INPUT|TEXTAREA)$/.test(event.target.tagName);
+  document.addEventListener("keydown", (event) => {
+    if (cameraSelect.value !== "free" || typing(event) || event.ctrlKey || event.metaKey || event.altKey) return;
+    const key = keyOf[event.code];
+    if (key) held.add(key);
+    if (event.shiftKey) held.add("shift");
+    else held.delete("shift");
+    sendMove();
+  });
+  document.addEventListener("keyup", (event) => {
+    const key = keyOf[event.code];
+    if (key) held.delete(key);
+    if (!event.shiftKey) held.delete("shift");
+    // A key released while Cmd is down sends no keyup on macOS, so letting go of Cmd frees all.
+    if (event.key === "Meta") held.clear();
+    sendMove();
+  });
+  window.addEventListener("blur", () => {
+    held.clear();
+    sendMove();
+  });
+}
+
 async function drop(files: FileList) {
   const byExt = (ext: string) => [...files].find((f) => f.name.toUpperCase().endsWith(ext));
   const flm = byExt(".FLM");
@@ -176,13 +279,15 @@ async function main() {
   player.resize(canvas.width, canvas.height);
   load();
 
-  for (const control of [filmSelect, lookSelect, speedSelect, playButton, seek]) control.disabled = false;
+  for (const control of [filmSelect, lookSelect, cameraSelect, speedSelect, playButton, seek]) control.disabled = false;
   if (typeof MediaRecorder !== "undefined" && typeof canvas.captureStream === "function") {
     recordButton.disabled = false;
     recordButton.addEventListener("click", () => (recorder ? stopRecording() : startRecording()));
   } else {
     recordButton.title = "This browser cannot record video from the canvas.";
   }
+  cameraSelect.addEventListener("change", changeCamera);
+  wireSteering();
   filmSelect.addEventListener("change", load);
   lookSelect.addEventListener("change", changeLook);
   speedSelect.addEventListener("change", () => player.set_speed(Number(speedSelect.value)));
