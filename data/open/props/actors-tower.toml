@@ -85,6 +85,11 @@ solid = true
 generator = "tower:castle"
 
 [[prop]]
+id = 0x402D
+solid = true
+generator = "tower:eiffel"
+
+[[prop]]
 id = 0x4039
 solid = true
 generator = "tower:water"
