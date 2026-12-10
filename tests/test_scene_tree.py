@@ -307,6 +307,8 @@ def test_placements_carry_the_position_above_them() -> None:
         scene_tree.Placement(0x0391, 100, 0, 200, stand_in=False),
     }
     assert {p.obj for p in scene_tree.placements(TREE)} == {0x0391}
+    biased = _segment({0x00: [4, 0x12, 0x22], 0x10: [10, 0x0391], 0x20: [10, 0x0402]})
+    assert {p.obj for p in scene_tree.placements(biased, link_bias=2)} == {0x0391, 0x0402}
     with pytest.raises(ValueError, match="unknown node type 7"):
         scene_tree.placements(_segment({0x00: [7]}))
     with pytest.raises(ValueError, match="cycle"):
