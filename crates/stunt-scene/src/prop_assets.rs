@@ -5,6 +5,7 @@ use crate::assets::OpenAssets;
 use crate::glb_import::Texture;
 
 use serde::Deserialize;
+use std::collections::HashMap;
 #[cfg(test)]
 use stunt_core::contracts::MODE_13H_PALETTE;
 use stunt_core::island_palette::{IslandPalette, oklab};
@@ -48,12 +49,10 @@ fn letter_file(token: &str) -> String {
 
 /// Each prop id of the open model folder `dir` whose `generator` is `letter:<token>`, with its
 /// token, read from `props/*.toml` or `props.toml`.
-fn letter_tokens(
-    assets: &OpenAssets<'_>,
-) -> Result<std::collections::HashMap<u16, String>, String> {
+fn letter_tokens(assets: &OpenAssets<'_>) -> Result<HashMap<u16, String>, String> {
     let mut files = assets.list(&assets.open_key("props/"))?;
     files.push(assets.open_key("props.toml"));
-    let mut tokens = std::collections::HashMap::new();
+    let mut tokens = HashMap::new();
     for path in files
         .iter()
         .filter(|p| p.rsplit_once('.').is_some_and(|(_, ext)| ext == "toml"))
@@ -252,8 +251,7 @@ pub fn apply_prop_assets(
     };
     let file: AssetsFile = toml::from_str(&text).map_err(|e| format!("{mapping}: {e}"))?;
     check_rows(&file).map_err(|e| format!("{mapping}: {e}"))?;
-    let mut cache: std::collections::HashMap<MeshKey, OpenModelMesh> =
-        std::collections::HashMap::new();
+    let mut cache: HashMap<MeshKey, OpenModelMesh> = HashMap::new();
     let letters = match &file.letters {
         Some(row) => Some((row, letter_tokens(assets)?)),
         None => None,
@@ -434,9 +432,8 @@ fn extent([lx, ly, lz]: [f32; 3], [hx, hy, hz]: [f32; 3]) -> [f32; 3] {
     [hx - lx, hy - ly, hz - lz]
 }
 
-/// How far `model`'s proportions are from a box of `size`: its largest over its smallest stretch,
-/// horizontal sides compared longest to longest.
-fn stretch_ratio(model: &OpenModelMesh, size: [f32; 3]) -> f32 {
+/// `model`'s bounding box size on each axis, each at least a micrometre so a ratio of it stays finite.
+fn model_extent(model: &OpenModelMesh) -> [f32; 3] {
     let mut lo = [f32::INFINITY; 3];
     let mut hi = [f32::NEG_INFINITY; 3];
     for corner in model.triangles.iter().flat_map(|(t, _)| t.iter()) {
@@ -445,7 +442,12 @@ fn stretch_ratio(model: &OpenModelMesh, size: [f32; 3]) -> f32 {
             *h = h.max(*v);
         }
     }
-    let own = extent(lo, hi).map(|d| d.max(1e-6));
+    extent(lo, hi).map(|d| d.max(1e-6))
+}
+
+/// How far a model of extent `own` ([`model_extent`]) is in proportion from a box of `size`: its
+/// largest over its smallest stretch, horizontal sides compared longest to longest.
+fn stretch_ratio(own: [f32; 3], size: [f32; 3]) -> f32 {
     let sorted = |[x, y, z]: [f32; 3]| [x.max(z), y, x.min(z)];
     let ([ox, oy, oz], [sx, sy, sz]) = (sorted(own), sorted(size));
     let stretch = [sx / ox, sy / oy, sz / oz];
@@ -467,10 +469,12 @@ fn compose_masses(
     let ground = generator.fitted(p.min, p.max);
     let split = building_masses(&ground, MIN_MASS_HEIGHT);
     let mut parts: Vec<(OpenModelMesh, Vec<usize>)> = vec![(ground, split.keep)];
+    // Each model's extent once: the lot search below compares every model with every lot size.
+    let extents: Vec<[f32; 3]> = models.iter().map(model_extent).collect();
     let best_fit = |size: [f32; 3]| {
-        models
+        extents
             .iter()
-            .map(|m| stretch_ratio(m, size))
+            .map(|&own| stretch_ratio(own, size))
             .fold(f32::INFINITY, f32::min)
     };
     let mut cell_index = 0usize;
@@ -489,7 +493,10 @@ fn compose_masses(
                 ];
                 let cell_hi = [cell_lo[0] + step[0], hi[1], cell_lo[2] + step[1]];
                 let size = [step[0], hi[1] - lo[1], step[1]];
-                let ratios: Vec<f32> = models.iter().map(|m| stretch_ratio(m, size)).collect();
+                let ratios: Vec<f32> = extents
+                    .iter()
+                    .map(|&own| stretch_ratio(own, size))
+                    .collect();
                 let best = ratios.iter().copied().fold(f32::INFINITY, f32::min);
                 let near: Vec<usize> = (0..models.len())
                     .filter(|&m| ratios.get(m).is_some_and(|&r| r <= best * NEAR_BEST))
@@ -605,7 +612,7 @@ const ASPHALT_Y: f32 = 0.01;
 /// among the triangles lying flat at [`ASPHALT_Y`].
 fn pave_kerbs(mut mesh: OpenModelMesh) -> OpenModelMesh {
     let flat = |t: &[[f32; 3]; 3]| t.iter().all(|c| (c[1] - ASPHALT_Y).abs() < 1e-4);
-    let mut counts: std::collections::HashMap<Paint, usize> = std::collections::HashMap::new();
+    let mut counts: HashMap<Paint, usize> = HashMap::new();
     for (index, (t, colour)) in mesh.triangles.iter().enumerate() {
         if flat(t) {
             let corner = mesh.corner_colours.get(index).copied();
@@ -680,7 +687,7 @@ fn nearest_index_in(rgb: [f32; 3], palette: &[(u8, u8, u8); 256], first: usize, 
 struct Snapper {
     palette: [(u8, u8, u8); 256],
     lab: Vec<[f32; 4]>,
-    memo: std::collections::HashMap<([u32; 3], usize, usize), u8>,
+    memo: HashMap<([u32; 3], usize, usize), u8>,
 }
 
 impl Snapper {
@@ -695,7 +702,7 @@ impl Snapper {
         Self {
             palette: *palette,
             lab,
-            memo: std::collections::HashMap::new(),
+            memo: HashMap::new(),
         }
     }
 }
@@ -803,6 +810,11 @@ fn load_glb(
         })
         .transpose()?;
     let mut mesh = OpenModelMesh::default();
+    // A model's texels repeat a few colours, so each is recoloured once.
+    let mut recoloured = HashMap::new();
+    let mut recolour = |c: (u8, u8, u8)| {
+        island.map_or(c, |p| *recoloured.entry(c).or_insert_with(|| p.recolour(c)))
+    };
     let scene = doc
         .default_scene()
         .or_else(|| doc.scenes().next())
@@ -872,7 +884,7 @@ fn load_glb(
                     });
                 if let Some(rgb) = painted {
                     let [cr, cg, cb] = rgb.map(to_u8);
-                    let (cr, cg, cb) = island.map_or((cr, cg, cb), |p| p.recolour((cr, cg, cb)));
+                    let (cr, cg, cb) = recolour((cr, cg, cb));
                     mesh.corner_colours.push([[cr, cg, cb]; 3]);
                     if let Some(normals) = &normals {
                         mesh.corner_normals
@@ -891,7 +903,7 @@ fn load_glb(
                 };
                 mesh.corner_colours.push(idx.map(|i| {
                     let [r, g, b] = tinted(uvs.as_ref().and_then(|u| u.get(i))).map(to_u8);
-                    let (r, g, b) = island.map_or((r, g, b), |p| p.recolour((r, g, b)));
+                    let (r, g, b) = recolour((r, g, b));
                     [r, g, b]
                 }));
                 if let Some(normals) = &normals {

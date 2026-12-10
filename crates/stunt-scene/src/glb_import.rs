@@ -69,11 +69,37 @@ pub fn import(assets: &OpenAssets<'_>, key: &str) -> Result<Import, String> {
             }
             gltf::image::Source::Uri { uri, .. } => uri_bytes(uri)?,
         };
-        let decoded = image::load_from_memory_with_format(&encoded, image::ImageFormat::Png)
-            .map_err(|e| at(&e))?;
-        images.push(texture(decoded));
+        images.push(decode_png(encoded).map_err(|e| at(&e))?);
     }
     Ok((document, buffers, images))
+}
+
+/// Most decoded images [`decode_png`] keeps per thread; past it the memo starts over.
+const DECODED_MEMO: usize = 64;
+
+thread_local! {
+    /// Decoded images by their encoded bytes: a kit's models share one colormap, which would
+    /// otherwise decode once per model (#2135).
+    static DECODED: std::cell::RefCell<std::collections::HashMap<Vec<u8>, Texture>> =
+        std::cell::RefCell::default();
+}
+
+/// The PNG `encoded` decoded, memoised per thread by its bytes.
+fn decode_png(encoded: Vec<u8>) -> Result<Texture, image::ImageError> {
+    if let Some(hit) = DECODED.with_borrow(|memo| memo.get(&encoded).cloned()) {
+        return Ok(hit);
+    }
+    let decoded = texture(image::load_from_memory_with_format(
+        &encoded,
+        image::ImageFormat::Png,
+    )?);
+    DECODED.with_borrow_mut(|memo| {
+        if memo.len() >= DECODED_MEMO {
+            memo.clear();
+        }
+        memo.insert(encoded, decoded.clone());
+    });
+    Ok(decoded)
 }
 
 /// `image` as a [`Texture`], RGB and RGBA kept as decoded, as `gltf::import` keeps them.
