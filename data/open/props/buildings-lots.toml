@@ -149,6 +149,11 @@ solid = true
 generator = "lot:house:2"
 
 [[prop]]
+id = 0x0670
+solid = true
+generator = "lot:church"
+
+[[prop]]
 id = 0x0675
 solid = true
 generator = "lot:house"
