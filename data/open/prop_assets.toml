@@ -1002,7 +1002,7 @@ models = ["composite:mural-wall"]
 
 # Hangars and sheds (issue #2207): City Kit Industrial arched barns and sheds, tiled to the box where one is too small.
 # Ruled out on the issue: 0x046F and 0x05C5 (squat quonsets that tiling turns into rows of houses; their generators already match),
-# 0x060A (two curved hangars; a tile of the arched barn is 1.7x too tall for its box), 0x0692, 0x0745, 0x4069, 0x0515, 0x02CE and 0x02CF (not hangar forms: see the issue's sheets).
+# 0x060A (one curved hangar, 8x2x4 m; the arched barn is 2.65x too tall for that box, 1.7x even on a half box), 0x0692, 0x0745, 0x4069, 0x0515, 0x02CE and 0x02CF (not hangar forms: see the notes on #2207).
 [[asset]]
 ids = [0x05C6, 0x4067]
 models = ["composite:arched-hangar-3x4"]
