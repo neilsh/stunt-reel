@@ -840,23 +840,23 @@ max = [1.6, 5.6, 1.6]
 
 [[prop]]
 id = 0x3F02
-generator = "tile:towel:red"
+generator = "tile:towel:stripes"
 
 [[prop]]
 id = 0x3F03
-generator = "tile:towel:red"
+generator = "tile:towel:blocks"
 
 [[prop]]
 id = 0x3F04
-generator = "tile:towel:sand"
+generator = "tile:towel:diag"
 
 [[prop]]
 id = 0x3F05
-generator = "tile:towel:red"
+generator = "tile:towel:panel"
 
 [[prop]]
 id = 0x3F06
-generator = "tile:towel:sand"
+generator = "tile:towel:quarters"
 
 [[prop]]
 id = 0x3F0C
@@ -896,7 +896,7 @@ generator = "cloud:bank"
 [[prop]]
 id = 0x3F15
 solid = true
-generator = "hedge"
+generator = "hedge:ell"
 
 [[prop]]
 id = 0x3F19
