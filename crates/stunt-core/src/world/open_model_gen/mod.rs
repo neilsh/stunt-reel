@@ -52,6 +52,7 @@ pub const GENERATORS: &[&str] = &[
     "tower:chimney",
     "church",
     "lot:church",
+    "lot:fire_hall",
     "lot:house",
     "lot:house:2",
     "landmark:alcatraz",
@@ -710,6 +711,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "tower:chimney" => Some(tower_chimney()),
         "church" => Some(church()),
         "lot:church" => Some(lot_church()),
+        "lot:fire_hall" => Some(lot_fire_hall()),
         "lot:house" => Some(lot_house()),
         "lot:house:2" => Some(lot_house_2()),
         "landmark:alcatraz" => Some(landmark_alcatraz()),
@@ -1418,6 +1420,92 @@ fn lot_church() -> OpenModelMesh {
     mesh
 }
 
+/// A fire hall on its lot, as the game's 0x0672 lays it out, in a unit box.
+///
+/// The hall stands on the `-x` half of the lot, across the middle along `z`: maroon sides under
+/// a flat dark roof, a white front on the lot's `-x` edge whose three maroon doors face out,
+/// and a hose tower with a white spire just behind the front. The `+x` half is paved, a pale
+/// path runs along the hall's `+z` side, and lawn fills the rest. The x coordinates are mirrored
+/// from the game's top view, which the sheet draws mirrored in `x`.
+fn lot_fire_hall() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.04, 1.0], GRASS);
+    cuboid(&mut mesh, [0.5, 0.04, 0.0], [1.0, 0.045, 1.0], WALL_GREY);
+    cuboid(&mut mesh, [0.06, 0.04, 0.76], [0.5, 0.045, 0.92], WALL_GREY);
+    cuboid(&mut mesh, [0.06, 0.04, 0.25], [0.5, 0.42, 0.75], ROOF_RED);
+    cuboid(&mut mesh, [0.06, 0.42, 0.24], [0.5, 0.47, 0.76], ROOF_DARK);
+    // The white front and its three doors.
+    cuboid(
+        &mut mesh,
+        [0.005, 0.04, 0.24],
+        [0.06, 0.5, 0.76],
+        WALL_WHITE,
+    );
+    // The front's gable: a closed prism on its top.
+    tri(
+        &mut mesh,
+        [0.005, 0.5, 0.76],
+        [0.005, 0.57, 0.5],
+        [0.005, 0.5, 0.24],
+        WALL_WHITE,
+    );
+    tri(
+        &mut mesh,
+        [0.06, 0.5, 0.24],
+        [0.06, 0.57, 0.5],
+        [0.06, 0.5, 0.76],
+        WALL_WHITE,
+    );
+    quad(
+        &mut mesh,
+        [
+            [0.005, 0.57, 0.5],
+            [0.06, 0.57, 0.5],
+            [0.06, 0.5, 0.24],
+            [0.005, 0.5, 0.24],
+        ],
+        WALL_WHITE,
+    );
+    quad(
+        &mut mesh,
+        [
+            [0.005, 0.5, 0.76],
+            [0.06, 0.5, 0.76],
+            [0.06, 0.57, 0.5],
+            [0.005, 0.57, 0.5],
+        ],
+        WALL_WHITE,
+    );
+    quad(
+        &mut mesh,
+        [
+            [0.06, 0.5, 0.24],
+            [0.06, 0.5, 0.76],
+            [0.005, 0.5, 0.76],
+            [0.005, 0.5, 0.24],
+        ],
+        WALL_WHITE,
+    );
+    for (z0, z1) in [(0.27, 0.37), (0.41, 0.59), (0.63, 0.73)] {
+        cuboid(&mut mesh, [0.0, 0.04, z0], [0.005, 0.42, z1], ROOF_RED);
+    }
+    // The hose tower and its four-sided white spire to the top of the box.
+    cuboid(&mut mesh, [0.06, 0.47, 0.44], [0.18, 0.75, 0.56], ROOF_RED);
+    let apex = [0.12, 1.0, 0.5];
+    let [a, b, c, d] = [
+        [0.06, 0.75, 0.44],
+        [0.18, 0.75, 0.44],
+        [0.18, 0.75, 0.56],
+        [0.06, 0.75, 0.56],
+    ];
+    quad(&mut mesh, [a, b, c, d], WALL_WHITE);
+    tri(&mut mesh, a, apex, b, WALL_WHITE);
+    tri(&mut mesh, b, apex, c, WALL_WHITE);
+    tri(&mut mesh, c, apex, d, WALL_WHITE);
+    tri(&mut mesh, d, apex, a, WALL_WHITE);
+    mesh
+}
+
 /// The prison island: a rock plateau over a low quay, a cell block, outbuildings and a
 /// lighthouse whose lamp is the highest point, in a unit box.
 ///
@@ -1973,6 +2061,7 @@ mod tests {
             "tower:control",
             "church",
             "lot:church",
+            "lot:fire_hall",
             "lot:house",
             "lot:house:2",
             "landmark:alcatraz",
@@ -2135,6 +2224,24 @@ mod tests {
                 "the lawn reaches the corner ({x}, {z})"
             );
         }
+    }
+
+    #[test]
+    fn the_fire_hall_doors_face_the_lots_minus_x_edge_under_a_spire() {
+        let mesh = generator_mesh("lot:fire_hall").expect("the fire hall has a mesh");
+        let corners = || {
+            mesh.triangles
+                .iter()
+                .flat_map(|(corners, _)| corners.iter())
+        };
+        assert!(
+            corners().any(|c| c[1] >= 0.99 && c[0] < 0.5),
+            "the spire reaches the box top on the hall's half"
+        );
+        assert!(
+            corners().filter(|c| c[0] == 0.0 && c[1] > 0.3).count() >= 3 * 4,
+            "three doors stand on the -x edge"
+        );
     }
 
     #[test]

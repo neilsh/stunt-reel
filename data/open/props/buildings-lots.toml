@@ -154,6 +154,13 @@ solid = true
 generator = "lot:church"
 
 [[prop]]
+id = 0x0672
+min = [-6.0, 0.0, -6.0]
+max = [6.0, 5.8, 6.0]
+solid = true
+generator = "lot:fire_hall"
+
+[[prop]]
 id = 0x0675
 solid = true
 generator = "lot:house"
