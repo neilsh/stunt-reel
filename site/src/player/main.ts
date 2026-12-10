@@ -284,9 +284,10 @@ function tick(now: number) {
   if (!seeking) seek.value = String(Math.round(t));
   time.textContent = `${(t / Player.ticks_per_second()).toFixed(1)} s`;
   const standIn = !player.camera_in_film();
-  if (cameraNote.hidden === standIn) {
-    cameraNote.textContent = `${cameraSelect.selectedOptions[0].text} is not in the film now: showing the film's camera`;
-    cameraNote.hidden = !standIn;
+  cameraNote.hidden = !standIn;
+  if (standIn) {
+    const text = `${cameraSelect.selectedOptions[0].text} is not in the film now: showing the film's camera`;
+    if (cameraNote.textContent !== text) cameraNote.textContent = text;
   }
   requestAnimationFrame(tick);
 }
