@@ -201,7 +201,11 @@ async function enterFullscreen() {
 }
 
 async function exitFullscreen() {
-  if (document.fullscreenElement) await document.exitFullscreen();
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+  } catch {
+    // Already left (the browser exited on its own): the fallback still needs turning off.
+  }
   setFill(false);
 }
 
