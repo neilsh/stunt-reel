@@ -34,7 +34,7 @@
 - **Result**: the prototype's cut, a triangle whose centroid lies inside another clump shrunk by `1 - irregularity`, took a round tree from 1,776 to 966 triangles and SZ3's counted world from 83,194,705 to 52,727,365 vertices, but left thin gaps where two clumps meet on the prop sheet: the review's probe found 148 of its 810 dropped faces with a corner outside every other clump's largest jittered extent.
   The cut adopted drops a triangle only when all three corners lie inside one other clump shrunk to the ellipsoid inside its faces at the least jitter (`1 - irregularity` of the rounded icosahedron's inradius): 1,479 triangles, each of the eight variants alike, and no gap on the prop sheet.
   With it, the vertices counted fell from 181,055 to 168,581 (CTRY), 10,396,691 to 9,514,601 (INTRO) and 83,194,705 to 72,023,347 (SZ3); the mesh holds what it did (SZ3 1,435,862 on both), the cut landing in the shared meshes.
-  Peaks, MiB: SZ3 modern 1,733.1 to 1,717.3 and Mode 13h 1,598.1 to 1,551.9; INTRO 991.9 to 987.8 and 1,150.9 to 1,143.6; CTRY 942.6 to 935.8 and 1,087.3 to 1,077.8.
-  Of the 18 stills, 3 moved: SZ3 tick 100 by 10 (modern) and 150 (Mode 13h, the store's second-2 preview) of 76,800 pixels, and CTRY tick 1100 Mode 13h by 58.
+  Peaks, MiB: SZ3 modern 1,733.1 to 1,717.3 and Mode 13h 1,598.1 to 1,551.9; INTRO Mode 13h 991.9 to 987.8 and modern 1,150.9 to 1,143.6; CTRY Mode 13h 942.6 to 935.8 and modern 1,087.3 to 1,077.8.
+  Of the 18 stills, 3 moved: SZ3 tick 100 by 17 (modern) and 150 (Mode 13h, the store's second-2 preview) of 76,800 pixels, and CTRY tick 1100 Mode 13h by 58.
 - **Verdict**: adopted, the gap-free cut; the round tree's mesh is no longer closed, which `every_generator_is_closed` now exempts.
 - **Lives in**: [`lavapipe-render-workers.md` § 3](../../../research/render-perf/lavapipe-render-workers.md#3-memory-per-worker).
