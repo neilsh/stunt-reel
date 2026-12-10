@@ -1160,3 +1160,9 @@ def test_stream_segment_is_read_with_stream_and_out(
     monkeypatch.setattr(sys, "argv", argv)
 
     assert module.parse_args().stream_segment == 700
+
+
+def test_a_refused_film_is_no_stall_but_a_makeone_timeout_is() -> None:
+    """A refusal fails on every build, so the unpatched fallback would only repeat it."""
+    assert not capture_run._is_stall(makeone.FilmRefused("A.FLM: no end marker"))
+    assert capture_run._is_stall(makeone.MakeOneTimeout("no return to DOS"))

@@ -29,6 +29,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "FILM_COLORS",
+    "MINIMAL_FILM",
     "SCREEN",
     "FakeFilm",
     "MakeOneState",
@@ -208,6 +209,9 @@ class StagedRepo:
 
 
 #: The synthetic film's archive: one shape and one sound sample, so staging has one to stub.
+#: A film MAKEONE could finish: one slice of one no-payload op, then a 0xFF end marker.
+MINIMAL_FILM = b"FILM" + b"\x00\x00\x0a\x98\xff" + b"\x05\x00\xff"
+
 FAKE_ALL = archive_of([(0x0001, b"ALL"), (0xC302, b"sample" * 4)])
 
 
@@ -222,7 +226,7 @@ def staged_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Sta
     for name in ENGINE_FILES:
         (corpus / name).write_bytes(b"engine")
     film = vault / "CTRY.FLM"
-    film.write_bytes(b"FLM" + bytes(16))
+    film.write_bytes(MINIMAL_FILM)
     (vault / "CTRY.ALL").write_bytes(FAKE_ALL)
     out = tmp_path / "out"
 

@@ -29,7 +29,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import itertools
 import struct
 import sys
 from dataclasses import dataclass
@@ -38,9 +37,8 @@ lazy from collections.abc import Iterator
 
 from stunt_reel import link
 from stunt_reel.dataroot import REPO_ROOT, SharedDataError, corpus_root, require_corpus
+from stunt_reel.res_archive import SHAPE_INDEX_LIMIT, res_items
 
-#: `res_index` values below this hold shapes; `SPRITES.RES` (0x80) and the sound files above.
-SHAPE_INDEX_LIMIT = 0x80
 #: The `res_index` of `SPRITES.RES`, and the two palette items every film's own archive takes.
 SPRITES_INDEX = 0x80
 PALETTE_ITEMS = (0x1E, 0x42)
@@ -68,23 +66,6 @@ class SourceFile:
     def numbered(self) -> Iterator[tuple[int, bytes]]:
         """`(item number, payload)` of every item taken, in order."""
         return zip(self.numbers or range(1, len(self.items) + 1), self.items, strict=True)
-
-
-def res_items(data: bytes) -> tuple[int, tuple[bytes, ...]] | None:
-    """`(res_index, items)` of a `.RES` file, item `n` at position `n - 1`; `None` if not one.
-
-    Follows ``research/formats/res.ksy``: `RS`, `res_index`, then `u4` offsets from byte 4
-    until the first data block, each item the bytes between two neighbouring offsets.
-    """
-    if len(data) < 8 or data[:2] != b"RS":
-        return None
-    (ofs_data,) = struct.unpack_from("<I", data, 4)
-    if ofs_data < 8 or ofs_data % 4 or ofs_data > len(data):
-        return None
-    offsets = struct.unpack_from(f"<{(ofs_data - 4) // 4}I", data, 4)
-    if any(b < a for a, b in itertools.pairwise(offsets)) or offsets[-1] > len(data):
-        return None
-    return data[2], tuple(data[a:b] for a, b in itertools.pairwise(offsets))
 
 
 def shape_files(res_dir: Path) -> list[SourceFile]:

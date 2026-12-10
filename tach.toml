@@ -32,17 +32,20 @@ path = "<root>"
 layer = "scripts"
 
 # Helpers every group may use: the package root, where the data root and the parity artifacts
-# live and what they hold, hashing, git environments, links, process trees and scratch folders.
+# live and what they hold, hashing, git environments, links, process trees, scratch folders, and
+# the `.FLM` slice walk and `.RES` items that formats and capture both read.
 [[modules]]
 paths = [
     "stunt_reel",
     "stunt_reel.dataroot",
+    "stunt_reel.flm_walk",
     "stunt_reel.git_env",
     "stunt_reel.hashing",
     "stunt_reel.link",
     "stunt_reel.parity_artifacts",
     "stunt_reel.parity_layout",
     "stunt_reel.process_tree",
+    "stunt_reel.res_archive",
     "stunt_reel.scratch",
 ]
 layer = "shared"
@@ -133,13 +136,12 @@ paths = ["stunt_reel.added_lines", "stunt_reel.changed_paths"]
 layer = "tooling"
 depends_on = ["stunt_reel.changed_paths"]
 
-# Tooling: formats. Verifying the format schemas and docs: `.FLM` inter-slice state, Kaitai
-# schema compilation and the catalog's verification passes.
+# Tooling: formats. Verifying the format schemas and docs: Kaitai schema compilation and the
+# catalog's verification passes (the `.FLM` slice walk they use is shared).
 [[modules]]
-paths = ["stunt_reel.flm_walk", "stunt_reel.kaitai", "stunt_reel.formats_docs"]
+paths = ["stunt_reel.kaitai", "stunt_reel.formats_docs"]
 layer = "tooling"
 depends_on = [
-    "stunt_reel.flm_walk",
     "stunt_reel.kaitai",
     "stunt_reel.markdown_links",
     "stunt_reel.changed_paths",

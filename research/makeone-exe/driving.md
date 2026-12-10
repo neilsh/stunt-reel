@@ -1,5 +1,5 @@
 ---
-summary: "How the harness drives `MAKEONE.EXE` to make a film's `.ALL`: keys, completion signal, mount, run time per CPU profile, hang policy, repeat-run stability and the archive-stem rule."
+summary: "How the harness drives `MAKEONE.EXE` to make a film's `.ALL`: keys, completion signal, mount, run time per CPU profile, hang policy, repeat-run stability, the archive-stem rule and the films it cannot finish."
 sidebar_label: "Driving the film linker"
 ---
 # `MAKEONE.EXE`: Driving the Film Linker Under DOSBox-X
@@ -147,6 +147,24 @@ One run per arm, one film and one wrong stem; the Patch #3 `PLAYONE` was not run
 So an archive kept under another name is staged as `<film stem>.ALL`, which [`staging.py`](../../python/stunt_reel/tac/staging.py) `stage_play` already does.
 _Source: [PLAYONE refuses a film whose archive has another stem](../../work/2026-12/1622_makeone-stability/journal.md#2026-12-02-playone-refuses-a-film-whose-archive-has-another-stem)._
 
+## 11. Films MAKEONE Cannot Finish
+
+`[Bounded Observation]`, 2026-12-10, dosbox-automation 0.85.1 in a cloud session, the Patch #3 build.
+
+**Custom shape ids.**
+A film that creates a shape id no `RES\` file of the game holds (`(res_index << 8) | item`, [`linking.md`](linking.md)) crashes `MAKEONE` right after Enter: the requester stays on screen while the CPU runs outside any program, and the dynamic core can abort the emulator (`DYNX86: illegal option in dyn_mov_seg_ev`).
+`UFOAct2/BRIEFING.FLM` and `TWars2/X.FLM` did so; `X.FLM` with its custom ids rewritten to the stock `0x0105` built in 20 s.
+All 102 such films in that corpus ship their own `.ALL`.
+
+**No end marker.**
+A film whose last slice is not followed by a duration byte from `0x80` ([`flm.md`](../formats/flm.md) § 2.2) never ends in `MAKEONE`: `SR71FLM.FLM`, cut mid-op, froze with its clock at `03:54:34`, and `MAMMOTH.FLM`, whose marker is `0x00`, sat on its closing credits until the 900 s timeout, and built in 102 s once that byte was `0xFF`.
+`MAMMOTH2.FLM` has the same `0x00` marker.
+
+So `make-all` refuses both kinds before it stages the film (`refusal` and `FilmRefused` in [`makeone.py`](../../python/stunt_reel/tac/makeone.py)), and the refusal is not retried on the unpatched build.
+Of the 435 `.FLM` files in a cloud session's corpus it refuses 105: 102 for custom ids, 3 as never ending.
+A batch survey takes the shipped `.ALL` of the 102 when the corpus holds it (`corpus-community-films-all` in a cloud session, [`cloud-sessions.md`](../../docs/cloud-sessions.md)).
+_Source: [custom shape ids crash MAKEONE, and a film with no end marker never ends](../../work/2026-12/2379_makeone-hangs/journal.md#2026-12-10-custom-shape-ids-crash-makeone-and-a-film-with-no-end-marker-never-ends)._
+
 ## Ruled out
 
 - **Running without `RES\`.**
@@ -155,12 +173,16 @@ _Source: [PLAYONE refuses a film whose archive has another stem](../../work/2026
   It was 1.7 times slower than `max` (30 to 34 s against 18 s) and saved about 2 points of total CPU; plain `max` is used.
 - **Needing the `.TKE`.**
   `BALLOON` converted without its take file.
+- **The archive hangs of 2026-12-10 being cloud-only.**
+  The custom-id and end-marker hangs are properties of the films (section 11); `WARGHOST` and `RETURN`, which timed out on Legion, built in a cloud session in 32 to 68 s, so their Legion timeouts were not reproduced.
+  _Source: [custom shape ids crash MAKEONE, and a film with no end marker never ends](../../work/2026-12/2379_makeone-hangs/journal.md#2026-12-10-custom-shape-ids-crash-makeone-and-a-film-with-no-end-marker-never-ends)._
 - **`autotype` at boot as the primary route.**
   It works only with a long wait and cannot tell completion from a stall; it is the fallback if a film breaks the controller.
 
 ## Open questions
 
-1. Films that need more than the shipped `RES\` (community films with custom sounds) and films whose `.FLM` references takes: untested.
+1. Films with custom sounds and films whose `.FLM` references takes: untested (custom shapes are section 11).
+   Why `WARGHOST` and `RETURN` timed out on Legion on 2026-12-10 is open.
 2. Does a `.ALL` made under DOSBox-X carry the sound set-up of the machine that ran `MAKEONE` (`corpus/siarchive/Films/Playing_Films.txt`)?
    Frames are unaffected.
 3. A film whose name starts with a digit: `KBD_7` passes [`luagen.py`](../../python/stunt_reel/tac/luagen.py)'s `KBD_[a-z0-9_]+` check, but whether dosbox-automation maps it is untested.

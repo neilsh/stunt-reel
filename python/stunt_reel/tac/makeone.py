@@ -5,6 +5,10 @@ target film in ``VAULT`` the keys are that letter and Enter. It then plays the f
 time and returns to DOS when it has written ``<film>.ALL`` beside the ``.FLM``; the only
 sign of the end is the screen going back to a text mode, which ``GET /video/text`` reports as
 ``is_text_mode``, so a run polls that.
+
+A film MAKEONE cannot finish is refused before the emulator starts (:func:`refusal`): one with no
+end marker plays forever, and one that creates a shape id the game's ``RES`` lacks crashes it
+(``research/makeone-exe/driving.md`` section 11).
 """
 
 from __future__ import annotations
@@ -17,6 +21,8 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Protocol
 
 from stunt_reel import dataroot
+from stunt_reel.flm_walk import FlmWalkError, created_shape_ids, end_marker
+from stunt_reel.res_archive import stock_shape_ids
 from stunt_reel.tac import automation, luagen, staging, timeout_evidence
 
 if TYPE_CHECKING:
@@ -24,8 +30,10 @@ if TYPE_CHECKING:
 
 __all__ = [
     "DEFAULT_TIMEOUT",
+    "END_MARKER_MIN",
     "POLL_SECONDS",
     "STABLE_SECONDS",
+    "FilmRefused",
     "Launch",
     "MakeOneClient",
     "MakeOneError",
@@ -33,6 +41,7 @@ __all__ = [
     "NoArchive",
     "film_requester_names",
     "make_all",
+    "refusal",
     "wait_for_stable_archive",
     "wait_for_text",
 ]
@@ -45,6 +54,10 @@ DEFAULT_TIMEOUT: float = 600.0
 STABLE_SECONDS: float = 60.0
 #: Seconds the key script itself may take (boot to the requester, then three key presses).
 _KEYS_TIMEOUT: float = 120.0
+#: The lowest duration byte that ends a film: the original reads it signed (flm.md section 2.2).
+END_MARKER_MIN: int = 0x80
+#: Custom shape ids a refusal names before it counts the rest.
+_NAMED_IDS: int = 5
 
 
 class MakeOneError(RuntimeError):
@@ -57,6 +70,40 @@ class MakeOneTimeout(MakeOneError):  # noqa: N818 - the agreed interface name
 
 class NoArchive(MakeOneError):  # noqa: N818 - the agreed interface name
     """The guest returned to DOS but no ``.ALL`` was written."""
+
+
+class FilmRefused(MakeOneError):  # noqa: N818 - named like its siblings
+    """A film MAKEONE cannot finish, refused before any emulator starts; no build would help."""
+
+
+def refusal(film: bytes, res_dir: Path) -> str | None:
+    """Why MAKEONE cannot make *film*'s archive from the shapes in *res_dir*, or None if it can.
+
+    A film that does not parse or has no end marker (a duration byte from ``0x80`` after its
+    last slice) never ends, so MAKEONE never returns to DOS. A film that creates a shape id
+    *res_dir* lacks sends MAKEONE into code that is not there; such films ship their own ``.ALL``.
+    """
+    try:
+        marker = end_marker(film)
+        shapes = created_shape_ids(film)
+    except FlmWalkError as exc:
+        return f"the film does not parse ({exc}), so MAKEONE would never reach its end"
+    if marker is None:
+        return "the film stops without an end marker, so MAKEONE would play it forever"
+    if marker < END_MARKER_MIN:
+        return (
+            f"the film's end marker is {marker:#04x}, not {END_MARKER_MIN:#04x} or above, "
+            "so MAKEONE would play it forever"
+        )
+    custom = sorted(shapes - stock_shape_ids(res_dir))
+    if custom:
+        named = ", ".join(f"{shape:#06x}" for shape in custom[:_NAMED_IDS])
+        more = f" and {len(custom) - _NAMED_IDS} more" if len(custom) > _NAMED_IDS else ""
+        return (
+            f"the film creates {len(custom)} shape id(s) the game's RES lacks ({named}{more}), "
+            "which crash MAKEONE; use the .ALL the film ships with"
+        )
+    return None
 
 
 class MakeOneClient(Protocol):
@@ -209,12 +256,17 @@ def make_all(
     At the timeout, before anything is killed, a PNG of the guest screen goes to *evidence_dir*
     (when given; saved whether or not *warn* is) and *warn* names its path and every ``dosbox`` process then running.
 
-    Raises MakeOneTimeout when that archive is missing, empty or still changing, and NoArchive
-    when the guest returned to DOS with no ``.ALL`` written.
+    Raises FilmRefused, before staging, when :func:`refusal` gives a reason; MakeOneTimeout when
+    that archive is missing, empty or still changing; and NoArchive when the guest returned to DOS
+    with no ``.ALL`` written.
     """
     # The archive is read inside the run, because teardown removes the mount.
     start = launch or _launch
     source = game_root if game_root.is_absolute() else dataroot.REPO_ROOT / game_root
+    res = source / "RES"
+    why = refusal(film.read_bytes(), res) if res.is_dir() else None
+    if why is not None:
+        raise FilmRefused(f"{film.name}: {why}")
     staged = staging.stage_makeone(film, source)
     kept: list[bytes] = []
     say = progress or (lambda _line: None)

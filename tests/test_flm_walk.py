@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from stunt_reel.flm_walk import FlmWalkError, SliceView, walk_film
+from stunt_reel.flm_walk import FlmWalkError, SliceView, created_shape_ids, end_marker, walk_film
 
 
 def _header(prev_slice_len: int, tick_duration: int) -> bytes:
@@ -60,3 +60,24 @@ def test_the_encoder_fixture_walks() -> None:
     assert [v.moves for v in views] == [0, 0b11, 0b11]
     assert data[views[-1].end + 2] == 0xFF
     assert data[views[-1].end + 3 :] == b"\x1a" * 5
+
+
+def test_created_shape_ids_reads_each_drawn_create() -> None:
+    # Slot 0 created drawn (EXISTS | DRAW | MOVES | ROTATES): flags, then the shape id only.
+    create = b"\x00\x1b" + (0x7E2D).to_bytes(2, "little")
+    # Slot 1 created undrawn: no shape id.
+    undrawn = b"\x01\x19"
+    first = _header(0, 10) + create + undrawn + b"\xff"
+    data = b"FILM" + first + _header(len(first), 0xFF)
+
+    assert created_shape_ids(data) == {0x7E2D}
+
+
+def test_end_marker_is_the_duration_byte_after_the_last_slice() -> None:
+    assert end_marker(b"FILM" + SLICE + _header(len(SLICE), 0xFF) + b"\x1a") == 0xFF
+    # MAMMOTH.FLM and MAMMOTH2.FLM.
+    assert end_marker(b"FILM" + SLICE + _header(len(SLICE), 0)) == 0
+
+
+def test_a_film_that_stops_after_a_slice_has_no_end_marker() -> None:
+    assert end_marker(b"FILM" + SLICE) is None
