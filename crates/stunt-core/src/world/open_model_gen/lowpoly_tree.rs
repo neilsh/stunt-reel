@@ -651,23 +651,40 @@ struct Clump {
     radii: [f32; 2],
 }
 
-/// Drops each triangle whose centroid lies inside a clump other than its own, the clump shrunk
-/// by `1 - irregularity`, the least its jittered corners reach. Most such faces are hidden in
-/// the crown; one that pokes out of the other clump leaves a thin gap where the two meet.
+/// Drops each triangle whose corners all lie inside one clump other than its own, so it is
+/// hidden in the crown from every side. The test shrinks the clump to the ellipsoid inside its
+/// faces at the least jitter, `1 - irregularity` of [`clump_inradius`].
 fn drop_hidden(tris: &mut Tris, clumps: &[Clump], irregularity: f32) {
-    let shrink = 1.0 - irregularity;
+    let shrink = (1.0 - irregularity) * clump_inradius();
     let mut index = 0;
     tris.retain(|(corners, _)| {
         let at = index;
         index += 1;
-        let centroid = mul(add(add(corners[0], corners[1]), corners[2]), 1.0 / 3.0);
         !clumps.iter().any(|clump| {
             let [w, h] = clump.radii.map(|radius| radius * shrink);
-            let d = sub(centroid, clump.centre);
             !clump.tris.contains(&at)
-                && (d[0] / w).powi(2) + (d[1] / h).powi(2) + (d[2] / w).powi(2) < 1.0
+                && corners.iter().all(|&corner| {
+                    let d = sub(corner, clump.centre);
+                    (d[0] / w).powi(2) + (d[1] / h).powi(2) + (d[2] / w).powi(2) < 1.0
+                })
         })
     });
+}
+
+/// The distance from the centre of [`rounded_icosahedron`] to its nearest face plane: the
+/// radius of the largest sphere inside it.
+fn clump_inradius() -> f32 {
+    let (corners, faces) = rounded_icosahedron();
+    faces
+        .iter()
+        .map(|&[a, b, c]| {
+            let normal = norm(cross(
+                sub(corners[b], corners[a]),
+                sub(corners[c], corners[a]),
+            ));
+            dot(normal, corners[a]).abs()
+        })
+        .fold(1.0, f32::min)
 }
 
 /// The game's crowns mix light and dark clumps: three levels of the `leaf` ramp.
@@ -979,8 +996,8 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
 mod tests {
     use super::{Clump, Paint, Tris, drop_hidden, mesh};
 
-    /// A face inside a clump not its own goes, a trunk face too; one inside only its own clump,
-    /// or only within another's jitter margin, stays.
+    /// A face wholly inside a clump not its own goes, a trunk face too; one inside only its own
+    /// clump, poking out of the other, or only within its jitter margin, stays.
     #[test]
     fn a_face_inside_another_clump_is_dropped() {
         let paint = Paint {
@@ -992,27 +1009,29 @@ mod tests {
         let mut tris: Tris = vec![
             // A trunk face inside clump 0.
             face([0.0, 0.0, 0.0]),
-            // Clump 0's: at its own centre, then inside clump 1.
+            // Clump 0's: at its own centre, inside clump 1, then with its centre inside clump 1
+            // but a corner out of it.
             face([0.1, 0.0, 0.0]),
             face([1.5, 0.0, 0.0]),
+            ([[1.8, 0.0, 0.0], [1.8, 0.1, 0.0], [0.5, 0.0, 0.0]], paint),
             // Clump 1's: inside clump 0 but past its shrunk radius.
             face([0.95, 0.0, 0.0]),
         ];
         let clumps = [
             Clump {
-                tris: 1..3,
+                tris: 1..4,
                 centre: [0.0, 0.0, 0.0],
                 radii: [1.0, 1.0],
             },
             Clump {
-                tris: 3..4,
+                tris: 4..5,
                 centre: [1.6, 0.0, 0.0],
                 radii: [1.0, 1.0],
             },
         ];
         drop_hidden(&mut tris, &clumps, 0.1);
         let kept: Vec<f32> = tris.iter().map(|(c, _)| c[0][0]).collect();
-        assert_eq!(kept, [0.1, 0.95]);
+        assert_eq!(kept, [0.1, 1.8, 0.95]);
     }
 
     #[test]
@@ -1023,7 +1042,7 @@ mod tests {
                 let tree = mesh(&name).expect("a known variant has a mesh");
                 // 1,776 before the faces hidden inside other clumps were dropped.
                 assert!(
-                    (900..1_100).contains(&tree.triangles.len()),
+                    (1_400..1_600).contains(&tree.triangles.len()),
                     "{name} has its rounded clumps, less the hidden faces"
                 );
             }

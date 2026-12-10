@@ -84,10 +84,11 @@ What a render's memory goes to, per worker process, which sets the RAM each `--w
   A shared mesh now clears the corner colours and normals the bake clears, which moved 4 pixels of one SZ3 modern still to what `Bake::All` draws.
   _Source: [Sharing the part of a mesh off the ground plane](../../work/2026-12/2220_open-model-island-memory/journal.md#2026-12-10-sharing-the-part-of-a-mesh-off-the-ground-plane)._
 
-* **A round tree's crown drops the faces whose centre lies inside another clump since #2220 (`[Bounded Observation]`, 2026-12-10, #2220's third change against its parent `f50eb31`, cloud lavapipe, `--force-open-models`, one run each).**
-  A round tree (`tree:lowpoly:round`) went from 1,776 to 966 triangles; SZ3's world, as the `world:` line counts it, from 83,194,705 to 52,727,365 vertices, and its peak from 1,733.1 to 1,641.6 MiB (modern) and 1,598.1 to 1,517.1 MiB (Mode 13h), with 352 and 560 of 76,800 pixels moved at tick 100 (the Mode 13h store's second-2 preview), and CTRY's tick 1100 by 41 and 247; INTRO's stills did not move.
+* **A round tree's crown drops the faces wholly inside another clump since #2220 (`[Bounded Observation]`, 2026-12-10, #2220's third change against its parent `f50eb31`, cloud lavapipe, `--force-open-models`, one run each).**
+  A triangle goes when its three corners lie inside one other clump shrunk to the ellipsoid inside its faces at the least jitter: a round tree (`tree:lowpoly:round`) went from 1,776 to 1,479 triangles, SZ3's world, as the `world:` line counts it, from 83,194,705 to 72,023,347 vertices, and its peak from 1,733.1 to 1,717.3 MiB (modern) and 1,598.1 to 1,551.9 MiB (Mode 13h).
+  Its stills moved 10 and 150 of 76,800 pixels at tick 100, and CTRY's Mode 13h tick 1100 by 58; INTRO's did not move.
+  Dropping on the centroid alone reached 966 triangles and 52,727,365 vertices but opened thin gaps where clumps meet.
   The cut lands in the shared meshes, so the vertices the mesh holds do not change (SZ3 1,435,862 on main and the change).
-  Some dropped faces poke out of the other clump and leave thin gaps where two clumps meet, visible close up.
   _Source: [Dropping the round trees' hidden crown faces](../../work/2026-12/2220_open-model-island-memory/journal.md#2026-12-10-dropping-the-round-trees-hidden-crown-faces)._
 
 * **What un-baking the world could save (#920's memory case):** with the world not uploaded at all (Span A, one run each) the post-upload resident set fell 413.4 MiB on lavapipe (499.4 to 86.0) and 106.1 MiB on the RTX 4070 (267.8 to 161.7), and the peak 555.7 and 301.0 MiB, upper bounds on what un-baking could save.
