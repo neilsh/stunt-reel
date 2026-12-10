@@ -9,7 +9,7 @@ use super::census::{FAMILY_FLOOR, StaticShape};
 use super::screen::{FilmTally, Role, Seen};
 
 /// The catalog's JSON schema version; bump on any change a reader must know.
-pub(crate) const SCHEMA: u32 = 1;
+pub(crate) const SCHEMA: u32 = 2;
 
 /// The limits every reader must know, written into both outputs.
 pub(crate) const CAVEATS: [&str; 5] = [
@@ -25,6 +25,8 @@ pub(crate) const CAVEATS: [&str; 5] = [
 pub(crate) struct FilmEntry {
     /// The film's file name (`CTRY.FLM`).
     pub(crate) name: String,
+    /// The film's path as `--film` gave it.
+    pub(crate) path: String,
     /// SHA-256 of the film's bytes.
     pub(crate) sha256: String,
     /// The film's authored ticks.
@@ -50,6 +52,15 @@ pub(crate) struct ShapeInFilm {
     pub(crate) bounds: Option<[u32; 4]>,
     /// Most body pixels on one page.
     pub(crate) peak_pixels: u32,
+    /// The film tick to show it at: the first page with most body pixels among those where it
+    /// is whole on screen, else among all; `None` when never seen.
+    pub(crate) peak_tick: Option<u32>,
+    /// Its body pixels on that page.
+    pub(crate) peak_tick_pixels: Option<u32>,
+    /// Its bounds on that page, `[x0, y0, x1, y1]` inclusive.
+    pub(crate) peak_bounds: Option<[u32; 4]>,
+    /// Whether those bounds keep clear of the viewport's edges.
+    pub(crate) peak_whole: Option<bool>,
     /// Body pixels over the film, times the frame step.
     pub(crate) pixel_ticks: u64,
     /// Shadow pixels over the film, times the frame step.
@@ -163,6 +174,12 @@ pub(crate) fn assemble(
                 ticks_visible: u64::from(seen.ticks) * step,
                 bounds: seen.bounds.map(|b| [b.x0, b.y0, b.x1, b.y1]),
                 peak_pixels: seen.peak_pixels,
+                peak_tick: seen.peak_page.map(|p| p.tick),
+                peak_tick_pixels: seen.peak_page.map(|p| p.pixels),
+                peak_bounds: seen
+                    .peak_page
+                    .map(|p| [p.bounds.x0, p.bounds.y0, p.bounds.x1, p.bounds.y1]),
+                peak_whole: seen.peak_page.map(|p| p.whole),
                 pixel_ticks,
                 shadow_pixel_ticks: seen.shadow_pixel_ticks * step,
             });

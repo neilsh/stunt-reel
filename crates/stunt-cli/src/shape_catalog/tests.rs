@@ -9,7 +9,7 @@ use stunt_core::vfs::res_regions;
 
 use super::census::{Geometry, KindCounts, census, family_of};
 use super::report::{FilmEntry, FilmResult, Page, assemble, markdown};
-use super::screen::{Bounds, FilmTally, Role};
+use super::screen::{Bounds, FilmTally, PeakPage, Role};
 
 fn trace(opcodes: &[u16]) -> SodTrace {
     SodTrace {
@@ -225,9 +225,9 @@ fn a_page_credits_props_by_shape_word_and_actors_by_their_draw() {
     let indices = [40, 41, 20, 21, 170, 0, 9, 50];
     let actors = [0x7F37, 0x7F04];
     let mut tally = FilmTally::default();
-    tally.add_page(4, &layers, &shapes, &indices, &actors);
+    tally.add_page(0, 4, &layers, &shapes, &indices, &actors);
     // The second page shows only the actor's shadow.
-    tally.add_page(4, &[17, 0, 0, 0, 0, 0, 0, 0], &[0; 8], &[0; 8], &actors);
+    tally.add_page(1, 4, &[17, 0, 0, 0, 0, 0, 0, 0], &[0; 8], &[0; 8], &actors);
     let prop = tally.seen[&(0x0102, Role::Scenery)];
     assert_eq!((prop.ticks, prop.pixel_ticks, prop.peak_pixels), (1, 2, 2));
     assert_eq!(
@@ -261,6 +261,61 @@ fn a_page_credits_props_by_shape_word_and_actors_by_their_draw() {
     assert_eq!(tally.pages, 2);
 }
 
+#[test]
+fn the_shown_page_prefers_a_whole_view_then_more_pixels_and_a_tie_keeps_the_first() {
+    // 5x4 pages of one prop (shape 0x0102, word 0x0103) with 3 viewport rows: a cut-off view of
+    // 4 pixels at tick 2 (touching the left edge), whole views of 1 pixel at tick 0, 2 at tick 5
+    // and 2 again at tick 9, and a 6-pixel cut-off view at tick 12.
+    let page = |on: &[usize]| -> ([u32; 20], [u32; 20]) {
+        let mut layers = [0; 20];
+        let mut shapes = [0; 20];
+        for &i in on {
+            layers[i] = 3;
+            shapes[i] = 0x0103;
+        }
+        (layers, shapes)
+    };
+    let mut tally = FilmTally {
+        viewport_rows: 3,
+        ..FilmTally::default()
+    };
+    for (tick, on) in [
+        (0, &[6][..]),
+        (2, &[5, 6, 10, 11][..]),
+        (5, &[7, 8][..]),
+        (9, &[6, 7][..]),
+        (12, &[0, 1, 2, 5, 6, 7][..]),
+    ] {
+        let (layers, shapes) = page(on);
+        tally.add_page(tick, 5, &layers, &shapes, &[1; 20], &[]);
+    }
+    let prop = tally.seen[&(0x0102, Role::Scenery)];
+    assert_eq!(prop.peak_pixels, 6, "the peak counts every page");
+    let shown = prop.peak_page.expect("seen");
+    assert_eq!((shown.tick, shown.pixels, shown.whole), (5, 2, true));
+    assert_eq!(
+        shown.bounds,
+        Bounds {
+            x0: 2,
+            y0: 1,
+            x1: 3,
+            y1: 1
+        }
+    );
+
+    // With no whole view, the page with most pixels is shown.
+    let mut cut = FilmTally {
+        viewport_rows: 3,
+        ..FilmTally::default()
+    };
+    for (tick, on) in [(1, &[0][..]), (4, &[0, 1, 10][..])] {
+        let (layers, shapes) = page(on);
+        cut.add_page(tick, 5, &layers, &shapes, &[1; 20], &[]);
+    }
+    let shown = cut.seen[&(0x0102, Role::Scenery)].peak_page.expect("seen");
+    assert_eq!((shown.tick, shown.whole), (4, false));
+}
+
 fn film(name: &str, seen: &[(u16, Role, u64)], placed: &[(u16, Role)]) -> FilmResult {
     let mut tally = FilmTally::default();
     for &(id, role, pixels) in seen {
@@ -268,10 +323,22 @@ fn film(name: &str, seen: &[(u16, Role, u64)], placed: &[(u16, Role)]) -> FilmRe
         entry.ticks = 1;
         entry.pixel_ticks = pixels;
         entry.peak_pixels = u32::try_from(pixels).expect("small");
+        entry.peak_page = Some(PeakPage {
+            tick: 7,
+            pixels: 3,
+            bounds: Bounds {
+                x0: 1,
+                y0: 2,
+                x1: 3,
+                y1: 4,
+            },
+            whole: true,
+        });
     }
     FilmResult {
         entry: FilmEntry {
             name: name.to_string(),
+            path: format!("films/{name}"),
             sha256: String::new(),
             ticks: 10,
             pages: 5,
@@ -337,4 +404,17 @@ fn shapes_rank_by_pixels_over_every_film_ties_by_id() {
     let json = serde_json::to_value(&catalog).expect("serialize");
     assert_eq!(json["shapes"][0]["id"], "0x4002");
     assert_eq!(json["shapes"][0]["name"], "A");
+    assert_eq!(json["schema"], 2);
+    assert_eq!(json["films"][1]["path"], "films/TWO.FLM");
+    let two = &json["shapes"][0]["films"][0];
+    assert_eq!(
+        (two["peak_tick"].clone(), two["peak_bounds"].clone()),
+        (serde_json::json!(7), serde_json::json!([1, 2, 3, 4]))
+    );
+    let unseen = &json["shapes"][3]["films"][0];
+    assert_eq!(
+        (two["peak_tick_pixels"].clone(), two["peak_whole"].clone()),
+        (serde_json::json!(3), serde_json::json!(true))
+    );
+    assert!(unseen["peak_tick"].is_null() && unseen["peak_bounds"].is_null());
 }

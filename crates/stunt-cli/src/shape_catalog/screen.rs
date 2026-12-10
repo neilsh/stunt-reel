@@ -61,10 +61,33 @@ pub(crate) struct Seen {
     pub(crate) bounds: Option<Bounds>,
     /// Most body pixels on one page.
     pub(crate) peak_pixels: u32,
+    /// The page to show it at: the first with most body pixels among pages where it is whole
+    /// on screen, else the first with most body pixels; `None` when never seen.
+    pub(crate) peak_page: Option<PeakPage>,
     /// Body pixels summed over every page.
     pub(crate) pixel_ticks: u64,
     /// Shadow pixels (palette index 0 on an actor's layer) summed over every page.
     pub(crate) shadow_pixel_ticks: u64,
+}
+
+/// The page a shape is best shown at.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub(crate) struct PeakPage {
+    /// The film tick it shows.
+    pub(crate) tick: u32,
+    /// Its body pixels on that page.
+    pub(crate) pixels: u32,
+    /// Its body pixels' bounds on that page.
+    pub(crate) bounds: Bounds,
+    /// Whether those bounds keep clear of the viewport's edges, so no part is cut off.
+    pub(crate) whole: bool,
+}
+
+impl PeakPage {
+    /// Whether `self` is a better page than `other`: whole beats cut off, then more pixels.
+    fn beats(self, other: Self) -> bool {
+        (self.whole, self.pixels) > (other.whole, other.pixels)
+    }
 }
 
 /// One page's count of one shape, before it is folded into [`Seen`].
@@ -78,6 +101,8 @@ struct PageCount {
 /// The per-shape totals of one film's pages.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub(crate) struct FilmTally {
+    /// Rows of the scene viewport, whose last row is a clipping edge; 0 means the whole page.
+    pub(crate) viewport_rows: u32,
     /// Pages folded in.
     pub(crate) pages: u32,
     /// Totals by shape and role.
@@ -87,10 +112,11 @@ pub(crate) struct FilmTally {
 }
 
 impl FilmTally {
-    /// Folds in one page `width` pixels wide: its layer, shape and palette-index planes, and
-    /// the shape id of each actor draw of the frame it shows, in draw order.
+    /// Folds in the page of `tick`, `width` pixels wide: its layer, shape and palette-index
+    /// planes, and the shape id of each actor draw of the frame it shows, in draw order.
     pub(crate) fn add_page(
         &mut self,
+        tick: u32,
         width: u32,
         layers: &[u32],
         shapes: &[u32],
@@ -98,6 +124,17 @@ impl FilmTally {
         actors: &[u16],
     ) {
         self.pages += 1;
+        let columns_u32 = width.max(1);
+        #[expect(
+            clippy::cast_possible_truncation,
+            reason = "a page's pixel count divided by its width fits its u32 height"
+        )]
+        let rows = match self.viewport_rows {
+            0 => (layers.len() / columns_u32 as usize) as u32,
+            n => n,
+        };
+        let page_whole =
+            |b: Bounds| b.x0 > 0 && b.y0 > 0 && b.x1 + 1 < columns_u32 && b.y1 + 1 < rows;
         let mut page: BTreeMap<(u16, Role), PageCount> = BTreeMap::new();
         let columns = width.max(1) as usize;
         for (pixel, ((&layer, &word), &index)) in layers.iter().zip(shapes).zip(indices).enumerate()
@@ -137,6 +174,17 @@ impl FilmTally {
             }
             seen.ticks += 1;
             seen.peak_pixels = seen.peak_pixels.max(count.pixels);
+            if let Some(bounds) = count.bounds {
+                let here = PeakPage {
+                    tick,
+                    pixels: count.pixels,
+                    bounds,
+                    whole: page_whole(bounds),
+                };
+                if seen.peak_page.is_none_or(|best| here.beats(best)) {
+                    seen.peak_page = Some(here);
+                }
+            }
             seen.pixel_ticks += u64::from(count.pixels);
             seen.bounds = match (seen.bounds, count.bounds) {
                 (Some(a), Some(b)) => Some(a.union(b)),
