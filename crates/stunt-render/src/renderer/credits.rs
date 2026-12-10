@@ -71,10 +71,6 @@ pub(super) fn paint_credits(
 
 /// The 320x200 RGBA raster `paint_credits` paints from, unclipped by any viewport: palette
 /// colour and alpha 255 where `draw_credits` puts a pixel, all zero elsewhere.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "drawn by the window's credits overlay (#2208)")
-)]
 #[expect(
     clippy::arithmetic_side_effects,
     clippy::cast_possible_truncation,

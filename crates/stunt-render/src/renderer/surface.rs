@@ -1,5 +1,6 @@
 //! The presented surface, its configuration and its depth view.
 
+use super::credits_overlay::CreditsOverlay;
 use super::post::{PostChain, PostTargets};
 use super::{RenderError, create_depth_view, letterbox};
 
@@ -8,6 +9,8 @@ pub(super) struct SurfaceTarget {
     pub(super) surface: wgpu::Surface<'static>,
     pub(super) config: wgpu::SurfaceConfiguration,
     pub(super) depth_view: wgpu::TextureView,
+    /// The credits the window's frames paint over the scene.
+    pub(super) credits: CreditsOverlay,
     /// The modern post chain and its scene texture, the window's size, when the look asks for one.
     pub(super) post: Option<(PostChain, PostTargets)>,
     /// Whether a window wider than 4:3 is filled edge to edge (Hor+), as the viewer looks fill it.
@@ -54,10 +57,12 @@ impl SurfaceTarget {
         };
         surface.configure(device, &config);
         let depth_view = create_depth_view(device, 1, 1);
+        let credits = CreditsOverlay::new(device, format);
         Ok(Self {
             surface,
             config,
             depth_view,
+            credits,
             post: post.map(|chain| {
                 let targets = post_targets(&chain, device, widescreen, 1, 1);
                 (chain, targets)
