@@ -1227,6 +1227,16 @@ solid = true
 generator = "windmill"
 
 [[prop]]
+id = 0x4092
+solid = true
+generator = "crane:tower"
+
+[[prop]]
+id = 0x4099
+solid = true
+generator = "mast:radio"
+
+[[prop]]
 id = 0x7F0E
 min = [-0.2, 0.0, -0.1]
 max = [0.2, 0.2, 0.2]

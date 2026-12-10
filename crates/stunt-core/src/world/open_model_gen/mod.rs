@@ -16,6 +16,7 @@ mod scenery_ship;
 mod signs;
 mod stadium;
 mod stonehenge;
+mod towers;
 
 use super::open_model::{MeshPart, OpenModelMesh, crease_normals};
 use super::open_model_plane::PROPELLER_OPERAND;
@@ -102,6 +103,9 @@ pub const GENERATORS: &[&str] = &[
     "building:gable:board",
     "pylon",
     "pylon:lattice",
+    "crane:tower",
+    "mast:radio",
+    "tower:eiffel",
     "transformer",
     "wires",
     "tower:castle",
@@ -753,6 +757,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| dock::mesh(name))
             .or_else(|| stadium::mesh(name))
             .or_else(|| stonehenge::mesh(name))
+            .or_else(|| towers::mesh(name))
             .or_else(|| super::open_model_vehicle::vehicle_mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
@@ -1313,7 +1318,7 @@ fn transformer() -> OpenModelMesh {
 }
 
 /// Appends a closed square tube of `side` between `a` and `b`, which differ in height.
-fn bar(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], side: f32, paint: Paint) {
+pub(super) fn bar(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], side: f32, paint: Paint) {
     let (low, high) = if a[1] <= b[1] { (a, b) } else { (b, a) };
     let half = side / 2.0;
     let ring = |[x, y, z]: [f32; 3]| -> [[f32; 3]; 4] {

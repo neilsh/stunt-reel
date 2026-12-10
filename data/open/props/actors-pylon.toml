@@ -49,21 +49,6 @@ pass_through = true
 generator = "pylon"
 
 [[prop]]
-id = 0x402D
-solid = true
-generator = "pylon"
-
-[[prop]]
 id = 0x404F
-solid = true
-generator = "pylon"
-
-[[prop]]
-id = 0x4092
-solid = true
-generator = "pylon"
-
-[[prop]]
-id = 0x4099
 solid = true
 generator = "pylon"
