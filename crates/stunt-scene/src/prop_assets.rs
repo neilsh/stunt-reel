@@ -952,7 +952,12 @@ mod tests {
         };
         let key = |p: &std::path::Path| {
             let p = std::path::absolute(p).expect("absolute");
-            p.to_string_lossy().trim_start_matches('/').to_owned()
+            // Keys are '/'-separated, so a Windows path's `\` must become one, or the glb's
+            // folder is empty and its relative texture URI resolves from the wrong place.
+            p.to_string_lossy()
+                .replace('\\', "/")
+                .trim_start_matches('/')
+                .to_owned()
         };
         load_glb(
             &assets,
