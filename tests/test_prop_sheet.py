@@ -368,6 +368,19 @@ def test_an_ids_row_maps_each_of_its_props(tmp_path: Path) -> None:
     assert [(r.prop_id, r.models) for r in rows] == [(0x1100, ("a.glb",)), (0x1101, ("a.glb",))]
 
 
+def test_a_composite_row_is_not_a_prop_mapping_and_its_model_names_a_cell(
+    tmp_path: Path,
+) -> None:
+    path = tmp_path / "prop_assets.toml"
+    path.write_text(
+        '[[composite]]\nname = "tower"\nparts = [{ model = "a.glb", min = [0, 0, 0],'
+        ' max = [1, 1, 1] }]\n[[asset]]\nid = 0x1100\nmodels = ["composite:tower"]\n',
+        encoding="utf-8",
+    )
+    rows = prop_sheet.read_assets(path)
+    assert [(r.prop_id, r.models) for r in rows] == [(0x1100, ("composite:tower",))]
+
+
 @pytest.mark.parametrize(
     "row",
     [

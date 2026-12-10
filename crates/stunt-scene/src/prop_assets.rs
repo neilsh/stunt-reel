@@ -18,11 +18,52 @@ struct AssetsFile {
     #[serde(default)]
     asset: Vec<AssetRow>,
     #[serde(default)]
+    composite: Vec<CompositeRow>,
+    #[serde(default)]
     district: Vec<DistrictRow>,
     #[serde(default)]
     roads: Option<RoadsRow>,
     #[serde(default)]
     letters: Option<LettersRow>,
+}
+
+/// One model of a [`CompositeRow`], placed in the box from `min` to `max` (metres).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CompositePart {
+    model: String,
+    min: [f32; 3],
+    max: [f32; 3],
+    /// Quarter turns of the model before it is fitted to its box.
+    #[serde(default)]
+    yaw: u8,
+}
+
+/// A model built at load time from placed `parts`, named by `models = ["composite:<name>"]` in
+/// an asset row (#2207); the parts' boxes together give its extents.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct CompositeRow {
+    name: String,
+    parts: Vec<CompositePart>,
+}
+
+/// The prefix of a `models` entry that names a [`CompositeRow`].
+const COMPOSITE_PREFIX: &str = "composite:";
+
+/// `composite`'s parts, each of `load`'s mesh fitted into its box and merged into one mesh.
+fn compose_parts(
+    composite: &CompositeRow,
+    mut load: impl FnMut(&CompositePart) -> Result<OpenModelMesh, String>,
+    snap: &[(u8, u8, u8); 256],
+) -> Result<OpenModelMesh, String> {
+    let mut parts = Vec::new();
+    for part in &composite.parts {
+        let mesh = load(part)?.fitted(part.min, part.max);
+        let all = (0..mesh.triangles.len()).collect();
+        parts.push((mesh, all));
+    }
+    Ok(merge(&parts, snap))
 }
 
 /// The folder under `assets/packs/` holding one model per `letter:<token>` generator (#2110),
@@ -165,6 +206,34 @@ impl AssetRow {
 
 /// Rejects a row whose `dress` and `look` fields do not describe a dress model.
 fn check_rows(file: &AssetsFile) -> Result<(), String> {
+    for (i, composite) in file.composite.iter().enumerate() {
+        if composite.parts.is_empty() {
+            return Err(format!("composite {} has no parts", composite.name));
+        }
+        if file
+            .composite
+            .iter()
+            .take(i)
+            .any(|c| c.name == composite.name)
+        {
+            return Err(format!("composite {} is named twice", composite.name));
+        }
+        for part in &composite.parts {
+            if part.model.starts_with(COMPOSITE_PREFIX) {
+                return Err("a composite part is a model, not a composite".to_owned());
+            }
+            if part.min.iter().zip(&part.max).any(|(lo, hi)| lo >= hi) {
+                return Err("a composite part's min is below its max".to_owned());
+            }
+        }
+    }
+    for model in file.asset.iter().flat_map(|r| &r.models) {
+        if let Some(name) = model.strip_prefix(COMPOSITE_PREFIX)
+            && !file.composite.iter().any(|c| c.name == name)
+        {
+            return Err(format!("no composite named {name}"));
+        }
+    }
     for row in &file.asset {
         if !row.ids.is_empty() && (row.id.is_some() || row.class.is_some()) {
             return Err("a row with ids names no id or class".to_owned());
@@ -285,14 +354,28 @@ pub fn apply_prop_assets(
                 return Ok(m.clone());
             }
             let texture = row.texture.as_ref().map(|t| assets.pack_key(t));
-            let mut m = load_glb(
-                assets,
-                &assets.pack_key(model),
-                snap,
-                island,
-                row.tint,
-                texture.as_deref(),
-            )?;
+            let load = |model: &str, yaw: u8| -> Result<OpenModelMesh, String> {
+                let mut m = load_glb(
+                    assets,
+                    &assets.pack_key(model),
+                    snap,
+                    island,
+                    row.tint,
+                    texture.as_deref(),
+                )?;
+                m.yaw_quarters = yaw % 4;
+                Ok(m)
+            };
+            let mut m = if let Some(name) = model.strip_prefix(COMPOSITE_PREFIX) {
+                let composite = file
+                    .composite
+                    .iter()
+                    .find(|c| c.name == name)
+                    .ok_or_else(|| format!("no composite named {name}"))?;
+                compose_parts(composite, |part| load(&part.model, part.yaw), snap)?
+            } else {
+                load(model, row.yaw)?
+            };
             m.yaw_quarters = row.yaw % 4;
             cache.insert(key, m.clone());
             Ok(m)
@@ -969,6 +1052,30 @@ mod tests {
         )
     }
 
+    /// The mesh `model` draws as in the committed mapping `file`: a `composite:<name>` model
+    /// composed from its parts, any other model loaded from `assets/packs/`.
+    fn load_mapped(
+        root: &std::path::Path,
+        file: &AssetsFile,
+        model: &str,
+        texture: Option<&std::path::Path>,
+    ) -> OpenModelMesh {
+        let packs = root.join("assets/packs");
+        let load = |m: &str| {
+            load_glb_path(&packs.join(m), &MODE_13H_PALETTE, None, None, texture).expect(m)
+        };
+        if let Some(name) = model.strip_prefix(COMPOSITE_PREFIX) {
+            let composite = file
+                .composite
+                .iter()
+                .find(|c| c.name == name)
+                .expect("composite named");
+            compose_parts(composite, |part| Ok(load(&part.model)), &MODE_13H_PALETTE).expect(model)
+        } else {
+            load(model)
+        }
+    }
+
     use super::*;
 
     #[test]
@@ -1136,14 +1243,7 @@ mod tests {
             .chain(districts)
             .chain(roads)
         {
-            let mesh = load_glb_path(
-                &root.join("assets/packs").join(model),
-                &MODE_13H_PALETTE,
-                None,
-                None,
-                None,
-            )
-            .expect(model);
+            let mesh = load_mapped(&root, &file, model, None);
             assert!(!mesh.triangles.is_empty(), "{model} has no triangles");
             assert_eq!(mesh.corner_colours.len(), mesh.triangles.len(), "{model}");
             assert_eq!(mesh.corner_normals.len(), mesh.triangles.len(), "{model}");
@@ -1568,44 +1668,137 @@ mod tests {
             if row.dress || row.split {
                 continue;
             }
-            let Some(id) = row.id else { continue };
-            let Some(prop) = props.iter().find(|p| p.id == id) else {
-                continue;
-            };
-            let boxed = sorted([0, 1, 2].map(|i| prop.max[i] - prop.min[i]));
-            let texture = row
-                .texture
-                .as_ref()
-                .map(|t| root.join("assets/packs").join(t));
-            for model in &row.models {
+            for id in row.id.into_iter().chain(row.ids.iter().copied()) {
+                let Some(prop) = props.iter().find(|p| p.id == id) else {
+                    continue;
+                };
+                let boxed = sorted([0, 1, 2].map(|i| prop.max[i] - prop.min[i]));
+                let texture = row
+                    .texture
+                    .as_ref()
+                    .map(|t| root.join("assets/packs").join(t));
+                for model in &row.models {
+                    let mesh = load_mapped(&root, &file, model, texture.as_deref());
+                    let own = sorted(mesh_extent(&mesh));
+                    let stretch = [0, 1, 2].map(|i| boxed[i] / own[i].max(1e-6));
+                    let worst = stretch.iter().copied().fold(0.0f32, f32::max)
+                        / stretch.iter().copied().fold(f32::INFINITY, f32::min);
+                    assert!(
+                        worst <= MAX_STRETCH + 1e-3,
+                        "{id:#06x} {model}: stretch ratio {worst}"
+                    );
+                    checked += 1;
+                }
+            }
+        }
+        assert!(checked >= 29, "only {checked} id mappings checked");
+    }
+
+    /// The size of `mesh`'s bounding box.
+    fn mesh_extent(mesh: &OpenModelMesh) -> [f32; 3] {
+        let mut lo = [f32::INFINITY; 3];
+        let mut hi = [f32::NEG_INFINITY; 3];
+        for corner in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
+            for ((l, h), v) in lo.iter_mut().zip(hi.iter_mut()).zip(corner) {
+                *l = l.min(*v);
+                *h = h.max(*v);
+            }
+        }
+        extent(lo, hi)
+    }
+
+    #[test]
+    fn check_rows_rejects_bad_composites() {
+        let part = "{ model = \"m.glb\", min = [0, 0, 0], max = [1, 1, 1] }";
+        let check = |text: &str| {
+            let file: AssetsFile = toml::from_str(text).expect("mapping parses");
+            check_rows(&file)
+        };
+        let ok = format!(
+            "[[composite]]\nname = \"a\"\nparts = [{part}]\n\
+             [[asset]]\nid = 1\nmodels = [\"composite:a\"]\n"
+        );
+        check(&ok).expect("a valid composite row");
+        for bad in [
+            "[[composite]]\nname = \"a\"\nparts = []\n".to_owned(),
+            format!("[[composite]]\nname = \"a\"\nparts = [{part}]\n[[composite]]\nname = \"a\"\nparts = [{part}]\n"),
+            "[[composite]]\nname = \"a\"\nparts = [{ model = \"composite:b\", min = [0, 0, 0], max = [1, 1, 1] }]\n"
+                .to_owned(),
+            "[[composite]]\nname = \"a\"\nparts = [{ model = \"m.glb\", min = [0, 1, 0], max = [1, 1, 1] }]\n"
+                .to_owned(),
+            "[[asset]]\nid = 1\nmodels = [\"composite:none\"]\n".to_owned(),
+        ] {
+            assert!(check(&bad).is_err(), "{bad}");
+        }
+    }
+
+    /// Two parts placed side by side give one mesh over the union of their boxes.
+    #[test]
+    fn a_composite_fills_the_union_of_its_part_boxes() {
+        let unit = |c: u8| {
+            let tri = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 1.0]];
+            OpenModelMesh {
+                triangles: vec![(tri, c)],
+                ..OpenModelMesh::default()
+            }
+        };
+        let composite: CompositeRow = toml::from_str(
+            "name = \"pair\"\nparts = [\
+             { model = \"a\", min = [0, 0, 0], max = [1, 1, 1] },\
+             { model = \"b\", min = [1, 0, 0], max = [2, 2, 1] }]\n",
+        )
+        .expect("composite parses");
+        let mesh = compose_parts(
+            &composite,
+            |part| Ok(unit(if part.model == "a" { 1 } else { 2 })),
+            &MODE_13H_PALETTE,
+        )
+        .expect("composes");
+        assert_eq!(mesh.triangles.len(), 2);
+        let mut lo = [f32::INFINITY; 3];
+        let mut hi = [f32::NEG_INFINITY; 3];
+        for corner in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
+            for ((l, h), v) in lo.iter_mut().zip(hi.iter_mut()).zip(corner) {
+                *l = l.min(*v);
+                *h = h.max(*v);
+            }
+        }
+        for (got, want) in lo.iter().chain(&hi).zip([0.0, 0.0, 0.0, 2.0, 2.0, 1.0]) {
+            assert!((got - want).abs() < 1e-4, "{lo:?} {hi:?}");
+        }
+    }
+
+    /// A part is fitted to its own box, so it must not be distorted past the guard inside it.
+    #[test]
+    fn every_composite_part_fits_its_box_within_the_guard() {
+        let root = crate::test_support::workspace_root();
+        let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
+            .expect("mapping reads");
+        let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
+        let sorted = |d: [f32; 3]| [d[0].max(d[2]), d[1], d[0].min(d[2])];
+        for composite in &file.composite {
+            for part in &composite.parts {
                 let mesh = load_glb_path(
-                    &root.join("assets/packs").join(model),
+                    &root.join("assets/packs").join(&part.model),
                     &MODE_13H_PALETTE,
                     None,
                     None,
-                    texture.as_deref(),
+                    None,
                 )
-                .expect(model);
-                let mut lo = [f32::INFINITY; 3];
-                let mut hi = [f32::NEG_INFINITY; 3];
-                for corner in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
-                    for i in 0..3 {
-                        lo[i] = lo[i].min(corner[i]);
-                        hi[i] = hi[i].max(corner[i]);
-                    }
-                }
-                let own = sorted([0, 1, 2].map(|i| hi[i] - lo[i]));
+                .expect(&part.model);
+                let own = sorted(mesh_extent(&mesh));
+                let boxed = sorted(extent(part.min, part.max));
                 let stretch = [0, 1, 2].map(|i| boxed[i] / own[i].max(1e-6));
                 let worst = stretch.iter().copied().fold(0.0f32, f32::max)
                     / stretch.iter().copied().fold(f32::INFINITY, f32::min);
                 assert!(
                     worst <= MAX_STRETCH + 1e-3,
-                    "{id:#06x} {model}: stretch ratio {worst}"
+                    "{} part {}: stretch ratio {worst}",
+                    composite.name,
+                    part.model
                 );
-                checked += 1;
             }
         }
-        assert!(checked >= 29, "only {checked} id mappings checked");
     }
 
     /// A row's `texture` replaces the kit's colormap: Suburban's variation-c recolours a house.
