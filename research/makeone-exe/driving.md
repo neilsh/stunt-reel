@@ -1,5 +1,5 @@
 ---
-summary: "How the harness drives `MAKEONE.EXE` to make a film's `.ALL`: keys, completion signal, mount, run time per CPU profile, hang policy, repeat-run stability, the archive-stem rule and the films it cannot finish."
+summary: "How the harness drives `MAKEONE.EXE` to make a film's `.ALL`: keys, completion signal, mount, run time per CPU profile, hang policy, repeat runs, the archive stem and the films it cannot finish."
 sidebar_label: "Driving the film linker"
 ---
 # `MAKEONE.EXE`: Driving the Film Linker Under DOSBox-X
@@ -153,7 +153,7 @@ _Source: [PLAYONE refuses a film whose archive has another stem](../../work/2026
 
 **Custom shape ids.**
 Two films that create shape ids no `RES\` file of the game holds (`(res_index << 8) | item`, [`linking.md`](linking.md)) crashed `MAKEONE` right after Enter: the requester stays on screen while the CPU runs outside any program, and the dynamic core can abort the emulator (`DYNX86: illegal option in dyn_mov_seg_ev`).
-they were `UFOAct2/BRIEFING.FLM` and `TWars2/X.FLM`, and `X.FLM` with its custom ids rewritten to the stock `0x0105` built in 20 s.
+They were `UFOAct2/BRIEFING.FLM` and `TWars2/X.FLM`, and `X.FLM` with its custom ids rewritten to the stock `0x0105` built in 20 s.
 The other films with custom ids were not run; that they crash too is inferred.
 All 102 such films in that corpus have a same-stem `.ALL` beside them, whose contents were not checked here.
 

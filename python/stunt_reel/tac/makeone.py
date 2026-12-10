@@ -87,7 +87,7 @@ def refusal(film: bytes, res_dir: Path) -> str | None:
         marker = end_marker(film)
         shapes = created_shape_ids(film)
     except FlmWalkError as exc:
-        return f"the film does not parse ({exc}), so MAKEONE would never reach its end"
+        return f"the film does not parse ({exc}), so its end cannot be checked"
     if marker is None:
         return "the film stops without an end marker, so MAKEONE would play it forever"
     if marker < END_MARKER_MIN:

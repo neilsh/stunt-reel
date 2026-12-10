@@ -208,10 +208,10 @@ class StagedRepo:
     out: Path
 
 
-#: The synthetic film's archive: one shape and one sound sample, so staging has one to stub.
 #: A film MAKEONE could finish: one slice of one no-payload op, then a 0xFF end marker.
 MINIMAL_FILM = b"FILM" + b"\x00\x00\x0a\x98\xff" + b"\x05\x00\xff"
 
+#: The synthetic film's archive: one shape and one sound sample, so staging has one to stub.
 FAKE_ALL = archive_of([(0x0001, b"ALL"), (0xC302, b"sample" * 4)])
 
 

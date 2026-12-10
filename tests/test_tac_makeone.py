@@ -195,7 +195,7 @@ def test_a_film_that_never_ends_is_refused(film: bytes, said: str, res_dir: Path
 
     assert why is not None
     assert said in why
-    assert "forever" in why or "never reach its end" in why
+    assert "forever" in why or "cannot be checked" in why
 
 
 def test_make_all_refuses_before_starting_an_emulator(
