@@ -8,7 +8,7 @@ sidebar_label: "Level-of-detail distance gate"
 * **Method**: Capstone 16-bit disassembly of the load image, located from the patch signature in Alberto Marnetto's article [*Tweaking Stunt Island*](https://marnetto.net/2024/11/20/tweaking-stunt-island) (2024-11-20).
   The article analyses `STUNT.EXE` and states that `MAKEONE` and `PLAYONE` share the rendering code.
 * **Scope**: where the detail setting enters the renderer, the distance comparison it scales, and what that means for parity captures
-* **Evidence tier**: `[Established]` for the instruction sequences, the data flow and the walker being the `SP_1NODE` handler (section 1.1); `[Established]` for `0x229C` coming from film variable `view_obj` (section 2.1) and for how `0x229C`/`0x229E` zoom the view matrix (section 2.2); `[Established]` for `CX` being the high word of the view matrix's depth row (section 2.2); `[Supported Inference]` for that variable being the camera's zoom, for the accumulated position being relative to the eye, and for the rows being Q15, so that `CX` is half the view-space depth shifted by `0x229E`; the walker's outer caller is the scene walk `0x1DD5`, which starts it at `SS:0` with the pending actor list ([`scene-walk-actors.md`](scene-walk-actors.md))
+* **Evidence tier**: `[Established]` for the instruction sequences, the data flow and the walker being the `SP_1NODE` handler; `[Supported Inference]` for the film variable being the camera's zoom, the accumulated position being relative to the eye, and the rows being Q15, so that `CX` is half the view-space depth shifted by `0x229E`; each section tags its own claims
 
 Offsets are load-image offsets, and `DS:` offsets are DGROUP-relative (image `0xD510 + off`; see [`static-tooling.md`](static-tooling.md) section 3).
 
@@ -17,7 +17,7 @@ Offsets are load-image offsets, and `DS:` offsets are DGROUP-relative (image `0x
 ## 1. The Article's Patch Site Exists In PLAYONE
 
 The article finds the detail check in `STUNT.EXE` by the sequence `03 D3 3B CA 7F 1B` (`add dx, bx; cmp cx, dx; jg`), preceded by `F7 26 xx xx`, a `mul` by the detail word.
-Its 8x patch replaces those six bytes, `F7 26 xx xx 03 D3`, with `89 C2 C1 E2 03 90` (`mov dx, ax; shl dx, 3; nop`), so the threshold becomes eight times the unscaled value.
+Its 8x patch replaces the six bytes `F7 26 xx xx 03 D3` (section 1.2), so the threshold becomes eight times the unscaled value.
 
 The released `si-8x` (version 1.1, 2026-03-17, in the local `si-tools` checkout) applies the patch as whole-file byte diffs of `STUNT.EXE`, `MAKEONE.EXE` and `PLAYONE.EXE` for two releases.
 Its README tells them apart by the size of `STUNT.EXE`: 137,240 bytes for the GOG release, 134,784 bytes after the "P3 - Final Patch Set".
@@ -39,10 +39,7 @@ In `PLAYONE.EXE` that sequence occurs exactly once, at image `0x2131`, and the `
 213d  ff a7 6c 05     jmp  [bx+0x056C]       ; dispatch on the child's type word
 ```
 
-The far branch (`0x2152`) takes the node's object word `[bp+2]`, stores it at `DS:0x22EC` and calls `0x4C41`.
-Before this, `0x20F2..0x211C` tests the node's extent against three more scale words, `0x229C`, `0x22A0` and `0x22A2`.
-If the test fails, it branches to `0x2149`, which returns or draws the pending actor list at `0x1B8C`.
-
+Section 1.1 reads both branches and the frustum test before them (`0x20F2..0x211C`, against `0x229C`, `0x22A0` and `0x22A2`).
 `[Established]` for the instructions.
 
 ### 1.1 It Is The `SP_1NODE` Handler, And `obj` Is A Far Stand-In
@@ -62,7 +59,8 @@ Both are indexed by the even type word of [`scenery.md`](../formats/auxiliary/sc
 The two tables differ only for type 2.
 `SP_POS` (`0x1E89`) and `SP_POSXZ` (`0x1EA8`) add their offsets to the accumulated position `DS:0x49F4/0x49F8/0x49FC` and continue through `0x0554`.
 So an `SP_1NODE` reached after a position change enters at `0x20A7`.
-That path rotates the position into view space (`lcall 0x0824:0x06B0` with the matrix at `0x80C0`), culls the node's `ext` against the frustum (`0x20BF..0x211C`, scaled by `0x229C`, `0x22A0`, `0x22A2`; outside goes to `0x2149`, which skips the node), puts the depth row's high word in `CX` (`0x211E`, section 2.2) and falls into `0x2121`.
+That path rotates the position into view space (`lcall 0x0824:0x06B0` with the matrix at `0x80C0`), culls the node's `ext` against the frustum (`0x20BF..0x211C`, scaled by `0x229C`, `0x22A0`, `0x22A2`; outside goes to `0x2149`, which skips the node, returning or drawing the pending actor list at `0x1B8C`), puts the depth row's high word in `CX` (`0x211E`, section 2.2) and falls into `0x2121`.
+The walker's outer caller is the scene walk `0x1DD5`, which starts it at `SS:0` with the pending actor list ([`scene-walk-actors.md`](scene-walk-actors.md)).
 When a near `SP_1NODE` descends, it dispatches its `next` through `0x056C`.
 A chained `SP_1NODE` at the same position then enters at `0x2121` directly and reuses `CX`.
 
@@ -147,8 +145,7 @@ The detail scale matches the article: `0xFFFF` is 100%, and the in-game slider w
   `INTRO.FLM` also uses 20480 (scale 0.625, camera 4), 44236 (0.675, camera 1 from tick 1216) and 10649 (0.65, camera 7), listed with [`flm_events.py`](../../python/scripts/flm_events.py).
   Variables 0 to 7 have no fixed-offset reader ([`palette-fade.md`](palette-fade.md) section 3.2) because this index-driven read is their reader.
 * **Renderer.**
-  The film evaluator carries the lens per frame and narrows `fov_degrees` by it (section 2.2, section 4).
-  A per-frame level-of-detail patch carried `var[view_obj]` and reproduced `0x120A..0x124D`, but it was not adopted (section 5).
+  The film evaluator carries the lens per frame, narrows `fov_degrees` by it and scales the level-of-detail gate by it (section 2.2, section 4).
 
 ### 2.2 How The Lens Scales The Projection
 
@@ -167,8 +164,9 @@ The detail scale matches the article: `0xFFFF` is 100%, and the in-game slider w
   `[Established]` for the arithmetic; `[Supported Inference]` that the fixed pixel scale is the same for every lens, since no other reader of the lens was found.
 * **Field of view.**
   The renderer's base vertical field of view stands for the default lens, so a lens `L` draws at `2 × atan(tan(base / 2) / zoom(L))`.
-  The base was 45° until 2026-11-02 and is now 42.67°, a 256 px focal length on square raster pixels ([`../parity/framing-and-actors.md`](../parity/drawing/framing-and-actors.md) § 2).
-  At the old 45° base this gave 8.8° at 44236, 18.8° at 20480 and 35.3° at 10649.
+  The base is 42.67°, a 256 px focal length on square raster pixels ([`../parity/framing-and-actors.md`](../parity/drawing/framing-and-actors.md) § 2).
+  It was 45° before 2026-11-02.
+  _Source: [the old base's angles](../../work/2026-12/distill-lod/journal.md#2026-11-02-the-lens-angles-at-the-old-45-base)._
   [`CameraTransform::lens_fov_degrees`](../../crates/stunt-core/src/contracts/trajectory.rs) computes it.
 * **Other readers.**
   `0x810A = 0x229C² × 2 >> 16` (`0x1232..0x1238`) is written for the work segment.
@@ -209,61 +207,45 @@ The detail scale matches the article: `0xFFFF` is 100%, and the in-game slider w
 
 * `world/scenery/mod.rs` keeps both branches of every `SP_1NODE` the camera path passes within `2^(0x229E + 1) × (max(splitdist, ext / 2) + 1) / r + ext / 2` of, with the largest `0x229E` any camera's lens gives and `r` the smallest depth over distance inside the widest frame any camera draws (about 0.805 for the default frame): the true-depth threshold of section 2.2 (which the field of view does not enter), turned into a distance for a node within half its `ext` of the frame, and only the stand-in of the rest.
   Each placement carries the chain of gates it stands behind; `world/mesh.rs` hangs its meshes under one transform group per gate, each with a `VisibilityCondition::LodBranch`, and `stunt-render` tests every group per frame with [`CameraTransform::lod_keeps_subtree`](../../crates/stunt-core/src/contracts/trajectory.rs) from the drawn camera's eye, target and lens: half the depth along the view axis, shifted right by `0x229E`, against `half + ((splitdist − half) × 0x22A4 >> 16)` at detail `0xFFFF`.
-* It replaces a static stand-in rule, adopted 2026-10-23, that chose one branch per film by the camera path's Euclidean distance against the threshold at a fixed scale of 0.5.
-  That rule left out the halving and the lens, so the threshold it used was between a quarter and a half of `PLAYONE`'s true-depth threshold at the default lens, and measured on distance rather than depth.
-* **Parity effect** (mean SSIM, RTX 4070; the static rule first, as rendered at `1308da0`, which differs from the tables it replaces in `references.toml` by up to 0.0005): `CTRY` 0.8973 to 0.8995, `INTRO` 0.8344 to 0.8404, `LAND` 0.8656 to 0.8654, `BALLOON` 0.8008 to 0.8030, `TRAINTNL` 0.8511 to 0.8518, `BOMB` 0.7998 to 0.8098, `LOCATION` 0.7909 to 0.8068.
-  Adopted on the evidence-backed track: no film falls by more than 0.002, and five rise by more than 0.002.
+* It replaces a static stand-in rule that chose one branch per film by the camera path's Euclidean distance against the threshold at a fixed scale of 0.5, leaving out the halving and the lens, so its threshold was between a quarter and a half of `PLAYONE`'s true-depth threshold at the default lens, and measured on distance rather than depth.
+* **Parity effect** (mean SSIM, RTX 4070; the static rule as rendered at `1308da0`): no film of `CTRY`, `INTRO`, `LAND`, `BALLOON`, `TRAINTNL`, `BOMB` and `LOCATION` fell by more than 0.002, and five rose by more than 0.002, so it is adopted on the evidence-backed track.
   The gain is in props the static rule had swapped for stand-ins, such as a ship in `LOCATION` that was missing at tick 5292.
   `INTRO` camera 1, at lens 44236, loses on every scored tick it holds, through sub-pixel lines rather than the gate (section 4.4).
-  The two per-frame variants without the halving lose (section 5).
-
-_Source: [2026-11-11: rescoring the per-frame gate](../../work/2026-11/255_sp1node-lens/journal.md#2026-11-11-rescoring-the-per-frame-gate)._
+  _Source: [2026-11-11: rescoring the per-frame gate](../../work/2026-12/distill-lod/journal.md#2026-11-11-rescoring-the-per-frame-gate)._
 
 ### 4.2 The Hill Fins In `CTRY`'s Airfield Shot
 
 `PLAYONE` drew the `OP_TAP` hill fins `0x0402`, `0x0403`, `0x0406` and `0x0407` in `CTRY`'s airfield shot ([`world-scene.md`](world-scene.md) section 3).
 They stand behind two `SP_1NODE`s: raw `(-128, 0, 3200)`, `ext` 2220, `splitdist` 2176 (`0x0402`–`0x0404`), and raw `(3021, 0, 2173)`, `ext` 2954, `splitdist` 2500 (`0x0405`–`0x0408`).
-At tick 287 their view-space depths are 2539 and 3831 m and the thresholds 2175 and 2499, so on our camera path `PLAYONE` can have descended to the fins only if the depth it compares is at least 1.53 times smaller than true depth: halved, as section 2.2 reads it, 1269 and 1915 pass; 2539 and 3831 do not.
-The runs that saw them were armed at ticks 290 and 300 (plans `ground-writer` and `ground-tiles`); the halved depth keeps both subtrees on every tick from 270 to 309.
-The static rule, from a path distance of 3243 m against 1643, and the per-frame gate without the halving both drew the stand-ins.
-The fins are consistent with section 2.2's reading of `CX` and rule out the unhalved one.
-`[Supported Inference]`: the runs show the fins were drawn after those ticks, not on which.
-Drawn, they still did not show through the hill patches in front of them before #1064's truncated vertices, in ours at ticks 287, 298 and 309 or in the capture at 287 and 309 ([`world-scene-residuals.md`](world-scene-residuals.md) section 6.2).
+At tick 287 their view-space depths are 2539 and 3831 m and the thresholds 2175 and 2499, so on our camera path `PLAYONE` can have descended to the fins only if the depth it compares is at least 1.53 times smaller than true depth.
+Halved, as section 2.2 reads it, 1269 and 1915 pass, and the halved depth keeps both subtrees on every tick from 270 to 309, which holds the two runs that saw the fins (plans `ground-writer` and `ground-tiles`, armed at ticks 290 and 300); unhalved, neither passes, and the static rule (path distance 3243 m against 1643) and the per-frame gate without the halving both drew the stand-ins.
+So the fins are consistent with section 2.2's reading of `CX` and rule out the unhalved one: `[Supported Inference]`, since the runs show the fins were drawn after those ticks, not on which.
+Before #1064's truncated vertices they still did not show through the hill patches in front of them, in ours at ticks 287, 298 and 309 or in the capture at 287 and 309 ([`world-scene-residuals.md`](world-scene-residuals.md) section 6.2).
+_Source: [2026-11-11: why CTRY drew no hill fins](../../work/2026-12/distill-lod/journal.md#2026-11-11-why-ctry-drew-no-hill-fins)._
 
 A second, renderer-only cause hid them on both films: `world/mod.rs` dropped any `OP_TAP` placement whose anchor table, less the placement, left `i16` at **any** anchor.
 Anchor 81 does for all three placed fins `0x0402`–`0x0404`, though none of them taps it (`0x0402` taps 141 and 157, [`sod-vm-tap.md`](sod-vm-tap.md#hill-fins)), so `INTRO`'s walk placed them and drew none.
 `PLAYONE` subtracts the origin from the anchors a stream taps (section 4 of that note), so the world now drops a placement for an anchor overflow only when a tapped anchor overflows.
-
 _Source: [2026-11-11: why CTRY drew no hill fins](../../work/2026-11/255_sp1node-lens/journal.md#2026-11-11-why-ctry-drew-no-hill-fins)._
+
 ### 4.3 The Lens Sets The Field Of View (adopted)
 
 * `CameraTransform` carries `lens = var[view_obj]`, interpolated like the palette variables (`CS:0x136F`).
   `Scene::frame` passes the camera's base field of view to `CameraTransform::lens_fov_degrees`, which scales it by the zoom, with the zoom normalised so the default lens keeps exactly the base (section 2.2).
-  Before 2026-11-02 the base was 45° and the formula was `2 × atan(tan(22.5°) / zoom)`.
-* **Parity effect (`DBG_LENS_FOV`, one build):** CTRY 0.7733 unchanged; INTRO 0.6856 to 0.7175 (+0.0319), IoU 0.9203 to 0.9501.
-  Adopted under the one-film rule.
+* **Parity effect:** adopted under the one-film rule, `INTRO` gaining 0.0319 mean SSIM (IoU 0.9203 to 0.9501) and `CTRY` unchanged.
 * **Scorer sensitivity.**
-  A first version used the raw zoom `0x7FFF / 0x8000` at the default lens, which draws CTRY at 45.0012° on every frame.
-  That 0.003% scale change alone moved CTRY by -0.0028, past the 0.002 bound.
-  Any later change to the base projection needs both films rescored, as the 2026-11-02 change to 256 px square pixels was.
-  _Source: the [parity log](../../work/2026-10/parity-log/log.md)._
-
-_Found 2026-10-23 at `63bc0d5`; see the [parity log](../../work/2026-10/parity-log/log.md)._
+  Drawing the default lens at the raw zoom `0x7FFF / 0x8000` (45.0012° against the then 45° base) moved `CTRY` by -0.0028, past the 0.002 bound, so any change to the base projection needs both films rescored, as the 2026-11-02 change to 256 px square pixels was.
+  _Source: [2026-10-23: the lens sets the field of view](../../work/2026-12/distill-lod/journal.md#2026-10-23-the-lens-sets-the-field-of-view)._
 
 ### 4.4 `INTRO` Camera 1 Loses On Sub-Pixel Lines
 
-* With the gate of section 4.1, `INTRO` camera 1 (lens 44236) loses 0.0012 to 0.0023 SSIM on each of its 17 scored ticks against the render before it.
-  The difference is about 100 pixels per frame, in one band across the frame: a power line about 437 m away, which the capture draws as two continuous one-pixel cables.
-* The gate keeps the line's finest spans, `0x058C`, between pylons `0x05B6`–`0x05B8`: at that depth `CX` is 27 against a span threshold of 61.
-  `0x058C` and its stand-in `0x0590` draw only `MOVETO`/`ZLINETO` lines, which `line_polygons` in `sod/vm.rs` turns into ribbons 0.03 m wide.
-  Our render draws this shot at a 17.76° field of view over 185 rows, a focal length of about 592 px (`render.json`), so at 437 m a ribbon is about 0.04 px wide and the cables show as scattered dots where the capture shows cables.
-* Widened to 0.75 m, about a pixel there, on the line's eight shapes only, all 17 ticks score 0.0023 to 0.0050 above the render before the gate.
-  So the loss is lines drawn sub-pixel, which the gate now keeps, the gap [#415](https://github.com/neilsh/stunt-reel/issues/415) tracks; the gate's threshold is not shown to be wrong.
-  Which shapes the static rule drew on this line instead was not traced.
-  Whether `PLAYONE` draws `0x058C` or `0x0590` here cannot be told from the frames, since both draw two lines.
+* With the gate of section 4.1, `INTRO` camera 1 (lens 44236) loses 0.0012 to 0.0023 SSIM on each of its 17 scored ticks against the render before it, in about 100 pixels per frame in one band across the frame: a power line about 437 m away, which the capture draws as two continuous one-pixel cables.
+* The gate keeps the line's finest spans, `0x058C`, between pylons `0x05B6`–`0x05B8` (`CX` 27 against a span threshold of 61).
+  `0x058C` and its stand-in `0x0590` draw only `MOVETO`/`ZLINETO` lines, which `line_polygons` in `sod/vm.rs` turns into ribbons 0.03 m wide, about 0.04 px at that range, since our render draws this shot at a 17.76° field of view over 185 rows, a focal length of about 592 px (`render.json`); so the cables show as scattered dots.
+* Ribbons widened to 0.75 m, about a pixel there, on the line's eight shapes lift all 17 ticks 0.0023 to 0.0050 above the render before the gate, so the loss is lines drawn sub-pixel ([#415](https://github.com/neilsh/stunt-reel/issues/415)); the gate's threshold is not shown to be wrong.
 
 `[Bounded Observation]` for the scores and pixels, `[Supported Inference]` for the cause.
-_Source: [2026-11-11: what camera 1 loses](../../work/2026-11/403_intro-cam1-lod/journal.md#2026-11-11-what-camera-1-loses)._
+_Source: [2026-11-11: what camera 1 loses](../../work/2026-12/distill-lod/journal.md#2026-11-11-what-camera-1-loses)._
 
 ### 4.5 BOMB's Archive Lacks Its Lighthouse's Finer Models
 
@@ -288,29 +270,12 @@ _Source: [which distance cuts thin the modern look's scenery](../../work/2026-12
 
 ## 5. Ruled Out
 
-* **Per-frame `SP_1NODE` selection from view-space depth.**
-  `world.rs` kept both branches of every node whose camera path came within `(threshold at scale 1 + half) / 0.82 + half` (0.82 is the depth-to-distance floor of the 45 degree 4:3 frustum), each branch a transform group gated by `VisibilityCondition::ViewDepth`; `stunt-render` evaluated the gates per frame from the drawn camera's view matrix, with `detail_scale()` reproducing `0x120A..0x124D` at detail `0xFFFF`.
-  `DBG_LOD_SCALE` sweep (CTRY / INTRO): lens scale 0.7737 / 0.6838; fixed 0.5 0.7738 / 0.6841; fixed 1.0 0.7737 / 0.6838.
-  Against the static rule (0.7733 / 0.6856) CTRY gains at most 0.0005 and INTRO loses 0.0015 to 0.0018, under the 0.002 bound, so the patch was reverted.
-  The zoomed INTRO shots moved neither score at four decimals.
-  Per frame, more nodes show their stand-in than under the static rule, so either the stand-ins render worse than PLAYONE's or `CX` is not metres at these lenses (the `0x229E` exponent, section 2.2); neither was probed and no pixels were inspected.
-  The second was the cause: section 2.2 now reads `CX` as half the depth shifted by `0x229E`, and the gate scored with both is adopted (section 4.1).
-  _Found 2026-10-23 at `9db36aa`._
-* **The per-frame gate without the halving, rescored 2026-11-11.**
-  On one build, against the static rule (`CTRY` 0.8973, `INTRO` 0.8344, `LAND` 0.8656, `BALLOON` 0.8008, `TRAINTNL` 0.8511, `BOMB` 0.7998, `LOCATION` 0.7909): true depth against the mantissa threshold scored 0.8961, 0.8339, 0.8555, 0.8014, 0.8403, 0.7900, 0.7822; depth shifted by `0x229E` alone, the reading [#255](https://github.com/neilsh/stunt-reel/issues/255) proposed, 0.8961, 0.8340, 0.8565, 0.8014, 0.8489, 0.7900, 0.7832.
-  Both lose 0.0077 to 0.0101 on `LAND`, `BOMB` and `LOCATION`, and 0.0108 and 0.0022 on `TRAINTNL`, so neither is adopted.
-  _Source: [2026-11-11: rescoring the per-frame gate](../../work/2026-11/255_sp1node-lens/journal.md#2026-11-11-rescoring-the-per-frame-gate)._
-* **A wrong gate threshold as the cause of `INTRO` camera 1's loss.**
-  The pixels the gate changes there are a far power line's `MOVETO`/`ZLINETO` lines, which our 0.03 m ribbons draw sub-pixel; with 0.75 m ribbons (about a pixel there) on that line's eight shapes all 17 ticks gain (section 4.4).
-  `[Supported Inference]`: the static rule's shapes on this line were not traced.
-  _Source: [2026-11-11: what camera 1 loses](../../work/2026-11/403_intro-cam1-lod/journal.md#2026-11-11-what-camera-1-loses)._
-
-* **Keeping every gate with a missing shape behind it at `PLAYONE`'s split distance, at `--scenery-detail 8`.**
-  It left `BOMB`'s town-centre block as squares at tick 1904, 14 of its 39 shapes missing from `BOMB.ALL`, though without the fallback the block draws the same with `BOMB.ALL` as with `SUPERSET.ALL`; the majority rule of section 4.5 is adopted.
-  _Source: [2026-12-04: which gates keep `PLAYONE`'s split distance](../../work/2026-12/1738_modern-far-town/journal.md#2026-12-04-which-gates-keep-playones-split-distance)._
+* **Per-frame selection from true view-space depth** at a lens or fixed scale, without the halving or the `0x229E` shift: on the 2026-10-23 scorer, CTRY gained at most 0.0005 and INTRO lost up to 0.0018 against the static rule, neither past the 0.002 bound, so it was reverted; the zoomed INTRO shots moved neither score at four decimals ([2026-10-23](../../work/2026-12/distill-lod/journal.md#2026-10-23-per-frame-selection-from-view-space-depth)).
+* **The per-frame gate without the halving**, on true depth or depth shifted by `0x229E` alone (the reading [#255](https://github.com/neilsh/stunt-reel/issues/255) proposed): each lost 0.0077 to 0.0101 on `LAND`, `BOMB` and `LOCATION`, and 0.0108 and 0.0022 on `TRAINTNL`, against the static rule ([2026-11-11](../../work/2026-12/distill-lod/journal.md#2026-11-11-rescoring-the-per-frame-gate)).
+* **A wrong gate threshold as the cause of `INTRO` camera 1's loss**: wider ribbons recover it (section 4.4); the static rule's shapes on this line were not traced ([2026-11-11](../../work/2026-12/distill-lod/journal.md#2026-11-11-what-camera-1-loses)).
+* **Keeping every gate with any missing shape behind it at `PLAYONE`'s split distance, at `--scenery-detail 8`**: it left `BOMB`'s town-centre block as squares at tick 1904, 14 of its 39 shapes missing from `BOMB.ALL`, though without the fallback the block draws the same with `BOMB.ALL` as with `SUPERSET.ALL` ([2026-12-04](../../work/2026-12/distill-lod/journal.md#2026-12-04-which-gates-keep-playones-split-distance)).
 
 ## 6. Open questions
-
 
 * **Absolute field of view.**
   Section 2.2 gives the zoom relative to the default lens.
