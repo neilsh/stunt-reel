@@ -285,7 +285,7 @@ pub(crate) struct StreamBuffers {
     /// Whether a slice past the device's buffer limit has been reported.
     warned: bool,
     /// A limit below the device's `max_buffer_size`, if any.
-    pub cap: Option<u64>,
+    cap: Option<u64>,
 }
 
 impl StreamBuffers {
@@ -304,9 +304,8 @@ impl StreamBuffers {
         queue: &wgpu::Queue,
         stream: &WorldStream,
     ) {
-        let limit = self.cap.map_or(device.limits().max_buffer_size, |cap| {
-            cap.min(device.limits().max_buffer_size)
-        });
+        let device_limit = device.limits().max_buffer_size;
+        let limit = self.cap.map_or(device_limit, |cap| cap.min(device_limit));
         let whole = ChunkSpan {
             vertices: 0..arena_index(stream.vertices.len()),
             indices: 0..arena_index(stream.indices.len()),
@@ -398,6 +397,11 @@ impl StreamBuffers {
                 self.bytes.add_whole(chunk.layout.len);
             }
         }
+    }
+
+    /// Caps each buffer at `cap` bytes below the device's limit; `None` lifts the cap.
+    pub(crate) fn set_cap(&mut self, cap: Option<u64>) {
+        self.cap = cap;
     }
 
     /// What this stream's writes have carried and copied so far.

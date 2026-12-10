@@ -687,7 +687,7 @@ impl SceneRenderer {
     /// ([`crate::RenderOptions::stream_buffer_cap`]); `None` lifts the cap.
     pub(crate) fn cap_stream_buffers(&mut self, cap: Option<u64>) {
         if let Some(world) = &mut self.world {
-            world.buffers.cap = cap;
+            world.buffers.set_cap(cap);
         }
     }
 
