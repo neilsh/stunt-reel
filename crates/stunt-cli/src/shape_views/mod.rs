@@ -389,6 +389,19 @@ fn swap_in_open_models(
     Ok(open_model.palette)
 }
 
+/// The scene the views draw `shapes` from, in `island`'s palette when given.
+fn views_scene(shapes: BTreeMap<u16, SodModelIr>, island: Option<IslandPalette>) -> FilmScene {
+    let scene = FilmScene::new(
+        FilmTimeline::new(vec![], vec![]),
+        shapes.into_iter().collect(),
+        None,
+    );
+    match island {
+        Some(island) => scene.with_island_palette(island),
+        None => scene,
+    }
+}
+
 /// Draws each shape's `views`, in `island`'s palette when given, into `out/<ID>.png` and
 /// returns the manifest rows of the shapes and the failed decodes, by id.
 fn draw_shapes(
@@ -411,14 +424,7 @@ fn draw_shapes(
         })
         .collect();
     let ids: Vec<u16> = shapes.keys().copied().collect();
-    let mut scene = FilmScene::new(
-        FilmTimeline::new(vec![], vec![]),
-        shapes.into_iter().collect(),
-        None,
-    );
-    if let Some(island) = island {
-        scene = scene.with_island_palette(island);
-    }
+    let mut scene = views_scene(shapes, island);
     let sink = PageSlot::default();
     let mut renderer = None;
     for id in ids {

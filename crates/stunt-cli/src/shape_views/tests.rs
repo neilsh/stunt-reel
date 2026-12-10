@@ -404,3 +404,16 @@ fn open_model_replaces_only_shapes_with_an_open_model() {
     );
     assert_eq!(shapes[&0x0001], fixture_shape());
 }
+
+#[test]
+fn open_model_views_draw_in_the_island_palette_and_game_shapes_in_the_games() {
+    // An open model's colour is an island-palette index: index 30 is the Kenney bark's
+    // orange there and magenta in the game palette, which the sheets drew (#2062).
+    let island = crate::test_support::workspace_root().join("data/open");
+    let mut shapes = BTreeMap::from([(0x7F02, fixture_shape())]);
+    let palette = swap_in_open_models(&island, &mut shapes).expect("committed open models load");
+    let scene = views_scene(shapes.clone(), palette.clone());
+    assert_eq!(scene.island_palette(), palette.as_ref());
+    assert!(scene.island_palette().is_some());
+    assert_eq!(views_scene(shapes, None).island_palette(), None);
+}
