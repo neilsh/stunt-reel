@@ -21,20 +21,27 @@ impl DirSource {
 
     /// The entry `key` names below the root, each segment matched exactly or else in any
     /// case (`[I8]`); `None` when a segment has no match.
+    /// The path carries the disk's spelling, which a case-insensitive file system
+    /// (Windows) would not give back from `join` and `exists`.
     fn find(&self, key: &str) -> Option<PathBuf> {
-        let exact = self.root.join(key);
-        if exact.exists() {
-            return Some(exact);
-        }
         key.split('/')
             .filter(|s| !s.is_empty())
             .try_fold(self.root.clone(), |dir, segment| {
-                let exact = dir.join(segment);
-                if exact.exists() {
-                    Some(exact)
-                } else {
-                    crate::link::find_ci(&dir, segment).ok()
-                }
+                let names: Vec<PathBuf> = std::fs::read_dir(&dir)
+                    .ok()?
+                    .filter_map(Result::ok)
+                    .map(|e| e.path())
+                    .collect();
+                let name = |p: &PathBuf| p.file_name().map(|n| n.to_string_lossy().into_owned());
+                names
+                    .iter()
+                    .find(|p| name(p).as_deref() == Some(segment))
+                    .or_else(|| {
+                        names
+                            .iter()
+                            .find(|p| name(p).is_some_and(|n| n.eq_ignore_ascii_case(segment)))
+                    })
+                    .cloned()
             })
     }
 }
