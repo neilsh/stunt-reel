@@ -65,7 +65,7 @@ Each filled object's colour (not the overlay, a shadow or an outline) is its bas
 | Sky | flat near-black `#101018` |
 | Ocean | blue `(40, 70, 140)` times facing, with the grid |
 | Terrain | grey `(110, 120, 110)` times facing, with the grid |
-| Prop | `hue(shape word)` times facing: the same shape is the same colour wherever it stands; a world prop's shape comes from its prop run |
+| Prop | `hue(shape word)` times facing: the same shape is the same colour wherever it stands; a world prop's shape comes from its prop run, whose word is the shape id plus one (0 marks no shape), so a world prop of 0x0672 is keyed and stored as 0x0673 |
 | Flat world prop (ground-like: scenery class prop, normal within about 18 degrees of vertical, not a decal) | its hue mixed 65% toward the terrain grey, with the grid, so a ground drawn as one large prop does not shout |
 | Actor or sprite | `hue(layer)` times facing: an actor's shape word is 0 in the stored planes, so its colour is keyed by its layer, `LAYER_FIRST_ACTOR + n` |
 | Overlay and credits | white |

@@ -337,13 +337,6 @@ solid = true
 generator = "hangar:curved:olive"
 
 [[prop]]
-id = 0x0672
-min = [-6.0, 0.0, -6.0]
-max = [6.0, 5.8, 6.0]
-solid = true
-generator = "building:gable:brick"
-
-[[prop]]
 id = 0x0674
 min = [-0.6, 0.0, -0.7]
 max = [0.6, 1.0, 0.7]
