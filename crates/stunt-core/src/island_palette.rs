@@ -10,7 +10,7 @@
 pub const ISLAND_PALETTE_ENTRIES: usize = 200;
 
 /// Chroma below which an entry counts as grey and takes [`GREY_CAST`] instead of an anchor's hue.
-const GREY_CHROMA: f32 = 0.02;
+const GREY_CHROMA: f32 = 0.025;
 
 /// The cool blue-grey `[a, b]` near-greys take, after the anchors' rock and asphalt.
 const GREY_CAST: [f32; 2] = [-0.006, -0.025];
@@ -173,6 +173,13 @@ mod tests {
             // Gamut clamping may shift a saturated entry's lightness a little.
             assert!(dl < 0.08, "{old:?} -> {new:?}");
         }
+    }
+
+    #[test]
+    fn a_warm_asphalt_grey_takes_the_cool_cast() {
+        let out = kenney().recolour((112, 96, 96));
+        let [_, _, b] = oklab(rgb(out));
+        assert!(b < 0.0, "{out:?} has b {b}");
     }
 
     #[test]
