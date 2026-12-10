@@ -1,7 +1,8 @@
 //! Generators for the tall lattice structures of issue #2274: the tower crane, the red-and-white radio mast and the
 //! Eiffel-type tower, each a clean-room mesh named by its form in a unit box on `y = 0`.
 //!
-//! The crane's jib runs along `+x`: the game's crane box is long in `z`, and the fitter turns a mesh whose long axis
+//! The crane's jib runs along x (drawn toward `+x`, then mirrored so it ends toward `-x`, as the game's shape shows in
+//! `prop-sheet`): the game's crane box is long in `z`, and the fitter turns a mesh whose long axis
 //! differs from the box's.
 
 use super::{OpenModelMesh, Paint, STEEL_RED, WALL_GREY, WALL_WHITE, bar, cuboid};
@@ -66,10 +67,10 @@ fn section(
     }
 }
 
-/// The tower crane: a square grey lattice mast, a triangular lattice jib out along `+x` with a short counter-jib,
+/// The tower crane: a square grey lattice mast, a triangular lattice jib out along x (mirrored to `-x` by `mesh`) with a short counter-jib,
 /// and a red pennant on a pole above the mast's head.
 fn crane(m: &mut OpenModelMesh) {
-    // The mast fills the first quarter of x and the whole of z; the box's x is the game's long axis.
+    // Drawn with the mast at x 0-0.25 and the jib toward +x; `mesh` mirrors it. The mast fills the whole of z; the box's x is the game's long axis.
     let (mast_x, head) = (0.25f32, 0.8f32);
     let leg = 0.02;
     // Four legs and the X-braces of each of three storeys, in the mast's own x-z footprint.
@@ -223,8 +224,8 @@ mod tests {
         assert!(
             corners("crane:tower")
                 .iter()
-                .any(|c| c[0] > 0.95 && c[1] > 0.7),
-            "the jib's tip is at the far x, high up"
+                .any(|c| c[0] < 0.05 && c[1] > 0.7 && c[1] < 0.85),
+            "the jib's tip is at the far -x end, below the pennant pole's top"
         );
     }
 
