@@ -114,6 +114,15 @@ impl Impacts {
                     let (lowest, radius) = body.filter(|&(_, r)| r > 0.0)?;
                     let v0 = scale(sub(p, *a), TICKS_PER_SECOND);
                     let v1 = scale(sub(*c, p), TICKS_PER_SECOND);
+                    let moved = -v0[1] >= IMPACT_FALL_MPS
+                        && -v1[1] <= -0.5 * v0[1]
+                        && length(sub(v1, v0)) >= IMPACT_CHANGE_MPS
+                        && length(v0) <= IMPACT_JUMP_MPS
+                        && length(v1) <= IMPACT_JUMP_MPS;
+                    if !moved {
+                        return None;
+                    }
+                    // The terrain is looked up only for the few slots that moved so.
                     let height = ground(p)?;
                     let impact = Impact {
                         slot,
@@ -125,13 +134,7 @@ impl Impacts {
                         before: v0,
                         after: v1,
                     };
-                    (lowest - height <= IMPACT_NEAR_METRES
-                        && -v0[1] >= IMPACT_FALL_MPS
-                        && -v1[1] <= -0.5 * v0[1]
-                        && impact.change() >= IMPACT_CHANGE_MPS
-                        && length(v0) <= IMPACT_JUMP_MPS
-                        && length(v1) <= IMPACT_JUMP_MPS)
-                        .then_some(impact)
+                    (lowest - height <= IMPACT_NEAR_METRES).then_some(impact)
                 })
                 .collect();
             found.sort_by_key(|i| i.slot);
@@ -166,6 +169,17 @@ impl Impacts {
             (0.0..life).contains(&age)
         })
     }
+}
+
+/// The colour of the patch among `patches` (each its area and palette index) that the walk
+/// paints last by `ranks`, one rank an area ([`super::SceneFrame::terrain_ranks`]); the first
+/// of those ranked alike, and `None` without a patch.
+pub(super) fn last_painted(patches: &[(u16, u8)], ranks: &[u16]) -> Option<u8> {
+    patches
+        .iter()
+        .rev()
+        .max_by_key(|(area, _)| ranks.get(usize::from(*area)).copied().unwrap_or(0))
+        .map(|&(_, colour)| colour)
 }
 
 fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
@@ -298,6 +312,19 @@ mod tests {
             [x, y.max(10.0), z]
         };
         assert!(impacts(&film(0..=200, roof)).all().is_empty());
+    }
+
+    #[test]
+    fn the_patch_painted_last_gives_the_colour() {
+        let patches = [(0, 195), (3, 91)];
+        assert_eq!(last_painted(&patches, &[5, 0, 0, 9]), Some(91));
+        assert_eq!(last_painted(&patches, &[9, 0, 0, 5]), Some(195));
+        assert_eq!(
+            last_painted(&patches, &[]),
+            Some(195),
+            "unranked: the first"
+        );
+        assert_eq!(last_painted(&[], &[1]), None);
     }
 
     #[test]

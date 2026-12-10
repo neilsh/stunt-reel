@@ -637,6 +637,90 @@ mod tests {
     use super::super::test_support::{sloped_terrain, square_prop};
     use super::*;
 
+    /// Triangles and, for each, its patch's area and colour.
+    type Squares = (Vec<[[f32; 3]; 3]>, Vec<(u16, u8)>);
+
+    /// A 10 m square at height 0 from `(0, 0)`, as two triangles of area `area` and colour
+    /// `colour`.
+    fn square(area: u16, colour: u8) -> Squares {
+        let (a, b, c, d) = (
+            [0.0, 0.0, 0.0],
+            [10.0, 0.0, 0.0],
+            [10.0, 0.0, 10.0],
+            [0.0, 0.0, 10.0],
+        );
+        (vec![[a, b, c], [a, c, d]], vec![(area, colour); 2])
+    }
+
+    #[test]
+    fn overlapping_level_patches_are_all_named_and_a_lower_one_is_not() {
+        let (base, base_colours) = square(0, 195);
+        let (over, over_colours) = square(3, 91);
+        let deep = [[[0.0, -8.0, 0.0], [10.0, -8.0, 0.0], [0.0, -8.0, 10.0]]];
+        let surface = TerrainSurface {
+            triangles: [base.as_slice(), over.as_slice(), deep.as_slice()].concat(),
+            colours: [base_colours.as_slice(), over_colours.as_slice(), &[(5, 7)]].concat(),
+            cover: Vec::new(),
+        };
+        assert_eq!(surface.colours_near(2.0, 7.0, 0.5), vec![(0, 195), (3, 91)]);
+        assert_eq!(surface.colours_near(2.0, 1.0, -7.0), vec![(5, 7)]);
+        assert!(
+            surface.colours_near(20.0, 1.0, 0.0).is_empty(),
+            "off the map"
+        );
+    }
+
+    #[test]
+    fn a_prop_lying_on_the_terrain_covers_it_and_the_last_one_wins() {
+        let (base, colours) = square(0, 195);
+        let mut ir = SodModelIr::new("WORLD");
+        let flat = |x: f32, z: f32, y: f32, index: u8| SodVertex {
+            position: [x, y, z],
+            normal: UP,
+            palette_index: index,
+            flags: 0,
+            scenery_class: 0,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
+        };
+        // Sand on the ground, a road over its corner, and a roof 4 m up.
+        for (corners, index) in [
+            ([(0.0, 0.0), (6.0, 0.0), (0.0, 6.0)], 91),
+            ([(0.0, 0.0), (3.0, 0.0), (0.0, 3.0)], 20),
+        ] {
+            let start = arena_index(ir.vertices.len());
+            for (x, z) in corners {
+                ir.vertices.push(flat(x, z, 0.02, index));
+            }
+            ir.indices.extend_from_slice(&[start, start + 1, start + 2]);
+        }
+        let start = arena_index(ir.vertices.len());
+        for (x, z) in [(5.0, 5.0), (9.0, 5.0), (5.0, 9.0)] {
+            ir.vertices.push(flat(x, z, 4.0, 60));
+        }
+        ir.indices.extend_from_slice(&[start, start + 1, start + 2]);
+        let surface = TerrainSurface {
+            triangles: base,
+            colours,
+            cover: Vec::new(),
+        }
+        .with_cover(&ir);
+        assert_eq!(surface.cover_near(4.0, 1.0, 0.0), Some(91), "on the sand");
+        assert_eq!(
+            surface.cover_near(1.0, 1.0, 0.0),
+            Some(20),
+            "the road drawn over it"
+        );
+        assert_eq!(
+            surface.cover_near(6.0, 6.0, 0.0),
+            None,
+            "the roof is not on the ground"
+        );
+    }
+
     /// Two patches sharing the edge between anchors 1 and 2 name each other across it, and
     /// nothing across their other edges.
     #[test]

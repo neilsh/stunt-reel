@@ -107,9 +107,9 @@ A shape without geometry never hits: an explosion's slot raises its dust as an e
 An explosion raises dust when its anchor is within its cel's side of the ground, over the explosion's own age.
 
 **Look.**
-A ring is 16 soft discs, drawn as a smoke column's discs are ([above](#smoke-columns)), born round the spot and rolling outward and a little up, swelling, and fading out over 75 ticks.
-With it, 16 chunks thrown every way on ballistic arcs bounce once, keeping 0.3 of their upward speed and half their outward speed, then rest and shrink away by 150 ticks; half are the ground's colour darkened, half the smoke grey, drawn with the explosions' spheres.
-An impact's size follows its shape's radius and its velocity change; an explosion's, its cel's side.
+A ring is 16 soft discs at full strength, drawn as a smoke column's discs are ([above](#smoke-columns)), born round the spot and rolling outward and a little up, swelling, and fading out over 75 ticks for an impact.
+With it, as many chunks thrown every way on ballistic arcs bounce once, keeping 0.3 of their upward speed and half their outward speed, then rest and shrink away by 150 ticks for an impact (an explosion's discs and chunks run over the explosion's own age); half are the ground's colour darkened, half the smoke grey, drawn with the explosions' spheres.
+An impact's strength is its velocity change over 15 m/s, held to 0.3 to 1; its size follows its shape's radius and its strength, and its count of discs and chunks is the full count times one half plus half its strength, rounded (10 of 16 at the weakest, all at full); an explosion's size follows its cel's side, at full strength.
 Each particle's draws hash its slot, its trigger and its index, so a tick draws the same alone or in a span (`particles/dust.rs`).
 
 **Colour.**

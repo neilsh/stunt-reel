@@ -12,11 +12,23 @@ use stunt_core::scene::{BlastDraw, BlastGround, BlastSolid, IMPACT_LIFE_TICKS, I
 
 use super::{Draws, Keep, Kind, Sphere, basis, ease, mix, smoothstep, source_key};
 
-/// How many discs a ring has.
+/// How many discs a ring of full strength has.
 const RING_DISCS: u64 = 16;
 
-/// How many chunks a burst throws.
+/// How many chunks a burst of full strength throws.
 const CHUNKS: u64 = 16;
+
+/// `full` scaled by `strength` (0.3 to 1) from half: a weak impact raises fewer.
+fn scaled_count(full: u64, strength: f32) -> u64 {
+    #[expect(
+        clippy::cast_precision_loss,
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a handful, clamped"
+    )]
+    let count = (full as f32 * (0.5 + 0.5 * strength.clamp(0.0, 1.0))).round() as u64;
+    count
+}
 
 /// How long the dust discs last, in ticks: the chunks last [`IMPACT_LIFE_TICKS`].
 const DISC_LIFE_TICKS: f32 = 75.0;
@@ -56,6 +68,8 @@ pub(crate) struct Burst<'a> {
     at: Vec3,
     /// Its scale in metres: about the ring's radius at its start.
     scale: f32,
+    /// Its strength, 0.3 to 1: how many particles it raises ([`scaled_count`]).
+    strength: f32,
     /// Its age as a share of its discs' life (0 to 1), and of its chunks'.
     disc_age: f32,
     chunk_age: f32,
@@ -69,13 +83,15 @@ impl<'a> Burst<'a> {
     /// The dust of a ground impact: scaled by its shape's radius and its strength.
     pub(crate) fn of_impact(impact: &'a ImpactDraw) -> Self {
         let i = &impact.impact;
-        let scale = (0.35 * i.radius).clamp(0.2, 2.0) * i.strength().sqrt();
+        let strength = i.strength();
+        let scale = (0.35 * i.radius).clamp(0.2, 2.0) * strength.sqrt();
         #[expect(clippy::cast_precision_loss, reason = "a small constant")]
         let life = IMPACT_LIFE_TICKS as f32;
         Self {
             key: mix(source_key(impact.source) ^ (u64::from(i.tick) << 32) ^ (5 << 56)),
             at: Vec3::from_array(i.at),
             scale,
+            strength,
             disc_age: impact.age / DISC_LIFE_TICKS,
             chunk_age: impact.age / life,
             colour: impact.colour,
@@ -98,6 +114,7 @@ impl<'a> Burst<'a> {
             key: mix(source_key(blast.source) ^ (u64::from(blast.ordinal) << 48) ^ (6 << 56)),
             at: centre - up * height,
             scale: 0.2 * blast.size,
+            strength: 1.0,
             disc_age: blast.age,
             chunk_age: blast.age,
             colour,
@@ -119,7 +136,7 @@ impl<'a> Burst<'a> {
         (self.ring(), self.chunks())
     }
 
-    /// [`RING_DISCS`] discs born on the ground round the spot, rolling outward and a little up,
+    /// [`RING_DISCS`] discs at full strength born on the ground round the spot, rolling outward and a little up,
     /// swelling and fading.
     fn ring(&self) -> Vec<Sphere> {
         let u = self.disc_age;
@@ -132,9 +149,10 @@ impl<'a> Burst<'a> {
         let s = self.scale;
         let fade = smoothstep(0.0, 0.04, u) * (1.0 - u).powf(1.5);
         let mut out = Vec::new();
+        let count = scaled_count(RING_DISCS, self.strength);
         #[expect(clippy::cast_precision_loss, reason = "a handful of discs")]
-        let n = RING_DISCS as f32;
-        for i in 0..RING_DISCS {
+        let n = count as f32;
+        for i in 0..count {
             let mut d = Draws::new(self.key, 1, i);
             #[expect(clippy::cast_precision_loss, reason = "a handful of discs")]
             let turn = (i as f32 + d.range(-0.35, 0.35)) / n;
@@ -168,7 +186,7 @@ impl<'a> Burst<'a> {
         }
     }
 
-    /// [`CHUNKS`] small chunks on ballistic arcs every way that bounce once, rest, and shrink
+    /// [`CHUNKS`] at full strength, small chunks on ballistic arcs every way that bounce once, rest, and shrink
     /// away, half ground-coloured and darkened, half the smoke grey.
     fn chunks(&self) -> Vec<Sphere> {
         let u = self.chunk_age;
@@ -183,7 +201,7 @@ impl<'a> Burst<'a> {
         let s = self.scale;
         let speed = s.sqrt();
         let mut out = Vec::new();
-        for i in 0..CHUNKS {
+        for i in 0..scaled_count(CHUNKS, self.strength) {
             let mut d = Draws::new(self.key, 4, i);
             let angle = std::f32::consts::TAU * d.next();
             let flat = a * angle.cos() + b * angle.sin();
@@ -225,7 +243,7 @@ impl<'a> Burst<'a> {
 
 #[cfg(test)]
 mod tests {
-    use stunt_core::scene::{DrawSource, Impact};
+    use stunt_core::scene::{DrawSource, IMPACT_DUST_SIZE, Impact};
     use stunt_core::world::GroundPlane;
 
     use super::*;
@@ -295,6 +313,81 @@ mod tests {
             discs.iter().all(|d| d.colour == Some(91)),
             "ground-coloured"
         );
+    }
+
+    #[test]
+    fn dust_stays_above_sloped_ground() {
+        // A hillside rising 0.6 m a metre east of the spot, and a valley dipping either way.
+        let hill = |x: f32, _: f32| {
+            GroundPlane::through(
+                [x, 0.6 * (x - 10.0).max(0.0), 0.0],
+                [x + 1.0, 0.6 * (x + 1.0 - 10.0).max(0.0), 0.0],
+                [x, 0.6 * (x - 10.0).max(0.0), 1.0],
+            )
+            .unwrap_or(GroundPlane::LEVEL_ZERO)
+        };
+        let valley = |x: f32, _: f32| {
+            let slope = if x < 10.0 { -0.4 } else { 0.4 };
+            GroundPlane::through(
+                [x, slope * (x - 10.0), 0.0],
+                [x + 1.0, slope * (x + 1.0 - 10.0), 0.0],
+                [x, slope * (x - 10.0), 1.0],
+            )
+            .unwrap_or(GroundPlane::LEVEL_ZERO)
+        };
+        for sample in [hill, valley] {
+            for age in [2.0, 10.0, 30.0, 70.0, 120.0] {
+                let mut draw = impact(Vec::new(), age);
+                draw.ground = BlastGround::sampled(draw.impact.at, IMPACT_DUST_SIZE, sample);
+                assert_kept_out(&draw);
+            }
+        }
+    }
+
+    #[test]
+    fn a_weak_impact_raises_fewer_particles() {
+        let strong = impact(Vec::new(), 10.0);
+        let mut weak = strong.clone();
+        weak.impact.after = [11.0, -5.5, 0.0];
+        let (a, b) = (Burst::of_impact(&strong), Burst::of_impact(&weak));
+        assert!(b.strength < a.strength);
+        let (count_a, count_b) = (a.particles(), b.particles());
+        assert!(count_b.0.len() < count_a.0.len() && count_b.1.len() < count_a.1.len());
+    }
+
+    fn blast(height: f32, age: f32) -> BlastDraw {
+        BlastDraw {
+            source: DrawSource::Actor(3),
+            ordinal: 0,
+            actor: 0,
+            centre: [0.0, height, 0.0],
+            size: 8.0,
+            word: 0,
+            age,
+            image_id: None,
+            ground: BlastGround::level(GroundPlane::LEVEL_ZERO),
+            solids: Vec::new(),
+            ground_colour: Some(91),
+        }
+    }
+
+    #[test]
+    fn only_an_explosion_near_the_ground_raises_dust_and_only_while_it_burns() {
+        let low = blast(3.0, 0.3);
+        let burst = Burst::of_blast(&low, low.ground_colour).expect("a cel's side up raises dust");
+        assert!((burst.at.y).abs() < 1e-5, "born on the ground");
+        assert!(!burst.particles().0.is_empty());
+        let high = blast(8.5, 0.3);
+        assert!(
+            Burst::of_blast(&high, None).is_none(),
+            "higher than its side"
+        );
+        for age in [0.0, 1.0] {
+            assert!(
+                Burst::of_blast(&blast(3.0, age), None).is_none(),
+                "age {age}"
+            );
+        }
     }
 
     #[test]

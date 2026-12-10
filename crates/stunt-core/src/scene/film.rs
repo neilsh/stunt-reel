@@ -32,7 +32,7 @@ use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
 use super::blast::{
     BLAST_REST_METRES, BlastDraw, BlastGround, BlastSite, BlastWords, blast_solids, is_blast,
 };
-use super::impact::{IMPACT_DUST_SIZE, Impact, ImpactDraw, Impacts};
+use super::impact::{IMPACT_DUST_SIZE, Impact, ImpactDraw, Impacts, last_painted};
 use super::projection::{
     GateView, IDENTITY_MATRIX, OpenGates, ViewCamera, camera_heading, distance, facing_matrix,
     lifted, max_magnification, min_corner_depth, transform_point,
@@ -1477,11 +1477,7 @@ impl FilmScene {
         if let Some(colour) = world.cover_colour(x, z, y) {
             return Some(colour);
         }
-        let patches = world.ground_colours(x, z, y);
-        patches
-            .iter()
-            .max_by_key(|(area, _)| ranks.get(usize::from(*area)).copied().unwrap_or(0))
-            .map(|&(_, colour)| colour)
+        last_painted(&world.ground_colours(x, z, y), ranks)
     }
 
     /// The ground round `centre` for a blast or column `size` across ([`BlastGround::sampled`]),
