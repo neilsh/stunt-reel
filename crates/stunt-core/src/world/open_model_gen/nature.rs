@@ -550,7 +550,7 @@ pub(super) fn cactus() -> OpenModelMesh {
     mesh
 }
 
-/// The camouflage tent's wall height as a share of its total height.
+/// The tent's wall height as a share of its total height.
 const TENT_WALL: f32 = 0.62;
 
 /// A low tan tent: a wide box body under a shallow pitched roof, in the unit box.
@@ -1313,8 +1313,8 @@ fn towel_panel() -> OpenModelMesh {
     mesh
 }
 
-/// Alternating bands of `a` and `b` running diagonally across the square, each a strip of
-/// `x - z` eighth of the square's full diagonal span wide, clipped to the square.
+/// Alternating diagonal bands of `a` and `b` across the square: eight strips of `x - z`, each a
+/// quarter of the span `-1..1`, clipped to the square.
 fn flat_diag(a: Paint, b: Paint) -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     let square = vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
