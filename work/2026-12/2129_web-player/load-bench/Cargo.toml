@@ -5,7 +5,7 @@ edition = "2024"
 [lib]
 crate-type = ["cdylib", "rlib"]
 [dependencies]
-stunt-scene = { path = "../../../crates/stunt-scene" }
+stunt-scene = { path = "../../../../crates/stunt-scene" }
 [profile.release]
 opt-level = 3
 lto = true
