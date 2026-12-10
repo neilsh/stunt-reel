@@ -207,4 +207,67 @@ async function main() {
   requestAnimationFrame(tick);
 }
 
+/** Fullscreen: the whole #player element (controls and stage) goes fullscreen; where the
+ *  browser cannot fullscreen an element (iPhone Safari), it fills the viewport instead. */
+const player$ = $<HTMLElement>("player");
+const fullscreenButton = $<HTMLButtonElement>("fullscreen");
+let filling = false; // the viewport-fill fallback is on
+const canFullscreen = typeof player$.requestFullscreen === "function" && document.fullscreenEnabled === true;
+
+function inFullscreen() {
+  return filling || document.fullscreenElement === player$;
+}
+
+function syncFullscreenButton() {
+  fullscreenButton.textContent = inFullscreen() ? "Exit fullscreen" : "Fullscreen";
+}
+
+function setFill(on: boolean) {
+  filling = on;
+  player$.classList.toggle("fill", on);
+  syncFullscreenButton();
+}
+
+async function enterFullscreen() {
+  if (canFullscreen) {
+    try {
+      await player$.requestFullscreen();
+      return;
+    } catch {
+      // The browser refused (no user gesture, or the page is embedded): fall back below.
+    }
+  }
+  setFill(true);
+}
+
+async function exitFullscreen() {
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+  } catch {
+    // Already left (the browser exited on its own): the fallback still needs turning off.
+  }
+  setFill(false);
+}
+
+function toggleFullscreen() {
+  if (inFullscreen()) exitFullscreen();
+  else enterFullscreen();
+}
+
+fullscreenButton.addEventListener("click", toggleFullscreen);
+document.addEventListener("fullscreenchange", () => {
+  filling = false; // the browser's own fullscreen replaces the fallback
+  player$.classList.remove("fill");
+  syncFullscreenButton();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.ctrlKey || event.metaKey || event.altKey || event.repeat) return;
+  if (event.key === "f" || event.key === "F") {
+    event.preventDefault();
+    toggleFullscreen();
+  } else if (event.key === "Escape" && filling) {
+    setFill(false);
+  }
+});
+
 main().catch((error) => say(`The player could not start: ${error}`, true));

@@ -59,3 +59,17 @@ def test_a_game_without_sidata_is_refused_naming_it(tmp_path: Path) -> None:
     (corpus / shape_catalog.SIDATA).rmdir()
     with pytest.raises(shape_catalog.CatalogError, match="SIDATA"):
         shape_catalog.inputs(corpus)
+
+
+def test_extra_films_skip_vault_copies_and_keep_community(tmp_path: Path) -> None:
+    corpus = _corpus(tmp_path, ["A.FLM"])
+    sets = corpus / "stuntisl" / "SIFILMS"
+    sets.mkdir()
+    (sets / "SET.FLM").write_bytes(b"community")
+    root = tmp_path / "root"
+    kit = root / "playone-dist" / "VAULT"
+    kit.mkdir(parents=True)
+    (kit / "COPY.FLM").write_bytes((corpus / "stuntisl" / "VAULT" / "A.FLM").read_bytes())
+    found = shape_catalog.extra_films(root, corpus, "all")
+    assert [slug for slug, _ in found] == ["sifilms-set"]
+    assert shape_catalog.extra_films(root, corpus, "vault") == []

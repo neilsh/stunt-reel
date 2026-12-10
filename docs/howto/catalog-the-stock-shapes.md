@@ -35,3 +35,20 @@ The command underneath takes any game tree and films:
 ```sh
 cargo run --release -p stunt-cli -- shape-catalog --game <tree> --sidata <SIDATA> --film <X.FLM> [--film ...] --out <dir>
 ```
+
+## Rank the open-model gaps
+
+`mise run open-gaps` joins the catalog with the open-model coverage (`data/open`) and the island and film census (`work/2026-12/1928_playone-island-models`), and keeps the shapes still drawn as a box or as a wireframe.
+It ranks them by body pixel-ticks over the catalogued films, then by census films, then by near placements, and writes `<data root>/catalog/open-gaps/gaps.csv` and `gaps.md` (ids and figures only).
+The GAME file's actor cels and the Smoke sprite are on the sprite path, so they are left out.
+
+To catalogue more films than the ten `VAULT` ones, add `--films`: `kit` takes `<data root>/playone-dist/VAULT/*.FLM`, `community` takes every other distinct film under the corpus, and `all` takes both.
+Each extra film runs in its own process under `<out>/films/<slug>/` and is skipped once its `shapes.json` exists, so a film that panics only costs itself.
+A film whose bytes match a `VAULT` film is not run twice.
+
+```sh
+mise run shape-catalog -- --frame-step 5 --films community
+mise run open-gaps -- --top 20
+```
+
+`--films all` also reruns the `VAULT` films; use `community` or `kit` to add films alone.
