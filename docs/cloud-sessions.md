@@ -82,7 +82,9 @@ Use it to check a new or resumed cloud environment.
 
 A cloud session runs dosbox-automation, so `capture-ref` and `make-all` work there (#293), and on CTRY `make-all` wrote the pinned `CTRY.ALL` byte for byte and `capture-ref`'s first 40 frames matched the pinned capture's tick and palette files _Source: [CTRY through dosbox-automation](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-ctry-through-dosbox-automation)._
 Its output is working output only: a cloud capture or archive is never promoted to a parity reference.
-`capture-video` and `probe-light` launch the emulator through the same code but are untested in a cloud session.
+`capture-video` also runs there: on 2026-12-10 CTRY recorded 1,907 frames in about 47 s and INTRO 5,383 frames in about 97 s, and three CTRY runs started together with an INTRO run on 4 CPUs each took the same 46 s and wrote byte-identical `capture.avi` files (the same hash as a run alone).
+Against the pinned CTRY capture `video-derive reference-check ctry` read a median 99.97% pixel-equal rows (minimum 95.98%, 31 of 121 pages exact); no Legion-made `capture.avi` was compared byte for byte.
+`probe-light` launches the emulator through the same code but is untested in a cloud session.
 
 - **Pin.**
   `mise.toml` pins the release's `linux-x86_64` tarball through mise's `http` backend, by URL and checksum, beside the Windows zip's `github` pin, because the proxy passes GitHub release downloads but answers the releases API, which the `github` backend calls, with 403 _Source: [the emulator checks](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-the-mount-policy-refuses-root)._
