@@ -31,6 +31,7 @@ _Source: [2026-12-01: the first catalog of the ten vault films](../../work/2026-
   A prop pixel (layer 3) is credited to its shape word, a world or view-facing prop's, as scenery; an actor pixel (layer 16 + n) to that tick's n-th actor draw, as an actor, its sprites included.
   An actor-layer pixel in palette index 0 is counted as shadow, not body, so a body drawn in index 0 is undercounted.
 - **Ranking**: shapes by body pixel-ticks summed over every film and role.
+- **Several catalogs**: `--films` (see the how-to) adds films beyond the ten `VAULT` ones, each in its own catalog under `films/<slug>/`; `open-gaps` sums them, each film counted once per role, by content.
 
 ## 3. The Top 40
 

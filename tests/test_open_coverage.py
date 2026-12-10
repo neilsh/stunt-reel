@@ -1,0 +1,57 @@
+"""Open-model coverage: which stock ids draw a model, a box, or nothing (#2252)."""
+
+from __future__ import annotations
+
+import importlib.util
+from pathlib import Path
+from typing import Any
+
+from stunt_reel import open_coverage
+
+REPO = Path(__file__).resolve().parent.parent
+OPEN = REPO / "data" / "open"
+
+
+def _prop(prop_id: int, **extra: Any) -> dict[str, Any]:
+    return {"id": prop_id, "class": "other", **extra}
+
+
+def test_generator_and_plane_rows_are_models() -> None:
+    status = open_coverage.coverage_from(
+        [_prop(1, generator="hill:peak"), _prop(2, plane="plane:x"), _prop(3)], [], []
+    )
+    assert status == {1: "model", 2: "model", 3: "box"}
+
+
+def test_id_and_class_rows_map_their_props() -> None:
+    props = [
+        _prop(4, **{"class": "rock"}),
+        _prop(5, **{"class": "rock"}),
+        _prop(6, **{"class": "tree"}),
+    ]
+    assets: list[dict[str, Any]] = [
+        {"class": "rock", "models": ["a.glb"]},
+        {"ids": [6], "models": ["b.glb"]},
+    ]
+    assert open_coverage.coverage_from(props, assets, []) == {4: "model", 5: "model", 6: "model"}
+
+
+def test_skip_overrides_and_absent_ids_stay_out() -> None:
+    assert open_coverage.coverage_from([_prop(7)], [], [7, 8]) == {7: "skip", 8: "skip"}
+
+
+def test_real_open_data_matches_prop_sheet() -> None:
+    spec = importlib.util.spec_from_file_location(
+        "prop_sheet", REPO / "python/scripts/prop_sheet.py"
+    )
+    assert spec is not None
+    assert spec.loader is not None
+    prop_sheet = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(prop_sheet)
+    cells = prop_sheet.mapped_cells(
+        prop_sheet.read_assets(OPEN / "prop_assets.toml"), prop_sheet.read_props(OPEN)
+    )
+    expected = {c.prop_id: ("box" if c.source == "box" else "model") for c in cells}
+    status = open_coverage.read_coverage(OPEN)
+    for prop_id, state in expected.items():
+        assert status[prop_id] == state, f"0x{prop_id:04X}"

@@ -186,3 +186,10 @@ depends_on = ["stunt_reel.cloud_assets"]
 path = "stunt_reel.open_props"
 layer = "tooling"
 depends_on = []
+
+# Tooling: open_coverage, which stock ids the open-model data draws as a model, a box or nothing
+# (#2252); stdlib plus open_props.
+[[modules]]
+path = "stunt_reel.open_coverage"
+layer = "tooling"
+depends_on = ["stunt_reel.open_props"]
