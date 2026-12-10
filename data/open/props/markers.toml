@@ -296,7 +296,7 @@ generator = "flag:bands-v:green-white-red"
 [[prop]]
 id = 0x3D3C
 solid = true
-generator = "flag:bands-h:red-white"
+generator = "flag:bands-h:red-white-white"
 
 [[prop]]
 id = 0x3D3D
@@ -326,7 +326,7 @@ generator = "flag:bands-h:red-white-blue"
 [[prop]]
 id = 0x3D42
 solid = true
-generator = "flag:canton:blue-red-white"
+generator = "flag:ensign:navy-red-white"
 
 [[prop]]
 id = 0x3D43
@@ -346,7 +346,7 @@ generator = "flag:cross:red-white"
 [[prop]]
 id = 0x3D46
 solid = true
-generator = "flag:hoist:blue-white-red"
+generator = "flag:hoist:white-blue-red"
 
 [[prop]]
 id = 0x3D47
