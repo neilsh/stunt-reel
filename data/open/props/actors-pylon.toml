@@ -18,7 +18,7 @@ generator = "pylon"
 id = 0x05A8
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 8.2, 4.0]
-generator = "pylon"
+generator = "transformer"
 
 [[prop]]
 id = 0x05B4
