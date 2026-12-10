@@ -64,6 +64,29 @@ def _skip_strz(data: bytes, pos: int, tag: int, offset: int) -> int:
 
 def walk_film(data: bytes) -> list[SliceView]:
     """Walk one film and return its slices, or raise FlmWalkError."""
+    return _walk(data, None)
+
+
+def created_shape_ids(data: bytes) -> set[int]:
+    """Every shape id a ``create`` op of the film binds; raises FlmWalkError like walk_film."""
+    shapes: set[int] = set()
+    _walk(data, shapes)
+    return shapes
+
+
+def end_marker(data: bytes) -> int | None:
+    """The duration byte of the header after the last slice, or None when the film stops first.
+
+    The original ends a film on a byte from ``0x80`` (flm.md section 2.2); raises FlmWalkError
+    like walk_film.
+    """
+    views = walk_film(data)
+    end = views[-1].end if views else len(FILM_MAGIC)
+    return data[end + 2] if end + SLICE_HEADER_SIZE <= len(data) else None
+
+
+def _walk(data: bytes, shapes: set[int] | None) -> list[SliceView]:
+    """walk_film, adding each ``create`` op's shape id to *shapes* when it is given."""
     if data[:4] != FILM_MAGIC:
         raise FlmWalkError(f"missing FILM magic: {data[:4]!r}")
     size = len(data)
@@ -129,6 +152,8 @@ def walk_film(data: bytes) -> list[SliceView]:
                 if flags & SIF_EXISTS:
                     if flags & SIF_DRAW:
                         pos = _take(pos, 2, size, tag, offset)
+                        if shapes is not None:
+                            shapes.add(int.from_bytes(data[pos - 2 : pos], "little"))
                     if (flags & SIF_MOVES) == 0:
                         pos = _take(pos, 12, size, tag, offset)
                     if (flags & SIF_ROTATES) == 0:

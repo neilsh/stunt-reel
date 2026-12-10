@@ -362,7 +362,8 @@ def _is_stall(exc: BaseException) -> bool:
     The trace budget running out (:data:`BUDGET_MESSAGE`), a film clock that never advances
     (:class:`Stalled`, :class:`~stunt_reel.tac.video.FilmClockStuck`), a script that outran its
     timeout on a running guest (:class:`~stunt_reel.tac.emulator.GuestTimeout`) and MAKEONE
-    writing no complete archive. Nothing else: an emulator that never launched
+    writing no complete archive. Nothing else: a film MAKEONE refuses before it starts
+    (:class:`~stunt_reel.tac.makeone.FilmRefused`) fails on every build, an emulator that never launched
     (:class:`~stunt_reel.tac.emulator.LaunchFailed`) says nothing about the build, a dump pass
     that drifts from its trace is boot-to-boot drift (BIGMAN), a missing emulator no build can
     fix, and a corrupt archive or a full disk is not the build's.
@@ -373,6 +374,8 @@ def _is_stall(exc: BaseException) -> bool:
     """
     if isinstance(exc, automation.ScriptError):
         return BUDGET_MESSAGE in str(exc).lower()
+    if isinstance(exc, makeone.FilmRefused):
+        return False
     return isinstance(exc, (Stalled, GuestTimeout, makeone.MakeOneError, video.FilmClockStuck))
 
 

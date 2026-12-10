@@ -11,7 +11,7 @@ import pytest
 from archive_helpers import build_all
 from stunt_reel import dataroot, parity_layout
 from stunt_reel.tac import automation, makeone, staging, timeout_evidence
-from tac_mock import SCREEN, StagedRepo, makeone_launcher
+from tac_mock import MINIMAL_FILM, SCREEN, StagedRepo, makeone_launcher
 
 if TYPE_CHECKING:
     from collections.abc import Callable
@@ -117,6 +117,98 @@ def test_make_all_without_an_archive_raises(staged_repo: StagedRepo, game_root: 
     launch, _state = makeone_launcher(text_after=1, archive=None)
     with pytest.raises(makeone.NoArchive):
         makeone.make_all(staged_repo.film, game_root=game_root, poll=0.0, launch=launch)
+
+
+def _res(index: int, count: int) -> bytes:
+    """A `.RES` file with *index* and *count* one-byte items (``research/formats/res.ksy``)."""
+    ofs_data = 4 + 4 * (count + 1)
+    offsets = [ofs_data + n for n in range(count + 1)]
+    return (
+        b"RS"
+        + bytes([index, count])
+        + b"".join(o.to_bytes(4, "little") for o in offsets)
+        + bytes(count)
+    )
+
+
+def _film_creating(shape: int) -> bytes:
+    """One slice creating a drawn actor of *shape*, then a 0xFF end marker."""
+    first = b"\x00\x00\x0a" + b"\x00\x1b" + shape.to_bytes(2, "little") + b"\xff"
+    return b"FILM" + first + len(first).to_bytes(2, "little") + b"\xff"
+
+
+@pytest.fixture
+def res_dir(tmp_path: Path) -> Path:
+    """A RES tree holding shapes 0x0101 to 0x0103 and sprites, which are no shapes."""
+    res = tmp_path / "RES"
+    res.mkdir()
+    (res / "GAME.RES").write_bytes(_res(0x01, 3))
+    (res / "SPRITES.RES").write_bytes(_res(0x80, 9))
+    return res
+
+
+def test_a_film_of_stock_shapes_is_not_refused(res_dir: Path) -> None:
+    assert makeone.refusal(_film_creating(0x0103), res_dir) is None
+    assert makeone.refusal(MINIMAL_FILM, res_dir) is None
+
+
+@pytest.mark.parametrize("shape", [0x0104, 0x0100, 0x8001, 0x7E2D])
+def test_a_film_creating_a_shape_the_res_lacks_is_refused(shape: int, res_dir: Path) -> None:
+    """Custom ids crash MAKEONE (UFOAct2 BRIEFING, TWars2 X): driving.md section 11."""
+    why = makeone.refusal(_film_creating(shape), res_dir)
+
+    assert why is not None
+    assert f"{shape:#06x}" in why
+    assert "ships with" in why
+
+
+def test_a_refusal_names_five_custom_ids_and_counts_the_rest(res_dir: Path) -> None:
+    slices = b""
+    previous = 0
+    for shape in range(0x2001, 0x2008):
+        body = (
+            previous.to_bytes(2, "little") + b"\x0a\x00\x1b" + shape.to_bytes(2, "little") + b"\xff"
+        )
+        previous = len(body)
+        slices += body
+    film = b"FILM" + slices + previous.to_bytes(2, "little") + b"\xff"
+
+    why = makeone.refusal(film, res_dir)
+
+    assert why is not None
+    assert "7 shape id(s)" in why
+    assert "0x2005 and 2 more" in why
+
+
+@pytest.mark.parametrize(
+    ("film", "said"),
+    [
+        # MAMMOTH.FLM and MAMMOTH2.FLM.
+        (MINIMAL_FILM[:-1] + b"\x00", "end marker is 0x00"),
+        (MINIMAL_FILM[:-3], "without an end marker"),
+        # SR71FLM.FLM: cut inside an op's payload.
+        (b"FILM\x00\x00\x0a\x00\x1b\x01", "does not parse"),
+    ],
+)
+def test_a_film_that_never_ends_is_refused(film: bytes, said: str, res_dir: Path) -> None:
+    why = makeone.refusal(film, res_dir)
+
+    assert why is not None
+    assert said in why
+    assert "forever" in why or "cannot be checked" in why
+
+
+def test_make_all_refuses_before_starting_an_emulator(
+    staged_repo: StagedRepo, game_root: Path
+) -> None:
+    staged_repo.film.write_bytes(MINIMAL_FILM[:-1] + b"\x00")
+    launch, state = makeone_launcher(text_after=1, archive=ARCHIVE)
+
+    with pytest.raises(makeone.FilmRefused, match=r"CTRY\.FLM: the film's end marker is 0x00"):
+        makeone.make_all(staged_repo.film, game_root=game_root, poll=0.0, launch=launch)
+
+    assert not state.started
+    assert _stage_dirs() == []
 
 
 def test_the_mount_is_gone_afterwards(staged_repo: StagedRepo, game_root: Path) -> None:

@@ -38,7 +38,7 @@
 
 ## makeone-exe
 
-- [`makeone-exe/driving.md`](makeone-exe/driving.md): How the harness drives `MAKEONE.EXE` to make a film's `.ALL`: keys, completion signal, mount, run time per CPU profile, hang policy, repeat-run stability and the archive-stem rule.
+- [`makeone-exe/driving.md`](makeone-exe/driving.md): How the harness drives `MAKEONE.EXE` to make a film's `.ALL`: keys, completion signal, mount, run time per CPU profile, hang policy, repeat runs, the archive stem and the films it cannot finish.
 - [`makeone-exe/linking.md`](makeone-exe/linking.md): A film's `.ALL` copies stock items verbatim, id-ordered by `(res_index << 8) | (segment + 1)`, music and common sounds by sound setting; which items a film gets and what stays open.
 - [`makeone-exe/superset.md`](makeone-exe/superset.md): A superset of every stock shape renders CTRY and INTRO like their own archives in our renderer; on PLAYONE some CTRY and TOD pages differ, as with inert padding, once the film runs a film tick late.
 

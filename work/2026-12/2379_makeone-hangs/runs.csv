@@ -1,0 +1,12 @@
+film,variant,build,core,cycles,timeout_s,result,all_bytes,seconds,note
+FLMOnly/SR71FLM.FLM,as shipped,patch3,dynamic,max,900,stopped by hand,,~240,screen frozen at film clock 03:54:34 in two grabs 30 s apart
+MultiFLM/UFOAct2/BRIEFING.FLM,as shipped,patch3,dynamic,max,900,stopped by hand,,~100,requester still on screen 20 s apart; CS:IP changing with SS=0; log DYNX86 Can't run code in this page
+MultiFLM/UFOAct2/BRIEFING.FLM,as shipped,patch3,dynamic,max,400,emulator aborted,,18,ABORT: DYNX86: illegal option in dyn_mov_seg_ev
+MultiFLM/UFOAct2/BRIEFING.FLM,as shipped,patch3,normal,max,400,stopped by hand,,~130,requester on screen; CS:IP 0000:041E (interrupt table)
+MultiFLM/TWars2/X.FLM,as shipped,patch3,dynamic,max,150,stopped by hand,,~100,requester still on screen; CPU state wild
+MultiFLM/TWars2/X.FLM,custom ids rewritten to 0x0105,patch3,dynamic,max,200,ok,5260,20,
+FLMOnly/MAMMOTH.FLM,as shipped,patch3,dynamic,max,900,timed out (no archive),,921,beside the 0xFF copy; at the timeout the screen showed the closing credits with the film clock at 05:12.66
+FLMOnly/MAMMOTH.FLM,end marker 0x00 set to 0xFF,patch3,dynamic,max,900,ok,971094,102,
+FLMOnly/WARGHOST.FLM,as shipped,patch3,dynamic,max,900,ok,296183,32,beside RETURN
+FLMUsnd/Return/RETURN.FLM,as shipped,patch3,dynamic,max,900,ok,1212617,68,beside WARGHOST
+FLMOnly/WARGHOST.FLM,as shipped (3 at once),patch3,dynamic,max,600,ok,296183,38,each of three
