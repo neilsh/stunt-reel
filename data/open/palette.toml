@@ -2,6 +2,8 @@
 # (0-199) keeps its OKLab lightness and takes the hue and chroma of the nearest colour below.
 # Neil picked these 18 Kenney-style colours on 2026-12-07 (#1928 follow-ups, mock-up v2);
 # the two skin tones were added for the posed people (#2079, Neil 2026-12-09).
+# The dark olive was added for the road median strips (#2240, Neil 2026-12-10): without it
+# the game's olive median took the nearest grass green.
 # A film drawn without open models keeps the game's palette.
 anchors = [
   [96, 178, 80], [72, 150, 70], [58, 120, 62], [140, 196, 90], # grass and leaf greens
@@ -12,4 +14,5 @@ anchors = [
   [230, 235, 240], # white
   [120, 90, 160], [230, 140, 70], # purple, orange
   [238, 200, 170], [205, 150, 115], # light and mid skin for posed people (#2124); dark skin is wood
+  [108, 104, 60], # dark olive for road median strips (#2240)
 ]

@@ -184,6 +184,23 @@ mod tests {
     }
 
     #[test]
+    fn an_olive_median_takes_an_olive_anchor_not_grass() {
+        // The road median's olive (#2240): with only grass and dirt to pick from it went green.
+        let with_olive =
+            IslandPalette::new(&[(96, 178, 80), (170, 130, 95), (108, 104, 60)]).expect("anchors");
+        let out = with_olive.recolour((112, 96, 60));
+        let distance = |to: (u8, u8, u8)| {
+            let [_, a, b] = oklab(rgb(out));
+            let [_, ta, tb] = oklab(rgb(to));
+            ((a - ta).powi(2) + (b - tb).powi(2)).sqrt()
+        };
+        assert!(
+            distance((108, 104, 60)) < distance((96, 178, 80)),
+            "{out:?}"
+        );
+    }
+
+    #[test]
     fn a_green_takes_the_anchor_hue() {
         let mut palette = MODE_13H_PALETTE;
         palette[1] = (40, 140, 40);
