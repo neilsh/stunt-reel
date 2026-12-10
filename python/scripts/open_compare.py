@@ -7,13 +7,14 @@ Usage::
         [-- <extra stuntreel args>]
 
 The shape catalog (``mise run shape-catalog``, schema 2) records, for every shape and film, the
-tick of the page that showed most of it and that page's box. For each asked id this script takes
-the film with the largest such page, renders that tick twice in the modern look at detail 1 with
-no grade or vignette, once with the game's shapes and once with ``--force-open-models``, and
-draws the two side by side with the catalogued box in magenta on both. One sheet per group
-(``<out>/<group>.png``, or ``ids.png`` for ``--ids``) holds up to ``--per-group`` shapes, most
-screen coverage first, then ``prop-sheet`` writes the group's per-shape views beside it as
-``<group>-views.png``. Each PNG's path is printed, one per line. Labels hold the id, the film's
+page to show it at: the one with most of its pixels among pages where its box is clear of the
+viewport's edges, else among all. For each sheet's ``--per-group`` ids with most screen coverage,
+this script takes the film whose page shows the shape whole, then biggest, renders that tick
+twice in the modern look at detail 1 with no grade or vignette, once with the game's shapes and
+once with ``--force-open-models``, and draws the two side by side with the catalogued box in
+magenta on both. One sheet per group (``<out>/<group>.png``, or ``ids.png`` for ``--ids``) holds
+those rows, most screen coverage first, then ``prop-sheet`` writes the group's per-shape views
+beside it as ``<group>-views.png``. Each PNG's path is printed, one per line. Labels hold the id, the film's
 file name and the catalog figures, never a shape's game name (``NOTICE.md``).
 """
 

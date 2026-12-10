@@ -27,7 +27,7 @@ A still shows what the same tick of a full render shows: the modern look reads n
 
 ## Open-model comparison for a PR
 
-`mise run open-compare -- --group <group>[,<group>]` (or `--ids 0x..,0x..`) draws, for each shape of those `data/open/props/` group files, the film frame the shape catalog shows it best at: our render with the game's shapes beside the same tick with `--force-open-models`, the shape boxed in magenta on both ([`open_compare.py`](../../python/scripts/open_compare.py)).
+`mise run open-compare -- --group <group>[,<group>]` (or `--ids 0x..,0x..`) draws, for up to `--per-group` (6) shapes of each of those `data/open/props/` group files, the film frame the shape catalog shows it best at: our render with the game's shapes beside the same tick with `--force-open-models`, the shape boxed in magenta on both ([`open_compare.py`](../../python/scripts/open_compare.py)).
 Both panels use `--look modern --scenery-detail 1 --no-grade --no-vignette`, so the look settings match and the models are what changes.
 The frame is each film's `peak_tick` in the catalog: the rendered page with most of the shape's pixels among those where its box is clear of the viewport's edges, else among all, whose label then says `(cut off)`; across films, a whole view wins, then the bigger one.
 It needs a schema-2 catalog from `mise run shape-catalog` ([Catalog the stock shapes](catalog-the-stock-shapes.md)), `--films all` for community films to feed the picks, and the kit from `mise run public-assets -- fetch`.
