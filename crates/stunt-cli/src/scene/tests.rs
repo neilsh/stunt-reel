@@ -486,7 +486,8 @@ fn two_shape_files_with_one_index_are_named() {
 }
 
 /// The `world:` line counts the mesh as baked, the un-baked props' shared meshes spliced back
-/// in once per node, and the `world props:` line counts the nodes and meshes kept out.
+/// in once per node, and the `world props:` line counts the nodes and meshes kept out and the
+/// vertices left in.
 #[test]
 fn the_world_lines_count_the_mesh_as_baked_and_the_props_kept_out() {
     use stunt_core::contracts::{NodeId, ShapeExtent};
@@ -539,7 +540,7 @@ fn the_world_lines_count_the_mesh_as_baked_and_the_props_kept_out() {
         [
             "[stuntreel] world: 5 terrain patches, 7 static props, 10 vertices, 12 indices, \
              bounds X(-1..1) Y(0..3) Z(-2..2)",
-            "[stuntreel] world props: 2 un-baked nodes on 1 shared meshes",
+            "[stuntreel] world props: 2 un-baked nodes on 1 shared meshes, 4 vertices baked",
         ]
     );
 }
