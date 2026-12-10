@@ -66,11 +66,11 @@ parts = [
   { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [8.0, 0, 15.0], max = [16.0, 3.8, 20.0] },
   { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [8.0, 0, 20.0], max = [16.0, 3.8, 25.0] },
   { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [8.0, 0, 25.0], max = [16.0, 3.8, 30.0] },
+  { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [8.0, 0, 30.0], max = [16.0, 3.8, 35.0] },
   { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [8.0, 0, 35.0], max = [16.0, 3.8, 40.0] },
   { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [16.0, 0, 0.0], max = [24.0, 3.8, 5.0] },
   { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [16.0, 0, 5.0], max = [24.0, 3.8, 10.0] },
   { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [16.0, 0, 10.0], max = [24.0, 3.8, 15.0] },
-  { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [16.0, 0, 15.0], max = [24.0, 3.8, 20.0] },
   { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [16.0, 0, 20.0], max = [24.0, 3.8, 25.0] },
   { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [16.0, 0, 25.0], max = [24.0, 3.8, 30.0] },
   { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [16.0, 0, 30.0], max = [24.0, 3.8, 35.0] },
@@ -85,8 +85,8 @@ parts = [
   { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [32.0, 0, 25.0], max = [40.0, 3.8, 30.0] },
   { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [32.0, 0, 30.0], max = [40.0, 3.8, 35.0] },
   { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [32.0, 0, 35.0], max = [40.0, 3.8, 40.0] },
-  { model = "kenney/City Kit - Commercial/Models/GLB format/building-skyscraper-c.glb", min = [10.9, 0, 30.9], max = [14.1, 8.5, 34.1] },
-  { model = "kenney/Racing Kit/Models/GLTF format/pitsOfficeRoof.glb", min = [9.7, 8.5, 29.7], max = [15.3, 12, 35.3] },
+  { model = "kenney/City Kit - Commercial/Models/GLB format/building-skyscraper-c.glb", min = [18.4, 0, 16.4], max = [21.6, 8.5, 19.6] },
+  { model = "kenney/Racing Kit/Models/GLTF format/pitsOfficeRoof.glb", min = [17.2, 8.5, 15.2], max = [22.8, 12, 20.8] },
 ]
 
 [[composite]]
@@ -96,9 +96,9 @@ parts = [
   { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [15.3, 0, 6.5], max = [23.3, 3, 11] },
   { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [8.5, 0, 0], max = [14.8, 3, 5.3] },
   { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [8.5, 0, 12.2], max = [14.8, 3, 17.5] },
-  { model = "kenney/City Kit - Commercial/Models/GLB format/building-skyscraper-d.glb", min = [8, 3, 5.5], max = [15.3, 24, 12] },
-  { model = "kenney/City Kit - Commercial/Models/GLB format/building-skyscraper-c.glb", min = [9.6, 24, 6.8], max = [13.7, 33, 10.7] },
-  { model = "kenney/Racing Kit/Models/GLTF format/tent.glb", min = [9.4, 33, 6.6], max = [13.9, 36, 11] },
+  { model = "kenney/Modular Buildings/Models/GLB format/building-sample-tower-d.glb", min = [9, 3, 6.5], max = [14.3, 17, 11] },
+  { model = "kenney/Modular Buildings/Models/GLB format/building-sample-tower-c.glb", min = [9.8, 17, 7.1], max = [13.5, 28, 10.4] },
+  { model = "kenney/Castle Kit/Models/GLB format/tower-square-top-roof-high.glb", min = [9.4, 28, 6.7], max = [13.9, 36, 10.8] },
 ]
 
 [[composite]]
@@ -963,6 +963,35 @@ models = ["kenney/City Kit - Industrial/Models/GLB format/water-tower.glb"]
 id = 0x4084
 models = ["polypizza/barn/barn.glb"]
 
+# Towers, terminal, civic tower and wall (issue #2207): composites of Kenney pieces.
+[[asset]]
+id = 0x0744
+models = ["composite:control-tower-annex"]
+
+[[asset]]
+id = 0x4060
+models = ["composite:capped-tower"]
+
+[[asset]]
+ids = [0x04F8, 0x04F9]
+models = ["composite:lighthouse-rock"]
+
+[[asset]]
+id = 0x03E3
+models = ["composite:terminal-tower"]
+
+[[asset]]
+id = 0x04C1
+models = ["composite:airport-complex"]
+
+[[asset]]
+id = 0x401E
+models = ["composite:civic-tower"]
+
+[[asset]]
+id = 0x401B
+models = ["composite:mural-wall"]
+
 # Hangar (issue #2053).
 [[asset]]
 id = 0x403A
@@ -1055,32 +1084,3 @@ models = ["kenney/Nature Kit/Models/GLTF format/stone_largeA.glb", "kenney/Natur
 # this folder (python/scripts/letter_glbs.py), keeping the block glyph where a file is missing.
 [letters]
 dir = "quantico-letters/Models"
-
-# Form-specific buildings (issue #2207): composites of Kenney pieces, one prop or two each.
-[[asset]]
-id = 0x0744
-models = ["composite:control-tower-annex"]
-
-[[asset]]
-id = 0x4060
-models = ["composite:capped-tower"]
-
-[[asset]]
-ids = [0x04F8, 0x04F9]
-models = ["composite:lighthouse-rock"]
-
-[[asset]]
-id = 0x03E3
-models = ["composite:terminal-tower"]
-
-[[asset]]
-id = 0x04C1
-models = ["composite:airport-complex"]
-
-[[asset]]
-id = 0x401E
-models = ["composite:civic-tower"]
-
-[[asset]]
-id = 0x401B
-models = ["composite:mural-wall"]

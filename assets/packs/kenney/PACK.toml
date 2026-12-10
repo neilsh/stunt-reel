@@ -8,6 +8,7 @@ upstream = "https://kenney.nl"
 "Blocky Characters" = { url = "https://kenney.nl/assets/blocky-characters", version = "2.0" }
 "Building Kit" = { url = "https://kenney.nl/assets/building-kit", version = "1.0" }
 "Car Kit" = { url = "https://kenney.nl/assets/car-kit", version = "3.1" }
+"Castle Kit" = { url = "https://kenney.nl/assets/castle-kit", version = "2.0" }
 "City Kit - Commercial" = { url = "https://kenney.nl/assets/city-kit-commercial", version = "2.1" }
 "City Kit - Industrial" = { url = "https://kenney.nl/assets/city-kit-industrial", version = "2.0" }
 "City Kit - Roads" = { url = "https://kenney.nl/assets/city-kit-roads", version = "2.2" }
