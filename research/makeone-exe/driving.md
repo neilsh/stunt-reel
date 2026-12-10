@@ -152,13 +152,14 @@ _Source: [PLAYONE refuses a film whose archive has another stem](../../work/2026
 `[Bounded Observation]`, 2026-12-10, dosbox-automation 0.85.1 in a cloud session, the Patch #3 build.
 
 **Custom shape ids.**
-A film that creates a shape id no `RES\` file of the game holds (`(res_index << 8) | item`, [`linking.md`](linking.md)) crashes `MAKEONE` right after Enter: the requester stays on screen while the CPU runs outside any program, and the dynamic core can abort the emulator (`DYNX86: illegal option in dyn_mov_seg_ev`).
-`UFOAct2/BRIEFING.FLM` and `TWars2/X.FLM` did so; `X.FLM` with its custom ids rewritten to the stock `0x0105` built in 20 s.
-All 102 such films in that corpus ship their own `.ALL`.
+Two films that create shape ids no `RES\` file of the game holds (`(res_index << 8) | item`, [`linking.md`](linking.md)) crashed `MAKEONE` right after Enter: the requester stays on screen while the CPU runs outside any program, and the dynamic core can abort the emulator (`DYNX86: illegal option in dyn_mov_seg_ev`).
+they were `UFOAct2/BRIEFING.FLM` and `TWars2/X.FLM`, and `X.FLM` with its custom ids rewritten to the stock `0x0105` built in 20 s.
+The other films with custom ids were not run; that they crash too is inferred.
+All 102 such films in that corpus have a same-stem `.ALL` beside them, whose contents were not checked here.
 
 **No end marker.**
-A film whose last slice is not followed by a duration byte from `0x80` ([`flm.md`](../formats/flm.md) § 2.2) never ends in `MAKEONE`: `SR71FLM.FLM`, cut mid-op, froze with its clock at `03:54:34`, and `MAMMOTH.FLM`, whose marker is `0x00`, sat on its closing credits until the 900 s timeout, and built in 102 s once that byte was `0xFF`.
-`MAMMOTH2.FLM` has the same `0x00` marker.
+A film whose last slice is not followed by a duration byte from `0x80` ([`flm.md`](../formats/flm.md) § 2.2) did not end in `MAKEONE` in the runs made: `SR71FLM.FLM`, cut mid-op, froze with its clock at `03:54:34` (whether the cut or the missing marker stops it was not separated), and `MAMMOTH.FLM`, whose marker is `0x00`, sat on its closing credits until the 900 s timeout, and built in 102 s once that byte was `0xFF`.
+`MAMMOTH2.FLM` has the same `0x00` marker and was not run.
 
 So `make-all` refuses both kinds before it stages the film (`refusal` and `FilmRefused` in [`makeone.py`](../../python/stunt_reel/tac/makeone.py)), and the refusal is not retried on the unpatched build.
 Of the 435 `.FLM` files in a cloud session's corpus it refuses 105: 102 for custom ids, 3 as never ending.

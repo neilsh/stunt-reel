@@ -256,9 +256,9 @@ def make_all(
     At the timeout, before anything is killed, a PNG of the guest screen goes to *evidence_dir*
     (when given; saved whether or not *warn* is) and *warn* names its path and every ``dosbox`` process then running.
 
-    Raises FilmRefused, before staging, when :func:`refusal` gives a reason; MakeOneTimeout when
-    that archive is missing, empty or still changing; and NoArchive when the guest returned to DOS
-    with no ``.ALL`` written.
+    Raises FilmRefused, before staging, when the game has a ``RES`` tree and :func:`refusal` gives
+    a reason; MakeOneTimeout when that archive is missing, empty or still changing; and NoArchive
+    when the guest returned to DOS with no ``.ALL`` written.
     """
     # The archive is read inside the run, because teardown removes the mount.
     start = launch or _launch
