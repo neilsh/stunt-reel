@@ -54,3 +54,40 @@ pub fn digest() -> String {
         format!("{h:016x} len {}", text.len())
     })
 }
+
+thread_local! { static ENCODED: RefCell<Vec<u8>> = const { RefCell::new(Vec::new()) }; }
+thread_local! { static FITTED: RefCell<Option<stunt_scene::island_features::OpenModels>> = const { RefCell::new(None) }; }
+
+/// Fits the models and keeps them for [`encode`] (#2369); returns the props' count.
+#[unsafe(no_mangle)]
+pub extern "C" fn fit() -> i32 {
+    SRC.with(|c| {
+        let b = c.borrow();
+        let s = b.as_ref().unwrap();
+        let a = OpenAssets { source: s, open: "data/open/".into(), packs: "assets/packs/".into() };
+        let m = load_open_models(&a).unwrap();
+        let n = m.props.len() as i32;
+        FITTED.with(|f| *f.borrow_mut() = Some(m));
+        n
+    })
+}
+
+/// Encodes what [`fit`] kept as the worker would hand it over (ADR 0068); returns the byte count.
+#[unsafe(no_mangle)]
+pub extern "C" fn encode() -> i32 {
+    FITTED.with(|f| {
+        let bytes = stunt_scene::handoff::encode_open_models(f.borrow().as_ref().unwrap()).unwrap();
+        let n = bytes.len() as i32;
+        ENCODED.with(|k| *k.borrow_mut() = bytes);
+        n
+    })
+}
+
+/// Decodes what [`encode`] kept, as the page would; returns the props' count.
+#[unsafe(no_mangle)]
+pub extern "C" fn decode() -> i32 {
+    ENCODED.with(|k| {
+        let m = stunt_scene::handoff::decode_open_models(&k.borrow()).unwrap();
+        m.props.len() as i32
+    })
+}

@@ -266,13 +266,52 @@ pub enum EnginePart {
 
 /// What an engine hangs on: `"nose"`, `"fuselage"`, or a wing by its index in
 /// [`PlaneSpec::wings`].
+///
+/// Text formats such as `planes.toml` write it untagged; binary ones, which cannot read an
+/// untagged enum, write it tagged.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[cfg_attr(feature = "serde", derive(Serialize, Deserialize), serde(untagged))]
+#[cfg_attr(feature = "serde", derive(Serialize, Deserialize))]
 pub enum EngineOn {
     /// A wing, by index.
     Wing(u8),
     /// The nose or the fuselage.
     Part(EnginePart),
+}
+
+/// [`EngineOn`] as `planes.toml` writes it: a wing index or a part name.
+#[cfg(feature = "serde")]
+#[derive(Serialize, Deserialize)]
+#[serde(untagged, remote = "EngineOn")]
+enum EngineOnText {
+    Wing(u8),
+    Part(EnginePart),
+}
+
+/// Picks [`EngineOn`]'s form by whether the format is human-readable.
+#[cfg(feature = "serde")]
+mod engine_on_serde {
+    use super::{EngineOn, EngineOnText};
+    use serde::{Deserialize as _, Deserializer, Serialize as _, Serializer};
+
+    #[expect(
+        clippy::trivially_copy_pass_by_ref,
+        reason = "serde's serialize_with signature"
+    )]
+    pub(super) fn serialize<S: Serializer>(on: &EngineOn, s: S) -> Result<S::Ok, S::Error> {
+        if s.is_human_readable() {
+            EngineOnText::serialize(on, s)
+        } else {
+            on.serialize(s)
+        }
+    }
+
+    pub(super) fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<EngineOn, D::Error> {
+        if d.is_human_readable() {
+            EngineOnText::deserialize(d)
+        } else {
+            EngineOn::deserialize(d)
+        }
+    }
 }
 
 /// One engine.
@@ -286,6 +325,7 @@ pub struct Engine {
     /// What it is.
     pub kind: EngineKind,
     /// What it hangs on.
+    #[cfg_attr(feature = "serde", serde(with = "engine_on_serde"))]
     pub on: EngineOn,
     /// Where its axis and front sit on [`Engine::on`]. On the nose: `x` from the centreline
     /// (share of `x`), `y` in fuselage half-heights from the centreline, `z` from the nose
@@ -354,16 +394,10 @@ pub struct PlaneSpec {
     #[cfg_attr(feature = "serde", serde(default))]
     pub gear: Gear,
     /// Painted markings, drawn in the decal pass (`[I5]`) over the parts.
-    #[cfg_attr(
-        feature = "serde",
-        serde(default, skip_serializing_if = "Markings::is_empty")
-    )]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub markings: Markings,
     /// A second plane carried above the fuselage on struts (Shuttle on 747, #1926).
-    #[cfg_attr(
-        feature = "serde",
-        serde(default, skip_serializing_if = "Option::is_none")
-    )]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub rider: Option<Box<Rider>>,
 }
 
@@ -492,10 +526,7 @@ pub struct Markings {
     #[cfg_attr(feature = "serde", serde(default))]
     pub code: Option<Code>,
     /// The code's paint.
-    #[cfg_attr(
-        feature = "serde",
-        serde(default, skip_serializing_if = "is_default_ramp")
-    )]
+    #[cfg_attr(feature = "serde", serde(default))]
     pub code_paint: Ramp,
     /// Thin dark rings round the fuselage, spaced by the plane's family; none when unset.
     #[cfg_attr(feature = "serde", serde(default))]
@@ -503,15 +534,6 @@ pub struct Markings {
     /// A panel on top of the nose from the canopy forward.
     #[cfg_attr(feature = "serde", serde(default))]
     pub anti_glare: Option<Ramp>,
-}
-
-#[cfg(feature = "serde")]
-#[expect(
-    clippy::trivially_copy_pass_by_ref,
-    reason = "serde's skip_serializing_if signature"
-)]
-fn is_default_ramp(r: &Ramp) -> bool {
-    *r == Ramp::default()
 }
 
 /// Where a plane's panel lines ring its fuselage.

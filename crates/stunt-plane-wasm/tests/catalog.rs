@@ -62,3 +62,20 @@ fn every_committed_code_carries_the_fictional_prefix() {
         }
     }
 }
+
+#[test]
+fn the_writer_leaves_out_empty_markings_the_default_code_paint_and_no_rider() {
+    let bare = parse_row("gear = \"none\"\n").unwrap();
+    let text = plane_row_toml(0x7F00, "test", &bare).unwrap();
+    assert!(
+        !text.contains("markings") && !text.contains("rider"),
+        "{text}"
+    );
+    let coded = parse_row("gear = \"none\"\n[markings]\ncode = \"QX-07\"\n").unwrap();
+    let text = plane_row_toml(0x7F00, "test", &coded).unwrap();
+    assert!(
+        text.contains("code = ") && !text.contains("code_paint"),
+        "{text}"
+    );
+    assert_eq!(parse_row(&text).unwrap(), coded, "{text}");
+}

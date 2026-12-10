@@ -19,7 +19,7 @@ use stunt_core::world::{
 const TUNNEL_COLOUR: u8 = 13;
 
 /// The open-model island and the actor boxes that fill in for missing shapes.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct OpenModels {
     /// `features.toml`: the island's coast, grids, runways, rails and boxes.
     pub features: IslandFeatures,
@@ -37,7 +37,7 @@ pub struct OpenModels {
 }
 
 /// One `shapes.csv` row: a stock shape's decoded box in its own axes, without the lift.
-#[derive(Clone, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq, serde::Serialize, Deserialize)]
 pub struct ShapeRow {
     /// The shape id.
     pub id: u16,

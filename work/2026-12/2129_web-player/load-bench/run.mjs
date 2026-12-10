@@ -14,3 +14,8 @@ let t = performance.now();
 if (e.ingest(ptr, zip.length) !== 0) throw new Error('ingest');
 console.log('ingest ms', (performance.now() - t).toFixed(0));
 for (let i = 0; i < 3; i++) { t = performance.now(); const r = e.load(); console.log('load', r, 'ms', (performance.now() - t).toFixed(0)); }
+if (e.encode) {
+  t = performance.now(); e.fit(); console.log('fit ms', (performance.now() - t).toFixed(0));
+  for (let i = 0; i < 3; i++) { t = performance.now(); const n = e.encode(); console.log('encode bytes', n, 'ms', (performance.now() - t).toFixed(0)); }
+  for (let i = 0; i < 3; i++) { t = performance.now(); const r = e.decode(); console.log('decode', r, 'ms', (performance.now() - t).toFixed(0)); }
+}

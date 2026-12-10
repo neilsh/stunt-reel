@@ -22,4 +22,6 @@ toml.workspace = true
 gltf = { version = "1.4.1", default-features = false, features = ["utils", "names", "KHR_materials_unlit"] }
 # miniz_oxide (flate2's pure-Rust backend) inflates the deflate entries; zip enables no backend itself.
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
+# The worker hands fitted open models to the page in it (ADR 0068); `use-std` for `Vec` output.
+postcard = { version = "1.1", default-features = false, features = ["use-std"] }
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }

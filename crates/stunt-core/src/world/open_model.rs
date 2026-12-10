@@ -55,6 +55,7 @@ const ICOSAHEDRON_FACES: [[usize; 3]; 20] = [
 
 /// Everything the open-model island holds.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct IslandFeatures {
     /// The island's land disc.
     pub coast: Coast,
@@ -83,6 +84,7 @@ pub struct IslandFeatures {
 /// open on `+x` and `-x`, `bend` on `-x` and `+z`, `junction` on `+x`, `-x` and `+z`, and
 /// `crossroad` on all four.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct RoadKit {
     /// A straight run.
     pub straight: OpenModelMesh,
@@ -96,6 +98,7 @@ pub struct RoadKit {
 
 /// The buildings that fill one city grid's blocks.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct District {
     /// Models picked from by each lot's hash.
     pub models: Vec<OpenModelMesh>,
@@ -113,6 +116,7 @@ pub struct District {
     reason = "an open-model description is cloned, not copied"
 )]
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Coast {
     /// Centre in `[x, z]`.
     pub centre: [f32; 2],
@@ -130,6 +134,7 @@ pub struct Coast {
     reason = "an open-model description is cloned, not copied"
 )]
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct CityGrid {
     /// Minimum `[x, z]` corner before rotation.
     pub corner: [f32; 2],
@@ -151,6 +156,7 @@ pub struct CityGrid {
     reason = "an open-model description is cloned, not copied"
 )]
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Runway {
     /// The two end points of its centre line, in `[x, z]`.
     pub ends: [[f32; 2]; 2],
@@ -160,6 +166,7 @@ pub struct Runway {
 
 /// A rail polyline.
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Rail {
     /// The polyline's points in `[x, z]`.
     pub points: Vec<[f32; 2]>,
@@ -175,6 +182,7 @@ pub struct Rail {
     reason = "an open-model description is cloned, not copied"
 )]
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct OpenModelBox {
     /// Minimum corner.
     pub min: [f32; 3],
@@ -191,6 +199,7 @@ pub struct OpenModelBox {
 
 /// Axis along which an open [`OpenModelBox`] leaves out its two end faces.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum Axis {
     /// The `x` axis.
     X,
@@ -875,6 +884,7 @@ pub fn build_open_model_world(f: &IslandFeatures, clear: &[[f32; 3]]) -> World {
 
 /// What an open-model prop stands for.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub enum PropClass {
     /// An aircraft.
     Plane,
@@ -918,6 +928,7 @@ pub const fn class_colour(c: PropClass) -> u8 {
     reason = "the four flags describe independent open model properties"
 )]
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PropOpenModel {
     /// Resource ID the shape replaces.
     pub id: u16,
@@ -952,6 +963,7 @@ pub struct PropOpenModel {
 /// Models scattered over the sloped faces of a prop's mesh, kept off its top and off the
 /// triangles it names in [`Self::avoid`].
 #[derive(Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct Scatter {
     /// The models to pick from; a model listed twice is picked twice as often.
     pub models: Vec<OpenModelMesh>,
@@ -969,6 +981,7 @@ pub struct Scatter {
 /// A triangle mesh a prop draws as, in its own model space (`y` up), with one palette index per
 /// triangle (`[I3]`); [`open_model_shape`] turns and stretches it into the prop's box.
 #[derive(Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct OpenModelMesh {
     /// Triangles as three corners and a palette index.
     pub triangles: Vec<([[f32; 3]; 3], u8)>,
@@ -990,6 +1003,7 @@ pub struct OpenModelMesh {
 /// A [`OpenModelMesh`] triangle drawn as a Gouraud polygon too, its corners lit by their own
 /// normals on a palette ramp (`[I3]`).
 #[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SmoothTriangle {
     /// The triangle, as an index into [`OpenModelMesh::triangles`].
     pub triangle: usize,
@@ -1002,6 +1016,7 @@ pub struct SmoothTriangle {
 /// A run of a [`OpenModelMesh`]'s triangles that turns about a pivot by an angle-bank word, as a
 /// game shape's `ROT*` turns a part ([`JointTurn`]).
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct MeshPart {
     /// The part's triangles, as a range of [`OpenModelMesh::triangles`].
     pub triangles: core::ops::Range<usize>,

@@ -2,7 +2,8 @@
 
 ## Status
 
-proposed 2026-12-10 for [#2369](https://github.com/neilsh/stunt-reel/issues/2369), a step of the web player's phase 1 ([#2135](https://github.com/neilsh/stunt-reel/issues/2135)).
+accepted 2026-12-10 (proposed the same day) for [#2369](https://github.com/neilsh/stunt-reel/issues/2369), a step of the web player's phase 1 ([#2135](https://github.com/neilsh/stunt-reel/issues/2135)).
+The owner chose the worker over a bake, a fit on the page's thread and shrinking the geometry first, in the project thread.
 It replaces the bake that the [web player plan](../../work/2026-12/2129_web-player/plan.md) (D3's fallback) and #2369 call for, and amends the plan's 1 s budget for loading open models: the budget holds for the page's own thread, not for the fit.
 
 ## Context
@@ -22,7 +23,7 @@ The fit multiplies its inputs four to five times over, so the bytes are in the f
 * **The worker hands the models over as `postcard` bytes.**
   `OpenModels` and the `stunt-core` types it holds derive `serde` behind `stunt-core`'s `serde` feature; the worker encodes them with `postcard`, posts the buffer as a transferable (no copy), and the page decodes it in about 0.1 s.
   Both ends are the same wasm build, so the bytes are never stored and carry no version.
-  Text formats keep their forms: `EngineOn` stays untagged in `planes.toml`, and `PlaneSpec`'s optional fields stay omitted there, while a binary format writes them in full.
+  `EngineOn` stays untagged in `planes.toml` and JSON, and is tagged in a binary format; `PlaneSpec` now writes every field, so the `planes.toml` writer leaves out empty markings and the default code paint itself, while JSON carries them in full.
 * **The same encoding is tested against the fit.**
   A test fits the committed open models, encodes and decodes them, and checks the result equals the fit; it replaces #2369's "baked equals fitted".
 * **The smoke cels travel with the models.**
@@ -47,5 +48,5 @@ The fit multiplies its inputs four to five times over, so the bytes are in the f
 * The page's thread never runs the fit; its longest stall is the decode, about 0.1 s under Node (handing a transferable over was not measured), and the first frame stays at phase 0's 0.18-0.24 s ([journal](../../work/2026-12/2129_web-player/journal.md)).
 * A film without an `.ALL` still waits for the fit if it is dropped before the worker is done: about 2 s after the page loads under Node, more with the zip's fetch; no browser was measured.
 * The page holds the models while the worker holds its own copy until it is closed, so the worker closes once it has posted them.
-* `postcard` joins `stunt-scene`'s dependencies (its size in the wasm module is recorded in the pull request that adds it).
+* `postcard` joins `stunt-scene`'s dependencies (its size in the wasm module is in the [journal](../../work/2026-12/2129_web-player/journal.md#phase-1-the-workers-handoff-measured-2369)).
 * #2369's bake command and baked file are dropped; its remaining checks are the equality test, `check-wasm`, and the page's stall measured in a browser.
