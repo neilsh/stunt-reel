@@ -19,7 +19,8 @@ It renders every tick of the ten `VAULT` films in-process at the reference page 
 ## Read it
 
 `shapes.md` lists the films, the ranking (each shape's body pixel-ticks, share and running share, the films and roles that show it, and its colour families), then one row per stock shape.
-`shapes.json` holds the same rows with every film's figures: whether the film places the shape, as an actor or as scenery, the ticks it is visible, its screen bounding box, its peak and total pixels, and its shadow pixels.
+`shapes.json` holds the same rows with every film's figures: whether the film places the shape, as an actor or as scenery, the ticks it is visible, its screen bounding box, its peak and total pixels, the tick, pixels and box of the page to show it at (most pixels among the pages where its box is clear of the viewport's edges, else most pixels), and its shadow pixels.
+Its films carry the path they were read from, so `mise run open-compare` can render a shape's peak frame; a catalog written before schema 2 lacks both and must be rewritten.
 Both carry the catalog's caveats; the [note's method section](../../research/formats/stock-shapes.md#2-method) explains them.
 
 To look one shape up:

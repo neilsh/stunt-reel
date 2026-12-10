@@ -192,15 +192,19 @@ fn film_pass(args: &Args, film: &Path) -> Result<FilmResult, String> {
     .map_err(|e| format!("{}: open the renderer: {e}", film.display()))?;
 
     // Two frames are in flight: each page lands one submission after its frame, so the
-    // frame's actor shapes wait in `pending` until it does.
-    let mut tally = FilmTally::default();
-    let mut pending: VecDeque<Vec<u16>> = VecDeque::new();
-    let mut fold = |pending: &mut VecDeque<Vec<u16>>| -> Result<(), String> {
+    // frame's tick and actor shapes wait in `pending` until it does.
+    let mut tally = FilmTally {
+        viewport_rows: PAGE.viewport_rows,
+        ..FilmTally::default()
+    };
+    let mut pending: VecDeque<(u32, Vec<u16>)> = VecDeque::new();
+    let mut fold = |pending: &mut VecDeque<(u32, Vec<u16>)>| -> Result<(), String> {
         while let Some(page) = slot.take() {
-            let actors = pending
+            let (tick, actors) = pending
                 .pop_front()
                 .ok_or("the renderer handed back a page for no submitted frame")?;
             tally.add_page(
+                tick,
                 page.width(),
                 page.layers(),
                 page.shapes(),
@@ -219,7 +223,7 @@ fn film_pass(args: &Args, film: &Path) -> Result<FilmResult, String> {
         renderer
             .submit(&frame, None)
             .map_err(|e| format!("{} tick {tick}: {e}", film.display()))?;
-        pending.push_back(frame.actors.iter().map(|a| a.shape_id).collect());
+        pending.push_back((tick, frame.actors.iter().map(|a| a.shape_id).collect()));
         fold(&mut pending)?;
     }
     renderer
@@ -244,6 +248,7 @@ fn film_pass(args: &Args, film: &Path) -> Result<FilmResult, String> {
     Ok(FilmResult {
         entry: FilmEntry {
             name,
+            path: film.display().to_string(),
             sha256: sha256(&bytes),
             ticks,
             pages: tally.pages,

@@ -25,6 +25,18 @@ Such a run refuses `--workers`, which splits the store, and `--bank-span-ticks` 
 
 A still shows what the same tick of a full render shows: the modern look reads nothing from an earlier frame, so clouds drift, smoke streams and explosions age as pure functions of the film tick ([I4]) (`scene/smoke.rs` and `scene/blast/mod.rs` in `stunt-core`, the cloud noise in `mode13h.wgsl`).
 
+## Open-model comparison for a PR
+
+`mise run open-compare -- --group <group>[,<group>]` (or `--ids 0x..,0x..`) draws, for up to `--per-group` (6) shapes of each of those `data/open/props/` group files, the film frame the shape catalog shows it best at: our render with the game's shapes beside the same tick with `--force-open-models`, the shape boxed in magenta on both ([`open_compare.py`](../../python/scripts/open_compare.py)).
+Both panels use `--look modern --scenery-detail 1 --no-grade --no-vignette`, so the look settings match and the models are what changes.
+The frame is each film's `peak_tick` in the catalog: the rendered page with most of the shape's pixels among those where its box is clear of the viewport's edges, else among all, whose label then says `(cut off)`; across films, a whole view wins, then the bigger one.
+It needs a schema-2 catalog from `mise run shape-catalog` ([Catalog the stock shapes](catalog-the-stock-shapes.md)), `--films all` for community films to feed the picks, and the kit from `mise run public-assets -- fetch`.
+A film with no `.ALL` beside it plays the game side on `<corpus>/stuntisl`'s stock shapes, so a VAULT film plays the game's own shapes on the game side.
+
+Each group gets `build/scratch/open-compare/<group>.png`, up to `--per-group` (6) shapes, most screen coverage first, and `<group>-views.png`, the group's `mise run prop-sheet` views; the paths print one per line, ready to attach in the PR's project thread.
+Shapes no catalogued film shows are listed on stderr, and a film whose render fails drops its rows, with a stderr line per failed side.
+In a cloud session on lavapipe (2026-12-10), `actors-pylon`, `vehicles-road` and `buildings` (18 frames from 7 VAULT films, plus 233 prop-sheet cells) took 89 s with a warm release build, and the ten-film VAULT catalog at `--frame-step 4` took 61 s; one run each.
+
 ## Fixed open-model stills for a PR
 
 `mise run open-model-stills` renders five fixed ticks (LOCATION 2000, CTRY 1000, INTRO 1009, INTRUD2 9700, TRAINTNL 584), each as one sheet with the film played on its own `.ALL` beside the same tick with `--force-open-models`.
