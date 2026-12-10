@@ -963,6 +963,11 @@ solid = true
 generator = "hedge"
 
 [[prop]]
+id = 0x3F42
+pass_through = true
+generator = "swing:set"
+
+[[prop]]
 id = 0x3F4B
 solid = true
 generator = "bin:trash"
@@ -1091,6 +1096,11 @@ generator = "landmark:observatory"
 id = 0x404E
 solid = true
 generator = "landmark:tower:dome"
+
+[[prop]]
+id = 0x404F
+solid = true
+generator = "seesaw"
 
 [[prop]]
 id = 0x4050
