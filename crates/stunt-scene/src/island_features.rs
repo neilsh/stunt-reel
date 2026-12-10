@@ -569,7 +569,7 @@ struct PropsFile {
 )]
 struct PropRow {
     id: u16,
-    /// Both or neither; neither takes the `shapes.csv` box ([`default_box`]).
+    /// Both or neither; neither takes the `shapes.csv` box (`default_box`).
     #[serde(default)]
     min: Option<[f32; 3]>,
     #[serde(default)]
@@ -620,7 +620,7 @@ fn plane_kind(word: &str) -> Result<PlaneKind, String> {
     })
 }
 
-/// Parses the actor boxes, a row without `min`/`max` taking its `shapes` box ([`default_box`]),
+/// Parses the actor boxes, a row without `min`/`max` taking its `shapes` box (`default_box`),
 /// rejecting an unknown class, plane kind or generator, a `min` exceeding its `max`, only one of
 /// `min` and `max`, and a boxless row that is a plane or has no `shapes` box.
 pub fn parse_props(text: &str, shapes: &[ShapeRow]) -> Result<Vec<PropOpenModel>, String> {

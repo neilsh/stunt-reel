@@ -1,11 +1,13 @@
 //! The open-model assets as an [`AssetSource`]: [`DirSource`] reads them from disk, and
-//! [`OpenAssets`] names where the tables and the packs sit in a source, so the loaders take
+//! [`stunt_scene::OpenAssets`] names where the tables and the packs sit in a source, so the loaders take
 //! keys rather than paths (issue #2135).
 
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
-use stunt_scene::{AssetError, AssetSource, OpenAssets};
+#[cfg(test)]
+use stunt_scene::OpenAssets;
+use stunt_scene::{AssetError, AssetSource};
 
 /// The files under `root`, keyed by their '/'-separated path below it.
 pub(crate) struct DirSource {

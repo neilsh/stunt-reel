@@ -3,7 +3,7 @@
 //! Everything here reads its inputs through an [`AssetSource`], never the file system, the
 //! environment or a wall clock, so the crate builds and runs on `wasm32-unknown-unknown`.
 //! Fetched bytes go in a [`MemSource`], or a zip through [`MemSource::from_zip`]; the open-model
-//! loader lives here, and scene assembly follows.
+//! loader and the scene assembly live here.
 //!
 //! Not to be confused with `stunt_core::scene`, the film scene this crate's callers build.
 
@@ -15,7 +15,15 @@
         reason = "tests read the repository's committed assets from disk"
     )
 )]
+#![allow(
+    clippy::missing_errors_doc,
+    clippy::must_use_candidate,
+    clippy::too_long_first_doc_paragraph,
+    reason = "the loader and assembly moved here unchanged from stunt-cli's crate-private modules, \
+              where these public-API lints did not apply (#2226); documenting each item is a follow-up"
+)]
 
+pub mod assemble;
 pub mod assets;
 pub mod clock;
 pub mod glb_import;
