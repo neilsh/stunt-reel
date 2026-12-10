@@ -35,6 +35,7 @@
 )]
 
 use std::f32::consts::{PI, TAU};
+use std::ops::Range;
 
 use super::{OpenModelMesh, Paint, tri};
 
@@ -609,6 +610,7 @@ fn dome_crown(tris: &mut Tris, r: &Recipe) {
     let half_w = r.height * 0.5;
     let blob = half_w * r.canopy_radius;
     let rings: [(f32, usize); 5] = [(-0.7, 3), (-0.3, 6), (0.15, 7), (0.55, 4), (0.88, 1)];
+    let mut clumps = Vec::new();
     let mut index = 0.0f32;
     for (k, &(y, count)) in rings.iter().enumerate() {
         let across = (1.0 - y * y).sqrt();
@@ -628,16 +630,44 @@ fn dome_crown(tris: &mut Tris, r: &Recipe) {
                 angle.sin() * reach,
             ];
             let size = blob * (0.6 + 0.4 * across) * (0.85 + hash01(r.seed, index, 3.0) * 0.3);
-            clump(
+            clumps.push(clump(
                 tris,
                 r,
                 index,
                 centre,
                 [size, size * r.canopy_height_scale],
                 &shades,
-            );
+            ));
         }
     }
+    drop_hidden(tris, &clumps, r.irregularity);
+}
+
+/// Where one clump lies: its triangles in the tri list, its centre and `[width, height]`
+/// radii.
+struct Clump {
+    tris: Range<usize>,
+    centre: V,
+    radii: [f32; 2],
+}
+
+/// Drops each triangle whose centroid lies inside a clump other than its own, the clump shrunk
+/// by `1 - irregularity` so its jittered surface stays outside: such a face is hidden in the
+/// crown from every side.
+fn drop_hidden(tris: &mut Tris, clumps: &[Clump], irregularity: f32) {
+    let shrink = 1.0 - irregularity;
+    let mut index = 0;
+    tris.retain(|(corners, _)| {
+        let at = index;
+        index += 1;
+        let centroid = mul(add(add(corners[0], corners[1]), corners[2]), 1.0 / 3.0);
+        !clumps.iter().any(|clump| {
+            let [w, h] = clump.radii.map(|radius| radius * shrink);
+            let d = sub(centroid, clump.centre);
+            !clump.tris.contains(&at)
+                && (d[0] / w).powi(2) + (d[1] / h).powi(2) + (d[2] / w).powi(2) < 1.0
+        })
+    });
 }
 
 /// The game's crowns mix light and dark clumps: three levels of the `leaf` ramp.
@@ -656,7 +686,7 @@ fn leaf_shades(leaf: Paint) -> [Paint; 3] {
 }
 
 /// Clump `index` of `r`: a jittered rounded icosahedron at `centre`, `[width, height]` in
-/// radius, in one of `shades`.
+/// radius, in one of `shades`; returns where it lies.
 fn clump(
     tris: &mut Tris,
     r: &Recipe,
@@ -664,7 +694,7 @@ fn clump(
     centre: V,
     [w, h]: [f32; 2],
     shades: &[Paint; 3],
-) {
+) -> Clump {
     let (corners, faces) = rounded_icosahedron();
     let cluster_seed = r.seed + index * 101.0;
     let placed: Vec<V> = corners
@@ -681,8 +711,14 @@ fn clump(
         reason = "0..3"
     )]
     let shade = shades[(hash01(r.seed, index, 13.0) * 3.0) as usize % 3];
+    let start = tris.len();
     for &[a, b, c] in &faces {
         tris.push(([placed[a], placed[b], placed[c]], shade));
+    }
+    Clump {
+        tris: start..tris.len(),
+        centre,
+        radii: [w, h],
     }
 }
 
@@ -941,7 +977,43 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
 
 #[cfg(test)]
 mod tests {
-    use super::mesh;
+    use super::{Clump, Paint, Tris, drop_hidden, mesh};
+
+    /// A face inside a clump not its own goes, trunk faces too; one inside only its own clump,
+    /// or only within another's jitter margin, stays.
+    #[test]
+    fn a_face_inside_another_clump_is_dropped() {
+        let paint = Paint {
+            base: 0,
+            dim: 0,
+            bright: 0,
+        };
+        let face = |at: [f32; 3]| ([at, at, at], paint);
+        let mut tris: Tris = vec![
+            // A trunk face inside clump 0.
+            face([0.0, 0.0, 0.0]),
+            // Clump 0's: at its own centre, then inside clump 1.
+            face([0.1, 0.0, 0.0]),
+            face([1.5, 0.0, 0.0]),
+            // Clump 1's: inside clump 0 but past its shrunk radius.
+            face([0.95, 0.0, 0.0]),
+        ];
+        let clumps = [
+            Clump {
+                tris: 1..3,
+                centre: [0.0, 0.0, 0.0],
+                radii: [1.0, 1.0],
+            },
+            Clump {
+                tris: 3..4,
+                centre: [1.6, 0.0, 0.0],
+                radii: [1.0, 1.0],
+            },
+        ];
+        drop_hidden(&mut tris, &clumps, 0.1);
+        let kept: Vec<f32> = tris.iter().map(|(c, _)| c[0][0]).collect();
+        assert_eq!(kept, [0.1, 0.95]);
+    }
 
     #[test]
     fn every_round_variant_has_a_mesh_and_a_bad_one_none() {
@@ -949,9 +1021,10 @@ mod tests {
             for leaf in ["light", "mid", "middark", "dark"] {
                 let name = format!("tree:lowpoly:round:{bark}:{leaf}");
                 let tree = mesh(&name).expect("a known variant has a mesh");
+                // 1,776 before the faces hidden inside other clumps were dropped.
                 assert!(
-                    tree.triangles.len() > 1_000,
-                    "{name} has its rounded clumps"
+                    (900..1_100).contains(&tree.triangles.len()),
+                    "{name} has its rounded clumps, less the hidden faces"
                 );
             }
         }

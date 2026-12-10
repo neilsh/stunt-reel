@@ -15,4 +15,5 @@ The first PR does steps 1 to 4: the renderer takes the world mesh instead of cop
 Step 5's count (issue comment 7573195641) found about 98% of the baked prop vertices in gated meshes that `Sharing::share` refused only because they also had ground-plane triangles.
 Neil's cut (issue comment 7575132898): PR A shares the off-ground part of such a mesh, keyed by the triangles each placement lays flat, byte-identical; PR B drops the tree crowns' hidden faces in `lowpoly_tree.rs`.
 PR A is done ([journal](journal.md#2026-12-10-sharing-the-part-of-a-mesh-off-the-ground-plane)): SZ3's modern peak 5,586.9 to 1,734.9 MiB.
-Next is PR B; shared corners, distance detail and instancing (#2263) are deferred.
+PR B drops the round trees' hidden crown faces ([journal](journal.md#2026-12-10-dropping-the-round-trees-hidden-crown-faces)): 1,776 to 966 triangles a tree, SZ3's counted vertices 83.2M to 52.7M.
+Shared corners, distance detail and instancing (#2263) are deferred.

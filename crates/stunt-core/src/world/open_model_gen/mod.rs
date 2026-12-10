@@ -2344,8 +2344,12 @@ mod tests {
         use std::collections::BTreeMap;
 
         // Ground pieces are one-sided quads on the ground, not closed; so is the palm strip's.
+        // A round tree's clumps lose the faces hidden inside their neighbours.
         for &name in GENERATORS.iter().chain(LETTER_NAMES).filter(|name| {
-            !nature::FLAT.contains(name) && !dock::FLAT.contains(name) && **name != "strip:palms"
+            !nature::FLAT.contains(name)
+                && !dock::FLAT.contains(name)
+                && **name != "strip:palms"
+                && !name.starts_with("tree:lowpoly:round")
         }) {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             let mut edges = BTreeMap::new();
