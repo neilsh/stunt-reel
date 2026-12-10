@@ -111,6 +111,7 @@ pub const GENERATORS: &[&str] = &[
     "wires",
     "tower:castle",
     "tower:water",
+    "lighthouse",
     "tower:bridge",
     "billboard",
     "landmark:pyramid",
@@ -753,6 +754,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "wires" => Some(wires()),
         "tower:castle" => Some(tower_castle()),
         "tower:water" => Some(tower_water()),
+        "lighthouse" => Some(lighthouse()),
         "tower:bridge" => Some(tower_bridge()),
         "billboard" => Some(billboard()),
         "rock:grey" => Some(nature::rock()),
@@ -1784,6 +1786,28 @@ fn tower_water() -> OpenModelMesh {
     mesh
 }
 
+/// The lighthouse as a low keeper's house under a shallow roof with a slim grey tower
+/// at one end, a dark gallery and a white lamp cap, in a unit box.
+fn lighthouse() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.045, 1.0], WALL_GREY);
+    gable_roof(&mut mesh, [0.0, 0.045, 0.0], [1.0, 0.07, 1.0], WALL_BRICK);
+    let tower = |low: f32, high: f32, half_low: f32, half_high: f32| {
+        move |x: bool, y: bool, z: bool| {
+            let half = if y { half_high } else { half_low };
+            [
+                0.86 + if x { half } else { -half } * 0.75,
+                if y { high } else { low },
+                0.88 + if z { half } else { -half } * 0.85,
+            ]
+        }
+    };
+    hexahedron(&mut mesh, tower(0.0, 0.86, 0.1, 0.09), WALL_GREY);
+    hexahedron(&mut mesh, tower(0.86, 0.92, 0.1, 0.1), ROOF_DARK);
+    hexahedron(&mut mesh, tower(0.92, 1.0, 0.07, 0.005), WALL_WHITE);
+    mesh
+}
+
 /// The bridge tower as two red legs, three cross beams and a deck plate, in a unit box.
 fn tower_bridge() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
@@ -2143,6 +2167,7 @@ mod tests {
             "wires",
             "tower:castle",
             "tower:water",
+            "lighthouse",
             "tower:bridge",
             "billboard",
         ];
