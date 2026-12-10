@@ -21,6 +21,8 @@ The flag needs a headless render (`--headless`, `-o`, `--out-dir` or `--video`) 
 
 ## 2. Read it
 
+This output is from before #2220, which dropped the **world mesh released** stage (below); the section 3 table is too.
+
 ```text
 [stuntreel] memory scene built: rss 300.7 MiB (peak so far 303.4 MiB)
 [stuntreel] memory renderer opened: rss 686.8 MiB (peak so far 748.6 MiB)
@@ -31,7 +33,7 @@ The flag needs a headless render (`--headless`, `-o`, `--out-dir` or `--video`) 
 
 * **scene built** is the resident set when `run_headless` starts, after `build_identified_scene`, with the world mesh's CPU copy still held.
 * **renderer opened** is after `Renderer::offscreen` has opened the device, uploaded the shapes and sprites, and planned the world for the per-frame stream.
-* **world mesh released** is after `FilmScene::release_world_mesh`, before the first submit.
+* **world mesh released** came after `FilmScene::release_world_mesh`, before the first submit, until #2220; since then `Renderer::offscreen` takes the scene's mesh rather than copying it, so **renderer opened** holds one copy and no such stage prints.
 * **frames rendered** (or **frame drawn**, for a single PNG) is after the last page lands, before the renderer is dropped.
 * **peak** is the process's high-water mark at the end: `VmHWM` from `/proc/self/status` on Linux, the peak working set on Windows (section 3).
 

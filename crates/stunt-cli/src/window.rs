@@ -157,7 +157,7 @@ impl ApplicationHandler for WindowApp {
         };
 
         let options = self.config.render_options();
-        let mut renderer = match Renderer::surface(&self.scene, Arc::clone(&window), options) {
+        let mut renderer = match Renderer::surface(&mut self.scene, Arc::clone(&window), options) {
             Ok(renderer) => renderer,
             Err(error) => {
                 log_open_error(&error);

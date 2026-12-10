@@ -42,7 +42,9 @@ mod terrain;
 mod unbaked;
 
 pub(crate) use assemble::build_world_placed;
-pub use assemble::{FacingProp, GateNode, World, WorldInputs, build_world, build_world_as};
+pub use assemble::{
+    FacingProp, GateNode, World, WorldInputs, WorldMesh, build_world, build_world_as,
+};
 pub use ground_order::GroundOrder;
 pub use mesh::{Bake, GROUND_NODE, PropRun};
 pub use open_hill::OpenHill;

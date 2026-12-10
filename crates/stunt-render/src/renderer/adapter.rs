@@ -187,10 +187,19 @@ pub(super) fn open_device(
 }
 
 /// The limits the renderer's device requests: downlevel defaults raised to *adapter*'s
-/// resolution limits.
+/// resolution limits and buffer size.
 #[must_use]
 pub fn required_limits(adapter: &wgpu::Adapter) -> wgpu::Limits {
-    wgpu::Limits::downlevel_defaults().using_resolution(adapter.limits())
+    limits_for(&adapter.limits())
+}
+
+/// Downlevel defaults raised to *adapter*'s resolution limits and buffer size, so the world
+/// stream can grow to the largest buffer the adapter makes.
+fn limits_for(adapter: &wgpu::Limits) -> wgpu::Limits {
+    wgpu::Limits {
+        max_buffer_size: adapter.max_buffer_size,
+        ..wgpu::Limits::downlevel_defaults().using_resolution(adapter.clone())
+    }
 }
 
 /// The acquisition policy without blocking, for the browser: a high-performance adapter
@@ -241,6 +250,25 @@ pub(super) fn create_instance(backends: wgpu::Backends) -> wgpu::Instance {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn required_limits_take_the_adapters_buffer_size() {
+        let adapter = wgpu::Limits {
+            max_buffer_size: 1 << 32,
+            ..wgpu::Limits::default()
+        };
+        let limits = limits_for(&adapter);
+        assert_eq!(limits.max_buffer_size, 1 << 32);
+        assert_eq!(
+            limits.max_texture_dimension_2d, adapter.max_texture_dimension_2d,
+            "the resolution limits stay the adapter's"
+        );
+        assert_eq!(
+            limits.max_bind_groups,
+            wgpu::Limits::downlevel_defaults().max_bind_groups,
+            "the rest stay downlevel"
+        );
+    }
 
     #[test]
     fn an_adapter_without_clip_distances_cannot_open_the_renderer() {

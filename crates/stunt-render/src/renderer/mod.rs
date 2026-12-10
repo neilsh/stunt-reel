@@ -24,6 +24,7 @@ use std::time::Duration;
 
 use stunt_core::font::PFont;
 use stunt_core::scene::{FilmScene, SceneFrame};
+use stunt_core::world::WorldMesh;
 
 use crate::camera::{CameraController, CameraGpuResources, edge_brush_instances, raster_columns};
 use crate::palette::PaletteLut;
@@ -693,30 +694,45 @@ impl Renderer {
     /// sink exactly one page, and each frame queued by `Renderer::submit` hands one back from
     /// `submit` or `Renderer::finish`.
     ///
+    /// Takes *scene*'s world mesh ([`FilmScene::take_world_mesh`]) once the device opens, so the
+    /// world is not held twice; *scene* goes on sampling frames.
+    ///
     /// # Errors
     /// - [`RenderError::NoGpuAdapter`] if no adapter can be acquired.
     /// - [`RenderError::DeviceRequest`] if the adapter refuses to create a device.
     pub fn offscreen(
-        scene: &FilmScene,
+        scene: &mut FilmScene,
         target: Offscreen,
         sink: Box<dyn PageSink>,
         options: RenderOptions,
     ) -> Result<Self, RenderError> {
-        Ok(Self::offscreen_on(
-            &GpuContext::offscreen(options)?,
-            scene,
-            target,
-            sink,
-            options,
+        let context = GpuContext::offscreen(options)?;
+        let taken = scene.take_world_mesh();
+        Ok(Self::open_offscreen(
+            &context, scene, taken, target, sink, options,
         ))
     }
 
-    /// [`Self::offscreen`] on *context*'s device, reusing its scene pipelines.
+    /// [`Self::offscreen`] on *context*'s device, reusing its scene pipelines, with a copy of
+    /// *scene*'s world mesh: *scene* keeps it for the next renderer.
     ///
     /// *options*' adapter choice (`software_only`) is the context's, not this call's.
     pub fn offscreen_on(
         context: &GpuContext,
         scene: &FilmScene,
+        target: Offscreen,
+        sink: Box<dyn PageSink>,
+        options: RenderOptions,
+    ) -> Self {
+        Self::open_offscreen(context, scene, None, target, sink, options)
+    }
+
+    /// [`Self::offscreen_on`] streaming the world from `taken`, the mesh taken from *scene*,
+    /// or from a copy of *scene*'s when `None`.
+    fn open_offscreen(
+        context: &GpuContext,
+        scene: &FilmScene,
+        taken: Option<WorldMesh>,
         target: Offscreen,
         sink: Box<dyn PageSink>,
         options: RenderOptions,
@@ -737,15 +753,8 @@ impl Renderer {
             options.look,
             options.effects,
         );
-        let mut scene_pass = SceneRenderer::new(
-            &device,
-            &queue,
-            &pipelines,
-            scene,
-            options.effects.smoke,
-            options.effects.explosions,
-            options.effects.sparks,
-        );
+        let mut scene_pass =
+            SceneRenderer::new(&device, &queue, &pipelines, scene, taken, &options.effects);
         let sun_depth = camera_resources.sun.as_ref().map(|sun| {
             crate::pipeline::sun_depth_pipeline(
                 &device,
@@ -796,9 +805,13 @@ impl Renderer {
     /// - [`RenderError::SurfaceCreate`] if `window` cannot back a surface.
     /// - [`RenderError::NoGpuAdapter`] if no adapter compatible with the surface can be acquired.
     /// - [`RenderError::DeviceRequest`] if the adapter refuses to create a device.
-    /// - [`RenderError::SurfaceConfig`] if the surface cannot be configured.
+    /// - [`RenderError::SurfaceConfig`] if the surface cannot be configured; *scene* has given
+    ///   up its world mesh by then.
+    ///
+    /// Takes *scene*'s world mesh ([`FilmScene::take_world_mesh`]) once the device opens, so the
+    /// world is not held twice; *scene* goes on sampling frames.
     pub fn surface<W>(
-        scene: &FilmScene,
+        scene: &mut FilmScene,
         window: Arc<W>,
         options: RenderOptions,
     ) -> Result<Self, RenderError>
@@ -812,17 +825,33 @@ impl Renderer {
             .create_surface(window)
             .map_err(|error| RenderError::SurfaceCreate(error.to_string()))?;
         let (adapter, device, queue) = acquire(&instance, Some(&surface), options)?;
-        Self::on_surface(scene, surface, &adapter, device, queue, options)
+        let taken = scene.take_world_mesh();
+        Self::open_surface(scene, taken, surface, &adapter, device, queue, options)
     }
 
     /// Opens a renderer on a surface whose adapter and device the caller acquired: the browser
     /// path, which acquires them asynchronously ([`acquire_async`]) and keeps the device across
-    /// look switches.
+    /// look switches. It streams a copy of *scene*'s world mesh, which *scene* keeps for the next
+    /// look.
     ///
     /// # Errors
     /// [`RenderError::SurfaceConfig`] if the surface offers no format or alpha mode.
     pub fn on_surface(
         scene: &FilmScene,
+        surface: wgpu::Surface<'static>,
+        adapter: &wgpu::Adapter,
+        device: wgpu::Device,
+        queue: wgpu::Queue,
+        options: RenderOptions,
+    ) -> Result<Self, RenderError> {
+        Self::open_surface(scene, None, surface, adapter, device, queue, options)
+    }
+
+    /// [`Self::on_surface`] streaming the world from `taken`, the mesh taken from *scene*, or
+    /// from a copy of *scene*'s when `None`.
+    fn open_surface(
+        scene: &FilmScene,
+        taken: Option<WorldMesh>,
         surface: wgpu::Surface<'static>,
         adapter: &wgpu::Adapter,
         device: wgpu::Device,
@@ -850,15 +879,8 @@ impl Renderer {
             options.look,
             options.effects,
         ));
-        let mut scene_pass = SceneRenderer::new(
-            &device,
-            &queue,
-            &pipelines,
-            scene,
-            options.effects.smoke,
-            options.effects.explosions,
-            options.effects.sparks,
-        );
+        let mut scene_pass =
+            SceneRenderer::new(&device, &queue, &pipelines, scene, taken, &options.effects);
         let sun_depth = camera_resources.sun.as_ref().map(|sun| {
             crate::pipeline::sun_depth_pipeline(
                 &device,

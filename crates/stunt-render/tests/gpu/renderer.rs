@@ -837,7 +837,7 @@ fn a_four_by_three_page_is_the_whole_view() {
 #[test]
 fn a_renderer_on_cached_pipelines_draws_as_a_renderer_with_its_own_device() {
     common::gpu_test(|| {
-        let scene = scene_with_model(model(
+        let mut scene = scene_with_model(model(
             vec![
                 vertex(-1.0, -1.0, 40, 0),
                 vertex(1.0, -1.0, 40, 0),
@@ -888,7 +888,7 @@ fn a_renderer_on_cached_pipelines_draws_as_a_renderer_with_its_own_device() {
         );
         let sink = common::RecordingSink::default();
         let mut own = stunt_render::Renderer::offscreen(
-            &scene,
+            &mut scene,
             Offscreen::default(),
             Box::new(sink.clone()),
             RenderOptions::default(),
