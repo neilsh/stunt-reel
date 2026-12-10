@@ -166,9 +166,11 @@ pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Place
                     gap = Some((k, [s - half, s + half]));
                 }
             }
-            // Stretches of each segment other markings keep clear of: the insignia and the
-            // panel lines.
-            let mut taken: Vec<(usize, [f32; 2])> = gap.into_iter().collect();
+            // Stretches the code keeps clear of: the insignia only. The code's place must not
+            // move when the panel lines do.
+            let code_taken: Vec<(usize, [f32; 2])> = gap.into_iter().collect();
+            // Stretches the cheatline keeps clear of: the insignia and the panel lines.
+            let mut taken = code_taken.clone();
             for (k, quad) in quads.iter().enumerate() {
                 if let Some(quad) = quad {
                     taken.extend(spans_in(quad, &panels).into_iter().map(|span| (k, span)));
@@ -188,7 +190,7 @@ pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Place
                 push_code(
                     ir,
                     &quads,
-                    &taken,
+                    &code_taken,
                     band,
                     code.as_str(),
                     m.code_paint,

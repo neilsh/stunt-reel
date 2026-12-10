@@ -533,7 +533,7 @@ impl PanelLines {
     #[must_use]
     pub const fn along(self) -> &'static [f32] {
         match self {
-            Self::Jet => &[0.16, 0.32, 0.48, 0.64, 0.84],
+            Self::Jet => &[0.16, 0.32, 0.48, 0.84],
             Self::Prop => &[0.14, 0.44, 0.80, 0.88],
         }
     }
