@@ -37,6 +37,7 @@ const PLAIN: ModernEffects = ModernEffects {
     smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
     sparks: stunt_render::Sparks::ADDED,
+    dust: false,
 };
 
 /// A shape of one `OP_DOT` at its origin, in [`LAMP_INDEX`].

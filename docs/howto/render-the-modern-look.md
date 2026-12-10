@@ -34,4 +34,5 @@ stuntreel --look modern --scenery-detail 1 <film and flags>
 | [`--scenery-detail <N>`](../modern-look.md#scenery-detail) | 32 | draws the scenery at `N` times `PLAYONE`'s level of detail; 1 is `PLAYONE`'s |
 
 Each is refused without `--look modern`.
+Ground impacts and explosions on the ground always raise [dust and debris](../modern-look-particles.md#dust-and-debris) in the modern look.
 To render it larger than 320x240, see [Render at 2× or 4×](render-a-film.md#render-at-2-or-4).

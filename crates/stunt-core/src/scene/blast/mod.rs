@@ -66,6 +66,9 @@ pub struct BlastDraw {
     /// The solids within [`BLAST_SOLID_REACH`] sizes of the anchor, what blows up left out
     /// ([`blast_solids`]).
     pub solids: Vec<BlastSolid>,
+    /// The palette index of the ground drawn under the anchor (`FilmScene`'s
+    /// `ground_colour`); `None` off the map or without a world.
+    pub ground_colour: Option<u8>,
 }
 
 /// The ground round a blast: the plane under the anchor, and the terrain's plane at each cell

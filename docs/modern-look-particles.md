@@ -1,6 +1,6 @@
 # The modern look: particles
 
-How the modern look draws explosions and `SMOKE.BIN`'s smoke columns; [The modern look](modern-look.md) covers its geometry, light, fog and sky, and [Render the modern look](howto/render-the-modern-look.md) its commands and flags.
+How the modern look draws explosions, `SMOKE.BIN`'s smoke columns and the dust of ground impacts; [The modern look](modern-look.md) covers its geometry, light, fog and sky, and [Render the modern look](howto/render-the-modern-look.md) its commands and flags.
 
 ## Explosions
 
@@ -22,7 +22,7 @@ A slot whose shape turns into the explosion starts new.
 Each slot's age at every whole tick is worked out once a scene from the timeline sampled once a tick (`BlastWords`), and a fractional tick takes the line between its whole ticks', so a frame samples nothing more.
 
 **Particles.**
-An explosion is 60 fire spheres bursting from the anchor under drag (a closed form in the age), rising, swelling, cooling white to soot and shrinking with the square root of their fade; 30 smoke spheres born from age 0.25 to 0.6, rising, spreading and shrinking away from 0.7; and 24 spark streaks on ballistic arcs, gone by an age of 0.25 to 0.5 (`particles.rs`).
+An explosion is 60 fire spheres bursting from the anchor under drag (a closed form in the age), rising, swelling, cooling white to soot and shrinking with the square root of their fade; 30 smoke spheres born from age 0.25 to 0.6, rising, spreading and shrinking away from 0.7; and 24 spark streaks on ballistic arcs, gone by an age of 0.25 to 0.5 (`particles/mod.rs`).
 Fire emits along a heat ramp, limb-darkened and mottled by seeded 3D value noise, its white core past bloom's bright pass; soot and smoke, a palette grey, take the sun and sky fill; all of it fogs, grades and vignettes like the rest (`particle_colour` in `mode13h.wgsl`).
 Each particle's draws hash its slot, its sprite and its index, so a tick draws the same alone or in a span.
 
@@ -49,7 +49,7 @@ The fire lights the scene as [#1715's cel light](modern-look.md#lighting-and-fog
 The particles cast no sun shadow.
 
 **Spark blend.**
-`--sparks` picks how a spark blends with what is behind it, and `--spark-width <SCALE>` (0.1 to 10, default 2.5) multiplies each streak's base width, 0.035 of the explosion's reach (`particles.rs`) ([#1750](https://github.com/neilsh/stunt-reel/issues/1750)):
+`--sparks` picks how a spark blends with what is behind it, and `--spark-width <SCALE>` (0.1 to 10, default 2.5) multiplies each streak's base width, 0.035 of the explosion's reach (`particles/mod.rs`) ([#1750](https://github.com/neilsh/stunt-reel/issues/1750)):
 
 | `--sparks` | Spark |
 |---|---|
@@ -79,7 +79,7 @@ Its puffs run from the lowest centre to the highest, the lowest being the column
 
 **Particles.**
 A column has no age: its cels loop from the clock for as long as the slot stands.
-Its smoke is 40 spheres, each rising over 200 ticks from the foot, lifted to a quarter of the foot puff's side above the ground, along the line through the puffs' centres, from a phase its draws give (`smoke_particles` in `particles.rs`).
+Its smoke is 40 spheres, each rising over 200 ticks from the foot, lifted to a quarter of the foot puff's side above the ground, along the line through the puffs' centres, from a phase its draws give (`smoke_particles` in `particles/mod.rs`).
 A sphere is 0.8 of the puffs' half side where it stands times a drawn 0.55 to 1 across, set off to the side by up to 0.7 of that half side and turning as it rises; it swells in over the first 0.12 of its life and shrinks away over the last 0.15, so none pops in or out as its age wraps.
 Each sphere's draws hash its slot and its index, and its age is the tick over 200 plus its phase, so a tick draws the same alone or in a span.
 Its grey and its light are an explosion's smoke's, and a column lights nothing.
@@ -94,3 +94,30 @@ The discs are drawn after everything opaque and before the sparks, farthest cent
 
 **Seams left.** No film in the local corpus places the column (shape `0x3A80`, or `GAME.RES`'s copy `0x010D`), so the recordings put it into INTRO and CTRY in another slot's place; the discs are sorted by their centres alone, so two that overlap can swap order between frames.
 _Source: [Smoke column styles recorded](../work/2026-12/1749_smoke-particles/journal.md#2026-12-05-smoke-column-styles-recorded)._
+
+## Dust and debris
+
+Where an actor hits the ground, or an explosion goes off on it, the modern look raises a ring of dust and throws small chunks; there is no flag to turn it off ([#2255](https://github.com/neilsh/stunt-reel/issues/2255)).
+
+**Impacts.**
+A film records no crash, so an impact is guessed from motion alone, once a scene, from the timeline sampled each whole tick (`stunt_core::scene::Impacts`, `scene/impact.rs`).
+A slot that is not the view's hits the ground at a tick when the lowest corner of its shape's extent box, under the slot's rotation, is at most 1.5 m above the terrain under its origin, or below it; it fell at 3 m/s or more over the tick before; its fall is at least halved over the tick after; its velocity changes by 4 m/s or more; and it moves under 120 m/s either side, faster being a cut or a reused slot.
+A slot hits again only once it has gone 50 ticks without meeting these tests.
+A shape without geometry never hits: an explosion's slot raises its dust as an explosion.
+An explosion raises dust when its anchor is within its cel's side of the ground, over the explosion's own age.
+
+**Look.**
+A ring is 16 soft discs at full strength, drawn as a smoke column's discs are ([above](#smoke-columns)), born round the spot and rolling outward and a little up, swelling, and fading out over 75 ticks for an impact.
+With it, as many chunks thrown every way on ballistic arcs bounce once, keeping 0.3 of their upward speed and half their outward speed, then rest and shrink away by 150 ticks for an impact (an explosion's discs and chunks run over the explosion's own age); half are the ground's colour darkened, half the smoke grey, drawn with the explosions' spheres.
+An impact's strength is its velocity change over 15 m/s, held to 0.3 to 1; its size follows its shape's radius and its strength, and its count of discs and chunks is the full count times one half plus half its strength, rounded (10 of 16 at the weakest, all at full); an explosion's size follows its cel's side, at full strength.
+Each particle's draws hash its slot, its trigger and its index, so a tick draws the same alone or in a span (`particles/dust.rs`).
+
+**Colour.**
+The discs take the palette colour of what is drawn on the ground at the spot, lightened: a prop lying on the terrain there (a field, sand, a road) first, the last in the world mesh, else of the terrain patches level under it the one the walk paints last that frame (`FilmScene`'s `ground_colour`).
+INTRO's sand is such a prop over a green patch, so the patch alone gave green dust on sand.
+
+**Solids.**
+The ground and the solids are an explosion's, taken round the spot as for an explosion 6 m across, leaving out what the explosion would engulf there, the slot that hit among it (`BlastSite::engulfs`); each disc is pushed until half its radius is clear and each chunk its whole radius, then shrunk to fit.
+
+**Seams left.** Gunfire (`0x0101` in INTRO) and thrown eggs (BOMB) count as impacts and raise small puffs; BHCHASE's helicopter skims a field low enough to raise dust; a road or runway that is not a prop on the terrain takes the terrain's colour.
+_Source: [Prototype options recorded](../work/2026-12/2255_impact-dust/journal.md#2026-12-10-prototype-options-b-ring-c-ring-debris-d-spray)._

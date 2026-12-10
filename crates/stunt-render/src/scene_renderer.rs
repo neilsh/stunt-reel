@@ -723,6 +723,7 @@ impl SceneRenderer {
                 effects.smoke,
                 effects.explosions,
                 effects.sparks,
+                effects.dust,
                 scene.island_palette(),
             )
         });

@@ -227,11 +227,15 @@ fn main() {
     if config.labels {
         scene = attach_label_font(scene, &sources);
     }
-    if config.effects.explosions != Explosions::Cels {
+    // The dust reads the explosions too, so `--explosions cels` still raises it.
+    if config.effects.explosions != Explosions::Cels || config.effects.dust {
         scene = scene.with_blasts();
     }
     if config.effects.smoke != stunt_render::Smoke::Cels {
         scene = scene.with_smoke();
+    }
+    if config.effects.dust {
+        scene = scene.with_impacts();
     }
 
     if config.headless {

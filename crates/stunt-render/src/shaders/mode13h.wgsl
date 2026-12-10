@@ -3193,7 +3193,7 @@ fn fs_modern_sprite_clear(in: SpriteVertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(0.0, 1.0, 0.0, 0.0);
 }
 
-// The modern look's particle explosions (`particles.rs`, `pipeline.rs` `ParticlePipelines`):
+// The modern look's particle explosions (`particles/mod.rs`, `pipeline.rs` `ParticlePipelines`):
 // each explosion is lit 3D spheres of fire and smoke, one instanced icosphere (smooth normals,
 // or each face's own for the faceted styles), drawn opaque in true depth, then additive spark
 // streaks, depth-tested, writing no depth. Each
@@ -3263,7 +3263,7 @@ fn particle_texture(p: vec3<f32>, seed: u32) -> f32 {
     return 0.5 * particle_noise(p, seed) + 0.3 * particle_noise(p * 2.03 + 17.0, seed) + 0.2 * particle_noise(p * 4.1 + 31.0, seed);
 }
 
-// Fire's colour at heat `h`: dark red, orange, yellow, white (`fire_ramp` in `particles.rs`).
+// Fire's colour at heat `h`: dark red, orange, yellow, white (`fire_ramp` in `particles/mod.rs`).
 fn particle_fire(h: f32) -> vec3<f32> {
     let x = clamp(h, 0.0, 1.0);
     if (x < 0.35) {
@@ -3325,7 +3325,7 @@ fn fs_modern_particle_plane(in: ParticleVertexOutput) -> PlaneOutput {
     return out;
 }
 
-// A smoke column's soft disc (`Smoke::Billboards` in `particles.rs`): a quad facing the eye,
+// A smoke column's soft disc (`Smoke::Billboards` in `particles/mod.rs`): a quad facing the eye,
 // `vertex_index` 0 to 3 as a strip, `SMOKE_CARD_SCALE` times the sphere's radius either way, read
 // from the spheres' instance layout. Its fragments are a sphere's front half seen from the eye,
 // lit as a smoke sphere is, its opacity falling to 0 at the rim and broken up by the sphere's

@@ -18,6 +18,7 @@
 mod bank;
 mod blast;
 mod film;
+mod impact;
 mod labels;
 mod projection;
 mod shadow;
@@ -34,6 +35,10 @@ pub use self::blast::{
 pub use self::film::{
     ActorDraw, CelBlend, DrawSource, FilmScene, SceneError, SceneFrame, SceneInputs, SceneReport,
     SpriteDraw, WorldStats,
+};
+pub use self::impact::{
+    IMPACT_CHANGE_MPS, IMPACT_DUST_SIZE, IMPACT_FALL_MPS, IMPACT_JUMP_MPS, IMPACT_LIFE_TICKS,
+    IMPACT_NEAR_METRES, IMPACT_REST_TICKS, Impact, ImpactDraw, Impacts,
 };
 pub use self::labels::{ShapeNames, label_lines};
 pub use self::projection::{GateView, ViewCamera};

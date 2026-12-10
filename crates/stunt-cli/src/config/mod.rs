@@ -697,6 +697,7 @@ impl CliConfig {
                     LookArg::Modern => explosions.map_or(Explosions::TexturedFacets, Into::into),
                     LookArg::Mode13h | LookArg::Diagnostic => Explosions::Cels,
                 },
+                dust: look == LookArg::Modern,
                 sparks: Sparks {
                     blend: sparks.map_or(SparkBlend::Hot, Into::into),
                     under_sprites: !sparks_over_sprites,

@@ -257,6 +257,10 @@ pub struct ModernEffects {
     pub explosions: Explosions,
     /// How the particle explosions' sparks are blended and when they are drawn.
     pub sparks: Sparks,
+    /// Dust and debris where an actor hits the ground or an explosion goes off on it
+    /// (`crate::particles`); the scene must be built [`FilmScene::with_impacts`] for the
+    /// ground impacts. `stuntreel --look modern` turns it on.
+    pub dust: bool,
 }
 
 /// How the modern look draws the particle explosions' sparks; ignored for [`Explosions::Cels`].
