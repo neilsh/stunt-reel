@@ -1089,9 +1089,9 @@ fn hill_peak(paint: Paint) -> OpenModelMesh {
 /// The crater floor's height, as a share of the box (issue #2117).
 const CRATER_FLOOR: f32 = 0.45;
 /// Where [`Crater::Edge`]'s massif starts to rise from the floor, as a share of the tile's `x` (issue #2218).
-const CRATER_MASSIF_FOOT: f32 = 0.05;
+const CRATER_MASSIF_FOOT: f32 = 0.125;
 /// Where [`Crater::Edge`]'s massif reaches full height.
-const CRATER_MASSIF_TOP: f32 = 0.55;
+const CRATER_MASSIF_TOP: f32 = 0.6;
 /// The crater floor: dark shaded earth under the sand rim.
 const CRATER_EARTH: Paint = Paint {
     base: 64,
@@ -1131,7 +1131,7 @@ fn crater(kind: Crater) -> OpenModelMesh {
             let wobble = 1.0 + 0.07 * (3.0 * dz.atan2(dx)).sin();
             profile((dx.abs().max(dz.abs()) * wobble).min(1.0))
         }
-        // The massif: full height over the high-`x` side, falling in a long slope to the floor by `x = 0.05`, so a camera
+        // The massif: full height over the high-`x` side, falling in a long slope to the floor by `x = 0.125`, so a camera
         // beside the game's mountain face faces ours too (issue #2218).
         Crater::Edge => {
             let ramp = ((x - CRATER_MASSIF_FOOT) / (CRATER_MASSIF_TOP - CRATER_MASSIF_FOOT))
@@ -1150,7 +1150,7 @@ fn crater(kind: Crater) -> OpenModelMesh {
     };
     let pool = |x: f32, z: f32| match kind {
         Crater::Ring => (x - 0.5).hypot((z - 0.5) * 1.3) < 0.24,
-        Crater::Edge => x < 0.2 && (z - 0.45).abs() < 0.06 + 0.15 * (0.2 - x),
+        Crater::Edge => x < 0.1 && (z - 0.45).abs() < 0.08 + 0.15 * (0.1 - x),
         Crater::Pool => (x - 0.5).hypot((z - 0.6) * 0.8) < 0.45,
         Crater::Dam => z > 0.24 && (x - 0.5).hypot((z - 0.6) * 0.8) < 0.45,
     };
@@ -1688,6 +1688,22 @@ mod tests {
         for &name in FLAT {
             for (corners, _) in &mesh(name).expect(name).triangles {
                 assert!(corners.iter().all(|c| c[1] == 0.0), "{name} lies on y = 0");
+            }
+        }
+    }
+
+    #[test]
+    fn every_crater_piece_but_the_ring_paints_water_earth_and_sand() {
+        for name in ["crater:edge", "crater:pool", "crater:dam"] {
+            let mesh = mesh(name).expect(name);
+            for paint in [WATER, CRATER_EARTH, HILL_SAND] {
+                assert!(
+                    mesh.triangles.iter().any(|(_, p)| (paint.base + paint.dim
+                        ..=paint.base + paint.bright)
+                        .contains(p)),
+                    "{name} draws paint {}",
+                    paint.base
+                );
             }
         }
     }
