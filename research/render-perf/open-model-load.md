@@ -1,5 +1,5 @@
 ---
-summary: "How long loading the open-model island takes natively and in wasm, where the time goes, which cheap fixes cut it (#2190, #2135), and why the web player bakes rather than fits at run time."
+summary: "How long loading the open-model island takes natively and in wasm, where the time goes, which cheap fixes cut it (#2190, #2135), and what baking the fitted models would cost (#2369)."
 ---
 # Open-Model Load Time
 
@@ -11,7 +11,7 @@ summary: "How long loading the open-model island takes natively and in wasm, whe
 
 On `main` at `2edd16d` the load took about 2.9 s natively and 8.6 s as wasm (14.4 s for the first load, which includes V8's tier-up).
 With the cheap fixes of § 2 it takes about 0.9 s natively and, as wasm under Node, 1.7 s for the first load and about 1.2 s after.
-The web player's plan bakes the fitted models when the browser load stays over 1 s after the cheap fixes, so it bakes; no browser was measured, but the margin is 0.7 s.
+The web player's plan bakes the fitted models when the browser load stays over 1 s after the cheap fixes; no browser was measured, but the margin is 0.7 s, and § 4 shows what such a bake costs.
 _Source: [Phase 1: the open-model load in wasm (#2135)](../../work/2026-12/2129_web-player/journal.md#phase-1-the-open-model-load-in-wasm-2135)._
 
 ## 2. Cheap fixes
@@ -31,12 +31,18 @@ _Source: [Phase 1: the open-model load profiled (#2135)](../../work/2026-12/2129
 After § 2, generator meshes take about 31% of the load's instructions, `load_glb` 27%, the colour snap 13%, cloning cached meshes into each prop 9% and fitting meshes into their boxes 9%; no one of them is a cheap fix.
 _Source: [Phase 1: the open-model load in wasm (#2135)](../../work/2026-12/2129_web-player/journal.md#phase-1-the-open-model-load-in-wasm-2135)._
 
+## 4. What a bake costs
+
+Encoded with `postcard`, the fitted models take 176 MB (25.7 MB gzipped) and decode in about 0.1 s natively and in wasm, against a fit of 1.6-2.4 s as wasm on the same tree (`a20f587`, where the native fit has grown to 1.36 s from § 1's 0.9 s).
+The fit multiplies its inputs: the props hold 2.17 M triangles, 1.70 M of them in distinct meshes, while the pack models and generator meshes they are fitted from hold about 0.43 M.
+So shipping the fitted models trades the fit for a download 11 to 20 times the zip of glTF files and tables the fit reads (about 2.3 MB, or 1.3 MB with the smoke PNGs resized); [ADR 0068](../../docs/adr/0068-the-web-player-fits-open-models-in-a-worker.md) proposes what the web player does instead.
+_Source: [Phase 1: what a bake of the fitted models costs (#2369)](../../work/2026-12/2129_web-player/journal.md#phase-1-what-a-bake-of-the-fitted-models-costs-2369)._
+
 ## Ruled out
 
-- Fitting at run time in the browser, as #2190's 0.4 s suggested: the load has grown since, and the wasm load under Node stays over the plan's 1 s ([journal](../../work/2026-12/2129_web-player/journal.md#phase-1-the-open-model-load-in-wasm-2135)).
+- Fitting at run time on the page's own thread within 1 s, as #2190's 0.4 s suggested: the load has grown since, and the wasm load under Node stays over the plan's 1 s ([journal](../../work/2026-12/2129_web-player/journal.md#phase-1-the-open-model-load-in-wasm-2135)).
 - Comparing the snap's cached palette as bytes: no gain ([journal](../../work/2026-12/2129_web-player/journal.md#phase-1-the-open-model-load-in-wasm-2135)).
 
 ## Open questions
 
-1. The bake's own load time in wasm, once baked models load in the player.
-2. Whether a browser's figure differs from Node's; only Node was measured.
+1. Whether a browser's figure differs from Node's; only Node was measured.

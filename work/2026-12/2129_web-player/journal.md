@@ -123,3 +123,22 @@ Comparing the snap's cached palette as bytes rather than tuple by tuple was trie
 Bake-or-fit, by the plan's rule (bake when the browser load stays over 1 s after the cheap fixes): bake.
 The first wasm load is 1.7 s and the warm ones about 1.2 s.
 They were taken under Node, whose V8 differs in version from a browser's; a margin of 0.7 s over the 1 s budget is wider than that is likely to close, but no browser was measured.
+
+## Phase 1: what a bake of the fitted models costs (#2369)
+
+Tree: `main` at `a20f587` with serde derives on the open-model types and a `postcard` encoding of `OpenModels` (its cels sorted by id), in a 4-core cloud container.
+The fit has grown since `2edd16d`: 1.36 s natively here against about 0.9 s there.
+The bake round-trips: the decoded models equal the fitted ones (`PartialEq`), once `PlaneSpec`'s three `skip_serializing_if` fields were written unconditionally, since `postcard` cannot read a field that was left out.
+
+| Measure | Figure |
+|---|---|
+| Baked size | 176,141,651 bytes (props 173.3 MB, features 2.7 MB, the 16 cels 66 KB) |
+| Compressed | 25.7 MB with `gzip -9`; 10.2 MB with `xz -6`, which a browser cannot decode |
+| Meshes in the props | 2,380 meshes, 2.17 M triangles; 904 distinct meshes holding 1.70 M triangles and 138 MB, so sharing equal meshes saves about a fifth |
+| Inputs before fitting | the 241 cached pack models 23.2 MB (283 k triangles); the generator meshes 10.0 MB distinct (148 k triangles) |
+| Decode, natively | 0.10 s, against 1.36 s for the fit in the same test run (release, from the disk) |
+| Decode, wasm under Node | 107-118 ms; the same module's fit took 2.39, 1.63 and 1.98 s, and fit plus bake 2.49 s |
+
+The fitted geometry is mostly unique: a city mass merges many lot models into one mesh, so the props hold four to five times the triangles of their inputs (five counting every prop, four counting distinct meshes).
+A bake that ships the fitted models therefore trades a 1.6-2.4 s fit for a download of about 26 MB gzipped, against about 1.3 MB for the glTF files and tables the fit reads.
+The wasm figures came from [`load-bench/`](load-bench/) with `bake` and `decode` exports added, which land with the encoding's code; its path to `stunt-scene` was fixed here (it pointed one folder short).
