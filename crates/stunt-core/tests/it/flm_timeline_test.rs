@@ -283,3 +283,20 @@ fn test_slot_camera_follows_a_slot_the_film_is_not_viewing() {
     );
     assert_eq!(timeline.slot_camera(8, 1.0), None, "past the camera slots");
 }
+
+#[test]
+fn test_credits_changes_keep_film_order() {
+    use stunt_core::credits::{CreditLines, CreditsChange};
+    let set = |tick| CreditsChange {
+        tick,
+        lines: Some(CreditLines::new(b"A".to_vec(), Vec::new())),
+    };
+    let clear = CreditsChange {
+        tick: 7,
+        lines: None,
+    };
+    let changes = vec![set(2), clear, set(7)];
+    let timeline = FilmTimeline::new(Vec::new(), Vec::new()).with_credits(changes.clone());
+    assert_eq!(timeline.credits_changes(), changes.as_slice());
+    assert!(timeline.has_credits());
+}

@@ -16,6 +16,7 @@ const speedSelect = $<HTMLSelectElement>("speed");
 const playButton = $<HTMLButtonElement>("play");
 const seek = $<HTMLInputElement>("seek");
 const time = $<HTMLSpanElement>("time");
+const marks = $<HTMLDivElement>("marks");
 const recordButton = $<HTMLButtonElement>("record");
 
 function say(text: string, error = false) {
@@ -84,10 +85,72 @@ function load() {
     return;
   }
   seek.max = String(player.total_ticks());
+  drawMarks();
   listFilmCameras();
   player.set_paused(paused);
   player.set_speed(Number(speedSelect.value));
   say(`${filmSelect.selectedOptions[0].text}: ${(player.total_ticks() / Player.ticks_per_second()).toFixed(1)} s, loaded in ${Math.round(performance.now() - started)} ms.`);
+}
+
+/** The seek bar's event marks, one per event the player lists, by kind code (#2245). */
+const markKinds: [string, string][] = [["cut", "Camera cut"], ["explosion", "Explosion"], ["title", "Title"]];
+
+function drawMarks() {
+  const ticks = player.event_ticks();
+  const kinds = player.event_kinds();
+  const total = Math.max(1, player.total_ticks());
+  marks.replaceChildren(
+    ...[...ticks].map((tick, i) => {
+      const [kind, name] = markKinds[kinds[i]] ?? ["cut", "Event"];
+      const mark = document.createElement("span");
+      mark.className = `mark ${kind}`;
+      mark.style.left = `${(100 * tick) / total}%`;
+      mark.title = `${name}, ${(tick / Player.ticks_per_second()).toFixed(2)} s`;
+      mark.addEventListener("click", () => {
+        player.seek(tick);
+        showTime(true);
+      });
+      return mark;
+    }),
+  );
+}
+
+/** Puts the clock's tick on the seek bar (unless it is held, or `force`) and in the time
+ *  readout, in hundredths while paused so a one-tick step shows. */
+function showTime(force = false) {
+  const t = player.tick();
+  if (force || !seeking) seek.value = String(Math.round(t));
+  time.textContent = `${(t / Player.ticks_per_second()).toFixed(paused ? 2 : 1)} s`;
+}
+
+function setPaused(on: boolean) {
+  paused = on;
+  player.set_paused(paused);
+  playButton.textContent = paused ? "Play" : "Pause";
+}
+
+/** ←/→ pause and step one tick; , and . jump to the previous and next camera cut. */
+function wireSeekKeys() {
+  const ignored = (event: KeyboardEvent) => {
+    const target = event.target;
+    if (target instanceof HTMLSelectElement || target instanceof HTMLTextAreaElement) return true;
+    return target instanceof HTMLInputElement && target.type !== "range";
+  };
+  document.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.metaKey || event.altKey || ignored(event)) return;
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault(); // also stops a focused seek bar's own step
+      if (!paused) setPaused(true);
+      player.step(event.key === "ArrowLeft" ? -1 : 1);
+    } else if (event.key === "," || event.key === ".") {
+      event.preventDefault();
+      const moved = event.key === "," ? player.previous_cut() : player.next_cut();
+      if (!moved) say(event.key === "," ? "No camera cut before this point." : "No camera cut after this point.");
+    } else {
+      return;
+    }
+    showTime(true); // a focused seek bar counts as held until keyup
+  });
 }
 
 function changeLook() {
@@ -280,9 +343,7 @@ function tick(now: number) {
   last = now;
   const text = player.take_credits_image();
   if (text) credits.putImageData(new ImageData(new Uint8ClampedArray(text), 320, 200), 0, 0);
-  const t = player.tick();
-  if (!seeking) seek.value = String(Math.round(t));
-  time.textContent = `${(t / Player.ticks_per_second()).toFixed(1)} s`;
+  showTime();
   const standIn = !player.camera_in_film();
   cameraNote.hidden = !standIn;
   if (standIn) {
@@ -318,11 +379,8 @@ async function main() {
   filmSelect.addEventListener("change", load);
   lookSelect.addEventListener("change", changeLook);
   speedSelect.addEventListener("change", () => player.set_speed(Number(speedSelect.value)));
-  playButton.addEventListener("click", () => {
-    paused = !paused;
-    player.set_paused(paused);
-    playButton.textContent = paused ? "Play" : "Pause";
-  });
+  playButton.addEventListener("click", () => setPaused(!paused));
+  wireSeekKeys();
   for (const held of ["pointerdown", "keydown"]) seek.addEventListener(held, () => (seeking = true));
   for (const done of ["pointerup", "pointercancel", "keyup", "change"]) seek.addEventListener(done, () => (seeking = false));
   seek.addEventListener("input", () => player.seek(Number(seek.value)));

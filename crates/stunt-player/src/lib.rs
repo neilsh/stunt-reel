@@ -4,3 +4,4 @@
 //! builds and is tested natively by the gate.
 
 pub mod camera;
+pub mod events;

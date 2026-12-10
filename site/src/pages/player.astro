@@ -37,7 +37,19 @@ const kitSha256 = field("sha256");
       header a, footer a { color: #9cf; }
       #controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
       #controls label { display: inline-flex; gap: 6px; align-items: center; }
-      #seek { width: min(420px, 60vw); }
+      /* The seek bar with the film's events marked above it (#2245): thin grey ticks for camera
+         cuts, taller orange ones for explosions and blue ones for titles. The strip is inset by
+         half the range's thumb, so a mark sits over the thumb's centre at its tick. */
+      #timeline { display: inline-flex; flex-direction: column; width: min(420px, 60vw); }
+      #seek { width: 100%; margin: 0; }
+      #marks { position: relative; height: 12px; margin: 0 8px; }
+      .mark { position: absolute; bottom: 0; width: 2px; margin-left: -1px; cursor: pointer; }
+      .mark.cut { height: 6px; background: #888; }
+      .mark.explosion { height: 12px; width: 3px; background: #f80; z-index: 1; }
+      .mark.title { height: 12px; width: 3px; background: #4af; z-index: 1; }
+      #legend { margin-top: 4px; color: #999; font-size: 12px; }
+      #legend i { display: inline-block; width: 3px; height: 10px; margin: 0 4px 0 8px; vertical-align: -1px; }
+      #legend i.cut { background: #888; } #legend i.explosion { background: #f80; } #legend i.title { background: #4af; }
       #stage { position: relative; flex: 1; min-height: 240px; display: flex; align-items: center; justify-content: center; background: #000; container-type: size; }
       /* The film's 4:3 page, as large as the stage allows; the credits canvas (the film's
          on-screen text, its 320x200 page stretched to 4:3 as [I6]) lies over the picture. */
@@ -84,11 +96,16 @@ const kitSha256 = field("sha256");
           <option value="2">2x</option>
           <option value="4">4x</option>
         </select></label>
-        <input id="seek" type="range" min="0" max="0" step="1" value="0" disabled aria-label="Position" />
+        <div id="timeline">
+          <div id="marks" aria-hidden="true"></div>
+          <input id="seek" type="range" min="0" max="0" step="1" value="0" disabled aria-label="Position" aria-keyshortcuts="ArrowLeft ArrowRight , ." />
+        </div>
         <span id="time">0.0 s</span>
         <button id="record" type="button" disabled>Record clip</button>
         <button id="fullscreen" type="button" aria-keyshortcuts="f">Fullscreen</button>
       </div>
+      <div id="legend"><i class="cut"></i>camera cut<i class="explosion"></i>explosion<i class="title"></i>title
+        · <kbd>←</kbd>/<kbd>→</kbd> step a tick · <kbd>,</kbd>/<kbd>.</kbd> previous/next camera cut</div>
       <div id="status">Loading…</div>
     </header>
     <div id="stage"><div id="frame"><canvas id="view" width="960" height="720"></canvas><canvas id="credits" width="320" height="200"></canvas><div id="camera-note" hidden></div></div></div>
@@ -97,6 +114,8 @@ const kitSha256 = field("sha256");
       <p>Film (with cuts) plays the film's own cameras as it cuts between them; Camera 1 to 8 stay on one of them throughout, and show the film's own camera while that one is not in the film.
         Orbit circles the stunt plane: drag to turn, wheel or pinch to move in and out.
         Free flies: drag to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, <kbd>Q</kbd> and <kbd>E</kbd> go down and up, <kbd>Shift</kbd> is faster, and the wheel or a two-finger pinch moves forward and back.</p>
+      <p>The marks above the seek bar show the film's camera cuts, explosions (a crash shows as one) and titles; hover for the time, click to jump there.
+        The keys <kbd>←</kbd> and <kbd>→</kbd> pause and step one tick (a fiftieth of a second); <kbd>,</kbd> and <kbd>.</kbd> jump to the previous and next camera cut.</p>
       <p>Press <kbd>f</kbd> or use the Fullscreen button to fill the screen. Drop a film's <code>.FLM</code> and its <code>.ALL</code> on the picture to play your own; it stays in your browser.
         The island comes from the free <em>Stunt Island</em> demo's <code>PLAYONE.EXE</code>, which the page downloads.</p>
       <p><strong>Browsers:</strong> needs WebGPU with the <code>clip-distances</code> feature, which Chrome has offered since version 131; tested in desktop Chrome, and other Chromium browsers such as Edge should work.
