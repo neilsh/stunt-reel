@@ -444,10 +444,6 @@ jobs:
             .cache/cargo/registry
             .cache/cargo/git
             target
-            !target/coverage
-          # `!target/coverage`: the files a run measured must not come back from a cache, or a
-          # part whose cov-rust-part fails before its report would upload the tracefile of the
-          # run that saved the cache.
           # Issue #1967: the three parts share this key, and only part 0/2 saves it (the step
           # after the tests), since it builds the whole workspace and a gpu part does not.
           # Its own key: the entry holds the instrumented build (target/llvm-cov-target), not
@@ -457,6 +453,16 @@ jobs:
           key: ${{ runner.os }}-cargo-cov-v1-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
           restore-keys: |
             ${{ runner.os }}-cargo-cov-v1-
+      - name: Drop the coverage files the Cargo cache carried
+        # Issue #2266: the cache holds all of `target`, so target/coverage comes back with the
+        # tracefile of the part 0/2 run that saved it. actions/cache cannot leave it out: it
+        # globs with implicitDescendants off and hands tar the `target` directory, so a
+        # negated target/coverage line matched nothing. A stale lcov-part-0.info in parts 1/2 and
+        # 2/2 went into their artifacts, and coverage-report's merge-multiple download then
+        # unzipped three lcov-part-0.info files into one path at once, splicing them.
+        run: |
+          ls -l target/coverage 2>/dev/null || true
+          rm -rf target/coverage
       - name: Name this runner's CPU for the Mesa shader cache
         id: cpu
         # As in `quality`: lavapipe's entries are machine code for the CPU that saved them (#1910).
@@ -495,7 +501,6 @@ jobs:
             .cache/cargo/registry
             .cache/cargo/git
             target
-            !target/coverage
           key: ${{ steps.cargo-cache.outputs.cache-primary-key }}
       - name: Save the Mesa shader cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.mesa-cache.outputs.cache-hit != 'true' }}
@@ -517,7 +522,9 @@ jobs:
         with:
           # `/` is not allowed in an artifact name: part 0/2 uploads coverage-part-0.
           name: coverage-part-${{ strategy.job-index }}
-          path: target/coverage/lcov-part-*.info
+          # Only this part's tracefile (job-index k runs part k/2), so no two artifacts hold
+          # the same file for merge-multiple to write over itself (#2266).
+          path: target/coverage/lcov-part-${{ strategy.job-index }}.info
           if-no-files-found: warn
           retention-days: 1
       - name: Keep the Python coverage files
