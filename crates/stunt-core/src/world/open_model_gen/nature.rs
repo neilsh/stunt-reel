@@ -1088,6 +1088,10 @@ fn hill_peak(paint: Paint) -> OpenModelMesh {
 
 /// The crater floor's height, as a share of the box (issue #2117).
 const CRATER_FLOOR: f32 = 0.45;
+/// Where [`Crater::Edge`]'s massif starts to rise from the floor, as a share of the tile's `x` (issue #2218).
+const CRATER_MASSIF_FOOT: f32 = 0.05;
+/// Where [`Crater::Edge`]'s massif reaches full height.
+const CRATER_MASSIF_TOP: f32 = 0.55;
 /// The crater floor: dark shaded earth under the sand rim.
 const CRATER_EARTH: Paint = Paint {
     base: 64,
@@ -1100,7 +1104,7 @@ const CRATER_EARTH: Paint = Paint {
 enum Crater {
     /// A whole crater: a sand rim round a dark floor with a pool in its middle.
     Ring,
-    /// One side of a crater: the rim along the high-`x` side, the floor and a small pool toward `x = 0`.
+    /// One side of a crater: a massif over the high-`x` side, the floor and a small pool toward `x = 0`.
     Edge,
     /// The middle of a crater: a broad pool, low sand rocks at the two low-`z` corners.
     Pool,
@@ -1127,7 +1131,14 @@ fn crater(kind: Crater) -> OpenModelMesh {
             let wobble = 1.0 + 0.07 * (3.0 * dz.atan2(dx)).sin();
             profile((dx.abs().max(dz.abs()) * wobble).min(1.0))
         }
-        Crater::Edge => profile((0.3 + 0.7 * x + 0.04 * (9.0 * z).sin()).clamp(0.0, 1.0)),
+        // The massif: full height over the high-`x` side, falling in a long slope to the floor by `x = 0.05`, so a camera
+        // beside the game's mountain face faces ours too (issue #2218).
+        Crater::Edge => {
+            let ramp = ((x - CRATER_MASSIF_FOOT) / (CRATER_MASSIF_TOP - CRATER_MASSIF_FOOT))
+                .clamp(0.0, 1.0);
+            let ridge = 1.0 + 0.04 * (9.0 * z).sin();
+            (CRATER_FLOOR + (ridge - CRATER_FLOOR) * ramp).min(1.0)
+        }
         Crater::Pool | Crater::Dam => {
             let corner = x.min(1.0 - x).hypot(z) / 0.32;
             if corner < 1.0 {
@@ -1139,7 +1150,7 @@ fn crater(kind: Crater) -> OpenModelMesh {
     };
     let pool = |x: f32, z: f32| match kind {
         Crater::Ring => (x - 0.5).hypot((z - 0.5) * 1.3) < 0.24,
-        Crater::Edge => x < 0.4 && (z - 0.45).abs() < 0.08 + 0.15 * (0.4 - x),
+        Crater::Edge => x < 0.2 && (z - 0.45).abs() < 0.06 + 0.15 * (0.2 - x),
         Crater::Pool => (x - 0.5).hypot((z - 0.6) * 0.8) < 0.45,
         Crater::Dam => z > 0.24 && (x - 0.5).hypot((z - 0.6) * 0.8) < 0.45,
     };

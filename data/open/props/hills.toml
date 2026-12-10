@@ -199,6 +199,7 @@ generator = "rock:grey"
 
 [[prop]]
 id = 0x047E
+solid = true
 generator = "crater:dam"
 
 [[prop]]
@@ -207,6 +208,7 @@ generator = "crater:pool"
 
 [[prop]]
 id = 0x0480
+solid = true
 generator = "crater:edge"
 yaw = 1
 
@@ -217,6 +219,7 @@ yaw = 1
 
 [[prop]]
 id = 0x0482
+solid = true
 generator = "crater:edge"
 yaw = 3
 
@@ -227,6 +230,7 @@ yaw = 3
 
 [[prop]]
 id = 0x0484
+solid = true
 generator = "crater:edge"
 yaw = 3
 
