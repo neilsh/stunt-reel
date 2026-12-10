@@ -7,7 +7,7 @@
   The outputs were compared with `diff -r` and `sha256sum`.
 - **Result**: every render store and still matched byte for byte; only the logs differ ([`memory.txt`](memory.txt)).
   Peaks (main, then the change): CTRY Mode 13h 948.8 and 947.6 MiB, CTRY modern 1,097.9 and 1,088.4 MiB (world 181,055 vertices), INTRO Mode 13h 1,734.1 and 1,385.1 MiB, INTRO modern 1,867.8 and 1,529.7 MiB (10,396,691 vertices), SZ3 modern 8,796.1 and 5,587.9 MiB (83,191,141 vertices).
-  On main the peak is the "renderer opened" reading, before the scene's mesh is freed; with the change "renderer opened" reads about what main's "world mesh released" did (SZ3 5,268.9 against 5,271.3 MiB).
-  SZ2 (120,188,482 vertices), which the plan's run saw killed at 12.3 GB on main, rendered its three stills with a 7,521.2 MiB peak.
+  For INTRO and SZ3, main's peak is the "renderer opened" reading, before the scene's mesh is freed; with the change "renderer opened" reads about what main's "world mesh released" did (SZ3 5,268.9 against 5,271.3 MiB).
+  SZ2 (120,188,482 vertices), which the plan's run saw killed at 12.3 GB at `0aa19f1` (SZ2 was not re-run on main here), rendered its three stills with a 7,521.2 MiB peak.
 - **Verdict**: adopted; it changes no output and removes the second copy of the world during the open, and the window, which never freed the scene's copy, now holds one.
 - **Lives in**: [`lavapipe-render-workers.md` § 3](../../../research/render-perf/lavapipe-render-workers.md#3-memory-per-worker).

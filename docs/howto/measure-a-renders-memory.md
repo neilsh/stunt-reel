@@ -21,6 +21,8 @@ The flag needs a headless render (`--headless`, `-o`, `--out-dir` or `--video`) 
 
 ## 2. Read it
 
+This output is from before #2220, which dropped the **world mesh released** stage (below); the section 3 table is too.
+
 ```text
 [stuntreel] memory scene built: rss 300.7 MiB (peak so far 303.4 MiB)
 [stuntreel] memory renderer opened: rss 686.8 MiB (peak so far 748.6 MiB)
