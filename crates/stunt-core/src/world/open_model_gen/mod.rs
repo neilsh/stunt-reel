@@ -50,6 +50,7 @@ pub const GENERATORS: &[&str] = &[
     "hangar:open:grey",
     "tower:control",
     "church",
+    "lot:church",
     "lot:house",
     "lot:house:2",
     "landmark:alcatraz",
@@ -694,6 +695,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "hangar:open:grey" => Some(open_hangar(WALL_GREY, ROOF_DARK)),
         "tower:control" => Some(tower_control()),
         "church" => Some(church()),
+        "lot:church" => Some(lot_church()),
         "lot:house" => Some(lot_house()),
         "lot:house:2" => Some(lot_house_2()),
         "landmark:alcatraz" => Some(landmark_alcatraz()),
@@ -1219,6 +1221,90 @@ fn lot_house_2() -> OpenModelMesh {
     cuboid(&mut mesh, [0.55, 0.04, 0.5], [0.92, 0.55, 0.9], WALL_WHITE);
     gable_roof(&mut mesh, [0.55, 0.55, 0.5], [0.92, 1.0, 0.9], ROOF_DARK);
     cuboid(&mut mesh, [0.12, 0.04, 0.65], [0.3, 0.3, 0.85], WALL_GREY);
+    mesh
+}
+
+/// A church on its lawn lot, as the game's 0x0670 lays it out, in a unit box.
+///
+/// The nave runs along `z` with its ridge along `z`, and the tower and spire stand at its `-z`
+/// end; a pale path crosses the lawn along `z`, on the `-x` side of the nave. The x coordinates
+/// are mirrored from the game's top view, which the sheet draws mirrored in `x`.
+fn lot_church() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.04, 1.0], GRASS);
+    cuboid(&mut mesh, [0.31, 0.04, 0.0], [0.38, 0.045, 1.0], WALL_GREY);
+    cuboid(
+        &mut mesh,
+        [0.38, 0.04, 0.25],
+        [0.63, 0.25, 0.63],
+        WALL_WHITE,
+    );
+    // The roof: two slopes meeting on a ridge along z, with a gable end at each z face and a
+    // closing base, as `gable_roof` draws its own.
+    let ridge = [0.505, 0.38];
+    quad(
+        &mut mesh,
+        [
+            [0.38, 0.25, 0.25],
+            [0.63, 0.25, 0.25],
+            [0.63, 0.25, 0.63],
+            [0.38, 0.25, 0.63],
+        ],
+        ROOF_RED,
+    );
+    quad(
+        &mut mesh,
+        [
+            [0.38, 0.25, 0.25],
+            [0.38, 0.25, 0.63],
+            [ridge[0], ridge[1], 0.63],
+            [ridge[0], ridge[1], 0.25],
+        ],
+        ROOF_RED,
+    );
+    quad(
+        &mut mesh,
+        [
+            [0.63, 0.25, 0.25],
+            [ridge[0], ridge[1], 0.25],
+            [ridge[0], ridge[1], 0.63],
+            [0.63, 0.25, 0.63],
+        ],
+        ROOF_RED,
+    );
+    tri(
+        &mut mesh,
+        [0.38, 0.25, 0.25],
+        [ridge[0], ridge[1], 0.25],
+        [0.63, 0.25, 0.25],
+        WALL_WHITE,
+    );
+    tri(
+        &mut mesh,
+        [0.38, 0.25, 0.63],
+        [0.63, 0.25, 0.63],
+        [ridge[0], ridge[1], 0.63],
+        WALL_WHITE,
+    );
+    // The tower, then a four-sided spire to the top of the box.
+    cuboid(
+        &mut mesh,
+        [0.44, 0.04, 0.12],
+        [0.56, 0.63, 0.25],
+        WALL_WHITE,
+    );
+    let apex = [0.5, 1.0, 0.185];
+    let [a, b, c, d] = [
+        [0.44, 0.63, 0.12],
+        [0.56, 0.63, 0.12],
+        [0.56, 0.63, 0.25],
+        [0.44, 0.63, 0.25],
+    ];
+    quad(&mut mesh, [a, b, c, d], ROOF_RED);
+    tri(&mut mesh, a, apex, b, ROOF_RED);
+    tri(&mut mesh, b, apex, c, ROOF_RED);
+    tri(&mut mesh, c, apex, d, ROOF_RED);
+    tri(&mut mesh, d, apex, a, ROOF_RED);
     mesh
 }
 
@@ -1776,6 +1862,7 @@ mod tests {
             "hangar:open:grey",
             "tower:control",
             "church",
+            "lot:church",
             "lot:house",
             "lot:house:2",
             "landmark:alcatraz",
@@ -1860,6 +1947,26 @@ mod tests {
             mesh.parts[1].axis,
             "the wings' axes are opposite"
         );
+    }
+
+    #[test]
+    fn the_church_lot_has_a_spire_and_a_full_lawn() {
+        let mesh = generator_mesh("lot:church").expect("the church lot has a mesh");
+        let corners = || {
+            mesh.triangles
+                .iter()
+                .flat_map(|(corners, _)| corners.iter())
+        };
+        assert!(
+            corners().any(|c| c[1] >= 0.99),
+            "the spire reaches the box top"
+        );
+        for (x, z) in [(0.0, 0.0), (0.0, 1.0), (1.0, 0.0), (1.0, 1.0)] {
+            assert!(
+                corners().any(|c| (c[0] - x).abs() < 1e-6 && (c[2] - z).abs() < 1e-6),
+                "the lawn reaches the corner ({x}, {z})"
+            );
+        }
     }
 
     #[test]

@@ -488,7 +488,7 @@ generator = "town_block:sparse:6:z"
 [[prop]]
 id = 0x0671
 solid = true
-generator = "church"
+generator = "lot:church"
 
 [[prop]]
 id = 0x0677
