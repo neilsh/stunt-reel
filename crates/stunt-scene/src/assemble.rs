@@ -2,8 +2,7 @@
 //!
 //! Nothing here touches the file system, a path, the clock or the console: files arrive as
 //! bytes with the names their messages quote, and what the CLI prints goes through
-//! [`AssemblyLog`]. That keeps this module ready to move into `stunt-scene`, where the web
-//! player shares it (issue #2135).
+//! [`AssemblyLog`]. That is what lets the web player share it (issue #2135).
 
 use std::time::Duration;
 
@@ -23,42 +22,48 @@ use stunt_core::world::SceneryTree;
 use crate::island_features::{OpenModels, Role};
 
 /// A file's bytes with the name its error messages quote (the CLI's path, as displayed).
-pub(crate) struct NamedBytes {
-    pub(crate) name: String,
-    pub(crate) bytes: Vec<u8>,
+#[derive(Debug)]
+pub struct NamedBytes {
+    /// The name error messages quote.
+    pub name: String,
+    /// The file's contents.
+    pub bytes: Vec<u8>,
 }
 
 /// The island's tables as read: `SIDATA`'s files, or a `PLAYONE.EXE`'s image.
-#[derive(Default)]
-pub(crate) struct Island {
+#[derive(Debug, Default)]
+pub struct Island {
     /// `ANCHORPT.DAT`, or the image's anchor records.
-    pub(crate) anchors: Option<Vec<u8>>,
+    pub anchors: Option<Vec<u8>>,
     /// `MAP.BIN`; never with `from_player`.
-    pub(crate) map: Option<Vec<u8>>,
+    pub map: Option<Vec<u8>>,
     /// `SCENERY.scn`, or the image's 16-bit tree when `from_player`.
-    pub(crate) scenery: Option<Vec<u8>>,
+    pub scenery: Option<Vec<u8>>,
     /// Whether the tables came from a `PLAYONE.EXE`.
-    pub(crate) from_player: bool,
+    pub from_player: bool,
 }
 
 /// A loose `.SOD` model drawn as the film's first actor.
-pub(crate) struct LooseModel {
+#[derive(Debug)]
+pub struct LooseModel {
     /// The file, named as its messages quote it.
-    pub(crate) file: NamedBytes,
+    pub file: NamedBytes,
     /// The model's name: the file's stem.
-    pub(crate) stem: String,
+    pub stem: String,
     /// The anchor table found for it; empty when none was.
-    pub(crate) anchors: Vec<AnchorPoint>,
+    pub anchors: Vec<AnchorPoint>,
 }
 
 /// Where a scene's shapes come from, with their bytes.
-pub(crate) enum ShapeFiles {
+#[derive(Debug)]
+pub enum ShapeFiles {
     /// The `--all` archive.
     Archive(NamedBytes),
     /// Every `*.RES` file of a `--game` tree's `RES` directory, sorted by name.
     Res {
         /// The `RES` directory, as messages name it.
         dir: String,
+        /// The files, sorted by name.
         files: Vec<NamedBytes>,
     },
     /// No shape files: every actor draws its open model (`--open-models`).
@@ -69,22 +74,26 @@ pub(crate) enum ShapeFiles {
 }
 
 /// Everything a scene is assembled from.
-pub(crate) struct SceneFiles<'a> {
+#[derive(Debug)]
+pub struct SceneFiles<'a> {
     /// The film, parsed by [`parse_film`], or the synthetic orbit ([`synthetic_orbit`]).
-    pub(crate) timeline: FilmTimeline,
-    pub(crate) shapes: ShapeFiles,
+    pub timeline: FilmTimeline,
+    /// Where the shapes come from.
+    pub shapes: ShapeFiles,
     /// The island's tables; empty for the `features.toml` open-model island.
-    pub(crate) island: Island,
+    pub island: Island,
     /// The clean-room open models, as `SceneSources::open_models`.
-    pub(crate) open_models: Option<&'a OpenModels>,
+    pub open_models: Option<&'a OpenModels>,
     /// Whether every shape draws as its open model on `island`, the kit's (issue #1928).
-    pub(crate) kit: bool,
-    pub(crate) scenery_detail: u8,
-    pub(crate) paint_actors: bool,
+    pub kit: bool,
+    /// The scenery detail level.
+    pub scenery_detail: u8,
+    /// Whether actors draw painted.
+    pub paint_actors: bool,
 }
 
 /// What assembly reports as it goes, in the order it happens.
-pub(crate) trait AssemblyLog {
+pub trait AssemblyLog {
     /// The single-model scene was chosen, with this model's name, for this film.
     fn single_model(&mut self, name: &str, timeline: &FilmTimeline);
     /// `count` of a game tree's `RES` files, in `dir`, hold shapes.
@@ -95,26 +104,55 @@ pub(crate) trait AssemblyLog {
 }
 
 /// An assembled scene, with the time its world took to build.
-pub(crate) struct Assembled {
-    pub(crate) scene: FilmScene,
-    pub(crate) world_build: Duration,
+#[derive(Debug)]
+pub struct Assembled {
+    /// The scene.
+    pub scene: FilmScene,
+    /// How long the world took to build.
+    pub world_build: Duration,
 }
 
 /// Why a scene could not be assembled; its text is the CLI's message.
 #[derive(Debug)]
-pub(crate) enum AssembleError {
+pub enum AssembleError {
     /// A named file (film, `RES` file or loose model) did not parse.
-    Parse { name: String, error: String },
+    Parse {
+        /// The file, as messages name it.
+        name: String,
+        /// Why it did not parse.
+        error: String,
+    },
     /// The film parsed but holds no slices.
-    NoSlices { name: String },
+    NoSlices {
+        /// The film, as messages name it.
+        name: String,
+    },
     /// No `RES` file in `dir` holds shapes.
-    NoShapeFiles { dir: String },
+    NoShapeFiles {
+        /// The `RES` directory, as messages name it.
+        dir: String,
+    },
     /// The scene did not load from the archive `name` (empty with no shape files).
-    Archive { name: String, error: SceneError },
+    Archive {
+        /// The archive, as messages name it.
+        name: String,
+        /// Why the scene did not load.
+        error: SceneError,
+    },
     /// Two `RES` files share a resource index.
-    DuplicateIndex { names: Vec<String>, index: u8 },
+    DuplicateIndex {
+        /// The files sharing the index.
+        names: Vec<String>,
+        /// The shared resource index.
+        index: u8,
+    },
     /// The scene did not load from the `RES` files in `dir`.
-    Res { dir: String, error: SceneError },
+    Res {
+        /// The `RES` directory, as messages name it.
+        dir: String,
+        /// Why the scene did not load.
+        error: SceneError,
+    },
 }
 
 impl std::fmt::Display for AssembleError {
@@ -142,7 +180,7 @@ impl std::error::Error for AssembleError {}
 /// # Errors
 ///
 /// A film that does not parse or has no slices, naming the file.
-pub(crate) fn parse_film(file: &NamedBytes) -> Result<FilmTimeline, AssembleError> {
+pub fn parse_film(file: &NamedBytes) -> Result<FilmTimeline, AssembleError> {
     let timeline = FilmTimeline::from_bytes(&file.bytes).map_err(|e| AssembleError::Parse {
         name: file.name.clone(),
         error: e.to_string(),
@@ -160,7 +198,7 @@ pub(crate) fn parse_film(file: &NamedBytes) -> Result<FilmTimeline, AssembleErro
 /// # Errors
 ///
 /// A loose model, `RES` file or archive that does not decode, or a `RES` set with no shapes.
-pub(crate) fn assemble(
+pub fn assemble(
     files: SceneFiles<'_>,
     log: &mut dyn AssemblyLog,
 ) -> Result<Assembled, AssembleError> {
@@ -341,7 +379,7 @@ fn decode_loose_model(
 }
 
 /// A circular fly-by around the origin: one keyframe per 20 ms tick, 60 by default.
-pub(crate) fn synthetic_orbit(max_ticks: Option<usize>) -> FilmTimeline {
+pub fn synthetic_orbit(max_ticks: Option<usize>) -> FilmTimeline {
     let count = max_ticks.unwrap_or(60).max(1);
     let slices = (0u32..)
         .take(count)

@@ -1,10 +1,12 @@
 //! The open-model assets as an [`AssetSource`]: [`DirSource`] reads them from disk, and
-//! [`OpenAssets`] names where the tables and the packs sit in a source, so the loaders take
+//! [`stunt_scene::OpenAssets`] names where the tables and the packs sit in a source, so the loaders take
 //! keys rather than paths (issue #2135).
 
 use std::borrow::Cow;
 use std::path::{Path, PathBuf};
 
+#[cfg(test)]
+use stunt_scene::OpenAssets;
 use stunt_scene::{AssetError, AssetSource};
 
 /// The files under `root`, keyed by their '/'-separated path below it.
@@ -85,50 +87,6 @@ impl AssetSource for DirSource {
     }
 }
 
-/// Where the open-model tables and the asset packs sit in a source.
-pub(crate) struct OpenAssets<'a> {
-    pub(crate) source: &'a dyn AssetSource,
-    /// The open-model folder's key prefix, ending in '/', such as `data/open/`.
-    pub(crate) open: String,
-    /// The packs' key prefix, ending in '/', such as `assets/packs/`.
-    pub(crate) packs: String,
-}
-
-impl OpenAssets<'_> {
-    /// The bytes of `key`, `None` when absent.
-    pub(crate) fn bytes(&self, key: &str) -> Result<Option<Vec<u8>>, String> {
-        self.source
-            .read(key)
-            .map(|b| b.map(Cow::into_owned))
-            .map_err(|e| e.to_string())
-    }
-
-    /// `key` as text, `None` when absent.
-    pub(crate) fn text(&self, key: &str) -> Result<Option<String>, String> {
-        self.source.read_text(key).map_err(|e| e.to_string())
-    }
-
-    /// `key` as text, an error naming it when absent.
-    pub(crate) fn required_text(&self, key: &str) -> Result<String, String> {
-        self.text(key)?.ok_or_else(|| format!("{key}: not found"))
-    }
-
-    /// The keys directly under `prefix`, sorted.
-    pub(crate) fn list(&self, prefix: &str) -> Result<Vec<String>, String> {
-        self.source.list(prefix).map_err(|e| e.to_string())
-    }
-
-    /// The open-model table `name`'s key.
-    pub(crate) fn open_key(&self, name: &str) -> String {
-        format!("{}{name}", self.open)
-    }
-
-    /// The pack file `name`'s key.
-    pub(crate) fn pack_key(&self, name: &str) -> String {
-        normalise(&format!("{}{name}", self.packs))
-    }
-}
-
 /// The disk source for the open-model folder `dir`: rooted two levels above it, where
 /// `assets/packs` sits beside `data/open`.
 pub(crate) fn dir_source(dir: &Path) -> (DirSource, String) {
@@ -153,21 +111,6 @@ pub(crate) fn dir_source(dir: &Path) -> (DirSource, String) {
         .rev()
         .fold(String::new(), |k, c| format!("{k}{c}/"));
     (DirSource::new(root), open)
-}
-
-/// `key` with `.` and `..` segments resolved, as a relative URI joins onto its file's folder.
-pub(crate) fn normalise(key: &str) -> String {
-    let mut parts: Vec<&str> = Vec::new();
-    for part in key.split('/') {
-        match part {
-            "" | "." => {}
-            ".." => {
-                parts.pop();
-            }
-            p => parts.push(p),
-        }
-    }
-    parts.join("/")
 }
 
 /// The repository's own open-model folder and packs, for tests.
@@ -221,7 +164,7 @@ mod tests {
             read: RefCell::new(Vec::new()),
         };
         let from_disk =
-            crate::island_features::load_open_models(&repo_assets(&recording)).expect("disk");
+            stunt_scene::island_features::load_open_models(&repo_assets(&recording)).expect("disk");
         let memory: stunt_scene::MemSource = recording
             .read
             .take()
@@ -232,11 +175,11 @@ mod tests {
             })
             .collect();
         let from_memory =
-            crate::island_features::load_open_models(&repo_assets(&memory)).expect("memory");
+            stunt_scene::island_features::load_open_models(&repo_assets(&memory)).expect("memory");
         assert!(!from_disk.props.is_empty() && !from_disk.cels.is_empty());
         // Compared field by field, the cels in id order: a HashMap's Debug order differs
         // between two maps holding the same entries.
-        let cels = |m: &crate::island_features::OpenModels| {
+        let cels = |m: &stunt_scene::island_features::OpenModels| {
             let mut c: Vec<_> = m
                 .cels
                 .iter()
@@ -324,7 +267,7 @@ mod tests {
             open: "o/".to_owned(),
             packs: "p/".to_owned(),
         };
-        let err = crate::island_features::load_props(&assets).unwrap_err();
+        let err = stunt_scene::island_features::load_props(&assets).unwrap_err();
         assert!(err.contains("both props/ and props.toml"), "{err}");
     }
 
@@ -341,7 +284,7 @@ mod tests {
                 open: "o/".to_owned(),
                 packs: "p/".to_owned(),
             };
-            crate::prop_assets::apply_prop_assets(
+            stunt_scene::prop_assets::apply_prop_assets(
                 &mut [],
                 &mut features.clone(),
                 &assets,

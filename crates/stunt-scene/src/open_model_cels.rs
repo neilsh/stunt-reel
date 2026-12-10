@@ -54,7 +54,7 @@ const LUMA_SPAN: (f32, f32) = (0.25, 0.7);
 ///
 /// # Errors
 /// Names the file when a pack image is missing or does not decode.
-pub(crate) fn read_cels(
+pub fn read_cels(
     assets: &OpenAssets<'_>,
     dir: &str,
     snap: &[(u8, u8, u8); 256],
@@ -155,9 +155,9 @@ mod tests {
     use super::*;
 
     fn read_pack_cels(snap: &[(u8, u8, u8); 256]) -> Result<HashMap<u16, SpriteImage>, String> {
-        let source = crate::assets::repo_source();
+        let source = crate::test_support::repo_source();
         read_cels(
-            &crate::assets::repo_assets(&source),
+            &crate::test_support::repo_assets(&source),
             "kenney/smoke-particles",
             snap,
         )
@@ -189,7 +189,7 @@ mod tests {
     #[test]
     fn a_missing_pack_names_the_file() {
         let err = read_cels(
-            &crate::assets::repo_assets(&crate::assets::DirSource::new("/nonexistent")),
+            &crate::test_support::repo_assets(&crate::test_support::DirSource::new("/nonexistent")),
             "kenney/smoke-particles",
             &stunt_core::contracts::MODE_13H_PALETTE,
         )

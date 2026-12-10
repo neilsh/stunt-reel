@@ -16,10 +16,8 @@
 //! 4. its grandparent directory;
 //! 5. `sidata/` or `SIDATA/` inside the parent directory (a sibling of the archive's directory).
 
-mod assemble;
-
 use crate::island_features::OpenModels;
-use assemble::{
+use stunt_scene::assemble::{
     AssemblyLog, Island, LooseModel, NamedBytes, SceneFiles, ShapeFiles, assemble, parse_film,
     synthetic_orbit,
 };

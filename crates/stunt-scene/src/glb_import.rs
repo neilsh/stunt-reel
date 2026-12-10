@@ -4,17 +4,20 @@
 use crate::assets::{OpenAssets, normalise};
 
 /// A glTF document with its buffers' bytes and its images decoded.
-pub(crate) type Import = (gltf::Document, Vec<Vec<u8>>, Vec<Texture>);
+pub type Import = (gltf::Document, Vec<Vec<u8>>, Vec<Texture>);
 
 /// A decoded image: 8-bit RGB or RGBA texels row by row, or, for any other layout, its bytes
 /// with `channels` 0, which nothing samples.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) struct Texture {
-    pub(crate) width: u32,
-    pub(crate) height: u32,
+pub struct Texture {
+    /// Width in texels.
+    pub width: u32,
+    /// Height in texels.
+    pub height: u32,
     /// 3 for RGB, 4 for RGBA, 0 for a layout the fitter does not sample.
-    pub(crate) channels: usize,
-    pub(crate) pixels: Vec<u8>,
+    pub channels: usize,
+    /// The texel bytes, `channels` per texel.
+    pub pixels: Vec<u8>,
 }
 
 /// Imports the `.glb` at `key`: its `BIN` chunk as the buffer, and each image from a buffer
@@ -23,7 +26,7 @@ pub(crate) struct Texture {
 /// # Errors
 /// Names `key` when the file is absent, does not parse, or references a buffer or image that
 /// is absent, a `data:` or other scheme URI, or an image that does not decode.
-pub(crate) fn import(assets: &OpenAssets<'_>, key: &str) -> Result<Import, String> {
+pub fn import(assets: &OpenAssets<'_>, key: &str) -> Result<Import, String> {
     let at = |e: &dyn std::fmt::Display| format!("{key}: {e}");
     let bytes = assets
         .bytes(key)?
@@ -74,7 +77,7 @@ pub(crate) fn import(assets: &OpenAssets<'_>, key: &str) -> Result<Import, Strin
 }
 
 /// `image` as a [`Texture`], RGB and RGBA kept as decoded, as `gltf::import` keeps them.
-pub(crate) fn texture(image: image::DynamicImage) -> Texture {
+pub fn texture(image: image::DynamicImage) -> Texture {
     let channels = match &image {
         image::DynamicImage::ImageRgb8(_) => 3,
         image::DynamicImage::ImageRgba8(_) => 4,
