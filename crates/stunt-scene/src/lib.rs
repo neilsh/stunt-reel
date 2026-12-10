@@ -27,6 +27,7 @@ pub mod assemble;
 pub mod assets;
 pub mod clock;
 pub mod glb_import;
+pub mod handoff;
 pub mod island_features;
 mod mem;
 pub mod open_model_cels;

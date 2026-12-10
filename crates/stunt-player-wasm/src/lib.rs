@@ -6,5 +6,6 @@
 //! Everything but the browser binding (`web`, wasm only) builds natively, so the gate tests it.
 
 pub mod film;
+pub mod open_models;
 #[cfg(target_arch = "wasm32")]
 pub mod web;

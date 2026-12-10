@@ -365,6 +365,13 @@ impl Player {
     }
 }
 
+/// Fits the open models in the open-assets zip `bytes` and returns them encoded, for a worker
+/// to post to the page (ADR 0068); the page decodes them with `stunt_scene::handoff`.
+#[wasm_bindgen]
+pub fn fit_open_models(bytes: &[u8]) -> Result<Vec<u8>, JsValue> {
+    crate::open_models::fit_open_models(bytes).map_err(js_error)
+}
+
 /// Sends a panic's message to the console instead of an opaque `unreachable`.
 #[wasm_bindgen(start)]
 pub fn start() {

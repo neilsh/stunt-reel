@@ -142,3 +142,18 @@ The bake round-trips: the decoded models equal the fitted ones (`PartialEq`), on
 The fitted geometry is mostly unique: a city mass merges many lot models into one mesh, so the props hold four to five times the triangles of their inputs (five counting every prop, four counting distinct meshes).
 A bake that ships the fitted models therefore trades a 1.6-2.4 s fit for a download of about 26 MB gzipped, against about 1.3 MB for the glTF files and tables the fit reads.
 The wasm figures came from [`load-bench/`](load-bench/) with `bake` and `decode` exports added, which land with the encoding's code; its path to `stunt-scene` was fixed here (it pointed one folder short).
+
+## Phase 1: the worker's handoff measured (#2369)
+
+The owner chose ADR 0068's worker on 2026-12-10.
+`stunt_scene::handoff` encodes the fitted models with `postcard` by reference (no clone) and decodes them; a test checks the committed models decode equal to the fit.
+[`load-bench/`](load-bench/) gained `fit`, `encode` and `decode` exports; under Node 22.23, on `main` at `32f8bdf` plus this change, in a 4-core cloud container:
+
+| Step | Where ADR 0068 runs it | Times as wasm under Node (ms) |
+|---|---|---|
+| Fit | worker | 1,975, 1,366, 1,403 (load loop); 1,429 (`fit`) |
+| Encode, 176,141,847 bytes | worker | 310, 220, 113 |
+| Decode | page | 109, 100, 87 |
+
+The player's release wasm (`cargo build --release -p stunt-player-wasm`) grows from 3,926,533 bytes on `32f8bdf` to 5,778,584 with this change (1,114,098 to 1,548,826 with `gzip -9`).
+The same build with `fit_open_models` returning a byte instead of encoding is 5,731,890 (1,537,918 gzipped), so the open-model loader it links in is 1,805,357 bytes (423,820 gzipped) and the encode path 46,694 (10,908 gzipped), which is `postcard`'s encoder together with the `Serialize` code derived for every open-model type; the decoder and the `Deserialize` code join when the page links them.

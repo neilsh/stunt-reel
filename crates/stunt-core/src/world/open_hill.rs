@@ -11,6 +11,7 @@ const MIN_RISE: f32 = 1.0;
 
 /// A hill shape's open model: the anchors it taps and the palette index it draws in (`[I3]`).
 #[derive(Clone, Debug, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct OpenHill {
     /// Resource ID of the hill shape.
     pub id: u16,

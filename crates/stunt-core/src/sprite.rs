@@ -13,6 +13,7 @@ const PIXELS_AT: usize = 6;
 
 /// One frame of an animated image, its pixels decoded from raw rows or spans.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct SpriteImage {
     /// Columns.
     pub width: u16,

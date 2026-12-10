@@ -1,0 +1,95 @@
+//! Fitted open models as bytes, for the web player's worker to hand them to the page
+//! (ADR 0068): both ends are the same build, so the bytes are never stored and carry no
+//! version.
+
+use serde::{Deserialize, Serialize};
+use stunt_core::island_palette::IslandPalette;
+use stunt_core::sprite::SpriteImage;
+use stunt_core::world::{IslandFeatures, OpenHill, PropOpenModel};
+
+use crate::island_features::{OpenModels, ShapeRow};
+
+/// [`OpenModels`] as it is written, its cels sorted by image id so equal models give equal bytes.
+#[derive(Serialize)]
+struct WireRef<'a> {
+    features: &'a IslandFeatures,
+    props: &'a [PropOpenModel],
+    shapes: &'a [ShapeRow],
+    hills: &'a [OpenHill],
+    cels: Vec<(u16, &'a SpriteImage)>,
+    palette: Option<&'a IslandPalette>,
+}
+
+/// [`WireRef`] as it is read back; the fields must stay in step with it.
+#[derive(Deserialize)]
+struct Wire {
+    features: IslandFeatures,
+    props: Vec<PropOpenModel>,
+    shapes: Vec<ShapeRow>,
+    hills: Vec<OpenHill>,
+    cels: Vec<(u16, SpriteImage)>,
+    palette: Option<IslandPalette>,
+}
+
+/// `models` as `postcard` bytes for [`decode_open_models`].
+///
+/// # Errors
+/// [`postcard::Error`] if a value cannot be encoded.
+pub fn encode_open_models(models: &OpenModels) -> Result<Vec<u8>, postcard::Error> {
+    let mut cels: Vec<(u16, &SpriteImage)> =
+        models.cels.iter().map(|(&id, cel)| (id, cel)).collect();
+    cels.sort_unstable_by_key(|&(id, _)| id);
+    let wire = WireRef {
+        features: &models.features,
+        props: &models.props,
+        shapes: &models.shapes,
+        hills: &models.hills,
+        cels,
+        palette: models.palette.as_ref(),
+    };
+    postcard::to_allocvec(&wire)
+}
+
+/// The models [`encode_open_models`] wrote.
+///
+/// # Errors
+/// [`postcard::Error`] when `bytes` are not open models from the same build.
+pub fn decode_open_models(bytes: &[u8]) -> Result<OpenModels, postcard::Error> {
+    let wire: Wire = postcard::from_bytes(bytes)?;
+    Ok(OpenModels {
+        features: wire.features,
+        props: wire.props,
+        shapes: wire.shapes,
+        hills: wire.hills,
+        cels: wire.cels.into_iter().collect(),
+        palette: wire.palette,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::test_support::{default_dir, read_open_models};
+
+    /// The committed open models decode equal to the fitted ones, and encode the same twice.
+    #[test]
+    fn committed_open_models_decode_equal_to_the_fit() {
+        let fitted = read_open_models(&default_dir()).expect("committed open models");
+        assert!(fitted.props.iter().any(|p| p.plane.is_some()) && !fitted.cels.is_empty());
+        let bytes = encode_open_models(&fitted).expect("encodes");
+        assert!(
+            bytes == encode_open_models(&fitted).expect("encodes"),
+            "encoding is not repeatable"
+        );
+        let decoded = decode_open_models(&bytes).expect("decodes");
+        assert!(
+            decoded == fitted,
+            "decoded models differ from the fitted ones"
+        );
+    }
+
+    #[test]
+    fn other_bytes_are_an_error() {
+        decode_open_models(&[0xff; 4]).unwrap_err();
+    }
+}

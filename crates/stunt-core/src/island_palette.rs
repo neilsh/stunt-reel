@@ -21,6 +21,7 @@ const LIGHTNESS_WEIGHT: f32 = 0.3;
 
 /// Anchor colours, held in `OKLab`, that the scene entries are recoloured toward.
 #[derive(Debug, Clone, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct IslandPalette {
     anchors: Vec<[f32; 3]>,
 }

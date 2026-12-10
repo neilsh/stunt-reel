@@ -62,3 +62,39 @@ fn every_committed_code_carries_the_fictional_prefix() {
         }
     }
 }
+
+#[test]
+fn the_writer_leaves_out_empty_markings_the_default_code_paint_and_no_rider() {
+    let bare = parse_row("gear = \"none\"\n").unwrap();
+    let text = plane_row_toml(0x7F00, "test", &bare).unwrap();
+    assert!(
+        !text.contains("markings") && !text.contains("rider"),
+        "{text}"
+    );
+    let coded = parse_row("gear = \"none\"\n[markings]\ncode = \"QX-07\"\n").unwrap();
+    let text = plane_row_toml(0x7F00, "test", &coded).unwrap();
+    assert!(
+        text.contains("code = ") && !text.contains("code_paint"),
+        "{text}"
+    );
+    assert_eq!(parse_row(&text).unwrap(), coded, "{text}");
+}
+
+#[test]
+fn the_writer_leaves_out_a_rider_planes_empty_markings() {
+    let rows: Vec<serde_json::Value> =
+        serde_json::from_str(&committed_planes_json().unwrap()).unwrap();
+    let row = rows
+        .iter()
+        .find(|r| !r["spec"]["rider"].is_null())
+        .expect("a committed plane with a rider");
+    let spec = parse_row(&row["spec"].to_string()).unwrap();
+    let rider = spec.rider.as_ref().unwrap();
+    assert!(
+        rider.plane.markings.is_empty(),
+        "the committed rider has markings now"
+    );
+    let text = plane_row_toml(0x7F00, "test", &spec).unwrap();
+    assert!(!text.contains("rider.plane.markings"), "{text}");
+    assert_eq!(parse_row(&text).unwrap(), spec, "{text}");
+}
