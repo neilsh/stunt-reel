@@ -1,7 +1,7 @@
 """Census of every shape id the island's scene tree places, joined with the film-shapes census.
 
 Walks ``SCENERY.scn`` (FreeFlight's ``SIDATA``, the same tree as ``PLAYONE.EXE``'s) with
-``scene_tree.placements`` and writes one row per shape id the tree places or a film creates:
+``scene_tree.placements`` and writes one row per shape id the tree places, a film creates or ``shapes.csv`` lists:
 near and far placement counts, the ``CELL``-unit grid cells it sits in, its ``shapes.csv``
 family and category, whether ``data/open/props/*.toml`` or ``prop_assets.toml`` has a row for it,
 and the film counts from the ``film-shapes`` census. Ids and counts only (``NOTICE.md``).
@@ -26,7 +26,7 @@ ROOT = Path(__file__).resolve().parents[2]
 WORK = ROOT / "work/2026-12/1928_playone-island-models"
 #: FreeFlight's ``SIDATA`` under the corpus.
 SIDATA = Path("siarchive/Developer/FreeFlight/SIDATA")
-#: Side of a grid cell in tree units (the tree spans about -8,000 to 8,500 on x and z).
+#: Side of a grid cell in tree units (the tree spans about -7,700 to 8,000 on x and -7,900 to 8,400 on z).
 CELL = 2048
 #: Cells listed per id before the list is cut short.
 CELLS_SHOWN = 6
@@ -44,6 +44,8 @@ def census(
     near: Counter[int] = Counter()
     far: Counter[int] = Counter()
     for p in placed:
+        if not p.obj:  # an empty SP_LEAF, not a shape
+            continue
         cells[p.obj][(p.x // CELL, p.z // CELL)] += 1
         (far if p.stand_in else near)[p.obj] += 1
     return {obj: (cells[obj], near[obj], far[obj]) for obj in cells}
