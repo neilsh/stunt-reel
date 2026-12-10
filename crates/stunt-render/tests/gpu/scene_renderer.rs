@@ -1900,3 +1900,53 @@ fn a_stream_cut_into_several_buffers_draws_the_same_page() {
         }
     });
 }
+
+/// A stream past the cap is written whole every frame, keeping no CPU copy for the 4 KiB skip,
+/// even when the cut leaves one buffer because a slice alone passes the cap and is left out.
+#[test]
+fn a_cut_stream_is_written_whole_each_frame() {
+    common::gpu_test(|| {
+        let strip = |near: f32, quads: u16, index: u8| -> (Vec<SodVertex>, Vec<u32>) {
+            let mut vertices = Vec::new();
+            let mut indices = Vec::new();
+            for q in 0..quads {
+                let x = -30.0 + f32::from(q);
+                let first = u32::try_from(vertices.len()).unwrap();
+                vertices.extend(
+                    [
+                        [x, near - 10.0],
+                        [x + 1.0, near - 10.0],
+                        [x + 1.0, near],
+                        [x, near],
+                    ]
+                    .map(|[x, z]| ground_vertex(x, z, index, UNSHADED, SCENERY_TERRAIN)),
+                );
+                indices.extend([0, 1, 2, 0, 2, 3].map(|at| first + at));
+            }
+            (vertices, indices)
+        };
+        // Three one-quad strips fit one buffer; the 60-quad strip alone passes the cap.
+        let scene = ground_world(vec![
+            strip(-20.0, 1, FIRST),
+            strip(-35.0, 1, FIRST + 10),
+            strip(-50.0, 1, FIRST + 20),
+            strip(-65.0, 60, SECOND),
+        ]);
+        let options = RenderOptions {
+            stream_buffer_cap: Some(3_000),
+            ..RenderOptions::default()
+        };
+        let Some(mut test) = common::gpu_or_skip_offscreen(&scene, Offscreen::default(), options)
+        else {
+            return;
+        };
+        test.draw(&scene.frame(0.0));
+        test.draw(&scene.frame(0.0));
+        let bytes = test.renderer.stream_bytes().expect("a world streams");
+        assert!(bytes.streamed > 0, "the small strips stream");
+        assert_eq!(
+            bytes.written, bytes.streamed,
+            "an unchanged second frame is still written whole"
+        );
+    });
+}
