@@ -63,6 +63,13 @@ By latest record per film and stage: archive 47 ok and 40 skipped (sibling `.ALL
 * **Orphaned emulators.**
   A timeout killed only the direct Python child on Windows, so each left a `dosbox-x.exe` and a 12 MB stage directory.
   The runner now kills the process tree and `make_all` gets a 90 s head start on its own timeout.
+* **HTTP 500 under `--jobs 4`** (`[Bounded Observation]`, [#2225](https://github.com/neilsh/stunt-reel/issues/2225)).
+  In the community-film batch on Legion (2026-12-09), about 60 of 246 captures failed with `HTTP Error 500` from the dosbox-automation REST server partway through their window passes; two of them, rerun one at a time, captured fine.
+  The client then dropped the reply body, so the cause is unknown.
+  Not reproduced in a 4-core cloud container (2026-12-10): 4 films at once ran up to 32 emulators at a load average of about 70, each emulator at about 16% of a core against the 23% it takes at full speed, and 3 captures finished, 2 more ran for 40 minutes before the run was stopped, all with no HTTP error.
+  So CPU starvation alone does not produce it on Linux; the cause may need Windows or Legion's load.
+  On Linux a port race cannot cause it: a second emulator on a taken port keeps running with its API off (`failed to bind ... the API is off`), and its client sees `401` until the 30 s launch timeout, a launch failure rather than a mid-pass `500`; Windows bind rules were not tested.
+  Since #2225 the error names the request and the start of the reply body, and a pass that gets one runs again on a fresh emulator, at most twice ([`plan.py`](../../../python/stunt_reel/tac/plan.py) `PASS_RETRIES`); a pass replays from boot, so a retry dumps the same frames.
 * **Disk full.**
   The first full run died after 12 films (`WinError 112`): nothing deleted the render output.
   Fixed; see § 1.

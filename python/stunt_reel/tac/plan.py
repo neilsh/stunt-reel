@@ -16,6 +16,7 @@ from dataclasses import dataclass
 from functools import cached_property
 from typing import TYPE_CHECKING, Any
 
+from stunt_reel.tac.automation import ServerError
 from stunt_reel.tac.luagen import (
     CLOCK_EVERY,
     MAX_DUMPS,
@@ -79,6 +80,9 @@ MAX_WINDOW_SKEW_TICKS: int = WINDOW_SPAN
 #: cores (capture-dosbox-automation.md § 2), and one pass on the capture profile costs about
 #: 0.23 of a core (§ 4.4), so eight use about two cores and leave room for other work.
 DEFAULT_PARALLEL_PASSES: int = 8
+#: Fresh emulators a pass may try again on after its emulator answers with an HTTP error (#2225).
+#: A pass is a replay from boot, so a retry dumps the same frames.
+PASS_RETRIES: int = 2
 #: Default seconds one pass may take; a full-length film runs for minutes.
 DEFAULT_TIMEOUT_SECONDS: float = 900.0
 
@@ -376,8 +380,7 @@ def run_plan(
     }
     say = progress or (lambda _line: None)
     say("pass 1: tracing the film")
-    with open_runner() as runner:
-        out = runner.run_script(script(**common), timeout=timeout)
+    out = _run_pass(open_runner, script(**common), timeout=timeout, label="pass 1", say=say)
     trace = decode_trace(str(out.get("trace", "")), first)
     say(f"traced {len(trace.entries)} frames")
     dumps: dict[int, Dump] = {}
@@ -389,10 +392,13 @@ def run_plan(
     chunks = chunk(picked, max(1, page_only * MAX_DUMPS // per_frame))
 
     def dump_pass(frames: list[int]) -> dict[int, Dump]:
-        with open_runner() as runner:
-            out = runner.run_script(
-                script(**common, dump_frames=frames, ranges=dump_ranges), timeout=timeout
-            )
+        out = _run_pass(
+            open_runner,
+            script(**common, dump_frames=frames, ranges=dump_ranges),
+            timeout=timeout,
+            label=f"dump pass from frame {frames[0]}",
+            say=say,
+        )
         own = decode_trace(str(out.get("trace", "")), first)
         _check_close(trace, own, frames, "dump pass")
         # Jitter (COUNT.FLM) can move a tear or a palette step onto a picked frame; that page
@@ -484,6 +490,26 @@ def choose_windows(
     return windows
 
 
+def _run_pass(
+    open_runner: Callable[[], AbstractContextManager[ScriptRunner]],
+    text: str,
+    *,
+    timeout: float,
+    label: str,
+    say: Callable[[str], None],
+) -> dict[str, Any]:
+    """Run *text* on a fresh emulator, again on another (at most PASS_RETRIES times) on a ServerError."""
+    for retry in range(1, PASS_RETRIES + 2):
+        try:
+            with open_runner() as runner:
+                return runner.run_script(text, timeout=timeout)
+        except ServerError as error:
+            if retry > PASS_RETRIES:
+                raise
+            say(f"{label}: {error}; retry {retry}/{PASS_RETRIES} on a fresh emulator")
+    raise AssertionError("unreachable")
+
+
 def _pass_timeout(timeout: float, frames: int) -> float:
     """*timeout*, or long enough to emulate *frames* in real time with a margin when that is longer."""
     return max(timeout, frames / _EMULATED_HZ * 1.25 + 60.0)
@@ -549,19 +575,21 @@ def run_stride_plan(
     say = progress or (lambda _line: None)
     say("pass 1: sampling the film clock")
     hold = -(-end_hold // every)
-    with open_runner() as runner:
-        out = runner.run_script(
-            clock_script(
-                keys=keys,
-                first=first,
-                last=last,
-                every=every,
-                end_hold=hold,
-                stop_tick=stop_tick,
-                layout=layout,
-            ),
-            timeout=_pass_timeout(timeout, last - first),
-        )
+    out = _run_pass(
+        open_runner,
+        clock_script(
+            keys=keys,
+            first=first,
+            last=last,
+            every=every,
+            end_hold=hold,
+            stop_tick=stop_tick,
+            layout=layout,
+        ),
+        timeout=_pass_timeout(timeout, last - first),
+        label="pass 1",
+        say=say,
+    )
     clock = decode_clock(str(out.get("clock", "")), first, every)
     say(f"sampled {len(clock)} clock readings")
     windows = choose_windows(clock, stride=stride, limit=limit, floor=first + WINDOW_LEAD)
@@ -571,11 +599,13 @@ def run_stride_plan(
     def window_pass(
         number: int, run: list[Window]
     ) -> tuple[Trace, dict[int, Dump], list[int], list[int]]:
-        with open_runner() as runner:
-            out = runner.run_script(
-                window_script(keys=keys, windows=run, layout=layout),
-                timeout=_pass_timeout(timeout, run[-1].start + WINDOW_SPAN - first),
-            )
+        out = _run_pass(
+            open_runner,
+            window_script(keys=keys, windows=run, layout=layout),
+            timeout=_pass_timeout(timeout, run[-1].start + WINDOW_SPAN - first),
+            label=f"window pass {number}/{len(runs)}",
+            say=say,
+        )
         own = decode_window_trace(str(out.get("trace", "")))
         dumps: dict[int, Dump] = {}
         empty: list[int] = []

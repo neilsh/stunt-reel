@@ -11,4 +11,4 @@ Work labelled `env:local-only` ([`triage-labels.md`](../../../docs/agents/triage
 - **Shell:** Windows PowerShell 5.1 under every harness: its quoting, encoding and chaining rules are in [`harness/powershell.md`](../../../docs/harness/powershell.md).
 - **Disk:** checkouts, worktrees and the data root share one drive; check its free space with `(Get-PSDrive <letter>).Free / 1GB` and tidy with `mise run reap` ([`managing-worktrees`](../managing-worktrees/SKILL.md)).
   A device thread that finishes its work runs `mise run reap -- --yes` from the primary checkout once its terminals are closed, so its worktrees do not pile up.
-  Leftovers from runs that did not finish are not yet caught by a scheduled reap; that is open (#2199).
+  Leftovers from runs that did not finish are caught by no scheduled reap: #2199 asked for a weekly one, and it closed without one.

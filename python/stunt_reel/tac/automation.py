@@ -40,6 +40,7 @@ __all__ = [
     "MockAutomation",
     "ScriptError",
     "ScriptRunner",
+    "ServerError",
     "dosbox_executable",
     "emulator_version",
     "free_port",
@@ -125,6 +126,29 @@ def free_port() -> int:
         return int(probe.getsockname()[1])
 
 
+#: Bytes of an error reply's body kept in a ServerError's message.
+_ERROR_BODY_BYTES: int = 500
+
+
+class ServerError(OSError):
+    """The REST server answered with an HTTP error; the message names the request and the reply."""
+
+    def __init__(self, code: int, message: str) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+def _server_error(error: urllib.error.HTTPError, method: str, path: str) -> ServerError:
+    """A ServerError for *error* naming the request and the start of the reply body; closes it."""
+    with error:
+        try:
+            raw = error.read(_ERROR_BODY_BYTES)
+        except OSError as unread:
+            raw = f"<body unreadable: {unread}>".encode()
+    body = raw.decode("utf-8", "replace").strip() or "<empty body>"
+    return ServerError(error.code, f"HTTP {error.code} {error.reason} on {method} {path}: {body}")
+
+
 class AutomationClient:
     """REST calls to one dosbox-automation instance."""
 
@@ -146,8 +170,11 @@ class AutomationClient:
         request.add_header("Authorization", f"Bearer {self._token}")
         if body is not None:
             request.add_header("Content-Type", content_type)
-        with urllib.request.urlopen(request, timeout=_HTTP_TIMEOUT_SECONDS) as reply:  # noqa: S310
-            raw = reply.read()
+        try:
+            with urllib.request.urlopen(request, timeout=_HTTP_TIMEOUT_SECONDS) as reply:  # noqa: S310
+                raw = reply.read()
+        except urllib.error.HTTPError as error:
+            raise _server_error(error, method, path) from None
         return json.loads(raw) if raw else None
 
     def info(self) -> Any:
