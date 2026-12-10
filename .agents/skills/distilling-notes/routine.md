@@ -49,8 +49,12 @@ commands.
    `gh api -X POST repos/neilsh/stunt-reel/pulls -f base=main -f head=claude/distill-<stem> -f title='docs(distill): <path>' -F draft=true -F body=@<body file>`.
    The title starts with `docs(distill): ` and names the file. The body names the file
    and its size before and after, gives the reviewer's verdict, and holds the dead-link
-   and stale-folder lists from steps 5 and 6. If you distilled nothing, open no PR and
-   end the run with the two lists.
+   and stale-folder lists from steps 5 and 6. The body also carries, in prose, the
+   `Route:` line `Route: built by <model> · model-tier:light · escalated: no · refactor: none`
+   (the model that actually wrote the change), and a `Part of #<N>` line naming the issue
+   that governs this routine: `mise run pr-lint` requires an issue link on every PR body,
+   and no standing issue tracks this routine's runs yet, so name #2198 (this template's fix) until one is filed. If you distilled
+   nothing, open no PR and end the run with the two lists.
 
 8. Never merge the PR and never enable auto-merge: a person reviews and merges it.
    Stop once the PR is open.
