@@ -366,7 +366,7 @@ def _examples_section(examples: list[Example]) -> list[str]:
     lines.append(
         "Example sheets of the render errors a grading model looks for: the game's captured "
         "frame beside our render of the same moment. The sheets were drawn when each category "
-        "was added, so they show older renders; the parity scores above are current."
+        "was added, so they show older renders than the expected scores above."
     )
     lines.append("")
     for example in examples:

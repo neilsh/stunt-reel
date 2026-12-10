@@ -79,6 +79,37 @@ def test_coverage_history_keeps_each_dates_last_commit(tmp_path: Path) -> None:
     ]
 
 
+def test_coverage_history_reads_group_files_and_drops_undecodable_commits(tmp_path: Path) -> None:
+    root = _repo(tmp_path)
+    _commit(root, {"data/open/shapes.csv": SHAPES}, "2026-01-01T01:00:00Z")
+    bad = root / "data/open/props/actors.toml"
+    bad.parent.mkdir(parents=True)
+    bad.write_bytes(b"\xff\xfe")
+    _git(root, "add", "data/open/props/actors.toml")
+    stamp = {**os.environ, "GIT_COMMITTER_DATE": "2026-01-02T01:00:00Z"}
+    _git(
+        root,
+        "commit",
+        "-q",
+        "-m",
+        "bad",
+        env={**stamp, "GIT_AUTHOR_DATE": stamp["GIT_COMMITTER_DATE"]},
+    )
+    _commit(
+        root,
+        {
+            "data/open/props/actors.toml": BOX,
+            "data/open/props/nature.toml": MODEL.replace("0x0101", "0x0102"),
+        },
+        "2026-01-03T01:00:00Z",
+    )
+    points = coverage_history(root)
+    assert [(p.date, p.model, p.box, p.none) for p in points] == [
+        ("2026-01-01", 0, 0, 3),
+        ("2026-01-03", 1, 1, 1),
+    ]
+
+
 def test_coverage_history_without_git_is_empty(tmp_path: Path) -> None:
     assert coverage_history(tmp_path) == []
 
@@ -122,6 +153,9 @@ def test_status_page_shows_every_section() -> None:
     assert "[Parity over time](/stunt-reel/parity-history/)" in page
     assert "- **shadow-missing**: No shadow. [ctry-0001](/m/ctry-0001.png)" in page
     assert "shallow" not in page
+    shallow = status_page(points, {}, {}, [], shallow=True, history_url=None)
+    assert "checkout is shallow" in shallow
+    assert "<svg" in shallow
 
 
 def test_coverage_svg_has_one_line_per_status() -> None:
