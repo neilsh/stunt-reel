@@ -1,4 +1,4 @@
-//! Pins the modern look's particle explosions (`particles.rs`, `vs_modern_particle` in
+//! Pins the modern look's particle explosions (`particles/mod.rs`, `vs_modern_particle` in
 //! `mode13h.wgsl`): a nearer wall hides the fire, a wall beside it keeps it on the far side, no
 //! particle sinks under the ground, the fire lights a wall with no cel drawn, a nearer sprite
 //! draws over it, `Explosions::Cels` and Mode 13h are untouched, a tick draws the same twice, the

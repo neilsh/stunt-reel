@@ -257,8 +257,10 @@ pub struct ModernEffects {
     pub explosions: Explosions,
     /// How the particle explosions' sparks are blended and when they are drawn.
     pub sparks: Sparks,
-    /// The dust raised at ground impacts and explosions on the ground.
-    pub dust: Dust,
+    /// Dust and debris where an actor hits the ground or an explosion goes off on it
+    /// (`crate::particles`); the scene must be built [`FilmScene::with_impacts`] for the
+    /// ground impacts. `stuntreel --look modern` turns it on.
+    pub dust: bool,
 }
 
 /// How the modern look draws the particle explosions' sparks; ignored for [`Explosions::Cels`].
@@ -345,22 +347,6 @@ pub enum Smoke {
     /// Soft lit grey discs facing the eye, blended over the scene from the farthest, after
     /// everything opaque, depth-tested and writing no depth.
     Billboards,
-}
-
-/// How the modern look raises dust where an actor hits the ground or an explosion goes off on
-/// it (`crate::particles`, #2255 prototype); the scene must be built
-/// [`FilmScene::with_impacts`] for ground impacts.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Dust {
-    /// No dust.
-    #[default]
-    None,
-    /// A ring of soft ground-coloured discs rolling outward, swelling and fading.
-    Ring,
-    /// The ring and small faceted chunks thrown on arcs that bounce and rest.
-    RingDebris,
-    /// A directional kick-up thrown along the motion, taller and denser, with a few chunks.
-    Spray,
 }
 
 /// What every open renderer does identically for both destinations.

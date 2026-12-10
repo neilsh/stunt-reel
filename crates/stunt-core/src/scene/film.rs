@@ -630,17 +630,12 @@ impl FilmScene {
                     let shape = self.shapes.get(&actor.shape_id)?;
                     let extent = shape.extent()?;
                     let matrix = lifted(actor.compute_world_matrix(), shape);
-                    let lowest = (0..8)
-                        .map(|k: u8| {
-                            let corner = [0, 1, 2].map(|axis| {
-                                if k & (1 << axis) == 0 {
-                                    extent.min[axis]
-                                } else {
-                                    extent.max[axis]
-                                }
-                            });
-                            transform_point(&matrix, corner)[1]
-                        })
+                    let ([x0, y0, z0], [x1, y1, z1]) = (extent.min, extent.max);
+                    let lowest = [x0, x1]
+                        .into_iter()
+                        .flat_map(|x| [y0, y1].into_iter().map(move |y| (x, y)))
+                        .flat_map(|(x, y)| [z0, z1].into_iter().map(move |z| [x, y, z]))
+                        .map(|corner| transform_point(&matrix, corner)[1])
                         .fold(f32::INFINITY, f32::min);
                     Some((lowest, extent.radius))
                 },

@@ -730,6 +730,7 @@ const GRADE: ModernEffects = ModernEffects {
     smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
     sparks: stunt_render::Sparks::ADDED,
+    dust: false,
 };
 const VIGNETTE: ModernEffects = ModernEffects {
     grade: false,
@@ -742,6 +743,7 @@ const VIGNETTE: ModernEffects = ModernEffects {
     smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
     sparks: stunt_render::Sparks::ADDED,
+    dust: false,
 };
 
 /// [`shoot_with_sky`] in the modern look with `effects`, at the default sky.
@@ -874,6 +876,7 @@ fn the_effects_do_nothing_in_the_mode13h_look() {
                 smoke: stunt_render::Smoke::Cels,
                 explosions: stunt_render::Explosions::Cels,
                 sparks: stunt_render::Sparks::ADDED,
+                dust: false,
             }),
         ) else {
             return;
@@ -1278,6 +1281,7 @@ const DETAIL: ModernEffects = ModernEffects {
     smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
     sparks: stunt_render::Sparks::ADDED,
+    dust: false,
 };
 
 /// Ground and an actor under a level camera, over the sky.
@@ -1329,6 +1333,7 @@ fn with_detail_off_this_page_is_unchanged(scene: &FilmScene) {
         smoke: stunt_render::Smoke::Cels,
         explosions: stunt_render::Explosions::Cels,
         sparks: stunt_render::Sparks::ADDED,
+        dust: false,
     };
     let (Some(plain), Some(explicit), Some(finished), Some(finished_default)) = (
         shoot_scene(scene, Look::Modern, ModernEffects::default()),
@@ -1630,6 +1635,7 @@ const ANTIALIAS: ModernEffects = ModernEffects {
     smoke: stunt_render::Smoke::Cels,
     explosions: stunt_render::Explosions::Cels,
     sparks: stunt_render::Sparks::ADDED,
+    dust: false,
 };
 
 /// A pre-shaded square of half-width `s` in palette `index`, facing the camera at `+z` and turned

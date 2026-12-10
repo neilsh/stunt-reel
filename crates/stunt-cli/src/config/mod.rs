@@ -8,7 +8,7 @@ use clap::{CommandFactory as _, FromArgMatches as _, Parser};
 
 use stunt_core::scene::RotorArm;
 use stunt_render::{
-    Dust, Explosions, Look, ModernEffects, Offscreen, RenderOptions, Smoke, SparkBlend, Sparks,
+    Explosions, Look, ModernEffects, Offscreen, RenderOptions, Smoke, SparkBlend, Sparks,
 };
 
 use crate::{
@@ -171,10 +171,6 @@ struct Options {
     /// faceted (each facet one tone) or cels (the film's flat explosion images)
     #[arg(long, value_enum, value_name = "STYLE")]
     explosions: Option<ExplosionsArg>,
-    /// With --look modern: the dust at ground impacts and explosions on the ground (#2255
-    /// prototype): none (the default), ring, ring-debris or spray
-    #[arg(long, value_enum, value_name = "STYLE", hide = true)]
-    dust: Option<DustArg>,
     /// With --look modern: how particle explosions blend their sparks: hot (white-hot, twice
     /// as bright, for bloom; the default), added (yellow-white light added), over (a deep
     /// orange streak with a white core over what is behind) or halo (a dark halo, then the
@@ -278,26 +274,6 @@ impl From<ExplosionsArg> for Explosions {
             ExplosionsArg::Spheres => Self::Spheres,
             ExplosionsArg::Faceted => Self::Faceted,
             ExplosionsArg::Cels => Self::Cels,
-        }
-    }
-}
-
-/// The `--dust` choices.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
-enum DustArg {
-    None,
-    Ring,
-    RingDebris,
-    Spray,
-}
-
-impl From<DustArg> for Dust {
-    fn from(dust: DustArg) -> Self {
-        match dust {
-            DustArg::None => Self::None,
-            DustArg::Ring => Self::Ring,
-            DustArg::RingDebris => Self::RingDebris,
-            DustArg::Spray => Self::Spray,
         }
     }
 }
@@ -475,7 +451,6 @@ impl CliConfig {
             sun_shadows,
             smoke,
             explosions,
-            dust,
             sparks,
             sparks_over_sprites,
             spark_width,
@@ -643,7 +618,6 @@ impl CliConfig {
             ("--sun-shadows", sun_shadows),
             ("--smoke", smoke.is_some()),
             ("--explosions", explosions.is_some()),
-            ("--dust", dust.is_some()),
             ("--sparks", sparks.is_some()),
             ("--sparks-over-sprites", sparks_over_sprites),
             ("--spark-width", spark_width.is_some()),
@@ -723,7 +697,7 @@ impl CliConfig {
                     LookArg::Modern => explosions.map_or(Explosions::TexturedFacets, Into::into),
                     LookArg::Mode13h | LookArg::Diagnostic => Explosions::Cels,
                 },
-                dust: dust.map_or(Dust::None, Into::into),
+                dust: look == LookArg::Modern,
                 sparks: Sparks {
                     blend: sparks.map_or(SparkBlend::Hot, Into::into),
                     under_sprites: !sparks_over_sprites,

@@ -107,7 +107,7 @@ impl Kit {
             FilmScene::load_with_timeline(timeline, &inputs).map_err(|e| film_error(&e))?;
         let scene = scene.drawn_only().with_font(self.font.clone());
         Ok(if look == PlayerLook::Modern {
-            scene.with_blasts().with_smoke()
+            scene.with_blasts().with_smoke().with_impacts()
         } else {
             scene
         })
@@ -213,6 +213,7 @@ impl PlayerLook {
                 } else {
                     Explosions::Cels
                 },
+                dust: modern,
                 ..ModernEffects::default()
             },
             labels: self == Self::Diagnostic,

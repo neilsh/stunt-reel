@@ -22,7 +22,7 @@ use stunt_core::scene::{
 };
 
 use crate::pipeline::ParticlePipelines;
-use crate::renderer::{Dust, Explosions, Smoke, Sparks};
+use crate::renderer::{Explosions, Smoke, Sparks};
 
 mod dust;
 use crate::sprite_light::{SPRITE_LIGHT_GAIN, SPRITE_LIGHT_REACH, SPRITE_LIGHTS, SpriteLights};
@@ -870,7 +870,8 @@ pub(crate) struct ParticleGpu {
     smoke: Smoke,
     mode: Explosions,
     spark_style: Sparks,
-    dust: Dust,
+    /// Whether ground impacts and explosions on the ground raise dust.
+    dust: bool,
     mesh: GrowBuffer,
     mesh_count: u32,
     spheres: GrowBuffer,
@@ -897,10 +898,10 @@ impl ParticleGpu {
         smoke: Smoke,
         mode: Explosions,
         spark_style: Sparks,
-        dust: Dust,
+        dust: bool,
         island: Option<&IslandPalette>,
     ) -> Option<Self> {
-        if smoke == Smoke::Cels && mode == Explosions::Cels && dust == Dust::None {
+        if smoke == Smoke::Cels && mode == Explosions::Cels && !dust {
             return None;
         }
         let vertices = mode.mesh();
@@ -978,14 +979,14 @@ impl ParticleGpu {
             .flat_map(|smoke| smoke_particles(smoke, frame.tick).spheres)
             .collect();
         let mut chunks: Vec<(usize, Sphere)> = Vec::new();
-        if self.dust != Dust::None {
+        if self.dust {
             let bursts = (frame.impacts.iter())
                 .map(|impact| (usize::MAX, dust::Burst::of_impact(impact)))
                 .chain(frame.blasts.iter().filter_map(|blast| {
                     dust::Burst::of_blast(blast, blast.ground_colour).map(|b| (blast.actor, b))
                 }));
             for (actor, burst) in bursts {
-                let (discs, bits) = burst.particles(self.dust);
+                let (discs, bits) = burst.particles();
                 cards.extend(discs);
                 chunks.extend(bits.into_iter().map(|s| (actor, s)));
             }

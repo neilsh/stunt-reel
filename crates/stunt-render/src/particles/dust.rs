@@ -1,6 +1,6 @@
-//! The modern look's dust (#2255 prototype): where an actor hits the ground ([`ImpactDraw`]) or
-//! an explosion goes off on it ([`BlastDraw`]), soft ground-coloured discs and small chunks,
-//! drawn by the smoke discs' and the spheres' passes.
+//! The modern look's dust and debris: where an actor hits the ground ([`ImpactDraw`]) or
+//! an explosion goes off on it ([`BlastDraw`]), a ring of soft ground-coloured discs rolling
+//! outward and small chunks thrown on arcs, drawn by the smoke discs' and the spheres' passes.
 //!
 //! As with the explosions, everything is a pure function of the impact and its age (`[I4]`): each
 //! particle's draws come from a hash of the slot, the trigger and its index, its place is
@@ -11,7 +11,12 @@ use glam::Vec3;
 use stunt_core::scene::{BlastDraw, BlastGround, BlastSolid, IMPACT_LIFE_TICKS, ImpactDraw};
 
 use super::{Draws, Keep, Kind, Sphere, basis, ease, mix, smoothstep, source_key};
-use crate::renderer::Dust;
+
+/// How many discs a ring has.
+const RING_DISCS: u64 = 16;
+
+/// How many chunks a burst throws.
+const CHUNKS: u64 = 16;
 
 /// How long the dust discs last, in ticks: the chunks last [`IMPACT_LIFE_TICKS`].
 const DISC_LIFE_TICKS: f32 = 75.0;
@@ -54,8 +59,6 @@ pub(crate) struct Burst<'a> {
     /// Its age as a share of its discs' life (0 to 1), and of its chunks'.
     disc_age: f32,
     chunk_age: f32,
-    /// The direction along the ground it was moving, unit, or zero.
-    heading: Vec3,
     /// The ground's palette index under it.
     colour: Option<u8>,
     ground: &'a BlastGround,
@@ -67,8 +70,6 @@ impl<'a> Burst<'a> {
     pub(crate) fn of_impact(impact: &'a ImpactDraw) -> Self {
         let i = &impact.impact;
         let scale = (0.35 * i.radius).clamp(0.2, 2.0) * i.strength().sqrt();
-        let v = Vec3::from_array(i.before);
-        let flat = Vec3::new(v.x, 0.0, v.z);
         #[expect(clippy::cast_precision_loss, reason = "a small constant")]
         let life = IMPACT_LIFE_TICKS as f32;
         Self {
@@ -77,7 +78,6 @@ impl<'a> Burst<'a> {
             scale,
             disc_age: impact.age / DISC_LIFE_TICKS,
             chunk_age: impact.age / life,
-            heading: flat.normalize_or_zero(),
             colour: impact.colour,
             ground: &impact.ground,
             solids: &impact.solids,
@@ -100,7 +100,6 @@ impl<'a> Burst<'a> {
             scale: 0.2 * blast.size,
             disc_age: blast.age,
             chunk_age: blast.age,
-            heading: Vec3::ZERO,
             colour,
             ground: &blast.ground,
             solids: &blast.solids,
@@ -114,20 +113,15 @@ impl<'a> Burst<'a> {
         }
     }
 
-    /// Its discs (`Kind::Smoke` spheres the smoke disc pass draws) and chunks (spheres) in
-    /// `style`; nothing for [`Dust::None`] or outside its life.
-    pub(crate) fn particles(&self, style: Dust) -> (Vec<Sphere>, Vec<Sphere>) {
-        match style {
-            Dust::None => (Vec::new(), Vec::new()),
-            Dust::Ring => (self.ring(16, 1.0), Vec::new()),
-            Dust::RingDebris => (self.ring(16, 1.0), self.chunks(16, false)),
-            Dust::Spray => (self.spray(), self.chunks(6, true)),
-        }
+    /// Its discs (`Kind::Smoke` spheres the smoke disc pass draws) and chunks (spheres);
+    /// nothing outside its life.
+    pub(crate) fn particles(&self) -> (Vec<Sphere>, Vec<Sphere>) {
+        (self.ring(), self.chunks())
     }
 
-    /// `count` discs born on the ground round the spot, rolling outward and a little up,
-    /// swelling and fading, `boost` times as large.
-    fn ring(&self, count: u64, boost: f32) -> Vec<Sphere> {
+    /// [`RING_DISCS`] discs born on the ground round the spot, rolling outward and a little up,
+    /// swelling and fading.
+    fn ring(&self) -> Vec<Sphere> {
         let u = self.disc_age;
         if !(0.0..1.0).contains(&u) {
             return Vec::new();
@@ -135,12 +129,12 @@ impl<'a> Burst<'a> {
         let up = Vec3::from_array(self.ground.anchor.normal).normalize_or(Vec3::Y);
         let (a, b) = basis(up);
         let keep = self.keep();
-        let s = self.scale * boost;
+        let s = self.scale;
         let fade = smoothstep(0.0, 0.04, u) * (1.0 - u).powf(1.5);
         let mut out = Vec::new();
         #[expect(clippy::cast_precision_loss, reason = "a handful of discs")]
-        let n = count as f32;
-        for i in 0..count {
+        let n = RING_DISCS as f32;
+        for i in 0..RING_DISCS {
             let mut d = Draws::new(self.key, 1, i);
             #[expect(clippy::cast_precision_loss, reason = "a handful of discs")]
             let turn = (i as f32 + d.range(-0.35, 0.35)) / n;
@@ -162,46 +156,6 @@ impl<'a> Burst<'a> {
         out
     }
 
-    /// A directional kick-up: discs thrown forward along the heading and up in a cone, taller
-    /// and denser than the ring; the ring where there is no heading.
-    fn spray(&self) -> Vec<Sphere> {
-        if self.heading == Vec3::ZERO {
-            return self.ring(20, 1.2);
-        }
-        let u = self.disc_age;
-        if !(0.0..1.0).contains(&u) {
-            return Vec::new();
-        }
-        let up = Vec3::from_array(self.ground.anchor.normal).normalize_or(Vec3::Y);
-        let side = up.cross(self.heading).normalize_or_zero();
-        let keep = self.keep();
-        let s = self.scale;
-        let fade = smoothstep(0.0, 0.03, u) * (1.0 - u).powf(1.3);
-        let mut out = Vec::new();
-        for i in 0..24 {
-            let mut d = Draws::new(self.key, 2, i);
-            let spread = d.range(-0.6, 0.6);
-            let throw = d.range(1.5, 4.0);
-            let rise = d.range(0.6, 2.4);
-            let girth = d.range(0.55, 0.95);
-            let shade = d.range(0.9, 1.1);
-            let late = d.range(0.0, 0.25);
-            let seed = d.seed();
-            let v = ((u - late) / (1.0 - late)).clamp(0.0, 1.0);
-            if v <= 0.0 {
-                continue;
-            }
-            let e = ease(v, 3.5);
-            let dir = (self.heading + side * spread).normalize_or_zero();
-            let radius = s * girth * (0.4 + 0.9 * e);
-            let centre = self.at + dir * (s * throw * e) + up * (radius * 0.6 + s * rise * e);
-            if let Some((centre, radius)) = fit(keep, centre, radius, DISC_CORE) {
-                out.push(self.disc(centre, radius, fade.min(1.0) * 1.1, shade, seed));
-            }
-        }
-        out
-    }
-
     fn disc(&self, centre: Vec3, radius: f32, opacity: f32, shade: f32, seed: u32) -> Sphere {
         Sphere {
             kind: Kind::Smoke,
@@ -214,10 +168,9 @@ impl<'a> Burst<'a> {
         }
     }
 
-    /// `count` small chunks on ballistic arcs that bounce once, rest, and shrink away, half
-    /// ground-coloured and darkened, half the smoke grey; thrown forward along the heading when
-    /// `forward`, else every way.
-    fn chunks(&self, count: u64, forward: bool) -> Vec<Sphere> {
+    /// [`CHUNKS`] small chunks on ballistic arcs every way that bounce once, rest, and shrink
+    /// away, half ground-coloured and darkened, half the smoke grey.
+    fn chunks(&self) -> Vec<Sphere> {
         let u = self.chunk_age;
         if !(0.0..1.0).contains(&u) {
             return Vec::new();
@@ -230,13 +183,10 @@ impl<'a> Burst<'a> {
         let s = self.scale;
         let speed = s.sqrt();
         let mut out = Vec::new();
-        for i in 0..count {
+        for i in 0..CHUNKS {
             let mut d = Draws::new(self.key, 4, i);
             let angle = std::f32::consts::TAU * d.next();
-            let mut flat = a * angle.cos() + b * angle.sin();
-            if forward && self.heading != Vec3::ZERO {
-                flat = (self.heading * 1.5 + flat * 0.6).normalize_or_zero();
-            }
+            let flat = a * angle.cos() + b * angle.sin();
             let vh = speed * d.range(1.5, 4.0);
             let vy = speed * d.range(2.5, 5.5);
             let size = s * d.range(0.05, 0.11);
@@ -300,13 +250,11 @@ mod tests {
         }
     }
 
-    const STYLES: [Dust; 3] = [Dust::Ring, Dust::RingDebris, Dust::Spray];
-
     /// Every disc's core and every chunk is clear of the ground and the solids.
-    fn assert_kept_out(draw: &ImpactDraw, style: Dust) {
+    fn assert_kept_out(draw: &ImpactDraw) {
         let burst = Burst::of_impact(draw);
         let keep = burst.keep();
-        let (discs, chunks) = burst.particles(style);
+        let (discs, chunks) = burst.particles();
         for (s, share) in discs
             .iter()
             .map(|s| (s, DISC_CORE))
@@ -315,7 +263,7 @@ mod tests {
             let room = keep.clearance(s.centre, s.radius * share);
             assert!(
                 room >= s.radius * share - 1e-3,
-                "{style:?} at {}: {s:?} has {room}",
+                "at {}: {s:?} has {room}",
                 draw.age
             );
         }
@@ -323,15 +271,13 @@ mod tests {
 
     #[test]
     fn dust_stays_above_the_ground_and_out_of_the_solids() {
-        // A wall in the spray's way and a car parked on the spot's edge.
+        // A wall in the ring's way and a car parked on the spot's edge.
         let solids = vec![
             BlastSolid::aligned([13.0, 0.0, -10.0], [13.5, 5.0, 0.0]),
             BlastSolid::aligned([7.0, 0.0, -8.0], [9.0, 1.5, -6.5]),
         ];
-        for style in STYLES {
-            for age in [0.5, 2.0, 5.0, 10.0, 20.0, 40.0, 70.0, 100.0, 140.0] {
-                assert_kept_out(&impact(solids.clone(), age), style);
-            }
+        for age in [0.5, 2.0, 5.0, 10.0, 20.0, 40.0, 70.0, 100.0, 140.0] {
+            assert_kept_out(&impact(solids.clone(), age));
         }
     }
 
@@ -339,30 +285,22 @@ mod tests {
     fn nothing_is_drawn_before_or_after_the_dust() {
         #[expect(clippy::cast_precision_loss, reason = "a small constant")]
         let life = IMPACT_LIFE_TICKS as f32;
-        for style in STYLES {
-            for age in [-1.0, life, life + 10.0] {
-                let (discs, chunks) = Burst::of_impact(&impact(Vec::new(), age)).particles(style);
-                assert!(discs.is_empty() && chunks.is_empty(), "{style:?} at {age}");
-            }
-            let (discs, _) = Burst::of_impact(&impact(Vec::new(), 10.0)).particles(style);
-            assert!(!discs.is_empty(), "{style:?} draws discs while up");
-            assert!(
-                discs.iter().all(|d| d.colour == Some(91)),
-                "ground-coloured"
-            );
+        for age in [-1.0, life, life + 10.0] {
+            let (discs, chunks) = Burst::of_impact(&impact(Vec::new(), age)).particles();
+            assert!(discs.is_empty() && chunks.is_empty(), "at {age}");
         }
+        let (discs, chunks) = Burst::of_impact(&impact(Vec::new(), 10.0)).particles();
+        assert!(!discs.is_empty() && !chunks.is_empty(), "drawn while up");
         assert!(
-            Burst::of_impact(&impact(Vec::new(), 10.0))
-                .particles(Dust::None)
-                .0
-                .is_empty()
+            discs.iter().all(|d| d.colour == Some(91)),
+            "ground-coloured"
         );
     }
 
     #[test]
     fn the_same_impact_gives_the_same_dust() {
-        let a = Burst::of_impact(&impact(Vec::new(), 12.5)).particles(Dust::RingDebris);
-        let b = Burst::of_impact(&impact(Vec::new(), 12.5)).particles(Dust::RingDebris);
+        let a = Burst::of_impact(&impact(Vec::new(), 12.5)).particles();
+        let b = Burst::of_impact(&impact(Vec::new(), 12.5)).particles();
         assert_eq!(a, b);
     }
 }

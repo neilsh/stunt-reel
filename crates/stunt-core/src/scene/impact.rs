@@ -13,7 +13,7 @@ use std::collections::{BTreeMap, HashMap};
 use crate::contracts::ActorTransform;
 use crate::flm::FilmTimeline;
 
-/// The most an impacting slot's origin stands above the ground, in metres.
+/// The most an impacting slot's lowest corner stands above the ground, in metres.
 pub const IMPACT_NEAR_METRES: f32 = 1.5;
 
 /// The least downward speed over the tick before an impact, in metres a second.
@@ -89,14 +89,12 @@ impl Impacts {
         let slots_at = |tick: u32| -> Slots {
             #[expect(clippy::cast_precision_loss, reason = "film ticks are far below 2^24")]
             let record = timeline.sample(tick as f32);
-            record
-                .map(|r| {
-                    (r.actors.iter())
-                        .filter(|a| !a.view && a.shape_id != 0)
-                        .map(|a| (a.actor_id, (a.position_meters, a.shape_id, body(a))))
-                        .collect()
-                })
-                .unwrap_or_default()
+            record.map_or_default(|r| {
+                (r.actors.iter())
+                    .filter(|a| !a.view && a.shape_id != 0)
+                    .map(|a| (a.actor_id, (a.position_meters, a.shape_id, body(a))))
+                    .collect()
+            })
         };
         let total = timeline.total_ticks();
         let mut list = Vec::new();
@@ -106,7 +104,7 @@ impl Impacts {
         }
         let mut window = [slots_at(0), slots_at(1), Slots::new()];
         for tick in 1..total {
-            window[2] = slots_at(tick + 1);
+            window[2] = slots_at(tick.saturating_add(1));
             let [before, now, after] = &window;
             let mut found: Vec<Impact> = now
                 .iter()
@@ -200,16 +198,15 @@ pub struct ImpactDraw {
     /// The solids round it, the slot that hit and anything at rest on the spot left out
     /// ([`super::blast_solids`]).
     pub solids: Vec<super::BlastSolid>,
-    /// The terrain patch's palette index under it; `None` off the map or without a world.
+    /// The palette index of the ground drawn under it (`FilmScene`'s `ground_colour`); `None`
+    /// off the map or without a world.
     pub colour: Option<u8>,
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::contracts::{
-        BankVariables, CameraTransform, PaletteControls, TrajectoryRecord,
-    };
+    use crate::contracts::{BankVariables, CameraTransform, PaletteControls, TrajectoryRecord};
     use crate::flm::SliceKeyframe;
 
     /// A film one slice a tick over `ticks`, slot 7 drawing shape 1 where `at(tick)` puts it.
@@ -243,7 +240,11 @@ mod tests {
 
     /// The impacts over level ground at 0 of a body whose lowest point is its origin.
     fn impacts(timeline: &FilmTimeline) -> Impacts {
-        Impacts::new(timeline, |_| Some(0.0), |a| Some((a.position_meters[1], 1.0)))
+        Impacts::new(
+            timeline,
+            |_| Some(0.0),
+            |a| Some((a.position_meters[1], 1.0)),
+        )
     }
 
     /// Falls from 20 m at 0.2 m a tick (10 m/s) and stops on the ground at tick 100.
@@ -262,7 +263,11 @@ mod tests {
         assert_eq!((hit.slot, hit.tick), (7, 100));
         assert_eq!(hit.at, [5.0, 0.0, -3.0]);
         assert!((hit.change() - 10.0).abs() < 0.01, "{}", hit.change());
-        assert_eq!(found, impacts(&film(0..=200, drop)), "the same film, the same impacts");
+        assert_eq!(
+            found,
+            impacts(&film(0..=200, drop)),
+            "the same film, the same impacts"
+        );
     }
 
     #[test]
@@ -279,7 +284,13 @@ mod tests {
     #[test]
     fn a_jump_or_a_drop_high_above_the_ground_hits_nothing() {
         // A slot moved 500 m in a tick (a cut), then still.
-        let cut = |t: u32| if t < 50 { [0.0, 30.0, 0.0] } else { [0.0, 0.0, 500.0] };
+        let cut = |t: u32| {
+            if t < 50 {
+                [0.0, 30.0, 0.0]
+            } else {
+                [0.0, 0.0, 500.0]
+            }
+        };
         assert!(impacts(&film(0..=100, cut)).all().is_empty());
         // The same drop stopping 10 m up (on a roof the terrain does not know).
         let roof = |t: u32| {

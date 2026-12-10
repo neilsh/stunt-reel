@@ -417,6 +417,7 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
         smoke: Smoke::Billboards,
         explosions: Explosions::TexturedFacets,
         sparks: Sparks::DEFAULT,
+        dust: true,
     };
     assert_eq!(
         effects(&["--look", "modern", "-o", "s.png", "x.FLM"]),
@@ -467,6 +468,7 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
             antialias: true,
             smoke: Smoke::Billboards,
             explosions: Explosions::TexturedFacets,
+            dust: true,
             ..ModernEffects::default()
         }
     );

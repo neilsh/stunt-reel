@@ -1,4 +1,4 @@
-//! Pins the modern look's particle smoke (`smoke_particles` in `particles.rs`,
+//! Pins the modern look's particle smoke (`smoke_particles` in `particles/mod.rs`,
 //! `vs_modern_smoke_card` in `mode13h.wgsl`): a smoke column draws in place of its cels in both
 //! particle modes, a nearer wall hides it, its discs leave the planes alone, `Smoke::Cels` and
 //! Mode 13h are untouched, and a tick draws the same twice.

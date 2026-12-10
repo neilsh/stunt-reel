@@ -512,8 +512,8 @@ impl TerrainSurface {
         self
     }
 
-    /// The palette index of the last prop triangle of [`Self::with_cover`] over `(x, z)` within
-    /// [`GROUND_LIE_TOLERANCE`] of height `y`; `None` where none is.
+    /// The palette index of the last world-mesh prop triangle lying on the terrain over `(x, z)`
+    /// within 0.2 m of height `y`; `None` where none is.
     #[must_use]
     pub fn cover_near(&self, x: f32, z: f32, y: f32) -> Option<u8> {
         self.cover
