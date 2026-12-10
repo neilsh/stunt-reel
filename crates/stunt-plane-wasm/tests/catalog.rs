@@ -79,3 +79,22 @@ fn the_writer_leaves_out_empty_markings_the_default_code_paint_and_no_rider() {
     );
     assert_eq!(parse_row(&text).unwrap(), coded, "{text}");
 }
+
+#[test]
+fn the_writer_leaves_out_a_rider_planes_empty_markings() {
+    let rows: Vec<serde_json::Value> =
+        serde_json::from_str(&committed_planes_json().unwrap()).unwrap();
+    let row = rows
+        .iter()
+        .find(|r| !r["spec"]["rider"].is_null())
+        .expect("a committed plane with a rider");
+    let spec = parse_row(&row["spec"].to_string()).unwrap();
+    let rider = spec.rider.as_ref().unwrap();
+    assert!(
+        rider.plane.markings.is_empty(),
+        "the committed rider has markings now"
+    );
+    let text = plane_row_toml(0x7F00, "test", &spec).unwrap();
+    assert!(!text.contains("rider.plane.markings"), "{text}");
+    assert_eq!(parse_row(&text).unwrap(), spec, "{text}");
+}

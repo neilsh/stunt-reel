@@ -56,14 +56,10 @@ pub fn committed_planes_json() -> Result<String, String> {
     serde_json::to_string(&out).map_err(|e| e.to_string())
 }
 
-/// `spec` as one `[[plane]]` entry in `planes.toml`'s layout, with `id` in hex.
-///
-/// # Errors
-/// Returns an error when the spec does not serialise to TOML.
-pub fn plane_row_toml(id: u16, aircraft: &str, spec: &PlaneSpec) -> Result<String, String> {
-    let mut row = toml::Table::try_from(spec).map_err(|e| e.to_string())?;
-    // The spec writes every field (a binary format needs them all, ADR 0068); planes.toml
-    // leaves out empty markings and the default code paint.
+/// Leaves out of `row`, which `spec` wrote, its empty markings and default code paint, and its
+/// rider plane's: the spec writes every field (a binary format needs them all, ADR 0068), and
+/// `planes.toml` leaves those out.
+fn prune_markings(row: &mut toml::Table, spec: &PlaneSpec) {
     if spec.markings.is_empty() {
         row.remove("markings");
     } else if spec.markings.code_paint == Ramp::default()
@@ -71,6 +67,21 @@ pub fn plane_row_toml(id: u16, aircraft: &str, spec: &PlaneSpec) -> Result<Strin
     {
         markings.remove("code_paint");
     }
+    if let Some(rider) = &spec.rider
+        && let Some(toml::Value::Table(rider_row)) = row.get_mut("rider")
+        && let Some(toml::Value::Table(plane)) = rider_row.get_mut("plane")
+    {
+        prune_markings(plane, &rider.plane);
+    }
+}
+
+/// `spec` as one `[[plane]]` entry in `planes.toml`'s layout, with `id` in hex.
+///
+/// # Errors
+/// Returns an error when the spec does not serialise to TOML.
+pub fn plane_row_toml(id: u16, aircraft: &str, spec: &PlaneSpec) -> Result<String, String> {
+    let mut row = toml::Table::try_from(spec).map_err(|e| e.to_string())?;
+    prune_markings(&mut row, spec);
     row.insert(
         "aircraft".to_owned(),
         toml::Value::String(aircraft.to_owned()),

@@ -156,4 +156,4 @@ The owner chose ADR 0068's worker on 2026-12-10.
 | Decode | page | 109, 100, 87 |
 
 The player's release wasm (`cargo build --release -p stunt-player-wasm`) grows from 3,926,533 bytes on `32f8bdf` to 5,778,584 with this change (1,114,098 to 1,548,826 with `gzip -9`).
-The same build with `fit_open_models` returning a byte instead of encoding is 5,731,890 (1,537,918 gzipped), so the open-model loader it links in is 1,805,357 bytes (423,820 gzipped) and `postcard`'s encoder 46,694 (10,908 gzipped); the decoder joins when the page links it.
+The same build with `fit_open_models` returning a byte instead of encoding is 5,731,890 (1,537,918 gzipped), so the open-model loader it links in is 1,805,357 bytes (423,820 gzipped) and the encode path 46,694 (10,908 gzipped), which is `postcard`'s encoder together with the `Serialize` code derived for every open-model type; the decoder and the `Deserialize` code join when the page links them.

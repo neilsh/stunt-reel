@@ -23,7 +23,7 @@ The fit multiplies its inputs four to five times over, so the bytes are in the f
 * **The worker hands the models over as `postcard` bytes.**
   `OpenModels` and the `stunt-core` types it holds derive `serde` behind `stunt-core`'s `serde` feature; the worker encodes them with `postcard`, posts the buffer as a transferable (no copy), and the page decodes it in about 0.1 s.
   Both ends are the same wasm build, so the bytes are never stored and carry no version.
-  `EngineOn` stays untagged in `planes.toml` and JSON, and is tagged in a binary format; `PlaneSpec` now writes every field, so the `planes.toml` writer leaves out empty markings and the default code paint itself, while JSON carries them in full.
+  `EngineOn` stays untagged in `planes.toml` and JSON, and is tagged in a binary format; `PlaneSpec` now writes every field, so the `planes.toml` writer leaves out empty markings and the default code paint itself, a rider plane's included, while JSON carries them in full.
 * **The same encoding is tested against the fit.**
   A test fits the committed open models, encodes and decodes them, and checks the result equals the fit; it replaces #2369's "baked equals fitted".
 * **The smoke cels travel with the models.**
