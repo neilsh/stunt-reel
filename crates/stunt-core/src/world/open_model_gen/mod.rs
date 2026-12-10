@@ -108,6 +108,8 @@ pub const GENERATORS: &[&str] = &[
     "crane:tower",
     "mast:radio",
     "tower:eiffel",
+    "swing:set",
+    "seesaw",
     "transformer",
     "wires",
     "tower:castle",
