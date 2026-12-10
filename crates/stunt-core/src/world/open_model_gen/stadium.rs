@@ -7,7 +7,7 @@
 )]
 
 use super::nature::hexahedron;
-use super::{GRASS, OpenModelMesh, Paint, ROOF_DARK, WALL_WHITE, cuboid};
+use super::{GRASS, OpenModelMesh, Paint, ROOF_DARK, WALL_TAN, WALL_WHITE, cuboid};
 
 /// Seating and hall walls: the grey ramp's middle levels, a blue-grey on the island palette.
 const SEATS_BLUE: Paint = Paint {
@@ -20,6 +20,18 @@ const BROWN: Paint = Paint {
     base: 144,
     dim: 1,
     bright: 6,
+};
+/// Terrace seating, light tiers: the brick ramp's middle levels, a rust brown.
+const RUST: Paint = Paint {
+    base: 144,
+    dim: 4,
+    bright: 6,
+};
+/// Terrace seating, dark tiers: the brick ramp's lowest levels.
+const DARK_BROWN: Paint = Paint {
+    base: 144,
+    dim: 0,
+    bright: 3,
 };
 /// A hall's roof: the red ramp's darkest levels.
 const MAROON: Paint = Paint {
@@ -47,6 +59,8 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "stadium:bowl:brown:pitch" => bowl(m, BROWN, Floor::Pitch, false),
         "stadium:seats" => seats(m),
         "stadium:stand" => stand(m),
+        "stadium:terrace" => terrace(m, 0.0),
+        "stadium:terrace:end" => terrace(m, 0.25),
         "stadium:field" => field(m),
         _ => return None,
     }
@@ -170,6 +184,44 @@ fn stand(mesh: &mut OpenModelMesh) {
     cuboid(mesh, [0.0, 0.0, 0.0], [1.0, 1.0, back_wall], BROWN);
 }
 
+/// A terraced stand: four rust and brown tiers stepping down from a tan-rimmed brown back wall
+/// at `z = 0` to a low tan lip at `z = 1`, the front pulled in by `front_in` on each side.
+fn terrace(mesh: &mut OpenModelMesh, front_in: f32) {
+    const TIERS: usize = 4;
+    let back_wall = 0.08;
+    let (top_back, top_front) = (0.92f32, 0.1f32);
+    let at = |t: f32| {
+        (
+            back_wall + (1.0 - back_wall) * t,
+            top_back + (top_front - top_back) * t,
+        )
+    };
+    #[expect(clippy::cast_precision_loss, reason = "tier counts are below 8")]
+    for tier in 0..TIERS {
+        let (t0, t1) = (tier as f32 / TIERS as f32, (tier + 1) as f32 / TIERS as f32);
+        let paint = if tier % 2 == 0 { RUST } else { DARK_BROWN };
+        hexahedron(
+            mesh,
+            |i, j, k| {
+                let t = if k { t1 } else { t0 };
+                let (z, y) = at(t);
+                let inset = front_in * t;
+                let x = if i { 1.0 - inset } else { inset };
+                [x, if j { y } else { 0.0 }, z]
+            },
+            paint,
+        );
+    }
+    cuboid(mesh, [0.0, 0.0, 0.0], [1.0, 0.92, back_wall], BROWN);
+    cuboid(mesh, [0.0, 0.92, 0.0], [1.0, 1.0, back_wall], WALL_TAN);
+    cuboid(
+        mesh,
+        [front_in, 0.0, 0.96],
+        [1.0 - front_in, 0.12, 1.0],
+        WALL_TAN,
+    );
+}
+
 /// The marked field: a grey-green surround, a green pitch long in `x` and white lines across.
 fn field(mesh: &mut OpenModelMesh) {
     cuboid(mesh, [0.0, 0.0, 0.0], [1.0, 0.4, 1.0], GREY_GREEN);
@@ -183,5 +235,24 @@ fn field(mesh: &mut OpenModelMesh) {
             [x + 0.005, 1.0, 0.8],
             WALL_WHITE,
         );
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn terrace_has_several_paints_and_a_high_back() {
+        let m = mesh("stadium:terrace").expect("terrace generator");
+        let paints: std::collections::BTreeSet<u8> = m.triangles.iter().map(|t| t.1).collect();
+        assert!(paints.len() >= 3);
+        let top = m
+            .triangles
+            .iter()
+            .flat_map(|t| t.0)
+            .max_by(|a, b| a[1].total_cmp(&b[1]))
+            .expect("corners");
+        assert!(top[2] < 0.1, "highest corner at z = {}", top[2]);
     }
 }

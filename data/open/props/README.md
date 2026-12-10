@@ -26,6 +26,7 @@ Beyond each shape's bounding box, no names, shape geometry or bytes of a game fi
 - Rotated scenery variants (issue #2105): each the generator of the covered id it reuses, with its own shapes.csv box, turned a quarter where its extents are swapped.
 - Unplaced ground, road, hill and rock scenery (issue #2111): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
 - Unplaced stadium scenery (issue #2116): boxes from `shapes.csv`; new `stadium:*` generators (octagonal halls and bowls, stand sections, a seating slab and a marked field), picked from pictures of the shape; flat ids are not solid.
+- Stadium stands (issue #2215): `stadium:terrace` (side stands) and `stadium:terrace:end` (trapezoid end stands) replace the gabled house on 0x0378-0x037B: four alternating rust and dark-brown tiers stepping down from a tan-rimmed back wall to a tan lip, read from pictures of the shapes.
 - Standing stones (issue #2119): boxes from `shapes.csv`; new `stonehenge:trilithon` and `stonehenge:row` generators, picked from pictures of the shape.
 - Unplaced flags, wires, bridges, fences, signs and vehicles (issue #2112): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
 - One-off scenery (issues #2121 and #2149): `scenery:` generators drawn from a picture of each original (`scenery.rs`, `scenery_ground.rs`), boxes from shapes.csv.
