@@ -1786,7 +1786,7 @@ fn tower_water() -> OpenModelMesh {
     mesh
 }
 
-/// The lighthouse as a low keeper's house under a shallow roof with a slim white tower
+/// The lighthouse as a low keeper's house under a shallow roof with a slim grey tower
 /// at one end, a dark gallery and a white lamp cap, in a unit box.
 fn lighthouse() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
@@ -2167,6 +2167,7 @@ mod tests {
             "wires",
             "tower:castle",
             "tower:water",
+            "lighthouse",
             "tower:bridge",
             "billboard",
         ];
