@@ -102,6 +102,7 @@ pub const GENERATORS: &[&str] = &[
     "building:gable:board",
     "pylon",
     "pylon:lattice",
+    "transformer",
     "wires",
     "tower:castle",
     "tower:water",
@@ -727,6 +728,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "town_block:7" => Some(town_block(7)),
         "pylon" => Some(pylon()),
         "pylon:lattice" => Some(pylon_lattice()),
+        "transformer" => Some(transformer()),
         "wires" => Some(wires()),
         "tower:castle" => Some(tower_castle()),
         "tower:water" => Some(tower_water()),
@@ -1267,6 +1269,45 @@ fn pylon_lattice() -> OpenModelMesh {
     }
     cuboid(&mut mesh, [0.0, 0.62, 0.47], [1.0, 0.66, 0.53], WALL_WHITE);
     cuboid(&mut mesh, [0.1, 0.78, 0.47], [0.9, 0.82, 0.53], WALL_WHITE);
+    mesh
+}
+
+/// A substation transformer on its pad, in a unit box: a grey tank with radiator fins and three
+/// porcelain bushings, with four conductors rising to the box top (#2229).
+///
+/// The game's shape is a low pad with two small frames and stays rising to the box top.
+fn transformer() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    cuboid(&mut mesh, [0.25, 0.0, 0.0], [0.75, 0.07, 0.26], WALL_WHITE);
+    cuboid(&mut mesh, [0.75, 0.0, 0.0], [1.0, 0.04, 0.26], HANGAR_OLIVE);
+    cuboid(&mut mesh, [0.3, 0.07, 0.04], [0.7, 0.32, 0.2], WALL_GREY);
+    for x in [0.325, 0.4, 0.475, 0.525, 0.6, 0.675] {
+        cuboid(
+            &mut mesh,
+            [x - 0.01, 0.09, 0.2],
+            [x + 0.01, 0.3, 0.235],
+            WALL_GREY,
+        );
+    }
+    for x in [0.35, 0.5, 0.65] {
+        cuboid(
+            &mut mesh,
+            [x - 0.02, 0.32, 0.09],
+            [x + 0.02, 0.4, 0.15],
+            WALL_TAN,
+        );
+    }
+    for (x, to_x) in [(0.35, 0.01), (0.65, 0.99)] {
+        for to_z in [0.55, 0.99] {
+            bar(
+                &mut mesh,
+                [x, 0.4, 0.12],
+                [to_x, 0.99, to_z],
+                0.012,
+                WALL_GREY,
+            );
+        }
+    }
     mesh
 }
 
@@ -2137,6 +2178,25 @@ mod tests {
                 .all(|&p| on_ramp(p, CHIMNEY_CONCRETE))
         );
         assert!(!paints_between(0.2, 0.8).is_empty());
+    }
+
+    #[test]
+    fn the_transformer_has_four_conductors_and_nothing_dark() {
+        let mesh = generator_mesh("transformer").expect("transformer");
+        assert!(
+            mesh.triangles
+                .iter()
+                .all(|(_, paint)| !on_ramp(*paint, ROOF_DARK))
+        );
+        let high = mesh
+            .triangles
+            .iter()
+            .filter(|(corners, _)| corners.iter().any(|c| c[1] > 0.95))
+            .count();
+        assert!(
+            high >= 4 * 4,
+            "four conductors reach the top: {high} triangles"
+        );
     }
 
     #[test]

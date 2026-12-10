@@ -35,6 +35,7 @@ Beyond each shape's bounding box, no names, shape geometry or bytes of a game fi
 - Unplaced trees, tree rows and hedges (issue #2114): each the family generator suggested by a picture of the shape, boxes from shapes.csv.
 - Bush clumps (issue #2214): `0x075C`-`0x076F` draw `tree:lowpoly:clump:<leaf>`, three trunkless round crowns, with the leaf band picked from the mean colour of each shape's picture.
 - Power station stacks and transmission towers (issue #2216): `0x0316` and `0x0318` draw `tower:chimney` (near-white tiers, outside the palette range the modern look cuts windows into), the nine `0x05B3`-`0x05BB` towers `pylon:lattice`, from pictures of the shape.
+- Substation pads (issue #2229): `0x05A7` and `0x05A8` draw `transformer`, a tank with bushings and four conductors, from a picture of the shape.
 
 ## Keys
 
