@@ -687,6 +687,10 @@ id = 0x3F17
 generator = "flat:fill:olive"
 
 [[prop]]
+id = 0x3F18
+generator = "flat:fill:olive"
+
+[[prop]]
 id = 0x3F4E
 generator = "flat:fill:sand"
 
@@ -696,6 +700,11 @@ generator = "flat:fill:sand"
 
 [[prop]]
 id = 0x4005
+solid = true
+generator = "flat:fill:lawn"
+
+[[prop]]
+id = 0x4006
 solid = true
 generator = "flat:fill:lawn"
 
