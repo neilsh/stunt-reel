@@ -13,6 +13,7 @@ const speedSelect = $<HTMLSelectElement>("speed");
 const playButton = $<HTMLButtonElement>("play");
 const seek = $<HTMLInputElement>("seek");
 const time = $<HTMLSpanElement>("time");
+const recordButton = $<HTMLButtonElement>("record");
 
 function say(text: string, error = false) {
   status.textContent = text;
@@ -115,6 +116,41 @@ async function drop(files: FileList) {
   load();
 }
 
+/** Records the canvas as it is drawn, from the moment of the click until the next click (#2246). */
+let recorder: MediaRecorder | null = null;
+let clipChunks: Blob[] = [];
+
+function startRecording() {
+  const type = ["video/webm;codecs=vp9", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t)) ?? "video/webm";
+  const stream = canvas.captureStream(30);
+  const next = new MediaRecorder(stream, { mimeType: type });
+  clipChunks = [];
+  next.ondataavailable = (event) => {
+    if (event.data.size > 0) clipChunks.push(event.data);
+  };
+  next.onstop = () => {
+    const url = URL.createObjectURL(new Blob(clipChunks, { type: "video/webm" }));
+    const name = filmSelect.selectedOptions[0].text.replace(/[^A-Za-z0-9]+/g, "-").replace(/^-+|-+$/g, "") || "film";
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${name}-clip.webm`;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    clipChunks = [];
+  };
+  next.start(1000);
+  recorder = next;
+  recordButton.textContent = "Stop recording";
+  say("Recording the picture. Click Stop recording to save the clip as a WebM file; sound is not recorded yet.");
+}
+
+function stopRecording() {
+  recorder?.stop();
+  recorder = null;
+  recordButton.textContent = "Record clip";
+  say("Clip saved as a WebM download.");
+}
+
 let last = performance.now();
 function tick(now: number) {
   fitCanvas();
@@ -143,6 +179,12 @@ async function main() {
   load();
 
   for (const control of [filmSelect, lookSelect, speedSelect, playButton, seek]) control.disabled = false;
+  if (typeof MediaRecorder !== "undefined" && typeof canvas.captureStream === "function") {
+    recordButton.disabled = false;
+    recordButton.addEventListener("click", () => (recorder ? stopRecording() : startRecording()));
+  } else {
+    recordButton.title = "This browser cannot record video from the canvas.";
+  }
   filmSelect.addEventListener("change", load);
   lookSelect.addEventListener("change", changeLook);
   speedSelect.addEventListener("change", () => player.set_speed(Number(speedSelect.value)));
