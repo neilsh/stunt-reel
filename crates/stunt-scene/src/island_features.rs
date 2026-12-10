@@ -221,8 +221,10 @@ pub fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, String> {
         .collect()
 }
 
-/// Reads `features.toml` and the props ([`load_props`]) from the open-model folder `assets` names, applying `planes.toml`'s plane specs when present, and giving props and city grids the pack models `prop_assets.toml` maps them to, their colours and the smoke cels' snapped to the palette `palette.toml` recolours, when present: its open-model folder's tables, and the packs
-/// `prop_assets.toml` and the smoke cels name.
+/// Reads `features.toml` and the props ([`load_props`]) from the open-model folder `assets`
+/// names, applying `planes.toml`'s plane specs when present.
+/// Props and city grids get the pack models `prop_assets.toml` maps them to, and their colours
+/// and the smoke cels' are snapped to the palette `palette.toml` recolours, when present.
 pub fn load_open_models(assets: &OpenAssets<'_>) -> Result<OpenModels, String> {
     let optional = |name: &str| assets.text(&assets.open_key(name));
     let palette = match optional("palette.toml")? {

@@ -201,10 +201,11 @@ debug = false
 [profile.dev.package.naga]
 opt-level = 3
 
-# The stunt-cli test `every_split_row_composes_its_generator_into_its_box` composes 182 buildings;
-# unoptimised it took 107 s (CI: ~360 s beside the other tests, test-rust 128 -> 492 s after #2206),
-# at opt-level 2 for these crates 5 s. The test now lives in stunt-scene (#2226), whose own code is the hot path. Their own code is the hot path, and rebuilding it
-# optimised costs far less than that test did.
+# The test `every_split_row_composes_its_generator_into_its_box` composes 182 buildings;
+# unoptimised it took 107 s in stunt-cli (CI: ~360 s beside the other tests, test-rust
+# 128 -> 492 s after #2206) and 5 s at opt-level 2. It now lives in stunt-scene (#2226), so all
+# three crates opt in: their own code is the hot path, and rebuilding it optimised costs far
+# less than that test did.
 [profile.dev.package.stunt-core]
 opt-level = 2
 
