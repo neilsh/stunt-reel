@@ -899,11 +899,6 @@ solid = true
 generator = "hedge:ell"
 
 [[prop]]
-id = 0x3F19
-solid = true
-generator = "bush:clump"
-
-[[prop]]
 id = 0x3F1A
 solid = true
 generator = "mound:fairway"
@@ -956,6 +951,11 @@ generator = "tile:path:diag"
 id = 0x3F30
 solid = true
 generator = "hedge:maze"
+
+[[prop]]
+id = 0x3F31
+solid = true
+generator = "animal:bird:grey"
 
 [[prop]]
 id = 0x3F37

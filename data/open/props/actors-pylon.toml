@@ -39,11 +39,6 @@ id = 0x05BB
 generator = "pylon:lattice"
 
 [[prop]]
-id = 0x3F25
-solid = true
-generator = "pylon"
-
-[[prop]]
 id = 0x3F42
 pass_through = true
 generator = "pylon"

@@ -1,0 +1,43 @@
+# actors-prop rows: the street furniture of issue #2290.
+# How rows are placed and what each key means: README.md beside this file.
+group = "actors-prop"
+
+[[prop]]
+id = 0x3F07
+solid = true
+generator = "prop:boombox"
+
+[[prop]]
+id = 0x3F0D
+solid = true
+generator = "prop:callbox"
+
+[[prop]]
+id = 0x3F19
+solid = true
+generator = "prop:bin:lid"
+
+[[prop]]
+id = 0x3F25
+solid = true
+generator = "prop:post:basin:z:t"
+
+[[prop]]
+id = 0x3F29
+solid = true
+generator = "prop:bench:plank:z"
+
+[[prop]]
+id = 0x3F33
+solid = true
+generator = "prop:bench:slats"
+
+[[prop]]
+id = 0x3F34
+solid = true
+generator = "prop:booth"
+
+[[prop]]
+id = 0x3F35
+solid = true
+generator = "prop:toilet"

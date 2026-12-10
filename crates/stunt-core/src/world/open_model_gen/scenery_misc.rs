@@ -31,7 +31,13 @@ const GREY_GREEN: Paint = Paint {
 };
 
 /// One slab: its plan `[u, v]`, from `low` to `high`, its top scaled about the plan's centre.
-struct Part(&'static [[f32; 2]], f32, f32, f32, Paint);
+pub(super) struct Part(
+    pub(super) &'static [[f32; 2]],
+    pub(super) f32,
+    pub(super) f32,
+    pub(super) f32,
+    pub(super) Paint,
+);
 
 /// Generator names and their slabs.
 const TABLE: &[(&str, &[Part])] = &[
@@ -1567,8 +1573,13 @@ const TABLE: &[(&str, &[Part])] = &[
 
 /// The mesh for the one-off `name`, or `None` for another name.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
+    table_mesh(TABLE, name)
+}
+
+/// The mesh of the entry of `table` that `name` (less its `:z` and `:t` suffixes) names.
+pub(super) fn table_mesh(table: &[(&str, &[Part])], name: &str) -> Option<OpenModelMesh> {
     let (base, long_z, half) = suffixes(name);
-    let (_, parts) = TABLE.iter().find(|(n, _)| *n == base)?;
+    let (_, parts) = table.iter().find(|(n, _)| *n == base)?;
     let mut mesh = OpenModelMesh::default();
     for &Part(points, low, high, top, paint) in *parts {
         #[expect(clippy::cast_precision_loss, reason = "a polygon has a few corners")]

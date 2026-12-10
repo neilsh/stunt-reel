@@ -13,11 +13,6 @@ solid = true
 generator = "billboard"
 
 [[prop]]
-id = 0x3F07
-solid = true
-generator = "billboard"
-
-[[prop]]
 id = 0x3F08
 solid = true
 generator = "billboard"

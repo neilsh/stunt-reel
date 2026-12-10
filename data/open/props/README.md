@@ -6,6 +6,7 @@ stunt-cli's `island_features` module reads every `*.toml` file here, in name ord
 ## Provenance
 
 Game-derived functional data ([NOTICE.md](../../../NOTICE.md)): each row is a film's shape reference and, where it sets `min`/`max`, the extent of its decoded shape in [I1] metres about the shape origin, otherwise taken from `shapes.csv`; class, flags, generators and groups are ours, except `plane`, which is game-derived.
+Street furniture (`actors-prop.toml`, #2290): `prop:` slab-table generators read from each original's prop-sheet views.
 Beyond each shape's bounding box, no names, shape geometry or bytes of a game file.
 
 - Vault actors (issue #1846): boxes rounded to 0.1 m.

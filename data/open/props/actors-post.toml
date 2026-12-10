@@ -8,11 +8,6 @@ solid = true
 generator = "post"
 
 [[prop]]
-id = 0x3F0D
-solid = true
-generator = "post"
-
-[[prop]]
 id = 0x3F21
 solid = true
 generator = "post"

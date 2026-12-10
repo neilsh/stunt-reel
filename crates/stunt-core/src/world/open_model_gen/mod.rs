@@ -9,6 +9,7 @@ mod letters;
 mod lowpoly_tree;
 mod marker;
 mod nature;
+mod props;
 mod scenery;
 mod scenery_ground;
 mod scenery_misc;
@@ -186,6 +187,16 @@ pub const GENERATORS: &[&str] = &[
     "scenery:wall:stepped",
     "scenery:strip:maroon",
     "scenery:plank",
+    "prop:boombox",
+    "prop:callbox",
+    "prop:bin:lid",
+    "prop:bench:plank",
+    "prop:bench:plank:z",
+    "prop:bench:slats",
+    "prop:booth",
+    "prop:toilet",
+    "prop:post:basin",
+    "prop:post:basin:z:t",
     "scenery:rail:posts",
     "scenery:deck:stripe",
     "scenery:bridge:ramps",
@@ -755,6 +766,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| scenery_ground::mesh(name))
             .or_else(|| scenery_ship::mesh(name))
             .or_else(|| scenery_misc::mesh(name))
+            .or_else(|| props::mesh(name))
             .or_else(|| buildings::mesh(name))
             .or_else(|| animal::mesh(name))
             .or_else(|| signs::mesh(name))
