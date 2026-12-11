@@ -2,6 +2,7 @@
 //! unit box, nose toward `+z`, feet or belly on `y = 0`; no game geometry.
 
 use super::super::open_model_vehicle::paint;
+use super::scenery_ship::{orient, suffixes};
 use super::{OpenModelMesh, Paint, cuboid, loft};
 
 /// The kinds an `animal:<kind>:<colour>` row may name, by build: tall-necked,
@@ -26,7 +27,17 @@ struct Quadruped {
 }
 
 /// The mesh of an `animal:<kind>:<colour>` name, or `None` when it names no kind or colour.
+/// A `:z` suffix quarter-turns it and a `:t` suffix half-turns it, as for ship sections, so
+/// a row can put the face where the game shape's is.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
+    let (base, long_z, half) = suffixes(name);
+    let mut mesh = unturned(base)?;
+    orient(&mut mesh, long_z, half);
+    Some(mesh)
+}
+
+/// The mesh of a bare `animal:<kind>:<colour>` name, facing `+z`.
+fn unturned(name: &str) -> Option<OpenModelMesh> {
     let mut words = name.split(':');
     if words.next() != Some("animal") {
         return None;
@@ -315,12 +326,30 @@ mod tests {
     }
 
     #[test]
+    fn a_turn_suffix_turns_the_animal_about_y() {
+        for name in every_name() {
+            let plain = mesh(&name).expect("animal");
+            let turned = mesh(&format!("{name}:z")).expect("turned animal");
+            let mut expected = plain.clone();
+            for (corners, _) in &mut expected.triangles {
+                for c in corners.iter_mut() {
+                    *c = [c[2], c[1], 1.0 - c[0]];
+                }
+            }
+            assert_eq!(turned.triangles, expected.triangles, "{name}:z");
+            let half = mesh(&format!("{name}:t")).expect("half-turned animal");
+            assert_eq!(half.triangles.len(), plain.triangles.len(), "{name}:t");
+        }
+    }
+
+    #[test]
     fn an_unknown_animal_has_no_mesh() {
         for name in [
             "animal:huge:tan",
             "animal:large:red",
             "animal:large",
             "animal:bird:tan:x",
+            "animal:bird:grey:q",
             "vehicle:car:tan",
         ] {
             assert!(mesh(name).is_none(), "{name}");
