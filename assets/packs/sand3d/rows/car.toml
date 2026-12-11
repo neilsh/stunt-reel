@@ -1,0 +1,149 @@
+# The car family's rows: templates/car.py draws each id (docs/howto/write-a-sand3d-family-template.md).
+# `mise run sand3d-rows -- --family car` scaffolds a row per id; fill its params from the shape's sheet.
+
+# military Humvee, desert camouflage, roof gun
+[[row]]
+id = 0x3E13
+program = "templates/car.py"
+entry = "car"
+params = { seed = 15891, style = "suv", body = "#b89a62", camo = "#5a6a3a", roof_item = "gun" }
+
+# military jeep, olive
+[[row]]
+id = 0x3E14
+program = "templates/car.py"
+entry = "car"
+params = { seed = 15892, style = "jeep", body = "#6b7048", trim = "", glass = "glass", axles = 2 }
+
+# military field ambulance, olive, red cross
+[[row]]
+id = 0x3E47
+program = "templates/car.py"
+entry = "car"
+params = { seed = 15943, style = "truck", body = "#6b7048", emblem = "red" }
+
+# military van, olive
+[[row]]
+id = 0x411B
+program = "templates/car.py"
+entry = "car"
+params = { seed = 16667, style = "van", body = "#6b7048" }
+
+# red sports car
+[[row]]
+id = 0x4131
+program = "templates/car.py"
+entry = "car"
+params = { seed = 16689, style = "sports", body = "red", trim = "", glass = "glass", axles = 2 }
+
+# white limousine
+[[row]]
+id = 0x4133
+program = "templates/car.py"
+entry = "car"
+params = { seed = 16691, style = "limo", body = "white", trim = "", glass = "glass", axles = 2 }
+
+# black limousine
+[[row]]
+id = 0x4134
+program = "templates/car.py"
+entry = "car"
+params = { seed = 16692, style = "limo", body = "black", trim = "", glass = "glass", axles = 2 }
+
+# white mail van
+[[row]]
+id = 0x4136
+program = "templates/car.py"
+entry = "car"
+params = { seed = 16694, style = "van", body = "white", trim = "", glass = "glass", axles = 2 }
+
+# white van
+[[row]]
+id = 0x4137
+program = "templates/car.py"
+entry = "car"
+params = { seed = 16695, style = "van", body = "white", trim = "", glass = "glass", axles = 2 }
+
+# SWAT van: blue below, white above, light bar
+[[row]]
+id = 0x413F
+program = "templates/car.py"
+entry = "car"
+params = { seed = 16703, style = "van", body = "#2c5aa0", glass = "white", roof_item = "lightbar" }
+
+# tan tow truck with a boom
+[[row]]
+id = 0x4140
+program = "templates/car.py"
+entry = "car"
+params = { seed = 16704, style = "pickup", body = "#b89a62", roof_item = "boom" }
+
+# police car: white, blue stripe, light bar
+[[row]]
+id = 0x4143
+program = "templates/car.py"
+entry = "car"
+params = { seed = 16707, style = "sedan", body = "white", stripe = "#2c5aa0", roof_item = "lightbar" }
+
+# red sports car
+[[row]]
+id = 0x4144
+program = "templates/car.py"
+entry = "car"
+params = { seed = 16708, style = "sports", body = "red", trim = "", glass = "glass", axles = 2 }
+
+# blue open-wheel racer
+[[row]]
+id = 0x4145
+program = "templates/car.py"
+entry = "car"
+params = { seed = 16709, style = "racer", body = "#3060b0", trim = "", glass = "glass", axles = 2 }
+
+# grey-green estate
+[[row]]
+id = 0x4146
+program = "templates/car.py"
+entry = "car"
+params = { seed = 16710, style = "suv", body = "#6a8a7a", trim = "", glass = "glass", axles = 2 }
+
+# blue van
+[[row]]
+id = 0x4151
+program = "templates/car.py"
+entry = "car"
+params = { seed = 16721, style = "van", body = "#4a78c0", trim = "", glass = "glass", axles = 2 }
+
+# brown van
+[[row]]
+id = 0x4152
+program = "templates/car.py"
+entry = "car"
+params = { seed = 16722, style = "van", body = "#6b4026" }
+
+# tan sports car
+[[row]]
+id = 0x4155
+program = "templates/car.py"
+entry = "car"
+params = { seed = 16725, style = "sports", body = "#b89a62", trim = "", glass = "glass", axles = 2 }
+
+# brown windowless panel van
+[[row]]
+id = 0x4157
+program = "templates/car.py"
+entry = "car"
+params = { seed = 16727, style = "van", body = "#6b4026", glass = "#6b4026" }
+
+# white stock car, red stripe
+[[row]]
+id = 0x4158
+program = "templates/car.py"
+entry = "car"
+params = { seed = 16728, style = "sports", body = "white", stripe = "red" }
+
+# taxi, ochre for its yellow (no yellow in the palette), checker band, roof sign
+[[row]]
+id = 0x415C
+program = "templates/car.py"
+entry = "car"
+params = { seed = 16732, style = "sedan", body = "ochre", stripe = "black", roof_item = "sign" }

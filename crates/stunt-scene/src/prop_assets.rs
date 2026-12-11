@@ -37,9 +37,21 @@ struct AssetsFile {
 #[serde(deny_unknown_fields)]
 pub(crate) struct PackFile {
     #[serde(default)]
+    pub(crate) pack: PackHeader,
+    #[serde(default)]
     pub(crate) asset: Vec<AssetRow>,
     #[serde(default)]
     composite: Vec<CompositeRow>,
+}
+
+/// A table pack's `[pack]` header.
+#[derive(Default, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PackHeader {
+    /// Whether the pack's models are built in their box's orientation, so the loader turns them
+    /// by their row's `yaw` alone ([`OpenModelMesh::keep_orientation`]).
+    #[serde(default)]
+    pub(crate) keep_orientation: bool,
 }
 
 /// Parses and checks a table pack ([`PackFile`]).
@@ -524,7 +536,9 @@ pub fn apply_prop_assets(
                     .models
                     .get(usize::from(p.id) % row.models.len().max(1))
                     .ok_or_else(|| format!("packs/{name}.toml: a row without models"))?;
-                p.mesh = Some(loader.row_model(model, row, &pack.composite, name)?);
+                let mut mesh = loader.row_model(model, row, &pack.composite, name)?;
+                mesh.keep_orientation = pack.pack.keep_orientation;
+                p.mesh = Some(mesh);
                 p.plane = None;
             }
             Resolved::Floor => {
@@ -1702,6 +1716,7 @@ mod tests {
         for bad in [
             "[[asset]]\nid = 1\nmodels = [\"m.glb\"]\n",
             "[[composite]]\nname = \"a\"\nparts = []\n",
+            "[pack]\nkeep_orientation = true\n",
         ] {
             let checked = toml::from_str::<AssetsFile>(bad)
                 .map_err(|e| e.to_string())
@@ -1735,6 +1750,33 @@ mod tests {
                 .as_ref()
                 .is_some_and(|m| !m.triangles.is_empty())
         );
+    }
+
+    /// A pack whose header keeps orientation marks each mesh it draws so, and no other pack's
+    /// (D1, #2406); a row may not carry the key.
+    #[test]
+    fn a_kept_orientation_pack_marks_its_meshes() {
+        let police = "kenney/Car Kit/Models/GLB format/police.glb";
+        let row = format!("[[asset]]\nid = 0x0102\nmodels = [\"{police}\"]\n");
+        let kept = format!("[pack]\nkeep_orientation = true\n\n{row}");
+        let source = mem_source(
+            &[
+                ("open/packs/sand3d.toml", &kept),
+                ("open/packs/kenney.toml", &row),
+            ],
+            &[
+                police,
+                "kenney/Car Kit/Models/GLB format/Textures/colormap.png",
+            ],
+        );
+        for (order, want) in [("sand3d", true), ("kenney", false)] {
+            let after = applied(&source, order, vec![car(0x0102, None)]).expect("applies");
+            let mesh = after[0].mesh.as_ref().expect("a pack mesh");
+            assert_eq!(mesh.keep_orientation, want, "{order}");
+        }
+        let on_row =
+            format!("[[asset]]\nid = 1\nkeep_orientation = true\nmodels = [\"{police}\"]\n");
+        assert!(parse_pack(&on_row).is_err(), "not a row key");
     }
 
     #[test]
@@ -1949,10 +1991,10 @@ mod tests {
         }
         let want = [
             ("floor", 1),
-            ("generated", 2303),
+            ("generated", 2282),
             ("kenney", 43),
             ("picks", 37),
-            ("sand3d", 1),
+            ("sand3d", 22),
         ];
         assert_eq!(counts.into_iter().collect::<Vec<_>>(), want);
         assert_eq!(floor, [0x0101]);

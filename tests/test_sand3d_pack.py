@@ -23,7 +23,8 @@ import bake_sand3d  # noqa: E402 - a script, beside the tests' path
 
 def test_budget() -> None:
     """Each shared case (Rust's gate reads the same file): ten times the original, clamped to
-    200..2,000, halved when heavy, never below the original."""
+    200..2,000, cut to the placement share ``max(60, 100000 // near)``, never below the
+    original."""
     with (ROOT / "tests/fixtures/sand3d/budget-cases.csv").open(newline="") as f:
         cases = list(csv.DictReader(f))
     assert cases
@@ -46,7 +47,9 @@ def test_committed_shapes_csv_holds_every_input() -> None:
         rows = list(csv.DictReader(f))
     assert {int(r["id"], 16) for r in rows if r["min_x"]} == set(inputs)
     assert all(r["near"] for r in rows)
-    assert any(near >= sand3d_pack.HEAVY for _, near in inputs.values())
+    assert any(
+        sand3d_pack.SHARE // near < sand3d_pack.CEILING for _, near in inputs.values() if near
+    )
 
 
 # --- program hash --------------------------------------------------------------------------
@@ -66,6 +69,7 @@ def _pack(tmp_path: Path) -> Path:
 
 ROW = sand3d_pack.Row(0x3F53, "oneoffs/a.py", "a", {"k": 1}, 0, None)
 BOX = (800.0, 1120.0, 400.0)
+BUDGET = 2000
 TOOLS = {"sand3d": "1.7.0", "bpy": "5.3.1"}
 
 
@@ -76,29 +80,32 @@ def test_the_program_hash_covers_imported_pack_modules(tmp_path: Path) -> None:
     assert [p.relative_to(pack).as_posix() for p in sand3d_pack.imported_modules(
         pack / ROW.program, pack
     )] == ["parts/__init__.py", "parts/p.py", "parts/q.py"]  # fmt: skip
-    base = sand3d_pack.program_hash(ROW, pack, BOX, TOOLS)
+    base = sand3d_pack.program_hash(ROW, pack, BOX, BUDGET, TOOLS)
     (pack / "parts/r.py").write_text("Y = 2\n")
-    assert sand3d_pack.program_hash(ROW, pack, BOX, TOOLS) == base
+    assert sand3d_pack.program_hash(ROW, pack, BOX, BUDGET, TOOLS) == base
     for edited in ("parts/q.py", "parts/__init__.py"):
-        before = sand3d_pack.program_hash(ROW, pack, BOX, TOOLS)
+        before = sand3d_pack.program_hash(ROW, pack, BOX, BUDGET, TOOLS)
         (pack / edited).write_text("Z = 3\n" + (pack / edited).read_text())
-        assert sand3d_pack.program_hash(ROW, pack, BOX, TOOLS) != before, edited
+        assert sand3d_pack.program_hash(ROW, pack, BOX, BUDGET, TOOLS) != before, edited
     (pack / "parts/p.py").write_text("from . import q\n")
     with pytest.raises(ValueError, match="relative import"):
-        sand3d_pack.program_hash(ROW, pack, BOX, TOOLS)
+        sand3d_pack.program_hash(ROW, pack, BOX, BUDGET, TOOLS)
 
 
 def test_the_program_hash_covers_params_box_yaw_and_tools(tmp_path: Path) -> None:
-    """Each input a bake reads changes the hash."""
+    """Each input a bake reads, the budget included, changes the hash."""
     pack = _pack(tmp_path)
-    base = sand3d_pack.program_hash(ROW, pack, BOX, TOOLS)
+    base = sand3d_pack.program_hash(ROW, pack, BOX, BUDGET, TOOLS)
     others = [
         sand3d_pack.program_hash(
-            ROW.__class__(**{**ROW.__dict__, "params": {"k": 2}}), pack, BOX, TOOLS
+            ROW.__class__(**{**ROW.__dict__, "params": {"k": 2}}), pack, BOX, BUDGET, TOOLS
         ),
-        sand3d_pack.program_hash(ROW.__class__(**{**ROW.__dict__, "yaw": 2}), pack, BOX, TOOLS),
-        sand3d_pack.program_hash(ROW, pack, (800.0, 1120.0, 400.1), TOOLS),
-        sand3d_pack.program_hash(ROW, pack, BOX, {**TOOLS, "bpy": "5.3.2"}),
+        sand3d_pack.program_hash(
+            ROW.__class__(**{**ROW.__dict__, "yaw": 2}), pack, BOX, BUDGET, TOOLS
+        ),
+        sand3d_pack.program_hash(ROW, pack, (800.0, 1120.0, 400.1), BUDGET, TOOLS),
+        sand3d_pack.program_hash(ROW, pack, BOX, 1000, TOOLS),
+        sand3d_pack.program_hash(ROW, pack, BOX, BUDGET, {**TOOLS, "bpy": "5.3.2"}),
     ]
     assert base not in others
     assert len(set(others)) == len(others)
@@ -124,6 +131,33 @@ def test_box_mm_follows_the_loader_box_rule(tmp_path: Path) -> None:
         sand3d_pack.box_mm(0x0003, tmp_path)
     with pytest.raises(ValueError, match="no row"):
         sand3d_pack.box_mm(0x0004, tmp_path)
+
+
+def test_read_rows_reads_the_rows_folder_in_name_order(tmp_path: Path) -> None:
+    """``rows.toml`` first, then ``rows/*.toml`` by file name."""
+    pack = tmp_path / "pack"
+    (pack / "rows").mkdir(parents=True)
+    (pack / "rows.toml").write_text("[[row]]\nid = 0x0001\nprogram = 'a.py'\nentry = 'a'\n")
+    (pack / "rows/b.toml").write_text("[[row]]\nid = 0x0003\nprogram = 'c.py'\nentry = 'c'\n")
+    (pack / "rows/a.toml").write_text("[[row]]\nid = 0x0002\nprogram = 'b.py'\nentry = 'b'\n")
+    assert [row.id for row in sand3d_pack.read_rows(pack)] == [0x0001, 0x0002, 0x0003]
+
+
+def test_read_rows_rejects_an_id_repeated_across_files(tmp_path: Path) -> None:
+    """The same id in ``rows.toml`` and a ``rows/`` file names both files."""
+    pack = tmp_path / "pack"
+    (pack / "rows").mkdir(parents=True)
+    row = "[[row]]\nid = 0x0001\nprogram = 'a.py'\nentry = 'a'\n"
+    (pack / "rows.toml").write_text(row)
+    (pack / "rows/car.toml").write_text(row)
+    with pytest.raises(ValueError, match=r"rows.toml, rows/car.toml"):
+        sand3d_pack.read_rows(pack)
+
+
+def test_read_rows_needs_no_rows_folder(tmp_path: Path) -> None:
+    """``rows.toml`` alone gives its rows."""
+    (tmp_path / "rows.toml").write_text("[[row]]\nid = 0x0001\nprogram = 'a.py'\nentry = 'a'\n")
+    assert [row.id for row in sand3d_pack.read_rows(tmp_path)] == [0x0001]
 
 
 # --- GLB -----------------------------------------------------------------------------------
@@ -204,11 +238,13 @@ def test_every_glb_is_fresh_against_its_program_hash() -> None:
     assert set(hashes) == {f"glb/{p.name}" for p in (PACK / "glb").glob("*.glb")}
     tools = sand3d_pack.read_pack(PACK)["tools"]
     rows = {row.glb: row for row in sand3d_pack.read_rows(PACK)}
+    inputs = sand3d_pack.budget_inputs(OPEN / "shapes.csv")
     for model, (sha, program) in hashes.items():
         assert hashlib.sha256((PACK / model).read_bytes()).hexdigest() == sha, model
         row = rows[model]
         box = sand3d_pack.box_mm(row.id, OPEN)
-        assert sand3d_pack.program_hash(row, PACK, box, tools) == program, (
+        budget = sand3d_pack.budget(*inputs[row.id])
+        assert sand3d_pack.program_hash(row, PACK, box, budget, tools) == program, (
             f"{model} is stale: run mise run bake-sand3d"
         )
 
@@ -302,7 +338,9 @@ def test_bake_skips_an_unchanged_row(tmp_path: Path, monkeypatch: pytest.MonkeyP
     raw = _glb([{"mesh": 0}], [0], [(-0.4, 0, -0.56), (0.4, 0.4, 0.56)])
     calls = []
 
-    def stub(_python: str, row: sand3d_pack.Row, _box: tuple[float, ...], out: Path) -> None:
+    def stub(
+        _python: str, row: sand3d_pack.Row, _box: tuple[float, ...], _budget: int, out: Path
+    ) -> None:
         calls.append(row.id)
         out.write_bytes(raw)
 
