@@ -447,6 +447,7 @@ function changeQuality() {
   try {
     player.set_quality(value);
   } catch (error) {
+    qualitySelect.value = quality;
     say(`Could not switch the quality: ${error}`, true);
     return;
   }

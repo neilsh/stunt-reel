@@ -225,13 +225,16 @@ impl Player {
     pub fn set_quality(&mut self, name: &str) -> Result<(), JsValue> {
         let quality =
             Quality::parse(name).ok_or_else(|| js_error(format!("unknown quality {name}")))?;
-        self.quality = quality;
+        let previous = std::mem::replace(&mut self.quality, quality);
         let tick = self.clock.tick();
         let Some(film) = self.film.take() else {
             return Ok(());
         };
         let look = self.look;
         let result = self.load(film, look);
+        if result.is_err() {
+            self.quality = previous;
+        }
         self.clock.seek(tick);
         result
     }
