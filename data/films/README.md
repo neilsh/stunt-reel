@@ -1,0 +1,37 @@
+# Films
+
+The web player's film list and hosting manifest (#2413, step 1 of the film picker plan).
+_Source: [`plan-film-picker.md`](../../work/2026-12/2129_web-player/plan-film-picker.md)._
+
+- `catalogue.csv`: one row per distinct `.FLM` under the corpus's `siarchive/Films/`, keyed by the sha256 of its bytes, written by `mise run film-catalogue` (`stuntreel film-catalogue`).
+- `sources.toml`: the films sorted by hand as `disney`, `kit` or `unknown`, with the evidence; every other film is `community`.
+- `loads.csv`: whether each stock-only community film loads and draws on open models, written by `mise run film-sweep`, with the commit it ran on.
+
+Rerun `mise run film-catalogue` after the corpus, `sources.toml`, `loads.csv`, `data/open/shapes.csv` or the open-model audit's verdicts change.
+
+## Catalogue columns
+
+| Column | Meaning |
+| --- | --- |
+| `id` | The first 16 hex digits of `sha256`; the film's object name and link id |
+| `sha256`, `flm_bytes`, `gz_bytes` | The `.FLM`'s hash and size, and its size gzipped at the best level |
+| `collection` | The top folders it sits in (`FLMOnly`, `FLMUsnd`, `MultiFLM`, `NewPLAY`, `OldPLAY`), `;`-separated |
+| `source` | `community`, or its `sources.toml` row's source |
+| `hosting` | `hosted`, or `held:<why>`: the source, `unreadable`, `no-actors`, `custom-shapes`, `load-fails` or `unswept` |
+| `names` | Every path it has under `siarchive/Films/`, `;`-separated |
+| `alls` | Each same-stem `.ALL` beside a name, as `path:<first 16 hex of its sha256>:<bytes>` |
+| `ticks`, `cuts`, `explosions`, `titles` | Its 50 Hz length and seek-bar event counts (`stunt_player::events`), explosions being stock shapes `0x0105` to `0x010C` (`EXPLOSION_SHAPES`) |
+| `shapes` | The stock shape ids its `create` ops bind (those in `data/open/shapes.csv`), space-separated |
+| `custom` | How many other (custom) shape ids it binds |
+| `wrong_kind` | Its stock ids the open-model audit (#2272) graded `wrong-kind`, as graded on 2026-12-10 |
+
+A film is hosted only when it is a community film that reads, has actors, binds only stock shapes and loaded in the sweep.
+The audit's verdicts are read from its record.
+_Source: [#2272's `findings.csv`](../../work/2026-12/2272_open-model-audit/findings.csv)._
+
+Titles, years and creator initials join in step 7 (#2418); the held list from readmes, in step 3 (#2414).
+
+## Sources
+
+Retail films are matched by hash against the retail game's `VAULT/` films, so a copy under another name (`DINTRO`, `SINTRO`, `DPLANES`, `SPLANES`, `HIGHWAYD`, `HIGHWAYS`) is caught; `kit` marks the two that the demo kit also ships.
+The rest were sorted by reading every film's credits text for "Disney": the 1992 promo reels (`SIDEM*`, `SIDM3*`) and the tutorials whose credits read "(C) Disney" are `disney`; a film that only mentions Disney in its story or thanks stays `community`.

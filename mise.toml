@@ -389,6 +389,19 @@ description = "[re] Render one film tick once per named variant plus the game fr
 run = "uv run python python/scripts/scene_compare.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.film-catalogue]
+# The corpus comes from run_with_corpus.py in STUNT_CORPUS, as for sod-census.
+depends = ["ensure"]
+description = "[re] Write data/films/catalogue.csv, one row per distinct community or retail film with its names, archives, length, shapes and hosting, from the corpus and data/films/loads.csv (mise run film-catalogue -- [--films DIR] [--out CSV])"
+run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- film-catalogue --out data/films/catalogue.csv"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[tasks.film-sweep]
+depends = ["ensure"]
+description = "[parity] Load every stock-only community film in data/films/catalogue.csv on open models, draw its middle tick, write data/films/loads.csv and contact sheets under build/scratch/film-sweep/ (mise run film-sweep -- [--jobs N] [--timeout S] [--only ID,..] [--no-build] [--out-dir DIR])"
+run = "uv run python python/scripts/film_sweep.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.open-model-stills]
 depends = ["ensure"]
 description = "[parity] Render the fixed open-model reference stills, each film's game render beside its open-model render (LOCATION 2000, CTRY 1000, INTRO 1009, INTRUD2 9700, TRAINTNL 584), for an open-model PR's project thread (mise run open-model-stills -- [--out-dir DIR] [--only FILM,..] [--no-build] [-- <extra stuntreel args>])"
