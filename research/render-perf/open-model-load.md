@@ -48,7 +48,8 @@ On lavapipe the open models reach the page 2.1 to 5.5 s after navigation, though
 A trace of one load shows that thread blocked in synchronous calls to the GPU process (`GpuChannel::CreateCommandBuffer` at the first animation frame, and a `LayerTreeHost` teardown's `Finish`) while the GPU process builds the film's 13 render pipelines (about 1.9 s on lavapipe) and then submits its first frame (1.6 to 1.9 s).
 A message posted to the worker before it starts is forwarded by the page's thread, so the same block can also hold the worker's request, by 2.3 s in one load.
 Each stage is in `window.playerStats` as `<stage>At`, ms since navigation.
-`[Bounded Observation]`, headless Chromium 158 on lavapipe; a hardware GPU is not measured.
+On one AMD RDNA 2 laptop GPU (three cold loads, three warm) the wait is gone in four loads of six and 0.3 to 1.0 s in the other two (cold), so the open models reach the page 0.96 to 2.4 s after navigation, the worker's 0.75 to 0.81 s fit being most of it except in the two cold loads that waited.
+`[Bounded Observation]`, headless Chromium 158 on lavapipe and Chrome 158 on that one laptop.
 _Source: [The open models' 3.3 s wait traced (#2445)](../../work/2026-12/2129_web-player/journal.md#the-open-models-33-s-wait-traced-2445)._
 
 The kit island places 1,504 shape ids (660 near, 856 far); 1,357 of the 2,286 generator rows are among them (614 near), using 430 of the 766 generator names, so a fit of the island's rows first would fit about 60% of the generator rows before the first film.
@@ -62,5 +63,5 @@ _Source: [The open models' 3.3 s wait traced (#2445)](../../work/2026-12/2129_we
 
 ## Open questions
 
-1. How long the page waits for the worker's reply on a hardware GPU, where the pipelines and the first frame are cheap.
+1. What holds the page's thread, and so the worker's reply, for up to 1.4 s starting about 1 s after navigation in two of three cold loads on a hardware GPU; not traced.
 2. Whether building the render pipelines off the page's critical path (`createRenderPipelineAsync`, or opening the renderer after the reply) removes the wait on lavapipe.

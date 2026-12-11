@@ -350,3 +350,16 @@ How long the wait is on a hardware GPU, where the pipelines and the first frame 
 **The island's placed ids**: `scenery_shape_ids` over the tree in the kit's `PLAYONE.EXE` (`PlayerIsland::from_exe`, both level-of-detail branches) places 1,504 ids, matching the island census (`work/2026-12/1928_playone-island-models/island-census.md`: 660 near, 856 far).
 Of the 2,286 `data/open/props/*.toml` rows with a `generator` (one id each), 1,357 are placed (614 near, 743 far only), using 430 of the 766 generator names (225 near); the other 929 rows are drawn only when a film creates their shape.
 Measured with a scratch test (not committed) and a join of its id list with the props tables and `island-shapes.csv`'s `near` column.
+
+**On a hardware GPU**: the same bench on the owner's Legion laptop (`ddf2efc`, installed Chrome 158 headless with `--enable-unsafe-webgpu` in place of the lavapipe flags; adapter AMD RDNA 2, not a fallback adapter), three cold loads and three warm reloads, raw results in `images/2445-load-stages/result-legion.json`:
+
+| Stage, ms | Cold (3) | Warm (3) |
+| --- | --- | --- |
+| Worker started and module instantiated, after spawn | 13-14 | 7-8 |
+| Fit | 804-812 | 748-774 |
+| Worker done (encoded), after navigation | 1,193-1,420 | 884-1,236 |
+| Reply waits for the page's thread | 0.8-1,019 | 0.1-0.4 |
+| Open models on the page, after navigation | 1,494-2,417 | 955-1,305 |
+
+The wait is gone on every warm reload and one cold load; the other two cold loads waited 1,019 and 326 ms, each inside a timer gap that starts at about 1,007 ms (1,412 and 584 ms long) with no long task until the reply's own 70 ms handling at its end; not traced here.
+One warm reload also shows a 272 ms gap after the models were on the page.
