@@ -157,3 +157,35 @@ The owner chose ADR 0068's worker on 2026-12-10.
 
 The player's release wasm (`cargo build --release -p stunt-player-wasm`) grows from 3,926,533 bytes on `32f8bdf` to 5,778,584 with this change (1,114,098 to 1,548,826 with `gzip -9`).
 The same build with `fit_open_models` returning a byte instead of encoding is 5,731,890 (1,537,918 gzipped), so the open-model loader it links in is 1,805,357 bytes (423,820 gzipped) and the encode path 46,694 (10,908 gzipped), which is `postcard`'s encoder together with the `Serialize` code derived for every open-model type; the decoder and the `Deserialize` code join when the page links them.
+
+## Firefox (#2176)
+
+The player on `site/player/` (not the spike, which it replaced), timed by [`browser-bench/`](browser-bench/): Puppeteer drives the page, wraps `requestAnimationFrame` to log each frame's time and the JavaScript time inside it, and reads each look's status line (load and look-switch times are the page's own).
+Firefox 162.0 headless on Linux, in a 4-core cloud container, WebGPU on its CPU (lavapipe, Vulkan) adapter, canvas about 490x370; `main` at `9bf8ccd`.
+
+WebGPU prefs:
+
+| Prefs | Result |
+|---|---|
+| none | no `navigator.gpu`: the page says the browser has no WebGPU |
+| `gfx.webgpu.ignore-blocklist` only | the same |
+| `dom.webgpu.enabled` only | `navigator.gpu` but no adapter (lavapipe is blocklisted) |
+| both | adapter offers `clip-distances`, and every look draws |
+
+So Firefox needs no shader variant, at least on Linux and Vulkan.
+
+| Measure | Firefox 162, lavapipe |
+|---|---|
+| First load, page start to the film's status line | 0.59-1.9 s wall; first frame at 0.47-1.8 s; CTRY's own load 31-41 ms |
+| INTRO load | 425-457 ms |
+| Look switch, CTRY | modern 100-175 ms, diagnostic 19-30 ms |
+| Look switch, INTRO | classic 430-435 ms, modern 1.18-1.22 s, diagnostic 434-513 ms |
+| Frame rate, classic | 57-60 fps (CTRY and INTRO) |
+| Frame rate, modern | CTRY 5-136 frames in 6 s across two runs (1-23 fps), INTRO 30 fps |
+| Frame rate, diagnostic | 55-60 fps |
+| JavaScript per frame | median 2-5 ms, 95th percentile 3-8 ms; Firefox rounds `performance.now` to 1 ms |
+| Growth, 30 s of CTRY classic | median 2-3 ms throughout, 49-59 fps: no steady rise like Chrome's on the GPU |
+
+The 2 s after a switch to modern often drew no frame at all while Firefox compiled the pipelines, as Chrome did.
+A CPU adapter says little about a GPU's frame rate; Chromium 158 on the same container and adapter, run by the same script, managed 4-58 fps with JavaScript medians up to 185 ms, so these figures compare browsers' overhead here, not their speed on a GPU.
+Firefox on Windows (D3D12) and on a real GPU is still to measure.
