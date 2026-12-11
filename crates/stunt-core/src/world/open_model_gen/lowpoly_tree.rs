@@ -280,12 +280,12 @@ fn hash01(seed: f32, index: f32, salt: f32) -> f32 {
     fraction
 }
 
-type V = [f32; 3];
+pub(super) type V = [f32; 3];
 
-fn add(a: V, b: V) -> V {
+pub(super) fn add(a: V, b: V) -> V {
     [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
 }
-fn sub(a: V, b: V) -> V {
+pub(super) fn sub(a: V, b: V) -> V {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 fn mul(a: V, s: f32) -> V {
@@ -309,10 +309,10 @@ fn lerp(a: f32, b: f32, t: f32) -> f32 {
 }
 
 /// A tri list in tree units, painted, before fitting.
-type Tris = Vec<([V; 3], Paint)>;
+pub(super) type Tris = Vec<([V; 3], Paint)>;
 
 /// The source's `buildSweepTubeGeometry`: rings of `sides` around `points`, capped both ends.
-fn sweep_tube(tris: &mut Tris, points: &[V], radii: &[f32], sides: usize, paint: Paint) {
+pub(super) fn sweep_tube(tris: &mut Tris, points: &[V], radii: &[f32], sides: usize, paint: Paint) {
     let mut rings: Vec<Vec<V>> = Vec::with_capacity(points.len());
     let mut normal: Option<V> = None;
     for (i, &point) in points.iter().enumerate() {
@@ -1326,6 +1326,11 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
             (None, None) => build(&recipe(name)?),
         },
     };
+    Some(fit(tris, proportions))
+}
+
+/// `tris` scaled into the box of `proportions`, grounded at y = 0, less any zero-area face.
+pub(super) fn fit(tris: Tris, proportions: [f32; 3]) -> OpenModelMesh {
     let mut lo = [f32::MAX; 3];
     let mut hi = [f32::MIN; 3];
     for (corners, _) in &tris {
@@ -1348,7 +1353,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
             tri(&mut mesh, a, b, c, paint);
         }
     }
-    Some(mesh)
+    mesh
 }
 
 #[cfg(test)]

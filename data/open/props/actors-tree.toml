@@ -428,6 +428,16 @@ solid = true
 generator = "tree:lowpoly:scatter:5:175:1.00:0.28:1.00"
 
 [[prop]]
+id = 0x3B13
+solid = true
+generator = "tree:lowpoly:palm:green"
+
+[[prop]]
+id = 0x3B17
+solid = true
+generator = "tree:lowpoly:pine:middark"
+
+[[prop]]
 id = 0x3B28
 solid = true
 generator = "tree:lowpoly:round:grey:mid"
@@ -446,6 +456,12 @@ generator = "tree:lowpoly:round:grey:mid"
 [[prop]]
 id = 0x3B2B
 solid = true
+generator = "tree:lowpoly:round:grey:light"
+
+[[prop]]
+id = 0x3B2C
+min = [-0.9, 0.0, -0.9]
+max = [0.9, 2.5, 0.9]
 generator = "tree:lowpoly:round:grey:light"
 
 [[prop]]
@@ -469,6 +485,21 @@ id = 0x3B30
 min = [-2.9, 0.0, -2.9]
 max = [3.0, 4.3, 3.0]
 generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
+id = 0x3B31
+solid = true
+generator = "tree:lowpoly:pine:dark"
+
+[[prop]]
+id = 0x3B32
+solid = true
+generator = "tree:lowpoly:pine"
+
+[[prop]]
+id = 0x3B33
+solid = true
+generator = "tree:lowpoly:pine:dark"
 
 [[prop]]
 id = 0x3B34
@@ -496,6 +527,12 @@ solid = true
 generator = "tree:lowpoly:poplar:middark"
 
 [[prop]]
+id = 0x3B39
+min = [-1.9, 0.0, -2.1]
+max = [1.9, 6.0, 2.0]
+generator = "tree:lowpoly:round:olive:middark"
+
+[[prop]]
 id = 0x3B3A
 min = [-2.2, 0.0, -2.3]
 max = [2.2, 5.1, 2.3]
@@ -514,6 +551,12 @@ generator = "tree:lowpoly:round:olive:dark"
 [[prop]]
 id = 0x3B3D
 solid = true
+generator = "tree:lowpoly:round:olive:dark"
+
+[[prop]]
+id = 0x3B3E
+min = [-1.6, 0.0, -1.6]
+max = [1.6, 5.6, 1.6]
 generator = "tree:lowpoly:round:olive:dark"
 
 [[prop]]

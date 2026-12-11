@@ -9,6 +9,7 @@ mod letters;
 mod lowpoly_tree;
 mod marker;
 mod nature;
+mod plants;
 mod props;
 mod scenery;
 mod scenery_ground;
@@ -381,6 +382,11 @@ pub const GENERATORS: &[&str] = &[
     "tree:lowpoly:edge:mid:anti:thin:1.00:0.31:1.00",
     "tree:lowpoly:edge:mid:thin:1.00:0.31:0.18",
     "strip:palms",
+    "tree:lowpoly:palm:olive",
+    "tree:lowpoly:palm:green",
+    "plant:agave",
+    "plant:agave:flower",
+    "plant:sapling",
     "bush:clump",
     "rock:grey",
     "rock:stone",
@@ -772,6 +778,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "tent:camo" => Some(nature::tent()),
         _ => nature::mesh(name)
             .or_else(|| lowpoly_tree::mesh(name))
+            .or_else(|| plants::mesh(name))
             .or_else(|| infrastructure::mesh(name))
             .or_else(|| landmark::mesh(name))
             .or_else(|| scenery::mesh(name))
