@@ -1,5 +1,6 @@
 # The house family's rows: templates/house.py draws each id (docs/howto/write-a-sand3d-family-template.md).
-# Each row lists its lot's pieces, read from the game shape's sheet; `mise run sand3d-rows -- --family house` scaffolds a row per id.
+# Each row lists its lot's pieces, read from the game shape's sheet. `mise run sand3d-rows -- --family house` scaffolds
+# the 66 lot:house ids; 0x0601 (no lot:house generator) needs `--ids 0x0601`.
 
 # white block under a lean-to roof, grey low half and brown high half
 [[row]]

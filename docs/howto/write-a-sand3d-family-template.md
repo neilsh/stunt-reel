@@ -39,7 +39,7 @@ Copy the structure of the template nearest yours:
 | `tree` (P4d) | organic shapes on tiny budgets |
 | `boat` (P4e) | a hull |
 
-The head function is the table of contents ([guidelines](https://github.com/Sandflow-ai/sand3d/blob/main/docs/guidelines.md) §1): it asserts its enum params, cuts the box, calls one function per sub-assembly and returns an `s3d.assembly` (`car` turns it with `s3d.transform`, since its styles face +Y).
+The head function is the table of contents ([guidelines](https://github.com/Sandflow-ai/sand3d/blob/main/docs/guidelines.md) §1): it asserts its enum params, cuts the box, calls one function per sub-assembly and returns an `s3d.assembly` (`car` turns it with `s3d.transform`, since its styles face +Y); `house` instead loops over its row's pieces, drawing each into its box.
 Keep a template short: a style is a row of numbers in a table, not a new branch of code; `car.py`, with nine styles and four optional extras, runs to about 330 lines.
 
 ## 4. The parts library
@@ -92,7 +92,7 @@ For natural forms read [trees-vegetation](https://github.com/Sandflow-ai/sand3d/
 
 ## 8. Parameters a picture decides
 
-Each look parameter is an enum (`Literal[...]`) or a colour, with a default, and the head function asserts each enum.
+Each look parameter is an enum (`Literal[...]`) or a colour, with a default, and the head function asserts each enum; a pieces template such as `house` takes a list of pieces instead, each a kind, its box fractions and a colour, and asserts each kind and fraction.
 The docstring lists every parameter with what in the game shape's picture decides it; that docstring and the sheet are all whoever fills the rows reads.
 Prefer an enum over a number: "style van" is easy to read off a picture, "cabin 0.62" is not.
 
@@ -129,7 +129,7 @@ The pull request posts, as PNGs in its project thread and never committed: the f
 - Pack modules run on Python 3.13 under the bpy wheel: no `lazy` imports, no `stunt_reel`.
 - An unused parameter fails lint (ARG); a parameter every row leaves at its default is a sign it is not needed.
 - `prop-sheet --packs` and `--packs-dir` only change the labels: the sheet draws the GLBs `data/open/packs/sand3d.toml` names, so bake a row (`bake-sand3d -- --only`) before you judge it on the sheet.
-- Open models draw in the island palette: a neutral grey or white shows as a cool blue-grey, a grey-green as olive (`#849484` stays blue-grey, `#587a5a` green-grey), and dark browns such as `#783818` as red (`#7a5a3c` stays brown); check a new colour on the sheet.
+- Open models draw in the island palette: a neutral grey or white shows as a cool blue-grey, a grey-green as olive or blue-grey (`#587a5a` draws olive, `#849484` blue-grey), and dark browns such as `#783818` as red; check each new colour on the sheet.
 - A stripe, emblem or lamp must stay inside the box: inset the body it sits on (`car.py` narrows the body to `body_w` for its stripes and camouflage, and shortens it by `LAMP` at each end for its lamps).
 
 ## 12. Worked example: `car`
