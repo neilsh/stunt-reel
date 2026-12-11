@@ -72,7 +72,7 @@ A wall is a lit (not pre-shaded) scenery prop facet within about 6 degrees of ve
 That leaves out the slate greys (144-159, `LAND`'s hangars), entries 160-166, the ramp's darkest entries (32-35, the side of `LOCATION`'s oil platform) and its near-whites (59-63, `BOMB`'s church spire), which a rule on any neutral grey (the brainstorm prototype's) put windows on, in a sweep of 38 stills across the seven reference films; entries 36-58 also take in `LOCATION`'s bridge piers and its oil derrick's legs, which show a faint grid.
 The panes lie on world-space cells 3.2 m wide and 3.6 m tall, starting one floor above world height 1 m, since a wall does not know where its building stands, so no wall below world height 4.6 m takes windows: the lowest floor of a building standing near height 0 stays blank, but one on raised ground does not.
 Each pane is a dark glass tint mixed with the sky reflected about the wall, varied per cell, and scaled by one minus the fog mix; where a cell spans under about 12 pixels the grid fades toward its mean colour, gone by about 3, so far walls do not shimmer.
-At dusk, and under a film's own night sun, 40% of the panes, hashed per cell, glow warm instead and take half the fog's dimming ([Time of day](modern-look.md#time-of-day)).
+At dusk, and under a film's own night sun, 40% of the panes, hashed per cell, glow warm instead, and every pane takes half the fog's dimming ([Time of day](modern-look.md#time-of-day)).
 The grid is static, so a tick renders the same every time.
 
 ### Water ripples, glint and sky reflection

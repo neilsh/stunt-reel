@@ -87,5 +87,5 @@ A film's own `OP_PERFDISK` cloud puffs are drawn as before, beside the layer, an
 The sun glow reaches 12 degrees and the grade's warm shift rises (`ModernUniform::with_sun_preset`); sun shadows and the clouds' shadows follow the moved sun; the water glint stays on the camera's heading (`GLINT_ON_HEADING`).
 The palette and pre-shaded polygons keep the film's light, and the Mode 13h look is unchanged.
 At dusk 40% of window panes, hashed per cell, glow warm, and the lamps' core and glow take 1.5 times their share of white, capped at white (`LIT_WINDOWS`, `DUSK_LAMPS`).
-Under the film's own sun the same share of windows lights once its night term (`|variable 13| - 0x2000`) reaches `0x2000`, where `PLAYONE` turns its lights on; a film whose sun never gets there draws byte-identical to a render without the flag.
+Under the film's own sun the same share of windows lights once its night term (`|variable 13| - 0x2000`) reaches `0x2000`, where `PLAYONE` turns its lights on; a film whose sun never gets there draws byte-identical to one rendered before `--sun` existed.
 Neil picked these from prototype clips. _Source: [2026-12-10: prototype clips of three dusk looks and two dawn looks](../work/2026-12/2253_time-of-day/journal.md#2026-12-10-prototype-clips-of-three-dusk-looks-and-two-dawn-looks)
