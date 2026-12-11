@@ -43,6 +43,7 @@ use super::shapes::{
     decode_res_shapes_among,
 };
 use super::smoke::{SmokeDraw, SmokePuff, is_smoke, smoke_column};
+use super::spinner::SpinClock;
 use super::sprite::{cel_blend, sprite_gate_open};
 
 /// Film ticks between the frame drawn and the drawn frame whose slot position the shadow
@@ -455,6 +456,9 @@ pub struct SceneFrame {
     /// Each terrain patch's place in the order the scenery walk from this tick's eye paints
     /// them, by [`World::terrain_runs`]' areas ([`crate::world::GroundOrder::ranks`]); empty without a world.
     pub terrain_ranks: Vec<u16>,
+    /// Film var 10 and its change over the tick before, which turn the actors' rotors and
+    /// propellers (#2254 prototype).
+    pub spin: SpinClock,
 }
 
 /// An explosion [`FilmScene::sprite_draws`] found, before [`FilmScene::blasts`] places it.
@@ -1083,6 +1087,7 @@ impl FilmScene {
                 palette: PaletteControls::default(),
                 credits: None,
                 terrain_ranks: Vec::new(),
+                spin: SpinClock::default(),
             };
         };
         let eye = record.camera.eye;
@@ -1224,6 +1229,19 @@ impl FilmScene {
             palette: record.palette,
             credits: self.timeline.credits_at(tick).cloned(),
             terrain_ranks,
+            spin: SpinClock {
+                var10: record.bank.var10,
+                step: self
+                    .timeline
+                    .sample((tick - 1.0).max(0.0))
+                    .map_or(0, |before| {
+                        record
+                            .bank
+                            .var10
+                            .wrapping_sub(before.bank.var10)
+                            .cast_signed()
+                    }),
+            },
         }
     }
 

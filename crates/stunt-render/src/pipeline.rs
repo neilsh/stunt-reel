@@ -1559,6 +1559,9 @@ pub(crate) struct ParticlePipelines {
     /// colour, read from the spheres' instance layout.
     /// `None` unless smoke draws as billboards.
     pub(crate) smoke_cards: Option<wgpu::RenderPipeline>,
+    /// The spinning rotors' blended triangles (#2254 prototype): depth-tested, no depth write,
+    /// premultiplied over, both faces.
+    pub(crate) rotors: wgpu::RenderPipeline,
 }
 
 /// [`ParticlePipelines`] over the scene's camera and palette `groups` and colour `targets` (the
@@ -1725,10 +1728,32 @@ fn particle_pipelines(
             },
         )
     });
+    let rotor_buffers = [Some(wgpu::VertexBufferLayout {
+        array_stride: size_of::<crate::particles::RotorVertex>() as u64,
+        step_mode: wgpu::VertexStepMode::Vertex,
+        attributes: &wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Uint32x4],
+    })];
+    let rotors = create_pipeline(
+        device,
+        "stunt_modern_rotor_pipeline",
+        Some(&layout),
+        vertex_state(shader, "vs_modern_rotor", &rotor_buffers),
+        fragment_state(
+            shader,
+            pick("fs_modern_rotor", "fs_modern_rotor_plane"),
+            &card_over,
+        ),
+        primitive_state(wgpu::PrimitiveTopology::TriangleList),
+        wgpu::DepthStencilState {
+            depth_write_enabled: Some(false),
+            ..base_depth.clone()
+        },
+    );
     ParticlePipelines {
         spheres,
         sparks,
         smoke_cards,
+        rotors,
     }
 }
 

@@ -1,0 +1,20 @@
+# Journal: rotor and propeller blur in the modern look
+
+## 2026-12-11: prototype of three blurs beside today's arms
+
+- **Question**: can the modern look find each spinning rotor or propeller with no per-shape table, and which of a blur disc (B), a motion smear (C) or a disc with a slowed ghost (D) stops the strobe of today's arms (A) best in a clip?
+- **Method**: branch `2254-rotor-blur-prototype`, switch `DBG_ROTORS=arms|disc|smear|slow` (default `arms`), `DBG_ROTORS_LOG=1` to print what is found.
+  - *Finding*: `stunt_core::scene::find_spinners` decodes a shape with word `0x14` at a few values and a small turn (±2 to ±4 steps) on from each, until a pair lays the shape out alike; the vertices that move are the spinner.
+    Each triangle with a moved corner gives an axis (the sum of its edges' crosses before and after the turn) and a pivot (the chord's midpoint plus the turned chord over `2 tan(θ/2)`); triangles group by a shared axis line, and a hub's sloped faces join the spinner whose hub holds them.
+    In a drawn pose `pose_spinners` takes the spinners' triangles from that pose's decode: a triangle with a corner that a second decode, word `0x14` 11 steps on, holds nowhere has turned.
+  - *Speed*: `SceneFrame::spin` carries var 10 and its change over the tick before; the blur fades in from 4 to 16 steps a tick (Neil's ramp).
+  - *Drawing*: the spinner's triangles leave the actor's opaque draw (made degenerate after the Gouraud walk, which lays each polygon's fan down again), and a blended pass after the smoke discs draws them and the disc: depth-tested, no depth write, premultiplied over, lit by sun and fill on the face toward the eye.
+    B: the blades at their true angle at 0.25 opacity and a disc of 0.3, denser at the hub and just inside the tips. C: the blades drawn once per 3° of the angle swept over the tick before (at least 8 copies), each at 1/count. D: B's disc, the ghost turning at var 10 over 8.
+  - *Clips*: `stuntreel <FLM> <ALL> --sidata <data root>/corpus/siarchive/Developer/FreeFlight/SIDATA --headless --software-only --look modern --width 640 --height 400 --tick-range <span> --fps 50|30 --video`, canonical lavapipe in a cloud session, joined 2x2 with ffmpeg `xstack`, at real speed and a third.
+- **Result**:
+  - *Found*: `0x3E57` (LOCATION's helicopter): main rotor axis +y, radius 4.40 m, 44 triangles; tail rotor axis −x, radius 1.22 m, 8 triangles. `0x7F04` (TRAINTNL): axis +z, radius 0.33, 30 triangles. `0x7F1A` (INTRO): axis +z, radius 0.78, 130 triangles. No other shape in the three films turns on `0x14`.
+  - Two decodes in different poses seldom lay `0x3E57` out alike: its facing `OP_SORT`s emit their branches in another order as the blades turn, so of the frames in LOCATION `793..=1043` a pose and its quarter turn matched in only about half. Finding the spinner once from a matching small-turn pair and taking each pose's triangles by which corners moved found the spinners on every spinning frame.
+  - Var 10 runs at 20 to 40 steps a tick in all three spans, past the ramp, so every option draws its full blur there; LOCATION's rotor slows to arms near tick 1000.
+  - *The look*: clips and stills in `/mnt/project-files/2254-rotor-blur/` (`<film>-<50|30>fps-<real|third>-speed.mp4`, `<film>-<tick>-options.png`); they stay out of git.
+    C at 20 to 40 steps a tick sweeps 28° to 56° a tick, so a four-blade rotor shows four fans with gaps, not a disc.
+- **Recommendation**: B, the issue's proposal, pending Neil's pick from the clips.

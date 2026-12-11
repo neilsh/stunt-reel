@@ -727,6 +727,19 @@ pub(crate) struct SphereInstance {
     pub(crate) info: [u32; 4],
 }
 
+/// One corner of a spinning rotor's blended triangles as `vs_modern_rotor` reads it (#2254
+/// prototype).
+#[repr(C)]
+#[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
+pub(crate) struct RotorVertex {
+    /// Eye-relative position, then its opacity.
+    pub(crate) position_alpha: [f32; 4],
+    /// Its face's eye-relative normal, then its distance from the axis over the radius (a disc).
+    pub(crate) normal_radial: [f32; 4],
+    /// x: palette index; y: 0 a blade, 1 a disc; z, w unused.
+    pub(crate) info: [u32; 4],
+}
+
 /// One spark as `vs_modern_spark` reads it.
 #[repr(C)]
 #[derive(Clone, Copy, Debug, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -883,6 +896,9 @@ pub(crate) struct ParticleGpu {
     /// [`Smoke::Billboards`]' discs, farthest first.
     smoke_cards: GrowBuffer,
     smoke_card_count: u32,
+    /// The spinning rotors' blended triangles (#2254 prototype).
+    rotors: GrowBuffer,
+    rotor_count: u32,
 }
 
 /// What a smoke disc's opacity is scaled by ([`Smoke::Billboards`]), before its rim and its noise.
@@ -930,6 +946,8 @@ impl ParticleGpu {
             day_luma,
             smoke_cards: GrowBuffer::default(),
             smoke_card_count: 0,
+            rotors: GrowBuffer::default(),
+            rotor_count: 0,
         })
     }
 
@@ -1118,6 +1136,37 @@ impl ParticleGpu {
             rpass.set_pipeline(pipeline);
             rpass.set_vertex_buffer(0, cards.slice(..));
             rpass.draw(0..4, 0..self.smoke_card_count);
+        }
+    }
+
+    /// Uploads the frame's rotor triangles, three corners each.
+    pub(crate) fn set_rotors(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        corners: &[RotorVertex],
+    ) {
+        self.rotors.write(
+            device,
+            queue,
+            "stunt_particle_rotors",
+            bytemuck::cast_slice(corners),
+        );
+        self.rotor_count = u32::try_from(corners.len()).unwrap_or(0);
+    }
+
+    /// Encodes the frame's rotor triangles; the pass has the camera and palette groups bound.
+    pub(crate) fn draw_rotors(
+        &self,
+        rpass: &mut wgpu::RenderPass<'_>,
+        pipelines: &ParticlePipelines,
+    ) {
+        if let Some(rotors) = &self.rotors.buffer
+            && self.rotor_count > 0
+        {
+            rpass.set_pipeline(&pipelines.rotors);
+            rpass.set_vertex_buffer(0, rotors.slice(..));
+            rpass.draw(0..self.rotor_count, 0..1);
         }
     }
 
