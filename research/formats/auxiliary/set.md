@@ -221,6 +221,7 @@ Items `0x3A02`–`0x3A25` and `0x3A7B`–`0x3A7F` are vertical rectangles facing
 The names are in editor units (§ 3.8), which the handbook calls feet (*handbook* p.96).
 A rectangle's collision list is one box a few units thick ([`sod.md` § 2.3](../sod.md#23-collision-list)), and a sphere has none; its `bounding_size`, at its scale, is its radius.
 The box matches the name in 108 of the 113 rectangles, and the radius in all 47 spheres, to 3%; `36000X36000` carries `6000X6000`'s box at a coarser scale, 47,990 units square, and the four `vt 0250X…` boxes are permuted among their names. `[Bounded Observation]`
+A rectangle's game shape has no triangles (`tris` 0 in `data/open/shapes.csv`): it draws as a white wire rectangle of lines, which the `mise run prop-sheet -- --tile 300` probe shows as its full outline, where the `--tile 160` sheet drops the side edges. The open-model rectangles draw the same outline ([`open_model_gen`](../../../crates/stunt-core/src/world/open_model_gen/mod.rs), generator `plate:outline`, #2352). `[Supported Inference]`
 _Source: [collision windows](../../../work/2026-12/1798_set-remaining-fields/journal.md#2026-12-05-collision-window-size-is-the-shape)._
 
 ### 3.8 Editor-to-World Coordinate Conversion (`[I1]`)
