@@ -2,7 +2,7 @@
 
 use crate::contracts::trajectory::PLAYONE_FOV_Y_DEGREES;
 use crate::contracts::{CameraTransform, SodModelIr, VisibilityCondition};
-use crate::world::GateNode;
+use crate::world::{GateNode, LodSpan};
 
 /// Column-major identity matrix.
 pub(super) const IDENTITY_MATRIX: [f32; 16] = [
@@ -276,12 +276,19 @@ pub(super) fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
     (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
 }
 
+/// Widest display aspect the corner-depth bound allows for: 32:9. The viewer looks widen the
+/// 4:3 frame Hor+ (`letterbox::widening` in stunt-render), so its half-width over half-height in
+/// raster units is 1.2 times the display aspect (1.6 at 4:3).
+const WIDEST_FRAME_ASPECT: f32 = 32.0 / 9.0;
+
 /// Smallest view-space depth over distance inside any frame `cameras` draw: at the corner of
-/// the widest one, whose half-width is 1.6 times its half-height (320 by 200 raster pixels),
-/// so `1 / sqrt(1 + 3.56 * tan(fov / 2)^2)`, about 0.805 for the default frame. Each interval
-/// is bounded by its wider base under either endpoint's lens, as [`max_magnification`] bounds
-/// the narrowest. 1.0 with no cameras.
+/// the widest one, whose half-width is 1.2 times its half-height at
+/// [`WIDEST_FRAME_ASPECT`], so `1 / sqrt(1 + (1 + (1.2 * WIDEST_FRAME_ASPECT)^2) *
+/// tan(fov / 2)^2)`, about 0.504 for the default frame. Each interval is bounded by its wider
+/// base under either endpoint's lens, as [`max_magnification`] bounds the narrowest. 1.0 with no
+/// cameras.
 pub(super) fn min_corner_depth(cameras: &[CameraTransform]) -> f32 {
+    let widest_squared = 1.0 + (1.2 * WIDEST_FRAME_ASPECT).powi(2);
     cameras
         .iter()
         .zip(cameras.iter().skip(1).chain(cameras.last()))
@@ -293,11 +300,49 @@ pub(super) fn min_corner_depth(cameras: &[CameraTransform]) -> f32 {
                     ..*lens
                 };
                 let half = (ViewCamera::from_authored(&bound).fov_degrees.to_radians() / 2.0).tan();
-                1.0 / (1.0 + 3.56 * half * half).sqrt()
+                1.0 / (1.0 + widest_squared * half * half).sqrt()
             })
         })
         .filter(|ratio| ratio.is_finite())
         .fold(1.0, f32::min)
+}
+
+/// The level-of-detail stretches of a film's camera path, one per slice camera in `cameras`
+/// (time order).
+///
+/// A segment to the next camera unless that one cuts from it
+/// (`cut_from_previous`), with the larger lens shift and the [`min_corner_depth`] of its two
+/// ends; and a point span for a camera no segment touches. The eye moves on a straight lerp
+/// and the lens on a monotone one between slices, so each span bounds every tick between.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "`i` comes from enumerating a slice, so `i + 1` cannot overflow, and `i - 1` is guarded by `i == 0 ||`"
+)]
+pub(super) fn lod_spans(cameras: &[CameraTransform]) -> Vec<LodSpan> {
+    let joined = |i: usize| {
+        cameras
+            .get(i + 1)
+            .is_some_and(|next| !next.cut_from_previous)
+    };
+    let mut spans = Vec::with_capacity(cameras.len());
+    for (i, camera) in cameras.iter().enumerate() {
+        if let Some(next) = cameras.get(i + 1).filter(|_| joined(i)) {
+            spans.push(LodSpan {
+                a: camera.eye,
+                b: next.eye,
+                shift: camera.lod_lens_words().1.max(next.lod_lens_words().1),
+                corner_depth: min_corner_depth(&[*camera, *next]),
+            });
+        } else if i == 0 || !joined(i - 1) {
+            spans.push(LodSpan {
+                a: camera.eye,
+                b: camera.eye,
+                shift: camera.lod_lens_words().1,
+                corner_depth: min_corner_depth(&[*camera]),
+            });
+        }
+    }
+    spans
 }
 
 /// Largest magnification over PLAYONE's default lens that `cameras` draw, at least 1.0,
@@ -327,8 +372,12 @@ pub(super) fn max_magnification(cameras: &[CameraTransform]) -> f32 {
 
 #[cfg(test)]
 mod tests {
+    use std::collections::HashSet;
+
     use super::*;
     use crate::contracts::trajectory::DEFAULT_CAMERA_LENS;
+    use crate::flm::blend_camera;
+    use crate::world::place_props_among;
 
     /// The default authored camera with this field of view and lens.
     fn camera(fov_degrees: f32, lens: u16) -> CameraTransform {
@@ -342,6 +391,40 @@ mod tests {
     fn drawn_magnification(camera: &CameraTransform) -> f32 {
         let fov = ViewCamera::from_authored(camera).fov_degrees;
         (PLAYONE_FOV_Y_DEGREES.to_radians() / 2.0).tan() / (fov.to_radians() / 2.0).tan()
+    }
+
+    /// The fine shape of [`one_node`]'s `SP_1NODE`.
+    const LEAF: u16 = 0x0105;
+    /// The stand-in shape of [`one_node`]'s `SP_1NODE`.
+    const STAND_IN: u16 = 0x0200;
+
+    /// A byte pointer to word `word` in a `SCENERY.scn` buffer.
+    fn ptr(word: usize) -> i32 {
+        i32::try_from(word.saturating_mul(2)).unwrap()
+    }
+
+    /// `words` as `SCENERY.scn` bytes.
+    fn scn(words: &[i32]) -> Vec<u8> {
+        words.iter().flat_map(|w| w.to_le_bytes()).collect()
+    }
+
+    /// An `SP_POS` at `[I1]` (300, 0, 0) over an `SP_1NODE` of extent 10 and split 105.
+    fn one_node() -> Vec<i32> {
+        vec![
+            0,
+            0,
+            -300,
+            0,
+            0,
+            ptr(6),
+            2,
+            i32::from(STAND_IN),
+            10,
+            105,
+            ptr(11),
+            10,
+            i32::from(LEAF),
+        ]
     }
 
     /// A `LodBranch` whose `near` flag the tests below read back as its verdict.
@@ -510,12 +593,127 @@ mod tests {
         assert!((max_magnification(&cameras) - 1.0).abs() < 1e-4);
         assert_eq!(max_magnification(&[]), 1.0);
         let default_frame = min_corner_depth(&[CameraTransform::default()]);
-        assert!((default_frame - 0.805).abs() < 1e-3, "{default_frame}");
+        assert!((default_frame - 0.504).abs() < 1e-3, "{default_frame}");
         let wide = CameraTransform {
             fov_degrees: 120.0,
             ..CameraTransform::default()
         };
         assert!(min_corner_depth(&[CameraTransform::default(), wide]) < 0.3);
+    }
+
+    #[test]
+    fn lod_spans_breaks_at_cuts_and_covers_every_camera_once() {
+        let zoomed_lens = 44236;
+        let camera = |eye: [f32; 3], lens: u16, cut_from_previous: bool| CameraTransform {
+            eye,
+            cut_from_previous,
+            lens,
+            ..CameraTransform::default()
+        };
+        let cameras = [
+            camera([0.0, 0.0, 0.0], DEFAULT_CAMERA_LENS, false),
+            camera([10.0, 0.0, 0.0], zoomed_lens, false),
+            camera([20.0, 0.0, 0.0], DEFAULT_CAMERA_LENS, true),
+            camera([30.0, 0.0, 0.0], DEFAULT_CAMERA_LENS, false),
+        ];
+        assert!(cameras[1].lod_lens_words().1 > cameras[0].lod_lens_words().1);
+        let spans = lod_spans(&cameras);
+        assert_eq!(spans.len(), 2, "{spans:?}");
+        assert_eq!(
+            spans[0],
+            LodSpan {
+                a: cameras[0].eye,
+                b: cameras[1].eye,
+                shift: cameras[1].lod_lens_words().1,
+                corner_depth: min_corner_depth(&cameras[0..2]),
+            }
+        );
+        assert_eq!(
+            spans[1],
+            LodSpan {
+                a: cameras[2].eye,
+                b: cameras[3].eye,
+                shift: cameras[3].lod_lens_words().1,
+                corner_depth: min_corner_depth(&cameras[2..4]),
+            }
+        );
+
+        let single = lod_spans(&cameras[..1]);
+        assert_eq!(
+            single,
+            [LodSpan {
+                a: cameras[0].eye,
+                b: cameras[0].eye,
+                shift: cameras[0].lod_lens_words().1,
+                corner_depth: min_corner_depth(&cameras[..1]),
+            }]
+        );
+        assert!(lod_spans(&[]).is_empty());
+    }
+
+    #[test]
+    fn every_gate_a_sampled_camera_opens_has_both_branches_placed() {
+        let aimed = |eye: [f32; 3], lens: u16, cut_from_previous: bool| CameraTransform {
+            eye,
+            target: [300.0, 0.0, 0.0],
+            lens,
+            cut_from_previous,
+            ..CameraTransform::default()
+        };
+        let off_axis = |z: f32| CameraTransform {
+            eye: [-200.0, 0.0, z],
+            target: [-200.0, 0.0, 0.0],
+            fov_degrees: 120.0,
+            ..CameraTransform::default()
+        };
+        let timelines = [
+            vec![
+                aimed([300.0, 0.0, 6000.0], DEFAULT_CAMERA_LENS, false),
+                aimed([300.0, 0.0, 4300.0], 20480, false),
+                aimed([300.0, 0.0, 2600.0], 44236, false),
+                aimed([300.0, 0.0, 900.0], 44236, false),
+            ],
+            vec![
+                aimed([300.0, 0.0, 1000.0], 44236, false),
+                aimed([300.0, 0.0, 150.0], DEFAULT_CAMERA_LENS, false),
+                aimed([5000.0, 0.0, 5000.0], DEFAULT_CAMERA_LENS, true),
+                aimed([5000.0, 0.0, 4900.0], DEFAULT_CAMERA_LENS, false),
+            ],
+            vec![off_axis(200.0), off_axis(600.0)],
+        ];
+        let words = scn(&one_node());
+        let models = HashSet::from([LEAF, STAND_IN]);
+        let gate = VisibilityCondition::LodBranch {
+            point: [300.0, 0.0, 0.0],
+            ext: 10,
+            splitdist: 105,
+            near: true,
+        };
+        for (index, cameras) in timelines.iter().enumerate() {
+            let spans = lod_spans(cameras);
+            let placements = place_props_among((&words).into(), &models, &spans, 1);
+            let placed: Vec<u16> = placements.props.iter().map(|p| p.shape).collect();
+            let mut opened = 0u32;
+            for pair in cameras.windows(2) {
+                let [a, b] = pair else { continue };
+                for k in 0..=100 {
+                    let alpha = k as f32 / 100.0;
+                    let sampled = if b.cut_from_previous && alpha < 1.0 {
+                        *a
+                    } else {
+                        blend_camera(a, b, alpha)
+                    };
+                    if GateView::new(&sampled).holds(&gate) {
+                        opened += 1;
+                        assert!(
+                            placed.contains(&LEAF),
+                            "timeline {index} camera {sampled:?} opened the gate but placed {placed:?}"
+                        );
+                    }
+                }
+            }
+            assert!(opened > 0, "timeline {index} opened no gate");
+        }
     }
 
     /// The facing matrix stands the model at its position with `+Y` up and turns its `+Z`

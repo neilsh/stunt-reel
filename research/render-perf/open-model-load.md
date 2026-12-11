@@ -41,8 +41,22 @@ _Source: [Phase 1: what a bake of the fitted models costs (#2369)](../../work/20
 ## 5. In a browser
 
 In headless Chromium 158 the worker fits the models in about 1.1 s and the page decodes them in about 0.17 s, so the page's thread never pays the fit; the zip it fits from is 6.6 MB, over the plan's 3 MB, mostly the posed people GLBs.
-A film's own load on open models is another matter: the static world it builds grows with the film, from 350 props for CTRY to 112,000 and 120,000 for the two long community films measured (`ACCIDENT`, `BACKSTAB`), which took 12 to 16 s and 1.1 to 1.5 GiB of wasm heap.
+A film's own load on open models is another matter: the static world it builds grows with the film, and the two long community films measured (`ACCIDENT`, `BACKSTAB`) placed 112,000 and 120,000 props, which took 12 to 16 s and 1.1 to 1.5 GiB of wasm heap.
 _Source: [Film picker step 2: open models in Chrome (#2136)](../../work/2026-12/2129_web-player/journal.md#film-picker-step-2-open-models-in-chrome-2136)._
+
+Most of those props were both levels of detail of `SP_1NODE`s no frame ever opens: the scenery walk kept a node's subtree within one reach of the whole camera path, under the film's widest lens (shift 3 on a few hundred slices, stretching every eye's reach 17 to 25 times) and along a path joined across camera cuts (62 to 84% of its length).
+Each stretch between slices now uses its own lens and a cut breaks the path ([`lod.md`](../playone-exe/lod.md) section 4.1), with every rendered frame byte-identical; natively, with open models (`--ticks 1`, 4-core cloud container, three runs each):
+
+| Film | Props | `world_build`, s | Resident after the scene, peak (MiB) |
+|---|---|---|---|
+| `ACCIDENT` | 112,402 → 47,783 | 4.26-4.47 → 1.40-1.45 | 463, 918 → 294-297, 755-758 |
+| `BACKSTAB` | 120,284 → 26,103 | 5.93-6.32 → 1.38-1.53 | 475, 785 → 253, 578-580 |
+| `INTRO` | 29,452 → 9,328 | 0.55-0.60 → 0.19 | 201-204, 410-414 → 158, 373 |
+| `CTRY` | 350 → 635 | 0.019-0.021 → 0.033-0.034 | 131-132, 347-348 → 135, 351-352 |
+
+CTRY gains props because the frame bound now allows for a 32:9 window rather than the 1.6:1 raster.
+The browser load was not measured again.
+_Source: [Long films' prop count bounded (#2447)](../../work/2026-12/2129_web-player/journal.md#long-films-prop-count-bounded-2447)._
 
 On lavapipe the open models reach the page 2.1 to 5.5 s after navigation, though the worker is done after 1.1 to 1.8 s in all but one load: its start, the module's instantiation and the zip's fetch take under 0.1 s, the fit 0.86 to 1.32 s and the encode about 0.08 s, and its reply then waits 0.7 to 3.6 s for the page's thread.
 A trace of one load shows that thread blocked in synchronous calls to the GPU process (`GpuChannel::CreateCommandBuffer` at the first animation frame, and a `LayerTreeHost` teardown's `Finish`) while the GPU process builds the film's 13 render pipelines (about 1.9 s on lavapipe) and then submits its first frame (1.6 to 1.9 s).

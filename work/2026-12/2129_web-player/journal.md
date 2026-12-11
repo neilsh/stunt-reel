@@ -382,3 +382,33 @@ Measured on `main` at `9faf1e9` and on this change, in a 4-core cloud container,
 Memoising alone took the native load from about 558 to 370 ms, and the faster `crease_normals` the rest; the film figures are the per-film clone's.
 `mise run ab` times a film rendered from its `.ALL`, which takes none of these paths, so it was not run.
 The bench now passes `load_open_models` its pack order (`PackOrder::default()`), which it had lacked since that argument was added.
+
+## Long films' prop count bounded (#2447)
+
+**Trace** (plan on issue #2447, measured on `main` 153a71c with a scratch instrumentation patch kept in the project files, not committed): `place_props_among` kept both branches of an `SP_1NODE` whenever the film's camera path passed within `lod_reach(max_lod_shift, min_corner_depth, …)` of it, and two things inflated that union on `ACCIDENT` and `BACKSTAB`.
+The film's widest lens (shift 3, on 406 and 28 slices; the rest mostly shift 0) set the reach of every eye, about 17 and 25 times the default lens's, and the path was one polyline through all 3,339 and 6,892 slice eyes, so 104 and 141 camera cuts added straight lines (166 and 117 km, 84% and 62% of its length) where no frame ever is.
+Every placement sat behind a gate whose both branches were kept; 112,415 and 120,297 placements against 67,995 for the whole tree with every node near.
+Ruled out: dedup failure (112,268 and 120,032 distinct shape and position pairs); `scenery_detail` in the classic look (1); line segments within a shot (identical counts with eyes as points and with breaks at 10 m and 50 m jumps); the default lens for every eye (20,877 and 35,989, but a zoomed shot loses subtrees its gate opens); keeping only placements whose gate nodes some whole tick's frame holds (2,764 and 6,172, but 124 of 420 and 269 of 1,253 one-second chunks differ, as the player draws fractional ticks).
+
+**Change**: `scene/projection.rs` `lod_spans` turns the slice cameras into `LodSpan`s, a segment between consecutive cameras unless the second cuts, with the larger lens shift and the smaller corner depth of the two, and a point for a camera no segment touches; `place_props` keeps both branches where some span comes within its own `lod_reach`.
+Spans are pruned in runs of 32 by their bounding box and largest reach slope.
+`min_corner_depth` now bounds the frame at a 32:9 display aspect, since the Modern and Diagnostic looks widen the 4:3 frame Hor+ (`letterbox::widening`): about 0.504 for the default lens, against 0.805 for the 1.6:1 raster, which the 17-25× slack had hidden on zoomed films.
+Neil's decisions on the plan (2026-12-11): every path, `.ALL` parity included; the web player's camera-N, orbit and free views may show more far stand-ins off the film camera's path; a fixed widest aspect rather than the window's; the Modern look's ×32 detail is #2458.
+
+**Byte-identity**: release builds of `main` 153a71c and this change, `stuntreel <film> --headless --software-only --out-dir D`, `cmp frames.zst layers.zst`; every store identical:
+
+| Run | Frames | Props before → after |
+|---|---|---|
+| `ACCIDENT` open models, `--frame-step 3` | 7,000 | 112,402 → 47,783 |
+| `BACKSTAB` open models, `--frame-step 7` | 8,948 | 120,284 → 26,103 |
+| `CTRY` open models, every tick | 1,343 | 350 → 635 |
+| `CTRY.FLM CTRY.ALL`, every tick | 1,343 | 310 → 404 |
+| `INTRO.FLM INTRO.ALL`, every tick | 3,823 | 26,386 → 8,327 |
+| `ACCIDENT --game builds/patched --player …/PLAYONE.EXE` (`ShapeSource::Res`), `--frame-step 7` | 3,000 | 112,415 → 47,796 |
+| `BACKSTAB`, the same, `--frame-step 11` | 5,694 | 120,297 → 26,112 |
+
+The `--game` runs take the `RES` path the web player loads through (`stunt-player-wasm/src/film.rs`), where the walk also picks which shapes decode.
+
+**Timing and memory**: `stuntreel <film> --force-open-models --headless --software-only --report-timing --report-memory --ticks 1`, three runs each, 4-core cloud container; the table is in [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5.
+Against the scratch figures at the raster's 1.6:1 bound (35,180 and 20,265 props), the 32:9 bound keeps 47,783 and 26,103.
+The browser bench was not rerun.

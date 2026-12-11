@@ -16,6 +16,8 @@ mod timeline;
 
 pub use document::{Create, Epilogue, FlmDocument, Interp, Op, Slice};
 #[cfg(test)]
+pub(crate) use interpolate::blend_camera;
+#[cfg(test)]
 pub(crate) use interpolate::quat_from_euler;
 pub(crate) use interpolate::rotate_quat;
 pub use oracle::{GATE_G04_RMSE_THRESHOLD_METERS, compute_position_rmse};

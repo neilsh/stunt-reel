@@ -35,7 +35,7 @@ use super::blast::{
 use super::impact::{IMPACT_DUST_SIZE, Impact, ImpactDraw, Impacts, last_painted};
 use super::projection::{
     GateView, IDENTITY_MATRIX, OpenGates, ViewCamera, camera_heading, distance, facing_matrix,
-    lifted, max_magnification, min_corner_depth, transform_point,
+    lifted, lod_spans, max_magnification, transform_point,
 };
 use super::shadow::ground_shadow;
 use super::shapes::{
@@ -818,12 +818,7 @@ impl FilmScene {
             .map(|slice| slice.record.camera)
             .collect();
         let max_zoom = max_magnification(&cameras);
-        let max_lod_shift = cameras
-            .iter()
-            .map(|camera| camera.lod_lens_words().1)
-            .max()
-            .unwrap_or(1);
-        let min_corner_depth = min_corner_depth(&cameras);
+        let lod_spans = lod_spans(&cameras);
         // The scenery's placements when choosing the shapes walked it already, and how long
         // that walk took, which counts toward the world build.
         let mut placements = None;
@@ -841,14 +836,7 @@ impl FilmScene {
                     let walk_started = Instant::now();
                     let (wanted, placed) =
                         wanted_shapes(present, &actor_shapes, inputs.scenery, |scenery, models| {
-                            place_props_among(
-                                scenery,
-                                models,
-                                &eyes,
-                                max_lod_shift,
-                                min_corner_depth,
-                                inputs.scenery_detail,
-                            )
+                            place_props_among(scenery, models, &lod_spans, inputs.scenery_detail)
                         });
                     placements = placed;
                     walk_time = walk_started.elapsed();
@@ -932,8 +920,7 @@ impl FilmScene {
                     scenery: inputs.scenery,
                     view_eyes: &eyes,
                     max_zoom,
-                    max_lod_shift,
-                    min_corner_depth,
+                    lod_spans: &lod_spans,
                     scenery_detail: inputs.scenery_detail,
                     anchored_shapes: &decoded.anchored,
                     open_hills: inputs.open_hills,

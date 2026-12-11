@@ -147,6 +147,7 @@ mod tests {
     use super::super::test_support::tap_stream;
     use super::*;
     use crate::sod::ShadeLight;
+    use crate::world::LodSpan;
 
     /// One placement's distinct corners in world `[I1]` metres.
     type Corners = Vec<[f32; 3]>;
@@ -165,8 +166,7 @@ mod tests {
             scenery: None,
             view_eyes: &[],
             max_zoom: 1.0,
-            max_lod_shift: 1,
-            min_corner_depth: 0.804,
+            lod_spans: &LodSpan::path(&[], 1, 0.804),
             scenery_detail: 1,
             anchored_shapes: &streams,
             open_hills: &[],

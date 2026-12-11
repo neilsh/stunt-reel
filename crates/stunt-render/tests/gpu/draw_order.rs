@@ -36,7 +36,7 @@ use stunt_core::sod::{
     DecodeMode, OP_COLOR, OP_ID, OP_LINECOL, OP_MOVETO, OP_POLYZ, OP_RETURN, OP_VECTORS,
     OP_ZLINETO, ShadeLight, decode_sod,
 };
-use stunt_core::world::{WorldInputs, build_world};
+use stunt_core::world::{LodSpan, WorldInputs, build_world};
 use stunt_render::{CameraController, LAYER_NONE, Look, Offscreen, RenderOptions};
 
 /// Every look: the parity look snaps its vertices to Mode 13h pixels, the viewer looks leave
@@ -515,8 +515,7 @@ fn tile_on_terrain(d: f32, lift: f32) -> FilmScene {
         scenery: Some((&scenery).into()),
         view_eyes: &[],
         max_zoom: 1.0,
-        max_lod_shift: 1,
-        min_corner_depth: 0.804,
+        lod_spans: &LodSpan::path(&[], 1, 0.804),
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
         open_hills: &[],
