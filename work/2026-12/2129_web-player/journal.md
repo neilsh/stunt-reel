@@ -263,3 +263,18 @@ The encoded models are 49.8 MB and decode on the page in 165 ms.
 So CTRY on open models stays within the plan's 512 MB of wasm heap plus GPU (253 MiB plus 188 MiB), INTRO does not (400 MiB plus 207 MiB), INTRO's load is over the 1 s rule, and the two long community films are far over both: the cost grows with the film, not only with the island and the models, as the plan had assumed.
 Natively (`stuntreel --force-open-models --report-timing`, release build) the cause shows: CTRY's world holds 350 static props and builds in 24 ms, `ACCIDENT`'s 112,402 props in 6.4 s and `BACKSTAB`'s 120,284 props (96,172 un-baked nodes on 1,005 shared meshes) in 8.9 s, about 140 million instanced vertices each.
 The kit island is the same for all three, so the world's size follows the film; which film data adds the props (most likely the island's level-of-detail cut taken over the film's whole camera path) was not traced.
+
+## 2026-12-11: quality presets (#2137)
+
+The modern look's Quality select (Low, Standard, High) in PR 2432 was timed in headless Chromium 158 with WebGPU on lavapipe (a software GPU, so these are relative costs only, not weak-GPU results), in a 4-core cloud container, from the built site served by `astro preview`; one run each. The bench is `browser-bench/drive.mjs`, which now times modern CTRY and INTRO at each preset. Raw results and pictures are in `images/2137-quality/`.
+
+| Film, preset | Loaded in | First 2 s fps (JS median) | Next 6 s fps (JS median) |
+|---|---|---|---|
+| CTRY, Standard | 207 ms | 24.5 (20 ms) | 2.7 (364 ms) |
+| CTRY, Low | 411 ms | 21.8 (11 ms) | 3.3 (327 ms) |
+| CTRY, High | 402 ms | 26.0 (9 ms) | 2.8 (367 ms) |
+| INTRO, Standard | 1305 ms | 30.9 (28 ms) | 30.3 (29 ms) |
+| INTRO, Low | 1313 ms | 28.7 (28 ms) | 33.1 (28 ms) |
+| INTRO, High | 1156 ms | 30.5 (26 ms) | 34.6 (27 ms) |
+
+Read with care. Every CTRY run stalls to about 3 fps in its second window whatever the preset, so the stall comes from the film's first seconds (shader compilation, as the look-switch notes say), not from the presets. INTRO holds about 30 fps at all three, so on this software GPU the presets make no measurable difference to frame rate. The pictures are not at the same tick: each shot follows its own run's timing, so CTRY's three frames differ in pose. The expected saving at Low (detail, bloom and antialiasing) needs a weak GPU to show, and none has been measured yet. The next bench run on a real integrated GPU should decide whether Low is needed as a default.
