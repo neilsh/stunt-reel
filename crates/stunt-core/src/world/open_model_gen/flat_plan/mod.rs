@@ -7,6 +7,8 @@
 
 use super::{OpenModelMesh, Paint, cuboid, gable_roof, tri};
 
+mod airfield;
+
 #[cfg(test)]
 /// Every name of this module's families that a prop row draws, or a test pins.
 pub(super) const FLAT: &[&str] = &[
@@ -14,6 +16,15 @@ pub(super) const FLAT: &[&str] = &[
     "flat:fill:sage",
     "flat:fill:dirt",
     "flat:fill:moss",
+    "flat:apron:stands:48x80:2",
+    "flat:apron:tiedown:64x44:5",
+    "flat:link:taxiway:132-168:24-60",
+    "flat:link:taxiway:180-216:72-108",
+    "flat:link:taxiway:120-156:36-72",
+    "flat:link:taxiway:84-120:168-204",
+    "flat:spur:24x128:35-:none:grey@160-320",
+    "flat:spur:24x128:20+:none:grey@118-272",
+    "flat:windsock:12x16",
     "flat:cut:field:0:50x50:0:100",
     "flat:cut:dark:0:100x50:50:0",
     "flat:cut:earth:0:50x100:0:50x100",
@@ -146,6 +157,9 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         ["disc", c] => disc(colour(c)?),
         ["tile", base, layers @ ..] => tile(base, layers)?,
         ["link", style, mouths @ ..] => link(RoadStyle::parse(style)?, mouths)?,
+        ["apron", kind, size, count] => airfield::apron(kind, size, count)?,
+        ["spur", size, hold, base, layers @ ..] => airfield::spur(size, hold, tile(base, layers)?)?,
+        ["windsock", size] => airfield::windsock(size)?,
         _ => return None,
     };
     Some(canvas.into_mesh())
@@ -412,10 +426,12 @@ impl Seeded {
 
 /// A road's markings: `centre` a yellow centre line and dashed white lanes, `edges` a yellow
 /// centre line and white edge lines, `lanes` yellow edge lines and white lane lines, `dashed`
-/// yellow edge lines and a dashed white centre, `plain` none.
+/// yellow edge lines and a dashed white centre, `taxiway` an airfield taxiway's solid yellow centre
+/// line between double yellow edge lines, `plain` none.
 #[derive(Clone, Copy)]
 enum RoadStyle {
     Centre,
+    Taxiway,
     Edges,
     Lanes,
     Dashed,
@@ -436,6 +452,7 @@ impl RoadStyle {
             "lanes" => Self::Lanes,
             "dashed" => Self::Dashed,
             "plain" => Self::Plain,
+            "taxiway" => Self::Taxiway,
             _ => return None,
         })
     }
@@ -672,6 +689,32 @@ impl Canvas {
         self.pieces.push((piece, paint));
     }
 
+    /// Paints the convex polygon `outline` only over the pieces under it, each keeping what lies
+    /// outside it.
+    fn overpaint(&mut self, outline: &[[f32; 2]], paint: Paint) {
+        let outline = counter_clockwise(&dedup(outline.to_vec()));
+        if area(&outline) < SLIVER {
+            return;
+        }
+        let mut kept = Vec::with_capacity(self.pieces.len());
+        let mut painted = Vec::new();
+        for (piece, under) in self.pieces.drain(..) {
+            let mut rest = piece;
+            for (&a, &b) in outline.iter().zip(outline.iter().cycle().skip(1)) {
+                let (inside, outside) = split(&rest, a, b);
+                if area(&outside) >= SLIVER {
+                    kept.push((outside, under));
+                }
+                rest = inside;
+            }
+            if area(&rest) >= SLIVER {
+                painted.push((rest, paint));
+            }
+        }
+        kept.extend(painted);
+        self.pieces = kept;
+    }
+
     /// Removes the convex `hole` from every piece.
     fn subtract(&mut self, hole: &[[f32; 2]]) {
         let hole = counter_clockwise(&dedup(hole.to_vec()));
@@ -732,6 +775,13 @@ impl Canvas {
                 solid(self, -half * 0.85, YELLOW);
                 solid(self, half * 0.85, YELLOW);
                 dashed(self, 0.0);
+            }
+            RoadStyle::Taxiway => {
+                solid(self, 0.0, YELLOW);
+                for side in [-1.0, 1.0] {
+                    solid(self, side * half * 0.8, YELLOW);
+                    solid(self, side * half * 0.92, YELLOW);
+                }
             }
             RoadStyle::Plain => {}
         }
@@ -1037,6 +1087,9 @@ mod tests {
             "flat:tile:lawn:cyan@18-30+80-87+114-120+168-169:grey@186-196:j49",
             "flat:tile:field:water@180-198+108-180:j31",
             "flat:tile:water:field@180-216+24-60:sand@60-84+168-180:j62",
+            "flat:apron:stands:48x80:2",
+            "flat:apron:tiedown:64x44:5",
+            "flat:windsock:12x16",
         ] {
             let area = covered(&mesh(name).expect(name));
             assert!((area - 1.0).abs() < 1e-3, "{name} covers {area}");

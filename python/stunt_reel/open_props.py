@@ -72,6 +72,8 @@ ROAD_GROUND = (
     "flat:fill:grey",
     "flat:triangle:grey",
     "flat:link",
+    "flat:apron",
+    "flat:spur",
     "flat:tile:grey",
     "flat:tile:none:grey",
 )

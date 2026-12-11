@@ -140,7 +140,7 @@ generator = "flat:fill:sand"
 
 [[prop]]
 id = 0x04BE
-generator = "flat:fill:field"
+generator = "flat:windsock:12x16"
 
 [[prop]]
 id = 0x057B
