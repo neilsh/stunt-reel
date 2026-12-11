@@ -48,7 +48,7 @@ pub use renderer::{
     BLOOM_LEVEL_ROWS, BLOOM_THRESHOLD_HIGH, BLOOM_THRESHOLD_LOW, DEFAULT_CLEAR_PALETTE_INDEX,
     DEFAULT_PAGE_HEIGHT, DEFAULT_PAGE_WIDTH, Explosions, GpuContext, Look, MODE13H_HEIGHT,
     MODE13H_WIDTH, ModernEffects, Offscreen, PageSink, PageSize, RenderError, RenderOptions,
-    RenderedPage, Renderer, SinkError, Smoke, SparkBlend, Sparks, UploadTimes,
+    RenderedPage, Renderer, SinkError, Smoke, SparkBlend, Sparks, SunPreset, UploadTimes,
 };
 pub use stream_buffers::StreamBytes;
 pub use video::{FfmpegVideoWriter, VideoExportError};

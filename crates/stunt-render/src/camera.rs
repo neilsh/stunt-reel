@@ -14,7 +14,7 @@ use stunt_core::contracts::{DrawWords, RegisterTape};
 use stunt_core::scene::ViewCamera;
 use stunt_core::sod::ShadeLight;
 
-use crate::renderer::{Look, ModernEffects};
+use crate::renderer::{Look, ModernEffects, SunPreset};
 use crate::sky::{SkyCamera, SkyLayout};
 use crate::sprite_light::{SPRITE_LIGHTS, SpriteLights};
 
@@ -106,11 +106,36 @@ pub struct ModernUniform {
     /// ([`CLOUD_CELL`](Self::CLOUD_CELL)), and the share of the colour a cloud's shadow takes
     /// away ([`CLOUD_SHADOW`](Self::CLOUD_SHADOW)).
     pub clouds: [f32; 4],
+    /// The time of day ([`SunPreset`]): `tod[0]` the sun's colour, then 1 when a preset is on and
+    /// 0 for the film's own sun, where the shader skips the rest but the lit windows; `tod[1]` the
+    /// zenith sky's colour multiplier, then the share of window panes lit, which the film's own
+    /// sun sets at night; `tod[2]` the horizon's warm colour toward the sun, then its strength;
+    /// `tod[3]` the sky fill's colour multiplier, then the lamps' strength (below 1 is 1).
+    pub tod: [[f32; 4]; 4],
     /// The view rectangle the scene is drawn into, in target pixels: the top-left corner `x, y`,
     /// then the width and height; zero until the renderer writes it where it sets the viewport,
     /// and the vignette is skipped while it is. Last, so the rest of the uniform is written
     /// without it.
     pub view: [f32; 4],
+}
+
+/// A [`SunPreset`]'s constants ([`ModernUniform::with_sun_preset`]).
+struct TimeOfDay {
+    /// The side the sun stands toward: `1` for `+x`, `-1` for `-x`.
+    side: f32,
+    sun: [f32; 3],
+    zenith: [f32; 3],
+    horizon: [f32; 4],
+    fill: [f32; 3],
+    warm: f32,
+    windows: f32,
+    lamps: f32,
+}
+
+/// `PLAYONE`'s night term for `variable_13`: `|variable 13| - 0x2000`, clamped to `0..=0x4000`
+/// (`PaletteControls::film_palette`).
+fn night_term(variable_13: u16) -> i32 {
+    (i32::from(variable_13.cast_signed()).abs() - 0x2000).clamp(0, 0x4000)
 }
 
 impl ModernUniform {
@@ -208,6 +233,7 @@ impl ModernUniform {
                 Self::CLOUD_CELL,
                 Self::CLOUD_SHADOW,
             ],
+            tod: [[0.0; 4]; 4],
             view: [0.0; 4],
         }
     }
@@ -234,6 +260,77 @@ impl ModernUniform {
         if effects.clouds {
             self.clouds[0] = 1.0;
         }
+        self.with_sun_preset(effects.sun)
+    }
+
+    /// The elevation in degrees of the [`SunPreset::Dawn`] and [`SunPreset::Dusk`] sun.
+    pub const PRESET_SUN_ELEVATION_DEGREES: f32 = 10.0;
+    /// The strength of the dawn and dusk sun, in place of [`SUN`](Self::SUN).
+    pub const PRESET_SUN: f32 = 0.55;
+    /// The sun glow's outer angle in degrees at dawn and dusk, in place of
+    /// [`GLOW_OUTER_DEGREES`](Self::GLOW_OUTER_DEGREES).
+    pub const PRESET_GLOW_OUTER_DEGREES: f32 = 12.0;
+    /// The share of window panes lit at dusk, and under a film's own sun at night
+    /// ([`NIGHT_WINDOWS_FROM`](Self::NIGHT_WINDOWS_FROM)).
+    pub const LIT_WINDOWS: f32 = 0.4;
+    /// The lamps' share of white at dusk, a multiple of their own, capped at white.
+    pub const DUSK_LAMPS: f32 = 1.5;
+    /// The night term (`|variable 13| - 0x2000`) from which a film's own sun lights the windows:
+    /// where `PLAYONE` turns its lights on (`PaletteControls::film_palette`).
+    pub const NIGHT_WINDOWS_FROM: i32 = 0x2000;
+
+    /// The dawn sun's colour, zenith sky and fill multipliers, warm horizon colour and its
+    /// strength, and the grade's warm shift.
+    const DAWN: TimeOfDay = TimeOfDay {
+        side: 1.0,
+        sun: [1.0, 0.78, 0.62],
+        zenith: [0.70, 0.72, 0.92],
+        horizon: [1.0, 0.72, 0.62, 0.55],
+        fill: [0.62, 0.64, 0.80],
+        warm: 0.020,
+        windows: 0.0,
+        lamps: 0.0,
+    };
+    /// The dusk counterpart of [`DAWN`](Self::DAWN), with lit windows and brighter lamps.
+    const DUSK: TimeOfDay = TimeOfDay {
+        side: -1.0,
+        sun: [1.0, 0.62, 0.34],
+        zenith: [0.48, 0.52, 0.82],
+        horizon: [1.0, 0.55, 0.28, 0.75],
+        fill: [0.55, 0.58, 0.78],
+        warm: 0.030,
+        windows: Self::LIT_WINDOWS,
+        lamps: Self::DUSK_LAMPS,
+    };
+
+    /// This uniform under the time of day `preset`: a low sun toward `+x` or `-x` keeping the film sun's `z`, its
+    /// colour, a dimmer bluer fill, a re-tinted sky and haze, a wider glow and a warmer grade.
+    /// [`SunPreset::Film`] leaves it.
+    #[must_use]
+    pub fn with_sun_preset(mut self, preset: SunPreset) -> Self {
+        let tod = match preset {
+            SunPreset::Film => return self,
+            SunPreset::Dawn => Self::DAWN,
+            SunPreset::Dusk => Self::DUSK,
+        };
+        let elevation = Self::PRESET_SUN_ELEVATION_DEGREES.to_radians();
+        let across = tod.side * elevation.cos();
+        let (y, z) = (elevation.sin(), self.sun[2]);
+        let length = (across * across + y * y + z * z).sqrt();
+        self.sun = [across / length, y / length, z / length, Self::PRESET_SUN];
+        let [r, g, b] = tod.sun;
+        let [zr, zg, zb] = tod.zenith;
+        let [fr, fg, fb] = tod.fill;
+        self.tod = [
+            [r, g, b, 1.0],
+            [zr, zg, zb, tod.windows],
+            tod.horizon,
+            [fr, fg, fb, tod.lamps],
+        ];
+        self.glow[1] = Self::PRESET_GLOW_OUTER_DEGREES.to_radians().cos();
+        if self.grade[3] != 0.0 {
+            self.grade[2] = tod.warm;
+        }
         self
     }
 
@@ -248,6 +345,12 @@ impl ModernUniform {
         tick: f32,
     ) -> Self {
         let mut uniform = Self::for_sun(variable_13).with_effects(effects);
+        if effects.sun == SunPreset::Film
+            && effects.detail
+            && night_term(variable_13) >= Self::NIGHT_WINDOWS_FROM
+        {
+            uniform.tod[1][3] = Self::LIT_WINDOWS;
+        }
         uniform.detail[2] = tick;
         uniform.raster[0] = 1.0;
         uniform.raster[1] = raster_columns(camera.widen);
@@ -1335,6 +1438,88 @@ fn lens_unit_scales(zoom: f32) -> (f32, f32) {
 mod tests {
     use super::*;
 
+    /// The effects with time of day `sun` and the surface detail, which draws the windows.
+    fn at(sun: SunPreset) -> ModernEffects {
+        ModernEffects {
+            detail: true,
+            sun,
+            ..ModernEffects::default()
+        }
+    }
+
+    #[test]
+    #[expect(
+        clippy::float_cmp_const,
+        reason = "each field is copied from a constant or the same function, never recomputed"
+    )]
+    fn the_film_preset_keeps_the_films_sun_glow_grade_and_no_time_of_day() {
+        let film = ModernUniform::for_sun(0x002D).with_effects(ModernEffects {
+            grade: true,
+            ..at(SunPreset::Film)
+        });
+        let [x, y, z] = ShadeLight::world(0x002D).sun_direction();
+        assert_eq!(film.sun, [x, y, z, ModernUniform::SUN]);
+        assert_eq!(
+            film.glow[1],
+            ModernUniform::GLOW_OUTER_DEGREES.to_radians().cos()
+        );
+        assert_eq!(film.grade[2], ModernUniform::GRADE_WARM);
+        assert_eq!(film.tod, [[0.0; 4]; 4]);
+    }
+
+    #[test]
+    fn dawn_and_dusk_suns_are_low_warm_and_on_opposite_sides() {
+        let low = (5.0f32.to_radians().sin(), 15.0f32.to_radians().sin());
+        for (preset, side) in [(SunPreset::Dawn, 1.0), (SunPreset::Dusk, -1.0)] {
+            let uniform = ModernUniform::for_sun(0x002D).with_effects(at(preset));
+            let [x, y, z, _] = uniform.sun;
+            assert!(y > low.0 && y < low.1, "{preset:?}: the sun's height {y}");
+            assert!(x * side > 0.9, "{preset:?}: the sun's side {x}");
+            assert!((x * x + y * y + z * z - 1.0).abs() < 1e-5, "unit length");
+            assert!(
+                uniform.tod[0][0] > uniform.tod[0][2],
+                "{preset:?}: a warm sun"
+            );
+            assert_eq!(uniform.tod[0][3], 1.0, "{preset:?}: on");
+        }
+    }
+
+    #[test]
+    #[expect(
+        clippy::float_cmp_const,
+        reason = "the share is copied from the constant, never computed"
+    )]
+    fn dusk_and_a_films_own_night_light_the_windows_and_day_does_not() {
+        let camera = CameraController::default();
+        let windows = |variable_13, sun| {
+            ModernUniform::for_view(variable_13, &camera, at(sun), 0.0).tod[1][3]
+        };
+        assert_eq!(windows(0x002D, SunPreset::Film), 0.0, "noon");
+        assert_eq!(
+            windows(0x3FFF, SunPreset::Film),
+            0.0,
+            "just before the lights"
+        );
+        assert_eq!(
+            windows(0x4000, SunPreset::Film),
+            ModernUniform::LIT_WINDOWS,
+            "night"
+        );
+        assert_eq!(
+            windows(0xC000, SunPreset::Film),
+            ModernUniform::LIT_WINDOWS,
+            "night"
+        );
+        assert_eq!(windows(0x002D, SunPreset::Dawn), 0.0, "dawn");
+        assert_eq!(
+            windows(0x002D, SunPreset::Dusk),
+            ModernUniform::LIT_WINDOWS,
+            "dusk"
+        );
+        let no_detail = ModernUniform::for_view(0x4000, &camera, ModernEffects::default(), 0.0);
+        assert_eq!(no_detail.tod[1][3], 0.0, "no windows without the detail");
+    }
+
     #[test]
     fn sun_maps_take_four_texels_a_page_row_within_1024_to_2048() {
         let size = |rows| SunShadows::new(rows).size;
@@ -1669,7 +1854,7 @@ mod tests {
 
     /// The parity look never writes the modern buffer, so it reads the default's `raster` of 0
     /// and keeps its snapped vertices; only the viewer looks' `for_view` sets the flag. `raster`
-    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows forty-three
+    /// sits before `view`, which `upload_look` leaves out of its write, and `view` follows forty-seven
     /// vec4 fields, as `shadow.wgsl` and `labels.wgsl` declare it.
     #[test]
     fn only_the_viewer_looks_draw_unsnapped() {
@@ -1682,8 +1867,8 @@ mod tests {
         );
         assert_eq!(view.raster, [1.0, 320.0, 0.0, 0.0]);
         assert!(offset_of!(ModernUniform, raster) < offset_of!(ModernUniform, view));
-        assert_eq!(offset_of!(ModernUniform, view), 43 * 16);
-        assert_eq!(size_of::<ModernUniform>(), 44 * 16);
+        assert_eq!(offset_of!(ModernUniform, view), 47 * 16);
+        assert_eq!(size_of::<ModernUniform>(), 48 * 16);
     }
 
     /// The layout `mode13h.wgsl` declares: 1,472 bytes, with each member at the offset its

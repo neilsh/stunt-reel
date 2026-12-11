@@ -418,6 +418,7 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
         explosions: Explosions::TexturedFacets,
         sparks: Sparks::DEFAULT,
         dust: true,
+        sun: SunPreset::Film,
     };
     assert_eq!(
         effects(&["--look", "modern", "-o", "s.png", "x.FLM"]),
@@ -469,6 +470,7 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
             smoke: Smoke::Billboards,
             explosions: Explosions::TexturedFacets,
             dust: true,
+            sun: SunPreset::Film,
             ..ModernEffects::default()
         }
     );
@@ -701,6 +703,28 @@ fn test_clouds_are_off_by_default_and_reach_the_render_options() {
     let err = parse(&["--clouds", "-o", "s.png", "x.FLM"]).unwrap_err();
     assert!(
         err.to_string().contains("--clouds needs the modern look"),
+        "{err}"
+    );
+}
+
+#[test]
+fn test_the_sun_is_the_films_by_default_and_a_preset_reaches_the_render_options() {
+    let sun = |args: &[&str]| parse(args).expect("parses").render_options().effects.sun;
+    assert_eq!(
+        sun(&["--look", "modern", "-o", "s.png", "x.FLM"]),
+        SunPreset::Film
+    );
+    assert_eq!(
+        sun(&["--look", "modern", "--sun", "dusk", "-o", "s.png", "x.FLM"]),
+        SunPreset::Dusk
+    );
+    assert_eq!(
+        sun(&["--look", "modern", "--sun", "dawn", "-o", "s.png", "x.FLM"]),
+        SunPreset::Dawn
+    );
+    let err = parse(&["--sun", "dusk", "-o", "s.png", "x.FLM"]).unwrap_err();
+    assert!(
+        err.to_string().contains("--sun needs the modern look"),
         "{err}"
     );
 }

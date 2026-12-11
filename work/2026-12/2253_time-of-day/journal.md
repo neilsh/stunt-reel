@@ -22,4 +22,13 @@
   - Dawn: B is a paler pink-gold beside its dusk; C is close to its dusk.
 - **Recommendation**: B as the dawn preset and D as the dusk preset, as the plan proposed: it is the most clearly dusk where the sun is in view, and the lit windows carry it where it is not.
   C is the most faithful, as it is what an author could set in the editor, but it reads as a darker noon.
-- **Waiting on**: Neil's pick.
+- **Decision** (Neil, 2026-12-10): B for dawn, D for dusk, and 40% lit windows at night as well.
+
+## 2026-12-10: production of B and D
+
+- **Method**: the patch's `graded-dawn` became `--sun dawn` and `lit-dusk` `--sun dusk`; `game-*` and the timeline override were dropped.
+  Under `--sun film`, a film whose night term (`|variable 13| - 0x2000`) reaches `0x2000`, where `PLAYONE` lights entries 213-214, lights 40% of its windows.
+  Lit panes now take half the fog's dimming, so a far lit window does not stand out of the horizon.
+- **Result**: `--sun film` and no flag render byte-identical PNGs to `main` `f1823d9` on CTRY 900, LOCATION 3750 and LAND 200, with and without `--sun-shadows --clouds`; the GPU suite passes on lavapipe (243, 1 ignored).
+  Before and after stills: `/mnt/project-files/2253-time-of-day/<film>-before-after.png`.
+  No stock film has a night sun, so the night windows rest on the unit test (`dusk_and_a_films_own_night_light_the_windows_and_day_does_not`).

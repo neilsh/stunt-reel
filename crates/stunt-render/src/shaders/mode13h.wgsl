@@ -1594,6 +1594,11 @@ struct ModernUniform {
     // skipped; y: the layer's height in metres; z: the noise's base cell in metres; w: the share
     // of a lit facet's colour the thickest cloud's shadow takes away.
     clouds: vec4<f32>,
+    // The time of day (camera.rs `ModernUniform::tod`, `--sun`): [0] the sun's colour, w 1 when a
+    // preset is on and 0 for the film's own sun, where the rest is skipped but the lit windows;
+    // [1] the zenith sky's multiplier, w the share of window panes lit; [2] the horizon's warm
+    // colour, w its strength; [3] the fill's multiplier, w the lamps' strength (below 1 is 1).
+    tod: array<vec4<f32>, 4>,
     // The view rectangle the scene is drawn into, in target pixels: x, y of its top-left corner,
     // then its width and height. Written where the viewport is set, after the rest.
     view: vec4<f32>,
@@ -1957,6 +1962,38 @@ fn modern_tint(colour: vec3<f32>) -> vec3<f32> {
     return colour / max(dot(colour, vec3<f32>(0.299, 0.587, 0.114)), 1e-4);
 }
 
+// The time of day's sun colour, white for the film's own sun.
+fn modern_sun_colour() -> vec3<f32> {
+    return select(vec3<f32>(1.0), modern.tod[0].rgb, modern.tod[0].w != 0.0);
+}
+
+// The time of day's sky fill multiplier, white for the film's own sun.
+fn modern_fill_colour() -> vec3<f32> {
+    return select(vec3<f32>(1.0), modern.tod[3].rgb, modern.tod[0].w != 0.0);
+}
+
+// The sky or air `colour` seen along the unit `dir` under the time of day: deeper toward the
+// zenith, warm near the horizon toward the sun's bearing; unchanged for the film's own sun.
+fn modern_tod_sky(colour: vec3<f32>, dir: vec3<f32>) -> vec3<f32> {
+    if (modern.tod[0].w == 0.0) {
+        return colour;
+    }
+    let up = smoothstep(0.0, 0.6, dir.y);
+    var c = colour * mix(mix(vec3<f32>(1.0), modern.tod[1].rgb, 0.4), modern.tod[1].rgb, up);
+    let flat_dir = dir.xz / max(length(dir.xz), 1e-4);
+    let sun_flat = modern.sun.xz / max(length(modern.sun.xz), 1e-4);
+    let facing = 0.5 + 0.5 * dot(flat_dir, sun_flat);
+    let band = 1.0 - smoothstep(-0.02, 0.45, dir.y);
+    let warm = modern.tod[2].w * band * (0.2 + 0.8 * pow(facing, 4.0));
+    c = mix(c, modern.tod[2].rgb * max(max(c.r, c.g), c.b) * 1.15, warm);
+    return min(c, vec3<f32>(1.0));
+}
+
+// The lamps' strength under the time of day: 1 for the film's own sun.
+fn modern_lamp_boost() -> f32 {
+    return max(modern.tod[3].w, 1.0);
+}
+
 // The optional finish on a modern fragment's colour, in the target's sRGB values: `grade` then
 // `vignette`, each skipped when off so that with both off the colour is untouched. The grade
 // scales the colour's distance from its luma by the saturation, its distance from mid-grey by the
@@ -2258,6 +2295,8 @@ const WINDOW_FIRST: u32 = 36u;
 const WINDOW_LAST: u32 = 58u;
 const WINDOW_VERTICAL: f32 = 0.1;
 const WINDOW_GLASS: vec3<f32> = vec3<f32>(0.10, 0.13, 0.17);
+// A lit pane's warm colour (`ModernUniform::tod`), before its emissive share.
+const WINDOW_LIT: vec3<f32> = vec3<f32>(1.0, 0.72, 0.38);
 
 // Whether the fragment `in` takes windows.
 fn window_wall(in: ModernVertexOutput) -> bool {
@@ -2297,6 +2336,14 @@ fn modern_windows(
     let glass = mix(WINDOW_GLASS, sky * 0.85, 0.45 + 0.3 * h);
     // The panes cover 0.64 of a cell across and 0.55 up.
     let mask = mix(wx * wy, 0.64 * 0.55, far);
+    // Lit panes at dusk and at night: a share of the cells, hashed, glow warm past bloom's pass,
+    // the fog dimming them half as much as unlit glass.
+    if (modern.tod[1].w > 0.0) {
+        let on = select(0.0, 1.0, detail_hash(cell + vec2<i32>(7919, 104729)) < modern.tod[1].w);
+        let lit = mix(on, modern.tod[1].w, far);
+        let lit_glass = mix(glass, modern_emissive(WINDOW_LIT, 0.25), lit);
+        return mix(colour, lit_glass, mask * mix(clear, 1.0, 0.5));
+    }
     return mix(colour, glass, mask * clear);
 }
 
@@ -2352,10 +2399,12 @@ fn modern_atmosphere(colour: vec3<f32>, surface: vec3<f32>) -> vec3<f32> {
     let d = length(surface);
     let thin = exp(-max(surface.y + modern.eye.y, 0.0) / HAZE_THIN_HEIGHT);
     let h = HAZE_MAX * (1.0 - exp(-max(d - HAZE_START, 0.0) / HAZE_SCALE)) * mix(0.6, 1.0, thin);
-    let blue = mix(modern_palette(FOG_INDEX), modern_palette(228), 0.5);
-    let toward_sun = pow(max(dot(surface / max(d, 1e-3), modern.sun.xyz), 0.0), 4.0);
-    let haze = mix(blue, modern_palette(i32(SUN_INDEX)), 0.3 * toward_sun);
-    return mix(mix(colour, haze, h * (1.0 - amount)), modern_palette(FOG_INDEX), amount);
+    let dir = surface / max(d, 1e-3);
+    let fog = modern_tod_sky(modern_palette(FOG_INDEX), dir);
+    let blue = modern_tod_sky(mix(modern_palette(FOG_INDEX), modern_palette(228), 0.5), dir);
+    let toward_sun = pow(max(dot(dir, modern.sun.xyz), 0.0), 4.0);
+    let haze = mix(blue, modern_tod_sky(modern_palette(i32(SUN_INDEX)), dir), 0.3 * toward_sun);
+    return mix(mix(colour, haze, h * (1.0 - amount)), fog, amount);
 }
 
 // Where a modern fragment of an OP_SPHERE (`disc.z` above -0.5, `VertexOutput::disc`) lies in
@@ -2815,7 +2864,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
             modern.fill.z,
         );
         let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
-        base = base * min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
+        base = base * min(modern.sun.w * lambert * modern_sun_colour() + fill * modern_fill_colour(), vec3<f32>(1.0));
         let sphere = lit_sphere(in.disc);
         if (sphere) {
             base = base * sphere_rim(modern_disc(in.disc));
@@ -2866,7 +2915,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         specular = specular + disc.shine * peak * modern_tint(modern_palette(239));
     }
     base = min(base + specular * (1.0 - shadowed), vec3<f32>(1.0));
-    base = modern_emissive(base, lamp_core(in.disc) + block_lamp_core(in.disc, in.palette_index));
+    base = modern_emissive(base, min((lamp_core(in.disc) + block_lamp_core(in.disc, in.palette_index)) * modern_lamp_boost(), 1.0));
     let amount = modern_fog_amount(surface);
     if (modern.detail.x != 0.0) {
         base = modern_windows(base, in, surface, fw, 1.0 - amount);
@@ -2931,7 +2980,7 @@ fn fs_modern_lamp_glow(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     if (!seen || textureLoad(lamp_depth, here, 0) > in.clip_position.z) {
         discard;
     }
-    let a = LAMP_GLOW * (1.0 - d2) / (1.0 - core2);
+    let a = min(LAMP_GLOW * modern_lamp_boost() * (1.0 - d2) / (1.0 - core2), 1.0);
     return vec4<f32>(colour * a, a);
 }
 
@@ -3295,7 +3344,7 @@ fn particle_colour(in: ParticleVertexOutput) -> vec4<f32> {
         modern.fill.z,
     );
     let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
-    let light = min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
+    let light = min(modern.sun.w * lambert * modern_sun_colour() + fill * modern_fill_colour(), vec3<f32>(1.0));
     var colour: vec3<f32>;
     if (in.info.y == 0u) {
         let heat = in.look.x;
@@ -3396,7 +3445,7 @@ fn smoke_card_colour(in: SmokeCardOutput) -> vec4<f32> {
         modern.fill.z,
     );
     let fill = mix(modern.fill.y, modern.fill.x, up) * tint;
-    let light = min(vec3<f32>(modern.sun.w * lambert) + fill, vec3<f32>(1.0));
+    let light = min(modern.sun.w * lambert * modern_sun_colour() + fill * modern_fill_colour(), vec3<f32>(1.0));
     let grey = modern_palette(i32(in.info.w)) * (in.look.x / 0.45) * (0.8 + 0.4 * tex);
     var colour = modern_atmosphere(grey * light, in.eye_pos);
     colour = modern_finish(colour, in.clip_position.xy);
@@ -3604,7 +3653,7 @@ fn modern_sky_ray(ray: vec3<f32>) -> vec3<f32> {
         let toward = smoothstep(modern.glow.y, modern.glow.x, dot(ray, modern.sun.xyz));
         colour = mix(colour, modern_palette(i32(SUN_INDEX)), toward * modern.glow.z);
     }
-    return modern_clouds(ray, colour);
+    return modern_clouds(ray, modern_tod_sky(colour, ray));
 }
 
 // The cloud cover at world `xz` on the layer, 0 (clear) to 1 (thickest): three octaves of value

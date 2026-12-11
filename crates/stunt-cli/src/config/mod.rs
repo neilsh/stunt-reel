@@ -8,7 +8,7 @@ use clap::{CommandFactory as _, FromArgMatches as _, Parser};
 
 use stunt_core::scene::RotorArm;
 use stunt_render::{
-    Explosions, Look, ModernEffects, Offscreen, RenderOptions, Smoke, SparkBlend, Sparks,
+    Explosions, Look, ModernEffects, Offscreen, RenderOptions, Smoke, SparkBlend, Sparks, SunPreset,
 };
 
 use crate::{
@@ -151,6 +151,9 @@ struct Options {
     /// With --look modern: a drifting cloud layer in the sky, and its shadows on the ground
     #[arg(long)]
     clouds: bool,
+    /// With --look modern: the time of day: the film's own sun (default), or a low dawn or dusk sun
+    #[arg(long, value_enum)]
+    sun: Option<SunArg>,
     /// With --look modern: leave polygon edges jagged (no FXAA pass)
     #[arg(long)]
     no_antialias: bool,
@@ -274,6 +277,24 @@ impl From<ExplosionsArg> for Explosions {
             ExplosionsArg::Spheres => Self::Spheres,
             ExplosionsArg::Faceted => Self::Faceted,
             ExplosionsArg::Cels => Self::Cels,
+        }
+    }
+}
+
+/// The `--sun` choices.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, clap::ValueEnum)]
+enum SunArg {
+    Film,
+    Dawn,
+    Dusk,
+}
+
+impl From<SunArg> for SunPreset {
+    fn from(sun: SunArg) -> Self {
+        match sun {
+            SunArg::Film => Self::Film,
+            SunArg::Dawn => Self::Dawn,
+            SunArg::Dusk => Self::Dusk,
         }
     }
 }
@@ -447,6 +468,7 @@ impl CliConfig {
             no_vignette,
             no_detail,
             clouds,
+            sun,
             no_antialias,
             no_bloom,
             sun_shadows,
@@ -614,6 +636,7 @@ impl CliConfig {
             ("--no-vignette", no_vignette),
             ("--no-detail", no_detail),
             ("--clouds", clouds),
+            ("--sun", sun.is_some()),
             ("--no-antialias", no_antialias),
             ("--no-bloom", no_bloom),
             ("--sun-shadows", sun_shadows),
@@ -699,6 +722,7 @@ impl CliConfig {
                     LookArg::Mode13h | LookArg::Diagnostic => Explosions::Cels,
                 },
                 dust: look == LookArg::Modern,
+                sun: sun.map_or(SunPreset::Film, Into::into),
                 sparks: Sparks {
                     blend: sparks.map_or(SparkBlend::Hot, Into::into),
                     under_sprites: !sparks_over_sprites,
