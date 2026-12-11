@@ -60,7 +60,7 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
 }
 
 /// Every `Op::Create` shape id across every slice, and how many creates bind it.
-fn shape_counts(doc: &FlmDocument) -> BTreeMap<u16, u32> {
+pub(crate) fn shape_counts(doc: &FlmDocument) -> BTreeMap<u16, u32> {
     let mut counts = BTreeMap::new();
     for slice in doc.slices() {
         for op in slice.ops() {

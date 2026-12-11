@@ -1,0 +1,116 @@
+# Films sorted by hand for `stuntreel film-catalogue` (README.md); any other film is a community film.
+
+[[film]]
+sha256 = "7e35947c637e89d6d407e585f72d5d13450fe63da3f2e5586148020d63196038"
+source = "disney"
+note = "the retail game's SIFILMS/VAULT/HIGHWAYD.FLM and VAULT/HIGHWAY.FLM"
+
+[[film]]
+sha256 = "e09ef7b1e8c4c5d522b2ed15d285898730f77de33aae2142c29840ca41bf7b65"
+source = "disney"
+note = "the retail game's VAULT/BALLOON.FLM"
+
+[[film]]
+sha256 = "c989bd084741532204ad8989f3b7ef8195f8853dc1ecfc389b23bb59aad67ad7"
+source = "disney"
+note = "the retail game's VAULT/BOMB.FLM"
+
+[[film]]
+sha256 = "5944bc241616ad478f31247b9eee2ab223d32c340019d1588a9c4d4ecad4518f"
+source = "kit"
+note = "the demo kit's and the retail game's VAULT/CTRY.FLM"
+
+[[film]]
+sha256 = "8dc8dd6126a6260e2f9af8e115fe5783c1aaf183d9ef69323491cfdb189212d5"
+source = "kit"
+note = "the demo kit's and the retail game's VAULT/INTRO.FLM"
+
+[[film]]
+sha256 = "f05bed9be1d895c1a1c4773e2eaa0f381b4f944375ffd4594b1a619b6c753cc9"
+source = "disney"
+note = "the retail game's VAULT/LAND.FLM"
+
+[[film]]
+sha256 = "577e8ae24b7322b4a57799d04917e568b264444e6dac2bc2d13201aee39fbe20"
+source = "disney"
+note = "the retail game's VAULT/LOCATION.FLM"
+
+[[film]]
+sha256 = "963ba7c1018f1411c3eb426611397d293342740139117c090c0b7297a8a22cfc"
+source = "disney"
+note = "the retail game's VAULT/PLANES.FLM"
+
+[[film]]
+sha256 = "ec02ea6b29bd39456205318818a826958d930f6aabf17c06eb3827bf739c5bf6"
+source = "disney"
+note = "the retail game's VAULT/TOD.FLM"
+
+[[film]]
+sha256 = "43ea1c5fcb7e03356b096f741018dbae58e43aea3c2c8eee3171979dfe12eae7"
+source = "disney"
+note = "the retail game's VAULT/TRAINTNL.FLM"
+
+[[film]]
+sha256 = "0ecf9f40fc649074adbd094d9345e146c6ca948f56cb5b0321766332cb5efe7c"
+source = "disney"
+note = "NewPLAY/Vault/SIDEM1D.FLM and NewPLAY/Vault/SIDEM1S.FLM: a 1992 promo reel: its credits read (C) DISNEY 1992, DISNEY INTRO REEL"
+
+[[film]]
+sha256 = "60e280f6dddd60e09e2565dbcd1109edaeaa1655ed25ed30499adc6bdcbc9800"
+source = "disney"
+note = "NewPLAY/Vault/SIDEM2D.FLM: a 1992 promo reel: its credits read (C) 1992 DISNEY, DISNEY INTRO REEL"
+
+[[film]]
+sha256 = "911fb2df94f944202bd8a783653304acf50ca4010a0ca977ce0a451825e7a649"
+source = "disney"
+note = "NewPLAY/Vault/SIDEM2S.FLM: a 1992 promo reel: its credits read (C) 1992 DISNEY, DISNEY INTRO REEL"
+
+[[film]]
+sha256 = "6b2249fec73a5b271a3a5956eeafd60ec2431cfffc2c8b5a6b1dfc143237deee"
+source = "disney"
+note = "NewPLAY/Vault/SIDEM3D.FLM: a 1992 promo reel of the SIDEM series: its credits name WALT DISNEY and say the game is coming to computer stores"
+
+[[film]]
+sha256 = "c272c9c030edd2b370f421ed957c079ba3c7d80808bd38ebd6b94935582fa3a3"
+source = "disney"
+note = "NewPLAY/Vault/SIDEM3S.FLM: a 1992 promo reel of the SIDEM series: its credits name WALT DISNEY and say the game is coming to computer stores"
+
+[[film]]
+sha256 = "34f93a8b0ab0e7a5426bc7a1e8658ea95f402df1f396c7e8ea03593491a77d08"
+source = "disney"
+note = "NewPLAY/Vault/SIDM3CD.FLM: a 1992 promo reel of the SIDEM series: its credits name WALT DISNEY and say the game is coming to computer stores"
+
+[[film]]
+sha256 = "f163fc8b7047459209140aad78c59a009b7a41103d1dd7435306d5e0c62a27f5"
+source = "disney"
+note = "NewPLAY/Vault/SIDM3AD.FLM: a 1992 promo reel of the SIDEM series: COMING SOON, To a computer near you, with SIDEM3D credit lines"
+
+[[film]]
+sha256 = "ade9959634564a87670e36bbd7e9408de3d0f0cd339026988ecd2e4a75b33e52"
+source = "disney"
+note = "NewPLAY/Vault/SIDM3BD.FLM: a 1992 promo reel of the SIDEM series: SIDEM3D credit lines"
+
+[[film]]
+sha256 = "2782839e11c2f1b84c7326092e349698c08c3ca87fff7146f1f45582702fb676"
+source = "disney"
+note = "FLMOnly/REALISM.FLM: an SIUPDATE newsletter tutorial by Disney Software staff: its credits read (C) Disney"
+
+[[film]]
+sha256 = "eaee382b7a73c3c224eeb25cd88fce7cf27b07e27bad784b7f5dfa1cd5b93f65"
+source = "disney"
+note = "FLMOnly/FIND&HIT.FLM: an SIUPDATE newsletter tutorial by Disney Software staff: its credits read (C) Disney"
+
+[[film]]
+sha256 = "77d425ccba47687dc1f89e5e5ba645c1a23d0906b4bc46d678844e08e366a2e6"
+source = "disney"
+note = "FLMOnly/DRIVING.FLM: an SIUPDATE newsletter film by Disney Software staff: its credits read (C) Disney"
+
+[[film]]
+sha256 = "5aed2066d8cffa168a19e9fd78484aa219fc44722ec5e15fa984309aa435b5aa"
+source = "disney"
+note = "FLMOnly/BOMBING.FLM: a tutorial by Disney Software staff: its credits read (C) Disney"
+
+[[film]]
+sha256 = "5e91ae08df45cadb8ca624caddef2c3e0b356c42c388be9bedbeec15ee28cac3"
+source = "unknown"
+note = "FLMOnly/REMOTE.FLM: a lesson film by the Disney BBS sysop, with no copyright line"

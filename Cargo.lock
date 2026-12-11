@@ -2257,6 +2257,7 @@ name = "stunt-cli"
 version = "0.1.0"
 dependencies = [
  "clap",
+ "flate2",
  "glam",
  "gltf",
  "image",
@@ -2266,6 +2267,7 @@ dependencies = [
  "stunt-core",
  "stunt-gltf",
  "stunt-parity",
+ "stunt-player",
  "stunt-render",
  "stunt-scene",
  "stunt-score",

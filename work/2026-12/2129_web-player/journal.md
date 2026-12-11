@@ -210,3 +210,22 @@ On the RTX every look held the display's 164.7 Hz:
 | Growth, 30 s of CTRY classic | 824-825 frames per 5 s window, median 1.0-1.2 ms: no rise, unlike the spike's 0.2-0.4 ms per 2 s |
 
 The switch to CTRY's modern look drew no frame for 2 s on both GPUs, as in most runs above; shader compilation is the likely cause, not measured.
+
+## Film picker step 1: the catalogue and the load sweep (#2413)
+
+`mise run film-catalogue` wrote [`data/films/catalogue.csv`](../../../data/films/catalogue.csv) from the `corpus-community-films-all` archive: 407 distinct films in 421 files.
+Of those, 296 bind only stock shapes, 98 bind custom shapes, two have no actors (`POST`, `YTINTRO`) and one does not read (`SR71FLM`), as the plan counted.
+The other ten are the retail game's own `VAULT/` films, matched by hash; two of them (CTRY, INTRO) are the kit's.
+
+Sorting by hand ([`sources.toml`](../../../data/films/sources.toml)): every film's credits text was searched for "Disney".
+- **Marked `disney`** (12): the eight 1992 promo reels `SIDEM1D`/`SIDEM1S` (one script), `SIDEM2D`, `SIDEM2S`, `SIDEM3D`, `SIDEM3S`, `SIDM3AD`, `SIDM3BD` and `SIDM3CD`, whose credits read "(C) DISNEY 1992", "DISNEY INTRO REEL" or "WALT DISNEY" or share those reels' lines; and four tutorials by Disney Software staff whose credits read "(C) Disney" (`FLMOnly/REALISM`, `FIND&HIT`, `DRIVING`, `BOMBING`).
+- **Marked `unknown`** (1): `FLMOnly/REMOTE`, a lesson film by the Disney BBS sysop with no copyright line.
+- **Left `community`**: `BRETT` ("(C)Copyright 1994" by two private authors), `SIFA1`/`SIFA2` (1997 story films with no studio credit) and the films that only name Disney in their story or thanks (`REVENGE`, `ZERO`, `BEARS`, `DAGS09` and others).
+
+So 283 films are hosted: 16.4 MB gzipped, 76.7 MB raw.
+Of them, 150 use at least one stock shape the #2272 audit graded `wrong-kind`.
+
+`mise run film-sweep` loaded each of the 296 stock-only films headless on the kit island with `--force-open-models` and drew its middle tick: every one loaded, in 282 s on four cores (`--jobs 4`), so no failure kind needed a bug issue.
+A load took a median 2.6 s and at most 14.4 s (`BACKSTAB`), and peaked at a median 567 MiB and at most 1,038 MiB (`ACCIDENT`, then `MAMMOTH2` and `END3`), one software-drawn frame included.
+The ten contact sheets (30 stills each) were posted in the project thread; by eye no still shows a missing or broken model.
+Four middle ticks drew one flat colour (`SAVAGES`, `PREVW`, `HANGIN`, `STALK`): stills at a quarter and three quarters of each showed the island, actors and credits, so those ticks are black cards or a camera inside a shape, not failures.

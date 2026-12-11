@@ -27,6 +27,7 @@
 mod assets;
 mod config;
 mod export;
+mod film_catalogue;
 mod film_shapes;
 mod film_slots;
 mod headless;
@@ -69,6 +70,13 @@ fn main() {
         }
         Some("sod-census") => {
             if let Err(e) = sod_census::run(subcommand_args) {
+                eprintln!("[stuntreel error] {e}");
+                std::process::exit(1);
+            }
+            return;
+        }
+        Some("film-catalogue") => {
+            if let Err(e) = film_catalogue::run(subcommand_args) {
                 eprintln!("[stuntreel error] {e}");
                 std::process::exit(1);
             }
