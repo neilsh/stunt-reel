@@ -228,8 +228,9 @@ pub fn assemble(
         (None, _) => None,
     };
     let regions = split(&shapes, log)?;
-    // Only the models the film can draw are cloned: its actors' shapes and, on the kit island,
-    // the shapes its scenery tree places, which are all the scene reads of them.
+    // Only the models the film reads are cloned: its actors' and, on the kit island, those of
+    // the shapes its scenery tree places. Whether actor models are given at all still follows
+    // the whole list, as it decides whether an actor with no model draws a 1 m box.
     let in_film: HashSet<u16> = timeline
         .slices()
         .iter()
@@ -239,21 +240,24 @@ pub fn assemble(
     let (actor_models, scenery_models) = match (kit, open_models) {
         (Some(open_model), _) => {
             let placed = scenery.map_or_default(|s| scenery_shape_ids(s).shapes);
+            let any = !open_model.props.is_empty() || !open_model.shapes.is_empty();
             (
-                open_model.actors_among(|id| in_film.contains(&id)),
+                any.then(|| open_model.actors_among(|id| in_film.contains(&id))),
                 open_model.all_among(Role::Scenery, |id| placed.contains(&id)),
             )
         }
         (None, Some(open_model)) => (
-            open_model
-                .props
-                .iter()
-                .filter(|p| in_film.contains(&p.id))
-                .filter_map(|p| open_model.lookup(p.id, Role::Actor))
-                .collect(),
+            (!open_model.props.is_empty()).then(|| {
+                open_model
+                    .props
+                    .iter()
+                    .filter(|p| in_film.contains(&p.id))
+                    .filter_map(|p| open_model.lookup(p.id, Role::Actor))
+                    .collect()
+            }),
             Vec::new(),
         ),
-        (None, None) => (Vec::new(), Vec::new()),
+        (None, None) => (None, Vec::new()),
     };
     let inputs = SceneInputs {
         film: &[],
@@ -271,7 +275,7 @@ pub fn assemble(
         scenery_detail,
         paint_actors,
         open_models: open_models.filter(|_| kit.is_none()).map(|s| &s.features),
-        open_model_props: &actor_models,
+        open_model_props: actor_models.as_deref(),
         open_model_scenery: &scenery_models,
         open_hills: kit.map_or(&[], |o| o.hills.as_slice()),
     };

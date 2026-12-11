@@ -538,7 +538,7 @@ pub(crate) fn load(film: &[u8], all: &[u8]) -> FilmScene {
         scenery_detail: 1,
         paint_actors: false,
         open_models: None,
-        open_model_props: &[],
+        open_model_props: None,
         open_model_scenery: &[],
         open_hills: &[],
     })
@@ -721,7 +721,7 @@ fn actors_with_different_shapes_get_separate_meshes() {
         scenery_detail: 1,
         paint_actors: false,
         open_models: None,
-        open_model_props: &[],
+        open_model_props: None,
         open_model_scenery: &[],
         open_hills: &[],
     })
@@ -849,7 +849,7 @@ fn world_is_exported_as_an_identity_node() {
         scenery_detail: 1,
         paint_actors: false,
         open_models: None,
-        open_model_props: &[],
+        open_model_props: None,
         open_model_scenery: &[],
         open_hills: &[],
     })
@@ -1197,7 +1197,7 @@ fn frame_without_actors_still_has_a_camera() {
         scenery_detail: 1,
         paint_actors: false,
         open_models: None,
-        open_model_props: &[],
+        open_model_props: None,
         open_model_scenery: &[],
         open_hills: &[],
     })

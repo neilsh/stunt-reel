@@ -96,7 +96,7 @@ fn scene_inputs(film: &[u8]) -> SceneInputs<'_> {
         scenery_detail: 1,
         paint_actors: false,
         open_models: None,
-        open_model_props: &[],
+        open_model_props: None,
         open_model_scenery: &[],
         open_hills: &[],
     }
@@ -562,7 +562,7 @@ fn with_no_shape_source_the_scenery_places_its_open_models() {
     let actor_models = [open_box(0x0102, 1.0, 26), open_box(0x0104, 1.0, 26)];
     let (scene, report) = FilmScene::load(&SceneInputs {
         scenery: Some((&scenery).into()),
-        open_model_props: &actor_models,
+        open_model_props: Some(&actor_models),
         open_model_scenery: &scenery_models,
         open_hills: &[],
         ..scene_inputs(&film)
@@ -575,6 +575,23 @@ fn with_no_shape_source_the_scenery_places_its_open_models() {
     assert!(scene.shape(0x0103).is_none());
     let actor = scene.shape(0x0104).expect("the actor's open model");
     assert_eq!(actor.extent().map(|e| e.max[1]), Some(1.0));
+}
+
+/// An actor with no model draws the 1 m box whenever actor models are given, even none of
+/// its own (a film whose only actors are custom shapes), and nothing when they are not.
+#[test]
+fn an_actor_with_no_model_draws_a_box_only_when_actor_models_are_given() {
+    let film = film([0.0, 0.0, 10.0], &[(0x7E02, [3.0, 0.0, 0.0])]);
+    let load = |props| {
+        let (scene, _) = FilmScene::load(&SceneInputs {
+            open_model_props: props,
+            ..scene_inputs(&film)
+        })
+        .expect("load");
+        scene.shape(0x7E02).is_some()
+    };
+    assert!(load(Some(&[])), "given, none matching: the 1 m box");
+    assert!(!load(None), "not given: undrawn");
 }
 
 /// Shapes from the game's `RES` files and from a `.ALL` copying the same items are the same

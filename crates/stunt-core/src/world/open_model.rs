@@ -1879,10 +1879,13 @@ pub(super) fn crease_normals(mesh: &OpenModelMesh, crease_deg: f32) -> Vec<[[f32
     let count = mesh.triangles.len();
     let mut turning = vec![false; count];
     for part in &mesh.parts {
-        for index in part.triangles.clone() {
-            if let Some(t) = turning.get_mut(index) {
-                *t = true;
-            }
+        let end = part.triangles.end.min(count);
+        for t in turning
+            .get_mut(part.triangles.start..end)
+            .into_iter()
+            .flatten()
+        {
+            *t = true;
         }
     }
     let mut smooth: Vec<Option<[[f32; 3]; 3]>> = vec![None; count];

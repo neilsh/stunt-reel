@@ -79,8 +79,9 @@ pub struct SceneInputs<'a> {
     /// `anchors`, `map` and `scenery` are ignored (`world::build_open_model_world`).
     pub open_models: Option<&'a IslandFeatures>,
     /// Boxes drawn for actor shapes the shape source does not supply, by shape id; an actor
-    /// shape missing from both draws a 1 m box. Empty leaves such actors undrawn.
-    pub open_model_props: &'a [PropOpenModel],
+    /// shape missing from both draws a 1 m box, even when the slice is empty. `None` leaves
+    /// such actors undrawn.
+    pub open_model_props: Option<&'a [PropOpenModel]>,
     /// Open models for the shapes the scenery tree places, by shape id, used only when
     /// `shapes` is `None`; only ids the tree places take theirs, and a placed id with no row is
     /// not placed. Its row wins over
@@ -893,7 +894,7 @@ impl FilmScene {
                 }
             }
         }
-        if !inputs.open_model_props.is_empty() {
+        if let Some(props) = inputs.open_model_props {
             let mut poses: HashMap<u16, Vec<[f32; 16]>> = HashMap::new();
             for actor in timeline.slices().iter().flat_map(|s| &s.record.actors) {
                 poses
@@ -901,12 +902,7 @@ impl FilmScene {
                     .or_default()
                     .push(actor.compute_world_matrix());
             }
-            fill_open_model_shapes(
-                &mut decoded.shapes,
-                &actor_shapes,
-                inputs.open_model_props,
-                &poses,
-            );
+            fill_open_model_shapes(&mut decoded.shapes, &actor_shapes, props, &poses);
         }
         let world_started = Instant::now();
         let world = if let Some(features) = inputs.open_models {
@@ -923,9 +919,10 @@ impl FilmScene {
             // Cars drive on roads: each car actor's ground track becomes a road strip.
             let mut features = features.clone();
             drop_town_roads(&mut features);
-            features
-                .roads
-                .extend(car_roads(&timeline, inputs.open_model_props));
+            features.roads.extend(car_roads(
+                &timeline,
+                inputs.open_model_props.unwrap_or_default(),
+            ));
             Some(build_open_model_world(&features, &clear))
         } else {
             build_world_placed(

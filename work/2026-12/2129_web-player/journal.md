@@ -315,6 +315,7 @@ Checked in headless Firefox 162 with WebGPU on lavapipe (the adapter offers the 
 ## Generators built once and films clone only their models (#2446)
 
 `load_props` builds each generator's mesh once per name and clones it for every further row naming it (2,286 rows naming 792 generators); `crease_normals` welds corners through a hash map and precomputes each triangle's turning flag, smooth normals, face normal and corner angles, adding in the order it did, so every normal is bit-identical; and `assemble` clones only the film's actor models and, on the kit island, the scenery models its tree places, not every prop.
+`SceneInputs::open_model_props` became an `Option`, so an actor with no model still draws its 1 m box when the film's own list is empty, as it did when the whole list was passed.
 The load bench's digest (`DIGEST=1`) is `57f30b7d595ca8b8` before and after, and CTRY's and INTRO's first frames on the kit island are byte-identical PNGs.
 Measured on `main` at `9faf1e9` and on this change, in a 4-core cloud container, with [`load-bench/`](load-bench/) on a deflated zip of `data/open` and `assets/packs` (23 MB), and `stuntreel <film> --force-open-models --headless --software-only --report-timing --report-memory --ticks 1`:
 

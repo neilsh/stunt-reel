@@ -1,6 +1,6 @@
 //! Looks, the kit, and a film's scene built from bytes.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeSet, HashSet};
 use stunt_core::contracts::palette::MODE_13H_PALETTE;
 use stunt_core::credits::{ClipRect, CreditLines, draw_credits};
 use stunt_core::flm::FilmTimeline;
@@ -277,7 +277,7 @@ impl Kit {
                     scenery_detail: look.scenery_detail(),
                     paint_actors: look == PlayerLook::Classic,
                     open_models: None,
-                    open_model_props: &[],
+                    open_model_props: None,
                     open_model_scenery: &[],
                     open_hills: &[],
                 };
@@ -290,13 +290,13 @@ impl Kit {
                 let timeline = FilmTimeline::from_bytes(flm).map_err(|e| film_error(&e))?;
                 // The open models stand in for the actor shapes the files lack, a custom
                 // shape with no `.ALL` among them as a 1 m box; the island draws the game's.
-                let actors = models.actors_among(|id| {
-                    timeline
-                        .slices()
-                        .iter()
-                        .flat_map(|slice| &slice.record.actors)
-                        .any(|actor| actor.shape_id == id)
-                });
+                let in_film: HashSet<u16> = timeline
+                    .slices()
+                    .iter()
+                    .flat_map(|slice| &slice.record.actors)
+                    .map(|actor| actor.shape_id)
+                    .collect();
+                let actors = models.actors_among(|id| in_film.contains(&id));
                 let inputs = SceneInputs {
                     film: &[],
                     shapes: Some(ShapeSource::Res(&regions)),
@@ -306,7 +306,7 @@ impl Kit {
                     scenery_detail: look.scenery_detail(),
                     paint_actors: look == PlayerLook::Classic,
                     open_models: None,
-                    open_model_props: &actors,
+                    open_model_props: Some(&actors),
                     open_model_scenery: &[],
                     open_hills: &[],
                 };
