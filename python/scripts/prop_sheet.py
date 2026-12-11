@@ -4,18 +4,17 @@ Usage::
 
     uv run python python/scripts/prop_sheet.py --out build/scratch/prop-sheet/sheet.png
 
-``data/open/prop_assets.toml`` maps a prop id, or every prop of a class, to a model under
-``assets/packs/``; ``data/open/props/`` lists the props. Every prop gets a cell: an id or class
-row supplies a stand-in, and a prop they leave over falls back to its own ``generator`` or
-``plane`` shape, or to ``box``. For each prop the sheet runs ``stuntreel shape-views`` twice with
-that shape id: once with ``--open-models`` for the stand-in the kit draws, and once without it
-for the original game shape. The two renders sit side by side in one cell, under a label naming
-the prop id, model path, family and where the model came from. ``--group`` and ``--ids`` keep
-only the props of those group files and ids.
+``data/open/packs/<name>.toml`` maps a prop id to a model under ``assets/packs/``; the built-in
+``generated`` pack covers a prop whose row sets ``generator``, ``plane``, ``sprite`` or ``flat``;
+``data/open/props/`` lists the props. The packs are tried in ``--packs`` order, first covering
+pack wins (default ``picks,generated,kenney``), and a prop no pack covers draws a wireframe of its box, labelled ``box``. For
+each prop the sheet runs ``stuntreel shape-views`` twice with that shape id: once with
+``--open-models`` for the stand-in the kit draws, and once without it for the original game
+shape. The two renders sit side by side in one cell, under a label naming the prop id, model
+path, family and where the model came from. ``--group`` and ``--ids`` keep only the props of
+those group files and ids.
 
-A class row never replaces a prop's own generator, and an id row wins over a class row, as
-``crates/stunt-scene/src/prop_assets.rs`` applies the file. The prop's ``class`` is the family
-this sheet labels it with.
+The prop's ``class`` is the family this sheet labels it with.
 """
 
 from __future__ import annotations
@@ -26,7 +25,7 @@ import sys
 import tomllib
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any, cast
+from typing import TYPE_CHECKING, Any, cast
 
 from PIL import Image, ImageDraw
 
@@ -34,10 +33,15 @@ from stunt_reel import open_props, parity_pipeline
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.link import binary_locked, binary_path
 
+if TYPE_CHECKING:
+    from collections.abc import Sequence
+
 #: The archive of every stock shape that ``mise run superset-all`` writes.
 SUPERSET = Path("target") / "linked" / "superset" / "SUPERSET.ALL"
-#: The committed mapping and prop files this sheet reads.
-ASSETS = Path("data") / "open" / "prop_assets.toml"
+#: The default pack order: table packs, the built-in generated pack, then the rest.
+DEFAULT_PACKS = ("picks", "generated", "kenney")
+#: The built-in pack covering a prop's own generator, plane, sprite or flat shape.
+GENERATED = "generated"
 #: The open model folder whose ``props/`` group files (or one ``props.toml``) list the props.
 OPEN = Path("data") / "open"
 #: The checkout's gitignored scratch folder, where the default sheet goes.
@@ -60,26 +64,27 @@ EMPTY_PANEL = (64, 48)
 
 @dataclass(frozen=True)
 class AssetRow:
-    """One ``[[asset]]`` row: an id or class mapping to one or more models."""
+    """One ``[[asset]]`` row: a prop id mapping to one or more models."""
 
-    prop_id: int | None
-    class_name: str | None
+    prop_id: int
     models: tuple[str, ...]
 
 
 @dataclass(frozen=True)
 class Prop:
-    """One ``[[prop]]`` row: its id, family (``class``), generator and plane, and its group file."""
+    """One ``[[prop]]`` row: its id, family (``class``), shapes, flags and group file."""
 
     id: int
     family: str
     generator: str | None
     plane: str | None
     group: str
+    sprite: bool = False
+    flat: bool = False
 
     @property
     def hex_id(self) -> str:
-        """The prop id as ``props.toml`` and ``prop_assets.toml`` spell it."""
+        """The prop id as the open-model tables spell it."""
         return f"0x{self.id:04X}"
 
 
@@ -94,7 +99,7 @@ class Cell:
 
     @property
     def hex_id(self) -> str:
-        """The prop id as ``props.toml`` and ``prop_assets.toml`` spell it."""
+        """The prop id as the open-model tables spell it."""
         return f"0x{self.prop_id:04X}"
 
     def label(self) -> str:
@@ -143,28 +148,30 @@ def _models(value: object, what: str) -> tuple[str, ...]:
     return tuple(cast("list[str]", value))
 
 
+def _flag(value: object, what: str, key: str) -> bool:
+    """``value`` as a bool, or a ``ValueError`` naming ``what`` and ``key``."""
+    if value is True or value is False:
+        return value
+    raise ValueError(f"{what}: {key} must be a bool")
+
+
 def _asset_rows(value: object, path: Path, number: int) -> list[AssetRow]:
     """The mapping rows one ``[[asset]]`` row makes: one per prop id for an ``ids`` row (#2164),
-    else the row itself; raises ``ValueError`` unless it names exactly one of id, ids and class."""
+    else the row itself; a dress row makes none, and a class key is rejected."""
     what = f"{path}: asset row {number}"
     row = _table(value, what)
+    if row.get("dress") is True:
+        return []
     prop_id = row.get("id")
     prop_ids = row.get("ids")
-    class_name = row.get("class")
-    if sum(x is not None for x in (prop_id, prop_ids, class_name)) != 1:
-        raise ValueError(f"{what} needs exactly one of id, ids or class")
+    if "class" in row or sum(x is not None for x in (prop_id, prop_ids)) != 1:
+        raise ValueError(f"{what} needs exactly one of id or ids")
     models = _models(row.get("models"), what)
     if prop_ids is not None:
         if not isinstance(prop_ids, list) or not prop_ids:
             raise ValueError(f"{what}: ids must be a non-empty list")
-        return [AssetRow(_prop_id(i, what), None, models) for i in prop_ids]
-    return [
-        AssetRow(
-            None if prop_id is None else _prop_id(prop_id, what),
-            None if class_name is None else _class_name(class_name, what),
-            models,
-        )
-    ]
+        return [AssetRow(_prop_id(i, what), models) for i in prop_ids]
+    return [AssetRow(_prop_id(prop_id, what), models)]
 
 
 def _prop_row(value: object, path: Path, number: int, group: str) -> Prop:
@@ -177,22 +184,43 @@ def _prop_row(value: object, path: Path, number: int, group: str) -> Prop:
     plane = row.get("plane")
     if plane is not None and not isinstance(plane, str):
         raise ValueError(f"{what}: plane must be a string")
+    sprite = _flag(row.get("sprite", False), what, "sprite")
+    flat = _flag(row.get("flat", False), what, "flat")
     return Prop(
-        _prop_id(row.get("id"), what),
-        _class_name(row.get("class", "other"), what),
-        generator or None,
-        plane or None,
-        group,
+        id=_prop_id(row.get("id"), what),
+        family=_class_name(row.get("class", "other"), what),
+        generator=generator or None,
+        plane=plane or None,
+        group=group,
+        sprite=sprite,
+        flat=flat,
     )
 
 
 def read_assets(path: Path) -> list[AssetRow]:
-    """``path``'s ``[[asset]]`` rows in file order; ``[[district]]`` rows are not prop mappings."""
+    """``path``'s non-dress ``[[asset]]`` rows in file order; a ``[[district]]`` row is not one."""
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     rows = data.get("asset", [])
     if not isinstance(rows, list):
         raise TypeError(f"{path}: asset must be an array of tables")
     return [r for number, row in enumerate(rows, 1) for r in _asset_rows(row, path, number)]
+
+
+def read_packs(packs_dir: Path, order: Sequence[str]) -> list[tuple[str, list[AssetRow]]]:
+    """The pack tables ``order`` names, in that order; ``generated`` is built in and has no rows.
+
+    A table pack with no file raises ``ValueError`` naming it.
+    """
+    packs: list[tuple[str, list[AssetRow]]] = []
+    for name in order:
+        if name == GENERATED:
+            packs.append((GENERATED, []))
+            continue
+        path = packs_dir / f"{name}.toml"
+        if not path.is_file():
+            raise ValueError(f"no shape pack {name!r}: {path} is missing")
+        packs.append((name, read_assets(path)))
+    return packs
 
 
 def read_props(open_dir: Path) -> list[Prop]:
@@ -208,51 +236,39 @@ def _cell(prop: Prop, model: str, source: str) -> Cell:
     return Cell(prop.id, prop.family, source, model)
 
 
-def mapped_cells(assets: list[AssetRow], props: list[Prop]) -> list[Cell]:
+def _generated_cell(prop: Prop) -> Cell:
+    """The cell the built-in ``generated`` pack gives ``prop``."""
+    if prop.generator is not None:
+        return _cell(prop, prop.generator, f"generator:{prop.generator}")
+    if prop.plane is not None:
+        return _cell(prop, prop.plane, f"plane:{prop.plane}")
+    return _cell(prop, "box", "box")
+
+
+def mapped_cells(packs: list[tuple[str, list[AssetRow]]], props: list[Prop]) -> list[Cell]:
     """Every prop's cell, ascending by id.
 
-    An id row wins over a class row, and a class row skips a prop whose own ``generator``
-    supplies its mesh. A prop still without a cell draws its ``generator``, then its ``plane``,
-    then ``box``. A class row with several models picks ``prop.id % len(models)``, as
-    ``prop_assets.rs`` does.
+    The first pack that covers a prop draws it. ``generated`` covers a prop with a
+    ``generator``, ``plane``, ``sprite`` or ``flat``; a table pack covers a prop whose id its
+    first such row names, picking ``prop.id % len(models)``. A prop no pack covers draws a wireframe of its box, labelled ``box``.
     """
     by_id: dict[int, Prop] = {}
     for prop in props:
         if prop.id in by_id:
             raise ValueError(f"prop {prop.hex_id} appears twice")
         by_id[prop.id] = prop
-    id_rows: dict[int, AssetRow] = {}
-    class_rows: dict[str, AssetRow] = {}
-    for row in assets:
-        if row.prop_id is not None:
-            id_rows.setdefault(row.prop_id, row)
-        elif row.class_name is not None:
-            class_rows.setdefault(row.class_name, row)
     cells: list[Cell] = []
-    mapped: set[int] = set()
-    for prop_id, id_row in id_rows.items():
-        mapped_prop = by_id.get(prop_id)
-        if mapped_prop is None:
-            continue
-        model = id_row.models[prop_id % len(id_row.models)]
-        cells.append(_cell(mapped_prop, model, "id"))
-        mapped.add(prop_id)
-    for prop in props:
-        if prop.id in mapped or prop.generator is not None:
-            continue
-        class_row = class_rows.get(prop.family)
-        if class_row is None:
-            continue
-        model = class_row.models[prop.id % len(class_row.models)]
-        cells.append(_cell(prop, model, f"class:{prop.family}"))
-        mapped.add(prop.id)
-    for prop in props:
-        if prop.id in mapped:
-            continue
-        if prop.generator is not None:
-            cells.append(_cell(prop, prop.generator, f"generator:{prop.generator}"))
-        elif prop.plane is not None:
-            cells.append(_cell(prop, prop.plane, f"plane:{prop.plane}"))
+    for prop in by_id.values():
+        for name, rows in packs:
+            if name == GENERATED:
+                if prop.generator is not None or prop.plane is not None or prop.sprite or prop.flat:
+                    cells.append(_generated_cell(prop))
+                    break
+                continue
+            row = next((r for r in rows if r.prop_id == prop.id), None)
+            if row is not None:
+                cells.append(_cell(prop, row.models[prop.id % len(row.models)], name))
+                break
         else:
             cells.append(_cell(prop, "box", "box"))
     cells.sort(key=lambda cell: cell.prop_id)
@@ -424,6 +440,12 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
                 parser.error(f"invalid id {token!r}; expected hex like 0x7F08")
         return parsed
 
+    def packs(text: str) -> list[str]:
+        names = [item.strip() for item in text.split(",") if item.strip()]
+        if not names:
+            parser.error("--packs needs at least one pack name")
+        return names
+
     parser.add_argument(
         "--out",
         type=Path,
@@ -435,7 +457,16 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--archive", type=Path, default=REPO_ROOT / SUPERSET, help="archive holding the shapes"
     )
     parser.add_argument(
-        "--assets", type=Path, default=REPO_ROOT / ASSETS, help="prop_assets.toml to read"
+        "--packs-dir",
+        type=Path,
+        default=REPO_ROOT / OPEN / "packs",
+        help="folder of the pack tables to read (default: data/open/packs)",
+    )
+    parser.add_argument(
+        "--packs",
+        type=packs,
+        default=list(DEFAULT_PACKS),
+        help=f"comma-separated pack order, first wins (default: {','.join(DEFAULT_PACKS)})",
     )
     parser.add_argument(
         "--props",
@@ -467,7 +498,7 @@ def main(argv: list[str] | None = None) -> int:
     out = args.out or default_out()
     try:
         props = read_props(args.props)
-        cells = mapped_cells(read_assets(args.assets), props)
+        cells = mapped_cells(read_packs(args.packs_dir, args.packs), props)
     except (OSError, TypeError, ValueError) as err:
         print(f"prop_sheet: {err}", file=sys.stderr)
         return 2

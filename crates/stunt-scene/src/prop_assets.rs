@@ -1,8 +1,12 @@
-//! Fits third-party model packs (`assets/packs/`) to open-model props by `data/open/prop_assets.toml`:
-//! each model becomes a [`OpenModelMesh`] with one palette index per triangle (`[I3]`).
+//! Fits third-party model packs (`assets/packs/`) to open-model props: each prop's model comes
+//! from the shape packs of a [`PackOrder`] (ADR 0069, [`crate::packs`]), and
+//! `data/open/prop_assets.toml` adds city districts, road pieces, letter glyphs and the models
+//! dressing a prop's own. Each model becomes a [`OpenModelMesh`] with one palette index per
+//! triangle (`[I3]`).
 
 use crate::assets::OpenAssets;
 use crate::glb_import::Texture;
+use crate::packs::{PackOrder, Resolved, read_packs, resolve};
 
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -11,21 +15,39 @@ use stunt_core::contracts::MODE_13H_PALETTE;
 use stunt_core::island_palette::{IslandPalette, oklab};
 use stunt_core::world::{
     District, IslandFeatures, OpenModelMesh, PropOpenModel, RoadKit, Scatter, building_masses,
+    generator_mesh,
 };
 
+/// `prop_assets.toml`: island features and the `dress` rows beside a prop's own model.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct AssetsFile {
     #[serde(default)]
     asset: Vec<AssetRow>,
     #[serde(default)]
-    composite: Vec<CompositeRow>,
-    #[serde(default)]
     district: Vec<DistrictRow>,
     #[serde(default)]
     roads: Option<RoadsRow>,
     #[serde(default)]
     letters: Option<LettersRow>,
+}
+
+/// A table pack, `packs/<name>.toml`: id rows and the composites they name.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct PackFile {
+    #[serde(default)]
+    pub(crate) asset: Vec<AssetRow>,
+    #[serde(default)]
+    composite: Vec<CompositeRow>,
+}
+
+/// Parses and checks a table pack ([`PackFile`]).
+pub(crate) fn parse_pack(text: &str) -> Result<PackFile, String> {
+    let file: PackFile = toml::from_str(text).map_err(|e| e.to_string())?;
+    check_composites(&file.composite, &file.asset)?;
+    check_pack_rows(&file.asset)?;
+    Ok(file)
 }
 
 /// One model of a [`CompositeRow`], placed in the box from `min` to `max` (metres).
@@ -144,20 +166,16 @@ struct DistrictRow {
     textures: Vec<String>,
 }
 
-/// A loaded model by its path, yaw, tint and texture.
-type MeshKey = (String, u8, Option<[u8; 3]>, Option<String>);
-
-/// One mapping row: a prop id, or every prop of a class, to models under `assets/packs/`.
+/// One mapping row: prop ids to models under `assets/packs/`, a pack's model for them or, with
+/// `dress`, a model beside theirs.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct AssetRow {
+pub(crate) struct AssetRow {
     #[serde(default)]
     id: Option<u16>,
     /// Several prop ids the row maps alike, in place of one `id`.
     #[serde(default)]
     ids: Vec<u16>,
-    #[serde(default)]
-    class: Option<String>,
     models: Vec<String>,
     #[serde(default)]
     yaw: u8,
@@ -193,30 +211,23 @@ struct AssetRow {
 
 impl AssetRow {
     /// Whether the row maps `id`, by its `id` or its `ids`.
-    fn maps(&self, id: u16) -> bool {
+    pub(crate) fn maps(&self, id: u16) -> bool {
         self.id == Some(id) || self.ids.contains(&id)
     }
 
-    /// Whether the row maps props by id, not by class.
+    /// Whether the row names a prop id, by its `id` or its `ids`.
     const fn names_ids(&self) -> bool {
         self.id.is_some() || !self.ids.is_empty()
     }
 }
 
-/// Rejects a malformed `[[composite]]` or a `composite:` model named where none is built (a
-/// district or scatter row, whose models load as files), and a row whose `dress` and `look`
-/// fields do not describe a dress model.
-fn check_rows(file: &AssetsFile) -> Result<(), String> {
-    for (i, composite) in file.composite.iter().enumerate() {
+/// Rejects a malformed `[[composite]]`, or a `composite:` model of `rows` no composite builds.
+fn check_composites(composites: &[CompositeRow], rows: &[AssetRow]) -> Result<(), String> {
+    for (i, composite) in composites.iter().enumerate() {
         if composite.parts.is_empty() {
             return Err(format!("composite {} has no parts", composite.name));
         }
-        if file
-            .composite
-            .iter()
-            .take(i)
-            .any(|c| c.name == composite.name)
-        {
+        if composites.iter().take(i).any(|c| c.name == composite.name) {
             return Err(format!("composite {} is named twice", composite.name));
         }
         for part in &composite.parts {
@@ -228,77 +239,90 @@ fn check_rows(file: &AssetsFile) -> Result<(), String> {
             }
         }
     }
-    let file_only = file.district.iter().flat_map(|d| &d.models).chain(
-        file.asset
-            .iter()
-            .filter(|r| r.scatter.is_some())
-            .flat_map(|r| &r.models),
-    );
-    if file_only
-        .into_iter()
-        .any(|m| m.starts_with(COMPOSITE_PREFIX))
-    {
-        return Err("a district or scatter row names a model file, not a composite".to_owned());
-    }
-    for model in file.asset.iter().flat_map(|r| &r.models) {
+    for model in rows.iter().flat_map(|r| &r.models) {
         if let Some(name) = model.strip_prefix(COMPOSITE_PREFIX)
-            && !file.composite.iter().any(|c| c.name == name)
+            && !composites.iter().any(|c| c.name == name)
         {
             return Err(format!("no composite named {name}"));
-        }
-    }
-    for row in &file.asset {
-        if !row.ids.is_empty() && (row.id.is_some() || row.class.is_some()) {
-            return Err("a row with ids names no id or class".to_owned());
-        }
-        if row.dress {
-            if row.class.is_some() || !row.ids.is_empty() {
-                return Err("a dress row needs an id".to_owned());
-            }
-            if row.split || row.lots.is_some() {
-                return Err("split and lots need a row without dress".to_owned());
-            }
-            if row.look.as_deref() != Some("modern") {
-                return Err("a dress row needs look = \"modern\"".to_owned());
-            }
-            if row.yaw % 2 == 1 {
-                return Err("a dress row's yaw is 0 or 2 (its face or the opposite one)".to_owned());
-            }
-            if row.scatter.is_none() && (row.size.is_some() || !row.avoid.is_empty()) {
-                return Err("size and avoid need scatter".to_owned());
-            }
-            if row
-                .size
-                .is_some_and(|[lo, hi]| !(lo > 0.0 && hi >= lo && hi.is_finite()))
-            {
-                return Err("a scatter row's size is [smallest, largest] shares above 0".to_owned());
-            }
-        } else if row.split && (!row.names_ids() || row.models.is_empty()) {
-            return Err("a split row needs ids and models".to_owned());
-        } else if !row.split && row.lots.is_some() {
-            return Err("lots needs split = true".to_owned());
-        } else if row.scatter.is_some() || row.size.is_some() || !row.avoid.is_empty() {
-            return Err("scatter, size and avoid need dress = true".to_owned());
-        } else if row.look.is_some() {
-            return Err("look needs dress = true".to_owned());
         }
     }
     Ok(())
 }
 
-/// The mapping row `p` takes: its `id` row, else its class's row unless a `generator` already
-/// gave it a mesh.
-fn pick_row<'a>(file: &'a AssetsFile, p: &PropOpenModel) -> Option<&'a AssetRow> {
-    let class = format!("{:?}", p.class).to_lowercase();
-    file.asset
+/// Rejects a pack row that is a dress row, names no id, has no models, or whose `ids`, `split`
+/// or `lots` disagree.
+fn check_pack_rows(rows: &[AssetRow]) -> Result<(), String> {
+    for row in rows {
+        if row.dress
+            || row.look.is_some()
+            || row.scatter.is_some()
+            || row.size.is_some()
+            || !row.avoid.is_empty()
+        {
+            return Err(
+                "dress, look, scatter, size and avoid belong in prop_assets.toml, not a pack"
+                    .to_owned(),
+            );
+        }
+        if !row.ids.is_empty() && row.id.is_some() {
+            return Err("a row with ids names no id".to_owned());
+        }
+        if !row.names_ids() {
+            return Err("a pack row needs an id or ids".to_owned());
+        }
+        if row.models.is_empty() {
+            return Err("a pack row needs models".to_owned());
+        }
+        if !row.split && row.lots.is_some() {
+            return Err("lots needs split = true".to_owned());
+        }
+    }
+    Ok(())
+}
+
+/// Rejects a `prop_assets.toml` row that is not a dress row (a prop's own model comes from a
+/// pack), a `composite:` model (composites live in packs), and a dress row whose fields do not
+/// describe a dress model.
+fn check_feature_rows(file: &AssetsFile) -> Result<(), String> {
+    let models = file
+        .district
         .iter()
-        .find(|r| !r.dress && r.maps(p.id))
-        .or_else(|| {
-            file.asset
-                .iter()
-                .find(|r| !r.dress && !r.names_ids() && r.class.as_deref() == Some(class.as_str()))
-                .filter(|_| p.mesh.is_none())
-        })
+        .flat_map(|d| &d.models)
+        .chain(file.asset.iter().flat_map(|r| &r.models));
+    if models.into_iter().any(|m| m.starts_with(COMPOSITE_PREFIX)) {
+        return Err("composites belong in a pack under packs/, not prop_assets.toml".to_owned());
+    }
+    for row in &file.asset {
+        if !row.dress {
+            return Err(
+                "a prop's own model belongs in a pack under packs/ (ADR 0069); \
+                 prop_assets.toml holds dress rows"
+                    .to_owned(),
+            );
+        }
+        if row.id.is_none() || !row.ids.is_empty() {
+            return Err("a dress row needs an id".to_owned());
+        }
+        if row.split || row.lots.is_some() {
+            return Err("split and lots need a row without dress".to_owned());
+        }
+        if row.look.as_deref() != Some("modern") {
+            return Err("a dress row needs look = \"modern\"".to_owned());
+        }
+        if row.yaw % 2 == 1 {
+            return Err("a dress row's yaw is 0 or 2 (its face or the opposite one)".to_owned());
+        }
+        if row.scatter.is_none() && (row.size.is_some() || !row.avoid.is_empty()) {
+            return Err("size and avoid need scatter".to_owned());
+        }
+        if row
+            .size
+            .is_some_and(|[lo, hi]| !(lo > 0.0 && hi >= lo && hi.is_finite()))
+        {
+            return Err("a scatter row's size is [smallest, largest] shares above 0".to_owned());
+        }
+    }
+    Ok(())
 }
 
 /// The dress row beside `p`'s shape: the row with `dress` set, `p`'s id and no `scatter`.
@@ -315,115 +339,203 @@ fn pick_scatter_row<'a>(file: &'a AssetsFile, p: &PropOpenModel) -> Option<&'a A
         .find(|r| r.dress && r.scatter.is_some() && r.id == Some(p.id))
 }
 
-/// Gives each of `props` the model its `prop_assets.toml` row names, and each city grid a
-/// `district` row names its buildings, reading models from `packs`: an `id` row wins over a
-/// `class` row, a class row skips a prop that already has a generator's mesh, and a class row
-/// with several models picks by the prop's id. A missing mapping
-/// file leaves everything as it was. Model colours snap to `snap`, the palette the island draws in;
-/// their modern-look corner colours take `island`'s hues ([`IslandPalette::recolour`]).
+/// A loaded model by the pack whose composites it may name, its path, yaw, tint and texture.
+type MeshKey = (String, String, u8, Option<[u8; 3]>, Option<String>);
+
+/// Loads models from `assets/packs/`, each once, snapped to `snap` and recoloured to `island`.
+struct Loader<'a, 's> {
+    assets: &'a OpenAssets<'s>,
+    snap: &'a [(u8, u8, u8); 256],
+    island: Option<&'a IslandPalette>,
+    cache: HashMap<MeshKey, OpenModelMesh>,
+}
+
+impl Loader<'_, '_> {
+    /// The model file `model` turned `yaw` quarters, its colours times `tint`, drawn with
+    /// `texture` in place of its own.
+    fn file(
+        &self,
+        model: &str,
+        yaw: u8,
+        tint: Option<[u8; 3]>,
+        texture: Option<&String>,
+    ) -> Result<OpenModelMesh, String> {
+        let texture = texture.map(|t| self.assets.pack_key(t));
+        let mut m = load_glb(
+            self.assets,
+            &self.assets.pack_key(model),
+            self.snap,
+            self.island,
+            tint,
+            texture.as_deref(),
+        )?;
+        m.yaw_quarters = yaw % 4;
+        Ok(m)
+    }
+
+    /// `row`'s model `model`: a file, or a `composite:` of `composites`, the composites of the
+    /// pack named `scope`.
+    fn row_model(
+        &mut self,
+        model: &str,
+        row: &AssetRow,
+        composites: &[CompositeRow],
+        scope: &str,
+    ) -> Result<OpenModelMesh, String> {
+        let key = (
+            scope.to_owned(),
+            model.to_owned(),
+            row.yaw,
+            row.tint,
+            row.texture.clone(),
+        );
+        if let Some(m) = self.cache.get(&key) {
+            return Ok(m.clone());
+        }
+        let mut m = if let Some(name) = model.strip_prefix(COMPOSITE_PREFIX) {
+            let composite = composites
+                .iter()
+                .find(|c| c.name == name)
+                .ok_or_else(|| format!("no composite named {name}"))?;
+            compose_parts(
+                composite,
+                |part| self.file(&part.model, part.yaw, row.tint, row.texture.as_ref()),
+                self.snap,
+            )?
+        } else {
+            self.file(model, row.yaw, row.tint, row.texture.as_ref())?
+        };
+        m.yaw_quarters = row.yaw % 4;
+        self.cache.insert(key, m.clone());
+        Ok(m)
+    }
+
+    /// The model file `model` with `row`'s tint and texture, unturned, for a scatter.
+    fn scatter_model(&mut self, model: &str, row: &AssetRow) -> Result<OpenModelMesh, String> {
+        let key = (
+            String::new(),
+            model.to_owned(),
+            0,
+            row.tint,
+            row.texture.clone(),
+        );
+        if let Some(m) = self.cache.get(&key) {
+            return Ok(m.clone());
+        }
+        let m = self.file(model, 0, row.tint, row.texture.as_ref())?;
+        self.cache.insert(key, m.clone());
+        Ok(m)
+    }
+}
+
+/// Gives each of `props` the model of the first pack of `order` covering it ([`crate::packs`]):
+/// a table pack's row model, its `split` row's lots over the prop's generator mesh, or the
+/// prop's own generator mesh, plane, sprite or flat quad under `generated`; a prop no pack
+/// covers draws a wireframe of its box. Then `prop_assets.toml`, when present, gives a
+/// `generated` prop its `[letters]` glyph and its dress model, any prop with a mesh its scatter,
+/// and each city grid a `district` row names its buildings. Models are read from `packs`; their
+/// colours snap to `snap`, the palette the island draws in, and their modern-look corner colours
+/// take `island`'s hues ([`IslandPalette::recolour`]).
 pub fn apply_prop_assets(
     props: &mut [PropOpenModel],
     features: &mut IslandFeatures,
     assets: &OpenAssets<'_>,
+    order: &PackOrder,
     snap: &[(u8, u8, u8); 256],
     island: Option<&IslandPalette>,
 ) -> Result<(), String> {
+    let packs = read_packs(assets, order)?;
     let mapping = assets.open_key("prop_assets.toml");
-    let Ok(Some(text)) = assets.text(&mapping) else {
-        return Ok(());
+    let file = match assets.text(&mapping) {
+        Ok(Some(text)) => {
+            let file: AssetsFile = toml::from_str(&text).map_err(|e| format!("{mapping}: {e}"))?;
+            check_feature_rows(&file).map_err(|e| format!("{mapping}: {e}"))?;
+            Some(file)
+        }
+        _ => None,
     };
-    let file: AssetsFile = toml::from_str(&text).map_err(|e| format!("{mapping}: {e}"))?;
-    check_rows(&file).map_err(|e| format!("{mapping}: {e}"))?;
-    let mut cache: HashMap<MeshKey, OpenModelMesh> = HashMap::new();
-    let letters = match &file.letters {
+    let mut loader = Loader {
+        assets,
+        snap,
+        island,
+        cache: HashMap::new(),
+    };
+    let letters = match file.as_ref().and_then(|f| f.letters.as_ref()) {
         Some(row) => Some((row, letter_tokens(assets)?)),
         None => None,
     };
     for p in props.iter_mut() {
-        if let Some((row, tokens)) = &letters
-            && let Some(token) = tokens.get(&p.id)
-            && p.mesh.is_some()
-        {
-            let path = assets.pack_key(&format!("{}/{}", row.dir, letter_file(token)));
-            if assets.bytes(&path)?.is_some() {
-                let yaw = p.mesh.as_ref().map_or(0, |m| m.yaw_quarters);
-                let key = (path.clone(), yaw, None, None);
-                let mesh = if let Some(m) = cache.get(&key) {
-                    m.clone()
-                } else {
-                    let mut m = load_glb(assets, &path, snap, island, None, None)?;
-                    m.yaw_quarters = yaw;
-                    cache.insert(key, m.clone());
-                    m
+        let resolved = resolve(&packs, p);
+        let generated = matches!(resolved, Resolved::Generated);
+        match resolved {
+            Resolved::Generated => {
+                if let Some((row, tokens)) = &letters
+                    && let Some(token) = tokens.get(&p.id)
+                    && let Some(mesh) = &p.mesh
+                {
+                    let path = format!("{}/{}", row.dir, letter_file(token));
+                    if assets.bytes(&assets.pack_key(&path))?.is_some() {
+                        let yaw = mesh.yaw_quarters;
+                        let key = ("letters".to_owned(), path.clone(), yaw, None, None);
+                        let glyph = if let Some(m) = loader.cache.get(&key) {
+                            m.clone()
+                        } else {
+                            let m = loader.file(&path, yaw, None, None)?;
+                            loader.cache.insert(key, m.clone());
+                            m
+                        };
+                        p.mesh = Some(glyph);
+                    }
+                }
+            }
+            Resolved::Table {
+                name,
+                file: pack,
+                row,
+            } if row.split => {
+                let Some(generator) = p.mesh.clone() else {
+                    return Err(format!(
+                        "{}: prop {:#06X} has a split row but no generator mesh to split",
+                        assets.open_key(&format!("packs/{name}.toml")),
+                        p.id
+                    ));
                 };
-                p.mesh = Some(mesh);
-            }
-        }
-        let id = p.id;
-        let mut load_model = |model: &String, row: &AssetRow| -> Result<OpenModelMesh, String> {
-            let key = (model.clone(), row.yaw, row.tint, row.texture.clone());
-            if let Some(m) = cache.get(&key) {
-                return Ok(m.clone());
-            }
-            let texture = row.texture.as_ref().map(|t| assets.pack_key(t));
-            let load = |model: &str, yaw: u8| -> Result<OpenModelMesh, String> {
-                let mut m = load_glb(
-                    assets,
-                    &assets.pack_key(model),
-                    snap,
-                    island,
-                    row.tint,
-                    texture.as_deref(),
-                )?;
-                m.yaw_quarters = yaw % 4;
-                Ok(m)
-            };
-            let mut m = if let Some(name) = model.strip_prefix(COMPOSITE_PREFIX) {
-                let composite = file
-                    .composite
+                let models = row
+                    .models
                     .iter()
-                    .find(|c| c.name == name)
-                    .ok_or_else(|| format!("no composite named {name}"))?;
-                compose_parts(composite, |part| load(&part.model, part.yaw), snap)?
-            } else {
-                load(model, row.yaw)?
-            };
-            m.yaw_quarters = row.yaw % 4;
-            cache.insert(key, m.clone());
-            Ok(m)
-        };
-        if let Some(row) = pick_row(&file, p).filter(|r| r.split) {
-            let Some(generator) = &p.mesh else {
-                return Err(format!(
-                    "{}: prop {:#06X} has a split row but no generator mesh to split",
-                    mapping, p.id
+                    .map(|model| loader.row_model(model, row, &pack.composite, name))
+                    .collect::<Result<Vec<_>, _>>()?;
+                p.mesh = Some(compose_masses(
+                    p,
+                    &generator,
+                    &models,
+                    row.lots.unwrap_or(MAX_LOTS),
+                    snap,
                 ));
-            };
-            let generator = generator.clone();
-            let models = row
-                .models
-                .iter()
-                .map(|model| load_model(model, row))
-                .collect::<Result<Vec<_>, _>>()?;
-            p.mesh = Some(compose_masses(
-                p,
-                &generator,
-                &models,
-                row.lots.unwrap_or(MAX_LOTS),
-                snap,
-            ));
-            p.plane = None;
-        } else if let Some(row) = pick_row(&file, p)
-            && let Some(mesh) = row
-                .models
-                .get(usize::from(id) % row.models.len().max(1))
-                .map(|model| load_model(model, row))
-                .transpose()?
-        {
-            p.mesh = Some(mesh);
-            p.plane = None;
+                p.plane = None;
+            }
+            Resolved::Table {
+                name,
+                file: pack,
+                row,
+            } => {
+                // A pack row's models are never empty (`check_pack_rows`).
+                let model = row
+                    .models
+                    .get(usize::from(p.id) % row.models.len().max(1))
+                    .ok_or_else(|| format!("packs/{name}.toml: a row without models"))?;
+                p.mesh = Some(loader.row_model(model, row, &pack.composite, name)?);
+                p.plane = None;
+            }
+            Resolved::Floor => {
+                p.mesh = generator_mesh("wireframe");
+                p.plane = None;
+            }
         }
-        if let Some(row) = pick_dress_row(&file, p) {
+        let Some(file) = &file else {
+            continue;
+        };
+        if generated && let Some(row) = pick_dress_row(file, p) {
             if p.mesh.is_none() {
                 return Err(format!(
                     "{}: prop {:#06X} has a dress row but no mesh for it to stand on",
@@ -432,36 +544,22 @@ pub fn apply_prop_assets(
             }
             p.dressing = row
                 .models
-                .get(usize::from(id) % row.models.len().max(1))
-                .map(|model| load_model(model, row))
+                .get(usize::from(p.id) % row.models.len().max(1))
+                .map(|model| loader.row_model(model, row, &[], ""))
                 .transpose()?;
         }
-        if let Some(row) = pick_scatter_row(&file, p) {
+        if let Some(row) = pick_scatter_row(file, p) {
             if p.mesh.is_none() {
                 return Err(format!(
                     "{}: prop {:#06X} has a scatter row but no mesh for it to stand on",
                     mapping, p.id
                 ));
             }
-            let mut models = Vec::new();
-            for model in &row.models {
-                let key = (model.clone(), 0, row.tint, row.texture.clone());
-                if let Some(m) = cache.get(&key) {
-                    models.push(m.clone());
-                    continue;
-                }
-                let texture = row.texture.as_ref().map(|t| assets.pack_key(t));
-                let m = load_glb(
-                    assets,
-                    &assets.pack_key(model),
-                    snap,
-                    island,
-                    row.tint,
-                    texture.as_deref(),
-                )?;
-                cache.insert(key, m.clone());
-                models.push(m);
-            }
+            let models = row
+                .models
+                .iter()
+                .map(|model| loader.scatter_model(model, row))
+                .collect::<Result<Vec<_>, _>>()?;
             p.scatter = Some(Scatter {
                 models,
                 count: row.scatter.unwrap_or(0),
@@ -470,6 +568,9 @@ pub fn apply_prop_assets(
             });
         }
     }
+    let Some(file) = file else {
+        return Ok(());
+    };
     features.districts = vec![None; features.grids.len()];
     for row in &file.district {
         let slot = features
@@ -1078,11 +1179,12 @@ mod tests {
         )
     }
 
-    /// The mesh `model` draws as in the committed mapping `file`: a `composite:<name>` model
-    /// composed from its parts, any other model loaded from `assets/packs/`.
+    /// The mesh `model` draws as in a committed pack whose composites are `composites`: a
+    /// `composite:<name>` model composed from its parts, any other model loaded from
+    /// `assets/packs/`.
     fn load_mapped(
         root: &std::path::Path,
-        file: &AssetsFile,
+        composites: &[CompositeRow],
         model: &str,
         texture: Option<&std::path::Path>,
     ) -> OpenModelMesh {
@@ -1091,8 +1193,7 @@ mod tests {
             load_glb_path(&packs.join(m), &MODE_13H_PALETTE, None, None, texture).expect(m)
         };
         if let Some(name) = model.strip_prefix(COMPOSITE_PREFIX) {
-            let composite = file
-                .composite
+            let composite = composites
                 .iter()
                 .find(|c| c.name == name)
                 .expect("composite named");
@@ -1100,6 +1201,83 @@ mod tests {
         } else {
             load(model)
         }
+    }
+
+    /// The committed `prop_assets.toml`.
+    fn committed_features() -> AssetsFile {
+        let root = crate::test_support::workspace_root();
+        let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
+            .expect("mapping reads");
+        let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
+        check_feature_rows(&file).expect("mapping checks");
+        file
+    }
+
+    /// Each committed table pack under `data/open/packs/`, by name, in name order.
+    fn committed_packs() -> Vec<(String, PackFile)> {
+        let root = crate::test_support::workspace_root();
+        let mut paths: Vec<_> = std::fs::read_dir(root.join("data/open/packs"))
+            .expect("packs folder")
+            .map(|e| e.expect("entry").path())
+            .filter(|p| p.extension().is_some_and(|e| e == "toml"))
+            .collect();
+        paths.sort();
+        paths
+            .iter()
+            .map(|path| {
+                let text = std::fs::read_to_string(path).expect("pack reads");
+                let name = path
+                    .file_stem()
+                    .expect("stem")
+                    .to_string_lossy()
+                    .into_owned();
+                let file = parse_pack(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
+                (name, file)
+            })
+            .collect()
+    }
+
+    /// A source holding `files`, each `(key, text)`, and the committed models and textures
+    /// `models` under `assets/packs/`, laid out with the open-model folder at `open/`.
+    fn mem_source(files: &[(&str, &str)], models: &[&str]) -> crate::MemSource {
+        let root = crate::test_support::workspace_root();
+        files
+            .iter()
+            .map(|(k, text)| ((*k).to_owned(), text.as_bytes().to_vec()))
+            .chain(models.iter().map(|m| {
+                let key = format!("assets/packs/{m}");
+                let bytes = std::fs::read(root.join(&key)).expect("model reads");
+                (key, bytes)
+            }))
+            .collect()
+    }
+
+    fn mem_assets(source: &crate::MemSource) -> OpenAssets<'_> {
+        OpenAssets {
+            source,
+            open: "open/".to_owned(),
+            packs: "assets/packs/".to_owned(),
+        }
+    }
+
+    /// `props` after [`apply_prop_assets`] of `source` in `order`.
+    fn applied(
+        source: &crate::MemSource,
+        order: &str,
+        mut props: Vec<PropOpenModel>,
+    ) -> Result<Vec<PropOpenModel>, String> {
+        let root = crate::test_support::workspace_root();
+        let mut features =
+            crate::test_support::read_island_features(&root.join("data/open/features.toml"))?;
+        apply_prop_assets(
+            &mut props,
+            &mut features,
+            &mem_assets(source),
+            &PackOrder::parse(order)?,
+            &MODE_13H_PALETTE,
+            None,
+        )?;
+        Ok(props)
     }
 
     use super::*;
@@ -1254,22 +1432,28 @@ mod tests {
     #[test]
     fn every_committed_mapping_model_loads_with_triangles() {
         let root = crate::test_support::workspace_root();
-        let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
-            .expect("mapping reads");
-        let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
+        let file = committed_features();
         let districts = file.district.iter().flat_map(|r| &r.models);
         let roads = file
             .roads
             .iter()
             .flat_map(|r| [&r.straight, &r.bend, &r.junction, &r.crossroad]);
-        for model in file
+        let features = file
             .asset
             .iter()
             .flat_map(|r| &r.models)
             .chain(districts)
             .chain(roads)
-        {
-            let mesh = load_mapped(&root, &file, model, None);
+            .map(|m| (&[][..], m));
+        let packs = committed_packs();
+        let packed = packs.iter().flat_map(|(_, pack)| {
+            pack.asset
+                .iter()
+                .flat_map(|r| &r.models)
+                .map(|m| (&pack.composite[..], m))
+        });
+        for (composites, model) in features.chain(packed) {
+            let mesh = load_mapped(&root, composites, model, None);
             assert!(!mesh.triangles.is_empty(), "{model} has no triangles");
             assert_eq!(mesh.corner_colours.len(), mesh.triangles.len(), "{model}");
             assert_eq!(mesh.corner_normals.len(), mesh.triangles.len(), "{model}");
@@ -1395,7 +1579,7 @@ mod tests {
             "[[prop]]\nid = 0x3C02\ngenerator = \"letter:excl\"\n",
         )
         .expect("props write");
-        let block = || car(0x3C02, stunt_core::world::generator_mesh("letter:excl"));
+        let block = || car(0x3C02, generator_mesh("letter:excl"));
         let run = |folder: &str| {
             std::fs::write(
                 dir.join("prop_assets.toml"),
@@ -1434,6 +1618,7 @@ mod tests {
                     open: "open/".to_owned(),
                     packs: "assets/packs/".to_owned(),
                 },
+                &PackOrder::default(),
                 &MODE_13H_PALETTE,
                 None,
             )
@@ -1451,7 +1636,7 @@ mod tests {
     /// most this factor between any two axes, the horizontal axes compared long to long.
     const MAX_STRETCH: f32 = 1.5;
 
-    /// A car prop with `mesh`, id `id`, for [`pick_row`].
+    /// A car prop with `mesh`, id `id`.
     fn car(id: u16, mesh: Option<OpenModelMesh>) -> PropOpenModel {
         PropOpenModel {
             id,
@@ -1471,63 +1656,167 @@ mod tests {
     }
 
     #[test]
-    fn a_class_row_skips_a_generator_mesh_and_an_id_row_does_not() {
-        let file: AssetsFile = toml::from_str(concat!(
-            "[[asset]]\nid = 0x0102\nmodels = [\"id.glb\"]\n",
-            "[[asset]]\nclass = \"car\"\nmodels = [\"class.glb\"]\n",
-        ))
-        .expect("mapping parses");
-        let generated = Some(OpenModelMesh::default());
-        let models = |p: &PropOpenModel| pick_row(&file, p).map(|r| r.models[0].as_str());
-        assert_eq!(models(&car(0x0101, None)), Some("class.glb"));
-        assert_eq!(
-            models(&car(0x0101, generated.clone())),
-            None,
-            "the generator's mesh stays"
-        );
-        assert_eq!(
-            models(&car(0x0102, generated)),
-            Some("id.glb"),
-            "an id row still wins"
-        );
+    fn a_pack_table_rejects_class_and_dress_rows() {
+        for bad in [
+            "[[asset]]\nclass = \"car\"\nmodels = [\"m.glb\"]\n",
+            "[[asset]]\nid = 1\ndress = true\nlook = \"modern\"\nmodels = [\"d.glb\"]\n",
+            "[[asset]]\nid = 1\nlook = \"modern\"\nmodels = [\"d.glb\"]\n",
+            "[[asset]]\nid = 1\nscatter = 3\nmodels = [\"d.glb\"]\n",
+            "[[asset]]\nid = 1\navoid = [38]\nmodels = [\"d.glb\"]\n",
+            "[[asset]]\nid = 1\nmodels = []\n",
+            "[[district]]\ngrid = 0\nmodels = [\"a.glb\"]\nlots = 1\nheight = [1, 2]\nwidth = 1\n",
+        ] {
+            assert!(parse_pack(bad).is_err(), "{bad}");
+        }
+        parse_pack("[[asset]]\nid = 1\nmodels = [\"m.glb\"]\n").expect("an id row");
     }
 
     #[test]
-    fn a_dress_row_is_not_a_mesh_row() {
-        let file: AssetsFile = toml::from_str(concat!(
-            "[[asset]]\nid = 0x05F1\ndress = true\nlook = \"modern\"\nmodels = [\"d.glb\"]\n",
-            "[[asset]]\nid = 0x05F1\nmodels = [\"m.glb\"]\n",
-        ))
-        .expect("mapping parses");
-        let p = car(0x05F1, None);
-        assert_eq!(
-            pick_row(&file, &p).map(|r| r.models[0].as_str()),
-            Some("m.glb")
+    fn prop_assets_rejects_id_rows_and_composites() {
+        for bad in [
+            "[[asset]]\nid = 1\nmodels = [\"m.glb\"]\n",
+            "[[composite]]\nname = \"a\"\nparts = []\n",
+        ] {
+            let checked = toml::from_str::<AssetsFile>(bad)
+                .map_err(|e| e.to_string())
+                .and_then(|f| check_feature_rows(&f));
+            assert!(checked.is_err(), "{bad}");
+        }
+    }
+
+    /// A pack table covering a prop's id draws its model, and the default order's `generated`
+    /// pack keeps a prop's generator mesh ahead of `kenney`.
+    #[test]
+    fn the_first_pack_covering_a_prop_draws_its_model() {
+        let police = "kenney/Car Kit/Models/GLB format/police.glb";
+        let row = format!("[[asset]]\nid = 0x0102\nmodels = [\"{police}\"]\n");
+        let source = mem_source(
+            &[("open/packs/kenney.toml", &row)],
+            &[
+                police,
+                "kenney/Car Kit/Models/GLB format/Textures/colormap.png",
+            ],
         );
-        assert_eq!(
-            pick_dress_row(&file, &p).map(|r| r.models[0].as_str()),
-            Some("d.glb")
-        );
-        let only_dress: AssetsFile = toml::from_str(
-            "[[asset]]\nid = 0x05F1\ndress = true\nlook = \"modern\"\nmodels = [\"d.glb\"]\n",
-        )
-        .expect("mapping parses");
+        let generated = generator_mesh("lot:house");
+        let props = || vec![car(0x0102, generated.clone())];
+        let after = applied(&source, "generated,kenney", props()).expect("applies");
+        assert_eq!(after[0].mesh, generated, "the generator draws first");
+        let before = applied(&source, "kenney,generated", props()).expect("applies");
+        assert_ne!(before[0].mesh, generated, "kenney draws first");
         assert!(
-            pick_row(&only_dress, &p).is_none(),
-            "a dress row is no mesh row"
+            before[0]
+                .mesh
+                .as_ref()
+                .is_some_and(|m| !m.triangles.is_empty())
         );
     }
 
     #[test]
-    fn a_scatter_row_is_neither_a_mesh_nor_a_face_dress_row() {
+    fn a_split_row_reads_the_generator_mesh_in_any_order() {
+        let shed = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb";
+        let row = format!("[[asset]]\nid = 0x0102\nsplit = true\nmodels = [\"{shed}\"]\n");
+        let source = mem_source(
+            &[("open/packs/kenney.toml", &row)],
+            &[
+                shed,
+                "kenney/City Kit - Industrial/Models/GLB format/Textures/colormap.png",
+            ],
+        );
+        let generator = generator_mesh("lot:house");
+        let mut prop = car(0x0102, generator.clone());
+        prop.max = [20.0, 6.0, 20.0];
+        for order in ["kenney", "kenney,generated"] {
+            let after = applied(&source, order, vec![prop.clone()]).expect("applies");
+            let mesh = after[0].mesh.as_ref().expect("a split mesh");
+            assert_ne!(
+                Some(mesh),
+                generator.as_ref(),
+                "{order}: the lots replace masses"
+            );
+            assert!(!mesh.triangles.is_empty(), "{order}");
+        }
+        let unsplit = applied(&source, "generated,kenney", vec![prop]).expect("applies");
+        assert_eq!(
+            unsplit[0].mesh, generator,
+            "generated first keeps the generator"
+        );
+        let Err(error) = applied(&source, "kenney", vec![car(0x0102, None)]) else {
+            panic!("a split row needs a generator mesh");
+        };
+        assert!(error.contains("split"), "{error}");
+    }
+
+    #[test]
+    fn a_prop_no_pack_covers_draws_its_box_as_a_wireframe() {
+        let source = mem_source(&[], &[]);
+        let mut prop = car(0x0101, None);
+        prop.solid = true;
+        prop.min = [-1.0, 0.0, -2.0];
+        prop.max = [1.0, 3.0, 2.0];
+        let after = applied(&source, "generated", vec![prop.clone()]).expect("applies");
+        assert_eq!(after[0].mesh, generator_mesh("wireframe"));
+        assert_eq!(
+            (after[0].min, after[0].max, after[0].solid, after[0].class),
+            (prop.min, prop.max, prop.solid, prop.class),
+            "box, solidity and class stay"
+        );
+        let mut generated = car(0x0103, generator_mesh("lot:house"));
+        generated.plane = Some(stunt_core::world::PlaneKind::Jet.spec());
+        let left_out = applied(&source, "generated", vec![generated.clone()]).expect("applies");
+        assert_eq!(left_out[0].mesh, generated.mesh, "generated draws it");
+        let source = mem_source(&[("open/packs/picks.toml", "")], &[]);
+        let dropped = applied(&source, "picks", vec![generated]).expect("applies");
+        assert_eq!(
+            dropped[0].mesh,
+            generator_mesh("wireframe"),
+            "a pack left out draws nothing"
+        );
+        assert_eq!(dropped[0].plane, None);
+    }
+
+    /// The tunnel portal's dress row stands its cave on the generator's open face, and on no
+    /// pack model ordered ahead of `generated`.
+    #[test]
+    fn a_dress_row_applies_only_over_a_generated_mesh() {
+        let cave = "kenney/Nature Kit/Models/GLTF format/cliff_cave_stone.glb";
+        let police = "kenney/Car Kit/Models/GLB format/police.glb";
+        let dress = format!(
+            "[[asset]]\nid = 0x05F1\ndress = true\nlook = \"modern\"\nmodels = [\"{cave}\"]\n"
+        );
+        let row = format!("[[asset]]\nid = 0x05F1\nmodels = [\"{police}\"]\n");
+        let source = mem_source(
+            &[
+                ("open/prop_assets.toml", &dress),
+                ("open/packs/other.toml", &row),
+            ],
+            &[
+                cave,
+                police,
+                "kenney/Car Kit/Models/GLB format/Textures/colormap.png",
+            ],
+        );
+        let portal = || vec![car(0x05F1, generator_mesh("tunnel:portal"))];
+        let generated = applied(&source, "generated,other", portal()).expect("applies");
+        assert!(
+            generated[0].dressing.is_some(),
+            "the cave stands on the portal"
+        );
+        let other = applied(&source, "other,generated", portal()).expect("applies");
+        assert!(
+            other[0].dressing.is_none(),
+            "no cave on another pack's model"
+        );
+    }
+
+    #[test]
+    fn a_scatter_row_is_not_a_face_dress_row() {
         let file: AssetsFile = toml::from_str(concat!(
             "[[asset]]\nid = 0x05E9\ndress = true\nlook = \"modern\"\nscatter = 5\n",
             "size = [0.1, 0.2]\nmodels = [\"a.glb\", \"b.glb\"]\n",
         ))
         .expect("mapping parses");
-        check_rows(&file).expect("a valid scatter row");
+        check_feature_rows(&file).expect("a valid scatter row");
         let p = car(0x05E9, None);
-        assert!(pick_row(&file, &p).is_none());
         assert!(pick_dress_row(&file, &p).is_none());
         assert_eq!(pick_scatter_row(&file, &p).map(|r| r.models.len()), Some(2));
         for bad in [
@@ -1538,22 +1827,24 @@ mod tests {
             "[[asset]]\nid = 0x05E9\ndress = true\nlook = \"modern\"\nscatter = 5\nsize = [0.3, 0.1]\nmodels = [\"a.glb\"]\n",
         ] {
             let file: AssetsFile = toml::from_str(bad).expect("mapping parses");
-            assert!(check_rows(&file).is_err(), "{bad}");
+            assert!(check_feature_rows(&file).is_err(), "{bad}");
         }
     }
 
     #[test]
-    fn check_rows_rejects_bad_dress_rows() {
+    fn check_feature_rows_rejects_bad_dress_rows() {
         let check = |text: &str| {
-            let file: AssetsFile = toml::from_str(text).expect("mapping parses");
-            check_rows(&file)
+            let file = toml::from_str::<AssetsFile>(text).map_err(|e| e.to_string())?;
+            check_feature_rows(&file)
         };
         for bad in [
             "[[asset]]\nclass = \"car\"\ndress = true\nlook = \"modern\"\nmodels = [\"d.glb\"]\n",
+            "[[asset]]\nids = [1, 2]\ndress = true\nlook = \"modern\"\nmodels = [\"d.glb\"]\n",
             "[[asset]]\nid = 0x05F1\ndress = true\nmodels = [\"d.glb\"]\n",
             "[[asset]]\nid = 0x05F1\nlook = \"modern\"\nmodels = [\"m.glb\"]\n",
             "[[asset]]\nid = 0x05F1\ndress = true\nlook = \"classic\"\nmodels = [\"d.glb\"]\n",
             "[[asset]]\nid = 0x05F1\ndress = true\nlook = \"modern\"\nyaw = 1\nmodels = [\"d.glb\"]\n",
+            "[[asset]]\nid = 1\ndress = true\nlook = \"modern\"\nsplit = true\nmodels = [\"d.glb\"]\n",
         ] {
             assert!(check(bad).is_err(), "{bad}");
         }
@@ -1562,161 +1853,214 @@ mod tests {
     }
 
     #[test]
-    fn check_rows_rejects_bad_ids_and_split_rows() {
-        let check = |text: &str| {
-            let file: AssetsFile = toml::from_str(text).expect("mapping parses");
-            check_rows(&file)
-        };
+    fn a_pack_table_rejects_bad_ids_and_split_rows() {
         for bad in [
             "[[asset]]\nids = [1, 2]\nid = 3\nmodels = [\"m.glb\"]\n",
-            "[[asset]]\nids = [1, 2]\nclass = \"car\"\nmodels = [\"m.glb\"]\n",
-            "[[asset]]\nclass = \"car\"\nsplit = true\nmodels = [\"m.glb\"]\n",
+            "[[asset]]\nmodels = [\"m.glb\"]\n",
             "[[asset]]\nids = [1, 2]\nsplit = true\nmodels = []\n",
             "[[asset]]\nids = [1, 2]\nlots = 2\nmodels = [\"m.glb\"]\n",
-            "[[asset]]\nid = 1\ndress = true\nlook = \"modern\"\nsplit = true\nmodels = [\"d.glb\"]\n",
         ] {
-            assert!(check(bad).is_err(), "{bad}");
+            assert!(parse_pack(bad).is_err(), "{bad}");
         }
-        check("[[asset]]\nids = [1, 2]\nsplit = true\nlots = 1\nmodels = [\"m.glb\"]\n")
+        parse_pack("[[asset]]\nids = [1, 2]\nsplit = true\nlots = 1\nmodels = [\"m.glb\"]\n")
             .expect("a valid split row");
     }
 
-    /// A class row nothing takes is dead weight that misleads a reader (#1956).
+    /// The ids of a pack table's rows.
+    fn pack_ids(pack: &PackFile) -> std::collections::BTreeSet<u16> {
+        pack.asset
+            .iter()
+            .flat_map(|r| r.id.into_iter().chain(r.ids.iter().copied()))
+            .collect()
+    }
+
+    /// `picks` holds the 37 ids drawn over their generator (people, towers, tanks, hangars) and
+    /// `kenney` the 43 with no generator plus the 218 building, lot, town-block and wall ids that
+    /// went back to their generators (ADR 0069, #2401); no id is in both.
     #[test]
-    fn every_class_row_matches_a_committed_prop() {
+    fn picks_and_kenney_split_the_old_id_rows_by_generator() {
         let root = crate::test_support::workspace_root();
-        let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
-            .expect("mapping reads");
-        let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
         let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
-        for row in file.asset.iter().filter(|r| !r.names_ids()) {
-            assert!(
-                props
-                    .iter()
-                    .any(|p| pick_row(&file, p).is_some_and(|hit| std::ptr::eq(hit, row))),
-                "class row {:?} matches no prop",
-                row.class
-            );
+        let packs = committed_packs();
+        let ids = |name: &str| pack_ids(&packs.iter().find(|(n, _)| n == name).expect("pack").1);
+        let (picks, kenney) = (ids("picks"), ids("kenney"));
+        assert_eq!((picks.len(), kenney.len()), (37, 261));
+        assert!(picks.is_disjoint(&kenney));
+        let generator = |id: &u16| {
+            props
+                .iter()
+                .find(|p| p.id == *id)
+                .and_then(|p| p.mesh.as_ref())
+                .is_some()
+        };
+        assert!(picks.iter().all(generator), "each picks id has a generator");
+        assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 43);
+    }
+
+    /// Under the default order each committed prop draws from its pack: 2,304 `generated`
+    /// (2,086 generator, plane, sprite or flat rows and the 218 moved ids), 37 `picks`, 43
+    /// `kenney` (of 261 it covers), and the floor for `0x0101` alone.
+    #[test]
+    fn the_default_order_resolves_each_committed_prop_to_its_pack() {
+        let root = crate::test_support::workspace_root();
+        let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
+        let source = crate::test_support::repo_source();
+        let assets = crate::test_support::repo_assets(&source);
+        let packs = read_packs(&assets, &PackOrder::default()).expect("packs read");
+        let mut counts = std::collections::BTreeMap::<&str, usize>::new();
+        let mut floor = Vec::new();
+        for p in &props {
+            let name = match resolve(&packs, p) {
+                Resolved::Generated => crate::packs::GENERATED,
+                Resolved::Table { name, .. } => name,
+                Resolved::Floor => {
+                    floor.push(p.id);
+                    "floor"
+                }
+            };
+            *counts.entry(name).or_default() += 1;
         }
+        let want = [
+            ("floor", 1),
+            ("generated", 2304),
+            ("kenney", 43),
+            ("picks", 37),
+        ];
+        assert_eq!(counts.into_iter().collect::<Vec<_>>(), want);
+        assert_eq!(floor, [0x0101]);
+        assert_eq!(props.len(), 2385);
     }
 
     /// Each split row's props draw a generator, take that row, and compose to fill their box.
     #[test]
     fn every_split_row_composes_its_generator_into_its_box() {
         let root = crate::test_support::workspace_root();
-        let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
-            .expect("mapping reads");
-        let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
+        let packs = committed_packs();
         let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
         let mut checked = 0;
-        for row in file.asset.iter().filter(|r| r.split) {
-            let models: Vec<OpenModelMesh> = row
-                .models
-                .iter()
-                .map(|m| {
-                    load_glb_path(
-                        &root.join("assets/packs").join(m),
-                        &MODE_13H_PALETTE,
-                        None,
-                        None,
-                        None,
-                    )
-                    .expect(m)
-                })
-                .collect();
-            for &id in row.ids.iter().chain(&row.id) {
-                let prop = props
+        for (_, pack) in &packs {
+            for row in pack.asset.iter().filter(|r| r.split) {
+                let models: Vec<OpenModelMesh> = row
+                    .models
                     .iter()
-                    .find(|p| p.id == id)
-                    .expect("split id is a prop");
-                assert!(
-                    pick_row(&file, prop).is_some_and(|hit| std::ptr::eq(hit, row)),
-                    "{id:#06x} takes another row"
-                );
-                let generator = prop.mesh.as_ref().expect("split prop has a generator");
-                // Stacked masses sit on each other, never inside: a cap grows its own tier.
-                let masses =
-                    building_masses(&generator.fitted(prop.min, prop.max), MIN_MASS_HEIGHT).masses;
-                for (a, (alo, ahi)) in masses.iter().enumerate() {
-                    for (blo, bhi) in masses.iter().skip(a + 1) {
-                        let apart =
-                            |l: f32, h: f32, ol: f32, oh: f32| h - ol <= 0.5 || oh - l <= 0.5;
-                        let [al, bl, ah, bh] = [*alo, *blo, *ahi, *bhi];
+                    .map(|m| {
+                        load_glb_path(
+                            &root.join("assets/packs").join(m),
+                            &MODE_13H_PALETTE,
+                            None,
+                            None,
+                            None,
+                        )
+                        .expect(m)
+                    })
+                    .collect();
+                for &id in row.ids.iter().chain(&row.id) {
+                    let prop = props
+                        .iter()
+                        .find(|p| p.id == id)
+                        .expect("split id is a prop");
+                    assert!(
+                        pack.asset
+                            .iter()
+                            .find(|r| r.maps(id))
+                            .is_some_and(|hit| std::ptr::eq(hit, row)),
+                        "{id:#06x} takes another row"
+                    );
+                    let generator = prop.mesh.as_ref().expect("split prop has a generator");
+                    // Stacked masses sit on each other, never inside: a cap grows its own tier.
+                    let masses =
+                        building_masses(&generator.fitted(prop.min, prop.max), MIN_MASS_HEIGHT)
+                            .masses;
+                    for (a, (alo, ahi)) in masses.iter().enumerate() {
+                        for (blo, bhi) in masses.iter().skip(a + 1) {
+                            let apart =
+                                |l: f32, h: f32, ol: f32, oh: f32| h - ol <= 0.5 || oh - l <= 0.5;
+                            let [al, bl, ah, bh] = [*alo, *blo, *ahi, *bhi];
+                            assert!(
+                                apart(al[0], ah[0], bl[0], bh[0])
+                                    || apart(al[2], ah[2], bl[2], bh[2])
+                                    || apart(al[1], ah[1], bl[1], bh[1]),
+                                "{id:#06x}: masses {alo:?}..{ahi:?} and {blo:?}..{bhi:?} overlap"
+                            );
+                        }
+                    }
+                    let mesh = compose_masses(
+                        prop,
+                        generator,
+                        &models,
+                        row.lots.unwrap_or(MAX_LOTS),
+                        &MODE_13H_PALETTE,
+                    );
+                    let mut lo = [f32::INFINITY; 3];
+                    let mut hi = [f32::NEG_INFINITY; 3];
+                    for corner in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
+                        for i in 0..3 {
+                            lo[i] = lo[i].min(corner[i]);
+                            hi[i] = hi[i].max(corner[i]);
+                        }
+                    }
+                    for i in 0..3 {
                         assert!(
-                            apart(al[0], ah[0], bl[0], bh[0])
-                                || apart(al[2], ah[2], bl[2], bh[2])
-                                || apart(al[1], ah[1], bl[1], bh[1]),
-                            "{id:#06x}: masses {alo:?}..{ahi:?} and {blo:?}..{bhi:?} overlap"
+                            (lo[i] - prop.min[i]).abs() < 1e-2
+                                && (hi[i] - prop.max[i]).abs() < 1e-2,
+                            "{id:#06x} axis {i}: {lo:?}..{hi:?} vs {:?}..{:?}",
+                            prop.min,
+                            prop.max
                         );
                     }
+                    assert_eq!(mesh.corner_colours.len(), mesh.triangles.len(), "{id:#06x}");
+                    assert_eq!(mesh.corner_normals.len(), mesh.triangles.len(), "{id:#06x}");
+                    checked += 1;
                 }
-                let mesh = compose_masses(
-                    prop,
-                    generator,
-                    &models,
-                    row.lots.unwrap_or(MAX_LOTS),
-                    &MODE_13H_PALETTE,
-                );
-                let mut lo = [f32::INFINITY; 3];
-                let mut hi = [f32::NEG_INFINITY; 3];
-                for corner in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
-                    for i in 0..3 {
-                        lo[i] = lo[i].min(corner[i]);
-                        hi[i] = hi[i].max(corner[i]);
-                    }
-                }
-                for i in 0..3 {
-                    assert!(
-                        (lo[i] - prop.min[i]).abs() < 1e-2 && (hi[i] - prop.max[i]).abs() < 1e-2,
-                        "{id:#06x} axis {i}: {lo:?}..{hi:?} vs {:?}..{:?}",
-                        prop.min,
-                        prop.max
-                    );
-                }
-                assert_eq!(mesh.corner_colours.len(), mesh.triangles.len(), "{id:#06x}");
-                assert_eq!(mesh.corner_normals.len(), mesh.triangles.len(), "{id:#06x}");
-                checked += 1;
             }
         }
         assert!(checked >= 150, "only {checked} split props checked");
     }
 
+    /// The `kenney` ids of the one former `class = "building"` row, which predates the guard and
+    /// stretches its models up to 1.8 times; the default order draws none of them over a model
+    /// of their own kind, as none has a generator.
+    const FORMER_CLASS_ROW: [u16; 4] = [0x4010, 0x404B, 0x4066, 0x4087];
+
     #[test]
     fn every_id_mapping_stretches_its_model_within_the_guard() {
         let root = crate::test_support::workspace_root();
-        let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
-            .expect("mapping reads");
-        let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
+        let packs = committed_packs();
         let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
         let sorted = |d: [f32; 3]| [d[0].max(d[2]), d[1], d[0].min(d[2])];
         let mut checked = 0;
-        for row in &file.asset {
-            if row.dress || row.split {
-                continue;
-            }
-            for id in row.id.into_iter().chain(row.ids.iter().copied()) {
-                let Some(prop) = props.iter().find(|p| p.id == id) else {
+        for (_, pack) in &packs {
+            for row in &pack.asset {
+                if row.split {
                     continue;
-                };
-                let boxed = sorted([0, 1, 2].map(|i| prop.max[i] - prop.min[i]));
-                let texture = row
-                    .texture
-                    .as_ref()
-                    .map(|t| root.join("assets/packs").join(t));
-                for model in &row.models {
-                    let mesh = load_mapped(&root, &file, model, texture.as_deref());
-                    let mut own = sorted(mesh_extent(&mesh));
-                    if row.yaw % 2 == 1 {
-                        own.swap(0, 2);
+                }
+                for id in row.id.into_iter().chain(row.ids.iter().copied()) {
+                    if FORMER_CLASS_ROW.contains(&id) {
+                        continue;
                     }
-                    let stretch = [0, 1, 2].map(|i| boxed[i] / own[i].max(1e-6));
-                    let worst = stretch.iter().copied().fold(0.0f32, f32::max)
-                        / stretch.iter().copied().fold(f32::INFINITY, f32::min);
-                    assert!(
-                        worst <= MAX_STRETCH + 1e-3,
-                        "{id:#06x} {model}: stretch ratio {worst}"
-                    );
-                    checked += 1;
+                    let Some(prop) = props.iter().find(|p| p.id == id) else {
+                        continue;
+                    };
+                    let boxed = sorted([0, 1, 2].map(|i| prop.max[i] - prop.min[i]));
+                    let texture = row
+                        .texture
+                        .as_ref()
+                        .map(|t| root.join("assets/packs").join(t));
+                    for model in &row.models {
+                        let mesh = load_mapped(&root, &pack.composite, model, texture.as_deref());
+                        let mut own = sorted(mesh_extent(&mesh));
+                        if row.yaw % 2 == 1 {
+                            own.swap(0, 2);
+                        }
+                        let stretch = [0, 1, 2].map(|i| boxed[i] / own[i].max(1e-6));
+                        let worst = stretch.iter().copied().fold(0.0f32, f32::max)
+                            / stretch.iter().copied().fold(f32::INFINITY, f32::min);
+                        assert!(
+                            worst <= MAX_STRETCH + 1e-3,
+                            "{id:#06x} {model}: stretch ratio {worst}"
+                        );
+                        checked += 1;
+                    }
                 }
             }
         }
@@ -1737,12 +2081,9 @@ mod tests {
     }
 
     #[test]
-    fn check_rows_rejects_bad_composites() {
+    fn a_pack_table_rejects_bad_composites() {
         let part = "{ model = \"m.glb\", min = [0, 0, 0], max = [1, 1, 1] }";
-        let check = |text: &str| {
-            let file: AssetsFile = toml::from_str(text).expect("mapping parses");
-            check_rows(&file)
-        };
+        let check = |text: &str| parse_pack(text);
         let ok = format!(
             "[[composite]]\nname = \"a\"\nparts = [{part}]\n\
              [[asset]]\nid = 1\nmodels = [\"composite:a\"]\n"
@@ -1802,11 +2143,9 @@ mod tests {
     #[test]
     fn every_composite_part_fits_its_box_within_the_guard() {
         let root = crate::test_support::workspace_root();
-        let text = std::fs::read_to_string(root.join("data/open/prop_assets.toml"))
-            .expect("mapping reads");
-        let file: AssetsFile = toml::from_str(&text).expect("mapping parses");
+        let packs = committed_packs();
         let sorted = |d: [f32; 3]| [d[0].max(d[2]), d[1], d[0].min(d[2])];
-        for composite in &file.composite {
+        for composite in packs.iter().flat_map(|(_, pack)| &pack.composite) {
             for part in &composite.parts {
                 let mesh = load_glb_path(
                     &root.join("assets/packs").join(&part.model),
@@ -1875,6 +2214,6 @@ mod tests {
     #[test]
     fn a_tint_component_over_255_does_not_parse() {
         let bad = "[[asset]]\nid = 1\nmodels = [\"a.glb\"]\ntint = [1, 2, 300]\n";
-        assert!(toml::from_str::<AssetsFile>(bad).is_err());
+        assert!(parse_pack(bad).is_err());
     }
 }

@@ -48,17 +48,18 @@ pub(crate) fn find_kit_player() -> Option<PathBuf> {
         })
 }
 
-/// Reads `features.toml` and the props ([`load_props`]) from `dir`, applying `planes.toml`'s plane specs when
-/// present, and giving props and city grids the pack
-/// models `prop_assets.toml` maps them to, read from `assets/packs` two levels above `dir`, their
-/// colours and the smoke cels' snapped to the palette `palette.toml` recolours, when present.
+/// [`load_open_models`] of `dir` in the default pack order, models read from `assets/packs` two
+/// levels above `dir`.
 pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
     let (source, open) = crate::assets::dir_source(dir);
-    load_open_models(&OpenAssets {
-        source: &source,
-        open,
-        packs: "assets/packs/".to_owned(),
-    })
+    load_open_models(
+        &OpenAssets {
+            source: &source,
+            open,
+            packs: "assets/packs/".to_owned(),
+        },
+        &stunt_scene::PackOrder::default(),
+    )
 }
 
 fn read_text(path: &Path) -> Result<String, String> {

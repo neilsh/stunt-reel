@@ -170,8 +170,11 @@ mod tests {
             inner: &disk,
             read: RefCell::new(Vec::new()),
         };
-        let from_disk =
-            stunt_scene::island_features::load_open_models(&repo_assets(&recording)).expect("disk");
+        let from_disk = stunt_scene::island_features::load_open_models(
+            &repo_assets(&recording),
+            &stunt_scene::PackOrder::default(),
+        )
+        .expect("disk");
         let memory: stunt_scene::MemSource = recording
             .read
             .take()
@@ -181,8 +184,11 @@ mod tests {
                 (key, bytes)
             })
             .collect();
-        let from_memory =
-            stunt_scene::island_features::load_open_models(&repo_assets(&memory)).expect("memory");
+        let from_memory = stunt_scene::island_features::load_open_models(
+            &repo_assets(&memory),
+            &stunt_scene::PackOrder::default(),
+        )
+        .expect("memory");
         assert!(!from_disk.props.is_empty() && !from_disk.cels.is_empty());
         // Compared field by field, the cels in id order: a HashMap's Debug order differs
         // between two maps holding the same entries.
@@ -295,6 +301,7 @@ mod tests {
                 &mut [],
                 &mut features.clone(),
                 &assets,
+                &stunt_scene::PackOrder::default(),
                 &stunt_core::contracts::MODE_13H_PALETTE,
                 None,
             )

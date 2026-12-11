@@ -10,7 +10,7 @@ Street furniture (`actors-prop.toml`, #2290): `prop:` slab-table generators read
 Beyond each shape's bounding box, no names, shape geometry or bytes of a game file.
 
 - Vault actors (issue #1846): boxes rounded to 0.1 m.
-- Scenery buildings, town blocks, ground pieces, trees, fences, walls, tunnels and bridges (issue #1928 step 7): boxes from `shapes.csv`, now mostly left to the default (#1907), with the lift included, a zero-thickness axis widened to 0.1 m; each draws a `generator` or a Kenney model (`prop_assets.toml`), picked from pictures of the shape.
+- Scenery buildings, town blocks, ground pieces, trees, fences, walls, tunnels and bridges (issue #1928 step 7): boxes from `shapes.csv`, now mostly left to the default (#1907), with the lift included, a zero-thickness axis widened to 0.1 m; each draws a `generator` or a Kenney model (a `kenney` pack row in [`../packs/`](../packs/kenney.toml), behind the generator since ADR 0069), picked from pictures of the shape.
 - Leftover military and vehicle actors (issue #2095): seven ids with no `shapes.csv` box carry a `min`/`max` sized by hand from a similar shape, listed in `BOX_EXCEPTIONS`; each draws a generator (clippers a `tall_ship`).
 - Stock letters and symbols (issue #2092): 44 ids absent from `shapes.csv`, boxes sized by hand (the block-letter box, lifted to 15.62 m tall, 2-D variants 0.1 m thick), listed in `BOX_EXCEPTIONS`.
 - Vehicle and military actors (issue #1928 step 8): boxes from `shapes.csv` plus the lift, to 0.01 m, now mostly left to the default (#1907); each draws a `vehicle:<kind>:<colour>` generator or a Kenney model, the kind from the shape catalog name and the colour from a picture of the shape.
@@ -19,7 +19,7 @@ Beyond each shape's bounding box, no names, shape geometry or bytes of a game fi
 - Animal actors (issue #2057): boxes from `shapes.csv` by default; each draws an `animal:<kind>:<colour>` generator, the kind from the box and the colour from a picture of the shape.
 - Sign and flag actors (issue #2054): boxes from `shapes.csv`; new `sign` and `flag:<pattern>:<colours>` generators (flag bands in the island palette, picked from pictures of the shape), older `post` and `billboard` generators, and box rows where nothing fits; the Kenney cone fails the 1.5x stretch guard.
 - Ground and sky actors (issue #2056): boxes from `shapes.csv`; new `tile:*` mats and greens, `mound:fairway`, `hedge:maze` and `blocks:stone` generators and a non-solid, pass-through `cloud:bank`, the rest older `flat:*` generators, picked from pictures of the shape; no Kenney model fits.
-- Standing crew and the hangar (issues #2047, #2053): boxes from `shapes.csv`; each draws a Kenney model (`prop_assets.toml`), the figure picked per id among those within the 1.5x stretch guard, by its stretch ratio.
+- Standing crew and the hangar (issues #2047, #2053): boxes from `shapes.csv`; each draws a model of the `picks` pack ([`../packs/picks.toml`](../packs/picks.toml)), the figure picked per id among those within the 1.5x stretch guard, by its stretch ratio.
 - A box that departs from `shapes.csv` is listed, with its reason, in `BOX_EXCEPTIONS` in `tests/test_open_props.py`.
 - Box-only hills (issue #1966): no anchors, so a generator sized to the box, non-solid as the game has only box ticks there.
 - Unplaced scenery far-LOD copies (issue #2104): each the generator of the covered id it reuses, with the same box.
@@ -56,7 +56,7 @@ Beyond each shape's bounding box, no names, shape geometry or bytes of a game fi
 |---|---|---|
 | `id` | required | The shape id, as `0x` and four hex digits. |
 | `min`, `max` | the shape's `shapes.csv` box, raised by its `lift`, a zero-thickness axis widened by 0.05 m each side | The box, in [I1] metres; both or neither, set only to override `shapes.csv`. A row with the `plane` key and a shape with no `shapes.csv` box must set them. |
-| `class` | `"other"` | `plane`, `car`, `train`, `boat`, `building`, `ramp`, `person`, `tile` or `other`: the fallback box colour and the `prop_assets.toml` class rows. |
+| `class` | `"other"` | `plane`, `car`, `train`, `boat`, `building`, `ramp`, `person`, `tile` or `other`: the fallback colour of its box, flat quad or sprite. |
 | `solid`, `pass_through`, `flat`, `sprite` | `false` | The collision and drawing flags. |
 | `plane` | none | `"prop"` or `"jet"`: a clean-room plane model (issue #1850), dressed by `planes.toml`. "prop" is a shape whose walk turns a part by ROTZ on the propeller phase word 0x14 (`stuntreel sod-census --rot`). |
 | `generator` | none | A named procedural mesh from stunt-core's `open_model_gen` (issue #1863). |

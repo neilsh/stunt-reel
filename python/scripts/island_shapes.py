@@ -63,15 +63,21 @@ def where(cells: Counter[tuple[int, int]]) -> str:
 
 
 def row_ids(root: Path) -> set[int]:
-    """Every id with a ``[[prop]]`` or ``[[asset]]`` row in ``data/open/``."""
+    """Every id with a ``[[prop]]`` or ``[[asset]]`` row, pack tables included, under ``data/open/``."""
     ids: set[int] = set()
     files = [
         *sorted((root / "data/open/props").glob("*.toml")),
         root / "data/open/prop_assets.toml",
+        *sorted((root / "data/open/packs").glob("*.toml")),
     ]
     for path in files:
-        for m in re.finditer(r"^id\s*=\s*(0x[0-9A-Fa-f]+|\d+)", path.read_text(), re.MULTILINE):
+        text = path.read_text()
+        for m in re.finditer(r"^id\s*=\s*(0x[0-9A-Fa-f]+|\d+)", text, re.MULTILINE):
             ids.add(int(m.group(1), 0))
+        for m in re.finditer(r"^ids\s*=\s*\[([^\]]*)\]", text, re.MULTILINE):
+            ids.update(
+                int(token, 0) for token in (t.strip() for t in m.group(1).split(",")) if token
+            )
     return ids
 
 
