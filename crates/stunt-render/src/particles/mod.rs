@@ -727,8 +727,8 @@ pub(crate) struct SphereInstance {
     pub(crate) info: [u32; 4],
 }
 
-/// One corner of a spinning rotor's blended triangles as `vs_modern_rotor` reads it (#2254
-/// prototype).
+/// One corner of a spinning rotor's blended triangles as `vs_modern_rotor` reads it
+/// (`crate::rotors`).
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
 pub(crate) struct RotorVertex {
@@ -736,11 +736,8 @@ pub(crate) struct RotorVertex {
     pub(crate) position_alpha: [f32; 4],
     /// Its face's eye-relative normal, then its distance from the axis over the radius (a disc).
     pub(crate) normal_radial: [f32; 4],
-    /// x: palette index; y: 0 a blade, 1 a disc, 2 a disc of blurred blades; z, w unused.
+    /// x: palette index; y: 0 a blade, 1 a disc; z, w unused.
     pub(crate) info: [u32; 4],
-    /// A disc's corner: its angle about the axis, the blade count, the blades' phase (radians),
-    /// unused.
-    pub(crate) disc: [f32; 4],
 }
 
 /// One spark as `vs_modern_spark` reads it.
@@ -909,7 +906,7 @@ const SMOKE_CARD_OPACITY: f32 = 0.8;
 
 impl ParticleGpu {
     /// The particles of `smoke` and explosions `mode` with sparks drawn as `spark_style`, its
-    /// sphere mesh uploaded; `None` when both draw their cels.
+    /// sphere mesh uploaded.
     #[must_use]
     pub(crate) fn new(
         device: &wgpu::Device,
@@ -919,10 +916,7 @@ impl ParticleGpu {
         spark_style: Sparks,
         dust: bool,
         island: Option<&IslandPalette>,
-    ) -> Option<Self> {
-        if smoke == Smoke::Cels && mode == Explosions::Cels && !dust {
-            return None;
-        }
+    ) -> Self {
         let vertices = mode.mesh();
         let mut mesh = GrowBuffer::default();
         mesh.write(
@@ -934,7 +928,7 @@ impl ParticleGpu {
         let day = stunt_core::contracts::PaletteControls::default().film_palette();
         let day = island.map_or(day, |i| i.apply(&day));
         let (smoke_index, day_luma) = smoke_grey(&day);
-        Some(Self {
+        Self {
             smoke,
             mode,
             spark_style,
@@ -951,7 +945,7 @@ impl ParticleGpu {
             smoke_card_count: 0,
             rotors: GrowBuffer::default(),
             rotor_count: 0,
-        })
+        }
     }
 
     /// Whether `sprite`'s cel is an explosion's or a smoke column's that the particles replace.

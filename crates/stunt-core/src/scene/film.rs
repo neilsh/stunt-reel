@@ -456,8 +456,7 @@ pub struct SceneFrame {
     /// Each terrain patch's place in the order the scenery walk from this tick's eye paints
     /// them, by [`World::terrain_runs`]' areas ([`crate::world::GroundOrder::ranks`]); empty without a world.
     pub terrain_ranks: Vec<u16>,
-    /// Film var 10 and its change over the tick before, which turn the actors' rotors and
-    /// propellers (#2254 prototype).
+    /// Film var 10 and its rate, which turn the actors' rotors and propellers.
     pub spin: SpinClock,
 }
 
@@ -522,7 +521,7 @@ pub struct FilmScene {
 
 /// Ticks over which [`SpinClock::step`] averages var 10's change: a film's slices hold var 10
 /// still for a few ticks at times, which a one-tick change would read as a stopped rotor.
-const SPIN_WINDOW_TICKS: f32 = 16.0;
+const SPIN_WINDOW_TICKS: u16 = 16;
 
 /// What a scene's explosions read every frame: each slot's ages and each shape's extent.
 #[derive(Debug, Clone)]
@@ -1237,14 +1236,13 @@ impl FilmScene {
                 var10: record.bank.var10,
                 step: self
                     .timeline
-                    .sample((tick - SPIN_WINDOW_TICKS).max(0.0))
+                    .sample((tick - f32::from(SPIN_WINDOW_TICKS)).max(0.0))
                     .map_or(0, |before| {
-                        let change = record
-                            .bank
-                            .var10
-                            .wrapping_sub(before.bank.var10)
-                            .cast_signed();
-                        change / 16
+                        let change = record.bank.var10.wrapping_sub(before.bank.var10);
+                        change
+                            .cast_signed()
+                            .checked_div(SPIN_WINDOW_TICKS.cast_signed())
+                            .unwrap_or(0)
                     }),
             },
         }
@@ -2260,6 +2258,14 @@ mod tests {
         assert_eq!(scene.frame(8.0).actors[0].bank.word(0x12), 0);
         let spanned = scene.frame_spanned(8.0, 1, None);
         assert_eq!(spanned.actors[0].bank.word(0x12), change << 8);
+        // The spin clock averages var 10's change over the 16 ticks before (one slice, 256).
+        assert_eq!(
+            scene.frame(10.0).spin,
+            SpinClock {
+                var10: 0x0200,
+                step: 16
+            }
+        );
         // Word 0x14 keeps the span-0 frame's value.
         assert_eq!(
             spanned.actors[0].bank.word(0x14),

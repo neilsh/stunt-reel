@@ -1,9 +1,10 @@
-//! Spinning rotors and propellers found in a decoded shape (#2254 prototype).
+//! Spinning rotors and propellers found in a decoded shape.
 //!
 //! A shape turns its rotor or propeller with a `ROT*` on bank operand `0x14`, the low byte
-//! of film var 10 (`research/playone-exe/angle-bank.md` section 5). Decoding one pose twice,
-//! with word `0x14` a quarter turn apart, moves exactly the spinning vertices; their motion
-//! gives each spinner's axis, pivot and radius with no per-shape table.
+//! of film var 10 (`research/playone-exe/angle-bank.md` section 5). Decoding a pose twice,
+//! with word `0x14` a few steps apart, moves exactly the spinning vertices; their motion gives
+//! each spinner's axis, pivot and radius with no per-shape table
+//! (`work/2026-12/2254_rotor-blur/journal.md`).
 
 use crate::contracts::SodModelIr;
 use crate::sod::AngleBank;
@@ -40,8 +41,6 @@ pub struct Spinner {
     pub triangles: Vec<u32>,
     /// The palette index most of its vertices carry.
     pub palette_index: u8,
-    /// Its blades: the runs of directions about the axis its outer vertices take, at least 1.
-    pub blades: u32,
 }
 
 type V3 = [f32; 3];
@@ -94,6 +93,7 @@ pub fn turn_about(p: V3, pivot: V3, axis: V3, angle: f32) -> V3 {
 }
 
 /// A triangle's spin estimate: its signed axis and a pivot on it.
+#[derive(Debug, Clone, Copy)]
 struct TriangleSpin {
     first: u32,
     axis: V3,
@@ -109,9 +109,10 @@ const PARTNERS: [i16; 6] = [0x0200, -0x0200, 0x0400, -0x0400, 0x0100, -0x0100];
 /// The turn [`pose_spinners`]' second decode takes: no rotor's symmetry repeats at it.
 pub const SPIN_PROBE: u16 = 0x0B00;
 
-/// The spinners of a shape, from `decode`, which decodes it in a pose: the shape is decoded
-/// in `bank` with word [`SPIN_OPERAND`] at a few values and a little on or back from each,
-/// until a pair lays the shape out alike. Their triangles index that pair's layout; a decode
+/// The spinners of a shape, from `decode`, which decodes it in a pose.
+///
+/// The shape is decoded in `bank` with word [`SPIN_OPERAND`] at a few values and a little on
+/// or back from each, until a pair lays the shape out alike. Their triangles index that pair's layout; a decode
 /// in another pose takes its own from [`pose_spinners`]. Empty when no pair lays it out alike
 /// or nothing moves.
 ///
@@ -152,7 +153,7 @@ fn spinners_between(a: &SodModelIr, b: &SodModelIr, offset: i16) -> Vec<Spinner>
         Some((a.vertices.get(i)?.position, b.vertices.get(i)?.position))
     };
     let mut spins = Vec::new();
-    for (first, tri) in (0u32..).step_by(3).zip(a.indices.chunks_exact(3)) {
+    for (first, tri) in (0u32..).step_by(3).zip(a.indices.as_chunks::<3>().0) {
         if !tri
             .iter()
             .any(|&i| usize::try_from(i).ok().and_then(|i| moved.get(i)) == Some(&true))
@@ -169,9 +170,10 @@ fn spinners_between(a: &SodModelIr, b: &SodModelIr, offset: i16) -> Vec<Spinner>
     cluster(a, spins)
 }
 
-/// `spinners`, found by [`find_spinners`], with their triangles taken from `pose`, a decode
-/// of the shape, by `probe`, the same decode with word [`SPIN_OPERAND`] [`SPIN_PROBE`] on: a
-/// triangle with a corner `probe` holds nowhere has turned, and goes to the spinner whose
+/// `spinners`, found by [`find_spinners`], with their triangles taken from `pose`.
+///
+/// `pose` is a decode of the shape and `probe` the same decode with word [`SPIN_OPERAND`]
+/// [`SPIN_PROBE`] on: a triangle with a corner `probe` holds nowhere has turned, and goes to the spinner whose
 /// axis its corners lie nearest within its radius.
 #[must_use]
 pub fn pose_spinners(spinners: &[Spinner], pose: &SodModelIr, probe: &SodModelIr) -> Vec<Spinner> {
@@ -185,7 +187,7 @@ pub fn pose_spinners(spinners: &[Spinner], pose: &SodModelIr, probe: &SodModelIr
             ..s.clone()
         })
         .collect();
-    for (first, tri) in (0u32..).step_by(3).zip(pose.indices.chunks_exact(3)) {
+    for (first, tri) in (0u32..).step_by(3).zip(pose.indices.as_chunks::<3>().0) {
         let Some(corners): Option<Vec<V3>> = tri
             .iter()
             .map(|&i| Some(pose.vertices.get(usize::try_from(i).ok()?)?.position))
@@ -241,13 +243,8 @@ fn triangle_spin(first: u32, points: &[(V3, V3)], angle: f32) -> Option<Triangle
     let reach = 0.5 / (0.5 * angle.abs()).tan();
     let mut pivot = [0.0; 3];
     for (p, q) in points {
-        let chord = sub(*q, *p);
         let mid = scale(add(*p, *q), 0.5);
-        let chord = if angle < 0.0 {
-            scale(chord, -1.0)
-        } else {
-            chord
-        };
+        let chord = scale(sub(*q, *p), angle.signum());
         pivot = add(pivot, add(mid, scale(cross(axis, chord), reach)));
     }
     #[expect(clippy::cast_precision_loss, reason = "three corners")]
@@ -292,6 +289,8 @@ fn cluster(ir: &SodModelIr, spins: Vec<TriangleSpin>) -> Vec<Spinner> {
     kept
 }
 
+/// The spinner `members` make in `ir`: their mean axis and pivot, the reach of their corners
+/// from the axis, and their commonest colour; `None` for one under 5 cm across.
 fn spinner(ir: &SodModelIr, members: &[TriangleSpin]) -> Option<Spinner> {
     #[expect(clippy::cast_precision_loss, reason = "a few hundred triangles")]
     let n = members.len() as f32;
@@ -303,27 +302,24 @@ fn spinner(ir: &SodModelIr, members: &[TriangleSpin]) -> Option<Spinner> {
     let mut radius = 0.0f32;
     let mut hub = f32::MAX;
     let mut counts = [0u32; 256];
-    let mut points = Vec::new();
     for m in members {
         for k in 0..3 {
             let index = ir
                 .indices
-                .get(usize::try_from(m.first + k).ok()?)
+                .get(usize::try_from(m.first.checked_add(k)?).ok()?)
                 .copied()?;
             let v = ir.vertices.get(usize::try_from(index).ok()?)?;
             let r = axis_distance(v.position, pivot, axis);
             radius = radius.max(r);
             hub = hub.min(r);
-            points.push(v.position);
             if let Some(c) = counts.get_mut(usize::from(v.palette_index)) {
-                *c += 1;
+                *c = c.saturating_add(1);
             }
         }
     }
     let palette_index = (0..=255u8)
         .max_by_key(|&i| counts.get(usize::from(i)).copied().unwrap_or(0))
         .unwrap_or(0);
-    let blades = blade_count(&points, pivot, axis, radius);
     (radius > 0.05).then(|| Spinner {
         pivot,
         axis,
@@ -331,42 +327,110 @@ fn spinner(ir: &SodModelIr, members: &[TriangleSpin]) -> Option<Spinner> {
         hub,
         triangles: members.iter().map(|m| m.first).collect(),
         palette_index,
-        blades,
     })
 }
 
-/// The runs of 5-degree directions about `axis` that `points` farther than 0.6 `radius` from it
-/// take, at least 1.
-fn blade_count(points: &[V3], pivot: V3, axis: V3, radius: f32) -> u32 {
-    const BINS: usize = 72;
-    let helper = if axis[0].abs() < 0.9 {
-        [1.0, 0.0, 0.0]
-    } else {
-        [0.0, 1.0, 0.0]
-    };
-    let Some(u) = normalize(cross(axis, helper)) else {
-        return 1;
-    };
-    let v = cross(axis, u);
-    let mut taken = [false; BINS];
-    for &p in points {
-        if axis_distance(p, pivot, axis) < 0.6 * radius {
-            continue;
-        }
-        let r = sub(p, pivot);
-        let angle = dot(r, v).atan2(dot(r, u)).rem_euclid(std::f32::consts::TAU);
-        #[expect(
-            clippy::cast_possible_truncation,
-            clippy::cast_sign_loss,
-            reason = "an angle in 0..TAU over 5 degrees"
-        )]
-        let bin = (angle / std::f32::consts::TAU * BINS as f32) as usize % BINS;
-        if let Some(t) = taken.get_mut(bin) {
-            *t = true;
+#[cfg(test)]
+mod tests {
+    use std::f32::consts::{PI, TAU};
+
+    use super::*;
+    use crate::contracts::SodVertex;
+
+    /// The rotor's axis passes through it; its blades sit at its height.
+    const PIVOT: V3 = [1.0, 2.0, 0.0];
+    /// The operand the test shape's wheel turns on.
+    const WHEEL_OPERAND: u16 = 0x18;
+
+    fn vertex(position: V3, palette_index: u8) -> SodVertex {
+        SodVertex {
+            position,
+            normal: [0.0, 1.0, 0.0],
+            palette_index,
+            flags: 0,
+            scenery_class: 0,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
         }
     }
-    let runs = (0..BINS)
-        .filter(|&i| taken.get(i) == Some(&true) && taken.get((i + BINS - 1) % BINS) != Some(&true))
-        .count();
-    u32::try_from(runs.max(1)).unwrap_or(1)
+
+    fn push(ir: &mut SodModelIr, corners: [V3; 3], palette_index: u8) {
+        for p in corners {
+            let index = u32::try_from(ir.vertices.len()).expect("a small shape");
+            ir.vertices.push(vertex(p, palette_index));
+            ir.indices.push(index);
+        }
+    }
+
+    /// A test shape in `bank`: a still body triangle (first index 0), two blades turning about
+    /// +y through [`PIVOT`] on word [`SPIN_OPERAND`] (3 and 6), and a wheel triangle turning
+    /// about +x on word [`WHEEL_OPERAND`] (9).
+    fn shape(bank: AngleBank) -> SodModelIr {
+        let angle = |operand: u16| f32::from(bank.word(operand) >> 8) * TAU / SPIN_STEPS;
+        let (rotor, wheel) = (angle(SPIN_OPERAND), angle(WHEEL_OPERAND));
+        let mut ir = SodModelIr::new("ROTOR");
+        push(&mut ir, [[0.0; 3], [2.0, 0.0, 0.0], [0.0, 0.0, 2.0]], 5);
+        let at = |r: f32, a: f32| [PIVOT[0] + r * a.cos(), PIVOT[1], PIVOT[2] - r * a.sin()];
+        for blade in [0.0, PI] {
+            let a = rotor + blade;
+            push(&mut ir, [at(0.2, a - 0.3), at(3.0, a), at(0.2, a + 0.3)], 7);
+        }
+        let spoke = |a: f32| [0.0, 0.5 + 0.5 * a.cos(), 2.0 + 0.5 * a.sin()];
+        push(
+            &mut ir,
+            [[0.0, 0.5, 2.0], spoke(wheel), spoke(wheel + 1.0)],
+            9,
+        );
+        ir
+    }
+
+    #[test]
+    fn a_rotor_on_word_0x14_is_found_with_its_axis_pivot_and_radius() {
+        let bank = AngleBank::REST.with(WHEEL_OPERAND, 0x4000);
+        let found = find_spinners(|b| Some(shape(b)), bank);
+        let [rotor] = found.as_slice() else {
+            panic!("one spinner, got {found:?}");
+        };
+        assert_eq!(rotor.triangles, vec![3, 6]);
+        assert_eq!(rotor.palette_index, 7);
+        assert!(rotor.axis[1].abs() > 0.999, "axis {:?}", rotor.axis);
+        assert!(
+            axis_distance(PIVOT, rotor.pivot, rotor.axis) < 1e-3,
+            "pivot {:?}",
+            rotor.pivot
+        );
+        assert!((rotor.radius - 3.0).abs() < 1e-3, "radius {}", rotor.radius);
+        assert!((rotor.hub - 0.2).abs() < 1e-3, "hub {}", rotor.hub);
+    }
+
+    #[test]
+    fn a_pose_takes_the_triangles_its_probe_has_turned() {
+        let found = find_spinners(|b| Some(shape(b)), AngleBank::REST);
+        let bank = AngleBank::REST.with(SPIN_OPERAND, 0x3700);
+        let pose = shape(bank);
+        let probe = shape(bank.with(SPIN_OPERAND, 0x3700 + SPIN_PROBE));
+        let posed = pose_spinners(&found, &pose, &probe);
+        let [rotor] = posed.as_slice() else {
+            panic!("one spinner, got {posed:?}");
+        };
+        assert_eq!(rotor.triangles, vec![3, 6]);
+    }
+
+    #[test]
+    fn a_shape_that_turns_nothing_on_word_0x14_has_no_spinners() {
+        let still = |bank: AngleBank| Some(shape(bank.with(SPIN_OPERAND, 0)));
+        assert!(find_spinners(still, AngleBank::REST).is_empty());
+    }
+
+    #[test]
+    fn a_point_is_turned_about_an_axis_through_a_pivot() {
+        let p = turn_about([2.0, 5.0, 0.0], PIVOT, [0.0, 1.0, 0.0], PI / 2.0);
+        assert!(
+            (p[0] - 1.0).abs() < 1e-5 && (p[1] - 5.0).abs() < 1e-5 && (p[2] + 1.0).abs() < 1e-5,
+            "{p:?}"
+        );
+    }
 }

@@ -50,12 +50,9 @@ use glam::{Mat4, Vec3};
 
 use stunt_core::contracts::{
     CameraTransform, ListPaint, NodeKind, SCENERY_OCEAN, ShapeExtent, SodModelIr, SodVertex,
-    VERTEX_FLAG_LINE, VERTEX_FLAG_PRESHADED, VisibilityCondition,
+    VERTEX_FLAG_PRESHADED, VisibilityCondition,
 };
-use stunt_core::scene::{
-    FilmScene, RelitShapes, SPIN_OPERAND, SPIN_PROBE, SPIN_STEPS, SceneFrame, Spinner, SpriteDraw,
-    find_spinners, pose_spinners, turn_about,
-};
+use stunt_core::scene::{FilmScene, RelitShapes, SceneFrame, SpriteDraw};
 use stunt_core::sod::{AngleBank, ShadeLight};
 use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{ArenaSpan, MeshSpans, PlacementRecords, World, WorldMesh};
@@ -69,12 +66,13 @@ use crate::mesh::{GpuMeshSlice, GpuModel, NodeBounds, TaggedSlices, WorldSlices,
 use crate::outline::Outlined;
 use crate::paint::PaintRun;
 use crate::palette::PaletteLut;
-use crate::particles::{ParticleGpu, RotorVertex, merge_lights};
+use crate::particles::{ParticleGpu, merge_lights};
 use crate::pick::PickedObject;
 use crate::pipeline::{
     LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines, SpritePipelines,
 };
 use crate::renderer::{Look, ModernEffects, UploadTimes};
+use crate::rotors::{Rotors, leave_out, rotor_spin};
 use crate::sprite_atlas::{SpriteAtlas, quad_ir};
 use crate::sprite_light::{CelCounts, SpriteLights, sprite_lights};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
@@ -519,56 +517,8 @@ impl LitLayout {
 }
 
 /// The light and angle bank an actor's shape is decoded under, and whether its spinners'
-/// triangles are left out (drawn blended instead, #2254 prototype).
+/// triangles are left out (drawn blended instead, [`Rotors`]).
 type Pose = (ShadeLight, AngleBank, bool);
-
-/// How the modern look draws a spinning rotor or propeller (#2254 prototype, `DBG_ROTORS`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum RotorStyle {
-    /// The game's arms at film-tick rate.
-    Arms,
-    /// A translucent disc, with the blades a faint ghost at their true angle.
-    Disc,
-    /// The blades drawn 8 times across the angle swept over the tick before.
-    Smear,
-    /// The disc, with the ghost turning at an eighth of the true rate.
-    SlowGhost,
-    /// The disc, with the blades smeared as [`Self::Smear`] draws them (B + C).
-    DiscSmear,
-    /// Layers by speed: the blades, then a disc of blurred blades turning slowly, then a
-    /// plain disc.
-    Layers,
-}
-
-impl RotorStyle {
-    fn from_env() -> Self {
-        match std::env::var("DBG_ROTORS").as_deref() {
-            Ok("disc") => Self::Disc,
-            Ok("smear") => Self::Smear,
-            Ok("slow") => Self::SlowGhost,
-            Ok("disc-smear") => Self::DiscSmear,
-            Ok("layers") => Self::Layers,
-            _ => Self::Arms,
-        }
-    }
-}
-
-/// Steps a tick below which a rotor draws its arms alone, and the span over which its blur
-/// fades in.
-const ROTOR_RAMP: (f32, f32) = (4.0, 12.0);
-/// The ghost blades' opacity at full speed.
-const ROTOR_GHOST: f32 = 0.25;
-/// The disc's opacity at full speed, before its radial profile.
-const ROTOR_DISC: f32 = 0.3;
-/// Copies of the blades a smear draws.
-const ROTOR_SMEAR: u32 = 8;
-/// The sweep between a smear's copies, in radians (3 degrees).
-const ROTOR_SMEAR_STEP: f32 = std::f32::consts::PI / 60.0;
-/// Steps a tick over which [`RotorStyle::Layers`]' disc of blurred blades gives way to the
-/// plain disc.
-const ROTOR_LAYERS: (f32, f32) = (28.0, 48.0);
-/// How much slower the slow ghost turns.
-const ROTOR_SLOW: u16 = 8;
 
 /// A relit decode outlined, with its Gouraud corners ([`outlined_shape`]).
 type LitDecode = (Outlined, Vec<GpuCorner>);
@@ -618,145 +568,6 @@ impl LitShape {
                 corner_layout,
                 corners,
             ),
-        }
-    }
-}
-
-/// 0 below `from`, 1 above `to`, smooth between.
-fn smoothstep(from: f32, to: f32, x: f32) -> f32 {
-    let t = ((x - from) / (to - from)).clamp(0.0, 1.0);
-    t * t * (3.0 - 2.0 * t)
-}
-
-/// How far a rotor turning `step` angle steps a tick has blurred, 0 (its arms) to 1.
-fn rotor_spin(step: i16) -> f32 {
-    ((f32::from(step.unsigned_abs().min(255)) - ROTOR_RAMP.0) / ROTOR_RAMP.1).clamp(0.0, 1.0)
-}
-
-/// Makes each triangle starting at `triangles` (first indices) of `indices` degenerate, so it
-/// draws nothing and the shape's layout is kept.
-fn leave_out(indices: &mut [u32], triangles: &[u32]) {
-    for &first in triangles {
-        let Ok(first) = usize::try_from(first) else {
-            continue;
-        };
-        if let Some(tri) = indices.get_mut(first..first + 3) {
-            let keep = tri[0];
-            tri.fill(keep);
-        }
-    }
-}
-
-/// Pushes `spinner`'s triangles of `ir`, turned `angle` radians on, through `matrix` at
-/// `alpha`.
-fn push_blades(
-    corners: &mut Vec<RotorVertex>,
-    ir: &SodModelIr,
-    spinner: &Spinner,
-    matrix: &Mat4,
-    angle: f32,
-    alpha: f32,
-) {
-    if alpha <= 0.004 || std::env::var_os("DBG_NOGHOST").is_some() {
-        return;
-    }
-    for &first in &spinner.triangles {
-        let Some(tri) = usize::try_from(first)
-            .ok()
-            .and_then(|f| ir.indices.get(f..f + 3))
-        else {
-            continue;
-        };
-        let Some(vertices): Option<Vec<_>> = tri
-            .iter()
-            .map(|&i| ir.vertices.get(usize::try_from(i).ok()?))
-            .collect()
-        else {
-            continue;
-        };
-        // A screen-space line's corners need the line shader to widen them.
-        if vertices.iter().any(|v| v.flags & VERTEX_FLAG_LINE != 0) {
-            continue;
-        }
-        let points: Vec<Vec3> = vertices
-            .iter()
-            .map(|v| {
-                let p = turn_about(v.position, spinner.pivot, spinner.axis, angle);
-                matrix.transform_point3(Vec3::from_array(p))
-            })
-            .collect();
-        let [a, b, c] = points.as_slice() else {
-            continue;
-        };
-        let normal = (*b - *a).cross(*c - *a).normalize_or_zero();
-        for (p, v) in points.iter().zip(&vertices) {
-            corners.push(RotorVertex {
-                position_alpha: [p.x, p.y, p.z, alpha],
-                normal_radial: [normal.x, normal.y, normal.z, 0.0],
-                info: [u32::from(v.palette_index), 0, 0, 0],
-                disc: [0.0; 4],
-            });
-        }
-    }
-}
-
-/// Rings and segments of a rotor's disc.
-const DISC_RINGS: usize = 8;
-const DISC_SEGMENTS: usize = 48;
-
-/// Pushes `spinner`'s blur disc through `matrix` at `alpha` (before its radial profile).
-fn push_disc(corners: &mut Vec<RotorVertex>, spinner: &Spinner, matrix: &Mat4, alpha: f32) {
-    push_disc_of(corners, spinner, matrix, alpha, 1, 0.0);
-}
-
-/// Pushes `spinner`'s disc of `kind` (1 plain, 2 blurred blades at `phase` radians) through
-/// `matrix` at `alpha`.
-fn push_disc_of(
-    corners: &mut Vec<RotorVertex>,
-    spinner: &Spinner,
-    matrix: &Mat4,
-    alpha: f32,
-    kind: u32,
-    phase: f32,
-) {
-    if alpha <= 0.004 {
-        return;
-    }
-    let axis = Vec3::from_array(spinner.axis);
-    let pivot = Vec3::from_array(spinner.pivot);
-    let u = axis.any_orthonormal_vector();
-    let v = axis.cross(u);
-    let normal = matrix.transform_vector3(axis).normalize_or_zero();
-    let inner = (spinner.hub / spinner.radius).clamp(0.0, 0.9) * 0.5;
-    #[expect(clippy::cast_precision_loss, reason = "a few rings and segments")]
-    let point = |ring: usize, segment: usize| {
-        let t = inner + (1.0 - inner) * ring as f32 / DISC_RINGS as f32;
-        let a = std::f32::consts::TAU * segment as f32 / DISC_SEGMENTS as f32;
-        let local = pivot + (u * a.cos() + v * a.sin()) * t * spinner.radius;
-        (matrix.transform_point3(local), t, a)
-    };
-    #[expect(clippy::cast_precision_loss, reason = "a few blades")]
-    let blades = spinner.blades as f32;
-    let mut push = |(p, t, a): (Vec3, f32, f32)| {
-        corners.push(RotorVertex {
-            position_alpha: [p.x, p.y, p.z, alpha],
-            normal_radial: [normal.x, normal.y, normal.z, t],
-            info: [u32::from(spinner.palette_index), kind, 0, 0],
-            disc: [a, blades, phase, 0.0],
-        });
-    };
-    for ring in 0..DISC_RINGS {
-        for segment in 0..DISC_SEGMENTS {
-            let next = segment + 1;
-            let (a, b, c, d) = (
-                point(ring, segment),
-                point(ring + 1, segment),
-                point(ring + 1, next),
-                point(ring, next),
-            );
-            for corner in [a, b, c, a, c, d] {
-                push(corner);
-            }
         }
     }
 }
@@ -834,8 +645,8 @@ pub(crate) struct SceneRenderer {
     images: HashMap<u16, GpuModel>,
     /// The modern look's atlas of the scene's cels; `None` in every other look.
     atlas: Option<SpriteAtlas>,
-    /// The modern look's particle explosions and smoke; `None` in every other look and when
-    /// both draw their cels ([`Explosions::Cels`], [`Smoke::Cels`]).
+    /// The modern look's particle explosions, smoke and blurred rotors; `None` in every other
+    /// look.
     particles: Option<ParticleGpu>,
     /// Each cel's palette indices counted, by image id, for its explosion light
     /// ([`sprite_lights`]); empty in every look but the modern one.
@@ -850,15 +661,8 @@ pub(crate) struct SceneRenderer {
     /// The relit decodes, outlined, by shape and pose (`None` for a decode that failed), so a
     /// pose seen before is not decoded again; cleared past [`DECODE_CACHE_MAX`] entries.
     decodes: HashMap<(u16, Pose), Option<Rc<LitDecode>>>,
-    /// How spinning rotors draw in the modern look (#2254 prototype).
-    rotor_style: RotorStyle,
-    /// Each shape's spinners, by its bank with word `0x14` cleared ([`find_spinners`]).
-    spinners: HashMap<(u16, AngleBank), Rc<Vec<Spinner>>>,
-    /// Each shape's spinners with their triangles in a pose, by the light and bank it is
-    /// decoded in ([`pose_spinners`]).
-    posed: HashMap<(u16, ShadeLight, AngleBank), Rc<Vec<Spinner>>>,
-    /// The frame's blended rotor triangles.
-    rotor_corners: Vec<RotorVertex>,
+    /// The modern look's blurred rotors and propellers; `None` in every other look.
+    rotors: Option<Rotors>,
     uniforms: DrawUniforms,
     model_layout: wgpu::BindGroupLayout,
     /// The layout of a shape's Gouraud corner buffer's bind group (`@group(3)`).
@@ -925,7 +729,7 @@ impl SceneRenderer {
             .sprites
             .as_ref()
             .map(|sprites| SpriteAtlas::new(device, queue, &sprites.layout, scene.images()));
-        let particles = pipelines.particles.as_ref().and_then(|_| {
+        let particles = pipelines.particles.as_ref().map(|_| {
             ParticleGpu::new(
                 device,
                 queue,
@@ -985,14 +789,7 @@ impl SceneRenderer {
             relit: scene.relit_shapes().clone(),
             lit: Vec::new(),
             decodes: HashMap::new(),
-            rotor_style: if pipelines.particles.is_some() {
-                RotorStyle::from_env()
-            } else {
-                RotorStyle::Arms
-            },
-            spinners: HashMap::new(),
-            posed: HashMap::new(),
-            rotor_corners: Vec::new(),
+            rotors: pipelines.particles.is_some().then(Rotors::default),
             uniforms: DrawUniforms::new(device),
             model_layout: layout.clone(),
             corner_layout: pipelines.gouraud_bind_group_layout.clone(),
@@ -1216,30 +1013,18 @@ impl SceneRenderer {
             .collect();
         let mut actor_draws = Vec::new();
         self.lit.resize_with(frame.actors.len(), || None);
-        self.rotor_corners.clear();
         let spin = rotor_spin(frame.spin.step);
-        if std::env::var_os("DBG_ROTORS_LOG").is_some() {
-            eprintln!(
-                "[rotors] frame {} step {} actors {:?}",
-                frame.tick,
-                frame.spin.step,
-                frame
-                    .actors
-                    .iter()
-                    .map(|a| (a.shape_id, a.shadow_only))
-                    .collect::<Vec<_>>()
-            );
+        if let Some(rotors) = &mut self.rotors {
+            rotors.clear();
         }
         for ((actor_index, actor), slot) in (0u32..).zip(&frame.actors).zip(0usize..) {
-            let blur = self.rotor_style != RotorStyle::Arms
-                && spin > 0.0
+            // A spinning rotor leaves the opaque draw for the blended one (`Rotors::blur`).
+            let blur = spin > 0.0
                 && !actor.shadow_only
-                && !self
-                    .spinners_of(actor.shape_id, actor.light, actor.bank)
-                    .is_empty();
-            if blur {
-                self.blur_rotors(eye, frame, actor);
-            }
+                && self
+                    .rotors
+                    .as_mut()
+                    .is_some_and(|rotors| rotors.blur(&self.relit, eye, frame.spin, actor));
             // A slot drawn under the scene's light at rest keeps its model for the actor's next
             // turn.
             let lit = (blur || actor.light != self.relit.light() || actor.bank != AngleBank::REST)
@@ -1448,8 +1233,8 @@ impl SceneRenderer {
             }
         }
         self.place_sprites(placed, world_slices, &actor_draws);
-        if let Some(particles) = &mut self.particles {
-            particles.set_rotors(device, queue, &self.rotor_corners);
+        if let (Some(particles), Some(rotors)) = (&mut self.particles, &self.rotors) {
+            particles.set_rotors(device, queue, rotors.corners());
         }
         // The parity look cuts the world draw at the eye plane and `PLAYONE`'s side planes
         // before the shader snaps it (`EyeClip`); the viewer looks snap nothing, so they draw the world as it is.
@@ -1682,7 +1467,11 @@ impl SceneRenderer {
         if self.decodes.len() >= DECODE_CACHE_MAX && !self.decodes.contains_key(&(shape_id, pose)) {
             self.decodes.clear();
         }
-        let spinners = pose.2.then(|| self.spinners_of(shape_id, pose.0, pose.1));
+        let spinners = self
+            .rotors
+            .as_mut()
+            .filter(|_| pose.2)
+            .map(|rotors| rotors.posed(&self.relit, shape_id, pose.0, pose.1));
         let relit = &self.relit;
         self.decodes
             .entry((shape_id, pose))
@@ -1704,151 +1493,6 @@ impl SceneRenderer {
                 })
             })
             .clone()
-    }
-
-    /// Shape `shape_id`'s spinners decoded under `light` in `bank`'s pose ([`pose_spinners`]),
-    /// cleared past [`DECODE_CACHE_MAX`] entries.
-    fn spinners_of(
-        &mut self,
-        shape_id: u16,
-        light: ShadeLight,
-        bank: AngleBank,
-    ) -> Rc<Vec<Spinner>> {
-        let shape_key = (shape_id, bank.with(SPIN_OPERAND, 0));
-        let relit = &self.relit;
-        let scene_light = relit.light();
-        let found = self
-            .spinners
-            .entry(shape_key)
-            .or_insert_with(|| {
-                let found = find_spinners(|b| relit.decode(shape_id, scene_light, b), shape_key.1);
-                if std::env::var_os("DBG_ROTORS_LOG").is_some() {
-                    eprintln!("[rotors] shape {shape_id:#06x}: {} spinners", found.len());
-                    for s in &found {
-                        eprintln!(
-                            "[rotors] shape {shape_id:#06x}: axis {:?} pivot {:?} radius {:.2} hub {:.2} triangles {} colour {}",
-                            s.axis, s.pivot, s.radius, s.hub, s.triangles.len(), s.palette_index
-                        );
-                    }
-                }
-                Rc::new(found)
-            })
-            .clone();
-        if found.is_empty() {
-            return found;
-        }
-        let key = (shape_id, light, bank);
-        if self.posed.len() >= DECODE_CACHE_MAX && !self.posed.contains_key(&key) {
-            self.posed.clear();
-        }
-        self.posed
-            .entry(key)
-            .or_insert_with(|| {
-                let word = bank.word(SPIN_OPERAND);
-                let posed = relit
-                    .decode(shape_id, light, bank)
-                    .zip(relit.decode(
-                        shape_id,
-                        light,
-                        bank.with(SPIN_OPERAND, word.wrapping_add(SPIN_PROBE)),
-                    ))
-                    .map(|(pose, probe)| pose_spinners(&found, &pose, &probe))
-                    .unwrap_or_default();
-                if std::env::var_os("DBG_ROTORS_LOG").is_some() {
-                    eprintln!(
-                        "[rotors] posed {shape_id:#06x} at {word:#06x}: triangles {:?}",
-                        posed.iter().map(|s| s.triangles.len()).collect::<Vec<_>>()
-                    );
-                }
-                Rc::new(posed)
-            })
-            .clone()
-    }
-
-    /// Adds `actor`'s spinners' blended triangles to [`Self::rotor_corners`], seen from `eye`.
-    fn blur_rotors(&mut self, eye: Vec3, frame: &SceneFrame, actor: &stunt_core::scene::ActorDraw) {
-        let spinners = self.spinners_of(actor.shape_id, actor.light, actor.bank);
-        let Some(ir) = self.relit.decode(actor.shape_id, actor.light, actor.bank) else {
-            return;
-        };
-        let matrix = Mat4::from_cols_array(&eye_relative_matrix(eye, &actor.world_matrix));
-        let spin = rotor_spin(frame.spin.step);
-        if std::env::var_os("DBG_ROTORS_LOG").is_some() {
-            eprintln!(
-                "[rotors] tick {} var10 {} step {} spin {spin}",
-                frame.tick, frame.spin.var10, frame.spin.step
-            );
-        }
-        let step_angle = std::f32::consts::TAU / SPIN_STEPS;
-        let turn = f32::from(frame.spin.step) * step_angle;
-        // The pose decoded turns by word 0x14's high byte; the slow ghost by var 10 over 8.
-        let phase = actor.bank.word(SPIN_OPERAND) >> 8;
-        let slow = (frame.spin.var10 / ROTOR_SLOW) & 0xFF;
-        let slow_turn = f32::from(slow.wrapping_sub(phase) & 0xFF) * step_angle;
-        let corners = &mut self.rotor_corners;
-        for spinner in spinners.iter() {
-            let blades = |angle: f32, alpha: f32, corners: &mut Vec<RotorVertex>| {
-                push_blades(corners, &ir, spinner, &matrix, angle, alpha);
-            };
-            match self.rotor_style {
-                RotorStyle::Arms => {}
-                RotorStyle::Disc => {
-                    blades(0.0, 1.0 + (ROTOR_GHOST - 1.0) * spin, corners);
-                    push_disc(corners, spinner, &matrix, ROTOR_DISC * spin);
-                }
-                RotorStyle::SlowGhost => {
-                    blades(0.0, 1.0 - spin, corners);
-                    blades(slow_turn, ROTOR_GHOST * spin, corners);
-                    push_disc(corners, spinner, &matrix, ROTOR_DISC * spin);
-                }
-                RotorStyle::Layers => {
-                    let speed = f32::from(frame.spin.step.unsigned_abs().min(255));
-                    let fast = smoothstep(ROTOR_LAYERS.0, ROTOR_LAYERS.1, speed);
-                    let slow_phase = f32::from((frame.spin.var10 / ROTOR_SLOW) & 0xFF) * step_angle;
-                    blades(0.0, 1.0 - spin, corners);
-                    push_disc_of(
-                        corners,
-                        spinner,
-                        &matrix,
-                        0.55 * spin * (1.0 - fast),
-                        2,
-                        slow_phase,
-                    );
-                    push_disc(
-                        corners,
-                        spinner,
-                        &matrix,
-                        ROTOR_DISC * spin * (0.5 + 0.5 * fast),
-                    );
-                }
-                RotorStyle::Smear | RotorStyle::DiscSmear => {
-                    if self.rotor_style == RotorStyle::DiscSmear {
-                        push_disc(corners, spinner, &matrix, ROTOR_DISC * spin);
-                    }
-                    // One copy each ROTOR_SMEAR_STEP of the sweep, at least ROTOR_SMEAR.
-                    #[expect(
-                        clippy::cast_possible_truncation,
-                        clippy::cast_sign_loss,
-                        reason = "a few dozen copies"
-                    )]
-                    let count =
-                        ((turn.abs() / ROTOR_SMEAR_STEP).ceil() as u32).clamp(ROTOR_SMEAR, 64);
-                    #[expect(clippy::cast_precision_loss, reason = "a few dozen copies")]
-                    let copies = count as f32;
-                    // How strong the smear is at full speed (#2254 prototype tuning).
-                    let fade = std::env::var("DBG_ROTOR_SMEAR_FADE")
-                        .ok()
-                        .and_then(|v| v.parse::<f32>().ok())
-                        .unwrap_or(1.0);
-                    blades(0.0, 1.0 + (fade / copies - 1.0) * spin, corners);
-                    for k in 1..count {
-                        #[expect(clippy::cast_precision_loss, reason = "a few dozen copies")]
-                        let back = -turn * k as f32 / copies;
-                        blades(back, fade * spin / copies, corners);
-                    }
-                }
-            }
-        }
     }
 
     /// Queues a draw of the target `target` names for the next per-draw uniform, filled with
