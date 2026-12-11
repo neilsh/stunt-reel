@@ -28,6 +28,22 @@ JIB = [[0, 0], [1, 0], [1, 1]]
 MAIN = [[0, 0], [1, 0], [0, 1]]
 #: Hull shapes: (bands of (top, role), bow, stern, keel, rake, sheer); see parts.hull.hull.
 YACHT = (((0.4, "bottom"), (0.9, "hull"), (1, "deck")), 0.45, 0.6, 0.3, 0.2, 0.0)
+JUNK_HULL = (YACHT[0], 0.3, 0.85, 0.5, 0.1, 0.0)
+ROW_HULL = (((0.35, "bottom"), (0.85, "hull"), (1, "deck")), 0.4, 0.75, 0.45, 0.15, 0.0)
+TUG_HULL = (((0.3, "bottom"), (0.9, "hull"), (1, "deck")), 0.4, 0.7, 0.55, 0.1, 0.26)
+RIVER_HULL = (((0.3, "bottom"), (0.85, "hull"), (1, "deck")), 0.35, 0.9, 0.7, 0.05, 0.0)
+SPEED_HULL = (
+    ((0.3, "bottom"), (0.45, "trim"), (0.92, "hull"), (1, "deck")),
+    0.5,
+    0.85,
+    0.35,
+    0.3,
+    0.3,
+)
+WARSHIP_HULL = (((0.35, "bottom"), (0.93, "hull"), (1, "deck")), 0.45, 0.8, 0.5, 0.2, 0.1)
+#: A junk's battened sails, fore and main, as side views (u -Y to +Y, v up).
+JUNK_SAIL_FORE = [[0, 0], [1, 0], [0.82, 0.62], [0.74, 0.92], [0.55, 1], [0.29, 0.71], [0, 0.41]]
+JUNK_SAIL_MAIN = [[0, 0], [1, 0], [1, 0.67], [0.74, 0.84], [0.38, 1], [0, 0.33]]
 
 #: Each kind's pieces: [what, x0, x1, y0, y1, z0, z1, role, *extra]. `what` is hull (extra: a
 #: hull shape), house (extra: the glass's and roof's roles), junk (extra: a side view and its
@@ -55,49 +71,17 @@ PIECES: dict[str, list[list]] = {
         ["side_x", *SAIL, 0.87, 1, 0.16, 0.56, "sail", MAIN],
     ],
     "junk": [
-        ["hull", 0, 1, 0, 1, 0, 0.13, "", (YACHT[0], 0.3, 0.85, 0.5, 0.1, 0.0)],
+        ["hull", 0, 1, 0, 1, 0, 0.13, "", JUNK_HULL],
         ["block", 0.1, 0.9, 0.8, 1, 0.1, 0.2, "hull"],
         ["block", 0.12, 0.88, 0.82, 0.98, 0.2, 0.21, "deck"],
         ["house", 0.2, 0.8, 0.6, 0.78, 0.13, 0.2, "cabin", "dark", "deck"],
         ["block", *MAST, 0.13, 0.16, 0.13, 0.86, "mast"],
         ["block", *MAST, 0.5, 0.53, 0.13, 1, "mast"],
-        [
-            "junk",
-            0.47,
-            0.53,
-            0,
-            0.38,
-            0.25,
-            0.86,
-            "sail",
-            [[0, 0], [1, 0], [0.82, 0.62], [0.74, 0.92], [0.55, 1], [0.29, 0.71], [0, 0.41]],
-            4,
-        ],
-        [
-            "junk",
-            0.47,
-            0.53,
-            0.5,
-            1,
-            0.25,
-            1,
-            "sail",
-            [[0, 0], [1, 0], [1, 0.67], [0.74, 0.84], [0.38, 1], [0, 0.33]],
-            5,
-        ],
+        ["junk", 0.47, 0.53, 0, 0.38, 0.25, 0.86, "sail", JUNK_SAIL_FORE, 4],
+        ["junk", 0.47, 0.53, 0.5, 1, 0.25, 1, "sail", JUNK_SAIL_MAIN, 5],
     ],
     "row": [
-        [
-            "hull",
-            0.29,
-            0.71,
-            0,
-            1,
-            0.1,
-            0.7,
-            "",
-            (((0.35, "bottom"), (0.85, "hull"), (1, "deck")), 0.4, 0.75, 0.45, 0.15, 0.0),
-        ],
+        ["hull", 0.29, 0.71, 0, 1, 0.1, 0.7, "", ROW_HULL],
         ["block", 0.31, 0.69, 0.3, 0.36, 0.7, 0.76, "trim"],
         ["block", 0.31, 0.69, 0.55, 0.61, 0.7, 0.76, "trim"],
         ["block", 0.34, 0.66, 0.82, 0.87, 0.7, 0.76, "trim"],
@@ -107,17 +91,7 @@ PIECES: dict[str, list[list]] = {
         ["block", 0.92, 1, 0.56, 0.68, 0, 0.06, "mast"],
     ],
     "tug": [
-        [
-            "hull",
-            0.03,
-            0.97,
-            0,
-            1,
-            0,
-            0.57,
-            "",
-            (((0.3, "bottom"), (0.9, "hull"), (1, "deck")), 0.4, 0.7, 0.55, 0.1, 0.26),
-        ],
+        ["hull", 0.03, 0.97, 0, 1, 0, 0.57, "", TUG_HULL],
         ["block", 0, 0.03, 0.3, 0.38, 0.22, 0.36, "dark"],
         ["block", 0.97, 1, 0.3, 0.38, 0.22, 0.36, "dark"],
         ["block", 0, 0.03, 0.55, 0.63, 0.2, 0.34, "dark"],
@@ -131,17 +105,7 @@ PIECES: dict[str, list[list]] = {
         ["block", 0.45, 0.55, 0.84, 0.89, 0.4, 0.5, "dark"],
     ],
     "river": [
-        [
-            "hull",
-            0,
-            1,
-            0,
-            0.92,
-            0,
-            0.2,
-            "",
-            (((0.3, "bottom"), (0.85, "hull"), (1, "deck")), 0.35, 0.9, 0.7, 0.05, 0.0),
-        ],
+        ["hull", 0, 1, 0, 0.92, 0, 0.2, "", RIVER_HULL],
         ["wheel", 0.15, 0.85, 0.9, 1, 0.03, 0.4, "trim"],
         ["house", 0.03, 0.97, 0.15, 0.9, 0.2, 0.44, "cabin", "trim", "cabin"],
         ["block", 0, 1, 0.12, 0.92, 0.44, 0.47, "deck"],
@@ -154,24 +118,7 @@ PIECES: dict[str, list[list]] = {
         ["block", 0.49, 0.51, 0.06, 0.08, 0.2, 1, "mast"],
     ],
     "speed": [
-        [
-            "hull",
-            0,
-            1,
-            0,
-            1,
-            0,
-            0.75,
-            "",
-            (
-                ((0.3, "bottom"), (0.45, "trim"), (0.92, "hull"), (1, "deck")),
-                0.5,
-                0.85,
-                0.35,
-                0.3,
-                0.3,
-            ),
-        ],
+        ["hull", 0, 1, 0, 1, 0, 0.75, "", SPEED_HULL],
         ["shed_+y", 0.06, 0.94, 0.38, 0.46, 0.55, 1, "glass"],
         ["block", 0.1, 0.9, 0.44, 0.5, 0.5, 0.66, "deck"],
         ["block", 0.15, 0.45, 0.55, 0.65, 0.5, 0.72, "dark"],
@@ -180,17 +127,7 @@ PIECES: dict[str, list[list]] = {
         ["block", 0.4, 0.6, 0.94, 1, 0.15, 0.8, "dark"],
     ],
     "warship": [
-        [
-            "hull",
-            0,
-            1,
-            0,
-            1,
-            0,
-            0.56,
-            "",
-            (((0.35, "bottom"), (0.93, "hull"), (1, "deck")), 0.45, 0.8, 0.5, 0.2, 0.1),
-        ],
+        ["hull", 0, 1, 0, 1, 0, 0.56, "", WARSHIP_HULL],
         ["round", 0.35, 0.65, 0.15, 0.27, 0.55, 0.66, "cabin"],
         ["spar", 0, 1, 0, 1, 0, 1, "dark", [[0.5, 0.17, 0.61], [0.5, 0.04, 0.63]], 0.04],
         ["round", 0.35, 0.65, 0.76, 0.88, 0.55, 0.66, "cabin"],
@@ -235,14 +172,15 @@ def boat(
             with its oars out; its box is wider than its hull), tug (a sheered hull, a
             two-storey deckhouse, a banded funnel, fenders), river (a riverboat: tiered decks,
             two tall stacks, a paddle wheel astern), speed (a low runabout: windshield, seats,
-            outboard) or warship
-            (gun turrets fore and aft, a bridge, a funnel and a mast).
+            outboard) or warship (gun turrets fore and aft, a bridge, a funnel and a mast).
         hull: the hull's sides. bottom: its lowest band, at the waterline.
-        deck: the deck (a rowboat's inside). cabin: deckhouses (a warship's turrets).
-        glass: windows (a speedboat's windshield). trim: a stripe, a roof, the funnel's band,
-            a paddle wheel, a riverboat's lower windows, a rowboat's seats.
-        sail: the sails. mast: masts, booms, oars and poles.
-        dark: fittings: seats, fenders, funnel tops, gun barrels.
+        deck: the deck (a rowboat's inside). cabin: deckhouses (a warship's turrets and
+            funnel). glass: windows (a speedboat's windshield).
+        trim: a stripe, a roof, the funnel's band, a paddle wheel, a riverboat's lower
+            windows, a rowboat's seats, a warship's lifeboats.
+        sail: the sails. mast: masts, booms, oars, poles and a junk's battens.
+        dark: fittings: cockpits, seats, fenders, the outboard, roofs, stacks and funnel tops,
+            a junk's windows, a warship's mast, yard and gun barrels.
         stack: a tug's funnel, a riverboat's stack tops.
     """
     del seed  # every boat is drawn from its row alone

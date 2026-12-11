@@ -2,7 +2,8 @@
 junk sail and a spar between two points.
 
 Bows point to -Y: a hull's sharp end is at the box's -Y face and its transom at +Y.
-Each solid is a convex hull of points (``s3d.hull``), so its cost is known before it is built.
+A hull's bands and a spar are convex hulls of points (``s3d.hull``), so their cost is known
+before they are built; a deckhouse is blocks and a junk sail prisms.
 """
 
 import sand3d as s3d
@@ -25,7 +26,7 @@ BATTEN, BATTEN_X = 0.025, 2.5
 def half_plan(bow: float, stern: float, steps: int) -> list[tuple[float, float]]:
     """A hull's deck outline, one side: (half-beam 0-1, 0 at the bow to 1 at the transom).
 
-    The bow runs to full beam over `bow` of the length in `steps` points, curving out as a
+    The bow runs to full beam over `bow` of the length in `steps` + 1 points, curving out as a
     parabola; the quarters narrow to `stern` of the beam at the transom.
     """
     out = [(1 - (1 - k / steps) ** 2, bow * k / steps) for k in range(steps + 1)]
