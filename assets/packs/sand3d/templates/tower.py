@@ -84,7 +84,7 @@ def windowed(box: Box, colour: str, spare: int, glass: str = GLASS) -> list[obje
     rim = min(box.h * 0.5, STOREY * RIM)
     storeys = int((box.h - rim) // STOREY)
     strips = min(3, spare // BAND_TRIS)
-    if storeys == 0 or strips == 0:
+    if storeys <= 0 or strips <= 0:
         return [block(box, colour=colour, kind="concrete", name="shaft")]
     t = min(box.w, box.l) * DEPTH
     core = box.inset(t, t, 0)

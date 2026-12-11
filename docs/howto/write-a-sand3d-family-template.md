@@ -25,7 +25,7 @@ mise run open-compare -- --ids <ids> --out-dir build/scratch/F-frames
 An id with no `tris` in `data/open/shapes.csv` is left out, since it has no budget.
 Look at the right half of each sheet cell (the game shape) and write one line per group of ids: what it is, its outline, its colours, any markings a person would name it by (a red cross, a roof sign, camouflage).
 Those lines become your styles and parameters.
-When the ids share no handful of styles (the house lots: lawns, yards, hedges, barns, slabs; the tower lots: plazas, wedge towers, gravestones, tents), copy `house` or `tower` instead: each row lists its pieces, read from the game shape's sheet, and the template only draws each kind of piece into its box.
+When the ids share no handful of styles (the house lots: lawns, yards, hedges, barns, slabs; the tower lots: plazas, wedge towers, gravestones, tents), copy `house` or `tower` instead: each row lists its pieces, read from the game shape's sheet, and the template draws each kind of piece into its box (`tower` also shares out the budget its other pieces leave among its shafts' windows).
 
 ## 3. Pick a reference template
 
@@ -35,7 +35,7 @@ Copy the structure of the template nearest yours:
 |---|---|
 | `car` | build styles as tables of side-view outlines; wheels; optional extras (stripe, camouflage, emblem, roof items) |
 | `house` | lay a varied family out as a list of pieces per row (a kind and a box in fractions), when no handful of styles covers its shapes; roofs, outlines (`plan`, `side_x`, `side_y`) |
-| `tower` | add a kind of piece of your own (`tower`, a windowed shaft) to the shared lot pieces, and share the budget out among a row's pieces (window bands per storey when it pays, else full-height strips) |
+| `tower` | add a kind of piece of your own (`tower`, a windowed shaft) to the shared lot pieces, and share what the row's other pieces leave of the budget among its `tower` pieces (window bands per storey when it pays, else full-height strips) |
 | `tree` (P4d) | organic shapes on tiny budgets |
 | `boat` (P4e) | a hull |
 
@@ -66,7 +66,7 @@ walls = box.inset(dx=10, dy=10)  # shrunk each side; dz comes off the top only
 Every part takes `colour=` (a swatch name or `#rrggbb`) and builds inside its box; `block`, `cylinder_in`, `cone_in` and the roofs fill it exactly, and `prism` fills each axis its outline spans from 0 to 1, so a template's size flows from L, W and H alone.
 
 **Do:** cut sub-boxes and hand each to a part; derive every size from the box; import parts as `from parts.solid import block`.
-**Don't:** place anything at absolute millimetres; read a file, the environment or the clock; import anything but `sand3d`, `math`, `dataclasses`, `typing` and the pack's own modules; use a relative import; call a round verb (`cylinder`, `cone`, `sphere`, `revolve`, `loft`, ...) outside a `with s3d.facets(n):` block (or import one by name); call `facets` at module level.
+**Don't:** place anything at absolute millimetres (a real-world size such as `tower`'s 3.5 m storey may set a count or a height, clamped so the part stays inside its box); read a file, the environment or the clock; import anything but `sand3d`, `math`, `dataclasses`, `typing` and the pack's own modules; use a relative import; call a round verb (`cylinder`, `cone`, `sphere`, `revolve`, `loft`, ...) outside a `with s3d.facets(n):` block (or import one by name); call `facets` at module level.
 `tests/test_sand3d_parts.py` refuses each of those but the first, because the bake's staleness hash covers only a program and the pack modules it imports.
 
 A new part goes in `parts/` with the same contract (box in, one object or a list out).
