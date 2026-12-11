@@ -38,9 +38,9 @@ Copy the structure of the template nearest yours:
 | `house` | lay a varied family out as a list of pieces per row (a kind and a box in fractions), when no handful of styles covers its shapes; roofs, outlines (`plan`, `side_x`, `side_y`) |
 | `tower` | add kinds of piece of your own (`tower`, a windowed shaft with a lobby and roof kit; `tower_plan`, a shaped shaft banded with windows) to the shared lot pieces, and share what the row's other pieces leave of the budget among them, spending it on detail in a fixed order |
 | `tree` | draw a family whose game shapes are built of spheres, pyramids and thin triangles from pieces measured off those shapes' faces; share what its other pieces leave of the budget among its balls, biggest finer first; a row too big for its budget comes already cut (its hidden balls dropped, or a many-ball crown listed as one `crown` hull) |
-| `boat` (P4e) | a hull |
+| `boat` | draw a family of a few kinds as a table of pieces per kind (each a box in fractions and a colour role), so a row names its kind and colours; a lofted hull in bands of colour, deckhouses, sails, spars |
 
-The head function is the table of contents ([guidelines](https://github.com/Sandflow-ai/sand3d/blob/main/docs/guidelines.md) §1): it asserts its enum params, cuts the box, calls one function per sub-assembly and returns an `s3d.assembly` (`car` turns it with `s3d.transform`, since its styles face +Y); `house` instead loops over its row's pieces, drawing each into its box.
+The head function is the table of contents ([guidelines](https://github.com/Sandflow-ai/sand3d/blob/main/docs/guidelines.md) §1): it asserts its enum params, cuts the box, calls one function per sub-assembly and returns an `s3d.assembly` (`car` turns it with `s3d.transform`, since its styles face +Y); `house`, `tower`, `tree` and `boat` instead loop over pieces (the row's, or its kind's), drawing each into its box.
 Keep a template short: a style is a row of numbers in a table, not a new branch of code; `car.py`, with nine styles and four optional extras, runs to about 330 lines.
 
 ## 4. The parts library
@@ -63,6 +63,7 @@ walls = box.inset(dx=10, dy=10)  # shrunk each side; dz comes off the top only
 | `window_band`, `pane_grid` (`window`) | glass slabs on a box's faces |
 | `door` (`door`) | a slab on one face |
 | `ball`, `solid`, `leaf` (`tree`) | a ball of 16, 20 or 80 triangles stretched to its box; the convex hull of given corners; a thin flat leaf through three or four corners |
+| `hull`, `deckhouse`, `junk_sail`, `spar` (`hull`) | a hull lofted from a pointed plan outline, its bow at -Y, one solid per band of colour (such as bottom, topsides and deck); walls with a window band and a roof; a battened sail; a square rod between two points, its corners clamped into a box (an oar, a gun barrel) |
 | `piece`, `fraction`, `check`, `cost` (`lot`) | a row's piece of a given kind (block, roofs, sheds, round, cone, mound, outlined `plan`, `side_x`, `side_y`) in its box in fractions, its checks and its rough triangle cost |
 
 Every part takes `colour=` (a swatch name or `#rrggbb`) and builds inside its box; `block`, `cylinder_in`, `cone_in` and the roofs fill it exactly, and `prism` fills each axis its outline spans from 0 to 1, so a template's size flows from L, W and H alone.
@@ -121,6 +122,7 @@ A row that fails twice on the same thing goes to an Opus session.
 
 ## 10. Grade and evidence
 
+A model keeps the game shape's general dimensions and fits the same basic description (the same kind of object, recognisable), but it need not match the shape exactly; a little different or more detailed is fine, so grade silhouette and kind, not sameness (Neil, 2026-12-11); `wrong-look` stays the rubric's clear miss in outline, colour family or pattern, not a lack of exact sameness.
 An Opus agent grades every row `ok`, `wrong-look`, `wrong-kind` or `unsure` from sheets of a few rows each, so each cell stays legible, naming the game shape before ours; fix parameters, or the template, until each row is `ok` or listed in the pull request with why it stays. _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md)._
 A model need not copy the game's shape in detail: keep its kind, overall outline and colour family, and spend spare budget on detail the game leaves out (windows, a roof kit); tell the grader that more detail than the game is wanted, not a miss (Neil's choice for the tower family, [PR 2440](https://github.com/neilsh/stunt-reel/pull/2440)).
 The pull request posts, as PNGs in its project thread and never committed: the family sheet (ours beside the game), today's sheet, `open-compare`'s film frames (naming ids no film shows), and `mise run open-model-stills`; its body carries `mise run open-model-score -- --vault-only` totals before (the base's `data/open/packs/sand3d.toml` swapped in) and after, the island's placed-triangle total and the pack's deflated size, the grade table, `bake-sand3d -- --verify --only <2 ids>` saying `same`, and `Waived: R9 propeller/gear/rotor (D3)` until those parts exist.
@@ -135,6 +137,7 @@ The pull request posts, as PNGs in its project thread and never committed: the f
 - `prop-sheet --packs` and `--packs-dir` only change the labels: the sheet draws the GLBs `data/open/packs/sand3d.toml` names, so bake a row (`bake-sand3d -- --only`) before you judge it on the sheet.
 - Open models draw in the island palette: a neutral grey or white shows as a cool blue-grey, a grey-green as olive or blue-grey (`#587a5a` draws olive, `#849484` blue-grey), and dark browns such as `#783818` as red; check each new colour on the sheet.
 - A game shape's box can reach past its faces, to lines the game draws (an aerial, a wire): `0x06B8`'s faces stop at half its height, so its row adds a thin mast to the top; read each piece's fractions against the box, not the faces' extent.
+- A parameter named like a part you import (`boat`'s `hull` colour beside `parts.hull.hull`) hides the part inside the head function: import the part under another name.
 - A stripe, emblem or lamp must stay inside the box: inset the body it sits on (`car.py` narrows the body to `body_w` for its stripes and camouflage, and shortens it by `LAMP` at each end for its lamps).
 
 ## 12. Worked example: `car`

@@ -1,0 +1,74 @@
+# The boat family's rows: templates/boat.py draws each id (docs/howto/write-a-sand3d-family-template.md).
+# Each row names its boat's kind and the colours read from the game shape; a colour left out is the template's default.
+# `mise run sand3d-rows -- --family boat` scaffolds the nine boat, sailboat, rowboat, tugboat and riverboat ids;
+# 0x413B (a speedboat the old generator drew as a liner) needs `--ids`.
+
+# junk: dark hull, raised stern, two masts with pale blue battened sails
+[[row]]
+id = 0x4132
+program = "templates/boat.py"
+entry = "boat"
+params = { seed = 16690, kind = "junk", hull = "#484028", bottom = "#3c3420", deck = "#807c4c", cabin = "#645434", sail = "#a4c8eb", mast = "#8d4820", dark = "#282418" }
+
+# speedboat: long white runabout over a dark bottom, maroon windshield and stripe
+[[row]]
+id = 0x413B
+program = "templates/boat.py"
+entry = "boat"
+params = { seed = 16699, kind = "speed", hull = "#efefef", bottom = "#222222", deck = "#d8d8d8", glass = "#601424", trim = "#601424", dark = "#645454" }
+
+# riverboat: white tiers, maroon windows on the main deck, two stacks, paddle wheel
+[[row]]
+id = 0x413E
+program = "templates/boat.py"
+entry = "boat"
+params = { seed = 16702, kind = "river", hull = "#efefef", bottom = "#282424", deck = "#d8d8d8", cabin = "#e5e5e5", trim = "#771830", mast = "#746868", dark = "#282424", stack = "ochre" }
+
+# rowboat: olive wooden hull with its oars out
+[[row]]
+id = 0x414C
+program = "templates/boat.py"
+entry = "boat"
+params = { seed = 16716, kind = "row", hull = "#6c6840", bottom = "#4c482c", deck = "#3c3420", trim = "#806c44", mast = "#776840" }
+
+# sloop: tan deck over maroon topsides, white jib and mainsail
+[[row]]
+id = 0x414D
+program = "templates/boat.py"
+entry = "boat"
+params = { seed = 16717, kind = "sloop", hull = "#831834", bottom = "#601424", deck = "#988050", cabin = "#64603c", mast = "#807c4c" }
+
+# sloop: olive hull on a rust bottom, tall pale sails
+[[row]]
+id = 0x414E
+program = "templates/boat.py"
+entry = "boat"
+params = { seed = 16718, kind = "sloop", hull = "#64603c", bottom = "#70544c", deck = "#64603c", cabin = "#746868", sail = "#d4d0d0", mast = "#645434" }
+
+# ketch: blue hull, mainmast and a short mizzen, pale sails
+[[row]]
+id = 0x4153
+program = "templates/boat.py"
+entry = "boat"
+params = { seed = 16723, kind = "ketch", hull = "#4450a1", bottom = "#383488", deck = "#70544c", cabin = "#5060af", sail = "#c8c4c4", mast = "#6c5c38" }
+
+# speedboat: red runabout, navy stripe, blue windshield, dark seats
+[[row]]
+id = 0x4154
+program = "templates/boat.py"
+entry = "boat"
+params = { seed = 16724, kind = "speed", hull = "#831834", bottom = "#480c1c", deck = "#901c38", glass = "#383488", trim = "#1c2860", dark = "#341800" }
+
+# tugboat: olive-brown sheered hull, red deckhouse, grey funnel with a blue band
+[[row]]
+id = 0x415F
+program = "templates/boat.py"
+entry = "boat"
+params = { seed = 16735, kind = "tug", hull = "#645434", bottom = "#3c3420", deck = "#776840", cabin = "#901c38", trim = "#1890d8", stack = "#999999" }
+
+# warship: grey hull on a black bottom, green deck, turrets fore and aft, bridge, funnel and mast
+[[row]]
+id = 0x4162
+program = "templates/boat.py"
+entry = "boat"
+params = { seed = 16738, kind = "warship", hull = "#646483", bottom = "#222222", deck = "#3c5010", cabin = "#545470", trim = "#777793", dark = "#383030" }
