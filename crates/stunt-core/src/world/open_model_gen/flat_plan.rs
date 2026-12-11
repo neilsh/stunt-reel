@@ -200,7 +200,8 @@ fn corner(base: Paint, paint: Paint, size: &str) -> Option<Canvas> {
 /// The options a shore or pond takes after its own parameters: `l<colour>` its land,
 /// `w<colour>` its water (`wnone` bare ground), `j<seed>` a jagged shoreline, `p<W>x<H>` an
 /// asphalt pad in the `(1, 0)` corner, `r` a grey rock at a fixed spot (`x` 0.42 to 0.58,
-/// `z` 0.25 to 0.5), in the water only where the shoreline lies below it.
+/// `z` 0.25 to 0.5), in the water only where the shoreline's `z` there
+/// exceeds 0.5 (always inside a pond).
 struct ShoreOptions {
     land: Paint,
     water: Option<Paint>,
