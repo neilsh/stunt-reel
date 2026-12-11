@@ -1293,7 +1293,7 @@ pub(crate) fn post_pipeline(
     })
 }
 
-/// The window's credits overlay ([`credits.wgsl`]): a full-screen triangle that copies the
+/// The window's credits overlay (`shaders/credits.wgsl`): a full-screen triangle that copies the
 /// 320x200 credits texture's ink onto `color_format`, with its bind group layout.
 pub(crate) fn credits_overlay_pipeline(
     device: &wgpu::Device,

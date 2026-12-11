@@ -115,7 +115,10 @@ pub(super) fn credits_rgba(
 /// `origin` contains page pixel `p`, or `None` when `p` is outside `origin..origin + extent`.
 #[cfg_attr(
     not(test),
-    expect(dead_code, reason = "drawn by the window's credits overlay (#2208)")
+    expect(
+        dead_code,
+        reason = "the CPU mirror of credits.wgsl's texel lookup; only tests call it"
+    )
 )]
 #[expect(
     clippy::arithmetic_side_effects,
