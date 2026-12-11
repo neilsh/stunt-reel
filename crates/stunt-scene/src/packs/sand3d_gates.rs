@@ -153,6 +153,18 @@ fn sand3d_models() -> Vec<(u16, PropOpenModel, OpenModelMesh)> {
     models
 }
 
+/// How many (prop id, model) pairs `data/open/packs/sand3d.toml` maps, counted from the table
+/// alone, so a gate that skipped a model fails.
+fn table_models() -> usize {
+    let path = workspace_root().join("data/open/packs/sand3d.toml");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let pack = parse_pack(&text).expect("the sand3d pack parses");
+    pack.asset
+        .iter()
+        .map(|row| (usize::from(row.id.is_some()) + row.ids.len()) * row.models.len())
+        .sum()
+}
+
 /// Each prop id's `(tris, near)` from `data/open/shapes.csv`, rows with no `tris` skipped.
 fn budget_inputs() -> HashMap<u16, (u32, u32)> {
     let path = workspace_root().join("data/open/shapes.csv");
@@ -252,7 +264,11 @@ fn every_sand3d_model_fills_its_box_at_stretch_one() {
         );
         checked += 1;
     }
-    assert_eq!(checked, models.len(), "checked every loaded model");
+    assert_eq!(
+        checked,
+        table_models(),
+        "checked every model the table maps"
+    );
     assert!(checked > 0, "the sand3d pack has no models");
 }
 
@@ -266,7 +282,11 @@ fn no_sand3d_model_reaches_below_the_ground() {
         assert!(lo[1].abs() <= 0.001, "prop {id:#06X} has least y {}", lo[1]);
         checked += 1;
     }
-    assert_eq!(checked, models.len(), "checked every loaded model");
+    assert_eq!(
+        checked,
+        table_models(),
+        "checked every model the table maps"
+    );
     assert!(checked > 0, "the sand3d pack has no models");
 }
 
@@ -288,7 +308,11 @@ fn every_sand3d_model_is_within_its_triangle_budget() {
         );
         checked += 1;
     }
-    assert_eq!(checked, models.len(), "checked every loaded model");
+    assert_eq!(
+        checked,
+        table_models(),
+        "checked every model the table maps"
+    );
     assert!(checked > 0, "the sand3d pack has no models");
 }
 
@@ -352,7 +376,11 @@ fn every_sand3d_colour_is_near_the_island_palette() {
         }
         checked += 1;
     }
-    assert_eq!(checked, models.len(), "checked every loaded model");
+    assert_eq!(
+        checked,
+        table_models(),
+        "checked every model the table maps"
+    );
     assert!(checked > 0, "the sand3d pack has no models");
 }
 
