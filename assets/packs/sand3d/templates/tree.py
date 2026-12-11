@@ -5,7 +5,7 @@ The game draws its trees from spheres (a crown is a heap of them, a clump of bus
 four), square pyramids (a pine's tiers), tapering four-sided trunks, thin triangles (branches,
 fronds); so a row lists its pieces, each in fractions of the prop's box, and the template draws
 each as a convex hull. Balls take as much detail as the budget left by the other pieces pays
-for: an octahedron, an icosahedron or a finer one. The model is exactly W x L x H mm, its
+for: a square ring between two poles, an icosahedron or a finer one. The model is exactly W x L x H mm, its
 floor its lowest piece.
 """
 

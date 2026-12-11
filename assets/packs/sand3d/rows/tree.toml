@@ -122,7 +122,7 @@ program = "templates/tree.py"
 entry = "tree"
 params = { seed = 671, pieces = [["solid", "#abbcab", [[0.453, 0.453, 0], [0.453, 0.547, 0], [0.547, 0.453, 0], [0.547, 0.547, 0], [0.453, 0.453, 0.448], [0.453, 0.547, 0.448], [0.547, 0.453, 0.448], [0.547, 0.547, 0.448]]], ["ball", 0, 1, 0, 1, 0.211, 1, "#778820"]] }
 
-# round: 1 crown, 1 solid; budget 71; 3 leaves; 17 balls drawn as one crown of 31 corners
+# round: 1 crown, 1 solid; budget 71; dropped 3 leaves; 17 balls drawn as one crown of 31 corners
 [[row]]
 id = 0x035E
 program = "templates/tree.py"
@@ -143,7 +143,7 @@ program = "templates/tree.py"
 entry = "tree"
 params = { seed = 864, pieces = [["solid", "#4b482c", [[0.477, 0.477, 0], [0.477, 0.523, 0], [0.523, 0.477, 0], [0.523, 0.523, 0], [0.477, 0.477, 0.386], [0.477, 0.523, 0.386], [0.523, 0.477, 0.386], [0.523, 0.523, 0.386]]], ["ball", 0, 1, 0, 1, 0.123, 1, "#445810"]] }
 
-# round: 1 crown, 1 solid; budget 71; 6 leaves; 17 balls drawn as one crown of 31 corners
+# round: 1 crown, 1 solid; budget 71; dropped 6 leaves; 17 balls drawn as one crown of 31 corners
 [[row]]
 id = 0x0361
 program = "templates/tree.py"
@@ -164,7 +164,7 @@ program = "templates/tree.py"
 entry = "tree"
 params = { seed = 867, pieces = [["solid", "#4b482c", [[0.476, 0.476, 0], [0.476, 0.524, 0], [0.524, 0.476, 0], [0.524, 0.524, 0], [0.476, 0.476, 0.408], [0.476, 0.524, 0.408], [0.524, 0.476, 0.408], [0.524, 0.524, 0.408]]], ["ball", 0, 1, 0, 1, 0.154, 1, "#647718"]] }
 
-# clump: 1 crown, 1 solid; budget 107; 3 leaves; 17 balls drawn as one crown of 32 corners
+# clump: 1 crown, 1 solid; budget 107; dropped 3 leaves; 17 balls drawn as one crown of 32 corners
 [[row]]
 id = 0x0364
 program = "templates/tree.py"
@@ -318,7 +318,7 @@ program = "templates/tree.py"
 entry = "tree"
 params = { seed = 1206, pieces = [["solid", "#776840", [[0.449, 0.449, 0], [0.449, 0.551, 0], [0.551, 0.449, 0], [0.551, 0.551, 0], [0.449, 0.449, 0.596], [0.449, 0.551, 0.596], [0.551, 0.449, 0.596], [0.551, 0.551, 0.596]]], ["ball", 0, 1, 0, 1, 0.423, 1, "#4b6014"]] }
 
-# round: 1 crown, 1 solid; budget 71; 6 leaves; 17 balls drawn as one crown of 31 corners
+# round: 1 crown, 1 solid; budget 71; dropped 6 leaves; 17 balls drawn as one crown of 31 corners
 [[row]]
 id = 0x0501
 program = "templates/tree.py"
@@ -339,7 +339,7 @@ program = "templates/tree.py"
 entry = "tree"
 params = { seed = 1283, pieces = [["solid", "#807c4b", [[0.43, 0.43, 0], [0.43, 0.57, 0], [0.57, 0.43, 0], [0.57, 0.57, 0], [0.43, 0.43, 0.492], [0.43, 0.57, 0.492], [0.57, 0.43, 0.492], [0.57, 0.57, 0.492]]], ["ball", 0, 1, 0, 1, 0.274, 1, "#3c5010"]] }
 
-# round: 1 crown, 1 solid; budget 71; 6 leaves; 17 balls drawn as one crown of 31 corners
+# round: 1 crown, 1 solid; budget 71; dropped 6 leaves; 17 balls drawn as one crown of 31 corners
 [[row]]
 id = 0x0504
 program = "templates/tree.py"
@@ -360,7 +360,7 @@ program = "templates/tree.py"
 entry = "tree"
 params = { seed = 1286, pieces = [["solid", "#807c4b", [[0.423, 0.423, 0], [0.423, 0.577, 0], [0.577, 0.423, 0], [0.577, 0.577, 0], [0.423, 0.423, 0.403], [0.423, 0.577, 0.403], [0.577, 0.423, 0.403], [0.577, 0.577, 0.403]]], ["ball", 0, 1, 0, 1, 0.148, 1, "#607014"]] }
 
-# round: 1 crown, 1 solid; budget 107; 6 leaves; 1 off-ground solids; 17 balls drawn as one crown of 32 corners
+# round: 1 crown, 1 solid; budget 107; dropped 6 leaves; dropped 1 off-ground solids; 17 balls drawn as one crown of 32 corners
 [[row]]
 id = 0x0507
 program = "templates/tree.py"

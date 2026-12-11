@@ -25,7 +25,7 @@ mise run open-compare -- --ids <ids> --out-dir build/scratch/F-frames
 An id with no `tris` in `data/open/shapes.csv` is left out, since it has no budget.
 Look at the right half of each sheet cell (the game shape) and write one line per group of ids: what it is, its outline, its colours, any markings a person would name it by (a red cross, a roof sign, camouflage).
 Those lines become your styles and parameters.
-When the game shape is itself a handful of simple solids (the trees: spheres, pyramids, tapered trunks), measure the pieces off its faces instead of drawing them by eye: export it (`stuntreel export-gltf --archive SUPERSET.ALL --shape 0x..`), read each face's corners and colour, and write them in fractions of the pieces' union, as `rows/tree.toml`'s header describes.
+When the game shape is itself a handful of simple solids (the trees: spheres, pyramids, tapered trunks), measure the pieces off its faces instead of drawing them by eye: export it (`stuntreel export-gltf --archive SUPERSET.ALL --shape 0x.. --out build/scratch/0x...glb`), read each face's corners and colour, and write them in fractions of the box; where the shape floats its crown over a bare floor (the game's far trees), add a trunk down to the floor, as `rows/tree.toml`'s header describes.
 When the ids share no handful of styles (the house lots: lawns, yards, hedges, barns, slabs; the tower lots: plazas, wedge towers, gravestones, tents), copy `house` or `tower` instead: each row lists its pieces, read from the game shape's sheet, and the template draws each kind of piece into its box (`tower` also shares out the budget its other pieces leave among its shafts' windows).
 
 ## 3. Pick a reference template

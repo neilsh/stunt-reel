@@ -26,7 +26,8 @@ LEAF = 0.01
 
 
 def ball_points(tris: int) -> list[tuple[float, float, float]]:
-    """The corners of a ball of `tris` triangles (one of :data:`BALL_TRIS`) on the unit sphere."""
+    """The corners of a ball of `tris` triangles (one of :data:`BALL_TRIS`), centred
+    on the origin and as wide each way as it is the other."""
     if tris == BALL_TRIS[0]:  # a square ring between two poles: a hexagon from the side
         ring = [(c, d, z) for z in (-RING, RING) for c, d in ((1, 0), (0, 1), (-1, 0), (0, -1))]
         return [(0, 0, -1), (0, 0, 1), *ring]

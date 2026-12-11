@@ -304,7 +304,8 @@ def test_tree_balls_spend_what_the_other_pieces_leave_biggest_first(
 
 
 def test_every_tree_ball_reaches_its_box_on_each_axis(monkeypatch: pytest.MonkeyPatch) -> None:
-    """A ball's corners span -1 to 1 on every axis at each level of detail, so it fills its box."""
+    """A ball's corners are a closed hull of its triangles, as far out each way on every axis, so
+    stretching them to a box fills it."""
     parts = _load(monkeypatch, "parts/tree.py")
     for tris in parts.BALL_TRIS:
         points = parts.ball_points(tris)
