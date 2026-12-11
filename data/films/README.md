@@ -5,6 +5,7 @@ _Source: [`plan-film-picker.md`](../../work/2026-12/2129_web-player/plan-film-pi
 
 - `catalogue.csv`: one row per distinct `.FLM` under the corpus's `siarchive/Films/`, keyed by the sha256 of its bytes, written by `mise run film-catalogue` (`stuntreel film-catalogue`).
 - `sources.toml`: the films sorted by hand as `disney`, `kit` or `unknown`, with the evidence; every other film is `community`.
+- `held.toml`: films kept off the project site whatever the catalogue says, each with why ([Take down a hosted film](../../docs/howto/take-down-a-hosted-film.md)).
 - `loads.csv`: whether each stock-only community film loads and draws on open models, written by `mise run film-sweep`, with the commit it ran on.
 
 Rerun `mise run film-catalogue` after the corpus, `sources.toml`, `loads.csv`, `data/open/shapes.csv` or the open-model audit's verdicts change.
@@ -29,7 +30,8 @@ A film is hosted only when it is a community film that reads, has actors, binds 
 The audit's verdicts are read from its record.
 _Source: [#2272's `findings.csv`](../../work/2026-12/2272_open-model-audit/findings.csv)._
 
-Titles, years and creator initials join in step 7 (#2418); the held list from readmes, in step 3 (#2414).
+The Pages deploy serves each hosted film not on the held list as `films/v1/<id>.flm.gz` ([ADR 0070](../../docs/adr/0070-the-web-player-hosts-community-film-scripts.md), `mise run film-hosting`); a test fails if a hosted film's hash is a `sources.toml` row.
+Titles, years and creator initials join in step 7 (#2418).
 
 ## Sources
 

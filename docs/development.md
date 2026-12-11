@@ -105,6 +105,7 @@ One task per file in [`docs/howto/`](howto/):
 - [Run the GPU tests](howto/run-the-gpu-tests.md) under the per-test hang deadline
 - [Set up the cloud environment](howto/set-up-the-cloud-environment.md): the R2 read token, the setup script and rotating the token
 - [Publish cloud archives](howto/publish-cloud-archives.md): pack and upload the pinned game archives
+- [Take down a hosted film](howto/take-down-a-hosted-film.md): hold a community film script off the site
 - [Build Mesa in a cloud session](howto/build-mesa-in-a-cloud-session.md)
 - [Render on lavapipe beside a GPU](howto/render-on-lavapipe.md): name the mesa-dist-win ICD and pass `--software-only`
 - [Run the class agreement batch](howto/run-the-agreement-batch.md): measure and pin where lavapipe and the GPU differ

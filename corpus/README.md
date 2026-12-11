@@ -3,7 +3,9 @@
 This directory serves as the root storage for *Stunt Island* reference archives, demo files, and community format-analysis packages. Due to copyright and archive size, source archives and extracted binary assets are not committed directly to the repository.
 
 > [!WARNING]
-> You must supply your own lawfully obtained copy of every archive described here. We do not host, distribute, or endorse these archives; their contents may be copyrighted and their legal status varies by jurisdiction. The quality gate does not need this directory — `mise run check` passes on a clean clone.
+> You must supply your own lawfully obtained copy of every archive described here. We do not host, distribute, or endorse these archives; their contents may be copyrighted and their legal status varies by jurisdiction.
+> The one exception is the project site's copies of stock-only community film scripts (`.FLM` files), each unmodified, under the handbook's grant ([ADR 0070](../docs/adr/0070-the-web-player-hosts-community-film-scripts.md)).
+> The quality gate does not need this directory — `mise run check` passes on a clean clone.
 
 ---
 
@@ -37,7 +39,7 @@ The `siarchive/` folder contains historical assets, developer utilities, file fo
 
 ### Setup Instructions
 
-1. **Obtain the archive**: Get the Stunt Island Central Archive from its curator's site (we neither link, host nor redistribute it) and place the zip in `corpus/`.
+1. **Obtain the archive**: Get the Stunt Island Central Archive from its curator's site (we neither link, host nor redistribute it, apart from the film scripts [ADR 0070](../docs/adr/0070-the-web-player-hosts-community-film-scripts.md) serves) and place the zip in `corpus/`.
 2. **Extract into `corpus/siarchive/`**: Unzip the contents directly into `corpus/siarchive/`.
 
 ### Expected Directory Layout
