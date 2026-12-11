@@ -1,0 +1,6 @@
+# The sand3d pack's table (ADR 0069), first in the default pack order.
+# Written by `mise run bake-sand3d`; edit `assets/packs/sand3d/rows.toml`.
+
+[[asset]]
+id = 0x3F53
+models = ["sand3d/glb/3f53.glb"]

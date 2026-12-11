@@ -47,6 +47,8 @@ packages = ["python/stunt_reel"]
 [tool.ruff]
 line-length = 100
 target-version = "py315"
+# The sand3d pack's programs and bake script run on the bpy wheel's Python 3.13 (no `lazy`).
+per-file-target-version = { "assets/packs/sand3d/**" = "py313", "tools/bake-sand3d/**" = "py313" }
 src = ["python", "tests"]
 exclude = [
     ".agents",
