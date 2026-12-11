@@ -39,3 +39,19 @@ Context: today an id row in data/open/prop_assets.toml beats a prop's generator 
 - Q15 First pattern templates: car, house, tower, tree + (planes dropped) a boat. Planes stay on generated planes for now; articulated-planes pack deferred; #2349 back to p2, off #2394. (Neil, 2026-12-11)
 - Q16 Order: pattern templates (car, house, tower, tree, boat), then the families with the most wrong-kind rows in the #2272 audit, then screen time. (Neil, 2026-12-11)
 - Q17 Storage: programs + baked GLBs committed under assets/packs/sand3d/ with PACK.toml and credits; a check flags GLBs stale against their program hash; CI never needs bpy. Plan next: Opus planner + Fable review in a fresh thread from #2394 (Neil agreed 2026-12-11).
+
+## Plan review (Neil, 2026-12-11)
+
+- Q-A `picks` shrinks to 37 ids: the 23 posed people, 9 towers (`tower:control` x7, `tower:water`, `tower:castle`), 2 tanks and 3 `hangar:truss`; the other 218 picked ids (37 whole building, lot and wall rows and all 181 split rows) go back to their generators, their rows in `kenney` behind `generated` (visible with `--packs sand3d,picks,kenney,generated`).
+  Reason, from the picks comparison sheets: the people beat the generator's blocky figures and the tower composites read as the right kind where the generator is a grey T, but the building picks are the wrong kind and colour (white glass offices on brown brick blocks, blue glass skyscrapers on grey towers, white houses with green roofs) while the generator keeps the game's outline and some of its colours; sand3d's house and tower templates are first in P4.
+  Default order `sand3d, picks, generated, kenney`. (Neil, 2026-12-11)
+- Q-B Web budgets: 3 MB base zip plus 4 MB deflated sand3d zip at full coverage; load bench caps 3 s fit and 256 MB encoded.
+  Agreed as recommended (Neil, 2026-12-11)
+- Q-C Heavy-placement threshold: 500 near placements.
+  Agreed as recommended (Neil, 2026-12-11)
+- Q-D Wireframe floor draws in every look.
+  Agreed as recommended (Neil, 2026-12-11)
+- Q-E `tris` and `near` columns committed in `data/open/shapes.csv`, one `NOTICE.md` line.
+  Agreed as recommended (Neil, 2026-12-11)
+- Q-F The 18 out-of-scope coverage rows move to a new issue without `pack:sand3d`.
+  Agreed as recommended (Neil, 2026-12-11)

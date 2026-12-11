@@ -12,4 +12,4 @@ Planes, terrain tiles, roads, signs, flags, plates, markers, hills and letters s
 
 - [`decisions.md`](decisions.md): the owner's grilling answers of 2026-12-11 (Q1-Q17), with the joint findings that are deferred.
 - [`opcode-census.txt`](opcode-census.txt): which SOD opcodes the 2,462 stock shapes run at rest, the evidence for decisions Q4 and Q5.
-- [`plan.md`](plan.md): the phases, requirements and open questions; [ADR 0069](../../../docs/adr/0069-open-models-draw-from-an-ordered-list-of-shape-packs.md) is its engine decision.
+- [`plan.md`](plan.md): the phases, requirements and the plan-review decisions; [ADR 0069](../../../docs/adr/0069-open-models-draw-from-an-ordered-list-of-shape-packs.md) is its engine decision.

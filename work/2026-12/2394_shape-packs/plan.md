@@ -1,9 +1,9 @@
 # Plan: ordered shape packs, and a sand3d pack for every discrete open-model object
 
-Tracker [#2394](https://github.com/neilsh/stunt-reel/issues/2394), with [ADR 0069](../../../docs/adr/0069-open-models-draw-from-an-ordered-list-of-shape-packs.md) (proposed with this plan).
+Tracker [#2394](https://github.com/neilsh/stunt-reel/issues/2394), with [ADR 0069](../../../docs/adr/0069-open-models-draw-from-an-ordered-list-of-shape-packs.md) (accepted with the plan review).
 Written 2026-12-11 from the owner's grilling answers, recorded in [`decisions.md`](decisions.md) (Q1-Q17), which this plan does not reopen; the trial it builds on (programs, sheets, bake scripts) is in the project's `sand3d-eval` folder, outside the repository.
 Line anchors are at `main` `689214b`.
-What is still the owner's to decide is under [Open questions](#open-questions-for-neil).
+The owner's plan-review answers (2026-12-11) are under [Decisions from plan review](#decisions-from-plan-review-2026-12-11).
 
 ## Goal and scope
 
@@ -16,7 +16,7 @@ Out of scope: planes (they stay on `generated` and `planes.toml`, Q15), terrain 
 
 Each PR's review lists these `met`, `waived` (with a `Waived:` line) or `missing` ([`harness.md`](../../../docs/harness.md#policy-any-agent)); a phase's own acceptance criteria are under it.
 
-- **R1** If Q-A is agreed, the default pack order draws every prop as `main` does, except `0x0101`, which turns from a solid box to a wireframe; if not, the 255 `picks` ids draw their generator meshes instead, and the rest as `main` does.
+- **R1** The default pack order `sand3d, picks, generated, kenney` draws every prop as `main` does, except the 218 building, lot, town-block and wall ids whose `picks` rows move to `kenney` behind `generated` (they draw their generator meshes) and `0x0101`, which turns from a solid box to a wireframe (Q-A); a before/after prop sheet of those 218 ids and the committed resolution test prove it.
 - **R2** The first pack in the order that covers an id draws it; `generated` is a pack like the others; an id no pack covers draws the wireframe of its box, and collision and contact still use the box and the row's flags.
 - **R3** `stuntreel --packs` and the web player's reorderable list share one parser and one default from `stunt-scene`; the web list is saved in the browser.
 - **R4** Nothing on the `.ALL` path changes: the committed lavapipe expectations under `research/parity/expected/` stay as they are.
@@ -28,8 +28,8 @@ Each PR's review lists these `met`, `waived` (with a `Waived:` line) or `missing
 - **R10** Claude writes the five pattern templates (car, house, tower, tree, boat); DeepSeek (dsh) writes family templates from briefs that cite the sand3d [guidelines](https://github.com/Sandflow-ai/sand3d/blob/main/docs/guidelines.md), [API](https://github.com/Sandflow-ai/sand3d/blob/main/docs/api.md) and [guides](https://github.com/Sandflow-ai/sand3d/tree/main/docs/guides); Haiku fills per-id parameters.
 - **R11** A family merges only with its gates passing, an Opus-graded family sheet, film frames where its ids are on screen, and Neil's review of the sheet; every one-off likewise.
 - **R12** Family order: the five pattern templates, then families by wrong-kind rows in the #2272 audit, then by screen time (#2252).
-- **R13** The tracker closes only when the 46 coverage issues on #2394 (the `pack:sand3d` issues other than the tracker) each have their rows covered by a merged sand3d model, less the out-of-scope rows Q-F settles.
-- **R14** No game-derived bytes or pictures enter the repository: sheets and film frames go to the thread as attachments; only boxes are committed, under [`NOTICE.md`](../../../NOTICE.md)'s functional-data rule, which the owner confirmed for bounding boxes only; `tris` and `near` only if Q-E is agreed.
+- **R13** The tracker closes only when the 46 coverage issues on #2394 (the `pack:sand3d` issues other than the tracker) each have their rows covered by a merged sand3d model, less the 18 out-of-scope rows moved to their own issue (Q-F).
+- **R14** No game-derived bytes or pictures enter the repository: sheets and film frames go to the thread as attachments; only boxes are committed, under [`NOTICE.md`](../../../NOTICE.md)'s functional-data rule, which the owner confirmed for bounding boxes only; plus the `tris` and `near` columns of `shapes.csv` (Q-E, agreed).
 
 ## Starting point
 
@@ -38,14 +38,15 @@ Counted from `data/open/props/*.toml` and `data/open/prop_assets.toml` at `68921
 | Draws today | Rows | Pack under ADR 0069 |
 |---|---:|---|
 | `generator` mesh, no id row | 2,014 | `generated` |
-| id row's model over a generator (74 ids with a whole model, 23 of them posed people; 181 ids of `split` rows) | 255 | `picks` |
+| id row's model over a generator (74 ids with a whole model, 23 of them posed people; 181 ids of `split` rows) | 255 | `picks` for 37 (the posed people, towers, tanks and hangars); `kenney`, behind `generated`, for the other 218 (Q-A) |
 | id row's model, no generator | 56 | `kenney` |
 | `class = "building"` row's model (`0x4010`, `0x404B`, `0x4066`, `0x4087`) | 4 | `kenney`, as `ids` |
 | `plane` model | 52 | `generated` |
 | sprite flipbook from the sprite table (`0x0105`-`0x0107`) | 3 | `generated` |
 | solid class-colour box (`0x0101`) | 1 | wireframe floor |
 
-No id row names a plane or sprite prop, so `picks` is exactly the id rows over a `generator`.
+No id row names a plane or sprite prop, so these 255 are exactly the id rows over a `generator`.
+A pack *covers* an id when it has a row for it and *resolves* it when it is the first covering pack in the order: under the default order `kenney` covers 278 ids (60 with no generator, 218 moved) and resolves 60, since `generated` covers the 218 first.
 The #2272 audit graded 232 of today's 255 picks: 173 `wrong-look`, 14 `wrong-kind`, 44 `ok`, 1 `unsure` (130 `wrong-look` of the 181 split ids, 43 of the 51 audited whole-model ids; [`findings.csv`](../2272_open-model-audit/findings.csv)); it graded no generator fallback for them.
 It graded all 60 `kenney` ids: 51 `wrong-look`, 5 `wrong-kind`, 4 `ok`.
 
@@ -70,8 +71,9 @@ The web page does not draw open models yet ([`player.astro`](../../../site/src/p
 - `load_open_models(assets, &PackOrder)`: props and planes load as today; the resolver walks the order per prop and loads only the winner's model; a prop no pack covers gets the `wireframe` generator mesh (its `plane` cleared), so `open_model_shape` needs no change and `min`, `max`, `solid` and the flags stay.
   A `split` row reads the prop's generator mesh whatever the order; a prop with a split row and no generator stays an error.
 - `prop_assets.toml` keeps `district`, `roads`, `letters` and the dress and scatter rows; scatter applies to whichever mesh won, a dress row only over a `generated` mesh (ADR 0069), so when a sand3d `tunnel:portal` wins, `0x05F1` and `0x05F2` draw no cave mouth beyond what their program draws.
-- Migration: a one-off script moves each id row and the composites it uses into `picks.toml` (its ids have a `generator`) or `kenney.toml` (they do not), and writes the class row out as `ids`; the class key is then rejected.
-- Default order: `picks, generated, kenney` in P1 (`generated, kenney` if Q-A is declined); P3b puts `sand3d` first.
+- Migration: a one-off script moves each id row and the composites it uses into `picks.toml` (the 37 ids Q-A keeps: the 23 posed people, 9 towers, 2 tanks and 3 hangars, a fixed list) or `kenney.toml` (the 60 ids with no generator and the 218 building, lot, town-block and wall ids Q-A sends back), and writes the class row out as `ids`; the class key is then rejected.
+- Split rows: all 181 sit in `kenney`, behind `generated`, so no split row resolves under the default order (#2164's machinery and tests stay); they draw when `kenney` is ordered before `generated`, as in `--packs sand3d,picks,kenney,generated`.
+- Default order: `picks, generated, kenney` in P1; P3b puts `sand3d` first.
 
 ### The sand3d pack
 
@@ -115,15 +117,15 @@ Each phase is one PR unless it says otherwise, with its own issue under #2394; i
 Routes follow [`harness.md`](../../../docs/harness.md#policy-any-agent): `light` to dsh, `medium` with a clear plan to dsh, else Claude; every sheet is graded by Opus (Sonnet failed the #2272 calibration, [`README.md`](../2272_open-model-audit/README.md)).
 Every open-model PR also attaches `mise run open-model-stills` and its sheet to the thread as PNGs.
 
-### P1: packs in the engine, today's look kept
+### P1: packs in the engine, 218 buildings back to their generators
 
 - **Files**: ADR 0069; `crates/stunt-scene/src/packs.rs` (new), `prop_assets.rs`, `island_features.rs`, `lib.rs`, `test_support.rs`; `stunt-cli/src/island_features.rs`, `stunt-cli/src/assets.rs` (its test calls `apply_prop_assets`) and `stunt-player-wasm/src/open_models.rs` (default order); `data/open/prop_assets.toml`, `data/open/packs/picks.toml` and `kenney.toml` (new); `prop_sheet.py`, `island_shapes.py`, `open_coverage.py`, `site_status.py` (`INPUTS` gains `data/open/packs`; `counts_from` reads both layouts, as the coverage history replays commits from before the move) and the four tests above; [`modern-look.md`](../../../docs/modern-look.md), [`data/open/props/README.md`](../../../data/open/props/README.md) (`class` key), [`ARCHITECTURE.md`](../../../docs/ARCHITECTURE.md) (the `open_model.rs` row cites ADR 0069), `NOTICE.md` § Open model packs (where the mapping lives).
-- **Tests** (Rust): `the_first_pack_covering_an_id_draws_it` (one fixture, every order of three packs); `a_split_row_reads_the_generator_mesh_in_any_order`; `a_prop_no_pack_covers_draws_its_box_as_a_wireframe` (mesh is the fitted wireframe; box, `solid` and flags unchanged); `an_unknown_pack_is_an_error_naming_the_known_packs`; `a_pack_table_rejects_class_and_dress_rows`; `picks_and_kenney_split_the_old_id_rows_by_generator` (disjoint, 255 and 60 ids, each `picks` id has a generator and each `kenney` id none); `the_default_order_resolves_each_committed_prop_as_main_draws_it` (over the committed tables: `generated` 2,069, that is 2,014 generator, 52 plane and 3 sprite rows; `picks` 255; `kenney` 60; the floor `0x0101` alone); `a_dress_row_applies_only_over_a_generated_mesh` (a fixture portal with a dress row draws its dressing with `generated` first and none under a pack model ordered first); the `every_*` tests of `prop_assets.rs` iterate every pack table.
+- **Tests** (Rust): `the_first_pack_covering_an_id_draws_it` (one fixture, every order of three packs); `a_split_row_reads_the_generator_mesh_in_any_order`; `a_prop_no_pack_covers_draws_its_box_as_a_wireframe` (mesh is the fitted wireframe; box, `solid` and flags unchanged); `an_unknown_pack_is_an_error_naming_the_known_packs`; `a_pack_table_rejects_class_and_dress_rows`; `picks_and_kenney_split_the_old_id_rows_by_generator` (disjoint, 37 and 278 ids; each `picks` id has a generator, each of the 60 no-generator ids is in `kenney`); `the_default_order_resolves_each_committed_prop_to_its_pack` (over the committed tables: `generated` 2,287, that is 2,014 generator, 52 plane and 3 sprite rows plus the 218 moved ids; `picks` 37; `kenney` 60 resolved, of 278 covered; the floor `0x0101` alone; 2,385 in all); `a_dress_row_applies_only_over_a_generated_mesh` (a fixture portal with a dress row draws its dressing with `generated` first and none under a pack model ordered first); the `every_*` tests of `prop_assets.rs` iterate every pack table.
   Python: the person, coverage, site-status and prop-sheet tests read the pack tables.
-- **Proof of R1**: the committed resolution test above; besides it, quoted in the PR body, `encode_open_models` of the committed tables at the base and the head differ only in `0x0101` (a one-off digest), and `mise run prop-sheet` of every group, which needs `SUPERSET.ALL` from the data root, is byte-identical but for `0x0101`'s tile.
+- **Proof of R1**: the committed resolution test above, whose counts change from main's (2,069, 255, 60, 1); besides it, a before/after prop sheet of the 218 moved ids (game | before | after, from `mise run prop-sheet` at the base and the head, which needs `SUPERSET.ALL` from the data root) posted in the thread, and, quoted in the PR body, `encode_open_models` of the committed tables at the base and the head differing only in those 218 ids and `0x0101` (a one-off digest); every other tile is byte-identical.
 - **Acceptance**: R1, R2, R4; `mise run check` passes.
 - **Route**: `medium`; Claude Opus writes `packs.rs` and the resolver (the precedence equivalence needs judgment); dsh moves the rows, the Python readers and the docs from a brief.
-- **Neil reviews**: the ADR (a human path for `merge-bar`) and the `0x0101` wireframe still.
+- **Neil reviews**: the ADR (a human path for `merge-bar`), the before/after sheet of the 218 ids and the `0x0101` wireframe.
 
 ### P2: choosing the order
 
@@ -134,7 +136,7 @@ Every open-model PR also attaches `mise run open-model-stills` and its sheet to 
   Check: by hand in Chrome, and a Playwright smoke run if #2136 has one.
   Route: `light`, dsh.
 - **P2c** (web delivery, after #2136 builds the open-assets zip, and before P5): the zip builder puts `data/open/packs/*.toml` in the base zip and each GLB pack's models in its own content-named zip; `fit_open_models` takes the base zip and the pack zips its order names; the page fetches a pack's zip only when the order holds the pack.
-  With `sand3d` first by default every visitor still fetches it, so the web plan's 3 MB budget needs Q-B.
+  With `sand3d` first by default every visitor still fetches it, so the web plan's 3 MB budget becomes 3 MB for the base zip plus 4 MB for the sand3d zip (Q-B).
   Tests: `fit_open_models_reads_a_pack_from_its_own_zip` (wasm), and the builder's test that the base zip holds every pack table.
   Route: `light`, dsh.
 - **Acceptance**: R3; the CLI and the page render the same frame for the same order.
@@ -146,8 +148,8 @@ Before P3b, whose budget gate reads these columns.
 
 - **Files**: the `tris` and `near` columns (`shape_boxes.rs`, `island_shapes.py`, `data/open/shapes.csv`), their `NOTICE.md` line; R7's budget function in `python/stunt_reel/sand3d_pack.py`.
 - **Tests**: `test_budget` (original 31 gives 310, 5 gives 200, 300 gives 2,000, 2,676 gives 2,676, and halved for a heavy id, never below its original); `shapes.csv`'s columns checked against `stuntreel shape-boxes` on a fixture shape.
-- **Acceptance**: Q-E agreed; R7's inputs read from `shapes.csv` alone.
-- **Route**: Claude (Q-E is open).
+- **Acceptance**: R7's inputs read from `shapes.csv` alone.
+- **Route**: Claude.
 - **Neil reviews**: the `NOTICE.md` line.
 
 ### P3b: sand3d bake tooling, gates, stale check and credits
@@ -183,7 +185,7 @@ One PR each, in order: **P4a** the parts library, the template howto and `car`; 
 
 ### Closing the tracker
 
-When R13 holds, after Q-F: the README's `outcome`; ADR 0069 accepted; the pack row keys documented in the pack tables' header comments and `data/open/props/README.md`; a decision on the `picks` rows sand3d now outranks (Q-A).
+When R13 holds: the README's `outcome`; the pack row keys documented in the pack tables' header comments and `data/open/props/README.md`; the `picks` rows sand3d covers dropped (Q-A).
 
 ## Deferred
 
@@ -204,23 +206,17 @@ From [`decisions.md`](decisions.md) Q1c-Q5, kept there and not planned here: rea
 | dsh templates miss the look | Gates and the Opus grade before Neil sees a sheet; escalation to Opus after two gate failures |
 | The audit's descriptions are wrong (0x3E49, 0x4150) | Haiku reads parameters from the game shape's sheet, not the audit text |
 
-## Open questions for Neil
+## Decisions from plan review (2026-12-11)
 
-- **Q-A, `split` and other picked rows.** Your Q11 order, `sand3d, generated, kenney`, was answered with the id-beats-generator rule stated ([`decisions.md`](decisions.md), its context line); ADR 0069 instead proposes a narrow `picks` pack of the 255 ids whose row beats a generator today, ordered before `generated`, so the default keeps the posed people and the split blocks.
-  Today `picks, generated, kenney` draws exactly as "`kenney` before `generated`" would; they differ only for future Kenney rows on ids with a generator.
-  The audit graded 232 of the picks: 173 `wrong-look`, 14 `wrong-kind`; it never graded the generator fallback, so keeping today's look has no evidence of being the better look.
-  *Recommendation*: `picks` in P1, so the engine PR changes nothing visible and R1 is a test; dropping it from the default later is one line, and when the tracker closes drop the `picks` rows sand3d covers.
-- **Q-B, web budgets.** Q9 measured 3-5 KB gzipped per box-fitted GLB on a few samples, so about 1,500 models come to 4.5-7.5 MB; the web plan allows 3 MB for all open-model assets (2.3 MB today), and with `sand3d` first every visitor fetches its zip.
-  *Recommendation*: amend the web plan's budget to 3 MB for the base zip plus 4 MB deflated for the sand3d zip at full coverage; 4 MB is about 2.7 KB a model, below the measured range, so it relies on sharing equal bakes (unmeasured) and holding facets down, without meshopt; and cap the load bench at a 3 s fit and 256 MB encoded; a batch whose projection passes any of these stops for your call.
-- **Q-C, heavy-placement threshold.** In the island census, the 31 in-scope ids with the most near placements, all round, pine or clump `tree:lowpoly` rows, have 933 to 1,814 each, 42,934 in all.
-  Six light edge trees come next at 216 to 272, then 176, so 200 also falls in a gap, and Q14's "placed hundreds of times" arguably covers them.
-  *Recommendation*: 500, halving those 31 trees only; the six add 1,472 placements, so 200 would gain little.
-- **Q-D, the wireframe floor in the classic look.** Open models draw in every look; the `.ALL` path never draws the floor.
-  *Recommendation*: every look, as the wireframe for a film actor with no row already is; with the default order the new floor reaches one prop, `0x0101`.
-- **Q-E, budget inputs in `shapes.csv`.** R7 needs each original's triangle count and island placement count in CI; both are numbers measured from the user's game files, like the box beside them, and the placement count today lives only in a dated record.
-  *Recommendation*: commit them as `tris` and `near` columns with one added `NOTICE.md` line, rather than a budget per row computed outside the repository.
-- **Q-F, out-of-scope rows in coverage issues.** R13 closes on the 46 coverage issues, but their rows include groups #2394's body leaves to `generated`: 9 `hills` (7 canyon rocks on #2332, one each on #2361 and #2362), 6 `ground-fill` runway markings (#2354), 3 `markers` signs among #2341's posts.
-  *Recommendation*: move those 18 rows to a new coverage issue without `pack:sand3d`, so R13 needs no waiver and the rows stay tracked.
+Neil's answers in the project thread, recorded in [`decisions.md`](decisions.md#plan-review-neil-2026-12-11).
+
+- **Q-A, `picks` shrinks to 37 ids.** The 23 posed people, 9 towers, 2 tanks and 3 hangars stay in `picks`, ahead of `generated`; the other 218 picked ids (all building, lot, town-block and wall rows: 37 whole rows and all 181 split rows) go back to their generators by default, their rows in `kenney` behind `generated`.
+  The sheets showed the people and tower composites better than the generator, and the building picks the wrong kind and colour; sand3d's house and tower templates come first in P4.
+- **Q-B, web budgets.** 3 MB for the base zip plus 4 MB deflated for the sand3d zip at full coverage; the load bench caps at a 3 s fit and 256 MB encoded, and a batch whose projection passes either stops for Neil's call.
+- **Q-C, heavy-placement threshold.** 500 near placements, which halves the 31 heavy trees only.
+- **Q-D, wireframe floor.** Drawn in every look, as for a film actor with no row.
+- **Q-E, budget inputs.** `tris` and `near` columns in `shapes.csv`, with one added `NOTICE.md` line (R14).
+- **Q-F, out-of-scope coverage rows.** The 18 rows (9 `hills`, 6 `ground-fill` markings, 3 `markers`) move to a new coverage issue without `pack:sand3d`.
 
 ## Implementer brief (dsh-ready)
 
@@ -229,17 +225,17 @@ An outline per step, each marked as [`harness.md`](../../../docs/harness.md#poli
 P1:
 
 1. `packs.rs`: `PackOrder` with `DEFAULT`, `parse` and `names`, and the per-prop resolver. **Claude, not dsh**: it must reproduce `pick_row`'s two rules exactly, a judgment over every row kind.
-2. One-off migration script (scratch, not committed): split `prop_assets.toml`'s id rows and their composites into `picks.toml` and `kenney.toml`, the class row into `ids`. **dsh**: a stated rule over a TOML file.
+2. One-off migration script (scratch, not committed): split `prop_assets.toml`'s id rows and their composites into `picks.toml` (the 37 ids) and `kenney.toml` (the rest), the class row into `ids`. **dsh**: a stated rule over a TOML file.
 3. `load_open_models(assets, &PackOrder)` and the wireframe floor; the CLI and wasm callers pass `DEFAULT`. **Claude, not dsh**: it changes the loader's contract.
 4. The Rust tests of P1. **dsh**: each test's fixture and assertion are named above.
 5. `prop_sheet.py`, `island_shapes.py`, `open_coverage.py`, `site_status.py` (both layouts) and the four Python tests read the pack tables; `rg -l prop_assets` again at the day's `main` for any new reader. **dsh**: mechanical.
 6. `data/open/props/README.md`, `ARCHITECTURE.md`, `NOTICE.md`, `modern-look.md` and the tables' header comments. **dsh**, then the rule 5 fresh review.
-7. `the_default_order_resolves_each_committed_prop_as_main_draws_it`, and the base-and-head digest and prop-sheet comparison for the PR body. **Claude, not dsh**: it is the proof of R1.
+7. `the_default_order_resolves_each_committed_prop_to_its_pack`, the before/after sheet of the 218 ids and the base-and-head digest for the PR body. **Claude, not dsh**: it is the proof of R1.
 
 P2a, every step **dsh**: the `--packs` flag, its pass-through in the three `mise` tasks, the wasm functions and their tests.
 P2b and P2c, **dsh** once #2136 has merged; **Claude, open: where #2136 puts the worker's refit call and builds the zip**, if it is not yet clear.
 
-P3a, **Claude, open: Q-E**: the `tris` and `near` columns of `shapes.csv` and the budget function.
+P3a, **Claude**: the `tris` and `near` columns of `shapes.csv` and the budget function.
 
 P3b:
 
