@@ -1,19 +1,25 @@
 //! Airfield compounds (issues #2302, #2303): runways, taxiways, aprons and pads painted onto a
 //! [`Canvas`] one piece after another, each later piece over those before it.
 
-use super::{ASPHALT, Canvas, LINE, MARKING, colour, from_to};
+use super::{
+    ASPHALT, Canvas, LINE, MARKING, YELLOW, arc_length, colour, ear_pieces, from_to, is_convex,
+    offset,
+};
 
-/// The compound `flat:air:<pieces>`, its pieces joined by `:` and painted in order. Every number
-/// is in 48ths of a side, `x` first; a piece is one of
+/// The plan `flat:air:<pieces>` or `flat:plan:<pieces>` (the same family: `air` names airfield
+/// compounds, `plan` any other lot, junction or scene), its pieces joined by `:` and painted in
+/// order. Every number is in 48ths of a side, `x` first, and a point is `x,z`; a piece is one of
 ///
-/// - `<colour>@x0-x1,z0-z1`: a rectangle;
+/// - `<colour>@x0-x1,z0-z1[*n+dx]`: a rectangle, or `n` of them each `dx` along `x` from the last;
 /// - `runway@x0-x1,z0-z1`: a grey rectangle with a dashed white line down its long middle;
-/// - `<colour>@x0,z0-x1,z1~w`: a band `w` wide from one point to the other, ends square;
+/// - `<colour>@<point>-<point>[-<point>...]~w`: a band `w` wide along the points, ends square;
+/// - `<colour>@p<point>/<point>/<point>[/<point>...]`: a polygon, its sides not crossing;
 /// - `<colour>@o<x0>-<x1>,<z0>-<z1>`: an octagon filling that rectangle, its corners cut 0.3 of
 ///   its shorter side;
 /// - `<colour>@v<x>,<z>,<rx>,<rz>`: a diamond reaching `rx` along `x` and `rz` along `z`;
-/// - `mark@x0,z0-x1,z1`: a thin white line;
-/// - `none@<shape>`: any shape above but a runway or a mark, cut back to bare ground.
+/// - `mark@`, `dash@` or `edge@<point>-<point>[-<point>...]`: a thin solid white, dashed white or
+///   solid yellow line along the points;
+/// - `none@<shape>`: any shape above but a runway or a line, cut back to bare ground.
 pub(super) fn compound(pieces: &[&str]) -> Option<Canvas> {
     if pieces.is_empty() {
         return None;
@@ -22,29 +28,47 @@ pub(super) fn compound(pieces: &[&str]) -> Option<Canvas> {
     for piece in pieces {
         let (name, shape) = piece.split_once('@')?;
         match name {
-            "mark" => {
-                let (from, to) = segment(shape)?;
-                canvas.strip(
-                    &[from, to],
-                    (-LINE, LINE),
-                    (0.0, from_to(from, to)),
-                    MARKING,
-                );
+            "mark" | "dash" | "edge" => {
+                let line = points(shape, '-')?;
+                let length = arc_length(&line);
+                let paint = if name == "edge" { YELLOW } else { MARKING };
+                if name == "dash" {
+                    let period = 0.12;
+                    for k in 0..64u8 {
+                        let s = f32::from(k) * period;
+                        if s >= length {
+                            break;
+                        }
+                        let end = (s + period * 0.5).min(length);
+                        canvas.strip(&line, (-LINE, LINE), (s, end), paint);
+                    }
+                } else {
+                    canvas.strip(&line, (-LINE, LINE), (0.0, length), paint);
+                }
             }
             "runway" => runway(&mut canvas, rect(shape)?),
-            "none" => canvas.subtract(&outline(shape)?),
-            _ => canvas.convex(&outline(shape)?, colour(name)?),
+            "none" => {
+                for piece in parts(shape)? {
+                    canvas.subtract(&piece);
+                }
+            }
+            _ => {
+                let paint = colour(name)?;
+                for piece in parts(shape)? {
+                    canvas.convex(&piece, paint);
+                }
+            }
         }
     }
     Some(canvas)
 }
 
-/// The convex outline of `shape`, any form but a runway or a mark.
-fn outline(shape: &str) -> Option<Vec<[f32; 2]>> {
+/// The convex pieces of `shape`, any form but a runway or a line.
+fn parts(shape: &str) -> Option<Vec<Vec<[f32; 2]>>> {
     if let Some(args) = shape.strip_prefix('o') {
         let [[x0, z0], [x1, z1]] = rect(args)?;
         let c = 0.3 * (x1 - x0).min(z1 - z0);
-        return Some(vec![
+        return Some(vec![vec![
             [x0 + c, z0],
             [x1 - c, z0],
             [x1, z0 + c],
@@ -53,29 +77,73 @@ fn outline(shape: &str) -> Option<Vec<[f32; 2]>> {
             [x0 + c, z1],
             [x0, z1 - c],
             [x0, z0 + c],
-        ]);
+        ]]);
     }
     if let Some(args) = shape.strip_prefix('v') {
         let [x, z, rx, rz] = numbers::<4>(args)?;
-        return Some(vec![[x - rx, z], [x, z - rz], [x + rx, z], [x, z + rz]]);
+        return Some(vec![vec![
+            [x - rx, z],
+            [x, z - rz],
+            [x + rx, z],
+            [x, z + rz],
+        ]]);
     }
-    if let Some((ends, width)) = shape.split_once('~') {
-        let (from, to) = segment(ends)?;
+    if let Some(args) = shape.strip_prefix('p') {
+        let corners = points(args, '/')?;
+        return (corners.len() >= 3).then(|| {
+            if is_convex(&corners) {
+                vec![corners]
+            } else {
+                ear_pieces(&corners)
+            }
+        });
+    }
+    if let Some((line, width)) = shape.split_once('~') {
+        let line = points(line, '-')?;
         let half = 0.5 * fraction(width)?;
-        let length = from_to(from, to);
-        let (nx, nz) = (
-            -(to[1] - from[1]) / length * half,
-            (to[0] - from[0]) / length * half,
+        if half <= 0.0 {
+            return None;
+        }
+        let (left, right) = (offset(&line, half), offset(&line, -half));
+        return Some(
+            left.windows(2)
+                .zip(right.windows(2))
+                .filter_map(|(l, r)| match (l, r) {
+                    ([l0, l1], [r0, r1]) => Some(vec![*l0, *l1, *r1, *r0]),
+                    _ => None,
+                })
+                .collect(),
         );
-        return Some(vec![
-            [from[0] + nx, from[1] + nz],
-            [to[0] + nx, to[1] + nz],
-            [to[0] - nx, to[1] - nz],
-            [from[0] - nx, from[1] - nz],
-        ]);
     }
+    let (shape, count, step) = match shape.split_once('*') {
+        Some((shape, repeat)) => {
+            let (count, step) = repeat.split_once('+')?;
+            (shape, count.parse::<u8>().ok()?, fraction(step)?)
+        }
+        None => (shape, 1, 0.0),
+    };
     let [[x0, z0], [x1, z1]] = rect(shape)?;
-    Some(vec![[x0, z0], [x1, z0], [x1, z1], [x0, z1]])
+    (count > 0).then(|| {
+        (0..count)
+            .map(|k| {
+                let dx = f32::from(k) * step;
+                vec![[x0 + dx, z0], [x1 + dx, z0], [x1 + dx, z1], [x0 + dx, z1]]
+            })
+            .collect()
+    })
+}
+
+/// Two or more points `x,z` joined by `separator`, no two in a row the same.
+fn points(text: &str, separator: char) -> Option<Vec<[f32; 2]>> {
+    let line = text
+        .split(separator)
+        .map(numbers::<2>)
+        .collect::<Option<Vec<_>>>()?;
+    let distinct = line.windows(2).all(|pair| match pair {
+        [a, b] => from_to(*a, *b) > 0.0,
+        _ => false,
+    });
+    (line.len() >= 2 && distinct).then_some(line)
 }
 
 /// A grey runway filling `low..high`, its dashed centre line down the longer side.
@@ -113,15 +181,6 @@ fn rect(text: &str) -> Option<[[f32; 2]; 2]> {
     let (z0, z1) = zs.split_once('-')?;
     let [x0, x1, z0, z1] = [fraction(x0)?, fraction(x1)?, fraction(z0)?, fraction(z1)?];
     (x0 < x1 && z0 < z1).then_some([[x0, z0], [x1, z1]])
-}
-
-/// `x0,z0-x1,z1` as its two ends.
-fn segment(text: &str) -> Option<([f32; 2], [f32; 2])> {
-    let (from, to) = text.split_once('-')?;
-    let [x0, z0] = numbers::<2>(from)?;
-    let [x1, z1] = numbers::<2>(to)?;
-    let ends = ([x0, z0], [x1, z1]);
-    (from_to(ends.0, ends.1) > 0.0).then_some(ends)
 }
 
 /// `N` comma-separated numbers in 48ths, as fractions of a side.
@@ -175,6 +234,20 @@ mod tests {
     }
 
     #[test]
+    fn polygons_bands_and_repeats_cover_their_area() {
+        // An L, not star-shaped about its corners' mean, so it must be ear-clipped.
+        let ell = covered("flat:plan:grey@p0,0/24,0/24,24/48,24/48,48/0,48");
+        assert!((ell - 0.75).abs() < 1e-4, "{ell}");
+        let band = covered("flat:plan:grey@0,24-48,24~12");
+        assert!((band - 0.25).abs() < 1e-4, "{band}");
+        let ties = covered("flat:plan:grey@0-6,0-48*4+12");
+        assert!((ties - 0.5).abs() < 1e-4, "{ties}");
+        let lined = mesh("flat:plan:grey@0-48,0-48:dash@24,0-24,48:edge@4,0-4,48").expect("lined");
+        let plain = mesh("flat:plan:grey@0-48,0-48").expect("plain");
+        assert!(lined.triangles.len() > plain.triangles.len());
+    }
+
+    #[test]
     fn bad_pieces_have_no_mesh() {
         for name in [
             "flat:air",
@@ -183,6 +256,9 @@ mod tests {
             "flat:air:teal@0-48,0-48",
             "flat:air:grey@v24,24,4",
             "flat:air:grey@0,0-0,0~4",
+            "flat:plan:grey@p0,0/4,4",
+            "flat:plan:grey@0,0-8,8~0",
+            "flat:plan:mark@4,4",
             "flat:air:runway@v24,24,4,4",
         ] {
             assert!(mesh(name).is_none(), "{name}");
