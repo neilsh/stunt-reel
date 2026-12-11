@@ -102,22 +102,37 @@ class Row:
 
 
 def read_rows(pack: Path) -> list[Row]:
-    """The rows of `pack`'s ``rows.toml``, rejecting a repeated id or a yaw other than 0 or 2."""
+    """`pack`'s rows: ``rows.toml``, then its ``rows/*.toml`` in file-name order.
+
+    Raises:
+        ValueError: when a row's yaw is not 0 or 2, or an id is given twice.
+    """
+    sources = [pack / "rows.toml"]
+    rows_dir = pack / "rows"
+    if rows_dir.is_dir():
+        sources += sorted(rows_dir.glob("*.toml"), key=lambda path: path.name)
     rows: list[Row] = []
-    for raw in tomllib.loads((pack / "rows.toml").read_text(encoding="utf-8")).get("row", []):
-        row = Row(
-            id=raw["id"],
-            program=raw["program"],
-            entry=raw["entry"],
-            params=dict(raw.get("params", {})),
-            yaw=raw.get("yaw", 0),
-            adapted_from=raw.get("adapted_from"),
-        )
-        if row.yaw not in {0, 2}:
-            raise ValueError(f"row {row.id:#06x}: yaw {row.yaw} is not 0 or 2")
-        if any(r.id == row.id for r in rows):
-            raise ValueError(f"row {row.id:#06x} is given twice")
-        rows.append(row)
+    seen: dict[int, str] = {}
+    for path in sources:
+        name = path.relative_to(pack).as_posix()
+        for raw in tomllib.loads(path.read_text(encoding="utf-8")).get("row", []):
+            row = Row(
+                id=raw["id"],
+                program=raw["program"],
+                entry=raw["entry"],
+                params=dict(raw.get("params", {})),
+                yaw=raw.get("yaw", 0),
+                adapted_from=raw.get("adapted_from"),
+            )
+            if row.yaw not in {0, 2}:
+                raise ValueError(f"row {row.id:#06x}: yaw {row.yaw} is not 0 or 2")
+            if row.id in seen:
+                first = seen[row.id]
+                if first == name:
+                    raise ValueError(f"row {row.id:#06x} is given twice ({name})")
+                raise ValueError(f"row {row.id:#06x} is given twice ({first}, {name})")
+            seen[row.id] = name
+            rows.append(row)
     return rows
 
 

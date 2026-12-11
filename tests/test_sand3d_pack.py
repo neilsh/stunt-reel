@@ -133,6 +133,33 @@ def test_box_mm_follows_the_loader_box_rule(tmp_path: Path) -> None:
         sand3d_pack.box_mm(0x0004, tmp_path)
 
 
+def test_read_rows_reads_the_rows_folder_in_name_order(tmp_path: Path) -> None:
+    """``rows.toml`` first, then ``rows/*.toml`` by file name."""
+    pack = tmp_path / "pack"
+    (pack / "rows").mkdir(parents=True)
+    (pack / "rows.toml").write_text("[[row]]\nid = 0x0001\nprogram = 'a.py'\nentry = 'a'\n")
+    (pack / "rows/b.toml").write_text("[[row]]\nid = 0x0003\nprogram = 'c.py'\nentry = 'c'\n")
+    (pack / "rows/a.toml").write_text("[[row]]\nid = 0x0002\nprogram = 'b.py'\nentry = 'b'\n")
+    assert [row.id for row in sand3d_pack.read_rows(pack)] == [0x0001, 0x0002, 0x0003]
+
+
+def test_read_rows_rejects_an_id_repeated_across_files(tmp_path: Path) -> None:
+    """The same id in ``rows.toml`` and a ``rows/`` file names both files."""
+    pack = tmp_path / "pack"
+    (pack / "rows").mkdir(parents=True)
+    row = "[[row]]\nid = 0x0001\nprogram = 'a.py'\nentry = 'a'\n"
+    (pack / "rows.toml").write_text(row)
+    (pack / "rows/car.toml").write_text(row)
+    with pytest.raises(ValueError, match=r"rows.toml, rows/car.toml"):
+        sand3d_pack.read_rows(pack)
+
+
+def test_read_rows_needs_no_rows_folder(tmp_path: Path) -> None:
+    """``rows.toml`` alone gives its rows."""
+    (tmp_path / "rows.toml").write_text("[[row]]\nid = 0x0001\nprogram = 'a.py'\nentry = 'a'\n")
+    assert [row.id for row in sand3d_pack.read_rows(tmp_path)] == [0x0001]
+
+
 # --- GLB -----------------------------------------------------------------------------------
 
 

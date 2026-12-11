@@ -1,0 +1,258 @@
+"""Keep sand3d pack modules hashable: a module must not read more than its bytes and imports."""
+
+from __future__ import annotations
+
+import ast
+import importlib.util
+import sys
+import types
+from pathlib import Path
+lazy from collections.abc import Callable
+
+lazy import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+PACK = ROOT / "assets/packs/sand3d"
+
+ALLOWED_IMPORTS = {"sand3d", "math", "dataclasses", "typing", "__future__"}
+FORBIDDEN_NAMES = {
+    "open",
+    "exec",
+    "eval",
+    "compile",
+    "__import__",
+    "globals",
+    "Path",
+    "os",
+    "sys",
+    "random",
+    "time",
+    "numpy",
+    "importlib",
+    "subprocess",
+}
+ROUND = {
+    "cylinder",
+    "cone",
+    "sphere",
+    "revolve",
+    "tube",
+    "torus",
+    "dome",
+    "circle",
+    "ellipse",
+    "slot",
+    "superellipse",
+    "wire",
+    "sweep",
+    "loft",
+    "body",
+}
+
+
+def _at(path: Path, pack: Path, line: int, text: str) -> str:
+    return f"{path.relative_to(pack).as_posix()}:{line}: {text}"
+
+
+def _is_pack_module(pack: Path, name: str) -> bool:
+    return (pack / name / "__init__.py").is_file() or (pack / f"{name}.py").is_file()
+
+
+def _import_violations(path: Path, pack: Path, tree: ast.Module) -> list[str]:
+    out: list[str] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.ImportFrom):
+            if node.level:
+                out.append(_at(path, pack, node.lineno, "relative import"))
+                continue
+            tops = [(node.module or "").partition(".")[0]]
+        elif isinstance(node, ast.Import):
+            tops = [alias.name.partition(".")[0] for alias in node.names]
+        else:
+            continue
+        for top in dict.fromkeys(tops):
+            if top and top not in ALLOWED_IMPORTS and not _is_pack_module(pack, top):
+                out.append(_at(path, pack, node.lineno, f"imports {top}"))
+    return out
+
+
+def _name_violations(path: Path, pack: Path, tree: ast.Module) -> list[str]:
+    return [
+        _at(path, pack, node.lineno, f"uses {node.id}")
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Name) and node.id in FORBIDDEN_NAMES
+    ]
+
+
+def _parents(tree: ast.Module) -> dict[ast.AST, ast.AST]:
+    return {child: parent for parent in ast.walk(tree) for child in ast.iter_child_nodes(parent)}
+
+
+def _is_facets_call(node: ast.expr) -> bool:
+    if not isinstance(node, ast.Call):
+        return False
+    func = node.func
+    if isinstance(func, ast.Name):
+        return func.id == "facets"
+    return isinstance(func, ast.Attribute) and func.attr == "facets"
+
+
+def _within_function(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> bool:
+    current = parents.get(node)
+    while current is not None:
+        if isinstance(current, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda)):
+            return True
+        current = parents.get(current)
+    return False
+
+
+def _inside_facets_with(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> bool:
+    child = node
+    current = parents.get(child)
+    while current is not None:
+        if (
+            isinstance(current, ast.With)
+            and any(_is_facets_call(item.context_expr) for item in current.items)
+            and any(child is stmt for stmt in current.body)
+        ):
+            return True
+        child = current
+        current = parents.get(current)
+    return False
+
+
+def _facets_violations(
+    path: Path, pack: Path, tree: ast.Module, parents: dict[ast.AST, ast.AST]
+) -> list[str]:
+    out: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        if _is_facets_call(node) and not _within_function(node, parents):
+            out.append(_at(path, pack, node.lineno, "facets at module level"))
+        func = node.func
+        if (
+            isinstance(func, ast.Attribute)
+            and func.attr in ROUND
+            and not _inside_facets_with(node, parents)
+        ):
+            out.append(
+                _at(path, pack, node.lineno, f"{func.attr} outside a with s3d.facets(n): block")
+            )
+    return out
+
+
+def problems(path: Path, pack: Path) -> list[str]:
+    """Every rule this module breaks, each prefixed with its pack-relative path and line."""
+    tree = ast.parse(path.read_bytes(), filename=str(path))
+    parents = _parents(tree)
+    return [
+        *_import_violations(path, pack, tree),
+        *_name_violations(path, pack, tree),
+        *_facets_violations(path, pack, tree, parents),
+    ]
+
+
+def pack_modules() -> list[Path]:
+    """Every Python file under the pack, sorted."""
+    return sorted(PACK.rglob("*.py"))
+
+
+def test_pack_modules_stay_hashable() -> None:
+    """The pack has modules and every one passes every rule."""
+    modules = pack_modules()
+    assert modules
+    messages = [message for path in modules for message in problems(path, PACK)]
+    assert not messages, "\n".join(messages)
+
+
+def test_pack_modules_import_without_blender(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Importing a pack module calls nothing on sand3d, so it needs no Blender."""
+    calls: list[str] = []
+
+    def missing(name: str) -> Callable[..., None]:
+        def record(*_args: object, **_kwargs: object) -> None:
+            calls.append(name)
+
+        return record
+
+    stub = types.ModuleType("sand3d")
+    stub.__dict__["__getattr__"] = missing
+    monkeypatch.setitem(sys.modules, "sand3d", stub)
+    monkeypatch.syspath_prepend(str(PACK))
+    before = set(sys.modules)
+    modules = pack_modules()
+    assert modules
+    for index, path in enumerate(modules):
+        spec = importlib.util.spec_from_file_location(f"sand3d_pack_{index}", path)
+        assert spec is not None
+        assert spec.loader is not None
+        module = importlib.util.module_from_spec(spec)
+        monkeypatch.setitem(sys.modules, spec.name, module)
+        spec.loader.exec_module(module)
+    assert not calls, f"pack modules call sand3d during import: {calls}"
+    packages = {path.relative_to(PACK).parts[0] for path in modules if path.parent != PACK}
+    for name in set(sys.modules) - before:
+        if name.partition(".")[0] in packages:
+            monkeypatch.delitem(sys.modules, name, raising=False)
+
+
+def _bad(tmp_path: Path, source: str) -> list[str]:
+    (tmp_path / "parts").mkdir()
+    (tmp_path / "parts/__init__.py").write_text("")
+    (tmp_path / "templates").mkdir()
+    path = tmp_path / "templates/bad.py"
+    path.write_text(source)
+    return problems(path, tmp_path)
+
+
+def test_rule_a_rejects_a_foreign_import(tmp_path: Path) -> None:
+    """Importing os breaks rule a."""
+    messages = _bad(tmp_path, "import os\n")
+    assert len(messages) == 1
+    assert "imports os" in messages[0]
+
+
+def test_rule_a_rejects_a_relative_import(tmp_path: Path) -> None:
+    """A relative import breaks rule a."""
+    messages = _bad(tmp_path, "from . import box\n")
+    assert len(messages) == 1
+    assert "relative import" in messages[0]
+
+
+def test_rule_b_rejects_a_forbidden_name(tmp_path: Path) -> None:
+    """Calling open inside a function breaks rule b."""
+    messages = _bad(tmp_path, 'def f():\n    x = open("f")\n')
+    assert len(messages) == 1
+    assert "uses open" in messages[0]
+
+
+def test_rule_c_rejects_facets_at_module_level(tmp_path: Path) -> None:
+    """Calling facets outside a function breaks rule c."""
+    messages = _bad(tmp_path, "import sand3d as s3d\ns3d.facets(8)\n")
+    assert len(messages) == 1
+    assert "facets at module level" in messages[0]
+
+
+def test_rule_d_rejects_a_round_outside_a_facets_with(tmp_path: Path) -> None:
+    """Calling cone outside a with facets block breaks rule d."""
+    messages = _bad(
+        tmp_path, 'import sand3d as s3d\ndef f():\n    return s3d.cone("c", d=1, h=1)\n'
+    )
+    assert len(messages) == 1
+    assert "cone outside a with s3d.facets(n): block" in messages[0]
+
+
+def test_a_good_module_passes(tmp_path: Path) -> None:
+    """A module using only allowed imports and a facets block breaks no rule."""
+    source = (
+        "import math\n"
+        "from dataclasses import dataclass\n"
+        "import sand3d as s3d\n"
+        "from parts import box\n"
+        "\n"
+        "def wheel(d):\n"
+        "    with s3d.facets(8):\n"
+        '        return s3d.cylinder("w", d=d, h=math.pi)\n'
+    )
+    assert _bad(tmp_path, source) == []
