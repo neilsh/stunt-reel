@@ -69,6 +69,7 @@ ROAD_GROUND = (
     "flat:road",
     "flat:highway",
     "flat:runways",
+    "flat:air",
     "flat:fill:grey",
     "flat:triangle:grey",
     "flat:link",
