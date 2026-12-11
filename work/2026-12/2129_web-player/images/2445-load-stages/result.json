@@ -1,0 +1,297 @@
+{
+ "browser": "158.0.8127.88",
+ "runs": [
+  {
+   "label": "cold",
+   "mainAt": 136.30000000004657,
+   "compiledAt": 183.30000000004657,
+   "fitSpawnAt": 183.39999999990687,
+   "instantiatedAt": 185.80000000004657,
+   "playerOpenAt": 221.69999999995343,
+   "clipDistances": 1,
+   "filmLoadMs": 121.0999999998603,
+   "filmLoadedAt": 346.89999999990687,
+   "pageHeapBytes": 97058816,
+   "openReplyAt": 2489.100000000093,
+   "openZipBytes": 7383612,
+   "openFetchMs": 58.60009765625,
+   "openFitMs": 1024.5,
+   "openEncodeMs": 82.39990234375,
+   "workerHeapBytes": 252182528,
+   "openReadyMs": 2305.8000000000466,
+   "workerWorkerOriginAt": 203.699951171875,
+   "workerScriptAt": 211,
+   "workerRequestAt": 214.699951171875,
+   "workerInstantiatedAt": 217.5,
+   "workerFetchedAt": 264,
+   "workerCheckedAt": 273.300048828125,
+   "workerFittedAt": 1297.800048828125,
+   "workerEncodedAt": 1380.199951171875,
+   "decodeMs": 64.9000000001397,
+   "openOnPageAt": 2554.3000000000466,
+   "modelsBytes": 43774777,
+   "longTasks": [
+    [
+     63,
+     56
+    ],
+    [
+     220,
+     130
+    ],
+    [
+     351,
+     2137
+    ],
+    [
+     2489,
+     66
+    ]
+   ],
+   "timerGaps": [
+    [
+     214,
+     2275
+    ],
+    [
+     2489,
+     1869
+    ]
+   ]
+  },
+  {
+   "label": "warm",
+   "mainAt": 192.4000000001397,
+   "compiledAt": 220.20000000018626,
+   "fitSpawnAt": 220.20000000018626,
+   "instantiatedAt": 220.9000000001397,
+   "playerOpenAt": 227.4000000001397,
+   "clipDistances": 1,
+   "filmLoadMs": 16.199999999953434,
+   "filmLoadedAt": 243.80000000004657,
+   "pageHeapBytes": 98369536,
+   "openReplyAt": 3960.8000000000466,
+   "openZipBytes": 7383612,
+   "openFetchMs": 42.599853515625,
+   "openFitMs": 871.300048828125,
+   "openEncodeMs": 79.5,
+   "workerHeapBytes": 252182528,
+   "openReadyMs": 3740.7999999998137,
+   "workerWorkerOriginAt": 225.5,
+   "workerScriptAt": 229.60009765625,
+   "workerRequestAt": 244.800048828125,
+   "workerInstantiatedAt": 247.89990234375,
+   "workerFetchedAt": 279.60009765625,
+   "workerCheckedAt": 287.39990234375,
+   "workerFittedAt": 1158.699951171875,
+   "workerEncodedAt": 1238.199951171875,
+   "decodeMs": 86.60000000009313,
+   "openOnPageAt": 4047.7000000001863,
+   "modelsBytes": 43774777,
+   "longTasks": [
+    [
+     3961,
+     88
+    ]
+   ],
+   "timerGaps": [
+    [
+     1172,
+     2878
+    ]
+   ]
+  },
+  {
+   "label": "cold",
+   "mainAt": 48.60000000009313,
+   "compiledAt": 79.30000000004657,
+   "fitSpawnAt": 79.39999999990687,
+   "instantiatedAt": 80.89999999990687,
+   "playerOpenAt": 105.30000000004657,
+   "clipDistances": 1,
+   "filmLoadMs": 55.699999999953434,
+   "filmLoadedAt": 161.5,
+   "pageHeapBytes": 97058816,
+   "openReplyAt": 1991.1999999999534,
+   "openZipBytes": 7383612,
+   "openFetchMs": 64.5,
+   "openFitMs": 985.699951171875,
+   "openEncodeMs": 76.800048828125,
+   "workerHeapBytes": 252182528,
+   "openReadyMs": 1911.8000000000466,
+   "workerWorkerOriginAt": 99.39990234375,
+   "workerScriptAt": 104.5,
+   "workerRequestAt": 164.099853515625,
+   "workerInstantiatedAt": 168.699951171875,
+   "workerFetchedAt": 218.7998046875,
+   "workerCheckedAt": 228.599853515625,
+   "workerFittedAt": 1214.2998046875,
+   "workerEncodedAt": 1291.099853515625,
+   "decodeMs": 60.5,
+   "openOnPageAt": 2051.899999999907,
+   "modelsBytes": 43774777,
+   "longTasks": [
+    [
+     104,
+     60
+    ],
+    [
+     168,
+     1822
+    ],
+    [
+     1991,
+     61
+    ]
+   ],
+   "timerGaps": [
+    [
+     103,
+     1888
+    ],
+    [
+     1991,
+     2950
+    ]
+   ]
+  },
+  {
+   "label": "warm",
+   "mainAt": 273.60000000009313,
+   "compiledAt": 312.4000000001397,
+   "fitSpawnAt": 312.5,
+   "instantiatedAt": 313.5,
+   "playerOpenAt": 321.5,
+   "clipDistances": 1,
+   "filmLoadMs": 17.9000000001397,
+   "filmLoadedAt": 339.60000000009313,
+   "pageHeapBytes": 98369536,
+   "openReplyAt": 5413.40000000014,
+   "openZipBytes": 7383612,
+   "openFetchMs": 62,
+   "openFitMs": 1318.099853515625,
+   "openEncodeMs": 102.900146484375,
+   "workerHeapBytes": 252182528,
+   "openReadyMs": 5101,
+   "workerWorkerOriginAt": 319,
+   "workerScriptAt": 323.5,
+   "workerRequestAt": 348.800048828125,
+   "workerInstantiatedAt": 355.5,
+   "workerFetchedAt": 400.10009765625,
+   "workerCheckedAt": 410.800048828125,
+   "workerFittedAt": 1728.89990234375,
+   "workerEncodedAt": 1831.800048828125,
+   "decodeMs": 117.89999999990687,
+   "openOnPageAt": 5531.5,
+   "modelsBytes": 43774777,
+   "longTasks": [
+    [
+     5413,
+     119
+    ]
+   ],
+   "timerGaps": [
+    [
+     1243,
+     4301
+    ]
+   ]
+  },
+  {
+   "label": "cold",
+   "mainAt": 39.60000000009313,
+   "compiledAt": 80.80000000004657,
+   "fitSpawnAt": 80.9000000001397,
+   "instantiatedAt": 83.10000000009313,
+   "playerOpenAt": 101.60000000009313,
+   "clipDistances": 1,
+   "filmLoadMs": 61.700000000186265,
+   "filmLoadedAt": 163.9000000001397,
+   "pageHeapBytes": 97058816,
+   "openReplyAt": 2377.9000000001397,
+   "openZipBytes": 7383612,
+   "openFetchMs": 88.699951171875,
+   "openFitMs": 962.89990234375,
+   "openEncodeMs": 73.900146484375,
+   "workerHeapBytes": 252182528,
+   "openReadyMs": 2297,
+   "workerWorkerOriginAt": 95.5,
+   "workerScriptAt": 102.199951171875,
+   "workerRequestAt": 168.10009765625,
+   "workerInstantiatedAt": 172.60009765625,
+   "workerFetchedAt": 248.10009765625,
+   "workerCheckedAt": 256.800048828125,
+   "workerFittedAt": 1219.699951171875,
+   "workerEncodedAt": 1293.60009765625,
+   "decodeMs": 62.699999999953434,
+   "openOnPageAt": 2440.9000000001397,
+   "modelsBytes": 43774777,
+   "longTasks": [
+    [
+     100,
+     67
+    ],
+    [
+     168,
+     2209
+    ],
+    [
+     2378,
+     67
+    ]
+   ],
+   "timerGaps": [
+    [
+     100,
+     2278
+    ],
+    [
+     2378,
+     2485
+    ]
+   ]
+  },
+  {
+   "label": "warm",
+   "mainAt": 73.60000000009313,
+   "compiledAt": 103.9000000001397,
+   "fitSpawnAt": 103.9000000001397,
+   "instantiatedAt": 104.70000000018626,
+   "playerOpenAt": 111.5,
+   "clipDistances": 1,
+   "filmLoadMs": 17.5999999998603,
+   "filmLoadedAt": 129.30000000004657,
+   "pageHeapBytes": 98369536,
+   "openReplyAt": 4208.5,
+   "openZipBytes": 7383612,
+   "openFetchMs": 44.2001953125,
+   "openFitMs": 857.599853515625,
+   "openEncodeMs": 85.300048828125,
+   "workerHeapBytes": 252182528,
+   "openReadyMs": 4104.800000000047,
+   "workerWorkerOriginAt": 109.60009765625,
+   "workerScriptAt": 113.60009765625,
+   "workerRequestAt": 136,
+   "workerInstantiatedAt": 138.5,
+   "workerFetchedAt": 172.5,
+   "workerCheckedAt": 180.2001953125,
+   "workerFittedAt": 1037.800048828125,
+   "workerEncodedAt": 1123.10009765625,
+   "decodeMs": 72.5999999998603,
+   "openOnPageAt": 4281.300000000047,
+   "modelsBytes": 43774777,
+   "longTasks": [
+    [
+     4208,
+     73
+    ]
+   ],
+   "timerGaps": [
+    [
+     1049,
+     3234
+    ]
+   ]
+  }
+ ]
+}

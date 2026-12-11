@@ -1,5 +1,5 @@
 ---
-summary: "How long loading the open-model island takes natively and in wasm, where the time goes, which cheap fixes cut it (#2190, #2135), and what baking the fitted models would cost (#2369)."
+summary: "How long loading the open models takes natively, in wasm and in a browser, where the time goes, the cheap fixes (#2190, #2135), what a bake costs (#2369), and why the page waits (#2445)."
 ---
 # Open-Model Load Time
 
@@ -44,11 +44,23 @@ In headless Chromium 158 the worker fits the models in about 1.1 s and the page 
 A film's own load on open models is another matter: the static world it builds grows with the film, from 350 props for CTRY to 112,000 and 120,000 for the two long community films measured (`ACCIDENT`, `BACKSTAB`), which took 12 to 16 s and 1.1 to 1.5 GiB of wasm heap.
 _Source: [Film picker step 2: open models in Chrome (#2136)](../../work/2026-12/2129_web-player/journal.md#film-picker-step-2-open-models-in-chrome-2136)._
 
+On lavapipe the open models reach the page 2.1 to 5.5 s after navigation, though the worker is done after 1.1 to 1.8 s in all but one load: its start, the module's instantiation and the zip's fetch take under 0.1 s, the fit 0.86 to 1.32 s and the encode about 0.08 s, and its reply then waits 0.7 to 3.6 s for the page's thread.
+A trace shows that thread blocked in synchronous calls to the GPU process (`GpuChannel::CreateCommandBuffer` at the first animation frame, and a `LayerTreeHost` teardown's `Finish`) while the GPU process builds the film's 13 render pipelines (about 1.9 s on lavapipe) and then submits its first frame (1.6 to 1.9 s).
+A message posted to the worker before it starts is forwarded by the page's thread, so the same block can also hold the worker's request, by 2.3 s in one load.
+Each stage is in `window.playerStats` as `<stage>At`, ms since navigation.
+`[Bounded Observation]`, headless Chromium 158 on lavapipe; a hardware GPU is not measured.
+_Source: [The open models' 3.3 s wait traced (#2445)](../../work/2026-12/2129_web-player/journal.md#the-open-models-33-s-wait-traced-2445)._
+
+The kit island places 1,504 shape ids (660 near, 856 far); 1,357 of the 2,286 generator rows are among them (614 near), using 430 of the 766 generator names, so a fit of the island's rows first would fit about 60% of the generator rows before the first film.
+_Source: [The open models' 3.3 s wait traced (#2445)](../../work/2026-12/2129_web-player/journal.md#the-open-models-33-s-wait-traced-2445)._
+
 ## Ruled out
 
 - Fitting at run time on the page's own thread within 1 s, as #2190's 0.4 s suggested: the load has grown since, and the wasm load under Node stays over the plan's 1 s ([journal](../../work/2026-12/2129_web-player/journal.md#phase-1-the-open-model-load-in-wasm-2135)).
+- The worker's start and the wasm module's instantiation as the cause of the page's wait for the open models: together about 30 ms in Chromium ([journal](../../work/2026-12/2129_web-player/journal.md#the-open-models-33-s-wait-traced-2445)).
 - Comparing the snap's cached palette as bytes: no gain ([journal](../../work/2026-12/2129_web-player/journal.md#phase-1-the-open-model-load-in-wasm-2135)).
 
 ## Open questions
 
-1. Whether a browser's figure differs from Node's; only Node was measured.
+1. How long the page waits for the worker's reply on a hardware GPU, where the pipelines and the first frame are cheap.
+2. Whether building the render pipelines off the page's critical path (`createRenderPipelineAsync`, or opening the renderer after the reply) removes the wait on lavapipe.
