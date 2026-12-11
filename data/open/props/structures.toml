@@ -469,7 +469,7 @@ generator = "stadium:field"
 
 [[prop]]
 id = 0x037E
-generator = "flat:fill:grey"
+generator = "flat:fill:sage"
 
 [[prop]]
 id = 0x037F
@@ -749,7 +749,7 @@ generator = "flat:fill:water"
 
 [[prop]]
 id = 0x0535
-generator = "flat:fill:water"
+generator = "flat:cut:navy:100:0:33x40:0"
 
 [[prop]]
 id = 0x0536

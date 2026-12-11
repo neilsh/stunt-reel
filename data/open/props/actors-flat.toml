@@ -77,7 +77,7 @@ generator = "flat:footprint:step:down:z"
 
 [[prop]]
 id = 0x0306
-generator = "flat:fill:sand"
+generator = "flat:fill:beige"
 
 [[prop]]
 id = 0x0309
@@ -117,7 +117,7 @@ generator = "flat:footprint:l:wide:t"
 
 [[prop]]
 id = 0x0323
-generator = "flat:fill:field"
+generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x0375
@@ -170,7 +170,7 @@ generator = "flat:fill:dark"
 
 [[prop]]
 id = 0x04AD
-generator = "flat:triangle:olive"
+generator = "flat:cut:dark:0:100x50:50:0"
 
 [[prop]]
 id = 0x04B7
@@ -338,8 +338,8 @@ generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x0519
-generator = "flat:highway"
-yaw = 1
+generator = "flat:highway:taper:30"
+yaw = 2
 
 [[prop]]
 id = 0x051A
@@ -358,30 +358,32 @@ yaw = 1
 
 [[prop]]
 id = 0x051F
-generator = "flat:highway"
+generator = "flat:highway:taper:85:point"
+yaw = 2
 
 [[prop]]
 id = 0x0521
-generator = "flat:highway"
+generator = "flat:highway:taper:80:point"
+yaw = 2
 
 [[prop]]
 id = 0x0523
-generator = "flat:highway"
-yaw = 1
+generator = "flat:highway:taper:70"
+yaw = 2
 
 [[prop]]
 id = 0x0524
-generator = "flat:highway"
-yaw = 1
+generator = "flat:highway:taper:40"
+yaw = 2
 
 [[prop]]
 id = 0x0525
-generator = "flat:road"
+generator = "flat:road:taper:55:50"
+yaw = 2
 
 [[prop]]
 id = 0x0526
-generator = "flat:highway"
-yaw = 1
+generator = "flat:highway:taper:60:fork:verge"
 
 [[prop]]
 id = 0x0527
@@ -395,8 +397,7 @@ yaw = 1
 
 [[prop]]
 id = 0x052B
-generator = "flat:highway"
-yaw = 1
+generator = "flat:highway:taper:70:verge"
 
 [[prop]]
 id = 0x052C
@@ -408,16 +409,16 @@ generator = "flat:highway"
 
 [[prop]]
 id = 0x0530
-generator = "flat:road"
+generator = "flat:road:pair:70"
+yaw = 2
 
 [[prop]]
 id = 0x0531
-generator = "flat:highway"
-yaw = 1
+generator = "flat:highway:taper:55:fork"
 
 [[prop]]
 id = 0x0532
-generator = "flat:road"
+generator = "flat:road:taper:55:50"
 
 [[prop]]
 id = 0x0533
@@ -644,7 +645,7 @@ yaw = 1
 
 [[prop]]
 id = 0x07B5
-generator = "flat:road:diag2"
+generator = "flat:cut:khaki:0:0:0:100"
 
 [[prop]]
 id = 0x07BD
@@ -656,8 +657,7 @@ generator = "flat:road"
 
 [[prop]]
 id = 0x07BF
-generator = "flat:highway"
-yaw = 1
+generator = "flat:highway:shoulders"
 
 [[prop]]
 id = 0x07C0
