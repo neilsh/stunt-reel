@@ -81,3 +81,8 @@ generator = "prop:booth"
 id = 0x3F35
 solid = true
 generator = "prop:toilet"
+
+[[prop]]
+id = 0x3F50
+solid = true
+generator = "prop:slide:water:z"
