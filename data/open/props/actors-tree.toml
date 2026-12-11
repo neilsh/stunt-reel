@@ -471,6 +471,11 @@ max = [3.0, 4.3, 3.0]
 generator = "tree:lowpoly:round:olive:middark"
 
 [[prop]]
+id = 0x3B34
+solid = true
+generator = "tree:lowpoly:pine:middark"
+
+[[prop]]
 id = 0x3B35
 solid = true
 generator = "tree:lowpoly:pine"
