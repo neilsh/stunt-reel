@@ -312,6 +312,58 @@ Checked in headless Firefox 162 with WebGPU on lavapipe (the adapter offers the 
 - With `EDGE_CLIP_BAND` set to 1,000,000 on the clip-distances device, all nine canvases match the variant's pixel for pixel, so on these canvases the variant's only difference is the band, which lavapipe's line rasteriser needs ([`lavapipe-line-clip.md`](../../../research/parity/lavapipe/lavapipe-line-clip.md)); a GPU without the feature, such as Firefox on the owner's Windows laptop, is not yet checked.
 
 
+## The open models' 3.3 s wait traced (#2445)
+
+The player now marks each load stage in `window.playerStats` as `<stage>At`, in ms since the page's navigation started, and as a performance mark of the same name: the page's `main`, `compiled`, `instantiated`, `playerOpen` and `filmLoaded`, the worker's spawn (`fitSpawn`), the worker's own stages (`workerOrigin`, then `workerScript` to `workerEncoded`, sent with its reply on the epoch clock), and the reply's arrival (`openReply`) and decode (`openOnPage`); `openEncodeMs` splits the encode from the fit, which `fit_open_models` now returns unencoded.
+Measured on `e0c7794` plus this change, in headless Chromium 158 with WebGPU on lavapipe, in a 4-core cloud container, from the built site served by `astro preview`, with [`browser-bench/load-stages.cjs`](browser-bench/load-stages.cjs): three fresh contexts, each a cold load then a warm reload.
+Raw results are in `images/2445-load-stages/result.json` (taken before `workerOriginAt` was renamed from `workerWorkerOriginAt`); an earlier set of three on the same build, without the timer, is in `result-first.json`.
+
+| Stage, ms | Cold (3) | Warm (3) |
+| --- | --- | --- |
+| Worker spawned, after navigation | 79-183 | 104-312 |
+| Worker's script runs, after spawn | 21-28 | 9-11 |
+| Page's request reaches it, after the script | 4-66 | 15-25 |
+| Module instantiated, after the request | 3-5 | 2-7 |
+| Zip fetched and checked, after the request (alongside) | 59-89 | 43-62 |
+| Fit | 963-1,024 | 858-1,318 |
+| Encode | 74-82 | 80-103 |
+| Worker done (encoded), after navigation | 1,291-1,380 | 1,123-1,832 |
+| Reply waits for the page's thread | 700-1,109 | 2,723-3,582 |
+| Decode on the page | 60-65 | 73-118 |
+| Open models on the page, after navigation | 2,052-2,554 | 4,048-5,532 |
+
+So the worker's start and the module's instantiation take about 30 ms together, not the 3.3 s the step 2 entry put on them: the worker is done 1.1 to 1.8 s after navigation, and the rest is its reply waiting for the page's thread.
+In `result-first.json` the wait was 1.0 to 3.6 s, and in one cold load the request itself reached the worker 2.3 s after its script ran (`workerRequestAt` 2,438), so that load waited on the page's thread twice, 2.3 s for its request and 1.5 s for its reply: a message posted to a worker that has not started is forwarded by the page's thread.
+
+**What holds the page's thread**: a 10 ms timer on the page misses 1.9 to 4.3 s at a time.
+In each cold load the gap starts at 100 to 214 ms, about the first animation frame, ends when the reply is handled, and is followed by another once it is; in each warm load one gap starts 1.05 to 1.24 s after navigation and ends when the reply is handled and decoded.
+The long-task observer sees the cold loads' first gaps as 1.8 to 2.2 s tasks and none of the warm loads' gaps.
+Temporary probes, not committed: a small message posted just before the fit arrives within 0 to 94 ms, one posted just before the reply waits as long as the reply, and with the animation-frame loop stubbed out the wait shrinks to 0.9 to 1.3 s but does not go away.
+One load traced with Chrome's tracing (`devtools.timeline`, `gpu`, `gpu.dawn` and others; the tracing itself delayed the request to 2.3 s after the script ran) shows both kinds:
+
+- At the first animation frame the page's thread waits 1,971 ms in `GpuChannel::CreateCommandBuffer`, a synchronous call to the GPU process, whose main thread is busy for 1,900 ms in one WebGPU flush, 1,840 ms of it in 13 `DeviceBase::APICreateRenderPipeline` calls (lavapipe compiling the film's render pipelines).
+- About 1 s later a delayed page task (`task_delay_us` 1,000,000) runs `LayerTreeHost::~LayerTreeHost`, whose `ProxyMain::Stop` waits 1,818 ms while the compositor thread waits in `RasterImplementation::Finish` for the GPU process, then busy for 1,573 to 1,938 ms in a flush that submits the first frame (`Queue::Submit`).
+
+So the traced load, the only direct evidence, shows the page's thread blocked on the GPU process while lavapipe builds the film's render pipelines and submits the first frame, which the untraced runs' timer gaps are consistent with; which `LayerTreeHost` the delayed task destroys was not traced.
+How long the wait is on a hardware GPU, where the pipelines and the first frame should cost far less, is not measured here; were it gone, the open models would be on the page about when the worker is done, 1.1 to 1.8 s after navigation in these runs.
+
+**The island's placed ids**: `scenery_shape_ids` over the tree in the kit's `PLAYONE.EXE` (`PlayerIsland::from_exe`, both level-of-detail branches) places 1,504 ids, matching the island census (`work/2026-12/1928_playone-island-models/island-census.md`: 660 near, 856 far).
+Of the 2,286 `data/open/props/*.toml` rows with a `generator` (one id each), 1,357 are placed (614 near, 743 far only), using 430 of the 766 generator names (225 near); the other 929 rows are drawn only when a film creates their shape.
+Measured with a scratch test (not committed) and a join of its id list with the props tables and `island-shapes.csv`'s `near` column.
+
+**On a hardware GPU**: the same bench on the owner's Legion laptop (`ddf2efc`, installed Chrome 158 headless with `--enable-unsafe-webgpu` in place of the lavapipe flags; adapter AMD RDNA 2, not a fallback adapter), three cold loads and three warm reloads, raw results in `images/2445-load-stages/result-legion.json`:
+
+| Stage, ms | Cold (3) | Warm (3) |
+| --- | --- | --- |
+| Worker started and module instantiated, after spawn | 13-14 | 7-8 |
+| Fit | 804-812 | 748-774 |
+| Worker done (encoded), after navigation | 1,193-1,420 | 884-1,236 |
+| Reply waits for the page's thread | 0.8-1,019 | 0.1-0.4 |
+| Open models on the page, after navigation | 1,494-2,417 | 955-1,305 |
+
+The wait is gone on every warm reload and one cold load; the other two cold loads waited 1,019 and 326 ms, each inside a timer gap that starts at about 1,007 ms (1,412 and 584 ms long) with no long task until the reply's own 70 ms handling at its end; not traced here.
+One warm reload also shows a 272 ms gap after the models were on the page.
+
 ## Generators built once and films clone only their models (#2446)
 
 `load_props` builds each generator's mesh once per name and clones it for every further row naming it (2,286 rows naming 792 generators); `crease_normals` welds corners through a hash map and precomputes each triangle's turning flag, smooth normals, face normal and corner angles, adding in the order it did, so every normal is bit-identical; and `assemble` clones only the film's actor models and, on the kit island, the scenery models its tree places, not every prop.

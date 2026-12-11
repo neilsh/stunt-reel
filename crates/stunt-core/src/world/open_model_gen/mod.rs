@@ -39,6 +39,7 @@ pub const GENERATORS: &[&str] = &[
     "egg",
     "fried_egg",
     "plate",
+    "plate:outline",
     "sphere",
     "post",
     "wireframe",
@@ -552,6 +553,26 @@ pub const GENERATORS: &[&str] = &[
     "ground:ridge:olive",
     "ground:slab:olive",
     "ground:slab:stone",
+    "flat:bend:centre",
+    "flat:bend:centre:m",
+    "flat:bend:dashed",
+    "flat:bend:edges",
+    "flat:bend:edges:m",
+    "flat:bend:lanes",
+    "flat:bend:lanes:m",
+    "flat:bend:loop",
+    "flat:jog:centre",
+    "flat:jog:centre:t:m",
+    "flat:jog:dashed:t:m",
+    "flat:jog:edges",
+    "flat:jog:lanes",
+    "flat:jog:plain",
+    "flat:jog:plain:t",
+    "flat:jog:plain:t:m",
+    "flat:junction:fork:centre",
+    "flat:junction:fork:dashed",
+    "flat:junction:y:centre:t:m",
+    "flat:junction:y:dashed:t:m",
     "tile:towel:stripes",
     "tile:towel:blocks",
     "tile:towel:diag",
@@ -847,6 +868,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "camera_rig" => Some(camera_rig()),
         "egg" => Some(egg()),
         "plate" => Some(plate()),
+        "plate:outline" => Some(plate_outline()),
         "sphere" => Some(lat_long_sphere(WALL_GREY)),
         "fried_egg" => Some(fried_egg()),
         "post" => Some(post()),
@@ -1159,6 +1181,34 @@ fn egg() -> OpenModelMesh {
 fn plate() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     cuboid(&mut mesh, [0.0; 3], [1.0; 3], WALL_GREY);
+    mesh
+}
+
+/// Thickness of a [`plate_outline`] edge bar, as a fraction of the unit box.
+const OUTLINE_BAR: f32 = 0.02;
+
+/// A collision window drawn as a white wire rectangle: the 12 edges of the unit box as thin bars.
+fn plate_outline() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let w = OUTLINE_BAR;
+    let far = 1.0 - w;
+    // Bars along x, then y, then z: one at each of the four corners of the other two axes.
+    for (min, max) in [
+        ([0.0, 0.0, 0.0], [1.0, w, w]),
+        ([0.0, far, 0.0], [1.0, 1.0, w]),
+        ([0.0, 0.0, far], [1.0, w, 1.0]),
+        ([0.0, far, far], [1.0, 1.0, 1.0]),
+        ([0.0, 0.0, 0.0], [w, 1.0, w]),
+        ([far, 0.0, 0.0], [1.0, 1.0, w]),
+        ([0.0, 0.0, far], [w, 1.0, 1.0]),
+        ([far, 0.0, far], [1.0, 1.0, 1.0]),
+        ([0.0, 0.0, 0.0], [w, w, 1.0]),
+        ([far, 0.0, 0.0], [1.0, w, 1.0]),
+        ([0.0, far, 0.0], [w, 1.0, 1.0]),
+        ([far, far, 0.0], [1.0, 1.0, 1.0]),
+    ] {
+        cuboid(&mut mesh, min, max, WALL_WHITE);
+    }
     mesh
 }
 
@@ -2233,6 +2283,36 @@ fn trough() -> OpenModelMesh {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_plate_outline_is_an_open_frame() {
+        let mesh = generator_mesh("plate:outline").expect("a known generator");
+        let corners = || mesh.triangles.iter().flat_map(|(c, _)| c.iter());
+        for axis in 0..3 {
+            let low = corners().map(|c| c[axis]).fold(f32::MAX, f32::min);
+            let high = corners().map(|c| c[axis]).fold(f32::MIN, f32::max);
+            assert!(low.abs() < 1e-5 && (high - 1.0).abs() < 1e-5, "axis {axis}");
+        }
+        for face in [
+            [0.5, 0.5, 0.0],
+            [0.5, 0.5, 1.0],
+            [0.5, 0.0, 0.5],
+            [0.5, 1.0, 0.5],
+            [0.0, 0.5, 0.5],
+            [1.0, 0.5, 0.5],
+        ] {
+            for (vertices, _) in &mesh.triangles {
+                let n = vertices.len() as f32;
+                let centroid: [f32; 3] =
+                    core::array::from_fn(|a| vertices.iter().map(|v| v[a]).sum::<f32>() / n);
+                let distance = (0..3)
+                    .map(|a| (centroid[a] - face[a]).powi(2))
+                    .sum::<f32>()
+                    .sqrt();
+                assert!(distance > 0.1, "a triangle covers the face centre {face:?}");
+            }
+        }
+    }
 
     #[test]
     fn the_sphere_and_plate_fill_the_unit_box() {

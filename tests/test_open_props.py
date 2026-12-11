@@ -205,7 +205,7 @@ def _generated_boxes(generator: str) -> dict[int, tuple[list[float], list[float]
 
 
 def test_a_plate_row_is_thin_on_one_axis() -> None:
-    plates = _generated_boxes("plate")
+    plates = _generated_boxes("plate:outline")
     assert plates
     for ident, (lo, hi) in plates.items():
         sizes = sorted(hi[a] - lo[a] for a in range(3))
