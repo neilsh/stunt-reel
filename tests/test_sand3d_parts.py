@@ -313,3 +313,18 @@ def test_every_tree_ball_reaches_its_box_on_each_axis(monkeypatch: pytest.Monkey
         for axis in range(3):
             span = [p[axis] for p in points]
             assert min(span) == pytest.approx(-max(span))
+
+
+def test_a_varied_tree_still_reaches_0_and_1_on_each_axis(monkeypatch: pytest.MonkeyPatch) -> None:
+    """The seed's nudges change the pieces, the same way each time, and `fill` restretches them."""
+    tree = _load(monkeypatch, "templates/tree.py")
+    trunk = ("solid", "trunk", [[0.4, 0.4, 0], [0.6, 0.4, 0], [0.5, 0.6, 0], [0.5, 0.5, 0.5]])
+    crown = ("ball", 0, 1, 0, 1, 0.3, 1, "#4c6a1e")
+    pieces = (trunk, crown, ("ball", 0.2, 0.6, 0.1, 0.5, 0.5, 0.9, "#4c6a1e"))
+    varied = tree.fill(tree.vary(pieces, 0x0361))
+    assert varied == tree.fill(tree.vary(pieces, 0x0361))
+    assert varied != tree.fill(list(pieces))
+    points = [p for piece in varied for p in tree.corners_of(piece)]
+    for axis in range(3):
+        assert min(p[axis] for p in points) == 0
+        assert max(p[axis] for p in points) == 1
