@@ -910,7 +910,7 @@ impl Canvas {
         }
     }
 
-    /// This canvas with `options` applied: `t` swaps `x` and `z`, then `m` mirrors `x`.
+    /// This canvas with `options` applied in turn: `t` swaps `x` and `z`, `m` mirrors `x`.
     fn turned(mut self, options: &[&str]) -> Option<Self> {
         for option in options {
             let map: fn([f32; 2]) -> [f32; 2] = match *option {
@@ -1246,7 +1246,7 @@ mod tests {
     }
 
     #[test]
-    fn a_mirrored_bend_is_the_bend_turned_over() {
+    fn a_mirrored_bend_keeps_its_size_and_area_but_moves() {
         let bend = mesh("flat:bend:edges").expect("bend");
         let mirrored = mesh("flat:bend:edges:m").expect("mirrored");
         assert_eq!(bend.triangles.len(), mirrored.triangles.len());
