@@ -5,9 +5,9 @@ The game draws its trees from spheres (a crown is a heap of them, a clump of bus
 four), square pyramids (a pine's tiers), tapering four-sided trunks, thin triangles (branches,
 fronds); so a row lists its pieces, each in fractions of the prop's box, and the template draws
 each as a convex hull. Balls take as much detail as the budget left by the other pieces pays
-for: a square ring between two poles, an icosahedron or a finer one. The seed (the id) nudges
-each ball's place, size and shade, a crown's corners and every other pine tier's turn, so a
-tree is the game's kind without being its copy. The model is exactly W x L x H mm, its floor
+for: a square ring between two poles, an icosahedron or a finer one. The seed (the id) shades
+every piece a little and nudges each ball's place and size, a crown's
+corners and every other pine tier's turn, so no tree is a copy of the game's. The model is exactly W x L x H mm, its floor
 its lowest piece.
 """
 
@@ -82,9 +82,10 @@ def tree(
 
 def vary(pieces: tuple[tuple[object, ...], ...], seed: int) -> list[tuple[object, ...]]:
     """`pieces` nudged by `seed`: each ball moved and grown or shrunk by up to `SHIFT` and
-    `GROW` of its size and shaded up to `SHADE` lighter or darker, each crown corner moved up
-    to `LUMP` of the crown's size, and every other pine tier (a five-corner solid off the
-    ground, counted from the bottom) turned an eighth, its square standing as a diamond."""
+    `GROW` of its size and, like a crown, shaded up to `SHADE` lighter or darker; every other
+    piece shaded up to `SHADE` lighter only (a darker trunk lands on a blue-grey); each crown corner moved up
+    to `LUMP` of the crown's size; and every other pine tier (a five-corner solid off the
+    ground, counted from the bottom) turned an eighth (see `turned`)."""
 
     def jig(k: int, salt: int) -> float:
         return (mix(seed, k * 8 + salt) % 2001) / 1000 - 1  # -1 to 1
@@ -93,6 +94,12 @@ def vary(pieces: tuple[tuple[object, ...], ...], seed: int) -> list[tuple[object
         (k for k, p in enumerate(pieces) if p[0] == "solid" and len(p[2]) == 5 and lowest(p) > 0),
         key=lambda k: lowest(pieces[k]),
     )
+    reach = (0.0, 0.0)
+    if tiers:
+        bottom = [[float(c) for c in p] for p in pieces[tiers[0]][2]]  # type: ignore[attr-defined]
+        reach = tuple(  # type: ignore[assignment]
+            (max(p[a] for p in bottom) - min(p[a] for p in bottom)) / 2 for a in (0, 1)
+        )
     out: list[tuple[object, ...]] = []
     for k, piece in enumerate(pieces):
         kind = piece[0]
@@ -112,21 +119,30 @@ def vary(pieces: tuple[tuple[object, ...], ...], seed: int) -> list[tuple[object
                 [mid[a] + (p[a] - mid[a]) * (1 + LUMP * jig(k * 64 + i, a)) for a in range(3)]
                 for i, p in enumerate(corners)
             ]
-            out.append(("crown", piece[1], moved))
+            out.append(("crown", shade(str(piece[1]), 1 + SHADE * jig(k, 7)), moved))
         elif k in tiers[1::2]:
-            corners = [[float(c) for c in p] for p in piece[2]]  # type: ignore[attr-defined]
-            base = [p for p in corners if p[2] < max(q[2] for q in corners)]
-            cx = sum(p[0] for p in base) / len(base)
-            cy = sum(p[1] for p in base) / len(base)
-            hx = max(abs(p[0] - cx) for p in base)
-            hy = max(abs(p[1] - cy) for p in base)
-            z = base[0][2]
-            diamond = [[cx + hx, cy, z], [cx, cy + hy, z], [cx - hx, cy, z], [cx, cy - hy, z]]
-            apex = [p for p in corners if p not in base]
-            out.append(("solid", piece[1], [*diamond, *apex]))
+            out.append(
+                ("solid", shade(str(piece[1]), 1 + SHADE * abs(jig(k, 7))), turned(piece, reach))
+            )
         else:
-            out.append(piece)
+            out.append((kind, shade(str(piece[1]), 1 + SHADE * abs(jig(k, 7))), piece[2]))
     return out
+
+
+def turned(piece: tuple[object, ...], reach: tuple[float, float]) -> list[list[float]]:
+    """A pine tier's corners turned an eighth about its apex: its square base stands as a
+    diamond, each corner as far out as the square's were, but no further than `reach` (the
+    bottom tier's half-widths across and along)."""
+    corners = [[float(c) for c in p] for p in piece[2]]  # type: ignore[attr-defined]
+    top = max(p[2] for p in corners)
+    base = [p for p in corners if p[2] < top]
+    cx = sum(p[0] for p in base) / len(base)
+    cy = sum(p[1] for p in base) / len(base)
+    hx = min(max(abs(p[0] - cx) for p in base) * 2**0.5, reach[0])
+    hy = min(max(abs(p[1] - cy) for p in base) * 2**0.5, reach[1])
+    z = base[0][2]
+    diamond = [[cx + hx, cy, z], [cx, cy + hy, z], [cx - hx, cy, z], [cx, cy - hy, z]]
+    return [*diamond, *[p for p in corners if p[2] == top]]
 
 
 def fill(pieces: list[tuple[object, ...]]) -> list[tuple[object, ...]]:
