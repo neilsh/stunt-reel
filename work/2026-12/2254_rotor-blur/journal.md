@@ -18,3 +18,13 @@
   - *The look*: clips and stills in `/mnt/project-files/2254-rotor-blur/` (`<film>-<50|30>fps-<real|third>-speed.mp4`, `<film>-<tick>-options.png`); they stay out of git.
     C at 20 to 40 steps a tick sweeps 28° to 56° a tick, so a four-blade rotor shows four fans with gaps, not a disc.
 - **Recommendation**: B, the issue's proposal, pending Neil's pick from the clips.
+
+## 2026-12-11: speed over 16 ticks, and a disc with a smear
+
+- **Question**: why did INTRO's propeller draw solid arms for a moment in every option at 30 fps (Neil), and what do B and C together look like?
+- **Method**: logged `SceneFrame::spin` per frame over INTRO `3081..=3331` at 30 and 50 fps; added `DBG_ROTORS=disc-smear` (B's disc under C's smear).
+- **Result**:
+  - INTRO's slices hold var 10 at 17107 for ticks 3167 to 3172, then it runs at 34 steps a tick (24 before), so a one-tick change reads 0 there and the blur fell back to arms; at 30 fps the frame at tick 3111.67 also read 8.
+    Averaged over the 16 ticks before, the step stays at 16 or more through the span, so no frame falls back to arms.
+    The true-angle blades and the slow ghost still hold still for those 5 ticks, as var 10 does.
+  - Clips with A, B, D and E (`disc-smear`) are in `/mnt/project-files/2254-rotor-blur/round2/`.

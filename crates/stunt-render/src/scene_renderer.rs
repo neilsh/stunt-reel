@@ -533,6 +533,8 @@ enum RotorStyle {
     Smear,
     /// The disc, with the ghost turning at an eighth of the true rate.
     SlowGhost,
+    /// The disc, with the blades smeared as [`Self::Smear`] draws them (B + C).
+    DiscSmear,
 }
 
 impl RotorStyle {
@@ -541,6 +543,7 @@ impl RotorStyle {
             Ok("disc") => Self::Disc,
             Ok("smear") => Self::Smear,
             Ok("slow") => Self::SlowGhost,
+            Ok("disc-smear") => Self::DiscSmear,
             _ => Self::Arms,
         }
     }
@@ -1768,7 +1771,10 @@ impl SceneRenderer {
                     blades(slow_turn, ROTOR_GHOST * spin, corners);
                     push_disc(corners, spinner, &matrix, ROTOR_DISC * spin);
                 }
-                RotorStyle::Smear => {
+                RotorStyle::Smear | RotorStyle::DiscSmear => {
+                    if self.rotor_style == RotorStyle::DiscSmear {
+                        push_disc(corners, spinner, &matrix, ROTOR_DISC * spin);
+                    }
                     // One copy each ROTOR_SMEAR_STEP of the sweep, at least ROTOR_SMEAR.
                     #[expect(
                         clippy::cast_possible_truncation,

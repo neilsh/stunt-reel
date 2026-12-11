@@ -19,7 +19,8 @@ pub const SPIN_STEPS: f32 = 256.0;
 pub struct SpinClock {
     /// Var 10 at the frame: its low byte is word [`SPIN_OPERAND`]'s high byte.
     pub var10: u16,
-    /// Var 10's change over the tick before the frame, in steps of 1/256 turn.
+    /// Var 10's change a tick, averaged over the 16 ticks before the frame, in steps of 1/256
+    /// turn.
     pub step: i16,
 }
 

@@ -520,6 +520,10 @@ pub struct FilmScene {
     impact_cache: OnceLock<Impacts>,
 }
 
+/// Ticks over which [`SpinClock::step`] averages var 10's change: a film's slices hold var 10
+/// still for a few ticks at times, which a one-tick change would read as a stopped rotor.
+const SPIN_WINDOW_TICKS: f32 = 16.0;
+
 /// What a scene's explosions read every frame: each slot's ages and each shape's extent.
 #[derive(Debug, Clone)]
 struct BlastCache {
@@ -1233,13 +1237,14 @@ impl FilmScene {
                 var10: record.bank.var10,
                 step: self
                     .timeline
-                    .sample((tick - 1.0).max(0.0))
+                    .sample((tick - SPIN_WINDOW_TICKS).max(0.0))
                     .map_or(0, |before| {
-                        record
+                        let change = record
                             .bank
                             .var10
                             .wrapping_sub(before.bank.var10)
-                            .cast_signed()
+                            .cast_signed();
+                        change / 16
                     }),
             },
         }
