@@ -20,7 +20,7 @@ use stunt_core::credits::CreditLines;
 use stunt_scene::handoff::decode_open_models;
 use stunt_scene::island_features::OpenModels;
 
-use crate::film::{Drawn, FilmBytes, GameFiles, Kit, PlayerLook, credits_rgba};
+use crate::film::{Drawn, FilmBytes, GameFiles, Kit, PlayerLook, Quality, credits_rgba};
 
 fn js_error(error: impl std::fmt::Display) -> JsValue {
     JsValue::from_str(&error.to_string())
@@ -62,6 +62,7 @@ pub struct Player {
     credits: Option<CreditLines>,
     credits_changed: bool,
     look: PlayerLook,
+    quality: Quality,
     camera: PlayerCamera,
     /// The camera restarts from the film's view at the next frame (a film or look just loaded).
     reseed_camera: bool,
@@ -128,6 +129,7 @@ impl Player {
             credits: None,
             credits_changed: false,
             look: PlayerLook::Classic,
+            quality: Quality::default(),
             camera: PlayerCamera::default(),
             reseed_camera: false,
             camera_choice: CameraChoice::Film,
@@ -258,6 +260,25 @@ impl Player {
             return Ok(());
         };
         let result = self.load(film, look);
+        self.clock.seek(tick);
+        result
+    }
+
+    /// Sets the modern look's quality preset (`low`, `standard` or `high`) and redraws the loaded
+    /// film at the same tick, as `set_look` does.
+    pub fn set_quality(&mut self, name: &str) -> Result<(), JsValue> {
+        let quality =
+            Quality::parse(name).ok_or_else(|| js_error(format!("unknown quality {name}")))?;
+        let previous = std::mem::replace(&mut self.quality, quality);
+        let tick = self.clock.tick();
+        let Some(film) = self.film.take() else {
+            return Ok(());
+        };
+        let look = self.look;
+        let result = self.load(film, look);
+        if result.is_err() {
+            self.quality = previous;
+        }
         self.clock.seek(tick);
         result
     }
@@ -638,7 +659,7 @@ impl Player {
             &self.adapter,
             self.device.clone(),
             self.queue.clone(),
-            look.options(),
+            look.options(self.quality),
         )
         .map_err(js_error)?;
         // Configuring a surface sizes its canvas (1x1 at open), so pass the page's size on.

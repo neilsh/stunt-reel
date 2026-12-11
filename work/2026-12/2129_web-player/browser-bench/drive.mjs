@@ -100,6 +100,22 @@ if (/loaded in/.test(result.firstLoad)) {
       result.looks[`${film} ${look}`] = { status: switched, first2s, next6s };
     }
   }
+  // The quality presets (#2137): the modern look of CTRY and INTRO at each preset, timed and
+  // shot, from the same film start. Standard is the default, so it runs first.
+  result.quality = {};
+  for (const quality of ["standard", "low", "high"]) {
+    await choose("quality", quality);
+    for (const film of ["CTRY", "INTRO"]) {
+      await choose("look", "modern");
+      await choose("film", `kit:${film}`);
+      const loaded = await waitStatus(new RegExp(`${film}.*loaded in`));
+      const first2s = await frames(2000);
+      const next6s = await frames(6000);
+      await snap(`quality-${film}-modern-${quality}`);
+      result.quality[`${film} modern ${quality}`] = { status: loaded, first2s, next6s };
+    }
+  }
+  await choose("quality", "standard");
   await choose("film", "kit:CTRY");
   await choose("look", "classic");
   result.growth = [];
