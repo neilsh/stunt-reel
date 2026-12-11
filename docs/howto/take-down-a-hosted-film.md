@@ -10,6 +10,6 @@ A film's author or the archive's curator may ask for one to come down; so may a 
    The Pages deploy stages every hosted film but the held ones, so the next deploy drops the file; Pages' cache can serve it for ten more minutes.
    The catalogue need not be regenerated, and no git history is rewritten, since the repository never holds the bytes.
 4. Check the deploy's `check-films` job passed, then fetch `https://neilsh.github.io/stunt-reel/films/v1/<id>.flm.gz`: it answers 404 once the cache expires.
-   The player's film library deletes a visitor's cached copy the next time it starts on a catalogue built after that deploy, which it does on every visit.
+   The player's film library deletes a visitor's cached copy the next time it starts on a catalogue built after that deploy: on every visit once the player draws films on open models, and until then only with `?films` or a `?film=` link.
 
 `mise run film-hosting -- list` prints how many films are hosted and held.

@@ -608,12 +608,14 @@ function playFromLibrary(film: Film, script: Uint8Array | null, _cached: boolean
 }
 
 /**
- * Opens the film library; a `?film=<id>` in the address plays that film. A catalogue that does
- * not load leaves the page as it was, with the kit films.
+ * Opens the film library when the address asks with `?films` or names a film with `?film=<id>`,
+ * which then plays. It stays behind the address until the owner settles the long films' memory
+ * (#2136: up to 1.5 GiB of wasm heap). A catalogue that does not load leaves the page as it was.
  */
 async function startLibrary() {
   const params = new URLSearchParams(location.search);
   const wanted = params.get("film");
+  if (!params.has("films") && !wanted) return;
   let library: Library;
   try {
     const response = await fetch(document.body.dataset.catalogueUrl!);
