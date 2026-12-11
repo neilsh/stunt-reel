@@ -64,7 +64,7 @@ generator = "flat:coast"
 
 [[prop]]
 id = 0x0324
-generator = "flat:cut:water:33x100:0:100x33:0"
+generator = "flat:tile:none:water@16-80+144-144"
 
 [[prop]]
 id = 0x057E

@@ -249,7 +249,7 @@ generator = "flat:cut:khaki:0:0:0:50x100"
 
 [[prop]]
 id = 0x07B2
-generator = "flat:cut:khaki:0:0:0:62x88"
+generator = "flat:tile:none:khaki@186-306"
 
 [[prop]]
 id = 0x07B3

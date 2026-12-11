@@ -747,7 +747,7 @@ generator = "flat:fill:water"
 
 [[prop]]
 id = 0x0535
-generator = "flat:cut:navy:100:0:33x50:0"
+generator = "flat:tile:none:navy@48-72+112-144"
 
 [[prop]]
 id = 0x0536
