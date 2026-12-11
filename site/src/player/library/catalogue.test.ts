@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import {
-  ALL, CACHED, DEMO, RECENT, START, SCHEMA, alsoIn, buildCatalogue, collectionNames, filmsInView,
+  ALL, CACHED, DEMO, RECENT, START, SCHEMA, YOURS, alsoIn, buildCatalogue, collectionNames, filmsInView,
   formatBytes, formatLength, heldIds, parseCsv, readCatalogue, unplayable,
 } from "./catalogue";
 
@@ -40,8 +40,9 @@ describe("buildCatalogue", () => {
   const catalogue = buildCatalogue(CSV, HELD, LOADS, START_CSV);
   const byId = new Map(catalogue.films.map((f) => [f.id, f]));
 
-  test("lists kit, hosted, custom-shape and failing films, never Disney's, empty or held ones", () => {
-    expect(catalogue.films.map((f) => f.name)).toEqual(["ALPHA.FLM", "BROKEN.FLM", "CTRY.FLM", "E.FLM", "ZED.FLM"]);
+  test("lists kit, hosted, custom-shape, failing and Disney's films, never empty or held ones", () => {
+    expect(catalogue.films.map((f) => f.name)).toEqual(["ALPHA.FLM", "BROKEN.FLM", "CTRY.FLM", "DINTRO.FLM", "E.FLM", "ZED.FLM"]);
+    expect(byId.get("dddddddddddddddd")!.status).toBe("yours");
     expect(byId.get("cccccccccccccccc")!.status).toBe("kit");
     expect(byId.get("cccccccccccccccc")!.collections).toEqual([DEMO]);
     expect(byId.get("eeeeeeeeeeeeeeee")!.status).toBe("archive");
@@ -64,7 +65,7 @@ describe("buildCatalogue", () => {
   });
 
   test("names the curated collections first, then the folders", () => {
-    expect(collectionNames(catalogue)).toEqual([START, RECENT, CACHED, ALL, DEMO, "FLMOnly", "MultiFLM", "NewPLAY", "OldPLAY"]);
+    expect(collectionNames(catalogue)).toEqual([START, RECENT, CACHED, ALL, YOURS, DEMO, "FLMOnly", "MultiFLM", "NewPLAY", "OldPLAY"]);
   });
 
   test("filters by collection and every query word, and sorts", () => {
@@ -79,12 +80,27 @@ describe("buildCatalogue", () => {
     expect(names(CACHED)).toEqual(["ALPHA.FLM"]);
     expect(names(RECENT, "", "name", ["eeeeeeeeeeeeeeee", "gone", "aaaaaaaaaaaaaaaa"])).toEqual(["E.FLM", "ZED.FLM"]);
     expect(names(START)).toEqual(["ZED.FLM"]);
+    expect(names(YOURS)).toEqual([]);
+  });
+
+  test("lists Disney's films only once the visitor's own files hold them", () => {
+    const view = (collection: string, own: string[]) =>
+      filmsInView(catalogue, { collection, query: "", sort: "name" }, [], new Set(), new Set(own)).map((f) => f.name);
+    expect(view(ALL, [])).not.toContain("DINTRO.FLM");
+    expect(view("NewPLAY", [])).toEqual(["ALPHA.FLM"]);
+    expect(view("NewPLAY", ["dddddddddddddddd"])).toEqual(["ALPHA.FLM", "DINTRO.FLM"]);
+    expect(view(ALL, ["dddddddddddddddd"])).toContain("DINTRO.FLM");
+    expect(view(YOURS, ["dddddddddddddddd", "eeeeeeeeeeeeeeee"])).toEqual(["DINTRO.FLM", "E.FLM"]);
   });
 
   test("labels", () => {
     expect(alsoIn(byId.get("bbbbbbbbbbbbbbbb")!)).toBe("also in OldPLAY");
     expect(unplayable(byId.get("eeeeeeeeeeeeeeee")!)).toBe("Needs its archive, coming later");
     expect(unplayable(byId.get("aaaaaaaaaaaaaaaa")!)).toBeNull();
+    expect(unplayable(byId.get("dddddddddddddddd")!)).toBe("Needs your own copy");
+    // The visitor's own copy plays, with its .ALL or on their game's shapes.
+    expect(unplayable(byId.get("dddddddddddddddd")!, new Set(["dddddddddddddddd"]))).toBeNull();
+    expect(unplayable(byId.get("eeeeeeeeeeeeeeee")!, new Set(["eeeeeeeeeeeeeeee"]))).toBeNull();
   });
 });
 
