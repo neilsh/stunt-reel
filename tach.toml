@@ -204,3 +204,10 @@ depends_on = []
 path = "stunt_reel.open_coverage"
 layer = "tooling"
 depends_on = ["stunt_reel.open_props"]
+
+# Tooling: sand3d_pack, the sand3d shape pack's rules (ADR 0069): the triangle budget and its
+# shapes.csv inputs; stdlib only.
+[[modules]]
+path = "stunt_reel.sand3d_pack"
+layer = "tooling"
+depends_on = []
