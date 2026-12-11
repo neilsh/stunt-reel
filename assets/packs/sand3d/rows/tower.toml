@@ -1,0 +1,333 @@
+# The tower family's rows: templates/tower.py draws each id (docs/howto/write-a-sand3d-family-template.md).
+# Each row lists its lot's pieces, read from the game shape's sheet. `mise run sand3d-rows -- --family tower` scaffolds
+# the 41 building:tower ids; the six Kenney ids 0x060E 0x060F 0x0623 0x0626 0x0629 0x0638 need `--ids`.
+
+# tower with a low cross wing between separate north and south slabs
+[[row]]
+id = 0x060E
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1550, pieces = [["block", 0, 1, 0, 0.38, 0, 0.12, "#a49c9c"], ["block", 0, 1, 0.75, 1, 0, 0.12, "#b4acac"], ["tower", 0.38, 0.62, 0.38, 0.75, 0, 1, "#a09898"], ["block", 0.25, 0.75, 0.5, 0.62, 0, 0.5, "#c0b8b8"]] }
+
+# tower on a stepped plaza, light west strip and brown-grey east slab
+[[row]]
+id = 0x060F
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1551, pieces = [["block", 0, 0.25, 0, 1, 0, 0.06, "#e0dcdc"], ["block", 0.25, 1, 0, 0.38, 0, 0.12, "#9c8078"], ["block", 0.25, 1, 0.38, 1, 0, 0.12, "#908484"], ["tower", 0.25, 0.62, 0.38, 0.75, 0.12, 1, "#b4acac"]] }
+
+# windowed tower on a three-tone low plaza
+[[row]]
+id = 0x0610
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1552, pieces = [["block", 0, 0.25, 0, 1, 0, 0.06, "#e0dcdc"], ["block", 0.25, 1, 0, 0.38, 0, 0.06, "#9c8078"], ["block", 0.25, 1, 0.38, 1, 0, 0.06, "#908484"], ["tower", 0.25, 0.62, 0.38, 0.75, 0.06, 1, "#b0a8a8"]] }
+
+# bow-tie plan blue-grey tower on a dark north slab, light west pad and south slab, open band between
+[[row]]
+id = 0x0612
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1554, pieces = [["block", 0, 1, 0, 0.5, 0, 0.06, "#706060"], ["block", 0, 0.25, 0.5, 1, 0, 0.12, "#c0b8b8"], ["block", 0.25, 1, 0.75, 1, 0, 0.06, "#989090"], ["plan", 0.25, 0.875, 0.25, 0.625, 0, 1, "#8888a4", [[0.2, 0], [0.8, 0], [0.8, 0.333], [1, 0.667], [0.8, 1], [0.6, 0.667], [0.4, 0.667], [0.2, 1], [0, 0.667], [0.2, 0.333]]]] }
+
+# trapezoid blue-grey tower on a dark north slab, light west pad and south slab, open band between
+[[row]]
+id = 0x0613
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1555, pieces = [["block", 0, 1, 0, 0.5, 0, 0.06, "#706060"], ["block", 0, 0.25, 0.5, 1, 0, 0.06, "#c0b8b8"], ["block", 0.25, 1, 0.75, 1, 0, 0.06, "#989090"], ["plan", 0.25, 0.875, 0.25, 0.5, 0.06, 1, "#8888a4", [[0.2, 0], [0.8, 0], [1, 1], [0, 1]]]] }
+
+# dark hexagonal tower with a lower east wing; dark south-west slab and chamfered east slab, north-west open
+[[row]]
+id = 0x0615
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1557, pieces = [["block", 0, 0.62, 0.5, 1, 0, 0.12, "#605050"], ["plan", 0.562, 1, 0, 1, 0, 0.06, "#908484", [[0, 0.312], [0.144, 0], [1, 0], [1, 1], [0.144, 1], [0, 0.687]]], ["plan", 0.25, 0.562, 0.312, 0.688, 0, 1, "#706464", [[0, 0.167], [0.6, 0], [1, 0], [1, 1], [0.6, 1], [0, 0.833]]], ["plan", 0.562, 0.75, 0.312, 0.688, 0.06, 0.5, "#706464", [[0, 0], [1, 0.167], [1, 0.833], [0, 1]]]] }
+
+# slim dark tower with a lower east wing; east slab and dark south-west slab, north-west open
+[[row]]
+id = 0x0616
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1558, pieces = [["block", 0.5, 1, 0, 1, 0, 0.06, "#908484"], ["block", 0, 0.5, 0.5, 1, 0, 0.06, "#605050"], ["tower", 0.25, 0.5, 0.38, 0.62, 0, 1, "#706464", "#8888a4"], ["tower", 0.5, 0.75, 0.37, 0.63, 0.06, 0.5, "#706464", "#8888a4"]] }
+
+# narrow dark slab monument with its west top corner cut away
+[[row]]
+id = 0x0618
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1560, pieces = [["side_y", 0, 1, 0, 1, 0, 1, "#605858", [[0, 0], [1, 0], [1, 0.875], [0.25, 1], [0, 1]]]] }
+
+# narrow dark slab monument with a sloped top
+[[row]]
+id = 0x0619
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1561, pieces = [["side_y", 0, 1, 0, 1, 0, 1, "#605858", [[0, 0], [1, 0], [1, 0.875], [0, 1]]]] }
+
+# narrow dark slab monument, high east side with a sloped top to the west
+[[row]]
+id = 0x061B
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1563, pieces = [["side_y", 0, 1, 0, 1, 0, 1, "#584848", [[0, 0], [1, 0], [1, 1], [0.75, 1], [0, 0.875]]]] }
+
+# narrow dark slab monument with a plain slanted top
+[[row]]
+id = 0x061C
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1564, pieces = [["side_y", 0, 1, 0, 1, 0, 1, "#584848", [[0, 0], [1, 0], [1, 1], [0, 0.875]]]] }
+
+# stepped Empire State style spire on a square plaza
+[[row]]
+id = 0x061E
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1566, pieces = [["block", 0, 1, 0, 1, 0, 0.06, "#908484"], ["tower", 0.28, 0.72, 0.28, 0.72, 0.06, 0.38, "#c0b8b8"], ["tower", 0.31, 0.69, 0.31, 0.69, 0.38, 0.62, "#c4c0c0"], ["block", 0.34, 0.66, 0.34, 0.66, 0.62, 0.75, "#c0b8b8"], ["pyramid", 0.38, 0.62, 0.38, 0.62, 0.75, 0.88, "#c4c0c0"], ["cone", 0.47, 0.53, 0.47, 0.53, 0.88, 1, "#d0cccc"]] }
+
+# stepped spire tower on a square plaza, topped by a pyramid cap
+[[row]]
+id = 0x061F
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1567, pieces = [["block", 0, 1, 0, 1, 0, 0.068, "#908484"], ["tower", 0.34, 0.66, 0.34, 0.66, 0.068, 0.705, "#c4c0c0"], ["block", 0.34, 0.66, 0.34, 0.66, 0.705, 0.852, "#c0b8b8"], ["pyramid", 0.38, 0.62, 0.38, 0.62, 0.852, 1, "#c4c0c0"]] }
+
+# windowed tower on a low light plaza
+[[row]]
+id = 0x0621
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1569, pieces = [["block", 0, 1, 0, 0.38, 0, 0.12, "#a49c9c"], ["block", 0, 1, 0.75, 1, 0, 0.12, "#b4acac"], ["tower", 0.38, 0.62, 0.38, 0.75, 0.12, 1, "#a09898"]] }
+
+# light plaza, side strip and a windowed tower at the back
+[[row]]
+id = 0x0623
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1571, pieces = [["block", 0, 0.625, 0, 0.5, 0, 0.12, "#e0dcdc"], ["block", 0.625, 1, 0, 0.75, 0, 0.06, "#989090"], ["block", 0, 1, 0.75, 1, 0, 0.01, "#6c6060"], ["tower", 0.25, 0.625, 0.5, 0.75, 0, 1, "#b8b0b0"]] }
+
+# light plaza and east pad with a windowed tower at the south
+[[row]]
+id = 0x0624
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1572, pieces = [["block", 0, 0.62, 0, 0.67, 0, 0.12, "#e0dcdc"], ["block", 0.62, 1, 0, 1, 0, 0.12, "#989090"], ["tower", 0.25, 0.62, 0.67, 1, 0, 1, "#b8b4b4"]] }
+
+# stepped grey tower on a two-tone plaza
+[[row]]
+id = 0x0626
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1574, pieces = [["block", 0, 0.5, 0, 1, 0, 0.12, "#a09898"], ["block", 0.5, 1, 0, 1, 0, 0.13, "#807474"], ["tower", 0.19, 0.62, 0.38, 0.62, 0.12, 0.5, "#a49c9c"], ["tower", 0.25, 0.56, 0.38, 0.62, 0.5, 0.75, "#a8a0a0"], ["block", 0.31, 0.5, 0.38, 0.62, 0.75, 1, "#b0a8a8"]] }
+
+# slim tower on a two-tone plaza
+[[row]]
+id = 0x0627
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1575, pieces = [["block", 0, 0.5, 0, 1, 0, 0.12, "#a09898"], ["block", 0.5, 1, 0, 1, 0, 0.13, "#807474"], ["tower", 0.25, 0.56, 0.38, 0.62, 0.12, 1, "#b0a8a8"]] }
+
+# tower behind a low west wing on pale plaza
+[[row]]
+id = 0x0629
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1577, pieces = [["block", 0, 0.75, 0, 0.5, 0, 0.25, "#a49c9c"], ["block", 0.75, 1, 0, 0.75, 0, 0.12, "#9c8078"], ["block", 0.5, 1, 0.75, 1, 0, 0.12, "#d8d8d8"], ["tower", 0.25, 0.75, 0.5, 0.75, 0.12, 1, "#b8b4b4"]] }
+
+# tower on an L of paving with brown and pale pads, south-west corner open
+[[row]]
+id = 0x062A
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1578, pieces = [["block", 0, 0.75, 0, 0.5, 0, 0.12, "#a49c9c"], ["block", 0.75, 1, 0, 0.75, 0, 0.12, "#9c8078"], ["block", 0.5, 1, 0.75, 1, 0, 0.12, "#d8d8d8"], ["tower", 0.25, 0.75, 0.5, 0.75, 0, 1, "#b8b4b4"]] }
+
+# notched tall tower with a low east wing on a west-half plaza
+[[row]]
+id = 0x062C
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1580, pieces = [["block", 0, 0.5, 0, 1, 0, 0.06, "#989090"], ["block", 0.75, 1, 0, 0.5, 0, 0.25, "#b0a8a8"], ["tower", 0.5, 0.75, 0, 0.75, 0, 1, "#a09898"], ["tower", 0.25, 0.5, 0.25, 0.5, 0.06, 1, "#a49c9c"]] }
+
+# tower on a two-tone plaza whose east half has its south-east corner chamfered off
+[[row]]
+id = 0x062D
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1581, pieces = [["block", 0, 0.5, 0, 1, 0, 0.12, "#989090"], ["plan", 0.5, 1, 0, 1, 0, 0.12, "#b0a8a8", [[0, 0], [1, 0], [1, 0.5], [0, 1]]], ["tower", 0.38, 0.75, 0.12, 0.62, 0.12, 1, "#a49c9c"]] }
+
+# pentagonal white-topped tower with a chamfered low wing and an east slab, south-west open
+[[row]]
+id = 0x062F
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1583, pieces = [["plan", 0.5, 1, 0, 1, 0, 0.12, "#a09898", [[0, 0], [1, 0], [1, 1], [0.25, 1], [0.25, 0.25], [0, 0.25]]], ["plan", 0, 0.5, 0, 0.5, 0, 0.25, "#d4d0d0", [[0, 0], [1, 0], [1, 0.5], [0.5, 1], [0, 1]]], ["plan", 0.25, 0.625, 0.25, 0.75, 0, 1, "#c8c4c4", [[0.667, 0], [1, 0], [1, 1], [0, 1], [0, 0.5]]]] }
+
+# white-topped tower on an east slab with a chamfered light north-west pad, south-west open
+[[row]]
+id = 0x0630
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1584, pieces = [["block", 0.5, 1, 0, 1, 0, 0.12, "#a09898"], ["plan", 0, 0.5, 0, 0.5, 0, 0.12, "#d4d0d0", [[0, 0], [1, 0], [1, 0.75], [0.5, 1], [0, 1]]], ["tower", 0.25, 0.62, 0.38, 0.75, 0, 1, "#c4c0c0"]] }
+
+# tall tower with pyramid cap over a lower tower on a plaza
+[[row]]
+id = 0x0632
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1586, pieces = [["block", 0, 1, 0.57, 1, 0, 0.12, "#b0a8a8"], ["block", 0.57, 1, 0, 0.57, 0, 0.06, "#605050"], ["tower", 0, 0.57, 0, 0.57, 0.06, 0.5, "#a8a0a0"], ["tower", 0.07, 0.5, 0.07, 0.5, 0.5, 0.88, "#b0a8a8"], ["pyramid", 0.07, 0.5, 0.07, 0.5, 0.88, 1, "#888080"]] }
+
+# tower with pyramid cap on a two-tone plaza
+[[row]]
+id = 0x0633
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1587, pieces = [["block", 0, 1, 0, 0.5, 0, 0.12, "#605050"], ["block", 0, 1, 0.5, 1, 0, 0.12, "#b0a8a8"], ["tower", 0.12, 0.5, 0.12, 0.5, 0.12, 0.88, "#a8a0a0"], ["pyramid", 0.12, 0.5, 0.12, 0.5, 0.88, 1, "#888080"]] }
+
+# gateway of two towers joined by a wall block, with a low east wing
+[[row]]
+id = 0x0635
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1589, pieces = [["block", 0, 1, 0, 0.63, 0, 0.06, "#b0a8a8"], ["block", 0, 1, 0.63, 1, 0, 0.06, "#e4e4e4"], ["block", 0.5, 1, 0, 0.25, 0.06, 0.25, "#d4d0d0"], ["tower", 0.5, 0.75, 0.25, 0.5, 0.06, 1, "#908484"], ["tower", 0.25, 0.5, 0.25, 0.5, 0.06, 0.88, "#908484"], ["tower", 0.25, 0.75, 0.5, 0.63, 0.06, 0.75, "#a09898"]] }
+
+# stepped slab tower with the east half taller, on a plaza
+[[row]]
+id = 0x0636
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1590, pieces = [["block", 0, 1, 0, 0.5, 0, 0.06, "#b0a8a8"], ["block", 0, 1, 0.5, 1, 0, 0.06, "#d8d8d8"], ["tower", 0.5, 0.75, 0.25, 0.5, 0.06, 1, "#908484"], ["tower", 0.25, 0.5, 0.25, 0.5, 0.06, 0.88, "#908484"]] }
+
+# tower between a back wall slab and a green-edged front plaza
+[[row]]
+id = 0x0638
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1592, pieces = [["block", 0, 1, 0, 0.25, 0, 0.25, "#a8a0a0"], ["block", 0, 1, 0.25, 1, 0, 0.12, "#d0cccc"], ["tower", 0.38, 0.75, 0.25, 0.62, 0.12, 1, "#a8a0a0"]] }
+
+# tower on a plaza with grey back and pale front
+[[row]]
+id = 0x0639
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1593, pieces = [["block", 0, 1, 0, 0.62, 0, 0.12, "#a8a0a0"], ["block", 0, 1, 0.62, 1, 0, 0.12, "#d0cccc"], ["tower", 0.38, 0.75, 0.25, 0.62, 0.12, 1, "#a8a0a0"]] }
+
+# small rose gabled hut on a sloped green skirt (frustum), an aerial (drawn by the game as lines) to the top of its box
+[[row]]
+id = 0x06B8
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1720, pieces = [["block", 0.25, 0.75, 0.25, 0.75, 0, 0.12, "#98a898"], ["shed_+x", 0, 0.25, 0, 1, 0, 0.12, "#98a898"], ["shed_-x", 0.75, 1, 0, 1, 0, 0.12, "#98a898"], ["shed_+y", 0.25, 0.75, 0, 0.25, 0, 0.12, "#849484"], ["shed_-y", 0.25, 0.75, 0.75, 1, 0, 0.12, "#acbcac"], ["gable_y", 0.25, 0.75, 0.25, 0.75, 0.12, 0.5, "#b8a098"], ["block", 0.48, 0.52, 0.48, 0.52, 0.5, 1, "#a89084"]] }
+
+# round pylon beside a low block with an olive cap, on a thin ground slab
+[[row]]
+id = 0x06CB
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1739, pieces = [["block", 0, 1, 0, 1, 0, 0.03, "#a09898"], ["round", 0.12, 0.38, 0.25, 0.75, 0, 1, "#b8b4b4"], ["block", 0.56, 0.94, 0.12, 0.88, 0, 0.5, "#b8b4b4"], ["block", 0.81, 0.88, 0.38, 0.62, 0.5, 0.75, "#948c58"]] }
+
+
+# diamond-plan grey tower beside a low slab carrying an olive oval
+[[row]]
+id = 0x06CC
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1740, pieces = [["plan", 0, 0.31, 0.17, 0.83, 0, 1, "#a09898", [[0, 0.5], [0.5, 0], [1, 0.5], [0.5, 1]]], ["block", 0.54, 1, 0, 1, 0, 0.5, "#b8b4b4"], ["plan", 0.79, 0.91, 0.38, 0.62, 0.52, 0.73, "#807c4c", [[0, 0.2], [0.47, 0], [1, 0.2], [1, 0.8], [0.47, 1], [0, 0.8]]]] }
+
+# slim slab tower, its broad faces dark blue glass shading lighter upward, a dark roof and small cap
+[[row]]
+id = 0x072B
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1835, pieces = [["block", 0, 1, 0.02, 0.98, 0, 0.96, "#b4acac"], ["block", 0.02, 0.98, 0, 1, 0, 0.24, "#4c4860"], ["block", 0.02, 0.98, 0, 1, 0.24, 0.48, "#545470"], ["block", 0.02, 0.98, 0, 1, 0.48, 0.71, "#646484"], ["block", 0.02, 0.98, 0, 1, 0.71, 0.95, "#787894"], ["block", 0, 1, 0.02, 0.98, 0.96, 0.97, "#302828"], ["block", 0.25, 0.5, 0.25, 0.75, 0.97, 1, "#989090"]] }
+
+# slim dark-glass slab tower with a low dark slab beside it and a roof cap
+[[row]]
+id = 0x072C
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 1836, pieces = [["block", 0, 0.18, 0, 1, 0, 0.06, "#646484"], ["block", 0.27, 1, 0.02, 0.98, 0, 0.96, "#b4acac"], ["block", 0.28, 0.99, 0, 1, 0, 0.24, "#4c4860"], ["block", 0.28, 0.99, 0, 1, 0.24, 0.48, "#545470"], ["block", 0.28, 0.99, 0, 1, 0.48, 0.73, "#646484"], ["block", 0.28, 0.99, 0, 1, 0.73, 0.95, "#787894"], ["block", 0.27, 1, 0.02, 0.98, 0.96, 0.97, "#302828"], ["block", 0.45, 0.64, 0.25, 0.75, 0.97, 1, "#c4c0c0"]] }
+
+# dark grey square arch (gateway) with a central opening
+[[row]]
+id = 0x07E3
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 2019, pieces = [["side_y", 0, 1, 0, 1, 0, 1, "#6c6060", [[0, 0], [0.35, 0], [0.35, 0.86], [0.65, 0.86], [0.65, 0], [1, 0], [1, 1], [0, 1]]]] }
+
+# dark gravestone: two steps, plinth and a cross on top
+[[row]]
+id = 0x3F45
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 16197, pieces = [["block", 0, 1, 0, 1, 0, 0.15, "#645858"], ["block", 0.12, 0.88, 0.12, 0.88, 0.15, 0.22, "#6c6060"], ["block", 0.25, 0.75, 0.31, 0.69, 0.22, 0.52, "#746868"], ["block", 0.31, 0.69, 0.31, 0.69, 0.52, 0.67, "#6c6060"], ["side_y", 0.31, 0.69, 0.375, 0.625, 0.67, 1, "#403838", [[0.25, 0], [0.75, 0], [0.75, 0.387], [1, 0.387], [1, 0.61], [0.75, 0.61], [0.75, 0.943], [0.5, 1], [0.25, 0.943], [0.25, 0.61], [0, 0.61], [0, 0.387], [0.25, 0.387]]]] }
+
+# lighter gravestone: two steps, plinth and a cross on top
+[[row]]
+id = 0x3F46
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 16198, pieces = [["block", 0, 1, 0, 1, 0, 0.15, "#847878"], ["block", 0.12, 0.88, 0.12, 0.88, 0.15, 0.22, "#847878"], ["block", 0.25, 0.75, 0.31, 0.69, 0.22, 0.52, "#847878"], ["block", 0.31, 0.69, 0.31, 0.69, 0.52, 0.67, "#706060"], ["side_y", 0.31, 0.69, 0.375, 0.625, 0.67, 1, "#786c6c", [[0.25, 0], [0.75, 0], [0.75, 0.387], [1, 0.387], [1, 0.61], [0.75, 0.61], [0.75, 0.943], [0.5, 1], [0.25, 0.943], [0.25, 0.61], [0, 0.61], [0, 0.387], [0.25, 0.387]]]] }
+
+# dark headstone tablet with chamfered top on two low steps
+[[row]]
+id = 0x3F47
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 16199, pieces = [["block", 0, 1, 0, 1, 0, 0.14, "#6c6060"], ["block", 0.06, 0.94, 0.12, 0.88, 0.14, 0.29, "#6c6060"], ["side_y", 0.125, 0.875, 0.25, 0.75, 0.29, 1, "#403838", [[0, 0], [1, 0], [1, 0.8], [0.583, 1], [0.417, 1], [0, 0.8]]]] }
+
+# grey low headstone tablet with chamfered top on two low steps
+[[row]]
+id = 0x3F48
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 16200, pieces = [["block", 0, 1, 0, 1, 0, 0.25, "#948c8c"], ["block", 0.06, 0.94, 0.12, 0.88, 0.25, 0.38, "#948c8c"], ["side_y", 0.125, 0.875, 0.25, 0.75, 0.38, 1, "#746868", [[0, 0], [1, 0], [1, 0.8], [0.583, 1], [0.417, 1], [0, 0.8]]]] }
+
+# grey headstone tablet with chamfered top on two low steps
+[[row]]
+id = 0x3F49
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 16201, pieces = [["block", 0, 1, 0, 1, 0, 0.14, "#948c8c"], ["block", 0.06, 0.94, 0.12, 0.88, 0.14, 0.29, "#948c8c"], ["side_y", 0.125, 0.875, 0.25, 0.75, 0.29, 1, "#746868", [[0, 0], [1, 0], [1, 0.8], [0.583, 1], [0.417, 1], [0, 0.8]]]] }
+
+# barrier gate: grey post with a tapering white arm striped red three times
+[[row]]
+id = 0x400D
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 16397, pieces = [["block", 0, 0.13, 0, 1, 0, 1, "#a8a0a0"], ["side_y", 0.13, 1, 0.45, 0.55, 0.75, 1, "#e0dcdc", [[0, 0], [1, 1], [0, 1]]], ["side_y", 0.269, 0.35, 0.43, 0.57, 0.789, 1, "#781830", [[0, 0], [1, 0.112], [1, 1], [0, 1]]], ["side_y", 0.458, 0.567, 0.43, 0.57, 0.844, 1, "#781830", [[0, 0], [1, 0.201], [1, 1], [0, 1]]], ["side_y", 0.675, 0.783, 0.43, 0.57, 0.906, 1, "#781830", [[0, 0], [1, 0.334], [1, 1], [0, 1]]]] }
+
+# red and white striped circus tent with a two-tone front awning
+[[row]]
+id = 0x4011
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 16401, pieces = [["side_y", 0, 0.313, 0.36, 1, 0, 0.84, "#c4284c", [[0, 0], [0.799, 0], [1, 1], [0.403, 1]]], ["side_y", 0.25, 0.5, 0.36, 1, 0, 0.84, "#d8d8d8", [[0, 0], [1, 0], [1, 1], [0.252, 1]]], ["side_y", 0.5, 0.75, 0.36, 1, 0, 0.84, "#c4284c", [[0, 0], [1, 0], [0.748, 1], [0, 1]]], ["side_y", 0.687, 1, 0.36, 1, 0, 0.84, "#d8d8d8", [[0.201, 0], [1, 0], [0.597, 1], [0, 1]]], ["pyramid", 0.13, 0.87, 0.44, 0.92, 0.84, 1, "#b42444"], ["block", 0.29, 0.5, 0, 0.07, 0.53, 0.74, "#e0dcdc"], ["block", 0.5, 0.71, 0, 0.07, 0.53, 0.74, "#dc2c54"], ["block", 0.29, 0.5, 0, 0.43, 0.72, 0.74, "#c0b8b8"], ["block", 0.5, 0.71, 0, 0.43, 0.72, 0.74, "#9c203c"]] }
+
+# green and white striped circus tent with a two-tone front awning
+[[row]]
+id = 0x4012
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 16402, pieces = [["side_y", 0, 0.313, 0.36, 1, 0, 0.84, "#64a044", [[0, 0], [0.799, 0], [1, 1], [0.403, 1]]], ["side_y", 0.25, 0.5, 0.36, 1, 0, 0.84, "#d8d8d8", [[0, 0], [1, 0], [1, 1], [0.252, 1]]], ["side_y", 0.5, 0.75, 0.36, 1, 0, 0.84, "#64a044", [[0, 0], [1, 0], [0.748, 1], [0, 1]]], ["side_y", 0.687, 1, 0.36, 1, 0, 0.84, "#d8d8d8", [[0.201, 0], [1, 0], [0.597, 1], [0, 1]]], ["pyramid", 0.13, 0.87, 0.44, 0.92, 0.84, 1, "#58903c"], ["block", 0.29, 0.5, 0, 0.07, 0.53, 0.74, "#e0dcdc"], ["block", 0.5, 0.71, 0, 0.07, 0.53, 0.74, "#64a044"], ["block", 0.29, 0.5, 0, 0.43, 0.72, 0.74, "#c0b8b8"], ["block", 0.5, 0.71, 0, 0.43, 0.72, 0.74, "#44782c"]] }
+
+# green and tan striped tent with a green roof and a two-tone front awning
+[[row]]
+id = 0x4013
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 16403, pieces = [["side_y", 0, 0.313, 0.36, 1, 0, 0.84, "#64a044", [[0, 0], [0.799, 0], [1, 1], [0.403, 1]]], ["side_y", 0.25, 0.5, 0.36, 1, 0, 0.84, "#d4b470", [[0, 0], [1, 0], [1, 1], [0.252, 1]]], ["side_y", 0.5, 0.75, 0.36, 1, 0, 0.84, "#64a044", [[0, 0], [1, 0], [0.748, 1], [0, 1]]], ["side_y", 0.687, 1, 0.36, 1, 0, 0.84, "#d4b470", [[0.201, 0], [1, 0], [0.597, 1], [0, 1]]], ["pyramid", 0.13, 0.87, 0.44, 0.92, 0.84, 1, "#64a044"], ["block", 0.29, 0.5, 0, 0.07, 0.53, 0.74, "#fcd888"], ["block", 0.5, 0.71, 0, 0.07, 0.53, 0.74, "#64a044"], ["block", 0.29, 0.5, 0, 0.43, 0.72, 0.74, "#e0c078"], ["block", 0.5, 0.71, 0, 0.43, 0.72, 0.74, "#44782c"]] }
+
+# slim olive column with a grey stepped cap
+[[row]]
+id = 0x4074
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 16500, pieces = [["block", 0, 1, 0, 1, 0, 0.9, "#807848"], ["pyramid", 0, 1, 0, 1, 0.9, 1, "#a8a0a0"]] }
+
+# tall tapering octagonal spire, red base and top with grey middle
+[[row]]
+id = 0x4098
+program = "templates/tower.py"
+entry = "tower"
+params = { seed = 16536, pieces = [["round", 0, 1, 0, 1, 0, 0.18, "#901c38"], ["round", 0.085, 0.915, 0.085, 0.915, 0.18, 0.5, "#746868"], ["round", 0.165, 0.835, 0.165, 0.835, 0.5, 0.82, "#746868"], ["round", 0.228, 0.772, 0.228, 0.772, 0.82, 0.99, "#901c38"], ["round", 0.3, 0.7, 0.3, 0.7, 0.99, 1, "#38200c"]] }
