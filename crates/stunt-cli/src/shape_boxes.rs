@@ -2,8 +2,13 @@
 //!
 //! Each `MODEL_%04X.SOD` item of a game tree's `RES/*.RES` files is decoded as
 //! `shape-catalog` decodes it; its row holds the decoded vertices' extent with the header's
-//! ground lift (`ground_y_offset × scale_factor`) taken back out of y, that lift, and the
-//! colour family with the largest share of its triangles (ties in palette order). The film-use columns stay empty.
+//! ground lift (`ground_y_offset × scale_factor`) taken back out of y, that lift, the
+//! colour family with the largest share of its triangles (ties in palette order) and its
+//! surface triangle count (`tris`: every level of detail and state, without the quads that
+//! draw lines and dots). The film-use and `near` columns stay empty.
+//!
+//! Columns by position: `id, res`, the seven box values, `family, category`, three film-use
+//! counts, `tris, near`.
 //!
 //! `--check` compares the measured rows of ids already in the table and fails past the
 //! tolerance; `--append` adds rows for ids the table lacks and leaves every existing byte as it
@@ -15,7 +20,7 @@ use std::fs;
 use std::path::PathBuf;
 
 use clap::{CommandFactory as _, Parser};
-use stunt_core::contracts::SodModelIr;
+use stunt_core::contracts::{SodModelIr, VERTEX_FLAG_LINE};
 use stunt_core::link::shape_chunks;
 use stunt_core::scene::decode_res_shapes;
 use stunt_core::sod::ShadeLight;
@@ -68,6 +73,8 @@ pub(crate) struct BoxRow {
     /// `min_x, min_y, min_z, max_x, max_y, max_z, lift`, or `None` for a shape with no vertices.
     pub(crate) values: Option<[f32; 7]>,
     pub(crate) family: String,
+    /// [`surface_triangles`] of the shape; `None` when `values` is.
+    pub(crate) tris: Option<u32>,
 }
 
 impl BoxRow {
@@ -83,23 +90,26 @@ impl BoxRow {
             // The decoder stands every vertex `lift` up; the table keeps the model's own y.
             Some([x0, y0 - lift, z0, x1, y1 - lift, z1, lift])
         });
-        let family = match (shape, values) {
-            (Some(shape), Some(_)) => Geometry::of(shape)
-                .families
-                .first()
-                .map_or("", |share| share.family)
-                .to_string(),
-            _ => String::new(),
-        };
+        let shape = shape.filter(|_| values.is_some());
+        let family = shape
+            .and_then(|shape| {
+                Geometry::of(shape)
+                    .families
+                    .first()
+                    .map(|share| share.family)
+            })
+            .unwrap_or_default()
+            .to_string();
         Self {
             id,
             res: res.to_string(),
             values,
             family,
+            tris: shape.map(surface_triangles),
         }
     }
 
-    /// The row as `shapes.csv` writes it, film-use columns empty.
+    /// The row as `shapes.csv` writes it, film-use and `near` columns empty.
     pub(crate) fn line(&self) -> String {
         let mut line = format!("0x{:04X},{}", self.id, self.res);
         match self.values {
@@ -108,12 +118,31 @@ impl BoxRow {
                     // `+ 0.0` turns -0.00 into 0.00.
                     let _ = write!(line, ",{:.2}", (v * 100.0).round() / 100.0 + 0.0);
                 }
-                let _ = write!(line, ",{},,,,", self.family);
+                let tris = self.tris.map_or_else(String::new, |t| t.to_string());
+                let _ = write!(line, ",{},,,,,{tris},", self.family);
             }
-            None => line.push_str(",,,,,,,,,,,,"),
+            None => line.push_str(",,,,,,,,,,,,,,"),
         }
         line
     }
+}
+
+/// `shape`'s triangles over every mesh slice, level of detail and state, less the quads that
+/// draw a line or dot (a corner flagged `VERTEX_FLAG_LINE`): the original a model's triangle
+/// budget is measured against.
+pub(crate) fn surface_triangles(shape: &SodModelIr) -> u32 {
+    let is_line = |i: &u32| {
+        shape
+            .vertices
+            .get(*i as usize)
+            .is_some_and(|v| v.flags & VERTEX_FLAG_LINE != 0)
+    };
+    let count = shape
+        .meshes()
+        .flat_map(|mesh| mesh.indices.as_chunks::<3>().0)
+        .filter(|tri| !tri.iter().any(is_line))
+        .count();
+    u32::try_from(count).unwrap_or(u32::MAX)
 }
 
 /// Parses one hex id, `0x` optional.
@@ -217,7 +246,7 @@ fn check(args: &Args, rows: &BTreeMap<u16, BoxRow>) -> Result<(), String> {
 }
 
 /// Why committed line `want` and measured line `got` disagree, if they do: `res`, a blank
-/// box on one side only, a value past [`TOLERANCE`], or the family.
+/// box on one side only, a value past [`TOLERANCE`], the family, or the triangle count.
 pub(crate) fn differs(want: &str, got: &str) -> Option<String> {
     const COLUMNS: [&str; 7] = ["min_x", "min_y", "min_z", "max_x", "max_y", "max_z", "lift"];
     let want: Vec<&str> = want.split(',').collect();
@@ -238,7 +267,11 @@ pub(crate) fn differs(want: &str, got: &str) -> Option<String> {
         }
     }
     let (a, b) = (want.get(9), got.get(9));
-    (a != b).then(|| format!("family {a:?} != {b:?}"))
+    if a != b {
+        return Some(format!("family {a:?} != {b:?}"));
+    }
+    let (a, b) = (want.get(14), got.get(14));
+    (a != b).then(|| format!("tris {a:?} != {b:?}"))
 }
 
 /// Appends the rows of the ids the table lacks, sorted by id, after its last line.
@@ -272,8 +305,8 @@ mod tests {
     #[test]
     fn a_blank_row_writes_empty_columns() {
         let row = BoxRow::measure(0x0105, "GAME", None);
-        assert_eq!(row.line(), "0x0105,GAME,,,,,,,,,,,,");
-        assert_eq!(row.line().split(',').count(), 14);
+        assert_eq!(row.line(), "0x0105,GAME,,,,,,,,,,,,,,");
+        assert_eq!(row.line().split(',').count(), 16);
     }
 
     #[test]
@@ -283,45 +316,100 @@ mod tests {
             res: "GAME".into(),
             values: Some([-0.124, -0.001, -0.43, 0.12, 0.12, 0.43, 0.12]),
             family: "gray".into(),
+            tris: Some(12),
         };
         assert_eq!(
             row.line(),
-            "0x0102,GAME,-0.12,0.00,-0.43,0.12,0.12,0.43,0.12,gray,,,,"
+            "0x0102,GAME,-0.12,0.00,-0.43,0.12,0.12,0.43,0.12,gray,,,,,12,"
         );
     }
 
     #[test]
     fn differs_allows_the_tolerance_and_flags_more() {
-        let want = "0x0102,GAME,-0.12,-0.12,-0.43,0.12,0.12,0.43,0.12,gray,,,,19";
-        assert_eq!(
-            differs(
-                want,
-                "0x0102,GAME,-0.10,-0.12,-0.43,0.12,0.12,0.43,0.12,gray,,,,"
-            ),
-            None
+        let want = "0x0102,GAME,-0.12,-0.12,-0.43,0.12,0.12,0.43,0.12,gray,,,,19,12,40";
+        let ok = "0x0102,GAME,-0.10,-0.12,-0.43,0.12,0.12,0.43,0.12,gray,,,,,12,";
+        assert_eq!(differs(want, ok), None);
+        for got in [
+            "0x0102,GAME,-0.20,-0.12,-0.43,0.12,0.12,0.43,0.12,gray,,,,,12,",
+            "0x0102,GAME,,,,,,,,,,,,,,",
+            "0x0102,GAME,-0.12,-0.12,-0.43,0.12,0.12,0.43,0.12,sand,,,,,12,",
+            "0x0102,PLANES,-0.12,-0.12,-0.43,0.12,0.12,0.43,0.12,,,,,,12,",
+            "0x0102,GAME,-0.12,-0.12,-0.43,0.12,0.12,0.43,0.12,gray,,,,,13,",
+        ] {
+            assert!(differs(want, got).is_some(), "{got}");
+        }
+    }
+
+    #[test]
+    fn a_fixture_shape_measures_as_its_table_row() {
+        let bytes = fs::read(
+            crate::test_support::workspace_root().join("tests/fixtures/synthetic_minimal.all"),
+        )
+        .expect("fixture");
+        let decoded = stunt_core::scene::decode_archive_shapes(&bytes, &[], ShadeLight::default())
+            .expect("decode");
+        let shape = decoded.shapes.get(&1).expect("shape 0x0001");
+        let row = BoxRow::measure(0x0001, "GAME", Some(shape));
+        let tris = surface_triangles(shape);
+        assert!(tris > 0);
+        assert!(tris <= Geometry::of(shape).triangles);
+        let line = row.line();
+        let table =
+            fs::read_to_string(crate::test_support::workspace_root().join("data/open/shapes.csv"))
+                .expect("shapes.csv");
+        let columns: Vec<&str> = table
+            .lines()
+            .next()
+            .unwrap_or_default()
+            .split(',')
+            .collect();
+        let fields: Vec<&str> = line.split(',').collect();
+        assert_eq!(fields.len(), columns.len());
+        let at = |name: &str| fields[columns.iter().position(|c| *c == name).unwrap()];
+        assert_eq!(at("tris"), tris.to_string());
+        assert_eq!(at("near"), "");
+        assert_eq!(differs(&line, &line), None);
+    }
+
+    #[test]
+    fn surface_triangles_leave_out_line_quads() {
+        use stunt_core::contracts::{NodeKind, SodVertex, VisibilityCondition};
+        let mut model = SodModelIr::new("WIRED");
+        let vertex = |x: f32, flags: u8| SodVertex {
+            position: [x, 0.0, 0.0],
+            normal: [0.0, 1.0, 0.0],
+            palette_index: 0,
+            flags,
+            scenery_class: 0,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
+        };
+        model.vertices = vec![
+            vertex(0.0, 0),
+            vertex(1.0, 0),
+            vertex(2.0, 0),
+            vertex(3.0, VERTEX_FLAG_LINE),
+        ];
+        model.indices = vec![0, 1, 2, 0, 1, 3];
+        let node = model.allocate_node(
+            "BODY",
+            None,
+            [0.0; 16],
+            VisibilityCondition::Always,
+            NodeKind::Mesh {
+                vertex_offset: 0,
+                vertex_count: 4,
+                index_offset: 0,
+                index_count: 6,
+                is_decal: false,
+            },
         );
-        assert!(
-            differs(
-                want,
-                "0x0102,GAME,-0.20,-0.12,-0.43,0.12,0.12,0.43,0.12,gray,,,,"
-            )
-            .is_some()
-        );
-        assert!(differs(want, "0x0102,GAME,,,,,,,,,,,,").is_some());
-        assert!(
-            differs(
-                want,
-                "0x0102,GAME,-0.12,-0.12,-0.43,0.12,0.12,0.43,0.12,sand,,,,"
-            )
-            .is_some()
-        );
-        assert!(
-            differs(
-                want,
-                "0x0102,PLANES,-0.12,-0.12,-0.43,0.12,0.12,0.43,0.12,,,,,"
-            )
-            .is_some()
-        );
+        model.root_nodes = vec![node];
+        assert_eq!(Geometry::of(&model).triangles, 2);
+        assert_eq!(surface_triangles(&model), 1);
     }
 
     #[test]

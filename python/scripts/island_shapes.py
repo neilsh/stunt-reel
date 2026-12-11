@@ -5,9 +5,11 @@ Walks ``SCENERY.scn`` (FreeFlight's ``SIDATA``, the same tree as ``PLAYONE.EXE``
 near and far placement counts, the ``CELL``-unit grid cells it sits in, its ``shapes.csv``
 family and category, whether ``data/open/props/*.toml`` or ``prop_assets.toml`` has a row for it,
 and the film counts from the ``film-shapes`` census. Ids and counts only (``NOTICE.md``).
+With ``--update-near`` it also rewrites ``shapes.csv``'s ``near`` column, the triangle budget's
+placement count (``sand3d_pack.budget``), and leaves its other bytes as they were.
 Evidence: ``work/2026-12/1928_playone-island-models/island-census.md``.
 
-Usage: mise run island-shapes -- [--scn SCENERY.scn] [--out island-shapes.csv]
+Usage: mise run island-shapes -- [--scn SCENERY.scn] [--out island-shapes.csv] [--update-near]
 """
 
 from __future__ import annotations
@@ -23,6 +25,7 @@ lazy from collections.abc import Iterable
 from stunt_reel import dataroot, scene_tree
 
 ROOT = Path(__file__).resolve().parents[2]
+SHAPES = ROOT / "data/open/shapes.csv"
 WORK = ROOT / "work/2026-12/1928_playone-island-models"
 #: FreeFlight's ``SIDATA`` under the corpus.
 SIDATA = Path("siarchive/Developer/FreeFlight/SIDATA")
@@ -117,12 +120,40 @@ def rows(
     return out
 
 
+def with_near(text: str, near: dict[int, int]) -> str:
+    """``shapes.csv`` text with each row's ``near`` column set from `near` (0 when absent).
+
+    Only that column changes; the column must be the last.
+    """
+    lines = text.splitlines(keepends=True)
+    header = lines[0].rstrip("\r\n").split(",")
+    if header[-1] != "near":
+        raise ValueError("shapes.csv: near is not the last column")
+    out = [lines[0]]
+    for line in lines[1:]:
+        body = line.rstrip("\r\n")
+        if not body:
+            out.append(line)
+            continue
+        fields = body.split(",")
+        if len(fields) != len(header):
+            raise ValueError(
+                f"shapes.csv: {fields[0]} has {len(fields)} columns, not {len(header)}"
+            )
+        fields[-1] = str(near.get(int(fields[0], 0), 0))
+        out.append(",".join(fields) + line[len(body) :])
+    return "".join(out)
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--scn", type=dataroot.data_path_arg, default=None, help="SCENERY.scn")
     parser.add_argument("--out", type=Path, default=WORK / "island-shapes.csv")
     parser.add_argument("--films", type=Path, default=WORK / "film-shapes.csv")
+    parser.add_argument(
+        "--update-near", action="store_true", help="also rewrite shapes.csv's near column"
+    )
     return parser.parse_args(argv)
 
 
@@ -140,13 +171,15 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[island-shapes] {exc}", file=sys.stderr)
         return 1
     stats = census(placed)
-    table = rows(
-        stats, read_csv(args.films), read_csv(ROOT / "data/open/shapes.csv"), row_ids(ROOT)
-    )
+    table = rows(stats, read_csv(args.films), read_csv(SHAPES), row_ids(ROOT))
     with args.out.open("w", newline="") as f:
         writer = csv.DictWriter(f, COLUMNS, lineterminator="\n")
         writer.writeheader()
         writer.writerows(table)
+    if args.update_near:
+        near = {obj: n for obj, (_, n, _) in stats.items()}
+        SHAPES.write_text(with_near(SHAPES.read_text(), near))
+        print(f"near counts -> {SHAPES}")
     near_ids = sum(1 for _, n, _ in stats.values() if n)
     print(
         f"{len(placed)} placements, {len(stats)} ids ({near_ids} near), "

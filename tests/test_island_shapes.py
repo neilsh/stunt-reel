@@ -43,3 +43,11 @@ def test_rows_join_placed_film_and_unused_ids() -> None:
     assert [r["shape"] for r in table] == ["0x0391", "0x3A26", "0x4006"]
     assert (table[1]["row"], table[1]["films"]) == ("yes", "5")
     assert (table[2]["near"], table[2]["films"], table[2]["row"]) == (0, "0", "")
+
+
+def test_with_near_sets_only_the_near_column() -> None:
+    """Each row's near count is written, 0 for an id not placed; other bytes stay."""
+    text = "id,res,tris,near\n0x0391,GAME,12,\n0x4006,STRUCTUR,,7\n"
+    assert island_shapes.with_near(text, {0x0391: 640}) == (
+        "id,res,tris,near\n0x0391,GAME,12,640\n0x4006,STRUCTUR,,0\n"
+    )
