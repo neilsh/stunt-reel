@@ -22,35 +22,31 @@ generator = "flat:road"
 
 [[prop]]
 id = 0x028C
-generator = "flat:shore:25-40-60-50-60-75:2:olive"
-yaw = 2
+generator = "flat:tile:field:water@84-180:j70"
 
 [[prop]]
 id = 0x028D
-generator = "flat:shore:25-25-40-30-45-60:2:olive"
-yaw = 2
+generator = "flat:tile:field:water@84-174:j71"
 
 [[prop]]
 id = 0x028E
-generator = "flat:shore:30-22-35-50-60-60:2:olive"
-yaw = 2
+generator = "flat:tile:field:water@78-174:j72"
 
 [[prop]]
 id = 0x028F
-generator = "flat:shore:10-25-35-30-50-50:2:olive"
-yaw = 2
+generator = "flat:tile:field:water@90-168:j73"
 
 [[prop]]
 id = 0x02AC
-generator = "flat:shore:100-55-60-25-20-15:2:olive:j3"
+generator = "flat:tile:water:field@48-144:j5"
 
 [[prop]]
 id = 0x02AE
-generator = "flat:shore:80-50-30-35-25-0:2:olive:j3"
+generator = "flat:tile:water:field@48-144:j7"
 
 [[prop]]
 id = 0x02B0
-generator = "flat:shore:100-80-65-55-35-0:2:olive"
+generator = "flat:tile:field:water@145-234:j9"
 
 [[prop]]
 id = 0x02F8
@@ -126,8 +122,7 @@ generator = "flat:fields"
 
 [[prop]]
 id = 0x03E9
-generator = "flat:shore:0-30-80-70-85-60:2:olive:j2"
-yaw = 2
+generator = "flat:tile:field:water@180-198+108-180:j31"
 
 [[prop]]
 id = 0x041D
@@ -135,13 +130,11 @@ generator = "flat:road"
 
 [[prop]]
 id = 0x041F
-generator = "flat:junction:fork:centre"
-yaw = 2
+generator = "flat:tile:none:grey@9-9+80-80+100-100+152-168"
 
 [[prop]]
 id = 0x0421
-generator = "flat:junction:y:centre:t:m"
-yaw = 2
+generator = "flat:tile:none:grey@36-48+124-124+156-168"
 
 [[prop]]
 id = 0x042B
@@ -256,8 +249,7 @@ yaw = 1
 
 [[prop]]
 id = 0x04D2
-generator = "flat:bend:loop"
-yaw = 2
+generator = "flat:tile:none:grey@24-48~4:grey@96-120~4:grey@165-171~21:none@167-169~21"
 
 [[prop]]
 id = 0x04D3
@@ -266,28 +258,23 @@ yaw = 1
 
 [[prop]]
 id = 0x04E4
-generator = "flat:jog:centre"
-yaw = 2
+generator = "flat:link:centre:132-168:24-60"
 
 [[prop]]
 id = 0x04E5
-generator = "flat:jog:edges"
-yaw = 2
+generator = "flat:link:edges:132-168:24-60"
 
 [[prop]]
 id = 0x04E6
-generator = "flat:jog:plain"
-yaw = 2
+generator = "flat:link:plain:132-168:24-60"
 
 [[prop]]
 id = 0x04E8
-generator = "flat:bend:centre"
-yaw = 2
+generator = "flat:link:centre:180-216:72-108"
 
 [[prop]]
 id = 0x04E9
-generator = "flat:bend:edges"
-yaw = 2
+generator = "flat:link:edges:180-216:72-108"
 
 [[prop]]
 id = 0x04EA
@@ -295,11 +282,11 @@ generator = "flat:road:bend"
 
 [[prop]]
 id = 0x04EC
-generator = "flat:bend:centre:m"
+generator = "flat:link:centre:36-72:120-156"
 
 [[prop]]
 id = 0x04ED
-generator = "flat:bend:edges:m"
+generator = "flat:link:edges:120-156:36-72"
 
 [[prop]]
 id = 0x04EE
@@ -307,13 +294,11 @@ generator = "flat:road:bend"
 
 [[prop]]
 id = 0x04F0
-generator = "flat:jog:centre:t:m"
-yaw = 2
+generator = "flat:link:centre:84-120:168-204"
 
 [[prop]]
 id = 0x04F1
-generator = "flat:jog:plain:t:m"
-yaw = 2
+generator = "flat:link:plain:84-120:168-204"
 
 [[prop]]
 id = 0x04F2
@@ -325,8 +310,7 @@ generator = "flat:fill:field"
 
 [[prop]]
 id = 0x0519
-generator = "flat:highway:taper:30"
-yaw = 2
+generator = "flat:tile:none:grey@63-81+148-166+170-188:moss@144-148:moss@188-192:olive@166-170~42"
 
 [[prop]]
 id = 0x051A
@@ -345,32 +329,27 @@ yaw = 1
 
 [[prop]]
 id = 0x051F
-generator = "flat:highway:taper:85:point"
-yaw = 2
+generator = "flat:tile:none:grey@171-192+53-70+74-91+144-165:olive@70-74+165-171"
 
 [[prop]]
 id = 0x0521
-generator = "flat:highway:taper:80:point"
-yaw = 2
+generator = "flat:tile:none:grey@170-192+54-90+144-166:olive@166-170"
 
 [[prop]]
 id = 0x0523
-generator = "flat:highway:taper:70"
-yaw = 2
+generator = "flat:tile:none:grey@171-192+58-86+144-165:olive@165-171"
 
 [[prop]]
 id = 0x0524
-generator = "flat:highway:taper:40"
-yaw = 2
+generator = "flat:tile:none:grey@171-193+61-83+143-165:olive@165-171"
 
 [[prop]]
 id = 0x0525
-generator = "flat:road:taper:55:50"
-yaw = 2
+generator = "flat:tile:none:grey@143-193+60-84"
 
 [[prop]]
 id = 0x0526
-generator = "flat:highway:taper:60:fork:verge"
+generator = "flat:tile:none:grey@52-70+74-92+155-164+172-181:moss@48-52:moss@92-96:olive@70-74~42:none@164-172"
 
 [[prop]]
 id = 0x0527
@@ -384,7 +363,7 @@ yaw = 1
 
 [[prop]]
 id = 0x052B
-generator = "flat:highway:taper:70:verge"
+generator = "flat:tile:none:grey@52-70+74-92+153-166+170-183:moss@47-52:moss@92-97:olive@70-74+166-170"
 
 [[prop]]
 id = 0x052C
@@ -396,16 +375,15 @@ generator = "flat:highway"
 
 [[prop]]
 id = 0x0530
-generator = "flat:road:pair:70"
-yaw = 2
+generator = "flat:tile:none:grey@45-69+75-121+147-161+175-189:none@69-75+161-175"
 
 [[prop]]
 id = 0x0531
-generator = "flat:highway:taper:55:fork"
+generator = "flat:tile:none:grey@47-69+75-97+152-163+173-184:olive@69-75:none@163-173"
 
 [[prop]]
 id = 0x0532
-generator = "flat:road:taper:55:50"
+generator = "flat:tile:none:grey@47-97+156-180"
 
 [[prop]]
 id = 0x0533
@@ -539,17 +517,15 @@ generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x057D
-generator = "flat:shore:0-55:3:grey:wnone:ldark:p25x30"
-yaw = 2
+generator = "flat:tile:none:dark@93-132+165-189:grey@132-165:field@90-93+189-192:j47"
 
 [[prop]]
 id = 0x057F
-generator = "flat:shore:pond:1:llawn"
+generator = "flat:tile:lawn:cyan@18-30+80-87+114-120+168-169:grey@186-196:j49"
 
 [[prop]]
 id = 0x0581
-generator = "flat:shore:pond:2:llawn:p8x8"
-yaw = 2
+generator = "flat:tile:lawn:cyan@114-126+153-159:grey@140-153:j51"
 
 [[prop]]
 id = 0x0583
@@ -636,7 +612,7 @@ generator = "flat:road"
 
 [[prop]]
 id = 0x07BF
-generator = "flat:highway:shoulders"
+generator = "flat:tile:moss:grey@52-92+148-188"
 
 [[prop]]
 id = 0x07C0

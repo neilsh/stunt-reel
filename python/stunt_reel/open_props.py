@@ -71,11 +71,19 @@ ROAD_GROUND = (
     "flat:runways",
     "flat:fill:grey",
     "flat:triangle:grey",
-    "flat:jog",
-    "flat:bend",
-    "flat:junction",
+    "flat:link",
+    "flat:tile:grey",
+    "flat:tile:none:grey",
 )
-WATER_GROUND = ("flat:coast", "flat:lake", "flat:fill:water", "flat:shore", "flat:cut:water")
+WATER_GROUND = (
+    "flat:coast",
+    "flat:lake",
+    "flat:fill:water",
+    "flat:cut:water",
+    "flat:tile:water",
+    "flat:tile:field:water",
+    "flat:tile:none:water",
+)
 AIR_KINDS = frozenset({"helicopter", "balloon", "zeppelin", "ufo", "paraglider", "satellite"})
 #: ``actors`` kinds that hold their own ``actors-<kind>.toml``; the group outgrew 24 KiB.
 ACTOR_SPLIT_KINDS = frozenset(

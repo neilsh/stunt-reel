@@ -12,7 +12,7 @@ generator = "blank"
 
 [[prop]]
 id = 0x0325
-generator = "flat:cut:field:0:45x70:0:100"
+generator = "flat:cut:field:0:50x50:0:100"
 
 [[prop]]
 id = 0x0370
@@ -70,8 +70,7 @@ generator = "flat:fields"
 
 [[prop]]
 id = 0x039D
-generator = "flat:corner:khaki:sand:45x45"
-yaw = 2
+generator = "flat:tile:khaki:sand@84-120:beige@72-84:j52"
 
 [[prop]]
 id = 0x039E
@@ -99,11 +98,11 @@ generator = "flat:patch:olive"
 
 [[prop]]
 id = 0x03C1
-generator = "flat:patch:dark:13"
+generator = "flat:tile:none:dark@18-42+60-72+120-132+168-180:j88"
 
 [[prop]]
 id = 0x03C2
-generator = "flat:patch:dark:20"
+generator = "flat:tile:none:dark@0-36+84-114+168-180:j89"
 
 [[prop]]
 id = 0x03C3
@@ -144,6 +143,10 @@ id = 0x04BE
 generator = "flat:fill:field"
 
 [[prop]]
+id = 0x057B
+generator = "flat:tile:none:dark@96-131+168-183:grey@93-96+183-189:grey@131-168:field@90-93+189-192"
+
+[[prop]]
 id = 0x0582
 generator = "flat:fill:lawn"
 
@@ -164,11 +167,11 @@ generator = "flat:fill:dirt"
 
 [[prop]]
 id = 0x05C0
-generator = "flat:cut:earth:0:60x100:0:65x100"
+generator = "flat:cut:earth:0:50x100:0:50x100"
 
 [[prop]]
 id = 0x05C1
-generator = "flat:cut:earth:65x100:0:60x100:0"
+generator = "flat:cut:earth:50x100:0:50x100:0"
 
 [[prop]]
 id = 0x05C2
@@ -216,21 +219,21 @@ generator = "flat:patch:olive"
 
 [[prop]]
 id = 0x0792
-generator = "flat:patch:khaki:21"
+generator = "flat:tile:none:khaki@12-24+96-156:j95"
 
 [[prop]]
 id = 0x0793
 min = [-256.1, -0.05, -256.1]
 max = [128.0, 0.05, 256.1]
-generator = "flat:patch:khaki:10"
+generator = "flat:tile:none:khaki@80-80+108-108+144-204:j96"
 
 [[prop]]
 id = 0x0794
-generator = "flat:patch:khaki:11"
+generator = "flat:tile:none:khaki@36-108+132-180:j0"
 
 [[prop]]
 id = 0x0795
-generator = "flat:patch:khaki:12"
+generator = "flat:tile:none:khaki@36-192:j1"
 
 [[prop]]
 id = 0x0796
@@ -242,11 +245,11 @@ generator = "flat:patch:olive"
 
 [[prop]]
 id = 0x07B1
-generator = "flat:cut:khaki:0:0:0:55x100"
+generator = "flat:cut:khaki:0:0:0:50x100"
 
 [[prop]]
 id = 0x07B2
-generator = "flat:cut:khaki:0:0:0:63x80"
+generator = "flat:tile:none:khaki@186-306"
 
 [[prop]]
 id = 0x07B3

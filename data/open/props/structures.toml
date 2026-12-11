@@ -612,8 +612,7 @@ yaw = 2
 
 [[prop]]
 id = 0x03E5
-generator = "flat:shore:85-80-70-20-100-100:2:olive:j1"
-yaw = 2
+generator = "flat:tile:water:field@24-48+126-132:j27"
 
 [[prop]]
 id = 0x03E6
@@ -748,7 +747,7 @@ generator = "flat:fill:water"
 
 [[prop]]
 id = 0x0535
-generator = "flat:cut:navy:100:0:33x40:0"
+generator = "flat:tile:none:navy@48-72+112-144"
 
 [[prop]]
 id = 0x0536

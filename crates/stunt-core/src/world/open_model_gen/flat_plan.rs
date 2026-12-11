@@ -1,5 +1,6 @@
-//! Flat ground plans (issues #2298-#2306): parametric families of ground tiles, each drawn by
-//! painting areas, bands and dashes onto a [`Canvas`] in layers, read from pictures of the shapes.
+//! Flat ground plans (issues #2298-#2306): families of ground tiles, each drawn by painting areas
+//! and markings onto a [`Canvas`] in layers. A tile's edge crossings, where its colours meet each
+//! side, sit where the original's do, so tiles laid side by side line up.
 //!
 //! A later layer cuts its outline out of the layers under it, so the mesh is tiled: no two of its
 //! faces share a point of the plane, and nothing fights for depth.
@@ -13,76 +14,82 @@ pub(super) const FLAT: &[&str] = &[
     "flat:fill:sage",
     "flat:fill:dirt",
     "flat:fill:moss",
-    "flat:cut:field:0:45x70:0:100",
-    "flat:cut:navy:100:0:33x40:0",
-    "flat:cut:earth:0:60x100:0:65x100",
-    "flat:cut:earth:65x100:0:60x100:0",
-    "flat:cut:khaki:0:0:0:100",
+    "flat:cut:field:0:50x50:0:100",
     "flat:cut:dark:0:100x50:50:0",
-    "flat:cut:khaki:0:0:0:55x100",
-    "flat:cut:khaki:0:0:0:63x80",
+    "flat:cut:earth:0:50x100:0:50x100",
+    "flat:cut:earth:50x100:0:50x100:0",
+    "flat:cut:khaki:0:0:0:50x100",
+    "flat:cut:khaki:0:0:0:100",
     "flat:disc:moss",
-    "flat:corner:khaki:sand:45x45",
-    "flat:patch:dark:13",
-    "flat:patch:dark:20",
-    "flat:patch:khaki:10",
-    "flat:patch:khaki:11",
-    "flat:patch:khaki:12",
-    "flat:patch:khaki:21",
-    "flat:highway:taper:30",
-    "flat:highway:taper:40",
-    "flat:highway:taper:70",
-    "flat:highway:taper:80:point",
-    "flat:highway:taper:85:point",
-    "flat:highway:taper:70:verge",
-    "flat:highway:taper:55:fork",
-    "flat:highway:taper:60:fork:verge",
-    "flat:highway:shoulders",
-    "flat:road:taper:55:50",
-    "flat:road:pair:70",
-    "flat:cut:water:35x100:0:100x30:0",
-    "flat:shore:0-13-27-40-100-100:6:olive",
-    "flat:shore:0-25-25:30:sand",
-    "flat:shore:0-25-50:25:sand",
-    "flat:shore:0-30-80-70-85-60:2:olive:j2",
-    "flat:shore:0-33-67-100-100:12:olive",
-    "flat:shore:0-55:3:grey:wnone:ldark:p25x30",
-    "flat:shore:0-55:6:grey:wnone:ldark:p25x30",
-    "flat:shore:10-25-35-30-50-50:2:olive",
-    "flat:shore:100-55-60-25-20-15:2:olive:j3",
-    "flat:shore:100-80-65-55-35-0:2:olive",
-    "flat:shore:15-8-0-40-75:15:sand",
-    "flat:shore:25-25-40-30-45-60:2:olive",
-    "flat:shore:25-40-60-50-60-75:2:olive",
-    "flat:shore:25-75-50:22:sand",
-    "flat:shore:30-22-35-50-60-60:2:olive",
-    "flat:shore:50-50-25:25:sand",
-    "flat:shore:50-65-100-100-100:8:olive",
-    "flat:shore:55-75-55:20:sand:r",
-    "flat:shore:80-50-30-35-25-0:2:olive:j3",
-    "flat:shore:85-80-70-20-100-100:2:olive:j1",
-    "flat:shore:pond:1:llawn",
-    "flat:shore:pond:2:llawn:p8x8",
-    "flat:bend:centre",
-    "flat:bend:centre:m",
-    "flat:bend:dashed",
-    "flat:bend:edges",
-    "flat:bend:edges:m",
-    "flat:bend:lanes",
-    "flat:bend:lanes:m",
-    "flat:bend:loop",
-    "flat:jog:centre",
-    "flat:jog:centre:t:m",
-    "flat:jog:dashed:t:m",
-    "flat:jog:edges",
-    "flat:jog:lanes",
-    "flat:jog:plain",
-    "flat:jog:plain:t",
-    "flat:jog:plain:t:m",
-    "flat:junction:fork:centre",
-    "flat:junction:fork:dashed",
-    "flat:junction:y:centre:t:m",
-    "flat:junction:y:dashed:t:m",
+    "flat:tile:field:water@96-156:sand@84-96+156-180:j61",
+    "flat:tile:water:field@180-216+24-60:sand@60-84+168-180:j62",
+    "flat:tile:field:water@84-156:sand@72-84+156-180:j63",
+    "flat:tile:field:water@96-168:sand@72-96+168-180:j64",
+    "flat:tile:field:water@72-156:sand@60-72+156-168:j65",
+    "flat:tile:field:water@96-168:sand@84-96+168-180:j66",
+    "flat:tile:water:field@0-72:sand@72-84+180-192:j67",
+    "flat:tile:water:field@180-252:sand@60-72+168-180:j68",
+    "flat:tile:water:field@180-252:sand@60-72+168-180:j69",
+    "flat:tile:field:water@84-180:j70",
+    "flat:tile:field:water@84-174:j71",
+    "flat:tile:field:water@78-174:j72",
+    "flat:tile:field:water@90-168:j73",
+    "flat:tile:water:field@48-144:j5",
+    "flat:tile:water:field@24-96:j6",
+    "flat:tile:water:field@48-144:j7",
+    "flat:tile:field:water@145-234:j9",
+    "flat:tile:water:field@24-96:olive@12-24:j10",
+    "flat:tile:water:field@24-72:j11",
+    "flat:tile:none:water@16-80+144-144",
+    "flat:tile:khaki:sand@84-120:beige@72-84:j52",
+    "flat:tile:none:dark@18-42+60-72+120-132+168-180:j88",
+    "flat:tile:none:dark@0-36+84-114+168-180:j89",
+    "flat:tile:water:field@24-48+126-132:j27",
+    "flat:tile:field:water@180-198+108-180:j31",
+    "flat:tile:none:grey@9-9+80-80+100-100+152-168",
+    "flat:tile:none:grey@36-48+124-124+156-168",
+    "flat:tile:none:grey@24-48~4:grey@96-120~4:grey@165-171~21:none@167-169~21",
+    "flat:tile:none:grey@160-320",
+    "flat:tile:none:grey@118-272",
+    "flat:tile:none:grey@63-81+148-166+170-188:moss@144-148:moss@188-192:olive@166-170~42",
+    "flat:tile:none:grey@171-192+53-70+74-91+144-165:olive@70-74+165-171",
+    "flat:tile:none:grey@170-192+54-90+144-166:olive@166-170",
+    "flat:tile:none:grey@171-192+58-86+144-165:olive@165-171",
+    "flat:tile:none:grey@171-193+61-83+143-165:olive@165-171",
+    "flat:tile:none:grey@143-193+60-84",
+    "flat:tile:none:grey@52-70+74-92+155-164+172-181:moss@48-52:moss@92-96:olive@70-74~42:none@164-172",
+    "flat:tile:none:grey@52-70+74-92+153-166+170-183:moss@47-52:moss@92-97:olive@70-74+166-170",
+    "flat:tile:none:grey@45-69+75-121+147-161+175-189:none@69-75+161-175",
+    "flat:tile:none:grey@47-69+75-97+152-163+173-184:olive@69-75:none@163-173",
+    "flat:tile:none:grey@47-97+156-180",
+    "flat:tile:none:navy@48-72+112-144",
+    "flat:tile:none:dark@96-131+168-183:grey@93-96+183-189:grey@131-168:field@90-93+189-192",
+    "flat:tile:none:dark@93-132+165-189:grey@132-165:field@90-93+189-192:j47",
+    "flat:tile:lawn:cyan@18-30+80-87+114-120+168-169:grey@186-196:j49",
+    "flat:tile:lawn:cyan@114-126+153-159:grey@140-153:j51",
+    "flat:tile:none:khaki@12-24+96-156:j95",
+    "flat:tile:none:khaki@80-80+108-108+144-204:j96",
+    "flat:tile:none:khaki@36-108+132-180:j0",
+    "flat:tile:none:khaki@36-192:j1",
+    "flat:tile:none:khaki@186-306",
+    "flat:tile:moss:grey@52-92+148-188",
+    "flat:link:centre:132-168:24-60",
+    "flat:link:edges:132-168:24-60",
+    "flat:link:plain:132-168:24-60",
+    "flat:link:lanes:132-168:24-60",
+    "flat:link:centre:180-216:72-108",
+    "flat:link:edges:180-216:72-108",
+    "flat:link:dashed:180-216:72-108",
+    "flat:link:centre:36-72:120-156",
+    "flat:link:edges:120-156:36-72",
+    "flat:link:lanes:120-156:36-72",
+    "flat:link:centre:84-120:168-204",
+    "flat:link:plain:84-120:168-204",
+    "flat:link:lanes:84-120:168-204",
+    "flat:link:dashed:80-108:168-192~0",
+    "flat:tile:field:water@96-156:sand@84-96+156-180",
+    "flat:tile:field:water@96-156:sand@84-96+156-180:j1",
+    "flat:tile:grey:none@12-36+108-132",
 ];
 
 /// One palette index on every face (`[I3]`): ground pieces are unshaded.
@@ -137,31 +144,8 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         ["fill", c] => Canvas::filled(colour(c)?),
         ["cut", c, corners @ ..] => cut(colour(c)?, corners)?,
         ["disc", c] => disc(colour(c)?),
-        ["corner", base, c, size] => corner(colour(base)?, colour(c)?, size)?,
-        ["patch", c, seed] => patch(colour(c)?, seed.parse().ok()?),
-        ["highway", "taper", narrow, options @ ..] => highway_taper(percent(narrow)?, options)?,
-        ["highway", "shoulders"] => highway_shoulders(),
-        ["shore", "pond", seed, options @ ..] => pond(seed.parse().ok()?, options)?,
-        ["shore", stations, band, band_colour, options @ ..] => {
-            shore(stations, percent(band)?, colour(band_colour)?, options)?
-        }
-        ["road", "taper", narrow, end] => road_taper(percent(narrow)?, percent(end)?),
-        ["road", "pair", narrow] => road_pair(percent(narrow)?),
-        ["bend", "loop"] => bend_loop(),
-        [form @ ("jog" | "bend"), style, options @ ..] => {
-            let style = RoadStyle::parse(style)?;
-            let mut canvas = Canvas::blank();
-            let line: &[[f32; 2]] = if *form == "jog" {
-                &[[0.25, 1.05], [0.25, 0.75], [0.75, 0.25], [0.75, -0.05]]
-            } else {
-                &[[-0.05, 0.25], [0.25, 0.25], [0.75, 0.75], [0.75, 1.05]]
-            };
-            canvas.road(line, 0.25, style);
-            canvas.turned(options)?
-        }
-        ["junction", form, style, options @ ..] => {
-            junction(form, RoadStyle::parse(style)?)?.turned(options)?
-        }
+        ["tile", base, layers @ ..] => tile(base, layers)?,
+        ["link", style, mouths @ ..] => link(RoadStyle::parse(style)?, mouths)?,
         _ => return None,
     };
     Some(canvas.into_mesh())
@@ -224,146 +208,157 @@ fn disc(paint: Paint) -> Canvas {
     canvas
 }
 
-/// A square of `base` with a `size` (`WxH` percent) rectangle of `paint` in its `(0, 0)` corner.
-fn corner(base: Paint, paint: Paint, size: &str) -> Option<Canvas> {
-    let [w, h] = cut_size(size)?;
-    let mut canvas = Canvas::filled(base);
-    canvas.rect([0.0, 0.0], [w, h], paint);
-    Some(canvas)
-}
-
-/// The options a shore or pond takes after its own parameters: `l<colour>` its land,
-/// `w<colour>` its water (`wnone` bare ground), `j<seed>` a jagged shoreline, `p<W>x<H>` an
-/// asphalt pad in the `(1, 0)` corner, `r` a grey rock at a fixed spot (`x` 0.42 to 0.58,
-/// `z` 0.25 to 0.5), in the water only where the shoreline's `z` there
-/// exceeds 0.5 (always inside a pond).
-struct ShoreOptions {
-    land: Paint,
-    water: Option<Paint>,
-    jag: Option<u32>,
-    pad: Option<[f32; 2]>,
-    rock: bool,
-}
-
-impl ShoreOptions {
-    fn parse(options: &[&str], water: Paint) -> Option<Self> {
-        let mut parsed = Self {
-            land: colour("field")?,
-            water: Some(water),
-            jag: None,
-            pad: None,
-            rock: false,
+/// A tile drawn from where its colours meet its edge: `base` (a colour, or `none` for bare
+/// ground) fills it, then each `layers` entry `<colour>@<spans>` paints the area its spans of the
+/// perimeter enclose, the spans `a-b` joined by `+` in 48ths of a side round the perimeter (`0`
+/// at `(0, 0)`, `48` at `(1, 0)`, `96` at `(1, 1)`, `144` at `(0, 1)`, past `192` wrapping
+/// round); colour `none` cuts its area back to bare ground. The edges therefore meet a
+/// neighbour's wherever both use the same spans; inside, each area's sides run straight between
+/// its spans (dented in where they would run along a side, so that stretch stays bare), zigzagged
+/// with a last `j<seed>`, and an area of one span on one side reaches in to a
+/// point a third as far as its chord is long, or as a strip `d` 48ths deep when written `a-b~d`.
+fn tile(base: &str, layers: &[&str]) -> Option<Canvas> {
+    let (seed, layers) = match layers.split_last() {
+        Some((last, rest)) if last.starts_with('j') => (Some(last.get(1..)?.parse().ok()?), rest),
+        _ => (None, layers),
+    };
+    let mut canvas = if base == "none" {
+        Canvas::blank()
+    } else {
+        Canvas::filled(colour(base)?)
+    };
+    for layer in layers {
+        let (name, spans) = layer.split_once('@')?;
+        let paint = if name == "none" {
+            None
+        } else {
+            Some(colour(name)?)
         };
-        for option in options {
-            match option.split_at_checked(1)? {
-                ("l", name) => parsed.land = colour(name)?,
-                ("w", "none") => parsed.water = None,
-                ("w", name) => parsed.water = Some(colour(name)?),
-                ("j", seed) => parsed.jag = Some(seed.parse().ok()?),
-                ("p", size) => parsed.pad = Some(cut_size(size)?),
-                ("r", "") => parsed.rock = true,
-                _ => return None,
+        let mut spans: Vec<&str> = spans.split('+').collect();
+        spans.sort_by_key(|text| {
+            text.split_once('-')
+                .and_then(|(a, _)| a.parse::<u16>().ok())
+                .unwrap_or(0)
+                % 192
+        });
+        let mut depth = None;
+        let mut texts = Vec::with_capacity(spans.len());
+        for text in spans {
+            let (text, deep) = match text.split_once('~') {
+                Some((text, deep)) => (text, Some(deep.parse::<u16>().ok()?)),
+                None => (text, None),
+            };
+            depth = depth.or(deep);
+            texts.push(text);
+        }
+        let mouths = texts.into_iter().map(span).collect::<Option<Vec<_>>>()?;
+        let mut outline: Vec<[f32; 2]> = Vec::new();
+        let count = mouths.len();
+        for (i, mouth) in mouths.iter().enumerate() {
+            outline.extend_from_slice(mouth);
+            let next = mouths.get(i.wrapping_add(1)).or_else(|| mouths.first());
+            if let (Some(&from), Some(&to)) = (mouth.last(), next.and_then(|m| m.first())) {
+                if along_a_side(from, to) {
+                    if count > 1 || mouth.len() > 2 {
+                        // A bare stretch of edge: dent in so the area leaves it.
+                        outline.extend(stub_at(&[from, to], from_to(from, to) / 3.0));
+                    }
+                } else if let Some(seed) = seed {
+                    outline.extend(zigzag(from, to, seed));
+                }
             }
         }
-        Some(parsed)
-    }
-
-    /// Paints the pad and the rock, over what is drawn.
-    fn finish(&self, canvas: &mut Canvas) {
-        if let Some([w, h]) = self.pad {
-            canvas.rect([1.0 - w, 0.0], [1.0, h], ASPHALT);
+        if count == 0 {
+            return None;
         }
-        if self.rock {
-            canvas.polygon(&[[0.42, 0.25], [0.58, 0.25], [0.5, 0.5]], STONE);
+        match (mouths.as_slice(), outline.as_slice(), depth) {
+            ([mouth], _, Some(depth)) => {
+                // One span with a depth reaches in as a strip that deep.
+                let inner = stub_by(mouth, f32::from(depth) / 48.0)?;
+                outline.extend(inner.into_iter().rev());
+            }
+            ([mouth], [first, .., last], None) if mouth.len() == 2 => {
+                // One span alone on one side reaches in to a point a third as far as its chord
+                // is long.
+                let (dx, dz) = (last[0] - first[0], last[1] - first[1]);
+                let depth = dx.hypot(dz) / 3.0;
+                if let Some(inner) = stub_at(mouth, depth) {
+                    outline.push(inner);
+                }
+            }
+            (_, _, Some(_)) => return None,
+            _ => {}
         }
-    }
-}
-
-/// The rock's flat paint.
-const STONE: Paint = flat_paint(42);
-
-/// A shoreline across the square: water on the low-`z` side of the line through `stations`
-/// (`z` percents at evenly spaced `x`, joined by `-`), then a band `band` deep in `band_colour`,
-/// then land.
-fn shore(stations: &str, band: f32, band_colour: Paint, options: &[&str]) -> Option<Canvas> {
-    let options = ShoreOptions::parse(options, colour("water")?)?;
-    let heights = stations
-        .split('-')
-        .map(percent)
-        .collect::<Option<Vec<f32>>>()?;
-    let last = heights.len().checked_sub(1).filter(|&n| n > 0)?;
-    let spacing = 1.0 / f32::from(u8::try_from(last).ok()?);
-    let mut line: Vec<[f32; 2]> = heights
-        .iter()
-        .zip(0u8..)
-        .map(|(&z, i)| [f32::from(i) * spacing, z])
-        .collect();
-    if let Some(seed) = options.jag {
-        line = jagged(&line, seed);
-    }
-    let mut canvas = Canvas::filled(options.land);
-    // Each segment's column, from the shore's far edge up to z = 0, then the water over it.
-    for pair in line.windows(2) {
-        let &[[xa, za], [xb, zb]] = pair else {
-            continue;
-        };
-        canvas.convex(
-            &[[xa, 0.0], [xb, 0.0], [xb, zb + band], [xa, za + band]],
-            band_colour,
-        );
-        let column = [[xa, 0.0], [xb, 0.0], [xb, zb], [xa, za]];
-        match options.water {
-            Some(water) => canvas.convex(&column, water),
-            None => canvas.subtract(&column),
+        if outline.len() < 3 {
+            return None;
+        }
+        for piece in ear_pieces(&outline) {
+            match paint {
+                Some(paint) => canvas.convex(&piece, paint),
+                None => canvas.subtract(&piece),
+            }
         }
     }
-    options.finish(&mut canvas);
     Some(canvas)
 }
 
-/// `line` with a seeded zigzag point between each pair of its points, pushed off the line by up
-/// to a third of the segment's length.
-fn jagged(line: &[[f32; 2]], seed: u32) -> Vec<[f32; 2]> {
-    let mut random = Seeded::new(seed);
-    let mut out = Vec::with_capacity(line.len().saturating_mul(3));
-    for pair in line.windows(2) {
-        let &[[xa, za], [xb, zb]] = pair else {
-            continue;
+/// Whether `from` and `to` both lie on the same side of the square.
+fn along_a_side(from: [f32; 2], to: [f32; 2]) -> bool {
+    let on_edge = |v: f32| !(1e-4..=1.0 - 1e-4).contains(&v);
+    (0..2).any(|axis| {
+        let (Some(&a), Some(&b)) = (from.get(axis), to.get(axis)) else {
+            return false;
         };
-        out.push([xa, za]);
-        for t in [0.33f32, 0.66] {
-            let push = (random.next() - 0.5) * 0.66 * (xb - xa).hypot(zb - za);
-            out.push([
-                xa + (xb - xa) * t,
-                (za + (zb - za) * t + push).clamp(0.0, 1.0),
-            ]);
-        }
-    }
-    if let Some(&end) = line.last() {
-        out.push(end);
-    }
-    out
+        on_edge(a) && on_edge(b) && (a - b).abs() < 1e-4
+    })
 }
 
-/// A pond in a field: a seeded round-ish water outline, eleven corners at radii between 0.35 and
-/// 0.5 about the square's centre.
-fn pond(seed: u32, options: &[&str]) -> Option<Canvas> {
-    let options = ShoreOptions::parse(options, colour("cyan")?)?;
-    let mut random = Seeded::new(seed);
-    let ring: Vec<[f32; 2]> = (0..11u8)
-        .map(|i| {
-            let angle = core::f32::consts::TAU * f32::from(i) / 11.0;
-            let (sin, cos) = angle.sin_cos();
-            let radius = 0.35 + 0.15 * random.next();
-            [0.5 + radius * cos, 0.5 + radius * sin]
+/// The distance from `from` to `to`.
+fn from_to(from: [f32; 2], to: [f32; 2]) -> f32 {
+    (to[0] - from[0]).hypot(to[1] - from[1])
+}
+
+/// Two points between `from` and `to`, pushed off the straight line by up to 8% of its length
+/// but kept off the square's edge, for a ragged edge between two areas. They depend on `seed`
+/// and the chord alone, not its direction, so two areas sharing a chord share its zigzag.
+fn zigzag(from: [f32; 2], to: [f32; 2], seed: u32) -> Vec<[f32; 2]> {
+    let swapped = (to[0], to[1]) < (from[0], from[1]);
+    let (from, to) = if swapped { (to, from) } else { (from, to) };
+    let (dx, dz) = (to[0] - from[0], to[1] - from[1]);
+    let length = dx.hypot(dz);
+    if length < 0.05 {
+        return Vec::new();
+    }
+    let key = from.iter().chain(&to).fold(seed, |key, v| {
+        key.wrapping_mul(31).wrapping_add(quantise(*v))
+    });
+    let mut random = Seeded::new(key);
+    let (nx, nz) = (-dz / length, dx / length);
+    let mut points: Vec<[f32; 2]> = [0.33f32, 0.66]
+        .into_iter()
+        .map(|t| {
+            let push = (random.next() - 0.5) * 0.16 * length;
+            [
+                (from[0] + dx * t + nx * push).clamp(0.05, 0.95),
+                (from[1] + dz * t + nz * push).clamp(0.05, 0.95),
+            ]
         })
         .collect();
-    let mut canvas = Canvas::filled(options.land);
-    if let Some(water) = options.water {
-        canvas.polygon(&ring, water);
+    if swapped {
+        points.reverse();
     }
-    options.finish(&mut canvas);
-    Some(canvas)
+    points
+}
+
+/// `v` in 96ths, as a hash key.
+fn quantise(v: f32) -> u32 {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "the value lies in 0..=1, so the rounded product fits"
+    )]
+    let key = (v * 96.0).round() as u32;
+    key
 }
 
 /// The solid ground pieces `slab:<colour>` (a block filling the box) and `ridge:<colour>` (a
@@ -413,226 +408,6 @@ impl Seeded {
     fn next(&mut self) -> f32 {
         f32::from(self.bits()) / 65_536.0
     }
-
-    /// A whole number below `n`.
-    fn below(&mut self, n: u32) -> u32 {
-        u32::from(self.bits()).wrapping_mul(n) >> 16
-    }
-}
-
-/// An angular patch of ground on a four by four grid, as the game's olive patches are drawn:
-/// cells eaten in from the outside by `seed`, bare corners cut at 45 degrees and some notches
-/// half filled. Each row and column keeps a cell, so the patch spans the square.
-fn patch(paint: Paint, seed: u32) -> Canvas {
-    const N: i32 = 4;
-    const STEP: f32 = 0.25;
-    let mut random = Seeded::new(seed);
-    let mut kept = [true; 16];
-    let index = |i: i32, j: i32| -> Option<usize> {
-        ((0..N).contains(&i) && (0..N).contains(&j))
-            .then(|| usize::try_from(i.wrapping_mul(N).wrapping_add(j)).ok())
-            .flatten()
-    };
-    let at = |kept: &[bool; 16], i: i32, j: i32| -> bool {
-        index(i, j)
-            .and_then(|k| kept.get(k))
-            .copied()
-            .unwrap_or(false)
-    };
-    let count = |cells: &mut dyn Iterator<Item = bool>| cells.filter(|&k| k).count();
-    let drops = 4u32.saturating_add(random.below(4));
-    let mut dropped = 0u32;
-    for _ in 0..64 {
-        if dropped == drops {
-            break;
-        }
-        let i = i32::try_from(random.below(4)).unwrap_or(0);
-        let j = i32::try_from(random.below(4)).unwrap_or(0);
-        let border = i == 0 || j == 0 || i == N - 1 || j == N - 1;
-        let open = [(-1, 0), (1, 0), (0, -1), (0, 1)]
-            .iter()
-            .any(|&(di, dj)| !at(&kept, i.wrapping_add(di), j.wrapping_add(dj)));
-        let row_left = count(&mut (0..N).map(|jj| at(&kept, i, jj))) > 1;
-        let column_left = count(&mut (0..N).map(|ii| at(&kept, ii, j))) > 1;
-        // Only cells reached from outside go, so the patch has no holes.
-        if let Some(cell) = index(i, j).and_then(|k| kept.get_mut(k))
-            && *cell
-            && (border || open)
-            && row_left
-            && column_left
-        {
-            *cell = false;
-            dropped = dropped.saturating_add(1);
-        }
-    }
-    let place = |n: i32| f32::from(i16::try_from(n).unwrap_or(0)) * STEP;
-    let mut canvas = Canvas::blank();
-    for i in 0..N {
-        for j in 0..N {
-            let (x0, z0) = (place(j), place(i));
-            let (x1, z1) = (x0 + STEP, z0 + STEP);
-            let beside = |di: i32, dj: i32| at(&kept, i.wrapping_add(di), j.wrapping_add(dj));
-            // Corners in outline order: each corner, whether it is the low one along x and
-            // along z, and whether a cell is kept beside it along x and along z.
-            let corners = [
-                ([x0, z0], (true, true), beside(0, -1), beside(-1, 0)),
-                ([x1, z0], (false, true), beside(0, 1), beside(-1, 0)),
-                ([x1, z1], (false, false), beside(0, 1), beside(1, 0)),
-                ([x0, z1], (true, false), beside(0, -1), beside(1, 0)),
-            ];
-            if at(&kept, i, j) {
-                let mut outline = Vec::new();
-                for (k, &([x, z], (low_x, low_z), side, end)) in corners.iter().enumerate() {
-                    if !side && !end && random.next() < 0.5 {
-                        let dx = if low_x { STEP * 0.5 } else { -STEP * 0.5 };
-                        let dz = if low_z { STEP * 0.5 } else { -STEP * 0.5 };
-                        if k.is_multiple_of(2) {
-                            outline.extend([[x, z + dz], [x + dx, z]]);
-                        } else {
-                            outline.extend([[x + dx, z], [x, z + dz]]);
-                        }
-                    } else {
-                        outline.push([x, z]);
-                    }
-                }
-                canvas.polygon(&outline, paint);
-            } else if let Some(&([x, z], (low_x, low_z), _, _)) = corners
-                .iter()
-                .find(|&&(_, _, side, end)| side && end && random.next() < 0.4)
-            {
-                // A notch between kept cells is half filled, along its diagonal.
-                let far_x = if low_x { x1 } else { x0 };
-                let far_z = if low_z { z1 } else { z0 };
-                canvas.polygon(&[[x, z], [far_x, z], [x, far_z]], paint);
-            }
-        }
-    }
-    canvas
-}
-
-/// A dual carriageway along `x` narrowing to `narrow` of its width at `x = 0`: its median
-/// tapers with it, to a point with `point`; with `fork` the carriageways part over bare ground
-/// from mid length to the narrow end; with `verge` brown-olive verges fill the box beside it.
-fn highway_taper(narrow: f32, options: &[&str]) -> Option<Canvas> {
-    let (mut point, mut fork, mut verge) = (false, false, false);
-    for option in options {
-        match *option {
-            "point" => point = true,
-            "fork" => fork = true,
-            "verge" => verge = true,
-            _ => return None,
-        }
-    }
-    let mut canvas = if verge {
-        Canvas::filled(colour("moss")?)
-    } else {
-        Canvas::blank()
-    };
-    // Half widths about z = 0.5: the roadway's, the median's and the fork's gap.
-    let half = |x: f32| narrow.midpoint((1.0 - narrow) * x);
-    let median = |x: f32| {
-        if point {
-            0.07 * half(x) * x
-        } else {
-            0.07 * half(x)
-        }
-    };
-    let gap = |x: f32| {
-        if fork {
-            0.6 * half(0.0) * (1.0 - x / 0.55).max(0.0)
-        } else {
-            0.0
-        }
-    };
-    canvas.polygon(
-        &[
-            [0.0, 0.5 - half(0.0)],
-            [1.0, 0.0],
-            [1.0, 1.0],
-            [0.0, 0.5 + half(0.0)],
-        ],
-        ASPHALT,
-    );
-    let start = if fork { 0.55 } else { 0.0 };
-    let mut middle = vec![[1.0, 0.5 - median(1.0)], [1.0, 0.5 + median(1.0)]];
-    if median(start) > 0.0 {
-        middle.extend([[start, 0.5 + median(start)], [start, 0.5 - median(start)]]);
-    } else {
-        middle.push([start, 0.5]);
-    }
-    canvas.polygon(&middle, colour("olive")?);
-    if fork {
-        canvas.cut(&[[0.55, 0.5], [0.0, 0.5 - gap(0.0)], [0.0, 0.5 + gap(0.0)]]);
-    }
-    // A dashed lane line down the middle of each carriageway.
-    for side in [-1.0f32, 1.0] {
-        let lane = |x: f32| [x, 0.5 + side * (half(x) + median(x).max(gap(x))) * 0.5];
-        canvas.dashes(lane(0.0), lane(1.0), 0.02, 7, MARKING);
-    }
-    Some(canvas)
-}
-
-/// A wide road along `x` between olive shoulders, its edges lined.
-fn highway_shoulders() -> Canvas {
-    let mut canvas = Canvas::filled(ASPHALT);
-    let moss = flat_paint(114);
-    canvas.rect([0.0, 0.0], [1.0, 0.1], moss);
-    canvas.rect([0.0, 0.9], [1.0, 1.0], moss);
-    for z in [0.13, 0.86] {
-        canvas.rect([0.0, z], [1.0, z + 0.012], MARKING);
-    }
-    canvas.dashes([0.0, 0.5], [1.0, 0.5], 0.02, 8, MARKING);
-    canvas
-}
-
-/// A road along `x` narrowing toward `x = 0` to `narrow` of its width, its asphalt ending at
-/// `end` with its two lane lines running on as dashes to `x = 0`.
-fn road_taper(narrow: f32, end: f32) -> Canvas {
-    let mut canvas = Canvas::blank();
-    let half_at = |x: f32| narrow.midpoint((1.0 - narrow) * x);
-    let edge = |x: f32, side: f32| [x, 0.5 + side * half_at(x)];
-    canvas.polygon(
-        &[
-            edge(end, -1.0),
-            edge(1.0, -1.0),
-            edge(1.0, 1.0),
-            edge(end, 1.0),
-        ],
-        ASPHALT,
-    );
-    let line = |x: f32, side: f32| [x, 0.5 + side * half_at(x) * 0.45];
-    for side in [-1.0, 1.0] {
-        canvas.dashes(line(0.0, side), line(1.0, side), 0.02, 9, MARKING);
-    }
-    canvas
-}
-
-/// Two roads along `x` either side of a strip of bare ground, filling the box at `x = 0` and
-/// narrowing toward `x = 1` to `narrow` of their width, each with a dashed centre line.
-fn road_pair(narrow: f32) -> Canvas {
-    let mut canvas = Canvas::blank();
-    let inner = 0.08;
-    let width = |x: f32| (0.5 - inner) * (1.0 - (1.0 - narrow) * x);
-    for side in [-1.0f32, 1.0] {
-        let edge = |x: f32, w: f32| [x, 0.5 + side * (inner + w)];
-        canvas.polygon(
-            &[
-                edge(0.0, 0.0),
-                edge(1.0, 0.0),
-                edge(1.0, width(1.0)),
-                edge(0.0, width(0.0)),
-            ],
-            ASPHALT,
-        );
-        canvas.dashes(
-            edge(0.0, width(0.0) * 0.5),
-            edge(1.0, width(1.0) * 0.5),
-            0.02,
-            7,
-            MARKING,
-        );
-    }
-    canvas
 }
 
 /// A road's markings: `centre` a yellow centre line and dashed white lanes, `edges` a yellow
@@ -666,49 +441,183 @@ impl RoadStyle {
     }
 }
 
-/// The road loop of 0x04D2: a thin road round three sides, with two thin lines leaving its
-/// middle toward `x = 1`.
-fn bend_loop() -> Canvas {
+/// A road joining two openings in the square's edge, each a span `a-b` of the perimeter in 48ths
+/// of a side as for [`tile`], so each opening sits where a neighbour's road meets it. The road
+/// leaves each opening square to it for a fifth of the tile, or `d` 48ths when written `a-b~d`,
+/// then runs straight between, marked in `style` down its middle.
+fn link(style: RoadStyle, parts: &[&str]) -> Option<Canvas> {
+    let [first, last] = parts else {
+        return None;
+    };
+    let opening = |text: &str| -> Option<[Vec<[f32; 2]>; 2]> {
+        let (text, depth) = match text.split_once('~') {
+            Some((text, depth)) => (text, f32::from(depth.parse::<u16>().ok()?) / 48.0),
+            None => (text, 0.2),
+        };
+        let mouth = span(text)?;
+        let stub = stub_by(&mouth, depth)?;
+        Some([mouth, stub])
+    };
+    let ([start, out], [end, back]) = (opening(first)?, opening(last)?);
+    let chords = [start, out, back, end];
     let mut canvas = Canvas::blank();
-    canvas.road(
-        &[
-            [-0.05, 0.035],
-            [0.6, 0.035],
-            [0.68, 0.115],
-            [0.68, 0.885],
-            [0.6, 0.965],
-            [-0.05, 0.965],
-        ],
-        0.035,
-        RoadStyle::Plain,
-    );
-    for z in [0.47, 0.53] {
-        canvas.road(&[[0.68, z], [1.05, z]], 0.012, RoadStyle::Plain);
+    let mut line = Vec::with_capacity(chords.len());
+    for chord in &chords {
+        line.push(chord_middle(chord)?);
     }
-    canvas
+    let mut half = f32::INFINITY;
+    for (pair, ends) in chords.windows(2).zip(line.windows(2)) {
+        let ([a, b], &[from, to]) = (pair, ends) else {
+            continue;
+        };
+        let mut corners = a.clone();
+        corners.extend_from_slice(b);
+        canvas.convex(&hull(corners), ASPHALT);
+        half = half.min(across(a, from, to)?).min(across(b, from, to)?);
+    }
+    canvas.markings(&reach_out(&line), 0.85 * half, style);
+    Some(canvas)
 }
 
-/// A junction `form`: `fork`, a straight road along `x` at low `z` from mid length to `x = 1`,
-/// joining a wide road running diagonally down from the `x = 0` edge; `y`, a short road from
-/// the `z = 0` edge meeting a wide diagonal road, the angle between them paved.
-fn junction(form: &str, style: RoadStyle) -> Option<Canvas> {
-    let mut canvas = Canvas::blank();
-    match form {
-        "fork" => {
-            canvas.road(&[[0.3, 0.2], [1.05, 0.2]], 0.15, style);
-            canvas.road(&[[-0.05, 0.18], [1.05, 0.82]], 0.22, style);
-        }
-        "y" => {
-            canvas.polygon(
-                &[[0.4, 0.2], [0.58, 0.2], [1.0, 0.8], [0.45, 0.55]],
-                ASPHALT,
-            );
-            canvas.road(&[[0.47, -0.05], [0.47, 0.45]], 0.11, RoadStyle::Plain);
-            canvas.road(&[[-0.05, 0.4], [1.05, 0.98]], 0.15, style);
-        }
-        _ => return None,
+/// The chord of `mouth` moved `depth` in, square to it, toward the middle.
+fn stub_by(mouth: &[[f32; 2]], depth: f32) -> Option<Vec<[f32; 2]>> {
+    let (first, last) = (*mouth.first()?, *mouth.last()?);
+    let [nx, nz] = inward(mouth)?;
+    Some(vec![
+        [first[0] + nx * depth, first[1] + nz * depth],
+        [last[0] + nx * depth, last[1] + nz * depth],
+    ])
+}
+
+/// The middle of `mouth`'s chord moved `depth` in, square to it, toward the middle.
+fn stub_at(mouth: &[[f32; 2]], depth: f32) -> Option<[f32; 2]> {
+    let middle = chord_middle(mouth)?;
+    let [nx, nz] = inward(mouth)?;
+    Some([
+        (middle[0] + nx * depth).clamp(0.0, 1.0),
+        (middle[1] + nz * depth).clamp(0.0, 1.0),
+    ])
+}
+
+/// The unit normal of `mouth`'s chord that points toward the square's middle.
+fn inward(mouth: &[[f32; 2]]) -> Option<[f32; 2]> {
+    let (first, last) = (*mouth.first()?, *mouth.last()?);
+    let (dx, dz) = (last[0] - first[0], last[1] - first[1]);
+    let length = dx.hypot(dz).max(1e-6);
+    let (nx, nz) = (-dz / length, dx / length);
+    let middle = chord_middle(mouth)?;
+    Some(if (0.5 - middle[0]) * nx + (0.5 - middle[1]) * nz < 0.0 {
+        [-nx, -nz]
+    } else {
+        [nx, nz]
+    })
+}
+
+/// An opening `a-b` round the perimeter, in 48ths of a side; `a-a` is the one point, where an
+/// area only touches the edge, and a span of the whole perimeter is the square.
+fn span(text: &str) -> Option<Vec<[f32; 2]>> {
+    let (a, b) = text.split_once('-')?;
+    let (a, b): (u16, u16) = (a.parse().ok()?, b.parse().ok()?);
+    if a > b || b > 384 {
+        return None;
     }
-    Some(canvas)
+    if a == b {
+        return Some(vec![perimeter(f32::from(a) / 48.0)]);
+    }
+    if b.saturating_sub(a) >= 192 {
+        return Some(vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]);
+    }
+    Some(mouth(f32::from(a) / 48.0, f32::from(b) / 48.0))
+}
+
+/// `line` lengthened by 0.05 past each end along its end segments, so its markings reach the
+/// square's edge.
+fn reach_out(line: &[[f32; 2]]) -> Vec<[f32; 2]> {
+    let push = |end: [f32; 2], before: [f32; 2]| {
+        let (dx, dz) = (end[0] - before[0], end[1] - before[1]);
+        let length = dx.hypot(dz).max(1e-6);
+        [end[0] + dx * 0.05 / length, end[1] + dz * 0.05 / length]
+    };
+    let mut out = line.to_vec();
+    if let (Some(&first), Some(&second), Some(head)) = (line.first(), line.get(1), out.first_mut())
+    {
+        *head = push(first, second);
+    }
+    if let ([.., before, last], Some(tail)) = (line, out.last_mut()) {
+        *tail = push(*last, *before);
+    }
+    out
+}
+
+/// The point `p` of the way round the square's perimeter, one unit a side from `(0, 0)`.
+fn perimeter(p: f32) -> [f32; 2] {
+    let p = p.rem_euclid(4.0);
+    if p <= 1.0 {
+        [p, 0.0]
+    } else if p <= 2.0 {
+        [1.0, p - 1.0]
+    } else if p <= 3.0 {
+        [3.0 - p, 1.0]
+    } else {
+        [0.0, 4.0 - p]
+    }
+}
+
+/// An opening from `a` to `b` round the perimeter: its ends and the square's corners between.
+fn mouth(a: f32, b: f32) -> Vec<[f32; 2]> {
+    let mut points = vec![perimeter(a)];
+    for corner in 1..8u8 {
+        let at = f32::from(corner);
+        if at > a && at < b {
+            points.push(perimeter(at));
+        }
+    }
+    points.push(perimeter(b));
+    points
+}
+
+/// The middle of an opening's chord, from its first point to its last.
+fn chord_middle(mouth: &[[f32; 2]]) -> Option<[f32; 2]> {
+    let (first, last) = (mouth.first()?, mouth.last()?);
+    Some([
+        f32::midpoint(first[0], last[0]),
+        f32::midpoint(first[1], last[1]),
+    ])
+}
+
+/// Half the opening's width across the line from `from` to `to`.
+fn across(mouth: &[[f32; 2]], from: [f32; 2], to: [f32; 2]) -> Option<f32> {
+    let (first, last) = (mouth.first()?, mouth.last()?);
+    let (dx, dz) = (to[0] - from[0], to[1] - from[1]);
+    let length = dx.hypot(dz).max(1e-6);
+    let (nx, nz) = (-dz / length, dx / length);
+    Some(0.5 * ((last[0] - first[0]) * nx + (last[1] - first[1]) * nz).abs())
+}
+
+/// The convex hull of `points`, counter-clockwise.
+fn hull(mut points: Vec<[f32; 2]>) -> Vec<[f32; 2]> {
+    points.sort_by(|p, q| p[0].total_cmp(&q[0]).then(p[1].total_cmp(&q[1])));
+    let turn = |o: [f32; 2], a: [f32; 2], b: [f32; 2]| {
+        (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+    };
+    let chain = |points: &mut dyn Iterator<Item = [f32; 2]>| {
+        let mut side: Vec<[f32; 2]> = Vec::new();
+        for p in points {
+            while let [.., a, b] = side.as_slice() {
+                if turn(*a, *b, p) > 1e-9 {
+                    break;
+                }
+                side.pop();
+            }
+            side.push(p);
+        }
+        side.pop();
+        side
+    };
+    let mut lower = chain(&mut points.iter().copied());
+    let upper = chain(&mut points.iter().rev().copied());
+    lower.extend(upper);
+    lower
 }
 
 /// Flat ground being painted: convex pieces in the unit square on `y = 0`, none overlapping.
@@ -742,14 +651,6 @@ impl Canvas {
     fn polygon(&mut self, outline: &[[f32; 2]], paint: Paint) {
         for piece in star_pieces(outline) {
             self.convex(&piece, paint);
-        }
-    }
-
-    /// Cuts `outline` (star-shaped, as for [`Self::polygon`]) out of what is drawn, leaving bare
-    /// ground.
-    fn cut(&mut self, outline: &[[f32; 2]]) {
-        for piece in star_pieces(outline) {
-            self.subtract(&piece);
         }
     }
 
@@ -794,46 +695,9 @@ impl Canvas {
         self.pieces = kept;
     }
 
-    /// Paints a band of `width` along the polyline `line`, one quad per segment, the joints
-    /// filled.
-    fn band(&mut self, line: &[[f32; 2]], width: f32, paint: Paint) {
-        let half = width * 0.5;
-        for pair in line.windows(2) {
-            let &[a, b] = pair else { continue };
-            let [dx, dz] = [b[0] - a[0], b[1] - a[1]];
-            let len = dx.hypot(dz);
-            if len <= 0.0 {
-                continue;
-            }
-            let [nx, nz] = [-dz / len * half, dx / len * half];
-            self.convex(
-                &[
-                    [a[0] + nx, a[1] + nz],
-                    [b[0] + nx, b[1] + nz],
-                    [b[0] - nx, b[1] - nz],
-                    [a[0] - nx, a[1] - nz],
-                ],
-                paint,
-            );
-        }
-        // A joint's outer wedge: a square turned to the bend's halfway direction.
-        for &[x, z] in line.iter().skip(1).take(line.len().saturating_sub(2)) {
-            let ring: Vec<[f32; 2]> = (0..8u8)
-                .map(|i| {
-                    let angle = core::f32::consts::TAU * f32::from(i) / 8.0;
-                    let (sin, cos) = angle.sin_cos();
-                    [x + half * cos, z + half * sin]
-                })
-                .collect();
-            self.convex(&ring, paint);
-        }
-    }
-
-    /// Paints a road of half width `half` along `line`, its corners mitred, then its `style`'s
-    /// markings.
-    fn road(&mut self, line: &[[f32; 2]], half: f32, style: RoadStyle) {
+    /// Paints `style`'s lines along `line` for a road `half` wide each side, over what is drawn.
+    fn markings(&mut self, line: &[[f32; 2]], half: f32, style: RoadStyle) {
         let length = arc_length(line);
-        self.strip(line, (-half, half), (0.0, length), ASPHALT);
         let solid = |canvas: &mut Self, at: f32, paint: Paint| {
             canvas.strip(line, (at - LINE, at + LINE), (0.0, length), paint);
         };
@@ -907,39 +771,6 @@ impl Canvas {
                 );
             }
             start = end;
-        }
-    }
-
-    /// This canvas with `options` applied in turn: `t` swaps `x` and `z`, `m` mirrors `x`.
-    fn turned(mut self, options: &[&str]) -> Option<Self> {
-        for option in options {
-            let map: fn([f32; 2]) -> [f32; 2] = match *option {
-                "t" => |[x, z]| [z, x],
-                "m" => |[x, z]| [1.0 - x, z],
-                _ => return None,
-            };
-            for (piece, _) in &mut self.pieces {
-                for point in piece.iter_mut() {
-                    *point = map(*point);
-                }
-            }
-        }
-        Some(self)
-    }
-
-    /// Paints `count` dashes of `width` from `from` toward `to`, the first at `from`, each half
-    /// its share of the length.
-    fn dashes(&mut self, from: [f32; 2], to: [f32; 2], width: f32, count: u8, paint: Paint) {
-        let at = |t: f32| {
-            [
-                from[0] + (to[0] - from[0]) * t,
-                from[1] + (to[1] - from[1]) * t,
-            ]
-        };
-        let step = 1.0 / f32::from(count);
-        for i in 0..count {
-            let t = step * f32::from(i);
-            self.band(&[at(t), at(t + step * 0.5)], width, paint);
         }
     }
 
@@ -1026,6 +857,41 @@ fn star_pieces(outline: &[[f32; 2]]) -> Vec<Vec<[f32; 2]>> {
         .zip(outline.iter().cycle().skip(1))
         .map(|(&a, &b)| vec![centre, a, b])
         .collect()
+}
+
+/// The simple polygon `outline` cut into triangles by clipping ears, for outlines that are not
+/// star-shaped.
+fn ear_pieces(outline: &[[f32; 2]]) -> Vec<Vec<[f32; 2]>> {
+    let mut rest = counter_clockwise(&dedup(outline.to_vec()));
+    let mut out = Vec::new();
+    let mut misses = 0usize;
+    while rest.len() > 3 && misses < rest.len() {
+        let (Some(&a), Some(&b), Some(&c)) = (rest.first(), rest.get(1), rest.get(2)) else {
+            break;
+        };
+        let turn = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
+        let ear = turn > 1e-9 && !rest.iter().skip(3).any(|&p| within_triangle(p, [a, b, c]));
+        if ear {
+            out.push(vec![a, b, c]);
+            rest.remove(1);
+            misses = 0;
+        } else {
+            rest.rotate_left(1);
+            misses = misses.saturating_add(1);
+        }
+    }
+    if rest.len() == 3 {
+        out.push(rest);
+    }
+    out
+}
+
+/// Whether `p` lies in the counter-clockwise triangle `t` or on its edges.
+fn within_triangle(p: [f32; 2], t: [[f32; 2]; 3]) -> bool {
+    let [a, b, c] = t;
+    let side =
+        |u: [f32; 2], v: [f32; 2]| (v[0] - u[0]) * (p[1] - u[1]) - (v[1] - u[1]) * (p[0] - u[0]);
+    side(a, b) >= -1e-9 && side(b, c) >= -1e-9 && side(c, a) >= -1e-9
 }
 
 /// Whether `outline` turns the same way at every corner.
@@ -1164,24 +1030,17 @@ mod tests {
     fn layers_tile_the_square_without_overlap() {
         // A filled square with layers over it covers the square exactly once.
         for name in [
-            "flat:corner:khaki:sand:45x45",
-            "flat:highway:taper:70:verge",
-            "flat:highway:shoulders",
-            "flat:shore:25-75-50:22:sand",
-            "flat:shore:55-75-55:20:sand:r",
-            "flat:shore:pond:2:llawn:p8x8",
-            "flat:shore:85-80-70-20-100-100:2:olive:j1",
+            "flat:tile:khaki:sand@84-120:beige@72-84:j52",
+            "flat:tile:moss:grey@52-92+148-188",
+            "flat:tile:field:water@96-156:sand@84-96+156-180:j61",
+            "flat:tile:water:field@180-252:sand@60-72+168-180:j69",
+            "flat:tile:lawn:cyan@18-30+80-87+114-120+168-169:grey@186-196:j49",
+            "flat:tile:field:water@180-198+108-180:j31",
+            "flat:tile:water:field@180-216+24-60:sand@60-84+168-180:j62",
         ] {
             let area = covered(&mesh(name).expect(name));
             assert!((area - 1.0).abs() < 1e-3, "{name} covers {area}");
         }
-    }
-
-    #[test]
-    fn two_seeds_of_a_patch_differ() {
-        let one = mesh("flat:patch:khaki:10").expect("seed 10");
-        let two = mesh("flat:patch:khaki:11").expect("seed 11");
-        assert_ne!(one.triangles, two.triangles);
     }
 
     #[test]
@@ -1230,28 +1089,51 @@ mod tests {
     const PINNED_COAST: (usize, f64) = (6, 3_821.400_002);
 
     #[test]
-    fn a_bare_shore_leaves_its_water_side_empty() {
-        // The road verge 0x057B: bare ground above the line from (0, 0) to (1, 0.55).
-        let area = covered(&mesh("flat:shore:0-55:6:grey:wnone:ldark:p25x30").expect("verge"));
-        // The grey pad (0.25 by 0.3) lies wholly in the bare triangle.
-        let bare = 0.5 * 0.55 - 0.25 * 0.3;
-        assert!((area - (1.0 - bare)).abs() < 1e-3, "covers {area}");
+    fn a_link_meets_the_edge_only_at_its_openings() {
+        // Openings on z = 0 from x = 0.25 to 0.75, and on z = 1 from x = 0.75 to 0.25.
+        let road = mesh("flat:link:centre:12-36:108-132").expect("link");
+        for ([a, b, c], _) in &road.triangles {
+            for p in [a, b, c] {
+                let on_z_edge = p[2] < 1e-4 || p[2] > 1.0 - 1e-4;
+                assert!(
+                    !on_z_edge || (0.25 - 1e-4..=0.75 + 1e-4).contains(&p[0]),
+                    "{p:?}"
+                );
+                assert!(p[0] > 1e-4 && p[0] < 1.0 - 1e-4, "{p:?} on an x edge");
+            }
+        }
     }
 
     #[test]
-    fn a_jagged_shore_differs_from_its_plain_line() {
-        let plain = mesh("flat:shore:85-80-70-20-100-100:2:olive").expect("plain");
-        let jagged = mesh("flat:shore:85-80-70-20-100-100:2:olive:j1").expect("jagged");
-        assert_ne!(plain.triangles, jagged.triangles);
+    fn a_tile_meets_each_edge_only_in_its_spans() {
+        // Khaki on z = 0 from x = 0.25 to 0.75 and on x = 1 from z = 0.25 to 0.75, nowhere else.
+        let tile = mesh("flat:tile:none:khaki@12-36+60-84:j3").expect("tile");
+        for ([a, b, c], _) in &tile.triangles {
+            for p in [a, b, c] {
+                if p[2] < 1e-4 {
+                    assert!((0.25 - 1e-4..=0.75 + 1e-4).contains(&p[0]), "{p:?}");
+                } else if p[0] > 1.0 - 1e-4 {
+                    assert!((0.25 - 1e-4..=0.75 + 1e-4).contains(&p[2]), "{p:?}");
+                } else {
+                    assert!(p[0] > 1e-4 && p[2] < 1.0 - 1e-4, "{p:?} on a bare edge");
+                }
+            }
+        }
     }
 
     #[test]
-    fn a_mirrored_bend_keeps_its_size_and_area_but_moves() {
-        let bend = mesh("flat:bend:edges").expect("bend");
-        let mirrored = mesh("flat:bend:edges:m").expect("mirrored");
-        assert_eq!(bend.triangles.len(), mirrored.triangles.len());
-        assert!((covered(&bend) - covered(&mirrored)).abs() < 1e-5);
-        assert_ne!(bend.triangles, mirrored.triangles);
+    fn a_jagged_tile_differs_from_its_straight_one() {
+        let straight = mesh("flat:tile:field:water@96-156:sand@84-96+156-180").expect("straight");
+        let jagged = mesh("flat:tile:field:water@96-156:sand@84-96+156-180:j1").expect("jagged");
+        assert_ne!(straight.triangles, jagged.triangles);
+        assert!((covered(&jagged) - 1.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_none_layer_cuts_back_to_bare_ground() {
+        // A full square less a strip from x = 0.25 to 0.75 across it.
+        let pair = mesh("flat:tile:grey:none@12-36+108-132").expect("pair");
+        assert!((covered(&pair) - 0.5).abs() < 1e-4, "{}", covered(&pair));
     }
 
     #[test]
@@ -1259,16 +1141,17 @@ mod tests {
         for name in [
             "flat:fill:mauve",
             "flat:cut:lawn:0:0:0",
-            "flat:highway:taper:30:wiggle",
-            "flat:highway:taper:130",
-            "flat:patch:khaki:x",
-            "flat:shore:50:10:sand",
-            "flat:shore:0-50:10:sand:q",
             "ground:slab:mauve",
             "ground:dome:olive",
-            "flat:jog:wavy",
-            "flat:bend:centre:q",
-            "flat:junction:x:centre",
+            "flat:link:wavy:0-24:96-120",
+            "flat:link:centre:0-24",
+            "flat:link:centre:24-12:96-120",
+            "flat:link:centre:0-24:96-400",
+            "flat:tile:mauve",
+            "flat:tile:none:khaki",
+            "flat:tile:none:khaki@24",
+            "flat:tile:none:khaki@24-12",
+            "flat:tile:none:mauve@0-24",
         ] {
             assert!(mesh(name).is_none(), "{name}");
         }
