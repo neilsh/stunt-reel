@@ -4,7 +4,7 @@ Mirrors ``prop_sheet.mapped_cells`` without its PIL dependency, so the gap ranki
 any stdlib caller can use it. A prop id maps to ``model`` when its row draws a ``generator`` or
 a ``plane``, or an id row of a pack table under ``packs/`` (or of ``prop_assets.toml`` in older
 layouts) or a class row for its class names it (a generator row keeps its generator, and a
-``dress`` row is not a mapping). Any other prop row draws ``box``. Ids listed in ``skip.toml``
+``dress`` row is not a mapping). Any other prop row draws a wireframe of its box, ``box``. Ids listed in ``skip.toml``
 map to ``skip``; an id absent from the map draws nothing from the open data (a wireframe in the
 game).
 """

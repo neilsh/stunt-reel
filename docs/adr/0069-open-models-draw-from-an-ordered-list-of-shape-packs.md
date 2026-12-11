@@ -70,6 +70,7 @@ A solid box also hides a gap: it reads as a model.
 * A sand3d family that lands outranks the `picks` rows for its ids by default; those rows stay for anyone who orders `picks` first, and a later PR drops the ones sand3d covers.
 * Reordering in the web player refits in the worker ([ADR 0068](0068-the-web-player-fits-open-models-in-a-worker.md); 1.6-2.4 s as wasm under Node at `a20f587`), while the page keeps drawing the old models.
 * A pack's licence and credits travel with it (its `PACK.toml`); a pack the list leaves out still ships in the repository.
-* The first phase (#2401) lands the order `picks, generated, kenney`: `sand3d` joins first when its pack has a table (the plan's P3b), and until then the default skips it.
+* The first phase (#2401) lands the default order `picks, generated, kenney`; `sand3d` joins it, first, with its table (the plan's P3b).
+  The default skips any of its packs the open-model folder has no table for, so a folder without `packs/` loads, its id-row props drawing generators or wireframes; an order given by name fails on a pack with no table.
   #2396 had since sent 17 Nature Kit rows back to generators, so `kenney` holds 43 ids with no generator, not 60.
 * Moving parts, a `show_when` tag for retracted gear, and an articulated-planes pack are later decisions; planes stay with `generated`.
