@@ -112,6 +112,9 @@ fn shoot(scene: &FilmScene, look: Look) -> Option<RenderedPage> {
 /// 3.5 m above and below the hub, about 51 pixels at 20 m.
 const RING: [(usize, usize); 2] = [(160, 69), (160, 171)];
 
+/// A point on the blade at rest, raw x about 3.5 m (screen left of the hub).
+const ARM: (usize, usize) = (120, 120);
+
 /// How many pixels differ between `a` and `b`.
 fn differing(a: &RenderedPage, b: &RenderedPage) -> usize {
     let (w, h) = (a.width() as usize, a.height() as usize);
@@ -128,12 +131,19 @@ fn a_fast_rotor_draws_a_disc_and_a_still_one_its_arm() {
             return;
         };
         let fast = shoot(&scene(32), Look::Modern).expect("a GPU drew one page");
+        // The still page draws the arm and leaves the ring clear.
+        let (background, arm) = (pixel(&still, 5, ARM.1), pixel(&still, ARM.0, ARM.1));
+        assert_ne!(arm, background, "the still arm draws at {ARM:?}");
         for (x, y) in RING {
+            let ring = pixel(&fast, x, y);
+            assert_ne!(pixel(&still, x, y), arm, "the still ring is clear");
+            // Partly covered: neither the clear ring nor the solid blade.
             assert_ne!(
-                pixel(&fast, x, y),
+                ring,
                 pixel(&still, x, y),
                 "the disc covers the ring at ({x}, {y})"
             );
+            assert_ne!(ring, arm, "the disc at ({x}, {y}) is see-through");
         }
         assert!(
             differing(&fast, &still) > 3000,
