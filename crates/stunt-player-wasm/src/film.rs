@@ -290,7 +290,13 @@ impl Kit {
                 let timeline = FilmTimeline::from_bytes(flm).map_err(|e| film_error(&e))?;
                 // The open models stand in for the actor shapes the files lack, a custom
                 // shape with no `.ALL` among them as a 1 m box; the island draws the game's.
-                let actors = models.actors();
+                let actors = models.actors_among(|id| {
+                    timeline
+                        .slices()
+                        .iter()
+                        .flat_map(|slice| &slice.record.actors)
+                        .any(|actor| actor.shape_id == id)
+                });
                 let inputs = SceneInputs {
                     film: &[],
                     shapes: Some(ShapeSource::Res(&regions)),

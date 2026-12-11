@@ -4,6 +4,7 @@
 //! bytes with the names their messages quote, and what the CLI prints goes through
 //! [`AssemblyLog`]. That is what lets the web player share it (issue #2135).
 
+use std::collections::HashSet;
 use std::time::Duration;
 
 use glam::Mat4;
@@ -17,7 +18,7 @@ use stunt_core::link::{LinkError, SHAPE_INDEX_LIMIT};
 use stunt_core::scene::{FilmScene, SceneError, SceneInputs, SceneReport, ShapeNames, ShapeSource};
 use stunt_core::sod::{AngleBank, DecodeMode, ShadeLight, decode_sod, decode_sod_painted};
 use stunt_core::vfs::{ResRegions, res_regions};
-use stunt_core::world::SceneryTree;
+use stunt_core::world::{SceneryTree, scenery_shape_ids};
 
 use crate::island_features::{OpenModels, Role};
 
@@ -227,12 +228,27 @@ pub fn assemble(
         (None, _) => None,
     };
     let regions = split(&shapes, log)?;
+    // Only the models the film can draw are cloned: its actors' shapes and, on the kit island,
+    // the shapes its scenery tree places, which are all the scene reads of them.
+    let in_film: HashSet<u16> = timeline
+        .slices()
+        .iter()
+        .flat_map(|slice| &slice.record.actors)
+        .map(|actor| actor.shape_id)
+        .collect();
     let (actor_models, scenery_models) = match (kit, open_models) {
-        (Some(open_model), _) => (open_model.actors(), open_model.all(Role::Scenery)),
+        (Some(open_model), _) => {
+            let placed = scenery.map_or_default(|s| scenery_shape_ids(s).shapes);
+            (
+                open_model.actors_among(|id| in_film.contains(&id)),
+                open_model.all_among(Role::Scenery, |id| placed.contains(&id)),
+            )
+        }
         (None, Some(open_model)) => (
             open_model
                 .props
                 .iter()
+                .filter(|p| in_film.contains(&p.id))
                 .filter_map(|p| open_model.lookup(p.id, Role::Actor))
                 .collect(),
             Vec::new(),

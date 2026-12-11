@@ -311,3 +311,22 @@ Checked in headless Firefox 162 with WebGPU on lavapipe (the adapter offers the 
 - Against the clip-distances device, the variant differs by 0 to 5 pixels of a 320 by 240 canvas in the classic look and by 5 to 629 in the modern and diagnostic looks; in the one inspected (modern, 300) the differing pixels lie along one long line across the ground.
 - With `EDGE_CLIP_BAND` set to 1,000,000 on the clip-distances device, all nine canvases match the variant's pixel for pixel, so on these canvases the variant's only difference is the band, which lavapipe's line rasteriser needs ([`lavapipe-line-clip.md`](../../../research/parity/lavapipe/lavapipe-line-clip.md)); a GPU without the feature, such as Firefox on the owner's Windows laptop, is not yet checked.
 
+
+## Generators built once and films clone only their models (#2446)
+
+`load_props` builds each generator's mesh once per name and clones it for every further row naming it (2,286 rows naming 792 generators); `crease_normals` welds corners through a hash map and precomputes each triangle's turning flag, smooth normals, face normal and corner angles, adding in the order it did, so every normal is bit-identical; and `assemble` clones only the film's actor models and, on the kit island, the scenery models its tree places, not every prop.
+The load bench's digest (`DIGEST=1`) is `57f30b7d595ca8b8` before and after, and CTRY's and INTRO's first frames on the kit island are byte-identical PNGs.
+Measured on `main` at `9faf1e9` and on this change, in a 4-core cloud container, with [`load-bench/`](load-bench/) on a deflated zip of `data/open` and `assets/packs` (23 MB), and `stuntreel <film> --force-open-models --headless --software-only --report-timing --report-memory --ticks 1`:
+
+| Measure | `main` | This change |
+|---|---|---|
+| Open-model load, native (3 loads, ms) | 579, 556, 559 | 338, 316, 344 |
+| Open-model load, wasm under Node 22 (3 loads, ms) | 972, 722, 726 | 592, 416, 414 |
+| `fit`, wasm under Node 22 (ms) | 729 | 407 |
+| CTRY on the kit island: `scene_build` (ms), process wall (s) | 111-124, 1.10-1.13 | 87-91, 0.76-0.84 |
+| CTRY: resident after the scene is built, peak (MiB) | 192, 422 | 132, 349 |
+| INTRO: `scene_build` (ms); resident after the scene, peak (MiB) | 648; 263, 463 | 622; 203, 411 |
+
+Memoising alone took the native load from about 558 to 370 ms, and the faster `crease_normals` the rest; the film figures are the per-film clone's.
+`mise run ab` times a film rendered from its `.ALL`, which takes none of these paths, so it was not run.
+The bench now passes `load_open_models` its pack order (`PackOrder::default()`), which it had lacked since that argument was added.
