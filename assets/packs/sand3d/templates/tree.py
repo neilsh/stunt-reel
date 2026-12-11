@@ -6,10 +6,12 @@ four), square pyramids (a pine's tiers), tapering four-sided trunks, thin triang
 fronds); so a row lists its pieces, each in fractions of the prop's box, and the template draws
 each as a convex hull. Balls take as much detail as the budget left by the other pieces pays
 for: a square ring between two poles, an icosahedron or a finer one. The seed (the id) shades
-every piece a little and nudges each ball's place and size, a crown's
-corners and every other pine tier's turn, so no tree is a copy of the game's. The model is exactly W x L x H mm, its floor
-its lowest piece.
+every piece a little and nudges each ball's place and size, a crown's lumps and every other
+pine tier's turn, so no tree is a copy of the game's. The model is exactly W x L x H mm, its
+floor its lowest piece.
 """
+
+import math
 
 import sand3d as s3d
 from parts.box import Box
@@ -19,7 +21,7 @@ from parts.tree import BALL_TRIS, LEAF, ball, leaf, solid
 #: The kinds of piece a row may list.
 KINDS = ("ball", "crown", "solid", "leaf")
 #: How far the seed moves a ball, of its own size; how much it grows or shrinks it; how much
-#: lighter or darker it shades it; how far it moves a crown's corner, of the crown's size.
+#: it shades a piece; how far it moves a crown's corner, of the crown's size.
 SHIFT, GROW, SHADE, LUMP = 0.15, 0.15, 0.1, 0.06
 
 
@@ -39,8 +41,9 @@ def tree(
             ["ball", x0, x1, y0, y1, z0, z1, colour]: a ball of leaves (a crown's lobe, a
                 bush) filling those fractions of the box (x -X to +X, y -Y to +Y, z floor to
                 top);
-            ["crown", colour, [[x, y, z], ...]]: a whole crown as one smooth convex solid through
-                its corners, for a tree whose budget cannot pay for its balls;
+            ["crown", colour, [[x, y, z], ...]]: a whole crown as one smooth round solid filling
+                the box its corners fill, through as many corners, for a tree whose budget
+                cannot pay for its balls;
             ["solid", colour, [[x, y, z], ...]]: the convex solid through four or more corners
                 in fractions of the box (a trunk, a pine's tier, a branch, a pot);
             ["leaf", colour, [[x, y, z], ...]]: a thin flat leaf through three or four corners
@@ -82,10 +85,12 @@ def tree(
 
 def vary(pieces: tuple[tuple[object, ...], ...], seed: int) -> list[tuple[object, ...]]:
     """`pieces` nudged by `seed`: each ball moved and grown or shrunk by up to `SHIFT` and
-    `GROW` of its size and, like a crown, shaded up to `SHADE` lighter or darker; every other
-    piece shaded up to `SHADE` lighter only (a darker trunk lands on a blue-grey); each crown corner moved up
-    to `LUMP` of the crown's size; and every other pine tier (a five-corner solid off the
-    ground, counted from the bottom) turned an eighth (see `turned`)."""
+    `GROW` of its size; a crown redrawn as a round hull through as many corners, spread evenly
+    over the box its corners fill, each moved up to `LUMP` of its size; every other pine tier
+    (a five-corner solid off the ground, counted from the bottom) turned an eighth (see
+    `turned`); and each piece shaded by up to `SHADE`, balls and crowns darker only (a lighter
+    olive lands on a bright grass green), the rest lighter only (a darker trunk lands on a
+    blue-grey)."""
 
     def jig(k: int, salt: int) -> float:
         return (mix(seed, k * 8 + salt) % 2001) / 1000 - 1  # -1 to 1
@@ -111,21 +116,37 @@ def vary(pieces: tuple[tuple[object, ...], ...], seed: int) -> list[tuple[object
                 mid = (lo + hi) / 2 + SHIFT * (hi - lo) * jig(k, a)
                 half = (hi - lo) / 2 * grow
                 box += [mid - half, mid + half]
-            out.append(("ball", *box, shade(str(piece[7]), 1 + SHADE * jig(k, 7))))
+            out.append(("ball", *box, shade(str(piece[7]), 1 - SHADE * abs(jig(k, 7)))))
         elif kind == "crown":
             corners = [[float(c) for c in p] for p in piece[2]]  # type: ignore[attr-defined]
-            mid = [sum(p[a] for p in corners) / len(corners) for a in range(3)]
+            lo = [min(p[a] for p in corners) for a in range(3)]
+            hi = [max(p[a] for p in corners) for a in range(3)]
             moved = [
-                [mid[a] + (p[a] - mid[a]) * (1 + LUMP * jig(k * 64 + i, a)) for a in range(3)]
-                for i, p in enumerate(corners)
+                [
+                    (lo[a] + hi[a]) / 2
+                    + (hi[a] - lo[a]) / 2 * d[a] * (1 + LUMP * jig(k * 64 + i, a))
+                    for a in range(3)
+                ]
+                for i, d in enumerate(sphere(len(corners)))
             ]
-            out.append(("crown", shade(str(piece[1]), 1 + SHADE * jig(k, 7)), moved))
+            out.append(("crown", shade(str(piece[1]), 1 - SHADE * abs(jig(k, 7))), moved))
         elif k in tiers[1::2]:
             out.append(
                 ("solid", shade(str(piece[1]), 1 + SHADE * abs(jig(k, 7))), turned(piece, reach))
             )
         else:
             out.append((kind, shade(str(piece[1]), 1 + SHADE * abs(jig(k, 7))), piece[2]))
+    return out
+
+
+def sphere(n: int) -> list[tuple[float, float, float]]:
+    """`n` points spread evenly over the unit sphere (a Fibonacci spiral, pole to pole)."""
+    golden = math.pi * (3 - math.sqrt(5))
+    out = []
+    for i in range(n):
+        z = 1 - 2 * (i + 0.5) / n
+        r = math.sqrt(1 - z * z)
+        out.append((r * math.cos(golden * i), r * math.sin(golden * i), z))
     return out
 
 

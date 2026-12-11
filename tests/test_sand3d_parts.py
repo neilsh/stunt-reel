@@ -328,3 +328,56 @@ def test_a_varied_tree_still_reaches_0_and_1_on_each_axis(monkeypatch: pytest.Mo
     for axis in range(3):
         assert min(p[axis] for p in points) == 0
         assert max(p[axis] for p in points) == 1
+
+
+def _tier(half: float, z0: float, z1: float) -> tuple[object, ...]:
+    """A square pine tier about (0.5, 0.5): four base corners at `z0`, its apex at `z1`."""
+    lo, hi = 0.5 - half, 0.5 + half
+    base = [[lo, lo, z0], [hi, lo, z0], [hi, hi, z0], [lo, hi, z0]]
+    return ("solid", "#204020", [*base, [0.5, 0.5, z1]])
+
+
+def test_every_other_pine_tier_turns_out_to_root_two_held_to_the_bottom_tier(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A turned tier's diamond reaches half-side x sqrt 2, but no wider than the bottom tier."""
+    tree = _load(monkeypatch, "templates/tree.py")
+    trunk = (
+        "solid",
+        "#604020",
+        [[0.45, 0.45, 0], [0.55, 0.45, 0], [0.5, 0.55, 0], [0.5, 0.5, 0.2]],
+    )
+    narrow = (trunk, _tier(0.5, 0.1, 0.5), _tier(0.2, 0.4, 0.8), _tier(0.1, 0.7, 1))
+    wide = (trunk, _tier(0.4, 0.1, 0.5), _tier(0.35, 0.4, 1))
+    for pieces, half in ((narrow, 0.2 * 2**0.5), (wide, 0.4)):
+        turned = tree.vary(pieces, 0x0361)[2][2]
+        assert [v for p in turned[:4] for v in p[:2]] == pytest.approx(
+            [0.5 + half, 0.5, 0.5, 0.5 + half, 0.5 - half, 0.5, 0.5, 0.5 - half]
+        )
+    assert tree.vary(narrow, 0x0361)[1][2] == narrow[1][2]  # the bottom tier keeps its square
+    assert tree.vary(narrow, 0x0361)[3][2] == narrow[3][2]
+
+
+def test_varied_foliage_only_shades_darker_and_wood_only_lighter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A lighter olive lands on grass green and a darker trunk on blue-grey, so balls and crowns
+    shade darker or stay, solids and leaves lighter or stay."""
+    tree = _load(monkeypatch, "templates/tree.py")
+    trunk = ("solid", "#604020", [[0.4, 0.4, 0], [0.6, 0.4, 0], [0.5, 0.6, 0], [0.5, 0.5, 1]])
+    frond = ("leaf", "#305018", [[0, 0, 1], [1, 0, 1], [0.5, 1, 0.9]])
+    ball = ("ball", 0, 1, 0, 1, 0.3, 1, "#647718")
+    crown = ("crown", "#647718", [[0, 0, 0.3], [1, 0, 0.3], [0.5, 1, 0.3], [0.5, 0.5, 1]])
+    pieces = (trunk, frond, ball, crown)
+    changed = [0, 0, 0, 0]
+    for seed in range(100):
+        for k, piece in enumerate(tree.vary(pieces, seed)):
+            was = tree.shade(str(pieces[k][-1 if k == 2 else 1]), 1)
+            now = str(piece[-1 if k == 2 else 1])
+            channels = [(int(was[i : i + 2], 16), int(now[i : i + 2], 16)) for i in (1, 3, 5)]
+            darker = k >= 2
+            assert all(
+                (after <= before) if darker else (after >= before) for before, after in channels
+            )
+            changed[k] += now != was
+    assert min(changed) > 50
