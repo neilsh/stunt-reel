@@ -1097,6 +1097,29 @@ mod tests {
     }
 
     #[test]
+    fn a_spur_covers_its_tile_and_marks_only_the_paving() {
+        for (spur, tile) in [
+            (
+                "flat:spur:24x128:35-:none:grey@160-320",
+                "flat:tile:none:grey@160-320",
+            ),
+            (
+                "flat:spur:24x128:20+:none:grey@118-272",
+                "flat:tile:none:grey@118-272",
+            ),
+        ] {
+            let (marked, bare) = (
+                covered(&mesh(spur).expect(spur)),
+                covered(&mesh(tile).expect(tile)),
+            );
+            assert!(
+                (marked - bare).abs() < 1e-5,
+                "{spur} covers {marked}, its tile {bare}"
+            );
+        }
+    }
+
+    #[test]
     fn a_full_corner_cut_leaves_a_triangle() {
         let area = covered(&mesh("flat:cut:khaki:0:0:0:100").expect("triangle"));
         assert!((area - 0.5).abs() < 1e-4, "covers {area}");
