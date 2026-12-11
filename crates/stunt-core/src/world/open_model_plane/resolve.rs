@@ -2,8 +2,8 @@
 //! builder.
 
 use super::{
-    CanopyKind, Engine, EngineKind, EngineOn, EnginePart, Fuselage, Gear, Markings, PlaneSpec,
-    Ramp, Tail, TailKind, Wing,
+    CanopyKind, Engine, EngineKind, EngineOn, EnginePart, Fuselage, Gear, Markings, Pilot,
+    PlaneSpec, Ramp, Tail, TailKind, Wing, WingPattern,
 };
 
 /// A wing placed in the unit box.
@@ -17,6 +17,7 @@ pub(super) struct PlacedWing {
     pub(super) dihedral: f32,
     pub(super) gull: Option<[f32; 2]>,
     pub(super) paint: Ramp,
+    pub(super) pattern: Option<WingPattern>,
 }
 
 /// The canopy placed in the unit box.
@@ -69,6 +70,7 @@ pub(super) struct Placed {
     pub(super) gear: Gear,
     pub(super) markings: Markings,
     pub(super) rider: Option<PlacedRider>,
+    pub(super) pilot: Option<Pilot>,
 }
 
 /// A rider placed over its host: its box in the host's unit box, the host fuselage's top `y`,
@@ -151,6 +153,7 @@ fn place_wing(frame: &Frame, w: &Wing) -> PlacedWing {
         dihedral: w.dihedral,
         gull: w.gull,
         paint: w.paint,
+        pattern: w.pattern,
     }
 }
 
@@ -218,5 +221,6 @@ pub(super) fn place(spec: &PlaneSpec) -> Placed {
         gear: spec.gear,
         markings: spec.markings.clone(),
         rider: place_rider(spec),
+        pilot: spec.pilot,
     }
 }

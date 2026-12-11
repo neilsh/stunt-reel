@@ -10,7 +10,8 @@
 # Codes are invented in each aircraft's real style (squadron letters, buzz numbers, registrations),
 # never a real airframe's serial, and all start with the made-up nationality mark `Q-` (#2027):
 # it replaces a civil registration's real mark and prefixes a military marking. Panel lines are
-# spaced by family: `jet` or `prop`.
+# spaced by family: `jet` or `prop`. A wing's `pattern` paints a checker or bands over its upper
+# face, and `pilot` adds a seated or prone figure for planes with no cockpit to hide one (#2349).
 
 [[plane]]
 id = 0x7F02
@@ -61,8 +62,17 @@ along = 1.0
 span = 1.0
 chord = [0.95, 0.05]
 sweep = 0.85
-dihedral = 0.0
-paint = "olive"
+dihedral = -0.2
+paint = "white"
+[plane.wings.pattern]
+colours = ["white", "green"]
+cells = [1, 5]
+[plane.pilot]
+pose = "prone"
+at = [0.5, 0.38, 0.35]
+size = 0.5
+suit = "yellow"
+helmet = "red"
 
 [[plane]]
 id = 0x7F04
@@ -218,46 +228,51 @@ colours = ["blue", "white"]
 id = 0x7F07
 aircraft = "Curtiss June Bug"
 struts = true
-gear = "taildragger"
+gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 0.95]
-y = 0.45
+y = 0.35
 half_width = 0.02
-half_height = 0.04
+half_height = 0.03
 profile = "slim"
 nose = "round"
 paint = "yellow"
 [[plane.wings]]
 mount = 1.0
-gap = 0.31
-along = 0.8211
+gap = 0.33
+along = 0.95
 span = 1.0
-chord = [0.2, 0.2]
+chord = [0.16, 0.16]
 sweep = 0.0
 dihedral = 0.0
 paint = "yellow"
 [[plane.wings]]
 mount = -1.0
-gap = -0.01
-along = 0.8
-span = 0.92
-chord = [0.2, 0.2]
+along = 0.95
+span = 1.0
+chord = [0.16, 0.16]
 sweep = 0.0
 dihedral = 0.0
 paint = "yellow"
 [plane.tail]
-kind = "conventional"
-fin_height = 0.4
-fin_chord = 0.1684
-tailplane_span = 0.38
-tailplane_chord = 0.1368
-paint = "yellow"
+kind = "twin"
+fin_height = 0.25
+fin_chord = 0.12
+tailplane_span = 0.14
+tailplane_chord = 0.12
+paint = "black"
 [[plane.engines]]
 kind = "pusher"
 on = "fuselage"
-at = [0.0, 3.75, 0.6316]
-length = 0.12
-radius = 0.3
+at = [0.0, 5.0, 0.75]
+length = 0.0
+radius = 0.35
+[plane.pilot]
+pose = "seated"
+at = [0.5, 0.32, 0.86]
+size = 0.22
+suit = "red"
+helmet = "black"
 
 [[plane]]
 id = 0x7F09
@@ -1102,7 +1117,7 @@ half_width = 0.055
 half_height = 0.14
 profile = "tube"
 nose = "round"
-paint = "white"
+paint = "red"
 [plane.canopy]
 kind = "windows"
 along = [0.15, 0.9]
@@ -1135,7 +1150,7 @@ at = [0.0, 1.4, 0.12]
 length = 0.12
 radius = 0.12
 [plane.markings]
-cheatline = "red"
+cheatline = "white"
 
 [[plane]]
 id = 0x7F21
@@ -1932,6 +1947,9 @@ chord = [0.2, 0.2]
 sweep = 0.0
 dihedral = 0.0
 paint = "blue"
+[plane.wings.pattern]
+colours = ["blue", "white"]
+cells = [5, 2]
 [[plane.wings]]
 mount = -0.3125
 along = 0.76
@@ -1958,10 +1976,11 @@ fin_flash = ["red", "white", "blue"]
 [plane.markings.insignia]
 kind = "roundel"
 colours = ["blue", "white", "red"]
+on = "fuselage"
 
 [[plane]]
 id = 0x7F2A
-aircraft = "Curtiss JN-4 Jenny (blue, Curtis Jenny)"
+aircraft = "Curtiss JN-4 Jenny (green, Curtis Jenny)"
 struts = true
 gear = "taildragger"
 [plane.fuselage]
@@ -1971,7 +1990,7 @@ half_width = 0.07
 half_height = 0.16
 profile = "fighter"
 nose = "cowl"
-paint = "blue"
+paint = "green"
 [[plane.wings]]
 mount = 1.0
 gap = 0.19
@@ -1980,7 +1999,7 @@ span = 1.0
 chord = [0.2, 0.2]
 sweep = 0.0
 dihedral = 0.0
-paint = "blue"
+paint = "yellow"
 [[plane.wings]]
 mount = -0.3125
 along = 0.76
@@ -1988,14 +2007,14 @@ span = 0.92
 chord = [0.2, 0.2]
 sweep = 0.0
 dihedral = 0.0
-paint = "blue"
+paint = "yellow"
 [plane.tail]
 kind = "conventional"
 fin_height = 0.4
 fin_chord = 0.16
 tailplane_span = 0.38
 tailplane_chord = 0.13
-paint = "blue"
+paint = "yellow"
 [[plane.engines]]
 kind = "prop"
 on = "nose"
@@ -2005,7 +2024,7 @@ radius = 0.38
 
 [[plane]]
 id = 0x7F36
-aircraft = "Curtiss JN-4 Jenny (red, Jenny 1)"
+aircraft = "Curtiss JN-4 Jenny (black, Jenny 1)"
 struts = true
 gear = "taildragger"
 [plane.fuselage]
@@ -2015,7 +2034,7 @@ half_width = 0.07
 half_height = 0.16
 profile = "fighter"
 nose = "cowl"
-paint = "red"
+paint = "black"
 [[plane.wings]]
 mount = 1.0
 gap = 0.19
@@ -2024,7 +2043,10 @@ span = 1.0
 chord = [0.2, 0.2]
 sweep = 0.0
 dihedral = 0.0
-paint = "red"
+paint = "black"
+[plane.wings.pattern]
+colours = ["black", "white"]
+cells = [5, 2]
 [[plane.wings]]
 mount = -0.3125
 along = 0.76
@@ -2032,14 +2054,14 @@ span = 0.92
 chord = [0.2, 0.2]
 sweep = 0.0
 dihedral = 0.0
-paint = "red"
+paint = "black"
 [plane.tail]
 kind = "conventional"
 fin_height = 0.4
 fin_chord = 0.16
 tailplane_span = 0.38
 tailplane_chord = 0.13
-paint = "red"
+paint = "black"
 [[plane.engines]]
 kind = "prop"
 on = "nose"
@@ -2049,7 +2071,7 @@ radius = 0.38
 
 [[plane]]
 id = 0x7F38
-aircraft = "Curtiss JN-4 Jenny (olive, Jenny 3)"
+aircraft = "Curtiss JN-4 Jenny (red, Jenny 3)"
 struts = true
 gear = "taildragger"
 [plane.fuselage]
@@ -2059,7 +2081,7 @@ half_width = 0.07
 half_height = 0.16
 profile = "fighter"
 nose = "cowl"
-paint = "olive"
+paint = "red"
 [[plane.wings]]
 mount = 1.0
 gap = 0.19
@@ -2068,7 +2090,10 @@ span = 1.0
 chord = [0.2, 0.2]
 sweep = 0.0
 dihedral = 0.0
-paint = "olive"
+paint = "white"
+[plane.wings.pattern]
+colours = ["black", "white"]
+cells = [1, 2]
 [[plane.wings]]
 mount = -0.3125
 along = 0.76
@@ -2076,14 +2101,14 @@ span = 0.92
 chord = [0.2, 0.2]
 sweep = 0.0
 dihedral = 0.0
-paint = "olive"
+paint = "white"
 [plane.tail]
 kind = "conventional"
 fin_height = 0.4
 fin_chord = 0.16
 tailplane_span = 0.38
 tailplane_chord = 0.13
-paint = "olive"
+paint = "red"
 [[plane.engines]]
 kind = "prop"
 on = "nose"
@@ -2130,41 +2155,37 @@ radius = 0.4
 
 [[plane]]
 id = 0x7F32
-aircraft = "Learjet 60 (silver, Silver Falcon)"
+aircraft = "F-16C Fighting Falcon (white, Silver Falcon)"
 gear = "tricycle"
 [plane.fuselage]
 z = [0.0, 1.0]
 y = 0.4
-half_width = 0.07
-half_height = 0.16
-profile = "tube"
+half_width = 0.06
+half_height = 0.14
+profile = "slim"
 nose = "point"
-paint = "grey"
+paint = "white"
 [plane.canopy]
-kind = "windows"
-along = [0.4, 0.85]
+kind = "bubble"
+along = [0.62, 0.82]
 [[plane.wings]]
-mount = -0.625
-along = 0.6
+mount = -0.2857
+along = 0.66
 span = 1.0
-chord = [0.3, 0.1]
-sweep = 0.3
-dihedral = 0.08
-paint = "grey"
+chord = [0.5, 0.08]
+sweep = 0.4
+dihedral = 0.0
+paint = "white"
 [plane.tail]
-kind = "t"
-fin_height = 0.7
-fin_chord = 0.2
-tailplane_span = 0.35
-tailplane_chord = 0.12
-paint = "grey"
-[[plane.engines]]
-kind = "jet"
-on = "fuselage"
-at = [-0.1, 0.75, 0.32]
-mirror = true
-length = 0.15
-radius = 0.13
+kind = "conventional"
+fin_height = 0.6
+fin_chord = 0.24
+tailplane_span = 0.42
+tailplane_chord = 0.17
+paint = "white"
+[plane.markings]
+cheatline = "red"
+panel_lines = "jet"
 
 [[plane]]
 id = 0x7F0C

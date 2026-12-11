@@ -34,6 +34,8 @@ pub enum Ramp {
     Yellow,
     /// Olive drab.
     Olive,
+    /// Grass green.
+    Green,
     /// Blue.
     Blue,
     /// Dark glazing.
@@ -153,6 +155,27 @@ pub struct Dome {
     pub paint: Ramp,
 }
 
+/// A pattern painted over a wing's upper faces (#2349): `cells[0]` columns along each half's
+/// span, root to tip, by `cells[1]` rows along the chord, alternating between the two colours,
+/// the first at the root's leading edge. A checker when both exceed 1; chordwise bands when
+/// `cells[0]` is 1, spanwise stripes when `cells[1]` is 1.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[expect(
+    unnameable_types,
+    reason = "the plane module re-exports it; the world module's public list does not yet name it"
+)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(deny_unknown_fields)
+)]
+pub struct WingPattern {
+    /// The two colours, alternating.
+    pub colours: [Ramp; 2],
+    /// Columns along each half's span and rows along the chord; `0` counts as `1`.
+    pub cells: [u8; 2],
+}
+
 /// One lifting surface pair (both sides), as a flat closed slab.
 #[derive(Clone, Copy, Debug, PartialEq)]
 #[cfg_attr(
@@ -188,6 +211,10 @@ pub struct Wing {
     /// Its paint.
     #[cfg_attr(feature = "serde", serde(default))]
     pub paint: Ramp,
+    /// A pattern painted over its upper faces; a patterned wing has no wingtips or wing
+    /// insignia painted over it.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub pattern: Option<WingPattern>,
 }
 
 /// The tail's arrangement.
@@ -399,6 +426,46 @@ pub struct PlaneSpec {
     /// A second plane carried above the fuselage on struts (Shuttle on 747, #1926).
     #[cfg_attr(feature = "serde", serde(default))]
     pub rider: Option<Box<Rider>>,
+    /// A pilot figure in the open, for planes with no cockpit to hide one (#2349).
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub pilot: Option<Pilot>,
+}
+
+/// How a [`Pilot`] lies.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(rename_all = "kebab-case")
+)]
+pub enum Pose {
+    /// Upright on a seat, legs forward, hands on a stick before the chest.
+    #[default]
+    Seated,
+    /// Face down along the plane, head forward, hanging by a strap from the wing above it, hands
+    /// on a control bar (hang gliders).
+    Prone,
+}
+
+/// A pilot figure: a few closed boxes, a head-to-foot length in proportion to its box.
+#[derive(Clone, Copy, Debug, PartialEq)]
+#[cfg_attr(
+    feature = "serde",
+    derive(Serialize, Deserialize),
+    serde(deny_unknown_fields)
+)]
+pub struct Pilot {
+    /// How it lies.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub pose: Pose,
+    /// Its hips, in box shares.
+    pub at: [f32; 3],
+    /// Its head-to-foot length (share of `z`).
+    pub size: f32,
+    /// Its suit's paint.
+    pub suit: Ramp,
+    /// Its helmet's paint.
+    pub helmet: Ramp,
 }
 
 /// A second plane riding on its host's fuselage on struts, built from its own spec into a box

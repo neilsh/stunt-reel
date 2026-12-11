@@ -7,7 +7,7 @@ use super::build::{Panel, fin_quads, fuselage_rings, ramp, wing_panels, wing_ris
 use super::resolve::Placed;
 use super::{
     CanopyKind, InsigniaKind, InsigniaOn, Markings, PropOpenModel, RING_SIDES, Ramp, Ring,
-    SodModelIr, SodVertex, arena_index, shade, unit_to_box,
+    SodModelIr, SodVertex, WingPattern, arena_index, shade, unit_to_box,
 };
 use crate::world::open_model::FLAGS_TWO_SIDED;
 
@@ -65,7 +65,7 @@ pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Place
         .canopy
         .filter(|c| c.kind == CanopyKind::Windows)
         .map(|c| c.z);
-    if m.is_empty() && windows.is_none() {
+    if m.is_empty() && windows.is_none() && spec.wings.iter().all(|wing| wing.pattern.is_none()) {
         return;
     }
     let place = |u: [f32; 3]| unit_to_box(p, u);
@@ -266,7 +266,7 @@ pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Place
     let wing_insignia = insignia.filter(|i| i.on != InsigniaOn::Fuselage);
     for wing in &spec.wings {
         for (_, outer, panel) in wing_panels(wing) {
-            if !outer {
+            if !outer && wing.pattern.is_none() {
                 continue;
             }
             // Only the upper face: a wing slab is thinner than the decal pass's depth bias, so
@@ -279,6 +279,10 @@ pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Place
                 // `s` runs root (0) to tip (1), `c` leading (0) to trailing (1) edge.
                 let at =
                     |s: f32, c: f32| lerp(lerp(quad[0], quad[1], s), lerp(quad[3], quad[2], s), c);
+                if let Some(pat) = wing.pattern {
+                    push_wing_pattern(ir, &at, normal, pat);
+                    continue;
+                }
                 if let Some(colour) = m.wingtips {
                     let corners = [
                         (WINGTIP_FROM, 0.0),
@@ -310,6 +314,31 @@ pub(super) fn push_markings(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Place
                     );
                 }
             }
+        }
+    }
+}
+
+/// Appends `pat`'s cells over one upper panel, `at` giving a point by span and chord share.
+fn push_wing_pattern(
+    ir: &mut SodModelIr,
+    at: &impl Fn(f32, f32) -> [f32; 3],
+    normal: [f32; 3],
+    pat: WingPattern,
+) {
+    let WingPattern { colours, cells } = pat;
+    let [columns, rows] = cells;
+    let [first, second] = colours;
+    let n = columns.max(1);
+    let k = rows.max(1);
+    for i in 0..n {
+        for j in 0..k {
+            let s0 = f32::from(i) / f32::from(n);
+            let s1 = f32::from(i.saturating_add(1)) / f32::from(n);
+            let c0 = f32::from(j) / f32::from(k);
+            let c1 = f32::from(j.saturating_add(1)) / f32::from(k);
+            let corners = [at(s0, c0), at(s1, c0), at(s1, c1), at(s0, c1)];
+            let colour = if i % 2 == j % 2 { first } else { second };
+            push_flat(ir, &corners, normal, colour);
         }
     }
 }
@@ -860,6 +889,15 @@ mod tests {
         }
     }
 
+    /// `prop(Markings::default())` with `pattern` on its first wing.
+    fn patterned(pattern: WingPattern) -> PropOpenModel {
+        let mut p = prop(Markings::default());
+        if let Some(wing) = p.plane.as_mut().and_then(|plane| plane.wings.first_mut()) {
+            wing.pattern = Some(pattern);
+        }
+        p
+    }
+
     fn every_marking() -> Markings {
         Markings {
             insignia: Some(Insignia {
@@ -1046,6 +1084,24 @@ mod tests {
         assert!(
             painted(&ir, Ramp::Black).is_empty(),
             "an unasked anti-glare panel"
+        );
+    }
+
+    #[test]
+    fn a_checkered_wing_paints_both_colours() {
+        let ir = open_model_shape(&patterned(WingPattern {
+            colours: [Ramp::Black, Ramp::Yellow],
+            cells: [2, 2],
+        }));
+        let black = painted(&ir, Ramp::Black);
+        let yellow = painted(&ir, Ramp::Yellow);
+        assert!(!black.is_empty(), "no black cells");
+        assert!(!yellow.is_empty(), "no yellow cells");
+        // Two halves, four cells each, four corners a cell.
+        assert_eq!(
+            black.len() + yellow.len(),
+            32,
+            "wrong number of cell corners"
         );
     }
 
