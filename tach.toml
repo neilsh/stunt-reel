@@ -197,6 +197,13 @@ path = "stunt_reel.open_assets"
 layer = "tooling"
 depends_on = []
 
+# Tooling: film_hosting, the community film scripts the site serves (ADR 0070). Reads only
+# committed files and the folder it is given; its script fetches the archive with cloud_assets.
+[[modules]]
+path = "stunt_reel.film_hosting"
+layer = "tooling"
+depends_on = []
+
 # Tooling: open_props, the `data/open/props/` group files: which file a prop row lives in, and
 # reading them all.
 [[modules]]

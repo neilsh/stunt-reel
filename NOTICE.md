@@ -30,6 +30,10 @@ The Stunt Island handbook, Chapter 8, "PLAYONE Program" (OCR in `corpus/siarchiv
 It then says: "The files listed may be copied and distributed freely, as can the films you've created. However, all other files that make up the Stunt Island program are copyrighted and it is illegal to distribute them to others."
 That is a 1992 statement by the publisher, not a licence text, and it covers only those files.
 On the strength of it, the project site serves the demo's own player and its CTRY and INTRO films, unmodified, as one zip (that the grant covers the demo's own films is our inference) ([ADR 0067](docs/adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)); our licences add no rights to it, and the project will take it down if asked.
+On the same grant, which covers "the films you've created", the site also serves the `.FLM` scripts of stock-only community films (those that bind only the game's stock shapes, so they play on our open models without an `.ALL`), each byte for byte as the archive holds it, gzipped for transfer as `films/v1/<id>.flm.gz` ([ADR 0070](docs/adr/0070-the-web-player-hosts-community-film-scripts.md)).
+Each film is also its author's work, and we have not asked the authors: a check of the archive's readmes on the owner's machine (2026-12-11) found none that forbids passing its film on, though most films have no readme, and any film is taken down on its author's or the curator's request ([Take down a hosted film](docs/howto/take-down-a-hosted-film.md)).
+Disney's films are never served: the films `data/films/sources.toml` sorts as Disney's are matched by hash whatever their names, and a test fails if one is hosted.
+The repository commits the films' hashes and facts about them (`data/films/`), never the scripts.
 
 ## Game-derived data
 

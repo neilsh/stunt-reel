@@ -260,6 +260,6 @@ The encoded models are 49.8 MB and decode on the page in 165 ms.
 | `BACKSTAB` switched to the modern look | 26,549 ms | 1,562 MiB | 1,821 MiB | 520 MiB |
 | CTRY, open models, modern | 3,410 ms | 1,805 MiB | 1,847 MiB | 525 MiB |
 
-So the kit films keep the page's wasm heap within the 512 MB budget (INTRO's renderer process reaches 527 MiB in all), INTRO's load is over the 1 s rule, and the two long community films are far over both: the cost grows with the film, not only with the island and the models, as the plan had assumed.
+So CTRY on open models stays within the plan's 512 MB of wasm heap plus GPU (253 MiB plus 188 MiB), INTRO does not (400 MiB plus 207 MiB), INTRO's load is over the 1 s rule, and the two long community films are far over both: the cost grows with the film, not only with the island and the models, as the plan had assumed.
 Natively (`stuntreel --force-open-models --report-timing`, release build) the cause shows: CTRY's world holds 350 static props and builds in 24 ms, `ACCIDENT`'s 112,402 props in 6.4 s and `BACKSTAB`'s 120,284 props (96,172 un-baked nodes on 1,005 shared meshes) in 8.9 s, about 140 million instanced vertices each.
 The kit island is the same for all three, so the world's size follows the film; which film data adds the props (most likely the island's level-of-detail cut taken over the film's whole camera path) was not traced.

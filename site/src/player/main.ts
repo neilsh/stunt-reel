@@ -1,6 +1,9 @@
 // The film player page: fetches and checks the kit zip, opens the WebGPU player on the canvas,
 // and wires the controls and drag-and-drop to it.
 import init, { Player } from "../wasm/player/stunt_player_wasm.js";
+import { FilmCache, type CachesLike } from "./library/cache";
+import { readCatalogue, type Film } from "./library/catalogue";
+import { Library } from "./library/dialog";
 import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
 import type { FitReply } from "./fit-worker.ts";
 
@@ -63,10 +66,11 @@ async function webgpuProblem(): Promise<string | null> {
 }
 
 let player: Player;
+/** Scripts chosen in the film library, by catalogue id, for the Film menu's `lib:<id>` entries. */
+const scripts = new Map<string, Uint8Array>();
 /** The page's own wasm memory, for the memory figures (#2136). */
 let wasmMemory: WebAssembly.Memory | null = null;
-/** A film the visitor dropped, or a script the library handed over: `all` is null for a script,
- *  which plays on the open models. */
+/** A film the visitor dropped: `all` is null for a lone script, which plays on the open models. */
 let dropped: { name: string; flm: Uint8Array; all: Uint8Array | null } | null = null;
 
 // Open models (ADR 0068): a worker fits them as soon as the page starts and posts them here.
@@ -176,10 +180,16 @@ function fitCanvas() {
   }
 }
 
+/** Whether the chosen film is a script with no `.ALL`: one from the library, or a lone dropped `.FLM`. */
+function isScript() {
+  const film = filmSelect.value;
+  return film.startsWith("lib:") || (film === "dropped" && dropped !== null && dropped.all === null);
+}
+
 /** Whether the chosen film draws on the open models: a script, or a film switched to them. */
 function needsOpenModels() {
   const film = filmSelect.value;
-  if (film === "dropped" && dropped && !dropped.all) return true;
+  if (isScript()) return true;
   return shapesSelect.value === "open";
 }
 
@@ -203,6 +213,8 @@ function load() {
   try {
     if (film.startsWith("kit:")) {
       player.load_kit_film(film.slice(4), look, shapesSelect.value);
+    } else if (film.startsWith("lib:")) {
+      player.load_script(scripts.get(film.slice(4))!, look);
     } else if (dropped?.all) {
       player.load_film(dropped.flm, dropped.all, look);
     } else if (dropped) {
@@ -234,7 +246,7 @@ function load() {
 /** The Shapes picker (D12): a film with its own .ALL chooses between it and the open models; a
  *  script has only the open models. The open option says so while they are on their way. */
 function syncShapes() {
-  const script = filmSelect.value === "dropped" && dropped !== null && dropped.all === null;
+  const script = isScript();
   const open = shapesSelect.querySelector<HTMLOptionElement>('option[value="open"]')!;
   open.text = openState === "ready" ? "Open models" : openState === "loading" ? "Open models (loading…)" : "Open models (failed)";
   shapesSelect.value = script ? "open" : shapesChoice;
@@ -249,6 +261,7 @@ function changeShapes() {
     sayOpenModelsPending();
     return;
   }
+  waitingForModels = false;
   const started = performance.now();
   try {
     player.set_shapes(shapesSelect.value);
@@ -325,16 +338,6 @@ function startFit(module: WebAssembly.Module) {
     if (waitingForModels) sayOpenModelsPending();
   };
   worker.postMessage({ url: new URL(openUrl, location.href).href, sha256: openSha256, module });
-}
-
-/** Plays a film script, its `.FLM` bytes alone, on the open models under `name` in the film
- *  picker, waiting for them if they are still being fitted: the film library's entry point
- *  (#2415). Rejects when the player did not start. */
-export async function playScript(name: string, flm: Uint8Array): Promise<void> {
-  await started;
-  dropped = { name, flm, all: null };
-  showDropped(name);
-  load();
 }
 
 /** The seek bar's event marks, one per event the player lists, by kind code (#2245). */
@@ -586,6 +589,60 @@ function wireInspector() {
   $("inspect-close").addEventListener("click", closeInspector);
 }
 
+/** Plays a film the library chose: a kit film from the Film menu, a script under its own entry. */
+function playFromLibrary(film: Film, script: Uint8Array | null, _cached: boolean) {
+  if (!script) {
+    filmSelect.value = `kit:${film.name.replace(/\.FLM$/i, "").toUpperCase()}`;
+    load();
+    return;
+  }
+  scripts.set(film.id, script);
+  const value = `lib:${film.id}`;
+  let option = filmSelect.querySelector<HTMLOptionElement>(`option[value="${value}"]`);
+  if (!option) {
+    option = new Option(film.title ? `${film.name}: ${film.title}` : film.name, value);
+    filmSelect.add(option);
+  }
+  filmSelect.value = value;
+  load();
+}
+
+/**
+ * Opens the film library; a `?film=<id>` in the address plays that film. A catalogue that does
+ * not load leaves the page as it was, with the kit films.
+ */
+async function startLibrary() {
+  const params = new URLSearchParams(location.search);
+  const wanted = params.get("film");
+  let library: Library;
+  try {
+    const response = await fetch(document.body.dataset.catalogueUrl!);
+    if (!response.ok) throw new Error(`${response.status}`);
+    const catalogue = readCatalogue(await response.json());
+    const base = new URL(import.meta.env.BASE_URL.replace(/\/?$/, "/"), location.href).href;
+    const caches = (globalThis as { caches?: CachesLike }).caches;
+    const cache = new FilmCache(caches ?? noCaches, base);
+    library = new Library({ catalogue, cache, base, play: playFromLibrary, say });
+    await library.start();
+  } catch (error) {
+    say(`Could not load the film library: ${error instanceof Error ? error.message : error}`, true);
+    return;
+  }
+  const button = $<HTMLButtonElement>("films");
+  button.hidden = false;
+  button.addEventListener("click", () => library.open());
+  if (wanted) {
+    if (library.film(wanted)) await library.choose(wanted);
+    else say(`No film ${wanted} in the library.`, true);
+  }
+}
+
+/** Cache Storage where the page has none (an insecure origin): every film is fetched afresh. */
+const noCaches: CachesLike = {
+  open: () => Promise.reject(new Error("no Cache Storage")),
+  delete: () => Promise.resolve(false),
+};
+
 async function drop(files: FileList) {
   const byExt = (ext: string) => [...files].find((f) => f.name.toUpperCase().endsWith(ext));
   const flm = byExt(".FLM");
@@ -601,7 +658,7 @@ async function drop(files: FileList) {
   load();
 }
 
-/** Lists the dropped film or handed-over script as `label` in the film picker and chooses it. */
+/** Lists the dropped film as `label` in the film picker and chooses it. */
 function showDropped(label: string) {
   let option = filmSelect.querySelector<HTMLOptionElement>('option[value="dropped"]');
   if (!option) {
@@ -724,6 +781,7 @@ async function main() {
     if (event.dataTransfer) drop(event.dataTransfer.files);
   });
   requestAnimationFrame(tick);
+  await startLibrary();
 }
 
 /** Fullscreen: the whole #player element (controls and stage) goes fullscreen; where the
@@ -789,5 +847,4 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-const started = main();
-started.catch((error) => say(`The player could not start: ${error}`, true));
+main().catch((error) => say(`The player could not start: ${error}`, true));
