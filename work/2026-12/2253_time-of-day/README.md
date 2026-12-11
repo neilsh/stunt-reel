@@ -2,7 +2,7 @@
 title: "The modern look always plays at noon"
 started: 2026-12-10
 issue: 2253
-outcome: "adopted (Neil, 2026-12-10): B as --sun dawn, D (B with lit windows and brighter lamps) as --sun dusk, 40% lit windows also under a film's own night sun; --sun film stays the default and byte-identical"
+outcome: "adopted (Neil, 2026-12-10): B as --sun dawn, D (B with lit windows and brighter lamps) as --sun dusk, 40% lit windows also under a film's own night sun; --sun film stays the default, byte-identical for a film whose sun never reaches night"
 ---
 
 # The modern look always plays at noon
