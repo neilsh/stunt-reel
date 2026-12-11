@@ -16,13 +16,11 @@ generator = "flat:road"
 
 [[prop]]
 id = 0x0420
-generator = "flat:junction:fork:dashed"
-yaw = 2
+generator = "flat:plot:grey:0,50_0,83_60,83_90,100_100,67_20,0_10,33_20,50"
 
 [[prop]]
 id = 0x0422
-generator = "flat:junction:y:dashed:t:m"
-yaw = 2
+generator = "flat:plot:grey:75,0_17,50_0,50_0,75_32,75_25,87_42,100_100,0"
 
 [[prop]]
 id = 0x0423
@@ -138,32 +136,27 @@ yaw = 1
 
 [[prop]]
 id = 0x04E7
-generator = "flat:jog:lanes"
-yaw = 2
+generator = "flat:link:lanes:275-350:50-125:w69,69_31,31"
 
 [[prop]]
 id = 0x04EB
-generator = "flat:bend:dashed"
-yaw = 2
+generator = "flat:link:dashed:375-450:150-225:w31,69_69,31"
 
 [[prop]]
 id = 0x04EF
-generator = "flat:bend:lanes:m"
+generator = "flat:link:lanes:250-325:75-150:w69,69_31,31"
 
 [[prop]]
 id = 0x04F3
-generator = "flat:bend:lanes"
-yaw = 2
+generator = "flat:link:lanes:175-250:350-426:w31,69_69,31"
 
 [[prop]]
 id = 0x04F4
-generator = "flat:jog:plain:t"
-yaw = 2
+generator = "flat:plot:grey:0,0_0,67_34,67_34,100_100,100_100,0"
 
 [[prop]]
 id = 0x04F5
-generator = "flat:jog:plain:t"
-yaw = 2
+generator = "flat:plot:grey:0,0_0,100_53,100_53,67_100,67_100,0"
 
 [[prop]]
 id = 0x051B
@@ -227,8 +220,7 @@ generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x055A
-generator = "flat:jog:dashed:t:m"
-yaw = 2
+generator = "flat:link:dashed:167-225:350-400:w87,67_75,100:w50,50_38,83:w13,17_0,50"
 
 [[prop]]
 id = 0x0566

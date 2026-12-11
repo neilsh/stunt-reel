@@ -22,35 +22,35 @@ generator = "flat:road"
 
 [[prop]]
 id = 0x028C
-generator = "flat:shore:25-40-60-50-60-75:2:olive"
+generator = "flat:shore:25-38-50-62-50-62-50-62-75:2:olive"
 yaw = 2
 
 [[prop]]
 id = 0x028D
-generator = "flat:shore:25-25-40-30-45-60:2:olive"
+generator = "flat:shore:25-25-25-50-25-34-44-53-62:2:olive"
 yaw = 2
 
 [[prop]]
 id = 0x028E
-generator = "flat:shore:30-22-35-50-60-60:2:olive"
+generator = "flat:shore:38-25-44-62-62:2:olive"
 yaw = 2
 
 [[prop]]
 id = 0x028F
-generator = "flat:shore:10-25-35-30-50-50:2:olive"
+generator = "flat:shore:13-21-29-38-31-25-50-50-50:2:olive"
 yaw = 2
 
 [[prop]]
 id = 0x02AC
-generator = "flat:shore:100-55-60-25-20-15:2:olive:j3"
+generator = "flat:shore:100-50-38-25-0:2:olive:j3"
 
 [[prop]]
 id = 0x02AE
-generator = "flat:shore:80-50-30-35-25-0:2:olive:j3"
+generator = "flat:shore:100-88-75-25-30-35-33-25-0:2:olive:j2"
 
 [[prop]]
 id = 0x02B0
-generator = "flat:shore:100-80-65-55-35-0:2:olive"
+generator = "flat:shore:100-62-75-62-50-33-17-0-0:2:olive"
 
 [[prop]]
 id = 0x02F8
@@ -126,8 +126,7 @@ generator = "flat:fields"
 
 [[prop]]
 id = 0x03E9
-generator = "flat:shore:0-30-80-70-85-60:2:olive:j2"
-yaw = 2
+generator = "flat:plot:water:0,0_100,0_100,100_0,100:field:19,50_13,25_0,25_13,50:50,0_13,0_0,25_13,25:50,25_63,0_50,0:100,50_100,0_63,0:50,88_75,100_100,100_81,75:100,100_100,50_63,50_81,75"
 
 [[prop]]
 id = 0x041D
@@ -135,13 +134,11 @@ generator = "flat:road"
 
 [[prop]]
 id = 0x041F
-generator = "flat:junction:fork:centre"
-yaw = 2
+generator = "flat:plot:grey:0,50_0,83_60,83_90,100_100,67_20,0_10,33_20,50"
 
 [[prop]]
 id = 0x0421
-generator = "flat:junction:y:centre:t:m"
-yaw = 2
+generator = "flat:plot:grey:75,0_17,50_0,50_0,75_32,75_25,87_42,100_100,0"
 
 [[prop]]
 id = 0x042B
@@ -256,8 +253,7 @@ yaw = 1
 
 [[prop]]
 id = 0x04D2
-generator = "flat:bend:loop"
-yaw = 2
+generator = "flat:plot:grey:100,100_100,92_50,92_50,100:100,8_100,0_50,0_50,8:0,44_0,48_37,48_37,44:0,52_0,56_37,56_37,52:50,100_50,92_44,83_38,83:50,0_38,17_44,17_50,8:37,56_38,83_44,83_44,17_38,17_37,44"
 
 [[prop]]
 id = 0x04D3
@@ -266,28 +262,23 @@ yaw = 1
 
 [[prop]]
 id = 0x04E4
-generator = "flat:jog:centre"
-yaw = 2
+generator = "flat:link:centre:275-350:50-125:w69,69_31,31"
 
 [[prop]]
 id = 0x04E5
-generator = "flat:jog:edges"
-yaw = 2
+generator = "flat:link:edges:275-350:50-125:w69,69_31,31"
 
 [[prop]]
 id = 0x04E6
-generator = "flat:jog:plain"
-yaw = 2
+generator = "flat:link:plain:275-350:50-125:w69,69_31,31"
 
 [[prop]]
 id = 0x04E8
-generator = "flat:bend:centre"
-yaw = 2
+generator = "flat:link:centre:375-450:150-225:w31,69_69,31"
 
 [[prop]]
 id = 0x04E9
-generator = "flat:bend:edges"
-yaw = 2
+generator = "flat:link:edges:375-450:150-225:w31,69_69,31"
 
 [[prop]]
 id = 0x04EA
@@ -295,11 +286,11 @@ generator = "flat:road:bend"
 
 [[prop]]
 id = 0x04EC
-generator = "flat:bend:centre:m"
+generator = "flat:link:centre:75-150:250-325:w69,69_31,31"
 
 [[prop]]
 id = 0x04ED
-generator = "flat:bend:edges:m"
+generator = "flat:link:edges:250-325:75-150:w69,69_31,31"
 
 [[prop]]
 id = 0x04EE
@@ -307,13 +298,11 @@ generator = "flat:road:bend"
 
 [[prop]]
 id = 0x04F0
-generator = "flat:jog:centre:t:m"
-yaw = 2
+generator = "flat:link:centre:175-250:350-426:w31,69_69,31"
 
 [[prop]]
 id = 0x04F1
-generator = "flat:jog:plain:t:m"
-yaw = 2
+generator = "flat:link:plain:175-250:350-426:w31,69_69,31"
 
 [[prop]]
 id = 0x04F2
@@ -325,8 +314,7 @@ generator = "flat:fill:field"
 
 [[prop]]
 id = 0x0519
-generator = "flat:highway:taper:30"
-yaw = 2
+generator = "flat:plot:moss:0,0_0,9_50,18:0,91_0,100_50,82:grey:0,9_0,91_50,82_100,68_100,32_50,18:olive:0,45_0,55_50,55_100,50_50,45"
 
 [[prop]]
 id = 0x051A
@@ -345,32 +333,27 @@ yaw = 1
 
 [[prop]]
 id = 0x051F
-generator = "flat:highway:taper:85:point"
-yaw = 2
+generator = "flat:plot:grey:0,57_0,100_100,89_100,54:0,43_100,46_100,11_0,0:olive:0,57_100,54_100,46_0,43"
 
 [[prop]]
 id = 0x0521
-generator = "flat:highway:taper:80:point"
-yaw = 2
+generator = "flat:plot:grey:0,0_0,45_100,50_100,14:0,100_100,86_100,50_0,55:olive:0,45_0,55_100,50"
 
 [[prop]]
 id = 0x0523
-generator = "flat:highway:taper:70"
-yaw = 2
+generator = "flat:plot:grey:100,50_0,57_0,100_100,79:0,0_0,43_100,50_100,21:olive:0,43_0,57_100,50"
 
 [[prop]]
 id = 0x0524
-generator = "flat:highway:taper:40"
-yaw = 2
+generator = "flat:plot:grey:100,50_100,28_50,11_50,44:0,0_0,44_50,44_50,11:50,89_100,72_50,56_0,56_0,100:100,72_100,50_50,56:olive:0,44_0,56_50,56_100,50_50,44"
 
 [[prop]]
 id = 0x0525
-generator = "flat:road:taper:55:50"
-yaw = 2
+generator = "flat:plot:grey:0,0_0,100_100,75_100,25"
 
 [[prop]]
 id = 0x0526
-generator = "flat:highway:taper:60:fork:verge"
+generator = "flat:plot:moss:100,91_50,82_100,100:50,18_100,9_100,0:grey:0,41_50,45_100,45_100,9_50,18_0,23:0,59_0,77_50,82_100,91_100,55_50,55:olive:50,45_50,55_100,55_100,45"
 
 [[prop]]
 id = 0x0527
@@ -384,7 +367,7 @@ yaw = 1
 
 [[prop]]
 id = 0x052B
-generator = "flat:highway:taper:70:verge"
+generator = "flat:plot:grey:0,82_100,91_100,55_0,55:0,45_100,45_100,9_0,18:olive:0,45_0,55_100,55_100,45:moss:0,18_100,9_100,0:0,82_100,100_100,91"
 
 [[prop]]
 id = 0x052C
@@ -396,16 +379,15 @@ generator = "flat:highway"
 
 [[prop]]
 id = 0x0530
-generator = "flat:road:pair:70"
-yaw = 2
+generator = "flat:plot:grey:0,93_50,100_100,100_100,57_0,64:0,7_0,36_100,43_100,0"
 
 [[prop]]
 id = 0x0531
-generator = "flat:highway:taper:55:fork"
+generator = "flat:plot:grey:0,39_50,44_100,44_100,0_50,11_0,17:0,61_0,83_50,89_100,100_100,56_50,56:olive:50,44_50,56_100,56_100,44"
 
 [[prop]]
 id = 0x0532
-generator = "flat:road:taper:55:50"
+generator = "flat:plot:grey:0,25_0,75_100,100_100,0"
 
 [[prop]]
 id = 0x0533
@@ -539,17 +521,15 @@ generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x057D
-generator = "flat:shore:0-55:3:grey:wnone:ldark:p25x30"
-yaw = 2
+generator = "flat:plot:dark:0,6_0,56_25,56_25,100_100,100_100,94:field:0,0_0,6_100,94_100,87:grey:0,56_0,100_25,100_25,56"
 
 [[prop]]
 id = 0x057F
-generator = "flat:shore:pond:1:llawn"
+generator = "flat:plot:lawn:0,0_100,0_100,100_0,100:cyan:0,50_25,87_50,100_62,100_100,81_100,69_94,25_62,0_38,0_9,13:grey:0,12_9,12_9,0_0,0"
 
 [[prop]]
 id = 0x0581
-generator = "flat:shore:pond:2:llawn:p8x8"
-yaw = 2
+generator = "flat:plot:lawn:0,0_100,0_100,100_0,100:cyan:0,69_0,81_25,88_38,100_62,100_75,75_62,56_50,50_37,50_9,56:grey:0,81_0,100_9,100"
 
 [[prop]]
 id = 0x0583
@@ -636,7 +616,7 @@ generator = "flat:road"
 
 [[prop]]
 id = 0x07BF
-generator = "flat:highway:shoulders"
+generator = "flat:plot:grey:0,0_100,0_100,100_0,100:moss:0,9_100,9_100,0_0,0:0,91_0,100_100,100_100,91"
 
 [[prop]]
 id = 0x07C0

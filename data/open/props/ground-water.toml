@@ -4,13 +4,12 @@ group = "ground-water"
 
 [[prop]]
 id = 0x0283
-generator = "flat:shore:0-25-25:30:sand"
+generator = "flat:shore:0-12-25-25-25:25-25-25-38-50:sand"
 yaw = 2
 
 [[prop]]
 id = 0x0284
-generator = "flat:shore:25-75-50:22:sand"
-yaw = 2
+generator = "flat:plot:water:0,0_100,0_100,100_0,100:field:0,0_0,50_50,25_100,75_100,0:sand:0,50_50,25_100,75_100,25_50,0_0,25"
 
 [[prop]]
 id = 0x0285
@@ -19,12 +18,12 @@ yaw = 2
 
 [[prop]]
 id = 0x0286
-generator = "flat:shore:0-25-50:25:sand"
+generator = "flat:shore:0-12-25-38-50:50-38-25-25-25:sand"
 yaw = 2
 
 [[prop]]
 id = 0x0287
-generator = "flat:shore:50-50-25:25:sand"
+generator = "flat:shore:50-50-50-38-25:25:sand"
 yaw = 2
 
 [[prop]]
@@ -34,7 +33,7 @@ yaw = 2
 
 [[prop]]
 id = 0x0289
-generator = "flat:shore:15-8-0-40-75:15:sand"
+generator = "flat:shore:25-12-0-38-75:25:sand"
 yaw = 2
 
 [[prop]]
@@ -44,7 +43,7 @@ yaw = 2
 
 [[prop]]
 id = 0x028B
-generator = "flat:shore:55-75-55:20:sand:r"
+generator = "flat:shore:50-54-58-62-67-71-75-71-67-62-58-54-50:25-21-17-12-8-4-20-4-8-12-17-21-25:sand:r"
 yaw = 2
 
 [[prop]]
@@ -53,8 +52,7 @@ generator = "flat:coast"
 
 [[prop]]
 id = 0x02AD
-generator = "flat:shore:0-13-27-40-100-100:6:olive"
-yaw = 2
+generator = "flat:plot:water:0,0_100,0_100,100_0,100:field:50,0_38,50_100,100_100,0:olive:50,0_25,50_100,100_38,50"
 
 [[prop]]
 id = 0x02AF
@@ -62,13 +60,11 @@ generator = "flat:coast"
 
 [[prop]]
 id = 0x02B1
-generator = "flat:shore:0-33-67-100-100:12:olive"
-yaw = 2
+generator = "flat:plot:water:0,0_100,0_100,100_0,100:field:100,0_50,0_100,100:olive:50,0_25,0_75,50"
 
 [[prop]]
 id = 0x02B2
-generator = "flat:shore:50-65-100-100-100:8:olive"
-yaw = 2
+generator = "flat:plot:water:0,0_100,0_100,100_0,100:field:50,0_50,25_100,50_100,0:olive:50,0_25,25_100,50_50,25"
 
 [[prop]]
 id = 0x02B3
@@ -76,12 +72,7 @@ generator = "flat:coast"
 
 [[prop]]
 id = 0x0324
-generator = "flat:cut:water:35x100:0:100x30:0"
-
-[[prop]]
-id = 0x057B
-generator = "flat:shore:0-55:6:grey:wnone:ldark:p25x30"
-yaw = 2
+generator = "flat:cut:water:33x100:0:100x33:0"
 
 [[prop]]
 id = 0x057E

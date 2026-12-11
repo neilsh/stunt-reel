@@ -12,7 +12,7 @@ generator = "blank"
 
 [[prop]]
 id = 0x0325
-generator = "flat:cut:field:0:45x70:0:100"
+generator = "flat:cut:field:0:50x50:0:100"
 
 [[prop]]
 id = 0x0370
@@ -70,8 +70,7 @@ generator = "flat:fields"
 
 [[prop]]
 id = 0x039D
-generator = "flat:corner:khaki:sand:45x45"
-yaw = 2
+generator = "flat:plot:sand:0,0_100,0_100,100_0,100:beige:50,50_50,75_100,75_100,50:khaki:0,100_50,100_50,50_100,50_100,0_0,0"
 
 [[prop]]
 id = 0x039E
@@ -99,11 +98,11 @@ generator = "flat:patch:olive"
 
 [[prop]]
 id = 0x03C1
-generator = "flat:patch:dark:13"
+generator = "flat:plot:dark:0,25_0,50_37,50_50,75_25,75_25,100_50,100_75,87_100,50_100,25_87,0_38,0_50,25"
 
 [[prop]]
 id = 0x03C2
-generator = "flat:patch:dark:20"
+generator = "flat:plot:dark:0,0_25,25_0,25_0,50_25,50_13,75_37,100_50,75_63,100_100,100_100,75_87,50_50,50_50,25_75,0"
 
 [[prop]]
 id = 0x03C3
@@ -144,6 +143,10 @@ id = 0x04BE
 generator = "flat:fill:field"
 
 [[prop]]
+id = 0x057B
+generator = "flat:plot:dark:48,54_27,100_100,100:0,50_25,50_25,100_47,53_7,19_0,19:grey:0,19_7,19_100,100_100,94_0,6:0,50_0,100_25,100_25,50:sage:25,100_27,100_48,54_47,53:field:0,0_0,6_100,94_100,87"
+
+[[prop]]
 id = 0x0582
 generator = "flat:fill:lawn"
 
@@ -164,11 +167,11 @@ generator = "flat:fill:dirt"
 
 [[prop]]
 id = 0x05C0
-generator = "flat:cut:earth:0:60x100:0:65x100"
+generator = "flat:cut:earth:0:50x100:0:50x100"
 
 [[prop]]
 id = 0x05C1
-generator = "flat:cut:earth:65x100:0:60x100:0"
+generator = "flat:cut:earth:50x100:0:50x100:0"
 
 [[prop]]
 id = 0x05C2
@@ -216,21 +219,21 @@ generator = "flat:patch:olive"
 
 [[prop]]
 id = 0x0792
-generator = "flat:patch:khaki:21"
+generator = "flat:plot:khaki:0,75_0,100_100,100_75,75_75,25_50,0_25,0_0,25_25,50_25,75"
 
 [[prop]]
 id = 0x0793
 min = [-256.1, -0.05, -256.1]
 max = [128.0, 0.05, 256.1]
-generator = "flat:patch:khaki:10"
+generator = "flat:plot:khaki:25,0_0,0_0,100_25,67_50,67_75,100_100,67_75,33_50,33"
 
 [[prop]]
 id = 0x0794
-generator = "flat:patch:khaki:11"
+generator = "flat:plot:khaki:50,25_50,50_75,75_75,100_100,100_100,0_75,0:0,25_0,100_25,100_50,75"
 
 [[prop]]
 id = 0x0795
-generator = "flat:patch:khaki:12"
+generator = "flat:plot:khaki:0,100_100,100_100,0_75,0_75,50_50,50_0,0"
 
 [[prop]]
 id = 0x0796
@@ -242,11 +245,11 @@ generator = "flat:patch:olive"
 
 [[prop]]
 id = 0x07B1
-generator = "flat:cut:khaki:0:0:0:55x100"
+generator = "flat:cut:khaki:0:0:0:50x100"
 
 [[prop]]
 id = 0x07B2
-generator = "flat:cut:khaki:0:0:0:63x80"
+generator = "flat:cut:khaki:0:0:0:62x88"
 
 [[prop]]
 id = 0x07B3
