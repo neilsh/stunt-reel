@@ -30,15 +30,18 @@ SCALE = 10
 FLOOR = 200
 #: Most budget, unless the original holds more.
 CEILING = 2000
-#: Near island placements from which a shape's budget halves (Q-C).
-HEAVY = 500
+#: Triangles a shape's near island placements share: a heavily placed shape's budget is this
+#: over its placement count (D4b, #2406).
+SHARE = 100_000
+#: Least placement share, whatever the placement count.
+SHARE_FLOOR = 60
 
 #: Raised whenever ``tools/bake-sand3d/bake.py`` or :func:`normalise_glb` changes the bytes a
 #: bake writes, so every model goes stale.
-BAKE_FORMAT = 1
+BAKE_FORMAT = 2
 #: SHA-256 of ``tools/bake-sand3d/bake.py``; a test fails when it changes, asking for
 #: :data:`BAKE_FORMAT` to be raised if the bytes change.
-BAKE_SCRIPT_SHA256 = "2ce95ad78675de71384e3d67dbe1cd05165466f1c2f6317f80b39f01ee3ffc6c"
+BAKE_SCRIPT_SHA256 = "f5ed8e018cc085e7ddb7dc3fda289214705bcd05686b97237afa408cfe0f58ba"
 
 #: Markers around the generated credit list in ``NOTICE.md``.
 CREDITS_START = "<!-- sand3d-credits:start -->"
@@ -57,12 +60,13 @@ _WIDEN = 0.05
 def budget(tris: int, near: int) -> int:
     """Most triangles a model of a shape with `tris` triangles and `near` placements may hold.
 
-    ``clamp(10 x tris, 200, 2000)``, halved from ``HEAVY`` placements; never below `tris`.
-    A shape of lines and dots alone (`tris` 0) gets the floor, halved when heavy.
+    ``clamp(10 x tris, 200, 2000)``, cut to the placement share ``max(60, 100000 // near)``
+    when `near` is not 0; never below `tris`. A shape of lines and dots alone (`tris` 0) gets
+    the floor, or its share.
     """
     full = min(max(SCALE * tris, FLOOR), CEILING)
-    if near >= HEAVY:
-        full //= 2
+    if near:
+        full = min(full, max(SHARE_FLOOR, SHARE // near))
     return max(full, tris)
 
 
@@ -194,13 +198,13 @@ def box_mm(prop_id: int, open_dir: Path) -> tuple[float, float, float]:
 
 
 def program_hash(
-    row: Row, pack: Path, box: tuple[float, float, float], tools: Mapping[str, str]
+    row: Row, pack: Path, box: tuple[float, float, float], budget: int, tools: Mapping[str, str]
 ) -> str:
     """SHA-256 hex over what a bake of `row` depends on.
 
     The program's path and bytes, each pack module it imports (:func:`imported_modules`), its
-    entry, parameters and yaw, the box ``(W, L, H)`` mm, the tool pins `tools` and
-    :data:`BAKE_FORMAT`.
+    entry, parameters and yaw, the box ``(W, L, H)`` mm, the triangle `budget` the bake hands
+    it, the tool pins `tools` and :data:`BAKE_FORMAT`.
     """
     program = pack / row.program
 
@@ -214,6 +218,7 @@ def program_hash(
         "params": row.params,
         "yaw": row.yaw,
         "box": [round(v, 1) for v in box],
+        "budget": budget,
         "tools": {**tools, "bake_format": BAKE_FORMAT},
     }
     text = json.dumps(payload, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
@@ -367,7 +372,11 @@ def table_text(rows: Sequence[Row]) -> str:
     """``data/open/packs/sand3d.toml``: one ``[[asset]]`` row per id, ascending."""
     out = [
         "# The sand3d pack's table (ADR 0069), first in the default pack order.",
-        "# Written by `mise run bake-sand3d`; edit `assets/packs/sand3d/rows.toml`.",
+        "# Written by `mise run bake-sand3d`; edit `assets/packs/sand3d/rows.toml` and `rows/`.",
+        "",
+        "# Each model is built in its box's orientation: only a row's yaw turns it.",
+        "[pack]",
+        "keep_orientation = true",
     ]
     for row in sorted(rows, key=lambda r: r.id):
         out += ["", "[[asset]]", f"id = {_hex(row.id)}"]

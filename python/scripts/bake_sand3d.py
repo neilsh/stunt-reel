@@ -4,7 +4,8 @@
 Usage: ``mise run bake-sand3d -- [--only 0x3F53,..] [--family NAME] [--force] [--verify]
 [--credits]``. Each row of ``assets/packs/sand3d/rows.toml`` whose program hash
 (``stunt_reel.sand3d_pack.program_hash``) differs from ``HASHES.tsv`` runs
-``tools/bake-sand3d/bake.py`` under ``$BAKE_PYTHON`` (Python 3.13 with the bpy 5.3.1 wheel and
+``tools/bake-sand3d/bake.py`` under ``$BAKE_PYTHON``, handing the program its triangle budget
+(``stunt_reel.sand3d_pack.budget`` of the shape's ``data/open/shapes.csv`` row), (Python 3.13 with the bpy 5.3.1 wheel and
 sand3d 1.7.0; ``docs/howto/bake-the-sand3d-pack.md``); the GLB is checked against the prop's box
 and normalised. ``--family`` picks rows whose program is ``templates/NAME.py``; ``--force``
 rebakes unchanged rows; ``--verify`` bakes the picked rows into ``build/scratch`` and names each
@@ -38,17 +39,17 @@ SCRATCH = REPO_ROOT / "build/scratch"
 EXTENT_TOLERANCE = 0.001
 #: How far above or below 0 a normalised GLB's lowest vertex may be, in metres.
 GROUND_TOLERANCE = 0.0005
-#: Least relative difference of a box's W and L the bake accepts (``box_fit`` picks the turn
-#: from the longer of the two, so a near-square box could turn the model crosswise).
-SQUARE_MARGIN = 0.01
 
 
 class BakeError(Exception):
     """A row the bake cannot write."""
 
 
-def run_bake(python: str, row: Row, box: tuple[float, float, float], out: Path) -> None:
-    """Runs ``bake.py`` under `python` for `row` at `box` ``(W, L, H)`` mm, writing raw `out`.
+def run_bake(
+    python: str, row: Row, box: tuple[float, float, float], budget: int, out: Path
+) -> None:
+    """Runs ``bake.py`` under `python` for `row` at `box` ``(W, L, H)`` mm with its triangle
+    `budget`, writing raw `out`.
 
     Raises:
         BakeError: when the bake fails.
@@ -59,7 +60,7 @@ def run_bake(python: str, row: Row, box: tuple[float, float, float], out: Path) 
     home.mkdir(parents=True)
     cmd = [
         python, "-P", "-s", str(SCRIPT), str(PACK), row.program, row.entry, str(out),
-        *(str(v) for v in box), json.dumps(row.params), tools["sand3d"], tools["bpy"],
+        *(str(v) for v in box), str(budget), json.dumps(row.params), tools["sand3d"], tools["bpy"],
     ]  # fmt: skip
     env = {"PYTHONHASHSEED": "0", "PATH": os.environ["PATH"], "HOME": str(home)}
     done = subprocess.run(cmd, env=env, capture_output=True, text=True, check=False)  # noqa: S603
@@ -115,18 +116,20 @@ def bake(args: argparse.Namespace, python: str) -> int:
     rows = sand3d_pack.read_rows(PACK)
     tools = sand3d_pack.read_pack(PACK)["tools"]
     hashes = sand3d_pack.read_hashes(PACK / "HASHES.tsv")
+    inputs = sand3d_pack.budget_inputs(OPEN / "shapes.csv")
     failed = 0
     for row in pick(rows, args.only, args.family):
         box = sand3d_pack.box_mm(row.id, OPEN)
-        if abs(box[0] - box[1]) < SQUARE_MARGIN * max(box[0], box[1]):
-            raise BakeError(f"{row.id:#06x}: box W {box[0]} and L {box[1]} mm are within 1 %")
-        program = sand3d_pack.program_hash(row, PACK, box, tools)
+        if row.id not in inputs:
+            raise BakeError(f"{row.id:#06x}: no tris in shapes.csv, so no budget")
+        budget = sand3d_pack.budget(*inputs[row.id])
+        program = sand3d_pack.program_hash(row, PACK, box, budget, tools)
         if not (args.force or args.verify) and hashes.get(row.glb, ("", ""))[1] == program:
             continue
         with tempfile.TemporaryDirectory(dir=SCRATCH) as tmp:
             raw = Path(tmp) / "raw.glb"
             try:
-                run_bake(python, row, box, raw)
+                run_bake(python, row, box, budget, raw)
                 data = checked_glb(row, box, raw.read_bytes())
             except BakeError as e:
                 print(f"bake-sand3d: {e}", file=sys.stderr)

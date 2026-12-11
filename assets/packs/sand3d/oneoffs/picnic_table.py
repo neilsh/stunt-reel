@@ -8,8 +8,12 @@ credited in PACK.toml. Rewritten so every part derives from the box.
 import sand3d as s3d
 
 
-def picnic_table(L: float, W: float, H: float, plank: float = 0.16) -> object:  # noqa: N803
-    """A picnic table filling exactly W x L x H mm (x, y, z up): top, two benches, two A-frames."""
+def picnic_table(L: float, W: float, H: float, *, budget: int, plank: float = 0.16) -> object:
+    """A picnic table filling exactly W x L x H mm (x, y, z up): top, two benches, two A-frames.
+
+    Its boxes and prisms come to fewer triangles than any `budget`, so it spends none of it.
+    """
+    del budget
     t = H * plank  # plank thickness scales with height
     top_w = W * 0.52
     bench_w = (W - top_w) / 2 * 0.62

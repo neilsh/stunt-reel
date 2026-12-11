@@ -988,6 +988,10 @@ pub struct OpenModelMesh {
     /// Quarter turns about `+y` applied before fitting, on top of the turn that lines the
     /// mesh's longer horizontal axis up with the box's.
     pub yaw_quarters: u8,
+    /// Whether the mesh is built in its box's orientation, as a pack declaring
+    /// `keep_orientation` builds its models, so fitting turns it by [`Self::yaw_quarters`]
+    /// alone and never to line up its longer horizontal axis (ADR 0069).
+    pub keep_orientation: bool,
     /// Runs of [`Self::triangles`] that turn with the angle bank, such as a rotor.
     pub parts: Vec<MeshPart>,
     /// Triangles that also shade smoothly across their corners, as a lofted body does.
@@ -1584,17 +1588,15 @@ fn push_fitted_mesh(
 }
 
 /// How `frame` fits a box from `min` to `max`: the quarter turns that line its longer horizontal
-/// axis up with the box's (plus its own `yaw_quarters`), its turned bounds' minimum corner, and the
+/// axis up with the box's unless it keeps its orientation (plus its own `yaw_quarters`), its turned bounds' minimum corner, and the
 /// stretch on each axis that fills the box.
 fn box_fit(frame: &OpenModelMesh, min: [f32; 3], max: [f32; 3]) -> (u8, [f32; 3], [f32; 3]) {
     let frame_corners = || frame.triangles.iter().flat_map(|(t, _)| t.iter().copied());
     let (lo, hi) = bounds(frame_corners());
     let mesh_long_x = hi[0] - lo[0] >= hi[2] - lo[2];
     let box_long_x = max[0] - min[0] >= max[2] - min[2];
-    let turns = frame
-        .yaw_quarters
-        .wrapping_add(u8::from(mesh_long_x != box_long_x))
-        % 4;
+    let auto_turn = !frame.keep_orientation && mesh_long_x != box_long_x;
+    let turns = frame.yaw_quarters.wrapping_add(u8::from(auto_turn)) % 4;
     let turn = |mut q: [f32; 3]| {
         for _ in 0..turns {
             q = quarter_turn(q);
@@ -1647,6 +1649,7 @@ impl OpenModelMesh {
                 .map(|(t, c)| (t.map(place), *c))
                 .collect(),
             yaw_quarters: 0,
+            keep_orientation: false,
             parts: Vec::new(),
             smooth: self
                 .smooth
@@ -2716,6 +2719,42 @@ mod tests {
         for v in placed {
             assert!((4.0..=5.0).contains(&v.position[0]), "{:?}", v.position);
         }
+    }
+
+    /// A mesh twice as long in `z` as in `x`, kept in its orientation or not.
+    fn z_long(keep_orientation: bool) -> OpenModelMesh {
+        OpenModelMesh {
+            triangles: vec![([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 2.0]], 7)],
+            keep_orientation,
+            ..OpenModelMesh::default()
+        }
+    }
+
+    /// A square box turns a `z`-long mesh a quarter unless it keeps its orientation (D1, #2406).
+    #[test]
+    fn a_kept_orientation_mesh_is_not_turned_in_a_square_box() {
+        let (min, max) = ([0.0; 3], [2.0, 1.0, 2.0]);
+        assert_eq!(box_fit(&z_long(false), min, max).0, 1);
+        assert_eq!(box_fit(&z_long(true), min, max).0, 0);
+    }
+
+    /// An `x`-long box turns a `z`-long mesh a quarter unless it keeps its orientation, which
+    /// then stretches to fill it; only its own `yaw_quarters` turn it.
+    #[test]
+    fn a_kept_orientation_mesh_is_not_turned_in_a_crosswise_box() {
+        let (min, max) = ([0.0; 3], [4.0, 1.0, 1.0]);
+        assert_eq!(box_fit(&z_long(false), min, max).0, 1);
+        let (turns, _, scale) = box_fit(&z_long(true), min, max);
+        assert_eq!(turns, 0);
+        assert!(
+            (scale[0] - 4.0).abs() < 1e-6 && (scale[2] - 0.5).abs() < 1e-6,
+            "{scale:?}"
+        );
+        let half = OpenModelMesh {
+            yaw_quarters: 2,
+            ..z_long(true)
+        };
+        assert_eq!(box_fit(&half, min, max).0, 2);
     }
 
     /// Corner normals reach the vertices without corner colours, which stay unset (#1994).

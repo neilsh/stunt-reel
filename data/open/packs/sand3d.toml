@@ -1,5 +1,9 @@
 # The sand3d pack's table (ADR 0069), first in the default pack order.
-# Written by `mise run bake-sand3d`; edit `assets/packs/sand3d/rows.toml`.
+# Written by `mise run bake-sand3d`; edit `assets/packs/sand3d/rows.toml` and `rows/`.
+
+# Each model is built in its box's orientation: only a row's yaw turns it.
+[pack]
+keep_orientation = true
 
 [[asset]]
 id = 0x3F53
