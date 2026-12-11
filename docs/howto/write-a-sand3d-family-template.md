@@ -36,7 +36,7 @@ Copy the structure of the template nearest yours:
 |---|---|
 | `car` | build styles as tables of side-view outlines; wheels; optional extras (stripe, camouflage, emblem, roof items) |
 | `house` | lay a varied family out as a list of pieces per row (a kind and a box in fractions), when no handful of styles covers its shapes; roofs, outlines (`plan`, `side_x`, `side_y`) |
-| `tower` | add a kind of piece of your own (`tower`, a windowed shaft) to the shared lot pieces, and share what the row's other pieces leave of the budget among its `tower` pieces (window bands per storey when it pays, else full-height strips) |
+| `tower` | add kinds of piece of your own (`tower`, a windowed shaft with a lobby and roof kit; `tower_plan`, a shaped shaft banded with windows) to the shared lot pieces, and share what the row's other pieces leave of the budget among them, spending it on detail in a fixed order |
 | `tree` | draw a family whose game shapes are built of spheres, pyramids and thin triangles from pieces measured off those shapes' faces; share what its other pieces leave of the budget among its balls, biggest finer first; a row too big for its budget comes already cut (its hidden balls dropped, or a many-ball crown listed as one `crown` hull) |
 | `boat` (P4e) | a hull |
 
@@ -121,7 +121,8 @@ A row that fails twice on the same thing goes to an Opus session.
 
 ## 10. Grade and evidence
 
-An Opus agent grades every row `ok`, `wrong-look`, `wrong-kind` or `unsure` from sheets of a few rows each, so each cell stays legible, naming the game shape before ours; fix parameters, or the template, until each row is `ok` or listed in the pull request with why it stays. _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md)._
+An Opus agent grades every row `ok`, `wrong-look`, `wrong-kind` or `unsure` from sheets of a few rows each, so each cell stays legible, naming the game shape before ours; fix parameters, or the template, until each row is `ok` or listed in the pull request with why it stays.
+A model need not copy the game's shape: keep its kind, outline and colour family, and spend spare budget on detail the game leaves out (windows, a roof kit); tell the grader that more detail than the game is wanted, not a miss. _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md)._
 The pull request posts, as PNGs in its project thread and never committed: the family sheet (ours beside the game), today's sheet, `open-compare`'s film frames (naming ids no film shows), and `mise run open-model-stills`; its body carries `mise run open-model-score -- --vault-only` totals before (the base's `data/open/packs/sand3d.toml` swapped in) and after, the island's placed-triangle total and the pack's deflated size, the grade table, `bake-sand3d -- --verify --only <2 ids>` saying `same`, and `Waived: R9 propeller/gear/rotor (D3)` until those parts exist.
 
 ## 11. Gotchas
