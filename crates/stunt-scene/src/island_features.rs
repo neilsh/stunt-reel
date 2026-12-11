@@ -11,8 +11,8 @@ use stunt_core::island_palette::IslandPalette;
 use serde::Deserialize;
 use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{
-    Axis, CityGrid, Coast, IslandFeatures, OpenHill, OpenModelBox, PlaneKind, PlaneSpec, PropClass,
-    PropOpenModel, Rail, Runway, class_colour, generator_mesh,
+    Axis, CityGrid, Coast, IslandFeatures, OpenHill, OpenModelBox, OpenModelMesh, PlaneKind,
+    PlaneSpec, PropClass, PropOpenModel, Rail, Runway, class_colour, generator_mesh,
 };
 
 /// Palette index of an open-model tunnel's walls (`[I3]`).
@@ -125,11 +125,17 @@ impl OpenModels {
 
     /// [`Self::lookup`] of every id `props/` or `shapes.csv` holds, in `role`.
     pub fn all(&self, role: Role) -> Vec<PropOpenModel> {
+        self.all_among(role, |_| true)
+    }
+
+    /// [`Self::all`] of the ids `wanted` keeps, so a film clones only the models it draws.
+    pub fn all_among(&self, role: Role, wanted: impl Fn(u16) -> bool) -> Vec<PropOpenModel> {
         let mut ids: Vec<u16> = self
             .props
             .iter()
             .map(|p| p.id)
             .chain(self.shapes.iter().map(|r| r.id))
+            .filter(|&id| wanted(id))
             .collect();
         ids.sort_unstable();
         ids.dedup();
@@ -142,8 +148,17 @@ impl OpenModels {
     /// `shapes.csv` row, so such an actor (`SMOKE.BIN`, a sprite-only shape) draws nothing
     /// rather than the scene's 1 m fallback box.
     pub fn actors(&self) -> Vec<PropOpenModel> {
-        let mut props = self.all(Role::Actor);
-        for row in self.shapes.iter().filter(|r| r.bounds.is_none()) {
+        self.actors_among(|_| true)
+    }
+
+    /// [`Self::actors`] of the ids `wanted` keeps, so a film clones only its actors' models.
+    pub fn actors_among(&self, wanted: impl Fn(u16) -> bool) -> Vec<PropOpenModel> {
+        let mut props = self.all_among(Role::Actor, &wanted);
+        for row in self
+            .shapes
+            .iter()
+            .filter(|r| r.bounds.is_none() && wanted(r.id))
+        {
             if !self.props.iter().any(|p| p.id == row.id) {
                 props.push(PropOpenModel {
                     id: row.id,
@@ -632,7 +647,7 @@ fn plane_kind(word: &str) -> Result<PlaneKind, String> {
 /// `min` and `max`, and a boxless row that is a plane or has no `shapes` box.
 pub fn parse_props(text: &str, shapes: &[ShapeRow]) -> Result<Vec<PropOpenModel>, String> {
     let file: PropsFile = toml::from_str(text).map_err(|e| e.to_string())?;
-    props_of(file, shapes)
+    props_of(file, shapes, &mut HashMap::new())
 }
 
 /// A boxless prop row's box: its `shapes.csv` box raised by its `lift`, a zero-thickness axis
@@ -656,7 +671,13 @@ fn default_box(id: u16, shapes: &[ShapeRow]) -> Result<([f32; 3], [f32; 3]), Str
     Ok((min, max))
 }
 
-fn props_of(file: PropsFile, shapes: &[ShapeRow]) -> Result<Vec<PropOpenModel>, String> {
+/// [`parse_props`] of a parsed `file`, building each generator's mesh once into `built` and
+/// cloning it for every further row naming it.
+fn props_of(
+    file: PropsFile,
+    shapes: &[ShapeRow],
+    built: &mut HashMap<String, OpenModelMesh>,
+) -> Result<Vec<PropOpenModel>, String> {
     file.prop
         .into_iter()
         .map(|p| {
@@ -699,8 +720,14 @@ fn props_of(file: PropsFile, shapes: &[ShapeRow]) -> Result<Vec<PropOpenModel>, 
                     .generator
                     .as_deref()
                     .map(|name| {
-                        let mut mesh = generator_mesh(name)
-                            .ok_or_else(|| format!("unknown generator {name:?}"))?;
+                        let mut mesh = if let Some(mesh) = built.get(name) {
+                            mesh.clone()
+                        } else {
+                            let mesh = generator_mesh(name)
+                                .ok_or_else(|| format!("unknown generator {name:?}"))?;
+                            built.insert(name.to_owned(), mesh.clone());
+                            mesh
+                        };
                         mesh.yaw_quarters = p.yaw.unwrap_or(0) % 4;
                         Ok::<_, String>(mesh)
                     })
@@ -739,6 +766,7 @@ pub fn load_props(assets: &OpenAssets<'_>) -> Result<Vec<PropOpenModel>, String>
         .collect();
     let mut props = Vec::new();
     let mut home: HashMap<u16, String> = HashMap::new();
+    let mut built = HashMap::new();
     for path in &paths {
         let name = path.rsplit('/').next().unwrap_or_default().to_owned();
         let stem = name.strip_suffix(".toml").unwrap_or(&name).to_owned();
@@ -764,7 +792,7 @@ pub fn load_props(assets: &OpenAssets<'_>) -> Result<Vec<PropOpenModel>, String>
                 return Err(format!("prop {id:#06x} is in both {other} and {name}"));
             }
         }
-        props.extend(props_of(file, &shapes).map_err(at)?);
+        props.extend(props_of(file, &shapes, &mut built).map_err(at)?);
     }
     Ok(props)
 }
@@ -968,6 +996,21 @@ mod tests {
     }
 
     #[test]
+    fn rows_sharing_a_generator_keep_their_own_yaw() {
+        let row = |id: u16, yaw: u8| {
+            format!(
+                "[[prop]]\nid = {id}\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"car\"\nsolid = true\npass_through = false\nflat = false\nsprite = false\ngenerator = \"vehicle:tank:olive\"\nyaw = {yaw}\n"
+            )
+        };
+        let props = parse_props(&(row(1, 1) + &row(2, 3)), &[]).expect("props parse");
+        let mut built = generator_mesh("vehicle:tank:olive").expect("a generator");
+        for (prop, yaw) in props.iter().zip([1, 3]) {
+            built.yaw_quarters = yaw;
+            assert_eq!(prop.mesh.as_ref(), Some(&built));
+        }
+    }
+
+    #[test]
     fn a_plane_row_replaces_its_props_preset() {
         let row = "[[prop]]\nid = 0x7F04\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"plane\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\nplane = \"prop\"\n";
         let mut props = parse_props(row, &[]).expect("prop parses");
@@ -1096,6 +1139,10 @@ mod tests {
         let actors = open.actors();
         assert_eq!(ids(&actors), [0x0101, 0x0102, 0x0103, 0x0202]);
         assert_eq!(actors[3].max, [0.0; 3]);
+        // A film takes only the ids it wants, blank actor rows included.
+        let wanted = |id: u16| matches!(id, 0x0102 | 0x0202);
+        assert_eq!(ids(&open.all_among(Role::Scenery, wanted)), [0x0102]);
+        assert_eq!(ids(&open.actors_among(wanted)), [0x0102, 0x0202]);
     }
 
     /// The hills films pass only through the empty part of (map-contacts survey, issue #1966).

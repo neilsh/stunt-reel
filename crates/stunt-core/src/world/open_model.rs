@@ -1,6 +1,6 @@
 //! Open-model island geometry: a synthetic world and the shapes that stand in for its props.
 
-use std::collections::BTreeMap;
+use std::collections::HashMap;
 
 use crate::contracts::shape::GouraudPolygon;
 use crate::contracts::{
@@ -1872,76 +1872,108 @@ fn triangle_normal(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> [f32; 3] {
     reason = "positions are a unit-box mesh's, far inside i64 once scaled by 1e4"
 )]
 pub(super) fn crease_normals(mesh: &OpenModelMesh, crease_deg: f32) -> Vec<[[f32; 3]; 3]> {
-    let key = |q: [f32; 3]| q.map(|v| (v * 1e4).round() as i64);
-    let faces: Vec<[f32; 3]> = mesh
-        .triangles
-        .iter()
-        .map(|([a, b, c], _)| {
-            let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-            let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-            [
-                u[1] * v[2] - u[2] * v[1],
-                u[2] * v[0] - u[0] * v[2],
-                u[0] * v[1] - u[1] * v[0],
-            ]
-        })
-        .collect();
     let unit = |n: [f32; 3]| {
         let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
         (len > 0.0).then(|| n.map(|v| v / len))
     };
-    let mut at: BTreeMap<[i64; 3], Vec<usize>> = BTreeMap::new();
-    for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
-        for &q in corners {
-            at.entry(key(q)).or_default().push(index);
+    let count = mesh.triangles.len();
+    let mut turning = vec![false; count];
+    for part in &mesh.parts {
+        let end = part.triangles.end.min(count);
+        for t in turning
+            .get_mut(part.triangles.start..end)
+            .into_iter()
+            .flatten()
+        {
+            *t = true;
         }
     }
-    let cos_crease = crease_deg.to_radians().cos();
-    let turning = |index: usize| mesh.parts.iter().any(|p| p.triangles.contains(&index));
-    mesh.triangles
-        .iter()
-        .enumerate()
-        .map(|(index, (corners, _))| {
-            if let Some(s) = mesh.smooth.iter().find(|s| s.triangle == index) {
-                return s.normals;
+    let mut smooth: Vec<Option<[[f32; 3]; 3]>> = vec![None; count];
+    for s in &mesh.smooth {
+        if let Some(slot @ None) = smooth.get_mut(s.triangle) {
+            *slot = Some(s.normals);
+        }
+    }
+    // Corners weld by position rounded to 0.1 mm: each corner's weld id, and each weld's
+    // triangles once each, in index order, which fixes the order the sums below add in.
+    let mut welds: HashMap<[i64; 3], usize> = HashMap::with_capacity(count.saturating_mul(3));
+    let mut at: Vec<Vec<usize>> = Vec::new();
+    let mut ids: Vec<[usize; 3]> = Vec::with_capacity(count);
+    let mut facing: Vec<Option<[f32; 3]>> = Vec::with_capacity(count);
+    let mut angles: Vec<[Option<f32>; 3]> = Vec::with_capacity(count);
+    for (index, (t, _)) in mesh.triangles.iter().enumerate() {
+        let corner_ids = t.map(|q| {
+            let next = at.len();
+            let id = *welds
+                .entry(q.map(|v| (v * 1e4).round() as i64))
+                .or_insert(next);
+            if id == next {
+                at.push(Vec::new());
             }
-            let own = faces.get(index).copied().and_then(unit);
-            let Some(own) = own.filter(|_| !turning(index)) else {
+            if let Some(list) = at.get_mut(id)
+                && list.last() != Some(&index)
+            {
+                list.push(index);
+            }
+            id
+        });
+        ids.push(corner_ids);
+        let [a, b, c] = *t;
+        let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        facing.push(unit([
+            u[1] * v[2] - u[2] * v[1],
+            u[2] * v[0] - u[0] * v[2],
+            u[0] * v[1] - u[1] * v[0],
+        ]));
+        // Each corner's angle, so a face split into triangles counts the same at each of its
+        // corners.
+        angles.push([0, 1, 2].map(|k| {
+            let [p, a, b] = match k {
+                0 => [t[0], t[1], t[2]],
+                1 => [t[1], t[2], t[0]],
+                _ => [t[2], t[0], t[1]],
+            };
+            let u = unit([a[0] - p[0], a[1] - p[1], a[2] - p[2]])?;
+            let v = unit([b[0] - p[0], b[1] - p[1], b[2] - p[2]])?;
+            Some(
+                (u[0] * v[0] + u[1] * v[1] + u[2] * v[2])
+                    .clamp(-1.0, 1.0)
+                    .acos(),
+            )
+        }));
+    }
+    let cos_crease = crease_deg.to_radians().cos();
+    (0..count)
+        .map(|index| {
+            if let Some(Some(normals)) = smooth.get(index) {
+                return *normals;
+            }
+            let own = facing.get(index).copied().flatten();
+            let Some(own) = own.filter(|_| !turning.get(index).copied().unwrap_or(false)) else {
                 return [[0.0; 3]; 3];
             };
-            corners.map(|q| {
+            let Some(corner_ids) = ids.get(index) else {
+                return [[0.0; 3]; 3];
+            };
+            corner_ids.map(|weld| {
                 let mut sum = [0.0f32; 3];
-                let mut seen = Vec::new();
-                for &other in at.get(&key(q)).into_iter().flatten() {
-                    if seen.contains(&other) || turning(other) {
+                for &other in at.get(weld).into_iter().flatten() {
+                    if turning.get(other).copied().unwrap_or(true) {
                         continue;
                     }
-                    seen.push(other);
-                    let Some(n) = faces.get(other).copied().and_then(unit) else {
-                        continue;
-                    };
-                    let Some((t, _)) = mesh.triangles.get(other) else {
+                    let Some(n) = facing.get(other).copied().flatten() else {
                         continue;
                     };
                     if n[0] * own[0] + n[1] * own[1] + n[2] * own[2] < cos_crease {
                         continue;
                     }
-                    // Weighted by the triangle's angle at this corner, so a face split into
-                    // triangles counts the same at each of its corners.
-                    let Some(k) = t.iter().position(|&c| key(c) == key(q)) else {
-                        continue;
-                    };
-                    let [p, a, b] = match k {
-                        0 => [t[0], t[1], t[2]],
-                        1 => [t[1], t[2], t[0]],
-                        _ => [t[2], t[0], t[1]],
-                    };
-                    let u = unit([a[0] - p[0], a[1] - p[1], a[2] - p[2]]);
-                    let v = unit([b[0] - p[0], b[1] - p[1], b[2] - p[2]]);
-                    let (Some(u), Some(v)) = (u, v) else { continue };
-                    let angle = (u[0] * v[0] + u[1] * v[1] + u[2] * v[2])
-                        .clamp(-1.0, 1.0)
-                        .acos();
+                    // The angle at `other`'s first corner on this weld.
+                    let angle = ids.get(other).and_then(|o| {
+                        let k = o.iter().position(|&w| w == weld)?;
+                        angles.get(other)?.get(k).copied().flatten()
+                    });
+                    let Some(angle) = angle else { continue };
                     for (s, v) in sum.iter_mut().zip(n) {
                         *s = v.mul_add(angle, *s);
                     }

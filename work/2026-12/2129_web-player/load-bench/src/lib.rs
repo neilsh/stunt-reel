@@ -32,7 +32,7 @@ pub extern "C" fn load() -> i32 {
         let b = c.borrow();
         let s = b.as_ref().unwrap();
         let a = OpenAssets { source: s, open: "data/open/".into(), packs: "assets/packs/".into() };
-        match load_open_models(&a) {
+        match load_open_models(&a, &stunt_scene::PackOrder::default()) {
             Ok(m) => (m.props.len() + m.cels.len() * 100000) as i32,
             Err(_) => -2,
         }
@@ -45,7 +45,7 @@ pub fn digest() -> String {
         let b = c.borrow();
         let s = b.as_ref().unwrap();
         let a = OpenAssets { source: s, open: "data/open/".into(), packs: "assets/packs/".into() };
-        let m = load_open_models(&a).unwrap();
+        let m = load_open_models(&a, &stunt_scene::PackOrder::default()).unwrap();
         let mut cels: Vec<_> = m.cels.iter().collect();
         cels.sort_by_key(|(k, _)| **k);
         let text = format!("{:?}{:?}{:?}{:?}{:?}{:?}", m.features, m.props, m.shapes, m.hills, m.palette, cels);
@@ -65,7 +65,7 @@ pub extern "C" fn fit() -> i32 {
         let b = c.borrow();
         let s = b.as_ref().unwrap();
         let a = OpenAssets { source: s, open: "data/open/".into(), packs: "assets/packs/".into() };
-        let m = load_open_models(&a).unwrap();
+        let m = load_open_models(&a, &stunt_scene::PackOrder::default()).unwrap();
         let n = m.props.len() as i32;
         FITTED.with(|f| *f.borrow_mut() = Some(m));
         n
