@@ -559,6 +559,10 @@ run = "uv run python python/scripts/stub_sound_samples.py"
 description = "[session] Pack, upload, fetch or verify the game archives cloud sessions use (mise run cloud-assets -- [--data-root DIR] pack|upload|fetch|status|verify [ARCHIVE...]; verify downloads and unpacks to a temp dir, leaving the data root alone; ADR 0039)"
 run = "uv run python python/scripts/cloud_assets.py"
 
+[tasks.film-hosting]
+description = "[session] Stage the community film scripts the site serves from the pinned corpus-community-films archive, or check the deployed site serves each intact (mise run film-hosting -- [--data-root DIR] stage DIR|check URL|list; ADR 0070)"
+run = "uv run python python/scripts/film_hosting.py"
+
 [tasks.public-assets]
 description = "[session] Build or fetch the handbook's free PLAYONE kit zip in the public R2 bucket; fetch needs no credentials (mise run public-assets -- [--data-root DIR] build|fetch|status; ADR 0067)"
 run = "uv run python python/scripts/public_assets.py"

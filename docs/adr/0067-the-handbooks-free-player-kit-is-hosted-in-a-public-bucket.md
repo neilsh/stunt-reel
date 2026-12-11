@@ -23,6 +23,7 @@ Once a loader reads the island from the image, the kit's files (the player's ima
   `DRIVER1.BIN` to `DRIVER3.BIN`, which carry a Miles Design copyright string (read from the demo's files, 2026-12-06), so the grant may not have been Disney's alone to give, and which our renderer never loads.
   `SETUP.BAT`, `INSTALL.EXE` and `INSTALL.CFG`, the setup tools the handbook says configure the sound options.
   Archives we link ourselves with `MAKEONE` (the Patch #3 references pin such rebuilds), community films, and every file the handbook does not list.
+  Community film scripts are served apart from the kit, one file per film, since [ADR 0070](0070-the-web-player-hosts-community-film-scripts.md).
 * **One unmodified `.zip`.**
   The kit is one deflate `.zip` (233,565 bytes as uploaded), the form films and the player were commonly traded in.
   Nothing in it is unpacked, extracted or rewritten; `stuntreel` and a web player unpack the image and read the island at load time.

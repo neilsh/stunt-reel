@@ -39,6 +39,12 @@ on:
       - "python/stunt_reel/public_assets.py"
       - "python/stunt_reel/cloud_assets.py"
       - "python/scripts/public_assets.py"
+      - "python/stunt_reel/film_hosting.py"
+      - "python/scripts/film_hosting.py"
+      - "data/films/catalogue.csv"
+      - "data/films/held.toml"
+      - "data/films/sources.toml"
+      - "manifests/cloud-assets.toml"
       - "manifests/public-assets.toml"
       - "pyproject.toml"
       - "uv.lock"
@@ -126,6 +132,22 @@ jobs:
             exit 0
           fi
           PYTHONPATH=python mise exec -- python python/scripts/public_assets.py stage site/dist/kit
+      # The community film scripts (ADR 0070): each film data/films/catalogue.csv hosts and
+      # data/films/held.toml does not hold, from the pinned corpus-community-films archive,
+      # checked by hash and gzipped into the site as films/v1/<id>.flm.gz. Fails the build if a
+      # hosted film is Disney's or the kit's by hash.
+      - name: Stage the community film scripts
+        if: github.event_name != 'pull_request'
+        env:
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ]; then
+            echo "::warning::R2 secrets unset; the site deploys without the community film scripts"
+            exit 0
+          fi
+          PYTHONPATH=python mise exec -- python python/scripts/film_hosting.py --data-root "$RUNNER_TEMP/data" stage site/dist
       - if: github.event_name != 'pull_request'
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
@@ -138,9 +160,38 @@ jobs:
     permissions:
       pages: write
       id-token: write
+    outputs:
+      page_url: ${{ steps.deployment.outputs.page_url }}
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+  # Fetches every hosted film back from the live site and checks it inflates to its hash
+  # (ADR 0070), so a deploy that dropped or damaged one fails here rather than in a visitor's
+  # browser.
+  check-films:
+    needs: deploy
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      MISE_AUTO_INSTALL: "false"
+      MISE_USE_VERSIONS_HOST: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+        with:
+          install_args: python
+      - name: Check the hosted film scripts
+        env:
+          SITE_URL: ${{ needs.deploy.outputs.page_url }}
+          R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
+          R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
+          R2_SECRET_ACCESS_KEY: ${{ secrets.R2_SECRET_ACCESS_KEY }}
+        run: |
+          if [ -z "$R2_ACCOUNT_ID" ] || [ -z "$R2_ACCESS_KEY_ID" ] || [ -z "$R2_SECRET_ACCESS_KEY" ]; then
+            echo "::warning::R2 secrets unset, so no film scripts were staged to check"
+            exit 0
+          fi
+          PYTHONPATH=python mise exec -- python python/scripts/film_hosting.py check "$SITE_URL"
