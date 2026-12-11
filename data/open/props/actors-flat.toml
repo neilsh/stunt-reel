@@ -135,11 +135,13 @@ generator = "flat:road"
 
 [[prop]]
 id = 0x041F
-generator = "flat:road"
+generator = "flat:junction:fork:centre"
+yaw = 2
 
 [[prop]]
 id = 0x0421
-generator = "flat:road:diag2"
+generator = "flat:junction:y:centre:t:m"
+yaw = 2
 
 [[prop]]
 id = 0x042B
@@ -254,7 +256,8 @@ yaw = 1
 
 [[prop]]
 id = 0x04D2
-generator = "flat:road:bend"
+generator = "flat:bend:loop"
+yaw = 2
 
 [[prop]]
 id = 0x04D3
@@ -263,23 +266,28 @@ yaw = 1
 
 [[prop]]
 id = 0x04E4
-generator = "flat:road:bend"
+generator = "flat:jog:centre"
+yaw = 2
 
 [[prop]]
 id = 0x04E5
-generator = "flat:road:bend"
+generator = "flat:jog:edges"
+yaw = 2
 
 [[prop]]
 id = 0x04E6
-generator = "flat:road:bend"
+generator = "flat:jog:plain"
+yaw = 2
 
 [[prop]]
 id = 0x04E8
-generator = "flat:road:bend"
+generator = "flat:bend:centre"
+yaw = 2
 
 [[prop]]
 id = 0x04E9
-generator = "flat:road:bend"
+generator = "flat:bend:edges"
+yaw = 2
 
 [[prop]]
 id = 0x04EA
@@ -287,11 +295,11 @@ generator = "flat:road:bend"
 
 [[prop]]
 id = 0x04EC
-generator = "flat:road:bend"
+generator = "flat:bend:centre:m"
 
 [[prop]]
 id = 0x04ED
-generator = "flat:road:bend"
+generator = "flat:bend:edges:m"
 
 [[prop]]
 id = 0x04EE
@@ -299,11 +307,13 @@ generator = "flat:road:bend"
 
 [[prop]]
 id = 0x04F0
-generator = "flat:road:bend"
+generator = "flat:jog:centre:t:m"
+yaw = 2
 
 [[prop]]
 id = 0x04F1
-generator = "flat:road:bend"
+generator = "flat:jog:plain:t:m"
+yaw = 2
 
 [[prop]]
 id = 0x04F2
