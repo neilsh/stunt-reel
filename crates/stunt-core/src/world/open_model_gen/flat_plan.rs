@@ -52,15 +52,24 @@ pub(super) const FLAT: &[&str] = &[
     "flat:tile:none:grey@160-320",
     "flat:tile:none:grey@118-272",
     "flat:tile:none:grey@63-81+148-166+170-188:moss@144-148:moss@188-192:olive@166-170~42",
+    "flat:tile:none:moss@190-196+138-140:grey@4-22+122-138/three:olive@22-26+118-122:grey@26-44+102-118/three:moss@44-50+100-102",
+    "flat:tile:none:grey@3-21+123-139/three:olive@21-27+117-123:grey@27-45+101-117/three:moss@192-195:moss@45-48",
+    "flat:tile:none:grey@57-70+170-188/three:olive@70-74+166-170:grey@74-87+148-166/three:moss@188-192:moss@144-148",
     "flat:tile:none:grey@171-192+53-70+74-91+144-165:olive@70-74+165-171",
+    "flat:tile:none:grey@53-70+171-192/three:olive@70-74+165-171:grey@74-91+144-165/three",
     "flat:tile:none:grey@170-192+54-90+144-166:olive@166-170",
+    "flat:tile:none:grey@54-90+144-192/three:olive@166-170~24",
     "flat:tile:none:grey@171-192+58-86+144-165:olive@165-171",
-    "flat:tile:none:grey@171-193+61-83+143-165:olive@165-171",
+    "flat:tile:none:grey@171-193+61-83+143-165:olive@165-171~44",
     "flat:tile:none:grey@143-193+60-84",
     "flat:tile:none:grey@52-70+74-92+155-164+172-181:moss@48-52:moss@92-96:olive@70-74~42:none@164-172",
+    "flat:tile:none:moss@4-6+140-146:grey@6-22+122-140/three:olive@22-26+118-122:grey@26-42+100-118/three:moss@42-44+94-100",
+    "flat:tile:none:grey@5-21+123-141/three:olive@21-27+117-123:grey@27-43+99-117/three:moss@96-99:moss@141-144",
     "flat:tile:none:grey@52-70+74-92+153-166+170-183:moss@47-52:moss@92-97:olive@70-74+166-170",
+    "flat:tile:none:grey@75-163:grey@43-69+173-190/three",
+    "flat:tile:none:grey@43-66+176-190/three:grey@76-99+148-162/three",
     "flat:tile:none:grey@45-69+75-121+147-161+175-189:none@69-75+161-175",
-    "flat:tile:none:grey@47-69+75-97+152-163+173-184:olive@69-75:none@163-173",
+    "flat:tile:none:grey@47-69+75-97+152-163+173-184:olive@69-75~24:none@163-173",
     "flat:tile:none:grey@47-97+156-180",
     "flat:tile:none:navy@48-72+112-144",
     "flat:tile:none:dark@96-131+168-183:grey@93-96+183-189:grey@131-168:field@90-93+189-192",
@@ -72,7 +81,11 @@ pub(super) const FLAT: &[&str] = &[
     "flat:tile:none:khaki@36-108+132-180:j0",
     "flat:tile:none:khaki@36-192:j1",
     "flat:tile:none:khaki@186-306",
+    "flat:tile:grey:olive@69-75+165-171",
     "flat:tile:moss:grey@52-92+148-188",
+    "flat:tile:none:grey@52-70+170-188/three:olive@70-74+166-170:grey@74-92+148-166/three:moss@188-244:moss@92-148",
+    "flat:tile:none:grey@52-68+172-188/three:olive@68-72+168-172:grey@72-88+152-168/three:moss@188-244:moss@88-152",
+    "flat:tile:none:grey@56-72+168-184/three:olive@72-76+164-168:grey@76-92+148-164/three:moss@92-148:moss@184-248",
     "flat:link:centre:132-168:24-60",
     "flat:link:edges:132-168:24-60",
     "flat:link:plain:132-168:24-60",
@@ -217,6 +230,8 @@ fn disc(paint: Paint) -> Canvas {
 /// its spans (dented in where they would run along a side, so that stretch stays bare), zigzagged
 /// with a last `j<seed>`, and an area of one span on one side reaches in to a
 /// point a third as far as its chord is long, or as a strip `d` 48ths deep when written `a-b~d`.
+/// A band of two spans written `<colour>@<a-b>+<c-d>/<style>` is marked down its middle as a
+/// road in [`RoadStyle`] `style`.
 fn tile(base: &str, layers: &[&str]) -> Option<Canvas> {
     let (seed, layers) = match layers.split_last() {
         Some((last, rest)) if last.starts_with('j') => (Some(last.get(1..)?.parse().ok()?), rest),
@@ -227,8 +242,13 @@ fn tile(base: &str, layers: &[&str]) -> Option<Canvas> {
     } else {
         Canvas::filled(colour(base)?)
     };
+    let mut roads = Vec::new();
     for layer in layers {
         let (name, spans) = layer.split_once('@')?;
+        let (spans, style) = match spans.split_once('/') {
+            Some((spans, style)) => (spans, Some(RoadStyle::parse(style)?)),
+            None => (spans, None),
+        };
         let paint = if name == "none" {
             None
         } else {
@@ -252,6 +272,16 @@ fn tile(base: &str, layers: &[&str]) -> Option<Canvas> {
             texts.push(text);
         }
         let mouths = texts.into_iter().map(span).collect::<Option<Vec<_>>>()?;
+        if let Some(style) = style {
+            // A marked band runs from the middle of its first span to that of its second.
+            let [from, to] = mouths.as_slice() else {
+                return None;
+            };
+            let line = [chord_middle(from)?, chord_middle(to)?];
+            let [a, b] = line;
+            let half = across(from, a, b)?.min(across(to, a, b)?);
+            roads.push((line, half, style));
+        }
         let mut outline: Vec<[f32; 2]> = Vec::new();
         let count = mouths.len();
         for (i, mouth) in mouths.iter().enumerate() {
@@ -298,6 +328,9 @@ fn tile(base: &str, layers: &[&str]) -> Option<Canvas> {
                 None => canvas.subtract(&piece),
             }
         }
+    }
+    for (line, half, style) in roads {
+        canvas.markings(&reach_out(&line), half, style);
     }
     Some(canvas)
 }
@@ -412,9 +445,11 @@ impl Seeded {
 
 /// A road's markings: `centre` a yellow centre line and dashed white lanes, `edges` a yellow
 /// centre line and white edge lines, `lanes` yellow edge lines and white lane lines, `dashed`
-/// yellow edge lines and a dashed white centre, `plain` none.
+/// yellow edge lines and a dashed white centre, `three` two dashed white lines (three lanes),
+/// `plain` none.
 #[derive(Clone, Copy)]
 enum RoadStyle {
+    Three,
     Centre,
     Edges,
     Lanes,
@@ -435,6 +470,7 @@ impl RoadStyle {
             "edges" => Self::Edges,
             "lanes" => Self::Lanes,
             "dashed" => Self::Dashed,
+            "three" => Self::Three,
             "plain" => Self::Plain,
             _ => return None,
         })
@@ -732,6 +768,10 @@ impl Canvas {
                 solid(self, -half * 0.85, YELLOW);
                 solid(self, half * 0.85, YELLOW);
                 dashed(self, 0.0);
+            }
+            RoadStyle::Three => {
+                dashed(self, -half / 3.0);
+                dashed(self, half / 3.0);
             }
             RoadStyle::Plain => {}
         }
@@ -1118,6 +1158,20 @@ mod tests {
                     assert!(p[0] > 1e-4 && p[2] < 1.0 - 1e-4, "{p:?} on a bare edge");
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_marked_band_adds_markings_and_needs_two_spans() {
+        let plain = mesh("flat:tile:none:grey@48-96+144-192").expect("plain");
+        let marked = mesh("flat:tile:none:grey@48-96+144-192/three").expect("marked");
+        assert!(marked.triangles.len() > plain.triangles.len());
+        assert!((covered(&marked) - covered(&plain)).abs() < 1e-4);
+        for name in [
+            "flat:tile:none:grey@48-96/three",
+            "flat:tile:none:grey@48-96+144-192/zigzag",
+        ] {
+            assert!(mesh(name).is_none(), "{name}");
         }
     }
 
