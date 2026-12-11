@@ -311,7 +311,6 @@ Checked in headless Firefox 162 with WebGPU on lavapipe (the adapter offers the 
 - Against the clip-distances device, the variant differs by 0 to 5 pixels of a 320 by 240 canvas in the classic look and by 5 to 629 in the modern and diagnostic looks; in the one inspected (modern, 300) the differing pixels lie along one long line across the ground.
 - With `EDGE_CLIP_BAND` set to 1,000,000 on the clip-distances device, all nine canvases match the variant's pixel for pixel, so on these canvases the variant's only difference is the band, which lavapipe's line rasteriser needs ([`lavapipe-line-clip.md`](../../../research/parity/lavapipe/lavapipe-line-clip.md)); a GPU without the feature, such as Firefox on the owner's Windows laptop, is not yet checked.
 
-
 ## The open models' 3.3 s wait traced (#2445)
 
 The player now marks each load stage in `window.playerStats` as `<stage>At`, in ms since the page's navigation started, and as a performance mark of the same name: the page's `main`, `compiled`, `instantiated`, `playerOpen` and `filmLoaded`, the worker's spawn (`fitSpawn`), the worker's own stages (`workerOrigin`, then `workerScript` to `workerEncoded`, sent with its reply on the epoch clock), and the reply's arrival (`openReply`) and decode (`openOnPage`); `openEncodeMs` splits the encode from the fit, which `fit_open_models` now returns unencoded.
