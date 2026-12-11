@@ -278,7 +278,8 @@ pub(super) fn distance(a: [f32; 3], b: [f32; 3]) -> f32 {
 
 /// Widest display aspect the corner-depth bound allows for: 32:9. The viewer looks widen the
 /// 4:3 frame Hor+ (`letterbox::widening` in stunt-render), so its half-width over half-height in
-/// raster units is 1.2 times the display aspect (1.6 at 4:3).
+/// raster units is 1.2 times the display aspect (1.6 at 4:3). `widening` has no cap: in a
+/// wider window a gate open only in the side margins shows its far stand-in.
 const WIDEST_FRAME_ASPECT: f32 = 32.0 / 9.0;
 
 /// Smallest view-space depth over distance inside any frame `cameras` draw: at the corner of
@@ -307,7 +308,7 @@ pub(super) fn min_corner_depth(cameras: &[CameraTransform]) -> f32 {
         .fold(1.0, f32::min)
 }
 
-/// The level-of-detail stretches of a film's camera path, one per slice camera in `cameras`
+/// The level-of-detail stretches of a film's camera path through the slice cameras `cameras`
 /// (time order).
 ///
 /// A segment to the next camera unless that one cuts from it
@@ -680,6 +681,12 @@ mod tests {
                 aimed([5000.0, 0.0, 4900.0], DEFAULT_CAMERA_LENS, false),
             ],
             vec![off_axis(200.0), off_axis(600.0)],
+            // Only the zoomed end's lens reaches the node: a segment bounded by its first
+            // end's lens alone would miss it.
+            vec![
+                aimed([300.0, 0.0, 1300.0], DEFAULT_CAMERA_LENS, false),
+                aimed([300.0, 0.0, 1100.0], 44236, false),
+            ],
         ];
         let words = scn(&one_node());
         let models = HashSet::from([LEAF, STAND_IN]);

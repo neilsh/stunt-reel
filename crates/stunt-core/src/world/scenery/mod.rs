@@ -534,12 +534,22 @@ fn scaled_split(splitdist: i32, detail: u8) -> i32 {
 /// its `ext` of the frame, where depth is at least `min_corner_depth` of distance. A ratio that
 /// is not positive and finite bounds nothing, so the reach is then infinite.
 fn lod_reach(max_lod_shift: u8, min_corner_depth: f32, ext: i32, splitdist: i32) -> f32 {
-    let depth_unit = f32::from(2u16 << max_lod_shift.min(3));
-    let depth = depth_unit * (splitdist.max(ext >> 1).saturating_add(1)) as f32;
-    if min_corner_depth > 0.0 && min_corner_depth.is_finite() {
-        depth / min_corner_depth.min(1.0) + (ext >> 1) as f32
+    let slope = reach_slope(max_lod_shift, min_corner_depth);
+    if slope.is_finite() {
+        slope * (splitdist.max(ext >> 1).saturating_add(1)) as f32 + (ext >> 1) as f32
     } else {
         // No frame bound to turn depth into distance: never prune.
+        f32::INFINITY
+    }
+}
+
+/// The distance [`lod_reach`] grows by per unit of `max(splitdist, ext / 2) + 1`: the depth
+/// unit `2 << shift` over the corner depth, infinite for a corner depth that is not positive
+/// and finite.
+fn reach_slope(shift: u8, corner_depth: f32) -> f32 {
+    if corner_depth > 0.0 && corner_depth.is_finite() {
+        f32::from(2u16 << shift.min(3)) / corner_depth.min(1.0)
+    } else {
         f32::INFINITY
     }
 }
@@ -579,12 +589,7 @@ impl<'a> SpanChunks<'a> {
                             *high = high.max(p);
                         }
                     }
-                    let slope = if span.corner_depth > 0.0 && span.corner_depth.is_finite() {
-                        f32::from(2u16 << span.shift.min(3)) / span.corner_depth.min(1.0)
-                    } else {
-                        f32::INFINITY
-                    };
-                    factor = factor.max(slope);
+                    factor = factor.max(reach_slope(span.shift, span.corner_depth));
                 }
                 SpanChunk {
                     spans: run,
@@ -604,9 +609,11 @@ impl<'a> SpanChunks<'a> {
         let depth = splitdist.max(half_ext).saturating_add(1) as f32;
         self.chunks.iter().any(|chunk| {
             // The slack covers rounding between this bound and `lod_reach`'s, so the box
-            // never rejects a chunk the exact test would accept.
+            // never rejects a chunk the exact test would accept. A chunk with an infinite
+            // slope, or a malformed node whose depth term is not positive, skips the box.
             let bound = (chunk.factor * depth + half_ext as f32) * 1.001 + 1.0;
-            box_distance(pos, chunk.min, chunk.max) <= bound
+            let boxed = chunk.factor.is_finite() && depth > 0.0;
+            (!boxed || box_distance(pos, chunk.min, chunk.max) <= bound)
                 && chunk.spans.iter().any(|span| {
                     point_segment_distance(pos, span.a, span.b)
                         <= lod_reach(span.shift, span.corner_depth, ext, splitdist)

@@ -1179,3 +1179,55 @@ fn playones_own_tree_gives_its_ground_and_split_group() {
     assert_eq!(areas.len(), 2);
     assert!(groups.is_empty());
 }
+
+#[test]
+fn the_chunk_prune_agrees_with_a_scan_of_every_span() {
+    // 100 spans in three runs, scattered over 20 km, with every shift, finite and
+    // non-finite corner depths; queried at nodes with positive, zero and malformed extents.
+    let mut seed = 0x2447u32;
+    let mut next = move || {
+        seed = seed.wrapping_mul(1_664_525).wrapping_add(1_013_904_223);
+        f32::from(u16::try_from(seed >> 16).unwrap_or(0)) / 65_535.0
+    };
+    let mut point = || {
+        [
+            next() * 20_000.0 - 10_000.0,
+            next() * 500.0,
+            next() * 20_000.0 - 10_000.0,
+        ]
+    };
+    let depths = [0.504, 0.804, 0.3, 1.0, 0.0, f32::NAN];
+    let spans: Vec<LodSpan> = (0..100u8)
+        .map(|i| {
+            let a = point();
+            let b = if i % 3 == 0 { a } else { point() };
+            LodSpan {
+                a,
+                b,
+                shift: i % 4,
+                corner_depth: depths[usize::from(i % 6)],
+            }
+        })
+        .collect();
+    let finite: Vec<LodSpan> = spans
+        .iter()
+        .filter(|s| s.corner_depth > 0.0)
+        .copied()
+        .collect();
+    for set in [&spans, &finite] {
+        let chunks = SpanChunks::new(set);
+        for i in 0..2_000 {
+            let pos = point();
+            let (ext, splitdist) = [(10, 105), (400, 50), (0, 0), (-8, -3)][i % 4];
+            let scan = set.iter().any(|span| {
+                point_segment_distance(pos, span.a, span.b)
+                    <= lod_reach(span.shift, span.corner_depth, ext, splitdist)
+            });
+            assert_eq!(
+                chunks.any_within(pos, ext, splitdist),
+                scan,
+                "{pos:?} {ext} {splitdist}"
+            );
+        }
+    }
+}
