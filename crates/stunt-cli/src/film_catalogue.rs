@@ -24,7 +24,7 @@ use stunt_player::events::{EventKind, film_events};
 use crate::film_shapes::shape_counts;
 
 /// The catalogue's header row.
-pub(crate) const HEADER: &str = "id,sha256,flm_bytes,gz_bytes,collection,source,hosting,names,alls,ticks,cuts,explosions,titles,shapes,custom,wrong_kind";
+pub(crate) const HEADER: &str = "id,sha256,flm_bytes,gz_bytes,collection,source,hosting,names,alls,ticks,cuts,explosions,titles,shapes,custom,wrong_kind,title,author,year";
 
 /// `film-catalogue` options as clap parses them.
 #[derive(Debug, Parser)]
@@ -57,6 +57,13 @@ struct Args {
     #[arg(long, value_name = "CSV", default_value = "data/films/loads.csv")]
     loads: PathBuf,
     /// Where to write the catalogue (default: stdout)
+    /// Hand-checked titles, `id` and `title` columns; they win over the films' own credits
+    #[arg(long, value_name = "CSV", default_value = "data/films/titles.csv")]
+    titles: PathBuf,
+    /// Creator initials, year and readme title by `id`, `author`, `year` and `readme_title`
+    #[arg(long, value_name = "CSV", default_value = "data/films/creators.csv")]
+    creators: PathBuf,
+    /// Where to write the catalogue (default: stdout)
     #[arg(long, value_name = "CSV")]
     out: Option<PathBuf>,
 }
@@ -85,6 +92,8 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
         } else {
             HashMap::new()
         },
+        titles: column_map(&args.titles, "id", "title")?,
+        creators: creators(&args.creators)?,
     };
     let root = match args.films {
         Some(dir) => dir,
@@ -116,6 +125,21 @@ pub(crate) struct Inputs {
     pub(crate) wrong_kind: BTreeSet<u16>,
     /// The sweep's status by film id.
     pub(crate) loads: HashMap<String, String>,
+    /// Hand-checked titles by film id; they win over the credits and the readme.
+    pub(crate) titles: HashMap<String, String>,
+    /// Creator initials, year and readme title by film id.
+    pub(crate) creators: HashMap<String, Creator>,
+}
+
+/// Who made a film and when, as its readme or the curator's inventory says.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Creator {
+    /// Creator initials, never a full name.
+    pub(crate) author: String,
+    /// Year it was made.
+    pub(crate) year: String,
+    /// Title its readme gives, the last title to fall back on.
+    pub(crate) readme_title: String,
 }
 
 /// One `.FLM` file found under the corpus.
@@ -205,9 +229,28 @@ fn wrong_kind(path: &Path) -> Result<BTreeSet<u16>, String> {
 }
 
 fn read_loads(path: &Path) -> Result<HashMap<String, String>, String> {
+    column_map(path, "id", "status")
+}
+
+/// The `value` cell of each row of the CSV at `path`, by its `key` cell.
+fn column_map(path: &Path, key: &str, value: &str) -> Result<HashMap<String, String>, String> {
     Ok(csv_rows(path)?
         .into_iter()
-        .filter_map(|mut row| Some((row.remove("id")?, row.remove("status")?)))
+        .filter_map(|mut row| Some((row.remove(key)?, row.remove(value)?)))
+        .collect())
+}
+
+fn creators(path: &Path) -> Result<HashMap<String, Creator>, String> {
+    Ok(csv_rows(path)?
+        .into_iter()
+        .filter_map(|mut row| {
+            let creator = Creator {
+                author: row.remove("author")?,
+                year: row.remove("year")?,
+                readme_title: row.remove("readme_title")?,
+            };
+            Some((row.remove("id")?, creator))
+        })
         .collect())
 }
 
@@ -291,6 +334,8 @@ struct Facts {
     explosions: usize,
     titles: usize,
     shapes: Vec<u16>,
+    /// The first credits line the film draws, as printable text.
+    credit: Option<String>,
 }
 
 fn facts(bytes: &[u8]) -> Option<Facts> {
@@ -304,7 +349,34 @@ fn facts(bytes: &[u8]) -> Option<Facts> {
         explosions: count(EventKind::Explosion),
         titles: count(EventKind::Title),
         shapes: shape_counts(&doc).into_keys().collect(),
+        credit: first_credit(&timeline),
     })
+}
+
+/// The first line of the first drawn `0x99` credits: the title, when the film has one.
+fn first_credit(timeline: &FilmTimeline) -> Option<String> {
+    timeline
+        .credits_changes()
+        .iter()
+        .filter_map(|change| change.lines.as_ref())
+        .filter(|lines| lines.is_drawn())
+        .map(|lines| printable(&lines.first))
+        .find(|text| !text.is_empty())
+}
+
+/// The bytes as text, each byte the font cannot draw as a space, runs of spaces collapsed.
+fn printable(bytes: &[u8]) -> String {
+    let text: String = bytes
+        .iter()
+        .map(|&b| {
+            if (0x20..0x7F).contains(&b) {
+                char::from(b)
+            } else {
+                ' '
+            }
+        })
+        .collect();
+    text.split_whitespace().collect::<Vec<_>>().join(" ")
 }
 
 /// The catalogue CSV of `films`: one row per distinct `.FLM` hash, sorted by id.
@@ -360,6 +432,13 @@ fn row(sha256: &str, files: &[&FilmFile], inputs: &Inputs) -> String {
             .join(" ")
     };
     let fact = |f: fn(&Facts) -> String| facts.as_ref().map_or_default(f);
+    let creator = inputs.creators.get(id);
+    let title = title_for(
+        id,
+        facts.as_ref().and_then(|f| f.credit.as_deref()),
+        creator.map_or("", |c| c.readme_title.as_str()),
+        &inputs.titles,
+    );
     [
         id.to_string(),
         sha256.to_string(),
@@ -377,11 +456,29 @@ fn row(sha256: &str, files: &[&FilmFile], inputs: &Inputs) -> String {
         ids(&stock),
         custom.len().to_string(),
         ids(&wrong),
+        title,
+        creator.map_or_default(|c| c.author.clone()),
+        creator.map_or_default(|c| c.year.clone()),
     ]
     .iter()
     .map(|field| csv_field(field))
     .collect::<Vec<_>>()
     .join(",")
+}
+
+/// The film's title: its hand-checked one, else its first credit, else its readme's. A blank
+/// hand-check drops the credit and keeps the readme's title.
+fn title_for(
+    id: &str,
+    credit: Option<&str>,
+    readme: &str,
+    checked: &HashMap<String, String>,
+) -> String {
+    match checked.get(id) {
+        Some(title) if !title.is_empty() => title.clone(),
+        Some(_) => readme.to_string(),
+        None => credit.unwrap_or(readme).to_string(),
+    }
 }
 
 /// Whether the player hosts the film, or the first reason it is held.
@@ -531,6 +628,31 @@ mod tests {
         let row = &rows(&csv)[0];
         assert_eq!(row["hosting"], "held:unreadable");
         assert_eq!(row["ticks"], "");
+    }
+
+    #[test]
+    fn a_hand_checked_title_wins_and_a_blank_one_keeps_the_readme_title() {
+        let mut checked = HashMap::new();
+        checked.insert("aaaa".to_string(), "Back Stab".to_string());
+        checked.insert("bbbb".to_string(), String::new());
+        assert_eq!(
+            title_for("aaaa", Some("Created by"), "Readme", &checked),
+            "Back Stab"
+        );
+        assert_eq!(
+            title_for("bbbb", Some("Created by"), "Readme", &checked),
+            "Readme"
+        );
+        assert_eq!(
+            title_for("cccc", Some("THE CHASE"), "Readme", &checked),
+            "THE CHASE"
+        );
+        assert_eq!(title_for("cccc", None, "Readme", &checked), "Readme");
+    }
+
+    #[test]
+    fn credit_text_drops_what_the_font_cannot_draw() {
+        assert_eq!(printable(b"  The\xFF  Chase\x01 "), "The Chase");
     }
 
     #[test]

@@ -29,7 +29,12 @@ A film is hosted only when it is a community film that reads, has actors, binds 
 The audit's verdicts are read from its record.
 _Source: [#2272's `findings.csv`](../../work/2026-12/2272_open-model-audit/findings.csv)._
 
-Titles, years and creator initials join in step 7 (#2418); the held list from readmes, in step 3 (#2414).
+| `title`, `author`, `year` | Its hand-checked title (`titles.csv`), else its first drawn `0x99` credit, else the readme's title; its creator's initials and year (`creators.csv`) |
+
+- `titles.csv`: hand-checked titles by id. A title wins over the credit; a blank one drops the credit and keeps the readme's title.
+- `creators.csv`: creator initials, year and readme title by id, from the curator's readme check (2026-12-11). Initials only, never a full name or an address.
+
+The held list from readmes comes in step 3 (#2414).
 
 ## Sources
 
