@@ -497,8 +497,7 @@ impl RenderPipelines {
             immediate_size: 0,
         });
 
-        let shader_module =
-            device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
+        let shader_module = crate::shader::mode13h_module(device);
         let vertex_buffers = [
             Some(Self::vertex_buffer_layout()),
             Some(Self::apex_buffer_layout()),
@@ -1408,7 +1407,7 @@ pub(crate) fn sun_depth_pipeline(
         bind_group_layouts: &[Some(sun_layout), None, Some(model_layout)],
         immediate_size: 0,
     });
-    let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/mode13h.wgsl"));
+    let shader = crate::shader::mode13h_module(device);
     let buffers = [
         Some(RenderPipelines::vertex_buffer_layout()),
         Some(RenderPipelines::apex_buffer_layout()),

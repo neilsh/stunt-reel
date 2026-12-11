@@ -300,3 +300,14 @@ Measured on `6b1062d` plus this change, in the same headless Chromium 158 on lav
 - **Memory**: the page's wasm heap was 156 MiB with `BALLOON` playing on the game's shapes, against 115 MiB for CTRY on its own `.ALL`; it reached 377 MiB once `BALLOON` had also been drawn on the open models, since the heap never shrinks.
 - **Custom shapes**: `VF-1S.FLM` dropped without its `.ALL` draws its 14 custom shapes (`0x7E02` to `0x7E17`) as 1 m wireframe boxes on the game's shapes, and the status line lists them.
 - **Not done**: the game's own sound (`SoundBank` reads only an `.ALL`), so a film on the game's shapes plays silent; and the folder is not remembered between visits.
+
+## The clip-distances shader variant in Firefox (#2136)
+
+The player now opens on an adapter without `clip-distances`: the device goes without the feature and `crates/stunt-render/src/shader.rs` builds `mode13h.wgsl` without its clip distances, so the outline lines lose the band around the view (`EDGE_CLIP_BAND`) and a viewer look drops its terrain outlines by placing them outside the view instead.
+`?noclip` in the player's address forces the variant where the adapter has the feature, and `window.playerStats.clipDistances` says which the device has.
+Checked in headless Firefox 162 with WebGPU on lavapipe (the adapter offers the feature), on the built site served by `astro preview`, CTRY with its own `.ALL` paused at seek values 300, 700 and 1100 in each look (nine canvases each way):
+
+- The variant draws all nine canvases with no WebGPU errors.
+- Against the clip-distances device, the variant differs by 0 to 5 pixels of a 320 by 240 canvas in the classic look and by 5 to 629 in the modern and diagnostic looks; in the one inspected (modern, 300) the differing pixels lie along one long line across the ground.
+- With `EDGE_CLIP_BAND` set to 1,000,000 on the clip-distances device, all nine canvases match the variant's pixel for pixel, so on these canvases the variant's only difference is the band, which lavapipe's line rasteriser needs ([`lavapipe-line-clip.md`](../../../research/parity/lavapipe/lavapipe-line-clip.md)); a GPU without the feature, such as Firefox on the owner's Windows laptop, is not yet checked.
+

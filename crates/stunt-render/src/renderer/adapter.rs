@@ -114,9 +114,11 @@ pub(super) fn offscreen_adapter(options: RenderOptions) -> Result<wgpu::Adapter,
         .ok_or(RenderError::NoGpuAdapter)
 }
 
-/// The features the renderer's device requires: `CLIP_DISTANCES`, which clips the outline
-/// lines to a band around the view (`vs_edge` in `mode13h.wgsl`). wgpu's DX12 backend, WARP
-/// included, does not offer it.
+/// The features a native renderer's device requires: `CLIP_DISTANCES`.
+///
+/// It clips the outline lines to a band around the view (`vs_edge` in `mode13h.wgsl`). wgpu's
+/// DX12 backend, WARP included, does not offer it; the browser goes without it
+/// ([`acquire_async`]).
 pub const REQUIRED_FEATURES: wgpu::Features = wgpu::Features::CLIP_DISTANCES;
 
 /// Whether an adapter offering `features` can open the renderer's device.
@@ -202,15 +204,19 @@ fn limits_for(adapter: &wgpu::Limits) -> wgpu::Limits {
     }
 }
 
-/// The acquisition policy without blocking, for the browser: a high-performance adapter
-/// compatible with *surface* that offers [`REQUIRED_FEATURES`], then its device.
+/// The browser's acquisition, without blocking: any high-performance adapter for *surface*.
+///
+/// Its device has [`REQUIRED_FEATURES`] when the adapter offers them and `clip_distances` asks
+/// for them; a device without them draws the outlines without the band lavapipe needs
+/// (`shader.rs`).
 ///
 /// # Errors
-/// [`RenderError::NoGpuAdapter`] when no adapter offers the features;
+/// [`RenderError::NoGpuAdapter`] when there is no adapter;
 /// [`RenderError::DeviceRequest`] when the device cannot be opened.
 pub async fn acquire_async(
     instance: &wgpu::Instance,
     surface: &wgpu::Surface<'static>,
+    clip_distances: bool,
 ) -> Result<(wgpu::Adapter, wgpu::Device, wgpu::Queue), RenderError> {
     let adapter = instance
         .request_adapter(&wgpu::RequestAdapterOptions {
@@ -221,13 +227,15 @@ pub async fn acquire_async(
         })
         .await
         .map_err(|_| RenderError::NoGpuAdapter)?;
-    if !offers_required_features(adapter.features()) {
-        return Err(RenderError::NoGpuAdapter);
-    }
+    let features = if clip_distances && offers_required_features(adapter.features()) {
+        REQUIRED_FEATURES
+    } else {
+        wgpu::Features::empty()
+    };
     let (device, queue) = adapter
         .request_device(&wgpu::DeviceDescriptor {
             label: Some("stunt_renderer_device"),
-            required_features: REQUIRED_FEATURES,
+            required_features: features,
             required_limits: required_limits(&adapter),
             memory_hints: wgpu::MemoryHints::Performance,
             experimental_features: wgpu::ExperimentalFeatures::disabled(),

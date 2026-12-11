@@ -1,4 +1,5 @@
-// `vs_edge` writes clip distances (wgpu::Features::CLIP_DISTANCES, which the device requires).
+// `vs_edge` writes clip distances (wgpu::Features::CLIP_DISTANCES); `shader.rs` strips them for a
+// device without the feature.
 enable clip_distances;
 
 // The view's rotation and projection only: every model matrix arrives eye-relative, with the
@@ -1317,6 +1318,16 @@ fn viewer_edge_clip(in: VertexInput, band: array<f32, 4>) -> array<f32, 4> {
         return array<f32, 4>(-1.0, -1.0, -1.0, -1.0);
     }
     return band;
+}
+
+// `in`'s clip position, or for a terrain outline in a viewer look one beyond the far plane and
+// the view's right and top: what `viewer_edge_clip` drops, dropped without clip distances (the
+// variant `shader.rs` builds for adapters without them).
+fn viewer_edge_drop(in: VertexInput, clip: vec4<f32>) -> vec4<f32> {
+    if (is_world_terrain(in)) {
+        return vec4<f32>(2.0, 2.0, -1.0, 1.0);
+    }
+    return clip;
 }
 
 @vertex
