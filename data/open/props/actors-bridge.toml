@@ -48,6 +48,7 @@ min = [-4.0, 7.5, -4.0]
 max = [4.0, 8.5, 4.0]
 solid = true
 generator = "bridge:truss"
+yaw = 1
 
 [[prop]]
 id = 0x023F
