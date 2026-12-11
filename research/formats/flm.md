@@ -195,7 +195,7 @@ Encountered in Object Lifecycle opcodes (`0x00..0x3F`):
 | `0x98` | UI | `credits_clear`| None | Clears active on-screen credit/title overlay text. | `[Established]` |
 | `0x99` | UI | `credits_set` | `line1: cstr`, `line2: cstr` (null-terminated bytes, drawn by font code) | Renders two-line credit banner overlay on screen, centred in the view in `PFONT.BIN` ([`pfont.md` § 3.2](auxiliary/pfont.md#32-drawing-the-credits)). | `[Established]` |
 | `0x9B` | Object | `max_obj` | `max_obj: u8` | Sets maximum active object slot index to scan for rendering/updates. | `[Established]` |
-| `0x9C` | Audio | `sound` | `arg1: u8` (volume/pan), `arg2: u16` (sample resource ID) | Dispatches sound trigger cue. `arg2` in `0xC000`–`0xCFFF` maps to sound asset in `.ALL`. | `[Established]` |
+| `0x9C` | Audio | `sound` | `arg1: u8` (flags), `arg2: u16` (sample chunk id) | Starts a sound (§ 3.6). | `[Established]` |
 | `0xA0`–`0xBF` | Control | `before` | `before_value: u16` | Records previous value of `nextvar[c & 0x1F]`. Used during backward scrubbing in film editor. `PLAYONE` accepts only `0xA0`–`0xAF` (`c & 0x0F`); `0xB0`–`0xBF` hit `int3` in its handler. | `[Established]` |
 | `0xFF` | Control | `slice_end` | None | Terminates current time slice and advances timeline state. | `[Established]` |
 
@@ -235,11 +235,14 @@ Encountered in Object Lifecycle opcodes (`0x00..0x3F`):
 
 ### 3.6 Audio Cue Event Dispatch
 
-Opcode `0x9C` emits an `AudioCue`:
-- `tick`: Cumulative 50 Hz authored tick (never a slice ordinal).
-- `sample_name`: Resolved from resource ID `arg2` in `0xC000`–`0xCFFF` (e.g., `0xC52C` $\to$ `"SND_C52C.VOC"`).
-- `volume`: Derived from `(arg1 & 0x7F) / 127.0`.
-- `pan`: Stereo position in $[-1.0, 1.0]$; no rule from `arg1` is known (Q-FLM-02), so `FlmPlayer` emits `0.0` (centre).
+`0x9C` emits an `AudioCue` at its tick, read as `PLAYONE.EXE` does (`0x3DAC`, `0x4E99`, `0x1DEA:0x06B0`):
+- `sample_id` is `arg2`, the chunk ([`all.md` § 3.3](all.md#33-audio-sample-chunks-0xc0000xcfff)); `sample_name` is a label.
+- `arg1` bit `0x80` loops the sample; `0x10` picks mixer channel 0 or 1, a cue replacing what its channel plays; `0x0C` a gain, 0.22, 0.36, 0.6 or 1.0; the mixer reads no other bit.
+- `pan` is 0 (a mono mixer).
+- A cue starts only at normal speed (`0x0F06`).
+
+`[Established]`, read statically.
+_Source: [the 0x9C handler](../../work/2026-12/2247_web-player-sound/journal.md#2026-12-11-the-0x9c-handler-the-cues-start-and-the-mixer)._
 
 ---
 
@@ -250,7 +253,7 @@ The following backlog documents open questions and investigations regarding `.FL
 | ID | Topic / Investigation Area | Current Evidence & Finding | Evidentiary Tier | Recommended Handling in Engine |
 | :--- | :--- | :--- | :---: | :--- |
 | **Q-FLM-01** | Opcode Class `0xF0` | Resolved for the corpus: `CORSAIR.FLM`'s `0xF0` (`0x42DF`), like `JASON.FLM`'s `0xCC` and `PITTS.FLM`'s `0xFD`, lies in filler after the film's `0xFF` epilogue (§ 2.3), which `flm_walk` and `FlmPlayer` do not read, and no corpus film uses one inside a slice (`flm_walk`, which rejects any class-3 tag but `0xFF`, rejects only the truncated `SR71FLM.FLM`, § 2.3); `PLAYONE.EXE`'s class-3 dispatch is not read. | `[Bounded Observation]` | Stop at the epilogue (§ 2.2); `flm_walk` defines no class-3 opcode other than `0xFF`. |
-| **Q-FLM-02** | `arg1` Audio Bitmask Semantics | Values cluster around 12, 143, 128. High bit `0x80` appears to govern looped vs one-shot playback, with the remaining bits giving the volume; whether any carry stereo pan is not known. | `[Supported Inference]` | Volume is `(arg1 & 0x7F) / 127.0` and bit `0x80` the loop flag. Which bits, if any, carry pan is open: no note under `research/` reads `PLAYONE.EXE`'s `0x9C` handler (searched 2026-11-30), and bit 7 cannot be both loop and pan, so `FlmPlayer` plays every cue centred. |
+| **Q-FLM-02** | `arg1` bits | Resolved: `0x80` loop, `0x10` channel, `0x0C` volume, no pan (§ 3.6). | `[Established]` | Applied. |
 | **Q-FLM-03** | `before` Opcode Delta Table | Confirmed across 7,933 occurrences (27-film sample) to mirror prior variable states for reverse playback in the Editing Room: 7,931 (99.97%) are immediately followed by a `var_set` of the same index, and 98.46% carry the slot's previously known value. | `[Established]` | Ignored during forward playback; essential for backward scrubbing. |
 | **Q-FLM-04** | Interpolation on Non-Existent Slots | `CORSAIR.FLM`'s case (slot 56, `0x78` at `0x42DE`) is filler after its epilogue (§ 2.3), as are the uncreated slots `FilmParser` reports in `JASON.FLM` and `PITTS.FLM`; the rest of the corpus was not checked for a case inside a film. | `[Bounded Observation]` | Engine ignores update or creates stub slot without throwing fatal error. |
 | **Q-FLM-05** | Slerp Antipodal Quaternions | When $\mathbf{q}_t \cdot \mathbf{q}_{t+1} < 0.0$, slerp traverses the long path on $S^3$. | `[Established]` | Negate target quaternion prior to spherical interpolation. |
@@ -291,6 +294,8 @@ Documentation of the `.FLM` format represents the culmination of deep community 
 
 ## Ruled out
 
+- **`arg1 & 0x7F` as volume, and a pan bit (Q-FLM-02).**
+  _Source: [the 0x9C handler](../../work/2026-12/2247_web-player-sound/journal.md#2026-12-11-the-0x9c-handler-the-cues-start-and-the-mixer)._
 - **`JASON`, `MOVIE`, `PITTS`, `ROD` and `TUTORIAL` truncated on disk.**
   Each ends in a `0xFF` epilogue with filler after it; of the six films the adversarial suite once reported, only `SR71FLM` is cut (§ 2.3).
   _Source: [five films are padded after their epilogue and SR71FLM is truncated](../../work/2026-11/1276_adversarial-unparseable/journal.md#2026-11-29-five-films-are-padded-after-their-epilogue-and-sr71flm-is-truncated)._
