@@ -275,15 +275,15 @@ generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x0749
-generator = "flat:air:grey@0-3,0-48:grey@8-15,0-42:grey@43-48,0-48:runway@25-39,0-48"
+generator = "flat:air:grey@0-3,0-48:runway@8-15,0-42:grey@43-48,0-48:runway@25-39,0-48"
 
 [[prop]]
 id = 0x074A
-generator = "flat:air:grey@0-3,0-48:grey@8-15,0-48:grey@43-48,0-48:grey@0-48,34-39:runway@25-39,0-48"
+generator = "flat:air:grey@0-3,0-48:runway@8-15,0-48:grey@43-48,0-48:grey@0-48,34-39:runway@25-39,0-48"
 
 [[prop]]
 id = 0x074B
-generator = "flat:air:grey@0-3,0-48:grey@8-15,0-48:grey@43-48,0-48:runway@25-39,0-48"
+generator = "flat:air:grey@0-3,0-48:runway@8-15,0-48:grey@43-48,0-48:runway@25-39,0-48"
 
 [[prop]]
 id = 0x074C

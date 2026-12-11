@@ -13,7 +13,7 @@ use super::{ASPHALT, Canvas, LINE, MARKING, colour, from_to};
 ///   its shorter side;
 /// - `<colour>@v<x>,<z>,<rx>,<rz>`: a diamond reaching `rx` along `x` and `rz` along `z`;
 /// - `mark@x0,z0-x1,z1`: a thin white line;
-/// - `none@<shape>`: any shape above but a runway, cut back to bare ground.
+/// - `none@<shape>`: any shape above but a runway or a mark, cut back to bare ground.
 pub(super) fn compound(pieces: &[&str]) -> Option<Canvas> {
     if pieces.is_empty() {
         return None;
