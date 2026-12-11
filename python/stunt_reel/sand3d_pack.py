@@ -22,6 +22,7 @@ def budget(tris: int, near: int) -> int:
     """Most triangles a model of a shape with `tris` triangles and `near` placements may hold.
 
     ``clamp(10 x tris, 200, 2000)``, halved from ``HEAVY`` placements; never below `tris`.
+    A shape of lines and dots alone (`tris` 0) gets the floor, halved when heavy.
     """
     full = min(max(SCALE * tris, FLOOR), CEILING)
     if near >= HEAVY:

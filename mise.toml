@@ -464,7 +464,7 @@ description = "[re] Walk PLAYONE's embedded scene tree and compare its Ground po
 run = "uv run python python/scripts/scene_ground.py"
 
 [tasks.island-shapes]
-description = "[re] Census of every shape id the island scene tree places, joined with the film-shapes census (mise run island-shapes -- [--scn SCENERY.scn] [--out CSV])"
+description = "[re] Census of every shape id the island scene tree places, joined with the film-shapes census (mise run island-shapes -- [--scn SCENERY.scn] [--out CSV] [--update-near])"
 run = "uv run python python/scripts/island_shapes.py"
 
 [tasks.scene-patches]
