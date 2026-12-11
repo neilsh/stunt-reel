@@ -13,6 +13,7 @@ workspace = true
 
 [dependencies]
 stunt-core = { path = "../stunt-core", features = ["serde"] }
+stunt-gen = { path = "../stunt-gen" }
 thiserror.workspace = true
 glam.workspace = true
 image.workspace = true

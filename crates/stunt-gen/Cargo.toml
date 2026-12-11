@@ -1,0 +1,19 @@
+[package]
+name = "stunt-gen"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+description.workspace = true
+repository.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true
+
+[dependencies]
+stunt-core = { path = "../stunt-core" }
+serde.workspace = true
+
+[dev-dependencies]
+toml.workspace = true

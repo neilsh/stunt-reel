@@ -198,12 +198,24 @@ def _prop_row(value: object, path: Path, number: int, group: str) -> Prop:
 
 
 def read_assets(path: Path) -> list[AssetRow]:
-    """``path``'s non-dress ``[[asset]]`` rows in file order; a ``[[district]]`` row is not one."""
+    """``path``'s non-dress ``[[asset]]`` rows in file order, then its ``[[template]]`` rows
+    (ADR 0069, #2449), each labelled ``template:<name>``; a ``[[district]]`` row is not one."""
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     rows = data.get("asset", [])
     if not isinstance(rows, list):
         raise TypeError(f"{path}: asset must be an array of tables")
-    return [r for number, row in enumerate(rows, 1) for r in _asset_rows(row, path, number)]
+    templates = data.get("template", [])
+    if not isinstance(templates, list):
+        raise TypeError(f"{path}: template must be an array of tables")
+    mapped = [r for number, row in enumerate(rows, 1) for r in _asset_rows(row, path, number)]
+    for number, value in enumerate(templates, 1):
+        what = f"{path}: template row {number}"
+        row = _table(value, what)
+        name = row.get("template")
+        if not isinstance(name, str) or not name:
+            raise ValueError(f"{what}: template must be a name")
+        mapped.append(AssetRow(_prop_id(row.get("id"), what), (f"template:{name}",)))
+    return mapped
 
 
 def read_packs(packs_dir: Path, order: Sequence[str]) -> list[tuple[str, list[AssetRow]]]:

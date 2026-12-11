@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use crate::prop_assets::{load_glb, parse_pack, snap_distance};
+use crate::prop_assets::{load_glb, parse_pack, parse_shape_budgets, snap_distance};
 use crate::test_support::{read_props, repo_assets, repo_source, workspace_root};
 use stunt_core::contracts::MODE_13H_PALETTE;
 use stunt_core::world::{OpenModelMesh, PropOpenModel};
@@ -106,7 +106,7 @@ const TRIAL_COLOURS: [[u8; 3]; 84] = [
 /// The farthest a sand3d model's colour may lie from the palette entry it snaps to
 /// ([`snap_distance`]): the farthest of [`TRIAL_COLOURS`], rounded up in the third decimal.
 /// Set by `#1e9be6` (0.0848); the next are `#f08ab0` (0.0638) and `#3a3a5a` (0.0585).
-const PALETTE_BAR: f32 = 0.085;
+pub(super) const PALETTE_BAR: f32 = 0.085;
 
 /// [`PALETTE_BAR`] rounded up from the farthest trial colour.
 #[test]
@@ -170,66 +170,14 @@ fn table_models() -> usize {
 }
 
 /// Each prop id's `(tris, near)` from `data/open/shapes.csv`, rows with no `tris` skipped.
-fn budget_inputs() -> HashMap<u16, (u32, u32)> {
+pub(super) fn budget_inputs() -> HashMap<u16, (u32, u32)> {
     let path = workspace_root().join("data/open/shapes.csv");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let mut lines = text.lines();
-    let header: Vec<&str> = lines
-        .next()
-        .expect("shapes.csv has a header")
-        .split(',')
-        .collect();
-    let column = |name: &str| {
-        header
-            .iter()
-            .position(|h| *h == name)
-            .unwrap_or_else(|| panic!("shapes.csv has no {name} column"))
-    };
-    let (id_col, tris_col, near_col) = (column("id"), column("tris"), column("near"));
-    let mut budgets = HashMap::new();
-    for line in lines.filter(|l| !l.trim().is_empty()) {
-        let fields: Vec<&str> = line.split(',').collect();
-        let get = |col: usize| fields.get(col).map_or("", |s| s.trim());
-        let tris = get(tris_col);
-        if tris.is_empty() {
-            continue;
-        }
-        let id_text = get(id_col);
-        let id = u16::from_str_radix(id_text.trim_start_matches("0x"), 16)
-            .unwrap_or_else(|e| panic!("shapes.csv id {id_text:?}: {e}"));
-        let tris = tris
-            .parse::<u32>()
-            .unwrap_or_else(|e| panic!("shapes.csv id {id_text:?} tris: {e}"));
-        let near = get(near_col);
-        let near = if near.is_empty() {
-            0
-        } else {
-            near.parse::<u32>()
-                .unwrap_or_else(|e| panic!("shapes.csv id {id_text:?} near: {e}"))
-        };
-        budgets.insert(id, (tris, near));
-    }
-    budgets
-}
-
-/// R7's budget for a shape of `tris` triangles and `near` near island placements, as
-/// `stunt_reel.sand3d_pack.budget`: ten times `tris` clamped to 200..=2000, cut to the placement
-/// share `max(60, 100000 / near)` when `near` is not 0, never below `tris` (D4b, #2406).
-fn budget(tris: u32, near: u32) -> u32 {
-    const SCALE: u32 = 10;
-    const FLOOR: u32 = 200;
-    const CEILING: u32 = 2000;
-    const SHARE: u32 = 100_000;
-    const SHARE_FLOOR: u32 = 60;
-    let mut full = (SCALE * tris).clamp(FLOOR, CEILING);
-    if let Some(share) = SHARE.checked_div(near) {
-        full = full.min(share.max(SHARE_FLOOR));
-    }
-    full.max(tris)
+    parse_shape_budgets(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
 }
 
 /// The least and greatest corner over every triangle corner of `mesh`.
-fn extent(mesh: &OpenModelMesh) -> ([f32; 3], [f32; 3]) {
+pub(super) fn extent(mesh: &OpenModelMesh) -> ([f32; 3], [f32; 3]) {
     let mut lo = [f32::INFINITY; 3];
     let mut hi = [f32::NEG_INFINITY; 3];
     for corner in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
@@ -299,7 +247,7 @@ fn every_sand3d_model_is_within_its_triangle_budget() {
         let &(tris, near) = budgets
             .get(id)
             .unwrap_or_else(|| panic!("no tris for prop {id:#06X}"));
-        let allowed = budget(tris, near);
+        let allowed = stunt_gen::budget(tris, near);
         let count = u32::try_from(mesh.triangles.len()).expect("a triangle count fits u32");
         assert!(
             count <= allowed,
@@ -383,7 +331,7 @@ fn every_sand3d_colour_is_near_the_island_palette() {
     assert!(checked > 0, "the sand3d pack has no models");
 }
 
-/// [`budget`] matches every shared case in `tests/fixtures/sand3d/budget-cases.csv`.
+/// [`stunt_gen::budget`], the loader's budget for a template row, matches every shared case in `tests/fixtures/sand3d/budget-cases.csv`.
 #[test]
 fn the_budget_matches_the_shared_cases() {
     let path = workspace_root().join("tests/fixtures/sand3d/budget-cases.csv");
@@ -414,7 +362,11 @@ fn the_budget_matches_the_shared_cases() {
         let want = get(budget_col)
             .parse::<u32>()
             .unwrap_or_else(|e| panic!("budget-cases.csv budget {line:?}: {e}"));
-        assert_eq!(budget(tris, near), want, "budget({tris}, {near})");
+        assert_eq!(
+            stunt_gen::budget(tris, near),
+            want,
+            "budget({tris}, {near})"
+        );
         checked += 1;
     }
     assert!(checked >= 1, "budget-cases.csv has no cases");

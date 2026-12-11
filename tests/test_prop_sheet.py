@@ -226,6 +226,19 @@ def test_read_packs_keeps_the_order_and_gives_generated_no_rows(tmp_path: Path) 
     ]
 
 
+def test_read_assets_labels_template_rows_by_their_template(tmp_path: Path) -> None:
+    path = tmp_path / "parts.toml"
+    path.write_text(
+        "[pack]\nkeep_orientation = true\n\n[[template]]\nid = 0x021E\n"
+        'template = "tree"\nparams = { species = "round", leaf = "#647718" }\n',
+        encoding="utf-8",
+    )
+
+    rows = prop_sheet.read_assets(path)
+
+    assert [(row.prop_id, row.models) for row in rows] == [(0x021E, ("template:tree",))]
+
+
 def test_read_packs_rejects_a_missing_table(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="kenney"):
         prop_sheet.read_packs(tmp_path, ["kenney"])

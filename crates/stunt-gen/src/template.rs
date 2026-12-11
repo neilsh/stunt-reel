@@ -1,0 +1,177 @@
+//! Templates: a row says what a model is (its parameters and seed); the template decides how
+//! to build it within the prop's box and triangle budget.
+
+use core::fmt::Display;
+
+use serde::Deserializer;
+use serde::de::DeserializeOwned;
+use stunt_core::world::OpenModelMesh;
+
+use crate::model::Model;
+
+/// Where a row's model is built: the prop's box, the row's seed and the triangle budget.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Site {
+    /// The box's width, height and length (x, y, z), in metres, each above zero.
+    pub size: [f32; 3],
+    /// The row's seed.
+    pub seed: u32,
+    /// The most triangles the model may hold.
+    pub budget: u32,
+}
+
+/// A family of models built from parameters.
+pub trait Template {
+    /// The name a `[[template]]` row gives.
+    const NAME: &'static str;
+    /// The fewest triangles it draws recognisably: a budget at or above it is never exceeded.
+    const FLOOR: u32;
+    /// What a row says.
+    type Params: DeserializeOwned;
+    /// Builds the model of `p` at `site` into `m`, within `site.budget` triangles.
+    fn build(p: &Self::Params, site: &Site, m: &mut Model);
+}
+
+/// The templates a row may name.
+pub const TEMPLATES: [&str; 1] = [crate::tree::Tree::NAME];
+
+/// The mesh of the `template` row with parameters `params` at `site`, in metres at the box's
+/// true size, `y` up, standing on `y = 0`, centred in `x` and `z` ([`Model::finish`]).
+///
+/// # Errors
+/// An unknown template, or parameters it does not take.
+pub fn build_row<'de, D>(template: &str, params: D, site: &Site) -> Result<OpenModelMesh, String>
+where
+    D: Deserializer<'de>,
+    D::Error: Display,
+{
+    match template {
+        crate::tree::Tree::NAME => Ok(build::<crate::tree::Tree, D>(params, site)?),
+        other => Err(unknown(other)),
+    }
+}
+
+/// Whether `params` are parameters `template` takes.
+///
+/// # Errors
+/// As [`build_row`].
+pub fn check_row<'de, D>(template: &str, params: D) -> Result<(), String>
+where
+    D: Deserializer<'de>,
+    D::Error: Display,
+{
+    match template {
+        crate::tree::Tree::NAME => {
+            parse::<crate::tree::Tree, D>(params)?;
+            Ok(())
+        }
+        other => Err(unknown(other)),
+    }
+}
+
+fn unknown(template: &str) -> String {
+    format!(
+        "no template named {template}; the templates are {}",
+        TEMPLATES.join(", ")
+    )
+}
+
+fn parse<'de, T: Template, D>(params: D) -> Result<T::Params, String>
+where
+    D: Deserializer<'de>,
+    D::Error: Display,
+{
+    <T::Params as serde::Deserialize<'de>>::deserialize(params)
+        .map_err(|e| format!("{} params: {e}", T::NAME))
+}
+
+fn build<'de, T: Template, D>(params: D, site: &Site) -> Result<OpenModelMesh, String>
+where
+    D: Deserializer<'de>,
+    D::Error: Display,
+{
+    let p = parse::<T, D>(params)?;
+    let mut m = Model::new();
+    T::build(&p, site, &mut m);
+    Ok(m.finish(site.size))
+}
+
+/// The triangle budget of a shape of `tris` triangles with `near` near island placements.
+///
+/// It is ten times `tris` clamped to 200..=2000, cut to the placement share `max(60, 100000 / near)`
+/// when `near` is not 0, never below `tris` (#2406's D4b; `stunt_reel.sand3d_pack.budget`).
+#[must_use]
+pub fn budget(tris: u32, near: u32) -> u32 {
+    const SCALE: u32 = 10;
+    const FLOOR: u32 = 200;
+    const CEILING: u32 = 2000;
+    const SHARE: u32 = 100_000;
+    const SHARE_FLOOR: u32 = 60;
+    let mut full = SCALE.saturating_mul(tris).clamp(FLOOR, CEILING);
+    if let Some(share) = SHARE.checked_div(near) {
+        full = full.min(share.max(SHARE_FLOOR));
+    }
+    full.max(tris)
+}
+
+/// A budget ledger: parts spend from it, and one that cannot pay is left out.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Budget(pub u32);
+
+impl Budget {
+    /// Spends `tris` when they are left, and says whether it did.
+    pub const fn spend(&mut self, tris: u32) -> bool {
+        if tris <= self.0 {
+            self.0 -= tris;
+            true
+        } else {
+            false
+        }
+    }
+
+    /// The triangles left.
+    #[must_use]
+    pub const fn left(self) -> u32 {
+        self.0
+    }
+}
+
+/// `#rrggbb` as three bytes.
+///
+/// # Errors
+/// Text that is not `#` and six hex digits.
+pub fn hex<'de, D: Deserializer<'de>>(d: D) -> Result<[u8; 3], D::Error> {
+    let text = <String as serde::Deserialize>::deserialize(d)?;
+    parse_hex(&text).ok_or_else(|| serde::de::Error::custom(format!("{text:?} is not #rrggbb")))
+}
+
+/// `#rrggbb` as three bytes, if it is one.
+#[must_use]
+pub fn parse_hex(text: &str) -> Option<[u8; 3]> {
+    let digits = text.strip_prefix('#')?;
+    if digits.len() != 6 || !digits.is_ascii() {
+        return None;
+    }
+    let byte = |k: usize| u8::from_str_radix(digits.get(k..k + 2)?, 16).ok();
+    Some([byte(0)?, byte(2)?, byte(4)?])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hex_reads_rrggbb_only() {
+        assert_eq!(parse_hex("#0a1B2c"), Some([10, 27, 44]), "mixed case");
+        for bad in ["0a1b2c", "#0a1b2", "#0a1b2cc", "#gg0000", "#é0000"] {
+            assert_eq!(parse_hex(bad), None, "{bad}");
+        }
+    }
+
+    #[test]
+    fn an_unknown_template_names_the_known_ones() {
+        let value: toml::Value = toml::from_str("x = 1").unwrap();
+        let err = check_row("bridge", value).unwrap_err();
+        assert!(err.contains("tree"), "{err}");
+    }
+}

@@ -6,6 +6,7 @@ accepted 2026-12-11 (proposed the same day) for [#2394](https://github.com/neils
 The owner added the narrow `picks` pack, ahead of `generated`, at the plan review after comparing the picks sheets, and cut it to 37 ids ([Q-A](../../work/2026-12/2394_shape-packs/plan.md#decisions-from-plan-review-2026-12-11)); his earlier order (Q11) was `sand3d, generated, kenney`.
 The [plan](../../work/2026-12/2394_shape-packs/plan.md) lands it in its first two phases.
 It touches open-model drawing only: the `.ALL` path, the only one pixel parity scores, is unchanged.
+Amended 2026-12-11 for [#2449](https://github.com/neilsh/stunt-reel/issues/2449): a table pack may also hold `[[template]]` rows a built-in template builds at load time (the owner's decision 3 on the issue's plan).
 
 ## Context
 
@@ -45,6 +46,9 @@ A solid box also hides a gap: it reads as a model.
   A scatter row applies to whichever mesh won; a dress row applies only over a `generated` mesh, since it stands on the mesh's least-`x` face, which `tunnel:portal` marks as the open face and a pack model need not.
 * **The order is chosen in two places that share one parser.**
   `stuntreel --packs sand3d,picks,generated,kenney` and a reorderable list in the web player's settings, saved in the browser, both go through `stunt_scene`'s pack order (its default, its parse and the names of the packs a source holds); a name with no table is an error naming the known packs, and a pack left out of the list draws nothing.
+* **A table pack may also hold `[[template]]` rows** (amended for #2449): each names one prop `id`, a built-in `template` of the `stunt-gen` crate, an optional `seed` (the id by default), a `yaw` of 0 or 2 and the `params` saying what the model is.
+  The loader builds the model at load time at the prop's true box size within the `shapes.csv` triangle budget (`stunt_gen::budget`; 200 for an id `shapes.csv` gives no `tris`), snaps and recolours its colours as a baked model's, and covers the id as an `[[asset]]` row would; an id named by two rows of one pack is an error.
+  The `parts` pack ([`data/open/packs/parts.toml`](../../data/open/packs/parts.toml)) holds only template rows and stays out of the default order until the owner's go for the port.
 * **A pack may declare its models pre-oriented**, with `[pack] keep_orientation = true` in its table: the loader then turns them by a row's `yaw` alone, never a quarter to line a model's longer axis up with its box's, a turn that exists for one Kenney or generated model shared by boxes running either way.
   `sand3d` declares it: each of its models is built in its own prop's box ([#2406](https://github.com/neilsh/stunt-reel/issues/2406), D1).
 * **Pack models are standard glTF** (Q1f): node hierarchy, smooth corner normals, real sphere meshes, thin geometry for lines.
