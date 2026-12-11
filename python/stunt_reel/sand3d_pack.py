@@ -87,10 +87,10 @@ class Row:
     id: int
     #: Pack-relative path of the program, such as ``oneoffs/picnic_table.py``.
     program: str
-    #: The program's function, called as ``entry(L=, W=, H=, **params)``.
+    #: The program's function, called as ``entry(L=, W=, H=, budget=, **params)``.
     entry: str
     params: dict[str, Any]
-    #: Half turns after the loader's fit: 0 or 2.
+    #: Quarter turns about up, the only turn the loader gives a sand3d model: 0 or 2.
     yaw: int
     #: The dataset object the program was adapted from, if any.
     adapted_from: str | None

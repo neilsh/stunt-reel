@@ -986,7 +986,7 @@ pub struct OpenModelMesh {
     /// Triangles as three corners and a palette index.
     pub triangles: Vec<([[f32; 3]; 3], u8)>,
     /// Quarter turns about `+y` applied before fitting, on top of the turn that lines the
-    /// mesh's longer horizontal axis up with the box's.
+    /// mesh's longer horizontal axis up with the box's (none when it keeps its orientation).
     pub yaw_quarters: u8,
     /// Whether the mesh is built in its box's orientation, as a pack declaring
     /// `keep_orientation` builds its models, so fitting turns it by [`Self::yaw_quarters`]
@@ -1574,8 +1574,8 @@ fn bounds(points: impl Iterator<Item = [f32; 3]>) -> ([f32; 3], [f32; 3]) {
     (lo, hi)
 }
 
-/// Appends `mesh` turned so its longer horizontal axis runs along the box's (then
-/// `yaw_quarters` more) and stretched on each axis to fill `p`'s box, so it keeps the measured
+/// Appends `mesh` turned so its longer horizontal axis runs along the box's unless it keeps its
+/// orientation (then `yaw_quarters` more) and stretched on each axis to fill `p`'s box, so it keeps the measured
 /// footprint. A glTF triangle's counter-clockwise front is reversed into the open-model shapes'
 /// clockwise one, and its normal points out of that front.
 fn push_fitted_mesh(
@@ -1613,9 +1613,9 @@ fn box_fit(frame: &OpenModelMesh, min: [f32; 3], max: [f32; 3]) -> (u8, [f32; 3]
 
 impl OpenModelMesh {
     /// This mesh placed in the box from `min` to `max` as a prop of that box draws it: turned so
-    /// its longer horizontal axis lies along the box's (plus `yaw_quarters`), then stretched to
-    /// fill it. The result needs no turn, so a prop of that box draws it unchanged; it has no
-    /// turning `parts`.
+    /// its longer horizontal axis lies along the box's unless it keeps its orientation (plus
+    /// `yaw_quarters`), then stretched to fill it. The result needs no turn, so a prop of that
+    /// box draws it unchanged; it has no turning `parts`.
     #[must_use]
     pub fn fitted(&self, min: [f32; 3], max: [f32; 3]) -> Self {
         let (turns, lo, scale) = box_fit(self, min, max);

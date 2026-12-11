@@ -2,7 +2,7 @@
 """Bake the sand3d pack's stale rows, then rewrite its hashes, table and credits.
 
 Usage: ``mise run bake-sand3d -- [--only 0x3F53,..] [--family NAME] [--force] [--verify]
-[--credits]``. Each row of ``assets/packs/sand3d/rows.toml`` whose program hash
+[--credits]``. Each row of ``assets/packs/sand3d/rows.toml`` and ``rows/*.toml`` whose program hash
 (``stunt_reel.sand3d_pack.program_hash``) differs from ``HASHES.tsv`` runs
 ``tools/bake-sand3d/bake.py`` under ``$BAKE_PYTHON``, handing the program its triangle budget
 (``stunt_reel.sand3d_pack.budget`` of the shape's ``data/open/shapes.csv`` row), (Python 3.13 with the bpy 5.3.1 wheel and

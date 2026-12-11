@@ -150,8 +150,12 @@ description = "[re] Bake the posed people (assets/packs/quaternius/posed/<id>.gl
 run = "uv run python python/scripts/bake_people.py"
 
 [tasks.bake-sand3d]
-description = "[re] Bake the sand3d pack's stale rows (assets/packs/sand3d/rows.toml) to glb/<id>.glb at each prop's box and rewrite HASHES.tsv, data/open/packs/sand3d.toml and the credits; --force rebakes unchanged rows, --verify compares fresh bakes with the committed GLBs and writes nothing, --credits only rewrites the credits in NOTICE.md and assets/packs/CREDITS.md (mise run bake-sand3d -- [--only 0x3F53,..] [--family NAME] [--force] [--verify] [--credits]); needs BAKE_PYTHON, a Python 3.13 with bpy 5.3.1 and sand3d 1.7.0, except --credits"
+description = "[re] Bake the sand3d pack's stale rows (assets/packs/sand3d/rows.toml and rows/*.toml) to glb/<id>.glb at each prop's box and rewrite HASHES.tsv, data/open/packs/sand3d.toml and the credits; --force rebakes unchanged rows, --verify compares fresh bakes with the committed GLBs and writes nothing, --credits only rewrites the credits in NOTICE.md and assets/packs/CREDITS.md (mise run bake-sand3d -- [--only 0x3F53,..] [--family NAME] [--force] [--verify] [--credits]); needs BAKE_PYTHON, a Python 3.13 with bpy 5.3.1 and sand3d 1.7.0, except --credits"
 run = "uv run python python/scripts/bake_sand3d.py"
+
+[tasks.sand3d-rows]
+description = "[re] Scaffold a sand3d family's rows in assets/packs/sand3d/rows/<family>.toml, one per prop id with seed and the template's defaults, or with --list print the family's ids for prop-sheet and open-compare (mise run sand3d-rows -- --family car [--ids 0x..,..] [--list])"
+run = "uv run python python/scripts/sand3d_rows.py"
 
 [tasks.pr-threads]
 description = "[work] A pull request's unresolved review threads, one line each with the comment id to reply to, then its review-body findings; or reply in and resolve a thread. Uses GraphQL, or in a cloud session the proxy's REST thread routes (mise run pr-threads -- <number> [--all] | [--reply <id> --body <text>|--body-file <path>] [--resolve <id>])"
