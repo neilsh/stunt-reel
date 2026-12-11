@@ -72,6 +72,7 @@ use crate::pipeline::{
     LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines, SpritePipelines,
 };
 use crate::renderer::{Look, ModernEffects, UploadTimes};
+use crate::rotors::{Rotors, leave_out, rotor_spin};
 use crate::sprite_atlas::{SpriteAtlas, quad_ir};
 use crate::sprite_light::{CelCounts, SpriteLights, sprite_lights};
 use crate::stream_buffers::{StreamBuffers, StreamBytes};
@@ -515,8 +516,9 @@ impl LitLayout {
     }
 }
 
-/// The light and angle bank an actor's shape is decoded under.
-type Pose = (ShadeLight, AngleBank);
+/// The light and angle bank an actor's shape is decoded under, and whether its spinners'
+/// triangles are left out (drawn blended instead, [`Rotors`]).
+type Pose = (ShadeLight, AngleBank, bool);
 
 /// A relit decode outlined, with its Gouraud corners ([`outlined_shape`]).
 type LitDecode = (Outlined, Vec<GpuCorner>);
@@ -643,8 +645,8 @@ pub(crate) struct SceneRenderer {
     images: HashMap<u16, GpuModel>,
     /// The modern look's atlas of the scene's cels; `None` in every other look.
     atlas: Option<SpriteAtlas>,
-    /// The modern look's particle explosions and smoke; `None` in every other look and when
-    /// both draw their cels ([`Explosions::Cels`], [`Smoke::Cels`]).
+    /// The modern look's particle explosions, smoke and blurred rotors; `None` in every other
+    /// look.
     particles: Option<ParticleGpu>,
     /// Each cel's palette indices counted, by image id, for its explosion light
     /// ([`sprite_lights`]); empty in every look but the modern one.
@@ -659,6 +661,8 @@ pub(crate) struct SceneRenderer {
     /// The relit decodes, outlined, by shape and pose (`None` for a decode that failed), so a
     /// pose seen before is not decoded again; cleared past [`DECODE_CACHE_MAX`] entries.
     decodes: HashMap<(u16, Pose), Option<Rc<LitDecode>>>,
+    /// The modern look's blurred rotors and propellers; `None` in every other look.
+    rotors: Option<Rotors>,
     uniforms: DrawUniforms,
     model_layout: wgpu::BindGroupLayout,
     /// The layout of a shape's Gouraud corner buffer's bind group (`@group(3)`).
@@ -725,7 +729,7 @@ impl SceneRenderer {
             .sprites
             .as_ref()
             .map(|sprites| SpriteAtlas::new(device, queue, &sprites.layout, scene.images()));
-        let particles = pipelines.particles.as_ref().and_then(|_| {
+        let particles = pipelines.particles.as_ref().map(|_| {
             ParticleGpu::new(
                 device,
                 queue,
@@ -785,6 +789,7 @@ impl SceneRenderer {
             relit: scene.relit_shapes().clone(),
             lit: Vec::new(),
             decodes: HashMap::new(),
+            rotors: pipelines.particles.is_some().then(Rotors::default),
             uniforms: DrawUniforms::new(device),
             model_layout: layout.clone(),
             corner_layout: pipelines.gouraud_bind_group_layout.clone(),
@@ -1008,16 +1013,27 @@ impl SceneRenderer {
             .collect();
         let mut actor_draws = Vec::new();
         self.lit.resize_with(frame.actors.len(), || None);
+        let spin = rotor_spin(frame.spin.step);
+        if let Some(rotors) = &mut self.rotors {
+            rotors.clear();
+        }
         for ((actor_index, actor), slot) in (0u32..).zip(&frame.actors).zip(0usize..) {
+            // A spinning rotor leaves the opaque draw for the blended one (`Rotors::blur`).
+            let blur = spin > 0.0
+                && !actor.shadow_only
+                && self
+                    .rotors
+                    .as_mut()
+                    .is_some_and(|rotors| rotors.blur(&self.relit, eye, frame.spin, actor));
             // A slot drawn under the scene's light at rest keeps its model for the actor's next
             // turn.
-            let lit = (actor.light != self.relit.light() || actor.bank != AngleBank::REST)
+            let lit = (blur || actor.light != self.relit.light() || actor.bank != AngleBank::REST)
                 && self.relight(
                     device,
                     queue,
                     slot,
                     actor.shape_id,
-                    (actor.light, actor.bank),
+                    (actor.light, actor.bank, blur),
                 );
             let model = if lit {
                 self.lit
@@ -1217,6 +1233,9 @@ impl SceneRenderer {
             }
         }
         self.place_sprites(placed, world_slices, &actor_draws);
+        if let (Some(particles), Some(rotors)) = (&mut self.particles, &self.rotors) {
+            particles.set_rotors(device, queue, rotors.corners());
+        }
         // The parity look cuts the world draw at the eye plane and `PLAYONE`'s side planes
         // before the shader snaps it (`EyeClip`); the viewer looks snap nothing, so they draw the world as it is.
         let eye_clip = (camera_resources.look() == Look::Mode13h
@@ -1448,13 +1467,30 @@ impl SceneRenderer {
         if self.decodes.len() >= DECODE_CACHE_MAX && !self.decodes.contains_key(&(shape_id, pose)) {
             self.decodes.clear();
         }
+        let spinners = self
+            .rotors
+            .as_mut()
+            .filter(|_| pose.2)
+            .map(|rotors| rotors.posed(&self.relit, shape_id, pose.0, pose.1));
         let relit = &self.relit;
         self.decodes
             .entry((shape_id, pose))
             .or_insert_with(|| {
-                relit
-                    .decode(shape_id, pose.0, pose.1)
-                    .map(|ir| Rc::new(outlined_shape(&ir)))
+                relit.decode(shape_id, pose.0, pose.1).map(|ir| {
+                    let Some(spinners) = &spinners else {
+                        return Rc::new(outlined_shape(&ir));
+                    };
+                    // The Gouraud walk lays each polygon's fan down again in place, so the
+                    // spinners leave its fans afterwards.
+                    let mut w = crate::gouraud::walked(&ir);
+                    for spinner in spinners.iter() {
+                        leave_out(&mut w.ir.indices, &spinner.triangles);
+                    }
+                    Rc::new((
+                        crate::outline::outlined_with_words(&w.ir, &w.word),
+                        w.corners,
+                    ))
+                })
             })
             .clone()
     }
@@ -1601,6 +1637,7 @@ impl SceneRenderer {
             rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
             rpass.set_bind_group(1, &palette.bind_group, &[]);
             particles.draw_smoke_cards(rpass, pipelines);
+            particles.draw_rotors(rpass, pipelines);
         }
         // Otherwise the sparks last: blended, depth-tested, writing no depth.
         if let Some((particles, pipelines)) = particles

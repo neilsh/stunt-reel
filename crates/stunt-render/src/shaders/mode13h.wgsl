@@ -3467,6 +3467,75 @@ fn fs_modern_smoke_card_plane(in: SmokeCardOutput) -> PlaneOutput {
     return out;
 }
 
+// A spinning rotor's blended triangles (`rotors.rs`): its smeared blades and blur disc, lit by the
+// sun and fill on whichever face looks at the eye, premultiplied over the scene, depth-tested,
+// writing no depth.
+struct RotorOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    @location(0) @interpolate(perspective) eye_pos: vec3<f32>,
+    @location(1) @interpolate(perspective) radial: f32,
+    @location(2) @interpolate(flat) normal: vec3<f32>,
+    @location(3) @interpolate(flat) alpha: f32,
+    @location(4) @interpolate(flat) info: vec4<u32>,
+};
+
+@vertex
+fn vs_modern_rotor(
+    @location(0) position_alpha: vec4<f32>,
+    @location(1) normal_radial: vec4<f32>,
+    @location(2) info: vec4<u32>,
+) -> RotorOutput {
+    var out: RotorOutput;
+    out.eye_pos = position_alpha.xyz;
+    out.clip_position = camera.rotation_proj * vec4<f32>(out.eye_pos, 1.0);
+    out.radial = normal_radial.w;
+    out.normal = normal_radial.xyz;
+    out.alpha = position_alpha.w;
+    out.info = info;
+    return out;
+}
+
+// A disc's opacity over its radius `t` (0 at the axis, 1 at the tips): a thin veil, denser at
+// the hub and in a ring just inside the tips, where the blade ends sweep.
+fn rotor_disc_profile(t: f32) -> f32 {
+    let hub = 1.0 - smoothstep(0.0, 0.22, t);
+    let tip = smoothstep(0.78, 0.94, t) * (1.0 - smoothstep(0.96, 1.0, t));
+    let edge = 1.0 - smoothstep(0.95, 1.0, t);
+    return (0.55 + 0.6 * tip + 0.5 * hub) * edge;
+}
+
+fn rotor_colour(in: RotorOutput) -> vec4<f32> {
+    var n = normalize(in.normal);
+    if (dot(n, -in.eye_pos) < 0.0) {
+        n = -n;
+    }
+    let lambert = max(dot(n, modern.sun.xyz), 0.0);
+    let up = 0.5 + 0.5 * n.y;
+    let fill = mix(modern.fill.y, modern.fill.x, up);
+    let light = min(modern.sun.w * lambert * modern_sun_colour() + fill * modern_fill_colour(), vec3<f32>(1.0));
+    var colour = modern_atmosphere(modern_palette(i32(in.info.x)) * light, in.eye_pos);
+    colour = modern_finish(colour, in.clip_position.xy);
+    var alpha = in.alpha;
+    if (in.info.y == 1u) {
+        alpha = alpha * rotor_disc_profile(in.radial);
+    }
+    alpha = clamp(alpha, 0.0, 1.0);
+    return vec4<f32>(colour * alpha, alpha);
+}
+
+@fragment
+fn fs_modern_rotor(in: RotorOutput) -> @location(0) vec4<f32> {
+    return rotor_colour(in);
+}
+
+@fragment
+fn fs_modern_rotor_plane(in: RotorOutput) -> PlaneOutput {
+    var out: PlaneOutput;
+    out.color = rotor_colour(in);
+    out.plane = vec2<u32>(0u);
+    return out;
+}
+
 struct SparkVertexOutput {
     @builtin(position) clip_position: vec4<f32>,
     @location(0) @interpolate(perspective) eye_pos: vec3<f32>,

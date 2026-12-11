@@ -34,6 +34,7 @@ fn frame() -> SceneFrame {
         },
         credits: None,
         terrain_ranks: Vec::new(),
+        spin: stunt_core::scene::SpinClock::default(),
     }
 }
 

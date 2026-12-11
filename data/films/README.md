@@ -25,13 +25,16 @@ Rerun `mise run film-catalogue` after the corpus, `sources.toml`, `loads.csv`, `
 | `shapes` | The stock shape ids its `create` ops bind (those in `data/open/shapes.csv`), space-separated |
 | `custom` | How many other (custom) shape ids it binds |
 | `wrong_kind` | Its stock ids the open-model audit (#2272) graded `wrong-kind`, as graded on 2026-12-10 |
+| `title`, `author`, `year` | Its hand-checked title (`titles.csv`), else its first drawn `0x99` credit, else the readme's title; its creator's initials and year (`creators.csv`) |
 
 A film is hosted only when it is a community film that reads, has actors, binds only stock shapes and loaded in the sweep.
 The audit's verdicts are read from its record.
 _Source: [#2272's `findings.csv`](../../work/2026-12/2272_open-model-audit/findings.csv)._
 
+- `titles.csv`: hand-checked titles by id. A title wins over the credit; a blank one drops the credit and keeps the readme's title.
+- `creators.csv`: creator initials, year and readme title by id, from the curator's readme check (2026-12-11). Initials only, never a full name or an address.
+
 The Pages deploy serves each hosted film not on the held list as `films/v1/<id>.flm.gz` ([ADR 0070](../../docs/adr/0070-the-web-player-hosts-community-film-scripts.md), `mise run film-hosting`); a test fails if a hosted film's hash is a `sources.toml` row.
-Titles, years and creator initials join in step 7 (#2418).
 
 ## Sources
 

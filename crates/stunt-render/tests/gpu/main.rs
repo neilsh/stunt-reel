@@ -24,6 +24,7 @@ mod modern_disc;
 mod modern_dust;
 mod modern_lamps;
 mod modern_particles;
+mod modern_rotor;
 mod modern_shadow;
 mod modern_smoke;
 mod modern_specular;
