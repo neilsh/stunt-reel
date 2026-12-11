@@ -63,6 +63,26 @@ pub(super) const FLAT: &[&str] = &[
     "flat:shore:85-80-70-20-100-100:2:olive:j1",
     "flat:shore:pond:1:llawn",
     "flat:shore:pond:2:llawn:p8x8",
+    "flat:bend:centre",
+    "flat:bend:centre:m",
+    "flat:bend:dashed",
+    "flat:bend:edges",
+    "flat:bend:edges:m",
+    "flat:bend:lanes",
+    "flat:bend:lanes:m",
+    "flat:bend:loop",
+    "flat:jog:centre",
+    "flat:jog:centre:t:m",
+    "flat:jog:dashed:t:m",
+    "flat:jog:edges",
+    "flat:jog:lanes",
+    "flat:jog:plain",
+    "flat:jog:plain:t",
+    "flat:jog:plain:t:m",
+    "flat:junction:fork:centre",
+    "flat:junction:fork:dashed",
+    "flat:junction:y:centre:t:m",
+    "flat:junction:y:dashed:t:m",
 ];
 
 /// One palette index on every face (`[I3]`): ground pieces are unshaded.
@@ -127,6 +147,21 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         }
         ["road", "taper", narrow, end] => road_taper(percent(narrow)?, percent(end)?),
         ["road", "pair", narrow] => road_pair(percent(narrow)?),
+        ["bend", "loop"] => bend_loop(),
+        [form @ ("jog" | "bend"), style, options @ ..] => {
+            let style = RoadStyle::parse(style)?;
+            let mut canvas = Canvas::blank();
+            let line: &[[f32; 2]] = if *form == "jog" {
+                &[[0.25, 1.05], [0.25, 0.75], [0.75, 0.25], [0.75, -0.05]]
+            } else {
+                &[[-0.05, 0.25], [0.25, 0.25], [0.75, 0.75], [0.75, 1.05]]
+            };
+            canvas.road(line, 0.25, style);
+            canvas.turned(options)?
+        }
+        ["junction", form, style, options @ ..] => {
+            junction(form, RoadStyle::parse(style)?)?.turned(options)?
+        }
         _ => return None,
     };
     Some(canvas.into_mesh())
@@ -600,6 +635,82 @@ fn road_pair(narrow: f32) -> Canvas {
     canvas
 }
 
+/// A road's markings: `centre` a yellow centre line and dashed white lanes, `edges` a yellow
+/// centre line and white edge lines, `lanes` yellow edge lines and white lane lines, `dashed`
+/// yellow edge lines and a dashed white centre, `plain` none.
+#[derive(Clone, Copy)]
+enum RoadStyle {
+    Centre,
+    Edges,
+    Lanes,
+    Dashed,
+    Plain,
+}
+
+/// Road-line yellow.
+const YELLOW: Paint = flat_paint(84);
+
+/// A marking line's half width.
+const LINE: f32 = 0.008;
+
+impl RoadStyle {
+    fn parse(name: &str) -> Option<Self> {
+        Some(match name {
+            "centre" => Self::Centre,
+            "edges" => Self::Edges,
+            "lanes" => Self::Lanes,
+            "dashed" => Self::Dashed,
+            "plain" => Self::Plain,
+            _ => return None,
+        })
+    }
+}
+
+/// The road loop of 0x04D2: a thin road round three sides, with two thin lines leaving its
+/// middle toward `x = 1`.
+fn bend_loop() -> Canvas {
+    let mut canvas = Canvas::blank();
+    canvas.road(
+        &[
+            [-0.05, 0.035],
+            [0.6, 0.035],
+            [0.68, 0.115],
+            [0.68, 0.885],
+            [0.6, 0.965],
+            [-0.05, 0.965],
+        ],
+        0.035,
+        RoadStyle::Plain,
+    );
+    for z in [0.47, 0.53] {
+        canvas.road(&[[0.68, z], [1.05, z]], 0.012, RoadStyle::Plain);
+    }
+    canvas
+}
+
+/// A junction `form`: `fork`, a straight road along `x` at low `z` from mid length to `x = 1`,
+/// joining a wide road running diagonally down from the `x = 0` edge; `y`, a short road from
+/// the `z = 0` edge meeting a wide diagonal road, the angle between them paved.
+fn junction(form: &str, style: RoadStyle) -> Option<Canvas> {
+    let mut canvas = Canvas::blank();
+    match form {
+        "fork" => {
+            canvas.road(&[[0.3, 0.2], [1.05, 0.2]], 0.15, style);
+            canvas.road(&[[-0.05, 0.18], [1.05, 0.82]], 0.22, style);
+        }
+        "y" => {
+            canvas.polygon(
+                &[[0.4, 0.2], [0.58, 0.2], [1.0, 0.8], [0.45, 0.55]],
+                ASPHALT,
+            );
+            canvas.road(&[[0.47, -0.05], [0.47, 0.45]], 0.11, RoadStyle::Plain);
+            canvas.road(&[[-0.05, 0.4], [1.05, 0.98]], 0.15, style);
+        }
+        _ => return None,
+    }
+    Some(canvas)
+}
+
 /// Flat ground being painted: convex pieces in the unit square on `y = 0`, none overlapping.
 struct Canvas {
     pieces: Vec<(Vec<[f32; 2]>, Paint)>,
@@ -718,6 +829,104 @@ impl Canvas {
         }
     }
 
+    /// Paints a road of half width `half` along `line`, its corners mitred, then its `style`'s
+    /// markings.
+    fn road(&mut self, line: &[[f32; 2]], half: f32, style: RoadStyle) {
+        let length = arc_length(line);
+        self.strip(line, (-half, half), (0.0, length), ASPHALT);
+        let solid = |canvas: &mut Self, at: f32, paint: Paint| {
+            canvas.strip(line, (at - LINE, at + LINE), (0.0, length), paint);
+        };
+        let dashed = |canvas: &mut Self, at: f32| {
+            let period = 0.12;
+            for k in 0..64u8 {
+                let s = f32::from(k) * period;
+                if s >= length {
+                    break;
+                }
+                canvas.strip(line, (at - LINE, at + LINE), (s, s + period * 0.5), MARKING);
+            }
+        };
+        match style {
+            RoadStyle::Centre => {
+                solid(self, 0.0, YELLOW);
+                dashed(self, -half * 0.5);
+                dashed(self, half * 0.5);
+            }
+            RoadStyle::Edges => {
+                solid(self, 0.0, YELLOW);
+                solid(self, -half * 0.85, MARKING);
+                solid(self, half * 0.85, MARKING);
+            }
+            RoadStyle::Lanes => {
+                solid(self, -half * 0.85, YELLOW);
+                solid(self, half * 0.85, YELLOW);
+                solid(self, -half / 3.0, MARKING);
+                solid(self, half / 3.0, MARKING);
+            }
+            RoadStyle::Dashed => {
+                solid(self, -half * 0.85, YELLOW);
+                solid(self, half * 0.85, YELLOW);
+                dashed(self, 0.0);
+            }
+            RoadStyle::Plain => {}
+        }
+    }
+
+    /// Paints the strip of `line` between the sideways offsets `d0..d1`, over the stretch
+    /// `s0..s1` of its length.
+    fn strip(
+        &mut self,
+        line: &[[f32; 2]],
+        (d0, d1): (f32, f32),
+        (s0, s1): (f32, f32),
+        paint: Paint,
+    ) {
+        let (inner, outer) = (offset(line, d0), offset(line, d1));
+        let mut start = 0.0;
+        for (i, pair) in line.windows(2).enumerate() {
+            let &[a, b] = pair else { continue };
+            let length = (b[0] - a[0]).hypot(b[1] - a[1]);
+            let end = start + length;
+            let (from, to) = (s0.max(start), s1.min(end));
+            if to > from && length > 0.0 {
+                let (t0, t1) = ((from - start) / length, (to - start) / length);
+                let at = |side: &[[f32; 2]], t: f32| {
+                    let p = side.get(i).copied().unwrap_or_default();
+                    let q = side.get(i.wrapping_add(1)).copied().unwrap_or_default();
+                    [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]
+                };
+                self.convex(
+                    &[
+                        at(&inner, t0),
+                        at(&inner, t1),
+                        at(&outer, t1),
+                        at(&outer, t0),
+                    ],
+                    paint,
+                );
+            }
+            start = end;
+        }
+    }
+
+    /// This canvas with `options` applied in turn: `t` swaps `x` and `z`, `m` mirrors `x`.
+    fn turned(mut self, options: &[&str]) -> Option<Self> {
+        for option in options {
+            let map: fn([f32; 2]) -> [f32; 2] = match *option {
+                "t" => |[x, z]| [z, x],
+                "m" => |[x, z]| [1.0 - x, z],
+                _ => return None,
+            };
+            for (piece, _) in &mut self.pieces {
+                for point in piece.iter_mut() {
+                    *point = map(*point);
+                }
+            }
+        }
+        Some(self)
+    }
+
     /// Paints `count` dashes of `width` from `from` toward `to`, the first at `from`, each half
     /// its share of the length.
     fn dashes(&mut self, from: [f32; 2], to: [f32; 2], width: f32, count: u8, paint: Paint) {
@@ -759,6 +968,44 @@ impl Canvas {
         }
         mesh
     }
+}
+
+/// The length of the polyline `line`.
+fn arc_length(line: &[[f32; 2]]) -> f32 {
+    line.windows(2)
+        .map(|pair| match *pair {
+            [a, b] => (b[0] - a[0]).hypot(b[1] - a[1]),
+            _ => 0.0,
+        })
+        .sum()
+}
+
+/// `line` moved `d` to its left (from `+x` toward `+z` seen along it), mitred at each joint.
+fn offset(line: &[[f32; 2]], d: f32) -> Vec<[f32; 2]> {
+    let normal = |a: [f32; 2], b: [f32; 2]| {
+        let [dx, dz] = [b[0] - a[0], b[1] - a[1]];
+        let length = dx.hypot(dz).max(1e-6);
+        [-dz / length, dx / length]
+    };
+    line.iter()
+        .enumerate()
+        .map(|(i, &p)| {
+            let before = i.checked_sub(1).and_then(|j| line.get(j)).copied();
+            let after = line.get(i.wrapping_add(1)).copied();
+            let n = match (before, after) {
+                (Some(a), Some(b)) => {
+                    let (n1, n2) = (normal(a, p), normal(p, b));
+                    let mitre = [n1[0] + n2[0], n1[1] + n2[1]];
+                    let along = (mitre[0] * n1[0] + mitre[1] * n1[1]).max(0.2);
+                    [mitre[0] / along, mitre[1] / along]
+                }
+                (Some(a), None) => normal(a, p),
+                (None, Some(b)) => normal(p, b),
+                (None, None) => [0.0, 0.0],
+            };
+            [p[0] + n[0] * d, p[1] + n[1] * d]
+        })
+        .collect()
 }
 
 /// `outline` cut into convex triangles fanned about its corners' mean.
@@ -999,6 +1246,15 @@ mod tests {
     }
 
     #[test]
+    fn a_mirrored_bend_keeps_its_size_and_area_but_moves() {
+        let bend = mesh("flat:bend:edges").expect("bend");
+        let mirrored = mesh("flat:bend:edges:m").expect("mirrored");
+        assert_eq!(bend.triangles.len(), mirrored.triangles.len());
+        assert!((covered(&bend) - covered(&mirrored)).abs() < 1e-5);
+        assert_ne!(bend.triangles, mirrored.triangles);
+    }
+
+    #[test]
     fn unknown_parameters_have_no_mesh() {
         for name in [
             "flat:fill:mauve",
@@ -1010,6 +1266,9 @@ mod tests {
             "flat:shore:0-50:10:sand:q",
             "ground:slab:mauve",
             "ground:dome:olive",
+            "flat:jog:wavy",
+            "flat:bend:centre:q",
+            "flat:junction:x:centre",
         ] {
             assert!(mesh(name).is_none(), "{name}");
         }
