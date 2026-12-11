@@ -27,7 +27,7 @@ pub struct PackOrder {
 
 impl PackOrder {
     /// The default order's pack names.
-    pub const DEFAULT: [&str; 3] = ["picks", GENERATED, "kenney"];
+    pub const DEFAULT: [&str; 4] = ["sand3d", "picks", GENERATED, "kenney"];
 
     /// An order from comma-separated pack names, such as `picks,generated,kenney`; each name
     /// must later have a table or be [`GENERATED`].
@@ -283,7 +283,8 @@ mod tests {
         };
         assert!(error.contains("sand3d"), "{error}");
         assert!(error.contains("generated, picks"), "{error}");
-        let lenient = read_packs(&assets, &PackOrder::default()).expect("the default skips kenney");
+        let lenient = read_packs(&assets, &PackOrder::default())
+            .expect("the default skips sand3d and kenney");
         assert_eq!(lenient.len(), 2, "picks and generated");
         assert_eq!(pack_names(&assets).expect("lists"), ["generated", "picks"]);
     }

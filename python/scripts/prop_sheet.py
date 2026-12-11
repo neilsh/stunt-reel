@@ -7,7 +7,7 @@ Usage::
 ``data/open/packs/<name>.toml`` maps a prop id to a model under ``assets/packs/``; the built-in
 ``generated`` pack covers a prop whose row sets ``generator``, ``plane``, ``sprite`` or ``flat``;
 ``data/open/props/`` lists the props. The packs are tried in ``--packs`` order, first covering
-pack wins (default ``picks,generated,kenney``), and a prop no pack covers draws a wireframe of its box, labelled ``box``. For
+pack wins (default ``sand3d,picks,generated,kenney``), and a prop no pack covers draws a wireframe of its box, labelled ``box``. For
 each prop the sheet runs ``stuntreel shape-views`` twice with that shape id: once with
 ``--open-models`` for the stand-in the kit draws, and once without it for the original game
 shape. The two renders sit side by side in one cell, under a label naming the prop id, model
@@ -38,8 +38,8 @@ if TYPE_CHECKING:
 
 #: The archive of every stock shape that ``mise run superset-all`` writes.
 SUPERSET = Path("target") / "linked" / "superset" / "SUPERSET.ALL"
-#: The default pack order: table packs, the built-in generated pack, then the rest.
-DEFAULT_PACKS = ("picks", "generated", "kenney")
+#: The default pack order (ADR 0069): sand3d and picks, the built-in generated pack, then kenney.
+DEFAULT_PACKS = ("sand3d", "picks", "generated", "kenney")
 #: The built-in pack covering a prop's own generator, plane, sprite or flat shape.
 GENERATED = "generated"
 #: The open model folder whose ``props/`` group files (or one ``props.toml``) list the props.
