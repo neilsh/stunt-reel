@@ -267,9 +267,9 @@ The kit island is the same for all three, so the world's size follows the film; 
 ## Film picker step 5: your own files and the game folder (#2416)
 
 Your files opens a folder (or a drop, folders included) holding the game or films with their `.ALL`s; the game's `RES` files draw any film's stock shapes, ahead of the open models, and Disney's films join the library's Your files once the folder holds them.
-Measured on `6b1062d` plus this change, in the same headless Chromium 158 on lavapipe, with the patched retail game's 21 `RES` files (6.1 MB) and 12 scripts: the 11 in `VAULT` and `SIFILMS/VAULT/HIGHWAYD` with its `.ALL`; one run.
+Measured on `6b1062d` plus this change, in the same headless Chromium 158 on lavapipe, with the patched retail game's 21 `RES` files (6.1 MB) and 11 scripts: the 10 in `VAULT` and `SIFILMS/VAULT/HIGHWAYD` with its `.ALL`; one run.
 
-- **Opening the folder** read the `RES` files into the player and hashed the scripts; the Film menu listed 10 films, `HIGHWAY` and `HIGHWAYD` as one (the same script), taking `HIGHWAYD.ALL`, and the library's Your files the same 10 by their catalogue names.
+- **Opening the folder** read the `RES` files into the player and hashed the scripts; the Film menu listed 10 films (counted with the one-entry-per-script-and-`.ALL` rule), `HIGHWAY` and `HIGHWAYD` as one (the same script), taking `HIGHWAYD.ALL`, and the library's Your files the same 10 by their catalogue names.
 - **Loads on the game's shapes**: `BALLOON` 276 ms, `LAND` 73 ms, `TRAINTNL` 288 ms; switching a film between the game's shapes and the open models took 181 to 201 ms one way and 305 ms to 2.4 s the other (the open models' own cost, as in step 2).
 - **Memory**: the page's wasm heap was 156 MiB with `BALLOON` playing on the game's shapes, against 115 MiB for CTRY on its own `.ALL`; it reached 377 MiB once `BALLOON` had also been drawn on the open models, since the heap never shrinks.
 - **Custom shapes**: `VF-1S.FLM` dropped without its `.ALL` draws its 14 custom shapes (`0x7E02` to `0x7E17`) as 1 m wireframe boxes on the game's shapes, and the status line lists them.

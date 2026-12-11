@@ -226,13 +226,6 @@ async function readOwn(film: OwnFilm) {
 async function load() {
   const count = ++loadCount;
   const film = filmSelect.value;
-  syncShapes();
-  if (needsOpenModels() && !player.has_open_models()) {
-    waitingForModels = true;
-    sayOpenModelsPending();
-    return;
-  }
-  waitingForModels = false;
   let own: { flm: Uint8Array; all: Uint8Array | null } | null = null;
   const chosen = ownFilm(film);
   if (chosen) {
@@ -244,7 +237,14 @@ async function load() {
     }
     if (count !== loadCount) return; // another film was chosen meanwhile
   }
-  // Read after the file: Look or Shapes may have changed while it was read.
+  // Checked after the file is read: Look or Shapes may have changed meanwhile.
+  syncShapes();
+  if (needsOpenModels() && !player.has_open_models()) {
+    waitingForModels = true;
+    sayOpenModelsPending();
+    return;
+  }
+  waitingForModels = false;
   const look = lookSelect.value;
   const shapes = shapesSelect.value;
   const started = performance.now();
