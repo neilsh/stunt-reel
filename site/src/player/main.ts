@@ -456,14 +456,14 @@ function loadScript(p: Player, flm: Uint8Array, look: string) {
 }
 
 /** Plays a film the library chose: a kit film from the Film menu, a script under its own entry. */
-function playFromLibrary(film: Film, script: Uint8Array | null) {
+function playFromLibrary(film: Film, script: Uint8Array | null, cached: boolean) {
   if (!script) {
     filmSelect.value = `kit:${film.name.replace(/\.FLM$/i, "").toUpperCase()}`;
     load();
     return;
   }
   if (!playsScripts(player)) {
-    say(`${film.name} is downloaded, checked and cached; it plays here once the player draws films on open models (#2136).`);
+    say(`${film.name} is downloaded and checked${cached ? " and kept in this browser" : ", but this browser did not keep it"}; it plays here once the player draws films on open models (#2136).`);
     return;
   }
   scripts.set(film.id, script);

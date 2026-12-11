@@ -1,6 +1,6 @@
 // The browser's copy of each film fetched (#2415): Cache Storage, one entry per film id holding
 // its checked, inflated script, with no size cap (plan: everything hosted is 17 MB). A film's
-// bytes never change, so an entry is never stale; only a film the catalogue stops listing is
+// bytes never change, so an entry is never stale; only a film the catalogue stops hosting is
 // dropped (`prune`). No DOM and no WebGPU, so `bun test` covers it with a stand-in store.
 
 /** The parts of the Cache Storage API the library uses, so a test can stand in for it. */
@@ -60,7 +60,7 @@ export class FilmCache {
     return sizes;
   }
 
-  /** Drops every cached film not in *listed* (a takedown, or a film no longer hosted); how many. */
+  /** Drops every cached film not in *listed* (the hosted films: so a takedown reaches the cache); how many. */
   async prune(listed: Set<string>): Promise<number> {
     const cache = await this.open();
     let dropped = 0;

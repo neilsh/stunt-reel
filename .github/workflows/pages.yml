@@ -22,6 +22,8 @@ on:
       - "crates/stunt-render/**"
       - "crates/stunt-scene/**"
       - "data/open/**"
+      # The film library's catalogue (#2415) reads catalogue.csv, held.toml, loads.csv and start-here.csv.
+      - "data/films/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - "rust-toolchain.toml"

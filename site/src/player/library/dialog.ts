@@ -13,8 +13,8 @@ export interface LibraryOptions {
   cache: FilmCache;
   /** The site's base URL, ending in `/`, that films/v1/ sits under. */
   base: string;
-  /** Plays a chosen film: a kit film by name, a hosted one with its checked script. */
-  play: (film: Film, script: Uint8Array | null) => void;
+  /** Plays a chosen film: a kit film by name, a hosted one with its checked script and whether it was cached. */
+  play: (film: Film, script: Uint8Array | null, cached: boolean) => void;
   /** Shows a line in the page's status, as an error when *error*. */
   say: (text: string, error?: boolean) => void;
 }
@@ -68,9 +68,10 @@ export class Library {
     $("library-close").addEventListener("click", () => this.dialog.close());
   }
 
-  /** Drops cached films the catalogue no longer lists, then reads what is cached. */
+  /** Drops cached films the catalogue no longer hosts, then reads what is cached. */
   async start(): Promise<void> {
-    await this.options.cache.prune(new Set(this.byId.keys())).catch(() => 0);
+    const hosted = this.options.catalogue.films.filter((f) => f.status === "hosted").map((f) => f.id);
+    await this.options.cache.prune(new Set(hosted)).catch(() => 0);
     await this.refreshCached();
   }
 
@@ -97,21 +98,22 @@ export class Library {
     this.dialog.close();
     if (film.status === "kit") {
       this.played(film);
-      this.options.play(film, null);
+      this.options.play(film, null, false);
       return;
     }
     this.busy = true;
     try {
       let script = await this.options.cache.get(id).catch(() => null);
+      let cached = script !== null;
       if (!script) {
         this.options.say(`Downloading ${film.name} (${formatBytes(film.gz)})…`);
         script = await downloadFilm(this.options.base, id, film.sha256);
-        await this.keep(id, script);
+        cached = await this.keep(id, script);
       }
       this.played(film);
-      this.options.play(film, script);
+      this.options.play(film, script, cached);
     } catch (error) {
-      if (error instanceof FilmUnavailable) this.options.say(`${film.name} is not available on this site.`, true);
+      if (error instanceof FilmUnavailable) this.options.say(`${film.name} is not available on this site.`);
       else this.options.say(`Could not get ${film.name}: ${error instanceof Error ? error.message : error}`, true);
     } finally {
       this.busy = false;
@@ -123,15 +125,17 @@ export class Library {
     history.replaceState(null, "", withFilm(location.href, film.id));
   }
 
-  /** Caches a checked script, asking once for storage the browser will not evict. */
-  private async keep(id: string, script: Uint8Array) {
+  /** Caches a checked script, asking once for storage the browser will not evict; whether it was kept. */
+  private async keep(id: string, script: Uint8Array): Promise<boolean> {
     try {
       await this.options.cache.put(id, script);
-      this.cached.set(id, script.length);
-      if (this.cached.size === 1) await navigator.storage?.persist?.();
     } catch {
       // No Cache Storage (an insecure page) or a full disk: the film still plays this time.
+      return false;
     }
+    this.cached.set(id, script.length);
+    if (this.cached.size === 1) await navigator.storage?.persist?.().catch(() => false);
+    return true;
   }
 
   private async fetchAll() {
@@ -144,7 +148,7 @@ export class Library {
     const next = async () => {
       for (let film = wanted.shift(); film; film = wanted.shift()) {
         try {
-          await this.keep(film.id, await downloadFilm(this.options.base, film.id, film.sha256));
+          if (!(await this.keep(film.id, await downloadFilm(this.options.base, film.id, film.sha256)))) failed++;
         } catch {
           failed++;
         }
@@ -156,7 +160,7 @@ export class Library {
     this.busy = false;
     this.downloadAll.disabled = false;
     await this.refreshCached();
-    if (failed > 0) this.options.say(`${failed} films could not be downloaded.`, true);
+    if (failed > 0) this.options.say(`${failed} films could not be downloaded or kept.`, true);
     this.show(this.view);
   }
 

@@ -83,7 +83,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       /* The film library (#2415): a modal list of every film, by collection. */
       #library { width: min(1100px, 94vw); max-height: 88vh; padding: 0; background: #1b1b22; color: #eee; border: 1px solid #556; border-radius: 6px; }
       #library::backdrop { background: rgb(0 0 0 / 60%); }
-      #library form { display: flex; flex-direction: column; max-height: 88vh; }
+      #library .library-body { display: flex; flex-direction: column; max-height: 88vh; }
       #library header { display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid #333; }
       #library h2 { font-size: 16px; margin: 0; }
       #library .note { margin: 0; color: #fc6; }
@@ -162,7 +162,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
     </aside></div></div>
     </main>
     <dialog id="library" aria-labelledby="library-title">
-      <form method="dialog">
+      <div class="library-body">
         <header>
           <h2 id="library-title">Films</h2>
           <p class="note">Community films are drawn with stand-in models, not the original shapes.</p>
@@ -191,7 +191,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
             To have a film taken down, <a href="https://github.com/neilsh/stunt-reel/issues">open an issue</a>.</small>
           <button id="library-close" type="button">Close</button>
         </div>
-      </form>
+      </div>
     </dialog>
     <footer>
       <p>Film (with cuts) plays the film's own cameras as it cuts between them; Camera 1 to 8 stay on one of them throughout, and show the film's own camera while that one is not in the film.

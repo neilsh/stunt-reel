@@ -39,7 +39,7 @@ export async function gunzip(bytes: Uint8Array): Promise<Uint8Array> {
 /**
  * Downloads film *id* from the site at *base* (ending in `/`), inflated and checked against
  * *sha256*. Throws FilmUnavailable on a 404 or 410, FilmDamaged on a bad gzip stream or a
- * hash that differs, and a plain Error for any other failed response.
+ * hash that differs, and a plain Error for any other failed response or a dropped connection.
  */
 export async function downloadFilm(
   base: string,
@@ -50,9 +50,10 @@ export async function downloadFilm(
   const response = await fetchFn(base + objectPath(id));
   if (response.status === 404 || response.status === 410) throw new FilmUnavailable(id, response.status);
   if (!response.ok) throw new Error(`could not download film ${id} (${response.status})`);
+  const body = new Uint8Array(await response.arrayBuffer());
   let bytes: Uint8Array;
   try {
-    bytes = await gunzip(new Uint8Array(await response.arrayBuffer()));
+    bytes = await gunzip(body);
   } catch {
     throw new FilmDamaged(id, "unknown: it did not inflate");
   }
