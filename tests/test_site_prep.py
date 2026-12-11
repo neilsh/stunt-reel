@@ -127,6 +127,19 @@ def test_prepare_writes_the_status_page_with_its_example_sheets(repo: Path) -> N
     assert (repo / "site/public/media/research/parity/error-examples/b.png").is_file()
 
 
+def test_prepare_shows_and_copies_the_parity_stills(repo: Path) -> None:
+    _write(
+        repo / "research/parity/status/stills.toml",
+        '[ctry]\ntick = 7\ndate = "2026-12-11"\ncommit = "abcdef0123"\nadapter = "llvmpipe"\n',
+    )
+    _write(repo / "research/parity/status/ctry.png", b"\x89PNG")
+    prepare(repo, repo / "site")
+    status = (repo / "site/src/content/docs/status.md").read_text(encoding="utf-8")
+    assert "(/stunt-reel/media/research/parity/status/ctry.png)" in status
+    assert "drawn 2026-12-11" in status
+    assert (repo / "site/public/media/research/parity/status/ctry.png").is_file()
+
+
 def test_prepare_writes_no_tiers_without_a_spec(repo: Path) -> None:
     prepare(repo, repo / "site")
     assert json.loads((repo / "site/src/generated/tiers.json").read_text()) == []

@@ -1,0 +1,47 @@
+# The parity stills the site's status page shows (NOTICE.md): one comparison sheet per reference
+# film, research/parity/status/<film>.png, the captured frame at `tick` beside our lavapipe render
+# of the same moment. `mise run status-stills` redraws them in place and rewrites this file: `date`
+# (UTC) and `commit` say when and from which tree each was drawn, `adapter` on what. Edit a
+# film's `tick` to show another moment, then rerun the task.
+
+[ctry]
+tick = 672
+date = "2026-12-11"
+commit = "547b12cd8a990fbdaf26e165d872123e4377347e"
+adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"
+
+[intro]
+tick = 2432
+date = "2026-12-11"
+commit = "547b12cd8a990fbdaf26e165d872123e4377347e"
+adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"
+
+[land]
+tick = 716
+date = "2026-12-11"
+commit = "547b12cd8a990fbdaf26e165d872123e4377347e"
+adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"
+
+[balloon]
+tick = 430
+date = "2026-12-11"
+commit = "547b12cd8a990fbdaf26e165d872123e4377347e"
+adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"
+
+[traintnl]
+tick = 892
+date = "2026-12-11"
+commit = "547b12cd8a990fbdaf26e165d872123e4377347e"
+adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"
+
+[bomb]
+tick = 2377
+date = "2026-12-11"
+commit = "547b12cd8a990fbdaf26e165d872123e4377347e"
+adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"
+
+[location]
+tick = 1563
+date = "2026-12-11"
+commit = "547b12cd8a990fbdaf26e165d872123e4377347e"
+adapter = "llvmpipe (LLVM 20.1.2, 256 bits)"
