@@ -43,4 +43,5 @@
 - **Method**: `rotors.rs` in stunt-render draws E; the spinner finder moved to `scene/spinner.rs` in stunt-core with unit tests on a synthetic shape; the options B, C, D and F and the `DBG_ROTORS*` switches left the code, kept as `switches/DBG_ROTORS.diff` (against `09f1f550`, the branch's merge base before main was merged in).
 - **Finding spinners stays a double decode, not tags in the VM IR**: it needs no seam change, no per-shape table and no change to the decoder, and it found every spinning shape in the three films, on every spinning frame of LOCATION `793..=1043`; its cost is two extra decodes per spinning actor per new pose, cached by pose, and one more each frame in `Rotors::blur`.
   Tagging rotor parts in the IR (option B of the plan) would save those decodes but change the shape seam; it stays open if a later film needs it.
+  Neil chose to keep the double decode (2026-12-11 07:01 UTC, the plan's decision 2).
 - **Result**: clips and stills of E at 0.5 in `/mnt/project-files/2254-rotor-blur/final/`; the Mode 13h and diagnostic looks draw as before (parity below).
