@@ -9,6 +9,7 @@ use stunt_core::scene::FilmScene;
 use stunt_player::camera::{CameraChoice, PlayerCamera, hero_position};
 use stunt_player::events::{FilmEvent, next_cut, previous_cut, scene_events, stepped};
 use stunt_player::inspect::Inspection;
+use stunt_player::sound::{CueCursor, SoundBank};
 use stunt_render::Renderer;
 use stunt_render::pick::PickedObject;
 use stunt_scene::clock::{FilmClock, TickRange};
@@ -57,6 +58,13 @@ pub struct Player {
     size: (u32, u32),
     /// The debug inspector: while on, each frame collects its pickable objects.
     inspector: Inspector,
+    /// The loaded film's own samples.
+    sounds: SoundBank,
+    cue_cursor: CueCursor,
+    /// The cues frames started since the page last took them, flat (see [`Self::take_cues`]).
+    cues: Vec<f32>,
+    /// The clock jumped or a film loaded since the page last asked: silence what plays.
+    sound_stop: bool,
 }
 
 /// The debug inspector's state.
@@ -111,6 +119,10 @@ impl Player {
             speed: 1.0,
             size,
             inspector: Inspector::Off,
+            sounds: SoundBank::default(),
+            cue_cursor: CueCursor::default(),
+            cues: Vec::new(),
+            sound_stop: false,
         })
     }
 
@@ -153,6 +165,20 @@ impl Player {
         let (Some(scene), Some(renderer)) = (self.scene.as_ref(), self.renderer.as_mut()) else {
             return;
         };
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "the clock's tick is a film tick, never negative"
+        )]
+        let whole_tick = self.clock.tick().floor() as u32;
+        for cue in self.cue_cursor.advance(scene.timeline(), whole_tick) {
+            self.cues.extend([
+                f32::from(cue.sample_id),
+                f32::from(cue.channel),
+                cue.volume,
+                f32::from(u8::from(cue.looped)),
+            ]);
+        }
         let frame = scene.frame(self.clock.tick());
         if frame.credits != self.credits {
             self.credits.clone_from(&frame.credits);
@@ -306,6 +332,57 @@ impl Player {
     /// Jumps to film-clock `tick`.
     pub fn seek(&mut self, tick: f32) {
         self.clock.seek(tick);
+        self.stop_sound();
+    }
+
+    /// The sound cues frames started since the last call, four numbers each: the sample's
+    /// chunk id (for [`Self::sound_samples`]), the mixer channel (0 or 1; a cue replaces what
+    /// plays on its channel), the gain (0 to 1) and 1 when it loops until replaced, else 0.
+    pub fn take_cues(&mut self) -> Vec<f32> {
+        std::mem::take(&mut self.cues)
+    }
+
+    /// True once after the clock jumps or a film loads: every sound playing should stop.
+    pub fn take_sound_stop(&mut self) -> bool {
+        std::mem::take(&mut self.sound_stop)
+    }
+
+    /// The chunk ids of the loaded film's playable samples, ascending.
+    #[must_use]
+    pub fn sound_ids(&self) -> Vec<u16> {
+        self.sounds.ids().collect()
+    }
+
+    /// The samples of chunk `id` in -1 to 1, at [`Self::sound_rate`]; empty for an unknown id.
+    #[must_use]
+    pub fn sound_samples(&self, id: u16) -> Vec<f32> {
+        self.sounds.get(id).map_or_else(Vec::new, |sample| {
+            sample
+                .samples
+                .iter()
+                .map(|&byte| (f32::from(byte) - 128.0) / 128.0)
+                .collect()
+        })
+    }
+
+    /// The rate every sample plays at, in samples a second.
+    #[must_use]
+    pub fn sound_rate() -> u32 {
+        stunt_core::sound::SAMPLE_RATE_HZ
+    }
+
+    /// `[playable, total]`: how many of the loaded film's sound cues have a sample in its
+    /// archive, and how many cues it has.
+    #[must_use]
+    pub fn sound_cue_counts(&self) -> Vec<u32> {
+        let (playable, total) = self
+            .scene
+            .as_ref()
+            .map_or((0, 0), |scene| self.sounds.playable(scene.timeline()));
+        [playable, total]
+            .into_iter()
+            .map(|count| u32::try_from(count).unwrap_or(u32::MAX))
+            .collect()
     }
 
     /// The loaded film's event ticks, sorted, parallel to [`Self::event_kinds`].
@@ -325,6 +402,7 @@ impl Player {
     pub fn step(&mut self, ticks: i32) {
         self.clock
             .seek(stepped(self.clock.tick(), ticks, self.total_ticks()));
+        self.stop_sound();
     }
 
     /// Jumps to the previous camera cut; false when there is none before the clock.
@@ -366,7 +444,16 @@ impl Player {
         };
         #[expect(clippy::cast_precision_loss, reason = "a film tick")]
         self.clock.seek(tick as f32);
+        self.stop_sound();
         true
+    }
+
+    /// Drops the cues not yet taken and asks the page to silence what plays; the next frame
+    /// starts cues from where the clock is then.
+    fn stop_sound(&mut self) {
+        self.cue_cursor.reset();
+        self.cues.clear();
+        self.sound_stop = true;
     }
 
     /// Plays `film` in `look` from its start. On failure the previous film keeps playing and
@@ -386,6 +473,8 @@ impl Player {
                 let total = scene.timeline().total_ticks() as usize;
                 self.clock = FilmClock::new(TickRange::new(None, total));
                 self.events = scene_events(&scene);
+                self.sounds = SoundBank::from_all(&film.1);
+                self.stop_sound();
                 self.scene = Some(scene);
                 self.renderer = Some(renderer);
                 self.film = Some(film);

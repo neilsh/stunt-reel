@@ -94,6 +94,9 @@ fn test_oracle_intro_trajectory_fixture() {
     assert!(!records[0].actors[0].view);
     assert_eq!(records[0].audio_cues.len(), 1);
     assert_eq!(records[0].audio_cues[0].sample_name, "SND_C001.VOC");
+    // Nor the cue's id, channel and loop flag, so they take their defaults.
+    let cue = &records[0].audio_cues[0];
+    assert_eq!((cue.sample_id, cue.channel, cue.looped), (0, 0, false));
 
     // Tick 1 assertions (camera and actor moved per Invariant [I4])
     assert_eq!(records[1].tick, 1);
