@@ -4,6 +4,8 @@
 # the two skin tones were added for the posed people (#2079, Neil 2026-12-09).
 # The dark olive was added for the road median strips (#2240, Neil 2026-12-10): without it
 # the game's olive median took the nearest grass green.
+# The leaf olive was added for the trees' dark leaves (#2326): without it the leaf ramp's dark
+# half (168-173) took the median's dark olive and drew brown; it holds 168-178 and 192-195 alone.
 # A film drawn without open models keeps the game's palette.
 anchors = [
   [96, 178, 80], [72, 150, 70], [58, 120, 62], [140, 196, 90], # grass and leaf greens
@@ -15,4 +17,5 @@ anchors = [
   [120, 90, 160], [230, 140, 70], # purple, orange
   [238, 200, 170], [205, 150, 115], # light and mid skin for posed people (#2124); dark skin is wood
   [108, 104, 60], # dark olive for road median strips (#2240)
+  [70, 100, 35], # leaf olive for the trees' dark leaves (#2326)
 ]
