@@ -33,7 +33,7 @@ On the strength of it, the project site serves the demo's own player and its CTR
 On the same grant, which covers "the films you've created", the site also serves the `.FLM` scripts of stock-only community films (those that bind only the game's stock shapes, so they play on our open models without an `.ALL`), each byte for byte as the archive holds it, gzipped for transfer as `films/v1/<id>.flm.gz` ([ADR 0070](docs/adr/0070-the-web-player-hosts-community-film-scripts.md)).
 Each film is also its author's work, and we have not asked the authors: a check of the archive's readmes on the owner's machine (2026-12-11) found none that forbids passing its film on, though most films have no readme, and any film is taken down on its author's or the curator's request ([Take down a hosted film](docs/howto/take-down-a-hosted-film.md)).
 Disney's films are never served: the films `data/films/sources.toml` sorts as Disney's are matched by hash whatever their names, and a test fails if one is hosted.
-The repository commits only the catalogue of hashes and the held list, never the scripts.
+The repository commits the films' hashes and facts about them (`data/films/`), never the scripts.
 
 ## Game-derived data
 

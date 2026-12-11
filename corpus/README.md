@@ -4,7 +4,7 @@ This directory serves as the root storage for *Stunt Island* reference archives,
 
 > [!WARNING]
 > You must supply your own lawfully obtained copy of every archive described here. We do not host, distribute, or endorse these archives; their contents may be copyrighted and their legal status varies by jurisdiction.
-> The one exception is the project site's copies of stock-only community film scripts (`.FLM` files), each unmodified, under the handbook's grant ([ADR 0070](../docs/adr/0070-the-web-player-hosts-community-film-scripts.md)).
+> The two exceptions are the project site's copies, each unmodified and under the handbook's grant, of the demo's player kit ([ADR 0067](../docs/adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)) and of stock-only community film scripts (`.FLM` files, [ADR 0070](../docs/adr/0070-the-web-player-hosts-community-film-scripts.md)).
 > The quality gate does not need this directory — `mise run check` passes on a clean clone.
 
 ---
