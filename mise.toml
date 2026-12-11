@@ -214,9 +214,19 @@ run = [
 ]
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.open-assets]
+description = "[site] Build the film player's open-assets zip (the files the open-model fit reads, licence- and hash-checked, with CREDITS.md) into site/public/open and its manifest open-assets.json beside it; mise run site runs it first"
+depends = ["ensure"]
+# `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
+run = [
+  "cargo run --locked --release -q -p stunt-open-assets > target/open-asset-files.txt",
+  "python python/scripts/open_assets.py --files target/open-asset-files.txt --out site/public/open --manifest site/public/open/open-assets.json",
+]
+env = { CARGO_HOME = "{{vars.cargo_home}}", PYTHONPATH = "{{config_root}}/python" }
+
 [tasks.site]
-description = "[site] Build the research site into site/dist: mise run site-prep, wasm-plane and wasm-player, then the site's own tests (mise run test-site) and Starlight, failing on a broken link or anchor; the Pages workflow deploys this build"
-depends = ["site-prep", "wasm-plane", "wasm-player"]
+description = "[site] Build the research site into site/dist: mise run site-prep, open-assets, wasm-plane and wasm-player, then the site's own tests (mise run test-site) and Starlight, failing on a broken link or anchor; the Pages workflow deploys this build"
+depends = ["site-prep", "open-assets", "wasm-plane", "wasm-player"]
 dir = "{{config_root}}/site"
 run = ["bun install --frozen-lockfile", "bun test src", "bun run build"]
 
@@ -226,8 +236,8 @@ dir = "{{config_root}}/site"
 run = "bun test src"
 
 [tasks.site-serve]
-description = "[site] Preview the research site at http://localhost:4321/stunt-reel/, after mise run site-prep, wasm-plane and wasm-player"
-depends = ["site-prep", "wasm-plane", "wasm-player"]
+description = "[site] Preview the research site at http://localhost:4321/stunt-reel/, after mise run site-prep, open-assets, wasm-plane and wasm-player"
+depends = ["site-prep", "open-assets", "wasm-plane", "wasm-player"]
 dir = "{{config_root}}/site"
 run = ["bun install --frozen-lockfile", "bun run dev"]
 

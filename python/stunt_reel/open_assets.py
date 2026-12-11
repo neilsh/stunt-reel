@@ -1,0 +1,246 @@
+"""The web player's open-assets zip: the files the open-model fit reads, checked and credited.
+
+The worker fetches one content-named zip and fits the open models from it (ADR 0068).
+:func:`build` takes the file list ``stunt-open-assets`` prints, refuses a pack file whose pack
+records no ``licence`` in ``PACK.toml`` or whose bytes are not pinned in the pack's
+``HASHES.tsv``, adds each used pack's ``PACK.toml`` and the licence files above its used files,
+and writes a ``CREDITS.md`` from the same data (web player plan, Assets).
+"""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import tomllib
+import zipfile
+from dataclasses import dataclass, field
+from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING, Any
+
+if TYPE_CHECKING:
+    from collections.abc import Iterable, Sequence
+
+#: Where the packs sit below the checkout.
+PACKS = PurePosixPath("assets/packs")
+
+#: Fixed member timestamp, so equal files give equal bytes.
+_ZIP_TIME = (1980, 1, 1, 0, 0, 0)
+
+#: The ``PACK.toml`` tables whose keys name a pack's first-level folders.
+_PART_TABLES = ("kits", "packs", "items")
+
+
+class OpenAssetsError(Exception):
+    """A pack file has no recorded licence or no pinned hash, or a listed file is missing."""
+
+
+@dataclass
+class Part:
+    """A kit, pack or item of a pack that the zip draws from."""
+
+    name: str
+    url: str = ""
+    author: str = ""
+    licence: str = ""
+    version: str = ""
+
+
+@dataclass
+class PackCredit:
+    """One pack's credit: its ``PACK.toml`` fields and the parts the zip uses."""
+
+    pack: str
+    licence: str
+    source: str
+    upstream: str
+    files: int = 0
+    parts: list[Part] = field(default_factory=list)
+    notes: list[str] = field(default_factory=list)
+
+
+@dataclass
+class OpenAssetsZip:
+    """The built zip and what it credits."""
+
+    data: bytes
+    credits: list[PackCredit]
+    members: list[str]
+
+    @property
+    def sha256(self) -> str:
+        """The zip's sha256, hex."""
+        return hashlib.sha256(self.data).hexdigest()
+
+    @property
+    def name(self) -> str:
+        """The zip's content-named file name."""
+        return f"open-assets-{self.sha256[:16]}.zip"
+
+
+def _pack_of(path: str) -> tuple[str, PurePosixPath] | None:
+    """``(pack, path inside the pack)`` for a file under :data:`PACKS`, else ``None``."""
+    parts = PurePosixPath(path).parts
+    if parts[: len(PACKS.parts)] != PACKS.parts or len(parts) < len(PACKS.parts) + 2:
+        return None
+    return parts[len(PACKS.parts)], PurePosixPath(*parts[len(PACKS.parts) + 1 :])
+
+
+def _is_licence(name: str) -> bool:
+    lower = name.lower()
+    return lower.startswith(("licence", "license", "ofl."))
+
+
+def _hashes(pack_dir: Path) -> dict[str, str]:
+    """The pack's ``HASHES.tsv``: path inside the pack to its sha256."""
+    try:
+        text = (pack_dir / "HASHES.tsv").read_text(encoding="utf-8")
+    except OSError as err:
+        raise OpenAssetsError(f"{pack_dir.name}: no HASHES.tsv ({err})") from err
+    pins = {}
+    for line in text.splitlines():
+        cols = line.split("\t")
+        if len(cols) >= 2 and not line.startswith("#"):
+            pins[cols[0]] = cols[1]
+    return pins
+
+
+def _pack_toml(pack_dir: Path) -> dict[str, Any]:
+    try:
+        return tomllib.loads((pack_dir / "PACK.toml").read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as err:
+        raise OpenAssetsError(f"{pack_dir.name}: unreadable PACK.toml ({err})") from err
+
+
+def _licence_files(pack_dir: Path, inner: PurePosixPath) -> list[PurePosixPath]:
+    """The licence files in the folders from *inner*'s up to the pack's own, inside the pack."""
+    found = []
+    for folder in [*inner.parents]:
+        here = pack_dir / folder
+        if here.is_dir():
+            found += [
+                folder / p.name
+                for p in sorted(here.iterdir())
+                if p.is_file() and _is_licence(p.name)
+            ]
+    return found
+
+
+def _part(name: str, row: dict[str, Any]) -> Part:
+    return Part(
+        name=name,
+        url=str(row.get("url", row.get("source", ""))),
+        author=str(row.get("author", "")),
+        licence=str(row.get("licence", "")),
+        version=str(row.get("version", "")),
+    )
+
+
+def _credit(pack: str, meta: dict[str, Any], used: Sequence[PurePosixPath]) -> PackCredit:
+    """*pack*'s credit for the files *used* inside it."""
+    credit = PackCredit(
+        pack=pack,
+        licence=str(meta.get("licence", "")),
+        source=str(meta.get("source", "")),
+        upstream=str(meta.get("upstream", "")),
+        files=len(used),
+    )
+    tops = {p.parts[0] for p in used if len(p.parts) > 1}
+    for table in _PART_TABLES:
+        for name, row in sorted(meta.get(table, {}).items()):
+            if name in tops and isinstance(row, dict):
+                credit.parts.append(_part(name, row))
+    # A table named after a folder (kenney's smoke-particles) credits that folder.
+    for name in sorted(tops):
+        row = meta.get(name)
+        if isinstance(row, dict) and name not in _PART_TABLES:
+            credit.parts.append(_part(name, row))
+    # sand3d credits adapted rows by shape id, the GLB's stem.
+    stems = {p.stem.lower() for p in used}
+    for key, row in sorted(meta.get("credits", {}).items()):
+        if key.lower().removeprefix("0x") in stems and isinstance(row, dict):
+            credit.notes.append(
+                f'{key}: adapted from "{row.get("title", "")}" by {row.get("author", "")} '
+                f"(<{row.get('url', '')}>), {row.get('licence', '')}; {row.get('changes', '')}"
+            )
+    if isinstance(font := meta.get("font"), dict):
+        credit.notes.append(f"Glyphs extruded from {font.get('file', 'the font')}; see OFL.txt")
+    return credit
+
+
+def credits_markdown(packs: Iterable[PackCredit]) -> str:
+    """The zip's ``CREDITS.md``: each pack, its licence and source, and the parts it uses."""
+    lines = [
+        "# Open-model credits",
+        "",
+        "Files of these packs, unmodified unless their PACK.toml says otherwise, are bundled with",
+        "the Stunt Reel film player. Each pack's PACK.toml and licence files are beside them.",
+        "The `data/open/` tables are the Stunt Reel project's own work (MIT OR Apache-2.0).",
+        "",
+    ]
+    for c in packs:
+        lines += [f"## {c.pack}", "", f"- Licence: {c.licence}", f"- Source: {c.source}"]
+        if c.upstream:
+            lines.append(f"- Upstream: <{c.upstream}>")
+        lines.append(f"- Files bundled: {c.files}")
+        for p in c.parts:
+            extra = ", ".join(
+                x
+                for x in (
+                    f"by {p.author}" if p.author else "",
+                    p.licence,
+                    f"version {p.version}" if p.version else "",
+                )
+                if x
+            )
+            lines.append(f"- {p.name}: <{p.url}>" + (f" ({extra})" if extra else ""))
+        lines += [f"- {n}" for n in c.notes]
+        lines.append("")
+    return "\n".join(lines)
+
+
+def _member(zf: zipfile.ZipFile, name: str, data: bytes) -> None:
+    info = zipfile.ZipInfo(name, date_time=_ZIP_TIME)
+    info.compress_type = zipfile.ZIP_DEFLATED
+    info.create_system = 3
+    info.external_attr = 0o644 << 16
+    zf.writestr(info, data, compresslevel=9)
+
+
+def build(root: Path, files: Sequence[str]) -> OpenAssetsZip:
+    """The zip of *files* (paths below the checkout *root*), with licences and credits.
+
+    Raises OpenAssetsError when a file is missing, a pack has no ``licence``, or a pack file's
+    bytes differ from its ``HASHES.tsv`` pin or have none.
+    """
+    by_pack: dict[str, list[PurePosixPath]] = {}
+    for path in files:
+        if not (root / path).is_file():
+            raise OpenAssetsError(f"{path}: listed but not a file")
+        if located := _pack_of(path):
+            by_pack.setdefault(located[0], []).append(located[1])
+    members = set(files)
+    pack_credits = []
+    for pack, used in sorted(by_pack.items()):
+        pack_dir = root / PACKS / pack
+        meta = _pack_toml(pack_dir)
+        if not meta.get("licence"):
+            raise OpenAssetsError(f"{pack}: PACK.toml records no licence")
+        pins = _hashes(pack_dir)
+        extra = {lic for inner in used for lic in _licence_files(pack_dir, inner)}
+        for inner in [*used, *extra]:
+            pin = pins.get(inner.as_posix())
+            if pin is None:
+                raise OpenAssetsError(f"{pack}/{inner}: no pin in HASHES.tsv")
+            if hashlib.sha256((pack_dir / inner).read_bytes()).hexdigest() != pin:
+                raise OpenAssetsError(f"{pack}/{inner}: bytes differ from HASHES.tsv")
+        members |= {str(PACKS / pack / p) for p in extra} | {str(PACKS / pack / "PACK.toml")}
+        pack_credits.append(_credit(pack, meta, used))
+    ordered = sorted(members)
+    out = io.BytesIO()
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+        for name in ordered:
+            _member(zf, name, (root / name).read_bytes())
+        _member(zf, "CREDITS.md", credits_markdown(pack_credits).encode())
+    return OpenAssetsZip(
+        data=out.getvalue(), credits=pack_credits, members=[*ordered, "CREDITS.md"]
+    )
