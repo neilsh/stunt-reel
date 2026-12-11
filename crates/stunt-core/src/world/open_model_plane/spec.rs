@@ -170,7 +170,7 @@ pub struct Dome {
 pub struct WingPattern {
     /// The two colours, alternating.
     pub colours: [Ramp; 2],
-    /// Columns along each half's span and rows along the chord; `0` counts as `1`.
+    /// Columns along each panel's span and rows along the chord; `0` counts as `1`.
     pub cells: [u8; 2],
 }
 
