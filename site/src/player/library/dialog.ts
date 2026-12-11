@@ -1,0 +1,228 @@
+// The film library dialog (#2415): a plain HTML <dialog> listing the catalogue's films by
+// collection, with search, sort, download size or "Cached", and buttons to download every
+// hosted film or clear the cached ones. Choosing a film hands it to the page's `play`.
+import { FilmCache, recentFilms, rememberFilm } from "./cache";
+import {
+  ALL, START, alsoIn, collectionNames, filmsInView, formatBytes, formatLength, unplayable,
+  type Catalogue, type Film, type SortKey, type View,
+} from "./catalogue";
+import { FilmUnavailable, downloadFilm } from "./download";
+
+export interface LibraryOptions {
+  catalogue: Catalogue;
+  cache: FilmCache;
+  /** The site's base URL, ending in `/`, that films/v1/ sits under. */
+  base: string;
+  /** Plays a chosen film: a kit film by name, a hosted one with its checked script. */
+  play: (film: Film, script: Uint8Array | null) => void;
+  /** Shows a line in the page's status, as an error when *error*. */
+  say: (text: string, error?: boolean) => void;
+}
+
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+
+export class Library {
+  private readonly dialog = $<HTMLDialogElement>("library");
+  private readonly rows = $<HTMLTableSectionElement>("library-rows");
+  private readonly search = $<HTMLInputElement>("library-search");
+  private readonly sortSelect = $<HTMLSelectElement>("library-sort");
+  private readonly collections = $<HTMLDivElement>("library-collections");
+  private readonly count = $<HTMLSpanElement>("library-count");
+  private readonly downloadAll = $<HTMLButtonElement>("library-download-all");
+  private readonly clear = $<HTMLButtonElement>("library-clear");
+  private readonly byId: Map<string, Film>;
+  private view: View = { collection: START, query: "", sort: "name" };
+  private cached = new Map<string, number>();
+  private busy = false;
+
+  constructor(private readonly options: LibraryOptions) {
+    this.byId = new Map(options.catalogue.films.map((f) => [f.id, f]));
+    this.collections.replaceChildren(
+      ...collectionNames(options.catalogue).map((name) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.textContent = name;
+        button.addEventListener("click", () => this.show({ ...this.view, collection: name }));
+        return button;
+      }),
+    );
+    this.search.addEventListener("input", () => {
+      // Searching looks through every film, not only the collection on show.
+      const collection = this.search.value.trim() && this.view.collection === START ? ALL : this.view.collection;
+      this.show({ ...this.view, collection, query: this.search.value });
+    });
+    this.sortSelect.addEventListener("change", () => this.show({ ...this.view, sort: this.sortSelect.value as SortKey }));
+    this.rows.addEventListener("click", (event) => {
+      const id = (event.target as HTMLElement).closest<HTMLTableRowElement>("tr[data-id]")?.dataset.id;
+      if (id) void this.choose(id);
+    });
+    this.rows.addEventListener("keydown", (event) => {
+      const id = (event.target as HTMLElement).closest<HTMLTableRowElement>("tr[data-id]")?.dataset.id;
+      if (id && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        void this.choose(id);
+      }
+    });
+    this.downloadAll.addEventListener("click", () => void this.fetchAll());
+    this.clear.addEventListener("click", () => void this.clearCache());
+    $("library-close").addEventListener("click", () => this.dialog.close());
+  }
+
+  /** Drops cached films the catalogue no longer lists, then reads what is cached. */
+  async start(): Promise<void> {
+    await this.options.cache.prune(new Set(this.byId.keys())).catch(() => 0);
+    await this.refreshCached();
+  }
+
+  open(): void {
+    this.show(this.view);
+    if (!this.dialog.open) this.dialog.showModal();
+    this.search.focus();
+  }
+
+  /** The film a `?film=` id names, or undefined. */
+  film(id: string): Film | undefined {
+    return this.byId.get(id);
+  }
+
+  /** Downloads (or reads from the cache), checks and plays film *id*. */
+  async choose(id: string): Promise<void> {
+    const film = this.byId.get(id);
+    if (!film || this.busy) return;
+    const blocked = unplayable(film);
+    if (blocked) {
+      this.options.say(`${film.name}: ${blocked}.`);
+      return;
+    }
+    this.dialog.close();
+    if (film.status === "kit") {
+      this.played(film);
+      this.options.play(film, null);
+      return;
+    }
+    this.busy = true;
+    try {
+      let script = await this.options.cache.get(id).catch(() => null);
+      if (!script) {
+        this.options.say(`Downloading ${film.name} (${formatBytes(film.gz)})…`);
+        script = await downloadFilm(this.options.base, id, film.sha256);
+        await this.keep(id, script);
+      }
+      this.played(film);
+      this.options.play(film, script);
+    } catch (error) {
+      if (error instanceof FilmUnavailable) this.options.say(`${film.name} is not available on this site.`, true);
+      else this.options.say(`Could not get ${film.name}: ${error instanceof Error ? error.message : error}`, true);
+    } finally {
+      this.busy = false;
+    }
+  }
+
+  private played(film: Film) {
+    rememberFilm(localStorage, film.id);
+    history.replaceState(null, "", withFilm(location.href, film.id));
+  }
+
+  /** Caches a checked script, asking once for storage the browser will not evict. */
+  private async keep(id: string, script: Uint8Array) {
+    try {
+      await this.options.cache.put(id, script);
+      this.cached.set(id, script.length);
+      if (this.cached.size === 1) await navigator.storage?.persist?.();
+    } catch {
+      // No Cache Storage (an insecure page) or a full disk: the film still plays this time.
+    }
+  }
+
+  private async fetchAll() {
+    if (this.busy) return;
+    this.busy = true;
+    this.downloadAll.disabled = true;
+    const wanted = this.options.catalogue.films.filter((f) => f.status === "hosted" && !this.cached.has(f.id));
+    let done = 0;
+    let failed = 0;
+    const next = async () => {
+      for (let film = wanted.shift(); film; film = wanted.shift()) {
+        try {
+          await this.keep(film.id, await downloadFilm(this.options.base, film.id, film.sha256));
+        } catch {
+          failed++;
+        }
+        this.downloadAll.textContent = `Downloading… ${++done}`;
+      }
+    };
+    // A few at a time: one HTTP/2 connection carries them, and a slow film does not stall the rest.
+    await Promise.all([next(), next(), next(), next()]);
+    this.busy = false;
+    this.downloadAll.disabled = false;
+    await this.refreshCached();
+    if (failed > 0) this.options.say(`${failed} films could not be downloaded.`, true);
+    this.show(this.view);
+  }
+
+  private async clearCache() {
+    await this.options.cache.clear().catch(() => {});
+    await this.refreshCached();
+    this.show(this.view);
+  }
+
+  private async refreshCached() {
+    this.cached = await this.options.cache.sizes().catch(() => new Map());
+    const bytes = [...this.cached.values()].reduce((a, b) => a + b, 0);
+    this.clear.textContent = this.cached.size > 0 ? `Clear cached films (${this.cached.size}, ${formatBytes(bytes)})` : "Clear cached films";
+    this.clear.disabled = this.cached.size === 0;
+    const hosted = this.options.catalogue.films.filter((f) => f.status === "hosted");
+    const missing = hosted.filter((f) => !this.cached.has(f.id));
+    this.downloadAll.textContent = missing.length > 0
+      ? `Download all (${missing.length}, ${formatBytes(missing.reduce((a, f) => a + f.gz, 0))})`
+      : "All downloaded";
+    this.downloadAll.disabled = missing.length === 0;
+  }
+
+  private show(view: View) {
+    this.view = view;
+    for (const button of this.collections.querySelectorAll("button")) {
+      button.setAttribute("aria-pressed", String(button.textContent === view.collection));
+    }
+    const films = filmsInView(this.options.catalogue, view, recentFilms(localStorage), new Set(this.cached.keys()));
+    this.count.textContent = `${films.length} ${films.length === 1 ? "film" : "films"}`;
+    this.rows.replaceChildren(...films.map((film) => this.row(film)));
+  }
+
+  private row(film: Film): HTMLTableRowElement {
+    const tr = document.createElement("tr");
+    tr.dataset.id = film.id;
+    const blocked = unplayable(film);
+    if (blocked) tr.className = "unplayable";
+    else tr.tabIndex = 0;
+    const cell = (text: string, className = "") => {
+      const td = document.createElement("td");
+      td.textContent = text;
+      if (className) td.className = className;
+      tr.append(td);
+      return td;
+    };
+    const name = cell(film.name, "name");
+    const also = alsoIn(film);
+    if (also) {
+      const small = document.createElement("small");
+      small.textContent = also;
+      name.append(document.createElement("br"), small);
+    }
+    cell(film.title);
+    cell(film.author);
+    cell(film.year);
+    cell(film.collections.join(", "));
+    cell(formatLength(film.ticks), "num");
+    cell(film.status === "kit" ? "Demo" : this.cached.has(film.id) ? "Cached" : formatBytes(film.gz), "num");
+    cell(blocked ?? (film.status === "kit" ? "Plays from the demo kit" : "Ready"));
+    return tr;
+  }
+}
+
+/** *href* with `?film=` set to *id*, keeping its other parameters. */
+export function withFilm(href: string, id: string): string {
+  const url = new URL(href);
+  url.searchParams.set("film", id);
+  return url.href;
+}

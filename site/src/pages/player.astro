@@ -4,6 +4,7 @@
 // The kit zip is the one manifests/public-assets.toml pins; the Pages deploy stages it under
 // kit/ (ADR 0067), so a local preview has no kit unless it is copied into site/public/kit/.
 import { readFileSync } from "node:fs";
+import { catalogueFile } from "../player/library/source";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 // Astro builds from site/; import.meta.url points into the build output, not here.
@@ -15,6 +16,8 @@ const field = (name: string) => {
 };
 const kitUrl = `${base}kit/${field("key")}`;
 const kitSha256 = field("sha256");
+// The film library's catalogue (#2415), named by its content; films/[file].json.ts writes it.
+const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
 ---
 <!doctype html>
 <html lang="en">
@@ -77,15 +80,40 @@ const kitSha256 = field("sha256");
       #stage.dragging { outline: 3px dashed #9cf; outline-offset: -6px; }
       #status { white-space: pre-wrap; margin-top: 6px; color: #bbb; }
       #status.error { color: #ffb0b0; font-weight: 600; }
+      /* The film library (#2415): a modal list of every film, by collection. */
+      #library { width: min(1100px, 94vw); max-height: 88vh; padding: 0; background: #1b1b22; color: #eee; border: 1px solid #556; border-radius: 6px; }
+      #library::backdrop { background: rgb(0 0 0 / 60%); }
+      #library form { display: flex; flex-direction: column; max-height: 88vh; }
+      #library header { display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid #333; }
+      #library h2 { font-size: 16px; margin: 0; }
+      #library .note { margin: 0; color: #fc6; }
+      #library-collections { display: flex; flex-wrap: wrap; gap: 4px; }
+      #library-collections button[aria-pressed="true"] { background: #36c; color: #fff; border-color: #36c; }
+      #library .find { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
+      #library-search { width: min(320px, 60vw); }
+      #library .rows { overflow: auto; flex: 1; min-height: 120px; }
+      #library table { width: 100%; border-collapse: collapse; }
+      #library th { position: sticky; top: 0; background: #24242d; text-align: left; font-weight: 600; }
+      #library th, #library td { padding: 4px 10px; border-bottom: 1px solid #2c2c34; vertical-align: top; }
+      #library td.num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+      #library td.name { font-family: ui-monospace, monospace; white-space: nowrap; }
+      #library td small { color: #999; font-family: system-ui, sans-serif; }
+      #library tbody tr[tabindex] { cursor: pointer; }
+      #library tbody tr[tabindex]:hover, #library tbody tr[tabindex]:focus { background: #2d3550; outline: none; }
+      #library tbody tr.unplayable { color: #777; }
+      #library .actions { display: flex; flex-wrap: wrap; gap: 8px; padding: 8px 12px; border-top: 1px solid #333; align-items: center; }
+      #library .actions .spacer { flex: 1; }
+      #library a { color: #9cf; }
       footer { color: #999; font-size: 12px; line-height: 1.5; }
       footer p { margin: 2px 0; }
     </style>
   </head>
-  <body data-kit-url={kitUrl} data-kit-sha256={kitSha256}>
+  <body data-kit-url={kitUrl} data-kit-sha256={kitSha256} data-catalogue-url={catalogueUrl}>
     <main id="player">
     <header>
       <h1>Stunt Reel film player</h1>
       <div id="controls">
+        <button id="films" type="button" hidden>Films…</button>
         <label>Film <select id="film" disabled>
           <option value="kit:CTRY">CTRY (demo)</option>
           <option value="kit:INTRO">INTRO (demo)</option>
@@ -133,6 +161,38 @@ const kitSha256 = field("sha256");
       <button id="inspect-copy" type="button">Copy id</button> <button id="inspect-close" type="button">Close</button>
     </aside></div></div>
     </main>
+    <dialog id="library" aria-labelledby="library-title">
+      <form method="dialog">
+        <header>
+          <h2 id="library-title">Films</h2>
+          <p class="note">Community films are drawn with stand-in models, not the original shapes.</p>
+          <div id="library-collections" role="group" aria-label="Collection"></div>
+          <div class="find">
+            <input id="library-search" type="search" placeholder="Search names, titles, creators, years" aria-label="Search films" />
+            <label>Sort <select id="library-sort">
+              <option value="name">Name</option>
+              <option value="length">Length</option>
+              <option value="size">Download size</option>
+            </select></label>
+            <span id="library-count"></span>
+          </div>
+        </header>
+        <div class="rows">
+          <table>
+            <thead><tr><th>File</th><th>Title</th><th>By</th><th>Year</th><th>Collection</th><th>Length</th><th>Size</th><th>Status</th></tr></thead>
+            <tbody id="library-rows"></tbody>
+          </table>
+        </div>
+        <div class="actions">
+          <button id="library-download-all" type="button">Download all</button>
+          <button id="library-clear" type="button">Clear cached films</button>
+          <span class="spacer"></span>
+          <small>Films from the community archive, by their creators (initials only); a film you play stays in your browser for next time.
+            To have a film taken down, <a href="https://github.com/neilsh/stunt-reel/issues">open an issue</a>.</small>
+          <button id="library-close" type="button">Close</button>
+        </div>
+      </form>
+    </dialog>
     <footer>
       <p>Film (with cuts) plays the film's own cameras as it cuts between them; Camera 1 to 8 stay on one of them throughout, and show the film's own camera while that one is not in the film.
         Orbit circles the stunt plane: drag to turn, wheel or pinch to move in and out.

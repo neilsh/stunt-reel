@@ -1,0 +1,96 @@
+import { describe, expect, test } from "bun:test";
+import {
+  ALL, CACHED, DEMO, RECENT, START, SCHEMA, alsoIn, buildCatalogue, collectionNames, filmsInView,
+  formatBytes, formatLength, heldIds, parseCsv, readCatalogue, unplayable,
+} from "./catalogue";
+
+const HEADER = "id,sha256,flm_bytes,gz_bytes,collection,source,hosting,names,alls,ticks,cuts,explosions,titles,shapes,custom,wrong_kind,title,author,year";
+const row = (id: string, source: string, hosting: string, names: string, title = "", ticks = 500, gz = 1000, collection = names.split("/")[0]) =>
+  `${id},${id}${"0".repeat(48)},${gz * 4},${gz},${collection},${source},${hosting},${names},,${ticks},0,0,0,0x3B2A,0,,${title},A.B.,1993`;
+
+const CSV = [
+  HEADER,
+  row("aaaaaaaaaaaaaaaa", "community", "hosted", "FLMOnly/ZED.FLM", '"Dogfight, the film"', 3000, 500),
+  row("bbbbbbbbbbbbbbbb", "community", "hosted", "NewPLAY/Vault/ALPHA.FLM;OldPLAY/Vault/ALPHA.FLM", "Alpha", 100, 9000, "NewPLAY;OldPLAY"),
+  row("cccccccccccccccc", "kit", "held:kit", "NewPLAY/Vault/CTRY.FLM"),
+  row("dddddddddddddddd", "disney", "held:disney", "NewPLAY/Vault/DINTRO.FLM"),
+  row("eeeeeeeeeeeeeeee", "community", "held:custom-shapes", "MultiFLM/TWars2/E.FLM"),
+  row("ffffffffffffffff", "community", "held:load-fails", "FLMOnly/BROKEN.FLM"),
+  row("1111111111111111", "community", "held:no-actors", "FLMOnly/POST.FLM"),
+  row("2222222222222222", "community", "hosted", "FLMOnly/TAKEN.FLM"),
+].join("\n") + "\n";
+const LOADS = "id,commit,status,seconds,peak_mib,detail\nffffffffffffffff,abc,fails,1,1,no such shape 0x9999\n";
+const HELD = '# [[film]]\n# id = "aaaaaaaaaaaaaaaa"\n[[film]]\nid = "2222222222222222"\nwhy = "asked"\n';
+const START_CSV = "id,name,title\naaaaaaaaaaaaaaaa,FLMOnly/ZED.FLM,x\n2222222222222222,FLMOnly/TAKEN.FLM,y\n";
+
+describe("parseCsv", () => {
+  test("reads quoted fields with commas, doubled quotes and CRLF", () => {
+    expect(parseCsv('a,b\r\n"x, y","say ""hi"""\r\n\r\n1,\n')).toEqual([
+      { a: "x, y", b: 'say "hi"' },
+      { a: "1", b: "" },
+    ]);
+  });
+});
+
+test("heldIds skips commented rows", () => {
+  expect([...heldIds(HELD)]).toEqual(["2222222222222222"]);
+});
+
+describe("buildCatalogue", () => {
+  const catalogue = buildCatalogue(CSV, HELD, LOADS, START_CSV);
+  const byId = new Map(catalogue.films.map((f) => [f.id, f]));
+
+  test("lists kit, hosted, custom-shape and failing films, never Disney's, empty or held ones", () => {
+    expect(catalogue.films.map((f) => f.name)).toEqual(["ALPHA.FLM", "BROKEN.FLM", "CTRY.FLM", "E.FLM", "ZED.FLM"]);
+    expect(byId.get("cccccccccccccccc")!.status).toBe("kit");
+    expect(byId.get("cccccccccccccccc")!.collections).toEqual([DEMO]);
+    expect(byId.get("eeeeeeeeeeeeeeee")!.status).toBe("archive");
+    expect(byId.get("ffffffffffffffff")).toMatchObject({ status: "fails", reason: "no such shape 0x9999" });
+  });
+
+  test("keeps titles, initials, other names and sizes", () => {
+    expect(byId.get("aaaaaaaaaaaaaaaa")).toMatchObject({ title: "Dogfight, the film", author: "A.B.", year: "1993", gz: 500, bytes: 2000 });
+    expect(byId.get("bbbbbbbbbbbbbbbb")).toMatchObject({ collections: ["NewPLAY", "OldPLAY"], also: ["OldPLAY/Vault/ALPHA.FLM"] });
+  });
+
+  test("Start here drops a held film and refuses one not hosted", () => {
+    expect(catalogue.start).toEqual(["aaaaaaaaaaaaaaaa"]);
+    expect(() => buildCatalogue(CSV, HELD, LOADS, "id\neeeeeeeeeeeeeeee\n")).toThrow("not a hosted film");
+  });
+
+  test("round-trips through JSON and refuses another schema", () => {
+    expect(readCatalogue(JSON.parse(JSON.stringify(catalogue)))).toEqual(catalogue);
+    expect(() => readCatalogue({ schema: SCHEMA + 1, films: [] })).toThrow("schema");
+  });
+
+  test("names the curated collections first, then the folders", () => {
+    expect(collectionNames(catalogue)).toEqual([START, RECENT, CACHED, ALL, DEMO, "FLMOnly", "MultiFLM", "NewPLAY", "OldPLAY"]);
+  });
+
+  test("filters by collection and every query word, and sorts", () => {
+    const names = (collection: string, query = "", sort: "name" | "length" | "size" = "name", recent: string[] = []) =>
+      filmsInView(catalogue, { collection, query, sort }, recent, new Set(["bbbbbbbbbbbbbbbb"])).map((f) => f.name);
+    expect(names("OldPLAY")).toEqual(["ALPHA.FLM"]);
+    expect(names(ALL, "dogfight 1993")).toEqual(["ZED.FLM"]);
+    expect(names(ALL, "dogfight 1994")).toEqual([]);
+    expect(names(ALL, "oldplay")).toEqual(["ALPHA.FLM"]);
+    expect(names(ALL, "", "length")[0]).toBe("ALPHA.FLM");
+    expect(names(ALL, "", "size").at(-1)).toBe("ALPHA.FLM");
+    expect(names(CACHED)).toEqual(["ALPHA.FLM"]);
+    expect(names(RECENT, "", "name", ["eeeeeeeeeeeeeeee", "gone", "aaaaaaaaaaaaaaaa"])).toEqual(["E.FLM", "ZED.FLM"]);
+    expect(names(START)).toEqual(["ZED.FLM"]);
+  });
+
+  test("labels", () => {
+    expect(alsoIn(byId.get("bbbbbbbbbbbbbbbb")!)).toBe("also in OldPLAY");
+    expect(unplayable(byId.get("eeeeeeeeeeeeeeee")!)).toBe("Needs its archive, coming later");
+    expect(unplayable(byId.get("aaaaaaaaaaaaaaaa")!)).toBeNull();
+  });
+});
+
+test("formats lengths and sizes", () => {
+  expect(formatLength(3000)).toBe("1:00");
+  expect(formatLength(1342)).toBe("0:27");
+  expect(formatBytes(31_000)).toBe("31 kB");
+  expect(formatBytes(16_400_000)).toBe("16.4 MB");
+});

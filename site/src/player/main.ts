@@ -1,6 +1,9 @@
 // The film player page: fetches and checks the kit zip, opens the WebGPU player on the canvas,
 // and wires the controls and drag-and-drop to it.
 import init, { Player } from "../wasm/player/stunt_player_wasm.js";
+import { FilmCache, type CachesLike } from "./library/cache";
+import { readCatalogue, type Film } from "./library/catalogue";
+import { Library } from "./library/dialog";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("view");
@@ -61,6 +64,8 @@ async function webgpuProblem(): Promise<string | null> {
 
 let player: Player;
 let dropped: { name: string; flm: Uint8Array; all: Uint8Array } | null = null;
+/** Scripts chosen in the film library, by catalogue id, for the Film menu's `lib:<id>` entries. */
+const scripts = new Map<string, Uint8Array>();
 let paused = false;
 let seeking = false; // the seek bar is held, so playback must not move it
 
@@ -162,6 +167,8 @@ function load() {
   try {
     if (film.startsWith("kit:")) {
       player.load_kit_film(film.slice(4), look);
+    } else if (film.startsWith("lib:")) {
+      loadScript(player, scripts.get(film.slice(4))!, look);
     } else if (dropped) {
       player.load_film(dropped.flm, dropped.all, look);
     }
@@ -434,6 +441,80 @@ function wireInspector() {
   $("inspect-close").addEventListener("click", closeInspector);
 }
 
+/**
+ * The wasm export that loads a film script with no `.ALL` on open models: step 2 of the film
+ * picker plan (#2136) adds it. Until then the library's community films download and cache, but
+ * cannot play, and the library stays hidden unless the address has `?films`.
+ */
+type ScriptPlayer = Player & { load_script?: (flm: Uint8Array, look: string) => void };
+const playsScripts = (p: Player) => typeof (p as ScriptPlayer).load_script === "function";
+
+function loadScript(p: Player, flm: Uint8Array, look: string) {
+  const load = (p as ScriptPlayer).load_script;
+  if (!load) throw new Error("this player cannot draw films on open models yet");
+  load.call(p, flm, look);
+}
+
+/** Plays a film the library chose: a kit film from the Film menu, a script under its own entry. */
+function playFromLibrary(film: Film, script: Uint8Array | null) {
+  if (!script) {
+    filmSelect.value = `kit:${film.name.replace(/\.FLM$/i, "").toUpperCase()}`;
+    load();
+    return;
+  }
+  if (!playsScripts(player)) {
+    say(`${film.name} is downloaded, checked and cached; it plays here once the player draws films on open models (#2136).`);
+    return;
+  }
+  scripts.set(film.id, script);
+  const value = `lib:${film.id}`;
+  let option = filmSelect.querySelector<HTMLOptionElement>(`option[value="${value}"]`);
+  if (!option) {
+    option = new Option(film.title ? `${film.name}: ${film.title}` : film.name, value);
+    filmSelect.add(option);
+  }
+  filmSelect.value = value;
+  load();
+}
+
+/**
+ * Opens the film library when the page may show it: the player draws scripts, or the address
+ * asks with `?films` or names a film with `?film=<id>`, which then plays. A catalogue that does
+ * not load leaves the page as it was, with the kit films.
+ */
+async function startLibrary() {
+  const params = new URLSearchParams(location.search);
+  const wanted = params.get("film");
+  if (!playsScripts(player) && !params.has("films") && !wanted) return;
+  let library: Library;
+  try {
+    const response = await fetch(document.body.dataset.catalogueUrl!);
+    if (!response.ok) throw new Error(`${response.status}`);
+    const catalogue = readCatalogue(await response.json());
+    const base = new URL(import.meta.env.BASE_URL.replace(/\/?$/, "/"), location.href).href;
+    const caches = (globalThis as { caches?: CachesLike }).caches;
+    const cache = new FilmCache(caches ?? noCaches, base);
+    library = new Library({ catalogue, cache, base, play: playFromLibrary, say });
+    await library.start();
+  } catch (error) {
+    say(`Could not load the film library: ${error instanceof Error ? error.message : error}`, true);
+    return;
+  }
+  const button = $<HTMLButtonElement>("films");
+  button.hidden = false;
+  button.addEventListener("click", () => library.open());
+  if (wanted) {
+    if (library.film(wanted)) await library.choose(wanted);
+    else say(`No film ${wanted} in the library.`, true);
+  }
+}
+
+/** Cache Storage where the page has none (an insecure origin): every film is fetched afresh. */
+const noCaches: CachesLike = {
+  open: () => Promise.reject(new Error("no Cache Storage")),
+  delete: () => Promise.resolve(false),
+};
+
 async function drop(files: FileList) {
   const byExt = (ext: string) => [...files].find((f) => f.name.toUpperCase().endsWith(ext));
   const flm = byExt(".FLM");
@@ -556,6 +637,7 @@ async function main() {
     if (event.dataTransfer) drop(event.dataTransfer.files);
   });
   requestAnimationFrame(tick);
+  await startLibrary();
 }
 
 /** Fullscreen: the whole #player element (controls and stage) goes fullscreen; where the
