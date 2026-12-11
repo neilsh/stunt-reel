@@ -121,8 +121,8 @@ A row that fails twice on the same thing goes to an Opus session.
 
 ## 10. Grade and evidence
 
-An Opus agent grades every row `ok`, `wrong-look`, `wrong-kind` or `unsure` from sheets of a few rows each, so each cell stays legible, naming the game shape before ours; fix parameters, or the template, until each row is `ok` or listed in the pull request with why it stays.
-A model need not copy the game's shape: keep its kind, outline and colour family, and spend spare budget on detail the game leaves out (windows, a roof kit); tell the grader that more detail than the game is wanted, not a miss. _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md)._
+An Opus agent grades every row `ok`, `wrong-look`, `wrong-kind` or `unsure` from sheets of a few rows each, so each cell stays legible, naming the game shape before ours; fix parameters, or the template, until each row is `ok` or listed in the pull request with why it stays. _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md)._
+A model need not copy the game's shape in detail: keep its kind, overall outline and colour family, and spend spare budget on detail the game leaves out (windows, a roof kit); tell the grader that more detail than the game is wanted, not a miss (Neil's choice for the tower family, [PR 2440](https://github.com/neilsh/stunt-reel/pull/2440)).
 The pull request posts, as PNGs in its project thread and never committed: the family sheet (ours beside the game), today's sheet, `open-compare`'s film frames (naming ids no film shows), and `mise run open-model-stills`; its body carries `mise run open-model-score -- --vault-only` totals before (the base's `data/open/packs/sand3d.toml` swapped in) and after, the island's placed-triangle total and the pack's deflated size, the grade table, `bake-sand3d -- --verify --only <2 ids>` saying `same`, and `Waived: R9 propeller/gear/rotor (D3)` until those parts exist.
 
 ## 11. Gotchas

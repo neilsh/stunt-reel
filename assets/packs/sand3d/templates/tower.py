@@ -10,6 +10,8 @@ not copy the game's: a little more detail than it draws is the aim.
 The model is exactly W x L x H mm, its floor its lowest piece.
 """
 
+import math
+
 import sand3d as s3d
 from parts.box import Box
 from parts.lot import KINDS, check, cost, fraction, piece
@@ -59,8 +61,8 @@ def tower(
             (an upright many-sided block: a round tower, a drum), cone (a spire), mound (a
             low hipped heap), and three that take a ninth item, an outline of [u, v] points in
             fractions of the piece's box that reaches 0 and 1 on both: plan (a top view, u -X
-            to +X and v -Y to +Y, stood up from z0 to z1: a hexagonal or wedge-shaped tower,
-            an L-shaped wing), side_x (a side view, u -Y to +Y and v up, pushed through x: a
+            to +X and v -Y to +Y, stood up from z0 to z1: an L-shaped wing, a shaped podium;
+            a shaped tower is tower_plan), side_x (a side view, u -Y to +Y and v up, pushed through x: a
             stepped or pointed shaft) and side_y (a front view, u -X to +X and v up, pushed
             along y: an arch).
     """
@@ -77,7 +79,10 @@ def tower(
             assert len(extra) <= 1, (kind, extra)
             check("block", spans, KINDS, [])
             top = z1 == 1
-            parts += windowed(fraction(box, *spans), colour, share, top, mix(seed, k), *extra)
+            hidden = (buried(pieces, k) - z0) * H
+            parts += windowed(
+                fraction(box, *spans), colour, share, top, hidden, mix(seed, k), *extra
+            )
         elif kind == "tower_plan":
             assert len(extra) in {1, 2}, (kind, extra)
             check("plan", spans, KINDS, extra[:1])
@@ -86,6 +91,22 @@ def tower(
             check(kind, spans, TOWER_KINDS, extra)
             parts.append(piece(kind, fraction(box, *spans), colour, n, *extra))
     return s3d.assembly("tower", *parts)
+
+
+def buried(pieces: tuple[tuple[object, ...], ...], k: int) -> float:
+    """How high, as a fraction of H, the pieces standing at piece `k`'s foot and spanning its
+    whole footprint reach: a podium round a tower's base hides that much of it (a wing
+    crossing only part of it hides nothing)."""
+    _, x0, x1, y0, y1, z0, *_ = pieces[k]
+    tops = [
+        float(p[6])
+        for j, p in enumerate(pieces)
+        if j != k
+        and float(p[5]) <= float(z0) < float(p[6])
+        and float(p[1]) <= float(x0) and float(x1) <= float(p[2])
+        and float(p[3]) <= float(y0) and float(y1) <= float(p[4])
+    ]  # fmt: skip
+    return max(tops, default=float(z0))
 
 
 def shaft_cost(kind: str, n: int, extra: list[object]) -> int:
@@ -99,12 +120,13 @@ def shaft_cost(kind: str, n: int, extra: list[object]) -> int:
 
 
 def windowed(
-    box: Box, colour: str, spare: int, top: bool, seed: int, glass: str = GLASS
+    box: Box, colour: str, spare: int, top: bool, hidden: float, seed: int, glass: str = GLASS
 ) -> list[object]:
     """A tower shaft filling `box`: a core inset behind its windows and a rim flush with the
     box's sides, then, as `spare` triangles allow, in this order: one window strip a face, a
     roof kit (only when `top`, the shaft reaching the box's top; `seed` places it), a glazed
-    lobby, and more strips or a window band per storey."""
+    lobby, and more strips or window bands. Its bottom `hidden` mm, inside a podium, get no
+    windows."""
     roof = min(box.h * ROOF, ROOF_MM) if top and spare >= BAND_TRIS + KIT_TRIS else 0.0
     shaft = Box(box.w, box.l, box.h - roof, box.x, box.y, box.z)
     rim = min(shaft.h * 0.5, STOREY * RIM)
@@ -123,17 +145,18 @@ def windowed(
     if roof:
         kit = roof_kit(box, roof, spare - KIT_TRIS, seed)
         parts += kit
-        spare -= KIT_TRIS + (len(kit) > 2) * 4 * KIT_FACETS
-    base = box.z
-    if storeys >= 3 and spare >= BAND_TRIS:
+        spare -= KIT_TRIS + (len(kit) > 2) * TANK_TRIS
+    base = box.z + max(0.0, hidden)
+    if hidden < STOREY * LOBBY / 2 and storeys >= 3 and spare >= BAND_TRIS:
         parts += panes(faces(box, t, base, STOREY * LOBBY, 0.0, 1.0), glass)
         spare -= BAND_TRIS
         base += STOREY
     height = box.z + shaft.h - rim - base
     floors = int(height // STOREY)
-    if floors and spare + BAND_TRIS >= floors * BAND_TRIS:
-        step = height / floors
-        spans = [(base + step * (k + SILL), step * BAND, 0.0, 1.0) for k in range(floors)]
+    bands = min(floors, 1 + spare // BAND_TRIS)
+    if floors and 2 * bands >= floors:  # a band a storey, or every other storey or so
+        step = height / bands
+        spans = [(base + step * (k + SILL), STOREY * BAND, 0.0, 1.0) for k in range(bands)]
     else:  # full-height strips between piers: 2 * strips + 1 equal cells across each face
         strips = min(3, 1 + spare // BAND_TRIS)
         cell = 1 / (2 * strips + 1)
@@ -146,8 +169,9 @@ def windowed(
     return parts
 
 
-#: Facets of a roof's water tank.
+#: Facets of a roof's water tank, and the triangles it holds.
 KIT_FACETS = 8
+TANK_TRIS = 4 * KIT_FACETS - 4
 
 
 def roof_kit(box: Box, roof: float, spare: int, seed: int) -> list[object]:
@@ -169,7 +193,7 @@ def roof_kit(box: Box, roof: float, spare: int, seed: int) -> list[object]:
         block(plant, colour="concrete", kind="concrete", name="plant"),
         block(mast, colour="grey", name="mast"),
     ]
-    if spare >= 4 * KIT_FACETS:
+    if spare >= TANK_TRIS:
         d = min(box.w, box.l) * 0.22
         tank = Box(d, d, roof * 0.8, box.x + sx * box.w * 0.22, box.y - sy * box.l * 0.22, z)
         parts.append(cylinder_in(tank, n=KIT_FACETS, colour="roof_wood", kind="pine", name="tank"))
@@ -178,40 +202,60 @@ def roof_kit(box: Box, roof: float, spare: int, seed: int) -> list[object]:
 
 def banded(box: Box, colour: str, spare: int, outline: object, glass: str = GLASS) -> list[object]:
     """A shaped tower filling `box`: its top-view `outline` (as `plan` takes it) stood up as a
-    core drawn in by the window depth, a rim at the top, and as many window bands, each the
-    whole outline, as `spare` triangles pay for, spread over its storeys."""
-    points = [(float(u), float(v)) for u, v in outline]  # type: ignore[attr-defined]
+    core with each edge moved in by the window depth, a rim at the top, and as many window
+    bands, each the whole outline, as `spare` triangles pay for, spread over its storeys."""
+    points = [
+        ((float(u) - 0.5) * box.w, (float(v) - 0.5) * box.l)
+        for u, v in outline  # type: ignore[attr-defined]
+    ]
     rim = min(box.h * 0.5, STOREY * RIM)
     storeys = int((box.h - rim) // STOREY)
     bands = min(storeys, spare // (4 * len(points)))
     if bands <= 0:
-        return [slab(box, points, 1.0, box.z, box.h, colour, "concrete")]
-    shrink = 1 - 2 * DEPTH
+        return [slab(box, points, box.z, box.h, colour, "concrete")]
+    core = inset(points, min(box.w, box.l) * DEPTH)
     parts = [
-        slab(box, points, shrink, box.z, box.h - rim, colour, "concrete"),
-        slab(box, points, 1.0, box.z + box.h - rim, rim, colour, "concrete"),
+        slab(box, core, box.z, box.h - rim, colour, "concrete"),
+        slab(box, points, box.z + box.h - rim, rim, colour, "concrete"),
     ]
     step = (box.h - rim) / bands
     parts += [
-        slab(box, points, 1.0, box.z + step * (k + SILL), step * BAND, glass, "glass")
+        slab(box, points, box.z + step * (k + SILL), STOREY * BAND, glass, "glass")
         for k in range(bands)
     ]
     return parts
 
 
+def inset(points: list[tuple[float, float]], d: float) -> list[tuple[float, float]]:
+    """The polygon `points` with each edge moved `d` mm inward, each corner where its two
+    moved edges meet (a corner between parallel edges moves straight in)."""
+    area = sum(
+        x0 * y1 - x1 * y0
+        for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1], strict=True)
+    )
+    turn = 1 if area > 0 else -1  # inward is to the left of a counter-clockwise edge
+    lines = []
+    for (x0, y0), (x1, y1) in zip(points, points[1:] + points[:1], strict=True):
+        dx, dy = x1 - x0, y1 - y0
+        size = math.hypot(dx, dy)
+        nx, ny = -dy / size * turn * d, dx / size * turn * d
+        lines.append(((x0 + nx, y0 + ny), (dx, dy)))
+    out = []
+    for (p, u), (q, v) in zip(lines[-1:] + lines[:-1], lines, strict=True):
+        cross = u[0] * v[1] - u[1] * v[0]
+        if abs(cross) < 1e-9 * math.hypot(*u) * math.hypot(*v):
+            out.append((q[0], q[1]))
+            continue
+        t = ((q[0] - p[0]) * v[1] - (q[1] - p[1]) * v[0]) / cross
+        out.append((p[0] + u[0] * t, p[1] + u[1] * t))
+    return out
+
+
 def slab(
-    box: Box,
-    points: list[tuple[float, float]],
-    scale: float,
-    z: float,
-    h: float,
-    colour: str,
-    kind: str,
+    box: Box, points: list[tuple[float, float]], z: float, h: float, colour: str, kind: str
 ) -> object:
-    """The top-view `points` (fractions of `box`), drawn in about the box's middle by `scale`,
-    stood up `h` mm from `z`."""
-    xy = [((u - 0.5) * box.w * scale, (v - 0.5) * box.l * scale) for u, v in points]
-    ob = s3d.extrude("shaft", s3d.poly(xy), h=h)
+    """The top-view `points` (mm from `box`'s middle) stood up `h` mm from `z`."""
+    ob = s3d.extrude("shaft", s3d.poly(points), h=h)
     return paint(s3d.at(ob, x=box.x, y=box.y, z=z), colour, kind)
 
 
