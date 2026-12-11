@@ -105,9 +105,9 @@ jobs:
       - run: echo "$HOME/.local/wasm-bindgen/bin" >> "$GITHUB_PATH"
       - run: mise run site
         env:
-          # Read by site-prep for the status page's weekly pace; without it the page says
-          # pace is unavailable and the build still passes.
-          SITE_PACE_TOKEN: ${{ github.token }}
+          # Read by site-prep for the status page's weekly pace, on deploy builds only: the
+          # ~56 API calls take about 75 s, so PR builds skip them and say pace is unavailable.
+          SITE_PACE_TOKEN: ${{ github.event_name != 'pull_request' && github.token || '' }}
       # The handbook's free PLAYONE kit (ADR 0067): copied from the private bucket into the
       # site at its pinned key, so the site serves it under manifests/public-assets.toml's
       # base_url. Runs straight on the pinned interpreter, as site-prep does; skipped with a
