@@ -29,7 +29,7 @@ Golden oracle trajectory snapshot conforming to `Seam 2: TrajectoryRecord` (`cra
 - Contains a sequence of discrete simulation ticks (ticks 0 and 1). The ticks are 50 Hz cumulative ticks (slice $i$ at the sum of `tick_duration` over slices `0..=i`), not slice ordinals, of the film produced by `build_synthetic_intro_flm(2)` in `crates/stunt-core/tests/it/common/mod.rs` (test-only, not part of the library). Its slices are authored with `tick_duration` 0 and then 1, so slice $t$ lands on tick $t$. `compute_position_rmse` samples `FilmTimeline` at each oracle tick.
 - Evaluates `CameraTransform` (`eye`, `target`, `fov_degrees`, `roll_radians`).
 - Evaluates `ActorTransform` (`actor_id`, `model_name`, `rotation_quat`, `position_meters`, `state_mask`).
-- Evaluates `AudioCue` events (`tick`, `sample_name`, `volume`, `pan`).
+- Evaluates `AudioCue` events (`tick`, `sample_name`, `volume`, `pan`); it predates `sample_id`, `channel` and `looped`, which load as their defaults (0, 0, false).
 - Used to test serialization/deserialization and golden trajectory regression comparisons.
 
 ### 4. `synthetic_minimal.sod` (76 bytes)
@@ -65,7 +65,7 @@ A minimal TAP display list referencing `synthetic_anchors.bin` by byte offset:
 
 ### 8. `synthetic_timeline.flm` (148 bytes)
 A three-slice film exercising authored `tick_duration` and timeline sampling:
-- **Slice 0** at tick 0 (`tick_duration = 0`): `max_obj = 2`, camera slot 0 (`view_obj 0`), actor slot 1 (`shape_id 1`), a `sound` cue `9C 7F 01 C0` (volume `0x7F`, sample `0xC001`, `SND_C001.VOC`), camera at `(0, 10, 50)` and actor at `(0, 10, 0)`.
+- **Slice 0** at tick 0 (`tick_duration = 0`): `max_obj = 2`, camera slot 0 (`view_obj 0`), actor slot 1 (`shape_id 1`), a `sound` cue `9C 7F 01 C0` (`arg1` `0x7F`: channel 1, no loop, the loudest volume; sample `0xC001`, `SND_C001.VOC`), camera at `(0, 10, 50)` and actor at `(0, 10, 0)`.
 - **Slice 1** at tick 2 (`tick_duration = 2`): camera to `(0, 10, 48)`, actor to `(0, 10, 2)`.
 - **Slice 2** at tick 12 (`tick_duration = 10`): `view_obj 1` (camera cut), a `sound` cue `9C 7F 02 C0` (`SND_C002.VOC`), camera slot to `(0, 10, 40)`, actor remains at `(0, 10, 2)`.
 - **Axes**: the coordinates above are the evaluated `[I1]` positions. The bytes are authored in DOS axes, so each `INTERP` opcode stores the negated `x` and `y` (`y = -10.0` is `0xFFF60000`, `x = 0` is unchanged) and the unchanged `z`. All rotations are zero; a zero DOS rotation evaluates to `q_z180 = [0, 0, 1, 0]`, which the timeline tests do not inspect and which fixes the `+Z` camera look axis.- Used by `crates/stunt-core/tests/it/flm_timeline_test.rs` to verify cumulative timestamps, interpolation, cut suppression, and audio-cue intervals, and by the `stuntreel --game` tests in `crates/stunt-cli/src/scene/tests.rs` as a film whose actor draws shape `0x0001`.

@@ -14,6 +14,7 @@ const frameBox = $<HTMLDivElement>("frame");
 const cameraNote = $<HTMLDivElement>("camera-note");
 const speedSelect = $<HTMLSelectElement>("speed");
 const playButton = $<HTMLButtonElement>("play");
+const soundButton = $<HTMLButtonElement>("sound");
 const seek = $<HTMLInputElement>("seek");
 const time = $<HTMLSpanElement>("time");
 const marks = $<HTMLDivElement>("marks");
@@ -63,6 +64,85 @@ let dropped: { name: string; flm: Uint8Array; all: Uint8Array } | null = null;
 let paused = false;
 let seeking = false; // the seek bar is held, so playback must not move it
 
+// Sound: the film's own effects, decoded from its .ALL archive into one buffer per sample,
+// played at their cue times through one voice per mixer channel.
+let audio: AudioContext | null = null;
+let soundOn = false;
+let master: GainNode | null;
+let audioOut: MediaStreamAudioDestinationNode | null;
+const buffers = new Map<number, AudioBuffer>();
+const voices: (AudioBufferSourceNode | null)[] = [null, null];
+
+/** Fills `buffers` with a buffer per sample the loaded film can play, ready to start at a cue. */
+function buildBuffers() {
+  buffers.clear();
+  if (!audio) return;
+  for (const id of player.sound_ids()) {
+    const pcm = player.sound_samples(id);
+    if (pcm.length === 0) continue;
+    const buffer = audio.createBuffer(1, pcm.length, Player.sound_rate());
+    buffer.copyToChannel(pcm, 0);
+    buffers.set(id, buffer);
+  }
+}
+
+/** Stops every voice and forgets it: a seek, a step, a cut jump or a film load asks for it. */
+function stopVoices() {
+  for (let channel = 0; channel < voices.length; channel++) {
+    try {
+      voices[channel]?.stop();
+    } catch {
+      // A source that already ended or stopped throws: there is nothing left to stop.
+    }
+    voices[channel] = null;
+  }
+}
+
+/** Plays a cue's sample on its mixer channel at the film's speed, replacing that channel's voice. */
+function playCue(id: number, channel: number, gain: number, looped: boolean) {
+  const buffer = buffers.get(id);
+  if (!audio || !master || !buffer) return;
+  try {
+    voices[channel]?.stop();
+  } catch {
+    // Already ended or stopped.
+  }
+  voices[channel] = null;
+  const source = audio.createBufferSource();
+  source.buffer = buffer;
+  source.loop = looped;
+  source.playbackRate.value = Number(speedSelect.value);
+  const g = audio.createGain();
+  g.gain.value = gain;
+  source.connect(g).connect(master);
+  source.onended = () => {
+    if (voices[channel] === source) voices[channel] = null;
+  };
+  source.start();
+  voices[channel] = source;
+}
+
+/** Turns the film's sound on or off; the first press makes the audio context inside the click. */
+function toggleSound() {
+  soundOn = !soundOn;
+  if (soundOn) {
+    if (!audio) {
+      audio = new AudioContext();
+      master = audio.createGain();
+      master.connect(audio.destination);
+      audioOut = audio.createMediaStreamDestination();
+      master.connect(audioOut);
+    }
+    buildBuffers();
+    if (!paused) audio.resume().catch(() => {});
+  } else {
+    stopVoices();
+    audio?.suspend().catch(() => {});
+  }
+  soundButton.textContent = soundOn ? "Sound on" : "Sound off";
+  soundButton.setAttribute("aria-pressed", String(soundOn));
+}
+
 /** Fits the canvas's drawing size to its displayed size, in device pixels. */
 function fitCanvas() {
   const scale = window.devicePixelRatio || 1;
@@ -95,7 +175,14 @@ function load() {
   listFilmCameras();
   player.set_paused(paused);
   player.set_speed(Number(speedSelect.value));
-  say(`${filmSelect.selectedOptions[0].text}: ${(player.total_ticks() / Player.ticks_per_second()).toFixed(1)} s, loaded in ${Math.round(performance.now() - started)} ms.`);
+  if (audio) buildBuffers();
+  const [playable, total] = player.sound_cue_counts();
+  const soundNote = total === 0
+    ? " It has no sound cues."
+    : playable === 0
+      ? ` None of its ${total} sound cues has a sample in its archive, so it plays silent.`
+      : ` ${playable} of its ${total} sound cues have a sample${soundOn ? "" : "; click Sound off to turn sound on"}.`;
+  say(`${filmSelect.selectedOptions[0].text}: ${(player.total_ticks() / Player.ticks_per_second()).toFixed(1)} s, loaded in ${Math.round(performance.now() - started)} ms.${soundNote}`);
 }
 
 /** The seek bar's event marks, one per event the player lists, by kind code (#2245). */
@@ -133,6 +220,7 @@ function setPaused(on: boolean) {
   paused = on;
   player.set_paused(paused);
   playButton.textContent = paused ? "Play" : "Pause";
+  if (audio && soundOn) (on ? audio.suspend() : audio.resume()).catch(() => {});
 }
 
 /** ←/→ pause and step one tick; , and . jump to the previous and next camera cut. */
@@ -371,6 +459,7 @@ let recorder: MediaRecorder | null = null;
 function startRecording() {
   const type = ["video/webm;codecs=vp9", "video/webm"].find((t) => MediaRecorder.isTypeSupported(t)) ?? "video/webm";
   const stream = canvas.captureStream(30);
+  if (soundOn && audioOut) for (const track of audioOut.stream.getAudioTracks()) stream.addTrack(track);
   const next = new MediaRecorder(stream, { mimeType: type });
   const chunks: Blob[] = []; // this clip's own buffer, so a quick restart cannot mix two clips
   next.ondataavailable = (event) => {
@@ -388,7 +477,7 @@ function startRecording() {
   next.start(1000);
   recorder = next;
   recordButton.textContent = "Stop recording";
-  say("Recording the picture. Click Stop recording to save the clip as a WebM file; sound is not recorded yet.");
+  say(`Recording the picture${soundOn && audioOut ? " and its sound" : ""}. Click Stop recording to save the clip as a WebM file.`);
 }
 
 function stopRecording() {
@@ -403,6 +492,10 @@ function tick(now: number) {
   fitCanvas();
   player.frame(Math.min(0.25, (now - last) / 1000));
   last = now;
+  const stop = player.take_sound_stop();
+  const cues = player.take_cues();
+  if (stop) stopVoices();
+  if (soundOn && !paused) for (let i = 0; i + 3 < cues.length; i += 4) playCue(cues[i], cues[i + 1], cues[i + 2], cues[i + 3] === 1);
   const text = player.take_credits_image();
   if (text) credits.putImageData(new ImageData(new Uint8ClampedArray(text), 320, 200), 0, 0);
   showTime();
@@ -430,7 +523,7 @@ async function main() {
   player.resize(canvas.width, canvas.height);
   load();
 
-  for (const control of [filmSelect, lookSelect, cameraSelect, speedSelect, playButton, seek]) control.disabled = false;
+  for (const control of [filmSelect, lookSelect, cameraSelect, speedSelect, playButton, soundButton, seek]) control.disabled = false;
   if (typeof MediaRecorder !== "undefined" && typeof canvas.captureStream === "function") {
     recordButton.disabled = false;
     recordButton.addEventListener("click", () => (recorder ? stopRecording() : startRecording()));
@@ -442,7 +535,11 @@ async function main() {
   if (debug) wireInspector();
   filmSelect.addEventListener("change", load);
   lookSelect.addEventListener("change", changeLook);
-  speedSelect.addEventListener("change", () => player.set_speed(Number(speedSelect.value)));
+  speedSelect.addEventListener("change", () => {
+    player.set_speed(Number(speedSelect.value));
+    for (const voice of voices) if (voice) voice.playbackRate.value = Number(speedSelect.value);
+  });
+  soundButton.addEventListener("click", toggleSound);
   playButton.addEventListener("click", () => setPaused(!paused));
   wireSeekKeys();
   for (const held of ["pointerdown", "keydown"]) seek.addEventListener(held, () => (seeking = true));

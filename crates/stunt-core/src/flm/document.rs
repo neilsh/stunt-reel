@@ -98,9 +98,9 @@ pub enum Op {
     },
     /// `0x9B`.
     MaxObj(u8),
-    /// `0x9C`: `arg1` volume/pan, `arg2` sample id.
+    /// `0x9C`: `arg1` flags, `arg2` sample id.
     Sound {
-        /// Volume/pan byte.
+        /// Flag byte: loop, channel and volume bits (flm.md § 3.6).
         arg1: u8,
         /// Sample resource id.
         arg2: u16,
