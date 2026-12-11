@@ -56,13 +56,13 @@ struct Args {
     /// is held as `unswept`
     #[arg(long, value_name = "CSV", default_value = "data/films/loads.csv")]
     loads: PathBuf,
-    /// Where to write the catalogue (default: stdout)
     /// Hand-checked titles, `id` and `title` columns; they win over the films' own credits
     #[arg(long, value_name = "CSV", default_value = "data/films/titles.csv")]
     titles: PathBuf,
     /// Creator initials, year and readme title by `id`, `author`, `year` and `readme_title`
     #[arg(long, value_name = "CSV", default_value = "data/films/creators.csv")]
     creators: PathBuf,
+    /// Where to write the catalogue (default: stdout)
     /// Where to write the catalogue (default: stdout)
     #[arg(long, value_name = "CSV")]
     out: Option<PathBuf>,
