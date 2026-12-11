@@ -339,7 +339,7 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.status-stills]
 depends = ["ensure"]
-description = "[parity] Redraw the site status page's parity stills, research/parity/status/<film>.png (capture beside our lavapipe render), and their dates in stills.toml; needs a data root and a clean crates/, so never CI (mise run status-stills -- [--films ctry,intro] [--no-build])"
+description = "[parity] Redraw the site status page's parity stills, research/parity/status/<film>.png (capture beside our lavapipe render), and their dates in stills.toml; needs a data root and a clean crates/, so never CI (mise run status-stills -- [--films ctry,intro])"
 run = "uv run python python/scripts/status_stills.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 

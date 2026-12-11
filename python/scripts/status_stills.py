@@ -2,7 +2,7 @@
 
 Usage::
 
-    mise run status-stills -- [--films ctry,intro] [--no-build]
+    mise run status-stills -- [--films ctry,intro]
 
 For each film, renders the tick its ``research/parity/status/stills.toml`` row names (a film
 without a row takes its capture's middle page) on lavapipe, as the expected scores are measured,
@@ -11,9 +11,10 @@ their composite and index map beneath (`parity_probe.make_strip`). Each redrawn 
 rewritten with today's UTC date, ``HEAD``'s commit and the adapter; other rows are kept.
 
 Needs a data root with the corpus and captures, so it runs locally or in a cloud session after
-``mise run cloud-assets -- fetch``, never in CI. Refuses a ``crates/`` that differs from ``HEAD``,
-so the commit recorded is the one drawn, and a render on any adapter but lavapipe (set
-``VK_DRIVER_FILES`` to its ICD: docs/howto/render-on-lavapipe.md).
+``mise run cloud-assets -- fetch``, never in CI. Always builds the release binary and refuses
+a ``crates/`` that differs from ``HEAD``, so the commit recorded is the one drawn; refuses a
+render on any adapter but lavapipe (set ``VK_DRIVER_FILES`` to its ICD:
+docs/howto/render-on-lavapipe.md).
 Exit status: ``0`` when every film is drawn, ``1`` when a film or the run is refused, ``2`` for
 bad arguments.
 """
@@ -97,7 +98,6 @@ def main(argv: Sequence[str] | None = None) -> int:
     films = references.reference_films(root)
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--films", default=",".join(films), help="comma list (default: all)")
-    parser.add_argument("--no-build", action="store_true", help="reuse the release binary")
     args = parser.parse_args(argv)
     wanted = [film for film in args.films.split(",") if film]
     unknown = sorted(set(wanted) - set(films))
@@ -109,12 +109,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         detail = ", ".join(dirty) if dirty else "git cannot read crates/"
         print(f"status_stills: crates/ differs from HEAD ({detail}); commit first", file=sys.stderr)
         return 1
-    problems = parity_pipeline.preflight(root, wanted, build_required=not args.no_build)
+    problems = parity_pipeline.preflight(root, wanted, build_required=True)
     if problems:
         print("status_stills: " + "\n  ".join(problems), file=sys.stderr)
         return 1
-    if not args.no_build:
-        parity_pipeline.build_release()
+    parity_pipeline.build_release()
 
     record = REPO_ROOT / site_status.STILLS_RECORD
     rows = read_rows(record)
