@@ -72,15 +72,16 @@ ROAD_GROUND = (
     "flat:fill:grey",
     "flat:triangle:grey",
     "flat:link",
-    "flat:plot:grey",
+    "flat:tile:grey",
+    "flat:tile:none:grey",
 )
 WATER_GROUND = (
     "flat:coast",
     "flat:lake",
     "flat:fill:water",
-    "flat:shore",
     "flat:cut:water",
-    "flat:plot:water",
+    "flat:tile:water",
+    "flat:tile:field:water",
 )
 AIR_KINDS = frozenset({"helicopter", "balloon", "zeppelin", "ufo", "paraglider", "satellite"})
 #: ``actors`` kinds that hold their own ``actors-<kind>.toml``; the group outgrew 24 KiB.

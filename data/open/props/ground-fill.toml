@@ -70,7 +70,7 @@ generator = "flat:fields"
 
 [[prop]]
 id = 0x039D
-generator = "flat:plot:sand:0,0_100,0_100,100_0,100:beige:50,50_50,75_100,75_100,50:khaki:0,100_50,100_50,50_100,50_100,0_0,0"
+generator = "flat:tile:khaki:sand@84-120:beige@72-84:j52"
 
 [[prop]]
 id = 0x039E
@@ -98,11 +98,11 @@ generator = "flat:patch:olive"
 
 [[prop]]
 id = 0x03C1
-generator = "flat:plot:dark:0,25_0,50_37,50_50,75_25,75_25,100_50,100_75,87_100,50_100,25_87,0_38,0_50,25"
+generator = "flat:tile:none:dark@18-42+60-72+120-132+168-180:j88"
 
 [[prop]]
 id = 0x03C2
-generator = "flat:plot:dark:0,0_25,25_0,25_0,50_25,50_13,75_37,100_50,75_63,100_100,100_100,75_87,50_50,50_50,25_75,0"
+generator = "flat:tile:none:dark@0-36+84-114+168-180:j89"
 
 [[prop]]
 id = 0x03C3
@@ -144,7 +144,7 @@ generator = "flat:fill:field"
 
 [[prop]]
 id = 0x057B
-generator = "flat:plot:dark:48,54_27,100_100,100:0,50_25,50_25,100_47,53_7,19_0,19:grey:0,19_7,19_100,100_100,94_0,6:0,50_0,100_25,100_25,50:sage:25,100_27,100_48,54_47,53:field:0,0_0,6_100,94_100,87"
+generator = "flat:tile:none:dark@96-131+168-183:grey@93-96+183-189:grey@131-168:field@90-93+189-192"
 
 [[prop]]
 id = 0x0582
@@ -219,21 +219,21 @@ generator = "flat:patch:olive"
 
 [[prop]]
 id = 0x0792
-generator = "flat:plot:khaki:0,75_0,100_100,100_75,75_75,25_50,0_25,0_0,25_25,50_25,75"
+generator = "flat:tile:none:khaki@12-24+96-156:j95"
 
 [[prop]]
 id = 0x0793
 min = [-256.1, -0.05, -256.1]
 max = [128.0, 0.05, 256.1]
-generator = "flat:plot:khaki:25,0_0,0_0,100_25,67_50,67_75,100_100,67_75,33_50,33"
+generator = "flat:tile:none:khaki@80-80+108-108+144-204:j96"
 
 [[prop]]
 id = 0x0794
-generator = "flat:plot:khaki:50,25_50,50_75,75_75,100_100,100_100,0_75,0:0,25_0,100_25,100_50,75"
+generator = "flat:tile:none:khaki@36-108+132-180:j0"
 
 [[prop]]
 id = 0x0795
-generator = "flat:plot:khaki:0,100_100,100_100,0_75,0_75,50_50,50_0,0"
+generator = "flat:tile:none:khaki@36-192:j1"
 
 [[prop]]
 id = 0x0796

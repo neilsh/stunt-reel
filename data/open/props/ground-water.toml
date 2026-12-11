@@ -4,47 +4,39 @@ group = "ground-water"
 
 [[prop]]
 id = 0x0283
-generator = "flat:shore:0-12-25-25-25:25-25-25-38-50:sand"
-yaw = 2
+generator = "flat:tile:field:water@96-156:sand@84-96+156-180:j61"
 
 [[prop]]
 id = 0x0284
-generator = "flat:plot:water:0,0_100,0_100,100_0,100:field:0,0_0,50_50,25_100,75_100,0:sand:0,50_50,25_100,75_100,25_50,0_0,25"
+generator = "flat:tile:water:field@180-216+24-60:sand@60-84+168-180:j62"
 
 [[prop]]
 id = 0x0285
-generator = "flat:coast"
-yaw = 2
+generator = "flat:tile:field:water@84-156:sand@72-84+156-180:j63"
 
 [[prop]]
 id = 0x0286
-generator = "flat:shore:0-12-25-38-50:50-38-25-25-25:sand"
-yaw = 2
+generator = "flat:tile:field:water@96-168:sand@72-96+168-180:j64"
 
 [[prop]]
 id = 0x0287
-generator = "flat:shore:50-50-50-38-25:25:sand"
-yaw = 2
+generator = "flat:tile:field:water@72-156:sand@60-72+156-168:j65"
 
 [[prop]]
 id = 0x0288
-generator = "flat:coast"
-yaw = 2
+generator = "flat:tile:field:water@96-168:sand@84-96+168-180:j66"
 
 [[prop]]
 id = 0x0289
-generator = "flat:shore:25-12-0-38-75:25:sand"
-yaw = 2
+generator = "flat:tile:water:field@0-72:sand@72-84+180-192:j67"
 
 [[prop]]
 id = 0x028A
-generator = "flat:coast"
-yaw = 2
+generator = "flat:tile:water:field@180-252:sand@60-72+168-180:j68"
 
 [[prop]]
 id = 0x028B
-generator = "flat:shore:50-54-58-62-67-71-75-71-67-62-58-54-50:25-21-17-12-8-4-20-4-8-12-17-21-25:sand:r"
-yaw = 2
+generator = "flat:tile:water:field@180-252:sand@60-72+168-180:j69"
 
 [[prop]]
 id = 0x02AB
@@ -52,7 +44,7 @@ generator = "flat:coast"
 
 [[prop]]
 id = 0x02AD
-generator = "flat:plot:water:0,0_100,0_100,100_0,100:field:50,0_38,50_100,100_100,0:olive:50,0_25,50_100,100_38,50"
+generator = "flat:tile:water:field@24-96:j6"
 
 [[prop]]
 id = 0x02AF
@@ -60,11 +52,11 @@ generator = "flat:coast"
 
 [[prop]]
 id = 0x02B1
-generator = "flat:plot:water:0,0_100,0_100,100_0,100:field:100,0_50,0_100,100:olive:50,0_25,0_75,50"
+generator = "flat:tile:water:field@24-96:olive@12-24:j10"
 
 [[prop]]
 id = 0x02B2
-generator = "flat:plot:water:0,0_100,0_100,100_0,100:field:50,0_50,25_100,50_100,0:olive:50,0_25,25_100,50_50,25"
+generator = "flat:tile:water:field@24-72:j11"
 
 [[prop]]
 id = 0x02B3

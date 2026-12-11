@@ -24,69 +24,72 @@ pub(super) const FLAT: &[&str] = &[
     "flat:cut:khaki:0:0:0:62x88",
     "flat:cut:khaki:0:0:0:100",
     "flat:disc:moss",
-    "flat:plot:water:0,0_100,0_100,100_0,100:field:0,0_0,50_50,25_100,75_100,0:sand:0,50_50,25_100,75_100,25_50,0_0,25",
-    "flat:plot:water:0,0_100,0_100,100_0,100:field:50,0_38,50_100,100_100,0:olive:50,0_25,50_100,100_38,50",
-    "flat:plot:water:0,0_100,0_100,100_0,100:field:100,0_50,0_100,100:olive:50,0_25,0_75,50",
-    "flat:plot:water:0,0_100,0_100,100_0,100:field:50,0_50,25_100,50_100,0:olive:50,0_25,25_100,50_50,25",
-    "flat:plot:sand:0,0_100,0_100,100_0,100:beige:50,50_50,75_100,75_100,50:khaki:0,100_50,100_50,50_100,50_100,0_0,0",
-    "flat:plot:dark:0,25_0,50_37,50_50,75_25,75_25,100_50,100_75,87_100,50_100,25_87,0_38,0_50,25",
-    "flat:plot:dark:0,0_25,25_0,25_0,50_25,50_13,75_37,100_50,75_63,100_100,100_100,75_87,50_50,50_50,25_75,0",
-    "flat:plot:water:0,0_100,0_100,100_0,100:field:0,50_16,75_19,75_19,87_25,100_37,100_25,75_25,50_50,25_100,0_50,0_35,6_25,0_18,3_20,13_16,25_12,25",
-    "flat:plot:water:0,0_100,0_100,100_0,100:field:19,50_13,25_0,25_13,50:50,0_13,0_0,25_13,25:50,25_63,0_50,0:100,50_100,0_63,0:50,88_75,100_100,100_81,75:100,100_100,50_63,50_81,75",
-    "flat:plot:grey:0,50_0,83_60,83_90,100_100,67_20,0_10,33_20,50",
-    "flat:plot:grey:75,0_17,50_0,50_0,75_32,75_25,87_42,100_100,0",
-    "flat:plot:grey:100,100_100,92_50,92_50,100:100,8_100,0_50,0_50,8:0,44_0,48_37,48_37,44:0,52_0,56_37,56_37,52:50,100_50,92_44,83_38,83:50,0_38,17_44,17_50,8:37,56_38,83_44,83_44,17_38,17_37,44",
-    "flat:plot:grey:0,0_0,67_34,67_34,100_100,100_100,0",
-    "flat:plot:grey:0,0_0,100_53,100_53,67_100,67_100,0",
-    "flat:plot:moss:0,0_0,9_50,18:0,91_0,100_50,82:grey:0,9_0,91_50,82_100,68_100,32_50,18:olive:0,45_0,55_50,55_100,50_50,45",
-    "flat:plot:grey:0,57_0,100_100,89_100,54:0,43_100,46_100,11_0,0:olive:0,57_100,54_100,46_0,43",
-    "flat:plot:grey:0,0_0,45_100,50_100,14:0,100_100,86_100,50_0,55:olive:0,45_0,55_100,50",
-    "flat:plot:grey:100,50_0,57_0,100_100,79:0,0_0,43_100,50_100,21:olive:0,43_0,57_100,50",
-    "flat:plot:grey:100,50_100,28_50,11_50,44:0,0_0,44_50,44_50,11:50,89_100,72_50,56_0,56_0,100:100,72_100,50_50,56:olive:0,44_0,56_50,56_100,50_50,44",
-    "flat:plot:grey:0,0_0,100_100,75_100,25",
-    "flat:plot:moss:100,91_50,82_100,100:50,18_100,9_100,0:grey:0,41_50,45_100,45_100,9_50,18_0,23:0,59_0,77_50,82_100,91_100,55_50,55:olive:50,45_50,55_100,55_100,45",
-    "flat:plot:grey:0,82_100,91_100,55_0,55:0,45_100,45_100,9_0,18:olive:0,45_0,55_100,55_100,45:moss:0,18_100,9_100,0:0,82_100,100_100,91",
-    "flat:plot:grey:0,93_50,100_100,100_100,57_0,64:0,7_0,36_100,43_100,0",
-    "flat:plot:grey:0,39_50,44_100,44_100,0_50,11_0,17:0,61_0,83_50,89_100,100_100,56_50,56:olive:50,44_50,56_100,56_100,44",
-    "flat:plot:grey:0,25_0,75_100,100_100,0",
-    "flat:plot:dark:48,54_27,100_100,100:0,50_25,50_25,100_47,53_7,19_0,19:grey:0,19_7,19_100,100_100,94_0,6:0,50_0,100_25,100_25,50:sage:25,100_27,100_48,54_47,53:field:0,0_0,6_100,94_100,87",
-    "flat:plot:dark:0,6_0,56_25,56_25,100_100,100_100,94:field:0,0_0,6_100,94_100,87:grey:0,56_0,100_25,100_25,56",
-    "flat:plot:lawn:0,0_100,0_100,100_0,100:cyan:0,50_25,87_50,100_62,100_100,81_100,69_94,25_62,0_38,0_9,13:grey:0,12_9,12_9,0_0,0",
-    "flat:plot:lawn:0,0_100,0_100,100_0,100:cyan:0,69_0,81_25,88_38,100_62,100_75,75_62,56_50,50_37,50_9,56:grey:0,81_0,100_9,100",
-    "flat:plot:khaki:0,75_0,100_100,100_75,75_75,25_50,0_25,0_0,25_25,50_25,75",
-    "flat:plot:khaki:25,0_0,0_0,100_25,67_50,67_75,100_100,67_75,33_50,33",
-    "flat:plot:khaki:50,25_50,50_75,75_75,100_100,100_100,0_75,0:0,25_0,100_25,100_50,75",
-    "flat:plot:khaki:0,100_100,100_100,0_75,0_75,50_50,50_0,0",
-    "flat:plot:grey:0,0_100,0_100,100_0,100:moss:0,9_100,9_100,0_0,0:0,91_0,100_100,100_100,91",
-    "flat:shore:0-12-25-25-25:25-25-25-38-50:sand",
-    "flat:shore:0-12-25-38-50:50-38-25-25-25:sand",
-    "flat:shore:50-50-50-38-25:25:sand",
-    "flat:shore:25-12-0-38-75:25:sand",
-    "flat:shore:50-54-58-62-67-71-75-71-67-62-58-54-50:25-21-17-12-8-4-20-4-8-12-17-21-25:sand:r",
-    "flat:shore:25-38-50-62-50-62-50-62-75:2:olive",
-    "flat:shore:25-25-25-50-25-34-44-53-62:2:olive",
-    "flat:shore:38-25-44-62-62:2:olive",
-    "flat:shore:13-21-29-38-31-25-50-50-50:2:olive",
-    "flat:shore:100-50-38-25-0:2:olive:j3",
-    "flat:shore:100-88-75-25-30-35-33-25-0:2:olive:j2",
-    "flat:shore:100-62-75-62-50-33-17-0-0:2:olive",
-    "flat:link:centre:275-350:50-125:w69,69_31,31",
-    "flat:link:edges:275-350:50-125:w69,69_31,31",
-    "flat:link:plain:275-350:50-125:w69,69_31,31",
-    "flat:link:lanes:275-350:50-125:w69,69_31,31",
-    "flat:link:centre:375-450:150-225:w31,69_69,31",
-    "flat:link:edges:375-450:150-225:w31,69_69,31",
-    "flat:link:dashed:375-450:150-225:w31,69_69,31",
-    "flat:link:centre:75-150:250-325:w69,69_31,31",
-    "flat:link:edges:250-325:75-150:w69,69_31,31",
-    "flat:link:lanes:250-325:75-150:w69,69_31,31",
-    "flat:link:centre:175-250:350-426:w31,69_69,31",
-    "flat:link:plain:175-250:350-426:w31,69_69,31",
-    "flat:link:lanes:175-250:350-426:w31,69_69,31",
-    "flat:link:dashed:167-225:350-400:w87,67_75,100:w50,50_38,83:w13,17_0,50",
-    "flat:shore:0-55:6:grey:wnone:ldark:p25x30",
-    "flat:shore:85-80-70-20-100-100:2:olive",
-    "flat:shore:85-80-70-20-100-100:2:olive:j1",
+    "flat:tile:field:water@96-156:sand@84-96+156-180:j61",
+    "flat:tile:water:field@180-216+24-60:sand@60-84+168-180:j62",
+    "flat:tile:field:water@84-156:sand@72-84+156-180:j63",
+    "flat:tile:field:water@96-168:sand@72-96+168-180:j64",
+    "flat:tile:field:water@72-156:sand@60-72+156-168:j65",
+    "flat:tile:field:water@96-168:sand@84-96+168-180:j66",
+    "flat:tile:water:field@0-72:sand@72-84+180-192:j67",
+    "flat:tile:water:field@180-252:sand@60-72+168-180:j68",
+    "flat:tile:water:field@180-252:sand@60-72+168-180:j69",
+    "flat:tile:field:water@84-180:j70",
+    "flat:tile:field:water@84-174:j71",
+    "flat:tile:field:water@78-174:j72",
+    "flat:tile:field:water@90-168:j73",
+    "flat:tile:water:field@48-144:j5",
+    "flat:tile:water:field@24-96:j6",
+    "flat:tile:water:field@48-144:j7",
+    "flat:tile:field:water@145-234:j9",
+    "flat:tile:water:field@24-96:olive@12-24:j10",
+    "flat:tile:water:field@24-72:j11",
+    "flat:tile:khaki:sand@84-120:beige@72-84:j52",
+    "flat:tile:none:dark@18-42+60-72+120-132+168-180:j88",
+    "flat:tile:none:dark@0-36+84-114+168-180:j89",
+    "flat:tile:water:field@24-48+126-132:j27",
+    "flat:tile:field:water@180-198+108-180:j31",
+    "flat:tile:none:grey@9-9+80-80+100-100+152-168",
+    "flat:tile:none:grey@36-48+124-124+156-168",
+    "flat:tile:none:grey@24-48~4:grey@96-120~4:grey@165-171~21:none@167-169~21",
+    "flat:tile:none:grey@160-320",
+    "flat:tile:none:grey@118-272",
+    "flat:tile:none:grey@63-81+148-166+170-188:moss@144-148:moss@188-192:olive@166-170~42",
+    "flat:tile:none:grey@171-192+53-70+74-91+144-165:olive@70-74+165-171",
+    "flat:tile:none:grey@170-192+54-90+144-166:olive@166-170",
+    "flat:tile:none:grey@171-192+58-86+144-165:olive@165-171",
+    "flat:tile:none:grey@171-193+61-83+143-165:olive@165-171",
+    "flat:tile:none:grey@143-193+60-84",
+    "flat:tile:none:grey@52-70+74-92+155-164+172-181:moss@48-52:moss@92-96:olive@70-74~42:none@164-172",
+    "flat:tile:none:grey@52-70+74-92+153-166+170-183:moss@47-52:moss@92-97:olive@70-74+166-170",
+    "flat:tile:none:grey@45-69+75-121+147-161+175-189:none@69-75+161-175",
+    "flat:tile:none:grey@47-69+75-97+152-163+173-184:olive@69-75:none@163-173",
+    "flat:tile:none:grey@47-97+156-180",
+    "flat:tile:none:dark@96-131+168-183:grey@93-96+183-189:grey@131-168:field@90-93+189-192",
+    "flat:tile:none:dark@93-132+165-189:grey@132-165:field@90-93+189-192:j47",
+    "flat:tile:lawn:cyan@18-30+80-87+114-120+168-169:grey@186-196:j49",
+    "flat:tile:lawn:cyan@114-126+153-159:grey@140-153:j51",
+    "flat:tile:none:khaki@12-24+96-156:j95",
+    "flat:tile:none:khaki@80-80+108-108+144-204:j96",
+    "flat:tile:none:khaki@36-108+132-180:j0",
+    "flat:tile:none:khaki@36-192:j1",
+    "flat:tile:moss:grey@52-92+148-188",
+    "flat:link:centre:132-168:24-60",
+    "flat:link:edges:132-168:24-60",
+    "flat:link:plain:132-168:24-60",
+    "flat:link:lanes:132-168:24-60",
+    "flat:link:centre:180-216:72-108",
+    "flat:link:edges:180-216:72-108",
+    "flat:link:dashed:180-216:72-108",
+    "flat:link:centre:36-72:120-156",
+    "flat:link:edges:120-156:36-72",
+    "flat:link:lanes:120-156:36-72",
+    "flat:link:centre:84-120:168-204",
+    "flat:link:plain:84-120:168-204",
+    "flat:link:lanes:84-120:168-204",
+    "flat:link:dashed:80-108:168-192~0",
+    "flat:tile:field:water@96-156:sand@84-96+156-180",
+    "flat:tile:field:water@96-156:sand@84-96+156-180:j1",
+    "flat:tile:grey:none@12-36+108-132",
 ];
 
 /// One palette index on every face (`[I3]`): ground pieces are unshaded.
@@ -141,10 +144,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         ["fill", c] => Canvas::filled(colour(c)?),
         ["cut", c, corners @ ..] => cut(colour(c)?, corners)?,
         ["disc", c] => disc(colour(c)?),
-        ["plot", parts @ ..] => plot(parts)?,
-        ["shore", stations, band, band_colour, options @ ..] => {
-            shore(stations, band, colour(band_colour)?, options)?
-        }
+        ["tile", base, layers @ ..] => tile(base, layers)?,
         ["link", style, mouths @ ..] => link(RoadStyle::parse(style)?, mouths)?,
         _ => return None,
     };
@@ -208,156 +208,157 @@ fn disc(paint: Paint) -> Canvas {
     canvas
 }
 
-/// Areas painted in turn, each later one over those before: `parts` are colour names and
-/// outlines, each outline a simple polygon of `x,z` percent corners joined by `_` painted in the
-/// colour named last, so a tile's edge crossings sit where its neighbours' do.
-fn plot(parts: &[&str]) -> Option<Canvas> {
-    let mut canvas = Canvas::blank();
-    let mut paint = None;
-    let mut painted = false;
-    for part in parts {
-        if let Some(named) = colour(part) {
-            paint = Some(named);
-            continue;
-        }
-        let corners = part
-            .split('_')
-            .map(|corner| {
-                let (x, z) = corner.split_once(',')?;
-                Some([percent(x)?, percent(z)?])
-            })
-            .collect::<Option<Vec<[f32; 2]>>>()?;
-        if corners.len() < 3 {
-            return None;
-        }
-        for piece in ear_pieces(&corners) {
-            canvas.convex(&piece, paint?);
-        }
-        painted = true;
-    }
-    painted.then_some(canvas)
-}
-
-/// The options a shore or pond takes after its own parameters: `l<colour>` its land,
-/// `w<colour>` its water (`wnone` bare ground), `j<seed>` a jagged shoreline, `p<W>x<H>` an
-/// asphalt pad in the `(1, 0)` corner, `r` a grey rock at a fixed spot (`x` 0.42 to 0.58,
-/// `z` 0.25 to 0.5), in the water only where the shoreline's `z` there
-/// exceeds 0.5 (always inside a pond).
-struct ShoreOptions {
-    land: Paint,
-    water: Option<Paint>,
-    jag: Option<u32>,
-    pad: Option<[f32; 2]>,
-    rock: bool,
-}
-
-impl ShoreOptions {
-    fn parse(options: &[&str], water: Paint) -> Option<Self> {
-        let mut parsed = Self {
-            land: colour("field")?,
-            water: Some(water),
-            jag: None,
-            pad: None,
-            rock: false,
+/// A tile drawn from where its colours meet its edge: `base` (a colour, or `none` for bare
+/// ground) fills it, then each `layers` entry `<colour>@<spans>` paints the area its spans of the
+/// perimeter enclose, the spans `a-b` joined by `+` in 48ths of a side round the perimeter (`0`
+/// at `(0, 0)`, `48` at `(1, 0)`, `96` at `(1, 1)`, `144` at `(0, 1)`, past `192` wrapping
+/// round); colour `none` cuts its area back to bare ground. The edges therefore meet a
+/// neighbour's wherever both use the same spans; inside, each area's sides run straight between
+/// its spans (dented in where they would run along a side, so that stretch stays bare), zigzagged
+/// with a last `j<seed>`, and an area of one span on one side reaches in to a
+/// point a third as far as its chord is long, or as a strip `d` 48ths deep when written `a-b~d`.
+fn tile(base: &str, layers: &[&str]) -> Option<Canvas> {
+    let (seed, layers) = match layers.split_last() {
+        Some((last, rest)) if last.starts_with('j') => (Some(last.get(1..)?.parse().ok()?), rest),
+        _ => (None, layers),
+    };
+    let mut canvas = if base == "none" {
+        Canvas::blank()
+    } else {
+        Canvas::filled(colour(base)?)
+    };
+    for layer in layers {
+        let (name, spans) = layer.split_once('@')?;
+        let paint = if name == "none" {
+            None
+        } else {
+            Some(colour(name)?)
         };
-        for option in options {
-            match option.split_at_checked(1)? {
-                ("l", name) => parsed.land = colour(name)?,
-                ("w", "none") => parsed.water = None,
-                ("w", name) => parsed.water = Some(colour(name)?),
-                ("j", seed) => parsed.jag = Some(seed.parse().ok()?),
-                ("p", size) => parsed.pad = Some(cut_size(size)?),
-                ("r", "") => parsed.rock = true,
-                _ => return None,
+        let mut spans: Vec<&str> = spans.split('+').collect();
+        spans.sort_by_key(|text| {
+            text.split_once('-')
+                .and_then(|(a, _)| a.parse::<u16>().ok())
+                .unwrap_or(0)
+                % 192
+        });
+        let mut depth = None;
+        let mut texts = Vec::with_capacity(spans.len());
+        for text in spans {
+            let (text, deep) = match text.split_once('~') {
+                Some((text, deep)) => (text, Some(deep.parse::<u16>().ok()?)),
+                None => (text, None),
+            };
+            depth = depth.or(deep);
+            texts.push(text);
+        }
+        let mouths = texts.into_iter().map(span).collect::<Option<Vec<_>>>()?;
+        let mut outline: Vec<[f32; 2]> = Vec::new();
+        let count = mouths.len();
+        for (i, mouth) in mouths.iter().enumerate() {
+            outline.extend_from_slice(mouth);
+            let next = mouths.get(i.wrapping_add(1)).or_else(|| mouths.first());
+            if let (Some(&from), Some(&to)) = (mouth.last(), next.and_then(|m| m.first())) {
+                if along_a_side(from, to) {
+                    if count > 1 || mouth.len() > 2 {
+                        // A bare stretch of edge: dent in so the area leaves it.
+                        outline.extend(stub_at(&[from, to], from_to(from, to) / 3.0));
+                    }
+                } else if let Some(seed) = seed {
+                    outline.extend(zigzag(from, to, seed));
+                }
             }
         }
-        Some(parsed)
-    }
-
-    /// Paints the pad and the rock, over what is drawn.
-    fn finish(&self, canvas: &mut Canvas) {
-        if let Some([w, h]) = self.pad {
-            canvas.rect([1.0 - w, 0.0], [1.0, h], ASPHALT);
+        if count == 0 {
+            return None;
         }
-        if self.rock {
-            canvas.polygon(&[[0.42, 0.25], [0.58, 0.25], [0.5, 0.5]], STONE);
+        match (mouths.as_slice(), outline.as_slice(), depth) {
+            ([mouth], _, Some(depth)) => {
+                // One span with a depth reaches in as a strip that deep.
+                let inner = stub_by(mouth, f32::from(depth) / 48.0)?;
+                outline.extend(inner.into_iter().rev());
+            }
+            ([mouth], [first, .., last], None) if mouth.len() == 2 => {
+                // One span alone on one side reaches in to a point a third as far as its chord
+                // is long.
+                let (dx, dz) = (last[0] - first[0], last[1] - first[1]);
+                let depth = dx.hypot(dz) / 3.0;
+                if let Some(inner) = stub_at(mouth, depth) {
+                    outline.push(inner);
+                }
+            }
+            (_, _, Some(_)) => return None,
+            _ => {}
         }
-    }
-}
-
-/// The rock's flat paint.
-const STONE: Paint = flat_paint(42);
-
-/// A shoreline across the square: water on the low-`z` side of the line through `stations`
-/// (`z` percents at evenly spaced `x`, joined by `-`), then a band in `band_colour`, then land.
-/// `band` is the band's depth in percent, one for every station or one per station.
-fn shore(stations: &str, band: &str, band_colour: Paint, options: &[&str]) -> Option<Canvas> {
-    let options = ShoreOptions::parse(options, colour("water")?)?;
-    let heights = stations
-        .split('-')
-        .map(percent)
-        .collect::<Option<Vec<f32>>>()?;
-    let mut depths = band.split('-').map(percent).collect::<Option<Vec<f32>>>()?;
-    if let [depth] = depths.as_slice() {
-        depths = vec![*depth; heights.len()];
-    }
-    if depths.len() != heights.len() {
-        return None;
-    }
-    let last = heights.len().checked_sub(1).filter(|&n| n > 0)?;
-    let spacing = 1.0 / f32::from(u8::try_from(last).ok()?);
-    let mut line: Vec<[f32; 3]> = heights
-        .iter()
-        .zip(&depths)
-        .zip(0u8..)
-        .map(|((&z, &depth), i)| [f32::from(i) * spacing, z, depth])
-        .collect();
-    if let Some(seed) = options.jag {
-        line = jagged(&line, seed);
-    }
-    let mut canvas = Canvas::filled(options.land);
-    // Each segment's column, from the shore's far edge up to z = 0, then the water over it.
-    for pair in line.windows(2) {
-        let &[[xa, za, da], [xb, zb, db]] = pair else {
-            continue;
-        };
-        canvas.convex(
-            &[[xa, 0.0], [xb, 0.0], [xb, zb + db], [xa, za + da]],
-            band_colour,
-        );
-        let column = [[xa, 0.0], [xb, 0.0], [xb, zb], [xa, za]];
-        match options.water {
-            Some(water) => canvas.convex(&column, water),
-            None => canvas.subtract(&column),
+        if outline.len() < 3 {
+            return None;
+        }
+        for piece in ear_pieces(&outline) {
+            match paint {
+                Some(paint) => canvas.convex(&piece, paint),
+                None => canvas.subtract(&piece),
+            }
         }
     }
-    options.finish(&mut canvas);
     Some(canvas)
 }
 
-/// `line` with a seeded zigzag point between each pair of its points, pushed off the line by up
-/// to a third of the segment's length.
-fn jagged(line: &[[f32; 3]], seed: u32) -> Vec<[f32; 3]> {
-    let mut random = Seeded::new(seed);
-    let mut out = Vec::with_capacity(line.len().saturating_mul(3));
-    for pair in line.windows(2) {
-        let &[[xa, za, da], [xb, zb, db]] = pair else {
-            continue;
+/// Whether `from` and `to` both lie on the same side of the square.
+fn along_a_side(from: [f32; 2], to: [f32; 2]) -> bool {
+    let on_edge = |v: f32| !(1e-4..=1.0 - 1e-4).contains(&v);
+    (0..2).any(|axis| {
+        let (Some(&a), Some(&b)) = (from.get(axis), to.get(axis)) else {
+            return false;
         };
-        out.push([xa, za, da]);
-        for t in [0.33f32, 0.66] {
-            let push = (random.next() - 0.5) * 0.66 * (xb - xa).hypot(zb - za);
-            out.push([
-                xa + (xb - xa) * t,
-                (za + (zb - za) * t + push).clamp(0.0, 1.0),
-                da + (db - da) * t,
-            ]);
-        }
+        on_edge(a) && on_edge(b) && (a - b).abs() < 1e-4
+    })
+}
+
+/// The distance from `from` to `to`.
+fn from_to(from: [f32; 2], to: [f32; 2]) -> f32 {
+    (to[0] - from[0]).hypot(to[1] - from[1])
+}
+
+/// Two points between `from` and `to`, pushed off the straight line by up to 8% of its length
+/// but kept off the square's edge, for a ragged edge between two areas. They depend on `seed`
+/// and the chord alone, not its direction, so two areas sharing a chord share its zigzag.
+fn zigzag(from: [f32; 2], to: [f32; 2], seed: u32) -> Vec<[f32; 2]> {
+    let swapped = (to[0], to[1]) < (from[0], from[1]);
+    let (from, to) = if swapped { (to, from) } else { (from, to) };
+    let (dx, dz) = (to[0] - from[0], to[1] - from[1]);
+    let length = dx.hypot(dz);
+    if length < 0.05 {
+        return Vec::new();
     }
-    if let Some(&end) = line.last() {
-        out.push(end);
+    let key = from.iter().chain(&to).fold(seed, |key, v| {
+        key.wrapping_mul(31).wrapping_add(quantise(*v))
+    });
+    let mut random = Seeded::new(key);
+    let (nx, nz) = (-dz / length, dx / length);
+    let mut points: Vec<[f32; 2]> = [0.33f32, 0.66]
+        .into_iter()
+        .map(|t| {
+            let push = (random.next() - 0.5) * 0.16 * length;
+            [
+                (from[0] + dx * t + nx * push).clamp(0.05, 0.95),
+                (from[1] + dz * t + nz * push).clamp(0.05, 0.95),
+            ]
+        })
+        .collect();
+    if swapped {
+        points.reverse();
     }
-    out
+    points
+}
+
+/// `v` in 96ths, as a hash key.
+fn quantise(v: f32) -> u32 {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "the value lies in 0..=1, so the rounded product fits"
+    )]
+    let key = (v * 96.0).round() as u32;
+    key
 }
 
 /// The solid ground pieces `slab:<colour>` (a block filling the box) and `ridge:<colour>` (a
@@ -440,26 +441,25 @@ impl RoadStyle {
     }
 }
 
-/// A road joining two openings in the square's edge, each a span `a-b` of the perimeter in
-/// percent of one side (`0` at `(0, 0)`, `100` at `(1, 0)`, `200` at `(1, 1)`, `300` at
-/// `(0, 1)`, past `400` wrapping round), so each opening sits where a neighbour's road meets
-/// it, marked in `style` down its middle. Parts after them, each `w<x,z>_<x,z>` (percent
-/// corners), are waists the road passes through in turn; it is the hull of each opening or
-/// waist and the next.
+/// A road joining two openings in the square's edge, each a span `a-b` of the perimeter in 48ths
+/// of a side as for [`tile`], so each opening sits where a neighbour's road meets it. The road
+/// leaves each opening square to it for a fifth of the tile, or `d` 48ths when written `a-b~d`,
+/// then runs straight between, marked in `style` down its middle.
 fn link(style: RoadStyle, parts: &[&str]) -> Option<Canvas> {
-    let [first, last, waists @ ..] = parts else {
+    let [first, last] = parts else {
         return None;
     };
-    let mut chords = vec![span(first)?];
-    for waist in waists {
-        let (p, q) = waist.strip_prefix('w')?.split_once('_')?;
-        let corner = |text: &str| -> Option<[f32; 2]> {
-            let (x, z) = text.split_once(',')?;
-            Some([percent(x)?, percent(z)?])
+    let opening = |text: &str| -> Option<[Vec<[f32; 2]>; 2]> {
+        let (text, depth) = match text.split_once('~') {
+            Some((text, depth)) => (text, f32::from(depth.parse::<u16>().ok()?) / 48.0),
+            None => (text, 0.2),
         };
-        chords.push(vec![corner(p)?, corner(q)?]);
-    }
-    chords.push(span(last)?);
+        let mouth = span(text)?;
+        let stub = stub_by(&mouth, depth)?;
+        Some([mouth, stub])
+    };
+    let ([start, out], [end, back]) = (opening(first)?, opening(last)?);
+    let chords = [start, out, back, end];
     let mut canvas = Canvas::blank();
     let mut line = Vec::with_capacity(chords.len());
     for chord in &chords {
@@ -479,11 +479,55 @@ fn link(style: RoadStyle, parts: &[&str]) -> Option<Canvas> {
     Some(canvas)
 }
 
-/// An opening `a-b` round the perimeter, in percent of a side.
+/// The chord of `mouth` moved `depth` in, square to it, toward the middle.
+fn stub_by(mouth: &[[f32; 2]], depth: f32) -> Option<Vec<[f32; 2]>> {
+    let (first, last) = (*mouth.first()?, *mouth.last()?);
+    let [nx, nz] = inward(mouth)?;
+    Some(vec![
+        [first[0] + nx * depth, first[1] + nz * depth],
+        [last[0] + nx * depth, last[1] + nz * depth],
+    ])
+}
+
+/// The middle of `mouth`'s chord moved `depth` in, square to it, toward the middle.
+fn stub_at(mouth: &[[f32; 2]], depth: f32) -> Option<[f32; 2]> {
+    let middle = chord_middle(mouth)?;
+    let [nx, nz] = inward(mouth)?;
+    Some([
+        (middle[0] + nx * depth).clamp(0.0, 1.0),
+        (middle[1] + nz * depth).clamp(0.0, 1.0),
+    ])
+}
+
+/// The unit normal of `mouth`'s chord that points toward the square's middle.
+fn inward(mouth: &[[f32; 2]]) -> Option<[f32; 2]> {
+    let (first, last) = (*mouth.first()?, *mouth.last()?);
+    let (dx, dz) = (last[0] - first[0], last[1] - first[1]);
+    let length = dx.hypot(dz).max(1e-6);
+    let (nx, nz) = (-dz / length, dx / length);
+    let middle = chord_middle(mouth)?;
+    Some(if (0.5 - middle[0]) * nx + (0.5 - middle[1]) * nz < 0.0 {
+        [-nx, -nz]
+    } else {
+        [nx, nz]
+    })
+}
+
+/// An opening `a-b` round the perimeter, in 48ths of a side; `a-a` is the one point, where an
+/// area only touches the edge, and a span of the whole perimeter is the square.
 fn span(text: &str) -> Option<Vec<[f32; 2]>> {
     let (a, b) = text.split_once('-')?;
     let (a, b): (u16, u16) = (a.parse().ok()?, b.parse().ok()?);
-    (a < b && b <= 800).then(|| mouth(f32::from(a) / 100.0, f32::from(b) / 100.0))
+    if a > b || b > 384 {
+        return None;
+    }
+    if a == b {
+        return Some(vec![perimeter(f32::from(a) / 48.0)]);
+    }
+    if b.saturating_sub(a) >= 192 {
+        return Some(vec![[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]]);
+    }
+    Some(mouth(f32::from(a) / 48.0, f32::from(b) / 48.0))
 }
 
 /// `line` lengthened by 0.05 past each end along its end segments, so its markings reach the
@@ -986,13 +1030,13 @@ mod tests {
     fn layers_tile_the_square_without_overlap() {
         // A filled square with layers over it covers the square exactly once.
         for name in [
-            "flat:plot:sand:0,0_100,0_100,100_0,100:beige:50,50_50,75_100,75_100,50:khaki:0,100_50,100_50,50_100,50_100,0_0,0",
-            "flat:plot:grey:0,0_100,0_100,100_0,100:moss:0,9_100,9_100,0_0,0:0,91_0,100_100,100_100,91",
-            "flat:shore:0-12-25-25-25:25-25-25-38-50:sand",
-            "flat:shore:50-54-58-62-67-71-75-71-67-62-58-54-50:25-21-17-12-8-4-20-4-8-12-17-21-25:sand:r",
-            "flat:plot:lawn:0,0_100,0_100,100_0,100:cyan:0,69_0,81_25,88_38,100_62,100_75,75_62,56_50,50_37,50_9,56:grey:0,81_0,100_9,100",
-            "flat:plot:water:0,0_100,0_100,100_0,100:field:19,50_13,25_0,25_13,50:50,0_13,0_0,25_13,25:50,25_63,0_50,0:100,50_100,0_63,0:50,88_75,100_100,100_81,75:100,100_100,50_63,50_81,75",
-            "flat:shore:85-80-70-20-100-100:2:olive:j1",
+            "flat:tile:khaki:sand@84-120:beige@72-84:j52",
+            "flat:tile:moss:grey@52-92+148-188",
+            "flat:tile:field:water@96-156:sand@84-96+156-180:j61",
+            "flat:tile:water:field@180-252:sand@60-72+168-180:j69",
+            "flat:tile:lawn:cyan@18-30+80-87+114-120+168-169:grey@186-196:j49",
+            "flat:tile:field:water@180-198+108-180:j31",
+            "flat:tile:water:field@180-216+24-60:sand@60-84+168-180:j62",
         ] {
             let area = covered(&mesh(name).expect(name));
             assert!((area - 1.0).abs() < 1e-3, "{name} covers {area}");
@@ -1045,25 +1089,9 @@ mod tests {
     const PINNED_COAST: (usize, f64) = (6, 3_821.400_002);
 
     #[test]
-    fn a_bare_shore_leaves_its_water_side_empty() {
-        // The road verge 0x057B: bare ground above the line from (0, 0) to (1, 0.55).
-        let area = covered(&mesh("flat:shore:0-55:6:grey:wnone:ldark:p25x30").expect("verge"));
-        // The grey pad (0.25 by 0.3) lies wholly in the bare triangle.
-        let bare = 0.5 * 0.55 - 0.25 * 0.3;
-        assert!((area - (1.0 - bare)).abs() < 1e-3, "covers {area}");
-    }
-
-    #[test]
-    fn a_jagged_shore_differs_from_its_plain_line() {
-        let plain = mesh("flat:shore:85-80-70-20-100-100:2:olive").expect("plain");
-        let jagged = mesh("flat:shore:85-80-70-20-100-100:2:olive:j1").expect("jagged");
-        assert_ne!(plain.triangles, jagged.triangles);
-    }
-
-    #[test]
     fn a_link_meets_the_edge_only_at_its_openings() {
         // Openings on z = 0 from x = 0.25 to 0.75, and on z = 1 from x = 0.75 to 0.25.
-        let road = mesh("flat:link:centre:25-75:225-275").expect("link");
+        let road = mesh("flat:link:centre:12-36:108-132").expect("link");
         for ([a, b, c], _) in &road.triangles {
             for p in [a, b, c] {
                 let on_z_edge = p[2] < 1e-4 || p[2] > 1.0 - 1e-4;
@@ -1077,32 +1105,35 @@ mod tests {
     }
 
     #[test]
-    fn a_plot_paints_each_outline_in_the_colour_named_before_it() {
-        let plot = mesh("flat:plot:water:0,0_100,0_100,100_0,100:sand:0,0_50,0_50,100_0,100")
-            .expect("plot");
-        let mut by_colour: Vec<(u8, f32)> = Vec::new();
-        for (t, colour) in &plot.triangles {
-            let one = OpenModelMesh {
-                triangles: vec![(*t, *colour)],
-                ..OpenModelMesh::default()
-            };
-            match by_colour.iter_mut().find(|(c, _)| c == colour) {
-                Some((_, area)) => *area += covered(&one),
-                None => by_colour.push((*colour, covered(&one))),
+    fn a_tile_meets_each_edge_only_in_its_spans() {
+        // Khaki on z = 0 from x = 0.25 to 0.75 and on x = 1 from z = 0.25 to 0.75, nowhere else.
+        let tile = mesh("flat:tile:none:khaki@12-36+60-84:j3").expect("tile");
+        for ([a, b, c], _) in &tile.triangles {
+            for p in [a, b, c] {
+                if p[2] < 1e-4 {
+                    assert!((0.25 - 1e-4..=0.75 + 1e-4).contains(&p[0]), "{p:?}");
+                } else if p[0] > 1.0 - 1e-4 {
+                    assert!((0.25 - 1e-4..=0.75 + 1e-4).contains(&p[2]), "{p:?}");
+                } else {
+                    assert!(p[0] > 1e-4 && p[2] < 1.0 - 1e-4, "{p:?} on a bare edge");
+                }
             }
-        }
-        assert_eq!(by_colour.len(), 2);
-        for (_, area) in by_colour {
-            assert!((area - 0.5).abs() < 1e-4, "{area}");
         }
     }
 
     #[test]
-    fn a_plot_fills_an_outline_that_is_not_star_shaped() {
-        // A U: the square less a slot 0.5 wide and 0.75 deep.
-        let u =
-            mesh("flat:plot:khaki:0,0_100,0_100,100_75,100_75,25_25,25_25,100_0,100").expect("u");
-        assert!((covered(&u) - 0.625).abs() < 1e-4, "{}", covered(&u));
+    fn a_jagged_tile_differs_from_its_straight_one() {
+        let straight = mesh("flat:tile:field:water@96-156:sand@84-96+156-180").expect("straight");
+        let jagged = mesh("flat:tile:field:water@96-156:sand@84-96+156-180:j1").expect("jagged");
+        assert_ne!(straight.triangles, jagged.triangles);
+        assert!((covered(&jagged) - 1.0).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_none_layer_cuts_back_to_bare_ground() {
+        // A full square less a strip from x = 0.25 to 0.75 across it.
+        let pair = mesh("flat:tile:grey:none@12-36+108-132").expect("pair");
+        assert!((covered(&pair) - 0.5).abs() < 1e-4, "{}", covered(&pair));
     }
 
     #[test]
@@ -1110,17 +1141,17 @@ mod tests {
         for name in [
             "flat:fill:mauve",
             "flat:cut:lawn:0:0:0",
-            "flat:plot:khaki",
-            "flat:plot:0,0_100,0_0,100",
-            "flat:plot:khaki:0,0_50,50",
-            "flat:plot:khaki:0,0_50,x_0,50",
-            "flat:shore:50:10:sand",
-            "flat:shore:0-50:10:sand:q",
             "ground:slab:mauve",
             "ground:dome:olive",
-            "flat:link:wavy:0-50:200-250",
-            "flat:link:centre:0-50",
-            "flat:link:centre:50-25:200-250",
+            "flat:link:wavy:0-24:96-120",
+            "flat:link:centre:0-24",
+            "flat:link:centre:24-12:96-120",
+            "flat:link:centre:0-24:96-400",
+            "flat:tile:mauve",
+            "flat:tile:none:khaki",
+            "flat:tile:none:khaki@24",
+            "flat:tile:none:khaki@24-12",
+            "flat:tile:none:mauve@0-24",
         ] {
             assert!(mesh(name).is_none(), "{name}");
         }
