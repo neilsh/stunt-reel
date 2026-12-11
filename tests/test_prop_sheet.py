@@ -160,6 +160,7 @@ def _fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
     packs.mkdir()
     (packs / "picks.toml").write_text(PICKS_TOML, encoding="utf-8")
     (packs / "kenney.toml").write_text(KENNEY_TOML, encoding="utf-8")
+    (packs / "sand3d.toml").write_text("", encoding="utf-8")
     (tmp_path / "props.toml").write_text(PROPS_TOML, encoding="utf-8")
     props = tmp_path
     archive = tmp_path / "SUPERSET.ALL"

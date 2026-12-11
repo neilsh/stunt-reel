@@ -1,0 +1,24 @@
+# The sand3d pack (ADR 0069; docs/howto/bake-the-sand3d-pack.md).
+name = "sand3d"
+licence = "Programs written here: MIT OR Apache-2.0, as the repository's code; their baked GLBs: CC-BY-4.0. A row adapted from a dataset program: CC-BY-4.0, credited below."
+source = "Box-fitted sand3d programs, baked to GLB by mise run bake-sand3d"
+upstream = "https://github.com/Sandflow-ai/sand3d"
+
+[tools]
+sand3d = "1.7.0"
+bpy = "5.3.1"
+python = "3.13"
+
+# One table per adapted row; `mise run bake-sand3d -- --credits` writes NOTICE.md's block and
+# assets/packs/CREDITS.md from these. `read` is when the source page and the dataset card were read.
+[credits.0x3F53]
+title = "Low Poly Picnic Table"
+author = "Kelly Liang"
+url = "https://sketchfab.com/3d-models/c5f659049a4548559af2b6a75e23a858"
+licence = "CC-BY-4.0"
+dataset = "Sandflow/sand3d-objaverse"
+dataset_url = "https://huggingface.co/datasets/Sandflow/sand3d-objaverse"
+object = "objaverse-c5f659049a4548559af2b6a75e23a858"
+dataset_licence = "CC-BY-4.0"
+changes = "rewritten to fill the prop's box and baked to GLB"
+read = "2026-12-11"
