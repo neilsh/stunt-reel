@@ -272,9 +272,10 @@ pub enum SunPreset {
     /// The film's own sun (variable 13), as `PLAYONE` lights it.
     #[default]
     Film,
-    /// A pink-gold sun 10 degrees up on the `+x` side of the film's sun plane.
+    /// A pink-gold sun 10 degrees up toward `+x`, keeping the film sun's `z`.
     Dawn,
-    /// An orange sun 10 degrees up on the `-x` side, with lit windows and brighter lamps.
+    /// An orange sun 10 degrees up toward `-x`, keeping the film sun's `z`, with lit windows and
+    /// brighter lamps.
     Dusk,
 }
 

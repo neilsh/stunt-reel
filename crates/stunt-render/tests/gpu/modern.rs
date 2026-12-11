@@ -2322,7 +2322,7 @@ fn sun_at(sun: stunt_render::SunPreset) -> ModernEffects {
 }
 
 #[test]
-fn the_dusk_sky_toward_the_sun_is_warmer_than_the_films() {
+fn the_dusk_sky_is_warmer_toward_the_sun_and_deeper_away_from_it() {
     common::gpu_test(|| {
         // The dusk sun stands low on `-x`: look that way, just above the horizon.
         let target = [-100.0, 5.0, 0.0];
@@ -2339,6 +2339,103 @@ fn the_dusk_sky_toward_the_sun_is_warmer_than_the_films() {
             warmth(after) > warmth(before) + 0.2,
             "{before:?} -> {after:?}"
         );
+        // Away from the sun no glow reaches: only the time of day's tint changes the sky.
+        let away = [100.0, 30.0, 0.0];
+        let (Some(film_away), Some(dusk_away)) = (
+            shoot_cloud_sky(away, sun_at(stunt_render::SunPreset::Film), 0.0),
+            shoot_cloud_sky(away, sun_at(stunt_render::SunPreset::Dusk), 0.0),
+        ) else {
+            return;
+        };
+        let (before, after) = (pixel(&film_away, x, y), pixel(&dusk_away, x, y));
+        assert!(
+            brightness(after) * 10 < brightness(before) * 9,
+            "the zenith side deepens: {before:?} -> {after:?}"
+        );
+    });
+}
+
+/// [`facet`] turned to face `-x`, toward the dusk sun.
+fn facet_toward_minus_x(s: f32, index: u8) -> SodModelIr {
+    let mut ir = facet(s, index, UNSHADED);
+    for v in &mut ir.vertices {
+        let [x, y, z] = v.position;
+        v.position = [-z, y, x];
+        let [nx, ny, nz] = v.normal;
+        v.normal = [-nz, ny, nx];
+    }
+    ir
+}
+
+#[test]
+fn a_wall_facing_the_dusk_sun_is_warmer_than_under_the_films() {
+    common::gpu_test(|| {
+        let scene = FilmScene::with_single_model(
+            film_looking_at(
+                [-30.0, 0.0, 0.0],
+                [0.0, 0.0, 0.0],
+                Vec::new(),
+                PaletteControls::default().sky,
+            ),
+            facet_toward_minus_x(2.0, FACET_INDEX).scaled(5.0),
+        );
+        let shot = |sun| shoot_scene_at(&scene, Look::Modern, sun_at(sun), 0.0);
+        let (Some(film), Some(dusk), Some(unlit)) = (
+            shot(stunt_render::SunPreset::Film),
+            shot(stunt_render::SunPreset::Dusk),
+            palette_colour(FACET_INDEX, PaletteControls::default().sky),
+        ) else {
+            return;
+        };
+        // The noon sun stands overhead, so the wall takes the fill alone; at dusk it takes the
+        // orange sun too, warmer than its own palette colour, which a white light would keep.
+        let warmth = |rgb: [u8; 3]| f64::from(rgb[0]) / f64::from(rgb[2].max(1));
+        let (before, after) = (centre(&film), centre(&dusk));
+        assert_ne!(before, pixel(&film, 0, 0), "the wall fills the centre");
+        assert!(
+            warmth(after) > warmth(before) * 1.1,
+            "{before:?} -> {after:?}"
+        );
+        assert!(
+            warmth(after) > warmth(unlit) * 1.03,
+            "{unlit:?} -> {after:?}"
+        );
+    });
+}
+
+#[test]
+fn dusk_and_a_night_sun_light_window_panes_and_dawn_and_noon_do_not() {
+    common::gpu_test(|| {
+        let shot = |sky, sun| {
+            let effects = ModernEffects { sun, ..DETAIL };
+            shoot_scene_at(
+                &wall_scene_under(45, 40.0, sky),
+                Look::Modern,
+                effects,
+                25.0,
+            )
+        };
+        let (Some(noon), Some(night), Some(dawn), Some(dusk)) = (
+            shot(0x002D, stunt_render::SunPreset::Film),
+            shot(0x4000, stunt_render::SunPreset::Film),
+            shot(0x002D, stunt_render::SunPreset::Dawn),
+            shot(0x002D, stunt_render::SunPreset::Dusk),
+        ) else {
+            return;
+        };
+        let lit = |page: &RenderedPage| {
+            (0..page.height() as usize)
+                .flat_map(|y| (0..page.width() as usize).map(move |x| (x, y)))
+                .filter(|&(x, y)| {
+                    let [r, g, b] = pixel(page, x, y);
+                    r > 200 && g > 140 && u16::from(r) > u16::from(b) + 60
+                })
+                .count()
+        };
+        assert_eq!(lit(&noon), 0, "no pane is lit at noon");
+        assert_eq!(lit(&dawn), 0, "no pane is lit at dawn");
+        assert!(lit(&dusk) > 100, "{} lit pixels at dusk", lit(&dusk));
+        assert!(lit(&night) > 100, "{} lit pixels at night", lit(&night));
     });
 }
 
@@ -2408,12 +2505,17 @@ fn cloud_shadows_darken_lit_ground_and_never_brighten_it() {
 /// A scenery prop wall 80 m wide and `height` tall facing the camera 60 m ahead, in palette
 /// `index`, over the sky.
 fn wall_scene(index: u8, height: f32) -> FilmScene {
+    wall_scene_under(index, height, 0x002D)
+}
+
+/// [`wall_scene`] in a film whose variable 13 is `sky`.
+fn wall_scene_under(index: u8, height: f32, sky: u16) -> FilmScene {
     let mut ir = flat_world([[0.0; 2]; 4], index, SCENERY_PROP);
     ir.vertices = [[-40.0, 0.0], [-40.0, height], [40.0, height], [40.0, 0.0]]
         .map(|[x, y]| vertex([x, y, -60.0], [0.0, 0.0, 1.0], index, SCENERY_PROP))
         .to_vec();
     FilmScene::new(
-        film_looking_at([0.0, 10.0, 0.0], [0.0, 10.0, -60.0], Vec::new(), 0x002D),
+        film_looking_at([0.0, 10.0, 0.0], [0.0, 10.0, -60.0], Vec::new(), sky),
         HashMap::new(),
         Some(world_of(ir)),
     )

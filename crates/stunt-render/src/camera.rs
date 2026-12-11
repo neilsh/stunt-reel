@@ -121,7 +121,7 @@ pub struct ModernUniform {
 
 /// A [`SunPreset`]'s constants ([`ModernUniform::with_sun_preset`]).
 struct TimeOfDay {
-    /// The side of the film's sun plane the sun stands on: `1` for `+x`, `-1` for `-x`.
+    /// The side the sun stands toward: `1` for `+x`, `-1` for `-x`.
     side: f32,
     sun: [f32; 3],
     zenith: [f32; 3],
@@ -273,7 +273,7 @@ impl ModernUniform {
     /// The share of window panes lit at dusk, and under a film's own sun at night
     /// ([`NIGHT_WINDOWS_FROM`](Self::NIGHT_WINDOWS_FROM)).
     pub const LIT_WINDOWS: f32 = 0.4;
-    /// How much stronger the lamps glow at dusk.
+    /// The lamps' share of white at dusk, a multiple of their own, capped at white.
     pub const DUSK_LAMPS: f32 = 1.5;
     /// The night term (`|variable 13| - 0x2000`) from which a film's own sun lights the windows:
     /// where `PLAYONE` turns its lights on (`PaletteControls::film_palette`).
@@ -303,7 +303,7 @@ impl ModernUniform {
         lamps: Self::DUSK_LAMPS,
     };
 
-    /// This uniform under the time of day `preset`: a low sun on the film's sun plane, its
+    /// This uniform under the time of day `preset`: a low sun toward `+x` or `-x` keeping the film sun's `z`, its
     /// colour, a dimmer bluer fill, a re-tinted sky and haze, a wider glow and a warmer grade.
     /// [`SunPreset::Film`] leaves it.
     #[must_use]
@@ -1448,13 +1448,22 @@ mod tests {
     }
 
     #[test]
-    fn the_film_preset_leaves_the_uniform_as_before() {
-        let film = ModernUniform::for_sun(0x002D).with_effects(at(SunPreset::Film));
-        let before = ModernUniform::for_sun(0x002D).with_effects(ModernEffects {
-            detail: true,
-            ..ModernEffects::default()
+    #[expect(
+        clippy::float_cmp_const,
+        reason = "each field is copied from a constant or the same function, never recomputed"
+    )]
+    fn the_film_preset_keeps_the_films_sun_glow_grade_and_no_time_of_day() {
+        let film = ModernUniform::for_sun(0x002D).with_effects(ModernEffects {
+            grade: true,
+            ..at(SunPreset::Film)
         });
-        assert_eq!(bytemuck::bytes_of(&film), bytemuck::bytes_of(&before));
+        let [x, y, z] = ShadeLight::world(0x002D).sun_direction();
+        assert_eq!(film.sun, [x, y, z, ModernUniform::SUN]);
+        assert_eq!(
+            film.glow[1],
+            ModernUniform::GLOW_OUTER_DEGREES.to_radians().cos()
+        );
+        assert_eq!(film.grade[2], ModernUniform::GRADE_WARM);
         assert_eq!(film.tod, [[0.0; 4]; 4]);
     }
 
