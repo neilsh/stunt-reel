@@ -1,0 +1,157 @@
+//! Pins the modern look's rotor blur (`rotors.rs`, #2254): a blade turned by bank word `0x14`
+//! draws a disc over the ring it sweeps once var 10 runs fast, and the arm alone while var 10
+//! holds still; the Mode 13h look draws the arm either way.
+//!
+//! Skips when no GPU adapter is available (see common); fails instead of skipping under
+//! `STUNT_REQUIRE_GPU=1` (ADR 0006).
+
+use std::collections::HashMap;
+
+use crate::common;
+use crate::modern::pixel;
+
+use stunt_core::contracts::{
+    ActorTransform, BankVariables, CameraTransform, PaletteControls, TrajectoryRecord,
+};
+use stunt_core::flm::{FilmTimeline, SliceKeyframe};
+use stunt_core::scene::{FilmScene, RelitShapes};
+use stunt_core::sod::{
+    DecodeMode, OP_COLOR, OP_ID, OP_POLYZ, OP_POPRELMAT, OP_PUSHRELMAT, OP_RETURN, OP_ROTZ,
+    OP_VECTORS, ShadeLight, decode_sod_lit,
+};
+use stunt_render::{Look, Offscreen, RenderOptions, RenderedPage};
+
+/// The rotor's shape id.
+const ROTOR: u16 = 12;
+
+/// The tick each page is drawn at: var 10's low byte is 0 there in both films, so the blade
+/// lies along raw +x.
+const TICK: u32 = 32;
+
+/// A shape whose one blade, raw x 1 to 6 m, turns about raw z on bank word `0x14`, drawn in
+/// both windings so it shows from either side.
+fn rotor_stream() -> Vec<u8> {
+    let mut words = vec![OP_ID, 10, 0, 0, 0, OP_PUSHRELMAT, OP_ROTZ, 0x14];
+    let points: [[i16; 3]; 3] = [[1, 0, 0], [6, 1, 0], [6, -1, 0]];
+    words.extend([OP_VECTORS, 3, 0]);
+    #[expect(
+        clippy::cast_sign_loss,
+        reason = "a word holds the raw coordinate's bits"
+    )]
+    words.extend(points.iter().flatten().map(|&c| c as u16));
+    words.extend([OP_COLOR, 15, OP_POLYZ, 3, 0, 12, 24]);
+    words.extend([OP_COLOR, 15, OP_POLYZ, 3, 0, 24, 12]);
+    words.extend([OP_POPRELMAT, OP_RETURN]);
+    words.iter().flat_map(|w| w.to_le_bytes()).collect()
+}
+
+/// A film one slice a tick to tick 40, the rotor at the origin seen head on from 20 m along
+/// +z, var 10 climbing `rate` steps a tick.
+fn film(rate: u16) -> FilmTimeline {
+    let slices = (0..=40u16)
+        .map(|tick| SliceKeyframe {
+            record: TrajectoryRecord {
+                tick: u32::from(tick),
+                camera: CameraTransform {
+                    eye: [0.0, 0.0, 20.0],
+                    target: [0.0, 0.0, 0.0],
+                    fov_degrees: 45.0,
+                    ..Default::default()
+                },
+                actors: vec![ActorTransform {
+                    actor_id: 1,
+                    model_name: "ROTOR".to_string(),
+                    shape_id: ROTOR,
+                    rotation_quat: [0.0, 0.0, 0.0, 1.0],
+                    position_meters: [0.0; 3],
+                    state_mask: 0,
+                    casts_shadow: false,
+                    view: false,
+                    joint_angles_bam: Vec::new(),
+                }],
+                audio_cues: Vec::new(),
+                palette: PaletteControls::default(),
+                bank: BankVariables {
+                    var10: rate.wrapping_mul(tick),
+                    var12: 0,
+                },
+            },
+            tick: u32::from(tick),
+            tick_duration: 1,
+        })
+        .collect();
+    FilmTimeline::new(slices, Vec::new())
+}
+
+/// The rotor film with var 10 climbing `rate` a tick.
+fn scene(rate: u16) -> FilmScene {
+    let world = ShadeLight::WORLD_0X2D;
+    let stream = rotor_stream();
+    let shape = decode_sod_lit(&stream, "ROTOR", None, DecodeMode::Lenient, world)
+        .expect("decode the rotor");
+    let streams = HashMap::from([(ROTOR, ("ROTOR".to_string(), stream))]);
+    FilmScene::new(film(rate), HashMap::from([(ROTOR, shape)]), None)
+        .with_relit_shapes(RelitShapes::new(streams, world))
+}
+
+/// `scene`'s page at [`TICK`] in `look`; `None` without a GPU.
+fn shoot(scene: &FilmScene, look: Look) -> Option<RenderedPage> {
+    let mut test = common::gpu_or_skip_offscreen(
+        scene,
+        Offscreen::new(320, 240),
+        RenderOptions {
+            look,
+            ..RenderOptions::default()
+        },
+    )?;
+    #[expect(clippy::cast_precision_loss, reason = "a small tick")]
+    Some(test.draw(&scene.frame(TICK as f32)))
+}
+
+/// Points on the ring the blade sweeps that the blade at rest (along screen x) leaves clear:
+/// 3.5 m above and below the hub, about 51 pixels at 20 m.
+const RING: [(usize, usize); 2] = [(160, 69), (160, 171)];
+
+/// How many pixels differ between `a` and `b`.
+fn differing(a: &RenderedPage, b: &RenderedPage) -> usize {
+    let (w, h) = (a.width() as usize, a.height() as usize);
+    (0..h)
+        .flat_map(|y| (0..w).map(move |x| (x, y)))
+        .filter(|&(x, y)| pixel(a, x, y) != pixel(b, x, y))
+        .count()
+}
+
+#[test]
+fn a_fast_rotor_draws_a_disc_and_a_still_one_its_arm() {
+    common::gpu_test(|| {
+        let Some(still) = shoot(&scene(0), Look::Modern) else {
+            return;
+        };
+        let fast = shoot(&scene(32), Look::Modern).expect("a GPU drew one page");
+        for (x, y) in RING {
+            assert_ne!(
+                pixel(&fast, x, y),
+                pixel(&still, x, y),
+                "the disc covers the ring at ({x}, {y})"
+            );
+        }
+        assert!(
+            differing(&fast, &still) > 3000,
+            "the disc covers the swept ring: {} pixels differ",
+            differing(&fast, &still)
+        );
+        // Off the ring nothing changes.
+        assert_eq!(pixel(&fast, 5, 5), pixel(&still, 5, 5));
+    });
+}
+
+#[test]
+fn mode13h_draws_the_arm_at_any_speed() {
+    common::gpu_test(|| {
+        let Some(still) = shoot(&scene(0), Look::Mode13h) else {
+            return;
+        };
+        let fast = shoot(&scene(32), Look::Mode13h).expect("a GPU drew one page");
+        assert_eq!(still.rgba(), fast.rgba());
+    });
+}

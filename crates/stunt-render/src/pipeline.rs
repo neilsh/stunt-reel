@@ -146,7 +146,8 @@ pub(crate) struct RenderPipelines {
     /// allows depth bias only on triangles, so it compares `GreaterEqual` without the `[I5]`
     /// bias.
     pub(crate) edge_decal_pipeline: wgpu::RenderPipeline,
-    /// The modern look's particle explosions (`crate::particles`); `None` in every other look.
+    /// The modern look's particle explosions, smoke and rotor blur (`crate::particles`,
+    /// `crate::rotors`); `None` in every other look.
     pub(crate) particles: Option<ParticlePipelines>,
     /// The parity look's painted actors (`crate::paint`); `None` in every other look.
     pub(crate) actor_paint: Option<ActorPaintPipelines>,
@@ -836,12 +837,11 @@ impl RenderPipelines {
 
             let particles = spawn(scope, || {
                 // Only what the effects draw: the sparks' blend for particle explosions, the
-                // discs for billboard smoke.
+                // discs for billboard smoke; the rotor blur always draws.
                 let sparks =
                     (effects.explosions != Explosions::Cels).then_some(effects.sparks.blend);
                 let cards = effects.smoke == Smoke::Billboards || effects.dust;
-                let any = sparks.is_some() || effects.smoke != Smoke::Cels || effects.dust;
-                (look == Look::Modern && any).then(|| {
+                (look == Look::Modern).then(|| {
                     particle_pipelines(
                         device,
                         &shader_module,
@@ -1559,7 +1559,7 @@ pub(crate) struct ParticlePipelines {
     /// colour, read from the spheres' instance layout.
     /// `None` unless smoke draws as billboards.
     pub(crate) smoke_cards: Option<wgpu::RenderPipeline>,
-    /// The spinning rotors' blended triangles (#2254 prototype): depth-tested, no depth write,
+    /// The spinning rotors' blended triangles (`crate::rotors`): depth-tested, no depth write,
     /// premultiplied over, both faces.
     pub(crate) rotors: wgpu::RenderPipeline,
 }

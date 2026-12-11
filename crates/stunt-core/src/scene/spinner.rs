@@ -21,7 +21,7 @@ pub struct SpinClock {
     /// Var 10 at the frame: its low byte is word [`SPIN_OPERAND`]'s high byte.
     pub var10: u16,
     /// Var 10's change a tick, averaged over the 16 ticks before the frame, in steps of 1/256
-    /// turn.
+    /// turn; before tick 16 the change since tick 0 over 16, so it reads low there.
     pub step: i16,
 }
 
@@ -417,6 +417,53 @@ mod tests {
             panic!("one spinner, got {posed:?}");
         };
         assert_eq!(rotor.triangles, vec![3, 6]);
+    }
+
+    /// The test shape at rest, authored as an open model is: its blades and wheel turn by
+    /// [`JointTurn`]s that [`crate::sod::pose_joints`] applies.
+    fn authored() -> SodModelIr {
+        use crate::contracts::{JointTurn, NodeKind, VisibilityCondition};
+        let mut ir = shape(AngleBank::REST);
+        let joints = [
+            (SPIN_OPERAND, PIVOT, [0.0, 1.0, 0.0], 3, 6),
+            (WHEEL_OPERAND, [0.0, 0.5, 2.0], [1.0, 0.0, 0.0], 9, 3),
+        ];
+        for (operand, pivot, axis, vertex_offset, vertex_count) in joints {
+            ir.allocate_node(
+                "PART",
+                None,
+                [0.0; 16],
+                VisibilityCondition::Always,
+                NodeKind::ArticulatedJoint {
+                    joint_tag: String::new(),
+                    rest_matrix: [0.0; 16],
+                    turn: Some(JointTurn {
+                        operand,
+                        pivot,
+                        axis,
+                        vertex_offset,
+                        vertex_count,
+                    }),
+                },
+            );
+        }
+        ir
+    }
+
+    #[test]
+    fn an_open_models_joint_turn_on_word_0x14_gives_the_same_rotor() {
+        let ir = authored();
+        let bank = AngleBank::REST.with(WHEEL_OPERAND, 0x4000);
+        let posed = find_spinners(|b| crate::sod::pose_joints(&ir, b), bank);
+        let decoded = find_spinners(|b| Some(shape(b)), bank);
+        let ([open], [game]) = (posed.as_slice(), decoded.as_slice()) else {
+            panic!("one spinner each, got {posed:?} and {decoded:?}");
+        };
+        assert_eq!(open.triangles, game.triangles);
+        assert_eq!(open.palette_index, game.palette_index);
+        assert!(open.axis[1].abs() > 0.999, "axis {:?}", open.axis);
+        assert!((open.radius - game.radius).abs() < 1e-3);
+        assert!(axis_distance(PIVOT, open.pivot, open.axis) < 1e-3);
     }
 
     #[test]

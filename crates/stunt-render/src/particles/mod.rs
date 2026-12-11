@@ -896,7 +896,7 @@ pub(crate) struct ParticleGpu {
     /// [`Smoke::Billboards`]' discs, farthest first.
     smoke_cards: GrowBuffer,
     smoke_card_count: u32,
-    /// The spinning rotors' blended triangles (#2254 prototype).
+    /// The spinning rotors' blended triangles (`crate::rotors`).
     rotors: GrowBuffer,
     rotor_count: u32,
 }
