@@ -4,11 +4,11 @@ group = "hills"
 
 [[prop]]
 id = 0x020F
-generator = "hill:peak:olive"
+generator = "hill:mesa:lighthouse:z"
 
 [[prop]]
 id = 0x0210
-generator = "hill:peak:olive"
+generator = "hill:mesa:lighthouse:z"
 
 [[prop]]
 id = 0x0213
@@ -18,35 +18,35 @@ generator = "hill:peak:sand"
 
 [[prop]]
 id = 0x0214
-generator = "hill:peak:olive"
+generator = "hill:crag:brown:capped:z"
 
 [[prop]]
 id = 0x02A0
-generator = "hill:peak:olive"
+generator = "hill:crag:brown:tall"
 
 [[prop]]
 id = 0x02A1
-generator = "hill:peak:olive"
+generator = "hill:crag:brown:flat:z"
 
 [[prop]]
 id = 0x02A5
-generator = "hill:peak:grass"
+generator = "hill:crag:stone:water"
 
 [[prop]]
 id = 0x02A6
-generator = "hill:peak:grass"
+generator = "hill:crag:stone:vee"
 
 [[prop]]
 id = 0x030C
-generator = "hill:corner:olive"
+generator = "hill:wedge:stone:turf:z"
 
 [[prop]]
 id = 0x030E
-generator = "hill:corner:olive"
+generator = "hill:wedge:stone:turf:2"
 
 [[prop]]
 id = 0x0310
-generator = "hill:corner:olive"
+generator = "hill:wedge:stone:ridge"
 
 [[prop]]
 id = 0x0312
@@ -54,49 +54,48 @@ generator = "hill:corner:olive"
 
 [[prop]]
 id = 0x0314
-generator = "hill:corner:olive"
+generator = "hill:wedge:stone:strip:z"
 
 [[prop]]
 id = 0x0315
-generator = "hill:corner:olive"
+generator = "hill:wedge:stone:strip:z"
 
 [[prop]]
 id = 0x0350
-generator = "hill:corner:olive"
+generator = "hill:wedge:stone:spur:z"
 
 [[prop]]
 id = 0x0368
-generator = "hill:corner:olive"
+generator = "hill:ramps:brown"
 
 [[prop]]
 id = 0x0369
-generator = "hill:corner:olive"
+generator = "hill:ridge:brown"
 
 [[prop]]
 id = 0x036B
 solid = true
-generator = "arch:tan"
-yaw = 1
+generator = "hill:ramp:brown"
 
 [[prop]]
 id = 0x03D4
-generator = "hill:peak:grass"
+generator = "hill:crag:stone:0"
 
 [[prop]]
 id = 0x03D5
-generator = "hill:peak:grass"
+generator = "hill:tunnel:stone:0"
 
 [[prop]]
 id = 0x03D6
-generator = "hill:peak:grass"
+generator = "hill:crag:stone:shards"
 
 [[prop]]
 id = 0x03D7
-generator = "hill:peak:grass"
+generator = "hill:tunnel:stone:1"
 
 [[prop]]
 id = 0x03DA
-generator = "hill:peak:grass"
+generator = "hill:crag:stone:jagged"
 
 [[prop]]
 id = 0x0401
@@ -120,7 +119,7 @@ generator = "hill:peak:olive"
 
 [[prop]]
 id = 0x0446
-generator = "hill:peak:olive"
+generator = "hill:wedge:olive:road"
 
 [[prop]]
 id = 0x0447
@@ -128,7 +127,7 @@ generator = "hill:peak:olive"
 
 [[prop]]
 id = 0x0448
-generator = "hill:peak:olive"
+generator = "hill:wedge:olive:road:2"
 
 [[prop]]
 id = 0x044B
@@ -136,11 +135,11 @@ generator = "hill:peak:olive"
 
 [[prop]]
 id = 0x0450
-generator = "hill:peak:grass"
+generator = "hill:crag:stone:slope"
 
 [[prop]]
 id = 0x0452
-generator = "hill:corner:olive"
+generator = "hill:wedge:stone:corner"
 
 [[prop]]
 id = 0x0465
@@ -150,7 +149,7 @@ generator = "hill:peak:olive"
 [[prop]]
 id = 0x0466
 solid = true
-generator = "hill:peak:olive"
+generator = "hill:crag:brown:low:pad"
 
 [[prop]]
 id = 0x0467
@@ -160,32 +159,32 @@ generator = "hill:peak:olive"
 [[prop]]
 id = 0x0468
 solid = true
-generator = "hill:peak:olive"
+generator = "hill:crag:brown:low"
 
 [[prop]]
 id = 0x0473
-generator = "hill:peak:olive"
+generator = "hill:patch:olive:0:z"
 
 [[prop]]
 id = 0x0474
-generator = "hill:peak:olive"
+generator = "hill:patch:olive:1:z"
 
 [[prop]]
 id = 0x0475
-generator = "hill:peak:olive"
+generator = "hill:patch:olive:2:z"
 
 [[prop]]
 id = 0x0476
-generator = "hill:peak:olive"
+generator = "hill:patch:olive:3"
 
 [[prop]]
 id = 0x0477
-generator = "hill:peak:olive"
+generator = "hill:patch:olive:4"
 
 [[prop]]
 id = 0x0479
 solid = true
-generator = "rock:grey"
+generator = "hill:canyon:0"
 
 [[prop]]
 id = 0x047A
@@ -220,13 +219,11 @@ yaw = 1
 [[prop]]
 id = 0x0482
 solid = true
-generator = "crater:edge"
-yaw = 3
+generator = "hill:canyon:water"
 
 [[prop]]
 id = 0x0483
-generator = "crater:edge"
-yaw = 3
+generator = "hill:canyon:water"
 
 [[prop]]
 id = 0x0484
@@ -252,22 +249,42 @@ generator = "rock:grey"
 [[prop]]
 id = 0x048A
 solid = true
-generator = "rock:grey"
+generator = "hill:canyon:1"
+
+[[prop]]
+id = 0x048B
+solid = true
+generator = "hill:canyon:1:z"
 
 [[prop]]
 id = 0x048C
 solid = true
-generator = "rock:grey"
+generator = "hill:canyon:2:z"
+
+[[prop]]
+id = 0x048D
+solid = true
+generator = "hill:canyon:2:z"
 
 [[prop]]
 id = 0x048F
 solid = true
-generator = "rock:grey"
+generator = "hill:canyon:3:z"
+
+[[prop]]
+id = 0x0490
+solid = true
+generator = "hill:canyon:3:z"
 
 [[prop]]
 id = 0x0491
 solid = true
-generator = "rock:grey"
+generator = "hill:canyon:4"
+
+[[prop]]
+id = 0x0492
+solid = true
+generator = "hill:canyon:4"
 
 [[prop]]
 id = 0x0493
@@ -287,12 +304,22 @@ generator = "rock:grey"
 [[prop]]
 id = 0x0499
 solid = true
-generator = "rock:grey"
+generator = "hill:canyon:bridge:z"
+
+[[prop]]
+id = 0x049A
+solid = true
+generator = "hill:canyon:bridge:z"
 
 [[prop]]
 id = 0x049B
 solid = true
-generator = "rock:grey"
+generator = "hill:canyon:5"
+
+[[prop]]
+id = 0x049C
+solid = true
+generator = "hill:canyon:5"
 
 [[prop]]
 id = 0x049D
@@ -349,11 +376,11 @@ generator = "hill:mesa:sand"
 
 [[prop]]
 id = 0x05EA
-generator = "hill:peak:olive"
+generator = "hill:crag:brown:blade"
 
 [[prop]]
 id = 0x05EC
-generator = "hill:peak:olive"
+generator = "hill:crag:brown:steep"
 
 [[prop]]
 id = 0x05EE
@@ -381,25 +408,20 @@ generator = "hill:peak:sand"
 
 [[prop]]
 id = 0x063B
-generator = "hill:peak:grass"
+generator = "hill:crag:stone:cluster"
 
 [[prop]]
 id = 0x0644
-generator = "hill:peak:grass"
+generator = "hill:tunnel:stone:2"
 
 [[prop]]
 id = 0x0645
-generator = "hill:peak:grass"
+generator = "hill:crag:stone:spikes:z"
 
 [[prop]]
 id = 0x0646
-generator = "hill:peak:grass"
+generator = "hill:crag:stone:wedge"
 
 [[prop]]
 id = 0x0647
-generator = "hill:corner:olive"
-
-[[prop]]
-id = 0x3F50
-solid = true
-generator = "hill:peak:grass"
+generator = "hill:wedge:stone:pair"

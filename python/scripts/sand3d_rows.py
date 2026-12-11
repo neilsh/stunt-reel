@@ -38,6 +38,7 @@ FAMILIES: dict[str, tuple[str, ...]] = {
         "tree:lowpoly:palm",
         "tree:lowpoly:poplar",
     ),
+    "boat": ("boat", "vehicle:sailboat", "vehicle:rowboat", "vehicle:tugboat", "vehicle:riverboat"),
 }
 
 

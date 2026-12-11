@@ -381,3 +381,24 @@ def test_varied_foliage_only_shades_darker_and_wood_only_lighter(
             )
             changed[k] += now != was
     assert min(changed) > 50
+
+
+def test_a_hull_outline_runs_bow_point_to_full_beam_to_transom(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A hull's half outline starts at the bow's point, reaches full beam and ends at the transom,
+    so its hull fills the box's width and length."""
+    hull = _load(monkeypatch, "parts/hull.py")
+    for steps in (2, 3):
+        outline = hull.half_plan(0.4, 0.7, steps)
+        assert outline[0] == (0, 0)
+        assert outline[-1] == (0.7, 1.0)
+        assert max(u for u, _ in outline) == 1
+        assert [v for _, v in outline] == sorted(v for _, v in outline)
+
+
+def test_a_batten_is_the_sail_cut_between_two_heights(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Clipping a sail's outline keeps the part between the heights, its sides on the outline."""
+    hull = _load(monkeypatch, "parts/hull.py")
+    strip = hull.clip([(0, 0), (1, 0), (0, 1)], 0.4, 0.6)
+    assert sorted(strip) == pytest.approx(sorted([(0, 0.4), (0.6, 0.4), (0.4, 0.6), (0, 0.6)]))
