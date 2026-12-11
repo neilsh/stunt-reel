@@ -28,3 +28,11 @@
     Averaged over the 16 ticks before, the step stays at 16 or more through the span, so no frame falls back to arms.
     The true-angle blades and the slow ghost still hold still for those 5 ticks, as var 10 does.
   - Clips with A, B, D and E (`disc-smear`) are in `/mnt/project-files/2254-rotor-blur/round2/`.
+
+## 2026-12-11: E fainter, and a multi-layer disc
+
+- **Question**: E with a fainter smear (Neil), and the flight-sim "multi-layer blur disc" (Neil) as F.
+- **Method**: `DBG_ROTOR_SMEAR_FADE=<scale>` scales the smear's opacity at full speed; `DBG_ROTORS=layers` draws the blades below the ramp, then a disc of blurred blades (one sector per blade, a bright leading edge whose smear fades behind, turning at var 10 over 8) that gives way from 28 to 48 steps a tick to the plain disc.
+  The blade count is the runs of 5° directions about the axis taken by vertices past 0.6 of the radius.
+- **Result**: clips in `/mnt/project-files/2254-rotor-blur/round3/` (E at 1.0, 0.6 and 0.35) and `round4/` (A, B, E at 0.6, F).
+  At these films' 20 to 40 steps a tick F shows mostly its blurred-blade disc.

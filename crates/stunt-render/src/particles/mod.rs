@@ -736,8 +736,11 @@ pub(crate) struct RotorVertex {
     pub(crate) position_alpha: [f32; 4],
     /// Its face's eye-relative normal, then its distance from the axis over the radius (a disc).
     pub(crate) normal_radial: [f32; 4],
-    /// x: palette index; y: 0 a blade, 1 a disc; z, w unused.
+    /// x: palette index; y: 0 a blade, 1 a disc, 2 a disc of blurred blades; z, w unused.
     pub(crate) info: [u32; 4],
+    /// A disc's corner: its angle about the axis, the blade count, the blades' phase (radians),
+    /// unused.
+    pub(crate) disc: [f32; 4],
 }
 
 /// One spark as `vs_modern_spark` reads it.

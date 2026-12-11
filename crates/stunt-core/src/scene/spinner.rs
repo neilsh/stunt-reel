@@ -40,6 +40,8 @@ pub struct Spinner {
     pub triangles: Vec<u32>,
     /// The palette index most of its vertices carry.
     pub palette_index: u8,
+    /// Its blades: the runs of directions about the axis its outer vertices take, at least 1.
+    pub blades: u32,
 }
 
 type V3 = [f32; 3];
@@ -301,6 +303,7 @@ fn spinner(ir: &SodModelIr, members: &[TriangleSpin]) -> Option<Spinner> {
     let mut radius = 0.0f32;
     let mut hub = f32::MAX;
     let mut counts = [0u32; 256];
+    let mut points = Vec::new();
     for m in members {
         for k in 0..3 {
             let index = ir
@@ -311,6 +314,7 @@ fn spinner(ir: &SodModelIr, members: &[TriangleSpin]) -> Option<Spinner> {
             let r = axis_distance(v.position, pivot, axis);
             radius = radius.max(r);
             hub = hub.min(r);
+            points.push(v.position);
             if let Some(c) = counts.get_mut(usize::from(v.palette_index)) {
                 *c += 1;
             }
@@ -319,6 +323,7 @@ fn spinner(ir: &SodModelIr, members: &[TriangleSpin]) -> Option<Spinner> {
     let palette_index = (0..=255u8)
         .max_by_key(|&i| counts.get(usize::from(i)).copied().unwrap_or(0))
         .unwrap_or(0);
+    let blades = blade_count(&points, pivot, axis, radius);
     (radius > 0.05).then(|| Spinner {
         pivot,
         axis,
@@ -326,5 +331,42 @@ fn spinner(ir: &SodModelIr, members: &[TriangleSpin]) -> Option<Spinner> {
         hub,
         triangles: members.iter().map(|m| m.first).collect(),
         palette_index,
+        blades,
     })
+}
+
+/// The runs of 5-degree directions about `axis` that `points` farther than 0.6 `radius` from it
+/// take, at least 1.
+fn blade_count(points: &[V3], pivot: V3, axis: V3, radius: f32) -> u32 {
+    const BINS: usize = 72;
+    let helper = if axis[0].abs() < 0.9 {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let Some(u) = normalize(cross(axis, helper)) else {
+        return 1;
+    };
+    let v = cross(axis, u);
+    let mut taken = [false; BINS];
+    for &p in points {
+        if axis_distance(p, pivot, axis) < 0.6 * radius {
+            continue;
+        }
+        let r = sub(p, pivot);
+        let angle = dot(r, v).atan2(dot(r, u)).rem_euclid(std::f32::consts::TAU);
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "an angle in 0..TAU over 5 degrees"
+        )]
+        let bin = (angle / std::f32::consts::TAU * BINS as f32) as usize % BINS;
+        if let Some(t) = taken.get_mut(bin) {
+            *t = true;
+        }
+    }
+    let runs = (0..BINS)
+        .filter(|&i| taken.get(i) == Some(&true) && taken.get((i + BINS - 1) % BINS) != Some(&true))
+        .count();
+    u32::try_from(runs.max(1)).unwrap_or(1)
 }

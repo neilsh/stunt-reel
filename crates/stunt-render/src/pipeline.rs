@@ -1731,7 +1731,7 @@ fn particle_pipelines(
     let rotor_buffers = [Some(wgpu::VertexBufferLayout {
         array_stride: size_of::<crate::particles::RotorVertex>() as u64,
         step_mode: wgpu::VertexStepMode::Vertex,
-        attributes: &wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Uint32x4],
+        attributes: &wgpu::vertex_attr_array![0 => Float32x4, 1 => Float32x4, 2 => Uint32x4, 3 => Float32x4],
     })];
     let rotors = create_pipeline(
         device,

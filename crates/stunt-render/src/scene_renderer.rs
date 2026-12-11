@@ -535,6 +535,9 @@ enum RotorStyle {
     SlowGhost,
     /// The disc, with the blades smeared as [`Self::Smear`] draws them (B + C).
     DiscSmear,
+    /// Layers by speed: the blades, then a disc of blurred blades turning slowly, then a
+    /// plain disc.
+    Layers,
 }
 
 impl RotorStyle {
@@ -544,6 +547,7 @@ impl RotorStyle {
             Ok("smear") => Self::Smear,
             Ok("slow") => Self::SlowGhost,
             Ok("disc-smear") => Self::DiscSmear,
+            Ok("layers") => Self::Layers,
             _ => Self::Arms,
         }
     }
@@ -560,6 +564,9 @@ const ROTOR_DISC: f32 = 0.3;
 const ROTOR_SMEAR: u32 = 8;
 /// The sweep between a smear's copies, in radians (3 degrees).
 const ROTOR_SMEAR_STEP: f32 = std::f32::consts::PI / 60.0;
+/// Steps a tick over which [`RotorStyle::Layers`]' disc of blurred blades gives way to the
+/// plain disc.
+const ROTOR_LAYERS: (f32, f32) = (28.0, 48.0);
 /// How much slower the slow ghost turns.
 const ROTOR_SLOW: u16 = 8;
 
@@ -613,6 +620,12 @@ impl LitShape {
             ),
         }
     }
+}
+
+/// 0 below `from`, 1 above `to`, smooth between.
+fn smoothstep(from: f32, to: f32, x: f32) -> f32 {
+    let t = ((x - from) / (to - from)).clamp(0.0, 1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
 /// How far a rotor turning `step` angle steps a tick has blurred, 0 (its arms) to 1.
@@ -681,6 +694,7 @@ fn push_blades(
                 position_alpha: [p.x, p.y, p.z, alpha],
                 normal_radial: [normal.x, normal.y, normal.z, 0.0],
                 info: [u32::from(v.palette_index), 0, 0, 0],
+                disc: [0.0; 4],
             });
         }
     }
@@ -692,6 +706,19 @@ const DISC_SEGMENTS: usize = 48;
 
 /// Pushes `spinner`'s blur disc through `matrix` at `alpha` (before its radial profile).
 fn push_disc(corners: &mut Vec<RotorVertex>, spinner: &Spinner, matrix: &Mat4, alpha: f32) {
+    push_disc_of(corners, spinner, matrix, alpha, 1, 0.0);
+}
+
+/// Pushes `spinner`'s disc of `kind` (1 plain, 2 blurred blades at `phase` radians) through
+/// `matrix` at `alpha`.
+fn push_disc_of(
+    corners: &mut Vec<RotorVertex>,
+    spinner: &Spinner,
+    matrix: &Mat4,
+    alpha: f32,
+    kind: u32,
+    phase: f32,
+) {
     if alpha <= 0.004 {
         return;
     }
@@ -706,13 +733,16 @@ fn push_disc(corners: &mut Vec<RotorVertex>, spinner: &Spinner, matrix: &Mat4, a
         let t = inner + (1.0 - inner) * ring as f32 / DISC_RINGS as f32;
         let a = std::f32::consts::TAU * segment as f32 / DISC_SEGMENTS as f32;
         let local = pivot + (u * a.cos() + v * a.sin()) * t * spinner.radius;
-        (matrix.transform_point3(local), t)
+        (matrix.transform_point3(local), t, a)
     };
-    let mut push = |(p, t): (Vec3, f32)| {
+    #[expect(clippy::cast_precision_loss, reason = "a few blades")]
+    let blades = spinner.blades as f32;
+    let mut push = |(p, t, a): (Vec3, f32, f32)| {
         corners.push(RotorVertex {
             position_alpha: [p.x, p.y, p.z, alpha],
             normal_radial: [normal.x, normal.y, normal.z, t],
-            info: [u32::from(spinner.palette_index), 1, 0, 0],
+            info: [u32::from(spinner.palette_index), kind, 0, 0],
+            disc: [a, blades, phase, 0.0],
         });
     };
     for ring in 0..DISC_RINGS {
@@ -1770,6 +1800,26 @@ impl SceneRenderer {
                     blades(0.0, 1.0 - spin, corners);
                     blades(slow_turn, ROTOR_GHOST * spin, corners);
                     push_disc(corners, spinner, &matrix, ROTOR_DISC * spin);
+                }
+                RotorStyle::Layers => {
+                    let speed = f32::from(frame.spin.step.unsigned_abs().min(255));
+                    let fast = smoothstep(ROTOR_LAYERS.0, ROTOR_LAYERS.1, speed);
+                    let slow_phase = f32::from((frame.spin.var10 / ROTOR_SLOW) & 0xFF) * step_angle;
+                    blades(0.0, 1.0 - spin, corners);
+                    push_disc_of(
+                        corners,
+                        spinner,
+                        &matrix,
+                        0.55 * spin * (1.0 - fast),
+                        2,
+                        slow_phase,
+                    );
+                    push_disc(
+                        corners,
+                        spinner,
+                        &matrix,
+                        ROTOR_DISC * spin * (0.5 + 0.5 * fast),
+                    );
                 }
                 RotorStyle::Smear | RotorStyle::DiscSmear => {
                     if self.rotor_style == RotorStyle::DiscSmear {

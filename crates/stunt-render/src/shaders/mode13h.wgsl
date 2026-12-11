@@ -3477,6 +3477,7 @@ struct RotorOutput {
     @location(2) @interpolate(flat) normal: vec3<f32>,
     @location(3) @interpolate(flat) alpha: f32,
     @location(4) @interpolate(flat) info: vec4<u32>,
+    @location(5) @interpolate(perspective) disc: vec4<f32>,
 };
 
 @vertex
@@ -3484,6 +3485,7 @@ fn vs_modern_rotor(
     @location(0) position_alpha: vec4<f32>,
     @location(1) normal_radial: vec4<f32>,
     @location(2) info: vec4<u32>,
+    @location(3) disc: vec4<f32>,
 ) -> RotorOutput {
     var out: RotorOutput;
     out.eye_pos = position_alpha.xyz;
@@ -3492,7 +3494,17 @@ fn vs_modern_rotor(
     out.normal = normal_radial.xyz;
     out.alpha = position_alpha.w;
     out.info = info;
+    out.disc = disc;
     return out;
+}
+
+// A disc of blurred blades' opacity at angle `a` about its axis, for `blades` blades at
+// `phase`: each blade a bright leading edge whose smear fades behind it.
+fn rotor_blade_sectors(a: f32, blades: f32, phase: f32) -> f32 {
+    let f = fract((a - phase) * blades / 6.2831853);
+    let trail = pow(f, 1.6);
+    let edge = smoothstep(0.9, 1.0, f) * (1.0 - smoothstep(0.985, 1.0, f));
+    return 0.15 + 0.85 * max(trail, edge);
 }
 
 // A disc's opacity over its radius `t` (0 at the axis, 1 at the tips): a thin veil, denser at
@@ -3518,6 +3530,8 @@ fn rotor_colour(in: RotorOutput) -> vec4<f32> {
     var alpha = in.alpha;
     if (in.info.y == 1u) {
         alpha = alpha * rotor_disc_profile(in.radial);
+    } else if (in.info.y == 2u) {
+        alpha = alpha * rotor_disc_profile(in.radial) * rotor_blade_sectors(in.disc.x, in.disc.y, in.disc.z);
     }
     alpha = clamp(alpha, 0.0, 1.0);
     return vec4<f32>(colour * alpha, alpha);
