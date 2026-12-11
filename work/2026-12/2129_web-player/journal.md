@@ -157,3 +157,56 @@ The owner chose ADR 0068's worker on 2026-12-10.
 
 The player's release wasm (`cargo build --release -p stunt-player-wasm`) grows from 3,926,533 bytes on `32f8bdf` to 5,778,584 with this change (1,114,098 to 1,548,826 with `gzip -9`).
 The same build with `fit_open_models` returning a byte instead of encoding is 5,731,890 (1,537,918 gzipped), so the open-model loader it links in is 1,805,357 bytes (423,820 gzipped) and the encode path 46,694 (10,908 gzipped), which is `postcard`'s encoder together with the `Serialize` code derived for every open-model type; the decoder and the `Deserialize` code join when the page links them.
+
+## Firefox (#2176)
+
+The player on `site/player/` (not the spike, which it replaced), timed by [`browser-bench/`](browser-bench/): Puppeteer drives the page, wraps `requestAnimationFrame` to log each frame's time and the JavaScript time inside it, and reads each look's status line (load and look-switch times are the page's own).
+Firefox 162.0 headless on Linux, in a 4-core cloud container, WebGPU on its CPU (lavapipe, Vulkan) adapter, canvas about 490x370; `main` at `9bf8ccd`.
+
+WebGPU prefs:
+
+| Prefs | Result |
+|---|---|
+| none | no `navigator.gpu`: the page says the browser has no WebGPU |
+| `gfx.webgpu.ignore-blocklist` only | the same |
+| `dom.webgpu.enabled` only | `navigator.gpu` but no adapter (lavapipe is blocklisted) |
+| both | adapter offers `clip-distances`, and every look draws |
+
+On lavapipe, then, Firefox needs no shader variant; on the owner's Windows laptop it does (below).
+
+| Measure | Firefox 162, lavapipe |
+|---|---|
+| First load, page start to the film's status line | 0.59-1.9 s wall; first frame at 0.47-1.8 s; CTRY's own load 31-41 ms |
+| INTRO load | 425-457 ms |
+| Look switch, CTRY | modern 100-175 ms, diagnostic 19-30 ms |
+| Look switch, INTRO | classic 430-435 ms, modern 1.18-1.22 s, diagnostic 434-513 ms |
+| Frame rate, classic | 57-60 fps (CTRY and INTRO) |
+| Frame rate, modern | CTRY 5-136 frames in 6 s across two runs (1-23 fps), INTRO 30 fps |
+| Frame rate, diagnostic | 55-60 fps |
+| JavaScript per frame | median 2-5 ms, 95th percentile 3-8 ms; Firefox rounds `performance.now` to 1 ms |
+| Growth, 30 s of CTRY classic | median 2-3 ms throughout, 46-59 fps over two runs: no steady rise like Chrome's on the GPU |
+
+The 2 s after a switch to modern often drew no frame at all while Firefox compiled the pipelines, as Chrome did.
+A CPU adapter says little about a GPU's frame rate; Chromium 158 on the same container and adapter, run by an earlier draft of the script, managed 0-60 fps (CTRY modern drew nothing for 8 s) with JavaScript medians up to 185 ms, so these figures compare browsers' overhead here, not their speed on a GPU.
+
+### On the owner's laptop
+
+Windows 11, NVIDIA GeForce RTX 4070 Laptop GPU (driver 32.0.16.2140) beside an AMD Radeon integrated GPU; the same script, headed, at `5e00572`, whose player code is that of `9bf8ccd`.
+
+There Firefox 162.0's adapter offers no `clip-distances`, with or without the two prefs (WebGPU is on by default there), so the page stops at "This browser's WebGPU lacks the clip-distances feature the player needs" and nothing draws.
+Its other features match the Linux list; its adapter info is blank, so which GPU it picked is unknown.
+The player therefore needs the clip-distances shader variant the plan lists under Risks to run in Firefox on this machine, and likely on Windows generally (one machine tested): noted on #2136.
+
+Chrome 158.0.8127.108 picked the integrated GPU by default (`amd`, `rdna-2`) and the RTX (`nvidia`, `lovelace`) with `--force_high_performance_gpu`; both offer `clip-distances`.
+On the RTX every look held the display's 164.7 Hz:
+
+| Measure | Chrome 158, RTX 4070 Laptop |
+|---|---|
+| First frame | 1.14 s from page start (0.97 s on the integrated GPU); CTRY's own load 31 ms |
+| INTRO load | 232 ms (integrated GPU) |
+| Look switch, CTRY | modern 62 ms, diagnostic 12 ms |
+| Look switch, INTRO | classic 221 ms, modern 612 ms, diagnostic 247 ms |
+| JavaScript per frame | median 0.9-2.2 ms, 95th percentile at most 3.5 ms |
+| Growth, 30 s of CTRY classic | 824-825 frames per 5 s window, median 1.0-1.2 ms: no rise, unlike the spike's 0.2-0.4 ms per 2 s |
+
+The switch to CTRY's modern look drew no frame for 2 s on both GPUs, as in most runs above; shader compilation is the likely cause, not measured.
