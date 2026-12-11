@@ -4,7 +4,7 @@
 //! A later layer cuts its outline out of the layers under it, so the mesh is tiled: no two of its
 //! faces share a point of the plane, and nothing fights for depth.
 
-use super::{OpenModelMesh, Paint, tri};
+use super::{OpenModelMesh, Paint, cuboid, gable_roof, tri};
 
 #[cfg(test)]
 /// Every name of this module's families that a prop row draws, or a test pins.
@@ -40,6 +40,29 @@ pub(super) const FLAT: &[&str] = &[
     "flat:highway:shoulders",
     "flat:road:taper:55:50",
     "flat:road:pair:70",
+    "flat:cut:water:35x100:0:100x30:0",
+    "flat:shore:0-13-27-40-100-100:6:olive",
+    "flat:shore:0-25-25:30:sand",
+    "flat:shore:0-25-50:25:sand",
+    "flat:shore:0-30-80-70-85-60:2:olive:j2",
+    "flat:shore:0-33-67-100-100:12:olive",
+    "flat:shore:0-55:3:grey:wnone:ldark:p25x30",
+    "flat:shore:0-55:6:grey:wnone:ldark:p25x30",
+    "flat:shore:10-25-35-30-50-50:2:olive",
+    "flat:shore:100-55-60-25-20-15:2:olive:j3",
+    "flat:shore:100-80-65-55-35-0:2:olive",
+    "flat:shore:15-8-0-40-75:15:sand",
+    "flat:shore:25-25-40-30-45-60:2:olive",
+    "flat:shore:25-40-60-50-60-75:2:olive",
+    "flat:shore:25-75-50:22:sand",
+    "flat:shore:30-22-35-50-60-60:2:olive",
+    "flat:shore:50-50-25:25:sand",
+    "flat:shore:50-65-100-100-100:8:olive",
+    "flat:shore:55-75-55:20:sand:r",
+    "flat:shore:80-50-30-35-25-0:2:olive:j3",
+    "flat:shore:85-80-70-20-100-100:2:olive:j1",
+    "flat:shore:pond:1:llawn",
+    "flat:shore:pond:2:llawn:p8x8",
 ];
 
 /// One palette index on every face (`[I3]`): ground pieces are unshaded.
@@ -73,6 +96,7 @@ const COLOURS: &[(&str, Paint)] = &[
     ("moss", flat_paint(114)),
     ("khaki", flat_paint(177)),
     ("navy", flat_paint(205)),
+    ("cyan", flat_paint(224)),
 ];
 
 /// The paint of colour `name`, if it is one of [`COLOURS`].
@@ -85,6 +109,9 @@ fn colour(name: &str) -> Option<Paint> {
 
 /// The mesh of generator `name` from this module, if it is one.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
+    if let Some(rest) = name.strip_prefix("ground:") {
+        return ground_solid(rest);
+    }
     let parts: Vec<&str> = name.strip_prefix("flat:")?.split(':').collect();
     let canvas = match parts.as_slice() {
         ["fill", c] => Canvas::filled(colour(c)?),
@@ -94,6 +121,10 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         ["patch", c, seed] => patch(colour(c)?, seed.parse().ok()?),
         ["highway", "taper", narrow, options @ ..] => highway_taper(percent(narrow)?, options)?,
         ["highway", "shoulders"] => highway_shoulders(),
+        ["shore", "pond", seed, options @ ..] => pond(seed.parse().ok()?, options)?,
+        ["shore", stations, band, band_colour, options @ ..] => {
+            shore(stations, percent(band)?, colour(band_colour)?, options)?
+        }
         ["road", "taper", narrow, end] => road_taper(percent(narrow)?, percent(end)?),
         ["road", "pair", narrow] => road_pair(percent(narrow)?),
         _ => return None,
@@ -164,6 +195,167 @@ fn corner(base: Paint, paint: Paint, size: &str) -> Option<Canvas> {
     let mut canvas = Canvas::filled(base);
     canvas.rect([0.0, 0.0], [w, h], paint);
     Some(canvas)
+}
+
+/// The options a shore or pond takes after its own parameters: `l<colour>` its land,
+/// `w<colour>` its water (`wnone` bare ground), `j<seed>` a jagged shoreline, `p<W>x<H>` a
+/// grey pad in the `(1, 0)` corner, `r` a grey rock in the water.
+struct ShoreOptions {
+    land: Paint,
+    water: Option<Paint>,
+    jag: Option<u32>,
+    pad: Option<[f32; 2]>,
+    rock: bool,
+}
+
+impl ShoreOptions {
+    fn parse(options: &[&str], water: Paint) -> Option<Self> {
+        let mut parsed = Self {
+            land: colour("field")?,
+            water: Some(water),
+            jag: None,
+            pad: None,
+            rock: false,
+        };
+        for option in options {
+            match option.split_at_checked(1)? {
+                ("l", name) => parsed.land = colour(name)?,
+                ("w", "none") => parsed.water = None,
+                ("w", name) => parsed.water = Some(colour(name)?),
+                ("j", seed) => parsed.jag = Some(seed.parse().ok()?),
+                ("p", size) => parsed.pad = Some(cut_size(size)?),
+                ("r", "") => parsed.rock = true,
+                _ => return None,
+            }
+        }
+        Some(parsed)
+    }
+
+    /// Paints the pad and the rock, over what is drawn.
+    fn finish(&self, canvas: &mut Canvas) {
+        if let Some([w, h]) = self.pad {
+            canvas.rect([1.0 - w, 0.0], [1.0, h], ASPHALT);
+        }
+        if self.rock {
+            canvas.polygon(&[[0.42, 0.25], [0.58, 0.25], [0.5, 0.5]], STONE);
+        }
+    }
+}
+
+/// A grey rock or pad's flat paint.
+const STONE: Paint = flat_paint(42);
+
+/// A shoreline across the square: water on the low-`z` side of the line through `stations`
+/// (`z` percents at evenly spaced `x`, joined by `-`), then a band `band` deep in `band_colour`,
+/// then land.
+fn shore(stations: &str, band: f32, band_colour: Paint, options: &[&str]) -> Option<Canvas> {
+    let options = ShoreOptions::parse(options, colour("water")?)?;
+    let heights = stations
+        .split('-')
+        .map(percent)
+        .collect::<Option<Vec<f32>>>()?;
+    let last = heights.len().checked_sub(1).filter(|&n| n > 0)?;
+    let spacing = 1.0 / f32::from(u8::try_from(last).ok()?);
+    let mut line: Vec<[f32; 2]> = heights
+        .iter()
+        .zip(0u8..)
+        .map(|(&z, i)| [f32::from(i) * spacing, z])
+        .collect();
+    if let Some(seed) = options.jag {
+        line = jagged(&line, seed);
+    }
+    let mut canvas = Canvas::filled(options.land);
+    // Each segment's column, from the shore's far edge up to z = 0, then the water over it.
+    for pair in line.windows(2) {
+        let &[[xa, za], [xb, zb]] = pair else {
+            continue;
+        };
+        canvas.convex(
+            &[[xa, 0.0], [xb, 0.0], [xb, zb + band], [xa, za + band]],
+            band_colour,
+        );
+        let column = [[xa, 0.0], [xb, 0.0], [xb, zb], [xa, za]];
+        match options.water {
+            Some(water) => canvas.convex(&column, water),
+            None => canvas.subtract(&column),
+        }
+    }
+    options.finish(&mut canvas);
+    Some(canvas)
+}
+
+/// `line` with a seeded zigzag point between each pair of its points, pushed off the line by up
+/// to a third of the segment's length.
+fn jagged(line: &[[f32; 2]], seed: u32) -> Vec<[f32; 2]> {
+    let mut random = Seeded::new(seed);
+    let mut out = Vec::with_capacity(line.len().saturating_mul(3));
+    for pair in line.windows(2) {
+        let &[[xa, za], [xb, zb]] = pair else {
+            continue;
+        };
+        out.push([xa, za]);
+        for t in [0.33f32, 0.66] {
+            let push = (random.next() - 0.5) * 0.66 * (xb - xa).hypot(zb - za);
+            out.push([
+                xa + (xb - xa) * t,
+                (za + (zb - za) * t + push).clamp(0.0, 1.0),
+            ]);
+        }
+    }
+    if let Some(&end) = line.last() {
+        out.push(end);
+    }
+    out
+}
+
+/// A pond in a field: a seeded round-ish water outline, eleven corners at radii between 0.35 and
+/// 0.5 about the square's centre.
+fn pond(seed: u32, options: &[&str]) -> Option<Canvas> {
+    let options = ShoreOptions::parse(options, colour("cyan")?)?;
+    let mut random = Seeded::new(seed);
+    let ring: Vec<[f32; 2]> = (0..11u8)
+        .map(|i| {
+            let angle = core::f32::consts::TAU * f32::from(i) / 11.0;
+            let (sin, cos) = angle.sin_cos();
+            let radius = 0.35 + 0.15 * random.next();
+            [0.5 + radius * cos, 0.5 + radius * sin]
+        })
+        .collect();
+    let mut canvas = Canvas::filled(options.land);
+    if let Some(water) = options.water {
+        canvas.polygon(&ring, water);
+    }
+    options.finish(&mut canvas);
+    Some(canvas)
+}
+
+/// The solid ground pieces `slab:<colour>` (a block filling the box) and `ridge:<colour>` (a
+/// gabled ridge along `x` on a low plinth), shaded.
+fn ground_solid(name: &str) -> Option<OpenModelMesh> {
+    let (form, paint) = name.split_once(':')?;
+    let paint = match paint {
+        "olive" => Paint {
+            base: 112,
+            dim: 0,
+            bright: 4,
+        },
+        "stone" => Paint {
+            base: 32,
+            dim: 10,
+            bright: 16,
+        },
+        _ => return None,
+    };
+    let mut mesh = OpenModelMesh::default();
+    match form {
+        "slab" => cuboid(&mut mesh, [0.0; 3], [1.0; 3], paint),
+        "ridge" => {
+            cuboid(&mut mesh, [0.0; 3], [1.0, 0.06, 1.0], paint);
+            gable_roof(&mut mesh, [0.0, 0.06, 0.0], [1.0; 3], paint);
+        }
+        _ => return None,
+    }
+    Some(mesh)
 }
 
 /// A seeded generator of fractions in `0..1`, hashed as `town_block` hashes its seed.
@@ -468,7 +660,10 @@ impl Canvas {
 
     /// Removes the convex `hole` from every piece.
     fn subtract(&mut self, hole: &[[f32; 2]]) {
-        let hole = counter_clockwise(hole);
+        let hole = counter_clockwise(&dedup(hole.to_vec()));
+        if area(&hole) < SLIVER {
+            return;
+        }
         let mut kept = Vec::with_capacity(self.pieces.len());
         for (piece, paint) in self.pieces.drain(..) {
             let mut rest = piece;
@@ -723,6 +918,10 @@ mod tests {
             "flat:corner:khaki:sand:45x45",
             "flat:highway:taper:70:verge",
             "flat:highway:shoulders",
+            "flat:shore:25-75-50:22:sand",
+            "flat:shore:55-75-55:20:sand:r",
+            "flat:shore:pond:2:llawn:p8x8",
+            "flat:shore:85-80-70-20-100-100:2:olive:j1",
         ] {
             let area = covered(&mesh(name).expect(name));
             assert!((area - 1.0).abs() < 1e-3, "{name} covers {area}");
@@ -782,6 +981,22 @@ mod tests {
     const PINNED_COAST: (usize, f64) = (6, 3_821.400_002);
 
     #[test]
+    fn a_bare_shore_leaves_its_water_side_empty() {
+        // The road verge 0x057B: bare ground above the line from (0, 0) to (1, 0.55).
+        let area = covered(&mesh("flat:shore:0-55:6:grey:wnone:ldark:p25x30").expect("verge"));
+        // The grey pad (0.25 by 0.3) lies wholly in the bare triangle.
+        let bare = 0.5 * 0.55 - 0.25 * 0.3;
+        assert!((area - (1.0 - bare)).abs() < 1e-3, "covers {area}");
+    }
+
+    #[test]
+    fn a_jagged_shore_differs_from_its_plain_line() {
+        let plain = mesh("flat:shore:85-80-70-20-100-100:2:olive").expect("plain");
+        let jagged = mesh("flat:shore:85-80-70-20-100-100:2:olive:j1").expect("jagged");
+        assert_ne!(plain.triangles, jagged.triangles);
+    }
+
+    #[test]
     fn unknown_parameters_have_no_mesh() {
         for name in [
             "flat:fill:mauve",
@@ -789,6 +1004,10 @@ mod tests {
             "flat:highway:taper:30:wiggle",
             "flat:highway:taper:130",
             "flat:patch:khaki:x",
+            "flat:shore:50:10:sand",
+            "flat:shore:0-50:10:sand:q",
+            "ground:slab:mauve",
+            "ground:dome:olive",
         ] {
             assert!(mesh(name).is_none(), "{name}");
         }

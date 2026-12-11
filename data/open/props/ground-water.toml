@@ -4,12 +4,12 @@ group = "ground-water"
 
 [[prop]]
 id = 0x0283
-generator = "flat:coast"
+generator = "flat:shore:0-25-25:30:sand"
 yaw = 2
 
 [[prop]]
 id = 0x0284
-generator = "flat:coast"
+generator = "flat:shore:25-75-50:22:sand"
 yaw = 2
 
 [[prop]]
@@ -19,12 +19,12 @@ yaw = 2
 
 [[prop]]
 id = 0x0286
-generator = "flat:coast"
+generator = "flat:shore:0-25-50:25:sand"
 yaw = 2
 
 [[prop]]
 id = 0x0287
-generator = "flat:coast"
+generator = "flat:shore:50-50-25:25:sand"
 yaw = 2
 
 [[prop]]
@@ -34,7 +34,7 @@ yaw = 2
 
 [[prop]]
 id = 0x0289
-generator = "flat:coast"
+generator = "flat:shore:15-8-0-40-75:15:sand"
 yaw = 2
 
 [[prop]]
@@ -44,7 +44,7 @@ yaw = 2
 
 [[prop]]
 id = 0x028B
-generator = "flat:coast"
+generator = "flat:shore:55-75-55:20:sand:r"
 yaw = 2
 
 [[prop]]
@@ -53,7 +53,8 @@ generator = "flat:coast"
 
 [[prop]]
 id = 0x02AD
-generator = "flat:fill:water"
+generator = "flat:shore:0-13-27-40-100-100:6:olive"
+yaw = 2
 
 [[prop]]
 id = 0x02AF
@@ -61,11 +62,13 @@ generator = "flat:coast"
 
 [[prop]]
 id = 0x02B1
-generator = "flat:fill:water"
+generator = "flat:shore:0-33-67-100-100:12:olive"
+yaw = 2
 
 [[prop]]
 id = 0x02B2
-generator = "flat:fill:water"
+generator = "flat:shore:50-65-100-100-100:8:olive"
+yaw = 2
 
 [[prop]]
 id = 0x02B3
@@ -73,7 +76,12 @@ generator = "flat:coast"
 
 [[prop]]
 id = 0x0324
-generator = "flat:fill:water"
+generator = "flat:cut:water:35x100:0:100x30:0"
+
+[[prop]]
+id = 0x057B
+generator = "flat:shore:0-55:6:grey:wnone:ldark:p25x30"
+yaw = 2
 
 [[prop]]
 id = 0x057E

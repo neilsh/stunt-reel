@@ -22,34 +22,35 @@ generator = "flat:road"
 
 [[prop]]
 id = 0x028C
-generator = "flat:fill:sand"
+generator = "flat:shore:25-40-60-50-60-75:2:olive"
+yaw = 2
 
 [[prop]]
 id = 0x028D
-generator = "flat:fill:sand"
+generator = "flat:shore:25-25-40-30-45-60:2:olive"
+yaw = 2
 
 [[prop]]
 id = 0x028E
-generator = "flat:fill:sand"
+generator = "flat:shore:30-22-35-50-60-60:2:olive"
+yaw = 2
 
 [[prop]]
 id = 0x028F
-generator = "flat:fill:sand"
+generator = "flat:shore:10-25-35-30-50-50:2:olive"
+yaw = 2
 
 [[prop]]
 id = 0x02AC
-generator = "flat:coast"
-yaw = 2
+generator = "flat:shore:100-55-60-25-20-15:2:olive:j3"
 
 [[prop]]
 id = 0x02AE
-generator = "flat:coast"
-yaw = 2
+generator = "flat:shore:80-50-30-35-25-0:2:olive:j3"
 
 [[prop]]
 id = 0x02B0
-generator = "flat:coast"
-yaw = 2
+generator = "flat:shore:100-80-65-55-35-0:2:olive"
 
 [[prop]]
 id = 0x02F8
@@ -125,7 +126,7 @@ generator = "flat:fields"
 
 [[prop]]
 id = 0x03E9
-generator = "flat:coast"
+generator = "flat:shore:0-30-80-70-85-60:2:olive:j2"
 yaw = 2
 
 [[prop]]
@@ -149,24 +150,8 @@ id = 0x042C
 generator = "flat:fill:grey"
 
 [[prop]]
-id = 0x0451
-generator = "flat:fill:grey"
-
-[[prop]]
-id = 0x0453
-generator = "flat:fill:grey"
-
-[[prop]]
 id = 0x0458
 generator = "flat:road:diag2"
-
-[[prop]]
-id = 0x0470
-generator = "flat:fill:dark"
-
-[[prop]]
-id = 0x0472
-generator = "flat:fill:dark"
 
 [[prop]]
 id = 0x04AD
@@ -327,14 +312,6 @@ generator = "flat:road:bend"
 [[prop]]
 id = 0x04F6
 generator = "flat:fill:field"
-
-[[prop]]
-id = 0x04FA
-generator = "flat:fill:dark"
-
-[[prop]]
-id = 0x0514
-generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x0519
@@ -552,16 +529,16 @@ generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x057D
-generator = "flat:fill:field"
-
-[[prop]]
-id = 0x057F
-generator = "flat:coast"
+generator = "flat:shore:0-55:3:grey:wnone:ldark:p25x30"
 yaw = 2
 
 [[prop]]
+id = 0x057F
+generator = "flat:shore:pond:1:llawn"
+
+[[prop]]
 id = 0x0581
-generator = "flat:coast"
+generator = "flat:shore:pond:2:llawn:p8x8"
 yaw = 2
 
 [[prop]]
@@ -577,15 +554,7 @@ id = 0x05A1
 generator = "flat:fill:grey"
 
 [[prop]]
-id = 0x05C4
-generator = "flat:fill:dark"
-
-[[prop]]
 id = 0x05DA
-generator = "flat:fill:grey"
-
-[[prop]]
-id = 0x0607
 generator = "flat:fill:grey"
 
 [[prop]]

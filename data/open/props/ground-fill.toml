@@ -144,10 +144,6 @@ id = 0x04BE
 generator = "flat:fill:field"
 
 [[prop]]
-id = 0x057B
-generator = "flat:fill:field"
-
-[[prop]]
 id = 0x0582
 generator = "flat:fill:lawn"
 
