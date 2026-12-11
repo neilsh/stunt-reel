@@ -266,7 +266,11 @@ The kit island is the same for all three, so the world's size follows the film; 
 
 ## 2026-12-11: quality presets (#2137)
 
-The modern look's Quality select (Low, Standard, High) in PR 2432 was timed in headless Chromium 158 with WebGPU on lavapipe (a software GPU, so these are relative costs only, not weak-GPU results), in a 4-core cloud container, from the built site served by `astro preview`; one run each. The bench is `browser-bench/drive.mjs`, which now times modern CTRY and INTRO at each preset. Raw results and pictures are in `images/2137-quality/`.
+The modern look's Quality select (Low, Standard, High) in PR 2432 was timed in headless Chromium 158 with WebGPU.
+Chrome's adapter reported `swiftshader` (its software GPU), not lavapipe, so these are relative costs only, not weak-GPU results.
+The run was in a 4-core cloud container, from the built site served by `astro preview`, one run each.
+The bench is `browser-bench/drive.mjs`, which now times modern CTRY and INTRO at each preset.
+Raw results are in `images/2137-quality/result.json`.
 
 | Film, preset | Loaded in | First 2 s fps (JS median) | Next 6 s fps (JS median) |
 |---|---|---|---|
@@ -277,4 +281,11 @@ The modern look's Quality select (Low, Standard, High) in PR 2432 was timed in h
 | INTRO, Low | 1313 ms | 28.7 (28 ms) | 33.1 (28 ms) |
 | INTRO, High | 1156 ms | 30.5 (26 ms) | 34.6 (27 ms) |
 
-Read with care. Every CTRY run stalls to about 3 fps in its second window whatever the preset, so the stall comes from the film's first seconds (shader compilation, as the look-switch notes say), not from the presets. INTRO holds about 30 fps at all three, so on this software GPU the presets make no measurable difference to frame rate. The pictures are not at the same tick: each shot follows its own run's timing, so CTRY's three frames differ in pose. The expected saving at Low (detail, bloom and antialiasing) needs a weak GPU to show, and none has been measured yet. The next bench run on a real integrated GPU should decide whether Low is needed as a default.
+Every CTRY run drops to about 3 fps in its second window whatever the preset.
+The cause is likely shader compilation, not measured.
+INTRO held about 30 fps at all three presets in this one run, so the run shows no frame-rate difference between presets.
+The expected saving at Low (detail, bloom and antialiasing) needs a weak GPU to show, and none has been measured yet.
+
+Same-tick pictures: `browser-bench/quality-shots.mjs` pauses CTRY in the modern look, then switches Standard, Low and High in turn.
+The time readout is 0.30 s before and after each switch (`images/2137-quality/paused-log.json`), so the three frames in `CTRY-modern-presets-same-tick.png` are at one tick.
+Low drops the ground's detail, and High shows the cloud layer.
