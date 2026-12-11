@@ -7,7 +7,7 @@ Usage::
 The films are the rows of ``data/films/catalogue.csv`` whose source is ``community``, that read,
 have actors and bind no custom shape. Each plays headless on the kit island with
 ``--force-open-models`` and draws its middle tick. ``data/films/loads.csv`` gets one row per
-film (``ok`` or ``fails``, the seconds, the peak memory and the last error line), stamped with
+film (``--only`` keeps the rows of the films it skips) (``ok`` or ``fails``, the seconds, the peak memory and the last error line), stamped with
 the checkout's commit; the stills and their contact sheets go to
 ``build/scratch/film-sweep/``. Rerun ``mise run film-catalogue`` afterwards to fold the
 results into the catalogue's ``hosting`` column.
@@ -127,10 +127,10 @@ def load(binary: Path, corpus: Path, kit: Path, stills: Path, film: Film, timeou
     return Load(film, ok, seconds, peak.group(1) if peak else "", detail)
 
 
-def write_loads(path: Path, loads: list[Load], commit: str) -> None:
-    """Writes *loads* to *path*, sorted by id, keeping rows for films not swept this time."""
+def write_loads(path: Path, loads: list[Load], commit: str, *, keep: bool) -> None:
+    """Writes *loads* to *path*, sorted by id; with *keep*, rows for films not swept stay."""
     rows: dict[str, list[str]] = {}
-    if path.is_file():
+    if keep and path.is_file():
         with path.open(newline="", encoding="utf-8") as f:
             rows = {row[0]: row for row in list(csv.reader(f))[1:]}
     for done in loads:
@@ -245,7 +245,7 @@ def main(argv: list[str] | None = None) -> int:
             loads.append(done)
             state = "ok" if done.ok else f"FAILS {done.detail}"
             print(f"[{len(loads)}/{len(films)}] {done.film.name} {done.seconds:.1f}s {state}")
-    write_loads(LOADS, loads, commit)
+    write_loads(LOADS, loads, commit, keep=args.only is not None)
     for sheet in draw_sheets(loads, stills, out_dir):
         print(sheet)
     failed = sum(not done.ok for done in loads)

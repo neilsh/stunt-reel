@@ -225,7 +225,9 @@ Sorting by hand ([`sources.toml`](../../../data/films/sources.toml)): every film
 So 283 films are hosted: 16.4 MB gzipped, 76.7 MB raw.
 Of them, 150 use at least one stock shape the #2272 audit graded `wrong-kind`.
 
-`mise run film-sweep` loaded each of the 296 stock-only films headless on the kit island with `--force-open-models` and drew its middle tick: every one loaded, in 282 s on four cores (`--jobs 4`), so no failure kind needed a bug issue.
-A load took a median 2.6 s and at most 14.4 s (`BACKSTAB`), and peaked at a median 567 MiB and at most 1,038 MiB (`ACCIDENT`, then `MAMMOTH2` and `END3`), one software-drawn frame included.
-The ten contact sheets (30 stills each) were posted in the project thread; by eye no still shows a missing or broken model.
+`mise run film-sweep` loaded each stock-only community film headless on the kit island with `--force-open-models` and drew its middle tick.
+The first run, before the hand sort, took all 296 in 282 s on four cores (`--jobs 4`); the run recorded in [`loads.csv`](../../../data/films/loads.csv), at `4ffefde`, took the 283 community films in 268 s.
+Every film loaded both times, so no failure kind needed a bug issue.
+A load took a median 2.6 s and at most 15.1 s (`BACKSTAB`), and peaked at a median 568 MiB and at most 1,034 MiB (`ACCIDENT`, then `MAMMOTH2` and `END3`), one software-drawn frame included.
+The ten contact sheets of the first run (30 stills each) were posted in the project thread; by eye no still shows a missing or broken model.
 Four middle ticks drew one flat colour (`SAVAGES`, `PREVW`, `HANGIN`, `STALK`): stills at a quarter and three quarters of each showed the island, actors and credits, so those ticks are black cards or a camera inside a shape, not failures.

@@ -53,18 +53,20 @@ def test_last_error_prefers_an_error_line_and_is_csv_safe() -> None:
     assert film_sweep.last_error("") == "no output"
 
 
-def test_write_loads_keeps_rows_it_did_not_sweep(tmp_path: Path) -> None:
+def _written(path: Path) -> list[tuple[str, str, str]]:
+    with path.open(newline="", encoding="utf-8") as f:
+        return [(r["id"], r["commit"], r["status"]) for r in csv.DictReader(f)]
+
+
+def test_write_loads_keeps_rows_it_did_not_sweep_only_when_asked(tmp_path: Path) -> None:
     path = tmp_path / "loads.csv"
     first = film_sweep.Load(film_sweep.Film("b", "B.FLM", 1), True, 2.0, "600.0", "")
-    film_sweep.write_loads(path, [first], "abc")
+    film_sweep.write_loads(path, [first], "abc", keep=False)
     again = film_sweep.Load(film_sweep.Film("a", "A.FLM", 1), False, 1.5, "", "exit 1: boom")
-    film_sweep.write_loads(path, [again], "def")
-    with path.open(newline="", encoding="utf-8") as f:
-        rows = list(csv.DictReader(f))
-    assert [(r["id"], r["commit"], r["status"]) for r in rows] == [
-        ("a", "def", "fails"),
-        ("b", "abc", "ok"),
-    ]
+    film_sweep.write_loads(path, [again], "def", keep=True)
+    assert _written(path) == [("a", "def", "fails"), ("b", "abc", "ok")]
+    film_sweep.write_loads(path, [again], "ghi", keep=False)
+    assert _written(path) == [("a", "ghi", "fails")]
 
 
 def test_sheets_hold_a_tile_per_film(tmp_path: Path) -> None:
