@@ -421,7 +421,7 @@ The browser bench was not rerun.
 
 **Change**: `TerrainSurface` (`world/terrain.rs`) buckets its triangles once into a 128 m plan-space grid by their xz bounds, padded for `height_over`'s edge slack, and `index_near` and `colours_near` visit only the query cell's triangles, in ascending index order, so `min_by`'s first-of-equals and the colours' area order are kept.
 `with_cover` asks `height_near` for each corner of each filled prop triangle in the world mesh, so it had scanned every terrain triangle per corner.
-Cells of 32, 64, 128 and 256 m were timed (`world_build`, ms, three runs each); 128 and 256 m were fastest, 256 m by under 3 ms:
+Cells of 32, 64, 128 and 256 m were timed (`world_build`, ms, three runs each); 128 and 256 m were fastest, 256 m by at most 3 ms, and the two overlap on `INTRO.ALL`:
 
 | Cell | `INTRO` open | `INTRO.ALL` | `CTRY` open | `CTRY.ALL` |
 |---|---|---|---|---|

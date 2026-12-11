@@ -446,7 +446,7 @@ const GRID_CELL: f32 = 128.0;
 struct TerrainGrid {
     /// The xz corner of cell (0, 0).
     origin: [f32; 2],
-    /// Cells across x; 0 for an empty grid (no triangle with finite xz bounds).
+    /// Cells across x; 0 for an empty grid (no triangle indexed).
     cols: usize,
     /// Cells along z; 0 for an empty grid.
     rows: usize,
