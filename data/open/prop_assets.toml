@@ -1,7 +1,7 @@
 # Island features drawn from third-party models under assets/packs/ (issue #1851): the `[[district]]`
 # city-grid buildings, the `[roads]` road pieces, the `[letters]` glyph folder, and the `dress`
 # rows that add a model beside a prop's own. A prop's own model comes from the shape packs in
-# packs/ (ADR 0069); an id row here is an error. A `dress = true` row (with `look = "modern"`,
+# packs/ (ADR 0069); a row here that is not a dress row is an error. A `dress = true` row (with `look = "modern"`,
 # by id only) adds its model on the open face of the prop's `generated` mesh under the modern look,
 # fitted to the face rather than the box, and nothing when another pack draws the prop; its `yaw`
 # is 0 or 2, the opposite face. A dress row with `scatter = N` instead tries N times to place one
