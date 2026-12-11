@@ -437,8 +437,8 @@ const GROUND_FLAT_TOLERANCE: f32 = 0.05;
 /// 8 mm, an apron at 3 cm); the nearest flat prop that hovers is 22 cm off.
 const GROUND_LIE_TOLERANCE: f32 = 0.1;
 
-/// The side, in metres, of a [`TerrainGrid`] cell: of 32, 64, 128 and 256, 128 and 256 built
-/// the kit island's INTRO and CTRY worlds fastest (#2460).
+/// The side, in metres, of a [`TerrainGrid`] cell; of 32, 64, 128 and 256 m, 128 and 256 m
+/// built the kit island's INTRO and CTRY worlds fastest (#2460's journal entry).
 const GRID_CELL: f32 = 128.0;
 
 /// Terrain triangle indices bucketed by plan-space cell, for [`TerrainSurface`]'s point queries.
@@ -446,8 +446,9 @@ const GRID_CELL: f32 = 128.0;
 struct TerrainGrid {
     /// The xz corner of cell (0, 0).
     origin: [f32; 2],
-    /// Cells across x and along z; 0 when there are no triangles.
+    /// Cells across x; 0 for an empty grid (no triangle with finite xz bounds).
     cols: usize,
+    /// Cells along z; 0 for an empty grid.
     rows: usize,
     /// For each cell, row-major (`row * cols + col`), the indices of the triangles whose
     /// padded xz bounds touch it, ascending.
@@ -529,13 +530,12 @@ impl TerrainGrid {
     }
 }
 
-/// The padded xz bounds `[min_x, min_z, max_x, max_z]` of `triangle`; `None` when a coordinate
-/// or its padded box is not finite.
+/// The padded xz bounds `[min_x, min_z, max_x, max_z]` of `triangle`; `None` when an x or z
+/// coordinate or the padded box is not finite.
 fn padded_bounds(triangle: &[[f32; 3]; 3]) -> Option<[f32; 4]> {
     if triangle
         .iter()
-        .flatten()
-        .any(|coordinate| !coordinate.is_finite())
+        .any(|point| !point[0].is_finite() || !point[2].is_finite())
     {
         return None;
     }

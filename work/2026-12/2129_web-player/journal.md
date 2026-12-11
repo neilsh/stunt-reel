@@ -421,10 +421,19 @@ The browser bench was not rerun.
 
 **Change**: `TerrainSurface` (`world/terrain.rs`) buckets its triangles once into a 128 m plan-space grid by their xz bounds, padded for `height_over`'s edge slack, and `index_near` and `colours_near` visit only the query cell's triangles, in ascending index order, so `min_by`'s first-of-equals and the colours' area order are kept.
 `with_cover` asks `height_near` for each corner of each filled prop triangle in the world mesh, so it had scanned every terrain triangle per corner.
-Cells of 32, 64, 128 and 256 m were timed; 128 and 256 m were fastest and within noise of each other on INTRO and CTRY.
+Cells of 32, 64, 128 and 256 m were timed (`world_build`, ms, three runs each); 128 and 256 m were fastest, 256 m by under 3 ms:
+
+| Cell | `INTRO` open | `INTRO.ALL` | `CTRY` open | `CTRY.ALL` |
+|---|---|---|---|---|
+| 32 m | 90-92 | 35-38 | 22 | 11.7-12.0 |
+| 64 m | 86-94 | 30-32 | 15 | 4.9-5.6 |
+| 128 m | 84-85 | 28-29 | 12.6-13.2 | 3.2-3.3 |
+| 256 m | 82-83 | 28-30 | 12.5-12.9 | 2.8-2.9 |
 
 **Byte-identity**: release builds of `main` 390d3b5 and this change.
 A scratch digest of `with_cover`'s output (the cover triangles and the world mesh's vertices and indices) matched on `INTRO` and `CTRY`, open models and `.ALL`; `--sample-count 6` Mode 13h stores matched on those two and on `ACCIDENT` and `BACKSTAB` (open models), and Modern `--at-ticks 100,600,1200` stills on `INTRO` and `CTRY`.
+
+**Instructions**: `mise run icount-suite` on the same two builds (three repeats; its stores matched the baseline's), outside glibc's allocator: `LOCATION` 3680..=3709 −11.92%, `INTRO` 2500..=2529 −0.52% and `INTRO` 1350..=1379 −0.58%, each against a baseline repeat range of 0.004-0.013%: moved down.
 
 **Timing**: `stuntreel <film> --headless --software-only --ticks 1 --report-timing`, 4-core cloud container, `world_build` over two or three runs:
 
