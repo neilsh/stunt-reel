@@ -64,8 +64,8 @@ walls = box.inset(dx=10, dy=10)  # shrunk each side; dz comes off the top only
 Every part takes `colour=` (a swatch name or `#rrggbb`) and builds inside its box; `block`, `cylinder_in`, `cone_in` and the roofs fill it exactly, and `prism` fills each axis its outline spans from 0 to 1, so a template's size flows from L, W and H alone.
 
 **Do:** cut sub-boxes and hand each to a part; derive every size from the box; import parts as `from parts.solid import block`.
-**Don't:** place anything at absolute millimetres; read a file, the environment or the clock; import anything but `sand3d`, `math`, `dataclasses`, `typing` and the pack's own modules; use a relative import; call a round verb (`cylinder`, `cone`, `sphere`, `revolve`, `loft`, ...) outside a `with s3d.facets(n):` block; call `facets` at module level.
-`tests/test_sand3d_parts.py` refuses each of those but the first and the second (a round verb imported by name counts as outside), because the bake's staleness hash covers only a program and the pack modules it imports.
+**Don't:** place anything at absolute millimetres; read a file, the environment or the clock; import anything but `sand3d`, `math`, `dataclasses`, `typing` and the pack's own modules; use a relative import; call a round verb (`cylinder`, `cone`, `sphere`, `revolve`, `loft`, ...) outside a `with s3d.facets(n):` block (or import one by name); call `facets` at module level.
+`tests/test_sand3d_parts.py` refuses each of those but the first, because the bake's staleness hash covers only a program and the pack modules it imports.
 
 A new part goes in `parts/` with the same contract (box in, one object or a list out).
 Editing a part restales every row of every template importing it, so batch such edits into one bake.
