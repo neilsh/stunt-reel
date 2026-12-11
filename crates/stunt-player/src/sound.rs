@@ -55,8 +55,9 @@ impl SoundBank {
 
 /// Which cues each frame starts: those the clock passed playing forward since the last frame.
 ///
-/// A seek, a step back or a new film sends nothing: the next frame starts from where the
-/// clock is then, so a jump never plays the cues it jumped over.
+/// After a [`Self::reset`] (a seek, a step or a new film) the next frame starts nothing and
+/// goes on from where the clock is then, so a jump never plays the cues it jumped over.
+/// Without one, a clock behind the last frame has wrapped round to the film's start.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct CueCursor {
     /// The whole tick the last frame reached; `None` after a reset.
@@ -69,15 +70,20 @@ impl CueCursor {
         self.last = None;
     }
 
-    /// The cues authored in `[last, now)` when the clock moved forward from the last frame's
-    /// whole tick `last` to `now`; none after a reset or when it did not move forward.
-    pub fn advance(&mut self, timeline: &FilmTimeline, now: u32) -> Vec<AudioCue> {
-        let cues = match self.last {
-            Some(last) if now > last => timeline.cues_between(last, now),
-            _ => Vec::new(),
+    /// The cues to start now the clock is at whole tick `now`, and whether it wrapped round
+    /// to the film's start since the last frame, so what plays should stop first.
+    ///
+    /// Moving forward from the last frame's tick `last` starts the cues in `[last, now)`;
+    /// wrapping starts those in `[0, now)` (the cues after `last`, before the wrap, are
+    /// silenced by it, so they are not started); after a reset nothing starts.
+    pub fn advance(&mut self, timeline: &FilmTimeline, now: u32) -> (Vec<AudioCue>, bool) {
+        let step = match self.last {
+            Some(last) if now > last => (timeline.cues_between(last, now), false),
+            Some(last) if now < last => (timeline.cues_between(0, now), true),
+            _ => (Vec::new(), false),
         };
         self.last = Some(now);
-        cues
+        step
     }
 }
 
@@ -122,7 +128,7 @@ mod tests {
         FilmTimeline::new(slices, Vec::new())
     }
 
-    fn ids(cues: &[AudioCue]) -> Vec<u16> {
+    fn ids((cues, _): &(Vec<AudioCue>, bool)) -> Vec<u16> {
         cues.iter().map(|cue| cue.sample_id).collect()
     }
 
@@ -143,7 +149,7 @@ mod tests {
         let mut cursor = CueCursor::default();
         cursor.advance(&timeline, 9);
         assert_eq!(ids(&cursor.advance(&timeline, 11)), [0xC41F]);
-        assert!(cursor.advance(&timeline, 11).is_empty());
+        assert!(cursor.advance(&timeline, 11).0.is_empty());
     }
 
     #[test]
@@ -152,17 +158,34 @@ mod tests {
         let mut cursor = CueCursor::default();
         cursor.advance(&timeline, 5);
         cursor.reset();
-        assert!(cursor.advance(&timeline, 25).is_empty());
-        // A step back moves the cursor without starting anything either.
-        assert!(cursor.advance(&timeline, 15).is_empty());
+        assert!(cursor.advance(&timeline, 25).0.is_empty());
+        cursor.reset();
+        // A step back resets too, and starts nothing either.
+        assert!(cursor.advance(&timeline, 15).0.is_empty());
         assert_eq!(ids(&cursor.advance(&timeline, 21)), [0xC302]);
+    }
+
+    #[test]
+    fn wrapping_to_the_start_stops_and_starts_the_cues_after_it() {
+        let timeline = film();
+        let mut cursor = CueCursor::default();
+        cursor.advance(&timeline, 18);
+        assert_eq!(ids(&cursor.advance(&timeline, 20)), Vec::<u16>::new());
+        // The clock wraps past tick 20 back to 12: stop, then start the cue at 10.
+        let wrapped = cursor.advance(&timeline, 12);
+        assert!(wrapped.1);
+        assert_eq!(ids(&wrapped), [0xC41F]);
+        // The next pass plays on as the first did.
+        let next = cursor.advance(&timeline, 21);
+        assert!(!next.1);
+        assert_eq!(ids(&next), [0xC302]);
     }
 
     #[test]
     fn a_cue_on_the_first_tick_starts_on_the_next_frame() {
         let timeline = film();
         let mut cursor = CueCursor::default();
-        assert!(cursor.advance(&timeline, 10).is_empty());
+        assert!(cursor.advance(&timeline, 10).0.is_empty());
         assert_eq!(ids(&cursor.advance(&timeline, 11)), [0xC41F]);
     }
 

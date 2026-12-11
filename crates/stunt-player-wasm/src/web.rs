@@ -171,7 +171,12 @@ impl Player {
             reason = "the clock's tick is a film tick, never negative"
         )]
         let whole_tick = self.clock.tick().floor() as u32;
-        for cue in self.cue_cursor.advance(scene.timeline(), whole_tick) {
+        let (cues, wrapped) = self.cue_cursor.advance(scene.timeline(), whole_tick);
+        if wrapped {
+            self.cues.clear();
+            self.sound_stop = true;
+        }
+        for cue in cues {
             self.cues.extend([
                 f32::from(cue.sample_id),
                 f32::from(cue.channel),
@@ -342,7 +347,8 @@ impl Player {
         std::mem::take(&mut self.cues)
     }
 
-    /// True once after the clock jumps or a film loads: every sound playing should stop.
+    /// True once after the clock jumps, wraps to the film's start or a film loads: every
+    /// sound playing should stop.
     pub fn take_sound_stop(&mut self) -> bool {
         std::mem::take(&mut self.sound_stop)
     }

@@ -44,7 +44,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md); open 
   Inside a per-frame shape's Gouraud polygon, the fragment stage replays `PLAYONE`'s edge walk instead of interpolating a triangle ([ADR 0062](adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md)).
   The Mode 13h look's world draw (its ground, base and decal lists) is cut at the eye plane and `PLAYONE`'s four side planes on the CPU (Sutherland-Hodgman against those planes) before its vertices are snapped, and the GPU clips the rest ([ADR 0063](adr/0063-the-ground-is-cut-at-the-eye-plane-before-it-is-snapped.md)).
   Where the two orders disagree, and the rules that imitate the painter at coplanar ties: [`render-model.md`](../research/parity/drawing/render-model.md).
-* **No Direct Audio Hardware Output (Milestone 2 Deferral):** Sound output through audio devices (WASAPI/CPAL/rodio) is deferred; `AudioCue` events are parsed and evaluated as data-only metadata in `TrajectoryRecord` (Seam 2).
+* **No Native Audio Output (Milestone 2 Deferral):** Native sound output (WASAPI/CPAL/rodio) is deferred; `AudioCue` events (Seam 2) play only in the web player, through WebAudio.
 * **No Analog CRT Post-Processing Shaders (Milestone 2 Deferral):** Scanlines, phosphor bloom, barrel curvature and temporal dithering are deferred; visual reproduction uses the $256 \times 32$ palette LUT and `@interpolate(flat)`.
 
 ### 2.2 Mathematical & Spatial Invariants

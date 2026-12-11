@@ -421,7 +421,7 @@ fn unterminated_credits_string_is_unexpected_eof() {
     ));
 }
 
-/// A retail `CTRY.FLM` cue (`sound 143 0xc302`): `arg1` is the volume/pan byte and
+/// A retail `CTRY.FLM` cue (`sound 143 0xc302`): `arg1` is the flag byte and
 /// `arg2` the sample id (flm.md § 3.6), not a `u8` id then a `u16` parameter.
 #[test]
 fn sound_cue_reads_volume_byte_then_sample_id() {

@@ -188,7 +188,7 @@ _Source: [GAME.RES has no name table](../../work/2026-11/472_research-contradict
 - **Payload-Specific Encodings:** While `.RES` acts as an uncompressed packfile, payloads embedded within it utilize internal compression or bytecode schemes:
   - `.SOD`: Procedural bytecode display lists (self-contained VM execution streams).
   - `.SPR`: Run-Length Encoded (RLE) 8-bit paletted scanlines with transparency keying (`0x00`).
-  - `.VOC`: 8-bit unsigned PCM audio blocks with Creative Voice File headers.
+  - `.VOC`: sound items with no Creative Voice header: a type byte, then raw or 4-bit delta-coded 8-bit PCM ([`all.md` § 3.3](all.md#33-audio-sample-chunks-0xc0000xcfff)).
 
 ### 3.5 Name Normalization Policy (`[I8]`)
 
