@@ -146,7 +146,8 @@ const kitSha256 = field("sha256");
         The demo's CTRY and INTRO films play silent, since their archives keep no digital samples; drop a film built with digital sound to hear one.
         Music is not played.</p>
       <p><strong>Browsers:</strong> needs WebGPU with the <code>clip-distances</code> feature, which Chrome has offered since version 131; tested in desktop Chrome, and other Chromium browsers such as Edge should work.
-        Firefox (<a href="https://github.com/neilsh/stunt-reel/issues/2176">#2176</a>) and Safari (<a href="https://github.com/neilsh/stunt-reel/issues/2177">#2177</a>) are untested; phones may lack WebGPU.
+        Firefox 162 on Windows lacks <code>clip-distances</code>, so the player does not run there yet (<a href="https://github.com/neilsh/stunt-reel/issues/2136">#2136</a>); on Linux it ran, on a software GPU, with <code>dom.webgpu.enabled</code> and <code>gfx.webgpu.ignore-blocklist</code> set in <code>about:config</code>.
+        Safari (<a href="https://github.com/neilsh/stunt-reel/issues/2177">#2177</a>) is untested; phones may lack WebGPU.
         Films that need open models, with no <code>.ALL</code>, do not play here yet.</p>
       <p>Pre-alpha: parts of the rendering differ from the original.
         An independent fan project, not affiliated with, authorised by, or endorsed by The Walt Disney Company or The Assembly Line; the demo's files are theirs, hosted on the strength of its handbook's statement that the player and its files may be copied freely (<a href="https://github.com/neilsh/stunt-reel/blob/main/NOTICE.md">NOTICE.md</a>).</p>
