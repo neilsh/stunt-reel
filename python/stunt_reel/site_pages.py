@@ -424,12 +424,13 @@ def _target_name(dest: str) -> Path:
     return path.parent / path.name.lower()
 
 
-def prepare(root: Path, site_dir: Path) -> tuple[int, int]:
+def prepare(root: Path, site_dir: Path, pace: list[str] | None = None) -> tuple[int, int]:
     """Write the site's content under *site_dir* from the repo at *root*: ``src/content/docs``,
     ``public/media`` and ``src/generated/`` (``sidebar.json``; ``redirects.json``, from
     ``redirects.toml`` by `redirect_urls`, empty without one; and ``tiers.json`` when the repo
     has ``docs/SPEC.md``: the tiers the pages' evidence tags badge), replacing what was there.
     The repo's ``research/parity/expected/lavapipe.toml`` also writes ``parity-history.md``.
+    ``status.md`` is always written, with *pace* (a section's lines) when given.
 
     Returns the pages written and the images copied. Raises ValueError, naming the file, for a
     page, section or redirect that cannot be published, an unreadable file, or two sources
@@ -509,6 +510,7 @@ def prepare(root: Path, site_dir: Path) -> tuple[int, int]:
         examples,
         shallow=is_shallow(root),
         history_url=page_url(PAGE) if parity_page is not None else None,
+        pace=pace,
     )
     (docs / site_status.PAGE).write_bytes(status.encode("utf-8"))
     for image in sorted(images):

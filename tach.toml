@@ -98,6 +98,7 @@ paths = [
     "stunt_reel.markdown_links",
     "stunt_reel.parity_history",
     "stunt_reel.research_notes",
+    "stunt_reel.site_pace",
     "stunt_reel.site_pages",
     "stunt_reel.site_status",
     "stunt_reel.work_items",

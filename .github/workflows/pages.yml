@@ -28,6 +28,7 @@ on:
       - "python/stunt_reel/site_pages.py"
       - "python/stunt_reel/parity_history.py"
       - "python/stunt_reel/site_status.py"
+      - "python/stunt_reel/site_pace.py"
       - "python/stunt_reel/open_coverage.py"
       - "python/stunt_reel/open_props.py"
       - "python/stunt_reel/frontmatter.py"
@@ -47,6 +48,10 @@ on:
   workflow_dispatch:
 permissions:
   contents: read
+  # The status page's pace section counts merged PRs, closed issues and ci.yml runs (#2282).
+  issues: read
+  pull-requests: read
+  actions: read
 concurrency:
   group: pages-${{ github.ref }}
   # A PR's stale build is cancelled; a deploy from main runs to completion.
@@ -99,6 +104,10 @@ jobs:
         run: mise exec -- cargo install --locked wasm-bindgen-cli --version 0.2.129 --root ~/.local/wasm-bindgen
       - run: echo "$HOME/.local/wasm-bindgen/bin" >> "$GITHUB_PATH"
       - run: mise run site
+        env:
+          # Read by site-prep for the status page's weekly pace; without it the page says
+          # pace is unavailable and the build still passes.
+          SITE_PACE_TOKEN: ${{ github.token }}
       # The handbook's free PLAYONE kit (ADR 0067): copied from the private bucket into the
       # site at its pinned key, so the site serves it under manifests/public-assets.toml's
       # base_url. Runs straight on the pinned interpreter, as site-prep does; skipped with a

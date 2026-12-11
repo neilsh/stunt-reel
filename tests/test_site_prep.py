@@ -166,9 +166,14 @@ def test_cli_exits_1_naming_the_bad_note(repo: Path, capsys: pytest.CaptureFixtu
     assert "bad.md" in capsys.readouterr().err
 
 
-def test_cli_reports_the_counts(repo: Path, capsys: pytest.CaptureFixture[str]) -> None:
+def test_cli_reports_the_counts(
+    repo: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("SITE_PACE_TOKEN", raising=False)
     assert site_prep.main(["--root", str(repo)]) == 0
     assert capsys.readouterr().out == "wrote 5 pages and 1 images to site/\n"
+    status = (repo / "site/src/content/docs/status.md").read_text(encoding="utf-8")
+    assert "Pace unavailable in this build" in status
 
 
 @pytest.mark.parametrize(

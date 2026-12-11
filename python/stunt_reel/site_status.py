@@ -383,12 +383,15 @@ def status_page(
     *,
     shallow: bool,
     history_url: str | None,
+    pace: list[str] | None = None,
 ) -> str:
-    """The Markdown of the status page; each section says so when its data is missing."""
+    """The Markdown of the status page; each section says so when its data is missing.
+    *pace*, a section's lines, goes after the parity table."""
     sections = [
         _coverage_section(points, shallow),
         _group_section(groups),
         _parity_section(parity, history_url),
+        *([pace] if pace is not None else []),
         _examples_section(examples),
     ]
     head = (
