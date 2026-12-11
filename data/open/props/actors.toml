@@ -919,7 +919,7 @@ generator = "hedge:maze"
 [[prop]]
 id = 0x3F31
 solid = true
-generator = "animal:bird:grey"
+generator = "animal:bird:grey:z:t"
 
 [[prop]]
 id = 0x3F37

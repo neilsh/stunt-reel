@@ -76,6 +76,13 @@ mod tests {
     fn committed_open_models_decode_equal_to_the_fit() {
         let fitted = read_open_models(&default_dir()).expect("committed open models");
         assert!(fitted.props.iter().any(|p| p.plane.is_some()) && !fitted.cels.is_empty());
+        assert!(
+            fitted
+                .props
+                .iter()
+                .any(|p| p.mesh.as_ref().is_some_and(|m| m.keep_orientation)),
+            "a kept-orientation mesh rides the handoff"
+        );
         let bytes = encode_open_models(&fitted).expect("encodes");
         assert!(
             bytes == encode_open_models(&fitted).expect("encodes"),

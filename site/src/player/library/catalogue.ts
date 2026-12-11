@@ -3,7 +3,7 @@
 // library dialog shows them with. No DOM and no WebGPU, so `bun test` covers it.
 
 /** Bumped when a field changes meaning; the page refuses a catalogue of another schema. */
-export const SCHEMA = 1;
+export const SCHEMA = 2;
 
 /** The collection a kit film is listed under, beside the archive's folders. */
 export const DEMO = "Demo";
@@ -17,7 +17,9 @@ export type FilmStatus =
   /** Binds custom shapes: needs its own `.ALL`, which the archives tier hosts later. */
   | "archive"
   /** Failed the open-model load sweep; `reason` says how. */
-  | "fails";
+  | "fails"
+  /** One of Disney's films, never hosted: listed only once the visitor's own files hold it. */
+  | "yours";
 
 export interface Film {
   id: string;
@@ -98,8 +100,9 @@ const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 /**
  * The catalogue the page lists, from the texts of `data/films/catalogue.csv`, `held.toml`,
  * `loads.csv` and `start-here.csv`. Lists the kit films, the hosted films the held list does not
- * hold, and the custom-shape and load-failing community films, greyed out; never Disney's,
- * unsorted, unreadable or empty films. Throws on a Start here id that is neither hosted nor held.
+ * hold, the custom-shape and load-failing community films, greyed out, and Disney's films, which
+ * the page shows only when the visitor's own files hold them; never unsorted, unreadable or
+ * empty films. Throws on a Start here id that is neither hosted nor held.
  */
 export function buildCatalogue(catalogueCsv: string, heldToml: string, loadsCsv: string, startCsv: string): Catalogue {
   const held = heldIds(heldToml);
@@ -110,6 +113,7 @@ export function buildCatalogue(catalogueCsv: string, heldToml: string, loadsCsv:
     let status: FilmStatus;
     let reason: string | undefined;
     if (row.source === "kit") status = "kit";
+    else if (row.source === "disney") status = "yours";
     else if (row.source !== "community") continue;
     else if (row.hosting === "hosted") status = "hosted";
     else if (row.hosting === "held:custom-shapes") status = "archive";
@@ -158,10 +162,12 @@ export const START = "Start here";
 export const RECENT = "Recent";
 export const CACHED = "Cached";
 export const ALL = "All";
+/** The films the visitor's own files hold (#2416). */
+export const YOURS = "Your files";
 
 export function collectionNames(catalogue: Catalogue): string[] {
   const folders = new Set(catalogue.films.flatMap((f) => f.collections).filter((c) => c !== DEMO));
-  return [START, RECENT, CACHED, ALL, DEMO, ...[...folders].sort()];
+  return [START, RECENT, CACHED, ALL, YOURS, DEMO, ...[...folders].sort()];
 }
 
 export type SortKey = "name" | "length" | "size";
@@ -175,10 +181,17 @@ export interface View {
 /**
  * The films *view* shows: those in its collection (Start here and Recent in their own order,
  * unless a sort other than name is chosen) whose name, other names, title, creator or year
- * contain every word of the query, case ignored.
+ * contain every word of the query, case ignored. Disney's films show only when *own*, the ids
+ * the visitor's own files hold, has them.
  */
-export function filmsInView(catalogue: Catalogue, view: View, recent: string[], cached: Set<string>): Film[] {
-  const byId = new Map(catalogue.films.map((f) => [f.id, f]));
+export function filmsInView(
+  catalogue: Catalogue,
+  view: View,
+  recent: string[],
+  cached: Set<string>,
+  own: Set<string> = new Set(),
+): Film[] {
+  const byId = new Map(catalogue.films.filter((f) => f.status !== "yours" || own.has(f.id)).map((f) => [f.id, f]));
   const pick = (ids: string[]) => ids.map((id) => byId.get(id)).filter((f): f is Film => f !== undefined);
   let films: Film[];
   let ordered = false;
@@ -189,11 +202,13 @@ export function filmsInView(catalogue: Catalogue, view: View, recent: string[], 
     films = pick(recent);
     ordered = true;
   } else if (view.collection === CACHED) {
-    films = catalogue.films.filter((f) => cached.has(f.id));
+    films = [...byId.values()].filter((f) => cached.has(f.id));
+  } else if (view.collection === YOURS) {
+    films = [...byId.values()].filter((f) => own.has(f.id));
   } else if (view.collection === ALL) {
-    films = [...catalogue.films];
+    films = [...byId.values()];
   } else {
-    films = catalogue.films.filter((f) => f.collections.includes(view.collection));
+    films = [...byId.values()].filter((f) => f.collections.includes(view.collection));
   }
   const words = view.query.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length > 0) {
@@ -226,8 +241,12 @@ export function alsoIn(film: Film): string {
   return folders.length > 0 ? `also in ${folders.join(", ")}` : "";
 }
 
-/** The line a row shows for a film that cannot be played, or null for one that can. */
-export function unplayable(film: Film): string | null {
+/** The line a row shows for a film that cannot be played, or null for one the page offers to
+ *  play: a film *own* (the visitor's files' ids) holds is offered from their copy, which may
+ *  still fail to load. */
+export function unplayable(film: Film, own: Set<string> = new Set()): string | null {
+  if (own.has(film.id)) return null;
+  if (film.status === "yours") return "Needs your own copy";
   if (film.status === "archive") return "Needs its archive, coming later";
   if (film.status === "fails") return `Does not load: ${film.reason}`;
   return null;

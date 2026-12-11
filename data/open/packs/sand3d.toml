@@ -1,6 +1,94 @@
 # The sand3d pack's table (ADR 0069), first in the default pack order.
-# Written by `mise run bake-sand3d`; edit `assets/packs/sand3d/rows.toml`.
+# Written by `mise run bake-sand3d`; edit `assets/packs/sand3d/rows.toml` and `rows/`.
+
+# Each model is built in its box's orientation: only a row's yaw turns it.
+[pack]
+keep_orientation = true
+
+[[asset]]
+id = 0x3E13
+models = ["sand3d/glb/3e13.glb"]
+
+[[asset]]
+id = 0x3E14
+models = ["sand3d/glb/3e14.glb"]
+
+[[asset]]
+id = 0x3E47
+models = ["sand3d/glb/3e47.glb"]
 
 [[asset]]
 id = 0x3F53
 models = ["sand3d/glb/3f53.glb"]
+
+[[asset]]
+id = 0x411B
+models = ["sand3d/glb/411b.glb"]
+
+[[asset]]
+id = 0x4131
+models = ["sand3d/glb/4131.glb"]
+
+[[asset]]
+id = 0x4133
+models = ["sand3d/glb/4133.glb"]
+
+[[asset]]
+id = 0x4134
+models = ["sand3d/glb/4134.glb"]
+
+[[asset]]
+id = 0x4136
+models = ["sand3d/glb/4136.glb"]
+
+[[asset]]
+id = 0x4137
+models = ["sand3d/glb/4137.glb"]
+
+[[asset]]
+id = 0x413F
+models = ["sand3d/glb/413f.glb"]
+
+[[asset]]
+id = 0x4140
+models = ["sand3d/glb/4140.glb"]
+
+[[asset]]
+id = 0x4143
+models = ["sand3d/glb/4143.glb"]
+
+[[asset]]
+id = 0x4144
+models = ["sand3d/glb/4144.glb"]
+
+[[asset]]
+id = 0x4145
+models = ["sand3d/glb/4145.glb"]
+
+[[asset]]
+id = 0x4146
+models = ["sand3d/glb/4146.glb"]
+
+[[asset]]
+id = 0x4151
+models = ["sand3d/glb/4151.glb"]
+
+[[asset]]
+id = 0x4152
+models = ["sand3d/glb/4152.glb"]
+
+[[asset]]
+id = 0x4155
+models = ["sand3d/glb/4155.glb"]
+
+[[asset]]
+id = 0x4157
+models = ["sand3d/glb/4157.glb"]
+
+[[asset]]
+id = 0x4158
+models = ["sand3d/glb/4158.glb"]
+
+[[asset]]
+id = 0x415C
+models = ["sand3d/glb/415c.glb"]

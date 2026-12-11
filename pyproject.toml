@@ -163,6 +163,12 @@ extend-safe-fixes = ["TC001", "TC002", "TC003", "TID255"]
     "BLE001",  # a failed seed or git check is reported, never raised (ADR 0036)
 ]
 
+# sand3d programs take the box as `entry(L=, W=, H=)`, the names the pack's howto uses.
+"assets/packs/sand3d/**" = [
+    "N803",    # L, W, H are the box contract's argument names
+    "S101",    # a template asserts its own enum params
+]
+
 "python/scripts/adversarial_formats_challenge.py" = [
     "PTH",     # one-off corpus probe written against open()/glob
     "PLC0415", # imports the corpus parser after extending sys.path

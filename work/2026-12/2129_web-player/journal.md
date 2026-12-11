@@ -264,6 +264,43 @@ So CTRY on open models stays within the plan's 512 MB of wasm heap plus GPU (253
 Natively (`stuntreel --force-open-models --report-timing`, release build) the cause shows: CTRY's world holds 350 static props and builds in 24 ms, `ACCIDENT`'s 112,402 props in 6.4 s and `BACKSTAB`'s 120,284 props (96,172 un-baked nodes on 1,005 shared meshes) in 8.9 s, about 140 million instanced vertices each.
 The kit island is the same for all three, so the world's size follows the film; which film data adds the props (most likely the island's level-of-detail cut taken over the film's whole camera path) was not traced.
 
+## 2026-12-11: quality presets (#2137)
+
+The modern look's Quality select (Low, Standard, High) in PR 2432 was timed in headless Chromium 158 with WebGPU.
+Chrome's adapter reported `swiftshader` (its software GPU), not lavapipe, so these are relative costs only, not weak-GPU results.
+The run was in a 4-core cloud container, from the built site served by `astro preview`, one run each.
+The bench is `browser-bench/drive.mjs`, which now times modern CTRY and INTRO at each preset.
+Raw results are in `images/2137-quality/result.json`.
+
+| Film, preset | Loaded in | First 2 s fps (JS median) | Next 6 s fps (JS median) |
+|---|---|---|---|
+| CTRY, Standard | 207 ms | 24.5 (20 ms) | 2.7 (364 ms) |
+| CTRY, Low | 411 ms | 21.8 (11 ms) | 3.3 (327 ms) |
+| CTRY, High | 402 ms | 26.0 (9 ms) | 2.8 (367 ms) |
+| INTRO, Standard | 1305 ms | 30.9 (28 ms) | 30.3 (29 ms) |
+| INTRO, Low | 1313 ms | 28.7 (28 ms) | 33.1 (28 ms) |
+| INTRO, High | 1156 ms | 30.5 (26 ms) | 34.6 (27 ms) |
+
+Every CTRY run drops to about 3 fps in its second window whatever the preset.
+The cause is likely shader compilation, not measured.
+INTRO held about 30 fps at all three presets in this one run, so the run shows no frame-rate difference between presets.
+The expected saving at Low (detail, bloom and antialiasing) needs a weak GPU to show, and none has been measured yet.
+
+Same-tick pictures: `browser-bench/quality-shots.mjs` pauses CTRY in the modern look, then switches Standard, Low and High in turn.
+The time readout is 0.30 s before and after each switch (`images/2137-quality/paused-log.json`), so the three frames in `CTRY-modern-presets-same-tick.png` are at one tick.
+Low drops the ground's detail, and High shows the cloud layer.
+
+## Film picker step 5: your own files and the game folder (#2416)
+
+Your files opens a folder (or a drop, folders included) holding the game or films with their `.ALL`s; the game's `RES` files draw any film's stock shapes, ahead of the open models, and Disney's films join the library's Your files once the folder holds them.
+Measured on `6b1062d` plus this change, in the same headless Chromium 158 on lavapipe, with the patched retail game's 21 `RES` files (6.1 MB) and 11 scripts: the 10 in `VAULT` and `SIFILMS/VAULT/HIGHWAYD` with its `.ALL`; one run.
+
+- **Opening the folder** read the `RES` files into the player and hashed the scripts; the Film menu listed 10 films (counted with the one-entry-per-script-and-`.ALL` rule), `HIGHWAY` and `HIGHWAYD` as one (the same script), taking `HIGHWAYD.ALL`, and the library's Your files the same 10 by their catalogue names.
+- **Loads on the game's shapes**: `BALLOON` 276 ms, `LAND` 73 ms, `TRAINTNL` 288 ms; switching a film between the game's shapes and the open models took 181 to 201 ms one way and 305 ms to 2.4 s the other (the open models' own cost, as in step 2).
+- **Memory**: the page's wasm heap was 156 MiB with `BALLOON` playing on the game's shapes, against 115 MiB for CTRY on its own `.ALL`; it reached 377 MiB once `BALLOON` had also been drawn on the open models, since the heap never shrinks.
+- **Custom shapes**: `VF-1S.FLM` dropped without its `.ALL` draws its 14 custom shapes (`0x7E02` to `0x7E17`) as 1 m wireframe boxes on the game's shapes, and the status line lists them.
+- **Not done**: the game's own sound (`SoundBank` reads only an `.ALL`), so a film on the game's shapes plays silent; and the folder is not remembered between visits.
+
 ## The clip-distances shader variant in Firefox (#2136)
 
 The player now opens on an adapter without `clip-distances`: the device goes without the feature and `crates/stunt-render/src/shader.rs` builds `mode13h.wgsl` without its clip distances, so the outline lines lose the band around the view (`EDGE_CLIP_BAND`) and a viewer look drops its terrain outlines by placing them outside the view instead.

@@ -125,6 +125,10 @@ fn sand3d_models() -> Vec<(u16, PropOpenModel, OpenModelMesh)> {
     let path = root.join("data/open/packs/sand3d.toml");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     let pack = parse_pack(&text).expect("the sand3d pack parses");
+    assert!(
+        pack.pack.keep_orientation,
+        "the sand3d pack declares keep_orientation"
+    );
     let props = read_props(&root.join("data/open")).expect("the open props read");
     let source = repo_source();
     let assets = repo_assets(&source);
@@ -209,16 +213,17 @@ fn budget_inputs() -> HashMap<u16, (u32, u32)> {
 }
 
 /// R7's budget for a shape of `tris` triangles and `near` near island placements, as
-/// `stunt_reel.sand3d_pack.budget`: ten times `tris` clamped to 200..=2000, halved from 500
-/// placements, never below `tris`.
+/// `stunt_reel.sand3d_pack.budget`: ten times `tris` clamped to 200..=2000, cut to the placement
+/// share `max(60, 100000 / near)` when `near` is not 0, never below `tris` (D4b, #2406).
 fn budget(tris: u32, near: u32) -> u32 {
     const SCALE: u32 = 10;
     const FLOOR: u32 = 200;
     const CEILING: u32 = 2000;
-    const HEAVY: u32 = 500;
+    const SHARE: u32 = 100_000;
+    const SHARE_FLOOR: u32 = 60;
     let mut full = (SCALE * tris).clamp(FLOOR, CEILING);
-    if near >= HEAVY {
-        full /= 2;
+    if let Some(share) = SHARE.checked_div(near) {
+        full = full.min(share.max(SHARE_FLOOR));
     }
     full.max(tris)
 }
@@ -236,7 +241,8 @@ fn extent(mesh: &OpenModelMesh) -> ([f32; 3], [f32; 3]) {
     (lo, hi)
 }
 
-/// Each model's x, y and z sizes fill its prop box to within 1 %, so `box_fit` adds no turn.
+/// Each model's x, y and z sizes fill its prop box to within 1 %, axis by axis: the pack keeps
+/// its models' orientation, so the loader never turns them to fit (D1, #2406).
 #[test]
 fn every_sand3d_model_fills_its_box_at_stretch_one() {
     let models = sand3d_models();
@@ -255,13 +261,6 @@ fn every_sand3d_model_fills_its_box_at_stretch_one() {
                 "prop {id:#06X} axis {axis}: mesh size {own} vs box size {want}"
             );
         }
-        // `stunt-core` `world/open_model.rs` `box_fit` adds a quarter turn when the mesh's
-        // longer horizontal axis is not the box's (both compared with `>=`).
-        assert_eq!(
-            own[0] >= own[2],
-            box_size[0] >= box_size[2],
-            "prop {id:#06X}: a quarter turn changes the longer horizontal axis"
-        );
         checked += 1;
     }
     assert_eq!(
