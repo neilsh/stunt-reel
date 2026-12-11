@@ -20,19 +20,15 @@ use stunt_core::credits::CreditLines;
 use stunt_scene::handoff::decode_open_models;
 use stunt_scene::island_features::OpenModels;
 
-use crate::film::{FilmBytes, Kit, PlayerLook, Quality, credits_rgba};
+use crate::film::{Drawn, FilmBytes, GameFiles, Kit, PlayerLook, Quality, credits_rgba};
 
 fn js_error(error: impl std::fmt::Display) -> JsValue {
     JsValue::from_str(&error.to_string())
 }
 
-/// Whether `shapes` names the open models (`open`) rather than a film's own `.ALL` (`own`).
-fn open_named(shapes: &str) -> Result<bool, JsValue> {
-    match shapes {
-        "own" => Ok(false),
-        "open" => Ok(true),
-        _ => Err(js_error(format!("unknown shapes {shapes}"))),
-    }
+/// The shapes `name` names: `own` (a film's `.ALL`), `game` (the game folder's) or `open`.
+fn shapes_named(name: &str) -> Result<Drawn, JsValue> {
+    Drawn::parse(name).ok_or_else(|| js_error(format!("unknown shapes {name}")))
 }
 
 fn look_named(name: &str) -> Result<PlayerLook, JsValue> {
@@ -58,6 +54,10 @@ pub struct Player {
     film: Option<FilmBytes>,
     /// The open models the page's worker fitted (ADR 0068), once handed over.
     open_models: Option<OpenModels>,
+    /// The visitor's game `RES` files (issue #2416).
+    game: GameFiles,
+    /// The loaded film's actor shapes drawn as plain boxes, sorted.
+    boxed: Vec<u16>,
     /// The credits the last frame showed, and whether the page has yet to redraw them.
     credits: Option<CreditLines>,
     credits_changed: bool,
@@ -124,6 +124,8 @@ impl Player {
             events: Vec::new(),
             film: None,
             open_models: None,
+            game: GameFiles::default(),
+            boxed: Vec::new(),
             credits: None,
             credits_changed: false,
             look: PlayerLook::Classic,
@@ -143,23 +145,51 @@ impl Player {
         })
     }
 
-    /// Loads the kit film `name` (`CTRY` or `INTRO`) in `look` on `shapes` (`own`, its `.ALL`,
-    /// or `open`, the open models: the D12 toggle) and plays it from the start.
+    /// Loads the kit film `name` (`CTRY` or `INTRO`) in `look` on `shapes` (`own`, its `.ALL`;
+    /// `game`, the game folder's; or `open`, the open models: the D12 toggle) and plays it
+    /// from the start.
     pub fn load_kit_film(&mut self, name: &str, look: &str, shapes: &str) -> Result<(), JsValue> {
-        let open = open_named(shapes)?;
+        let drawn = shapes_named(shapes)?;
         let (flm, all) = self.kit.film(name).map_err(js_error)?;
-        self.load(FilmBytes::with_archive(flm, all, open), look_named(look)?)
+        self.load(FilmBytes::with_archive(flm, all, drawn), look_named(look)?)
     }
 
-    /// Loads a dropped film, its `.FLM` and `.ALL` bytes, in `look` and plays it from the start.
-    pub fn load_film(&mut self, flm: Vec<u8>, all: Vec<u8>, look: &str) -> Result<(), JsValue> {
-        self.load(FilmBytes::with_archive(flm, all, false), look_named(look)?)
+    /// Loads a visitor's film, its `.FLM` and `.ALL` bytes, in `look` on `shapes` (as
+    /// [`Self::load_kit_film`]) and plays it from the start.
+    pub fn load_film(
+        &mut self,
+        flm: Vec<u8>,
+        all: Vec<u8>,
+        look: &str,
+        shapes: &str,
+    ) -> Result<(), JsValue> {
+        let drawn = shapes_named(shapes)?;
+        self.load(FilmBytes::with_archive(flm, all, drawn), look_named(look)?)
     }
 
-    /// Loads a film script, its `.FLM` bytes alone, on the open models in `look` and plays it
-    /// from the start; an error until [`Self::set_open_models`] has handed them over.
-    pub fn load_script(&mut self, flm: Vec<u8>, look: &str) -> Result<(), JsValue> {
-        self.load(FilmBytes::script(flm), look_named(look)?)
+    /// Loads a film script, its `.FLM` bytes alone, in `look` on `shapes` (`game` or `open`)
+    /// and plays it from the start; an error until [`Self::set_open_models`] has handed the
+    /// open models over, which both draw with.
+    pub fn load_script(&mut self, flm: Vec<u8>, look: &str, shapes: &str) -> Result<(), JsValue> {
+        let film = FilmBytes::script(flm, shapes_named(shapes)?).map_err(js_error)?;
+        self.load(film, look_named(look)?)
+    }
+
+    /// Keeps the game folder's `RES` file `bytes`, named `name` in messages; whether it holds
+    /// shapes. A file that is not a `RES` file, or shares an index with one kept, is refused.
+    pub fn add_game_file(&mut self, name: &str, bytes: Vec<u8>) -> Result<bool, JsValue> {
+        self.game.add(name, bytes).map_err(js_error)
+    }
+
+    /// Forgets the game folder's files; the film playing keeps its shapes until it reloads.
+    pub fn clear_game_files(&mut self) {
+        self.game.clear();
+    }
+
+    /// Whether a game folder's files hold shapes, so `game` shapes can draw.
+    #[must_use]
+    pub fn has_game_shapes(&self) -> bool {
+        self.game.has_shapes()
     }
 
     /// Takes the open models the worker fitted, as `fit_open_models` encoded them.
@@ -174,19 +204,18 @@ impl Player {
         self.open_models.is_some()
     }
 
-    /// Redraws the loaded film, if it has its own `.ALL`, on `shapes` (`own` or `open`) at the
-    /// same tick: the D12 toggle.
+    /// Redraws the loaded film on `shapes` (`own`, `game` or `open`) at the same tick: the D12
+    /// toggle. A film without its `.ALL` cannot take `own`.
     pub fn set_shapes(&mut self, shapes: &str) -> Result<(), JsValue> {
-        let open = open_named(shapes)?;
-        let Some(film) = self
-            .film
-            .as_ref()
-            .filter(|f| f.all.is_some() && f.open != open)
-        else {
+        let drawn = shapes_named(shapes)?;
+        let Some(film) = self.film.as_ref().filter(|f| f.drawn != drawn) else {
             return Ok(());
         };
+        if drawn == Drawn::Own && film.all.is_none() {
+            return Err(js_error("this film came without its .ALL"));
+        }
         let film = FilmBytes {
-            open,
+            drawn,
             ..film.clone()
         };
         let tick = self.clock.tick();
@@ -196,13 +225,28 @@ impl Player {
         Ok(())
     }
 
+    /// Which shapes the loaded film draws: `own`, `game` or `open`; empty with no film.
+    #[must_use]
+    pub fn shapes(&self) -> String {
+        self.film
+            .as_ref()
+            .map_or_else(String::new, |f| f.drawn.name().to_owned())
+    }
+
+    /// The loaded film's actor shapes that no shape source supplies, which draw as plain boxes,
+    /// such as a custom shape whose `.ALL` is missing.
+    #[must_use]
+    pub fn boxed_shapes(&self) -> Vec<u16> {
+        self.boxed.clone()
+    }
+
     /// Whether the loaded film draws on the open models.
     #[must_use]
     pub fn on_open_models(&self) -> bool {
-        self.film.as_ref().is_some_and(|f| f.open)
+        self.film.as_ref().is_some_and(|f| f.drawn == Drawn::Open)
     }
 
-    /// Whether the loaded film came with its own `.ALL`, so the shapes toggle applies.
+    /// Whether the loaded film came with its own `.ALL`, so it can draw its own shapes.
     #[must_use]
     pub fn has_own_shapes(&self) -> bool {
         self.film.as_ref().is_some_and(|f| f.all.is_some())
@@ -556,10 +600,13 @@ impl Player {
     /// stays in `self.film`; with no previous film, `self.film` keeps the one that failed.
     fn load(&mut self, film: FilmBytes, look: PlayerLook) -> Result<(), JsValue> {
         let built = film
-            .shapes(self.open_models.as_ref())
-            .and_then(|shapes| self.kit.scene(&film.flm, shapes, look));
-        let scene = match built {
-            Ok(scene) => scene,
+            .shapes(self.open_models.as_ref(), &self.game)
+            .and_then(|shapes| {
+                let scene = self.kit.scene(&film.flm, shapes, look)?;
+                Ok((shapes.boxed(scene.timeline())?, scene))
+            });
+        let (boxed, scene) = match built {
+            Ok(built) => built,
             Err(error) => {
                 self.film = self.film.take().or(Some(film));
                 return Err(js_error(error));
@@ -580,6 +627,7 @@ impl Player {
                 self.scene = Some(scene);
                 self.renderer = Some(renderer);
                 self.film = Some(film);
+                self.boxed = boxed;
                 self.look = look;
                 self.credits = None;
                 self.credits_changed = true;

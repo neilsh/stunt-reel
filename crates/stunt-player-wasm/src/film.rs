@@ -1,12 +1,16 @@
 //! Looks, the kit, and a film's scene built from bytes.
 
+use std::collections::BTreeSet;
 use stunt_core::contracts::palette::MODE_13H_PALETTE;
 use stunt_core::credits::{ClipRect, CreditLines, draw_credits};
 use stunt_core::flm::FilmTimeline;
 use stunt_core::font::PFont;
 use stunt_core::island::PlayerIsland;
 use stunt_core::island_palette::IslandPalette;
-use stunt_core::scene::{FilmScene, SceneInputs, SceneReport, ShapeSource};
+
+use stunt_core::link::{SHAPE_INDEX_LIMIT, shape_chunks};
+use stunt_core::scene::{FilmScene, SceneInputs, SceneReport, ShapeNames, ShapeSource};
+use stunt_core::vfs::{ResRegions, res_regions};
 use stunt_core::world::SceneryTree;
 use stunt_render::{Explosions, Look, ModernEffects, RenderOptions, Smoke};
 use stunt_scene::assemble::{
@@ -38,6 +42,49 @@ pub enum PlayerError {
     /// The film draws on open models, which the page has not handed over yet.
     #[error("the open models are still loading")]
     NoOpenModels,
+    /// The film was asked to draw its own `.ALL`, which it came without.
+    #[error("this film came without its .ALL")]
+    NoArchive,
+    /// The film was asked to draw the game's shapes, and no game `RES` file holds any.
+    #[error("no game folder with shape files has been opened")]
+    NoGameFiles,
+    /// A game `RES` file could not be read.
+    #[error("game folder: {0}")]
+    Game(String),
+}
+
+/// Which shapes a film draws: the page's Shapes picker (D12, issue #2416).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Drawn {
+    /// Its own `.ALL` archive, the original look.
+    Own,
+    /// The visitor's game `RES` files, with a box for each custom shape they lack.
+    Game,
+    /// The open models.
+    Open,
+}
+
+impl Drawn {
+    /// The shapes named `name` (`own`, `game` or `open`), if any.
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "own" => Some(Self::Own),
+            "game" => Some(Self::Game),
+            "open" => Some(Self::Open),
+            _ => None,
+        }
+    }
+
+    /// The name [`Self::parse`] reads.
+    #[must_use]
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Own => "own",
+            Self::Game => "game",
+            Self::Open => "open",
+        }
+    }
 }
 
 /// A loaded film's bytes and which shapes it draws.
@@ -47,45 +94,117 @@ pub struct FilmBytes {
     pub flm: Vec<u8>,
     /// Its own `.ALL` archive, when it came with one.
     pub all: Option<Vec<u8>>,
-    /// Whether it draws on the open models rather than its own archive; always so without one.
-    pub open: bool,
+    /// Which shapes it draws; never [`Drawn::Own`] without `all`.
+    pub drawn: Drawn,
 }
 
 impl FilmBytes {
-    /// A film with its archive `all`, drawn on the open models when `open`.
+    /// A film with its archive `all`, drawn on `drawn`.
     #[must_use]
-    pub fn with_archive(flm: Vec<u8>, all: Vec<u8>, open: bool) -> Self {
+    pub fn with_archive(flm: Vec<u8>, all: Vec<u8>, drawn: Drawn) -> Self {
         Self {
             flm,
             all: Some(all),
-            open,
+            drawn,
         }
     }
 
-    /// A script without an archive, which draws on the open models.
-    #[must_use]
-    pub fn script(flm: Vec<u8>) -> Self {
-        Self {
-            flm,
-            all: None,
-            open: true,
-        }
-    }
-
-    /// The shapes it draws: its archive, or `models`.
+    /// A script without an archive, drawn on `drawn`, the game's shapes or the open models.
     ///
     /// # Errors
-    /// [`PlayerError::NoOpenModels`] when it draws on open models and `models` is `None`.
+    /// [`PlayerError::NoArchive`] for [`Drawn::Own`].
+    pub fn script(flm: Vec<u8>, drawn: Drawn) -> Result<Self, PlayerError> {
+        if drawn == Drawn::Own {
+            return Err(PlayerError::NoArchive);
+        }
+        Ok(Self {
+            flm,
+            all: None,
+            drawn,
+        })
+    }
+
+    /// The shapes it draws: its archive, `game`'s files, or `models`. The game's files need
+    /// the open models too, which draw the shapes the files lack: a custom shape as a box.
+    ///
+    /// # Errors
+    /// [`PlayerError::NoOpenModels`] when it needs open models and `models` is `None`;
+    /// [`PlayerError::NoGameFiles`] when it draws the game's shapes and `game` holds none.
     pub fn shapes<'a>(
         &'a self,
         models: Option<&'a OpenModels>,
+        game: &'a GameFiles,
     ) -> Result<FilmShapes<'a>, PlayerError> {
-        match (&self.all, self.open) {
-            (Some(all), false) => Ok(FilmShapes::Archive(all)),
-            _ => models
+        match (self.drawn, &self.all) {
+            (Drawn::Own, Some(all)) => Ok(FilmShapes::Archive(all)),
+            (Drawn::Own, None) => Err(PlayerError::NoArchive),
+            (Drawn::Game, _) if !game.has_shapes() => Err(PlayerError::NoGameFiles),
+            (Drawn::Game, _) => models
+                .map(|models| FilmShapes::Game { game, models })
+                .ok_or(PlayerError::NoOpenModels),
+            (Drawn::Open, _) => models
                 .map(FilmShapes::Open)
                 .ok_or(PlayerError::NoOpenModels),
         }
+    }
+}
+
+/// The visitor's game `RES` files (issue #2416), each split once to check it.
+#[derive(Debug, Default)]
+pub struct GameFiles {
+    files: Vec<NamedBytes>,
+}
+
+impl GameFiles {
+    /// Keeps the `RES` file `bytes`, named `name` in messages; whether it holds shapes.
+    ///
+    /// # Errors
+    /// [`PlayerError::Game`] when it is not a `RES` file, or holds shapes under the index of
+    /// a shape file kept, which would leave a shape id meaning two shapes.
+    pub fn add(&mut self, name: &str, bytes: Vec<u8>) -> Result<bool, PlayerError> {
+        let game_error = |error: String| PlayerError::Game(format!("{name}: {error}"));
+        let index = res_regions(&bytes)
+            .map_err(|e| game_error(e.to_string()))?
+            .index;
+        let shapes = index < SHAPE_INDEX_LIMIT;
+        if let Some(other) = self
+            .files
+            .iter()
+            .find(|f| shapes && f.bytes.get(2) == Some(&index))
+        {
+            return Err(game_error(format!(
+                "shares index 0x{index:02X} with {}",
+                other.name
+            )));
+        }
+        self.files.push(NamedBytes {
+            name: name.to_owned(),
+            bytes,
+        });
+        Ok(shapes)
+    }
+
+    /// Forgets every file.
+    pub fn clear(&mut self) {
+        self.files.clear();
+    }
+
+    /// Whether any kept file holds shapes.
+    #[must_use]
+    pub fn has_shapes(&self) -> bool {
+        self.files
+            .iter()
+            .any(|f| f.bytes.get(2).is_some_and(|&i| i < SHAPE_INDEX_LIMIT))
+    }
+
+    /// Every kept file split, as [`GameFiles::add`] checked it would.
+    fn regions(&self) -> Result<Vec<ResRegions<'_>>, PlayerError> {
+        self.files
+            .iter()
+            .map(|f| {
+                res_regions(&f.bytes).map_err(|e| PlayerError::Game(format!("{}: {e}", f.name)))
+            })
+            .collect()
     }
 }
 
@@ -137,7 +256,8 @@ impl Kit {
     /// assets, and the font the diagnostic labels draw with.
     ///
     /// # Errors
-    /// [`PlayerError::Film`] when the film or its archive is unreadable.
+    /// [`PlayerError::Film`] when the film or its archive is unreadable;
+    /// [`PlayerError::Game`] when a game file is.
     pub fn scene(
         &self,
         flm: &[u8],
@@ -164,6 +284,31 @@ impl Kit {
                 let (scene, _report) =
                     FilmScene::load_with_timeline(timeline, &inputs).map_err(|e| film_error(&e))?;
                 scene.drawn_only()
+            }
+            FilmShapes::Game { game, models } => {
+                let regions = game.regions()?;
+                let timeline = FilmTimeline::from_bytes(flm).map_err(|e| film_error(&e))?;
+                // The open models stand in for the actor shapes the files lack, a custom
+                // shape with no `.ALL` among them as a 1 m box; the island draws the game's.
+                let actors = models.actors();
+                let inputs = SceneInputs {
+                    film: &[],
+                    shapes: Some(ShapeSource::Res(&regions)),
+                    anchors: Some(&self.island.anchor_table),
+                    map: None,
+                    scenery: Some(SceneryTree::Image(&self.island.tree)),
+                    scenery_detail: look.scenery_detail(),
+                    paint_actors: look == PlayerLook::Classic,
+                    open_models: None,
+                    open_model_props: &actors,
+                    open_model_scenery: &[],
+                    open_hills: &[],
+                };
+                let (scene, _report) =
+                    FilmScene::load_with_timeline(timeline, &inputs).map_err(|e| film_error(&e))?;
+                scene
+                    .drawn_only()
+                    .with_shape_names(ShapeNames::from_regions(&regions))
             }
             FilmShapes::Open(models) => {
                 let timeline = parse_film(&NamedBytes {
@@ -204,9 +349,52 @@ impl Kit {
 pub enum FilmShapes<'a> {
     /// The film's own `.ALL` archive, the original look.
     Archive(&'a [u8]),
+    /// The visitor's game `RES` files, and the open models for the actor shapes they lack.
+    Game {
+        /// The game's files.
+        game: &'a GameFiles,
+        /// The models drawn for actor shapes `game` lacks.
+        models: &'a OpenModels,
+    },
     /// The open models, for a film without its `.ALL` or by choice (D12): every shape, the
     /// island's included, draws as its stand-in, in the open models' palette.
     Open(&'a OpenModels),
+}
+
+impl FilmShapes<'_> {
+    /// The actor shapes of `timeline` drawn as a plain 1 m box: those neither the shape files
+    /// nor the open models supply, such as a custom shape whose `.ALL` is missing. Sorted;
+    /// none for a film's own archive, which leaves a shape it lacks undrawn.
+    ///
+    /// # Errors
+    /// [`PlayerError::Game`] when the game's files do not split or two share a shape index.
+    pub fn boxed(self, timeline: &FilmTimeline) -> Result<Vec<u16>, PlayerError> {
+        let (supplied, models) = match self {
+            Self::Archive(_) => return Ok(Vec::new()),
+            Self::Game { game, models } => {
+                let regions = game.regions()?;
+                let chunks =
+                    shape_chunks(&regions).map_err(|e| PlayerError::Game(e.to_string()))?;
+                (chunks.into_keys().collect(), models)
+            }
+            Self::Open(models) => (BTreeSet::new(), models),
+        };
+        let mut boxed: Vec<u16> = timeline
+            .slices()
+            .iter()
+            .flat_map(|slice| &slice.record.actors)
+            .map(|actor| actor.shape_id)
+            .filter(|&id| {
+                id != 0
+                    && !supplied.contains(&id)
+                    && !models.props.iter().any(|p| p.id == id)
+                    && !models.shapes.iter().any(|r| r.id == id)
+            })
+            .collect();
+        boxed.sort_unstable();
+        boxed.dedup();
+        Ok(boxed)
+    }
 }
 
 /// Assembly's progress, which the page does not show.
@@ -514,14 +702,15 @@ mod tests {
     fn a_script_without_an_archive_loads_on_the_open_models_in_every_look() {
         let kit = bare_kit();
         let models = bare_open_models();
-        let film = FilmBytes::script(MINIMAL_FLM.to_vec());
+        let film = FilmBytes::script(MINIMAL_FLM.to_vec(), Drawn::Open).unwrap();
+        let game = GameFiles::default();
         for look in [
             PlayerLook::Classic,
             PlayerLook::Modern,
             PlayerLook::Diagnostic,
         ] {
             let scene = kit
-                .scene(&film.flm, film.shapes(Some(&models)).unwrap(), look)
+                .scene(&film.flm, film.shapes(Some(&models), &game).unwrap(), look)
                 .unwrap();
             assert!(scene.timeline().total_ticks() > 0);
             assert!(scene.font().is_some(), "labels and credits need the font");
@@ -534,30 +723,189 @@ mod tests {
 
     #[test]
     fn a_script_waits_for_the_open_models() {
-        let film = FilmBytes::script(MINIMAL_FLM.to_vec());
-        assert!(matches!(film.shapes(None), Err(PlayerError::NoOpenModels)));
+        let film = FilmBytes::script(MINIMAL_FLM.to_vec(), Drawn::Open).unwrap();
+        let game = GameFiles::default();
+        assert!(matches!(
+            film.shapes(None, &game),
+            Err(PlayerError::NoOpenModels)
+        ));
+    }
+
+    #[test]
+    fn a_script_has_no_own_shapes() {
+        assert!(matches!(
+            FilmBytes::script(MINIMAL_FLM.to_vec(), Drawn::Own),
+            Err(PlayerError::NoArchive)
+        ));
+    }
+
+    #[test]
+    fn shapes_parse_by_name() {
+        for drawn in [Drawn::Own, Drawn::Game, Drawn::Open] {
+            assert_eq!(Drawn::parse(drawn.name()), Some(drawn));
+        }
+        assert_eq!(Drawn::parse("Game"), None);
+    }
+
+    /// A `RES` file of `index` holding `items`, in the layout `link_scen.res` documents.
+    fn res_file(index: u8, items: &[&[u8]]) -> Vec<u8> {
+        let le = |offset: usize| u32::try_from(offset).unwrap().to_le_bytes();
+        let mut offset = 4 * (items.len() + 2);
+        let mut out = vec![b'R', b'S', index, u8::try_from(items.len()).unwrap()];
+        for item in items {
+            out.extend_from_slice(&le(offset));
+            offset += item.len();
+        }
+        out.extend_from_slice(&le(offset));
+        for item in items {
+            out.extend_from_slice(item);
+        }
+        out
+    }
+
+    const MINIMAL_SOD: &[u8] = include_bytes!("../../../tests/fixtures/synthetic_minimal.sod");
+
+    #[test]
+    fn game_files_hold_shapes_only_below_the_sprite_index() {
+        let mut game = GameFiles::default();
+        assert!(!game.has_shapes());
+        assert!(!game.add("SPRITES.RES", res_file(0x80, &[b"x"])).unwrap());
+        assert!(!game.has_shapes(), "sprites are not shapes");
+        assert!(
+            game.add("SHAPES.RES", res_file(0x00, &[MINIMAL_SOD]))
+                .unwrap()
+        );
+        assert!(game.has_shapes());
+        game.clear();
+        assert!(!game.has_shapes());
+    }
+
+    #[test]
+    fn game_files_refuse_a_non_res_file_and_a_shared_index() {
+        let mut game = GameFiles::default();
+        let error = game
+            .add("README.TXT", b"not a RES file".to_vec())
+            .unwrap_err();
+        assert!(
+            matches!(&error, PlayerError::Game(m) if m.contains("README.TXT")),
+            "{error}"
+        );
+        game.add("A.RES", res_file(0x01, &[MINIMAL_SOD])).unwrap();
+        let error = game
+            .add("B.RES", res_file(0x01, &[MINIMAL_SOD]))
+            .unwrap_err();
+        assert!(
+            matches!(&error, PlayerError::Game(m) if m.contains("B.RES") && m.contains("A.RES")),
+            "{error}"
+        );
+    }
+
+    #[test]
+    fn the_game_shapes_need_the_files_and_the_open_models() {
+        let film = FilmBytes::script(MINIMAL_FLM.to_vec(), Drawn::Game).unwrap();
+        let models = bare_open_models();
+        let mut game = GameFiles::default();
+        assert!(matches!(
+            film.shapes(Some(&models), &game),
+            Err(PlayerError::NoGameFiles)
+        ));
+        game.add("SHAPES.RES", res_file(0x00, &[MINIMAL_SOD]))
+            .unwrap();
+        assert!(matches!(
+            film.shapes(None, &game),
+            Err(PlayerError::NoOpenModels)
+        ));
+        let scene = bare_kit()
+            .scene(
+                &film.flm,
+                film.shapes(Some(&models), &game).unwrap(),
+                PlayerLook::Classic,
+            )
+            .unwrap();
+        assert!(scene.timeline().total_ticks() > 0);
+        assert!(
+            scene.island_palette().is_none(),
+            "the game's shapes keep the game's palette"
+        );
     }
 
     #[test]
     fn a_film_with_its_archive_draws_it_unless_switched_to_open_models() {
         let models = bare_open_models();
-        let own = FilmBytes::with_archive(MINIMAL_FLM.to_vec(), MINIMAL_ALL.to_vec(), false);
-        assert!(matches!(own.shapes(None), Ok(FilmShapes::Archive(_))));
+        let game = GameFiles::default();
+        let own = FilmBytes::with_archive(MINIMAL_FLM.to_vec(), MINIMAL_ALL.to_vec(), Drawn::Own);
+        assert!(matches!(
+            own.shapes(None, &game),
+            Ok(FilmShapes::Archive(_))
+        ));
         let open = FilmBytes {
-            open: true,
+            drawn: Drawn::Open,
             ..own.clone()
         };
-        assert!(matches!(open.shapes(None), Err(PlayerError::NoOpenModels)));
         assert!(matches!(
-            open.shapes(Some(&models)),
+            open.shapes(None, &game),
+            Err(PlayerError::NoOpenModels)
+        ));
+        assert!(matches!(
+            open.shapes(Some(&models), &game),
             Ok(FilmShapes::Open(_))
         ));
         let scene = bare_kit()
-            .scene(&own.flm, own.shapes(None).unwrap(), PlayerLook::Classic)
+            .scene(
+                &own.flm,
+                own.shapes(None, &game).unwrap(),
+                PlayerLook::Classic,
+            )
             .unwrap();
         assert!(
             scene.island_palette().is_none(),
             "its own shapes keep the game's palette"
+        );
+    }
+
+    /// One actor, drawing shape `0x0001` (`tests/fixtures/README.md`).
+    const TIMELINE_FLM: &[u8] = include_bytes!("../../../tests/fixtures/synthetic_timeline.flm");
+
+    #[test]
+    fn a_shape_no_source_supplies_is_boxed() {
+        let models = bare_open_models();
+        let timeline = FilmTimeline::from_bytes(TIMELINE_FLM).unwrap();
+        let boxed = |shapes: FilmShapes<'_>| shapes.boxed(&timeline).unwrap();
+        assert_eq!(boxed(FilmShapes::Open(&models)), [0x0001]);
+        assert!(boxed(FilmShapes::Archive(MINIMAL_ALL)).is_empty());
+        let mut game = GameFiles::default();
+        game.add("OTHER.RES", res_file(0x01, &[MINIMAL_SOD]))
+            .unwrap();
+        assert_eq!(
+            boxed(FilmShapes::Game {
+                game: &game,
+                models: &models
+            }),
+            [0x0001],
+            "file 0x01 holds shape 0x0101, not 0x0001"
+        );
+        game.add("SHAPES.RES", res_file(0x00, &[MINIMAL_SOD]))
+            .unwrap();
+        let scene = bare_kit()
+            .scene(
+                TIMELINE_FLM,
+                FilmShapes::Game {
+                    game: &game,
+                    models: &models,
+                },
+                PlayerLook::Classic,
+            )
+            .unwrap();
+        assert!(
+            boxed(FilmShapes::Game {
+                game: &game,
+                models: &models
+            })
+            .is_empty()
+        );
+        assert!(
+            scene.shapes().any(|(id, _)| id == 0x0001),
+            "the game's shape draws"
         );
     }
 

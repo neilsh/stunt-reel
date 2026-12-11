@@ -15,6 +15,8 @@ export interface LibraryOptions {
   base: string;
   /** Plays a chosen film: a kit film by name, a hosted one with its checked script and whether it was cached. */
   play: (film: Film, script: Uint8Array | null, cached: boolean) => void;
+  /** Plays the visitor's own copy of a film their files hold (#2416). */
+  playOwn: (film: Film) => void;
   /** Shows a line in the page's status, as an error when *error*. */
   say: (text: string, error?: boolean) => void;
 }
@@ -33,6 +35,8 @@ export class Library {
   private readonly byId: Map<string, Film>;
   private view: View = { collection: START, query: "", sort: "name" };
   private cached = new Map<string, number>();
+  /** The ids of the films the visitor's own files hold. */
+  private own = new Set<string>();
   private busy = false;
 
   constructor(private readonly options: LibraryOptions) {
@@ -81,6 +85,12 @@ export class Library {
     this.search.focus();
   }
 
+  /** Takes the ids of the films the visitor's own files hold: Disney's among them join the list. */
+  setOwn(ids: Set<string>): void {
+    this.own = ids;
+    if (this.dialog.open) this.show(this.view);
+  }
+
   /** The film a `?film=` id names, or undefined. */
   film(id: string): Film | undefined {
     return this.byId.get(id);
@@ -90,12 +100,17 @@ export class Library {
   async choose(id: string): Promise<void> {
     const film = this.byId.get(id);
     if (!film || this.busy) return;
-    const blocked = unplayable(film);
+    const blocked = unplayable(film, this.own);
     if (blocked) {
       this.options.say(`${film.name}: ${blocked}.`);
       return;
     }
     this.dialog.close();
+    if (this.own.has(id)) {
+      this.played(film);
+      this.options.playOwn(film);
+      return;
+    }
     if (film.status === "kit") {
       this.played(film);
       this.options.play(film, null, false);
@@ -188,7 +203,7 @@ export class Library {
     for (const button of this.collections.querySelectorAll("button")) {
       button.setAttribute("aria-pressed", String(button.textContent === view.collection));
     }
-    const films = filmsInView(this.options.catalogue, view, recentFilms(localStorage), new Set(this.cached.keys()));
+    const films = filmsInView(this.options.catalogue, view, recentFilms(localStorage), new Set(this.cached.keys()), this.own);
     this.count.textContent = `${films.length} ${films.length === 1 ? "film" : "films"}`;
     this.rows.replaceChildren(...films.map((film) => this.row(film)));
   }
@@ -196,7 +211,7 @@ export class Library {
   private row(film: Film): HTMLTableRowElement {
     const tr = document.createElement("tr");
     tr.dataset.id = film.id;
-    const blocked = unplayable(film);
+    const blocked = unplayable(film, this.own);
     if (blocked) tr.className = "unplayable";
     else tr.tabIndex = 0;
     const cell = (text: string, className = "") => {
@@ -218,8 +233,9 @@ export class Library {
     cell(film.year);
     cell(film.collections.join(", "));
     cell(formatLength(film.ticks), "num");
-    cell(film.status === "kit" ? "Demo" : this.cached.has(film.id) ? "Cached" : formatBytes(film.gz), "num");
-    cell(blocked ?? (film.status === "kit" ? "Plays from the demo kit" : "Ready"));
+    const own = this.own.has(film.id);
+    cell(own ? "Yours" : film.status === "kit" ? "Demo" : this.cached.has(film.id) ? "Cached" : formatBytes(film.gz), "num");
+    cell(blocked ?? (own ? "Plays from your files" : film.status === "kit" ? "Plays from the demo kit" : "Ready"));
     return tr;
   }
 }
