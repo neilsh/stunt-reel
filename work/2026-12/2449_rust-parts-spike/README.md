@@ -2,7 +2,7 @@
 title: "spike(open-models): Rust parts crate and a species-driven tree template, against the sand3d bake"
 started: 2026-12-11
 issue: 2449
-outcome: "Spike landed (PR 2466): 134 trees built from Rust parts grade 131 ok / 3 unsure / 0 wrong and load as fast natively and 38% faster in wasm than sand3d's GLBs; the go/no-go for porting car, house, tower and boat is the owner's on #2449."
+outcome: "Spike landed (PR 2466): 134 trees built from Rust parts grade 131 ok / 3 unsure / 0 wrong and load in about the same time natively and 38% less time in wasm than sand3d's GLBs; the go/no-go for porting car, house, tower and boat is the owner's on #2449."
 ---
 
 # spike(open-models): Rust parts crate and a species-driven tree template, against the sand3d bake
