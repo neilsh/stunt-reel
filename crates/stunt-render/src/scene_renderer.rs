@@ -1785,11 +1785,16 @@ impl SceneRenderer {
                         ((turn.abs() / ROTOR_SMEAR_STEP).ceil() as u32).clamp(ROTOR_SMEAR, 64);
                     #[expect(clippy::cast_precision_loss, reason = "a few dozen copies")]
                     let copies = count as f32;
-                    blades(0.0, 1.0 + (1.0 / copies - 1.0) * spin, corners);
+                    // How strong the smear is at full speed (#2254 prototype tuning).
+                    let fade = std::env::var("DBG_ROTOR_SMEAR_FADE")
+                        .ok()
+                        .and_then(|v| v.parse::<f32>().ok())
+                        .unwrap_or(1.0);
+                    blades(0.0, 1.0 + (fade / copies - 1.0) * spin, corners);
                     for k in 1..count {
                         #[expect(clippy::cast_precision_loss, reason = "a few dozen copies")]
                         let back = -turn * k as f32 / copies;
-                        blades(back, spin / copies, corners);
+                        blades(back, fade * spin / copies, corners);
                     }
                 }
             }
