@@ -78,3 +78,12 @@ A sky ray meets the layer, and three octaves of value noise, the largest a 1,200
 A cloud is white on its sunward side and grey where thick, and fades into the horizon colour from 3 km out and away by 30 km, so the horizon stays the fog's colour; water's sky reflection takes the clouds too (`modern_clouds` in `mode13h.wgsl`).
 Each facet point, lit or pre-shaded, looks up the same cover along the sun's direction and loses up to 30% of its colour under the thickest cloud (`CLOUD_SHADOW`, `modern_cloud_shadow`); flat shadows, lines and sprites take none.
 A film's own `OP_PERFDISK` cloud puffs are drawn as before, beside the layer, and take no cloud shadow.
+
+### Time of day
+
+`--sun film|dawn|dusk` ([#2253](https://github.com/neilsh/stunt-reel/issues/2253)) sets the modern look's time of day; the default, `film`, keeps the film's own sun (variable 13), and the page is byte-identical to one rendered without the flag.
+`dawn` and `dusk` move the sun to 10 degrees up on the film's sun plane, on its `+x` side at dawn and its `-x` side at dusk, at strength 0.55, and colour it (pink-gold at dawn, orange at dusk); the sky fill is dimmer and bluer, the zenith deeper, and the horizon warm toward the sun's bearing, a tint the sky, the haze and the fog share so they still meet with no seam (`modern_tod_sky` in `mode13h.wgsl`).
+The sun glow reaches 12 degrees and the grade's warm shift rises (`ModernUniform::with_sun_preset`); sun shadows, the water glint and the clouds follow the moved sun.
+The palette and pre-shaded polygons keep the film's light, and the Mode 13h look is unchanged.
+At dusk 40% of window panes, hashed per cell, glow warm and the lamps glow 1.5 times stronger (`LIT_WINDOWS`, `DUSK_LAMPS`); under the film's own sun the same share of windows lights once its night term reaches `0x2000`, where `PLAYONE` turns its lights on.
+Neil picked these from prototype clips. _Source: [2026-12-10: prototype clips of three dusk looks and two dawn looks](../work/2026-12/2253_time-of-day/journal.md#2026-12-10-prototype-clips-of-three-dusk-looks-and-two-dawn-looks)

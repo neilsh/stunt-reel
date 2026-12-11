@@ -261,6 +261,21 @@ pub struct ModernEffects {
     /// (`crate::particles`); the scene must be built [`FilmScene::with_impacts`] for the
     /// ground impacts. `stuntreel --look modern` turns it on.
     pub dust: bool,
+    /// The time of day: [`SunPreset::Film`] keeps the film's own sun.
+    pub sun: SunPreset,
+}
+
+/// The modern look's time of day (`stuntreel --sun`): the film's own sun, or a low dawn or dusk
+/// sun that re-lights the modern look alone; the palette and pre-shaded polygons keep the film's.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum SunPreset {
+    /// The film's own sun (variable 13), as `PLAYONE` lights it.
+    #[default]
+    Film,
+    /// A pink-gold sun 10 degrees up on the `+x` side of the film's sun plane.
+    Dawn,
+    /// An orange sun 10 degrees up on the `-x` side, with lit windows and brighter lamps.
+    Dusk,
 }
 
 /// How the modern look draws the particle explosions' sparks; ignored for [`Explosions::Cels`].

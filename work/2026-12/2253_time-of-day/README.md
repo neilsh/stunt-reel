@@ -2,7 +2,7 @@
 title: "The modern look always plays at noon"
 started: 2026-12-10
 issue: 2253
-outcome: ""
+outcome: "adopted (Neil, 2026-12-10): B as --sun dawn, D (B with lit windows and brighter lamps) as --sun dusk, 40% lit windows also under a film's own night sun; --sun film stays the default and byte-identical"
 ---
 
 # The modern look always plays at noon
@@ -12,5 +12,5 @@ The prototype's code is the patch [`switches/SUN_PRESETS.diff`](switches/SUN_PRE
 
 ## Handoff
 
-- **Waiting on**: Neil's pick of B (graded), C (game's own night term) or D (B with lit windows and brighter lamps), from the clips in the project's files at `/mnt/project-files/2253-time-of-day/`.
-- **Next**: production of the pick per the plan on #2253 (Step 2 onward), starting from the patch: rename the prototype `SunPreset` variants to `Film`, `Dawn`, `Dusk`, keep `Film` byte-identical, add the tests the plan names, and document the flag.
+Done: Neil picked B for dawn and D for dusk on 2026-12-10, and asked for 40% lit windows at night too; production landed with `--sun film|dawn|dusk` ([`docs/modern-look.md` § Time of day](../../../docs/modern-look.md#time-of-day)).
+Open: a web player Sun menu beside Look, a later follow-up.

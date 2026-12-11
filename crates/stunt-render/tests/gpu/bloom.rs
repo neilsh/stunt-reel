@@ -31,6 +31,7 @@ const BLOOM: ModernEffects = ModernEffects {
     explosions: stunt_render::Explosions::Cels,
     sparks: stunt_render::Sparks::ADDED,
     dust: false,
+    sun: stunt_render::SunPreset::Film,
 };
 
 /// `effects` with bloom on as well.
@@ -196,6 +197,7 @@ const ANTIALIAS: ModernEffects = ModernEffects {
     explosions: stunt_render::Explosions::Cels,
     sparks: stunt_render::Sparks::ADDED,
     dust: false,
+    sun: stunt_render::SunPreset::Film,
 };
 
 #[test]
