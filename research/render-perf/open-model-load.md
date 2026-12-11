@@ -55,8 +55,9 @@ Each stretch between slices now uses its own lens and a cut breaks the path ([`l
 | `CTRY` | 350 → 635 | 0.019-0.021 → 0.033-0.034 | 131-132, 347-348 → 135, 351-352 |
 
 CTRY gains props because the frame bound now allows for a 32:9 window rather than the 1.6:1 raster.
+Indexing the terrain in a 128 m plan grid (#2460) then cut `world_build` again, the cover test on each prop triangle's corners having scanned every terrain triangle: `INTRO` 0.20-0.22 → 0.084-0.085 s, `CTRY` 0.027-0.030 → 0.013 s, `ACCIDENT` 1.33-1.34 → 0.75-0.77 s and `BACKSTAB` 1.23 → 0.64-0.65 s on open models; the world mesh compared identical on `INTRO` and `CTRY`, and six sampled frames of each of the four.
 The browser load was not measured again.
-_Source: [Long films' prop count bounded (#2447)](../../work/2026-12/2129_web-player/journal.md#long-films-prop-count-bounded-2447)._
+_Source: [Long films' prop count bounded (#2447)](../../work/2026-12/2129_web-player/journal.md#long-films-prop-count-bounded-2447); [The terrain indexed for prop placement (#2460)](../../work/2026-12/2129_web-player/journal.md#the-terrain-indexed-for-prop-placement-2460)._
 
 On lavapipe the open models reach the page 2.1 to 5.5 s after navigation, though the worker is done after 1.1 to 1.8 s in all but one load: its start, the module's instantiation and the zip's fetch take under 0.1 s, the fit 0.86 to 1.32 s and the encode about 0.08 s, and its reply then waits 0.7 to 3.6 s for the page's thread.
 A trace of one load shows that thread blocked in synchronous calls to the GPU process (`GpuChannel::CreateCommandBuffer` at the first animation frame, and a `LayerTreeHost` teardown's `Finish`) while the GPU process builds the film's 13 render pipelines (about 1.9 s on lavapipe) and then submits its first frame (1.6 to 1.9 s).
