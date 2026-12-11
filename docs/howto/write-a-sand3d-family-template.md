@@ -38,9 +38,9 @@ Copy the structure of the template nearest yours:
 | `house` | lay a varied family out as a list of pieces per row (a kind and a box in fractions), when no handful of styles covers its shapes; roofs, outlines (`plan`, `side_x`, `side_y`) |
 | `tower` | add a kind of piece of your own (`tower`, a windowed shaft) to the shared lot pieces, and share what the row's other pieces leave of the budget among its `tower` pieces (window bands per storey when it pays, else full-height strips) |
 | `tree` | draw a family whose game shapes are built of spheres, pyramids and thin triangles from pieces measured off those shapes' faces; share what its other pieces leave of the budget among its balls, biggest finer first; a row too big for its budget comes already cut (its hidden balls dropped, or a many-ball crown listed as one `crown` hull) |
-| `boat` | draw a family of a few kinds as a table of pieces per kind (each a box in fractions and a colour role), so a row names only its kind and colours; a lofted hull in bands of colour, deckhouses, sails, spars |
+| `boat` | draw a family of a few kinds as a table of pieces per kind (each a box in fractions and a colour role), so a row names its kind and colours; a lofted hull in bands of colour, deckhouses, sails, spars |
 
-The head function is the table of contents ([guidelines](https://github.com/Sandflow-ai/sand3d/blob/main/docs/guidelines.md) §1): it asserts its enum params, cuts the box, calls one function per sub-assembly and returns an `s3d.assembly` (`car` turns it with `s3d.transform`, since its styles face +Y); `house` instead loops over its row's pieces, drawing each into its box.
+The head function is the table of contents ([guidelines](https://github.com/Sandflow-ai/sand3d/blob/main/docs/guidelines.md) §1): it asserts its enum params, cuts the box, calls one function per sub-assembly and returns an `s3d.assembly` (`car` turns it with `s3d.transform`, since its styles face +Y); `house`, `tower`, `tree` and `boat` instead loop over pieces (the row's, or its kind's), drawing each into its box.
 Keep a template short: a style is a row of numbers in a table, not a new branch of code; `car.py`, with nine styles and four optional extras, runs to about 330 lines.
 
 ## 4. The parts library
@@ -63,7 +63,7 @@ walls = box.inset(dx=10, dy=10)  # shrunk each side; dz comes off the top only
 | `window_band`, `pane_grid` (`window`) | glass slabs on a box's faces |
 | `door` (`door`) | a slab on one face |
 | `ball`, `solid`, `leaf` (`tree`) | a ball of 16, 20 or 80 triangles stretched to its box; the convex hull of given corners; a thin flat leaf through three or four corners |
-| `hull`, `deckhouse`, `junk_sail`, `spar` (`hull`) | a hull lofted from a pointed plan outline, its bow at -Y, one solid per band of colour (bottom, topsides, deck); walls with a window band and a roof; a battened sail; a square rod between two points, kept inside a box (an oar, a gun barrel) |
+| `hull`, `deckhouse`, `junk_sail`, `spar` (`hull`) | a hull lofted from a pointed plan outline, its bow at -Y, one solid per band of colour (such as bottom, topsides and deck); walls with a window band and a roof; a battened sail; a square rod between two points, its corners clamped into a box (an oar, a gun barrel) |
 | `piece`, `fraction`, `check`, `cost` (`lot`) | a row's piece of a given kind (block, roofs, sheds, round, cone, mound, outlined `plan`, `side_x`, `side_y`) in its box in fractions, its checks and its rough triangle cost |
 
 Every part takes `colour=` (a swatch name or `#rrggbb`) and builds inside its box; `block`, `cylinder_in`, `cone_in` and the roofs fill it exactly, and `prism` fills each axis its outline spans from 0 to 1, so a template's size flows from L, W and H alone.
@@ -122,7 +122,7 @@ A row that fails twice on the same thing goes to an Opus session.
 
 ## 10. Grade and evidence
 
-A model keeps the game shape's general dimensions and fits the same basic description (the same kind of object, recognisable), but it need not match the shape exactly; a little different or more detailed is fine, so grade silhouette and kind, not sameness.
+A model keeps the game shape's general dimensions and fits the same basic description (the same kind of object, recognisable), but it need not match the shape exactly; a little different or more detailed is fine, so grade silhouette and kind, not sameness (Neil, 2026-12-11): `wrong-look` is for a model that reads as the wrong variety of its kind or loses what a person names it by.
 An Opus agent grades every row `ok`, `wrong-look`, `wrong-kind` or `unsure` from sheets of a few rows each, so each cell stays legible, naming the game shape before ours; fix parameters, or the template, until each row is `ok` or listed in the pull request with why it stays. _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md)._
 The pull request posts, as PNGs in its project thread and never committed: the family sheet (ours beside the game), today's sheet, `open-compare`'s film frames (naming ids no film shows), and `mise run open-model-stills`; its body carries `mise run open-model-score -- --vault-only` totals before (the base's `data/open/packs/sand3d.toml` swapped in) and after, the island's placed-triangle total and the pack's deflated size, the grade table, `bake-sand3d -- --verify --only <2 ids>` saying `same`, and `Waived: R9 propeller/gear/rotor (D3)` until those parts exist.
 
