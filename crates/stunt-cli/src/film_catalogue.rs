@@ -18,16 +18,13 @@ use flate2::write::GzEncoder;
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 use stunt_core::flm::{FilmTimeline, FlmDocument};
+use stunt_core::world::EXPLOSION_SHAPES;
 use stunt_player::events::{EventKind, film_events};
 
 use crate::film_shapes::shape_counts;
 
 /// The catalogue's header row.
 pub(crate) const HEADER: &str = "id,sha256,flm_bytes,gz_bytes,collection,source,hosting,names,alls,ticks,cuts,explosions,titles,shapes,custom,wrong_kind";
-
-/// `GAME.RES` regions `EXP1.BIN` to `EXP8.BIN`, the stock explosions
-/// (`research/formats/res.md` § 3.3).
-const EXPLOSIONS: std::ops::RangeInclusive<u16> = 0x0105..=0x010C;
 
 /// `film-catalogue` options as clap parses them.
 #[derive(Debug, Parser)]
@@ -299,7 +296,7 @@ struct Facts {
 fn facts(bytes: &[u8]) -> Option<Facts> {
     let doc = FlmDocument::from_bytes(bytes).ok()?;
     let timeline = FilmTimeline::from_bytes(bytes).ok()?;
-    let events = film_events(&timeline, |id| EXPLOSIONS.contains(&id));
+    let events = film_events(&timeline, |id| EXPLOSION_SHAPES.contains(&id));
     let count = |kind| events.iter().filter(|e| e.kind == kind).count();
     Some(Facts {
         ticks: timeline.total_ticks(),

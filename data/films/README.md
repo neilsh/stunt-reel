@@ -20,7 +20,7 @@ Rerun `mise run film-catalogue` after the corpus, `sources.toml`, `loads.csv`, `
 | `hosting` | `hosted`, or `held:<why>`: the source, `unreadable`, `no-actors`, `custom-shapes`, `load-fails` or `unswept` |
 | `names` | Every path it has under `siarchive/Films/`, `;`-separated |
 | `alls` | Each same-stem `.ALL` beside a name, as `path:<first 16 hex of its sha256>:<bytes>` |
-| `ticks`, `cuts`, `explosions`, `titles` | Its 50 Hz length and seek-bar event counts (`stunt_player::events`), explosions being stock shapes `0x0105` to `0x010C` |
+| `ticks`, `cuts`, `explosions`, `titles` | Its 50 Hz length and seek-bar event counts (`stunt_player::events`), explosions being stock shapes `0x0105` to `0x010C` (`EXPLOSION_SHAPES`) |
 | `shapes` | The stock shape ids its `create` ops bind (those in `data/open/shapes.csv`), space-separated |
 | `custom` | How many other (custom) shape ids it binds |
 | `wrong_kind` | Its stock ids the open-model audit (#2272) graded `wrong-kind`, as graded on 2026-12-10 |

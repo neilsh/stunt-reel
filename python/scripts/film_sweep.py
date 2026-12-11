@@ -7,8 +7,8 @@ Usage::
 The films are the rows of ``data/films/catalogue.csv`` whose source is ``community``, that read,
 have actors and bind no custom shape. Each plays headless on the kit island with
 ``--force-open-models`` and draws its middle tick. ``data/films/loads.csv`` gets one row per
-film (``--only`` keeps the rows of the films it skips) (``ok`` or ``fails``, the seconds, the peak memory and the last error line), stamped with
-the checkout's commit; the stills and their contact sheets go to
+film: ``ok`` or ``fails``, the seconds, the peak memory and the last error line, stamped
+with the checkout's commit (``--only`` keeps the rows of the films it skips); the stills and their contact sheets go to
 ``build/scratch/film-sweep/``. Rerun ``mise run film-catalogue`` afterwards to fold the
 results into the catalogue's ``hosting`` column.
 """

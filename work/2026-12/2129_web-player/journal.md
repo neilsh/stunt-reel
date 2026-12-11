@@ -229,5 +229,10 @@ Of them, 150 use at least one stock shape the #2272 audit graded `wrong-kind`.
 The first run, before the hand sort, took all 296 in 282 s on four cores (`--jobs 4`); the run recorded in [`loads.csv`](../../../data/films/loads.csv), at `4ffefde`, took the 283 community films in 268 s.
 Every film loaded both times, so no failure kind needed a bug issue.
 A load took a median 2.6 s and at most 15.1 s (`BACKSTAB`), and peaked at a median 568 MiB and at most 1,034 MiB (`ACCIDENT`, then `MAMMOTH2` and `END3`), one software-drawn frame included.
-The ten contact sheets of the first run (30 stills each) were posted in the project thread; by eye no still shows a missing or broken model.
+The ten contact sheets of the first run (30 stills each, 26 on the last) were posted in the project thread; by eye no still shows a missing or broken model.
 Four middle ticks drew one flat colour (`SAVAGES`, `PREVW`, `HANGIN`, `STALK`): stills at a quarter and three quarters of each showed the island, actors and credits, so those ticks are black cards or a camera inside a shape, not failures.
+
+The hosted films bind 781 stock ids; ten have no `data/open/props/` row, and each draws (read from `OpenModels::lookup` and `open_model_sprites`, the explosion checked in a render):
+- `0x0108` to `0x010C` (`EXP4.BIN` to `EXP8.BIN`, in 116 to 40 films each) and `0x3A80` (`SMOKE.BIN`'s column, 112 films) are sprite-only shapes: they draw the pack's explosion and smoke cels at the game shape's size (`EXPLOSION_SHAPES`, `SMOKE_SHAPES`).
+  `MIG` at ticks 745 and 760 shows `0x0108` as a fireball where its `.ALL` draws one, the open one smaller and without the game cel's smoke.
+- `0x0102` (`BOMB1.BIN`, 30 films), `0x0103` (`AIM-7.BIN`, 41), `0x3E17` (10) and `0x3F39` (11) draw as their `shapes.csv` catch-all box in their colour family (gray, gray, gray, shadow).
