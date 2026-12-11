@@ -172,7 +172,7 @@ WebGPU prefs:
 | `dom.webgpu.enabled` only | `navigator.gpu` but no adapter (lavapipe is blocklisted) |
 | both | adapter offers `clip-distances`, and every look draws |
 
-On Linux and Vulkan, then, Firefox needs no shader variant; on Windows it does (below).
+On lavapipe, then, Firefox needs no shader variant; on the owner's Windows laptop it does (below).
 
 | Measure | Firefox 162, lavapipe |
 |---|---|
@@ -184,18 +184,18 @@ On Linux and Vulkan, then, Firefox needs no shader variant; on Windows it does (
 | Frame rate, modern | CTRY 5-136 frames in 6 s across two runs (1-23 fps), INTRO 30 fps |
 | Frame rate, diagnostic | 55-60 fps |
 | JavaScript per frame | median 2-5 ms, 95th percentile 3-8 ms; Firefox rounds `performance.now` to 1 ms |
-| Growth, 30 s of CTRY classic | median 2-3 ms throughout, 49-59 fps: no steady rise like Chrome's on the GPU |
+| Growth, 30 s of CTRY classic | median 2-3 ms throughout, 46-59 fps over two runs: no steady rise like Chrome's on the GPU |
 
 The 2 s after a switch to modern often drew no frame at all while Firefox compiled the pipelines, as Chrome did.
-A CPU adapter says little about a GPU's frame rate; Chromium 158 on the same container and adapter, run by the same script, managed 4-58 fps with JavaScript medians up to 185 ms, so these figures compare browsers' overhead here, not their speed on a GPU.
+A CPU adapter says little about a GPU's frame rate; Chromium 158 on the same container and adapter, run by an earlier draft of the script, managed 0-60 fps (CTRY modern drew nothing for 8 s) with JavaScript medians up to 185 ms, so these figures compare browsers' overhead here, not their speed on a GPU.
 
 ### On the owner's laptop
 
-Windows 11, NVIDIA GeForce RTX 4070 Laptop GPU (driver 32.0.16.2140) beside an AMD Radeon integrated GPU; the same script, headed, on the same commit (`5e00572`).
+Windows 11, NVIDIA GeForce RTX 4070 Laptop GPU (driver 32.0.16.2140) beside an AMD Radeon integrated GPU; the same script, headed, at `5e00572`, whose player code is that of `9bf8ccd`.
 
-Firefox 162.0's adapter offers no `clip-distances`, with or without the two prefs (WebGPU is on by default there), so the page stops at "This browser's WebGPU lacks the clip-distances feature the player needs" and nothing draws.
+There Firefox 162.0's adapter offers no `clip-distances`, with or without the two prefs (WebGPU is on by default there), so the page stops at "This browser's WebGPU lacks the clip-distances feature the player needs" and nothing draws.
 Its other features match the Linux list; its adapter info is blank, so which GPU it picked is unknown.
-The player therefore needs the clip-distances shader variant the plan lists under Risks to run in Firefox on Windows: noted on #2136.
+The player therefore needs the clip-distances shader variant the plan lists under Risks to run in Firefox on this machine, and likely on Windows generally (one machine tested): noted on #2136.
 
 Chrome 158.0.8127.108 picked the integrated GPU by default (`amd`, `rdna-2`) and the RTX (`nvidia`, `lovelace`) with `--force_high_performance_gpu`; both offer `clip-distances`.
 On the RTX every look held the display's 164.7 Hz:
@@ -209,4 +209,4 @@ On the RTX every look held the display's 164.7 Hz:
 | JavaScript per frame | median 0.9-2.2 ms, 95th percentile at most 3.5 ms |
 | Growth, 30 s of CTRY classic | 824-825 frames per 5 s window, median 1.0-1.2 ms: no rise, unlike the spike's 0.2-0.4 ms per 2 s |
 
-The switch to modern drew no frame for 2 s on both GPUs, the shader-compile stall seen everywhere.
+The switch to CTRY's modern look drew no frame for 2 s on both GPUs, as in most runs above; shader compilation is the likely cause, not measured.

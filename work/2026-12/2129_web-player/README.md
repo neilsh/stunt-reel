@@ -13,8 +13,8 @@ Plan: [`plan.md`](plan.md).
 
 The owner approved the plan and all 13 recommendations on 2026-12-09.
 Phase 0, the spike (#2134), is done: [`journal.md`](journal.md) has its measurements and a go, and [`spike.patch`](spike.patch) its code.
-Firefox and the owner's GPU are measured in the journal (#2176): Chrome holds the display's rate in every look on the laptop's RTX, and Firefox 162 on Windows offers no `clip-distances`, so the player needs the shader variant there (#2136); Safari (#2177) is still to come.
+Firefox and the owner's GPU are measured in the journal (#2176): Chrome holds the display's rate in every look on the laptop's RTX, and Firefox 162 on that Windows laptop offers no `clip-distances`, so the player needs the shader variant there (#2136); Safari (#2177) is still to come.
 Phase 1 (#2135) is under way; each phase gets its own issue linked from #2129.
 A first cut of phase 2 (#2136) is on the research site at `player/` (`crates/stunt-player-wasm`, `site/src/pages/player.astro`): the kit films with their own `.ALL`, a dropped `.FLM` and `.ALL`, the three looks, play, pause, seek and speed.
 Open models load in a Web Worker ([ADR 0068](../../../docs/adr/0068-the-web-player-fits-open-models-in-a-worker.md), #2369): the player's wasm exports `fit_open_models` for the worker, and the page decodes its bytes with `stunt_scene::handoff::decode_open_models`; the worker script and the swap-in are #2136's.
-Still to come for #2136: open models (after #2135 moves their loading into `stunt-scene`), the kit films' open-model toggle (D12), the open-asset zip, the licences and credits page, and the clip-distances shader variant, which Firefox on Windows needs.
+Still to come for #2136: open models (after #2135 moves their loading into `stunt-scene`), the kit films' open-model toggle (D12), the open-asset zip, the licences and credits page, and the clip-distances shader variant, which Firefox on the owner's Windows laptop needs.
