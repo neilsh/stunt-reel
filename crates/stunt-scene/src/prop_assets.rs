@@ -32,7 +32,8 @@ struct AssetsFile {
     letters: Option<LettersRow>,
 }
 
-/// A table pack, `packs/<name>.toml`: id rows and the composites they name.
+/// A table pack, `packs/<name>.toml`: id rows of models, the composites they name, and id rows
+/// a built-in template builds (ADR 0069, #2449).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PackFile {
@@ -42,6 +43,27 @@ pub(crate) struct PackFile {
     pub(crate) asset: Vec<AssetRow>,
     #[serde(default)]
     composite: Vec<CompositeRow>,
+    #[serde(default)]
+    pub(crate) template: Vec<TemplateRow>,
+}
+
+/// A prop id whose model a [`stunt_gen`] template builds at load time from `params`, at the
+/// prop's box and its `shapes.csv` triangle budget ([`stunt_gen::budget`]).
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct TemplateRow {
+    pub(crate) id: u16,
+    /// The template's name ([`stunt_gen::TEMPLATES`]).
+    pub(crate) template: String,
+    /// The seed the template varies the model by; the id when absent.
+    #[serde(default)]
+    pub(crate) seed: Option<u32>,
+    /// Half turns as quarter turns about `+y`: 0 or 2, since the model is built at its box's
+    /// size and an odd turn would swap its width and length.
+    #[serde(default)]
+    pub(crate) yaw: u8,
+    /// What the model is, as the template reads it.
+    pub(crate) params: toml::Table,
 }
 
 /// A table pack's `[pack]` header.
@@ -59,7 +81,28 @@ pub(crate) fn parse_pack(text: &str) -> Result<PackFile, String> {
     let file: PackFile = toml::from_str(text).map_err(|e| e.to_string())?;
     check_composites(&file.composite, &file.asset)?;
     check_pack_rows(&file.asset)?;
+    check_template_rows(&file.template, &file.asset)?;
     Ok(file)
+}
+
+/// Rejects a template row whose template is unknown or does not take its params, whose yaw is
+/// odd or past a turn, or whose id another row of the pack also names.
+fn check_template_rows(rows: &[TemplateRow], assets: &[AssetRow]) -> Result<(), String> {
+    for (i, row) in rows.iter().enumerate() {
+        let id = row.id;
+        stunt_gen::check_row(&row.template, toml::Value::Table(row.params.clone()))
+            .map_err(|e| format!("template row {id:#06X}: {e}"))?;
+        if row.yaw % 2 != 0 || row.yaw > 2 {
+            return Err(format!(
+                "template row {id:#06X}: yaw is 0 or 2, not {}",
+                row.yaw
+            ));
+        }
+        if rows.iter().take(i).any(|r| r.id == id) || assets.iter().any(|r| r.maps(id)) {
+            return Err(format!("prop {id:#06X} is named by two rows of the pack"));
+        }
+    }
+    Ok(())
 }
 
 /// One model of a [`CompositeRow`], placed in the box from `min` to `max` (metres).
@@ -476,6 +519,8 @@ pub fn apply_prop_assets(
         Some(row) => Some((row, letter_tokens(assets)?)),
         None => None,
     };
+    // Each prop id's `(tris, near)` from `shapes.csv`, read once the first template row needs it.
+    let mut budgets: Option<HashMap<u16, (u32, u32)>> = None;
     for p in props.iter_mut() {
         let resolved = resolve(&packs, p);
         let generated = matches!(resolved, Resolved::Generated);
@@ -537,6 +582,22 @@ pub fn apply_prop_assets(
                     .get(usize::from(p.id) % row.models.len().max(1))
                     .ok_or_else(|| format!("packs/{name}.toml: a row without models"))?;
                 let mut mesh = loader.row_model(model, row, &pack.composite, name)?;
+                mesh.keep_orientation = pack.pack.keep_orientation;
+                p.mesh = Some(mesh);
+                p.plane = None;
+            }
+            Resolved::Template {
+                name,
+                file: pack,
+                row,
+            } => {
+                let budgets = match &budgets {
+                    Some(b) => b,
+                    None => budgets.insert(shape_budgets(assets)?),
+                };
+                let (tris, near) = budgets.get(&p.id).copied().unwrap_or((0, 0));
+                let mut mesh = build_template(row, p, stunt_gen::budget(tris, near), snap, island)
+                    .map_err(|e| format!("packs/{name}.toml: {e}"))?;
                 mesh.keep_orientation = pack.pack.keep_orientation;
                 p.mesh = Some(mesh);
                 p.plane = None;
@@ -631,6 +692,76 @@ pub fn apply_prop_assets(
         })
         .transpose()?;
     Ok(())
+}
+
+/// `row`'s model built at `p`'s box within `budget` triangles, turned by its `yaw`, each
+/// triangle's palette index the nearest of `snap` to its corners' mean colour and its corner
+/// colours recoloured to `island`, as [`load_glb`] treats a baked model's.
+pub(crate) fn build_template(
+    row: &TemplateRow,
+    p: &PropOpenModel,
+    budget: u32,
+    snap: &[(u8, u8, u8); 256],
+    island: Option<&IslandPalette>,
+) -> Result<OpenModelMesh, String> {
+    let site = stunt_gen::Site {
+        size: {
+            let ([x0, y0, z0], [x1, y1, z1]) = (p.min, p.max);
+            [x1 - x0, y1 - y0, z1 - z0]
+        },
+        seed: row.seed.unwrap_or_else(|| u32::from(p.id)),
+        budget,
+    };
+    if site
+        .size
+        .iter()
+        .any(|&s| s.partial_cmp(&0.0) != Some(core::cmp::Ordering::Greater))
+    {
+        return Err(format!(
+            "prop {:#06X} has an empty box for its template row",
+            p.id
+        ));
+    }
+    let mut mesh =
+        stunt_gen::build_row(&row.template, toml::Value::Table(row.params.clone()), &site)
+            .map_err(|e| format!("template row {:#06X}: {e}", row.id))?;
+    let mut recoloured = HashMap::new();
+    for ((_, index), colours) in mesh.triangles.iter_mut().zip(&mut mesh.corner_colours) {
+        let mean = colours
+            .iter()
+            .fold([0.0f32; 3], |[r, g, b], &[cr, cg, cb]| {
+                [
+                    r + f32::from(cr) / 3.0,
+                    g + f32::from(cg) / 3.0,
+                    b + f32::from(cb) / 3.0,
+                ]
+            });
+        *index = nearest_index_in(mean, snap, 0, SNAP_ENTRIES);
+        if let Some(island) = island {
+            for c in colours.iter_mut() {
+                let (r, g, b) = *recoloured
+                    .entry(*c)
+                    .or_insert_with(|| island.recolour((c[0], c[1], c[2])));
+                *c = [r, g, b];
+            }
+        }
+    }
+    mesh.yaw_quarters = row.yaw % 4;
+    Ok(mesh)
+}
+
+/// Each prop id's `(tris, near)` from the open-model folder's `shapes.csv`
+/// ([`crate::island_features::parse_shapes`]), rows with no `tris` skipped; none without the file.
+pub(crate) fn shape_budgets(assets: &OpenAssets<'_>) -> Result<HashMap<u16, (u32, u32)>, String> {
+    let key = assets.open_key("shapes.csv");
+    let Some(text) = assets.text(&key)? else {
+        return Ok(HashMap::new());
+    };
+    let rows = crate::island_features::parse_shapes(&text).map_err(|e| format!("{key}: {e}"))?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|r| r.tris.map(|tris| (r.id, (tris, r.near))))
+        .collect())
 }
 
 /// The shortest piece of a generator mesh that counts as a building mass, in metres.
@@ -1934,6 +2065,68 @@ mod tests {
             .expect("a valid split row");
     }
 
+    const TREE_ROW: &str = "[[template]]\nid = 1\ntemplate = \"tree\"\n\
+        params = { species = \"round\", leaf = \"#647718\" }\n";
+
+    #[test]
+    fn a_pack_table_rejects_bad_template_rows() {
+        parse_pack(TREE_ROW).expect("a valid template row");
+        for bad in [
+            TREE_ROW.replace("tree", "bridge"),
+            TREE_ROW.replace("round", "oak"),
+            format!("{TREE_ROW}yaw = 1\n"),
+            format!("{TREE_ROW}yaw = 4\n"),
+            format!("{TREE_ROW}\n{TREE_ROW}"),
+            format!("{TREE_ROW}\n[[asset]]\nid = 1\nmodels = [\"m.glb\"]\n"),
+        ] {
+            assert!(parse_pack(&bad).is_err(), "{bad}");
+        }
+    }
+
+    /// A template row's model fills its prop's box within the `shapes.csv` budget, keeps its
+    /// orientation, turns by its yaw and takes palette indices from the snap.
+    #[test]
+    fn a_template_row_builds_its_model_within_its_budget() {
+        let table = format!("[pack]\nkeep_orientation = true\n\n{TREE_ROW}yaw = 2\n");
+        let shapes = "id,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,tris,near\n\
+            0x0001,0,0,0,4,9,3,,,6,2000\n";
+        let source = mem_source(
+            &[
+                ("open/packs/parts.toml", &table),
+                ("open/shapes.csv", shapes),
+            ],
+            &[],
+        );
+        let mut tree = car(1, None);
+        tree.max = [4.0, 9.0, 3.0];
+        let after = applied(&source, "parts", vec![tree]).expect("applies");
+        let mesh = after[0].mesh.as_ref().expect("a template mesh");
+        assert!(mesh.keep_orientation, "kept orientation");
+        assert_eq!(mesh.yaw_quarters, 2, "the row's yaw");
+        // budget(6, 2000): 60 tris, the share floor.
+        assert!(
+            mesh.triangles.len() <= 60,
+            "{} triangles",
+            mesh.triangles.len()
+        );
+        assert!(
+            mesh.triangles
+                .iter()
+                .all(|(_, i)| usize::from(*i) < SNAP_ENTRIES),
+            "snapped"
+        );
+        let (lo, hi) = (0..3).fold(([f32::MAX; 3], [f32::MIN; 3]), |(mut lo, mut hi), a| {
+            for c in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
+                lo[a] = lo[a].min(c[a]);
+                hi[a] = hi[a].max(c[a]);
+            }
+            (lo, hi)
+        });
+        for (a, want) in [4.0, 9.0, 3.0].into_iter().enumerate() {
+            assert!((hi[a] - lo[a] - want).abs() < 1e-3, "axis {a}");
+        }
+    }
+
     /// The ids of a pack table's rows.
     fn pack_ids(pack: &PackFile) -> std::collections::BTreeSet<u16> {
         pack.asset
@@ -1981,7 +2174,7 @@ mod tests {
         for p in &props {
             let name = match resolve(&packs, p) {
                 Resolved::Generated => crate::packs::GENERATED,
-                Resolved::Table { name, .. } => name,
+                Resolved::Table { name, .. } | Resolved::Template { name, .. } => name,
                 Resolved::Floor => {
                     floor.push(p.id);
                     "floor"

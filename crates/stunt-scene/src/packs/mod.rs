@@ -3,13 +3,14 @@
 //! its box.
 //!
 //! A table pack is `packs/<name>.toml` in the open-model folder, of `[[asset]]` and
-//! `[[composite]]` rows ([`crate::prop_assets`]); the built-in [`GENERATED`] pack covers a prop
-//! whose row has a `generator`, `plane`, `sprite` or `flat`.
+//! `[[composite]]` rows and `[[template]]` rows a built-in [`stunt_gen`] template builds
+//! ([`crate::prop_assets`]); the built-in [`GENERATED`] pack covers a prop whose row has a
+//! `generator`, `plane`, `sprite` or `flat`.
 
 use stunt_core::world::PropOpenModel;
 
 use crate::assets::OpenAssets;
-use crate::prop_assets::{AssetRow, PackFile, parse_pack};
+use crate::prop_assets::{AssetRow, PackFile, TemplateRow, parse_pack};
 
 /// The built-in pack: a prop's own generator mesh, plane model, sprite or flat quad.
 pub const GENERATED: &str = "generated";
@@ -132,6 +133,11 @@ pub(crate) enum Resolved<'a> {
         file: &'a PackFile,
         row: &'a AssetRow,
     },
+    Template {
+        name: &'a str,
+        file: &'a PackFile,
+        row: &'a TemplateRow,
+    },
     Floor,
 }
 
@@ -150,12 +156,17 @@ pub(crate) fn resolve<'a>(packs: &'a [Pack], p: &PropOpenModel) -> Resolved<'a> 
                 if let Some(row) = file.asset.iter().find(|r| r.maps(p.id)) {
                     return Resolved::Table { name, file, row };
                 }
+                if let Some(row) = file.template.iter().find(|r| r.id == p.id) {
+                    return Resolved::Template { name, file, row };
+                }
             }
         }
     }
     Resolved::Floor
 }
 
+#[cfg(test)]
+mod parts_gates;
 #[cfg(test)]
 mod sand3d_gates;
 
@@ -196,7 +207,7 @@ mod tests {
     fn winner(packs: &[Pack], p: &PropOpenModel) -> String {
         match resolve(packs, p) {
             Resolved::Generated => GENERATED.to_owned(),
-            Resolved::Table { name, .. } => name.to_owned(),
+            Resolved::Table { name, .. } | Resolved::Template { name, .. } => name.to_owned(),
             Resolved::Floor => "floor".to_owned(),
         }
     }

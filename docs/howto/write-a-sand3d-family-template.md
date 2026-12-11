@@ -136,6 +136,8 @@ The pull request posts, as PNGs in its project thread and never committed: the f
 - An unused parameter fails lint (ARG); a parameter every row leaves at its default is a sign it is not needed.
 - `prop-sheet --packs` and `--packs-dir` only change the labels: the sheet draws the GLBs `data/open/packs/sand3d.toml` names, so bake a row (`bake-sand3d -- --only`) before you judge it on the sheet.
 - Open models draw in the island palette: a neutral grey or white shows as a cool blue-grey, a grey-green as olive or blue-grey (`#587a5a` draws olive, `#849484` blue-grey), and dark browns such as `#783818` as red; check each new colour on the sheet.
+- A 16-triangle ringed ball cannot take lumps: pushing its corners out makes shards; turn each ball instead, so neighbouring lobes do not line up into a square plan (found building the Rust `tree` template, #2449).
+- A light olive (luma over 120) snaps to vivid grass green once the canopy shades it; draft it about 12% darker (#2449).
 - A game shape's box can reach past its faces, to lines the game draws (an aerial, a wire): `0x06B8`'s faces stop at half its height, so its row adds a thin mast to the top; read each piece's fractions against the box, not the faces' extent.
 - A parameter named like a part you import (`boat`'s `hull` colour beside `parts.hull.hull`) hides the part inside the head function: import the part under another name.
 - A stripe, emblem or lamp must stay inside the box: inset the body it sits on (`car.py` narrows the body to `body_w` for its stripes and camouflage, and shortens it by `LAMP` at each end for its lamps).

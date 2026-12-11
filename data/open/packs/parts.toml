@@ -1,0 +1,811 @@
+# The parts pack's table (ADR 0069, #2449): each row names a built-in stunt-gen template and says
+# what the model is; the template builds it at load time at the prop's box and shapes.csv budget.
+# Drafted from assets/packs/sand3d/rows/tree.toml by work/2026-12/2449_rust-parts-spike/draft_rows.py.
+
+# Each model is built in its box's orientation: only a row's yaw turns it.
+[pack]
+keep_orientation = true
+
+[[template]]
+id = 0x021E
+template = "tree"
+seed = 542
+params = { species = "round", leaf = "#69781c", bark = "#839383", trunk = 0.2, lobes = 12 }
+
+[[template]]
+id = 0x021F
+template = "tree"
+seed = 543
+params = { species = "round", leaf = "#69781c", bark = "#839383", trunk = 0.2, lobes = 4 }
+
+[[template]]
+id = 0x0220
+template = "tree"
+seed = 544
+params = { species = "round", leaf = "#546814", bark = "#839383", trunk = 0.33, lobes = 1 }
+
+[[template]]
+id = 0x0221
+template = "tree"
+seed = 545
+params = { species = "round", leaf = "#69781c", bark = "#839383", trunk = 0.23, lobes = 12 }
+
+[[template]]
+id = 0x0222
+template = "tree"
+seed = 546
+params = { species = "round", leaf = "#69781c", bark = "#839383", trunk = 0.25, lobes = 4 }
+
+[[template]]
+id = 0x0223
+template = "tree"
+seed = 547
+params = { species = "round", leaf = "#546814", bark = "#839383", trunk = 0.43, lobes = 1 }
+
+[[template]]
+id = 0x0224
+template = "tree"
+seed = 548
+params = { species = "round", leaf = "#69781c", bark = "#839383", trunk = 0.2, lobes = 12 }
+
+[[template]]
+id = 0x0225
+template = "tree"
+seed = 549
+params = { species = "round", leaf = "#69781c", bark = "#839383", trunk = 0.16, lobes = 4 }
+
+[[template]]
+id = 0x0226
+template = "tree"
+seed = 550
+params = { species = "round", leaf = "#546814", bark = "#839383", trunk = 0.23, lobes = 1 }
+
+[[template]]
+id = 0x0297
+template = "tree"
+seed = 663
+params = { species = "round", leaf = "#7c8920", bark = "#abbcab", trunk = 0.27, lobes = 12 }
+
+[[template]]
+id = 0x0299
+template = "tree"
+seed = 665
+params = { species = "round", leaf = "#69781c", bark = "#abbcab", trunk = 0.21, lobes = 1 }
+
+[[template]]
+id = 0x029A
+template = "tree"
+seed = 666
+params = { species = "round", leaf = "#7c8920", bark = "#abbcab", trunk = 0.27, lobes = 12 }
+
+[[template]]
+id = 0x029B
+template = "tree"
+seed = 667
+params = { species = "round", leaf = "#71811c", bark = "#abbcab", trunk = 0.22, lobes = 3 }
+
+[[template]]
+id = 0x029C
+template = "tree"
+seed = 668
+params = { species = "round", leaf = "#69781c", bark = "#abbcab", trunk = 0.21, lobes = 1 }
+
+[[template]]
+id = 0x029D
+template = "tree"
+seed = 669
+params = { species = "round", leaf = "#7c8920", bark = "#abbcab", trunk = 0.27, lobes = 12 }
+
+[[template]]
+id = 0x029E
+template = "tree"
+seed = 670
+params = { species = "round", leaf = "#71811c", bark = "#abbcab", trunk = 0.22, lobes = 3 }
+
+[[template]]
+id = 0x029F
+template = "tree"
+seed = 671
+params = { species = "round", leaf = "#69781c", bark = "#abbcab", trunk = 0.21, lobes = 1 }
+
+[[template]]
+id = 0x035E
+template = "tree"
+seed = 862
+params = { species = "round", leaf = "#445810", bark = "#4b482c", trunk = 0.1, lobes = 12 }
+
+[[template]]
+id = 0x035F
+template = "tree"
+seed = 863
+params = { species = "round", leaf = "#4b6014", bark = "#4b482c", trunk = 0.1, lobes = 6 }
+
+[[template]]
+id = 0x0360
+template = "tree"
+seed = 864
+params = { species = "round", leaf = "#445810", bark = "#4b482c", trunk = 0.12, lobes = 1 }
+
+[[template]]
+id = 0x0361
+template = "tree"
+seed = 865
+params = { species = "round", leaf = "#647718", bark = "#4b482c", trunk = 0.13, lobes = 12 }
+
+[[template]]
+id = 0x0362
+template = "tree"
+seed = 866
+params = { species = "round", leaf = "#708018", bark = "#4b482c", trunk = 0.14, lobes = 6 }
+
+[[template]]
+id = 0x0363
+template = "tree"
+seed = 867
+params = { species = "round", leaf = "#647718", bark = "#4b482c", trunk = 0.15, lobes = 1 }
+
+[[template]]
+id = 0x0364
+template = "tree"
+seed = 868
+params = { species = "clump", leaf = "#4b6014", bark = "#4b482c", lobes = 6 }
+
+[[template]]
+id = 0x0365
+template = "tree"
+seed = 869
+params = { species = "round", leaf = "#607014", bark = "#4b482c", trunk = 0.05, lobes = 6 }
+
+[[template]]
+id = 0x0366
+template = "tree"
+seed = 870
+params = { species = "round", leaf = "#546814", trunk = 0, lobes = 1 }
+
+[[template]]
+id = 0x03A1
+template = "tree"
+seed = 929
+params = { species = "pine", leaf = "#445810", bark = "#645434", trunk = 0.25, lobes = 4 }
+
+[[template]]
+id = 0x03A2
+template = "tree"
+seed = 930
+params = { species = "pine", leaf = "#384b0c", bark = "#645434", trunk = 0.25, lobes = 1 }
+
+[[template]]
+id = 0x03A5
+template = "tree"
+seed = 933
+params = { species = "pine", leaf = "#546814", bark = "#837048", trunk = 0.25, lobes = 4 }
+
+[[template]]
+id = 0x03A6
+template = "tree"
+seed = 934
+params = { species = "pine", leaf = "#4b6014", bark = "#837048", trunk = 0.25, lobes = 1 }
+
+[[template]]
+id = 0x03A9
+template = "tree"
+seed = 937
+params = { species = "pine", leaf = "#445810", bark = "#584b30", trunk = 0.25, lobes = 4 }
+
+[[template]]
+id = 0x03AA
+template = "tree"
+seed = 938
+params = { species = "pine", leaf = "#3c5010", bark = "#584b30", trunk = 0.25, lobes = 1 }
+
+[[template]]
+id = 0x03AD
+template = "tree"
+seed = 941
+params = { species = "pine", leaf = "#647718", bark = "#776840", trunk = 0.25, lobes = 4 }
+
+[[template]]
+id = 0x03AE
+template = "tree"
+seed = 942
+params = { species = "pine", leaf = "#607014", bark = "#776840", trunk = 0.25, lobes = 1 }
+
+[[template]]
+id = 0x03B1
+template = "tree"
+seed = 945
+params = { species = "pine", leaf = "#546814", bark = "#837048", trunk = 0.25, lobes = 3 }
+
+[[template]]
+id = 0x03B2
+template = "tree"
+seed = 946
+params = { species = "pine", leaf = "#4b6014", bark = "#837048", trunk = 0.25, lobes = 1 }
+
+[[template]]
+id = 0x04AE
+template = "tree"
+seed = 1198
+params = { species = "round", leaf = "#69781c", bark = "#584b30", trunk = 0.33, lobes = 12 }
+
+[[template]]
+id = 0x04AF
+template = "tree"
+seed = 1199
+params = { species = "round", leaf = "#69781c", bark = "#776840", trunk = 0.42, lobes = 4 }
+
+[[template]]
+id = 0x04B0
+template = "tree"
+seed = 1200
+params = { species = "round", leaf = "#647718", bark = "#776840", trunk = 0.42, lobes = 1 }
+
+[[template]]
+id = 0x04B1
+template = "tree"
+seed = 1201
+params = { species = "round", leaf = "#647718", bark = "#584b30", trunk = 0.33, lobes = 12 }
+
+[[template]]
+id = 0x04B2
+template = "tree"
+seed = 1202
+params = { species = "round", leaf = "#647718", bark = "#776840", trunk = 0.42, lobes = 4 }
+
+[[template]]
+id = 0x04B3
+template = "tree"
+seed = 1203
+params = { species = "round", leaf = "#546814", bark = "#776840", trunk = 0.42, lobes = 1 }
+
+[[template]]
+id = 0x04B4
+template = "tree"
+seed = 1204
+params = { species = "round", leaf = "#607014", bark = "#584b30", trunk = 0.33, lobes = 12 }
+
+[[template]]
+id = 0x04B5
+template = "tree"
+seed = 1205
+params = { species = "round", leaf = "#607014", bark = "#776840", trunk = 0.42, lobes = 4 }
+
+[[template]]
+id = 0x04B6
+template = "tree"
+seed = 1206
+params = { species = "round", leaf = "#4b6014", bark = "#776840", trunk = 0.42, lobes = 1 }
+
+[[template]]
+id = 0x0501
+template = "tree"
+seed = 1281
+params = { species = "round", leaf = "#384b0c", bark = "#807c4b", trunk = 0.07, lobes = 12 }
+
+[[template]]
+id = 0x0502
+template = "tree"
+seed = 1282
+params = { species = "round", leaf = "#445810", bark = "#807c4b", trunk = 0.09, lobes = 5 }
+
+[[template]]
+id = 0x0503
+template = "tree"
+seed = 1283
+params = { species = "round", leaf = "#3c5010", bark = "#807c4b", trunk = 0.27, lobes = 1 }
+
+[[template]]
+id = 0x0504
+template = "tree"
+seed = 1284
+params = { species = "round", leaf = "#546814", bark = "#807c4b", trunk = 0.05, lobes = 12 }
+
+[[template]]
+id = 0x0505
+template = "tree"
+seed = 1285
+params = { species = "round", leaf = "#647718", bark = "#807c4b", trunk = 0.05, lobes = 5 }
+
+[[template]]
+id = 0x0506
+template = "tree"
+seed = 1286
+params = { species = "round", leaf = "#607014", bark = "#807c4b", trunk = 0.15, lobes = 1 }
+
+[[template]]
+id = 0x0507
+template = "tree"
+seed = 1287
+params = { species = "round", leaf = "#445810", bark = "#807c4b", trunk = 0.09, lobes = 12 }
+
+[[template]]
+id = 0x0508
+template = "tree"
+seed = 1288
+params = { species = "round", leaf = "#546814", bark = "#807c4b", trunk = 0.11, lobes = 5 }
+
+[[template]]
+id = 0x0509
+template = "tree"
+seed = 1289
+params = { species = "round", leaf = "#4b6014", bark = "#807c4b", trunk = 0.28, lobes = 1 }
+
+[[template]]
+id = 0x050B
+template = "tree"
+seed = 1291
+params = { species = "round", leaf = "#445810", bark = "#776840", trunk = 0.29, lobes = 12 }
+
+[[template]]
+id = 0x050C
+template = "tree"
+seed = 1292
+params = { species = "round", leaf = "#3c5010", bark = "#776840", trunk = 0.32, lobes = 5 }
+
+[[template]]
+id = 0x050D
+template = "tree"
+seed = 1293
+params = { species = "round", leaf = "#384b0c", bark = "#776840", trunk = 0.14, lobes = 1 }
+
+[[template]]
+id = 0x050E
+template = "tree"
+seed = 1294
+params = { species = "round", leaf = "#445810", bark = "#776840", trunk = 0.32, lobes = 12 }
+
+[[template]]
+id = 0x050F
+template = "tree"
+seed = 1295
+params = { species = "round", leaf = "#3c5010", bark = "#776840", trunk = 0.38, lobes = 5 }
+
+[[template]]
+id = 0x0510
+template = "tree"
+seed = 1296
+params = { species = "round", leaf = "#384b0c", bark = "#776840", trunk = 0.25, lobes = 1 }
+
+[[template]]
+id = 0x0511
+template = "tree"
+seed = 1297
+params = { species = "round", leaf = "#445810", bark = "#776840", trunk = 0.34, lobes = 12 }
+
+[[template]]
+id = 0x0512
+template = "tree"
+seed = 1298
+params = { species = "round", leaf = "#3c5010", bark = "#776840", trunk = 0.41, lobes = 5 }
+
+[[template]]
+id = 0x0513
+template = "tree"
+seed = 1299
+params = { species = "round", leaf = "#384b0c", bark = "#776840", trunk = 0.34, lobes = 1 }
+
+[[template]]
+id = 0x0595
+template = "tree"
+seed = 1429
+params = { species = "palm", leaf = "#647718", bark = "#3c3420", trunk = 0.85, lobes = 10 }
+
+[[template]]
+id = 0x0596
+template = "tree"
+seed = 1430
+params = { species = "round", leaf = "#607014", bark = "#584b30", trunk = 0.25, lobes = 12 }
+
+[[template]]
+id = 0x0597
+template = "tree"
+seed = 1431
+params = { species = "round", leaf = "#647718", bark = "#776840", trunk = 0.35, lobes = 4 }
+
+[[template]]
+id = 0x0598
+template = "tree"
+seed = 1432
+params = { species = "round", leaf = "#445810", bark = "#776840", trunk = 0.24, lobes = 1 }
+
+[[template]]
+id = 0x0599
+template = "tree"
+seed = 1433
+params = { species = "round", leaf = "#546814", bark = "#584b30", trunk = 0.25, lobes = 12 }
+
+[[template]]
+id = 0x059A
+template = "tree"
+seed = 1434
+params = { species = "round", leaf = "#546814", bark = "#776840", trunk = 0.42, lobes = 4 }
+
+[[template]]
+id = 0x059B
+template = "tree"
+seed = 1435
+params = { species = "round", leaf = "#445810", bark = "#776840", trunk = 0.42, lobes = 1 }
+
+[[template]]
+id = 0x059C
+template = "tree"
+seed = 1436
+params = { species = "round", leaf = "#4b6014", bark = "#584b30", trunk = 0.25, lobes = 12 }
+
+[[template]]
+id = 0x059D
+template = "tree"
+seed = 1437
+params = { species = "round", leaf = "#546814", bark = "#776840", trunk = 0.4, lobes = 4 }
+
+[[template]]
+id = 0x059E
+template = "tree"
+seed = 1438
+params = { species = "round", leaf = "#445810", bark = "#776840", trunk = 0.42, lobes = 1 }
+
+[[template]]
+id = 0x0752
+template = "tree"
+seed = 1874
+params = { species = "round", leaf = "#4b6014", bark = "#4b482c", trunk = 0.1, lobes = 12 }
+
+[[template]]
+id = 0x0753
+template = "tree"
+seed = 1875
+params = { species = "round", leaf = "#445810", bark = "#4b482c", trunk = 0.07, lobes = 5 }
+
+[[template]]
+id = 0x0755
+template = "tree"
+seed = 1877
+params = { species = "round", leaf = "#4b6014", bark = "#4b482c", trunk = 0.19, lobes = 12 }
+
+[[template]]
+id = 0x0756
+template = "tree"
+seed = 1878
+params = { species = "round", leaf = "#445810", bark = "#4b482c", trunk = 0.22, lobes = 5 }
+
+[[template]]
+id = 0x0757
+template = "tree"
+seed = 1879
+params = { species = "round", leaf = "#384b0c", bark = "#4b482c", trunk = 0.21, lobes = 1 }
+
+[[template]]
+id = 0x0758
+template = "tree"
+seed = 1880
+params = { species = "round", leaf = "#4b6014", bark = "#4b482c", trunk = 0.23, lobes = 12 }
+
+[[template]]
+id = 0x0759
+template = "tree"
+seed = 1881
+params = { species = "round", leaf = "#445810", bark = "#4b482c", trunk = 0.3, lobes = 5 }
+
+[[template]]
+id = 0x075A
+template = "tree"
+seed = 1882
+params = { species = "round", leaf = "#384b0c", bark = "#4b482c", trunk = 0.34, lobes = 1 }
+
+[[template]]
+id = 0x075C
+template = "tree"
+seed = 1884
+params = { species = "clump", leaf = "#445810", lobes = 3 }
+
+[[template]]
+id = 0x075D
+template = "tree"
+seed = 1885
+params = { species = "clump", leaf = "#445810", lobes = 3 }
+
+[[template]]
+id = 0x075E
+template = "tree"
+seed = 1886
+params = { species = "clump", leaf = "#4b6014", lobes = 4 }
+
+[[template]]
+id = 0x075F
+template = "tree"
+seed = 1887
+params = { species = "clump", leaf = "#546814", lobes = 3 }
+
+[[template]]
+id = 0x0760
+template = "tree"
+seed = 1888
+params = { species = "clump", leaf = "#708018", lobes = 5 }
+
+[[template]]
+id = 0x0761
+template = "tree"
+seed = 1889
+params = { species = "clump", leaf = "#69781c", lobes = 3 }
+
+[[template]]
+id = 0x0762
+template = "tree"
+seed = 1890
+params = { species = "clump", leaf = "#3c5010", lobes = 3 }
+
+[[template]]
+id = 0x0763
+template = "tree"
+seed = 1891
+params = { species = "clump", leaf = "#4b6014", lobes = 4 }
+
+[[template]]
+id = 0x0764
+template = "tree"
+seed = 1892
+params = { species = "clump", leaf = "#546814", lobes = 5 }
+
+[[template]]
+id = 0x0765
+template = "tree"
+seed = 1893
+params = { species = "clump", leaf = "#647718", lobes = 2 }
+
+[[template]]
+id = 0x0766
+template = "tree"
+seed = 1894
+params = { species = "clump", leaf = "#708018", lobes = 4 }
+
+[[template]]
+id = 0x0767
+template = "tree"
+seed = 1895
+params = { species = "clump", leaf = "#647718", lobes = 3 }
+
+[[template]]
+id = 0x0768
+template = "tree"
+seed = 1896
+params = { species = "clump", leaf = "#6d7f19", lobes = 4 }
+
+[[template]]
+id = 0x0769
+template = "tree"
+seed = 1897
+params = { species = "clump", leaf = "#69781c", lobes = 4 }
+
+[[template]]
+id = 0x076A
+template = "tree"
+seed = 1898
+params = { species = "clump", leaf = "#546814", lobes = 2 }
+
+[[template]]
+id = 0x076B
+template = "tree"
+seed = 1899
+params = { species = "clump", leaf = "#4b6014", lobes = 4 }
+
+[[template]]
+id = 0x076C
+template = "tree"
+seed = 1900
+params = { species = "clump", leaf = "#647718", lobes = 4 }
+
+[[template]]
+id = 0x076D
+template = "tree"
+seed = 1901
+params = { species = "clump", leaf = "#647718", lobes = 4 }
+
+[[template]]
+id = 0x076E
+template = "tree"
+seed = 1902
+params = { species = "clump", leaf = "#708018", lobes = 3 }
+
+[[template]]
+id = 0x076F
+template = "tree"
+seed = 1903
+params = { species = "clump", leaf = "#546814", lobes = 2 }
+
+[[template]]
+id = 0x07A6
+template = "tree"
+seed = 1958
+params = { species = "round", leaf = "#546814", trunk = 0, lobes = 1 }
+
+[[template]]
+id = 0x07A7
+template = "tree"
+seed = 1959
+params = { species = "round", leaf = "#647718", trunk = 0, lobes = 1 }
+
+[[template]]
+id = 0x3B13
+template = "tree"
+seed = 15123
+params = { species = "palm", leaf = "#3c6824", bark = "#837048", trunk = 0.85, lobes = 10 }
+
+[[template]]
+id = 0x3B17
+template = "tree"
+seed = 15127
+params = { species = "pine", leaf = "#345c20", pot = "#5c5834", bark = "#545030", trunk = 0.33, lobes = 1 }
+
+[[template]]
+id = 0x3B28
+template = "tree"
+seed = 15144
+params = { species = "round", leaf = "#69781c", bark = "#839383", trunk = 0.2, lobes = 12 }
+
+[[template]]
+id = 0x3B29
+template = "tree"
+seed = 15145
+params = { species = "round", leaf = "#69781c", bark = "#839383", trunk = 0.23, lobes = 12 }
+
+[[template]]
+id = 0x3B2A
+template = "tree"
+seed = 15146
+params = { species = "round", leaf = "#69781c", bark = "#839383", trunk = 0.2, lobes = 12 }
+
+[[template]]
+id = 0x3B2B
+template = "tree"
+seed = 15147
+params = { species = "round", leaf = "#7c8920", bark = "#abbcab", trunk = 0.27, lobes = 12 }
+
+[[template]]
+id = 0x3B2C
+template = "tree"
+seed = 15148
+params = { species = "round", leaf = "#7c8920", bark = "#abbcab", trunk = 0.27, lobes = 12 }
+
+[[template]]
+id = 0x3B2D
+template = "tree"
+seed = 15149
+params = { species = "round", leaf = "#7c8920", bark = "#abbcab", trunk = 0.27, lobes = 12 }
+
+[[template]]
+id = 0x3B2E
+template = "tree"
+seed = 15150
+params = { species = "round", leaf = "#4b6014", bark = "#605c38", trunk = 0.1, lobes = 12 }
+
+[[template]]
+id = 0x3B2F
+template = "tree"
+seed = 15151
+params = { species = "round", leaf = "#708018", bark = "#605c38", trunk = 0.13, lobes = 12 }
+
+[[template]]
+id = 0x3B30
+template = "tree"
+seed = 15152
+params = { species = "round", leaf = "#546814", bark = "#605c38", trunk = 0.06, lobes = 12 }
+
+[[template]]
+id = 0x3B31
+template = "tree"
+seed = 15153
+params = { species = "pine", leaf = "#445810", bark = "#645434", trunk = 0.25, lobes = 4 }
+
+[[template]]
+id = 0x3B32
+template = "tree"
+seed = 15154
+params = { species = "pine", leaf = "#546814", bark = "#837048", trunk = 0.25, lobes = 4 }
+
+[[template]]
+id = 0x3B33
+template = "tree"
+seed = 15155
+params = { species = "pine", leaf = "#445810", bark = "#584b30", trunk = 0.25, lobes = 4 }
+
+[[template]]
+id = 0x3B34
+template = "tree"
+seed = 15156
+params = { species = "pine", leaf = "#647718", bark = "#776840", trunk = 0.25, lobes = 4 }
+
+[[template]]
+id = 0x3B35
+template = "tree"
+seed = 15157
+params = { species = "pine", leaf = "#546814", bark = "#837048", trunk = 0.25, lobes = 3 }
+
+[[template]]
+id = 0x3B36
+template = "tree"
+seed = 15158
+params = { species = "poplar", leaf = "#69781c", bark = "#584b30", trunk = 0.33, lobes = 6 }
+
+[[template]]
+id = 0x3B37
+template = "tree"
+seed = 15159
+params = { species = "poplar", leaf = "#647718", bark = "#584b30", trunk = 0.33, lobes = 6 }
+
+[[template]]
+id = 0x3B38
+template = "tree"
+seed = 15160
+params = { species = "poplar", leaf = "#607014", bark = "#584b30", trunk = 0.33, lobes = 6 }
+
+[[template]]
+id = 0x3B39
+template = "tree"
+seed = 15161
+params = { species = "round", leaf = "#445810", bark = "#747044", trunk = 0.07, lobes = 12 }
+
+[[template]]
+id = 0x3B3A
+template = "tree"
+seed = 15162
+params = { species = "round", leaf = "#647718", bark = "#747044", trunk = 0.05, lobes = 12 }
+
+[[template]]
+id = 0x3B3B
+template = "tree"
+seed = 15163
+params = { species = "round", leaf = "#546814", bark = "#747044", trunk = 0.09, lobes = 12 }
+
+[[template]]
+id = 0x3B3C
+template = "tree"
+seed = 15164
+params = { species = "round", leaf = "#445810", bark = "#776840", trunk = 0.29, lobes = 12 }
+
+[[template]]
+id = 0x3B3D
+template = "tree"
+seed = 15165
+params = { species = "round", leaf = "#445810", bark = "#776840", trunk = 0.32, lobes = 12 }
+
+[[template]]
+id = 0x3B3E
+template = "tree"
+seed = 15166
+params = { species = "round", leaf = "#445810", bark = "#776840", trunk = 0.34, lobes = 12 }
+
+[[template]]
+id = 0x3B3F
+template = "tree"
+seed = 15167
+params = { species = "round", leaf = "#607014", bark = "#584b30", trunk = 0.25, lobes = 12 }
+
+[[template]]
+id = 0x3B40
+template = "tree"
+seed = 15168
+params = { species = "round", leaf = "#546814", bark = "#584b30", trunk = 0.25, lobes = 12 }
+
+[[template]]
+id = 0x3B41
+template = "tree"
+seed = 15169
+params = { species = "round", leaf = "#4b6014", bark = "#584b30", trunk = 0.25, lobes = 12 }
+
+[[template]]
+id = 0x3B42
+template = "tree"
+seed = 15170
+params = { species = "round", leaf = "#4b6014", bark = "#4b482c", trunk = 0.1, lobes = 12 }
+
+[[template]]
+id = 0x3B43
+template = "tree"
+seed = 15171
+params = { species = "round", leaf = "#4b6014", bark = "#4b482c", trunk = 0.19, lobes = 12 }
+
+[[template]]
+id = 0x3B44
+template = "tree"
+seed = 15172
+params = { species = "round", leaf = "#4b6014", bark = "#4b482c", trunk = 0.23, lobes = 12 }
