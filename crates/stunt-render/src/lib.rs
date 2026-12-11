@@ -27,6 +27,7 @@ mod paint;
 mod palette;
 mod particles;
 mod pipeline;
+mod rotors;
 mod scene_renderer;
 mod sky;
 mod sprite_atlas;

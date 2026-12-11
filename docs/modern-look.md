@@ -25,6 +25,15 @@ A sprite the scenery walk places keeps its place in the draw order; any other is
 The index plane takes the drawn cel's nearest texel's index, or under a fade the other cel's where the drawn cel's is transparent, the feathered fringe included.
 On a page or window wider than 4:3, other than a 16:10 page, they draw edge to edge with the view widened to match (Hor+): [Render at 2× or 4×](howto/render-a-film.md#render-at-2-or-4).
 
+## Rotors and propellers
+
+The game turns a rotor or propeller by film var 10 a tick, about 20 to 40 of 256 steps in the 250-tick spans measured on LOCATION's helicopter and TRAINTNL's and INTRO's propeller planes, so its arms jump about 28° to 56° a tick and strobe in a smooth clip; the modern look draws each one as a blur instead ([#2254](https://github.com/neilsh/stunt-reel/issues/2254)), and the Mode 13h and diagnostic looks keep the arms.
+A spinner is a rigid set of an actor's triangles that a turn of bank word `0x14` moves: two decodes a few steps apart that lay the shape out alike give its axis, pivot and radius, with no per-shape table; a set reaching 5 cm or less from its axis is dropped, and a shape no tried pair lays out alike keeps its arms (`find_spinners` and `pose_spinners` in `scene/spinner.rs`).
+Its triangles leave the actor's opaque draw and are drawn after everything opaque, depth-tested and writing no depth: a disc of the spinner's main colour, 0.3 opaque at full speed before a radial profile of up to 1.15 times that, denser at the hub and in a ring just inside the tips and fading to 0 at the rim, and the blades smeared back over their mean turn a tick, about 3° between copies (8 to 64 copies), the copies' opacities summing to 0.5 (`rotors.rs`; `vs_modern_rotor` and `rotor_disc_profile` in `mode13h.wgsl`).
+Both are lit by the sun and fill on the face toward the eye, and fog and finish like the rest.
+The speed is var 10's change averaged over the 16 ticks before the frame (reading low before tick 16), since INTRO holds var 10 still for 5 ticks at 3167; the blur fades in from the solid arms between 4 and 16 steps a tick.
+A blade drawn as a screen-space line leaves the opaque draw but takes no smear, so only the disc shows it.
+
 ## Scenery detail
 
 The scenery's `SP_1NODE`s draw a coarse stand-in, such as a city block of `OP_BLOCK` squares, beyond a split distance and their subtree's own models within it ([`lod.md`](../research/playone-exe/lod.md)).

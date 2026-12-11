@@ -487,6 +487,7 @@ fn draw_shapes(
                     palette: PaletteControls::default(),
                     credits: None,
                     terrain_ranks: Vec::new(),
+                    spin: stunt_core::scene::SpinClock::default(),
                 };
                 renderer
                     .draw(&frame, Some(&camera))

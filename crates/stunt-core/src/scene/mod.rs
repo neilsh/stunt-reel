@@ -24,6 +24,7 @@ mod projection;
 mod shadow;
 mod shapes;
 mod smoke;
+mod spinner;
 mod sprite;
 
 pub use self::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
@@ -47,3 +48,7 @@ pub use self::shapes::{
     decode_archive_shapes_painted, decode_res_shapes, decode_res_shapes_among,
 };
 pub use self::smoke::{SMOKE_CELS, SMOKE_SELECTOR, SmokeDraw, SmokePuff, is_smoke, smoke_column};
+pub use self::spinner::{
+    SPIN_OPERAND, SPIN_PROBE, SPIN_STEPS, SpinClock, Spinner, axis_distance, find_spinners,
+    pose_spinners, turn_about,
+};
