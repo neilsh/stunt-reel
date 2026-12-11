@@ -22,6 +22,8 @@ on:
       - "crates/stunt-render/**"
       - "crates/stunt-scene/**"
       - "data/open/**"
+      # Film hosting (ADR 0070) and the film library's catalogue (#2415) read data/films/.
+      - "data/films/**"
       - "Cargo.toml"
       - "Cargo.lock"
       - "rust-toolchain.toml"
@@ -39,9 +41,6 @@ on:
       - "python/scripts/public_assets.py"
       - "python/stunt_reel/film_hosting.py"
       - "python/scripts/film_hosting.py"
-      - "data/films/catalogue.csv"
-      - "data/films/held.toml"
-      - "data/films/sources.toml"
       - "manifests/cloud-assets.toml"
       - "manifests/public-assets.toml"
       - "pyproject.toml"
