@@ -34,6 +34,9 @@ const NAMES: &[&str] = &[
     "marker:hand:point-left",
     "marker:hand:thumb",
     "marker:totem",
+    "marker:totem:grey",
+    "marker:totem:dark",
+    "marker:totem:red",
     "marker:panel",
     "marker:race-flag:white-black",
     "marker:race-flag:red-black",
@@ -54,7 +57,10 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
             mirror_x(m);
         }
         "marker:hand:thumb" => thumb_up(m),
-        "marker:totem" => totem(m),
+        "marker:totem" => totem(m, WALL_TAN, WALL_GREY),
+        "marker:totem:grey" => totem(m, WALL_GREY, WALL_GREY),
+        "marker:totem:dark" => totem(m, ROOF_DARK, ROOF_DARK),
+        "marker:totem:red" => totem(m, STEEL_RED, ROOF_DARK),
         "marker:panel" => cuboid(m, [0.0, 0.0, 0.45], [1.0, 1.0, 0.55], WALL_GREY),
         "marker:race-flag:white-black" => checker_pylon(m, WALL_WHITE),
         "marker:race-flag:red-black" => checker_pylon(m, STEEL_RED),
@@ -222,10 +228,10 @@ fn thumb_up(mesh: &mut OpenModelMesh) {
 }
 
 /// The totem pole: stacked carved blocks, a red flare, spread wings and a beaked head.
-fn totem(mesh: &mut OpenModelMesh) {
+fn totem(mesh: &mut OpenModelMesh, body: Paint, wings: Paint) {
     let (x0, x1, z0, z1) = (0.42, 0.58, 0.42, 0.58);
     for (low, high) in [(0.0, 0.2), (0.2, 0.38), (0.42, 0.62), (0.62, 0.86)] {
-        cuboid(mesh, [x0, low, z0], [x1, high, z1], WALL_TAN);
+        cuboid(mesh, [x0, low, z0], [x1, high, z1], body);
         // Eyes and a mouth carved dark on the front.
         let eye = low + (high - low) * 0.65;
         for x in [0.45, 0.52] {
@@ -267,7 +273,7 @@ fn totem(mesh: &mut OpenModelMesh) {
                 let y = if tip { 0.74 } else { 0.78 } + if j { 0.04 } else { 0.0 };
                 [x, y, if k { 0.54 } else { 0.46 }]
             },
-            WALL_GREY,
+            wings,
         );
     }
     cuboid(mesh, [0.44, 0.86, 0.44], [0.56, 1.0, 0.56], WALL_TAN);
