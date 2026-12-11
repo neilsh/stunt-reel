@@ -12,7 +12,7 @@ generator = "blank"
 
 [[prop]]
 id = 0x0325
-generator = "flat:fill:field"
+generator = "flat:cut:field:0:45x70:0:100"
 
 [[prop]]
 id = 0x0370
@@ -70,7 +70,8 @@ generator = "flat:fields"
 
 [[prop]]
 id = 0x039D
-generator = "flat:fields"
+generator = "flat:corner:khaki:sand:45x45"
+yaw = 2
 
 [[prop]]
 id = 0x039E
@@ -98,11 +99,11 @@ generator = "flat:patch:olive"
 
 [[prop]]
 id = 0x03C1
-generator = "flat:patch:olive"
+generator = "flat:patch:dark:13"
 
 [[prop]]
 id = 0x03C2
-generator = "flat:patch:olive"
+generator = "flat:patch:dark:20"
 
 [[prop]]
 id = 0x03C3
@@ -163,19 +164,23 @@ generator = "flat:fill:field"
 
 [[prop]]
 id = 0x05BE
-generator = "flat:fill:dark"
+generator = "flat:fill:dirt"
 
 [[prop]]
 id = 0x05C0
-generator = "flat:fill:field"
+generator = "flat:cut:earth:0:60x100:0:65x100"
 
 [[prop]]
 id = 0x05C1
-generator = "flat:fill:field"
+generator = "flat:cut:earth:65x100:0:60x100:0"
 
 [[prop]]
 id = 0x05C2
 generator = "flat:fill:dark"
+
+[[prop]]
+id = 0x05C3
+generator = "flat:fill:moss"
 
 [[prop]]
 id = 0x05F6
@@ -183,7 +188,7 @@ generator = "blank"
 
 [[prop]]
 id = 0x0609
-generator = "flat:fill:dark"
+generator = "flat:fill:dirt"
 
 [[prop]]
 id = 0x06C9
@@ -215,21 +220,21 @@ generator = "flat:patch:olive"
 
 [[prop]]
 id = 0x0792
-generator = "flat:patch:olive"
+generator = "flat:patch:khaki:21"
 
 [[prop]]
 id = 0x0793
 min = [-256.1, -0.05, -256.1]
 max = [128.0, 0.05, 256.1]
-generator = "flat:patch:olive"
+generator = "flat:patch:khaki:10"
 
 [[prop]]
 id = 0x0794
-generator = "flat:patch:olive"
+generator = "flat:patch:khaki:11"
 
 [[prop]]
 id = 0x0795
-generator = "flat:patch:olive"
+generator = "flat:patch:khaki:12"
 
 [[prop]]
 id = 0x0796
@@ -241,11 +246,11 @@ generator = "flat:patch:olive"
 
 [[prop]]
 id = 0x07B1
-generator = "flat:patch:olive"
+generator = "flat:cut:khaki:0:0:0:55x100"
 
 [[prop]]
 id = 0x07B2
-generator = "flat:triangle:olive"
+generator = "flat:cut:khaki:0:0:0:63x80"
 
 [[prop]]
 id = 0x07B3
@@ -258,3 +263,7 @@ generator = "flat:triangle:olive"
 [[prop]]
 id = 0x07B6
 generator = "flat:triangle:olive"
+
+[[prop]]
+id = 0x07C6
+generator = "flat:disc:moss"

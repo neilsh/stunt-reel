@@ -3,6 +3,7 @@
 mod animal;
 mod buildings;
 mod dock;
+mod flat_plan;
 mod hills;
 mod infrastructure;
 mod landmark;
@@ -494,6 +495,37 @@ pub const GENERATORS: &[&str] = &[
     "flat:fill:water",
     "flat:fill:olive",
     "flat:fill:dark",
+    "flat:fill:beige",
+    "flat:fill:sage",
+    "flat:fill:dirt",
+    "flat:fill:moss",
+    "flat:cut:field:0:45x70:0:100",
+    "flat:cut:navy:100:0:33x40:0",
+    "flat:cut:earth:0:60x100:0:65x100",
+    "flat:cut:earth:65x100:0:60x100:0",
+    "flat:cut:khaki:0:0:0:100",
+    "flat:cut:dark:0:100x50:50:0",
+    "flat:cut:khaki:0:0:0:55x100",
+    "flat:cut:khaki:0:0:0:63x80",
+    "flat:disc:moss",
+    "flat:corner:khaki:sand:45x45",
+    "flat:patch:dark:13",
+    "flat:patch:dark:20",
+    "flat:patch:khaki:10",
+    "flat:patch:khaki:11",
+    "flat:patch:khaki:12",
+    "flat:patch:khaki:21",
+    "flat:highway:taper:30",
+    "flat:highway:taper:40",
+    "flat:highway:taper:70",
+    "flat:highway:taper:80:point",
+    "flat:highway:taper:85:point",
+    "flat:highway:taper:70:verge",
+    "flat:highway:taper:55:fork",
+    "flat:highway:taper:60:fork:verge",
+    "flat:highway:shoulders",
+    "flat:road:taper:55:50",
+    "flat:road:pair:70",
     "tile:towel:stripes",
     "tile:towel:blocks",
     "tile:towel:diag",
@@ -845,6 +877,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| landmark::mesh(name))
             .or_else(|| scenery::mesh(name))
             .or_else(|| scenery_ground::mesh(name))
+            .or_else(|| flat_plan::mesh(name))
             .or_else(|| scenery_ship::mesh(name))
             .or_else(|| scenery_misc::mesh(name))
             .or_else(|| hills::mesh(name))
@@ -2224,7 +2257,12 @@ mod tests {
             let mesh = generator_mesh(name).expect("a known generator has a mesh");
             let least = match name {
                 "blank" => 0,
-                _ if nature::FLAT.contains(&name) || dock::FLAT.contains(&name) => 1,
+                _ if nature::FLAT.contains(&name)
+                    || dock::FLAT.contains(&name)
+                    || flat_plan::FLAT.contains(&name) =>
+                {
+                    1
+                }
                 _ => 12,
             };
             assert!(
@@ -2529,6 +2567,7 @@ mod tests {
         for &name in GENERATORS.iter().chain(LETTER_NAMES).filter(|name| {
             !nature::FLAT.contains(name)
                 && !dock::FLAT.contains(name)
+                && !flat_plan::FLAT.contains(name)
                 && **name != "strip:palms"
                 && !name.starts_with("tree:lowpoly:round")
                 && !name.starts_with("tree:lowpoly:edge")
