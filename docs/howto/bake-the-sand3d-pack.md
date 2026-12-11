@@ -1,0 +1,54 @@
+# Bake the sand3d pack
+
+Bake the [sand3d](https://github.com/Sandflow-ai/sand3d) pack's programs in `assets/packs/sand3d/` to one GLB per prop, with `mise run bake-sand3d` ([`bake_sand3d.py`](../../python/scripts/bake_sand3d.py)).
+The pack's rules (box, program hash, GLB checks, credits) are in [`sand3d_pack.py`](../../python/stunt_reel/sand3d_pack.py), and [ADR 0069](../adr/0069-open-models-draw-from-an-ordered-list-of-shape-packs.md) orders it first among the packs; its geometry gates are in [`sand3d_gates.rs`](../../crates/stunt-scene/src/packs/sand3d_gates.rs).
+The commands below were run on 2026-12-11 in a cloud session (Ubuntu 24.04, no GPU); no system library had to be added.
+
+## 1. Set up `BAKE_PYTHON`
+
+The bake runs [`tools/bake-sand3d/bake.py`](../../tools/bake-sand3d/bake.py) under a Python 3.13 with the `bpy` 5.3.1 wheel and sand3d 1.7.0, the versions `PACK.toml` pins.
+It shares `build/bpy-venv` with [`letter_glbs.py`](../../python/scripts/letter_glbs.py), which makes the venv with the same Python and wheel.
+
+```bash
+uv venv -p 3.13 build/bpy-venv
+uv pip install --python build/bpy-venv/bin/python \
+    https://download.blender.org/pypi/bpy/bpy-5.3.1-cp313-cp313-manylinux_2_28_x86_64.whl
+uv pip install --python build/bpy-venv/bin/python --no-deps sand3d==1.7.0
+export BAKE_PYTHON=$PWD/build/bpy-venv/bin/python
+```
+
+- `--no-deps`: sand3d 1.7.0 asks for `bpy>=5.2,<5.3`, which uv cannot satisfy beside the 5.3.1 wheel; sand3d runs on 5.3.1, as the trial did, and needs nothing else.
+- Run the `uv` commands outside the checkout (or with `--no-config`) when the repository's `uv` pin is newer than the installed `uv`.
+- CI never bakes: every test reads the committed files, so `mise run check` passes with `BAKE_PYTHON` unset.
+
+## 2. Bake
+
+```bash
+mise run bake-sand3d                        # every stale row
+mise run bake-sand3d -- --only 0x3F53       # one row or several, comma-separated
+mise run bake-sand3d -- --family car        # rows whose program is templates/car.py
+mise run bake-sand3d -- --force             # rebake rows whose program hash is unchanged
+mise run bake-sand3d -- --verify            # bake into build/scratch, name each row whose bytes differ
+mise run bake-sand3d -- --credits           # only rewrite NOTICE.md's block and assets/packs/CREDITS.md
+```
+
+A row is stale when its program hash differs from `HASHES.tsv`'s: the hash covers the program, each pack module it imports, its entry, parameters and yaw, the prop's box and the tool pins.
+Each bake also rewrites `HASHES.tsv`, `data/open/packs/sand3d.toml` and the credits.
+A new row is a `[[row]]` in `rows.toml`; a row adapted from a dataset program also gets a `[credits.<id>]` table in `PACK.toml`, read from the source page and the dataset card.
+
+## 3. Gotchas
+
+- **Box and axes**: a program's `entry(L=, W=, H=)` fills exactly W (x) by L (y) by H (z up) millimetres, bottom at z = 0; W is the prop's x extent, L its z and H its y, from its row's `min`/`max` or else `shapes.csv`.
+  The bake measures the GLB's own vertices in their node transforms, not Blender's object bounds, and fails a model off its box by more than 0.1 % or off the ground by more than 0.5 mm.
+- **Units**: `sand3d.export` already wraps the scene in a 0.001 scale, so the GLB is in metres; a GLB whose vertices span the box in millimetres would be wrapped once more.
+- **sRGB**: Blender writes `baseColorFactor` linear; the loader reads sRGB, so the bake re-encodes each colour and rounds it to 1/255.
+- **Yaw and near-square boxes**: the loader turns a model a quarter when its longer horizontal axis is not the box's, so `yaw` is 0 or 2 only, and the bake refuses a box whose W and L are within 1 % of each other.
+- **Yellow**: the island palette holds no true yellow, so a yellow part snaps far off; recolour it in the program (the palette gate measures every colour).
+- **`HASHES.tsv`** has a third column, the program hash, which the other packs' two-column files lack.
+- **Python 3.13**: the programs and `bake.py` run on the wheel's Python, so they use no `lazy` import and never import `stunt_reel`; `pyproject.toml` lints them as 3.13.
+
+## 4. Reproducibility
+
+Two `--verify` runs of `0x3F53` on 2026-12-11 reproduced the committed GLB byte for byte.
+The bake runs with `PYTHONHASHSEED=0`, an empty `HOME` and Blender's factory settings, so names and order repeat; float bits from another `bpy` build or CPU may still differ.
+That is why staleness compares program hashes, and `HASHES.tsv`'s SHA-256 pins only the committed file.

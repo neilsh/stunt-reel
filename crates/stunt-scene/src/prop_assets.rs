@@ -172,13 +172,13 @@ struct DistrictRow {
 #[serde(deny_unknown_fields)]
 pub(crate) struct AssetRow {
     #[serde(default)]
-    id: Option<u16>,
+    pub(crate) id: Option<u16>,
     /// Several prop ids the row maps alike, in place of one `id`.
     #[serde(default)]
-    ids: Vec<u16>,
-    models: Vec<String>,
+    pub(crate) ids: Vec<u16>,
+    pub(crate) models: Vec<String>,
     #[serde(default)]
-    yaw: u8,
+    pub(crate) yaw: u8,
     /// Whether each building mass of the prop's generator mesh takes the one of `models` that
     /// fits it best, the rest of that mesh (ground, plazas) staying, instead of one model filling
     /// the box (#2164).
@@ -892,10 +892,7 @@ impl Snapper {
     fn new(palette: &[(u8, u8, u8); 256]) -> Self {
         let lab = palette
             .iter()
-            .map(|&(r, g, b)| {
-                let [l, a, b] = oklab([f32::from(r), f32::from(g), f32::from(b)]);
-                [l, a, b, a.hypot(b)]
-            })
+            .map(|&(r, g, b)| lab_chroma([f32::from(r), f32::from(g), f32::from(b)]))
             .collect();
         Self {
             palette: *palette,
@@ -908,13 +905,8 @@ impl Snapper {
 /// The index among `lab[first..end]` nearest `rgb`, counting chroma loss by
 /// [`CHROMA_LOSS_WEIGHT`].
 fn snapper_search(lab: &[[f32; 4]], rgb: [f32; 3], first: usize, end: usize) -> u8 {
-    let [l, a, b] = oklab(rgb);
-    let chroma = a.hypot(b);
-    let dist = |&(_, &[l2, a2, b2, chroma2]): &(usize, &[f32; 4])| {
-        let loss = (chroma - chroma2).max(0.0);
-        let d = [l - l2, a - a2, b - b2];
-        CHROMA_LOSS_WEIGHT.mul_add(loss * loss, d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
-    };
+    let rgb_lab = lab_chroma(rgb);
+    let dist = |&(_, entry): &(usize, &[f32; 4])| snap_cost(*entry, rgb_lab);
     lab.iter()
         .enumerate()
         .take(end)
@@ -922,6 +914,40 @@ fn snapper_search(lab: &[[f32; 4]], rgb: [f32; 3], first: usize, end: usize) -> 
         .min_by(|x, y| dist(x).total_cmp(&dist(y)))
         .and_then(|(i, _)| u8::try_from(i).ok())
         .unwrap_or(0)
+}
+
+/// `rgb` (0-255 sRGB) as `[l, a, b, chroma]` in `OKLab`.
+fn lab_chroma(rgb: [f32; 3]) -> [f32; 4] {
+    let [l, a, b] = oklab(rgb);
+    [l, a, b, a.hypot(b)]
+}
+
+/// The squared cost of snapping a colour `rgb_lab` to palette entry `lab` (both
+/// `[l, a, b, chroma]`): their `OKLab` distance squared, plus the chroma the colour loses,
+/// squared and weighted by [`CHROMA_LOSS_WEIGHT`].
+fn snap_cost(lab: [f32; 4], rgb_lab: [f32; 4]) -> f32 {
+    let [l2, a2, b2, chroma2] = lab;
+    let [l, a, b, chroma] = rgb_lab;
+    let loss = (chroma - chroma2).max(0.0);
+    let d = [l - l2, a - a2, b - b2];
+    CHROMA_LOSS_WEIGHT.mul_add(loss * loss, d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
+}
+
+/// How far `rgb` (0-255 sRGB) lies from the palette entry a model snaps it to: the square root
+/// of the least [`snap_cost`] over the entries below [`SNAP_ENTRIES`].
+#[cfg(test)]
+pub(crate) fn snap_distance(rgb: [f32; 3], palette: &[(u8, u8, u8); 256]) -> f32 {
+    let rgb_lab = lab_chroma(rgb);
+    palette[..SNAP_ENTRIES]
+        .iter()
+        .map(|&(r, g, b)| {
+            snap_cost(
+                lab_chroma([f32::from(r), f32::from(g), f32::from(b)]),
+                rgb_lab,
+            )
+        })
+        .fold(f32::INFINITY, f32::min)
+        .sqrt()
 }
 
 /// Texel of `image` at `uv`, wrapped, as 0–255 RGB.
@@ -984,7 +1010,7 @@ fn sample_painted_face(image: &Texture, uv: [[f32; 2]; 3]) -> Option<[f32; 3]> {
 /// ([`sample_painted_face`]) instead takes its texture's mean, flat on every corner.
 /// `tint` multiplies the base colour first, so white texels take the tint and dark ones stay dark.
 /// `texture`, when given, replaces every textured material's base-colour image.
-fn load_glb(
+pub(crate) fn load_glb(
     assets: &OpenAssets<'_>,
     path: &str,
     snap: &[(u8, u8, u8); 256],

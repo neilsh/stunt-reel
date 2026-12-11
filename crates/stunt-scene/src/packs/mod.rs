@@ -157,6 +157,9 @@ pub(crate) fn resolve<'a>(packs: &'a [Pack], p: &PropOpenModel) -> Resolved<'a> 
 }
 
 #[cfg(test)]
+mod sand3d_gates;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::MemSource;

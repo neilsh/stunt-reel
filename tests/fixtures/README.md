@@ -297,3 +297,7 @@ A made-up shape whose `OP_SORT` flag names an `OP_REJ` face, so a painted decode
   - At 82, the second branch: `OP_COLOR` 9, `OP_POLYZ` 3 of `(0, 12, 36)`, `OP_RETURN`.
   - At 98, the continuation: `OP_COLOR` 7, `OP_POLYZ` 3 of `(0, 24, 48)`, `OP_RETURN`.
 - Used by `sort_fixture_records_its_branches_when_painted` in `crates/stunt-core/tests/it/contracts_shape_test.rs`: the painted decode gives places `[0, 1, 2]` and one sort `0..1..2` gated by the face, and the unpainted decode has no paint.
+
+### 32. `sand3d/budget-cases.csv`
+R7's triangle budget (`work/2026-12/2394_shape-packs/plan.md`) as `tris,near,budget` rows: an original's triangle count, its near island placements, and the most triangles its sand3d model may hold; made-up counts, no game data.
+- Used by `test_budget` in `tests/test_sand3d_pack.py` and `the_budget_matches_the_shared_cases` in `crates/stunt-scene/src/packs/sand3d_gates.rs`, so the Python and Rust budgets agree.
