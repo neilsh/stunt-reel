@@ -1991,10 +1991,10 @@ mod tests {
         }
         let want = [
             ("floor", 1),
-            ("generated", 2303),
+            ("generated", 2282),
             ("kenney", 43),
             ("picks", 37),
-            ("sand3d", 1),
+            ("sand3d", 22),
         ];
         assert_eq!(counts.into_iter().collect::<Vec<_>>(), want);
         assert_eq!(floor, [0x0101]);
