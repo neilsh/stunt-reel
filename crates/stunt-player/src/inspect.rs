@@ -79,6 +79,7 @@ mod tests {
     use std::collections::HashMap;
 
     use stunt_core::flm::FilmTimeline;
+    use stunt_core::scene::DrawSource;
     use stunt_core::world::{PlacementRecord, ScnNode};
 
     use super::*;
@@ -146,8 +147,11 @@ mod tests {
             };
             Inspection::of(&empty_scene(), &pick).role
         };
-        assert_eq!(role(PickedObject::Actor(0)), "actor");
-        assert_eq!(role(PickedObject::ViewFacing(0)), "prop");
+        assert_eq!(role(PickedObject::Actor(DrawSource::Actor(0))), "actor");
+        assert_eq!(
+            role(PickedObject::ViewFacing(DrawSource::ViewFacing(0))),
+            "prop"
+        );
         assert_eq!(role(PickedObject::Placement(0)), "scenery");
     }
 }

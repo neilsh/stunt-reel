@@ -7,6 +7,7 @@
 use crate::common;
 use crate::diagnostic::triangle_scene;
 
+use stunt_core::scene::DrawSource;
 use stunt_render::pick::PickedObject;
 use stunt_render::{LAYER_FIRST_ACTOR, Look, Offscreen, RenderOptions};
 
@@ -51,7 +52,7 @@ fn picking_finds_the_actor_with_labels_off() {
         test.draw(&frame);
         let picked = test.renderer.pick(x, y, w, h).expect("the actor is picked");
         assert_eq!(picked.shape, 0x3E02);
-        assert_eq!(picked.object, PickedObject::Actor(0));
+        assert_eq!(picked.object, PickedObject::Actor(DrawSource::Actor(0)));
         let [left, top, across, down] = picked.rect;
         assert!(left <= x && x <= left + across && top <= y && y <= top + down);
         assert_eq!(
@@ -60,7 +61,10 @@ fn picking_finds_the_actor_with_labels_off() {
         );
         // Twice the canvas size, half the coordinates' scale: the same object.
         let doubled = test.renderer.pick(x * 2.0, y * 2.0, w * 2.0, h * 2.0);
-        assert_eq!(doubled.map(|p| p.object), Some(PickedObject::Actor(0)));
+        assert_eq!(
+            doubled.map(|p| p.object),
+            Some(PickedObject::Actor(DrawSource::Actor(0)))
+        );
         assert_eq!(test.renderer.pick(0.5, 0.5, w, h), None, "a corner is sky");
 
         test.renderer.set_picking(&scene, false);

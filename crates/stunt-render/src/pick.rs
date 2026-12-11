@@ -6,17 +6,20 @@
 //! a sphere is larger than its shape, and depth is the sphere centre's, so a large object close
 //! by can win over a small one in front of part of it.
 
+use stunt_core::scene::DrawSource;
+
 use crate::labels::Candidate;
 
-/// Which object of a frame a pick found, stable from frame to frame while the object stays.
+/// Which object of a frame a pick found: an identity that stays the same from frame to frame
+/// while the object is drawn, so [`crate::Renderer::pick_rect`] finds it again.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PickedObject {
-    /// A film actor, by its index in the frame's actors.
-    Actor(usize),
-    /// A view-facing prop (such as a flat tree), by its index in the frame's view-facing props.
-    ViewFacing(usize),
+    /// One of the frame's actors (`SceneFrame::actors`), by the slot or model it draws for.
+    Actor(DrawSource),
+    /// One of the frame's view-facing props (`SceneFrame::view_facing`), such as a flat tree.
+    ViewFacing(DrawSource),
     /// A world placement the island's mesh holds, by its index among the scene's world
-    /// placements that have a mesh.
+    /// placements that have a mesh and a shape extent.
     Placement(usize),
 }
 
@@ -39,6 +42,11 @@ pub(crate) fn pick(candidates: &[Candidate], at: [f32; 2]) -> Option<&Candidate>
             .total_cmp(&b.depth)
             .then(b.is_actor().cmp(&a.is_actor()))
     })
+}
+
+/// The candidate for `object`, wherever the frame lists it.
+pub(crate) fn find(candidates: &[Candidate], object: PickedObject) -> Option<&Candidate> {
+    candidates.iter().find(|c| c.object == object)
 }
 
 /// True when `at` lies inside (or on) `candidate`'s ellipse.
@@ -119,7 +127,12 @@ mod tests {
 
     #[test]
     fn a_point_outside_every_ellipse_picks_nothing() {
-        let candidates = [at(PickedObject::Actor(0), [160.0, 100.0], 10.0, 5.0)];
+        let candidates = [at(
+            PickedObject::Actor(DrawSource::Actor(0)),
+            [160.0, 100.0],
+            10.0,
+            5.0,
+        )];
         // Inside the box round the circle but outside the circle.
         assert_eq!(pick(&candidates, [168.0, 108.0]), None);
         assert_eq!(pick(&[], [160.0, 100.0]), None);
@@ -128,12 +141,36 @@ mod tests {
     #[test]
     fn an_actor_beats_a_prop_at_equal_depth() {
         let candidates = [
-            at(PickedObject::ViewFacing(3), [160.0, 100.0], 10.0, 50.0),
-            at(PickedObject::Actor(2), [160.0, 100.0], 10.0, 50.0),
+            at(
+                PickedObject::ViewFacing(DrawSource::ViewFacing(3)),
+                [160.0, 100.0],
+                10.0,
+                50.0,
+            ),
+            at(
+                PickedObject::Actor(DrawSource::Actor(2)),
+                [160.0, 100.0],
+                10.0,
+                50.0,
+            ),
             at(PickedObject::Placement(7), [160.0, 100.0], 10.0, 50.0),
         ];
         let picked = pick(&candidates, [160.0, 100.0]).expect("inside all");
-        assert_eq!(picked.object, PickedObject::Actor(2));
+        assert_eq!(picked.object, PickedObject::Actor(DrawSource::Actor(2)));
+    }
+
+    #[test]
+    fn a_prop_is_found_again_after_an_earlier_one_drops_out() {
+        let prop = |n| PickedObject::ViewFacing(DrawSource::ViewFacing(n));
+        let before = [
+            at(prop(2), [40.0, 100.0], 10.0, 20.0),
+            at(prop(5), [200.0, 100.0], 10.0, 20.0),
+        ];
+        // Next frame prop 2's gate closes, so prop 5 is listed first.
+        let after = [at(prop(5), [210.0, 100.0], 10.0, 20.0)];
+        let picked = pick(&before, [200.0, 100.0]).expect("prop 5").object;
+        assert_eq!(find(&after, picked).map(|c| c.centre), Some([210.0, 100.0]));
+        assert_eq!(find(&after, prop(2)), None);
     }
 
     #[test]
@@ -183,7 +220,12 @@ mod tests {
 
     #[test]
     fn the_box_round_an_ellipse_maps_back_to_canvas_pixels() {
-        let candidate = at(PickedObject::Actor(0), [160.0, 100.0], 10.0, 1.0);
+        let candidate = at(
+            PickedObject::Actor(DrawSource::Actor(0)),
+            [160.0, 100.0],
+            10.0,
+            1.0,
+        );
         let rect = to_canvas(
             &candidate,
             [480.0, 360.0],

@@ -948,7 +948,7 @@ impl SceneRenderer {
             world_slices = Some((self.prepared.len() - 1, TaggedSlices { base, decals }));
         }
 
-        for (prop_index, prop) in frame.view_facing.iter().enumerate() {
+        for prop in &frame.view_facing {
             let Some(model) = self.shapes.get(&prop.shape_id) else {
                 continue;
             };
@@ -981,7 +981,7 @@ impl SceneRenderer {
                     let matrix = Mat4::from_cols_array(&prop.world_matrix);
                     labels.candidate(
                         shape_id,
-                        PickedObject::ViewFacing(prop_index),
+                        PickedObject::ViewFacing(prop.source),
                         &matrix,
                         eye,
                         &rotation_proj,
@@ -1115,7 +1115,7 @@ impl SceneRenderer {
                     let matrix = Mat4::from_cols_array(&actor.world_matrix);
                     labels.candidate(
                         shape_id,
-                        PickedObject::Actor(slot),
+                        PickedObject::Actor(actor.source),
                         &matrix,
                         eye,
                         &rotation_proj,

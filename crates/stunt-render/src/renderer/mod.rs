@@ -1045,10 +1045,7 @@ impl Renderer {
     #[must_use]
     pub fn pick_rect(&self, object: PickedObject, width: f32, height: f32) -> Option<[f32; 4]> {
         let (surface, frame, grid) = self.view_mapping();
-        self.scene_pass
-            .label_candidates()
-            .iter()
-            .find(|c| c.object == object)
+        pick::find(self.scene_pass.label_candidates(), object)
             .map(|found| pick::to_canvas(found, [width, height], surface, frame, grid))
     }
 

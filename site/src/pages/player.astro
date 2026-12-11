@@ -72,6 +72,8 @@ const kitSha256 = field("sha256");
       #inspector dd { margin: 0; font-family: ui-monospace, monospace; }
       #inspector button { font-size: 12px; }
       #frame.inspecting { cursor: crosshair; }
+      #frame.inspecting.steerable { cursor: grab; }
+      #frame.inspecting.steerable.steering { cursor: grabbing; }
       #stage.dragging { outline: 3px dashed #9cf; outline-offset: -6px; }
       #status { white-space: pre-wrap; margin-top: 6px; color: #bbb; }
       #status.error { color: #ffb0b0; font-weight: 600; }

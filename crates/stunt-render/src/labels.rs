@@ -300,7 +300,7 @@ mod tests {
         Candidate {
             shape,
             object: if actor {
-                PickedObject::Actor(0)
+                PickedObject::Actor(stunt_core::scene::DrawSource::Actor(0))
             } else {
                 PickedObject::Placement(0)
             },
