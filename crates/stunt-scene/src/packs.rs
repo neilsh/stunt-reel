@@ -1,0 +1,287 @@
+//! The ordered shape packs open-model props draw from (ADR 0069): the first pack in a
+//! [`PackOrder`] that covers a prop's id draws it, and a prop no pack covers draws a wireframe of
+//! its box.
+//!
+//! A table pack is `packs/<name>.toml` in the open-model folder, of `[[asset]]` and
+//! `[[composite]]` rows ([`crate::prop_assets`]); the built-in [`GENERATED`] pack covers a prop
+//! whose row has a `generator`, `plane`, `sprite` or `flat`.
+
+use stunt_core::world::PropOpenModel;
+
+use crate::assets::OpenAssets;
+use crate::prop_assets::{AssetRow, PackFile, parse_pack};
+
+/// The built-in pack: a prop's own generator mesh, plane model, sprite or flat quad.
+pub const GENERATED: &str = "generated";
+
+/// The folder of table packs in the open-model folder.
+const PACKS_DIR: &str = "packs/";
+
+/// The order a prop's packs are tried in, first wins.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct PackOrder {
+    names: Vec<String>,
+    /// Whether a name with no table is an error ([`Self::parse`]) or skipped ([`Self::default`]).
+    strict: bool,
+}
+
+impl PackOrder {
+    /// The default order's pack names.
+    pub const DEFAULT: [&str; 3] = ["picks", GENERATED, "kenney"];
+
+    /// An order from comma-separated pack names, such as `picks,generated,kenney`; each name
+    /// must later have a table or be [`GENERATED`].
+    ///
+    /// # Errors
+    /// An empty list or name, a name given twice, or one outside `[a-z0-9_-]`.
+    pub fn parse(text: &str) -> Result<Self, String> {
+        let mut names: Vec<String> = Vec::new();
+        for name in text.split(',').map(str::trim) {
+            if name.is_empty() {
+                return Err(format!("pack order {text:?} has an empty name"));
+            }
+            if !name
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+            {
+                return Err(format!(
+                    "pack name {name:?} is not lower-case letters, digits, - or _"
+                ));
+            }
+            if names.iter().any(|n| n == name) {
+                return Err(format!("pack {name} is named twice"));
+            }
+            names.push(name.to_owned());
+        }
+        Ok(Self {
+            names,
+            strict: true,
+        })
+    }
+
+    /// The pack names, first wins.
+    pub fn names(&self) -> &[String] {
+        &self.names
+    }
+}
+
+impl Default for PackOrder {
+    /// [`Self::DEFAULT`]; a default pack the open-model folder has no table for draws nothing.
+    fn default() -> Self {
+        Self {
+            names: Self::DEFAULT.map(str::to_owned).to_vec(),
+            strict: false,
+        }
+    }
+}
+
+/// The packs the open-model folder `assets` names offers: [`GENERATED`], then each
+/// `packs/<name>.toml` table's name in name order.
+pub fn pack_names(assets: &OpenAssets<'_>) -> Result<Vec<String>, String> {
+    let mut names = vec![GENERATED.to_owned()];
+    for path in assets.list(&assets.open_key(PACKS_DIR))? {
+        let file = path.rsplit('/').next().unwrap_or_default();
+        if let Some(name) = file.strip_suffix(".toml") {
+            if name == GENERATED {
+                return Err(format!("{path}: {GENERATED} is the built-in pack"));
+            }
+            names.push(name.to_owned());
+        }
+    }
+    Ok(names)
+}
+
+/// One place a prop's model can come from, as an order lists it.
+pub(crate) enum Pack {
+    Generated,
+    Table { name: String, file: PackFile },
+}
+
+/// The packs `order` names, each table read and checked from the open-model folder `assets`
+/// names; a strict order's name with no table is an error naming the known packs.
+pub(crate) fn read_packs(assets: &OpenAssets<'_>, order: &PackOrder) -> Result<Vec<Pack>, String> {
+    let mut packs = Vec::new();
+    for name in order.names() {
+        if name == GENERATED {
+            packs.push(Pack::Generated);
+            continue;
+        }
+        let key = assets.open_key(&format!("{PACKS_DIR}{name}.toml"));
+        match assets.text(&key)? {
+            Some(text) => packs.push(Pack::Table {
+                name: name.clone(),
+                file: parse_pack(&text).map_err(|e| format!("{key}: {e}"))?,
+            }),
+            None if order.strict => {
+                return Err(format!(
+                    "no pack named {name}; the packs are {}",
+                    pack_names(assets)?.join(", ")
+                ));
+            }
+            None => {}
+        }
+    }
+    Ok(packs)
+}
+
+/// What draws a prop: the pack that resolves it, or the wireframe floor.
+pub(crate) enum Resolved<'a> {
+    Generated,
+    Table {
+        name: &'a str,
+        file: &'a PackFile,
+        row: &'a AssetRow,
+    },
+    Floor,
+}
+
+/// Whether [`GENERATED`] covers `p`, as [`crate::island_features::load_props`] built it.
+pub(crate) const fn generated_covers(p: &PropOpenModel) -> bool {
+    p.mesh.is_some() || p.plane.is_some() || p.sprite || p.flat
+}
+
+/// The first of `packs` covering `p`, else [`Resolved::Floor`].
+pub(crate) fn resolve<'a>(packs: &'a [Pack], p: &PropOpenModel) -> Resolved<'a> {
+    for pack in packs {
+        match pack {
+            Pack::Generated if generated_covers(p) => return Resolved::Generated,
+            Pack::Generated => {}
+            Pack::Table { name, file } => {
+                if let Some(row) = file.asset.iter().find(|r| r.maps(p.id)) {
+                    return Resolved::Table { name, file, row };
+                }
+            }
+        }
+    }
+    Resolved::Floor
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::MemSource;
+    use stunt_core::world::{OpenModelMesh, PropClass, generator_mesh};
+
+    fn prop(id: u16, generator: bool) -> PropOpenModel {
+        PropOpenModel {
+            id,
+            min: [0.0; 3],
+            max: [1.0; 3],
+            class: PropClass::Other,
+            solid: true,
+            pass_through: false,
+            flat: false,
+            sprite: false,
+            plane: None,
+            mesh: generator.then(OpenModelMesh::default),
+            colour: None,
+            dressing: None,
+            scatter: None,
+        }
+    }
+
+    fn table(name: &str, ids: &[u16]) -> Pack {
+        let rows = ids.iter().fold(String::new(), |rows, id| {
+            rows + &format!("[[asset]]\nid = {id}\nmodels = [\"{name}.glb\"]\n")
+        });
+        Pack::Table {
+            name: name.to_owned(),
+            file: parse_pack(&rows).expect("table parses"),
+        }
+    }
+
+    fn winner(packs: &[Pack], p: &PropOpenModel) -> String {
+        match resolve(packs, p) {
+            Resolved::Generated => GENERATED.to_owned(),
+            Resolved::Table { name, .. } => name.to_owned(),
+            Resolved::Floor => "floor".to_owned(),
+        }
+    }
+
+    /// Every order of `a` (covering 1 and 2), `generated` (covering 1 and 3) and `b` (covering
+    /// 1, 2 and 4): each prop draws from the first of them covering it, 5 from none.
+    #[test]
+    fn the_first_pack_covering_an_id_draws_it() {
+        let covers = |name: &str, id: u16| match name {
+            "a" => [1, 2].contains(&id),
+            GENERATED => [1, 3].contains(&id),
+            _ => [1, 2, 4].contains(&id),
+        };
+        let orders = [
+            ["a", GENERATED, "b"],
+            ["a", "b", GENERATED],
+            [GENERATED, "a", "b"],
+            [GENERATED, "b", "a"],
+            ["b", "a", GENERATED],
+            ["b", GENERATED, "a"],
+        ];
+        for order in orders {
+            let packs: Vec<Pack> = order
+                .iter()
+                .map(|&name| match name {
+                    "a" => table("a", &[1, 2]),
+                    "b" => table("b", &[1, 2, 4]),
+                    _ => Pack::Generated,
+                })
+                .collect();
+            for id in 1..=5 {
+                let want = order
+                    .iter()
+                    .find(|&&name| covers(name, id))
+                    .map_or("floor", |name| name);
+                let got = winner(&packs, &prop(id, [1, 3].contains(&id)));
+                assert_eq!(got, want, "{order:?} id {id}");
+            }
+        }
+    }
+
+    #[test]
+    fn generated_covers_a_generator_plane_sprite_or_flat_row() {
+        let packs = [Pack::Generated];
+        let mut p = prop(1, false);
+        assert_eq!(winner(&packs, &p), "floor");
+        p.sprite = true;
+        assert_eq!(winner(&packs, &p), GENERATED);
+        p.sprite = false;
+        p.flat = true;
+        assert_eq!(winner(&packs, &p), GENERATED);
+        p.flat = false;
+        p.plane = Some(stunt_core::world::PlaneKind::Jet.spec());
+        assert_eq!(winner(&packs, &p), GENERATED);
+        assert!(generator_mesh("wireframe").is_some());
+    }
+
+    #[test]
+    fn an_order_parses_and_rejects_empty_repeated_and_odd_names() {
+        let order = PackOrder::parse("picks, generated,kenney").expect("parses");
+        assert_eq!(order.names(), ["picks", GENERATED, "kenney"]);
+        for bad in ["", "a,,b", "a,a", "A", "a b", "a/b"] {
+            assert!(PackOrder::parse(bad).is_err(), "{bad:?}");
+        }
+        assert_eq!(PackOrder::default().names(), PackOrder::DEFAULT);
+    }
+
+    #[test]
+    fn an_unknown_pack_is_an_error_naming_the_known_packs() {
+        let source: MemSource = [(
+            "o/packs/picks.toml".to_owned(),
+            b"[[asset]]\nid = 1\nmodels = [\"a.glb\"]\n".to_vec(),
+        )]
+        .into_iter()
+        .collect();
+        let assets = OpenAssets {
+            source: &source,
+            open: "o/".to_owned(),
+            packs: "p/".to_owned(),
+        };
+        let order = PackOrder::parse("picks,sand3d").expect("parses");
+        let Err(error) = read_packs(&assets, &order) else {
+            panic!("sand3d has no table");
+        };
+        assert!(error.contains("sand3d"), "{error}");
+        assert!(error.contains("generated, picks"), "{error}");
+        let lenient = read_packs(&assets, &PackOrder::default()).expect("the default skips kenney");
+        assert_eq!(lenient.len(), 2, "picks and generated");
+        assert_eq!(pack_names(&assets).expect("lists"), ["generated", "picks"]);
+    }
+}

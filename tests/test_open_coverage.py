@@ -40,6 +40,14 @@ def test_skip_overrides_and_absent_ids_stay_out() -> None:
     assert open_coverage.coverage_from([_prop(7)], [], [7, 8]) == {7: "skip", 8: "skip"}
 
 
+def test_a_dress_row_does_not_map_its_id() -> None:
+    assets: list[dict[str, Any]] = [
+        {"id": 1, "dress": True, "models": ["a.glb"]},
+        {"id": 2, "class": "rock", "dress": True, "models": ["b.glb"]},
+    ]
+    assert open_coverage.coverage_from([_prop(1), _prop(2)], assets, []) == {1: "box", 2: "box"}
+
+
 def test_real_open_data_matches_prop_sheet() -> None:
     spec = importlib.util.spec_from_file_location(
         "prop_sheet", REPO / "python/scripts/prop_sheet.py"
@@ -49,7 +57,8 @@ def test_real_open_data_matches_prop_sheet() -> None:
     prop_sheet = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(prop_sheet)
     cells = prop_sheet.mapped_cells(
-        prop_sheet.read_assets(OPEN / "prop_assets.toml"), prop_sheet.read_props(OPEN)
+        prop_sheet.read_packs(OPEN / "packs", prop_sheet.DEFAULT_PACKS),
+        prop_sheet.read_props(OPEN),
     )
     expected = {c.prop_id: ("box" if c.source == "box" else "model") for c in cells}
     status = open_coverage.read_coverage(OPEN)

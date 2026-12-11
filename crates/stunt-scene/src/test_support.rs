@@ -106,11 +106,14 @@ fn dir_assets(dir: &Path) -> (DirSource, String) {
 /// [`load_open_models`] of the open-model folder `dir`.
 pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
     let (source, open) = dir_assets(dir);
-    load_open_models(&OpenAssets {
-        source: &source,
-        open,
-        packs: "assets/packs/".to_owned(),
-    })
+    load_open_models(
+        &OpenAssets {
+            source: &source,
+            open,
+            packs: "assets/packs/".to_owned(),
+        },
+        &crate::PackOrder::default(),
+    )
 }
 
 /// [`load_props`] of the open-model folder `dir`.

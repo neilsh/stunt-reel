@@ -71,6 +71,16 @@ def test_counts_from_prefers_group_files_and_drops_skipped_ids() -> None:
     assert (point.model, point.box, point.none) == (1, 0, 1)
 
 
+def test_counts_from_reads_pack_tables() -> None:
+    files = {
+        "data/open/shapes.csv": SHAPES,
+        "data/open/props.toml": BOX,
+        "data/open/packs/kenney.toml": '[[asset]]\nid = 0x0101\nmodels = ["a.glb"]\n',
+    }
+    point = counts_from(files)
+    assert (point.model, point.box, point.none) == (1, 0, 2)
+
+
 def test_coverage_history_keeps_each_dates_last_commit(tmp_path: Path) -> None:
     root = _repo(tmp_path)
     _commit(root, {"data/open/shapes.csv": SHAPES}, "2026-01-01T01:00:00Z")

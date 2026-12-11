@@ -1,10 +1,12 @@
 """Which stock shape ids the open-model data draws as a model, as a box, or not at all.
 
 Mirrors ``prop_sheet.mapped_cells`` without its PIL dependency, so the gap ranking (#2252) and
-any stdlib caller can use it. A prop id maps to ``model`` when its row draws a ``generator``, a
-``plane``, an id row of ``prop_assets.toml``, or a class row for its class (a generator row
-keeps its generator). Any other prop row draws ``box``. Ids listed in ``skip.toml`` map to
-``skip``; an id absent from the map draws nothing from the open data (a wireframe in the game).
+any stdlib caller can use it. A prop id maps to ``model`` when its row draws a ``generator`` or
+a ``plane``, or an id row of a pack table under ``packs/`` (or of ``prop_assets.toml`` in older
+layouts) or a class row for its class names it (a generator row keeps its generator, and a
+``dress`` row is not a mapping). Any other prop row draws ``box``. Ids listed in ``skip.toml``
+map to ``skip``; an id absent from the map draws nothing from the open data (a wireframe in the
+game).
 """
 
 from __future__ import annotations
@@ -38,11 +40,14 @@ def coverage_from(
     """The status of every prop id in ``prop_rows``, plus each ``skip_ids`` id.
 
     ``prop_rows`` are ``[[prop]]`` tables, ``asset_rows`` ``[[asset]]`` tables (an ``id``, an
-    ``ids`` list or a ``class``), as the open-model files hold them.
+    ``ids`` list or a ``class``), as the open-model files hold them; a ``dress`` row maps
+    nothing.
     """
     id_mapped: set[int] = set()
     class_mapped: set[str] = set()
     for row in asset_rows:
+        if row.get("dress") is True:
+            continue
         if "id" in row:
             id_mapped.add(int(row["id"]))
         id_mapped.update(int(value) for value in row.get("ids", []))
@@ -64,9 +69,16 @@ def coverage_from(
 def read_coverage(open_dir: Path) -> dict[int, str]:
     """The coverage of the open-model data under ``open_dir``.
 
-    Reads its ``props/`` rows, ``prop_assets.toml`` and ``skip.toml``.
+    Reads its ``props/`` rows, ``prop_assets.toml``, the ``packs/`` tables and ``skip.toml``.
     """
     props = [row for _, row in open_props.read_rows(open_dir)]
-    assets = _table(open_dir / "prop_assets.toml", "asset")
+    assets = [
+        *_table(open_dir / "prop_assets.toml", "asset"),
+        *(
+            row
+            for path in sorted((open_dir / "packs").glob("*.toml"))
+            for row in _table(path, "asset")
+        ),
+    ]
     skip = _table(open_dir / "skip.toml", "ids")
     return coverage_from(props, assets, [int(value) for value in skip])

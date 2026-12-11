@@ -31,6 +31,7 @@ pub mod handoff;
 pub mod island_features;
 mod mem;
 pub mod open_model_cels;
+pub mod packs;
 pub mod prop_assets;
 mod source;
 #[cfg(test)]
@@ -39,4 +40,5 @@ mod zip_source;
 
 pub use assets::OpenAssets;
 pub use mem::MemSource;
+pub use packs::PackOrder;
 pub use source::{AssetError, AssetSource};
