@@ -337,6 +337,12 @@ description = "[parity] Parity baseline: render every reference film with the cu
 run = "uv run python python/scripts/parity_run.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.status-stills]
+depends = ["ensure"]
+description = "[parity] Redraw the site status page's parity stills, research/parity/status/<film>.png (capture beside our lavapipe render), and their dates in stills.toml; needs a data root and a clean crates/, so never CI (mise run status-stills -- [--films ctry,intro])"
+run = "uv run python python/scripts/status_stills.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.parity-repin]
 description = "[parity] Regenerate research/parity/expected/<class>.toml from every reference film's current parity report, measured on this clean crates/ tree; the class defaults to the reports' adapter class; writes nothing and says why otherwise (mise run parity-repin -- [--class gpu|lavapipe])"
 run = "uv run python python/scripts/parity_repin.py"

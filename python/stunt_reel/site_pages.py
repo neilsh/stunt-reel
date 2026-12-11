@@ -502,6 +502,8 @@ def prepare(root: Path, site_dir: Path, pace: list[str] | None = None) -> tuple[
         raise ValueError(f"{written[site_status.PAGE]} and the status page both write status.md")
     examples, sheets = site_status.known_differences(root, f"{BASE}/media/")
     images |= sheets
+    stills, still_sheets = site_status.read_stills(root, f"{BASE}/media/")
+    images |= still_sheets
     open_dir = root / "data/open"
     status = site_status.status_page(
         site_status.coverage_history(root),
@@ -509,6 +511,7 @@ def prepare(root: Path, site_dir: Path, pace: list[str] | None = None) -> tuple[
         site_status.read_parity(root, EXPECTED),
         examples,
         shallow=is_shallow(root),
+        stills=stills,
         history_url=page_url(PAGE) if parity_page is not None else None,
         pace=pace,
     )

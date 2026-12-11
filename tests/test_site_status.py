@@ -7,13 +7,18 @@ import subprocess
 lazy from pathlib import Path
 
 from stunt_reel.site_status import (
+    STILLS,
+    STILLS_RECORD,
     CoveragePoint,
     Example,
+    Still,
     counts_from,
     coverage_history,
     coverage_svg,
     group_counts,
+    read_stills,
     status_page,
+    stills_toml,
 )
 
 SHAPES = "id,res,category\n0x0101,GAME,\n0x0102,GAME,\n0x0103,GAME,\n"
@@ -171,3 +176,38 @@ def test_status_page_puts_pace_after_parity() -> None:
     assert page.index("No expected parity scores") < page.index("## Pace")
     assert page.index("pace here") < page.index("No example sheets")
     assert "## Pace" not in status_page([], {}, {}, [], shallow=False, history_url=None)
+
+
+def test_stills_record_round_trips_and_skips_missing_sheets(tmp_path: Path) -> None:
+    rows = {
+        "ctry": {"tick": 700, "date": "2026-12-11", "commit": "c" * 40, "adapter": "llvmpipe"},
+        "gone": {"tick": 1, "date": "2026-12-11", "commit": "c" * 40, "adapter": "llvmpipe"},
+    }
+    record = tmp_path / STILLS_RECORD
+    record.parent.mkdir(parents=True)
+    record.write_text(stills_toml(rows), encoding="utf-8")
+    (tmp_path / STILLS / "ctry.png").write_bytes(b"\x89PNG")
+    stills, images = read_stills(tmp_path, "/m/")
+    url = f"/m/{STILLS}/ctry.png"
+    assert stills == [Still("ctry", 700, "2026-12-11", "c" * 40, "llvmpipe", url)]
+    assert images == {f"{STILLS}/ctry.png"}
+
+
+def test_stills_unreadable_record_reads_as_none(tmp_path: Path) -> None:
+    assert read_stills(tmp_path, "/m/") == ([], set())
+    record = tmp_path / STILLS_RECORD
+    record.parent.mkdir(parents=True)
+    record.write_text("[ctry\n", encoding="utf-8")
+    assert read_stills(tmp_path, "/m/") == ([], set())
+
+
+def test_status_page_shows_stills_after_parity_with_their_dates() -> None:
+    still = Still("ctry", 700, "2026-12-11", "abcdef0123" + "0" * 30, "llvmpipe", "/m/ctry.png")
+    page = status_page(
+        [], {}, {"ctry": (0.95, 0.9)}, [], shallow=False, history_url=None, stills=[still]
+    )
+    assert "Tick 700, drawn 2026-12-11 from commit `abcdef01` on llvmpipe." in page
+    assert "![ctry tick 700: capture beside our render](/m/ctry.png)" in page
+    assert page.index("| ctry | 0.9500") < page.index("## Parity stills")
+    assert page.index("## Parity stills") < page.index("## Known differences")
+    assert "No parity stills" in status_page([], {}, {}, [], shallow=False, history_url=None)

@@ -38,6 +38,7 @@ For setup and project layout see the [development guide](development.md).
 | `test-corpus` | the Rust tests that read the game files, which `test-rust` skips |
 | `play` | play a film in `PLAYONE.EXE` on dosbox-automation |
 | `frame` | render a list of film ticks in one process and write each beside its reference capture frame ([Render a film](howto/render-a-film.md#render-chosen-ticks-beside-their-capture)) |
+| `status-stills` | redraw the site status page's parity stills, one sheet per reference film at `research/parity/status/<film>.png` (capture beside our lavapipe render) with its tick, date and commit in `stills.toml`; needs a data root and a clean `crates/`, so it runs locally or in a cloud session, never in CI (`mise run status-stills -- [--films ctry,intro]`) |
 | `shape-diff` | list the shapes whose geometry hash or decode failure changes with a `DBG_*` switch, and draw only those ([Inspect a shape](howto/inspect-a-shape.md#find-the-shapes-a-switch-changes)) |
 | `scene-compare` | render one film tick once per named variant and the game frame, and draw the labelled panels side by side (`mise run scene-compare -- <FILM.FLM> <TICK> --variant NAME[:ENV=VAL[,ENV=VAL...]] [--variant ...] [--no-game] [--no-build] [--out PNG] [-- <extra stuntreel args>]`) |
 | `shape-catalog` | every stock shape's name, polygon kinds, colour families and screen coverage in the ten vault films, written to `<data root>/catalog/shapes/` ([Catalog the stock shapes](howto/catalog-the-stock-shapes.md)) |

@@ -78,6 +78,10 @@ Every such image:
 - lives under `research/` or `work/` and is cited by a note or index, so each one has a stated purpose.
   New images go in `work/<YYYY-MM>/<folder>/images/`, where `<folder>` is the work folder of the investigation that produced them ([`work/README.md`](work/README.md#images)).
 
+One exception to that folder rule: the parity stills, at most one comparison sheet per reference film in `research/parity/references.toml`, at `research/parity/status/<film>.png`.
+Each is a sheet of the kind above, the capture at one tick beside our render of the same moment, and is redrawn in place by `mise run status-stills`, so it shows the render as of its last redraw rather than freezing with a work folder.
+`research/parity/status/stills.toml` is their index: it records each one's tick, the date it was drawn and the commit it was drawn from, and the site's status page shows each still with that date.
+
 A composite video with a capture panel holds at most 10 s of captured footage per clip.
 Its capture shows only inside a comparison, beside this project's render of the same moments.
 It holds nothing extracted from game files, only what the screen showed.

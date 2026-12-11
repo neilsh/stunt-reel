@@ -1,5 +1,8 @@
 """The site's project-status page: open-model coverage over time, per group, and latest parity.
 
+The parity stills, one comparison sheet per reference film that ``mise run status-stills``
+redraws in place, are read here and recorded by `stills_toml`.
+
 Coverage history is re-derived from git at build time: each UTC date's last first-parent commit
 that touched the open-model inputs is counted as `open_coverage` counts the working tree.
 The page shows group names, counts and scores only, never a game shape name.
@@ -26,15 +29,20 @@ __all__ = [
     "CATEGORIES",
     "INPUTS",
     "PAGE",
+    "STILLS",
+    "STILLS_RECORD",
     "CoveragePoint",
     "Example",
+    "Still",
     "counts_from",
     "coverage_history",
     "coverage_svg",
     "group_counts",
     "known_differences",
     "read_parity",
+    "read_stills",
     "status_page",
+    "stills_toml",
 ]
 
 #: The page, under the site's content root, that `status_page` writes.
@@ -51,6 +59,20 @@ INPUTS = (
 CATEGORIES = "research/parity/error-categories.toml"
 #: The folder holding the sheets ``CATEGORIES`` names, as ``<name>.png``.
 EXAMPLES = "research/parity/error-examples"
+
+#: The folder of the parity stills, one ``<film>.png`` per reference film.
+STILLS = "research/parity/status"
+#: The record of each still's tick and when and how it was drawn, one table per film.
+STILLS_RECORD = f"{STILLS}/stills.toml"
+#: The keys of one `STILLS_RECORD` table, in the order `stills_toml` writes them.
+STILL_KEYS = ("tick", "date", "commit", "adapter")
+_STILLS_HEADER = """\
+# The parity stills the site's status page shows (NOTICE.md): one comparison sheet per reference
+# film, research/parity/status/<film>.png, the captured frame at `tick` beside our lavapipe render
+# of the same moment. `mise run status-stills` redraws them in place and rewrites this file: `date`
+# (UTC) and `commit` say when and from which tree each was drawn, `adapter` on what. Edit a
+# film's `tick` to show another moment, then rerun the task.
+"""
 
 #: Each status's line color in the coverage chart.
 COLORS = {"model": "#2a9d4b", "box": "#d9822b", "none": "#888888"}
@@ -74,6 +96,18 @@ class Example:
     category: str
     definition: str
     sheets: tuple[tuple[str, str], ...]
+
+
+@dataclass(frozen=True)
+class Still:
+    """One reference film's parity still: the sheet's site URL and its `STILLS_RECORD` row."""
+
+    film: str
+    tick: int
+    date: str
+    commit: str
+    adapter: str
+    url: str
 
 
 def _git_bytes(root: Path, *args: str, stdin: bytes | None = None) -> bytes | None:
@@ -246,6 +280,50 @@ def known_differences(root: Path, media_url: str) -> tuple[list[Example], set[st
     return examples, images
 
 
+def read_stills(root: Path, media_url: str) -> tuple[list[Still], set[str]]:
+    """Each film's still in `STILLS_RECORD` order, and the repo paths of their sheets.
+
+    A sheet's URL is ``media_url`` plus its repo path. A missing or unparsable record, a row
+    lacking a key, or a row whose sheet has no file contributes nothing.
+    """
+    try:
+        record = tomllib.loads((root / STILLS_RECORD).read_text(encoding="utf-8"))
+    except OSError, UnicodeDecodeError, tomllib.TOMLDecodeError:
+        return [], set()
+    stills: list[Still] = []
+    images: set[str] = set()
+    for film, row in record.items():
+        rel = f"{STILLS}/{film}.png"
+        if not isinstance(row, dict) or not all(key in row for key in STILL_KEYS):
+            continue
+        if not (root / rel).is_file():
+            continue
+        images.add(rel)
+        stills.append(
+            Still(
+                film,
+                int(row["tick"]),
+                str(row["date"]),
+                str(row["commit"]),
+                str(row["adapter"]),
+                f"{media_url}{rel}",
+            )
+        )
+    return stills, images
+
+
+def stills_toml(rows: dict[str, dict[str, Any]]) -> str:
+    """The text of `STILLS_RECORD` holding ``rows`` (film to its `STILL_KEYS` values), in order."""
+    parts = [_STILLS_HEADER]
+    for film, row in rows.items():
+        lines = [f"[{film}]"]
+        for key in STILL_KEYS:
+            value = row[key]
+            lines.append(f"{key} = {value}" if isinstance(value, int) else f'{key} = "{value}"')
+        parts.append("\n".join(lines) + "\n")
+    return "\n".join(parts)
+
+
 def coverage_svg(points: list[CoveragePoint]) -> str:
     """The one-line SVG chart of ``points``: one line per status, 0 at the bottom."""
     count = len(points)
@@ -359,6 +437,38 @@ def _parity_section(parity: dict[str, tuple[float, float]], history_url: str | N
     return lines
 
 
+def _stills_section(stills: list[Still]) -> list[str]:
+    lines = ["## Parity stills", ""]
+    if not stills:
+        return [*lines, "No parity stills in this build."]
+    lines.extend(
+        [
+            (
+                "One moment of each reference film: the game's captured frame (left) beside our "
+                "lavapipe render of it, with their composite and index map beneath. "
+                "`mise run status-stills` redraws them from a data root, so each says when it "
+                "was drawn; the scores above may be newer."
+            ),
+            "",
+        ]
+    )
+    for still in stills:
+        lines.extend(
+            [
+                f"### {still.film}",
+                "",
+                (
+                    f"Tick {still.tick}, drawn {still.date} from commit `{still.commit[:8]}` "
+                    f"on {still.adapter}."
+                ),
+                "",
+                f"![{still.film} tick {still.tick}: capture beside our render]({still.url})",
+                "",
+            ]
+        )
+    return lines[:-1]
+
+
 def _examples_section(examples: list[Example]) -> list[str]:
     lines = ["## Known differences", ""]
     if not examples:
@@ -382,15 +492,17 @@ def status_page(
     examples: list[Example],
     *,
     shallow: bool,
+    stills: list[Still] | None = None,
     history_url: str | None,
     pace: list[str] | None = None,
 ) -> str:
     """The Markdown of the status page; each section says so when its data is missing.
-    *pace*, a section's lines, goes after the parity table."""
+    *stills* follow the parity table, and *pace*, a section's lines, follows them."""
     sections = [
         _coverage_section(points, shallow),
         _group_section(groups),
         _parity_section(parity, history_url),
+        _stills_section(stills or []),
         *([pace] if pace is not None else []),
         _examples_section(examples),
     ]
