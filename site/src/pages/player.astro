@@ -1,6 +1,6 @@
 ---
-// The Stunt Reel film player (#2136): the kit films, or a dropped .FLM and .ALL, drawn in the
-// browser by the renderer compiled to WebAssembly (crates/stunt-player-wasm) with WebGPU.
+// The Stunt Reel film player (#2136): the kit films, or the visitor's own films and game folder
+// (#2416), drawn in the browser by the renderer compiled to WebAssembly (crates/stunt-player-wasm) with WebGPU.
 // The kit zip is the one manifests/public-assets.toml pins; the Pages deploy stages it under
 // kit/ (ADR 0067), so a local preview has no kit unless it is copied into site/public/kit/.
 import { readFileSync } from "node:fs";
@@ -125,12 +125,16 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       <h1>Stunt Reel film player</h1>
       <div id="controls">
         <button id="films" type="button" hidden>Films…</button>
+        <button id="own" type="button" disabled title="Open a folder holding the game, or films with their .ALLs; they stay in your browser">Your files…</button>
+        <input id="own-folder" type="file" webkitdirectory multiple hidden />
         <label>Film <select id="film" disabled>
           <option value="kit:CTRY">CTRY (demo)</option>
           <option value="kit:INTRO">INTRO (demo)</option>
+          <optgroup id="own-films" label="Your files" hidden></optgroup>
         </select></label>
-        <label title="A film with its own .ALL draws its own shapes or our open stand-in models; a film without one draws the open models">Shapes <select id="shapes" disabled>
+        <label title="A film with its own .ALL draws its own shapes; with your game folder open, any film can draw the game's shapes; the open models are stand-ins">Shapes <select id="shapes" disabled>
           <option value="own">Its own (.ALL)</option>
+          <option value="game" hidden>Your game's</option>
           <option value="open">Open models</option>
         </select></label>
         <label>Look <select id="look" disabled>
@@ -215,9 +219,12 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       <p>The marks above the seek bar show the film's camera cuts, explosions (a crash shows as one) and titles; hover for the time, click to jump there.
         The keys <kbd>←</kbd> and <kbd>→</kbd> pause and step one tick (a fiftieth of a second); <kbd>,</kbd> and <kbd>.</kbd> jump to the previous and next camera cut.</p>
       <p>Add <code>?debug</code> to the address to inspect: click an object to box it and see its shape id, archive item, role and how many times the island places it; the box is its bounding sphere's, so a pick is coarse where objects overlap.</p>
-      <p>Press <kbd>f</kbd> or use the Fullscreen button to fill the screen. Drop a film's <code>.FLM</code>, with its <code>.ALL</code> if it has one, on the picture to play your own; it stays in your browser.
-        A film without its <code>.ALL</code> plays on our open models: stand-ins built from free model packs (<a href={`${base}player/credits/`}>credits and licences</a>), not the original shapes, so some will look wrong.
-        Shapes switches the demo films, or a dropped film with its <code>.ALL</code>, between their own shapes and the open models.
+      <p>Press <kbd>f</kbd> or use the Fullscreen button to fill the screen.</p>
+      <p>Your own files: drop a film's <code>.FLM</code>, with its <code>.ALL</code> if it has one, on the picture, or use Your files to open a folder holding your copy of the game, or films with their <code>.ALL</code>s; they stay in your browser and nothing is uploaded.
+        The films join the Film menu under Your files, and Disney's own films, which this site never hosts, join the film library once your files hold them.
+        A film draws its own <code>.ALL</code> when it has one; with your game folder open, any film can draw the game's shapes from its <code>RES</code> files instead; otherwise it plays on our open models: stand-ins built from free model packs (<a href={`${base}player/credits/`}>credits and licences</a>), not the original shapes, so some will look wrong.
+        A film's own custom shape with no <code>.ALL</code> to draw it from shows as a plain box.
+        Shapes switches between whichever of these a film can take.
         The island comes from the free <em>Stunt Island</em> demo's <code>PLAYONE.EXE</code>, which the page downloads.</p>
       <p>Sound: press Sound to hear a film's own sound effects, from its <code>.ALL</code> archive, at the film's cue times; pitch follows the playback speed, where the original plays sound only at normal speed.
         The demo's CTRY and INTRO films play silent, since their archives keep no digital samples; drop a film built with digital sound to hear one.
