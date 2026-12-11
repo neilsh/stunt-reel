@@ -34,6 +34,7 @@ use crate::stream_buffers::StreamBytes;
 
 mod adapter;
 mod credits;
+mod credits_overlay;
 mod labels;
 mod lamps;
 mod letterbox;
@@ -921,8 +922,7 @@ impl Renderer {
             scene_pass,
             clear_palette_index: options.clear_palette_index,
             destination: Destination::Surface(Box::new(surface_target)),
-            // Credits are drawn on offscreen pages only; the window shows the scene alone.
-            font: None,
+            font: scene.font().cloned(),
             labels,
             shadow_mask: None,
             sun_depth,
@@ -1150,7 +1150,7 @@ impl Renderer {
             scene_pass,
             clear_palette_index,
             destination,
-            font: _,
+            font,
             labels,
             shadow_mask,
             sun_depth,
@@ -1164,6 +1164,14 @@ impl Renderer {
         // frame.
         let scene_frame = target.frame();
         let widen = target.widening();
+        let credits_rect = credits_rect(scene_frame, widen);
+        let credits = font.as_ref().zip(frame.credits.as_ref());
+        let show_credits = credits.is_some();
+        if let Some((font, lines)) = credits {
+            target
+                .credits
+                .update(queue, font, lines, &palette_lut.palette());
+        }
         if let Some(labels) = labels.as_mut() {
             labels.set_columns(device, view_columns(widen));
             scene_pass.set_label_columns(labels.columns);
@@ -1303,6 +1311,11 @@ impl Renderer {
 
         if let Some((chain, targets)) = chain {
             chain.encode(&mut encoder, targets, &view, frame, wgpu::Color::BLACK);
+        }
+        if show_credits {
+            target
+                .credits
+                .encode(queue, &mut encoder, &view, credits_rect);
         }
 
         queue.submit(Some(encoder.finish()));

@@ -1293,6 +1293,58 @@ pub(crate) fn post_pipeline(
     })
 }
 
+/// The window's credits overlay (`shaders/credits.wgsl`): a full-screen triangle that copies the
+/// 320x200 credits texture's ink onto `color_format`, with its bind group layout.
+pub(crate) fn credits_overlay_pipeline(
+    device: &wgpu::Device,
+    color_format: wgpu::TextureFormat,
+) -> (wgpu::RenderPipeline, wgpu::BindGroupLayout) {
+    let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("stunt_credits_overlay_layout"),
+        entries: &[
+            wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            },
+            wgpu::BindGroupLayoutEntry {
+                binding: 1,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Buffer {
+                    ty: wgpu::BufferBindingType::Uniform,
+                    has_dynamic_offset: false,
+                    min_binding_size: None,
+                },
+                count: None,
+            },
+        ],
+    });
+    let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("stunt_credits_overlay_pipeline_layout"),
+        bind_group_layouts: &[Some(&layout)],
+        immediate_size: 0,
+    });
+    let shader = device.create_shader_module(wgpu::include_wgsl!("shaders/credits.wgsl"));
+    let targets = color_targets(color_format, None);
+    let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("stunt_credits_overlay_pipeline"),
+        layout: Some(&pipeline_layout),
+        vertex: vertex_state(&shader, "vs_main", &[]),
+        fragment: Some(fragment_state(&shader, "fs_main", &targets)),
+        primitive: primitive_state(wgpu::PrimitiveTopology::TriangleList),
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    });
+    (pipeline, layout)
+}
+
 /// The modern look's bloom pipelines from `shader` ([`post_shader`]), each a full-screen triangle into a
 /// bloom level: the bright-pass downsample from the scene texture, the downsample from the level
 /// before, and the upsample from the level after, added onto the level it writes.
