@@ -41,7 +41,7 @@ _Source: [Phase 1: what a bake of the fitted models costs (#2369)](../../work/20
 ## 5. In a browser
 
 In headless Chromium 158 the worker fits the models in about 1.1 s and the page decodes them in about 0.17 s, so the page's thread never pays the fit; the zip it fits from is 6.6 MB, over the plan's 3 MB, mostly the posed people GLBs.
-A film's own load on open models is another matter: the static world it builds grows with the film, from 350 props for CTRY to about 120,000 for the longest community films, which take 12 to 16 s and 1.1 to 1.6 GiB of wasm heap.
+A film's own load on open models is another matter: the static world it builds grows with the film, from 350 props for CTRY to about 120,000 for the two long community films measured (`ACCIDENT`, `BACKSTAB`), which took 12 to 16 s and 1.1 to 1.5 GiB of wasm heap.
 _Source: [Film picker step 2: open models in Chrome (#2136)](../../work/2026-12/2129_web-player/journal.md#film-picker-step-2-open-models-in-chrome-2136)._
 
 ## Ruled out

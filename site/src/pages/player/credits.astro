@@ -39,7 +39,7 @@ const repo = "https://github.com/neilsh/stunt-reel/blob/main";
     <p>A film without its own <code>.ALL</code> archive plays on open models: stand-ins for the game's shapes, fitted in your browser from the tables in
       <a href={`${repo}/data/open/`}><code>data/open/</code></a> (the project's own work, MIT OR Apache-2.0) and model files from the free packs below.
       {manifest && <>The page downloads them as one zip, <code>{manifest.name}</code> ({(manifest.bytes / 1e6).toFixed(1)} MB, {manifest.files} files), which also holds each pack's <code>PACK.toml</code>, its licence files and a <code>CREDITS.md</code>.</>}
-      Every bundled pack file is checked at build against the hash its pack pins and the licence it records.</p>
+      Every bundled pack file is checked at build against the hash its pack pins, and its pack must record a licence.</p>
     {manifest === null && <p>This build of the site has no open-model assets.</p>}
     {manifest?.credits.map((c) => (
       <section>
