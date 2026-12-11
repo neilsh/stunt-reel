@@ -314,9 +314,9 @@ Checked in headless Firefox 162 with WebGPU on lavapipe (the adapter offers the 
 
 ## The open models' 3.3 s wait traced (#2445)
 
-The player now marks each load stage in `window.playerStats` as `<stage>At`, in ms since the page's navigation started, and as a performance mark of the same name: the page's `main`, `compiled`, `instantiated`, `playerOpen` and `filmLoaded`, the worker's spawn (`fitSpawn`), the worker's own stages (`workerWorkerOrigin`, then `workerScript` to `workerEncoded`, sent with its reply on the epoch clock), and the reply's arrival (`openReply`) and decode (`openOnPage`); `openEncodeMs` splits the encode from the fit, which `fit_open_models` now returns unencoded.
+The player now marks each load stage in `window.playerStats` as `<stage>At`, in ms since the page's navigation started, and as a performance mark of the same name: the page's `main`, `compiled`, `instantiated`, `playerOpen` and `filmLoaded`, the worker's spawn (`fitSpawn`), the worker's own stages (`workerOrigin`, then `workerScript` to `workerEncoded`, sent with its reply on the epoch clock), and the reply's arrival (`openReply`) and decode (`openOnPage`); `openEncodeMs` splits the encode from the fit, which `fit_open_models` now returns unencoded.
 Measured on `e0c7794` plus this change, in headless Chromium 158 with WebGPU on lavapipe, in a 4-core cloud container, from the built site served by `astro preview`, with [`browser-bench/load-stages.cjs`](browser-bench/load-stages.cjs): three fresh contexts, each a cold load then a warm reload.
-Raw results are in `images/2445-load-stages/result.json`; an earlier set of three on the same build, without the timer, is in `result-first.json`.
+Raw results are in `images/2445-load-stages/result.json` (taken before `workerOriginAt` was renamed from `workerWorkerOriginAt`); an earlier set of three on the same build, without the timer, is in `result-first.json`.
 
 | Stage, ms | Cold (3) | Warm (3) |
 | --- | --- | --- |

@@ -18,7 +18,7 @@ export interface FitRequest {
 /** The worker's stages, each in ms since the Unix epoch (#2445). */
 export interface FitMarks {
   /** The worker's own time origin: the browser starts it here. */
-  workerOrigin: number;
+  origin: number;
   /** Its script, the wasm glue included, has loaded and starts to run. */
   script: number;
   /** The page's request, with the module, arrives. */
@@ -57,8 +57,12 @@ self.onmessage = async (event: MessageEvent<FitRequest>) => {
     const checked = now();
     const fitted = fit_open_models(new Uint8Array(zip));
     const fittedAt = now();
-    const models = fitted.encode();
-    fitted.free();
+    let models: Uint8Array;
+    try {
+      models = fitted.encode();
+    } finally {
+      fitted.free();
+    }
     const encoded = now();
     const reply: FitReply = {
       ok: true,
@@ -68,7 +72,7 @@ self.onmessage = async (event: MessageEvent<FitRequest>) => {
       fitMs: fittedAt - checked,
       encodeMs: encoded - fittedAt,
       heapBytes: wasm.memory.buffer.byteLength,
-      marks: { workerOrigin: performance.timeOrigin, script: scriptAt, request, instantiated, fetched, checked, fitted: fittedAt, encoded },
+      marks: { origin: performance.timeOrigin, script: scriptAt, request, instantiated, fetched, checked, fitted: fittedAt, encoded },
     };
     (self as unknown as Worker).postMessage(reply, [models.buffer]);
   } catch (error) {
