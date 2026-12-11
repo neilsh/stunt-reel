@@ -275,3 +275,41 @@ def test_rule_d_rejects_a_round_verb_referenced_outside_a_facets_with(tmp_path: 
     """Holding a round verb in a name counts as using it."""
     messages = _bad(tmp_path, "import sand3d as s3d\ndef f():\n    c = s3d.cone\n    return c()\n")
     assert any("cone outside a with s3d.facets(n): block" in m for m in messages)
+
+
+def _load(monkeypatch: pytest.MonkeyPatch, relative: str) -> types.ModuleType:
+    """The pack module at `relative`, imported with a stub sand3d."""
+    monkeypatch.setitem(sys.modules, "sand3d", types.ModuleType("sand3d"))
+    monkeypatch.syspath_prepend(str(PACK))
+    spec = importlib.util.spec_from_file_location(f"sand3d_pack_{relative}", PACK / relative)
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_tree_balls_spend_what_the_other_pieces_leave_biggest_first(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Each ball starts cheapest; the biggest go finer while the budget pays."""
+    tree = _load(monkeypatch, "templates/tree.py")
+    trunk = ("solid", "trunk", [[0, 0, 0], [1, 0, 0], [0, 1, 0], [0, 0, 1]])  # 4 triangles
+    big = ("ball", 0, 1, 0, 1, 0, 1, "foliage")
+    small = ("ball", 0, 0.5, 0, 0.5, 0, 0.5, "foliage")
+    pieces = (trunk, small, big)
+    assert tree.ball_detail(pieces, 4 + 16 + 16) == {1: 16, 2: 16}
+    assert tree.ball_detail(pieces, 4 + 16 + 20) == {1: 16, 2: 20}
+    assert tree.ball_detail(pieces, 4 + 20 + 80) == {1: 20, 2: 80}
+
+
+def test_every_tree_ball_reaches_its_box_on_each_axis(monkeypatch: pytest.MonkeyPatch) -> None:
+    """A ball's corners are a closed hull of its triangles, as far out each way on every axis, so
+    stretching them to a box fills it."""
+    parts = _load(monkeypatch, "parts/tree.py")
+    for tris in parts.BALL_TRIS:
+        points = parts.ball_points(tris)
+        assert len(points) == tris // 2 + 2  # a closed hull of n corners has 2n - 4 faces
+        for axis in range(3):
+            span = [p[axis] for p in points]
+            assert min(span) == pytest.approx(-max(span))

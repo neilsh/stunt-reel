@@ -25,6 +25,7 @@ mise run open-compare -- --ids <ids> --out-dir build/scratch/F-frames
 An id with no `tris` in `data/open/shapes.csv` is left out, since it has no budget.
 Look at the right half of each sheet cell (the game shape) and write one line per group of ids: what it is, its outline, its colours, any markings a person would name it by (a red cross, a roof sign, camouflage).
 Those lines become your styles and parameters.
+When the game shape is itself a handful of simple solids (the trees: spheres, pyramids, tapered trunks), measure the pieces off its faces instead of drawing them by eye: export it (`stuntreel export-gltf --archive SUPERSET.ALL --shape 0x.. --out build/scratch/0x...glb`), read each face's corners and colour, and write them in fractions of the box; where the shape floats its crown over a bare floor (the game's far trees), add a trunk down to the floor, as `rows/tree.toml`'s header describes.
 When the ids share no handful of styles (the house lots: lawns, yards, hedges, barns, slabs; the tower lots: plazas, wedge towers, gravestones, tents), copy `house` or `tower` instead: each row lists its pieces, read from the game shape's sheet, and the template draws each kind of piece into its box (`tower` also shares out the budget its other pieces leave among its shafts' windows).
 
 ## 3. Pick a reference template
@@ -36,7 +37,7 @@ Copy the structure of the template nearest yours:
 | `car` | build styles as tables of side-view outlines; wheels; optional extras (stripe, camouflage, emblem, roof items) |
 | `house` | lay a varied family out as a list of pieces per row (a kind and a box in fractions), when no handful of styles covers its shapes; roofs, outlines (`plan`, `side_x`, `side_y`) |
 | `tower` | add a kind of piece of your own (`tower`, a windowed shaft) to the shared lot pieces, and share what the row's other pieces leave of the budget among its `tower` pieces (window bands per storey when it pays, else full-height strips) |
-| `tree` (P4d) | organic shapes on tiny budgets |
+| `tree` | draw a family whose game shapes are built of spheres, pyramids and thin triangles from pieces measured off those shapes' faces; share what its other pieces leave of the budget among its balls, biggest finer first; a row too big for its budget comes already cut (its hidden balls dropped, or a many-ball crown listed as one `crown` hull) |
 | `boat` (P4e) | a hull |
 
 The head function is the table of contents ([guidelines](https://github.com/Sandflow-ai/sand3d/blob/main/docs/guidelines.md) §1): it asserts its enum params, cuts the box, calls one function per sub-assembly and returns an `s3d.assembly` (`car` turns it with `s3d.transform`, since its styles face +Y); `house` instead loops over its row's pieces, drawing each into its box.
@@ -61,6 +62,7 @@ walls = box.inset(dx=10, dy=10)  # shrunk each side; dz comes off the top only
 | `gable`, `hip`, `pyramid`, `flat_parapet` (`roof`) | roofs |
 | `window_band`, `pane_grid` (`window`) | glass slabs on a box's faces |
 | `door` (`door`) | a slab on one face |
+| `ball`, `solid`, `leaf` (`tree`) | a ball of 16, 20 or 80 triangles stretched to its box; the convex hull of given corners; a thin flat leaf through three or four corners |
 | `piece`, `fraction`, `check`, `cost` (`lot`) | a row's piece of a given kind (block, roofs, sheds, round, cone, mound, outlined `plan`, `side_x`, `side_y`) in its box in fractions, its checks and its rough triangle cost |
 
 Every part takes `colour=` (a swatch name or `#rrggbb`) and builds inside its box; `block`, `cylinder_in`, `cone_in` and the roofs fill it exactly, and `prism` fills each axis its outline spans from 0 to 1, so a template's size flows from L, W and H alone.
