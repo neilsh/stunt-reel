@@ -28,6 +28,7 @@ use stunt_core::world::WorldMesh;
 
 use crate::camera::{CameraController, CameraGpuResources, edge_brush_instances, raster_columns};
 use crate::palette::PaletteLut;
+use crate::pick::{self, Pick, PickedObject};
 use crate::pipeline::{PLANE_FORMAT, RenderPipelines};
 use crate::scene_renderer::SceneRenderer;
 use crate::stream_buffers::StreamBytes;
@@ -1024,6 +1025,81 @@ impl Renderer {
         target.finish(device)
     }
 
+    /// Starts or stops collecting each frame's pickable objects from `scene`, the scene this was
+    /// opened on, so that [`Self::pick`] finds them, whatever the look and with labels off;
+    /// the diagnostic look's labels collect them anyway, and stopping leaves those on.
+    pub fn set_picking(&mut self, scene: &FilmScene, on: bool) {
+        if on {
+            if !self.scene_pass.collects_candidates() {
+                let [columns, rows] = self.view_grid();
+                self.scene_pass.enable_labels(scene, columns, rows);
+            }
+        } else if self.labels.is_none() {
+            self.scene_pass.disable_labels();
+        }
+    }
+
+    /// The object drawn under the point (`x`, `y`) of the last frame, in the pixels of a canvas
+    /// `width` x `height` showing the destination (CSS pixels for a page's canvas); `None`
+    /// over nothing, or while neither picking ([`Self::set_picking`]) nor labels are on.
+    ///
+    /// A coarse pick over bounding spheres ([`crate::pick`]).
+    #[must_use]
+    pub fn pick(&self, x: f32, y: f32, width: f32, height: f32) -> Option<Pick> {
+        let (surface, frame, grid) = self.view_mapping();
+        let at = pick::to_view([x, y], [width, height], surface, frame, grid);
+        let found = pick::pick(self.scene_pass.label_candidates(), at)?;
+        Some(Pick {
+            shape: found.shape,
+            object: found.object,
+            rect: pick::to_canvas(found, [width, height], surface, frame, grid),
+        })
+    }
+
+    /// Where `object` is in the last frame, as [`Pick::rect`] in a `width` x `height` canvas's
+    /// pixels; `None` when the frame does not draw it (or its sphere's centre is out of view).
+    #[must_use]
+    pub fn pick_rect(&self, object: PickedObject, width: f32, height: f32) -> Option<[f32; 4]> {
+        let (surface, frame, grid) = self.view_mapping();
+        pick::find(self.scene_pass.label_candidates(), object)
+            .map(|found| pick::to_canvas(found, [width, height], surface, frame, grid))
+    }
+
+    /// The view's size in Mode 13h pixels, `[columns, rows]`, as the labels lay out in it.
+    fn view_grid(&self) -> [u32; 2] {
+        match &self.destination {
+            Destination::Offscreen(target) => [
+                view_columns(target.widen),
+                view_rows(target.frame[3], target.viewport_rows),
+            ],
+            Destination::Surface(target) => [view_columns(target.widening()), view_rows(1, None)],
+        }
+    }
+
+    /// The destination's size in pixels, the rectangle the view fills in it, and the view's
+    /// [`Self::view_grid`], for mapping points between them.
+    fn view_mapping(&self) -> ([f32; 2], [f32; 4], [f32; 2]) {
+        let [columns, rows] = self.view_grid();
+        #[expect(clippy::cast_precision_loss, reason = "pixel counts a texture bounds")]
+        let grid = [columns as f32, rows as f32];
+        match &self.destination {
+            Destination::Offscreen(target) => {
+                #[expect(clippy::cast_precision_loss, reason = "pixel counts a texture bounds")]
+                let size = [target.size.width as f32, target.size.height as f32];
+                (size, target.view_rect(), grid)
+            }
+            Destination::Surface(target) => {
+                #[expect(clippy::cast_precision_loss, reason = "pixel counts a texture bounds")]
+                let mapping = (
+                    [target.config.width as f32, target.config.height as f32],
+                    target.frame().map(|v| v as f32),
+                    grid,
+                );
+                mapping
+            }
+        }
+    }
+
     /// Reconfigures a surface destination to the given size, clamped to the adapter's maximum
     /// texture dimension; a no-op offscreen, whose page size is fixed at open.
     pub fn resize(&mut self, width: u32, height: u32) {
@@ -1190,8 +1266,9 @@ impl Renderer {
         }
         if let Some(labels) = labels.as_mut() {
             labels.set_columns(device, view_columns(widen));
-            scene_pass.set_label_columns(labels.columns);
         }
+        // Picking projects into the same view as the labels, with or without them.
+        scene_pass.set_label_columns(view_columns(widen));
         scene_pass.prepare(device, queue, camera_resources, frame, camera, widen);
         encode_sun_map(
             device,

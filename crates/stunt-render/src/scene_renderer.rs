@@ -67,6 +67,7 @@ use crate::outline::Outlined;
 use crate::paint::PaintRun;
 use crate::palette::PaletteLut;
 use crate::particles::{ParticleGpu, merge_lights};
+use crate::pick::PickedObject;
 use crate::pipeline::{
     LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines, SpritePipelines,
 };
@@ -614,7 +615,7 @@ impl LabelSource {
     fn candidate(
         &self,
         shape: u16,
-        actor: bool,
+        object: PickedObject,
         matrix: &Mat4,
         eye: Vec3,
         rotation_proj: &Mat4,
@@ -623,7 +624,7 @@ impl LabelSource {
         let middle = (Vec3::from_array(extent.min) + Vec3::from_array(extent.max)) * 0.5;
         Candidate::project(
             shape,
-            actor,
+            object,
             matrix.transform_point3(middle),
             extent.radius,
             eye,
@@ -808,6 +809,17 @@ impl SceneRenderer {
         self.labels = Some(LabelSource::new(scene, columns, rows));
     }
 
+    /// Stops collecting label candidates, as before [`Self::enable_labels`].
+    pub(crate) fn disable_labels(&mut self) {
+        self.labels = None;
+        self.candidates.clear();
+    }
+
+    /// True between [`Self::enable_labels`] and [`Self::disable_labels`].
+    pub(crate) fn collects_candidates(&self) -> bool {
+        self.labels.is_some()
+    }
+
     /// Projects later label candidates into a view `columns` Mode 13h pixels wide, for a window
     /// whose width changed; a no-op before [`Self::enable_labels`].
     pub(crate) fn set_label_columns(&mut self, columns: u32) {
@@ -967,7 +979,13 @@ impl SceneRenderer {
             self.candidates
                 .extend(self.labels.as_ref().and_then(|labels| {
                     let matrix = Mat4::from_cols_array(&prop.world_matrix);
-                    labels.candidate(shape_id, false, &matrix, eye, &rotation_proj)
+                    labels.candidate(
+                        shape_id,
+                        PickedObject::ViewFacing(prop.source),
+                        &matrix,
+                        eye,
+                        &rotation_proj,
+                    )
                 }));
             let caster_box = caster_box(model, &model_matrix);
             let uniform = ModelUniform::new(model_matrix, LAYER_PROP).with_shape(shape_id);
@@ -1095,7 +1113,13 @@ impl SceneRenderer {
             self.candidates
                 .extend(self.labels.as_ref().and_then(|labels| {
                     let matrix = Mat4::from_cols_array(&actor.world_matrix);
-                    labels.candidate(shape_id, true, &matrix, eye, &rotation_proj)
+                    labels.candidate(
+                        shape_id,
+                        PickedObject::Actor(actor.source),
+                        &matrix,
+                        eye,
+                        &rotation_proj,
+                    )
                 }));
             let uniform = ModelUniform::new(model_matrix, layer);
             let mut draw = self.stage(target, &uniform, (base, decals));
@@ -1111,11 +1135,11 @@ impl SceneRenderer {
         if frame.world
             && let Some(labels) = &self.labels
         {
-            for &(shape, position) in &labels.placements {
+            for (index, &(shape, position)) in labels.placements.iter().enumerate() {
                 let matrix = Mat4::from_translation(Vec3::from_array(position));
                 self.candidates.extend(labels.candidate(
                     shape,
-                    false,
+                    PickedObject::Placement(index),
                     &matrix,
                     eye,
                     &rotation_proj,
