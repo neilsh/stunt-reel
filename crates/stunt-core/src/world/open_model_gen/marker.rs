@@ -9,7 +9,7 @@
 use super::nature::hexahedron;
 use super::{
     CREAM, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE,
-    area_squared, cuboid, tri,
+    area_squared, cuboid, shade, tri,
 };
 
 /// The navy at index 208, unshaded: its ramp's brighter steps leave the island palette.
@@ -69,6 +69,21 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
 fn face(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], c: [f32; 3], paint: Paint) {
     if area_squared([a, b, c]) > 0.0 {
         tri(mesh, a, b, c, paint);
+    }
+}
+
+/// Repaints the triangles from `from` on `paint` where they face back or sideways, leaving the
+/// fronts and the two ends alone.
+fn paint_sides(mesh: &mut OpenModelMesh, from: usize, paint: Paint) {
+    for ([a, b, c], colour) in mesh.triangles.iter_mut().skip(from) {
+        let [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+        let len = (nx * nx + ny * ny + nz * nz).sqrt();
+        let [nx, ny, nz] = [nx / len, ny / len, nz / len];
+        if nz < 0.9 && nx.abs() < 0.9 {
+            *colour = shade([nx, ny, nz], paint);
+        }
     }
 }
 
@@ -169,6 +184,7 @@ fn target(mesh: &mut OpenModelMesh) {
 /// The pointing hand, cuff at `x = 0` and forefinger reaching `x = 1`.
 fn pointing_hand(mesh: &mut OpenModelMesh) {
     cuboid(mesh, [0.0, 0.1, 0.3], [0.06, 0.8, 0.7], WALL_BRICK);
+    let from = mesh.triangles.len();
     cuboid(mesh, [0.06, 0.2, 0.33], [0.5, 0.72, 0.67], WALL_TAN);
     cuboid(mesh, [0.5, 0.6, 0.4], [1.0, 0.74, 0.6], WALL_TAN);
     for (i, y) in [0.24, 0.36, 0.48].into_iter().enumerate() {
@@ -177,11 +193,13 @@ fn pointing_hand(mesh: &mut OpenModelMesh) {
         cuboid(mesh, [0.5, y, 0.38], [reach, y + 0.11, 0.62], WALL_TAN);
     }
     cuboid(mesh, [0.2, 0.72, 0.42], [0.45, 0.82, 0.58], WALL_TAN);
+    paint_sides(mesh, from, NAVY);
 }
 
 /// The thumbs-up fist, cuff at `x = 0` and the thumb standing to `y = 1`.
 fn thumb_up(mesh: &mut OpenModelMesh) {
     cuboid(mesh, [0.0, 0.05, 0.3], [0.07, 0.6, 0.7], WALL_BRICK);
+    let from = mesh.triangles.len();
     cuboid(mesh, [0.07, 0.08, 0.33], [0.82, 0.58, 0.67], WALL_TAN);
     for (i, y) in [0.1, 0.22, 0.34, 0.46].into_iter().enumerate() {
         #[expect(clippy::cast_precision_loss, reason = "four curled fingers")]
@@ -200,6 +218,7 @@ fn thumb_up(mesh: &mut OpenModelMesh) {
         },
         WALL_TAN,
     );
+    paint_sides(mesh, from, NAVY);
 }
 
 /// The totem pole: stacked carved blocks, a red flare, spread wings and a beaked head.
@@ -410,5 +429,32 @@ mod tests {
         };
         assert!(tip("marker:hand:point") > 0.95);
         assert!(tip("marker:hand:point-left") < 0.05);
+    }
+
+    /// `a`-`b`-`c`'s unit normal, as [`paint_sides`] computes it.
+    fn normal([a, b, c]: [[f32; 3]; 3]) -> [f32; 3] {
+        let [ux, uy, uz] = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+        let [vx, vy, vz] = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+        let [nx, ny, nz] = [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx];
+        let len = (nx * nx + ny * ny + nz * nz).sqrt();
+        [nx / len, ny / len, nz / len]
+    }
+
+    #[test]
+    fn the_hand_is_tan_in_front_and_blue_behind() {
+        let hand = mesh("marker:hand:point").expect("a pointing hand");
+        let mut navy = false;
+        for ([a, b, c], paint) in &hand.triangles {
+            let n = normal([*a, *b, *c]);
+            if n[2] > 0.9 && n[0] > 0.06 {
+                assert_eq!(*paint, WALL_TAN.base);
+            }
+            // The stored field is the shaded ramp index, so a front face keeps WALL_TAN's shade.
+            if n[2] > 0.9 && (a[0] + b[0] + c[0]) / 3.0 > 0.06 {
+                assert_eq!(*paint, shade(n, WALL_TAN));
+            }
+            navy |= *paint == NAVY.base;
+        }
+        assert!(navy, "the sides and back are navy");
     }
 }
