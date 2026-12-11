@@ -18,27 +18,7 @@ solid = true
 generator = "rock:grey"
 
 [[prop]]
-id = 0x048B
-solid = true
-generator = "rock:grey"
-
-[[prop]]
-id = 0x048D
-solid = true
-generator = "rock:grey"
-
-[[prop]]
 id = 0x048E
-solid = true
-generator = "rock:grey"
-
-[[prop]]
-id = 0x0490
-solid = true
-generator = "rock:grey"
-
-[[prop]]
-id = 0x0492
 solid = true
 generator = "rock:grey"
 
@@ -54,16 +34,6 @@ generator = "rock:grey"
 
 [[prop]]
 id = 0x0498
-solid = true
-generator = "rock:grey"
-
-[[prop]]
-id = 0x049A
-solid = true
-generator = "rock:grey"
-
-[[prop]]
-id = 0x049C
 solid = true
 generator = "rock:grey"
 

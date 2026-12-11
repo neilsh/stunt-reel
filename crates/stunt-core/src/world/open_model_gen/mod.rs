@@ -3,6 +3,7 @@
 mod animal;
 mod buildings;
 mod dock;
+mod hills;
 mod infrastructure;
 mod landmark;
 mod letters;
@@ -421,6 +422,67 @@ pub const GENERATORS: &[&str] = &[
     "hill:corner:sand",
     "hill:corner:olive",
     "hill:notch:sand",
+    "hill:crag:stone:0",
+    "hill:tunnel:stone:0",
+    "hill:tunnel:stone:1",
+    "hill:tunnel:stone:2",
+    "hill:crag:stone:slope",
+    "hill:crag:stone:wedge",
+    "hill:crag:stone:water",
+    "hill:crag:stone:vee",
+    "hill:crag:stone:shards",
+    "hill:crag:stone:spikes",
+    "hill:crag:stone:spikes:z",
+    "hill:crag:stone:jagged",
+    "hill:crag:stone:cluster",
+    "hill:crag:brown:capped",
+    "hill:crag:brown:capped:z",
+    "hill:crag:brown:tall",
+    "hill:crag:brown:flat",
+    "hill:crag:brown:flat:z",
+    "hill:crag:brown:blade",
+    "hill:crag:brown:steep",
+    "hill:crag:brown:low",
+    "hill:crag:brown:low:pad",
+    "hill:mesa:lighthouse",
+    "hill:mesa:lighthouse:z",
+    "hill:wedge:olive:road",
+    "hill:wedge:olive:road:2",
+    "hill:wedge:stone:corner",
+    "hill:wedge:stone:strip",
+    "hill:wedge:stone:strip:z",
+    "hill:wedge:stone:turf",
+    "hill:wedge:stone:turf:z",
+    "hill:wedge:stone:turf:2",
+    "hill:wedge:stone:ridge",
+    "hill:wedge:stone:spur",
+    "hill:wedge:stone:spur:z",
+    "hill:wedge:stone:pair",
+    "hill:ridge:brown",
+    "hill:ramps:brown",
+    "hill:ramp:brown",
+    "hill:patch:olive:0",
+    "hill:patch:olive:0:z",
+    "hill:patch:olive:1",
+    "hill:patch:olive:1:z",
+    "hill:patch:olive:2",
+    "hill:patch:olive:2:z",
+    "hill:patch:olive:3",
+    "hill:patch:olive:4",
+    "hill:canyon:0",
+    "hill:canyon:1",
+    "hill:canyon:1:z",
+    "hill:canyon:2",
+    "hill:canyon:2:z",
+    "hill:canyon:3",
+    "hill:canyon:3:z",
+    "hill:canyon:4",
+    "hill:canyon:water",
+    "hill:canyon:bridge",
+    "hill:canyon:bridge:z",
+    "hill:canyon:5",
+    "prop:slide:water",
+    "prop:slide:water:z",
     "crater",
     "crater:edge",
     "crater:pool",
@@ -785,6 +847,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| scenery_ground::mesh(name))
             .or_else(|| scenery_ship::mesh(name))
             .or_else(|| scenery_misc::mesh(name))
+            .or_else(|| hills::mesh(name))
             .or_else(|| props::mesh(name))
             .or_else(|| buildings::mesh(name))
             .or_else(|| animal::mesh(name))
