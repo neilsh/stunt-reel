@@ -9,9 +9,9 @@ use super::resolve::{
 };
 use super::{
     BODY, CanopyKind, DARK, EngineKind, Fuselage, GEAR_MIRROR_OPERAND, GEAR_OPERAND, GLASS, Gear,
-    Nose, PROP_LEGS, PROP_WHEELS, PROPELLER_OPERAND, Paint, PlaneSpec, Profile, PropOpenModel,
-    Ramp, Ring, TailKind, WHEEL_RADIUS, face_normal, push_box, push_loft, push_slab, push_wheel,
-    unit_to_box,
+    Nose, PROP_LEGS, PROP_WHEELS, PROPELLER_OPERAND, Paint, Pilot, PlaneSpec, Pose, Profile,
+    PropOpenModel, Ramp, Ring, TailKind, WHEEL_RADIUS, face_normal, push_box, push_loft, push_slab,
+    push_wheel, unit_to_box,
 };
 use crate::contracts::shape::SodModelIr;
 use crate::contracts::{JointTurn, arena_index};
@@ -65,6 +65,11 @@ pub(super) fn ramp(r: Ramp) -> Paint {
             dim: 6,
             bright: 31,
         },
+        Ramp::Green => Paint {
+            base: 192,
+            dim: 1,
+            bright: 7,
+        },
         Ramp::Blue => Paint {
             base: 136,
             dim: 0,
@@ -96,7 +101,10 @@ pub(crate) struct Built {
 pub(crate) fn push_spec(ir: &mut SodModelIr, p: &PropOpenModel, spec: &PlaneSpec) -> Built {
     let spec = &place(spec);
     let mut trial = SodModelIr::new(String::new());
-    build_parts(&mut trial, p, spec);
+    // The pilot's proportions come from the full box, so the shrink pass scales it as it does
+    // every other part.
+    let body = body_scale(p, spec);
+    build_parts(&mut trial, p, spec, body);
     let mut lo = p.min;
     let mut hi = p.max;
     for v in &trial.vertices {
@@ -121,7 +129,7 @@ pub(crate) fn push_spec(ir: &mut SodModelIr, p: &PropOpenModel, spec: &PlaneSpec
             *out_max = min + (max - l) * scale;
         }
     }
-    let turns = build_parts(ir, &inner, spec);
+    let turns = build_parts(ir, &inner, spec, body);
     let decals = (
         arena_index(ir.vertices.len()),
         arena_index(ir.indices.len()),
@@ -130,9 +138,28 @@ pub(crate) fn push_spec(ir: &mut SodModelIr, p: &PropOpenModel, spec: &PlaneSpec
     Built { turns, decals }
 }
 
-/// Appends each of `spec`'s parts; parts may reach a little past the box. Returns the turns of
-/// every moving part it appended.
-fn build_parts(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Placed) -> Vec<JointTurn> {
+/// Unit-box lengths of one body length (a pilot's head to foot) along each axis of `p`.
+fn body_scale(p: &PropOpenModel, spec: &Placed) -> [f32; 3] {
+    let size = spec.pilot.map_or(0.0, |pilot| pilot.size);
+    let depth = p.max[2] - p.min[2];
+    zip3(p.min, p.max, |lo, hi| {
+        let span = hi - lo;
+        if span > f32::EPSILON {
+            size * depth / span
+        } else {
+            0.0
+        }
+    })
+}
+
+/// Appends each of `spec`'s parts, its pilot `body` (from [`body_scale`]) unit-box lengths to a
+/// body length; parts may reach a little past the box. Returns the turns of every moving part.
+fn build_parts(
+    ir: &mut SodModelIr,
+    p: &PropOpenModel,
+    spec: &Placed,
+    body: [f32; 3],
+) -> Vec<JointTurn> {
     let mut turns = Vec::new();
     if let Some(fuselage) = spec.fuselage {
         push_fuselage(ir, p, &fuselage);
@@ -160,10 +187,164 @@ fn build_parts(ir: &mut SodModelIr, p: &PropOpenModel, spec: &Placed) -> Vec<Joi
         }
     }
     turns.extend(push_gear(ir, p, spec));
+    if let Some(pilot) = &spec.pilot {
+        push_pilot(ir, p, pilot, &spec.wings, body);
+    }
     if let Some(rider) = &spec.rider {
         push_rider(ir, p, rider);
     }
     turns
+}
+
+/// A pilot's parts as boxes in body lengths about its hips: `[across, toward the head, toward
+/// the face]` corners and whether it is the helmet.
+type BodyBox = ([f32; 3], [f32; 3], bool);
+
+/// The torso, helmeted head and arms every pose shares, then the legs of `pose`.
+fn pilot_boxes(pose: Pose) -> Vec<BodyBox> {
+    let mut boxes = vec![
+        ([-0.11, 0.0, -0.07], [0.11, 0.36, 0.07], false),
+        ([-0.065, 0.37, -0.06], [0.065, 0.51, 0.07], true),
+    ];
+    for side in [-1.0f32, 1.0] {
+        let across = |a: f32, b: f32| if side > 0.0 { [a, b] } else { [-b, -a] };
+        let [a0, a1] = across(0.02, 0.1);
+        match pose {
+            Pose::Seated => {
+                let [s0, s1] = across(0.11, 0.17);
+                // Thigh forward from the hip, shin down from the knee, upper arm down from the
+                // shoulder, forearm forward to the stick.
+                boxes.push(([a0, -0.05, -0.04], [a1, 0.05, 0.27], false));
+                boxes.push(([a0, -0.3, 0.19], [a1, 0.0, 0.28], false));
+                boxes.push(([s0, 0.12, -0.04], [s1, 0.34, 0.04], false));
+                boxes.push(([s0, 0.12, 0.0], [s1, 0.18, 0.2], false));
+            }
+            Pose::Prone => {
+                // Legs straight on from the hips; the arms reach the control bar as rods.
+                boxes.push(([a0, -0.48, -0.05], [a1, 0.0, 0.05], false));
+            }
+        }
+    }
+    boxes
+}
+
+/// Appends `pilot` in `p`'s box, `body` unit-box lengths to a body length along each axis. A
+/// prone pilot also hangs by a strap from the first wing above it and holds a control bar braced
+/// up to that wing's root.
+fn push_pilot(
+    ir: &mut SodModelIr,
+    p: &PropOpenModel,
+    pilot: &Pilot,
+    wings: &[PlacedWing],
+    body: [f32; 3],
+) {
+    let [bx, by, bz] = body;
+    let [hx, hy, hz] = pilot.at;
+    // Body `[across, head, face]` to model metres: seated faces the nose; prone lies head to the
+    // nose, face down.
+    let to_model = |[a, u, f]: [f32; 3]| {
+        let unit = match pilot.pose {
+            Pose::Seated => [hx + a * bx, hy + u * by, hz + f * bz],
+            Pose::Prone => [hx + a * bx, hy - f * by, hz + u * bz],
+        };
+        unit_to_box(p, unit)
+    };
+    let identity = |m: [f32; 3]| m;
+    for (lo, hi, helmet) in pilot_boxes(pilot.pose) {
+        let (a, b) = (to_model(lo), to_model(hi));
+        let corners = (zip3(a, b, f32::min), zip3(a, b, f32::max));
+        let paint = ramp(if helmet { pilot.helmet } else { pilot.suit });
+        push_box(ir, &identity, corners, paint);
+    }
+    if pilot.pose != Pose::Prone || by <= f32::EPSILON {
+        return;
+    }
+    let Some(wing) = wings.iter().find(|w| w.y > pilot.at[1]) else {
+        return;
+    };
+    // The wing's root, in body lengths toward the face (down when prone).
+    let wing_f = (hy - wing.y) / by;
+    let rod = 0.012;
+    // The strap from the back up to the wing.
+    push_rod(
+        ir,
+        &to_model,
+        [0.0, 0.18, -0.07],
+        [0.0, 0.18, wing_f],
+        rod,
+        DARK,
+    );
+    // The bar below and ahead of the head, its two uprights up to the keel over the chest, and
+    // the arms from the shoulders to the bar.
+    let ends = [-0.32f32, 0.32].map(|a| [a, 0.46, 0.3]);
+    let [left, right] = ends;
+    push_rod(ir, &to_model, left, right, rod, DARK);
+    for end in ends {
+        push_rod(ir, &to_model, end, [0.0, 0.3, wing_f], rod, DARK);
+    }
+    for side in [-1.0f32, 1.0] {
+        let shoulder = [0.14 * side, 0.33, 0.0];
+        let hand = [0.2 * side, 0.46, 0.28];
+        push_rod(ir, &to_model, shoulder, hand, 0.03, ramp(pilot.suit));
+    }
+}
+
+/// `f` of `a` and `b`, component by component.
+fn zip3(a: [f32; 3], b: [f32; 3], f: impl Fn(f32, f32) -> f32) -> [f32; 3] {
+    let [a0, a1, a2] = a;
+    let [b0, b1, b2] = b;
+    [f(a0, b0), f(a1, b1), f(a2, b2)]
+}
+
+/// Appends a thin square rod of half-thickness `half` from `a` to `b`, laid out in a frame that
+/// `place` maps affinely into the model.
+fn push_rod(
+    ir: &mut SodModelIr,
+    place: &impl Fn([f32; 3]) -> [f32; 3],
+    a: [f32; 3],
+    b: [f32; 3],
+    half: f32,
+    paint: Paint,
+) {
+    let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let cross = |u: [f32; 3], v: [f32; 3]| {
+        [
+            u[1] * v[2] - u[2] * v[1],
+            u[2] * v[0] - u[0] * v[2],
+            u[0] * v[1] - u[1] * v[0],
+        ]
+    };
+    let unit = |v: [f32; 3]| {
+        let n = (v[0] * v[0] + v[1] * v[1] + v[2] * v[2]).sqrt();
+        if n > f32::EPSILON {
+            v.map(|c| c / n)
+        } else {
+            [0.0; 3]
+        }
+    };
+    // A rod along `x` has no side across `x`; it takes one across `y`.
+    let mut side = unit(cross(d, [1.0, 0.0, 0.0]));
+    if side.iter().all(|c| c.abs() <= f32::EPSILON) {
+        side = unit(cross(d, [0.0, 1.0, 0.0]));
+    }
+    let lift = unit(cross(d, side));
+    let at = |c: [f32; 3], s: f32, l: f32| {
+        let offset = zip3(side, lift, |a, b| (a * s + b * l) * half);
+        zip3(c, offset, |a, b| a + b)
+    };
+    let corners = [
+        at(a, -1.0, -1.0),
+        at(b, -1.0, -1.0),
+        at(b, 1.0, -1.0),
+        at(a, 1.0, -1.0),
+    ];
+    let base = place(a);
+    let offset = zip3(
+        place(zip3(a, lift, |c, l| c + l * 2.0 * half)),
+        base,
+        |t, b| t - b,
+    );
+    push_slab(ir, corners.map(place), offset, paint);
 }
 
 /// Appends a rider built into its box over the host, and its struts down to the host's top.
@@ -172,7 +353,7 @@ fn push_rider(ir: &mut SodModelIr, p: &PropOpenModel, rider: &PlacedRider) {
     let mut inner = p.clone();
     inner.min = unit_to_box(p, rider.lo);
     inner.max = unit_to_box(p, rider.hi);
-    build_parts(ir, &inner, &rider.plane);
+    build_parts(ir, &inner, &rider.plane, body_scale(&inner, &rider.plane));
     let place = |u: [f32; 3]| unit_to_box(p, u);
     let count = rider.struts;
     for i in 0..count {
@@ -439,6 +620,7 @@ fn push_tail(ir: &mut SodModelIr, p: &PropOpenModel, f: &Fuselage, tail: &Placed
             dihedral: 0.0,
             gull: None,
             paint: f.paint,
+            pattern: None,
         };
         push_wing(ir, p, &wing);
     }
@@ -688,6 +870,7 @@ mod tests {
             gear: Gear::None,
             markings: Markings::default(),
             rider: None,
+            pilot: None,
         }
     }
 
@@ -732,6 +915,7 @@ mod tests {
                 dihedral: 0.05,
                 gull,
                 paint: Ramp::White,
+                pattern: None,
             };
             let mut ir = SodModelIr::new("wing");
             push_wing(&mut ir, &p, &wing);
@@ -946,6 +1130,7 @@ mod tests {
             dihedral: 0.0,
             gull: None,
             paint: Ramp::White,
+            pattern: None,
         };
         let mut monoplane = empty_spec();
         monoplane.wings = vec![wing];
@@ -1124,5 +1309,50 @@ mod tests {
         assert!(ir.vertices.is_empty(), "an empty spec has no vertices");
         assert!(ir.indices.is_empty(), "an empty spec has no triangles");
         assert!(turns.is_empty(), "an empty spec has no propellers");
+    }
+
+    #[test]
+    fn a_pilot_lies_in_the_box_in_either_pose() {
+        let p = test_box();
+        for pose in [Pose::Seated, Pose::Prone] {
+            let mut spec = empty_spec();
+            // A wing over the pilot, for the prone pilot's strap and control bar.
+            spec.wings = vec![Wing {
+                mount: 0.8,
+                gap: 0.0,
+                along: 1.0,
+                span: 1.0,
+                chord: [0.9, 0.05],
+                sweep: 0.8,
+                dihedral: 0.0,
+                gull: None,
+                paint: Ramp::White,
+                pattern: None,
+            }];
+            spec.pilot = Some(Pilot {
+                pose,
+                at: [0.5, 0.3, 0.4],
+                // Taller than the box: the fit must pull the figure in.
+                size: 0.9,
+                suit: Ramp::Red,
+                helmet: Ramp::Green,
+            });
+            let mut ir = SodModelIr::new("PILOT");
+            spec_builder(&mut ir, &p, &spec);
+            let helmet = ramp(Ramp::Green);
+            assert!(
+                ir.vertices
+                    .iter()
+                    .any(|v| (helmet.base..helmet.base + 32).contains(&v.palette_index)),
+                "{pose:?}: no helmet"
+            );
+            for v in &ir.vertices {
+                assert!(
+                    inside(&p, v.position),
+                    "{pose:?}: {:?} lies outside the box",
+                    v.position
+                );
+            }
+        }
     }
 }

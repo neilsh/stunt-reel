@@ -157,6 +157,37 @@ fn every_plane_row_builds_inside_its_prop_box() {
     }
 }
 
+/// 0x7F09's position floats, indices and weighted position sum before #2349.
+const PINNED_FLOATS: usize = 2916;
+const PINNED_INDICES: usize = 1740;
+const PINNED_SUM: f64 = 4_621.501_184;
+
+#[test]
+fn an_untouched_row_builds_as_before_pilots_and_wing_patterns() {
+    // 0x7F09's mesh, pinned on the commit before #2349 added `pilot` and `pattern`: rows
+    // without them must build the same.
+    let row = plane_rows(&read("planes.toml"))
+        .into_iter()
+        .find(|row| id_of(row) == 0x7F09)
+        .unwrap();
+    let spec = parse_row(&wrapped(&row)).unwrap();
+    let mesh = plane_mesh(&spec, [-2.2, -0.1, -2.0], [2.2, 1.5, 3.8], false).unwrap();
+    let weighted: f64 = mesh
+        .positions
+        .iter()
+        .zip((1..=7).cycle())
+        .map(|(&p, w)| f64::from(p) * f64::from(w))
+        .sum();
+    assert_eq!(
+        (mesh.positions.len(), mesh.indices.len()),
+        (PINNED_FLOATS, PINNED_INDICES)
+    );
+    assert!(
+        (weighted - PINNED_SUM).abs() < 1e-3,
+        "weighted position sum {weighted}"
+    );
+}
+
 #[test]
 fn toml_and_json_rows_build_the_same_mesh_and_wrapped_form_parses() {
     let planes = plane_rows(&read("planes.toml"));

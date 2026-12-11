@@ -17,8 +17,8 @@ pub(super) use build::push_spec as push_plane;
 pub use presets::{jet_preset, prop_preset};
 pub use spec::{
     Canopy, CanopyKind, Code, Dome, Engine, EngineKind, EngineOn, EnginePart, Fuselage, Gear,
-    Insignia, InsigniaKind, InsigniaOn, Markings, Nose, PanelLines, PlaneSpec, Profile, Ramp,
-    Rider, Tail, TailKind, Wing,
+    Insignia, InsigniaKind, InsigniaOn, Markings, Nose, PanelLines, Pilot, PlaneSpec, Pose,
+    Profile, Ramp, Rider, Tail, TailKind, Wing, WingPattern,
 };
 
 use super::open_model::{

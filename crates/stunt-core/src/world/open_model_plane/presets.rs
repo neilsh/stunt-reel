@@ -41,6 +41,7 @@ pub fn prop_preset() -> PlaneSpec {
             dihedral: 0.0,
             gull: None,
             paint: Ramp::White,
+            pattern: None,
         }],
         struts: false,
         tail: Some(Tail {
@@ -62,6 +63,7 @@ pub fn prop_preset() -> PlaneSpec {
         gear: Gear::Taildragger,
         markings: Markings::default(),
         rider: None,
+        pilot: None,
     }
 }
 
@@ -93,6 +95,7 @@ pub fn jet_preset() -> PlaneSpec {
             dihedral: 0.0,
             gull: None,
             paint: Ramp::White,
+            pattern: None,
         }],
         struts: false,
         tail: Some(Tail {
@@ -107,5 +110,6 @@ pub fn jet_preset() -> PlaneSpec {
         gear: Gear::None,
         markings: Markings::default(),
         rider: None,
+        pilot: None,
     }
 }
