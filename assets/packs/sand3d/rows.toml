@@ -1,0 +1,12 @@
+# The sand3d pack's rows (ADR 0069): which program draws each prop id, and how it is called.
+# `mise run bake-sand3d` bakes each row to glb/<id>.glb and writes data/open/packs/sand3d.toml.
+# Keys: id; program (pack-relative); entry, called as entry(L=, W=, H=, **params) in mm;
+# params (inline table); yaw (0 or 2, half turns after the loader's fit; default 0);
+# adapted_from (the dataset object, when the program is adapted from one; credited in PACK.toml).
+
+[[row]]
+id = 0x3F53
+program = "oneoffs/picnic_table.py"
+entry = "picnic_table"
+params = {}
+adapted_from = "objaverse-c5f659049a4548559af2b6a75e23a858"

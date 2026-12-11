@@ -341,9 +341,19 @@ impl ActorTransform {
 pub struct AudioCue {
     /// Authored film tick timestamp when this cue triggers.
     pub tick: u32,
-    /// Sound effect asset identifier or filename (e.g. `"SND_C302.VOC"`).
+    /// A display label for the sample (e.g. `"SND_C302.VOC"`); no such file exists, so key
+    /// samples by [`Self::sample_id`].
     pub sample_name: String,
-    /// Playback volume factor `[0.0, 1.0]`.
+    /// The sample's `.ALL` chunk id (`0xC000`-`0xCFFF`); 0 in JSON written before the field.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub sample_id: u16,
+    /// The mixer channel, 0 or 1: a cue replaces the sample still playing on its channel.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub channel: u8,
+    /// The sample repeats until the next cue on its channel replaces it.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub looped: bool,
+    /// Playback gain `[0.0, 1.0]`.
     pub volume: f32,
     /// Stereo panning position `[-1.0 (left), 1.0 (right)]`.
     pub pan: f32,

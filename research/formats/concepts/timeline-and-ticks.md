@@ -182,22 +182,7 @@ _Source: [the view switches in the film step that decodes it](../../../work/2026
 
 Audio cue events (`AudioCue`) are dispatched synchronously with simulation ticks:
 
-```rust
-pub struct AudioCue {
-    pub tick: u32,             // Cumulative 50 Hz authored tick (never a slice ordinal)
-    pub sample_name: String,   // E.g. "SND_C52C.VOC"
-    pub volume: f32,           // Factor in [0.0, 1.0]
-    pub pan: f32,              // Stereo pan in [-1.0, 1.0]
-}
-```
-
-#### Opcode `0x9C` Bytecode Decoding
-Opcode `0x9C` payload consists of 3 bytes: `[arg1: u8, arg2_lo: u8, arg2_hi: u8]`:
-1. **Sample Resource ID:** `resource_id = arg2_lo | (arg2_hi << 8)`.
-   - Falls in range `0xC000`–`0xCFFF`.
-   - Resolves to audio asset in `.ALL` (e.g. `0xC52C` $\implies$ `"SND_C52C.VOC"`).
-2. **Volume Factor:** `volume = (arg1 & 0x7F) / 127.0`.
-3. **Stereo Panning:** No rule is known: bit 7 appears to be the loop flag, and which other bits of `arg1`, if any, carry pan is open ([`flm.md` § 4](../flm.md#4-open-questions--analysis-backlog), Q-FLM-02), so `pan = 0.0` (centre).
+Each cue carries its cumulative 50 Hz tick (never a slice ordinal); the `0x9C` payload `[arg1, arg2_lo, arg2_hi]` gives the sample's chunk id `arg2` and the flags `arg1` (loop, channel, volume), read in [`flm.md` § 3.6](../flm.md#36-audio-cue-event-dispatch).
 
 ### 3.4 Fast-Cut Montages (`INTRO.FLM`)
 

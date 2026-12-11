@@ -16,7 +16,7 @@ import prop_sheet  # noqa: E402
 
 from stunt_reel import parity_pipeline  # noqa: E402
 
-ASSETS_TOML = """\
+PICKS_TOML = """\
 [[asset]]
 id = 0x1100
 models = ["kenney/Car Kit/Models/GLB format/police.glb"]
@@ -25,24 +25,26 @@ models = ["kenney/Car Kit/Models/GLB format/police.glb"]
 id = 0x1101
 models = ["kenney/Nature Kit/Models/GLTF format/tree_oak.glb"]
 
-[[asset]]
-class = "car"
-models = ["kenney/Car Kit/Models/GLB format/sedan.glb", "kenney/Car Kit/Models/GLB format/van.glb"]
-
-[[asset]]
-class = "building"
-models = ["kenney/city/building-a.glb"]
-
-[[asset]]
-class = "train"
-models = ["kenney/Train Kit/Models/GLB format/train-a.glb"]
-
 [[district]]
 grid = 0
 lots = 4
 width = 9
 height = [6, 18]
 models = ["kenney/city/district.glb"]
+"""
+
+KENNEY_TOML = """\
+[[asset]]
+ids = [0x1102, 0x1103]
+models = ["kenney/Car Kit/Models/GLB format/sedan.glb", "kenney/Car Kit/Models/GLB format/van.glb"]
+
+[[asset]]
+ids = [0x1110, 0x1111]
+models = ["kenney/city/building-a.glb"]
+
+[[asset]]
+id = 0x1120
+models = ["kenney/Train Kit/Models/GLB format/train-a.glb"]
 """
 
 PROPS_TOML = """\
@@ -140,12 +142,12 @@ sprite = false
 """
 
 EXPECTED_LABELS = [
-    "0x1100 | kenney/Car Kit/Models/GLB format/police.glb | car | id",
-    "0x1101 | kenney/Nature Kit/Models/GLTF format/tree_oak.glb | other | id",
-    "0x1102 | kenney/Car Kit/Models/GLB format/sedan.glb | car | class:car",
-    "0x1103 | kenney/Car Kit/Models/GLB format/van.glb | car | class:car",
-    "0x1110 | kenney/city/building-a.glb | building | class:building",
-    "0x1111 | kenney/city/building-a.glb | building | class:building",
+    "0x1100 | kenney/Car Kit/Models/GLB format/police.glb | car | picks",
+    "0x1101 | kenney/Nature Kit/Models/GLTF format/tree_oak.glb | other | picks",
+    "0x1102 | kenney/Car Kit/Models/GLB format/sedan.glb | car | kenney",
+    "0x1103 | kenney/Car Kit/Models/GLB format/van.glb | car | kenney",
+    "0x1110 | kenney/city/building-a.glb | building | kenney",
+    "0x1111 | kenney/city/building-a.glb | building | kenney",
     "0x1120 | vehicle:locomotive:olive | train | generator:vehicle:locomotive:olive",
     "0x1130 | jet | other | plane:jet",
     "0x1140 | box | other | box",
@@ -153,34 +155,80 @@ EXPECTED_LABELS = [
 
 
 def _fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
-    """The mapping, the open model folder holding the props and a stand-in archive file."""
-    assets = tmp_path / "prop_assets.toml"
-    assets.write_text(ASSETS_TOML, encoding="utf-8")
+    """The pack folder, the open model folder holding the props and a stand-in archive file."""
+    packs = tmp_path / "packs"
+    packs.mkdir()
+    (packs / "picks.toml").write_text(PICKS_TOML, encoding="utf-8")
+    (packs / "kenney.toml").write_text(KENNEY_TOML, encoding="utf-8")
+    (packs / "sand3d.toml").write_text("", encoding="utf-8")
     (tmp_path / "props.toml").write_text(PROPS_TOML, encoding="utf-8")
     props = tmp_path
     archive = tmp_path / "SUPERSET.ALL"
     archive.write_bytes(b"")
-    return assets, props, archive
+    return packs, props, archive
 
 
-def test_mapped_cells_label_every_prop_and_expand_a_class_row(tmp_path: Path) -> None:
-    assets, props, _ = _fixture(tmp_path)
-    cells = prop_sheet.mapped_cells(prop_sheet.read_assets(assets), prop_sheet.read_props(props))
+def test_mapped_cells_labels_every_prop_and_expands_an_ids_row(tmp_path: Path) -> None:
+    packs, props, _ = _fixture(tmp_path)
+    cells = prop_sheet.mapped_cells(
+        prop_sheet.read_packs(packs, prop_sheet.DEFAULT_PACKS), prop_sheet.read_props(props)
+    )
 
     assert [cell.label() for cell in cells] == EXPECTED_LABELS
     assert [cell.prop_id for cell in cells] == sorted(cell.prop_id for cell in cells)
-    # The car row reaches every car prop without an id row, picking by id.
-    assert {cell.prop_id for cell in cells if cell.source == "class:car"} == {0x1102, 0x1103}
-    # An id row wins over the class row, and a class row never replaces a generator.
-    assert next(cell for cell in cells if cell.prop_id == 0x1100).source == "id"
+    # The ids rows reach their car and building props, picking by id.
+    assert {cell.prop_id for cell in cells if cell.source == "kenney"} == {
+        0x1102,
+        0x1103,
+        0x1110,
+        0x1111,
+    }
+    # The first pack with a row names the source, ahead of generated.
+    assert next(cell for cell in cells if cell.prop_id == 0x1100).source == "picks"
     assert (
         next(cell for cell in cells if cell.prop_id == 0x1120).source
         == "generator:vehicle:locomotive:olive"
     )
-    # A prop with no mapping still gets its own plane shape, or the box fallback.
+    # A prop with no pack still gets its own plane shape, or the box fallback.
     assert next(cell for cell in cells if cell.prop_id == 0x1130).source == "plane:jet"
     assert next(cell for cell in cells if cell.prop_id == 0x1140).source == "box"
     assert all("district" not in cell.model for cell in cells)
+
+
+def test_a_table_pack_before_generated_takes_a_generator_prop(tmp_path: Path) -> None:
+    packs_dir, props, _ = _fixture(tmp_path)
+    props_list = prop_sheet.read_props(props)
+    train = "kenney/Train Kit/Models/GLB format/train-a.glb"
+
+    before = prop_sheet.mapped_cells(
+        prop_sheet.read_packs(packs_dir, ["picks", "kenney", "generated"]), props_list
+    )
+    after = prop_sheet.mapped_cells(
+        prop_sheet.read_packs(packs_dir, ["picks", "generated", "kenney"]), props_list
+    )
+
+    cell = next(cell for cell in before if cell.prop_id == 0x1120)
+    assert (cell.model, cell.source) == (train, "kenney")
+    cell = next(cell for cell in after if cell.prop_id == 0x1120)
+    assert cell.source == "generator:vehicle:locomotive:olive"
+
+
+def test_read_packs_keeps_the_order_and_gives_generated_no_rows(tmp_path: Path) -> None:
+    packs_dir, _, _ = _fixture(tmp_path)
+
+    packs = prop_sheet.read_packs(packs_dir, ["generated", "picks"])
+
+    assert [name for name, _ in packs] == ["generated", "picks"]
+    assert packs[0] == ("generated", [])
+    assert [(row.prop_id, row.models) for row in packs[1][1]] == [
+        (0x1100, ("kenney/Car Kit/Models/GLB format/police.glb",)),
+        (0x1101, ("kenney/Nature Kit/Models/GLTF format/tree_oak.glb",)),
+    ]
+
+
+def test_read_packs_rejects_a_missing_table(tmp_path: Path) -> None:
+    with pytest.raises(ValueError, match="kenney"):
+        prop_sheet.read_packs(tmp_path, ["kenney"])
 
 
 def test_select_cells_filters_by_group_and_by_id(tmp_path: Path) -> None:
@@ -222,6 +270,13 @@ def test_parse_args_reads_group_and_id_filters() -> None:
         prop_sheet.parse_args(["--ids", "0x7f08,nope"])
 
 
+def test_parse_args_reads_the_pack_order() -> None:
+    args = prop_sheet.parse_args(["--packs", "kenney, generated"])
+
+    assert args.packs == ["kenney", "generated"]
+    assert prop_sheet.parse_args([]).packs == list(prop_sheet.DEFAULT_PACKS)
+
+
 def test_views_argv_asks_for_open_models_only_for_the_stand_in(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -255,7 +310,7 @@ def test_views_argv_asks_for_open_models_only_for_the_stand_in(
 def test_main_writes_the_sheet_without_invoking_a_renderer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    assets, props, archive = _fixture(tmp_path)
+    packs, props, archive = _fixture(tmp_path)
     out = tmp_path / "sheet.png"
     calls: list[str] = []
 
@@ -296,8 +351,8 @@ def test_main_writes_the_sheet_without_invoking_a_renderer(
             "--out",
             str(out),
             "--no-build",
-            "--assets",
-            str(assets),
+            "--packs-dir",
+            str(packs),
             "--props",
             str(props),
             "--archive",
@@ -319,15 +374,15 @@ def test_main_writes_the_sheet_without_invoking_a_renderer(
 def test_main_a_group_with_no_props_exits_one(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    assets, props, archive = _fixture(tmp_path)
+    packs, props, archive = _fixture(tmp_path)
 
     code = prop_sheet.main(
         [
             "--out",
             str(tmp_path / "sheet.png"),
             "--no-build",
-            "--assets",
-            str(assets),
+            "--packs-dir",
+            str(packs),
             "--props",
             str(props),
             "--archive",
@@ -342,7 +397,7 @@ def test_main_a_group_with_no_props_exits_one(
 
 
 def test_draw_sheet_marks_a_missing_render(tmp_path: Path) -> None:
-    cell = prop_sheet.Cell(0x1100, "car", "id", "kenney/Car Kit/Models/GLB format/police.glb")
+    cell = prop_sheet.Cell(0x1100, "car", "picks", "kenney/Car Kit/Models/GLB format/police.glb")
     out = tmp_path / "sheet.png"
     prop_sheet.draw_sheet([prop_sheet.RenderedCell(cell, None, None)], out)
 
@@ -352,11 +407,17 @@ def test_draw_sheet_marks_a_missing_render(tmp_path: Path) -> None:
         assert sheet.height > 0
 
 
-def test_an_asset_row_needs_exactly_one_of_id_and_class(tmp_path: Path) -> None:
-    path = tmp_path / "prop_assets.toml"
-    path.write_text('[[asset]]\nid = 0x1100\nclass = "car"\nmodels = ["a.glb"]\n', encoding="utf-8")
-    with pytest.raises(ValueError, match="exactly one"):
+def test_a_class_key_is_rejected(tmp_path: Path) -> None:
+    path = tmp_path / "picks.toml"
+    path.write_text('[[asset]]\nclass = "car"\nmodels = ["a.glb"]\n', encoding="utf-8")
+    with pytest.raises(ValueError, match="exactly one of id or ids"):
         prop_sheet.read_assets(path)
+
+
+def test_a_dress_row_is_not_a_mapping(tmp_path: Path) -> None:
+    path = tmp_path / "prop_assets.toml"
+    path.write_text('[[asset]]\nid = 0x1100\ndress = true\nmodels = ["a.glb"]\n', encoding="utf-8")
+    assert prop_sheet.read_assets(path) == []
 
 
 def test_an_ids_row_maps_each_of_its_props(tmp_path: Path) -> None:
@@ -399,8 +460,10 @@ def test_render_cells_runs_shape_views_once_per_side(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     cells = [
-        prop_sheet.Cell(0x1100, "car", "id", "kenney/Car Kit/Models/GLB format/police.glb"),
-        prop_sheet.Cell(0x1101, "other", "id", "kenney/Nature Kit/Models/GLTF format/tree_oak.glb"),
+        prop_sheet.Cell(0x1100, "car", "picks", "kenney/Car Kit/Models/GLB format/police.glb"),
+        prop_sheet.Cell(
+            0x1101, "other", "picks", "kenney/Nature Kit/Models/GLTF format/tree_oak.glb"
+        ),
     ]
     calls: list[list[str]] = []
 

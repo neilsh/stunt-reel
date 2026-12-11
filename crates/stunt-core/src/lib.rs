@@ -26,6 +26,7 @@ pub mod scene;
 pub mod set;
 pub mod set_vocab;
 pub mod sod;
+pub mod sound;
 pub mod sprite;
 #[cfg(test)]
 mod test_support;

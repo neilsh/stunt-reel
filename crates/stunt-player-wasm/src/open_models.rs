@@ -19,11 +19,14 @@ pub const PACKS_PREFIX: &str = "assets/packs/";
 /// cannot be encoded.
 pub fn fit_open_models(bytes: &[u8]) -> Result<Vec<u8>, String> {
     let source = MemSource::from_zip(bytes).map_err(|e| e.to_string())?;
-    let models = load_open_models(&OpenAssets {
-        source: &source,
-        open: OPEN_PREFIX.to_owned(),
-        packs: PACKS_PREFIX.to_owned(),
-    })?;
+    let models = load_open_models(
+        &OpenAssets {
+            source: &source,
+            open: OPEN_PREFIX.to_owned(),
+            packs: PACKS_PREFIX.to_owned(),
+        },
+        &stunt_scene::PackOrder::default(),
+    )?;
     encode_open_models(&models).map_err(|e| e.to_string())
 }
 

@@ -421,7 +421,7 @@ fn unterminated_credits_string_is_unexpected_eof() {
     ));
 }
 
-/// A retail `CTRY.FLM` cue (`sound 143 0xc302`): `arg1` is the volume/pan byte and
+/// A retail `CTRY.FLM` cue (`sound 143 0xc302`): `arg1` is the flag byte and
 /// `arg2` the sample id (flm.md § 3.6), not a `u8` id then a `u16` parameter.
 #[test]
 fn sound_cue_reads_volume_byte_then_sample_id() {
@@ -435,9 +435,26 @@ fn sound_cue_reads_volume_byte_then_sample_id() {
     let cues = &timeline.slices()[0].record.audio_cues;
     assert_eq!(cues.len(), 1);
     assert_eq!(cues[0].sample_name, "SND_C302.VOC");
-    // 143 is `0x8F`: bit 7 is the loop flag, so the volume is `0x0F / 0x7F`.
-    assert_eq!(cues[0].volume, 15.0 / 127.0);
+    assert_eq!(cues[0].sample_id, 0xC302);
+    // 143 is `0x8F`: loop bit 0x80, channel bit 0x10 clear, volume bits 0x0C at the loudest.
+    assert!(cues[0].looped);
+    assert_eq!(cues[0].channel, 0);
+    assert_eq!(cues[0].volume, 1.0);
     assert_eq!(cues[0].pan, 0.0);
+}
+
+#[test]
+fn sound_cue_channel_and_volume_bits() {
+    let mut film = Vec::from(&b"FILM"[..]);
+    // 0x14: channel bit 0x10, volume bits 0x0C = 1 (the second quietest table), no loop.
+    let slice = [0x9C, 0x14, 0x1F, 0xC4, 0xFF];
+    film.push(1);
+    film.extend_from_slice(&(slice.len() as u16).to_le_bytes());
+    film.extend_from_slice(&slice);
+    let timeline = FilmTimeline::from_bytes(&film).unwrap();
+    let cue = &timeline.slices()[0].record.audio_cues[0];
+    assert_eq!((cue.sample_id, cue.channel, cue.looped), (0xC41F, 1, false));
+    assert_eq!(cue.volume, 0.36);
 }
 
 #[test]
@@ -683,6 +700,9 @@ fn sub_tick_interpolation_is_linear_when_not_a_cut() {
         audio_cues: vec![AudioCue {
             tick: 0,
             sample_name: "ENGINE.VOC".to_string(),
+            sample_id: 0xC001,
+            channel: 0,
+            looped: false,
             volume: 0.8,
             pan: 0.0,
         }],
@@ -696,6 +716,9 @@ fn sub_tick_interpolation_is_linear_when_not_a_cut() {
         audio_cues: vec![AudioCue {
             tick: 1,
             sample_name: "WIND.VOC".to_string(),
+            sample_id: 0xC002,
+            channel: 0,
+            looped: false,
             volume: 0.5,
             pan: 0.0,
         }],

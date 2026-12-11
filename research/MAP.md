@@ -5,7 +5,7 @@
 ## formats
 
 - [`formats/INDEX.md`](formats/INDEX.md): Router to the format specs, concept notes and `.ksy` schemas: catalog of each format's magic, role, tier, spec and schema, the runtime asset graph, and community provenance.
-- [`formats/all.md`](formats/all.md): `.ALL` bundle from `MAKEONE.EXE` ([FMT-ALL-CHUNKS]): u16 count, id table, u32 offsets with EOF sentinel, id ranges, palettes 0x8042 and 0x801E; shipped-game chunks are unchanged `.RES`/`.SMP` items.
+- [`formats/all.md`](formats/all.md): `.ALL` bundle from `MAKEONE.EXE` ([FMT-ALL-CHUNKS]): u16 count, id table, u32 offsets, EOF sentinel, id ranges, palettes 0x8042 and 0x801E, sound types; shipped chunks copy `.RES`/`.SMP` items.
 - [`formats/flm.md`](formats/flm.md): `.FLM` film stream ([FMT-FLM-OPCODES]): FILM magic, 3-byte slice header with the 50 Hz `tick_duration`, the end-of-film epilogue, padded and truncated corpus films, and the opcodes.
 - [`formats/res.md`](formats/res.md): `.RES` archive ([FMT-RES-HEADER]): RS magic, `res_index` and `item_count` bytes, u32 offset table; prop archives carry a name table, scenery archives do not; compound keys and the index catalog.
 - [`formats/sod-opcode-coverage.md`](formats/sod-opcode-coverage.md): Census work queue for Partial SOD shapes: what still stops the census since `OP_ANIMATE` sprites and two-vertex lines, the films placing them, and how to regenerate it.

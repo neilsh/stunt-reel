@@ -102,6 +102,7 @@ const kitSha256 = field("sha256");
           <option value="free">Free</option>
         </select></label>
         <button id="play" type="button" disabled>Pause</button>
+        <button id="sound" type="button" disabled aria-pressed="false">Sound off</button>
         <label>Speed <select id="speed" disabled>
           <option value="0.25">0.25x</option>
           <option value="0.5">0.5x</option>
@@ -141,8 +142,12 @@ const kitSha256 = field("sha256");
       <p>Add <code>?debug</code> to the address to inspect: click an object to box it and see its shape id, archive item, role and how many times the island places it; the box is its bounding sphere's, so a pick is coarse where objects overlap.</p>
       <p>Press <kbd>f</kbd> or use the Fullscreen button to fill the screen. Drop a film's <code>.FLM</code> and its <code>.ALL</code> on the picture to play your own; it stays in your browser.
         The island comes from the free <em>Stunt Island</em> demo's <code>PLAYONE.EXE</code>, which the page downloads.</p>
+      <p>Sound: press Sound to hear a film's own sound effects, from its <code>.ALL</code> archive, at the film's cue times; pitch follows the playback speed, where the original plays sound only at normal speed.
+        The demo's CTRY and INTRO films play silent, since their archives keep no digital samples; drop a film built with digital sound to hear one.
+        Music is not played.</p>
       <p><strong>Browsers:</strong> needs WebGPU with the <code>clip-distances</code> feature, which Chrome has offered since version 131; tested in desktop Chrome, and other Chromium browsers such as Edge should work.
-        Firefox (<a href="https://github.com/neilsh/stunt-reel/issues/2176">#2176</a>) and Safari (<a href="https://github.com/neilsh/stunt-reel/issues/2177">#2177</a>) are untested; phones may lack WebGPU.
+        Firefox 162 on a Windows laptop tested lacked <code>clip-distances</code>, so expect the player not to run in Firefox on Windows yet (<a href="https://github.com/neilsh/stunt-reel/issues/2136">#2136</a>); on Linux it ran, on a software GPU, with <code>dom.webgpu.enabled</code> and <code>gfx.webgpu.ignore-blocklist</code> set in <code>about:config</code>.
+        Safari (<a href="https://github.com/neilsh/stunt-reel/issues/2177">#2177</a>) is untested; phones may lack WebGPU.
         Films that need open models, with no <code>.ALL</code>, do not play here yet.</p>
       <p>Pre-alpha: parts of the rendering differ from the original.
         An independent fan project, not affiliated with, authorised by, or endorsed by The Walt Disney Company or The Assembly Line; the demo's files are theirs, hosted on the strength of its handbook's statement that the player and its files may be copied freely (<a href="https://github.com/neilsh/stunt-reel/blob/main/NOTICE.md">NOTICE.md</a>).</p>

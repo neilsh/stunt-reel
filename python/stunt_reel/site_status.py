@@ -52,6 +52,7 @@ INPUTS = (
     "data/open/props",
     "data/open/props.toml",
     "data/open/prop_assets.toml",
+    "data/open/packs",
     "data/open/skip.toml",
     "data/open/shapes.csv",
 )
@@ -160,12 +161,16 @@ def counts_from(files: dict[str, str], date: str = "", commit: str = "") -> Cove
 
     The ids counted are ``shapes.csv``'s plus every prop row's, less ``skip.toml``'s; an id with
     no prop row counts as ``none``. Prop rows come from ``data/open/props/*.toml``, or from
-    ``data/open/props.toml`` before the split into groups.
+    ``data/open/props.toml`` before the split into groups. Asset rows come from
+    ``data/open/prop_assets.toml`` and the pack tables under ``data/open/packs/``, or from the
+    first alone before the move.
     """
     grouped = sorted(p for p in files if p.startswith("data/open/props/") and p.endswith(".toml"))
     sources = grouped or ["data/open/props.toml"]
     rows = [row for path in sources for row in _toml_list(files.get(path), "prop")]
+    packs = sorted(p for p in files if p.startswith("data/open/packs/") and p.endswith(".toml"))
     assets = _toml_list(files.get("data/open/prop_assets.toml"), "asset")
+    assets += [row for path in packs for row in _toml_list(files.get(path), "asset")]
     skip = [int(value) for value in _toml_list(files.get("data/open/skip.toml"), "ids")]
     status = open_coverage.coverage_from(rows, assets, skip)
     ids = _shape_ids(files.get("data/open/shapes.csv")) | set(status)
