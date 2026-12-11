@@ -20,6 +20,7 @@ use stunt_core::contracts::{
     ActorTransform, NodeKind, PaletteControls, SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN,
     SodModelIr, SodVertex, VERTEX_FLAG_PRESHADED, VisibilityCondition,
 };
+use stunt_core::island_palette::IslandPalette;
 use stunt_core::scene::FilmScene;
 use stunt_core::sod::ShadeLight;
 use stunt_core::world::GROUND_NODE;
@@ -2007,6 +2008,27 @@ fn level_blue_terrain_ripples_as_water_and_green_terrain_does_not() {
         };
         assert!(blue > 1000, "only {blue} pixels of blue terrain moved");
         assert_eq!(green, 0, "{green} pixels of green terrain moved");
+    });
+}
+
+/// Under the open-model island's palette every grey takes a blue cast (#2469): level ground in
+/// a neutral grey or the slate an open model's asphalt snaps to stays dry, and the deep-blue ramp
+/// an open model's water snaps to still ripples.
+#[test]
+fn island_greys_stay_dry_and_its_blue_ramp_ripples() {
+    common::gpu_test(|| {
+        let island = IslandPalette::new(&[(81, 85, 102), (110, 118, 140), (60, 110, 180)])
+            .expect("three anchors");
+        let moved = |index| moved_pixels(&terrain_scene(index).with_island_palette(island.clone()));
+        let (Some(grey), Some(slate), Some(blue)) = (moved(48), moved(153), moved(141)) else {
+            return;
+        };
+        assert_eq!(grey, 0, "{grey} pixels of island grey ground moved");
+        assert_eq!(slate, 0, "{slate} pixels of island asphalt moved");
+        assert!(
+            blue > 1000,
+            "only {blue} pixels of island blue terrain moved"
+        );
     });
 }
 
