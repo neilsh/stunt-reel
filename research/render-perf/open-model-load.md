@@ -1,5 +1,5 @@
 ---
-summary: "How long loading the open models takes natively, in wasm and in a browser, where the time goes, the cheap fixes (#2190, #2135), what a bake costs (#2369), and why the page waits (#2445)."
+summary: "Open-model load time natively, in wasm and in a browser: where it goes, cheap fixes (#2190, #2135), a bake's cost (#2369), the page's wait (#2445), built trees against decoded (#2449)."
 ---
 # Open-Model Load Time
 
@@ -54,6 +54,21 @@ _Source: [The open models' 3.3 s wait traced (#2445)](../../work/2026-12/2129_we
 
 The kit island places 1,504 shape ids (660 near, 856 far); 1,357 of the 2,286 generator rows are among them (614 near), using 430 of the 766 generator names, so a fit of the island's rows first would fit about 60% of the generator rows before the first film.
 _Source: [The open models' 3.3 s wait traced (#2445)](../../work/2026-12/2129_web-player/journal.md#the-open-models-33-s-wait-traced-2445)._
+
+## 6. Built at load time, against decoded
+
+The 134 trees `stunt-gen`'s `tree` template builds from `[[template]]` rows (#2449) load about as fast natively, in this container, as sand3d's 134 tree GLBs decode, and faster in wasm:
+
+| Pack order | Native ms | wasm (Node 22.23) ms |
+|---|---|---|
+| an empty table (every prop a wireframe) | 140.7 | 199.9 |
+| `parts` (134 trees built) | 165.4 | 230.6 |
+| `sandtree` (sand3d's 134 tree GLBs decoded) | 165.9 | 249.8 |
+
+So the trees cost 24.7 ms built against 25.2 ms decoded natively, a gap one best-of-7 run each does not resolve, and 30.7 ms against 49.9 ms as wasm, net of the wireframes they replace and including each prop's fit.
+Built in release, a tree takes about 20-50 ns per triangle to make its solids and about 110-180 ns per triangle once its corner normals, colours and box are done (two runs of `stunt-gen`'s ignored `ns_per_tri` test, each species at its triangle cap and below).
+The template adds 85 KB to the wasm module (28.5 KB gzipped); its 134 rows take 1.9 KB deflated, against 554 KB for the sand3d rows and GLBs they replace.
+_Source: [#2449 spike](../../work/2026-12/2449_rust-parts-spike/README.md), at `1c093e9`._
 
 ## Ruled out
 

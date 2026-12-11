@@ -56,7 +56,8 @@ impl BallTier {
     }
 }
 
-/// The ring height of a [`BallTier::Ring`] ball above and below its middle, of its radius.
+/// The ring height of a [`BallTier::Ring`] ball above and below its middle, before its corners
+/// are pushed onto the unit sphere (where it sits at about 0.37 of the radius).
 const RING: f32 = 0.4;
 
 /// `v` as a `u32` index.

@@ -2,7 +2,7 @@
 title: "spike(open-models): Rust parts crate and a species-driven tree template, against the sand3d bake"
 started: 2026-12-11
 issue: 2449
-outcome: ""
+outcome: "Spike landed (PR 2466): 134 trees built from Rust parts grade 131 ok / 3 unsure / 0 wrong and load as fast natively and 38% faster in wasm than sand3d's GLBs; the go/no-go for porting car, house, tower and boat is the owner's on #2449."
 ---
 
 # spike(open-models): Rust parts crate and a species-driven tree template, against the sand3d bake
@@ -16,7 +16,7 @@ This spike builds the trimmed API of the [plan comment](https://github.com/neils
 - **`tree`**: species `round`, `pine`, `poplar`, `clump`, `palm`; a row gives `leaf`, `bark`, optional `pot`, `trunk` (bare share of the height) and `lobes`; the template spends the budget on lobe count first, then finer balls for the biggest.
 - **`data/open/packs/parts.toml`**: 134 `[[template]]` rows drafted by [`draft_rows.py`](draft_rows.py) from `assets/packs/sand3d/rows/tree.toml` (species from each row's comment, colours from its pieces, trunk share from its lowest leaf piece, lobes from its ball, tier or frond count, capped). Not in the default pack order.
 - **Loader**: `[[template]]` rows in any table pack (ADR 0069, amended); the budget comes from `shapes.csv` at load; colours snap and recolour as `load_glb`'s.
-- **Gates**: `packs/parts_gates.rs` mirrors the sand3d gates (box fill at stretch one, ground, budget, palette bar, and a determinism check).
+- **Gates**: `packs/parts_gates.rs` mirrors the sand3d gates (box fill at stretch one, ground, budget, palette bar, the 1.6 M triangle cap, and a determinism check).
 
 ## Evidence for the go/no-go
 
@@ -34,6 +34,12 @@ Sheets of game | sand3d | parts, top, side and front, 8 ids each, are in the pro
 The three unsure: `0x0365` and `0x0753` (crown read as squatter than the game's egg; sand3d's is too), `0x0512` (a far shape whose game crown floats over a bare floor, so its box is taller than the crown; sand3d has the same shape).
 In their per-sheet notes the graders judged the parts crowns better than sand3d's on most sheets (their judgement, not a metric) (one coherent crown in the game's olive family, where sand3d's many-ball crowns read as gappy hexagon stacks with vivid off-palette greens); sand3d stays closer on the game's pine tiers and the branchy poplars.
 
+### Far (decision 5: a smaller budget on the sheet, no load-time LOD)
+
+`sheets-far/` in the same project folder shows game | parts at the near budget | parts at a sixteenth of it (floor 60), all 134 ids, rendered from a scratch build that divides the budget at the loader.
+At 60-125 triangles a crown keeps its outline and colour as a few large balls, pines keep their tiers and palms their fronds; a far tree reads as the same kind of tree, coarser.
+They were looked at, not graded.
+
 ### Load (bench in [`load-bench/`](load-bench/))
 
 `load_open_models` on a deflated zip of `data/open` and `assets/packs` (23 MB) under one pack order at a time, best of 7, 4-core cloud container, at this branch:
@@ -49,12 +55,16 @@ In their per-sheet notes the graders judged the parts crowns better than sand3d'
 So the 134 trees cost about the same natively (24.7 ms built against 25.2 ms decoded; one best-of-7 run each, so the 0.5 ms gap is not resolved) and 38% less in wasm (30.7 ms against 49.9 ms).
 Both are net of the wireframes they replace and include each prop's fit.
 
+Per triangle (`cargo test --release -p stunt-gen -- --ignored ns_per_tri --nocapture`, every species at budgets 60, 200, 980 and 2,000, where each species stops at its own triangle cap): about 20-50 ns to make the solids, about 110-180 ns once normals, colours and the box are done, over two runs.
+
 ### Sizes
 
 - wasm: the bench module grows from 2,283,883 to 2,369,357 bytes (+85 KB; +28.5 KB gzipped), measured against the same bench on `origin/main`.
 - Data: `parts.toml` is 19.6 KB (1.9 KB deflated) for 134 rows; the sand3d tree rows are 165 KB (20 KB deflated) and their 134 GLBs 2.1 MB (534 KB deflated).
 
 ## Findings
+
+The load figures are in [`open-model-load.md`](../../../research/render-perf/open-model-load.md#6-built-at-load-time-against-decoded) § 6 and the two palette and ball findings in the [template guide](../../../docs/howto/write-a-sand3d-family-template.md#11-gotchas)'s gotchas.
 
 - A 16-triangle ringed ball cannot take lumps: pushing its 10 corners out makes shards. Turning each instead keeps neighbouring lobes from lining up into a square plan.
 - A light olive (luma over 120) snaps to a vivid grass green once darkened by the canopy shading, as sand3d found; drafting it 12% darker keeps it in family.

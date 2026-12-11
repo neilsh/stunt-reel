@@ -47,6 +47,10 @@ pub struct ShapeRow {
     pub lift: f32,
     /// The shape catalog's colour family, empty when it has none.
     pub family: String,
+    /// Its surface triangles, when the file has a `tris` column with a value.
+    pub tris: Option<u32>,
+    /// Its near island placements, 0 when the file has none.
+    pub near: u32,
 }
 
 /// Height in `[I1]` metres below which a catch-all box draws as a flat quad.
@@ -196,6 +200,9 @@ pub fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, String> {
     let max_at = [column("max_x")?, column("max_y")?, column("max_z")?];
     let lift_at = column("lift")?;
     let family_at = column("family")?;
+    // Later columns (P3a, #2404): a file without them reads as no triangles and no placements.
+    let tris_at = column("tris").ok();
+    let near_at = column("near").ok();
     lines
         .enumerate()
         .filter(|(_, line)| !line.trim().is_empty())
@@ -226,11 +233,20 @@ pub fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, String> {
             } else {
                 number(lift_at)?
             };
+            let count = |at_: Option<usize>| match at_.map(field) {
+                None | Some("") => Ok(None),
+                Some(text) => text
+                    .parse::<u32>()
+                    .map(Some)
+                    .map_err(|e| format!("{}: {e}", at())),
+            };
             Ok(ShapeRow {
                 id,
                 bounds,
                 lift,
                 family: field(family_at).to_string(),
+                tris: count(tris_at)?,
+                near: count(near_at)?.unwrap_or(0),
             })
         })
         .collect()

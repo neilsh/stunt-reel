@@ -77,14 +77,9 @@ mod tests {
 
     #[test]
     fn mix_matches_the_sand3d_style_mix() {
-        // parts/style.py: mix(542, 7) and mix(0, 0), worked by hand in Python.
+        // parts/style.py's mix(0, 0) and mix(542, 7), run in Python.
         assert_eq!(mix(0, 0), 0, "zero stays zero");
-        let h = 542u32
-            .wrapping_mul(0x9E37_79B1)
-            .wrapping_add(7u32.wrapping_mul(0x85EB_CA77));
-        let h = h ^ (h >> 15);
-        let h = h.wrapping_mul(0x2C1B_3C6D);
-        assert_eq!(mix(542, 7), h ^ (h >> 12), "same steps as style.py");
+        assert_eq!(mix(542, 7), 1_515_320_562, "style.py's value");
     }
 
     #[test]

@@ -48,6 +48,16 @@ def test_a_dress_row_does_not_map_its_id() -> None:
     assert open_coverage.coverage_from([_prop(1), _prop(2)], assets, []) == {1: "box", 2: "box"}
 
 
+def test_a_pack_template_row_maps_its_id(tmp_path: Path) -> None:
+    (tmp_path / "packs").mkdir()
+    (tmp_path / "props.toml").write_text('[[prop]]\nid = 9\nclass = "other"\n', encoding="utf-8")
+    (tmp_path / "packs" / "parts.toml").write_text(
+        '[[template]]\nid = 9\ntemplate = "tree"\nparams = { species = "round" }\n',
+        encoding="utf-8",
+    )
+    assert open_coverage.read_coverage(tmp_path) == {9: "model"}
+
+
 def test_real_open_data_matches_prop_sheet() -> None:
     spec = importlib.util.spec_from_file_location(
         "prop_sheet", REPO / "python/scripts/prop_sheet.py"

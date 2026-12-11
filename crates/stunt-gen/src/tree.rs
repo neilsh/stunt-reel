@@ -561,6 +561,48 @@ mod tests {
         }
     }
 
+    /// Build cost per triangle, without and with [`Model::finish`] (the settle, normals and
+    /// corner colours): `cargo test -p stunt-gen --release -- --ignored --nocapture ns_per_tri`.
+    #[test]
+    #[ignore = "a timing, not a check"]
+    #[expect(
+        clippy::disallowed_methods,
+        clippy::disallowed_types,
+        reason = "a timing run reads the clock; the crate's models never do"
+    )]
+    fn ns_per_tri() {
+        use crate::model::Model;
+        for text in ROWS {
+            let p: TreeParams = row(text).try_into().unwrap();
+            for budget in [60, 200, 980, 2000] {
+                let site = Site {
+                    size: [6.0, 9.0, 6.0],
+                    seed: 5,
+                    budget,
+                };
+                let rounds = 2000;
+                let (mut tris, mut placed, mut finished) = (0, 0.0, 0.0);
+                for _ in 0..rounds {
+                    let t = std::time::Instant::now();
+                    let mut m = Model::new();
+                    Tree::build(&p, &site, &mut m);
+                    placed += t.elapsed().as_secs_f64();
+                    tris = m.tris();
+                    let mesh = std::hint::black_box(m.finish(site.size));
+                    finished += t.elapsed().as_secs_f64();
+                    assert!(!mesh.triangles.is_empty(), "built");
+                }
+                let per = |secs: f64| secs * 1e9 / f64::from(rounds) / f64::from(tris);
+                println!(
+                    "{:>6} budget {budget:>4}: {tris:>4} tris, {:>5.0} ns/tri placed, {:>5.0} ns/tri with normals",
+                    format!("{:?}", p.species),
+                    per(placed),
+                    per(finished)
+                );
+            }
+        }
+    }
+
     #[test]
     fn foliage_never_draws_lighter_than_its_row() {
         let site = Site {

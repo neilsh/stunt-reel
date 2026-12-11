@@ -98,6 +98,19 @@ fn every_parts_colour_is_near_the_island_palette() {
     }
 }
 
+/// The pack's models hold at most 1.6 million triangles together, as the sand3d pack's must.
+#[test]
+fn the_parts_pack_holds_at_most_1_6m_triangles() {
+    let total: usize = parts_models()
+        .iter()
+        .map(|(_, _, m)| m.triangles.len())
+        .sum();
+    assert!(
+        total <= 1_600_000,
+        "the parts pack's models hold {total} triangles"
+    );
+}
+
 #[test]
 fn every_parts_model_builds_the_same_twice() {
     let first = parts_models();

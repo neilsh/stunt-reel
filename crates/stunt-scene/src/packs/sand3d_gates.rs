@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use crate::prop_assets::{load_glb, parse_pack, parse_shape_budgets, snap_distance};
+use crate::prop_assets::{load_glb, parse_pack, snap_distance};
 use crate::test_support::{read_props, repo_assets, repo_source, workspace_root};
 use stunt_core::contracts::MODE_13H_PALETTE;
 use stunt_core::world::{OpenModelMesh, PropOpenModel};
@@ -173,7 +173,11 @@ fn table_models() -> usize {
 pub(super) fn budget_inputs() -> HashMap<u16, (u32, u32)> {
     let path = workspace_root().join("data/open/shapes.csv");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    parse_shape_budgets(&text).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+    crate::island_features::parse_shapes(&text)
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+        .into_iter()
+        .filter_map(|r| r.tris.map(|tris| (r.id, (tris, r.near))))
+        .collect()
 }
 
 /// The least and greatest corner over every triangle corner of `mesh`.

@@ -750,50 +750,18 @@ pub(crate) fn build_template(
     Ok(mesh)
 }
 
-/// Each prop id's `(tris, near)` from the open-model folder's `shapes.csv`, rows with no `tris`
-/// skipped; none without the file.
+/// Each prop id's `(tris, near)` from the open-model folder's `shapes.csv`
+/// ([`crate::island_features::parse_shapes`]), rows with no `tris` skipped; none without the file.
 pub(crate) fn shape_budgets(assets: &OpenAssets<'_>) -> Result<HashMap<u16, (u32, u32)>, String> {
     let key = assets.open_key("shapes.csv");
-    match assets.text(&key)? {
-        Some(text) => parse_shape_budgets(&text).map_err(|e| format!("{key}: {e}")),
-        None => Ok(HashMap::new()),
-    }
-}
-
-/// [`shape_budgets`] of the text of a `shapes.csv`.
-pub(crate) fn parse_shape_budgets(text: &str) -> Result<HashMap<u16, (u32, u32)>, String> {
-    let mut lines = text.lines();
-    let header: Vec<&str> = lines.next().unwrap_or_default().split(',').collect();
-    let column = |name: &str| {
-        header
-            .iter()
-            .position(|h| *h == name)
-            .ok_or_else(|| format!("no {name} column"))
+    let Some(text) = assets.text(&key)? else {
+        return Ok(HashMap::new());
     };
-    let (id_col, tris_col, near_col) = (column("id")?, column("tris")?, column("near")?);
-    let mut budgets = HashMap::new();
-    for line in lines.filter(|l| !l.trim().is_empty()) {
-        let fields: Vec<&str> = line.split(',').collect();
-        let get = |col: usize| fields.get(col).map_or("", |s| s.trim());
-        let tris = get(tris_col);
-        if tris.is_empty() {
-            continue;
-        }
-        let id_text = get(id_col);
-        let id = u16::from_str_radix(id_text.trim_start_matches("0x"), 16)
-            .map_err(|e| format!("id {id_text:?}: {e}"))?;
-        let tris = tris
-            .parse::<u32>()
-            .map_err(|e| format!("id {id_text:?} tris: {e}"))?;
-        let near = match get(near_col) {
-            "" => 0,
-            n => n
-                .parse::<u32>()
-                .map_err(|e| format!("id {id_text:?} near: {e}"))?,
-        };
-        budgets.insert(id, (tris, near));
-    }
-    Ok(budgets)
+    let rows = crate::island_features::parse_shapes(&text).map_err(|e| format!("{key}: {e}"))?;
+    Ok(rows
+        .into_iter()
+        .filter_map(|r| r.tris.map(|tris| (r.id, (tris, r.near))))
+        .collect())
 }
 
 /// The shortest piece of a generator mesh that counts as a building mass, in metres.
@@ -2120,7 +2088,8 @@ mod tests {
     #[test]
     fn a_template_row_builds_its_model_within_its_budget() {
         let table = format!("[pack]\nkeep_orientation = true\n\n{TREE_ROW}yaw = 2\n");
-        let shapes = "id,tris,near\n0x0001,6,2000\n";
+        let shapes = "id,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,tris,near\n\
+            0x0001,0,0,0,4,9,3,,,6,2000\n";
         let source = mem_source(
             &[
                 ("open/packs/parts.toml", &table),
