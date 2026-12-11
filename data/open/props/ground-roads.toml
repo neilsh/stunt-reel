@@ -74,11 +74,11 @@ generator = "flat:road"
 
 [[prop]]
 id = 0x04C2
-generator = "flat:fill:grey"
+generator = "flat:apron:tiedown:64x44:5"
 
 [[prop]]
 id = 0x04C3
-generator = "flat:fill:grey"
+generator = "flat:apron:stands:48x80:2"
 
 [[prop]]
 id = 0x04D5
@@ -136,27 +136,27 @@ yaw = 1
 
 [[prop]]
 id = 0x04E7
-generator = "flat:link:lanes:132-168:24-60"
+generator = "flat:link:taxiway:132-168:24-60"
 
 [[prop]]
 id = 0x04EB
-generator = "flat:link:dashed:180-216:72-108"
+generator = "flat:link:taxiway:180-216:72-108"
 
 [[prop]]
 id = 0x04EF
-generator = "flat:link:lanes:120-156:36-72"
+generator = "flat:link:taxiway:120-156:36-72"
 
 [[prop]]
 id = 0x04F3
-generator = "flat:link:lanes:84-120:168-204"
+generator = "flat:link:taxiway:84-120:168-204"
 
 [[prop]]
 id = 0x04F4
-generator = "flat:tile:none:grey@160-320"
+generator = "flat:spur:24x128:35-:none:grey@160-320"
 
 [[prop]]
 id = 0x04F5
-generator = "flat:tile:none:grey@118-272"
+generator = "flat:spur:24x128:20+:none:grey@118-272"
 
 [[prop]]
 id = 0x051B
