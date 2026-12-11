@@ -120,6 +120,7 @@ pub const GENERATORS: &[&str] = &[
     "tower:water",
     "lighthouse",
     "tower:bridge",
+    "tower:bridge:road",
     "billboard",
     "landmark:pyramid",
     "landmark:pyramid:stepped",
@@ -979,6 +980,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "tower:water" => Some(tower_water()),
         "lighthouse" => Some(lighthouse()),
         "tower:bridge" => Some(tower_bridge()),
+        "tower:bridge:road" => Some(tower_bridge_road()),
         "billboard" => Some(billboard()),
         "rock:grey" => Some(nature::rock()),
         "cactus:green" => Some(nature::cactus()),
@@ -2114,15 +2116,35 @@ fn lighthouse() -> OpenModelMesh {
     mesh
 }
 
-/// The bridge tower as two red legs, three cross beams and a deck plate, in a unit box.
-fn tower_bridge() -> OpenModelMesh {
+/// A bridge tower's two red legs and three cross beams, in a unit box.
+fn tower_bridge_frame() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     cuboid(&mut mesh, [0.0, 0.0, 0.4], [0.15, 1.0, 0.6], STEEL_RED);
     cuboid(&mut mesh, [0.85, 0.0, 0.4], [1.0, 1.0, 0.6], STEEL_RED);
     for (low, high) in [(0.30, 0.34), (0.62, 0.66), (0.94, 1.0)] {
         cuboid(&mut mesh, [0.15, low, 0.42], [0.85, high, 0.58], STEEL_RED);
     }
+    mesh
+}
+
+/// The bridge tower as two red legs, three cross beams and a deck plate, in a unit box.
+fn tower_bridge() -> OpenModelMesh {
+    let mut mesh = tower_bridge_frame();
     cuboid(&mut mesh, [0.0, 0.12, 0.0], [1.0, 0.14, 1.0], ROOF_DARK);
+    mesh
+}
+
+/// The Golden Gate tower (0x0248-0x024B) as the bridge tower's legs and beams carrying the road
+/// through: an 8 m deck along `z` between the legs at the game shape's height, so the bridge's
+/// road pieces either side meet it rather than a plate below them.
+fn tower_bridge_road() -> OpenModelMesh {
+    let mut mesh = tower_bridge_frame();
+    cuboid(
+        &mut mesh,
+        [0.25, 0.39, 0.0],
+        [0.75, 0.42, 1.0],
+        nature::ROADBED,
+    );
     mesh
 }
 
@@ -2511,6 +2533,7 @@ mod tests {
             "tower:water",
             "lighthouse",
             "tower:bridge",
+            "tower:bridge:road",
             "billboard",
         ];
         for name in names {
