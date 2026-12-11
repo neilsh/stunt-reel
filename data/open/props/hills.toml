@@ -254,7 +254,7 @@ generator = "hill:canyon:1"
 [[prop]]
 id = 0x048B
 solid = true
-generator = "hill:canyon:1"
+generator = "hill:canyon:1:z"
 
 [[prop]]
 id = 0x048C

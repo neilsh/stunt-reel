@@ -471,6 +471,7 @@ pub const GENERATORS: &[&str] = &[
     "hill:patch:olive:4",
     "hill:canyon:0",
     "hill:canyon:1",
+    "hill:canyon:1:z",
     "hill:canyon:2",
     "hill:canyon:2:z",
     "hill:canyon:3",

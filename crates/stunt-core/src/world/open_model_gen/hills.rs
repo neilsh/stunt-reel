@@ -183,7 +183,7 @@ const TAN: Paint = Paint {
     bright: 8,
 };
 
-/// A gorge floor's dark brown: the timber ramp's dark end.
+/// Dark rock in shadow and the brown ramps: the timber ramp's dark end.
 const GORGE: Paint = Paint {
     base: 64,
     dim: 0,
@@ -1134,7 +1134,6 @@ const TABLE: &[(&str, &[Piece])] = &[
     (
         "hill:canyon:0",
         &[
-            Slab(rect!(0.0, 0.0, 1.0, 1.0), 0.0, 0.12, 1.0, GORGE),
             Slab(
                 &[[0.0, 0.0], [0.4, 0.0], [0.35, 0.45], [0.12, 0.5]],
                 0.0,
@@ -1168,13 +1167,6 @@ const TABLE: &[(&str, &[Piece])] = &[
     (
         "hill:canyon:1",
         &[
-            Slab(
-                &[[0.0, 0.0], [1.0, 0.0], [1.0, 0.8], [0.6, 1.0], [0.0, 1.0]],
-                0.0,
-                0.12,
-                1.0,
-                GORGE,
-            ),
             Slab(rect!(0.0, 0.0, 0.15, 1.0), 0.0, 1.0, 0.7, TAN),
             Slab(
                 &[
@@ -1209,21 +1201,6 @@ const TABLE: &[(&str, &[Piece])] = &[
     (
         "hill:canyon:2",
         &[
-            Slab(
-                &[
-                    [0.05, 0.15],
-                    [0.25, 0.0],
-                    [0.85, 0.0],
-                    [1.0, 0.25],
-                    [0.65, 0.75],
-                    [0.5, 1.0],
-                    [0.15, 1.0],
-                ],
-                0.0,
-                0.12,
-                1.0,
-                GORGE,
-            ),
             Slab(
                 &[
                     [0.0, 0.2],
@@ -1280,7 +1257,6 @@ const TABLE: &[(&str, &[Piece])] = &[
                 0.85,
                 TAN,
             ),
-            Slab(rect!(0.0, 0.6, 0.55, 1.0), 0.0, 0.1, 1.0, GORGE),
             Slab(
                 &[[0.0, 0.65], [0.15, 0.6], [0.15, 1.0], [0.0, 1.0]],
                 0.0,
@@ -1302,16 +1278,17 @@ const TABLE: &[(&str, &[Piece])] = &[
         &[
             Slab(
                 &[
-                    [0.05, 0.1],
-                    [1.0, 0.05],
+                    [0.12, 0.2],
+                    [0.5, 0.15],
+                    [1.0, 0.1],
                     [1.0, 0.7],
-                    [0.6, 0.75],
+                    [0.6, 0.6],
                     [0.3, 0.75],
-                    [0.0, 0.45],
+                    [0.12, 0.6],
                 ],
                 0.0,
-                0.12,
-                1.0,
+                0.6,
+                0.85,
                 GORGE,
             ),
             Slab(
@@ -1347,7 +1324,7 @@ const TABLE: &[(&str, &[Piece])] = &[
     (
         "hill:canyon:water",
         &[
-            Slab(rect!(0.0, 0.0, 1.0, 1.0), 0.0, 0.08, 1.0, GORGE),
+            Slab(rect!(0.0, 0.0, 1.0, 1.0), 0.0, 0.04, 1.0, TAN),
             Slab(
                 &[
                     [0.3, 0.6],
@@ -1356,8 +1333,8 @@ const TABLE: &[(&str, &[Piece])] = &[
                     [0.75, 1.0],
                     [0.25, 1.0],
                 ],
-                0.08,
-                0.1,
+                0.04,
+                0.06,
                 1.0,
                 WATER,
             ),
@@ -1467,7 +1444,6 @@ const TABLE: &[(&str, &[Piece])] = &[
     (
         "hill:canyon:5",
         &[
-            Slab(rect!(0.0, 0.0, 1.0, 1.0), 0.0, 0.1, 1.0, GORGE),
             Slab(
                 &[
                     [0.0, 0.0],
@@ -1485,9 +1461,9 @@ const TABLE: &[(&str, &[Piece])] = &[
             Slab(
                 &[
                     [0.6, 0.15],
-                    [0.88, 0.5],
+                    [1.0, 0.5],
                     [0.75, 0.75],
-                    [0.88, 1.0],
+                    [0.95, 1.0],
                     [0.5, 1.0],
                     [0.38, 0.55],
                 ],
@@ -1633,6 +1609,24 @@ mod tests {
                             !inside,
                             "{name}: {a:?} {b:?} {c:?} blocks the bore at {p:?}"
                         );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_bore_roof_lies_under_its_field() {
+        for (name, pieces) in TABLE {
+            for piece in *pieces {
+                let Bored(_, _, heights, super::Bore(i0, i1, roof), _) = *piece else {
+                    continue;
+                };
+                for row in heights {
+                    for (i, &h) in row.iter().enumerate() {
+                        if i1 > i0 && (i0..=i1).contains(&i) {
+                            assert!(h > roof, "{name}: corner {i} at {h} under the roof {roof}");
+                        }
                     }
                 }
             }
