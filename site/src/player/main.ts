@@ -6,7 +6,7 @@ import { readCatalogue, type Film } from "./library/catalogue";
 import { Library } from "./library/dialog";
 import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
 import type { FitReply } from "./fit-worker.ts";
-import { filmId, ownLabel, sortOwnFiles, type OwnFile, type OwnFilm } from "./own/files";
+import { filmId, holdFilm, ownLabel, sortOwnFiles, type Held, type OwnFile, type OwnFilm } from "./own/files";
 import { chosenFiles, droppedFiles } from "./own/pick";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
@@ -79,7 +79,9 @@ let wasmMemory: WebAssembly.Memory | null = null;
 let ownFilms: OwnFilm[] = [];
 /** Each own film's script, read when the files were given, to id it. */
 const ownScripts = new Map<OwnFilm, Uint8Array>();
-/** The own films by catalogue id, for the library's rows. */
+/** The own films with their scripts' catalogue ids, one per script and `.ALL`. */
+const ownHeld: Held[] = [];
+/** The first own film of each catalogue id, which the library's rows play. */
 const ownById = new Map<string, OwnFilm>();
 /** The film library, once it opens. */
 let library: Library | null = null;
@@ -223,10 +225,8 @@ async function readOwn(film: OwnFilm) {
 
 async function load() {
   const count = ++loadCount;
-  const look = lookSelect.value;
   const film = filmSelect.value;
   syncShapes();
-  const shapes = shapesSelect.value;
   if (needsOpenModels() && !player.has_open_models()) {
     waitingForModels = true;
     sayOpenModelsPending();
@@ -244,6 +244,9 @@ async function load() {
     }
     if (count !== loadCount) return; // another film was chosen meanwhile
   }
+  // Read after the file: Look or Shapes may have changed while it was read.
+  const look = lookSelect.value;
+  const shapes = shapesSelect.value;
   const started = performance.now();
   try {
     if (film.startsWith("kit:")) {
@@ -284,7 +287,7 @@ function shapesNote() {
   const ids = hexes.length > 4 ? `${hexes.slice(0, 4).join(", ")}…` : hexes.join(", ");
   const boxes = boxed.length === 0
     ? ""
-    : ` ${boxed.length === 1 ? "Its custom shape" : `${boxed.length} custom shapes`} (${ids}) ${boxed.length === 1 ? "draws as a plain box" : "draw as plain boxes"}: only the film's own .ALL holds ${boxed.length === 1 ? "it" : "them"}.`;
+    : ` ${boxed.length === 1 ? "One shape" : `${boxed.length} shapes`} (${ids}) ${boxed.length === 1 ? "has no model here and draws as a plain box" : "have no model here and draw as plain boxes"}; a film's own custom shapes are only in its .ALL.`;
   const shapes = player.shapes();
   if (shapes === "open") return ` Drawn with stand-in models, not the original shapes.${boxes}`;
   if (shapes === "game") return ` Drawn with your game's shapes.${boxes}`;
@@ -719,49 +722,49 @@ async function takeOwnFiles(files: OwnFile[]) {
   const problems: string[] = [];
   if (res.length > 0) {
     say(`Reading the game's ${res.length} .RES files…`);
+    // Read them all before swapping, so a film loading meanwhile never sees half a folder.
+    const read = await Promise.all(res.map((file) => file.bytes().then((bytes) => ({ file, bytes }), (error) => ({ file, error }))));
     player.clear_game_files();
-    for (const file of res) {
+    for (const one of read) {
       try {
-        player.add_game_file(file.path, await file.bytes());
+        if ("error" in one) throw one.error;
+        player.add_game_file(one.file.path, one.bytes);
       } catch (error) {
-        problems.push(String(error));
+        problems.push(`${one.file.path}: ${error}`);
       }
     }
   }
-  // New films join those given before; a script given again (by its hash) keeps its first
-  // entry, which takes the .ALL given with it if it had none.
-  const added: OwnFilm[] = [];
-  let relabel = false;
+  // New films join those given before, one entry per script and .ALL (holdFilm).
+  let changed = false;
   let given: OwnFilm | undefined; // the entry of the last film given, new or not
   for (const film of films) {
     try {
       const bytes = await film.flm.bytes();
       const id = await filmId(bytes);
-      const known = ownById.get(id);
-      given = known ?? film;
-      if (known) {
-        if (!known.all && film.all) [known.all, relabel] = [film.all, true];
-        continue;
-      }
-      ownScripts.set(film, bytes);
-      ownById.set(id, film);
-      added.push(film);
+      const held = await holdFilm(ownHeld, id, film);
+      given = held.entry;
+      changed ||= held.changed;
+      ownScripts.set(held.entry, bytes);
+      if (!ownById.has(id)) ownById.set(id, held.entry);
     } catch (error) {
       problems.push(`${film.flm.path}: ${error}`);
     }
   }
-  if (added.length > 0 || relabel) {
-    ownFilms = [...ownFilms, ...added];
+  const before = ownFilms.length;
+  if (changed) {
+    ownFilms = ownHeld.map((h) => h.film);
     ownGroup.replaceChildren(...ownFilms.map((film, i) => new Option(ownLabel(film, ownFilms), `own:${i}`)));
     ownGroup.hidden = false;
     library?.setOwn(new Set(ownById.keys()));
   }
   const game = player.has_game_shapes();
   const parts = [
-    films.length > 0 ? `${films.length} ${films.length === 1 ? "film" : "films"} (${added.length} new) in the Film menu under Your files` : "",
+    films.length > 0 ? `${films.length} ${films.length === 1 ? "film" : "films"} (${ownFilms.length - before} new) in the Film menu under Your files` : "",
     res.length > 0 ? (game ? "your game's shapes, which Shapes can choose" : "no game shapes: none of the .RES files holds any") : "",
   ].filter(Boolean);
   if (films.length === 1 && given) {
+    // A film given with its .ALL starts on it, whatever Shapes was left on.
+    if (given.all) shapesChoice = "own";
     filmSelect.value = `own:${ownFilms.indexOf(given)}`;
     await load();
     if (problems.length > 0) say(problems.join("; "), true);

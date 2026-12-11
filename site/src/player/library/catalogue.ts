@@ -241,8 +241,9 @@ export function alsoIn(film: Film): string {
   return folders.length > 0 ? `also in ${folders.join(", ")}` : "";
 }
 
-/** The line a row shows for a film that cannot be played, or null for one that can: any film
- *  plays from the visitor's own copy, when *own* (their files' ids) holds it. */
+/** The line a row shows for a film that cannot be played, or null for one the page offers to
+ *  play: a film *own* (the visitor's files' ids) holds is offered from their copy, which may
+ *  still fail to load. */
 export function unplayable(film: Film, own: Set<string> = new Set()): string | null {
   if (own.has(film.id)) return null;
   if (film.status === "yours") return "Needs your own copy";

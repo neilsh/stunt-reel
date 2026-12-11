@@ -64,3 +64,36 @@ export function ownLabel(film: OwnFilm, all: OwnFilm[]): string {
   const clash = all.some((other) => other !== film && other.name.toUpperCase() === film.name.toUpperCase());
   return `${clash ? film.flm.path : film.name} (yours${film.all ? "" : ", no .ALL"})`;
 }
+
+/** A film the page holds, by its script's catalogue id. */
+export interface Held {
+  id: string;
+  film: OwnFilm;
+}
+
+/**
+ * Adds *film*, whose script has catalogue id *id*, to *held* unless it is there already: the
+ * same script with no `.ALL`, or with the same `.ALL` (by size, then hash). The same script with
+ * another `.ALL` is another film (`SIDEM1D` and `SIDEM1S` share one script). A held entry with
+ * no `.ALL` takes the one given. Returns the entry the film plays as and whether *held* changed.
+ */
+export async function holdFilm(held: Held[], id: string, film: OwnFilm): Promise<{ entry: OwnFilm; changed: boolean }> {
+  const same = held.filter((h) => h.id === id).map((h) => h.film);
+  if (!film.all) {
+    const entry = same[0];
+    if (entry) return { entry, changed: false };
+  } else {
+    const bare = same.find((f) => !f.all);
+    if (bare) {
+      bare.all = film.all;
+      return { entry: bare, changed: true };
+    }
+    for (const other of same) {
+      if (other.all!.size === film.all.size && (await sha256Hex(await other.all!.bytes())) === (await sha256Hex(await film.all.bytes()))) {
+        return { entry: other, changed: false };
+      }
+    }
+  }
+  held.push({ id, film });
+  return { entry: film, changed: true };
+}

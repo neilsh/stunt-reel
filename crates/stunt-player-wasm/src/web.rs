@@ -231,8 +231,8 @@ impl Player {
             .map_or_else(String::new, |f| f.drawn.name().to_owned())
     }
 
-    /// The loaded film's actor shapes that no shape source supplies, which draw as plain boxes:
-    /// a custom shape whose `.ALL` is missing.
+    /// The loaded film's actor shapes that no shape source supplies, which draw as plain boxes,
+    /// such as a custom shape whose `.ALL` is missing.
     #[must_use]
     pub fn boxed_shapes(&self) -> Vec<u16> {
         self.boxed.clone()
