@@ -330,7 +330,12 @@ pub(super) fn prism(
 }
 
 /// Appends `a b c` wound away from `inside`, skipping a degenerate one.
-fn outward(mesh: &mut OpenModelMesh, [a, b, c]: [[f32; 3]; 3], inside: [f32; 3], paint: Paint) {
+pub(super) fn outward(
+    mesh: &mut OpenModelMesh,
+    [a, b, c]: [[f32; 3]; 3],
+    inside: [f32; 3],
+    paint: Paint,
+) {
     let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
     let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
     let n = [
