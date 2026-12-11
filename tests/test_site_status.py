@@ -162,3 +162,12 @@ def test_coverage_svg_has_one_line_per_status() -> None:
     svg = coverage_svg([CoveragePoint("2026-01-01", "a" * 40, 1, 2, 3)])
     assert svg.count("<polyline") == 3
     assert "\n" not in svg
+
+
+def test_status_page_puts_pace_after_parity() -> None:
+    page = status_page(
+        [], {}, {}, [], shallow=False, history_url=None, pace=["## Pace", "", "pace here"]
+    )
+    assert page.index("No expected parity scores") < page.index("## Pace")
+    assert page.index("pace here") < page.index("No example sheets")
+    assert "## Pace" not in status_page([], {}, {}, [], shallow=False, history_url=None)
