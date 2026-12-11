@@ -28,6 +28,8 @@ const recordButton = $<HTMLButtonElement>("record");
 
 /** `?debug` in the address turns on the shape inspector (#2249): click an object to see its shape. */
 const debug = new URLSearchParams(location.search).has("debug");
+/** `?noclip` opens the device without clip-distances, as an adapter lacking them does (#2136). */
+const noClip = new URLSearchParams(location.search).has("noclip");
 const pickBox = $<HTMLDivElement>("pick-box");
 const inspector = $<HTMLElement>("inspector");
 
@@ -56,12 +58,11 @@ function androidHint() {
   status.append(" On Android, ", link, " may turn WebGPU off; chrome://gpu shows whether it is enabled.");
 }
 
-/** The adapter must offer clip-distances, which the classic look's shaders enable. */
+/** Why WebGPU cannot open here, or null. Without clip-distances the shaders take a variant. */
 async function webgpuProblem(): Promise<string | null> {
   if (!("gpu" in navigator)) return "This browser has no WebGPU. Try desktop Chrome.";
   const adapter = await (navigator as any).gpu.requestAdapter({ powerPreference: "high-performance" });
   if (!adapter) return "WebGPU is present but offered no adapter: it may be turned off, or this GPU is not supported.";
-  if (!adapter.features.has("clip-distances")) return "This browser's WebGPU lacks the clip-distances feature the player needs. Try desktop Chrome.";
   return null;
 }
 
@@ -731,7 +732,7 @@ async function main() {
   const problem = await webgpuProblem();
   if (problem) {
     say(problem, true);
-    if (/Android/i.test(navigator.userAgent) && !problem.includes("clip-distances")) androidHint();
+    if (/Android/i.test(navigator.userAgent)) androidHint();
     return;
   }
   say("Downloading the player and the demo kit…");
@@ -741,7 +742,8 @@ async function main() {
   const [wasm, kit] = await Promise.all([init({ module_or_path: module }), kitBytes]);
   wasmMemory = wasm.memory;
   fitCanvas();
-  player = await Player.open(canvas, kit);
+  player = await Player.open(canvas, kit, !noClip);
+  stats.clipDistances = player.clip_distances() ? 1 : 0;
   player.resize(canvas.width, canvas.height);
   if (openBytes) {
     takeOpenModels(openBytes);

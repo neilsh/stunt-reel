@@ -91,10 +91,13 @@ enum Inspector {
 
 #[wasm_bindgen]
 impl Player {
-    /// Opens WebGPU on `canvas` and reads the kit zip; no film is loaded yet.
+    /// Opens WebGPU on `canvas` and reads the kit zip; no film is loaded yet. With
+    /// `clip_distances` false the device goes without them even where the adapter offers them,
+    /// as on an adapter that lacks them (Firefox on Windows).
     pub async fn open(
         canvas: web_sys::HtmlCanvasElement,
         kit_zip: Vec<u8>,
+        clip_distances: bool,
     ) -> Result<Self, JsValue> {
         let kit = Kit::from_zip(&kit_zip).map_err(js_error)?;
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor {
@@ -104,9 +107,10 @@ impl Player {
         let surface = instance
             .create_surface(wgpu::SurfaceTarget::Canvas(canvas.clone()))
             .map_err(js_error)?;
-        let (adapter, device, queue) = stunt_render::renderer::acquire_async(&instance, &surface)
-            .await
-            .map_err(js_error)?;
+        let (adapter, device, queue) =
+            stunt_render::renderer::acquire_async(&instance, &surface, clip_distances)
+                .await
+                .map_err(js_error)?;
         device.on_uncaptured_error(std::sync::Arc::new(|error: wgpu::Error| {
             web_sys::console::error_1(&JsValue::from_str(&format!("wgpu: {error}")));
         }));
@@ -300,6 +304,15 @@ impl Player {
                 .map(CameraChoice::name)
                 .collect()
         })
+    }
+
+    /// Whether the device has clip distances; without them the shaders take the variant
+    /// that draws outlines without the band around the view.
+    #[must_use]
+    pub fn clip_distances(&self) -> bool {
+        self.device
+            .features()
+            .contains(wgpu::Features::CLIP_DISTANCES)
     }
 
     /// False while the chosen film camera's slot holds no object, so the film's own camera

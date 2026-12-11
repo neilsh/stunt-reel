@@ -19,6 +19,10 @@ bytemuck = { workspace = true, features = ["derive"] }
 glam.workspace = true
 pollster = "1.0"
 
+[dev-dependencies]
+# Validates the shader variant without clip distances (`shader.rs`); the version wgpu uses.
+naga = { version = "31.0", features = ["wgsl-in"] }
+
 # Out of the default `cargo test`: `mise run test-rust` runs it as parallel processes
 # (python/scripts/test_rust.py), and `cargo test --test gpu` still runs it whole.
 [[test]]

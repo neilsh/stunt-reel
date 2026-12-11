@@ -263,3 +263,14 @@ The encoded models are 49.8 MB and decode on the page in 165 ms.
 So CTRY on open models stays within the plan's 512 MB of wasm heap plus GPU (253 MiB plus 188 MiB), INTRO does not (400 MiB plus 207 MiB), INTRO's load is over the 1 s rule, and the two long community films are far over both: the cost grows with the film, not only with the island and the models, as the plan had assumed.
 Natively (`stuntreel --force-open-models --report-timing`, release build) the cause shows: CTRY's world holds 350 static props and builds in 24 ms, `ACCIDENT`'s 112,402 props in 6.4 s and `BACKSTAB`'s 120,284 props (96,172 un-baked nodes on 1,005 shared meshes) in 8.9 s, about 140 million instanced vertices each.
 The kit island is the same for all three, so the world's size follows the film; which film data adds the props (most likely the island's level-of-detail cut taken over the film's whole camera path) was not traced.
+
+## The clip-distances shader variant in Firefox (#2136)
+
+The player now opens on an adapter without `clip-distances`: the device goes without the feature and `crates/stunt-render/src/shader.rs` builds `mode13h.wgsl` without its clip distances, so the outline lines lose the band around the view (`EDGE_CLIP_BAND`) and a viewer look drops its terrain outlines by placing them outside the view instead.
+`?noclip` in the player's address forces the variant where the adapter has the feature, and `window.playerStats.clipDistances` says which the device has.
+Checked in headless Firefox 162 with WebGPU on lavapipe (the adapter offers the feature), on the built site served by `astro preview`, CTRY with its own `.ALL` paused at seek values 300, 700 and 1100 in each look (nine canvases each way):
+
+- The variant draws all nine canvases with no WebGPU errors.
+- Against the clip-distances device, the variant differs by 0 to 5 pixels of a 320 by 240 canvas in the classic look and by 5 to 629 in the modern and diagnostic looks; in the one inspected (modern, 300) the differing pixels lie along one long line across the ground.
+- With `EDGE_CLIP_BAND` set to 1,000,000 on the clip-distances device, all nine canvases match the variant's pixel for pixel, so on these canvases the variant's only difference is the band, which lavapipe's line rasteriser needs ([`lavapipe-line-clip.md`](../../../research/parity/lavapipe/lavapipe-line-clip.md)); a GPU without the feature, such as Firefox on the owner's Windows laptop, is not yet checked.
+

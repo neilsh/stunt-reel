@@ -26,7 +26,7 @@ https://github.com/user-attachments/assets/247e58bd-f4c1-44cb-9f64-92ccfcba8f1f
 
 [![The film player: INTRO.FLM's red triplane on the airfield in the modern look, with film, look, play, speed and seek controls](work/2026-12/2129_web-player/images/film-player-intro-modern.png)](https://neilsh.github.io/stunt-reel/player/)
 
-*[Play a film in your browser](https://neilsh.github.io/stunt-reel/player/): the demo's `CTRY.FLM` and `INTRO.FLM`, or your own `.FLM` and `.ALL`, in the Classic, Modern or Diagnostic look (the renderer compiled to WebAssembly, drawing with WebGPU). It needs WebGPU with the `clip-distances` feature: tested in desktop Chrome; Firefox and Safari are untested.*
+*[Play a film in your browser](https://neilsh.github.io/stunt-reel/player/): the demo's `CTRY.FLM` and `INTRO.FLM`, or your own `.FLM` and `.ALL`, in the Classic, Modern or Diagnostic look (the renderer compiled to WebAssembly, drawing with WebGPU). It needs WebGPU: tested in desktop Chrome, and in headless Firefox on Linux with a software GPU; Safari is untested.*
 
 ---
 
