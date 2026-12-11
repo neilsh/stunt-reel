@@ -268,6 +268,31 @@ pub enum PlayerLook {
     Diagnostic,
 }
 
+/// The modern look's quality preset: what the page's Quality select chooses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
+pub enum Quality {
+    /// Detail, bloom and antialiasing off, for weak GPUs.
+    Low,
+    /// The look as `stuntreel --look modern` defaults it. The default.
+    #[default]
+    Standard,
+    /// Standard plus opt-in sun shadows and clouds.
+    High,
+}
+
+impl Quality {
+    /// The preset named `name` (`low`, `standard` or `high`, lowercase only), if any.
+    #[must_use]
+    pub fn parse(name: &str) -> Option<Self> {
+        match name {
+            "low" => Some(Self::Low),
+            "standard" => Some(Self::Standard),
+            "high" => Some(Self::High),
+            _ => None,
+        }
+    }
+}
+
 impl PlayerLook {
     /// The look named `name` (`classic`, `modern` or `diagnostic`), if any.
     #[must_use]
@@ -291,11 +316,12 @@ impl PlayerLook {
     }
 
     /// The render options: the modern look's finish as `stuntreel --look modern` defaults it,
-    /// without its opt-in sun shadows and clouds.
+    /// without its opt-in sun shadows and clouds. `quality` changes only the modern look's
+    /// effects; the classic and diagnostic looks ignore it.
     #[must_use]
-    pub fn options(self) -> RenderOptions {
+    pub fn options(self, quality: Quality) -> RenderOptions {
         let modern = self == Self::Modern;
-        RenderOptions {
+        let mut options = RenderOptions {
             look: match self {
                 Self::Classic => Look::Mode13h,
                 Self::Modern => Look::Modern,
@@ -322,7 +348,22 @@ impl PlayerLook {
             },
             labels: self == Self::Diagnostic,
             ..RenderOptions::default()
+        };
+        if modern {
+            match quality {
+                Quality::Low => {
+                    options.effects.detail = false;
+                    options.effects.bloom = false;
+                    options.effects.antialias = false;
+                }
+                Quality::Standard => {}
+                Quality::High => {
+                    options.effects.sun_shadows = true;
+                    options.effects.clouds = true;
+                }
+            }
         }
+        options
     }
 }
 
@@ -343,17 +384,58 @@ mod tests {
 
     #[test]
     fn only_the_modern_look_takes_the_finish_and_detail() {
-        let modern = PlayerLook::Modern.options();
+        let modern = PlayerLook::Modern.options(Quality::Standard);
         assert_eq!(modern.look, Look::Modern);
         assert!(modern.effects.bloom && modern.effects.antialias && !modern.effects.sun_shadows);
         assert_eq!(modern.effects.smoke, Smoke::Billboards);
         assert_eq!(PlayerLook::Modern.scenery_detail(), MODERN_SCENERY_DETAIL);
         for look in [PlayerLook::Classic, PlayerLook::Diagnostic] {
-            assert_eq!(look.options().effects, ModernEffects::default());
+            assert_eq!(
+                look.options(Quality::Standard).effects,
+                ModernEffects::default()
+            );
             assert_eq!(look.scenery_detail(), 1);
         }
-        assert!(PlayerLook::Diagnostic.options().labels);
-        assert!(!PlayerLook::Classic.options().labels);
+        assert!(PlayerLook::Diagnostic.options(Quality::Standard).labels);
+        assert!(!PlayerLook::Classic.options(Quality::Standard).labels);
+    }
+
+    #[test]
+    fn classic_and_diagnostic_ignore_the_quality() {
+        for look in [PlayerLook::Classic, PlayerLook::Diagnostic] {
+            let low = look.options(Quality::Low);
+            assert_eq!(low, look.options(Quality::Standard));
+            assert_eq!(low, look.options(Quality::High));
+        }
+    }
+
+    #[test]
+    fn high_adds_the_modern_looks_sun_shadows_and_clouds() {
+        let standard = PlayerLook::Modern.options(Quality::Standard);
+        let high = PlayerLook::Modern.options(Quality::High);
+        assert!(!standard.effects.sun_shadows && !standard.effects.clouds);
+        assert!(high.effects.sun_shadows && high.effects.clouds);
+    }
+
+    #[test]
+    fn low_turns_off_the_modern_looks_detail_bloom_and_antialias() {
+        let mut standard = PlayerLook::Modern.options(Quality::Standard);
+        let low = PlayerLook::Modern.options(Quality::Low);
+        assert!(!low.effects.detail && !low.effects.bloom && !low.effects.antialias);
+        standard.effects.detail = false;
+        standard.effects.bloom = false;
+        standard.effects.antialias = false;
+        assert_eq!(low.effects, standard.effects);
+    }
+
+    #[test]
+    fn qualities_parse_by_name() {
+        assert_eq!(Quality::parse("low"), Some(Quality::Low));
+        assert_eq!(Quality::parse("standard"), Some(Quality::Standard));
+        assert_eq!(Quality::parse("high"), Some(Quality::High));
+        assert_eq!(Quality::parse("High"), None);
+        assert_eq!(Quality::parse(""), None);
+        assert_eq!(Quality::default(), Quality::Standard);
     }
 
     #[test]

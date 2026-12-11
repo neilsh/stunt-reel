@@ -14,6 +14,7 @@ const stage = $<HTMLDivElement>("stage");
 const status = $<HTMLDivElement>("status");
 const filmSelect = $<HTMLSelectElement>("film");
 const lookSelect = $<HTMLSelectElement>("look");
+const qualitySelect = $<HTMLSelectElement>("quality");
 const shapesSelect = $<HTMLSelectElement>("shapes");
 const cameraSelect = $<HTMLSelectElement>("camera");
 const frameBox = $<HTMLDivElement>("frame");
@@ -30,6 +31,30 @@ const recordButton = $<HTMLButtonElement>("record");
 const debug = new URLSearchParams(location.search).has("debug");
 const pickBox = $<HTMLDivElement>("pick-box");
 const inspector = $<HTMLElement>("inspector");
+
+/** The player's quality presets, from the lightest to the sharpest. */
+const QUALITIES = ["low", "standard", "high"] as const;
+type Quality = (typeof QUALITIES)[number];
+const isQuality = (value: string | null): value is Quality =>
+  value !== null && (QUALITIES as readonly string[]).includes(value);
+const QUALITY_KEY = "stunt-reel-player-quality";
+
+/** The preset this visit starts on: `?quality=` wins for the visit, then the remembered one. */
+function startQuality(): Quality {
+  const asked = new URLSearchParams(location.search).get("quality");
+  if (isQuality(asked)) return asked;
+  try {
+    const remembered = localStorage.getItem(QUALITY_KEY);
+    if (isQuality(remembered)) return remembered;
+  } catch {
+    // Storage refused (a private window): start at standard.
+  }
+  return "standard";
+}
+
+/** The preset in force; `low` draws fewer pixels than the display's own ratio. */
+let quality = startQuality();
+qualitySelect.value = quality;
 
 function say(text: string, error = false) {
   status.textContent = text;
@@ -168,9 +193,10 @@ function toggleSound() {
   soundButton.setAttribute("aria-pressed", String(soundOn));
 }
 
-/** Fits the canvas's drawing size to its displayed size, in device pixels. */
+/** Fits the canvas's drawing size to its displayed size, in device pixels; `low` stops at 1. */
 function fitCanvas() {
-  const scale = window.devicePixelRatio || 1;
+  const device = window.devicePixelRatio || 1;
+  const scale = quality === "low" ? Math.min(device, 1) : device;
   const width = Math.max(1, Math.round(canvas.clientWidth * scale));
   const height = Math.max(1, Math.round(canvas.clientHeight * scale));
   if (canvas.width !== width || canvas.height !== height) {
@@ -412,6 +438,26 @@ function changeLook() {
   }
   closeInspector();
   say(`${lookSelect.selectedOptions[0].text} look in ${Math.round(performance.now() - started)} ms; the first frames may stutter while the browser compiles its shaders.`);
+}
+
+/** The Quality picker: the preset takes effect at once, is remembered, and refits the canvas. */
+function changeQuality() {
+  const value = qualitySelect.value as Quality;
+  const started = performance.now();
+  try {
+    player.set_quality(value);
+  } catch (error) {
+    say(`Could not switch the quality: ${error}`, true);
+    return;
+  }
+  quality = value;
+  try {
+    localStorage.setItem(QUALITY_KEY, value);
+  } catch {
+    // Storage refused (a private window): the choice lasts this visit only.
+  }
+  fitCanvas();
+  say(`${qualitySelect.selectedOptions[0].text} quality in ${Math.round(performance.now() - started)} ms.`);
 }
 
 /** Lists the loaded film's own cameras under the picker's Film cameras group. A chosen camera
@@ -743,13 +789,14 @@ async function main() {
   fitCanvas();
   player = await Player.open(canvas, kit);
   player.resize(canvas.width, canvas.height);
+  if (quality !== "standard") player.set_quality(quality);
   if (openBytes) {
     takeOpenModels(openBytes);
     openBytes = null;
   }
   load();
 
-  for (const control of [filmSelect, lookSelect, cameraSelect, speedSelect, playButton, soundButton, seek]) control.disabled = false;
+  for (const control of [filmSelect, lookSelect, qualitySelect, cameraSelect, speedSelect, playButton, soundButton, seek]) control.disabled = false;
   if (typeof MediaRecorder !== "undefined" && typeof canvas.captureStream === "function") {
     recordButton.disabled = false;
     recordButton.addEventListener("click", () => (recorder ? stopRecording() : startRecording()));
@@ -762,6 +809,7 @@ async function main() {
   filmSelect.addEventListener("change", load);
   shapesSelect.addEventListener("change", changeShapes);
   lookSelect.addEventListener("change", changeLook);
+  qualitySelect.addEventListener("change", changeQuality);
   speedSelect.addEventListener("change", () => {
     player.set_speed(Number(speedSelect.value));
     for (const voice of voices) if (voice) voice.playbackRate.value = Number(speedSelect.value);

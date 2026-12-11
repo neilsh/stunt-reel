@@ -138,6 +138,11 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
           <option value="modern">Modern</option>
           <option value="diagnostic">Diagnostic</option>
         </select></label>
+        <label>Quality <select id="quality" disabled>
+          <option value="low">Low</option>
+          <option value="standard" selected>Standard</option>
+          <option value="high">High</option>
+        </select></label>
         <label>Camera <select id="camera" disabled>
           <option value="film">Film (with cuts)</option>
           <optgroup id="film-cameras" label="Film cameras" hidden></optgroup>
