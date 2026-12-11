@@ -166,6 +166,14 @@ solid = true
 generator = "hedge"
 
 [[prop]]
+id = 0x0451
+generator = "ground:slab:stone"
+
+[[prop]]
+id = 0x0453
+generator = "ground:slab:stone"
+
+[[prop]]
 id = 0x046A
 solid = true
 generator = "lot:house:2"
@@ -176,15 +184,39 @@ solid = true
 generator = "lot:house"
 
 [[prop]]
+id = 0x0470
+generator = "ground:slab:olive"
+
+[[prop]]
+id = 0x0472
+generator = "ground:ridge:olive"
+
+[[prop]]
+id = 0x04FA
+generator = "ground:ridge:olive"
+
+[[prop]]
+id = 0x0514
+generator = "ground:slab:stone"
+
+[[prop]]
 id = 0x05A8
 min = [-4.0, 0.0, -4.0]
 max = [4.0, 8.2, 4.0]
 generator = "transformer"
 
 [[prop]]
+id = 0x05C4
+generator = "ground:slab:olive"
+
+[[prop]]
 id = 0x05C9
 solid = true
 generator = "hedge"
+
+[[prop]]
+id = 0x0607
+generator = "ground:slab:stone"
 
 [[prop]]
 id = 0x0669
