@@ -2,7 +2,7 @@
 
 ## Status
 
-proposed 2026-12-11 for [#2414](https://github.com/neilsh/stunt-reel/issues/2414), step 3 of the [film picker plan](../../work/2026-12/2129_web-player/plan-film-picker.md); the owner chose hosting by collection, scripts first, staging from the pinned archive and initials only in the plan's [decisions](../../work/2026-12/2129_web-player/plan-film-picker.md#decisions) (2026-12-10 and 2026-12-11).
+accepted 2026-12-11 (proposed the same day) for [#2414](https://github.com/neilsh/stunt-reel/issues/2414), step 3 of the [film picker plan](../../work/2026-12/2129_web-player/plan-film-picker.md); the owner chose hosting by collection, scripts first, staging from the pinned archive and initials only in the plan's [decisions](../../work/2026-12/2129_web-player/plan-film-picker.md#decisions) (2026-12-10 and 2026-12-11).
 It replaces D5 of the [web player plan](../../work/2026-12/2129_web-player/plan.md#decisions) (a community film only with its author's permission).
 Once the deploy first serves a script it amends `NOTICE.md` § Distribution terms of the player, `corpus/README.md`'s statement that the project neither links, hosts nor redistributes community files, and [ADR 0067](0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)'s exclusion of community films from what the site serves; the pull request that adds the staging edits those three files.
 
