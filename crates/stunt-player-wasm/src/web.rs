@@ -196,7 +196,7 @@ impl Player {
         self.game.has_shapes()
     }
 
-    /// Takes the open models the worker fitted, as `fit_open_models` encoded them.
+    /// Takes the open models the worker fitted, as `FittedModels::encode` encoded them.
     pub fn set_open_models(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
         self.open_models = Some(decode_open_models(bytes).map_err(js_error)?);
         Ok(())

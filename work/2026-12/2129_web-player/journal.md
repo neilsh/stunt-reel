@@ -314,7 +314,7 @@ Checked in headless Firefox 162 with WebGPU on lavapipe (the adapter offers the 
 
 ## The open models' 3.3 s wait traced (#2445)
 
-The player now marks each load stage in `window.playerStats` as `<stage>At`, in ms since the page's navigation started, and as a performance mark of the same name: the page's `main`, `compiled`, `instantiated`, `playerOpen` and `filmLoaded`, the worker's spawn (`fitSpawn`), the worker's own stages (`workerScript` to `workerEncoded`, sent with its reply on the epoch clock), and the reply's arrival (`openReply`) and decode (`openOnPage`); `openEncodeMs` splits the encode from the fit, which `fit_open_models` now returns unencoded.
+The player now marks each load stage in `window.playerStats` as `<stage>At`, in ms since the page's navigation started, and as a performance mark of the same name: the page's `main`, `compiled`, `instantiated`, `playerOpen` and `filmLoaded`, the worker's spawn (`fitSpawn`), the worker's own stages (`workerWorkerOrigin`, then `workerScript` to `workerEncoded`, sent with its reply on the epoch clock), and the reply's arrival (`openReply`) and decode (`openOnPage`); `openEncodeMs` splits the encode from the fit, which `fit_open_models` now returns unencoded.
 Measured on `e0c7794` plus this change, in headless Chromium 158 with WebGPU on lavapipe, in a 4-core cloud container, from the built site served by `astro preview`, with [`browser-bench/load-stages.cjs`](browser-bench/load-stages.cjs): three fresh contexts, each a cold load then a warm reload.
 Raw results are in `images/2445-load-stages/result.json`; an earlier set of three on the same build, without the timer, is in `result-first.json`.
 
@@ -332,11 +332,11 @@ Raw results are in `images/2445-load-stages/result.json`; an earlier set of thre
 | Decode on the page | 60-65 | 73-118 |
 | Open models on the page, after navigation | 2,052-2,554 | 4,048-5,532 |
 
-So the worker's start and the module's instantiation take about 30 ms together, not the 3.3 s the step 2 entry put on them: the worker is done about 1.3 s after navigation, and the rest is its reply waiting for the page's thread.
-In `result-first.json` the wait was 1.0 to 3.6 s, and in one cold load the request itself reached the worker 2.3 s after its script ran (`workerRequestAt` 2,438), so that load paid the wait twice: a message posted to a worker that has not started is forwarded by the page's thread.
+So the worker's start and the module's instantiation take about 30 ms together, not the 3.3 s the step 2 entry put on them: the worker is done 1.1 to 1.8 s after navigation, and the rest is its reply waiting for the page's thread.
+In `result-first.json` the wait was 1.0 to 3.6 s, and in one cold load the request itself reached the worker 2.3 s after its script ran (`workerRequestAt` 2,438), so that load waited on the page's thread twice, 2.3 s for its request and 1.5 s for its reply: a message posted to a worker that has not started is forwarded by the page's thread.
 
 **What holds the page's thread**: a 10 ms timer on the page misses 1.9 to 4.3 s at a time.
-In each cold load the gap starts at 100 to 214 ms, about the first animation frame, ends when the reply is handled, and is followed by another once it is; in each warm load one gap starts 1.05 to 1.24 s after navigation and ends when the reply is handled.
+In each cold load the gap starts at 100 to 214 ms, about the first animation frame, ends when the reply is handled, and is followed by another once it is; in each warm load one gap starts 1.05 to 1.24 s after navigation and ends when the reply is handled and decoded.
 The long-task observer sees the cold loads' first gaps as 1.8 to 2.2 s tasks and none of the warm loads' gaps.
 Temporary probes, not committed: a small message posted just before the fit arrives within 0 to 94 ms, one posted just before the reply waits as long as the reply, and with the animation-frame loop stubbed out the wait shrinks to 0.9 to 1.3 s but does not go away.
 One load traced with Chrome's tracing (`devtools.timeline`, `gpu`, `gpu.dawn` and others; the tracing itself delayed the request to 2.3 s after the script ran) shows both kinds:
@@ -344,7 +344,7 @@ One load traced with Chrome's tracing (`devtools.timeline`, `gpu`, `gpu.dawn` an
 - At the first animation frame the page's thread waits 1,971 ms in `GpuChannel::CreateCommandBuffer`, a synchronous call to the GPU process, whose main thread is busy for 1,900 ms in one WebGPU flush, 1,840 ms of it in 13 `DeviceBase::APICreateRenderPipeline` calls (lavapipe compiling the film's render pipelines).
 - About 1 s later a delayed page task (`task_delay_us` 1,000,000) runs `LayerTreeHost::~LayerTreeHost`, whose `ProxyMain::Stop` waits 1,818 ms while the compositor thread waits in `RasterImplementation::Finish` for the GPU process, then busy for 1,573 to 1,938 ms in a flush that submits the first frame (`Queue::Submit`).
 
-So the 3.3 s is the page's thread blocked on the GPU process while lavapipe builds the film's render pipelines and draws the first frame; which `LayerTreeHost` the delayed task destroys was not traced.
+So the traced load, the only direct evidence, shows the page's thread blocked on the GPU process while lavapipe builds the film's render pipelines and submits the first frame, which the untraced runs' timer gaps are consistent with; which `LayerTreeHost` the delayed task destroys was not traced.
 How long the wait is on a hardware GPU, where the pipelines and the first frame should cost far less, is not measured here; were it gone, the open models would be on the page about when the worker is done, 1.1 to 1.8 s after navigation in these runs.
 
 **The island's placed ids**: `scenery_shape_ids` over the tree in the kit's `PLAYONE.EXE` (`PlayerIsland::from_exe`, both level-of-detail branches) places 1,504 ids, matching the island census (`work/2026-12/1928_playone-island-models/island-census.md`: 660 near, 856 far).
