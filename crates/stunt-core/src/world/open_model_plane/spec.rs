@@ -155,15 +155,13 @@ pub struct Dome {
     pub paint: Ramp,
 }
 
-/// A pattern painted over a wing's upper faces (#2349): `cells[0]` columns along each half's
-/// span, root to tip, by `cells[1]` rows along the chord, alternating between the two colours,
-/// the first at the root's leading edge. A checker when both exceed 1; chordwise bands when
-/// `cells[0]` is 1, spanwise stripes when `cells[1]` is 1.
+/// A pattern painted over a wing's upper faces (#2349), alternating between two colours.
+///
+/// `cells[0]` columns run along each panel's span, root to tip (a gull wing's inner and outer
+/// panels each), by `cells[1]` rows along the chord, the first colour at the root's leading
+/// edge: a checker when both exceed 1, chordwise bands when `cells[0]` is 1, spanwise stripes
+/// when `cells[1]` is 1.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-#[expect(
-    unnameable_types,
-    reason = "the plane module re-exports it; the world module's public list does not yet name it"
-)]
 #[cfg_attr(
     feature = "serde",
     derive(Serialize, Deserialize),
