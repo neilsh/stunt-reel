@@ -79,13 +79,18 @@ fn camera() -> impl Strategy<Value = CameraTransform> {
 /// A cue whose `tick` is filled in once the slice's tick is known.
 fn cue() -> impl Strategy<Value = AudioCue> {
     (
-        select(&["SND_C001.VOC", "SND_C302.VOC", "SND_C52C.VOC"][..]),
+        select(&[0xC001u16, 0xC302, 0xC52C][..]),
+        0u8..2,
+        any::<bool>(),
         0.0f32..=1.0,
         -1.0f32..=1.0,
     )
-        .prop_map(|(name, volume, pan)| AudioCue {
+        .prop_map(|(id, channel, looped, volume, pan)| AudioCue {
             tick: 0,
-            sample_name: name.to_string(),
+            sample_name: format!("SND_{id:04X}.VOC"),
+            sample_id: id,
+            channel,
+            looped,
             volume,
             pan,
         })

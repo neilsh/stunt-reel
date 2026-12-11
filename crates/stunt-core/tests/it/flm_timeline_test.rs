@@ -75,6 +75,10 @@ fn test_audio_cue_intervals() {
     assert_eq!(first.len(), 1);
     assert_eq!(first[0].sample_name, "SND_C001.VOC");
     assert_eq!(first[0].tick, 0);
+    // `arg1` 0x7F: channel bit 0x10 set, loop bit 0x80 clear, volume bits 0x0C at the loudest.
+    let cue = &first[0];
+    assert_eq!((cue.sample_id, cue.channel, cue.looped), (0xC001, 1, false));
+    assert!((cue.volume - 1.0).abs() < f32::EPSILON);
 
     assert!(timeline.cues_between(1, 12).is_empty());
 
