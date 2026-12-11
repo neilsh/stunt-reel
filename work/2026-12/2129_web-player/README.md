@@ -8,6 +8,7 @@ outcome: ""
 # Build a distributable web film player
 
 Plan: [`plan.md`](plan.md).
+Picking community and retail films in the player: [`plan-film-picker.md`](plan-film-picker.md), decided 2026-12-11; its seven steps are issues linked from #2129.
 
 ## Handoff
 
