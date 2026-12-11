@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import itertools
 import urllib.error
 import urllib.parse
@@ -183,7 +184,9 @@ def _raising(error: Exception) -> Callable[..., None]:
     return urlopen
 
 
-@pytest.mark.parametrize("error", [urllib.error.URLError("x"), TimeoutError()])
+@pytest.mark.parametrize(
+    "error", [urllib.error.URLError("x"), TimeoutError(), http.client.IncompleteRead(b"")]
+)
 def test_fetch_json_returns_none_on_network_errors(
     monkeypatch: pytest.MonkeyPatch, error: Exception
 ) -> None:
@@ -216,3 +219,11 @@ def test_pace_section_renders_a_row_per_week() -> None:
     lines = pace_section([Week(*WEEK, prs_merged=317, issues_closed=203, ci_hours=41.5)])
     assert "| Week of | PRs merged | Issues closed | CI wall-clock (h) |" in lines
     assert "| 2026-11-30 | 317 | 203 | 41.5 |" in lines
+
+
+def test_a_week_past_the_page_cap_is_marked_as_a_lower_bound() -> None:
+    full: dict[int, list[dict[str, object]] | None] = {page: _runs(100) for page in range(1, 11)}
+    rows = pace(_fetcher(ci=full), REPO, TODAY, 1)
+    assert rows is not None
+    assert rows[0].ci_capped
+    assert "| 2026-11-30 | 5 | 3 | ≥10.0 |" in pace_section(rows)

@@ -7,6 +7,7 @@ timeout, or a bad JSON body) reads as an "unavailable" section; nothing here rai
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import urllib.error
@@ -34,6 +35,8 @@ class Week:
     prs_merged: int
     issues_closed: int
     ci_hours: float
+    #: The week had more runs than `MAX_PAGES` pages hold, so *ci_hours* is a lower bound.
+    ci_capped: bool = False
 
 
 def weeks(today: date, n: int = WEEKS) -> list[tuple[date, date]]:
@@ -59,7 +62,7 @@ def fetch_json(url: str, token: str, timeout: float = 10) -> dict[str, Any] | No
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:  # noqa: S310
             body = json.loads(response.read())
-    except urllib.error.URLError, TimeoutError, OSError, ValueError:
+    except urllib.error.URLError, http.client.HTTPException, TimeoutError, OSError, ValueError:
         return None
     return body if isinstance(body, dict) else None
 
@@ -103,6 +106,7 @@ def pace(
                 return None
             issues_closed = int(closed_body["total_count"])
             seconds = 0.0
+            capped = False
             for page in range(1, MAX_PAGES + 1):
                 query = urllib.parse.urlencode(
                     {
@@ -125,6 +129,8 @@ def pace(
                     seconds += _run_seconds(run)
                 if len(runs) < 100:
                     break
+            else:
+                capped = True
             rows.append(
                 Week(
                     start=start,
@@ -132,6 +138,7 @@ def pace(
                     prs_merged=prs_merged,
                     issues_closed=issues_closed,
                     ci_hours=seconds / 3600,
+                    ci_capped=capped,
                 )
             )
         except KeyError, TypeError, ValueError:
@@ -156,7 +163,7 @@ def pace_section(rows: list[Week] | None) -> list[str]:
     if rows is None:
         lines.append(
             "Pace unavailable in this build: it reads the GitHub API with the Pages "
-            "workflow's token, which local and offline builds lack."
+            "workflow's token, and this build had no token or a GitHub API request failed."
         )
         return lines
     lines.extend(
@@ -164,7 +171,8 @@ def pace_section(rows: list[Week] | None) -> list[str]:
             (
                 "Pull requests merged, issues closed, and CI wall-clock per ISO week "
                 "(Monday to Sunday, UTC), from the GitHub API at build time. CI is the summed "
-                "wall-clock time of completed `ci.yml` pull-request runs, not billable minutes."
+                "wall-clock time of completed `ci.yml` pull-request runs, not billable minutes; "
+                "≥ marks a week with more runs than the API lists."
             ),
             "",
             "| Week of | PRs merged | Issues closed | CI wall-clock (h) |",
@@ -173,7 +181,7 @@ def pace_section(rows: list[Week] | None) -> list[str]:
     )
     lines.extend(
         f"| {week.start.isoformat()} | {week.prs_merged} | {week.issues_closed} "
-        f"| {week.ci_hours:.1f} |"
+        f"| {'≥' if week.ci_capped else ''}{week.ci_hours:.1f} |"
         for week in rows
     )
     return lines
