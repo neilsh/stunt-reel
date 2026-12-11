@@ -416,3 +416,23 @@ Every tick of `ACCIDENT` on open models (20,999 frames, the zoomed shots include
 **Timing and memory**: `stuntreel <film> --force-open-models --headless --software-only --report-timing --report-memory --ticks 1`, three runs each, 4-core cloud container; the table is in [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5.
 Against the scratch figures at the raster's 1.6:1 bound (35,180 and 20,265 props), the 32:9 bound keeps 47,783 and 26,103.
 The browser bench was not rerun.
+
+## The terrain indexed for prop placement (#2460)
+
+**Change**: `TerrainSurface` (`world/terrain.rs`) buckets its triangles once into a 128 m plan-space grid by their xz bounds, padded for `height_over`'s edge slack, and `index_near` and `colours_near` visit only the query cell's triangles, in ascending index order, so `min_by`'s first-of-equals and the colours' area order are kept.
+`with_cover` asks `height_near` for each corner of each filled prop triangle in the world mesh, so it had scanned every terrain triangle per corner.
+Cells of 32, 64, 128 and 256 m were timed; 128 and 256 m were fastest and within noise of each other on INTRO and CTRY.
+
+**Byte-identity**: release builds of `main` 390d3b5 and this change.
+A scratch digest of `with_cover`'s output (the cover triangles and the world mesh's vertices and indices) matched on `INTRO` and `CTRY`, open models and `.ALL`; `--sample-count 6` Mode 13h stores matched on those two and on `ACCIDENT` and `BACKSTAB` (open models), and Modern `--at-ticks 100,600,1200` stills on `INTRO` and `CTRY`.
+
+**Timing**: `stuntreel <film> --headless --software-only --ticks 1 --report-timing`, 4-core cloud container, `world_build` over two or three runs:
+
+| Film | Before, ms | After, ms |
+|---|---|---|
+| `INTRO` open models | 197-224 | 84-85 |
+| `INTRO.ALL` | 35-39 | 28-29 |
+| `CTRY` open models | 27-30 | 13 |
+| `CTRY.ALL` | 5.6-5.8 | 3.2-3.3 |
+| `ACCIDENT` open models | 1,334-1,341 | 750-766 |
+| `BACKSTAB` open models | 1,230 | 642-648 |
