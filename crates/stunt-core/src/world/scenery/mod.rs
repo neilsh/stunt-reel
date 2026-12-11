@@ -313,19 +313,57 @@ pub struct SceneryShapes {
     pub stop: Option<ScnStop>,
 }
 
-/// The placements of `scenery` (`SCENERY.scn` bytes) seen from a camera that passes through
-/// `view_eyes`.
+/// A stretch of the camera path for the level-of-detail walk.
 ///
-/// Only keys of `shapes` are placed. `view_eyes`
-/// are the camera eyes in time order, in `[I1]` metres. An `SP_1NODE` the path comes within
-/// [`lod_reach`] of keeps both branches, each placement behind it carrying its gate chain
-/// ([`Placements::chains`]) for the renderer to test per frame; one farther away keeps only
-/// its stand-in. With no eyes every subtree is kept ungated. Nothing is culled here: a prop's
-/// size is known only once it has its model, which for an `OP_TAP` shape depends on its
-/// placement, so the caller culls with [`reaches_a_pixel`]. `max_lod_shift` is the largest depth shift `0x229E` any camera's lens gives
-/// ([`crate::contracts::trajectory::CameraTransform::lod_lens_words`]), and
-/// `min_corner_depth` the smallest view-space depth over distance inside the widest frame
-/// any camera draws ([`CORNER_DEPTH_FLOOR`] for the default frame).
+/// The segment `a`-`b` (a point when equal), the largest depth shift `0x229E` any camera on it
+/// gives, and the smallest corner depth ratio of any frame drawn on it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct LodSpan {
+    /// The stretch's first camera eye, in `[I1]` metres.
+    pub a: [f32; 3],
+    /// The stretch's second camera eye, in `[I1]` metres; equal to [`Self::a`] for a point.
+    pub b: [f32; 3],
+    /// The largest depth shift `0x229E` of any lens on the stretch.
+    pub shift: u8,
+    /// The smallest view-space depth over distance of any frame drawn on the stretch.
+    pub corner_depth: f32,
+}
+
+impl LodSpan {
+    /// The polyline through `eyes` joined end to end, every span with the same `shift` and
+    /// `corner_depth`: one point span for a single eye, none for no eyes.
+    #[must_use]
+    pub fn path(eyes: &[[f32; 3]], shift: u8, corner_depth: f32) -> Vec<Self> {
+        match eyes {
+            [] => Vec::new(),
+            [only] => vec![Self {
+                a: *only,
+                b: *only,
+                shift,
+                corner_depth,
+            }],
+            _ => eyes
+                .iter()
+                .zip(eyes.iter().skip(1))
+                .map(|(&a, &b)| Self {
+                    a,
+                    b,
+                    shift,
+                    corner_depth,
+                })
+                .collect(),
+        }
+    }
+}
+
+/// The placements of `scenery` (`SCENERY.scn` bytes) seen along the camera path `spans`.
+///
+/// Only keys of `shapes` are placed. An `SP_1NODE` some span comes within [`lod_reach`] of,
+/// under that span's own shift and corner depth, keeps both branches, each placement behind it
+/// carrying its gate chain ([`Placements::chains`]) for the renderer to test per frame; one
+/// farther away keeps only its stand-in. With no spans every subtree is kept ungated. Nothing is
+/// culled here: a prop's size is known only once it has its model, which for an `OP_TAP` shape
+/// depends on its placement, so the caller culls with [`reaches_a_pixel`].
 ///
 /// `detail` multiplies each gate's split distance, 1 keeping `PLAYONE`'s level of detail
 /// ([`scaled_split`]). A film's archive can lack a node's finer models, so a
@@ -334,20 +372,11 @@ pub struct SceneryShapes {
 pub(crate) fn place_props<'a>(
     scenery: impl Into<SceneryTree<'a>>,
     shapes: &HashMap<u16, SodModelIr>,
-    view_eyes: &[[f32; 3]],
-    max_lod_shift: u8,
-    min_corner_depth: f32,
+    spans: &[LodSpan],
     detail: u8,
 ) -> Placements {
     let models: HashSet<u16> = shapes.keys().copied().collect();
-    place_props_among(
-        scenery.into(),
-        &models,
-        view_eyes,
-        max_lod_shift,
-        min_corner_depth,
-        detail,
-    )
+    place_props_among(scenery.into(), &models, spans, detail)
 }
 
 /// [`place_props`] with only the shape ids `models` placeable, for a caller that knows which
@@ -355,23 +384,20 @@ pub(crate) fn place_props<'a>(
 pub(crate) fn place_props_among(
     scenery: SceneryTree<'_>,
     models: &HashSet<u16>,
-    view_eyes: &[[f32; 3]],
-    max_lod_shift: u8,
-    min_corner_depth: f32,
+    spans: &[LodSpan],
     detail: u8,
 ) -> Placements {
     let (words, link_bias) = scenery.words();
+    let chunks = SpanChunks::new(spans);
     let near = |pos: [f32; 3], ext: i32, splitdist: i32| {
-        if view_eyes.is_empty() {
+        if spans.is_empty() {
             return LodChoice::Near;
         }
         let splitdist = scaled_split(splitdist, detail);
-        if path_distance(pos, view_eyes)
-            > lod_reach(max_lod_shift, min_corner_depth, ext, splitdist)
-        {
-            LodChoice::Far
-        } else {
+        if chunks.any_within(pos, ext, splitdist) {
             LodChoice::Both
+        } else {
+            LodChoice::Far
         }
     };
     let mut walk = ScnWalk {
@@ -508,15 +534,107 @@ fn scaled_split(splitdist: i32, detail: u8) -> i32 {
 /// its `ext` of the frame, where depth is at least `min_corner_depth` of distance. A ratio that
 /// is not positive and finite bounds nothing, so the reach is then infinite.
 fn lod_reach(max_lod_shift: u8, min_corner_depth: f32, ext: i32, splitdist: i32) -> f32 {
-    let depth_unit = f32::from(2u16 << max_lod_shift.min(3));
-    let depth = depth_unit * (splitdist.max(ext >> 1).saturating_add(1)) as f32;
-    if min_corner_depth > 0.0 && min_corner_depth.is_finite() {
-        depth / min_corner_depth.min(1.0) + (ext >> 1) as f32
+    let slope = reach_slope(max_lod_shift, min_corner_depth);
+    if slope.is_finite() {
+        slope * (splitdist.max(ext >> 1).saturating_add(1)) as f32 + (ext >> 1) as f32
     } else {
         // No frame bound to turn depth into distance: never prune.
         f32::INFINITY
     }
 }
+
+/// The distance [`lod_reach`] grows by per unit of `max(splitdist, ext / 2) + 1`: the depth
+/// unit `2 << shift` over the corner depth, infinite for a corner depth that is not positive
+/// and finite.
+fn reach_slope(shift: u8, corner_depth: f32) -> f32 {
+    if corner_depth > 0.0 && corner_depth.is_finite() {
+        f32::from(2u16 << shift.min(3)) / corner_depth.min(1.0)
+    } else {
+        f32::INFINITY
+    }
+}
+
+/// A run of at most 32 spans, with the box round every endpoint and the largest reach slope.
+struct SpanChunk<'a> {
+    /// The run's spans, in their given order.
+    spans: &'a [LodSpan],
+    /// The lowest corner of the box round every `a` and `b` in the run.
+    min: [f32; 3],
+    /// The highest corner of that box.
+    max: [f32; 3],
+    /// The largest `(2 << shift.min(3)) / corner_depth.min(1.0)` over the run.
+    factor: f32,
+}
+
+/// The spans cut into consecutive [`SpanChunk`]s, so a query skips runs no span can reach.
+struct SpanChunks<'a> {
+    chunks: Vec<SpanChunk<'a>>,
+}
+
+impl<'a> SpanChunks<'a> {
+    /// Cuts `spans` into runs of 32, recording each run's box and largest reach slope.
+    fn new(spans: &'a [LodSpan]) -> Self {
+        let chunks = spans
+            .chunks(32)
+            .map(|run| {
+                let mut min = [f32::INFINITY; 3];
+                let mut max = [f32::NEG_INFINITY; 3];
+                let mut factor = 0.0f32;
+                for span in run {
+                    for point in [span.a, span.b] {
+                        for (low, &p) in min.iter_mut().zip(&point) {
+                            *low = low.min(p);
+                        }
+                        for (high, &p) in max.iter_mut().zip(&point) {
+                            *high = high.max(p);
+                        }
+                    }
+                    factor = factor.max(reach_slope(span.shift, span.corner_depth));
+                }
+                SpanChunk {
+                    spans: run,
+                    min,
+                    max,
+                    factor,
+                }
+            })
+            .collect();
+        Self { chunks }
+    }
+
+    /// Whether some span comes within its own [`lod_reach`] of `pos`, for `ext` and the already
+    /// scaled `splitdist`: the exact test, run only on chunks the box bound admits.
+    fn any_within(&self, pos: [f32; 3], ext: i32, splitdist: i32) -> bool {
+        let half_ext = ext >> 1;
+        let depth = splitdist.max(half_ext).saturating_add(1) as f32;
+        self.chunks.iter().any(|chunk| {
+            // The slack covers rounding between this bound and `lod_reach`'s, so the box
+            // never rejects a chunk the exact test would accept. A chunk with an infinite
+            // slope, or a malformed node whose depth term is not positive, skips the box.
+            let bound = (chunk.factor * depth + half_ext as f32) * 1.001 + 1.0;
+            let boxed = chunk.factor.is_finite() && depth > 0.0;
+            (!boxed || box_distance(pos, chunk.min, chunk.max) <= bound)
+                && chunk.spans.iter().any(|span| {
+                    point_segment_distance(pos, span.a, span.b)
+                        <= lod_reach(span.shift, span.corner_depth, ext, splitdist)
+                })
+        })
+    }
+}
+
+/// Distance from `point` to the box `min`-`max`, zero inside it.
+fn box_distance(point: [f32; 3], min: [f32; 3], max: [f32; 3]) -> f32 {
+    let squared = point
+        .iter()
+        .zip(min.iter().zip(&max))
+        .map(|(&p, (&low, &high))| {
+            let gap = (low - p).max(p - high).max(0.0);
+            gap * gap
+        })
+        .sum::<f32>();
+    squared.sqrt()
+}
+
 /// Node visits one walk may make, per word of `SCENERY.scn`. A tree walked once visits at
 /// most one node per two words, so this leaves room for subtrees shared several times over
 /// while keeping the bound proportional to the input. A fixed ceiling would be too loose: a

@@ -2473,7 +2473,7 @@ mod tests {
         use std::collections::HashMap;
         use stunt_core::contracts::SCENERY_PROP;
         use stunt_core::sod::ShadeLight;
-        use stunt_core::world::{Bake, WorldInputs, build_world, build_world_as};
+        use stunt_core::world::{Bake, LodSpan, WorldInputs, build_world, build_world_as};
 
         const SHAPE: u16 = 0x0105;
         let vertex = |position| SodVertex {
@@ -2537,8 +2537,7 @@ mod tests {
             scenery: Some((&scenery).into()),
             view_eyes: &eyes,
             max_zoom: 1.0,
-            max_lod_shift: 1,
-            min_corner_depth: 0.804,
+            lod_spans: &LodSpan::path(&eyes, 1, 0.804),
             scenery_detail: 1,
             anchored_shapes: &HashMap::new(),
             open_hills: &[],
@@ -2663,7 +2662,7 @@ mod tests {
         use std::collections::HashMap;
         use stunt_core::contracts::SCENERY_PROP;
         use stunt_core::sod::ShadeLight;
-        use stunt_core::world::{WorldInputs, build_world};
+        use stunt_core::world::{LodSpan, WorldInputs, build_world};
 
         const SHAPE: u16 = 0x0105;
         let vertex = |position| SodVertex {
@@ -2731,8 +2730,7 @@ mod tests {
             scenery: Some((&scenery).into()),
             view_eyes: &[[0.0, -20.0, 40.0]],
             max_zoom: 1.0,
-            max_lod_shift: 1,
-            min_corner_depth: 0.804,
+            lod_spans: &LodSpan::path(&[[0.0, -20.0, 40.0]], 1, 0.804),
             scenery_detail: 1,
             anchored_shapes: &HashMap::new(),
             open_hills: &[],
