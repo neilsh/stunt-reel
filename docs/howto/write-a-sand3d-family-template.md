@@ -8,7 +8,7 @@ This guide takes you from a family's ids to a merged pull request; [Bake the san
 - **The box contract.** The bake calls your head function as `<family>(L=, W=, H=, budget=, **params)`, in millimetres.
   Your model must fill exactly W across x, L along y and H up z, its lowest vertex at z = 0; the bake fails a model off its box by more than 0.1 % or off the ground by more than 0.5 mm.
 - **You own orientation.** The loader never turns a sand3d model to fit its box (ADR 0069); only a row's `yaw` (0 or 2) turns it.
-  sand3d's +Y becomes the game's -z; the game's road vehicles face +z (checked on the car sheet's front views, as its aircraft do), so `car.py` draws its front at -Y.
+  sand3d's +Y becomes the game's -z; the game's road vehicles face +z (checked on the car sheet's front views, as its [aircraft](../../research/parity/aircraft/hero-aircraft-orientation.md) do), so `car.py` draws its front at -Y.
   Check one id on the sheet (section 9) before writing them all.
 - **`budget`** is the most triangles the model may hold (section 5).
 - **`seed`** is the prop id; use it for repeatable variation, never `random`.
@@ -61,11 +61,11 @@ walls = box.inset(dx=10, dy=10)  # shrunk each side; dz comes off the top only
 | `window_band`, `pane_grid` (`window`) | glass slabs on a box's faces |
 | `door` (`door`) | a slab on one face |
 
-Every part takes `colour=` (a swatch name or `#rrggbb`) and builds inside its box; `block`, `prism`, `cylinder_in`, `cone_in` and the roofs fill it exactly, so a template's size flows from L, W and H alone.
+Every part takes `colour=` (a swatch name or `#rrggbb`) and builds inside its box; `block`, `cylinder_in`, `cone_in` and the roofs fill it exactly, and `prism` fills each axis its outline spans from 0 to 1, so a template's size flows from L, W and H alone.
 
 **Do:** cut sub-boxes and hand each to a part; derive every size from the box; import parts as `from parts.solid import block`.
 **Don't:** place anything at absolute millimetres; read a file, the environment or the clock; import anything but `sand3d`, `math`, `dataclasses`, `typing` and the pack's own modules; use a relative import; call a round verb (`cylinder`, `cone`, `sphere`, `revolve`, `loft`, ...) outside a `with s3d.facets(n):` block; call `facets` at module level.
-`tests/test_sand3d_parts.py` refuses each of those but the first, because the bake's staleness hash covers only a program and the pack modules it imports.
+`tests/test_sand3d_parts.py` refuses each of those but the first and the second (a round verb imported by name counts as outside), because the bake's staleness hash covers only a program and the pack modules it imports.
 
 A new part goes in `parts/` with the same contract (box in, one object or a list out).
 Editing a part restales every row of every template importing it, so batch such edits into one bake.
@@ -109,6 +109,7 @@ Hand a Haiku agent the docstring, the sheet image and the id order of its cells,
 mise run bake-sand3d -- --family F
 cargo test -p stunt-scene --lib -- sand3d      # box, ground, budget, palette, pack total
 mise run prop-sheet -- --ids <ids> --out build/scratch/F.png
+mise run check                                 # once, before committing
 ```
 
 Read a failure's message: the bake's extent error prints the model's and the box's sizes in glTF order (W, H, L), and the gate's names an axis in that order; a ground error means the lowest vertex is off z = 0, above or below; a budget error, a round part outside the facets tier you meant.
@@ -117,7 +118,7 @@ A row that fails twice on the same thing goes to an Opus session.
 ## 10. Grade and evidence
 
 An Opus agent grades every row `ok`, `wrong-look`, `wrong-kind` or `unsure` from sheets of a few rows each, so each cell stays legible, naming the game shape before ours; fix parameters, or the template, until each row is `ok` or listed in the pull request with why it stays. _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md)._
-The pull request posts, as PNGs in its project thread and never committed: the family sheet (ours beside the game), today's sheet, `open-compare`'s film frames (naming ids no film shows), and `mise run open-model-stills`; its body carries the grade table, `bake-sand3d -- --verify --only <2 ids>` saying `same`, and `Waived: R9 propeller/gear/rotor (D3)` until those parts exist.
+The pull request posts, as PNGs in its project thread and never committed: the family sheet (ours beside the game), today's sheet, `open-compare`'s film frames (naming ids no film shows), and `mise run open-model-stills`; its body carries `mise run open-model-score -- --vault-only` totals before (the base's `data/open/packs/sand3d.toml` swapped in) and after, the island's placed-triangle total and the pack's deflated size, the grade table, `bake-sand3d -- --verify --only <2 ids>` saying `same`, and `Waived: R9 propeller/gear/rotor (D3)` until those parts exist.
 
 ## 11. Gotchas
 

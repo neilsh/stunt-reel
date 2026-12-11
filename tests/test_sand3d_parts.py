@@ -126,18 +126,25 @@ def _facets_violations(
 ) -> list[str]:
     out: list[str] = []
     for node in ast.walk(tree):
-        if not isinstance(node, ast.Call):
-            continue
-        if _is_facets_call(node) and not _within_function(node, parents):
-            out.append(_at(path, pack, node.lineno, "facets at module level"))
-        func = node.func
+        if isinstance(node, ast.ImportFrom) and node.module == "sand3d":
+            out.extend(
+                _at(path, pack, node.lineno, f"imports {alias.name} by name")
+                for alias in node.names
+                if alias.name in ROUND or alias.name == "*"
+            )
         if (
-            isinstance(func, ast.Attribute)
-            and func.attr in ROUND
+            isinstance(node, ast.Call)
+            and _is_facets_call(node)
+            and not _within_function(node, parents)
+        ):
+            out.append(_at(path, pack, node.lineno, "facets at module level"))
+        if (
+            isinstance(node, ast.Attribute)
+            and node.attr in ROUND
             and not _inside_facets_with(node, parents)
         ):
             out.append(
-                _at(path, pack, node.lineno, f"{func.attr} outside a with s3d.facets(n): block")
+                _at(path, pack, node.lineno, f"{node.attr} outside a with s3d.facets(n): block")
             )
     return out
 
@@ -256,3 +263,15 @@ def test_a_good_module_passes(tmp_path: Path) -> None:
         '        return s3d.cylinder("w", d=d, h=math.pi)\n'
     )
     assert _bad(tmp_path, source) == []
+
+
+def test_rule_d_rejects_a_round_verb_imported_by_name(tmp_path: Path) -> None:
+    """A round verb imported by name could be called where the lint can't see it."""
+    messages = _bad(tmp_path, "from sand3d import cylinder\n")
+    assert any("imports cylinder by name" in m for m in messages)
+
+
+def test_rule_d_rejects_a_round_verb_referenced_outside_a_facets_with(tmp_path: Path) -> None:
+    """Holding a round verb in a name counts as using it."""
+    messages = _bad(tmp_path, "import sand3d as s3d\ndef f():\n    c = s3d.cone\n    return c()\n")
+    assert any("cone outside a with s3d.facets(n): block" in m for m in messages)
