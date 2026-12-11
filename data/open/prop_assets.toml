@@ -129,23 +129,13 @@ models = [
   "kenney/City Kit - Suburban/Models/GLB format/building-type-f.glb",
 ]
 
-# Landmarks (issue #2050): a standing stone where a Nature Kit stone fits the guard.
+# Landmarks (issue #2050): a standing stone where a Nature Kit stone fits the guard, tinted toward
+# the original's grey-green (#2327) so it takes the island's rock grey, not white; the island
+# palette has no grey-green, and a greener tint snaps to grass.
 [[asset]]
 id = 0x407C
 models = ["kenney/Nature Kit/Models/GLTF format/stone_tallI.glb"]
-
-# Trees (issue #1851): our own pick of Kenney nature trees per tree prop.
-[[asset]]
-id = 0x3B2C
-models = ["kenney/Nature Kit/Models/GLTF format/tree_oak.glb"]
-
-[[asset]]
-id = 0x3B39
-models = ["kenney/Nature Kit/Models/GLTF format/tree_detailed.glb"]
-
-[[asset]]
-id = 0x3B3E
-models = ["kenney/Nature Kit/Models/GLTF format/tree_thin.glb"]
+tint = [165, 170, 150]
 
 # City grids of features.toml, by their 0-based order there, filled with buildings: each block
 # holds `lots` x `lots` buildings at most `width` across, each a model and a height between
@@ -680,34 +670,8 @@ models = ["kenney/Car Kit/Models/GLB format/garbage-truck.glb"]
 id = 0x4149
 models = ["kenney/Car Kit/Models/GLB format/ambulance.glb"]
 
-# Scenery trees (issue #1928 step 7): a Kenney nature model of the shape's kind within the proportion
-# guard; trees outside the guard, bush clumps and tree rows draw a generator (props/). The Nature
-# Kit's bark and dark leaves have no island-palette match (bark snaps salmon, dark leaves blue), so
-# the trees #2326 lists draw lowpoly generators instead.
-
-[[asset]]
-id = 0x04AE
-models = ["kenney/Nature Kit/Models/GLTF format/tree_detailed.glb"]
-
-[[asset]]
-id = 0x04B1
-models = ["kenney/Nature Kit/Models/GLTF format/tree_plateau.glb"]
-
-[[asset]]
-id = 0x04B4
-models = ["kenney/Nature Kit/Models/GLTF format/tree_oak.glb"]
-
-[[asset]]
-id = 0x0508
-models = ["kenney/Nature Kit/Models/GLTF format/tree_oak.glb"]
-
-[[asset]]
-id = 0x0596
-models = ["kenney/Nature Kit/Models/GLTF format/tree_fat.glb"]
-
-[[asset]]
-id = 0x0595
-models = ["kenney/Nature Kit/Models/GLTF format/tree_palm.glb"]
+# No tree or plant takes a Nature Kit model: the Kit's bark and dark leaves have no island-palette
+# match (bark snaps salmon, dark leaves blue), so they draw lowpoly generators (props/; #2326, #2327).
 
 # Tunnel portals (issue #1965): under --look modern only, a Kenney cave mouth stands on each
 # portal's open face around the bore; `dress` rows add a model beside the prop's shape instead of
@@ -728,39 +692,6 @@ look = "modern"
 yaw = 2
 models = ["kenney/Nature Kit/Models/GLTF format/cliff_cave_stone.glb"]
 tint = [220, 190, 140]
-
-# Plants (issue #2055): one Kenney nature model per plant shape, picked from pictures of each shape.
-[[asset]]
-id = 0x3B08
-models = ["kenney/Nature Kit/Models/GLTF format/tree_pineDefaultA.glb"]
-
-[[asset]]
-id = 0x3B0A
-models = ["kenney/Nature Kit/Models/GLTF format/tree_palmBend.glb"]
-
-[[asset]]
-id = 0x3B0B
-models = ["kenney/Nature Kit/Models/GLTF format/tree_palm.glb"]
-
-[[asset]]
-id = 0x3B13
-models = ["kenney/Nature Kit/Models/GLTF format/tree_pineSmallB.glb"]
-
-[[asset]]
-id = 0x3B17
-models = ["kenney/Nature Kit/Models/GLTF format/tree_cone.glb"]
-
-[[asset]]
-id = 0x3B31
-models = ["kenney/Nature Kit/Models/GLTF format/tree_pineSmallB.glb"]
-
-[[asset]]
-id = 0x3B32
-models = ["kenney/Nature Kit/Models/GLTF format/tree_pineRoundF.glb"]
-
-[[asset]]
-id = 0x3B33
-models = ["kenney/Nature Kit/Models/GLTF format/tree_pineRoundE.glb"]
 
 # Standing crew (issue #2125): the posed Modular rigs baked by `mise run bake-people` (#2079, #2124);
 # the person generator in props/actors.toml stays the fallback for any id without a row here.
