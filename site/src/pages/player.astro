@@ -15,6 +15,17 @@ const field = (name: string) => {
 };
 const kitUrl = `${base}kit/${field("key")}`;
 const kitSha256 = field("sha256");
+// The open-assets zip and its pin, which mise run open-assets writes before the build (#2136);
+// a build without them still plays films with their own .ALL.
+let openUrl = "";
+let openSha256 = "";
+try {
+  const open = JSON.parse(readFileSync("public/open/open-assets.json", "utf8"));
+  openUrl = `${base}open/${open.name}`;
+  openSha256 = open.sha256;
+} catch {
+  // No open-assets build: the page says open models are unavailable.
+}
 ---
 <!doctype html>
 <html lang="en">
@@ -81,7 +92,7 @@ const kitSha256 = field("sha256");
       footer p { margin: 2px 0; }
     </style>
   </head>
-  <body data-kit-url={kitUrl} data-kit-sha256={kitSha256}>
+  <body data-kit-url={kitUrl} data-kit-sha256={kitSha256} data-open-url={openUrl} data-open-sha256={openSha256}>
     <main id="player">
     <header>
       <h1>Stunt Reel film player</h1>
@@ -89,6 +100,10 @@ const kitSha256 = field("sha256");
         <label>Film <select id="film" disabled>
           <option value="kit:CTRY">CTRY (demo)</option>
           <option value="kit:INTRO">INTRO (demo)</option>
+        </select></label>
+        <label title="A film with its own .ALL draws its own shapes or our open stand-in models; a film without one draws the open models">Shapes <select id="shapes" disabled>
+          <option value="own">Its own (.ALL)</option>
+          <option value="open">Open models</option>
         </select></label>
         <label>Look <select id="look" disabled>
           <option value="classic">Classic</option>
@@ -140,7 +155,9 @@ const kitSha256 = field("sha256");
       <p>The marks above the seek bar show the film's camera cuts, explosions (a crash shows as one) and titles; hover for the time, click to jump there.
         The keys <kbd>←</kbd> and <kbd>→</kbd> pause and step one tick (a fiftieth of a second); <kbd>,</kbd> and <kbd>.</kbd> jump to the previous and next camera cut.</p>
       <p>Add <code>?debug</code> to the address to inspect: click an object to box it and see its shape id, archive item, role and how many times the island places it; the box is its bounding sphere's, so a pick is coarse where objects overlap.</p>
-      <p>Press <kbd>f</kbd> or use the Fullscreen button to fill the screen. Drop a film's <code>.FLM</code> and its <code>.ALL</code> on the picture to play your own; it stays in your browser.
+      <p>Press <kbd>f</kbd> or use the Fullscreen button to fill the screen. Drop a film's <code>.FLM</code>, with its <code>.ALL</code> if it has one, on the picture to play your own; it stays in your browser.
+        A film without its <code>.ALL</code> plays on our open models: stand-ins built from free model packs (<a href={`${base}player/credits/`}>credits and licences</a>), not the original shapes, so some will look wrong.
+        Shapes switches the demo films, or a dropped film with its <code>.ALL</code>, between their own shapes and the open models.
         The island comes from the free <em>Stunt Island</em> demo's <code>PLAYONE.EXE</code>, which the page downloads.</p>
       <p>Sound: press Sound to hear a film's own sound effects, from its <code>.ALL</code> archive, at the film's cue times; pitch follows the playback speed, where the original plays sound only at normal speed.
         The demo's CTRY and INTRO films play silent, since their archives keep no digital samples; drop a film built with digital sound to hear one.
@@ -148,7 +165,7 @@ const kitSha256 = field("sha256");
       <p><strong>Browsers:</strong> needs WebGPU with the <code>clip-distances</code> feature, which Chrome has offered since version 131; tested in desktop Chrome, and other Chromium browsers such as Edge should work.
         Firefox 162 on a Windows laptop tested lacked <code>clip-distances</code>, so expect the player not to run in Firefox on Windows yet (<a href="https://github.com/neilsh/stunt-reel/issues/2136">#2136</a>); on Linux it ran, on a software GPU, with <code>dom.webgpu.enabled</code> and <code>gfx.webgpu.ignore-blocklist</code> set in <code>about:config</code>.
         Safari (<a href="https://github.com/neilsh/stunt-reel/issues/2177">#2177</a>) is untested; phones may lack WebGPU.
-        Films that need open models, with no <code>.ALL</code>, do not play here yet.</p>
+        The open models are fitted in the background as the page opens, which takes a few seconds.</p>
       <p>Pre-alpha: parts of the rendering differ from the original.
         An independent fan project, not affiliated with, authorised by, or endorsed by The Walt Disney Company or The Assembly Line; the demo's files are theirs, hosted on the strength of its handbook's statement that the player and its files may be copied freely (<a href="https://github.com/neilsh/stunt-reel/blob/main/NOTICE.md">NOTICE.md</a>).</p>
       <p><a href={base}>Stunt Reel research</a> · <a href="https://github.com/neilsh/stunt-reel">GitHub</a></p>

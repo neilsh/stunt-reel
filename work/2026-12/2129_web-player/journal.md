@@ -236,3 +236,30 @@ The hosted films bind 781 stock ids; ten have no `data/open/props/` row, and eac
 - `0x0108` to `0x010C` (`EXP4.BIN` to `EXP8.BIN`, in 116 to 40 films each) and `0x3A80` (`SMOKE.BIN`'s column, 112 films) are sprite-only shapes: they draw the pack's explosion and smoke cels at the game shape's size (`EXPLOSION_SHAPES`, `SMOKE_SHAPES`).
   `MIG` at ticks 745 and 760 shows `0x0108` as a fireball where its `.ALL` draws one, the open one smaller and without the game cel's smoke.
 - `0x0102` (`BOMB1.BIN`, 30 films), `0x0103` (`AIM-7.BIN`, 41), `0x3E17` (10) and `0x3F39` (11) draw as their `shapes.csv` catch-all box in their colour family (gray, gray, gray, shadow).
+
+## Film picker step 2: open models in Chrome (#2136)
+
+The player now fits the open models in a worker (ADR 0068) and plays a film with no `.ALL` on them, and the kit films switch between their own shapes and the open models (D12).
+Measured on `d2f5f63` plus this change, in headless Chromium 158 with WebGPU on lavapipe (a software GPU, so GPU memory is the GPU process's CPU memory), in a 4-core cloud container, from the built site served by `astro preview`; one run each.
+
+**The open-assets zip**: `mise run open-assets` lists the 241 files the fit reads (`stunt-open-assets`) and adds 19 licence files and `PACK.toml`s and a `CREDITS.md`: 261 files, 6,556,537 bytes deflated, against the plan's 3 MB budget.
+The 23 posed people GLBs (`quaternius/posed/`, about 350 kB each) are 4.07 MB of it and the smoke PNGs 1.21 MB; resizing the PNGs at build, which the plan proposed, is not done.
+
+**The fit, in the worker**: the zip's fetch took 85 ms (same machine), the fit 1,109 ms and the open models were on the page 4.5 s after it started, the rest being the worker's start and the module's instantiation; the worker's wasm heap reached 252 MiB, freed when it closes.
+The encoded models are 49.8 MB and decode on the page in 165 ms.
+
+**Films** (`filmLoadMs` is the load on the page's thread, the heap the page's wasm memory, which grows and never shrinks; RSS sums Chromium's processes by type):
+
+| Step, in order | Load on the page | Page wasm heap | Renderer RSS | GPU process RSS |
+| --- | --- | --- | --- | --- |
+| CTRY, own `.ALL`, classic | 109 ms | 110 MiB | 301 MiB | 175 MiB |
+| CTRY switched to open models | 450 ms | 253 MiB | 378 MiB | 188 MiB |
+| INTRO, open models | 1,917 ms | 400 MiB | 527 MiB | 207 MiB |
+| `ACCIDENT` (20,998 ticks), script on open models | 12,517 ms | 1,102 MiB | 1,173 MiB | 368 MiB |
+| `BACKSTAB` (62,631 ticks), script on open models | 15,712 ms | 1,562 MiB | 1,551 MiB | 413 MiB |
+| `BACKSTAB` switched to the modern look | 26,549 ms | 1,562 MiB | 1,821 MiB | 520 MiB |
+| CTRY, open models, modern | 3,410 ms | 1,805 MiB | 1,847 MiB | 525 MiB |
+
+So the kit films fit the 512 MB budget, INTRO's load is over the 1 s rule, and the two long community films are far over both: the cost grows with the film, not only with the island and the models, as the plan had assumed.
+Natively (`stuntreel --force-open-models --report-timing`, release build) the cause shows: CTRY's world holds 350 static props and builds in 24 ms, `ACCIDENT`'s 112,402 props in 6.4 s and `BACKSTAB`'s 120,284 props (96,172 un-baked nodes on 1,005 shared meshes) in 8.9 s, about 140 million instanced vertices each.
+The kit island is the same for all three, so the world's size follows the film; which film data adds the props (most likely the island's level-of-detail cut taken over the film's whole camera path) was not traced.

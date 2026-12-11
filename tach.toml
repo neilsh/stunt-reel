@@ -191,6 +191,12 @@ path = "stunt_reel.public_assets"
 layer = "tooling"
 depends_on = ["stunt_reel.cloud_assets"]
 
+# Tooling: open_assets, the web player's open-assets zip (#2136): standard library only.
+[[modules]]
+path = "stunt_reel.open_assets"
+layer = "tooling"
+depends_on = []
+
 # Tooling: open_props, the `data/open/props/` group files: which file a prop row lives in, and
 # reading them all.
 [[modules]]

@@ -2299,6 +2299,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "stunt-open-assets"
+version = "0.1.0"
+dependencies = [
+ "stunt-scene",
+]
+
+[[package]]
 name = "stunt-parity"
 version = "0.1.0"
 dependencies = [

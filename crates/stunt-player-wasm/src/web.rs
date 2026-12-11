@@ -17,10 +17,22 @@ use wasm_bindgen::prelude::*;
 
 use stunt_core::credits::CreditLines;
 
-use crate::film::{Kit, PlayerLook, credits_rgba};
+use stunt_scene::handoff::decode_open_models;
+use stunt_scene::island_features::OpenModels;
+
+use crate::film::{FilmBytes, Kit, PlayerLook, credits_rgba};
 
 fn js_error(error: impl std::fmt::Display) -> JsValue {
     JsValue::from_str(&error.to_string())
+}
+
+/// Whether `shapes` names the open models (`open`) rather than a film's own `.ALL` (`own`).
+fn open_named(shapes: &str) -> Result<bool, JsValue> {
+    match shapes {
+        "own" => Ok(false),
+        "open" => Ok(true),
+        _ => Err(js_error(format!("unknown shapes {shapes}"))),
+    }
 }
 
 fn look_named(name: &str) -> Result<PlayerLook, JsValue> {
@@ -43,7 +55,9 @@ pub struct Player {
     scene: Option<FilmScene>,
     /// The loaded film's seek-bar events, sorted by tick.
     events: Vec<FilmEvent>,
-    film: Option<(Vec<u8>, Vec<u8>)>,
+    film: Option<FilmBytes>,
+    /// The open models the page's worker fitted (ADR 0068), once handed over.
+    open_models: Option<OpenModels>,
     /// The credits the last frame showed, and whether the page has yet to redraw them.
     credits: Option<CreditLines>,
     credits_changed: bool,
@@ -108,6 +122,7 @@ impl Player {
             scene: None,
             events: Vec::new(),
             film: None,
+            open_models: None,
             credits: None,
             credits_changed: false,
             look: PlayerLook::Classic,
@@ -126,15 +141,69 @@ impl Player {
         })
     }
 
-    /// Loads the kit film `name` (`CTRY` or `INTRO`) in `look` and plays it from the start.
-    pub fn load_kit_film(&mut self, name: &str, look: &str) -> Result<(), JsValue> {
-        let film = self.kit.film(name).map_err(js_error)?;
-        self.load(film, look_named(look)?)
+    /// Loads the kit film `name` (`CTRY` or `INTRO`) in `look` on `shapes` (`own`, its `.ALL`,
+    /// or `open`, the open models: the D12 toggle) and plays it from the start.
+    pub fn load_kit_film(&mut self, name: &str, look: &str, shapes: &str) -> Result<(), JsValue> {
+        let open = open_named(shapes)?;
+        let (flm, all) = self.kit.film(name).map_err(js_error)?;
+        self.load(FilmBytes::with_archive(flm, all, open), look_named(look)?)
     }
 
     /// Loads a dropped film, its `.FLM` and `.ALL` bytes, in `look` and plays it from the start.
     pub fn load_film(&mut self, flm: Vec<u8>, all: Vec<u8>, look: &str) -> Result<(), JsValue> {
-        self.load((flm, all), look_named(look)?)
+        self.load(FilmBytes::with_archive(flm, all, false), look_named(look)?)
+    }
+
+    /// Loads a film script, its `.FLM` bytes alone, on the open models in `look` and plays it
+    /// from the start; an error until [`Self::set_open_models`] has handed them over.
+    pub fn load_script(&mut self, flm: Vec<u8>, look: &str) -> Result<(), JsValue> {
+        self.load(FilmBytes::script(flm), look_named(look)?)
+    }
+
+    /// Takes the open models the worker fitted, as `fit_open_models` encoded them.
+    pub fn set_open_models(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
+        self.open_models = Some(decode_open_models(bytes).map_err(js_error)?);
+        Ok(())
+    }
+
+    /// Whether the open models have been handed over.
+    #[must_use]
+    pub fn has_open_models(&self) -> bool {
+        self.open_models.is_some()
+    }
+
+    /// Redraws the loaded film, if it has its own `.ALL`, on `shapes` (`own` or `open`) at the
+    /// same tick: the D12 toggle.
+    pub fn set_shapes(&mut self, shapes: &str) -> Result<(), JsValue> {
+        let open = open_named(shapes)?;
+        let Some(film) = self
+            .film
+            .as_ref()
+            .filter(|f| f.all.is_some() && f.open != open)
+        else {
+            return Ok(());
+        };
+        let film = FilmBytes {
+            open,
+            ..film.clone()
+        };
+        let tick = self.clock.tick();
+        let look = self.look;
+        self.load(film, look)?;
+        self.clock.seek(tick);
+        Ok(())
+    }
+
+    /// Whether the loaded film draws on the open models.
+    #[must_use]
+    pub fn on_open_models(&self) -> bool {
+        self.film.as_ref().is_some_and(|f| f.open)
+    }
+
+    /// Whether the loaded film came with its own `.ALL`, so the shapes toggle applies.
+    #[must_use]
+    pub fn has_own_shapes(&self) -> bool {
+        self.film.as_ref().is_some_and(|f| f.all.is_some())
     }
 
     /// Redraws the loaded film in `look` (`classic`, `modern` or `diagnostic`) at the same tick.
@@ -464,8 +533,11 @@ impl Player {
 
     /// Plays `film` in `look` from its start. On failure the previous film keeps playing and
     /// stays in `self.film`; with no previous film, `self.film` keeps the one that failed.
-    fn load(&mut self, film: (Vec<u8>, Vec<u8>), look: PlayerLook) -> Result<(), JsValue> {
-        let scene = match self.kit.scene(&film.0, &film.1, look) {
+    fn load(&mut self, film: FilmBytes, look: PlayerLook) -> Result<(), JsValue> {
+        let built = film
+            .shapes(self.open_models.as_ref())
+            .and_then(|shapes| self.kit.scene(&film.flm, shapes, look));
+        let scene = match built {
             Ok(scene) => scene,
             Err(error) => {
                 self.film = self.film.take().or(Some(film));
@@ -479,7 +551,10 @@ impl Player {
                 let total = scene.timeline().total_ticks() as usize;
                 self.clock = FilmClock::new(TickRange::new(None, total));
                 self.events = scene_events(&scene);
-                self.sounds = SoundBank::from_all(&film.1);
+                self.sounds = film
+                    .all
+                    .as_deref()
+                    .map_or_else(SoundBank::default, SoundBank::from_all);
                 self.stop_sound();
                 self.scene = Some(scene);
                 self.renderer = Some(renderer);

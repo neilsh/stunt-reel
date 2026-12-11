@@ -1,6 +1,8 @@
 // The film player page: fetches and checks the kit zip, opens the WebGPU player on the canvas,
 // and wires the controls and drag-and-drop to it.
 import init, { Player } from "../wasm/player/stunt_player_wasm.js";
+import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
+import type { FitReply } from "./fit-worker.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const canvas = $<HTMLCanvasElement>("view");
@@ -9,6 +11,7 @@ const stage = $<HTMLDivElement>("stage");
 const status = $<HTMLDivElement>("status");
 const filmSelect = $<HTMLSelectElement>("film");
 const lookSelect = $<HTMLSelectElement>("look");
+const shapesSelect = $<HTMLSelectElement>("shapes");
 const cameraSelect = $<HTMLSelectElement>("camera");
 const frameBox = $<HTMLDivElement>("frame");
 const cameraNote = $<HTMLDivElement>("camera-note");
@@ -60,7 +63,25 @@ async function webgpuProblem(): Promise<string | null> {
 }
 
 let player: Player;
-let dropped: { name: string; flm: Uint8Array; all: Uint8Array } | null = null;
+/** The page's own wasm memory, for the memory figures (#2136). */
+let wasmMemory: WebAssembly.Memory | null = null;
+/** A film the visitor dropped, or a script the library handed over: `all` is null for a script,
+ *  which plays on the open models. */
+let dropped: { name: string; flm: Uint8Array; all: Uint8Array | null } | null = null;
+
+// Open models (ADR 0068): a worker fits them as soon as the page starts and posts them here.
+// A film that needs them before they arrive waits, with a note, and loads when they do.
+type OpenState = "loading" | "ready" | "failed";
+let openState: OpenState = "loading";
+let openError = "";
+/** Encoded models that arrived before the player opened. */
+let openBytes: Uint8Array | null = null;
+/** The film the visitor chose is waiting for the open models. */
+let waitingForModels = false;
+
+/** Load figures for the measurements in the web player journal, read with `window.playerStats`. */
+const stats: Record<string, number> = {};
+(window as unknown as { playerStats: typeof stats }).playerStats = stats;
 let paused = false;
 let seeking = false; // the seek bar is held, so playback must not move it
 
@@ -155,20 +176,44 @@ function fitCanvas() {
   }
 }
 
+/** Whether the chosen film draws on the open models: a script, or a film switched to them. */
+function needsOpenModels() {
+  const film = filmSelect.value;
+  if (film === "dropped" && dropped && !dropped.all) return true;
+  return shapesSelect.value === "open";
+}
+
+/** Says the open models are still on their way, or why they never came. */
+function sayOpenModelsPending() {
+  if (openState === "failed") say(`The open models could not load, so this film cannot play: ${openError}`, true);
+  else say("Fitting the open models for this film; it starts as soon as they are ready…");
+}
+
 function load() {
   const look = lookSelect.value;
   const film = filmSelect.value;
+  syncShapes();
+  if (needsOpenModels() && !player.has_open_models()) {
+    waitingForModels = true;
+    sayOpenModelsPending();
+    return;
+  }
+  waitingForModels = false;
   const started = performance.now();
   try {
     if (film.startsWith("kit:")) {
-      player.load_kit_film(film.slice(4), look);
-    } else if (dropped) {
+      player.load_kit_film(film.slice(4), look, shapesSelect.value);
+    } else if (dropped?.all) {
       player.load_film(dropped.flm, dropped.all, look);
+    } else if (dropped) {
+      player.load_script(dropped.flm, look);
     }
   } catch (error) {
     say(`Could not load the film: ${error}`, true);
     return;
   }
+  stats.filmLoadMs = performance.now() - started;
+  if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
   closeInspector(); // the new scene's objects are not the old one's
   seek.max = String(player.total_ticks());
   drawMarks();
@@ -182,7 +227,114 @@ function load() {
     : playable === 0
       ? ` None of its ${total} sound cues has a sample in its archive, so it plays silent.`
       : ` ${playable} of its ${total} sound cues have a sample${soundOn ? "" : "; click Sound off to turn sound on"}.`;
-  say(`${filmSelect.selectedOptions[0].text}: ${(player.total_ticks() / Player.ticks_per_second()).toFixed(1)} s, loaded in ${Math.round(performance.now() - started)} ms.${soundNote}`);
+  const standIns = player.on_open_models() ? " Drawn with stand-in models, not the original shapes." : "";
+  say(`${filmSelect.selectedOptions[0].text}: ${(player.total_ticks() / Player.ticks_per_second()).toFixed(1)} s, loaded in ${Math.round(performance.now() - started)} ms.${standIns}${soundNote}`);
+}
+
+/** The Shapes picker (D12): a film with its own .ALL chooses between it and the open models; a
+ *  script has only the open models. The open option says so while they are on their way. */
+function syncShapes() {
+  const script = filmSelect.value === "dropped" && dropped !== null && dropped.all === null;
+  const open = shapesSelect.querySelector<HTMLOptionElement>('option[value="open"]')!;
+  open.text = openState === "ready" ? "Open models" : openState === "loading" ? "Open models (loading…)" : "Open models (failed)";
+  shapesSelect.value = script ? "open" : shapesChoice;
+  shapesSelect.disabled = script || !player;
+}
+
+function changeShapes() {
+  shapesChoice = shapesSelect.value;
+  syncShapes();
+  if (needsOpenModels() && !player.has_open_models()) {
+    waitingForModels = true;
+    sayOpenModelsPending();
+    return;
+  }
+  const started = performance.now();
+  try {
+    player.set_shapes(shapesSelect.value);
+  } catch (error) {
+    say(`Could not switch the shapes: ${error}`, true);
+    return;
+  }
+  closeInspector();
+  stats.shapesSwitchMs = performance.now() - started;
+  if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
+  say(shapesSelect.value === "open"
+    ? `Open models in ${Math.round(stats.shapesSwitchMs)} ms: drawn with stand-in models, not the original shapes.`
+    : `The film's own shapes in ${Math.round(stats.shapesSwitchMs)} ms.`);
+}
+
+/** The visitor's own Shapes choice, which a film with its .ALL keeps; kit films start on their own (D12). */
+let shapesChoice = "own";
+
+/** Hands encoded open models to the player, then plays a film that was waiting for them. */
+function takeOpenModels(bytes: Uint8Array) {
+  const started = performance.now();
+  try {
+    player.set_open_models(bytes);
+  } catch (error) {
+    openState = "failed";
+    openError = String(error);
+    syncShapes();
+    if (waitingForModels) sayOpenModelsPending();
+    return;
+  }
+  stats.decodeMs = performance.now() - started;
+  stats.modelsBytes = bytes.byteLength;
+  if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
+  openState = "ready";
+  syncShapes();
+  // The chosen film and shapes load afresh: the waiting choice may not be the film playing.
+  if (waitingForModels) load();
+}
+
+/** Starts the worker that fits the open models from the site's open-assets zip, handing it the
+ *  page's compiled wasm `module` so the module is downloaded and compiled once. */
+function startFit(module: WebAssembly.Module) {
+  const { openUrl, openSha256 } = document.body.dataset;
+  if (!openUrl || !openSha256) {
+    openState = "failed";
+    openError = "this build of the site has no open-model assets";
+    return;
+  }
+  const started = performance.now();
+  const worker = new Worker(new URL("./fit-worker.ts", import.meta.url), { type: "module" });
+  worker.onmessage = (event: MessageEvent<FitReply>) => {
+    const reply = event.data;
+    if (!reply.ok) {
+      openState = "failed";
+      openError = reply.error;
+      if (player) syncShapes();
+      if (waitingForModels) sayOpenModelsPending();
+      return;
+    }
+    Object.assign(stats, {
+      openZipBytes: reply.zipBytes,
+      openFetchMs: reply.fetchMs,
+      openFitMs: reply.fitMs,
+      workerHeapBytes: reply.heapBytes,
+      openReadyMs: performance.now() - started,
+    });
+    if (player) takeOpenModels(reply.models);
+    else openBytes = reply.models;
+  };
+  worker.onerror = (event) => {
+    openState = "failed";
+    openError = event.message || "the worker stopped";
+    if (player) syncShapes();
+    if (waitingForModels) sayOpenModelsPending();
+  };
+  worker.postMessage({ url: new URL(openUrl, location.href).href, sha256: openSha256, module });
+}
+
+/** Plays a film script, its `.FLM` bytes alone, on the open models under `name` in the film
+ *  picker, waiting for them if they are still being fitted: the film library's entry point
+ *  (#2415). Rejects when the player did not start. */
+export async function playScript(name: string, flm: Uint8Array): Promise<void> {
+  await started;
+  dropped = { name, flm, all: null };
+  showDropped(name);
+  load();
 }
 
 /** The seek bar's event marks, one per event the player lists, by kind code (#2245). */
@@ -438,19 +590,26 @@ async function drop(files: FileList) {
   const byExt = (ext: string) => [...files].find((f) => f.name.toUpperCase().endsWith(ext));
   const flm = byExt(".FLM");
   const all = byExt(".ALL");
-  if (!flm || !all) {
-    say("Drop a film's .FLM and its .ALL together.", true);
+  if (!flm) {
+    say("Drop a film's .FLM, with its .ALL if it has one.", true);
     return;
   }
-  dropped = { name: flm.name, flm: new Uint8Array(await flm.arrayBuffer()), all: new Uint8Array(await all.arrayBuffer()) };
+  dropped = { name: flm.name, flm: new Uint8Array(await flm.arrayBuffer()), all: all ? new Uint8Array(await all.arrayBuffer()) : null };
+  showDropped(`${flm.name} (yours)`);
+  // A dropped .ALL is the film's own look; without one the film plays on the open models.
+  if (dropped.all) shapesChoice = "own";
+  load();
+}
+
+/** Lists the dropped film or handed-over script as `label` in the film picker and chooses it. */
+function showDropped(label: string) {
   let option = filmSelect.querySelector<HTMLOptionElement>('option[value="dropped"]');
   if (!option) {
     option = new Option("", "dropped");
     filmSelect.add(option);
   }
-  option.text = `${flm.name} (yours)`;
+  option.text = label;
   filmSelect.value = "dropped";
-  load();
 }
 
 /** Records the canvas as it is drawn, from the moment of the click until the next click (#2246). */
@@ -517,10 +676,18 @@ async function main() {
     return;
   }
   say("Downloading the player and the demo kit…");
-  const [, kit] = await Promise.all([init(), fetchKit()]);
+  const kitBytes = fetchKit();
+  const module = await WebAssembly.compileStreaming(fetch(wasmUrl));
+  startFit(module);
+  const [wasm, kit] = await Promise.all([init({ module_or_path: module }), kitBytes]);
+  wasmMemory = wasm.memory;
   fitCanvas();
   player = await Player.open(canvas, kit);
   player.resize(canvas.width, canvas.height);
+  if (openBytes) {
+    takeOpenModels(openBytes);
+    openBytes = null;
+  }
   load();
 
   for (const control of [filmSelect, lookSelect, cameraSelect, speedSelect, playButton, soundButton, seek]) control.disabled = false;
@@ -534,6 +701,7 @@ async function main() {
   wireSteering();
   if (debug) wireInspector();
   filmSelect.addEventListener("change", load);
+  shapesSelect.addEventListener("change", changeShapes);
   lookSelect.addEventListener("change", changeLook);
   speedSelect.addEventListener("change", () => {
     player.set_speed(Number(speedSelect.value));
@@ -621,4 +789,5 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-main().catch((error) => say(`The player could not start: ${error}`, true));
+const started = main();
+started.catch((error) => say(`The player could not start: ${error}`, true));
