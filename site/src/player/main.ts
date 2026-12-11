@@ -127,6 +127,13 @@ let waitingForModels = false;
 /** Load figures for the measurements in the web player journal, read with `window.playerStats`. */
 const stats: Record<string, number> = {};
 (window as unknown as { playerStats: typeof stats }).playerStats = stats;
+
+/** Marks a load stage (#2445): `<name>At` in `playerStats`, in ms since the page's navigation
+ *  started, and a performance mark of the same name for the browser's own profiler. */
+function mark(name: string, at = performance.now()) {
+  stats[`${name}At`] = at;
+  performance.mark(name, { startTime: at });
+}
 let paused = false;
 let seeking = false; // the seek bar is held, so playback must not move it
 
@@ -290,6 +297,7 @@ async function load() {
     return;
   }
   stats.filmLoadMs = performance.now() - started;
+  mark("filmLoaded");
   if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
   closeInspector(); // the new scene's objects are not the old one's
   seek.max = String(player.total_ticks());
@@ -375,6 +383,7 @@ function takeOpenModels(bytes: Uint8Array) {
     return;
   }
   stats.decodeMs = performance.now() - started;
+  mark("openOnPage");
   stats.modelsBytes = bytes.byteLength;
   if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
   openState = "ready";
@@ -393,8 +402,10 @@ function startFit(module: WebAssembly.Module) {
     return;
   }
   const started = performance.now();
+  mark("fitSpawn", started);
   const worker = new Worker(new URL("./fit-worker.ts", import.meta.url), { type: "module" });
   worker.onmessage = (event: MessageEvent<FitReply>) => {
+    mark("openReply");
     const reply = event.data;
     if (!reply.ok) {
       openState = "failed";
@@ -407,9 +418,14 @@ function startFit(module: WebAssembly.Module) {
       openZipBytes: reply.zipBytes,
       openFetchMs: reply.fetchMs,
       openFitMs: reply.fitMs,
+      openEncodeMs: reply.encodeMs,
       workerHeapBytes: reply.heapBytes,
       openReadyMs: performance.now() - started,
     });
+    // The worker's stages on the page's clock: both clocks count from their own origin.
+    for (const [name, at] of Object.entries(reply.marks)) {
+      mark(`worker${name[0].toUpperCase()}${name.slice(1)}`, at - performance.timeOrigin);
+    }
     if (player) takeOpenModels(reply.models);
     else openBytes = reply.models;
   };
@@ -886,14 +902,18 @@ async function main() {
     if (/Android/i.test(navigator.userAgent)) androidHint();
     return;
   }
+  mark("main");
   say("Downloading the player and the demo kit…");
   const kitBytes = fetchKit();
   const module = await WebAssembly.compileStreaming(fetch(wasmUrl));
+  mark("compiled");
   startFit(module);
   const [wasm, kit] = await Promise.all([init({ module_or_path: module }), kitBytes]);
+  mark("instantiated");
   wasmMemory = wasm.memory;
   fitCanvas();
   player = await Player.open(canvas, kit, !noClip);
+  mark("playerOpen");
   stats.clipDistances = player.clip_distances() ? 1 : 0;
   player.resize(canvas.width, canvas.height);
   if (quality !== "standard") player.set_quality(quality);

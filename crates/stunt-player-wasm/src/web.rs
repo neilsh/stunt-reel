@@ -196,7 +196,7 @@ impl Player {
         self.game.has_shapes()
     }
 
-    /// Takes the open models the worker fitted, as `fit_open_models` encoded them.
+    /// Takes the open models the worker fitted, as `FittedModels::encode` encoded them.
     pub fn set_open_models(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
         self.open_models = Some(decode_open_models(bytes).map_err(js_error)?);
         Ok(())
@@ -682,11 +682,25 @@ impl Player {
     }
 }
 
-/// Fits the open models in the open-assets zip `bytes` and returns them encoded, for a worker
-/// to post to the page (ADR 0068); the page decodes them with `stunt_scene::handoff`.
+/// Open models the worker fitted, held until [`FittedModels::encode`] encodes them for the page.
 #[wasm_bindgen]
-pub fn fit_open_models(bytes: &[u8]) -> Result<Vec<u8>, JsValue> {
-    crate::open_models::fit_open_models(bytes).map_err(js_error)
+pub struct FittedModels(stunt_scene::island_features::OpenModels);
+
+#[wasm_bindgen]
+impl FittedModels {
+    /// The models encoded for the worker to post to the page (ADR 0068), which decodes them with
+    /// `stunt_scene::handoff`; a separate call so the worker can time the fit and the encode apart.
+    pub fn encode(&self) -> Result<Vec<u8>, JsValue> {
+        stunt_scene::handoff::encode_open_models(&self.0).map_err(js_error)
+    }
+}
+
+/// Fits the open models in the open-assets zip `bytes`.
+#[wasm_bindgen]
+pub fn fit_open_models(bytes: &[u8]) -> Result<FittedModels, JsValue> {
+    crate::open_models::fit_open_models(bytes)
+        .map(FittedModels)
+        .map_err(js_error)
 }
 
 /// Sends a panic's message to the console instead of an opaque `unreachable`.
