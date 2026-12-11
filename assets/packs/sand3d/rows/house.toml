@@ -1,0 +1,486 @@
+# The house family's rows: templates/house.py draws each id (docs/howto/write-a-sand3d-family-template.md).
+# Each row lists its lot's pieces, read from the game shape's sheet; `mise run sand3d-rows -- --family house` scaffolds a row per id.
+
+# white block under a lean-to roof, grey low half and brown high half
+[[row]]
+id = 0x0358
+program = "templates/house.py"
+entry = "house"
+params = { seed = 856, ground = "", pieces = [["block", 0, 1, 0, 1, 0, 0.67, "#f4f4f4"], ["shed_+y", 0, 1, 0, 0.5, 0.67, 0.83, "#a49c9c"], ["block", 0, 1, 0.5, 1, 0.67, 0.83, "#c0b8b8"], ["shed_+y", 0, 1, 0.5, 1, 0.83, 1, "#804020"]] }
+
+# grey slab with small red-roofed block
+[[row]]
+id = 0x0387
+program = "templates/house.py"
+entry = "house"
+params = { seed = 903, ground = "#746868", pieces = [["block", 0.2, 0.6, 0, 0.22, 0, 0.95, "#a8a0a0"], ["block", 0.2, 0.6, 0, 0.22, 0.95, 1, "#781830"], ["block", 0.3, 0.5, 0, 0.05, 0.25, 0.75, "#8888a4"]] }
+
+# two hedges around a barrel-shaped olive block
+[[row]]
+id = 0x0469
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1129, ground = "", pieces = [["gable_x", 0, 1, 0, 0.12, 0, 0.25, "#30440c"], ["gable_x", 0, 1, 0.88, 1, 0, 0.25, "#4c6014"], ["side_x", 0.12, 0.88, 0.25, 0.75, 0, 1, "#787448", [[0.26, 0], [0.06, 0.25], [0, 0.5], [0.06, 0.75], [0.26, 0.94], [0.4, 1], [0.6, 1], [0.74, 0.94], [0.94, 0.75], [1, 0.5], [0.94, 0.25], [0.74, 0]]]] }
+
+# two hedges around a diamond-profile olive block
+[[row]]
+id = 0x046A
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1130, ground = "", pieces = [["gable_x", 0, 1, 0, 0.12, 0, 0.25, "#384c0c"], ["gable_x", 0, 1, 0.88, 1, 0, 0.25, "#445810"], ["side_x", 0.12, 0.88, 0.25, 0.75, 0, 1, "#747044", [[0.26, 0], [0, 0.5], [0.26, 1], [0.74, 1], [1, 0.5], [0.74, 0]]]] }
+
+# square hedge ring around a round olive tower
+[[row]]
+id = 0x046B
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1131, ground = "", pieces = [["shed_+x", 0, 0.05, 0, 1, 0, 0.5, "#3c5010"], ["shed_-x", 0.95, 1, 0, 1, 0, 0.5, "#3c5010"], ["shed_+y", 0.05, 0.95, 0, 0.05, 0, 0.5, "#384c0c"], ["shed_-y", 0.05, 0.95, 0.95, 1, 0, 0.5, "#445810"], ["plan", 0.1, 0.9, 0.1, 0.9, 0, 1, "#888050", [[0, 0.5], [0.06, 0.25], [0.25, 0.06], [0.5, 0], [0.75, 0.06], [0.94, 0.25], [1, 0.5], [0.94, 0.75], [0.75, 0.94], [0.5, 1], [0.25, 0.94], [0.06, 0.75]]]] }
+
+# square hedge ring around a diamond olive block
+[[row]]
+id = 0x046C
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1132, ground = "", pieces = [["shed_+x", 0, 0.05, 0, 1, 0, 0.5, "#3c5010"], ["shed_-x", 0.95, 1, 0, 1, 0, 0.5, "#3c5010"], ["shed_+y", 0.05, 0.95, 0, 0.05, 0, 0.5, "#384c0c"], ["shed_-y", 0.05, 0.95, 0.95, 1, 0, 0.5, "#445810"], ["plan", 0.1, 0.9, 0.1, 0.9, 0, 1, "#807c4c", [[0.5, 0], [1, 0.5], [0.5, 1], [0, 0.5]]]] }
+
+# grey flat slab with brown top band
+[[row]]
+id = 0x04D7
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1239, ground = "", pieces = [["block", 0, 1, 0, 1, 0, 0.89, "#807474"], ["block", 0, 1, 0, 1, 0.89, 0.97, "#642c0c"], ["block", 0, 1, 0, 1, 0.97, 1, "#a8a0a0"]] }
+
+# grey flat slab with brown top band
+[[row]]
+id = 0x04D8
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1240, ground = "", pieces = [["block", 0, 1, 0, 1, 0, 0.89, "#807474"], ["block", 0, 1, 0, 1, 0.89, 0.97, "#642c0c"], ["block", 0, 1, 0, 1, 0.97, 1, "#a8a0a0"]] }
+
+# small dark-brown shed under a two-tone ochre gable roof
+[[row]]
+id = 0x0601
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1537, ground = "", pieces = [["block", 0.13, 0.87, 0.12, 0.88, 0, 0.5, "#6c5c38"], ["shed_+x", 0, 0.5, 0, 1, 0.5, 1, "#b89a62"], ["shed_-x", 0.5, 1, 0, 1, 0.5, 1, "#988050"]] }
+
+# red barn with green roof and side lean-tos on lawn
+[[row]]
+id = 0x0665
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1637, ground = "#508434", pieces = [["block", 0.12, 0.88, 0.25, 1, 0, 0.75, "#6c1428"], ["block", 0.12, 0.88, 0.25, 1, 0.74, 0.75, "#687c6c"], ["gable_y", 0.25, 0.75, 0.25, 1, 0.75, 1, "#687c6c"], ["block", 0, 0.12, 0.5, 0.75, 0, 0.5, "#781830"], ["shed_-x", 0, 0.12, 0.5, 0.75, 0.5, 0.75, "#748474"], ["block", 0.88, 1, 0.5, 0.75, 0, 0.5, "#781830"], ["shed_+x", 0.88, 1, 0.5, 0.75, 0.5, 0.75, "#687c6c"]] }
+
+# octagonal grey block
+[[row]]
+id = 0x0675
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1653, ground = "", pieces = [["plan", 0, 1, 0, 1, 0, 1, "#a49c9c", [[0, 0.25], [0.25, 0], [0.75, 0], [1, 0.25], [1, 0.75], [0.75, 1], [0.25, 1], [0, 0.75]]]] }
+
+# grey yard with white house, tower and shed, lawn strip
+[[row]]
+id = 0x0676
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1654, ground = "#888080", pieces = [["bed", 0.13, 1, 0.75, 1, 0, 1, "#345c20"], ["block", 0, 0.5, 0, 0.5, 0, 0.5, "#e0dcdc"], ["gable_x", 0.13, 0.5, 0, 0.5, 0.5, 0.62, "#6c5c38"], ["block", 0, 0.13, 0, 0.5, 0.5, 0.62, "#e0dcdc"], ["block", 0, 0.13, 0, 0.5, 0.61, 0.62, "#645434"], ["block", 0, 0.13, 0.5, 0.63, 0, 0.5, "#e0dcdc"], ["gable_y", 0, 0.13, 0.5, 0.63, 0.5, 0.62, "#6c5c38"], ["block", 0, 0.13, 0.13, 0.38, 0.62, 0.88, "#e4e4e4"], ["hip", 0, 0.13, 0.13, 0.38, 0.88, 1, "#645434"], ["block", 0.63, 0.88, 0, 0.5, 0, 0.38, "#e0dcdc"], ["gable_y", 0.63, 0.88, 0, 0.5, 0.38, 0.5, "#6c5c38"]] }
+
+# lawn with white flat-roofed house, tower and shed
+[[row]]
+id = 0x0677
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1655, ground = "#345c20", pieces = [["block", 0, 0.5, 0, 0.62, 0, 0.67, "#e0dcdc"], ["block", 0, 0.5, 0, 0.62, 0.66, 0.67, "#605434"], ["block", 0.63, 0.88, 0, 0.5, 0, 0.5, "#e0dcdc"], ["block", 0.63, 0.88, 0, 0.5, 0.49, 0.5, "#605434"], ["block", 0, 0.13, 0.12, 0.38, 0, 1, "#e0dcdc"], ["block", 0, 0.13, 0.12, 0.38, 0.98, 1, "#6c5c38"]] }
+
+# white gabled house with porch in an open brown deck frame
+[[row]]
+id = 0x0678
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1656, ground = "", pieces = [["block", 0, 1, 0, 0.01, 0, 0.17, "#786840"], ["block", 0, 1, 0.99, 1, 0, 0.17, "#786840"], ["block", 0, 0.01, 0, 1, 0, 0.17, "#786840"], ["block", 0.99, 1, 0, 1, 0, 0.17, "#786840"], ["block", 0, 0.38, 0.5, 1, 0, 0.67, "#e0dcdc"], ["gable_y", 0, 0.38, 0.5, 1, 0.67, 1, "#687c6c"], ["block", 0.38, 0.5, 0.5, 1, 0, 0.33, "#e0dcdc"], ["block", 0.38, 0.5, 0.5, 1, 0.32, 0.33, "#607060"]] }
+
+# lawn with white gabled house and brown shed
+[[row]]
+id = 0x0679
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1657, ground = "#345c20", pieces = [["block", 0.75, 1, 0.5, 1, 0, 0.5, "#e0dcdc"], ["gable_y", 0.75, 1, 0.5, 1, 0.5, 0.58, "#687c6c"], ["block", 0, 0.5, 0.5, 0.75, 0, 0.67, "#98a898"], ["gable_x", 0, 0.5, 0.5, 0.75, 0.67, 1, "#6c5c38"]] }
+
+# lawn with white and grey-green flat-roofed blocks
+[[row]]
+id = 0x067A
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1658, ground = "#345c20", pieces = [["block", 0.75, 1, 0.5, 1, 0, 1, "#e0dcdc"], ["block", 0.75, 1, 0.5, 1, 0.98, 1, "#607060"], ["block", 0, 0.5, 0.5, 0.75, 0, 1, "#acbcac"], ["block", 0, 0.5, 0.5, 0.75, 0.98, 1, "#605434"]] }
+
+# lawn with white gabled house, annex and hedge
+[[row]]
+id = 0x067B
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1659, ground = "#58903c", pieces = [["block", 0, 0.5, 0.5, 0.75, 0, 0.67, "#e0dcdc"], ["gable_x", 0, 0.5, 0.5, 0.75, 0.67, 1, "#645434"], ["block", 0, 0.25, 0.25, 0.5, 0, 0.33, "#d8d8d8"], ["gable_y", 0, 0.25, 0.25, 0.5, 0.33, 0.67, "#605434"], ["block", 0, 1, 0.95, 1, 0, 0.17, "#2c5018"], ["block", 0, 0.03, 0.75, 1, 0, 0.17, "#345c20"]] }
+
+# lawn with white flat-roofed trapezoid block
+[[row]]
+id = 0x067C
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1660, ground = "#58903c", pieces = [["plan", 0, 0.5, 0.25, 0.75, 0, 0.95, "#e0dcdc", [[0, 0], [0.5, 0], [1, 1], [0, 1]]], ["plan", 0, 0.5, 0.25, 0.75, 0.95, 1, "#584c30", [[0, 0], [0.5, 0], [1, 1], [0, 1]]]] }
+
+# lawn with L-shaped grey house with gabled wings, drive and red carport roof
+[[row]]
+id = 0x067F
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1663, ground = "#508434", pieces = [["bed", 0, 1, 0.75, 1, 0, 1, "#645454"], ["block", 0, 0.25, 0, 0.75, 0, 0.67, "#bcccbc"], ["gable_y", 0, 0.25, 0, 0.75, 0.67, 1, "#849484"], ["block", 0.25, 0.5, 0.25, 0.75, 0, 0.67, "#bcccbc"], ["gable_x", 0.25, 0.5, 0.25, 0.75, 0.67, 1, "#849484"], ["block", 0, 0.25, 0.75, 1, 0.64, 0.67, "#a82040"]] }
+
+# lawn with flat-roofed grey triangular block and drive
+[[row]]
+id = 0x0680
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1664, ground = "#508434", pieces = [["bed", 0, 1, 0.75, 1, 0, 1, "#645454"], ["plan", 0, 0.5, 0, 1, 0, 0.95, "#d0e0d0", [[0, 0], [1, 0.5], [0, 1]]], ["plan", 0, 0.5, 0, 1, 0.95, 0.99, "#849484", [[0, 0], [1, 0.5], [0, 1]]], ["plan", 0, 0.25, 0.75, 1, 0.95, 1, "#781830", [[0, 0], [1, 0], [0, 1]]]] }
+
+# low hedge-walled lot (no top) with tall brown-and-white house and small brown cottage
+[[row]]
+id = 0x0681
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1665, ground = "", pieces = [["block", 0, 0.01, 0, 0.5, 0, 0.17, "#345c20"], ["block", 0, 1, 0, 0.01, 0, 0.17, "#345c20"], ["block", 0.99, 1, 0, 1, 0, 0.17, "#345c20"], ["block", 0.5, 1, 0.99, 1, 0, 0.17, "#345c20"], ["block", 0, 0.5, 0.75, 1, 0, 0.33, "#e0dcdc"], ["block", 0, 0.5, 0.75, 1, 0.33, 0.83, "#54482c"], ["gable_x", 0, 0.5, 0.75, 1, 0.83, 1, "#acbcac"], ["block", 0.13, 0.5, 0.25, 0.5, 0, 0.33, "#783818"], ["gable_x", 0.13, 0.5, 0.25, 0.5, 0.33, 0.5, "#746868"]] }
+
+# lawn with two white gabled houses at right angles
+[[row]]
+id = 0x0685
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1669, ground = "#58903c", pieces = [["block", 0.5, 1, 0.25, 0.5, 0, 0.67, "#d0cccc"], ["gable_x", 0.5, 1, 0.25, 0.5, 0.67, 1, "#786840"], ["block", 0.25, 0.5, 0.62, 1, 0, 0.67, "#d0cccc"], ["gable_y", 0.25, 0.5, 0.62, 1, 0.67, 1, "#645434"]] }
+
+# lawn with two flat-roofed white blocks meeting at a corner
+[[row]]
+id = 0x0686
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1670, ground = "#58903c", pieces = [["block", 0.25, 0.5, 0.5, 1, 0, 0.95, "#d0cccc"], ["block", 0.5, 1, 0.25, 0.5, 0, 0.95, "#d0cccc"], ["block", 0.25, 0.5, 0.5, 1, 0.95, 1, "#6c5c38"], ["block", 0.5, 1, 0.25, 0.5, 0.95, 1, "#6c5c38"]] }
+
+# raised lawn with hipped white house, bay and lean-to
+[[row]]
+id = 0x0687
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1671, ground = "#44782c", ground_h = 0.17, pieces = [["block", 0, 0.38, 0.5, 0.75, 0, 0.83, "#e0dcdc"], ["gable_x", 0, 0.38, 0.5, 0.75, 0.83, 1, "#584c30"], ["block", 0.38, 0.5, 0.5, 0.75, 0, 0.33, "#e0dcdc"], ["shed_-x", 0.38, 0.5, 0.5, 0.75, 0.33, 0.67, "#4c4028"], ["block", 0, 0.19, 0.75, 0.88, 0, 0.5, "#e0dcdc"], ["block", 0.19, 0.38, 0.75, 0.88, 0, 0.33, "#a82040"]] }
+
+# lawn with tall white block and lean-to
+[[row]]
+id = 0x0688
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1672, ground = "#44782c", pieces = [["block", 0, 0.5, 0.5, 0.75, 0, 0.96, "#e0dcdc"], ["block", 0, 0.5, 0.5, 0.75, 0.96, 1, "#4c4028"], ["shed_-y", 0, 0.5, 0.75, 0.88, 0, 0.8, "#584c30"]] }
+
+# lawn with white gabled house with two dormers
+[[row]]
+id = 0x0689
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1673, ground = "#508434", pieces = [["block", 0, 0.5, 0, 0.25, 0, 0.67, "#e0dcdc"], ["gable_x", 0, 0.5, 0, 0.25, 0.67, 1, "#544848"], ["block", 0.12, 0.19, 0.12, 0.25, 0.67, 0.83, "#f0f0f0"], ["gable_y", 0.12, 0.19, 0.12, 0.25, 0.83, 1, "#4c4040"], ["block", 0.31, 0.38, 0.12, 0.25, 0.67, 0.83, "#f0f0f0"], ["gable_y", 0.31, 0.38, 0.12, 0.25, 0.83, 1, "#4c4040"]] }
+
+# lawn with white flat-roofed block
+[[row]]
+id = 0x068A
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1674, ground = "#508434", pieces = [["block", 0, 0.5, 0, 0.25, 0, 0.96, "#e8e8e8"], ["block", 0, 0.5, 0, 0.25, 0.96, 1, "#403838"], ["plan", 0.06, 0.19, 0.19, 0.25, 0.96, 1, "#f0f0f0", [[0, 1], [0.5, 0], [1, 1]]], ["plan", 0.31, 0.44, 0.19, 0.25, 0.96, 1, "#f0f0f0", [[0, 1], [0.5, 0], [1, 1]]]] }
+
+# low hedge-walled lot (no top) with white cottage, brown-roofed porch and brown gabled roof
+[[row]]
+id = 0x068B
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1675, ground = "", pieces = [["block", 0, 0.01, 0, 1, 0, 0.25, "#345c20"], ["block", 0, 1, 0.99, 1, 0, 0.25, "#345c20"], ["block", 0.99, 1, 0.5, 1, 0, 0.25, "#345c20"], ["block", 0.25, 0.5, 0, 0.5, 0, 0.48, "#e0dcdc"], ["block", 0.25, 0.5, 0, 0.5, 0.48, 0.5, "#642c0c"], ["block", 0.5, 1, 0, 0.5, 0, 0.75, "#e0dcdc"], ["gable_y", 0.5, 1, 0, 0.5, 0.75, 1, "#783818"]] }
+
+# low tan-walled lot (no top) with dark grey house, grey gabled roof and lean-to
+[[row]]
+id = 0x068E
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1678, ground = "", pieces = [["block", 0, 0.01, 0, 0.5, 0, 0.17, "#988050"], ["block", 0, 1, 0, 0.01, 0, 0.17, "#988050"], ["block", 0.5, 1, 0.99, 1, 0, 0.17, "#988050"], ["block", 0.99, 1, 0, 1, 0, 0.17, "#988050"], ["block", 0, 0.38, 0.5, 1, 0, 0.67, "#544848"], ["gable_x", 0, 0.38, 0.5, 1, 0.67, 1, "#849484"], ["block", 0.38, 0.5, 0.5, 1, 0, 0.33, "#544848"], ["shed_-x", 0.38, 0.5, 0.5, 1, 0.33, 0.5, "#746868"]] }
+
+# lawn with white house, grey gambrel roof with red gable ends, dormer and front lean-to
+[[row]]
+id = 0x068F
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1679, ground = "#508434", pieces = [["block", 0, 0.38, 0.5, 1, 0, 0.33, "#e0dcdc"], ["block", 0, 0.38, 0.62, 1, 0.33, 0.5, "#e0dcdc"], ["shed_+y", 0, 0.38, 0.5, 0.62, 0.33, 0.5, "#786c6c"], ["side_y", 0, 0.38, 0.62, 0.64, 0.5, 1, "#781830", [[0, 0], [1, 0], [0.84, 0.66], [0.5, 1], [0.16, 0.66]]], ["side_y", 0, 0.38, 0.64, 0.98, 0.5, 1, "#a09898", [[0, 0], [1, 0], [0.84, 0.66], [0.5, 1], [0.16, 0.66]]], ["side_y", 0, 0.38, 0.98, 1, 0.5, 1, "#781830", [[0, 0], [1, 0], [0.84, 0.66], [0.5, 1], [0.16, 0.66]]], ["block", 0.31, 0.38, 0.75, 0.87, 0.5, 0.83, "#989090"]] }
+
+# lawn with white gabled house, rear flat-roofed wing and porch canopy
+[[row]]
+id = 0x0693
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1683, ground = "#345c20", pieces = [["bed", 0.13, 0.25, 0, 0.12, 0, 1, "#849484"], ["block", 0, 0.5, 0.12, 0.38, 0, 0.67, "#e0dcdc"], ["gable_x", 0, 0.5, 0.12, 0.38, 0.67, 1, "#645434"], ["block", 0, 0.5, 0.38, 0.5, 0, 0.31, "#f0f0f0"], ["block", 0, 0.5, 0.38, 0.5, 0.31, 0.33, "#584c30"], ["block", 0.13, 0.25, 0, 0.12, 0.3, 0.33, "#3c3420"]] }
+
+# low tan-walled lot (no top) with white gabled house and lean-to
+[[row]]
+id = 0x0695
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1685, ground = "", pieces = [["block", 0, 0.01, 0, 0.62, 0, 0.17, "#b49860"], ["block", 0, 1, 0, 0.01, 0, 0.17, "#b49860"], ["block", 0.5, 1, 0.99, 1, 0, 0.17, "#b49860"], ["block", 0.99, 1, 0, 1, 0, 0.17, "#b49860"], ["block", 0, 0.5, 0.62, 1, 0, 0.67, "#d0cccc"], ["gable_y", 0, 0.5, 0.62, 1, 0.67, 1, "#544444"], ["block", 0.25, 0.5, 0.5, 0.62, 0, 0.33, "#d0cccc"], ["shed_+y", 0.25, 0.5, 0.5, 0.62, 0.33, 0.67, "#504040"]] }
+
+# lawn with grey gabled house and lean-to wing
+[[row]]
+id = 0x0697
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1687, ground = "#345c20", pieces = [["block", 0.5, 0.88, 0, 0.25, 0, 0.67, "#98a898"], ["gable_x", 0.5, 0.88, 0, 0.25, 0.67, 1, "#786c6c"], ["block", 0.88, 1, 0, 0.5, 0, 0.33, "#98a898"], ["shed_-x", 0.88, 1, 0, 0.5, 0.33, 0.67, "#746868"]] }
+
+# lawn with grey flat-roofed trapezoid block
+[[row]]
+id = 0x0698
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1688, ground = "#345c20", pieces = [["plan", 0.5, 1, 0, 0.5, 0, 0.96, "#acbcac", [[0, 0], [1, 0], [1, 1], [0, 0.5]]], ["plan", 0.5, 1, 0, 0.5, 0.96, 1, "#706060", [[0, 0], [1, 0], [1, 1], [0, 0.5]]]] }
+
+# lawn with brown T-shaped house, grey cross-gabled roofs
+[[row]]
+id = 0x0699
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1689, ground = "#44782c", pieces = [["block", 0, 0.75, 0.75, 1, 0, 0.5, "#70603c"], ["gable_x", 0, 0.75, 0.75, 1, 0.5, 1, "#849484"], ["block", 0.25, 0.5, 0.5, 0.75, 0, 0.5, "#584c30"], ["gable_y", 0.25, 0.5, 0.5, 1, 0.5, 1, "#849484"]] }
+
+# lawn with brown triangular flat-roofed building
+[[row]]
+id = 0x069A
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1690, ground = "#44782c", pieces = [["plan", 0, 0.75, 0.5, 1, 0, 0.97, "#584c30", [[0, 1], [1, 1], [0.5, 0]]], ["plan", 0, 0.75, 0.5, 1, 0.97, 1, "#849484", [[0, 1], [1, 1], [0.5, 0]]]] }
+
+# lawn with white flat-roofed building, dark roof with maroon strip
+[[row]]
+id = 0x069E
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1694, ground = "#345c20", pieces = [["block", 0.25, 1, 0.5, 1, 0, 0.96, "#e0dcdc"], ["block", 0.5, 1, 0.5, 1, 0.96, 1, "#403838"], ["block", 0.25, 0.5, 0.5, 1, 0.96, 1, "#6c1428"]] }
+
+# lawn with white hipped house, courtyard and two small wings
+[[row]]
+id = 0x069F
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1695, ground = "#508434", pieces = [["bed", 0.25, 0.5, 0.62, 0.87, 0, 1, "#849484"], ["block", 0, 0.25, 0.5, 1, 0, 0.67, "#e0dcdc"], ["gable_y", 0, 0.25, 0.5, 1, 0.67, 1, "#888080"], ["block", 0.25, 0.5, 0.5, 0.62, 0, 0.33, "#e0dcdc"], ["gable_x", 0.25, 0.5, 0.5, 0.62, 0.33, 0.67, "#908484"], ["block", 0.25, 0.5, 0.87, 1, 0, 0.33, "#e0dcdc"], ["gable_x", 0.25, 0.5, 0.87, 1, 0.33, 0.67, "#908484"]] }
+
+# lawn with white building, roof sloping down to one side
+[[row]]
+id = 0x06A0
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1696, ground = "#508434", pieces = [["block", 0, 0.5, 0.5, 1, 0, 0.5, "#e0dcdc"], ["shed_-x", 0, 0.5, 0.5, 1, 0.5, 1, "#908484"]] }
+
+# lawn with white house with brown cross-gable roof
+[[row]]
+id = 0x06A1
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1697, ground = "#44782c", pieces = [["block", 0.75, 1, 0.5, 1, 0, 0.67, "#e0dcdc"], ["gable_y", 0.75, 1, 0.5, 1, 0.67, 1, "#783818"], ["gable_x", 0.75, 1, 0.62, 0.88, 0.67, 1, "#8c4820"]] }
+
+# lawn with pale L-shaped house, tan roofs
+[[row]]
+id = 0x06A5
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1701, ground = "#508434", pieces = [["block", 0.75, 1, 0, 0.75, 0, 0.5, "#d0e0d0"], ["gable_y", 0.75, 1, 0, 0.75, 0.5, 1, "#907c4c"], ["block", 0.5, 0.75, 0, 0.5, 0, 0.5, "#d0e0d0"], ["gable_x", 0.5, 0.81, 0, 0.5, 0.5, 0.75, "#907c4c"]] }
+
+# lawn with pale trapezoid flat-roofed building
+[[row]]
+id = 0x06A6
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1702, ground = "#508434", pieces = [["plan", 0.5, 1, 0, 0.75, 0, 0.97, "#bcccbc", [[0, 0], [1, 0], [1, 1], [0, 0.67]]], ["plan", 0.5, 1, 0, 0.75, 0.97, 1, "#8c784c", [[0, 0], [1, 0], [1, 1], [0, 0.67]]]] }
+
+# lawn with white two-wing house, grey roofs, drive
+[[row]]
+id = 0x06A8
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1704, ground = "#44782c", pieces = [["bed", 0.75, 1, 0.25, 0.5, 0, 1, "#5c5050"], ["block", 0.5, 0.75, 0, 0.5, 0, 0.75, "#e0dcdc"], ["gable_y", 0.5, 0.75, 0, 0.5, 0.75, 1, "#849484"], ["block", 0.75, 1, 0, 0.25, 0, 0.5, "#e0dcdc"], ["gable_x", 0.75, 1, 0, 0.25, 0.5, 0.75, "#849484"]] }
+
+# lawn with white house, brown gable roof and small wing
+[[row]]
+id = 0x06AA
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1706, ground = "#44782c", pieces = [["block", 0, 0.5, 0.62, 1, 0, 0.33, "#e0dcdc"], ["gable_x", 0, 0.5, 0.62, 1, 0.33, 1, "#645434"], ["block", 0, 0.25, 0.25, 0.38, 0, 0.33, "#e0dcdc"], ["gable_x", 0, 0.25, 0.25, 0.38, 0.33, 0.5, "#605434"]] }
+
+# lawn with white trapezoid flat-roofed house and small shed
+[[row]]
+id = 0x06AB
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1707, ground = "#44782c", pieces = [["block", 0, 0.25, 0.25, 0.38, 0, 0.48, "#e0dcdc"], ["block", 0, 0.25, 0.25, 0.38, 0.48, 0.5, "#584c30"], ["plan", 0, 0.5, 0.62, 1, 0, 0.96, "#e0dcdc", [[0, 0], [0.5, 0], [1, 1], [0, 1]]], ["plan", 0, 0.5, 0.62, 1, 0.96, 1, "#584c30", [[0, 0], [0.5, 0], [1, 1], [0, 1]]]] }
+
+# lawn with white gabled house, side wing and olive hedge
+[[row]]
+id = 0x06AC
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1708, ground = "#44782c", pieces = [["block", 0, 0.62, 0.95, 1, 0, 0.33, "#6c7c28"], ["block", 0.62, 1, 0.5, 1, 0, 0.67, "#e0dcdc"], ["gable_y", 0.62, 1, 0.5, 1, 0.67, 1, "#403838"], ["block", 0.75, 1, 0.25, 0.5, 0, 0.33, "#e0dcdc"], ["gable_y", 0.75, 1, 0.25, 0.5, 0.33, 0.67, "#383030"]] }
+
+# lawn with rust-brown house, grey roofs, low walls
+[[row]]
+id = 0x06AE
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1710, ground = "#345c20", pieces = [["block", 0, 0.03, 0, 0.62, 0, 0.17, "#806c44"], ["block", 0.25, 1, 0.97, 1, 0, 0.17, "#907c4c"], ["block", 0, 0.25, 0.62, 1, 0, 0.67, "#783818"], ["gable_y", 0, 0.25, 0.62, 1, 0.67, 1, "#849484"], ["block", 0.25, 0.5, 0.75, 0.87, 0, 0.67, "#783818"], ["gable_x", 0.13, 0.5, 0.75, 0.87, 0.67, 1, "#849484"]] }
+
+# lawn with rust-brown triangular flat-roofed building
+[[row]]
+id = 0x06AF
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1711, ground = "#345c20", pieces = [["plan", 0, 0.5, 0.62, 1, 0, 0.97, "#783818", [[0, 0], [1, 0.5], [0, 1]]], ["plan", 0, 0.5, 0.62, 1, 0.97, 1, "#849484", [[0, 0], [1, 0.5], [0, 1]]]] }
+
+# lawn with white-walled brown-roofed cottage and low walls
+[[row]]
+id = 0x06B0
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1712, ground = "#508434", pieces = [["bed", 0.5, 1, 0.5, 0.63, 0, 1, "#645454"], ["block", 0, 0.03, 0, 1, 0, 0.25, "#9c8454"], ["block", 0, 0.5, 0, 0.03, 0, 0.25, "#9c8454"], ["block", 0.5, 1, 0, 0.5, 0, 0.5, "#e0dcdc"], ["gable_y", 0.5, 1, 0, 0.5, 0.5, 1, "#584c30"], ["block", 0.5, 1, 0.5, 0.63, 0.47, 0.5, "#54482c"]] }
+
+# lawn with white flat-roofed building
+[[row]]
+id = 0x06B1
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1713, ground = "#508434", pieces = [["block", 0.5, 1, 0, 0.5, 0, 0.96, "#e0dcdc"], ["block", 0.5, 1, 0, 0.5, 0.96, 1, "#54482c"]] }
+
+# lawn with white gabled house and brown shed with pyramid roof
+[[row]]
+id = 0x06B2
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1714, ground = "#44782c", pieces = [["block", 0.25, 0.5, 0.5, 1, 0, 0.5, "#e0dcdc"], ["gable_y", 0.25, 0.5, 0.5, 1, 0.5, 1, "#b89a62"], ["block", 0.75, 1, 0.5, 0.75, 0, 0.5, "#783818"], ["pyramid", 0.75, 1, 0.5, 0.75, 0.5, 0.75, "#786c6c"]] }
+
+# lawn with white tan-topped block and brown block
+[[row]]
+id = 0x06B3
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1715, ground = "#44782c", pieces = [["block", 0.25, 0.5, 0.5, 1, 0, 0.96, "#e0dcdc"], ["block", 0.25, 0.5, 0.5, 1, 0.96, 1, "#b0945c"], ["block", 0.75, 1, 0.5, 0.75, 0, 0.96, "#7a5a3c"], ["block", 0.75, 1, 0.5, 0.75, 0.96, 1, "#685c5c"]] }
+
+
+# lawn with maroon house, green hip roof with dormers, and path
+[[row]]
+id = 0x06B4
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1716, ground = "#508434", pieces = [["bed", 0.56, 1, 0.38, 0.62, 0, 1, "#acbcac"], ["block", 0, 0.5, 0.25, 0.75, 0, 0.5, "#781830"], ["hip", 0, 0.5, 0.25, 0.75, 0.5, 1, "#587a5a"], ["block", 0.5, 0.56, 0.38, 0.62, 0, 0.5, "#d8d8d8"], ["gable_y", 0.06, 0.19, 0.25, 0.31, 0.5, 0.75, "#587a5a"], ["gable_y", 0.31, 0.44, 0.25, 0.31, 0.5, 0.75, "#587a5a"], ["gable_y", 0.06, 0.19, 0.69, 0.75, 0.5, 0.75, "#587a5a"], ["gable_y", 0.31, 0.44, 0.69, 0.75, 0.5, 0.75, "#587a5a"]] }
+
+
+# lawn with maroon house, green hip roof
+[[row]]
+id = 0x06B5
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1717, ground = "#508434", pieces = [["block", 0, 0.5, 0.25, 0.75, 0, 0.5, "#781830"], ["hip", 0, 0.5, 0.25, 0.75, 0.5, 1, "#587a5a"]] }
+
+
+# grey U-shaped walled block around a paved court
+[[row]]
+id = 0x06BA
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1722, ground = "#888080", pieces = [["block", 0, 0.25, 0, 1, 0, 1, "#807474"], ["block", 0.75, 1, 0, 1, 0, 1, "#807474"], ["block", 0.25, 0.75, 0.5, 1, 0, 1, "#807474"]] }
+
+
+# lawn and angled paving, white cottage and white house with tower, brown roofs, low walls
+[[row]]
+id = 0x06DE
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1758, ground = "#44782c", pieces = [["plan", 0.41, 1, 0.25, 1, 0, 0.02, "#888080", [[1, 0], [0.42, 0], [0, 0.4], [0, 1], [1, 1]]], ["block", 0.5, 0.62, 0, 0.25, 0, 0.5, "#e0dcdc"], ["gable_y", 0.5, 0.62, 0, 0.25, 0.5, 0.75, "#8c5a30"], ["block", 0.75, 1, 0.25, 0.5, 0, 0.5, "#e0dcdc"], ["hip", 0.75, 1, 0.25, 0.5, 0.5, 0.75, "#8c5a30"], ["block", 0.84, 0.91, 0.31, 0.44, 0.75, 0.88, "#e0dcdc"], ["hip", 0.84, 0.91, 0.31, 0.44, 0.88, 1, "#7a5a3c"], ["block", 0.5, 1, 0.97, 1, 0, 0.12, "#c4c0c0"], ["block", 0.98, 1, 0.5, 1, 0, 0.12, "#c4c0c0"], ["block", 0.5, 0.52, 0.5, 1, 0, 0.12, "#c4c0c0"], ["block", 0.62, 1, 0, 0.02, 0, 0.12, "#c4c0c0"], ["block", 0.98, 1, 0, 0.25, 0, 0.12, "#c4c0c0"]] }
+
+
+# lawn and paving, flat brown-topped white shed, white house with brown gable roof
+[[row]]
+id = 0x06DF
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1759, ground = "#44782c", pieces = [["bed", 0.5, 1, 0.25, 1, 0, 1, "#888080"], ["block", 0.5, 0.62, 0, 0.25, 0, 0.45, "#e0dcdc"], ["block", 0.5, 0.62, 0, 0.25, 0.45, 0.5, "#7a5a3c"], ["block", 0.75, 1, 0.25, 0.5, 0, 0.5, "#e0dcdc"], ["gable_x", 0.75, 1, 0.25, 0.5, 0.5, 1, "#8c5a30"]] }
+
+
+# white-green block with brown roof beside a brick block, paved yard
+[[row]]
+id = 0x06EA
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1770, ground = "#888080", pieces = [["block", 0, 0.5, 0, 1, 0, 0.5, "#d0e0d0"], ["gable_x", 0, 0.5, 0, 1, 0.5, 1, "#584c30"], ["block", 0.5, 0.75, 0.5, 1, 0, 1, "#6c5c38"], ["block", 0.75, 1, 0.5, 1, 0, 1, "#acbcac"]] }
+
+
+# paved plot with green-roofed low house and a sign post
+[[row]]
+id = 0x06ED
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1773, ground = "#888080", pieces = [["block", 0.38, 1, 0, 1, 0, 0.33, "#bcccbc"], ["gable_y", 0.38, 1, 0, 1, 0.33, 0.67, "#345c20"], ["block", 0, 0.04, 0, 0.25, 0.67, 1, "#807070"]] }
+
+
+# paved plot with flat green-topped low house and a sign post
+[[row]]
+id = 0x06EE
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1774, ground = "#888080", pieces = [["block", 0.5, 1, 0, 1, 0, 0.3, "#bcccbc"], ["block", 0.5, 1, 0, 1, 0.3, 0.33, "#244414"], ["block", 0, 0.04, 0, 0.25, 0.67, 1, "#2c5018"]] }
+
+
+# two parallel grey walls under a dark roof slab
+[[row]]
+id = 0x0725
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1829, ground = "", pieces = [["block", 0, 0.04, 0, 1, 0, 1, "#646484"], ["block", 0.96, 1, 0, 1, 0, 1, "#646484"], ["block", 0, 1, 0, 1, 0.94, 1, "#302828"]] }
+
+
+# diagonal olive hedge on a dark wall, with one round bush
+[[row]]
+id = 0x0780
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1920, ground = "", pieces = [["plan", 0, 1, 0, 1, 0, 0.5, "#545030", [[0, 0], [0.03, 0], [1, 0.97], [1, 1], [0.97, 1], [0, 0.03]]], ["plan", 0, 1, 0, 1, 0.5, 1, "#607014", [[0, 0], [0.03, 0], [1, 0.97], [1, 1], [0.97, 1], [0, 0.03]]], ["round", 0.57, 0.68, 0.07, 0.18, 0.07, 0.93, "#708018"]] }
+
+
+# diagonal olive hedge on a dark wall
+[[row]]
+id = 0x0784
+program = "templates/house.py"
+entry = "house"
+params = { seed = 1924, ground = "", pieces = [["plan", 0, 1, 0, 1, 0, 0.5, "#545030", [[0, 0], [0.03, 0], [1, 0.97], [1, 1], [0.97, 1], [0, 0.03]]], ["plan", 0, 1, 0, 1, 0.5, 1, "#607014", [[0, 0], [0.03, 0], [1, 0.97], [1, 1], [0.97, 1], [0, 0.03]]]] }
+
+
+# small blue-grey hut, maroon roof rim round a dark flat top
+[[row]]
+id = 0x4018
+program = "templates/house.py"
+entry = "house"
+params = { seed = 16408, ground = "", pieces = [["block", 0.12, 0.88, 0.12, 0.88, 0, 0.75, "#8c90a8"], ["hip", 0, 1, 0, 1, 0.75, 0.96, "#601424"], ["block", 0.06, 0.94, 0.06, 0.94, 0.92, 1, "#201c1c"]] }
+
+
+# white house: low wing, gabled main block, pyramid-roofed tower, brown roofs
+[[row]]
+id = 0x4040
+program = "templates/house.py"
+entry = "house"
+params = { seed = 16448, ground = "", pieces = [["block", 0, 0.5, 0, 0.33, 0, 0.25, "#e0dcdc"], ["gable_x", 0, 0.5, 0, 0.33, 0.25, 0.5, "#b89a62"], ["block", 0.5, 1, 0, 0.67, 0, 0.25, "#e0dcdc"], ["gable_y", 0.5, 1, 0, 0.67, 0.25, 0.5, "#8c784c"], ["block", 0.25, 0.75, 0.33, 1, 0, 0.75, "#e0dcdc"], ["pyramid", 0.25, 0.75, 0.33, 1, 0.75, 1, "#8c784c"], ["block", 0, 0.25, 0.33, 0.67, 0, 0.25, "#e0dcdc"], ["shed_+x", 0, 0.25, 0.33, 0.67, 0.25, 0.5, "#8c784c"]] }
+
+
+# patio with brown house, green gable roof and lean-to
+[[row]]
+id = 0x404A
+program = "templates/house.py"
+entry = "house"
+params = { seed = 16458, ground = "#746868", ground_h = 0.08, pieces = [["block", 0, 0.86, 0.32, 0.95, 0.08, 0.84, "#7a5a3c"], ["gable_x", 0, 0.86, 0.32, 0.95, 0.84, 1, "#587a5a"], ["block", 0.89, 1, 0.35, 0.92, 0.08, 0.36, "#948c58"], ["gable_x", 0.89, 1, 0.35, 0.92, 0.36, 0.72, "#9c9468"], ["block", 0.11, 0.43, 0, 0.32, 0.52, 0.6, "#746868"], ["block", 0.64, 0.75, 0.17, 0.32, 0.08, 0.2, "#888080"]] }
+
+
+# grey L-shaped building, tall front block and low rear wing
+[[row]]
+id = 0x405D
+program = "templates/house.py"
+entry = "house"
+params = { seed = 16477, ground = "", pieces = [["block", 0, 1, 0, 0.5, 0, 1, "#a0b49c"], ["block", 0, 0.5, 0.5, 1, 0, 0.5, "#a0b49c"]] }

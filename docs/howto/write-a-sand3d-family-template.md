@@ -25,6 +25,7 @@ mise run open-compare -- --ids <ids> --out-dir build/scratch/F-frames
 An id with no `tris` in `data/open/shapes.csv` is left out, since it has no budget.
 Look at the right half of each sheet cell (the game shape) and write one line per group of ids: what it is, its outline, its colours, any markings a person would name it by (a red cross, a roof sign, camouflage).
 Those lines become your styles and parameters.
+When the ids share no handful of styles (the house lots: lawns, yards, hedges, barns, slabs), copy `house` instead: each row lists its pieces, read from the game shape's sheet, and the template only draws each kind of piece into its box.
 
 ## 3. Pick a reference template
 
@@ -33,7 +34,7 @@ Copy the structure of the template nearest yours:
 | Template | Shows how to |
 |---|---|
 | `car` | build styles as tables of side-view outlines; wheels; optional extras (stripe, camouflage, emblem, roof items) |
-| `house` (P4b) | roofs, facades, a front that faces one way in a square box |
+| `house` | lay a varied family out as a list of pieces per row (a kind and a box in fractions), when no handful of styles covers its shapes; roofs, outlines (`plan`, `side_x`, `side_y`) |
 | `tower` (P4c) | stacked tiers |
 | `tree` (P4d) | organic shapes on tiny budgets |
 | `boat` (P4e) | a hull |
@@ -127,6 +128,8 @@ The pull request posts, as PNGs in its project thread and never committed: the f
 - A slanted part can poke below z = 0 at a corner; the ground gate catches it.
 - Pack modules run on Python 3.13 under the bpy wheel: no `lazy` imports, no `stunt_reel`.
 - An unused parameter fails lint (ARG); a parameter every row leaves at its default is a sign it is not needed.
+- `prop-sheet --packs` and `--packs-dir` only change the labels: the sheet draws the GLBs `data/open/packs/sand3d.toml` names, so bake a row (`bake-sand3d -- --only`) before you judge it on the sheet.
+- Open models draw in the island palette: a neutral grey or white shows as a cool blue-grey, a grey-green as olive (`#849484` stays blue-grey, `#587a5a` green-grey), and dark browns such as `#783818` as red (`#7a5a3c` stays brown); check a new colour on the sheet.
 - A stripe, emblem or lamp must stay inside the box: inset the body it sits on (`car.py` narrows the body to `body_w` for its stripes and camouflage, and shortens it by `LAMP` at each end for its lamps).
 
 ## 12. Worked example: `car`
