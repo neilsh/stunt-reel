@@ -21,7 +21,7 @@ from parts.tree import BALL_TRIS, LEAF, ball, leaf, solid
 #: The kinds of piece a row may list.
 KINDS = ("ball", "crown", "solid", "leaf")
 #: How far the seed moves a ball, of its own size; how much it grows or shrinks it; how much
-#: it shades a piece; how far it moves a crown's corner, of the crown's size.
+#: it shades a piece; how far it moves a crown's corner, of its distance from the centre.
 SHIFT, GROW, SHADE, LUMP = 0.15, 0.15, 0.1, 0.06
 
 
@@ -86,11 +86,11 @@ def tree(
 def vary(pieces: tuple[tuple[object, ...], ...], seed: int) -> list[tuple[object, ...]]:
     """`pieces` nudged by `seed`: each ball moved and grown or shrunk by up to `SHIFT` and
     `GROW` of its size; a crown redrawn as a round hull through as many corners, spread evenly
-    over the box its corners fill, each moved up to `LUMP` of its size; every other pine tier
-    (a five-corner solid off the ground, counted from the bottom) turned an eighth (see
-    `turned`); and each piece shaded by up to `SHADE`, balls and crowns darker only (a lighter
-    olive lands on a bright grass green), the rest lighter only (a darker trunk lands on a
-    blue-grey)."""
+    over the box its corners fill, each moved up to `LUMP` of its distance from the centre;
+    every other pine tier (a five-corner solid off the ground, counted from the bottom) turned
+    an eighth (see `turned`); and each piece shaded by up to `SHADE`, balls and crowns darker
+    only (a lighter olive lands on a bright grass green), the rest lighter only (a darker trunk
+    lands on a blue-grey)."""
 
     def jig(k: int, salt: int) -> float:
         return (mix(seed, k * 8 + salt) % 2001) / 1000 - 1  # -1 to 1
