@@ -681,28 +681,9 @@ id = 0x4149
 models = ["kenney/Car Kit/Models/GLB format/ambulance.glb"]
 
 # Scenery trees (issue #1928 step 7): a Kenney nature model of the shape's kind within the proportion
-# guard (one bushy tree, 0x0364, takes a Kenney bush); trees outside the guard, bush clumps and tree
-# rows draw a generator (props/).
-
-[[asset]]
-id = 0x021E
-models = ["kenney/Nature Kit/Models/GLTF format/tree_detailed.glb"]
-
-[[asset]]
-id = 0x0221
-models = ["kenney/Nature Kit/Models/GLTF format/tree_oak.glb"]
-
-[[asset]]
-id = 0x0297
-models = ["kenney/Nature Kit/Models/GLTF format/tree_plateau.glb"]
-
-[[asset]]
-id = 0x029A
-models = ["kenney/Nature Kit/Models/GLTF format/tree_detailed.glb"]
-
-[[asset]]
-id = 0x029D
-models = ["kenney/Nature Kit/Models/GLTF format/tree_oak_dark.glb"]
+# guard; trees outside the guard, bush clumps and tree rows draw a generator (props/). The Nature
+# Kit's bark and dark leaves have no island-palette match (bark snaps salmon, dark leaves blue), so
+# the trees #2326 lists draw lowpoly generators instead.
 
 [[asset]]
 id = 0x04AE
@@ -721,64 +702,8 @@ id = 0x0508
 models = ["kenney/Nature Kit/Models/GLTF format/tree_oak.glb"]
 
 [[asset]]
-id = 0x050E
-models = ["kenney/Nature Kit/Models/GLTF format/tree_oak_dark.glb"]
-
-[[asset]]
-id = 0x0511
-models = ["kenney/Nature Kit/Models/GLTF format/tree_detailed.glb"]
-
-[[asset]]
 id = 0x0596
 models = ["kenney/Nature Kit/Models/GLTF format/tree_fat.glb"]
-
-[[asset]]
-id = 0x0599
-models = ["kenney/Nature Kit/Models/GLTF format/tree_default_dark.glb"]
-
-[[asset]]
-id = 0x059C
-models = ["kenney/Nature Kit/Models/GLTF format/tree_detailed.glb"]
-
-[[asset]]
-id = 0x0755
-models = ["kenney/Nature Kit/Models/GLTF format/tree_fat.glb"]
-
-[[asset]]
-id = 0x0758
-models = ["kenney/Nature Kit/Models/GLTF format/tree_oak.glb"]
-
-[[asset]]
-id = 0x0364
-models = ["kenney/Nature Kit/Models/GLTF format/plant_bushDetailed.glb"]
-
-[[asset]]
-id = 0x0501
-models = ["kenney/Nature Kit/Models/GLTF format/tree_detailed.glb"]
-
-[[asset]]
-id = 0x0507
-models = ["kenney/Nature Kit/Models/GLTF format/tree_detailed.glb"]
-
-[[asset]]
-id = 0x03A1
-models = ["kenney/Nature Kit/Models/GLTF format/tree_cone_dark.glb"]
-
-[[asset]]
-id = 0x03A5
-models = ["kenney/Nature Kit/Models/GLTF format/tree_cone.glb"]
-
-[[asset]]
-id = 0x03A9
-models = ["kenney/Nature Kit/Models/GLTF format/tree_pineDefaultA.glb"]
-
-[[asset]]
-id = 0x03AD
-models = ["kenney/Nature Kit/Models/GLTF format/tree_pineRoundA.glb"]
-
-[[asset]]
-id = 0x03B1
-models = ["kenney/Nature Kit/Models/GLTF format/tree_pineRoundC.glb"]
 
 [[asset]]
 id = 0x0595
@@ -836,10 +761,6 @@ models = ["kenney/Nature Kit/Models/GLTF format/tree_pineRoundF.glb"]
 [[asset]]
 id = 0x3B33
 models = ["kenney/Nature Kit/Models/GLTF format/tree_pineRoundE.glb"]
-
-[[asset]]
-id = 0x3B34
-models = ["kenney/Nature Kit/Models/GLTF format/tree_pineSmallA.glb"]
 
 # Standing crew (issue #2125): the posed Modular rigs baked by `mise run bake-people` (#2079, #2124);
 # the person generator in props/actors.toml stays the fallback for any id without a row here.

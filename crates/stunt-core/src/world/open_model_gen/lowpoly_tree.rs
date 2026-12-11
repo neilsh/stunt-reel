@@ -750,14 +750,21 @@ fn clump_xyz(
     }
 }
 
-/// The game's pine (0x3B35): a trunk under three stacked cones, sampled leaf 171-176 and
-/// bark 71.
-fn pine() -> Tris {
-    const NEEDLES: Paint = Paint {
-        base: 168,
-        dim: 3,
-        bright: 8,
-    };
+/// The plain pine's needles: 0x3B35's sampled leaf 171-176.
+const NEEDLES: Paint = Paint {
+    base: 168,
+    dim: 3,
+    bright: 8,
+};
+
+/// `tree:lowpoly:pine:<leaf>`'s needles: the round tree's leaf band `leaf`.
+fn pine_needles(name: &str) -> Option<Paint> {
+    let leaf = name.strip_prefix("tree:lowpoly:pine:")?;
+    Some(round_variant(&format!("tree:lowpoly:round:olive:{leaf}"))?.leaf)
+}
+
+/// The game's pine (0x3B35): a trunk (bark 71) under three stacked cones in `needles`.
+fn pine(needles: Paint) -> Tris {
     const PINE_BARK: Paint = Paint {
         base: 64,
         dim: 5,
@@ -777,11 +784,11 @@ fn pine() -> Tris {
         .enumerate()
     {
         let shade = if k % 2 == 0 {
-            NEEDLES
+            needles
         } else {
             Paint {
-                dim: NEEDLES.dim + 1,
-                ..NEEDLES
+                dim: needles.dim + 1,
+                ..needles
             }
         };
         sweep_tube(
@@ -1302,12 +1309,13 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     // match the box's long side, so a mesh in the unit box would be turned for a z-long box.
     let mut proportions = [1.0; 3];
     let tris = match name {
-        "tree:lowpoly:pine" => pine(),
+        "tree:lowpoly:pine" => pine(NEEDLES),
         "strip:palms" => palm_strip(),
         _ => match (
             name.strip_prefix("tree:lowpoly:clump:"),
             name.strip_prefix("tree:lowpoly:poplar:"),
         ) {
+            _ if name.starts_with("tree:lowpoly:pine:") => pine(pine_needles(name)?),
             (Some(leaf), _) => clump_trio(leaf)?,
             (None, Some(leaf)) => poplar(leaf)?,
             (None, None) if is_layout(name) => {
@@ -1405,6 +1413,13 @@ mod tests {
     #[test]
     fn pine_poplars_and_palm_strip_have_meshes() {
         assert!(mesh("tree:lowpoly:pine").is_some());
+        for leaf in ["light", "mid", "middark", "dark"] {
+            assert!(
+                mesh(&format!("tree:lowpoly:pine:{leaf}")).is_some(),
+                "{leaf}"
+            );
+        }
+        assert!(mesh("tree:lowpoly:pine:pink").is_none());
         for leaf in ["light", "mid", "middark", "dark"] {
             assert!(
                 mesh(&format!("tree:lowpoly:poplar:{leaf}")).is_some(),

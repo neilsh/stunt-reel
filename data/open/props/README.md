@@ -40,6 +40,7 @@ Beyond each shape's bounding box, no names, shape geometry or bytes of a game fi
   `0x050C`, `0x050F` and `0x0512` draw `tree:lowpoly:clump:mid`.
   The trailing `<w>:<h>:<d>` is the box over its longest side (two decimals, from `shapes.csv` or the row's `min`/`max`): the mesh is drawn in those proportions, so its crowns are round once fitted and the fit does not turn it.
   `0x3F19` is a bin, not a bush, and stays on `bush:clump` until #2271.
+- Kenney Nature Kit trees (issue #2326): the Kit's bark and dark leaves have no island-palette colour (bark drew salmon, dark leaves blue), so 19 trees and one bush draw `tree:lowpoly:round:<bark>:<leaf>`, `tree:lowpoly:pine[:<leaf>]` (needles in that leaf band) or `tree:lowpoly:clump:<leaf>`, the bark and leaf band read from the mean colour of each shape's picture.
 - Power station stacks and transmission towers (issue #2216): `0x0316` and `0x0318` draw `tower:chimney` (near-white tiers, outside the palette range the modern look cuts windows into), the nine `0x05B3`-`0x05BB` towers `pylon:lattice`, from pictures of the shape.
 - Substation pads (issue #2229): `0x05A7` and `0x05A8` draw `transformer`, a tank with bushings and four conductors, from a picture of the shape.
 - Tall lattice structures (issue #2274): `0x4092` draws `crane:tower`, `0x4099` `mast:radio` and `0x402D` `tower:eiffel` (`towers.rs`), from pictures of the shape; the crane's jib runs along x, ending toward -x, because its box is long in z. The anchors `0x05A7`/`0x05A8` stay `transformer` (#2229).
