@@ -1,0 +1,11 @@
+# Films kept off the project site whatever catalogue.csv says (ADR 0070): a readme that forbids
+# passing a film on, a takedown request from its author or the archive's curator, or unclear
+# provenance. The next Pages deploy drops a held film; the catalogue need not be regenerated.
+# Each row: id = the catalogue's 16-hex id, why = one line, with the date and who asked.
+#
+# [[film]]
+# id = "0123456789abcdef"
+# why = "author asked, 2027-01-02"
+#
+# The readme check of 2026-12-11 found no readme that forbids passing a film on, so the list
+# starts empty.
