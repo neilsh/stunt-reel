@@ -11,6 +11,7 @@ use glam::{Mat4, Vec3, Vec4};
 use stunt_core::font::PFont;
 use stunt_core::scene::{ShapeNames, label_lines};
 
+use crate::pick::PickedObject;
 use crate::renderer::{MODE13H_HEIGHT, MODE13H_WIDTH};
 
 /// Height of the Mode 13h raster; the label image has this many rows or fewer ([`view_rows`]).
@@ -53,13 +54,15 @@ pub(crate) fn view_columns(widen: f32) -> u32 {
     columns
 }
 
-/// An object that may be labelled: its bounding sphere projected into the view.
+/// An object that may be labelled or picked: its bounding sphere projected into the view.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Candidate {
     /// The object's shape id, which names the label.
     pub(crate) shape: u16,
-    /// True for a film actor, which is labelled before any prop or scenery.
-    pub(crate) actor: bool,
+    /// Which object of the frame it is; an actor is labelled before any prop or scenery.
+    pub(crate) object: PickedObject,
+    /// The sphere centre's distance ahead of the eye (eye-space `clip.w`), in metres.
+    pub(crate) depth: f32,
     /// The sphere's centre in view pixels.
     pub(crate) centre: [f32; 2],
     /// The sphere's half width and half height in view pixels.
@@ -75,7 +78,7 @@ impl Candidate {
     /// `None` when the sphere holds the eye or lies behind it, or its centre is outside the view.
     pub(crate) fn project(
         shape: u16,
-        actor: bool,
+        object: PickedObject,
         centre: Vec3,
         radius: f32,
         eye: Vec3,
@@ -101,13 +104,19 @@ impl Candidate {
         }
         Some(Self {
             shape,
-            actor,
+            object,
+            depth: clip.w,
             centre: [(x + 1.0) * half_columns, (1.0 - y) * half_rows],
             half: [
                 radius * row_scale(rotation_proj, 0) / clip.w * half_columns,
                 radius * row_scale(rotation_proj, 1) / clip.w * half_rows,
             ],
         })
+    }
+
+    /// True for a film actor.
+    pub(crate) fn is_actor(&self) -> bool {
+        matches!(self.object, PickedObject::Actor(_))
     }
 
     /// The sphere's width in view pixels.
@@ -119,8 +128,8 @@ impl Candidate {
     /// same candidates always lay out the same.
     fn order(&self, other: &Self) -> Ordering {
         other
-            .actor
-            .cmp(&self.actor)
+            .is_actor()
+            .cmp(&self.is_actor())
             .then(other.diameter().total_cmp(&self.diameter()))
             .then(self.shape.cmp(&other.shape))
             .then(self.centre[0].total_cmp(&other.centre[0]))
@@ -290,7 +299,12 @@ mod tests {
     fn at(shape: u16, actor: bool, x: f32, y: f32, diameter: f32) -> Candidate {
         Candidate {
             shape,
-            actor,
+            object: if actor {
+                PickedObject::Actor(0)
+            } else {
+                PickedObject::Placement(0)
+            },
+            depth: 1.0,
             centre: [x, y],
             half: [diameter / 2.0, diameter / 2.0],
         }
@@ -326,7 +340,7 @@ mod tests {
         ]);
         let seen = Candidate::project(
             1,
-            false,
+            PickedObject::Placement(0),
             Vec3::new(0.0, 0.0, -10.0),
             1.0,
             Vec3::ZERO,
@@ -345,7 +359,15 @@ mod tests {
         ]);
         let eye = Vec3::ZERO;
         let ahead = |z: f32, x: f32, r: f32| {
-            Candidate::project(1, false, Vec3::new(x, 0.0, z), r, eye, &proj, [320, 200])
+            Candidate::project(
+                1,
+                PickedObject::Placement(0),
+                Vec3::new(x, 0.0, z),
+                r,
+                eye,
+                &proj,
+                [320, 200],
+            )
         };
         let seen = ahead(-10.0, 0.0, 1.0).expect("ahead and in view");
         assert_eq!(seen.centre, [160.0, 100.0]);
@@ -367,7 +389,7 @@ mod tests {
     fn a_spheres_size_does_not_depend_on_the_cameras_heading() {
         let ahead = Candidate::project(
             1,
-            false,
+            PickedObject::Placement(0),
             Vec3::new(0.0, 0.0, -10.0),
             1.0,
             Vec3::ZERO,
@@ -381,7 +403,7 @@ mod tests {
             let centre = Vec3::new(-10.0 * heading.sin(), 0.0, -10.0 * heading.cos());
             let seen = Candidate::project(
                 1,
-                false,
+                PickedObject::Placement(0),
                 centre,
                 1.0,
                 Vec3::ZERO,
@@ -434,7 +456,7 @@ mod tests {
         assert_eq!(rasterise(&placed, &font(), 320, 154).len(), 320 * 154 * 4);
         let projected = Candidate::project(
             1,
-            false,
+            PickedObject::Placement(0),
             Vec3::new(0.0, 0.0, -10.0),
             1.0,
             Vec3::ZERO,

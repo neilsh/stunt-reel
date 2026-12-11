@@ -14,6 +14,7 @@
 //! scene renderer and GPU mesh arena - is crate-private; the plane is the test seam.
 
 pub mod camera;
+pub mod pick;
 pub mod renderer;
 pub mod video;
 

@@ -227,7 +227,7 @@ fn shadow_scene() -> FilmScene {
 }
 
 /// [`shadow_scene`] with the triangle drawn as shape `shape_id`.
-fn triangle_scene(shape_id: u16) -> FilmScene {
+pub(crate) fn triangle_scene(shape_id: u16) -> FilmScene {
     triangle_scene_from(shape_id, [0.0, 10.0, 10.0])
 }
 

@@ -8,7 +8,9 @@ use stunt_core::flm::TIMELINE_HZ;
 use stunt_core::scene::FilmScene;
 use stunt_player::camera::{CameraChoice, PlayerCamera, hero_position};
 use stunt_player::events::{FilmEvent, next_cut, previous_cut, scene_events, stepped};
+use stunt_player::inspect::Inspection;
 use stunt_render::Renderer;
+use stunt_render::pick::PickedObject;
 use stunt_scene::clock::{FilmClock, TickRange};
 use wasm_bindgen::prelude::*;
 
@@ -53,6 +55,16 @@ pub struct Player {
     paused: bool,
     speed: f32,
     size: (u32, u32),
+    /// The debug inspector: while on, each frame collects its pickable objects.
+    inspector: Inspector,
+}
+
+/// The debug inspector's state.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Inspector {
+    Off,
+    /// On, with the object it last picked, which its highlight follows.
+    On(Option<PickedObject>),
 }
 
 #[wasm_bindgen]
@@ -98,6 +110,7 @@ impl Player {
             paused: false,
             speed: 1.0,
             size,
+            inspector: Inspector::Off,
         })
     }
 
@@ -230,6 +243,56 @@ impl Player {
         self.camera.set_move([forward, right, up], fast);
     }
 
+    /// Turns the debug inspector on or off: while on, [`Self::pick`] finds objects.
+    pub fn set_inspecting(&mut self, on: bool) {
+        self.inspector = if on {
+            Inspector::On(None)
+        } else {
+            Inspector::Off
+        };
+        if let (Some(scene), Some(renderer)) = (self.scene.as_ref(), self.renderer.as_mut()) {
+            renderer.set_picking(scene, on);
+        }
+    }
+
+    /// The object under (`x`, `y`) of the canvas, `width` x `height` CSS pixels, in the frame
+    /// last drawn, as one JSON object (`shape`, `archive`, `role`, `placements`, `rect`;
+    /// [`Inspection::to_json`]); `None` over nothing or while not inspecting. The highlight
+    /// then follows it ([`Self::picked_rect`]).
+    #[must_use]
+    pub fn pick(&mut self, x: f32, y: f32, width: f32, height: f32) -> Option<String> {
+        let (Some(scene), Some(renderer)) = (self.scene.as_ref(), self.renderer.as_ref()) else {
+            return None;
+        };
+        if self.inspector == Inspector::Off {
+            return None;
+        }
+        let pick = renderer.pick(x, y, width, height);
+        self.inspector = Inspector::On(pick.map(|pick| pick.object));
+        pick.map(|pick| Inspection::of(scene, &pick).to_json())
+    }
+
+    /// Where the picked object is in the frame last drawn, `[x, y, width, height]` in a
+    /// `width` x `height` canvas's CSS pixels; `None` when nothing is picked or the frame does
+    /// not show it.
+    #[must_use]
+    pub fn picked_rect(&self, width: f32, height: f32) -> Option<Vec<f32>> {
+        let Inspector::On(Some(object)) = self.inspector else {
+            return None;
+        };
+        self.renderer
+            .as_ref()?
+            .pick_rect(object, width, height)
+            .map(Vec::from)
+    }
+
+    /// Forgets the picked object.
+    pub fn clear_pick(&mut self) {
+        if self.inspector != Inspector::Off {
+            self.inspector = Inspector::On(None);
+        }
+    }
+
     /// Pauses or resumes playback.
     pub fn set_paused(&mut self, paused: bool) {
         self.paused = paused;
@@ -330,6 +393,7 @@ impl Player {
                 self.credits = None;
                 self.credits_changed = true;
                 self.reseed_camera = true;
+                self.clear_pick();
                 Ok(())
             }
             Err(error) => {
@@ -361,6 +425,7 @@ impl Player {
         .map_err(js_error)?;
         // Configuring a surface sizes its canvas (1x1 at open), so pass the page's size on.
         renderer.resize(self.size.0, self.size.1);
+        renderer.set_picking(scene, self.inspector != Inspector::Off);
         Ok(renderer)
     }
 }

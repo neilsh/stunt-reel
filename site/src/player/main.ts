@@ -19,6 +19,11 @@ const time = $<HTMLSpanElement>("time");
 const marks = $<HTMLDivElement>("marks");
 const recordButton = $<HTMLButtonElement>("record");
 
+/** `?debug` in the address turns on the shape inspector (#2249): click an object to see its shape. */
+const debug = new URLSearchParams(location.search).has("debug");
+const pickBox = $<HTMLDivElement>("pick-box");
+const inspector = $<HTMLElement>("inspector");
+
 function say(text: string, error = false) {
   status.textContent = text;
   status.classList.toggle("error", error);
@@ -84,6 +89,7 @@ function load() {
     say(`Could not load the film: ${error}`, true);
     return;
   }
+  closeInspector(); // the new scene's objects are not the old one's
   seek.max = String(player.total_ticks());
   drawMarks();
   listFilmCameras();
@@ -161,6 +167,7 @@ function changeLook() {
     say(`Could not switch the look: ${error}`, true);
     return;
   }
+  closeInspector();
   say(`${lookSelect.selectedOptions[0].text} look in ${Math.round(performance.now() - started)} ms; the first frames may stutter while the browser compiles its shaders.`);
 }
 
@@ -284,6 +291,61 @@ function wireSteering() {
   });
 }
 
+/** What `Player.pick` returns, as JSON. */
+interface Inspection {
+  shape: string;
+  archive: string;
+  role: string;
+  placements: number;
+  rect: [number, number, number, number];
+}
+
+/** Puts the dashed box at `rect` (canvas CSS pixels), or hides it. */
+function placePickBox(rect: ArrayLike<number> | undefined) {
+  pickBox.hidden = !rect;
+  if (!rect) return;
+  const [x, y, width, height] = Array.from(rect);
+  Object.assign(pickBox.style, { left: `${x}px`, top: `${y}px`, width: `${width}px`, height: `${height}px` });
+}
+
+function closeInspector() {
+  player?.clear_pick();
+  inspector.hidden = true;
+  placePickBox(undefined);
+}
+
+/** A click or tap on the picture picks the object under it and fills the panel; one on nothing
+ *  closes it. A drag that steers the camera is not a click. */
+function wireInspector() {
+  frameBox.classList.add("inspecting");
+  player.set_inspecting(true);
+  let down: { x: number; y: number } | null = null;
+  frameBox.addEventListener("pointerdown", (event) => {
+    down = { x: event.clientX, y: event.clientY };
+  });
+  frameBox.addEventListener("click", (event) => {
+    if (inspector.contains(event.target as Node)) return;
+    if (down && Math.hypot(event.clientX - down.x, event.clientY - down.y) > 4) return;
+    const box = canvas.getBoundingClientRect();
+    const json = player.pick(event.clientX - box.left, event.clientY - box.top, box.width, box.height);
+    if (!json) {
+      closeInspector();
+      return;
+    }
+    const picked: Inspection = JSON.parse(json);
+    $("inspect-shape").textContent = picked.shape;
+    $("inspect-archive").textContent = picked.archive;
+    $("inspect-role").textContent = picked.role;
+    $("inspect-placements").textContent = String(picked.placements);
+    inspector.hidden = false;
+    placePickBox(picked.rect);
+  });
+  $("inspect-copy").addEventListener("click", () => {
+    navigator.clipboard?.writeText($("inspect-shape").textContent ?? "").catch(() => say("Could not copy to the clipboard.", true));
+  });
+  $("inspect-close").addEventListener("click", closeInspector);
+}
+
 async function drop(files: FileList) {
   const byExt = (ext: string) => [...files].find((f) => f.name.toUpperCase().endsWith(ext));
   const flm = byExt(".FLM");
@@ -344,6 +406,7 @@ function tick(now: number) {
   const text = player.take_credits_image();
   if (text) credits.putImageData(new ImageData(new Uint8ClampedArray(text), 320, 200), 0, 0);
   showTime();
+  if (!inspector.hidden) placePickBox(player.picked_rect(canvas.clientWidth, canvas.clientHeight));
   const standIn = !player.camera_in_film();
   cameraNote.hidden = !standIn;
   if (standIn) {
@@ -376,6 +439,7 @@ async function main() {
   }
   cameraSelect.addEventListener("change", changeCamera);
   wireSteering();
+  if (debug) wireInspector();
   filmSelect.addEventListener("change", load);
   lookSelect.addEventListener("change", changeLook);
   speedSelect.addEventListener("change", () => player.set_speed(Number(speedSelect.value)));
