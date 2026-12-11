@@ -5,564 +5,564 @@ group = "actors-plate"
 [[prop]]
 id = 0x3A02
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A03
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A04
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A05
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A06
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A07
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A08
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A09
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A0A
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A0B
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A0C
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A0D
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A0E
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A0F
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A10
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A11
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A12
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A13
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A14
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A15
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A16
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A17
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A18
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A19
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A1A
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A1B
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A1C
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A1D
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A1E
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A1F
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A20
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A21
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A22
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A23
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A24
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A25
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A28
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A29
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A2A
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A2B
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A2C
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A2D
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A2E
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A2F
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A30
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A31
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A32
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A33
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A34
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A35
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A36
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A37
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A38
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A39
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A3A
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A3B
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A3C
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A3D
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A3E
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A3F
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A40
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A41
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A42
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A43
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A44
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A45
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A46
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A47
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A48
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A49
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A4A
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A4B
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A7B
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A7C
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A7D
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A7E
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A7F
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A81
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A82
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A83
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A84
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A85
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A86
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A87
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A88
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A89
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A8A
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A8B
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A8C
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A8D
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A8E
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A8F
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A90
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A91
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A92
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A93
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A94
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A95
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A96
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A97
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A98
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A99
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A9A
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A9B
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A9C
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A9D
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A9E
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3A9F
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3AA0
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3AA1
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3AA2
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3AA3
 solid = true
-generator = "plate"
+generator = "plate:outline"
 
 [[prop]]
 id = 0x3AA4
 solid = true
-generator = "plate"
+generator = "plate:outline"
