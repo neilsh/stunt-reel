@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use stunt_core::anchor::AnchorPoint;
 use stunt_core::contracts::{CameraTransform, DEFAULT_CAMERA_LENS, VisibilityCondition};
 use stunt_core::sod::ShadeLight;
-use stunt_core::world::{GROUND_NODE, World, WorldInputs, build_world};
+use stunt_core::world::{GROUND_NODE, LodSpan, World, WorldInputs, build_world};
 
 const SPLIT: i16 = 200;
 
@@ -99,8 +99,7 @@ fn world(anchors: &[AnchorPoint], map: &[u8], scenery: Option<&[u8]>) -> World {
         scenery: scenery.map(Into::into),
         view_eyes: &[],
         max_zoom: 1.0,
-        max_lod_shift: 1,
-        min_corner_depth: 0.804,
+        lod_spans: &LodSpan::path(&[], 1, 0.804),
         scenery_detail: 1,
         anchored_shapes: &HashMap::new(),
         open_hills: &[],

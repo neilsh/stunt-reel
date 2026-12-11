@@ -76,6 +76,7 @@ ROAD_GROUND = (
     "flat:spur",
     "flat:tile:grey",
     "flat:tile:none:grey",
+    "flat:tile:none:moss",
 )
 WATER_GROUND = (
     "flat:coast",

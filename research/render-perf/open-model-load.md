@@ -1,5 +1,5 @@
 ---
-summary: "How long loading the open models takes natively, in wasm and in a browser, where the time goes, the cheap fixes (#2190, #2135), what a bake costs (#2369), and why the page waits (#2445)."
+summary: "Open-model load time natively, in wasm and in a browser: where it goes, cheap fixes (#2190, #2135), a bake's cost (#2369), the page's wait (#2445), built trees against decoded (#2449)."
 ---
 # Open-Model Load Time
 
@@ -41,8 +41,22 @@ _Source: [Phase 1: what a bake of the fitted models costs (#2369)](../../work/20
 ## 5. In a browser
 
 In headless Chromium 158 the worker fits the models in about 1.1 s and the page decodes them in about 0.17 s, so the page's thread never pays the fit; the zip it fits from is 6.6 MB, over the plan's 3 MB, mostly the posed people GLBs.
-A film's own load on open models is another matter: the static world it builds grows with the film, from 350 props for CTRY to 112,000 and 120,000 for the two long community films measured (`ACCIDENT`, `BACKSTAB`), which took 12 to 16 s and 1.1 to 1.5 GiB of wasm heap.
+A film's own load on open models is another matter: the static world it builds grows with the film, and the two long community films measured (`ACCIDENT`, `BACKSTAB`) placed 112,000 and 120,000 props, which took 12 to 16 s and 1.1 to 1.5 GiB of wasm heap.
 _Source: [Film picker step 2: open models in Chrome (#2136)](../../work/2026-12/2129_web-player/journal.md#film-picker-step-2-open-models-in-chrome-2136)._
+
+Most of those props were both levels of detail of `SP_1NODE`s outside every frame (only 2.4% and 5.0% of placements ever sit in a tick's frame cone): the scenery walk kept a node's subtree within one reach of the whole camera path, under the film's widest lens (shift 3 on 406 and 28 slices, stretching every eye's reach 17 and 25 times) and along a path joined across camera cuts (62 to 84% of its length).
+Each stretch between slices now uses its own lens and a cut breaks the path ([`lod.md`](../playone-exe/lod.md) section 4.1), with every Mode 13h frame compared (the runs in the journal) byte-identical; natively, with open models (`--ticks 1`, 4-core cloud container, three runs each):
+
+| Film | Props | `world_build`, s | Resident after the scene, peak (MiB) |
+|---|---|---|---|
+| `ACCIDENT` | 112,402 → 47,783 | 4.26-4.47 → 1.40-1.45 | 463, 916-918 → 294-297, 755-758 |
+| `BACKSTAB` | 120,284 → 26,103 | 5.93-6.32 → 1.38-1.53 | 475, 785 → 253, 578-580 |
+| `INTRO` | 29,452 → 9,328 | 0.55-0.60 → 0.19 | 201-204, 410-414 → 158, 373 |
+| `CTRY` | 350 → 635 | 0.019-0.021 → 0.033-0.034 | 131-132, 347-348 → 135, 351-352 |
+
+CTRY gains props because the frame bound now allows for a 32:9 window rather than the 1.6:1 raster.
+The browser load was not measured again.
+_Source: [Long films' prop count bounded (#2447)](../../work/2026-12/2129_web-player/journal.md#long-films-prop-count-bounded-2447)._
 
 On lavapipe the open models reach the page 2.1 to 5.5 s after navigation, though the worker is done after 1.1 to 1.8 s in all but one load: its start, the module's instantiation and the zip's fetch take under 0.1 s, the fit 0.86 to 1.32 s and the encode about 0.08 s, and its reply then waits 0.7 to 3.6 s for the page's thread.
 A trace of one load shows that thread blocked in synchronous calls to the GPU process (`GpuChannel::CreateCommandBuffer` at the first animation frame, and a `LayerTreeHost` teardown's `Finish`) while the GPU process builds the film's 13 render pipelines (about 1.9 s on lavapipe) and then submits its first frame (1.6 to 1.9 s).
@@ -54,6 +68,21 @@ _Source: [The open models' 3.3 s wait traced (#2445)](../../work/2026-12/2129_we
 
 The kit island places 1,504 shape ids (660 near, 856 far); 1,357 of the 2,286 generator rows are among them (614 near), using 430 of the 766 generator names, so a fit of the island's rows first would fit about 60% of the generator rows before the first film.
 _Source: [The open models' 3.3 s wait traced (#2445)](../../work/2026-12/2129_web-player/journal.md#the-open-models-33-s-wait-traced-2445)._
+
+## 6. Built at load time, against decoded
+
+The 134 trees `stunt-gen`'s `tree` template builds from `[[template]]` rows (#2449) load about as fast natively, in this container, as sand3d's 134 tree GLBs decode, and faster in wasm:
+
+| Pack order | Native ms | wasm (Node 22.23) ms |
+|---|---|---|
+| an empty table (every prop a wireframe) | 140.7 | 199.9 |
+| `parts` (134 trees built) | 165.4 | 230.6 |
+| `sandtree` (sand3d's 134 tree GLBs decoded) | 165.9 | 249.8 |
+
+So the trees cost 24.7 ms built against 25.2 ms decoded natively, a gap one best-of-7 run each does not resolve, and 30.7 ms against 49.9 ms as wasm, net of the wireframes they replace and including each prop's fit.
+Built in release, a tree takes about 20-50 ns per triangle to make its solids and about 110-180 ns per triangle once its corner normals, colours and box are done (two runs of `stunt-gen`'s ignored `ns_per_tri` test, each species at its triangle cap and below).
+The template adds 85 KB to the wasm module (28.5 KB gzipped); its 134 rows take 1.9 KB deflated, against 554 KB for the sand3d rows and GLBs they replace.
+_Source: [#2449 spike](../../work/2026-12/2449_rust-parts-spike/README.md), at `1c093e9`._
 
 ## Ruled out
 

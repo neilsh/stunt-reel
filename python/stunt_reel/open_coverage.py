@@ -69,16 +69,15 @@ def coverage_from(
 def read_coverage(open_dir: Path) -> dict[int, str]:
     """The coverage of the open-model data under ``open_dir``.
 
-    Reads its ``props/`` rows, ``prop_assets.toml``, the ``packs/`` tables and ``skip.toml``.
+    Reads its ``props/`` rows, ``prop_assets.toml``, the ``packs/`` tables (their ``[[asset]]``
+    and ``[[template]]`` rows, ADR 0069) and ``skip.toml``.
     """
     props = [row for _, row in open_props.read_rows(open_dir)]
+    packs = sorted((open_dir / "packs").glob("*.toml"))
     assets = [
         *_table(open_dir / "prop_assets.toml", "asset"),
-        *(
-            row
-            for path in sorted((open_dir / "packs").glob("*.toml"))
-            for row in _table(path, "asset")
-        ),
+        *(row for path in packs for row in _table(path, "asset")),
+        *({"id": row["id"]} for path in packs for row in _table(path, "template")),
     ]
     skip = _table(open_dir / "skip.toml", "ids")
     return coverage_from(props, assets, [int(value) for value in skip])

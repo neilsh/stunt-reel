@@ -14,7 +14,7 @@ use super::mesh::{Bake, PropModels, PropRun, build_world_ir_with, lod_condition}
 use super::open_hill::OpenHill;
 use super::placed::PlacementRecords;
 use super::scenery::{
-    LodGate, Placement, Placements, SceneryTree, ScnStop, place_props, reaches_a_pixel,
+    LodGate, LodSpan, Placement, Placements, SceneryTree, ScnStop, place_props, reaches_a_pixel,
     scale_reach_may_drop,
 };
 use super::tap_props::{TapFailure, anchored_models};
@@ -32,21 +32,16 @@ pub struct WorldInputs<'a> {
     /// terrain, and `map` is ignored.
     pub scenery: Option<SceneryTree<'a>>,
     /// Camera eye positions in time order, in `[I1]` metres. Props that stay sub-pixel along
-    /// the polyline through them are not built; empty keeps every prop. They also choose each
-    /// `SP_1NODE`'s level of detail (both in the `scenery` module), and which props carry
-    /// `PLAYONE`'s per-frame distance cut ([`VisibilityCondition::ScaleReach`]).
+    /// the polyline through them are not built; empty keeps every prop. They also choose which
+    /// props carry `PLAYONE`'s per-frame distance cut ([`VisibilityCondition::ScaleReach`]).
     pub view_eyes: &'a [[f32; 3]],
     /// Largest magnification any camera reaches over PLAYONE's default lens, from the field
     /// of view it draws (base and lens). It scales the focal length of the sub-pixel cull
     /// (`FOCAL_PIXELS` in the `scenery` module) so a zoomed camera never misses a prop.
     pub max_zoom: f32,
-    /// Largest depth shift `0x229E` any camera's lens gives
-    /// ([`crate::contracts::trajectory::CameraTransform::lod_lens_words`]); 0 at the default
-    /// lens. It bounds how far from the camera path an `SP_1NODE` can still keep its subtree.
-    pub max_lod_shift: u8,
-    /// Smallest view-space depth over distance inside the widest frame any camera draws,
-    /// about 0.804 for the default frame. It turns that depth bound into a distance.
-    pub min_corner_depth: f32,
+    /// Stretches of the camera path, each with its own lens, that choose each `SP_1NODE`'s
+    /// level of detail (`place_props` in the `scenery` module); empty keeps every subtree.
+    pub lod_spans: &'a [LodSpan],
     /// How many times `PLAYONE`'s split distance each `SP_1NODE` keeps its subtree to: 1 is
     /// `PLAYONE`'s level of detail. A gate whose subtree is mostly shapes the archive lacks
     /// keeps `PLAYONE`'s (`place_props` in the `scenery` module).
@@ -250,14 +245,7 @@ pub(crate) fn build_world_placed(
 
     let mut placements = placements.unwrap_or_else(|| {
         inputs.scenery.map_or_default(|bytes| {
-            place_props(
-                bytes,
-                shapes,
-                inputs.view_eyes,
-                inputs.max_lod_shift,
-                inputs.min_corner_depth,
-                inputs.scenery_detail,
-            )
+            place_props(bytes, shapes, inputs.lod_spans, inputs.scenery_detail)
         })
     });
     // `PLAYONE` drops a far prop on a frame by distance against its scale; only a prop that
@@ -500,8 +488,7 @@ mod tests {
             scenery: Some((&scenery).into()),
             view_eyes: &eyes,
             max_zoom: 1.0,
-            max_lod_shift: 1,
-            min_corner_depth: 0.804,
+            lod_spans: &LodSpan::path(&eyes, 1, 0.804),
             scenery_detail: 1,
             anchored_shapes: &streams,
             open_hills: &[],
@@ -569,8 +556,7 @@ mod tests {
                 scenery: Some((&scenery).into()),
                 view_eyes: &eyes,
                 max_zoom: 1.0,
-                max_lod_shift: 0,
-                min_corner_depth: 0.804,
+                lod_spans: &LodSpan::path(&eyes, 0, 0.804),
                 scenery_detail: 1,
                 anchored_shapes: &HashMap::new(),
                 open_hills: &[],

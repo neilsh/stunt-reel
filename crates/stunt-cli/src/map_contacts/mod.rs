@@ -26,7 +26,7 @@ use stunt_core::contracts::SodModelIr;
 use stunt_core::scene::{DrawSource, collision_solids, decode_res_shapes};
 use stunt_core::sod::ShadeLight;
 use stunt_core::vfs::res_regions;
-use stunt_core::world::{SceneryTree, TerrainSurface, WorldInputs, build_world};
+use stunt_core::world::{LodSpan, SceneryTree, TerrainSurface, WorldInputs, build_world};
 use stunt_score::sha256;
 
 use crate::island_features::{OpenModels, Role, read_open_models};
@@ -225,8 +225,7 @@ fn load_island(args: &Args) -> Result<Island, String> {
             scenery: Some(SceneryTree::Scn(&scenery)),
             view_eyes: &[],
             max_zoom: 1.0,
-            max_lod_shift: 0,
-            min_corner_depth: 1.0,
+            lod_spans: &LodSpan::path(&[], 0, 1.0),
             scenery_detail: 1,
             anchored_shapes: &decoded.anchored,
             open_hills: &[],

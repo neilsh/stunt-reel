@@ -2287,6 +2287,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "stunt-gen"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "stunt-core",
+ "toml",
+]
+
+[[package]]
 name = "stunt-gltf"
 version = "0.1.0"
 dependencies = [
@@ -2373,6 +2382,7 @@ dependencies = [
  "postcard",
  "serde",
  "stunt-core",
+ "stunt-gen",
  "thiserror 2.0.21",
  "toml",
  "zip",

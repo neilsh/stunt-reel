@@ -160,39 +160,35 @@ generator = "flat:spur:24x128:20+:none:grey@118-272"
 
 [[prop]]
 id = 0x051B
-generator = "flat:highway"
-yaw = 1
+generator = "flat:tile:none:moss@190-196+138-140:grey@4-22+122-138/three:olive@22-26+118-122:grey@26-44+102-118/three:moss@44-50+100-102"
 
 [[prop]]
 id = 0x051D
-generator = "flat:highway"
-yaw = 1
+generator = "flat:tile:none:grey@3-21+123-139/three:olive@21-27+117-123:grey@27-45+101-117/three:moss@192-195:moss@45-48"
 
 [[prop]]
 id = 0x0520
-generator = "flat:highway"
+generator = "flat:tile:none:grey@53-70+171-192/three:olive@70-74+165-171:grey@74-91+144-165/three"
 
 [[prop]]
 id = 0x0522
-generator = "flat:highway"
+generator = "flat:tile:none:grey@54-90+144-192/three:olive@166-170~24"
 
 [[prop]]
 id = 0x0528
-generator = "flat:highway"
-yaw = 1
+generator = "flat:tile:none:moss@4-6+140-146:grey@6-22+122-140/three:olive@22-26+118-122:grey@26-42+100-118/three:moss@42-44+94-100"
 
 [[prop]]
 id = 0x052A
-generator = "flat:highway"
-yaw = 1
+generator = "flat:tile:none:grey@5-21+123-141/three:olive@21-27+117-123:grey@27-43+99-117/three:moss@96-99:moss@141-144"
 
 [[prop]]
 id = 0x052D
-generator = "flat:highway"
+generator = "flat:tile:none:grey@75-163:grey@43-69+173-190/three"
 
 [[prop]]
 id = 0x052F
-generator = "flat:highway"
+generator = "flat:tile:none:grey@43-66+176-190/three:grey@76-99+148-162/three"
 
 [[prop]]
 id = 0x0544
@@ -323,4 +319,4 @@ yaw = 1
 
 [[prop]]
 id = 0x07C1
-generator = "flat:highway"
+generator = "flat:tile:grey:olive@69-75+165-171"

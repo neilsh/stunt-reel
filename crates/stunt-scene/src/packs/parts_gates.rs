@@ -1,0 +1,121 @@
+//! Gates on the committed parts pack (`data/open/packs/parts.toml`, #2449): each row's model as
+//! the loader builds it fills its prop's box at stretch one, stands on the ground, keeps within
+//! its `shapes.csv` triangle budget and near the island palette, and builds the same twice; the
+//! sand3d pack's gates ([`super::sand3d_gates`]) mirrored for templates.
+
+use super::sand3d_gates::{PALETTE_BAR, budget_inputs, extent};
+use crate::prop_assets::{PackFile, build_template, parse_pack, snap_distance};
+use crate::test_support::{read_props, workspace_root};
+use stunt_core::contracts::MODE_13H_PALETTE;
+use stunt_core::world::{OpenModelMesh, PropOpenModel};
+
+fn parts_pack() -> PackFile {
+    let path = workspace_root().join("data/open/packs/parts.toml");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    parse_pack(&text).expect("the parts pack parses")
+}
+
+/// Each template row's prop, budget and model as the loader builds it, unrecoloured.
+fn parts_models() -> Vec<(PropOpenModel, u32, OpenModelMesh)> {
+    let pack = parts_pack();
+    assert!(
+        pack.pack.keep_orientation,
+        "the parts pack declares keep_orientation"
+    );
+    assert!(
+        pack.asset.is_empty(),
+        "the parts pack holds template rows only"
+    );
+    let props = read_props(&workspace_root().join("data/open")).expect("the open props read");
+    let budgets = budget_inputs();
+    let models: Vec<_> = pack
+        .template
+        .iter()
+        .map(|row| {
+            let prop = props
+                .iter()
+                .find(|p| p.id == row.id)
+                .unwrap_or_else(|| panic!("no open prop for id {:#06X}", row.id));
+            let &(tris, near) = budgets
+                .get(&row.id)
+                .unwrap_or_else(|| panic!("no tris for prop {:#06X}", row.id));
+            let budget = stunt_gen::budget(tris, near);
+            let mesh = build_template(row, prop, budget, &MODE_13H_PALETTE, None)
+                .unwrap_or_else(|e| panic!("{e}"));
+            (prop.clone(), budget, mesh)
+        })
+        .collect();
+    assert_eq!(models.len(), pack.template.len(), "every row built");
+    assert!(!models.is_empty(), "the parts pack has no rows");
+    models
+}
+
+#[test]
+fn every_parts_model_fills_its_box_on_the_ground_within_budget() {
+    for (prop, budget, mesh) in parts_models() {
+        let id = prop.id;
+        let (lo, hi) = extent(&mesh);
+        for axis in 0..3 {
+            let (own, want) = (hi[axis] - lo[axis], prop.max[axis] - prop.min[axis]);
+            assert!(
+                (own - want).abs() <= want * 0.01,
+                "prop {id:#06X} axis {axis}: mesh size {own} vs box size {want}"
+            );
+        }
+        assert!(lo[1].abs() <= 0.001, "prop {id:#06X} has least y {}", lo[1]);
+        let count = u32::try_from(mesh.triangles.len()).expect("a triangle count fits u32");
+        assert!(
+            count <= budget,
+            "prop {id:#06X} draws {count} triangles, over its {budget}"
+        );
+        assert!(
+            mesh.keep_orientation,
+            "prop {id:#06X} keeps its orientation"
+        );
+    }
+}
+
+#[test]
+fn every_parts_colour_is_near_the_island_palette() {
+    for (prop, _, mesh) in parts_models() {
+        assert_eq!(
+            mesh.corner_colours.len(),
+            mesh.triangles.len(),
+            "prop {:#06X}",
+            prop.id
+        );
+        for corner in mesh.corner_colours.iter().flatten() {
+            let distance = snap_distance(corner.map(f32::from), &MODE_13H_PALETTE);
+            assert!(
+                distance <= PALETTE_BAR,
+                "prop {:#06X} colour #{:02x}{:02x}{:02x} is {distance} from the palette",
+                prop.id,
+                corner[0],
+                corner[1],
+                corner[2]
+            );
+        }
+    }
+}
+
+/// The pack's models hold at most 1.6 million triangles together, as the sand3d pack's must.
+#[test]
+fn the_parts_pack_holds_at_most_1_6m_triangles() {
+    let total: usize = parts_models()
+        .iter()
+        .map(|(_, _, m)| m.triangles.len())
+        .sum();
+    assert!(
+        total <= 1_600_000,
+        "the parts pack's models hold {total} triangles"
+    );
+}
+
+#[test]
+fn every_parts_model_builds_the_same_twice() {
+    let first = parts_models();
+    let second = parts_models();
+    for ((prop, _, a), (_, _, b)) in first.iter().zip(&second) {
+        assert_eq!(a, b, "prop {:#06X}", prop.id);
+    }
+}
