@@ -408,6 +408,10 @@ Neil's decisions on the plan (2026-12-11): every path, `.ALL` parity included; t
 | `BACKSTAB`, the same, `--frame-step 11` | 5,694 | 120,297 → 26,112 |
 
 The `--game` runs take the `RES` path the web player loads through (`stunt-player-wasm/src/film.rs`), where the walk also picks which shapes decode.
+Every tick of `ACCIDENT` on open models (20,999 frames, the zoomed shots included) is identical too.
+
+**Viewer looks at wide aspects** (`--look modern|diagnostic --width W --height H --at-ticks …`, PNG `cmp`): `ACCIDENT` every 250 ticks (84 stills) in Modern at 32:9 (960×270) and 16:9 (640×360) and in Diagnostic at 32:9, and `BACKSTAB` every 400 ticks (101 stills) in Modern at 32:9, are identical.
+`CTRY` in Modern at 32:9, every 50 ticks: 10 of 27 stills differ, by 1 to 160 pixels each, all outside the central 4:3 frame; `main` drew far stand-ins there where a gate opens, because its corner-depth bound assumed the 1.6:1 raster, and this change draws the finer branch (picture in the project files, `2447-prop-bound/ctry-32x9-margin-before-after.png`).
 
 **Timing and memory**: `stuntreel <film> --force-open-models --headless --software-only --report-timing --report-memory --ticks 1`, three runs each, 4-core cloud container; the table is in [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5.
 Against the scratch figures at the raster's 1.6:1 bound (35,180 and 20,265 props), the 32:9 bound keeps 47,783 and 26,103.
