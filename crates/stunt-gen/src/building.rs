@@ -283,6 +283,10 @@ impl Template for Building {
 
 /// How much detail a building draws.
 #[derive(Clone, Copy, Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one switch per kind of detail"
+)]
 struct Detail {
     panes: bool,
     windows: bool,
