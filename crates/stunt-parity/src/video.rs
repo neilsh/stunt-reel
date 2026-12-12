@@ -215,7 +215,8 @@ impl VideoCapture {
     /// - [`ArtifactError::Geometry`] if the geometry fails [`Geometry::validate`].
     /// - [`ArtifactError::VideoLog`] if `kind` is not `"video"`, the tick log columns differ in
     ///   length, frames do not ascend by one, `film_start_frame` is not a logged frame,
-    ///   `film_tick` falls after the film start, the slot columns are not both present or differ
+    ///   `film_tick` falls after the film start (except the end's settle back onto the last
+    ///   tick), the slot columns are not both present or differ
     ///   in length, the palette history is malformed, or `rows`, `palette_changes`, `film_ticks`
     ///   or `video` disagree with the log.
     pub fn validate(&self) -> Result<(), ArtifactError> {
@@ -310,16 +311,39 @@ impl VideoCapture {
                 self.film_start_frame
             )));
         };
-        let ticks = log.film_tick.iter().skip(start);
-        let frames = log.frame.iter().skip(start + 1);
-        for (&frame, (&prev, &tick)) in frames.zip(ticks.clone().zip(ticks.skip(1))) {
-            if tick < prev {
+        let pairs = log
+            .film_tick
+            .windows(2)
+            .zip(log.frame.iter().skip(1))
+            .enumerate();
+        for (index, (pair, &frame)) in pairs.skip(start) {
+            if let [prev, tick] = *pair
+                && tick < prev
+                && !self.settles_at_end(index + 1)
+            {
                 return Err(ArtifactError::video_log(format!(
                     "film_tick falls at frame {frame}: {tick} after {prev}"
                 )));
             }
         }
         Ok(())
+    }
+
+    /// True when the fall at `row` is the film's end settling back on its last tick.
+    ///
+    /// At its end the film clock can run a few ticks past the last tick and be put back on it.
+    /// Such a fall ends `hold`, is the clock's last change and lands on a tick logged before.
+    fn settles_at_end(&self, row: usize) -> bool {
+        let ticks = &self.log.film_tick;
+        let (Some(before), Some((&settled, after))) = (
+            ticks.get(..row),
+            ticks.get(row..).and_then(<[_]>::split_first),
+        ) else {
+            return false;
+        };
+        self.end == CaptureEnd::Hold
+            && after.iter().all(|&t| t == settled)
+            && before.contains(&settled)
     }
 
     /// Checks the whole-film fields against the log they summarise.

@@ -73,8 +73,10 @@ def parse_args() -> argparse.Namespace:
         type=int,
         default=video.VIDEO_MAX_FRAMES,
         help=(
-            "cap on recorded emulated frames; the film's end stops the recording by itself "
-            f"(default {video.VIDEO_MAX_FRAMES})"
+            "cap on recorded emulated frames; the film's end stops the recording by itself, and "
+            f"a film past {video.VIDEO_SEGMENT_FRAMES} frames records in that many at a time, "
+            f"each a fresh emulator run (default {video.VIDEO_MAX_FRAMES}, the 16-bit film "
+            "clock's end)"
         ),
     )
     parser.add_argument(
@@ -136,11 +138,7 @@ def plan_video(args: argparse.Namespace) -> capture_run.Plan:
             emulator=video.emulator_info(),
             stream_to=attempt.out / STREAM_FILE if args.stream else None,
             stream_segment=args.stream_segment,
-            open_segment=(
-                (lambda capture_dir: attempt.runner(capture_dir=capture_dir))
-                if args.stream_segment is not None
-                else None
-            ),
+            open_segment=lambda capture_dir: attempt.runner(capture_dir=capture_dir),
             progress=attempt.report,
         )
         return (

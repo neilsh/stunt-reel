@@ -152,6 +152,7 @@ def test_video_capture_validation_rules() -> None:
     for bad, text in (
         (replace(base, log=replace(base.log, global_tick=(0, 1, 2))), "length"),
         (replace(base, log=replace(base.log, film_tick=(7, 7, 9, 8))), "frame 104"),
+        (replace(base, end="capped", log=replace(base.log, film_tick=(7, 8, 9, 8))), "frame 104"),
         (replace(base, film_start_frame=200), "film_start_frame"),
         (replace(base, palettes=replace(base.palettes, initial=base.palettes.initial[:-1])), "256"),
         (
@@ -179,3 +180,20 @@ def test_video_capture_validation_rules() -> None:
             bad.validate()
     assert base.video_index(101) == 1
     assert base.video_index(99) is None
+
+
+def test_the_film_clock_may_settle_back_onto_its_last_tick_at_the_end() -> None:
+    # ufoact2-part02b ends 8636, 8637, 8637, 8638, then 8636 held (#2443).
+    base = sample_video()
+    replace(base, log=replace(base.log, film_tick=(7, 8, 9, 8))).validate()
+    longer = replace(
+        base,
+        log=replace(
+            base.log,
+            frame=(101, 102, 103, 104, 105),
+            film_tick=(7, 7, 9, 8, 9),
+            global_tick=(0, 1, 2, 3, 4),
+        ),
+    )
+    with pytest.raises(ArtifactError, match="frame 104"):
+        longer.validate()

@@ -65,11 +65,9 @@ def test_video_script_logs_rows_and_palette_bands() -> None:
     assert f"0x{playone.UNPATCHED.film_clock:04X}" in text
     assert f"0x{playone.UNPATCHED.slot_clock:04X}" in text
     assert f"0x{playone.UNPATCHED.slot_ticks:04X}" in text
-    assert '":" .. sc .. ":" .. st .. ":" .. bw .. ":" .. pv' in text
     assert "local WS = 0x17C9" in text
-    assert "dosbox.mem_read_word(WS, 0x8120)" in text
-    assert "dosbox.mem_read_word(DS, 0x22BC)" in text
-    assert 'out.ws = "x" .. dosbox.mem_read_word(DS, 0x0542)' in text
+    assert '":" .. rw(WS, 0x8120) .. ":" .. rw(DS, 0x22BC)' in text
+    assert 'out.ws = "x" .. rw(DS, 0x0542)' in text
     assert "for b = 0, 7 do" in text
     assert "for i = 1, 500 do" in text
     assert "hold >= 30" in text
@@ -210,8 +208,8 @@ def test_a_recording_in_another_work_segment_is_refused(tmp_path: Path) -> None:
 def test_the_patched_script_reads_the_bank_in_the_patched_work_segment() -> None:
     text = _script(layout=playone.PATCH3)
     assert "local WS = 0x16B4" in text
-    assert "dosbox.mem_read_word(DS, 0x1C42)" in text
-    assert "dosbox.mem_read_word(DS, 0x05BE)" in text
+    assert "rw(DS, 0x1C42)" in text
+    assert "rw(DS, 0x05BE)" in text
 
 
 def test_layout_offsets_name_the_inferred_words() -> None:
@@ -530,10 +528,11 @@ def test_record_video_with_a_stream_runs_in_debug_and_files_the_log(
     assert (out_dir / "meta.json").exists()
 
 
-#: The single-pass scripts, unchanged by the segment refactor; #1657 added the bank word reads.
+#: The single-pass scripts; #1657 added the bank word reads, #2443 the API locals and one-step rows.
 _GOLDEN_PLAIN = r"""local DS = 0x0F46
 local WS = 0x17C9
 local out = dosbox.output
+local rw, rd, wf, fr = dosbox.mem_read_word, dosbox.mem_read, dosbox.wait_frames, dosbox.frame
 local function wait_until(f) while dosbox.frame() < f do dosbox.wait_frames(1) end end
 local H = {}
 for i = 0, 255 do H[string.char(i)] = string.format("%02x", i) end
@@ -542,19 +541,17 @@ for _, k in ipairs({"KBD_c", "KBD_enter"}) do
   dosbox.wait_frames(20); dosbox.key(k, true); dosbox.wait_frames(5); dosbox.key(k, false)
 end
 dosbox.mouse_move(-2000, 2000)
+local lt, hold = -1, 0
 dosbox.capture_start()
-out.cs = "x" .. dosbox.frame()
-out.pal0 = "x" .. dosbox.mem_read(DS, 0x2768, 768):gsub(".", H)
-local tr, pl, lt, hold, ppal = {}, {}, -1, 0, dosbox.mem_read(DS, 0x2768, 768)
+out.cs = "x" .. fr()
+out.pal0 = "x" .. rd(DS, 0x2768, 768):gsub(".", H)
+local tr, pl, ppal = {}, {}, rd(DS, 0x2768, 768)
 out["end"] = "xcapped"
 for i = 1, 500 do
-  dosbox.wait_frames(1)
-  local f = dosbox.frame()
-  local t = dosbox.mem_read_word(DS, 0x4896); local g = dosbox.mem_read_word(DS, 0x22B8)
-  local sc = dosbox.mem_read_word(DS, 0x489A); local st = dosbox.mem_read_word(DS, 0x22DC)
-  local bw = dosbox.mem_read_word(WS, 0x8120); local pv = dosbox.mem_read_word(DS, 0x22BC)
-  tr[#tr + 1] = f .. ":" .. t .. ":" .. g .. ":" .. sc .. ":" .. st .. ":" .. bw .. ":" .. pv
-  local pal = dosbox.mem_read(DS, 0x2768, 768)
+  wf(1)
+  local f, t = fr(), rw(DS, 0x4896)
+  tr[i] = f .. ":" .. t .. ":" .. rw(DS, 0x22B8) .. ":" .. rw(DS, 0x489A) .. ":" .. rw(DS, 0x22DC) .. ":" .. rw(WS, 0x8120) .. ":" .. rw(DS, 0x22BC)
+  local pal = rd(DS, 0x2768, 768)
   if pal ~= ppal then
     for b = 0, 7 do
       local s = pal:sub(b * 96 + 1, b * 96 + 96)
@@ -568,13 +565,14 @@ end
 dosbox.capture_stop()
 out.log = "x" .. table.concat(tr, ",")
 out.pal = "x" .. table.concat(pl, ",")
-out.ws = "x" .. dosbox.mem_read_word(DS, 0x0542)
+out.ws = "x" .. rw(DS, 0x0542)
 out.done = true
 """
 _GOLDEN_STREAMED = r"""dosbox.debugmsg("hab12:patch3:1")
 local DS = 0x0E66
 local WS = 0x16B4
 local out = dosbox.output
+local rw, rd, wf, fr = dosbox.mem_read_word, dosbox.mem_read, dosbox.wait_frames, dosbox.frame
 local function wait_until(f) while dosbox.frame() < f do dosbox.wait_frames(1) end end
 local H = {}
 for i = 0, 255 do H[string.char(i)] = string.format("%02x", i) end
@@ -583,24 +581,22 @@ for _, k in ipairs({"KBD_c", "KBD_enter"}) do
   dosbox.wait_frames(20); dosbox.key(k, true); dosbox.wait_frames(5); dosbox.key(k, false)
 end
 dosbox.mouse_move(-2000, 2000)
+local lt, hold = -1, 0
 dosbox.capture_start()
-out.cs = "x" .. dosbox.frame()
-out.pal0 = "x" .. dosbox.mem_read(DS, 0x20EE, 768):gsub(".", H)
-local tr, pl, lt, hold, ppal = {}, {}, -1, 0, dosbox.mem_read(DS, 0x20EE, 768)
+out.cs = "x" .. fr()
+out.pal0 = "x" .. rd(DS, 0x20EE, 768):gsub(".", H)
+local tr, pl, ppal = {}, {}, rd(DS, 0x20EE, 768)
 out["end"] = "xcapped"
 for i = 1, 500 do
-  dosbox.wait_frames(1)
-  local f = dosbox.frame()
+  wf(1)
+  local f, t = fr(), rw(DS, 0x421C)
   local w0 = dosbox.mem_read_word(DS, 0x1C50); local w1 = dosbox.mem_read_word(DS, 0x1C52)
   local b0 = dosbox.mem_read(w0, 0, 61440); local b1 = dosbox.mem_read(w1, 0, 61440)
   local a = dosbox.mem_read(0xA000, 0, 61440)
   local fl = (a == b0 and 1 or 0) + (a == b1 and 2 or 0)
   dosbox.debugmsg("p" .. f .. ":" .. fl .. ":" .. (fl == 1 and b0 or b1):gsub(".", H))
-  local t = dosbox.mem_read_word(DS, 0x421C); local g = dosbox.mem_read_word(DS, 0x1C3E)
-  local sc = dosbox.mem_read_word(DS, 0x4220); local st = dosbox.mem_read_word(DS, 0x1C62)
-  local bw = dosbox.mem_read_word(WS, 0x8120); local pv = dosbox.mem_read_word(DS, 0x1C42)
-  tr[#tr + 1] = f .. ":" .. t .. ":" .. g .. ":" .. sc .. ":" .. st .. ":" .. bw .. ":" .. pv
-  local pal = dosbox.mem_read(DS, 0x20EE, 768)
+  tr[i] = f .. ":" .. t .. ":" .. rw(DS, 0x1C3E) .. ":" .. rw(DS, 0x4220) .. ":" .. rw(DS, 0x1C62) .. ":" .. rw(WS, 0x8120) .. ":" .. rw(DS, 0x1C42)
+  local pal = rd(DS, 0x20EE, 768)
   if pal ~= ppal then
     for b = 0, 7 do
       local s = pal:sub(b * 96 + 1, b * 96 + 96)
@@ -615,7 +611,7 @@ dosbox.debugmsg("e" .. out["end"])
 dosbox.capture_stop()
 out.log = "x" .. table.concat(tr, ",")
 out.pal = "x" .. table.concat(pl, ",")
-out.ws = "x" .. dosbox.mem_read_word(DS, 0x05BE)
+out.ws = "x" .. rw(DS, 0x05BE)
 out.done = true
 """
 
@@ -856,3 +852,125 @@ def test_a_segmented_stream_needs_its_opener(tmp_path: Path) -> None:
             provenance={},
             stream_segment=100,
         )
+
+
+def test_a_resumed_segment_waits_logs_the_shared_row_then_records() -> None:
+    text = _script(resume=luagen.VideoResume(frame=5000, last_tick=7, hold=2))
+
+    assert "while fr() < 4999 do wf(math.min(4999 - fr(), 500)) end" in text
+    assert 'if f ~= 5000 then out.bad = "x" .. f; out.done = true; return end' in text
+    assert text.index("out.sh =") < text.index("dosbox.capture_start()")
+    assert "local lt, hold = 7, 2" in text
+
+
+def test_a_resumed_segment_logs_no_stream() -> None:
+    with pytest.raises(ValueError, match="no stream"):
+        _script(stream_token="ab12", resume=luagen.VideoResume(5000, 7, 0))  # noqa: S106
+
+
+@pytest.mark.parametrize(
+    ("ticks", "held"), [((5,), 0), ((5, 6), 0), ((6, 6, 6), 2), ((5, 6, 6), 1)]
+)
+def test_held_counts_as_the_script_does(ticks: tuple[int, ...], held: int) -> None:
+    assert video._held(ticks) == held
+
+
+_ROWS = ("101:7:0:5:0:0:3", "102:8:1:6:1:0:4", "103:8:2:6:2:0:4")
+
+
+def _in_segments(
+    tmp_path: Path, outputs: list[dict[str, Any]], frames: list[int], *, fresh: bool = True
+) -> tuple[Path, Any, list[str]]:
+    """Record with two-frame segments; run *n* returns ``outputs[n]`` and writes ``frames[n]``."""
+    out_dir, recording = tmp_path / "out", tmp_path / "recording"
+    out_dir.mkdir()
+    recording.mkdir()
+    scripts: list[str] = []
+    lines: list[str] = []
+
+    def opener(capture_dir: Path) -> Callable[[], AbstractContextManager[Any]]:
+        def handler(lua: str) -> dict[str, Any]:
+            run = len(scripts)
+            scripts.append(lua)
+            count = frames[run]
+            pictures = [bytes([run * 16 + n]) * 3 for n in range(count)]
+            (capture_dir / "capture-0001.avi").write_bytes(build_avi(pictures, []))
+            return outputs[run]
+
+        return lambda: nullcontext(MockAutomation(handler))
+
+    result = video.record_video(
+        opener(recording),
+        out_dir,
+        recording,
+        keys=KEYS,
+        layout=playone.UNPATCHED,
+        film=FILM,
+        provenance={},
+        segment=2,
+        open_segment=opener if fresh else None,
+        progress=lines.append,
+    )
+    return out_dir, result, [*scripts, *lines]
+
+
+def test_a_long_film_records_in_segments_joined_into_one_capture(tmp_path: Path) -> None:
+    outputs = [
+        _output(log="x" + ",".join(_ROWS[:2]), end="xcapped"),
+        _output(cs="x102", sh="x" + _ROWS[1], log="x" + _ROWS[2], end="xhold"),
+    ]
+
+    out_dir, capture, said = _in_segments(tmp_path, outputs, [2, 1])
+
+    assert capture.log.frame == (101, 102, 103)
+    assert capture.log.previous_var10 == (3, 4, 4)
+    assert (capture.end, capture.capture_start_frame, capture.video_frames) == ("hold", 100, 3)
+    assert "local lt, hold = 8, 0" in said[1]
+    assert said[2] == "video segment 2: from frame 103"
+    assert load_video_capture(out_dir).rows == 3
+
+
+def test_a_segment_that_replays_its_first_frame_differently_is_refused(tmp_path: Path) -> None:
+    outputs = [
+        _output(log="x" + ",".join(_ROWS[:2]), end="xcapped"),
+        _output(cs="x102", sh="x102:8:9:6:1:0:4", log="x" + _ROWS[2]),
+    ]
+
+    with pytest.raises(video.VideoCaptureError, match="replays frame 102"):
+        _in_segments(tmp_path, outputs, [2, 1])
+
+
+def test_a_segment_that_starts_from_another_palette_is_refused(tmp_path: Path) -> None:
+    outputs = [
+        _output(log="x" + ",".join(_ROWS[:2]), end="xcapped"),
+        _output(cs="x102", sh="x" + _ROWS[1], log="x" + _ROWS[2], pal0="x" + "01" * 768),
+    ]
+
+    with pytest.raises(video.VideoCaptureError, match="another palette"):
+        _in_segments(tmp_path, outputs, [2, 1])
+
+
+def test_a_segment_that_misses_its_frame_is_refused(tmp_path: Path) -> None:
+    outputs = [
+        _output(log="x" + ",".join(_ROWS[:2]), end="xcapped"),
+        {"bad": "x104", "done": True},
+    ]
+
+    with pytest.raises(video.VideoCaptureError, match="reached frame 104, not 102"):
+        _in_segments(tmp_path, outputs, [2, 0])
+
+
+def test_a_film_past_one_segment_needs_fresh_runs(tmp_path: Path) -> None:
+    outputs = [_output(log="x" + ",".join(_ROWS[:2]), end="xcapped")]
+
+    with pytest.raises(video.VideoCaptureError, match="runs past one segment of 2 frames"):
+        _in_segments(tmp_path, outputs, [2], fresh=False)
+
+
+def test_a_clock_that_never_moves_in_the_first_segment_stops_the_recording(
+    tmp_path: Path,
+) -> None:
+    outputs = [_output(log="x101:0:0:5:0:0:3,102:0:1:5:1:0:4", end="xcapped")]
+
+    with pytest.raises(video.FilmClockStuck):
+        _in_segments(tmp_path, outputs, [2])

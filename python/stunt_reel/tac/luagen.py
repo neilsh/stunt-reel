@@ -40,6 +40,7 @@ __all__ = [
     "WINDOW_LEAD",
     "WINDOW_SPAN",
     "MemRange",
+    "VideoResume",
     "Window",
     "boot_end",
     "clock_script",
@@ -420,6 +421,19 @@ def _stream_frame(layout: PlayoneLayout) -> str:
     )
 
 
+@dataclass(frozen=True)
+class VideoResume:
+    """Where a video recording's next segment picks up: the frame the last segment logged last.
+
+    ``last_tick`` and ``hold`` are that frame's film clock and how many frames it had held, so the
+    end test carries across the segments.
+    """
+
+    frame: int
+    last_tick: int
+    hold: int
+
+
 def video_script(
     *,
     keys: Sequence[str],
@@ -427,6 +441,7 @@ def video_script(
     end_hold: int,
     layout: PlayoneLayout,
     stream_token: str | None = None,
+    resume: VideoResume | None = None,
 ) -> str:
     """The Lua for a video capture: boot with *keys*, record the screen, log clocks and palette.
 
@@ -441,8 +456,18 @@ def video_script(
     also goes through ``dosbox.debugmsg``: ``h<token>`` opens the stream (the script's first statement, so the emulator's log carries it near the top), ``p<f>:<flags>:<hex>``
     is the composed picture (flags 1: A000 equals the first buffer only, which is logged; 2: the
     second only; 3: both; 0: neither, the second is logged) and ``e<end>`` closes it (``exhold`` or
-    ``excapped``, the ``x`` prefix included). Raises ValueError if *cap* or *end_hold* is below 1, or the token is
-    not alphanumeric.
+    ``excapped``, the ``x`` prefix included).
+
+    With *resume* the script is a later segment of one recording: after the keys it waits, without
+    per-frame work, to ``resume.frame``, logs that frame's row as ``sh`` (the previous segment's
+    last row, to check the replay against), then starts the AVI and logs from the next frame on,
+    its end test continuing from ``resume``. ``bad`` (``x<frame>``) is set, and nothing recorded,
+    if the wait arrives elsewhere.
+
+    The per-frame loop calls the API through locals and builds each row in one concatenation, as a
+    script runs one million Lua instructions in all (``research/playone-exe/video-capture.md``).
+    Raises ValueError if *cap* or *end_hold* is below 1, the token is not alphanumeric, or
+    *resume* comes with a token.
     """
     if cap < 1:
         raise ValueError(f"cap must be at least 1, got {cap}")
@@ -450,36 +475,57 @@ def video_script(
         raise ValueError(f"end_hold must be at least 1, got {end_hold}")
     if stream_token is not None and not _TOKEN.fullmatch(stream_token):
         raise ValueError(f"stream_token must be alphanumeric, got {stream_token!r}")
-    palette_read = f"dosbox.mem_read(DS, 0x{layout.working_palette:X}, {_PALETTE_BYTES})"
+    if resume is not None and stream_token is not None:
+        raise ValueError("a resumed segment logs no stream")
+    palette_read = f"rd(DS, 0x{layout.working_palette:X}, {_PALETTE_BYTES})"
     band = _PALETTE_BYTES // PALETTE_BANDS
+    row = 'f .. ":" .. t .. ":" .. ' + ' .. ":" .. '.join(
+        f"rw({segment}, 0x{offset:04X})"
+        for segment, offset in (
+            ("DS", layout.global_tick),
+            ("DS", layout.slot_clock),
+            ("DS", layout.slot_ticks),
+            ("WS", BANK_WORD_12_OFFSET),
+            ("DS", layout.previous_var10),
+        )
+    )
+    read_tick = f"rw(DS, 0x{layout.film_clock:04X})"
     stream_start = stream_frame = stream_end = ""
     if stream_token is not None:
         stream_start = f'dosbox.debugmsg("h{stream_token}:{layout.name}:1")\n'
         stream_frame = _stream_frame(layout)
         stream_end = 'dosbox.debugmsg("e" .. out["end"])\n'
+    if resume is None:
+        begin = "local lt, hold = -1, 0\n"
+    else:
+        skip = resume.frame - 1
+        begin = (
+            f"while fr() < {skip} do wf(math.min({skip} - fr(), {_SKIP_CHUNK})) end\n"
+            "wf(1)\n"
+            "local f = fr()\n"
+            f'if f ~= {resume.frame} then out.bad = "x" .. f; out.done = true; return end\n'
+            f"local t = {read_tick}\n"
+            f'out.sh = "x" .. {row}\n'
+            f"local lt, hold = {resume.last_tick}, {resume.hold}\n"
+        )
     return (
         stream_start + f"local DS = 0x{layout.ds:04X}\n"
         f"local WS = 0x{layout.work_segment:04X}\n"
         "local out = dosbox.output\n"
+        "local rw, rd, wf, fr = dosbox.mem_read_word, dosbox.mem_read, dosbox.wait_frames, "
+        "dosbox.frame\n"
         "local function wait_until(f) while dosbox.frame() < f do dosbox.wait_frames(1) end end\n"
         "local H = {}\n"
         'for i = 0, 255 do H[string.char(i)] = string.format("%02x", i) end\n'
         + _keys_lua(keys)
+        + begin
         + "dosbox.capture_start()\n"
-        'out.cs = "x" .. dosbox.frame()\n'
+        'out.cs = "x" .. fr()\n'
         f'out.pal0 = "x" .. {palette_read}:gsub(".", H)\n'
-        f"local tr, pl, lt, hold, ppal = {{}}, {{}}, -1, 0, {palette_read}\n"
+        f"local tr, pl, ppal = {{}}, {{}}, {palette_read}\n"
         'out["end"] = "xcapped"\n' + f"for i = 1, {cap} do\n"
-        "  dosbox.wait_frames(1)\n"
-        "  local f = dosbox.frame()\n"
-        + stream_frame
-        + f"  local t = dosbox.mem_read_word(DS, 0x{layout.film_clock:04X}); "
-        f"local g = dosbox.mem_read_word(DS, 0x{layout.global_tick:04X})\n"
-        f"  local sc = dosbox.mem_read_word(DS, 0x{layout.slot_clock:04X}); "
-        f"local st = dosbox.mem_read_word(DS, 0x{layout.slot_ticks:04X})\n"
-        f"  local bw = dosbox.mem_read_word(WS, 0x{BANK_WORD_12_OFFSET:04X}); "
-        f"local pv = dosbox.mem_read_word(DS, 0x{layout.previous_var10:04X})\n"
-        '  tr[#tr + 1] = f .. ":" .. t .. ":" .. g .. ":" .. sc .. ":" .. st .. ":" .. bw .. ":" .. pv\n'
+        "  wf(1)\n"
+        f"  local f, t = fr(), {read_tick}\n" + stream_frame + f"  tr[i] = {row}\n"
         f"  local pal = {palette_read}\n"
         "  if pal ~= ppal then\n"
         f"    for b = 0, {PALETTE_BANDS - 1} do\n"
@@ -494,7 +540,7 @@ def video_script(
         "end\n" + stream_end + "dosbox.capture_stop()\n"
         'out.log = "x" .. table.concat(tr, ",")\n'
         'out.pal = "x" .. table.concat(pl, ",")\n'
-        f'out.ws = "x" .. dosbox.mem_read_word(DS, 0x{layout.work_segment_pointer:04X})\n'
+        f'out.ws = "x" .. rw(DS, 0x{layout.work_segment_pointer:04X})\n'
         "out.done = true\n"
     )
 
