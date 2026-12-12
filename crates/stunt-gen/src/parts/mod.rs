@@ -4,6 +4,7 @@
 pub mod bands;
 pub mod front;
 pub mod roof;
+pub mod symbol;
 pub mod text;
 pub mod tone;
 pub mod wall;

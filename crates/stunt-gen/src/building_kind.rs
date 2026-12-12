@@ -1,0 +1,1329 @@
+//! Kind-based buildings (#2559 sample): a row names a kind and the recipe designs the building.
+//!
+//! A row gives `kind`, and at most the side its front faces, a `style` and notable `features`;
+//! the prop's box and the row's seed do the rest. Each kind's recipe draws, from named [`Rng`] streams, a layout from the kind's
+//! plan forms, heights, roofs, a colour scheme from the kind's few, and a sign symbol, then hands
+//! the [`BuildingParams`] it designed to the [`Building`] template. Nothing in a recipe comes
+//! from a game shape: two rows of one kind differ by seed, not by copying an original (#2559).
+
+use serde::Deserialize;
+
+use crate::building::{Awning, Axis, Bands, Building, BuildingParams, Emblem, Mass};
+use crate::model::Model;
+use crate::parts::front::Shape;
+use crate::parts::roof::Roof;
+use crate::parts::symbol::Symbol;
+use crate::parts::tone::darker;
+use crate::parts::wall::Side;
+use crate::rng::Rng;
+use crate::template::{Site, Template};
+
+/// The kind-based building template.
+#[derive(Clone, Copy, Debug)]
+pub struct BuildingKind;
+
+/// What a building is.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// A shed for goods: one to two bays under gable, barrel or shed roofs, a loading door.
+    Warehouse,
+    /// A civic hall: a taller centre or front tower with a clock, lower wings.
+    TownHall,
+    /// A theatre or cinema: an auditorium behind a lit front with a marquee.
+    Theatre,
+    /// A shop: one or two units, awnings, a sign.
+    Store,
+    /// Rooms to stay in: a slab on a podium, or two wings.
+    Hotel,
+    /// Plain low offices or works: one to three flat-roofed blocks.
+    LowBlock,
+}
+
+/// The architecture a row asks for: it sets the wall materials, roof forms and pitch.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Style {
+    /// Stone or stucco, low hips or pediments.
+    Classical,
+    /// Brick, steep gables, chimneys.
+    Victorian,
+    /// Pale stucco, flat roofs, a stepped top.
+    ArtDeco,
+    /// Concrete and glass, flat roofs.
+    Modern,
+    /// Brick or metal sheds: gable, barrel or shed roofs.
+    Industrial,
+    /// Timber under steep gables.
+    Rustic,
+    /// Timber with a false front.
+    Western,
+}
+
+/// A notable detail of the building, which the recipe places in its own way.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Feature {
+    /// A clock face: on the tower, else in a turret rising from the roof.
+    Clock,
+    /// A tower rising above the rest.
+    Tower,
+    /// A spire: on the tower, else on the roof.
+    Spire,
+    /// A chimney above the roof.
+    Chimney,
+    /// A mast or flagpole above the roof.
+    Mast,
+    /// A statue on the roof.
+    Statue,
+    /// An upright sign standing from the front.
+    BladeSign,
+    /// An awning or marquee over the door.
+    Marquee,
+    /// A chequered roof, in colours of our own.
+    ChequerRoof,
+    /// Two towers, at the front corners.
+    TwinTowers,
+    /// A sign standing on the roof's front edge.
+    RoofSign,
+}
+
+/// What a kind-based row says.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct KindParams {
+    /// What the building is.
+    pub kind: Kind,
+    /// The side its door and sign face; the long side facing `-z` or `-x` when absent.
+    #[serde(default)]
+    pub front: Option<Side>,
+    /// Its architecture; the kind's own mix when absent.
+    #[serde(default)]
+    pub style: Option<Style>,
+    /// Its notable details.
+    #[serde(default)]
+    pub features: Vec<Feature>,
+}
+
+impl Template for BuildingKind {
+    const NAME: &'static str = "building_kind";
+    const FLOOR: u32 = Building::FLOOR;
+    type Params = KindParams;
+
+    fn build(p: &KindParams, site: &Site, m: &mut Model) {
+        Building::build(&design(p, site), site, m);
+    }
+}
+
+// Colours: the open-model island's palette anchors, picked by eye (`data/open/palette.toml`).
+const WHITE: [u8; 3] = [230, 235, 240];
+const SAND: [u8; 3] = [230, 212, 160];
+const DIRT: [u8; 3] = [210, 180, 130];
+const WOOD: [u8; 3] = [170, 130, 95];
+const DARK_WOOD: [u8; 3] = [130, 95, 70];
+const ROCK: [u8; 3] = [150, 160, 180];
+const ROAD: [u8; 3] = [110, 118, 140];
+const ASPHALT: [u8; 3] = [81, 85, 102];
+const BLUE: [u8; 3] = [90, 160, 220];
+const DARK_BLUE: [u8; 3] = [60, 110, 180];
+const RED: [u8; 3] = [200, 80, 75];
+const DARK_RED: [u8; 3] = [150, 60, 60];
+const ORANGE: [u8; 3] = [156, 84, 52];
+const GREEN: [u8; 3] = [72, 150, 70];
+const GOLD: [u8; 3] = [236, 200, 124];
+
+/// About how tall a storey is, in metres.
+const STOREY: f32 = 3.2;
+
+/// `xs`' entry the stream picks; `xs` is never empty.
+fn pick_ref<'a, T>(r: &mut Rng, xs: &'a [T]) -> &'a T {
+    let len = u32::try_from(xs.len()).unwrap_or(1).max(1);
+    let k = usize::try_from(r.next_u32() % len).unwrap_or(0);
+    xs.get(k)
+        .or_else(|| xs.first())
+        .unwrap_or_else(|| unreachable!("a kind's lists are never empty"))
+}
+
+/// A copy of `xs`' entry the stream picks.
+fn pick<T: Clone>(r: &mut Rng, xs: &[T]) -> T {
+    pick_ref(r, xs).clone()
+}
+
+/// `v` on the 0.05 grid, inside `lo..=hi`.
+fn snap(v: f32, lo: f32, hi: f32) -> f32 {
+    ((v.clamp(lo, hi) / 0.05).round() * 0.05).clamp(0.0, 1.0)
+}
+
+/// A draw in `lo..hi` on the grid.
+fn grid(r: &mut Rng, lo: f32, hi: f32) -> f32 {
+    snap(r.range(lo, hi), lo, hi)
+}
+
+/// The recipe's frame: `u` runs along the front, `v` from the front (0) to the back (1).
+#[derive(Clone, Copy, Debug)]
+struct Frame {
+    front: Side,
+}
+
+impl Frame {
+    /// The box rectangle `[x0, z0, x1, z1]` of `[u0, v0, u1, v1]`.
+    const fn rect(self, [u0, v0, u1, v1]: [f32; 4]) -> [f32; 4] {
+        match self.front {
+            Side::S => [u0, v0, u1, v1],
+            Side::N => [u0, 1.0 - v1, u1, 1.0 - v0],
+            Side::W => [v0, u0, v1, u1],
+            Side::E => [1.0 - v1, u0, 1.0 - v0, u1],
+        }
+    }
+
+    /// The `[u0, v0, u1, v1]` of a box rectangle: [`Frame::rect`] undone.
+    const fn uv(self, [x0, z0, x1, z1]: [f32; 4]) -> [f32; 4] {
+        match self.front {
+            Side::S => [x0, z0, x1, z1],
+            Side::N => [x0, 1.0 - z1, x1, 1.0 - z0],
+            Side::W => [z0, x0, z1, x1],
+            Side::E => [z0, 1.0 - x1, z1, 1.0 - x0],
+        }
+    }
+
+    /// The ridge axis of a roof running along `u` (or across, from front to back).
+    const fn ridge(self, along_u: bool) -> Axis {
+        match (self.front, along_u) {
+            (Side::S | Side::N, true) | (Side::E | Side::W, false) => Axis::X,
+            _ => Axis::Z,
+        }
+    }
+
+    /// The side behind the front.
+    const fn back(self) -> Side {
+        match self.front {
+            Side::S => Side::N,
+            Side::N => Side::S,
+            Side::E => Side::W,
+            Side::W => Side::E,
+        }
+    }
+
+    /// Metres along `u` and `v` of a box `[w, h, l]`.
+    const fn span(self, [w, _, l]: [f32; 3]) -> [f32; 2] {
+        match self.front {
+            Side::S | Side::N => [w, l],
+            Side::E | Side::W => [l, w],
+        }
+    }
+}
+
+/// A mass over `uv` of the frame, `h` of the box tall.
+fn mass(f: Frame, uv: [f32; 4], h: f32) -> Mass {
+    Mass {
+        rect: f.rect(uv),
+        h,
+        ..Mass::default()
+    }
+}
+
+/// Storeys of windows for a wall `metres` tall.
+fn storeys(metres: f32) -> u8 {
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "1..=12"
+    )]
+    let n = (metres / STOREY).floor().clamp(1.0, 12.0) as u8;
+    n
+}
+
+/// The building `p` names at `site`.
+#[must_use]
+pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
+    let [w, _, l] = site.size;
+    let front = p.front.unwrap_or(if w >= l { Side::S } else { Side::W });
+    let f = Frame { front };
+    let mut r = Streams {
+        plan: Rng::new(site.seed, "plan"),
+        roof: Rng::new(site.seed, "roof"),
+        tone: Rng::new(site.seed, "tone"),
+        sign: Rng::new(site.seed, "sign"),
+    };
+    let mut b = match p.kind {
+        Kind::Warehouse => warehouse(f, site, &mut r),
+        Kind::TownHall => town_hall(f, site, &mut r),
+        Kind::Theatre => theatre(f, site, &mut r),
+        Kind::Store => store(f, site, &mut r),
+        Kind::Hotel => hotel(f, site, &mut r),
+        Kind::LowBlock => low_block(f, site, &mut r),
+    };
+    b.front = front;
+    reach_top(&mut b);
+    if let Some(style) = p.style {
+        apply_style(&mut b, style, f, &mut Rng::new(site.seed, "style"));
+    }
+    apply_features(&mut b, &p.features, f, &mut Rng::new(site.seed, "feature"));
+    reach_top(&mut b);
+    b
+}
+
+/// Stretches the tallest mass to the box's top, so the model fills it.
+fn reach_top(b: &mut BuildingParams) {
+    let top = b.masses.iter().map(|m| m.y0 + m.h).fold(0.0, f32::max);
+    if let Some(m) = b
+        .masses
+        .iter_mut()
+        .find(|m| (m.y0 + m.h - top).abs() < 1e-4)
+    {
+        m.h = 1.0 - m.y0;
+    }
+}
+
+/// Whether `m` is a thin fixture (a blade sign, a chimney), not a body of the building.
+fn fixture(f: Frame, m: &Mass) -> bool {
+    let [u0, v0, u1, v1] = f.uv(m.rect);
+    m.bands.is_some() || (u1 - u0).min(v1 - v0) < 0.12
+}
+
+/// A style's materials and roofs.
+struct Look {
+    walls: &'static [[u8; 3]],
+    roofs: &'static [[u8; 3]],
+    forms: &'static [Roof],
+    pitch: [f32; 2],
+}
+
+const fn look(s: Style) -> Look {
+    match s {
+        Style::Classical => Look {
+            walls: &[WHITE, SAND, ROCK],
+            roofs: &[ROAD, ASPHALT, DARK_RED],
+            forms: &[Roof::Hip, Roof::Gable, Roof::Flat],
+            pitch: [0.15, 0.25],
+        },
+        Style::Victorian => Look {
+            walls: &[DARK_RED, RED, WOOD],
+            roofs: &[ASPHALT, ROAD, DARK_WOOD],
+            forms: &[Roof::Gable, Roof::Hip],
+            pitch: [0.35, 0.5],
+        },
+        Style::ArtDeco => Look {
+            walls: &[SAND, WHITE, GOLD, ROCK],
+            roofs: &[ROAD],
+            forms: &[Roof::Flat],
+            pitch: [0.0, 0.0],
+        },
+        Style::Modern => Look {
+            walls: &[WHITE, ROCK, ROAD],
+            roofs: &[ROAD, ASPHALT],
+            forms: &[Roof::Flat],
+            pitch: [0.0, 0.0],
+        },
+        Style::Industrial => Look {
+            walls: &[DARK_RED, ROCK, ROAD, WOOD],
+            roofs: &[ASPHALT, ROAD],
+            forms: &[Roof::Gable, Roof::Barrel, Roof::Shed],
+            pitch: [0.2, 0.3],
+        },
+        Style::Rustic => Look {
+            walls: &[WOOD, DIRT, DARK_WOOD],
+            roofs: &[DARK_WOOD, ASPHALT, DARK_RED],
+            forms: &[Roof::Gable],
+            pitch: [0.35, 0.45],
+        },
+        Style::Western => Look {
+            walls: &[WOOD, DIRT, SAND],
+            roofs: &[DARK_WOOD],
+            forms: &[Roof::Flat],
+            pitch: [0.0, 0.0],
+        },
+    }
+}
+
+/// Recolours and re-roofs `b`'s bodies in `style`.
+fn apply_style(b: &mut BuildingParams, style: Style, f: Frame, r: &mut Rng) {
+    let lk = look(style);
+    b.wall = darker(pick(r, lk.walls), r.range(0.0, 0.08));
+    b.roof_colour = Some(pick(r, lk.roofs));
+    let form = pick(r, lk.forms);
+    let pitch = r.range(lk.pitch[0], lk.pitch[1]);
+    let wall = b.wall;
+    // Heights other masses stand on: those keep their flat roofs.
+    let bases: Vec<f32> = b
+        .masses
+        .iter()
+        .filter(|m| m.y0 > 0.0)
+        .map(|m| m.y0)
+        .collect();
+    for m in b.masses.iter_mut().filter(|m| !fixture(f, m)) {
+        if m.wall.is_some() {
+            m.wall = Some(darker(wall, r.range(0.08, 0.2)));
+        }
+        let top = m.y0 + m.h;
+        let carries = bases.iter().any(|y| (y - top).abs() < 1e-3);
+        if m.plan == crate::parts::wall::Plan::Rect && !carries {
+            m.roof = form;
+            m.pitch = (form != Roof::Flat).then_some(pitch);
+        }
+    }
+    if style == Style::ArtDeco && b.masses.len() < MASSES_MAX {
+        // A stepped top on the tallest body.
+        if let Some(k) = tallest_body(b, f) {
+            let (rect, top) = match b.masses.get_mut(k) {
+                Some(m) => {
+                    let top = snap((m.y0 + m.h) * 0.8, m.y0 + 0.05, 0.95);
+                    m.h = snap(top - m.y0, 0.05, 1.0);
+                    (m.rect, m.y0 + m.h)
+                }
+                None => return,
+            };
+            let [u0, v0, u1, v1] = f.uv(rect);
+            let (du, dv) = (
+                snap((u1 - u0) * 0.2, 0.05, 0.3),
+                snap((v1 - v0) * 0.2, 0.05, 0.3),
+            );
+            if u1 - u0 > 2.0 * du + 0.05 && v1 - v0 > 2.0 * dv + 0.05 {
+                let mut tier = mass(f, [u0 + du, v0 + dv, u1 - du, v1 - dv], 1.0 - top);
+                tier.y0 = top;
+                b.masses.push(tier);
+            }
+        }
+    }
+}
+
+/// The most masses a kind-based design holds (bodies and features).
+const MASSES_MAX: usize = crate::building::DESIGN_MASSES;
+
+/// The index of the tallest mass that is not a fixture.
+fn tallest_body(b: &BuildingParams, f: Frame) -> Option<usize> {
+    let mut best: Option<(usize, f32)> = None;
+    for (k, m) in b.masses.iter().enumerate() {
+        if fixture(f, m) {
+            continue;
+        }
+        let top = m.y0 + m.h;
+        if best.is_none_or(|(_, t)| top > t + 1e-4) {
+            best = Some((k, top));
+        }
+    }
+    best.map(|(k, _)| k)
+}
+
+/// How far above the bodies a feature rises, a share of the box's height.
+const fn rise(feature: Feature) -> f32 {
+    match feature {
+        Feature::Tower | Feature::TwinTowers | Feature::Spire => 0.35,
+        Feature::Mast => 0.3,
+        Feature::Clock => 0.25,
+        Feature::Statue => 0.2,
+        Feature::Chimney | Feature::RoofSign => 0.15,
+        Feature::BladeSign | Feature::Marquee | Feature::ChequerRoof => 0.0,
+    }
+}
+
+/// Adds `features` to `b`: the bodies come down to leave room for what rises above them.
+#[expect(clippy::too_many_lines, reason = "one arm per feature")]
+fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mut Rng) {
+    let has = |x: Feature| features.contains(&x);
+    let lift = features.iter().map(|x| rise(*x)).fold(0.0, f32::max);
+    let body = snap(1.0 - lift, 0.4, 1.0);
+    if lift > 0.0 {
+        for m in &mut b.masses {
+            m.y0 = snap(m.y0 * body, 0.0, 0.95);
+            m.h = snap(m.h * body, 0.05, 1.0 - m.y0);
+        }
+    }
+    let Some(main) = tallest_body(b, f) else {
+        return;
+    };
+    let (main_uv, main_eave, main_top) = match b.masses.get(main) {
+        Some(m) => {
+            let pitch = m
+                .pitch
+                .unwrap_or(if m.roof == Roof::Flat { 0.0 } else { 0.35 });
+            (f.uv(m.rect), m.y0 + m.h * (1.0 - pitch), m.y0 + m.h)
+        }
+        None => return,
+    };
+    let [mu0, mv0, mu1, mv1] = main_uv;
+    let mid = |a: f32, b: f32| snap(f32::midpoint(a, b), 0.0, 1.0);
+    let wall = b.wall;
+    let top_of = |x: Feature| (body + rise(x)).min(1.0);
+    // A tower at the front, on the main body's middle or a corner.
+    let mut tower_top = None;
+    let twin = has(Feature::TwinTowers);
+    let mut towers = Vec::new();
+    for at in if twin {
+        vec![0.0, 1.0]
+    } else if has(Feature::Tower) {
+        vec![pick(r, &[0.5, 0.0, 1.0])]
+    } else {
+        Vec::new()
+    } {
+        let tw = snap((mu1 - mu0) * r.range(0.2, 0.3), 0.1, 0.3);
+        let u0 = snap(mu0 + (mu1 - mu0 - tw) * at, 0.0, 1.0 - tw);
+        let depth = snap((mv1 - mv0) * r.range(0.25, 0.4), 0.1, 0.4);
+        let spire = has(Feature::Spire);
+        let top = if spire {
+            snap(body + 0.2, 0.5, 0.9)
+        } else if twin {
+            top_of(Feature::TwinTowers)
+        } else {
+            top_of(Feature::Tower)
+        };
+        let mut t = mass(f, [u0, mv0, u0 + tw, mv0 + depth], top);
+        t.wall = Some(darker(wall, 0.1));
+        t.roof = if spire || twin {
+            Roof::Flat
+        } else {
+            pick(r, &[Roof::Hip, Roof::Cone, Roof::Flat])
+        };
+        t.storeys = Some(0);
+        if has(Feature::Clock) {
+            t.emblem = Some(Emblem {
+                shape: Shape::Disc,
+                colour: pick(r, &[WHITE, GOLD]),
+                at: [0.5, 0.8],
+                size: 0.15,
+            });
+        }
+        if twin {
+            t.bands = Some(Bands {
+                colours: vec![darker(wall, 0.1), pick(r, &[WHITE, GOLD, SAND])],
+                n: 5,
+                across: Axis::X,
+                check: false,
+                rows: 0,
+            });
+        }
+        tower_top = Some((t.rect, top));
+        towers.push(t);
+    }
+    if !add_all(b, towers) {
+        tower_top = None;
+    }
+    if has(Feature::Spire) {
+        let (rect, y0) = tower_top.unwrap_or_else(|| {
+            let sw = snap((mu1 - mu0) * 0.2, 0.1, 0.3);
+            let u0 = snap(mid(mu0, mu1) - sw / 2.0, 0.0, 1.0 - sw);
+            let v0 = snap(mid(mv0, mv1) - sw / 2.0, 0.0, 1.0 - sw);
+            (
+                f.rect([u0, v0, u0 + sw, v0 + sw]),
+                snap(main_eave, 0.0, 0.9),
+            )
+        });
+        let mut s = Mass {
+            rect,
+            y0,
+            h: top_of(Feature::Spire) - y0,
+            plan: crate::parts::wall::Plan::Octagon,
+            roof: Roof::Cone,
+            pitch: Some(0.9),
+            wall: Some(darker(wall, 0.1)),
+            roof_colour: b.roof_colour,
+            storeys: Some(0),
+            ..Mass::default()
+        };
+        s.h = snap(s.h, 0.05, 1.0 - y0);
+        add(b, s);
+    }
+    if has(Feature::Clock) && !has(Feature::Tower) && !twin {
+        // A clock turret rising from the roof's front.
+        let cw = snap((mu1 - mu0) * 0.2, 0.1, 0.25);
+        let u0 = snap(mid(mu0, mu1) - cw / 2.0, 0.0, 1.0 - cw);
+        let y0 = snap(main_eave, 0.0, 0.9);
+        let mut t = mass(
+            f,
+            [u0, mv0, u0 + cw, mv0 + cw],
+            snap(top_of(Feature::Clock) - y0, 0.05, 1.0 - y0),
+        );
+        t.y0 = y0;
+        t.roof = pick(r, &[Roof::Hip, Roof::Cone]);
+        t.pitch = Some(0.45);
+        t.wall = Some(darker(wall, 0.05));
+        t.storeys = Some(0);
+        t.emblem = Some(Emblem {
+            shape: Shape::Disc,
+            colour: pick(r, &[WHITE, GOLD]),
+            at: [0.5, 0.45],
+            size: 0.6,
+        });
+        add(b, t);
+        if let Some(m) = b.masses.get_mut(main)
+            && m.emblem.is_none()
+        {
+            // A second face on the main front, under the gable.
+            m.emblem = Some(Emblem {
+                shape: Shape::Disc,
+                colour: WHITE,
+                at: [0.5, 0.78],
+                size: 0.2,
+            });
+            m.sign = None;
+            m.symbol = None;
+        }
+    }
+    // Thin fixtures stand from the ground through the roof.
+    let thin = 0.05;
+    if has(Feature::Chimney) {
+        let u0 = pick(
+            r,
+            &[snap(mu0 + 0.05, 0.0, 0.95), snap(mu1 - 0.1, 0.0, 0.95)],
+        );
+        let v0 = snap(mv1 - 0.15, 0.0, 0.95);
+        let mut c = mass(f, [u0, v0, u0 + thin, v0 + thin], top_of(Feature::Chimney));
+        c.wall = Some(pick(r, &[DARK_RED, ROAD, DARK_WOOD]));
+        c.storeys = Some(0);
+        add(b, c);
+    }
+    if has(Feature::Mast) {
+        let u0 = snap(mid(mu0, mu1) + 0.1, 0.0, 0.95);
+        let v0 = snap(mid(mv0, mv1), 0.0, 0.95);
+        let mut c = mass(f, [u0, v0, u0 + thin, v0 + thin], top_of(Feature::Mast));
+        c.wall = Some(ROAD);
+        c.storeys = Some(0);
+        add(b, c);
+    }
+    if has(Feature::Statue) {
+        // A plinth on the roof's front, a figure on it.
+        let pw = 0.15;
+        let u0 = snap(mid(mu0, mu1) - pw / 2.0, 0.0, 0.85);
+        let y0 = snap(main_top.min(main_eave + 0.05), 0.0, 0.85);
+        let mut plinth = mass(f, [u0, mv0 + 0.05, u0 + pw, mv0 + 0.05 + pw], 0.05);
+        plinth.y0 = y0;
+        plinth.wall = Some(ROCK);
+        plinth.storeys = Some(0);
+        let colour = pick(r, &[GOLD, ROCK, GREEN]);
+        let fy = y0 + 0.05;
+        let mut figure = mass(
+            f,
+            [u0 + 0.05, mv0 + 0.1, u0 + 0.1, mv0 + 0.15],
+            snap(top_of(Feature::Statue) - fy, 0.05, 1.0 - fy),
+        );
+        figure.y0 = fy;
+        figure.roof = Roof::Cone;
+        figure.pitch = Some(0.25);
+        figure.wall = Some(colour);
+        figure.roof_colour = Some(colour);
+        figure.storeys = Some(0);
+        add_all(b, vec![plinth, figure]);
+    }
+    if has(Feature::RoofSign) {
+        let sw = snap((mu1 - mu0) * 0.6, 0.2, 0.8);
+        let u0 = snap(mid(mu0, mu1) - sw / 2.0, 0.0, 1.0 - sw);
+        let y0 = snap(main_top, 0.0, 0.9);
+        let symbol = b
+            .masses
+            .iter()
+            .find_map(|m| m.symbol)
+            .unwrap_or(Symbol::Star);
+        let mut sign = mass(
+            f,
+            [u0, mv0, u0 + sw, mv0 + 0.05],
+            snap(top_of(Feature::RoofSign) - y0, 0.05, 1.0 - y0),
+        );
+        sign.y0 = y0;
+        sign.wall = Some(ROAD);
+        sign.storeys = Some(0);
+        sign.sign = Some(pick(r, &[WHITE, GOLD, DARK_RED]));
+        sign.sign_at = Some([0.02, 0.1, 0.98, 0.9]);
+        sign.symbol = Some(symbol);
+        add(b, sign);
+    }
+    if has(Feature::BladeSign) && !b.masses.iter().any(|m| m.bands.is_some()) {
+        add(b, blade(f, r));
+    }
+    if has(Feature::Marquee)
+        && let Some(m) = b.masses.get_mut(main)
+        && m.awning.is_none()
+    {
+        m.awning = Some(Awning {
+            colours: pick(
+                r,
+                &[vec![RED, WHITE], vec![GOLD, DARK_RED], vec![BLUE, WHITE]],
+            ),
+            stripes: 6,
+            depth: 0.2,
+            at: 0.5,
+        });
+        m.door.get_or_insert(ASPHALT);
+    }
+    let widest = b
+        .masses
+        .iter()
+        .enumerate()
+        .filter(|(_, m)| !fixture(f, m))
+        .map(|(k, m)| (k, (m.rect[2] - m.rect[0]) * (m.rect[3] - m.rect[1])))
+        .fold(None, |best: Option<(usize, f32)>, (k, a)| match best {
+            Some((_, b)) if b >= a => best,
+            _ => Some((k, a)),
+        })
+        .map_or(main, |(k, _)| k);
+    if has(Feature::ChequerRoof)
+        && let Some(m) = b.masses.get_mut(widest)
+    {
+        m.roof = Roof::Flat;
+        m.pitch = None;
+        m.roof_bands = Some(Bands {
+            colours: pick(
+                r,
+                &[
+                    vec![DARK_BLUE, WHITE],
+                    vec![GOLD, DARK_WOOD],
+                    vec![GREEN, SAND],
+                ],
+            ),
+            n: pick(r, &[4, 5, 8]),
+            across: Axis::X,
+            check: true,
+            rows: 0,
+        });
+    }
+}
+
+/// Adds `m` to `b` while it holds fewer than [`MASSES_MAX`] masses; a feature past the cap is
+/// dropped, so every row the schema accepts builds.
+fn add(b: &mut BuildingParams, m: Mass) {
+    add_all(b, vec![m]);
+}
+
+/// Adds all of `ms` (one feature's masses) to `b`, or none when they do not all fit under
+/// [`MASSES_MAX`]; returns whether they were added.
+fn add_all(b: &mut BuildingParams, ms: Vec<Mass>) -> bool {
+    if b.masses.len() + ms.len() > MASSES_MAX {
+        return false;
+    }
+    b.masses.extend(ms);
+    true
+}
+
+/// An upright sign standing from the front, lit in bands.
+fn blade(f: Frame, r: &mut Rng) -> Mass {
+    let bw = grid(r, 0.05, 0.1);
+    // At a corner, clear of the door and the marquee.
+    let u0 = pick(r, &[0.0, 0.05, 0.95 - bw, 1.0 - bw]);
+    let u0 = snap(u0, 0.0, 1.0 - bw);
+    let mut blade = mass(f, [u0, 0.0, u0 + bw, 0.1], 1.0);
+    blade.wall = Some(pick(r, &[DARK_RED, DARK_BLUE, ASPHALT]));
+    blade.bands = Some(Bands {
+        colours: vec![GOLD, pick(r, &[RED, WHITE, ORANGE])],
+        n: pick(r, &[5, 7, 9]),
+        across: Axis::Y,
+        check: false,
+        rows: 0,
+    });
+    blade.storeys = Some(0);
+    blade
+}
+
+/// The recipe's random streams, one per aspect, so a change to one never reshuffles another.
+struct Streams {
+    plan: Rng,
+    roof: Rng,
+    tone: Rng,
+    sign: Rng,
+}
+
+/// A design with walls `wall`, roofs `roof`, windows `windows` and these masses.
+fn params(
+    wall: [u8; 3],
+    roof: [u8; 3],
+    windows: Option<[u8; 3]>,
+    masses: Vec<Mass>,
+) -> BuildingParams {
+    BuildingParams {
+        wall,
+        roof_colour: Some(roof),
+        windows,
+        storeys: 1,
+        front: Side::S,
+        masses,
+    }
+}
+
+fn warehouse(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
+    let (wall, roof) = pick(
+        &mut r.tone,
+        &[
+            (SAND, ASPHALT),
+            (ROCK, DARK_RED),
+            (WOOD, ROAD),
+            (WHITE, DARK_BLUE),
+            (DIRT, DARK_RED),
+            (DARK_RED, ROAD),
+        ],
+    );
+    let wall = darker(wall, r.tone.range(0.0, 0.1));
+    let shed_roof = pick(
+        &mut r.roof,
+        &[Roof::Gable, Roof::Barrel, Roof::Gable, Roof::Shed],
+    );
+    let ridge_along = r.roof.chance(0.5);
+    let door = darker(wall, 0.45);
+    let mut masses = Vec::new();
+    match pick(&mut r.plan, &[0, 1, 2]) {
+        // One shed.
+        0 => masses.push(mass(f, [0.0, 0.0, 1.0, 1.0], 1.0)),
+        // Two bays side by side, one lower.
+        1 => {
+            let m = grid(&mut r.plan, 0.4, 0.6);
+            let low = grid(&mut r.plan, 0.7, 0.9);
+            let (a, b) = if r.plan.chance(0.5) {
+                (1.0, low)
+            } else {
+                (low, 1.0)
+            };
+            masses.push(mass(f, [0.0, 0.0, m, 1.0], a));
+            masses.push(mass(f, [m, 0.0, 1.0, 1.0], b));
+        }
+        // A shed with a low office at a front corner.
+        _ => {
+            let a = grid(&mut r.plan, 0.2, 0.35);
+            let depth = grid(&mut r.plan, 0.3, 0.5);
+            let left = r.plan.chance(0.5);
+            let (o, s) = if left {
+                ([0.0, 0.0, a, depth], [a, 0.0, 1.0, 1.0])
+            } else {
+                ([1.0 - a, 0.0, 1.0, depth], [0.0, 0.0, 1.0 - a, 1.0])
+            };
+            masses.push(mass(f, s, 1.0));
+            let mut office = mass(f, o, grid(&mut r.plan, 0.4, 0.6));
+            office.wall = Some(pick(&mut r.tone, &[WHITE, SAND, ROCK]));
+            office.windows = Some(ASPHALT);
+            office.door = Some(ASPHALT);
+            masses.push(office);
+        }
+    }
+    for m in masses.iter_mut().filter(|m| m.windows.is_none()) {
+        m.roof = shed_roof;
+        m.ridge = Some(f.ridge(ridge_along));
+        m.low = Some(f.back());
+        m.pitch = Some(r.roof.range(0.2, 0.35));
+        m.door = Some(door);
+        m.door_at = Some([0.3, 0.7, r.plan.range(0.45, 0.6)]);
+        m.storeys = Some(0);
+    }
+    if let Some(m) = masses.first_mut()
+        && r.sign.chance(0.6)
+    {
+        m.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, ASPHALT]));
+        m.symbol = Some(Symbol::Crate);
+        m.sign_at = Some([0.62, 0.62, 0.9, 0.8]);
+    }
+    params(wall, roof, None, masses)
+}
+
+fn town_hall(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    let (wall, roof) = pick(
+        &mut r.tone,
+        &[
+            (WHITE, DARK_RED),
+            (SAND, ASPHALT),
+            (ROCK, DARK_BLUE),
+            (DIRT, DARK_WOOD),
+            (WHITE, GREEN),
+        ],
+    );
+    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let h = site.size[1];
+    let wing_h = grid(&mut r.plan, 0.5, 0.75);
+    let centre_roof = pick(&mut r.roof, &[Roof::Gable, Roof::Hip, Roof::Cone]);
+    let wing_roof = pick(&mut r.roof, &[Roof::Hip, Roof::Flat, Roof::Gable]);
+    let mut masses = Vec::new();
+    let centre = if r.plan.chance(0.5) {
+        // Wings either side of a taller centre.
+        let c = grid(&mut r.plan, 0.15, 0.25);
+        let back = grid(&mut r.plan, 0.05, 0.2);
+        let mut wing = mass(f, [0.0, back, 1.0, 1.0], wing_h);
+        wing.roof = wing_roof;
+        wing.ridge = Some(f.ridge(true));
+        masses.push(wing);
+        let mut centre = mass(f, [0.5 - c, 0.0, 0.5 + c, 1.0], 1.0);
+        centre.ridge = Some(f.ridge(false));
+        centre
+    } else {
+        // A long hall behind a front tower.
+        let depth = grid(&mut r.plan, 0.25, 0.4);
+        let mut hall = mass(f, [0.0, depth, 1.0, 1.0], wing_h);
+        hall.roof = wing_roof;
+        hall.ridge = Some(f.ridge(true));
+        masses.push(hall);
+        let c = grid(&mut r.plan, 0.1, 0.2);
+        let off = grid(&mut r.plan, 0.0, 0.5) - 0.25;
+        let mut tower = mass(
+            f,
+            [
+                snap(0.5 + off - c, 0.0, 1.0),
+                0.0,
+                snap(0.5 + off + c, 0.0, 1.0),
+                depth + 0.1,
+            ],
+            1.0,
+        );
+        tower.ridge = Some(f.ridge(false));
+        tower
+    };
+    let mut centre = centre;
+    centre.roof = centre_roof;
+    centre.door = Some(DARK_WOOD);
+    if r.sign.chance(0.75) {
+        centre.emblem = Some(Emblem {
+            shape: Shape::Disc,
+            colour: pick(&mut r.sign, &[WHITE, GOLD]),
+            at: [0.5, 0.75],
+            size: 0.16,
+        });
+    } else {
+        centre.sign = Some(pick(&mut r.sign, &[GOLD, ASPHALT]));
+        centre.symbol = Some(Symbol::Columns);
+        centre.sign_at = Some([0.3, 0.62, 0.7, 0.82]);
+    }
+    centre.storeys = Some(storeys(h * 0.7));
+    masses.push(centre);
+    let mut p = params(wall, roof, Some(ASPHALT), masses);
+    p.storeys = storeys(h * wing_h * 0.75);
+    p
+}
+
+fn theatre(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    let wall = pick(&mut r.tone, &[DARK_RED, RED, WOOD, DARK_WOOD]);
+    let front_wall = pick(&mut r.tone, &[SAND, GOLD, DIRT, ROCK, DARK_RED]);
+    let marquee = pick(
+        &mut r.tone,
+        &[
+            vec![RED, WHITE],
+            vec![GOLD, DARK_RED],
+            vec![BLUE, WHITE],
+            vec![ORANGE, WHITE],
+        ],
+    );
+    let [across, _] = f.span(site.size);
+    let mut masses = Vec::new();
+    let lobby_tall = r.plan.chance(0.5);
+    let depth = grid(&mut r.plan, 0.25, 0.4);
+    let hall_roof = pick(&mut r.roof, &[Roof::Flat, Roof::Barrel, Roof::Gable]);
+    if lobby_tall {
+        // A tall lit front before a lower auditorium.
+        let inset = grid(&mut r.plan, 0.0, 0.15);
+        let mut hall = mass(
+            f,
+            [inset, depth, 1.0 - inset, 1.0],
+            grid(&mut r.plan, 0.6, 0.85),
+        );
+        hall.roof = hall_roof;
+        hall.ridge = Some(f.ridge(false));
+        masses.push(hall);
+        let mut lobby = mass(f, [0.0, 0.0, 1.0, depth], grid(&mut r.plan, 0.7, 0.9));
+        lobby.wall = Some(front_wall);
+        masses.push(lobby);
+    } else {
+        // A low lobby before a tall fly tower.
+        let inset = grid(&mut r.plan, 0.05, 0.2);
+        let mut hall = mass(f, [inset, depth - 0.05, 1.0 - inset, 1.0], 1.0);
+        hall.roof = hall_roof;
+        hall.ridge = Some(f.ridge(false));
+        masses.push(hall);
+        let mut lobby = mass(f, [0.0, 0.0, 1.0, depth], grid(&mut r.plan, 0.45, 0.65));
+        lobby.wall = Some(front_wall);
+        masses.push(lobby);
+    }
+    if let Some(lobby) = masses.last_mut() {
+        lobby.door = Some(ASPHALT);
+        lobby.door_at = Some([0.35, 0.65, 0.4]);
+        lobby.awning = Some(Awning {
+            colours: marquee,
+            stripes: 6,
+            depth: 0.25,
+            at: 0.5,
+        });
+        lobby.sign = Some(pick(&mut r.sign, &[ASPHALT, DARK_RED, DARK_BLUE]));
+        lobby.symbol = Some(Symbol::Star);
+        lobby.ink = Some(GOLD);
+        lobby.sign_at = Some(if across > 12.0 {
+            [0.15, 0.68, 0.85, 0.95]
+        } else {
+            [0.1, 0.66, 0.9, 0.95]
+        });
+    }
+    masses.push(blade(f, &mut r.sign));
+    params(wall, ASPHALT, None, masses)
+}
+
+fn store(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    let wall = pick(&mut r.tone, &[WHITE, SAND, DIRT, ROCK, BLUE, WOOD]);
+    let roof = pick(&mut r.tone, &[ASPHALT, ROAD, DARK_RED]);
+    let awnings = [
+        vec![RED, WHITE],
+        vec![GREEN, WHITE],
+        vec![DARK_BLUE, WHITE],
+        vec![ORANGE, WHITE],
+        vec![GOLD],
+    ];
+    let h = site.size[1];
+    let mut masses = Vec::new();
+    let mut fronts = 1;
+    match pick(&mut r.plan, &[0, 1, 2]) {
+        0 => masses.push(mass(f, [0.0, 0.0, 1.0, 1.0], 1.0)),
+        1 => {
+            // Two shops side by side.
+            fronts = 2;
+            let m = grid(&mut r.plan, 0.4, 0.6);
+            let low = grid(&mut r.plan, 0.7, 0.9);
+            masses.push(mass(f, [0.0, 0.0, m, 1.0], 1.0));
+            let mut b = mass(f, [m, 0.0, 1.0, 1.0], low);
+            b.wall = Some(pick(&mut r.tone, &[WHITE, SAND, DIRT, ROCK]));
+            masses.push(b);
+        }
+        _ => {
+            // A shop before a taller stockroom.
+            let depth = grid(&mut r.plan, 0.45, 0.65);
+            let inset = grid(&mut r.plan, 0.05, 0.2);
+            masses.push(mass(
+                f,
+                [0.0, 0.0, 1.0, depth],
+                grid(&mut r.plan, 0.6, 0.85),
+            ));
+            let mut back = mass(f, [inset, depth - 0.05, 1.0 - inset, 1.0], 1.0);
+            back.roof = pick(&mut r.roof, &[Roof::Flat, Roof::Gable]);
+            back.ridge = Some(f.ridge(true));
+            masses.push(back);
+        }
+    }
+    let symbol = pick(&mut r.sign, &[Symbol::Cart, Symbol::Cart, Symbol::Cup]);
+    for m in masses.iter_mut().take(fronts) {
+        m.door = Some(darker(wall, 0.5));
+        m.awning = Some(Awning {
+            colours: pick(&mut r.tone, &awnings),
+            stripes: 6,
+            depth: 0.2,
+            at: 0.55,
+        });
+        m.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, DARK_RED, DARK_BLUE]));
+        m.symbol = Some(symbol);
+    }
+    let mut p = params(wall, roof, Some(ASPHALT), masses);
+    p.storeys = storeys(h * 0.8);
+    p
+}
+
+fn hotel(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    let (wall, roof) = pick(
+        &mut r.tone,
+        &[
+            (WHITE, ASPHALT),
+            (SAND, DARK_RED),
+            (ROCK, DARK_BLUE),
+            (DIRT, ASPHALT),
+            (BLUE, ROAD),
+        ],
+    );
+    let h = site.size[1];
+    let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
+    let mut masses = Vec::new();
+    let tower_roof = pick(&mut r.roof, &[Roof::Flat, Roof::Hip, Roof::Flat]);
+    if r.plan.chance(0.55) {
+        // A slab on a podium.
+        let base = grid(&mut r.plan, 0.15, 0.3);
+        let mut podium = mass(f, [0.0, 0.0, 1.0, 1.0], base);
+        podium.wall = Some(darker(wall, 0.15));
+        podium.storeys = Some(1);
+        podium.door = Some(ASPHALT);
+        podium.awning = Some(Awning {
+            colours: vec![pick(&mut r.tone, &[DARK_RED, DARK_BLUE, GREEN])],
+            stripes: 1,
+            depth: 0.12,
+            at: 0.6,
+        });
+        let du = grid(&mut r.plan, 0.0, 0.2);
+        let dv = grid(&mut r.plan, 0.1, 0.35);
+        let mut slab = mass(f, [du, dv, 1.0 - du, 1.0], 1.0 - base);
+        slab.y0 = base;
+        slab.roof = tower_roof;
+        slab.storeys = Some(storeys(h * (1.0 - base)));
+        slab.sign = Some(pick(&mut r.sign, &[ASPHALT, DARK_RED, GOLD]));
+        slab.symbol = Some(Symbol::Bed);
+        slab.sign_at = Some([0.3, 0.86, 0.7, 0.98]);
+        masses.push(podium);
+        masses.push(slab);
+    } else {
+        // Two wings in an L.
+        let a = grid(&mut r.plan, 0.35, 0.55);
+        let b = grid(&mut r.plan, 0.3, 0.5);
+        let mut front = mass(f, [0.0, 0.0, 1.0, a], 1.0);
+        front.roof = tower_roof;
+        front.ridge = Some(f.ridge(true));
+        front.door = Some(ASPHALT);
+        front.sign = Some(pick(&mut r.sign, &[ASPHALT, DARK_RED, GOLD]));
+        front.symbol = Some(Symbol::Bed);
+        front.sign_at = Some([0.35, 0.86, 0.65, 0.98]);
+        let left = r.plan.chance(0.5);
+        let wing_uv = if left {
+            [0.0, a, b, 1.0]
+        } else {
+            [1.0 - b, a, 1.0, 1.0]
+        };
+        let wing_h = grid(&mut r.plan, 0.55, 0.9);
+        let mut wing = mass(f, wing_uv, wing_h);
+        wing.roof = tower_roof;
+        wing.storeys = Some(storeys(h * wing_h));
+        masses.push(front);
+        masses.push(wing);
+    }
+    let mut p = params(wall, roof, Some(windows), masses);
+    p.storeys = storeys(h);
+    p
+}
+
+fn low_block(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    let (wall, roof) = pick(
+        &mut r.tone,
+        &[
+            (ROCK, ROAD),
+            (SAND, DIRT),
+            (WHITE, ROCK),
+            (DIRT, WOOD),
+            (WHITE, ROAD),
+            (WOOD, ASPHALT),
+        ],
+    );
+    let h = site.size[1];
+    let mut masses = Vec::new();
+    let parts = pick(&mut r.plan, &[1, 2, 2, 3]);
+    let mut cut = 0.0;
+    let mut first_end = 1.0;
+    for k in 0..parts {
+        let end = if k + 1 == parts {
+            1.0
+        } else {
+            grid(&mut r.plan, cut + 0.25, cut + 0.6).min(0.8)
+        };
+        let tall = if k == 0 {
+            1.0
+        } else {
+            grid(&mut r.plan, 0.55, 1.0)
+        };
+        let back = if k == 0 {
+            0.0
+        } else {
+            grid(&mut r.plan, 0.0, 0.2)
+        };
+        let mut m = mass(f, [cut, back, end, 1.0], tall);
+        if k > 0 {
+            m.wall = Some(darker(wall, r.tone.range(0.05, 0.2)));
+        }
+        masses.push(m);
+        if k == 0 {
+            first_end = end;
+        }
+        cut = end;
+    }
+    if r.plan.chance(0.4) && masses.len() < 4 {
+        // A plant room on the roof.
+        let base = grid(&mut r.plan, 0.65, 0.8);
+        if let Some(first) = masses.first_mut() {
+            first.h = base;
+        }
+        let u1 = snap(first_end * 0.6, 0.1, 0.6);
+        let mut plant = mass(
+            f,
+            [snap(first_end * 0.15, 0.0, 0.3), 0.3, u1, 0.7],
+            1.0 - base,
+        );
+        plant.y0 = base;
+        plant.wall = Some(ROAD);
+        plant.storeys = Some(0);
+        masses.push(plant);
+    }
+    if let Some(m) = masses.first_mut() {
+        m.door = Some(ASPHALT);
+        if r.sign.chance(0.35) {
+            m.sign = Some(pick(&mut r.sign, &[WHITE, ASPHALT]));
+            m.symbol = Some(Symbol::Gear);
+            m.sign_at = Some([0.65, 0.66, 0.92, 0.9]);
+        }
+    }
+    let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE, ROAD]);
+    let mut p = params(wall, roof, Some(windows), masses);
+    p.storeys = storeys(h * 0.9);
+    p
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::building::{DESIGN_MASSES, check_up_to};
+
+    const KINDS: [Kind; 6] = [
+        Kind::Warehouse,
+        Kind::TownHall,
+        Kind::Theatre,
+        Kind::Store,
+        Kind::Hotel,
+        Kind::LowBlock,
+    ];
+
+    const STYLES: [Option<Style>; 8] = [
+        None,
+        Some(Style::Classical),
+        Some(Style::Victorian),
+        Some(Style::ArtDeco),
+        Some(Style::Modern),
+        Some(Style::Industrial),
+        Some(Style::Rustic),
+        Some(Style::Western),
+    ];
+
+    const FEATURES: [Feature; 11] = [
+        Feature::TwinTowers,
+        Feature::RoofSign,
+        Feature::Clock,
+        Feature::Tower,
+        Feature::Spire,
+        Feature::Chimney,
+        Feature::Mast,
+        Feature::Statue,
+        Feature::BladeSign,
+        Feature::Marquee,
+        Feature::ChequerRoof,
+    ];
+
+    /// Feature sets: none, each alone, every pair, and some threes.
+    fn feature_sets() -> Vec<Vec<Feature>> {
+        let mut sets = vec![Vec::new()];
+        sets.extend(FEATURES.iter().map(|x| vec![*x]));
+        for (i, a) in FEATURES.iter().enumerate() {
+            for b in FEATURES.iter().skip(i + 1) {
+                sets.push(vec![*a, *b]);
+            }
+        }
+        sets.push(vec![Feature::Tower, Feature::Clock, Feature::Spire]);
+        sets.push(vec![Feature::Clock, Feature::Chimney, Feature::Statue]);
+        sets.push(vec![Feature::Mast, Feature::BladeSign, Feature::Marquee]);
+        sets.push(vec![Feature::TwinTowers, Feature::Clock, Feature::Mast]);
+        sets.push(vec![
+            Feature::Statue,
+            Feature::RoofSign,
+            Feature::ChequerRoof,
+        ]);
+        sets
+    }
+
+    #[test]
+    fn every_kind_designs_a_valid_building_for_many_seeds_and_boxes() {
+        for kind in KINDS {
+            for size in [[12.0, 7.0, 9.0], [6.0, 14.0, 20.0], [30.0, 9.0, 12.0]] {
+                for (k, features) in feature_sets().into_iter().enumerate() {
+                    for seed in 0..4 {
+                        for front in [None, Some(Side::E)] {
+                            let style = STYLES
+                                .get((k + usize::try_from(seed).unwrap()) % 8)
+                                .copied()
+                                .flatten();
+                            let p = KindParams {
+                                kind,
+                                front,
+                                style,
+                                features: features.clone(),
+                            };
+                            let site = Site {
+                                size,
+                                seed,
+                                budget: 2000,
+                            };
+                            let d = design(&p, &site);
+                            check_up_to(&d, DESIGN_MASSES).unwrap_or_else(|e| {
+                                panic!("{kind:?} {size:?} {style:?} {features:?} seed {seed}: {e}")
+                            });
+                            let mut m = Model::new();
+                            BuildingKind::build(&p, &site, &mut m);
+                            assert!(m.tris() <= 2000, "{kind:?} within budget");
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn every_style_and_feature_set_designs_within_the_mass_cap() {
+        for kind in KINDS {
+            for style in STYLES {
+                for features in feature_sets() {
+                    for size in [[12.0, 7.0, 9.0], [6.0, 14.0, 20.0], [30.0, 9.0, 12.0]] {
+                        for seed in 0..12 {
+                            for front in [None, Some(Side::N), Some(Side::E)] {
+                                let p = KindParams {
+                                    kind,
+                                    front,
+                                    style,
+                                    features: features.clone(),
+                                };
+                                let site = Site {
+                                    size,
+                                    seed,
+                                    budget: 2000,
+                                };
+                                check_up_to(&design(&p, &site), DESIGN_MASSES).unwrap_or_else(|e| {
+                                    panic!("{kind:?} {style:?} {features:?} {size:?} seed {seed}: {e}")
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The row the review found designing nine masses, and its statue kept whole.
+    #[test]
+    fn a_crowded_row_keeps_whole_features_under_the_cap() {
+        let p = KindParams {
+            kind: Kind::LowBlock,
+            front: None,
+            style: Some(Style::ArtDeco),
+            features: vec![Feature::TwinTowers, Feature::Statue],
+        };
+        let site = Site {
+            size: [12.0, 7.0, 9.0],
+            seed: 0,
+            budget: 2000,
+        };
+        let d = design(&p, &site);
+        check_up_to(&d, DESIGN_MASSES).unwrap();
+        let cones = d
+            .masses
+            .iter()
+            .filter(|m| m.roof == Roof::Cone && m.y0 > 0.0)
+            .count();
+        let plinths = d
+            .masses
+            .iter()
+            .filter(|m| m.wall == Some(ROCK) && m.h <= 0.05 + 1e-4 && m.y0 > 0.0)
+            .count();
+        assert_eq!(
+            cones > 0,
+            plinths > 0,
+            "a statue's plinth and figure come together"
+        );
+    }
+
+    #[test]
+    fn seeds_give_different_layouts() {
+        for kind in KINDS {
+            let site = |seed| Site {
+                size: [16.0, 9.0, 12.0],
+                seed,
+                budget: 2000,
+            };
+            let p = KindParams {
+                kind,
+                front: None,
+                style: None,
+                features: Vec::new(),
+            };
+            let designs: Vec<_> = (0..8).map(|s| design(&p, &site(s)).masses).collect();
+            let unique = designs
+                .iter()
+                .enumerate()
+                .filter(|(i, d)| !designs.iter().take(*i).any(|e| e == *d))
+                .count();
+            assert!(unique >= 4, "{kind:?}: {unique} distinct of 8");
+        }
+    }
+}
