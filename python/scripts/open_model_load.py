@@ -67,16 +67,20 @@ def compare(
 
 
 def _check(history: object, entry: Entry) -> None:
-    """Raises ValueError unless *history* is a list of entries and *entry*'s figures are numbers."""
+    """Raises ValueError unless *history* is a list of entries and every entry's, *entry*'s
+    included, films map each film to numeric figures."""
     if not isinstance(history, list) or not all(isinstance(e, dict) for e in history):
         raise ValueError("the history is not a list of entries")
-    films = entry["films"]
-    if not isinstance(films, dict) or not all(
-        isinstance(figures, dict)
-        and all(isinstance(v, int | float) and not isinstance(v, bool) for v in figures.values())
-        for figures in films.values()
-    ):
-        raise ValueError("the results' films are not figures by film")
+    for one in [*history, entry]:
+        films = one.get("films", {})
+        if not isinstance(films, dict) or not all(
+            isinstance(figures, dict)
+            and all(
+                isinstance(v, int | float) and not isinstance(v, bool) for v in figures.values()
+            )
+            for figures in films.values()
+        ):
+            raise ValueError(f"entry {one.get('sha')}: its films are not figures by film")
 
 
 def main(argv: list[str] | None = None) -> int:

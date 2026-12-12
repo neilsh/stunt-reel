@@ -73,5 +73,6 @@ def test_main_starts_a_history_and_rejects_bad_results(tmp_path: Path) -> None:
         results.write_text(bad)
         assert main(args) == 2, bad
     results.write_text(json.dumps({"films": {"CTRY": {"openFitMs": 1}}}))
-    history.write_text("{}")
-    assert main(args) == 2
+    for bad in ("{}", '[{"films": []}]', '[{"films": {"A": {"x": "q"}}}]'):
+        history.write_text(bad)
+        assert main(args) == 2, bad
