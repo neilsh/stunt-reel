@@ -1,0 +1,110 @@
+name: Open-model budget
+
+# #2510 (docs/open-models/budget.md): the open-assets zip's bytes and the island's placed
+# triangles may grow at most data/open/rules/budget.toml's threshold over main's, unless the
+# pull request body waives the figure with a `Waived: budget <name> (reason)` line.
+# Main's figures are not committed: a push to main (or the weekly run that keeps the entry from
+# the cache's 7-day eviction) saves them to the Actions cache, and a pull request restores the
+# newest entry and compares, so no pull request edits a shared baseline.
+on:
+  push:
+    branches: [main]
+    paths: &paths
+      - data/open/**
+      - assets/packs/**
+      - crates/stunt-scene/**
+      - crates/stunt-core/src/world/**
+      - crates/stunt-gen/**
+      - crates/stunt-gltf/**
+      - crates/stunt-open-assets/**
+      - Cargo.lock
+      - python/stunt_reel/open_assets.py
+      - python/stunt_reel/pr_body.py
+      - python/scripts/open_model_budget.py
+      - .github/workflows/open-model-budget.yml
+  pull_request:
+    # `edited`: a body that gains a waiver line reruns the check.
+    types: [opened, synchronize, reopened, edited]
+    paths: *paths
+  schedule:
+    - cron: "17 5 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+permissions:
+  contents: read
+
+env:
+  # As ci.yml: read tool releases from the GitHub API, and install only what the job uses.
+  MISE_USE_VERSIONS_HOST: "false"
+  MISE_AUTO_INSTALL: "false"
+  FIGURES: build/open-model-budget/main.json
+
+jobs:
+  budget:
+    name: Open-model budget
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+        with:
+          install_args: rust python uv
+      - name: Restore the Cargo cache
+        id: cargo-cache
+        # The release stunt-open-assets build and its crates; only main saves it, as ci.yml's.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/cargo/registry/index
+            .cache/cargo/registry/cache
+            target/release
+          key: ${{ runner.os }}-cargo-budget-v1-${{ hashFiles('**/Cargo.lock', 'Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-budget-v1-
+      - name: Install Python environment
+        run: uv sync --locked
+      - name: Restore main's figures
+        if: github.event_name == 'pull_request'
+        # The newest entry a main run saved; a miss leaves no baseline and the check passes.
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.FIGURES }}
+          key: open-model-budget-main-none
+          restore-keys: |
+            open-model-budget-main-
+      - name: Read the pull request body
+        if: github.event_name == 'pull_request'
+        # Read now rather than from the event, so a rerun sees an edited body.
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          NUMBER: ${{ github.event.pull_request.number }}
+        run: gh api "repos/$REPO/pulls/$NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/body.md"
+      - name: Compare with main
+        if: github.event_name == 'pull_request'
+        run: mise run open-model-budget -- --baseline "$FIGURES" --gate --body-file "$RUNNER_TEMP/body.md" --summary "$GITHUB_STEP_SUMMARY"
+      - name: Measure main
+        if: github.event_name != 'pull_request'
+        run: mise run open-model-budget -- --save "$FIGURES" --summary "$GITHUB_STEP_SUMMARY"
+      - name: Save main's figures
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.FIGURES }}
+          key: open-model-budget-main-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Save the Cargo cache
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true' }}
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .cache/cargo/registry/index
+            .cache/cargo/registry/cache
+            target/release
+          key: ${{ steps.cargo-cache.outputs.cache-primary-key }}

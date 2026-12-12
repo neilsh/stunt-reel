@@ -4,7 +4,7 @@ summary: "Open-model load time natively, in wasm and in a browser: where it goes
 # Open-Model Load Time
 
 * **Scope**: the time `stunt_scene::island_features::load_open_models` takes to read `data/open` and the asset packs into `OpenModels`, natively and as wasm, which the web player pays before its first frame; the renderer's own world build is in [`lavapipe-render-time.md`](lavapipe-render-time.md).
-* **Sources**: Callgrind profiles and timed loads in a 4-core cloud container, natively and under Node 22.23's V8, journaled in the web player's work folder (#2129).
+* **Sources**: Callgrind profiles and timed loads in a 4-core cloud container, natively and under Node 22.23's V8, journaled in the web player's work folder (#2129); `mise run open-model-budget -- --wasm` times the native and wasm fit today ([budget](../../docs/open-models/budget.md)).
   * **Evidence tier**: `[Bounded Observation]` throughout; each figure holds for the tree and machine its entry names.
 
 ## 1. What the load costs

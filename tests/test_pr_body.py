@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from stunt_reel.pr_body import issue_links, rewritten_links
+from stunt_reel.pr_body import budget_waivers, issue_links, rewritten_links
 
 
 def test_each_closing_keyword_links_its_issue() -> None:
@@ -50,3 +50,20 @@ def test_plain_links_images_and_code_link_text_are_not_rewritten() -> None:
 
 def test_a_target_written_in_backticks_without_the_proxys_space_is_not_rewritten() -> None:
     assert rewritten_links('[note]: `https://x.test/a`\n<a href="`https://x.test/b`">') == []
+
+
+def test_a_budget_waiver_names_its_figures() -> None:
+    assert budget_waivers("Waived: budget triangles (the new trees are the point)") == {"triangles"}
+    assert budget_waivers("x\nWaived: budget zip, triangles (both grow)\n") == {"zip", "triangles"}
+
+
+def test_a_fenced_budget_waiver_waives_nothing() -> None:
+    assert budget_waivers("```\nWaived: budget zip (example)\n```") == frozenset()
+
+
+def test_a_budget_waiver_needs_a_reason() -> None:
+    assert budget_waivers("Waived: budget zip") == frozenset()
+
+
+def test_an_unknown_budget_figure_waives_nothing() -> None:
+    assert budget_waivers("Waived: budget fit_ms (slow runner)") == frozenset()

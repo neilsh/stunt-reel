@@ -1,4 +1,50 @@
 # Budget
 
-The load and size budget an open-model pull request reports against its base: filled by #2510.
+The load and size budget an open-model pull request reports against main's: what is measured, what gates, and how a deliberate growth is waived.
 Part of the [open-models brief](README.md).
+
+## Per model
+
+A row's model may spend `stunt_gen::budget` triangles ([`template.rs`](../../crates/stunt-gen/src/template.rs)), from the `tris` and `near` columns of [`shapes.csv`](../../data/open/shapes.csv): ten times the game shape's triangles, clamped to 200-2,000, cut to `max(60, 100000 / near)` for a shape the island places often, and never below the game's own count.
+A template builds within it, and `every_sand3d_model_is_within_its_triangle_budget` ([`sand3d_gates.rs`](../../crates/stunt-scene/src/packs/sand3d_gates.rs)) holds the sand3d pack's models to it.
+
+## Per pull request
+
+`mise run open-model-budget` prints the island's figures for the checkout:
+
+| Figure | What it counts | Gates |
+|---|---|---|
+| open-assets zip bytes | The web player's zip of every file the fit reads (`mise run open-assets`), deflated at level 9 with fixed timestamps | yes |
+| placed island triangles | The sum over props of the mesh's triangles times its shape's `near` placements in `shapes.csv`; a prop without a mesh counts 0 | yes |
+| native fit ms | The best of three `load_open_models` calls, release build | no |
+| native peak memory bytes | The process's peak resident memory (`VmHWM`, Linux only) | no |
+| wasm fit ms, wasm heap bytes | With `--wasm`: the player's own `fit_open_models` under `bun`, best of three, and the heap after it | no |
+
+The two gated figures are deterministic: the same tree gives the same bytes and count on any machine.
+Timings and memory vary by runner, so they only report.
+_Source: [#2510 decisions](https://github.com/neilsh/stunt-reel/issues/2510#issuecomment-7646446079)._
+
+On 2026-12-12 at `290c564`: 5,850,727 zip bytes, 8,220,734 placed island triangles, native fit about 300 ms, wasm fit about 380 ms in a 4-core cloud container.
+
+## The check
+
+The `Open-model budget` workflow ([`open-model-budget.yml`](../../.github/workflows/open-model-budget.yml)) runs on a pull request that touches the open-model data, packs, the crates that fit them or `Cargo.lock`.
+Main's figures are never committed, so no pull request edits a shared baseline: each push to main that touches those paths, and a weekly run, saves them to the Actions cache, and a pull request's run restores the newest entry and compares.
+It fails when a figure [`data/open/rules/budget.toml`](../../data/open/rules/budget.toml) switches on grows past its `threshold_percent` (10) over main's, and writes the table to the job summary.
+With no main entry in the cache it prints the figures and passes.
+
+A deliberate growth names its figure on a line of the pull request body, outside fenced code, with the reason after it:
+
+```
+Waived: budget triangles (the new trees are the point of this PR)
+```
+
+`zip` and `triangles` are the names; `Waived: budget zip, triangles (reason)` waives both.
+Editing the body reruns the check ([`pr_body.budget_waivers`](../../python/stunt_reel/pr_body.py)).
+
+The check starts optional; after about a week of figures, Neil decides whether it becomes a required check.
+
+## Before you push
+
+Run `mise run open-model-budget -- --save build/open-model-budget/main.json` on main, then `mise run open-model-budget -- --baseline build/open-model-budget/main.json --gate` on the branch.
+A pull request whose models change the load also runs `mise run wasm-player` and `mise run open-model-budget -- --wasm`, and puts that table in its body ([evidence](../../.agents/skills/improving-render-parity/pr-evidence.md)).
