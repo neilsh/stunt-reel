@@ -131,7 +131,7 @@ def test_manifest_round_trips_through_its_text(tmp_path: Path) -> None:
 
 def test_committed_manifest_names_the_spec_archives() -> None:
     m = read_manifest()
-    assert (m.bucket, m.version, sorted(m.archives)) == (
+    assert (m.bucket, m.version, sorted(n for n in m.archives if not _community(n))) == (
         "stunt-reel-internal-assets",
         "v2",
         sorted(
@@ -163,6 +163,26 @@ ON_DEMAND_CORPUS = (
 VIDEO_FILMS = ("balloon", "bomb", "ctry", "intro", "land", "location", "traintnl")
 
 
+def _community(name: str) -> bool:
+    """Whether *name* is a per-film community capture or video archive (#2133)."""
+    return name.startswith("captures-") and name not in {f"captures-video-{f}" for f in VIDEO_FILMS}
+
+
+def test_committed_community_archives_are_per_film_on_demand_and_pinned() -> None:
+    community = [a for n, a in read_manifest().archives.items() if _community(n)]
+    assert community
+    for a in community:
+        folder, slug = (
+            ("captures-video", a.name.removeprefix("captures-video-"))
+            if a.name.startswith("captures-video-")
+            else ("captures", a.name.removeprefix("captures-"))
+        )
+        assert a.into == f"{folder}/{slug}"
+        assert a.on_demand
+        assert a.key is not None
+        assert a.sha256 is not None
+
+
 def test_committed_video_archives_are_on_demand_and_pinned() -> None:
     m = read_manifest()
     for film in VIDEO_FILMS:
@@ -179,7 +199,7 @@ def test_committed_video_archives_are_on_demand_and_pinned() -> None:
     assert not any(
         a.on_demand
         for n, a in m.archives.items()
-        if not n.startswith("captures-video-") and n not in ON_DEMAND_CORPUS
+        if not n.startswith("captures-video-") and n not in ON_DEMAND_CORPUS and not _community(n)
     )
     assert all(m.archives[n].on_demand for n in ON_DEMAND_CORPUS)
 
