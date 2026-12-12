@@ -44,6 +44,13 @@ Editing the body reruns the check ([`pr_body.budget_waivers`](../../python/stunt
 
 The check starts optional; after about a week of figures, Neil decides whether it becomes a required check.
 
+## In the browser
+
+After each deploy of the site from main, the Pages workflow's `load-figures` job ([`pages.yml`](../../.github/workflows/pages.yml)) opens the deployed player in headless Chromium on lavapipe ([`browser-load.cjs`](../../tools/open-model-budget/browser-load.cjs)), once for the kit's default film and once each for the library's FARMWAR, ACCIDENT and BACKSTAB.
+For each it keeps the open-model fit in the worker, the time until the models reach the page, the worker's heap, the film's load time and the page's heap.
+[`open_model_load.py`](../../python/scripts/open_model_load.py) adds them to a history kept in the Actions cache and uploaded with the run, writes a table to the job summary, and warns on a figure that grew past the same `threshold_percent` over the median of the last 5 runs.
+It never fails: browser timings vary by runner.
+
 ## Before you push
 
 Run `mise run open-model-budget -- --save build/open-model-budget/main.json` on main, then `mise run open-model-budget -- --baseline build/open-model-budget/main.json --gate` on the branch.

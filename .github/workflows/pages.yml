@@ -45,6 +45,9 @@ on:
       - "python/scripts/public_assets.py"
       - "python/stunt_reel/film_hosting.py"
       - "python/scripts/film_hosting.py"
+      # The open-model load figures (#2510) that load-figures takes after a deploy.
+      - "tools/open-model-budget/**"
+      - "python/scripts/open_model_load.py"
       - "manifests/cloud-assets.toml"
       - "manifests/public-assets.toml"
       - "pyproject.toml"
@@ -196,3 +199,65 @@ jobs:
             exit 0
           fi
           PYTHONPATH=python mise exec -- python python/scripts/film_hosting.py check "$SITE_URL"
+  # #2510 (D2, docs/open-models/budget.md): times the open-model load and the film loads in
+  # headless Chromium on lavapipe against the site just deployed, appends the figures to a
+  # history kept in the Actions cache (and uploaded with each run), and warns when a figure grows
+  # past data/open/rules/budget.toml's threshold over the median of the last runs. Browser
+  # timings vary by runner, so it only reports: the job never fails the deploy.
+  load-figures:
+    needs: deploy
+    runs-on: ubuntu-24.04 # the lavapipe pin is a 24.04 package
+    timeout-minutes: 15
+    continue-on-error: true
+    env:
+      MISE_AUTO_INSTALL: "false"
+      MISE_USE_VERSIONS_HOST: "false"
+      HISTORY: build/open-model-load/history.json
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+        with:
+          install_args: python
+      - name: Install lavapipe (software Vulkan)
+        # The pins ci.yml's quality job installs (research/parity/lavapipe/lavapipe.md section 6).
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends --allow-downgrades \
+            mesa-vulkan-drivers=25.2.8-0ubuntu0.24.04.5 libllvm20=1:20.1.2-0ubuntu1~24.04.3 libvulkan1
+      - name: Install Playwright's Chromium
+        # The version the cloud container preinstalls, so a local run measures the same browser.
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Restore the load history
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.HISTORY }}
+          key: open-model-load-history-none
+          restore-keys: |
+            open-model-load-history-
+      - name: Time the loads
+        env:
+          SITE_URL: ${{ needs.deploy.outputs.page_url }}
+          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+        # The kit's default film, then three library films: a short one and the two longest.
+        run: |
+          node tools/open-model-budget/browser-load.cjs "${SITE_URL%/}/player/" \
+            FARMWAR=1dc348c4c5bc4420 ACCIDENT=2786ba7de2e16ac8 BACKSTAB=33d2d023bcaa254a \
+            > "$RUNNER_TEMP/load.json"
+      - name: Add to the history
+        run: |
+          PYTHONPATH=python mise exec -- python python/scripts/open_model_load.py \
+            --results "$RUNNER_TEMP/load.json" --history "$HISTORY" --sha "$GITHUB_SHA" \
+            --summary "$GITHUB_STEP_SUMMARY"
+      - name: Save the load history
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.HISTORY }}
+          key: open-model-load-history-${{ github.run_id }}-${{ github.run_attempt }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: open-model-load
+          path: |
+            ${{ env.HISTORY }}
+            ${{ runner.temp }}/load.json
