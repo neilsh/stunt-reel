@@ -4216,6 +4216,9 @@ into = "captures-video/pittjet-pitjet3b"
 include = ["capture.avi", "meta.json"]
 exclude = []
 on_demand = true
+key = "v2/captures-video-pittjet-pitjet3b-3887bf74fb91c93b.tar.zst"
+sha256 = "3887bf74fb91c93bf70e5f5da82715ac70128f7f72b7e5f1e50bffc0fe3dc952"
+bytes = 16102196
 
 [captures-video-pittjet-pittjet1]
 into = "captures-video/pittjet-pittjet1"
