@@ -8,7 +8,8 @@ Usage::
 ``draw`` renders the selected props as ``prop_sheet`` does, then shuffles their rows and labels
 each only ``row 01``, ``row 02``, ... so a grader judges the pictures without knowing the model.
 It writes ``key.csv`` beside the sheets, mapping each row back to its prop id, group, family,
-source and model. ``join`` takes a grader's ``row,verdict,game,ours`` CSV, whose verdicts are
+source and model, and an id-labelled copy of each sheet under ``labelled/`` for people, which
+a grader must never get. ``join`` takes a grader's ``row,verdict,game,ours`` CSV, whose verdicts are
 :data:`VERDICTS`, and returns the counts and a Markdown table keyed by prop id.
 """
 
@@ -274,7 +275,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--out-dir",
         type=Path,
         default=None,
-        help="folder for the sheets and key.csv (default: build/scratch/blind)",
+        help="folder for the sheets, key.csv and labelled/ (default: build/scratch/blind)",
     )
 
     join_command = commands.add_parser("join", help="join a grader's CSV to the key")

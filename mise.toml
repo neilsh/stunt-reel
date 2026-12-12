@@ -445,7 +445,7 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.blind-sheet]
 depends = ["ensure"]
-description = "[re] Draw blind open-model sheets (rows shuffled, labelled only by row number) and a key, or join a grader's row,verdict,game,ours CSV back to prop ids (mise run blind-sheet -- draw (--ids 0x..,.. | --group G,..) [--rows 10] [--tile 160] [--seed N] [--out-dir DIR] [--no-build] | join <key.csv> <grades.csv> [--all])"
+description = "[re] Draw blind open-model sheets (rows shuffled, labelled only by row number), a key and id-labelled copies for people under labelled/, or join a grader's row,verdict,game,ours CSV back to prop ids (mise run blind-sheet -- draw (--ids 0x..,.. | --group G,..) [--rows 10] [--tile 160] [--seed N] [--out-dir DIR] [--no-build] | join <key.csv> <grades.csv> [--all])"
 run = "uv run python python/scripts/blind_sheet.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
