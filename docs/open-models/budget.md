@@ -14,7 +14,7 @@ A template builds within it, and `every_sand3d_model_is_within_its_triangle_budg
 
 | Figure | What it counts | Gates |
 |---|---|---|
-| open-assets zip bytes | The web player's zip of every file the fit reads (`mise run open-assets`), deflated at level 9 with fixed timestamps | yes |
+| open-assets zip bytes | One zip of every file the full fit reads (the default order, `people` included), deflated at level 9 with fixed timestamps; the web player ships the same files as a base zip and a `people` zip fetched only for a film that needs it (`mise run open-assets`, #2491), so this is not what one visit downloads | yes |
 | placed island triangles | The sum over props of the mesh's triangles times its shape's `near` placements in `shapes.csv`; a prop without a mesh counts 0 | yes |
 | native fit ms | The best of three `load_open_models` calls, release build | no |
 | native peak memory bytes | The process's peak resident memory (`VmHWM`, Linux only) | no |

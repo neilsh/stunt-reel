@@ -1,4 +1,5 @@
-"""The web player's open-assets zip: licence and hash checks, licence files, credits (#2136)."""
+"""The web player's open-assets zips: licence and hash checks, licence files, credits (#2136),
+and a lazy pack's own zip (#2491)."""
 
 from __future__ import annotations
 
@@ -148,3 +149,72 @@ def test_every_committed_pack_records_a_licence_and_pins_its_licence_files() -> 
                 ("licence", "license", "ofl.")
             ):
                 assert licence.relative_to(pack).as_posix() in pinned, licence
+
+
+def _lazy_checkout(root: Path, pin: dict[str, bytes] | None = None) -> tuple[Path, Path]:
+    """A checkout whose ``people`` pack maps two ids to two models; the base and full lists."""
+    _tables(root)
+    (root / "data/open/packs").mkdir()
+    (root / "data/open/packs/people.toml").write_text(
+        '[[asset]]\nid = 0x3B03\nmodels = ["kit/posed/b.glb"]\n\n'
+        '[[asset]]\nids = [0x3B02]\nmodels = ["kit/posed/a.glb"]\n',
+        encoding="utf-8",
+    )
+    files = {"posed/a.glb": b"a", "posed/b.glb": b"b", "car.glb": b"car"}
+    _pack(root, files, TOML, pin)
+    base = root / "base.txt"
+    base.write_text("data/open/features.toml\nassets/packs/kit/car.glb\n", encoding="utf-8")
+    full = root / "all.txt"
+    full.write_text(
+        base.read_text(encoding="utf-8")
+        + "data/open/packs/people.toml\nassets/packs/kit/posed/a.glb\nassets/packs/kit/posed/b.glb\n",
+        encoding="utf-8",
+    )
+    return base, full
+
+
+def _lazy_argv(root: Path, base: Path, full: Path) -> list[str]:
+    return [
+        *("--root", str(root), "--files", str(base), "--lazy", f"people={full}"),
+        *("--out", str(root / "out"), "--manifest", str(root / "out/open-assets.json")),
+    ]
+
+
+def test_a_lazy_pack_gets_its_own_zip_and_the_base_zip_none_of_its_files(tmp_path: Path) -> None:
+    base, full = _lazy_checkout(tmp_path)
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out/open-people-0000000000000000.zip").write_bytes(b"old")
+    assert script.main(_lazy_argv(tmp_path, base, full)) == 0
+    data = json.loads((tmp_path / "out/open-assets.json").read_text(encoding="utf-8"))
+
+    def names(name: str) -> list[str]:
+        return zipfile.ZipFile(tmp_path / "out" / name).namelist()
+
+    assert not [n for n in names(data["name"]) if "posed" in n or "people" in n]
+    [lazy] = data["lazy"]
+    assert lazy["pack"] == "people"
+    assert lazy["name"].startswith("open-people-")
+    assert lazy["ids"] == [0x3B02, 0x3B03]
+    assert names(lazy["name"]) == [
+        "assets/packs/kit/PACK.toml",
+        "assets/packs/kit/posed/a.glb",
+        "assets/packs/kit/posed/b.glb",
+        "data/open/packs/people.toml",
+        "CREDITS.md",
+    ]
+    assert [c["pack"] for c in lazy["credits"]] == ["kit"]
+    assert sorted(p.name for p in (tmp_path / "out").glob("*.zip")) == sorted(
+        [data["name"], lazy["name"]]
+    )
+    zipped = (tmp_path / "out" / lazy["name"]).read_bytes()
+    assert hashlib.sha256(zipped).hexdigest() == lazy["sha256"]
+    assert len(zipped) == lazy["bytes"]
+
+
+def test_a_lazy_pack_file_whose_bytes_differ_from_its_pin_fails(tmp_path: Path) -> None:
+    pins = {"posed/a.glb": b"not a", "posed/b.glb": b"b", "car.glb": b"car"}
+    base, full = _lazy_checkout(tmp_path, pins)
+    assert script.main(_lazy_argv(tmp_path, base, full)) == 1
+    argv = _lazy_argv(tmp_path, base, full)
+    argv[argv.index("--lazy") + 1] = "people"
+    assert script.main(argv) == 1

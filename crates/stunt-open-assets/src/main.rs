@@ -2,8 +2,10 @@
 //! root per line, sorted and spelled as on disk: the web player's open-assets zip holds exactly
 //! these (#2136, ADR 0068).
 //!
-//! `stunt-open-assets [--budget] [ROOT]`: `ROOT` is the checkout, holding `data/open/` and
-//! `assets/packs/`; the current directory by default. With `--budget` it prints instead one JSON
+//! `stunt-open-assets [--budget] [--without PACK]... [ROOT]`: `ROOT` is the checkout, holding
+//! `data/open/` and `assets/packs/`; the current directory by default. `--without PACK` fits
+//! with the default order less `PACK`, so the list leaves out the files only that pack reads:
+//! the base zip of a lazily fetched pack (#2491). With `--budget` it prints instead one JSON
 //! line of the fit's budget figures (`docs/open-models/budget.md`): `placed_triangles`, `fit_ms`
 //! (the best of three loads) and `peak_rss_bytes` (`null` off Linux).
 
@@ -90,15 +92,15 @@ impl AssetSource for RecordingDir {
     }
 }
 
-/// The open models of the checkout at `source`'s root, in the default pack order.
-fn fit(source: &RecordingDir) -> Result<OpenModels, String> {
+/// The open models of the checkout at `source`'s root, in the pack order `order`.
+fn fit(source: &RecordingDir, order: &PackOrder) -> Result<OpenModels, String> {
     load_open_models(
         &OpenAssets {
             source,
             open: "data/open/".to_owned(),
             packs: "assets/packs/".to_owned(),
         },
-        &PackOrder::default(),
+        order,
     )
 }
 
@@ -110,10 +112,10 @@ fn recording(root: &Path) -> RecordingDir {
     }
 }
 
-/// The files the fit of the checkout at `root` reads, sorted.
-fn fitted_files(root: &Path) -> Result<Vec<String>, String> {
+/// The files the fit of the checkout at `root` in `order` reads, sorted.
+fn fitted_files(root: &Path, order: &PackOrder) -> Result<Vec<String>, String> {
     let source = recording(root);
-    fit(&source)?;
+    fit(&source, order)?;
     Ok(source.read.into_inner().into_iter().collect())
 }
 
@@ -141,13 +143,13 @@ fn peak_rss_bytes() -> Option<u64> {
     Some(kib * 1024)
 }
 
-/// The budget figures of the checkout at `root`, as one JSON object.
-fn budget(root: &Path) -> Result<String, String> {
+/// The budget figures of the checkout at `root` fitted in `order`, as one JSON object.
+fn budget(root: &Path, order: &PackOrder) -> Result<String, String> {
     let mut best = f64::INFINITY;
     let mut triangles = 0;
     for _ in 0..3 {
         let started = std::time::Instant::now();
-        let fitted = fit(&recording(root))?;
+        let fitted = fit(&recording(root), order)?;
         best = best.min(started.elapsed().as_secs_f64() * 1000.0);
         // Each fit is dropped before the next, so the peak holds one set of models.
         triangles = placed_triangles(&fitted);
@@ -158,20 +160,41 @@ fn budget(root: &Path) -> Result<String, String> {
     ))
 }
 
-fn main() -> ExitCode {
-    let mut args: Vec<_> = std::env::args_os().skip(1).collect();
-    let budget_mode = args.first().is_some_and(|a| a == "--budget");
-    if budget_mode {
-        args.remove(0);
+/// The command line: `--budget`, the pack order less each `--without` pack, and the root.
+fn parse_args(
+    args: impl IntoIterator<Item = std::ffi::OsString>,
+) -> Result<(bool, PackOrder, PathBuf), String> {
+    let mut budget_mode = false;
+    let mut order = PackOrder::default();
+    let mut root = None;
+    let mut args = args.into_iter();
+    while let Some(arg) = args.next() {
+        if arg == "--budget" {
+            budget_mode = true;
+        } else if arg == "--without" {
+            let pack = args.next().ok_or("--without needs a pack name")?;
+            order = order.without(&pack.to_string_lossy());
+        } else if root.is_none() {
+            root = Some(PathBuf::from(arg));
+        } else {
+            return Err(format!("unexpected argument {}", arg.to_string_lossy()));
+        }
     }
-    let root = args
-        .first()
-        .map_or_else(|| PathBuf::from("."), PathBuf::from);
-    let lines = if budget_mode {
-        budget(&root).map(|line| vec![line])
-    } else {
-        fitted_files(&root)
-    };
+    Ok((
+        budget_mode,
+        order,
+        root.unwrap_or_else(|| PathBuf::from(".")),
+    ))
+}
+
+fn main() -> ExitCode {
+    let lines = parse_args(std::env::args_os().skip(1)).and_then(|(budget_mode, order, root)| {
+        if budget_mode {
+            budget(&root, &order).map(|line| vec![line])
+        } else {
+            fitted_files(&root, &order)
+        }
+    });
     match lines {
         Ok(lines) => {
             let mut out = std::io::stdout().lock();
@@ -203,7 +226,7 @@ mod tests {
 
     #[test]
     fn the_fit_reads_tables_and_pack_files_by_their_disk_spelling() {
-        let files = fitted_files(&workspace_root()).unwrap();
+        let files = fitted_files(&workspace_root(), &PackOrder::default()).unwrap();
         assert!(
             files.contains(&"data/open/features.toml".to_owned()),
             "{files:?}"
@@ -221,8 +244,40 @@ mod tests {
     }
 
     #[test]
+    fn the_fit_without_the_people_pack_leaves_out_exactly_its_table_and_models() {
+        let root = workspace_root();
+        let all = fitted_files(&root, &PackOrder::default()).unwrap();
+        let base = fitted_files(&root, &PackOrder::default().without("people")).unwrap();
+        let only: Vec<&String> = all.iter().filter(|f| !base.contains(f)).collect();
+        assert!(base.iter().all(|f| all.contains(f)), "base is a subset");
+        assert!(
+            only.contains(&&"data/open/packs/people.toml".to_owned()),
+            "{only:?}"
+        );
+        assert_eq!(
+            only.iter()
+                .filter(|f| f.starts_with("assets/packs/quaternius/posed/"))
+                .count(),
+            23,
+            "{only:?}"
+        );
+        assert_eq!(only.len(), 24, "{only:?}");
+    }
+
+    #[test]
+    fn the_arguments_take_budget_without_and_a_root() {
+        let args = |list: &[&str]| parse_args(list.iter().map(std::ffi::OsString::from));
+        let (budget_mode, order, root) = args(&["--without", "people", "r"]).unwrap();
+        assert!(!budget_mode && root == Path::new("r"));
+        assert!(!order.names().iter().any(|n| n == "people"));
+        assert!(args(&["--budget"]).unwrap().0);
+        args(&["--without"]).unwrap_err();
+        args(&["a", "b"]).unwrap_err();
+    }
+
+    #[test]
     fn placed_triangles_multiply_each_mesh_by_its_near_placements() {
-        let mut models = fit(&recording(&workspace_root())).unwrap();
+        let mut models = fit(&recording(&workspace_root()), &PackOrder::default()).unwrap();
         let mut a = models
             .props
             .iter()
@@ -252,7 +307,7 @@ mod tests {
 
     #[test]
     fn a_root_without_the_tables_is_an_error() {
-        let error = fitted_files(Path::new("no-such-checkout")).unwrap_err();
+        let error = fitted_files(Path::new("no-such-checkout"), &PackOrder::default()).unwrap_err();
         assert!(error.contains("not found"), "{error}");
     }
 }

@@ -1,5 +1,5 @@
 ---
-summary: "Open-model load time natively, in wasm and in a browser: where it goes, cheap fixes (#2190, #2135), a bake's cost (#2369), the page's wait (#2445), built trees against decoded (#2449)."
+summary: "Open-model load time natively, in wasm and in a browser: where it goes, cheap fixes (#2190, #2135), a bake's cost (#2369), the page's wait (#2445), lazy people zip (#2491), built trees (#2449)."
 ---
 # Open-Model Load Time
 
@@ -44,7 +44,10 @@ _Source: [Phase 1: what a bake of the fitted models costs (#2369)](../../work/20
 
 ## 5. In a browser
 
-In headless Chromium 158 the worker fits the models in about 1.1 s and the page decodes them in about 0.17 s, so the page's thread never pays the fit; the zip it fits from is 6.6 MB, over the plan's 3 MB, mostly the posed people GLBs.
+In headless Chromium 158 the worker fits the models in about 1.1 s and the page decodes them in about 0.17 s, so the page's thread never pays the fit.
+The zip it fitted from had grown to 5.8 MB, over the plan's 3 MB, 4.1 MB of it the 23 posed people GLBs; they now ship in their own zip, which the page fetches only for a film on the open models that names a posed id (157 of the 283 hosted films), so the other films fetch a 1.7 MB base zip and their fit worker's wasm heap reaches 159 MiB rather than 273 MiB (`CTRY`, `PITTS`), while a film that needs the people gets the same fitted models as before (their encodings compared byte-identical).
+_Source: [The posed people in their own zip (#2491)](../../work/2026-12/2129_web-player/journal.md#the-posed-people-in-their-own-zip-2491)._
+
 A film's own load on open models is another matter: the static world it builds grows with the film, and the two long community films measured (`ACCIDENT`, `BACKSTAB`) placed 112,000 and 120,000 props, which took 12 to 16 s and 1.1 to 1.5 GiB of wasm heap.
 _Source: [Film picker step 2: open models in Chrome (#2136)](../../work/2026-12/2129_web-player/journal.md#film-picker-step-2-open-models-in-chrome-2136)._
 

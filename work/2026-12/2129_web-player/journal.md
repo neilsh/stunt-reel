@@ -526,3 +526,26 @@ Modern `--at-ticks 100,600,1200` stills of `CTRY` and `INTRO` at detail 32 compa
 | `BACKSTAB` | 128,266 | 4,211-4,448 | 3,712-3,844 |
 
 **Wall time**: `mise run ab` on its default span (`LOCATION` 3680..=3979, lavapipe, Mode 13h, four rounds) times the render loop, which the world build precedes: loop median 2,098 → 2,051 ms (−2.2%, ranges 1,810-2,193 and 1,850-2,165 overlap, 2 rounds of 4 faster), stores the same: no change the rounds can resolve ([summary](../2504_placement-mesh-cost/ab-default-summary.md)).
+
+## The posed people in their own zip (#2491)
+
+The 23 posed people moved from the `picks` pack to a `people` pack (`data/open/packs/people.toml`, default order `parts, sand3d, people, picks, generated, kenney`), and `mise run open-assets` now writes two zips: the base zip, the files a fit without `people` reads (`stunt-open-assets --without people`), and `open-people-<sha256[:16]>.zip`, the rest of the full fit's files (the table and its 23 GLBs) with their pack's `PACK.toml` and a `CREDITS.md`.
+`open-assets.json` lists the people zip under `lazy` with its pin and the 23 ids; the page asks for it as soon as a film chosen on the open models names one of them (`film_actor_shapes`, `Player::kit_film_actor_shapes`), and the worker fits from both zips (`fit_open_models` takes a list), stopping a base fit still running, whose reply would only be dropped.
+Measured on `b4cc113` and on `b4cc113` plus this change.
+
+**Zips**: base 1,714,174 bytes (372 files) and people 4,074,612 bytes (26 files), against one zip of 5,786,617 bytes on `b4cc113`.
+Of the 283 hosted films, 157 name a posed id in `catalogue.csv`'s `shapes` and fetch both; the other 126 and the kit films fetch the base zip alone.
+
+**Same models**: the player's wasm under `bun` fitted `b4cc113`'s zip and the two new zips to byte-identical encodings (39,577,547 bytes); the base zip alone encodes 28,703,800.
+Three frames of `TAKELEAD` (ticks 3500, 8000 and 9000, paused) on each site in Chromium compared pixel-identical.
+
+**In a browser** (headless Chromium 158, lavapipe, 4-core cloud container, `astro preview` of each build, `browser-load.cjs`; `TAKELEAD` names three posed ids, `PITTS` none):
+
+| Film | Zip bytes fetched | Worker heap (MiB) | Page heap (MiB) | Film loaded, ms after navigation |
+|---|---|---|---|---|
+| `CTRY` (own `.ALL`), before → after | 5,786,610 → 1,714,174 | 273 → 159 | 85 → 64 | 295-354 → 225-309 |
+| `PITTS`, before → after | 5,786,610 → 1,714,174 | 273 → 159 | 139 → 128 | 1,324-1,374 → 1,078-1,260 |
+| `TAKELEAD`, before → after | 5,786,610 → 5,788,786 | 273 → 273 | 162 → 162-173 | 1,519-6,705 → 4,756-6,946 |
+
+`TAKELEAD`'s worker is done 1.2-1.4 s after navigation either way; its reply then waits 4-5 s for the page's thread in most loads on both builds (§ [The open models' 3.3 s wait traced (#2445)](#the-open-models-33-s-wait-traced-2445)), and two of seven loads on `b4cc113` escaped it (none of five after).
+A first cut asked for the people zip only after the base models landed, and its worker then started 4.4 s after it was created, behind the same block; asking as soon as the film is chosen fixed that.

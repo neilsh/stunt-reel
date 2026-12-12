@@ -158,6 +158,12 @@ impl Player {
         self.load(FilmBytes::with_archive(flm, all, drawn), look_named(look)?)
     }
 
+    /// The actor shapes the kit film `name` draws, as [`film_actor_shapes`] lists them.
+    pub fn kit_film_actor_shapes(&self, name: &str) -> Result<Vec<u16>, JsValue> {
+        let (flm, _) = self.kit.film(name).map_err(js_error)?;
+        crate::film::actor_shapes(&flm).map_err(js_error)
+    }
+
     /// Loads a visitor's film, its `.FLM` and `.ALL` bytes, in `look` on `shapes` (as
     /// [`Self::load_kit_film`]) and plays it from the start.
     pub fn load_film(
@@ -695,29 +701,41 @@ impl FittedModels {
     }
 }
 
-/// Fits the open models in the open-assets zip `bytes`, drawing props from the packs `order`
-/// names (comma-separated, first wins), or the default order when it is absent.
+/// Fits the open models in the open-assets zips `zips`, the base zip first, then any lazy pack's,
+/// drawing props from the packs `order` names (comma-separated, first wins), or the default order
+/// when it is absent.
 #[wasm_bindgen]
-pub fn fit_open_models(bytes: &[u8], order: Option<String>) -> Result<FittedModels, JsValue> {
+pub fn fit_open_models(zips: Vec<js_sys::Uint8Array>, order: Option<String>) -> Result<FittedModels, JsValue> {
     let order = match order {
         Some(text) => stunt_scene::PackOrder::parse(&text).map_err(js_error)?,
         None => stunt_scene::PackOrder::default(),
     };
-    crate::open_models::fit_open_models(bytes, &order)
+    let zips: Vec<Vec<u8>> = zips.iter().map(js_sys::Uint8Array::to_vec).collect();
+    let slices: Vec<&[u8]> = zips.iter().map(Vec::as_slice).collect();
+    crate::open_models::fit_open_models(&slices, &order)
         .map(FittedModels)
         .map_err(js_error)
 }
 
-/// The packs the open-assets zip `bytes` offers: `generated`, then each table in name order.
+/// The packs the open-assets zips `zips` offer: `generated`, then each table in name order.
 #[wasm_bindgen]
-pub fn pack_names(bytes: &[u8]) -> Result<Vec<String>, JsValue> {
-    crate::open_models::pack_names(bytes).map_err(js_error)
+pub fn pack_names(zips: Vec<js_sys::Uint8Array>) -> Result<Vec<String>, JsValue> {
+    let zips: Vec<Vec<u8>> = zips.iter().map(js_sys::Uint8Array::to_vec).collect();
+    let slices: Vec<&[u8]> = zips.iter().map(Vec::as_slice).collect();
+    crate::open_models::pack_names(&slices).map_err(js_error)
 }
 
 /// The default pack order's names, first wins.
 #[wasm_bindgen]
 pub fn default_packs() -> Vec<String> {
     stunt_scene::PackOrder::default().names().to_vec()
+}
+
+/// The actor shapes the film script `flm` draws, sorted, without the empty `0`: the page
+/// fetches a lazy pack's zip only for a film naming one of its ids (#2491).
+#[wasm_bindgen]
+pub fn film_actor_shapes(flm: &[u8]) -> Result<Vec<u16>, JsValue> {
+    crate::film::actor_shapes(flm).map_err(js_error)
 }
 
 /// Sends a panic's message to the console instead of an opaque `unreachable`.

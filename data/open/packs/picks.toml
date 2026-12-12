@@ -1,5 +1,5 @@
-# The `picks` shape pack (ADR 0069, #2401): the 33 ids whose model draws ahead of their generator under
-# the default order `parts, sand3d, picks, generated, kenney`: the posed people, the towers, the tanks and the hangars
+# The `picks` shape pack (ADR 0069, #2401): the 10 ids whose model draws ahead of their generator under
+# the default order `parts, sand3d, people, picks, generated, kenney`: the towers, the tanks and the hangars
 # the #2394 sheets showed better than the generator. Each `[[asset]]` row maps a prop `id`, or several
 # `ids`, to models under assets/packs/ (several models pick one by the prop's id); `yaw` adds quarter
 # turns about +y after the model's long axis is lined up with the prop's box, and the model is
@@ -32,101 +32,6 @@ parts = [
   { model = "kenney/Modular Buildings/Models/GLB format/building-sample-tower-c.glb", min = [9.8, 17, 7.1], max = [13.5, 28, 10.4] },
   { model = "kenney/Castle Kit/Models/GLB format/tower-square-top-roof-high.glb", min = [9.4, 28, 6.7], max = [13.9, 36, 10.8] },
 ]
-
-# Standing crew (issue #2125): the posed Modular rigs baked by `mise run bake-people` (#2079, #2124);
-# the person generator in props/actors.toml stays the fallback for any id without a row here.
-
-[[asset]]
-id = 0x3B02
-models = ["quaternius/posed/3b02.glb"]
-
-[[asset]]
-id = 0x3B03
-models = ["quaternius/posed/3b03.glb"]
-
-[[asset]]
-id = 0x3B06
-models = ["quaternius/posed/3b06.glb"]
-
-[[asset]]
-id = 0x3B07
-models = ["quaternius/posed/3b07.glb"]
-
-[[asset]]
-id = 0x3B0D
-models = ["quaternius/posed/3b0d.glb"]
-
-[[asset]]
-id = 0x3B0E
-models = ["quaternius/posed/3b0e.glb"]
-
-[[asset]]
-id = 0x3B0F
-models = ["quaternius/posed/3b0f.glb"]
-
-[[asset]]
-id = 0x3B14
-models = ["quaternius/posed/3b14.glb"]
-
-[[asset]]
-id = 0x3B18
-models = ["quaternius/posed/3b18.glb"]
-
-[[asset]]
-id = 0x3B19
-models = ["quaternius/posed/3b19.glb"]
-
-[[asset]]
-id = 0x3B1A
-models = ["quaternius/posed/3b1a.glb"]
-
-[[asset]]
-id = 0x3B1B
-models = ["quaternius/posed/3b1b.glb"]
-
-[[asset]]
-id = 0x3B1C
-models = ["quaternius/posed/3b1c.glb"]
-
-[[asset]]
-id = 0x3B1D
-models = ["quaternius/posed/3b1d.glb"]
-
-[[asset]]
-id = 0x3B1E
-models = ["quaternius/posed/3b1e.glb"]
-
-[[asset]]
-id = 0x3B1F
-models = ["quaternius/posed/3b1f.glb"]
-
-[[asset]]
-id = 0x3B20
-models = ["quaternius/posed/3b20.glb"]
-
-[[asset]]
-id = 0x3B21
-models = ["quaternius/posed/3b21.glb"]
-
-[[asset]]
-id = 0x3B23
-models = ["quaternius/posed/3b23.glb"]
-
-[[asset]]
-id = 0x3B24
-models = ["quaternius/posed/3b24.glb"]
-
-[[asset]]
-id = 0x3B25
-models = ["quaternius/posed/3b25.glb"]
-
-[[asset]]
-id = 0x3B26
-models = ["quaternius/posed/3b26.glb"]
-
-[[asset]]
-id = 0x3B27
-models = ["quaternius/posed/3b27.glb"]
 
 # house on stilts
 

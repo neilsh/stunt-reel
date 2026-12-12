@@ -223,12 +223,13 @@ run = [
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.open-assets]
-description = "[site] Build the film player's open-assets zip (the files the open-model fit reads, licence- and hash-checked, with CREDITS.md) into site/public/open and its manifest open-assets.json beside it; mise run site runs it first"
+description = "[site] Build the film player's open-assets zips (the files the open-model fit reads, licence- and hash-checked, with CREDITS.md: a base zip, and the posed people's own zip fetched only for a film naming one) into site/public/open and their manifest open-assets.json beside them; mise run site runs it first"
 depends = ["ensure"]
 # `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
 run = [
-  "cargo run --locked --release -q -p stunt-open-assets > target/open-asset-files.txt",
-  "python python/scripts/open_assets.py --files target/open-asset-files.txt --out site/public/open --manifest site/public/open/open-assets.json",
+  "cargo run --locked --release -q -p stunt-open-assets -- --without people > target/open-asset-files.txt",
+  "cargo run --locked --release -q -p stunt-open-assets > target/open-asset-files-all.txt",
+  "python python/scripts/open_assets.py --files target/open-asset-files.txt --lazy people=target/open-asset-files-all.txt --out site/public/open --manifest site/public/open/open-assets.json",
 ]
 env = { CARGO_HOME = "{{vars.cargo_home}}", PYTHONPATH = "{{config_root}}/python" }
 
