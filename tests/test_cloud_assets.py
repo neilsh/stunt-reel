@@ -19,6 +19,7 @@ import pytest
 
 from stunt_reel import cloud_assets, parity_layout, references
 from stunt_reel.cloud_assets import (
+    CURL_ARGV,
     KEY_PAIR_ENV,
     MANIFEST_PATH,
     PIN_FILE,
@@ -34,8 +35,10 @@ from stunt_reel.cloud_assets import (
     fetch,
     manifest_text,
     pack,
+    promote,
     read_manifest,
     select_files,
+    stage,
     status,
     tar_bytes,
     upload,
@@ -932,6 +935,93 @@ def test_upload_reports_a_failed_put(tmp_path: Path) -> None:
         upload(m, ["corpus-stuntisl"], out, run=FakeRunner(1, "not logged in"))
 
 
+STAGING_ENV = {
+    "R2_ACCOUNT_ID": "ACCT",
+    "R2_STAGING_ACCESS_KEY_ID": "SKEY",
+    "R2_STAGING_SECRET_ACCESS_KEY": "SSECRET",
+}
+
+
+def test_stage_puts_the_packed_file_in_the_staging_bucket(tmp_path: Path) -> None:
+    m, out = _packed_on_disk(tmp_path)
+    key = m.archives["corpus-stuntisl"].key
+    assert key is not None
+    run = FakeCurl()
+    lines = stage(m, ["corpus-stuntisl"], out, STAGING_ENV, run=run)
+    [(argv, config)] = run.calls
+    assert argv == list(CURL_ARGV)
+    assert f'url = "https://ACCT.r2.cloudflarestorage.com/stunt-reel-staging/{key}"' in config
+    assert f'upload-file = "{out / PurePosixPath(key).name}"' in config
+    assert 'user = "SKEY:SSECRET"' in config
+    assert lines == [f"staged corpus-stuntisl -> stunt-reel-staging/{key}"]
+    assert sorted(p.name for p in out.iterdir()) == [PurePosixPath(key).name]
+
+
+def test_stage_never_signs_with_the_read_pair(tmp_path: Path) -> None:
+    m, out = _packed_on_disk(tmp_path)
+    run = FakeCurl()
+    with pytest.raises(MissingCredentials, match="R2_STAGING_ACCESS_KEY_ID"):
+        stage(m, ["corpus-stuntisl"], out, ENV, run=run)
+    assert run.calls == []
+
+
+def test_stage_reports_a_failed_put_without_the_secret(tmp_path: Path) -> None:
+    m, out = _packed_on_disk(tmp_path)
+    run = FakeCurl(returncode=22, stderr="403 for SSECRET")
+    with pytest.raises(CloudAssetsError, match=r"403 for \*\*\*") as err:
+        stage(m, ["corpus-stuntisl"], out, STAGING_ENV, run=run)
+    assert "SSECRET" not in str(err.value)
+
+
+def test_promote_gets_the_staged_object_then_puts_it(tmp_path: Path) -> None:
+    m, out = _packed_on_disk(tmp_path)
+    key = m.archives["corpus-stuntisl"].key
+    assert key is not None
+    path = out / PurePosixPath(key).name
+    packed = path.read_bytes()
+    path.unlink()
+    calls: list[list[str]] = []
+
+    def run(argv: Sequence[str], _cwd: Path) -> subprocess.CompletedProcess[str]:
+        calls.append(list(argv))
+        if "get" in argv:
+            path.write_bytes(packed)
+        return subprocess.CompletedProcess(list(argv), 0, "", "")
+
+    lines = promote(m, ["corpus-stuntisl"], out, run=run)
+    wrangler = ["npx", "--yes", f"wrangler@{WRANGLER_VERSION}", "r2", "object"]
+    assert calls == [
+        [*wrangler, "get", f"stunt-reel-staging/{key}", "--file", str(path), "--remote"],
+        [*wrangler, "put", f"stunt-reel-internal-assets/{key}", "--file", str(path), "--remote"],
+    ]
+    assert lines == [f"uploaded corpus-stuntisl -> stunt-reel-internal-assets/{key}"]
+
+
+def test_promote_skips_the_get_when_the_packed_file_matches(tmp_path: Path) -> None:
+    m, out = _packed_on_disk(tmp_path)
+    run = FakeRunner()
+    promote(m, ["corpus-stuntisl"], out, run=run)
+    assert [call[5] for call in run.calls] == ["put"]
+
+
+def test_promote_refuses_a_staged_object_that_differs_from_its_pin(tmp_path: Path) -> None:
+    m, out = _packed_on_disk(tmp_path)
+    key = m.archives["corpus-stuntisl"].key
+    assert key is not None
+    path = out / PurePosixPath(key).name
+    path.unlink()
+    calls: list[list[str]] = []
+
+    def run(argv: Sequence[str], _cwd: Path) -> subprocess.CompletedProcess[str]:
+        calls.append(list(argv))
+        path.write_bytes(b"not the pinned bytes")
+        return subprocess.CompletedProcess(list(argv), 0, "", "")
+
+    with pytest.raises(CloudAssetsError, match="differs from the pin"):
+        promote(m, ["corpus-stuntisl"], out, run=run)
+    assert [call[5] for call in calls] == ["get"]
+
+
 def test_status_reports_destination_and_packed_file(tmp_path: Path) -> None:
     m, out = _packed_on_disk(tmp_path)
     data_root = tmp_path / "data"
@@ -1043,3 +1133,11 @@ def test_fetch_refuses_a_nested_folder_the_outer_archive_also_holds(tmp_path: Pa
         fetch(new, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(new_data))
     assert (into / "RES" / PIN_FILE).exists()
     assert (into / "RES" / "GAME.RES").read_bytes() == b"v1"
+
+
+@pytest.mark.parametrize("command", ["stage", "promote"])
+def test_main_refuses_stage_or_promote_without_names(
+    tmp_path: Path, command: str, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert _script().main(["--data-root", str(tmp_path), command]) == 1
+    assert f"{command} needs archive names" in capsys.readouterr().err

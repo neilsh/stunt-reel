@@ -2,16 +2,20 @@
 
 ``pack`` builds each archive from the data root into ``target/cloud-assets/`` and rewrites its
 pin in ``manifests/cloud-assets.toml``; commit that file. ``upload`` puts the packed archives
-in the bucket with the owner's ``wrangler login``. ``fetch`` downloads and unpacks each archive
+in the bucket with the owner's ``wrangler login``. ``stage`` puts packed archives a cloud session
+made in the staging bucket with ``R2_STAGING_ACCESS_KEY_ID`` and ``R2_STAGING_SECRET_ACCESS_KEY``,
+and ``promote`` copies them from there into the bucket with the owner's login (ADR 0071); both
+need names. ``fetch`` downloads and unpacks each archive
 its folder does not hold yet (ADR 0042), with the R2 key pair from ``R2_ACCOUNT_ID``, ``R2_ACCESS_KEY_ID`` and
 ``R2_SECRET_ACCESS_KEY``. ``status`` shows each pin, folder and packed file. ``verify`` downloads each pinned archive
 into a temporary directory, checks its sha256 and unpacks it, never touching the data root, and
-exits 1 if any fails. Each takes archive
+exits 1 if any fails. The others take archive
 names, all by default except archives marked ``on_demand`` in the manifest, which only a name covers.
 
 Exit status: 0 done, 1 an archive could not be handled or verified, 2 the R2 variables are unset.
 
-Usage: ``mise run cloud-assets -- [--data-root DIR] pack|upload|fetch|status|verify [ARCHIVE...]
+Usage: ``mise run cloud-assets -- [--data-root DIR] pack|upload|stage|promote|fetch|status|verify
+[ARCHIVE...]
 [--replace-unmarked]``
 """
 
@@ -27,7 +31,7 @@ from stunt_reel import cloud_assets
 from stunt_reel.dataroot import REPO_ROOT, data_root_flag
 from stunt_reel.references import ReferenceCaptureError
 
-#: Where ``pack`` writes and ``upload`` and ``status`` read the archives.
+#: Where ``pack`` writes and ``upload``, ``stage``, ``promote`` and ``status`` read the archives.
 OUT_DIR = REPO_ROOT / "target" / "cloud-assets"
 
 
@@ -71,7 +75,9 @@ def main(argv: list[str] | None = None) -> int:
     """Command-line entry point; returns the exit code."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--data-root", type=Path, help="data root [STUNT_DATA_ROOT]")
-    parser.add_argument("command", choices=("pack", "upload", "fetch", "status", "verify"))
+    parser.add_argument(
+        "command", choices=("pack", "upload", "stage", "promote", "fetch", "status", "verify")
+    )
     parser.add_argument(
         "archives", nargs="*", help="archive names or patterns, e.g. 'captures-*' [all]"
     )
@@ -91,6 +97,12 @@ def main(argv: list[str] | None = None) -> int:
                 lines = _pack(manifest, args.archives, root)
             case "upload":
                 lines = cloud_assets.upload(manifest, args.archives, OUT_DIR)
+            case "stage" | "promote" if not args.archives:
+                raise cloud_assets.CloudAssetsError(f"{args.command} needs archive names")
+            case "stage":
+                lines = cloud_assets.stage(manifest, args.archives, OUT_DIR, os.environ)
+            case "promote":
+                lines = cloud_assets.promote(manifest, args.archives, OUT_DIR)
             case "fetch":
                 lines = cloud_assets.fetch(
                     manifest,

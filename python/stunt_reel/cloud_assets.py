@@ -38,6 +38,8 @@ __all__ = [
     "PIN_FILE",
     "REQUIRED_ENV",
     "REST_HOST",
+    "STAGING_BUCKET",
+    "STAGING_KEY_PAIR_ENV",
     "WRANGLER_VERSION",
     "Archive",
     "CloudAssetsError",
@@ -52,8 +54,10 @@ __all__ = [
     "fetch",
     "manifest_text",
     "pack",
+    "promote",
     "read_manifest",
     "select_files",
+    "stage",
     "status",
     "tar_bytes",
     "upload",
@@ -73,6 +77,13 @@ REQUIRED_ENV = ("R2_ACCOUNT_ID",)
 #: The R2 key pair: both set, curl signs S3 requests; neither, fetch reads R2's REST API at
 #: :data:`REST_HOST` and the cloud environment's Bearer network secret authorizes it.
 KEY_PAIR_ENV = ("R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY")
+
+#: The bucket a cloud session may write: archives wait there until the owner promotes them
+#: into the manifest's bucket (ADR 0071).
+STAGING_BUCKET = "stunt-reel-staging"
+
+#: The key pair of the token that reads and writes :data:`STAGING_BUCKET` alone.
+STAGING_KEY_PAIR_ENV = ("R2_STAGING_ACCESS_KEY_ID", "R2_STAGING_SECRET_ACCESS_KEY")
 
 #: Cloudflare's REST API host, which serves R2 objects to an Admin Read token.
 REST_HOST = "api.cloudflare.com"
@@ -460,8 +471,13 @@ def _quoted(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def curl_config(url: str, output: Path, key_pair: tuple[str, str] | None) -> str:
-    """The curl config that downloads *url* to *output*, signed with *key_pair* when given."""
+def curl_config(
+    url: str, output: Path, key_pair: tuple[str, str] | None, *, upload: Path | None = None
+) -> str:
+    """The curl config that downloads *url* to *output*, signed with *key_pair* when given.
+
+    With *upload*, it PUTs that file to *url* instead, and *output* receives R2's reply.
+    """
     options = [("url", url)]
     if key_pair is not None:
         key_id, secret = key_pair
@@ -471,6 +487,8 @@ def curl_config(url: str, output: Path, key_pair: tuple[str, str] | None) -> str
             # R2 rejects a signed request without it; curl signs the header it is given.
             ("header", "x-amz-content-sha256: UNSIGNED-PAYLOAD"),
         ]
+    if upload is not None:
+        options.append(("upload-file", str(upload)))
     options.append(("output", str(output)))
     return "".join(f"{name} = {_quoted(value)}\n" for name, value in options)
 
@@ -781,6 +799,86 @@ def upload(
             detail = (result.stderr or result.stdout).strip() or "no message"
             raise CloudAssetsError(f"{name}: wrangler could not put {target}: {detail}")
         lines.append(f"uploaded {name} -> {target}")
+    return lines
+
+
+def stage(
+    manifest: Manifest,
+    names: Sequence[str],
+    out_dir: Path,
+    env: Mapping[str, str],
+    *,
+    run: CurlRunner = _curl,
+) -> list[str]:
+    """PUTs each packed archive of *names* into :data:`STAGING_BUCKET` at its pinned key.
+
+    A cloud session's way to hand the owner an archive it packed (ADR 0071): curl signs with
+    the :data:`STAGING_KEY_PAIR_ENV` pair, which can write that bucket alone. With no names,
+    nothing is staged.
+
+    Raises:
+        MissingCredentials: ``R2_ACCOUNT_ID`` or a half of the staging pair is unset.
+        CloudAssetsError: no such archive, one unpacked or whose file differs from its pin,
+            or curl failed.
+    """
+    missing = [n for n in (*REQUIRED_ENV, *STAGING_KEY_PAIR_ENV) if not env.get(n)]
+    if missing:
+        raise MissingCredentials(
+            f"{', '.join(missing)} not set; set them in the cloud environment "
+            "(docs/howto/set-up-the-cloud-environment.md)"
+        )
+    account = env[REQUIRED_ENV[0]]
+    key_id, secret = (env[n] for n in STAGING_KEY_PAIR_ENV)
+    lines = []
+    for name in names:
+        key, path = _packed_file(archive_named(manifest, name), out_dir)
+        url = f"https://{account}.r2.cloudflarestorage.com/{STAGING_BUCKET}/{key}"
+        reply = out_dir / f"{path.name}.reply"
+        try:
+            config = curl_config(url, reply, (key_id, secret), upload=path)
+            result = run(CURL_ARGV, config)
+        finally:
+            reply.unlink(missing_ok=True)
+        if result.returncode != 0:
+            detail = _redacted(result.stderr.strip(), (key_id, secret)) or "no message"
+            raise CloudAssetsError(
+                f"{name}: curl could not put {STAGING_BUCKET}/{key} "
+                f"(exit {result.returncode}): {detail}"
+            )
+        lines.append(f"staged {name} -> {STAGING_BUCKET}/{key}")
+    return lines
+
+
+def promote(
+    manifest: Manifest, names: Sequence[str], out_dir: Path, *, run: Runner = _run
+) -> list[str]:
+    """Copies each staged archive of *names* into the manifest's bucket with the pinned wrangler.
+
+    The owner's step after a cloud session's :func:`stage` (ADR 0071): each object is read from
+    :data:`STAGING_BUCKET` into *out_dir* unless the packed file there already matches its pin,
+    checked against the pin, then put as :func:`upload` puts it. With no names, nothing is
+    promoted.
+
+    Raises:
+        CloudAssetsError: no such archive, one with no pin, a staged object that differs from
+            its pin, or wrangler failed.
+    """
+    lines = []
+    for name in names:
+        archive = archive_named(manifest, name)
+        if archive.key is None or archive.sha256 is None:
+            raise CloudAssetsError(f"{name} has no pin; commit the staging session's pin first")
+        path = out_dir / PurePosixPath(archive.key).name
+        held = path.is_file() and hashlib.sha256(path.read_bytes()).hexdigest() == archive.sha256
+        if not held:
+            out_dir.mkdir(parents=True, exist_ok=True)
+            source = f"{STAGING_BUCKET}/{archive.key}"
+            argv = ["npx", "--yes", f"wrangler@{WRANGLER_VERSION}", "r2", "object", "get"]
+            result = run([*argv, source, "--file", str(path), "--remote"], REPO_ROOT)
+            if result.returncode != 0:
+                detail = (result.stderr or result.stdout).strip() or "no message"
+                raise CloudAssetsError(f"{name}: wrangler could not get {source}: {detail}")
+        lines += upload(manifest, [name], out_dir, run=run)
     return lines
 
 
