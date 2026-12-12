@@ -187,9 +187,10 @@ const MOUTH_TOP: f32 = 0.9;
 /// The mouth's sides across `z`.
 const MOUTH_SIDES: (f32, f32) = (0.3, 0.7);
 /// Where the tall part's face stands along `x`, and where the mouth's dark back wall is: the mouth runs back just
-/// over half the block's depth, nearly all of the tall part's (Neil's choice on issue #2344).
+/// over half the block's depth clear to the back wall's face, nearly all of the tall part's (Neil's choice on issue
+/// #2344).
 const FACE: f32 = 0.45;
-const MOUTH_BACK: f32 = 0.97;
+const MOUTH_BACK: f32 = 0.99;
 
 /// A pink-brown block, its back (`x` 0.45 to 1) full height and its front a low step, with a deep dark mouth
 /// going into the tall face above the step: a closed tunnel stub, its lining darkening to the back.
