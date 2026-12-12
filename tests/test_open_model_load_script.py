@@ -69,5 +69,9 @@ def test_main_starts_a_history_and_rejects_bad_results(tmp_path: Path) -> None:
     args = ["--results", str(results), "--history", str(history), "--sha", "a", "--root", str(ROOT)]
     assert main(args) == 0
     assert history.is_file()
-    results.write_text("{}")
+    for bad in ("{}", "[]", '{"films": []}', '{"films": {"CTRY": {"openFitMs": "x"}}}'):
+        results.write_text(bad)
+        assert main(args) == 2, bad
+    results.write_text(json.dumps({"films": {"CTRY": {"openFitMs": 1}}}))
+    history.write_text("{}")
     assert main(args) == 2

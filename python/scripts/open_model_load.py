@@ -66,6 +66,19 @@ def compare(
     return rows, warnings
 
 
+def _check(history: object, entry: Entry) -> None:
+    """Raises ValueError unless *history* is a list of entries and *entry*'s figures are numbers."""
+    if not isinstance(history, list) or not all(isinstance(e, dict) for e in history):
+        raise ValueError("the history is not a list of entries")
+    films = entry["films"]
+    if not isinstance(films, dict) or not all(
+        isinstance(figures, dict)
+        and all(isinstance(v, int | float) and not isinstance(v, bool) for v in figures.values())
+        for figures in films.values()
+    ):
+        raise ValueError("the results' films are not figures by film")
+
+
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point; returns the exit code."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -80,12 +93,15 @@ def main(argv: list[str] | None = None) -> int:
         history = (
             json.loads(args.history.read_text(encoding="utf-8")) if args.history.is_file() else []
         )
-        rules = tomllib.loads((args.root / RULES).read_text(encoding="utf-8"))
+        threshold = float(
+            tomllib.loads((args.root / RULES).read_text(encoding="utf-8"))["threshold_percent"]
+        )
         entry = {"sha": args.sha, "browser": results.get("browser"), "films": results["films"]}
-    except (OSError, KeyError, json.JSONDecodeError, tomllib.TOMLDecodeError) as err:
+        _check(history, entry)
+    except (OSError, KeyError, TypeError, ValueError, AttributeError) as err:
         print(f"open-model-load: {err!r}", file=sys.stderr)
         return 2
-    rows, warnings = compare(history, entry, float(rules["threshold_percent"]))
+    rows, warnings = compare(history, entry, threshold)
     args.history.parent.mkdir(parents=True, exist_ok=True)
     args.history.write_text(
         json.dumps([*history, entry][-KEEP:], indent=1) + "\n", encoding="utf-8", newline="\n"

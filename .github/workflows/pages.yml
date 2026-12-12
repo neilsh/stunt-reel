@@ -21,6 +21,8 @@ on:
       - "crates/stunt-player-wasm/**"
       - "crates/stunt-render/**"
       - "crates/stunt-scene/**"
+      # stunt-scene builds open models with it, so it moves the player and its load (#2510).
+      - "crates/stunt-gen/**"
       - "crates/stunt-open-assets/**"
       - "data/open/**"
       - "assets/packs/**"
