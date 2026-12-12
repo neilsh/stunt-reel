@@ -236,10 +236,10 @@ Encountered in Object Lifecycle opcodes (`0x00..0x3F`):
 ### 3.6 Audio Cue Event Dispatch
 
 `0x9C` emits an `AudioCue` at its tick, read as `PLAYONE.EXE` does (`0x3DAC`, `0x4E99`, `0x1DEA:0x06B0`):
-- `sample_id` is `arg2`, the chunk ([`all.md` § 3.3](all.md#33-audio-sample-chunks-0xc0000xcfff)); `sample_name` is a label.
+- `sample_id` is `arg2`, the chunk ([`sound-chunk.md`](audio/sound-chunk.md); a song when under `0xC0` or `0xC1`, [`music-tracks.md`](audio/music-tracks.md)); `sample_name` is a label.
 - `arg1` bit `0x80` loops the sample; `0x10` picks mixer channel 0 or 1, a cue replacing what its channel plays; `0x0C` a gain, 0.22, 0.36, 0.6 or 1.0; the mixer reads no other bit.
 - `pan` is 0 (a mono mixer).
-- A cue starts only at normal speed (`0x0F06`).
+- A cue starts only at normal speed (`0x0F06`); the rest of what the player does with it is [`sound.md`](../playone-exe/sound.md).
 
 `[Established]`, read statically.
 _Source: [the 0x9C handler](../../work/2026-12/2247_web-player-sound/journal.md#2026-12-11-the-0x9c-handler-the-cues-start-and-the-mixer)._

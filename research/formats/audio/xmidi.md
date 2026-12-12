@@ -1,0 +1,104 @@
+---
+summary: "Type-3 sound items are Miles XMIDI: FORM XDIR, CAT XMID, TIMB and EVNT; intervals of 1/120 s, note-ons with lengths, one tempo, no loop markers; how .XMA, .XMM, .XMI and .XMP differ."
+sidebar_label: "XMIDI music"
+---
+# Specification: XMIDI Music
+
+## 1. Overview & File Identification
+
+Every song is a type-3 [sound chunk](sound-chunk.md): the byte `03`, then an XMIDI file, the Miles Sound System's compressed form of a standard MIDI file.
+Each song is stored four times, once per music file of a sound setting (`.XMA`, `.XMM`, `.XMI`, `.XMP`); a fifth copy, `.ESS`, is digital audio of type 2 ([`sound-files.md`](sound-files.md)).
+The 29 songs themselves are catalogued in [`music-tracks.md`](music-tracks.md) and analysed in [`music-analysis.md`](music-analysis.md).
+
+- **Magic bytes:** `FORM` at the data's first byte (the item's second), then `XDIR`.
+- **Byte order:** IFF lengths big-endian; the counts inside `INFO` and `TIMB` little-endian.
+- **Where it ships:** `MUSIC1.*` (res index `0xC0`, 15 songs) and `MUSIC2.*` (`0xC1`, 14 songs) in `RES\`, and copied into films' `.ALL` archives.
+
+**Governing invariants:** [`[I7]`](../../../docs/SPEC.md#i7-asset-isolation--small-pure-rust-core-dependencies) (the songs are game data; no song, MIDI conversion or rendering is committed).
+**Code:** none reads it yet; a synthetic song is built in [`test_audio_schemas.py`](../../../tests/test_audio_schemas.py).
+
+---
+
+## 2. Header & Memory Layout
+
+The byte layout is [`xmidi.ksy`](xmidi.ksy):
+
+1. `FORM` of type `XDIR`, holding `INFO`: a song count, 1 in every item.
+2. `CAT ` of type `XMID`, holding one `FORM` of type `XMID` per song, which holds:
+   - `TIMB`: the timbres the song uses, a count then (patch, bank) byte pairs; banks 0 and 127 occur.
+     One `.XMP` song has no `TIMB`.
+   - `EVNT`: the event stream (§ 3.1).
+
+No item holds `RBRN` (branch points) or any other chunk.
+`[Established]`: every one of the 116 items of the eight music files parses to its last byte with `xmidi.ksy`.
+
+_Source: [the XMIDI songs](../../../work/2026-12/2581_audio-docs/journal.md#2026-12-12-the-xmidi-songs)._
+
+---
+
+## 3. Data Structures & Opcode Table
+
+### 3.1 The Event Stream
+
+| Byte | Meaning |
+|---|---|
+| `0x00`-`0x7F` | An interval: the stream waits that many ticks; consecutive interval bytes add up |
+| `0x9n` key, velocity, duration | Note on in channel `n`, with its length as a MIDI variable-length number; there is no note-off |
+| `0x8n`, `0xAn`, `0xBn`, `0xEn` | Two data bytes, as in MIDI |
+| `0xCn`, `0xDn` | One data byte, as in MIDI (program change, channel pressure) |
+| `0xF0`, `0xF7` | System exclusive: a variable-length size, then the bytes |
+| `0xFF` type | Meta event: a variable-length size, then the bytes; `0x2F` ends the song |
+
+There is no running status.
+In 57 of the 116 items one `00` byte follows the end event inside `EVNT`, making the chunk's length even.
+`[Established]` for the songs here: every stream parses with these rules to its end event and that byte.
+
+### 3.2 Timing
+
+An interval tick is 1/120 s, whatever the tempo; the tempo event (`0x51`) only records the tempo the song was written at.
+`[Supported Inference]`: read this way, 20 of the 29 songs end within 0.05 bar of a whole bar at their own tempo, against 4 when a tick is a 60th of a quarter note, and the songs' lengths track their `.ESS` copies' more closely (coefficient of variation 7% against 21%).
+It is the Miles AIL convention; `PLAYONE.EXE`'s music driver was not disassembled.
+
+_Source: [song length, and why intervals are 1/120 s](../../../work/2026-12/2581_audio-docs/journal.md#2026-12-12-song-length-and-why-intervals-are-1120-s)._
+
+### 3.3 What the Songs Use
+
+- **Meta events:** each song has one tempo (`0x51`), one time signature (`0x58`, 4/4 in all 29), one key signature (`0x59`), port events (`0x21`) and the end (`0x2F`); no song changes tempo or meter.
+- **Controllers:** 1 (modulation), 7 (volume; none in `.XMI`) and 64 (sustain).
+  None of XMIDI's own controllers 110-120 occurs, so no song carries loop markers (116, 117): looping, if any, is the player's.
+- **Channels:** drums are in channel index 9 (MIDI channel 10), as in General MIDI.
+
+`[Established]`, every item read.
+
+### 3.4 The Four Copies
+
+| File | Sound setting (inferred) | Notes against `.XMA` | Programs |
+|---|---|---|---|
+| `.XMA` | AdLib (`DRIVER3.BIN`) | The reference | AdLib bank numbers |
+| `.XMM` | Roland MT-32 (`DRIVER1.BIN`) | Identical in 24 songs; differs in Bump #5, Bump #8, Chase #1, Humor #1, Theme | General MIDI-like numbers |
+| `.XMI` | Unknown | Same as `.XMM` in 27 songs; differs in Humor #1 and Theme | Same as `.XMM` in 28 songs |
+| `.XMP` | PC speaker (`DRIVER2.BIN`) | One channel; its notes a subset of `.XMA`'s in 21 songs | At most one program change |
+
+Theme's `.XMA` is another version: written at 82 BPM and 3,690 ticks long, where the other three copies are 122 BPM and 3,968 ticks.
+`[Established]` for the differences; the settings are `[Supported Inference]` from the driver names and the `M`/`A`/`P` letters.
+
+_Source: [the XMIDI songs](../../../work/2026-12/2581_audio-docs/journal.md#2026-12-12-the-xmidi-songs), [the sound files in RES](../../../work/2026-12/2581_audio-docs/journal.md#2026-12-12-the-sound-files-in-res)._
+
+---
+
+## 4. Open Questions & Analysis Backlog
+
+| ID | Topic | Current evidence | Tier | Handling |
+| :--- | :--- | :--- | :---: | :--- |
+| **Q-XMI-01** | The 120 Hz tick | Bar fit and the `.ESS` lengths (§ 3.2); the driver at segment `0x20F6` not read. | `[Supported Inference]` | Play intervals at 120 per second. |
+| **Q-XMI-02** | What the `.XMM` program numbers mean | If `.XMM` targets the MT-32, its program numbers are MT-32 timbres, not General MIDI; [`music-analysis.md`](music-analysis.md) names them as General MIDI for convenience. | `[Hypothesis]` | Treat instrument names as a guide. |
+| **Q-XMI-03** | Which setting reads `.XMI` | No corpus archive holds an `.XMI` copy ([`sound-files.md`](sound-files.md)). | `[Bounded Observation]` | None needed to play films. |
+| **Q-XMI-04** | Whether the player loops a song | No loop markers; the music driver's end-of-song path not read. | `[Unknown]` | Play once. |
+
+---
+
+## 5. Attribution & Provenance
+
+- **Adrian Stephens**: engine author of `PLAYONE.EXE`, which hands type-3 items to the music driver.
+- XMIDI is the Miles Sound System's format (Miles Design); the layout here was read from the game's own items, not from a published description.
+- The corpus archives whose music chunks [`music-tracks.md`](music-tracks.md) counts are `corpus/siarchive/Films/` and the demo's `corpus/stisldem/`.

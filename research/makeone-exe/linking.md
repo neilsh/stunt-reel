@@ -107,6 +107,7 @@ Some `res_index` values belong to several files, one per sound setting, and the 
 | `0xC3` | `COMMNSND.SMP`, `COMMNSND.ZCR` | 300, 31 |
 
 `MUSIC1.XMI` and `MUSIC2.XMI` exist but supplied no chunk.
+What each file holds, and which setting it serves: [`sound-files.md`](../formats/audio/sound-files.md).
 A film usually holds one music chunk.
 So `MAKEONE` copies the music and common sounds of the sound setting configured when it ran; shapes, palettes and scenery do not depend on it.
 The community's `corpus/siarchive/Films/Playing_Films.txt` says the same from the player's side: a film archived with synthesized music plays without music in a `PLAYONE` set up for digital music.
@@ -146,7 +147,8 @@ The superset, rendering straight from `RES\`, and `PLAYONE`'s behaviour on a sup
    `BOMB.ALL` lacks the finer levels of its lighthouse's `SP_1NODE` chain, which `SUPERSET.ALL` holds, and at scenery detail 8 603 gates on `BOMB`'s walk have a shape missing directly behind them, consistent with level-of-detail selection ([`lod.md`](../playone-exe/lod.md#45-bombs-archive-lacks-its-lighthouses-finer-models) section 4.5).
    _Source: [2026-12-04: which gates keep `PLAYONE`'s split distance](../../work/2026-12/1738_modern-far-town/journal.md#2026-12-04-which-gates-keep-playones-split-distance)._
 2. Can a film's actor shapes, sounds and the fixed items (palettes, `FASTSPR`, `GAME` sprites) be listed from the `.FLM` alone?
-3. Which sound setting matches each music extension (`.ESS`, `.XMA`, `.XMM`, `.XMP`, `.XMI`), and does the setting change which ids are included or only their source?
+3. Does the sound setting change which ids are included, or only their source?
+   Which setting each music extension serves is inferred in [`sound-files.md`](../formats/audio/sound-files.md) (`.XMI`'s is unknown).
    `BALLOON`'s archive from our fixed emulator profile has no music chunk at all.
 4. Patch #3 changes five files of `RES\`: `SPRITES.RES` (it drops item `0x54`, 9,398 bytes, so the unpatched `0x55` is Patch #3's `0x54`; the other 83 items are unchanged), `COMMNSND.SMP`, `SNDFX2.SMP`, `MUSIC1.ESS` and `MUSIC2.ESS`.
    No shape file changes, and the two builds' `make-all` archives of `CTRY.FLM` differ only in sound chunk `0xC56A`.

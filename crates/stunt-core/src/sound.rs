@@ -1,7 +1,7 @@
 //! A film's sound samples: decoding a `.ALL` sound chunk to PCM, and a `sound` cue's gain.
 //!
 //! The chunk layout, the delta code and the mixer's rate and volumes are read from
-//! `PLAYONE.EXE` ([`research/formats/all.md` § 3.3](../../../research/formats/all.md)).
+//! `PLAYONE.EXE` ([`research/formats/audio/sound-chunk.md`](../../../research/formats/audio/sound-chunk.md)).
 
 /// The rate `PLAYONE`'s mixer plays every sample at: the Sound Blaster time constant `0xB8`,
 /// `1_000_000 / (256 - 0xB8)` Hz, one sample out per sample in.

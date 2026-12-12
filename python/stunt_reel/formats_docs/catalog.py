@@ -31,6 +31,8 @@ REQUIRED_DOCS: list[str] = [
     "research/formats/auxiliary/scenery.md",
     "research/formats/auxiliary/scenery-bin.md",
     "research/formats/auxiliary/pfont.md",
+    "research/formats/audio/sound-chunk.md",
+    "research/formats/audio/xmidi.md",
 ]
 
 FORMAT_SPECS: list[str] = [
@@ -46,6 +48,8 @@ FORMAT_SPECS: list[str] = [
     "research/formats/auxiliary/scenery.md",
     "research/formats/auxiliary/scenery-bin.md",
     "research/formats/auxiliary/pfont.md",
+    "research/formats/audio/sound-chunk.md",
+    "research/formats/audio/xmidi.md",
 ]
 
 # Reference documents split out of a format specification. They are not held to the
@@ -104,6 +108,8 @@ KSY_SOURCES: dict[str, list[str]] = {
     "research/formats/auxiliary/scenery.md": ["scenery.scn.ksy"],
     "research/formats/auxiliary/scenery-bin.md": ["scenery.bin.ksy"],
     "research/formats/auxiliary/pfont.md": ["pfont.bin.ksy"],
+    "research/formats/audio/sound-chunk.md": ["sound_chunk.ksy"],
+    "research/formats/audio/xmidi.md": ["xmidi.ksy"],
 }
 
 # Single owner of the evidentiary tier vocabulary. Prose definitions live in
