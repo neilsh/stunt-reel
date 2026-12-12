@@ -833,7 +833,7 @@ params = { kind = "office", style = "art_deco" }
 id = 0x0703                    # cafe (kind-based, #2565)
 template = "building_kind"
 seed = 1795
-params = { kind = "cafe", style = "modern" }
+params = { kind = "cafe" }
 
 [[template]]
 id = 0x06E1                    # low block (kind-based sample, #2559)
@@ -875,7 +875,7 @@ params = { kind = "warehouse", front = "w", style = "industrial" }
 id = 0x03F0                    # castle (kind-based, #2565)
 template = "building_kind"
 seed = 1008
-params = { kind = "castle", style = "classical", features = ["tower"] }
+params = { kind = "castle" }
 
 [[template]]
 id = 0x06BB                    # office (kind-based, #2565)
@@ -983,7 +983,7 @@ params = { kind = "cottages", style = "rustic" }
 id = 0x06E3                    # cafe (kind-based, #2565)
 template = "building_kind"
 seed = 1763
-params = { kind = "cafe", style = "modern", features = ["roof_sign"] }
+params = { kind = "cafe", features = ["roof_sign"] }
 
 [[template]]
 id = 0x06ED                    # house (kind-based, #2565)
@@ -1013,13 +1013,13 @@ params = { kind = "town_hall", front = "n", style = "victorian", features = ["cl
 id = 0x03F7                    # barn (kind-based, #2565)
 template = "building_kind"
 seed = 1015
-params = { kind = "barn", style = "industrial" }
+params = { kind = "barn" }
 
 [[template]]
 id = 0x03FD                    # barn (kind-based, #2565)
 template = "building_kind"
 seed = 1021
-params = { kind = "barn", style = "rustic", features = ["chimney"] }
+params = { kind = "barn", features = ["chimney"] }
 
 [[template]]
 id = 0x06C5                    # office (kind-based, #2565)
@@ -1055,7 +1055,7 @@ params = { kind = "hotel", front = "n", style = "art_deco" }
 id = 0x4073                    # hut (kind-based, #2565)
 template = "building_kind"
 seed = 16499
-params = { kind = "hut", style = "rustic" }
+params = { kind = "hut" }
 
 [[template]]
 id = 0x0260                    # town hall (kind-based, #2565)
@@ -1100,7 +1100,7 @@ params = { kind = "hotel", front = "n", style = "victorian" }
 id = 0x4072                    # barn (kind-based, #2565)
 template = "building_kind"
 seed = 16498
-params = { kind = "barn", style = "rustic" }
+params = { kind = "barn" }
 
 [[template]]
 id = 0x4087                    # station (kind-based, #2565)
@@ -1130,13 +1130,13 @@ params = { kind = "hotel", front = "w", style = "victorian" }
 id = 0x057A                    # cafe (kind-based, #2565)
 template = "building_kind"
 seed = 1402
-params = { kind = "cafe", style = "modern" }
+params = { kind = "cafe" }
 
 [[template]]
 id = 0x075B                    # cafe (kind-based, #2565)
 template = "building_kind"
 seed = 1883
-params = { kind = "cafe", style = "modern" }
+params = { kind = "cafe" }
 
 [[template]]
 id = 0x400F                    # tank monument on a chequered tan bunker with a dark pit
@@ -1158,7 +1158,7 @@ params = { kind = "hospital", style = "modern", features = ["mast"] }
 id = 0x408C                    # barn (kind-based, #2565)
 template = "building_kind"
 seed = 16524
-params = { kind = "barn", style = "rustic" }
+params = { kind = "barn" }
 
 [[template]]
 id = 0x4041                    # town hall (kind-based, #2565)
@@ -1170,13 +1170,13 @@ params = { kind = "town_hall", style = "art_deco" }
 id = 0x4053                    # cafe (kind-based, #2565)
 template = "building_kind"
 seed = 16467
-params = { kind = "cafe", style = "modern", features = ["mast"] }
+params = { kind = "cafe", features = ["mast"] }
 
 [[template]]
 id = 0x4042                    # hut (kind-based, #2565)
 template = "building_kind"
 seed = 16450
-params = { kind = "hut", style = "rustic" }
+params = { kind = "hut" }
 
 [[template]]
 id = 0x06EA                    # compound (kind-based, #2565)
@@ -1269,7 +1269,7 @@ params = { kind = "low_block", style = "art_deco" }
 id = 0x0704                    # cafe (kind-based, #2565)
 template = "building_kind"
 seed = 1796
-params = { kind = "cafe", style = "modern" }
+params = { kind = "cafe" }
 
 [[template]]
 id = 0x06BC                    # office (kind-based, #2565)
@@ -1361,7 +1361,7 @@ params = { wall = "#c8aca4", roof_colour = "#9c6844", masses = [
 id = 0x040F                    # hut (kind-based, #2565)
 template = "building_kind"
 seed = 1039
-params = { kind = "hut", style = "rustic" }
+params = { kind = "hut" }
 
 [[template]]
 id = 0x0409                    # tower (kind-based, #2565)

@@ -287,18 +287,18 @@ pub(super) fn hut(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
         &mut r.tone,
         &[
             (WOOD, GOLD),
-            (DIRT, DIRT),
+            (DIRT, DARK_WOOD),
             (SAND, WOOD),
             (DARK_WOOD, SAND),
-            (WOOD, WOOD),
+            (WOOD, DIRT),
             (SAND, GOLD),
         ],
     );
     let wall = darker(wall, r.tone.range(0.0, 0.06));
-    let pitch = grid(&mut r.roof, 0.45, 0.6);
+    let pitch = grid(&mut r.roof, 0.35, 0.45);
     let door = darker(wall, 0.4);
     let mut masses = Vec::new();
-    match pick(&mut r.plan, &[0, 1, 2]) {
+    match pick(&mut r.plan, &[0, 0, 1, 2]) {
         // A round octagonal hut.
         0 => {
             let mut main = mass(f, [0.0, 0.0, 1.0, 1.0], 1.0);
