@@ -2,14 +2,14 @@
 
 A Claude Code cloud session has no data root.
 Its SessionStart hook fetches five archives from the private R2 bucket `stunt-reel-internal-assets`, each pinned by key and sha256 in [`manifests/cloud-assets.toml`](../manifests/cloud-assets.toml) ([ADR 0039](adr/0039-cloud-sessions-fetch-pinned-game-archives.md)).
-Making the token, the setup script's bootstrap and rotating the token are in [Set up the cloud environment](howto/set-up-the-cloud-environment.md); packing and uploading archives, from the primary machine or a cloud session, is in [Publish cloud archives](howto/publish-cloud-archives.md).
+Making the token, the setup script's bootstrap and rotating the token are in [Set up the cloud environment](howto/set-up-the-cloud-environment.md); packing and uploading archives is in [Publish cloud archives](howto/publish-cloud-archives.md).
 
 ## The cloud environment
 
 In claude.ai, the cloud environment for this repo is `stunt-reel-cloud`:
 
 - **Environment variables:** `R2_ACCOUNT_ID`, not a secret; `R2_ACCESS_KEY_ID` and `R2_SECRET_ACCESS_KEY`, the token's key pair; and `STUNT_DATA_ROOT`, an absolute path outside the checkout and outside `/root`, such as `/home/user/stunt-reel.data` ([Running the emulator](#running-the-emulator)).
-  Anyone who uses the environment, and anything in a session, can read the key pair; it reads only the one bucket.
+  Anyone who uses the environment, and anything in a session, can read the key pair; it reaches only the one bucket (ADR 0071).
   Also `MISE_AUTO_INSTALL=false` and `MISE_USE_VERSIONS_HOST=false`, as CI sets them: otherwise the first `mise run` in a session installs every tool `mise.toml` declares, compiling the cargo ones from source.
 - **Network access:** the default trusted list, plus `<account_id>.r2.cloudflarestorage.com`, and `gitlab.freedesktop.org` for reading Mesa's source and issues when a render differs on lavapipe ([#265](https://github.com/neilsh/stunt-reel/issues/265); the source archive's URL is in [Building Mesa](howto/build-mesa-in-a-cloud-session.md)) _Source: [Mesa's source reached](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-mesas-source-reached)._
   The cloud setup downloads from GitHub releases, `static.rust-lang.org`, PyPI and the Ubuntu mirror, all on the list.

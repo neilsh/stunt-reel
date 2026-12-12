@@ -1,8 +1,8 @@
 # Set up the cloud environment
 
-The cloud environment, its variables and what its key pair can read are described in [Cloud sessions](../cloud-sessions.md#the-cloud-environment); this page makes the token, fills in the setup script and rotates the token.
+The cloud environment, its variables and what its key pair can reach are described in [Cloud sessions](../cloud-sessions.md#the-cloud-environment); this page makes the token, fills in the setup script and rotates the token.
 
-## The read token
+## The token
 
 In the Cloudflare dashboard, R2, Manage API tokens, create an API token with **Object Read only** permission on `stunt-reel-internal-assets` alone (**Object Read & Write** once the bucket is locked, [below](#write-access-and-the-bucket-lock)), and keep its Access Key ID, Secret Access Key and the account id.
 `fetch` signs S3 requests to `<account_id>.r2.cloudflarestorage.com` with that pair (`curl --aws-sigv4`, the pair on standard input, never on argv).
@@ -27,7 +27,8 @@ A failed setup script should also keep that environment out of the cache (unveri
 ## Write access and the bucket lock
 
 [ADR 0071](../adr/0071-cloud-sessions-upload-to-a-locked-bucket.md) (proposed) lets a cloud session upload with `mise run cloud-assets -- put <names>`.
-Lock the bucket first: in the Cloudflare dashboard, R2, `stunt-reel-internal-assets`, Settings, Bucket lock rules, add a rule with indefinite retention for the prefix `v2/`, and one for the full key of each `v1/` archive in `manifests/cloud-assets.toml` (`corpus-stisldem` and `corpus-freeflight` today), leaving the handbook kit's `v1/playone-dist-*.zip` (pinned in `manifests/public-assets.toml`) unlocked.
+Lock the bucket first: in the Cloudflare dashboard, R2, `stunt-reel-internal-assets`, Settings, Bucket lock rules, add a rule with indefinite retention for the prefix `v1/` and one for `v2/`.
+To take the handbook kit down ([ADR 0067](../adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)), remove the `v1/` rule first.
 Then give the token **Object Read & Write** on `stunt-reel-internal-assets` alone, or make such a token and replace the two key variables.
 A `put` over a locked key should then fail and a `put` of a new key succeed (unverified).
 
