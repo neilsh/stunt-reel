@@ -1,11 +1,11 @@
 //! Generators for the billboard rows of issue #2339: `billboard:<face>:<legs>:<count>[:<glyph>-<colour>]`
 //! boards in colour, `blade:<body>:<trim>` vertical blade signs, an octagonal striped pavilion,
-//! and a table of one-off signs and roadside objects (call box, signpost, antenna box, hung signs,
+//! and a table of one-off signs and roadside objects (call box, signpost, bar sign, hung signs,
 //! the Rx cut-out, the braced TOXIC board and the drive-in). Colours and layouts are read by eye
 //! from pictures of the game shapes; no geometry is taken from them.
 
 use super::marker::NAVY;
-use super::scenery::{BLUE, PERIWINKLE, SAGE};
+use super::scenery::{BLUE, SAGE};
 use super::scenery_misc::{ORANGE, Part, table_mesh};
 use super::scenery_ship::orient;
 use super::{
@@ -46,6 +46,20 @@ const PALE_GREEN: Paint = Paint {
     base: 160,
     dim: 4,
     bright: 10,
+};
+
+/// The drive-in's dark brown lot: the brick ramp's darkest levels.
+const LOT: Paint = Paint {
+    base: 144,
+    dim: 0,
+    bright: 1,
+};
+
+/// The drive-in's pale blue screen: the sky ramp's lighter levels.
+const SCREEN: Paint = Paint {
+    base: 224,
+    dim: 5,
+    bright: 9,
 };
 
 /// The TOXIC board's pale skull and bones: the sand ramp's light levels.
@@ -186,17 +200,59 @@ fn billboard(rest: &str) -> Option<OpenModelMesh> {
     Some(mesh)
 }
 
-/// The blade sign `<body>:<trim>`: a tall narrow board in `body` on a short dark post, with a
-/// column of letter tiles in `trim` down both faces and a diamond fin in `trim` behind it.
-/// `None` for an unknown colour or a wrong count.
+/// The blade sign `<body>:<trim>[:wedge]`: a tall narrow board in `body` on a short dark post,
+/// with a column of letter tiles in `trim` down both faces and a diamond fin in `trim` behind it;
+/// `wedge` instead tapers the board to a point near the ground, on a grass pad, with stepped fins
+/// in `trim` down both sides and `trim` letter tiles. `None` for an unknown colour or shape, or a wrong count.
 fn blade(rest: &str) -> Option<OpenModelMesh> {
     let mut parts = rest.split(':');
     let body = colour(parts.next()?)?;
     let trim = colour(parts.next()?)?;
+    let wedge = match parts.next() {
+        None => false,
+        Some("wedge") => true,
+        Some(_) => return None,
+    };
     if parts.next().is_some() {
         return None;
     }
     let mut mesh = OpenModelMesh::default();
+    if wedge {
+        cuboid(&mut mesh, [0.1, 0.0, 0.2], [0.9, 0.05, 0.8], GRASS);
+        for (step, next) in (0..6u8).zip(1..7u8) {
+            let (y0, y1) = (
+                0.05 + f32::from(step) * 0.158,
+                0.05 + f32::from(next) * 0.158,
+            );
+            let half = 0.06 + f32::from(step) * 0.03;
+            cuboid(
+                &mut mesh,
+                [0.5 - half, y0, 0.4],
+                [0.5 + half, y1, 0.6],
+                body,
+            );
+            if step >= 2 {
+                let fin = 0.04 + f32::from(step) * 0.05;
+                cuboid(
+                    &mut mesh,
+                    [0.5 - half - fin, y0, 0.47],
+                    [0.5 - half, y1, 0.53],
+                    trim,
+                );
+                cuboid(
+                    &mut mesh,
+                    [0.5 + half, y0, 0.47],
+                    [0.5 + half + fin, y1, 0.53],
+                    trim,
+                );
+            }
+        }
+        for tile in 0..5u8 {
+            let y = 0.3 + f32::from(tile) * 0.13;
+            cuboid(&mut mesh, [0.44, y, 0.38], [0.56, y + 0.09, 0.62], trim);
+        }
+        return Some(mesh);
+    }
     cuboid(&mut mesh, [0.46, 0.0, 0.46], [0.54, 0.3, 0.54], ROOF_DARK);
     cuboid(&mut mesh, [0.35, 0.3, 0.4], [0.65, 1.0, 0.6], body);
     for tile in 0..4u8 {
@@ -213,45 +269,57 @@ fn blade(rest: &str) -> Option<OpenModelMesh> {
     Some(mesh)
 }
 
-/// The octagonal pavilion: a pale green wall with dark doorways under an overhanging roof of
-/// eight alternating pink and green gores, and a thin dark spire.
+/// The pavilion (0x3F36): a low pale octagonal tent with a striped roof, under a wide shallow
+/// parasol of eight alternating pink and green gores on a pole, with a thin dark spire.
 fn pavilion() -> OpenModelMesh {
-    const SIDES: usize = 8;
     let mut mesh = OpenModelMesh::default();
-    let ring = |segment: usize, radius: f32, y: f32| -> [f32; 3] {
-        #[expect(clippy::cast_precision_loss, reason = "eight segments")]
-        let angle = core::f32::consts::TAU * (segment as f32 + 0.5) / SIDES as f32;
-        let (sin, cos) = angle.sin_cos();
-        [0.5 + radius * cos, y, 0.5 + radius * sin]
-    };
-    prism(&mut mesh, (0.5, 0.5), 0.42, 0.0, 0.16, SIDES, PALE_GREEN);
+    prism(&mut mesh, (0.5, 0.5), 0.34, 0.0, 0.12, SIDES, PALE_GREEN);
     for (door, next) in [(0, 1), (2, 3), (4, 5), (6, 7)] {
-        let a = ring(door, 0.43, 0.0);
-        let b = ring(next, 0.43, 0.0);
+        let (a, b) = (ring(door, 0.35, 0.0), ring(next, 0.35, 0.0));
         let (lo, hi) = (
             [a[0] * 0.6 + b[0] * 0.4, a[2] * 0.6 + b[2] * 0.4],
             [a[0] * 0.4 + b[0] * 0.6, a[2] * 0.4 + b[2] * 0.6],
         );
         cuboid(
             &mut mesh,
-            [lo[0].min(hi[0]) - 0.02, 0.0, lo[1].min(hi[1]) - 0.02],
-            [lo[0].max(hi[0]) + 0.02, 0.11, lo[1].max(hi[1]) + 0.02],
+            [lo[0].min(hi[0]) - 0.015, 0.0, lo[1].min(hi[1]) - 0.015],
+            [lo[0].max(hi[0]) + 0.015, 0.09, lo[1].max(hi[1]) + 0.015],
             ROOF_DARK,
         );
     }
-    let apex = [0.5, 0.56, 0.5];
-    let eave = 0.15;
-    let centre = [0.5, eave, 0.5];
-    let eave_radius = 0.5 / (core::f32::consts::PI / 8.0).cos();
-    for (segment, next) in (0..SIDES).zip((1..SIDES).chain(core::iter::once(0))) {
-        let b0 = ring(segment, eave_radius, eave);
-        let b1 = ring(next, eave_radius, eave);
-        let paint = if segment % 2 == 0 { ROSE } else { SAGE };
-        tri(&mut mesh, b0, apex, b1, paint);
-        tri(&mut mesh, centre, b0, b1, paint);
-    }
-    cuboid(&mut mesh, [0.485, 0.5, 0.485], [0.515, 1.0, 0.515], NAVY);
+    striped_cone(&mut mesh, 0.4, 0.12, 0.32);
+    cuboid(&mut mesh, [0.49, 0.3, 0.49], [0.51, 0.74, 0.51], ROOF_DARK);
+    striped_cone(
+        &mut mesh,
+        0.5 / (core::f32::consts::PI / 8.0).cos(),
+        0.72,
+        0.84,
+    );
+    cuboid(&mut mesh, [0.485, 0.8, 0.485], [0.515, 1.0, 0.515], NAVY);
     mesh
+}
+
+/// The pavilion's octagon sides.
+const SIDES: usize = 8;
+
+/// The point of the pavilion's octagon `segment` (faces between corners) at `radius` and `y`.
+fn ring(segment: usize, radius: f32, y: f32) -> [f32; 3] {
+    #[expect(clippy::cast_precision_loss, reason = "eight segments")]
+    let angle = core::f32::consts::TAU * (segment as f32 + 0.5) / SIDES as f32;
+    let (sin, cos) = angle.sin_cos();
+    [0.5 + radius * cos, y, 0.5 + radius * sin]
+}
+
+/// Appends a closed octagonal cone of alternating pink and green gores, from an eave of `radius`
+/// at `eave` to an apex at `apex`, centred in the plan.
+fn striped_cone(mesh: &mut OpenModelMesh, radius: f32, eave: f32, apex: f32) {
+    let (top, centre) = ([0.5, apex, 0.5], [0.5, eave, 0.5]);
+    for (segment, next) in (0..SIDES).zip((1..SIDES).chain(core::iter::once(0))) {
+        let (b0, b1) = (ring(segment, radius, eave), ring(next, radius, eave));
+        let paint = if segment % 2 == 0 { ROSE } else { SAGE };
+        tri(mesh, b0, top, b1, paint);
+        tri(mesh, centre, b0, b1, paint);
+    }
 }
 
 /// The upright satellite (0x3F52): three octagonal olive pods in a row across a thin mast, a dark
@@ -326,15 +394,21 @@ const TABLE: &[(&str, &[Part])] = &[
         ],
     ),
     (
-        // 0x3D06: a dark box with an antenna on a single grey-green pole, two low footings.
-        "prop:antenna-box",
+        // 0x3D06: a dark blade sign lettered BAR in gold down both faces, a cocktail glass on top,
+        // on a single grey pole between two low footings.
+        "prop:bar-sign",
         &[
             slab!(0.0, 0.38, 0.08, 0.62, 0.0, 0.03, HANGAR_OLIVE),
             slab!(0.92, 0.38, 1.0, 0.62, 0.0, 0.03, HANGAR_OLIVE),
-            slab!(0.46, 0.4, 0.54, 0.6, 0.0, 0.48, WALL_GREY),
-            slab!(0.35, 0.0, 0.65, 1.0, 0.48, 0.86, ROOF_DARK),
-            slab!(0.48, 0.45, 0.52, 0.55, 0.86, 0.95, ROOF_DARK),
-            slab!(0.4, 0.45, 0.6, 0.55, 0.95, 1.0, ROOF_DARK),
+            slab!(0.46, 0.4, 0.54, 0.6, 0.0, 0.4, WALL_GREY),
+            slab!(0.35, 0.03, 0.65, 0.97, 0.4, 0.84, ROOF_DARK),
+            slab!(0.4, 0.0, 0.6, 1.0, 0.46, 0.55, GOLD),
+            slab!(0.4, 0.0, 0.6, 1.0, 0.59, 0.68, GOLD),
+            slab!(0.4, 0.0, 0.6, 1.0, 0.72, 0.81, GOLD),
+            slab!(0.48, 0.45, 0.52, 0.55, 0.84, 0.9, ROOF_DARK),
+            slab!(0.44, 0.4, 0.56, 0.6, 0.9, 0.94, WALL_WHITE),
+            slab!(0.4, 0.4, 0.6, 0.6, 0.94, 0.97, WALL_WHITE),
+            slab!(0.36, 0.4, 0.64, 0.6, 0.97, 1.0, WALL_WHITE),
         ],
     ),
     (
@@ -444,13 +518,15 @@ const TABLE: &[(&str, &[Part])] = &[
         // a sand entry strip, and a tall blue screen with two dark heads on a dark base.
         "prop:drive-in",
         &[
-            slab!(0.0, 0.0, 1.0, 1.0, 0.0, 0.02, ROOF_DARK),
+            slab!(0.0, 0.0, 1.0, 1.0, 0.0, 0.02, LOT),
             slab!(0.0, 0.0, 1.0, 0.08, 0.0, 0.03, WALL_TAN),
             slab!(0.3, 0.8, 0.98, 0.98, 0.02, 0.3, NAVY),
-            slab!(0.3, 0.82, 0.98, 0.86, 0.3, 1.0, PERIWINKLE),
+            slab!(0.3, 0.82, 0.98, 0.86, 0.3, 1.0, SCREEN),
             slab!(0.3, 0.86, 0.98, 0.9, 0.3, 0.75, NAVY),
-            slab!(0.7, 0.81, 0.88, 0.91, 0.3, 0.72, ROOF_RED),
-            slab!(0.44, 0.81, 0.62, 0.91, 0.3, 0.68, ROOF_RED),
+            slab!(0.7, 0.81, 0.88, 0.91, 0.3, 0.6, ROOF_RED),
+            slab!(0.73, 0.81, 0.85, 0.91, 0.6, 0.72, ROOF_RED),
+            slab!(0.44, 0.81, 0.62, 0.91, 0.3, 0.56, ROOF_RED),
+            slab!(0.47, 0.81, 0.59, 0.91, 0.56, 0.68, ROOF_RED),
             slab!(0.42, 0.42, 0.55, 0.5, 0.02, 0.12, WALL_WHITE),
             slab!(0.87, 0.63, 0.9, 0.65, 0.02, 0.06, WALL_GREY),
             slab!(0.67, 0.63, 0.7, 0.65, 0.02, 0.06, WALL_GREY),
@@ -510,6 +586,8 @@ mod tests {
             "blade:red",
             "blade:red:purple",
             "blade:red:red:red",
+            "blade:red:red:tall",
+            "blade:red:red:wedge:x",
             "prop:nothing",
         ] {
             assert!(mesh(name).is_none(), "{name}");

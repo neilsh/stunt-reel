@@ -27,7 +27,7 @@ generator = "flag:hoist:white-red"
 [[prop]]
 id = 0x3D06
 solid = true
-generator = "prop:antenna-box"
+generator = "prop:bar-sign"
 
 [[prop]]
 id = 0x3D07
@@ -322,7 +322,7 @@ generator = "blade:red:tan"
 [[prop]]
 id = 0x3D40
 solid = true
-generator = "blade:red:gold"
+generator = "blade:red:tan:wedge"
 
 [[prop]]
 id = 0x3D41
