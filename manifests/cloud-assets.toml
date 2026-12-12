@@ -2857,3 +2857,84 @@ on_demand = true
 key = "v2/captures-video-pittjet-pittjet1-f79b1e1b6eeca3ad.tar.zst"
 sha256 = "f79b1e1b6eeca3ad6ab7a745288126c096572a319951572038916da4bf488f67"
 bytes = 23990846
+
+[captures-video-migdeath-migdeath]
+into = "captures-video/migdeath-migdeath"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-migdeath-migdeath-be4afcf6b9a0e848.tar.zst"
+sha256 = "be4afcf6b9a0e8485760339df9b350e3611c91e35846f595ee4ba674338df33f"
+bytes = 37523747
+
+[captures-video-laborday-ld2-fnl]
+into = "captures-video/laborday-ld2-fnl"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-laborday-ld2-fnl-77aae8936252d2a3.tar.zst"
+sha256 = "77aae8936252d2a363360f0d076d286dd01e97cf895c0357a92e1707aeb7cb59"
+bytes = 33305171
+
+[captures-video-laborday-flagday2]
+into = "captures-video/laborday-flagday2"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-laborday-flagday2-98c4ba01497c99dc.tar.zst"
+sha256 = "98c4ba01497c99dccc9695d13fa353760fc232d2bc59826396f7c13268fe29f7"
+bytes = 18784816
+
+[captures-video-laborday-arbor2]
+into = "captures-video/laborday-arbor2"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-laborday-arbor2-bf46eabbe18c2d76.tar.zst"
+sha256 = "bf46eabbe18c2d76f3b1276423cd3b00fb8b960502532dac997fc098f1c72283"
+bytes = 4540872
+
+[captures-video-laborday-arbor1]
+into = "captures-video/laborday-arbor1"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-laborday-arbor1-521b4886f1cf0309.tar.zst"
+sha256 = "521b4886f1cf0309b3000d828f0266b2a3dfd1595aab65a40a9eaea2855f8cb2"
+bytes = 14666874
+
+[captures-video-laborday-flagday1]
+into = "captures-video/laborday-flagday1"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-laborday-flagday1-a4344a0e4df8efbe.tar.zst"
+sha256 = "a4344a0e4df8efbe6a875df39ff50f141f547d057d0549d5526f378ef19c5221"
+bytes = 25377228
+
+[captures-video-intruder-intruder]
+into = "captures-video/intruder-intruder"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-intruder-intruder-6052d405939ee189.tar.zst"
+sha256 = "6052d405939ee189af5be7daa7aeb70229678132db823b7586dbd7a3b586759e"
+bytes = 22695265
+
+[captures-video-intruder-intrud3]
+into = "captures-video/intruder-intrud3"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-intruder-intrud3-78946c6019d4b20a.tar.zst"
+sha256 = "78946c6019d4b20ae86c341b9fa223468595f0802d3fd699a809057510485ae9"
+bytes = 14875267
+
+[captures-video-intruder-intrud2]
+into = "captures-video/intruder-intrud2"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-intruder-intrud2-946b2f36ae95de97.tar.zst"
+sha256 = "946b2f36ae95de972f0e9998e328f34082856f24ff90c8049748a6716b8f93b6"
+bytes = 22231819
