@@ -814,6 +814,8 @@ params = { species = "round", leaf = "#4b6014", bark = "#4b482c", trunk = 0.23, 
 
 # Block buildings (#2519): drafted by eye from the prop sheet (masses, roofs, colours and markings);
 # nothing is read from game faces or sand3d piece lists.
+# The `building_kind` rows (#2559) name only a kind, a style and notable features, chosen by eye;
+# the template designs the building.
 
 [[template]]
 id = 0x020A                    # warehouse (kind-based sample, #2559)

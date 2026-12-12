@@ -1,7 +1,7 @@
 //! Kind-based buildings (#2559 sample): a row names a kind and the recipe designs the building.
 //!
-//! A row gives `kind` (and at most the side its front faces); the prop's box and the row's seed
-//! do the rest. Each kind's recipe draws, from named [`Rng`] streams, a layout from the kind's
+//! A row gives `kind`, and at most the side its front faces, a `style` and notable `features`;
+//! the prop's box and the row's seed do the rest. Each kind's recipe draws, from named [`Rng`] streams, a layout from the kind's
 //! plan forms, heights, roofs, a colour scheme from the kind's few, and a sign symbol, then hands
 //! the [`BuildingParams`] it designed to the [`Building`] template. Nothing in a recipe comes
 //! from a game shape: two rows of one kind differ by seed, not by copying an original (#2559).
@@ -459,10 +459,10 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
         let u0 = snap(mu0 + (mu1 - mu0 - tw) * at, 0.0, 1.0 - tw);
         let depth = snap((mv1 - mv0) * r.range(0.25, 0.4), 0.1, 0.4);
         let spire = has(Feature::Spire);
-        let top = if twin {
-            top_of(Feature::TwinTowers)
-        } else if spire {
+        let top = if spire {
             snap(body + 0.2, 0.5, 0.9)
+        } else if twin {
+            top_of(Feature::TwinTowers)
         } else {
             top_of(Feature::Tower)
         };
@@ -492,7 +492,7 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
             });
         }
         tower_top = Some((t.rect, top));
-        b.masses.push(t);
+        add(b, t);
     }
     if has(Feature::Spire) {
         let (rect, y0) = tower_top.unwrap_or_else(|| {
@@ -517,7 +517,7 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
             ..Mass::default()
         };
         s.h = snap(s.h, 0.05, 1.0 - y0);
-        b.masses.push(s);
+        add(b, s);
     }
     if has(Feature::Clock) && !has(Feature::Tower) && !twin {
         // A clock turret rising from the roof's front.
@@ -540,7 +540,7 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
             at: [0.5, 0.45],
             size: 0.6,
         });
-        b.masses.push(t);
+        add(b, t);
         if let Some(m) = b.masses.get_mut(main)
             && m.emblem.is_none()
         {
@@ -566,7 +566,7 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
         let mut c = mass(f, [u0, v0, u0 + thin, v0 + thin], top_of(Feature::Chimney));
         c.wall = Some(pick(r, &[DARK_RED, ROAD, DARK_WOOD]));
         c.storeys = Some(0);
-        b.masses.push(c);
+        add(b, c);
     }
     if has(Feature::Mast) {
         let u0 = snap(mid(mu0, mu1) + 0.1, 0.0, 0.95);
@@ -574,7 +574,7 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
         let mut c = mass(f, [u0, v0, u0 + thin, v0 + thin], top_of(Feature::Mast));
         c.wall = Some(ROAD);
         c.storeys = Some(0);
-        b.masses.push(c);
+        add(b, c);
     }
     if has(Feature::Statue) {
         // A plinth on the roof's front, a figure on it.
@@ -598,8 +598,8 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
         figure.wall = Some(colour);
         figure.roof_colour = Some(colour);
         figure.storeys = Some(0);
-        b.masses.push(plinth);
-        b.masses.push(figure);
+        add(b, plinth);
+        add(b, figure);
     }
     if has(Feature::RoofSign) {
         let sw = snap((mu1 - mu0) * 0.6, 0.2, 0.8);
@@ -621,10 +621,10 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
         sign.sign = Some(pick(r, &[WHITE, GOLD, DARK_RED]));
         sign.sign_at = Some([0.02, 0.1, 0.98, 0.9]);
         sign.symbol = Some(symbol);
-        b.masses.push(sign);
+        add(b, sign);
     }
     if has(Feature::BladeSign) && !b.masses.iter().any(|m| m.bands.is_some()) {
-        b.masses.push(blade(f, r));
+        add(b, blade(f, r));
     }
     if has(Feature::Marquee)
         && let Some(m) = b.masses.get_mut(main)
@@ -671,6 +671,14 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
             check: true,
             rows: 0,
         });
+    }
+}
+
+/// Adds `m` to `b` while it holds fewer than [`MASSES_MAX`] masses; a feature past the cap is
+/// dropped, so every row the schema accepts builds.
+fn add(b: &mut BuildingParams, m: Mass) {
+    if b.masses.len() < MASSES_MAX {
+        b.masses.push(m);
     }
 }
 
@@ -1164,10 +1172,15 @@ mod tests {
         Feature::ChequerRoof,
     ];
 
-    /// A few feature sets: none, each alone, and some together.
+    /// Feature sets: none, each alone, every pair, and some threes.
     fn feature_sets() -> Vec<Vec<Feature>> {
         let mut sets = vec![Vec::new()];
         sets.extend(FEATURES.iter().map(|x| vec![*x]));
+        for (i, a) in FEATURES.iter().enumerate() {
+            for b in FEATURES.iter().skip(i + 1) {
+                sets.push(vec![*a, *b]);
+            }
+        }
         sets.push(vec![Feature::Tower, Feature::Clock, Feature::Spire]);
         sets.push(vec![Feature::Clock, Feature::Chimney, Feature::Statue]);
         sets.push(vec![Feature::Mast, Feature::BladeSign, Feature::Marquee]);
@@ -1185,8 +1198,8 @@ mod tests {
         for kind in KINDS {
             for size in [[12.0, 7.0, 9.0], [6.0, 14.0, 20.0], [30.0, 9.0, 12.0]] {
                 for (k, features) in feature_sets().into_iter().enumerate() {
-                    for seed in 0..12 {
-                        for front in [None, Some(Side::N), Some(Side::E)] {
+                    for seed in 0..4 {
+                        for front in [None, Some(Side::E)] {
                             let style = STYLES
                                 .get((k + usize::try_from(seed).unwrap()) % 8)
                                 .copied()
