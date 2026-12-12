@@ -31,6 +31,7 @@ mod modern_specular;
 mod modern_sprite;
 mod modern_sprite_light;
 mod modern_sun_shadow;
+mod open_model_lights;
 mod pick;
 mod renderer;
 mod scene_renderer;

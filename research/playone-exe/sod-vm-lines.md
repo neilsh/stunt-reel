@@ -101,6 +101,12 @@ Before, a `DOT` was an octahedron 3 cm in radius, whose half-width projects to u
 
 _Source: [OP_DOT drawn as one pixel](../../work/2026-12/1681_op-dot-pixels/journal.md#2026-12-03-op_dot-drawn-as-playones-one-pixel)._
 
+`[Bounded Observation]` for the colours, from one walk at rest of the patched retail build's shapes: 192 of 2,457 shapes have dots, and 64% of their dots are in entries 216-223, which keep full brightness at night ([`palette-fade.md` § 3](palette-fade.md#3-palette-build)), so most stock dots read as always-lit lamps; 218 is the commonest.
+About 5% are in 213-214, which switch to their night colours, so a few lamps light only at night; the rest are mostly in scene entries (3-205).
+Open-model lamps take 216-223 as their usual range (`LAMP_ENTRIES` in `world/open_model.rs`).
+
+_Source: [the colours of the stock shapes' dots](../../work/2026-12/2487_open-model-lights/journal.md#2026-12-12-the-colours-of-the-stock-shapes-dots)._
+
 The glTF export writes a dot as a one-index `POINTS` primitive in its line colour, not as a zero-length `LINES` segment, so a viewer can draw it as a point (#1688).
 
 ## Ruled out

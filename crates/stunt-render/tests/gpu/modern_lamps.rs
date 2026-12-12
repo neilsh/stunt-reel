@@ -23,10 +23,10 @@ use stunt_render::{
 };
 
 /// The runway and bridge lamps' palette index.
-const LAMP_INDEX: u8 = 218;
+pub(crate) const LAMP_INDEX: u8 = 218;
 
 /// Every modern effect off.
-const PLAIN: ModernEffects = ModernEffects {
+pub(crate) const PLAIN: ModernEffects = ModernEffects {
     grade: false,
     vignette: false,
     detail: false,
@@ -241,7 +241,7 @@ fn shoot_large(distance: f32, look: Look, effects: ModernEffects) -> Option<Rend
 }
 
 /// The pixels the lamp's opaque core covers in the index plane, as (column, row).
-fn footprint(page: &RenderedPage) -> Vec<(usize, usize)> {
+pub(crate) fn footprint(page: &RenderedPage) -> Vec<(usize, usize)> {
     let width = page.width() as usize;
     page.layers()
         .iter()
@@ -258,7 +258,7 @@ fn luma([r, g, b]: [u8; 3]) -> f32 {
 }
 
 /// The highest luma among the lamp's pixels.
-fn core_luma(page: &RenderedPage) -> f32 {
+pub(crate) fn core_luma(page: &RenderedPage) -> f32 {
     footprint(page)
         .into_iter()
         .map(|(x, y)| luma(pixel(page, x, y)))
@@ -282,7 +282,7 @@ fn centre(page: &RenderedPage) -> (f32, f32) {
 }
 
 /// The pixels where `lit` differs from `unlit`, as (column, row).
-fn changed(lit: &RenderedPage, unlit: &RenderedPage) -> Vec<(usize, usize)> {
+pub(crate) fn changed(lit: &RenderedPage, unlit: &RenderedPage) -> Vec<(usize, usize)> {
     let width = lit.width() as usize;
     (0..lit.rgba().len() / 4)
         .map(|at| (at % width, at / width))
