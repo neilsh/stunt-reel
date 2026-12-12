@@ -905,7 +905,7 @@ params = { kind = "theatre", front = "n", style = "art_deco", features = ["blade
 id = 0x4037                    # shopfront (kind-based, #2565)
 template = "building_kind"
 seed = 16439
-params = { kind = "shopfront", style = "western", features = ["marquee"] }
+params = { kind = "shopfront", style = "modern", features = ["marquee"] }
 
 [[template]]
 id = 0x4085                    # station (kind-based, #2565)
@@ -916,8 +916,8 @@ params = { kind = "station", style = "modern", features = ["tower"] }
 [[template]]
 id = 0x0606                    # town hall (kind-based, #2565)
 template = "building_kind"
-seed = 1542
-params = { kind = "town_hall", style = "classical", features = ["clock"] }
+seed = 1549
+params = { kind = "town_hall", style = "classical" }
 
 [[template]]
 id = 0x06E0                    # store (kind-based, #2565)
@@ -1019,7 +1019,7 @@ params = { kind = "barn" }
 id = 0x03FD                    # barn (kind-based, #2565)
 template = "building_kind"
 seed = 1021
-params = { kind = "barn", features = ["chimney"] }
+params = { kind = "barn", style = "rustic" }
 
 [[template]]
 id = 0x06C5                    # office (kind-based, #2565)
@@ -1061,7 +1061,7 @@ params = { kind = "hut" }
 id = 0x0260                    # town hall (kind-based, #2565)
 template = "building_kind"
 seed = 608
-params = { kind = "town_hall", style = "classical", features = ["statue", "tower", "clock"] }
+params = { kind = "town_hall", style = "classical", features = ["statue"] }
 
 [[template]]
 id = 0x03F9                    # cottages (kind-based, #2565)
@@ -1105,8 +1105,8 @@ params = { kind = "barn" }
 [[template]]
 id = 0x4087                    # station (kind-based, #2565)
 template = "building_kind"
-seed = 16519
-params = { kind = "station", style = "victorian", features = ["chimney"] }
+seed = 16522
+params = { kind = "station" }
 
 [[template]]
 id = 0x035A                    # store (kind-based, #2565)
