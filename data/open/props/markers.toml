@@ -10,6 +10,7 @@ generator = "flag:ensign:navy-red-white"
 
 [[prop]]
 id = 0x3D03
+yaw = 2
 solid = true
 generator = "flag:bands-h:red-white-red"
 
@@ -21,6 +22,7 @@ generator = "flag:chevron:black-blue-yellow"
 
 [[prop]]
 id = 0x3D05
+yaw = 2
 solid = true
 generator = "flag:hoist:white-red"
 
@@ -31,11 +33,13 @@ generator = "billboard"
 
 [[prop]]
 id = 0x3D07
+yaw = 2
 solid = true
 generator = "flag:bands-v:blue-yellow-blue"
 
 [[prop]]
 id = 0x3D08
+yaw = 2
 solid = true
 generator = "flag:bands-v:black-yellow-red"
 
@@ -56,6 +60,7 @@ generator = "barricade:stop"
 
 [[prop]]
 id = 0x3D0C
+yaw = 2
 solid = true
 generator = "flag:diamond:green-yellow-navy"
 
@@ -71,6 +76,7 @@ generator = "sign:diamond:navy-white:block-white"
 
 [[prop]]
 id = 0x3D0F
+yaw = 2
 solid = true
 generator = "flag:bands-v:red-white"
 
@@ -81,6 +87,7 @@ generator = "sign:diamond:gold-black:wiggle-black"
 
 [[prop]]
 id = 0x3D11
+yaw = 2
 solid = true
 generator = "flag:canton:blue-white-red"
 
@@ -91,6 +98,7 @@ generator = "billboard"
 
 [[prop]]
 id = 0x3D13
+yaw = 2
 solid = true
 generator = "flag:bands-h:yellow-blue-red"
 
@@ -111,11 +119,13 @@ generator = "sign:bare-diamond:gold-black:wiggle-black"
 
 [[prop]]
 id = 0x3D17
+yaw = 2
 solid = true
 generator = "flag:hoist:blue-white-red"
 
 [[prop]]
 id = 0x3D18
+yaw = 2
 solid = true
 generator = "flag:cross:red-white"
 
@@ -131,11 +141,13 @@ generator = "billboard"
 
 [[prop]]
 id = 0x3D1B
+yaw = 2
 solid = true
 generator = "flag:bands-h:blue-black-white"
 
 [[prop]]
 id = 0x3D1C
+yaw = 2
 solid = true
 generator = "flag:cross:white-blue"
 
@@ -165,6 +177,7 @@ generator = "flag:pennant:rust"
 
 [[prop]]
 id = 0x3D21
+yaw = 2
 solid = true
 generator = "flag:bands-v:blue-white-red"
 
@@ -200,21 +213,25 @@ generator = "sign:round:green-white:block-white"
 
 [[prop]]
 id = 0x3D28
+yaw = 2
 solid = true
 generator = "flag:bands-h:green-yellow-red"
 
 [[prop]]
 id = 0x3D29
+yaw = 2
 solid = true
 generator = "flag:bands-h:black-red-yellow"
 
 [[prop]]
 id = 0x3D2A
+yaw = 2
 solid = true
 generator = "flag:canton:blue-blue-white"
 
 [[prop]]
 id = 0x3D2B
+yaw = 2
 solid = true
 generator = "flag:bands-h:red-white-green"
 
@@ -236,6 +253,7 @@ generator = "sign:round:green"
 
 [[prop]]
 id = 0x3D2F
+yaw = 2
 solid = true
 generator = "flag:bands-v:green-white-yellow"
 
@@ -247,11 +265,13 @@ generator = "flag:stripes:white-navy"
 
 [[prop]]
 id = 0x3D31
+yaw = 2
 solid = true
 generator = "flag:bands-v:green-white-red"
 
 [[prop]]
 id = 0x3D32
+yaw = 2
 solid = true
 generator = "flag:bands-v:yellow-white-green"
 
@@ -262,31 +282,37 @@ generator = "marker:panel"
 
 [[prop]]
 id = 0x3D34
+yaw = 2
 solid = true
 generator = "flag:disc:white-red"
 
 [[prop]]
 id = 0x3D35
+yaw = 2
 solid = true
 generator = "flag:bands-h:green-white-red"
 
 [[prop]]
 id = 0x3D36
+yaw = 2
 solid = true
 generator = "flag:bands-h:red-white-red"
 
 [[prop]]
 id = 0x3D37
+yaw = 2
 solid = true
 generator = "flag:bands-h:yellow-green-red"
 
 [[prop]]
 id = 0x3D38
+yaw = 2
 solid = true
 generator = "flag:bands-h:red-white-blue"
 
 [[prop]]
 id = 0x3D39
+yaw = 2
 solid = true
 generator = "flag:bands-v:green-yellow-red"
 
@@ -297,11 +323,13 @@ generator = "sign:diamond:gold-black:merge-black"
 
 [[prop]]
 id = 0x3D3B
+yaw = 2
 solid = true
 generator = "flag:bands-v:green-white-red"
 
 [[prop]]
 id = 0x3D3C
+yaw = 2
 solid = true
 generator = "flag:bands-h:red-white-white"
 
@@ -327,16 +355,19 @@ generator = "billboard"
 
 [[prop]]
 id = 0x3D41
+yaw = 2
 solid = true
 generator = "flag:bands-h:red-white-blue"
 
 [[prop]]
 id = 0x3D42
+yaw = 2
 solid = true
 generator = "flag:ensign:navy-red-white"
 
 [[prop]]
 id = 0x3D43
+yaw = 2
 solid = true
 generator = "flag:bands-v:green-white-green"
 
@@ -374,6 +405,7 @@ generator = "marker:race-flag:hex"
 
 [[prop]]
 id = 0x3D4A
+yaw = 2
 solid = true
 generator = "flag:plain:red"
 
@@ -394,11 +426,13 @@ generator = "sign:round:white-green:block-black"
 
 [[prop]]
 id = 0x3D4E
+yaw = 2
 solid = true
 generator = "flag:disc:white-red"
 
 [[prop]]
 id = 0x3D4F
+yaw = 2
 solid = true
 generator = "flag:bands-h:red-yellow-red"
 
@@ -420,6 +454,7 @@ generator = "flag:triangle:green-red-white-black"
 
 [[prop]]
 id = 0x3D53
+yaw = 2
 solid = true
 generator = "flag:cross:blue-yellow"
 
@@ -465,11 +500,13 @@ generator = "sign:bare-diamond:gold-black:wiggle-black"
 
 [[prop]]
 id = 0x3D5C
+yaw = 2
 solid = true
 generator = "flag:canton:blue-red-white"
 
 [[prop]]
 id = 0x3D5D
+yaw = 2
 solid = true
 generator = "flag:hoist:red-green-black"
 
@@ -481,6 +518,7 @@ generator = "flag:union:navy-white-red"
 
 [[prop]]
 id = 0x3D5F
+yaw = 2
 solid = true
 generator = "flag:bands-h:red-white-black"
 
