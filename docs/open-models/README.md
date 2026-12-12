@@ -21,7 +21,7 @@ A little different or more detailed is preferred: spend spare triangles on detai
 Grade kind and silhouette, not sameness, with the #2272 rubric (two notes added by the #2559 sample): `wrong-look` is a clear miss in outline, colour family or pattern, or a missing notable detail of the game shape; a different colour, layout or roof is not one when the kind reads the same.
 The blind grade adds `too-close`: ours reads as a copy (same masses, roofs and colours on the same parts, or any of the game's lettering), which fails the row; only Neil's recorded answer waives it (#2559).
 
-A kind-based family's row says what, and the template says how: `kind` (a snake_case enum of the family), `seed`, and optionally `front`, `style` and `features`, all named by eye, never a size or a place; no sign words, only the family's pictograms ([#2559](https://github.com/neilsh/stunt-reel/issues/2559)). _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md)._
+A kind-based family's row says what, and the template says how: `kind` (a snake_case enum of the family), `seed`, and optionally `front`, `style` and `features`, all named by eye, never a size or a place; no sign words, only the family's pictograms ([#2559](https://github.com/neilsh/stunt-reel/issues/2559)). _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md); the notes, `too-close` and the row contract: [#2559](https://github.com/neilsh/stunt-reel/issues/2559)._
 
 The triangle budget a model may spend is `stunt_gen::budget` ([`template.rs`](../../crates/stunt-gen/src/template.rs)), from the `tris` and `near` columns of [`shapes.csv`](../../data/open/shapes.csv) ([ADR 0069](../adr/0069-open-models-draw-from-an-ordered-list-of-shape-packs.md)).
 
