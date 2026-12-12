@@ -811,3 +811,872 @@ id = 0x3B44
 template = "tree"
 seed = 15172
 params = { species = "round", leaf = "#4b6014", bark = "#4b482c", trunk = 0.23, lobes = 12 }
+
+# Block buildings (#2519): drafted by eye from the prop sheet (masses, roofs, colours and markings);
+# nothing is read from game faces or sand3d piece lists.
+
+[[template]]
+id = 0x020A                    # pink warehouse, twin gables along x, door
+template = "building"
+seed = 522
+params = { wall = "#b09494", roof_colour = "#8c7c7c", front = "n", masses = [
+  { box = [0, 0, 1, 0.5], h = 1, roof = "gable", ridge = "x", pitch = 0.3 },
+  { box = [0, 0.5, 1, 1], h = 1, roof = "gable", ridge = "x", pitch = 0.3, door = "#7c6c6c", bands = { colours = ["#b89890", "#7c9070", "#b89890"], n = 3, across = "y" } } ] }
+
+[[template]]
+id = 0x0372                    # white block under a red stepped roof, corner of a tan lot
+template = "building"
+seed = 882
+params = { wall = "#d8d4d0", roof_colour = "#a02040", windows = "#707888", masses = [
+  { box = [0, 0, 1, 1], h = 0.05, wall = "#a08850", roof_colour = "#a08850" },
+  { box = [0, 0, 0.5, 0.25], h = 1 },
+  { box = [0, 0.25, 0.3, 0.5], h = 0.75 } ] }
+
+[[template]]
+id = 0x0703                    # pink sloped block with a green octagonal umbrella
+template = "building"
+seed = 1795
+params = { wall = "#c8aca4", roof_colour = "#d8c0b8", masses = [
+  { box = [0, 0, 1, 1], h = 0.8, roof = "shed", low = "e", pitch = 0.5 },
+  { box = [0.65, 0.35, 0.9, 0.65], y0 = 0.7, h = 0.3, plan = "octagon", roof = "cone", pitch = 0.9, wall = "#4c5c48", roof_colour = "#6c806c" } ] }
+
+[[template]]
+id = 0x06E1                    # low pale green building, olive and mauve roofs, taller middle
+template = "building"
+seed = 1761
+params = { wall = "#a8c8a0", windows = "#5c6c7c", masses = [
+  { box = [0.5, 0, 1, 1], h = 0.45, roof_colour = "#6a5a30" },
+  { box = [0, 0.5, 0.5, 1], h = 0.45, roof_colour = "#708870" },
+  { box = [0, 0, 0.5, 0.5], h = 0.45, roof_colour = "#8c8088" },
+  { box = [0.1, 0.25, 0.4, 0.75], h = 1, roof_colour = "#a8b8a0" } ] }
+
+[[template]]
+id = 0x062C                    # grey stepped multi-block tower
+template = "building"
+seed = 1580
+params = { wall = "#9c9090", windows = "#5c5c68", storeys = 9, masses = [
+  { box = [0, 0, 0.5, 1], h = 1 },
+  { box = [0.5, 0.25, 0.75, 1], h = 1, wall = "#857878" },
+  { box = [0.75, 0.5, 1, 1], h = 0.95, wall = "#b0a8a8" },
+  { box = [0.5, 0, 1, 0.25], h = 0.05, wall = "#c0b8b8", storeys = 0 } ] }
+
+[[template]]
+id = 0x06F6                    # L of maroon-roofed blocks, orange sign, tan gabled hall
+template = "building"
+seed = 1782
+params = { wall = "#c8c8d8", roof_colour = "#702030", front = "w", masses = [
+  { box = [0.75, 0, 1, 1], h = 1 },
+  { box = [0.5, 0, 0.75, 0.5], h = 1 },
+  { box = [0, 0, 0.5, 1], h = 0.6, roof = "gable", ridge = "z", wall = "#9c8458", roof_colour = "#8c7448", sign = "#d0b070", sign_at = [0.4, 0.2, 0.6, 0.7] } ] }
+
+[[template]]
+id = 0x4007                    # brown civic hall: clock in the gable, sign, green door, chimney
+template = "building"
+seed = 16391
+params = { wall = "#7c5c50", roof_colour = "#b0a8a8", front = "n", masses = [
+  { box = [0, 0, 1, 0.85], h = 0.75, roof = "gable", ridge = "z", pitch = 0.3, door = "#406040", sign = "#b09080", sign_at = [0.3, 0.4, 0.7, 0.65], text = "BSI", ink = "#3c2c28", emblem = { shape = "disc", colour = "#e8e8e0", at = [0.5, 0.86], size = 0.18 } },
+  { box = [0.8, 0.85, 0.95, 1], h = 1, wall = "#a09898" } ] }
+
+[[template]]
+id = 0x03CA                    # tan house with a brown gable, low grey-green and mauve wings
+template = "building"
+seed = 970
+params = { wall = "#c8b070", masses = [
+  { box = [0, 0.5, 1, 1], h = 1, roof = "gable", ridge = "x", roof_colour = "#6c5a38", wall = "#d8d0c0" },
+  { box = [0.5, 0, 1, 0.5], h = 0.55, roof_colour = "#8c9c88", wall = "#c0b8c0" },
+  { box = [0, 0, 0.5, 0.5], h = 0.55, roof_colour = "#8c8088", wall = "#c0b8c0" } ] }
+
+[[template]]
+id = 0x0209                    # pinkish gabled warehouse, door on its side
+template = "building"
+seed = 521
+params = { wall = "#b09490", roof_colour = "#8c7070", front = "w", masses = [
+  { box = [0, 0, 1, 1], h = 1, roof = "gable", ridge = "z", pitch = 0.25, door = "#706868", door_at = [0.4, 0.6, 0.45] } ] }
+
+[[template]]
+id = 0x03F0                    # dark brown castle keep: green roof, corner turrets, central spire
+template = "building"
+seed = 1008
+params = { wall = "#7c5c50", roof_colour = "#6c8070", masses = [
+  { box = [0, 0.05, 1, 1], h = 0.8 },
+  { box = [0.35, 0, 0.65, 0.95], h = 1, roof = "cone", pitch = 0.35 },
+  { box = [0.9, 0.05, 1, 0.3], h = 0.9, roof_colour = "#7c5c50" },
+  { box = [0, 0.05, 0.1, 0.3], h = 0.9, roof_colour = "#7c5c50" } ] }
+
+[[template]]
+id = 0x06BB                    # olive-roofed H-shaped compound with a red and yellow flag
+template = "building"
+seed = 1723
+params = { wall = "#d0c8c8", roof_colour = "#6c6838", windows = "#7c7c8c", masses = [
+  { box = [0.6, 0, 1, 1], h = 0.45 },
+  { box = [0, 0, 0.4, 1], h = 0.6 },
+  { box = [0.4, 0.3, 0.6, 0.7], h = 0.4 },
+  { box = [0.85, 0.45, 1, 0.55], y0 = 0.6, h = 0.4, wall = "#e03020", roof_colour = "#e03020", bands = { colours = ["#e03020", "#ecc87c"], n = 2, across = "y" } } ] }
+
+[[template]]
+id = 0x06FC                    # low hip-roofed hall, rust roof, green and grey wings
+template = "building"
+seed = 1788
+params = { wall = "#9c9098", masses = [
+  { box = [0.5, 0, 1, 1], h = 1, roof = "hip", pitch = 0.4, roof_colour = "#7c3818" },
+  { box = [0, 0.5, 0.5, 1], h = 0.6, roof_colour = "#708070", wall = "#d8d8e0" },
+  { box = [0, 0, 0.5, 0.5], h = 0.6, roof_colour = "#8c8088", windows = "#a8b0c8" } ] }
+
+[[template]]
+id = 0x06FE                    # low tan, grey and pale blocks behind a green hall with a maroon gable
+template = "building"
+seed = 1790
+params = { wall = "#d8d4d0", masses = [
+  { box = [0.5, 0, 1, 0.55], h = 0.5, wall = "#c0a060", roof_colour = "#5c4848" },
+  { box = [0, 0, 0.5, 0.85], h = 0.3, roof_colour = "#8c8088" },
+  { box = [0.5, 0.55, 1, 0.85], h = 0.3, roof_colour = "#b0a8a8" },
+  { box = [0, 0.85, 1, 1], h = 1, roof = "gable", ridge = "x", wall = "#98a890", roof_colour = "#701c30", windows = "#b8b8d8" } ] }
+
+[[template]]
+id = 0x400C                    # BIJOU cinema: brown hall, tall facade, marquee, vertical sign
+template = "building"
+seed = 16396
+params = { wall = "#8c6c64", front = "n", masses = [
+  { box = [0.05, 0, 0.95, 0.8], h = 0.7, roof_colour = "#607060" },
+  { box = [0, 0.8, 1, 1], h = 0.85, roof_colour = "#3c3434", door = "#686888", sign = "#d0b070", sign_at = [0.42, 0.35, 0.58, 0.98], text = "BIJOU", ink = "#f8e8a8", awning = { colours = ["#f0d898"], at = 0.4, depth = 0.25 } },
+  { box = [0.45, 0.85, 0.55, 0.95], h = 1, wall = "#6c7c30" } ] }
+
+[[template]]
+id = 0x4037                    # thin white false front with doors, maroon canopy behind
+template = "building"
+seed = 16439
+params = { wall = "#e0e0e0", front = "n", masses = [
+  { box = [0, 0, 1, 0.15], h = 1, roof_colour = "#702030", door = "#5c4848", door_at = [0.4, 0.6, 0.5], sign = "#5c4848", sign_at = [0.4, 0.75, 0.6, 0.9], bands = { colours = ["#6c3018", "#e0e0e0", "#e0e0e0", "#e0e0e0", "#e0e0e0", "#e0e0e0", "#e0e0e0", "#6c3018"], n = 8, across = "x" } },
+  { box = [0, 0.55, 1, 1], y0 = 0.4, h = 0.05, wall = "#4c1020", roof_colour = "#4c1020" },
+  { box = [0.4, 0.6, 0.6, 0.7], h = 0.2, wall = "#6c5c5c" } ] }
+
+[[template]]
+id = 0x4085                    # low L-shaped base with a small control tower
+template = "building"
+seed = 16517
+params = { wall = "#9c8078", masses = [
+  { box = [0.5, 0, 1, 1], h = 0.2 },
+  { box = [0, 0, 0.5, 0.55], h = 0.2, wall = "#b0a0a0" },
+  { box = [0.6, 0.8, 0.75, 0.95], h = 1, wall = "#a09090", windows = "#4c5c6c", roof_colour = "#5c8c50" } ] }
+
+[[template]]
+id = 0x0606                    # long white building with a dark green gable roof
+template = "building"
+seed = 1542
+params = { wall = "#e0dcd8", roof_colour = "#5c6c58", masses = [
+  { box = [0, 0, 1, 1], h = 1, roof = "gable", ridge = "z", pitch = 0.25 } ] }
+
+[[template]]
+id = 0x06E0                    # low olive building, raised middle, red awning, grey yard
+template = "building"
+seed = 1760
+params = { wall = "#6c5c38", roof_colour = "#8c9c88", front = "e", masses = [
+  { box = [0, 0, 1, 1], h = 0.05, wall = "#8c8488", roof_colour = "#8c8488" },
+  { box = [0, 0, 0.65, 0.75], h = 0.5, awning = { colours = ["#c02040"], depth = 0.12, at = 0.8 } },
+  { box = [0.25, 0.25, 0.5, 0.5], h = 1, roof_colour = "#a8b0a0" } ] }
+
+[[template]]
+id = 0x06E5                    # stepped grey station, olive roofs, red sign over windows
+template = "building"
+seed = 1765
+params = { wall = "#d0c8c8", roof_colour = "#6c5c38", front = "n", masses = [
+  { box = [0.5, 0, 1, 0.8], h = 0.6, roof_colour = "#7c6c40" },
+  { box = [0, 0.15, 0.5, 0.8], h = 1 },
+  { box = [0, 0.8, 1, 1], h = 0.55, windows = "#b8c0d8", sign = "#e02020", sign_at = [0, 0.65, 0.75, 0.95] },
+  { box = [0, 0, 0.5, 0.15], h = 0.3, roof_colour = "#8c8088" } ] }
+
+[[template]]
+id = 0x06F2                    # low flat block, patchwork green, mauve and olive roofs
+template = "building"
+seed = 1778
+params = { wall = "#d0cccc", masses = [
+  { box = [0.5, 0.5, 1, 1], h = 1, roof_colour = "#8c9c88" },
+  { box = [0, 0.5, 0.5, 1], h = 1, roof_colour = "#8c8088" },
+  { box = [0.5, 0, 1, 0.5], h = 0.8, roof_colour = "#a0b0a0" },
+  { box = [0, 0, 0.5, 0.5], h = 0.8, roof_colour = "#7c6838" } ] }
+
+[[template]]
+id = 0x06F4                    # three pale green gabled greenhouses on a mauve yard
+template = "building"
+seed = 1780
+params = { wall = "#a8b8a0", roof_colour = "#98a890", masses = [
+  { box = [0, 0, 1, 1], h = 0.05, wall = "#8c8088", roof_colour = "#8c8088" },
+  { box = [0.65, 0, 1, 0.5], h = 1, roof = "gable", ridge = "z", pitch = 0.4 },
+  { box = [0.35, 0, 0.65, 0.5], h = 1, roof = "gable", ridge = "z", pitch = 0.4, wall = "#b8c8b0", roof_colour = "#b0c0a8" },
+  { box = [0, 0, 0.35, 0.5], h = 1, roof = "gable", ridge = "z", pitch = 0.4 } ] }
+
+[[template]]
+id = 0x06F8                    # long low pale block with gabled ends, rust roof, mauve path
+template = "building"
+seed = 1784
+params = { wall = "#d0cccc", masses = [
+  { box = [0.25, 0.75, 1, 1], h = 1, roof = "gable", ridge = "x", wall = "#a8b8a0", roof_colour = "#b09058" },
+  { box = [0.25, 0, 1, 0.25], h = 0.8, roof = "gable", ridge = "x", wall = "#9ca890", roof_colour = "#7c7840" },
+  { box = [0.25, 0.25, 1, 0.75], h = 0.5, roof_colour = "#8c4020" },
+  { box = [0, 0, 0.25, 1], h = 0.05, wall = "#8c8088", roof_colour = "#8c8088" } ] }
+
+[[template]]
+id = 0x404B                    # mauve store with STOP N letters on its roof, green lot
+template = "building"
+seed = 16459
+params = { wall = "#b0a8a8", roof_colour = "#5c4c4c", front = "w", masses = [
+  { box = [0, 0, 1, 1], h = 0.05, wall = "#b0c0a8", roof_colour = "#b0c0a8" },
+  { box = [0, 0, 0.75, 0.75], h = 0.7, door = "#d0d8d8", door_at = [0.2, 0.35, 0.6] },
+  { box = [0, 0.05, 0.05, 0.7], y0 = 0.7, h = 0.3, sign = "#b0a8a8", sign_at = [0, 0, 1, 1], text = "STOP N", ink = "#e02020" } ] }
+
+[[template]]
+id = 0x404C                    # market stall: chequered goods, blue door, striped blue awning, back board
+template = "building"
+seed = 16460
+params = { wall = "#8c7c50", front = "n", masses = [
+  { box = [0, 0.05, 1, 1], h = 0.55, bands = { colours = ["#a08850", "#d0b080", "#806040", "#c0a070"], n = 8, check = true, rows = 4 }, door = "#3c3c8c", door_at = [0.42, 0.58, 0.8], awning = { colours = ["#6074c4", "#c0d8e8"], stripes = 6, depth = 0.45, at = 0.95 } },
+  { box = [0, 0, 1, 0.05], h = 1, wall = "#4c5cb0", roof_colour = "#4c5cb0" } ] }
+
+[[template]]
+id = 0x06BD                    # two-level mauve building, stepped hip roofs
+template = "building"
+seed = 1725
+params = { wall = "#c0b8b8", masses = [
+  { box = [0, 0.5, 0.5, 1], h = 1, roof = "hip", pitch = 0.4, roof_colour = "#6c5c5c" },
+  { box = [0.5, 0.5, 1, 1], h = 0.6, roof = "hip", roof_colour = "#5c4c4c" },
+  { box = [0, 0, 1, 0.5], h = 0.5, roof = "hip", pitch = 0.3, roof_colour = "#8c7c7c" } ] }
+
+[[template]]
+id = 0x06C1                    # I-shaped pale building, hipped middle with a window band
+template = "building"
+seed = 1729
+params = { wall = "#c8c0c0", roof_colour = "#8c7c7c", masses = [
+  { box = [0, 0.25, 1, 0.75], h = 1, roof = "hip", pitch = 0.45, windows = "#c0c8e0" },
+  { box = [0.25, 0, 0.75, 1], h = 0.55 },
+  { box = [0, 0.9, 1, 1], h = 0.55 },
+  { box = [0, 0, 1, 0.1], h = 0.55 } ] }
+
+[[template]]
+id = 0x06C3                    # two small arched mauve hangars beside a mauve lane
+template = "building"
+seed = 1731
+params = { wall = "#a08878", roof_colour = "#b09888", masses = [
+  { box = [0.45, 0.6, 1, 1], h = 1, roof = "barrel", ridge = "x", pitch = 0.6 },
+  { box = [0.4, 0, 0.95, 0.5], h = 1, roof = "barrel", ridge = "x", pitch = 0.6 },
+  { box = [0, 0, 0.35, 1], h = 0.05, roof_colour = "#9c8480" } ] }
+
+[[template]]
+id = 0x06E3                    # restaurant: low white walls, red hip roof, yellow V of arches, lot
+template = "building"
+seed = 1763
+params = { wall = "#c8c0c0", roof_colour = "#c02040", masses = [
+  { box = [0, 0, 1, 0.25], h = 0.05, wall = "#8c8488", roof_colour = "#8c8488" },
+  { box = [0, 0.25, 1, 1], h = 0.55, roof = "hip", pitch = 0.5 },
+  { box = [0.25, 0.6, 0.5, 0.7], y0 = 0.45, h = 0.55, roof = "shed", low = "e", pitch = 0.95, wall = "#d4b470", roof_colour = "#d4b470" },
+  { box = [0.5, 0.6, 0.75, 0.7], y0 = 0.45, h = 0.55, roof = "shed", low = "w", pitch = 0.95, wall = "#d4b470", roof_colour = "#d4b470" } ] }
+
+[[template]]
+id = 0x06ED                    # long low pale building, dark green gable roof, paving beside
+template = "building"
+seed = 1773
+params = { wall = "#c8d0c8", roof_colour = "#3c6030", windows = "#a8b0c0", masses = [
+  { box = [0.4, 0, 1, 1], h = 1, roof = "gable", ridge = "z", pitch = 0.45 },
+  { box = [0, 0, 0.4, 1], h = 0.05, wall = "#8c8488", roof_colour = "#8c8488", storeys = 0 } ] }
+
+[[template]]
+id = 0x0736                    # fairground hall: red and white chequered roof, lettered sign
+template = "building"
+seed = 1846
+params = { wall = "#9c7c70", front = "s", masses = [
+  { box = [0, 0.5, 1, 1], h = 1, roof_bands = { colours = ["#a01c30", "#f0f0f0"], n = 8, rows = 4, check = true } },
+  { box = [0, 0.1, 1, 0.5], h = 0.85, roof_colour = "#b0a8a8", sign = "#b0a8a8", sign_at = [0.05, 0.45, 0.95, 0.95], text = "FUNS FAB", ink = "#a01c30" },
+  { box = [0, 0, 1, 0.1], h = 0.6, wall = "#6c5c58", roof_colour = "#6c5c58" } ] }
+
+[[template]]
+id = 0x4038                    # blue barrel-roof shed with a tan door on an olive pad
+template = "building"
+seed = 16440
+params = { wall = "#6070c0", roof_colour = "#6878c8", front = "n", masses = [
+  { box = [0, 0, 1, 1], h = 0.05, wall = "#7c7848", roof_colour = "#7c7848" },
+  { box = [0.15, 0.15, 0.85, 0.85], h = 1, roof = "gable", ridge = "z", pitch = 0.4, door = "#c8a868", door_at = [0.25, 0.75, 0.65] } ] }
+
+[[template]]
+id = 0x4093                    # brown civic hall: clock in the gable, sign, green door, chimney
+template = "building"
+seed = 16531
+params = { wall = "#7c5c50", roof_colour = "#b0a8a8", front = "n", masses = [
+  { box = [0, 0, 1, 0.85], h = 0.75, roof = "gable", ridge = "z", pitch = 0.3, door = "#406040", sign = "#b09080", sign_at = [0.3, 0.4, 0.7, 0.65], text = "BSI", ink = "#3c2c28", emblem = { shape = "disc", colour = "#e8e8e0", at = [0.5, 0.86], size = 0.18 } },
+  { box = [0.8, 0.85, 0.95, 1], h = 1, wall = "#a09898" } ] }
+
+[[template]]
+id = 0x03F7                    # two gabled sheds at opposite corners of an olive yard
+template = "building"
+seed = 1015
+params = { wall = "#988888", roof_colour = "#8c7c7c", masses = [
+  { box = [0.75, 0, 1, 0.4], h = 1, roof = "gable", ridge = "z", door = "#702030" },
+  { box = [0, 0.65, 0.25, 1], h = 0.8, roof = "gable", ridge = "z", roof_colour = "#5c4848" },
+  { box = [0.75, 0.4, 1, 1], h = 0.05, wall = "#7c6c40", roof_colour = "#7c6c40" },
+  { box = [0.25, 0.6, 0.75, 0.65], h = 0.05, wall = "#7c6c40", roof_colour = "#7c6c40" } ] }
+
+[[template]]
+id = 0x03FD                    # brown-roofed farm block with a small white gabled shed
+template = "building"
+seed = 1021
+params = { wall = "#d0c8c8", masses = [
+  { box = [0, 0, 0.5, 0.5], h = 1, roof = "gable", ridge = "x", roof_colour = "#6c6038" },
+  { box = [0, 0.5, 0.6, 0.75], h = 0.75, roof_colour = "#7c6838" },
+  { box = [0.6, 0.75, 1, 1], h = 0.5, roof = "gable", ridge = "x", wall = "#e0dcd8", roof_colour = "#5c4848" } ] }
+
+[[template]]
+id = 0x06C5                    # C-shaped pale building under brown hip roofs
+template = "building"
+seed = 1733
+params = { wall = "#d8d0d0", roof_colour = "#7c3818", masses = [
+  { box = [0.5, 0.25, 1, 0.75], h = 1, roof = "hip", pitch = 0.5, roof_colour = "#6c3818" },
+  { box = [0, 0.75, 1, 1], h = 0.75, roof = "hip" },
+  { box = [0, 0, 1, 0.25], h = 0.75, roof = "hip" } ] }
+
+[[template]]
+id = 0x06FA                    # row of small gabled sheds with green roofs beside a low block
+template = "building"
+seed = 1786
+params = { wall = "#e0dcd8", roof_colour = "#7c8c70", masses = [
+  { box = [0.5, 0, 1, 0.25], h = 1, roof = "gable", ridge = "x" },
+  { box = [0.5, 0.25, 1, 0.5], h = 1, roof = "gable", ridge = "x", roof_colour = "#a8b8a0" },
+  { box = [0.5, 0.5, 1, 0.75], h = 1, roof = "gable", ridge = "x" },
+  { box = [0, 0, 0.5, 1], h = 0.6, wall = "#c8c0c0", roof_colour = "#8c8088" } ] }
+
+[[template]]
+id = 0x4010                    # brown shop with an orange A-OK sign and a rooftop statue
+template = "building"
+seed = 16400
+params = { wall = "#a88478", roof_colour = "#8c7070", front = "n", masses = [
+  { box = [0, 0, 1, 0.95], h = 0.6, roof = "hip", pitch = 0.3, door = "#7c6c68", sign = "#d0b070", sign_at = [0.25, 0.62, 0.75, 0.8], text = "A OK", ink = "#5c3c20" },
+  { box = [0.4, 0.9, 0.6, 1], y0 = 0.6, h = 0.15, wall = "#6c5c5c" },
+  { box = [0.4, 0.9, 0.6, 1], y0 = 0.75, h = 0.25, wall = "#7c6c6c", roof_colour = "#a02040" } ] }
+
+[[template]]
+id = 0x405D                    # green L-shaped office: blue SIFC sign band, windows, door
+template = "building"
+seed = 16477
+params = { wall = "#8c9c88", front = "n", masses = [
+  { box = [0, 0.5, 1, 1], h = 1, windows = "#6c5838", door = "#6c5838", sign = "#1c4080", sign_at = [0, 0.72, 1, 0.95], text = "SIFC", ink = "#c8d8f0" },
+  { box = [0, 0, 0.5, 0.5], h = 0.5, windows = "#a8c0d8" } ] }
+
+[[template]]
+id = 0x4068                    # stepped brick apartment block with green windows
+template = "building"
+seed = 16488
+params = { wall = "#9c7c70", roof_colour = "#5c2c18", windows = "#98b0a0", front = "n", masses = [
+  { box = [0, 0, 1, 0.35], h = 1, storeys = 2 },
+  { box = [0, 0.35, 1, 0.55], h = 0.45 },
+  { box = [0, 0.55, 1, 1], h = 0.2, roof_colour = "#6c6038", door = "#c0d0c0", storeys = 0 } ] }
+
+[[template]]
+id = 0x4073                    # dark hut under a big tan gable roof, porch in front
+template = "building"
+seed = 16499
+params = { wall = "#7c6c40", roof_colour = "#b09058", front = "n", masses = [
+  { box = [0, 0, 1, 0.8], h = 1, roof = "gable", ridge = "z", pitch = 0.45 },
+  { box = [0, 0.8, 1, 1], h = 0.75, roof = "gable", ridge = "z", pitch = 0.35, wall = "#d8d0c0", door = "#5c4c30", door_at = [0.3, 0.7, 0.8] } ] }
+
+[[template]]
+id = 0x0260                    # pink-tan shop hall: A-OK sign on its end, rooftop statue
+template = "building"
+seed = 608
+params = { wall = "#b09088", roof_colour = "#8c7070", windows = "#9c7c78", front = "w", masses = [
+  { box = [0.05, 0, 1, 1], h = 0.6, roof = "hip", pitch = 0.3, door = "#7c6c68", sign = "#d8b060", sign_at = [0.25, 0.62, 0.75, 0.8], text = "A OK", ink = "#5c3c20" },
+  { box = [0, 0.4, 0.1, 0.6], y0 = 0.6, h = 0.15, wall = "#6c5c5c" },
+  { box = [0, 0.4, 0.1, 0.6], y0 = 0.75, h = 0.25, wall = "#7c6c6c", roof_colour = "#a02040" } ] }
+
+[[template]]
+id = 0x03F9                    # two mauve gabled sheds, a pale block and a green ramp
+template = "building"
+seed = 1017
+params = { wall = "#8c7c7c", roof_colour = "#6c5c5c", masses = [
+  { box = [0.65, 0.75, 1, 1], h = 1, roof = "gable", ridge = "z" },
+  { box = [0.5, 0.5, 1, 0.75], h = 0.7, wall = "#d8d0d0", roof_colour = "#c0b8b8" },
+  { box = [0.15, 0, 0.5, 0.25], h = 1, roof = "gable", ridge = "z" },
+  { box = [0, 0, 0.75, 0.5], h = 0.05, wall = "#4c7030", roof_colour = "#4c7030" } ] }
+
+[[template]]
+id = 0x050A                    # two-storey pink-tan house: olive gable roof, green windows, porch
+template = "building"
+seed = 1290
+params = { wall = "#c8a088", roof_colour = "#6c5c38", front = "n", masses = [
+  { box = [0, 0.45, 1, 1], h = 1, roof = "gable", ridge = "x", pitch = 0.4, windows = "#4c6c4c", storeys = 2, door = "#6c5030" },
+  { box = [0.5, 0, 0.75, 0.45], h = 0.5 } ] }
+
+[[template]]
+id = 0x400A                    # grey factory with a sloping roof and a chimney
+template = "building"
+seed = 16394
+params = { wall = "#b8b0b0", roof_colour = "#a8a0a0", masses = [
+  { box = [0, 0, 1, 1], h = 0.85, roof = "shed", low = "s", pitch = 0.35 },
+  { box = [0.45, 0.05, 0.55, 0.2], h = 1, wall = "#a09898" } ] }
+
+[[template]]
+id = 0x4014                    # olive garage with doorways beside a maroon slab, red V sign
+template = "building"
+seed = 16404
+params = { wall = "#6c6838", front = "n", masses = [
+  { box = [0.5, 0, 1, 1], h = 0.6, roof = "hip", pitch = 0.35, roof_colour = "#8c8070", door = "#3c3c30", door_at = [0.25, 0.75, 0.7] },
+  { box = [0, 0, 0.5, 1], h = 0.35, wall = "#701830", roof_colour = "#701830" },
+  { box = [0.4, 0.75, 0.5, 0.95], y0 = 0.35, h = 0.65, wall = "#c02040", roof_colour = "#c02040" } ] }
+
+[[template]]
+id = 0x403F                    # maroon brick hotel: three storeys of windows, HOTEL sign
+template = "building"
+seed = 16447
+params = { wall = "#801830", roof_colour = "#788c78", front = "n", masses = [
+  { box = [0, 0, 1, 0.95], h = 0.95, windows = "#b0c8d8", storeys = 3, door = "#806040", sign = "#801830", sign_at = [0.1, 0.86, 0.9, 0.98], text = "HOTEL", ink = "#d06070" },
+  { box = [0.1, 0.95, 0.9, 1], h = 1 } ] }
+
+[[template]]
+id = 0x4072                    # tan storefront under a rounded roof, door and windows
+template = "building"
+seed = 16498
+params = { wall = "#c8a868", roof_colour = "#d0b070", front = "n", masses = [
+  { box = [0, 0, 1, 1], h = 1, roof = "barrel", ridge = "z", pitch = 0.3, door = "#6c5830", windows = "#788c80" } ] }
+
+[[template]]
+id = 0x4087                    # small brown steep-gabled train depot on an olive base
+template = "building"
+seed = 16519
+params = { wall = "#8c6c64", roof_colour = "#a08078", front = "n", masses = [
+  { box = [0, 0, 1, 1], h = 0.1, wall = "#6c6038", roof_colour = "#6c6038" },
+  { box = [0.1, 0.15, 0.9, 0.85], h = 1, roof = "gable", ridge = "x", pitch = 0.5, windows = "#4c6c4c", door = "#5c4c30", sign = "#a0a0a0", sign_at = [0.3, 0.55, 0.7, 0.75], text = "DEPOT", ink = "#e8e8e8" } ] }
+
+[[template]]
+id = 0x035A                    # grey one-storey shop, glass front, tall red sign blade
+template = "building"
+seed = 858
+params = { wall = "#a8a0a0", roof_colour = "#8c9488", front = "n", masses = [
+  { box = [0, 0, 1, 0.9], h = 0.6, windows = "#a8c8e0", door = "#a8c8e0", door_at = [0.3, 0.7, 0.65] },
+  { box = [0.45, 0.9, 0.55, 1], h = 1, wall = "#c02040", roof_colour = "#c02040" } ] }
+
+[[template]]
+id = 0x03CD                    # thin shop facade: orange doors and arrow, blue panel; low annex
+template = "building"
+seed = 973
+params = { wall = "#8c9c88", front = "w", masses = [
+  { box = [0.7, 0, 1, 1], h = 1, roof_colour = "#6c6040", door = "#c84010", door_at = [0.1, 0.35, 0.4], sign = "#6074c4", sign_at = [0.5, 0.3, 0.95, 0.7], emblem = { shape = "diamond", colour = "#9c5434", at = [0.5, 0.88], size = 0.15 } },
+  { box = [0, 0, 0.4, 1], h = 0.45, roof = "shed", wall = "#c0a8a0", roof_colour = "#c84010" } ] }
+
+[[template]]
+id = 0x040E                    # red brick hotel facade on a long grey-green roofed block
+template = "building"
+seed = 1038
+params = { wall = "#7c6c6c", roof_colour = "#788c78", front = "w", masses = [
+  { box = [0.05, 0, 1, 1], h = 0.85 },
+  { box = [0, 0, 0.05, 1], h = 1, wall = "#801830", roof_colour = "#801830", windows = "#b0c8d8", storeys = 3, door = "#806040", sign = "#801830", sign_at = [0.15, 0.86, 0.85, 0.98], text = "HOTEL", ink = "#d06070" } ] }
+
+[[template]]
+id = 0x057A                    # olive cafe with patio umbrellas on a lawn
+template = "building"
+seed = 1402
+params = { wall = "#7c6c40", roof_colour = "#a09898", masses = [
+  { box = [0, 0, 0.65, 1], h = 0.6, windows = "#4c5c4c" },
+  { box = [0.65, 0, 1, 1], h = 0.05, wall = "#3c6c30", roof_colour = "#3c6c30" },
+  { box = [0.75, 0.65, 0.95, 0.9], y0 = 0.55, h = 0.45, plan = "octagon", roof = "cone", pitch = 0.9, wall = "#3090d0", roof_colour = "#3090d0" },
+  { box = [0.75, 0.1, 0.95, 0.35], y0 = 0.55, h = 0.45, plan = "octagon", roof = "cone", pitch = 0.9, wall = "#a02040", roof_colour = "#a02040" } ] }
+
+[[template]]
+id = 0x075B                    # kiosk: red pyramid roof on a post over a red and white base
+template = "building"
+seed = 1883
+params = { wall = "#d8d0d0", masses = [
+  { box = [0, 0.15, 1, 0.85], h = 0.4, roof_colour = "#c0b0b0", bands = { colours = ["#d8d0d0", "#901c3c"], n = 4, across = "x" } },
+  { box = [0.7, 0.4, 0.8, 0.6], h = 0.8, wall = "#3c3030" },
+  { box = [0.5, 0, 1, 1], y0 = 0.75, h = 0.25, roof = "cone", pitch = 0.95, wall = "#901c3c", roof_colour = "#901c3c" } ] }
+
+[[template]]
+id = 0x400F                    # tank monument on a chequered tan bunker with a dark pit
+template = "building"
+seed = 16399
+params = { wall = "#a08850", masses = [
+  { box = [0, 0, 1, 1], h = 0.7, bands = { colours = ["#a08850", "#d8b878"], n = 4, rows = 2, check = true }, roof_bands = { colours = ["#a08850", "#d8b878"], n = 6, check = true } },
+  { box = [0.25, 0.25, 0.75, 0.75], h = 0.75, wall = "#4c1020", roof_colour = "#4c1020" },
+  { box = [0.3, 0.3, 0.7, 0.65], y0 = 0.7, h = 0.3, roof = "hip", pitch = 0.5, wall = "#8c9c88", roof_colour = "#8c9c88" },
+  { box = [0.45, 0.65, 0.55, 1], y0 = 0.85, h = 0.05, wall = "#8c9c88", roof_colour = "#8c9c88" } ] }
+
+[[template]]
+id = 0x403E                    # white hospital: red cross, windows, low annex, chimney
+template = "building"
+seed = 16446
+params = { wall = "#f0f0f0", roof_colour = "#a09898", front = "n", masses = [
+  { box = [0, 0, 1, 0.7], h = 0.85, windows = "#4c5c4c", storeys = 3, emblem = { shape = "cross", colour = "#a01c30", at = [0.5, 0.62], size = 0.45 } },
+  { box = [0.35, 0.7, 0.65, 1], h = 0.45, wall = "#e0dcdc", door = "#4c5c4c" },
+  { box = [0.45, 0.3, 0.55, 0.4], h = 1, wall = "#b09090" } ] }
+
+[[template]]
+id = 0x408C                    # pale green shed under a tan gable roof, dark door
+template = "building"
+seed = 16524
+params = { wall = "#b0ccb0", roof_colour = "#c8a868", front = "n", masses = [
+  { box = [0, 0, 1, 1], h = 1, roof = "gable", ridge = "z", pitch = 0.4, door = "#5c4848", door_at = [0.25, 0.75, 0.4] } ] }
+
+[[template]]
+id = 0x4041                    # red-brick hall: green gable roof, windows, stepped gable front
+template = "building"
+seed = 16449
+params = { wall = "#80381c", roof_colour = "#607060", masses = [
+  { box = [0, 0, 1, 0.95], h = 0.8, roof = "gable", ridge = "z", pitch = 0.3, windows = "#4c4c58" },
+  { box = [0, 0.95, 1, 1], h = 0.8 },
+  { box = [0.15, 0.95, 0.85, 1], h = 0.9 },
+  { box = [0.3, 0.95, 0.7, 1], h = 1 } ] }
+
+[[template]]
+id = 0x4053                    # low olive building with patio umbrellas on a lawn
+template = "building"
+seed = 16467
+params = { wall = "#8c7c48", roof_colour = "#a09898", masses = [
+  { box = [0, 0, 1, 0.6], h = 0.6, windows = "#4c5c4c" },
+  { box = [0, 0.6, 1, 1], h = 0.05, wall = "#3c6c30", roof_colour = "#3c6c30" },
+  { box = [0.8, 0.75, 1, 1], y0 = 0.55, h = 0.45, plan = "octagon", roof = "cone", pitch = 0.9, wall = "#3090d0", roof_colour = "#3090d0" },
+  { box = [0.3, 0.75, 0.5, 1], y0 = 0.55, h = 0.45, plan = "octagon", roof = "cone", pitch = 0.9, wall = "#a02040", roof_colour = "#a02040" } ] }
+
+[[template]]
+id = 0x4042                    # octagonal olive hut under a conical roof, dark door
+template = "building"
+seed = 16450
+params = { wall = "#a8a068", roof_colour = "#7c7848", front = "n", masses = [
+  { box = [0, 0, 1, 1], h = 1, plan = "octagon", roof = "cone", pitch = 0.55, door = "#4c4028", door_at = [0.2, 0.8, 0.7] } ] }
+
+[[template]]
+id = 0x06EA                    # low patchwork of flat roofs with a low olive hip
+template = "building"
+seed = 1770
+params = { wall = "#b0c0b0", masses = [
+  { box = [0.5, 0.5, 1, 1], h = 0.6, roof_colour = "#8c8088" },
+  { box = [0.25, 0.5, 0.5, 1], h = 0.6, roof_colour = "#d0dcd0" },
+  { box = [0, 0, 0.5, 0.5], h = 1, roof = "hip", pitch = 0.6, roof_colour = "#6c6040" },
+  { box = [0.5, 0, 1, 0.5], h = 0.6, roof_colour = "#b0c0b0" } ] }
+
+[[template]]
+id = 0x06EE                    # low dark-green-roofed slab beside grey paving
+template = "building"
+seed = 1774
+params = { wall = "#b8c8b8", roof_colour = "#2c4c20", masses = [
+  { box = [0.5, 0, 1, 1], h = 0.25 },
+  { box = [0, 0, 0.5, 1], h = 0.05, wall = "#8c8488", roof_colour = "#8c8488" },
+  { box = [0.5, 0.75, 0.6, 1], y0 = 0.65, h = 0.35, wall = "#2c4c20" } ] }
+
+# Block buildings off film (#2519, second PR): drafted by eye from the prop sheet, as above.
+
+[[template]]
+id = 0x0386                    # brown ditch, grass channel down the middle
+template = "building"
+seed = 902
+params = { wall = "#8c5c3c", roof_colour = "#8c5c3c", masses = [
+  { box = [0, 0, 0.4, 1], h = 1, roof = "shed", low = "e", pitch = 0.95 },
+  { box = [0.6, 0, 1, 1], h = 1, roof = "shed", low = "w", pitch = 0.95 },
+  { box = [0.4, 0, 0.6, 1], h = 0.05, wall = "#7c9670", roof_colour = "#7c9670" } ] }
+
+[[template]]
+id = 0x4097                    # low dark brown box, pale top, olive rim, mast at one end
+template = "building"
+seed = 16535
+params = { wall = "#6c5858", roof_colour = "#c8c4c4", masses = [
+  { box = [0, 0, 1, 1], h = 0.75, bands = { colours = ["#6c5858", "#6c5858", "#6c5858", "#7c6c44"], n = 4, across = "y" } },
+  { box = [0, 0, 0.05, 0.05], h = 1, wall = "#7c6c44" } ] }
+
+[[template]]
+id = 0x063F                    # tall plain tan box, grey hipped top
+template = "building"
+seed = 1599
+params = { wall = "#b09860", roof_colour = "#7c7474", masses = [
+  { box = [0, 0, 1, 1], h = 1 } ] }
+
+[[template]]
+id = 0x06F9                    # ramp up to a low patchwork-topped block
+template = "building"
+seed = 1785
+params = { wall = "#8c8458", roof_colour = "#8c8080", masses = [
+  { box = [0, 0, 0.25, 1], h = 0.05 },
+  { box = [0.25, 0, 0.5, 1], h = 1, roof = "shed", low = "w", pitch = 0.95, roof_colour = "#b09860" },
+  { box = [0.5, 0, 1, 1], h = 1, roof_bands = { colours = ["#90a884", "#8c5c3c", "#90a884"], n = 3, across = "z" } } ] }
+
+[[template]]
+id = 0x06C4                    # two pale low blocks with green diamonds beside grey paving
+template = "building"
+seed = 1732
+params = { wall = "#bca49c", roof_colour = "#c8c4c4", front = "w", masses = [
+  { box = [0, 0, 0.5, 1], h = 0.05, wall = "#8c8080", roof_colour = "#8c8080" },
+  { box = [0.5, 0.65, 1, 1], h = 1, emblem = { shape = "diamond", colour = "#7c9670", at = [0.5, 0.5], size = 0.7 } },
+  { box = [0.25, 0, 0.75, 0.5], h = 1, emblem = { shape = "diamond", colour = "#7c9670", at = [0.5, 0.5], size = 0.7 } } ] }
+
+[[template]]
+id = 0x3F4C                    # octagonal tan trash can, dark lid, TRASH sign
+template = "building"
+seed = 16204
+params = { wall = "#d8bc7c", roof_colour = "#5c5434", front = "n", masses = [
+  { box = [0, 0, 1, 1], h = 1, plan = "octagon", sign = "#b89c68", sign_at = [0.15, 0.6, 0.85, 0.8], text = "TRASH", ink = "#4c4030" } ] }
+
+[[template]]
+id = 0x0605                    # long low maroon block, grey-green top
+template = "building"
+seed = 1541
+params = { wall = "#7c2034", roof_colour = "#5c7a5c", masses = [
+  { box = [0, 0, 1, 1], h = 1 } ] }
+
+[[template]]
+id = 0x06E4                    # red low block with a mast, grey forecourt
+template = "building"
+seed = 1764
+params = { wall = "#b02040", roof_colour = "#b02040", masses = [
+  { box = [0, 0, 1, 0.35], h = 0.05, wall = "#8c8080", roof_colour = "#8c8080" },
+  { box = [0, 0.35, 1, 1], h = 0.6 },
+  { box = [0.5, 0.65, 0.55, 0.7], h = 1, wall = "#d0b070" } ] }
+
+[[template]]
+id = 0x02C7                    # flat city tile in grey, mauve and green patches
+template = "building"
+seed = 711
+params = { wall = "#b0a8a8", masses = [
+  { box = [0, 0, 1, 1], h = 1, roof_bands = { colours = ["#8c8080", "#b09c94", "#d4d0d0", "#7c9670", "#a8a0a0"], n = 4, rows = 3, check = true } } ] }
+
+[[template]]
+id = 0x0603                    # crimson block, grey-green top
+template = "building"
+seed = 1539
+params = { wall = "#a02040", roof_colour = "#5c7a5c", masses = [
+  { box = [0, 0, 1, 1], h = 1 } ] }
+
+[[template]]
+id = 0x06C0                    # tan stepped block, green tops, grey paving
+template = "building"
+seed = 1728
+params = { wall = "#c0a870", masses = [
+  { box = [0, 0, 1, 0.5], h = 0.05, wall = "#8c8080", roof_colour = "#8c8080" },
+  { box = [0, 0.25, 0.5, 1], h = 0.5, roof_colour = "#a8b8a8" },
+  { box = [0.5, 0.5, 1, 1], h = 1, roof_colour = "#98a890" } ] }
+
+[[template]]
+id = 0x0704                    # pink sloped kiosk, green umbrella, dark bench
+template = "building"
+seed = 1796
+params = { wall = "#c8aca4", roof_colour = "#d8c4bc", masses = [
+  { box = [0, 0, 0.4, 1], h = 1, roof = "shed", low = "e", pitch = 0.3 },
+  { box = [0.4, 0, 1, 1], h = 0.7 },
+  { box = [0.5, 0.55, 0.7, 0.8], y0 = 0.7, h = 0.05, plan = "octagon", wall = "#7c9670", roof_colour = "#7c9670" },
+  { box = [0.75, 0.05, 0.9, 0.15], y0 = 0.7, h = 0.05, wall = "#4c4444", roof_colour = "#4c4444" } ] }
+
+[[template]]
+id = 0x06BC                    # pale blocks under an olive bow-tie roof, orange cone
+template = "building"
+seed = 1724
+params = { wall = "#dcd8d8", roof_colour = "#6c6c44", masses = [
+  { box = [0, 0, 0.3, 1], h = 0.45 },
+  { box = [0.7, 0, 1, 1], h = 0.45 },
+  { box = [0.3, 0.25, 0.7, 0.75], h = 0.7, roof_colour = "#7c7c50" },
+  { box = [0.6, 0.7, 0.85, 0.95], y0 = 0.45, h = 0.55, plan = "octagon", roof = "cone", pitch = 0.95, wall = "#e8a050", roof_colour = "#e8a050" } ] }
+
+[[template]]
+id = 0x06FB                    # low pale blocks, green and pink roofs, sloped dark wing, grey paving
+template = "building"
+seed = 1787
+params = { wall = "#d0cccc", roof_colour = "#7c9670", masses = [
+  { box = [0, 0, 1, 1], h = 0.05, wall = "#8c8080", roof_colour = "#8c8080" },
+  { box = [0.5, 0, 1, 0.5], h = 0.75 },
+  { box = [0.5, 0.75, 1, 1], h = 1, roof = "shed", low = "w", pitch = 0.5 },
+  { box = [0, 0.5, 0.25, 1], h = 0.5, wall = "#6c5c38", roof_colour = "#c8aca4" } ] }
+
+[[template]]
+id = 0x069C                    # small lean-to with a brown sloped roof on a pale pad
+template = "building"
+seed = 1692
+params = { wall = "#d0c8c8", roof_colour = "#7c4c30", masses = [
+  { box = [0, 0, 1, 1], h = 0.05, roof_colour = "#e0e0e0", wall = "#e0e0e0" },
+  { box = [0.5, 0, 1, 0.5], h = 1, roof = "shed", low = "w", pitch = 0.5 } ] }
+
+[[template]]
+id = 0x4052                    # tan western storefronts, maroon roofs, gabled middle
+template = "building"
+seed = 16466
+params = { wall = "#a08858", roof_colour = "#702030", windows = "#c8c8d0", front = "n", masses = [
+  { box = [0, 0, 0.25, 1], h = 1, storeys = 2 },
+  { box = [0.25, 0, 0.75, 1], h = 0.95, roof = "gable", ridge = "z", pitch = 0.4, storeys = 0, sign = "#c8b890", sign_at = [0.1, 0.45, 0.9, 0.55] },
+  { box = [0.75, 0, 1, 1], h = 0.8, storeys = 1, door = "#6c4c34", door_at = [0.55, 0.8, 0.5] } ] }
+
+[[template]]
+id = 0x06FF                    # ramp up to a pale green block, patchwork roof, maroon band
+template = "building"
+seed = 1791
+params = { wall = "#90a884", masses = [
+  { box = [0, 0, 0.5, 1], h = 0.75, roof = "shed", low = "w", pitch = 0.95, wall = "#6c5c38", roof_colour = "#8c8080" },
+  { box = [0.5, 0, 1, 0.5], h = 1, roof_colour = "#6c5858" },
+  { box = [0.5, 0.5, 1, 0.75], h = 1, roof_colour = "#b0a8a8" },
+  { box = [0.5, 0.75, 1, 1], h = 1, roof_colour = "#702030", bands = { colours = ["#90a884", "#90a884", "#90a884", "#702030", "#90a884"], n = 5, across = "y" } } ] }
+
+[[template]]
+id = 0x06C2                    # flat grey bow-tie pad
+template = "building"
+seed = 1730
+params = { wall = "#a8a0a0", roof_colour = "#867c7c", masses = [
+  { box = [0, 0.25, 1, 0.75], h = 1 },
+  { box = [0, 0, 1, 0.1], h = 1 },
+  { box = [0, 0.9, 1, 1], h = 1 },
+  { box = [0.4, 0.1, 0.6, 0.9], h = 1 } ] }
+
+[[template]]
+id = 0x0383                    # pink stepped block, brown sloped tops dipping to a channel
+template = "building"
+seed = 899
+params = { wall = "#a88c80", roof_colour = "#7c4c30", masses = [
+  { box = [0, 0, 1, 1], h = 0.5 },
+  { box = [0, 0, 0.2, 0.75], h = 1, roof = "shed", low = "e", pitch = 0.5 },
+  { box = [0.8, 0, 1, 0.75], h = 1, roof = "shed", low = "w", pitch = 0.5 } ] }
+
+[[template]]
+id = 0x02D4                    # grey tower in one corner of a wide low base
+template = "building"
+seed = 724
+params = { wall = "#b4acac", roof_colour = "#d8d8d8", masses = [
+  { box = [0, 0, 1, 1], h = 0.1, wall = "#a89c9c", roof_colour = "#c8c4c4" },
+  { box = [0.65, 0.65, 1, 1], h = 1 } ] }
+
+[[template]]
+id = 0x0385                    # brown V trough with flat bottom, pink sides
+template = "building"
+seed = 901
+params = { wall = "#a07c70", roof_colour = "#8c5c3c", masses = [
+  { box = [0, 0, 0.3, 1], h = 1, roof = "shed", low = "e", pitch = 0.95 },
+  { box = [0.7, 0, 1, 1], h = 1, roof = "shed", low = "w", pitch = 0.95 },
+  { box = [0.3, 0, 0.7, 1], h = 0.05, roof_colour = "#7c4c30" } ] }
+
+[[template]]
+id = 0x06C6                    # white low building, brown chevron roof notched at one end
+template = "building"
+seed = 1734
+params = { wall = "#d0cccc", roof_colour = "#7c4c30", masses = [
+  { box = [0, 0, 0.5, 0.35], h = 1, roof = "shed", low = "w", pitch = 0.6 },
+  { box = [0, 0.65, 0.5, 1], h = 1, roof = "shed", low = "w", pitch = 0.6 },
+  { box = [0.25, 0.25, 1, 0.75], h = 1 },
+  { box = [0.5, 0, 1, 1], h = 0.8, roof_colour = "#c8c4c4" } ] }
+
+[[template]]
+id = 0x405A                    # tall PARK sign board beside a tan ramp, small post
+template = "building"
+seed = 16474
+params = { wall = "#b0b8b0", front = "n", masses = [
+  { box = [0, 0.5, 0.35, 1], h = 1, sign = "#b0b8b0", sign_at = [0.05, 0.1, 0.95, 0.9], text = "PARK", ink = "#a02040" },
+  { box = [0.35, 0.3, 1, 0.7], h = 0.35, roof = "shed", low = "e", pitch = 0.95, wall = "#d0b070", roof_colour = "#d0b070" },
+  { box = [0.05, 0, 0.1, 0.1], h = 0.55, wall = "#8c8080" } ] }
+
+[[template]]
+id = 0x0384                    # tiered brown grandstand pit, pale rim
+template = "building"
+seed = 900
+params = { wall = "#c8aca4", roof_colour = "#9c6844", masses = [
+  { box = [0, 0, 0.3, 1], h = 1, roof = "shed", low = "e", pitch = 0.95 },
+  { box = [0.7, 0, 1, 1], h = 1, roof = "shed", low = "w", pitch = 0.95 },
+  { box = [0.3, 0, 0.7, 1], h = 0.05, roof_bands = { colours = ["#8c5c3c", "#a46c48"], n = 4, across = "x" } } ] }
+
+[[template]]
+id = 0x040F                    # octagonal olive hut, conical roof, dark door
+template = "building"
+seed = 1039
+params = { wall = "#8c8850", roof_colour = "#6c6c40", front = "n", masses = [
+  { box = [0, 0, 1, 1], h = 1, plan = "octagon", roof = "cone", pitch = 0.55, door = "#6c5038", door_at = [0.35, 0.65, 0.6] } ] }
+
+[[template]]
+id = 0x0409                    # mauve-grey block stepped up to a tall half
+template = "building"
+seed = 1033
+params = { wall = "#867878", masses = [
+  { box = [0, 0, 0.5, 1], h = 0.4, roof_colour = "#948888" },
+  { box = [0.5, 0, 1, 1], h = 1, roof_colour = "#867878" } ] }
+
+[[template]]
+id = 0x06E6                    # low grey building, olive roof, red sign, ramp at one end
+template = "building"
+seed = 1766
+params = { wall = "#c8c0c0", roof_colour = "#7c6c44", front = "n", masses = [
+  { box = [0, 0.2, 1, 1], h = 1, sign = "#c02030", sign_at = [0.5, 0.6, 1, 0.95] },
+  { box = [0, 0, 1, 0.2], h = 1, roof = "shed", low = "s", pitch = 0.95, roof_colour = "#a09898" } ] }
+
+[[template]]
+id = 0x0751                    # plain low mauve-grey block, tan-mauve top
+template = "building"
+seed = 1873
+params = { wall = "#8c8080", roof_colour = "#a88c80", masses = [
+  { box = [0, 0, 1, 1], h = 1 } ] }
+
+[[template]]
+id = 0x06F3                    # low pale block, green, grey and olive roof patches, red corner
+template = "building"
+seed = 1779
+params = { wall = "#d0cccc", masses = [
+  { box = [0.5, 0, 1, 1], h = 0.95, roof_colour = "#98a898" },
+  { box = [0, 0.5, 0.5, 1], h = 0.9, roof_colour = "#8c8080" },
+  { box = [0, 0, 0.5, 0.5], h = 0.9, roof_colour = "#7c6c44" },
+  { box = [0.85, 0, 1, 0.15], h = 1, roof_colour = "#b02040" } ] }
+
+[[template]]
+id = 0x0640                    # plain tan box, grey hipped top
+template = "building"
+seed = 1600
+params = { wall = "#b09860", roof_colour = "#7c7070", masses = [
+  { box = [0, 0, 1, 1], h = 1 } ] }
+
+[[template]]
+id = 0x0381                    # flat striped plank platform, pale edge
+template = "building"
+seed = 897
+params = { wall = "#8c5c3c", masses = [
+  { box = [0, 0, 1, 1], h = 1, roof_bands = { colours = ["#a46c48", "#9c6844", "#8c5c3c", "#7c5434", "#c8aca4"], n = 5, across = "x" } } ] }
+
+[[template]]
+id = 0x0380                    # flat striped plank platform, pale edge, small door
+template = "building"
+seed = 896
+params = { wall = "#a08078", front = "w", masses = [
+  { box = [0, 0, 1, 1], h = 1, door = "#3c3434", door_at = [0.45, 0.55, 0.6], roof_bands = { colours = ["#c8aca4", "#7c5434", "#8c5c3c", "#9c6844", "#a46c48"], n = 5, across = "x" } } ] }
+
+[[template]]
+id = 0x06F7                    # L of maroon-roofed brown blocks, orange sign, grey paving
+template = "building"
+seed = 1783
+params = { wall = "#8c7448", roof_colour = "#702030", front = "w", masses = [
+  { box = [0, 0, 1, 1], h = 0.05, wall = "#8c8080", roof_colour = "#8c8080" },
+  { box = [0.5, 0, 1, 0.5], h = 1, sign = "#d0b070", sign_at = [0.5, 0.5, 1, 1] },
+  { box = [0.75, 0.5, 1, 1], h = 1 } ] }
+
+[[template]]
+id = 0x06E2                    # low pale green building, sloped olive roof, blue stripe, raised middle
+template = "building"
+seed = 1762
+params = { wall = "#b0b8b0", roof_colour = "#7c6c44", masses = [
+  { box = [0, 0, 1, 1], h = 0.45, roof = "shed", low = "s", pitch = 0.5 },
+  { box = [0.6, 0.25, 0.85, 0.75], h = 1, roof_colour = "#7c9670" },
+  { box = [0, 0.5, 0.5, 0.6], h = 0.5, wall = "#6074c4", roof_colour = "#6074c4" } ] }
+
+[[template]]
+id = 0x07E1                    # mauve wall standing on the diagonal, dark doorway
+template = "building"
+seed = 2017
+params = { wall = "#a09090", front = "n", masses = [
+  { box = [0.75, 0, 1, 0.3], h = 1 },
+  { box = [0.5, 0.2, 0.75, 0.55], h = 1 },
+  { box = [0.25, 0.45, 0.5, 0.8], h = 1, door = "#d0d0d0", door_at = [0.3, 0.7, 0.8] },
+  { box = [0, 0.7, 0.25, 1], h = 1 } ] }
+
+[[template]]
+id = 0x06EF                    # low dark olive block, green top, grey paving
+template = "building"
+seed = 1775
+params = { wall = "#6c5c38", roof_colour = "#7c9670", masses = [
+  { box = [0, 0, 1, 1], h = 0.05, wall = "#8c8080", roof_colour = "#8c8080" },
+  { box = [0, 0, 0.5, 0.75], h = 1 } ] }
+
+[[template]]
+id = 0x4058                    # pink and green striped tower with a red flag, low grey PARK wing
+template = "building"
+seed = 16472
+params = { wall = "#c8aca4", roof_colour = "#c8aca4", front = "n", masses = [
+  { box = [0, 0, 0.45, 1], h = 0.9, bands = { colours = ["#c8aca4", "#5c6c58"], n = 7 } },
+  { box = [0.45, 0, 1, 1], h = 0.45, wall = "#867878", roof_colour = "#867878", bands = { colours = ["#867878", "#4c4444"], n = 4, across = "y" }, sign = "#867878", sign_at = [0.1, 0.1, 0.9, 0.3], text = "PARK", ink = "#6074c4" },
+  { box = [0, 0.45, 0.05, 0.55], h = 1, wall = "#b02040" } ] }
+
+[[template]]
+id = 0x040A                    # tall crimson block, grey hipped top
+template = "building"
+seed = 1034
+params = { wall = "#a02040", roof_colour = "#7c7070", masses = [
+  { box = [0, 0, 1, 1], h = 1 } ] }

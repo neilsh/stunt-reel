@@ -1,0 +1,12 @@
+# The open-model budget's threshold and switches (docs/open-models/budget.md, #2510).
+# No figures live here: the check compares a pull request's figures with main's own, which a
+# main-only job keeps in the GitHub Actions cache.
+
+# Percent a gated figure may grow over main's before the check fails.
+threshold_percent = 10
+
+# Which figures fail the check; a figure switched off, and every timing or memory figure, only
+# reports. Names are the waiver names a PR body's `Waived: budget <name> (reason)` line uses.
+[gate]
+zip = true
+triangles = true

@@ -299,6 +299,8 @@ async function load() {
   stats.filmLoadMs = performance.now() - started;
   mark("filmLoaded");
   if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
+  // Which film the figures above are for, for the load bench (#2510).
+  document.body.dataset.loadedFilm = film;
   closeInspector(); // the new scene's objects are not the old one's
   seek.max = String(player.total_ticks());
   drawMarks();

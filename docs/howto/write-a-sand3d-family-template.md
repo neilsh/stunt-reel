@@ -121,9 +121,9 @@ A row that fails twice on the same thing goes to an Opus session.
 
 ## 10. Grade and evidence
 
-What a model must look like is the [open-models brief](../open-models/README.md#likeness); tell the grader that more detail than the game is wanted, not a miss.
-An Opus agent grades every row `ok`, `wrong-look`, `wrong-kind` or `unsure` from sheets of a few rows each, so each cell stays legible, naming the game shape before ours; fix parameters, or the template, until each row is `ok` or listed in the pull request with why it stays. _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md)._
-The pull request posts, as PNGs in its project thread and never committed: the family sheet (ours beside the game), today's sheet, `open-compare`'s film frames (naming ids no film shows), and `mise run open-model-stills`; its body carries `mise run open-model-score -- --vault-only` totals before (the base's `data/open/packs/sand3d.toml` swapped in) and after, the island's placed-triangle total and the pack's deflated size, the grade table, `bake-sand3d -- --verify --only <2 ids>` saying `same`, and `Waived: R9 propeller/gear/rotor (D3)` until those parts exist.
+What a model must look like is the [open-models brief](../open-models/README.md#likeness); the `sheet-grader` rubric counts more detail than the game as `ok`, not a miss.
+An Opus agent grades every row `ok`, `wrong-look`, `wrong-kind` or `unsure` from blind sheets of a few rows each ([Blind-grade an open-model PR](blind-grade-open-models.md)), so each cell stays legible, naming the game shape before ours; fix parameters, or the template, until each row is `ok` or listed in the pull request with why it stays. _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md)._
+The pull request posts, as PNGs in its project thread and never committed: the family sheet (ours beside the game), today's sheet, `open-compare`'s film frames (naming ids no film shows), and `mise run open-model-stills`; its body carries `mise run open-model-score -- --vault-only` totals before (the base's `data/open/packs/sand3d.toml` swapped in) and after, the `mise run open-model-budget -- --wasm` table (placed island triangles and the zip's bytes, [budget](../open-models/budget.md)), the grade table, `bake-sand3d -- --verify --only <2 ids>` saying `same`, and `Waived: R9 propeller/gear/rotor (D3)` until those parts exist.
 
 ## 11. Gotchas
 

@@ -457,6 +457,105 @@ pub fn strip(left: &[[f32; 3]], right: &[[f32; 3]]) -> Solid {
     Solid { verts, faces }
 }
 
+/// The sides of a [`taper_box`], each its own solid so a caller can colour them apart.
+///
+/// In order `-x`, `+x`, `-z`, `+z`, top and floor. A side whose top edge closes to a point is a triangle; a top
+/// that closes to a line or point is empty.
+pub type TaperSides = [Solid; 6];
+
+/// The unit box from the origin to `(1, 1, 1)` with its top edges pulled in.
+///
+/// `insets` are the shares of the width (`-x`, `+x`) and length (`-z`, `+z`) each side's top edge moves inward,
+/// each pair summing to at most 1. Zero insets make a cuboid, `[0, 0, 0.5, 0.5]` a gable along
+/// `x`, all `0.5` a pyramid, `[0, 0, 1, 0]` a shed rising to `+z`. Every face is flat and wound
+/// outward; the floor is drawn only when `floor`.
+#[must_use]
+pub fn taper_sides(insets: [f32; 4], floor: bool) -> TaperSides {
+    let [mut ax, mut bx, mut az, mut bz] = insets.map(|i| i.clamp(0.0, 1.0));
+    if ax + bx > 1.0 {
+        let k = ax + bx;
+        (ax, bx) = (ax / k, bx / k);
+    }
+    if az + bz > 1.0 {
+        let k = az + bz;
+        (az, bz) = (az / k, bz / k);
+    }
+    let (x0, x1, z0, z1) = (ax, 1.0 - bx, az, 1.0 - bz);
+    let b = |x: f32, z: f32| [x, 0.0, z];
+    let t = |x: f32, z: f32| [x, 1.0, z];
+    let sides = [
+        (
+            [b(0.0, 0.0), b(0.0, 1.0), t(x0, z1), t(x0, z0)],
+            [-1.0, 0.0, 0.0],
+        ),
+        (
+            [b(1.0, 0.0), b(1.0, 1.0), t(x1, z1), t(x1, z0)],
+            [1.0, 0.0, 0.0],
+        ),
+        (
+            [b(0.0, 0.0), b(1.0, 0.0), t(x1, z0), t(x0, z0)],
+            [0.0, 0.0, -1.0],
+        ),
+        (
+            [b(0.0, 1.0), b(1.0, 1.0), t(x1, z1), t(x0, z1)],
+            [0.0, 0.0, 1.0],
+        ),
+        (
+            [t(x0, z0), t(x1, z0), t(x1, z1), t(x0, z1)],
+            [0.0, 1.0, 0.0],
+        ),
+        (
+            [b(0.0, 0.0), b(1.0, 0.0), b(1.0, 1.0), b(0.0, 1.0)],
+            [0.0, -1.0, 0.0],
+        ),
+    ];
+    sides.map(|(q, out)| {
+        if out[1] < 0.0 && !floor {
+            Solid::default()
+        } else {
+            facing(&q, out)
+        }
+    })
+}
+
+/// [`taper_sides`] as one solid.
+#[must_use]
+pub fn taper_box(insets: [f32; 4], floor: bool) -> Solid {
+    let mut out = Solid::default();
+    for side in taper_sides(insets, floor) {
+        out.append(side);
+    }
+    out
+}
+
+/// The flat polygon `ring` (convex, corners in order) as a fan of triangles facing `out`,
+/// skipping triangles with no area.
+#[must_use]
+pub fn facing(ring: &[[f32; 3]], out: [f32; 3]) -> Solid {
+    let mut s = Solid::default();
+    let Some(&first) = ring.first() else {
+        return s;
+    };
+    for w in ring.get(1..).unwrap_or_default().windows(2) {
+        let &[p, q] = w else { continue };
+        let mut tri = [first, p, q];
+        let n = facet(tri);
+        if dot(n, n) < 1e-12 {
+            continue;
+        }
+        if dot(n, out) < 0.0 {
+            tri.swap(1, 2);
+        }
+        let base = ix(s.verts.len());
+        s.verts.extend(tri);
+        s.faces.push(Face {
+            v: [base, base + 1, base + 2],
+            smooth: false,
+        });
+    }
+    s
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -526,6 +625,28 @@ mod tests {
             floor_free > 0.0,
             "sides and cap wound outward: {floor_free}"
         );
+    }
+
+    #[test]
+    fn taper_boxes_are_closed_outward_and_drop_closed_edges() {
+        for (insets, tris) in [
+            ([0.0; 4], 12),
+            ([0.0, 0.0, 0.5, 0.5], 8),
+            ([0.5; 4], 6),
+            ([0.0, 0.0, 1.0, 0.0], 8),
+            ([0.3, 0.3, 0.5, 0.5], 8),
+        ] {
+            let t = taper_box(insets, true);
+            assert_eq!(t.tris(), tris, "{insets:?}");
+            assert!(volume(&t) > 0.0, "{insets:?} outward");
+            let (lo, hi) = t.bounds();
+            assert_eq!(
+                (lo, hi),
+                ([0.0; 3], [1.0; 3]),
+                "{insets:?} fills the unit box"
+            );
+        }
+        assert_eq!(taper_box([0.0; 4], false).tris(), 10, "no floor");
     }
 
     #[test]
