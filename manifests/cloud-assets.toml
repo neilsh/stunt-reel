@@ -2689,3 +2689,171 @@ on_demand = true
 key = "v2/captures-video-twars2-f-41c0960449c8cb85.tar.zst"
 sha256 = "41c0960449c8cb853291c486839016411ccf4c7bfc9087f1f24fdfa20a73ee50"
 bytes = 13061218
+
+[captures-video-twars2-e]
+into = "captures-video/twars2-e"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-twars2-e-0edb6222ea2fc1b4.tar.zst"
+sha256 = "0edb6222ea2fc1b4a490f25769b9d86b2adf104b2c2b253e8ad26596e1b0d1bc"
+bytes = 12791063
+
+[captures-video-twars2-d]
+into = "captures-video/twars2-d"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-twars2-d-ab58bcec8e18a7d7.tar.zst"
+sha256 = "ab58bcec8e18a7d76fc2c08eb38b9862fb4066750dcf3c0926059c50cbcb10aa"
+bytes = 10436621
+
+[captures-video-twars2-c]
+into = "captures-video/twars2-c"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-twars2-c-182c225763881a5b.tar.zst"
+sha256 = "182c225763881a5beade030d905ae70cbc24ff54b7792f665d268cfa6915cba3"
+bytes = 3496143
+
+[captures-video-twars2-a]
+into = "captures-video/twars2-a"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-twars2-a-627bef5453492c12.tar.zst"
+sha256 = "627bef5453492c126154df1d8e64861ca77a0760468cb761226330d5387ebb77"
+bytes = 4923447
+
+[captures-video-twars-twprev]
+into = "captures-video/twars-twprev"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-twars-twprev-77132507e2444008.tar.zst"
+sha256 = "77132507e24440081e4e6a4cd74f903694ccafa5a7d2f272cfba988642d9300e"
+bytes = 1113816
+
+[captures-video-twars2-b]
+into = "captures-video/twars2-b"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-twars2-b-ad78af090f64624c.tar.zst"
+sha256 = "ad78af090f64624cdff8ffe5c57ea16b5bb1375d5e35518dcf2ce0f4e5262237"
+bytes = 5419350
+
+[captures-video-twars-tw1-3]
+into = "captures-video/twars-tw1-3"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-twars-tw1-3-6bb75d8879a60a46.tar.zst"
+sha256 = "6bb75d8879a60a46a68f0afb42848a0ffbe6a15e9eca124c5df44baf7ca7a7a0"
+bytes = 6823326
+
+[captures-video-twars-tw1-4]
+into = "captures-video/twars-tw1-4"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-twars-tw1-4-7c7fc66857589b5d.tar.zst"
+sha256 = "7c7fc66857589b5d724af909ef0ef7bb3d34593955a6a47cbbf3785f5aac5816"
+bytes = 11241950
+
+[captures-video-twars-tw1-2]
+into = "captures-video/twars-tw1-2"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-twars-tw1-2-a888ac9c4c2f6bdd.tar.zst"
+sha256 = "a888ac9c4c2f6bdd29cdb888003665fc261d9f1864d943681748511274c44cde"
+bytes = 11203502
+
+[captures-video-szilla-szpromo]
+into = "captures-video/szilla-szpromo"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-szilla-szpromo-a3d481adf5162bb9.tar.zst"
+sha256 = "a3d481adf5162bb9bdc77dee857874b64fb8178a37dfeba83a11d531e6190e29"
+bytes = 2883087
+
+[captures-video-szilla-sz3promo]
+into = "captures-video/szilla-sz3promo"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-szilla-sz3promo-15e5863e9f2f8c68.tar.zst"
+sha256 = "15e5863e9f2f8c68badd680ce41443c8332fb4c9069604c620ce31b635d8ae30"
+bytes = 2793460
+
+[captures-video-szilla-sz3]
+into = "captures-video/szilla-sz3"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-szilla-sz3-3be04ecea2e529cd.tar.zst"
+sha256 = "3be04ecea2e529cd1f181261f73d0be4af7d6e6804b79d8fce21b5cb702bc307"
+bytes = 11831559
+
+[captures-video-twars-tw1-1]
+into = "captures-video/twars-tw1-1"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-twars-tw1-1-dfb58f3f5cdaaa51.tar.zst"
+sha256 = "dfb58f3f5cdaaa51dbba1092ab12bfe03b00e07f3dab0ba9de02a9dd001840de"
+bytes = 11205873
+
+[captures-video-szilla-sz2]
+into = "captures-video/szilla-sz2"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-szilla-sz2-5e15928b15765998.tar.zst"
+sha256 = "5e15928b157659983f8d06a28241db1a8f7c52c09e562d6820c9b6abd986166b"
+bytes = 11138069
+
+[captures-video-szilla-sz1]
+into = "captures-video/szilla-sz1"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-szilla-sz1-12bedb5f0991a7ca.tar.zst"
+sha256 = "12bedb5f0991a7caf27f0869e4d3d54ad1a3555f57fca4702b400920de08cb23"
+bytes = 5470949
+
+[captures-video-pittjet-pittjet2]
+into = "captures-video/pittjet-pittjet2"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-pittjet-pittjet2-ceb32293fa90e315.tar.zst"
+sha256 = "ceb32293fa90e31570551ccc4c3599c7f9daf77722dca6088ae707131c3201f4"
+bytes = 27432662
+
+[captures-video-return-return]
+into = "captures-video/return-return"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-return-return-14d83acdf2b30006.tar.zst"
+sha256 = "14d83acdf2b30006ef524149be14de663d88201796a05b6abf2672a7a0daea49"
+bytes = 36519201
+
+[captures-video-pittjet-pitjet3b]
+into = "captures-video/pittjet-pitjet3b"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+
+[captures-video-pittjet-pittjet1]
+into = "captures-video/pittjet-pittjet1"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-pittjet-pittjet1-f79b1e1b6eeca3ad.tar.zst"
+sha256 = "f79b1e1b6eeca3ad6ab7a745288126c096572a319951572038916da4bf488f67"
+bytes = 23990846
