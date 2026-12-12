@@ -128,7 +128,7 @@ generator = "flat:fill:dark"
 
 [[prop]]
 id = 0x04BA
-generator = "flat:plan:paint@p3,0/24,0/24,42/21,48/3,48/0,42/0,6:paint@p24,0/48,12/48,24/24,12:none@6-18,12-36"
+generator = "flat:plan:paint@t8/3/0-48,0-48"
 
 [[prop]]
 id = 0x04BE
