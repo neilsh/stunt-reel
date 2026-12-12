@@ -55,8 +55,8 @@ pub struct ModernUniform {
     pub fog: [f32; 4],
     /// The sky fill: [`FILL_UP`](Self::FILL_UP), [`FILL_DOWN`](Self::FILL_DOWN) and
     /// [`FILL_TINT`](Self::FILL_TINT), then the share, `0.0..=1.0`, by which faces in palette
-    /// entries 213 and 214 glow as night lights: rising with the night term, 1 at dusk, and 0
-    /// by day, where the shader leaves them.
+    /// entries 213 and 214 glow as night lights, and by which lamps grow and brighten: rising
+    /// with the night term, 1 at dusk, and 0 by day, where the shader leaves them.
     pub fill: [f32; 4],
     /// The sky's view ray at raster pixel `(x, y)` is `sky_ray[0] + x * sky_ray[1] + y * sky_ray[2]`
     /// (xyz, unnormalised, `[I1]` axes) on the Mode 13h raster; `sky_ray[0].w` is 1 when the view
