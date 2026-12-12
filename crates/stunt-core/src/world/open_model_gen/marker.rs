@@ -14,16 +14,16 @@ use super::{
     area_squared, cuboid, quad, tri,
 };
 
-/// A grey-green totem: the road signs' grey green, and a darker step of it.
+/// A grey-green totem: the road signs' grey green on its ramp, the body at its ramp base.
 const GREY_GREEN: Paint = Paint {
     base: 160,
     dim: 2,
     bright: 6,
 };
-/// The darker end of the grey-green, for the dark grey-green totem.
+/// The grey-green totem's second step: a flat index 168 on the same ramp, for the dark totem.
 const DARK_SAGE: Paint = Paint {
-    base: 160,
-    dim: 8,
+    base: 168,
+    dim: 0,
     bright: 0,
 };
 /// The navy at index 208, unshaded: its ramp's brighter steps leave the island palette.
