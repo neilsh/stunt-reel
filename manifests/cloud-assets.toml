@@ -2473,3 +2473,615 @@ on_demand = true
 key = "v2/captures-video-ufoact2-devscn23-84cf93e2e51bf440.tar.zst"
 sha256 = "84cf93e2e51bf440a6ff9bcea7a656bb8c3855c41b0c420bd1fad4522d7db8df"
 bytes = 562338
+
+[captures-video-collage3-col3-1]
+into = "captures-video/collage3-col3-1"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-collage3-col3-1-ed3db55412e38438.tar.zst"
+sha256 = "ed3db55412e3843861551301f2b0989c248d24f304aa74d5e5ac9c2775238bcb"
+bytes = 26786105
+
+[captures-video-collage4-elbarto]
+into = "captures-video/collage4-elbarto"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-collage4-elbarto-3858e1e2150a5da2.tar.zst"
+sha256 = "3858e1e2150a5da2d49838424f3ead4fd1723039a4eefb4c93305bbe01bf95c2"
+bytes = 5550564
+
+[captures-video-collage4-exit]
+into = "captures-video/collage4-exit"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-collage4-exit-59c7d57721d4eb5b.tar.zst"
+sha256 = "59c7d57721d4eb5b23663c7dfde238080c516225e800962e8da2d5bd299e6c3e"
+bytes = 7931
+
+[captures-video-collage4-exit2]
+into = "captures-video/collage4-exit2"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-collage4-exit2-2bf3487632aa6f03.tar.zst"
+sha256 = "2bf3487632aa6f032922f140d490d7238b9b8da8850b930440a8e39c0271dcc5"
+bytes = 6708
+
+[captures-video-collage4-gavin]
+into = "captures-video/collage4-gavin"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-collage4-gavin-5c02561ecb0b589a.tar.zst"
+sha256 = "5c02561ecb0b589a561c477e83ae198351e3f64dce73d406bba3b1204c96148d"
+bytes = 20904554
+
+[captures-video-collage3-col3-2]
+into = "captures-video/collage3-col3-2"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-collage3-col3-2-0b21a04327155527.tar.zst"
+sha256 = "0b21a04327155527c2b543401e330c7043fb46dee7bedfae4c5af2cf0d9c045a"
+bytes = 15007519
+
+[captures-video-collage4-romrod]
+into = "captures-video/collage4-romrod"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-collage4-romrod-5868e5bf7c45797e.tar.zst"
+sha256 = "5868e5bf7c45797ee3093144b3166aee740ad04aa0007b8dc1beab523812e804"
+bytes = 12311543
+
+[captures-video-collage4-rexbruce]
+into = "captures-video/collage4-rexbruce"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-collage4-rexbruce-09a1ed42be5707e0.tar.zst"
+sha256 = "09a1ed42be5707e07e1bd729641e9468f5fc91a62339a70297b2e274fdba4a85"
+bytes = 19982768
+
+[captures-video-collage4-todd]
+into = "captures-video/collage4-todd"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-collage4-todd-c0adf13b122c61a7.tar.zst"
+sha256 = "c0adf13b122c61a7e5666212731c691e47a13555a9ab662518174459a493af7d"
+bytes = 8703214
+
+[captures-video-collage5-col5-3]
+into = "captures-video/collage5-col5-3"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-collage5-col5-3-0e2d16c7038c3625.tar.zst"
+sha256 = "0e2d16c7038c3625bfe23da96e7a2de0a385b973af1daf84c5494f4ea570d711"
+bytes = 2899497
+
+[captures-video-collage5-col5-2]
+into = "captures-video/collage5-col5-2"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-collage5-col5-2-0929780de49a554c.tar.zst"
+sha256 = "0929780de49a554c4054d9121b0d3abfecd1bcd8726366928649b3fd741c2bf8"
+bytes = 2974257
+
+[captures-video-collage5-col5-6]
+into = "captures-video/collage5-col5-6"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-collage5-col5-6-627083704c474a8b.tar.zst"
+sha256 = "627083704c474a8b44f3971c22d89c4062f2fa48b6f1aa261471eb90d3113ba5"
+bytes = 6816801
+
+[captures-video-collage5-col5-4]
+into = "captures-video/collage5-col5-4"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-collage5-col5-4-8d8ec520da1122d6.tar.zst"
+sha256 = "8d8ec520da1122d652ce5620cd18a0a2ddfbf0de3e8708fe07b1b8f760de7c8e"
+bytes = 4339356
+
+[captures-video-collage5-credits]
+into = "captures-video/collage5-credits"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-collage5-credits-735f5652f0100d05.tar.zst"
+sha256 = "735f5652f0100d05e974e4e678a752301de27b0d2189967822a0fe262c954d60"
+bytes = 3025540
+
+[captures-video-collage5-col5-8]
+into = "captures-video/collage5-col5-8"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-collage5-col5-8-b77623d4ff606984.tar.zst"
+sha256 = "b77623d4ff606984d3d1adb3e3c70f4b4f7c90b9607e368715d5c84e827b1a60"
+bytes = 4526625
+
+[captures-video-desperat-part1]
+into = "captures-video/desperat-part1"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-desperat-part1-00f2d6ea4d6de631.tar.zst"
+sha256 = "00f2d6ea4d6de6319cdf2f05e75572f789b503fe14031a32fa9189c175491683"
+bytes = 16858631
+
+[captures-video-desperat-part3]
+into = "captures-video/desperat-part3"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-desperat-part3-b5c52454b60ea20d.tar.zst"
+sha256 = "b5c52454b60ea20ddd2540eee52d85539394a23b06dfe1b71c7b1fabd38ee680"
+bytes = 15528558
+
+[captures-video-desperat-part2]
+into = "captures-video/desperat-part2"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-desperat-part2-1b37e86b935eca98.tar.zst"
+sha256 = "1b37e86b935eca9810ae5a5259769ab424911153d4407f0144121bf12a7cbe92"
+bytes = 26453432
+
+[captures-video-egalloc-egallo10]
+into = "captures-video/egalloc-egallo10"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-egalloc-egallo10-88c9237e12af0be9.tar.zst"
+sha256 = "88c9237e12af0be90d7ce8352cd87b4914b2ad6866856443e339c99d2874583d"
+bytes = 3186158
+
+[captures-video-egalloc-egalloc0]
+into = "captures-video/egalloc-egalloc0"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-egalloc-egalloc0-5559911bbfd4b0cd.tar.zst"
+sha256 = "5559911bbfd4b0cd77c415b7ccb1391aa1dc84f10ddf5cd87d79d1f243f0f7a8"
+bytes = 10812786
+
+[captures-video-eagle-eagle]
+into = "captures-video/eagle-eagle"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-eagle-eagle-eca928bb31ea5593.tar.zst"
+sha256 = "eca928bb31ea559365c408bf816017797ebe6e777d993b8387c01cfa21d501bc"
+bytes = 11455262
+
+[captures-video-egalloc-egalloc1]
+into = "captures-video/egalloc-egalloc1"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-egalloc-egalloc1-c93fd4f0eec3692d.tar.zst"
+sha256 = "c93fd4f0eec3692dbdb371575287ab1313e2c34cc0b1ba0e6e286acd22b8f9b2"
+bytes = 4278886
+
+[captures-video-egalloc-egalloc2]
+into = "captures-video/egalloc-egalloc2"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-egalloc-egalloc2-e1c15446294ebe7a.tar.zst"
+sha256 = "e1c15446294ebe7abdbfdfa8d022eedaafc69d7055043d8f6462c645374883b5"
+bytes = 4180923
+
+[captures-video-egalloc-egalloc4]
+into = "captures-video/egalloc-egalloc4"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-egalloc-egalloc4-4b75c11bffee47a6.tar.zst"
+sha256 = "4b75c11bffee47a648b9bbee2bd0794372adb2168aee38cdd7f1db49e05c623c"
+bytes = 7313058
+
+[captures-video-egalloc-egalloc5]
+into = "captures-video/egalloc-egalloc5"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-egalloc-egalloc5-49d90908607dad45.tar.zst"
+sha256 = "49d90908607dad453895363711de6031abff689cc19fc0944f3257538723bf40"
+bytes = 6024505
+
+[captures-video-egalloc-egalloc6]
+into = "captures-video/egalloc-egalloc6"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-egalloc-egalloc6-fb6636c54693534a.tar.zst"
+sha256 = "fb6636c54693534ae0d5a8c98cd52d0e0246bdd2dc815e826cd7d43f8243a252"
+bytes = 2969625
+
+[captures-video-egalloc-egalloc7]
+into = "captures-video/egalloc-egalloc7"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-egalloc-egalloc7-4cc5ced4b9afbf29.tar.zst"
+sha256 = "4cc5ced4b9afbf298a27749e7c2d57264334637e8becb50f36b81b961569e291"
+bytes = 5311255
+
+[captures-video-flmonly-001]
+into = "captures-video/flmonly-001"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-001-2c5267eea74724a8.tar.zst"
+sha256 = "2c5267eea74724a8f79973b0b377c57e59fdc827809570fd5f948a3b0a553ea1"
+bytes = 15064725
+
+[captures-video-flmonly-1]
+into = "captures-video/flmonly-1"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-1-ab5af3ce45be0ec8.tar.zst"
+sha256 = "ab5af3ce45be0ec89105c7a462ab1396ea3f37ab0b781fc28bcb0589392cb217"
+bytes = 4199387
+
+[captures-video-egalloc-egalloc8]
+into = "captures-video/egalloc-egalloc8"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-egalloc-egalloc8-5c2c27a9995d526c.tar.zst"
+sha256 = "5c2c27a9995d526ca4e9139a0b22b7bbf650b77c943f8bfe47c43866dc4ce57c"
+bytes = 6114532
+
+[captures-video-flmonly-747land]
+into = "captures-video/flmonly-747land"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-747land-2d9a1ac91bee5018.tar.zst"
+sha256 = "2d9a1ac91bee50182a5f65f78b366babf4d48d8d7eb80673aa64b3bab6621153"
+bytes = 1981362
+
+[captures-video-flmonly-a10]
+into = "captures-video/flmonly-a10"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-a10-81adfc27f0c69af5.tar.zst"
+sha256 = "81adfc27f0c69af550eefd8a17eb718121d4962aa98afdc9ca9f4443562fc50a"
+bytes = 5306960
+
+[captures-video-flmonly-aarons]
+into = "captures-video/flmonly-aarons"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-aarons-62b26dd2bcc8c193.tar.zst"
+sha256 = "62b26dd2bcc8c1930fb235c7a1b1981631a5c070583e8a6a1185b6af36360e19"
+bytes = 2493655
+
+[captures-video-flmonly-747]
+into = "captures-video/flmonly-747"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-747-2e521f5e06d49d68.tar.zst"
+sha256 = "2e521f5e06d49d6895ba60d47f9d9594060b316d9cb40a9d443b2b128737e198"
+bytes = 10767531
+
+[captures-video-flmonly-act1]
+into = "captures-video/flmonly-act1"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-act1-f80881c12eafda90.tar.zst"
+sha256 = "f80881c12eafda909a375704947b716b6ea7cf98bc4fc4f7b0e0bc4ef79fba0e"
+bytes = 10415803
+
+[captures-video-flmonly-act5]
+into = "captures-video/flmonly-act5"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-act5-d2e9a81fbb39eb78.tar.zst"
+sha256 = "d2e9a81fbb39eb7879ff38cab3e2124e7af66c6710f36f29150f62cb100ddf56"
+bytes = 15887399
+
+[captures-video-flmonly-afs]
+into = "captures-video/flmonly-afs"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-afs-89b4b9655011d6ae.tar.zst"
+sha256 = "89b4b9655011d6ae5f6eda47ed9bed1cc66d4a7dc6db4a57bf2399bfbe0aec82"
+bytes = 2980407
+
+[captures-video-flmonly-act6]
+into = "captures-video/flmonly-act6"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-act6-261e9a18c91ef4e3.tar.zst"
+sha256 = "261e9a18c91ef4e354ea08b2fe5d463c9b287461434fe42954349a9cab12fbf0"
+bytes = 16487624
+
+[captures-video-flmonly-airwar]
+into = "captures-video/flmonly-airwar"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-airwar-bd58121caad24621.tar.zst"
+sha256 = "bd58121caad246216cfc4717607ca96d2d8da5cbbc3c1da1864e3111a110ceaa"
+bytes = 15160488
+
+[captures-video-flmonly-aqua_jet]
+into = "captures-video/flmonly-aqua_jet"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-aqua_jet-e48840ffa5c004f6.tar.zst"
+sha256 = "e48840ffa5c004f6d4229019a21cb5d1352f4c10174b6503dda40366bd27e9ab"
+bytes = 4753886
+
+[captures-video-flmonly-ata]
+into = "captures-video/flmonly-ata"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-ata-ff585f6a2536bf07.tar.zst"
+sha256 = "ff585f6a2536bf0733637972d8dd55271cfbc41b497cb18c537a544f7568470b"
+bytes = 2691512
+
+[captures-video-flmonly-badland]
+into = "captures-video/flmonly-badland"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-badland-1f2ce2196821b33a.tar.zst"
+sha256 = "1f2ce2196821b33ae947f05b432e6c18092834d206981b1d5ee8866f6b9dce1c"
+bytes = 5005535
+
+[captures-video-flmonly-armyattk]
+into = "captures-video/flmonly-armyattk"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-armyattk-cb88b84d91e38696.tar.zst"
+sha256 = "cb88b84d91e3869645bc68013d574b2cfc697022b6d5dc05fc6c8217e1fc8543"
+bytes = 24634229
+
+[captures-video-flmonly-bandit]
+into = "captures-video/flmonly-bandit"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-bandit-59eee09958162277.tar.zst"
+sha256 = "59eee099581622775d1bfd12dde1f2022adba0e50dde1cd0e866095f30b21ef4"
+bytes = 2138486
+
+[captures-video-flmonly-bank]
+into = "captures-video/flmonly-bank"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-bank-203d3d5d4ff74dd4.tar.zst"
+sha256 = "203d3d5d4ff74dd4c5e995b7eab58c2a957021d2a8b8e46c64ee05bbbdb152b4"
+bytes = 2906480
+
+[captures-video-flmonly-bathroom]
+into = "captures-video/flmonly-bathroom"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-bathroom-3470dba06e70442c.tar.zst"
+sha256 = "3470dba06e70442cf727821ba9e3958175ef7190612ef65ad1e6797f34eb2f71"
+bytes = 304060
+
+[captures-video-flmonly-battle]
+into = "captures-video/flmonly-battle"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-battle-c7fcc5f9226effa6.tar.zst"
+sha256 = "c7fcc5f9226effa665c7f42b9190423f368a18f5a703d64956d570559482a8c6"
+bytes = 6721350
+
+[captures-video-flmonly-bear]
+into = "captures-video/flmonly-bear"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-bear-5eb940a5fc5d3ae2.tar.zst"
+sha256 = "5eb940a5fc5d3ae2b7565d8759a5dbca02e9a0f24a5e6e9280c4071f513ba51e"
+bytes = 1681027
+
+[captures-video-flmonly-bhchase]
+into = "captures-video/flmonly-bhchase"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-bhchase-c048391252173e8e.tar.zst"
+sha256 = "c048391252173e8ef05bda1c7f02f2dbb15ad7754b6a75c2fe76a9a2968f4fac"
+bytes = 22470326
+
+[captures-video-flmonly-bigfoot]
+into = "captures-video/flmonly-bigfoot"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-bigfoot-b54f92eb4344d1c9.tar.zst"
+sha256 = "b54f92eb4344d1c945b3a4df97de10ceb58d8b54608a45ac7443a9e1f8809cbb"
+bytes = 550848
+
+[captures-video-flmonly-ballon]
+into = "captures-video/flmonly-ballon"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-ballon-37e36612888fad6a.tar.zst"
+sha256 = "37e36612888fad6ae0b2cc4a52e038d0abc08d52fc4afb183dcbb4e19b17466a"
+bytes = 35254031
+
+[captures-video-flmonly-bjohnson]
+into = "captures-video/flmonly-bjohnson"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-bjohnson-3a695f4f8c5b36cb.tar.zst"
+sha256 = "3a695f4f8c5b36cb55190bc289b58bf987f84b3e90d155a4094714cf2ae2290a"
+bytes = 6562169
+
+[captures-video-flmonly-bomb4]
+into = "captures-video/flmonly-bomb4"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-bomb4-d0f58b5648ed3c5b.tar.zst"
+sha256 = "d0f58b5648ed3c5bb11137bc4d0bc5d097298af8c2f862f880951659a8080c5c"
+bytes = 2888689
+
+[captures-video-flmonly-bomberpl]
+into = "captures-video/flmonly-bomberpl"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-bomberpl-3130accaad98b8d0.tar.zst"
+sha256 = "3130accaad98b8d0924f3b7c8ef387b0f8c8985c99e267bcab267f27b9e5927e"
+bytes = 1264228
+
+[captures-video-flmonly-bombing]
+into = "captures-video/flmonly-bombing"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-bombing-ff7fc0d58a39485a.tar.zst"
+sha256 = "ff7fc0d58a39485a3dd1fb713954ffeefb23de00fc77645537142d905419cb92"
+bytes = 3302381
+
+[captures-video-flmonly-busman]
+into = "captures-video/flmonly-busman"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-busman-1716dad4ddb3a911.tar.zst"
+sha256 = "1716dad4ddb3a911af2d5b2a43cbce2590b7cc27cb88b58e9ae2a05aaf4f1c96"
+bytes = 7381554
+
+[captures-video-flmonly-busman2]
+into = "captures-video/flmonly-busman2"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-busman2-2dd6d8eff36b427d.tar.zst"
+sha256 = "2dd6d8eff36b427db13c769e8be6650035bcde9e586133727b9a5cb6506d3298"
+bytes = 6269219
+
+[captures-video-flmonly-busman3]
+into = "captures-video/flmonly-busman3"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-busman3-6acbd9afa2b83f16.tar.zst"
+sha256 = "6acbd9afa2b83f16be63503cf7fef895969f80cdf7a8cad8e0c39d49bbbcdad4"
+bytes = 8614637
+
+[captures-video-flmonly-carrier2]
+into = "captures-video/flmonly-carrier2"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-carrier2-b24f80716af0f005.tar.zst"
+sha256 = "b24f80716af0f0059124317fb4fe6f71121ab8c7d54837a94611e623b264fbf4"
+bytes = 605850
+
+[captures-video-flmonly-catch]
+into = "captures-video/flmonly-catch"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-catch-b71b689cb6f953f8.tar.zst"
+sha256 = "b71b689cb6f953f892266b05deb3ac64d5dfa59e15fe535356cf88e1a6413765"
+bytes = 1097049
+
+[captures-video-flmonly-chase]
+into = "captures-video/flmonly-chase"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-chase-91561c03addd6d68.tar.zst"
+sha256 = "91561c03addd6d6855a943874f513ccec704c7145aacb33c4d98826323decf67"
+bytes = 37116156
+
+[captures-video-flmonly-cllction]
+into = "captures-video/flmonly-cllction"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-cllction-e76c932220a11b06.tar.zst"
+sha256 = "e76c932220a11b0634d2693f6a8ce0378d9cad1941dcd57a82b6345ae904e4b6"
+bytes = 27623565
+
+[captures-video-flmonly-bigman]
+into = "captures-video/flmonly-bigman"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-bigman-ba272eafdbb2ad68.tar.zst"
+sha256 = "ba272eafdbb2ad686a697c651434c6510fc597e9e58e96bea9eb196397e3061d"
+bytes = 44168806
+
+[captures-video-flmonly-colcred]
+into = "captures-video/flmonly-colcred"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-colcred-2e0d0440cc3f774d.tar.zst"
+sha256 = "2e0d0440cc3f774d56c5288a3833a8abe5e0984b065b1a08dfb1eceb66843d34"
+bytes = 2876957
+
+[captures-video-flmonly-coliseum]
+into = "captures-video/flmonly-coliseum"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-coliseum-026632b082f7d1a0.tar.zst"
+sha256 = "026632b082f7d1a0e3cfd4fbea54ac58a7f490d85db3e79d43d918077fea32f0"
+bytes = 4082801
+
+[captures-video-flmonly-collisn]
+into = "captures-video/flmonly-collisn"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-collisn-8f19effe07d7d5ae.tar.zst"
+sha256 = "8f19effe07d7d5aef79cf7df293601ac6029b4f0e38153492ac86e3c975b044e"
+bytes = 1732267
+
+[captures-video-flmonly-cntrstrk]
+into = "captures-video/flmonly-cntrstrk"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-cntrstrk-66bc575edfff4c14.tar.zst"
+sha256 = "66bc575edfff4c14aa8a6f3483a90ab6a719cfcd77753de7c94a77b581c15da2"
+bytes = 17242497
+
+[captures-video-flmonly-colprt1]
+into = "captures-video/flmonly-colprt1"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-colprt1-68df83e6c8c2504b.tar.zst"
+sha256 = "68df83e6c8c2504b18cb1b325018884d72d432912c83ffbed6ca265230b5605c"
+bytes = 19911101
