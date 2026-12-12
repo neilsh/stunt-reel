@@ -18,7 +18,7 @@ Grade every row with one verdict:
 
 - `wrong-kind`: a person would name ours a different object from the game shape (fence for a coffin, building for a phone booth).
 - `wrong-look`: the same kind of object, but a clear miss in outline (square for an L), colour family (brown for grey), or pattern (stripes for triangles).
-- `ok`: makes sense beside the game shape, even if simpler; never grade pixel detail, size or exact shade.
+- `ok`: makes sense beside the game shape, even if simpler, or more detailed and a little different in design (the [open-models brief](../../docs/open-models/README.md#likeness) wants that); never grade pixel detail, size or exact shade.
 - `unsure`: the game shape cannot be read at this size; name what would settle it.
 
 Describe the game shape in at most 10 words, ours in at most 6.
