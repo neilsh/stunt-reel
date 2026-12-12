@@ -472,17 +472,17 @@ Detail 1 is unchanged.
 
 At detail 1 every film placed the same props and nodes before and after:
 
-| Film | Props | `world_build`, ms | Resident, MiB | Peak, MiB |
-|---|---|---|---|---|
-| `CTRY` | 636 | 17-18 → 17-18 | 144 → 144 | 511 → 508-509 |
-| `BOMB` | 1,323 | 29-30 → 29-30 | 150 → 150 | 570-572 → 571-572 |
-| `INTRO` | 9,329 | 114-122 → 112-117 | 168 → 167-168 | 531 → 528-529 |
-| `BALLOON` | 14,041 | 163-181 → 162-175 | 173-174 → 172-173 | 526-528 → 526-527 |
-| `LOCATION` | 58,281 | 1,122-1,139 → 1,108-1,196 | 340-344 → 338-344 | 710-714 → 710-715 |
-| `ACCIDENT` | 47,796 | 1,182-1,211 → 1,156-1,224 | 315-318 → 317-318 | 933-938 → 934-935 |
-| `BACKSTAB` | 26,112 | 1,155-1,182 → 1,137-1,160 | 310 → 307-310 | 791-792 → 790-795 |
+| Film | Props | Un-baked nodes | `world_build`, ms | Resident, MiB | Peak, MiB |
+|---|---|---|---|---|---|
+| `CTRY` | 636 | 365 | 17-18 → 17-18 | 144 → 144 | 511 → 508-509 |
+| `BOMB` | 1,323 | 932 | 29-30 → 29-30 | 150 → 150 | 570-572 → 571-572 |
+| `INTRO` | 9,329 | 7,787 | 114-122 → 112-117 | 168 → 167-168 | 531 → 528-529 |
+| `BALLOON` | 14,041 | 12,155 | 163-181 → 162-175 | 173-174 → 172-173 | 526-528 → 526-527 |
+| `LOCATION` | 58,281 | 48,720 | 1,122-1,139 → 1,108-1,196 | 340-344 → 338-344 | 710-714 → 710-715 |
+| `ACCIDENT` | 47,796 | 41,741 | 1,182-1,211 → 1,156-1,224 | 315-318 → 317-318 | 933-938 → 934-935 |
+| `BACKSTAB` | 26,112 | 18,711 | 1,155-1,182 → 1,137-1,160 | 310 → 307-310 | 791-792 → 790-795 |
 
-There `world_build` and resident memory overlap between the two builds; peak memory fell by 1 to 3 MiB on `CTRY`, `INTRO` and `BALLOON`, not traced.
+There `world_build` and resident memory overlap between the two builds; peak memory fell by 2 to 3 MiB on `CTRY` and `INTRO`, not traced.
 
 **Why three films do not move**: a scratch count of the walk's choices showed every `SP_1NODE` it visits within the cap on `LOCATION`, `ACCIDENT` and `BACKSTAB` (nearest path distance at most 2,714, 6,087 and 7,413 m; `BALLOON`'s reaches 11,594 m).
 Their camera paths cover the island's scenery, so no reach at or past the fog's end bounds them; natively their props, `world_build` and memory are unchanged, and the web player's switch to the modern look was not measured again.

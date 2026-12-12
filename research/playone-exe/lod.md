@@ -290,7 +290,7 @@ _Source: [which distance cuts thin the modern look's scenery](../../work/2026-12
 
 `[Bounded Observation]`, open models at factor 32, `--ticks 1`, 4-core cloud container, three runs each; stills at 640×480 on lavapipe.
 
-* Capping the factor's reach at the fog's end (8,000 m plus half the node's extent from the path) cut props 13% on `CTRY`, 26% on `BOMB`, 12% on `INTRO` and 36% on `BALLOON`; of 120 Modern stills on six films, eight changed, in 9 to 346 pixels, on far horizon silhouettes (looked at).
+* Capping the factor's reach at the fog's end (8,000 m plus half the node's extent from the path) cut props 13% on `CTRY`, 26% on `BOMB`, 12% on `INTRO` and 36% on `BALLOON`; of 120 Modern stills on five films (and `BOMB` with `BOMB.ALL`), eight changed, in 9 to 346 pixels, on far horizon silhouettes (looked at).
 * It moves nothing on `LOCATION`, `ACCIDENT` or `BACKSTAB`: every `SP_1NODE` their walk visits is within 2.7, 6.1 and 7.4 km of their paths.
 
 _Source: [The scenery detail capped at the fog's end (#2458)](../../work/2026-12/2129_web-player/journal.md#the-scenery-detail-capped-at-the-fogs-end-2458)._
@@ -319,7 +319,7 @@ _Source: [The scenery detail capped at the fog's end (#2458)](../../work/2026-12
   _Source: [2026-12-04: which gates keep `PLAYONE`'s split distance](../../work/2026-12/1738_modern-far-town/journal.md#2026-12-04-which-gates-keep-playones-split-distance)._
 
 * **Capping the scaled split distance itself, `min(split × 32, max(split, N))`, to bound the modern look's scenery.**
-  `INTRO` and `BALLOON` stay at 116,000 props for N = 1,000 to 4,000 (a shift-3 lens, not traced); at N = 500 `INTRO` falls only to 76,514 and `BOMB`'s far town goes back to blocks, so the fog-end cap (section 4.6) is adopted.
+  `INTRO` and `BALLOON` stay at 116,000 props for N = 1,000 to 4,000 (probably a shift-3 lens; not traced); at N = 500 `INTRO` falls only to 76,514 and `BOMB`'s far town goes back to blocks, so the fog-end cap (section 4.6) is adopted.
   _Source: [the #2458 plan](https://github.com/neilsh/stunt-reel/issues/2458)._
 
 ## 6. Open questions
