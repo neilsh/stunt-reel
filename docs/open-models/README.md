@@ -19,7 +19,7 @@ Per-family detail stays in the family's issue or work folder, not here.
 A model is the same kind of object as the game shape, keeps its general dimensions and fits the same basic description, but it need not match the shape exactly.
 A little different or more detailed is preferred: spend spare triangles on detail the game leaves out, rather than on copying its faces.
 Grade kind and silhouette, not sameness, with the #2272 rubric (two notes added by the #2559 sample): `wrong-look` is a clear miss in outline, colour family or pattern, or a missing notable detail of the game shape; a different colour, layout or roof is not one when the kind reads the same.
-The blind grade adds `too-close`: ours reads as a copy (same masses, roofs and colours on the same parts) and `same-lettering` (the game's own words on a sign), each of which fails the row; only Neil's recorded answer waives it (#2559).
+The blind grade adds `too-close`: ours reads as a copy (same masses, roofs and colours on the same parts) and `same-lettering` (the game's own words on a sign), each of which fails the row; only Neil's recorded answer waives `too-close`, while `same-lettering` takes a written reason (#2559).
 
 A kind-based family's row says what, and the template says how: `kind` (a snake_case enum of the family), `seed`, and optionally `front`, `style` and `features`, all named by eye, never a size or a place; no sign words, only the family's pictograms ([#2559](https://github.com/neilsh/stunt-reel/issues/2559)). _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md); the notes, `too-close` and the row contract: [#2559](https://github.com/neilsh/stunt-reel/issues/2559)._
 

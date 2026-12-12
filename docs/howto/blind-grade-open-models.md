@@ -52,7 +52,7 @@ The [`reviewer`](../../.claude/agents/reviewer.md) blocks an open-model PR whose
    Waived: 0x0642 unsure — <why>
    ```
 
-   Each row whose last grade is not `ok` gets a `Waived: 0x.... <verdict> — <why>` line; any written reason may waive a row (Neil, 2026-12-12), except a `too-close` or `same-lettering` row, which only Neil's recorded answer waives: link his comment in the `Waived:` line (#2559 D6).
+   Each row whose last grade is not `ok` gets a `Waived: 0x.... <verdict> — <why>` line; any written reason may waive a row (Neil, 2026-12-12), except a `too-close` row, which only Neil's recorded answer waives: link his comment in the `Waived:` line (#2559 D6).
    A PR that changes no row's drawing says `Blind grades: none — no prop draws differently` instead.
 
 ## Who grades
