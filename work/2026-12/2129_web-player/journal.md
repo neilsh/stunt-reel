@@ -550,3 +550,12 @@ The native CLI's stores of the whole of `TAKELEAD` on open models (`stuntreel TA
 
 `TAKELEAD`'s worker is done 1.2-1.4 s after navigation either way; its reply then waits 4-5 s for the page's thread in most loads on both builds (§ [The open models' 3.3 s wait traced (#2445)](#the-open-models-33-s-wait-traced-2445)), and two of seven loads on `b4cc113` escaped it (none of five after).
 A first cut asked for the people zip only after the base models landed, and its worker then started 4.4 s after it was created, behind the same block; asking as soon as the film is chosen fixed that.
+
+## Shape-pack order and the order zips (#2403)
+
+The player page has a "Shape packs" list (keep box, up/down, reset; saved in `localStorage` as `stunt-reel-player-packs`), and a change refits the open models in the worker with the new order, then `Player::reload_keeping_time` redraws the film at its tick on them.
+`mise run open-assets` now divides the fit's files three ways (`python/stunt_reel/open_assets.py` `split`): base 1,714,174 bytes (372 files), `people` 4,074,612 bytes (26 files, as #2491), and one order zip, `kenney` 1,110,000 bytes (70 files), the building, lot and wall models `kenney` covers that the default order never resolves.
+The other table packs read nothing the base lacks, so they have no order zip; a default-order visit fetches the base zip alone (plus `people` for a film that needs it), as before.
+A reorder to a non-default order fetches the `kenney` zip once the order holds `kenney`; each fit takes the next generation number, so an older fit's reply is dropped whatever zips it had.
+In Chromium (lavapipe) the default load fetched the base zip alone; moving `kenney` up four places fetched `open-kenney-order-*.zip` and the status read "The open models follow the new pack order."
+The budget gate now measures the base zip; `wasm-fit.mjs` fits from the base and `people` zips, the default order's whole fit, so its figures stay comparable.

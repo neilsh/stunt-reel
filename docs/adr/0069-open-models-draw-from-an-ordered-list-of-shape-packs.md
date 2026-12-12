@@ -36,6 +36,9 @@ A solid box also hides a gap: it reads as a model.
 * **Below every pack, a prop draws as a wireframe of its box.**
   It is the existing `wireframe` generator (`open_model_gen/mod.rs`) fitted to the prop's box, which a film's actor with no row already draws as (`fill_open_model_shapes` in `scene/film.rs`).
   Collision, contact and solidity still use the box and the row's flags.
+* **The web player ships the packs as a base zip, a film zip and order zips (#2403).**
+  The base zip holds every table and the files the default order and the `generated` pack read; `people` has its own zip, fetched for a film that names one of its ids and whose pack is in the order; a pack with files the base lacks (the `kenney` building models behind `generated`) has an order zip, fetched only when the saved order is not the default and holds the pack.
+  The page saves the order in `localStorage` and refits in the worker when it changes.
 * **The default order is `parts, sand3d, people, picks, generated, kenney`**, which the owner chose after the picks sheets (his Q11 order was `sand3d, generated, kenney`); `parts` joined it first after his go on the port, and the 23 posed people moved from `picks` to their own `people` pack just ahead of it, so the web player can fetch their models only for a film that names one (amended for #2449, #2507 and #2491).
   Today's rows move out of `prop_assets.toml` into two table packs:
   `picks` holds the ids whose model beats a generator by default, the ones the sheets showed better than the generator: the 23 posed people, the towers, the 2 tanks and the 3 hangars (37 ids at acceptance; four control towers went back to new generators in #2488, and the people moved to their own `people` pack in #2491, leaving 10);

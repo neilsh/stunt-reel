@@ -14,11 +14,11 @@ A template builds within it, and `every_sand3d_model_is_within_its_triangle_budg
 
 | Figure | What it counts | Gates |
 |---|---|---|
-| open-assets zip bytes | One zip of every file the full fit reads (the default order, `people` included), deflated at level 9 with fixed timestamps; the web player ships the same files as a base zip and a `people` zip fetched only for a film that needs it (`mise run open-assets`, #2491), so this is not what one visit downloads | yes |
+| open-assets base zip bytes | The base zip the web player always downloads (`mise run open-assets`): the default and `generated`-alone fits' files and every non-film pack table, deflated at level 9 with fixed timestamps; the `people` zip (fetched only for a film that needs it, #2491) and the per-pack order zips (fetched only for a non-default Shape packs order, #2403) are reported by `mise run open-assets`, not gated | yes |
 | placed island triangles | The sum over props of the mesh's triangles times its shape's `near` placements in `shapes.csv`; a prop without a mesh counts 0 | yes |
 | native fit ms | The best of three `load_open_models` calls, release build | no |
 | native peak memory bytes | The process's peak resident memory (`VmHWM`, Linux only) | no |
-| wasm fit ms, wasm heap bytes | With `--wasm`: the player's own `fit_open_models` under `bun`, best of three, and the heap after it | no |
+| wasm fit ms, wasm heap bytes | With `--wasm`: the player's own `fit_open_models` under `bun` on the base and `people` zips (the default order's whole fit), best of three, and the heap after it | no |
 
 The two gated figures are deterministic: the same tree and toolchain give the same bytes and count on any machine (another `zlib` build could deflate to other bytes).
 Timings and memory vary by runner, so they only report.

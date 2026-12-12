@@ -136,10 +136,10 @@ Every open-model PR also attaches `mise run open-model-stills` and its sheet to 
 - **P2b** (web settings, after #2136 draws open models on the page): a "Shape packs" `<details>` in `player.astro` listing each pack with a checkbox, up and down buttons and a reset to default; saved in `localStorage`; a change asks the worker to refit (ADR 0068) and swaps the models in when they arrive.
   Check: by hand in Chrome, and a Playwright smoke run if #2136 has one.
   Route: `light`, dsh.
-- **P2c** (web delivery, after #2136 builds the open-assets zip, and before P5): the zip builder puts `data/open/packs/*.toml` in the base zip and each GLB pack's models in its own content-named zip; `fit_open_models` takes the base zip and the pack zips its order names; the page fetches a pack's zip only when the order holds the pack.
-  With `sand3d` first by default every visitor still fetches it, so the web plan's 3 MB budget becomes 3 MB for the base zip plus 4 MB for the sand3d zip (Q-B).
-  Tests: `fit_open_models_reads_a_pack_from_its_own_zip` (wasm), and the builder's test that the base zip holds every pack table.
-  Route: `light`, dsh.
+- **P2c** (web delivery; as built in #2403, after #2136 built the open-assets zip and #2491 split off the `people` zip): the builder divides the default fit's files into a base zip (every table, the files the default and `generated`-alone fits read), a `film` zip per lazily fetched pack (`people`) and an `order` zip per table pack that reads files the base lacks (`kenney`'s building models, about 1.1 MB), each content-named; `fit_open_models` takes the list of zips and an order; the page fetches an order zip only when the saved order is not the default and holds the pack.
+  The base zip, not one zip of the whole fit, is what the budget gate measures (3 MB cap, Q-B); sand3d's GLBs deflate to about 0.3 MB and stay in the base, so the 4 MB sand3d zip of Q-B is not built.
+  Tests: `test_sample_orders_fit_from_the_zips_they_fetch`, `test_no_file_is_in_two_zips`, `test_the_base_holds_every_non_film_pack_table`, and `lazy-packs.test.ts`.
+  Route: Claude, dsh for `packs.ts`.
 - **Acceptance**: R3; the CLI and the page render the same frame for the same order.
 - **Neil reviews**: a screenshot of the settings list.
 

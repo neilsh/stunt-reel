@@ -18,6 +18,8 @@ export interface FitZip {
 export interface FitRequest {
   zips: FitZip[];
   module: WebAssembly.Module;
+  /** The shape-pack order, comma-separated; absent for the default order (#2403). */
+  order?: string;
 }
 
 /** The worker's stages, each in ms since the Unix epoch (#2445). */
@@ -47,7 +49,7 @@ const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map((b) => b.toSt
 
 self.onmessage = async (event: MessageEvent<FitRequest>) => {
   const request = now();
-  const { zips: wanted, module } = event.data;
+  const { zips: wanted, module, order } = event.data;
   try {
     let instantiated = 0;
     const download = async ({ url }: FitZip) => {
@@ -68,7 +70,7 @@ self.onmessage = async (event: MessageEvent<FitRequest>) => {
     const checked = now();
     const fitted = fit_open_models(
       zips.map((zip) => new Uint8Array(zip)),
-      undefined,
+      order,
     );
     const fittedAt = now();
     let models: Uint8Array;

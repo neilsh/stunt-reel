@@ -31,13 +31,17 @@ fn assets(source: &MemSource) -> OpenAssets<'_> {
     }
 }
 
-/// Fits the open models in the zips `zips`, the base zip first, each laid out as the repository
-/// lays out `data/open/` and `assets/packs/`, drawing props from `order`'s packs;
-/// [`stunt_scene::handoff::encode_open_models`] encodes them for the page.
+/// Fits the open models in the zips `zips`, the base zip first, drawing props from `order`'s packs.
+///
+/// Each zip is laid out as the repository lays out `data/open/` and `assets/packs/`, and
+/// [`stunt_scene::handoff::encode_open_models`] encodes the models for the page.
 ///
 /// # Errors
 /// A message naming the file when a zip or a table in it cannot be read.
-pub fn fit_open_models(zips: &[&[u8]], order: &stunt_scene::PackOrder) -> Result<OpenModels, String> {
+pub fn fit_open_models(
+    zips: &[&[u8]],
+    order: &stunt_scene::PackOrder,
+) -> Result<OpenModels, String> {
     let source = zips_source(zips)?;
     load_open_models(&assets(&source), order)
 }
@@ -98,7 +102,8 @@ mod tests {
     #[test]
     fn fit_open_models_follows_the_order() {
         let zip = open_zip();
-        let error = fit_open_models(&[&zip], &PackOrder::parse("picks,nosuch").unwrap()).unwrap_err();
+        let error =
+            fit_open_models(&[&zip], &PackOrder::parse("picks,nosuch").unwrap()).unwrap_err();
         assert!(error.contains("nosuch"), "{error}");
         assert!(error.contains("generated, picks"), "{error}");
         fit_open_models(&[&zip], &PackOrder::parse("generated").unwrap())

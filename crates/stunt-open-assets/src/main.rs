@@ -2,10 +2,11 @@
 //! root per line, sorted and spelled as on disk: the web player's open-assets zip holds exactly
 //! these (#2136, ADR 0068).
 //!
-//! `stunt-open-assets [--budget] [--without PACK]... [ROOT]`: `ROOT` is the checkout, holding
+//! `stunt-open-assets [--budget] [--without PACK]... [--only PACK] [ROOT]`: `ROOT` is the checkout, holding
 //! `data/open/` and `assets/packs/`; the current directory by default. `--without PACK` fits
 //! with the default order less `PACK`, so the list leaves out the files only that pack reads:
-//! the base zip of a lazily fetched pack (#2491). With `--budget` it prints instead one JSON
+//! the base zip of a lazily fetched pack (#2491). `--only PACK` fits with the order `[PACK]`
+//! alone, so the list holds what that pack's table and models need (#2403). With `--budget` it prints instead one JSON
 //! line of the fit's budget figures (`docs/open-models/budget.md`): `placed_triangles`, `fit_ms`
 //! (the best of three loads) and `peak_rss_bytes` (`null` off Linux).
 
@@ -174,6 +175,9 @@ fn parse_args(
         } else if arg == "--without" {
             let pack = args.next().ok_or("--without needs a pack name")?;
             order = order.without(&pack.to_string_lossy());
+        } else if arg == "--only" {
+            let pack = args.next().ok_or("--only needs a pack name")?;
+            order = PackOrder::parse(&pack.to_string_lossy())?;
         } else if root.is_none() {
             root = Some(PathBuf::from(arg));
         } else {
@@ -273,6 +277,25 @@ mod tests {
         assert!(args(&["--budget"]).unwrap().0);
         args(&["--without"]).unwrap_err();
         args(&["a", "b"]).unwrap_err();
+    }
+
+    #[test]
+    fn the_only_listing_reads_one_packs_table_and_models() {
+        let root = workspace_root();
+        let only = fitted_files(&root, &PackOrder::parse("kenney").unwrap()).unwrap();
+        assert!(
+            only.contains(&"data/open/packs/kenney.toml".to_owned()),
+            "{only:?}"
+        );
+        assert!(
+            !only
+                .iter()
+                .any(|f| f.starts_with("assets/packs/quaternius/posed/")),
+            "no people models"
+        );
+        let args = |list: &[&str]| parse_args(list.iter().map(std::ffi::OsString::from));
+        assert_eq!(args(&["--only", "kenney"]).unwrap().1.names(), ["kenney"]);
+        args(&["--only"]).unwrap_err();
     }
 
     #[test]

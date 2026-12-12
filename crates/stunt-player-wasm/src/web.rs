@@ -235,6 +235,19 @@ impl Player {
         Ok(())
     }
 
+    /// Redraws the loaded film with the open models now on the page, at the same tick: a new
+    /// shape-pack order's models take effect without restarting the film (#2403).
+    pub fn reload_keeping_time(&mut self) -> Result<(), JsValue> {
+        let Some(film) = self.film.clone() else {
+            return Ok(());
+        };
+        let tick = self.clock.tick();
+        let look = self.look;
+        self.load(film, look)?;
+        self.clock.seek(tick);
+        Ok(())
+    }
+
     /// Which shapes the loaded film draws: `own`, `game` or `open`; empty with no film.
     #[must_use]
     pub fn shapes(&self) -> String {
@@ -705,7 +718,10 @@ impl FittedModels {
 /// drawing props from the packs `order` names (comma-separated, first wins), or the default order
 /// when it is absent.
 #[wasm_bindgen]
-pub fn fit_open_models(zips: Vec<js_sys::Uint8Array>, order: Option<String>) -> Result<FittedModels, JsValue> {
+pub fn fit_open_models(
+    zips: Vec<js_sys::Uint8Array>,
+    order: Option<String>,
+) -> Result<FittedModels, JsValue> {
     let order = match order {
         Some(text) => stunt_scene::PackOrder::parse(&text).map_err(js_error)?,
         None => stunt_scene::PackOrder::default(),
