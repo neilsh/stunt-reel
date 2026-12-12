@@ -141,6 +141,10 @@ run = "uv run python python/scripts/glb_check.py"
 description = "[re] Generate the extruded Quantico Bold letter glyphs in assets/packs/quantico-letters/ with Blender's bpy, set up in build/bpy-venv on first use (mise run letter-glbs -- [--only A,g,arrow_up] [--check])"
 run = "uv run python python/scripts/letter_glbs.py"
 
+[tasks.runway-glyphs]
+description = "[re] Bake the Open Runway Numbers glyphs that runway designators paint into flat_plan/runway_glyphs.rs (mise run runway-glyphs -- [--check])"
+run = "uv run --with fonttools --with shapely python python/scripts/runway_glyphs.py"
+
 [tasks.blender-set-zip]
 description = "[re] Zip the Blender .SET add-on in tools/blender-set to build/stunt_set.zip, ready for Blender's Install from Disk (mise run blender-set-zip)"
 run = "uv run python python/scripts/blender_set_zip.py"

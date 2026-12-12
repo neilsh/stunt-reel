@@ -1,10 +1,15 @@
 //! Airfield compounds (issues #2302, #2303): runways, taxiways, aprons and pads painted onto a
 //! [`Canvas`] one piece after another, each later piece over those before it.
 
+use super::runway_glyphs::GLYPHS;
 use super::{
     ASPHALT, Canvas, LINE, MARKING, YELLOW, arc_length, colour, ear_pieces, from_to, is_convex,
     offset,
 };
+
+/// A glyph's cap height and the gap between stacked lines, in font units.
+const CAP: f32 = 900.0;
+const LINE_GAP: f32 = 450.0;
 
 /// The plan `flat:air:<pieces>` or `flat:plan:<pieces>` (the same family: `air` names airfield
 /// compounds, `plan` any other lot, junction or scene), its pieces joined by `:` and painted in
@@ -18,6 +23,9 @@ use super::{
 /// - `<colour>@o<x0>-<x1>,<z0>-<z1>`: an octagon filling that rectangle, its corners cut 0.3 of
 ///   its shorter side;
 /// - `<colour>@v<x>,<z>,<rx>,<rz>`: a diamond reaching `rx` along `x` and `rz` along `z`;
+/// - `<colour>@t<lines>/<turn>/x0-x1,z0-z1`: runway designator text, lines of digits, `C`, `L`
+///   or `R` joined by `.`, top first, each centred, in Open Runway Numbers glyphs stretched to
+///   fill that rectangle, their up `-z` turned `turn` (0 to 3) quarter turns toward `+x`;
 /// - `mark@`, `dash@` or `edge@<point>-<point>[-<point>...]`: a thin solid white, dashed white or
 ///   solid yellow line along the points;
 /// - `none@<shape>`: any shape above but a runway or a line, cut back to bare ground.
@@ -80,6 +88,9 @@ fn parts(shape: &str) -> Option<Vec<Vec<[f32; 2]>>> {
             [x0, z1 - c],
             [x0, z0 + c],
         ]]);
+    }
+    if let Some(args) = shape.strip_prefix('t') {
+        return text(args);
     }
     if let Some(args) = shape.strip_prefix('v') {
         let [x, z, rx, rz] = numbers::<4>(args)?;
@@ -201,6 +212,62 @@ fn keys(canvas: &mut Canvas, [low, high]: [[f32; 2]; 2]) {
     }
 }
 
+/// The convex pieces of `t<lines>/<turn>/<rect>` text (see [`compound`]).
+fn text(args: &str) -> Option<Vec<Vec<[f32; 2]>>> {
+    let (lines, rest) = args.split_once('/')?;
+    let (turn, area) = rest.split_once('/')?;
+    let turn = ["0", "1", "2", "3"].iter().position(|t| *t == turn)?;
+    let [low, high] = rect(area)?;
+    let mut pieces: Vec<Vec<[f32; 2]>> = Vec::new();
+    let mut baseline = 0.0;
+    for line in lines.split('.') {
+        let first = pieces.len();
+        let mut pen = 0.0;
+        for c in line.chars() {
+            let (_, advance, glyph) = GLYPHS.iter().find(|g| g.0 == c)?;
+            pieces.extend(
+                glyph
+                    .iter()
+                    .map(|piece| piece.iter().map(|[x, y]| [pen + x, baseline + y]).collect()),
+            );
+            pen += advance;
+        }
+        let set = pieces.get_mut(first..)?;
+        let (left, right) = extent(set.iter().flatten().map(|p| p[0]))?;
+        let shift = -f32::midpoint(left, right);
+        for point in set.iter_mut().flatten() {
+            point[0] += shift;
+        }
+        baseline -= CAP + LINE_GAP;
+    }
+    let (u0, u1) = extent(pieces.iter().flatten().map(|p| p[0]))?;
+    let (v0, v1) = extent(pieces.iter().flatten().map(|p| p[1]))?;
+    let [w, h] = [high[0] - low[0], high[1] - low[1]];
+    let place = |[x, y]: [f32; 2]| {
+        let (u, v) = ((x - u0) / (u1 - u0), (y - v0) / (v1 - v0));
+        match turn {
+            0 => [u.mul_add(w, low[0]), (-v).mul_add(h, high[1])],
+            1 => [v.mul_add(w, low[0]), u.mul_add(h, low[1])],
+            2 => [(-u).mul_add(w, high[0]), v.mul_add(h, low[1])],
+            _ => [(-v).mul_add(w, high[0]), (-u).mul_add(h, high[1])],
+        }
+    };
+    Some(
+        pieces
+            .into_iter()
+            .map(|piece| piece.into_iter().map(place).collect())
+            .collect(),
+    )
+}
+
+/// The least and greatest of `values`, if they differ.
+fn extent(values: impl Iterator<Item = f32>) -> Option<(f32, f32)> {
+    let (low, high) = values.fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), v| {
+        (lo.min(v), hi.max(v))
+    });
+    (low < high).then_some((low, high))
+}
+
 /// `x0-x1,z0-z1` as its low and high corners.
 fn rect(text: &str) -> Option<[[f32; 2]; 2]> {
     let (xs, zs) = text.split_once(',')?;
@@ -272,6 +339,27 @@ mod tests {
         let lined = mesh("flat:plan:grey@0-48,0-48:dash@24,0-24,48:edge@4,0-4,48").expect("lined");
         let plain = mesh("flat:plan:grey@0-48,0-48").expect("plain");
         assert!(lined.triangles.len() > plain.triangles.len());
+    }
+
+    #[test]
+    fn text_fills_its_rectangle_and_refuses_unknown_glyphs() {
+        // The text is stretched to its rectangle: half as wide, half the paint.
+        for name in [
+            "flat:air:paint@t26/2/0-48,0-48",
+            "flat:air:paint@t8.L/3/0-48,0-48",
+        ] {
+            assert!(covered(name) > 0.2, "{name}");
+        }
+        let half = covered("flat:air:paint@t1/0/0-24,0-48");
+        let whole = covered("flat:air:paint@t1/0/0-48,0-48");
+        assert!((2.0 * half - whole).abs() < 1e-4, "{half} {whole}");
+        for name in [
+            "flat:air:paint@tA/0/0-48,0-48",
+            "flat:air:paint@t8/4/0-48,0-48",
+            "flat:air:paint@t8/0",
+        ] {
+            assert!(mesh(name).is_none(), "{name}");
+        }
     }
 
     #[test]

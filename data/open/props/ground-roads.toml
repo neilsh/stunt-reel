@@ -279,7 +279,7 @@ generator = "flat:road"
 
 [[prop]]
 id = 0x0742
-generator = "flat:air:paint@0-16,42-48:paint@p12,0/16,0/4,42/0,42/0,39:paint@32-48,0-6:paint@44-48,6-15:paint@46,13-34,28~5:paint@34-38,27-48:paint@34-46,42-48:paint@44-48,36-45"
+generator = "flat:air:paint@t26/2/0-48,0-48"
 
 [[prop]]
 id = 0x0743
@@ -287,11 +287,11 @@ generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x0746
-generator = "flat:air:paint@p1,0/10,0/10,12/0,12/0,6:paint@p10,0/19,11/19,24/10,12:paint@0-2,12-36:paint@7-10,12-36:paint@p0,36/10,36/10,42/8,48/1,48/0,42:paint@46-48,0-36:paint@29-48,36-48"
+generator = "flat:air:paint@t8.L/3/0-48,0-48"
 
 [[prop]]
 id = 0x0747
-generator = "flat:air:paint@p1,0/10,0/10,12/0,12/0,6:paint@p10,0/19,11/19,24/10,12:paint@0-2,12-36:paint@7-10,12-36:paint@p0,36/10,36/10,42/8,48/1,48/0,42:paint@p30,0/36,0/36,36/29,36/29,4:paint@p29,36/48,36/48,48/30,48/29,41:paint@p36,12/48,0/48,12/37,24/36,24"
+generator = "flat:air:paint@t8.R/3/0-48,0-48"
 
 [[prop]]
 id = 0x0748
