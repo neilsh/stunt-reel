@@ -88,7 +88,7 @@ test("a kept entry is matched by its full URL", async () => {
 test("the service worker's own copy of route and prune agrees with offline.ts", async () => {
   const source = readFileSync(new URL("../../public/player/sw.js", import.meta.url), "utf8");
   const self = { location: { href: `${BASE}player/sw.js` }, addEventListener() {} };
-  const worker = new Function("self", `${source}\nreturn { route, prune };`)(self);
+  const worker = new Function("self", `${source}\nreturn { route, prune, pageKey };`)(self);
   const urls = [
     `${BASE}_astro/app.js`,
     `${BASE}open/open-assets-${ID}.zip`,
@@ -105,6 +105,7 @@ test("the service worker's own copy of route and prune agrees with offline.ts", 
     "https://x.test/elsewhere/_astro/app.js",
     "not a url",
   ];
+  expect(worker.pageKey(`${BASE}player/?film=x#y`)).toBe(`${BASE}player/`);
   for (const url of urls) expect(worker.route(url, BASE)).toBe(route(url, BASE));
   const entries = [`${BASE}_astro/old.js`, `${BASE}_astro/new.js`, `${BASE}player/`];
   const mine = fakeCache(...entries);

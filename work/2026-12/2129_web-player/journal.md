@@ -567,7 +567,7 @@ The budget gate now measures the base zip; `wasm-fit.mjs` fits from the base and
 After the page loads, `main.ts` sends the worker the URLs this load used, from its resource list plus the kit, catalogue and open-assets zips (the fit worker's fetches are not in the page's list); the worker fetches any it lacks, which is how the first visit fills the cache, and deletes the other hashed entries, which are earlier deploys'.
 The lazy and order zips are only retained when cached, never fetched ahead, so #2491's fetch-on-demand stands; the player page is cached without its query.
 A kit URL served from the cache is checked in the background with a `HEAD`; a 404 deletes it (decision of 2026-12-11).
-The check ran in headless Chromium against `bun run preview` of a local `mise run site` build with the kit staged: one online visit, a reload, then `setOffline(true)` and a reload; CTRY loaded (the status line's load time was 14 ms against 99 ms online) with 11 cache entries.
+The check ran in headless Chromium against `bun run preview` of a local `mise run site` build with the kit staged: one online visit, a reload, then `setOffline(true)` and a reload; CTRY loaded (the status line's load time was 14 ms against 99 ms online) with 9 cache entries.
 No library film was replayed offline (requirement 3's second half): films fetched through the library already sit in the film cache of #2415, which the worker does not touch, and this session had no hosted film scripts to stage.
 Not checked in a browser: the 404 deletion, which only `revalidateKit` in `sw.js` implements.
 
