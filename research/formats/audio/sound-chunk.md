@@ -67,7 +67,7 @@ _Source: [the 0x9C handler, the cue's start and the mixer](../../../work/2026-12
 | **Q-SND-01** | Type 1's banked layout | `PLAYONE.EXE` passes it to mixer mode 1 with a length of 0, which indexes a table at the data's start and walks blocks of data, repeat and end types (`0x1EF1E..0x1EFF1`); not followed further. 244 corpus chunks, none in the patched `RES\` ([`sound-files.md`](sound-files.md)). | `[Bounded Observation]` | `decode_sample` returns `None`; the web player plays it silent. |
 | **Q-SND-02** | Type-4 PC-speaker data | Stored for the PC-speaker path, not decoded. Of `COMMNSND.ZCR`'s 32 items, 28 are the 1-byte stub; the demo's `CTRY.ALL` holds one 1,839-byte type-4 chunk. | `[Bounded Observation]` | Not played. |
 | **Q-SND-03** | Whether type 2's rows mean the same in other releases | Every type-2 chunk of the corpus decodes cleanly with this table; chunks from other releases (unmatched ids under `0xC0`, `0xC1`, `0xC5`) were not listened to. | `[Supported Inference]` | Decode them with this table. |
-| **Q-SND-04** | Loading | `0x4E99` loads the chunk (`0x4C41`) when its cue starts; whether that reads the file or a copy loaded at film start is unread. | `[Bounded Observation]` | None needed to play. |
+| **Q-SND-04** | Loading (was `all.md` Q-ALL-03) | Q-ALL-03 inferred the chunks were loaded into Sound Blaster buffers at scene start; `0x4E99` loads the chunk (`0x4C41`) when its cue starts; whether that reads the file or a copy loaded at film start is unread. | `[Bounded Observation]` | None needed to play. |
 | **Q-SND-05** | Two odd chunks | Two community chunks in the sound range start `0x20` and `0xDB` (`FLASH.ALL`); whether they are sounds at all. | `[Bounded Observation]` | `decode_sample` returns `None`. |
 
 ---

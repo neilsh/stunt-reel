@@ -16,4 +16,6 @@ Neil agreed the layout on 2026-12-12 ([proposal](https://claude.ai/artifact/Ky9o
 The evidence is [`journal.md`](journal.md), with the per-song figures in [`songs.csv`](songs.csv).
 Re-running the analysis found that XMIDI intervals are 1/120 s, not 1/60 of a quarter note, so the first analysis's lengths, bar numbers and per-bar chords were wrong for every song not at 120 BPM; the note carries the corrected figures.
 
+`all.md`'s Q-ALL-03 (sound pre-caching) became `sound-chunk.md`'s Q-SND-04, narrowed by the 2247 reading that `0x4E99` loads a chunk when its cue starts; Q-ALL-06 and its Ruled out entry moved there too.
+
 Left open: an XMIDI reader in `stunt-core`, which music in the web player needs and which could regenerate the catalogue (filed as a follow-up); the type-1 banked form; type-4 PC-speaker data; the `.ESS` music's rate; which sound setting reads `.XMI`.
