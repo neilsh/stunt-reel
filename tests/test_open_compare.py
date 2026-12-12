@@ -162,6 +162,46 @@ def test_side_argv_uses_the_game_tree_only_without_a_sibling_all(tmp_path: Path)
         assert argv[-1] == "--clouds", "extra args go last"
 
 
+def test_side_argv_passes_the_pack_order_only_to_the_open_side(tmp_path: Path) -> None:
+    film = tmp_path / "bare" / "CTRY.FLM"
+    film.parent.mkdir()
+    film.write_bytes(b"")
+    game = open_compare.side_argv(
+        Path("/bin/stuntreel"),
+        film,
+        [700],
+        tmp_path / "out",
+        ["--clouds"],
+        open_models=False,
+        corpus=Path("/corpus"),
+        kit=Path("/kit"),
+        packs="kenney,generated",
+    )
+    opened = open_compare.side_argv(
+        Path("/bin/stuntreel"),
+        film,
+        [700],
+        tmp_path / "out",
+        ["--clouds"],
+        open_models=True,
+        corpus=Path("/corpus"),
+        kit=Path("/kit"),
+        packs="kenney,generated",
+    )
+
+    assert "--packs" not in game
+    at = opened.index("--packs")
+    assert opened[at : at + 2] == ["--packs", "kenney,generated"]
+    assert at < opened.index("--clouds")
+
+
+def test_parse_args_reads_the_pack_order() -> None:
+    args = open_compare.parse_args(["--ids", "0x1", "--packs", "generated"])
+
+    assert args.packs == "generated"
+    assert open_compare.parse_args(["--ids", "0x1"]).packs is None
+
+
 def test_draw_group_sheet_boxes_both_panels(tmp_path: Path) -> None:
     rows = []
     for n in range(2):
