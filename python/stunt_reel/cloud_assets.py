@@ -570,16 +570,16 @@ def _delete_pin_last(folder: Path) -> None:
     shutil.rmtree(folder)
 
 
-def _move_nested_pinned(into: Path, new: Path) -> None:
+def _move_nested_pinned(into: Path, new: Path, moved: list[Path]) -> None:
     """Moves each folder below *into* that holds its own :data:`PIN_FILE` to the same place in *new*.
 
     Such a folder is another archive's (an ``on_demand`` one nested in *into*'s folder), so a
-    fetch replacing *into* keeps it rather than deleting what that archive's fetch wrote.
+    fetch replacing *into* keeps it rather than deleting what that archive's fetch wrote. Each
+    folder moved is appended to *moved* as it goes, for :func:`_restore_nested` to undo.
 
     Raises:
         CloudAssetsError: *new* already holds a nested folder's path.
     """
-    moved: list[Path] = []
     for pin in sorted(into.rglob(PIN_FILE), key=lambda p: len(p.parts)):
         inner = pin.parent
         if inner == into or any(inner.is_relative_to(m) for m in moved):
@@ -592,12 +592,20 @@ def _move_nested_pinned(into: Path, new: Path) -> None:
         moved.append(inner)
 
 
+def _restore_nested(into: Path, new: Path, moved: list[Path]) -> None:
+    """Moves each folder of *moved* back from *new* to its place under *into*, as far as it can."""
+    for inner in moved:
+        with contextlib.suppress(OSError):
+            inner.parent.mkdir(parents=True, exist_ok=True)
+            (new / inner.relative_to(into)).rename(inner)
+
+
 def _extract(archive: Archive, data: bytes, into: Path, *, replace_unmarked: bool) -> None:
     """Unpacks *data* and its :data:`PIN_FILE` into ``<into>.new/``, then moves that to *into*.
 
-    An existing *into* is deleted just before the rename, its pin file last (ADR 0042), after
-    any folder in it that holds its own pin file moves into ``<into>.new/``: a
-    delete that stops partway leaves the old pin for the next fetch to replace, and a failed
+    A folder in an existing *into* that holds its own pin file moves into ``<into>.new/`` first,
+    and back again if a later step fails. *into* is then deleted just before the rename, its pin
+    file last (ADR 0042): a delete that stops partway leaves the old pin for the next fetch to replace, and a failed
     rename leaves *into* absent for the next fetch to fill. A leftover ``<into>.new/`` is
     deleted only when it holds a pin file, or with *replace_unmarked*.
     """
@@ -611,6 +619,7 @@ def _extract(archive: Archive, data: bytes, into: Path, *, replace_unmarked: boo
         shutil.rmtree(new)  # left by an interrupted earlier fetch
     new.mkdir(parents=True)
     step = f"unpack {archive.key}"
+    moved: list[Path] = []
     try:
         # Written first, so a .new this fetch leaves behind is known as its own.
         (new / PIN_FILE).write_text(f"{archive.key}\n", encoding="utf-8", newline="\n")
@@ -618,12 +627,13 @@ def _extract(archive: Archive, data: bytes, into: Path, *, replace_unmarked: boo
             tar.extractall(new, filter="data")
         if into.exists():
             step = f"keep the archive folders nested in {into}"
-            _move_nested_pinned(into, new)
+            _move_nested_pinned(into, new, moved)
             step = f"delete {into} to replace it"
             _delete_pin_last(into)
         step = f"rename {new} to {into}"
         new.rename(into)
-    except (tarfile.TarError, compression.zstd.ZstdError, OSError) as err:
+    except (tarfile.TarError, compression.zstd.ZstdError, OSError, CloudAssetsError) as err:
+        _restore_nested(into, new, moved)
         shutil.rmtree(new, ignore_errors=True)
         raise CloudAssetsError(f"{archive.name}: cannot {step}: {err}") from err
 

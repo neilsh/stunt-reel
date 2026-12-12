@@ -1010,3 +1010,36 @@ def test_fetch_keeps_a_nested_archive_folder_when_it_replaces_the_outer(tmp_path
     assert (into / "RES" / "GAME.RES").read_bytes() == b"v2"
     assert (into / "film" / "frames" / "meta.json").read_bytes() == b"{}"
     assert not (into / "loose").exists()
+
+
+def test_fetch_whose_delete_fails_puts_a_nested_archive_folder_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old, old_data = _packed(tmp_path / "old", {"RES/GAME.RES": b"v1"})
+    new, new_data = _packed(tmp_path / "new", {"RES/GAME.RES": b"v2"})
+    data_root = tmp_path / "data"
+    into = data_root / "corpus" / "stuntisl"
+    fetch(old, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(old_data))
+    _write(into / "film", {PIN_FILE: b"v2/film-1\n", "frames/meta.json": b"{}"})
+
+    def locked(_folder: Path) -> None:
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(cloud_assets, "_delete_pin_last", locked)
+    with pytest.raises(CloudAssetsError, match="cannot delete"):
+        fetch(new, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(new_data))
+    assert (into / "film" / "frames" / "meta.json").read_bytes() == b"{}"
+    assert not into.with_name("stuntisl.new").exists()
+
+
+def test_fetch_refuses_a_nested_folder_the_outer_archive_also_holds(tmp_path: Path) -> None:
+    old, old_data = _packed(tmp_path / "old", {"RES/GAME.RES": b"v1"})
+    new, new_data = _packed(tmp_path / "new", {"RES/GAME.RES": b"v2"})
+    data_root = tmp_path / "data"
+    into = data_root / "corpus" / "stuntisl"
+    fetch(old, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(old_data))
+    _write(into / "RES", {PIN_FILE: b"v2/res-1\n"})
+    with pytest.raises(CloudAssetsError, match="is in both"):
+        fetch(new, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(new_data))
+    assert (into / "RES" / PIN_FILE).exists()
+    assert (into / "RES" / "GAME.RES").read_bytes() == b"v1"
