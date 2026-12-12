@@ -117,8 +117,7 @@ fn every_model_lies_along_its_box() {
             if (tx >= tz) != (bx >= bz) {
                 failures.push(format!(
                     "{:#06x} ({pack}): box {bx:.2} x {bz:.2} m, mesh {sx:.2} x {sz:.2} m, turns {turns}; \
-                     give the mesh a strict long axis (as vehicle: meshes do), use :z or yaw, \
-                     or allowlist it after checking its sheet",
+                     give the mesh a strict long axis (as vehicle: meshes do), or use :z or yaw",
                     p.id
                 ));
             }

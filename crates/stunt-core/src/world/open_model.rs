@@ -2833,6 +2833,20 @@ mod tests {
         }
     }
 
+    /// `fit_turns` is the turns `fitted` applies: a `z`-long mesh turns a quarter in an `x`-long
+    /// box, plus its `yaw_quarters`, and nothing when it keeps its orientation (#2511).
+    #[test]
+    fn fit_turns_matches_the_turns_fitted_applies() {
+        let (min, max) = ([0.0; 3], [4.0, 1.0, 1.0]);
+        assert_eq!(z_long(false).fit_turns(min, max), 1);
+        assert_eq!(z_long(true).fit_turns(min, max), 0);
+        let yawed = OpenModelMesh {
+            yaw_quarters: 3,
+            ..z_long(false)
+        };
+        assert_eq!(yawed.fit_turns(min, max), 0);
+    }
+
     /// A square box turns a `z`-long mesh a quarter unless it keeps its orientation (D1, #2406).
     #[test]
     fn a_kept_orientation_mesh_is_not_turned_in_a_square_box() {
