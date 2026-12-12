@@ -247,12 +247,12 @@ yaw = 2
 [[prop]]
 id = 0x02B9
 solid = true
-generator = "billboard"
+generator = "prop:callbox:post"
 
 [[prop]]
 id = 0x02BA
 solid = true
-generator = "billboard"
+generator = "prop:signpost:round"
 
 [[prop]]
 id = 0x02BB
@@ -1008,7 +1008,7 @@ id = 0x064E
 min = [-3.9, 0.0, -0.9]
 max = [3.9, 19.5, 0.9]
 solid = true
-generator = "billboard"
+generator = "billboard:red:red:3"
 
 [[prop]]
 id = 0x0650
@@ -1022,7 +1022,7 @@ id = 0x0652
 min = [-0.9, 0.0, -3.9]
 max = [0.9, 19.5, 3.9]
 solid = true
-generator = "billboard"
+generator = "billboard:maroon:red:3"
 
 [[prop]]
 id = 0x0654

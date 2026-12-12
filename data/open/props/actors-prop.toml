@@ -83,6 +83,21 @@ solid = true
 generator = "prop:toilet"
 
 [[prop]]
+id = 0x3F36
+solid = true
+generator = "prop:pavilion"
+
+[[prop]]
 id = 0x3F50
 solid = true
 generator = "prop:slide:water:z"
+
+[[prop]]
+id = 0x3F52
+solid = true
+generator = "prop:satellite:upright"
+
+[[prop]]
+id = 0x402A
+solid = true
+generator = "prop:drive-in"

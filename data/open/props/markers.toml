@@ -29,7 +29,7 @@ generator = "flag:hoist:white-red"
 [[prop]]
 id = 0x3D06
 solid = true
-generator = "billboard"
+generator = "prop:bar-sign"
 
 [[prop]]
 id = 0x3D07
@@ -46,12 +46,12 @@ generator = "flag:bands-v:black-yellow-red"
 [[prop]]
 id = 0x3D09
 solid = true
-generator = "billboard"
+generator = "billboard:brown:grey:2:lines-gold"
 
 [[prop]]
 id = 0x3D0A
 solid = true
-generator = "billboard"
+generator = "billboard:green:brown:2:plane-white"
 
 [[prop]]
 id = 0x3D0B
@@ -94,7 +94,7 @@ generator = "flag:canton:blue-white-red"
 [[prop]]
 id = 0x3D12
 solid = true
-generator = "billboard"
+generator = "prop:hung-sign:board"
 
 [[prop]]
 id = 0x3D13
@@ -105,7 +105,7 @@ generator = "flag:bands-h:yellow-blue-red"
 [[prop]]
 id = 0x3D14
 solid = true
-generator = "billboard"
+generator = "prop:hung-sign:banner"
 
 [[prop]]
 id = 0x3D15
@@ -137,7 +137,7 @@ generator = "sign:square:white-red-red:bar-white"
 [[prop]]
 id = 0x3D1A
 solid = true
-generator = "billboard"
+generator = "prop:rx"
 
 [[prop]]
 id = 0x3D1B
@@ -336,22 +336,22 @@ generator = "flag:bands-h:red-white-white"
 [[prop]]
 id = 0x3D3D
 solid = true
-generator = "billboard"
+generator = "blade:green:blue"
 
 [[prop]]
 id = 0x3D3E
 solid = true
-generator = "billboard"
+generator = "blade:dark:orange"
 
 [[prop]]
 id = 0x3D3F
 solid = true
-generator = "billboard"
+generator = "blade:red:tan"
 
 [[prop]]
 id = 0x3D40
 solid = true
-generator = "billboard"
+generator = "blade:red:tan:wedge"
 
 [[prop]]
 id = 0x3D41
@@ -491,7 +491,7 @@ generator = "marker:totem"
 [[prop]]
 id = 0x3D5A
 solid = true
-generator = "billboard"
+generator = "prop:board:toxic"
 
 [[prop]]
 id = 0x3D5B

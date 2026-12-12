@@ -5,24 +5,9 @@ group = "actors-billboard"
 [[prop]]
 id = 0x0653
 solid = true
-generator = "billboard"
+generator = "billboard:maroon:maroon:3"
 
 [[prop]]
 id = 0x0655
-solid = true
-generator = "billboard"
-
-[[prop]]
-id = 0x3F36
-solid = true
-generator = "billboard"
-
-[[prop]]
-id = 0x3F52
-solid = true
-generator = "billboard"
-
-[[prop]]
-id = 0x402A
 solid = true
 generator = "billboard"
