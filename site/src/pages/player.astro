@@ -60,6 +60,11 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       #packs { flex-basis: 100%; }
       #controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
       #controls label { display: inline-flex; gap: 6px; align-items: center; }
+      /* The camera previews (#2574): one button per film camera, each with its canvas. */
+      #previews-strip { flex-basis: 100%; display: flex; gap: 8px; overflow-x: auto; }
+      #previews-strip[hidden] { display: none; }
+      #previews-strip button { display: flex; flex-direction: column; gap: 4px; padding: 4px; background: #222; color: #eee; border: 1px solid #556; }
+      #previews-strip canvas { display: block; width: 160px; height: 120px; }
       /* The seek bar with the film's events marked above it (#2245): thin grey ticks for camera
          cuts, taller orange ones for explosions and blue ones for titles. The strip is inset by
          half the range's thumb, so a mark sits over the thumb's centre at its tick. */
@@ -168,6 +173,8 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
           <option value="orbit">Orbit</option>
           <option value="free">Free</option>
         </select></label>
+        <button type="button" id="previews" aria-pressed="false" disabled>Previews</button>
+        <div id="previews-strip" hidden></div>
         <button id="play" type="button" disabled>Pause</button>
         <button id="sound" type="button" disabled aria-pressed="false">Sound off</button>
         <label>Speed <select id="speed" disabled>

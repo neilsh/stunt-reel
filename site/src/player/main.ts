@@ -8,6 +8,7 @@ import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
 import type { FitReply, FitRequest, FitZip } from "./fit-worker.ts";
 import { effectiveOrder, FitGeneration, orderZipsToFetch, zipsToFetch, type LazyZip, type OrderZip } from "./lazy-packs";
 import { isDefaultPacks, movePack, readPacks, serializePacks, setKept, type PackSetting } from "./packs";
+import { createPreviewStrip, type PreviewStrip } from "./previews";
 import { filmId, holdFilm, ownLabel, sortOwnFiles, type Held, type OwnFile, type OwnFilm } from "./own/files";
 import { chosenFiles, droppedFiles } from "./own/pick";
 
@@ -33,6 +34,8 @@ const recordButton = $<HTMLButtonElement>("record");
 const ownButton = $<HTMLButtonElement>("own");
 const ownInput = $<HTMLInputElement>("own-folder");
 const ownGroup = $<HTMLOptGroupElement>("own-films");
+const previewsButton = $<HTMLButtonElement>("previews");
+const previewsStrip = $<HTMLDivElement>("previews-strip");
 
 /** `?debug` in the address turns on the shape inspector (#2249): click an object to see its shape. */
 const debug = new URLSearchParams(location.search).has("debug");
@@ -99,6 +102,37 @@ async function webgpuProblem(): Promise<string | null> {
 }
 
 let player: Player;
+/** The camera previews (#2574) the wasm player grows later; absent until it does. */
+type PreviewPlayer = Player & {
+  set_previews?(canvases: HTMLCanvasElement[]): void;
+  clear_previews?(): void;
+};
+/** The camera preview strip, made on first use. */
+let strip: PreviewStrip | null = null;
+
+/** The strip, made once; its host calls the player only while the strip is open. */
+function previewStrip(): PreviewStrip {
+  if (!strip) {
+    const previews = player as PreviewPlayer;
+    const supported = typeof previews.set_previews === "function";
+    strip = createPreviewStrip({
+      container: previewsStrip,
+      host: {
+        film_cameras: () => player.film_cameras(),
+        set_previews: supported ? (canvases) => previews.set_previews!(canvases) : () => {},
+        clear_previews: supported ? () => previews.clear_previews!() : () => {},
+      },
+      choose: (index) => {
+        const name = player.film_cameras()[index];
+        if (name === undefined) return;
+        cameraSelect.value = name;
+        cameraSelect.dispatchEvent(new Event("change"));
+      },
+    });
+  }
+  return strip;
+}
+
 /** Scripts chosen in the film library, by catalogue id, for the Film menu's `lib:<id>` entries. */
 const scripts = new Map<string, Uint8Array>();
 /** The page's own wasm memory, for the memory figures (#2136). */
@@ -736,6 +770,7 @@ function listFilmCameras() {
     cameraSelect.value = "film";
     changeCamera();
   }
+  previewStrip().refresh();
 }
 
 /** Orbit and Free take the picture's pointer and wheel; the film's cameras do not. */
@@ -1126,6 +1161,7 @@ async function main() {
   void load();
 
   for (const control of [filmSelect, lookSelect, qualitySelect, cameraSelect, speedSelect, playButton, soundButton, seek]) control.disabled = false;
+  if (typeof (player as PreviewPlayer).set_previews === "function") previewsButton.disabled = false;
   if (typeof MediaRecorder !== "undefined" && typeof canvas.captureStream === "function") {
     recordButton.disabled = false;
     recordButton.addEventListener("click", () => (recorder ? stopRecording() : startRecording()));
@@ -1133,6 +1169,12 @@ async function main() {
     recordButton.title = "This browser cannot record video from the canvas.";
   }
   cameraSelect.addEventListener("change", changeCamera);
+  previewsButton.addEventListener("click", () => {
+    const current = previewStrip();
+    previewsButton.setAttribute("aria-pressed", String(!current.isOpen));
+    if (current.isOpen) current.close();
+    else current.open();
+  });
   wireSteering();
   if (debug) wireInspector();
   filmSelect.addEventListener("change", () => void load());
