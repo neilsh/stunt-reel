@@ -77,7 +77,7 @@ Editing a part restales every row of every template importing it, so batch such 
 
 ## 5. Budget
 
-The bake hands each model `budget`: ten times the game shape's triangles clamped to 200-2,000, cut to `max(60, 100000 // near)` for a shape with `near` near placements on the island, never below the game's own count.
+The bake hands each model `budget`, the triangle cap the [open-models brief](../open-models/README.md#likeness) names.
 `style.facets_for(budget)` gives the facets per turn for round parts: 4 below 300 triangles, 8 below 1,000, else 12.
 Drop detail by tier (`if budget >= 300: parts += lamps(...)`), never by decimating.
 The Rust gate `every_sand3d_model_is_within_its_triangle_budget` is the check; the [resolution guide](https://github.com/Sandflow-ai/sand3d/blob/main/docs/guides/resolution.md) says what each verb costs.
@@ -133,9 +133,8 @@ The pull request posts, as PNGs in its project thread and never committed: the f
 - Pack modules run on Python 3.13 under the bpy wheel: no `lazy` imports, no `stunt_reel`.
 - An unused parameter fails lint (ARG); a parameter every row leaves at its default is a sign it is not needed.
 - `prop-sheet --packs` and `--packs-dir` only change the labels: the sheet draws the GLBs `data/open/packs/sand3d.toml` names, so bake a row (`bake-sand3d -- --only`) before you judge it on the sheet.
-- Open models draw in the island palette: a neutral grey or white shows as a cool blue-grey, a grey-green as olive or blue-grey (`#587a5a` draws olive, `#849484` blue-grey), and dark browns such as `#783818` as red; check each new colour on the sheet.
+- Open models draw in the island palette, so a drafted colour can land on another hue: see [Open models § Colour](../open-models/README.md#colour) and check each new colour on the sheet.
 - A 16-triangle ringed ball cannot take lumps: pushing its corners out makes shards; turn each ball instead, so neighbouring lobes do not line up into a square plan (found building `stunt-gen`'s `tree` template for the `parts` pack, which now draws the trees, #2449).
-- A light olive (luma over 120) snaps to vivid grass green once the canopy shades it; draft it about 12% darker (the same template, #2449).
 - A game shape's box can reach past what its sheet shows, to lines the game draws (an aerial, a wire): `0x06B8`'s solid part stops at half its height, so its row adds a thin mast to the top; place each piece against the box.
 - A parameter named like a part you import (`boat`'s `hull` colour beside `parts.hull.hull`) hides the part inside the head function: import the part under another name.
 - A stripe, emblem or lamp must stay inside the box: inset the body it sits on (`car.py` narrows the body to `body_w` for its stripes and camouflage, and shortens it by `LAMP` at each end for its lamps).
