@@ -2473,3 +2473,21 @@ on_demand = true
 key = "v2/captures-video-ufoact2-devscn23-84cf93e2e51bf440.tar.zst"
 sha256 = "84cf93e2e51bf440a6ff9bcea7a656bb8c3855c41b0c420bd1fad4522d7db8df"
 bytes = 562338
+
+[captures-video-windstrm-twiste]
+into = "captures-video/windstrm-twiste"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-windstrm-twiste-92a444ef7ad4cd2d.tar.zst"
+sha256 = "92a444ef7ad4cd2d13be1c5ea96f2dba89b3591524761327335158b3eae79902"
+bytes = 22017180
+
+[captures-video-windstrm-twiste2]
+into = "captures-video/windstrm-twiste2"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-windstrm-twiste2-e09de84ce51e35e5.tar.zst"
+sha256 = "e09de84ce51e35e5ead9923083e9b4bd2f16dae5851fcfb8e14eb5c3c4341bfb"
+bytes = 33416517
