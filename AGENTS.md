@@ -8,7 +8,7 @@
 
 1. **Asset isolation**: **NEVER** commit proprietary assets, executables, or original binary disks.
    All tests run offline on synthetic fixtures in [`tests/fixtures/`](tests/fixtures/README.md).
-   Documented exceptions follow [`NOTICE.md`](NOTICE.md).
+   Exceptions and open-model provenance follow [`NOTICE.md`](NOTICE.md).
 2. **Quality gate**: Before concluding a task or presenting code, **verify that `mise run check` passes** for what your branch touches; `-- --full` and CI run everything ([ADR 0038](docs/adr/0038-the-local-gate-runs-what-a-change-touches.md)), except that a docs-only pull request's CI runs the docs half ([ADR 0047](docs/adr/0047-ci-scopes-a-docs-only-pull-request.md)).
 3. **Architectural Invariants**: Code conforms to `[I1]`–`[I8]` (coordinates, flat arena, palette indices, 50 Hz ticks, coplanar decals, parity thresholds, a pure `stunt-core`, 8.3 paths), defined in [`docs/SPEC.md` § 2](docs/SPEC.md#2-system-architectural-invariants--guardrails).
 4. **Evergreen or dated**: a current fact goes in `research/` or `docs/` and is rewritten in place; a dated record goes in [`work/`](work/README.md) and is frozen once its work lands.
@@ -27,7 +27,7 @@ Cite these; never restate them:
 | **System Specification** | [`docs/SPEC.md`](docs/SPEC.md) | Goals, invariants, evidentiary tiers, verification matrix. |
 | **Architecture & 1-Hop Routing** | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`architecture-python.md`](docs/architecture-python.md) | Code path → governing anchors and research notes; Rust, then Python. |
 | **Anchor Registry** | [`python/stunt_reel/doc_anchors.py`](python/stunt_reel/doc_anchors.py) | Where each `[I*]`, `[FMT-*]`, `[MEM-*]` anchor is defined. |
-| **Runtime Memory Map** | [`research/playone-exe/memory-map.md`](research/playone-exe/memory-map.md) | Index, conventions, `DGROUP` offsets, and the memory-map files defining `[MEM-*]` anchors. |
+| **Runtime Memory Map** | [`research/playone-exe/memory-map.md`](research/playone-exe/memory-map.md) | Index, conventions, `DGROUP` offsets, and memory-map files defining `[MEM-*]` anchors. |
 | **Seam Contracts** | [`contracts/mod.rs`](crates/stunt-core/src/contracts/mod.rs) | Seams 1–4: VFS, trajectory, shape, capture and compare. |
 | **Project Setup & Tasks** | [`README.md`](README.md), [`docs/development.md`](docs/development.md) & [`mise.toml`](mise.toml) | Prerequisites and every task. |
 | **Reference Corpus** | [`corpus/README.md`](corpus/README.md) | Demo archive and community packages. |

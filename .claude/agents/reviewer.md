@@ -24,6 +24,7 @@ Skip `mise run check` when the diff touches only Markdown and CI is green at HEA
 Where the diff fixes an earlier finding, probe the new code with the inputs that broke the old one, and disable the fix once to run its test: the test must fail without it.
 Each verdict in the diff (adopt, ruled out, regression, within) cites only its own issue's, its ADR's or the parity loop rules' bars; a pin is a reference value, not a pass/fail line.
 After a move or split, search for every old path, symbol and section number in prose and comments as well as links.
+When the diff adds or changes values in `data/open/**/*.toml`, `assets/packs/*/rows/` or `assets/packs/*/templates/`, read the PR body and the work folder for how each value was made: one read from a game shape's faces or vertices (an `export-gltf` face dump, a vertex or face colour copied, a fraction measured off faces) beyond what [`NOTICE.md` § Game-derived data](../../NOTICE.md#game-derived-data) lists is `blocking`, unless the PR body links the owner's approval and the diff adds its NOTICE line.
 
 ## Where to review
 

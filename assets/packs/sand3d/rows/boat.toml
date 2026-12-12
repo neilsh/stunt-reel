@@ -1,5 +1,5 @@
 # The boat family's rows: templates/boat.py draws each id (docs/howto/write-a-sand3d-family-template.md).
-# Each row names its boat's kind and the colours read from the game shape; a colour left out is the template's default.
+# Each row names its boat's kind and the colours read from the game shape's faces (NOTICE.md); a colour left out is the template's default.
 # `mise run sand3d-rows -- --family boat` scaffolds the nine boat, sailboat, rowboat, tugboat and riverboat ids;
 # 0x413B (a speedboat the old generator drew as a liner) needs `--ids`.
 
