@@ -85,8 +85,7 @@ The Rust gate `every_sand3d_model_is_within_its_triangle_budget` is the check; t
 ## 6. Colour
 
 Use [`parts/style.py`](../../assets/packs/sand3d/parts/style.py)'s swatches or a `#rrggbb` per id, through `paint` (one `s3d.material` per part, before any copy; [guidelines](https://github.com/Sandflow-ai/sand3d/blob/main/docs/guidelines.md) §7).
-The palette has no true yellow: draw a yellow as ochre (`"ochre"`).
-Open models draw in the island's own palette, so a colour can land on a different hue (a sage green drew as khaki or blue-grey); check each on the sheet and pick the nearest that reads right.
+Open models draw in the island palette, so a colour can land on another hue: see [Open models § Colour](../open-models/README.md#colour) and check each on the sheet.
 The gate `every_sand3d_colour_is_near_the_island_palette` refuses a colour too far from every palette entry.
 
 ## 7. sand3d rules
@@ -122,9 +121,8 @@ A row that fails twice on the same thing goes to an Opus session.
 
 ## 10. Grade and evidence
 
-A model keeps the game shape's general dimensions and fits the same basic description (the same kind of object, recognisable), but it need not match the shape exactly; a little different or more detailed is fine, so grade silhouette and kind, not sameness (Neil, 2026-12-11); `wrong-look` stays the rubric's clear miss in outline, colour family or pattern, not a lack of exact sameness.
+What a model must look like is the [open-models brief](../open-models/README.md#likeness); tell the grader that more detail than the game is wanted, not a miss.
 An Opus agent grades every row `ok`, `wrong-look`, `wrong-kind` or `unsure` from sheets of a few rows each, so each cell stays legible, naming the game shape before ours; fix parameters, or the template, until each row is `ok` or listed in the pull request with why it stays. _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md)._
-A model need not copy the game's shape in detail: keep its kind, overall outline and colour family, and spend spare budget on detail the game leaves out (windows, a roof kit); tell the grader that more detail than the game is wanted, not a miss (Neil's choice for the tower family, [PR 2440](https://github.com/neilsh/stunt-reel/pull/2440)).
 The pull request posts, as PNGs in its project thread and never committed: the family sheet (ours beside the game), today's sheet, `open-compare`'s film frames (naming ids no film shows), and `mise run open-model-stills`; its body carries `mise run open-model-score -- --vault-only` totals before (the base's `data/open/packs/sand3d.toml` swapped in) and after, the island's placed-triangle total and the pack's deflated size, the grade table, `bake-sand3d -- --verify --only <2 ids>` saying `same`, and `Waived: R9 propeller/gear/rotor (D3)` until those parts exist.
 
 ## 11. Gotchas
