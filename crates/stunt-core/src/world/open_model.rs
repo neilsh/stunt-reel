@@ -1659,6 +1659,12 @@ fn box_fit(frame: &OpenModelMesh, min: [f32; 3], max: [f32; 3]) -> (u8, [f32; 3]
 }
 
 impl OpenModelMesh {
+    /// The quarter turns [`Self::fitted`] applies to this mesh in the box from `min` to `max`.
+    #[must_use]
+    pub fn fit_turns(&self, min: [f32; 3], max: [f32; 3]) -> u8 {
+        box_fit(self, min, max).0
+    }
+
     /// This mesh placed in the box from `min` to `max` as a prop of that box draws it: turned so
     /// its longer horizontal axis lies along the box's unless it keeps its orientation (plus
     /// `yaw_quarters`), then stretched to fill it. The result needs no turn, so a prop of that
@@ -2825,6 +2831,20 @@ mod tests {
             keep_orientation,
             ..OpenModelMesh::default()
         }
+    }
+
+    /// `fit_turns` is the turns `fitted` applies: a `z`-long mesh turns a quarter in an `x`-long
+    /// box, plus its `yaw_quarters`, and nothing when it keeps its orientation (#2511).
+    #[test]
+    fn fit_turns_matches_the_turns_fitted_applies() {
+        let (min, max) = ([0.0; 3], [4.0, 1.0, 1.0]);
+        assert_eq!(z_long(false).fit_turns(min, max), 1);
+        assert_eq!(z_long(true).fit_turns(min, max), 0);
+        let yawed = OpenModelMesh {
+            yaw_quarters: 3,
+            ..z_long(false)
+        };
+        assert_eq!(yawed.fit_turns(min, max), 0);
     }
 
     /// A square box turns a `z`-long mesh a quarter unless it keeps its orientation (D1, #2406).
