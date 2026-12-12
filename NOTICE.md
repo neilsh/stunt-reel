@@ -38,7 +38,7 @@ The repository commits the films' hashes and facts about them (`data/films/`), n
 ## Game-derived data
 
 Two small tables are committed because the renderer needs them for format fidelity, and six small data files so the stock films can play without the game's island and shapes.
-The tables and the first five data files are game-derived and are not relicensed by this project:
+The tables, the first five data files and the values the last two entries list, read from game shapes' faces into open-model rows under the provenance rule below, are game-derived and are not relicensed by this project:
 
 - `MODE_13H_PALETTE` (768 bytes: 256 RGB triples), the Stunt Island master palette (240 scene entries + 16 UI entries).
   It was transcribed from the community `SODParse/pal.h` in the Stunt Island Central archive and re-encoded as 6-bit DAC levels shifted left by two.
@@ -60,6 +60,14 @@ The tables and the first five data files are game-derived and are not relicensed
 - `data/open/palette.toml` (#1949) is ours: 18 anchor colours picked by hand in the style of the Kenney packs, which the open-model island recolours the scene palette entries toward; no colour in it was read from a game file.
 - `data/films/catalogue.csv`, `sources.toml` and `loads.csv` (#2413) are facts about the community and retail film files, like the archive manifests below: each film's sha256, sizes, file and folder names, its length and event counts, and the stock shape ids it binds, read by `stuntreel film-catalogue` from the user's own corpus; `sources.toml` quotes a few words of some films' credits as the evidence for sorting them, and `loads.csv` is our own sweep's result.
   They hold no film bytes, and no creator names.
+- `data/open/packs/parts.toml` (#2449), the 134 tree rows, drafted by the spike's `draft_rows.py` from sand3d tree rows measured off the game shapes' faces, which #2507 deleted: each row's `species` is the kind the old row named (the old generator's tree kind); `lobes` counts the measured pieces (balls, pine tiers or palm fronds), capped per species; `leaf`, `bark` and `pot` are colours of measured pieces (the foliage piece at the 75th-percentile luma, light olives drafted 12% darker; the commonest bark colour; the wide brown solid on the floor); `trunk`, the bare share of the height, is the lowest foliage piece's height capped at 0.8 (for a palm, the top of its bark, held to 0.5-0.85; a clump has none), rounded to 0.01.
+  The owner approved keeping these values (2026-12-12); the rows hold no coordinates or faces.
+- `assets/packs/sand3d/rows/house.toml`, `tower.toml` and `boat.toml` (#2406): the house and tower rows' pieces, each a kind of piece, a box in fractions of the prop's box and a colour, were drafted from dumps of the game shapes' faces (`stuntreel export-gltf`, each face's extent and colour as box fractions) and then corrected by eye on the sheets; the boat rows' colours were read from the game shapes' faces, and the boat template's per-kind piece tables were drafted beside per-mesh dumps of the same kind.
+  The owner approved listing them here (2026-12-12); each family's port to `stunt-gen` (#2514) redrafts its rows by kind and box.
+  The `car` rows' styles and colours were chosen by eye from the sheets. _Source: [#2507 provenance check](work/2026-12/2507_open-model-provenance/README.md#provenance-check)._
+
+**Provenance rule** (#2507): open-model rows (the `data/open/` tables, the `assets/packs/*/rows/` files and `[[template]]` rows) hold boxes, counts, colours chosen by eye, and the game-derived values this section lists.
+Any other value read from a game shape's faces or vertices needs the owner's approval and a line here before it merges.
 
 ## Archive manifests
 

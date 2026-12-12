@@ -28,7 +28,7 @@ pub struct PackOrder {
 
 impl PackOrder {
     /// The default order's pack names.
-    pub const DEFAULT: [&str; 4] = ["sand3d", "picks", GENERATED, "kenney"];
+    pub const DEFAULT: [&str; 5] = ["parts", "sand3d", "picks", GENERATED, "kenney"];
 
     /// An order from comma-separated pack names, such as `picks,generated,kenney`; each name
     /// must later have a table or be [`GENERATED`].

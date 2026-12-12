@@ -1,6 +1,8 @@
 # The parts pack's table (ADR 0069, #2449): each row names a built-in stunt-gen template and says
 # what the model is; the template builds it at load time at the prop's box and shapes.csv budget.
-# Drafted from assets/packs/sand3d/rows/tree.toml by work/2026-12/2449_rust-parts-spike/draft_rows.py.
+# First in the default pack order (#2507). Drafted by work/2026-12/2449_rust-parts-spike/draft_rows.py from
+# the sand3d tree rows #2507 deleted: species and lobes are ours; leaf, bark, pot and trunk came from the game
+# trees' faces, which NOTICE.md § Game-derived data lists with the owner's approval.
 
 # Each model is built in its box's orientation: only a row's yaw turns it.
 [pack]

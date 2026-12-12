@@ -386,7 +386,7 @@ def normalise_glb(data: bytes, scale: float, generator: str) -> bytes:
 def table_text(rows: Sequence[Row]) -> str:
     """``data/open/packs/sand3d.toml``: one ``[[asset]]`` row per id, ascending."""
     out = [
-        "# The sand3d pack's table (ADR 0069), first in the default pack order.",
+        "# The sand3d pack's table (ADR 0069), after parts in the default pack order.",
         "# Written by `mise run bake-sand3d`; edit `assets/packs/sand3d/rows.toml` and `rows/`.",
         "",
         "# Each model is built in its box's orientation: only a row's yaw turns it.",

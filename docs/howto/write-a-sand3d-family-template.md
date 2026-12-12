@@ -25,8 +25,10 @@ mise run open-compare -- --ids <ids> --out-dir build/scratch/F-frames
 An id with no `tris` in `data/open/shapes.csv` is left out, since it has no budget.
 Look at the right half of each sheet cell (the game shape) and write one line per group of ids: what it is, its outline, its colours, any markings a person would name it by (a red cross, a roof sign, camouflage).
 Those lines become your styles and parameters.
-When the game shape is itself a handful of simple solids (the trees: spheres, pyramids, tapered trunks), measure the pieces off its faces instead of drawing them by eye: export it (`stuntreel export-gltf --archive SUPERSET.ALL --shape 0x.. --out build/scratch/0x...glb`), read each face's corners and colour, and write them in fractions of the box; where the shape floats its crown over a bare floor (the game's far trees), add a trunk down to the floor, as `rows/tree.toml`'s header describes.
-When the ids share no handful of styles (the house lots: lawns, yards, hedges, barns, slabs; the tower lots: plazas, wedge towers, gravestones, tents), copy `house` or `tower` instead: each row lists its pieces, read from the game shape's sheet, and the template draws each kind of piece into its box (`tower` also shares out the budget its other pieces leave among its shafts' windows).
+Draft every row by kind and box: name what the object is, pick its pieces' kinds and place them by eye in fractions of the box, and choose each colour by eye from the sheet.
+Never measure a value off the game shape's faces or vertices (an `export-gltf` face dump, a face colour copied, a fraction read off faces): open-model rows hold only boxes, counts, colours chosen by eye and what [`NOTICE.md` § Game-derived data](../../NOTICE.md#game-derived-data) lists, and anything else needs the owner's approval and a NOTICE line before it merges (#2507).
+When the ids share no handful of styles (the house lots: lawns, yards, hedges, barns, slabs; the tower lots: plazas, wedge towers, gravestones, tents), copy `house` or `tower` instead: each row lists its pieces, and the template draws each kind of piece into its box (`tower` also shares out the budget its other pieces leave among its shafts' windows).
+The committed house, tower and boat rows were drafted from face dumps before this rule, which NOTICE.md records; do not copy that method.
 
 ## 3. Pick a reference template
 
@@ -37,10 +39,9 @@ Copy the structure of the template nearest yours:
 | `car` | build styles as tables of side-view outlines; wheels; optional extras (stripe, camouflage, emblem, roof items) |
 | `house` | lay a varied family out as a list of pieces per row (a kind and a box in fractions), when no handful of styles covers its shapes; roofs, outlines (`plan`, `side_x`, `side_y`) |
 | `tower` | add kinds of piece of your own (`tower`, a windowed shaft with a lobby and roof kit; `tower_plan`, a shaped shaft banded with windows) to the shared lot pieces, and share what the row's other pieces leave of the budget among them, spending it on detail in a fixed order |
-| `tree` | draw a family whose game shapes are built of spheres, pyramids and thin triangles from pieces measured off those shapes' faces; share what its other pieces leave of the budget among its balls, biggest finer first; a row too big for its budget comes already cut (its hidden balls dropped, or a many-ball crown listed as one `crown` hull); let the seed nudge each piece, so a model is the game's kind without being its copy |
 | `boat` | draw a family of a few kinds as a table of pieces per kind (each a box in fractions and a colour role), so a row names its kind and colours; a lofted hull in bands of colour, deckhouses, sails, spars |
 
-The head function is the table of contents ([guidelines](https://github.com/Sandflow-ai/sand3d/blob/main/docs/guidelines.md) §1): it asserts its enum params, cuts the box, calls one function per sub-assembly and returns an `s3d.assembly` (`car` turns it with `s3d.transform`, since its styles face +Y); `house`, `tower`, `tree` and `boat` instead loop over pieces (the row's, or its kind's), drawing each into its box.
+The head function is the table of contents ([guidelines](https://github.com/Sandflow-ai/sand3d/blob/main/docs/guidelines.md) §1): it asserts its enum params, cuts the box, calls one function per sub-assembly and returns an `s3d.assembly` (`car` turns it with `s3d.transform`, since its styles face +Y); `house`, `tower` and `boat` instead loop over pieces (the row's, or its kind's), drawing each into its box.
 Keep a template short: a style is a row of numbers in a table, not a new branch of code; `car.py`, with nine styles and four optional extras, runs to about 330 lines.
 
 ## 4. The parts library
@@ -62,7 +63,6 @@ walls = box.inset(dx=10, dy=10)  # shrunk each side; dz comes off the top only
 | `gable`, `hip`, `pyramid`, `flat_parapet` (`roof`) | roofs |
 | `window_band`, `pane_grid` (`window`) | glass slabs on a box's faces |
 | `door` (`door`) | a slab on one face |
-| `ball`, `solid`, `leaf` (`tree`) | a ball of 16, 20 or 80 triangles stretched to its box; the convex hull of given corners; a thin flat leaf through three or four corners |
 | `hull`, `deckhouse`, `junk_sail`, `spar` (`hull`) | a hull lofted from a pointed plan outline, its bow at -Y, one solid per band of colour (such as bottom, topsides and deck); walls with a window band and a roof; a battened sail; a square rod between two points, its corners clamped into a box (an oar, a gun barrel) |
 | `piece`, `fraction`, `check`, `cost` (`lot`) | a row's piece of a given kind (block, roofs, sheds, round, cone, mound, outlined `plan`, `side_x`, `side_y`) in its box in fractions, its checks and its rough triangle cost |
 
@@ -136,9 +136,9 @@ The pull request posts, as PNGs in its project thread and never committed: the f
 - An unused parameter fails lint (ARG); a parameter every row leaves at its default is a sign it is not needed.
 - `prop-sheet --packs` and `--packs-dir` only change the labels: the sheet draws the GLBs `data/open/packs/sand3d.toml` names, so bake a row (`bake-sand3d -- --only`) before you judge it on the sheet.
 - Open models draw in the island palette: a neutral grey or white shows as a cool blue-grey, a grey-green as olive or blue-grey (`#587a5a` draws olive, `#849484` blue-grey), and dark browns such as `#783818` as red; check each new colour on the sheet.
-- A 16-triangle ringed ball cannot take lumps: pushing its corners out makes shards; turn each ball instead, so neighbouring lobes do not line up into a square plan (found building the Rust `tree` template, #2449).
-- A light olive (luma over 120) snaps to vivid grass green once the canopy shades it; draft it about 12% darker (#2449).
-- A game shape's box can reach past its faces, to lines the game draws (an aerial, a wire): `0x06B8`'s faces stop at half its height, so its row adds a thin mast to the top; read each piece's fractions against the box, not the faces' extent.
+- A 16-triangle ringed ball cannot take lumps: pushing its corners out makes shards; turn each ball instead, so neighbouring lobes do not line up into a square plan (found building `stunt-gen`'s `tree` template for the `parts` pack, which now draws the trees, #2449).
+- A light olive (luma over 120) snaps to vivid grass green once the canopy shades it; draft it about 12% darker (the same template, #2449).
+- A game shape's box can reach past what its sheet shows, to lines the game draws (an aerial, a wire): `0x06B8`'s solid part stops at half its height, so its row adds a thin mast to the top; place each piece against the box.
 - A parameter named like a part you import (`boat`'s `hull` colour beside `parts.hull.hull`) hides the part inside the head function: import the part under another name.
 - A stripe, emblem or lamp must stay inside the box: inset the body it sits on (`car.py` narrows the body to `body_w` for its stripes and camouflage, and shortens it by `LAMP` at each end for its lamps).
 

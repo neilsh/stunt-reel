@@ -2191,8 +2191,8 @@ mod tests {
     }
 
     /// Under the default order each committed prop draws from its pack: 2,031 `generated`,
-    /// 280 `sand3d` (`0x3F53`, the 21 cars, the 67 houses, the 47 towers, the 134 trees and
-    /// the 10 boats),
+    /// 134 `parts` (the trees), 146 `sand3d` (`0x3F53`, the 21 cars, the 67 houses, the 47 towers
+    /// and the 10 boats),
     /// 37 `picks`, 36 `kenney` (of 261 it covers), and the floor for `0x0101` alone.
     #[test]
     fn the_default_order_resolves_each_committed_prop_to_its_pack() {
@@ -2218,8 +2218,9 @@ mod tests {
             ("floor", 1),
             ("generated", 2031),
             ("kenney", 36),
+            ("parts", 134),
             ("picks", 37),
-            ("sand3d", 280),
+            ("sand3d", 146),
         ];
         assert_eq!(counts.into_iter().collect::<Vec<_>>(), want);
         assert_eq!(floor, [0x0101]);
