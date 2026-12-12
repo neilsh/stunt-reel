@@ -945,7 +945,9 @@ def test_put_signs_a_put_of_the_packed_file_at_its_key(tmp_path: Path) -> None:
     assert (
         f'url = "https://ACCT.r2.cloudflarestorage.com/stunt-reel-internal-assets/{key}"' in config
     )
-    assert f'upload-file = "{out / PurePosixPath(key).name}"' in config
+    # curl's config quoting doubles a backslash, so a Windows path is written escaped.
+    escaped = str(out / PurePosixPath(key).name).replace("\\", "\\\\")
+    assert f'upload-file = "{escaped}"' in config
     assert 'user = "KEYID:SECRET"' in config
     assert lines == [f"put corpus-stuntisl -> stunt-reel-internal-assets/{key}"]
     assert sorted(p.name for p in out.iterdir()) == [PurePosixPath(key).name]

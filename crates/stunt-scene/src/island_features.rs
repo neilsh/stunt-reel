@@ -1252,6 +1252,26 @@ mod tests {
         assert!(out.1 <= out.0 + 20, "{out:?}");
     }
 
+    /// The entries of the brown and olive ramps that snap blue, as `docs/open-models/README.md`
+    /// § Colour states: the darkest are dark and low in chroma, so their nearest anchor is the
+    /// blue-grey road or asphalt (#2506).
+    #[test]
+    fn the_darkest_browns_snap_blue_on_the_island() {
+        let open = read_open_models(&default_dir()).expect("committed open models");
+        let out = open
+            .palette
+            .expect("data/open/palette.toml")
+            .apply(&MODE_13H_PALETTE);
+        let blue: Vec<usize> = (64..=75)
+            .chain(100..=127)
+            .filter(|&i| {
+                let (r, g, b) = out[i];
+                b > r.max(g)
+            })
+            .collect();
+        assert_eq!(blue, [64, 65, 100, 101, 102, 103]);
+    }
+
     #[test]
     fn a_palette_file_with_an_unknown_field_is_refused() {
         parse_palette("anchors = []\ntint = 1").unwrap_err();

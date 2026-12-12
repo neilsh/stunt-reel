@@ -29,7 +29,7 @@ mise run bake-sand3d -- --only 0x3F53       # one row or several, comma-separate
 mise run bake-sand3d -- --family car        # rows whose program is templates/car.py
 mise run bake-sand3d -- --force             # rebake rows whose program hash is unchanged
 mise run bake-sand3d -- --verify            # bake the picked rows into build/scratch, print same or DIFFERS per row
-mise run bake-sand3d -- --credits           # only rewrite NOTICE.md's block and assets/packs/CREDITS.md
+mise run bake-sand3d -- --credits           # only rewrite assets/packs/CREDITS.md's block
 ```
 
 Each program is called as `entry(L=, W=, H=, budget=, **params)`: `budget` is the most triangles its model may hold, `sand3d_pack.budget` of the prop's `tris` and `near` in `data/open/shapes.csv` (ten times `tris` clamped to 200-2,000, cut to `max(60, 100000 // near)` for a shape with near island placements, never below `tris`), so a row with no `tris` cannot bake.

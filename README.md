@@ -82,7 +82,7 @@ Headless rendering, video and glTF export, reference capture and the parity loop
 | [`GLOSSARY.md`](GLOSSARY.md) | Project vocabulary: film, slice, tick, shape, slot |
 | [`docs/adr/`](docs/adr/) | Accepted design decisions, one record each |
 | [`tests/fixtures/README.md`](tests/fixtures/README.md) | Synthetic fixtures the offline tests use |
-| [`NOTICE.md`](NOTICE.md) | Provenance, game-derived data and third-party credits |
+| [`NOTICE.md`](NOTICE.md) | Provenance, game-derived data and third-party credits; open-model packs in [`assets/packs/CREDITS.md`](assets/packs/CREDITS.md) |
 | [`AGENTS.md`](AGENTS.md) | Contributor directives and standard operating procedures |
 
 ---

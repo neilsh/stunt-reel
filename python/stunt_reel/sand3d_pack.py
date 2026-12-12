@@ -43,7 +43,7 @@ BAKE_FORMAT = 2
 #: :data:`BAKE_FORMAT` to be raised if the bytes change.
 BAKE_SCRIPT_SHA256 = "f5ed8e018cc085e7ddb7dc3fda289214705bcd05686b97237afa408cfe0f58ba"
 
-#: Markers around the generated credit list in ``NOTICE.md``.
+#: Markers around the generated credit list in ``assets/packs/CREDITS.md``.
 CREDITS_START = "<!-- sand3d-credits:start -->"
 CREDITS_END = "<!-- sand3d-credits:end -->"
 
@@ -426,8 +426,8 @@ def credits_markdown(pack: Mapping[str, Any], indent: str = "") -> str:
     return "".join(f"{indent}{line}\n" for line in credits_lines(pack))
 
 
-#: The indent of the credit list in ``NOTICE.md``, nested under the pack's bullet.
-NOTICE_INDENT = "  "
+#: The indent of the credit list in ``assets/packs/CREDITS.md``, nested under the pack's bullet.
+CREDITS_INDENT = "  "
 
 
 def replace_marked_block(
@@ -447,18 +447,9 @@ def replace_marked_block(
     return f"{head}{start}\n{block}{indent}{end}{tail}"
 
 
-#: The first line of ``assets/packs/CREDITS.md``.
-CREDITS_HEADER = (
-    "<!-- Written by mise run bake-sand3d -- --credits from assets/packs/sand3d/PACK.toml;"
-    " do not edit. -->"
-)
-
-
 def write_credits(root: Path) -> None:
-    """Rewrites the sand3d credits in `root`'s ``NOTICE.md`` block and ``assets/packs/CREDITS.md``."""
+    """Rewrites the sand3d credit block in `root`'s ``assets/packs/CREDITS.md``."""
     pack = read_pack(root / "assets/packs/sand3d")
-    notice = root / "NOTICE.md"
-    text = notice.read_text(encoding="utf-8")
-    notice.write_text(replace_marked_block(text, credits_markdown(pack, NOTICE_INDENT)), "utf-8")
-    page = f"{CREDITS_HEADER}\n\n{credits_markdown(pack)}"
-    (root / "assets/packs/CREDITS.md").write_text(page, "utf-8")
+    page = root / "assets/packs/CREDITS.md"
+    text = page.read_text(encoding="utf-8")
+    page.write_text(replace_marked_block(text, credits_markdown(pack, CREDITS_INDENT)), "utf-8")
