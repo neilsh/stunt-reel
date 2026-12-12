@@ -120,6 +120,7 @@ pub const GENERATORS: &[&str] = &[
     "tower:water",
     "lighthouse",
     "tower:bridge",
+    "tower:bridge:road",
     "billboard",
     "landmark:pyramid",
     "landmark:pyramid:stepped",
@@ -500,6 +501,15 @@ pub const GENERATORS: &[&str] = &[
     "flat:fill:sage",
     "flat:fill:dirt",
     "flat:fill:moss",
+    "flat:apron:stands:48x80:2",
+    "flat:apron:tiedown:64x44:5",
+    "flat:link:taxiway:132-168:24-60",
+    "flat:link:taxiway:180-216:72-108",
+    "flat:link:taxiway:120-156:36-72",
+    "flat:link:taxiway:84-120:168-204",
+    "flat:spur:24x128:35-:none:grey@160-320",
+    "flat:spur:24x128:20+:none:grey@118-272",
+    "flat:windsock:12x16",
     "flat:cut:field:0:50x50:0:100",
     "flat:cut:dark:0:100x50:50:0",
     "flat:cut:earth:0:50x100:0:50x100",
@@ -586,6 +596,88 @@ pub const GENERATORS: &[&str] = &[
     "flat:link:plain:84-120:168-204",
     "flat:link:lanes:84-120:168-204",
     "flat:link:dashed:80-108:168-192~0",
+    "flat:air:apron@0-24,0-13:roof@12-16,3-12:grey@0-48,13-16:grey@0-48,33-36:grey@0-48,40-41:grey@41-43,13-41:apron@6-23,41-48:red@6-15,42-48:red@16-20,45-48:runway@0-48,19-26",
+    "flat:air:apron@0-24,0-15:roof@3-8,2-11:roof@13-18,2-11:grey@0-48,15-19:grey@0-48,38-42:grey@0-48,46-48:runway@0-48,22-31",
+    "flat:air:apron@0-48,0-15:roof@3-15,0-11:roof@40-45,3-12:grey@0-48,15-19:grey@19-48,38-42:grey@23-25,42-46:grey@0-48,46-48:runway@0-48,22-31",
+    "flat:air:apron@0-48,0-15:roof@6-18,0-11:roof@21-33,0-11:roof@36-48,0-11:grey@0-48,15-19:grey@0-48,46-48:runway@0-48,22-31",
+    "flat:air:apron@0-48,0-22:grey@0-48,22-48:none@0-48,26-32:none@0-48,38-44:grey@6,32-12,26~2:grey@36,26-42,32~2:grey@14,38-20,44~2:grey@28,44-34,38~2:runway@0-48,32-38:none@5-43,19-21:pale@o7-17,0-10:pale@o31-41,0-10",
+    "flat:air:apron@0-48,0-48:brown@0-48,3-6:brown@0-48,42-45:brown@10-14,0-6:brown@34-38,0-6:brown@10-14,42-48:brown@34-38,42-48:pale@0-12,10-22:pale@0-12,26-38:pale@36-48,10-22:pale@36-48,26-38:field@18-30,10-17:field@18-30,31-38:slate@v24,24,6,6",
+    "flat:air:apron@0-48,0-48:brown@0-48,3-7:brown@10-14,0-7:brown@34-38,0-7:none@18-30,10-45:none@30-45,28-45:pale@30-42,14-27:none@v48,10,6,3:none@v48,48,6,7",
+    "flat:air:apron@0-48,0-48:none@0-31,4-44:pale@34-45,6-22:pale@34-45,26-42",
+    "flat:air:apron@0-48,32-48:grey@0-48,0-4:grey@0-48,28-32:grey@13,10-33,22~6:runway@0-48,5-13:runway@0-48,19-26:pale@o7-17,38-48:pale@o31-41,38-48",
+    "flat:air:apron@41-48,0-48:apron@39-41,0-8:grey@33-39,0-48:grey@0-6,0-48:grey@3,46-17,28~5:grey@22,20-36,4~6:runway@15-24,0-48",
+    "flat:air:apron@41-48,0-48:apron@39-48,40-48:grey@33-39,0-48:grey@0-6,0-48:grey@3,2-17,20~5:grey@23,25-35,46~6:runway@15-24,0-48",
+    "flat:air:grey@0-1,0-48:grey@3-5,0-48:grey@7-8,0-48:grey@0-8,0-2:grey@37-38,0-48:grey@39-42,0-48:grey@44-46,0-48:grey@47-48,0-48:grey@39-46,0-2:apron@24,0-24,19~1:apron@21-27,18-21:apron@21,21-18,25~1:apron@27,21-30,25~1:apron@18-19,25-48:apron@29-30,25-48:mark@41,3-44,15:mark@44,3-41,15",
+    "flat:air:grey@0-1,0-48:grey@3-5,0-48:grey@7-8,0-48:grey@0-8,46-48:grey@37-38,0-48:grey@39-42,0-48:grey@44-46,0-48:grey@47-48,0-48",
+    "flat:air:grey@0-1,0-48:grey@3-5,0-48:grey@7-8,0-48:grey@37-38,0-48:grey@39-42,0-48:grey@44-46,0-48:grey@47-48,0-48:apron@18-30,0-48:none@19-29,0-25",
+    "flat:air:grey@0-1,0-48:grey@3-5,0-48:grey@7-8,0-48:grey@37-38,0-48:grey@39-42,0-48:grey@44-46,0-48:grey@47-48,0-48:apron@18-37,0-48:none@19-28,18-44:none@18-20,44-48:none@28-30,40-48:roof@22-28,30-42:pale@v34,13,3,5:pale@v34,35,3,5",
+    "flat:air:grey@0-1,0-48:grey@3-5,0-48:grey@7-8,0-48:grey@37-38,0-48:grey@39-42,0-48:grey@44-46,0-48:grey@47-48,0-48:apron@8-37,0-48:pale@20-28,0-12:pale@20-28,36-48:pale@v14,13,3,5:pale@v14,35,3,5:pale@v34,13,3,5:pale@v34,35,3,5:field@16-19,19-30:field@29-32,19-30:slate@v24,24,3,6",
+    "flat:air:grey@0-3,0-48:grey@43-48,0-48:grey@3-15,45-48:grey@8-15,36-48:runway@25-39,0-48",
+    "flat:air:grey@0-3,0-48:grey@43-48,0-48:runway@25-39,0-48",
+    "flat:air:grey@0-3,0-48:runway@8-15,0-42:grey@43-48,0-48:runway@25-39,0-48",
+    "flat:air:grey@0-3,0-48:runway@8-15,0-48:grey@43-48,0-48:grey@0-48,34-39:runway@25-39,0-48",
+    "flat:air:grey@0-3,0-48:runway@8-15,0-48:grey@43-48,0-48:runway@25-39,0-48",
+    "flat:air:grey@0-48,0-11:grey@0-7,0-48:grey@18-30,0-48:grey@41-48,0-48",
+    "flat:air:grey@0-48,0-3:grey@0-48,5-8:apron@0-10,9-31:pale@v3,13,2,2:pale@v7,13,2,2:roof@10-15,9-19:pale@11-14,18-26:grey@0-24,46-48",
+    "flat:air:grey@0-48,0-6:grey@0-48,42-48:grey@0-3,19-29:grey@9,20-17,28~2:grey@17,20-9,28~2:runway@0-48,8-19:runway@0-48,29-40",
+    "flat:air:grey@0-48,0-6:grey@0-48,42-48:grey@46-48,0-48:runway@0-48,8-19:runway@0-48,29-40",
+    "flat:air:grey@0-48,0-6:grey@0-48,42-48:runway@0-48,8-19:runway@0-48,29-40",
+    "flat:air:grey@0-48,0-7:grey@0-48,41-48:grey@0-4,0-48:runway@0-48,18-30",
+    "flat:air:grey@0-48,0-7:grey@0-48,41-48:grey@45-48,0-48:runway@0-48,18-30",
+    "flat:air:grey@0-48,0-7:grey@0-48,41-48:runway@0-48,18-30",
+    "flat:air:grey@0-48,2-7:grey@0-33,0-2:grey@18-27,0-48",
+    "flat:air:grey@0-48,44-48:grey@0-7,0-48:grey@41-48,0-48:runway@18-30,0-48",
+    "flat:air:grey@0-48,45-48:grey@0-6,0-48:grey@42-48,0-48:runway@8-19,0-48:runway@29-40,0-48",
+    "flat:air:grey@0-6,0-48:grey@42-48,0-48:apron@6-8,0-5:runway@8-19,0-48:runway@29-40,0-48",
+    "flat:air:grey@0-6,0-48:grey@42-48,0-48:apron@6-8,44-48:grey@14,38-34,20~7:runway@8-19,0-48:runway@29-40,0-48",
+    "flat:air:grey@0-6,0-48:grey@42-48,0-48:grey@8-40,0-4:grey@19,10-29,30~4:grey@29,10-19,30~4:runway@8-19,0-48:runway@29-40,0-48",
+    "flat:air:grey@0-6,0-48:grey@42-48,0-48:runway@8-19,0-48:runway@29-40,0-48",
+    "flat:air:grey@0-7,0-48:grey@41-48,0-48:runway@18-30,0-48",
+    "flat:air:grey@2-4,0-5:grey@2-48,1-4:grey@2-48,6-8:grey@2-4,41-48:grey@2-48,43-46:apron@34-48,10-41:roof@45-48,20-29:roof@28-36,19-30:pale@v37,16,2,2:pale@v44,16,2,2:pale@v37,35,2,2:pale@v44,35,2,2:field@40-43,20-22:field@40-43,28-30:slate@v41,25,2,2:olive@v2,24,2,8",
+    "flat:air:grey@20-23,1-8:grey@20-48,8-12:grey@25-28,8-46:grey@28-48,38-40:roof@15-20,0-7:roof@20-25,41-48:roof@28-33,41-48:runway@0-48,14-23",
+    "flat:air:grey@23-26,4-48:grey@0-22,15-19:grey@0-19,38-42:grey@0-25,46-48:grey@17-19,38-48:roof@25-31,0-14:runway@0-48,22-31",
+    "flat:air:grey@25-34,0-48:grey@0-41,44-48:grey@37-48,35-39:grey@37-41,39-48",
+    "flat:air:khaki@v42,10,6,12:khaki@v42,38,6,12:grey@39-45,0-48:apron@0-48,22-23:apron@0-48,25-26",
+    "flat:air:paint@0-16,42-48:paint@p12,0/16,0/4,42/0,42/0,39:paint@32-48,0-6:paint@44-48,6-15:paint@46,13-34,28~5:paint@34-38,27-48:paint@34-46,42-48:paint@44-48,36-45",
+    "flat:air:paint@p1,0/10,0/10,12/0,12/0,6:paint@p10,0/19,11/19,24/10,12:paint@0-2,12-36:paint@7-10,12-36:paint@p0,36/10,36/10,42/8,48/1,48/0,42:paint@46-48,0-36:paint@29-48,36-48",
+    "flat:air:paint@p1,0/10,0/10,12/0,12/0,6:paint@p10,0/19,11/19,24/10,12:paint@0-2,12-36:paint@7-10,12-36:paint@p0,36/10,36/10,42/8,48/1,48/0,42:paint@p30,0/36,0/36,36/29,36/29,4:paint@p29,36/48,36/48,48/30,48/29,41:paint@p36,12/48,0/48,12/37,24/36,24",
+    "flat:air:white@0-21,0-48:white@27-48,0-48",
+    "flat:air:white@0-48,0-7:white@0-48,14-21:white@0-48,27-34:white@0-48,41-48",
+    "flat:plan:apron@0-24,0-48:tar@24-48,0-48:apron@o24-46,4-20:tar@o8-20,1-13:tar@14,13-14,24~1:tar@2-6,10-30:tar@22-26,10-22:grass@23-25,12-20:tar@2-22,32-46",
+    "flat:plan:concrete@0-48,0-48:mark@4,16-44,16:mark@4,32-44,32:mark@4,8-4,16:mark@4,32-4,40:mark@8,8-8,16:mark@8,32-8,40:mark@12,8-12,16:mark@12,32-12,40:mark@16,8-16,16:mark@16,32-16,40:mark@20,8-20,16:mark@20,32-20,40:mark@24,8-24,16:mark@24,32-24,40:mark@28,8-28,16:mark@28,32-28,40:mark@32,8-32,16:mark@32,32-32,40:mark@36,8-36,16:mark@36,32-36,40:mark@40,8-40,16:mark@40,32-40,40:mark@44,8-44,16:mark@44,32-44,40",
+    "flat:plan:concrete@0-48,0-48:pale@6-18,6-42:pale@30-42,6-42",
+    "flat:plan:dirt@0-48,0-48:dash@1,1-47,47:dash@47,1-1,47",
+    "flat:plan:field@0-48,0-48:none@p0,0/3,0/0,3:clay@2-26,2-26:field@6-20,6-20:clay@v13,13,2,2:white@4-6,4-6:white@19-21,3-5:white@19-21,19-21:white@3-5,19-21",
+    "flat:plan:field@0-48,0-48:pale@0-48,0-22:grey@21-27,0-4:red@2-6,4-15:red@10-38,17-25:red@17-31,15-17:clay@o4-44,26-44:field@o8-40,30-40",
+    "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:earth@12-36,12-36:khaki@p12,16/16,12/36,32/32,36:water@p22,13/28,14/30,22/30,30/26,33/22,28/21,20",
+    "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:sand@12-18,12-36:cyan@18-36,12-36",
+    "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:sand@12-18,12-36:cyan@18-36,12-36:water@12-16,22-25",
+    "flat:plan:field@p0,0/29,7/34,17/40,25/42,43/38,48/33,48/24,42/12,19:water@p25,25/27,19/29,21/33,16/36,15/40,25/42,36/42,42/38,42/32,39/30,30:grey@p41,25/48,30/46,31/42,31",
+    "flat:plan:grass@0-48,0-48:path@24-25,0-24:path@0-48,23-26:path@p24,24/27,24/3,48/0,48:path@33-39,21-27",
+    "flat:plan:grey@0,48-4,40-12,34-24,32-48,32~1:grey@48,0-27,0-12,3-0,8~1",
+    "flat:plan:grey@0-48,0-48:concrete@18-48,0-48:grey@33-48,0-24:pale@6-12,18-24:pale@6-12,30-42",
+    "flat:plan:grey@0-48,0-48:none@p0,16/48,24/0,32:edge@0,2-48,2:edge@0,46-48,46:mark@0,8-36,14-48,18:mark@0,40-36,34-48,30:edge@0,14-44,23:edge@0,34-44,25",
+    "flat:plan:grey@48,0-40,8-30,14-16,16-0,16~1:grey@0,48-21,48-34,46-48,40~1",
+    "flat:plan:grey@p0,0/10,0/10,18/0,24:grey@p0,24/10,18/14,34/4,38:grey@p4,38/14,34/24,48/9,48:grey@p19,0/29,0/29,12/19,12:grey@p19,12/29,12/36,28/24,30:grey@p24,30/36,28/48,48/34,48",
+    "flat:plan:grey@p0,0/10,0/10,18/0,24:grey@p0,24/10,18/14,34/4,38:grey@p4,38/14,34/24,48/9,48:grey@p19,0/29,0/29,12/19,12:grey@p19,12/29,12/36,28/24,30:grey@p24,30/36,28/48,48/34,48:dash@5,0-5,21-9,36-16,48:edge@2,0-2,23-6,37-12,48:edge@8,0-8,19-12,35-21,48:dash@24,0-24,12-30,29-41,48:edge@21,0-21,12-26,30-37,48:edge@27,0-27,12-34,28-45,48",
+    "flat:plan:grey@p0,0/14,0/20,12/5,8:grey@p5,8/20,12/24,24/14,24:grey@p14,24/24,24/29,40/19,40:grey@p19,40/29,40/29,48/19,48:grey@p24,0/38,0/44,8/32,12:grey@p32,12/44,8/48,24/38,28:grey@p38,28/48,24/48,48/38,48",
+    "flat:plan:grey@p0,0/14,0/20,12/5,8:grey@p5,8/20,12/24,24/14,24:grey@p14,24/24,24/29,40/19,40:grey@p19,40/29,40/29,48/19,48:grey@p24,0/38,0/44,8/32,12:grey@p32,12/44,8/48,24/38,28:grey@p38,28/48,24/48,48/38,48:dash@7,0-12,10-19,24-24,40-24,48:edge@3,0-8,9-16,24-21,40-21,48:edge@11,0-17,11-22,24-27,40-27,48:dash@31,0-38,10-43,26-43,48:edge@27,0-34,11-40,27-40,48:edge@35,0-42,9-46,25-46,48",
+    "flat:plan:grey@p0,0/21,12/16,21/0,12:grey@p21,12/32,24/28,32/16,21:grey@p32,24/48,48/40,48/28,32:grey@p0,12/16,21/12,30/0,24:grey@p16,21/26,34/18,40/12,30:grey@p26,34/35,48/27,48/18,40",
+    "flat:plan:grey@p0,0/21,12/16,21/0,12:grey@p21,12/32,24/28,32/16,21:grey@p32,24/48,48/40,48/28,32:grey@p0,12/16,21/12,30/0,24:grey@p16,21/26,34/18,40/12,30:grey@p26,34/35,48/27,48/18,40:dash@0,6-18,16-30,28-44,48:edge@0,2-20,14-31,26-46,48:edge@0,10-17,19-29,30-42,48:dash@0,18-14,26-22,37-31,48:edge@0,14-15,23-24,35-33,48:edge@0,22-13,28-20,39-29,48",
+    "flat:plan:grey@p0,0/29,0/48,48/19,48:edge@3,0-22,48:edge@25,0-44,48:dash@14,0-33,48",
+    "flat:plan:grey@p0,0/4,0/14,48/9,48:grey@p44,0/48,0/26,48/20,48",
+    "flat:plan:grey@p0,0/48,0/48,12/43,24/39,30/29,36/19,36/10,30/5,24/0,12:grey@10-19,30-48:field@p10,0/38,0/39,8/36,16/30,22/24,25/18,22/12,16/9,8:edge@11,30-11,48:edge@18,30-18,48:dash@14,31-14,48",
+    "flat:plan:grey@p0,0/48,0/48,48/30,30/36,24/42,6/24,12/18,18:none@p24,3/42,3/24,9:none@p45,6/45,24/39,24",
+    "flat:plan:grey@p0,12/15,12/12,6/20,0/48,48/36,48/8,24/0,24",
+    "flat:plan:grey@p0,32/48,0/12,48/0,48",
+    "flat:plan:grey@p0,48/14,48/20,36/5,40:grey@p5,40/20,36/24,24/14,24:grey@p14,24/24,24/29,8/19,8:grey@p19,8/29,8/29,0/19,0:grey@p24,48/38,48/44,40/32,36:grey@p32,36/44,40/48,24/38,20:grey@p38,20/48,24/48,0/38,0:dash@7,48-12,38-19,24-24,8-24,0:edge@3,48-8,39-16,24-21,8-21,0:edge@11,48-17,37-22,24-27,8-27,0:dash@31,48-38,38-43,22-43,0:edge@27,48-34,37-40,21-40,0:edge@35,48-42,39-46,23-46,0",
+    "flat:plan:grey@p0,8/29,8/43,0/48,16/10,48/5,32/10,24/0,24",
+    "flat:plan:grey@p29,24/48,0/48,30:none@p48,18/48,30/40,26:grey@p0,48/48,48/48,30/40,24/19,24/10,30/5,36:grey@10-19,0-30:field@p10,48/38,48/39,40/36,32/30,26/24,23/18,26/12,32/9,40:edge@11,0-11,24:edge@18,0-18,24:dash@14,0-14,24:dash@48,9-34,27:edge@48,2-30,25:edge@48,17-38,29",
+    "flat:plan:paint@p3,0/24,0/24,42/21,48/3,48/0,42/0,6:paint@p24,0/48,12/48,24/24,12:none@6-18,12-36",
+    "flat:plan:pale@0-48,0-48:field@p8,8/48,8/48,48/1,48/8,40:dark@p38,8/48,0/48,48:grass@p24,24/36,40/12,40:dirt@8-16,8-16:paint@9-10,9-10:paint@14-15,9-10:paint@9-10,14-15:paint@14-15,14-15",
+    "flat:plan:sand@0-48,0-48:dune@p24,0/48,0/36,48/24,48:sand@p36,48/48,48/42,36",
+    "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3",
+    "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3:rail@0-48,12-13:rail@0-48,35-36",
     "ground:ridge:olive",
     "ground:slab:olive",
     "ground:slab:stone",
@@ -930,6 +1022,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "tower:water" => Some(tower_water()),
         "lighthouse" => Some(lighthouse()),
         "tower:bridge" => Some(tower_bridge()),
+        "tower:bridge:road" => Some(tower_bridge_road()),
         "billboard" => Some(billboard()),
         "rock:grey" => Some(nature::rock()),
         "cactus:green" => Some(nature::cactus()),
@@ -2065,15 +2158,35 @@ fn lighthouse() -> OpenModelMesh {
     mesh
 }
 
-/// The bridge tower as two red legs, three cross beams and a deck plate, in a unit box.
-fn tower_bridge() -> OpenModelMesh {
+/// A bridge tower's two red legs and three cross beams, in a unit box.
+fn tower_bridge_frame() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
     cuboid(&mut mesh, [0.0, 0.0, 0.4], [0.15, 1.0, 0.6], STEEL_RED);
     cuboid(&mut mesh, [0.85, 0.0, 0.4], [1.0, 1.0, 0.6], STEEL_RED);
     for (low, high) in [(0.30, 0.34), (0.62, 0.66), (0.94, 1.0)] {
         cuboid(&mut mesh, [0.15, low, 0.42], [0.85, high, 0.58], STEEL_RED);
     }
+    mesh
+}
+
+/// The bridge tower as two red legs, three cross beams and a deck plate, in a unit box.
+fn tower_bridge() -> OpenModelMesh {
+    let mut mesh = tower_bridge_frame();
     cuboid(&mut mesh, [0.0, 0.12, 0.0], [1.0, 0.14, 1.0], ROOF_DARK);
+    mesh
+}
+
+/// The Golden Gate tower (0x0248-0x024B) as the bridge tower's legs and beams carrying the road
+/// through: an 8 m deck along `z` between the legs at the game shape's height, so the bridge's
+/// road pieces either side meet it rather than a plate below them.
+fn tower_bridge_road() -> OpenModelMesh {
+    let mut mesh = tower_bridge_frame();
+    cuboid(
+        &mut mesh,
+        [0.25, 0.39, 0.0],
+        [0.75, 0.42, 1.0],
+        nature::ROADBED,
+    );
     mesh
 }
 
@@ -2462,6 +2575,7 @@ mod tests {
             "tower:water",
             "lighthouse",
             "tower:bridge",
+            "tower:bridge:road",
             "billboard",
         ];
         for name in names {

@@ -437,6 +437,164 @@ const GROUND_FLAT_TOLERANCE: f32 = 0.05;
 /// 8 mm, an apron at 3 cm); the nearest flat prop that hovers is 22 cm off.
 const GROUND_LIE_TOLERANCE: f32 = 0.1;
 
+/// The side, in metres, of a [`TerrainGrid`] cell; of 32, 64, 128 and 256 m, 128 and 256 m
+/// built the kit island's INTRO and CTRY worlds fastest (#2460's journal entry).
+const GRID_CELL: f32 = 128.0;
+
+/// Terrain triangle indices bucketed by plan-space cell, for [`TerrainSurface`]'s point queries.
+#[derive(Clone, Debug, Default)]
+struct TerrainGrid {
+    /// The xz corner of cell (0, 0).
+    origin: [f32; 2],
+    /// Cells across x; 0 for an empty grid (no triangle indexed).
+    cols: usize,
+    /// Cells along z; 0 for an empty grid.
+    rows: usize,
+    /// For each cell, row-major (`row * cols + col`), the indices of the triangles whose
+    /// padded xz bounds touch it, ascending.
+    cells: Vec<Vec<u32>>,
+}
+
+impl TerrainGrid {
+    /// A grid over `triangles`, each in every cell its padded xz bounds touch.
+    fn new(triangles: &[[[f32; 3]; 3]]) -> Self {
+        let mut bounds = Vec::with_capacity(triangles.len());
+        let mut min = [f32::INFINITY; 2];
+        let mut max = [f32::NEG_INFINITY; 2];
+        for triangle in triangles {
+            let box_ = padded_bounds(triangle);
+            if let Some([min_x, min_z, max_x, max_z]) = box_ {
+                min = [min[0].min(min_x), min[1].min(min_z)];
+                max = [max[0].max(max_x), max[1].max(max_z)];
+            }
+            bounds.push(box_);
+        }
+        if bounds.iter().all(Option::is_none) {
+            return Self::default();
+        }
+        let Some(cols) = cell_count(max[0] - min[0]) else {
+            return Self::default();
+        };
+        let Some(rows) = cell_count(max[1] - min[1]) else {
+            return Self::default();
+        };
+        let Some(count) = cols.checked_mul(rows) else {
+            return Self::default();
+        };
+        let mut cells = vec![Vec::new(); count];
+        for (index, bounds) in bounds.iter().enumerate() {
+            let Some([min_x, min_z, max_x, max_z]) = *bounds else {
+                continue;
+            };
+            let Ok(index) = u32::try_from(index) else {
+                break;
+            };
+            let rows_at = grid_cell(min_z, min[1], rows)..=grid_cell(max_z, min[1], rows);
+            for row in rows_at {
+                let cols_at = grid_cell(min_x, min[0], cols)..=grid_cell(max_x, min[0], cols);
+                for column in cols_at {
+                    if let Some(cell) =
+                        cells.get_mut(row.saturating_mul(cols).saturating_add(column))
+                    {
+                        cell.push(index);
+                    }
+                }
+            }
+        }
+        Self {
+            origin: min,
+            cols,
+            rows,
+            cells,
+        }
+    }
+
+    /// The triangles whose padded xz bounds touch the cell containing `(x, z)`, ascending.
+    fn cell(&self, x: f32, z: f32) -> &[u32] {
+        if self.cells.is_empty() {
+            return &[];
+        }
+        let Some(column) = cell_position(x, self.origin[0], self.cols) else {
+            return &[];
+        };
+        let Some(row) = cell_position(z, self.origin[1], self.rows) else {
+            return &[];
+        };
+        let Some(index) = row
+            .checked_mul(self.cols)
+            .and_then(|start| start.checked_add(column))
+        else {
+            return &[];
+        };
+        self.cells.get(index).map_or(&[], Vec::as_slice)
+    }
+}
+
+/// The padded xz bounds `[min_x, min_z, max_x, max_z]` of `triangle`; `None` when an x or z
+/// coordinate or the padded box is not finite.
+fn padded_bounds(triangle: &[[f32; 3]; 3]) -> Option<[f32; 4]> {
+    if triangle
+        .iter()
+        .any(|point| !point[0].is_finite() || !point[2].is_finite())
+    {
+        return None;
+    }
+    let mut min = [f32::INFINITY; 2];
+    let mut max = [f32::NEG_INFINITY; 2];
+    for point in triangle {
+        min = [min[0].min(point[0]), min[1].min(point[2])];
+        max = [max[0].max(point[0]), max[1].max(point[2])];
+    }
+    let pad = 1e-3 * (max[0] - min[0]).max(max[1] - min[1]) + 0.01;
+    let bounds = [min[0] - pad, min[1] - pad, max[0] + pad, max[1] + pad];
+    bounds
+        .iter()
+        .all(|value| value.is_finite())
+        .then_some(bounds)
+}
+
+/// The number of cells a span of `span` metres covers; `None` when it cannot be indexed.
+fn cell_count(span: f32) -> Option<usize> {
+    let cells = (span / GRID_CELL).floor();
+    if !cells.is_finite() || cells < 0.0 {
+        return None;
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "checked non-negative above; an oversized count saturates and fails checked_add"
+    )]
+    let cells = cells as usize;
+    cells.checked_add(1)
+}
+
+/// The cell coordinate of `value` along one axis, clamped into `0..count`.
+fn grid_cell(value: f32, origin: f32, count: usize) -> usize {
+    let cell = ((value - origin) / GRID_CELL).floor();
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "the padded bounds are non-negative; an oversized coordinate clamps below"
+    )]
+    let cell = cell as usize;
+    cell.min(count.saturating_sub(1))
+}
+
+/// The cell coordinate of `value` along one axis, or `None` outside `count` cells from `origin`.
+fn cell_position(value: f32, origin: f32, count: usize) -> Option<usize> {
+    let cell = ((value - origin) / GRID_CELL).floor();
+    if !cell.is_finite() || cell < 0.0 {
+        return None;
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "checked non-negative above; a cell past the grid fails the range test"
+    )]
+    let cell = cell as usize;
+    (cell < count).then_some(cell)
+}
+
 /// The terrain as a set of triangles, answering how high the ground is at a point.
 ///
 /// Each `MAP.BIN` patch is fanned from its first corner, as `push_terrain` draws it. The default
@@ -449,6 +607,8 @@ pub struct TerrainSurface {
     /// The world mesh's filled prop triangles lying on the terrain (fields, sand, roads), each
     /// with its palette index, in mesh order ([`Self::with_cover`]).
     cover: Vec<([[f32; 3]; 3], u8)>,
+    /// The plan-space cells of `triangles`, for the point queries.
+    grid: TerrainGrid,
 }
 
 impl TerrainSurface {
@@ -476,10 +636,17 @@ impl TerrainSurface {
                 colours.push((index, area.color));
             }
         }
+        Self::from_triangles(triangles, colours)
+    }
+
+    /// The surface over `triangles`, each with its patch and colour in `colours`.
+    fn from_triangles(triangles: Vec<[[f32; 3]; 3]>, colours: Vec<(u16, u8)>) -> Self {
+        let grid = TerrainGrid::new(&triangles);
         Self {
             triangles,
             colours,
             cover: Vec::new(),
+            grid,
         }
     }
 
@@ -548,7 +715,11 @@ impl TerrainSurface {
         let Some((_, height)) = self.index_near(x, z, y) else {
             return Vec::new();
         };
-        let mut out: Vec<(u16, u8)> = (0..self.triangles.len())
+        let mut out: Vec<(u16, u8)> = self
+            .grid
+            .cell(x, z)
+            .iter()
+            .map(|&index| index as usize)
             .filter(|&i| {
                 self.height_in(i, x, z)
                     .is_some_and(|h| (h - height).abs() <= LEVEL)
@@ -568,7 +739,10 @@ impl TerrainSurface {
     /// The index of the triangle over `(x, z)` whose height there is nearest `y`, with that
     /// height.
     fn index_near(&self, x: f32, z: f32, y: f32) -> Option<(usize, f32)> {
-        (0..self.triangles.len())
+        self.grid
+            .cell(x, z)
+            .iter()
+            .map(|&index| index as usize)
             .filter_map(|index| Some((index, self.height_in(index, x, z)?)))
             .min_by(|(_, p), (_, q)| (p - y).abs().total_cmp(&(q - y).abs()))
     }
@@ -652,16 +826,202 @@ mod tests {
         (vec![[a, b, c], [a, c, d]], vec![(area, colour); 2])
     }
 
+    /// The old full scan over every triangle, for the grid to match.
+    fn full_index(triangles: &[[[f32; 3]; 3]], x: f32, z: f32, y: f32) -> Option<(usize, f32)> {
+        (0..triangles.len())
+            .filter_map(|index| Some((index, height_over(triangles.get(index)?, x, z)?)))
+            .min_by(|(_, p), (_, q)| (p - y).abs().total_cmp(&(q - y).abs()))
+    }
+
+    /// [`TerrainSurface::colours_near`]'s old full scan over every triangle.
+    fn full_colours(
+        triangles: &[[[f32; 3]; 3]],
+        colours: &[(u16, u8)],
+        x: f32,
+        z: f32,
+        y: f32,
+    ) -> Vec<(u16, u8)> {
+        const LEVEL: f32 = 0.05;
+        let Some((_, height)) = full_index(triangles, x, z, y) else {
+            return Vec::new();
+        };
+        let mut out: Vec<(u16, u8)> = (0..triangles.len())
+            .filter(|&i| {
+                triangles
+                    .get(i)
+                    .and_then(|t| height_over(t, x, z))
+                    .is_some_and(|h| (h - height).abs() <= LEVEL)
+            })
+            .filter_map(|i| colours.get(i).copied())
+            .collect();
+        out.dedup();
+        out
+    }
+
+    #[test]
+    fn grid_queries_match_a_full_scan() {
+        let mut triangles: Vec<[[f32; 3]; 3]> = Vec::new();
+        let mut colours: Vec<(u16, u8)> = Vec::new();
+        let mut add = |triangle: [[f32; 3]; 3], patch: u16, colour: u8| {
+            triangles.push(triangle);
+            colours.push((patch, colour));
+        };
+        // A 32 m square at the origin, then neighbours sharing its edges at x = 32 and z = 32.
+        add(
+            [[0.0, 0.0, 0.0], [32.0, 0.0, 0.0], [32.0, 0.0, 32.0]],
+            0,
+            100,
+        );
+        add(
+            [[0.0, 0.0, 0.0], [32.0, 0.0, 32.0], [0.0, 0.0, 32.0]],
+            0,
+            100,
+        );
+        add(
+            [[32.0, 0.5, 0.0], [64.0, 0.5, 0.0], [64.0, 0.5, 32.0]],
+            1,
+            101,
+        );
+        add(
+            [[32.0, 0.5, 0.0], [64.0, 0.5, 32.0], [32.0, 0.5, 32.0]],
+            1,
+            101,
+        );
+        add(
+            [[0.0, 0.75, 32.0], [32.0, 0.75, 32.0], [32.0, 0.75, 64.0]],
+            2,
+            102,
+        );
+        add(
+            [[0.0, 0.75, 32.0], [32.0, 0.75, 64.0], [0.0, 0.75, 64.0]],
+            2,
+            102,
+        );
+        // A 160 m square over the small ones, and a 128 m triangle with edges on multiples of 32.
+        add(
+            [[0.0, 2.0, 0.0], [160.0, 2.0, 0.0], [160.0, 2.0, 160.0]],
+            3,
+            103,
+        );
+        add(
+            [[0.0, 2.0, 0.0], [160.0, 2.0, 160.0], [0.0, 2.0, 160.0]],
+            3,
+            103,
+        );
+        add(
+            [[64.0, 5.0, 64.0], [192.0, 9.0, 64.0], [64.0, 7.0, 192.0]],
+            4,
+            104,
+        );
+        // A 0.5 m square inside another patch, 8 m up.
+        add(
+            [[16.0, 8.0, 16.0], [16.5, 8.0, 16.0], [16.5, 8.0, 16.5]],
+            5,
+            105,
+        );
+        add(
+            [[16.0, 8.0, 16.0], [16.5, 8.0, 16.5], [16.0, 8.0, 16.5]],
+            5,
+            105,
+        );
+        // A steep triangle whose edges lie on x = 96 and z = 96.
+        add(
+            [[96.0, 1.0, 96.0], [128.0, 3.0, 96.0], [96.0, 2.0, 128.0]],
+            6,
+            106,
+        );
+        // A tiny sliver over the shared corner at (32, 32).
+        add(
+            [[31.9, 0.25, 31.9], [32.1, 0.25, 31.9], [31.9, 0.25, 32.1]],
+            7,
+            107,
+        );
+        let surface = TerrainSurface::from_triangles(triangles, colours);
+        let origin = surface.grid.origin;
+
+        let mut xs: Vec<f32> = Vec::new();
+        let mut zs: Vec<f32> = Vec::new();
+        for k in -20i16..=60 {
+            xs.push(f32::from(k) * 4.0);
+            zs.push(f32::from(k) * 4.0);
+        }
+        for k in -1i16..=8 {
+            let x = origin[0] + f32::from(k) * GRID_CELL;
+            let z = origin[1] + f32::from(k) * GRID_CELL;
+            xs.extend([x, x - 0.001, x + 0.001]);
+            zs.extend([z, z - 0.001, z + 0.001]);
+        }
+        xs.extend([-1000.0, 1000.0]);
+        zs.extend([-1000.0, 1000.0]);
+
+        for &x in &xs {
+            for &z in &zs {
+                for y in [-10.0f32, -0.25, 0.0, 0.25, 0.5, 1.0, 2.0, 5.0, 8.0, 20.0] {
+                    assert_eq!(
+                        surface.index_near(x, z, y),
+                        full_index(&surface.triangles, x, z, y),
+                        "index at ({x}, {z}) for y = {y}"
+                    );
+                    assert_eq!(
+                        surface.colours_near(x, z, y),
+                        full_colours(&surface.triangles, &surface.colours, x, z, y),
+                        "colours at ({x}, {z}) for y = {y}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn empty_and_non_finite_queries_find_nothing() {
+        let empty = TerrainSurface::default();
+        for (x, z) in [
+            (0.0, 0.0),
+            (f32::NAN, 0.0),
+            (0.0, f32::INFINITY),
+            (f32::NEG_INFINITY, f32::NAN),
+        ] {
+            assert_eq!(
+                empty.index_near(x, z, 0.0),
+                None,
+                "empty grid at ({x}, {z})"
+            );
+            assert!(
+                empty.colours_near(x, z, 0.0).is_empty(),
+                "empty grid colours at ({x}, {z})"
+            );
+        }
+        let surface = TerrainSurface::from_triangles(
+            vec![[[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]],
+            vec![(0, 1)],
+        );
+        for (x, z) in [
+            (f32::NAN, 0.5),
+            (0.5, f32::INFINITY),
+            (f32::NEG_INFINITY, f32::NEG_INFINITY),
+            (2.0, 0.5),
+        ] {
+            assert_eq!(
+                surface.index_near(x, z, 0.0),
+                None,
+                "no triangle at ({x}, {z})"
+            );
+            assert!(
+                surface.colours_near(x, z, 0.0).is_empty(),
+                "no colours at ({x}, {z})"
+            );
+        }
+    }
+
     #[test]
     fn overlapping_level_patches_are_all_named_and_a_lower_one_is_not() {
         let (base, base_colours) = square(0, 195);
         let (over, over_colours) = square(3, 91);
         let deep = [[[0.0, -8.0, 0.0], [10.0, -8.0, 0.0], [0.0, -8.0, 10.0]]];
-        let surface = TerrainSurface {
-            triangles: [base.as_slice(), over.as_slice(), deep.as_slice()].concat(),
-            colours: [base_colours.as_slice(), over_colours.as_slice(), &[(5, 7)]].concat(),
-            cover: Vec::new(),
-        };
+        let surface = TerrainSurface::from_triangles(
+            [base.as_slice(), over.as_slice(), deep.as_slice()].concat(),
+            [base_colours.as_slice(), over_colours.as_slice(), &[(5, 7)]].concat(),
+        );
         assert_eq!(surface.colours_near(2.0, 7.0, 0.5), vec![(0, 195), (3, 91)]);
         assert_eq!(surface.colours_near(2.0, 1.0, -7.0), vec![(5, 7)]);
         assert!(
@@ -702,12 +1062,7 @@ mod tests {
             ir.vertices.push(flat(x, z, 4.0, 60));
         }
         ir.indices.extend_from_slice(&[start, start + 1, start + 2]);
-        let surface = TerrainSurface {
-            triangles: base,
-            colours,
-            cover: Vec::new(),
-        }
-        .with_cover(&ir);
+        let surface = TerrainSurface::from_triangles(base, colours).with_cover(&ir);
         assert_eq!(surface.cover_near(4.0, 1.0, 0.0), Some(91), "on the sand");
         assert_eq!(
             surface.cover_near(1.0, 1.0, 0.0),

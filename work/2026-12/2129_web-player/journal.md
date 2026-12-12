@@ -416,3 +416,39 @@ Every tick of `ACCIDENT` on open models (20,999 frames, the zoomed shots include
 **Timing and memory**: `stuntreel <film> --force-open-models --headless --software-only --report-timing --report-memory --ticks 1`, three runs each, 4-core cloud container; the table is in [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5.
 Against the scratch figures at the raster's 1.6:1 bound (35,180 and 20,265 props), the 32:9 bound keeps 47,783 and 26,103.
 The browser bench was not rerun.
+
+## The terrain indexed for prop placement (#2460)
+
+**Change**: `TerrainSurface` (`world/terrain.rs`) buckets its triangles once into a 128 m plan-space grid by their xz bounds, padded for `height_over`'s edge slack, and `index_near` and `colours_near` visit only the query cell's triangles, in ascending index order, so `min_by`'s first-of-equals and the colours' area order are kept.
+`with_cover` asks `height_near` for each corner of each filled prop triangle in the world mesh, so it had scanned every terrain triangle per corner.
+Cells of 32, 64, 128 and 256 m were timed (`world_build`, ms, three runs each); 128 and 256 m were fastest, 256 m by at most 3 ms, and the two overlap on `INTRO.ALL`:
+
+| Cell | `INTRO` open | `INTRO.ALL` | `CTRY` open | `CTRY.ALL` |
+|---|---|---|---|---|
+| 32 m | 90-92 | 35-38 | 22 | 11.7-12.0 |
+| 64 m | 86-94 | 30-32 | 15 | 4.9-5.6 |
+| 128 m | 84-85 | 28-29 | 12.6-13.2 | 3.2-3.3 |
+| 256 m | 82-83 | 28-30 | 12.5-12.9 | 2.8-2.9 |
+
+**Byte-identity**: release builds of `main` 390d3b5 and this change.
+A scratch digest of `with_cover`'s output (the cover triangles and the world mesh's vertices and indices) matched on `INTRO` and `CTRY`, open models and `.ALL`; `--sample-count 6` Mode 13h stores matched on those two and on `ACCIDENT` and `BACKSTAB` (open models), and Modern `--at-ticks 100,600,1200` stills on `INTRO` and `CTRY`.
+
+**Instructions**: `mise run icount-suite` on the same two builds (three repeats; its stores matched the baseline's), outside glibc's allocator: `LOCATION` 3680..=3709 −11.92%, `INTRO` 2500..=2529 −0.52% and `INTRO` 1350..=1379 −0.58%, each against a baseline repeat range of 0.004-0.013%: moved down.
+
+**Timing**: `stuntreel <film> --headless --software-only --ticks 1 --report-timing`, 4-core cloud container, `world_build` over two or three runs:
+
+| Film | Before, ms | After, ms |
+|---|---|---|
+| `INTRO` open models | 197-224 | 84-85 |
+| `INTRO.ALL` | 35-39 | 28-29 |
+| `CTRY` open models | 27-30 | 13 |
+| `CTRY.ALL` | 5.6-5.8 | 3.2-3.3 |
+| `ACCIDENT` open models | 1,334-1,341 | 750-766 |
+| `BACKSTAB` open models | 1,230 | 642-648 |
+
+### After #2447 bounded the world
+
+Measured again on `25e4eb0`, the same way, each long film on a fresh page: `BACKSTAB` loads in 3,260 ms with a 428 MiB page heap, `ACCIDENT` in 3,721 ms with 460 MiB, against 15.7 s and 12.5 s before.
+Switching either to the modern look still took 17 to 18 s, with the renderer process at 1.7 to 2.0 GiB RSS, so the modern look on a long film stays over budget.
+INTRO on open models loads in 616 ms, CTRY switches in 375 ms; the open-assets zip is now 7.4 MB.
+The owner then had the film library show on every visit (2026-12-11).

@@ -26,17 +26,17 @@ generator = "tower:bridge"
 [[prop]]
 id = 0x0248
 solid = true
-generator = "tower:bridge"
+generator = "tower:bridge:road"
 
 [[prop]]
 id = 0x0249
 solid = true
-generator = "tower:bridge"
+generator = "tower:bridge:road"
 
 [[prop]]
 id = 0x024B
 solid = true
-generator = "tower:bridge"
+generator = "tower:bridge:road"
 
 [[prop]]
 id = 0x0282

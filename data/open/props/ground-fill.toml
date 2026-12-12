@@ -3,12 +3,8 @@
 group = "ground-fill"
 
 [[prop]]
-id = 0x0227
-generator = "blank"
-
-[[prop]]
 id = 0x02AA
-generator = "blank"
+generator = "flat:plan:field@p0,0/29,7/34,17/40,25/42,43/38,48/33,48/24,42/12,19:water@p25,25/27,19/29,21/33,16/36,15/40,25/42,36/42,42/38,42/32,39/30,30:grey@p41,25/48,30/46,31/42,31"
 
 [[prop]]
 id = 0x0325
@@ -109,10 +105,6 @@ id = 0x03C3
 generator = "flat:patch:olive"
 
 [[prop]]
-id = 0x0430
-generator = "flat:fill:dark"
-
-[[prop]]
 id = 0x04A9
 min = [-64.0, -0.05, -128.0]
 max = [64.0, 0.05, 128.0]
@@ -136,11 +128,11 @@ generator = "flat:fill:dark"
 
 [[prop]]
 id = 0x04BA
-generator = "flat:fill:sand"
+generator = "flat:plan:paint@p3,0/24,0/24,42/21,48/3,48/0,42/0,6:paint@p24,0/48,12/48,24/24,12:none@6-18,12-36"
 
 [[prop]]
 id = 0x04BE
-generator = "flat:fill:field"
+generator = "flat:windsock:12x16"
 
 [[prop]]
 id = 0x057B
@@ -182,32 +174,16 @@ id = 0x05C3
 generator = "flat:fill:moss"
 
 [[prop]]
-id = 0x05F6
-generator = "blank"
-
-[[prop]]
 id = 0x0609
 generator = "flat:fill:dirt"
 
 [[prop]]
 id = 0x06C9
-generator = "flat:fill:lawn"
+generator = "flat:plan:grass@0-48,0-48:path@24-25,0-24:path@0-48,23-26:path@p24,24/27,24/3,48/0,48:path@33-39,21-27"
 
 [[prop]]
 id = 0x0724
 generator = "flat:fill:field"
-
-[[prop]]
-id = 0x0742
-generator = "blank"
-
-[[prop]]
-id = 0x0746
-generator = "blank"
-
-[[prop]]
-id = 0x0747
-generator = "blank"
 
 [[prop]]
 id = 0x0790

@@ -78,7 +78,9 @@ The grid is static, so a tick renders the same every time.
 ### Water ripples, glint and sky reflection
 
 On water surface detail draws moving ripples and a sun glint instead (`modern_detail`).
-Water is the ocean, plus any terrain or prop facet within about 18 degrees of level (`abs(normal.y) > 0.95`) whose unlit palette colour is in the blue family (`water_colour`: blue over red by more than 0.08 and not under green), so rivers and lakes take it; a blue flat roof would too, though none showed in a sample of 17 frames across the seven reference films.
+Water is the ocean, plus any terrain or prop facet within about 18 degrees of level (`abs(normal.y) > 0.95`) drawn in a water entry (`water_index`), so rivers and lakes take it; a blue flat roof would too, though none showed in a sample of 17 frames across the seven reference films.
+A water entry is one of the deep-blue ramp 136-143, or an entry from 200 whose unlit colour is in the blue family (`water_colour`: blue over red by more than 0.08 and not under green), as the sky-water ramp from 208 is.
+Entries below 200 are judged by index because the open-model island's palette gives every grey a blue cast: by colour, its roads and asphalt (which snap to the slate greys, 144-159) drew as water (#2469).
 The ripples are three octaves of the same noise as a height field over the world's x and z, cells of 11 m, 4 m and 1.5 m, each drifting in its own direction at 0.4 to 1 m a second; each octave fades out by cell size as the ground materials do, and their slope tilts the water's normal.
 A ripple facing the eye brightens the water and one facing away darkens it, by about 3% RMS at `DETAIL_SCALE` 2, past 11% at about 1 water point in 1,000 (a numpy sample of the shader's noise), scaled by one minus the fog mix.
 They move with the film tick (`ModernUniform::detail[2]`, 50 a second, `[I4]`), not the wall clock, so a tick renders the same page every time, in `-o` stills and `--video` frames alike, and interactive playback's fractional ticks move them smoothly.

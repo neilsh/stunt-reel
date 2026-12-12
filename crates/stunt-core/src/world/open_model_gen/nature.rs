@@ -177,7 +177,7 @@ const CABLE: Paint = Paint {
     dim: 2,
     bright: 10,
 };
-const ROADBED: Paint = Paint {
+pub(super) const ROADBED: Paint = Paint {
     base: 32,
     dim: 2,
     bright: 10,
