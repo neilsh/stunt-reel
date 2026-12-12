@@ -148,6 +148,15 @@ _Avoid_: bad opcode, invalid opcode
 Implementing the blocking opcode can expose it as the next one.
 _Avoid_: hidden opcode (collides with face visibility, `OP_VOTEHID`)
 
+**Sound chunk**: One sound item, a `RES\` sound file's item or an archive chunk with an id in `0xC000`-`0xCFFF`: a type byte, then PCM, delta-coded PCM, XMIDI music or PC-speaker data ([`sound-chunk.md`](research/formats/audio/sound-chunk.md)).
+_Avoid_: sample (for music or PC-speaker chunks), VOC
+
+**Sound setting**: The sound hardware the game is set up for (AdLib, Roland MT-32, PC speaker, digital), which picks the copy of each song and common sound that `MAKEONE` puts in an archive ([`sound-files.md`](research/formats/audio/sound-files.md)).
+_Avoid_: sound card, driver (for the setting itself)
+
+**Song**: One of the game's 29 music pieces, stored once per sound setting under one chunk id ([`music-tracks.md`](research/formats/audio/music-tracks.md)); the eight short Bump songs are its stingers.
+_Avoid_: cue (for the song; a cue is the `0x9C` event that starts it)
+
 **Anchor point** (also **tap point**): A 28-byte terrain record shared by `MAP.BIN` patches and `OP_TAP`, carrying raw island coordinates and scratch fields for the display-list VM.
 _Avoid_: debug marker, scratchpad touch
 

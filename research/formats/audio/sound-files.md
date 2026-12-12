@@ -1,0 +1,60 @@
+---
+summary: "Every RES\\ file that holds sound or music: res index, item count, item types, the sound setting it serves; which copies films carry; type counts across the corpus archives."
+sidebar_label: "Sound files"
+---
+# Sound and Music Files
+
+The game keeps its sound in fifteen files of `RES\`, all in the `.RES` layout ([`res.ksy`](../res.ksy)) whatever their extension, whose items are [sound chunks](sound-chunk.md).
+Item 0 of each is a name list, and an item's chunk id is `(res_index << 8) | (segment + 1)` ([`linking.md` § 2](../../makeone-exe/linking.md#2-the-chunk-id)), so the name list is `0x..01` and the first sound `0x..02`.
+Several files share a res index, one per sound setting, so a film's `.ALL` holds whichever copy `MAKEONE.EXE` was set up for ([`linking.md` § 5](../../makeone-exe/linking.md#5-the-sound-setting)).
+
+## The Files
+
+`[Established]` for the patched retail build's `RES\`, every item read.
+
+| File | Res index | Items | Item types | Holds | Setting (inferred) |
+|---|---|---|---|---|---|
+| `MUSIC1.XMA` | `0xC0` | 15 | `03` | Songs: Action #1-#3, Bump #1-#8, Chase #1-#3, Country ([`music-tracks.md`](music-tracks.md)) | AdLib |
+| `MUSIC1.XMM` | `0xC0` | 15 | `03` | The same songs | Roland MT-32 |
+| `MUSIC1.XMI` | `0xC0` | 15 | `03` | The same songs; its name list has no title | Unknown |
+| `MUSIC1.XMP` | `0xC0` | 15 | `03` | The same songs, one line each | PC speaker |
+| `MUSIC1.ESS` | `0xC0` | 15 | `02` | The same songs as digital audio, 19-104 KB each (`MUSIC2.ESS`: 59-138 KB) | Digital |
+| `MUSIC2.XMA`, `.XMM`, `.XMI`, `.XMP`, `.ESS` | `0xC1` | 14 | as `MUSIC1` | Generic #1-#5, Heroic #1-#2, Humor #1-#2, Leave, Suspense #1-#2, Theme, Win | as `MUSIC1` |
+| `COMMNSND.SMP` | `0xC3` | 32 | 6 `00`, 26 `02` | Common sounds named in item 0 (`*Prop`, `*Piston Prop 2`, `*Dual Prop` ...) | Digital |
+| `COMMNSND.ZCR` | `0xC3` | 32 | `04` | The same names, bracketed; 28 items are the 1-byte stub | PC speaker |
+| `SNDFX1.SMP` | `0xC4` | 75 | 68 `02`, 7 one-byte `00` stubs | `Sound Effects #1` | Digital |
+| `SNDFX2.SMP` | `0xC5` | 105 | 103 `02`, 2 one-byte stubs | `Sound Effects #2` (`Jet Fly-By #2`, `Jet Takeoff #2` ...) | Digital |
+| `DIALOG.RES` | `0xBF` | 110 | `02` | Spoken lines; item 0 holds each line's text | Digital |
+
+The settings follow from the driver files beside the game (`DRIVER1.BIN` names a Roland MT-32 or LAPC-1, `DRIVER2.BIN` the PC speaker, `DRIVER3.BIN` the AdLib card) and from the extensions' last letters; `[Supported Inference]`.
+How the XMIDI copies of a song differ is in [`xmidi.md` § 3.4](xmidi.md#34-the-four-copies).
+Patch #3 changes `COMMNSND.SMP`, `SNDFX2.SMP`, `MUSIC1.ESS` and `MUSIC2.ESS` ([`linking.md`](../../makeone-exe/linking.md#open-questions), open question 4).
+The users' own sound banks (`Usersnd`, [`GLOSSARY.md`](../../../GLOSSARY.md)) are added with `ADDSNDS.EXE`; their files were not read.
+
+_Source: [the sound files in RES](../../../work/2026-12/2581_audio-docs/journal.md#2026-12-12-the-sound-files-in-res)._
+
+## What Films Carry
+
+`[Bounded Observation]`, the corpus archives.
+
+- **Music copies:** in the 264 distinct `.ALL` archives under `corpus/`, 120 hold music; of their music chunks that match a shipped item, 210 are `.ESS` copies, 142 `.XMA`, 20 `.XMM` and 18 `.XMP`, and none is `.XMI`.
+  102 match no item of the patched build.
+  Which songs films use: [`music-tracks.md`](music-tracks.md).
+- **Common sounds:** `MAKEONE` copied `COMMNSND.SMP` 300 times and `COMMNSND.ZCR` 31 times ([`linking.md` § 5](../../makeone-exe/linking.md#5-the-sound-setting)).
+- **Types across the corpus:** 7,579 chunks of type 2, 244 of type 1, 192 of type 0, 180 of type 3 and 31 of type 4 in the 276 corpus archives.
+  Type 1 occurs in no file of the patched `RES\`, so those chunks come from add-on sounds or other releases.
+- **The demo's films are silent through the mixer:** `CTRY.ALL`, `INTRO.ALL` and `SCENE01.ALL` hold only type-4 sound chunks besides their music.
+  `CTRY.ALL` (`9de1bc1e`) holds `0xC302` and `0xC31E` as the 1-byte stub and `0xC319` as 1,839 bytes, all type 4, where `MAKEONE` writes `0xC302` as 16,978 bytes, `0xC319` as 17,005 and `0xC31E` as 12; it keeps its music chunk `0xC010` (Country, 3,561 bytes) whole and lacks `MAKEONE`'s `0xC56A`.
+- **Captures** replace every chunk in `0xC000`-`0xCFFF` with one byte ([ADR 0043](../../../docs/adr/0043-captures-play-with-the-archives-sound-samples-stubbed.md), [capture note](../../playone-exe/capture-dosbox-automation.md) § 4.4).
+
+_Source: [which films use which song](../../../work/2026-12/2581_audio-docs/journal.md#2026-12-12-which-films-use-which-song), [the sound chunks of the corpus archives](../../../work/2026-12/2247_web-player-sound/journal.md#2026-12-11-the-sound-chunks-of-the-corpus-archives)._
+
+## Ruled out
+
+- **The `.ESS` music as XMIDI:** its items are type-2 digital audio, not MIDI ([the sound files in RES](../../../work/2026-12/2581_audio-docs/journal.md#2026-12-12-the-sound-files-in-res)).
+
+## Open questions
+
+1. Which sound setting reads `.XMI`, which no film carries?
+2. Where the 102 unmatched music chunks come from: other releases' `MUSIC*.ESS`, or add-on music?
+3. What the `Usersnd` bank files hold, and whether their items are sound chunks.

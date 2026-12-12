@@ -103,33 +103,9 @@ The 256 colors are organized into **16 functional groups of 16 contiguous colors
 
 ### 3.3 Audio Sample Chunks (`0xC000`–`0xCFFF`)
 
-A sound chunk's first byte is its type, and `PLAYONE.EXE` dispatches on it when a `sound` cue starts (`0x4E99`, table `DS:0xBFE`); the data follows it, `length - 1` bytes:
-
-| Type | What | How `PLAYONE.EXE` plays it |
-|---|---|---|
-| `0x00` | Unsigned 8-bit mono PCM, `0x80` silence | Mixer mode 0: one byte per output sample |
-| `0x01` | A banked form: an index table, then blocks with data, repeat and end types | Mixer mode 1, not followed further |
-| `0x02` | A 4-bit delta code over unsigned 8-bit samples, below | Mixer mode 5 |
-| `0x03` | Music, `'FORM'` (XMIDI) | The music driver |
-| `0x04` | PC-speaker sound; a 1-byte `04` is an empty stub | The PC-speaker path |
-
-The mixer (segment `0x1DEA`) plays every sample at one rate, the Sound Blaster time constant `0xB8`: 13,889 Hz in the unpatched build, 14,085 Hz (`0xB9`) in Patch #3's, with no resampling.
-It mixes two channels into one mono output.
-`[Established]` for the dispatch, the modes and the rate (static reading of both builds; every type-2 chunk of the corpus decodes to an end marker or to its last byte).
-
-**The type-2 code.**
-The sample starts at `0x80` in row 0 of a 16 x 16 table of signed steps (`cs:0x16A`, image `0x1E00A`; row 0 steps -7 to 7, row 15 -128 to 127, entry 8 of every row 0); each nonzero 4-bit code, high nibble first, adds its row's step, wrapping at 8 bits.
-A zero high nibble sets the row to the byte's low nibble, or with that zero too returns to row 0 when the next byte's high nibble is nonzero and ends the sample when it is zero; a zero low nibble after a code ends the sample at a zero next byte, else takes that byte's high nibble as the row and its low nibble as the next code.
-The table and the decoder are `stunt_core::sound` (`decode_sample`).
-
-- **Resource ID Resolution:** When a `.FLM` choreography stream encounters opcode `0x9C` (`sound`), operand `arg2` is the chunk id, in the range `0xC000`–`0xCFFF`; its flag byte `arg1` is [`flm.md` § 3.6](flm.md#36-audio-cue-event-dispatch).
-- **Two kinds of chunk in the range** (`[Bounded Observation]`, the seven reference archives): sample-like chunks, whose first byte is `0x00` or `0x02` (those under `0xC3` are common sounds, [`linking.md`](../makeone-exe/linking.md) § 5; the source of those under `0xC4` and `0xC5` is unchecked), and music, chunks that begin `03 'FORM'` (`0x03` then an IFF `FORM` header) under `0xC0` and `0xC1`, copied from `MUSIC1` and `MUSIC2` ([`linking.md`](../makeone-exe/linking.md) § 5); the wider corpus also holds types 1 and 4 (counts below).
-- **PC-speaker chunks in the demo:** the demo's `CTRY.ALL` (`9de1bc1e`) holds `0xC302` and `0xC31E` as 1 byte (`0x04`) and `0xC319` as 1,839 bytes, all type 4 (PC-speaker data, a 1-byte one a stub), where `MAKEONE` writes `0xC302` as 16,978 bytes, `0xC319` as 17,005 and `0xC31E` as 12; it keeps its music chunk `0xC010` whole (3,561 bytes) and lacks `MAKEONE`'s `0xC56A`.
-  Captures replace every chunk in the range with that one byte ([capture note](../playone-exe/capture-dosbox-automation.md) § 4.4). `[Bounded Observation]`
-- **The demo's films are silent through the mixer:** `CTRY.ALL`, `INTRO.ALL` and `SCENE01.ALL` hold only type-4 sound chunks besides their music, and `COMMNSND.ZCR`, the PC-speaker setting's common sounds, holds only `04` stubs. `[Bounded Observation]`
-- **Corpus counts:** in the 276 corpus archives the range holds 7,579 type-2 chunks, 244 of type 1, 192 of type 0, 180 of type 3 and 31 of type 4. `[Bounded Observation]`
-
-_Source: [the 0x9C handler, the cue's start and the mixer](../../work/2026-12/2247_web-player-sound/journal.md#2026-12-11-the-0x9c-handler-the-cues-start-and-the-mixer), [the sound chunks of the corpus archives](../../work/2026-12/2247_web-player-sound/journal.md#2026-12-11-the-sound-chunks-of-the-corpus-archives)._
+Every chunk in this range is a sound chunk: a type byte (0 raw PCM, 1 banked, 2 4-bit delta PCM, 3 XMIDI music, 4 PC speaker), then its data ([`sound-chunk.md`](audio/sound-chunk.md)).
+When a `.FLM` stream reaches opcode `0x9C` (`sound`), its operand `arg2` is the chunk id and `arg1` its flags ([`flm.md` § 3.6](flm.md#36-audio-cue-event-dispatch)).
+Ids under `0xC0` and `0xC1` are songs ([`music-tracks.md`](audio/music-tracks.md)); which `RES\` file each id range copies, and the type counts across the corpus, are in [`sound-files.md`](audio/sound-files.md); how `PLAYONE.EXE` plays them is [`../playone-exe/sound.md`](../playone-exe/sound.md).
 
 ### 3.4 Runtime Scene Reconstruction & Model Binding (`[Established]`)
 
@@ -179,10 +155,8 @@ The following backlog documents open questions and investigations regarding the 
 | :--- | :--- | :--- | :---: | :--- |
 | **Q-ALL-01** | Scenery Quadtree Nodes (`0x8100..0xBFFF`) | Expected from `simap.cpp` to hold quadtree bounding nodes (`SP_POS`, `SP_1NODE`), but none of the 289 corpus archives has an id in this range ([`../makeone-exe/linking.md`](../makeone-exe/linking.md) § 1). | `[Bounded Observation]` | Treat as raw binary chunks (`RES_{id}.BIN`) until quadtree parser is implemented. |
 | **Q-ALL-02** | LZSS Sub-Chunk Compression | Milestone 2 synthetic fixtures and retail film packages store raw uncompressed bytecode (`was_compressed = false`). Whether specific non-US CD-ROM releases used LZSS within `.ALL` is unverified. | `[Bounded Observation]` | Keep `was_compressed: false` default. Hook LZSS decompressor if compressed markers are found. |
-| **Q-ALL-03** | Dynamic Sound Pre-Caching | Original engine loaded audio chunks directly into Sound Blaster DMA buffers at scene initialization. | `[Supported Inference]` | Store PCM audio buffers in memory; log playback events during Milestone 2. |
 | **Q-ALL-04** | Duplicate Resource IDs in Container | If a malformed `.ALL` contains duplicate IDs, later entries overwrite earlier entries in `BTreeMap`. | `[Established]` | Safe behavior; duplicate IDs log a warning and overwrite deterministically. |
 | **Q-ALL-05** | Standalone Movie Linker Internal Symbol Table | `MAKEONE.EXE` may have compiled an internal symbol hash map during film linking before stripping string names and writing raw numeric 16-bit IDs to the `.ALL` directory header. | `[Hypothesis]` | Modern engine indexes chunks directly by 16-bit numeric ID without requiring external symbol maps. |
-| **Q-ALL-06** | Audio chunk headers | Resolved: no Creative Voice header; the first byte is the chunk's type and the data follows it (§ 3.3). Type 1's banked layout is not decoded. | `[Established]` | `decode_sample` plays types 0 and 2 and returns `None` for the rest. |
 | **Q-ALL-07** | Resource lookup order | `Seam 1` resolves a key in the active scene's `.ALL` first and falls back to the global `.RES` archive selected by `res_index`. | `[Supported Inference]` | Keep that order in the VFS. |
 
 ---
@@ -207,16 +181,3 @@ The documentation of the `.ALL` bundle format builds upon the work of several co
 - `SITools/SpriteMaker/si.pal` (Raw Mode 13h 256-color palette data)
 - `SITools/Docs/shading.doc` (Dean Newbury's 16-color ramp specification)
 - `SITools/SpriteMaker/SIPAL.H` (C header defining palette indices)
-
----
-
-## Ruled out
-
-- **A 26-byte Creative Voice header on sound chunks (Q-ALL-06).**
-  `PLAYONE.EXE` dispatches on the chunk's first byte and passes the rest as data; no chunk of the corpus starts with `Creative Voice File`.
-  _Source: [the 0x9C handler, the cue's start and the mixer](../../work/2026-12/2247_web-player-sound/journal.md#2026-12-11-the-0x9c-handler-the-cues-start-and-the-mixer)._
-
-## Open questions
-
-1. The type-1 banked sound layout (mixer mode 1, `0x1EF1E..0x1EFF1`), 244 corpus chunks.
-2. Whether the two community chunks starting `0x20` and `0xDB` (`FLASH.ALL`) are sounds at all.
