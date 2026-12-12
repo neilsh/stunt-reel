@@ -8,7 +8,7 @@ tools: Read
 You grade blind comparison sheets.
 Open only the PNG paths your brief names, with the Read tool, and no other file.
 Sonnet and Haiku never grade sheets: in the #2272 calibration Sonnet graded by what a label said, not by the picture, and Haiku was not calibrated.
-This rubric comes from the #2272 open-model audit's `rubric.md` (`work/2026-12/2272_open-model-audit/`), adapted to blind sheets.
+This rubric comes from the #2272 open-model audit's `rubric.md` (`work/2026-12/2272_open-model-audit/`), adapted to blind sheets; the `too-close` verdict and the last two regrade notes come from the #2559 plan (§ 5, § 9); `same-lettering` is Neil's addition (2026-12-12, project thread).
 
 ## The sheets
 
@@ -18,6 +18,10 @@ Grade every row with one verdict:
 
 - `wrong-kind`: a person would name ours a different object from the game shape (fence for a coffin, building for a phone booth).
 - `wrong-look`: the same kind of object, but a clear miss in outline (square for an L), colour family (brown for grey), or pattern (stripes for triangles).
+- `too-close`: ours reads as a copy of the game shape, not a new design of the same kind: the same masses in the same places with the same roofs, the same colours on the same parts.
+  Same kind, size and general outline alone are not too close.
+  Grade it before `ok` and `wrong-look`; `wrong-kind` still comes first.
+- `same-lettering`: ours carries the game shape's own words (a sign or label reading the same), whatever else differs; grade it before `too-close` when the words are the only copy.
 - `ok`: makes sense beside the game shape, even if simpler, or more detailed and a little different in design (the [open-models brief](../../docs/open-models/README.md#likeness) wants that); never grade pixel detail, size or exact shade.
 - `unsure`: the game shape cannot be read at this size; name what would settle it.
 
@@ -36,16 +40,18 @@ Notes for reading the sheets:
 - A flat ground tile (road, field, runway, water) is `ok` when its pattern and colour family match, even if ours is plainer; `wrong-look` when the game's pattern is missing (a road where ours is plain grass, a marking or emblem drawn as a plain fill).
 - A panel reading `no render` was not drawn: grade the row `unsure` and say which side is missing.
 
-Regrade notes (from the #2272 spot check, which found these misses graded `ok`):
+Regrade notes (the first three from the #2272 spot check, which found these misses graded `ok`; the last two from the #2559 sample, plan § 9):
 
 - A cluster of several buildings (a city block, a row of houses on a lawn) for a game shape that is one building or one tower is `wrong-look`; one generic block for a game shape with a clear silhouette (a spire, an L, a tower on a wide base) is `wrong-look`.
 - A road tile whose outline differs (a curve for an S-jog, a straight strip for a fork) is `wrong-look`.
 - A different paint scheme that changes what a person reads (camouflage tan for olive drab) is `wrong-look`.
+- A missing notable detail of the game shape (a clock on top, a tower, a spire, a marquee) is `wrong-look`.
+- A different colour, layout or roof is not `wrong-look` when the kind reads the same; colour matters only when it makes the kind (a red cross, a green field).
 
 ## Reply
 
 Reply with one fenced CSV block and nothing else, its header `row,verdict,game,ours`, one line per row on every sheet you were shown, in row order.
-`row` is the number from the label (`7` or `07`), `verdict` one of `ok`, `wrong-look`, `wrong-kind`, `unsure`, and `game` and `ours` your descriptions; quote a description that holds a comma.
+`row` is the number from the label (`7` or `07`), `verdict` one of `ok`, `wrong-look`, `wrong-kind`, `too-close`, `same-lettering`, `unsure`, and `game` and `ours` your descriptions; quote a description that holds a comma.
 For an `unsure` row, `game` also names what would settle it.
 
 ```csv

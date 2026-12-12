@@ -309,20 +309,31 @@ def test_draw_labels_the_sheets_only_by_row_number(
 
 
 def test_join_writes_the_counts_and_only_the_non_ok_rows() -> None:
-    key = _key((1, 0x1100), (2, 0x1101), (3, 0x1102))
+    key = _key((1, 0x1100), (2, 0x1101), (3, 0x1102), (4, 0x1103), (5, 0x1104))
     key[1]["model"] = "model|1101.glb"
-    grades = [_grade("1", "ok"), _grade("2", "wrong-look", "wrong", "ok"), _grade("3", "unsure")]
+    grades = [
+        _grade("1", "ok"),
+        _grade("2", "wrong-look", "wrong", "ok"),
+        _grade("3", "unsure"),
+        _grade("4", "too-close"),
+        _grade("5", "same-lettering"),
+    ]
 
     report = blind_sheet.join(key, grades)
 
     lines = report.splitlines()
-    assert lines[0] == "3 rows: 1 ok, 1 wrong-look, 0 wrong-kind, 1 unsure"
+    assert (
+        lines[0]
+        == "5 rows: 1 ok, 1 wrong-look, 0 wrong-kind, 1 too-close, 1 same-lettering, 1 unsure"
+    )
     assert lines[1] == ""
     assert lines[2] == "| id | verdict | game | ours | model |"
     assert lines[3] == "|---|---|---|---|---|"
     assert "| 0x1101 | wrong-look | wrong | ok | model\\|1101.glb |" in report
     assert "| 0x1100 |" not in report
     assert "0x1102" in report
+    assert "| 0x1103 | too-close |" in report
+    assert "| 0x1104 | same-lettering |" in report
 
 
 def test_join_all_rows_keeps_an_ok_row_and_all_ok_has_no_table() -> None:
