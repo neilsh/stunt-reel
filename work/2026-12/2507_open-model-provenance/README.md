@@ -2,7 +2,7 @@
 title: "Open models: provenance rule, and replace the sand3d tree rows measured off game faces (R2)"
 started: 2026-12-12
 issue: 2507
-outcome: ""
+outcome: "Trees draw from the parts pack by default and the sand3d tree rows and GLBs are gone (PR 2526); NOTICE.md states the provenance rule and lists the face-derived parts, house, tower and boat values the check found."
 ---
 
 # Open models: provenance rule, and replace the sand3d tree rows measured off game faces (R2)
@@ -17,7 +17,7 @@ Each family's rows were checked for values read from game shapes' faces or verti
 | Family | Method of the check | What it found | Verdict | Action |
 |---|---|---|---|---|
 | sand3d `tree` (134 rows) | PR 2436 body, its journal, the how-to's old step | pieces measured off `export-gltf` face dumps | face-derived | rows and GLBs deleted; `parts` draws the ids |
-| `parts.toml` (134 rows) | `draft_rows.py` read | `leaf`, `bark`, `pot` from the measured pieces' colours; `trunk` from the lowest foliage piece; `lobes` a count of measured pieces; `species` the old row's kind (78 of 246 colour occurrences DAC-exact, after the 12% olive darkening) | face-derived (colours, trunk, lobes) | NOTICE line, owner's D1 |
+| `parts.toml` (134 rows) | `draft_rows.py` read | `leaf`, `bark`, `pot` from the measured pieces' colours; `trunk` from the lowest foliage piece; `lobes` a count of measured pieces; `species` the old row's kind (78 of 246 colour occurrences DAC-exact, after the 12% olive darkening) | face-derived (colours, trunk); `species` and `lobes` a kind and a count | NOTICE line, owner's D1 |
 | sand3d `car` (21 rows) | PR 2431 body (Haiku row params, sheets as its evidence), the how-to's Haiku step (sheet image and docstring); scan: 1 of 15 colours DAC-exact, no fine fractions | styles and colours chosen by eye | clean | none |
 | sand3d `house` (67 rows) | project notes of the #2406 P4b thread (export, face dump as box fractions, Sonnet drafts; the PR body says only "read from the game shape's sheet"); scan: 335 of 352 colours DAC-exact | pieces and colours from face dumps, fixed by eye | face-derived | NOTICE line (D2); redraft at its port (#2514) |
 | sand3d `tower` (47 rows) | PR 2435 body ("first-draft rows from face dumps", fixes "from the game's faces"); scan: 196 of 196 DAC-exact, 114 three-decimal fractions | pieces and colours from face dumps | face-derived | NOTICE line (D2); redraft at its port (#2514) |
