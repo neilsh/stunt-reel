@@ -50,6 +50,7 @@ struct Part {
 #[derive(Clone, Debug, Default)]
 pub struct Model {
     parts: Vec<Part>,
+    lamps: Vec<([f32; 3], u8)>,
 }
 
 impl Model {
@@ -64,6 +65,11 @@ impl Model {
         self.parts.push(Part { solid, rgb, look });
     }
 
+    /// Adds an always-lit lamp at `at` glowing in palette `index`.
+    pub fn lamp(&mut self, at: [f32; 3], index: u8) {
+        self.lamps.push((at, index));
+    }
+
     /// The triangles so far.
     #[must_use]
     pub fn tris(&self) -> u32 {
@@ -73,9 +79,11 @@ impl Model {
     /// The model stretched to touch every side of the box `size` (w, h, l in metres) about the
     /// floor's middle (`x` and `z` centred, `y` from 0), then each triangle with its corner
     /// colours (true sRGB, unsnapped) and corner normals, and palette index 0 for the caller
-    /// to snap. Normals are taken after the stretch, so they stay true.
+    /// to snap. Normals are taken after the stretch, so they stay true, and lamps move with the
+    /// stretch.
     #[must_use]
     pub fn finish(self, size: [f32; 3]) -> OpenModelMesh {
+        let lamps = self.lamps;
         let (lo, hi) = bounds(
             self.parts
                 .iter()
@@ -100,6 +108,10 @@ impl Model {
             };
             emit(&solid, part.rgb, look, &mut mesh);
         }
+        mesh.lamps = lamps
+            .into_iter()
+            .map(|(at, index)| (settle(at), index))
+            .collect();
         mesh
     }
 }
@@ -255,5 +267,26 @@ mod tests {
             [100, 150, 50],
             "top outside is the colour"
         );
+    }
+
+    /// A lamp moves with the stretch and keeps its palette index.
+    #[test]
+    fn a_lamp_moves_with_the_stretch() {
+        let size = [4.0, 5.0, 6.0];
+        let mut m = Model::new();
+        m.add(
+            ball(BallTier::Ico).fit([-1.0, 0.0, -1.0], [1.0, 1.0, 1.0]),
+            [90, 120, 40],
+            Look::Smooth,
+        );
+        m.lamp([0.0, 1.0, 0.0], 218);
+        let mesh = m.finish(size);
+        let [(at, index)] = mesh.lamps.as_slice() else {
+            panic!("one lamp, got {:?}", mesh.lamps);
+        };
+        for (got, want) in at.iter().zip([0.0, size[1], 0.0]) {
+            assert!((*got - want).abs() < 1e-5, "{at:?}");
+        }
+        assert_eq!(*index, 218);
     }
 }

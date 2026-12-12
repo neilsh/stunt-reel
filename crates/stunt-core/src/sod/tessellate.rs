@@ -417,6 +417,47 @@ fn polygon_centroid(poly: &RawPolygon) -> [f32; 3] {
     sum.map(|c| c / n)
 }
 
+/// The four corners of the line quad from `a` to `b` with base `flags`: each position, its
+/// vector to the other end, and its flags, two at each endpoint, one per side.
+fn line_corners(a: [f32; 3], b: [f32; 3], flags: u8) -> [([f32; 3], [f32; 3], u8); 4] {
+    let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+    let ba = [-ab[0], -ab[1], -ab[2]];
+    let base = flags | VERTEX_FLAG_LINE;
+    [
+        (a, ab, base),
+        (a, ab, base | VERTEX_FLAG_LINE_SIDE),
+        (b, ba, base | VERTEX_FLAG_LINE_END | VERTEX_FLAG_LINE_SIDE),
+        (b, ba, base | VERTEX_FLAG_LINE_END),
+    ]
+}
+
+/// The line quad's indices over its corners `[p, q, r, s]` in [`line_corners`] order, wound
+/// both ways so back-face culling keeps one.
+const fn line_indices([p, q, r, s]: [u32; 4]) -> [u32; 12] {
+    [p, q, r, p, r, s, p, r, q, p, s, r]
+}
+
+/// A line vertex at `position` toward `to_other`.
+const fn line_vertex(
+    position: [f32; 3],
+    to_other: [f32; 3],
+    palette_index: u8,
+    flags: u8,
+) -> SodVertex {
+    SodVertex {
+        position,
+        normal: to_other,
+        palette_index,
+        flags,
+        scenery_class: 0,
+        decal_tie: 0,
+        list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
+    }
+}
+
 /// Appends a [`VERTEX_FLAG_LINE`] polygon's segment as a quad of four line vertices, two at
 /// each endpoint, one per side, wound both ways so back-face culling keeps one. The quad has no
 /// width in the world; the renderer widens it to one pixel on screen. A polygon without two
@@ -425,17 +466,8 @@ fn push_line(ir: &mut SodModelIr, poly: &RawPolygon, weld_map: &mut WeldMap, wel
     let [a, b] = poly.vertices[..] else {
         return;
     };
-    let ab = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    let ba = [-ab[0], -ab[1], -ab[2]];
-    let base = poly.flags | VERTEX_FLAG_LINE;
-    let corners = [
-        (a, ab, base),
-        (a, ab, base | VERTEX_FLAG_LINE_SIDE),
-        (b, ba, base | VERTEX_FLAG_LINE_END | VERTEX_FLAG_LINE_SIDE),
-        (b, ba, base | VERTEX_FLAG_LINE_END),
-    ];
     let mut quad = [0u32; 4];
-    for (slot, (position, to_other, flags)) in quad.iter_mut().zip(corners) {
+    for (slot, (position, to_other, flags)) in quad.iter_mut().zip(line_corners(a, b, poly.flags)) {
         let key = (
             quantize_weld_key(&position, &to_other, poly.palette_index, flags),
             false,
@@ -443,23 +475,24 @@ fn push_line(ir: &mut SodModelIr, poly: &RawPolygon, weld_map: &mut WeldMap, wel
         );
         *slot = *weld_map.entry(key).or_insert_with(|| {
             let index = arena_index(ir.vertices.len());
-            ir.vertices.push(SodVertex {
-                position,
-                normal: to_other,
-                palette_index: poly.palette_index,
-                flags,
-                scenery_class: 0,
-                decal_tie: 0,
-                list_rank: 0,
-                floor_bias: 0.0,
-                true_colour: [0; 4],
-                smooth_normal: [0; 4],
-            });
+            ir.vertices
+                .push(line_vertex(position, to_other, poly.palette_index, flags));
             index
         });
     }
-    let [p, q, r, s] = quad;
-    ir.indices.extend([p, q, r, p, r, s, p, r, q, p, s, r]);
+    ir.indices.extend(line_indices(quad));
+}
+
+/// Appends the quad an `OP_DOT` at `at` in `palette_index` tessellates to, unwelded: a line whose
+/// ends are both `at`, which the modern look draws as a lamp.
+pub(crate) fn push_dot(ir: &mut SodModelIr, at: [f32; 3], palette_index: u8) {
+    let mut quad = [0u32; 4];
+    for (slot, (position, to_other, flags)) in quad.iter_mut().zip(line_corners(at, at, 0)) {
+        *slot = arena_index(ir.vertices.len());
+        ir.vertices
+            .push(line_vertex(position, to_other, palette_index, flags));
+    }
+    ir.indices.extend(line_indices(quad));
 }
 
 /// Decodes one `.SOD` bytecode stream into a shape (Seam 3).

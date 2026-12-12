@@ -25,6 +25,22 @@ pub const RUNWAY_COLOUR: u8 = 9;
 /// Palette index of the open-model rails (`[I3]`).
 pub const RAIL_COLOUR: u8 = 7;
 
+/// The palette entries a night-lit face is painted in.
+///
+/// `PLAYONE` switches 213 and 214 to their night colours once the night term passes `0x2000`
+/// (`research/playone-exe/palette-fade.md` § 3.1), and the modern look fades them in.
+pub const NIGHT_FACE_ENTRIES: [u8; 2] = [213, 214];
+
+/// The palette entries the stock shapes' `OP_DOT` lamps mostly use, which stay bright at night
+/// (`research/playone-exe/sod-vm-lines.md`, dot colours).
+pub const LAMP_ENTRIES: core::ops::RangeInclusive<u8> = 216..=223;
+
+/// Whether a face in palette `index` is night-lit ([`NIGHT_FACE_ENTRIES`]).
+#[must_use]
+pub const fn is_night_face(index: u8) -> bool {
+    index == NIGHT_FACE_ENTRIES[0] || index == NIGHT_FACE_ENTRIES[1]
+}
+
 /// `SodVertex::flags` bit of a two-sided polygon.
 pub(super) const FLAGS_TWO_SIDED: u8 = 0x02;
 /// Number of rim vertices around the open-model land disc.
@@ -1002,6 +1018,10 @@ pub struct OpenModelMesh {
     /// Each triangle's corner normals in the mesh's space, in [`Self::triangles`]' order and
     /// corner order, that the modern look lights a corner colour by; empty to light by the facet.
     pub corner_normals: Vec<[[f32; 3]; 3]>,
+    /// Always-lit lamps, each a point in the mesh's space and the palette index it glows in
+    /// (usually one of [`LAMP_ENTRIES`]); each draws as an `OP_DOT` does.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub lamps: Vec<([f32; 3], u8)>,
 }
 
 /// A [`OpenModelMesh`] triangle drawn as a Gouraud polygon too, its corners lit by their own
@@ -1294,13 +1314,17 @@ fn push_scatter(ir: &mut SodModelIr, id: u16, scatter: &Scatter, frame: core::op
             if let (Some(&[r0, r1, r2]), Some(pushed)) = (
                 model.corner_colours.get(index),
                 ir.vertices.get_mut(start..),
-            ) {
+            ) && !is_night_face(*colour)
+            {
                 for (v, [r, g, b]) in pushed.iter_mut().zip([r0, r2, r1]) {
                     v.true_colour = [r, g, b, 255];
                 }
             }
             let first = arena_index(start);
             ir.indices.extend([first, first + 1, first + 2]);
+        }
+        for &(at, index) in &model.lamps {
+            push_lamp(ir, place(at), index, 0);
         }
     }
     let vertex_count = arena_index(ir.vertices.len()) - vertex_offset;
@@ -1408,6 +1432,7 @@ fn push_dressing(
             .iter()
             .map(|n| n.map(face_normal))
             .collect(),
+        lamps: dress.lamps.iter().map(|&(at, c)| (face(at), c)).collect(),
         ..OpenModelMesh::default()
     };
     let vertex_offset = arena_index(ir.vertices.len());
@@ -1547,6 +1572,16 @@ fn push_vertex(
     });
 }
 
+/// Appends a lamp at `position` in `index` as the quad an `OP_DOT` tessellates to, its corners in
+/// `scenery_class`.
+fn push_lamp(ir: &mut SodModelIr, position: [f32; 3], index: u8, scenery_class: u8) {
+    let start = ir.vertices.len();
+    crate::sod::push_dot(ir, position, index);
+    for v in ir.vertices.get_mut(start..).into_iter().flatten() {
+        v.scenery_class = scenery_class;
+    }
+}
+
 /// `v` in `-1..=1` as a signed 8-bit unit, over 127.
 #[expect(
     clippy::cast_possible_truncation,
@@ -1665,6 +1700,11 @@ impl OpenModelMesh {
                 .iter()
                 .map(|n| n.map(fit_normal))
                 .collect(),
+            lamps: self
+                .lamps
+                .iter()
+                .map(|(at, index)| (place(*at), *index))
+                .collect(),
         }
     }
 }
@@ -1716,7 +1756,9 @@ fn push_framed_mesh(
         // The corners went in reversed, as `[0, 2, 1]`.
         let pushed = ir.vertices.len().saturating_sub(3)..;
         if let Some(pushed) = ir.vertices.get_mut(pushed) {
-            if let Some(&[r0, r1, r2]) = mesh.corner_colours.get(index) {
+            if let Some(&[r0, r1, r2]) = mesh.corner_colours.get(index)
+                && !is_night_face(*colour)
+            {
                 for (v, [r, g, b]) in pushed.iter_mut().zip([r0, r2, r1]) {
                     v.true_colour = [r, g, b, 255];
                 }
@@ -1746,6 +1788,9 @@ fn push_framed_mesh(
             normals,
             indices: fan..fan + 3,
         });
+    }
+    for &(at, index) in &mesh.lamps {
+        push_lamp(ir, place(at), index, scenery_class);
     }
     // The stretch is positive on each axis, so an axis-aligned turn axis keeps its direction.
     mesh.parts
@@ -2991,5 +3036,246 @@ mod tests {
             4,
             "a point high above leaves it"
         );
+    }
+
+    /// A lamp moves with the box the mesh is fitted into, and keeps its palette index.
+    #[test]
+    fn fitted_moves_a_lamp_with_the_box() {
+        let mesh = OpenModelMesh {
+            triangles: vec![([[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 1.0, 1.0]], 40)],
+            keep_orientation: true,
+            lamps: vec![([1.0, 1.0, 0.5], 218)],
+            ..OpenModelMesh::default()
+        };
+        let fitted = mesh.fitted([10.0, 0.0, 10.0], [14.0, 2.0, 12.0]);
+        let [(at, index)] = fitted.lamps.as_slice() else {
+            panic!("one lamp, got {:?}", fitted.lamps);
+        };
+        for (got, want) in at.iter().zip([12.0, 2.0, 11.0]) {
+            assert!((*got - want).abs() < 1e-5, "{at:?}");
+        }
+        assert_eq!(*index, 218);
+    }
+
+    /// A mesh's lamps survive JSON, and a mesh saved before they existed loads with none.
+    #[cfg(feature = "serde")]
+    #[test]
+    fn lamps_roundtrip_and_default_to_none() {
+        let mesh = OpenModelMesh {
+            triangles: vec![([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 1.0]], 7)],
+            lamps: vec![([1.0, 2.0, 3.0], 218)],
+            ..OpenModelMesh::default()
+        };
+        let json = serde_json::to_string(&mesh).expect("serialize");
+        let back: OpenModelMesh = serde_json::from_str(&json).expect("deserialize");
+        assert_eq!(back, mesh);
+        let mut value = serde_json::to_value(&mesh).expect("to value");
+        value.as_object_mut().expect("object").remove("lamps");
+        let legacy: OpenModelMesh = serde_json::from_value(value).expect("legacy loads");
+        assert!(legacy.lamps.is_empty(), "no lamps key, no lamps");
+    }
+
+    /// A night face keeps no true colour, while an ordinary face keeps its own.
+    #[test]
+    fn a_night_face_keeps_no_true_colour() {
+        let mesh = OpenModelMesh {
+            triangles: vec![
+                ([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 1.0]], 40),
+                ([[1.0, 1.0, 1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 1.0]], 213),
+            ],
+            corner_colours: vec![
+                [[10, 20, 30], [40, 50, 60], [70, 80, 90]],
+                [[90, 80, 70], [60, 50, 40], [30, 20, 10]],
+            ],
+            ..OpenModelMesh::default()
+        };
+        let p = PropOpenModel {
+            mesh: Some(mesh),
+            colour: None,
+            id: 1,
+            min: [0.0, 0.0, 0.0],
+            max: [2.0, 2.0, 1.0],
+            class: PropClass::Building,
+            solid: true,
+            pass_through: false,
+            flat: false,
+            sprite: false,
+            plane: None,
+            dressing: None,
+            scatter: None,
+        };
+        let ir = open_model_shape(&p);
+        let lit: Vec<_> = ir
+            .vertices
+            .iter()
+            .filter(|v| v.palette_index == 40)
+            .collect();
+        assert_eq!(lit.len(), 3);
+        assert!(
+            lit.iter().all(|v| v.true_colour != [0; 4]),
+            "a day face keeps its true colour"
+        );
+        let night: Vec<_> = ir
+            .vertices
+            .iter()
+            .filter(|v| v.palette_index == 213)
+            .collect();
+        assert_eq!(night.len(), 3);
+        assert!(
+            night.iter().all(|v| v.true_colour == [0; 4]),
+            "a night face keeps no true colour"
+        );
+    }
+
+    /// The quad an `OP_DOT` at `at` in `index` decodes to, as the game's shapes draw a lamp.
+    fn decoded_dot(at: [i16; 3], index: u8) -> Vec<SodVertex> {
+        use crate::sod::{
+            DecodeMode, OP_DOT, OP_ID, OP_LINECOL, OP_RETURN, OP_VECTORS, decode_sod,
+        };
+        let [x, y, z] = at.map(i16::cast_unsigned);
+        let words = [
+            OP_ID,
+            100,
+            0,
+            0,
+            0,
+            OP_VECTORS,
+            1,
+            x,
+            y,
+            z,
+            0,
+            OP_LINECOL,
+            u16::from(index),
+            OP_DOT,
+            0,
+            OP_RETURN,
+        ];
+        let bytes: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+        decode_sod(&bytes, "DOT", None, DecodeMode::Strict)
+            .expect("the dot decodes")
+            .vertices
+    }
+
+    /// A mesh's lamp draws as the quad a decoded `OP_DOT` does, at its fitted place, in every
+    /// placing path: as a prop's mesh, through [`OpenModelMesh::fitted`], turned by
+    /// `yaw_quarters`, and on a mesh's flanks as a scatter's model.
+    #[test]
+    fn a_lamp_draws_as_an_op_dot_does() {
+        let dot = decoded_dot([0, 0, 0], 218);
+        assert_eq!(dot.len(), 4, "a dot is a four-corner quad");
+        let shape_of = |v: &SodVertex| (v.flags, v.normal, v.palette_index);
+        let lamp_corners = |ir: &SodModelIr| -> Vec<SodVertex> {
+            ir.vertices
+                .iter()
+                .filter(|v| v.flags & crate::contracts::VERTEX_FLAG_LINE != 0)
+                .copied()
+                .collect()
+        };
+        let mesh = OpenModelMesh {
+            triangles: vec![
+                ([[0.0, 0.0, 0.0], [4.0, 0.0, 0.0], [0.0, 2.0, 0.0]], 40),
+                ([[0.0, 0.0, 1.0], [4.0, 0.0, 1.0], [0.0, 2.0, 1.0]], 40),
+            ],
+            lamps: vec![([2.0, 2.0, 0.5], 218)],
+            ..OpenModelMesh::default()
+        };
+        let prop = |mesh: OpenModelMesh| PropOpenModel {
+            id: 1,
+            min: [10.0, 0.0, 20.0],
+            max: [18.0, 4.0, 22.0],
+            class: PropClass::Building,
+            solid: true,
+            pass_through: false,
+            flat: false,
+            sprite: false,
+            plane: None,
+            mesh: Some(mesh),
+            colour: None,
+            dressing: None,
+            scatter: None,
+        };
+        for (what, mesh, at) in [
+            ("as built", mesh.clone(), [14.0, 4.0, 21.0]),
+            (
+                "fitted",
+                mesh.fitted([10.0, 0.0, 20.0], [18.0, 4.0, 22.0]),
+                [14.0, 4.0, 21.0],
+            ),
+            (
+                "turned",
+                OpenModelMesh {
+                    yaw_quarters: 2,
+                    ..mesh.clone()
+                },
+                [14.0, 4.0, 21.0],
+            ),
+        ] {
+            let corners = lamp_corners(&open_model_shape(&prop(mesh)));
+            assert_eq!(
+                corners.iter().map(shape_of).collect::<Vec<_>>(),
+                dot.iter().map(shape_of).collect::<Vec<_>>(),
+                "{what}: the lamp's corners are a dot's"
+            );
+            for v in &corners {
+                for (got, want) in v.position.iter().zip(at) {
+                    assert!((got - want).abs() < 1e-4, "{what}: {:?}", v.position);
+                }
+            }
+        }
+        // A scatter model's lamp rides on each instance.
+        // A frustum's four slopes, as `a_scatter_stands_on_the_flanks_in_a_modern_look_node`'s.
+        let foot = [
+            [0.0, 0.0, 0.0],
+            [10.0, 0.0, 0.0],
+            [10.0, 0.0, 10.0],
+            [0.0, 0.0, 10.0],
+        ];
+        let top = [
+            [3.0, 5.0, 3.0],
+            [7.0, 5.0, 3.0],
+            [7.0, 5.0, 7.0],
+            [3.0, 5.0, 7.0],
+        ];
+        let mut triangles = vec![
+            ([top[0], top[1], top[2]], 40),
+            ([top[0], top[2], top[3]], 40),
+        ];
+        for (i, j) in [(0, 1), (1, 2), (2, 3), (3, 0)] {
+            triangles.push(([foot[i], top[j], foot[j]], 40));
+            triangles.push(([foot[i], top[i], top[j]], 40));
+        }
+        let hill = OpenModelMesh {
+            triangles,
+            ..OpenModelMesh::default()
+        };
+        let p = PropOpenModel {
+            min: [0.0; 3],
+            max: [10.0, 5.0, 10.0],
+            scatter: Some(Scatter {
+                models: vec![mesh],
+                count: 40,
+                size: [0.1, 0.2],
+                avoid: Vec::new(),
+            }),
+            ..prop(hill)
+        };
+        let corners = lamp_corners(&open_model_shape(&p));
+        assert!(!corners.is_empty(), "a scattered model's lamp draws");
+        assert_eq!(corners.len() % 4, 0);
+        for quad in corners.chunks(4) {
+            assert_eq!(
+                quad.iter().map(shape_of).collect::<Vec<_>>(),
+                dot.iter().map(shape_of).collect::<Vec<_>>()
+            );
+        }
+    }
+
+    #[test]
+    fn night_face_indices_are_213_and_214() {
+        assert!(is_night_face(213));
+        assert!(is_night_face(214));
+        assert!(!is_night_face(212));
+        assert!(!is_night_face(215));
     }
 }
