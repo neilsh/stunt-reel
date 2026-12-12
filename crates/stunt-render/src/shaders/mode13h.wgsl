@@ -1763,7 +1763,8 @@ fn modern_vertex(in: VertexInput) -> ModernVertexOutput {
 // centre is pushed toward white, bright enough for the bloom's bright pass (`post.wgsl`) to take.
 // The outline lists and the other looks keep the pixel.
 // The disc's radius in Mode 13h columns: `LAMP_RADIUS` within `LAMP_NEAR` metres of the eye,
-// shrinking with distance to `LAMP_RADIUS_FAR`, which it reaches at twice `LAMP_NEAR`.
+// shrinking with distance to `LAMP_RADIUS_FAR`, which it reaches at twice `LAMP_NEAR`, then grown at
+// night (`LAMP_NIGHT_GROW`).
 const LAMP_RADIUS: f32 = 1.5;
 const LAMP_RADIUS_FAR: f32 = 0.75;
 const LAMP_NEAR: f32 = 50.0;
