@@ -23,34 +23,48 @@ const FLOOR_INDEX: u8 = 40;
 const EYE: [f32; 3] = [0.0, 6.0, 25.0];
 const TARGET: [f32; 3] = [0.0, -4.0, 0.0];
 
-/// The page of a world lamp at the origin over a level floor `drop` metres below it, 30 m
-/// across each way, under `sun`; with `lamp` false the same page without the lamp. `None`
-/// without a GPU adapter.
-fn shoot(lamp: bool, drop: f32, sun: SunPreset) -> Option<RenderedPage> {
-    let floor = ActorTransform {
-        actor_id: 0,
-        model_name: "FLOOR".to_string(),
-        shape_id: FLOOR_SHAPE,
-        rotation_quat: [0.0, 0.0, 0.0, 1.0],
-        position_meters: [0.0, -drop, 0.0],
-        state_mask: 0,
-        casts_shadow: false,
-        view: false,
-        joint_angles_bam: Vec::new(),
-    };
-    let film = film_looking_at(EYE, TARGET, vec![floor], PaletteControls::default().sky);
-    // Two-sided, so it shows from above whatever its winding.
-    let floor_shape = tilted_facet(30.0, FLOOR_INDEX, UNSHADED | 0x02, [0.0, 0.0, -1.0]);
+/// The deck's shape id and palette index, distinct from the floor's.
+const DECK_SHAPE: u16 = 8;
+const DECK_INDEX: u8 = 56;
+
+/// A level slab: its shape id, metres below the lamp, half-width and palette index.
+type Slab = (u16, f32, f32, u8);
+
+/// The page of a world lamp at the origin over level `slabs`, under `sun`; with `lamp` false
+/// the same page without the lamp. `None` without a GPU adapter.
+fn shoot_over(lamp: bool, slabs: &[Slab], sun: SunPreset) -> Option<RenderedPage> {
+    let actors = slabs
+        .iter()
+        .enumerate()
+        .map(|(i, &(shape_id, drop, _, _))| ActorTransform {
+            actor_id: u32::try_from(i).expect("few slabs"),
+            model_name: "SLAB".to_string(),
+            shape_id,
+            rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            position_meters: [0.0, -drop, 0.0],
+            state_mask: 0,
+            casts_shadow: false,
+            view: false,
+            joint_angles_bam: Vec::new(),
+        })
+        .collect();
+    let film = film_looking_at(EYE, TARGET, actors, PaletteControls::default().sky);
+    // Two-sided, so each shows from above whatever its winding.
+    let shapes = slabs
+        .iter()
+        .map(|&(shape_id, _, half, index)| {
+            (
+                shape_id,
+                tilted_facet(half, index, UNSHADED | 0x02, [0.0, 0.0, -1.0]),
+            )
+        })
+        .collect();
     let world = if lamp {
         world_dot()
     } else {
         SodModelIr::new("EMPTY")
     };
-    let scene = FilmScene::new(
-        film,
-        [(FLOOR_SHAPE, floor_shape)].into_iter().collect(),
-        Some(world_of(world)),
-    );
+    let scene = FilmScene::new(film, shapes, Some(world_of(world)));
     let effects = ModernEffects { sun, ..PLAIN };
     let mut test = common::gpu_or_skip_offscreen(
         &scene,
@@ -62,6 +76,11 @@ fn shoot(lamp: bool, drop: f32, sun: SunPreset) -> Option<RenderedPage> {
         },
     )?;
     Some(test.draw(&scene.frame(0.0)))
+}
+
+/// [`shoot_over`] a floor `drop` metres below the lamp, 30 m across each way.
+fn shoot(lamp: bool, drop: f32, sun: SunPreset) -> Option<RenderedPage> {
+    shoot_over(lamp, &[(FLOOR_SHAPE, drop, 30.0, FLOOR_INDEX)], sun)
 }
 
 /// The changed pixels of the lamp page over the one without it, farther from the lamp's centre
@@ -126,5 +145,34 @@ fn a_lamp_lays_no_pool_by_day() {
             return;
         };
         assert_eq!(beyond_the_disc(&lit, &unlit), Vec::new());
+    });
+}
+
+#[test]
+fn a_raised_deck_takes_the_pool_and_the_ground_far_below_it_none() {
+    common::gpu_test(|| {
+        let slabs = [
+            (DECK_SHAPE, 2.0, 4.0, DECK_INDEX),
+            (FLOOR_SHAPE, 20.0, 30.0, FLOOR_INDEX),
+        ];
+        let (Some(lit), Some(unlit)) = (
+            shoot_over(true, &slabs, SunPreset::Dusk),
+            shoot_over(false, &slabs, SunPreset::Dusk),
+        ) else {
+            return;
+        };
+        let pool = beyond_the_disc(&lit, &unlit);
+        let width = unlit.width() as usize;
+        let on = |index: u8| {
+            pool.iter()
+                .filter(|&&(x, y)| unlit.indices().get(y * width + x) == Some(&index))
+                .count()
+        };
+        assert!(
+            on(DECK_INDEX) > 200,
+            "the deck brightens: {} pixels",
+            on(DECK_INDEX)
+        );
+        assert_eq!(on(FLOOR_INDEX), 0, "the ground 20 m below takes no pool");
     });
 }

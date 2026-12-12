@@ -83,3 +83,18 @@ pub(super) fn encode(
         false,
     );
 }
+
+#[cfg(test)]
+mod tests {
+    use super::lamp_pools_on;
+
+    #[test]
+    fn pools_are_encoded_only_at_night() {
+        assert!(
+            !lamp_pools_on(0.0),
+            "a day frame encodes no pool, so it stays byte-identical"
+        );
+        assert!(lamp_pools_on(0.01));
+        assert!(lamp_pools_on(1.0));
+    }
+}
