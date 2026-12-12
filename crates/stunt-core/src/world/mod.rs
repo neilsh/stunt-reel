@@ -49,10 +49,11 @@ pub use ground_order::GroundOrder;
 pub use mesh::{Bake, GROUND_NODE, PropRun};
 pub use open_hill::OpenHill;
 pub use open_model::{
-    Axis, CityGrid, Coast, District, IslandFeatures, LAND_COLOUR, LOT_COLOUR, MeshPart,
-    OpenModelBox, OpenModelMesh, PropClass, PropOpenModel, RAIL_COLOUR, ROAD_COLOUR, RUNWAY_COLOUR,
-    Rail, RoadKit, Runway, SEA_COLOUR, Scatter, SmoothTriangle, box_faces, build_open_model_world,
-    class_colour, drop_town_roads, grid_streets, open_model_shape, strip_quad,
+    Axis, CityGrid, Coast, District, IslandFeatures, LAMP_ENTRIES, LAND_COLOUR, LOT_COLOUR,
+    MeshPart, NIGHT_FACE_ENTRIES, OpenModelBox, OpenModelMesh, PropClass, PropOpenModel,
+    RAIL_COLOUR, ROAD_COLOUR, RUNWAY_COLOUR, Rail, RoadKit, Runway, SEA_COLOUR, Scatter,
+    SmoothTriangle, box_faces, build_open_model_world, class_colour, drop_town_roads, grid_streets,
+    is_night_face, open_model_shape, strip_quad,
 };
 pub use open_model_gen::{ANIMAL_COLOURS, ANIMAL_KINDS, GENERATORS, LETTER_NAMES, generator_mesh};
 pub use open_model_masses::{Masses, building_masses};

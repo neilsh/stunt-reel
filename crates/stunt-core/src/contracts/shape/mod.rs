@@ -106,7 +106,8 @@ pub struct SodVertex {
     /// - Bit 0: Coplanar decal face, matched by the decoder and kept in place (`[I5]`); the
     ///   mesh node's `is_decal`, not this bit, decides the decal pass and the glTF-export lift
     /// - Bit 1: Two-sided polygon
-    /// - Bit 2: Emissive / unshaded indicator (a lighting look still lights it unless bit 7 is set)
+    /// - Bit 2: Unshaded ground marker (the ocean quad, terrain and open-model flat ground); no
+    ///   shader reads it, so a lighting look still lights it unless bit 7 is set
     /// - Bits 3..=5: Screen-space line corner ([`VERTEX_FLAG_LINE`], [`VERTEX_FLAG_LINE_SIDE`],
     ///   [`VERTEX_FLAG_LINE_END`])
     /// - Bit 6: `OP_PERFDISK` rim vertex ([`VERTEX_FLAG_DISC`]); with bit 4, an `OP_SPHERE`

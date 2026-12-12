@@ -4,6 +4,7 @@ mod animal;
 mod billboards;
 mod buildings;
 mod dock;
+mod flags;
 mod flat_plan;
 mod hills;
 mod infrastructure;
@@ -731,6 +732,20 @@ pub const GENERATORS: &[&str] = &[
     "bridge:draw",
     "blank",
     "sign",
+    "sign:diamond:navy-white:block-white",
+    "sign:diamond:gold-black:wiggle-black",
+    "sign:bare-diamond:gold-black:wiggle-black",
+    "sign:diamond:gold-black:merge-black",
+    "sign:octagon:red-white:bar-white",
+    "sign:round:green",
+    "sign:round:green-white:block-white",
+    "sign:shield:navy-red:block-white",
+    "sign:round:white-green:block-black",
+    "sign:square:white-red-red:bar-white",
+    "sign:square:white-black-red:uturn-black",
+    "sign:square:white-black:turn-black",
+    "sign:street",
+    "barricade:stop",
     "marker:bullseye",
     "marker:target",
     "marker:hand:point",

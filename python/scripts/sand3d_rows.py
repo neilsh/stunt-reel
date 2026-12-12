@@ -31,13 +31,6 @@ FAMILIES: dict[str, tuple[str, ...]] = {
     "car": ("vehicle:sports", "vehicle:van", "vehicle:pickup", "vehicle:limo", "vehicle:sedan"),
     "house": ("lot:house",),
     "tower": ("building:tower",),
-    "tree": (
-        "tree:lowpoly:round",
-        "tree:lowpoly:pine",
-        "tree:lowpoly:clump",
-        "tree:lowpoly:palm",
-        "tree:lowpoly:poplar",
-    ),
     "boat": ("boat", "vehicle:sailboat", "vehicle:rowboat", "vehicle:tugboat", "vehicle:riverboat"),
 }
 

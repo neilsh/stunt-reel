@@ -25,6 +25,7 @@ pub use bank::{AngleBank, pose_joints};
 pub use collision::{COLLISION_POINTER_BIAS, decode_collision};
 pub use decal::{DECAL_FLAG_BIT, EPSILON_DISPLACEMENT};
 pub use light::ShadeLight;
+pub(crate) use tessellate::push_dot;
 pub use tessellate::{
     IDENTITY_MATRIX, decode_sod, decode_sod_lit, decode_sod_painted, decode_sod_posed,
 };
