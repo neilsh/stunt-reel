@@ -67,8 +67,8 @@ VIDEO_MAX_FRAMES: int = 92000
 #: (``research/playone-exe/video-capture.md``), the script's million leaves room for some 1,700
 #: changes.
 VIDEO_SEGMENT_FRAMES: int = 12000
-#: Seconds a script may take beyond its frames at :data:`_SLOWEST_FPS`: boot and encoder time,
-#: and the margin the single script had before segments.
+#: Seconds a script may take beyond its frames at :data:`_SLOWEST_FPS`, for boot and the
+#: encoder: the whole limit the one script had before segments.
 VIDEO_TIMEOUT_SECONDS: float = 1800.0
 #: The slowest emulated frame rate a script's time limit allows for (70.09 Hz is real time).
 _SLOWEST_FPS: float = 35.0

@@ -886,7 +886,7 @@ def _in_segments(
     fresh: bool = True,
     segment: int = 2,
 ) -> tuple[Path, Any, list[str]]:
-    """Record with two-frame segments; run *n* returns ``outputs[n]`` and writes ``frames[n]``."""
+    """Record in *segment*-frame segments; run *n* returns ``outputs[n]`` and writes ``frames[n]``."""
     out_dir, recording = tmp_path / "out", tmp_path / "recording"
     out_dir.mkdir()
     recording.mkdir()
