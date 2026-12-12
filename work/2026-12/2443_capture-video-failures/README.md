@@ -2,7 +2,7 @@
 title: "capture-video fails on a quarter of community films (tick log steps back, script timeouts)"
 started: 2026-12-12
 issue: 2443
-outcome: "capture-video records films past one script in segments and accepts the end's clock settle (PR pending)"
+outcome: "capture-video records films past one script in segments and accepts the end's clock settle (PR 2495)"
 ---
 
 # capture-video fails on a quarter of community films (tick log steps back, script timeouts)
