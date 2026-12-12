@@ -1,7 +1,7 @@
 # Generated meshes whose horizontal sides tie (within 0.05% of the longer) in a box at least
 # 1.5:1, by generator name, sorted (#2511). `axis_gates.rs` fails on a tied generator missing
-# here and on a name here that no row uses, so the list only shrinks. Give a new mesh a strict
-# long axis (as vehicle: meshes do), or use :z or yaw, instead of adding to it.
+# here and on a name here that no row still ties, so the list only shrinks. Give a new mesh a
+# strict long axis (as vehicle: meshes do), or use :z or yaw, instead of adding to it.
 names = [
     "animal:bird:grey:z:t",
     "animal:bird:white",
