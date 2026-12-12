@@ -351,8 +351,8 @@ fn frame_from_another_camera_follows_that_eye() {
     .expect("load");
 
     let tick = 0.0;
-    let mut camera = other_scene.timeline().sample(tick).expect("camera").camera;
-    camera.eye = other_eye;
+    let camera = other_scene.timeline().sample(tick).expect("camera").camera;
+    assert_eq!(camera.eye, other_eye);
     let frame = scene.frame_from(tick, &camera);
     let expected = other_scene.frame(tick);
 

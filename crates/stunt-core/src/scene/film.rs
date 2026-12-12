@@ -1060,8 +1060,9 @@ impl FilmScene {
         self.frame_spanned(tick, 0, None)
     }
 
-    /// Samples the scene at `tick` as seen from `camera`: the eye, lens, terrain order,
-    /// actor distances, sprites and gates follow it. Every other word is as [`Self::frame`] draws it.
+    /// Samples the scene at `tick` as seen from `camera`: the view, lens, terrain order,
+    /// actor distances, view-facing shapes, sprites and gates follow it. Everything else is as
+    /// [`Self::frame`] draws it.
     #[must_use]
     pub fn frame_from(&self, tick: f32, camera: &CameraTransform) -> SceneFrame {
         self.frame_with(tick, 0, None, Some(camera))
