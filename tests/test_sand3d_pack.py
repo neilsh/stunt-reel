@@ -270,7 +270,7 @@ CREDIT_FIELDS = {
 
 def test_adapted_rows_are_credited_everywhere() -> None:
     """Each adapted row has a full ``[credits.<id>]`` and each credit a row; licences are CC0-1.0
-    or CC-BY-4.0, datasets CC-BY-4.0; ``NOTICE.md`` and ``CREDITS.md`` hold the generated list."""
+    or CC-BY-4.0, datasets CC-BY-4.0; ``CREDITS.md`` holds the generated list."""
     pack = sand3d_pack.read_pack(PACK)
     credited = {int(k, 16): v for k, v in pack.get("credits", {}).items()}
     adapted = {r.id: r for r in sand3d_pack.read_rows(PACK) if r.adapted_from}
@@ -280,12 +280,10 @@ def test_adapted_rows_are_credited_everywhere() -> None:
         assert credit["object"] == adapted[ident].adapted_from
         assert credit["licence"] in {"CC0-1.0", "CC-BY-4.0"}
         assert credit["dataset_licence"] == "CC-BY-4.0"
-    notice = (ROOT / "NOTICE.md").read_text(encoding="utf-8")
-    block = notice.split(sand3d_pack.CREDITS_START, 1)[1].split(sand3d_pack.CREDITS_END, 1)[0]
-    want = sand3d_pack.credits_markdown(pack, sand3d_pack.NOTICE_INDENT)
-    assert block == f"\n{want}{sand3d_pack.NOTICE_INDENT}", "run mise run bake-sand3d -- --credits"
     page = (ROOT / "assets/packs/CREDITS.md").read_text(encoding="utf-8")
-    assert page == f"{sand3d_pack.CREDITS_HEADER}\n\n{sand3d_pack.credits_markdown(pack)}"
+    block = page.split(sand3d_pack.CREDITS_START, 1)[1].split(sand3d_pack.CREDITS_END, 1)[0]
+    want = sand3d_pack.credits_markdown(pack, sand3d_pack.CREDITS_INDENT)
+    assert block == f"\n{want}{sand3d_pack.CREDITS_INDENT}", "run mise run bake-sand3d -- --credits"
 
 
 def test_credits_markdown_formats_a_credit() -> None:

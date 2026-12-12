@@ -9,7 +9,7 @@ sand3d = "1.7.0"
 bpy = "5.3.1"
 python = "3.13"
 
-# One table per adapted row; `mise run bake-sand3d -- --credits` writes NOTICE.md's block and
+# One table per adapted row; `mise run bake-sand3d -- --credits` writes the block in
 # assets/packs/CREDITS.md from these. `read` is when the source page and the dataset card were read.
 [credits.0x3F53]
 title = "Low Poly Picnic Table"

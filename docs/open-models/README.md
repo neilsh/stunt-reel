@@ -7,7 +7,7 @@ What an open model is: [GLOSSARY](../../GLOSSARY.md) **Open model**.
 | Page | Holds |
 |---|---|
 | This README | Likeness, colour, one family first, evidence |
-| [`provenance.md`](provenance.md) | Which values a row may take from the game (#2507) |
+| [`provenance.md`](provenance.md) | Which values a row may take from the game, and how an exception is approved (#2507) |
 | [`budget.md`](budget.md) | Load and size budget per pull request (#2510) |
 | [`orientation.md`](orientation.md) | Which way a model lies in its box (#2511) |
 

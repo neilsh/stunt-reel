@@ -8,7 +8,7 @@
 
 1. **Asset isolation**: **NEVER** commit proprietary assets, executables, or original binary disks.
    All tests run offline on synthetic fixtures in [`tests/fixtures/`](tests/fixtures/README.md).
-   Exceptions and open-model provenance follow [`NOTICE.md`](NOTICE.md).
+   Exceptions: [`NOTICE.md`](NOTICE.md); [provenance](docs/open-models/provenance.md).
 2. **Quality gate**: Before concluding a task or presenting code, **verify that `mise run check` passes** for what your branch touches; `-- --full` and CI run everything ([ADR 0038](docs/adr/0038-the-local-gate-runs-what-a-change-touches.md)), except that a docs-only pull request's CI runs the docs half ([ADR 0047](docs/adr/0047-ci-scopes-a-docs-only-pull-request.md)).
 3. **Architectural Invariants**: Code conforms to `[I1]`–`[I8]` (coordinates, flat arena, palette indices, 50 Hz ticks, coplanar decals, parity thresholds, a pure `stunt-core`, 8.3 paths), defined in [`docs/SPEC.md` § 2](docs/SPEC.md#2-system-architectural-invariants--guardrails).
 4. **Evergreen or dated**: a current fact goes in `research/` or `docs/` and is rewritten in place; a dated record goes in [`work/`](work/README.md) and is frozen once its work lands.
@@ -64,7 +64,7 @@ Work with a spec, plan or two or more PRs gets a [work folder](work/README.md): 
 1. **Scoped checks while iterating.**
    `mise run fix`, then `mise run test-py -- <file>`, `mise run check-py` or `mise run check-rust`; the full `mise run check` once, before committing.
 2. **Run tasks through `mise run`.**
-   `mise run help` lists the tasks by group.
+   `mise run help` lists them.
    A one-off runs as `mise exec -- uv run …`; a command needed twice earns a task.
 3. **Fresh session per phase when it pays.**
    Start the next phase in a new session, naming the file or PR it starts from and the branch, when this session is long (compacted or dozens of turns), the next phase will run more than about ten turns, and it can start from a committed file or PR.

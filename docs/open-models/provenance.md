@@ -1,4 +1,32 @@
 # Provenance
 
-Which values an open-model row may take from the game: [`NOTICE.md` § Game-derived data](../../NOTICE.md#game-derived-data) holds the rule (#2507), and this page only points to it.
-Part of the [open-models brief](README.md).
+Which values an open-model row may take from the game, and how a new one is approved.
+Part of the [open-models brief](README.md); which values are game-derived and not relicensed is [`NOTICE.md` § Game-derived data](../../NOTICE.md#game-derived-data), which this page does not restate.
+
+## The rule
+
+Open-model rows (the `data/open/` tables, the `assets/packs/*/rows/` files and `[[template]]` rows) hold boxes, counts, colours chosen by eye, and the game-derived values `NOTICE.md` § Game-derived data lists.
+Any other value read from a game shape's faces or vertices needs Neil's approval and a line in that section before it merges.
+
+Such a value is anything a tool reads off the shape's geometry rather than a person off its picture:
+
+- a dump of its faces (`stuntreel export-gltf` and a face or mesh dump), or any extent or fraction read from one;
+- a face or vertex colour copied into a row;
+- a piece's corners or a part's size measured off the faces.
+
+Draft a row instead by kind and box: name what the object is, pick its pieces' kinds, place them by eye in fractions of the box, and choose each colour by eye from the prop sheet.
+The sand3d how-to's [drafting step](../howto/write-a-sand3d-family-template.md#2-look-first) shows it for a template family.
+
+## Asking for an exception
+
+A family that needs a face-read value asks Neil on a decision card before the pull request merges, naming the value, the tool that read it and why drafting by eye will not do.
+The pull request body links his answer, and the diff adds the `NOTICE.md` line that lists the value.
+
+## Review
+
+The [reviewer](../../.claude/agents/reviewer.md) reads the pull request body and the work folder for how each new or changed row value was made; a face-read value without the approval and the `NOTICE.md` line is `blocking`.
+
+## Evidence
+
+- The rule: generator retro R2 (#2507), accepted by Neil on 2026-12-12; the sand3d tree rows measured off faces were deleted under it (PR 2526).
+- What the check of the existing families found (the `parts.toml` tree values and the sand3d house, tower and boat rows, now listed in `NOTICE.md`). _Source: [#2507 provenance check](../../work/2026-12/2507_open-model-provenance/README.md#provenance-check)._

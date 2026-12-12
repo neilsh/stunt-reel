@@ -10,7 +10,7 @@ sand3d 1.7.0; ``docs/howto/bake-the-sand3d-pack.md``); the GLB is checked agains
 and normalised. ``--family`` picks rows whose program is ``templates/NAME.py``; ``--force``
 rebakes unchanged rows; ``--verify`` bakes the picked rows into ``build/scratch`` and names each
 whose bytes differ from the committed GLB, writing nothing; ``--credits`` only rewrites the
-credits in ``NOTICE.md`` and ``assets/packs/CREDITS.md``.
+credits in ``assets/packs/CREDITS.md``.
 
 Exit status: 0; 1 when a row fails or ``--verify`` finds a difference; 2 when ``$BAKE_PYTHON``
 is unset.
