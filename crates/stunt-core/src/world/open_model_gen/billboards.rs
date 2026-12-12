@@ -1,7 +1,7 @@
 //! Generators for the billboard rows of issue #2339: `billboard:<face>:<legs>:<count>[:<glyph>-<colour>]`
-//! boards in colour, `blade:<body>:<trim>` vertical blade signs, an octagonal striped pavilion,
-//! and a table of one-off signs and roadside objects (call box, signpost, bar sign, hung signs,
-//! the Rx cut-out, the braced TOXIC board and the drive-in). Colours and layouts are read by eye
+//! boards in colour, `blade:<body>:<trim>[:wedge]` vertical blade signs, `prop:pavilion` (a striped
+//! parasol over a tent), and a table of `prop:` one-offs (call box, signpost, bar sign, hung signs,
+//! the Rx cut-out, the braced TOXIC board, the upright satellite and the drive-in). Colours and layouts are read by eye
 //! from pictures of the game shapes; no geometry is taken from them.
 
 use super::marker::NAVY;
@@ -135,10 +135,8 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     if let Some(rest) = name.strip_prefix("blade:") {
         return blade(rest);
     }
-    match name {
-        "prop:pavilion" => return Some(pavilion()),
-        "prop:satellite:upright" => return Some(satellite()),
-        _ => {}
+    if name == "prop:pavilion" {
+        return Some(pavilion());
     }
     let mut mesh = table_mesh(TABLE, name)?;
     orient(&mut mesh, false, true);
@@ -322,40 +320,6 @@ fn striped_cone(mesh: &mut OpenModelMesh, radius: f32, eave: f32, apex: f32) {
     }
 }
 
-/// The upright satellite (0x3F52): three octagonal olive pods in a row across a thin mast, a dark
-/// solar panel above and below them, and a dark dish pointing out of the middle pod.
-fn satellite() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.49, 0.0, 0.49], [0.51, 1.0, 0.51], ROOF_DARK);
-    for x in [0.13, 0.5, 0.87] {
-        cuboid(
-            &mut mesh,
-            [x - 0.13, 0.45, 0.4],
-            [x + 0.13, 0.55, 0.6],
-            HANGAR_OLIVE,
-        );
-        cuboid(
-            &mut mesh,
-            [x - 0.07, 0.39, 0.4],
-            [x + 0.07, 0.61, 0.6],
-            HANGAR_OLIVE,
-        );
-    }
-    for (y0, y1) in [(0.05, 0.25), (0.75, 0.95)] {
-        cuboid(&mut mesh, [0.3, y0, 0.47], [0.7, y1, 0.53], ROOF_DARK);
-    }
-    for (z0, z1, half) in [(0.3, 0.4, 0.1), (0.2, 0.3, 0.06), (0.12, 0.2, 0.03)] {
-        cuboid(
-            &mut mesh,
-            [0.5 - half, 0.5 - half, z0],
-            [0.5 + half, 0.5 + half, z1],
-            ROOF_DARK,
-        );
-    }
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 0.002, 1.0], ROOF_DARK);
-    mesh
-}
-
 /// A slab over the rectangle `u0..u1` by `v0..v1`, from height `lo` to `hi`, in `paint`.
 macro_rules! slab {
     ($u0:expr, $v0:expr, $u1:expr, $v1:expr, $lo:expr, $hi:expr, $paint:expr) => {
@@ -376,9 +340,9 @@ const TABLE: &[(&str, &[Part])] = &[
         // 0x02B9: a call box half-way up a tall post, a blue sign on top, on a tan pad.
         "prop:callbox:post",
         &[
-            slab!(0.4, 0.0, 0.6, 0.15, 0.0, 0.86, WOOD),
+            slab!(0.4, 0.02, 0.6, 0.13, 0.0, 0.86, WOOD),
             slab!(0.0, 0.15, 1.0, 1.0, 0.45, 0.6, WALL_TAN),
-            slab!(0.0, 0.0, 1.0, 0.15, 0.84, 1.0, BLUE),
+            slab!(0.0, 0.01, 1.0, 0.15, 0.84, 1.0, BLUE),
             slab!(0.15, 0.0, 0.85, 0.2, 0.88, 0.96, WALL_WHITE),
         ],
     ),
@@ -386,7 +350,7 @@ const TABLE: &[(&str, &[Part])] = &[
         // 0x02BA: a brown post with a tan plate half-way up and a round brown head.
         "prop:signpost:round",
         &[
-            slab!(0.36, 0.0, 0.64, 0.15, 0.0, 0.84, WOOD),
+            slab!(0.36, 0.02, 0.64, 0.13, 0.0, 0.84, WOOD),
             slab!(0.0, 0.15, 1.0, 1.0, 0.46, 0.57, WALL_TAN),
             slab!(0.15, 0.0, 0.85, 0.15, 0.8, 0.84, BROWN),
             slab!(0.0, 0.0, 1.0, 0.15, 0.84, 0.96, BROWN),
@@ -486,23 +450,23 @@ const TABLE: &[(&str, &[Part])] = &[
         "prop:board:toxic",
         &[
             slab!(0.0, 0.03, 1.0, 0.1, 0.04, 1.0, BROWN),
-            slab!(0.38, 0.0, 0.62, 0.1, 0.7, 0.9, SAND),
-            slab!(0.42, 0.0, 0.58, 0.1, 0.64, 0.7, SAND),
-            slab!(0.43, -0.01, 0.48, 0.1, 0.77, 0.83, ROOF_DARK),
-            slab!(0.52, -0.01, 0.57, 0.1, 0.77, 0.83, ROOF_DARK),
-            slab!(0.26, 0.0, 0.34, 0.1, 0.44, 0.5, SAND),
-            slab!(0.34, 0.0, 0.42, 0.1, 0.5, 0.56, SAND),
-            slab!(0.58, 0.0, 0.66, 0.1, 0.5, 0.56, SAND),
-            slab!(0.66, 0.0, 0.74, 0.1, 0.44, 0.5, SAND),
-            slab!(0.58, 0.0, 0.66, 0.1, 0.56, 0.62, SAND),
-            slab!(0.66, 0.0, 0.74, 0.1, 0.62, 0.68, SAND),
-            slab!(0.34, 0.0, 0.42, 0.1, 0.56, 0.62, SAND),
-            slab!(0.26, 0.0, 0.34, 0.1, 0.62, 0.68, SAND),
-            slab!(0.12, 0.0, 0.24, 0.1, 0.16, 0.34, ORANGE),
-            slab!(0.3, 0.0, 0.42, 0.1, 0.16, 0.34, ORANGE),
-            slab!(0.48, 0.0, 0.58, 0.1, 0.16, 0.34, ORANGE),
-            slab!(0.64, 0.0, 0.7, 0.1, 0.16, 0.34, ORANGE),
-            slab!(0.76, 0.0, 0.88, 0.1, 0.16, 0.34, ORANGE),
+            slab!(0.38, 0.0, 0.62, 0.09, 0.7, 0.9, SAND),
+            slab!(0.42, 0.0, 0.58, 0.09, 0.64, 0.7, SAND),
+            slab!(0.43, -0.01, 0.48, 0.09, 0.77, 0.83, ROOF_DARK),
+            slab!(0.52, -0.01, 0.57, 0.09, 0.77, 0.83, ROOF_DARK),
+            slab!(0.26, 0.0, 0.34, 0.09, 0.44, 0.5, SAND),
+            slab!(0.34, 0.0, 0.42, 0.09, 0.5, 0.56, SAND),
+            slab!(0.58, 0.0, 0.66, 0.09, 0.5, 0.56, SAND),
+            slab!(0.66, 0.0, 0.74, 0.09, 0.44, 0.5, SAND),
+            slab!(0.58, 0.0, 0.66, 0.09, 0.56, 0.62, SAND),
+            slab!(0.66, 0.0, 0.74, 0.09, 0.62, 0.68, SAND),
+            slab!(0.34, 0.0, 0.42, 0.09, 0.56, 0.62, SAND),
+            slab!(0.26, 0.0, 0.34, 0.09, 0.62, 0.68, SAND),
+            slab!(0.12, 0.0, 0.24, 0.09, 0.16, 0.34, ORANGE),
+            slab!(0.3, 0.0, 0.42, 0.09, 0.16, 0.34, ORANGE),
+            slab!(0.48, 0.0, 0.58, 0.09, 0.16, 0.34, ORANGE),
+            slab!(0.64, 0.0, 0.7, 0.09, 0.16, 0.34, ORANGE),
+            slab!(0.76, 0.0, 0.88, 0.09, 0.16, 0.34, ORANGE),
             slab!(0.2, 0.1, 0.26, 1.0, 0.0, 0.08, WOOD),
             slab!(0.74, 0.1, 0.8, 1.0, 0.0, 0.08, WOOD),
             slab!(0.2, 0.1, 0.26, 0.7, 0.08, 0.35, WOOD),
@@ -511,6 +475,26 @@ const TABLE: &[(&str, &[Part])] = &[
             slab!(0.74, 0.1, 0.8, 0.4, 0.35, 0.68, WOOD),
             slab!(0.2, 0.1, 0.26, 0.2, 0.68, 0.9, WOOD),
             slab!(0.74, 0.1, 0.8, 0.2, 0.68, 0.9, WOOD),
+        ],
+    ),
+    (
+        // 0x3F52: an upright satellite: three octagonal olive pods in a row across a thin dark
+        // mast, a dark solar panel above and below them, and a dark dish out of the middle pod.
+        "prop:satellite:upright",
+        &[
+            slab!(0.0, 0.0, 1.0, 1.0, 0.0, 0.002, ROOF_DARK),
+            slab!(0.49, 0.49, 0.51, 0.51, 0.002, 1.0, ROOF_DARK),
+            slab!(0.0, 0.4, 0.26, 0.6, 0.45, 0.55, HANGAR_OLIVE),
+            slab!(0.06, 0.4, 0.2, 0.6, 0.39, 0.61, HANGAR_OLIVE),
+            slab!(0.37, 0.4, 0.63, 0.6, 0.45, 0.55, HANGAR_OLIVE),
+            slab!(0.43, 0.4, 0.57, 0.6, 0.39, 0.61, HANGAR_OLIVE),
+            slab!(0.74, 0.4, 1.0, 0.6, 0.45, 0.55, HANGAR_OLIVE),
+            slab!(0.8, 0.4, 0.94, 0.6, 0.39, 0.61, HANGAR_OLIVE),
+            slab!(0.3, 0.47, 0.7, 0.53, 0.05, 0.25, ROOF_DARK),
+            slab!(0.3, 0.47, 0.7, 0.53, 0.75, 0.95, ROOF_DARK),
+            slab!(0.4, 0.6, 0.6, 0.7, 0.4, 0.6, ROOF_DARK),
+            slab!(0.44, 0.7, 0.56, 0.8, 0.44, 0.56, ROOF_DARK),
+            slab!(0.47, 0.8, 0.53, 0.88, 0.47, 0.53, ROOF_DARK),
         ],
     ),
     (
@@ -621,7 +605,7 @@ mod tests {
         for name in super::TABLE
             .iter()
             .map(|(name, _)| *name)
-            .chain(["prop:pavilion", "prop:satellite:upright"])
+            .chain(["prop:pavilion"])
         {
             assert!(GENERATORS.contains(&name), "{name}");
         }
