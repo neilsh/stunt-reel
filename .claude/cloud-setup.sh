@@ -217,7 +217,9 @@ install_dsh() {
         :
     elif ! timeout 300 npm install -g "@deepseek-ai/dsh@${DSH_VERSION}" --no-fund --no-audit --loglevel=error; then
         # A half-installed package makes the retry fail with ENOTEMPTY: clear it and try once more.
-        rm -rf "$(npm root -g 2>/dev/null)/@deepseek-ai/dsh"
+        local npm_root
+        npm_root="$(npm root -g 2>/dev/null || true)"
+        [ -n "$npm_root" ] && rm -rf "$npm_root/@deepseek-ai/dsh"
         if ! timeout 300 npm install -g "@deepseek-ai/dsh@${DSH_VERSION}" --no-fund --no-audit --loglevel=error; then
             warn "npm install of @deepseek-ai/dsh@${DSH_VERSION} failed twice"
             return 0
