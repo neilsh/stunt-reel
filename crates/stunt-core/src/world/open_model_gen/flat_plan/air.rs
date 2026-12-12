@@ -12,6 +12,7 @@ use super::{
 ///
 /// - `<colour>@x0-x1,z0-z1[*n+dx]`: a rectangle, or `n` of them each `dx` along `x` from the last;
 /// - `runway@x0-x1,z0-z1`: a grey rectangle with a dashed white line down its long middle;
+/// - `keys@x0-x1,z0-z1`: threshold bars, white bars across that rectangle's short side;
 /// - `<colour>@<point>-<point>[-<point>...]~w`: a band `w` wide along the points, ends square;
 /// - `<colour>@p<point>/<point>/<point>[/<point>...]`: a polygon, its sides not crossing;
 /// - `<colour>@o<x0>-<x1>,<z0>-<z1>`: an octagon filling that rectangle, its corners cut 0.3 of
@@ -47,6 +48,7 @@ pub(super) fn compound(pieces: &[&str]) -> Option<Canvas> {
                 }
             }
             "runway" => runway(&mut canvas, rect(shape)?),
+            "keys" => keys(&mut canvas, rect(shape)?),
             "none" => {
                 for piece in parts(shape)? {
                     canvas.subtract(&piece);
@@ -174,6 +176,31 @@ fn runway(canvas: &mut Canvas, [low, high]: [[f32; 2]; 2]) {
     }
 }
 
+/// Threshold bars filling `low..high`: white bars across its shorter side, side by side along
+/// the longer, about one per 3/48 of it and at least two, each half its share wide.
+fn keys(canvas: &mut Canvas, [low, high]: [[f32; 2]; 2]) {
+    let size = [high[0] - low[0], high[1] - low[1]];
+    let along = usize::from(size[0] < size[1]);
+    let long = size.get(along).copied().unwrap_or(0.0);
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a side is at most one tile, so at most 16 bars"
+    )]
+    let count = ((long * 16.0).round() as u8).max(2);
+    let share = long / f32::from(count);
+    for k in 0..count {
+        let from = f32::from(k).mul_add(share, 0.25 * share);
+        let to = from + 0.5 * share;
+        let (a, b) = if along == 0 {
+            ([low[0] + from, low[1]], [low[0] + to, high[1]])
+        } else {
+            ([low[0], low[1] + from], [high[0], low[1] + to])
+        };
+        canvas.rect(a, b, MARKING);
+    }
+}
+
 /// `x0-x1,z0-z1` as its low and high corners.
 fn rect(text: &str) -> Option<[[f32; 2]; 2]> {
     let (xs, zs) = text.split_once(',')?;
@@ -245,6 +272,24 @@ mod tests {
         let lined = mesh("flat:plan:grey@0-48,0-48:dash@24,0-24,48:edge@4,0-4,48").expect("lined");
         let plain = mesh("flat:plan:grey@0-48,0-48").expect("plain");
         assert!(lined.triangles.len() > plain.triangles.len());
+    }
+
+    #[test]
+    fn keys_paint_half_their_rectangle_in_bars() {
+        let bars = covered("flat:air:grey@0-48,0-48:keys@0-12,12-24");
+        assert!((bars - 1.0).abs() < 1e-4, "{bars}");
+        let lone = covered("flat:air:keys@0-12,12-24");
+        assert!((lone - 0.5 * 0.0625).abs() < 1e-4, "{lone}");
+        let wide = mesh("flat:air:keys@0-24,0-6").expect("bars");
+        let zs = wide
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter().map(|v| v[2]));
+        let (lo, hi) = zs.fold((f32::MAX, f32::MIN), |(a, b), z| (a.min(z), b.max(z)));
+        assert!(
+            (hi - lo - 0.125).abs() < 1e-4,
+            "bars cross the short side: {lo}..{hi}"
+        );
     }
 
     #[test]
