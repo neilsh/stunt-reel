@@ -26,7 +26,7 @@ An id with no `tris` in `data/open/shapes.csv` is left out, since it has no budg
 Look at the right half of each sheet cell (the game shape) and write one line per group of ids: what it is, its outline, its colours, any markings a person would name it by (a red cross, a roof sign, camouflage).
 Those lines become your styles and parameters.
 Draft every row by kind and box: name what the object is, pick its pieces' kinds and place them by eye in fractions of the box, and choose each colour by eye from the sheet.
-Never measure a value off the game shape's faces or vertices (an `export-gltf` face dump, a face colour copied, a fraction read off faces): open-model rows hold no value read off a game shape's faces or vertices beyond what [`NOTICE.md` § Game-derived data](../../NOTICE.md#game-derived-data) lists, and any other such value needs the owner's approval and a NOTICE line before it merges (#2507).
+Never measure a value off the game shape's faces or vertices (an `export-gltf` face dump, a face colour copied, a fraction read off faces): see [Open models § Provenance](../open-models/provenance.md).
 When the ids share no handful of styles (the house lots: lawns, yards, hedges, barns, slabs; the tower lots: plazas, wedge towers, gravestones, tents), copy `house` or `tower` instead: each row lists its pieces, and the template draws each kind of piece into its box (`tower` also shares out the budget its other pieces leave among its shafts' windows).
 The committed house, tower and boat rows were drafted from face dumps before this rule, which NOTICE.md records; do not copy that method.
 
@@ -77,7 +77,7 @@ Editing a part restales every row of every template importing it, so batch such 
 
 ## 5. Budget
 
-The bake hands each model `budget`: ten times the game shape's triangles clamped to 200-2,000, cut to `max(60, 100000 // near)` for a shape with `near` near placements on the island, never below the game's own count.
+The bake hands each model `budget`, the triangle cap the [open-models brief](../open-models/README.md#likeness) names.
 `style.facets_for(budget)` gives the facets per turn for round parts: 4 below 300 triangles, 8 below 1,000, else 12.
 Drop detail by tier (`if budget >= 300: parts += lamps(...)`), never by decimating.
 The Rust gate `every_sand3d_model_is_within_its_triangle_budget` is the check; the [resolution guide](https://github.com/Sandflow-ai/sand3d/blob/main/docs/guides/resolution.md) says what each verb costs.
@@ -85,8 +85,7 @@ The Rust gate `every_sand3d_model_is_within_its_triangle_budget` is the check; t
 ## 6. Colour
 
 Use [`parts/style.py`](../../assets/packs/sand3d/parts/style.py)'s swatches or a `#rrggbb` per id, through `paint` (one `s3d.material` per part, before any copy; [guidelines](https://github.com/Sandflow-ai/sand3d/blob/main/docs/guidelines.md) §7).
-The palette has no true yellow: draw a yellow as ochre (`"ochre"`).
-Open models draw in the island's own palette, so a colour can land on a different hue (a sage green drew as khaki or blue-grey); check each on the sheet and pick the nearest that reads right.
+Open models draw in the island palette, so a colour can land on another hue: see [Open models § Colour](../open-models/README.md#colour) and check each on the sheet.
 The gate `every_sand3d_colour_is_near_the_island_palette` refuses a colour too far from every palette entry.
 
 ## 7. sand3d rules
@@ -122,9 +121,8 @@ A row that fails twice on the same thing goes to an Opus session.
 
 ## 10. Grade and evidence
 
-A model keeps the game shape's general dimensions and fits the same basic description (the same kind of object, recognisable), but it need not match the shape exactly; a little different or more detailed is fine, so grade silhouette and kind, not sameness (Neil, 2026-12-11); `wrong-look` stays the rubric's clear miss in outline, colour family or pattern, not a lack of exact sameness.
+What a model must look like is the [open-models brief](../open-models/README.md#likeness); tell the grader that more detail than the game is wanted, not a miss.
 An Opus agent grades every row `ok`, `wrong-look`, `wrong-kind` or `unsure` from sheets of a few rows each, so each cell stays legible, naming the game shape before ours; fix parameters, or the template, until each row is `ok` or listed in the pull request with why it stays. _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md)._
-A model need not copy the game's shape in detail: keep its kind, overall outline and colour family, and spend spare budget on detail the game leaves out (windows, a roof kit); tell the grader that more detail than the game is wanted, not a miss (Neil's choice for the tower family, [PR 2440](https://github.com/neilsh/stunt-reel/pull/2440)).
 The pull request posts, as PNGs in its project thread and never committed: the family sheet (ours beside the game), today's sheet, `open-compare`'s film frames (naming ids no film shows), and `mise run open-model-stills`; its body carries `mise run open-model-score -- --vault-only` totals before (the base's `data/open/packs/sand3d.toml` swapped in) and after, the island's placed-triangle total and the pack's deflated size, the grade table, `bake-sand3d -- --verify --only <2 ids>` saying `same`, and `Waived: R9 propeller/gear/rotor (D3)` until those parts exist.
 
 ## 11. Gotchas
@@ -135,9 +133,8 @@ The pull request posts, as PNGs in its project thread and never committed: the f
 - Pack modules run on Python 3.13 under the bpy wheel: no `lazy` imports, no `stunt_reel`.
 - An unused parameter fails lint (ARG); a parameter every row leaves at its default is a sign it is not needed.
 - `prop-sheet --packs` and `--packs-dir` only change the labels: the sheet draws the GLBs `data/open/packs/sand3d.toml` names, so bake a row (`bake-sand3d -- --only`) before you judge it on the sheet.
-- Open models draw in the island palette: a neutral grey or white shows as a cool blue-grey, a grey-green as olive or blue-grey (`#587a5a` draws olive, `#849484` blue-grey), and dark browns such as `#783818` as red; check each new colour on the sheet.
+- Open models draw in the island palette, so a drafted colour can land on another hue: see [Open models § Colour](../open-models/README.md#colour) and check each new colour on the sheet.
 - A 16-triangle ringed ball cannot take lumps: pushing its corners out makes shards; turn each ball instead, so neighbouring lobes do not line up into a square plan (found building `stunt-gen`'s `tree` template for the `parts` pack, which now draws the trees, #2449).
-- A light olive (luma over 120) snaps to vivid grass green once the canopy shades it; draft it about 12% darker (the same template, #2449).
 - A game shape's box can reach past what its sheet shows, to lines the game draws (an aerial, a wire): `0x06B8`'s solid part stops at half its height, so its row adds a thin mast to the top; place each piece against the box.
 - A parameter named like a part you import (`boat`'s `hull` colour beside `parts.hull.hull`) hides the part inside the head function: import the part under another name.
 - A stripe, emblem or lamp must stay inside the box: inset the body it sits on (`car.py` narrows the body to `body_w` for its stripes and camouflage, and shortens it by `LAMP` at each end for its lamps).

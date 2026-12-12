@@ -77,6 +77,7 @@ The coordinator does step 1 and any claim release (`Released claim: <why>.`, swa
 1. **Claim it** before investigating: swap `status:needs-plan` for `status:in-progress`, comment `Claimed by planner <id>.`, and verify yours is earliest using step 1's claim check above.
 2. **Investigate read-only:** make no branch, code edits or PR; check every `file:line` and figure you cite against the repository ([`issue-tracker.md`](../../../docs/agents/issue-tracker.md#conventions), "Cite what you read").
 3. **Write `## Tentative plan` comment:** write the comment to `build/scratch/plan-<N>.md` stating files in scope, concrete approach, testable acceptance criteria, verification commands, any missing `area:` or `type:` updates, the `model-tier:` (exactly one) and any `model-context:` labels it recommends, and open decisions with a recommended option.
+   A plan for an open-model issue cites the [open-models brief](../../../docs/open-models/README.md) and says how its rows meet it; a second family of a new modelling stack names the pilot's go.
    Add or fix missing `area:`/`type:` labels when needed, and never overwrite an existing `priority:` label.
    Apply the `model-tier:` and `model-context:` labels it names when posting, swapping an existing tier rather than adding a second ([`triage-labels.md`](../../../docs/agents/triage-labels.md#model-roles)).
 4. **Route by clarity and post:**

@@ -58,6 +58,7 @@ A `status:needs-plan` dispatch runs read-only on an available `heavy` model from
 1. Read the issue body and comments (the coordinator has already claimed it with `status:in-progress` and `Claimed by planner <id>.`).
 2. Investigate read-only with no branch, code edits or PR, and verify every `file:line` and figure against the checkout ("Cite what you read", [`issue-tracker.md`](../../../docs/agents/issue-tracker.md#conventions)).
 3. Write `build/scratch/plan-<N>.md` starting with `## Tentative plan`: files in scope, concrete approach, acceptance criteria, verification commands, recommended `area:`/`type:` updates, one `model-tier:` and any `model-context:` labels, and open decisions with recommendations.
+   A plan for an open-model issue cites the [open-models brief](../../../docs/open-models/README.md) and says how its rows meet it; a second family of a new modelling stack names the pilot's go.
    Add or fix missing `area:`/`type:` labels if needed; never overwrite `priority:`.
    Apply the model labels when posting, swapping an existing `model-tier:` rather than adding a second.
 4. If a cloud session lacks a `local-windows` resource needed to plan, post nothing and report the missing resource so the coordinator releases the claim with `env:local-only`.
