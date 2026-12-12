@@ -2201,18 +2201,20 @@ mod tests {
             .collect()
     }
 
-    /// `picks` holds the 33 ids drawn over their generator (people, towers, tanks, hangars) and
-    /// `kenney` the 43 with no generator plus the 218 building, lot, town-block and wall ids that
-    /// went back to their generators (ADR 0069, #2401); no id is in both.
+    /// `people` holds the 23 posed crew (#2491) and `picks` the 10 other ids drawn over their
+    /// generator (towers, tanks, hangars); `kenney` the 43 with no generator plus the 218
+    /// building, lot, town-block and wall ids that went back to their generators (ADR 0069,
+    /// #2401); no id is in two of them.
     #[test]
     fn picks_and_kenney_split_the_old_id_rows_by_generator() {
         let root = crate::test_support::workspace_root();
         let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
         let packs = committed_packs();
         let ids = |name: &str| pack_ids(&packs.iter().find(|(n, _)| n == name).expect("pack").1);
-        let (picks, kenney) = (ids("picks"), ids("kenney"));
-        assert_eq!((picks.len(), kenney.len()), (33, 261));
-        assert!(picks.is_disjoint(&kenney));
+        let (people, picks, kenney) = (ids("people"), ids("picks"), ids("kenney"));
+        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 10, 261));
+        assert!(picks.is_disjoint(&kenney) && people.is_disjoint(&picks));
+        assert!(people.is_disjoint(&kenney));
         let generator = |id: &u16| {
             props
                 .iter()
@@ -2220,14 +2222,17 @@ mod tests {
                 .and_then(|p| p.mesh.as_ref())
                 .is_some()
         };
-        assert!(picks.iter().all(generator), "each picks id has a generator");
+        assert!(
+            people.iter().chain(&picks).all(generator),
+            "each people and picks id has a generator"
+        );
         assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 43);
     }
 
     /// Under the default order each committed prop draws from its pack: 1,960 `generated`,
     /// 233 `parts` (134 trees and 99 block buildings), 141 `sand3d` (`0x3F53`, the 21 cars, the
     /// 63 houses, the 46 towers and the 10 boats),
-    /// 33 `picks`, 17 `kenney` (of 261 it covers), and the floor for `0x0101` alone.
+    /// 23 `people`, 10 `picks`, 17 `kenney` (of 261 it covers), and the floor for `0x0101` alone.
     #[test]
     fn the_default_order_resolves_each_committed_prop_to_its_pack() {
         let root = crate::test_support::workspace_root();
@@ -2253,7 +2258,8 @@ mod tests {
             ("generated", 1960),
             ("kenney", 17),
             ("parts", 233),
-            ("picks", 33),
+            ("people", 23),
+            ("picks", 10),
             ("sand3d", 141),
         ];
         assert_eq!(counts.into_iter().collect::<Vec<_>>(), want);

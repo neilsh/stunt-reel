@@ -10,7 +10,7 @@ if (!url) throw new Error("usage: node browser-load.cjs <player URL> [name=libra
 // The flags that give headless Chromium WebGPU on lavapipe (web player journal, #2176).
 const args = ["--enable-unsafe-webgpu", "--use-angle=vulkan", "--enable-features=Vulkan", "--disable-vulkan-surface"];
 // The figures kept, all from window.playerStats (site/src/player/main.ts).
-const FIGURES = ["openZipBytes", "openFitMs", "openReadyMs", "workerHeapBytes", "filmLoadMs", "filmLoadedAt", "pageHeapBytes"];
+const FIGURES = ["openZipBytes", "openFitMs", "openReadyMs", "lazyZipBytes", "lazyFitMs", "lazyReadyMs", "workerHeapBytes", "filmLoadMs", "filmLoadedAt", "pageHeapBytes"];
 
 (async () => {
   const browser = await chromium.launch({ args });

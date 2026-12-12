@@ -1,19 +1,23 @@
 ---
-// The film player's credits and licences page (#2136): every asset pack the open-assets zip
-// bundles, from the manifest mise run open-assets writes (PACK.toml and HASHES.tsv, checked at
+// The film player's credits and licences page (#2136): every asset pack the open-assets zips
+// bundle (the base zip, and each lazy pack's zip, #2491), from the manifest mise run open-assets writes (PACK.toml and HASHES.tsv, checked at
 // build), and the demo kit's basis.
 import { readFileSync } from "node:fs";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 interface Part { name: string; url: string; author: string; licence: string; version: string }
 interface Credit { pack: string; licence: string; source: string; upstream: string; files: number; parts: Part[]; notes: string[] }
-let manifest: { name: string; bytes: number; files: number; credits: Credit[] } | null = null;
+interface Zip { name: string; bytes: number; files: number; credits: Credit[] }
+let manifest: (Zip & { lazy?: (Zip & { pack: string })[] }) | null = null;
 try {
   manifest = JSON.parse(readFileSync("public/open/open-assets.json", "utf8"));
 } catch {
   // A build without the open-assets zip lists no packs.
 }
 const repo = "https://github.com/neilsh/stunt-reel/blob/main";
+const mb = (zip: Zip) => `${(zip.bytes / 1e6).toFixed(1)} MB, ${zip.files} files`;
+// Each zip's credits, the base zip's first.
+const groups = manifest ? [{ zip: manifest, pack: "" }, ...(manifest.lazy ?? []).map((zip) => ({ zip, pack: zip.pack }))] : [];
 ---
 <!doctype html>
 <html lang="en">
@@ -38,12 +42,12 @@ const repo = "https://github.com/neilsh/stunt-reel/blob/main";
     <p><a href={`${base}player/`}>Back to the player</a></p>
     <p>A film without its own <code>.ALL</code> archive plays on open models: stand-ins for the game's shapes, fitted in your browser from the tables in
       <a href={`${repo}/data/open/`}><code>data/open/</code></a> (the project's own work, MIT OR Apache-2.0) and model files from the free packs below.
-      {manifest && <>The page downloads them as one zip, <code>{manifest.name}</code> ({(manifest.bytes / 1e6).toFixed(1)} MB, {manifest.files} files), which also holds each pack's <code>PACK.toml</code>, its licence files and a <code>CREDITS.md</code>.</>}
+      {manifest && <>The page downloads them as a zip, <code>{manifest.name}</code> ({mb(manifest)}), and a film that needs one of the packs fetched only on demand downloads that pack's zip too{(manifest.lazy ?? []).map((z) => <>: <code>{z.name}</code> ({mb(z)}), the {z.pack} pack</>)}. Each zip also holds its packs' <code>PACK.toml</code>, their licence files and a <code>CREDITS.md</code>.</>}
       Every bundled pack file is checked at build against the hash its pack pins, and its pack must record a licence.</p>
     {manifest === null && <p>This build of the site has no open-model assets.</p>}
-    {manifest?.credits.map((c) => (
+    {groups.map(({ zip, pack }) => zip.credits.map((c) => (
       <section>
-        <h2>{c.pack}</h2>
+        <h2>{c.pack}{pack && ` (in ${zip.name}, fetched only for films with the ${pack} pack's shapes)`}</h2>
         <dl>
           <dt>Licence</dt><dd>{c.licence}</dd>
           <dt>Source</dt><dd>{c.source}</dd>
@@ -59,7 +63,7 @@ const repo = "https://github.com/neilsh/stunt-reel/blob/main";
           </ul>
         )}
       </section>
-    ))}
+    )))}
     <h2>The demo kit</h2>
     <p>The island, the font and the CTRY and INTRO films come from the free <em>Stunt Island</em> demo, hosted on the strength of its handbook's statement that the player and its files may be copied freely
       (<a href={`${repo}/NOTICE.md`}>NOTICE.md</a>, <a href={`${repo}/docs/adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md`}>ADR 0067</a>).</p>

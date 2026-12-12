@@ -158,6 +158,12 @@ impl Player {
         self.load(FilmBytes::with_archive(flm, all, drawn), look_named(look)?)
     }
 
+    /// The actor shapes the kit film `name` draws, as [`film_actor_shapes`] lists them.
+    pub fn kit_film_actor_shapes(&self, name: &str) -> Result<Vec<u16>, JsValue> {
+        let (flm, _) = self.kit.film(name).map_err(js_error)?;
+        crate::film::actor_shapes(&flm).map_err(js_error)
+    }
+
     /// Loads a visitor's film, its `.FLM` and `.ALL` bytes, in `look` on `shapes` (as
     /// [`Self::load_kit_film`]) and plays it from the start.
     pub fn load_film(
@@ -695,12 +701,21 @@ impl FittedModels {
     }
 }
 
-/// Fits the open models in the open-assets zip `bytes`.
+/// Fits the open models in the open-assets zips `zips`, the base zip first, then any lazy pack's.
 #[wasm_bindgen]
-pub fn fit_open_models(bytes: &[u8]) -> Result<FittedModels, JsValue> {
-    crate::open_models::fit_open_models(bytes)
+pub fn fit_open_models(zips: Vec<js_sys::Uint8Array>) -> Result<FittedModels, JsValue> {
+    let zips: Vec<Vec<u8>> = zips.iter().map(js_sys::Uint8Array::to_vec).collect();
+    let slices: Vec<&[u8]> = zips.iter().map(Vec::as_slice).collect();
+    crate::open_models::fit_open_models(&slices)
         .map(FittedModels)
         .map_err(js_error)
+}
+
+/// The actor shapes the film script `flm` draws, sorted, without the empty `0`: the page
+/// fetches a lazy pack's zip only for a film naming one of its ids (#2491).
+#[wasm_bindgen]
+pub fn film_actor_shapes(flm: &[u8]) -> Result<Vec<u16>, JsValue> {
+    crate::film::actor_shapes(flm).map_err(js_error)
 }
 
 /// Sends a panic's message to the console instead of an opaque `unreachable`.

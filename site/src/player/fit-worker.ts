@@ -1,5 +1,5 @@
-// The open-model worker (ADR 0068): fetches the open-assets zip, checks it against its pin, fits
-// the open models with the player's own wasm module and posts them to the page as postcard
+// The open-model worker (ADR 0068): fetches the open-assets zips (the base zip, and any lazy
+// pack's a film needs, #2491), checks each against its pin, fits the open models with the player's own wasm module and posts them to the page as postcard
 // bytes, transferred rather than copied, then closes so its copy of the models is freed.
 import init, { fit_open_models } from "../wasm/player/stunt_player_wasm.js";
 
@@ -8,10 +8,15 @@ const now = () => performance.timeOrigin + performance.now();
 /** When the worker's script started to run: the browser's start-up of the worker is before it. */
 const scriptAt = now();
 
-/** What the page asks for: the zip's address and its sha256, and the page's compiled wasm. */
-export interface FitRequest {
+/** A zip to fit from: its address and its sha256. */
+export interface FitZip {
   url: string;
   sha256: string;
+}
+
+/** What the page asks for: the zips, the base zip first, and the page's compiled wasm. */
+export interface FitRequest {
+  zips: FitZip[];
   module: WebAssembly.Module;
 }
 
@@ -25,7 +30,7 @@ export interface FitMarks {
   request: number;
   /** The module is instantiated, which runs in parallel with the zip's fetch. */
   instantiated: number;
-  /** The zip is downloaded; then its checksum. */
+  /** The zips are downloaded; then their checksums. */
   fetched: number;
   checked: number;
   /** The models are fitted; then encoded, just before the reply is posted. */
@@ -42,20 +47,26 @@ const hex = (bytes: ArrayBuffer) => [...new Uint8Array(bytes)].map((b) => b.toSt
 
 self.onmessage = async (event: MessageEvent<FitRequest>) => {
   const request = now();
-  const { url, sha256, module } = event.data;
+  const { zips: wanted, module } = event.data;
   try {
     let instantiated = 0;
-    const [wasm, response] = await Promise.all([
+    const download = async ({ url }: FitZip) => {
+      const response = await fetch(url);
+      if (!response.ok) throw new Error(`could not download the open models (${response.status} ${url})`);
+      return response.arrayBuffer();
+    };
+    const [wasm, zips] = await Promise.all([
       init({ module_or_path: module }).then((wasm) => ((instantiated = now()), wasm)),
-      fetch(url),
+      Promise.all(wanted.map(download)),
     ]);
-    if (!response.ok) throw new Error(`could not download the open models (${response.status} ${url})`);
-    const zip = await response.arrayBuffer();
     const fetched = now();
-    const sum = hex(await crypto.subtle.digest("SHA-256", zip));
-    if (sum !== sha256) throw new Error(`the open models' checksum is ${sum}, not the pinned ${sha256}`);
+    for (const [i, zip] of zips.entries()) {
+      const { url, sha256 } = wanted[i];
+      const sum = hex(await crypto.subtle.digest("SHA-256", zip));
+      if (sum !== sha256) throw new Error(`the open models' checksum is ${sum}, not the pinned ${sha256} (${url})`);
+    }
     const checked = now();
-    const fitted = fit_open_models(new Uint8Array(zip));
+    const fitted = fit_open_models(zips.map((zip) => new Uint8Array(zip)));
     const fittedAt = now();
     let models: Uint8Array;
     try {
@@ -67,7 +78,7 @@ self.onmessage = async (event: MessageEvent<FitRequest>) => {
     const reply: FitReply = {
       ok: true,
       models,
-      zipBytes: zip.byteLength,
+      zipBytes: zips.reduce((sum, zip) => sum + zip.byteLength, 0),
       fetchMs: checked - request,
       fitMs: fittedAt - checked,
       encodeMs: encoded - fittedAt,

@@ -1,6 +1,8 @@
 """The web player's open-assets zip: the files the open-model fit reads, checked and credited.
 
-The worker fetches one content-named zip and fits the open models from it (ADR 0068).
+The worker fetches a content-named base zip and fits the open models from it (ADR 0068); a lazy
+pack's own zip (the posed ``people``, #2491) is fetched and fitted with it only for a film that
+needs one of its ids.
 :func:`build` takes the file list ``stunt-open-assets`` prints, refuses a pack file whose pack
 records no ``licence`` in ``PACK.toml`` or whose bytes are not pinned in the pack's
 ``HASHES.tsv``, adds each used pack's ``PACK.toml`` and the licence files above its used files,
@@ -65,6 +67,8 @@ class OpenAssetsZip:
     data: bytes
     credits: list[PackCredit]
     members: list[str]
+    #: The file name's prefix: ``open-assets`` for the base zip, ``open-<pack>`` for a lazy one.
+    prefix: str = "open-assets"
 
     @property
     def sha256(self) -> str:
@@ -74,7 +78,7 @@ class OpenAssetsZip:
     @property
     def name(self) -> str:
         """The zip's content-named file name."""
-        return f"open-assets-{self.sha256[:16]}.zip"
+        return f"{self.prefix}-{self.sha256[:16]}.zip"
 
 
 def _pack_of(path: str) -> tuple[str, PurePosixPath] | None:
@@ -206,8 +210,9 @@ def _member(zf: zipfile.ZipFile, name: str, data: bytes) -> None:
     zf.writestr(info, data, compresslevel=9)
 
 
-def build(root: Path, files: Sequence[str]) -> OpenAssetsZip:
-    """The zip of *files* (paths below the checkout *root*), with licences and credits.
+def build(root: Path, files: Sequence[str], prefix: str = "open-assets") -> OpenAssetsZip:
+    """The zip of *files* (paths below the checkout *root*), with licences and credits, named
+    with *prefix*.
 
     Raises OpenAssetsError when a file is missing, a pack has no ``licence``, or a pack file's
     bytes differ from its ``HASHES.tsv`` pin or have none.
@@ -242,5 +247,23 @@ def build(root: Path, files: Sequence[str]) -> OpenAssetsZip:
             _member(zf, name, (root / name).read_bytes())
         _member(zf, "CREDITS.md", credits_markdown(pack_credits).encode())
     return OpenAssetsZip(
-        data=out.getvalue(), credits=pack_credits, members=[*ordered, "CREDITS.md"]
+        data=out.getvalue(),
+        credits=pack_credits,
+        members=[*ordered, "CREDITS.md"],
+        prefix=prefix,
     )
+
+
+def pack_ids(root: Path, pack: str) -> list[int]:
+    """The prop ids the ``data/open/packs/<pack>.toml`` table's rows map, sorted."""
+    path = root / "data/open/packs" / f"{pack}.toml"
+    try:
+        table = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as err:
+        raise OpenAssetsError(f"{path}: unreadable pack table ({err})") from err
+    ids = set()
+    for kind in ("asset", "template"):
+        for row in table.get(kind, []):
+            ids.update([row["id"]] if "id" in row else [])
+            ids.update(row.get("ids", []))
+    return sorted(ids)
