@@ -1476,5 +1476,23 @@ mod chain_cache_tests {
                 vec![outer_near, inner_near],
             ]
         );
+        assert_first_seen(&placements);
+    }
+
+    /// The old lookup's contract, which the cache must keep: `chains` holds each chain once,
+    /// the empty one first, and the placements name new chains in first-seen order.
+    fn assert_first_seen(placements: &Placements) {
+        let mut seen = vec![Vec::new()];
+        for p in &placements.props {
+            let chain = placements
+                .chains
+                .get(p.chain as usize)
+                .expect("an id in chains");
+            if !seen.contains(chain) {
+                seen.push(chain.clone());
+            }
+            assert_eq!(seen.iter().position(|c| c == chain), Some(p.chain as usize));
+        }
+        assert_eq!(seen, placements.chains);
     }
 }

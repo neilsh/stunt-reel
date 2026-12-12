@@ -495,7 +495,8 @@ Modern stills at 640x480, 20 ticks spread over each film: `CTRY`, `BOMB`, `INTRO
 
 ## Each placement's mesh built once (#2504)
 
-**Change**: four cuts in `world/mesh.rs`, `world/terrain.rs` and `world/scenery/mod.rs`, each keeping the old code as a test oracle.
+**Change**: four cuts in `world/mesh.rs`, `world/terrain.rs` and `world/scenery/mod.rs`, each tested against the old behaviour.
+The old code is kept as a test oracle for the flatness check, the per-pass placement, the flat-prop scan and the unmemoised `lod_parent`; the walk's chain ids are checked against the old lookup's contract (each chain stored once, the empty one first, ids in first-seen order).
 The scenery walk caches each gate chain's id per walk frame, so a placement under a chain already looked up in that frame hashes nothing, and a lookup is a `get` (plus an `insert` for a new chain) in place of `contains_key` then `entry` with a clone; `push_gated_props` memoises `lod_parent` per chain id.
 Each distinct model's flatness and plan bounds (`model_flat`) is taken once, keyed by its address, not per placement in `ground_decal_vertices` and `prop_overlay_vertices`.
 A `Scratch` reused across placements holds each mesh triangle's placed corners and flatness once per mesh, which the ground pass, `Sharing::share`, `shared_mesh` and the gated pass read; `push_prop_mesh` reuses one `remap` buffer.

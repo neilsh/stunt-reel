@@ -249,9 +249,12 @@ pub(super) fn prop_overlay_vertices(
         })
         .collect();
     let box_grid = TerrainGrid::new(&boxes);
+    // A grid too large to build is empty: then every box is tried.
     let unindexed: Vec<u32> = (0..)
         .zip(&boxes)
-        .filter_map(|(index, box_)| padded_bounds(box_).is_none().then_some(index))
+        .filter_map(|(index, box_)| {
+            (box_grid.cells.is_empty() || padded_bounds(box_).is_none()).then_some(index)
+        })
         .collect();
     // Each earlier flat's triangles by plan cell, built the first time a later flat lies in it.
     let mut grids: Vec<Option<TerrainGrid>> = vec![None; flats.len()];

@@ -600,14 +600,15 @@ fn push_gated_props(
         };
         let offset = [pos[0], pos[1] + base_y, pos[2]];
         let chain = instances.get(index).map_or(0, |p| p.chain);
-        let memo = parents.get(chain as usize).copied().flatten();
-        let mut parent = memo.unwrap_or_else(|| {
-            let node = lod_parent(ir, parent, ir_models, chain, base_y, &mut groups);
-            if let Some(slot) = parents.get_mut(chain as usize) {
-                *slot = Some(node);
-            }
-            node
-        });
+        let mut parent = memo_lod_parent(
+            ir,
+            parent,
+            ir_models,
+            chain,
+            base_y,
+            &mut groups,
+            &mut parents,
+        );
         if let Some(scale_index) = instances.get(index).and_then(|p| p.reach) {
             parent = ir.allocate_node(
                 "WORLD_REACH",
@@ -752,6 +753,26 @@ fn lod_parent(
                 NodeKind::TransformGroup,
             )
         });
+    }
+    node
+}
+
+/// [`lod_parent`], answered from `parents` (by chain id) once a chain has asked.
+fn memo_lod_parent(
+    ir: &mut SodModelIr,
+    root: NodeId,
+    ir_models: &PropModels<'_>,
+    chain: u32,
+    base_y: f32,
+    groups: &mut HashMap<(NodeId, LodGate), NodeId>,
+    parents: &mut [Option<NodeId>],
+) -> NodeId {
+    if let Some(node) = parents.get(chain as usize).copied().flatten() {
+        return node;
+    }
+    let node = lod_parent(ir, root, ir_models, chain, base_y, groups);
+    if let Some(slot) = parents.get_mut(chain as usize) {
+        *slot = Some(node);
     }
     node
 }
@@ -1748,5 +1769,59 @@ mod tests {
         assert_eq!(new.rank_spheres, old.rank_spheres);
         assert_eq!(new_runs, old_runs);
         assert!(!new.indices.is_empty());
+    }
+
+    /// The memo answers and allocates what calling [`lod_parent`] every time did, for chains
+    /// that share a prefix, repeat, and come back after others.
+    #[test]
+    fn memoised_lod_parents_match_the_unmemoised_ones() {
+        let gate = |splitdist: i32, near: bool| LodGate {
+            raw: [splitdist, 0, 0],
+            ext: 10,
+            splitdist,
+            near,
+        };
+        let chains = [
+            Vec::new(),
+            vec![gate(100, true)],
+            vec![gate(100, true), gate(50, false)],
+            vec![gate(100, true), gate(50, true)],
+            vec![gate(200, false)],
+        ];
+        let shapes = HashMap::new();
+        let models = PropModels {
+            shapes: &shapes,
+            own: HashMap::new(),
+            chains: &chains,
+        };
+        let order = [2, 0, 2, 1, 3, 4, 2, 3, 1, 4, 0];
+        let (mut new, mut old) = (SodModelIr::new("NEW"), SodModelIr::new("OLD"));
+        let root_of = |ir: &mut SodModelIr| {
+            ir.allocate_node(
+                "ROOT",
+                None,
+                IDENTITY_MATRIX,
+                VisibilityCondition::Always,
+                NodeKind::TransformGroup,
+            )
+        };
+        let (new_root, old_root) = (root_of(&mut new), root_of(&mut old));
+        let (mut new_groups, mut old_groups) = (HashMap::new(), HashMap::new());
+        let mut parents = vec![None; chains.len()];
+        for chain in order {
+            let memoised = memo_lod_parent(
+                &mut new,
+                new_root,
+                &models,
+                chain,
+                2.0,
+                &mut new_groups,
+                &mut parents,
+            );
+            let called = lod_parent(&mut old, old_root, &models, chain, 2.0, &mut old_groups);
+            assert_eq!(memoised, called);
+        }
+        assert_eq!(new.nodes, old.nodes);
+        assert_eq!(new.nodes.len(), 5);
     }
 }
