@@ -819,7 +819,7 @@ params = { species = "round", leaf = "#4b6014", bark = "#4b482c", trunk = 0.23, 
 id = 0x020A                    # warehouse (kind-based sample, #2559)
 template = "building_kind"
 seed = 522
-params = { kind = "warehouse", front = "n" }
+params = { kind = "warehouse", front = "n", style = "industrial" }
 
 [[template]]
 id = 0x0372                    # white block under a red stepped roof, corner of a tan lot
@@ -842,7 +842,7 @@ params = { wall = "#c8aca4", roof_colour = "#d8c0b8", masses = [
 id = 0x06E1                    # low block (kind-based sample, #2559)
 template = "building_kind"
 seed = 1761
-params = { kind = "low_block" }
+params = { kind = "low_block", style = "modern" }
 
 [[template]]
 id = 0x062C                    # grey stepped multi-block tower
@@ -858,13 +858,13 @@ params = { wall = "#9c9090", windows = "#5c5c68", storeys = 9, masses = [
 id = 0x06F6                    # store (kind-based sample, #2559)
 template = "building_kind"
 seed = 1782
-params = { kind = "store", front = "w" }
+params = { kind = "store", front = "w", style = "modern" }
 
 [[template]]
 id = 0x4007                    # town hall (kind-based sample, #2559)
 template = "building_kind"
 seed = 16391
-params = { kind = "town_hall", front = "n" }
+params = { kind = "town_hall", front = "n", style = "victorian", features = ["clock", "chimney"] }
 
 [[template]]
 id = 0x03CA                    # tan house with a brown gable, low grey-green and mauve wings
@@ -879,7 +879,7 @@ params = { wall = "#c8b070", masses = [
 id = 0x0209                    # warehouse (kind-based sample, #2559)
 template = "building_kind"
 seed = 521
-params = { kind = "warehouse", front = "w" }
+params = { kind = "warehouse", front = "w", style = "industrial" }
 
 [[template]]
 id = 0x03F0                    # dark brown castle keep: green roof, corner turrets, central spire
@@ -905,7 +905,7 @@ params = { wall = "#d0c8c8", roof_colour = "#6c6838", windows = "#7c7c8c", masse
 id = 0x06FC                    # low block (kind-based sample, #2559)
 template = "building_kind"
 seed = 1788
-params = { kind = "low_block" }
+params = { kind = "low_block", style = "modern" }
 
 [[template]]
 id = 0x06FE                    # low tan, grey and pale blocks behind a green hall with a maroon gable
@@ -921,7 +921,7 @@ params = { wall = "#d8d4d0", masses = [
 id = 0x400C                    # theatre (kind-based sample, #2559)
 template = "building_kind"
 seed = 16396
-params = { kind = "theatre", front = "n" }
+params = { kind = "theatre", front = "n", style = "art_deco", features = ["blade_sign", "marquee", "mast"] }
 
 [[template]]
 id = 0x4037                    # thin white false front with doors, maroon canopy behind
@@ -971,7 +971,7 @@ params = { wall = "#d0c8c8", roof_colour = "#6c5c38", front = "n", masses = [
 id = 0x06F2                    # low block (kind-based sample, #2559)
 template = "building_kind"
 seed = 1778
-params = { kind = "low_block" }
+params = { kind = "low_block", style = "modern" }
 
 [[template]]
 id = 0x06F4                    # three pale green gabled greenhouses on a mauve yard
@@ -997,7 +997,7 @@ params = { wall = "#d0cccc", masses = [
 id = 0x404B                    # store (kind-based sample, #2559)
 template = "building_kind"
 seed = 16459
-params = { kind = "store", front = "w" }
+params = { kind = "store", front = "w", style = "western", features = ["roof_sign"] }
 
 [[template]]
 id = 0x404C                    # market stall: chequered goods, blue door, striped blue awning, back board
@@ -1057,19 +1057,19 @@ params = { wall = "#c8d0c8", roof_colour = "#3c6030", windows = "#a8b0c0", masse
 id = 0x0736                    # theatre (kind-based sample, #2559)
 template = "building_kind"
 seed = 1846
-params = { kind = "theatre", front = "s" }
+params = { kind = "theatre", front = "s", style = "modern", features = ["chequer_roof"] }
 
 [[template]]
 id = 0x4038                    # warehouse (kind-based sample, #2559)
 template = "building_kind"
 seed = 16440
-params = { kind = "warehouse", front = "n" }
+params = { kind = "warehouse", front = "n", style = "industrial" }
 
 [[template]]
 id = 0x4093                    # town hall (kind-based sample, #2559)
 template = "building_kind"
 seed = 16531
-params = { kind = "town_hall", front = "n" }
+params = { kind = "town_hall", front = "n", style = "victorian", features = ["clock", "chimney"] }
 
 [[template]]
 id = 0x03F7                    # two gabled sheds at opposite corners of an olive yard
@@ -1113,7 +1113,7 @@ params = { wall = "#e0dcd8", roof_colour = "#7c8c70", masses = [
 id = 0x4010                    # town hall (kind-based sample, #2559)
 template = "building_kind"
 seed = 16400
-params = { kind = "town_hall", front = "n" }
+params = { kind = "town_hall", front = "n", style = "classical", features = ["statue"] }
 
 [[template]]
 id = 0x405D                    # green L-shaped office: blue SIFC sign band, windows, door
@@ -1127,7 +1127,7 @@ params = { wall = "#8c9c88", front = "n", masses = [
 id = 0x4068                    # hotel (kind-based sample, #2559)
 template = "building_kind"
 seed = 16488
-params = { kind = "hotel", front = "n" }
+params = { kind = "hotel", front = "n", style = "art_deco" }
 
 [[template]]
 id = 0x4073                    # dark hut under a big tan gable roof, porch in front
@@ -1185,7 +1185,7 @@ params = { wall = "#6c6838", front = "n", masses = [
 id = 0x403F                    # hotel (kind-based sample, #2559)
 template = "building_kind"
 seed = 16447
-params = { kind = "hotel", front = "n" }
+params = { kind = "hotel", front = "n", style = "victorian" }
 
 [[template]]
 id = 0x4072                    # tan storefront under a rounded roof, door and windows
@@ -1222,7 +1222,7 @@ params = { wall = "#8c9c88", front = "w", masses = [
 id = 0x040E                    # hotel (kind-based sample, #2559)
 template = "building_kind"
 seed = 1038
-params = { kind = "hotel", front = "w" }
+params = { kind = "hotel", front = "w", style = "victorian" }
 
 [[template]]
 id = 0x057A                    # olive cafe with patio umbrellas on a lawn
@@ -1591,7 +1591,7 @@ params = { wall = "#a08078", front = "w", masses = [
 id = 0x06F7                    # store (kind-based sample, #2559)
 template = "building_kind"
 seed = 1783
-params = { kind = "store", front = "w" }
+params = { kind = "store", front = "w", style = "modern" }
 
 [[template]]
 id = 0x06E2                    # low pale green building, sloped olive roof, blue stripe, raised middle
@@ -1624,7 +1624,7 @@ params = { wall = "#6c5c38", roof_colour = "#7c9670", masses = [
 id = 0x4058                    # theatre (kind-based sample, #2559)
 template = "building_kind"
 seed = 16472
-params = { kind = "theatre", front = "n" }
+params = { kind = "theatre", front = "n", style = "art_deco", features = ["twin_towers", "mast"] }
 
 [[template]]
 id = 0x040A                    # tall crimson block, grey hipped top

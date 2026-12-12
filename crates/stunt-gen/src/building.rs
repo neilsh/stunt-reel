@@ -207,6 +207,8 @@ pub struct BuildingParams {
 
 /// The most masses a row may give.
 pub const MASSES: usize = 4;
+/// The most masses a kind-based design may hold: its bodies and its features (#2559).
+pub const DESIGN_MASSES: usize = 8;
 /// The grid a mass's fractions sit on.
 const GRID: f32 = 0.05;
 /// The most storeys of windows.
@@ -464,9 +466,14 @@ fn on_grid(v: f32) -> bool {
 }
 
 /// The checks a parse cannot make: see [`Template::check`].
-pub(crate) fn check(p: &BuildingParams) -> Result<(), String> {
-    if p.masses.is_empty() || p.masses.len() > MASSES {
-        return Err(format!("{} masses; give 1 to {MASSES}", p.masses.len()));
+fn check(p: &BuildingParams) -> Result<(), String> {
+    check_up_to(p, MASSES)
+}
+
+/// [`check`] with at most `most` masses.
+pub(crate) fn check_up_to(p: &BuildingParams, most: usize) -> Result<(), String> {
+    if p.masses.is_empty() || p.masses.len() > most {
+        return Err(format!("{} masses; give 1 to {most}", p.masses.len()));
     }
     let (mut lo, mut hi, mut top, mut floor) = ([1.0f32; 2], [0.0f32; 2], 0.0f32, 1.0f32);
     for (k, m) in p.masses.iter().enumerate() {
