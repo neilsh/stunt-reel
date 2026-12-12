@@ -21,6 +21,7 @@ mod signs;
 mod stadium;
 mod stonehenge;
 mod towers;
+mod tunnels;
 
 use super::open_model::{MeshPart, OpenModelMesh, crease_normals};
 use super::open_model_plane::PROPELLER_OPERAND;
@@ -408,6 +409,11 @@ pub const GENERATORS: &[&str] = &[
     "tunnel:mountain2",
     "tunnel:portal",
     "tunnel:hill",
+    "tunnel:wall:slate:1",
+    "tunnel:wall:slate:3:bent",
+    "tunnel:block",
+    "tunnel:wing",
+    "tunnel:portal:arched",
     "barn:open",
     "bridge:deck",
     "bridge:arch",
@@ -418,6 +424,7 @@ pub const GENERATORS: &[&str] = &[
     "bridge:truss",
     "bridge:piers",
     "bridge:pier",
+    "bridge:overpass",
     "ramp",
     "ramp:road",
     "hill:peak:sand",
@@ -1060,6 +1067,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| stadium::mesh(name))
             .or_else(|| stonehenge::mesh(name))
             .or_else(|| towers::mesh(name))
+            .or_else(|| tunnels::mesh(name))
             .or_else(|| super::open_model_vehicle::vehicle_mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }
