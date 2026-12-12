@@ -445,3 +445,10 @@ A scratch digest of `with_cover`'s output (the cover triangles and the world mes
 | `CTRY.ALL` | 5.6-5.8 | 3.2-3.3 |
 | `ACCIDENT` open models | 1,334-1,341 | 750-766 |
 | `BACKSTAB` open models | 1,230 | 642-648 |
+
+### After #2447 bounded the world
+
+Measured again on `25e4eb0`, the same way, each long film on a fresh page: `BACKSTAB` loads in 3,260 ms with a 428 MiB page heap, `ACCIDENT` in 3,721 ms with 460 MiB, against 15.7 s and 12.5 s before.
+Switching either to the modern look still took 17 to 18 s, with the renderer process at 1.7 to 2.0 GiB RSS, so the modern look on a long film stays over budget.
+INTRO on open models loads in 616 ms, CTRY switches in 375 ms; the open-assets zip is now 7.4 MB.
+The owner then had the film library show on every visit (2026-12-11).
