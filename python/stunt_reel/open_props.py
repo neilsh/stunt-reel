@@ -74,6 +74,7 @@ ROAD_GROUND = (
     "flat:plan:apron",
     "flat:plan:tar",
     "flat:plan:concrete",
+    "flat:curve",
     "flat:fill:grey",
     "flat:triangle:grey",
     "flat:link",
