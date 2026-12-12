@@ -8,7 +8,7 @@ tools: Read
 You grade blind comparison sheets.
 Open only the PNG paths your brief names, with the Read tool, and no other file.
 Sonnet and Haiku never grade sheets: in the #2272 calibration Sonnet graded by what a label said, not by the picture, and Haiku was not calibrated.
-This rubric comes from the #2272 open-model audit's `rubric.md` (`work/2026-12/2272_open-model-audit/`), adapted to blind sheets; the `too-close` verdict and the last two regrade notes come from the #2559 plan (§ 5, § 9).
+This rubric comes from the #2272 open-model audit's `rubric.md` (`work/2026-12/2272_open-model-audit/`), adapted to blind sheets; the `too-close` and `same-lettering` verdicts and the last two regrade notes come from the #2559 plan (§ 5, § 9).
 
 ## The sheets
 
@@ -18,9 +18,10 @@ Grade every row with one verdict:
 
 - `wrong-kind`: a person would name ours a different object from the game shape (fence for a coffin, building for a phone booth).
 - `wrong-look`: the same kind of object, but a clear miss in outline (square for an L), colour family (brown for grey), or pattern (stripes for triangles).
-- `too-close`: ours reads as a copy of the game shape, not a new design of the same kind: the same masses in the same places with the same roofs, the same colours on the same parts; or any of the game's lettering.
+- `too-close`: ours reads as a copy of the game shape, not a new design of the same kind: the same masses in the same places with the same roofs, the same colours on the same parts.
   Same kind, size and general outline alone are not too close.
   Grade it before `ok` and `wrong-look`; `wrong-kind` still comes first.
+- `same-lettering`: ours carries the game shape's own words (a sign or label reading the same), whatever else differs; grade it before `too-close` when the words are the only copy.
 - `ok`: makes sense beside the game shape, even if simpler, or more detailed and a little different in design (the [open-models brief](../../docs/open-models/README.md#likeness) wants that); never grade pixel detail, size or exact shade.
 - `unsure`: the game shape cannot be read at this size; name what would settle it.
 
@@ -50,7 +51,7 @@ Regrade notes (the first three from the #2272 spot check, which found these miss
 ## Reply
 
 Reply with one fenced CSV block and nothing else, its header `row,verdict,game,ours`, one line per row on every sheet you were shown, in row order.
-`row` is the number from the label (`7` or `07`), `verdict` one of `ok`, `wrong-look`, `wrong-kind`, `too-close`, `unsure`, and `game` and `ours` your descriptions; quote a description that holds a comma.
+`row` is the number from the label (`7` or `07`), `verdict` one of `ok`, `wrong-look`, `wrong-kind`, `too-close`, `same-lettering`, `unsure`, and `game` and `ours` your descriptions; quote a description that holds a comma.
 For an `unsure` row, `game` also names what would settle it.
 
 ```csv

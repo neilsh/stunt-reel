@@ -17,5 +17,7 @@ Misses, named: 0x062C and 0x405D (old sand3d rows) did not grade `too-close`; at
 The graders judged those four as new enough in layout and colour; Neil asked (2026-12-12 19:00 UTC) that the rubric not be too strict, so it stands unreworded and these four are recorded here as accepted misses.
 The earlier grade of the same 99 ids (4 ok / 80 wrong-look / 10 wrong-kind / 5 unsure, plan § 8 D1) differs from this run's 33 ok / 49 wrong-look at `7f15e60^`; most of the shift is likely the new "different colour, layout or roof is not `wrong-look`" note, which is what that note is for, but no regrade without it was run.
 
+Lettering split (Neil, 2026-12-12 19:13 UTC): the graders above ran with lettering inside `too-close`; the rubric now has a separate `same-lettering` verdict for identical words, so 12 of the 16 `too-close` rows at `9558627` would now grade `same-lettering` (the reviewer counted 12 lettered rows among the 16), and no regrade was run.
+
 Reading: the rubric flags 16 of 99 in the copied state and 3 in the pre-B1 state, all known copies, with the four misses above, so it is not reworded.
 It is a gate for the family PRs that follow; a `too-close` row is waived only by Neil's recorded answer (plan § 8 D6).
