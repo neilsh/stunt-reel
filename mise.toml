@@ -443,6 +443,12 @@ description = "[re] Draw one labelled contact sheet of every open-model prop bes
 run = "uv run python python/scripts/prop_sheet.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.blind-sheet]
+depends = ["ensure"]
+description = "[re] Draw blind open-model sheets (rows shuffled, labelled only by row number) and a key, or join a grader's row,verdict,game,ours CSV back to prop ids (mise run blind-sheet -- draw (--ids 0x..,.. | --group G,..) [--rows 10] [--tile 160] [--seed N] [--out-dir DIR] [--no-build] | join <key.csv> <grades.csv> [--all])"
+run = "uv run python python/scripts/blind_sheet.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.batch-parity]
 depends = ["ensure"]
 description = "[parity] Batch parity survey: every distinct corpus film through archive, capture, render and score, resumable from a ledger (mise run batch-parity -- [--only SLUG,...] [--limit N] [--stages archive,capture,render,score] [--retry-errors] [--summary] [--skip SLUG,...] [--jobs N] [--max-renders N] [--min-free-gb GB] [--archive-timeout S] [--capture-timeout S] [--data-root DIR])"
