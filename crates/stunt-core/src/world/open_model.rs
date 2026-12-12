@@ -1659,6 +1659,12 @@ fn box_fit(frame: &OpenModelMesh, min: [f32; 3], max: [f32; 3]) -> (u8, [f32; 3]
 }
 
 impl OpenModelMesh {
+    /// The quarter turns [`Self::fitted`] applies to this mesh in the box from `min` to `max`.
+    #[must_use]
+    pub fn fit_turns(&self, min: [f32; 3], max: [f32; 3]) -> u8 {
+        box_fit(self, min, max).0
+    }
+
     /// This mesh placed in the box from `min` to `max` as a prop of that box draws it: turned so
     /// its longer horizontal axis lies along the box's unless it keeps its orientation (plus
     /// `yaw_quarters`), then stretched to fill it. The result needs no turn, so a prop of that
