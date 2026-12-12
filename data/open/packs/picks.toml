@@ -140,7 +140,7 @@ models = ["elbolilloduro/stilt-shed/stilt-shed.glb"]
 id = 0x407E
 models = ["kenney/City Kit - Industrial/Models/GLB format/water-tower.glb"]
 
-# Towers, terminal, civic tower and wall (issue #2207): composites of Kenney pieces.
+# The lighthouse and civic tower (issue #2207): composites of Kenney pieces.
 
 [[asset]]
 ids = [0x04F8, 0x04F9]

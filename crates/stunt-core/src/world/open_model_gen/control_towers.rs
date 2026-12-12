@@ -17,8 +17,8 @@ const NIGHT_WINDOW: Paint = Paint {
     bright: 0,
 };
 
-/// A beacon's palette entry: the red that stays bright at night (entries 209 up are not
-/// darkened, `research/playone-exe/palette-fade.md` § 3.1), as an obstruction light.
+/// A beacon's palette entry: the red that stays bright at night (entries from 215 up are never
+/// darkened, `research/playone-exe/palette-fade.md` § 3), as an obstruction light.
 const BEACON_LAMP: u8 = 215;
 
 /// A side door: the olive of the game's hangar doors.
