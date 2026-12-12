@@ -418,7 +418,7 @@ pub(super) fn station(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams 
     p
 }
 
-/// Whether the seed draws a fuel station: a kiosk under a canopy on posts.
+/// Whether the seed draws a fuel station: a high canopy on posts in front of a kiosk.
 pub(super) fn is_gas_station(seed: u32) -> bool {
     Rng::new(seed, "gas").chance(0.34)
 }
