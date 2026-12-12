@@ -2,7 +2,8 @@
 
 ## Status
 
-accepted 2026-11-08; amended 2026-12-12 to keep nested archive folders (#2133). Amends [ADR 0039](0039-cloud-sessions-fetch-pinned-game-archives.md)'s
+accepted 2026-11-08, amended 2026-12-12 to keep nested archive folders (#2133).
+Amends [ADR 0039](0039-cloud-sessions-fetch-pinned-game-archives.md)'s
 "Fetch writes only an absent folder".
 
 ## Context

@@ -49,7 +49,7 @@ def _pack(manifest: cloud_assets.Manifest, names: list[str], root: Path) -> list
 
 
 def expand_names(manifest: cloud_assets.Manifest, patterns: list[str]) -> list[str]:
-    """Each archive name *patterns* name, in manifest order; a pattern may hold ``*`` or ``?``.
+    """Each archive name *patterns* name, in manifest order; a pattern may hold ``*``, ``?`` or ``[``.
 
     Raises:
         CloudAssetsError: a pattern matches no archive, or a plain name is unknown.
