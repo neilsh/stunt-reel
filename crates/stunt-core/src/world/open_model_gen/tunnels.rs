@@ -467,7 +467,7 @@ mod tests {
             .fold(f32::INFINITY, f32::min);
         assert!(nearest < 1.0, "the mouth is closed");
         assert!(
-            nearest - FACE >= 0.5,
+            nearest - FACE > 0.51,
             "the mouth is {} deep",
             nearest - FACE
         );
