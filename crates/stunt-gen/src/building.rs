@@ -559,6 +559,47 @@ mod tests {
         }
     }
 
+    /// Build cost per triangle, without and with [`Model::finish`]:
+    /// `cargo test -p stunt-gen --release -- --ignored --nocapture building_ns_per_tri`.
+    #[test]
+    #[ignore = "a timing, not a check"]
+    #[expect(
+        clippy::disallowed_methods,
+        clippy::disallowed_types,
+        reason = "a timing run reads the clock; the crate's models never do"
+    )]
+    fn building_ns_per_tri() {
+        use crate::model::Model;
+        for (i, text) in ROWS.iter().enumerate() {
+            let p: BuildingParams = toml::Value::try_into(row(text)).unwrap();
+            for budget in [200, 440, 2000] {
+                let site = Site {
+                    size: [12.0, 7.0, 9.0],
+                    seed: 7,
+                    budget,
+                };
+                let rounds = 2000;
+                let (mut tris, mut placed, mut finished) = (0, 0.0, 0.0);
+                for _ in 0..rounds {
+                    let t = std::time::Instant::now();
+                    let mut m = Model::new();
+                    Building::build(&p, &site, &mut m);
+                    placed += t.elapsed().as_secs_f64();
+                    tris = m.tris();
+                    let mesh = std::hint::black_box(m.finish(site.size));
+                    finished += t.elapsed().as_secs_f64();
+                    assert!(!mesh.triangles.is_empty(), "built");
+                }
+                let per = |secs: f64| secs * 1e9 / f64::from(rounds) / f64::from(tris);
+                println!(
+                    "row {i} budget {budget:>4}: {tris:>4} tris, {:>5.0} ns/tri placed, {:>5.0} ns/tri with normals",
+                    per(placed),
+                    per(finished)
+                );
+            }
+        }
+    }
+
     #[test]
     fn a_tight_budget_drops_panes_first() {
         let p: BuildingParams = toml::Value::try_into(row(ROWS[0])).unwrap();

@@ -407,9 +407,6 @@ entry = "house"
 params = { seed = 1759, ground = "#44782c", pieces = [["bed", 0.5, 1, 0.25, 1, 0, 1, "#888080"], ["block", 0.5, 0.62, 0, 0.25, 0, 0.45, "#e0dcdc"], ["block", 0.5, 0.62, 0, 0.25, 0.45, 0.5, "#7a5a3c"], ["block", 0.75, 1, 0.25, 0.5, 0, 0.5, "#e0dcdc"], ["gable_x", 0.75, 1, 0.25, 0.5, 0.5, 1, "#8c5a30"]] }
 
 
-# white-green block with brown roof beside a brick block, paved yard
-# paved plot with green-roofed low house and a sign post
-# paved plot with flat green-topped low house and a sign post
 # two parallel grey walls under a dark roof slab
 [[row]]
 id = 0x0725
@@ -456,6 +453,3 @@ id = 0x404A
 program = "templates/house.py"
 entry = "house"
 params = { seed = 16458, ground = "#746868", ground_h = 0.08, pieces = [["block", 0, 0.86, 0.32, 0.95, 0.08, 0.84, "#7a5a3c"], ["gable_x", 0, 0.86, 0.32, 0.95, 0.84, 1, "#587a5a"], ["block", 0.89, 1, 0.35, 0.92, 0.08, 0.36, "#948c58"], ["gable_x", 0.89, 1, 0.35, 0.92, 0.36, 0.72, "#9c9468"], ["block", 0.11, 0.43, 0, 0.32, 0.52, 0.6, "#746868"], ["block", 0.64, 0.75, 0.17, 0.32, 0.08, 0.2, "#888080"]] }
-
-
-# grey L-shaped building, tall front block and low rear wing

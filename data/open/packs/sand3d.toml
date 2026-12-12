@@ -382,6 +382,10 @@ id = 0x0784
 models = ["sand3d/glb/0784.glb"]
 
 [[asset]]
+id = 0x07E3
+models = ["sand3d/glb/07e3.glb"]
+
+[[asset]]
 id = 0x3E13
 models = ["sand3d/glb/3e13.glb"]
 
@@ -394,6 +398,18 @@ id = 0x3E47
 models = ["sand3d/glb/3e47.glb"]
 
 [[asset]]
+id = 0x3F45
+models = ["sand3d/glb/3f45.glb"]
+
+[[asset]]
+id = 0x3F46
+models = ["sand3d/glb/3f46.glb"]
+
+[[asset]]
+id = 0x3F47
+models = ["sand3d/glb/3f47.glb"]
+
+[[asset]]
 id = 0x3F48
 models = ["sand3d/glb/3f48.glb"]
 
@@ -404,6 +420,22 @@ models = ["sand3d/glb/3f49.glb"]
 [[asset]]
 id = 0x3F53
 models = ["sand3d/glb/3f53.glb"]
+
+[[asset]]
+id = 0x400D
+models = ["sand3d/glb/400d.glb"]
+
+[[asset]]
+id = 0x4011
+models = ["sand3d/glb/4011.glb"]
+
+[[asset]]
+id = 0x4012
+models = ["sand3d/glb/4012.glb"]
+
+[[asset]]
+id = 0x4013
+models = ["sand3d/glb/4013.glb"]
 
 [[asset]]
 id = 0x4018
@@ -420,6 +452,10 @@ models = ["sand3d/glb/404a.glb"]
 [[asset]]
 id = 0x4074
 models = ["sand3d/glb/4074.glb"]
+
+[[asset]]
+id = 0x4098
+models = ["sand3d/glb/4098.glb"]
 
 [[asset]]
 id = 0x411B
