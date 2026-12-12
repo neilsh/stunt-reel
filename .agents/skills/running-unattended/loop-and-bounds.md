@@ -93,6 +93,17 @@ A detailed plan names files and functions with line anchors at a stated `origin/
 The coordinator checks it against the issue and dispatches; it goes to `status:plan-review` only when it raises a decision that is the owner's, overriding the planning flow's ambiguity route for this case.
 Light work, Sonnet or Opus medium builders, and heavy work are unchanged.
 
+Before the brief is written or dispatched, the Claude lead:
+
+1. Checks the plan's axes, units and conventions: dsh copies a plan's mistake faithfully (the axis mirror in #1801).
+2. Settles every judgement call in the brief, as full tables and exact rules (rounding mode, mappings): dsh applies them well and designs or reads branches badly.
+3. Writes in the repo gotchas: no mypy on `tools/blender-set` (dsh adds `type: ignore` comments), its scripts lack the exec bit so run them with `bash`, and the real module for any API (`bpy_extras.io_utils.ImportHelper`, not `bpy.types`), since a nonexistent API is a known failure.
+4. Keeps dsh to work its sandbox can run: it has no pseudo-terminal, so no DOSBox or interactive tools; the lead runs those and dsh writes the code and analysis.
+5. Gives each step its own run, in parallel where steps are independent.
+6. Asks for a pinned equality test when the work changes how something is produced: old output fixed in a test makes review cheap (#2478).
+
+If `command -v dsh` fails, run `CLAUDE_CODE_REMOTE=true mise run cloud-session-start`; it clears an npm ENOTEMPTY and retries.
+
 ## Measuring
 
 Cost comparison is optional: join `ccusage` blocks and sessions to roles.

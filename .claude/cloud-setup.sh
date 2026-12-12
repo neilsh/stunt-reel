@@ -216,8 +216,12 @@ install_dsh() {
     if [ -x "$npm_bin/dsh" ] && { [ "$DSH_VERSION" = latest ] || [ "$installed" = "$DSH_VERSION" ]; }; then
         :
     elif ! timeout 300 npm install -g "@deepseek-ai/dsh@${DSH_VERSION}" --no-fund --no-audit --loglevel=error; then
-        warn "npm install of @deepseek-ai/dsh@${DSH_VERSION} failed"
-        return 0
+        # A half-installed package makes the retry fail with ENOTEMPTY: clear it and try once more.
+        rm -rf "$(npm root -g 2>/dev/null)/@deepseek-ai/dsh"
+        if ! timeout 300 npm install -g "@deepseek-ai/dsh@${DSH_VERSION}" --no-fund --no-audit --loglevel=error; then
+            warn "npm install of @deepseek-ai/dsh@${DSH_VERSION} failed twice"
+            return 0
+        fi
     fi
     if [ -x "$npm_bin/dsh" ]; then
         if [ -w /usr/local/bin ] && ln -sf "$npm_bin/dsh" /usr/local/bin/dsh; then
@@ -233,6 +237,7 @@ install_dsh() {
     if ! env PATH=/usr/local/bin:/usr/bin:/bin dsh --version >/dev/null 2>&1; then
         warn "dsh is installed but not runnable from /usr/local/bin (is node on PATH?)"
     fi
+    command -v dsh >/dev/null 2>&1 || warn "command -v dsh fails: a thread must run CLAUDE_CODE_REMOTE=true mise run cloud-session-start"
 
     echo "[dsh-setup] dsh $(dsh --version 2>/dev/null || echo '(not on PATH?)') ready"
     return 0
