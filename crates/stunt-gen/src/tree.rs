@@ -20,9 +20,10 @@ use core::f32::consts::{PI, TAU};
 use serde::Deserialize;
 
 use crate::model::{Canopy, Look, Model};
+use crate::parts::tone::scale;
 use crate::rng::Rng;
 use crate::solid::{BallTier, Solid, ball, prism, strip, tube};
-use crate::template::{Budget, Site, Template, hex};
+use crate::template::{Budget, Site, Template, hex, some_hex};
 
 /// The tree template.
 #[derive(Clone, Copy, Debug)]
@@ -67,11 +68,6 @@ pub struct TreeParams {
     /// seventh at half its width.
     #[serde(default, deserialize_with = "some_hex")]
     pub pot: Option<[u8; 3]>,
-}
-
-/// [`hex`] for an optional field.
-fn some_hex<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<[u8; 3]>, D::Error> {
-    hex(d).map(Some)
 }
 
 /// A pot's share of the height and of the width.
@@ -187,16 +183,6 @@ impl Tones {
     fn bark(&self) -> [u8; 3] {
         scale(self.bark, 1.0 + TONE * Rng::new(self.seed, "bark").unit())
     }
-}
-
-/// `rgb` times `f`, clamped.
-#[expect(
-    clippy::cast_possible_truncation,
-    clippy::cast_sign_loss,
-    reason = "clamped to 0..=255 first"
-)]
-fn scale(rgb: [u8; 3], f: f32) -> [u8; 3] {
-    rgb.map(|c| (f32::from(c) * f).clamp(0.0, 255.0).round() as u8)
 }
 
 /// A straight tapering trunk from the floor to `top` (a fraction of the height), its sides

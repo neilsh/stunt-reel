@@ -22,6 +22,7 @@ mod lines;
 mod modern;
 mod modern_disc;
 mod modern_dust;
+mod modern_lamp_pools;
 mod modern_lamps;
 mod modern_particles;
 mod modern_rotor;

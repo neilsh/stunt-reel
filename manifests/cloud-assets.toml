@@ -3148,3 +3148,75 @@ on_demand = true
 key = "v2/captures-video-flmonly-spy1-9344b7ecc859c5b5.tar.zst"
 sha256 = "9344b7ecc859c5b5fdabfa4396150bae4dd0ddf8df4591e996c6eb5c226d1531"
 bytes = 14467322
+
+[captures-video-amcrisis-ac]
+into = "captures-video/amcrisis-ac"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-amcrisis-ac-c3f30885176e7fc5.tar.zst"
+sha256 = "c3f30885176e7fc51f0726c2a7ea7a2d9aa6159d7d69d5981a50f64d0ac6d2b2"
+bytes = 10950660
+
+[captures-video-amcrisis-ac2]
+into = "captures-video/amcrisis-ac2"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-amcrisis-ac2-8f3e8ff10762a63b.tar.zst"
+sha256 = "8f3e8ff10762a63be6de0932cad46e76360a03905842289d4951dcdab5823e5e"
+bytes = 6759882
+
+[captures-video-bondo-bondo]
+into = "captures-video/bondo-bondo"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-bondo-bondo-94f97d9f5beb873d.tar.zst"
+sha256 = "94f97d9f5beb873d14e738323760267fbfa5d16a26b90f775b9a339e8fb0910b"
+bytes = 45299084
+
+[captures-video-boz-city]
+into = "captures-video/boz-city"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-boz-city-24fd6ba25e0048ec.tar.zst"
+sha256 = "24fd6ba25e0048ecfb34731ad9dd0f6c9b79aa0fb97646fe4d63dec85aa415a3"
+bytes = 11462096
+
+[captures-video-boz-end3]
+into = "captures-video/boz-end3"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-boz-end3-c0ebe901d771fdbf.tar.zst"
+sha256 = "c0ebe901d771fdbfb208ec64f200d77fb2652a96cb5c3f652334d12e88daf1c4"
+bytes = 29436567
+
+[captures-video-boz-intro2a]
+into = "captures-video/boz-intro2a"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-boz-intro2a-f0dd2c691d4aba58.tar.zst"
+sha256 = "f0dd2c691d4aba58d1da83b16dbd52931871c92348232eee63db0e36f95353e5"
+bytes = 38842788
+
+[captures-video-britain-bob1]
+into = "captures-video/britain-bob1"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-britain-bob1-97ebd8883700591c.tar.zst"
+sha256 = "97ebd8883700591c51fdb52306fb89e8ea5597017a2cc59013b3127c53923b15"
+bytes = 30008909
+
+[captures-video-britain-bob2]
+into = "captures-video/britain-bob2"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-britain-bob2-9283fd30e8f6f7a0.tar.zst"
+sha256 = "9283fd30e8f6f7a09dc69f96f1830c71fda3d2aff50e1186804dd490193c799f"
+bytes = 16968677

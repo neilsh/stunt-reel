@@ -7,7 +7,9 @@
 //! its triangle budget. Colours are true sRGB: the caller snaps them to the palette (`[I3]`) and
 //! recolours them as it does a baked model's.
 
+pub mod building;
 pub mod model;
+pub mod parts;
 pub mod rng;
 pub mod solid;
 pub mod template;

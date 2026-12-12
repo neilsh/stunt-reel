@@ -1783,7 +1783,7 @@ impl SceneRenderer {
     /// Encodes the modern look's lamp glow (`renderer::lamps`) into `rpass` through `pipeline`,
     /// with `glow_group` at `@group(3)`: every slice the main pass drew that may hold an `OP_DOT`
     /// lamp, the world's ground, base and decal slices and the props' and actors'; no ground
-    /// shadow or sprite, which hold none.
+    /// shadow or sprite, which hold none. With `world_only`, the world's slices alone: no actor's.
     pub(crate) fn draw_lamp_glow(
         &self,
         rpass: &mut wgpu::RenderPass<'_>,
@@ -1791,13 +1791,20 @@ impl SceneRenderer {
         glow_group: &wgpu::BindGroup,
         camera_resources: &CameraGpuResources,
         palette: &PaletteLut,
+        world_only: bool,
     ) {
         rpass.set_pipeline(pipeline);
         rpass.set_bind_group(0, &camera_resources.bind_group, &[]);
         rpass.set_bind_group(1, &palette.bind_group, &[]);
         rpass.set_bind_group(3, glow_group, &[]);
-        let glows =
-            |draw: &&PreparedDraw| !draw.shadow && !matches!(draw.target, Target::Image { .. });
+        let glows = |draw: &&PreparedDraw| {
+            !draw.shadow
+                && match draw.target {
+                    Target::World { .. } => true,
+                    Target::Shape { .. } | Target::Lit { .. } => !world_only,
+                    Target::Image { .. } => false,
+                }
+        };
         let steps = self
             .steps
             .iter()

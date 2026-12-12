@@ -77,6 +77,7 @@ fn every_parts_model_fills_its_box_on_the_ground_within_budget() {
 
 #[test]
 fn every_parts_colour_is_near_the_island_palette() {
+    let mut far: Vec<String> = Vec::new();
     for (prop, _, mesh) in parts_models() {
         assert_eq!(
             mesh.corner_colours.len(),
@@ -84,18 +85,22 @@ fn every_parts_colour_is_near_the_island_palette() {
             "prop {:#06X}",
             prop.id
         );
+        let mut seen: Vec<[u8; 3]> = Vec::new();
         for corner in mesh.corner_colours.iter().flatten() {
+            if seen.contains(corner) {
+                continue;
+            }
+            seen.push(*corner);
             let distance = snap_distance(corner.map(f32::from), &MODE_13H_PALETTE);
-            assert!(
-                distance <= PALETTE_BAR,
-                "prop {:#06X} colour #{:02x}{:02x}{:02x} is {distance} from the palette",
-                prop.id,
-                corner[0],
-                corner[1],
-                corner[2]
-            );
+            if distance > PALETTE_BAR {
+                far.push(format!(
+                    "prop {:#06X} colour #{:02x}{:02x}{:02x} is {distance} from the palette",
+                    prop.id, corner[0], corner[1], corner[2]
+                ));
+            }
         }
     }
+    assert!(far.is_empty(), "{}", far.join("\n"));
 }
 
 /// The pack's models hold at most 1.6 million triangles together, as the sand3d pack's must.
