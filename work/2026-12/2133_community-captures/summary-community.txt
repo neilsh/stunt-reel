@@ -1,0 +1,281 @@
+film  frames  scored  film_tick  ssim  iou  index_agreement
+amcrisis-ac  1362  1338  12-15128  0.926  0.950  0.938
+amcrisis-ac2  1181  1174  12-18812  0.959  0.988  0.979
+bondo-bondo  2000  2000  12-22001  0.959  0.989  0.975
+boz-city  1962  1914  12-21858  0.940  0.988  0.933
+boz-end3  1986  1950  12-22001  0.888  0.925  0.840
+boz-intro2a  1957  1893  12-22001  0.883  0.990  0.904
+britain-bob1  1998  1953  12-22001  0.932  0.829  0.948
+britain-bob2  1265  1122  12-13916  0.916  0.896  0.924
+collage3-col3-1  1920  1871  15-21947  0.878  0.915  0.801
+collage3-col3-2  1798  1739  25-20825  0.894  0.959  0.869
+collage4-elbarto  950  870  12-11056  0.872  0.958  0.811
+collage4-exit  51  0  12-562  -  -  -
+collage4-exit2  51  0  12-562  -  -  -
+collage4-gavin  1217  1191  58-13575  0.914  0.978  0.895
+collage4-josh  747  690  12-8295  0.914  0.972  0.928
+collage4-rexbruce  1317  1317  13-14488  0.952  0.979  0.969
+collage4-romrod  no report
+collage4-todd  590  587  13-6579  0.940  0.992  0.967
+collage4-tyler  732  703  12-8141  0.900  0.964  0.930
+collage5-col5-1  489  446  13-5447  0.967  0.989  0.979
+collage5-col5-2  874  820  12-9880  0.950  0.989  0.959
+collage5-col5-3  345  168  12-3796  0.962  0.992  0.980
+collage5-col5-4  955  951  12-10506  0.935  0.998  0.943
+collage5-col5-5  666  666  13-7349  0.960  0.982  0.975
+collage5-col5-6  315  293  12-3466  0.921  0.929  0.917
+collage5-col5-7  377  365  12-4148  0.942  0.987  0.945
+collage5-col5-8  998  994  12-10979  0.930  0.991  0.937
+collage5-credits  176  100  12-1992  0.945  0.991  0.957
+desperat-part1  1310  1255  14-14488  0.937  0.978  0.958
+desperat-part2  1793  1775  13-19746  0.955  0.909  0.975
+desperat-part3  1286  1100  16-14499  0.949  0.940  0.976
+eagle-eagle  1704  1640  13-18844  0.953  0.967  0.955
+egalloc-egallo10  375  349  12-4148  0.980  0.955  0.981
+egalloc-egalloc0  1063  605  13-11695  0.886  0.956  0.895
+egalloc-egalloc1  1116  1116  12-12387  0.837  0.997  0.837
+egalloc-egalloc2  no report
+egalloc-egalloc3  592  586  12-6524  0.970  0.983  0.984
+egalloc-egalloc4  938  938  12-10594  0.938  0.986  0.957
+egalloc-egalloc5  1040  1040  13-11947  0.862  0.952  0.854
+egalloc-egalloc6  1492  1455  13-16490  0.897  0.981  0.881
+egalloc-egalloc7  936  924  12-10583  0.890  0.995  0.903
+egalloc-egalloc8  1109  1106  12-12201  0.948  0.996  0.964
+egalloc-egalloc9  800  800  45-8834  0.940  0.957  0.949
+flmonly-001  692  673  12-7613  0.967  0.951  0.977
+flmonly-1  430  415  12-4819  0.951  0.948  0.965
+flmonly-747  1074  1074  12-11815  0.973  0.992  0.985
+flmonly-747land  180  178  67-2036  0.973  0.975  0.980
+flmonly-a10  597  592  12-6656  0.945  0.958  0.954
+flmonly-aarons  229  204  17-2564  0.961  0.974  0.977
+flmonly-act1  1340  1262  13-14994  0.940  0.969  0.929
+flmonly-act5  1089  1088  14-12059  0.932  0.979  0.939
+flmonly-act6  1485  1295  34-16380  0.942  0.963  0.965
+flmonly-afs  777  702  12-8680  0.963  0.989  0.988
+flmonly-airwar  490  472  12-5512  0.974  0.768  0.981
+flmonly-aqua_jet  254  254  12-2798  0.971  0.974  0.977
+flmonly-armyattk  1020  1020  12-11222  0.948  0.978  0.967
+flmonly-ata  362  316  13-3983  0.955  0.838  0.897
+flmonly-badland  573  547  12-6304  0.970  0.960  0.986
+flmonly-ballon  2000  2000  12-22001  0.958  0.945  0.972
+flmonly-bandit  261  254  12-2872  0.973  0.984  0.989
+flmonly-bank  246  225  12-2707  0.942  0.960  0.965
+flmonly-bathroom  129  129  12-1420  0.942  0.998  0.943
+flmonly-battle  223  219  56-2498  0.957  0.989  0.955
+flmonly-bear  226  225  12-2534  0.986  0.816  0.995
+flmonly-bhchase  855  833  12-9406  0.937  0.988  0.964
+flmonly-bigfoot  56  56  12-617  0.961  0.967  0.987
+flmonly-bigman  1904  1798  12-22001  0.915  0.980  0.918
+flmonly-bjohnson  372  314  12-4093  0.940  0.997  0.956
+flmonly-bomb4  261  261  12-2873  0.880  0.920  0.834
+flmonly-bomberpl  53  51  12-585  0.939  0.979  0.934
+flmonly-bombing  637  621  12-7008  0.970  0.917  0.990
+flmonly-busman  no report
+flmonly-busman2  765  760  12-8416  0.955  0.986  0.982
+flmonly-busman3  1461  1459  14-16073  0.902  0.973  0.899
+flmonly-carrier  376  373  37-4205  0.960  0.906  0.975
+flmonly-carrier2  131  131  12-1442  0.929  0.951  0.945
+flmonly-catch  218  211  14-2399  0.964  0.999  0.987
+flmonly-chase  1999  1984  13-22001  0.937  0.986  0.949
+flmonly-cllction  1576  1552  69-17656  0.939  0.935  0.944
+flmonly-cntrstrk  2000  1962  13-22001  0.967  0.968  0.966
+flmonly-colcred  293  279  13-3268  0.920  0.944  0.951
+flmonly-coliseum  504  504  12-5545  0.970  0.987  0.986
+flmonly-collisn  228  211  13-2510  0.894  0.889  0.837
+flmonly-colprt1  1919  1863  13-22001  0.915  0.957  0.935
+flmonly-colprt2  1956  1937  12-22001  0.935  0.965  0.971
+flmonly-colprt3  143  143  100-1662  0.917  0.995  0.906
+flmonly-corsair  347  322  12-3818  0.919  0.903  0.942
+flmonly-count  8  8  12-89  0.878  1.000  0.817
+flmonly-cowsrvng  2000  2000  12-22002  0.968  0.959  0.973
+flmonly-cowtown2  1116  1114  13-13094  0.937  0.973  0.961
+flmonly-dadroll  516  439  13-5677  0.952  0.964  0.972
+flmonly-dadsams  293  260  13-3225  0.966  0.990  0.980
+flmonly-dadtrget  192  189  16-2113  0.930  0.891  0.947
+flmonly-dadunder  262  222  13-2894  0.957  0.978  0.972
+flmonly-demo01  1436  1391  12-15797  0.955  0.987  0.978
+flmonly-destruct  255  228  13-2806  0.899  0.989  0.919
+flmonly-devil  389  381  12-4281  0.945  0.987  0.955
+flmonly-dogfight  1204  1141  276-13564  0.957  0.904  0.972
+flmonly-dogfite  544  533  12-5986  0.950  0.952  0.934
+flmonly-doug  32  32  13-353  0.949  0.949  0.972
+flmonly-dragrace  95  95  12-1046  0.973  0.996  0.986
+flmonly-drivein  39  39  12-430  0.937  0.998  0.969
+flmonly-driving  888  878  12-9769  0.958  0.984  0.986
+flmonly-electro  1898  1844  14-22001  0.916  0.876  0.881
+flmonly-esc-dth  1337  1196  12-14708  0.967  0.976  0.986
+flmonly-escape  161  161  12-1772  0.955  0.975  0.979
+flmonly-farman1  83  83  12-914  0.955  0.996  0.980
+flmonly-field  204  204  12-2245  0.946  0.982  0.970
+flmonly-fight  1931  1906  104-22001  0.956  0.932  0.973
+flmonly-find-hit  309  309  12-3400  0.937  0.938  0.887
+flmonly-flyby  361  352  12-3972  0.969  0.938  0.978
+flmonly-flythru  131  122  15-1464  0.975  0.978  0.982
+flmonly-fugitive  635  635  12-6986  0.961  0.982  0.985
+flmonly-future  710  695  12-7822  0.969  0.941  0.976
+flmonly-hang  284  274  13-3125  0.960  0.940  0.978
+flmonly-haunted  495  495  12-5457  0.928  0.875  0.942
+flmonly-hawk  359  359  12-3950  0.977  0.981  0.989
+flmonly-hawk2  490  474  12-5392  0.924  0.990  0.916
+flmonly-henge  119  117  12-1332  0.922  0.795  0.701
+flmonly-histofly  1996  1532  12-22001  0.956  0.934  0.973
+flmonly-hunt1  2000  1977  12-22001  0.962  0.982  0.966
+flmonly-jason  951  849  12-10463  0.938  0.977  0.957
+flmonly-johnson2  177  145  12-2048  0.964  0.972  0.982
+flmonly-laxcrach  828  828  12-9109  0.941  0.988  0.959
+flmonly-liberty  1083  1083  12-11914  0.955  0.978  0.979
+flmonly-limits  609  594  12-6700  0.962  0.956  0.982
+flmonly-macciden  362  291  12-4016  0.960  0.948  0.974
+flmonly-mailtrck  179  166  12-1982  0.920  0.994  0.962
+flmonly-mammoth  no report
+flmonly-mammoth2  no report
+flmonly-microsft  1428  1208  12-15973  0.890  0.952  0.904
+flmonly-mission  1951  1929  14-22001  0.961  0.896  0.982
+flmonly-missle  400  333  12-4401  0.972  0.990  0.987
+flmonly-movie  52  52  13-573  0.958  0.998  0.982
+flmonly-nimitz  2000  1988  12-22001  0.966  0.934  0.961
+flmonly-ods1  555  502  12-6117  0.942  0.897  0.921
+flmonly-paraescp  no report
+flmonly-petro  no report
+flmonly-phalynx  238  197  12-2619  0.982  0.775  0.992
+flmonly-pitts  763  684  12-8394  0.923  0.980  0.905
+flmonly-planet  288  254  12-3170  0.972  0.915  0.989
+flmonly-police  779  775  12-8571  0.949  0.970  0.971
+flmonly-ponce  335  232  12-3686  0.944  0.993  0.979
+flmonly-post  90  80  12-991  0.924  0.976  0.962
+flmonly-pre-mtk  362  94  12-4148  0.973  0.977  0.982
+flmonly-preview  123  95  12-1354  0.945  0.981  0.953
+flmonly-prevw  291  151  12-3367  0.943  0.977  0.923
+flmonly-psybus  283  274  13-3114  0.954  0.997  0.978
+flmonly-raid  1558  1558  13-17161  0.971  0.963  0.984
+flmonly-realism  1052  1052  12-11573  0.973  0.984  0.979
+flmonly-remote  432  432  12-4753  0.926  0.962  0.965
+flmonly-remote3  236  236  12-2597  0.968  0.884  0.985
+flmonly-renegade  1080  1078  12-11881  0.963  0.984  0.981
+flmonly-rev2prev  553  553  203-7658  0.946  0.995  0.972
+flmonly-rod  27  27  12-298  0.976  0.984  0.991
+flmonly-savages  686  662  39-8009  0.963  0.993  0.981
+flmonly-scout  1145  1055  12-12607  0.950  0.882  0.948
+flmonly-shuttle  709  709  12-7800  0.963  0.953  0.969
+flmonly-silverfl  598  598  12-6579  0.985  0.969  0.990
+flmonly-smash  158  153  56-1784  0.974  0.980  0.972
+flmonly-spy1  1122  1122  331-12794  0.964  0.851  0.967
+flmonly-sr71  157  157  12-1728  0.974  0.975  0.988
+flmonly-sr71flm  no report
+flmonly-stalk  519  467  12-5710  0.940  0.972  0.952
+flmonly-stormdx  213  213  18-2344  0.973  0.974  0.970
+flmonly-sundrive  1369  1360  13-15060  0.956  0.961  0.978
+flmonly-takeadip  569  553  12-6261  0.963  0.900  0.982
+flmonly-targdc10  219  219  12-2432  0.960  0.971  0.982
+flmonly-taxi-off  1229  1197  17-13586  0.966  0.940  0.970
+flmonly-tg-trav  945  912  14-10397  0.906  0.926  0.930
+flmonly-thechase  1347  1336  12-14818  0.965  0.930  0.983
+flmonly-timintro  201  198  13-2224  0.943  0.977  0.931
+flmonly-tll  675  675  12-7426  0.924  0.957  0.922
+flmonly-topgun  790  784  12-8715  0.966  0.949  0.979
+flmonly-toxo  1421  1384  14-15633  0.936  0.983  0.963
+flmonly-traina  1121  1090  12-12332  0.969  0.943  0.985
+flmonly-trip  2000  1998  14-22001  0.946  0.977  0.965
+flmonly-tutorial  105  105  12-1156  0.954  0.997  0.978
+flmonly-ufo  245  245  12-2696  0.988  0.905  0.995
+flmonly-ufo2  858  854  13-9472  0.940  0.900  0.923
+flmonly-vietwar  517  500  12-5732  0.970  0.966  0.977
+flmonly-war  1576  1544  12-17436  0.955  0.952  0.969
+flmonly-warghost  783  783  12-8614  0.935  0.986  0.971
+flmonly-xmas  1132  1106  12-12453  0.973  0.966  0.984
+flmonly-ytintro  101  101  12-1112  0.973  0.983  0.989
+id5-id5  1955  1718  12-22001  0.938  0.987  0.939
+id5-id5-2  1878  1767  13-22001  0.929  0.969  0.951
+intruder-intrud2  1572  1556  13-17348  0.941  0.951  0.956
+intruder-intrud3  1277  1140  14-14048  0.975  0.932  0.983
+intruder-intruder  1578  1447  67-17711  0.936  0.962  0.954
+laborday-arbor1  1363  1228  13-15148  0.904  0.967  0.880
+laborday-arbor2  1360  1248  13-15500  0.885  0.999  0.862
+laborday-flagday1  1987  1766  13-22001  0.916  0.985  0.915
+laborday-flagday2  1907  1733  12-22001  0.906  0.994  0.938
+laborday-ld2-fnl  1955  1826  15-22001  0.943  0.955  0.963
+migdeath-migdeath  1886  1849  14-20747  0.972  0.893  0.977
+pittjet-pitjet3a  679  674  13-7482  0.964  0.973  0.975
+pittjet-pitjet3b  1470  1084  12-16490  0.962  0.976  0.965
+pittjet-pittjet1  1937  1863  60-22001  0.953  0.979  0.969
+pittjet-pittjet2  1479  1429  12-16414  0.960  0.978  0.974
+return-return  1940  1940  225-22001  0.935  0.977  0.950
+szilla-promoz  200  195  12-2234  0.939  0.995  0.964
+szilla-sz1  1027  1024  12-11309  0.931  0.995  0.938
+szilla-sz2  1129  1128  12-12508  0.905  0.978  0.917
+szilla-sz3  895  894  12-9857  0.922  0.993  0.930
+szilla-sz3promo  155  155  245-1949  0.873  0.989  0.744
+szilla-sz4  672  666  48-7624  0.926  0.968  0.925
+szilla-szpromo  155  151  12-1706  0.942  0.988  0.960
+twars-tw1-1  1816  1688  12-22001  0.889  0.934  0.863
+twars-tw1-2  1924  1912  18-22002  0.917  0.996  0.910
+twars-tw1-3  1967  1933  12-22001  0.931  0.999  0.899
+twars-tw1-4  1946  1926  13-22002  0.925  0.979  0.889
+twars-twprev  106  95  101-1674  0.940  0.999  0.935
+twars2-a  837  825  15-10057  0.663  0.995  0.844
+twars2-b  1324  1312  14-14620  0.788  0.991  0.756
+twars2-c  843  833  78-9703  0.878  0.976  0.780
+twars2-d  1877  1824  331-22001  0.925  1.000  0.881
+twars2-e  1603  1602  13-17711  0.883  0.996  0.891
+twars2-e3teaser  385  358  331-8781  0.920  0.994  0.926
+twars2-ep2p2  381  373  12-4676  0.859  0.998  0.922
+twars2-f  1432  1422  14-15918  0.846  0.997  0.861
+twars2-g  742  738  166-8384  0.943  0.993  0.974
+twars2-h  1555  1504  38-18096  0.922  0.977  0.941
+twars2-i  no report
+twars2-j  1030  1028  13-11331  0.956  0.999  0.960
+twars2-k  599  599  38-6953  0.936  1.000  0.965
+twars2-l  1808  1763  14-20090  0.895  0.987  0.896
+twars2-m  603  603  37-6656  0.941  0.997  0.969
+twars2-n  557  557  56-6285  0.905  1.000  0.931
+twars2-o  1633  1628  14-18305  0.948  0.945  0.966
+twars2-p  834  827  14-9234  0.910  1.000  0.908
+twars2-q  1301  1301  101-14983  0.952  0.998  0.971
+twars2-r  924  924  103-10694  0.936  0.999  0.957
+twars2-s  1214  1214  123-13884  0.911  1.000  0.937
+twars2-t  907  903  298-10638  0.765  0.996  0.724
+twars2-u  1587  1585  17-19576  0.773  1.000  0.944
+twars2-x  246  246  12-2927  0.878  1.000  0.985
+ufoact2-briefing  no report
+ufoact2-devscn23  451  443  13-5501  0.575  1.000  0.573
+ufoact2-part01d  1721  1649  12-21077  0.923  0.976  0.909
+ufoact2-part02b  781  779  57-8636  0.910  0.999  0.907
+unknown-soldier  no report
+unknown-the  no report
+unknown-unknown  no report
+windstrm-twiste  1259  1259  78-13916  0.920  0.970  0.893
+windstrm-twiste2  no report
+stage      ok  error  skipped
+archive    146      3       97
+capture    238      5        0
+render     238      0        0
+score      232      6        0
+
+still failing (slug  stage  message):
+collage4-romrod  score  ValueError: E:\git\stunt-reel\build\parity\batch\collage4-romrod\render has no render planes for 1 captured tick(s), first 10727
+egalloc-egalloc2  score  ValueError: E:\git\stunt-reel\build\parity\batch\egalloc-egalloc2\render has no render planes for 1 captured tick(s), first 14852
+flmonly-busman  score  ValueError: E:\git\stunt-reel\build\parity\batch\flmonly-busman\render has no render planes for 1 captured tick(s), first 7647
+flmonly-mammoth  archive  exit 1: PLAY: VGA 320x200 256-colour graphics mode 13h at 70.086 Hz, scaled to 640x480 pixels with 1:1.2 (5:6) pixel aspect ratio 2026-12-10 10:27:04.080 [INFO] dosbox: SB16: Resetting DSP 2026-12-10 10:27:04.080 [INFO] dosbox: SB16: Resetting DSP 2026-12-10 10:27:21.673 [INFO] lua: script 'unnamed' completed [make-all] waiting for MAKEONE to return to DOS [make-all] HTTP Error 500: Internal Server Error
+flmonly-mammoth2  archive  exit 124: timeout after 2400s
+flmonly-paraescp  score  ValueError: E:\git\stunt-reel\build\parity\batch\flmonly-paraescp\render has no render planes for 1 captured tick(s), first 9110
+flmonly-petro  score  ValueError: E:\git\stunt-reel\build\parity\batch\flmonly-petro\render has no render planes for 1 captured tick(s), first 10905
+flmonly-sr71flm  archive  exit 124: timeout after 2400s
+twars2-i  score  ValueError: E:\git\stunt-reel\build\parity\batch\twars2-i\render has no render planes for 1 captured tick(s), first 19440
+ufoact2-briefing  capture  exit 2: [capture] final offset is 367223, expected the file size 364544
+unknown-soldier  capture  exit 1: .524 [INFO] dosbox: MPU-401: Shutting down 2026-12-09 14:46:32.554 [INFO] dosbox: CAPTURE: Image capturer shutting down 2026-12-09 14:46:32.554 [INFO] dosbox: DMA: Shutting down primary controller 2026-12-09 14:46:32.554 [INFO] dosbox: DMA: Shutting down secondary controller 2026-12-09 14:46:32.589 | atexit [capture] window pass 9/50 done: 40 frames [capture] HTTP Error 500: Internal Server Error
+unknown-the  capture  exit 1: 196 [INFO] dosbox: MPU-401: Shutting down 2026-12-09 14:48:25.226 [INFO] dosbox: CAPTURE: Image capturer shutting down 2026-12-09 14:48:25.226 [INFO] dosbox: DMA: Shutting down primary controller 2026-12-09 14:48:25.226 [INFO] dosbox: DMA: Shutting down secondary controller 2026-12-09 14:48:25.266 | atexit [capture] window pass 16/50 done: 40 frames [capture] HTTP Error 500: Internal Server Error
+unknown-unknown  capture  exit 1: 684 [INFO] dosbox: MPU-401: Shutting down 2026-12-09 14:57:40.740 [INFO] dosbox: CAPTURE: Image capturer shutting down 2026-12-09 14:57:40.740 [INFO] dosbox: DMA: Shutting down primary controller 2026-12-09 14:57:40.740 [INFO] dosbox: DMA: Shutting down secondary controller 2026-12-09 14:57:41.088 | atexit [capture] window pass 10/50 done: 40 frames [capture] HTTP Error 500: Internal Server Error
+windstrm-twiste2  capture  exit 1: 572 [INFO] dosbox: MPU-401: Shutting down 2026-12-09 15:04:39.601 [INFO] dosbox: CAPTURE: Image capturer shutting down 2026-12-09 15:04:39.601 [INFO] dosbox: DMA: Shutting down primary controller 2026-12-09 15:04:39.601 [INFO] dosbox: DMA: Shutting down secondary controller 2026-12-09 15:04:39.629 | atexit [capture] window pass 29/29 done: 38 frames [capture] HTTP Error 500: Internal Server Error
+
+lowest ssim:
+  0.5745  ufoact2-devscn23
+  0.6631  twars2-a
+  0.7648  twars2-t
+  0.7734  twars2-u
+  0.7880  twars2-b
+highest ssim:
+  0.9877  flmonly-ufo
+  0.9861  flmonly-bear
+  0.9848  flmonly-silverfl
+  0.9821  flmonly-phalynx
+  0.9795  egalloc-egallo10

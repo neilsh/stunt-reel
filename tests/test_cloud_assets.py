@@ -131,7 +131,7 @@ def test_manifest_round_trips_through_its_text(tmp_path: Path) -> None:
 
 def test_committed_manifest_names_the_spec_archives() -> None:
     m = read_manifest()
-    assert (m.bucket, m.version, sorted(m.archives)) == (
+    assert (m.bucket, m.version, sorted(n for n in m.archives if not _community(n))) == (
         "stunt-reel-internal-assets",
         "v2",
         sorted(
@@ -163,6 +163,26 @@ ON_DEMAND_CORPUS = (
 VIDEO_FILMS = ("balloon", "bomb", "ctry", "intro", "land", "location", "traintnl")
 
 
+def _community(name: str) -> bool:
+    """Whether *name* is a per-film community capture or video archive (#2133)."""
+    return name.startswith("captures-") and name not in {f"captures-video-{f}" for f in VIDEO_FILMS}
+
+
+def test_committed_community_archives_are_per_film_on_demand_and_pinned() -> None:
+    community = [a for n, a in read_manifest().archives.items() if _community(n)]
+    assert community
+    for a in community:
+        folder, slug = (
+            ("captures-video", a.name.removeprefix("captures-video-"))
+            if a.name.startswith("captures-video-")
+            else ("captures", a.name.removeprefix("captures-"))
+        )
+        assert a.into == f"{folder}/{slug}"
+        assert a.on_demand
+        assert a.key is not None
+        assert a.sha256 is not None
+
+
 def test_committed_video_archives_are_on_demand_and_pinned() -> None:
     m = read_manifest()
     for film in VIDEO_FILMS:
@@ -179,7 +199,7 @@ def test_committed_video_archives_are_on_demand_and_pinned() -> None:
     assert not any(
         a.on_demand
         for n, a in m.archives.items()
-        if not n.startswith("captures-video-") and n not in ON_DEMAND_CORPUS
+        if not n.startswith("captures-video-") and n not in ON_DEMAND_CORPUS and not _community(n)
     )
     assert all(m.archives[n].on_demand for n in ON_DEMAND_CORPUS)
 
@@ -222,12 +242,15 @@ def test_on_demand_round_trips_through_the_manifest_text(tmp_path: Path) -> None
     assert read_manifest(path).archives["captures-video-ctry"].on_demand is True
 
 
-def test_no_archive_folder_contains_another() -> None:
+def test_only_an_on_demand_archive_folder_lies_in_another() -> None:
     # Alternative selections of one folder (corpus-community-films and its -all superset)
-    # share it: fetching either replaces the folder whole.
-    folders = {PurePosixPath(a.into.lower()) for a in read_manifest().archives.values()}
-    for one, other in itertools.permutations(folders, 2):
-        assert not one.is_relative_to(other), f"{one} lies in {other}"
+    # share it: fetching either replaces the folder whole. A folder inside another's survives
+    # its replacement only through its own pin file, which an on-demand fetch writes.
+    archives = read_manifest().archives.values()
+    for one, other in itertools.permutations(archives, 2):
+        inner, outer = PurePosixPath(one.into.lower()), PurePosixPath(other.into.lower())
+        if inner != outer and inner.is_relative_to(outer):
+            assert one.on_demand, f"{inner} lies in {outer} but is fetched at session start"
 
 
 def test_module_exports_its_error() -> None:
@@ -960,3 +983,63 @@ def test_check_references_reports_a_packed_captures_without_references(tmp_path:
     captures = dataclasses.replace(m.archives["captures"], key="v1/captures-0", references={})
     [message] = check_references(with_archive(m, captures), repo)
     assert "ctry" in message
+
+
+def test_expand_names_matches_a_pattern_in_manifest_order() -> None:
+    def archive(name: str) -> Archive:
+        return Archive(name, name, ("**",), (), on_demand=True)
+
+    names = ["captures", "captures-a", "captures-video-a", "captures-b"]
+    manifest = Manifest("b", "v2", {n: archive(n) for n in names})
+    expand = _script().expand_names
+    assert expand(manifest, ["captures-?"]) == ["captures-a", "captures-b"]
+    assert expand(manifest, ["captures", "captures*"]) == names
+    with pytest.raises(cloud_assets.CloudAssetsError, match="no archive matches"):
+        expand(manifest, ["none-*"])
+
+
+def test_fetch_keeps_a_nested_archive_folder_when_it_replaces_the_outer(tmp_path: Path) -> None:
+    old, old_data = _packed(tmp_path / "old", {"RES/GAME.RES": b"v1"})
+    new, new_data = _packed(tmp_path / "new", {"RES/GAME.RES": b"v2"})
+    data_root = tmp_path / "data"
+    into = data_root / "corpus" / "stuntisl"
+    fetch(old, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(old_data))
+    _write(into / "film", {PIN_FILE: b"v2/film-1\n", "frames/meta.json": b"{}"})
+    _write(into / "loose", {"x": b"session"})
+    fetch(new, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(new_data))
+    assert (into / "RES" / "GAME.RES").read_bytes() == b"v2"
+    assert (into / "film" / "frames" / "meta.json").read_bytes() == b"{}"
+    assert not (into / "loose").exists()
+
+
+def test_fetch_whose_delete_fails_puts_a_nested_archive_folder_back(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    old, old_data = _packed(tmp_path / "old", {"RES/GAME.RES": b"v1"})
+    new, new_data = _packed(tmp_path / "new", {"RES/GAME.RES": b"v2"})
+    data_root = tmp_path / "data"
+    into = data_root / "corpus" / "stuntisl"
+    fetch(old, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(old_data))
+    _write(into / "film", {PIN_FILE: b"v2/film-1\n", "frames/meta.json": b"{}"})
+
+    def locked(_folder: Path) -> None:
+        raise PermissionError("locked")
+
+    monkeypatch.setattr(cloud_assets, "_delete_pin_last", locked)
+    with pytest.raises(CloudAssetsError, match="cannot delete"):
+        fetch(new, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(new_data))
+    assert (into / "film" / "frames" / "meta.json").read_bytes() == b"{}"
+    assert not into.with_name("stuntisl.new").exists()
+
+
+def test_fetch_refuses_a_nested_folder_the_outer_archive_also_holds(tmp_path: Path) -> None:
+    old, old_data = _packed(tmp_path / "old", {"RES/GAME.RES": b"v1"})
+    new, new_data = _packed(tmp_path / "new", {"RES/GAME.RES": b"v2"})
+    data_root = tmp_path / "data"
+    into = data_root / "corpus" / "stuntisl"
+    fetch(old, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(old_data))
+    _write(into / "RES", {PIN_FILE: b"v2/res-1\n"})
+    with pytest.raises(CloudAssetsError, match="is in both"):
+        fetch(new, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(new_data))
+    assert (into / "RES" / PIN_FILE).exists()
+    assert (into / "RES" / "GAME.RES").read_bytes() == b"v1"

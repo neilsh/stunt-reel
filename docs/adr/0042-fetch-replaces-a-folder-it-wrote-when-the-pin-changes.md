@@ -2,7 +2,8 @@
 
 ## Status
 
-accepted 2026-11-08. Amends [ADR 0039](0039-cloud-sessions-fetch-pinned-game-archives.md)'s
+accepted 2026-11-08, amended 2026-12-12 to keep nested archive folders (#2133).
+Amends [ADR 0039](0039-cloud-sessions-fetch-pinned-game-archives.md)'s
 "Fetch writes only an absent folder".
 
 ## Context
@@ -28,6 +29,11 @@ three films whose manifests read the files `v2` added. Every repin would do the 
   machine's `corpus/` stays read-only ([ADR 0022](0022-captures-are-add-only-beside-a-read-only-corpus.md)).
   The cloud SessionStart hook alone passes `--replace-unmarked`: a cloud data root's archive
   folders hold what fetch wrote, from before pin files too, and whatever a session added.
+- **A replace keeps the archive folders nested in it.** Before deleting the folder, fetch
+  moves into `<folder>.new/` every folder below it that holds its own pin file, which only
+  another archive's fetch writes. So the per-film `captures-<slug>` archives in `captures/`
+  survive a repin of `[captures]`. Only an `on_demand` archive may lie in another's folder
+  (a test checks), and a path both archives hold is an error.
 - **`status` reports the folder, not just the pin**: absent, without a pin file, holding the pin,
   or holding another key.
 
