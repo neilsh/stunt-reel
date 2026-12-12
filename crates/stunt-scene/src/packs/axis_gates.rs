@@ -1,7 +1,7 @@
 //! Gates on every open-model row's orientation (#2511): once its mesh is turned as its box fit
 //! turns it, the mesh's longer horizontal side lies along the box's longer one. Each pack is
 //! loaded alone, so a row that loses to another pack in the default order is still checked.
-//! Generated meshes whose horizontal sides are tied in a long box are listed in `axis_ties.txt`,
+//! Generated meshes whose horizontal sides are tied in a long box are listed in `data/open/rules/square-meshes.toml`,
 //! which can only shrink.
 
 use super::{PackOrder, pack_names};
@@ -10,14 +10,12 @@ use crate::test_support::{repo_assets, repo_source, workspace_root};
 use std::collections::{BTreeMap, BTreeSet};
 use stunt_core::world::{OpenModelMesh, PropOpenModel};
 
-/// A box or mesh whose longer horizontal side is under this many times its shorter is near-square.
-const NEAR_SQUARE: f32 = 1.15;
 /// Two sides within this share of the longer are tied.
 const TIE: f32 = 0.0005;
 /// A box at least this many times as long as wide is a long box.
 const LONG_BOX: f32 = 1.5;
-/// The committed generator names of tied meshes in long boxes.
-const TIES: &str = include_str!("axis_ties.txt");
+/// The committed generator names of tied meshes in long boxes, under `names`.
+const TIES: &str = include_str!("../../../../data/open/rules/square-meshes.toml");
 
 /// A mesh's horizontal sides `(x, z)`, before any turn.
 fn horizontal_sides(mesh: &OpenModelMesh) -> Option<(f32, f32)> {
@@ -32,11 +30,6 @@ fn horizontal_sides(mesh: &OpenModelMesh) -> Option<(f32, f32)> {
         }
     }
     (lo[0] <= hi[0]).then(|| (hi[0] - lo[0], hi[1] - lo[1]))
-}
-
-/// Whether `a` and `b` are near-square: neither is `NEAR_SQUARE` times longer than the other.
-fn near_square(a: f32, b: f32) -> bool {
-    a.max(b) < NEAR_SQUARE * a.min(b)
 }
 
 /// Whether `a` and `b` are tied: within `TIE` of the longer.
@@ -109,7 +102,8 @@ fn every_model_lies_along_its_box() {
                 continue;
             };
             let (bx, bz) = box_sides(p);
-            if near_square(sx, sz) || near_square(bx, bz) {
+            // Exact ties only: a tied mesh or box has no long axis to check.
+            if tied(sx, sz) || tied(bx, bz) {
                 continue;
             }
             let turns = mesh.fit_turns(p.min, p.max);
@@ -151,10 +145,13 @@ fn no_new_generator_relies_on_the_tie() {
             }
         }
     }
-    let listed: BTreeSet<&str> = TIES
-        .lines()
-        .map(str::trim)
-        .filter(|l| !l.is_empty() && !l.starts_with('#'))
+    let table: toml::Table = TIES.parse().expect("the tie list parses");
+    let listed: BTreeSet<&str> = table
+        .get("names")
+        .and_then(toml::Value::as_array)
+        .expect("the tie list has names")
+        .iter()
+        .filter_map(toml::Value::as_str)
         .collect();
     let new: Vec<&String> = tied_names
         .iter()
@@ -166,6 +163,6 @@ fn no_new_generator_relies_on_the_tie() {
         .collect();
     assert!(
         new.is_empty() && unused.is_empty(),
-        "tie list out of date.\nNew tied generators (check the sheet, then add to axis_ties.txt, or give the mesh a strict long axis): {new:?}\nListed but no longer tied or used (remove): {unused:?}"
+        "tie list out of date.\nNew tied generators (check the sheet, then add to data/open/rules/square-meshes.toml, or give the mesh a strict long axis): {new:?}\nListed but no longer tied or used (remove): {unused:?}"
     );
 }
