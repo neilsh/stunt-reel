@@ -492,3 +492,36 @@ Modern stills at 640x480, 20 ticks spread over each film: `CTRY`, `BOMB`, `INTRO
 112 of 120 were identical; `CTRY` 352, 423, 494 and 564 differed in 158, 249, 346 and 76 pixels, `INTRO` 1206, 2815 and 3016 in 18, 9 and 13, and `BALLOON` 1128 in 15; in the five worst, looked at with a difference mask, they lie on far silhouettes at the horizon ([before, after and mask](images/2458-fog-cap/worst-five-before-after-mask.png)).
 
 **Draw time**: `mise run modern-bench -- --films bomb,balloon,location --variants defaults` (with `BOMB.ALL` and the like): 32.7, 40.6 and 93.3 ms/frame before, 34.8, 42.9 and 93.1 after, no cell past the 20% margin.
+
+## Each placement's mesh built once (#2504)
+
+**Change**: four cuts in `world/mesh.rs`, `world/terrain.rs` and `world/scenery/mod.rs`, each keeping the old code as a test oracle.
+The scenery walk caches each gate chain's id per walk frame, so a placement under a chain already looked up in that frame hashes nothing, and a lookup is a `get` (plus an `insert` for a new chain) in place of `contains_key` then `entry` with a clone; `push_gated_props` memoises `lod_parent` per chain id.
+Each distinct model's flatness and plan bounds (`model_flat`) is taken once, keyed by its address, not per placement in `ground_decal_vertices` and `prop_overlay_vertices`.
+A `Scratch` reused across placements holds each mesh triangle's placed corners and flatness once per mesh, which the ground pass, `Sharing::share`, `shared_mesh` and the gated pass read; `push_prop_mesh` reuses one `remap` buffer.
+`prop_overlay_vertices` finds an earlier flat that holds a later one through a 128 m grid of the flats' plan boxes (looked up at the later's min corner) and scans a holding flat's triangles through a grid of its own, both in ascending index, so the first holder and the first of equal heights are the full scan's.
+
+**Profile first**: on `main` at `0ae3013` (Callgrind over `build_world_placed`, `--look modern --scenery-detail 32 --ticks 1`, open models) `CTRY` took 3,947 M instructions, not the 5,515 M the plan read from an older tree, and `INTRO` 16,960 M; inclusive, `prop_overlay_vertices` 25.1% and 27.5% (its `height_on` 16.5% and 13.2%), `push_prop_mesh` 13.3% and 16.4%, SipHash 12.1% and 6.8%, `ground_decal_vertices` 8.4% and 7.8%, `SodModelIr::extent` 5.4% and 7.6%.
+
+**After**: `CTRY` 3,068 M (−22.3%), `INTRO` 11,618 M (−31.5%).
+`INTRO`'s largest costs left, inclusive: `height_on` 2,159 M (18.6%), `place_props_among` 1,429 M (12.3%), `reaches_a_pixel` 1,214 M (10.4%), SipHash 1,032 M (8.9%), `with_cover` 923 M (7.9%), `ground_decal_vertices` 694 M (6.0%).
+`height_on` barely moved: a scratch count on `INTRO` gave 1.0 M calls over 16,071 flats, and each call's cell still held 27 triangles at 8 m cells and 10 at 2 m, since the flats stack in plan; neither cell beat 128 m on `world_build`, so the triangle grid stays at 128 m.
+
+**Byte-identity**: release builds of `0ae3013` and this change, each with a scratch env-gated digest (SipHash over `Debug`) of the world mesh, `prop_runs`, `UnbakedProps`, the terrain runs, the covered `TerrainSurface` and the placement records, after `with_cover`.
+All six digests matched on `CTRY`, `INTRO`, `LOCATION`, `ACCIDENT` and `BACKSTAB` on open models at detail 32 and on `CTRY.ALL` and `INTRO.ALL` (Mode 13h); two runs of the baseline gave the same digests.
+Modern `--at-ticks 100,600,1200` stills of `CTRY` and `INTRO` at detail 32 compared equal with `cmp`.
+
+**Instructions**: `mise run icount-suite` on the same builds (three repeats, stores the same as the baseline's), outside glibc's allocator: `LOCATION` 3680..=3709 −1.61%, `INTRO` 2500..=2529 −0.11%, `INTRO` 1350..=1379 −0.12%, each against a baseline range of 0.008-0.023%: moved down ([summaries](../2504_placement-mesh-cost/)).
+
+**Timing**: `stuntreel <film> --force-open-models --headless --software-only --report-timing --ticks 1 --look modern --scenery-detail 32`, 4-core cloud container, `world_build` over three runs:
+
+| Film | Props | Before, ms | After, ms |
+|---|---|---|---|
+| `CTRY` | 30,828 | 354-401 | 317-372 |
+| `INTRO` | 101,811 | 1,345-1,452 | 1,096-1,181 |
+| `BALLOON` | 73,889 | 922-985 | 774-849 |
+| `LOCATION` | 138,532 | 4,216-4,676 | 3,015-3,092 |
+| `ACCIDENT` | 135,410 | 4,108-4,345 | 3,524-3,679 |
+| `BACKSTAB` | 128,266 | 4,211-4,448 | 3,712-3,844 |
+
+**Wall time**: `mise run ab` on its default span (`LOCATION` 3680..=3979, lavapipe, Mode 13h, four rounds) times the render loop, which the world build precedes: loop median 2,098 → 2,051 ms (−2.2%, ranges 1,810-2,193 and 1,850-2,165 overlap, 2 rounds of 4 faster), stores the same: no change the rounds can resolve ([summary](../2504_placement-mesh-cost/ab-default-summary.md)).
