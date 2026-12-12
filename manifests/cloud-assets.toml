@@ -2491,3 +2491,93 @@ on_demand = true
 key = "v2/captures-video-windstrm-twiste2-e09de84ce51e35e5.tar.zst"
 sha256 = "e09de84ce51e35e5ead9923083e9b4bd2f16dae5851fcfb8e14eb5c3c4341bfb"
 bytes = 33416517
+
+[captures-video-unknown-the]
+into = "captures-video/unknown-the"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+
+[captures-video-unknown-unknown]
+into = "captures-video/unknown-unknown"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+
+[captures-video-ufoact2-part02b]
+into = "captures-video/ufoact2-part02b"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-ufoact2-part02b-5118371cb6a6c172.tar.zst"
+sha256 = "5118371cb6a6c172cc968a2ae12030fa77ddf97bbc99c562ccb1f5ff8566f4e1"
+bytes = 6453311
+
+[captures-video-unknown-soldier]
+into = "captures-video/unknown-soldier"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+
+[captures-video-twars2-x]
+into = "captures-video/twars2-x"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-twars2-x-60bd03a5dc7fd956.tar.zst"
+sha256 = "60bd03a5dc7fd9561d90f453662c169ca440dc6146e26af6065ead921046c543"
+bytes = 193934
+
+[captures-video-ufoact2-part01d]
+into = "captures-video/ufoact2-part01d"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-ufoact2-part01d-80894b1d5589a468.tar.zst"
+sha256 = "80894b1d5589a468ecad1fbfed2e69f00175227946ad5011e99156bee5eacfa7"
+bytes = 19505200
+
+[captures-video-twars2-u]
+into = "captures-video/twars2-u"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-twars2-u-edfb464d59408d55.tar.zst"
+sha256 = "edfb464d59408d55768420c3dfc64700690c3e7bbe93e6a862560449507f7893"
+bytes = 7132744
+
+[captures-video-twars2-t]
+into = "captures-video/twars2-t"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-twars2-t-430a6120245b508d.tar.zst"
+sha256 = "430a6120245b508dea211f45ab5178dc2fd89d1a909a0a959ea5ba7100fc82dd"
+bytes = 5915052
+
+[captures-video-twars2-s]
+into = "captures-video/twars2-s"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-twars2-s-6091b7759fb8ece9.tar.zst"
+sha256 = "6091b7759fb8ece9bd27c7d35ee2b23148cf5bc3d5b1dfd080b97bd27bc14071"
+bytes = 10269767
+
+[captures-video-twars2-r]
+into = "captures-video/twars2-r"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-twars2-r-a2e492cbcba49ed1.tar.zst"
+sha256 = "a2e492cbcba49ed174bf6c0bf26453a2209bd48f98ea967ce8ecc4d915976953"
+bytes = 8737635
+
+[captures-video-twars2-q]
+into = "captures-video/twars2-q"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-twars2-q-f7c75098afcd2c7b.tar.zst"
+sha256 = "f7c75098afcd2c7b9c58170a6b2c4bfc0ea3739a6bbf26d7dc23166af4ddabca"
+bytes = 12567088
