@@ -218,7 +218,7 @@ generator = "flat:link:dashed:80-108:168-192~0"
 
 [[prop]]
 id = 0x0566
-generator = "flat:road"
+generator = "flat:road:4m"
 yaw = 1
 
 [[prop]]
@@ -227,7 +227,7 @@ generator = "flat:plan:grey@p0,0/29,0/48,48/19,48:edge@3,0-22,48:edge@25,0-44,48
 
 [[prop]]
 id = 0x0572
-generator = "flat:road"
+generator = "flat:road:4m"
 
 [[prop]]
 id = 0x0589
@@ -275,7 +275,7 @@ generator = "flat:road"
 
 [[prop]]
 id = 0x06DC
-generator = "flat:road"
+generator = "flat:road:4m"
 
 [[prop]]
 id = 0x0742
