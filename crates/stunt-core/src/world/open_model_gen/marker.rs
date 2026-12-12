@@ -14,13 +14,13 @@ use super::{
     area_squared, cuboid, quad, tri,
 };
 
-/// A grey-green totem: the road signs' grey green on its ramp, the body at its ramp base.
+/// A grey-green totem: the road signs' grey green, ramp 160, drawn at indices 162-166.
 const GREY_GREEN: Paint = Paint {
     base: 160,
     dim: 2,
     bright: 6,
 };
-/// The grey-green totem's second step: a flat index 168 on the same ramp, for the dark totem.
+/// The dark totem's body: flat palette index 168, unshaded.
 const DARK_SAGE: Paint = Paint {
     base: 168,
     dim: 0,
