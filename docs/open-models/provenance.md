@@ -14,7 +14,7 @@ Such values include:
 - a face or vertex colour copied into a row;
 - a piece's corners or a part's size measured off the faces.
 
-A row's contract is `kind`, `seed` and optionally `front`, `style` and `features`: names chosen by eye, never a part's place or size ([#2559 plan § 1](https://github.com/neilsh/stunt-reel/issues/2559)).
+A kind-based family's row contract is `kind`, `seed` and optionally `front`, `style` and `features`: names chosen by eye, never a part's place or size ([#2559](https://github.com/neilsh/stunt-reel/issues/2559)).
 A blind-grade `too-close` verdict (a copy of the game shape's masses, roofs and colours, or its lettering) fails a row until Neil records a waiver.
 
 Draft a row instead by kind and box: name what the object is, pick its pieces' kinds, place them by eye in fractions of the box, and choose each colour by eye from the prop sheet.

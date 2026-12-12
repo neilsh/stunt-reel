@@ -12,8 +12,10 @@ The sheets hold game shapes, so they are not committed; only ids and counts are.
 `9558627` `too-close`: 0x4087 0x4010 0x404B 0x0260 0x400C 0x4038 0x06C4 0x06F3 0x040E 0x06E0 0x4007 0x405D 0x4093 0x4058 0x405A 0x3F4C.
 Most are the game's own lettering (BIJOU, DEPOT, STOP N, A-OK, HOTEL, BSI, SIFC, PARK, TRASH), the rest same masses and colours; this is what the kind-based rows replace.
 
-`7f15e60^` `too-close`: 0x06EA 0x06EE 0x06ED, three of the five sand3d rows B1 deleted for being measured off faces (plan § 5 expected all five; 0x062C and 0x405D graded other verdicts).
-The other 96 ids grade as the #2272 rubric would (49 `wrong-look`, since most were plain boxes).
+`7f15e60^` `too-close`: 0x06EA 0x06EE 0x06ED, three of the five sand3d rows B1 deleted for being measured off faces.
+Misses, named: 0x062C and 0x405D (old sand3d rows) did not grade `too-close`; at `9558627` two of the 14 rows carrying game lettering, 0x0736 (FUNS FAB) and 0x403F (HOTEL), did not either.
+The graders judged those four as new enough in layout and colour; Neil asked (2026-12-12 19:00 UTC) that the rubric not be too strict, so it stands unreworded and these four are recorded here as accepted misses.
+The earlier grade of the same 99 ids (4 ok / 80 wrong-look / 10 wrong-kind / 5 unsure, plan § 8 D1) differs from this run's 33 ok / 49 wrong-look at `7f15e60^`; most of the shift is likely the new "different colour, layout or roof is not `wrong-look`" note, which is what that note is for, but no regrade without it was run.
 
-Reading: the rubric flags 16 of 99 in the copied state and only 3 in the pre-B1 state, all known copies, so it is not reworded.
+Reading: the rubric flags 16 of 99 in the copied state and 3 in the pre-B1 state, all known copies, with the four misses above, so it is not reworded.
 It is a gate for the family PRs that follow; a `too-close` row is waived only by Neil's recorded answer (plan § 8 D6).

@@ -39,7 +39,7 @@ Notes for reading the sheets:
 - A flat ground tile (road, field, runway, water) is `ok` when its pattern and colour family match, even if ours is plainer; `wrong-look` when the game's pattern is missing (a road where ours is plain grass, a marking or emblem drawn as a plain fill).
 - A panel reading `no render` was not drawn: grade the row `unsure` and say which side is missing.
 
-Regrade notes (from the #2272 spot check, which found these misses graded `ok`):
+Regrade notes (the first three from the #2272 spot check, which found these misses graded `ok`; the last two from the #2559 sample, plan § 9):
 
 - A cluster of several buildings (a city block, a row of houses on a lawn) for a game shape that is one building or one tower is `wrong-look`; one generic block for a game shape with a clear silhouette (a spire, an L, a tower on a wide base) is `wrong-look`.
 - A road tile whose outline differs (a curve for an S-jog, a straight strip for a fork) is `wrong-look`.
