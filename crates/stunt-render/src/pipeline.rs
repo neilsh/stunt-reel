@@ -178,6 +178,9 @@ pub(crate) struct RenderPipelines {
 #[derive(Debug)]
 pub(crate) struct LampGlowPipeline {
     pub(crate) pipeline: wgpu::RenderPipeline,
+    /// The lamps' night pools (#2503): `vs_modern_lamp_pool` and `fs_modern_lamp_pool`, screened
+    /// over the scene (`One`, `OneMinusSrc`), the target's alpha kept; same layout as the glow.
+    pub(crate) pool: wgpu::RenderPipeline,
     /// `@group(3)`: binding 0 the `gouraud_corners` `vs_modern` reads (one zeroed corner, which
     /// no lamp corner reads), 4 the main pass's depth (`lamp_depth` in `mode13h.wgsl`).
     pub(crate) layout: wgpu::BindGroupLayout,
@@ -979,6 +982,33 @@ fn lamp_glow_pipeline(
         multiview_mask: None,
         cache: None,
     });
+    let screen = [Some(wgpu::ColorTargetState {
+        format: color_format,
+        blend: Some(wgpu::BlendState {
+            color: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::One,
+                dst_factor: wgpu::BlendFactor::OneMinusSrc,
+                operation: wgpu::BlendOperation::Add,
+            },
+            alpha: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::Zero,
+                dst_factor: wgpu::BlendFactor::One,
+                operation: wgpu::BlendOperation::Add,
+            },
+        }),
+        write_mask: wgpu::ColorWrites::ALL,
+    })];
+    let pool = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+        label: Some("stunt_modern_lamp_pool_pipeline"),
+        layout: Some(&pipeline_layout),
+        vertex: vertex_state(shader, "vs_modern_lamp_pool", buffers),
+        fragment: Some(fragment_state(shader, "fs_modern_lamp_pool", &screen)),
+        primitive,
+        depth_stencil: None,
+        multisample: wgpu::MultisampleState::default(),
+        multiview_mask: None,
+        cache: None,
+    });
     let no_corner = device.create_buffer(&wgpu::BufferDescriptor {
         label: Some("stunt_lamp_glow_no_corner"),
         size: size_of::<crate::gouraud::GpuCorner>() as u64,
@@ -987,6 +1017,7 @@ fn lamp_glow_pipeline(
     });
     LampGlowPipeline {
         pipeline,
+        pool,
         layout,
         no_corner,
     }

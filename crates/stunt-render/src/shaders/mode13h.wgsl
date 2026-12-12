@@ -3040,6 +3040,121 @@ fn fs_modern_lamp_glow(in: ModernVertexOutput) -> @location(0) vec4<f32> {
     return vec4<f32>(colour * a, a);
 }
 
+// The modern look's lamp pools (#2503): at night each lamp lays a soft warm pool of light on
+// whatever surface the main pass left below it, deck, roof, slope or ground, found from the main
+// pass's depth rather than the terrain's height. A fake pool, not lighting: no shadow, no normal
+// (a wall inside the pool's cylinder brightens too, as spill), no light budget.
+// The pool's radius round the point below the lamp, in metres; how far below the lamp a surface
+// still takes it whole, and the share of that past which it has faded to none, so a mast or
+// obstacle light high above the ground lights nothing; how far above the lamp a surface still
+// takes it, so a runway lamp at ground level lights its ground.
+const POOL_RADIUS: f32 = 6.0;
+const POOL_DROP: f32 = 10.0;
+const POOL_FADE: f32 = 1.5;
+const POOL_ABOVE: f32 = 0.5;
+// The pool's light at its centre, before the night share and the lamps' boost; and the farthest
+// lamp, in metres from the eye, that lays one.
+const POOL_STRENGTH: f32 = 0.25;
+const POOL_FAR: f32 = 1500.0;
+// The warm white half of a pool's colour; the lamp's own colour, at full brightness, is the rest.
+const POOL_WARM: vec3<f32> = vec3<f32>(1.0, 0.82, 0.55);
+
+struct PoolVertexOutput {
+    @builtin(position) clip_position: vec4<f32>,
+    // The quad's eye-relative point at the fragment, and its view depth (clip `w`).
+    @location(0) @interpolate(perspective) ray: vec3<f32>,
+    @location(1) @interpolate(perspective) w: f32,
+    // The lamp's eye-relative position and palette index.
+    @location(2) @interpolate(flat) lamp: vec3<f32>,
+    @location(3) @interpolate(flat) palette_index: u32,
+};
+
+// A lamp corner's corner of a quad facing the view plane that covers, on the page, every point
+// a pool can light: the sphere round the pool's cylinder (`POOL_RADIUS` across, from
+// `POOL_ABOVE` above the lamp to `POOL_FADE * POOL_DROP` below it), drawn at the sphere's
+// nearest view depth and widened so that its rays enclose the sphere's. Any other vertex, a lamp
+// past `POOL_FAR` or behind the eye, and every vertex of an orthographic view lie outside the
+// clip volume. A sphere reaching the near plane takes a quad over the whole view.
+@vertex
+fn vs_modern_lamp_pool(in: VertexInput) -> PoolVertexOutput {
+    var out: PoolVertexOutput;
+    out.clip_position = vec4<f32>(2.0, 2.0, 2.0, 1.0);
+    let m = camera.rotation_proj;
+    if (!is_lamp(in) || m[3].w != 0.0) {
+        return out;
+    }
+    let lamp = (model.model_matrix * vec4<f32>(in.position, 1.0)).xyz;
+    if (length(lamp) > POOL_FAR) {
+        return out;
+    }
+    // The view's rows: right and up scaled by the lens, then the view depth (ADR 0054).
+    let row_x = vec3<f32>(m[0].x, m[1].x, m[2].x);
+    let row_y = vec3<f32>(m[0].y, m[1].y, m[2].y);
+    let right = normalize(row_x);
+    let up = normalize(row_y);
+    let forward = vec3<f32>(m[0].w, m[1].w, m[2].w);
+    let below = POOL_FADE * POOL_DROP;
+    let centre = lamp - vec3<f32>(0.0, 0.5 * (below - POOL_ABOVE), 0.0);
+    let half_height = 0.5 * (below + POOL_ABOVE);
+    let rho = sqrt(POOL_RADIUS * POOL_RADIUS + half_height * half_height);
+    let z = dot(centre, forward);
+    let near = m[3].z;
+    if (z + rho <= near) {
+        return out;
+    }
+    let corner = lamp_corner(in);
+    let z0 = z - rho;
+    var p: vec3<f32>;
+    if (z0 > max(2.0 * near, 0.5)) {
+        // The sphere's rays leave the centre's by at most `(|x| + rho) / (z - rho) - x / z`
+        // on each axis, which a half side of `rho * (1 + |x| / z)` at depth `z - rho` covers.
+        let off = max(abs(dot(centre, right)), abs(dot(centre, up)));
+        let h = rho * (1.0 + off / z);
+        p = centre * (z0 / z) + (corner.x * right + corner.y * up) * h;
+    } else {
+        // A quad one metre ahead a little past the view's edges.
+        p = forward + right * (corner.x * 1.01 / length(row_x)) + up * (corner.y * 1.01 / length(row_y));
+    }
+    let clip = m * vec4<f32>(p, 1.0);
+    out.clip_position = vec4<f32>(clip.xy, 0.5 * clip.w, clip.w);
+    out.ray = p;
+    out.w = clip.w;
+    out.lamp = lamp;
+    out.palette_index = vertex_output(in).palette_index;
+    return out;
+}
+
+// A lamp pool's light on the surface the main pass left at the fragment (`lamp_depth`; depth is
+// `near / w`, ADR 0054): `(1 - (r / POOL_RADIUS)^2)^2` at `r` metres across from the point below
+// the lamp, whole from `POOL_ABOVE` above the lamp to `POOL_DROP` below it and fading to none by
+// `POOL_FADE * POOL_DROP`, scaled by the night share (`modern.fill.w`), the lamps' boost and
+// what the fog leaves. Its colour is half the lamp's own, brightest channel 1, half `POOL_WARM`.
+// The pipeline screens it over the scene (`out = scene + light * (1 - scene)`), so a pool never
+// darkens the scene nor passes white, and reads with the bloom off. Nothing over the sky.
+@fragment
+fn fs_modern_lamp_pool(in: PoolVertexOutput) -> @location(0) vec4<f32> {
+    let size = vec2<i32>(textureDimensions(lamp_depth)) - 1;
+    let here = clamp(vec2<i32>(floor(in.clip_position.xy)), vec2<i32>(0), size);
+    let depth = textureLoad(lamp_depth, here, 0);
+    if (depth <= 0.0 || in.w <= 0.0) {
+        discard;
+    }
+    let surface = in.ray * (camera.rotation_proj[3].z / depth / in.w);
+    let d = surface - in.lamp;
+    let r2 = dot(d.xz, d.xz) / (POOL_RADIUS * POOL_RADIUS);
+    let drop = -d.y;
+    if (r2 >= 1.0 || drop < -POOL_ABOVE || drop >= POOL_FADE * POOL_DROP) {
+        discard;
+    }
+    let fall = (1.0 - r2) * (1.0 - r2);
+    let fade = 1.0 - smoothstep(POOL_DROP, POOL_FADE * POOL_DROP, drop);
+    let clear = 1.0 - modern_fog_amount(surface);
+    let k = POOL_STRENGTH * fall * fade * clear * modern.fill.w * modern_lamp_boost();
+    let own = modern_palette(i32(in.palette_index));
+    let tint = 0.5 * own / max(max(own.r, max(own.g, own.b)), 1e-4) + 0.5 * POOL_WARM;
+    return vec4<f32>(min(tint * k, vec3<f32>(1.0)), 0.0);
+}
+
 // The modern look's ground shadow (`renderer/shadow.rs`): the main pass draws PLAYONE's shadow
 // polygons into the plane only, a mask pass draws the masks below through these entry points, and
 // `shadow.wgsl` darkens the colour under the softened mask. The mask's red is the shadow the main

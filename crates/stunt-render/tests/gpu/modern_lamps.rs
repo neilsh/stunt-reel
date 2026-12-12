@@ -66,7 +66,7 @@ fn dot_shape() -> SodModelIr {
 }
 
 /// [`dot_shape`]'s quad as the world's one prop.
-fn world_dot() -> SodModelIr {
+pub(crate) fn world_dot() -> SodModelIr {
     let dot = dot_shape();
     let mut ir = SodModelIr::new("WORLD_SCENERY");
     ir.vertices = dot
@@ -271,7 +271,7 @@ fn colours(page: &RenderedPage, pixels: &[(usize, usize)]) -> Vec<[u8; 3]> {
 }
 
 /// The centre of the lamp's core, as (column, row).
-fn centre(page: &RenderedPage) -> (f32, f32) {
+pub(crate) fn centre(page: &RenderedPage) -> (f32, f32) {
     let core = footprint(page);
     assert!(!core.is_empty(), "the lamp's core draws");
     let n = core.len() as f32;
@@ -316,7 +316,7 @@ fn within(centre: (f32, f32), radius: f32) -> Vec<(usize, usize)> {
 /// The lamp's radius in page pixels on a 1280x960 page at `distance` metres: `LAMP_RADIUS` (1.5)
 /// Mode 13h columns of 4 page pixels within 50 m, falling as one over the distance to
 /// `LAMP_RADIUS_FAR` (0.75) from 100 m (`lamp_radius` in `mode13h.wgsl`).
-fn page_radius(distance: f32) -> f32 {
+pub(crate) fn page_radius(distance: f32) -> f32 {
     4.0 * (1.5 * 50.0 / distance).clamp(0.75, 1.5)
 }
 

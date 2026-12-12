@@ -1129,6 +1129,8 @@ pub(crate) struct CameraGpuResources {
     pub(crate) bind_group: wgpu::BindGroup,
     /// The sun shadow maps when the modern look has `--sun-shadows` ([`ModernEffects::sun_shadows`]).
     pub(crate) sun: Option<SunMap>,
+    /// [`Self::night_share`].
+    night_share: std::cell::Cell<f32>,
 }
 
 /// The sun shadow maps' depth targets and the bind groups their depth passes draw with, near
@@ -1359,6 +1361,7 @@ impl CameraGpuResources {
             bind_group_layout,
             bind_group,
             sun,
+            night_share: std::cell::Cell::new(0.0),
         }
     }
 
@@ -1385,6 +1388,7 @@ impl CameraGpuResources {
                 uniform.raster[2] = 1.0;
                 uniform.sprite_lights = *sprite_lights;
             }
+            self.night_share.set(uniform.fill[3]);
             if let Some(sun) = &self.sun {
                 let rotation = controller.compute_view_rotation();
                 let forward = -Vec3::new(rotation.x_axis.z, rotation.y_axis.z, rotation.z_axis.z);
@@ -1407,6 +1411,12 @@ impl CameraGpuResources {
             let bytes = &bytemuck::bytes_of(&uniform)[..offset_of!(ModernUniform, view)];
             queue.write_buffer(&self.modern_buffer, 0, bytes);
         }
+    }
+
+    /// The night-lit faces' share the last [`Self::upload_look`] wrote (`modern.fill.w`): 0 by
+    /// day and in the parity look, up to 1 at night and under `--sun dusk`.
+    pub(crate) fn night_share(&self) -> f32 {
+        self.night_share.get()
     }
 
     /// The sun maps when the last [`Self::upload_look`] had a sun high enough to cast; `None`
