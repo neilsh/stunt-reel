@@ -470,13 +470,25 @@ Detail 1 is unchanged.
 | `ACCIDENT` | 135,410 → 135,410 | 98,956 → 98,956 | 5,438-5,517 → 5,342-5,427 | 824-899 → 824-899 | 1,459-1,496 → 1,442-1,495 |
 | `BACKSTAB` | 128,266 → 128,266 | 98,906 → 98,906 | 5,323-5,697 → 5,558-5,570 | 723-742 → 723-724 | 1,225-1,277 → 1,222-1,224 |
 
-At detail 1 every film placed the same props and nodes before and after, with `world_build` and memory within run-to-run spread.
+At detail 1 every film placed the same props and nodes before and after:
+
+| Film | Props | `world_build`, ms | Resident, MiB | Peak, MiB |
+|---|---|---|---|---|
+| `CTRY` | 636 | 17-18 → 17-18 | 144 → 144 | 511 → 508-509 |
+| `BOMB` | 1,323 | 29-30 → 29-30 | 150 → 150 | 570-572 → 571-572 |
+| `INTRO` | 9,329 | 114-122 → 112-117 | 168 → 167-168 | 531 → 528-529 |
+| `BALLOON` | 14,041 | 163-181 → 162-175 | 173-174 → 172-173 | 526-528 → 526-527 |
+| `LOCATION` | 58,281 | 1,122-1,139 → 1,108-1,196 | 340-344 → 338-344 | 710-714 → 710-715 |
+| `ACCIDENT` | 47,796 | 1,182-1,211 → 1,156-1,224 | 315-318 → 317-318 | 933-938 → 934-935 |
+| `BACKSTAB` | 26,112 | 1,155-1,182 → 1,137-1,160 | 310 → 307-310 | 791-792 → 790-795 |
+
+There `world_build` and resident memory overlap between the two builds; peak memory fell by 1 to 3 MiB on `CTRY`, `INTRO` and `BALLOON`, not traced.
 
 **Why three films do not move**: a scratch count of the walk's choices showed every `SP_1NODE` it visits within the cap on `LOCATION`, `ACCIDENT` and `BACKSTAB` (nearest path distance at most 2,714, 6,087 and 7,413 m; `BALLOON`'s reaches 11,594 m).
-Their camera paths cover the island's scenery, so no reach at or past the fog's end bounds them, and switching a long film to the modern look in the web player stays as slow as before.
+Their camera paths cover the island's scenery, so no reach at or past the fog's end bounds them; natively their props, `world_build` and memory are unchanged, and the web player's switch to the modern look was not measured again.
 
 **Pixels**: Mode 13h stores (`--frame-step 25 --out-dir`) of `CTRY` and `INTRO` on open models and `BOMB` with `BOMB.ALL` compared byte-identical.
 Modern stills at 640x480, 20 ticks spread over each film: `CTRY`, `BOMB`, `INTRO`, `BALLOON` and `ACCIDENT` on open models and `BOMB` with `BOMB.ALL`.
-112 of 120 were identical; `CTRY` 352, 423, 494 and 564 differed in 158, 249, 346 and 76 pixels, `INTRO` 1206, 2815 and 3016 in 18, 9 and 13, and `BALLOON` 1128 in 15; in the five worst, looked at with a difference mask, they lie on far silhouettes at the horizon.
+112 of 120 were identical; `CTRY` 352, 423, 494 and 564 differed in 158, 249, 346 and 76 pixels, `INTRO` 1206, 2815 and 3016 in 18, 9 and 13, and `BALLOON` 1128 in 15; in the five worst, looked at with a difference mask, they lie on far silhouettes at the horizon ([before, after and mask](images/2458-fog-cap/worst-five-before-after-mask.png)).
 
 **Draw time**: `mise run modern-bench -- --films bomb,balloon,location --variants defaults` (with `BOMB.ALL` and the like): 32.7, 40.6 and 93.3 ms/frame before, 34.8, 42.9 and 93.1 after, no cell past the 20% margin.
