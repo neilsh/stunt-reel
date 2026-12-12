@@ -39,7 +39,7 @@ _Source: [Phase 1: the open-model load in wasm (#2135)](../../work/2026-12/2129_
 
 Encoded with `postcard`, the fitted models take 176 MB (25.7 MB gzipped) and decode in about 0.1 s natively and in wasm, against a fit of 1.6-2.4 s as wasm on the same tree (`a20f587`, where the native fit has grown to 1.36 s from § 1's 0.9 s).
 The fit multiplies its inputs: the props hold 2.17 M triangles, 1.70 M of them in distinct meshes, while the pack models and generator meshes they are fitted from hold about 0.43 M.
-So shipping the fitted models trades the fit for a download 11 to 20 times the zip of glTF files and tables the fit reads (about 2.3 MB, or 1.3 MB with the smoke PNGs resized); [ADR 0068](../../docs/adr/0068-the-web-player-fits-open-models-in-a-worker.md) fits them in a worker instead, which hands them to the page encoded: as wasm under Node, encoding takes 0.1-0.3 s and decoding about 0.1 s.
+So shipping the fitted models trades the fit for a download many times the zip of glTF files and tables the fit reads: 11 to 20 times the 2.3 MB that zip was put at then, and 15 times the 1.7 MB base zip a film without posed people fetches now (§ 5); [ADR 0068](../../docs/adr/0068-the-web-player-fits-open-models-in-a-worker.md) fits them in a worker instead, which hands them to the page encoded: as wasm under Node, encoding takes 0.1-0.3 s and decoding about 0.1 s.
 _Source: [Phase 1: what a bake of the fitted models costs (#2369)](../../work/2026-12/2129_web-player/journal.md#phase-1-what-a-bake-of-the-fitted-models-costs-2369), [Phase 1: the worker's handoff measured (#2369)](../../work/2026-12/2129_web-player/journal.md#phase-1-the-workers-handoff-measured-2369)._
 
 ## 5. In a browser
