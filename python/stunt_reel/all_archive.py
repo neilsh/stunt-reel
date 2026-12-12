@@ -125,16 +125,39 @@ def archive_chunks(data: bytes) -> list[tuple[int, bytes]]:
     return [(ids[n], data[offsets[n] : offsets[n + 1]]) for n in range(count)]
 
 
+def _stubbable_chunks(data: bytes) -> list[tuple[int, bytes]]:
+    """:func:`archive_chunks`, but a file that ends inside its last chunk passes when that chunk
+    is a sound sample, whose payload a stub replaces: ``ufoact2``'s ``BRIEFING.ALL`` (#2411).
+    """
+    try:
+        return archive_chunks(data)
+    except ArchiveError:
+        if len(data) < 2:
+            raise
+        count: int = struct.unpack_from("<H", data)[0]
+        sentinel_at = 2 + 2 * count + 4 * count
+        if count == 0 or len(data) < sentinel_at + 4:
+            raise
+        last_id: int = struct.unpack_from("<H", data, 2 * count)[0]
+        last_start, end = struct.unpack_from("<2I", data, sentinel_at - 4)
+        if last_id not in SOUND_IDS or not last_start <= len(data) < end:
+            raise
+        return archive_chunks(
+            data[:sentinel_at] + struct.pack("<I", len(data)) + data[sentinel_at + 4 :]
+        )
+
+
 def stub_sound_samples(archive: bytes, *, sound_ids_from: bytes | None = None) -> bytes:
     """*archive* with every sound sample's payload replaced by :data:`SOUND_STUB`.
 
     With *sound_ids_from*, each sound id of that archive missing from *archive* is added as a
     stub and all chunks are written in ascending id order; without it the order is kept. An
     archive with nothing to change comes back as is. Raises ArchiveError when either archive
-    fails :func:`check_archive`.
+    fails :func:`check_archive`, unless the file only ends inside a last chunk that is a sound
+    sample.
     """
-    chunks = archive_chunks(archive)
-    wanted = [] if sound_ids_from is None else archive_chunks(sound_ids_from)
+    chunks = _stubbable_chunks(archive)
+    wanted = [] if sound_ids_from is None else _stubbable_chunks(sound_ids_from)
     present = {chunk_id for chunk_id, _ in chunks}
     stubbed = [
         (chunk_id, SOUND_STUB if chunk_id in SOUND_IDS else payload) for chunk_id, payload in chunks
