@@ -555,6 +555,12 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 description = "[re] Rank the stock shapes still drawn as boxes or left as wireframes by screen coverage across the catalogued films (#2252): <data root>/catalog/open-gaps/gaps.csv and gaps.md (mise run open-gaps -- [--catalog DIR] [--out DIR] [--top N])"
 run = "uv run python python/scripts/open_gaps.py"
 
+[tasks.open-model-budget]
+description = "[re] Print the open models' load and size budget (zip bytes, placed island triangles, fit time, peak memory; docs/open-models/budget.md), against main's figures when given, failing with --gate on growth past data/open/rules/budget.toml (mise run open-model-budget -- [--wasm] [--save F] [--baseline F --gate --body-file BODY])"
+depends = ["ensure"]
+run = "uv run python python/scripts/open_model_budget.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.map-contacts]
 description = "[re] Survey which island placements each corpus film touches, passes or frames, into <data root>/catalog/map-contacts/ (mise run map-contacts -- [--vault-only] [--limit N] [--out DIR] [--data-root DIR])"
 depends = ["ensure"]

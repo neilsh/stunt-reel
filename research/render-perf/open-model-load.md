@@ -4,7 +4,7 @@ summary: "Open-model load time natively, in wasm and in a browser: where it goes
 # Open-Model Load Time
 
 * **Scope**: the time `stunt_scene::island_features::load_open_models` takes to read `data/open` and the asset packs into `OpenModels`, natively and as wasm, which the web player pays before its first frame; the renderer's own world build is in [`lavapipe-render-time.md`](lavapipe-render-time.md).
-* **Sources**: Callgrind profiles and timed loads in a 4-core cloud container, natively and under Node 22.23's V8, journaled in the web player's work folder (#2129).
+* **Sources**: Callgrind profiles and timed loads in a 4-core cloud container, natively and under Node 22.23's V8, journaled in the web player's work folder (#2129); `mise run open-model-budget -- --wasm` times the native and wasm fit today ([budget](../../docs/open-models/budget.md)).
   * **Evidence tier**: `[Bounded Observation]` throughout; each figure holds for the tree and machine its entry names.
 
 ## 1. What the load costs
@@ -13,6 +13,10 @@ On `main` at `2edd16d` the load took about 2.9 s natively and 8.6 s as wasm (14.
 With the cheap fixes of § 2 it takes about 0.9 s natively and, as wasm under Node, 1.7 s for the first load and about 1.2 s after.
 The web player's plan bakes the fitted models when the browser load stays over 1 s after the cheap fixes; no browser was measured, but the margin is 0.7 s, and § 4 shows what such a bake costs.
 _Source: [Phase 1: the open-model load in wasm (#2135)](../../work/2026-12/2129_web-player/journal.md#phase-1-the-open-model-load-in-wasm-2135)._
+
+On `main` at `290c564` (2026-12-12), after the later fixes of #2446 and #2461, `mise run open-model-budget -- --wasm` measured the fit at about 300 ms natively and 370-380 ms as wasm, each the best of three, with a wasm heap of 176,160,768 bytes after them.
+That wasm figure ran under `bun`, whose engine is JavaScriptCore, not the Node V8 of the figures above, so the two are not comparable.
+_Source: [PR 2539](https://github.com/neilsh/stunt-reel/pull/2539), measured twice in 4-core cloud containers._
 
 ## 2. Cheap fixes
 
