@@ -1011,7 +1011,41 @@ fn nearest_index_in(rgb: [f32; 3], palette: &[(u8, u8, u8); 256], first: usize, 
 struct Snapper {
     palette: [(u8, u8, u8); 256],
     lab: Vec<[f32; 4]>,
-    memo: HashMap<([u32; 3], usize, usize), u8>,
+    memo: HashMap<([u32; 3], usize, usize), u8, std::hash::BuildHasherDefault<MemoHasher>>,
+}
+
+/// A fast, non-cryptographic hasher (the `FxHash` multiply-rotate mix) for the snap memo, whose keys
+/// are the texel's colour bits and palette range: `SipHash` on every triangle was most of the memo's
+/// cost (issue #2463). Only the memo's speed depends on it, never a snap's index.
+#[derive(Default)]
+struct MemoHasher(u64);
+
+impl MemoHasher {
+    const SEED: u64 = 0x51_7c_c1_b7_27_22_0a_95;
+
+    fn add(&mut self, word: u64) {
+        self.0 = (self.0.rotate_left(5) ^ word).wrapping_mul(Self::SEED);
+    }
+}
+
+impl std::hash::Hasher for MemoHasher {
+    fn write(&mut self, bytes: &[u8]) {
+        for &b in bytes {
+            self.add(u64::from(b));
+        }
+    }
+
+    fn write_u32(&mut self, i: u32) {
+        self.add(u64::from(i));
+    }
+
+    fn write_usize(&mut self, i: usize) {
+        self.add(i as u64);
+    }
+
+    fn finish(&self) -> u64 {
+        self.0
+    }
 }
 
 impl Snapper {
@@ -1023,7 +1057,7 @@ impl Snapper {
         Self {
             palette: *palette,
             lab,
-            memo: HashMap::new(),
+            memo: HashMap::default(),
         }
     }
 }
