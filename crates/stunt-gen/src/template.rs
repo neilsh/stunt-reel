@@ -30,10 +30,18 @@ pub trait Template {
     type Params: DeserializeOwned;
     /// Builds the model of `p` at `site` into `m`, within `site.budget` triangles.
     fn build(p: &Self::Params, site: &Site, m: &mut Model);
+
+    /// Whether `p` is a row this template can build as it says: the checks a parse cannot make.
+    ///
+    /// # Errors
+    /// What is wrong with the row.
+    fn check(_p: &Self::Params) -> Result<(), String> {
+        Ok(())
+    }
 }
 
 /// The templates a row may name.
-pub const TEMPLATES: [&str; 1] = [crate::tree::Tree::NAME];
+pub const TEMPLATES: [&str; 2] = [crate::tree::Tree::NAME, crate::building::Building::NAME];
 
 /// The mesh of the `template` row with parameters `params` at `site`, in metres at the box's
 /// true size, `y` up, standing on `y = 0`, centred in `x` and `z` ([`Model::finish`]).
@@ -47,6 +55,7 @@ where
 {
     match template {
         crate::tree::Tree::NAME => Ok(build::<crate::tree::Tree, D>(params, site)?),
+        crate::building::Building::NAME => Ok(build::<crate::building::Building, D>(params, site)?),
         other => Err(unknown(other)),
     }
 }
@@ -65,6 +74,10 @@ where
             parse::<crate::tree::Tree, D>(params)?;
             Ok(())
         }
+        crate::building::Building::NAME => {
+            parse::<crate::building::Building, D>(params)?;
+            Ok(())
+        }
         other => Err(unknown(other)),
     }
 }
@@ -81,8 +94,10 @@ where
     D: Deserializer<'de>,
     D::Error: Display,
 {
-    <T::Params as serde::Deserialize<'de>>::deserialize(params)
-        .map_err(|e| format!("{} params: {e}", T::NAME))
+    let p = <T::Params as serde::Deserialize<'de>>::deserialize(params)
+        .map_err(|e| format!("{} params: {e}", T::NAME))?;
+    T::check(&p).map_err(|e| format!("{} params: {e}", T::NAME))?;
+    Ok(p)
 }
 
 fn build<'de, T: Template, D>(params: D, site: &Site) -> Result<OpenModelMesh, String>
@@ -143,6 +158,28 @@ impl Budget {
 pub fn hex<'de, D: Deserializer<'de>>(d: D) -> Result<[u8; 3], D::Error> {
     let text = <String as serde::Deserialize>::deserialize(d)?;
     parse_hex(&text).ok_or_else(|| serde::de::Error::custom(format!("{text:?} is not #rrggbb")))
+}
+
+/// [`hex`] for an optional field.
+///
+/// # Errors
+/// As [`hex`].
+pub fn some_hex<'de, D: Deserializer<'de>>(d: D) -> Result<Option<[u8; 3]>, D::Error> {
+    hex(d).map(Some)
+}
+
+/// A list of `#rrggbb` colours.
+///
+/// # Errors
+/// Any entry that is not `#` and six hex digits.
+pub fn hexes<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<[u8; 3]>, D::Error> {
+    let texts = <Vec<String> as serde::Deserialize>::deserialize(d)?;
+    texts
+        .iter()
+        .map(|t| {
+            parse_hex(t).ok_or_else(|| serde::de::Error::custom(format!("{t:?} is not #rrggbb")))
+        })
+        .collect()
 }
 
 /// `#rrggbb` as three bytes, if it is one.

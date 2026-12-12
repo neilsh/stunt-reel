@@ -408,29 +408,8 @@ params = { seed = 1759, ground = "#44782c", pieces = [["bed", 0.5, 1, 0.25, 1, 0
 
 
 # white-green block with brown roof beside a brick block, paved yard
-[[row]]
-id = 0x06EA
-program = "templates/house.py"
-entry = "house"
-params = { seed = 1770, ground = "#888080", pieces = [["block", 0, 0.5, 0, 1, 0, 0.5, "#d0e0d0"], ["gable_x", 0, 0.5, 0, 1, 0.5, 1, "#584c30"], ["block", 0.5, 0.75, 0.5, 1, 0, 1, "#6c5c38"], ["block", 0.75, 1, 0.5, 1, 0, 1, "#acbcac"]] }
-
-
 # paved plot with green-roofed low house and a sign post
-[[row]]
-id = 0x06ED
-program = "templates/house.py"
-entry = "house"
-params = { seed = 1773, ground = "#888080", pieces = [["block", 0.38, 1, 0, 1, 0, 0.33, "#bcccbc"], ["gable_y", 0.38, 1, 0, 1, 0.33, 0.67, "#345c20"], ["block", 0, 0.04, 0, 0.25, 0.67, 1, "#807070"]] }
-
-
 # paved plot with flat green-topped low house and a sign post
-[[row]]
-id = 0x06EE
-program = "templates/house.py"
-entry = "house"
-params = { seed = 1774, ground = "#888080", pieces = [["block", 0.5, 1, 0, 1, 0, 0.3, "#bcccbc"], ["block", 0.5, 1, 0, 1, 0.3, 0.33, "#244414"], ["block", 0, 0.04, 0, 0.25, 0.67, 1, "#2c5018"]] }
-
-
 # two parallel grey walls under a dark roof slab
 [[row]]
 id = 0x0725
@@ -480,8 +459,3 @@ params = { seed = 16458, ground = "#746868", ground_h = 0.08, pieces = [["block"
 
 
 # grey L-shaped building, tall front block and low rear wing
-[[row]]
-id = 0x405D
-program = "templates/house.py"
-entry = "house"
-params = { seed = 16477, ground = "", pieces = [["block", 0, 1, 0, 0.5, 0, 1, "#a0b49c"], ["block", 0, 0.5, 0.5, 1, 0, 0.5, "#a0b49c"]] }

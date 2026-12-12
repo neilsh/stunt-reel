@@ -1,0 +1,632 @@
+//! Block buildings (#2519): up to four box masses with roofs, painted walls and a dressed front.
+//!
+//! Each mass is a rectangle or octagon on the floor plan with its own roof (flat, gable, hip, shed, cone or barrel), walls painted with window
+//! strips or stripes, and on the front a door, a sign with lettering, an emblem or an awning.
+//!
+//! A row gives the masses' plan rectangles and heights as box fractions on a 0.05 grid, read by
+//! eye; together they span the box, so the model fills it without stretching. Windows are paint
+//! on the wall faces, never geometry, and the budget decides between panes, strips and none.
+
+#![expect(
+    clippy::indexing_slicing,
+    reason = "x, y and z of a `[f32; 3]` indexed by an axis in 0..3"
+)]
+
+use serde::Deserialize;
+
+use crate::model::{Look, Model};
+use crate::parts::bands::{Face, Patch, checks, paint, stripes, windows};
+use crate::parts::front::{SIGN, Shape, awning, door, emblem};
+use crate::parts::roof::{Piece, Roof, roof};
+use crate::parts::text::letters;
+use crate::parts::tone::{contrast, darker};
+use crate::parts::wall::{Plan, Side, facing, footprint, walls};
+use crate::solid::{Solid, facing as fan};
+use crate::template::{Site, Template, hex, hexes, some_hex};
+
+/// The building template.
+#[derive(Clone, Copy, Debug)]
+pub struct Building;
+
+/// A horizontal axis, or up.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Axis {
+    /// Across the box.
+    X,
+    /// Up.
+    Y,
+    /// Along the box.
+    Z,
+}
+
+/// Paint in bands: stripes changing colour along `across`, or a chequer when `check`.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Bands {
+    /// The colours, cycled.
+    #[serde(deserialize_with = "hexes")]
+    pub colours: Vec<[u8; 3]>,
+    /// How many bands (a chequer's columns).
+    pub n: u8,
+    /// The axis the colour changes along; `y` stacks bands up a wall.
+    #[serde(default = "across_x")]
+    pub across: Axis,
+    /// A chequer of `n` columns by `rows` rows instead.
+    #[serde(default)]
+    pub check: bool,
+    /// A chequer's rows; `n` when 0.
+    #[serde(default)]
+    pub rows: u8,
+}
+
+const fn across_x() -> Axis {
+    Axis::X
+}
+
+/// An emblem on a mass's front.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Emblem {
+    /// Its shape.
+    pub shape: Shape,
+    /// Its colour.
+    #[serde(deserialize_with = "hex")]
+    pub colour: [u8; 3],
+    /// Its middle, `[s, t]` fractions of the front wall (across, up).
+    pub at: [f32; 2],
+    /// Its side, a share of the wall's height.
+    pub size: f32,
+}
+
+/// An awning over a mass's front.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Awning {
+    /// Its colours: one plain, two or more striped.
+    #[serde(deserialize_with = "hexes")]
+    pub colours: Vec<[u8; 3]>,
+    /// Stripes across it when it has two colours or more.
+    #[serde(default = "awning_stripes")]
+    pub stripes: u8,
+    /// How far it reaches out, a share of the mass's depth: the wall stands back by as much.
+    #[serde(default = "awning_depth")]
+    pub depth: f32,
+    /// Where it hangs, a share of the wall's height.
+    #[serde(default = "awning_hang")]
+    pub at: f32,
+}
+
+const fn awning_stripes() -> u8 {
+    6
+}
+const fn awning_depth() -> f32 {
+    0.2
+}
+const fn awning_hang() -> f32 {
+    0.75
+}
+
+/// One box mass.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct Mass {
+    /// Its plan rectangle, `[x0, z0, x1, z1]` fractions of the box.
+    #[serde(rename = "box")]
+    pub rect: [f32; 4],
+    /// Its height with its roof, a share of the box's.
+    pub h: f32,
+    /// Where it starts above the floor, a share of the box's height.
+    #[serde(default)]
+    pub y0: f32,
+    /// A rectangle or an octagon in it.
+    #[serde(default)]
+    pub plan: Plan,
+    /// Its roof.
+    #[serde(default)]
+    pub roof: Roof,
+    /// The roof's share of the mass's height; each roof kind's own when absent.
+    #[serde(default)]
+    pub pitch: Option<f32>,
+    /// The ridge's axis; along the longer side when absent.
+    #[serde(default)]
+    pub ridge: Option<Axis>,
+    /// The side a shed roof falls to; the row's front when absent.
+    #[serde(default)]
+    pub low: Option<Side>,
+    /// Its wall colour; the row's when absent.
+    #[serde(default, deserialize_with = "some_hex")]
+    pub wall: Option<[u8; 3]>,
+    /// Its roof colour; the row's, else a darker wall, when absent.
+    #[serde(default, deserialize_with = "some_hex")]
+    pub roof_colour: Option<[u8; 3]>,
+    /// Its window colour; the row's when absent.
+    #[serde(default, deserialize_with = "some_hex")]
+    pub windows: Option<[u8; 3]>,
+    /// Its storeys of windows; the row's when absent, 0 for none.
+    #[serde(default)]
+    pub storeys: Option<u8>,
+    /// Paint on its walls in place of windows.
+    #[serde(default)]
+    pub bands: Option<Bands>,
+    /// Paint on a flat roof.
+    #[serde(default)]
+    pub roof_bands: Option<Bands>,
+    /// A door on its front wall, in this colour.
+    #[serde(default, deserialize_with = "some_hex")]
+    pub door: Option<[u8; 3]>,
+    /// The door's `[s0, s1, t1]` on the front wall; a centred door when absent.
+    #[serde(default)]
+    pub door_at: Option<[f32; 3]>,
+    /// A sign on its front wall, in this colour.
+    #[serde(default, deserialize_with = "some_hex")]
+    pub sign: Option<[u8; 3]>,
+    /// The sign's `[s0, t0, s1, t1]` on the front wall; a band across the top when absent.
+    #[serde(default)]
+    pub sign_at: Option<[f32; 4]>,
+    /// Lettering on the sign.
+    #[serde(default)]
+    pub text: Option<String>,
+    /// The lettering's colour; one that reads on the sign when absent.
+    #[serde(default, deserialize_with = "some_hex")]
+    pub ink: Option<[u8; 3]>,
+    /// An emblem on its front wall.
+    #[serde(default)]
+    pub emblem: Option<Emblem>,
+    /// An awning over its front wall.
+    #[serde(default)]
+    pub awning: Option<Awning>,
+}
+
+/// What a building row says.
+#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[serde(deny_unknown_fields)]
+pub struct BuildingParams {
+    /// The wall colour.
+    #[serde(deserialize_with = "hex")]
+    pub wall: [u8; 3],
+    /// The roof colour; a darker wall when absent.
+    #[serde(default, deserialize_with = "some_hex")]
+    pub roof_colour: Option<[u8; 3]>,
+    /// The window colour; none when absent.
+    #[serde(default, deserialize_with = "some_hex")]
+    pub windows: Option<[u8; 3]>,
+    /// Storeys of windows; one when there are windows and this is 0.
+    #[serde(default)]
+    pub storeys: u8,
+    /// The side doors, signs, emblems and awnings face.
+    #[serde(default)]
+    pub front: Side,
+    /// The masses, at most [`MASSES`].
+    pub masses: Vec<Mass>,
+}
+
+/// The most masses a row may give.
+pub const MASSES: usize = 4;
+/// The grid a mass's fractions sit on.
+const GRID: f32 = 0.05;
+/// The most storeys of windows.
+const STOREYS: u8 = 12;
+/// About how far apart window panes are, in metres.
+const PANE_PITCH: f32 = 3.2;
+
+impl Roof {
+    /// The roof's share of a mass's height when a row gives none.
+    const fn pitch(self) -> f32 {
+        match self {
+            Self::Flat => 0.0,
+            Self::Gable | Self::Hip | Self::Barrel => 0.35,
+            Self::Shed => 0.25,
+            Self::Cone => 0.5,
+        }
+    }
+}
+
+impl Template for Building {
+    const NAME: &'static str = "building";
+    const FLOOR: u32 = 10;
+    type Params = BuildingParams;
+
+    fn check(p: &BuildingParams) -> Result<(), String> {
+        check(p)
+    }
+
+    fn build(p: &BuildingParams, site: &Site, m: &mut Model) {
+        // Windows: panes, then strips, then none; lettering is dropped last.
+        let levels = [
+            Detail {
+                panes: true,
+                windows: true,
+                text: true,
+            },
+            Detail {
+                panes: false,
+                windows: true,
+                text: true,
+            },
+            Detail {
+                panes: false,
+                windows: false,
+                text: true,
+            },
+            Detail {
+                panes: false,
+                windows: false,
+                text: false,
+            },
+        ];
+        let mut chosen = levels[levels.len() - 1];
+        for d in levels {
+            if cost(p, site, d) <= site.budget {
+                chosen = d;
+                break;
+            }
+        }
+        for (solid, rgb, look) in parts(p, site, chosen) {
+            m.add(solid, rgb, look);
+        }
+    }
+}
+
+/// How much detail a building draws.
+#[derive(Clone, Copy, Debug)]
+struct Detail {
+    panes: bool,
+    windows: bool,
+    text: bool,
+}
+
+/// The triangles `p` draws at `d`.
+fn cost(p: &BuildingParams, site: &Site, d: Detail) -> u32 {
+    parts(p, site, d).iter().map(|s| s.0.tris()).sum()
+}
+
+/// Every solid of `p` at `site` with detail `d`, its colour and look, in metres.
+fn parts(p: &BuildingParams, site: &Site, d: Detail) -> Vec<(Solid, [u8; 3], Look)> {
+    let [w, h, l] = site.size;
+    let mut out = Vec::new();
+    for mass in &p.masses {
+        let wall = mass.wall.unwrap_or(p.wall);
+        let roof_rgb = mass
+            .roof_colour
+            .or(p.roof_colour)
+            .unwrap_or_else(|| darker(wall, 0.3));
+        let [fx0, fz0, fx1, fz1] = mass.rect;
+        let mut rect = [
+            (fx0 - 0.5) * w,
+            (fz0 - 0.5) * l,
+            (fx1 - 0.5) * w,
+            (fz1 - 0.5) * l,
+        ];
+        let (y0, top) = (mass.y0 * h, (mass.y0 + mass.h) * h);
+        let pitch = mass
+            .pitch
+            .unwrap_or_else(|| mass.roof.pitch())
+            .clamp(0.0, 0.95);
+        let eave = top - pitch * (top - y0);
+        // An awning stands its wall back by its depth; the awning fills the gap.
+        let mut hung: Option<(Face, &Awning)> = None;
+        if let Some(a) = &mass.awning {
+            let deep = match p.front {
+                Side::N | Side::S => rect[3] - rect[1],
+                Side::E | Side::W => rect[2] - rect[0],
+            } * a.depth.clamp(0.0, 0.5);
+            match p.front {
+                Side::N => rect[3] -= deep,
+                Side::S => rect[1] += deep,
+                Side::E => rect[2] -= deep,
+                Side::W => rect[0] += deep,
+            }
+            let ring = footprint(mass.plan, rect);
+            let faces = walls(&ring, y0, eave);
+            if let Some(k) = facing(&faces, p.front) {
+                hung = Some((faces[k], a));
+            }
+        }
+        let ring = footprint(mass.plan, rect);
+        let faces = walls(&ring, y0, eave);
+        let front = facing(&faces, p.front);
+        let storeys = mass.storeys.unwrap_or(p.storeys);
+        let win = mass.windows.or(p.windows);
+        let storeys = if win.is_some() && storeys == 0 {
+            1
+        } else {
+            storeys
+        }
+        .min(STOREYS);
+        for (k, face) in faces.iter().enumerate() {
+            let [fw, fh] = face.size();
+            let mut patches: Vec<Patch> = Vec::new();
+            if let Some(bands_) = &mass.bands {
+                patches.extend(wall_bands(bands_));
+            } else if let (Some(ink), true) = (win, d.windows) {
+                let panes = if d.panes {
+                    (fw / PANE_PITCH).round().clamp(1.0, 10.0)
+                } else {
+                    0.0
+                };
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    clippy::cast_sign_loss,
+                    reason = "1..=10"
+                )]
+                let panes = panes as u8;
+                let margin = (0.6 / fw.max(1e-6)).min(0.08);
+                patches.extend(windows(ink, storeys, panes, margin));
+            }
+            let mut extra: Vec<(Solid, [u8; 3])> = Vec::new();
+            if Some(k) == front {
+                if let Some(ink) = mass.door {
+                    patches.push(door([fw, fh], mass.door_at, ink));
+                }
+                if let Some(e) = mass.emblem {
+                    let (holes, solids) = emblem(face, e.shape, e.colour, wall, e.at, e.size * fh);
+                    patches.extend(holes);
+                    extra.extend(solids);
+                }
+                if let Some(sign) = mass.sign {
+                    let at = mass.sign_at.unwrap_or(SIGN);
+                    patches.push(Patch::new(at, sign));
+                    if let (Some(text), true) = (&mass.text, d.text) {
+                        let ink = mass.ink.unwrap_or_else(|| contrast(sign));
+                        patches.extend(letters(text, ink, at, [fw, fh]));
+                    }
+                }
+            }
+            for (s, c) in paint(face, wall, &patches).into_iter().chain(extra) {
+                out.push((s, c, Look::Flat));
+            }
+        }
+        if let Some((face, a)) = hung {
+            let [_, fh] = face.size();
+            let deep = match p.front {
+                Side::N | Side::S => (mass.rect[3] - mass.rect[1]) * l,
+                Side::E | Side::W => (mass.rect[2] - mass.rect[0]) * w,
+            } * a.depth.clamp(0.0, 0.5);
+            for (s, c) in awning(
+                &face,
+                [0.0, 1.0],
+                a.at,
+                deep,
+                (deep * 0.4).min(fh * a.at),
+                &a.colours,
+                a.stripes,
+            ) {
+                out.push((s, c, Look::Flat));
+            }
+        }
+        if y0 > 0.0 {
+            let ring3: Vec<[f32; 3]> = ring.iter().map(|q| [q[0], y0, q[1]]).collect();
+            out.push((fan(&ring3, [0.0, -1.0, 0.0]), darker(wall, 0.2), Look::Flat));
+        }
+        let along_x = match mass.ridge {
+            Some(Axis::X) => true,
+            Some(Axis::Z) => false,
+            _ => rect[2] - rect[0] >= rect[3] - rect[1],
+        };
+        let low = mass.low.unwrap_or(p.front);
+        for piece in roof(mass.roof, mass.plan, rect, eave, top, along_x, low) {
+            match piece {
+                Piece::Roof(s, look) => out.push((s, roof_rgb, look)),
+                Piece::Wall(s) => out.push((s, wall, Look::Flat)),
+                Piece::Top(face) => {
+                    let patches = mass.roof_bands.as_ref().map_or_else(Vec::new, roof_bands);
+                    for (s, c) in paint(&face, roof_rgb, &patches) {
+                        out.push((s, c, Look::Flat));
+                    }
+                }
+            }
+        }
+    }
+    out
+}
+
+/// The patches of `b` on an upright wall.
+fn wall_bands(b: &Bands) -> Vec<Patch> {
+    let rows = if b.rows == 0 { b.n } else { b.rows };
+    if b.check {
+        checks(&b.colours, b.n, rows)
+    } else {
+        // `y` bands stack up the wall; `x` or `z` stripes stand along it.
+        stripes(&b.colours, b.n, b.across == Axis::Y)
+    }
+}
+
+/// The patches of `b` on a flat roof, whose `s` runs along `z` and `t` along `x`: a chequer
+/// has `n` columns across `x` and `rows` along `z`.
+fn roof_bands(b: &Bands) -> Vec<Patch> {
+    let rows = if b.rows == 0 { b.n } else { b.rows };
+    if b.check {
+        checks(&b.colours, rows, b.n)
+    } else {
+        stripes(&b.colours, b.n, b.across == Axis::X)
+    }
+}
+
+/// Whether `v` sits on the 0.05 grid.
+fn on_grid(v: f32) -> bool {
+    ((v / GRID).round() * GRID - v).abs() < 1e-4
+}
+
+/// The checks a parse cannot make: see [`Template::check`].
+fn check(p: &BuildingParams) -> Result<(), String> {
+    if p.masses.is_empty() || p.masses.len() > MASSES {
+        return Err(format!("{} masses; give 1 to {MASSES}", p.masses.len()));
+    }
+    let (mut lo, mut hi, mut top, mut floor) = ([1.0f32; 2], [0.0f32; 2], 0.0f32, 1.0f32);
+    for (k, m) in p.masses.iter().enumerate() {
+        let [x0, z0, x1, z1] = m.rect;
+        let all = [x0, z0, x1, z1, m.h, m.y0];
+        if let Some(v) = all.iter().find(|v| !on_grid(**v)) {
+            return Err(format!("mass {k}: {v} is off the {GRID} grid"));
+        }
+        if !(0.0..=1.0).contains(&x0)
+            || !(0.0..=1.0).contains(&z1)
+            || x0 >= x1
+            || z0 >= z1
+            || x1 > 1.0
+            || z0 < 0.0
+        {
+            return Err(format!(
+                "mass {k}: box {:?} is not inside 0..1 with x0 < x1 and z0 < z1",
+                m.rect
+            ));
+        }
+        if m.h <= 0.0 || m.y0 < 0.0 || m.y0 + m.h > 1.0 + 1e-4 {
+            return Err(format!("mass {k}: y0 {} and h {} leave the box", m.y0, m.h));
+        }
+        if !m.roof.fits(m.plan) {
+            return Err(format!(
+                "mass {k}: a {:?} roof does not fit a {:?} plan",
+                m.roof, m.plan
+            ));
+        }
+        if m.pitch.is_some_and(|v| !(0.0..=0.95).contains(&v)) {
+            return Err(format!("mass {k}: pitch outside 0..0.95"));
+        }
+        if m.storeys.unwrap_or(p.storeys) > STOREYS {
+            return Err(format!("mass {k}: more than {STOREYS} storeys"));
+        }
+        for b in [&m.bands, &m.roof_bands].into_iter().flatten() {
+            if b.colours.is_empty() || b.n == 0 {
+                return Err(format!("mass {k}: bands need colours and n above 0"));
+            }
+        }
+        if let Some(a) = &m.awning
+            && (a.colours.is_empty()
+                || !(0.0..=0.5).contains(&a.depth)
+                || !(0.0..=1.0).contains(&a.at))
+        {
+            return Err(format!(
+                "mass {k}: an awning needs colours, depth 0..0.5 and at 0..1"
+            ));
+        }
+        if m.text.is_some() && m.sign.is_none() {
+            return Err(format!("mass {k}: text needs a sign"));
+        }
+        lo = [lo[0].min(x0), lo[1].min(z0)];
+        hi = [hi[0].max(x1), hi[1].max(z1)];
+        top = top.max(m.y0 + m.h);
+        floor = floor.min(m.y0);
+    }
+    let spans = lo.iter().all(|v| v.abs() < 1e-4) && hi.iter().all(|v| (v - 1.0).abs() < 1e-4);
+    if !spans || (top - 1.0).abs() > 1e-4 || floor.abs() > 1e-4 {
+        return Err(
+            "the masses must reach every side of the box: 0..1 across, along and up".into(),
+        );
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::template::{build_row, check_row};
+
+    fn row(text: &str) -> toml::Value {
+        toml::from_str::<toml::Value>(&format!("p = {text}")).unwrap()["p"].clone()
+    }
+
+    const ROWS: [&str; 4] = [
+        r##"{ wall = "#8a5c3c", windows = "#3c3c4c", storeys = 2, masses = [ { box = [0, 0, 1, 1], h = 1, door = "#4c3024", sign = "#c8a048", text = "SALOON", awning = { colours = ["#7c3c2c", "#d8d0c0"] } } ] }"##,
+        r##"{ wall = "#a8b898", masses = [ { box = [0, 0, 0.65, 1], h = 1, roof = "gable" }, { box = [0.65, 0.2, 1, 0.8], h = 0.7, roof = "shed", wall = "#9c8494" } ] }"##,
+        r##"{ wall = "#7c7c4c", masses = [ { plan = "octagon", box = [0, 0, 1, 1], h = 1, roof = "cone", roof_colour = "#5c643c" } ] }"##,
+        r##"{ wall = "#d8d8d0", windows = "#405060", storeys = 3, masses = [ { box = [0, 0, 1, 1], h = 1, roof = "barrel", emblem = { shape = "cross", colour = "#c03030", at = [0.5, 0.8], size = 0.2 } }, { box = [0.1, 0, 0.3, 0.2], h = 0.3, roof = "hip", roof_bands = { colours = ["#c03030", "#f0f0f0"], n = 4, check = true } } ] }"##,
+    ];
+
+    #[test]
+    fn rows_fill_their_box_within_budget() {
+        for (i, text) in ROWS.iter().enumerate() {
+            for budget in [200, 440, 2000] {
+                let site = Site {
+                    size: [12.0, 7.0, 9.0],
+                    seed: 7,
+                    budget,
+                };
+                let mesh = build_row("building", row(text), &site).unwrap();
+                let n = u32::try_from(mesh.triangles.len()).unwrap();
+                assert!(n <= budget, "row {i} at {budget}: {n}");
+                let (lo, hi) = crate::solid::bounds(
+                    mesh.triangles.iter().flat_map(|(t, _)| t.iter().copied()),
+                );
+                for a in 0..3 {
+                    assert!(
+                        (hi[a] - lo[a] - site.size[a]).abs() < 1e-3,
+                        "row {i} axis {a}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_tight_budget_drops_panes_first() {
+        let p: BuildingParams = toml::Value::try_into(row(ROWS[0])).unwrap();
+        let site = Site {
+            size: [30.0, 9.0, 12.0],
+            seed: 1,
+            budget: 2000,
+        };
+        let full = cost(
+            &p,
+            &site,
+            Detail {
+                panes: true,
+                windows: true,
+                text: true,
+            },
+        );
+        let strips = cost(
+            &p,
+            &site,
+            Detail {
+                panes: false,
+                windows: true,
+                text: true,
+            },
+        );
+        let bare = cost(
+            &p,
+            &site,
+            Detail {
+                panes: false,
+                windows: false,
+                text: false,
+            },
+        );
+        assert!(full > strips && strips > bare, "{full} {strips} {bare}");
+    }
+
+    #[test]
+    fn bad_rows_are_refused() {
+        for bad in [
+            r##"{ wall = "#808080", masses = [] }"##,
+            r##"{ wall = "#808080", masses = [ { box = [0, 0, 0.93, 1], h = 1 } ] }"##,
+            r##"{ wall = "#808080", masses = [ { box = [0, 0, 0.9, 1], h = 1 } ] }"##,
+            r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 0.8 } ] }"##,
+            r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 1, plan = "octagon", roof = "gable" } ] }"##,
+            r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 1, text = "HI" } ] }"##,
+            r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 1, porch = true } ] }"##,
+            r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 1 }, { box = [0, 0, 1, 1], h = 1 }, { box = [0, 0, 1, 1], h = 1 }, { box = [0, 0, 1, 1], h = 1 }, { box = [0, 0, 1, 1], h = 1 } ] }"##,
+        ] {
+            assert!(check_row("building", row(bad)).is_err(), "{bad}");
+        }
+        for good in ROWS {
+            check_row("building", row(good)).unwrap();
+        }
+    }
+
+    #[test]
+    fn the_same_row_builds_the_same_twice() {
+        let site = Site {
+            size: [10.0, 6.0, 8.0],
+            seed: 3,
+            budget: 600,
+        };
+        for text in ROWS {
+            let a = build_row("building", row(text), &site).unwrap();
+            let b = build_row("building", row(text), &site).unwrap();
+            assert_eq!(a.triangles, b.triangles);
+        }
+    }
+}
