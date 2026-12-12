@@ -1790,6 +1790,11 @@ const LAMP_SEEN_FLOOR: f32 = 1.2e-7;
 // second of film time (50 ticks a second, [I4]).
 const LAMP_FLICKER: f32 = 0.1;
 const LAMP_FLICKER_HZ: f32 = 1.5;
+// At night (`modern.fill.w`, the night-lit faces' share, 1 at full night and under `--sun dusk`)
+// a lamp's radius grows by up to `LAMP_NIGHT_GROW` of itself and its strength rises to
+// `LAMP_NIGHT_BOOST`, so a far lamp, such as a runway edge light, still reads (#2488).
+const LAMP_NIGHT_GROW: f32 = 1.0;
+const LAMP_NIGHT_BOOST: f32 = 1.5;
 
 // Whether `in` is a corner of an OP_DOT's quad that the modern look draws as a lamp: a line
 // corner with a zero-length segment (`normal`) that bounds no triangle (its `apex` is its own
@@ -1802,9 +1807,10 @@ fn is_lamp(in: VertexInput) -> bool {
         && all(in.apex.xyz == in.position);
 }
 
-// A lamp's radius in Mode 13h columns at `distance` metres from the eye.
+// A lamp's radius in Mode 13h columns at `distance` metres from the eye, grown at night.
 fn lamp_radius(distance: f32) -> f32 {
-    return clamp(LAMP_RADIUS * LAMP_NEAR / max(distance, 1e-3), LAMP_RADIUS_FAR, LAMP_RADIUS);
+    let r = clamp(LAMP_RADIUS * LAMP_NEAR / max(distance, 1e-3), LAMP_RADIUS_FAR, LAMP_RADIUS);
+    return r * (1.0 + LAMP_NIGHT_GROW * modern.fill.w);
 }
 
 // A lamp corner's quad corner, each axis -1 or 1, from its line flags.
@@ -2001,9 +2007,9 @@ fn modern_tod_sky(colour: vec3<f32>, dir: vec3<f32>) -> vec3<f32> {
     return min(c, vec3<f32>(1.0));
 }
 
-// The lamps' strength under the time of day: 1 for the film's own sun.
+// The lamps' strength under the time of day and at night: 1 for the film's own sun by day.
 fn modern_lamp_boost() -> f32 {
-    return max(modern.tod[3].w, 1.0);
+    return max(max(modern.tod[3].w, 1.0), mix(1.0, LAMP_NIGHT_BOOST, modern.fill.w));
 }
 
 // The optional finish on a modern fragment's colour, in the target's sRGB values: `grade` then
