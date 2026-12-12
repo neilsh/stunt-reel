@@ -1476,6 +1476,20 @@ mod tests {
     #[test]
     #[expect(
         clippy::float_cmp_const,
+        reason = "both are literal constants, so equal means the same written value"
+    )]
+    fn scenery_detail_reaches_exactly_to_the_fog_end() {
+        // Past `FOG_END` the cap swaps finer models for stand-ins; a nearer fog end would
+        // show the swap.
+        assert_eq!(
+            ModernUniform::FOG_END,
+            stunt_core::world::MODERN_DETAIL_REACH
+        );
+    }
+
+    #[test]
+    #[expect(
+        clippy::float_cmp_const,
         reason = "each field is copied from a constant or the same function, never recomputed"
     )]
     fn the_film_preset_keeps_the_films_sun_glow_grade_and_no_time_of_day() {

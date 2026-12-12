@@ -697,6 +697,41 @@ fn detail_scales_the_split_distance_of_both_branches_and_the_walk_reach() {
     assert_eq!(chain_of(&placements, LEAF), [one_node_gate(840, true)]);
 }
 
+/// The shapes a one-node with `splitdist` at `[I1]` x = 300 places at `detail`, seen by one
+/// eye at x = `eye_x` through a lens with `shift`.
+fn detailed_from(splitdist: i32, eye_x: f32, shift: u8, detail: u8) -> Vec<u16> {
+    placed_shapes(&place_props(
+        &scn(&one_node(STAND_IN, 10, splitdist)),
+        &shapes(&[LEAF, STAND_IN]),
+        &LodSpan::path(&[[eye_x, 0.0, 0.0]], shift, CORNER_DEPTH_FLOOR),
+        detail,
+    ))
+}
+
+#[test]
+fn detail_keeps_finer_models_only_up_to_the_fog_end() {
+    // At 32x a shift-1 eye reaches 4 * 3361 / 0.804 + 5 = 16,726 m, but past 8,000 m plus
+    // half ext the node keeps only its stand-in.
+    assert_eq!(detailed_from(105, 300.0 + 8_004.0, 1, 32), [STAND_IN, LEAF]);
+    assert_eq!(detailed_from(105, 300.0 + 8_006.0, 1, 32), [STAND_IN]);
+    assert_eq!(detailed_from(105, 300.0 + 9_000.0, 1, 32), [STAND_IN]);
+}
+
+#[test]
+fn the_fog_end_cap_leaves_playone_reach_alone() {
+    // A split of 1,000 under shift 3 reaches 16 * 1001 / 0.804 + 5 = 19,925 m at 1x, so an
+    // eye 9 km away keeps both branches at 1x and, by `PLAYONE`'s own reach, at 32x.
+    assert_eq!(
+        detailed_from(1_000, 300.0 + 9_000.0, 3, 1),
+        [STAND_IN, LEAF]
+    );
+    assert_eq!(
+        detailed_from(1_000, 300.0 + 9_000.0, 3, 32),
+        [STAND_IN, LEAF]
+    );
+    assert_eq!(detailed_from(1_000, 300.0 + 21_000.0, 3, 1), [STAND_IN]);
+}
+
 #[test]
 fn a_gate_onto_a_missing_shape_keeps_its_split_distance() {
     let placements = place_props(
@@ -1230,4 +1265,23 @@ fn the_chunk_prune_agrees_with_a_scan_of_every_span() {
             );
         }
     }
+}
+
+#[test]
+fn any_near_finds_a_span_within_the_distance_only() {
+    let spans: Vec<LodSpan> = (0..40u8)
+        .map(|i| LodSpan {
+            a: [f32::from(i) * 100.0, 0.0, 0.0],
+            b: [f32::from(i) * 100.0 + 100.0, 0.0, 0.0],
+            shift: 1,
+            corner_depth: CORNER_DEPTH_FLOOR,
+        })
+        .collect();
+    let chunks = SpanChunks::new(&spans);
+    // The polyline runs x = 0 to 4,000 along z = 0; chunks cut it at x = 3,200.
+    assert!(chunks.any_near([3_500.0, 0.0, 999.0], 1_000.0));
+    assert!(!chunks.any_near([3_500.0, 0.0, 1_001.0], 1_000.0));
+    assert!(chunks.any_near([4_999.0, 0.0, 0.0], 1_000.0));
+    assert!(!chunks.any_near([5_001.0, 0.0, 0.0], 1_000.0));
+    assert!(!SpanChunks::new(&[]).any_near([0.0; 3], 1e9));
 }

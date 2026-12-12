@@ -71,8 +71,8 @@ pub use open_model_vehicle::{VEHICLE_COLOURS, VEHICLE_KINDS};
 pub use placed::{ArenaSpan, MeshSpans, PlacementRecord, PlacementRecords};
 pub use probe::ProbeActor;
 pub use scenery::{
-    LodSpan, PartitionStep, SceneryShapes, SceneryTree, ScnNode, ScnStop, ScnStopReason, Split,
-    scenery_shape_ids,
+    LodSpan, MODERN_DETAIL_REACH, PartitionStep, SceneryShapes, SceneryTree, ScnNode, ScnStop,
+    ScnStopReason, Split, scenery_shape_ids,
 };
 pub(crate) use scenery::{Placements, place_props_among};
 pub use slot_order::SlotEntry;

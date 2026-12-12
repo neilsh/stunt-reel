@@ -288,6 +288,14 @@ _Source: [2026-12-04: a detail factor on bomb's far town](../../work/2026-12/173
 
 _Source: [which distance cuts thin the modern look's scenery](../../work/2026-12/1784_modern-scenery-detail-32/journal.md#2026-12-04-which-distance-cuts-thin-the-modern-looks-scenery)._
 
+`[Bounded Observation]`, open models at factor 32, `--ticks 1`, 4-core cloud container, three runs each; stills at 640×480 on lavapipe.
+
+* Capping the factor's reach at the modern fog's end, 8,000 m plus half the node's extent from the camera path, cut placed props by 13% on `CTRY`, 26% on `BOMB`, 12% on `INTRO` and 36% on `BALLOON` (116,107 → 73,889; `world_build` 1.89 → 1.15-1.21 s).
+  On 20 Modern stills each of `CTRY`, `BOMB`, `INTRO`, `BALLOON` and `ACCIDENT` (open models) and `BOMB` with `BOMB.ALL`, 112 of 120 were unchanged and eight differed in 9 to 346 pixels, each along the horizon.
+* The cap moves nothing on `LOCATION`, `ACCIDENT` or `BACKSTAB` (138,532, 135,410 and 128,266 props): every `SP_1NODE` their walk visits is within 2.7, 6.1 and 7.4 km of their camera paths, so no reach at or past the fog's end bounds them.
+
+_Source: [The scenery detail capped at the fog's end (#2458)](../../work/2026-12/2129_web-player/journal.md#the-scenery-detail-capped-at-the-fogs-end-2458)._
+
 ## 5. Ruled Out
 
 * **Per-frame `SP_1NODE` selection from view-space depth.**
@@ -310,6 +318,11 @@ _Source: [which distance cuts thin the modern look's scenery](../../work/2026-12
 * **Keeping every gate with a missing shape behind it at `PLAYONE`'s split distance, at `--scenery-detail 8`.**
   It left `BOMB`'s town-centre block as squares at tick 1904, 14 of its 39 shapes missing from `BOMB.ALL`, though without the fallback the block draws the same with `BOMB.ALL` as with `SUPERSET.ALL`; the majority rule of section 4.5 is adopted.
   _Source: [2026-12-04: which gates keep `PLAYONE`'s split distance](../../work/2026-12/1738_modern-far-town/journal.md#2026-12-04-which-gates-keep-playones-split-distance)._
+
+* **Capping the scaled split distance itself, `min(split × 32, max(split, N))`, to bound the modern look's scenery.**
+  It bounds nothing above N = 500: `INTRO` and `BALLOON` stay at 116,000 props for N = 1,000 to 4,000, probably because a zoomed lens (shift 3) multiplies the reach 16 times (not traced).
+  At N = 500 `INTRO` falls only to 76,514 and `BOMB`'s far town (split 100, about 6,400 m at 32) goes back to blocks, so the cap on distance from the camera path at the fog's end (section 4.6) is adopted.
+  _Source: [the #2458 plan](https://github.com/neilsh/stunt-reel/issues/2458)._
 
 ## 6. Open questions
 
