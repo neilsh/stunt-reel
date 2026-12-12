@@ -19,6 +19,7 @@ import pytest
 
 from stunt_reel import cloud_assets, parity_layout, references
 from stunt_reel.cloud_assets import (
+    CURL_ARGV,
     KEY_PAIR_ENV,
     MANIFEST_PATH,
     PIN_FILE,
@@ -34,6 +35,7 @@ from stunt_reel.cloud_assets import (
     fetch,
     manifest_text,
     pack,
+    put,
     read_manifest,
     select_files,
     status,
@@ -932,6 +934,50 @@ def test_upload_reports_a_failed_put(tmp_path: Path) -> None:
         upload(m, ["corpus-stuntisl"], out, run=FakeRunner(1, "not logged in"))
 
 
+def test_put_signs_a_put_of_the_packed_file_at_its_key(tmp_path: Path) -> None:
+    m, out = _packed_on_disk(tmp_path)
+    key = m.archives["corpus-stuntisl"].key
+    assert key is not None
+    run = FakeCurl()
+    lines = put(m, ["corpus-stuntisl"], out, ENV, run=run)
+    [(argv, config)] = run.calls
+    assert argv == list(CURL_ARGV)
+    assert (
+        f'url = "https://ACCT.r2.cloudflarestorage.com/stunt-reel-internal-assets/{key}"' in config
+    )
+    assert f'upload-file = "{out / PurePosixPath(key).name}"' in config
+    assert 'user = "KEYID:SECRET"' in config
+    assert lines == [f"put corpus-stuntisl -> stunt-reel-internal-assets/{key}"]
+    assert sorted(p.name for p in out.iterdir()) == [PurePosixPath(key).name]
+
+
+def test_put_needs_the_key_pair(tmp_path: Path) -> None:
+    m, out = _packed_on_disk(tmp_path)
+    run = FakeCurl()
+    with pytest.raises(MissingCredentials, match="R2_ACCESS_KEY_ID"):
+        put(m, ["corpus-stuntisl"], out, {"R2_ACCOUNT_ID": "ACCT"}, run=run)
+    assert run.calls == []
+
+
+def test_put_refuses_a_packed_file_that_differs_from_its_pin(tmp_path: Path) -> None:
+    m, out = _packed_on_disk(tmp_path)
+    key = m.archives["corpus-stuntisl"].key
+    assert key is not None
+    (out / PurePosixPath(key).name).write_bytes(b"repacked since")
+    run = FakeCurl()
+    with pytest.raises(CloudAssetsError, match="pack"):
+        put(m, ["corpus-stuntisl"], out, ENV, run=run)
+    assert run.calls == []
+
+
+def test_put_reports_a_failed_put_without_the_secret(tmp_path: Path) -> None:
+    m, out = _packed_on_disk(tmp_path)
+    run = FakeCurl(returncode=22, stderr="403 for SECRET")
+    with pytest.raises(CloudAssetsError, match=r"403 for \*\*\*.*can write") as err:
+        put(m, ["corpus-stuntisl"], out, ENV, run=run)
+    assert "SECRET" not in str(err.value)
+
+
 def test_status_reports_destination_and_packed_file(tmp_path: Path) -> None:
     m, out = _packed_on_disk(tmp_path)
     data_root = tmp_path / "data"
@@ -1043,3 +1089,8 @@ def test_fetch_refuses_a_nested_folder_the_outer_archive_also_holds(tmp_path: Pa
         fetch(new, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(new_data))
     assert (into / "RES" / PIN_FILE).exists()
     assert (into / "RES" / "GAME.RES").read_bytes() == b"v1"
+
+
+def test_main_refuses_put_without_names(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    assert _script().main(["--data-root", str(tmp_path), "put"]) == 1
+    assert "put needs archive names" in capsys.readouterr().err

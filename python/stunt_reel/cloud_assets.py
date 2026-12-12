@@ -52,6 +52,7 @@ __all__ = [
     "fetch",
     "manifest_text",
     "pack",
+    "put",
     "read_manifest",
     "select_files",
     "status",
@@ -460,8 +461,13 @@ def _quoted(value: str) -> str:
     return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
 
 
-def curl_config(url: str, output: Path, key_pair: tuple[str, str] | None) -> str:
-    """The curl config that downloads *url* to *output*, signed with *key_pair* when given."""
+def curl_config(
+    url: str, output: Path, key_pair: tuple[str, str] | None, *, upload: Path | None = None
+) -> str:
+    """The curl config that downloads *url* to *output*, signed with *key_pair* when given.
+
+    With *upload*, it PUTs that file to *url* instead, and *output* receives R2's reply.
+    """
     options = [("url", url)]
     if key_pair is not None:
         key_id, secret = key_pair
@@ -471,6 +477,8 @@ def curl_config(url: str, output: Path, key_pair: tuple[str, str] | None) -> str
             # R2 rejects a signed request without it; curl signs the header it is given.
             ("header", "x-amz-content-sha256: UNSIGNED-PAYLOAD"),
         ]
+    if upload is not None:
+        options.append(("upload-file", str(upload)))
     options.append(("output", str(output)))
     return "".join(f"{name} = {_quoted(value)}\n" for name, value in options)
 
@@ -781,6 +789,56 @@ def upload(
             detail = (result.stderr or result.stdout).strip() or "no message"
             raise CloudAssetsError(f"{name}: wrangler could not put {target}: {detail}")
         lines.append(f"uploaded {name} -> {target}")
+    return lines
+
+
+def put(
+    manifest: Manifest,
+    names: Sequence[str],
+    out_dir: Path,
+    env: Mapping[str, str],
+    *,
+    run: CurlRunner = _curl,
+) -> list[str]:
+    """PUTs each packed archive of *names* at its pinned key, signed with the R2 key pair.
+
+    A cloud session's upload (ADR 0071), where :func:`upload` needs the owner's
+    ``wrangler login``. The bucket's lock refuses a put over a locked object.
+
+    Raises:
+        MissingCredentials: ``R2_ACCOUNT_ID`` or a half of the key pair is unset.
+        CloudAssetsError: no names, no such archive, one unpacked or whose file differs from
+            its pin, or curl failed.
+    """
+    if not names:
+        raise CloudAssetsError("put needs archive names")
+    missing = [n for n in (*REQUIRED_ENV, *KEY_PAIR_ENV) if not env.get(n)]
+    if missing:
+        raise MissingCredentials(
+            f"{', '.join(missing)} not set; set them in the cloud environment "
+            "(docs/howto/set-up-the-cloud-environment.md)"
+        )
+    account = env[REQUIRED_ENV[0]]
+    key_pair = (env[KEY_PAIR_ENV[0]], env[KEY_PAIR_ENV[1]])
+    lines = []
+    for name in names:
+        key, path = _packed_file(archive_named(manifest, name), out_dir)
+        url = f"https://{account}.r2.cloudflarestorage.com/{manifest.bucket}/{key}"
+        reply = out_dir / f"{path.name}.reply"
+        try:
+            result = run(CURL_ARGV, curl_config(url, reply, key_pair, upload=path))
+        finally:
+            reply.unlink(missing_ok=True)
+        if result.returncode != 0:
+            detail = _redacted(result.stderr.strip(), key_pair) or "no message"
+            hint = ""
+            if "403" in detail:
+                hint = f"; check that the token can write the bucket {manifest.bucket}"
+            raise CloudAssetsError(
+                f"{name}: curl could not put {manifest.bucket}/{key} "
+                f"(exit {result.returncode}): {detail}{hint}"
+            )
+        lines.append(f"put {name} -> {manifest.bucket}/{key}")
     return lines
 
 
