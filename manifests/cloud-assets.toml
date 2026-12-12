@@ -4516,3 +4516,12 @@ on_demand = true
 key = "v2/captures-video-ufoact2-briefing-f013b07e02077151.tar.zst"
 sha256 = "f013b07e0207715150b503d6618149c3ee512175c4ce29137708b4d6c39bfb08"
 bytes = 245563
+
+[captures-video-flmonly-find-hit]
+into = "captures-video/flmonly-find-hit"
+include = ["capture.avi", "meta.json"]
+exclude = []
+on_demand = true
+key = "v2/captures-video-flmonly-find-hit-ecf996aebd5d4ed5.tar.zst"
+sha256 = "ecf996aebd5d4ed5672644f82950ef1fd1f2338b3faeacea87c2951b7b002119"
+bytes = 1574083
