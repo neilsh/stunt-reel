@@ -400,10 +400,19 @@ def _panel_size(
     return max(width for width, _ in sizes), max(height for _, height in sizes)
 
 
-def draw_sheet(rendered: list[RenderedCell], out: Path) -> None:
-    """Writes every cell as a row: its label, then the stand-in and the original side by side."""
+def draw_sheet(
+    rendered: list[RenderedCell], out: Path, labels: Sequence[str] | None = None
+) -> None:
+    """Writes every cell as a row: its label, then the stand-in and the original side by side.
+
+    ``labels[i]``, when given, replaces row ``i``'s :meth:`Cell.label`.
+    """
+    if labels is None:
+        labels = [row.cell.label() for row in rendered]
+    elif len(labels) != len(rendered):
+        raise ValueError(f"{len(labels)} labels for {len(rendered)} rows")
     panel_width, panel_height = _panel_size(rendered)
-    text_width = max(len(row.cell.label()) * 6 + 2 * MARGIN for row in rendered)
+    text_width = max(len(label) * 6 + 2 * MARGIN for label in labels)
     width = max(2 * panel_width + GAP, text_width) + 2 * MARGIN
     height = TITLE_HEIGHT + len(rendered) * (LABEL_HEIGHT + panel_height + GAP) + MARGIN
     sheet = Image.new("RGB", (width, height), BACKGROUND)
@@ -412,8 +421,8 @@ def draw_sheet(rendered: list[RenderedCell], out: Path) -> None:
     draw.text((MARGIN, 1), "stand-in model", fill=TEXT)
     draw.text((MARGIN + panel_width + GAP, 1), "original shape", fill=TEXT)
     top = TITLE_HEIGHT
-    for row in rendered:
-        draw.text((MARGIN, top), row.cell.label(), fill=TEXT)
+    for row, label in zip(rendered, labels, strict=True):
+        draw.text((MARGIN, top), label, fill=TEXT)
         image_top = top + LABEL_HEIGHT
         for column, path in enumerate((row.standin, row.original)):
             left = MARGIN + column * (panel_width + GAP)
@@ -436,8 +445,9 @@ def default_out() -> Path:
     return REPO_ROOT / SHEET_DIR / "sheet.png"
 
 
-def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+def add_shared_args(parser: argparse.ArgumentParser, *, tile: int = DEFAULT_TILE) -> None:
+    """Adds the options ``prop_sheet`` and ``blind_sheet`` share: which props, from which packs
+    and archive, drawn in which views at which tile edge."""
 
     def groups(text: str) -> set[str]:
         return {item.strip() for item in text.split(",") if item.strip()}
@@ -458,12 +468,6 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
             parser.error("--packs needs at least one pack name")
         return names
 
-    parser.add_argument(
-        "--out",
-        type=Path,
-        default=None,
-        help="sheet PNG (default: build/scratch/prop-sheet/sheet.png)",
-    )
     parser.add_argument("--no-build", action="store_true", help="reuse the release binary")
     parser.add_argument(
         "--archive", type=Path, default=REPO_ROOT / SUPERSET, help="archive holding the shapes"
@@ -500,39 +504,56 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--views", default=DEFAULT_VIEWS, help="views to draw, left to right")
     parser.add_argument(
-        "--tile", type=int, default=DEFAULT_TILE, help="edge of one square view tile, in pixels"
+        "--tile", type=int, default=tile, help="edge of one square view tile, in pixels"
     )
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument(
+        "--out",
+        type=Path,
+        default=None,
+        help="sheet PNG (default: build/scratch/prop-sheet/sheet.png)",
+    )
+    add_shared_args(parser)
     return parser.parse_args(argv)
+
+
+def prepare(args: argparse.Namespace, prog: str = "prop_sheet") -> list[Cell] | int:
+    """The cells ``args`` selects, after checking the archive and building the release binary
+    unless ``--no-build``; or the exit code, with the reason on stderr prefixed ``prog``."""
+    try:
+        props = read_props(args.props)
+        cells = mapped_cells(read_packs(args.packs_dir, args.packs), props)
+    except (OSError, TypeError, ValueError) as err:
+        print(f"{prog}: {err}", file=sys.stderr)
+        return 2
+    cells = select_cells(cells, props, groups=args.group, ids=args.ids)
+    if not cells:
+        print(f"{prog}: no props", file=sys.stderr)
+        return 1
+    if not args.archive.is_file():
+        print(f"{prog}: no archive {args.archive} (run mise run superset-all)", file=sys.stderr)
+        return 2
+    if not args.no_build:
+        if binary_locked(binary_path()):
+            print(f"{prog}: release binary is in use; rerun with --no-build", file=sys.stderr)
+            return 2
+        try:
+            parity_pipeline.build_release()
+        except parity_pipeline.CommandError as err:
+            print(f"{prog}: {err}", file=sys.stderr)
+            return 1
+    return cells
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
     out = args.out or default_out()
-    try:
-        props = read_props(args.props)
-        cells = mapped_cells(read_packs(args.packs_dir, args.packs), props)
-    except (OSError, TypeError, ValueError) as err:
-        print(f"prop_sheet: {err}", file=sys.stderr)
-        return 2
-    cells = select_cells(cells, props, groups=args.group, ids=args.ids)
-    if not cells:
-        print("prop_sheet: no props", file=sys.stderr)
-        return 1
-    if not args.archive.is_file():
-        print(
-            f"prop_sheet: no archive {args.archive} (run mise run superset-all)",
-            file=sys.stderr,
-        )
-        return 2
-    if not args.no_build:
-        if binary_locked(binary_path()):
-            print("prop_sheet: release binary is in use; rerun with --no-build", file=sys.stderr)
-            return 2
-        try:
-            parity_pipeline.build_release()
-        except parity_pipeline.CommandError as err:
-            print(f"prop_sheet: {err}", file=sys.stderr)
-            return 1
+    cells = prepare(args)
+    if isinstance(cells, int):
+        return cells
     out.parent.mkdir(parents=True, exist_ok=True)
     work = out.parent / f"{out.stem}-work"
     shutil.rmtree(work, ignore_errors=True)
