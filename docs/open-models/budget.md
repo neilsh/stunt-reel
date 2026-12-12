@@ -20,11 +20,11 @@ A template builds within it, and `every_sand3d_model_is_within_its_triangle_budg
 | native peak memory bytes | The process's peak resident memory (`VmHWM`, Linux only) | no |
 | wasm fit ms, wasm heap bytes | With `--wasm`: the player's own `fit_open_models` under `bun`, best of three, and the heap after it | no |
 
-The two gated figures are deterministic: the same tree gives the same bytes and count on any machine.
+The two gated figures are deterministic: the same tree and toolchain give the same bytes and count on any machine (another `zlib` build could deflate to other bytes).
 Timings and memory vary by runner, so they only report.
 _Source: [#2510 decisions](https://github.com/neilsh/stunt-reel/issues/2510#issuecomment-7646446079)._
 
-On 2026-12-12 at `290c564`: 5,850,727 zip bytes, 8,220,734 placed island triangles, native fit about 300 ms, wasm fit about 380 ms in a 4-core cloud container.
+What the fit costs today, natively and as wasm, is in [Open-model load time § 1](../../research/render-perf/open-model-load.md#1-what-the-load-costs).
 
 ## The check
 

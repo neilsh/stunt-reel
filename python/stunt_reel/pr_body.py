@@ -76,7 +76,8 @@ def rewritten_links(body: str) -> list[str]:
 BUDGET_FIGURES = ("zip", "triangles")
 
 #: A prose line waiving budget figures: ``Waived: budget triangles, zip (a reason)``.
-BUDGET_WAIVER = re.compile(r"^Waived: budget ((?:zip|triangles)(?:, (?:zip|triangles))*) \S")
+_FIGURE = "|".join(BUDGET_FIGURES)
+BUDGET_WAIVER = re.compile(rf"^Waived: budget ((?:{_FIGURE})(?:, (?:{_FIGURE}))*) \S")
 
 
 def budget_waivers(body: str) -> frozenset[str]:

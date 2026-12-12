@@ -14,6 +14,10 @@ With the cheap fixes of § 2 it takes about 0.9 s natively and, as wasm under No
 The web player's plan bakes the fitted models when the browser load stays over 1 s after the cheap fixes; no browser was measured, but the margin is 0.7 s, and § 4 shows what such a bake costs.
 _Source: [Phase 1: the open-model load in wasm (#2135)](../../work/2026-12/2129_web-player/journal.md#phase-1-the-open-model-load-in-wasm-2135)._
 
+On `main` at `290c564` (2026-12-12), after the later fixes of #2446 and #2461, `mise run open-model-budget -- --wasm` measured the fit at about 300 ms natively and 370-380 ms as wasm, each the best of three, with a wasm heap of 176,160,768 bytes after them.
+That wasm figure ran under `bun`, whose engine is JavaScriptCore, not the Node V8 of the figures above, so the two are not comparable.
+_Source: [PR 2539](https://github.com/neilsh/stunt-reel/pull/2539), measured twice in 4-core cloud containers._
+
 ## 2. Cheap fixes
 
 Each left the loaded models identical (the same `Debug` digest, or byte-identical render stores for #2190).

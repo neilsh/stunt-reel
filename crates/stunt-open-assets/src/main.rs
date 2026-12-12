@@ -144,14 +144,14 @@ fn peak_rss_bytes() -> Option<u64> {
 /// The budget figures of the checkout at `root`, as one JSON object.
 fn budget(root: &Path) -> Result<String, String> {
     let mut best = f64::INFINITY;
-    let mut models = None;
+    let mut triangles = 0;
     for _ in 0..3 {
         let started = std::time::Instant::now();
         let fitted = fit(&recording(root))?;
         best = best.min(started.elapsed().as_secs_f64() * 1000.0);
-        models = Some(fitted);
+        // Each fit is dropped before the next, so the peak holds one set of models.
+        triangles = placed_triangles(&fitted);
     }
-    let triangles = models.as_ref().map_or(0, placed_triangles);
     let peak = peak_rss_bytes().map_or_else(|| "null".to_owned(), |b| b.to_string());
     Ok(format!(
         "{{\"placed_triangles\": {triangles}, \"fit_ms\": {best:.1}, \"peak_rss_bytes\": {peak}}}"

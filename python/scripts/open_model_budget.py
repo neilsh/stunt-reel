@@ -26,11 +26,11 @@ from pathlib import Path
 from typing import Any
 
 from stunt_reel.open_assets import OpenAssetsError, build
-from stunt_reel.pr_body import budget_waivers
+from stunt_reel.pr_body import BUDGET_FIGURES, budget_waivers
 
 RULES = Path("data/open/rules/budget.toml")
 #: The gated figures by their waiver name.
-GATED = {"zip": "zip_bytes", "triangles": "placed_triangles"}
+GATED = dict(zip(BUDGET_FIGURES, ("zip_bytes", "placed_triangles"), strict=True))
 #: Every figure, in table order, with its label.
 LABELS = {
     "zip_bytes": "open-assets zip bytes",
@@ -146,12 +146,14 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         head = figures(args.root, wasm=args.wasm)
-    except BudgetError as err:
+        base = None
+        if args.baseline and args.baseline.is_file():
+            base = json.loads(args.baseline.read_text(encoding="utf-8"))
+        rules = tomllib.loads((args.root / RULES).read_text(encoding="utf-8"))
+        body = args.body_file.read_text(encoding="utf-8") if args.body_file else ""
+    except (BudgetError, OSError, json.JSONDecodeError, tomllib.TOMLDecodeError) as err:
         print(f"open-model-budget: {err}", file=sys.stderr)
         return 2
-    base = None
-    if args.baseline and args.baseline.is_file():
-        base = json.loads(args.baseline.read_text(encoding="utf-8"))
     if args.save:
         args.save.parent.mkdir(parents=True, exist_ok=True)
         args.save.write_text(json.dumps(head, indent=1) + "\n", encoding="utf-8", newline="\n")
@@ -160,8 +162,6 @@ def main(argv: list[str] | None = None) -> int:
         report.append("\nNo main figures to compare with, so nothing gates.")
     failures: list[str] = []
     if args.gate and base is not None:
-        rules = tomllib.loads((args.root / RULES).read_text(encoding="utf-8"))
-        body = args.body_file.read_text(encoding="utf-8") if args.body_file else ""
         waived = budget_waivers(body)
         failures = gate_failures(base, head, rules, waived)
         if waived:
