@@ -17,7 +17,7 @@ const MAUVE: Paint = Paint {
 };
 
 /// The pennants' orange: the effect ramp's orange end, which the island recolour leaves alone.
-const ORANGE: Paint = Paint {
+pub(super) const ORANGE: Paint = Paint {
     base: 200,
     dim: 0,
     bright: 1,

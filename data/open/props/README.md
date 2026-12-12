@@ -59,6 +59,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 - Playground props (issue #2275): `0x3F42` draws `swing:set` (tan A-frames, a top bar and three dark seats on hangers) and `0x404F` `seesaw` (a footing, a wedge pivot and a tilted plank with end handles), from pictures of the shape (`towers.rs`).
   The flat line figures `0x0459`-`0x045B` stay on `pylon`, whose zero-height box draws them flat like the game's.
 - The rest of the MISCELLA props (issue #2291): `prop:coffin`, `prop:grave`, `prop:haystack`, `prop:beams:1`/`:2`, `prop:gun:bipod`, `prop:pool` and `prop:lean-to` (`props.rs`), slab tables read from the prop sheet; the gun on its bipod and the pool follow the larger views, and the sheet shows the readings hold.
+- Flags redrawn after the open-model audit (issue #2343): boxes from `shapes.csv`; new `flag:union` (a cross and saltire), `flag:triangle` (a hoist triangle over bands), `flag:stripes` (two stripes and a star) and `flag:pennant` (a triangular cloth on a tan pole) patterns, a third `flag:cross` colour for a bordered cross, the `olive`, `rust` and `gold` flag colours (`gold` the effect ramp's 203, which the island recolour keeps yellow), and `marker:triangle:orange` (0x05A5, a flat orange triangle at the top of its box, as the game draws it), each picked from a picture of the shape; the `0x3Dxx` flag rows set here take `yaw = 2`, as their sheets show the game's flying the other way.
 
 ## Keys
 

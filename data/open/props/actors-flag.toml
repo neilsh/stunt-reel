@@ -3,11 +3,6 @@
 group = "actors-flag"
 
 [[prop]]
-id = 0x05A5
-solid = true
-generator = "flag:canton:red-blue-blue"
-
-[[prop]]
 id = 0x0701
 solid = true
 generator = "flag:bands-h:red-white"
@@ -120,12 +115,12 @@ generator = "flag:bands-v:green-white-red"
 [[prop]]
 id = 0x072E
 solid = true
-generator = "flag:cross:blue-red"
+generator = "flag:union:navy-white-red"
 
 [[prop]]
 id = 0x072F
 solid = true
-generator = "flag:canton:red-blue-blue"
+generator = "flag:plain:navy"
 
 [[prop]]
 id = 0x0731
