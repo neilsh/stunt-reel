@@ -1,5 +1,6 @@
 //! Generators for the marker family of issue #2091's follow-up: targets, hands, a totem, a plain
-//! panel and checkered air-race flags, each a clean-room mesh named by its form in a unit box on `y = 0`.
+//! panel, a down-pointing triangle and checkered air-race flags, each a clean-room mesh named by its
+//! form in a unit box on `y = 0`.
 
 #![expect(
     clippy::arithmetic_side_effects,
@@ -9,7 +10,7 @@
 use super::nature::hexahedron;
 use super::{
     CREAM, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE,
-    area_squared, cuboid, tri,
+    area_squared, cuboid, quad, tri,
 };
 
 /// The navy at index 208, unshaded: its ramp's brighter steps leave the island palette.
@@ -39,6 +40,7 @@ const NAMES: &[&str] = &[
     "marker:race-flag:red-black",
     "marker:race-flag:hex",
     "marker:billboard:logo",
+    "marker:triangle:orange",
 ];
 
 /// The mesh for the marker generator `name`, or `None` for another name.
@@ -60,6 +62,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "marker:race-flag:red-black" => checker_pylon(m, STEEL_RED),
         "marker:race-flag:hex" => hex_pylon(m),
         "marker:billboard:logo" => logo_billboard(m),
+        "marker:triangle:orange" => down_triangle(m),
         _ => return None,
     }
     Some(mesh)
@@ -368,6 +371,34 @@ fn logo_billboard(mesh: &mut OpenModelMesh) {
     }
 }
 
+/// The pennants' orange: the effect ramp's orange end, which the island recolour leaves alone.
+const PENNANT_ORANGE: Paint = Paint {
+    base: 200,
+    dim: 0,
+    bright: 1,
+};
+
+/// Appends the flat orange triangle at the top of its box, as the game draws its shape there: a
+/// closed slab over `x` 0.45..0.55, flat edge at `y = 1` and point at `y = 0.75`, plus a speck at
+/// `y = 0` so the box fit keeps the triangle's height.
+fn down_triangle(mesh: &mut OpenModelMesh) {
+    // The triangle in (z, y), wound clockwise in (z, y) so its caps face outward.
+    let corners = [[0.0, 1.0], [1.0, 1.0], [0.5, 0.75]];
+    let at = |x: f32, [z, y]: [f32; 2]| [x, y, z];
+    let (x0, x1) = (0.45, 0.55);
+    let [a, b, c] = corners;
+    face(mesh, at(x0, a), at(x0, c), at(x0, b), PENNANT_ORANGE);
+    face(mesh, at(x1, a), at(x1, b), at(x1, c), PENNANT_ORANGE);
+    for (&start, &end) in corners.iter().zip(corners.iter().cycle().skip(1)) {
+        quad(
+            mesh,
+            [at(x0, start), at(x0, end), at(x1, end), at(x1, start)],
+            PENNANT_ORANGE,
+        );
+    }
+    cuboid(mesh, [0.49, 0.0, 0.49], [0.51, 0.002, 0.51], PENNANT_ORANGE);
+}
+
 /// Mirrors `mesh` across `x = 0.5`, keeping its faces wound outward.
 fn mirror_x(mesh: &mut OpenModelMesh) {
     for (corners, _) in &mut mesh.triangles {
@@ -410,5 +441,52 @@ mod tests {
         };
         assert!(tip("marker:hand:point") > 0.95);
         assert!(tip("marker:hand:point-left") < 0.05);
+    }
+
+    #[test]
+    fn the_down_triangle_points_down_from_the_top_of_its_box() {
+        let mesh = mesh("marker:triangle:orange").expect("the orange triangle");
+        let shades =
+            PENNANT_ORANGE.base..=PENNANT_ORANGE.base.saturating_add(PENNANT_ORANGE.bright);
+        assert!(
+            mesh.triangles
+                .iter()
+                .all(|(_, paint)| shades.contains(paint)),
+            "every face is orange"
+        );
+        let corners: Vec<[f32; 3]> = mesh
+            .triangles
+            .iter()
+            .flat_map(|(corners, _)| corners.iter().copied())
+            .collect();
+        for axis in [1, 2] {
+            let low = corners.iter().map(|c| c[axis]).fold(1.0f32, f32::min);
+            let high = corners.iter().map(|c| c[axis]).fold(0.0f32, f32::max);
+            assert!(
+                low.abs() < 1e-6 && (high - 1.0).abs() < 1e-6,
+                "axis {axis} spans 0..1"
+            );
+        }
+        assert!(
+            corners.iter().all(|c| (0.45..=0.55).contains(&c[0])),
+            "thin in x"
+        );
+        let (speck, cloth): (Vec<[f32; 3]>, Vec<[f32; 3]>) =
+            corners.iter().copied().partition(|c| c[1] < 0.5);
+        assert!(
+            speck
+                .iter()
+                .all(|c| c[1] <= 0.002 && (c[2] - 0.5).abs() <= 0.01),
+            "below the triangle only a speck holds the box's foot"
+        );
+        let tip = cloth.iter().map(|c| c[1]).fold(1.0f32, f32::min);
+        assert!((tip - 0.75).abs() < 1e-6, "the point is at y = 0.75");
+        assert!(
+            cloth
+                .iter()
+                .filter(|c| (c[1] - 0.75).abs() < 1e-6)
+                .all(|c| (c[2] - 0.5).abs() < 1e-6),
+            "the point is centred"
+        );
     }
 }

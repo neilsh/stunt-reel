@@ -4,8 +4,9 @@ group = "markers"
 
 [[prop]]
 id = 0x3D02
+yaw = 2
 solid = true
-generator = "flag:canton:red-blue-blue"
+generator = "flag:ensign:navy-red-white"
 
 [[prop]]
 id = 0x3D03
@@ -14,8 +15,9 @@ generator = "flag:bands-h:red-white-red"
 
 [[prop]]
 id = 0x3D04
+yaw = 2
 solid = true
-generator = "flag:hoist:black-blue-yellow"
+generator = "flag:chevron:black-blue-yellow"
 
 [[prop]]
 id = 0x3D05
@@ -139,18 +141,21 @@ generator = "flag:cross:white-blue"
 
 [[prop]]
 id = 0x3D1D
+yaw = 2
 solid = true
-generator = "flag:plain:red"
+generator = "flag:pennant:red"
 
 [[prop]]
 id = 0x3D1E
+yaw = 2
 solid = true
-generator = "flag:bands-h:red-white-black"
+generator = "flag:pennant:olive"
 
 [[prop]]
 id = 0x3D1F
+yaw = 2
 solid = true
-generator = "flag:bands-v:blue-white-red"
+generator = "flag:pennant:gold"
 
 [[prop]]
 id = 0x3D20
@@ -235,8 +240,9 @@ generator = "flag:bands-v:green-white-yellow"
 
 [[prop]]
 id = 0x3D30
+yaw = 2
 solid = true
-generator = "flag:disc:white-blue"
+generator = "flag:stripes:white-navy"
 
 [[prop]]
 id = 0x3D31
@@ -340,13 +346,15 @@ generator = "sign"
 
 [[prop]]
 id = 0x3D45
+yaw = 2
 solid = true
-generator = "flag:cross:red-white"
+generator = "flag:cross:red-white-navy"
 
 [[prop]]
 id = 0x3D46
+yaw = 2
 solid = true
-generator = "flag:hoist:white-blue-red"
+generator = "flag:triangle:white-navy-red"
 
 [[prop]]
 id = 0x3D47
@@ -405,8 +413,9 @@ generator = "post"
 
 [[prop]]
 id = 0x3D52
+yaw = 2
 solid = true
-generator = "flag:bands-h:red-white-black"
+generator = "flag:triangle:green-red-white-black"
 
 [[prop]]
 id = 0x3D53
@@ -465,8 +474,9 @@ generator = "flag:hoist:red-green-black"
 
 [[prop]]
 id = 0x3D5E
+yaw = 2
 solid = true
-generator = "flag:cross:blue-red"
+generator = "flag:union:navy-white-red"
 
 [[prop]]
 id = 0x3D5F
