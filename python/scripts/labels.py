@@ -35,6 +35,8 @@ PRIORITY_P1 = "priority:p1"
 PRIORITY_P2 = "priority:p2"
 PRIORITY_P3 = "priority:p3"
 PRIORITIES = (PRIORITY_P0, PRIORITY_P1, PRIORITY_P2, PRIORITY_P3)
+#: Parked for someday, not soon; not a rank, so the queue skips the issue outright.
+PRIORITY_DEFERRED = "priority:deferred"
 
 #: Verification or closing contract, orthogonal to ``area:`` (omitted = standard change).
 TYPE_RESEARCH = "type:research"
@@ -141,6 +143,11 @@ CATALOG: tuple[LabelSpec, ...] = (
         PRIORITY_P3,
         PRIORITY_COLORS[PRIORITY_P3],
         "Low: nice-to-have cleanup, polish, or deferred debt",
+    ),
+    LabelSpec(
+        PRIORITY_DEFERRED,
+        "9CA3AF",
+        "Parked: an idea to do someday, not soon; the unattended queue skips it",
     ),
     LabelSpec(
         TYPE_RESEARCH,

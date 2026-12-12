@@ -192,6 +192,11 @@ def test_issues_without_ready_for_agent_are_left_out() -> None:
     assert [(item.kind, item.number) for item in got] == [("issue", 8), ("plan", 11)]
 
 
+def test_a_deferred_issue_is_skipped_with_its_reason_even_when_prioritized() -> None:
+    issues = [_issue(1, "priority:deferred", "priority:p1"), _issue(2, "priority:p3")]
+    assert _skips(q.issue_items(issues, [])) == {1: ["priority:deferred"], 2: []}
+
+
 def test_each_mechanical_skip_names_its_reason() -> None:
     issues = [
         _issue(1, "status:in-progress"),

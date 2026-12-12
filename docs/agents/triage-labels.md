@@ -47,8 +47,9 @@ When filing an issue, agents leave `priority:` unset so unprioritized items stan
 | `priority:p1` | High: current milestone or high-leverage fidelity, perf, or workflow win |
 | `priority:p2` | Normal: standard backlog work |
 | `priority:p3` | Low: nice-to-have cleanup, polish, or deferred debt |
+| `priority:deferred` | Parked: an idea to do someday, not soon. Not a rank: `mise run queue` skips it until the label is removed, and it may sit beside a `priority:` label |
 
-`mise run queue` sorts `status:ready-for-agent` and `status:needs-plan` items from `priority:p0` down to `priority:p3`, then unprioritized items (marked `unprioritized`), breaking equal-priority ties with `ready-for-agent` before `needs-plan` and then issue number.
+`mise run queue` sorts `status:ready-for-agent` and `status:needs-plan` items from `priority:p0` down to `priority:p3`, then unprioritized items (marked `unprioritized`), breaking equal-priority ties with `ready-for-agent` before `needs-plan` and then issue number. An item labelled `priority:deferred` is listed with that skip reason and never picked.
 
 ## Category roles
 

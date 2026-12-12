@@ -62,7 +62,7 @@ def test_catalog_entries_have_valid_unique_names_colors_and_descriptions() -> No
 
 
 def test_priority_reserves_warm_vivid_and_gray_while_other_prefixes_stay_muted_cool() -> None:
-    priority_specs = [spec for spec in labels.CATALOG if spec.name.startswith(_PRIORITY_PREFIX)]
+    priority_specs = [spec for spec in labels.CATALOG if spec.name in labels.PRIORITIES]
     priority_colors = {spec.color for spec in priority_specs}
     assert len(priority_colors) == len(labels.PRIORITIES)
     for spec in priority_specs:
