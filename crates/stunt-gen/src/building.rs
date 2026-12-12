@@ -22,7 +22,7 @@ use crate::parts::symbol::{Symbol, symbols};
 use crate::parts::text::letters;
 use crate::parts::tone::{contrast, darker};
 use crate::parts::wall::{Plan, Side, facing, footprint, walls};
-use crate::solid::{Solid, facing as fan};
+use crate::solid::{Solid, facing as fan, taper_box};
 use crate::template::{Site, Template, hex, hexes, some_hex};
 
 /// The building template.
@@ -180,6 +180,9 @@ pub struct Mass {
     /// An awning over its front wall.
     #[serde(default)]
     pub awning: Option<Awning>,
+    /// Battlements along the top of a flat roof, inside the mass's height (#2565).
+    #[serde(default)]
+    pub crenel: bool,
 }
 
 /// What a building row says.
@@ -244,21 +247,25 @@ impl Template for Building {
                 panes: true,
                 windows: true,
                 text: true,
+                crenel: true,
             },
             Detail {
                 panes: false,
                 windows: true,
                 text: true,
+                crenel: true,
             },
             Detail {
                 panes: false,
                 windows: false,
                 text: true,
+                crenel: true,
             },
             Detail {
                 panes: false,
                 windows: false,
                 text: false,
+                crenel: false,
             },
         ];
         let mut chosen = levels[levels.len() - 1];
@@ -280,6 +287,7 @@ struct Detail {
     panes: bool,
     windows: bool,
     text: bool,
+    crenel: bool,
 }
 
 /// The triangles `p` draws at `d`.
@@ -304,7 +312,15 @@ fn parts(p: &BuildingParams, site: &Site, d: Detail) -> Vec<(Solid, [u8; 3], Loo
             (fx1 - 0.5) * w,
             (fz1 - 0.5) * l,
         ];
-        let (y0, top) = (mass.y0 * h, (mass.y0 + mass.h) * h);
+        let (y0, mut top) = (mass.y0 * h, (mass.y0 + mass.h) * h);
+        // Battlements stand inside the mass's height, on a flat roof.
+        let merlon_h = if mass.crenel && d.crenel && mass.roof == Roof::Flat {
+            ((top - y0) * 0.12).clamp(0.4, 1.0)
+        } else {
+            0.0
+        };
+        let merlon_top = top;
+        top -= merlon_h;
         let pitch = mass
             .pitch
             .unwrap_or_else(|| mass.roof.pitch())
@@ -434,7 +450,47 @@ fn parts(p: &BuildingParams, site: &Site, d: Detail) -> Vec<(Solid, [u8; 3], Loo
                 }
             }
         }
+        if merlon_h > 0.0 {
+            for s in merlons(rect, top, merlon_top) {
+                out.push((s, darker(wall, 0.1), Look::Flat));
+            }
+        }
     }
+    out
+}
+
+/// Battlements round the edge of `rect` (`[x0, z0, x1, z1]` in metres) from `y0` to `y1`: a few
+/// merlons along each side, a gap as wide between them.
+fn merlons(rect: [f32; 4], y0: f32, y1: f32) -> Vec<Solid> {
+    let [x0, z0, x1, z1] = rect;
+    let thick = ((x1 - x0).min(z1 - z0) * 0.08).clamp(0.3, 0.8);
+    let mut out = Vec::new();
+    let mut along = |lo: [f32; 2], hi: [f32; 2], x_axis: bool| {
+        let len = if x_axis { hi[0] - lo[0] } else { hi[1] - lo[1] };
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "3..=7"
+        )]
+        let n = ((len / 3.0).round().clamp(3.0, 7.0)) as u32;
+        #[expect(clippy::cast_precision_loss, reason = "at most 7")]
+        let step = len / (2 * n - 1) as f32;
+        for k in 0..n {
+            #[expect(clippy::cast_precision_loss, reason = "at most 7")]
+            let a = 2.0 * k as f32 * step;
+            let (a0, a1) = (a, a + step);
+            let (lo3, hi3) = if x_axis {
+                ([lo[0] + a0, y0, lo[1]], [lo[0] + a1, y1, lo[1] + thick])
+            } else {
+                ([lo[0], y0, lo[1] + a0], [lo[0] + thick, y1, lo[1] + a1])
+            };
+            out.push(taper_box([0.0; 4], false).fit(lo3, hi3));
+        }
+    };
+    along([x0, z0], [x1, z0], true);
+    along([x0, z1 - thick], [x1, z1], true);
+    along([x0, z0], [x0, z1], false);
+    along([x1 - thick, z0], [x1, z1], false);
     out
 }
 
@@ -637,6 +693,7 @@ mod tests {
                 panes: true,
                 windows: true,
                 text: true,
+                crenel: true,
             },
         );
         let strips = cost(
@@ -646,6 +703,7 @@ mod tests {
                 panes: false,
                 windows: true,
                 text: true,
+                crenel: true,
             },
         );
         let bare = cost(
@@ -655,6 +713,7 @@ mod tests {
                 panes: false,
                 windows: false,
                 text: false,
+                crenel: false,
             },
         );
         assert!(full > strips && strips > bare, "{full} {strips} {bare}");

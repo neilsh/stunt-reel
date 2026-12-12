@@ -8,6 +8,10 @@
 
 use serde::Deserialize;
 
+mod block;
+mod facade;
+mod gabled;
+
 use crate::building::{Awning, Axis, Bands, Building, BuildingParams, Emblem, Mass};
 use crate::model::Model;
 use crate::parts::front::Shape;
@@ -38,6 +42,32 @@ pub enum Kind {
     Hotel,
     /// Plain low offices or works: one to three flat-roofed blocks.
     LowBlock,
+    /// An office: bars, an H, an L or a courtyard of storeys, flat or hipped roofs.
+    Office,
+    /// A tower: a tall stepped or slab block, often on a base.
+    Tower,
+    /// A compound: several separate blocks on a shared lot.
+    Compound,
+    /// A pad: a flat apron, slab or platform with a low block or shed on it.
+    Pad,
+    /// A station: a low hall with a canopy or a small control tower.
+    Station,
+    /// A hospital: a white slab with a wing and an H sign.
+    Hospital,
+    /// A barn: a tall roofed shed with a big door, round or gabled.
+    Barn,
+    /// A house: one or two gabled volumes with a porch.
+    House,
+    /// A row of small gabled cottages.
+    Cottages,
+    /// A shopfront: a facade with awnings, a false front or a stripe.
+    Shopfront,
+    /// A cafe: a low building with a patio, umbrellas or an open canopy.
+    Cafe,
+    /// A hut: an octagonal or square thatched hut.
+    Hut,
+    /// A castle: a walled keep with battlements and corner towers.
+    Castle,
 }
 
 /// The architecture a row asks for: it sets the wall materials, roof forms and pitch.
@@ -252,6 +282,19 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Store => store(f, site, &mut r),
         Kind::Hotel => hotel(f, site, &mut r),
         Kind::LowBlock => low_block(f, site, &mut r),
+        Kind::Office => block::office(f, site, &mut r),
+        Kind::Tower => block::tower(f, site, &mut r),
+        Kind::Compound => block::compound(f, site, &mut r),
+        Kind::Pad => block::pad(f, site, &mut r),
+        Kind::Station => block::station(f, site, &mut r),
+        Kind::Hospital => block::hospital(f, site, &mut r),
+        Kind::Barn => gabled::barn(f, site, &mut r),
+        Kind::House => gabled::house(f, site, &mut r),
+        Kind::Cottages => gabled::cottages(f, site, &mut r),
+        Kind::Hut => gabled::hut(f, site, &mut r),
+        Kind::Shopfront => facade::shopfront(f, site, &mut r),
+        Kind::Cafe => facade::cafe(f, site, &mut r),
+        Kind::Castle => facade::castle(f, site, &mut r),
     };
     b.front = front;
     reach_top(&mut b);
@@ -1149,13 +1192,26 @@ mod tests {
     use super::*;
     use crate::building::{DESIGN_MASSES, check_up_to};
 
-    const KINDS: [Kind; 6] = [
+    const KINDS: [Kind; 19] = [
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
         Kind::Store,
         Kind::Hotel,
         Kind::LowBlock,
+        Kind::Office,
+        Kind::Tower,
+        Kind::Compound,
+        Kind::Pad,
+        Kind::Station,
+        Kind::Hospital,
+        Kind::Barn,
+        Kind::House,
+        Kind::Cottages,
+        Kind::Shopfront,
+        Kind::Cafe,
+        Kind::Hut,
+        Kind::Castle,
     ];
 
     const STYLES: [Option<Style>; 8] = [
