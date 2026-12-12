@@ -17,7 +17,7 @@ The fit multiplies its inputs four to five times over, so the bytes are in the f
 ## Decision
 
 * **The fit runs in a Web Worker.**
-  The page starts a worker as soon as it loads; the worker instantiates the player's own wasm module, reads the open-assets zip into a `MemSource`, runs `load_open_models`, and posts the result back.
+  The page starts a worker as soon as it loads; the worker instantiates the player's own wasm module, reads the open-assets zip into a `MemSource` (from #2491 and #2403 the base zip plus any film and order zips the page asks for, [ADR 0069](0069-open-models-draw-from-an-ordered-list-of-shape-packs.md)), runs `load_open_models`, and posts the result back.
   The page's thread keeps drawing (the kit film with its own `.ALL`, or the empty island with a loading note) and swaps the open models in when they arrive.
   Because the worker starts at page load, a visitor who drops a film or turns open models on a second or two later usually finds them ready.
 * **The worker hands the models over as `postcard` bytes.**

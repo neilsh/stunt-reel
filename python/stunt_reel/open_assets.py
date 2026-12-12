@@ -1,6 +1,8 @@
 """The web player's open-assets zip: the files the open-model fit reads, checked and credited.
 
-The worker fetches one content-named zip and fits the open models from it (ADR 0068).
+The worker fetches a content-named base zip and fits the open models from it (ADR 0068); a lazy
+pack's own zip (the posed ``people``, #2491) is fetched and fitted with it only for a film that
+needs one of its ids.
 :func:`build` takes the file list ``stunt-open-assets`` prints, refuses a pack file whose pack
 records no ``licence`` in ``PACK.toml`` or whose bytes are not pinned in the pack's
 ``HASHES.tsv``, adds each used pack's ``PACK.toml`` and the licence files above its used files,
@@ -11,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import subprocess
 import tomllib
 import zipfile
 from dataclasses import dataclass, field
@@ -18,7 +21,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 
 if TYPE_CHECKING:
-    from collections.abc import Iterable, Sequence
+    from collections.abc import Iterable, Mapping, Sequence
 
 #: Where the packs sit below the checkout.
 PACKS = PurePosixPath("assets/packs")
@@ -65,6 +68,8 @@ class OpenAssetsZip:
     data: bytes
     credits: list[PackCredit]
     members: list[str]
+    #: The file name's prefix: ``open-assets`` for the base zip, ``open-<pack>`` for a lazy one.
+    prefix: str = "open-assets"
 
     @property
     def sha256(self) -> str:
@@ -74,7 +79,7 @@ class OpenAssetsZip:
     @property
     def name(self) -> str:
         """The zip's content-named file name."""
-        return f"open-assets-{self.sha256[:16]}.zip"
+        return f"{self.prefix}-{self.sha256[:16]}.zip"
 
 
 def _pack_of(path: str) -> tuple[str, PurePosixPath] | None:
@@ -206,8 +211,9 @@ def _member(zf: zipfile.ZipFile, name: str, data: bytes) -> None:
     zf.writestr(info, data, compresslevel=9)
 
 
-def build(root: Path, files: Sequence[str]) -> OpenAssetsZip:
-    """The zip of *files* (paths below the checkout *root*), with licences and credits.
+def build(root: Path, files: Sequence[str], prefix: str = "open-assets") -> OpenAssetsZip:
+    """The zip of *files* (paths below the checkout *root*), with licences and credits, named
+    with *prefix*.
 
     Raises OpenAssetsError when a file is missing, a pack has no ``licence``, or a pack file's
     bytes differ from its ``HASHES.tsv`` pin or have none.
@@ -242,5 +248,98 @@ def build(root: Path, files: Sequence[str]) -> OpenAssetsZip:
             _member(zf, name, (root / name).read_bytes())
         _member(zf, "CREDITS.md", credits_markdown(pack_credits).encode())
     return OpenAssetsZip(
-        data=out.getvalue(), credits=pack_credits, members=[*ordered, "CREDITS.md"]
+        data=out.getvalue(),
+        credits=pack_credits,
+        members=[*ordered, "CREDITS.md"],
+        prefix=prefix,
+    )
+
+
+def pack_ids(root: Path, pack: str) -> list[int]:
+    """The prop ids the ``data/open/packs/<pack>.toml`` table's rows map, sorted."""
+    path = root / "data/open/packs" / f"{pack}.toml"
+    try:
+        table = tomllib.loads(path.read_text(encoding="utf-8"))
+    except (OSError, tomllib.TOMLDecodeError) as err:
+        raise OpenAssetsError(f"{path}: unreadable pack table ({err})") from err
+    ids = set()
+    for kind in ("asset", "template"):
+        for row in table.get(kind, []):
+            ids.update([row["id"]] if "id" in row else [])
+            ids.update(row.get("ids", []))
+    return sorted(ids)
+
+
+#: The command that lists the files a fit reads (``crates/stunt-open-assets``).
+FIT_FILES = ["cargo", "run", "--locked", "--release", "-q", "-p", "stunt-open-assets", "--"]
+
+
+@dataclass
+class Split:
+    """The files of the base zip, each film pack's zip and each pack's order zip (#2403)."""
+
+    base: list[str]
+    film: dict[str, list[str]]
+    order: dict[str, list[str]]
+
+
+def table_packs(root: Path) -> list[str]:
+    """The packs with a ``data/open/packs/<name>.toml`` table below *root*, sorted."""
+    return sorted(p.stem for p in (root / "data/open/packs").glob("*.toml"))
+
+
+def split(
+    root: Path,
+    default: Iterable[str],
+    without: Mapping[str, Iterable[str]],
+    generated: Iterable[str],
+    only: Mapping[str, Iterable[str]],
+) -> Split:
+    """Divide the default fit's files into the zips the page fetches.
+
+    *default* is the default-order fit's files; *without* maps each ``film`` pack (fetched only
+    for a film naming one of its ids) to the files of the default fit less that pack; *generated*
+    is the fit with ``generated`` alone; *only* maps each table pack to the fit with that pack
+    alone.
+    The film zip holds what only its pack reads under the default order; the base holds the
+    rest of the default fit, the ``generated``-alone fit and every non-film table; an order zip
+    holds what a pack's own fit reads that the base and its film zip do not.
+    A file sits in one zip.
+    """
+    default_set = set(default)
+    film = {pack: sorted(default_set - set(files)) for pack, files in without.items()}
+    film_all = {f for files in film.values() for f in files}
+    tables = {f"data/open/packs/{pack}.toml" for pack in table_packs(root) if pack not in without}
+    base = sorted((default_set | set(generated) | tables) - film_all)
+    held = set(base) | film_all
+    order = {}
+    for pack, files in sorted(only.items()):
+        rest = sorted(set(files) - held - set(film.get(pack, ())))
+        if rest:
+            order[pack] = rest
+            held |= set(rest)
+    return Split(base=base, film=film, order=order)
+
+
+def fit_files(root: Path, *args: str) -> list[str]:
+    """The files ``stunt-open-assets *args*`` prints for the checkout *root*.
+
+    Raises OpenAssetsError when the command fails.
+    """
+    done = subprocess.run(  # noqa: S603 - our own cargo
+        [*FIT_FILES, *args, str(root)], capture_output=True, text=True, check=False
+    )
+    if done.returncode != 0:
+        raise OpenAssetsError(f"stunt-open-assets {' '.join(args)}: {done.stderr.strip()}")
+    return [line for line in done.stdout.splitlines() if line]
+
+
+def split_checkout(root: Path, film_packs: Sequence[str]) -> Split:
+    """:func:`split` of the checkout *root*, its lists read from ``stunt-open-assets``."""
+    return split(
+        root,
+        fit_files(root),
+        {pack: fit_files(root, "--without", pack) for pack in film_packs},
+        fit_files(root, "--only", "generated"),
+        {pack: fit_files(root, "--only", pack) for pack in table_packs(root)},
     )

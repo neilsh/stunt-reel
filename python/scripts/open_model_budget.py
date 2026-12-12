@@ -1,6 +1,6 @@
 """Print the open models' load and size budget, and compare it with main's (#2510).
 
-The figures (``docs/open-models/budget.md``): the open-assets zip's bytes, the island's placed
+The figures (``docs/open-models/budget.md``): the open-assets base zip's bytes, the island's placed
 triangles, the native fit's best of three loads in ms and the process's peak resident memory;
 with ``--wasm`` also the player's wasm fit and heap after it. ``--baseline`` names main's
 figures, as ``--save`` wrote them, and the table then shows each change. ``--gate`` fails when a
@@ -25,7 +25,7 @@ from collections.abc import Mapping
 from pathlib import Path
 from typing import Any
 
-from stunt_reel.open_assets import OpenAssetsError, build
+from stunt_reel.open_assets import OpenAssetsError, build, split_checkout
 from stunt_reel.pr_body import BUDGET_FIGURES, budget_waivers
 
 RULES = Path("data/open/rules/budget.toml")
@@ -33,7 +33,7 @@ RULES = Path("data/open/rules/budget.toml")
 GATED = dict(zip(BUDGET_FIGURES, ("zip_bytes", "placed_triangles"), strict=True))
 #: Every figure, in table order, with its label.
 LABELS = {
-    "zip_bytes": "open-assets zip bytes",
+    "zip_bytes": "open-assets base zip bytes",
     "placed_triangles": "placed island triangles",
     "fit_ms": "native fit ms (best of 3)",
     "peak_rss_bytes": "native peak memory bytes",
@@ -114,22 +114,31 @@ def _run(command: list[str]) -> str:
 
 
 def figures(root: Path, *, wasm: bool) -> dict[str, float | None]:
-    """The budget figures of the checkout at *root*."""
-    files = [line for line in _run([*CARGO, str(root)]).splitlines() if line]
+    """The budget figures of the checkout at *root*.
+
+    ``zip_bytes`` is the base zip, which every visit downloads; the film and order zips are
+    fetched on demand and so are not gated. The wasm fit gets the base and film zips, the
+    default order's whole fit, so its figures stay comparable across the split (#2403).
+    """
     try:
-        zipped = build(root, files)
+        parts = split_checkout(root, ["people"])
+        base = build(root, parts.base)
+        film = [build(root, files, f"open-{pack}") for pack, files in parts.film.items()]
     except OpenAssetsError as err:
         raise BudgetError(f"open-assets: {err}") from err
-    out: dict[str, float | None] = {"zip_bytes": len(zipped.data)}
+    out: dict[str, float | None] = {"zip_bytes": len(base.data)}
     out |= json.loads(_run([*CARGO, "--budget", str(root)]))
     if wasm:
         glue = root / WASM_GLUE
         if not (glue / "stunt_player_wasm_bg.wasm").is_file():
             raise BudgetError(f"no wasm in {glue}: run mise run wasm-player first")
         with tempfile.TemporaryDirectory() as scratch:
-            zip_path = Path(scratch) / zipped.name
-            zip_path.write_bytes(zipped.data)
-            out |= json.loads(_run(["bun", str(root / WASM_FIT), str(glue), str(zip_path)]))
+            paths = []
+            for built in (base, *film):
+                path = Path(scratch) / built.name
+                path.write_bytes(built.data)
+                paths.append(str(path))
+            out |= json.loads(_run(["bun", str(root / WASM_FIT), str(glue), *paths]))
     return out
 
 

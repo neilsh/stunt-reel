@@ -1,4 +1,5 @@
-"""The web player's open-assets zip: licence and hash checks, licence files, credits (#2136)."""
+"""The web player's open-assets zips: licence and hash checks, licence files, credits (#2136),
+and a lazy pack's own zip (#2491)."""
 
 from __future__ import annotations
 
@@ -11,7 +12,7 @@ from pathlib import Path
 
 import pytest
 
-from stunt_reel.open_assets import OpenAssetsError, build, credits_markdown
+from stunt_reel.open_assets import OpenAssetsError, Split, build, credits_markdown, split
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python" / "scripts"))
@@ -110,31 +111,32 @@ def test_sand3d_rows_are_credited_by_their_glb_stem(tmp_path: Path) -> None:
     ]
 
 
-def test_the_script_writes_the_zip_and_its_manifest(tmp_path: Path) -> None:
+def _argv(root: Path, *extra: str) -> list[str]:
+    return [
+        *("--root", str(root), *extra),
+        *("--out", str(root / "out"), "--manifest", str(root / "out/open-assets.json")),
+    ]
+
+
+def test_the_script_writes_the_zip_and_its_manifest(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     _tables(tmp_path)
-    listing = tmp_path / "files.txt"
-    listing.write_text("data/open/features.toml\n", encoding="utf-8")
+    parts = Split(base=["data/open/features.toml"], film={}, order={})
+    monkeypatch.setattr(script, "split_checkout", lambda _root, _film: parts)
     out = tmp_path / "out"
     out.mkdir()
     (out / "open-assets-0000000000000000.zip").write_bytes(b"old")
     manifest = out / "open-assets.json"
-    argv = [
-        "--root",
-        str(tmp_path),
-        "--files",
-        str(listing),
-        "--out",
-        str(out),
-        "--manifest",
-        str(manifest),
-    ]
-    assert script.main(argv) == 0
+    assert script.main(_argv(tmp_path)) == 0
     data = json.loads(manifest.read_text(encoding="utf-8"))
     assert [p.name for p in out.glob("*.zip")] == [data["name"]]
     assert hashlib.sha256((out / data["name"]).read_bytes()).hexdigest() == data["sha256"]
     assert data["credits"] == []
-    listing.write_text("data/open/none.toml\n", encoding="utf-8")
-    assert script.main(argv) == 1
+    assert data["order"] == []
+    assert data["packs"] == ["generated"]
+    parts.base[:] = ["data/open/none.toml"]
+    assert script.main(_argv(tmp_path)) == 1
 
 
 def test_every_committed_pack_records_a_licence_and_pins_its_licence_files() -> None:
@@ -148,3 +150,139 @@ def test_every_committed_pack_records_a_licence_and_pins_its_licence_files() -> 
                 ("licence", "license", "ofl.")
             ):
                 assert licence.relative_to(pack).as_posix() in pinned, licence
+
+
+def _lazy_checkout(root: Path, pin: dict[str, bytes] | None = None) -> Split:
+    """A checkout whose ``people`` pack maps two ids to two models, divided as the script does."""
+    _tables(root)
+    (root / "data/open/packs").mkdir()
+    (root / "data/open/packs/people.toml").write_text(
+        '[[asset]]\nid = 0x3B03\nmodels = ["kit/posed/b.glb"]\n\n'
+        '[[asset]]\nids = [0x3B02]\nmodels = ["kit/posed/a.glb"]\n',
+        encoding="utf-8",
+    )
+    files = {"posed/a.glb": b"a", "posed/b.glb": b"b", "car.glb": b"car"}
+    _pack(root, files, TOML, pin)
+    base = ["data/open/features.toml", "assets/packs/kit/car.glb"]
+    posed = [
+        "data/open/packs/people.toml",
+        "assets/packs/kit/posed/a.glb",
+        "assets/packs/kit/posed/b.glb",
+    ]
+    return split(root, [*base, *posed], {"people": base}, base[:1], {"people": posed})
+
+
+def test_a_film_pack_gets_its_own_zip_and_the_base_zip_none_of_its_files(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    parts = _lazy_checkout(tmp_path)
+    monkeypatch.setattr(script, "split_checkout", lambda _root, _film: parts)
+    (tmp_path / "out").mkdir()
+    (tmp_path / "out/open-people-0000000000000000.zip").write_bytes(b"old")
+    assert script.main(_argv(tmp_path, "--lazy", "people")) == 0
+    data = json.loads((tmp_path / "out/open-assets.json").read_text(encoding="utf-8"))
+
+    def names(name: str) -> list[str]:
+        return zipfile.ZipFile(tmp_path / "out" / name).namelist()
+
+    assert not [n for n in names(data["name"]) if "posed" in n or "people" in n]
+    [lazy] = data["lazy"]
+    assert lazy["pack"] == "people"
+    assert lazy["name"].startswith("open-people-")
+    assert lazy["ids"] == [0x3B02, 0x3B03]
+    assert names(lazy["name"]) == [
+        "assets/packs/kit/PACK.toml",
+        "assets/packs/kit/posed/a.glb",
+        "assets/packs/kit/posed/b.glb",
+        "data/open/packs/people.toml",
+        "CREDITS.md",
+    ]
+    assert [c["pack"] for c in lazy["credits"]] == ["kit"]
+    assert data["order"] == []
+    assert sorted(p.name for p in (tmp_path / "out").glob("*.zip")) == sorted(
+        [data["name"], lazy["name"]]
+    )
+    zipped = (tmp_path / "out" / lazy["name"]).read_bytes()
+    assert hashlib.sha256(zipped).hexdigest() == lazy["sha256"]
+    assert len(zipped) == lazy["bytes"]
+
+
+def test_a_film_pack_file_whose_bytes_differ_from_its_pin_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pins = {"posed/a.glb": b"not a", "posed/b.glb": b"b", "car.glb": b"car"}
+    parts = _lazy_checkout(tmp_path, pins)
+    monkeypatch.setattr(script, "split_checkout", lambda _root, _film: parts)
+    assert script.main(_argv(tmp_path, "--lazy", "people")) == 1
+
+
+def _tabled(root: Path, packs: list[str]) -> None:
+    (root / "data/open/packs").mkdir(parents=True)
+    for pack in packs:
+        (root / f"data/open/packs/{pack}.toml").write_text("", encoding="utf-8")
+
+
+def _kenney_lists(root: Path) -> Split:
+    """Packs ``kenney`` and ``people``: kenney's own fit reads a model the default fit does not."""
+    _tabled(root, ["kenney", "people", "picks"])
+    p = "data/open/packs/"
+    default = ["data/open/features.toml", f"{p}picks.toml", "m/pick.glb"]
+    full = [*default, f"{p}people.toml", "m/person.glb"]
+    generated = ["data/open/features.toml"]
+    only = {
+        "kenney": [*generated, f"{p}kenney.toml", "m/wall.glb"],
+        "picks": [*generated, f"{p}picks.toml", "m/pick.glb"],
+        "people": [*generated, f"{p}people.toml", "m/person.glb"],
+    }
+    return split(root, full, {"people": default}, generated, only)
+
+
+def test_the_split_gives_a_film_pack_what_only_it_reads(tmp_path: Path) -> None:
+    parts = _kenney_lists(tmp_path)
+    assert parts.film == {"people": ["data/open/packs/people.toml", "m/person.glb"]}
+
+
+def test_the_base_holds_every_non_film_pack_table(tmp_path: Path) -> None:
+    parts = _kenney_lists(tmp_path)
+    for pack in ("kenney", "picks"):
+        assert f"data/open/packs/{pack}.toml" in parts.base
+    assert "data/open/packs/people.toml" not in parts.base
+
+
+def test_an_order_zip_holds_what_a_pack_reads_beyond_the_base(tmp_path: Path) -> None:
+    parts = _kenney_lists(tmp_path)
+    assert parts.order == {"kenney": ["m/wall.glb"]}
+
+
+def test_no_file_is_in_two_zips(tmp_path: Path) -> None:
+    parts = _kenney_lists(tmp_path)
+    zips = [parts.base, *parts.film.values(), *parts.order.values()]
+    everything = [f for files in zips for f in files]
+    assert len(everything) == len(set(everything))
+
+
+def test_sample_orders_fit_from_the_zips_they_fetch() -> None:
+    """For sample orders of the committed checkout, with and without the film zips fetched, every
+    file the fit reads is in the base, the film zips fetched or the order zips the order needs."""
+    from stunt_reel.open_assets import fit_files, split_checkout  # noqa: PLC0415
+
+    parts = split_checkout(ROOT, ["people"])
+    people = set(parts.film["people"])
+    base = set(parts.base)
+    default = set(fit_files(ROOT))
+    assert default <= base | people
+    orders = {  # the order, the packs it holds, and whether it is the default
+        "kenney": ["kenney"],
+        "picks": ["picks"],
+        "generated": ["generated"],
+        "sand3d": ["sand3d"],
+        "parts": ["parts"],
+    }
+    for order, packs in orders.items():
+        reads = set(fit_files(ROOT, "--only", order))
+        fetched = base | {f for pack in packs for f in parts.order.get(pack, [])}
+        assert reads - people <= fetched, (order, sorted(reads - people - fetched))
+        # a fit holding people reads the people zip, which the page fetches for such a film
+        assert reads & people <= people
+    no_kenney = set(fit_files(ROOT, "--without", "kenney"))
+    assert no_kenney - people <= base, sorted(no_kenney - people - base)

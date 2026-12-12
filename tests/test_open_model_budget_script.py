@@ -36,7 +36,7 @@ def test_growth_past_the_threshold_fails_naming_the_figure() -> None:
 def test_a_waiver_passes_only_its_figure() -> None:
     head = BASE | {"zip_bytes": 2000, "placed_triangles": 200}
     [failure] = gate_failures(BASE, head, RULES, frozenset({"triangles"}))
-    assert failure.startswith("open-assets zip bytes")
+    assert failure.startswith("open-assets base zip bytes")
 
 
 def test_timings_and_a_switched_off_figure_never_gate() -> None:
@@ -59,4 +59,4 @@ def test_the_table_shows_main_this_and_the_change() -> None:
 
 
 def test_the_table_without_main_leaves_main_blank() -> None:
-    assert "| open-assets zip bytes |  | 1,000 |  |" in table(None, BASE)
+    assert "| open-assets base zip bytes |  | 1,000 |  |" in table(None, BASE)

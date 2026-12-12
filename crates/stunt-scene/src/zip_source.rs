@@ -13,9 +13,19 @@ impl MemSource {
     /// [`AssetError::Zip`] when the archive or an entry cannot be read, including an entry
     /// with another compression method or an unsafe path (absolute, a drive, or an empty, `.` or `..` part).
     pub fn from_zip(bytes: &[u8]) -> Result<Self, AssetError> {
+        let mut source = Self::new();
+        source.add_zip(bytes)?;
+        Ok(source)
+    }
+
+    /// Adds every file of the zip `bytes` as [`Self::from_zip`] reads them; a file this source
+    /// already holds is replaced.
+    ///
+    /// # Errors
+    /// As [`Self::from_zip`]; the files read before the error stay added.
+    pub fn add_zip(&mut self, bytes: &[u8]) -> Result<(), AssetError> {
         let zip_error = |error: zip::result::ZipError| AssetError::Zip(error.to_string());
         let mut archive = zip::ZipArchive::new(Cursor::new(bytes)).map_err(zip_error)?;
-        let mut source = Self::new();
         for index in 0..archive.len() {
             let mut entry = archive.by_index(index).map_err(zip_error)?;
             if entry.is_dir() {
@@ -29,9 +39,9 @@ impl MemSource {
             entry
                 .read_to_end(&mut data)
                 .map_err(|error| AssetError::Zip(format!("{key}: {error}")))?;
-            source.insert(key, data);
+            self.insert(key, data);
         }
-        Ok(source)
+        Ok(())
     }
 }
 
@@ -89,6 +99,29 @@ mod tests {
             &b"glTF"[..]
         );
         assert_eq!(source.list("props/").unwrap(), ["props/House.glb"]);
+    }
+
+    #[test]
+    fn a_second_zip_adds_its_files_and_replaces_a_shared_one() {
+        let first = zip_of(
+            &[
+                ("a.toml", CompressionMethod::Stored, b"1"),
+                ("p/PACK.toml", CompressionMethod::Stored, b"old"),
+            ],
+            &[],
+        );
+        let second = zip_of(
+            &[
+                ("p/x.glb", CompressionMethod::Deflated, b"glTF"),
+                ("p/PACK.toml", CompressionMethod::Stored, b"new"),
+            ],
+            &[],
+        );
+        let mut source = MemSource::from_zip(&first).unwrap();
+        source.add_zip(&second).unwrap();
+        assert_eq!(source.len(), 3);
+        assert_eq!(source.read("p/PACK.toml").unwrap().unwrap(), &b"new"[..]);
+        assert_eq!(source.read("a.toml").unwrap().unwrap(), &b"1"[..]);
     }
 
     #[test]

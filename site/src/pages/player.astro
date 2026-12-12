@@ -5,6 +5,7 @@
 // kit/ (ADR 0067), so a local preview has no kit unless it is copied into site/public/kit/.
 import { readFileSync } from "node:fs";
 import { catalogueFile } from "../player/library/source";
+import { lazyZips, orderZips } from "../player/lazy-packs";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 // Astro builds from site/; import.meta.url points into the build output, not here.
@@ -16,14 +17,21 @@ const field = (name: string) => {
 };
 const kitUrl = `${base}kit/${field("key")}`;
 const kitSha256 = field("sha256");
-// The open-assets zip and its pin, which mise run open-assets writes before the build (#2136);
-// a build without them still plays films with their own .ALL.
+// The open-assets zip and its pin, which mise run open-assets writes before the build (#2136),
+// and the lazy packs' zips a film fetches only when it names one of their ids (#2491); a build
+// without them still plays films with their own .ALL.
 let openUrl = "";
 let openSha256 = "";
+let openLazy = "[]";
+let openOrder = "[]";
+let openPacks = "[]";
 try {
   const open = JSON.parse(readFileSync("public/open/open-assets.json", "utf8"));
   openUrl = `${base}open/${open.name}`;
   openSha256 = open.sha256;
+  openLazy = JSON.stringify(lazyZips(open, `${base}open/`));
+  openOrder = JSON.stringify(orderZips(open, `${base}open/`));
+  openPacks = JSON.stringify(open.packs ?? []);
 } catch {
   // No open-assets build: the page says open models are unavailable.
 }
@@ -49,6 +57,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       header, footer { padding: 8px 12px; }
       header h1 { font-size: 16px; margin: 0 0 6px; }
       header a, footer a { color: #9cf; }
+      #packs { flex-basis: 100%; }
       #controls { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; }
       #controls label { display: inline-flex; gap: 6px; align-items: center; }
       /* The seek bar with the film's events marked above it (#2245): thin grey ticks for camera
@@ -119,7 +128,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       footer p { margin: 2px 0; }
     </style>
   </head>
-  <body data-kit-url={kitUrl} data-kit-sha256={kitSha256} data-catalogue-url={catalogueUrl} data-open-url={openUrl} data-open-sha256={openSha256}>
+  <body data-kit-url={kitUrl} data-kit-sha256={kitSha256} data-catalogue-url={catalogueUrl} data-open-url={openUrl} data-open-sha256={openSha256} data-open-lazy={openLazy} data-open-order={openOrder} data-open-packs={openPacks}>
     <main id="player">
     <header>
       <h1>Stunt Reel film player</h1>
@@ -147,6 +156,12 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
           <option value="standard" selected>Standard</option>
           <option value="high">High</option>
         </select></label>
+        <details id="packs" hidden>
+          <summary>Shape packs</summary>
+          <p>The open models' packs, first wins: a prop takes its model from the first kept pack that covers it. Changing this refits the models.</p>
+          <ol id="pack-list"></ol>
+          <button id="packs-reset" type="button">Reset to default</button>
+        </details>
         <label>Camera <select id="camera" disabled>
           <option value="film">Film (with cuts)</option>
           <optgroup id="film-cameras" label="Film cameras" hidden></optgroup>
