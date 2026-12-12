@@ -136,6 +136,25 @@ def test_still_argvs_puts_open_models_only_on_the_open_panel() -> None:
     )
 
 
+def test_still_argvs_puts_the_pack_order_only_on_the_open_panel() -> None:
+    binary = Path("/opt/stuntreel")
+    flm = Path("DIR/INTRO.FLM")
+    panels = Path("build/panels")
+    game, opened = open_model_stills.still_argvs(
+        binary, flm, 42, panels, ["--look", "modern"], packs="generated"
+    )
+    game_default, opened_default = open_model_stills.still_argvs(
+        binary, flm, 42, panels, ["--look", "modern"]
+    )
+
+    assert "--packs" not in game[2]
+    at = opened[2].index("--packs")
+    assert opened[2][at : at + 2] == ["--packs", "generated"]
+    assert at < opened[2].index("--look")
+    assert "--packs" not in game_default[2]
+    assert "--packs" not in opened_default[2]
+
+
 def test_parse_args_splits_the_extra_stuntreel_arguments() -> None:
     args = open_model_stills.parse_args(
         ["--out-dir", "somewhere", "--no-build", "--only", "ctry,intro", "--", "--look", "modern"]

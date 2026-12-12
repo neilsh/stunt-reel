@@ -3,7 +3,7 @@
 Usage::
 
     mise run open-compare -- (--group G[,G] | --ids 0x..[,0x..]) [--catalog DIR]
-        [--per-group N] [--out-dir DIR] [--open-models DIR] [--no-build]
+        [--per-group N] [--out-dir DIR] [--open-models DIR] [--packs P,..] [--no-build]
         [-- <extra stuntreel args>]
 
 The shape catalog (``mise run shape-catalog``, schema 2) records, for every shape and film, the
@@ -155,18 +155,22 @@ def side_argv(
     corpus: Path,
     kit: Path,
     open_dir: Path | None = None,
+    packs: str | None = None,
 ) -> list[str]:
     """One side's ``stuntreel --at-ticks`` command, writing ``out_dir/tick_NNNNN.png``.
 
     The game side plays the film's own ``.ALL`` when one sits beside it, else the stock shapes
     of ``<corpus>/stuntisl``, so a VAULT film never falls back to open models. The open side
-    adds ``--force-open-models`` (from *open_dir* when given). *extra* goes last.
+    adds ``--force-open-models`` (from *open_dir* when given) and, given *packs*, that pack order.
+    *extra* goes last.
     """
     argv = [str(binary), str(film)]
     if open_models:
         argv.append("--force-open-models")
         if open_dir is not None:
             argv.append(f"--open-models={open_dir}")
+        if packs is not None:
+            argv += ["--packs", packs]
     elif not batch_films._has_sibling_all(film):
         argv += ["--game", str(corpus / GAME)]
     argv += ["--headless", *LOOK, *PAGE, "--player", str(kit / "PLAYONE.EXE")]
@@ -299,6 +303,14 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument(
         "--open-models", type=Path, help="open models directory (default data/open)"
     )
+    parser.add_argument(
+        "--packs",
+        default=None,
+        help=(
+            "PACK[,PACK]: shape-pack order for the open-model side and the views sheet "
+            "(default the shared order)"
+        ),
+    )
     parser.add_argument("--no-build", action="store_true", help="reuse the release binary")
     parser.add_argument("--data-root", type=Path, help="data root (default the configured one)")
     args = parser.parse_args(head)
@@ -362,6 +374,7 @@ def main(argv: list[str] | None = None) -> int:
         corpus=corpus,
         kit=kit,
         open_dir=args.open_models,
+        packs=args.packs,
     )
     wanted = {s: picks[s] for shown in chosen.values() for s in shown}
     panels = render_films(wanted, out_dir / "panels", side)
@@ -385,12 +398,10 @@ def main(argv: list[str] | None = None) -> int:
             sys.stderr.write(f"open_compare: {name}: no film frame rendered\n")
         views = out_dir / f"{name}-views.png"
         which = ["--group", name] if args.group is not None else ["--ids", args.ids]
-        if (
-            _prop_sheet().main(
-                [*which, "--out", str(views), "--no-build", "--props", str(open_dir)]
-            )
-            == 0
-        ):
+        views_args = [*which, "--out", str(views), "--no-build", "--props", str(open_dir)]
+        if args.packs is not None:
+            views_args += ["--packs", args.packs]
+        if _prop_sheet().main(views_args) == 0:
             print(views)
         else:
             missing += 1

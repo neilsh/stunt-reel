@@ -321,6 +321,27 @@ def test_views_argv_asks_for_open_models_only_for_the_stand_in(
     assert "--open-models" not in original
 
 
+def test_views_argv_passes_the_pack_order_only_for_the_stand_in(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(prop_sheet, "binary_path", lambda: Path("/opt/stuntreel"))
+    archive = Path("SUPERSET.ALL")
+
+    standin = prop_sheet.views_argv(
+        archive, [0x1100], Path("out/stand-in"), open_models=True, packs=["generated", "kenney"]
+    )
+    original = prop_sheet.views_argv(
+        archive, [0x1100], Path("out/original"), open_models=False, packs=["generated", "kenney"]
+    )
+    default = prop_sheet.views_argv(archive, [0x1100], Path("out/stand-in"), open_models=True)
+
+    at = standin.index("--packs")
+    assert standin[at : at + 2] == ["--packs", "generated,kenney"]
+    assert at > standin.index("--open-models")
+    assert "--packs" not in original
+    assert "--packs" not in default
+
+
 def test_main_writes_the_sheet_without_invoking_a_renderer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -335,8 +356,9 @@ def test_main_writes_the_sheet_without_invoking_a_renderer(
         *,
         views: str,
         tile: int | None,
+        packs: list[str] | None = None,
     ) -> list[prop_sheet.RenderedCell]:
-        del archive, work, views, tile
+        del archive, work, packs, views, tile
         rendered = []
         for cell in cells:
             calls.append(cell.hex_id)

@@ -132,7 +132,7 @@ The pull request posts, as PNGs in its project thread and never committed: the f
 - A slanted part can poke below z = 0 at a corner; the ground gate catches it.
 - Pack modules run on Python 3.13 under the bpy wheel: no `lazy` imports, no `stunt_reel`.
 - An unused parameter fails lint (ARG); a parameter every row leaves at its default is a sign it is not needed.
-- `prop-sheet --packs` and `--packs-dir` only change the labels: the sheet draws the GLBs `data/open/packs/sand3d.toml` names, so bake a row (`bake-sand3d -- --only`) before you judge it on the sheet.
+- `prop-sheet --packs` draws in that order, but `--packs-dir` only changes the labels, and a sand3d row draws the GLB `data/open/packs/sand3d.toml` names: bake a row (`bake-sand3d -- --only`) before you judge it on the sheet.
 - Open models draw in the island palette, so a drafted colour can land on another hue: see [Open models § Colour](../open-models/README.md#colour) and check each new colour on the sheet.
 - A 16-triangle ringed ball cannot take lumps: pushing its corners out makes shards; turn each ball instead, so neighbouring lobes do not line up into a square plan (found building `stunt-gen`'s `tree` template for the `parts` pack, which now draws the trees, #2449).
 - A game shape's box can reach past what its sheet shows, to lines the game draws (an aerial, a wire): `0x06B8`'s solid part stops at half its height, so its row adds a thin mast to the top; place each piece against the box.

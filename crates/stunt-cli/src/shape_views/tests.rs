@@ -392,7 +392,8 @@ fn open_model_replaces_only_shapes_with_an_open_model() {
         (0x7F02, fixture_shape()),
     ]);
     let island = crate::test_support::workspace_root().join("data/open");
-    let palette = swap_in_open_models(&island, &mut shapes).expect("committed open models load");
+    let palette = swap_in_open_models(&island, &stunt_scene::PackOrder::default(), &mut shapes)
+        .expect("committed open models load");
     assert!(
         palette.is_some(),
         "the views draw in the island palette the open models snapped to (#2062)"
@@ -411,9 +412,22 @@ fn open_model_views_draw_in_the_island_palette_and_game_shapes_in_the_games() {
     // orange there and magenta in the game palette, which the sheets drew (#2062).
     let island = crate::test_support::workspace_root().join("data/open");
     let mut shapes = BTreeMap::from([(0x7F02, fixture_shape())]);
-    let palette = swap_in_open_models(&island, &mut shapes).expect("committed open models load");
+    let palette = swap_in_open_models(&island, &stunt_scene::PackOrder::default(), &mut shapes)
+        .expect("committed open models load");
     let scene = views_scene(shapes.clone(), palette.clone());
     assert_eq!(scene.island_palette(), palette.as_ref());
     assert!(scene.island_palette().is_some());
     assert_eq!(views_scene(shapes, None).island_palette(), None);
+}
+
+#[test]
+fn an_unknown_pack_fails_before_loading() {
+    let island = crate::test_support::workspace_root().join("data/open");
+    let mut shapes = BTreeMap::from([(0x7F02, fixture_shape())]);
+    let order = stunt_scene::PackOrder::parse("generated,nosuch").expect("parses");
+    let Err(ViewsError::Other(err)) = swap_in_open_models(&island, &order, &mut shapes) else {
+        panic!("nosuch has no table");
+    };
+    assert!(err.contains("no pack named nosuch"), "{err}");
+    assert!(err.contains("kenney"), "names the known packs: {err}");
 }

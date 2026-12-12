@@ -6,9 +6,11 @@ Usage::
 
 ``data/open/packs/<name>.toml`` maps a prop id to a model under ``assets/packs/``; the built-in
 ``generated`` pack covers a prop whose row sets ``generator``, ``plane``, ``sprite`` or ``flat``;
-``data/open/props/`` lists the props. The packs are tried in ``--packs`` order, first covering
-pack wins (default ``parts,sand3d,picks,generated,kenney``), and a prop no pack covers draws a wireframe of its box, labelled ``box``. For
-each prop the sheet runs ``stuntreel shape-views`` twice with that shape id: once with
+``data/open/props/`` lists the props. The packs are tried in ``--packs`` order, for both the
+labels and the drawn models, the first covering pack winning (default
+``parts,sand3d,picks,generated,kenney``), and a prop no pack covers draws a wireframe of its box,
+labelled ``box``.
+For each prop the sheet runs ``stuntreel shape-views`` twice with that shape id: once with
 ``--open-models`` for the stand-in the kit draws, and once without it for the original game
 shape. The two renders sit side by side in one cell, under a label naming the prop id, model
 path, family and where the model came from. ``--group`` and ``--ids`` keep only the props of
@@ -306,10 +308,14 @@ def views_argv(
     out: Path,
     *,
     open_models: bool,
+    packs: Sequence[str] | None = None,
     views: str = DEFAULT_VIEWS,
     tile: int | None = DEFAULT_TILE,
 ) -> list[str]:
-    """The ``stuntreel shape-views`` command line for one set of shape ids."""
+    """The ``stuntreel shape-views`` command line for one set of shape ids.
+
+    ``packs``, the pack order, goes to the open-model run only.
+    """
     argv = [
         str(binary_path()),
         "shape-views",
@@ -324,6 +330,8 @@ def views_argv(
     ]
     if open_models:
         argv.append("--open-models")
+        if packs is not None:
+            argv += ["--packs", ",".join(packs)]
     if tile is not None:
         argv += ["--tile", str(tile)]
     return argv
@@ -335,6 +343,7 @@ def render_views(
     out: Path,
     *,
     open_models: bool,
+    packs: Sequence[str] | None = None,
     views: str = DEFAULT_VIEWS,
     tile: int | None = DEFAULT_TILE,
 ) -> dict[int, Path | None]:
@@ -346,6 +355,7 @@ def render_views(
             [cell.prop_id for cell in cells],
             out,
             open_models=open_models,
+            packs=packs,
             views=views,
             tile=tile,
         )
@@ -364,12 +374,19 @@ def render_cells(
     archive: Path,
     work: Path,
     *,
+    packs: Sequence[str] | None = None,
     views: str = DEFAULT_VIEWS,
     tile: int | None = DEFAULT_TILE,
 ) -> list[RenderedCell]:
     """Runs shape-views for the stand-ins and the originals, pairing each cell's two PNGs."""
     standin = render_views(
-        cells, archive, work / "stand-in", open_models=True, views=views, tile=tile
+        cells,
+        archive,
+        work / "stand-in",
+        open_models=True,
+        packs=packs,
+        views=views,
+        tile=tile,
     )
     original = render_views(
         cells, archive, work / "original", open_models=False, views=views, tile=tile
@@ -476,7 +493,10 @@ def add_shared_args(parser: argparse.ArgumentParser, *, tile: int = DEFAULT_TILE
         "--packs-dir",
         type=Path,
         default=REPO_ROOT / OPEN / "packs",
-        help="folder of the pack tables to read (default: data/open/packs)",
+        help=(
+            "folder of the pack tables read for the labels only; the binary always reads "
+            "data/open/packs (default: data/open/packs)"
+        ),
     )
     parser.add_argument(
         "--packs",
@@ -559,7 +579,9 @@ def main(argv: list[str] | None = None) -> int:
     shutil.rmtree(work, ignore_errors=True)
     work.mkdir(parents=True)
     try:
-        rendered = render_cells(cells, args.archive, work, views=args.views, tile=args.tile)
+        rendered = render_cells(
+            cells, args.archive, work, packs=args.packs, views=args.views, tile=args.tile
+        )
     except RenderError as err:
         print(f"prop_sheet: {err}", file=sys.stderr)
         return 1
