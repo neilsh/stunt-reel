@@ -446,3 +446,9 @@ def test_strip_captions_crops_the_id_strip_off_each_render(tmp_path: Path) -> No
         with Image.open(png) as image:
             assert image.size == (30, 40 - blind_sheet.CAPTION_STRIP)
             assert image.convert("RGB").getcolors() == [(30 * 26, (200, 0, 0))]
+
+
+def test_join_names_a_grade_line_with_too_few_columns() -> None:
+    grades = blind_sheet.read_grades("row,verdict,game,ours\n1,ok\n")
+    with pytest.raises(ValueError, match="row 1: fewer than 4 columns"):
+        blind_sheet.join(_key((1, 0x1100)), grades)

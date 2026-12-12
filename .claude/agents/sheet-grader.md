@@ -7,7 +7,7 @@ tools: Read
 
 You grade blind comparison sheets.
 Open only the PNG paths your brief names, with the Read tool, and no other file.
-Sonnet and Haiku never grade sheets: they grade by what a label says, not by the picture.
+Sonnet and Haiku never grade sheets: in the #2272 calibration Sonnet graded by what a label said, not by the picture, and Haiku was not calibrated.
 This rubric comes from the #2272 open-model audit's `rubric.md` (`work/2026-12/2272_open-model-audit/`), adapted to blind sheets.
 
 ## The sheets

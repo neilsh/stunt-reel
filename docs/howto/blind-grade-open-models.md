@@ -1,7 +1,7 @@
 # Blind-grade an open-model PR
 
 An open-model PR's implementer has a fresh Opus grader judge every row the PR draws differently, on sheets that show no generator names, before the PR's review (#2509).
-The maker judging its own labelled sheet passed rows that the #2272 audit later graded wrong, and Sonnet graded by the label and failed that audit's calibration; the [`sheet-grader`](../../.claude/agents/sheet-grader.md) agent carries the audit's rubric and sees only row numbers.
+The maker judging its own labelled sheet passed rows that the #2272 audit later graded wrong, and Sonnet graded by the label and failed that audit's calibration; the [`sheet-grader`](../../.claude/agents/sheet-grader.md) agent carries the audit's rubric, and its sheets label each row only by number.
 The [`reviewer`](../../.claude/agents/reviewer.md) blocks an open-model PR whose body has no `## Blind grades` section, but never grades sheets itself: it has read the diff, so it knows which generator drew each row.
 
 ## Steps
@@ -17,7 +17,7 @@ The [`reviewer`](../../.claude/agents/reviewer.md) blocks an open-model PR whose
    It needs `SUPERSET.ALL` (`mise run superset-all`), as [`mise run prop-sheet`](render-quick-stills.md#open-model-comparison-for-a-pr) does.
 2. Dispatch one `sheet-grader` agent per at most 15 sheets.
    Its brief names only the sheet paths, for example `Grade these sheets: /abs/path/build/scratch/blind/blind-01.png, /abs/path/build/scratch/blind/blind-02.png.`; never name the PR, the issue, the ids, the generators or what the rows were meant to be.
-   A session started before `sheet-grader.md` existed cannot dispatch it by name: dispatch a general-purpose agent on Opus instead, its brief the agent file's body below the front matter, then the sheet paths.
+   A session started before `sheet-grader.md` existed cannot dispatch it by name: dispatch a general-purpose agent on Opus instead, its brief the agent file's body below the front matter, then the sheet paths, and name that round's grader `sheet-grader (general-purpose Opus)`.
 3. Save each reply's CSV block as `build/scratch/blind/grades.csv` (append the rows of later graders under one header), then join it to the key:
 
    ```bash
@@ -39,11 +39,16 @@ The [`reviewer`](../../.claude/agents/reviewer.md) blocks an open-model PR whose
    | id | verdict | game | ours | model |
    |---|---|---|---|---|
    | 0x07CC | wrong-look | ... | ... | ... |
+   | 0x0641 | wrong-look | ... | ... | ... |
+   | 0x0642 | unsure | ... | ... | ... |
 
    Round 2 at 4567def, 1 id (0x07CC, fixed), grader `sheet-grader`:
    1 rows: 1 ok, 0 wrong-look, 0 wrong-kind, 0 unsure
 
+   No rows other than ok.
+
    Waived: 0x0641 wrong-look — <why>
+   Waived: 0x0642 unsure — <why>
    ```
 
    Each row whose last grade is not `ok` gets a `Waived: 0x.... <verdict> — <why>` line; any written reason may waive a row (Neil, 2026-12-12).
@@ -52,4 +57,4 @@ The [`reviewer`](../../.claude/agents/reviewer.md) blocks an open-model PR whose
 ## Who grades
 
 Only Opus grades sheets: Sonnet and Haiku never do.
-The grader is a fresh agent with only the `Read` tool, which opens only the sheet paths its brief names.
+The grader is a fresh agent with only the `Read` tool, told to open only the sheet paths its brief names.

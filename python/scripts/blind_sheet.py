@@ -200,6 +200,9 @@ def join(key: list[dict[str, str]], grades: list[dict[str, str]], *, all_rows: b
             graded[row] = grade
         if row not in key_by_row:
             errors.append(f"row {row} not in the key")
+        if any(grade.get(column) is None for column in GRADE_COLUMNS):
+            errors.append(f"row {row}: fewer than {len(GRADE_COLUMNS)} columns")
+            continue
         if grade["verdict"] not in VERDICTS:
             errors.append(f"row {row}: unknown verdict '{grade['verdict']}'")
     errors.extend(f"row {row} not graded" for row in key_rows if row not in graded)
