@@ -59,6 +59,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 - Playground props (issue #2275): `0x3F42` draws `swing:set` (tan A-frames, a top bar and three dark seats on hangers) and `0x404F` `seesaw` (a footing, a wedge pivot and a tilted plank with end handles), from pictures of the shape (`towers.rs`).
   The flat line figures `0x0459`-`0x045B` stay on `pylon`, whose zero-height box draws them flat like the game's.
 - The rest of the MISCELLA props (issue #2291): `prop:coffin`, `prop:grave`, `prop:haystack`, `prop:beams:1`/`:2`, `prop:gun:bipod`, `prop:pool` and `prop:lean-to` (`props.rs`), slab tables read from the prop sheet; the gun on its bipod and the pool follow the larger views, and the sheet shows the readings hold.
+- Tunnel walls, blocks and portals (issue #2344, `tunnels.rs`), from pictures of the shapes: `0x07CC`, `0x07CE`, `0x07DA` and `0x07DE` draw `tunnel:wall:slate:1`, `0x07D3` `tunnel:wall:slate:3:bent`, `0x0641`-`0x0643` `tunnel:block` (a stepped block with a deep dark mouth, closed at the back), `0x05F4` `tunnel:wing`, `0x4088` `tunnel:portal:arched` (its bore open along z) and `0x03D1`/`0x03D2` `bridge:overpass`.
 
 ## Keys
 
