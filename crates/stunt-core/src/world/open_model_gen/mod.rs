@@ -2,6 +2,7 @@
 
 mod animal;
 mod buildings;
+mod control_towers;
 mod dock;
 mod flags;
 mod flat_plan;
@@ -58,6 +59,10 @@ pub const GENERATORS: &[&str] = &[
     "hangar:truss:blue",
     "hangar:open:grey",
     "tower:control",
+    "tower:control:annex",
+    "tower:control:terminal",
+    "tower:control:complex",
+    "tower:watch",
     "tower:chimney",
     "church",
     "lot:church",
@@ -1031,7 +1036,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "hangar:truss:grey" => Some(hangar(WALL_GREY)),
         "hangar:truss:blue" => Some(hangar(scenery::BLUE)),
         "hangar:open:grey" => Some(open_hangar(WALL_GREY, ROOF_DARK)),
-        "tower:control" => Some(tower_control()),
         "tower:chimney" => Some(tower_chimney()),
         "church" => Some(church()),
         "lot:church" => Some(lot_church()),
@@ -1082,6 +1086,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| stadium::mesh(name))
             .or_else(|| stonehenge::mesh(name))
             .or_else(|| towers::mesh(name))
+            .or_else(|| control_towers::mesh(name))
             .or_else(|| tunnels::mesh(name))
             .or_else(|| super::open_model_vehicle::vehicle_mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
@@ -1735,15 +1740,6 @@ pub(super) fn bar(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], side: f32,
         ]
     };
     loft(mesh, &[ring(low), ring(high)], paint, paint, paint);
-}
-
-/// The control tower as a drum, a glazed cab and a roof, in a unit box.
-fn tower_control() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    prism(&mut mesh, (0.5, 0.5), 0.2, 0.0, 0.72, 8, WALL_GREY);
-    cuboid(&mut mesh, [0.0, 0.72, 0.0], [1.0, 0.92, 1.0], GLASS);
-    cuboid(&mut mesh, [0.1, 0.92, 0.1], [0.9, 1.0, 0.9], ROOF_DARK);
-    mesh
 }
 
 /// The church as a nave, a tower and a spire, in a unit box.

@@ -1146,7 +1146,7 @@ generator = "flag:bands-h:red-white-black"
 [[prop]]
 id = 0x0744
 solid = true
-generator = "tower:control"
+generator = "tower:control:annex"
 
 [[prop]]
 id = 0x075B

@@ -2167,7 +2167,7 @@ mod tests {
             .collect()
     }
 
-    /// `picks` holds the 37 ids drawn over their generator (people, towers, tanks, hangars) and
+    /// `picks` holds the 33 ids drawn over their generator (people, towers, tanks, hangars) and
     /// `kenney` the 43 with no generator plus the 218 building, lot, town-block and wall ids that
     /// went back to their generators (ADR 0069, #2401); no id is in both.
     #[test]
@@ -2177,7 +2177,7 @@ mod tests {
         let packs = committed_packs();
         let ids = |name: &str| pack_ids(&packs.iter().find(|(n, _)| n == name).expect("pack").1);
         let (picks, kenney) = (ids("picks"), ids("kenney"));
-        assert_eq!((picks.len(), kenney.len()), (37, 261));
+        assert_eq!((picks.len(), kenney.len()), (33, 261));
         assert!(picks.is_disjoint(&kenney));
         let generator = |id: &u16| {
             props
@@ -2190,10 +2190,10 @@ mod tests {
         assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 43);
     }
 
-    /// Under the default order each committed prop draws from its pack: 2,031 `generated`,
+    /// Under the default order each committed prop draws from its pack: 2,035 `generated`,
     /// 134 `parts` (the trees), 146 `sand3d` (`0x3F53`, the 21 cars, the 67 houses, the 47 towers
     /// and the 10 boats),
-    /// 37 `picks`, 36 `kenney` (of 261 it covers), and the floor for `0x0101` alone.
+    /// 33 `picks`, 36 `kenney` (of 261 it covers), and the floor for `0x0101` alone.
     #[test]
     fn the_default_order_resolves_each_committed_prop_to_its_pack() {
         let root = crate::test_support::workspace_root();
@@ -2216,10 +2216,10 @@ mod tests {
         }
         let want = [
             ("floor", 1),
-            ("generated", 2031),
+            ("generated", 2035),
             ("kenney", 36),
             ("parts", 134),
-            ("picks", 37),
+            ("picks", 33),
             ("sand3d", 146),
         ];
         assert_eq!(counts.into_iter().collect::<Vec<_>>(), want);

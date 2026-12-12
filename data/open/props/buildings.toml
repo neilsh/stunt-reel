@@ -65,7 +65,7 @@ id = 0x03E3
 min = [-7.6, 0.0, -2.7]
 max = [5.4, 8.2, 3.0]
 solid = true
-generator = "tower:control"
+generator = "tower:control:terminal"
 
 [[prop]]
 id = 0x03F0
@@ -135,7 +135,7 @@ generator = "building:flat:brick"
 [[prop]]
 id = 0x04C1
 solid = true
-generator = "tower:control"
+generator = "tower:control:complex"
 
 [[prop]]
 id = 0x04C5
@@ -775,7 +775,7 @@ generator = "lot:house:2"
 id = 0x4060
 class = "building"
 solid = true
-generator = "tower:control"
+generator = "tower:watch"
 
 [[prop]]
 id = 0x4061

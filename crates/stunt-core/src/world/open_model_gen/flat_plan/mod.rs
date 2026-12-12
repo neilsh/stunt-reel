@@ -781,10 +781,17 @@ fn hull(mut points: Vec<[f32; 2]>) -> Vec<[f32; 2]> {
     lower
 }
 
-/// Flat ground being painted: convex pieces in the unit square on `y = 0`, none overlapping.
+/// Flat ground being painted: convex pieces in the unit square on `y = 0`, none overlapping, and
+/// the lamps standing on it.
 struct Canvas {
     pieces: Vec<(Vec<[f32; 2]>, Paint)>,
+    /// Lamps at `x, z` in the square, each with its palette index, [`LAMP_HEIGHT`] up.
+    lamps: Vec<([f32; 2], u8)>,
 }
+
+/// How high a ground lamp stands, in metres: a flat mesh's fit keeps a lamp's height in metres,
+/// and this is above the ground plane's tolerance, so the lamp is not baked into the ground.
+const LAMP_HEIGHT: f32 = 0.3;
 
 /// Pieces and outlines smaller than this area are dropped as slivers.
 const SLIVER: f32 = 1e-7;
@@ -792,7 +799,17 @@ const SLIVER: f32 = 1e-7;
 impl Canvas {
     /// Bare ground: nothing drawn.
     fn blank() -> Self {
-        Self { pieces: Vec::new() }
+        Self {
+            pieces: Vec::new(),
+            lamps: Vec::new(),
+        }
+    }
+
+    /// Stands a lamp glowing in palette `index` at `x, z`, if it is in the square.
+    fn lamp(&mut self, at: [f32; 2], index: u8) {
+        if at.iter().all(|v| (0.0..=1.0).contains(v)) {
+            self.lamps.push((at, index));
+        }
     }
 
     /// The whole square in `paint`.
@@ -995,6 +1012,11 @@ impl Canvas {
                 }
             }
         }
+        mesh.lamps = self
+            .lamps
+            .into_iter()
+            .map(|([x, z], index)| ([x, LAMP_HEIGHT, z], index))
+            .collect();
         mesh
     }
 }
