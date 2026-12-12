@@ -366,7 +366,9 @@ impl LodSpan {
 /// depends on its placement, so the caller culls with [`reaches_a_pixel`].
 ///
 /// `detail` multiplies each gate's split distance, 1 keeping `PLAYONE`'s level of detail
-/// ([`scaled_split`]). A film's archive can lack a node's finer models, so a
+/// ([`scaled_split`]). Above 1, a node only the scaled split distance reaches keeps both
+/// branches only if some span passes within [`MODERN_DETAIL_REACH`] plus half its extent.
+/// A film's archive can lack a node's finer models, so a
 /// gate keeps its own split distance when more of the shapes directly behind it (behind no
 /// inner gate) are missing from `shapes` than are placed.
 pub(crate) fn place_props<'a>(
@@ -378,6 +380,12 @@ pub(crate) fn place_props<'a>(
     let models: HashSet<u16> = shapes.keys().copied().collect();
     place_props_among(scenery.into(), &models, spans, detail)
 }
+
+/// How far from the camera path, in metres, a scenery detail above 1 keeps finer models.
+///
+/// It is the Modern look's fog end, past which every pixel draws in the fog colour, so finer
+/// models there could change only a silhouette against the sky.
+pub const MODERN_DETAIL_REACH: f32 = 8_000.0;
 
 /// [`place_props`] with only the shape ids `models` placeable, for a caller that knows which
 /// shapes exist before it decodes them.
@@ -393,8 +401,15 @@ pub(crate) fn place_props_among(
         if spans.is_empty() {
             return LodChoice::Near;
         }
-        let splitdist = scaled_split(splitdist, detail);
-        if chunks.any_within(pos, ext, splitdist) {
+        let keep = if detail > 1 {
+            // Past the fog's end a node's finer models would draw only in the fog colour.
+            chunks.any_within(pos, ext, splitdist)
+                || (chunks.any_within(pos, ext, scaled_split(splitdist, detail))
+                    && chunks.any_near(pos, MODERN_DETAIL_REACH + (ext >> 1) as f32))
+        } else {
+            chunks.any_within(pos, ext, splitdist)
+        };
+        if keep {
             LodChoice::Both
         } else {
             LodChoice::Far
@@ -618,6 +633,17 @@ impl<'a> SpanChunks<'a> {
                     point_segment_distance(pos, span.a, span.b)
                         <= lod_reach(span.shift, span.corner_depth, ext, splitdist)
                 })
+        })
+    }
+
+    /// Whether some span passes within `metres` of `pos`.
+    fn any_near(&self, pos: [f32; 3], metres: f32) -> bool {
+        self.chunks.iter().any(|chunk| {
+            box_distance(pos, chunk.min, chunk.max) <= metres
+                && chunk
+                    .spans
+                    .iter()
+                    .any(|span| point_segment_distance(pos, span.a, span.b) <= metres)
         })
     }
 }

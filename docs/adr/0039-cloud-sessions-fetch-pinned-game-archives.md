@@ -8,6 +8,7 @@ accepted 2026-11-06 ([spec](../../work/2026-11/cloud-assets/spec.md) decisions 3
 Amended 2026-11-27: `on_demand` archives (below).
 Amended 2026-11-08 by [ADR 0042](0042-fetch-replaces-a-folder-it-wrote-when-the-pin-changes.md): fetch replaces a folder it wrote when the pin changes.
 Amended 2026-12-07 by [ADR 0067](0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md): the handbook's free PLAYONE kit, kept in this bucket, is copied into the public project site, and its object alone may be deleted to take the kit down.
+Amended 2026-12-12 by [ADR 0071](0071-cloud-sessions-upload-to-a-locked-bucket.md) (proposed): the cloud key reads and writes, behind a bucket lock.
 
 ## Context
 
@@ -36,7 +37,9 @@ in it, the agent included, can read.
   `--aws-sigv4`, the pair on standard input, and checks size and sha256 before unpacking.
   Without the pair it reads R2's REST API on `api.cloudflare.com` instead, for a Bearer
   network secret the proxy attaches outside the session. The owner uploads from the primary
-  machine with a pinned `wrangler` and their `wrangler login`; no long-lived write key exists.
+  machine with a pinned `wrangler` and their `wrangler login`; no long-lived write key exists
+  ([ADR 0071](0071-cloud-sessions-upload-to-a-locked-bucket.md), proposed, makes the pair read
+  and write behind a bucket lock).
 - **Fetch writes only an absent folder.** Each archive fills one folder of the data root. Fetch
   extracts into `<folder>.new/` and renames it into place when the folder is absent, and skips
   the archive when it exists. This is the one write into `corpus/` this project makes, and it is
