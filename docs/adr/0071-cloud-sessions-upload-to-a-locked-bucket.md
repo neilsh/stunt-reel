@@ -18,9 +18,8 @@ The community-film videos of #2133 take a day or more recorded one after another
   `mise run cloud-assets -- put <names>` PUTs each packed archive at its pinned key, signed with that pair as `fetch` signs its reads; `upload` stays the owner's path with `wrangler login`.
 * **A bucket lock keeps what is pinned.**
   Keys already name their content, so no upload ever needs to replace an object.
-  The bucket gets lock rules of indefinite retention on the prefixes `v1/` and `v2/`, so no token, the owner's included, can overwrite or delete an object there while the rule stands.
-  That covers the handbook kit `manifests/public-assets.toml` pins under `v1/`; to take it down as [ADR 0067](0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md) allows, the owner first removes the `v1/` rule.
-  A later `v<N>/` prefix gets its rule when a manifest first uses it.
+  The bucket gets one lock rule of indefinite retention on the whole bucket (set 2026-12-12), so no token, the owner's included, can overwrite or delete an object while the rule stands.
+  That covers the handbook kit `manifests/public-assets.toml` pins; to take it down as [ADR 0067](0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md) allows, the owner first narrows or removes the rule.
 * **Pins land by pull request.**
   A session packs, puts, and commits the pins on its branch, as the owner does today; the object is in the bucket before review, but only a merged pin makes sessions fetch it.
 
@@ -38,7 +37,6 @@ The community-film videos of #2133 take a day or more recorded one after another
 ## Consequences
 
 * Anything in a cloud session can read the pair, so it can add objects and read every object; it cannot change or remove a locked one.
-  A stray object costs storage, and under a locked prefix it stays until the owner lifts the rule; no session fetches a key a manifest does not pin.
-* An object outside the locked prefixes is unprotected: a session could overwrite or delete it.
+  A stray object costs storage and stays until the owner lifts the rule; no session fetches a key a manifest does not pin.
 * A pin committed before its object is put fails that branch's fetch; the pull request carries both.
 * Rotate the token as ADR 0039 says, on any sighting of the secret.

@@ -27,8 +27,8 @@ A failed setup script should also keep that environment out of the cache (unveri
 ## Write access and the bucket lock
 
 [ADR 0071](../adr/0071-cloud-sessions-upload-to-a-locked-bucket.md) (proposed) lets a cloud session upload with `mise run cloud-assets -- put <names>`.
-Lock the bucket first: in the Cloudflare dashboard, R2, `stunt-reel-internal-assets`, Settings, Bucket lock rules, add a rule with indefinite retention for the prefix `v1/` and one for `v2/`.
-To take the handbook kit down ([ADR 0067](../adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)), remove the `v1/` rule first.
+Lock the bucket first: in the Cloudflare dashboard, R2, `stunt-reel-internal-assets`, Settings, Bucket lock rules, add a rule with indefinite retention on the whole bucket.
+To take the handbook kit down ([ADR 0067](../adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md)), narrow or remove that rule first.
 Then give the token **Object Read & Write** on `stunt-reel-internal-assets` alone, or make such a token and replace the two key variables.
 A `put` over a locked key should then fail and a `put` of a new key succeed (unverified).
 
