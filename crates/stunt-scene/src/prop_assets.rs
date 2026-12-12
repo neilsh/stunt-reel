@@ -5,11 +5,12 @@
 //! triangle (`[I3]`).
 
 use crate::assets::OpenAssets;
-use crate::glb_import::Texture;
+use crate::glb_import::{Import, Texture};
 use crate::packs::{PackOrder, Resolved, read_packs, resolve};
 
 use serde::Deserialize;
 use std::collections::HashMap;
+use std::rc::Rc;
 #[cfg(test)]
 use stunt_core::contracts::MODE_13H_PALETTE;
 use stunt_core::island_palette::{IslandPalette, oklab};
@@ -409,6 +410,7 @@ struct Loader<'a, 's> {
     island: Option<&'a IslandPalette>,
     decoded: HashMap<DecodeKey, OpenModelMesh>,
     composed: HashMap<CompositeKey, OpenModelMesh>,
+    images: ImageCache,
 }
 
 impl Loader<'_, '_> {
@@ -429,7 +431,8 @@ impl Loader<'_, '_> {
         let mut m = if let Some(m) = self.decoded.get(&key) {
             m.clone()
         } else {
-            let m = load_glb(
+            let m = load_glb_cached(
+                &mut self.images,
                 self.assets,
                 &key.0,
                 self.snap,
@@ -514,6 +517,7 @@ pub fn apply_prop_assets(
         island,
         decoded: HashMap::new(),
         composed: HashMap::new(),
+        images: ImageCache::default(),
     };
     let letters = match file.as_ref().and_then(|f| f.letters.as_ref()) {
         Some(row) => Some((row, letter_tokens(assets)?)),
@@ -1132,6 +1136,7 @@ fn sample_painted_face(image: &Texture, uv: [[f32; 2]; 3]) -> Option<[f32; 3]> {
 /// ([`sample_painted_face`]) instead takes its texture's mean, flat on every corner.
 /// `tint` multiplies the base colour first, so white texels take the tint and dark ones stay dark.
 /// `texture`, when given, replaces every textured material's base-colour image.
+#[cfg(test)]
 pub(crate) fn load_glb(
     assets: &OpenAssets<'_>,
     path: &str,
@@ -1140,21 +1145,71 @@ pub(crate) fn load_glb(
     tint: Option<[u8; 3]>,
     texture: Option<&str>,
 ) -> Result<OpenModelMesh, String> {
-    let (doc, buffers, images) = crate::glb_import::import(assets, path)?;
-    let swap = texture
-        .map(|t| {
-            let bytes = assets.bytes(t)?.ok_or_else(|| format!("{t}: not found"))?;
-            let rgba = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
-                .map_err(|e| format!("{t}: {e}"))?
-                .into_rgba8();
-            Ok::<_, String>(Texture {
-                width: rgba.width(),
-                height: rgba.height(),
-                channels: 4,
-                pixels: rgba.into_raw(),
-            })
-        })
-        .transpose()?;
+    load_glb_cached(
+        &mut ImageCache::default(),
+        assets,
+        path,
+        snap,
+        island,
+        tint,
+        texture,
+    )
+}
+
+/// Decoded pack imports and swap textures, each keyed by its pack key, so a file decodes once per
+/// load however many tints and textures it is drawn with.
+#[derive(Default)]
+pub(crate) struct ImageCache {
+    imports: HashMap<String, Rc<Import>>,
+    swaps: HashMap<String, Rc<Texture>>,
+}
+
+impl ImageCache {
+    /// The import of the `.glb` at `path`, read and decoded on a miss.
+    fn import(&mut self, assets: &OpenAssets<'_>, path: &str) -> Result<Rc<Import>, String> {
+        if let Some(import) = self.imports.get(path) {
+            return Ok(Rc::clone(import));
+        }
+        let import = Rc::new(crate::glb_import::import(assets, path)?);
+        self.imports.insert(path.to_owned(), Rc::clone(&import));
+        Ok(import)
+    }
+
+    /// The PNG at `key` decoded, read and decoded on a miss.
+    fn swap(&mut self, assets: &OpenAssets<'_>, key: &str) -> Result<Rc<Texture>, String> {
+        if let Some(texture) = self.swaps.get(key) {
+            return Ok(Rc::clone(texture));
+        }
+        let bytes = assets
+            .bytes(key)?
+            .ok_or_else(|| format!("{key}: not found"))?;
+        let rgba = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
+            .map_err(|e| format!("{key}: {e}"))?
+            .into_rgba8();
+        let texture = Rc::new(Texture {
+            width: rgba.width(),
+            height: rgba.height(),
+            channels: 4,
+            pixels: rgba.into_raw(),
+        });
+        self.swaps.insert(key.to_owned(), Rc::clone(&texture));
+        Ok(texture)
+    }
+}
+
+/// [`load_glb`], reusing `images`' decoded imports and swap textures across calls.
+fn load_glb_cached(
+    images: &mut ImageCache,
+    assets: &OpenAssets<'_>,
+    path: &str,
+    snap: &[(u8, u8, u8); 256],
+    island: Option<&IslandPalette>,
+    tint: Option<[u8; 3]>,
+    texture: Option<&str>,
+) -> Result<OpenModelMesh, String> {
+    let import = images.import(assets, path)?;
+    let (doc, buffers, pack_images) = (&import.0, &import.1, &import.2);
+    let swap = texture.map(|t| images.swap(assets, t)).transpose()?;
     let mut mesh = OpenModelMesh::default();
     // A model's texels repeat a few colours, so each is recoloured once.
     let mut recoloured = HashMap::new();
@@ -1194,8 +1249,8 @@ pub(crate) fn load_glb(
             let pbr = prim.material().pbr_metallic_roughness();
             let factor = pbr.base_color_factor();
             let texture = pbr.base_color_texture().and_then(|t| {
-                swap.as_ref()
-                    .or_else(|| images.get(t.texture().source().index()))
+                swap.as_deref()
+                    .or_else(|| pack_images.get(t.texture().source().index()))
             });
             let indices: Vec<u32> = match reader.read_indices() {
                 Some(i) => i.into_u32().collect(),
