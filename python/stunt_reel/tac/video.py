@@ -49,6 +49,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "VIDEO_MAX_FRAMES",
+    "VIDEO_SEGMENT_FRAMES",
     "VideoCaptureError",
     "VideoLog",
     "decode_video_log",
@@ -59,11 +60,18 @@ __all__ = [
     "stream_segments",
 ]
 
-#: Cap on a recording, in emulated frames: 7.1 minutes at 70.09 Hz, well past the longest
-#: survey film (about 257 s).
-VIDEO_MAX_FRAMES: int = 30000
-#: Seconds a recording may take: the cap's worth of frames plus the encoder's time.
+#: Cap on a recording, in emulated frames: 65,535 ticks, as far as the 16-bit film clock counts,
+#: are 91,862 frames at 70.09 Hz (21.8 minutes).
+VIDEO_MAX_FRAMES: int = 92000
+#: Frames one emulator run records: at about 53 Lua instructions a frame and 210 a palette change
+#: (``research/playone-exe/video-capture.md``), the script's million leaves room for some 1,700
+#: changes.
+VIDEO_SEGMENT_FRAMES: int = 12000
+#: Seconds a script may take beyond its frames at :data:`_SLOWEST_FPS`, for boot and the
+#: encoder: the whole limit the one script had before segments.
 VIDEO_TIMEOUT_SECONDS: float = 1800.0
+#: The slowest emulated frame rate a script's time limit allows for (70.09 Hz is real time).
+_SLOWEST_FPS: float = 35.0
 _BAND_ENTRIES: int = 256 // luagen.PALETTE_BANDS
 _BAND_BYTES: int = _BAND_ENTRIES * 3
 #: The emulator's exact frame rate as numerator and denominator, which containers round.
@@ -142,6 +150,11 @@ def _fields(item: str, count: int, key: str) -> list[str]:
     return parts
 
 
+def _row(item: str, key: str) -> tuple[int, ...]:
+    """One log row's seven numbers, as :func:`~stunt_reel.tac.luagen.video_script` orders them."""
+    return tuple(_number(field, key) for field in _fields(item, 7, key))
+
+
 def _decode_changes(
     text: str, initial: tuple[tuple[int, int, int], ...]
 ) -> tuple[PaletteChange, ...]:
@@ -192,14 +205,14 @@ def decode_video_log(output: Mapping[str, Any]) -> VideoLog:
     bank_word_12: list[int] = []
     previous_var10: list[int] = []
     for item in filter(None, _text(output, "log").split(",")):
-        f, t, g, sc, st, bw, pv = _fields(item, 7, "log")
-        frames.append(_number(f, "log"))
-        film.append(_number(t, "log"))
-        ticks.append(_number(g, "log"))
-        slot_clock.append(_number(sc, "log"))
-        slot_ticks.append(_number(st, "log"))
-        bank_word_12.append(_number(bw, "log"))
-        previous_var10.append(_number(pv, "log"))
+        f, t, g, sc, st, bw, pv = _row(item, "log")
+        frames.append(f)
+        film.append(t)
+        ticks.append(g)
+        slot_clock.append(sc)
+        slot_ticks.append(st)
+        bank_word_12.append(bw)
+        previous_var10.append(pv)
     pal0 = _hex(_text(output, "pal0"), "pal0")
     if len(pal0) != plan.PALETTE_BYTES:
         raise VideoCaptureError(f"the initial palette holds {len(pal0)} bytes")
@@ -437,7 +450,7 @@ def _record_segments(
         capture_dir.mkdir()
         with open_segment(capture_dir)() as runner:
             streaming = cast("StreamScriptRunner", runner)
-            output = streaming.run_script(script, timeout=VIDEO_TIMEOUT_SECONDS, debug=True)
+            output = streaming.run_script(script, timeout=_script_timeout(stop), debug=True)
         _check_segment(output, start, stop, decoded.capture_start_frame)
         sources.append(_find_stream_log(token, emulator_log_dir()))
         shutil.rmtree(capture_dir)
@@ -445,6 +458,170 @@ def _record_segments(
     _check_stream(stream_to, len(frames))
     for source in sources:
         source.unlink()
+
+
+def _script_timeout(last_frame: int) -> float:
+    """Seconds a script that runs to emulated frame *last_frame* may take."""
+    return VIDEO_TIMEOUT_SECONDS + last_frame / _SLOWEST_FPS
+
+
+def _one_avi(capture_dir: Path) -> Path:
+    """The one ``.avi`` an emulator run wrote into *capture_dir*."""
+    recordings = sorted(capture_dir.glob("*.avi"))
+    if len(recordings) != 1:
+        raise VideoCaptureError(
+            f"expected one .avi in {capture_dir}, found "
+            + (f"{len(recordings)}" if recordings else "no .avi")
+        )
+    return recordings[0]
+
+
+def _held(ticks: Sequence[int]) -> int:
+    """Frames the last film tick has held, as the recording script counts its end test."""
+    run = 1
+    while run < len(ticks) and ticks[-run - 1] == ticks[-1]:
+        run += 1
+    return run - 1
+
+
+def _palette_after(palettes: PaletteLog) -> tuple[tuple[int, int, int], ...]:
+    """The palette once every change of *palettes* is applied."""
+    state = list(palettes.initial)
+    for change in palettes.changes:
+        state[change.first : change.first + len(change.rgb)] = change.rgb
+    return tuple(state)
+
+
+def _check_resumed(output: Mapping[str, Any], before: VideoLog, number: int) -> None:
+    """Refuse a later segment that did not reach its frame or replays it differently."""
+    log = before.log
+    frame = log.frame[-1]
+    if "bad" in output:
+        bad = _number(_text(output, "bad"), "bad")
+        raise VideoCaptureError(f"video segment {number} reached frame {bad}, not {frame}")
+    if output.get("done") is not True:
+        raise VideoCaptureError(f"video segment {number} did not finish")
+    shared = _row(_text(output, "sh"), "sh")
+    last = (
+        frame,
+        log.film_tick[-1],
+        log.global_tick[-1],
+        *(column[-1] if column else None for column in _optional_columns(log)),
+    )
+    if shared != last:
+        raise VideoCaptureError(
+            f"video segment {number} replays frame {frame} as {shared}, not as {last}"
+        )
+
+
+def _optional_columns(log: TickLog) -> tuple[Sequence[int] | None, ...]:
+    return (log.slot_clock, log.slot_ticks, log.bank_word_12, log.previous_var10)
+
+
+def _joined(logs: Sequence[VideoLog]) -> VideoLog:
+    """One recording's segments as one log: the first's start and palette, the last's end."""
+    first, last = logs[0], logs[-1]
+
+    def column(pick: Callable[[TickLog], Sequence[int] | None]) -> tuple[int, ...]:
+        return tuple(value for log in logs for value in (pick(log.log) or ()))
+
+    return VideoLog(
+        capture_start_frame=first.capture_start_frame,
+        end=last.end,
+        log=TickLog(
+            frame=column(lambda log: log.frame),
+            film_tick=column(lambda log: log.film_tick),
+            global_tick=column(lambda log: log.global_tick),
+            slot_clock=column(lambda log: log.slot_clock),
+            slot_ticks=column(lambda log: log.slot_ticks),
+            bank_word_12=column(lambda log: log.bank_word_12),
+            previous_var10=column(lambda log: log.previous_var10),
+        ),
+        palettes=PaletteLog(
+            initial=first.palettes.initial,
+            changes=tuple(change for log in logs for change in log.palettes.changes),
+        ),
+        work_segment=last.work_segment,
+    )
+
+
+def _record_log(
+    open_runner: Callable[[], AbstractContextManager[ScriptRunner]],
+    recording_dir: Path,
+    *,
+    keys: Sequence[str],
+    layout: PlayoneLayout,
+    cap: int,
+    segment: int,
+    token: str | None,
+    open_segment: Callable[[Path], Callable[[], AbstractContextManager[ScriptRunner]]] | None,
+    progress: Callable[[str], None] | None,
+) -> tuple[VideoLog, list[Path]]:
+    """Record the film in emulator runs of at most *segment* frames until it holds or *cap*.
+
+    The first run boots through *open_runner* into *recording_dir*; each later one is a fresh run
+    through *open_segment*, given its own empty directory beside *recording_dir*, that replays the
+    film to the frame the run before ended on and must log that frame's row and palette the same
+    (ADR 0043's replay) before recording on. Returns the joined log and each run's AVI in order.
+    """
+    logs: list[VideoLog] = []
+    recordings: list[Path] = []
+    resume: luagen.VideoResume | None = None
+    rows = 0
+    while True:
+        number = len(logs) + 1
+        length = min(segment, cap - rows)
+        if resume is None:
+            capture_dir, opener = recording_dir, open_runner
+        else:
+            if open_segment is None:
+                raise VideoCaptureError(
+                    f"the film runs past one segment of {segment} frames and no fresh emulator "
+                    "run was given for the next"
+                )
+            capture_dir = recording_dir.parent / f"video-segment-{number:03d}"
+            capture_dir.mkdir()
+            opener = open_segment(capture_dir)
+            if progress is not None:
+                progress(f"video segment {number}: from frame {resume.frame + 1}")
+        script = luagen.video_script(
+            keys=keys,
+            cap=length,
+            end_hold=END_HOLD_FRAMES,
+            layout=layout,
+            stream_token=token,
+            resume=resume,
+        )
+        timeout = _script_timeout(length + (resume.frame if resume else 0))
+        with opener() as runner:
+            if token is None:
+                output = runner.run_script(script, timeout=timeout)
+            else:
+                streaming = cast("StreamScriptRunner", runner)
+                output = streaming.run_script(script, timeout=timeout, debug=True)
+        if logs:
+            _check_resumed(output, logs[-1], number)
+        decoded = decode_video_log(output)
+        if decoded.work_segment != layout.work_segment:
+            raise VideoCaptureError(
+                f"the program's work segment is 0x{decoded.work_segment:04X}, not the "
+                f"0x{layout.work_segment:04X} the log read bank word 0x12 in"
+            )
+        if logs and decoded.palettes.initial != _palette_after(logs[-1].palettes):
+            raise VideoCaptureError(
+                f"video segment {number} starts from another palette than the one before ended on"
+            )
+        recordings.append(_one_avi(capture_dir))
+        logs.append(decoded)
+        rows += len(decoded.log.frame)
+        if decoded.end == "hold" or rows >= cap or not decoded.log.frame:
+            return _joined(logs), recordings
+        if number == 1:
+            film_start_frame(decoded.log)
+        ticks = [tick for log in logs for tick in log.log.film_tick]
+        resume = luagen.VideoResume(
+            frame=decoded.log.frame[-1], last_tick=ticks[-1], hold=_held(ticks)
+        )
 
 
 def record_video(
@@ -457,6 +634,7 @@ def record_video(
     film: FilmId,
     provenance: Mapping[str, str],
     cap: int = VIDEO_MAX_FRAMES,
+    segment: int = VIDEO_SEGMENT_FRAMES,
     emulator: EmulatorInfo | None = None,
     stream_to: Path | None = None,
     stream_segment: int | None = None,
@@ -467,7 +645,11 @@ def record_video(
     """Run the recording script, then file its AVI and log into *out_dir*.
 
     The emulator writes one ``*.avi`` into *recording_dir* (its ``capture_dir``); it is read
-    after the runner closes. Its audio is stripped into ``out_dir / capture.avi``, whose frame
+    after the runner closes. A film longer than *segment* frames (without *stream_to*, whose
+    in-script stream stays one script up to *cap*) goes on in fresh emulator runs
+    through *open_segment*, each replaying to where the one before ended (see
+    :func:`_record_log`), since one script's Lua instruction budget cannot log a long film. The
+    runs' audio is stripped and their pictures joined into ``out_dir / capture.avi``, whose frame
     count must equal the log's rows, and ``meta.json`` is written last, recording
     the AVI's hash, the layout read, the film ticks and *emulator* when given. A failure can
     leave the stripped AVI, and with *stream_to* the moved ``stream.log``, in *out_dir*, and a
@@ -482,9 +664,11 @@ def record_video(
     into *stream_to* (see :func:`_record_segments`). *progress* receives a line per segment.
 
     Raises ``VideoCaptureError`` for an unusable recording: a work segment other than the
-    layout's (so bank word 0x12 was read elsewhere), no or several ``.avi``, an AVI
+    layout's (so bank word 0x12 was read elsewhere), no or several ``.avi`` in a run, a later
+    run that replays its first frame or palette differently, a film past one segment without
+    *open_segment*, a film clock that never moved in the first segment, an AVI
     parsing error, a frame-count mismatch, a log the capture document refuses (frames that
-    skip, a film clock that falls), a stream log that is missing or does not match, a segment
+    skip, a film clock that falls other than onto its last tick at the end), a stream log that is missing or does not match, a segment
     that does not match the recording, or a failed ``meta.json`` write. Runner and other
     filesystem errors propagate. Raises ``ValueError`` for *stream_segment* without *stream_to*
     or *open_segment*, or below 2.
@@ -493,27 +677,17 @@ def record_video(
         raise ValueError("a segmented stream needs stream_to and open_segment")
     segmented = stream_segment is not None
     token = secrets.token_hex(8) if stream_to is not None and not segmented else None
-    script = luagen.video_script(
-        keys=keys, cap=cap, end_hold=END_HOLD_FRAMES, layout=layout, stream_token=token
+    decoded, recordings = _record_log(
+        open_runner,
+        recording_dir,
+        keys=keys,
+        layout=layout,
+        cap=cap,
+        segment=cap if token is not None else segment,
+        token=token,
+        open_segment=open_segment,
+        progress=progress,
     )
-    with open_runner() as runner:
-        if token is None:
-            output = runner.run_script(script, timeout=VIDEO_TIMEOUT_SECONDS)
-        else:
-            streaming = cast("StreamScriptRunner", runner)
-            output = streaming.run_script(script, timeout=VIDEO_TIMEOUT_SECONDS, debug=True)
-    decoded = decode_video_log(output)
-    if decoded.work_segment != layout.work_segment:
-        raise VideoCaptureError(
-            f"the program's work segment is 0x{decoded.work_segment:04X}, not the "
-            f"0x{layout.work_segment:04X} the log read bank word 0x12 in"
-        )
-    recordings = sorted(recording_dir.glob("*.avi"))
-    if len(recordings) != 1:
-        raise VideoCaptureError(
-            f"expected one .avi in {recording_dir}, found "
-            + (f"{len(recordings)}" if recordings else "no .avi")
-        )
     out_dir.mkdir(parents=True, exist_ok=True)
     if stream_to is not None and token is not None:
         _file_stream(token, stream_to, len(decoded.log.frame))
@@ -529,7 +703,7 @@ def record_video(
             progress=progress,
         )
     try:
-        video_frames = video_only(recordings[0], out_dir / VIDEO_FILE)
+        video_frames = video_only(recordings, out_dir / VIDEO_FILE)
     except AviError as exc:
         raise VideoCaptureError(f"the recording cannot be used: {exc}") from exc
     rows = len(decoded.log.frame)

@@ -163,6 +163,26 @@ fn film_tick_may_not_fall_after_the_film_starts() {
 }
 
 #[test]
+fn the_film_clock_may_settle_back_onto_its_last_tick_at_the_end() {
+    let mut document = capture();
+    document.log.film_tick = vec![7, 8, 9, 8];
+    document
+        .validate()
+        .expect("the end settles back on a tick it showed");
+    document.end = CaptureEnd::Capped;
+    assert!(reason(document.validate().expect_err("capped")).contains("frame 104"));
+}
+
+#[test]
+fn a_settle_must_be_the_film_clocks_last_change() {
+    let mut document = capture();
+    document.log.frame = vec![101, 102, 103, 104, 105];
+    document.log.global_tick = vec![0, 1, 2, 3, 4];
+    document.log.film_tick = vec![7, 8, 9, 8, 9];
+    assert!(reason(document.validate().expect_err("fall")).contains("frame 104"));
+}
+
+#[test]
 fn film_start_frame_must_be_a_logged_frame() {
     let mut document = capture();
     document.film_start_frame = 200;

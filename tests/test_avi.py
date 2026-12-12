@@ -235,3 +235,36 @@ def test_truncated_index_entry_is_refused(tmp_path: Path) -> None:
     struct.pack_into("<I", blob, 4, len(blob) - 8)
     with pytest.raises(AviError, match="16-byte entries"):
         _strip(tmp_path, bytes(blob))
+
+
+def test_segments_join_into_one_stream_in_order(tmp_path: Path) -> None:
+    first, second = tmp_path / "a.avi", tmp_path / "b.avi"
+    first.write_bytes(build_avi(VIDEO, AUDIO))
+    second.write_bytes(build_avi([b"\x0a", b"\x0b\x0c"], AUDIO[:2]))
+    dst = tmp_path / "out.avi"
+
+    assert video_only([first, second], dst) == 5
+    out = dst.read_bytes()
+    assert [payload for _ckid, payload in _movi(out)] == [*VIDEO, b"\x0a", b"\x0b\x0c"]
+    # Each segment's first frame keeps its key-frame flag.
+    assert [flags for _ckid, flags, _at, _size in _idx(out)] == [0x10, 0, 0, 0x10, 0]
+    (total,) = struct.unpack_from("<I", out, out.index(b"avih") + 8 + 16)
+    (length,) = struct.unpack_from("<I", out, out.index(b"strh") + 8 + 32)
+    assert (total, length) == (5, 5)
+
+
+def test_segments_of_another_format_are_refused(tmp_path: Path) -> None:
+    first, second = tmp_path / "a.avi", tmp_path / "b.avi"
+    first.write_bytes(build_avi(VIDEO, AUDIO))
+    other = bytearray(build_avi(VIDEO, AUDIO))
+    other[other.index(b"strf") + 8] = 1
+    second.write_bytes(bytes(other))
+
+    with pytest.raises(AviError, match="AVI 2 holds another video format"):
+        video_only([first, second], tmp_path / "out.avi")
+    assert not (tmp_path / "out.avi.part").exists()
+
+
+def test_no_source_is_refused(tmp_path: Path) -> None:
+    with pytest.raises(AviError, match="no AVI"):
+        video_only([], tmp_path / "out.avi")

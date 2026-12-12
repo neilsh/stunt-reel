@@ -259,12 +259,28 @@ class VideoCapture:
             )
         start = log.frame.index(self.film_start_frame)
         for offset in range(start + 1, rows):
-            if log.film_tick[offset] < log.film_tick[offset - 1]:
+            if log.film_tick[offset] < log.film_tick[offset - 1] and not self._settles_at_end(
+                offset
+            ):
                 raise _video_error(
                     f"film_tick falls at frame {log.frame[offset]}: {log.film_tick[offset]} "
                     f"after {log.film_tick[offset - 1]}",
                     path,
                 )
+
+    def _settles_at_end(self, offset: int) -> bool:
+        """True when the fall at row *offset* is the film's end settling back on its last tick.
+
+        At its end the film clock can run a few ticks past the last tick and be put back on it.
+        Such a fall ends ``hold``, is the clock's last change and lands on a tick logged before.
+        """
+        ticks = self.log.film_tick
+        settled = ticks[offset]
+        return (
+            self.end == "hold"
+            and all(tick == settled for tick in ticks[offset + 1 :])
+            and settled in ticks[:offset]
+        )
 
     def _validate_summary(self, path: Path | None) -> None:
         """Check the whole-film fields against the log they summarise."""

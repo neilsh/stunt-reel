@@ -1,5 +1,5 @@
 ---
-summary: "Whole-film video capture with dosbox-automation: the per-frame clock log, replay, where the video tears, the composed-buffer stream and its segments, and render_tick pairing on run ends."
+summary: "Whole-film video capture with dosbox-automation: the per-frame clock log, long films in segments, the end's clock settle, replay, tears, the composed-buffer stream and render_tick pairing."
 sidebar_label: "Whole-film video capture"
 ---
 # `PLAYONE.EXE`: Whole-Film Video Capture
@@ -55,13 +55,25 @@ Each finding below is `[Bounded Observation]` unless tagged otherwise.
 
 * **The ZMBV decoder** matched `ffmpeg -pix_fmt bgr0` byte for byte on all 1,907 frames of `vault-ctry/video/001` while it existed in `stunt-score`; #1133 deleted it, and the result is not reproducible from the tree.
 * **Audio is stripped after the run** (`video_only`): `CTRY.FLM` 2.5 MB, `INTRO.FLM` 6.2 MB.
-* **A long film runs out of Lua budget** ([§ 4.7](capture-dosbox-automation.md#47-the-instruction-budget-and-three-retail-archives)): `COL3-1.FLM` died near 24,500 frames, so `capture-video` covers films to about 5.5 minutes.
+* **A long film outruns one script's Lua budget** ([§ 4.7](capture-dosbox-automation.md#47-the-instruction-budget-and-three-retail-archives)), so `capture-video` records in segments.
+  `szilla-sz1`, a film of about 15,800 recorded frames, ended `instruction limit exceeded` in one script.
+  `[Hypothesis]` (counted offline on a mock emulator, not in dosbox-automation): the recording script cost 68.6 instructions a frame, boot included, so one script held about 14,500 frames; calling the API through locals cuts it to 52.6, plus about 210 a palette change.
+  On `collage4-todd` (9,250 rows) the cheaper script logs the same frame, clock and slot columns.
+  Without in-script `--stream` (which stays one script; `--stream-segment` is its way past the budget), a film past 12,000 frames goes on in fresh emulator runs, each replaying to the frame the run before ended on and checking that row and the palette before recording on; the AVIs join into one `capture.avi`.
+  `szilla-sz1` (15,901 frames) and `twars2-p` (12,973) recorded in two runs each; against their pinned pages the video matches at a median 1.0000 on both sides of the join (minimum 0.9749 before, 0.9893 after).
+  The cap is 92,000 frames, the 91,862 frames of 65,535 ticks, as far as the 16-bit film clock counts (`[Supported Inference]`: no film that long was seen).
+  _Source: [the clock settles back, and long films outrun one script](../../work/2026-12/2443_capture-video-failures/journal.md#2026-12-12-the-film-clock-settles-back-at-the-end-and-long-films-outrun-one-script)._
+* **The film clock settles back at the end** (three films): it runs one or two ticks past the film's last tick for up to three frames, then falls back to a tick it already showed and holds there.
+  `collage4-todd` reads 6578, 6579, 6580, then 6579 held; `twars2-p` 9235, 9236, then 9235; `ufoact2-part02b` 8636, 8637, 8637, 8638, then 8636.
+  The capture document allows that one fall: the clock's last change, at a `hold` end, onto a tick logged before.
+  _Source: [the clock settles back, and long films outrun one script](../../work/2026-12/2443_capture-video-failures/journal.md#2026-12-12-the-film-clock-settles-back-at-the-end-and-long-films-outrun-one-script)._
 * **Sky colours are not unique in RGB**: an RGB sky mask mislabels 3.6% of pixels over 6,047 frames of 95 captures, touching the per-second scorer's IoU, not its SSIM.
 
 _Source: [whole-film video](../../work/2026-11/distill-capture-dosbox-automation/journal.md#2026-10-31-video-capture), [slot words in the row](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-27-location-with-the-slot-words-in-the-per-frame-row), [reference check, replay and pairing](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-27-reference-check-replay-and-the-pairing-rule-on-seven-full-rate-recordings)._
 
 ## Ruled out
 
+* That the end's fall undoes only the clock's last step: `ufoact2-part02b` falls from 8638 to 8636 across a step from 8637 ([the clock settles back](../../work/2026-12/2443_capture-video-failures/journal.md#2026-12-12-the-film-clock-settles-back-at-the-end-and-long-films-outrun-one-script)).
 * A palette (DAC lag) difference alone as why a page is no video frame: on each of 466 mismatched `CTRY` and `LOCATION` pages some index shows two video colours ([reference check](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-27-reference-check-replay-and-the-pairing-rule-on-seven-full-rate-recordings)).
 * The frame before a `slot_clock` change as a finished picture unchecked: the neighbour test failed on a `CTRY` window ([#1200 comment](https://github.com/neilsh/stunt-reel/issues/1200#issuecomment-7228756891)).
 * The stream's per-frame `A000` composed flag as a predictor of a whole AVI frame: P(whole | flag) 0.3536 to 0.7549 on seven films ([whole check](../../work/2026-11/1194_full-rate-video/journal.md#2026-11-28-does-the-streams-composed-flag-predict-a-whole-avi-frame)).
