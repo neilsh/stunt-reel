@@ -46,8 +46,8 @@ struct Options {
     #[arg(long, value_name = "DIR")]
     out_dir: Option<PathBuf>,
     /// 0-based, inclusive film ticks to render; 0..=N covers ticks 0 through N
-    /// (default: ticks 0..=total, the film's last tick included); a range or --at-ticks may
-    /// name total+1, which draws the clock's last state (tick T draws the state at T-1)
+    /// (default: ticks 0..=total, the film's last tick included); one PNG per tick from a range,
+    /// or --at-ticks, may name total+1, which draws the clock's last state (tick T draws the state at T-1)
     #[arg(long = "tick-range", value_name = "A..=B", value_parser = parse_tick_span)]
     tick_span: Option<TickSpan>,
     /// Removed: `--tick-range A..=B` replaces it (0-based, inclusive)

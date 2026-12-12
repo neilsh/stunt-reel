@@ -41,7 +41,7 @@ The schema is the single source for field widths, offsets and byte order; this s
 
 Corpus verification (`[Bounded Observation]`): across the 289 `.ALL` files in `corpus/siarchive/`, `offsets[0]` equals `len_header` in every file, and the sentinel equals the file size in 288 of 289.
 `Films/MultiFLM/UFOAct2/BRIEFING.ALL` points past EOF, consistent with a truncated archive rather than a different layout.
-Its file ends 6,000 bytes into its last chunk's 8,679, and that chunk, `0xCA93`, is a sound sample (§ 3.3), so a capture with stubbed sound loses nothing: the stubbing accepts a file cut short inside a last sound chunk and refuses any other cut ([#2411](https://github.com/neilsh/stunt-reel/issues/2411)).
+Its file ends 6,000 bytes into its last chunk's 8,679, and that chunk, `0xCA93`, is a sound sample (§ 3.3), so a capture with stubbed sound loses nothing: the stubbing accepts a file cut short inside a last sound chunk and refuses any other cut ([#2411](https://github.com/neilsh/stunt-reel/issues/2411#issuecomment-7652363343)).
 
 #### Chunk Bounds & Slicing
 Payload data immediately follows the directory header in contiguous, non-overlapping slices:

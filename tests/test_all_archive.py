@@ -718,7 +718,7 @@ def test_sound_ids_from_sorts_an_unsorted_input() -> None:
 
 
 def test_stub_accepts_a_file_cut_short_inside_a_last_sound_chunk() -> None:
-    # ufoact2's BRIEFING.ALL ends 2,679 bytes into its last chunk, sound sample 0xCA93 (#2411).
+    # ufoact2's BRIEFING.ALL ends 6,000 bytes into its last chunk, sound sample 0xCA93 (#2411).
     cut = archive_of([(0x0001, b"shape"), (0xCA93, b"\x10" * 40)])[:-30]
 
     assert _parse(stub_sound_samples(cut)) == [(0x0001, b"shape"), (0xCA93, SOUND_STUB)]

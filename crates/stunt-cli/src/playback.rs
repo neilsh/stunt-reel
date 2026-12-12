@@ -16,11 +16,17 @@ fn playback_ticks(config: &CliConfig, scene: &FilmScene) -> usize {
     config.max_ticks.map_or(total, |limit| limit.min(total))
 }
 
-/// The last tick an explicit `--tick-range` or `--at-ticks` may name: one past the clock's
-/// last tick, since tick `T` draws the state at `T - 1` (`capture_tick`) and a capture's last
-/// page can show the clock's last state.
-fn last_named_tick(total_ticks: usize) -> usize {
-    total_ticks + 1
+/// The last tick an explicit `--tick-range` or `--at-ticks` may render one PNG at: one past
+/// the film clock's last tick, since tick `T` draws the state at `T - 1` (`capture_tick`) and a
+/// capture's last page can show the clock's last state; `total_ticks` when `--ticks` cuts the
+/// film short.
+fn last_named_tick(config: &CliConfig, scene: &FilmScene) -> usize {
+    let total = playback_ticks(config, scene);
+    if total == scene.timeline().total_ticks() as usize {
+        total + 1
+    } else {
+        total
+    }
 }
 
 /// One playback run's film clock: the range `--tick-range` selects and the samples it renders.
@@ -34,19 +40,22 @@ impl Playback {
     #[must_use]
     pub(crate) fn new(config: &CliConfig, scene: &FilmScene) -> Self {
         let total_ticks = playback_ticks(config, scene);
-        let (range, plan) = match config.tick_list.as_deref() {
-            Some(ticks) => list_plan(ticks, last_named_tick(total_ticks)),
-            None => (
-                match config.tick_span {
-                    Some(span) => TickRange::new(
-                        Some((span.first(), span.last())),
-                        last_named_tick(total_ticks),
-                    ),
-                    None => TickRange::new(None, total_ticks),
-                },
-                SamplePlan::from_flags(config),
-            ),
+        if let Some(ticks) = config.tick_list.as_deref() {
+            let (range, plan) = list_plan(ticks, last_named_tick(config, scene));
+            return Self { range, plan };
+        }
+        let plan = SamplePlan::from_flags(config);
+        // Only the tick-per-PNG plan reaches past the clock; video and evenly spaced samples
+        // stop at the authored length.
+        let last = if matches!(plan, SamplePlan::Ticks { .. }) && config.tick_span.is_some() {
+            last_named_tick(config, scene)
+        } else {
+            total_ticks
         };
+        let range = TickRange::new(
+            config.tick_span.map(|span| (span.first(), span.last())),
+            last,
+        );
         Self { range, plan }
     }
 
@@ -337,6 +346,20 @@ mod tests {
         let listed = format!("2,{},{}", total + 1, total + 2);
         let (list, _) = fixture_playback(&["--out-dir", "o", "--at-ticks", &listed]);
         assert_eq!(ticks(&list), vec![2, total + 1]);
+
+        // Evenly spaced samples, and a --ticks cut, stop at the clock as before.
+        let (even, _) = fixture_playback(&[
+            "--out-dir",
+            "o",
+            "--sample-count",
+            "3",
+            "--tick-range",
+            &whole,
+        ]);
+        assert_eq!(even.range().video_span(), total);
+        let (cut, _) =
+            fixture_playback(&["--out-dir", "o", "--ticks", "5", "--tick-range", "0..=99"]);
+        assert_eq!(ticks(&cut), (0..=5).collect::<Vec<_>>());
     }
 
     #[test]
