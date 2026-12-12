@@ -314,6 +314,62 @@ fn distance_is_eye_to_actor_position() {
 }
 
 #[test]
+fn frame_from_the_film_camera_is_the_frame() {
+    let film = film(
+        [0.0, 0.0, 10.0],
+        &[(7, [3.0, 0.0, 10.0]), (7, [0.0, 4.0, 10.0])],
+    );
+    let all = archive(&[(7, &fixture("synthetic_minimal.sod"))]);
+    let (scene, _) = FilmScene::load(&SceneInputs {
+        shapes: Some(ShapeSource::Archive(&all)),
+        ..scene_inputs(&film)
+    })
+    .expect("load");
+
+    for tick in [0.0, 1.0, 7.0] {
+        let camera = scene.timeline().sample(tick).expect("camera").camera;
+        assert_eq!(scene.frame_from(tick, &camera), scene.frame(tick));
+    }
+}
+
+#[test]
+fn frame_from_another_camera_follows_that_eye() {
+    let actors = [(7, [3.0, 0.0, 10.0]), (7, [0.0, 4.0, 10.0])];
+    let other_eye = [0.0, 0.0, 0.0];
+    let source = film([0.0, 0.0, 10.0], &actors);
+    let other = film(other_eye, &actors);
+    let all = archive(&[(7, &fixture("synthetic_minimal.sod"))]);
+    let (scene, _) = FilmScene::load(&SceneInputs {
+        shapes: Some(ShapeSource::Archive(&all)),
+        ..scene_inputs(&source)
+    })
+    .expect("load");
+    let (other_scene, _) = FilmScene::load(&SceneInputs {
+        shapes: Some(ShapeSource::Archive(&all)),
+        ..scene_inputs(&other)
+    })
+    .expect("load");
+
+    let tick = 0.0;
+    let camera = other_scene.timeline().sample(tick).expect("camera").camera;
+    assert_eq!(camera.eye, other_eye);
+    let frame = scene.frame_from(tick, &camera);
+    let expected = other_scene.frame(tick);
+
+    assert_eq!(frame.lens, expected.lens);
+    assert_eq!(frame.view, expected.view);
+    assert_eq!(frame.actors.len(), expected.actors.len());
+    for (draw, want) in frame.actors.iter().zip(&expected.actors) {
+        assert!(
+            (draw.distance - want.distance).abs() < 1e-4,
+            "{} != {}",
+            draw.distance,
+            want.distance
+        );
+    }
+}
+
+#[test]
 fn actor_without_a_shape_is_not_drawn() {
     let film = film([0.0, 0.0, 10.0], &[(7, [0.0; 3]), (9, [1.0, 0.0, 0.0])]);
     let all = archive(&[(7, &fixture("synthetic_minimal.sod"))]);

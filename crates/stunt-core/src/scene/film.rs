@@ -1060,12 +1060,30 @@ impl FilmScene {
         self.frame_spanned(tick, 0, None)
     }
 
+    /// Samples the scene at `tick` as seen from `camera`: the view, lens, terrain order,
+    /// actor distances, view-facing shapes, sprites and gates follow it. Everything else is as
+    /// [`Self::frame`] draws it.
+    #[must_use]
+    pub fn frame_from(&self, tick: f32, camera: &CameraTransform) -> SceneFrame {
+        self.frame_with(tick, 0, None, Some(camera))
+    }
+
     /// Samples the scene at `tick` with word `0x12` taking var 10's change over the
     /// `bank_span` ticks before it (clamped to tick 0), or [`RotorArm::word`] when `arm` names
     /// one; every other word is as [`Self::frame`] draws it
     /// (`research/playone-exe/angle-bank.md` section 4.1).
     #[must_use]
     pub fn frame_spanned(&self, tick: f32, bank_span: u32, arm: Option<RotorArm>) -> SceneFrame {
+        self.frame_with(tick, bank_span, arm, None)
+    }
+
+    fn frame_with(
+        &self,
+        tick: f32,
+        bank_span: u32,
+        arm: Option<RotorArm>,
+        camera: Option<&CameraTransform>,
+    ) -> SceneFrame {
         let world = self.world.is_some();
         let Some(record) = self.timeline.sample(tick) else {
             return SceneFrame {
@@ -1085,8 +1103,9 @@ impl FilmScene {
                 spin: SpinClock::default(),
             };
         };
-        let eye = record.camera.eye;
-        let heading = camera_heading(&record.camera);
+        let camera = camera.unwrap_or(&record.camera);
+        let eye = camera.eye;
+        let heading = camera_heading(camera);
         let previous = self.previous_bank(tick, record.bank);
         let banks = FrameBanks {
             now: record.bank,
@@ -1145,7 +1164,7 @@ impl FilmScene {
                 }
             })
             .collect();
-        let gate_view = GateView::new(&record.camera);
+        let gate_view = GateView::new(camera);
         let open = self.world.as_ref().map_or_else(OpenGates::default, |w| {
             OpenGates::new(&gate_view, &w.gate_nodes)
         });
@@ -1191,7 +1210,7 @@ impl FilmScene {
             });
         }
         let (sprites, found, puffs) =
-            self.sprite_draws(tick, &record.camera, &record.actors, &actors, banks);
+            self.sprite_draws(tick, camera, &record.actors, &actors, banks);
         let moving = if found.is_empty() && puffs.is_empty() {
             Vec::new()
         } else {
@@ -1200,7 +1219,7 @@ impl FilmScene {
         let terrain_ranks = self
             .world
             .as_ref()
-            .map_or_default(|w| w.ground_order.ranks(dos_axes(record.camera.eye)));
+            .map_or_default(|w| w.ground_order.ranks(dos_axes(camera.eye)));
         let blasts = self.blasts(tick, &found, &actors, &view_facing, &moving, &terrain_ranks);
         let smoke = self.smoke(&puffs, &actors, &view_facing, &moving);
         let impacts = self.impact_draws(
@@ -1212,8 +1231,8 @@ impl FilmScene {
         );
         SceneFrame {
             tick,
-            view: ViewCamera::from_authored(&record.camera),
-            lens: record.camera.lens,
+            view: ViewCamera::from_authored(camera),
+            lens: camera.lens,
             world,
             actors,
             sprites,
