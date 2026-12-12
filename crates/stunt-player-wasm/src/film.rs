@@ -403,6 +403,23 @@ impl FilmShapes<'_> {
     }
 }
 
+/// The actor shapes the film script `flm` draws, sorted and distinct, without the empty `0`:
+/// the page fetches a lazy pack's zip (#2491) only for a film that names one of its ids.
+///
+/// # Errors
+/// [`PlayerError::Film`] when `flm` is not a film script.
+pub fn actor_shapes(flm: &[u8]) -> Result<Vec<u16>, PlayerError> {
+    let timeline = FilmTimeline::from_bytes(flm).map_err(|e| PlayerError::Film(e.to_string()))?;
+    let ids: BTreeSet<u16> = timeline
+        .slices()
+        .iter()
+        .flat_map(|slice| &slice.record.actors)
+        .map(|actor| actor.shape_id)
+        .filter(|&id| id != 0)
+        .collect();
+    Ok(ids.into_iter().collect())
+}
+
 /// Assembly's progress, which the page does not show.
 struct QuietLog;
 
@@ -913,6 +930,12 @@ mod tests {
             scene.shapes().any(|(id, _)| id == 0x0001),
             "the game's shape draws"
         );
+    }
+
+    #[test]
+    fn a_films_actor_shapes_are_its_actors_ids() {
+        assert_eq!(actor_shapes(TIMELINE_FLM).unwrap(), [0x0001]);
+        assert!(matches!(actor_shapes(b"nope"), Err(PlayerError::Film(_))));
     }
 
     #[test]

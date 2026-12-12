@@ -15,7 +15,7 @@ const zip = new Uint8Array(fs.readFileSync(zipPath));
 let best = Infinity;
 for (let i = 0; i < 3; i++) {
   const started = performance.now();
-  glue.fit_open_models(zip).free();
+  glue.fit_open_models([zip]).free();
   best = Math.min(best, performance.now() - started);
 }
 console.log(JSON.stringify({ wasm_fit_ms: Math.round(best * 10) / 10, wasm_heap_bytes: wasm.memory.buffer.byteLength }));

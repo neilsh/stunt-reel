@@ -28,7 +28,7 @@ pub struct PackOrder {
 
 impl PackOrder {
     /// The default order's pack names.
-    pub const DEFAULT: [&str; 5] = ["parts", "sand3d", "picks", GENERATED, "kenney"];
+    pub const DEFAULT: [&str; 6] = ["parts", "sand3d", "people", "picks", GENERATED, "kenney"];
 
     /// An order from comma-separated pack names, such as `picks,generated,kenney`; each name
     /// must later have a table or be [`GENERATED`].
@@ -63,6 +63,16 @@ impl PackOrder {
     /// The pack names, first wins.
     pub fn names(&self) -> &[String] {
         &self.names
+    }
+
+    /// This order without the pack `name`, which then draws nothing; the same order when it
+    /// names no such pack.
+    #[must_use]
+    pub fn without(&self, name: &str) -> Self {
+        Self {
+            names: self.names.iter().filter(|n| *n != name).cloned().collect(),
+            strict: self.strict,
+        }
     }
 }
 
@@ -275,6 +285,15 @@ mod tests {
             assert!(PackOrder::parse(bad).is_err(), "{bad:?}");
         }
         assert_eq!(PackOrder::default().names(), PackOrder::DEFAULT);
+    }
+
+    #[test]
+    fn an_order_without_a_pack_keeps_the_rest_in_order() {
+        let order = PackOrder::parse("people,picks,generated").expect("parses");
+        assert_eq!(order.without("picks").names(), ["people", GENERATED]);
+        assert_eq!(order.without("absent"), order);
+        let lenient = PackOrder::default().without("people");
+        assert!(!lenient.strict && !lenient.names().iter().any(|n| n == "people"));
     }
 
     #[test]
