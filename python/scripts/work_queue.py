@@ -7,7 +7,7 @@ judgement:
 - a PR labelled ``status:ready-for-human``, or an environment label this session is not in (below); one stacked
   on another open PR, which waits for its base to merge; or one whose auto-merge is armed and whose checks are pending. An armed PR with a
   failed check, a conflict, or passed checks yet still open is ``ready``, since it needs work;
-- an issue labelled ``status:in-progress``, or an environment label this session is not in
+- an issue labelled ``status:in-progress`` or ``priority:deferred``, or an environment label this session is not in
   (``docs/agents/triage-labels.md``): ``env:local-only`` in any cloud session, ``env:claude-code-cloud``
   outside Claude Code cloud (``CLAUDE_CODE_REMOTE=true``), ``env:google-antigravity-cloud`` outside an
   Antigravity VM (``/home/antigravity``);
@@ -241,6 +241,8 @@ def issue_items(
         item = Item(kind, issue["number"], issue["title"], names)
         if labels.IN_PROGRESS in names:
             item.skip.append(labels.IN_PROGRESS)
+        if labels.PRIORITY_DEFERRED in names:
+            item.skip.append(labels.PRIORITY_DEFERRED)
         item.skip += env_skips(names, claude_cloud=claude_cloud, antigravity=antigravity)
         native = (issue.get("issue_dependencies_summary") or {}).get("blocked_by", 0)
         blockers = native or len(blocked_by_line(issue.get("body")) & open_numbers)
