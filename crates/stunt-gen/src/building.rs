@@ -316,13 +316,17 @@ fn parts(p: &BuildingParams, site: &Site, d: Detail) -> Vec<(Solid, [u8; 3], Loo
             (fx1 - 0.5) * w,
             (fz1 - 0.5) * l,
         ];
-        let (y0, mut top) = (mass.y0 * h, (mass.y0 + mass.h) * h);
-        // Battlements stand inside the mass's height, on a flat roof.
-        let merlon_h = if mass.crenel && d.crenel && mass.roof == Roof::Flat {
-            ((top - y0) * 0.12).clamp(0.4, 1.0)
-        } else {
-            0.0
-        };
+        let (mut y0, mut top) = (mass.y0 * h, (mass.y0 + mass.h) * h);
+        // Battlements stand inside the mass's height, on a flat roof; a mass standing on one
+        // starts at the lowered roof.
+        let merlon_h = merlon_height(mass, h, d);
+        for under in p.masses.iter().filter(|u| !std::ptr::eq(*u, mass)) {
+            let [ux0, uz0, ux1, uz1] = under.rect;
+            let overlaps = ux0 < fx1 && fx0 < ux1 && uz0 < fz1 && fz0 < uz1;
+            if overlaps && mass.y0 > 0.0 && (under.y0 + under.h - mass.y0).abs() < 1e-3 {
+                y0 -= merlon_height(under, h, d);
+            }
+        }
         let merlon_top = top;
         top -= merlon_h;
         let pitch = mass
@@ -461,6 +465,15 @@ fn parts(p: &BuildingParams, site: &Site, d: Detail) -> Vec<(Solid, [u8; 3], Loo
         }
     }
     out
+}
+
+/// The height of `mass`'s battlements in metres in a box `h` tall; 0 for a mass without any.
+fn merlon_height(mass: &Mass, h: f32, d: Detail) -> f32 {
+    if mass.crenel && d.crenel && mass.roof == Roof::Flat {
+        (mass.h * h * 0.12).clamp(0.4, 1.0)
+    } else {
+        0.0
+    }
 }
 
 /// Battlements round the edge of `rect` (`[x0, z0, x1, z1]` in metres) from `y0` to `y1`: a few
@@ -615,6 +628,35 @@ mod tests {
         r##"{ wall = "#7c7c4c", masses = [ { plan = "octagon", box = [0, 0, 1, 1], h = 1, roof = "cone", roof_colour = "#5c643c" } ] }"##,
         r##"{ wall = "#d8d8d0", windows = "#405060", storeys = 3, masses = [ { box = [0, 0, 1, 1], h = 1, roof = "barrel", emblem = { shape = "cross", colour = "#c03030", at = [0.5, 0.8], size = 0.2 } }, { box = [0.1, 0, 0.3, 0.2], h = 0.3, roof = "hip", roof_bands = { colours = ["#c03030", "#f0f0f0"], n = 4, check = true } } ] }"##,
     ];
+
+    /// A mass standing on a crenellated one starts at its lowered roof, so nothing floats.
+    #[test]
+    fn a_mass_on_battlements_stands_on_the_lowered_roof() {
+        let p: BuildingParams = row(
+            r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 0.5, crenel = true }, { box = [0.4, 0.4, 0.6, 0.6], y0 = 0.5, h = 0.5 } ] }"##,
+        )
+        .try_into()
+        .unwrap();
+        let site = Site {
+            size: [10.0, 10.0, 10.0],
+            seed: 0,
+            budget: 2000,
+        };
+        let d = Detail {
+            panes: false,
+            windows: false,
+            text: false,
+            crenel: true,
+        };
+        // The base is 5 m tall and its battlements 0.6 m, so its roof is at 4.4 m.
+        let low = parts(&p, &site, d)
+            .iter()
+            .map(|(s, _, _)| s.bounds())
+            .filter(|(lo, hi)| lo[1] > 1.0 && lo[0] > -1.1 && hi[0] < 1.1)
+            .map(|(lo, _)| lo[1])
+            .fold(f32::MAX, f32::min);
+        assert!((low - 4.4).abs() < 1e-3, "the tower starts at {low}");
+    }
 
     #[test]
     fn rows_fill_their_box_within_budget() {
