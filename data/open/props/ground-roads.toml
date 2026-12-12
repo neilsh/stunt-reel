@@ -311,7 +311,7 @@ generator = "flat:air:grey@0-3,0-48:runway@8-15,0-18:grey@8-15,18-48:grey@43-48,
 
 [[prop]]
 id = 0x074C
-generator = "flat:air:grey@0-3,0-48:grey@43-48,0-48:grey@3-15,45-48:grey@8-15,36-48:runway@25-39,0-48"
+generator = "flat:air:grey@0-3,0-48:grey@43-48,0-48:grey@3-15,45-48:grey@8-15,36-48:keys@9-14,45-48:runway@25-39,0-48"
 
 [[prop]]
 id = 0x074D
