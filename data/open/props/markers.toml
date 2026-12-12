@@ -476,17 +476,17 @@ generator = "marker:totem"
 [[prop]]
 id = 0x3D57
 solid = true
-generator = "marker:totem"
+generator = "marker:totem:sage"
 
 [[prop]]
 id = 0x3D58
 solid = true
-generator = "marker:totem"
+generator = "marker:totem:dark-sage"
 
 [[prop]]
 id = 0x3D59
 solid = true
-generator = "marker:totem"
+generator = "marker:totem:red"
 
 [[prop]]
 id = 0x3D5A

@@ -30,3 +30,10 @@ Three were refused with `video log: film_tick falls` by one or two ticks (`twars
 
 The 242 frame captures (with `archives/` where `make-all` built the `.ALL`) and the 15 videos packed at zstd 19 to 318 MiB in 257 archives, the largest 17 MiB.
 The frames compress to about 1–1.5 % of their raw 14 GiB.
+
+## 2026-12-12: cloud videos, alphabetical rows 9-76
+
+`capture-video` recorded 68 community films in a cloud thread (2 at a time, sound stubbed), each packed and put as `captures-video-<slug>` (`capture.avi` + `meta.json`).
+Four ended `hold` after under 1,000 frames and are near-empty: collage4-exit and collage4-exit2 (816 frames, 0 palette changes; both listed as capture stalls in `batch_stages.py`), flmonly-bigfoot (898), flmonly-bomberpl (889).
+The bucket lock refuses re-putting a pinned key, so a better recording of these four needs a new key.
+Rows 1-8 (amcrisis through britain-bob2) are Legion's.

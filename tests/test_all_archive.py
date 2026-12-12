@@ -717,6 +717,32 @@ def test_sound_ids_from_sorts_an_unsorted_input() -> None:
     assert [i for i, _ in _parse(sorted_)] == [0x0001, 0x0F00, 0xC302]
 
 
+def test_stub_accepts_a_file_cut_short_inside_a_last_sound_chunk() -> None:
+    # ufoact2's BRIEFING.ALL ends 6,000 bytes into its last chunk, sound sample 0xCA93 (#2411).
+    cut = archive_of([(0x0001, b"shape"), (0xCA93, b"\x10" * 40)])[:-30]
+
+    assert _parse(stub_sound_samples(cut)) == [(0x0001, b"shape"), (0xCA93, SOUND_STUB)]
+    assert _parse(stub_sound_samples(build_all(CHUNKS), sound_ids_from=cut))[-1] == (
+        0xCA93,
+        SOUND_STUB,
+    )
+
+
+@pytest.mark.parametrize(
+    "chunks",
+    [
+        [(0xCA93, b"\x10" * 40), (0x0001, b"shape")],
+        [(0x0001, b"shape"), (0xC302, b"x"), (0xCA93, b"")],
+    ],
+    ids=["last chunk not sound", "cut before the last chunk"],
+)
+def test_stub_still_rejects_a_cut_that_loses_more_than_sound(
+    chunks: list[tuple[int, bytes]],
+) -> None:
+    with pytest.raises(ArchiveError):
+        stub_sound_samples(archive_of(chunks)[:-3])
+
+
 @pytest.mark.parametrize("name", list(_bad_archives()))
 def test_stub_rejects(name: str) -> None:
     with pytest.raises(ArchiveError):

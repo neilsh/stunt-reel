@@ -13,6 +13,11 @@
 //! ground shadow's composite, so a shadow does not darken a glow, and before the post chain,
 //! whose bloom takes it.
 //!
+//! At night the same pass first lays each world lamp's pool on the surface below it (#2503,
+//! `vs_modern_lamp_pool` and `fs_modern_lamp_pool`), found from the same depth, screened over
+//! the scene so it reads without the bloom; by day it is not encoded at all. An actor's lamps, a
+//! plane's or a car's running lights, lay none: they would flood the actor and the ground below.
+//!
 //! Viewer-only, like the rest of the modern look: never scored or stored (`docs/SPEC.md` `[I3]`).
 
 use crate::camera::CameraGpuResources;
@@ -22,8 +27,16 @@ use crate::scene_renderer::SceneRenderer;
 
 use super::shadow::ShadowTarget;
 
-/// Encodes the lamp glow pass over `target` on `encoder` when the look has one; otherwise
-/// encodes nothing. The pass has no depth attachment: it reads `target`'s depth as a texture.
+/// Whether the lamps lay their night pools (`fs_modern_lamp_pool`) at night share
+/// `night_share` (`modern.fill.w`): only at night, so a day frame encodes nothing new. The one
+/// gate for the pools: opt-in lamp point lights (#2489) turn the pools off here.
+pub(crate) fn lamp_pools_on(night_share: f32) -> bool {
+    night_share > 0.0
+}
+
+/// Encodes the lamp glow pass over `target` on `encoder` when the look has one, the lamps' night
+/// pools first when [`lamp_pools_on`]; otherwise encodes nothing. The pass has no depth
+/// attachment: it reads `target`'s depth as a texture.
 pub(super) fn encode(
     encoder: &mut wgpu::CommandEncoder,
     device: &wgpu::Device,
@@ -51,11 +64,37 @@ pub(super) fn encode(
         ],
     });
     let mut rpass = target.begin(encoder, "stunt_lamp_glow_pass", target.color, false, false);
+    if lamp_pools_on(camera_resources.night_share()) {
+        scene.draw_lamp_glow(
+            &mut rpass,
+            &glow.pool,
+            &bind_group,
+            camera_resources,
+            palette,
+            true,
+        );
+    }
     scene.draw_lamp_glow(
         &mut rpass,
         &glow.pipeline,
         &bind_group,
         camera_resources,
         palette,
+        false,
     );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::lamp_pools_on;
+
+    #[test]
+    fn pools_are_encoded_only_at_night() {
+        assert!(
+            !lamp_pools_on(0.0),
+            "a day frame encodes no pool, so it stays byte-identical"
+        );
+        assert!(lamp_pools_on(0.01));
+        assert!(lamp_pools_on(1.0));
+    }
 }

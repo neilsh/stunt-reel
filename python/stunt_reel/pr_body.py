@@ -70,3 +70,28 @@ REWRITTEN = re.compile(r"""(?:\]\(|\]:|=")\s*`+ (https?://[^\s`"]+)""")
 def rewritten_links(body: str) -> list[str]:
     """The URL of each link target in *body* that arrived wrapped in inline code, in body order."""
     return [m.group(1).rstrip("):") for m in REWRITTEN.finditer(body)]
+
+
+#: The figures the open-model budget gates (``docs/open-models/budget.md``), by waiver name.
+BUDGET_FIGURES = ("zip", "triangles")
+
+#: A prose line waiving budget figures: ``Waived: budget triangles, zip (a reason)``.
+_FIGURE = "|".join(BUDGET_FIGURES)
+BUDGET_WAIVER = re.compile(rf"^Waived: budget ((?:{_FIGURE})(?:, (?:{_FIGURE}))*) \S")
+
+
+def budget_waivers(body: str) -> frozenset[str]:
+    """The budget figures *body* waives, each on a ``Waived: budget <figure>`` line with a reason.
+
+    A line inside fenced code waives nothing, and neither does one without a reason after the
+    figures.
+    """
+    waived: set[str] = set()
+    fenced = False
+    for line in body.splitlines():
+        text = line.strip()
+        if text.startswith("```"):
+            fenced = not fenced
+        elif not fenced and (match := BUDGET_WAIVER.match(text)):
+            waived.update(match.group(1).split(", "))
+    return frozenset(waived)

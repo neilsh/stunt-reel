@@ -7,6 +7,19 @@ use super::{
     offset,
 };
 
+/// A runway edge lamp's palette entry: the warm white of the always-lit lamps (`LAMP_ENTRIES`).
+const EDGE_LAMP: u8 = 219;
+
+/// A threshold lamp's palette entry: the yellow of the always-lit lamps (`LAMP_ENTRIES`).
+const THRESHOLD_LAMP: u8 = 218;
+
+/// The spacing of a runway's edge lamps along it, as a fraction of a side (8/48, about 11 m on
+/// a 64 m tile); they sit on a grid fixed to the tile, so a runway crossing tiles keeps its rows.
+const EDGE_LAMP_STEP: f32 = 8.0 / 48.0;
+
+/// The spacing of the lamps across a threshold, as a fraction of a side (2/48, about 3 m).
+const THRESHOLD_LAMP_STEP: f32 = 2.0 / 48.0;
+
 /// A glyph's cap height and the gap between stacked lines, in font units.
 const CAP: f32 = 900.0;
 const LINE_GAP: f32 = 450.0;
@@ -16,8 +29,10 @@ const LINE_GAP: f32 = 450.0;
 /// order. Every number is in 48ths of a side, `x` first, and a point is `x,z`; a piece is one of
 ///
 /// - `<colour>@x0-x1,z0-z1[*n+dx]`: a rectangle, or `n` of them each `dx` along `x` from the last;
-/// - `runway@x0-x1,z0-z1`: a grey rectangle with a dashed white line down its long middle;
-/// - `keys@x0-x1,z0-z1`: threshold bars, white bars across that rectangle's short side;
+/// - `runway@x0-x1,z0-z1`: a grey rectangle with a dashed white line down its long middle and a
+///   row of white edge lamps down each long side;
+/// - `keys@x0-x1,z0-z1`: threshold bars, white bars across that rectangle's short side, with a
+///   row of yellow lamps along each of its long sides;
 /// - `<colour>@<point>-<point>[-<point>...]~w`: a band `w` wide along the points, ends square;
 /// - `<colour>@p<point>/<point>/<point>[/<point>...]`: a polygon, its sides not crossing;
 /// - `<colour>@o<x0>-<x1>,<z0>-<z1>`: an octagon filling that rectangle, its corners cut 0.3 of
@@ -185,6 +200,24 @@ fn runway(canvas: &mut Canvas, [low, high]: [[f32; 2]; 2]) {
             MARKING,
         );
     }
+    let along = usize::from(high[0] - low[0] < high[1] - low[1]);
+    let (start, end) = (
+        low.get(along).copied().unwrap_or(0.0),
+        high.get(along).copied().unwrap_or(0.0),
+    );
+    for k in 0..8u8 {
+        let s = (f32::from(k) + 0.5) * EDGE_LAMP_STEP;
+        if s < start || s > end {
+            continue;
+        }
+        for side in [low, high] {
+            let mut at = side;
+            if let Some(slot) = at.get_mut(along) {
+                *slot = s;
+            }
+            canvas.lamp(at, EDGE_LAMP);
+        }
+    }
 }
 
 /// Threshold bars filling `low..high`: white bars across its shorter side, side by side along
@@ -209,6 +242,23 @@ fn keys(canvas: &mut Canvas, [low, high]: [[f32; 2]; 2]) {
             ([low[0], low[1] + from], [high[0], low[1] + to])
         };
         canvas.rect(a, b, MARKING);
+    }
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "a side is at most one tile, so at most 24 lamps"
+    )]
+    let lamps = ((long / THRESHOLD_LAMP_STEP).round() as u8).max(2);
+    let step = long / f32::from(lamps);
+    for k in 0..lamps {
+        let s = (f32::from(k) + 0.5).mul_add(step, low.get(along).copied().unwrap_or(0.0));
+        for side in [low, high] {
+            let mut at = side;
+            if let Some(slot) = at.get_mut(along) {
+                *slot = s;
+            }
+            canvas.lamp(at, THRESHOLD_LAMP);
+        }
     }
 }
 
@@ -325,6 +375,51 @@ mod tests {
         let runway = mesh("flat:air:runway@0-48,18-30").expect("runway");
         assert!(runway.triangles.len() > plain.triangles.len());
         assert!((covered("flat:air:runway@0-48,18-30") - 0.25).abs() < 1e-4);
+    }
+
+    #[test]
+    fn a_runway_has_edge_lamps_on_the_tile_grid() {
+        let runway = mesh("flat:air:runway@0-48,18-30").expect("runway");
+        // Six stations along x (4/48, 12/48, ... 44/48), one lamp on each long side.
+        assert_eq!(runway.lamps.len(), 12, "{:?}", runway.lamps);
+        for &([x, y, z], index) in &runway.lamps {
+            assert_eq!(index, super::EDGE_LAMP);
+            assert!((y - super::super::LAMP_HEIGHT).abs() < 1e-6, "{y}");
+            assert!(
+                (z - 18.0 / 48.0).abs() < 1e-6 || (z - 30.0 / 48.0).abs() < 1e-6,
+                "{z}"
+            );
+            let station = x * 48.0 / 8.0 - 0.5;
+            assert!((station - station.round()).abs() < 1e-4, "{x}");
+        }
+        // A runway part ending inside the tile stops its rows there.
+        let short = mesh("flat:air:runway@8-19,0-16").expect("short runway");
+        assert!(short.lamps.iter().all(|(at, _)| at[2] <= 16.0 / 48.0));
+        assert_eq!(short.lamps.len(), 4, "{:?}", short.lamps);
+        // A taxiway has none.
+        assert!(
+            mesh("flat:air:grey@0-48,18-30")
+                .expect("taxiway")
+                .lamps
+                .is_empty()
+        );
+    }
+
+    #[test]
+    fn keys_carry_a_row_of_threshold_lamps_each_side() {
+        let keys = mesh("flat:air:keys@8-19,25-30").expect("keys");
+        let (near, far): (Vec<&([f32; 3], u8)>, Vec<_>) = keys
+            .lamps
+            .iter()
+            .partition(|(at, _)| (at[2] - 25.0 / 48.0).abs() < 1e-6);
+        assert!(
+            near.len() >= 2 && near.len() == far.len(),
+            "{:?}",
+            keys.lamps
+        );
+        assert!(keys.lamps.iter().all(|&(at, index)| {
+            index == super::THRESHOLD_LAMP && (8.0 / 48.0..=19.0 / 48.0).contains(&at[0])
+        }));
     }
 
     #[test]

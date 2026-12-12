@@ -33,6 +33,9 @@ _Found 2026-10-22; see the [parity log](../../work/2026-10/parity-log/log.md)._
   The cause of the ticks word's values is `[Hypothesis]`: passes run per emulated frame, 70 of which fall in 50 ticks, so two passes in one tick give 0 and a tick no pass fell in gives 2 or more.
   A capture without the words (any made before 2026-11-27) is scored at its tag, which is § 1's `t - 1`.
   _Source: [pair a page by the slot clock minus the ticks word](../../work/2026-11/1163_pair-by-slot-clock/journal.md#2026-11-27-pair-a-page-by-the-slot-clock-minus-the-ticks-word)._
+* **A page can show the film's last state (`[Bounded Observation]`, six community films, 2026-12-12).**
+  Their last pages read `slot_ticks` 0 at the clock's last tick, so the rule above pairs them with render tick `total_ticks + 1`, which a one-PNG-per-tick `--tick-range` or `--at-ticks` may name though a default whole-film render stops at `total_ticks`.
+  _Source: [#2411's last-page readings](https://github.com/neilsh/stunt-reel/issues/2411#issuecomment-7652363343)._
 
 ## 3. A read after its own pass's copy
 
