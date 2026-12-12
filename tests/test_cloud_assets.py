@@ -960,3 +960,16 @@ def test_check_references_reports_a_packed_captures_without_references(tmp_path:
     captures = dataclasses.replace(m.archives["captures"], key="v1/captures-0", references={})
     [message] = check_references(with_archive(m, captures), repo)
     assert "ctry" in message
+
+
+def test_expand_names_matches_a_pattern_in_manifest_order() -> None:
+    def archive(name: str) -> Archive:
+        return Archive(name, name, ("**",), (), on_demand=True)
+
+    names = ["captures", "captures-a", "captures-video-a", "captures-b"]
+    manifest = Manifest("b", "v2", {n: archive(n) for n in names})
+    expand = _script().expand_names
+    assert expand(manifest, ["captures-?"]) == ["captures-a", "captures-b"]
+    assert expand(manifest, ["captures", "captures*"]) == names
+    with pytest.raises(cloud_assets.CloudAssetsError, match="no archive matches"):
+        expand(manifest, ["none-*"])

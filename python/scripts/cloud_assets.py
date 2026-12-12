@@ -18,6 +18,7 @@ Usage: ``mise run cloud-assets -- [--data-root DIR] pack|upload|fetch|status|ver
 from __future__ import annotations
 
 import argparse
+import fnmatch
 import os
 import sys
 from pathlib import Path
@@ -47,12 +48,33 @@ def _pack(manifest: cloud_assets.Manifest, names: list[str], root: Path) -> list
     return lines
 
 
+def expand_names(manifest: cloud_assets.Manifest, patterns: list[str]) -> list[str]:
+    """Each archive name *patterns* name, in manifest order; a pattern may hold ``*`` or ``?``.
+
+    Raises:
+        CloudAssetsError: a pattern matches no archive, or a plain name is unknown.
+    """
+    names: list[str] = []
+    for pattern in patterns:
+        if not any(ch in pattern for ch in "*?["):
+            cloud_assets.archive_named(manifest, pattern)  # refuses a typo before any work
+            matched = [pattern]
+        else:
+            matched = [n for n in manifest.archives if fnmatch.fnmatchcase(n, pattern)]
+            if not matched:
+                raise cloud_assets.CloudAssetsError(f"no archive matches {pattern!r}")
+        names += [n for n in matched if n not in names]
+    return names
+
+
 def main(argv: list[str] | None = None) -> int:
     """Command-line entry point; returns the exit code."""
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--data-root", type=Path, help="data root [STUNT_DATA_ROOT]")
     parser.add_argument("command", choices=("pack", "upload", "fetch", "status", "verify"))
-    parser.add_argument("archives", nargs="*", help="archive names [all]")
+    parser.add_argument(
+        "archives", nargs="*", help="archive names or patterns, e.g. 'captures-*' [all]"
+    )
     parser.add_argument(
         "--replace-unmarked",
         action="store_true",
@@ -63,8 +85,7 @@ def main(argv: list[str] | None = None) -> int:
         failed = False
         root = data_root_flag(args.data_root)
         manifest = cloud_assets.read_manifest()
-        for name in args.archives:
-            cloud_assets.archive_named(manifest, name)  # refuses a typo before any work
+        args.archives = expand_names(manifest, args.archives)
         match args.command:
             case "pack":
                 lines = _pack(manifest, args.archives, root)
