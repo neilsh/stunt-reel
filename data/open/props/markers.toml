@@ -107,7 +107,7 @@ generator = "marker:billboard:logo"
 [[prop]]
 id = 0x3D16
 solid = true
-generator = "sign:diamond:gold-black:wiggle-black"
+generator = "sign:bare-diamond:gold-black:wiggle-black"
 
 [[prop]]
 id = 0x3D17
@@ -461,7 +461,7 @@ generator = "billboard"
 [[prop]]
 id = 0x3D5B
 solid = true
-generator = "sign:diamond:gold-black:wiggle-black"
+generator = "sign:bare-diamond:gold-black:wiggle-black"
 
 [[prop]]
 id = 0x3D5C
