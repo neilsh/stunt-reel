@@ -21,4 +21,5 @@ The 242 captured films and 15 sample videos are per-film `on_demand` archives in
 `captures-<slug>` unpacks into `captures/<slug>/`, inside the `captures` archive's folder, so the nesting rule in `tests/test_cloud_assets.py` allows it only for an `on_demand` archive, and fetch's replace step keeps a nested pinned folder (ADR 0042).
 Not captured: `flmonly-mammoth`, `flmonly-mammoth2`, `flmonly-sr71flm` (MAKEONE never builds their `.ALL`) and `ufoact2-briefing` (#2411).
 Cloud check, 2026-12-12: fetching `captures-twars2-p`, `captures-collage4-tyler` and `captures-flmonly-remote`, then `batch-parity --stages render,score` on lavapipe, gave the summary's SSIM to three places (0.910, 0.900, 0.926).
+Video timing, for sharing the full video pass with cloud sessions (ADR 0071): a cloud session recorded `flmonly-carrier` in 105 s on 2026-12-11, after a 186 s `make-all`; the primary machine's run of all 227 remaining films, started 2026-12-12, took 529 s for `amcrisis-ac`, 17 min for `boz-city` and 62 min for `bondo-bondo` (47.6 MB).
 Open: the six score errors (#2411) and `capture-video`'s rejected tick logs (#2443).
