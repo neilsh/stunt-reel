@@ -22,6 +22,7 @@ mod signs;
 mod stadium;
 mod stonehenge;
 mod towers;
+mod tunnels;
 
 use super::open_model::{MeshPart, OpenModelMesh, crease_normals};
 use super::open_model_plane::PROPELLER_OPERAND;
@@ -357,6 +358,7 @@ pub const GENERATORS: &[&str] = &[
     "scenery:rocks:3",
     "scenery:rocks:4",
     "flat:road",
+    "flat:road:4m",
     "flat:highway",
     "flat:road:diag",
     "flat:road:diag2",
@@ -408,6 +410,11 @@ pub const GENERATORS: &[&str] = &[
     "tunnel:mountain2",
     "tunnel:portal",
     "tunnel:hill",
+    "tunnel:wall:slate:1",
+    "tunnel:wall:slate:3:bent",
+    "tunnel:block",
+    "tunnel:wing",
+    "tunnel:portal:arched",
     "barn:open",
     "bridge:deck",
     "bridge:arch",
@@ -418,6 +425,7 @@ pub const GENERATORS: &[&str] = &[
     "bridge:truss",
     "bridge:piers",
     "bridge:pier",
+    "bridge:overpass",
     "ramp",
     "ramp:road",
     "hill:peak:sand",
@@ -641,6 +649,8 @@ pub const GENERATORS: &[&str] = &[
     "flat:air:grey@25-34,0-48:grey@0-41,44-48:grey@37-48,35-39:grey@37-41,39-48",
     "flat:air:khaki@v42,10,6,12:khaki@v42,38,6,12:grey@39-45,0-48:apron@0-48,22-23:apron@0-48,25-26",
     "flat:air:paint@t26/2/0-48,0-48",
+    "flat:plan:grey@0-48,0-48:edge@0,6-48,6:edge@0,42-48,42",
+    "flat:plan:grey@0-48,0-48:mark@44,0-44,48",
     "flat:air:paint@t8.L/3/0-48,0-48",
     "flat:air:paint@t8.R/3/0-48,0-48",
     "flat:air:white@0-21,0-48:white@27-48,0-48",
@@ -1072,6 +1082,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| stadium::mesh(name))
             .or_else(|| stonehenge::mesh(name))
             .or_else(|| towers::mesh(name))
+            .or_else(|| tunnels::mesh(name))
             .or_else(|| super::open_model_vehicle::vehicle_mesh(name))
             .or_else(|| super::open_model_person::person_mesh(name)),
     }

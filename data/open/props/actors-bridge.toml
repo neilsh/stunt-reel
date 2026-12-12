@@ -236,6 +236,16 @@ solid = true
 generator = "bridge:deck"
 
 [[prop]]
+id = 0x03D1
+solid = true
+generator = "bridge:overpass"
+
+[[prop]]
+id = 0x03D2
+solid = true
+generator = "bridge:overpass"
+
+[[prop]]
 id = 0x044C
 solid = true
 generator = "bridge:deck"

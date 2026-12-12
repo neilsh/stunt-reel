@@ -1,7 +1,7 @@
-# The `kenney` shape pack (ADR 0069, #2401): last in the default order `sand3d, picks, generated, kenney`, so it
+# The `kenney` shape pack (ADR 0069, #2401): last in the default order `parts, sand3d, picks, generated, kenney`, so it
 # draws only the ids no generator, plane, sprite or flat row covers; the building, lot, town-block
 # and wall rows here are behind their generators until a user orders `kenney` before `generated`
-# (`--packs picks,kenney,generated`). Rows take the form ./picks.toml's header describes.
+# (`--packs parts,sand3d,picks,kenney,generated`). Rows take the form ./picks.toml's header describes.
 
 # Composite models (#2207): named parts, each fitted into its box in metres.
 

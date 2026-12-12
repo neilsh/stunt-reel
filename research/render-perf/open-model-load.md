@@ -83,6 +83,7 @@ The 134 trees `stunt-gen`'s `tree` template builds from `[[template]]` rows (#24
 So the trees cost 24.7 ms built against 25.2 ms decoded natively, a gap one best-of-7 run each does not resolve, and 30.7 ms against 49.9 ms as wasm, net of the wireframes they replace and including each prop's fit.
 Built in release, a tree takes about 20-50 ns per triangle to make its solids and about 110-180 ns per triangle once its corner normals, colours and box are done (two runs of `stunt-gen`'s ignored `ns_per_tri` test, each species at its triangle cap and below).
 The template adds 85 KB to the wasm module (28.5 KB gzipped); its 134 rows take 1.9 KB deflated, against 554 KB for the sand3d rows and GLBs they replace.
+`parts` is first in the default order and the sand3d tree rows and GLBs are deleted (#2507); the measurement above stays as taken.
 _Source: [#2449 spike](../../work/2026-12/2449_rust-parts-spike/README.md), at `1c093e9`._
 
 ## Ruled out

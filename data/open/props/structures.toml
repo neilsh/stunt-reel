@@ -552,18 +552,6 @@ solid = true
 generator = "bridge:deck"
 
 [[prop]]
-id = 0x03D1
-solid = true
-generator = "tunnel:portal"
-yaw = 1
-
-[[prop]]
-id = 0x03D2
-solid = true
-generator = "tunnel:portal"
-yaw = 1
-
-[[prop]]
 id = 0x03D3
 solid = true
 generator = "bridge:pier"
@@ -984,7 +972,7 @@ id = 0x05F4
 min = [-2.0, 0.0, -6.0]
 max = [2.0, 12.0, 6.0]
 solid = true
-generator = "tunnel:portal"
+generator = "tunnel:wing"
 yaw = 1
 
 [[prop]]
@@ -995,19 +983,19 @@ generator = "scenery:plate:striped"
 [[prop]]
 id = 0x0641
 solid = true
-generator = "tunnel:portal"
+generator = "tunnel:block"
 yaw = 1
 
 [[prop]]
 id = 0x0642
 solid = true
-generator = "tunnel:portal"
+generator = "tunnel:block"
 yaw = 1
 
 [[prop]]
 id = 0x0643
 solid = true
-generator = "tunnel:portal"
+generator = "tunnel:block"
 yaw = 1
 
 [[prop]]
@@ -1183,7 +1171,7 @@ generator = "rock:grey"
 [[prop]]
 id = 0x07CC
 solid = true
-generator = "tunnel:portal"
+generator = "tunnel:wall:slate:1"
 yaw = 1
 
 [[prop]]
@@ -1194,7 +1182,7 @@ generator = "stonehenge:trilithon"
 [[prop]]
 id = 0x07CE
 solid = true
-generator = "tunnel:portal"
+generator = "tunnel:wall:slate:1"
 yaw = 1
 
 [[prop]]
@@ -1210,7 +1198,7 @@ generator = "scenery:rocks:0"
 [[prop]]
 id = 0x07D3
 solid = true
-generator = "tunnel:portal"
+generator = "tunnel:wall:slate:3:bent"
 yaw = 1
 
 [[prop]]
@@ -1231,7 +1219,7 @@ generator = "scenery:rocks:1"
 [[prop]]
 id = 0x07DA
 solid = true
-generator = "tunnel:portal"
+generator = "tunnel:wall:slate:1"
 yaw = 1
 
 [[prop]]
@@ -1247,7 +1235,7 @@ generator = "scenery:rocks:2"
 [[prop]]
 id = 0x07DE
 solid = true
-generator = "tunnel:portal"
+generator = "tunnel:wall:slate:1"
 yaw = 1
 
 [[prop]]
@@ -1298,4 +1286,4 @@ generator = "stadium:bowl:blue:green"
 [[prop]]
 id = 0x4088
 solid = true
-generator = "tunnel:portal"
+generator = "tunnel:portal:arched"

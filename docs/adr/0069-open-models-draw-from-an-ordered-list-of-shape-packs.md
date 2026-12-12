@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted 2026-12-11 (proposed the same day) for [#2394](https://github.com/neilsh/stunt-reel/issues/2394); the owner chose the ordered list, the `generated` pack, the wireframe floor, `sand3d` first in the order and the two ways to choose it in the project thread, recorded in the [work folder's decisions](../../work/2026-12/2394_shape-packs/decisions.md) (Q1, Q1b, Q1c, Q1f, Q2, Q11, Q12).
+accepted 2026-12-11 (proposed the same day) for [#2394](https://github.com/neilsh/stunt-reel/issues/2394); the owner chose the ordered list, the `generated` pack, the wireframe floor, `sand3d` first in the order (`parts` ahead of it since #2507) and the two ways to choose it in the project thread, recorded in the [work folder's decisions](../../work/2026-12/2394_shape-packs/decisions.md) (Q1, Q1b, Q1c, Q1f, Q2, Q11, Q12).
 The owner added the narrow `picks` pack, ahead of `generated`, at the plan review after comparing the picks sheets, and cut it to 37 ids ([Q-A](../../work/2026-12/2394_shape-packs/plan.md#decisions-from-plan-review-2026-12-11)); his earlier order (Q11) was `sand3d, generated, kenney`.
 The [plan](../../work/2026-12/2394_shape-packs/plan.md) lands it in its first two phases.
 It touches open-model drawing only: the `.ALL` path, the only one pixel parity scores, is unchanged.
@@ -36,19 +36,19 @@ A solid box also hides a gap: it reads as a model.
 * **Below every pack, a prop draws as a wireframe of its box.**
   It is the existing `wireframe` generator (`open_model_gen/mod.rs`) fitted to the prop's box, which a film's actor with no row already draws as (`fill_open_model_shapes` in `scene/film.rs`).
   Collision, contact and solidity still use the box and the row's flags.
-* **The default order is `sand3d, picks, generated, kenney`**, which the owner chose after the picks sheets (his Q11 order was `sand3d, generated, kenney`).
+* **The default order is `parts, sand3d, picks, generated, kenney`**, which the owner chose after the picks sheets (his Q11 order was `sand3d, generated, kenney`); `parts` joined it first after his go on the port (amended for #2449 and #2507).
   Today's rows move out of `prop_assets.toml` into two table packs:
   `picks` holds the 37 ids whose model beats a generator by default, the ones the sheets showed better than the generator: the 23 posed people, the 9 towers, the 2 tanks and the 3 hangars;
-  `kenney` holds the 60 ids with no generator (56 named by id rows, and the four props the one `class = "building"` row matches, written out as that row's `ids`, which picks a model by id exactly as the class row did) and the other 218 ids whose model beat a generator (the building, lot, town-block and wall rows: 37 whole models and 181 with a `split` row), which `generated` now covers first, so they draw their generators; a user sees them with `--packs sand3d,picks,kenney,generated`.
+  `kenney` holds the 60 ids with no generator (56 named by id rows, and the four props the one `class = "building"` row matches, written out as that row's `ids`, which picks a model by id exactly as the class row did) and the other 218 ids whose model beat a generator (the building, lot, town-block and wall rows: 37 whole models and 181 with a `split` row), which `generated` now covers first, so they draw their generators; a user sees them with `--packs parts,sand3d,picks,kenney,generated`.
   Pack names say when a pack draws, not whose models it holds: `picks` draws Quaternius, Elbolilloduro and Kenney models and `[[composite]]` models built from Kenney parts, and `kenney` holds Kenney's models plus one Poly Pizza model among the moved rows.
-  `sand3d` is first and covers only the ids whose family has landed; mixed styles are accepted meanwhile (Q11).
+  `sand3d` comes after `parts` and covers only the ids whose family has landed; mixed styles are accepted meanwhile (Q11).
   The `district`, `roads`, `letters`, dress and scatter rows stay in `prop_assets.toml`: they are island features, not models for an id.
   A scatter row applies to whichever mesh won; a dress row applies only over a `generated` mesh, since it stands on the mesh's least-`x` face, which `tunnel:portal` marks as the open face and a pack model need not.
 * **The order is chosen in two places that share one parser.**
-  `stuntreel --packs sand3d,picks,generated,kenney` and a reorderable list in the web player's settings, saved in the browser, both go through `stunt_scene`'s pack order (its default, its parse and the names of the packs a source holds); a name with no table is an error naming the known packs, and a pack left out of the list draws nothing.
+  `stuntreel --packs parts,sand3d,picks,generated,kenney` and a reorderable list in the web player's settings, saved in the browser, both go through `stunt_scene`'s pack order (its default, its parse and the names of the packs a source holds); a name with no table is an error naming the known packs, and a pack left out of the list draws nothing.
 * **A table pack may also hold `[[template]]` rows** (amended for #2449): each names one prop `id`, a built-in `template` of the `stunt-gen` crate, an optional `seed` (the id by default), a `yaw` of 0 or 2 and the `params` saying what the model is.
   The loader builds the model at load time at the prop's true box size within the `shapes.csv` triangle budget (`stunt_gen::budget`; 200 for an id `shapes.csv` gives no `tris`), snaps and recolours its colours as a baked model's, and covers the id as an `[[asset]]` row would; an id named by two rows of one pack is an error.
-  The `parts` pack ([`data/open/packs/parts.toml`](../../data/open/packs/parts.toml)) holds only template rows and stays out of the default order until the owner's go for the port.
+  The `parts` pack ([`data/open/packs/parts.toml`](../../data/open/packs/parts.toml)) holds only template rows and joined the default order first after the owner's go (#2449, #2507).
 * **A pack may declare its models pre-oriented**, with `[pack] keep_orientation = true` in its table: the loader then turns them by a row's `yaw` alone, never a quarter to line a model's longer axis up with its box's, a turn that exists for one Kenney or generated model shared by boxes running either way.
   `sand3d` declares it: each of its models is built in its own prop's box ([#2406](https://github.com/neilsh/stunt-reel/issues/2406), D1).
 * **Pack models are standard glTF** (Q1f): node hierarchy, smooth corner normals, real sphere meshes, thin geometry for lines.
@@ -76,7 +76,7 @@ A solid box also hides a gap: it reads as a model.
 * A sand3d family that lands outranks the `picks` rows for its ids by default; those rows stay for anyone who orders `picks` first, and a later PR drops the ones sand3d covers.
 * Reordering in the web player refits in the worker ([ADR 0068](0068-the-web-player-fits-open-models-in-a-worker.md); 1.6-2.4 s as wasm under Node at `a20f587`), while the page keeps drawing the old models.
 * A pack's licence and credits travel with it (its `PACK.toml`); a pack the list leaves out still ships in the repository.
-* The first phase (#2401) lands the default order `picks, generated, kenney`; `sand3d` joins it, first, with its table (the plan's P3b).
+* The first phase (#2401) lands the default order `picks, generated, kenney`; `sand3d` joins it, first, with its table (the plan's P3b); `parts` joins ahead of it in #2507.
   The default skips any of its packs the open-model folder has no table for, so a folder without `packs/` loads, its id-row props drawing generators or wireframes; an order given by name fails on a pack with no table.
   #2396 had since sent 17 Nature Kit rows back to generators, so `kenney` holds 43 ids with no generator, not 60.
 * Moving parts, a `show_when` tag for retracted gear, and an articulated-planes pack are later decisions; planes stay with `generated`.
