@@ -8,7 +8,7 @@ Part of the [open-models brief](README.md); which values are game-derived and no
 Open-model rows (the `data/open/` tables, the `assets/packs/*/rows/` files and `[[template]]` rows) hold boxes, counts, colours chosen by eye, and the game-derived values `NOTICE.md` § Game-derived data lists.
 Any other value read from a game shape's faces or vertices needs Neil's approval and a line in that section before it merges.
 
-Such a value is anything a tool reads off the shape's geometry rather than a person off its picture:
+Such values include:
 
 - a dump of its faces (`stuntreel export-gltf` and a face or mesh dump), or any extent or fraction read from one;
 - a face or vertex colour copied into a row;
@@ -19,8 +19,7 @@ The sand3d how-to's [drafting step](../howto/write-a-sand3d-family-template.md#2
 
 ## Asking for an exception
 
-A family that needs a face-read value asks Neil on a decision card before the pull request merges, naming the value, the tool that read it and why drafting by eye will not do.
-The pull request body links his answer, and the diff adds the `NOTICE.md` line that lists the value.
+A family that needs a face-read value asks Neil on a decision card before the pull request merges (#2507); the pull request body links his answer, and the diff adds the `NOTICE.md` line that lists the value.
 
 ## Review
 

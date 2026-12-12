@@ -530,7 +530,7 @@ id = 0x4149
 models = ["kenney/Car Kit/Models/GLB format/ambulance.glb"]
 
 # Form-specific buildings (issue #2164): a model of the same kind for buildings whose form matters,
-# checked against each original's picture; the Poly Pizza barn is CC-BY 3.0, credited in NOTICE.md.
+# checked against each original's picture; the Poly Pizza barn is CC-BY 3.0, credited in assets/packs/CREDITS.md.
 
 # grain silo
 

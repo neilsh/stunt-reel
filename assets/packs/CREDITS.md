@@ -29,7 +29,7 @@ The licence policy is in [`NOTICE.md` § Open model packs](../../NOTICE.md#open-
 - **sand3d** (<https://github.com/Sandflow-ai/sand3d>), `assets/packs/sand3d/`: box-fitted programs for the [sand3d](https://github.com/Sandflow-ai/sand3d) modelling library (Apache-2.0), baked to one GLB per prop by `mise run bake-sand3d` under the sand3d and `bpy` versions `PACK.toml` pins (#2405).
   A program written here is under the repository's code licence (MIT OR Apache-2.0) and the GLB baked from it under CC BY 4.0.
   A program adapted from one of Sandflow's sand3d datasets carries two licence layers, both kept in its credit: the dataset's program (CC-BY-4.0, Sandflow's) and the object it was derived from (its own licence, CC-BY-4.0 or CC0); its GLB is CC-BY-4.0 through the dataset.
-  `mise run bake-sand3d -- --credits` writes the list below from `PACK.toml`; a test fails a row naming its dataset object (`adapted_from` in `rows.toml`) whose credit is missing from either.
+  `mise run bake-sand3d -- --credits` writes the list below from `PACK.toml`; a test fails a row naming its dataset object (`adapted_from` in `rows.toml`) whose credit is missing from the list below.
   <!-- sand3d-credits:start -->
   - `0x3F53` (`sand3d/glb/3f53.glb`): adapted from "Low Poly Picnic Table" by Kelly Liang (<https://sketchfab.com/3d-models/c5f659049a4548559af2b6a75e23a858>), CC-BY-4.0, through the sand3d program `objaverse-c5f659049a4548559af2b6a75e23a858` of Sandflow's sand3d-objaverse (<https://huggingface.co/datasets/Sandflow/sand3d-objaverse>), CC-BY-4.0; modified: rewritten to fill the prop's box and baked to GLB.
   <!-- sand3d-credits:end -->
