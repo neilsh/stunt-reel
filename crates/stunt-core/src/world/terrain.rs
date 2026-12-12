@@ -238,9 +238,38 @@ pub(super) fn prop_overlay_vertices(
             })
         })
         .collect();
+    // Each flat's plan box, as a triangle spanning it, in a grid: an earlier flat whose box
+    // holds a later one's is in the cell of the later's min corner. A box the grid leaves out
+    // (not finite) is tried for every later flat.
+    let boxes: Vec<[[f32; 3]; 3]> = flats
+        .iter()
+        .map(|flat| {
+            let ([x0, z0], [x1, z1]) = (flat.min, flat.max);
+            [[x0, 0.0, z0], [x1, 0.0, z1], [x0, 0.0, z1]]
+        })
+        .collect();
+    let box_grid = TerrainGrid::new(&boxes);
+    let unindexed: Vec<u32> = (0..)
+        .zip(&boxes)
+        .filter_map(|(index, box_)| padded_bounds(box_).is_none().then_some(index))
+        .collect();
+    // Each earlier flat's triangles by plan cell, built the first time a later flat lies in it.
+    let mut grids: Vec<Option<TerrainGrid>> = vec![None; flats.len()];
+    let mut candidates: Vec<u32> = Vec::new();
     let mut out = vec![None; props.len()];
     for (j, later) in flats.iter().enumerate() {
-        let snapped = flats.iter().take(j).find_map(|earlier| {
+        candidates.clear();
+        candidates.extend_from_slice(box_grid.cell(later.min[0], later.min[1]));
+        candidates.extend_from_slice(&unindexed);
+        candidates.sort_unstable();
+        candidates.dedup();
+        // Ascending, so the first earlier flat that holds it is the old scan's.
+        let earlier_ones = candidates
+            .iter()
+            .map(|&k| k as usize)
+            .take_while(|&k| k < j);
+        let snapped = earlier_ones.into_iter().find_map(|k| {
+            let earlier = flats.get(k)?;
             let inside = |k: usize| {
                 let (lo, hi) = (later.min.get(k), later.max.get(k));
                 let (elo, ehi) = (earlier.min.get(k), earlier.max.get(k));
@@ -250,10 +279,13 @@ pub(super) fn prop_overlay_vertices(
             if !(inside(0) && inside(1)) {
                 return None;
             }
+            let grid = grids
+                .get_mut(k)?
+                .get_or_insert_with(|| TerrainGrid::new(&earlier.triangles));
             later
                 .vertices
                 .iter()
-                .map(|p| height_on(&earlier.triangles, *p).map(|h| [p[0], h, p[2]]))
+                .map(|p| height_on(&earlier.triangles, grid, *p).map(|h| [p[0], h, p[2]]))
                 .collect::<Option<Vec<_>>>()
         });
         if let (Some(snapped), Some(slot)) = (snapped, out.get_mut(later.index)) {
@@ -264,26 +296,12 @@ pub(super) fn prop_overlay_vertices(
 }
 
 /// The height at `p`'s `x, z` of the triangle of `triangles` over it whose height there is
-/// nearest `p`'s, when that is within [`GROUND_LIE_TOLERANCE`] of it.
-fn height_on(triangles: &[[[f32; 3]; 3]], p: [f32; 3]) -> Option<f32> {
-    triangles
+/// nearest `p`'s, when that is within [`GROUND_LIE_TOLERANCE`] of it; the first such of
+/// equals. `grid` indexes `triangles`.
+fn height_on(triangles: &[[[f32; 3]; 3]], grid: &TerrainGrid, p: [f32; 3]) -> Option<f32> {
+    grid.cell(p[0], p[2])
         .iter()
-        .filter_map(|t| {
-            let denom = (t[1][2] - t[2][2]) * (t[0][0] - t[2][0])
-                + (t[2][0] - t[1][0]) * (t[0][2] - t[2][2]);
-            if denom.abs() < 1e-9 {
-                return None;
-            }
-            let a = ((t[1][2] - t[2][2]) * (p[0] - t[2][0])
-                + (t[2][0] - t[1][0]) * (p[2] - t[2][2]))
-                / denom;
-            let b = ((t[2][2] - t[0][2]) * (p[0] - t[2][0])
-                + (t[0][0] - t[2][0]) * (p[2] - t[2][2]))
-                / denom;
-            let c = 1.0 - a - b;
-            (a >= EDGE_SLACK && b >= EDGE_SLACK && c >= EDGE_SLACK)
-                .then(|| a * t[0][1] + b * t[1][1] + c * t[2][1])
-        })
+        .filter_map(|&index| height_over(triangles.get(index as usize)?, p[0], p[2]))
         .filter(|h| (h - p[1]).abs() <= GROUND_LIE_TOLERANCE)
         .min_by(|h, k| (h - p[1]).abs().total_cmp(&(k - p[1]).abs()))
 }
@@ -1124,6 +1142,122 @@ mod tests {
             .map(|p| p.and_then(|(m, _)| model_flat(m)))
             .collect();
         prop_overlay_vertices(props, &flats)
+    }
+
+    /// [`prop_overlay_vertices`] before #2504: every earlier flat tried in order, every
+    /// triangle of it scanned per vertex.
+    fn oracle_overlay(props: &[Option<(&SodModelIr, [f32; 3])>]) -> Vec<Option<Vec<[f32; 3]>>> {
+        type Flat = (usize, Vec<[f32; 3]>, Vec<[[f32; 3]; 3]>, [f32; 2], [f32; 2]);
+        let height_on = |triangles: &[[[f32; 3]; 3]], p: [f32; 3]| {
+            triangles
+                .iter()
+                .filter_map(|t| height_over(t, p[0], p[2]))
+                .filter(|h| (h - p[1]).abs() <= GROUND_LIE_TOLERANCE)
+                .min_by(|h, k| (h - p[1]).abs().total_cmp(&(k - p[1]).abs()))
+        };
+        let flats: Vec<Flat> = props
+            .iter()
+            .enumerate()
+            .filter_map(|(index, prop)| {
+                let (model, pos) = (*prop)?;
+                let extent = model.extent()?;
+                if extent.max[1] - extent.min[1] > GROUND_FLAT_TOLERANCE {
+                    return None;
+                }
+                let vertices: Vec<[f32; 3]> = model
+                    .vertices
+                    .iter()
+                    .map(|v| {
+                        [
+                            v.position[0] + pos[0],
+                            v.position[1] + pos[1],
+                            v.position[2] + pos[2],
+                        ]
+                    })
+                    .collect();
+                let triangles = model
+                    .indices
+                    .as_chunks::<3>()
+                    .0
+                    .iter()
+                    .filter_map(|&[a, b, c]| {
+                        let corner = |i: u32| vertices.get(usize::try_from(i).ok()?).copied();
+                        Some([corner(a)?, corner(b)?, corner(c)?])
+                    })
+                    .collect();
+                Some((
+                    index,
+                    vertices,
+                    triangles,
+                    [extent.min[0] + pos[0], extent.min[2] + pos[2]],
+                    [extent.max[0] + pos[0], extent.max[2] + pos[2]],
+                ))
+            })
+            .collect();
+        let mut out = vec![None; props.len()];
+        for (j, (index, vertices, _, lo, hi)) in flats.iter().enumerate() {
+            let snapped = flats
+                .iter()
+                .take(j)
+                .find_map(|(_, _, triangles, elo, ehi)| {
+                    let inside = |k: usize| lo[k] >= elo[k] - 1e-3 && hi[k] <= ehi[k] + 1e-3;
+                    if !(inside(0) && inside(1)) {
+                        return None;
+                    }
+                    vertices
+                        .iter()
+                        .map(|p| height_on(triangles, *p).map(|h| [p[0], h, p[2]]))
+                        .collect::<Option<Vec<_>>>()
+                });
+            out[*index] = snapped;
+        }
+        out
+    }
+
+    /// The grid-indexed overlay matches the full scan: flats nested two and three deep,
+    /// stacked flats whose heights tie or nearly do, vertices on a shared diagonal (two
+    /// triangles give the height), flats past the lie tolerance, standing props and holes,
+    /// near the island's corner and across grid cells.
+    #[test]
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "small test counters as coordinates"
+    )]
+    fn the_indexed_overlay_matches_the_full_scan() {
+        let models = [
+            wide_square(40.0, None),
+            wide_square(10.0, None),
+            wide_square(3.0, None),
+            square_prop(None),
+            square_prop(Some(4.0)),
+            wide_square(0.5, None),
+        ];
+        let heights = [0.0, 0.02, 0.05, 0.08, 0.1, 0.2];
+        let mut seed: u32 = 2504;
+        let mut next = |n: usize| {
+            seed = seed.wrapping_mul(1_103_515_245).wrapping_add(12_345);
+            (seed >> 16) as usize % n
+        };
+        for origin in [[0.0, 0.0], [-31_900.0, 31_800.0], [120.0, -130.0]] {
+            let mut props = Vec::new();
+            for _ in 0..300 {
+                if next(20) == 0 {
+                    props.push(None);
+                    continue;
+                }
+                let model = &models[next(models.len())];
+                let at = |n: usize| (n as f32 - 40.0) * 2.0;
+                let pos = [
+                    origin[0] + at(next(80)),
+                    75.0 + heights[next(heights.len())],
+                    origin[1] + at(next(80)),
+                ];
+                props.push(Some((model, pos)));
+            }
+            let got = overlay(&props);
+            assert_eq!(got, oracle_overlay(&props));
+            assert!(got.iter().flatten().count() > 20, "few overlays exercised");
+        }
     }
 
     /// `square_prop` scaled by `scale` in plan.
