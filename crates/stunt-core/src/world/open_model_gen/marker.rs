@@ -14,17 +14,17 @@ use super::{
     area_squared, cuboid, quad, tri,
 };
 
-/// A grey-green totem: the grey ramp's light levels, which the island palette keeps pale.
+/// A grey-green totem: the road signs' grey green, and a darker step of it.
 const GREY_GREEN: Paint = Paint {
-    base: 32,
-    dim: 0,
-    bright: 24,
+    base: 160,
+    dim: 2,
+    bright: 6,
 };
 /// The darker end of the grey-green, for the dark grey-green totem.
 const DARK_SAGE: Paint = Paint {
-    base: 32,
-    dim: 10,
-    bright: 4,
+    base: 160,
+    dim: 8,
+    bright: 0,
 };
 /// The navy at index 208, unshaded: its ramp's brighter steps leave the island palette.
 pub(super) const NAVY: Paint = Paint {
@@ -73,8 +73,8 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         }
         "marker:hand:thumb" => thumb_up(m),
         "marker:totem" => totem(m, WALL_TAN, WALL_GREY),
-        "marker:totem:sage" => totem(m, GREY_GREEN, WALL_GREY),
-        "marker:totem:dark-sage" => totem(m, DARK_SAGE, WALL_GREY),
+        "marker:totem:sage" => totem(m, GREY_GREEN, WALL_TAN),
+        "marker:totem:dark-sage" => totem(m, DARK_SAGE, WALL_TAN),
         "marker:totem:red" => totem(m, STEEL_RED, ROOF_DARK),
         "marker:panel" => cuboid(m, [0.0, 0.0, 0.45], [1.0, 1.0, 0.55], WALL_GREY),
         "marker:race-flag:white-black" => checker_pylon(m, WALL_WHITE),
@@ -430,6 +430,43 @@ mod tests {
         for &name in NAMES {
             assert!(super::super::GENERATORS.contains(&name), "{name} is listed");
             assert!(mesh(name).is_some(), "{name} has a mesh");
+        }
+    }
+
+    #[test]
+    fn the_hands_have_a_navy_sleeve_and_a_tan_hand() {
+        let navy = NAVY.base..=NAVY.base.saturating_add(NAVY.bright);
+        let tan = WALL_TAN.base..=WALL_TAN.base.saturating_add(WALL_TAN.bright);
+        for name in [
+            "marker:hand:point",
+            "marker:hand:point-left",
+            "marker:hand:thumb",
+        ] {
+            let mesh = mesh(name).expect("a hand");
+            // The cuff is at x = 0, mirrored to x = 1 for the left hand.
+            let cuff = |c: &[[f32; 3]; 3]| {
+                if name.ends_with("left") {
+                    c.iter().all(|p| p[0] > 0.85)
+                } else {
+                    c.iter().all(|p| p[0] < 0.15)
+                }
+            };
+            let sleeve: Vec<_> = mesh
+                .triangles
+                .iter()
+                .filter(|(c, _)| cuff(c))
+                .map(|(_, paint)| *paint)
+                .collect();
+            assert!(!sleeve.is_empty(), "{name} has a sleeve");
+            assert!(
+                sleeve.iter().all(|p| navy.contains(p)),
+                "{name} sleeve is navy"
+            );
+            let hand_tan = mesh
+                .triangles
+                .iter()
+                .any(|(c, paint)| !cuff(c) && tan.contains(paint));
+            assert!(hand_tan, "{name} has a tan hand");
         }
     }
 
