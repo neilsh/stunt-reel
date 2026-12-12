@@ -32,6 +32,7 @@ _Found 2026-10-22; see the [parity log](../../work/2026-10/parity-log/log.md)._
   Scored this way the seven films gain 0.0013 to 0.0189 SSIM against the tag pairing (+0.0132 over their 1,687 scored frames), and the variants dated by the HUD tick, or by the last slot clock at or below it, score lower on four of the five films that have them and the same on the fifth (TRAINTNL, equal to four places).
   The cause of the ticks word's values is `[Hypothesis]`: passes run per emulated frame, 70 of which fall in 50 ticks, so two passes in one tick give 0 and a tick no pass fell in gives 2 or more.
   A capture without the words (any made before 2026-11-27) is scored at its tag, which is § 1's `t - 1`.
+  A page can show the film's last state, `total_ticks`: six community films' last pages read `slot_clock` at the clock's end with `slot_ticks` 0, so they pair with render tick `total_ticks + 1`, which an explicit `--tick-range` or `--at-ticks` may name though a default whole-film render stops at `total_ticks` ([#2411](https://github.com/neilsh/stunt-reel/issues/2411)).
   _Source: [pair a page by the slot clock minus the ticks word](../../work/2026-11/1163_pair-by-slot-clock/journal.md#2026-11-27-pair-a-page-by-the-slot-clock-minus-the-ticks-word)._
 
 ## 3. A read after its own pass's copy

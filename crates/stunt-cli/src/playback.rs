@@ -16,6 +16,13 @@ fn playback_ticks(config: &CliConfig, scene: &FilmScene) -> usize {
     config.max_ticks.map_or(total, |limit| limit.min(total))
 }
 
+/// The last tick an explicit `--tick-range` or `--at-ticks` may name: one past the clock's
+/// last tick, since tick `T` draws the state at `T - 1` (`capture_tick`) and a capture's last
+/// page can show the clock's last state.
+fn last_named_tick(total_ticks: usize) -> usize {
+    total_ticks + 1
+}
+
 /// One playback run's film clock: the range `--tick-range` selects and the samples it renders.
 pub(crate) struct Playback {
     range: TickRange,
@@ -28,12 +35,15 @@ impl Playback {
     pub(crate) fn new(config: &CliConfig, scene: &FilmScene) -> Self {
         let total_ticks = playback_ticks(config, scene);
         let (range, plan) = match config.tick_list.as_deref() {
-            Some(ticks) => list_plan(ticks, total_ticks),
+            Some(ticks) => list_plan(ticks, last_named_tick(total_ticks)),
             None => (
-                TickRange::new(
-                    config.tick_span.map(|span| (span.first(), span.last())),
-                    total_ticks,
-                ),
+                match config.tick_span {
+                    Some(span) => TickRange::new(
+                        Some((span.first(), span.last())),
+                        last_named_tick(total_ticks),
+                    ),
+                    None => TickRange::new(None, total_ticks),
+                },
                 SamplePlan::from_flags(config),
             ),
         };
@@ -111,25 +121,25 @@ impl std::fmt::Display for SampleKey {
     }
 }
 
-/// The range and plan for `--at-ticks`: ticks past the film clock are dropped first, so a
-/// list of only such ticks renders nothing rather than a forced one-tick range.
-fn list_plan(ticks: &[usize], total_ticks: usize) -> (TickRange, SamplePlan) {
+/// The range and plan for `--at-ticks`: ticks past `last_tick` are dropped first, so a list of
+/// only such ticks renders nothing rather than a forced one-tick range.
+fn list_plan(ticks: &[usize], last_tick: usize) -> (TickRange, SamplePlan) {
     let kept: Vec<usize> = ticks
         .iter()
         .copied()
-        .filter(|&tick| tick <= total_ticks)
+        .filter(|&tick| tick <= last_tick)
         .collect();
     let span = match (kept.first(), kept.last()) {
         (Some(&first), Some(&last)) => Some((first, last)),
         _ => None,
     };
-    (TickRange::new(span, total_ticks), SamplePlan::List(kept))
+    (TickRange::new(span, last_tick), SamplePlan::List(kept))
 }
 
 /// How a run selects the film-clock ticks it renders.
 #[derive(Debug, Clone, PartialEq)]
 enum SamplePlan {
-    /// Exactly these ascending ticks (`--at-ticks`), those past the film clock dropped.
+    /// Exactly these ascending ticks (`--at-ticks`), those past [`last_named_tick`] dropped.
     List(Vec<usize>),
     /// One render per `step` ticks, named by 0-based tick.
     Ticks { step: usize },
@@ -317,12 +327,16 @@ mod tests {
         let (end, _) = fixture_playback(&["--out-dir", "o", "--tick-range", &last]);
         assert_eq!(ticks(&end), vec![total]);
 
-        // The whole film, last tick included, and a span past the end clamps to it.
+        // The whole film, last tick included; a span past the end clamps one tick later, where
+        // the clock's last state draws (#2411).
         let whole = format!("0..={total}");
         let (full, _) = fixture_playback(&["--out-dir", "o", "--tick-range", &whole]);
         assert_eq!(ticks(&full), (0..=total).collect::<Vec<_>>());
         let (past, _) = fixture_playback(&["--out-dir", "o", "--tick-range", "3..=99999"]);
-        assert_eq!(ticks(&past), (3..=total).collect::<Vec<_>>());
+        assert_eq!(ticks(&past), (3..=total + 1).collect::<Vec<_>>());
+        let listed = format!("2,{},{}", total + 1, total + 2);
+        let (list, _) = fixture_playback(&["--out-dir", "o", "--at-ticks", &listed]);
+        assert_eq!(ticks(&list), vec![2, total + 1]);
     }
 
     #[test]
@@ -355,13 +369,14 @@ mod tests {
 
     #[test]
     fn test_tick_list_past_the_clock_renders_nothing() {
-        // CTRY.FLM's clock ends at tick 1342: 5000 alone must not be rendered.
-        let (range, plan) = list_plan(&[5000], 1342);
+        // CTRY.FLM's clock ends at tick 1342, so 1343 is the last tick named: 5000 alone must
+        // not be rendered.
+        let (range, plan) = list_plan(&[5000], 1343);
         assert_eq!(plan.samples(range), vec![]);
-        let (range, plan) = list_plan(&[48, 1342, 5000], 1342);
+        let (range, plan) = list_plan(&[48, 1343, 5000], 1343);
         assert_eq!(
             plan.samples(range),
-            vec![(SampleKey::Tick(48), 48.0), (SampleKey::Tick(1342), 1342.0)]
+            vec![(SampleKey::Tick(48), 48.0), (SampleKey::Tick(1343), 1343.0)]
         );
     }
 
