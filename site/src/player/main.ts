@@ -1232,4 +1232,28 @@ document.addEventListener("keydown", (event) => {
   }
 });
 
-main().catch((error) => say(`The player could not start: ${error}`, true));
+/**
+ * Offline play (#2427): registers the worker that keeps the player's build files, the kit and the
+ * films' catalogue in Cache Storage, then tells it which hashed files this load used so it drops
+ * those of earlier deploys. Needs a secure context; without one the player works online only.
+ */
+async function enableOffline() {
+  if (!("serviceWorker" in navigator)) return;
+  const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
+  try {
+    const registration = await navigator.serviceWorker.register(`${base}player/sw.js`, { scope: `${base}player/` });
+    const worker = (await navigator.serviceWorker.ready).active ?? registration.active;
+    const data = document.body.dataset;
+    // Files the page's own workers fetch are not in its resource list, so name them here.
+    const named = [data.kitUrl, data.catalogueUrl, data.openUrl, ...[data.openLazy, data.openOrder].flatMap((json) => JSON.parse(json ?? "[]") as { url: string }[]).map((zip) => zip.url)];
+    const urls = new Set(performance.getEntriesByType("resource").map((entry) => entry.name));
+    for (const url of named) if (url) urls.add(new URL(url, location.href).href);
+    worker?.postMessage({ type: "keep", urls: [...urls] });
+  } catch (error) {
+    console.warn(`offline play is unavailable: ${error}`);
+  }
+}
+
+main()
+  .then(enableOffline)
+  .catch((error) => say(`The player could not start: ${error}`, true));

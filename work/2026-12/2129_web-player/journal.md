@@ -559,3 +559,13 @@ The other table packs read nothing the base lacks, so they have no order zip; a 
 A reorder to a non-default order fetches the `kenney` zip once the order holds `kenney`; each fit takes the next generation number, so an older fit's reply is dropped whatever zips it had.
 In Chromium (lavapipe) the default load fetched the base zip alone; moving `kenney` up four places fetched `open-kenney-order-*.zip` and the status read "The open models follow the new pack order."
 The budget gate now measures the base zip; `wasm-fit.mjs` fits from the base and `people` zips, the default order's whole fit, so its figures stay comparable.
+
+## Offline play (#2427)
+
+`player/sw.js` is plain JavaScript, scoped to `player/`, that serves `_astro/`, `open/`, `kit/` and `films/catalogue-<hash>.json` from Cache Storage first, the player page network-first, and every other request from the network.
+`site/src/player/offline.ts` holds the same `route` and `prune` for `bun test`; a test loads `sw.js` and checks the two agree on a list of URLs.
+After the page loads, `main.ts` sends the worker the URLs this load used, from its resource list plus the kit, catalogue and open-assets zips (the fit worker's fetches are not in the page's list); the worker fetches any it lacks, which is how the first visit fills the cache, and deletes the other hashed entries, which are earlier deploys'.
+A kit URL served from the cache is checked in the background with a `HEAD`; a 404 deletes it (decision of 2026-12-11).
+The check ran in headless Chromium against `bun run preview` of a local `mise run site` build with the kit staged: one online visit, a reload, then `setOffline(true)` and a reload; CTRY loaded in 14 ms (99 ms online) with the 11 cache entries listed.
+Not checked in a browser: the 404 deletion, which only `revalidateKit` in `sw.js` implements.
+
