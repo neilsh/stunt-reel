@@ -1244,11 +1244,16 @@ async function enableOffline() {
     const registration = await navigator.serviceWorker.register(`${base}player/sw.js`, { scope: `${base}player/` });
     const worker = (await navigator.serviceWorker.ready).active ?? registration.active;
     const data = document.body.dataset;
-    // Files the page's own workers fetch are not in its resource list, so name them here.
-    const named = [data.kitUrl, data.catalogueUrl, data.openUrl, ...[data.openLazy, data.openOrder].flatMap((json) => JSON.parse(json ?? "[]") as { url: string }[]).map((zip) => zip.url)];
+    // Files the page's own workers fetch are not in its resource list, so name them here. The
+    // lazy and order zips are fetched only when a film or the pack order needs them: kept when
+    // cached, never fetched ahead.
+    const named = [data.kitUrl, data.catalogueUrl, data.openUrl];
+    const onDemand = [data.openLazy, data.openOrder].flatMap((json) => JSON.parse(json ?? "[]") as { url: string }[]).map((zip) => zip.url);
+    const absolute = (url: string) => new URL(url, location.href).href;
     const urls = new Set(performance.getEntriesByType("resource").map((entry) => entry.name));
-    for (const url of named) if (url) urls.add(new URL(url, location.href).href);
-    worker?.postMessage({ type: "keep", urls: [...urls] });
+    for (const url of named) if (url) urls.add(absolute(url));
+    const retain = onDemand.map(absolute);
+    worker?.postMessage({ type: "keep", urls: [...urls], retain });
   } catch (error) {
     console.warn(`offline play is unavailable: ${error}`);
   }

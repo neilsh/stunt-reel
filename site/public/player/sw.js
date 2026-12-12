@@ -50,14 +50,21 @@ async function cacheFirst(event) {
   return response;
 }
 
+// The page is cached without its query, so `player/?film=x` and `player/` share one entry.
+function pageKey(url) {
+  const u = new URL(url);
+  return u.origin + u.pathname;
+}
+
 async function networkFirst(event) {
   const cache = await caches.open(CACHE);
+  const key = pageKey(event.request.url);
   try {
     const response = await fetch(event.request);
-    if (response.status === 200) await cache.put(event.request.url, response.clone());
+    if (response.status === 200) await cache.put(key, response.clone());
     return response;
   } catch (error) {
-    const hit = await cache.match(event.request.url);
+    const hit = await cache.match(key);
     if (hit) return hit;
     throw error;
   }
@@ -72,8 +79,9 @@ self.addEventListener("fetch", (event) => {
   else if (kind === "network-first") event.respondWith(networkFirst(event));
 });
 // The page lists the files this load used: those not cached yet (the first visit, which this
-// worker did not control) are fetched now, and the rest of the hashed files are old deploys.
-async function keep(urls) {
+// worker did not control) are fetched now. *retain* names files fetched only on demand (the lazy
+// and order zips): kept when cached, never fetched here. The other hashed files are old deploys.
+async function keep(urls, retain) {
   const cache = await caches.open(CACHE);
   for (const url of urls) {
     if (route(url, BASE) !== "cache-first" || (await cache.match(url))) continue;
@@ -84,8 +92,8 @@ async function keep(urls) {
       // Fetched on a later visit.
     }
   }
-  await prune(cache, new Set(urls), BASE);
+  await prune(cache, new Set([...urls, ...retain]), BASE);
 }
 self.addEventListener("message", (event) => {
-  if (event.data?.type === "keep") event.waitUntil(keep(event.data.urls));
+  if (event.data?.type === "keep") event.waitUntil(keep(event.data.urls, event.data.retain ?? []));
 });
