@@ -1622,6 +1622,18 @@ fn push_fitted_mesh(
     push_framed_mesh(ir, p, mesh, mesh, scenery_class)
 }
 
+/// Whether `frame`'s triangles are flat in `y` (a ground tile): a fit has no height to stretch
+/// them by, so their lamps keep their height in metres above the box's floor.
+fn flat_in_y(frame: &OpenModelMesh) -> bool {
+    let ys = || {
+        frame
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter().map(|v| v[1]))
+    };
+    ys().fold(f32::NEG_INFINITY, f32::max) - ys().fold(f32::INFINITY, f32::min) <= 1e-6
+}
+
 /// How `frame` fits a box from `min` to `max`: the quarter turns that line its longer horizontal
 /// axis up with the box's unless it keeps its orientation (plus its own `yaw_quarters`), its turned bounds' minimum corner, and the
 /// stretch on each axis that fills the box.
@@ -1654,6 +1666,7 @@ impl OpenModelMesh {
     #[must_use]
     pub fn fitted(&self, min: [f32; 3], max: [f32; 3]) -> Self {
         let (turns, lo, scale) = box_fit(self, min, max);
+        let flat = flat_in_y(self);
         let turn = |mut q: [f32; 3]| {
             for _ in 0..turns {
                 q = quarter_turn(q);
@@ -1703,7 +1716,11 @@ impl OpenModelMesh {
             lamps: self
                 .lamps
                 .iter()
-                .map(|(at, index)| (place(*at), *index))
+                .map(|&(at, index)| {
+                    let [x, y, z] = place(at);
+                    let y = if flat { at[1] - lo[1] + min[1] } else { y };
+                    ([x, y, z], index)
+                })
                 .collect(),
         }
     }
@@ -1789,8 +1806,11 @@ fn push_framed_mesh(
             indices: fan..fan + 3,
         });
     }
+    let flat = flat_in_y(frame);
     for &(at, index) in &mesh.lamps {
-        push_lamp(ir, place(at), index, scenery_class);
+        let [x, y, z] = place(at);
+        let y = if flat { at[1] - lo[1] + p.min[1] } else { y };
+        push_lamp(ir, [x, y, z], index, scenery_class);
     }
     // The stretch is positive on each axis, so an axis-aligned turn axis keeps its direction.
     mesh.parts
@@ -3055,6 +3075,48 @@ mod tests {
             assert!((*got - want).abs() < 1e-5, "{at:?}");
         }
         assert_eq!(*index, 218);
+    }
+
+    /// A lamp on a mesh flat in `y` (a ground tile) keeps its height in metres when fitted, so it
+    /// stands above the ground plane instead of being flattened onto it.
+    #[test]
+    fn a_flat_mesh_keeps_its_lamps_height_in_metres() {
+        let mesh = OpenModelMesh {
+            triangles: vec![([[0.0, 0.0, 0.0], [1.0, 0.0, 1.0], [1.0, 0.0, 0.0]], 40)],
+            keep_orientation: true,
+            lamps: vec![([0.5, 0.3, 0.5], 219)],
+            ..OpenModelMesh::default()
+        };
+        let fitted = mesh.fitted([0.0, 2.0, 0.0], [64.0, 2.0, 84.0]);
+        let [([x, y, z], _)] = fitted.lamps.as_slice() else {
+            panic!("one lamp, got {:?}", fitted.lamps);
+        };
+        assert!((y - 2.3).abs() < 1e-5, "{y}");
+        assert!(
+            (x - 32.0).abs() < 1e-4 && (z - 42.0).abs() < 1e-4,
+            "{x} {z}"
+        );
+        let ir = open_model_shape(&PropOpenModel {
+            mesh: Some(mesh),
+            colour: None,
+            id: 1,
+            min: [0.0, 0.0, 0.0],
+            max: [64.0, 0.0, 84.0],
+            class: PropClass::Building,
+            solid: false,
+            pass_through: false,
+            flat: true,
+            sprite: false,
+            plane: None,
+            dressing: None,
+            scatter: None,
+        });
+        let top = ir
+            .vertices
+            .iter()
+            .map(|v| v.position[1])
+            .fold(f32::MIN, f32::max);
+        assert!((top - 0.3).abs() < 1e-5, "{top}");
     }
 
     /// A mesh's lamps survive JSON, and a mesh saved before they existed loads with none.

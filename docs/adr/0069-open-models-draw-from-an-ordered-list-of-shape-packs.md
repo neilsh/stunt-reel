@@ -38,7 +38,7 @@ A solid box also hides a gap: it reads as a model.
   Collision, contact and solidity still use the box and the row's flags.
 * **The default order is `parts, sand3d, picks, generated, kenney`**, which the owner chose after the picks sheets (his Q11 order was `sand3d, generated, kenney`); `parts` joined it first after his go on the port (amended for #2449 and #2507).
   Today's rows move out of `prop_assets.toml` into two table packs:
-  `picks` holds the 37 ids whose model beats a generator by default, the ones the sheets showed better than the generator: the 23 posed people, the 9 towers, the 2 tanks and the 3 hangars;
+  `picks` holds the ids whose model beats a generator by default, the ones the sheets showed better than the generator: the 23 posed people, the towers, the 2 tanks and the 3 hangars (37 ids at acceptance; four control towers went back to new generators in #2488);
   `kenney` holds the 60 ids with no generator (56 named by id rows, and the four props the one `class = "building"` row matches, written out as that row's `ids`, which picks a model by id exactly as the class row did) and the other 218 ids whose model beat a generator (the building, lot, town-block and wall rows: 37 whole models and 181 with a `split` row), which `generated` now covers first, so they draw their generators; a user sees them with `--packs parts,sand3d,picks,kenney,generated`.
   Pack names say when a pack draws, not whose models it holds: `picks` draws Quaternius, Elbolilloduro and Kenney models and `[[composite]]` models built from Kenney parts, and `kenney` holds Kenney's models plus one Poly Pizza model among the moved rows.
   `sand3d` comes after `parts` and covers only the ids whose family has landed; mixed styles are accepted meanwhile (Q11).
