@@ -1118,11 +1118,11 @@ seed = 16400
 params = { kind = "town_hall", front = "n", style = "classical", features = ["statue"] }
 
 [[template]]
-id = 0x405D                    # green L-shaped office: blue SIFC sign band, windows, door
+id = 0x405D                    # green L-shaped office: blue sign band, windows, door
 template = "building"
 seed = 16477
 params = { wall = "#8c9c88", front = "n", masses = [
-  { box = [0, 0.5, 1, 1], h = 1, windows = "#6c5838", door = "#6c5838", sign = "#1c4080", sign_at = [0, 0.72, 1, 0.95], text = "SIFC", ink = "#c8d8f0" },
+  { box = [0, 0.5, 1, 1], h = 1, windows = "#6c5838", door = "#6c5838", sign = "#1c4080", sign_at = [0, 0.72, 1, 0.95], symbol = "gear", ink = "#c8d8f0" },
   { box = [0, 0, 0.5, 0.5], h = 0.5, windows = "#a8c0d8" } ] }
 
 [[template]]
@@ -1140,11 +1140,11 @@ params = { wall = "#7c6c40", roof_colour = "#b09058", front = "n", masses = [
   { box = [0, 0.8, 1, 1], h = 0.75, roof = "gable", ridge = "z", pitch = 0.35, wall = "#d8d0c0", door = "#5c4c30", door_at = [0.3, 0.7, 0.8] } ] }
 
 [[template]]
-id = 0x0260                    # pink-tan shop hall: A-OK sign on its end, rooftop statue
+id = 0x0260                    # pink-tan shop hall: sign on its end, rooftop statue
 template = "building"
 seed = 608
 params = { wall = "#b09088", roof_colour = "#8c7070", windows = "#9c7c78", front = "w", masses = [
-  { box = [0.05, 0, 1, 1], h = 0.6, roof = "hip", pitch = 0.3, door = "#7c6c68", sign = "#d8b060", sign_at = [0.25, 0.62, 0.75, 0.8], text = "A OK", ink = "#5c3c20" },
+  { box = [0.05, 0, 1, 1], h = 0.6, roof = "hip", pitch = 0.3, door = "#7c6c68", sign = "#d8b060", sign_at = [0.25, 0.62, 0.75, 0.8], symbol = "cart", ink = "#5c3c20" },
   { box = [0, 0.4, 0.1, 0.6], y0 = 0.6, h = 0.15, wall = "#6c5c5c" },
   { box = [0, 0.4, 0.1, 0.6], y0 = 0.75, h = 0.25, wall = "#7c6c6c", roof_colour = "#a02040" } ] }
 
@@ -1202,7 +1202,7 @@ template = "building"
 seed = 16519
 params = { wall = "#8c6c64", roof_colour = "#a08078", front = "n", masses = [
   { box = [0, 0, 1, 1], h = 0.1, wall = "#6c6038", roof_colour = "#6c6038" },
-  { box = [0.1, 0.15, 0.9, 0.85], h = 1, roof = "gable", ridge = "x", pitch = 0.5, windows = "#4c6c4c", door = "#5c4c30", sign = "#a0a0a0", sign_at = [0.3, 0.55, 0.7, 0.75], text = "DEPOT", ink = "#e8e8e8" } ] }
+  { box = [0.1, 0.15, 0.9, 0.85], h = 1, roof = "gable", ridge = "x", pitch = 0.5, windows = "#4c6c4c", door = "#5c4c30", sign = "#a0a0a0", sign_at = [0.3, 0.55, 0.7, 0.75], symbol = "crate", ink = "#e8e8e8" } ] }
 
 [[template]]
 id = 0x035A                    # grey one-storey shop, glass front, tall red sign blade
@@ -1362,11 +1362,11 @@ params = { wall = "#bca49c", roof_colour = "#c8c4c4", front = "w", masses = [
   { box = [0.25, 0, 0.75, 0.5], h = 1, emblem = { shape = "diamond", colour = "#7c9670", at = [0.5, 0.5], size = 0.7 } } ] }
 
 [[template]]
-id = 0x3F4C                    # octagonal tan trash can, dark lid, TRASH sign
+id = 0x3F4C                    # octagonal tan trash can, dark lid, sign
 template = "building"
 seed = 16204
 params = { wall = "#d8bc7c", roof_colour = "#5c5434", front = "n", masses = [
-  { box = [0, 0, 1, 1], h = 1, plan = "octagon", sign = "#b89c68", sign_at = [0.15, 0.6, 0.85, 0.8], text = "TRASH", ink = "#4c4030" } ] }
+  { box = [0, 0, 1, 1], h = 1, plan = "octagon", sign = "#b89c68", sign_at = [0.15, 0.6, 0.85, 0.8], symbol = "crate", ink = "#4c4030" } ] }
 
 [[template]]
 id = 0x0605                    # long low maroon block, grey-green top
@@ -1511,11 +1511,11 @@ params = { wall = "#d0cccc", roof_colour = "#7c4c30", masses = [
   { box = [0.5, 0, 1, 1], h = 0.8, roof_colour = "#c8c4c4" } ] }
 
 [[template]]
-id = 0x405A                    # tall PARK sign board beside a tan ramp, small post
+id = 0x405A                    # tall sign board beside a tan ramp, small post
 template = "building"
 seed = 16474
 params = { wall = "#b0b8b0", front = "n", masses = [
-  { box = [0, 0.5, 0.35, 1], h = 1, sign = "#b0b8b0", sign_at = [0.05, 0.1, 0.95, 0.9], text = "PARK", ink = "#a02040" },
+  { box = [0, 0.5, 0.35, 1], h = 1, sign = "#b0b8b0", sign_at = [0.05, 0.1, 0.95, 0.9], symbol = "star", ink = "#a02040" },
   { box = [0.35, 0.3, 1, 0.7], h = 0.35, roof = "shed", low = "e", pitch = 0.95, wall = "#d0b070", roof_colour = "#d0b070" },
   { box = [0.05, 0, 0.1, 0.1], h = 0.55, wall = "#8c8080" } ] }
 
