@@ -23,6 +23,8 @@ import sys
 from pathlib import Path
 from typing import Any, Protocol
 
+from PIL import Image
+
 from stunt_reel.dataroot import REPO_ROOT
 
 #: The sibling script whose drawing and rendering this one reuses.
@@ -84,6 +86,9 @@ BLIND_DIR = Path("build") / "scratch" / "blind"
 DEFAULT_ROWS = 10
 #: The default edge of one square view tile, in pixels; ten rows fit at this size.
 DEFAULT_TILE = 160
+#: The height of the strip under each ``shape-views`` tile naming the shape id and view
+#: (``LABEL_STRIP`` in ``crates/stunt-cli/src/shape_views/mod.rs``), cropped off before drawing.
+CAPTION_STRIP = 14
 #: The verdicts a grade may carry.
 VERDICTS = ("ok", "wrong-look", "wrong-kind", "unsure")
 #: The key's CSV columns, in order.
@@ -102,6 +107,19 @@ def shuffle_cells(cells: list[Cell], seed: int) -> list[Cell]:
 def row_label(row: int, width: int) -> str:
     """The label of ``row``, zero-padded to ``width`` digits."""
     return f"row {row:0{width}d}"
+
+
+def strip_captions(rendered: list[RenderedCell]) -> None:
+    """Crops the bottom :data:`CAPTION_STRIP` pixels, which name the shape id, off every render
+    in place."""
+    for row in rendered:
+        for path in (row.standin, row.original):
+            if path is None or not path.is_file():
+                continue
+            with Image.open(path) as image:
+                width, height = image.size
+                cropped = image.crop((0, 0, width, max(1, height - CAPTION_STRIP)))
+            cropped.save(path)
 
 
 def write_key(
@@ -291,6 +309,7 @@ def _draw(args: argparse.Namespace) -> int:
             print(f"blind_sheet: {err}", file=sys.stderr)
             shutil.rmtree(work, ignore_errors=True)
             return 1
+        strip_captions(rendered)
         sheets = draw_blind(rendered, out_dir, args.rows)
     finally:
         shutil.rmtree(work, ignore_errors=True)

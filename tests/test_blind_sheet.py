@@ -431,3 +431,18 @@ def test_draw_blind_numbers_rows_across_sheets(
         (4, 2),
         (5, 3),
     ]
+
+
+def test_strip_captions_crops_the_id_strip_off_each_render(tmp_path: Path) -> None:
+    standin = tmp_path / "stand-in.png"
+    original = tmp_path / "original.png"
+    for png in (standin, original):
+        image = Image.new("RGB", (30, 40), (200, 0, 0))
+        image.paste((255, 255, 255), (0, 40 - blind_sheet.CAPTION_STRIP, 30, 40))
+        image.save(png)
+    cell = prop_sheet.Cell(0x1100, "car", "picks", "model.glb")
+    blind_sheet.strip_captions([prop_sheet.RenderedCell(cell, standin, original)])
+    for png in (standin, original):
+        with Image.open(png) as image:
+            assert image.size == (30, 40 - blind_sheet.CAPTION_STRIP)
+            assert image.convert("RGB").getcolors() == [(30 * 26, (200, 0, 0))]

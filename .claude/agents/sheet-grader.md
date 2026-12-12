@@ -12,8 +12,8 @@ This rubric comes from the #2272 open-model audit's `rubric.md` (`work/2026-12/2
 
 ## The sheets
 
-Each sheet row shows one prop: our open model on the left (the "stand-in model" column), the game shape on the right ("original shape"), each in top, side and front views.
-The label above a row is only its row number, `row NN`; nothing on the sheet says what either side was meant to be.
+Each sheet row shows one prop: our open model on the left (the "stand-in model" column), the game shape on the right ("original shape"), each in three views, left to right: top (looking down), side and front.
+The label above a row is only its row number, `row NN`; the views carry no captions, and nothing on the sheet says what either side was meant to be.
 Grade every row with one verdict:
 
 - `wrong-kind`: a person would name ours a different object from the game shape (fence for a coffin, building for a phone booth).

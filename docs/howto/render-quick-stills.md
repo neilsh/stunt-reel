@@ -35,6 +35,7 @@ A film with no `.ALL` beside it plays the game side on `<corpus>/stuntisl`'s sto
 
 Each group gets `build/scratch/open-compare/<group>.png`, up to `--per-group` (6) shapes, most screen coverage first, and `<group>-views.png`, the group's `mise run prop-sheet` views; the paths print one per line, ready to attach in the PR's project thread.
 Shapes no catalogued film shows are listed on stderr, and a film whose render fails drops its rows, with a stderr line per failed side.
+These labelled sheets are for people: the PR's grade comes from blind sheets a fresh grader reads ([Blind-grade an open-model PR](blind-grade-open-models.md)).
 In a cloud session on lavapipe (2026-12-10), `actors-pylon`, `vehicles-road` and `buildings` (18 frames from 7 VAULT films, plus 233 prop-sheet cells) took 89 s with a warm release build, and the ten-film VAULT catalog at `--frame-step 4` took 61 s; one run each.
 
 ## Fixed open-model stills for a PR
