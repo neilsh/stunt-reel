@@ -166,12 +166,34 @@ fn lies_on(poly: &[[f32; 3]], base: &[[f32; 3]]) -> bool {
     })
 }
 
+/// A flat prop model's plan bounds, model-local: x and z of its extent's min and max.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct ModelFlat {
+    pub(super) min: [f32; 2],
+    pub(super) max: [f32; 2],
+}
+
+/// `model`'s plan bounds when it is flat (its extent's y span within
+/// [`GROUND_FLAT_TOLERANCE`]); `None` otherwise or when it has no vertex.
+pub(super) fn model_flat(model: &SodModelIr) -> Option<ModelFlat> {
+    let extent = model.extent()?;
+    if extent.max[1] - extent.min[1] > GROUND_FLAT_TOLERANCE {
+        return None;
+    }
+    Some(ModelFlat {
+        min: [extent.min[0], extent.min[2]],
+        max: [extent.max[0], extent.max[2]],
+    })
+}
+
 /// The world vertices of each flat prop whose every vertex lies on, and inside, one earlier
 /// flat prop of `props` (in their order), each snapped onto that prop's face; `None` for every
 /// other placement. `props` holds each placement's shape and position (`base_y` included), or
-/// `None` for one with no shape. Why: `research/playone-exe/world-scene-ground-pass.md` section 6.9.
+/// `None` for one with no shape; `flats[i]` is [`model_flat`] of `props[i]`'s model. Why:
+/// `research/playone-exe/world-scene-ground-pass.md` section 6.9.
 pub(super) fn prop_overlay_vertices(
     props: &[Option<(&SodModelIr, [f32; 3])>],
+    flats: &[Option<ModelFlat>],
 ) -> Vec<Option<Vec<[f32; 3]>>> {
     struct Flat {
         index: usize,
@@ -185,10 +207,7 @@ pub(super) fn prop_overlay_vertices(
         .enumerate()
         .filter_map(|(index, prop)| {
             let (model, pos) = (*prop)?;
-            let extent = model.extent()?;
-            if extent.max[1] - extent.min[1] > GROUND_FLAT_TOLERANCE {
-                return None;
-            }
+            let flat = (*flats.get(index)?)?;
             let vertices: Vec<[f32; 3]> = model
                 .vertices
                 .iter()
@@ -212,8 +231,8 @@ pub(super) fn prop_overlay_vertices(
                 .collect();
             Some(Flat {
                 index,
-                min: [extent.min[0] + pos[0], extent.min[2] + pos[2]],
-                max: [extent.max[0] + pos[0], extent.max[2] + pos[2]],
+                min: [flat.min[0] + pos[0], flat.min[1] + pos[2]],
+                max: [flat.max[0] + pos[0], flat.max[1] + pos[2]],
                 vertices,
                 triangles,
             })
@@ -773,18 +792,16 @@ fn height_over(t: &[[f32; 3]; 3], x: f32, z: f32) -> Option<f32> {
 ///
 /// A ground decal is flat (within [`GROUND_FLAT_TOLERANCE`]), has terrain under at least one
 /// vertex, and every such vertex lies within [`GROUND_LIE_TOLERANCE`] of it. Those vertices take
-/// the ground height exactly; the rest stay at the placement. `pos` includes `base_y`. Why:
-/// `research/playone-exe/world-scene.md` section 3 and
+/// the ground height exactly; the rest stay at the placement. `pos` includes `base_y`; `flat` is
+/// [`model_flat`] of `model`. Why: `research/playone-exe/world-scene.md` section 3 and
 /// `research/playone-exe/world-scene-residuals.md` section 6.
 pub(super) fn ground_decal_vertices(
     model: &SodModelIr,
+    flat: Option<ModelFlat>,
     pos: [f32; 3],
     surface: &TerrainSurface,
 ) -> Option<Vec<[f32; 3]>> {
-    let extent = model.extent()?;
-    if extent.max[1] - extent.min[1] > GROUND_FLAT_TOLERANCE {
-        return None;
-    }
+    flat?;
     let mut snapped = Vec::with_capacity(model.vertices.len());
     let mut on_terrain = false;
     for v in &model.vertices {
@@ -1100,6 +1117,15 @@ mod tests {
         assert_eq!(runs[1].across, [Some(0), None, None]);
     }
 
+    /// [`prop_overlay_vertices`] with each model's [`model_flat`].
+    fn overlay(props: &[Option<(&SodModelIr, [f32; 3])>]) -> Vec<Option<Vec<[f32; 3]>>> {
+        let flats: Vec<_> = props
+            .iter()
+            .map(|p| p.and_then(|(m, _)| model_flat(m)))
+            .collect();
+        prop_overlay_vertices(props, &flats)
+    }
+
     /// `square_prop` scaled by `scale` in plan.
     fn wide_square(scale: f32, peak: Option<f32>) -> SodModelIr {
         let mut ir = square_prop(peak);
@@ -1120,7 +1146,7 @@ mod tests {
             Some((&moat, [0.0, 75.0, 0.0])),
             Some((&strip, [5.0, 75.02, 3.0])),
         ];
-        let out = prop_overlay_vertices(&props);
+        let out = overlay(&props);
         assert_eq!(out.first(), Some(&None));
         let snapped = out
             .get(1)
@@ -1141,9 +1167,8 @@ mod tests {
         let moat = wide_square(10.0, None);
         let strip = square_prop(None);
         let tower = square_prop(Some(9.0));
-        let none = |props: &[Option<(&SodModelIr, [f32; 3])>]| {
-            prop_overlay_vertices(props).iter().all(Option::is_none)
-        };
+        let none =
+            |props: &[Option<(&SodModelIr, [f32; 3])>]| overlay(props).iter().all(Option::is_none);
         assert!(none(&[
             Some((&strip, [0.0, 75.0, 0.0])),
             Some((&moat, [0.0, 75.0, 0.0]))
@@ -1172,9 +1197,9 @@ mod tests {
         let moat = wide_square(10.0, None);
         let strip = square_prop(None);
         let at = [-10.0, 75.0, 10.0]; // wholly where x < z
-        let alone = prop_overlay_vertices(&[Some((&half, [0.0, 75.0, 0.0])), Some((&strip, at))]);
+        let alone = overlay(&[Some((&half, [0.0, 75.0, 0.0])), Some((&strip, at))]);
         assert_eq!(alone.get(1), Some(&None));
-        let next = prop_overlay_vertices(&[
+        let next = overlay(&[
             Some((&half, [0.0, 75.0, 0.0])),
             Some((&moat, [0.0, 75.0, 0.0])),
             Some((&strip, at)),
@@ -1190,7 +1215,7 @@ mod tests {
             wide_square(5.0, None),
             square_prop(None),
         );
-        let out = prop_overlay_vertices(&[
+        let out = overlay(&[
             Some((&a, [0.0, 75.0, 0.0])),
             Some((&b, [1.0, 75.0, 0.0])),
             Some((&c, [2.0, 75.0, 0.0])),
@@ -1205,7 +1230,7 @@ mod tests {
     fn the_lie_tolerance_is_inclusive() {
         let (moat, strip) = (wide_square(10.0, None), square_prop(None));
         let later = |y: f32| {
-            prop_overlay_vertices(&[
+            overlay(&[
                 Some((&moat, [0.0, 0.0, 0.0])),
                 Some((&strip, [0.0, y, 0.0])),
             ])
@@ -1214,6 +1239,33 @@ mod tests {
         };
         assert!(later(GROUND_LIE_TOLERANCE));
         assert!(!later(0.1001));
+    }
+
+    /// [`model_flat`] agrees with the inline extent scan it replaced, for flat, standing and
+    /// absent placements.
+    #[test]
+    fn model_flat_matches_the_inline_flat_check() {
+        let (tile, moat, tower) = (
+            square_prop(None),
+            wide_square(10.0, None),
+            square_prop(Some(9.0)),
+        );
+        let props = [
+            Some((&tile, [3.0, 75.0, -2.0])),
+            Some((&moat, [0.0, 0.0, 0.0])),
+            Some((&tower, [1.0, 2.0, 3.0])),
+            None,
+        ];
+        for prop in props {
+            let got = prop
+                .and_then(|(model, _)| model_flat(model))
+                .map(|flat| (flat.min[0], flat.min[1], flat.max[0], flat.max[1]));
+            let want = prop
+                .and_then(|(model, _)| model.extent())
+                .filter(|e| e.max[1] - e.min[1] <= GROUND_FLAT_TOLERANCE)
+                .map(|e| (e.min[0], e.min[2], e.max[0], e.max[2]));
+            assert_eq!(got, want, "{got:?} vs {want:?}");
+        }
     }
 
     #[test]

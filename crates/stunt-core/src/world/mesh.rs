@@ -14,8 +14,8 @@ use super::map_bin::MapArea;
 use super::placed::{ArenaSpan, MeshSpans};
 use super::scenery::{LodGate, Placement};
 use super::terrain::{
-    Patches, TerrainRun, TerrainSurface, ground_decal_vertices, lies_on_ground_plane,
-    prop_overlay_vertices, push_terrain, terrain_overlays, with_neighbours,
+    ModelFlat, Patches, TerrainRun, TerrainSurface, ground_decal_vertices, lies_on_ground_plane,
+    model_flat, prop_overlay_vertices, push_terrain, terrain_overlays, with_neighbours,
 };
 use super::unbaked::{SharedMesh, UnbakedNode, UnbakedProps, placed_position};
 
@@ -193,11 +193,25 @@ pub(super) fn build_world_ir_with(
             ))
         })
         .collect();
+    // Each distinct model's flatness once, keyed by its address: placements share decodes.
+    let mut flat_of: HashMap<*const SodModelIr, Option<ModelFlat>> = HashMap::new();
+    let flats: Vec<Option<ModelFlat>> = props
+        .iter()
+        .map(|prop| {
+            let (model, _) = (*prop)?;
+            *flat_of
+                .entry(std::ptr::from_ref(model))
+                .or_insert_with(|| model_flat(model))
+        })
+        .collect();
     // A decal's snapped vertices: on the terrain, else on an earlier flat prop.
     let grounded: Vec<Option<Vec<[f32; 3]>>> = props
         .iter()
-        .map(|prop| prop.and_then(|(model, pos)| ground_decal_vertices(model, pos, surface)))
-        .zip(prop_overlay_vertices(&props))
+        .zip(&flats)
+        .map(|(prop, flat)| {
+            prop.and_then(|(model, pos)| ground_decal_vertices(model, *flat, pos, surface))
+        })
+        .zip(prop_overlay_vertices(&props, &flats))
         .map(|(on_terrain, on_prop)| on_terrain.or(on_prop))
         .collect();
 
