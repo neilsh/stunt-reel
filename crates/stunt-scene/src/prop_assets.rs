@@ -2224,10 +2224,10 @@ mod tests {
         assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 43);
     }
 
-    /// Under the default order each committed prop draws from its pack: 1,997 `generated`,
-    /// 195 `parts` (134 trees and 61 block buildings), 141 `sand3d` (`0x3F53`, the 21 cars, the
+    /// Under the default order each committed prop draws from its pack: 1,960 `generated`,
+    /// 233 `parts` (134 trees and 99 block buildings), 141 `sand3d` (`0x3F53`, the 21 cars, the
     /// 63 houses, the 46 towers and the 10 boats),
-    /// 33 `picks`, 18 `kenney` (of 261 it covers), and the floor for `0x0101` alone.
+    /// 33 `picks`, 17 `kenney` (of 261 it covers), and the floor for `0x0101` alone.
     #[test]
     fn the_default_order_resolves_each_committed_prop_to_its_pack() {
         let root = crate::test_support::workspace_root();
@@ -2250,9 +2250,9 @@ mod tests {
         }
         let want = [
             ("floor", 1),
-            ("generated", 1997),
-            ("kenney", 18),
-            ("parts", 195),
+            ("generated", 1960),
+            ("kenney", 17),
+            ("parts", 233),
             ("picks", 33),
             ("sand3d", 141),
         ];
