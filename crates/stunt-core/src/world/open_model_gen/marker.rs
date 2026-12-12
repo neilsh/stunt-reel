@@ -14,6 +14,18 @@ use super::{
     area_squared, cuboid, quad, tri,
 };
 
+/// A grey-green totem: the grey ramp's light levels, which the island palette keeps pale.
+const GREY_GREEN: Paint = Paint {
+    base: 32,
+    dim: 0,
+    bright: 24,
+};
+/// The darker end of the grey-green, for the dark grey-green totem.
+const DARK_SAGE: Paint = Paint {
+    base: 32,
+    dim: 10,
+    bright: 4,
+};
 /// The navy at index 208, unshaded: its ramp's brighter steps leave the island palette.
 pub(super) const NAVY: Paint = Paint {
     base: 208,
@@ -36,6 +48,9 @@ const NAMES: &[&str] = &[
     "marker:hand:point-left",
     "marker:hand:thumb",
     "marker:totem",
+    "marker:totem:sage",
+    "marker:totem:dark-sage",
+    "marker:totem:red",
     "marker:panel",
     "marker:race-flag:white-black",
     "marker:race-flag:red-black",
@@ -57,7 +72,10 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
             mirror_x(m);
         }
         "marker:hand:thumb" => thumb_up(m),
-        "marker:totem" => totem(m),
+        "marker:totem" => totem(m, WALL_TAN, WALL_GREY),
+        "marker:totem:sage" => totem(m, GREY_GREEN, WALL_GREY),
+        "marker:totem:dark-sage" => totem(m, DARK_SAGE, WALL_GREY),
+        "marker:totem:red" => totem(m, STEEL_RED, ROOF_DARK),
         "marker:panel" => cuboid(m, [0.0, 0.0, 0.45], [1.0, 1.0, 0.55], WALL_GREY),
         "marker:race-flag:white-black" => checker_pylon(m, WALL_WHITE),
         "marker:race-flag:red-black" => checker_pylon(m, STEEL_RED),
@@ -172,8 +190,8 @@ fn target(mesh: &mut OpenModelMesh) {
 
 /// The pointing hand, cuff at `x = 0` and forefinger reaching `x = 1`.
 fn pointing_hand(mesh: &mut OpenModelMesh) {
-    cuboid(mesh, [0.0, 0.1, 0.3], [0.06, 0.8, 0.7], WALL_BRICK);
-    cuboid(mesh, [0.06, 0.2, 0.33], [0.5, 0.72, 0.67], WALL_TAN);
+    cuboid(mesh, [0.0, 0.1, 0.3], [0.16, 0.8, 0.7], NAVY);
+    cuboid(mesh, [0.16, 0.2, 0.33], [0.5, 0.72, 0.67], WALL_TAN);
     cuboid(mesh, [0.5, 0.6, 0.4], [1.0, 0.74, 0.6], WALL_TAN);
     for (i, y) in [0.24, 0.36, 0.48].into_iter().enumerate() {
         #[expect(clippy::cast_precision_loss, reason = "three curled fingers")]
@@ -185,8 +203,8 @@ fn pointing_hand(mesh: &mut OpenModelMesh) {
 
 /// The thumbs-up fist, cuff at `x = 0` and the thumb standing to `y = 1`.
 fn thumb_up(mesh: &mut OpenModelMesh) {
-    cuboid(mesh, [0.0, 0.05, 0.3], [0.07, 0.6, 0.7], WALL_BRICK);
-    cuboid(mesh, [0.07, 0.08, 0.33], [0.82, 0.58, 0.67], WALL_TAN);
+    cuboid(mesh, [0.0, 0.05, 0.3], [0.16, 0.6, 0.7], NAVY);
+    cuboid(mesh, [0.16, 0.08, 0.33], [0.82, 0.58, 0.67], WALL_TAN);
     for (i, y) in [0.1, 0.22, 0.34, 0.46].into_iter().enumerate() {
         #[expect(clippy::cast_precision_loss, reason = "four curled fingers")]
         let reach = 1.0 - 0.04 * i as f32;
@@ -206,11 +224,11 @@ fn thumb_up(mesh: &mut OpenModelMesh) {
     );
 }
 
-/// The totem pole: stacked carved blocks, a red flare, spread wings and a beaked head.
-fn totem(mesh: &mut OpenModelMesh) {
+/// The totem pole: stacked carved blocks on `body`, a red flare, spread `wings` and a beaked head.
+fn totem(mesh: &mut OpenModelMesh, body: Paint, wings: Paint) {
     let (x0, x1, z0, z1) = (0.42, 0.58, 0.42, 0.58);
     for (low, high) in [(0.0, 0.2), (0.2, 0.38), (0.42, 0.62), (0.62, 0.86)] {
-        cuboid(mesh, [x0, low, z0], [x1, high, z1], WALL_TAN);
+        cuboid(mesh, [x0, low, z0], [x1, high, z1], body);
         // Eyes and a mouth carved dark on the front.
         let eye = low + (high - low) * 0.65;
         for x in [0.45, 0.52] {
@@ -252,10 +270,10 @@ fn totem(mesh: &mut OpenModelMesh) {
                 let y = if tip { 0.74 } else { 0.78 } + if j { 0.04 } else { 0.0 };
                 [x, y, if k { 0.54 } else { 0.46 }]
             },
-            WALL_GREY,
+            wings,
         );
     }
-    cuboid(mesh, [0.44, 0.86, 0.44], [0.56, 1.0, 0.56], WALL_TAN);
+    cuboid(mesh, [0.44, 0.86, 0.44], [0.56, 1.0, 0.56], body);
     cuboid(mesh, [0.47, 0.9, 0.56], [0.53, 0.94, 0.64], ROOF_DARK);
 }
 
