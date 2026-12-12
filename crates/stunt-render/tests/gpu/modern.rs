@@ -47,7 +47,7 @@ pub(crate) fn facet(s: f32, index: u8, flags: u8) -> SodModelIr {
 /// normal is `x × up`: `[0, 1, 0]` is upright, facing the camera at `+z`. The film's sun is
 /// nearly straight up, so `[0, 0.7071, -0.7071]` (normal toward the sun and the camera) is lit
 /// and `[0, 0.7071, 0.7071]` (normal away from the sun, still toward the camera) is not.
-fn tilted_facet(s: f32, index: u8, flags: u8, up: [f32; 3]) -> SodModelIr {
+pub(crate) fn tilted_facet(s: f32, index: u8, flags: u8, up: [f32; 3]) -> SodModelIr {
     let normal = [0.0, -up[2], up[1]];
     let at = |x: f32, y: f32| SodVertex {
         position: [x, y * up[1], y * up[2]],
