@@ -570,10 +570,33 @@ def _delete_pin_last(folder: Path) -> None:
     shutil.rmtree(folder)
 
 
+def _move_nested_pinned(into: Path, new: Path) -> None:
+    """Moves each folder below *into* that holds its own :data:`PIN_FILE` to the same place in *new*.
+
+    Such a folder is another archive's (an ``on_demand`` one nested in *into*'s folder), so a
+    fetch replacing *into* keeps it rather than deleting what that archive's fetch wrote.
+
+    Raises:
+        CloudAssetsError: *new* already holds a nested folder's path.
+    """
+    moved: list[Path] = []
+    for pin in sorted(into.rglob(PIN_FILE), key=lambda p: len(p.parts)):
+        inner = pin.parent
+        if inner == into or any(inner.is_relative_to(m) for m in moved):
+            continue
+        target = new / inner.relative_to(into)
+        if target.exists():
+            raise CloudAssetsError(f"{target} is in both {into}'s archive and {inner}'s")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        inner.rename(target)
+        moved.append(inner)
+
+
 def _extract(archive: Archive, data: bytes, into: Path, *, replace_unmarked: bool) -> None:
     """Unpacks *data* and its :data:`PIN_FILE` into ``<into>.new/``, then moves that to *into*.
 
-    An existing *into* is deleted just before the rename, its pin file last (ADR 0042): a
+    An existing *into* is deleted just before the rename, its pin file last (ADR 0042), after
+    any folder in it that holds its own pin file moves into ``<into>.new/``: a
     delete that stops partway leaves the old pin for the next fetch to replace, and a failed
     rename leaves *into* absent for the next fetch to fill. A leftover ``<into>.new/`` is
     deleted only when it holds a pin file, or with *replace_unmarked*.
@@ -594,6 +617,8 @@ def _extract(archive: Archive, data: bytes, into: Path, *, replace_unmarked: boo
         with tarfile.open(fileobj=io.BytesIO(compression.zstd.decompress(data))) as tar:
             tar.extractall(new, filter="data")
         if into.exists():
+            step = f"keep the archive folders nested in {into}"
+            _move_nested_pinned(into, new)
             step = f"delete {into} to replace it"
             _delete_pin_last(into)
         step = f"rename {new} to {into}"

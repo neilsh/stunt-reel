@@ -222,12 +222,15 @@ def test_on_demand_round_trips_through_the_manifest_text(tmp_path: Path) -> None
     assert read_manifest(path).archives["captures-video-ctry"].on_demand is True
 
 
-def test_no_archive_folder_contains_another() -> None:
+def test_only_an_on_demand_archive_folder_lies_in_another() -> None:
     # Alternative selections of one folder (corpus-community-films and its -all superset)
-    # share it: fetching either replaces the folder whole.
-    folders = {PurePosixPath(a.into.lower()) for a in read_manifest().archives.values()}
-    for one, other in itertools.permutations(folders, 2):
-        assert not one.is_relative_to(other), f"{one} lies in {other}"
+    # share it: fetching either replaces the folder whole. A folder inside another's survives
+    # its replacement only through its own pin file, which an on-demand fetch writes.
+    archives = read_manifest().archives.values()
+    for one, other in itertools.permutations(archives, 2):
+        inner, outer = PurePosixPath(one.into.lower()), PurePosixPath(other.into.lower())
+        if inner != outer and inner.is_relative_to(outer):
+            assert one.on_demand, f"{inner} lies in {outer} but is fetched at session start"
 
 
 def test_module_exports_its_error() -> None:
@@ -973,3 +976,17 @@ def test_expand_names_matches_a_pattern_in_manifest_order() -> None:
     assert expand(manifest, ["captures", "captures*"]) == names
     with pytest.raises(cloud_assets.CloudAssetsError, match="no archive matches"):
         expand(manifest, ["none-*"])
+
+
+def test_fetch_keeps_a_nested_archive_folder_when_it_replaces_the_outer(tmp_path: Path) -> None:
+    old, old_data = _packed(tmp_path / "old", {"RES/GAME.RES": b"v1"})
+    new, new_data = _packed(tmp_path / "new", {"RES/GAME.RES": b"v2"})
+    data_root = tmp_path / "data"
+    into = data_root / "corpus" / "stuntisl"
+    fetch(old, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(old_data))
+    _write(into / "film", {PIN_FILE: b"v2/film-1\n", "frames/meta.json": b"{}"})
+    _write(into / "loose", {"x": b"session"})
+    fetch(new, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(new_data))
+    assert (into / "RES" / "GAME.RES").read_bytes() == b"v2"
+    assert (into / "film" / "frames" / "meta.json").read_bytes() == b"{}"
+    assert not (into / "loose").exists()
