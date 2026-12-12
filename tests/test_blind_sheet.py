@@ -265,6 +265,8 @@ def test_main_draw_writes_sheets_and_the_key_without_a_renderer(
     assert code == 0
     sheets = sorted(path.name for path in out_dir.glob("blind-*.png"))
     assert sheets == [f"blind-{number:02d}.png" for number in range(1, 6)]
+    labelled = sorted(path.name for path in (out_dir / "labelled").glob("blind-*.png"))
+    assert labelled == sheets
     key_path = out_dir / "key.csv"
     assert key_path.read_text(encoding="utf-8").splitlines()[0] == "# seed 5"
     key = blind_sheet.read_key(key_path)
@@ -288,6 +290,7 @@ def test_draw_labels_the_sheets_only_by_row_number(
         texts.append(text)
 
     monkeypatch.setattr(prop_sheet, "render_cells", _fake_render)
+    monkeypatch.setattr(blind_sheet, "draw_labelled", lambda *_args: [out_dir / "labelled" / "x"])
     monkeypatch.setattr(ImageDraw.ImageDraw, "text", record_text)
     _offline(monkeypatch)
 
@@ -452,3 +455,25 @@ def test_join_names_a_grade_line_with_too_few_columns() -> None:
     grades = blind_sheet.read_grades("row,verdict,game,ours\n1,ok\n")
     with pytest.raises(ValueError, match="row 1: fewer than 4 columns"):
         blind_sheet.join(_key((1, 0x1100)), grades)
+
+
+def test_draw_labelled_names_each_row_and_its_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cells = [prop_sheet.Cell(0x1100 + n, "car", "picks", "m.glb") for n in range(3)]
+    rendered: list[blind_sheet.RenderedCell] = [
+        prop_sheet.RenderedCell(cell, None, None) for cell in cells
+    ]
+    sheets = blind_sheet.draw_blind(rendered, tmp_path, 2)
+    calls: list[tuple[str, list[str]]] = []
+
+    def record(_rendered: object, out: Path, labels: list[str]) -> None:
+        calls.append((out.name, labels))
+
+    monkeypatch.setattr(prop_sheet, "draw_sheet", record)
+    paths = blind_sheet.draw_labelled(rendered, sheets, tmp_path / "labelled")
+    assert [path.name for path in paths] == ["blind-01.png", "blind-02.png"]
+    assert calls == [
+        ("blind-01.png", ["row 01  0x1100", "row 02  0x1101"]),
+        ("blind-02.png", ["row 03  0x1102"]),
+    ]

@@ -82,6 +82,8 @@ class RenderedCell(Protocol):
 
 #: The default blind sheet folder, under the checkout's scratch space.
 BLIND_DIR = Path("build") / "scratch" / "blind"
+#: The subfolder of the labelled copies (row number and prop id) posted for people.
+LABELLED = "labelled"
 #: The rows drawn on one sheet unless ``--rows`` says otherwise.
 DEFAULT_ROWS = 10
 #: The default edge of one square view tile, in pixels; ten rows fit at this size.
@@ -158,6 +160,27 @@ def draw_blind(
         prop_sheet.draw_sheet(chunk, path, labels=[row_label(row, width) for row, _, _ in rows])
         sheets.append((path, rows))
     return sheets
+
+
+def draw_labelled(
+    rendered: list[RenderedCell],
+    sheets: list[tuple[Path, list[tuple[int, int, Cell]]]],
+    out_dir: Path,
+) -> list[Path]:
+    """Draws a copy of each blind sheet into ``out_dir``, every row labelled with its number and
+    prop id, for people; a grader never sees these."""
+    out_dir.mkdir(parents=True, exist_ok=True)
+    width = max(2, len(str(len(rendered))))
+    paths: list[Path] = []
+    start = 0
+    for path, rows in sheets:
+        chunk = rendered[start : start + len(rows)]
+        start += len(rows)
+        labelled = out_dir / path.name
+        labels = [f"{row_label(row, width)}  {cell.hex_id}" for row, _, cell in rows]
+        prop_sheet.draw_sheet(chunk, labelled, labels=labels)
+        paths.append(labelled)
+    return paths
 
 
 def read_key(path: Path) -> list[dict[str, str]]:
@@ -297,7 +320,7 @@ def _draw(args: argparse.Namespace) -> int:
     shuffled = shuffle_cells(cells, seed)
     out_dir = args.out_dir or REPO_ROOT / BLIND_DIR
     out_dir.mkdir(parents=True, exist_ok=True)
-    for old in out_dir.glob("blind-*.png"):
+    for old in [*out_dir.glob("blind-*.png"), *(out_dir / LABELLED).glob("blind-*.png")]:
         old.unlink()
     (out_dir / "key.csv").unlink(missing_ok=True)
     work = out_dir / "work"
@@ -314,6 +337,7 @@ def _draw(args: argparse.Namespace) -> int:
             return 1
         strip_captions(rendered)
         sheets = draw_blind(rendered, out_dir, args.rows)
+        labelled = draw_labelled(rendered, sheets, out_dir / LABELLED)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     rows = [entry for _, sheet_rows in sheets for entry in sheet_rows]
@@ -322,6 +346,7 @@ def _draw(args: argparse.Namespace) -> int:
     write_key(key_path, seed, rows, groups)
     for path, _ in sheets:
         print(path)
+    print(f"labelled copies for the project thread, never for the grader: {labelled[0].parent}")
     print(f"{len(rendered)} props on {len(sheets)} sheets, seed {seed} -> {key_path}")
     return 0
 
