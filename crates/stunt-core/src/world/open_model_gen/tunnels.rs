@@ -186,12 +186,12 @@ const STEP: f32 = 0.55;
 const MOUTH_TOP: f32 = 0.9;
 /// The mouth's sides across `z`.
 const MOUTH_SIDES: (f32, f32) = (0.3, 0.7);
-/// Where the tall part's face stands along `x`, and where the mouth's dark back wall is: the mouth runs back 0.4
-/// of the block's depth, most of the tall part's.
-const FACE: f32 = 0.5;
-const MOUTH_BACK: f32 = 0.92;
+/// Where the tall part's face stands along `x`, and where the mouth's dark back wall is: the mouth runs back just
+/// over half the block's depth, nearly all of the tall part's (Neil's choice on issue #2344).
+const FACE: f32 = 0.45;
+const MOUTH_BACK: f32 = 0.97;
 
-/// A pink-brown block, its back half (`x` 0.5 to 1) full height and its front a low step, with a deep dark mouth
+/// A pink-brown block, its back (`x` 0.45 to 1) full height and its front a low step, with a deep dark mouth
 /// going into the tall face above the step: a closed tunnel stub, its lining darkening to the back.
 fn block() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
@@ -272,8 +272,9 @@ fn wing() -> OpenModelMesh {
     mesh
 }
 
-/// The arched portal's bore across `x` and its two heights: open to [`BORE_LOW`] over the full width and to
-/// [`BORE_HIGH`] in a narrower step, so its top steps like an arch.
+/// The arched portal's bore in the stone across `x`, to [`BORE_LOW`] over that width and to [`BORE_HIGH`] in a
+/// narrower step, so its top steps like an arch; the [`LINER`]-thick lining leaves it clear from 0.3 to 0.7 up to
+/// 0.5, and up to 0.6 in the step.
 const BORE: (f32, f32) = (0.28, 0.72);
 const BORE_LOW: f32 = 0.52;
 const BORE_HIGH: f32 = 0.62;
@@ -465,7 +466,7 @@ mod tests {
             .fold(f32::INFINITY, f32::min);
         assert!(nearest < 1.0, "the mouth is closed");
         assert!(
-            nearest - FACE >= 0.4,
+            nearest - FACE >= 0.5,
             "the mouth is {} deep",
             nearest - FACE
         );
