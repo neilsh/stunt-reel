@@ -288,7 +288,8 @@ def test_parse_args_reads_the_pack_order() -> None:
     args = prop_sheet.parse_args(["--packs", "kenney, generated"])
 
     assert args.packs == ["kenney", "generated"]
-    assert prop_sheet.parse_args([]).packs == list(prop_sheet.DEFAULT_PACKS)
+    # Left out, the binary keeps stunt_scene's lenient default order (ADR 0069).
+    assert prop_sheet.parse_args([]).packs is None
 
 
 def test_views_argv_asks_for_open_models_only_for_the_stand_in(

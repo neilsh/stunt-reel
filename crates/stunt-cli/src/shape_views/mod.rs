@@ -69,7 +69,7 @@ struct Options {
     open_models: bool,
     /// With --open-models: the shape packs to draw from, comma-separated, first wins
     /// (default the shared order, as stuntreel --packs)
-    #[arg(long, value_name = "PACK,...", requires = "open_models", value_parser = parse_packs)]
+    #[arg(long, value_name = "PACK,...", requires = "open_models", value_parser = stunt_scene::PackOrder::parse)]
     packs: Option<stunt_scene::PackOrder>,
     /// Output directory for one PNG per shape (named by its hex id) and manifest.json
     #[arg(long, value_name = "DIR")]
@@ -157,11 +157,6 @@ impl View {
         camera.far_clip = distance + radius * 1.01;
         camera
     }
-}
-
-/// Parses `--packs`' comma-separated pack names.
-fn parse_packs(text: &str) -> Result<stunt_scene::PackOrder, String> {
-    stunt_scene::PackOrder::parse(text)
 }
 
 /// Parses `--shapes`: a file of ids when `spec` names one, otherwise the ids themselves.

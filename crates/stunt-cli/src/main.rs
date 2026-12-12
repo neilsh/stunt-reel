@@ -187,6 +187,9 @@ fn main() {
         std::process::exit(1);
     }
     let mut config = config;
+    if config.packs.is_some() && config.open_models.is_none() && kit_player.is_none() {
+        eprintln!("[stuntreel warning] --packs is not used: the film draws no open models");
+    }
     if kit_player.is_none() && config.open_models.is_some() && config.player_path.is_some() {
         eprintln!(
             "[stuntreel warning] --player is not used: --open-models with an archive or game tree \
@@ -206,10 +209,11 @@ fn main() {
         } else {
             dir.to_path_buf()
         };
-        island_features::read_open_models(&dir, &config.packs).unwrap_or_else(|e| {
-            eprintln!("[stuntreel error] open models: {e}");
-            std::process::exit(1);
-        })
+        island_features::read_open_models(&dir, &config.packs.clone().unwrap_or_default())
+            .unwrap_or_else(|e| {
+                eprintln!("[stuntreel error] open models: {e}");
+                std::process::exit(1);
+            })
     });
     let sources = SceneSources {
         open_models: open_model.as_ref(),

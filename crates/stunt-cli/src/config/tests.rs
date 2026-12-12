@@ -754,7 +754,7 @@ fn packs_defaults_to_the_shared_order() {
         crate::test_support::workspace_root().join("tests/fixtures/synthetic_minimal.flm");
     let flm = fixture_flm.to_str().expect("utf-8 path");
     let cfg = parse(&[flm, "--force-open-models", "--headless"]).expect("parse succeeds");
-    assert_eq!(cfg.packs, stunt_scene::PackOrder::default());
+    assert_eq!(cfg.packs, None, "the fit takes stunt_scene's default");
     let cfg = parse(&[
         flm,
         "--force-open-models",
@@ -763,7 +763,7 @@ fn packs_defaults_to_the_shared_order() {
         "kenney,generated",
     ])
     .expect("parse succeeds");
-    assert_eq!(cfg.packs.names(), ["kenney", "generated"]);
+    assert_eq!(cfg.packs.expect("given").names(), ["kenney", "generated"]);
 }
 
 #[test]

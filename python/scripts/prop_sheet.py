@@ -501,8 +501,11 @@ def add_shared_args(parser: argparse.ArgumentParser, *, tile: int = DEFAULT_TILE
     parser.add_argument(
         "--packs",
         type=packs,
-        default=list(DEFAULT_PACKS),
-        help=f"comma-separated pack order, first wins (default: {','.join(DEFAULT_PACKS)})",
+        default=None,
+        help=(
+            "comma-separated pack order, first wins (default: the binary's own, which the labels "
+            f"read as {','.join(DEFAULT_PACKS)})"
+        ),
     )
     parser.add_argument(
         "--props",
@@ -545,7 +548,7 @@ def prepare(args: argparse.Namespace, prog: str = "prop_sheet") -> list[Cell] | 
     unless ``--no-build``; or the exit code, with the reason on stderr prefixed ``prog``."""
     try:
         props = read_props(args.props)
-        cells = mapped_cells(read_packs(args.packs_dir, args.packs), props)
+        cells = mapped_cells(read_packs(args.packs_dir, args.packs or DEFAULT_PACKS), props)
     except (OSError, TypeError, ValueError) as err:
         print(f"{prog}: {err}", file=sys.stderr)
         return 2

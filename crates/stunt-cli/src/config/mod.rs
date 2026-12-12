@@ -212,7 +212,7 @@ struct Options {
     /// With open models: the shape packs to draw props from, comma-separated, first covering
     /// a prop wins (default parts,sand3d,picks,generated,kenney); a pack with no table is an
     /// error naming the known packs, and a pack left out draws nothing (ADR 0069)
-    #[arg(long, value_name = "PACK,...", value_parser = parse_packs)]
+    #[arg(long, value_name = "PACK,...", value_parser = stunt_scene::PackOrder::parse)]
     packs: Option<stunt_scene::PackOrder>,
     /// With --look diagnostic: draw no object labels (each shows its name over its archive and
     /// item number)
@@ -394,8 +394,8 @@ pub(crate) struct CliConfig {
     pub open_models: Option<PathBuf>,
     /// `--force-open-models`: the film's `.ALL` is not looked up beside it.
     pub force_open_models: bool,
-    /// `--packs`, or the default order.
-    pub packs: stunt_scene::PackOrder,
+    /// `--packs`: the open models' pack order, if not the default.
+    pub packs: Option<stunt_scene::PackOrder>,
     /// Whether `--clear-index` named `clear_index`.
     pub clear_index_named: bool,
     /// Whether actor shapes are painted in display-list order: the parity look only
@@ -744,7 +744,7 @@ impl CliConfig {
             },
             open_models,
             force_open_models,
-            packs: packs.unwrap_or_default(),
+            packs,
             clear_index_named,
             paint_actors: look == LookArg::Mode13h,
             labels: look == LookArg::Diagnostic && !no_labels,
@@ -903,11 +903,6 @@ fn parse_fps(text: &str) -> Result<f32, String> {
         return Err("must be a positive finite number".to_string());
     }
     Ok(rate)
-}
-
-/// Parses `--packs`' comma-separated pack names.
-fn parse_packs(text: &str) -> Result<stunt_scene::PackOrder, String> {
-    stunt_scene::PackOrder::parse(text)
 }
 
 /// Help text after the options: the subcommands and the window's key bindings.
