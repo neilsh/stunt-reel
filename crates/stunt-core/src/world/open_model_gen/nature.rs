@@ -8,6 +8,7 @@ use super::{OpenModelMesh, Paint, cuboid, gable_roof, prism, quad, tri};
 /// tiled without overlap so no two of its faces share a point of the plane.
 pub(super) const FLAT: &[&str] = &[
     "flat:road",
+    "flat:road:4m",
     "flat:highway",
     "flat:road:diag",
     "flat:road:diag2",
@@ -203,6 +204,7 @@ const CLOUD: Paint = Paint {
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     Some(match name {
         "flat:road" => flat_road(),
+        "flat:road:4m" => flat_road_4m(),
         "flat:highway" => flat_highway(),
         "flat:road:diag" => flat_strip(&[[0.06, 0.06], [0.94, 0.94]], 0.16, ASPHALT),
         "flat:road:diag2" => flat_strip(&[[0.94, 0.06], [0.06, 0.94]], 0.16, ASPHALT),
@@ -316,6 +318,24 @@ fn flat_road() -> OpenModelMesh {
     ground(&mut mesh, [0.0, 0.0], [1.0, 0.47], ASPHALT);
     ground(&mut mesh, [0.0, 0.53], [1.0, 1.0], ASPHALT);
     dashes(&mut mesh, 0.47, 0.53, 8);
+    mesh
+}
+
+/// A 4 m road square (issue #2481): its centre line four thin dashes along `x`, about the
+/// game's metre spacing, so squares laid end to end read as a dashed lane line, not dots.
+fn flat_road_4m() -> OpenModelMesh {
+    let (z0, z1) = (0.485, 0.515);
+    let mut mesh = OpenModelMesh::default();
+    ground(&mut mesh, [0.0, 0.0], [1.0, z0], ASPHALT);
+    ground(&mut mesh, [0.0, z1], [1.0, 1.0], ASPHALT);
+    let step = 0.25;
+    for i in 0..4u8 {
+        let x = step * f32::from(i);
+        let (a, b) = (x + 0.2 * step, x + 0.8 * step);
+        ground(&mut mesh, [x, z0], [a, z1], ASPHALT);
+        ground(&mut mesh, [a, z0], [b, z1], MARKING);
+        ground(&mut mesh, [b, z0], [x + step, z1], ASPHALT);
+    }
     mesh
 }
 
