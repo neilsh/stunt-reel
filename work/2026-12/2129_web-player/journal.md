@@ -452,3 +452,43 @@ Measured again on `25e4eb0`, the same way, each long film on a fresh page: `BACK
 Switching either to the modern look still took 17 to 18 s, with the renderer process at 1.7 to 2.0 GiB RSS, so the modern look on a long film stays over budget.
 INTRO on open models loads in 616 ms, CTRY switches in 375 ms; the open-assets zip is now 7.4 MB.
 The owner then had the film library show on every visit (2026-12-11).
+
+## The scenery detail capped at the fog's end (#2458)
+
+**Change**: at `--scenery-detail` above 1, an `SP_1NODE` only the scaled split distance reaches keeps both branches only if a camera span passes within `MODERN_DETAIL_REACH` (8,000 m, the modern fog's end) plus half its extent; one `PLAYONE`'s own split distance reaches keeps them as before.
+Detail 1 is unchanged.
+
+**Figures**: release builds of `main` e57f285 and this change, `stuntreel <film> --force-open-models --player builds/patch3/PLAYONE.EXE --headless --software-only --report-timing --report-memory --ticks 1 --look modern --scenery-detail 32`, 4-core cloud container, three runs each (ranges):
+
+| Film | Props | Un-baked nodes | `world_build`, ms | Resident after the scene, MiB | Peak, MiB |
+|---|---|---|---|---|---|
+| `CTRY` | 35,571 → 30,828 | 28,862 → 24,373 | 561-588 → 454-469 | 268-272 → 260-261 | 746 → 734-736 |
+| `BOMB` | 10,871 → 8,024 | 6,587 → 4,949 | 344-359 → 256-264 | 220-222 → 200 | 698-705 → 679-681 |
+| `INTRO` | 116,109 → 101,811 | 98,568 → 84,272 | 1,930-1,968 → 1,711-1,737 | 461-470 → 446-456 | 863-874 → 839-849 |
+| `BALLOON` | 116,107 → 73,889 | 98,354 → 57,777 | 1,892-1,895 → 1,150-1,207 | 453-454 → 392-393 | 852-854 → 772-773 |
+| `LOCATION` | 138,532 → 138,532 | 98,981 → 98,981 | 4,850-5,024 → 4,904-5,044 | 891-892 → 891 | 1,286-1,287 → 1,275-1,288 |
+| `ACCIDENT` | 135,410 → 135,410 | 98,956 → 98,956 | 5,438-5,517 → 5,342-5,427 | 824-899 → 824-899 | 1,459-1,496 → 1,442-1,495 |
+| `BACKSTAB` | 128,266 → 128,266 | 98,906 → 98,906 | 5,323-5,697 → 5,558-5,570 | 723-742 → 723-724 | 1,225-1,277 → 1,222-1,224 |
+
+At detail 1 every film placed the same props and nodes before and after:
+
+| Film | Props | Un-baked nodes | `world_build`, ms | Resident, MiB | Peak, MiB |
+|---|---|---|---|---|---|
+| `CTRY` | 636 | 365 | 17-18 → 17-18 | 144 → 144 | 511 → 508-509 |
+| `BOMB` | 1,323 | 932 | 29-30 → 29-30 | 150 → 150 | 570-572 → 571-572 |
+| `INTRO` | 9,329 | 7,787 | 114-122 → 112-117 | 168 → 167-168 | 531 → 528-529 |
+| `BALLOON` | 14,041 | 12,155 | 163-181 → 162-175 | 173-174 → 172-173 | 526-528 → 526-527 |
+| `LOCATION` | 58,281 | 48,720 | 1,122-1,139 → 1,108-1,196 | 340-344 → 338-344 | 710-714 → 710-715 |
+| `ACCIDENT` | 47,796 | 41,741 | 1,182-1,211 → 1,156-1,224 | 315-318 → 317-318 | 933-938 → 934-935 |
+| `BACKSTAB` | 26,112 | 18,711 | 1,155-1,182 → 1,137-1,160 | 310 → 307-310 | 791-792 → 790-795 |
+
+There `world_build` and resident memory overlap between the two builds; peak memory fell by 2 to 3 MiB on `CTRY` and `INTRO`, not traced.
+
+**Why three films do not move**: a scratch count of the walk's choices showed every `SP_1NODE` it visits within the cap on `LOCATION`, `ACCIDENT` and `BACKSTAB` (nearest path distance at most 2,714, 6,087 and 7,413 m; `BALLOON`'s reaches 11,594 m).
+Their camera paths cover the island's scenery, so no reach at or past the fog's end bounds them; natively their props, `world_build` and memory are unchanged, and the web player's switch to the modern look was not measured again.
+
+**Pixels**: Mode 13h stores (`--frame-step 25 --out-dir`) of `CTRY` and `INTRO` on open models and `BOMB` with `BOMB.ALL` compared byte-identical.
+Modern stills at 640x480, 20 ticks spread over each film: `CTRY`, `BOMB`, `INTRO`, `BALLOON` and `ACCIDENT` on open models and `BOMB` with `BOMB.ALL`.
+112 of 120 were identical; `CTRY` 352, 423, 494 and 564 differed in 158, 249, 346 and 76 pixels, `INTRO` 1206, 2815 and 3016 in 18, 9 and 13, and `BALLOON` 1128 in 15; in the five worst, looked at with a difference mask, they lie on far silhouettes at the horizon ([before, after and mask](images/2458-fog-cap/worst-five-before-after-mask.png)).
+
+**Draw time**: `mise run modern-bench -- --films bomb,balloon,location --variants defaults` (with `BOMB.ALL` and the like): 32.7, 40.6 and 93.3 ms/frame before, 34.8, 42.9 and 93.1 after, no cell past the 20% margin.
