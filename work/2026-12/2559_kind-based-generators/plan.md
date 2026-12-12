@@ -177,7 +177,7 @@ What the sample settled:
   The recipe decides where and how each feature goes; a clock sits on the tower if there is one, else in a turret rising from the roof with a face on the front.
 - **Symbols, not words** (supersedes § 3's word lists, the denylist and D5): signs show one of eight hand-typed 7×7 pictograms (`parts/symbol.rs`: star, bed, cart, crate, columns, gear, cup, pump), so no row or recipe carries lettering.
 - **Scale:** a model fills its prop's box (the fill gate holds every axis within 1%), and panes and storeys are spaced in metres (3.2 m), so they match between buildings.
-  The box's top is often a mast, spire or chimney, so the bodies scale down by the largest rise among the row's features (at most to 0.4 of the box) and that feature reaches the top; a blade sign adds no rise and stands as tall as the bodies.
+  The box's top is often a mast, spire or chimney, so the bodies scale down by the largest rise among the row's features (at most to 0.4 of the box) and that feature reaches the top; the `blade sign` feature adds no rise and stands the full height, while a theatre's own blade scales with its bodies.
   Round 1, which filled the box with walls, drew those buildings too tall.
 - **Masses:** a design may hold up to 8 masses (`DESIGN_MASSES`), bodies and features; a hand-written row keeps the cap of 4 (§ 3's open question).
 - **Grading:** the rubric tried here grades a missing notable detail `wrong-look`, does not grade a different colour, layout or roof `wrong-look` when the kind reads the same, and grades `too-close` as § 5 says.

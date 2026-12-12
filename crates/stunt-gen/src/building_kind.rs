@@ -448,6 +448,7 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
     // A tower at the front, on the main body's middle or a corner.
     let mut tower_top = None;
     let twin = has(Feature::TwinTowers);
+    let mut towers = Vec::new();
     for at in if twin {
         vec![0.0, 1.0]
     } else if has(Feature::Tower) {
@@ -492,7 +493,10 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
             });
         }
         tower_top = Some((t.rect, top));
-        add(b, t);
+        towers.push(t);
+    }
+    if !add_all(b, towers) {
+        tower_top = None;
     }
     if has(Feature::Spire) {
         let (rect, y0) = tower_top.unwrap_or_else(|| {
@@ -598,8 +602,7 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
         figure.wall = Some(colour);
         figure.roof_colour = Some(colour);
         figure.storeys = Some(0);
-        add(b, plinth);
-        add(b, figure);
+        add_all(b, vec![plinth, figure]);
     }
     if has(Feature::RoofSign) {
         let sw = snap((mu1 - mu0) * 0.6, 0.2, 0.8);
@@ -677,9 +680,17 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
 /// Adds `m` to `b` while it holds fewer than [`MASSES_MAX`] masses; a feature past the cap is
 /// dropped, so every row the schema accepts builds.
 fn add(b: &mut BuildingParams, m: Mass) {
-    if b.masses.len() < MASSES_MAX {
-        b.masses.push(m);
+    add_all(b, vec![m]);
+}
+
+/// Adds all of `ms` (one feature's masses) to `b`, or none when they do not all fit under
+/// [`MASSES_MAX`]; returns whether they were added.
+fn add_all(b: &mut BuildingParams, ms: Vec<Mass>) -> bool {
+    if b.masses.len() + ms.len() > MASSES_MAX {
+        return false;
     }
+    b.masses.extend(ms);
+    true
 }
 
 /// An upright sign standing from the front, lit in bands.
@@ -1227,6 +1238,69 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn every_style_and_feature_set_designs_within_the_mass_cap() {
+        for kind in KINDS {
+            for style in STYLES {
+                for features in feature_sets() {
+                    for size in [[12.0, 7.0, 9.0], [6.0, 14.0, 20.0], [30.0, 9.0, 12.0]] {
+                        for seed in 0..12 {
+                            for front in [None, Some(Side::N), Some(Side::E)] {
+                                let p = KindParams {
+                                    kind,
+                                    front,
+                                    style,
+                                    features: features.clone(),
+                                };
+                                let site = Site {
+                                    size,
+                                    seed,
+                                    budget: 2000,
+                                };
+                                check_up_to(&design(&p, &site), DESIGN_MASSES).unwrap_or_else(|e| {
+                                    panic!("{kind:?} {style:?} {features:?} {size:?} seed {seed}: {e}")
+                                });
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    /// The row the review found designing nine masses, and its statue kept whole.
+    #[test]
+    fn a_crowded_row_keeps_whole_features_under_the_cap() {
+        let p = KindParams {
+            kind: Kind::LowBlock,
+            front: None,
+            style: Some(Style::ArtDeco),
+            features: vec![Feature::TwinTowers, Feature::Statue],
+        };
+        let site = Site {
+            size: [12.0, 7.0, 9.0],
+            seed: 0,
+            budget: 2000,
+        };
+        let d = design(&p, &site);
+        check_up_to(&d, DESIGN_MASSES).unwrap();
+        let cones = d
+            .masses
+            .iter()
+            .filter(|m| m.roof == Roof::Cone && m.y0 > 0.0)
+            .count();
+        let plinths = d
+            .masses
+            .iter()
+            .filter(|m| m.wall == Some(ROCK) && m.h <= 0.05 + 1e-4 && m.y0 > 0.0)
+            .count();
+        assert_eq!(
+            cones > 0,
+            plinths > 0,
+            "a statue's plinth and figure come together"
+        );
     }
 
     #[test]
