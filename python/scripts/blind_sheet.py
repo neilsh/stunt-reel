@@ -330,7 +330,12 @@ def _draw(args: argparse.Namespace) -> int:
     try:
         try:
             rendered = prop_sheet.render_cells(
-                shuffled, args.archive, work, views=args.views, tile=args.tile
+                shuffled,
+                args.archive,
+                work,
+                packs=args.packs,
+                views=args.views,
+                tile=args.tile,
             )
         except prop_sheet.RenderError as err:
             print(f"blind_sheet: {err}", file=sys.stderr)

@@ -3,7 +3,7 @@
 Usage::
 
     mise run open-model-stills [--out-dir DIR] [--no-build] [--only NAME[,NAME]]
-        [-- <extra stuntreel args>]
+        [--packs P,..] [-- <extra stuntreel args>]
 
 Each still is two headless ``stuntreel`` renders of one film tick on the kit's island:
 ``game`` plays the film with its own archive, and ``open models`` adds
@@ -69,11 +69,23 @@ def film_label(flm: Path) -> str:
 
 
 def still_argvs(
-    binary: Path, flm: Path, tick: int, panels: Path, extra: list[str]
+    binary: Path,
+    flm: Path,
+    tick: int,
+    panels: Path,
+    extra: list[str],
+    *,
+    packs: str | None = None,
 ) -> list[tuple[str, Path, list[str]]]:
-    """One panel per task: its label, PNG under *panels*, and render command with *extra* last."""
+    """One panel per task: its label, PNG under *panels*, and render command with *extra* last.
+
+    *packs*, when given, is the open-model panel's pack order.
+    """
     game = panels / "game.png"
     opened = panels / "open.png"
+    extra_open = [*extra]
+    if packs is not None:
+        extra_open = ["--packs", packs, *extra_open]
     scene = _scene_compare()
     return [
         (
@@ -84,12 +96,20 @@ def still_argvs(
         (
             "open models",
             opened,
-            scene.render_argv(binary, flm, tick, opened, extra, open_models=True),
+            scene.render_argv(binary, flm, tick, opened, extra_open, open_models=True),
         ),
     ]
 
 
-def render_still(binary: Path, flm: Path, tick: int, out_dir: Path, extra: list[str]) -> Path | str:
+def render_still(
+    binary: Path,
+    flm: Path,
+    tick: int,
+    out_dir: Path,
+    extra: list[str],
+    *,
+    packs: str | None = None,
+) -> Path | str:
     """Renders both panels of *flm* at *tick* and writes their sheet under *out_dir*.
 
     Returns the sheet's path, or one error line per panel that failed or wrote no PNG.
@@ -98,7 +118,7 @@ def render_still(binary: Path, flm: Path, tick: int, out_dir: Path, extra: list[
     panels = out_dir / f"{label}_{tick}"
     shutil.rmtree(panels, ignore_errors=True)
     panels.mkdir(parents=True)
-    tasks = still_argvs(binary, flm, tick, panels, extra)
+    tasks = still_argvs(binary, flm, tick, panels, extra, packs=packs)
     with futures.ThreadPoolExecutor(max_workers=2) as pool:
         pending = [
             pool.submit(parity_pipeline.run_command, argv, dict(os.environ)) for _, _, argv in tasks
@@ -125,6 +145,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--out-dir", type=Path, default=None, help="the sheets' directory")
     parser.add_argument("--no-build", action="store_true", help="reuse the release binary")
     parser.add_argument("--only", default=None, help="NAME[,NAME]: the films to render")
+    parser.add_argument(
+        "--packs",
+        default=None,
+        help="PACK[,PACK]: shape-pack order for the open-model panels (default the shared order)",
+    )
     args = parser.parse_args(head)
     args.extra = extra
     return args
@@ -172,7 +197,7 @@ def main(argv: list[str] | None = None) -> int:
             continue
         expected += 1
         with parity_pipeline.reference_job(root, name) as job:
-            result = render_still(binary, job.flm, tick, out_dir, extra)
+            result = render_still(binary, job.flm, tick, out_dir, extra, packs=args.packs)
         if isinstance(result, str):
             print(result, file=sys.stderr)
         else:
@@ -187,7 +212,7 @@ def main(argv: list[str] | None = None) -> int:
         if not flm.is_file():
             print(f"open_model_stills: no {flm}; {FETCH}", file=sys.stderr)
             continue
-        result = render_still(binary, flm, tick, out_dir, extra)
+        result = render_still(binary, flm, tick, out_dir, extra, packs=args.packs)
         if isinstance(result, str):
             print(result, file=sys.stderr)
         else:

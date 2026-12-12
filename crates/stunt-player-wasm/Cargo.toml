@@ -23,6 +23,9 @@ stunt-render = { path = "../stunt-render" }
 stunt-scene = { path = "../stunt-scene" }
 thiserror.workspace = true
 
+[dev-dependencies]
+zip = { version = "9.9.0", default-features = false }
+
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 stunt-player = { path = "../stunt-player" }
 wgpu = { version = "31.0", features = ["fragile-send-sync-non-atomic-wasm"] }

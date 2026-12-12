@@ -163,7 +163,8 @@ fn build(args: &Args) -> Result<Document, String> {
         .score_open_models
         .as_deref()
         .map(|dir| {
-            read_open_models(dir).map(|models| (OpenTwins::new(&island.targets, &models), models))
+            read_open_models(dir, &stunt_scene::PackOrder::default())
+                .map(|models| (OpenTwins::new(&island.targets, &models), models))
         })
         .transpose()?;
     let results = films

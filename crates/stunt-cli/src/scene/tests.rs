@@ -552,8 +552,11 @@ fn open_models_draw_in_their_island_palette_even_with_an_archive() {
     let (plain, _) =
         build_identified_scene(&sources(Some(&film), Some(&archive), None)).expect("scene");
     assert!(plain.island_palette().is_none());
-    let open = crate::island_features::read_open_models(&crate::island_features::default_dir())
-        .expect("committed open models");
+    let open = crate::island_features::read_open_models(
+        &crate::island_features::default_dir(),
+        &stunt_scene::PackOrder::default(),
+    )
+    .expect("committed open models");
     let src = SceneSources {
         open_models: Some(&open),
         ..sources(Some(&film), Some(&archive), None)

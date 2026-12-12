@@ -209,6 +209,11 @@ struct Options {
     /// which is then not read (a film with no .ALL plays so whenever the kit is found)
     #[arg(long, conflicts_with_all = ["all", "game", "sod"])]
     force_open_models: bool,
+    /// With open models: the shape packs to draw props from, comma-separated, first covering
+    /// a prop wins (default parts,sand3d,picks,generated,kenney); a pack with no table is an
+    /// error naming the known packs, and a pack left out draws nothing (ADR 0069)
+    #[arg(long, value_name = "PACK,...", value_parser = stunt_scene::PackOrder::parse)]
+    packs: Option<stunt_scene::PackOrder>,
     /// With --look diagnostic: draw no object labels (each shows its name over its archive and
     /// item number)
     #[arg(long)]
@@ -389,6 +394,8 @@ pub(crate) struct CliConfig {
     pub open_models: Option<PathBuf>,
     /// `--force-open-models`: the film's `.ALL` is not looked up beside it.
     pub force_open_models: bool,
+    /// `--packs`: the open models' pack order, if not the default.
+    pub packs: Option<stunt_scene::PackOrder>,
     /// Whether `--clear-index` named `clear_index`.
     pub clear_index_named: bool,
     /// Whether actor shapes are painted in display-list order: the parity look only
@@ -481,6 +488,7 @@ impl CliConfig {
             scenery_detail,
             open_models,
             force_open_models,
+            packs,
             no_labels,
             headless,
             report_memory,
@@ -736,6 +744,7 @@ impl CliConfig {
             },
             open_models,
             force_open_models,
+            packs,
             clear_index_named,
             paint_actors: look == LookArg::Mode13h,
             labels: look == LookArg::Diagnostic && !no_labels,

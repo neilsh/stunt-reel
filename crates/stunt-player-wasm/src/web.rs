@@ -695,12 +695,29 @@ impl FittedModels {
     }
 }
 
-/// Fits the open models in the open-assets zip `bytes`.
+/// Fits the open models in the open-assets zip `bytes`, drawing props from the packs `order`
+/// names (comma-separated, first wins), or the default order when it is absent.
 #[wasm_bindgen]
-pub fn fit_open_models(bytes: &[u8]) -> Result<FittedModels, JsValue> {
-    crate::open_models::fit_open_models(bytes)
+pub fn fit_open_models(bytes: &[u8], order: Option<String>) -> Result<FittedModels, JsValue> {
+    let order = match order {
+        Some(text) => stunt_scene::PackOrder::parse(&text).map_err(js_error)?,
+        None => stunt_scene::PackOrder::default(),
+    };
+    crate::open_models::fit_open_models(bytes, &order)
         .map(FittedModels)
         .map_err(js_error)
+}
+
+/// The packs the open-assets zip `bytes` offers: `generated`, then each table in name order.
+#[wasm_bindgen]
+pub fn pack_names(bytes: &[u8]) -> Result<Vec<String>, JsValue> {
+    crate::open_models::pack_names(bytes).map_err(js_error)
+}
+
+/// The default pack order's names, first wins.
+#[wasm_bindgen]
+pub fn default_packs() -> Vec<String> {
+    stunt_scene::PackOrder::default().names().to_vec()
 }
 
 /// Sends a panic's message to the console instead of an opaque `unreachable`.
