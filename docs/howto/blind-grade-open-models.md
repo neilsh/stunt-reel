@@ -35,7 +35,7 @@ The [`reviewer`](../../.claude/agents/reviewer.md) blocks an open-model PR whose
    ## Blind grades
 
    Round 1 at 0123abc, 12 ids, grader `sheet-grader`:
-   12 rows: 9 ok, 2 wrong-look, 0 wrong-kind, 1 unsure
+   12 rows: 9 ok, 2 wrong-look, 0 wrong-kind, 0 too-close, 1 unsure
 
    | id | verdict | game | ours | model |
    |---|---|---|---|---|
@@ -44,7 +44,7 @@ The [`reviewer`](../../.claude/agents/reviewer.md) blocks an open-model PR whose
    | 0x0642 | unsure | ... | ... | ... |
 
    Round 2 at 4567def, 1 id (0x07CC, fixed), grader `sheet-grader`:
-   1 rows: 1 ok, 0 wrong-look, 0 wrong-kind, 0 unsure
+   1 rows: 1 ok, 0 wrong-look, 0 wrong-kind, 0 too-close, 0 unsure
 
    No rows other than ok.
 
@@ -52,7 +52,7 @@ The [`reviewer`](../../.claude/agents/reviewer.md) blocks an open-model PR whose
    Waived: 0x0642 unsure — <why>
    ```
 
-   Each row whose last grade is not `ok` gets a `Waived: 0x.... <verdict> — <why>` line; any written reason may waive a row (Neil, 2026-12-12).
+   Each row whose last grade is not `ok` gets a `Waived: 0x.... <verdict> — <why>` line; any written reason may waive a row (Neil, 2026-12-12), except a `too-close` row, which only Neil's recorded answer waives: link his comment in the `Waived:` line (#2559 D6).
    A PR that changes no row's drawing says `Blind grades: none — no prop draws differently` instead.
 
 ## Who grades

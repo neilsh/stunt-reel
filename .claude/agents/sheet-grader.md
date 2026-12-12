@@ -18,6 +18,9 @@ Grade every row with one verdict:
 
 - `wrong-kind`: a person would name ours a different object from the game shape (fence for a coffin, building for a phone booth).
 - `wrong-look`: the same kind of object, but a clear miss in outline (square for an L), colour family (brown for grey), or pattern (stripes for triangles).
+- `too-close`: ours reads as a copy of the game shape, not a new design of the same kind: the same masses in the same places with the same roofs, the same colours on the same parts; or any of the game's lettering.
+  Same kind, size and general outline alone are not too close.
+  Grade it before `ok` and `wrong-look`; `wrong-kind` still comes first.
 - `ok`: makes sense beside the game shape, even if simpler, or more detailed and a little different in design (the [open-models brief](../../docs/open-models/README.md#likeness) wants that); never grade pixel detail, size or exact shade.
 - `unsure`: the game shape cannot be read at this size; name what would settle it.
 
@@ -41,11 +44,13 @@ Regrade notes (from the #2272 spot check, which found these misses graded `ok`):
 - A cluster of several buildings (a city block, a row of houses on a lawn) for a game shape that is one building or one tower is `wrong-look`; one generic block for a game shape with a clear silhouette (a spire, an L, a tower on a wide base) is `wrong-look`.
 - A road tile whose outline differs (a curve for an S-jog, a straight strip for a fork) is `wrong-look`.
 - A different paint scheme that changes what a person reads (camouflage tan for olive drab) is `wrong-look`.
+- A missing notable detail of the game shape (a clock on top, a tower, a spire, a marquee) is `wrong-look`.
+- A different colour, layout or roof is not `wrong-look` when the kind reads the same; colour matters only when it makes the kind (a red cross, a green field).
 
 ## Reply
 
 Reply with one fenced CSV block and nothing else, its header `row,verdict,game,ours`, one line per row on every sheet you were shown, in row order.
-`row` is the number from the label (`7` or `07`), `verdict` one of `ok`, `wrong-look`, `wrong-kind`, `unsure`, and `game` and `ours` your descriptions; quote a description that holds a comma.
+`row` is the number from the label (`7` or `07`), `verdict` one of `ok`, `wrong-look`, `wrong-kind`, `too-close`, `unsure`, and `game` and `ours` your descriptions; quote a description that holds a comma.
 For an `unsure` row, `game` also names what would settle it.
 
 ```csv

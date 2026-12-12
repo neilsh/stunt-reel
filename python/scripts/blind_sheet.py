@@ -93,7 +93,7 @@ DEFAULT_TILE = 160
 #: (``LABEL_STRIP`` in ``crates/stunt-cli/src/shape_views/mod.rs``), cropped off before drawing.
 CAPTION_STRIP = 14
 #: The verdicts a grade may carry.
-VERDICTS = ("ok", "wrong-look", "wrong-kind", "unsure")
+VERDICTS = ("ok", "wrong-look", "wrong-kind", "too-close", "unsure")
 #: The key's CSV columns, in order.
 KEY_COLUMNS = ("row", "sheet", "id", "group", "family", "source", "model")
 #: The grade's CSV columns, in order.
