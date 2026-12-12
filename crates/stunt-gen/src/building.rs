@@ -22,7 +22,7 @@ use crate::parts::symbol::{Symbol, symbols};
 use crate::parts::text::letters;
 use crate::parts::tone::{contrast, darker};
 use crate::parts::wall::{Plan, Side, facing, footprint, walls};
-use crate::solid::{Solid, facing as fan};
+use crate::solid::{Solid, facing as fan, taper_box};
 use crate::template::{Site, Template, hex, hexes, some_hex};
 
 /// The building template.
@@ -180,6 +180,9 @@ pub struct Mass {
     /// An awning over its front wall.
     #[serde(default)]
     pub awning: Option<Awning>,
+    /// Battlements along the top of a flat roof, inside the mass's height (#2565).
+    #[serde(default)]
+    pub crenel: bool,
 }
 
 /// What a building row says.
@@ -244,21 +247,25 @@ impl Template for Building {
                 panes: true,
                 windows: true,
                 text: true,
+                crenel: true,
             },
             Detail {
                 panes: false,
                 windows: true,
                 text: true,
+                crenel: true,
             },
             Detail {
                 panes: false,
                 windows: false,
                 text: true,
+                crenel: true,
             },
             Detail {
                 panes: false,
                 windows: false,
                 text: false,
+                crenel: false,
             },
         ];
         let mut chosen = levels[levels.len() - 1];
@@ -276,10 +283,15 @@ impl Template for Building {
 
 /// How much detail a building draws.
 #[derive(Clone, Copy, Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "one switch per kind of detail"
+)]
 struct Detail {
     panes: bool,
     windows: bool,
     text: bool,
+    crenel: bool,
 }
 
 /// The triangles `p` draws at `d`.
@@ -304,7 +316,19 @@ fn parts(p: &BuildingParams, site: &Site, d: Detail) -> Vec<(Solid, [u8; 3], Loo
             (fx1 - 0.5) * w,
             (fz1 - 0.5) * l,
         ];
-        let (y0, top) = (mass.y0 * h, (mass.y0 + mass.h) * h);
+        let (mut y0, mut top) = (mass.y0 * h, (mass.y0 + mass.h) * h);
+        // Battlements stand inside the mass's height, on a flat roof; a mass standing on one
+        // starts at the lowered roof.
+        let merlon_h = merlon_height(mass, h, d);
+        for under in p.masses.iter().filter(|u| !std::ptr::eq(*u, mass)) {
+            let [ux0, uz0, ux1, uz1] = under.rect;
+            let overlaps = ux0 < fx1 && fx0 < ux1 && uz0 < fz1 && fz0 < uz1;
+            if overlaps && mass.y0 > 0.0 && (under.y0 + under.h - mass.y0).abs() < 1e-3 {
+                y0 -= merlon_height(under, h, d);
+            }
+        }
+        let merlon_top = top;
+        top -= merlon_h;
         let pitch = mass
             .pitch
             .unwrap_or_else(|| mass.roof.pitch())
@@ -434,7 +458,56 @@ fn parts(p: &BuildingParams, site: &Site, d: Detail) -> Vec<(Solid, [u8; 3], Loo
                 }
             }
         }
+        if merlon_h > 0.0 {
+            for s in merlons(rect, top, merlon_top) {
+                out.push((s, darker(wall, 0.1), Look::Flat));
+            }
+        }
     }
+    out
+}
+
+/// The height of `mass`'s battlements in metres in a box `h` tall; 0 for a mass without any.
+fn merlon_height(mass: &Mass, h: f32, d: Detail) -> f32 {
+    if mass.crenel && d.crenel && mass.roof == Roof::Flat {
+        (mass.h * h * 0.12).clamp(0.4, 1.0)
+    } else {
+        0.0
+    }
+}
+
+/// Battlements round the edge of `rect` (`[x0, z0, x1, z1]` in metres) from `y0` to `y1`: a few
+/// merlons along each side, a gap as wide between them.
+fn merlons(rect: [f32; 4], y0: f32, y1: f32) -> Vec<Solid> {
+    let [x0, z0, x1, z1] = rect;
+    let thick = ((x1 - x0).min(z1 - z0) * 0.08).clamp(0.3, 0.8);
+    let mut out = Vec::new();
+    let mut along = |lo: [f32; 2], hi: [f32; 2], x_axis: bool| {
+        let len = if x_axis { hi[0] - lo[0] } else { hi[1] - lo[1] };
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "3..=7"
+        )]
+        let n = ((len / 3.0).round().clamp(3.0, 7.0)) as u32;
+        #[expect(clippy::cast_precision_loss, reason = "at most 7")]
+        let step = len / (2 * n - 1) as f32;
+        for k in 0..n {
+            #[expect(clippy::cast_precision_loss, reason = "at most 7")]
+            let a = 2.0 * k as f32 * step;
+            let (a0, a1) = (a, a + step);
+            let (lo3, hi3) = if x_axis {
+                ([lo[0] + a0, y0, lo[1]], [lo[0] + a1, y1, lo[1] + thick])
+            } else {
+                ([lo[0], y0, lo[1] + a0], [lo[0] + thick, y1, lo[1] + a1])
+            };
+            out.push(taper_box([0.0; 4], false).fit(lo3, hi3));
+        }
+    };
+    along([x0, z0], [x1, z0], true);
+    along([x0, z1 - thick], [x1, z1], true);
+    along([x0, z0], [x0, z1], false);
+    along([x1 - thick, z0], [x1, z1], false);
     out
 }
 
@@ -556,6 +629,37 @@ mod tests {
         r##"{ wall = "#d8d8d0", windows = "#405060", storeys = 3, masses = [ { box = [0, 0, 1, 1], h = 1, roof = "barrel", emblem = { shape = "cross", colour = "#c03030", at = [0.5, 0.8], size = 0.2 } }, { box = [0.1, 0, 0.3, 0.2], h = 0.3, roof = "hip", roof_bands = { colours = ["#c03030", "#f0f0f0"], n = 4, check = true } } ] }"##,
     ];
 
+    /// A mass standing on a crenellated one starts at its lowered roof, so nothing floats.
+    #[test]
+    fn a_mass_on_battlements_stands_on_the_lowered_roof() {
+        let p: BuildingParams = row(
+            r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 0.5, crenel = true }, { box = [0.4, 0.4, 0.6, 0.6], y0 = 0.5, h = 0.5 } ] }"##,
+        )
+        .try_into()
+        .unwrap();
+        let site = Site {
+            size: [10.0, 10.0, 10.0],
+            seed: 0,
+            budget: 2000,
+        };
+        let d = Detail {
+            panes: false,
+            windows: false,
+            text: false,
+            crenel: true,
+        };
+        // The base is 5 m tall and its battlements 0.6 m, so its roof is at 4.4 m.
+        let low = parts(&p, &site, d)
+            .iter()
+            .map(|(s, _, _)| s.bounds())
+            .filter(|(lo, hi)| {
+                lo[1] > 1.0 && lo[0] > -1.1 && hi[0] < 1.1 && lo[2] > -1.1 && hi[2] < 1.1
+            })
+            .map(|(lo, _)| lo[1])
+            .fold(f32::MAX, f32::min);
+        assert!((low - 4.4).abs() < 1e-3, "the tower starts at {low}");
+    }
+
     #[test]
     fn rows_fill_their_box_within_budget() {
         for (i, text) in ROWS.iter().enumerate() {
@@ -637,6 +741,7 @@ mod tests {
                 panes: true,
                 windows: true,
                 text: true,
+                crenel: true,
             },
         );
         let strips = cost(
@@ -646,6 +751,7 @@ mod tests {
                 panes: false,
                 windows: true,
                 text: true,
+                crenel: true,
             },
         );
         let bare = cost(
@@ -655,6 +761,7 @@ mod tests {
                 panes: false,
                 windows: false,
                 text: false,
+                crenel: false,
             },
         );
         assert!(full > strips && strips > bare, "{full} {strips} {bare}");
