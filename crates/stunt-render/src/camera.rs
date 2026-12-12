@@ -54,7 +54,9 @@ pub struct ModernUniform {
     /// in linearly between them.
     pub fog: [f32; 4],
     /// The sky fill: [`FILL_UP`](Self::FILL_UP), [`FILL_DOWN`](Self::FILL_DOWN) and
-    /// [`FILL_TINT`](Self::FILL_TINT), then padding.
+    /// [`FILL_TINT`](Self::FILL_TINT), then the share, `0.0..=1.0`, by which faces in palette
+    /// entries 213 and 214 glow as night lights: rising with the night term, 1 at dusk, and 0
+    /// by day, where the shader leaves them.
     pub fill: [f32; 4],
     /// The sky's view ray at raster pixel `(x, y)` is `sky_ray[0] + x * sky_ray[1] + y * sky_ray[2]`
     /// (xyz, unnormalised, `[I1]` axes) on the Mode 13h raster; `sky_ray[0].w` is 1 when the view
@@ -130,12 +132,27 @@ struct TimeOfDay {
     warm: f32,
     windows: f32,
     lamps: f32,
+    /// The night lights' share at least ([`night_lights`]).
+    night_lights: f32,
 }
 
 /// `PLAYONE`'s night term for `variable_13`: `|variable 13| - 0x2000`, clamped to `0..=0x4000`
 /// (`PaletteControls::film_palette`).
 fn night_term(variable_13: u16) -> i32 {
     (i32::from(variable_13.cast_signed()).abs() - 0x2000).clamp(0, 0x4000)
+}
+
+/// The share, `0.0..=1.0`, by which the modern look lights the faces `PLAYONE` paints in palette
+/// entries 213 and 214 for `variable_13`: 0 by day, rising smoothly with the night term to 1 at
+/// [`ModernUniform::NIGHT_WINDOWS_FROM`], where `PLAYONE` switches those entries to its night
+/// lights at once.
+fn night_lights(variable_13: u16) -> f32 {
+    #[expect(
+        clippy::cast_precision_loss,
+        reason = "the night term is at most 0x4000"
+    )]
+    let t = (night_term(variable_13) as f32 / ModernUniform::NIGHT_WINDOWS_FROM as f32).min(1.0);
+    t * t * (3.0 - 2.0 * t)
 }
 
 impl ModernUniform {
@@ -210,7 +227,12 @@ impl ModernUniform {
         Self {
             sun: [x, y, z, Self::SUN],
             fog: [Self::FOG_START, Self::FOG_END, 0.0, 0.0],
-            fill: [Self::FILL_UP, Self::FILL_DOWN, Self::FILL_TINT, 0.0],
+            fill: [
+                Self::FILL_UP,
+                Self::FILL_DOWN,
+                Self::FILL_TINT,
+                night_lights(variable_13),
+            ],
             sky_ray: [[0.0; 4]; 3],
             glow: [
                 Self::GLOW_INNER_DEGREES.to_radians().cos(),
@@ -290,8 +312,10 @@ impl ModernUniform {
         warm: 0.020,
         windows: 0.0,
         lamps: 0.0,
+        night_lights: 0.0,
     };
-    /// The dusk counterpart of [`DAWN`](Self::DAWN), with lit windows and brighter lamps.
+    /// The dusk counterpart of [`DAWN`](Self::DAWN), with lit windows, brighter lamps and the
+    /// night lights on.
     const DUSK: TimeOfDay = TimeOfDay {
         side: -1.0,
         sun: [1.0, 0.62, 0.34],
@@ -301,6 +325,7 @@ impl ModernUniform {
         warm: 0.030,
         windows: Self::LIT_WINDOWS,
         lamps: Self::DUSK_LAMPS,
+        night_lights: 1.0,
     };
 
     /// This uniform under the time of day `preset`: a low sun toward `+x` or `-x` keeping the film sun's `z`, its
@@ -327,6 +352,7 @@ impl ModernUniform {
             tod.horizon,
             [fr, fg, fb, tod.lamps],
         ];
+        self.fill[3] = self.fill[3].max(tod.night_lights);
         self.glow[1] = Self::PRESET_GLOW_OUTER_DEGREES.to_radians().cos();
         if self.grade[3] != 0.0 {
             self.grade[2] = tod.warm;
@@ -1518,6 +1544,28 @@ mod tests {
         );
         let no_detail = ModernUniform::for_view(0x4000, &camera, ModernEffects::default(), 0.0);
         assert_eq!(no_detail.tod[1][3], 0.0, "no windows without the detail");
+    }
+
+    #[test]
+    fn night_lights_fade_in_with_the_night_term_and_dusk_turns_them_on() {
+        let share = |variable_13, sun| {
+            ModernUniform::for_sun(variable_13)
+                .with_effects(at(sun))
+                .fill[3]
+        };
+        assert_eq!(share(0x002D, SunPreset::Film), 0.0, "noon");
+        assert_eq!(
+            share(0x2000, SunPreset::Film),
+            0.0,
+            "where the night term starts"
+        );
+        let half = share(0x3000, SunPreset::Film);
+        assert!((half - 0.5).abs() < 1e-6, "half-way: {half}");
+        assert!(share(0x2800, SunPreset::Film) < half, "rising");
+        assert_eq!(share(0x4000, SunPreset::Film), 1.0, "PLAYONE's switch");
+        assert_eq!(share(0xC000, SunPreset::Film), 1.0, "a negative night");
+        assert_eq!(share(0x002D, SunPreset::Dawn), 0.0, "dawn");
+        assert_eq!(share(0x002D, SunPreset::Dusk), 1.0, "dusk");
     }
 
     #[test]

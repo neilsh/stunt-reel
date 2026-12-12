@@ -2462,6 +2462,63 @@ fn dusk_and_a_night_sun_light_window_panes_and_dawn_and_noon_do_not() {
 }
 
 #[test]
+fn night_light_faces_fade_in_with_the_night_and_glow_at_dusk() {
+    common::gpu_test(|| {
+        let shot = |index, sky, sun| {
+            let page = shoot_scene_at(
+                &wall_scene_under(index, 40.0, sky),
+                Look::Modern,
+                sun_at(sun),
+                25.0,
+            )?;
+            Some(centre(&page))
+        };
+        let film = stunt_render::SunPreset::Film;
+        // Variable 13 at noon, half-way into the night term's fade, and past PLAYONE's switch.
+        let (Some(noon), Some(evening), Some(night), Some(dusk)) = (
+            shot(213, 0x002D, film),
+            shot(213, 0x3000, film),
+            shot(213, 0x4000, film),
+            shot(213, 0x002D, stunt_render::SunPreset::Dusk),
+        ) else {
+            return;
+        };
+        let amber = |[r, _, b]: [u8; 3]| i32::from(r) - i32::from(b);
+        assert!(
+            amber(noon) < amber(evening) && amber(evening) < amber(night),
+            "213 fades in: {noon:?} -> {evening:?} -> {night:?}"
+        );
+        assert!(
+            night[0] > 220 && night[2] < 120,
+            "213 glows amber at night: {night:?}"
+        );
+        assert!(
+            amber(dusk) > amber(noon) + 100,
+            "213 glows at dusk: {noon:?} -> {dusk:?}"
+        );
+        let (Some(white_noon), Some(white_night)) =
+            (shot(214, 0x002D, film), shot(214, 0x4000, film))
+        else {
+            return;
+        };
+        assert!(
+            white_night.iter().all(|&c| c > 200),
+            "214 glows white at night: {white_noon:?} -> {white_night:?}"
+        );
+        // Its neighbour 212, a magenta, takes no light: a light's share of white would lift green.
+        let (Some(plain_noon), Some(plain_night)) =
+            (shot(212, 0x002D, film), shot(212, 0x4000, film))
+        else {
+            return;
+        };
+        assert!(
+            plain_night[1] < 40,
+            "212 stays unlit: {plain_noon:?} -> {plain_night:?}"
+        );
+    });
+}
+
+#[test]
 fn dawn_and_dusk_leave_the_mode13h_look_alone() {
     common::gpu_test(|| {
         let target = [-100.0, 5.0, 0.0];
