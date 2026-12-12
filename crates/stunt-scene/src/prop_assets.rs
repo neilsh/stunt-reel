@@ -395,15 +395,21 @@ fn pick_scatter_row<'a>(file: &'a AssetsFile, p: &PropOpenModel) -> Option<&'a A
         .find(|r| r.dress && r.scatter.is_some() && r.id == Some(p.id))
 }
 
-/// A loaded model by the pack whose composites it may name, its path, yaw, tint and texture.
-type MeshKey = (String, String, u8, Option<[u8; 3]>, Option<String>);
+/// A composed model by the pack whose composites it may name, its `composite:` name, yaw, tint
+/// and texture.
+type CompositeKey = (String, String, u8, Option<[u8; 3]>, Option<String>);
 
-/// Loads models from `assets/packs/`, each once, snapped to `snap` and recoloured to `island`.
+/// A decoded model file by its path, tint and texture: yaw only marks the finished mesh.
+type DecodeKey = (String, Option<[u8; 3]>, Option<String>);
+
+/// Loads models from `assets/packs/`, each file decoded once per tint and texture, snapped to
+/// `snap` and recoloured to `island`.
 struct Loader<'a, 's> {
     assets: &'a OpenAssets<'s>,
     snap: &'a [(u8, u8, u8); 256],
     island: Option<&'a IslandPalette>,
-    cache: HashMap<MeshKey, OpenModelMesh>,
+    decoded: HashMap<DecodeKey, OpenModelMesh>,
+    composed: HashMap<CompositeKey, OpenModelMesh>,
     images: ImageCache,
 }
 
@@ -417,16 +423,26 @@ impl Loader<'_, '_> {
         tint: Option<[u8; 3]>,
         texture: Option<&String>,
     ) -> Result<OpenModelMesh, String> {
-        let texture = texture.map(|t| self.assets.pack_key(t));
-        let mut m = load_glb_cached(
-            &mut self.images,
-            self.assets,
-            &self.assets.pack_key(model),
-            self.snap,
-            self.island,
+        let key = (
+            self.assets.pack_key(model),
             tint,
-            texture.as_deref(),
-        )?;
+            texture.map(|t| self.assets.pack_key(t)),
+        );
+        let mut m = if let Some(m) = self.decoded.get(&key) {
+            m.clone()
+        } else {
+            let m = load_glb_cached(
+                &mut self.images,
+                self.assets,
+                &key.0,
+                self.snap,
+                self.island,
+                tint,
+                key.2.as_deref(),
+            )?;
+            self.decoded.insert(key, m.clone());
+            m
+        };
         m.yaw_quarters = yaw % 4;
         Ok(m)
     }
@@ -440,49 +456,31 @@ impl Loader<'_, '_> {
         composites: &[CompositeRow],
         scope: &str,
     ) -> Result<OpenModelMesh, String> {
+        let Some(name) = model.strip_prefix(COMPOSITE_PREFIX) else {
+            return self.file(model, row.yaw, row.tint, row.texture.as_ref());
+        };
         let key = (
             scope.to_owned(),
-            model.to_owned(),
+            name.to_owned(),
             row.yaw,
             row.tint,
             row.texture.clone(),
         );
-        if let Some(m) = self.cache.get(&key) {
+        if let Some(m) = self.composed.get(&key) {
             return Ok(m.clone());
         }
-        let mut m = if let Some(name) = model.strip_prefix(COMPOSITE_PREFIX) {
-            let composite = composites
-                .iter()
-                .find(|c| c.name == name)
-                .ok_or_else(|| format!("no composite named {name}"))?;
-            let snap = self.snap;
-            compose_parts(
-                composite,
-                |part| self.file(&part.model, part.yaw, row.tint, row.texture.as_ref()),
-                snap,
-            )?
-        } else {
-            self.file(model, row.yaw, row.tint, row.texture.as_ref())?
-        };
+        let composite = composites
+            .iter()
+            .find(|c| c.name == name)
+            .ok_or_else(|| format!("no composite named {name}"))?;
+        let snap = self.snap;
+        let mut m = compose_parts(
+            composite,
+            |part| self.file(&part.model, part.yaw, row.tint, row.texture.as_ref()),
+            snap,
+        )?;
         m.yaw_quarters = row.yaw % 4;
-        self.cache.insert(key, m.clone());
-        Ok(m)
-    }
-
-    /// The model file `model` with `row`'s tint and texture, unturned, for a scatter.
-    fn scatter_model(&mut self, model: &str, row: &AssetRow) -> Result<OpenModelMesh, String> {
-        let key = (
-            String::new(),
-            model.to_owned(),
-            0,
-            row.tint,
-            row.texture.clone(),
-        );
-        if let Some(m) = self.cache.get(&key) {
-            return Ok(m.clone());
-        }
-        let m = self.file(model, 0, row.tint, row.texture.as_ref())?;
-        self.cache.insert(key, m.clone());
+        self.composed.insert(key, m.clone());
         Ok(m)
     }
 }
@@ -517,7 +515,8 @@ pub fn apply_prop_assets(
         assets,
         snap,
         island,
-        cache: HashMap::new(),
+        decoded: HashMap::new(),
+        composed: HashMap::new(),
         images: ImageCache::default(),
     };
     let letters = match file.as_ref().and_then(|f| f.letters.as_ref()) {
@@ -537,16 +536,7 @@ pub fn apply_prop_assets(
                 {
                     let path = format!("{}/{}", row.dir, letter_file(token));
                     if assets.bytes(&assets.pack_key(&path))?.is_some() {
-                        let yaw = mesh.yaw_quarters;
-                        let key = ("letters".to_owned(), path.clone(), yaw, None, None);
-                        let glyph = if let Some(m) = loader.cache.get(&key) {
-                            m.clone()
-                        } else {
-                            let m = loader.file(&path, yaw, None, None)?;
-                            loader.cache.insert(key, m.clone());
-                            m
-                        };
-                        p.mesh = Some(glyph);
+                        p.mesh = Some(loader.file(&path, mesh.yaw_quarters, None, None)?);
                     }
                 }
             }
@@ -638,7 +628,7 @@ pub fn apply_prop_assets(
             let models = row
                 .models
                 .iter()
-                .map(|model| loader.scatter_model(model, row))
+                .map(|model| loader.file(model, 0, row.tint, row.texture.as_ref()))
                 .collect::<Result<Vec<_>, _>>()?;
             p.scatter = Some(Scatter {
                 models,
@@ -657,23 +647,10 @@ pub fn apply_prop_assets(
             .districts
             .get_mut(row.grid)
             .ok_or_else(|| format!("{mapping}: no grid {}", row.grid))?;
-        let textures: Vec<Option<String>> = std::iter::once(None)
-            .chain(row.textures.iter().map(|t| Some(assets.pack_key(t))))
-            .collect();
-        let models = textures
-            .iter()
+        let models = std::iter::once(None)
+            .chain(row.textures.iter().map(Some))
             .flat_map(|t| row.models.iter().map(move |m| (m, t)))
-            .map(|(m, t)| {
-                load_glb_cached(
-                    &mut loader.images,
-                    assets,
-                    &assets.pack_key(m),
-                    snap,
-                    island,
-                    row.tint,
-                    t.as_deref(),
-                )
-            })
+            .map(|(m, t)| loader.file(m, 0, row.tint, t))
             .collect::<Result<_, _>>()?;
         *slot = Some(District {
             models,
@@ -686,18 +663,7 @@ pub fn apply_prop_assets(
         .roads
         .as_ref()
         .map(|r| {
-            let mut load = |m: &String| {
-                load_glb_cached(
-                    &mut loader.images,
-                    assets,
-                    &assets.pack_key(m),
-                    snap,
-                    island,
-                    None,
-                    None,
-                )
-                .map(pave_kerbs)
-            };
+            let mut load = |m: &String| loader.file(m, 0, None, None).map(pave_kerbs);
             Ok::<_, String>(RoadKit {
                 straight: load(&r.straight)?,
                 bend: load(&r.bend)?,
@@ -711,7 +677,7 @@ pub fn apply_prop_assets(
 
 /// `row`'s model built at `p`'s box within `budget` triangles, turned by its `yaw`, each
 /// triangle's palette index the nearest of `snap` to its corners' mean colour and its corner
-/// colours recoloured to `island`, as [`load_glb_cached`] treats a baked model's.
+/// colours recoloured to `island`, as [`load_glb`] treats a baked model's.
 pub(crate) fn build_template(
     row: &TemplateRow,
     p: &PropOpenModel,
@@ -1163,7 +1129,35 @@ fn sample_painted_face(image: &Texture, uv: [[f32; 2]; 3]) -> Option<[f32; 3]> {
     Some(sum.map(|s| s / f32::from(STEPS * STEPS)))
 }
 
-/// Decoded pack imports and swap textures, each keyed by its pack key for reuse across loads.
+/// Reads every triangle of the default scene of the `.glb` at `path`, in its node transforms,
+/// coloured by its material's base colour times its texture at the triangle's centre, snapped to
+/// `snap`; each corner also keeps that colour at its own texture point, unsnapped but given
+/// `island`'s hues when given, and its authored normal, for the modern look. A painted face
+/// ([`sample_painted_face`]) instead takes its texture's mean, flat on every corner.
+/// `tint` multiplies the base colour first, so white texels take the tint and dark ones stay dark.
+/// `texture`, when given, replaces every textured material's base-colour image.
+#[cfg(test)]
+pub(crate) fn load_glb(
+    assets: &OpenAssets<'_>,
+    path: &str,
+    snap: &[(u8, u8, u8); 256],
+    island: Option<&IslandPalette>,
+    tint: Option<[u8; 3]>,
+    texture: Option<&str>,
+) -> Result<OpenModelMesh, String> {
+    load_glb_cached(
+        &mut ImageCache::default(),
+        assets,
+        path,
+        snap,
+        island,
+        tint,
+        texture,
+    )
+}
+
+/// Decoded pack imports and swap textures, each keyed by its pack key, so a file decodes once per
+/// load however many tints and textures it is drawn with.
 #[derive(Default)]
 pub(crate) struct ImageCache {
     imports: HashMap<String, Rc<Import>>,
@@ -1203,34 +1197,7 @@ impl ImageCache {
     }
 }
 
-/// Reads every triangle of the default scene of the `.glb` at `path`, in its node transforms,
-/// coloured by its material's base colour times its texture at the triangle's centre, snapped to
-/// `snap`; each corner also keeps that colour at its own texture point, unsnapped but given
-/// `island`'s hues when given, and its authored normal, for the modern look. A painted face
-/// ([`sample_painted_face`]) instead takes its texture's mean, flat on every corner.
-/// `tint` multiplies the base colour first, so white texels take the tint and dark ones stay dark.
-/// `texture`, when given, replaces every textured material's base-colour image.
-#[cfg(test)]
-pub(crate) fn load_glb(
-    assets: &OpenAssets<'_>,
-    path: &str,
-    snap: &[(u8, u8, u8); 256],
-    island: Option<&IslandPalette>,
-    tint: Option<[u8; 3]>,
-    texture: Option<&str>,
-) -> Result<OpenModelMesh, String> {
-    load_glb_cached(
-        &mut ImageCache::default(),
-        assets,
-        path,
-        snap,
-        island,
-        tint,
-        texture,
-    )
-}
-
-/// Loads the `.glb` at `path`, reusing `images`' decoded imports and swap textures across calls.
+/// [`load_glb`], reusing `images`' decoded imports and swap textures across calls.
 fn load_glb_cached(
     images: &mut ImageCache,
     assets: &OpenAssets<'_>,
@@ -1241,7 +1208,7 @@ fn load_glb_cached(
     texture: Option<&str>,
 ) -> Result<OpenModelMesh, String> {
     let import = images.import(assets, path)?;
-    let (doc, buffers, images_) = (&import.0, &import.1, &import.2);
+    let (doc, buffers, pack_images) = (&import.0, &import.1, &import.2);
     let swap = texture.map(|t| images.swap(assets, t)).transpose()?;
     let mut mesh = OpenModelMesh::default();
     // A model's texels repeat a few colours, so each is recoloured once.
@@ -1283,7 +1250,7 @@ fn load_glb_cached(
             let factor = pbr.base_color_factor();
             let texture = pbr.base_color_texture().and_then(|t| {
                 swap.as_deref()
-                    .or_else(|| images_.get(t.texture().source().index()))
+                    .or_else(|| pack_images.get(t.texture().source().index()))
             });
             let indices: Vec<u32> = match reader.read_indices() {
                 Some(i) => i.into_u32().collect(),
