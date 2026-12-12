@@ -1252,8 +1252,9 @@ mod tests {
         assert!(out.1 <= out.0 + 20, "{out:?}");
     }
 
-    /// The island entries that snap blue, as `docs/open-models/README.md` § Colour states: the
-    /// darkest browns sit under the grey chroma, so they take the cool grey cast (#2506).
+    /// The entries of the brown and olive ramps that snap blue, as `docs/open-models/README.md`
+    /// § Colour states: the darkest are dark and low in chroma, so their nearest anchor is the
+    /// blue-grey road or asphalt (#2506).
     #[test]
     fn the_darkest_browns_snap_blue_on_the_island() {
         let open = read_open_models(&default_dir()).expect("committed open models");

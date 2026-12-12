@@ -24,14 +24,15 @@ The triangle budget a model may spend is `stunt_gen::budget` ([`template.rs`](..
 
 ## Colour
 
-Open models draw in the island palette: each scene entry below 200 keeps its lightness and takes the hue of the nearest anchor in [`data/open/palette.toml`](../../data/open/palette.toml), and a near-grey takes a cool blue-grey ([`island_palette.rs`](../../crates/stunt-core/src/island_palette.rs)).
+Open models draw in the island palette: each scene entry below 200 keeps its lightness and takes the hue and chroma of the nearest anchor in [`data/open/palette.toml`](../../data/open/palette.toml), and a near-grey takes a cool blue-grey ([`island_palette.rs`](../../crates/stunt-core/src/island_palette.rs)).
 So a colour can land on another hue than the one drafted.
 
-- The anchors hold no yellow; draw a yellow as ochre.
-- The darkest browns snap blue: entries 64-65 and 100-103 are under the grey chroma and draw blue-grey, so a brown or bark ramp starts above them.
-  The set is computed from `palette.toml` by the test `the_darkest_browns_snap_blue_on_the_island` ([`island_features.rs`](../../crates/stunt-scene/src/island_features.rs)); a palette change that moves it fails there, and this line moves with it.
-- The modern look keeps a pack model's own full colour ([modern look](../modern-look.md)).
+- The anchors hold no saturated yellow; draw a yellow as ochre.
+- The darkest browns and olives snap blue: entries 64-65 and 100-103 are dark and low in chroma, so their nearest anchor is the blue-grey road or asphalt; a brown, olive or bark ramp starts above them.
+  The test `the_darkest_browns_snap_blue_on_the_island` ([`island_features.rs`](../../crates/stunt-scene/src/island_features.rs)) computes which entries of the brown and olive ramps (64-75, 100-127) snap blue from `palette.toml`; a palette change that moves them fails there, and this line moves with it.
+- The modern look draws a pack model's own corner colours instead of a palette index, but still gives each the hue and chroma of its nearest anchor, so the same snaps apply ([modern look](../modern-look.md)).
 - Check every new colour on a prop sheet beside the game shape; a snap seen on a sheet but not yet tested goes on the family's issue, and joins this list with its test.
+  The retro's other snaps (light olive to vivid green, grey-green, 64-67 and 102-108) have no test yet, so they are not rules here.
 
 ## One family first
 
@@ -45,8 +46,8 @@ A new family under a stack that already has its go is not a new stack: the `stun
 
 Each rule above and where it was decided or proved:
 
-- **Likeness:** Neil, 2026-12-11, for the sand3d families (the tower family's [PR 2440](https://github.com/neilsh/stunt-reel/pull/2440) applies it); the #2272 audit graded 947 of 2,071 rows wrong (generator retro R1, #2506). _Source: [#2272 audit](../../work/2026-12/2272_open-model-audit/README.md)._
+- **Likeness:** Neil, 2026-12-11, for the sand3d families (the tower family's [PR 2440](https://github.com/neilsh/stunt-reel/pull/2440) applies it); the #2272 audit graded 947 of 2,071 rows wrong (818 `wrong-look`, 129 `wrong-kind`; generator retro R1, #2506). _Source: [#2272 audit](../../work/2026-12/2272_open-model-audit/README.md)._
 - **Colour:** `the_darkest_browns_snap_blue_on_the_island`; the anchors and who picked each are in `palette.toml`'s header.
-- **One family first:** generator retro R3 (#2508, Neil 2026-12-12); the example is the `stunt-gen` tree spike [#2449](https://github.com/neilsh/stunt-reel/issues/2449) and its [go](https://github.com/neilsh/stunt-reel/issues/2449#issuecomment-7644227284); the counter-example is sand3d, five templates in one day, then paused.
+- **One family first:** generator retro R3 (#2508, Neil 2026-12-12); the example is the `stunt-gen` tree spike [#2449](https://github.com/neilsh/stunt-reel/issues/2449) and its [go](https://github.com/neilsh/stunt-reel/issues/2449#issuecomment-7644227284); the counter-example is sand3d, five templates in one day, then paused (#2508).
 
-What an open-model pull request attaches (prop sheet beside the game shape, `mise run open-model-stills`, film frames where films show the shape, Opus grades and never Sonnet or Haiku) is in [Write a sand3d family template § 10](../howto/write-a-sand3d-family-template.md#10-grade-and-evidence) until #2509 adds the blind grading gate here.
+What an open-model pull request attaches (prop sheet beside the game shape, `mise run open-model-stills`, film frames where films show the shape, Opus grades, as Sonnet and Haiku never grade sheets (#2509)) is in [Write a sand3d family template § 10](../howto/write-a-sand3d-family-template.md#10-grade-and-evidence) until #2509 adds the blind grading gate here.
