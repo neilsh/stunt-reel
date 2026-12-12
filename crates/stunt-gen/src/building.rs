@@ -18,6 +18,7 @@ use crate::model::{Look, Model};
 use crate::parts::bands::{Face, Patch, checks, paint, stripes, windows};
 use crate::parts::front::{SIGN, Shape, awning, door, emblem};
 use crate::parts::roof::{Piece, Roof, roof};
+use crate::parts::symbol::{Symbol, symbols};
 use crate::parts::text::letters;
 use crate::parts::tone::{contrast, darker};
 use crate::parts::wall::{Plan, Side, facing, footprint, walls};
@@ -108,7 +109,7 @@ const fn awning_hang() -> f32 {
 }
 
 /// One box mass.
-#[derive(Clone, Debug, Deserialize, PartialEq)]
+#[derive(Clone, Debug, Default, Deserialize, PartialEq)]
 #[serde(deny_unknown_fields)]
 pub struct Mass {
     /// Its plan rectangle, `[x0, z0, x1, z1]` fractions of the box.
@@ -167,6 +168,9 @@ pub struct Mass {
     /// Lettering on the sign.
     #[serde(default)]
     pub text: Option<String>,
+    /// A symbol on the sign, in place of lettering.
+    #[serde(default)]
+    pub symbol: Option<Symbol>,
     /// The lettering's colour; one that reads on the sign when absent.
     #[serde(default, deserialize_with = "some_hex")]
     pub ink: Option<[u8; 3]>,
@@ -371,6 +375,17 @@ fn parts(p: &BuildingParams, site: &Site, d: Detail) -> Vec<(Solid, [u8; 3], Loo
                         let ink = mass.ink.unwrap_or_else(|| contrast(sign));
                         patches.extend(letters(text, ink, at, [fw, fh]));
                     }
+                    if let (Some(sym), true) = (mass.symbol, d.text) {
+                        let ink = mass.ink.unwrap_or_else(|| contrast(sign));
+                        let ratio = (at[2] - at[0]) * fw / ((at[3] - at[1]) * fh).max(1e-6);
+                        #[expect(
+                            clippy::cast_possible_truncation,
+                            clippy::cast_sign_loss,
+                            reason = "1..=3"
+                        )]
+                        let count = (ratio / 2.5).round().clamp(1.0, 3.0) as u8;
+                        patches.extend(symbols(sym, count, ink, at, [fw, fh]));
+                    }
                 }
             }
             for (s, c) in paint(face, wall, &patches).into_iter().chain(extra) {
@@ -449,7 +464,7 @@ fn on_grid(v: f32) -> bool {
 }
 
 /// The checks a parse cannot make: see [`Template::check`].
-fn check(p: &BuildingParams) -> Result<(), String> {
+pub(crate) fn check(p: &BuildingParams) -> Result<(), String> {
     if p.masses.is_empty() || p.masses.len() > MASSES {
         return Err(format!("{} masses; give 1 to {MASSES}", p.masses.len()));
     }
@@ -501,8 +516,8 @@ fn check(p: &BuildingParams) -> Result<(), String> {
                 "mass {k}: an awning needs colours, depth 0..0.5 and at 0..1"
             ));
         }
-        if m.text.is_some() && m.sign.is_none() {
-            return Err(format!("mass {k}: text needs a sign"));
+        if (m.text.is_some() || m.symbol.is_some()) && m.sign.is_none() {
+            return Err(format!("mass {k}: text or a symbol needs a sign"));
         }
         lo = [lo[0].min(x0), lo[1].min(z0)];
         hi = [hi[0].max(x1), hi[1].max(z1)];

@@ -41,7 +41,11 @@ pub trait Template {
 }
 
 /// The templates a row may name.
-pub const TEMPLATES: [&str; 2] = [crate::tree::Tree::NAME, crate::building::Building::NAME];
+pub const TEMPLATES: [&str; 3] = [
+    crate::tree::Tree::NAME,
+    crate::building::Building::NAME,
+    crate::building_kind::BuildingKind::NAME,
+];
 
 /// The mesh of the `template` row with parameters `params` at `site`, in metres at the box's
 /// true size, `y` up, standing on `y = 0`, centred in `x` and `z` ([`Model::finish`]).
@@ -56,6 +60,10 @@ where
     match template {
         crate::tree::Tree::NAME => Ok(build::<crate::tree::Tree, D>(params, site)?),
         crate::building::Building::NAME => Ok(build::<crate::building::Building, D>(params, site)?),
+        crate::building_kind::BuildingKind::NAME => Ok(build::<
+            crate::building_kind::BuildingKind,
+            D,
+        >(params, site)?),
         other => Err(unknown(other)),
     }
 }
@@ -76,6 +84,10 @@ where
         }
         crate::building::Building::NAME => {
             parse::<crate::building::Building, D>(params)?;
+            Ok(())
+        }
+        crate::building_kind::BuildingKind::NAME => {
+            parse::<crate::building_kind::BuildingKind, D>(params)?;
             Ok(())
         }
         other => Err(unknown(other)),

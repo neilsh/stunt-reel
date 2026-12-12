@@ -8,6 +8,7 @@
 //! recolours them as it does a baked model's.
 
 pub mod building;
+pub mod building_kind;
 pub mod model;
 pub mod parts;
 pub mod rng;
