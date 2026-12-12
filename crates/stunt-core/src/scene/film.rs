@@ -1,6 +1,7 @@
 //! The film scene: the timeline bound to its shapes and world, and the frame it draws.
 
 use crate::island_palette::IslandPalette;
+use std::cell::RefCell;
 use std::collections::hash_map::Entry;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::sync::OnceLock;
@@ -623,6 +624,9 @@ impl FilmScene {
     /// The scene's ground impacts ([`Impacts::new`]), built once.
     pub fn impacts(&self) -> &Impacts {
         self.impact_cache.get_or_init(|| {
+            // Every actor of every tick asks for its shape's extent, so each shape's extent is
+            // computed once; it is a pure function of the shape, so the output is identical.
+            let extents: RefCell<HashMap<u16, Option<ShapeExtent>>> = RefCell::new(HashMap::new());
             Impacts::new(
                 &self.timeline,
                 |p| {
@@ -636,7 +640,11 @@ impl FilmScene {
                 },
                 |actor| {
                     let shape = self.shapes.get(&actor.shape_id)?;
-                    let extent = shape.extent()?;
+                    let extent = *extents
+                        .borrow_mut()
+                        .entry(actor.shape_id)
+                        .or_insert_with(|| shape.extent());
+                    let extent = extent?;
                     let matrix = lifted(actor.compute_world_matrix(), shape);
                     let ([x0, y0, z0], [x1, y1, z1]) = (extent.min, extent.max);
                     let lowest = [x0, x1]
