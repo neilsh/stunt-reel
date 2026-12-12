@@ -166,9 +166,10 @@ def _fake_render(
     *,
     views: str,
     tile: int | None,
+    packs: list[str] | None = None,
 ) -> list[prop_sheet.RenderedCell]:
     """Stand in for the renderer: a tiny stand-in and original PNG for every cell."""
-    del archive, views, tile
+    del archive, packs, views, tile
     work.mkdir(parents=True, exist_ok=True)
     rendered = []
     for cell in cells:

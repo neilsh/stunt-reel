@@ -206,7 +206,7 @@ fn main() {
         } else {
             dir.to_path_buf()
         };
-        island_features::read_open_models(&dir).unwrap_or_else(|e| {
+        island_features::read_open_models(&dir, &config.packs).unwrap_or_else(|e| {
             eprintln!("[stuntreel error] open models: {e}");
             std::process::exit(1);
         })

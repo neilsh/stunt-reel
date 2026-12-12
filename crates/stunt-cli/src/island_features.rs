@@ -48,9 +48,12 @@ pub(crate) fn find_kit_player() -> Option<PathBuf> {
         })
 }
 
-/// [`load_open_models`] of `dir` in the default pack order, models read from `assets/packs` two
+/// [`load_open_models`] of `dir` in the pack order `order`, models read from `assets/packs` two
 /// levels above `dir`.
-pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
+pub(crate) fn read_open_models(
+    dir: &Path,
+    order: &stunt_scene::PackOrder,
+) -> Result<OpenModels, String> {
     let (source, open) = crate::assets::dir_source(dir);
     load_open_models(
         &OpenAssets {
@@ -58,7 +61,7 @@ pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
             open,
             packs: "assets/packs/".to_owned(),
         },
-        &stunt_scene::PackOrder::default(),
+        order,
     )
 }
 

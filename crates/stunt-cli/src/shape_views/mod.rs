@@ -67,6 +67,10 @@ struct Options {
     /// its shapes.csv catch-all box, lifted as scenery); a shape with neither keeps its geometry
     #[arg(long = "open-models", alias = "stand-in")]
     open_models: bool,
+    /// With --open-models: the shape packs to draw from, comma-separated, first wins
+    /// (default the shared order, as stuntreel --packs)
+    #[arg(long, value_name = "PACK,...", requires = "open_models", value_parser = parse_packs)]
+    packs: Option<stunt_scene::PackOrder>,
     /// Output directory for one PNG per shape (named by its hex id) and manifest.json
     #[arg(long, value_name = "DIR")]
     out: PathBuf,
@@ -153,6 +157,11 @@ impl View {
         camera.far_clip = distance + radius * 1.01;
         camera
     }
+}
+
+/// Parses `--packs`' comma-separated pack names.
+fn parse_packs(text: &str) -> Result<stunt_scene::PackOrder, String> {
+    stunt_scene::PackOrder::parse(text)
 }
 
 /// Parses `--shapes`: a file of ids when `spec` names one, otherwise the ids themselves.
@@ -364,7 +373,11 @@ fn load_shapes(options: &Options) -> Result<Selection, ViewsError> {
         errors.retain(|id, _| ids.contains(id));
     }
     let island = if options.open_models {
-        swap_in_open_models(&crate::island_features::default_dir(), &mut shapes)?
+        swap_in_open_models(
+            &crate::island_features::default_dir(),
+            &options.packs.clone().unwrap_or_default(),
+            &mut shapes,
+        )?
     } else {
         None
     };
@@ -378,9 +391,10 @@ fn load_shapes(options: &Options) -> Result<Selection, ViewsError> {
 /// draw in, as a film does: in the game's palette a snapped index can be another hue (#2062).
 fn swap_in_open_models(
     dir: &Path,
+    order: &stunt_scene::PackOrder,
     shapes: &mut BTreeMap<u16, SodModelIr>,
 ) -> Result<Option<IslandPalette>, ViewsError> {
-    let open_model = crate::island_features::read_open_models(dir)?;
+    let open_model = crate::island_features::read_open_models(dir, order)?;
     for (&id, shape) in shapes.iter_mut() {
         if let Some(prop) = open_model.lookup(id, crate::island_features::Role::Scenery) {
             *shape = stunt_core::world::open_model_shape(&prop);

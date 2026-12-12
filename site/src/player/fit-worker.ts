@@ -55,7 +55,7 @@ self.onmessage = async (event: MessageEvent<FitRequest>) => {
     const sum = hex(await crypto.subtle.digest("SHA-256", zip));
     if (sum !== sha256) throw new Error(`the open models' checksum is ${sum}, not the pinned ${sha256}`);
     const checked = now();
-    const fitted = fit_open_models(new Uint8Array(zip));
+    const fitted = fit_open_models(new Uint8Array(zip), undefined);
     const fittedAt = now();
     let models: Uint8Array;
     try {

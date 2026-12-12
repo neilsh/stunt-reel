@@ -747,3 +747,31 @@ fn test_force_open_models_never_looks_up_the_films_archive() {
         parse(&refused).unwrap_err();
     }
 }
+
+#[test]
+fn packs_defaults_to_the_shared_order() {
+    let fixture_flm =
+        crate::test_support::workspace_root().join("tests/fixtures/synthetic_minimal.flm");
+    let flm = fixture_flm.to_str().expect("utf-8 path");
+    let cfg = parse(&[flm, "--force-open-models", "--headless"]).expect("parse succeeds");
+    assert_eq!(cfg.packs, stunt_scene::PackOrder::default());
+    let cfg = parse(&[
+        flm,
+        "--force-open-models",
+        "--headless",
+        "--packs",
+        "kenney,generated",
+    ])
+    .expect("parse succeeds");
+    assert_eq!(cfg.packs.names(), ["kenney", "generated"]);
+}
+
+#[test]
+fn a_malformed_pack_order_fails_at_parse() {
+    for bad in ["", "a,,b", "a,a", "Kenney"] {
+        let Err(err) = parse(&["--headless", "--packs", bad]) else {
+            panic!("--packs {bad:?} parses");
+        };
+        assert!(err.to_string().contains("--packs"), "{err}");
+    }
+}
