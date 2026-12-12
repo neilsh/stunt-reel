@@ -423,6 +423,7 @@ pub(crate) fn place_props_among(
         near: &near,
         found: Vec::new(),
         chain: Vec::new(),
+        chain_frame_ids: Vec::new(),
         chain_ids: HashMap::from([(Vec::new(), 0)]),
         chains: vec![Vec::new()],
         on_path: HashSet::new(),
@@ -490,6 +491,7 @@ pub fn scenery_shape_ids<'a>(scenery: impl Into<SceneryTree<'a>>) -> SceneryShap
         near: &near,
         found: Vec::new(),
         chain: Vec::new(),
+        chain_frame_ids: Vec::new(),
         chain_ids: HashMap::new(),
         chains: Vec::new(),
         on_path: HashSet::new(),
@@ -777,6 +779,9 @@ struct ScnWalk<'a> {
     found: Vec<Placement>,
     /// The gates the node being walked stands behind.
     chain: Vec<LodGate>,
+    /// The id in `chains` of `chain`'s first `i + 1` gates, once `place` has looked it up, else
+    /// `None`; always as long as `chain`.
+    chain_frame_ids: Vec<Option<u32>>,
     /// Index of each chain seen so far in `chains`.
     chain_ids: HashMap<Vec<LodGate>, u32>,
     /// Every distinct chain, in first-seen order; entry 0 is empty.
@@ -815,6 +820,24 @@ impl ScnWalk<'_> {
             return 0;
         }
         (word.cast_unsigned().saturating_add(self.link_bias) as usize) / 2
+    }
+
+    /// Pushes `gate` and marks its chain as not yet looked up in this frame.
+    fn push_gate(&mut self, gate: LodGate) {
+        self.chain.push(gate);
+        self.chain_frame_ids.push(None);
+    }
+
+    /// Pops the innermost gate and its lookup slot.
+    fn pop_gate(&mut self) {
+        self.chain.pop();
+        self.chain_frame_ids.pop();
+    }
+
+    /// Keeps the first `n` gates and their lookup slots.
+    fn truncate_gates(&mut self, n: usize) {
+        self.chain.truncate(n);
+        self.chain_frame_ids.truncate(n);
     }
 
     /// The stop charged to the node at `ni`.
@@ -871,17 +894,26 @@ impl ScnWalk<'_> {
             return;
         }
         if self.models.contains(&obj) {
-            if !self.chain_ids.contains_key(&self.chain) {
-                self.visits = self.visits.saturating_add(self.chain.len());
-                if self.visits > self.budget {
-                    self.halt(ni, ScnStopReason::Budget);
-                    return;
+            let chain = match self.chain_frame_ids.last().copied().flatten() {
+                Some(id) => id,
+                None => {
+                    if let Some(id) = self.chain_ids.get(&self.chain).copied() {
+                        id
+                    } else {
+                        self.visits = self.visits.saturating_add(self.chain.len());
+                        if self.visits > self.budget {
+                            self.halt(ni, ScnStopReason::Budget);
+                            return;
+                        }
+                        let next_id = u32::try_from(self.chains.len()).unwrap_or(u32::MAX);
+                        self.chain_ids.insert(self.chain.clone(), next_id);
+                        self.chains.push(self.chain.clone());
+                        next_id
+                    }
                 }
-            }
-            let next_id = u32::try_from(self.chains.len()).unwrap_or(u32::MAX);
-            let chain = *self.chain_ids.entry(self.chain.clone()).or_insert(next_id);
-            if chain == next_id {
-                self.chains.push(self.chain.clone());
+            };
+            if let Some(slot) = self.chain_frame_ids.last_mut() {
+                *slot = Some(chain);
             }
             self.tally_under_gate(true);
             let path = self.intern_path();
@@ -955,7 +987,7 @@ impl ScnWalk<'_> {
         let gates = self.chain.len();
         let steps = self.path.len();
         self.walk_chain(ni, pos, depth, &mut entered);
-        self.chain.truncate(gates);
+        self.truncate_gates(gates);
         self.path.truncate(steps);
         // This frame is done, so its nodes stop being ancestors of whatever is walked next.
         for node in entered {
@@ -1047,11 +1079,11 @@ impl ScnWalk<'_> {
                         }
                         LodChoice::Both => {
                             if obj != 0 {
-                                self.chain.push(gate(false));
+                                self.push_gate(gate(false));
                                 self.place(ni, obj, (cx, cy, cz));
-                                self.chain.pop();
+                                self.pop_gate();
                             }
-                            self.chain.push(gate(true));
+                            self.push_gate(gate(true));
                             ni = self.link(next);
                         }
                     }
@@ -1300,3 +1332,167 @@ const LEAF_MAX_CORNERS: usize = 8;
     reason = "the fixture builders index and offset small constant word layouts"
 )]
 mod tests;
+
+/// The chain-id cache in `place`: a chain revisited after a nested chain was popped reuses its
+/// id, and siblings under one chain share it.
+#[cfg(test)]
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "the fixture builder indexes and offsets small constant word layouts"
+)]
+mod chain_cache_tests {
+    use super::*;
+    use crate::contracts::{NodeKind, SodVertex, VisibilityCondition};
+
+    /// Stand-in shape of the outer `SP_1NODE`.
+    const OUTER: u16 = 0x0200;
+    /// Stand-in shape of the inner `SP_1NODE`.
+    const INNER: u16 = 0x0300;
+    /// Shapes of the three leaves; distinct so `dedup` keeps each.
+    const L1: u16 = 0x0105;
+    const L2: u16 = 0x0106;
+    const L3: u16 = 0x0107;
+
+    /// `words` as `SCENERY.scn` bytes.
+    fn scn(words: &[i32]) -> Vec<u8> {
+        words.iter().flat_map(|w| w.to_le_bytes()).collect()
+    }
+
+    /// A byte pointer to word `word`.
+    fn ptr(word: usize) -> i32 {
+        i32::try_from(word * 2).unwrap()
+    }
+
+    /// A one-vertex shape, enough for the archive to hold an id.
+    fn shape() -> SodModelIr {
+        let mut ir = SodModelIr::new("PROP");
+        ir.vertices.push(SodVertex {
+            position: [1.0, 0.0, 0.0],
+            normal: [0.0, 1.0, 0.0],
+            palette_index: 1,
+            flags: 0,
+            scenery_class: 0,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal: [0; 4],
+        });
+        ir.allocate_node(
+            "BASE",
+            None,
+            [0.0; 16],
+            VisibilityCondition::Always,
+            NodeKind::Mesh {
+                vertex_offset: 0,
+                vertex_count: 1,
+                index_offset: 0,
+                index_count: 0,
+                is_decal: false,
+            },
+        );
+        ir
+    }
+
+    #[test]
+    fn a_chain_revisited_after_a_nested_chain_reuses_its_id() {
+        // SP_POS(-300, 0, 0) -> outer SP_1NODE (OUTER, ext 10, split 105) -> SP_LIST of
+        // [L1, inner SP_1NODE (INNER, ext 400, split 50) -> L2, L3]. An eye at x = 600 keeps
+        // both branches of both nodes.
+        let words = [
+            0, // 0: the leading word
+            0, // 1: SP_POS
+            -300,
+            0,
+            0,                // 2..4: to raw x = -300
+            ptr(6),           // 5: next
+            2,                // 6: outer SP_1NODE
+            i32::from(OUTER), // 7
+            10,               // 8: ext
+            105,              // 9: splitdist
+            ptr(11),          // 10: the near branch
+            20,               // 11: SP_LIST
+            ptr(16),          // 12: L1
+            ptr(18),          // 13: inner SP_1NODE
+            ptr(25),          // 14: L3
+            0,                // 15: list terminator
+            10,               // 16: L1 leaf
+            i32::from(L1),    // 17
+            2,                // 18: inner SP_1NODE
+            i32::from(INNER), // 19
+            400,              // 20: ext
+            50,               // 21: splitdist
+            ptr(23),          // 22: its near branch
+            10,               // 23: L2 leaf
+            i32::from(L2),    // 24
+            10,               // 25: L3 leaf
+            i32::from(L3),    // 26
+        ];
+        let shapes: HashMap<u16, SodModelIr> = [OUTER, INNER, L1, L2, L3]
+            .into_iter()
+            .map(|id| (id, shape()))
+            .collect();
+        let placements = place_props(
+            &scn(&words),
+            &shapes,
+            &LodSpan::path(&[[600.0, 0.0, 0.0]], 1, CORNER_DEPTH_FLOOR),
+            1,
+        );
+        let outer_far = LodGate {
+            raw: [-300, 0, 0],
+            ext: 10,
+            splitdist: 105,
+            near: false,
+        };
+        let outer_near = LodGate {
+            near: true,
+            ..outer_far
+        };
+        let inner_far = LodGate {
+            raw: [-300, 0, 0],
+            ext: 400,
+            splitdist: 50,
+            near: false,
+        };
+        let inner_near = LodGate {
+            near: true,
+            ..inner_far
+        };
+        assert_eq!(
+            placements.props.iter().map(|p| p.shape).collect::<Vec<_>>(),
+            [OUTER, L1, INNER, L2, L3]
+        );
+        assert_eq!(
+            placements.props.iter().map(|p| p.chain).collect::<Vec<_>>(),
+            [1, 2, 3, 4, 2]
+        );
+        assert_eq!(
+            placements.chains,
+            [
+                Vec::new(),
+                vec![outer_far],
+                vec![outer_near],
+                vec![outer_near, inner_far],
+                vec![outer_near, inner_near],
+            ]
+        );
+        assert_first_seen(&placements);
+    }
+
+    /// The old lookup's contract, which the cache must keep: `chains` holds each chain once,
+    /// the empty one first, and the placements name new chains in first-seen order.
+    fn assert_first_seen(placements: &Placements) {
+        let mut seen = vec![Vec::new()];
+        for p in &placements.props {
+            let chain = placements
+                .chains
+                .get(p.chain as usize)
+                .expect("an id in chains");
+            if !seen.contains(chain) {
+                seen.push(chain.clone());
+            }
+            assert_eq!(seen.iter().position(|c| c == chain), Some(p.chain as usize));
+        }
+        assert_eq!(seen, placements.chains);
+    }
+}
