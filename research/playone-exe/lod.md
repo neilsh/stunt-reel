@@ -290,8 +290,8 @@ _Source: [which distance cuts thin the modern look's scenery](../../work/2026-12
 
 `[Bounded Observation]`, open models at factor 32, `--ticks 1`, 4-core cloud container, three runs each; stills at 640×480 on lavapipe.
 
-* Capping the factor's reach at the modern fog's end, 8,000 m plus half the node's extent from the camera path, cut placed props by 13% on `CTRY`, 26% on `BOMB`, 12% on `INTRO` and 36% on `BALLOON` (116,107 → 73,889; `world_build` 1.89 → 1.15-1.21 s).
-  On 20 Modern stills each of `CTRY`, `BOMB`, `INTRO`, `BALLOON` and `ACCIDENT` (open models) and `BOMB` with `BOMB.ALL`, 112 of 120 were unchanged and eight differed in 9 to 346 pixels, each along the horizon.
+* Capping the factor's reach at the modern fog's end, 8,000 m plus half the node's extent from the camera path, cut placed props by 13% on `CTRY`, 26% on `BOMB`, 12% on `INTRO` and 36% on `BALLOON` (`BALLOON` 116,107 → 73,889, `world_build` 1.89 → 1.15-1.21 s).
+  On 20 Modern stills each of `CTRY`, `BOMB`, `INTRO`, `BALLOON` and `ACCIDENT` (open models) and `BOMB` with `BOMB.ALL`, 112 of 120 were unchanged and eight differed in 9 to 346 pixels; in the worst five, looked at and not measured, they lie on far silhouettes at the horizon.
 * The cap moves nothing on `LOCATION`, `ACCIDENT` or `BACKSTAB` (138,532, 135,410 and 128,266 props): every `SP_1NODE` their walk visits is within 2.7, 6.1 and 7.4 km of their camera paths, so no reach at or past the fog's end bounds them.
 
 _Source: [The scenery detail capped at the fog's end (#2458)](../../work/2026-12/2129_web-player/journal.md#the-scenery-detail-capped-at-the-fogs-end-2458)._

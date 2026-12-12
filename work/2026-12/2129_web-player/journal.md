@@ -477,6 +477,6 @@ Their camera paths cover the island's scenery, so no reach at or past the fog's 
 
 **Pixels**: Mode 13h stores (`--frame-step 25 --out-dir`) of `CTRY` and `INTRO` on open models and `BOMB` with `BOMB.ALL` compared byte-identical.
 Modern stills at 640x480, 20 ticks spread over each film: `CTRY`, `BOMB`, `INTRO`, `BALLOON` and `ACCIDENT` on open models and `BOMB` with `BOMB.ALL`.
-112 of 120 were identical; `CTRY` 352, 423, 494 and 564 differed in 158, 249, 346 and 76 pixels, `INTRO` 1206, 2815 and 3016 in 18, 9 and 13, and `BALLOON` 1128 in 15, each along the horizon where a fog-coloured silhouette changed.
+112 of 120 were identical; `CTRY` 352, 423, 494 and 564 differed in 158, 249, 346 and 76 pixels, `INTRO` 1206, 2815 and 3016 in 18, 9 and 13, and `BALLOON` 1128 in 15; in the five worst, looked at with a difference mask, they lie on far silhouettes at the horizon.
 
 **Draw time**: `mise run modern-bench -- --films bomb,balloon,location --variants defaults` (with `BOMB.ALL` and the like): 32.7, 40.6 and 93.3 ms/frame before, 34.8, 42.9 and 93.1 after, no cell past the 20% margin.
