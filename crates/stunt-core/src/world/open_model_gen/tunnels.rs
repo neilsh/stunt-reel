@@ -74,6 +74,7 @@ const NAMES: &[&str] = &[
     "tunnel:wall:slate:1",
     "tunnel:wall:slate:3:bent",
     "tunnel:block",
+    "tunnel:booth",
     "tunnel:wing",
     "tunnel:portal:arched",
     "bridge:overpass",
@@ -83,6 +84,7 @@ const NAMES: &[&str] = &[
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     match name {
         "tunnel:block" => Some(block()),
+        "tunnel:booth" => Some(booth()),
         "tunnel:wing" => Some(wing()),
         "tunnel:portal:arched" => Some(portal_arched()),
         "bridge:overpass" => Some(overpass()),
@@ -216,6 +218,33 @@ fn block() -> OpenModelMesh {
         (left, right),
         (STEP, MOUTH_TOP),
     );
+    mesh
+}
+
+/// A small pink booth with a sloped roof and a small dark mouth high on its front: the tunnel block 0x0643, its mouth
+/// closed about 0.3 in.
+fn booth() -> OpenModelMesh {
+    let mut mesh = OpenModelMesh::default();
+    let roof = |x: f32| 0.50 + 0.45 * x;
+    // A box whose top follows the roof line, 0.50 high at the front and 0.95 at the back.
+    let sloped = |mesh: &mut OpenModelMesh, x0: f32, x1: f32, z0: f32, z1: f32, y0: f32| {
+        hexahedron(
+            mesh,
+            |i, j, k| {
+                let x = if i { x1 } else { x0 };
+                let z = if k { z1 } else { z0 };
+                [x, if j { roof(x) } else { y0 }, z]
+            },
+            PINK,
+        );
+    };
+    // The piers beside the window, the sill under it and the head over it, then the solid behind the mouth.
+    sloped(&mut mesh, 0.0, 1.0, 0.0, 0.34, 0.0);
+    sloped(&mut mesh, 0.0, 1.0, 0.66, 1.0, 0.0);
+    cuboid(&mut mesh, [0.0, 0.0, 0.34], [1.0, 0.22, 0.66], PINK);
+    sloped(&mut mesh, 0.0, 1.0, 0.34, 0.66, 0.44);
+    cuboid(&mut mesh, [0.30, 0.22, 0.34], [1.0, 0.44, 0.66], PINK);
+    line_mouth(&mut mesh, (0.0, 0.30), (0.34, 0.66), (0.22, 0.44));
     mesh
 }
 
@@ -471,5 +500,16 @@ mod tests {
             "the mouth is {} deep",
             nearest - FACE
         );
+    }
+
+    #[test]
+    fn the_booths_mouth_is_high_small_and_closed() {
+        let mesh = booth();
+        // Looking in along `x` through the window, the nearest face is the dark back of the mouth, about 0.3 in.
+        let nearest = covering(&mesh, (2, 1), (0.5, 0.33))
+            .map(|t| t[0][0])
+            .fold(f32::INFINITY, f32::min);
+        assert!(nearest > 0.2, "the mouth's back is {nearest} in");
+        assert!(nearest < 0.31, "the mouth's back is {nearest} in");
     }
 }
