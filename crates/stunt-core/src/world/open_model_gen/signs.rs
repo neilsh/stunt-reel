@@ -1,6 +1,6 @@
-//! Generators for the signs and flags family of issues #2054 and #2340: `sign`, a plate on a
-//! centred pole, `sign:<plate>:<colours>` road signs, and `flag:<pattern>:<colours>`, simplified
-//! colour bands, a pennant and a union of our own on a pole, each in a unit box.
+//! Generators for the signs of issues #2054 and #2340, each in a unit box: `sign`, a plate on a
+//! centred pole, `sign:[bare-]<plate>:<colours>` road signs, `sign:street` and `barricade:stop`;
+//! also the shared paints, `mark` and the name dispatch for the flags in `flags.rs`.
 
 use super::{
     HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, WALL_BRICK, WALL_GREY, WALL_TAN, cuboid, quad,
@@ -219,8 +219,8 @@ pub(super) const MARK_Z: (f32, f32) = (0.44, 0.56);
 const CENTRE_Z: (f32, f32) = (0.43, 0.57);
 const GLYPH_Z: (f32, f32) = (0.42, 0.58);
 
-/// The mesh for `sign`, `sign:street`, `barricade:stop`, a `sign:<plate>:<colours>[:<glyph>-<colour>]` or a
-/// `flag:<pattern>:<c1>[-<c2>[-<c3>]]` name, or `None` for another name or an unknown part.
+/// The mesh for `sign`, `sign:street`, `barricade:stop`, a
+/// `sign:[bare-]<plate>:<colours>[:<glyph>-<colour>]` or a `flag:<pattern>:<c1>[-<c2>[-<c3>]]` name, or `None` for another name or an unknown part.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     if name == "sign" {
         return Some(sign());
@@ -549,11 +549,11 @@ mod tests {
     #[test]
     fn a_stop_barricade_leans_two_leaves_together_at_its_top() {
         let barricade = mesh("barricade:stop").expect("a known sign");
-        let gold = corners_of(&barricade, WALL_TAN);
-        let feet = gold.iter().filter(|c| c[1].abs() < 1e-6);
+        let tan = corners_of(&barricade, WALL_TAN);
+        let feet = tan.iter().filter(|c| c[1].abs() < 1e-6);
         assert!(feet.clone().any(|c| c[2] < 0.05) && feet.clone().any(|c| c[2] > 0.95));
         assert!(
-            gold.iter()
+            tan.iter()
                 .filter(|c| (c[1] - 1.0).abs() < 1e-6)
                 .all(|c| (c[2] - 0.5).abs() < 0.05),
             "the leaves meet at the ridge"
