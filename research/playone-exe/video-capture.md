@@ -56,10 +56,12 @@ Each finding below is `[Bounded Observation]` unless tagged otherwise.
 * **The ZMBV decoder** matched `ffmpeg -pix_fmt bgr0` byte for byte on all 1,907 frames of `vault-ctry/video/001` while it existed in `stunt-score`; #1133 deleted it, and the result is not reproducible from the tree.
 * **Audio is stripped after the run** (`video_only`): `CTRY.FLM` 2.5 MB, `INTRO.FLM` 6.2 MB.
 * **A long film outruns one script's Lua budget** ([§ 4.7](capture-dosbox-automation.md#47-the-instruction-budget-and-three-retail-archives)), so `capture-video` records in segments.
-  The recording script cost 68.6 instructions a frame (boot included, counted offline on a mock emulator), so one script held about 14,500 frames, and `szilla-sz1` ended `instruction limit exceeded` near 15,800; calling the API through locals cuts it to 52.6, plus about 210 a palette change, logging the same rows (`collage4-todd`, 9,250 rows).
-  A film past 12,000 frames goes on in fresh emulator runs, each replaying to the frame the run before ended on and checking that row and the palette before recording on; the AVIs join into one `capture.avi`.
+  `szilla-sz1`, a film of about 15,800 recorded frames, ended `instruction limit exceeded` in one script.
+  `[Hypothesis]` (counted offline on a mock emulator, not in dosbox-automation): the recording script cost 68.6 instructions a frame, boot included, so one script held about 14,500 frames; calling the API through locals cuts it to 52.6, plus about 210 a palette change.
+  On `collage4-todd` (9,250 rows) the cheaper script logs the same frame, clock and slot columns.
+  Without in-script `--stream` (which stays one script; `--stream-segment` is its way past the budget), a film past 12,000 frames goes on in fresh emulator runs, each replaying to the frame the run before ended on and checking that row and the palette before recording on; the AVIs join into one `capture.avi`.
   `szilla-sz1` (15,901 frames) and `twars2-p` (12,973) recorded in two runs each; against their pinned pages the video matches at a median 1.0000 on both sides of the join (minimum 0.9749 before, 0.9893 after).
-  The cap is 92,000 frames: the film clock is one 16-bit word, so a film ends by tick 65,535.
+  The cap is 92,000 frames, the 91,862 frames of 65,535 ticks, as far as the 16-bit film clock counts (`[Supported Inference]`: no film that long was seen).
   _Source: [the clock settles back, and long films outrun one script](../../work/2026-12/2443_capture-video-failures/journal.md#2026-12-12-the-film-clock-settles-back-at-the-end-and-long-films-outrun-one-script)._
 * **The film clock settles back at the end** (three films): it runs one or two ticks past the film's last tick for up to three frames, then falls back to a tick it already showed and holds there.
   `collage4-todd` reads 6578, 6579, 6580, then 6579 held; `twars2-p` 9235, 9236, then 9235; `ufoact2-part02b` 8636, 8637, 8637, 8638, then 8636.

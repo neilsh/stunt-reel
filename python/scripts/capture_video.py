@@ -75,8 +75,8 @@ def parse_args() -> argparse.Namespace:
         help=(
             "cap on recorded emulated frames; the film's end stops the recording by itself, and "
             f"a film past {video.VIDEO_SEGMENT_FRAMES} frames records in that many at a time, "
-            f"each a fresh emulator run (default {video.VIDEO_MAX_FRAMES}, the 16-bit film "
-            "clock's end)"
+            "each a fresh emulator run (not with --stream alone, which stays one script: use "
+            f"--stream-segment) (default {video.VIDEO_MAX_FRAMES}, the 16-bit film clock's end)"
         ),
     )
     parser.add_argument(

@@ -21,7 +21,7 @@ The join was checked by [`junction_check.py`](junction_check.py) against the pin
   So the film clock runs one or two ticks past the film's last tick, for one to three frames, then falls back to a tick it already showed; the fall is the clock's last change.
   A first rule, that the fall undoes only the last step, refused `ufoact2-part02b` (8638 back to 8636 across a step from 8637) and was dropped for "a tick logged before".
 * **The Lua error is the instruction budget.**
-  `szilla-sz1` ended `instruction limit exceeded` after 227 s in the cloud (frames 1,289 to 17,125 in its frame capture, about 15,800 recorded frames).
+  `szilla-sz1` ended `instruction limit exceeded` after 227 s in the cloud on a film of about 15,800 recorded frames (frames 1,289 to 17,125 in its frame capture); where in the film it stopped was not logged.
   The recording script cost 68.6 instructions a recorded frame, boot included (1,058,444 over 15,430 frames), so one script held about 14,500 frames.
 * **The cheaper script.**
   Calling the API through locals and building each row in one concatenation cuts it to 52.6 (811,568 over 15,430 frames).
@@ -32,7 +32,7 @@ The join was checked by [`junction_check.py`](junction_check.py) against the pin
   `szilla-sz1` recorded 15,901 frames (`hold`, film ticks 3 to 11,324, 98 palette changes) in two runs and 437 s, and the joined `capture.avi` decodes in ffmpeg to 15,901 `zmbv` frames with no error.
   Against its pinned pages, the 777 pages before the join match the video at a median 1.0000 (minimum 0.9831, 572 exact), the 250 after it at 1.0000 (minimum 0.9893, 213 exact).
   `twars2-p` recorded 12,973 frames in two runs (395 s); its 777 pages before the join match at a median 1.0000 (minimum 0.9749, 652 exact), the 57 after at 1.0000 (minimum 0.9999, 54 exact).
-  `ufoact2-part02b` (12,135 frames) and `egalloc-egalloc7` (14,873 frames, the other budget failure) also recorded to `hold` in two runs each.
+  `ufoact2-part02b` (12,135 frames) and `egalloc-egalloc7` (14,873 frames; its Legion "Lua script error" was not reproduced, and the budget as its cause is inferred from its length) also recorded to `hold` in two runs each.
   `collage4-todd` records on the fix to `hold` in one run (150.8 s).
 
 **Verdict.**

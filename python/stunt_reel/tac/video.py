@@ -60,15 +60,16 @@ __all__ = [
     "stream_segments",
 ]
 
-#: Cap on a recording, in emulated frames: the film clock is one 16-bit word, so a film ends by
-#: tick 65,535, 91,862 frames at 70.09 Hz (21.8 minutes).
+#: Cap on a recording, in emulated frames: 65,535 ticks, as far as the 16-bit film clock counts,
+#: are 91,862 frames at 70.09 Hz (21.8 minutes).
 VIDEO_MAX_FRAMES: int = 92000
 #: Frames one emulator run records: at about 53 Lua instructions a frame and 210 a palette change
 #: (``research/playone-exe/video-capture.md``), the script's million leaves room for some 1,700
 #: changes.
 VIDEO_SEGMENT_FRAMES: int = 12000
-#: Seconds a script may take beyond its frames at :data:`_SLOWEST_FPS`: boot and encoder time.
-VIDEO_TIMEOUT_SECONDS: float = 600.0
+#: Seconds a script may take beyond its frames at :data:`_SLOWEST_FPS`: boot and encoder time,
+#: and the margin the single script had before segments.
+VIDEO_TIMEOUT_SECONDS: float = 1800.0
 #: The slowest emulated frame rate a script's time limit allows for (70.09 Hz is real time).
 _SLOWEST_FPS: float = 35.0
 _BAND_ENTRIES: int = 256 // luagen.PALETTE_BANDS
@@ -644,7 +645,8 @@ def record_video(
     """Run the recording script, then file its AVI and log into *out_dir*.
 
     The emulator writes one ``*.avi`` into *recording_dir* (its ``capture_dir``); it is read
-    after the runner closes. A film longer than *segment* frames goes on in fresh emulator runs
+    after the runner closes. A film longer than *segment* frames (without *stream_to*, whose
+    in-script stream stays one script up to *cap*) goes on in fresh emulator runs
     through *open_segment*, each replaying to where the one before ended (see
     :func:`_record_log`), since one script's Lua instruction budget cannot log a long film. The
     runs' audio is stripped and their pictures joined into ``out_dir / capture.avi``, whose frame

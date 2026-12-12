@@ -875,11 +875,16 @@ def test_held_counts_as_the_script_does(ticks: tuple[int, ...], held: int) -> No
     assert video._held(ticks) == held
 
 
-_ROWS = ("101:7:0:5:0:0:3", "102:8:1:6:1:0:4", "103:8:2:6:2:0:4")
+_ROWS = ("101:7:0:5:0:0:3", "102:8:1:6:1:0:4", "103:8:2:6:2:0:4", "104:9:3:7:1:0:4")
 
 
 def _in_segments(
-    tmp_path: Path, outputs: list[dict[str, Any]], frames: list[int], *, fresh: bool = True
+    tmp_path: Path,
+    outputs: list[dict[str, Any]],
+    frames: list[int],
+    *,
+    fresh: bool = True,
+    segment: int = 2,
 ) -> tuple[Path, Any, list[str]]:
     """Record with two-frame segments; run *n* returns ``outputs[n]`` and writes ``frames[n]``."""
     out_dir, recording = tmp_path / "out", tmp_path / "recording"
@@ -907,7 +912,7 @@ def _in_segments(
         layout=playone.UNPATCHED,
         film=FILM,
         provenance={},
-        segment=2,
+        segment=segment,
         open_segment=opener if fresh else None,
         progress=lines.append,
     )
@@ -924,10 +929,22 @@ def test_a_long_film_records_in_segments_joined_into_one_capture(tmp_path: Path)
 
     assert capture.log.frame == (101, 102, 103)
     assert capture.log.previous_var10 == (3, 4, 4)
-    assert (capture.end, capture.capture_start_frame, capture.video_frames) == ("hold", 100, 3)
     assert "local lt, hold = 8, 0" in said[1]
+    assert (capture.end, capture.capture_start_frame, capture.video_frames) == ("hold", 100, 3)
     assert said[2] == "video segment 2: from frame 103"
     assert load_video_capture(out_dir).rows == 3
+
+
+def test_a_segment_carries_the_end_test_on_a_held_tick(tmp_path: Path) -> None:
+    outputs = [
+        _output(log="x" + ",".join(_ROWS[:3]), end="xcapped"),
+        _output(cs="x103", sh="x" + _ROWS[2], log="x" + _ROWS[3]),
+    ]
+
+    _out_dir, capture, said = _in_segments(tmp_path, outputs, [3, 1], segment=3)
+
+    assert capture.log.frame == (101, 102, 103, 104)
+    assert "local lt, hold = 8, 1" in said[1]
 
 
 def test_a_segment_that_replays_its_first_frame_differently_is_refused(tmp_path: Path) -> None:
