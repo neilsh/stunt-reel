@@ -5,6 +5,8 @@ Written 2026-12-12 at `main` `d0ae3d9` (`parts.toml` last changed in `9558627`).
 Neil's decisions and the family-wide rule are on the issue ([body](https://github.com/neilsh/stunt-reel/issues/2559), first comment); the look brief is [`docs/open-models/`](../../../docs/open-models/README.md); B1's record is [`2519_block-buildings`](../2519_block-buildings/README.md) and its [closing comment](https://github.com/neilsh/stunt-reel/issues/2519).
 The candidate kinds come from the project file `2519-block-buildings/kinds.md`, the B1 blind grader's description of each game shape.
 
+**Amended after the sample:** § 9 supersedes, where they differ, R1 and R3, § 1's row list and `kind.rs`, § 3's mass cap, word lists and denylist, § 4's `colour` param, § 5's denylist bullet and the closeness report's PR numbers, D1(d) (a symbol replaces the words), D5 (no words at all) and D7 (B2 starts after PR 0 and PR 3).
+
 ## Requirements
 
 Each PR's review lists these `met`, `waived` (a `Waived:` line) or `missing` ([`harness.md`](../../../docs/harness.md)).
@@ -120,20 +122,22 @@ Cheap automatic checks:
 
 ## 6. PRs
 
+Revised after the sample (§ 9); the sample's PR is PR 0.
+
 | PR | What | Rows | Tier | Who |
 |---|---|---:|---|---|
-| 1 | `too-close` rubric, `VERDICTS` and its counts line and tests, howto, likeness and provenance pages gain the contract; calibration grades | 0 | medium | Opus writes the rubric; Haiku the `VERDICTS` edit; Opus grades |
-| 2 | Interim per D1 (99 rows under D1(a) needs a `Waived: rows` line; a pull is one list edit) | ≤ 14 or 99 | light | Haiku; Opus grades |
-| 3 | `kind.rs`, the design split, `block` recipe, its 9 kinds | 48 | heavy | Opus designs; DeepSeek (dsh) writes palettes, word lists and the denylist test from this plan; Haiku converts rows |
-| 4 | `gabled`, `facade`, `pavilion`, `hut`, `castle` recipes, `crenel` | 40 | medium | DeepSeek per recipe from PR 3's pattern; Opus reviews; Haiku rows |
-| 5 | Audit per D4 | 0 | light | Opus grades; Haiku files issues |
+| 0 | The sample: `building_kind` template, `style`, `features`, sign `Symbol`s, six recipes (warehouse, town hall, theatre, store, hotel, low block), 18 rows | 18 | heavy | Opus (done in the plan's thread) |
+| 1 | `too-close` rubric as § 9 tried it, `VERDICTS` and its counts line and tests, howto, likeness and provenance pages gain the contract; calibration grades | 0 | medium | Opus writes the rubric; Haiku the `VERDICTS` edit; Opus grades |
+| 2 | D1: the lettered rows not yet converted show a symbol in place of the game's words | ≤ 14 | light | Haiku; Opus grades |
+| 3 | The other 13 kinds of § 2 as recipes on PR 0's pattern, `crenel` for `castle`, and the other 70 building rows with kind, style and features read by eye | 70 | heavy | Opus designs and reads descriptors; DeepSeek (dsh) per recipe from PR 0's pattern; Opus grades |
+| 4 | The `building` template's masses row form leaves the pack (kept as the internal design); `building_kind` is renamed `building`; audit per D4 | 0 | medium | Opus; Haiku files issues |
 
 Every PR's gates are R5 and R6; PR 3 and 4 run the closeness report and the full blind grade, and each family PR from here deletes the B1 rows it replaces.
 The 11 moved ids keep their rows (or follow D1) until their family's port; their checklists move by issue comment, as B1-D1 did.
 Each PR is a sub-issue of #2559 with `area:open-models` and the tier above; PR 3 also `model-context:wide`.
 This plan's commit and PR 1 change `docs/` and need the fresh review of AGENTS.md § Committing 5.
 
-**B2-B4 handoff:** B2 (#2520) starts from `kind.rs` and the `house` and `cottages` kinds once PR 3 merges (D7); B3 (#2521) from `tower`, B4 (#2522) from `barn`; each port's plan lists its kinds and twin pairs first, and its rows hold no geometry.
+**B2-B4 handoff:** B2 (#2520) starts from PR 0's `building_kind` contract (kind, style, features) and the `house` and `cottages` kinds once PR 3 merges (D7); B3 (#2521) from `tower`, B4 (#2522) from `barn`; each port's plan lists its kinds and twin pairs first, and its rows hold no geometry.
 
 ## 7. Generalisation audit
 
@@ -159,3 +163,23 @@ Cheapest useful audit: one `too-close` grade of the tree rows (about 14 sheets, 
   **Recommend (a).**
 - **D8 The hospital mark.** The red cross on white is a protected emblem (Geneva Conventions; many countries restrict its use), not only the game's: (a) red cross as in the game; (b) a green cross; (c) an `H` sign.
   **Recommend (c)**, which also keeps the kind recognisable.
+
+## 9. The sample and what it changed
+
+Neil agreed D1-D8 as recommended and asked for a sample of generators first (2026-12-12 16:57 UTC); he then asked for symbols in place of sign words (16:59), and for consistent scale, the originals' notable details and an architecture style in the row (17:36).
+He judged the second round "Looks great" (17:56).
+The sheets and the grades are in the project files (`2559-kind-sample/`) and the thread, not here, since the sheets hold game shapes.
+
+What the sample settled:
+
+- **Row contract** (replaces § 1's `colour` and `front` list): `kind`, `seed`, and optionally `front`, `style` (classical, victorian, art deco, modern, industrial, rustic, western) and `features` (clock, tower, twin towers, spire, chimney, mast, statue, blade sign, roof sign, marquee, chequer roof).
+  Style and features are named by eye from the original, as the kind is: names, never sizes or places (R7 holds).
+  The recipe decides where and how each feature goes; a clock sits on the tower if there is one, else in a turret rising from the roof with a face on the front.
+- **Symbols, not words** (supersedes § 3's word lists, the denylist and D5): signs show one of eight hand-typed 7×7 pictograms (`parts/symbol.rs`: star, bed, cart, crate, columns, gear, cup, pump), so no row or recipe carries lettering.
+- **Scale:** a model fills its prop's box (the fill gate holds every axis within 1%), and panes and storeys are spaced in metres (3.2 m), so they match between buildings.
+  The box's top is often a mast, spire or chimney, so the bodies scale down by the largest rise among the row's features (at most to 0.4 of the box) and that feature reaches the top; a blade sign rises nowhere and stands the full height as a fixture.
+  Round 1, which filled the box with walls, drew those buildings too tall.
+- **Masses:** a design may hold up to 8 masses (`DESIGN_MASSES`), bodies and features; a hand-written row keeps the cap of 4 (§ 3's open question).
+- **Grading:** the rubric tried here grades a missing notable detail `wrong-look`, does not grade a different colour, layout or roof `wrong-look` when the kind reads the same, and grades `too-close` as § 5 says.
+  It caught the one copy the sample drew: the fun-fair roof's chequer in the game's red and white; in colours of our own it graded `ok`, as Neil's colour rule wants.
+- **Result:** round 1 (kind only) graded 13 ok, 3 wrong-look, 2 unsure of 18; round 2 (style and features) first graded 13 ok, 4 wrong-look, 1 too-close, and after the fixes those grades asked for (a bigger clock, a statue on a plinth, our own chequer colours, a roof sign, twin towers) 18 ok, 0 too-close.
