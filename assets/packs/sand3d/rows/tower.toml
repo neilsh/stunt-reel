@@ -142,13 +142,6 @@ program = "templates/tower.py"
 entry = "tower"
 params = { seed = 1578, pieces = [["block", 0, 0.75, 0, 0.5, 0, 0.12, "#a49c9c"], ["block", 0.75, 1, 0, 0.75, 0, 0.12, "#9c8078"], ["block", 0.5, 1, 0.75, 1, 0, 0.12, "#d8d8d8"], ["tower", 0.25, 0.75, 0.5, 0.75, 0, 1, "#b8b4b4"]] }
 
-# notched tall tower with a low east wing on a west-half plaza
-[[row]]
-id = 0x062C
-program = "templates/tower.py"
-entry = "tower"
-params = { seed = 1580, pieces = [["block", 0, 0.5, 0, 1, 0, 0.06, "#989090"], ["block", 0.75, 1, 0, 0.5, 0, 0.25, "#b0a8a8"], ["tower", 0.5, 0.75, 0, 0.75, 0, 1, "#a09898"], ["tower", 0.25, 0.5, 0.25, 0.5, 0.06, 1, "#a49c9c"]] }
-
 # tower on a two-tone plaza whose east half has its south-east corner chamfered off
 [[row]]
 id = 0x062D
