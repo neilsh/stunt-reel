@@ -45,9 +45,12 @@ impl Playback {
             return Self { range, plan };
         }
         let plan = SamplePlan::from_flags(config);
-        // Only the tick-per-PNG plan reaches past the clock; video and evenly spaced samples
-        // stop at the authored length.
-        let last = if matches!(plan, SamplePlan::Ticks { .. }) && config.tick_span.is_some() {
+        // Only a headless tick-per-PNG plan reaches past the clock; video, evenly spaced samples
+        // and the window's loop stop at the authored length.
+        let last = if config.headless
+            && matches!(plan, SamplePlan::Ticks { .. })
+            && config.tick_span.is_some()
+        {
             last_named_tick(config, scene)
         } else {
             total_ticks
@@ -360,6 +363,8 @@ mod tests {
         let (cut, _) =
             fixture_playback(&["--out-dir", "o", "--ticks", "5", "--tick-range", "0..=99"]);
         assert_eq!(ticks(&cut), (0..=5).collect::<Vec<_>>());
+        let (window, _) = fixture_playback(&["--tick-range", "0..=99"]);
+        assert_eq!(window.range().end_hold(), total + 1);
     }
 
     #[test]
