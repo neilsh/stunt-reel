@@ -893,7 +893,7 @@ params = { kind = "low_block", style = "modern" }
 id = 0x06FE                    # compound (kind-based, #2565)
 template = "building_kind"
 seed = 1790
-params = { kind = "compound", style = "industrial" }
+params = { kind = "compound" }
 
 [[template]]
 id = 0x400C                    # theatre (kind-based sample, #2559)
@@ -910,7 +910,7 @@ params = { kind = "shopfront", style = "modern", features = ["marquee"] }
 [[template]]
 id = 0x4085                    # station (kind-based, #2565)
 template = "building_kind"
-seed = 16517
+seed = 16518
 params = { kind = "station", style = "modern", features = ["tower"] }
 
 [[template]]
@@ -1097,10 +1097,10 @@ seed = 16447
 params = { kind = "hotel", front = "n", style = "victorian" }
 
 [[template]]
-id = 0x4072                    # barn (kind-based, #2565)
+id = 0x4072                    # Old West bar (shopfront) (kind-based, #2565)
 template = "building_kind"
 seed = 16498
-params = { kind = "barn" }
+params = { kind = "shopfront", style = "western", features = ["marquee"] }
 
 [[template]]
 id = 0x4087                    # station (kind-based, #2565)
@@ -1115,10 +1115,10 @@ seed = 858
 params = { kind = "store", style = "modern", features = ["mast", "blade_sign"] }
 
 [[template]]
-id = 0x03CD                    # shopfront (kind-based, #2565)
+id = 0x03CD                    # gas station (kind-based, #2565)
 template = "building_kind"
-seed = 973
-params = { kind = "shopfront", style = "western", features = ["marquee"] }
+seed = 975
+params = { kind = "station", style = "modern", features = ["marquee", "blade_sign"] }
 
 [[template]]
 id = 0x040E                    # hotel (kind-based sample, #2559)
@@ -1182,7 +1182,7 @@ params = { kind = "hut" }
 id = 0x06EA                    # compound (kind-based, #2565)
 template = "building_kind"
 seed = 1770
-params = { kind = "compound", style = "industrial" }
+params = { kind = "compound" }
 
 [[template]]
 id = 0x06EE                    # house (kind-based, #2565)
@@ -1251,7 +1251,7 @@ params = { kind = "low_block", style = "modern", features = ["mast"] }
 id = 0x02C7                    # compound (kind-based, #2565)
 template = "building_kind"
 seed = 711
-params = { kind = "compound", style = "modern" }
+params = { kind = "compound" }
 
 [[template]]
 id = 0x0603                    # low block (kind-based, #2565)
@@ -1281,7 +1281,7 @@ params = { kind = "office", style = "art_deco", features = ["spire"] }
 id = 0x06FB                    # compound (kind-based, #2565)
 template = "building_kind"
 seed = 1787
-params = { kind = "compound", style = "industrial" }
+params = { kind = "compound" }
 
 [[template]]
 id = 0x069C                    # small lean-to with a brown sloped roof on a pale pad
@@ -1301,7 +1301,7 @@ params = { kind = "shopfront", style = "western", features = ["mast"] }
 id = 0x06FF                    # compound (kind-based, #2565)
 template = "building_kind"
 seed = 1791
-params = { kind = "compound", style = "industrial" }
+params = { kind = "compound" }
 
 [[template]]
 id = 0x06C2                    # pad (kind-based, #2565)

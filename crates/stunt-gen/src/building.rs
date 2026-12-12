@@ -652,7 +652,9 @@ mod tests {
         let low = parts(&p, &site, d)
             .iter()
             .map(|(s, _, _)| s.bounds())
-            .filter(|(lo, hi)| lo[1] > 1.0 && lo[0] > -1.1 && hi[0] < 1.1)
+            .filter(|(lo, hi)| {
+                lo[1] > 1.0 && lo[0] > -1.1 && hi[0] < 1.1 && lo[2] > -1.1 && hi[2] < 1.1
+            })
             .map(|(lo, _)| lo[1])
             .fold(f32::MAX, f32::min);
         assert!((low - 4.4).abs() < 1e-3, "the tower starts at {low}");

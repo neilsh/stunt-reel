@@ -1,5 +1,7 @@
 //! Recipes for the block kinds (#2565).
 
+use crate::rng::Rng;
+
 use super::{
     ASPHALT, Awning, Axis, BLUE, Bands, BuildingParams, DARK_BLUE, DARK_RED, DIRT, Frame, GOLD,
     GREEN, ORANGE, RED, ROAD, ROCK, Roof, SAND, Site, Streams, Symbol, WHITE, WOOD, darker, grid,
@@ -163,7 +165,7 @@ pub(super) fn compound(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
     ];
     let (wall, roof) = pick(&mut r.tone, &PAIRS);
     let wall = darker(wall, r.tone.range(0.0, 0.08));
-    let paving = pick(&mut r.tone, &[ROAD, ASPHALT, DIRT, ROCK]);
+    let paving = pick(&mut r.tone, &[ROAD, ASPHALT, DIRT, ROCK, GREEN]);
     let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
     let h = site.size[1];
     let mut masses = Vec::new();
@@ -239,6 +241,10 @@ pub(super) fn compound(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
         let base = pick(&mut r.tone, &pool);
         pool.retain(|c| *c != base);
         m.wall = Some(darker(base, r.tone.range(0.0, 0.1)));
+        m.roof_colour = Some(pick(
+            &mut r.tone,
+            &[DARK_RED, RED, GREEN, DARK_BLUE, GOLD, ORANGE, ROAD, WOOD],
+        ));
         m.storeys = Some(storeys(h * block_h));
         masses.push(m);
     }
@@ -345,6 +351,9 @@ pub(super) fn station(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams 
         (DIRT, DARK_RED),
         (WHITE, DARK_RED),
     ];
+    if is_gas_station(site.seed) {
+        return gas_station(f, site, r);
+    }
     let (wall, roof) = pick(&mut r.tone, &PAIRS);
     let wall = darker(wall, r.tone.range(0.0, 0.08));
     let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
@@ -406,6 +415,57 @@ pub(super) fn station(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams 
     }
     let mut p = params(wall, roof, Some(windows), masses);
     p.storeys = storeys(h * hall_h);
+    p
+}
+
+/// Whether the seed draws a fuel station: a kiosk under a canopy on posts.
+pub(super) fn is_gas_station(seed: u32) -> bool {
+    Rng::new(seed, "gas").chance(0.34)
+}
+
+/// A fuel station: a small kiosk at the back and a high flat canopy on two posts over the front.
+fn gas_station(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    let (wall, roof) = pick(
+        &mut r.tone,
+        &[
+            (WHITE, ROAD),
+            (SAND, DARK_RED),
+            (ROCK, ASPHALT),
+            (WHITE, DARK_BLUE),
+        ],
+    );
+    let canopy_colour = pick(&mut r.tone, &[RED, DARK_BLUE, GOLD, GREEN, ORANGE, WHITE]);
+    let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
+    let h = site.size[1];
+    let kiosk_h = grid(&mut r.plan, 0.3, 0.45);
+    let u0 = grid(&mut r.plan, 0.2, 0.45);
+    let u1 = snap(u0 + grid(&mut r.plan, 0.3, 0.45), 0.5, 1.0);
+    let depth = grid(&mut r.plan, 0.25, 0.4);
+    let mut kiosk = mass(f, [u0, 1.0 - depth, u1, 1.0], kiosk_h);
+    kiosk.door = Some(darker(wall, 0.45));
+    kiosk.door_at = Some([0.3, 0.6, 0.45]);
+    kiosk.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, ASPHALT]));
+    kiosk.symbol = Some(Symbol::Pump);
+    kiosk.sign_at = Some([0.2, 0.55, 0.8, 0.9]);
+    kiosk.storeys = Some(1);
+    let canopy_v = grid(&mut r.plan, 0.5, 0.65);
+    let canopy_h = grid(&mut r.plan, 0.15, 0.25);
+    let mut canopy = mass(f, [0.0, 0.0, 1.0, canopy_v], canopy_h);
+    canopy.y0 = snap(1.0 - canopy_h, 0.5, 0.9);
+    canopy.h = snap(1.0 - canopy.y0, 0.05, 0.5);
+    canopy.wall = Some(canopy_colour);
+    canopy.roof_colour = Some(canopy_colour);
+    canopy.storeys = Some(0);
+    let post_h = canopy.y0;
+    let post = |at: f32| {
+        let mut m = mass(f, [at, 0.0, at + 0.05, 0.05], post_h);
+        m.wall = Some(ROAD);
+        m.storeys = Some(0);
+        m
+    };
+    let masses = vec![kiosk, canopy, post(0.0), post(0.95)];
+    let mut p = params(wall, roof, Some(windows), masses);
+    p.storeys = storeys(h * kiosk_h);
     p
 }
 
