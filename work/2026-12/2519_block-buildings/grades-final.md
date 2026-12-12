@@ -1,6 +1,8 @@
 # Final grade at d24f8b2 (61 template rows, and the 9 non-building ids as they fell back with their sand3d rows deleted; those rows were restored after this round)
 
-Blind `sheet-grader` (Opus), seed 205690177, every row graded at the commit named. The table lists the rows not graded ok. The template code after d24f8b2 changes only by an ignored timing test.
+Blind `sheet-grader` (Opus), seed 205690177, every row graded at the commit named.
+The table lists the rows not graded ok.
+The template code after d24f8b2 changes only by an ignored timing test.
 
 70 rows: 58 ok, 7 wrong-look, 5 wrong-kind, 0 unsure
 

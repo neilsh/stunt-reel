@@ -1,6 +1,9 @@
 # Before grade (main at the start of #2519, all 158 ids)
 
-Blind `sheet-grader` (Opus) verdicts on today's draw. The table lists the rows not graded ok. The `game` column is the grader's by-eye description of the game half of the sheet; the drafts worked from the sheets and these lines (plan step 2).
+Blind `sheet-grader` (Opus) verdicts on today's draw.
+The table lists the rows not graded ok.
+The `game` column is the grader's by-eye description of the game half of the sheet.
+The drafts worked from the sheets and these lines (plan step 2).
 
 158 rows: 46 ok, 83 wrong-look, 24 wrong-kind, 5 unsure
 

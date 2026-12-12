@@ -15,7 +15,7 @@ B1 of the stunt-gen family ports ([#2514](https://github.com/neilsh/stunt-reel/i
   `wall` (rect/octagon footprints, outward wall faces), `roof` (flat, gable, hip, shed, cone, barrel), `front` (door, sign band, emblem, awning), `bands` (face paint: window rows, stripes, checks, merged into few quads), `text` (hand-typed 5x5 glyphs), `tone` (the shade helper moved out of `tree.rs`); `solid::taper_box`.
 - `crates/stunt-gen/src/building.rs`: the `building` template, up to four masses on a 0.05 grid, each with a roof, colours, windows, stripes, door, sign text, emblem and awning; detail drops (panes, then strips, then windows, then text) until the row fits its budget.
   `Template::check` refuses rows off the grid, outside the box or not filling it.
-- 61 `[[template]]` rows in `data/open/packs/parts.toml`: the 59 on-film ids that graded wrong, plus 0x06EA and 0x06EE, whose sand3d rows were deleted.
+- 61 `[[template]]` rows in `data/open/packs/parts.toml`: the 57 on-film ids that graded wrong before, plus 4 whose sand3d rows graded ok but are deleted here (0x062C, 0x06ED on film; 0x06EA, 0x06EE off film).
 - Deleted (decision B1-D2, narrowed): the 5 of the 14 orphan sand3d rows that are block buildings and now have template rows: 0x062C (`tower.toml`), 0x06EA 0x06ED 0x06EE 0x405D (`house.toml`), with their assets, hashes and GLBs.
   The other 9 (0x07E3 0x3F45 0x3F46 0x3F47 0x400D 0x4011 0x4012 0x4013 0x4098: a gate, gravestones, a barrier, tents, a smokestack) graded ok under sand3d before, and deleting them made all 9 grade wrong as `building:tower` fallbacks.
   B1-D2's reason (no other port lists them) lapses once B1-D1 moves them to #2361 and #2334, so they stay in sand3d and those ports delete them.
@@ -51,7 +51,7 @@ That is why their sand3d rows were restored (see above); they draw as on main ag
 
 - Step 2's by-eye lines: the `game` column of [grades-before.md](grades-before.md), the grader's description of each game half, plus the sheets themselves.
 - Step 4's timing: `building_ns_per_tri` (ignored test in `building.rs`), release build in the cloud: 145-560 ns per triangle with normals at budgets 440 and 2000; a row that drops detail to fit budget 200 costs up to about 0.2 ms per build (row 0: 48 triangles), since each detail level is costed before one is built.
-- The plan itself stays on the issue ([comment](https://github.com/neilsh/stunt-reel/issues/2519#issuecomment-7648164583)); no copy is committed.
+- Step 1's `plan.md`: waived; the plan itself stays on the issue ([comment](https://github.com/neilsh/stunt-reel/issues/2519#issuecomment-7648164583)); no copy is committed.
 
 ## Triage (B1-D1)
 
