@@ -489,6 +489,11 @@ mod tests {
         let two = mesh("flag:cross:red-white").expect("a known flag");
         let three = mesh("flag:cross:red-white-navy").expect("a known flag");
         assert!(three.triangles.len() > two.triangles.len());
+        assert_eq!(
+            three.triangles.get(..two.triangles.len()),
+            Some(&two.triangles[..]),
+            "the two-colour cross draws first, unchanged"
+        );
         assert!(
             !corners_of(&three, NAVY).is_empty(),
             "the third bars are navy"

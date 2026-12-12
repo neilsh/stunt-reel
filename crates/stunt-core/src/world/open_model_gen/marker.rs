@@ -8,6 +8,7 @@
 )]
 
 use super::nature::hexahedron;
+use super::scenery_misc::ORANGE as PENNANT_ORANGE;
 use super::{
     CREAM, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE,
     area_squared, cuboid, quad, tri,
@@ -370,13 +371,6 @@ fn logo_billboard(mesh: &mut OpenModelMesh) {
         cuboid(mesh, [min[0], min[1], 0.44], [max[0], max[1], 0.56], ORANGE);
     }
 }
-
-/// The pennants' orange: the effect ramp's orange end, which the island recolour leaves alone.
-const PENNANT_ORANGE: Paint = Paint {
-    base: 200,
-    dim: 0,
-    bright: 1,
-};
 
 /// Appends the flat orange triangle at the top of its box, as the game draws its shape there: a
 /// closed slab over `x` 0.45..0.55, flat edge at `y = 1` and point at `y = 0.75`, plus a speck at
