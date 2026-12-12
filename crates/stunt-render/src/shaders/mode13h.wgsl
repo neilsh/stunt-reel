@@ -1558,7 +1558,8 @@ struct ModernUniform {
     // x, y: the fog's start and end distance from the eye in metres.
     fog: vec4<f32>,
     // x: the sky fill's brightness on a facet facing up; y: facing down; z: how far the fill's
-    // colour leans toward the sky's rather than white.
+    // colour leans toward the sky's rather than white; w: the share by which night-lit faces glow
+    // (`modern_night_light`), 0 by day.
     fill: vec4<f32>,
     // The sky's view ray at Mode 13h raster pixel (x, y): sky_ray[0].xyz + x * sky_ray[1].xyz
     // + y * sky_ray[2].xyz, unnormalised, in [I1] axes; sky_ray[0].w is 1 for a perspective view
@@ -2717,6 +2718,25 @@ fn modern_light_normal(in: ModernVertexOutput) -> vec3<f32> {
     return n;
 }
 
+// The night lights (#2484): `PLAYONE` switches palette entries 213 and 214 from dim greys to these
+// colours, 6-bit DAC values over 63, at night (research/playone-exe/palette-fade.md § 3.1); the
+// modern look fades a face painted in either toward its colour, with this share of white so it
+// passes bloom's bright pass, by `modern.fill.w`. An open model's own colour takes none.
+const NIGHT_LIGHT_AMBER: vec3<f32> = vec3<f32>(63.0, 46.0, 0.0) / 63.0;
+const NIGHT_LIGHT_WHITE: vec3<f32> = vec3<f32>(56.0, 55.0, 55.0) / 63.0;
+const NIGHT_LIGHT_EMISSIVE: f32 = 0.25;
+
+// `colour` with the fragment `in`'s night light, where its face is painted in entry 213 or 214.
+fn modern_night_light(colour: vec3<f32>, in: ModernVertexOutput) -> vec3<f32> {
+    let k = modern.fill.w;
+    let index = in.palette_index;
+    if (k <= 0.0 || in.true_colour.a > 0.5 || (index != 213u && index != 214u)) {
+        return colour;
+    }
+    let light = select(NIGHT_LIGHT_WHITE, NIGHT_LIGHT_AMBER, index == 213u);
+    return mix(colour, modern_emissive(light, NIGHT_LIGHT_EMISSIVE), k);
+}
+
 // The highlight on an actor's Gouraud polygon (#1476): Blinn-Phong against the sun about the
 // polygon's interpolated authored normal (`gloss`), for the grey/white ramp (palette 32-63) and the
 // slate grey/steel group (144-159) only, by the provoking vertex's index. Each family takes a
@@ -2945,6 +2965,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     }
     base = min(base + specular * (1.0 - shadowed), vec3<f32>(1.0));
     base = modern_emissive(base, min((lamp_core(in.disc) + block_lamp_core(in.disc, in.palette_index)) * modern_lamp_boost(), 1.0));
+    base = modern_night_light(base, in);
     let amount = modern_fog_amount(surface);
     if (modern.detail.x != 0.0) {
         base = modern_windows(base, in, surface, fw, 1.0 - amount);

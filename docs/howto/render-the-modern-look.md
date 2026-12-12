@@ -24,7 +24,7 @@ stuntreel --look modern --scenery-detail 1 <film and flags>
 | [`--no-bloom`](../modern-look-finishes.md#grade-vignette-and-bloom) | on | bloom: the sun's glow and near-white surfaces bleed light |
 | [`--no-detail`](../modern-look-finishes.md#surface-detail) | on | detail: ground materials by colour family; ripples, a sun glint and a sky reflection on water; windows on grey building walls |
 | [`--clouds`](../modern-look.md#clouds) | off | a drifting cloud layer in the sky, and its shadows on lit surfaces |
-| [`--sun`](../modern-look.md#time-of-day) | `film` | the time of day: the film's own sun, or a low `dawn` or `dusk` sun with a re-tinted sky, and lit windows at dusk |
+| [`--sun`](../modern-look.md#time-of-day) | `film` | the time of day: the film's own sun, or a low `dawn` or `dusk` sun with a re-tinted sky, and lit windows and night lights at dusk |
 | [`--sun-shadows`](../modern-look-finishes.md#sun-shadows) | off | buildings, terrain, polygon trees and actors cast shadows from the film's sun, or the `--sun` preset's |
 | [`--no-antialias`](../modern-look-finishes.md#antialiasing) | antialiased | leaves polygon edges jagged |
 | [`--smoke`](../modern-look-particles.md#smoke-columns) | `billboards` | how `SMOKE.BIN`'s smoke column draws: the film's `cels`, or a stream of smoke as `particles` or `billboards` |
