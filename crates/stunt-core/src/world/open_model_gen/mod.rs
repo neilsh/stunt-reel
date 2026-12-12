@@ -419,6 +419,7 @@ pub const GENERATORS: &[&str] = &[
     "tunnel:wall:slate:1",
     "tunnel:wall:slate:3:bent",
     "tunnel:block",
+    "tunnel:booth",
     "tunnel:wing",
     "tunnel:portal:arched",
     "billboard:red:red:3",

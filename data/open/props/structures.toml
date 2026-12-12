@@ -995,7 +995,7 @@ yaw = 1
 [[prop]]
 id = 0x0643
 solid = true
-generator = "tunnel:block"
+generator = "tunnel:booth"
 yaw = 1
 
 [[prop]]
