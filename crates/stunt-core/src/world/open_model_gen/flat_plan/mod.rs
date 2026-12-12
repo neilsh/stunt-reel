@@ -1453,6 +1453,9 @@ mod tests {
     #[test]
     fn unknown_parameters_have_no_mesh() {
         for name in [
+            "flat:curve",
+            "flat:curve:bogus",
+            "flat:curve:top-to-bottom:lines:mirror",
             "flat:fill:mauve",
             "flat:cut:lawn:0:0:0",
             "ground:slab:mauve",
