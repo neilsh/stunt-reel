@@ -1,6 +1,7 @@
 //! Clean-room procedural open-model meshes by generator name (issue #1863), authored in a unit box; no game geometry.
 
 mod animal;
+mod billboards;
 mod buildings;
 mod dock;
 mod flat_plan;
@@ -414,6 +415,25 @@ pub const GENERATORS: &[&str] = &[
     "tunnel:block",
     "tunnel:wing",
     "tunnel:portal:arched",
+    "billboard:red:red:3",
+    "billboard:maroon:red:3",
+    "billboard:maroon:maroon:3",
+    "billboard:brown:grey:2:lines-gold",
+    "billboard:green:brown:2:plane-white",
+    "blade:green:blue",
+    "blade:dark:orange",
+    "blade:red:tan",
+    "blade:red:gold",
+    "prop:pavilion",
+    "prop:satellite:upright",
+    "prop:callbox:post",
+    "prop:signpost:round",
+    "prop:antenna-box",
+    "prop:hung-sign:board",
+    "prop:hung-sign:banner",
+    "prop:rx",
+    "prop:board:toxic",
+    "prop:drive-in",
     "barn:open",
     "bridge:deck",
     "bridge:arch",
@@ -1061,6 +1081,7 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
             .or_else(|| props::mesh(name))
             .or_else(|| buildings::mesh(name))
             .or_else(|| animal::mesh(name))
+            .or_else(|| billboards::mesh(name))
             .or_else(|| signs::mesh(name))
             .or_else(|| marker::mesh(name))
             .or_else(|| dock::mesh(name))
