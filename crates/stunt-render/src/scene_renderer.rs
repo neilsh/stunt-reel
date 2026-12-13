@@ -1196,7 +1196,7 @@ impl SceneRenderer {
                 &[],
                 camera_resources.look() == Look::Modern,
             );
-            let layer = LAYER_FIRST_ACTOR + u32::try_from(sprite.actor).unwrap_or(u32::MAX);
+            let layer = stunt_core::frame::actor_layer(sprite.actor);
             // Blitted, not filled: its run quads keep their projection, so the square covers
             // the pixels whose centres it holds (`research/playone-exe/sod-animate.md` § 4),
             // in the parity look the blit's square of whole pixels.

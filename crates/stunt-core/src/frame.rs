@@ -24,3 +24,35 @@ pub const LAYER_PROP: u32 = 3;
 pub const LAYER_OVERLAY: u32 = 4;
 /// Layer id of the first actor draw; actor draw `n` of a frame is `LAYER_FIRST_ACTOR + n`.
 pub const LAYER_FIRST_ACTOR: u32 = 16;
+
+/// Layer id of actor draw `actor`; one past the last id, or no actor at all (`usize::MAX`),
+/// gives `u32::MAX`, on 32-bit targets as on 64-bit ones.
+#[must_use]
+pub fn actor_layer(actor: usize) -> u32 {
+    u32::try_from(actor)
+        .ok()
+        .and_then(|actor| LAYER_FIRST_ACTOR.checked_add(actor))
+        .unwrap_or(u32::MAX)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn actor_layer_counts_from_the_first_actor() {
+        assert_eq!(actor_layer(0), LAYER_FIRST_ACTOR);
+        assert_eq!(actor_layer(3), LAYER_FIRST_ACTOR + 3);
+    }
+
+    #[test]
+    fn actor_layer_saturates_instead_of_overflowing() {
+        // wasm32's `usize::MAX` is `u32::MAX`: impact dust's no-actor sentinel overflowed there.
+        assert_eq!(actor_layer(u32::MAX as usize), u32::MAX);
+        assert_eq!(actor_layer(usize::MAX), u32::MAX);
+        assert_eq!(
+            actor_layer((u32::MAX - LAYER_FIRST_ACTOR) as usize),
+            u32::MAX
+        );
+    }
+}
