@@ -43,8 +43,10 @@ const debug = new URLSearchParams(location.search).has("debug");
 /** `?noclip` opens the device without clip-distances, as an adapter lacking them does (#2136). */
 const noClip = new URLSearchParams(location.search).has("noclip");
 /** `?fps` in the address starts the frame-rate readout on (#2587); `g` toggles it. */
-const fpsFlag = new URLSearchParams(location.search).has("fps");
-let fpsOn = fpsFlag;
+const fpsParam = new URLSearchParams(location.search).get("fps");
+/** `?fps=stats` measures into `playerStats` without showing the readout. */
+const fpsFlag = fpsParam !== null && fpsParam !== "stats";
+let fpsOn = fpsParam !== null;
 const fpsMeter = new FpsMeter();
 const fpsBox = $<HTMLDivElement>("fps-readout");
 const pickBox = $<HTMLDivElement>("pick-box");
@@ -706,10 +708,11 @@ function setPaused(on: boolean) {
 }
 
 /** Turns the frame-rate readout on or off; its figures start afresh. */
-function setFps(on: boolean) {
+function setFps(on: boolean, show = on) {
   fpsOn = on;
-  fpsBox.hidden = !on;
+  fpsBox.hidden = !show;
   fpsMeter.reset();
+  if (!on) for (const key of ["fps", "frameMeanMs", "frameWorstMs"]) delete stats[key];
 }
 
 /** ←/→ pause and step one tick; , and . jump to the previous and next camera cut. */
@@ -729,8 +732,8 @@ function wireSeekKeys() {
       event.preventDefault();
       const moved = event.key === "," ? player.previous_cut() : player.next_cut();
       if (!moved) say(event.key === "," ? "No camera cut before this point." : "No camera cut after this point.");
-    } else if (event.key === "g" || event.key === "G") {
-      setFps(!fpsOn);
+    } else if ((event.key === "g" || event.key === "G") && !event.repeat) {
+      setFps(!(fpsOn && !fpsBox.hidden));
     } else {
       return;
     }
@@ -1134,9 +1137,12 @@ function tick(now: number) {
     else fpsMeter.push(now);
     const f = fpsMeter.figures();
     stats.fps = paused ? 0 : (f?.fps ?? 0);
-    if (f) {
+    if (f && !paused) {
       stats.frameMeanMs = f.meanMs;
       stats.frameWorstMs = f.worstMs;
+    } else {
+      stats.frameMeanMs = 0;
+      stats.frameWorstMs = 0;
     }
     const text = formatFps(f, paused);
     if (fpsBox.textContent !== text) fpsBox.textContent = text;
@@ -1204,7 +1210,7 @@ async function main() {
   });
   wireSteering();
   if (debug) wireInspector();
-  setFps(fpsFlag);
+  setFps(fpsOn, fpsFlag);
   filmSelect.addEventListener("change", () => void load());
   shapesSelect.addEventListener("change", changeShapes);
   lookSelect.addEventListener("change", changeLook);
