@@ -97,6 +97,28 @@ export function heldIds(toml: string): Set<string> {
 
 const baseName = (path: string) => path.slice(path.lastIndexOf("/") + 1);
 
+const compareText = (a: string, b: string) => a.localeCompare(b, "en", { sensitivity: "base" });
+
+/** Orders two values with a blank one after every other, whichever way the rest sort. */
+function blanksLast(a: string, b: string): number {
+  if (!a || !b) return Number(!a) - Number(!b);
+  return compareText(a, b);
+}
+
+/**
+ * The listing's default order: by the creator's initials, then the year (as text, which orders
+ * four-digit years), then the file name. A film with no creator or no year follows those that
+ * have one; a tie falls to the id.
+ */
+export function byAuthorYearFile(a: Film, b: Film): number {
+  return (
+    blanksLast(a.author.trim(), b.author.trim()) ||
+    blanksLast(a.year.trim(), b.year.trim()) ||
+    compareText(a.name, b.name) ||
+    compareText(a.id, b.id)
+  );
+}
+
 /**
  * The catalogue the page lists, from the texts of `data/films/catalogue.csv`, `held.toml`,
  * `loads.csv` and `start-here.csv`. Lists the kit films, the hosted films the held list does not
@@ -138,7 +160,7 @@ export function buildCatalogue(catalogueCsv: string, heldToml: string, loadsCsv:
       year: row.year,
     });
   }
-  films.sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }) || a.id.localeCompare(b.id));
+  films.sort(byAuthorYearFile);
   const hosted = new Set(films.filter((f) => f.status === "hosted").map((f) => f.id));
   // A held film leaves Start here with the rest of the page, so a takedown needs one line.
   const start = parseCsv(startCsv).map((row) => row.id).filter((id) => !held.has(id));
@@ -170,7 +192,8 @@ export function collectionNames(catalogue: Catalogue): string[] {
   return [START, RECENT, CACHED, ALL, YOURS, DEMO, ...[...folders].sort()];
 }
 
-export type SortKey = "name" | "length" | "size";
+/** `by` is By, then year, then file name (the default); `length` and `size` sort by those. */
+export type SortKey = "by" | "length" | "size";
 
 export interface View {
   collection: string;
@@ -180,7 +203,7 @@ export interface View {
 
 /**
  * The films *view* shows: those in its collection (Start here and Recent in their own order,
- * unless a sort other than name is chosen) whose name, other names, title, creator or year
+ * unless length or size is chosen) whose name, other names, title, creator or year
  * contain every word of the query, case ignored. Disney's films show only when *own*, the ids
  * the visitor's own files hold, has them.
  */
@@ -219,7 +242,7 @@ export function filmsInView(
   }
   if (view.sort === "length") films.sort((a, b) => a.ticks - b.ticks);
   else if (view.sort === "size") films.sort((a, b) => a.gz - b.gz);
-  else if (!ordered) films.sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base" }));
+  else if (!ordered) films.sort(byAuthorYearFile);
   return films;
 }
 

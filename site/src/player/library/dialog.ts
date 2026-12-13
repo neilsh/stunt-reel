@@ -33,7 +33,7 @@ export class Library {
   private readonly downloadAll = $<HTMLButtonElement>("library-download-all");
   private readonly clear = $<HTMLButtonElement>("library-clear");
   private readonly byId: Map<string, Film>;
-  private view: View = { collection: START, query: "", sort: "name" };
+  private view: View = { collection: START, query: "", sort: "by" };
   private cached = new Map<string, number>();
   /** The ids of the films the visitor's own files hold. */
   private own = new Set<string>();
