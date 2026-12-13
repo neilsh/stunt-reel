@@ -1,5 +1,6 @@
 //! Recipes for the block kinds (#2565).
 
+use crate::parts::wall::Plan;
 use crate::rng::Rng;
 
 use super::{
@@ -749,6 +750,56 @@ pub(super) fn depot(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     p
 }
 
+/// The UN assembly complex: a tall slab, a low fan-shaped hall with a drum, and a low wing.
+pub(super) fn assembly(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    const PAIRS: [([u8; 3], [u8; 3]); 9] = [
+        (WHITE, ROCK),
+        (WHITE, ASPHALT),
+        (SAND, ROAD),
+        (WHITE, ROAD),
+        (SAND, ROCK),
+        (SAND, ASPHALT),
+        (ROCK, ROCK),
+        (ROCK, ASPHALT),
+        (ROCK, ROAD),
+    ];
+    let (wall, roof) = pick(&mut r.tone, &PAIRS);
+    let windows = DARK_BLUE;
+    let h = site.size[1];
+    // The Secretariat: the tall glazed slab on one end.
+    let mut slab = mass(f, [0.0, 0.0, 0.30, 1.0], 1.0);
+    slab.roof = Roof::Flat;
+    slab.wall = Some(wall);
+    slab.windows = Some(windows);
+    slab.storeys = Some(storeys(h));
+    // The General Assembly hall: a low hall whose shed roof rises toward the front.
+    let mut hall = mass(f, [0.40, 0.10, 1.0, 0.90], 0.40);
+    hall.roof = Roof::Shed;
+    hall.low = Some(f.back());
+    hall.pitch = Some(0.4);
+    hall.wall = Some(wall);
+    hall.roof_colour = Some(roof);
+    hall.windows = Some(windows);
+    hall.storeys = Some(1);
+    // The dome: a drum on the hall, an octagon under a green cone.
+    let mut drum = mass(f, [0.55, 0.30, 0.75, 0.70], 0.7);
+    drum.plan = Plan::Octagon;
+    drum.roof = Roof::Cone;
+    drum.wall = Some(WHITE);
+    drum.roof_colour = Some(GREEN);
+    drum.storeys = Some(0);
+    // The conference wing: a low flat mass at the back of the hall.
+    let mut wing = mass(f, [0.40, 0.90, 1.0, 1.0], 0.3);
+    wing.roof = Roof::Flat;
+    wing.wall = Some(wall);
+    wing.windows = Some(windows);
+    wing.storeys = Some(1);
+    let masses = vec![slab, hall, drum, wing];
+    let mut p = params(wall, roof, Some(windows), masses);
+    p.storeys = storeys(h);
+    p
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -788,6 +839,28 @@ mod tests {
                 let mut m = Model::new();
                 BuildingKind::build(&p, &site, &mut m);
                 assert!(m.tris() <= 2000, "{kind:?} seed {seed} within budget");
+            }
+        }
+    }
+
+    #[test]
+    fn assembly_designs_a_valid_building_for_three_seeds_and_two_boxes() {
+        for size in [[12.0, 7.0, 9.0], [6.0, 14.0, 20.0]] {
+            for seed in 0..3 {
+                let p = KindParams {
+                    kind: Kind::Assembly,
+                    front: None,
+                    style: None,
+                    features: Vec::new(),
+                };
+                let site = Site {
+                    size,
+                    seed,
+                    budget: 2000,
+                };
+                let d = design(&p, &site);
+                check_up_to(&d, DESIGN_MASSES)
+                    .unwrap_or_else(|e| panic!("assembly {size:?} seed {seed}: {e}"));
             }
         }
     }

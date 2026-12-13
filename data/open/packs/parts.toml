@@ -830,10 +830,10 @@ seed = 882
 params = { kind = "house", style = "rustic" }
 
 [[template]]
-id = 0x0703                    # town hall (kind-based, #2565)
+id = 0x0703                    # assembly (kind-based, #2565)
 template = "building_kind"
 seed = 1795
-params = { kind = "town_hall", style = "modern" }
+params = { kind = "assembly", style = "modern" }
 
 [[template]]
 id = 0x06E1                    # low block (kind-based sample, #2559)
@@ -1260,10 +1260,10 @@ seed = 1728
 params = { kind = "low_block", style = "art_deco" }
 
 [[template]]
-id = 0x0704                    # town hall (kind-based, #2565)
+id = 0x0704                    # assembly (kind-based, #2565)
 template = "building_kind"
 seed = 1796
-params = { kind = "town_hall", style = "modern" }
+params = { kind = "assembly", style = "modern", front = "n" }
 
 [[template]]
 id = 0x06BC                    # office (kind-based, #2565)

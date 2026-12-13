@@ -90,6 +90,8 @@ pub enum Kind {
     NotchedOffice,
     /// An office around three sides of a court, open to the east.
     CourtOffice,
+    /// The United Nations assembly complex: a tall slab, a low fan-shaped hall with a drum, and a low wing.
+    Assembly,
 }
 
 /// The architecture a row asks for: it sets the wall materials, roof forms and pitch.
@@ -322,6 +324,7 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Kiosk => block::kiosk(f, site, &mut r),
         Kind::NotchedOffice => block::notched_office(f, site, &mut r),
         Kind::CourtOffice => block::court_office(f, site, &mut r),
+        Kind::Assembly => block::assembly(f, site, &mut r),
         Kind::Depot => block::depot(f, site, &mut r),
         Kind::Soundstage => facade::soundstage(f, site, &mut r),
         Kind::PoliceStation => facade::police_station(f, site, &mut r),
@@ -1252,7 +1255,7 @@ mod tests {
     use super::*;
     use crate::building::{DESIGN_MASSES, check_up_to};
 
-    const KINDS: [Kind; 30] = [
+    const KINDS: [Kind; 31] = [
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
@@ -1283,6 +1286,7 @@ mod tests {
         Kind::Pier,
         Kind::NotchedOffice,
         Kind::CourtOffice,
+        Kind::Assembly,
     ];
 
     const STYLES: [Option<Style>; 8] = [
