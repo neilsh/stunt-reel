@@ -1,5 +1,6 @@
 //! Recipes for the block kinds (#2565).
 
+use crate::parts::tone::lighter;
 use crate::parts::wall::Plan;
 use crate::rng::Rng;
 
@@ -750,21 +751,20 @@ pub(super) fn depot(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     p
 }
 
-/// The UN assembly complex: a tall slab, a low fan-shaped hall with a drum, and a low wing.
+/// The UN assembly complex: a tall slab, a low fan-shaped hall with a clerestory, a drum, and a wing.
 pub(super) fn assembly(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [([u8; 3], [u8; 3]); 9] = [
+    const PAIRS: [([u8; 3], [u8; 3]); 6] = [
         (WHITE, ROCK),
         (WHITE, ASPHALT),
-        (SAND, ROAD),
         (WHITE, ROAD),
-        (SAND, ROCK),
-        (SAND, ASPHALT),
         (ROCK, ROCK),
         (ROCK, ASPHALT),
         (ROCK, ROAD),
     ];
     let (wall, roof) = pick(&mut r.tone, &PAIRS);
     let windows = DARK_BLUE;
+    // The hall's clerestory and drum: a pale green-grey, under the green cone.
+    let pale = lighter(GREEN, 0.45);
     let h = site.size[1];
     // The Secretariat: the tall glazed slab on one end.
     let mut slab = mass(f, [0.0, 0.0, 0.30, 1.0], 1.0);
@@ -780,11 +780,19 @@ pub(super) fn assembly(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
     hall.roof_colour = Some(roof);
     hall.windows = Some(windows);
     hall.storeys = Some(1);
+    // The clerestory: a lower fan on the hall, so the fans step up to the wide end.
+    let mut clerestory = mass(f, [0.45, 0.20, 0.95, 0.80], 0.10);
+    clerestory.y0 = 0.40;
+    clerestory.plan = Plan::Fan;
+    clerestory.roof = Roof::Flat;
+    clerestory.wall = Some(pale);
+    clerestory.windows = Some(windows);
+    clerestory.storeys = Some(0);
     // The dome: a drum on the hall, an octagon under a green cone.
-    let mut drum = mass(f, [0.55, 0.30, 0.75, 0.70], 0.7);
+    let mut drum = mass(f, [0.55, 0.25, 0.75, 0.75], 0.70);
     drum.plan = Plan::Octagon;
     drum.roof = Roof::Cone;
-    drum.wall = Some(WHITE);
+    drum.wall = Some(pale);
     drum.roof_colour = Some(GREEN);
     drum.storeys = Some(0);
     // The conference wing: a low flat mass at the back of the hall.
@@ -793,10 +801,36 @@ pub(super) fn assembly(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
     wing.wall = Some(wall);
     wing.windows = Some(windows);
     wing.storeys = Some(1);
-    let masses = vec![slab, hall, drum, wing];
+    let masses = vec![slab, hall, clerestory, drum, wing];
     let mut p = params(wall, roof, Some(windows), masses);
     p.storeys = storeys(h);
     p
+}
+
+/// The Secretariat: a tall glazed slab on a low podium, with a plant band at the top.
+pub(super) fn secretariat(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    let podium_wall = darker(pick(&mut r.tone, &[SAND, ROCK]), r.tone.range(0.0, 0.08));
+    let glass = darker(
+        pick(&mut r.tone, &[BLUE, DARK_BLUE, ROCK]),
+        r.tone.range(0.0, 0.12),
+    );
+    let h = site.size[1];
+    let mut podium = mass(f, [0.0, 0.0, 1.0, 1.0], 0.10);
+    podium.roof = Roof::Flat;
+    podium.wall = Some(podium_wall);
+    podium.storeys = Some(0);
+    let mut slab = mass(f, [0.0, 0.10, 1.0, 0.90], 0.95);
+    slab.roof = Roof::Flat;
+    slab.wall = Some(glass);
+    slab.windows = Some(DARK_BLUE);
+    slab.storeys = Some(storeys(h));
+    let mut band = mass(f, [0.0, 0.10, 1.0, 0.90], 0.05);
+    band.y0 = 0.95;
+    band.roof = Roof::Flat;
+    band.wall = Some(DARK_BLUE);
+    band.storeys = Some(0);
+    let masses = vec![podium, slab, band];
+    params(glass, ROAD, Some(DARK_BLUE), masses)
 }
 
 #[cfg(test)]
@@ -860,6 +894,28 @@ mod tests {
                 let d = design(&p, &site);
                 check_up_to(&d, DESIGN_MASSES)
                     .unwrap_or_else(|e| panic!("assembly {size:?} seed {seed}: {e}"));
+            }
+        }
+    }
+
+    #[test]
+    fn secretariat_designs_a_valid_building_for_three_seeds_and_two_boxes() {
+        for size in [[32.0, 48.4, 8.0], [12.0, 7.0, 9.0]] {
+            for seed in 0..3 {
+                let p = KindParams {
+                    kind: Kind::Secretariat,
+                    front: None,
+                    style: None,
+                    features: Vec::new(),
+                };
+                let site = Site {
+                    size,
+                    seed,
+                    budget: 2000,
+                };
+                let d = design(&p, &site);
+                check_up_to(&d, DESIGN_MASSES)
+                    .unwrap_or_else(|e| panic!("secretariat {size:?} seed {seed}: {e}"));
             }
         }
     }

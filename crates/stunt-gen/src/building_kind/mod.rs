@@ -92,6 +92,8 @@ pub enum Kind {
     CourtOffice,
     /// The United Nations assembly complex: a tall slab, a low fan-shaped hall with a drum, and a low wing.
     Assembly,
+    /// The Secretariat: a tall glazed slab on a low podium, with a plant band at the top.
+    Secretariat,
 }
 
 /// The architecture a row asks for: it sets the wall materials, roof forms and pitch.
@@ -325,6 +327,7 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::NotchedOffice => block::notched_office(f, site, &mut r),
         Kind::CourtOffice => block::court_office(f, site, &mut r),
         Kind::Assembly => block::assembly(f, site, &mut r),
+        Kind::Secretariat => block::secretariat(f, site, &mut r),
         Kind::Depot => block::depot(f, site, &mut r),
         Kind::Soundstage => facade::soundstage(f, site, &mut r),
         Kind::PoliceStation => facade::police_station(f, site, &mut r),
@@ -444,6 +447,10 @@ fn apply_style(b: &mut BuildingParams, style: Style, f: Frame, r: &mut Rng) {
     if style == Style::ArtDeco && b.masses.len() < MASSES_MAX {
         // A stepped top on the tallest body.
         if let Some(k) = tallest_body(b, f) {
+            // A body already at the top has no room for a tier.
+            if b.masses.get(k).is_some_and(|m| m.y0 + 0.05 > 0.95) {
+                return;
+            }
             let (rect, top) = match b.masses.get_mut(k) {
                 Some(m) => {
                     let top = snap((m.y0 + m.h) * 0.8, m.y0 + 0.05, 0.95);
@@ -1255,7 +1262,7 @@ mod tests {
     use super::*;
     use crate::building::{DESIGN_MASSES, check_up_to};
 
-    const KINDS: [Kind; 31] = [
+    const KINDS: [Kind; 32] = [
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
@@ -1287,6 +1294,7 @@ mod tests {
         Kind::NotchedOffice,
         Kind::CourtOffice,
         Kind::Assembly,
+        Kind::Secretariat,
     ];
 
     const STYLES: [Option<Style>; 8] = [

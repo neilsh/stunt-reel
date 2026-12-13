@@ -837,6 +837,12 @@ params = { kind = "assembly", style = "modern" }
 yaw = 2
 
 [[template]]
+id = 0x072B                    # secretariat (kind-based, #2565)
+template = "building_kind"
+seed = 1800
+params = { kind = "secretariat", style = "modern" }
+
+[[template]]
 id = 0x06E1                    # low block (kind-based sample, #2559)
 template = "building_kind"
 seed = 1761
