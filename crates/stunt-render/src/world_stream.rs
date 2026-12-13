@@ -496,12 +496,17 @@ impl WorldStream {
         if edges.iter().any(|&at| !(first..end).contains(&at)) {
             return Err(SliceOutsideSource);
         }
-        for &at in indices {
-            self.indices.push(rebase(at).ok_or(SliceOutsideSource)?);
-        }
-        for &at in edges {
-            self.edges.push(rebase(at).ok_or(SliceOutsideSource)?);
-        }
+        // Rebase into temporaries first, so an overflow leaves the stream unchanged.
+        let rebased_indices = indices
+            .iter()
+            .map(|&at| rebase(at).ok_or(SliceOutsideSource))
+            .collect::<Result<Vec<_>, _>>()?;
+        let rebased_edges = edges
+            .iter()
+            .map(|&at| rebase(at).ok_or(SliceOutsideSource))
+            .collect::<Result<Vec<_>, _>>()?;
+        self.indices.extend(rebased_indices);
+        self.edges.extend(rebased_edges);
         self.vertices.extend_from_slice(vertices);
         let streamed_apex = self.apex.len();
         match source.apex {
@@ -545,14 +550,18 @@ impl WorldStream {
             ..slice
         };
         let landed = arena_index(self.vertices.len());
-        for &at in &mesh.indices {
-            self.indices
-                .push(at.checked_add(landed).ok_or(SliceOutsideSource)?);
-        }
-        for &at in outline {
-            self.edges
-                .push(at.checked_add(landed).ok_or(SliceOutsideSource)?);
-        }
+        // Rebase into temporaries first, so an overflow leaves the stream unchanged.
+        let indices = mesh
+            .indices
+            .iter()
+            .map(|&at| at.checked_add(landed).ok_or(SliceOutsideSource))
+            .collect::<Result<Vec<_>, _>>()?;
+        let edges = outline
+            .iter()
+            .map(|&at| at.checked_add(landed).ok_or(SliceOutsideSource))
+            .collect::<Result<Vec<_>, _>>()?;
+        self.indices.extend(indices);
+        self.edges.extend(edges);
         let place = |at: [f32; 3]| placed_position(at, node.pos, node.base_y);
         let sphere = mesh
             .rank_sphere

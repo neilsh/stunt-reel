@@ -275,7 +275,8 @@ impl SkyCamera {
             // 0x8C88: the walk's 16.16 step, |uy| / |ux|, left as it was when ux is 0, where
             // no edge spans more than one row.
             if ux != 0 {
-                // Halving above left |uy| at most 0x200, so its 16-bit shift fits u32.
+                // Halving keeps |uy| at most 0x201 (an arithmetic shift rounds negatives down), so its
+                // 16-bit shift fits u32.
                 walk.step = (uy.unsigned_abs() << 16) / ux.unsigned_abs();
             }
             let [step_x, step_z] = rows.heading_step();

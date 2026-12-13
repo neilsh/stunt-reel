@@ -70,7 +70,7 @@ pub(crate) fn walked(ir: &SodModelIr) -> Walked {
         ) else {
             continue;
         };
-        // count is at least 3, and a vector holds fewer than usize::MAX / 3 elements.
+        // count is at least 3, and `slots` is a Vec<u32>, so its length is far below usize::MAX / 3.
         if slots.len() != 3 * (count - 2) {
             continue;
         }
