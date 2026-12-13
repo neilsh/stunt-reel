@@ -772,11 +772,10 @@ pub(super) fn assembly(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
     slab.wall = Some(wall);
     slab.windows = Some(windows);
     slab.storeys = Some(storeys(h));
-    // The General Assembly hall: a low hall whose shed roof rises toward the front.
+    // The General Assembly hall: a low fan-shaped hall with a flat roof.
     let mut hall = mass(f, [0.40, 0.10, 1.0, 0.90], 0.40);
-    hall.roof = Roof::Shed;
-    hall.low = Some(f.back());
-    hall.pitch = Some(0.4);
+    hall.plan = Plan::Fan;
+    hall.roof = Roof::Flat;
     hall.wall = Some(wall);
     hall.roof_colour = Some(roof);
     hall.windows = Some(windows);

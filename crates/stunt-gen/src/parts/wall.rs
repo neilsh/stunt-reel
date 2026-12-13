@@ -20,6 +20,8 @@ pub enum Plan {
     Rect,
     /// A regular octagon stretched to the rectangle, its sides facing the axes.
     Octagon,
+    /// A trapezoid: narrow along the `-x` side, full width along `+x`, its `-x` side inset by a fifth of the depth at each corner.
+    Fan,
 }
 
 /// A side of the box, by the way it faces: `n` is `+z`, `s` `-z`, `e` `+x`, `w` `-x`.
@@ -71,6 +73,10 @@ pub fn footprint(plan: Plan, [x0, z0, x1, z1]: [f32; 4]) -> Vec<[f32; 2]> {
                 [x0, z0 + cz],
             ]
         }
+        Plan::Fan => {
+            let d = 0.2 * (z1 - z0);
+            vec![[x0, z0 + d], [x1, z0], [x1, z1], [x0, z1 - d]]
+        }
     }
 }
 
@@ -120,7 +126,7 @@ mod tests {
 
     #[test]
     fn walls_face_out_and_the_front_is_found() {
-        for plan in [Plan::Rect, Plan::Octagon] {
+        for plan in [Plan::Rect, Plan::Octagon, Plan::Fan] {
             let ring = footprint(plan, [0.0, 0.0, 4.0, 2.0]);
             let w = walls(&ring, 0.0, 3.0);
             assert_eq!(w.len(), ring.len());
