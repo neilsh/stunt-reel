@@ -525,32 +525,270 @@ pub(super) fn hospital(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
     p
 }
 
-/// Placeholder until the recipe lands (#2565 revision): reuses `station`.
-pub(super) fn fast_food(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    station(f, site, r)
+/// A fast-food restaurant: a low box on an apron, with a sign board on its roof's front edge.
+pub(super) fn fast_food(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
+    const PAIRS: [([u8; 3], [u8; 3]); 6] = [
+        (WHITE, RED),
+        (WHITE, ORANGE),
+        (GOLD, RED),
+        (ORANGE, WHITE),
+        (RED, GOLD),
+        (GOLD, ORANGE),
+    ];
+    let (wall, roof) = pick(&mut r.tone, &PAIRS);
+    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
+    let inset = pick(&mut r.plan, &[0.0f32, 0.05]);
+    let building_h = grid(&mut r.plan, 0.5, 0.65);
+    let mut apron = mass(f, [0.0, 0.0, 1.0, 1.0], 0.05);
+    apron.wall = Some(ASPHALT);
+    apron.roof_colour = Some(ASPHALT);
+    apron.storeys = Some(0);
+    let mut building = mass(f, [inset, 0.15, 1.0 - inset, 0.75], building_h);
+    building.roof = Roof::Flat;
+    building.storeys = Some(1);
+    building.door = Some(darker(wall, 0.45));
+    building.door_at = Some([0.35, 0.65, 0.55]);
+    let mut board = mass(f, [0.1, 0.15, 0.9, 0.2], 1.0 - building_h);
+    board.y0 = building_h;
+    board.roof = Roof::Flat;
+    board.wall = Some(pick(&mut r.tone, &[WHITE, GOLD, RED, ORANGE]));
+    board.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, RED, ORANGE]));
+    board.symbol = Some(Symbol::Cup);
+    board.sign_at = Some([0.05, 0.1, 0.95, 0.9]);
+    board.storeys = Some(0);
+    let masses = vec![apron, building, board];
+    let mut p = params(wall, roof, Some(windows), masses);
+    p.storeys = 1;
+    p
 }
 
-/// Placeholder until the recipe lands (#2565 revision): reuses `station`.
-pub(super) fn big_box(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    station(f, site, r)
+/// A big-box store: a wide single-storey hall on an asphalt lot, its sign across the front.
+pub(super) fn big_box(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
+    const PAIRS: [([u8; 3], [u8; 3]); 6] = [
+        (WHITE, ROAD),
+        (SAND, ASPHALT),
+        (ROCK, ROAD),
+        (BLUE, ASPHALT),
+        (WOOD, ROAD),
+        (GOLD, ASPHALT),
+    ];
+    let (wall, roof) = pick(&mut r.tone, &PAIRS);
+    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
+    let hall_h = grid(&mut r.plan, 0.75, 0.9);
+    let mut hall = mass(f, [0.0, 0.0, 0.7, 1.0], hall_h);
+    hall.roof = Roof::Flat;
+    hall.wall = Some(wall);
+    hall.storeys = Some(1);
+    hall.door = Some(darker(wall, 0.45));
+    hall.door_at = Some([0.15, 0.35, 0.62]);
+    hall.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, RED, ORANGE]));
+    hall.symbol = Some(Symbol::Cart);
+    hall.sign_at = Some([0.05, 0.72, 0.95, 0.92]);
+    let mut lot = mass(f, [0.7, 0.0, 1.0, 1.0], 0.05);
+    lot.wall = Some(ASPHALT);
+    lot.roof_colour = Some(ASPHALT);
+    lot.storeys = Some(0);
+    let masses = vec![hall, lot];
+    let mut p = params(wall, roof, Some(windows), masses);
+    p.storeys = 1;
+    p
 }
 
-/// Placeholder until the recipe lands (#2565 revision): reuses `station`.
-pub(super) fn kiosk(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    station(f, site, r)
+/// A kiosk: a small booth on a paved lot with a flat canopy over its front.
+pub(super) fn kiosk(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
+    const PAIRS: [([u8; 3], [u8; 3]); 5] = [
+        (WHITE, ROAD),
+        (SAND, DARK_RED),
+        (BLUE, ROAD),
+        (RED, WHITE),
+        (GREEN, ROAD),
+    ];
+    let (wall, roof) = pick(&mut r.tone, &PAIRS);
+    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
+    let paving = pick(&mut r.tone, &[ROAD, ASPHALT, ROCK, DIRT]);
+    let booth_h = grid(&mut r.plan, 0.6, 0.8);
+    let mut lot = mass(f, [0.0, 0.0, 1.0, 1.0], 0.05);
+    lot.wall = Some(paving);
+    lot.roof_colour = Some(paving);
+    lot.storeys = Some(0);
+    let mut booth = mass(f, [0.35, 0.35, 0.65, 0.65], booth_h);
+    booth.roof = Roof::Flat;
+    booth.wall = Some(wall);
+    booth.storeys = Some(1);
+    booth.door = Some(darker(wall, 0.45));
+    booth.door_at = Some([0.35, 0.65, 0.55]);
+    booth.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, RED, ORANGE]));
+    booth.symbol = Some(Symbol::Cup);
+    booth.sign_at = Some([0.15, 0.7, 0.85, 0.9]);
+    let canopy_colour = pick(&mut r.tone, &[RED, WHITE, GOLD, ORANGE, ROAD]);
+    let mut canopy = mass(f, [0.25, 0.0, 0.75, 0.4], 0.05);
+    canopy.y0 = 0.4;
+    canopy.roof = Roof::Flat;
+    canopy.wall = Some(canopy_colour);
+    canopy.roof_colour = Some(canopy_colour);
+    canopy.storeys = Some(0);
+    let masses = vec![lot, booth, canopy];
+    let mut p = params(wall, roof, Some(windows), masses);
+    p.storeys = 1;
+    p
 }
 
-/// Placeholder until the recipe lands (#2565 revision): reuses `office`.
+/// A notched office: three storeys on a square plan with one quadrant cut away.
 pub(super) fn notched_office(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    office(f, site, r)
+    const PAIRS: [([u8; 3], [u8; 3]); 5] = [
+        (WHITE, ROAD),
+        (SAND, ASPHALT),
+        (ROCK, ROAD),
+        (BLUE, ASPHALT),
+        (DIRT, ROAD),
+    ];
+    let (wall, roof) = pick(&mut r.tone, &PAIRS);
+    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
+    let n = storeys(site.size[1]);
+    let mut bar = mass(f, [0.0, 0.0, 1.0, 0.5], 1.0);
+    bar.roof = Roof::Flat;
+    bar.wall = Some(wall);
+    bar.storeys = Some(n);
+    bar.door = Some(darker(wall, 0.45));
+    bar.door_at = Some([0.3, 0.6, 0.55]);
+    bar.awning = Some(Awning {
+        colours: vec![pick(&mut r.tone, &[RED, ORANGE, GOLD, WHITE])],
+        stripes: 1,
+        depth: 0.12,
+        at: 0.45,
+    });
+    let mut wing = mass(f, [0.0, 0.5, 0.5, 1.0], 1.0);
+    wing.roof = Roof::Flat;
+    wing.wall = Some(darker(wall, r.tone.range(0.05, 0.15)));
+    wing.storeys = Some(n);
+    let masses = vec![bar, wing];
+    let mut p = params(wall, roof, Some(windows), masses);
+    p.storeys = n;
+    p
 }
 
-/// Placeholder until the recipe lands (#2565 revision): reuses `office`.
+/// A court office: three sides of a court, open to the east.
 pub(super) fn court_office(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    office(f, site, r)
+    const PAIRS: [([u8; 3], [u8; 3]); 5] = [
+        (WHITE, ROAD),
+        (SAND, ASPHALT),
+        (ROCK, ROAD),
+        (BLUE, ASPHALT),
+        (DIRT, ROAD),
+    ];
+    let (wall, roof) = pick(&mut r.tone, &PAIRS);
+    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
+    let n = storeys(site.size[1]).clamp(2, 3);
+    let mut front = mass(f, [0.0, 0.0, 1.0, 0.25], 1.0);
+    front.roof = Roof::Flat;
+    front.wall = Some(wall);
+    front.storeys = Some(n);
+    front.door = Some(darker(wall, 0.45));
+    front.door_at = Some([0.3, 0.6, 0.55]);
+    front.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, ASPHALT]));
+    front.symbol = Some(Symbol::Gear);
+    front.sign_at = Some([0.6, 0.66, 0.9, 0.88]);
+    let mut back = mass(f, [0.0, 0.75, 1.0, 1.0], 1.0);
+    back.roof = Roof::Flat;
+    back.wall = Some(darker(wall, r.tone.range(0.05, 0.15)));
+    back.storeys = Some(n);
+    let mut link = mass(f, [0.0, 0.25, 0.25, 0.75], 1.0);
+    link.roof = Roof::Flat;
+    link.wall = Some(darker(wall, r.tone.range(0.1, 0.2)));
+    link.storeys = Some(n);
+    let masses = vec![front, back, link];
+    let mut p = params(wall, roof, Some(windows), masses);
+    p.storeys = n;
+    p
 }
 
-/// Placeholder until the recipe lands (#2565 revision): reuses `station`.
-pub(super) fn depot(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    station(f, site, r)
+/// A depot: a two-storey building ringed by an elevated loading dock.
+pub(super) fn depot(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
+    const PAIRS: [([u8; 3], [u8; 3]); 5] = [
+        (WHITE, ROAD),
+        (SAND, ASPHALT),
+        (ROCK, ROAD),
+        (DIRT, ASPHALT),
+        (RED, ROAD),
+    ];
+    let (wall, roof) = pick(&mut r.tone, &PAIRS);
+    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
+    let mut building = mass(f, [0.2, 0.2, 0.8, 0.8], 1.0);
+    building.roof = Roof::Flat;
+    building.wall = Some(wall);
+    building.roof_colour = Some(roof);
+    building.storeys = Some(2);
+    building.door = Some(darker(wall, 0.45));
+    building.door_at = Some([0.35, 0.65, 0.5]);
+    building.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, ASPHALT]));
+    building.symbol = Some(Symbol::Crate);
+    building.sign_at = Some([0.6, 0.68, 0.9, 0.88]);
+    let dock = |uv: [f32; 4]| {
+        let mut m = mass(f, uv, 0.2);
+        m.roof = Roof::Flat;
+        m.wall = Some(ROAD);
+        m.roof_colour = Some(ASPHALT);
+        m.storeys = Some(0);
+        m
+    };
+    let masses = vec![
+        building,
+        dock([0.0, 0.0, 1.0, 0.2]),
+        dock([0.0, 0.8, 1.0, 1.0]),
+        dock([0.0, 0.2, 0.2, 0.8]),
+        dock([0.8, 0.2, 1.0, 0.8]),
+    ];
+    let mut p = params(wall, roof, Some(windows), masses);
+    p.storeys = 2;
+    p
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::building::{DESIGN_MASSES, check_up_to};
+    use crate::building_kind::{BuildingKind, Kind, KindParams, design};
+    use crate::model::Model;
+    use crate::template::Template as _;
+
+    /// The kinds whose placeholders these recipes replaced.
+    const NEW_KINDS: [Kind; 6] = [
+        Kind::FastFood,
+        Kind::BigBox,
+        Kind::Kiosk,
+        Kind::NotchedOffice,
+        Kind::CourtOffice,
+        Kind::Depot,
+    ];
+
+    #[test]
+    fn the_new_kinds_design_a_valid_building_for_three_seeds() {
+        for kind in NEW_KINDS {
+            for seed in 0..3 {
+                let p = KindParams {
+                    kind,
+                    front: None,
+                    style: None,
+                    features: Vec::new(),
+                };
+                let site = Site {
+                    size: [12.0, 7.0, 9.0],
+                    seed,
+                    budget: 2000,
+                };
+                let d = design(&p, &site);
+                check_up_to(&d, DESIGN_MASSES)
+                    .unwrap_or_else(|e| panic!("{kind:?} seed {seed}: {e}"));
+                let mut m = Model::new();
+                BuildingKind::build(&p, &site, &mut m);
+                assert!(m.tris() <= 2000, "{kind:?} seed {seed} within budget");
+            }
+        }
+    }
 }
