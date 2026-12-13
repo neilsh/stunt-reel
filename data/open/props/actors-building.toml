@@ -546,10 +546,6 @@ id = 0x4058
 solid = true
 generator = "building:flat:grey"
 
-[[prop]]
-id = 0x405A
-solid = true
-generator = "building:flat:tan"
 
 [[prop]]
 id = 0x4074

@@ -8,8 +8,8 @@ use super::scenery::{BLUE, LAWN, PERIWINKLE};
 use super::scenery_misc::{Part, table_mesh};
 use super::scenery_ship::orient;
 use super::{
-    HANGAR_OLIVE, ISLAND_ROCK as ROCK, OpenModelMesh, Paint, ROOF_DARK, WALL_BRICK, WALL_GREY,
-    WALL_TAN, WALL_WHITE,
+    HANGAR_OLIVE, ISLAND_ROCK as ROCK, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_BRICK,
+    WALL_GREY, WALL_TAN, WALL_WHITE,
 };
 
 /// The glass of a phone booth and a portable toilet's door.
@@ -177,6 +177,36 @@ const TABLE: &[(&str, &[Part])] = &[
             ),
             slab!(0.44, 0.62, 0.56, 0.74, 0.04, 0.9, WALL_TAN),
             slab!(0.47, 0.65, 0.53, 1.0, 0.88, 0.94, ROOF_DARK),
+        ],
+    ),
+    (
+        "prop:bar:bull",
+        &[
+            slab!(0.0, 0.2, 1.0, 0.8, 0.0, 0.6, WALL_TAN),
+            slab!(0.0, 0.2, 1.0, 0.8, 0.6, 0.7, ROOF_DARK),
+            slab!(0.25, 0.78, 0.75, 0.8, 0.36, 0.5, STEEL_RED),
+            slab!(0.22, 0.34, 0.7, 0.66, 0.7, 0.74, WALL_GREY),
+            slab!(0.3, 0.42, 0.34, 0.46, 0.74, 0.815, ROOF_DARK),
+            slab!(0.3, 0.54, 0.34, 0.58, 0.74, 0.815, ROOF_DARK),
+            slab!(0.6, 0.42, 0.64, 0.46, 0.74, 0.815, ROOF_DARK),
+            slab!(0.6, 0.54, 0.64, 0.58, 0.74, 0.815, ROOF_DARK),
+            slab!(0.28, 0.4, 0.66, 0.6, 0.805, 0.88, ROOF_DARK),
+            slab!(0.5, 0.38, 0.66, 0.62, 0.88, 0.925, ROOF_DARK),
+            slab!(0.66, 0.42, 0.8, 0.58, 0.85, 0.94, ROOF_DARK),
+            slab!(0.72, 0.44, 0.76, 0.48, 0.92, 1.0, ROOF_DARK),
+            slab!(0.72, 0.52, 0.76, 0.56, 0.92, 1.0, ROOF_DARK),
+        ],
+    ),
+    (
+        "prop:gate",
+        &[
+            slab!(0.6, 0.02, 1.0, 1.0, 0.0, 0.9, BIN_GREEN),
+            slab!(0.6, 0.02, 1.0, 1.0, 0.9, 0.95, ROOF_DARK),
+            slab!(0.7, 0.0, 0.9, 0.02, 0.5, 0.75, GLASS),
+            slab!(0.3, 0.4, 0.4, 0.6, 0.0, 0.7, WALL_GREY),
+            slab!(0.0, 0.47, 0.6, 0.53, 0.6, 0.66, WALL_WHITE),
+            slab!(0.3, 0.47, 0.5, 0.53, 0.6, 0.66, STEEL_RED),
+            slab!(0.05, 0.47, 0.15, 0.53, 0.6, 0.66, STEEL_RED),
         ],
     ),
     (

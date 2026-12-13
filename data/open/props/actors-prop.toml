@@ -101,3 +101,8 @@ generator = "prop:satellite:upright"
 id = 0x402A
 solid = true
 generator = "prop:drive-in"
+
+[[prop]]
+id = 0x405A
+solid = true
+generator = "prop:gate"

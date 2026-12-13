@@ -2202,7 +2202,7 @@ mod tests {
     }
 
     /// `people` holds the 23 posed crew (#2491) and `picks` the 10 other ids drawn over their
-    /// generator (towers, tanks, hangars); `kenney` the 43 with no generator plus the 218
+    /// generator (towers, tanks, hangars); `kenney` the 42 with no generator plus the 219
     /// building, lot, town-block and wall ids that went back to their generators (ADR 0069,
     /// #2401); no id is in two of them.
     #[test]
@@ -2226,11 +2226,11 @@ mod tests {
             people.iter().chain(&picks).all(generator),
             "each people and picks id has a generator"
         );
-        assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 43);
+        assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 42);
     }
 
-    /// Under the default order each committed prop draws from its pack: 1,960 `generated`,
-    /// 233 `parts` (134 trees and 99 block buildings), 141 `sand3d` (`0x3F53`, the 21 cars, the
+    /// Under the default order each committed prop draws from its pack: 1,962 `generated`,
+    /// 231 `parts` (134 trees and 97 block buildings), 141 `sand3d` (`0x3F53`, the 21 cars, the
     /// 63 houses, the 46 towers and the 10 boats),
     /// 23 `people`, 10 `picks`, 17 `kenney` (of 261 it covers), and the floor for `0x0101` alone.
     #[test]
@@ -2255,9 +2255,9 @@ mod tests {
         }
         let want = [
             ("floor", 1),
-            ("generated", 1960),
+            ("generated", 1962),
             ("kenney", 17),
-            ("parts", 233),
+            ("parts", 231),
             ("people", 23),
             ("picks", 10),
             ("sand3d", 141),

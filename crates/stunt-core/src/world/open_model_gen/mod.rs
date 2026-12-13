@@ -213,6 +213,8 @@ pub const GENERATORS: &[&str] = &[
     "prop:booth",
     "prop:toilet",
     "prop:post:basin",
+    "prop:bar:bull",
+    "prop:gate",
     "prop:post:basin:z:t",
     "prop:coffin:z:t",
     "prop:grave:z:t",
