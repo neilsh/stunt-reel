@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   ALL, CACHED, DEMO, RECENT, START, SCHEMA, YOURS, alsoIn, buildCatalogue, collectionNames, filmsInView,
-  formatBytes, formatLength, heldIds, parseCsv, readCatalogue, unplayable,
+  formatBytes, formatLength, heldIds, parseCsv, readCatalogue, unplayable, type Catalogue, type SortKey,
 } from "./catalogue";
 
 const HEADER = "id,sha256,flm_bytes,gz_bytes,collection,source,hosting,names,alls,ticks,cuts,explosions,titles,shapes,custom,wrong_kind,title,author,year";
@@ -69,7 +69,7 @@ describe("buildCatalogue", () => {
   });
 
   test("filters by collection and every query word, and sorts", () => {
-    const names = (collection: string, query = "", sort: "name" | "length" | "size" = "name", recent: string[] = []) =>
+    const names = (collection: string, query = "", sort: SortKey = "by", recent: string[] = []) =>
       filmsInView(catalogue, { collection, query, sort }, recent, new Set(["bbbbbbbbbbbbbbbb"])).map((f) => f.name);
     expect(names("OldPLAY")).toEqual(["ALPHA.FLM"]);
     expect(names(ALL, "dogfight 1993")).toEqual(["ZED.FLM"]);
@@ -78,14 +78,14 @@ describe("buildCatalogue", () => {
     expect(names(ALL, "", "length")[0]).toBe("ALPHA.FLM");
     expect(names(ALL, "", "size").at(-1)).toBe("ALPHA.FLM");
     expect(names(CACHED)).toEqual(["ALPHA.FLM"]);
-    expect(names(RECENT, "", "name", ["eeeeeeeeeeeeeeee", "gone", "aaaaaaaaaaaaaaaa"])).toEqual(["E.FLM", "ZED.FLM"]);
+    expect(names(RECENT, "", "by", ["eeeeeeeeeeeeeeee", "gone", "aaaaaaaaaaaaaaaa"])).toEqual(["E.FLM", "ZED.FLM"]);
     expect(names(START)).toEqual(["ZED.FLM"]);
     expect(names(YOURS)).toEqual([]);
   });
 
   test("lists Disney's films only once the visitor's own files hold them", () => {
     const view = (collection: string, own: string[]) =>
-      filmsInView(catalogue, { collection, query: "", sort: "name" }, [], new Set(), new Set(own)).map((f) => f.name);
+      filmsInView(catalogue, { collection, query: "", sort: "by" }, [], new Set(), new Set(own)).map((f) => f.name);
     expect(view(ALL, [])).not.toContain("DINTRO.FLM");
     expect(view("NewPLAY", [])).toEqual(["ALPHA.FLM"]);
     expect(view("NewPLAY", ["dddddddddddddddd"])).toEqual(["ALPHA.FLM", "DINTRO.FLM"]);
@@ -109,4 +109,44 @@ test("formats lengths and sizes", () => {
   expect(formatLength(1342)).toBe("0:27");
   expect(formatBytes(31_000)).toBe("31 kB");
   expect(formatBytes(16_400_000)).toBe("16.4 MB");
+});
+
+describe("the default order: By, then year, then file, blanks last", () => {
+  const dated = (id: string, names: string, author: string, year: string) =>
+    `${id},${id}${"0".repeat(48)},4000,1000,FLMOnly,community,hosted,${names},,500,0,0,0,0x3B2A,0,,Title,${author},${year}`;
+  const ROWS = [
+    dated("3000000000000001", "FLMOnly/C.FLM", "B.B.", "1995"),
+    dated("3000000000000002", "FLMOnly/A.FLM", "A.A.", "1999"),
+    dated("3000000000000003", "FLMOnly/B.FLM", "A.A.", "1993"),
+    dated("3000000000000004", "FLMOnly/D.FLM", "", "1994"),
+    dated("3000000000000005", "FLMOnly/E.FLM", "B.B.", ""),
+    // Initials differ only in case: a tie on creator and year, so the file name decides.
+    dated("3000000000000006", "FLMOnly/A2.FLM", "a.a.", "1993"),
+    dated("3000000000000007", "FLMOnly/F.FLM", "", ""),
+  ];
+  const EXPECTED = ["A2.FLM", "B.FLM", "A.FLM", "C.FLM", "E.FLM", "D.FLM", "F.FLM"];
+  const listed = (catalogue: Catalogue, collection: string, recent: string[] = []) =>
+    filmsInView(catalogue, { collection, query: "", sort: "by" }, recent, new Set()).map((f) => f.name);
+
+  test("orders the catalogue and every list the same way", () => {
+    const sorted = buildCatalogue([HEADER, ...ROWS].join("\n") + "\n", "", "", "");
+    expect(sorted.films.map((f) => f.name)).toEqual(EXPECTED);
+    expect(listed(sorted, ALL)).toEqual(EXPECTED);
+    expect(listed(sorted, "FLMOnly")).toEqual(EXPECTED);
+    const picked = (collection: string, cached: string[] = [], own: string[] = []) =>
+      filmsInView(sorted, { collection, query: "", sort: "by" }, [], new Set(cached), new Set(own)).map((f) => f.name);
+    expect(picked(CACHED, ["3000000000000007", "3000000000000003"])).toEqual(["B.FLM", "F.FLM"]);
+    expect(picked(YOURS, [], ["3000000000000005", "3000000000000001"])).toEqual(["C.FLM", "E.FLM"]);
+  });
+
+  test("keeps Start here and Recent in their own order", () => {
+    const curated = buildCatalogue(
+      [HEADER, ...ROWS].join("\n") + "\n",
+      "",
+      "",
+      "id\n3000000000000005\n3000000000000001\n",
+    );
+    expect(listed(curated, START)).toEqual(["E.FLM", "C.FLM"]);
+    expect(listed(curated, RECENT, ["3000000000000004", "3000000000000001"])).toEqual(["D.FLM", "C.FLM"]);
+  });
 });
