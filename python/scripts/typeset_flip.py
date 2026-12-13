@@ -43,7 +43,7 @@ PROP_SIZE = 64
 #: `+0x02`-`+0x03` are mirrored into the previous stored slot's `+0x3E`-`+0x3F`, this far before.
 MIRROR_GAP = PROP_SIZE - 0x3E + 0x02
 
-#: `[BK-SET-02]`'s unknown bytes and bits (`research/formats/auxiliary/set.md` § 3.1).
+#: `[BK-SET-02]`'s unknown bytes and bits (`research/formats/auxiliary/set-props.md` § 1).
 DEFAULT_OFFSETS = "0x18-0x19,0x22-0x27,0x2C-0x2F,0x31-0x33,0x35-0x3D"
 DEFAULT_BITS = "0x02:0,0x03:1,0x03:3,0x03:4,0x34:7"
 #: BOMBING.SET's Spot prop (slot 1), Free prop in a recording slot (3) and Free prop in slot 10.

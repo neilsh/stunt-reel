@@ -76,7 +76,7 @@ The printer converts the 32-bit value per property:
 | method | `Face`, `Free`, `Seek`, `Spot`, `Follow`, `Attach`, empty, `Pilot CP`, `Pilot no CP`, `Left side`, `Right side`, `Rear`, `Bomb`, `Spotter` (0–13) |
 | shape | the shape's name |
 
-So positions and altitude carry the prop record's 16.16 coordinates ([`set.md` § 3.1](set.md#31-prop-record-table-exact-64-byte-stride-0x40)), watch obj and method obj print `+5`–`+6` as a high word too (0 in all 13 retail slots), and the other properties read only `+3`–`+4`.
+So positions and altitude carry the prop record's 16.16 coordinates ([`set-props.md` § 1](set-props.md#1-prop-record-table-exact-64-byte-stride-0x40)), watch obj and method obj print `+5`–`+6` as a high word too (0 in all 13 retail slots), and the other properties read only `+3`–`+4`.
 Speed, acceleration and distance share the prop record's scales.
 
 **Where `TYPESET` differs.**

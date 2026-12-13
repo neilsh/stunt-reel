@@ -4,7 +4,7 @@
 //! their offsets, so a file read and written unedited is byte-identical and the reserved and
 //! unknown bytes pass through untouched.
 //! The byte layout is `research/formats/auxiliary/set.ksy` (`[FMT-SET-HEADER]`); the prop
-//! fields are `set.md` § 3.1 and the event operands `set-events.md` § 1.
+//! fields are `set-props.md` § 1 and the event operands `set-events.md` § 1.
 #![expect(
     clippy::indexing_slicing,
     clippy::arithmetic_side_effects,
@@ -414,9 +414,10 @@ pub struct ThenSlot {
     pub sound_output: u8,
 }
 
-/// One 64-byte prop record (`set.md` § 3.1). The slot word and the trailing next-slot copy
-/// have no setter: [`SetFile`] owns them, and its writer refuses slot words a whole-record
-/// replacement put out of order.
+/// One 64-byte prop record (`set-props.md` § 1).
+///
+/// The slot word and the trailing next-slot copy have no setter: [`SetFile`] owns them, and its
+/// writer refuses slot words a whole-record replacement put out of order.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SetProp([u8; PROP_LEN]);
 
@@ -514,14 +515,14 @@ impl SetProp {
     }
 
     word_field!(
-        /// Behavior flags (`set.md` § 3.2).
+        /// Behavior flags (`set-props.md` § 2).
         behavior_flags,
         set_behavior_flags,
         0x02,
         u8
     );
     word_field!(
-        /// Placement flags (`set.md` § 3.3).
+        /// Placement flags (`set-props.md` § 3).
         placement_flags,
         set_placement_flags,
         0x03,
