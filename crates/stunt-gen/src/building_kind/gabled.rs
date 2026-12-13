@@ -340,6 +340,12 @@ pub(super) fn hut(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     params(wall, roof, None, masses)
 }
 
+/// A raised deck's params: its masses stand over open water, which the island draws.
+fn open_water(mut p: BuildingParams) -> BuildingParams {
+    p.open_under = true;
+    p
+}
+
 /// A thin post from the ground up to `top`, at `[u, v]`.
 fn post(f: Frame, at: [f32; 2], top: f32, colour: [u8; 3]) -> Mass {
     let [u, v] = at;
@@ -372,13 +378,7 @@ pub(super) fn stilt_huts(f: Frame, _site: &Site, r: &mut Streams) -> BuildingPar
     let deck_top = deck_y + deck_h;
     let door = darker(wall, 0.45);
     let mut masses = Vec::new();
-    // The water fills the lot; the deck, two huts and four posts fill the mass cap.
-    let mut water = mass(f, [0.0, 0.0, 1.0, 1.0], 0.05);
-    water.roof = Roof::Flat;
-    water.wall = Some(BLUE);
-    water.roof_colour = Some(DARK_BLUE);
-    water.storeys = Some(0);
-    masses.push(water);
+    // The deck, two huts and four posts fill the mass cap.
     let mut deck = mass(f, [0.05, 0.15, 0.95, 0.85], deck_h);
     deck.y0 = deck_y;
     deck.roof = Roof::Flat;
@@ -397,11 +397,11 @@ pub(super) fn stilt_huts(f: Frame, _site: &Site, r: &mut Streams) -> BuildingPar
         hut.storeys = Some(1);
         masses.push(hut);
     }
-    // Two posts under each hut's outer edge, from the water to the deck.
+    // Two posts under each hut's outer edge, from the ground to the deck.
     for at in [[0.10, 0.15], [0.10, 0.80], [0.85, 0.15], [0.85, 0.80]] {
         masses.push(post(f, at, deck_y, post_colour));
     }
-    params(wall, roof, None, masses)
+    open_water(params(wall, roof, None, masses))
 }
 
 /// A fishing pier: a long deck on posts, a building at one end and a shelter at the other.
@@ -425,13 +425,7 @@ pub(super) fn pier(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     let deck_top = deck_y + deck_h;
     let door = darker(wall, 0.45);
     let mut masses = Vec::new();
-    // The water fills the lot; the deck, two buildings and four posts fill the mass cap.
-    let mut water = mass(f, [0.0, 0.0, 1.0, 1.0], 0.05);
-    water.roof = Roof::Flat;
-    water.wall = Some(BLUE);
-    water.roof_colour = Some(DARK_BLUE);
-    water.storeys = Some(0);
-    masses.push(water);
+    // The deck, two buildings and four posts fill the mass cap.
     let mut deck = mass(f, [0.05, 0.40, 0.95, 0.60], deck_h);
     deck.y0 = deck_y;
     deck.roof = Roof::Flat;
@@ -457,11 +451,11 @@ pub(super) fn pier(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     shelter.pitch = Some(grid(&mut r.roof, 0.2, 0.3));
     shelter.storeys = Some(1);
     masses.push(shelter);
-    // Two posts on each long side, from the water to the deck.
+    // Two posts on each long side, from the ground to the deck.
     for at in [[0.05, 0.40], [0.05, 0.55], [0.90, 0.40], [0.90, 0.55]] {
         masses.push(post(f, at, deck_y, post_colour));
     }
-    params(wall, roof, None, masses)
+    open_water(params(wall, roof, None, masses))
 }
 
 #[cfg(test)]

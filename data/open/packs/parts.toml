@@ -905,7 +905,7 @@ params = { kind = "theatre", front = "n", style = "art_deco", features = ["blade
 id = 0x4037                    # station (kind-based, #2565)
 template = "building_kind"
 seed = 16440
-params = { kind = "station", style = "modern", features = ["marquee"] }
+params = { kind = "station", front = "s", style = "modern", features = ["marquee"] }
 
 [[template]]
 id = 0x4085                    # station (kind-based, #2565)
@@ -1260,10 +1260,10 @@ seed = 1728
 params = { kind = "low_block", style = "art_deco" }
 
 [[template]]
-id = 0x0704                    # cafe (kind-based, #2565)
+id = 0x0704                    # town hall (kind-based, #2565)
 template = "building_kind"
 seed = 1796
-params = { kind = "cafe" }
+params = { kind = "town_hall", style = "modern" }
 
 [[template]]
 id = 0x06BC                    # office (kind-based, #2565)

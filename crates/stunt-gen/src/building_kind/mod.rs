@@ -810,6 +810,7 @@ fn params(
         storeys: 1,
         front: Side::S,
         masses,
+        open_under: false,
     }
 }
 
