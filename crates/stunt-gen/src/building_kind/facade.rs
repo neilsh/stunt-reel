@@ -306,17 +306,136 @@ pub(super) fn castle(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     p
 }
 
-/// Placeholder until the recipe lands (#2565 revision): reuses `shopfront`.
-pub(super) fn soundstage(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    shopfront(f, site, r)
+/// A soundstage: a tall plain box shed with a wide door and a lower stage house behind.
+pub(super) fn soundstage(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
+    let wall = pick(&mut r.tone, &[SAND, DIRT]);
+    let roof = pick(&mut r.tone, &[ASPHALT, ROAD, DARK_RED]);
+    let mut main = mass(f, [0.0, 0.0, 1.0, 1.0], 0.9);
+    main.roof = pick(&mut r.roof, &[Roof::Flat, Roof::Barrel]);
+    main.ridge = Some(f.ridge(true));
+    main.storeys = Some(0);
+    main.door = Some(darker(wall, 0.6));
+    main.door_at = Some([0.3, 0.1, 0.7]);
+    let mut stage = mass(f, [0.0, 0.6, 1.0, 1.0], 0.6);
+    stage.roof = Roof::Flat;
+    stage.wall = Some(darker(wall, 0.08));
+    stage.storeys = Some(0);
+    let mut p = params(wall, roof, None, vec![main, stage]);
+    p.storeys = 0;
+    p
 }
 
-/// Placeholder until the recipe lands (#2565 revision): reuses `shopfront`.
+/// A police station: two storeys in an L, leaving the front-left quadrant empty.
 pub(super) fn police_station(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    shopfront(f, site, r)
+    let (wall, roof) = pick(
+        &mut r.tone,
+        &[
+            (ROCK, ROAD),
+            (ROAD, ASPHALT),
+            (BLUE, ROAD),
+            (DARK_BLUE, ASPHALT),
+            (ROCK, DARK_BLUE),
+            (BLUE, ASPHALT),
+        ],
+    );
+    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
+    let levels = storeys(site.size[1]);
+    let mut right = mass(f, [0.5, 0.0, 1.0, 1.0], 1.0);
+    right.roof = Roof::Flat;
+    right.storeys = Some(levels);
+    right.door = Some(darker(wall, 0.5));
+    right.door_at = Some([0.35, 0.65, 0.6]);
+    let mut back_left = mass(f, [0.0, 0.5, 0.5, 1.0], 1.0);
+    back_left.roof = Roof::Flat;
+    back_left.storeys = Some(levels);
+    let mut p = params(wall, roof, Some(windows), vec![right, back_left]);
+    p.storeys = levels;
+    p
 }
 
-/// Placeholder until the recipe lands (#2565 revision): reuses `shopfront`.
-pub(super) fn factory(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    shopfront(f, site, r)
+/// A factory: a low hall under a sawtooth roof, with a loading canopy along the front.
+pub(super) fn factory(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
+    let (wall, roof) = pick(
+        &mut r.tone,
+        &[
+            (SAND, ASPHALT),
+            (WHITE, ROAD),
+            (DIRT, DARK_RED),
+            (DARK_RED, ASPHALT),
+            (RED, ROAD),
+            (SAND, ROAD),
+        ],
+    );
+    let wall = darker(wall, r.tone.range(0.0, 0.05));
+    let glass = BLUE;
+    // The hall is one low storey; the bays above it are the sawtooth's glazed faces and slopes.
+    let base_h = grid(&mut r.plan, 0.3, 0.35);
+    let bays = pick(&mut r.plan, &[4u8, 5, 6]);
+    let pitch = grid(&mut r.roof, 0.2, 0.35);
+    let mut base = mass(f, [0.0, 0.0, 1.0, 1.0], base_h);
+    base.roof = Roof::Flat;
+    base.storeys = Some(1);
+    base.door = Some(darker(wall, 0.5));
+    base.door_at = Some([0.3, 0.7, 0.6]);
+    let mut masses = vec![base];
+    // One wedge a bay: its tall side is the glazed face and its slope falls to the front.
+    for k in 0..bays {
+        let v0 = snap(0.2 + 0.8 * f32::from(k) / f32::from(bays), 0.0, 1.0);
+        let v1 = if k + 1 == bays {
+            1.0
+        } else {
+            snap(0.2 + 0.8 * f32::from(k + 1) / f32::from(bays), 0.0, 1.0)
+        };
+        let mut bay = mass(f, [0.0, v0, 1.0, v1], 1.0 - base_h);
+        bay.y0 = base_h;
+        bay.roof = Roof::Shed;
+        bay.pitch = Some(pitch);
+        bay.low = Some(f.front);
+        bay.wall = Some(glass);
+        bay.storeys = Some(0);
+        masses.push(bay);
+    }
+    let mut canopy = mass(f, [0.0, 0.0, 1.0, 0.2], 0.45);
+    canopy.roof = Roof::Shed;
+    canopy.pitch = Some(pitch);
+    canopy.low = Some(f.front);
+    canopy.wall = Some(darker(wall, 0.1));
+    canopy.storeys = Some(0);
+    masses.push(canopy);
+    params(wall, roof, Some(glass), masses)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{BuildingKind, Kind, KindParams, design};
+    use super::*;
+    use crate::building::{DESIGN_MASSES, check_up_to};
+    use crate::model::Model;
+    use crate::template::Template as _;
+
+    #[test]
+    fn the_revised_kinds_design_valid_buildings() {
+        for kind in [Kind::Soundstage, Kind::PoliceStation, Kind::Factory] {
+            for seed in 0..3 {
+                let p = KindParams {
+                    kind,
+                    front: None,
+                    style: None,
+                    features: Vec::new(),
+                };
+                let site = Site {
+                    size: [12.0, 7.0, 9.0],
+                    seed,
+                    budget: 2000,
+                };
+                let d = design(&p, &site);
+                check_up_to(&d, DESIGN_MASSES)
+                    .unwrap_or_else(|e| panic!("{kind:?} seed {seed}: {e}"));
+                let mut m = Model::new();
+                BuildingKind::build(&p, &site, &mut m);
+                assert!(m.tris() <= 2000, "{kind:?} seed {seed} is over budget");
+            }
+        }
+    }
 }
