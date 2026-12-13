@@ -718,7 +718,7 @@ impl GpuModel {
         rpass.set_index_buffer(buffers.indices.slice(..), wgpu::IndexFormat::Uint32);
         for mesh in meshes {
             rpass.draw_indexed(
-                mesh.index_offset..(mesh.index_offset + mesh.index_count),
+                mesh.index_offset..mesh.index_offset.saturating_add(mesh.index_count),
                 0,
                 0..1,
             );
@@ -735,13 +735,18 @@ pub(crate) fn plan_edges(
     let mut edges = Vec::new();
     for slice in slices.iter_mut() {
         let start = slice.map_or(0, |s| s.index_offset as usize);
-        let triangles = slice.and_then(|s| ir.indices.get(start..start + s.index_count as usize));
+        let triangles = slice.and_then(|s| {
+            let end = start.checked_add(s.index_count as usize)?;
+            ir.indices.get(start..end)
+        });
         if let (Some(slice), Some(triangles)) = (slice.as_mut(), triangles) {
             let found = crate::outline::numbered_boundary_edges(triangles, |i| {
                 ir.vertices.get(i as usize).is_some_and(keep)
             });
             slice.edge_offset = arena_index(edges.len());
-            slice.edge_count = arena_index(2 * found.len());
+            slice.edge_count = u32::try_from(found.len())
+                .unwrap_or(u32::MAX)
+                .saturating_mul(2);
             edges.extend(found.into_iter().flat_map(|(edge, _)| edge));
         }
     }
@@ -837,7 +842,9 @@ impl GpuBuffers {
         let vertex_bytes: &[u8] = bytemuck::cast_slice(&ir.vertices);
         let vertex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some(&format!("{}_vertex_buffer", ir.name)),
-            size: (vertex_count.max(1) * size_of::<SodVertex>()) as u64,
+            size: u64::try_from(vertex_count.max(1))
+                .unwrap_or(u64::MAX)
+                .saturating_mul(size_of::<SodVertex>() as u64),
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -847,7 +854,9 @@ impl GpuBuffers {
         // Filled where it is mapped, so the stream is built once, in place.
         let apex_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some(&format!("{}_apex_buffer", ir.name)),
-            size: (vertex_count.max(1) * size_of::<ApexVertex>()) as u64,
+            size: u64::try_from(vertex_count.max(1))
+                .unwrap_or(u64::MAX)
+                .saturating_mul(size_of::<ApexVertex>() as u64),
             usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: true,
         });
@@ -936,7 +945,7 @@ pub(crate) fn shaped<'a>(
     let mut run = runs.partition_point(|run| run.end as usize <= range.start);
     apexes.zip(range).map(move |(apex, source)| {
         while runs.get(run).is_some_and(|r| r.end as usize <= source) {
-            run += 1;
+            run = run.saturating_add(1);
         }
         let prop_shape = runs
             .get(run)

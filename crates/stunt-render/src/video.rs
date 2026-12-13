@@ -27,6 +27,7 @@ fn drain_stderr(mut stderr: ChildStderr) -> JoinHandle<Vec<u8>> {
                         tail.extend_from_slice(chunk);
                     }
                     if tail.len() > STDERR_TAIL_BYTES {
+                        // The branch above establishes the subtraction's bound.
                         let excess = tail.len() - STDERR_TAIL_BYTES;
                         tail.drain(..excess);
                     }

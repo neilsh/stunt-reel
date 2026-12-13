@@ -162,7 +162,9 @@ pub(crate) fn leave_out(indices: &mut [u32], triangles: &[u32]) {
         let Ok(first) = usize::try_from(first) else {
             continue;
         };
-        if let Some(tri) = indices.get_mut(first..first + 3)
+        if let Some(tri) = first
+            .checked_add(3)
+            .and_then(|end| indices.get_mut(first..end))
             && let Some(&keep) = tri.first()
         {
             tri.fill(keep);
@@ -184,10 +186,10 @@ fn push_blades(
         return;
     }
     for &first in &spinner.triangles {
-        let Some(tri) = usize::try_from(first)
-            .ok()
-            .and_then(|f| ir.indices.get(f..f + 3))
-        else {
+        let Some(tri) = usize::try_from(first).ok().and_then(|f| {
+            let end = f.checked_add(3)?;
+            ir.indices.get(f..end)
+        }) else {
             continue;
         };
         let Some(vertices): Option<Vec<_>> = tri
@@ -242,6 +244,7 @@ fn push_disc(corners: &mut Vec<RotorVertex>, spinner: &Spinner, matrix: &Mat4, a
     };
     for ring in 0..DISC_RINGS {
         for segment in 0..DISC_SEGMENTS {
+            // ring is below DISC_RINGS and segment below DISC_SEGMENTS, so each + 1 stays in range.
             let quad = [
                 point(ring, segment),
                 point(ring + 1, segment),

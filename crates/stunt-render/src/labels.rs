@@ -38,6 +38,7 @@ pub(crate) fn view_rows(page_height: u32, viewport_rows: Option<u32>) -> u32 {
         clippy::cast_possible_truncation,
         reason = "the quotient is at most 200, whatever the page height"
     )]
+    // rows is at most u32::MAX and page_height is at least 1, so rows * 200 fits u64.
     let scaled = (u64::from(rows) * 200 / u64::from(page_height)) as u32;
     scaled.max(1)
 }
@@ -159,10 +160,10 @@ pub(crate) struct PlacedLabel {
 
 impl PlacedLabel {
     fn overlaps(&self, other: &Self) -> bool {
-        self.x0 - MARGIN < other.x1
-            && other.x0 - MARGIN < self.x1
-            && self.y0 - MARGIN < other.y1
-            && other.y0 - MARGIN < self.y1
+        self.x0.saturating_sub(MARGIN) < other.x1
+            && other.x0.saturating_sub(MARGIN) < self.x1
+            && self.y0.saturating_sub(MARGIN) < other.y1
+            && other.y0.saturating_sub(MARGIN) < self.y1
     }
 
     fn inside_view(&self, columns: i32, rows: i32) -> bool {
@@ -212,7 +213,8 @@ pub(crate) fn layout(
             .iter()
             .map(|t| font.text_width(&text_bytes(t)))
             .collect();
-        let width = widths.iter().copied().max().unwrap_or(0) + 1;
+        let width = widths.iter().copied().max().unwrap_or(0).saturating_add(1);
+        // The flag is 0 or 1, so at most one line pitch plus a glyph height.
         let height = (i32::from(texts.len() > 1)) * LINE_PITCH + GLYPH_H;
         #[expect(
             clippy::cast_possible_truncation,
@@ -223,17 +225,30 @@ pub(crate) fn layout(
             candidate.centre[1].round() as i32,
             candidate.half[1].round() as i32,
         );
-        let x0 = (cx - width / 2).clamp(0, (columns - width).max(0));
-        for y0 in [cy - hy - MARGIN - height, cy + hy + MARGIN, cy - height / 2] {
+        let x0 = cx
+            .saturating_sub(width / 2)
+            .clamp(0, columns.saturating_sub(width).max(0));
+        for y0 in [
+            cy.saturating_sub(hy)
+                .saturating_sub(MARGIN)
+                .saturating_sub(height),
+            cy.saturating_add(hy).saturating_add(MARGIN),
+            cy.saturating_sub(height / 2),
+        ] {
             let label = PlacedLabel {
                 x0,
                 y0,
-                x1: x0 + width,
-                y1: y0 + height,
+                x1: x0.saturating_add(width),
+                y1: y0.saturating_add(height),
                 lines: texts
                     .iter()
                     .zip(&widths)
-                    .map(|(text, w)| (text.clone(), x0 + (width - 1 - w) / 2))
+                    .map(|(text, w)| {
+                        (
+                            text.clone(),
+                            x0.saturating_add(width.saturating_sub(1).saturating_sub(*w) / 2),
+                        )
+                    })
                     .collect(),
             };
             if label.inside_view(columns, rows) && placed.iter().all(|other| !label.overlaps(other))
@@ -254,12 +269,22 @@ pub(crate) fn rasterise(labels: &[PlacedLabel], font: &PFont, columns: u32, rows
         .unwrap_or(MODE13H_HEIGHT)
         .min(MODE13H_HEIGHT);
     let columns = usize::try_from(columns).unwrap_or(MODE13H_WIDTH);
-    let mut pixels = vec![0u8; columns * rows * 4];
+    let Some(len) = columns
+        .checked_mul(rows)
+        .and_then(|pixels| pixels.checked_mul(4))
+    else {
+        return Vec::new();
+    };
+    let mut pixels = vec![0u8; len];
     let mut put = |x: i32, y: i32, rgb: u8| {
         if let (Ok(x), Ok(y)) = (usize::try_from(x), usize::try_from(y))
             && x < columns
             && y < rows
-            && let Some(texel) = pixels.get_mut((y * columns + x) * 4..)
+            && let Some(at) = y
+                .checked_mul(columns)
+                .and_then(|at| at.checked_add(x))
+                .and_then(|at| at.checked_mul(4))
+            && let Some(texel) = pixels.get_mut(at..)
             && let Some(texel) = texel.get_mut(..4)
         {
             texel.copy_from_slice(&[rgb, rgb, rgb, 255]);
@@ -267,10 +292,19 @@ pub(crate) fn rasterise(labels: &[PlacedLabel], font: &PFont, columns: u32, rows
     };
     for label in labels {
         for (rgb, dx) in [(0, 1), (255, 0)] {
-            for ((text, x), row) in label.lines.iter().zip((0..).map(|n| n * LINE_PITCH)) {
-                font.draw_text(&text_bytes(text), x + dx, label.y0 + row, &mut |px, py| {
-                    put(px, py, rgb);
-                });
+            for ((text, x), row) in label
+                .lines
+                .iter()
+                .zip((0i32..).map(|n| n.saturating_mul(LINE_PITCH)))
+            {
+                font.draw_text(
+                    &text_bytes(text),
+                    x.saturating_add(dx),
+                    label.y0.saturating_add(row),
+                    &mut |px, py| {
+                        put(px, py, rgb);
+                    },
+                );
             }
         }
     }

@@ -106,7 +106,9 @@ impl PageSize {
     /// Number of pixels in the page.
     #[must_use]
     pub fn pixel_count(self) -> usize {
-        self.width as usize * self.height as usize
+        // A u32 times a u32 fits u64; only a 32-bit usize has to saturate.
+        usize::try_from(u64::from(self.width).saturating_mul(u64::from(self.height)))
+            .unwrap_or(usize::MAX)
     }
 }
 
@@ -463,7 +465,7 @@ impl RenderedPage {
         shapes: &[u32],
     ) -> Result<Self, RenderError> {
         let pixels = size.pixel_count();
-        if rgba.len() != pixels * 4 {
+        if Some(rgba.len()) != pixels.checked_mul(4) {
             return Err(RenderError::Readback(format!(
                 "page is {pixels} pixels but {} RGBA bytes were read back",
                 rgba.len()
@@ -1458,7 +1460,7 @@ fn credits_rect(frame: [u32; 4], widen: f32) -> [u32; 4] {
     if widen > 1.0 {
         let [x, y, width, height] = frame;
         let [dx, dy, w, h] = letterbox::four_by_three(width, height);
-        [x + dx, y + dy, w, h]
+        [x.saturating_add(dx), y.saturating_add(dy), w, h]
     } else {
         frame
     }

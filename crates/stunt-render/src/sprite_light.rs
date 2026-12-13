@@ -56,7 +56,7 @@ impl CelCounts {
         }
         Self {
             counts,
-            texels: u32::from(image.width) * u32::from(image.height),
+            texels: u32::from(image.width).saturating_mul(u32::from(image.height)),
         }
     }
 

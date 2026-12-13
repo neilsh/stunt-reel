@@ -37,17 +37,17 @@ impl AtlasLayout {
         let (mut x, mut y, mut shelf, mut width) = (0u32, 0u32, 0u32, 1u32);
         for (slot, (id, image)) in (0u32..).zip(sorted) {
             let (w, h) = (u32::from(image.width), u32::from(image.height));
-            if x > 0 && x + w > ATLAS_WIDTH {
-                y += shelf;
+            if x > 0 && x.saturating_add(w) > ATLAS_WIDTH {
+                y = y.saturating_add(shelf);
                 (x, shelf) = (0, 0);
             }
             layout.slots.insert(id, slot);
             layout.rects.push([x, y, w, h]);
-            x += w;
+            x = x.saturating_add(w);
             shelf = shelf.max(h);
             width = width.max(x);
         }
-        layout.size = [width, (y + shelf).max(1)];
+        layout.size = [width, y.saturating_add(shelf).max(1)];
         layout
     }
 
@@ -57,7 +57,10 @@ impl AtlasLayout {
         images: impl Iterator<Item = (u16, &'a SpriteImage)>,
     ) -> Vec<u8> {
         let [width, height] = self.size;
-        let mut texels = vec![0u8; (width * height) as usize];
+        let Some(len) = (width as usize).checked_mul(height as usize) else {
+            return Vec::new();
+        };
+        let mut texels = vec![0u8; len];
         for (id, image) in images {
             let Some(&[x, y, w, _]) = self
                 .slots
@@ -67,8 +70,18 @@ impl AtlasLayout {
                 continue;
             };
             for (row, pixels) in (0u32..).zip(image.pixels.chunks_exact(w as usize)) {
-                let start = ((y + row) * width + x) as usize;
-                if let Some(dest) = texels.get_mut(start..start + pixels.len()) {
+                let Some(start) = u64::from(y)
+                    .checked_add(u64::from(row))
+                    .and_then(|at| at.checked_mul(u64::from(width)))
+                    .and_then(|at| at.checked_add(u64::from(x)))
+                    .and_then(|at| usize::try_from(at).ok())
+                else {
+                    continue;
+                };
+                let Some(end) = start.checked_add(pixels.len()) else {
+                    continue;
+                };
+                if let Some(dest) = texels.get_mut(start..end) {
                     dest.copy_from_slice(pixels);
                 }
             }
