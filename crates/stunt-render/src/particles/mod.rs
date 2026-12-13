@@ -1028,11 +1028,7 @@ impl ParticleGpu {
             .flat_map(|(actor, _, p)| p.spheres.iter().map(move |s| (*actor, s)))
             .chain(chunks.iter().map(|(actor, s)| (*actor, s)))
             .map(|(actor, s)| {
-                let layer = crate::pipeline::LAYER_FIRST_ACTOR
-                    + u32::try_from(actor).unwrap_or(u32::MAX - 16);
-                (layer, s)
-            })
-            .map(|(layer, s)| {
+                let layer = stunt_core::frame::actor_layer(actor);
                 let at = s.centre - eye;
                 SphereInstance {
                     centre_radius: [at.x, at.y, at.z, s.radius],
