@@ -524,3 +524,33 @@ pub(super) fn hospital(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
     p.storeys = storeys(h * main_h).clamp(3, 5);
     p
 }
+
+/// Placeholder until the recipe lands (#2565 revision): reuses `station`.
+pub(super) fn fast_food(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    station(f, site, r)
+}
+
+/// Placeholder until the recipe lands (#2565 revision): reuses `station`.
+pub(super) fn big_box(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    station(f, site, r)
+}
+
+/// Placeholder until the recipe lands (#2565 revision): reuses `station`.
+pub(super) fn kiosk(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    station(f, site, r)
+}
+
+/// Placeholder until the recipe lands (#2565 revision): reuses `office`.
+pub(super) fn notched_office(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    office(f, site, r)
+}
+
+/// Placeholder until the recipe lands (#2565 revision): reuses `office`.
+pub(super) fn court_office(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    office(f, site, r)
+}
+
+/// Placeholder until the recipe lands (#2565 revision): reuses `station`.
+pub(super) fn depot(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    station(f, site, r)
+}

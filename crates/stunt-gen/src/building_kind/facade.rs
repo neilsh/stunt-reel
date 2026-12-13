@@ -305,3 +305,18 @@ pub(super) fn castle(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     p.storeys = storeys(h * base_h);
     p
 }
+
+/// Placeholder until the recipe lands (#2565 revision): reuses `shopfront`.
+pub(super) fn soundstage(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    shopfront(f, site, r)
+}
+
+/// Placeholder until the recipe lands (#2565 revision): reuses `shopfront`.
+pub(super) fn police_station(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    shopfront(f, site, r)
+}
+
+/// Placeholder until the recipe lands (#2565 revision): reuses `shopfront`.
+pub(super) fn factory(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    shopfront(f, site, r)
+}

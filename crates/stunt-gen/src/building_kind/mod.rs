@@ -68,6 +68,28 @@ pub enum Kind {
     Hut,
     /// A castle: a walled keep with battlements and corner towers.
     Castle,
+    /// A fast-food restaurant: a low box with a large sign on the roof and street space in front.
+    FastFood,
+    /// A big-box store or supermarket: a wide single-storey hall on an asphalt lot.
+    BigBox,
+    /// A kiosk with a canopy: a small booth under a flat roof on posts.
+    Kiosk,
+    /// A soundstage: a tall plain box shed with a big door on one end.
+    Soundstage,
+    /// A two-storey police station: a block with one quadrant of its lot left empty.
+    PoliceStation,
+    /// A single-storey factory with a sawtooth roof and a loading canopy.
+    Factory,
+    /// A depot building surrounded by an elevated loading dock.
+    Depot,
+    /// Two small huts on short stilts beside a pier.
+    StiltHuts,
+    /// A fishing pier on stilts with a building at one end and a shelter at the other.
+    Pier,
+    /// A three-storey office on a square plan with one diagonal quarter cut away.
+    NotchedOffice,
+    /// An office around three sides of a court, open to the east.
+    CourtOffice,
 }
 
 /// The architecture a row asks for: it sets the wall materials, roof forms and pitch.
@@ -295,6 +317,17 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Shopfront => facade::shopfront(f, site, &mut r),
         Kind::Cafe => facade::cafe(f, site, &mut r),
         Kind::Castle => facade::castle(f, site, &mut r),
+        Kind::FastFood => block::fast_food(f, site, &mut r),
+        Kind::BigBox => block::big_box(f, site, &mut r),
+        Kind::Kiosk => block::kiosk(f, site, &mut r),
+        Kind::NotchedOffice => block::notched_office(f, site, &mut r),
+        Kind::CourtOffice => block::court_office(f, site, &mut r),
+        Kind::Depot => block::depot(f, site, &mut r),
+        Kind::Soundstage => facade::soundstage(f, site, &mut r),
+        Kind::PoliceStation => facade::police_station(f, site, &mut r),
+        Kind::Factory => facade::factory(f, site, &mut r),
+        Kind::StiltHuts => gabled::stilt_huts(f, site, &mut r),
+        Kind::Pier => gabled::pier(f, site, &mut r),
     };
     b.front = front;
     reach_top(&mut b);
@@ -1192,7 +1225,7 @@ mod tests {
     use super::*;
     use crate::building::{DESIGN_MASSES, check_up_to};
 
-    const KINDS: [Kind; 19] = [
+    const KINDS: [Kind; 30] = [
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
@@ -1212,6 +1245,17 @@ mod tests {
         Kind::Cafe,
         Kind::Hut,
         Kind::Castle,
+        Kind::FastFood,
+        Kind::BigBox,
+        Kind::Kiosk,
+        Kind::Soundstage,
+        Kind::PoliceStation,
+        Kind::Factory,
+        Kind::Depot,
+        Kind::StiltHuts,
+        Kind::Pier,
+        Kind::NotchedOffice,
+        Kind::CourtOffice,
     ];
 
     const STYLES: [Option<Style>; 8] = [

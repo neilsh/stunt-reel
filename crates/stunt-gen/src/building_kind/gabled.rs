@@ -339,3 +339,13 @@ pub(super) fn hut(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     }
     params(wall, roof, None, masses)
 }
+
+/// Placeholder until the recipe lands (#2565 revision): reuses `barn`.
+pub(super) fn stilt_huts(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    barn(f, site, r)
+}
+
+/// Placeholder until the recipe lands (#2565 revision): reuses `barn`.
+pub(super) fn pier(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    barn(f, site, r)
+}
