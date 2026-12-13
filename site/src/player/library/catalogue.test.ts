@@ -133,6 +133,10 @@ describe("the default order: By, then year, then file, blanks last", () => {
     expect(sorted.films.map((f) => f.name)).toEqual(EXPECTED);
     expect(listed(sorted, ALL)).toEqual(EXPECTED);
     expect(listed(sorted, "FLMOnly")).toEqual(EXPECTED);
+    const picked = (collection: string, cached: string[] = [], own: string[] = []) =>
+      filmsInView(sorted, { collection, query: "", sort: "by" }, [], new Set(cached), new Set(own)).map((f) => f.name);
+    expect(picked(CACHED, ["3000000000000007", "3000000000000003"])).toEqual(["B.FLM", "F.FLM"]);
+    expect(picked(YOURS, [], ["3000000000000005", "3000000000000001"])).toEqual(["C.FLM", "E.FLM"]);
   });
 
   test("keeps Start here and Recent in their own order", () => {
