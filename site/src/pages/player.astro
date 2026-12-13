@@ -86,6 +86,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       #credits { image-rendering: pixelated; pointer-events: none; }
       /* Shown while the chosen film camera's slot holds nothing, so the film's own camera stands in. */
       #camera-note { position: absolute; left: 8px; top: 8px; padding: 2px 6px; background: rgb(0 0 0 / 60%); color: #ddd; pointer-events: none; }
+      #fps-readout { position: absolute; right: 8px; top: 8px; padding: 2px 6px; background: rgb(0 0 0 / 60%); color: #ddd; font: 12px monospace; pointer-events: none; }
       /* Orbit and Free take the picture's pointer: no page scroll or zoom gestures on it. */
       #frame.steerable { touch-action: none; cursor: grab; }
       #frame.steerable.steering { cursor: grabbing; }
@@ -196,7 +197,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
         · <kbd>←</kbd>/<kbd>→</kbd> step a tick · <kbd>,</kbd>/<kbd>.</kbd> previous/next camera cut</div>
       <div id="status">Loading…</div>
     </header>
-    <div id="stage"><div id="frame"><canvas id="view" width="960" height="720"></canvas><canvas id="credits" width="320" height="200"></canvas><div id="camera-note" hidden></div><div id="pick-box" hidden></div><aside id="inspector" hidden aria-live="polite">
+    <div id="stage"><div id="frame"><canvas id="view" width="960" height="720"></canvas><canvas id="credits" width="320" height="200"></canvas><div id="camera-note" hidden></div><div id="fps-readout" hidden></div><div id="pick-box" hidden></div><aside id="inspector" hidden aria-live="polite">
       <h2>Picked object</h2>
       <dl>
         <dt>Shape</dt><dd id="inspect-shape"></dd>
@@ -247,6 +248,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
         The keys <kbd>←</kbd> and <kbd>→</kbd> pause and step one tick (a fiftieth of a second); <kbd>,</kbd> and <kbd>.</kbd> jump to the previous and next camera cut.</p>
       <p>Add <code>?debug</code> to the address to inspect: click an object to box it and see its shape id, archive item, role and how many times the island places it; the box is its bounding sphere's, so a pick is coarse where objects overlap.</p>
       <p>Press <kbd>f</kbd> or use the Fullscreen button to fill the screen.</p>
+      <p>Press <kbd>g</kbd> (or open the page with <code>?fps</code>) for a small frame-rate readout in the picture's corner; it is off by default and also fills <code>window.playerStats.fps</code>.</p>
       <p>Your own files: drop a film's <code>.FLM</code>, with its <code>.ALL</code> if it has one, on the picture, or use Your files to open a folder holding your copy of the game, or films with their <code>.ALL</code>s; they stay in your browser and nothing is uploaded.
         The films join the Film menu under Your files, and Disney's own films, which this site never hosts, join the film library once your files hold them.
         A film draws its own <code>.ALL</code> when it has one; with your game folder open, any film can draw the game's shapes from its <code>RES</code> files instead; otherwise it plays on our open models: stand-ins built from free model packs (<a href={`${base}player/credits/`}>credits and licences</a>), not the original shapes, so some will look wrong.
