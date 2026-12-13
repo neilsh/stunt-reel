@@ -3,8 +3,12 @@
 
 pub mod bands;
 pub mod front;
+pub mod ramp;
 pub mod roof;
+pub mod sawtooth;
+pub mod stilts;
 pub mod symbol;
 pub mod text;
+pub mod tiers;
 pub mod tone;
 pub mod wall;
