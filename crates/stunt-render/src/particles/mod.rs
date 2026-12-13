@@ -842,7 +842,9 @@ impl GrowBuffer {
             return;
         }
         if needed > self.capacity {
-            let capacity = needed.next_power_of_two().max(self.capacity * 2);
+            let capacity = needed
+                .next_power_of_two()
+                .max(self.capacity.saturating_mul(2));
             self.buffer = Some(device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some(label),
                 size: capacity,

@@ -110,12 +110,16 @@ impl OffscreenTarget {
 
         // Texture-to-buffer copies need a 256-byte row pitch; 320 * 4 = 1280 and 320 * 8 = 2560
         // already are one.
-        let padded_row_bytes =
-            (size.width * COLOR_TEXEL_BYTES).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-        let plane_padded_row_bytes =
-            (size.width * PLANE_TEXEL_BYTES).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
-        let buffer_size = u64::from(padded_row_bytes) * u64::from(size.height);
-        let plane_buffer_size = u64::from(plane_padded_row_bytes) * u64::from(size.height);
+        let padded = |texel_bytes: u32| {
+            let row = u64::from(size.width).saturating_mul(u64::from(texel_bytes));
+            let padded = row.next_multiple_of(u64::from(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT));
+            u32::try_from(padded).unwrap_or(u32::MAX)
+        };
+        let padded_row_bytes = padded(COLOR_TEXEL_BYTES);
+        let plane_padded_row_bytes = padded(PLANE_TEXEL_BYTES);
+        let buffer_size = u64::from(padded_row_bytes).saturating_mul(u64::from(size.height));
+        let plane_buffer_size =
+            u64::from(plane_padded_row_bytes).saturating_mul(u64::from(size.height));
         let readback_usage = wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ;
         let readbacks = std::array::from_fn(|_| Readback {
             color: device.create_buffer(&wgpu::BufferDescriptor {
@@ -191,7 +195,7 @@ impl OffscreenTarget {
         overlay: Option<Overlay>,
     ) -> Result<(), RenderError> {
         let readback = self.next_readback;
-        self.next_readback = (readback + 1) % FRAMES_IN_FLIGHT;
+        self.next_readback = readback.saturating_add(1) % FRAMES_IN_FLIGHT;
 
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("stunt_renderer_encoder"),

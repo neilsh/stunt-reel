@@ -69,7 +69,7 @@ use crate::palette::PaletteLut;
 use crate::particles::{ParticleGpu, merge_lights};
 use crate::pick::PickedObject;
 use crate::pipeline::{
-    LAYER_FIRST_ACTOR, LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines, SpritePipelines,
+    LAYER_PROP, ModelUniform, RenderPipelines, ShadowPipelines, SpritePipelines,
 };
 use crate::renderer::{Look, ModernEffects, UploadTimes};
 use crate::rotors::{Rotors, leave_out, rotor_spin};
@@ -379,9 +379,15 @@ impl DrawUniforms {
 
     /// Stages `uniform` after the others and returns its index.
     fn push(&mut self, uniform: &ModelUniform) -> usize {
-        let index = self.staged.len() / self.stride;
+        let index = self.staged.len().checked_div(self.stride).unwrap_or(0);
         self.staged.extend_from_slice(bytemuck::bytes_of(uniform));
-        self.staged.resize((index + 1) * self.stride, 0);
+        let Some(len) = index
+            .checked_add(1)
+            .and_then(|count| count.checked_mul(self.stride))
+        else {
+            return index;
+        };
+        self.staged.resize(len, 0);
         index
     }
 
@@ -393,13 +399,13 @@ impl DrawUniforms {
         queue: &wgpu::Queue,
         layout: &wgpu::BindGroupLayout,
     ) {
-        let needed = self.staged.len() / self.stride;
+        let needed = self.staged.len().checked_div(self.stride).unwrap_or(0);
         if needed == 0 {
             return;
         }
         let capacity = self.gpu.as_ref().map_or(0, |gpu| gpu.capacity);
         if needed > capacity {
-            let capacity = needed.next_power_of_two().max(capacity * 2);
+            let capacity = needed.next_power_of_two().max(capacity.saturating_mul(2));
             self.gpu = Some(self.new_buffer(device, layout, capacity));
         }
         if let Some(gpu) = &self.gpu {
@@ -410,7 +416,7 @@ impl DrawUniforms {
     /// The bind group and dynamic offset of uniform `index`; `None` before any upload, or
     /// for an offset past `u32`.
     fn binding(&self, index: usize) -> Option<(&wgpu::BindGroup, u32)> {
-        let offset = u32::try_from(index * self.stride).ok()?;
+        let offset = u32::try_from(index.checked_mul(self.stride)?).ok()?;
         Some((&self.gpu.as_ref()?.bind_group, offset))
     }
 
@@ -422,7 +428,7 @@ impl DrawUniforms {
     ) -> DrawUniformBuffer {
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("stunt_scene_actor_model_uniforms"),
-            size: (capacity * self.stride) as u64,
+            size: (capacity as u64).saturating_mul(self.stride as u64),
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
@@ -950,6 +956,7 @@ impl SceneRenderer {
                 paint_runs: None,
                 caster_box: None,
             });
+            // The push just above leaves at least one prepared draw.
             world_slices = Some((self.prepared.len() - 1, TaggedSlices { base, decals }));
         }
 
@@ -1017,7 +1024,7 @@ impl SceneRenderer {
         if let Some(rotors) = &mut self.rotors {
             rotors.clear();
         }
-        for ((actor_index, actor), slot) in (0u32..).zip(&frame.actors).zip(0usize..) {
+        for ((actor_index, actor), slot) in (0usize..).zip(&frame.actors).zip(0usize..) {
             // A spinning rotor leaves the opaque draw for the blended one (`Rotors::blur`).
             let blur = spin > 0.0
                 && !actor.shadow_only
@@ -1100,7 +1107,7 @@ impl SceneRenderer {
             {
                 continue;
             }
-            let layer = LAYER_FIRST_ACTOR + actor_index;
+            let layer = stunt_core::frame::actor_layer(actor_index);
             // The shadow lies on the terrain, so all of it is a decal [I5]. PLAYONE's entry
             // sort (`0x1B88`) paints every shadow before every actor; here the depth test
             // keeps the actor in front of its shadow where the two overlap
@@ -1144,6 +1151,7 @@ impl SceneRenderer {
             draw.paint_runs = paint_runs;
             self.prepared.push(draw);
             if let Some(&depth) = actor_depths.get(slot) {
+                // The push just above leaves at least one prepared draw.
                 actor_draws.push((self.prepared.len() - 1, depth));
             }
         }
@@ -1330,7 +1338,7 @@ impl SceneRenderer {
         for (after, _, _, _) in &placed {
             for &record in *after {
                 if let Some(r) = rank.get_mut(record as usize) {
-                    *r += 1;
+                    *r = r.saturating_add(1);
                 }
             }
         }
@@ -2102,7 +2110,7 @@ fn sprite_ir(image: &SpriteImage) -> SodModelIr {
             });
         }
         ir.indices
-            .extend([0, 1, 2, 0, 2, 3].map(|corner| first + corner));
+            .extend([0, 1, 2, 0, 2, 3].map(|corner| first.saturating_add(corner)));
     }
     let root = ir.allocate_node(
         "SPRITE",

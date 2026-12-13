@@ -82,7 +82,7 @@ pub(crate) fn own_apexes_of<'a>(
             .get(next)
             .is_some_and(|s| s.vertices.end as usize <= at)
         {
-            next += 1;
+            next = next.saturating_add(1);
         }
         let sphere = spheres
             .get(next)

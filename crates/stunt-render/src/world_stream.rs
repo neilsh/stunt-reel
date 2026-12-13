@@ -157,7 +157,9 @@ impl WorldSource<'_> {
             return Some(GpuMeshSlice {
                 index_offset: start,
                 index_count: 0,
-                edge_offset: whole.edge_offset.checked_add(arena_index(2 * before))?,
+                edge_offset: whole
+                    .edge_offset
+                    .checked_add(u32::try_from(before).ok()?.checked_mul(2)?)?,
                 edge_count: 0,
                 ..whole
             });
@@ -174,9 +176,11 @@ impl WorldSource<'_> {
         }
         Some(GpuMeshSlice {
             index_offset: start,
-            index_count: end - start,
-            edge_offset: whole.edge_offset.checked_add(arena_index(2 * from))?,
-            edge_count: arena_index(2 * run.len()),
+            index_count: end.checked_sub(start)?,
+            edge_offset: whole
+                .edge_offset
+                .checked_add(u32::try_from(from).ok()?.checked_mul(2)?)?,
+            edge_count: u32::try_from(run.len()).ok()?.checked_mul(2)?,
             ..whole
         })
     }
@@ -305,8 +309,9 @@ impl WorldStream {
             // crossing, in winding order, so the fan from the first keeps the winding.
             let mut polygon = vec![a, b, c];
             for plane in 0..PLANES {
-                let mut next = Vec::with_capacity(polygon.len() + 1);
+                let mut next = Vec::with_capacity(polygon.len().saturating_add(1));
                 for (at, &p) in polygon.iter().enumerate() {
+                    // at < polygon.len(), so at + 1 is at most the length.
                     let q = polygon
                         .get(at + 1)
                         .or_else(|| polygon.first())
@@ -372,8 +377,8 @@ impl WorldStream {
             }
         }
         GpuMeshSlice {
-            index_count: arena_index(self.indices.len()) - slice.index_offset,
-            edge_count: arena_index(self.edges.len()) - slice.edge_offset,
+            index_count: arena_index(self.indices.len()).saturating_sub(slice.index_offset),
+            edge_count: arena_index(self.edges.len()).saturating_sub(slice.edge_offset),
             ..slice
         }
     }
@@ -458,7 +463,10 @@ impl WorldStream {
         // The vertices the slice's triangles name, as one contiguous window: a triangle's
         // outline edge joins two of its own vertices, so the outline needs no more.
         let first = indices.iter().copied().min().unwrap_or(0);
-        let end = indices.iter().copied().max().map_or(0, |last| last + 1);
+        let end = match indices.iter().copied().max() {
+            Some(last) => last.checked_add(1).ok_or(SliceOutsideSource)?,
+            None => 0,
+        };
         let range = first as usize..end as usize;
         let vertices = source
             .vertices
@@ -481,12 +489,19 @@ impl WorldStream {
         // Moving a window by `landed - first` takes each of its vertex numbers to where the
         // vertex landed; no number is below `first`, and every outline number is in the window.
         let landed = arena_index(self.vertices.len());
-        let rebase = |at: u32| at - first + landed;
+        let rebase = |at: u32| {
+            let at = at.checked_sub(first)?;
+            at.checked_add(landed)
+        };
         if edges.iter().any(|&at| !(first..end).contains(&at)) {
             return Err(SliceOutsideSource);
         }
-        self.indices.extend(indices.iter().map(|&at| rebase(at)));
-        self.edges.extend(edges.iter().map(|&at| rebase(at)));
+        for &at in indices {
+            self.indices.push(rebase(at).ok_or(SliceOutsideSource)?);
+        }
+        for &at in edges {
+            self.edges.push(rebase(at).ok_or(SliceOutsideSource)?);
+        }
         self.vertices.extend_from_slice(vertices);
         let streamed_apex = self.apex.len();
         match source.apex {
@@ -530,9 +545,14 @@ impl WorldStream {
             ..slice
         };
         let landed = arena_index(self.vertices.len());
-        self.indices
-            .extend(mesh.indices.iter().map(|&at| at + landed));
-        self.edges.extend(outline.iter().map(|&at| at + landed));
+        for &at in &mesh.indices {
+            self.indices
+                .push(at.checked_add(landed).ok_or(SliceOutsideSource)?);
+        }
+        for &at in outline {
+            self.edges
+                .push(at.checked_add(landed).ok_or(SliceOutsideSource)?);
+        }
         let place = |at: [f32; 3]| placed_position(at, node.pos, node.base_y);
         let sphere = mesh
             .rank_sphere

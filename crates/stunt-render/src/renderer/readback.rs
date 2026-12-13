@@ -32,7 +32,8 @@ fn strip_pitch_padding(padded: &[u8], row_bytes: usize, padded_row_bytes: usize)
         row_bytes <= padded_row_bytes,
         "a row cannot be longer than its pitch"
     );
-    let mut bytes = Vec::with_capacity(row_bytes * (padded.len() / padded_row_bytes));
+    let rows = padded.len().checked_div(padded_row_bytes).unwrap_or(0);
+    let mut bytes = Vec::with_capacity(row_bytes.saturating_mul(rows));
     for row in padded.chunks_exact(padded_row_bytes) {
         bytes.extend_from_slice(row.get(..row_bytes).unwrap_or(row));
     }
@@ -78,7 +79,9 @@ pub(super) fn read_back(
     let mapped = buffer_slice
         .get_mapped_range()
         .map_err(|error| RenderError::Readback(error.to_string()))?;
-    let row_bytes = width as usize * bytes_per_texel as usize;
+    let row_bytes = (width as usize)
+        .checked_mul(bytes_per_texel as usize)
+        .ok_or_else(|| RenderError::Readback("row length overflows usize".to_string()))?;
     let bytes = strip_pitch_padding(&mapped, row_bytes, padded_row_bytes as usize);
     drop(mapped);
     Ok(bytes)

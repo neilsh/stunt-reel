@@ -31,13 +31,18 @@ pub(super) fn paint_credits(
     )]
     let (mode_w, mode_h) = (MODE13H_WIDTH as i32, MODE13H_HEIGHT as i32);
     let [frame_x, frame_y, frame_w, frame_h] = frame.map(u32::cast_signed);
-    // A row count past i32::MAX wraps negative and draws nothing, as it always has.
     let view_rows = viewport_rows.map_or(frame_h, u32::cast_signed).min(frame_h);
+    let bottom = view_rows
+        .checked_mul(mode_h)
+        .and_then(|rows| rows.checked_div(frame_h))
+        .and_then(|rows| rows.checked_sub(1))
+        .unwrap_or(-1);
     let rect = ClipRect {
         left: 0,
         top: 0,
+        // mode_w is the 320-pixel Mode 13h width.
         right: mode_w - 1,
-        bottom: view_rows * mode_h / frame_h - 1,
+        bottom,
     };
     draw_credits(font, lines, rect, &mut |x, y, index| {
         if !(0..mode_w).contains(&x) || !(0..mode_h).contains(&y) {
@@ -48,17 +53,26 @@ pub(super) fn paint_credits(
             reason = "a u8 index cannot leave the 256-entry palette"
         )]
         let (r, g, b) = palette[usize::from(index)];
-        for py in scaled_span(y, mode_h, frame_h).map(|row| frame_y + row) {
-            for px in scaled_span(x, mode_w, frame_w).map(|column| frame_x + column) {
-                // Glyph coordinates are not negative, so neither is the index; skip one if so.
-                let Ok(at) = usize::try_from(py * width + px) else {
+        for py in scaled_span(y, mode_h, frame_h).map(|row| frame_y.saturating_add(row)) {
+            for px in scaled_span(x, mode_w, frame_w).map(|column| frame_x.saturating_add(column)) {
+                let Some(at) = py
+                    .checked_mul(width)
+                    .and_then(|at| at.checked_add(px))
+                    .and_then(|at| usize::try_from(at).ok())
+                else {
+                    continue;
+                };
+                let Some(start) = at.checked_mul(4) else {
+                    continue;
+                };
+                let Some(end) = start.checked_add(3) else {
                     continue;
                 };
                 // A pixel outside the page is clipped, like a glyph outside the mode raster.
                 if let (Some(slot), Some(layer), Some(rgb)) = (
                     page.indices.get_mut(at),
                     page.layers.get_mut(at),
-                    page.rgba.get_mut(at * 4..at * 4 + 3),
+                    page.rgba.get_mut(start..end),
                 ) {
                     *slot = index;
                     *layer = LAYER_OVERLAY;
@@ -140,7 +154,8 @@ pub(super) fn overlay_texel(p: u32, origin: u32, extent: u32, mode: u32) -> Opti
 /// The page pixels, along one axis, that Mode 13h pixel `at` of `from` covers on a page `to`
 /// pixels long.
 fn scaled_span(at: i32, from: i32, to: i32) -> std::ops::Range<i32> {
-    at * to / from..(at + 1) * to / from
+    let scale = |at: i32| at.saturating_mul(to).checked_div(from).unwrap_or(0);
+    scale(at)..scale(at.saturating_add(1))
 }
 
 #[cfg(test)]

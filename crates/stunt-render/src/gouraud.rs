@@ -70,6 +70,7 @@ pub(crate) fn walked(ir: &SodModelIr) -> Walked {
         ) else {
             continue;
         };
+        // count is at least 3, and a vector holds fewer than usize::MAX / 3 elements.
         if slots.len() != 3 * (count - 2) {
             continue;
         }
@@ -81,7 +82,7 @@ pub(crate) fn walked(ir: &SodModelIr) -> Walked {
             };
             let normal = polygon.normals.get(k).map_or(0, |&n| pack_snorm8(n));
             out.vertices.push(vertex);
-            word.push(first + arena_index(k) + 1);
+            word.push(first.saturating_add(arena_index(k)).saturating_add(1));
             let [x, y, z] = vertex.position;
             corners.push(GpuCorner {
                 position: [x, y, z, vertex.floor_bias],
@@ -91,7 +92,11 @@ pub(crate) fn walked(ir: &SodModelIr) -> Walked {
         // The fan the decoder laid down, (0, 1, 2), (0, 2, 3), ..., over the copies.
         for (i, triangle) in slots.as_chunks_mut::<3>().0.iter_mut().enumerate() {
             let i = arena_index(i);
-            *triangle = [base, base + i + 1, base + i + 2];
+            *triangle = [
+                base,
+                base.saturating_add(i).saturating_add(1),
+                base.saturating_add(i).saturating_add(2),
+            ];
         }
     }
     for sphere in &mut out.rank_spheres {

@@ -12,10 +12,12 @@ pub(super) fn four_by_three(width: u32, height: u32) -> [u32; 4] {
     match (u64::from(width) * 3).cmp(&(u64::from(height) * 4)) {
         Ordering::Greater => {
             let frame_width = (height.saturating_mul(4) / 3).max(1);
+            // This branch holds 3 * width > 4 * height, so frame_width is below width.
             [(width - frame_width) / 2, 0, frame_width, height]
         }
         Ordering::Less => {
             let frame_height = (width.saturating_mul(3) / 4).max(1);
+            // This branch holds 3 * width < 4 * height, so frame_height is below height.
             [0, (height - frame_height) / 2, width, frame_height]
         }
         Ordering::Equal => [0, 0, width, height],
@@ -75,13 +77,13 @@ pub(super) fn widening(width: u32, height: u32) -> f32 {
 pub(super) fn bars(width: u32, height: u32, frame: [u32; 4]) -> [[u32; 4]; 2] {
     let [x, y, frame_width, frame_height] = frame;
     if x > 0 || frame_width < width {
-        let right = x + frame_width;
+        let right = x.saturating_add(frame_width);
         [
             [0, 0, x, height],
             [right, 0, width.saturating_sub(right), height],
         ]
     } else {
-        let bottom = y + frame_height;
+        let bottom = y.saturating_add(frame_height);
         [
             [0, 0, width, y],
             [0, bottom, width, height.saturating_sub(bottom)],

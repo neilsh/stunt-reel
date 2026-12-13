@@ -119,7 +119,7 @@ impl LabelPass {
             &pixels,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(self.columns * 4),
+                bytes_per_row: Some(self.columns.saturating_mul(4)),
                 rows_per_image: Some(self.rows),
             },
             self.texture.size(),

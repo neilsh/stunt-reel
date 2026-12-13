@@ -139,6 +139,7 @@ struct TimeOfDay {
 /// `PLAYONE`'s night term for `variable_13`: `|variable 13| - 0x2000`, clamped to `0..=0x4000`
 /// (`PaletteControls::film_palette`).
 fn night_term(variable_13: u16) -> i32 {
+    // The absolute value of an i16 is at most 0x8000, so the difference stays inside i32.
     (i32::from(variable_13.cast_signed()).abs() - 0x2000).clamp(0, 0x4000)
 }
 
@@ -1014,8 +1015,11 @@ impl CameraController {
             reason = "clamped to 0..=65535 first, PLAYONE's 16-bit high word"
         )]
         let high = largest as u16;
+        // A u16 has at most 16 leading zeros, so this is 1..=17.
         let s = 17 - high.leading_zeros();
-        let shift = (u32::from(tape.scale_index) + s).checked_sub(16)?;
+        let shift = u32::from(tape.scale_index)
+            .checked_add(s)?
+            .checked_sub(16)?;
         // The model frame is the raw frame turned half a turn about z.
         let turn = glam::Mat3::from_diagonal(Vec3::new(-1.0, -1.0, 1.0));
         let raw = lensed * rotation * turn;
@@ -1455,7 +1459,7 @@ pub(crate) fn edge_brush_instances(view_width: f32, columns: f32) -> u32 {
             reason = "s is a whole number above 1 that a page width bounds far below u32::MAX"
         )]
         let s = s as u32;
-        2 * s
+        s.saturating_mul(2)
     }
 }
 
@@ -1687,6 +1691,12 @@ mod tests {
         let widen = (16.0 / 9.0) / (4.0 / 3.0);
         assert_eq!(edge_brush_instances(1280.0, raster_columns(widen)), 6);
         assert_eq!(edge_brush_instances(960.0, 320.0), 6);
+    }
+
+    #[test]
+    fn edge_brush_instances_saturates_instead_of_wrapping() {
+        // `f32::MAX as u32` is `u32::MAX`, whose doubled count used to overflow.
+        assert_eq!(edge_brush_instances(f32::MAX, 1.0), u32::MAX);
     }
 
     #[test]

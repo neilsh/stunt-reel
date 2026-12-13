@@ -138,9 +138,9 @@ impl SkyLayout {
 /// `PLAYONE`'s depth row shift `0x229E` for a lens zoom: the screen rows are scaled by a
 /// mantissa below 1 and depth by `2^-shift` ([`research/playone-exe/lod.md`] section 2.2).
 fn depth_shift(zoom: f64) -> i32 {
-    let mut shift = 0;
+    let mut shift = 0i32;
     while zoom / f64::from(1 << shift) > 1.0 + 1e-9 && shift < 15 {
-        shift += 1;
+        shift = shift.saturating_add(1);
     }
     shift
 }
@@ -152,7 +152,7 @@ fn depth_shift(zoom: f64) -> i32 {
     reason = "screen coordinates of on-screen or clipped points fit in i32"
 )]
 fn to_pixel(centre: f64, offset: f64) -> i32 {
-    centre.floor() as i32 + offset.trunc() as i32
+    (centre.floor() as i32).saturating_add(offset.trunc() as i32)
 }
 
 /// The view matrix the sky drawer reads at `work:0x80C0`, in `DOS` axes: Q15 rows, the two
@@ -165,6 +165,7 @@ impl ZoomedRows {
     /// and depth, each the floor of the 32-bit sum over 65,536.
     fn transform(&self, point: [i32; 3]) -> [i32; 3] {
         self.0.map(|row| {
+            // The rows are Q15 words and the points 16-bit, so each product and the sum fit i64.
             let sum: i64 = row
                 .iter()
                 .zip(point)
@@ -186,7 +187,10 @@ impl ZoomedRows {
     /// length above `0x7FFF` (`0x8CBE`) is left out.
     fn heading_step(&self) -> [i32; 2] {
         let [x, _, z] = self.0[2];
-        let length = (i64::from(x).pow(2) + i64::from(z).pow(2)).isqrt();
+        let length = i64::from(x)
+            .pow(2)
+            .saturating_add(i64::from(z).pow(2))
+            .isqrt();
         let step = |w: i32| {
             if length == 0 {
                 0x3FFF >> 4
@@ -195,6 +199,7 @@ impl ZoomedRows {
                     clippy::cast_possible_truncation,
                     reason = "|w| is at most the length, so the quotient is at most 0x4000"
                 )]
+                // w >> 2 is an i32, so its 16-bit shift fits i64; length is nonzero here.
                 let quotient = ((i64::from(w >> 2) << 16) / length) as i32;
                 quotient >> 4
             }
@@ -262,26 +267,29 @@ impl SkyCamera {
         let mut above = SKY_ZENITH_INDEX;
         let mut last_drawn = None;
         if largest != 0 {
-            let mut halves = 1;
+            let mut halves = 1i32;
             while (largest >> halves) > 0x200 {
-                halves += 1;
+                halves = halves.saturating_add(1);
             }
             let [ux, uy] = down.map(|c| c >> halves);
             // 0x8C88: the walk's 16.16 step, |uy| / |ux|, left as it was when ux is 0, where
             // no edge spans more than one row.
             if ux != 0 {
+                // Halving above left |uy| at most 0x200, so its 16-bit shift fits u32.
                 walk.step = (uy.unsigned_abs() << 16) / ux.unsigned_abs();
             }
             let [step_x, step_z] = rows.heading_step();
             for j in 0..=LAST_EDGE {
                 #[expect(clippy::cast_possible_wrap, reason = "an edge number is at most 14")]
                 let along = j as i32;
+                // along is 0..=14, and a heading step is at most 0x400, so these fit i32.
                 let point = [step_x * along, -2048 + 128 * along, step_z * along];
                 match (self.edge(&rows, point, [ux, uy]), edges.is_empty()) {
                     (None, true) => {}
                     (None, false) => break,
                     (Some(span), first) => {
                         if first {
+                            // j is an edge number, at most LAST_EDGE.
                             above = SKY_ZENITH_INDEX + j;
                         }
                         edges.push((span, SKY_ZENITH_INDEX + j + 1));
@@ -336,8 +344,15 @@ impl SkyCamera {
         )]
         let [columns, rows] = self.size.map(|s| s.round() as i32);
         // The band loop raised the bottom bound by one row (0x8D0D).
-        let [x0, y0, x1, y1] =
-            clip_segment([x - uy, y + ux, x + uy, y - ux], [0, columns - 1, 0, rows])?;
+        let [x0, y0, x1, y1] = clip_segment(
+            [
+                x.saturating_sub(uy),
+                y.saturating_add(ux),
+                x.saturating_add(uy),
+                y.saturating_sub(ux),
+            ],
+            [0, columns.saturating_sub(1), 0, rows],
+        )?;
         Some(if y0 <= y1 { [x0, y0, y1] } else { [x1, y1, y0] })
     }
 
@@ -391,13 +406,18 @@ fn screen_pixel(word: i32, depth: i32, unit: f64, centre: f64) -> i32 {
         clippy::cast_possible_truncation,
         reason = "an edge on or near the raster fits in i32"
     )]
-    let offset = (unit * i64::from(word) / i64::from(depth)) as i32;
+    let offset = unit
+        .saturating_mul(i64::from(word))
+        .checked_div(i64::from(depth))
+        .map_or(0, |offset| {
+            offset.clamp(i64::from(i32::MIN), i64::from(i32::MAX)) as i32
+        });
     #[expect(
         clippy::cast_possible_truncation,
         reason = "the raster centre fits in i32"
     )]
     let centre = centre.floor() as i32;
-    centre + offset
+    centre.saturating_add(offset)
 }
 
 /// The segment `[x0, y0, x1, y1]` clipped to the rectangle `[left, right, top, bottom]`, edges

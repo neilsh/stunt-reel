@@ -236,7 +236,7 @@ impl PaintOrder {
                     continue;
                 };
                 let at = t as usize * 3;
-                let Some(tri) = self.indices.get(at..at + 3) else {
+                let Some(tri) = at.checked_add(3).and_then(|end| self.indices.get(at..end)) else {
                     continue;
                 };
                 let start = arena_index(out.len());

@@ -40,13 +40,13 @@ pub(crate) struct StreamLayout {
 
 /// `count` items of `stride` bytes laid out from `start`, with the section's end.
 fn section(start: u64, count: usize, stride: usize) -> Range<u64> {
-    let bytes = count as u64 * stride as u64;
+    let bytes = (count as u64).saturating_mul(stride as u64);
     assert!(
         bytes.is_multiple_of(wgpu::COPY_BUFFER_ALIGNMENT)
             && start.is_multiple_of(wgpu::COPY_BUFFER_ALIGNMENT),
         "a section is a whole number of 4 B words"
     );
-    start..start + bytes
+    start..start.saturating_add(bytes)
 }
 
 /// The sections of `stream` back to back: vertices, apex, indices, then outline indices, each
@@ -109,11 +109,15 @@ const WRITE_CHUNK: usize = 4096;
 fn dirty_runs(new: &[u8], old: &[u8]) -> Vec<Range<usize>> {
     let mut runs: Vec<Range<usize>> = Vec::new();
     for (i, piece) in new.chunks(WRITE_CHUNK).enumerate() {
-        let start = i * WRITE_CHUNK;
-        if old.get(start..start + piece.len()) == Some(piece) {
+        let Some(start) = i.checked_mul(WRITE_CHUNK) else {
+            break;
+        };
+        let Some(end) = start.checked_add(piece.len()) else {
+            break;
+        };
+        if old.get(start..end) == Some(piece) {
             continue;
         }
-        let end = start + piece.len();
         match runs.last_mut() {
             Some(run) if run.end == start => run.end = end,
             _ => runs.push(start..end),
@@ -138,14 +142,16 @@ pub struct StreamBytes {
 impl StreamBytes {
     /// Adds one frame: `streamed` packed bytes and the `runs` its write copies.
     fn add_frame(&mut self, streamed: u64, runs: &[Range<usize>]) {
-        self.streamed += streamed;
-        self.written += runs.iter().map(|run| run.len() as u64).sum::<u64>();
+        self.streamed = self.streamed.saturating_add(streamed);
+        self.written = self
+            .written
+            .saturating_add(runs.iter().map(|run| run.len() as u64).sum::<u64>());
     }
 
     /// Adds one frame of `len` bytes written whole.
     fn add_whole(&mut self, len: u64) {
-        self.streamed += len;
-        self.written += len;
+        self.streamed = self.streamed.saturating_add(len);
+        self.written = self.written.saturating_add(len);
     }
 }
 
@@ -173,7 +179,7 @@ impl ChunkSpan {
 
     /// The span's sections laid out back to back, as [`layout`] lays out a whole stream.
     fn layout(&self) -> StreamLayout {
-        let count = |range: &Range<u32>| (range.end - range.start) as usize;
+        let count = |range: &Range<u32>| range.end.saturating_sub(range.start) as usize;
         sections(
             count(&self.vertices),
             count(&self.indices),
@@ -189,7 +195,7 @@ pub(crate) fn chunk_spans(ends: &[StreamEnd], limit: u64) -> (Vec<ChunkSpan>, us
     let fits =
         |start: StreamEnd, end: StreamEnd| ChunkSpan::between(start, end).layout().len <= limit;
     let mut spans = Vec::new();
-    let mut left_out = 0;
+    let mut left_out = 0usize;
     let mut start = StreamEnd::default();
     let mut last = start;
     for &end in ends {
@@ -204,7 +210,7 @@ pub(crate) fn chunk_spans(ends: &[StreamEnd], limit: u64) -> (Vec<ChunkSpan>, us
         if fits(start, end) {
             last = end;
         } else {
-            left_out += 1;
+            left_out = left_out.saturating_add(1);
             start = end;
             last = end;
         }
@@ -241,7 +247,7 @@ fn pack(stream: &WorldStream, span: &ChunkSpan, mut put: impl FnMut(&[u8])) {
         }
         for piece in list.chunks(REBASE_PIECE) {
             rebased.clear();
-            rebased.extend(piece.iter().map(|&at| at - base));
+            rebased.extend(piece.iter().map(|&at| at.saturating_sub(base)));
             put(bytemuck::cast_slice(&rebased));
         }
     }
@@ -385,10 +391,13 @@ impl StreamBuffers {
                     chunk.layout = StreamLayout::default();
                     continue;
                 };
-                let mut at = 0;
+                let mut at = 0usize;
                 pack(stream, &chunk.span, |bytes| {
-                    view.slice(at..at + bytes.len()).copy_from_slice(bytes);
-                    at += bytes.len();
+                    let Some(end) = at.checked_add(bytes.len()) else {
+                        return;
+                    };
+                    view.slice(at..end).copy_from_slice(bytes);
+                    at = end;
                 });
                 debug_assert_eq!(
                     at as u64, chunk.layout.len,
@@ -424,7 +433,7 @@ impl StreamBuffers {
             ) else {
                 continue;
             };
-            rpass.draw_indexed(start..start + mesh.index_count, 0, 0..1);
+            rpass.draw_indexed(start..start.saturating_add(mesh.index_count), 0, 0..1);
         }
     }
 
@@ -447,7 +456,11 @@ impl StreamBuffers {
             ) else {
                 continue;
             };
-            rpass.draw_indexed(start..start + mesh.edge_count, 0, 0..instances);
+            rpass.draw_indexed(
+                start..start.saturating_add(mesh.edge_count),
+                0,
+                0..instances,
+            );
         }
     }
 
@@ -489,7 +502,7 @@ impl StreamBuffers {
             rpass.set_index_buffer(buffer.slice(indices), wgpu::IndexFormat::Uint32);
             *bound = Some(at);
         }
-        Some(offset - held.start)
+        offset.checked_sub(held.start)
     }
 }
 
