@@ -6,6 +6,7 @@ import { readCatalogue, type Film } from "./library/catalogue";
 import { Library } from "./library/dialog";
 import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
 import type { FitReply, FitRequest, FitZip } from "./fit-worker.ts";
+import { FpsMeter, formatFps } from "./fps";
 import { effectiveOrder, FitGeneration, orderZipsToFetch, zipsToFetch, type LazyZip, type OrderZip } from "./lazy-packs";
 import { isDefaultPacks, movePack, readPacks, serializePacks, setKept, type PackSetting } from "./packs";
 import { createPreviewStrip, type PreviewStrip } from "./previews";
@@ -41,6 +42,11 @@ const previewsStrip = $<HTMLDivElement>("previews-strip");
 const debug = new URLSearchParams(location.search).has("debug");
 /** `?noclip` opens the device without clip-distances, as an adapter lacking them does (#2136). */
 const noClip = new URLSearchParams(location.search).has("noclip");
+/** `?fps` in the address starts the frame-rate readout on (#2587); `g` toggles it. */
+const fpsFlag = new URLSearchParams(location.search).has("fps");
+let fpsOn = fpsFlag;
+const fpsMeter = new FpsMeter();
+const fpsBox = $<HTMLDivElement>("fps-readout");
 const pickBox = $<HTMLDivElement>("pick-box");
 const inspector = $<HTMLElement>("inspector");
 
@@ -699,6 +705,13 @@ function setPaused(on: boolean) {
   if (audio && soundOn) (on ? audio.suspend() : audio.resume()).catch(() => {});
 }
 
+/** Turns the frame-rate readout on or off; its figures start afresh. */
+function setFps(on: boolean) {
+  fpsOn = on;
+  fpsBox.hidden = !on;
+  fpsMeter.reset();
+}
+
 /** ←/→ pause and step one tick; , and . jump to the previous and next camera cut. */
 function wireSeekKeys() {
   const ignored = (event: KeyboardEvent) => {
@@ -716,6 +729,8 @@ function wireSeekKeys() {
       event.preventDefault();
       const moved = event.key === "," ? player.previous_cut() : player.next_cut();
       if (!moved) say(event.key === "," ? "No camera cut before this point." : "No camera cut after this point.");
+    } else if (event.key === "g" || event.key === "G") {
+      setFps(!fpsOn);
     } else {
       return;
     }
@@ -1114,6 +1129,18 @@ function tick(now: number) {
     const text = `${cameraSelect.selectedOptions[0].text} is not in the film now: showing the film's camera`;
     if (cameraNote.textContent !== text) cameraNote.textContent = text;
   }
+  if (fpsOn) {
+    if (paused) fpsMeter.reset();
+    else fpsMeter.push(now);
+    const f = fpsMeter.figures();
+    stats.fps = paused ? 0 : (f?.fps ?? 0);
+    if (f) {
+      stats.frameMeanMs = f.meanMs;
+      stats.frameWorstMs = f.worstMs;
+    }
+    const text = formatFps(f, paused);
+    if (fpsBox.textContent !== text) fpsBox.textContent = text;
+  }
   requestAnimationFrame(tick);
 }
 
@@ -1177,6 +1204,7 @@ async function main() {
   });
   wireSteering();
   if (debug) wireInspector();
+  setFps(fpsFlag);
   filmSelect.addEventListener("change", () => void load());
   shapesSelect.addEventListener("change", changeShapes);
   lookSelect.addEventListener("change", changeLook);
