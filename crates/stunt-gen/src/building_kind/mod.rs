@@ -813,7 +813,7 @@ fn params(
     }
 }
 
-fn warehouse(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
+fn warehouse(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     let (wall, roof) = pick(
         &mut r.tone,
         &[
@@ -833,7 +833,11 @@ fn warehouse(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     let ridge_along = r.roof.chance(0.5);
     let door = darker(wall, 0.45);
     let mut masses = Vec::new();
-    match pick(&mut r.plan, &[0, 1, 2]) {
+    let base = pick(&mut r.plan, &[0, 1, 2]);
+    // Its own stream picks the three-bay row, so every other plan keeps its seeds.
+    let three_bays = pick(&mut Rng::new(site.seed, "bays"), &[0, 1, 2, 3]) == 3;
+    let plan = if three_bays { 3 } else { base };
+    match plan {
         // One shed.
         0 => masses.push(mass(f, [0.0, 0.0, 1.0, 1.0], 1.0)),
         // Two bays side by side, one lower.
@@ -849,7 +853,7 @@ fn warehouse(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
             masses.push(mass(f, [m, 0.0, 1.0, 1.0], b));
         }
         // A shed with a low office at a front corner.
-        _ => {
+        2 => {
             let a = grid(&mut r.plan, 0.2, 0.35);
             let depth = grid(&mut r.plan, 0.3, 0.5);
             let left = r.plan.chance(0.5);
@@ -865,15 +869,37 @@ fn warehouse(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
             office.door = Some(ASPHALT);
             masses.push(office);
         }
+        // Three gable sheds across the back half of a paved lot.
+        _ => {
+            let mut yard = mass(f, [0.0, 0.0, 1.0, 1.0], 0.05);
+            yard.roof = Roof::Flat;
+            yard.wall = Some(ROAD);
+            yard.roof_colour = Some(ASPHALT);
+            yard.storeys = Some(0);
+            for (u0, u1) in [(0.0, 0.35), (0.35, 0.65), (0.65, 1.0)] {
+                let mut shed = mass(f, [u0, 0.5, u1, 1.0], 0.95);
+                shed.y0 = 0.05;
+                shed.roof = Roof::Gable;
+                shed.ridge = Some(f.ridge(false));
+                shed.pitch = Some(grid(&mut r.roof, 0.2, 0.35));
+                shed.door = Some(door);
+                shed.door_at = Some([0.3, 0.7, r.plan.range(0.45, 0.6)]);
+                shed.storeys = Some(0);
+                masses.push(shed);
+            }
+            masses.push(yard);
+        }
     }
-    for m in masses.iter_mut().filter(|m| m.windows.is_none()) {
-        m.roof = shed_roof;
-        m.ridge = Some(f.ridge(ridge_along));
-        m.low = Some(f.back());
-        m.pitch = Some(r.roof.range(0.2, 0.35));
-        m.door = Some(door);
-        m.door_at = Some([0.3, 0.7, r.plan.range(0.45, 0.6)]);
-        m.storeys = Some(0);
+    if !three_bays {
+        for m in masses.iter_mut().filter(|m| m.windows.is_none()) {
+            m.roof = shed_roof;
+            m.ridge = Some(f.ridge(ridge_along));
+            m.low = Some(f.back());
+            m.pitch = Some(r.roof.range(0.2, 0.35));
+            m.door = Some(door);
+            m.door_at = Some([0.3, 0.7, r.plan.range(0.45, 0.6)]);
+            m.storeys = Some(0);
+        }
     }
     if let Some(m) = masses.first_mut()
         && r.sign.chance(0.6)
@@ -1425,5 +1451,117 @@ mod tests {
                 .count();
             assert!(unique >= 4, "{kind:?}: {unique} distinct of 8");
         }
+    }
+
+    #[test]
+    fn warehouse_three_bays_build_gable_sheds_in_the_back_half() {
+        let p = KindParams {
+            kind: Kind::Warehouse,
+            front: None,
+            style: None,
+            features: Vec::new(),
+        };
+        let site = |seed| Site {
+            size: [12.0, 7.0, 9.0],
+            seed,
+            budget: 2000,
+        };
+        let (seed, d, sheds) = (0..64)
+            .find_map(|seed| {
+                let d = design(&p, &site(seed));
+                let sheds: Vec<Mass> = d
+                    .masses
+                    .iter()
+                    .filter(|m| m.rect[1] >= 0.5 - 1e-4 && m.roof == Roof::Gable)
+                    .cloned()
+                    .collect();
+                (sheds.len() == 3).then_some((seed, d, sheds))
+            })
+            .expect("a seed draws three gable sheds");
+        for m in &sheds {
+            assert_eq!(m.ridge, Some(Axis::Z), "seed {seed}: front-to-back ridges");
+            let w = m.rect[2] - m.rect[0];
+            assert!((0.25..=0.4).contains(&w), "seed {seed}: bay width {w}");
+        }
+        let wall = |m: &Mass| m.wall.unwrap_or(d.wall);
+        let mut walls = sheds.iter().map(wall);
+        if let Some(first) = walls.next() {
+            assert!(
+                walls.all(|w| w == first),
+                "seed {seed}: the sheds share a wall colour"
+            );
+        }
+    }
+
+    #[test]
+    fn the_06f4_row_builds_three_gable_sheds_in_the_back_half() {
+        let p = KindParams {
+            kind: Kind::Warehouse,
+            front: None,
+            style: Some(Style::Industrial),
+            features: Vec::new(),
+        };
+        let site = Site {
+            size: [12.0, 7.0, 9.0],
+            seed: 1780,
+            budget: 2000,
+        };
+        let d = design(&p, &site);
+        check_up_to(&d, DESIGN_MASSES).unwrap();
+        let sheds: Vec<&Mass> = d
+            .masses
+            .iter()
+            .filter(|m| m.rect[1] >= 0.5 - 1e-4 && m.roof == Roof::Gable)
+            .collect();
+        assert_eq!(sheds.len(), 3, "0x06F4 is a row of three gable sheds");
+        let wall = |m: &Mass| m.wall.unwrap_or(d.wall);
+        let mut walls = sheds.iter().map(|m| wall(m));
+        if let Some(first) = walls.next() {
+            assert!(
+                walls.all(|w| w == first),
+                "0x06F4's sheds share a wall colour"
+            );
+        }
+        let mut m = Model::new();
+        BuildingKind::build(&p, &site, &mut m);
+        assert!(m.tris() <= site.budget, "0x06F4 within budget");
+    }
+
+    #[test]
+    fn warehouse_three_bay_form_is_valid_for_the_kinds_seeds() {
+        let mut bays = 0;
+        for seed in 0..12 {
+            for size in [[12.0, 7.0, 9.0], [6.0, 14.0, 20.0], [30.0, 9.0, 12.0]] {
+                for front in [None, Some(Side::E)] {
+                    let p = KindParams {
+                        kind: Kind::Warehouse,
+                        front,
+                        style: Some(Style::Industrial),
+                        features: Vec::new(),
+                    };
+                    let site = Site {
+                        size,
+                        seed,
+                        budget: 2000,
+                    };
+                    let d = design(&p, &site);
+                    check_up_to(&d, DESIGN_MASSES).unwrap_or_else(|e| {
+                        panic!("seed {seed} size {size:?} front {front:?}: {e}")
+                    });
+                    let mut m = Model::new();
+                    BuildingKind::build(&p, &site, &mut m);
+                    assert!(m.tris() <= site.budget, "seed {seed} within budget");
+                    if d.masses
+                        .iter()
+                        .filter(|m| m.rect[1] >= 0.5 - 1e-4 && m.h > 0.5)
+                        .count()
+                        == 3
+                    {
+                        bays += 1;
+                    }
+                }
+            }
+        }
+        assert!(bays > 0, "the KINDS seeds include the three-bay row");
     }
 }
