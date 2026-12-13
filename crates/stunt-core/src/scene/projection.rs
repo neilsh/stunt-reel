@@ -1,8 +1,11 @@
 //! Camera projection: the view camera, facing and lifted matrices, LOD gates and bounds.
 
+use std::collections::HashSet;
+
 use crate::contracts::trajectory::PLAYONE_FOV_Y_DEGREES;
 use crate::contracts::{CameraTransform, SodModelIr, VisibilityCondition};
-use crate::world::{GateNode, LodSpan};
+use crate::flm::FilmTimeline;
+use crate::world::{GateNode, LodSpan, SceneryTree, place_props_among};
 
 /// Column-major identity matrix.
 pub(super) const IDENTITY_MATRIX: [f32; 16] = [
@@ -346,6 +349,48 @@ pub(super) fn lod_spans(cameras: &[CameraTransform]) -> Vec<LodSpan> {
     spans
 }
 
+/// How many props the scenery walk places along `timeline`'s camera path through `scenery`, at
+/// `detail` times `PLAYONE`'s level of detail with only the shape ids `models` placeable; `None`
+/// for a film with no slices.
+///
+/// Taken before the sub-pixel cull, so it is at least the [`super::WorldStats::props_placed`]
+/// of a scene loaded with these models at this detail.
+#[expect(
+    clippy::implicit_hasher,
+    reason = "the walk's `place_props_among` takes the default hasher's set, so a generic one would not reach it"
+)]
+#[must_use]
+pub fn film_prop_count(
+    timeline: &FilmTimeline,
+    scenery: SceneryTree<'_>,
+    models: &HashSet<u16>,
+    detail: u8,
+) -> Option<usize> {
+    let cameras: Vec<CameraTransform> = timeline
+        .slices()
+        .iter()
+        .map(|slice| slice.record.camera)
+        .collect();
+    prop_count(&cameras, scenery, models, detail)
+}
+
+/// [`film_prop_count`] for the slice cameras `cameras` (time order).
+fn prop_count(
+    cameras: &[CameraTransform],
+    scenery: SceneryTree<'_>,
+    models: &HashSet<u16>,
+    detail: u8,
+) -> Option<usize> {
+    if cameras.is_empty() {
+        return None;
+    }
+    Some(
+        place_props_among(scenery, models, &lod_spans(cameras), detail)
+            .props
+            .len(),
+    )
+}
+
 /// Largest magnification over PLAYONE's default lens that `cameras` draw, at least 1.0,
 /// so a caller-built timeline with a narrow base is covered too. Base and lens interpolate
 /// separately between slices, so each interval is bounded by its narrower base under
@@ -373,12 +418,9 @@ pub(super) fn max_magnification(cameras: &[CameraTransform]) -> f32 {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashSet;
-
     use super::*;
     use crate::contracts::trajectory::DEFAULT_CAMERA_LENS;
     use crate::flm::blend_camera;
-    use crate::world::place_props_among;
 
     /// The default authored camera with this field of view and lens.
     fn camera(fov_degrees: f32, lens: u16) -> CameraTransform {
@@ -721,6 +763,37 @@ mod tests {
             }
             assert!(opened > 0, "timeline {index} opened no gate");
         }
+    }
+
+    #[test]
+    fn film_prop_count_follows_the_camera_path_and_the_placeable_shapes() {
+        let words = scn(&one_node());
+        let tree = || SceneryTree::Scn(&words);
+        let at = |eye: [f32; 3]| CameraTransform {
+            eye,
+            target: [300.0, 0.0, 0.0],
+            lens: DEFAULT_CAMERA_LENS,
+            ..CameraTransform::default()
+        };
+        let both = HashSet::from([LEAF, STAND_IN]);
+        // 20 m from the node: inside its reach, so both branches are placed.
+        assert_eq!(
+            prop_count(&[at([300.0, 0.0, 20.0])], tree(), &both, 1),
+            Some(2)
+        );
+        // About 6.9 km away: only the stand-in.
+        assert_eq!(
+            prop_count(&[at([5000.0, 0.0, 5000.0])], tree(), &both, 1),
+            Some(1)
+        );
+        // A shape with no model is not placed.
+        let stand_in_only = HashSet::from([STAND_IN]);
+        assert_eq!(
+            prop_count(&[at([300.0, 0.0, 20.0])], tree(), &stand_in_only, 1),
+            Some(1)
+        );
+        // No cameras, no count.
+        assert_eq!(prop_count(&[], tree(), &both, 1), None);
     }
 
     /// The facing matrix stands the model at its position with `+Y` up and turns its `+Z`

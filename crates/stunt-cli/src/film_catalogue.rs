@@ -6,7 +6,7 @@
 //! `community`, it reads, binds only stock shapes and loaded in the last sweep; otherwise it
 //! names why the film is held.
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::fs;
 use std::io::Write as _;
@@ -18,13 +18,18 @@ use flate2::write::GzEncoder;
 use serde::Deserialize;
 use sha2::{Digest as _, Sha256};
 use stunt_core::flm::{FilmTimeline, FlmDocument};
-use stunt_core::world::EXPLOSION_SHAPES;
+use stunt_core::island::PlayerIsland;
+use stunt_core::scene::film_prop_count;
+use stunt_core::world::{EXPLOSION_SHAPES, SceneryTree, scenery_shape_ids};
 use stunt_player::events::{EventKind, film_events};
 
 use crate::film_shapes::shape_counts;
 
 /// The catalogue's header row.
-pub(crate) const HEADER: &str = "id,sha256,flm_bytes,gz_bytes,collection,source,hosting,names,alls,ticks,cuts,explosions,titles,shapes,custom,wrong_kind,title,author,year";
+pub(crate) const HEADER: &str = "id,sha256,flm_bytes,gz_bytes,collection,source,hosting,names,alls,ticks,cuts,explosions,titles,props,shapes,custom,wrong_kind,title,author,year";
+
+/// The scenery detail the `props` count is taken at: `PLAYONE`'s own, the classic look's.
+const PROPS_DETAIL: u8 = 1;
 
 /// `film-catalogue` options as clap parses them.
 #[derive(Debug, Parser)]
@@ -63,9 +68,12 @@ struct Args {
     #[arg(long, value_name = "CSV", default_value = "data/films/creators.csv")]
     creators: PathBuf,
     /// Where to write the catalogue (default: stdout)
-    /// Where to write the catalogue (default: stdout)
     #[arg(long, value_name = "CSV")]
     out: Option<PathBuf>,
+    /// The `PLAYONE.EXE` whose island tree the `props` count walks (default: the playone-dist
+    /// kit's in the data root)
+    #[arg(long, value_name = "PLAYONE.EXE")]
+    player: Option<PathBuf>,
 }
 
 /// Help text for `stuntreel film-catalogue`, also listed under the main `--help`.
@@ -80,6 +88,13 @@ pub(crate) fn usage() -> String {
 pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> {
     let argv = std::iter::once("stuntreel film-catalogue".to_string()).chain(args);
     let args = Args::try_parse_from(argv).unwrap_or_else(|e| e.exit());
+    let player = args
+        .player
+        .clone()
+        .or_else(crate::island_features::find_kit_player)
+        .ok_or("no PLAYONE.EXE for the props count: fetch the kit with `mise run public-assets -- fetch`, or pass --player")?;
+    let island = PlayerIsland::from_exe(&read(&player)?)
+        .map_err(|e| format!("{}: {e}", player.display()))?;
     let inputs = Inputs {
         sources: read_sources(&args.sources)?,
         stock: csv_column(&args.stock, "id")?
@@ -94,6 +109,7 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
         },
         titles: column_map(&args.titles, "id", "title")?,
         creators: creators(&args.creators)?,
+        island: Some(IslandTree::new(island.tree)),
     };
     let root = match args.films {
         Some(dir) => dir,
@@ -129,6 +145,8 @@ pub(crate) struct Inputs {
     pub(crate) titles: HashMap<String, String>,
     /// Creator initials, year and readme title by film id.
     pub(crate) creators: HashMap<String, Creator>,
+    /// The island tree the `props` count walks; `None` leaves `props` blank.
+    pub(crate) island: Option<IslandTree>,
 }
 
 /// Who made a film and when, as its readme or the curator's inventory says.
@@ -140,6 +158,26 @@ pub(crate) struct Creator {
     pub(crate) year: String,
     /// Title its readme gives, the last title to fall back on.
     pub(crate) readme_title: String,
+}
+
+/// The island tree the `props` count walks, with every shape id it names.
+#[derive(Debug, Clone)]
+pub(crate) struct IslandTree {
+    /// The tree as `PLAYONE`'s image holds it ([`PlayerIsland::tree`]).
+    tree: Vec<u8>,
+    /// Every shape id the tree names, all counted as placeable.
+    shapes: HashSet<u16>,
+}
+
+impl IslandTree {
+    /// The tree `tree` (`PLAYONE` image words) and its shape ids.
+    pub(crate) fn new(tree: Vec<u8>) -> Self {
+        let shapes = scenery_shape_ids(SceneryTree::Image(&tree))
+            .shapes
+            .into_iter()
+            .collect();
+        Self { tree, shapes }
+    }
 }
 
 /// One `.FLM` file found under the corpus.
@@ -333,12 +371,15 @@ struct Facts {
     cuts: usize,
     explosions: usize,
     titles: usize,
+    /// Props the scenery walk places at [`PROPS_DETAIL`] ([`film_prop_count`]); `None` without
+    /// an island tree or slices.
+    props: Option<usize>,
     shapes: Vec<u16>,
     /// The first credits line the film draws, as printable text.
     credit: Option<String>,
 }
 
-fn facts(bytes: &[u8]) -> Option<Facts> {
+fn facts(bytes: &[u8], island: Option<&IslandTree>) -> Option<Facts> {
     let doc = FlmDocument::from_bytes(bytes).ok()?;
     let timeline = FilmTimeline::from_bytes(bytes).ok()?;
     let events = film_events(&timeline, |id| EXPLOSION_SHAPES.contains(&id));
@@ -348,6 +389,14 @@ fn facts(bytes: &[u8]) -> Option<Facts> {
         cuts: count(EventKind::Cut),
         explosions: count(EventKind::Explosion),
         titles: count(EventKind::Title),
+        props: island.and_then(|i| {
+            film_prop_count(
+                &timeline,
+                SceneryTree::Image(&i.tree),
+                &i.shapes,
+                PROPS_DETAIL,
+            )
+        }),
         shapes: shape_counts(&doc).into_keys().collect(),
         credit: first_credit(&timeline),
     })
@@ -412,7 +461,7 @@ fn row(sha256: &str, files: &[&FilmFile], inputs: &Inputs) -> String {
         .filter_map(|f| f.all.as_ref())
         .map(|(name, all)| format!("{name}:{}:{}", short(&sha256_hex(all)), all.len()))
         .collect();
-    let facts = facts(bytes);
+    let facts = facts(bytes, inputs.island.as_ref());
     let (stock, custom): (Vec<u16>, Vec<u16>) = (facts.iter())
         .flat_map(|f| f.shapes.iter().copied())
         .partition(|id| inputs.stock.contains(id));
@@ -453,6 +502,10 @@ fn row(sha256: &str, files: &[&FilmFile], inputs: &Inputs) -> String {
         fact(|f| f.cuts.to_string()),
         fact(|f| f.explosions.to_string()),
         fact(|f| f.titles.to_string()),
+        facts
+            .as_ref()
+            .and_then(|f| f.props)
+            .map_or_default(|n| n.to_string()),
         ids(&stock),
         custom.len().to_string(),
         ids(&wrong),
@@ -628,6 +681,17 @@ mod tests {
         let row = &rows(&csv)[0];
         assert_eq!(row["hosting"], "held:unreadable");
         assert_eq!(row["ticks"], "");
+        assert_eq!(row["props"], "");
+    }
+
+    #[test]
+    fn props_counts_what_the_island_tree_places_and_is_blank_without_one() {
+        let films = [file("F/A.FLM", &film_bytes(&[0x0201]), None)];
+        // One SP_LEAF (opcode 10) of shape 0x0201, as PLAYONE's image holds it.
+        let mut with_tree = inputs();
+        with_tree.island = Some(IslandTree::new(vec![10, 0, 0x01, 0x02]));
+        assert_eq!(rows(&catalogue(&films, &with_tree))[0]["props"], "1");
+        assert_eq!(rows(&catalogue(&films, &inputs()))[0]["props"], "");
     }
 
     #[test]
