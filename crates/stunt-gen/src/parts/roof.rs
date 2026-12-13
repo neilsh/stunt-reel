@@ -38,12 +38,12 @@ pub enum Roof {
 }
 
 impl Roof {
-    /// Whether it may stand on `plan`: an octagon takes only a flat or cone roof.
+    /// Whether it may stand on `plan`: an octagon takes only a flat or cone roof, a fan only a flat one.
     #[must_use]
     pub const fn fits(self, plan: Plan) -> bool {
         matches!(
             (plan, self),
-            (Plan::Rect, _) | (Plan::Octagon, Self::Flat | Self::Cone)
+            (Plan::Rect, _) | (Plan::Octagon, Self::Flat | Self::Cone) | (Plan::Fan, Self::Flat)
         )
     }
 }
@@ -77,7 +77,7 @@ pub fn roof(
 ) -> Vec<Piece> {
     let [x0, z0, x1, z1] = rect;
     let (w, l) = (x1 - x0, z1 - z0);
-    if plan == Plan::Octagon {
+    if matches!(plan, Plan::Octagon | Plan::Fan) {
         let ring: Vec<[f32; 3]> = footprint(plan, rect)
             .iter()
             .map(|p| [p[0], y0, p[1]])
@@ -238,6 +238,31 @@ mod tests {
         }
         let oct = roof(Roof::Cone, Plan::Octagon, rect, 3.0, 5.0, true, Side::S);
         assert_eq!(tris(&oct), (8, 0));
+    }
+
+    #[test]
+    fn a_fan_takes_a_flat_roof_of_its_trapezoid() {
+        let rect = [0.0, 0.0, 1.0, 2.0];
+        let p = roof(Roof::Flat, Plan::Fan, rect, 3.0, 4.0, true, Side::S);
+        assert_eq!(tris(&p), (2, 0), "one trapezoid");
+        let [Piece::Roof(s, _)] = p.as_slice() else {
+            panic!("a fan's flat roof is one piece");
+        };
+        let (lo, hi) = s.bounds();
+        assert!(
+            (lo[0] - 0.0).abs() < 1e-6 && (hi[0] - 1.0).abs() < 1e-6,
+            "x runs the rect"
+        );
+        let span = |x: f32| {
+            let z: Vec<f32> = s
+                .verts
+                .iter()
+                .filter(|v| (v[0] - x).abs() < 1e-6)
+                .map(|v| v[2])
+                .collect();
+            z.iter().copied().fold(f32::MIN, f32::max) - z.iter().copied().fold(f32::MAX, f32::min)
+        };
+        assert!(span(0.0) < span(1.0), "narrow side at x0");
     }
 
     #[test]

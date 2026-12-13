@@ -1,8 +1,8 @@
 //! Recipes for the gabled kinds (#2565).
 
 use super::{
-    ASPHALT, BLUE, BuildingParams, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT, Frame, GOLD, ROAD, ROCK,
-    Roof, SAND, Side, Site, Streams, Symbol, WHITE, WOOD, darker, grid, mass, params, pick,
+    ASPHALT, BLUE, BuildingParams, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT, Frame, GOLD, Mass, ROAD,
+    ROCK, Roof, SAND, Side, Site, Streams, Symbol, WHITE, WOOD, darker, grid, mass, params, pick,
     storeys,
 };
 use crate::parts::wall::Plan;
@@ -338,4 +338,161 @@ pub(super) fn hut(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
         }
     }
     params(wall, roof, None, masses)
+}
+
+/// A raised deck's params: its masses stand over open water, which the island draws.
+fn open_water(mut p: BuildingParams) -> BuildingParams {
+    p.open_under = true;
+    p
+}
+
+/// A thin post from the ground up to `top`, at `[u, v]`.
+fn post(f: Frame, at: [f32; 2], top: f32, colour: [u8; 3]) -> Mass {
+    let [u, v] = at;
+    let mut m = mass(f, [u, v, u + 0.05, v + 0.05], top);
+    m.roof = Roof::Flat;
+    m.wall = Some(colour);
+    m.roof_colour = Some(colour);
+    m.storeys = Some(0);
+    m
+}
+
+/// Two small huts on short stilts beside a pier.
+pub(super) fn stilt_huts(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
+    let (wall, roof) = pick(
+        &mut r.tone,
+        &[
+            (WOOD, DARK_WOOD),
+            (DARK_WOOD, SAND),
+            (SAND, DARK_WOOD),
+            (DIRT, ROAD),
+            (ROCK, ASPHALT),
+            (WHITE, ROAD),
+        ],
+    );
+    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let timber = pick(&mut r.tone, &[WOOD, DARK_WOOD]);
+    let post_colour = darker(timber, 0.25);
+    let deck_h = 0.05;
+    let deck_y = 0.25;
+    let deck_top = deck_y + deck_h;
+    let door = darker(wall, 0.45);
+    let mut masses = Vec::new();
+    // The deck, two huts and four posts fill the mass cap.
+    let mut deck = mass(f, [0.05, 0.15, 0.95, 0.85], deck_h);
+    deck.y0 = deck_y;
+    deck.roof = Roof::Flat;
+    deck.wall = Some(timber);
+    deck.roof_colour = Some(darker(timber, 0.2));
+    deck.storeys = Some(0);
+    masses.push(deck);
+    for uv in [[0.10, 0.20, 0.45, 0.80], [0.55, 0.20, 0.90, 0.80]] {
+        let mut hut = mass(f, uv, 1.0 - deck_top);
+        hut.y0 = deck_top;
+        hut.roof = Roof::Gable;
+        hut.ridge = Some(f.ridge(false));
+        hut.pitch = Some(grid(&mut r.roof, 0.3, 0.45));
+        hut.door = Some(door);
+        hut.door_at = Some([0.4, 0.6, 0.6]);
+        hut.storeys = Some(1);
+        masses.push(hut);
+    }
+    // Two posts under each hut's outer edge, from the ground to the deck.
+    for at in [[0.10, 0.15], [0.10, 0.80], [0.85, 0.15], [0.85, 0.80]] {
+        masses.push(post(f, at, deck_y, post_colour));
+    }
+    open_water(params(wall, roof, None, masses))
+}
+
+/// A fishing pier: a long deck on posts, a building at one end and a shelter at the other.
+pub(super) fn pier(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
+    let (wall, roof) = pick(
+        &mut r.tone,
+        &[
+            (WOOD, DARK_WOOD),
+            (DARK_WOOD, SAND),
+            (SAND, DARK_WOOD),
+            (DIRT, ROAD),
+            (ROCK, ASPHALT),
+            (WHITE, ROAD),
+        ],
+    );
+    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let timber = pick(&mut r.tone, &[WOOD, DARK_WOOD]);
+    let post_colour = darker(timber, 0.25);
+    let deck_h = 0.05;
+    let deck_y = 0.25;
+    let deck_top = deck_y + deck_h;
+    let door = darker(wall, 0.45);
+    let mut masses = Vec::new();
+    // The deck, two buildings and four posts fill the mass cap.
+    let mut deck = mass(f, [0.05, 0.40, 0.95, 0.60], deck_h);
+    deck.y0 = deck_y;
+    deck.roof = Roof::Flat;
+    deck.wall = Some(timber);
+    deck.roof_colour = Some(darker(timber, 0.2));
+    deck.storeys = Some(0);
+    masses.push(deck);
+    // The building at the back end of the deck.
+    let mut building = mass(f, [0.60, 0.40, 0.95, 0.60], 1.0 - deck_top);
+    building.y0 = deck_top;
+    building.roof = Roof::Gable;
+    building.ridge = Some(f.ridge(false));
+    building.pitch = Some(grid(&mut r.roof, 0.3, 0.45));
+    building.door = Some(door);
+    building.door_at = Some([0.4, 0.6, 0.6]);
+    building.storeys = Some(1);
+    masses.push(building);
+    // The open shelter at the front end.
+    let mut shelter = mass(f, [0.05, 0.40, 0.25, 0.60], 0.25);
+    shelter.y0 = deck_top;
+    shelter.roof = Roof::Shed;
+    shelter.low = Some(f.front);
+    shelter.pitch = Some(grid(&mut r.roof, 0.2, 0.3));
+    shelter.storeys = Some(1);
+    masses.push(shelter);
+    // Two posts on each long side, from the ground to the deck.
+    for at in [[0.05, 0.40], [0.05, 0.55], [0.90, 0.40], [0.90, 0.55]] {
+        masses.push(post(f, at, deck_y, post_colour));
+    }
+    open_water(params(wall, roof, None, masses))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::building::{DESIGN_MASSES, check_up_to};
+    use crate::building_kind::{BuildingKind, Kind, KindParams, design};
+    use crate::model::Model;
+    use crate::template::{Site, Template as _};
+
+    #[test]
+    fn pier_and_stilt_huts_design_valid_buildings_for_three_seeds() {
+        for kind in [Kind::Pier, Kind::StiltHuts] {
+            for seed in 0..3 {
+                for size in [[12.0, 7.0, 9.0], [6.0, 14.0, 20.0], [30.0, 9.0, 12.0]] {
+                    for front in [None, Some(Side::E)] {
+                        let p = KindParams {
+                            kind,
+                            front,
+                            style: None,
+                            features: Vec::new(),
+                        };
+                        let site = Site {
+                            size,
+                            seed,
+                            budget: 2000,
+                        };
+                        let d = design(&p, &site);
+                        check_up_to(&d, DESIGN_MASSES).unwrap_or_else(|e| {
+                            panic!("{kind:?} seed {seed} size {size:?} front {front:?}: {e}")
+                        });
+                        let mut m = Model::new();
+                        BuildingKind::build(&p, &site, &mut m);
+                        assert!(m.tris() <= site.budget, "{kind:?} within budget");
+                    }
+                }
+            }
+        }
+    }
 }

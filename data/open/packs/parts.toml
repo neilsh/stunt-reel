@@ -824,16 +824,23 @@ seed = 522
 params = { kind = "warehouse", front = "n", style = "industrial" }
 
 [[template]]
-id = 0x0372                    # office (kind-based, #2565)
+id = 0x0372                    # house (kind-based, #2565)
 template = "building_kind"
 seed = 882
-params = { kind = "office", style = "art_deco" }
+params = { kind = "house", style = "rustic" }
 
 [[template]]
-id = 0x0703                    # cafe (kind-based, #2565)
+id = 0x0703                    # assembly (kind-based, #2565)
 template = "building_kind"
 seed = 1795
-params = { kind = "cafe" }
+params = { kind = "assembly", style = "modern" }
+yaw = 2
+
+[[template]]
+id = 0x072B                    # secretariat (kind-based, #2565)
+template = "building_kind"
+seed = 1800
+params = { kind = "secretariat", style = "modern" }
 
 [[template]]
 id = 0x06E1                    # low block (kind-based sample, #2559)
@@ -902,10 +909,10 @@ seed = 16396
 params = { kind = "theatre", front = "n", style = "art_deco", features = ["blade_sign", "marquee", "mast"] }
 
 [[template]]
-id = 0x4037                    # shopfront (kind-based, #2565)
+id = 0x4037                    # station (kind-based, #2565)
 template = "building_kind"
-seed = 16439
-params = { kind = "shopfront", style = "modern", features = ["marquee"] }
+seed = 16440
+params = { kind = "station", front = "s", style = "modern", features = ["marquee"] }
 
 [[template]]
 id = 0x4085                    # station (kind-based, #2565)
@@ -926,10 +933,10 @@ seed = 1760
 params = { kind = "store", style = "modern", features = ["blade_sign", "chimney"] }
 
 [[template]]
-id = 0x06E5                    # station (kind-based, #2565)
+id = 0x06E5                    # big box (kind-based, #2565)
 template = "building_kind"
 seed = 1765
-params = { kind = "station", style = "modern", features = ["roof_sign"] }
+params = { kind = "big_box", style = "modern", features = ["roof_sign"] }
 
 [[template]]
 id = 0x06F2                    # low block (kind-based sample, #2559)
@@ -941,7 +948,7 @@ params = { kind = "low_block", style = "modern" }
 id = 0x06F4                    # warehouse (kind-based, #2565)
 template = "building_kind"
 seed = 1780
-params = { kind = "warehouse", style = "industrial" }
+params = { kind = "warehouse", front = "n", style = "industrial" }
 
 [[template]]
 id = 0x06F8                    # warehouse (kind-based, #2565)
@@ -980,16 +987,16 @@ seed = 1731
 params = { kind = "cottages", style = "rustic" }
 
 [[template]]
-id = 0x06E3                    # cafe (kind-based, #2565)
+id = 0x06E3                    # fast food (kind-based, #2565)
 template = "building_kind"
 seed = 1763
-params = { kind = "cafe", features = ["roof_sign"] }
+params = { kind = "fast_food", style = "modern", features = ["roof_sign"] }
 
 [[template]]
-id = 0x06ED                    # house (kind-based, #2565)
+id = 0x06ED                    # big box (kind-based, #2565)
 template = "building_kind"
 seed = 1773
-params = { kind = "house", style = "modern" }
+params = { kind = "big_box", style = "modern" }
 
 [[template]]
 id = 0x0736                    # theatre (kind-based sample, #2559)
@@ -1010,22 +1017,22 @@ seed = 16531
 params = { kind = "town_hall", front = "n", style = "victorian", features = ["clock", "chimney"] }
 
 [[template]]
-id = 0x03F7                    # barn (kind-based, #2565)
+id = 0x03F7                    # pier (kind-based, #2565)
 template = "building_kind"
 seed = 1015
-params = { kind = "barn" }
+params = { kind = "pier" }
 
 [[template]]
-id = 0x03FD                    # barn (kind-based, #2565)
+id = 0x03FD                    # stilt huts (kind-based, #2565)
 template = "building_kind"
 seed = 1021
-params = { kind = "barn", style = "rustic" }
+params = { kind = "stilt_huts" }
 
 [[template]]
-id = 0x06C5                    # office (kind-based, #2565)
+id = 0x06C5                    # court office (kind-based, #2565)
 template = "building_kind"
 seed = 1733
-params = { kind = "office", style = "victorian" }
+params = { kind = "court_office", front = "e", style = "victorian" }
 
 [[template]]
 id = 0x06FA                    # cottages (kind-based, #2565)
@@ -1040,10 +1047,10 @@ seed = 16400
 params = { kind = "town_hall", front = "n", style = "classical", features = ["statue"] }
 
 [[template]]
-id = 0x405D                    # office (kind-based, #2565)
+id = 0x405D                    # police station (kind-based, #2565)
 template = "building_kind"
 seed = 16477
-params = { kind = "office", style = "modern", features = ["roof_sign"] }
+params = { kind = "police_station", style = "modern" }
 
 [[template]]
 id = 0x4068                    # hotel (kind-based sample, #2559)
@@ -1097,10 +1104,10 @@ seed = 16498
 params = { kind = "shopfront", style = "western", features = ["marquee"] }
 
 [[template]]
-id = 0x4087                    # station (kind-based, #2565)
+id = 0x4087                    # depot (kind-based, #2565)
 template = "building_kind"
 seed = 16522
-params = { kind = "station" }
+params = { kind = "depot" }
 
 [[template]]
 id = 0x035A                    # store (kind-based, #2565)
@@ -1127,10 +1134,10 @@ seed = 1402
 params = { kind = "cafe" }
 
 [[template]]
-id = 0x075B                    # cafe (kind-based, #2565)
+id = 0x075B                    # kiosk (kind-based, #2565)
 template = "building_kind"
 seed = 1883
-params = { kind = "cafe" }
+params = { kind = "kiosk" }
 
 [[template]]
 id = 0x400F                    # tank monument on a chequered tan bunker with a dark pit
@@ -1202,10 +1209,10 @@ seed = 16535
 params = { kind = "low_block", style = "modern" }
 
 [[template]]
-id = 0x063F                    # tower (kind-based, #2565)
+id = 0x063F                    # soundstage (kind-based, #2565)
 template = "building_kind"
 seed = 1599
-params = { kind = "tower", style = "modern" }
+params = { kind = "soundstage" }
 
 [[template]]
 id = 0x06F9                    # ramp up to a low patchwork-topped block
@@ -1236,10 +1243,10 @@ seed = 1541
 params = { kind = "low_block", style = "industrial" }
 
 [[template]]
-id = 0x06E4                    # low block (kind-based, #2565)
+id = 0x06E4                    # fast food (kind-based, #2565)
 template = "building_kind"
 seed = 1764
-params = { kind = "low_block", style = "modern", features = ["mast"] }
+params = { kind = "fast_food", style = "modern", features = ["roof_sign"] }
 
 [[template]]
 id = 0x02C7                    # compound (kind-based, #2565)
@@ -1260,10 +1267,11 @@ seed = 1728
 params = { kind = "low_block", style = "art_deco" }
 
 [[template]]
-id = 0x0704                    # cafe (kind-based, #2565)
+id = 0x0704                    # assembly (kind-based, #2565)
 template = "building_kind"
 seed = 1796
-params = { kind = "cafe" }
+params = { kind = "assembly", style = "modern", front = "n" }
+yaw = 2
 
 [[template]]
 id = 0x06BC                    # office (kind-based, #2565)
@@ -1289,7 +1297,7 @@ params = { wall = "#d0c8c8", roof_colour = "#7c4c30", masses = [
 id = 0x4052                    # shopfront (kind-based, #2565)
 template = "building_kind"
 seed = 16466
-params = { kind = "shopfront", style = "western", features = ["mast"] }
+params = { kind = "shopfront", style = "western" }
 
 [[template]]
 id = 0x06FF                    # compound (kind-based, #2565)
@@ -1298,10 +1306,10 @@ seed = 1791
 params = { kind = "compound" }
 
 [[template]]
-id = 0x06C2                    # pad (kind-based, #2565)
+id = 0x06C2                    # factory (kind-based, #2565)
 template = "building_kind"
 seed = 1730
-params = { kind = "pad", style = "modern" }
+params = { kind = "factory", style = "industrial" }
 
 [[template]]
 id = 0x0383                    # pink stepped block, brown sloped tops dipping to a channel
@@ -1328,10 +1336,10 @@ params = { wall = "#a07c70", roof_colour = "#8c5c3c", masses = [
   { box = [0.3, 0, 0.7, 1], h = 0.05, roof_colour = "#7c4c30" } ] }
 
 [[template]]
-id = 0x06C6                    # office (kind-based, #2565)
+id = 0x06C6                    # notched office (kind-based, #2565)
 template = "building_kind"
 seed = 1734
-params = { kind = "office", style = "modern" }
+params = { kind = "notched_office", style = "modern" }
 
 [[template]]
 id = 0x0384                    # tiered brown grandstand pit, pale rim
@@ -1373,10 +1381,10 @@ seed = 1779
 params = { kind = "low_block", style = "modern", features = ["chequer_roof", "mast"] }
 
 [[template]]
-id = 0x0640                    # low block (kind-based, #2565)
+id = 0x0640                    # soundstage (kind-based, #2565)
 template = "building_kind"
 seed = 1600
-params = { kind = "low_block", style = "classical" }
+params = { kind = "soundstage" }
 
 [[template]]
 id = 0x0381                    # pad (kind-based, #2565)
@@ -1397,10 +1405,10 @@ seed = 1783
 params = { kind = "store", front = "w", style = "modern" }
 
 [[template]]
-id = 0x06E2                    # low block (kind-based, #2565)
+id = 0x06E2                    # tower (kind-based, #2565)
 template = "building_kind"
 seed = 1762
-params = { kind = "low_block", style = "modern" }
+params = { kind = "tower", style = "modern" }
 
 [[template]]
 id = 0x07E1                    # mauve wall standing on the diagonal, dark doorway

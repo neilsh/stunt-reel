@@ -206,6 +206,10 @@ pub struct BuildingParams {
     pub front: Side,
     /// The masses, at most [`MASSES`].
     pub masses: Vec<Mass>,
+    /// A raised deck over open water: the masses need not reach the ground or the box's sides,
+    /// since the island draws the water beneath (#2565).
+    #[serde(default)]
+    pub open_under: bool,
 }
 
 /// The most masses a row may give.
@@ -605,7 +609,7 @@ pub(crate) fn check_up_to(p: &BuildingParams, most: usize) -> Result<(), String>
         floor = floor.min(m.y0);
     }
     let spans = lo.iter().all(|v| v.abs() < 1e-4) && hi.iter().all(|v| (v - 1.0).abs() < 1e-4);
-    if !spans || (top - 1.0).abs() > 1e-4 || floor.abs() > 1e-4 {
+    if (!p.open_under && (!spans || floor.abs() > 1e-4)) || (top - 1.0).abs() > 1e-4 {
         return Err(
             "the masses must reach every side of the box: 0..1 across, along and up".into(),
         );
