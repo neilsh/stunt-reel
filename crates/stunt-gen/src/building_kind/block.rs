@@ -751,7 +751,8 @@ pub(super) fn depot(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     p
 }
 
-/// The UN assembly complex: a tall slab, a low fan-shaped hall with a clerestory, a drum, and a wing.
+/// The UN General Assembly complex: a block with an octagon drum rising from it, a low fan-shaped
+/// hall with a clerestory, and a wing.
 pub(super) fn assembly(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     const PAIRS: [([u8; 3], [u8; 3]); 6] = [
         (WHITE, ROCK),
@@ -766,14 +767,14 @@ pub(super) fn assembly(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
     // The hall's clerestory and drum: a pale green-grey, under the green cone.
     let pale = lighter(GREEN, 0.45);
     let h = site.size[1];
-    // The Secretariat: the tall glazed slab on one end.
-    let mut slab = mass(f, [0.0, 0.0, 0.30, 1.0], 1.0);
+    // The block on the narrow end; the drum rises above it.
+    let mut slab = mass(f, [0.0, 0.0, 0.55, 1.0], 0.80);
     slab.roof = Roof::Flat;
     slab.wall = Some(wall);
     slab.windows = Some(windows);
     slab.storeys = Some(storeys(h));
     // The General Assembly hall: a low fan-shaped hall with a flat roof.
-    let mut hall = mass(f, [0.40, 0.10, 1.0, 0.90], 0.40);
+    let mut hall = mass(f, [0.55, 0.10, 1.0, 0.90], 0.40);
     hall.plan = Plan::Fan;
     hall.roof = Roof::Flat;
     hall.wall = Some(wall);
@@ -781,15 +782,15 @@ pub(super) fn assembly(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
     hall.windows = Some(windows);
     hall.storeys = Some(1);
     // The clerestory: a lower fan on the hall, so the fans step up to the wide end.
-    let mut clerestory = mass(f, [0.45, 0.20, 0.95, 0.80], 0.10);
+    let mut clerestory = mass(f, [0.60, 0.20, 0.95, 0.80], 0.10);
     clerestory.y0 = 0.40;
     clerestory.plan = Plan::Fan;
     clerestory.roof = Roof::Flat;
     clerestory.wall = Some(pale);
     clerestory.windows = Some(windows);
     clerestory.storeys = Some(0);
-    // The dome: a drum on the hall, an octagon under a green cone.
-    let mut drum = mass(f, [0.55, 0.25, 0.75, 0.75], 0.70);
+    // The drum: an octagon on the block, under a green cone.
+    let mut drum = mass(f, [0.25, 0.20, 0.50, 0.80], 1.0);
     drum.plan = Plan::Octagon;
     drum.roof = Roof::Cone;
     drum.wall = Some(pale);
@@ -807,29 +808,24 @@ pub(super) fn assembly(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
     p
 }
 
-/// The Secretariat: a tall glazed slab on a low podium, with a plant band at the top.
+/// The Secretariat: a tall glazed slab, with a small plant cap centred on the top.
 pub(super) fn secretariat(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    let podium_wall = darker(pick(&mut r.tone, &[SAND, ROCK]), r.tone.range(0.0, 0.08));
     let glass = darker(
         pick(&mut r.tone, &[BLUE, DARK_BLUE, ROCK]),
         r.tone.range(0.0, 0.12),
     );
     let h = site.size[1];
-    let mut podium = mass(f, [0.0, 0.0, 1.0, 1.0], 0.10);
-    podium.roof = Roof::Flat;
-    podium.wall = Some(podium_wall);
-    podium.storeys = Some(0);
-    let mut slab = mass(f, [0.0, 0.10, 1.0, 0.90], 0.95);
+    let mut slab = mass(f, [0.0, 0.0, 1.0, 1.0], 0.95);
     slab.roof = Roof::Flat;
     slab.wall = Some(glass);
     slab.windows = Some(DARK_BLUE);
     slab.storeys = Some(storeys(h));
-    let mut band = mass(f, [0.0, 0.10, 1.0, 0.90], 0.05);
-    band.y0 = 0.95;
-    band.roof = Roof::Flat;
-    band.wall = Some(DARK_BLUE);
-    band.storeys = Some(0);
-    let masses = vec![podium, slab, band];
+    let mut cap = mass(f, [0.35, 0.35, 0.65, 0.65], 0.05);
+    cap.y0 = 0.95;
+    cap.roof = Roof::Flat;
+    cap.wall = Some(ROCK);
+    cap.storeys = Some(0);
+    let masses = vec![slab, cap];
     params(glass, ROAD, Some(DARK_BLUE), masses)
 }
 

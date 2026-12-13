@@ -90,9 +90,9 @@ pub enum Kind {
     NotchedOffice,
     /// An office around three sides of a court, open to the east.
     CourtOffice,
-    /// The United Nations assembly complex: a tall slab, a low fan-shaped hall with a drum, and a low wing.
+    /// The United Nations General Assembly complex: a block with an octagon drum rising from it, a low fan-shaped hall, and a wing.
     Assembly,
-    /// The Secretariat: a tall glazed slab on a low podium, with a plant band at the top.
+    /// The Secretariat: a tall glazed slab, with a small plant cap centred on the top.
     Secretariat,
 }
 
