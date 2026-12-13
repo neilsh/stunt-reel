@@ -834,6 +834,7 @@ id = 0x0703                    # assembly (kind-based, #2565)
 template = "building_kind"
 seed = 1795
 params = { kind = "assembly", style = "modern" }
+yaw = 2
 
 [[template]]
 id = 0x06E1                    # low block (kind-based sample, #2559)
@@ -1264,6 +1265,7 @@ id = 0x0704                    # assembly (kind-based, #2565)
 template = "building_kind"
 seed = 1796
 params = { kind = "assembly", style = "modern", front = "n" }
+yaw = 2
 
 [[template]]
 id = 0x06BC                    # office (kind-based, #2565)
