@@ -195,7 +195,7 @@ fn pointing_hand(mesh: &mut OpenModelMesh) {
     cuboid(mesh, [0.5, 0.6, 0.4], [1.0, 0.74, 0.6], WALL_TAN);
     for (i, y) in [0.24, 0.36, 0.48].into_iter().enumerate() {
         #[expect(clippy::cast_precision_loss, reason = "three curled fingers")]
-        let reach = 0.62 - 0.03 * i as f32;
+        let reach = 0.56 + 0.03 * i as f32;
         cuboid(mesh, [0.5, y, 0.38], [reach, y + 0.11, 0.62], WALL_TAN);
     }
     cuboid(mesh, [0.2, 0.72, 0.42], [0.45, 0.82, 0.58], WALL_TAN);
