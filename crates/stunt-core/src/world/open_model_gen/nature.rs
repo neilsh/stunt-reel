@@ -1,6 +1,7 @@
 //! Generators for the scenery families of issue #1928 step 7 beyond buildings: flat ground pieces,
 //! trees and bushes, fences and walls, tunnel portals and bridges, each in a unit box.
 
+use super::geometry::{SlopeAxis, hexahedron, sloped_slab};
 use super::{OpenModelMesh, Paint, cuboid, gable_roof, prism, quad, tri};
 
 #[cfg(test)]
@@ -838,41 +839,18 @@ fn push_curve(
     paint: Paint,
 ) {
     for pair in points.windows(2) {
-        let &[[x0, y0], [x1, y1]] = pair else {
+        let &[[ax, ay], [bx, by]] = pair else {
             continue;
         };
-        hexahedron(
+        sloped_slab(
             mesh,
-            |i, j, k| {
-                let (x, y) = if i { (x1, y1) } else { (x0, y0) };
-                [
-                    x,
-                    if j { y } else { y - thickness },
-                    if k { z1 } else { z0 },
-                ]
-            },
+            SlopeAxis::X,
+            [ax, bx],
+            [z0, z1],
+            [ay, by],
+            thickness,
             paint,
         );
-    }
-}
-
-/// Appends the closed hexahedron whose corner `corner(x_high, y_high, z_high)` sits where a
-/// cuboid's would, its faces wound as [`cuboid`]'s.
-pub(in crate::world) fn hexahedron(
-    mesh: &mut OpenModelMesh,
-    corner: impl Fn(bool, bool, bool) -> [f32; 3],
-    paint: Paint,
-) {
-    let p = |x: u8, y: u8, z: u8| corner(x == 1, y == 1, z == 1);
-    for corners in [
-        [p(0, 0, 0), p(0, 0, 1), p(0, 1, 1), p(0, 1, 0)],
-        [p(1, 0, 0), p(1, 1, 0), p(1, 1, 1), p(1, 0, 1)],
-        [p(0, 0, 0), p(1, 0, 0), p(1, 0, 1), p(0, 0, 1)],
-        [p(0, 1, 0), p(0, 1, 1), p(1, 1, 1), p(1, 1, 0)],
-        [p(0, 0, 0), p(0, 1, 0), p(1, 1, 0), p(1, 0, 0)],
-        [p(0, 0, 1), p(1, 0, 1), p(1, 1, 1), p(0, 1, 1)],
-    ] {
-        quad(mesh, corners, paint);
     }
 }
 
@@ -1539,15 +1517,13 @@ fn mirror_x(mut mesh: OpenModelMesh) -> OpenModelMesh {
 
 /// Appends a thin road slab across the box's depth over `x0..x1`, its top just above `y`.
 fn road_slab(mesh: &mut OpenModelMesh, [x0, x1]: [f32; 2], y: f32) {
-    hexahedron(
+    sloped_slab(
         mesh,
-        |i, j, k| {
-            [
-                if i { x1 } else { x0 },
-                if j { y + 0.01 } else { y - 0.02 },
-                if k { 1.0 } else { 0.0 },
-            ]
-        },
+        SlopeAxis::X,
+        [x0, x1],
+        [0.0, 1.0],
+        [y + 0.01, y + 0.01],
+        0.03,
         ASPHALT,
     );
 }
@@ -1651,15 +1627,13 @@ fn extrude_z(mesh: &mut OpenModelMesh, quad: [[f32; 2]; 4], [z0, z1]: [f32; 2], 
 /// Appends a thin road across `z0..z1` lying on the face from `(x0, y0)` to `(x1, y1)`.
 fn road_on(mesh: &mut OpenModelMesh, [x0, y0]: [f32; 2], [x1, y1]: [f32; 2], z: [f32; 2]) {
     let lift = 0.015;
-    extrude_z(
+    sloped_slab(
         mesh,
-        [
-            [x0, y0 - lift],
-            [x1, y1 - lift],
-            [x1, y1 + lift],
-            [x0, y0 + lift],
-        ],
+        SlopeAxis::X,
+        [x0, x1],
         z,
+        [y0 + lift, y1 + lift],
+        2.0 * lift,
         ASPHALT,
     );
 }

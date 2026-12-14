@@ -5,6 +5,7 @@
 //! A later layer cuts its outline out of the layers under it, so the mesh is tiled: no two of its
 //! faces share a point of the plane, and nothing fights for depth.
 
+use super::geometry::{Path, area, counter_clockwise, dedup};
 use super::{OpenModelMesh, Paint, cuboid, gable_roof, tri};
 
 mod air;
@@ -968,31 +969,9 @@ impl Canvas {
         paint: Paint,
     ) {
         let (inner, outer) = (offset(line, d0), offset(line, d1));
-        let mut start = 0.0;
-        for (i, pair) in line.windows(2).enumerate() {
-            let &[a, b] = pair else { continue };
-            let length = (b[0] - a[0]).hypot(b[1] - a[1]);
-            let end = start + length;
-            let (from, to) = (s0.max(start), s1.min(end));
-            if to > from && length > 0.0 {
-                let (t0, t1) = ((from - start) / length, (to - start) / length);
-                let at = |side: &[[f32; 2]], t: f32| {
-                    let p = side.get(i).copied().unwrap_or_default();
-                    let q = side.get(i.wrapping_add(1)).copied().unwrap_or_default();
-                    [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]
-                };
-                self.convex(
-                    &[
-                        at(&inner, t0),
-                        at(&inner, t1),
-                        at(&outer, t1),
-                        at(&outer, t0),
-                    ],
-                    paint,
-                );
-            }
-            start = end;
-        }
+        Path::new(line).visit_strip((s0, s1), &inner, &outer, |corners| {
+            self.convex(&corners, paint);
+        });
     }
 
     /// The pieces as upward triangles on `y = 0`.
@@ -1029,12 +1008,7 @@ impl Canvas {
 
 /// The length of the polyline `line`.
 fn arc_length(line: &[[f32; 2]]) -> f32 {
-    line.windows(2)
-        .map(|pair| match *pair {
-            [a, b] => (b[0] - a[0]).hypot(b[1] - a[1]),
-            _ => 0.0,
-        })
-        .sum()
+    Path::new(line).length()
 }
 
 /// `line` moved `d` to its left (from `+x` toward `+z` seen along it), mitred at each joint.
@@ -1088,36 +1062,9 @@ fn star_pieces(outline: &[[f32; 2]]) -> Vec<Vec<[f32; 2]>> {
 /// The simple polygon `outline` cut into triangles by clipping ears, for outlines that are not
 /// star-shaped.
 fn ear_pieces(outline: &[[f32; 2]]) -> Vec<Vec<[f32; 2]>> {
-    let mut rest = counter_clockwise(&dedup(outline.to_vec()));
-    let mut out = Vec::new();
-    let mut misses = 0usize;
-    while rest.len() > 3 && misses < rest.len() {
-        let (Some(&a), Some(&b), Some(&c)) = (rest.first(), rest.get(1), rest.get(2)) else {
-            break;
-        };
-        let turn = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0]);
-        let ear = turn > 1e-9 && !rest.iter().skip(3).any(|&p| within_triangle(p, [a, b, c]));
-        if ear {
-            out.push(vec![a, b, c]);
-            rest.remove(1);
-            misses = 0;
-        } else {
-            rest.rotate_left(1);
-            misses = misses.saturating_add(1);
-        }
-    }
-    if rest.len() == 3 {
-        out.push(rest);
-    }
-    out
-}
-
-/// Whether `p` lies in the counter-clockwise triangle `t` or on its edges.
-fn within_triangle(p: [f32; 2], t: [[f32; 2]; 3]) -> bool {
-    let [a, b, c] = t;
-    let side =
-        |u: [f32; 2], v: [f32; 2]| (v[0] - u[0]) * (p[1] - u[1]) - (v[1] - u[1]) * (p[0] - u[0]);
-    side(a, b) >= -1e-9 && side(b, c) >= -1e-9 && side(c, a) >= -1e-9
+    super::geometry::triangles(outline).map_or_else(Vec::new, |pieces| {
+        pieces.into_iter().map(Vec::from).collect()
+    })
 }
 
 /// Whether `outline` turns the same way at every corner.
@@ -1136,32 +1083,6 @@ fn is_convex(outline: &[[f32; 2]]) -> bool {
         }
     }
     true
-}
-
-/// Twice the signed area of `polygon`, positive when it runs counter-clockwise in `(x, z)`.
-fn signed_area2(polygon: &[[f32; 2]]) -> f32 {
-    polygon
-        .iter()
-        .zip(polygon.iter().cycle().skip(1))
-        .map(|(a, b)| a[0] * b[1] - b[0] * a[1])
-        .sum()
-}
-
-/// The area of `polygon`.
-fn area(polygon: &[[f32; 2]]) -> f32 {
-    if polygon.len() < 3 {
-        return 0.0;
-    }
-    signed_area2(polygon).abs() * 0.5
-}
-
-/// `polygon` running counter-clockwise in `(x, z)`.
-fn counter_clockwise(polygon: &[[f32; 2]]) -> Vec<[f32; 2]> {
-    let mut out = polygon.to_vec();
-    if signed_area2(polygon) < 0.0 {
-        out.reverse();
-    }
-    out
 }
 
 /// The parts of the convex `polygon` left of the line from `a` to `b` and right of it.
@@ -1184,28 +1105,6 @@ fn split(polygon: &[[f32; 2]], a: [f32; 2], b: [f32; 2]) -> (Vec<[f32; 2]>, Vec<
         }
     }
     (dedup(left), dedup(right))
-}
-
-/// `polygon` without corners that repeat the one before.
-fn dedup(polygon: Vec<[f32; 2]>) -> Vec<[f32; 2]> {
-    let mut out: Vec<[f32; 2]> = Vec::with_capacity(polygon.len());
-    for p in polygon {
-        if out
-            .last()
-            .is_none_or(|q| (q[0] - p[0]).abs() > 1e-6 || (q[1] - p[1]).abs() > 1e-6)
-        {
-            out.push(p);
-        }
-    }
-    if out.len() > 1
-        && out
-            .first()
-            .zip(out.last())
-            .is_some_and(|(a, b)| (a[0] - b[0]).abs() <= 1e-6 && (a[1] - b[1]).abs() <= 1e-6)
-    {
-        out.pop();
-    }
-    out
 }
 
 #[cfg(test)]

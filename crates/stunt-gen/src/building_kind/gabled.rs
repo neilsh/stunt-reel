@@ -357,6 +357,40 @@ fn post(f: Frame, at: [f32; 2], top: f32, colour: [u8; 3]) -> Mass {
     m
 }
 
+/// A raised deck's top and underside, in box-height shares.
+#[derive(Clone, Copy, Debug)]
+struct DeckLevels {
+    /// Where the buildings above it stand.
+    top: f32,
+    /// Where its posts meet it.
+    under: f32,
+}
+
+/// The deck over `uv` and the posts at `at`, each from the ground to its underside.
+///
+/// This is the mass-level counterpart of [`crate::parts::stilts::stilted_deck`]: that helper
+/// spaces its own posts evenly, which would move the two recipes' explicit positions.
+fn raised_deck(
+    f: Frame,
+    uv: [f32; 4],
+    levels: DeckLevels,
+    at: &[[f32; 2]],
+    post_colour: [u8; 3],
+    timber: [u8; 3],
+) -> (Mass, Vec<Mass>) {
+    let mut deck = mass(f, uv, levels.top - levels.under);
+    deck.y0 = levels.under;
+    deck.roof = Roof::Flat;
+    deck.wall = Some(timber);
+    deck.roof_colour = Some(darker(timber, 0.2));
+    deck.storeys = Some(0);
+    let posts = at
+        .iter()
+        .map(|&p| post(f, p, levels.under, post_colour))
+        .collect();
+    (deck, posts)
+}
+
 /// Two small huts on short stilts beside a pier.
 pub(super) fn stilt_huts(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     let (wall, roof) = pick(
@@ -373,18 +407,22 @@ pub(super) fn stilt_huts(f: Frame, _site: &Site, r: &mut Streams) -> BuildingPar
     let wall = darker(wall, r.tone.range(0.0, 0.08));
     let timber = pick(&mut r.tone, &[WOOD, DARK_WOOD]);
     let post_colour = darker(timber, 0.25);
-    let deck_h = 0.05;
-    let deck_y = 0.25;
-    let deck_top = deck_y + deck_h;
+    let deck_under = 0.25;
+    let deck_top = 0.30;
     let door = darker(wall, 0.45);
     let mut masses = Vec::new();
     // The deck, two huts and four posts fill the mass cap.
-    let mut deck = mass(f, [0.05, 0.15, 0.95, 0.85], deck_h);
-    deck.y0 = deck_y;
-    deck.roof = Roof::Flat;
-    deck.wall = Some(timber);
-    deck.roof_colour = Some(darker(timber, 0.2));
-    deck.storeys = Some(0);
+    let (deck, posts) = raised_deck(
+        f,
+        [0.05, 0.15, 0.95, 0.85],
+        DeckLevels {
+            top: deck_top,
+            under: deck_under,
+        },
+        &[[0.10, 0.15], [0.10, 0.80], [0.85, 0.15], [0.85, 0.80]],
+        post_colour,
+        timber,
+    );
     masses.push(deck);
     for uv in [[0.10, 0.20, 0.45, 0.80], [0.55, 0.20, 0.90, 0.80]] {
         let mut hut = mass(f, uv, 1.0 - deck_top);
@@ -398,9 +436,7 @@ pub(super) fn stilt_huts(f: Frame, _site: &Site, r: &mut Streams) -> BuildingPar
         masses.push(hut);
     }
     // Two posts under each hut's outer edge, from the ground to the deck.
-    for at in [[0.10, 0.15], [0.10, 0.80], [0.85, 0.15], [0.85, 0.80]] {
-        masses.push(post(f, at, deck_y, post_colour));
-    }
+    masses.extend(posts);
     open_water(params(wall, roof, None, masses))
 }
 
@@ -420,18 +456,22 @@ pub(super) fn pier(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     let wall = darker(wall, r.tone.range(0.0, 0.08));
     let timber = pick(&mut r.tone, &[WOOD, DARK_WOOD]);
     let post_colour = darker(timber, 0.25);
-    let deck_h = 0.05;
-    let deck_y = 0.25;
-    let deck_top = deck_y + deck_h;
+    let deck_under = 0.25;
+    let deck_top = 0.30;
     let door = darker(wall, 0.45);
     let mut masses = Vec::new();
     // The deck, two buildings and four posts fill the mass cap.
-    let mut deck = mass(f, [0.05, 0.40, 0.95, 0.60], deck_h);
-    deck.y0 = deck_y;
-    deck.roof = Roof::Flat;
-    deck.wall = Some(timber);
-    deck.roof_colour = Some(darker(timber, 0.2));
-    deck.storeys = Some(0);
+    let (deck, posts) = raised_deck(
+        f,
+        [0.05, 0.40, 0.95, 0.60],
+        DeckLevels {
+            top: deck_top,
+            under: deck_under,
+        },
+        &[[0.05, 0.40], [0.05, 0.55], [0.90, 0.40], [0.90, 0.55]],
+        post_colour,
+        timber,
+    );
     masses.push(deck);
     // The building at the back end of the deck.
     let mut building = mass(f, [0.60, 0.40, 0.95, 0.60], 1.0 - deck_top);
@@ -452,9 +492,7 @@ pub(super) fn pier(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     shelter.storeys = Some(1);
     masses.push(shelter);
     // Two posts on each long side, from the ground to the deck.
-    for at in [[0.05, 0.40], [0.05, 0.55], [0.90, 0.40], [0.90, 0.55]] {
-        masses.push(post(f, at, deck_y, post_colour));
-    }
+    masses.extend(posts);
     open_water(params(wall, roof, None, masses))
 }
 
@@ -493,6 +531,44 @@ mod tests {
                     }
                 }
             }
+        }
+    }
+
+    #[test]
+    fn a_raised_deck_hangs_its_posts_from_its_underside_at_the_given_positions() {
+        let f = Frame { front: Side::S };
+        let timber = [90, 70, 50];
+        let post_colour = darker(timber, 0.25);
+        let (deck, posts) = raised_deck(
+            f,
+            [0.1, 0.2, 0.9, 0.8],
+            DeckLevels {
+                top: 0.4,
+                under: 0.3,
+            },
+            &[[0.1, 0.2], [0.9, 0.8]],
+            post_colour,
+            timber,
+        );
+        assert_eq!(deck.rect, [0.1, 0.2, 0.9, 0.8]);
+        assert!(
+            (deck.y0 - 0.3).abs() < 1e-6,
+            "the deck hangs from its underside"
+        );
+        assert!(
+            (deck.h - 0.1).abs() < 1e-6,
+            "its top is the height above it"
+        );
+        assert_eq!(deck.roof, Roof::Flat);
+        assert_eq!(deck.wall, Some(timber));
+        assert_eq!(deck.roof_colour, Some(darker(timber, 0.2)));
+        assert_eq!(deck.storeys, Some(0));
+        assert_eq!(posts.len(), 2);
+        for (p, at) in posts.iter().zip([[0.1, 0.2], [0.9, 0.8]]) {
+            assert_eq!(p.rect, [at[0], at[1], at[0] + 0.05, at[1] + 0.05]);
+            assert_eq!(p.y0, 0.0, "a post stands on the ground");
+            assert!((p.h - 0.3).abs() < 1e-6, "a post reaches the underside");
+            assert_eq!(p.wall, Some(post_colour));
         }
     }
 }

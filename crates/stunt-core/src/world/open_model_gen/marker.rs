@@ -7,7 +7,7 @@
     reason = "segment and cell counters stay below 32, far from usize overflow"
 )]
 
-use super::nature::hexahedron;
+use super::geometry::hexahedron;
 use super::scenery_misc::ORANGE as PENNANT_ORANGE;
 use super::{
     CREAM, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE,

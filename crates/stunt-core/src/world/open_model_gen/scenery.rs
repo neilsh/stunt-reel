@@ -2,7 +2,7 @@
 //! a pad, a bridge tower and rail yards, each a clean-room mesh named by its form in a unit box
 //! standing on `y = 0`; the flat ones are thin slabs the fitting presses onto the ground.
 
-use super::nature::hexahedron;
+use super::geometry::hexahedron;
 use super::{
     CREAM, GRASS, HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_GREY, WALL_TAN,
     WALL_WHITE, YOLK,
@@ -84,7 +84,7 @@ fn pyramid_frustum(
     super::landmark::pyramid_frustum(mesh, [x0, min[1], z0], [x1, max[1], z1], inset, paint);
 }
 
-/// Appends [`super::infrastructure::beam`] from `a` to `b`, turned.
+/// Appends [`super::geometry::beam`] from `a` to `b`, turned.
 fn beam(
     mesh: &mut OpenModelMesh,
     a: [f32; 3],
@@ -93,7 +93,7 @@ fn beam(
     half: f32,
     paint: Paint,
 ) {
-    super::infrastructure::beam(mesh, turn(a), turn(b), across, half, paint);
+    super::geometry::beam(mesh, turn(a), turn(b), across, half, paint);
 }
 
 /// A lawn: the green ramp.
