@@ -1,6 +1,7 @@
 //! Gates on every open-model row's orientation (#2511): once its mesh is turned as its box fit
-//! turns it, the mesh's longer horizontal side lies along the box's longer one. Each pack is
-//! loaded alone, so a row that loses to another pack in the default order is still checked.
+//! turns it, a Stretch row's longer horizontal side lies along the box's longer one, and an
+//! Exact row stays inside its box under its own yaw. Each pack is loaded alone, so a row that
+//! loses to another pack in the default order is still checked.
 //! Generated meshes whose horizontal sides are tied in a long box are listed in `data/open/rules/square-meshes.toml`,
 //! which can only shrink.
 
@@ -109,6 +110,12 @@ fn exact_placement_error(p: &PropOpenModel, mesh: &OpenModelMesh) -> Option<Stri
     let slop = 1e-3;
     for (tri, _) in &mesh.fitted(p.min, p.max).triangles {
         for v in tri {
+            if !v.iter().all(|c| c.is_finite()) {
+                return Some(format!(
+                    "{:#06x}: exact vertex {v:?} has non-finite coordinates after yaw {yaw}",
+                    p.id
+                ));
+            }
             if (0..3).any(|axis| v[axis] < p.min[axis] - slop || v[axis] > p.max[axis] + slop) {
                 return Some(format!(
                     "{:#06x}: exact vertex {v:?} outside box {:?}..{:?} after yaw {yaw}",
@@ -246,4 +253,38 @@ fn exact_bounds_meshes_place_by_yaw_alone() {
         ..OpenModelMesh::default()
     };
     assert_eq!(z_long.fit_turns(p.min, p.max), 0, "no auto-turn");
+}
+
+/// An exact-bounds mesh with a non-finite corner fails containment instead of passing every
+/// comparison.
+#[test]
+fn exact_bounds_non_finite_vertices_fail_containment() {
+    let p = PropOpenModel {
+        id: 2,
+        min: [-1.0, 0.0, -1.0],
+        max: [1.0, 1.0, 1.0],
+        class: PropClass::Other,
+        solid: false,
+        pass_through: false,
+        flat: false,
+        sprite: false,
+        plane: None,
+        mesh: None,
+        colour: None,
+        dressing: None,
+        scatter: None,
+    };
+    let mesh = |corner: [f32; 3]| OpenModelMesh {
+        triangles: vec![([[0.0, 0.0, 0.0], corner, [0.0, 0.5, 0.5]], 7)],
+        exact_bounds: true,
+        ..OpenModelMesh::default()
+    };
+    for bad in [
+        [f32::NAN, 0.0, 0.0],
+        [0.0, f32::INFINITY, 0.0],
+        [0.0, 0.0, f32::NEG_INFINITY],
+    ] {
+        let failure = exact_placement_error(&p, &mesh(bad)).expect("non-finite vertex fails");
+        assert!(failure.contains("non-finite"), "{failure}");
+    }
 }

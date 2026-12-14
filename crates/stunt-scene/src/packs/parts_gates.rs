@@ -15,11 +15,18 @@ const SLOP: f32 = 1e-3;
 const FLAT_LAMP_HEIGHT: f32 = 0.3;
 
 /// Why `mesh`'s lamps fail `prop`'s flat placement: each must lie inside a flat prop's box and
-/// stand [`FLAT_LAMP_HEIGHT`] above its floor, for exact and stretched parts models alike.
+/// stand [`FLAT_LAMP_HEIGHT`] above its floor with finite placed coordinates, for exact and
+/// stretched parts models alike.
 fn flat_lamp_failures(prop: &PropOpenModel, mesh: &OpenModelMesh) -> Vec<String> {
     let id = prop.id;
     let mut failures = Vec::new();
     for &(at, _) in &mesh.fitted(prop.min, prop.max).lamps {
+        if !at.iter().all(|v| v.is_finite()) {
+            failures.push(format!(
+                "prop {id:#06X}: flat lamp {at:?} has non-finite coordinates"
+            ));
+            continue;
+        }
         if at[0] < prop.min[0] - SLOP
             || at[0] > prop.max[0] + SLOP
             || at[2] < prop.min[2] - SLOP
@@ -235,7 +242,8 @@ fn every_parts_model_builds_the_same_twice() {
 }
 
 /// The flat-lamp gate checks exact-bounds and stretch-built meshes alike, reporting a lamp
-/// outside the box or off the floor height in either fit mode.
+/// outside the box, off the floor height, or with non-finite placed coordinates in either fit
+/// mode.
 #[test]
 fn flat_lamp_gate_checks_both_fit_modes() {
     let prop = PropOpenModel {
@@ -266,7 +274,13 @@ fn flat_lamp_gate_checks_both_fit_modes() {
     for exact_bounds in [true, false] {
         let good = flat_lamp_failures(&prop, &mesh(exact_bounds, [1.0, 0.3, 0.5]));
         assert!(good.is_empty(), "exact_bounds {exact_bounds}: {good:?}");
-        for bad in [[5.0, 0.3, 0.5], [1.0, 0.1, 0.5]] {
+        for bad in [
+            [5.0, 0.3, 0.5],
+            [1.0, 0.1, 0.5],
+            [f32::NAN, 0.3, 0.5],
+            [1.0, f32::NAN, 0.5],
+            [1.0, 0.3, f32::INFINITY],
+        ] {
             assert!(
                 !flat_lamp_failures(&prop, &mesh(exact_bounds, bad)).is_empty(),
                 "exact_bounds {exact_bounds}, lamp {bad:?} must fail"

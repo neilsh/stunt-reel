@@ -1672,10 +1672,10 @@ fn box_fit(frame: &OpenModelMesh, min: [f32; 3], max: [f32; 3]) -> (u8, [f32; 3]
     (turns, lo, scale)
 }
 
-/// `n` turned `turns` quarter turns about `+y` and stretched by the inverse of `scale`, then
-/// normalised. A zero `scale[1]` (a collapsed axis) leaves `y` unscaled so the result stays
-/// finite; a positive scale, including on a flat prop, divides every axis.
-fn fit_normal(n: [f32; 3], turns: u8, scale: [f32; 3]) -> [f32; 3] {
+/// `n` turned `turns` quarter turns about `+y` and stretched by the inverse of `scale`. A zero
+/// `scale[1]` (a collapsed axis) leaves `y` unscaled so the result stays finite; a positive
+/// scale, including on a flat prop, divides every axis.
+fn scale_normal(n: [f32; 3], turns: u8, scale: [f32; 3]) -> [f32; 3] {
     let mut n = n;
     for _ in 0..turns % 4 {
         n = quarter_turn(n);
@@ -1683,8 +1683,25 @@ fn fit_normal(n: [f32; 3], turns: u8, scale: [f32; 3]) -> [f32; 3] {
     let [x, y, z] = n;
     let [sx, sy, sz] = scale;
     let y = if sy == 0.0 { y } else { y / sy };
-    let n = [x / sx, y, z / sz];
-    let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-12);
+    [x / sx, y, z / sz]
+}
+
+/// `n` scaled by [`scale_normal`] and normalised with the fused-multiply-add length that
+/// [`OpenModelMesh::fitted`] has always used, so fitted compound and split outputs keep their
+/// rounding.
+fn fitted_normal(n: [f32; 3], turns: u8, scale: [f32; 3]) -> [f32; 3] {
+    let n = scale_normal(n, turns, scale);
+    let [x, y, z] = n;
+    let length = z.mul_add(z, x.mul_add(x, y * y)).sqrt().max(1e-12);
+    n.map(|v| v / length)
+}
+
+/// `n` scaled by [`scale_normal`] and normalised with the separate multiply-add length that
+/// direct mesh emission has always used, so existing props keep their exact output.
+fn emitted_normal(n: [f32; 3], turns: u8, scale: [f32; 3]) -> [f32; 3] {
+    let n = scale_normal(n, turns, scale);
+    let [x, y, z] = n;
+    let length = (x * x + y * y + z * z).sqrt().max(1e-12);
     n.map(|v| v / length)
 }
 
@@ -1735,7 +1752,7 @@ impl OpenModelMesh {
                 .smooth
                 .iter()
                 .map(|s| SmoothTriangle {
-                    normals: s.normals.map(|n| fit_normal(n, turns, scale)),
+                    normals: s.normals.map(|n| fitted_normal(n, turns, scale)),
                     ..*s
                 })
                 .collect(),
@@ -1743,7 +1760,7 @@ impl OpenModelMesh {
             corner_normals: self
                 .corner_normals
                 .iter()
-                .map(|n| n.map(|n| fit_normal(n, turns, scale)))
+                .map(|n| n.map(|n| fitted_normal(n, turns, scale)))
                 .collect(),
             lamps: self
                 .lamps
@@ -1809,7 +1826,7 @@ fn push_framed_mesh(
             }
             if let Some(&[n0, n1, n2]) = mesh.corner_normals.get(index) {
                 for (v, n) in pushed.iter_mut().zip([n0, n2, n1]) {
-                    let [x, y, z] = fit_normal(n, turns, [sx, sy, sz]).map(snorm8);
+                    let [x, y, z] = emitted_normal(n, turns, [sx, sy, sz]).map(snorm8);
                     v.smooth_normal = [x, y, z, 0];
                 }
             }
@@ -1819,7 +1836,7 @@ fn push_framed_mesh(
         let Some(s) = smooth.next_if(|s| s.triangle == index) else {
             continue;
         };
-        let [na, nc, nb] = s.normals.map(|n| fit_normal(n, turns, [sx, sy, sz]));
+        let [na, nc, nb] = s.normals.map(|n| emitted_normal(n, turns, [sx, sy, sz]));
         let normals = vec![na, nb, nc];
         let paint = Paint {
             base: s.ramp[0],
@@ -3240,26 +3257,66 @@ mod tests {
         assert!((hi[2] - lo[2] - 1.0).abs() < 1e-5, "{lo:?}..{hi:?}");
     }
 
-    /// Shared `fit_normal` stays finite on a collapsed flat `y`, divides every axis on a
-    /// positive `y` scale, and does not erase a valid small positive `x`/`z` scale.
+    /// Both normalisers stay finite on a collapsed flat `y`, divide every axis on a positive `y`
+    /// scale, and do not erase a valid small positive `x`/`z` scale.
     #[test]
-    fn fit_normal_handles_collapsed_y_and_small_positive_scales() {
-        assert_eq!(
-            fit_normal([0.0, 1.0, 0.0], 0, [1.0, 0.0, 1.0]),
-            [0.0, 1.0, 0.0]
-        );
-        let tilted = fit_normal([0.0, 1.0, 1.0], 0, [1.0, 0.0, 1.0]);
-        assert!(tilted.iter().all(|v| v.is_finite()), "{tilted:?}");
-        assert!(
-            (tilted[1] - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-6,
-            "{tilted:?}"
-        );
-        let scaled = fit_normal([1.0, 1.0, 0.0], 0, [1.0, 0.5, 1.0]);
-        let want = [1.0 / 5.0f32.sqrt(), 2.0 / 5.0f32.sqrt(), 0.0];
-        assert!(close3(scaled, want), "{scaled:?}");
-        let small = fit_normal([1.0, 1.0, 0.0], 0, [1e-8, 1.0, 1.0]);
-        assert!(small.iter().all(|v| v.is_finite()), "{small:?}");
-        assert!(small[0] > 0.999 && small[1].abs() < 1e-3, "{small:?}");
+    fn normalisers_handle_collapsed_y_and_small_positive_scales() {
+        for use_fitted in [true, false] {
+            let normalise = |n: [f32; 3], turns: u8, scale: [f32; 3]| {
+                if use_fitted {
+                    fitted_normal(n, turns, scale)
+                } else {
+                    emitted_normal(n, turns, scale)
+                }
+            };
+            assert_eq!(
+                normalise([0.0, 1.0, 0.0], 0, [1.0, 0.0, 1.0]),
+                [0.0, 1.0, 0.0]
+            );
+            let tilted = normalise([0.0, 1.0, 1.0], 0, [1.0, 0.0, 1.0]);
+            assert!(tilted.iter().all(|v| v.is_finite()), "{tilted:?}");
+            assert!(
+                (tilted[1] - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-6,
+                "{tilted:?}"
+            );
+            let scaled = normalise([1.0, 1.0, 0.0], 0, [1.0, 0.5, 1.0]);
+            let want = [1.0 / 5.0f32.sqrt(), 2.0 / 5.0f32.sqrt(), 0.0];
+            assert!(close3(scaled, want), "{scaled:?}");
+            let small = normalise([1.0, 1.0, 0.0], 0, [1e-8, 1.0, 1.0]);
+            assert!(small.iter().all(|v| v.is_finite()), "{small:?}");
+            assert!(small[0] > 0.999 && small[1].abs() < 1e-3, "{small:?}");
+        }
+    }
+
+    /// `.fitted()` keeps its fused-multiply-add normal rounding and direct emission keeps its
+    /// separate multiply-add rounding, on a vector where the two differ by one bit.
+    #[test]
+    fn normal_rounding_stays_with_its_caller() {
+        let normal = [1.214_589_8, 0.941_142_6, 1.060_991_4];
+        let fused = [0.650_464_4, 0.504_021_8, 0.568_205_95];
+        let plain = [0.650_464_5, 0.504_021_9, 0.568_205_95];
+        assert_eq!(fitted_normal(normal, 0, [1.0; 3]), fused);
+        assert_eq!(emitted_normal(normal, 0, [1.0; 3]), plain);
+        assert_ne!(fused, plain, "the fixture separates the two roundings");
+
+        let mesh = OpenModelMesh {
+            triangles: vec![([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 1.0]], 40)],
+            corner_normals: vec![[normal; 3]],
+            smooth: vec![SmoothTriangle {
+                triangle: 0,
+                normals: [normal; 3],
+                ramp: [1, 2],
+            }],
+            keep_orientation: true,
+            ..OpenModelMesh::default()
+        };
+        let (min, max) = ([0.0; 3], [1.0; 3]);
+        let fitted = mesh.fitted(min, max);
+        assert_eq!(fitted.corner_normals[0], [fused; 3]);
+        assert_eq!(fitted.smooth[0].normals, [fused; 3]);
+        let shape = open_model_shape(&prop_with(mesh, min, max, false));
+        let gouraud = shape.gouraud.first().expect("a smooth polygon");
+        assert_eq!(gouraud.normals, [plain; 3]);
     }
 
     /// A positive-height flat prop scales a tilted corner normal by the inverse of its Y scale
@@ -3277,7 +3334,7 @@ mod tests {
             ..OpenModelMesh::default()
         };
         let (min, max) = ([0.0, 0.0, 0.0], [1.0, 1.0, 1.0]);
-        let want = fit_normal([1.0, 1.0, 0.0], 0, [1.0, 0.5, 1.0]);
+        let want = emitted_normal([1.0, 1.0, 0.0], 0, [1.0, 0.5, 1.0]);
         let fitted = mesh.fitted(min, max);
         let corner = fitted.corner_normals[0][0];
         assert!(close3(corner, want), "{corner:?} != {want:?}");
