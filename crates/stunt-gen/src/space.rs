@@ -616,6 +616,251 @@ fn forward_basis(dir: [f32; 3]) -> [[f32; 3]; 3] {
     [right, up, forward]
 }
 
+/// A point on a [`Path`] and the unit tangent of the nonzero segment it lies on.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PathSample<const N: usize> {
+    /// The point at the requested distance.
+    pub position: [f32; N],
+    /// The unit direction of the nonzero segment at that point.
+    pub tangent: [f32; N],
+}
+
+/// A borrowed polyline read by arc length, ignoring zero-length segments.
+#[derive(Clone, Copy, Debug)]
+pub struct Path<'a, const N: usize> {
+    points: &'a [[f32; N]],
+}
+
+/// The distance between two corners of a polyline in `N` dimensions.
+fn segment_length<const N: usize>(a: [f32; N], b: [f32; N]) -> f32 {
+    // `hypot` keeps the two-dimensional flat-plan lengths bit-identical.
+    if N == 2 {
+        let mut pairs = a.iter().zip(b.iter());
+        let (Some((&a0, &b0)), Some((&a1, &b1))) = (pairs.next(), pairs.next()) else {
+            return 0.0;
+        };
+        return (b0 - a0).hypot(b1 - a1);
+    }
+    a.iter()
+        .zip(b.iter())
+        .map(|(&x, &y)| {
+            let d = y - x;
+            d * d
+        })
+        .sum::<f32>()
+        .sqrt()
+}
+
+/// Linearly interpolate `a` to `b` at `t`.
+fn lerp<const N: usize>(a: [f32; N], b: [f32; N], t: f32) -> [f32; N] {
+    let mut out = [0.0f32; N];
+    for (slot, (&x, &y)) in out.iter_mut().zip(a.iter().zip(b.iter())) {
+        *slot = x + (y - x) * t;
+    }
+    out
+}
+
+/// The fraction along a nonzero segment of length `length` starting at `start`, clamped to
+/// `0..=1`.
+fn fraction(start: f32, length: f32, distance: f32) -> f32 {
+    ((distance - start) / length).clamp(0.0, 1.0)
+}
+
+/// Where a distance falls on a [`Path`].
+#[derive(Clone, Copy, Debug)]
+enum Location {
+    /// Inside a nonzero segment, at its index and fraction.
+    Inside(usize, f32),
+    /// At or past the final endpoint, on the last nonzero segment.
+    End(usize),
+}
+
+impl<'a, const N: usize> Path<'a, N> {
+    /// The arc-length reader over `points`.
+    #[must_use]
+    pub const fn new(points: &'a [[f32; N]]) -> Self {
+        Self { points }
+    }
+
+    /// The polyline's length, without its zero-length segments.
+    #[must_use]
+    pub fn total_length(&self) -> f32 {
+        self.points
+            .windows(2)
+            .map(|pair| {
+                let [a, b] = pair else { return 0.0 };
+                segment_length(*a, *b)
+            })
+            .sum()
+    }
+
+    /// Whether every segment has zero length.
+    #[must_use]
+    pub fn is_empty(&self) -> bool {
+        self.segments().next().is_none()
+    }
+
+    /// Each nonzero segment as its start corner index, the distance at that corner, and its
+    /// length.
+    fn segments(&self) -> impl Iterator<Item = (usize, f32, f32)> + '_ {
+        self.points
+            .windows(2)
+            .enumerate()
+            .scan(0.0f32, |start, (i, pair)| {
+                let [a, b] = pair else { return None };
+                let length = segment_length(*a, *b);
+                let segment = (i, *start, length);
+                *start += length;
+                Some(segment)
+            })
+            .filter(|&(_, _, length)| length > 0.0)
+    }
+
+    /// The nonzero segment containing `distance` and its fraction `t`, clamping a distance
+    /// outside the polyline to its nearest endpoint. At an interior vertex the outgoing
+    /// segment's start is chosen, and at the final endpoint the incoming segment's end.
+    fn locate(&self, distance: f32) -> Option<Location> {
+        let mut last = None;
+        for (i, start, length) in self.segments() {
+            let end = start + length;
+            if distance < end {
+                let t = fraction(start, length, distance);
+                return Some(Location::Inside(i, t));
+            }
+            last = Some(i);
+        }
+        last.map(Location::End)
+    }
+
+    /// The point and tangent `dist` along the polyline, or `None` when it has no nonzero
+    /// segment.
+    ///
+    /// A distance before the start is the first point; one past the end is the last. At an
+    /// interior vertex the outgoing segment's tangent is used, and at the final endpoint the
+    /// incoming one's.
+    #[must_use]
+    pub fn at(&self, dist: f32) -> Option<PathSample<N>> {
+        let location = self.locate(dist)?;
+        let (i, t) = match location {
+            Location::Inside(i, t) => (i, t),
+            Location::End(i) => (i, 1.0),
+        };
+        let a = *self.points.get(i)?;
+        let b = *self.points.get(i.checked_add(1)?)?;
+        let length = segment_length(a, b);
+        let mut tangent = [0.0f32; N];
+        for (slot, (&x, &y)) in tangent.iter_mut().zip(a.iter().zip(b.iter())) {
+            *slot = (y - x) / length;
+        }
+        let position = match location {
+            Location::Inside(_, _) => lerp(a, b, t),
+            Location::End(_) => b,
+        };
+        Some(PathSample { position, tangent })
+    }
+
+    /// Samples every `step` metres along the polyline, including its first and last points.
+    ///
+    /// A non-positive or non-finite step, or an empty path, samples nothing.
+    #[must_use]
+    pub fn samples(&self, step: f32) -> Vec<PathSample<N>> {
+        let total = self.total_length();
+        if !step.is_finite() || step <= 0.0 || !total.is_finite() || total <= 0.0 {
+            return Vec::new();
+        }
+        let mut out = Vec::new();
+        let mut distance = 0.0;
+        loop {
+            let Some(sample) = self.at(distance) else {
+                return Vec::new();
+            };
+            out.push(sample);
+            let next = distance + step;
+            if next <= distance || next >= total {
+                break;
+            }
+            distance = next;
+        }
+        if distance < total
+            && let Some(end) = self.at(total)
+        {
+            out.push(end);
+        }
+        out
+    }
+
+    /// `n` samples spaced evenly from the start to the end of the polyline, both included.
+    ///
+    /// `n == 0` or an empty path returns nothing; `n == 1` returns the start point.
+    #[must_use]
+    pub fn sample_count(&self, n: usize) -> Vec<PathSample<N>> {
+        if n == 0 {
+            return Vec::new();
+        }
+        let total = self.total_length();
+        if !total.is_finite() || total <= 0.0 {
+            return Vec::new();
+        }
+        if n == 1 {
+            return self.at(0.0).into_iter().collect();
+        }
+        let denom = (n - 1) as f32;
+        let mut out = Vec::with_capacity(n);
+        for k in 0..n {
+            let t = k as f32 / denom;
+            let Some(sample) = self.at(total * t) else {
+                return Vec::new();
+            };
+            out.push(sample);
+        }
+        out
+    }
+}
+
+/// A right-handed basis whose local `+z` points along `forward` and whose local `+y` leans
+/// towards `up_hint`, falling back to the principal axes when `up_hint` is zero, non-finite or
+/// parallel to `forward`.
+fn station_basis(forward: [f32; 3], up_hint: [f32; 3]) -> [[f32; 3]; 3] {
+    let len = dot(forward, forward).sqrt();
+    if !len.is_finite() || len <= 0.0 {
+        return Frame::IDENTITY.basis;
+    }
+    let forward = forward.map(|c| c / len);
+    let hint = if up_hint.iter().all(|v| v.is_finite()) {
+        unit(up_hint)
+    } else {
+        [0.0; 3]
+    };
+    let mut up = hint;
+    if dot(up, up) <= 0.0 || dot(up, forward).abs() > 0.99 {
+        up = [[0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]]
+            .into_iter()
+            .find(|candidate| dot(*candidate, forward).abs() < 0.99)
+            .unwrap_or([0.0, 1.0, 0.0]);
+    }
+    let right = unit(cross(up, forward));
+    if dot(right, right) <= 0.0 {
+        return Frame::IDENTITY.basis;
+    }
+    let up = unit(cross(forward, right));
+    [right, up, forward]
+}
+
+impl Path<'_, 3> {
+    /// Placement frames every `step` metres along a 3D polyline: each origin is the sampled
+    /// point, local `+z` points along the tangent and local `+y` leans towards `up`.
+    #[must_use]
+    pub fn station_frames(&self, step: f32, up: [f32; 3]) -> Vec<Frame> {
+        self.samples(step)
+            .into_iter()
+            .map(|sample| Frame {
+                origin: sample.position,
+                basis: station_basis(sample.tangent, up),
+            })
+            .collect()
+    }
+}
+
 /// How finely a model is drawn, from its triangle budget.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub enum DetailTier {
@@ -956,5 +1201,144 @@ mod tests {
             assert_eq!(d.tier, tier, "{budget}");
             assert_eq!(d.ball_tier, ball, "{budget}");
         }
+    }
+
+    #[test]
+    fn paths_measure_clamp_and_skip_zero_length_segments() {
+        let line = [[0.0, 0.0], [1.0, 0.0], [1.0, 3.0]];
+        let path = Path::new(&line);
+        assert!((path.total_length() - 4.0).abs() < 1e-6, "path length");
+        assert!(!path.is_empty(), "the path has nonzero segments");
+        let at = |d| path.at(d).expect("a nonzero path");
+        assert_eq!(at(0.0).position, [0.0, 0.0]);
+        assert_eq!(at(0.0).tangent, [1.0, 0.0]);
+        assert_eq!(at(0.5).position, [0.5, 0.0]);
+        assert_eq!(at(2.0).position, [1.0, 1.0]);
+        assert_eq!(at(2.0).tangent, [0.0, 1.0]);
+        assert_eq!(at(1.0).position, [1.0, 0.0]);
+        assert_eq!(
+            at(1.0).tangent,
+            [0.0, 1.0],
+            "the outgoing segment at a vertex"
+        );
+        assert_eq!(at(4.0).position, [1.0, 3.0]);
+        assert_eq!(
+            at(4.0).tangent,
+            [0.0, 1.0],
+            "the incoming segment at the end"
+        );
+        assert_eq!(at(-1.0).position, [0.0, 0.0]);
+        assert_eq!(at(9.0).position, [1.0, 3.0]);
+
+        let repeated = [[0.0, 0.0], [0.0, 0.0], [1.0, 0.0], [1.0, 0.0], [1.0, 2.0]];
+        let path = Path::new(&repeated);
+        assert!((path.total_length() - 3.0).abs() < 1e-6, "repeated points");
+        let at = |d| path.at(d).expect("two nonzero segments");
+        assert_eq!(at(0.0).position, [0.0, 0.0]);
+        assert_eq!(at(0.0).tangent, [1.0, 0.0], "the first nonzero segment");
+        assert_eq!(at(1.0).position, [1.0, 0.0]);
+        assert_eq!(at(1.0).tangent, [0.0, 1.0], "past the repeated point");
+        assert_eq!(at(3.0).position, [1.0, 2.0]);
+
+        for line in [vec![[1.0, 1.0], [1.0, 1.0]], Vec::new(), vec![[1.0, 2.0]]] {
+            let path = Path::new(&line);
+            assert!(path.is_empty(), "{line:?}");
+            assert_eq!(path.total_length(), 0.0, "{line:?}");
+            assert_eq!(path.at(0.0), None, "{line:?}");
+            assert!(path.samples(1.0).is_empty(), "{line:?}");
+            assert!(path.sample_count(3).is_empty(), "{line:?}");
+        }
+    }
+
+    #[test]
+    fn paths_sample_evenly_and_align_station_frames() {
+        let line = [
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+            [3.0, 4.0, 0.0],
+            [3.0, 4.0, 12.0],
+        ];
+        let path = Path::new(&line);
+        assert!((path.total_length() - 17.0).abs() < 1e-6, "3D path length");
+        let start = path.at(0.0).expect("a nonzero path");
+        assert_eq!(start.position, [0.0, 0.0, 0.0]);
+        assert!((start.tangent[0] - 0.6).abs() < 1e-6, "rising x tangent");
+        assert!((start.tangent[1] - 0.8).abs() < 1e-6, "rising y tangent");
+        assert!(start.tangent[2].abs() < 1e-6, "flat z tangent");
+        let corner = path.at(5.0).expect("at the corner");
+        assert_eq!(corner.position, [3.0, 4.0, 0.0]);
+        assert_eq!(
+            corner.tangent,
+            [0.0, 0.0, 1.0],
+            "the outgoing segment at a vertex"
+        );
+        let end = path.at(17.0).expect("at the end");
+        assert_eq!(end.position, [3.0, 4.0, 12.0]);
+        assert_eq!(end.tangent, [0.0, 0.0, 1.0], "the incoming end tangent");
+
+        let samples = path.samples(5.0);
+        let positions: Vec<[f32; 3]> = samples.iter().map(|s| s.position).collect();
+        assert_eq!(samples.len(), 5, "0, 5, 10, 15 and the 17 m end");
+        assert_eq!(positions[0], [0.0, 0.0, 0.0]);
+        assert_eq!(positions[1], [3.0, 4.0, 0.0]);
+        assert_eq!(positions[4], [3.0, 4.0, 12.0]);
+        assert!(path.samples(0.0).is_empty(), "zero step samples nothing");
+        assert!(
+            path.samples(-1.0).is_empty(),
+            "negative step samples nothing"
+        );
+        assert!(
+            path.samples(f32::NAN).is_empty(),
+            "NaN step samples nothing"
+        );
+
+        let even = path.sample_count(3);
+        assert_eq!(even.len(), 3, "three evenly spaced samples");
+        assert_eq!(even[0].position, [0.0, 0.0, 0.0]);
+        assert_near(even[1].position, [3.0, 4.0, 3.5]);
+        assert_eq!(even[2].position, [3.0, 4.0, 12.0]);
+        assert!(
+            path.sample_count(0).is_empty(),
+            "zero count samples nothing"
+        );
+        let one = path.sample_count(1);
+        assert_eq!(one.len(), 1, "one sample is the start");
+        assert_eq!(one[0].position, [0.0, 0.0, 0.0]);
+
+        let frames = path.station_frames(5.0, [0.0, 1.0, 0.0]);
+        assert_eq!(frames.len(), samples.len(), "one frame per sample");
+        for (frame, sample) in frames.iter().zip(&samples) {
+            assert_near(frame.origin, sample.position);
+            let forward = frame.apply_vec([0.0, 0.0, 1.0]);
+            assert_near(forward, sample.tangent);
+            let up = frame.apply_vec([0.0, 1.0, 0.0]);
+            assert!(
+                (dot(up, up) - 1.0).abs() < 1e-5,
+                "station up is a unit vector"
+            );
+            assert!(dot(up, [0.0, 1.0, 0.0]) >= 0.0, "station up leans upward");
+            let [c0, c1, c2] = frame.basis;
+            assert!(
+                dot(c0, cross(c1, c2)) > 0.99,
+                "station basis stays right-handed"
+            );
+        }
+
+        let vertical = [[0.0, 0.0, 0.0], [0.0, 5.0, 0.0]];
+        let vpath = Path::new(&vertical);
+        let vframes = vpath.station_frames(2.5, [0.0, 1.0, 0.0]);
+        assert_eq!(vframes.len(), 3, "vertical path frames at 0, 2.5 and 5");
+        for frame in &vframes {
+            assert_near(frame.apply_vec([0.0, 0.0, 1.0]), [0.0, 1.0, 0.0]);
+            let [c0, c1, c2] = frame.basis;
+            assert!(
+                (dot(c0, cross(c1, c2)) - 1.0).abs() < 1e-4,
+                "vertical fallback stays right-handed"
+            );
+        }
+        assert!(
+            vpath.station_frames(2.5, [0.0, 0.0, 0.0]).len() == 3,
+            "zero up falls back cleanly"
+        );
     }
 }
