@@ -25,7 +25,8 @@ The loader gives the turns: `OpenModelMesh::fit_turns` returns the quarter turns
    Each pack is loaded alone, so a row that loses to another pack in the default order is still checked.
    An Exact row (`exact_bounds`) is checked for its own yaw alone and for staying inside its box.
    Every Stretch row must lie along the box's longer side.
-   A failure names the id, the pack, the box and mesh sides and the turns, and gives the fix: a strict long axis (as `vehicle:` meshes have), or `:z` or `yaw`.
+   A Stretch failure names the id, the pack, the box and mesh sides and the turns.
+   It suggests a strict long axis (as `vehicle:` meshes have), or `:z` or `yaw`.
 2. **No new generator relies on a tie.**
    Only the generated pack is checked here.
    A generated Stretch mesh whose horizontal sides tie in a box at least 1.5 times as long as wide is named in [`square-meshes.toml`](../../data/open/rules/square-meshes.toml).
