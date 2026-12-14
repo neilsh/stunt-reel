@@ -1451,7 +1451,13 @@ fn diag_box(mesh: &mut OpenModelMesh, u: (f32, f32), y: (f32, f32), v: (f32, f32
 /// Half-width across the anti-diagonal at `u`: broad at the two hilltops, narrow at
 /// the valley between them where the absent NW–SE highway passes under the raised road.
 fn diag_halfwidth(u: f32) -> f32 {
-    const CONTROL: &[(f32, f32)] = &[(0.0, 0.22), (0.3, 0.3), (0.5, 0.1), (0.7, 0.3), (1.0, 0.22)];
+    const CONTROL: &[(f32, f32)] = &[
+        (0.0, 0.02),
+        (0.28, 0.3),
+        (0.5, 0.05),
+        (0.72, 0.3),
+        (1.0, 0.02),
+    ];
     for pair in CONTROL.windows(2) {
         let &[(u0, w0), (u1, w1)] = pair else {
             continue;
@@ -1565,7 +1571,7 @@ fn diag_onramp(mesh: &mut OpenModelMesh, far: bool) {
         mesh,
         points,
         |[u, y], end| {
-            let [x, z] = diag_point(u, if end { 0.075 } else { -0.075 });
+            let [x, z] = diag_point(u, if end { 0.045 } else { -0.045 });
             [x, y, z]
         },
         ROADBED,
@@ -1580,12 +1586,28 @@ fn diag_span(mesh: &mut OpenModelMesh, kind: Diag) {
         Diag::Road => {
             diag_onramp(mesh, false);
             diag_onramp(mesh, true);
-            diag_box(mesh, (0.3, 0.7), (0.92, 0.98), (-0.075, 0.075), ROADBED);
-            diag_box(mesh, (0.3, 0.7), (0.98, 1.0), (-0.012, 0.012), MARKING);
-            for side in [(-0.075, -0.06), (0.06, 0.075)] {
+            diag_box(mesh, (0.3, 0.7), (0.92, 0.98), (-0.045, 0.045), ROADBED);
+            for dash in [0.34, 0.42, 0.5, 0.58, 0.66] {
+                diag_box(
+                    mesh,
+                    (dash - 0.02, dash + 0.02),
+                    (0.98, 1.0),
+                    (-0.007, 0.007),
+                    MARKING,
+                );
+            }
+            for side in [(-0.045, -0.038), (0.038, 0.045)] {
                 diag_box(mesh, (0.3, 0.7), (0.98, 1.0), side, STONE);
             }
             diag_box(mesh, (0.47, 0.53), (0.25, 0.92), (-0.05, 0.05), STONE);
+            // Corner posts and edge arms at the road's two ends, as the game shapes show
+            // them in plan: grey strips along the box edges from each corner.
+            cuboid(mesh, [0.97, 0.0, 0.0], [1.0, 0.95, 0.06], STONE);
+            cuboid(mesh, [0.0, 0.0, 0.94], [0.03, 0.95, 1.0], STONE);
+            cuboid(mesh, [0.5, 0.5, 0.0], [1.0, 0.58, 0.06], ROADBED);
+            cuboid(mesh, [0.94, 0.5, 0.0], [1.0, 0.58, 0.5], ROADBED);
+            cuboid(mesh, [0.0, 0.5, 0.94], [0.5, 0.58, 1.0], ROADBED);
+            cuboid(mesh, [0.0, 0.5, 0.5], [0.06, 0.58, 1.0], ROADBED);
         }
         Diag::Cable => diag_box(mesh, (0.24, 0.76), (0.96, 1.0), (-0.01, 0.01), GIRDER),
     }
