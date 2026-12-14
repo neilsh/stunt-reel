@@ -845,31 +845,40 @@ fn bridge_deck() -> OpenModelMesh {
     mesh
 }
 
+/// Appends a slanted rectangular beam from `a` to `b` (`[x, y]`) of thickness `thick` below
+/// each endpoint across `z0..z1`.
+fn push_beam(
+    mesh: &mut OpenModelMesh,
+    a: [f32; 2],
+    b: [f32; 2],
+    thick: f32,
+    (z0, z1): (f32, f32),
+    paint: Paint,
+) {
+    hexahedron(
+        mesh,
+        |i, j, k| {
+            let [x, y] = if i { b } else { a };
+            [x, if j { y } else { y - thick }, if k { z1 } else { z0 }]
+        },
+        paint,
+    );
+}
+
 /// Appends a closed slab of `thickness` in `y` under the polyline `points` (`x`, `y`) across
 /// `z0..z1`.
 fn push_curve(
     mesh: &mut OpenModelMesh,
     points: &[[f32; 2]],
     thickness: f32,
-    (z0, z1): (f32, f32),
+    z: (f32, f32),
     paint: Paint,
 ) {
     for pair in points.windows(2) {
-        let &[[x0, y0], [x1, y1]] = pair else {
+        let &[a, b] = pair else {
             continue;
         };
-        hexahedron(
-            mesh,
-            |i, j, k| {
-                let (x, y) = if i { (x1, y1) } else { (x0, y0) };
-                [
-                    x,
-                    if j { y } else { y - thickness },
-                    if k { z1 } else { z0 },
-                ]
-            },
-            paint,
-        );
+        push_beam(mesh, a, b, thickness, z, paint);
     }
 }
 
@@ -1074,50 +1083,48 @@ enum Piece {
     Diag(Diag),
 }
 
+const CHANNEL_LEFT: Piece = Piece::Profile(
+    &[[0.0, 0.0], [0.38, 0.0], [0.18, 1.0], [0.0, 1.0]],
+    0.02,
+    0.98,
+    GRASS_HILL,
+);
+const CHANNEL_FLOOR: Piece = Piece::Block([0.38, 0.0, 0.02], [0.62, 0.32, 0.98], GRASS_HILL);
+const CHANNEL_RIGHT: Piece = Piece::Profile(
+    &[[0.62, 0.0], [1.0, 0.0], [1.0, 1.0], [0.82, 1.0]],
+    0.02,
+    0.98,
+    GRASS_HILL,
+);
+const CHANNEL_WATER: Piece = Piece::Water(0.35, 0.38, 0.62, 0.03, 0.97, WATER);
+
+const ROPE_CURVE: &[[f32; 2]] = &[
+    [0.0, 0.95],
+    [0.125, 0.72],
+    [0.25, 0.56],
+    [0.375, 0.45],
+    [0.5, 0.41],
+    [0.625, 0.45],
+    [0.75, 0.56],
+    [0.875, 0.72],
+    [1.0, 0.95],
+];
+
 /// The one-off shapes of issue #2330 and their pieces, in the unit box.
 const ONE_OFFS: &[(&str, &[Piece])] = &[
     (
         "terrain:channel:cut",
-        &[
-            Piece::Profile(
-                &[
-                    [0.0, 0.0],
-                    [1.0, 0.0],
-                    [1.0, 1.0],
-                    [0.82, 1.0],
-                    [0.62, 0.32],
-                    [0.38, 0.32],
-                    [0.18, 1.0],
-                    [0.0, 1.0],
-                ],
-                0.02,
-                0.98,
-                GRASS_HILL,
-            ),
-            Piece::Water(0.34, 0.36, 0.64, 0.02, 0.98, WATER),
-        ],
+        &[CHANNEL_LEFT, CHANNEL_FLOOR, CHANNEL_RIGHT, CHANNEL_WATER],
     ),
     (
         "terrain:channel:cross",
         &[
-            Piece::Profile(
-                &[
-                    [0.0, 0.0],
-                    [1.0, 0.0],
-                    [1.0, 1.0],
-                    [0.82, 1.0],
-                    [0.62, 0.32],
-                    [0.38, 0.32],
-                    [0.18, 1.0],
-                    [0.0, 1.0],
-                ],
-                0.02,
-                0.98,
-                GRASS_HILL,
-            ),
-            Piece::Water(0.34, 0.36, 0.64, 0.02, 0.98, WATER),
+            CHANNEL_LEFT,
+            CHANNEL_FLOOR,
+            CHANNEL_RIGHT,
+            CHANNEL_WATER,
             Piece::Beam([0.0, 0.92], [1.0, 0.92], 0.38, 0.62, 0.08, ROADBED),
-            Piece::Legs(&[0.44, 0.56], 0.3, 0.84, 0.42, 0.58, STONE),
+            Piece::Legs(&[0.44, 0.56], 0.32, 0.84, 0.42, 0.58, STONE),
         ],
     ),
     (
@@ -1137,7 +1144,7 @@ const ONE_OFFS: &[(&str, &[Piece])] = &[
             ),
             Piece::Beam([0.3, 0.76], [0.7, 0.76], 0.36, 0.64, 0.08, ROADBED),
             Piece::Legs(&[0.43, 0.57], 0.1, 0.68, 0.38, 0.62, TIMBER),
-            Piece::Water(0.16, 0.34, 0.66, 0.02, 0.98, WATER),
+            Piece::Water(0.16, 0.36, 0.64, 0.03, 0.97, WATER),
         ],
     ),
     ("scenery:ramps:diag:road", &[Piece::Diag(Diag::Road)]),
@@ -1196,11 +1203,11 @@ const ONE_OFFS: &[(&str, &[Piece])] = &[
         "bridge:pier:arch",
         &[
             Piece::Beam([0.0, 1.0], [1.0, 1.0], 0.05, 0.95, 0.1, super::WALL_TAN),
-            Piece::Block([0.0, 0.8, 0.05], [0.08, 0.92, 0.95], super::WALL_TAN),
-            Piece::Block([0.92, 0.8, 0.05], [1.0, 0.92, 0.95], super::WALL_TAN),
-            Piece::Legs(&[0.14, 0.86], 0.0, 0.9, 0.05, 0.95, super::WALL_TAN),
-            Piece::Block([0.07, 0.0, 0.05], [0.21, 0.12, 0.95], super::WALL_TAN),
-            Piece::Block([0.79, 0.0, 0.05], [0.93, 0.12, 0.95], super::WALL_TAN),
+            Piece::Block([0.0, 0.8, 0.06], [0.105, 0.9, 0.94], super::WALL_TAN),
+            Piece::Block([0.895, 0.8, 0.06], [1.0, 0.9, 0.94], super::WALL_TAN),
+            Piece::Legs(&[0.14, 0.86], 0.12, 0.9, 0.05, 0.95, super::WALL_TAN),
+            Piece::Block([0.07, 0.0, 0.06], [0.21, 0.12, 0.94], super::WALL_TAN),
+            Piece::Block([0.79, 0.0, 0.06], [0.93, 0.12, 0.94], super::WALL_TAN),
             Piece::Curve(
                 &[
                     [0.0, 0.35],
@@ -1232,12 +1239,12 @@ const ONE_OFFS: &[(&str, &[Piece])] = &[
         &[
             Piece::Block([0.0, 0.0, 0.02], [0.16, 1.0, 0.98], STONE),
             Piece::Block([0.84, 0.0, 0.02], [1.0, 1.0, 0.98], STONE),
-            Piece::Block([0.18, 0.6, 0.42], [0.82, 0.94, 0.58], LEAF),
+            Piece::Block([0.16, 0.6, 0.42], [0.84, 0.94, 0.58], LEAF),
         ],
     ),
     (
         "bridge:arch:foot",
-        &[Piece::Profile(
+        &[Piece::Curve(
             &[
                 [0.0, 0.36],
                 [0.125, 0.56],
@@ -1248,16 +1255,8 @@ const ONE_OFFS: &[(&str, &[Piece])] = &[
                 [0.75, 0.73],
                 [0.875, 0.56],
                 [1.0, 0.36],
-                [1.0, 0.2],
-                [0.875, 0.4],
-                [0.75, 0.57],
-                [0.625, 0.7],
-                [0.5, 0.75],
-                [0.375, 0.7],
-                [0.25, 0.57],
-                [0.125, 0.4],
-                [0.0, 0.2],
             ],
+            0.16,
             0.02,
             0.98,
             OLIVE_HILL,
@@ -1266,80 +1265,54 @@ const ONE_OFFS: &[(&str, &[Piece])] = &[
     (
         "bridge:rope:planks",
         &[
-            Piece::Curve(
-                &[
-                    [0.0, 0.95],
-                    [0.125, 0.72],
-                    [0.25, 0.56],
-                    [0.375, 0.45],
-                    [0.5, 0.41],
-                    [0.625, 0.45],
-                    [0.75, 0.56],
-                    [0.875, 0.72],
-                    [1.0, 0.95],
-                ],
-                0.04,
-                0.02,
-                0.98,
-                TIMBER,
-            ),
-            Piece::Planks(
-                &[
-                    [0.0, 0.95],
-                    [0.125, 0.72],
-                    [0.25, 0.56],
-                    [0.375, 0.45],
-                    [0.5, 0.41],
-                    [0.625, 0.45],
-                    [0.75, 0.56],
-                    [0.875, 0.72],
-                    [1.0, 0.95],
-                ],
-                0.03,
-                0.15,
-                0.85,
-                TIMBER,
-            ),
+            Piece::Curve(ROPE_CURVE, 0.04, 0.02, 0.98, TIMBER),
+            Piece::Planks(ROPE_CURVE, 0.03, 0.15, 0.85, TIMBER),
             Piece::Legs(&[0.05, 0.95], 0.35, 1.0, 0.4, 0.6, TIMBER),
         ],
     ),
     (
         "terrain:aqueduct:trough",
         &[
+            Piece::Block([0.0, 0.18, 0.36], [1.0, 0.5, 0.64], OLIVE_HILL),
             Piece::Across(
                 &[
                     [0.02, 0.5],
-                    [0.02, 0.88],
-                    [0.2, 0.88],
+                    [0.34, 0.5],
                     [0.34, 0.52],
-                    [0.66, 0.52],
-                    [0.8, 0.88],
-                    [0.98, 0.88],
-                    [0.98, 0.5],
-                    [0.64, 0.5],
-                    [0.64, 0.18],
-                    [0.36, 0.18],
-                    [0.36, 0.5],
+                    [0.2, 0.88],
+                    [0.02, 0.88],
                 ],
                 0.0,
                 1.0,
                 OLIVE_HILL,
             ),
-            Piece::Water(0.54, 0.0, 1.0, 0.36, 0.64, WATER),
+            Piece::Block([0.0, 0.5, 0.34], [1.0, 0.52, 0.66], OLIVE_HILL),
+            Piece::Across(
+                &[
+                    [0.66, 0.5],
+                    [0.98, 0.5],
+                    [0.98, 0.88],
+                    [0.8, 0.88],
+                    [0.66, 0.52],
+                ],
+                0.0,
+                1.0,
+                OLIVE_HILL,
+            ),
+            Piece::Water(0.55, 0.01, 0.99, 0.34, 0.66, WATER),
         ],
     ),
     (
         "ramp:plank:peaked",
         &[
             Piece::Profile(
-                &[
-                    [0.0, 0.2],
-                    [0.5, 0.95],
-                    [1.0, 0.2],
-                    [1.0, 0.08],
-                    [0.5, 0.75],
-                    [0.0, 0.08],
-                ],
+                &[[0.0, 0.08], [0.5, 0.75], [0.5, 0.95], [0.0, 0.2]],
+                0.02,
+                0.98,
+                TIMBER,
+            ),
+            Piece::Profile(
+                &[[0.5, 0.75], [1.0, 0.08], [1.0, 0.2], [0.5, 0.95]],
                 0.02,
                 0.98,
                 TIMBER,
@@ -1388,14 +1361,7 @@ fn apply_piece(mesh: &mut OpenModelMesh, piece: &Piece) {
             push_curve(mesh, points, thick, (z0, z1), paint);
         }
         Piece::Beam(a, b, z0, z1, thick, paint) => {
-            hexahedron(
-                mesh,
-                |i, j, k| {
-                    let [x, y] = if i { b } else { a };
-                    [x, if j { y } else { y - thick }, if k { z1 } else { z0 }]
-                },
-                paint,
-            );
+            push_beam(mesh, a, b, thick, (z0, z1), paint);
         }
         Piece::Planks(points, thick, z0, z1, paint) => {
             for pair in points.windows(2) {
@@ -1404,14 +1370,7 @@ fn apply_piece(mesh: &mut OpenModelMesh, piece: &Piece) {
                 };
                 let a = [ax + (bx - ax) * 0.12, ay + (by - ay) * 0.12];
                 let b = [bx - (bx - ax) * 0.12, by - (by - ay) * 0.12];
-                hexahedron(
-                    mesh,
-                    |i, j, k| {
-                        let [x, y] = if i { b } else { a };
-                        [x, if j { y } else { y - thick }, if k { z1 } else { z0 }]
-                    },
-                    paint,
-                );
+                push_beam(mesh, a, b, thick, (z0, z1), paint);
             }
         }
         Piece::Legs(xs, y0, y1, z0, z1, paint) => {
@@ -1449,10 +1408,10 @@ fn diag_box(mesh: &mut OpenModelMesh, u: (f32, f32), y: (f32, f32), v: (f32, f32
 }
 
 /// Half-width across the anti-diagonal at `u` for the bottom-left hill (`0..0.33`)
-/// and the top-right hill (`0.45..1.0`), leaving the NW–SE highway corridor at `u = 0.33..0.45`
-/// empty between them as the game shapes show in plan.
+/// and the top-right hill (`0.45..1.0`), capped to `min(u, 1 - u)` so grid corners stay
+/// inside `[0, 1]^2` and never fold onto the vertical skirt.
 fn diag_halfwidth(u: f32) -> f32 {
-    if u <= 0.33 {
+    let raw = if u <= 0.33 {
         // Fills the bottom-left `(1, 0)` corner out to the corridor edge at `u = 0.33`.
         0.02 + 0.31 * (u / 0.33)
     } else if u <= 0.75 {
@@ -1461,7 +1420,8 @@ fn diag_halfwidth(u: f32) -> f32 {
     } else {
         // Tapers down the outer slope to the top-right `(0, 1)` corner (`u = 1.0`).
         0.30 - 0.28 * ((u - 0.75) / 0.25)
-    }
+    };
+    raw.min(u.min(1.0 - u))
 }
 
 /// The hill profile along the anti-diagonal (`u = 0` at `(1, 0)` to `u = 1` at `(0, 1)`):
@@ -1524,38 +1484,35 @@ fn diag_hill(mesh: &mut OpenModelMesh, u0: f32, u1: f32, side_falloff: f32) {
 }
 
 /// Appends the two hills of the diagonal family, leaving the NW–SE highway corridor
-/// (`u = 0.33..0.45`) empty between them.
+/// (`u = 0.33..0.45`) empty between them. Ends inset `0.005` from the box corners keep
+/// `diag_halfwidth` non-zero without clamping boundary triangles onto the skirt.
 fn diag_ground(mesh: &mut OpenModelMesh) {
-    diag_hill(mesh, 0.0, 0.33, 0.0);
-    diag_hill(mesh, 0.45, 1.0, 0.25);
+    diag_hill(mesh, 0.005, 0.33, 0.0);
+    diag_hill(mesh, 0.45, 0.995, 0.25);
 }
 
-/// Appends a sloped road arm along `x` or `z` from `([x0, y0, z0])` to `([x1, y1, z1])`,
-/// resting on the hillside without projecting into the open corridor.
-fn diag_arm_x(mesh: &mut OpenModelMesh, x: (f32, f32), y: (f32, f32), z: (f32, f32), thick: f32) {
+/// Appends a sloped road arm spanning ordered `x` and `z` bounds (`x.0 < x.1`, `z.0 < z.1`),
+/// sloping along `z` when `slope_z` is true or along `x` otherwise, with `hexahedron` `(i=x, j=y, k=z)` winding.
+fn diag_arm(
+    mesh: &mut OpenModelMesh,
+    x: (f32, f32),
+    y: (f32, f32),
+    z: (f32, f32),
+    slope_z: bool,
+    thick: f32,
+) {
     hexahedron(
         mesh,
         |i, j, k| {
-            let yy = if i { y.1 } else { y.0 };
+            let yy = if (slope_z && k) || (!slope_z && i) {
+                y.1
+            } else {
+                y.0
+            };
             [
                 if i { x.1 } else { x.0 },
-                if k { yy } else { (yy - thick).max(0.0) },
-                if j { z.1 } else { z.0 },
-            ]
-        },
-        ROADBED,
-    );
-}
-
-fn diag_arm_z(mesh: &mut OpenModelMesh, x: (f32, f32), y: (f32, f32), z: (f32, f32), thick: f32) {
-    hexahedron(
-        mesh,
-        |i, j, k| {
-            let yy = if j { y.1 } else { y.0 };
-            [
-                if i { x.1 } else { x.0 },
-                if k { yy } else { (yy - thick).max(0.0) },
-                if j { z.1 } else { z.0 },
+                if j { yy } else { (yy - thick).max(0.0) },
+                if k { z.1 } else { z.0 },
             ]
         },
         ROADBED,
@@ -1568,9 +1525,9 @@ fn diag_span(mesh: &mut OpenModelMesh, kind: Diag) {
     diag_ground(mesh);
     match kind {
         Diag::Road => {
-            // Raised diagonal road spanning from the bottom-left peak (`u = 0.02`) across the
+            // Raised diagonal road spanning from the bottom-left peak (`u = 0.035`) across the
             // open corridor (`u = 0.33..0.45`) to the top-right ridge (`u = 0.75`).
-            diag_box(mesh, (0.02, 0.75), (0.93, 0.98), (-0.032, 0.032), ROADBED);
+            diag_box(mesh, (0.035, 0.75), (0.93, 0.98), (-0.032, 0.032), ROADBED);
             for step in 0..8 {
                 #[expect(clippy::cast_precision_loss, reason = "dash index is below 8")]
                 let dash = 0.06 + step as f32 * 0.095;
@@ -1583,18 +1540,18 @@ fn diag_span(mesh: &mut OpenModelMesh, kind: Diag) {
                 );
             }
             for side in [(-0.032, -0.026), (0.026, 0.032)] {
-                diag_box(mesh, (0.02, 0.75), (0.98, 1.0), side, STONE);
+                diag_box(mesh, (0.035, 0.75), (0.98, 1.0), side, STONE);
             }
             // Single pier in the middle of the open corridor (`u = 0.39`).
             diag_box(mesh, (0.37, 0.41), (0.0, 0.93), (-0.03, 0.03), STONE);
             // Corner abutment post at `(1, 0)` and sloped hillside arms along both edges.
             cuboid(mesh, [0.95, 0.0, 0.0], [1.0, 0.98, 0.05], STONE);
-            diag_arm_x(mesh, (0.95, 0.35), (0.97, 0.08), (0.0, 0.05), 0.06);
-            diag_arm_z(mesh, (0.95, 1.0), (0.97, 0.08), (0.05, 0.65), 0.06);
+            diag_arm(mesh, (0.35, 0.95), (0.08, 0.97), (0.0, 0.05), false, 0.06);
+            diag_arm(mesh, (0.95, 1.0), (0.97, 0.08), (0.05, 0.65), true, 0.06);
             // Top-right ridge hub and sloped onramp arms descending to the corridor edges.
             cuboid(mesh, [0.22, 0.85, 0.72], [0.28, 0.99, 0.78], STONE);
-            diag_arm_x(mesh, (0.28, 0.82), (0.97, 0.14), (0.72, 0.78), 0.06);
-            diag_arm_z(mesh, (0.22, 0.28), (0.14, 0.97), (0.18, 0.72), 0.06);
+            diag_arm(mesh, (0.28, 0.82), (0.97, 0.14), (0.72, 0.78), false, 0.06);
+            diag_arm(mesh, (0.22, 0.28), (0.14, 0.97), (0.18, 0.72), true, 0.06);
         }
         Diag::Cable => diag_box(mesh, (0.02, 0.75), (0.97, 1.0), (-0.008, 0.008), GIRDER),
     }
@@ -2378,7 +2335,10 @@ mod tests {
                 hi[2] - lo[2]
             );
         }
-        assert!(one_off_mesh("bridge:piers").is_none());
+        assert!(
+            one_off_mesh("bridge:piers").is_none(),
+            "retired bridge:piers should have no mesh"
+        );
     }
 
     #[test]

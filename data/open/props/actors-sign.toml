@@ -1,4 +1,4 @@
-# Sign actor rows split out of actors-bridge.toml (#2330).
+# Sign actor rows moved out of actors-bridge.toml per group_of (#2330).
 # How rows are placed and what each key means: README.md beside this file.
 group = "actors-sign"
 
