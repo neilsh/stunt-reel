@@ -1448,64 +1448,146 @@ fn diag_box(mesh: &mut OpenModelMesh, u: (f32, f32), y: (f32, f32), v: (f32, f32
     );
 }
 
-/// Appends one corner earth ramp of the diagonal family: low at its corner, rising
-/// toward the centre along the anti-diagonal, `far` at `(x=0, z=1)`.
-fn diag_wedge(mesh: &mut OpenModelMesh, far: bool, paint: Paint) {
-    let points: &[[f32; 2]] = if far {
-        &[[1.0, 0.0], [0.58, 0.0], [0.58, 0.85], [1.0, 0.3]]
-    } else {
-        &[[0.0, 0.0], [0.42, 0.0], [0.42, 0.85], [0.0, 0.3]]
-    };
-    super::scenery_ship::prism(
-        mesh,
-        points,
-        |[u, y], end| {
-            // The footprint tapers to the corner point: half-width grows with the
-            // distance along the diagonal from that corner.
-            let w = (if far { 1.0 - u } else { u }) * 1.19;
-            let [x, z] = diag_point(u, if end { w } else { -w });
-            [x, y, z]
-        },
-        paint,
-    );
+/// Half-width across the anti-diagonal at `u`: broad at the two hilltops, narrow at
+/// the valley between them where the absent NW–SE highway passes under the raised road.
+fn diag_halfwidth(u: f32) -> f32 {
+    const CONTROL: &[(f32, f32)] = &[(0.0, 0.22), (0.3, 0.3), (0.5, 0.1), (0.7, 0.3), (1.0, 0.22)];
+    for pair in CONTROL.windows(2) {
+        let &[(u0, w0), (u1, w1)] = pair else {
+            continue;
+        };
+        if u <= u1 {
+            return w0 + (w1 - w0) * (u - u0) / (u1 - u0);
+        }
+    }
+    0.3
 }
 
-/// Appends one onramp strip climbing a corner hill's slope to the raised road: a band
-/// just above the slope face, full road width once the hill is wide enough for it.
+/// The hill profile along the anti-diagonal: peaks inset from the corners, valley
+/// between them, matching the game shapes' side and front silhouettes.
+fn diag_profile(u: f32) -> f32 {
+    const CONTROL: &[(f32, f32)] = &[
+        (0.0, 0.55),
+        (0.2, 0.9),
+        (0.3, 1.0),
+        (0.42, 0.52),
+        (0.5, 0.3),
+        (0.58, 0.52),
+        (0.7, 1.0),
+        (0.8, 0.9),
+        (1.0, 0.55),
+    ];
+    for pair in CONTROL.windows(2) {
+        let &[(u0, y0), (u1, y1)] = pair else {
+            continue;
+        };
+        if u <= u1 {
+            return y0 + (y1 - y0) * (u - u0) / (u1 - u0);
+        }
+    }
+    0.55
+}
+
+/// Appends the twin-hill ground of the diagonal family as a height field: the hill
+/// profile along the diagonal falling off toward its sides, so side and front views
+/// show two humps and the valley dip between them, not a flat bar. Closed by a skirt
+/// to `y = 0` and a bottom fan.
+#[expect(clippy::cast_precision_loss, reason = "grid indices are at most 24")]
+fn diag_ground(mesh: &mut OpenModelMesh) {
+    const NU: usize = 24;
+    const NV: usize = 10;
+    let point = |i: usize, j: usize| -> [f32; 3] {
+        let u = i as f32 / NU as f32;
+        let vn = j as f32 / NV as f32 * 2.0 - 1.0;
+        let [x, z] = diag_point(u, vn * diag_halfwidth(u));
+        [x, diag_profile(u) * (1.0 - 0.88 * vn.abs()), z]
+    };
+    for i in 0..NU {
+        for j in 0..NV {
+            quad(
+                mesh,
+                [
+                    point(i, j),
+                    point(i + 1, j),
+                    point(i + 1, j + 1),
+                    point(i, j + 1),
+                ],
+                LEAF,
+            );
+        }
+    }
+    let mut boundary: Vec<[f32; 3]> = Vec::new();
+    for j in 0..=NV {
+        boundary.push(point(0, j));
+    }
+    for i in 1..=NU {
+        boundary.push(point(i, NV));
+    }
+    for j in (0..NV).rev() {
+        boundary.push(point(NU, j));
+    }
+    for i in (1..NU).rev() {
+        boundary.push(point(i, 0));
+    }
+    let centre = [0.5, 0.0, 0.5];
+    for k in 0..boundary.len() {
+        let a = boundary[k];
+        let b = boundary[(k + 1) % boundary.len()];
+        let (bot_a, bot_b) = ([a[0], 0.0, a[2]], [b[0], 0.0, b[2]]);
+        quad(mesh, [a, b, bot_b, bot_a], LEAF);
+        tri(mesh, centre, bot_a, bot_b, LEAF);
+    }
+}
+
+/// Appends one onramp ribbon climbing a hill from its outer foot to the raised road:
+/// a band just above the hill profile, road width across the diagonal.
 fn diag_onramp(mesh: &mut OpenModelMesh, far: bool) {
     let points: &[[f32; 2]] = if far {
-        &[[1.0, 0.3], [0.58, 0.85], [0.58, 0.9], [1.0, 0.35]]
+        &[
+            [1.0, 0.59],
+            [0.8, 0.94],
+            [0.7, 1.0],
+            [0.7, 0.94],
+            [0.8, 0.88],
+            [1.0, 0.53],
+        ]
     } else {
-        &[[0.0, 0.3], [0.42, 0.85], [0.42, 0.9], [0.0, 0.35]]
+        &[
+            [0.0, 0.59],
+            [0.2, 0.94],
+            [0.3, 1.0],
+            [0.3, 0.94],
+            [0.2, 0.88],
+            [0.0, 0.53],
+        ]
     };
     super::scenery_ship::prism(
         mesh,
         points,
         |[u, y], end| {
-            let dist = if far { 1.0 - u } else { u };
-            let w = 0.055 * (dist / 0.42).min(1.0);
-            let [x, z] = diag_point(u, if end { w } else { -w });
+            let [x, z] = diag_point(u, if end { 0.075 } else { -0.075 });
             [x, y, z]
         },
         ROADBED,
     );
 }
 
-/// Appends the corner ramps and the span joining them for one diagonal `kind`.
+/// Appends the twin-hill ground and the span joining its hilltops for one diagonal
+/// `kind`: the raised road on posts over the valley, or one thin cable.
 fn diag_span(mesh: &mut OpenModelMesh, kind: Diag) {
-    diag_wedge(mesh, false, LEAF);
-    diag_wedge(mesh, true, LEAF);
+    diag_ground(mesh);
     match kind {
         Diag::Road => {
             diag_onramp(mesh, false);
             diag_onramp(mesh, true);
-            diag_box(mesh, (0.18, 0.82), (0.72, 0.82), (-0.075, 0.075), ROADBED);
-            diag_box(mesh, (0.18, 0.82), (0.82, 0.835), (-0.012, 0.012), MARKING);
+            diag_box(mesh, (0.3, 0.7), (0.92, 0.98), (-0.075, 0.075), ROADBED);
+            diag_box(mesh, (0.3, 0.7), (0.98, 1.0), (-0.012, 0.012), MARKING);
             for side in [(-0.075, -0.06), (0.06, 0.075)] {
-                diag_box(mesh, (0.18, 0.82), (0.82, 0.86), side, STONE);
+                diag_box(mesh, (0.3, 0.7), (0.98, 1.0), side, STONE);
             }
+            diag_box(mesh, (0.47, 0.53), (0.25, 0.92), (-0.05, 0.05), STONE);
         }
-        Diag::Cable => diag_box(mesh, (0.18, 0.82), (0.8, 0.84), (-0.01, 0.01), GIRDER),
+        Diag::Cable => diag_box(mesh, (0.24, 0.76), (0.96, 1.0), (-0.01, 0.01), GIRDER),
     }
 }
 
