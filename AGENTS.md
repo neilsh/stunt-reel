@@ -9,8 +9,8 @@
 1. **Asset isolation**: **NEVER** commit proprietary assets, executables, or original binary disks.
    All tests run offline on synthetic fixtures in [`tests/fixtures/`](tests/fixtures/README.md).
    Exceptions: [`NOTICE.md`](NOTICE.md); [provenance](docs/open-models/provenance.md).
-2. **Quality gate**: Before concluding a task or presenting code, **verify that `mise run check` passes** for what your branch touches; `-- --full` and CI run everything ([ADR 0038](docs/adr/0038-the-local-gate-runs-what-a-change-touches.md)), except that a docs-only pull request's CI runs the docs half ([ADR 0047](docs/adr/0047-ci-scopes-a-docs-only-pull-request.md)).
-3. **Architectural Invariants**: Code conforms to `[I1]`–`[I8]` (coordinates, flat arena, palette indices, 50 Hz ticks, coplanar decals, parity thresholds, a pure `stunt-core`, 8.3 paths), defined in [`docs/SPEC.md` § 2](docs/SPEC.md#2-system-architectural-invariants--guardrails).
+2. **Quality gate**: Before concluding a task, **verify that `mise run check` passes** for what your branch touches; `-- --full` and CI run everything ([ADR 0038](docs/adr/0038-the-local-gate-runs-what-a-change-touches.md)), except a docs-only PR runs the docs half ([ADR 0047](docs/adr/0047-ci-scopes-a-docs-only-pull-request.md)).
+3. **Architectural Invariants**: Code conforms to `[I1]`–`[I8]`, defined in [`docs/SPEC.md` § 2](docs/SPEC.md#2-system-architectural-invariants--guardrails).
 4. **Evergreen or dated**: a current fact goes in `research/` or `docs/` and is rewritten in place; a dated record goes in [`work/`](work/README.md) and is frozen once its work lands.
    A new finding, ruled-out hypotheses included, lands in its note by [`research/README.md`](research/README.md), committed with the code that relies on it.
    Read [`recording-findings`](.agents/skills/recording-findings/SKILL.md) first.
@@ -42,6 +42,7 @@ Cite these; never restate them:
 | **Agents & Harnesses** | [`docs/harness.md`](docs/harness.md), [`docs/harness-setup.md`](docs/harness-setup.md) | Agent policy, harness notes, machine setup, data root. |
 
 Work with a spec, plan or two or more PRs gets a [work folder](work/README.md): run `mise run work -- new` before `superpowers:brainstorming` or `writing-plans` writes a file, and write in its folder.
+New procedural open models go in [`crates/stunt-gen/`](crates/stunt-gen/README.md); `open_model_gen` is soft-frozen ([ADR 0072](docs/adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md), Legacy Deletion Pack-Compatibility Checklist).
 
 ---
 
@@ -55,7 +56,7 @@ Work with a spec, plan or two or more PRs gets a [work folder](work/README.md): 
 3. Commit with a Conventional Commit subject and, when a reviewer would ask "why this way?", a body that says why: [Commit messages](docs/development.md#commit-messages).
    The commit-msg hook checks the subject; a PR's title is the subject that lands on `main`, so CI checks it too.
 4. Write the handoff into the work folder's README or on the issue, never only in agent memory; the finishing PR writes the README's `outcome`.
-5. Before a push that changes `research/`, `NOTICE.md`, `docs/howto/`, `docs/*.md`, `site/guides/` or `site/reading.md`, or before committing a work spec or plan, a fresh reviewer (a subagent or person) reads the diff and the notes it cites, reports any claim broader than its evidence (`only`, `all`, `noise`, `within`, `equivalent`), checks each behavioural claim against the code, and recomputes each figure or verdict the diff quotes from any table it cites, a sweep's verdict with `mise run judge -- --recheck` on its figures file; for each changed file it rereads each `site/guides/` guide linking to it (`rg -l '<file base name>' site/guides/`) and reports any guide claim the change makes false or stale.
+5. Before a push that changes `research/`, `NOTICE.md`, `docs/howto/`, `docs/*.md`, `site/guides/` or `site/reading.md`, or before committing a work spec or plan, a fresh reviewer (a subagent or person) reads the diff and its cited notes, reports any claim broader than its evidence (`only`, `all`, `noise`, `within`, `equivalent`), checks each behavioural claim against the code, recomputes each quoted figure or verdict (a sweep's with `mise run judge -- --recheck`), rereads each `site/guides/` guide linking to a changed file (`rg -l '<file base name>' site/guides/`), and reports any guide claim it makes false or stale.
    A run's deadline or disk-stop `chore: wip` push is exempt.
    A commit changing a work `spec.md`, `plan.md`, `spec-<topic>.md` or `plan-<topic>.md` records the pass in a `Fresh-review: <what it read>` trailer, checked by the commit-msg hook.
 
