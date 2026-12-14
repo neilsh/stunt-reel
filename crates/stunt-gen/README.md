@@ -1,0 +1,50 @@
+# stunt-gen
+
+Open models built at load time from a pack's `[[template]]` rows ([ADR 0069](../../docs/adr/0069-open-models-draw-from-an-ordered-list-of-shape-packs.md)).
+This crate is the consolidated home for new procedural open-model families and reusable parts ([ADR 0072](../../docs/adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)); it backs [`data/open/packs/parts.toml`](../../data/open/packs/parts.toml).
+The legacy string-dispatched generators in [`crates/stunt-core/src/world/open_model_gen/`](../stunt-core/src/world/open_model_gen/mod.rs) are soft-frozen: bug fixes to existing legacy shapes remain allowed, but no new generators or families go there.
+
+## Consolidation design principles (#2627)
+
+1. Consolidate all new procedural models and reusable parts under `stunt-gen`; soft-freeze `open_model_gen` (legacy bug fixes only) and delete legacy families only after running the Legacy Deletion Pack-Compatibility Checklist as `parts.toml` replaces them.
+2. Draw inspiration from [`sand3d`](https://github.com/Sandflow-ai/sand3d/blob/main/docs/api.md)'s API (`Profile`, `extrude`, `loft`, `revolve`, `sweep`, `at`, `grid`, `ring`, `mirror`, `joint`, `facets`) using analogous names without tying to Python/Blender patterns (no string-keyed scene graphs, implicit global state, or 3D boolean CSG).
+3. Follow idiomatic Rust and workspace best practices (value-oriented types, compile-time checked contracts, `unwrap_used`/`expect_used` `warn` lints promoted by Clippy `-D warnings`, metres + Y-up `[I1]`, degrees for user-facing angles).
+4. Optimize for agent ergonomics and token efficiency (`crates/stunt-gen/README.md` as a concise LLM-sized API reference, single `prelude`, checked `Box3` box splitting, single-source template macro, shared invariant test harness).
+5. Extract and use reusable parts whenever possible — reusability is more important than exact parity.
+
+## Coordinates, units and non-goals
+
+The coordinate contract is `[I1]`: metres, right-handed with `y` up, models standing on `y = 0` and bottom-centred in `x` and `z`.
+New template-facing rotation APIs will take degrees; existing low-level `solid.rs` angles (`Solid::yaw`, `PrismSpec::phase_radians`, and `tube`'s `phase`) take radians until the planned `space::Frame` retrofit adds degree-based transforms.
+Colours are true sRGB `[u8; 3]` at this crate's boundary; the caller snaps and recolours them to the island palette (`[I3]`).
+The crate is pure: no I/O, no clock, no globals, and a mesh is a function of its row, its box and its triangle budget.
+Explicit non-goals: no 3D boolean CSG (`hole`, `pocket`, `fillet`), no post-process mesh decimation, no string-keyed scene graph, and no implicit global or thread-local `facets` state.
+
+## Current public surface (`crates/stunt-gen/src/`)
+
+| Module | Public items and role |
+|---|---|
+| [`lib.rs`](src/lib.rs) | Re-exports `Canopy`, `Look`, `Model`, `Rng`, `mix`, `BallTier`, `Solid`, `Site`, `TEMPLATES`, `Template`, `budget`, `build_row`, `check_row`; declares the top-level modules below. |
+| [`solid.rs`](src/solid.rs) | `Solid { verts, faces }`, `Face { v, smooth }`, `Axis::{X, Y, Z}`, `SideShading::{Faceted, Smooth}`, `BottomCap::{Open, Capped}`, `PrismSpec`, `TaperSides`, `BallTier::{Ring, Ico, Fine}` (`ALL`, `tris`); constructors `ball`, `prism(PrismSpec)`, `tube`, `strip`, `taper_sides`, `taper_box`, `facing`; methods `tris`, `corners`, `bounds`, `map`, `reflect`, `fit`, `yaw`, `lumpy`, `append`; helpers `cross`, `dot`, `unit`, `facet`, `bounds`. |
+| [`model.rs`](src/model.rs) | `Model { new, add(solid, rgb, look), lamp(at, index), tris, finish(size) }`; `Canopy { centre, radii }`; `Look::{Flat, Smooth, Canopy, FlatShaded}`; `finish` stretches parts to the prop box and builds the `OpenModelMesh` with true-sRGB corner colours, corner normals and lamps. |
+| [`template.rs`](src/template.rs) | `Site { size, seed, budget }`; `Template { NAME, FLOOR, Params, build, check }`; `TEMPLATES`, `build_row`, `check_row`; `budget(tris, near)`, `Budget::{spend, left}`; `#rrggbb` adapters `hex`, `some_hex`, `hexes`, `parse_hex`. Registry currently holds `tree`, `building` and `building_kind`. |
+| [`rng.rs`](src/rng.rs) | Deterministic `Rng` seeded by `(seed, stream name)` with `mix`; templates draw from named streams so new streams never reshuffle existing ones. |
+| [`parts/bands.rs`](src/parts/bands.rs) | Face-paint parts: `Face`, `Patch`, `Run`, `runs`, `cost`, `paint`, `rect_solid`, `stripes`, `checks`, `windows`. |
+| [`parts/front.rs`](src/parts/front.rs) | Frontage parts: `door`, `SIGN`, `Shape`, `emblem`, `awning`. |
+| [`parts/roof.rs`](src/parts/roof.rs) | Roof parts: `Roof` kinds, `Piece`, `roof(...)`. |
+| [`parts/wall.rs`](src/parts/wall.rs) | Wall geometry: `Plan`, `Side`, `OCTAGON_CUT`, `footprint`, `walls`, `facing`. |
+| [`parts/symbol.rs`](src/parts/symbol.rs), [`parts/text.rs`](src/parts/text.rs) | Decals and lettering: `Symbol`, `symbols`; `letters`. |
+| [`parts/ramp.rs`](src/parts/ramp.rs), [`parts/sawtooth.rs`](src/parts/sawtooth.rs), [`parts/stilts.rs`](src/parts/stilts.rs), [`parts/tiers.rs`](src/parts/tiers.rs) | Structural parts: `ramp`, `sawtooth_roof`, `stilted_deck`, `tiers` (currently no production callers). |
+| [`parts/tone.rs`](src/parts/tone.rs) | Shade helpers `scale`, `darker`, `lighter`, `is_light`, `contrast`. |
+| [`tree.rs`](src/tree.rs) | The `Tree` template: `Tree`, `Species`, `TreeParams`. |
+| [`building.rs`](src/building.rs) | The `Building` template: `Building`, `BuildingParams`, `Bands`, `Emblem`, `Awning`, `Mass`, `MASSES`, `DESIGN_MASSES` (plus a legacy `Axis` enum to remove during consolidation). |
+| [`building_kind/mod.rs`](src/building_kind/mod.rs) | The kind-based `BuildingKind` template: `Kind`, `Style`, `Feature`, `KindParams`, `design(p, site)`; internal `block`, `facade` and `gabled` recipe modules. |
+
+## Planned Consolidation Roadmap (#2627)
+
+Tracker [#2627](https://github.com/neilsh/stunt-reel/issues/2627) carries the consolidation plan and its sub-issue DAG; this README grows with each landed step.
+[#2628](https://github.com/neilsh/stunt-reel/issues/2628) documents the principles, files ADR 0072 and soft-freezes `open_model_gen`.
+Foundation: [#2629](https://github.com/neilsh/stunt-reel/issues/2629) adds `space` (`Box3`, `Frame`, `Layout`, `Detail`), `colour`/`swatch` and `prelude`; [#2630](https://github.com/neilsh/stunt-reel/issues/2630) makes `Model` composable with transforms, `Look::NightLit`, `Template::FIT` and v1 `Joint`; [#2631](https://github.com/neilsh/stunt-reel/issues/2631) expands the geometry kernel (`Profile`, `extrude`, `Path`, `beam`, `sloped_slab`, arch/channel); [#2633](https://github.com/neilsh/stunt-reel/issues/2633) adds `register_templates!` and a shared invariant test harness.
+Cross-crate and runtime: [#2632](https://github.com/neilsh/stunt-reel/issues/2632) adds `Exact` placement, flat/night pack gates, `pose_joints` smooth normals and serialization coverage.
+Geometry and parts: [#2634](https://github.com/neilsh/stunt-reel/issues/2634) (needs-plan) adds caller-driven `loft`/`revolve`/`sweep`; [#2635](https://github.com/neilsh/stunt-reel/issues/2635) adds the 2D layered `Canvas`; [#2636](https://github.com/neilsh/stunt-reel/issues/2636) retrofits existing `parts/*` onto the unified `Box3`, `Colour` and `Model` contract.
+Migration: [#2637](https://github.com/neilsh/stunt-reel/issues/2637) (needs-plan) pilots one reconciled family into `parts.toml`; [#2638](https://github.com/neilsh/stunt-reel/issues/2638) retrofits and moves `tree`, `building` and `building_kind` under `src/templates/`.

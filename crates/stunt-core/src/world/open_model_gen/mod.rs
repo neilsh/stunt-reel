@@ -1,4 +1,11 @@
 //! Clean-room procedural open-model meshes by generator name (issue #1863), authored in a unit box; no game geometry.
+//!
+//! **Soft-frozen** (ADR 0072): bug fixes to existing legacy shapes remain allowed; add no new
+//! generators or families here.
+//! All new procedural generators and reusable parts go in `crates/stunt-gen/`
+//! (`data/open/packs/parts.toml`) per `docs/adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md`.
+//! Legacy families may be deleted only after running the Legacy Deletion Pack-Compatibility
+//! Checklist across default, `parts`, `generated`, and affected alternate pack orders.
 
 mod animal;
 mod billboards;

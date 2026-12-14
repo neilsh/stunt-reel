@@ -29,7 +29,7 @@ Each seam's contract type is named in the table's first five rows.
 | [`crates/stunt-core/src/world/unbaked.rs`](../crates/stunt-core/src/world/unbaked.rs) (the props production's `Bake::Shared` build keeps out of the world mesh for `stunt-render`'s stream, and their expansion for glTF and `Bake::All` comparisons) | Static world, Seam 3 | [`[I2]`][I2] | [ADR 0060][] |
 | [`crates/stunt-core/src/world/probe.rs`](../crates/stunt-core/src/world/probe.rs) (the collision half of the ground and collision probe) | Static world, film scene | [`[I1]`][I1] | [`actor-shadow.md`](../research/playone-exe/actor-shadow.md), [`sod.md`][] |
 | [`crates/stunt-core/src/world/slot_order.rs`](../crates/stunt-core/src/world/slot_order.rs) (an actor's place among the placement records; the Rust counterpart of `scene_tree.walk_slot`) | Static world | [`[I1]`][I1] | [`scene-walk-actors.md`][], [`sod-animate.md`][] |
-| [`crates/stunt-core/src/world/open_model.rs`](../crates/stunt-core/src/world/open_model.rs) (the clean-room island and actor boxes of `--open-models`, from [`data/open/`](../data/open/features.toml), with no terrain relief; `stunt-scene` draws each prop by its first covering shape pack) | Static world, Seam 3 | [`[I1]`][I1], [`[I3]`][I3], [`[I7]`][I7] | [`NOTICE.md`](../NOTICE.md) |
+| [`crates/stunt-core/src/world/open_model.rs`](../crates/stunt-core/src/world/open_model.rs) (the clean-room island and actor boxes of `--open-models`, from [`data/open/`](../data/open/features.toml), with no terrain relief; `stunt-scene` draws each prop by its first covering shape pack) | Static world, Seam 3 | [`[I1]`][I1], [`[I3]`][I3], [`[I7]`][I7] | [`NOTICE.md`](../NOTICE.md), [ADR 0072][] |
 | [`crates/stunt-core/src/world/ground_order.rs`](../crates/stunt-core/src/world/ground_order.rs) (each area's place in the walk's Ground paint order) | Static world | [`[I1]`][I1] | [`world-scene-ground-pass.md`][] |
 | [`crates/stunt-core/src/scene/mod.rs`](../crates/stunt-core/src/scene/mod.rs) (the film scene: frame, archive and `RES` shapes, view camera and LOD bounds, ground shadow, sprite bank) | Seam 2, Seam 3, film scene | [`[I1]`][I1], [`[I4]`][I4] | [`all.md`][], [ADR 0001][] |
 | [`crates/stunt-core/src/font.rs`](../crates/stunt-core/src/font.rs) | — (game data read at run time) | [`[I3]`][I3], [`[I7]`][I7] | [`pfont.md`](../research/formats/auxiliary/pfont.md) |
@@ -40,7 +40,7 @@ Each seam's contract type is named in the table's first five rows.
 | [`crates/stunt-gltf/`](../crates/stunt-gltf/) | Seam 3 | [`[I1]`][I1], [`[I3]`][I3], [`[I4]`][I4], [`[I5]`][I5] | [`sod.md`][], [`palette-and-shading.md`][], [ADR 0046][] |
 | [`crates/stunt-plane-wasm/`](../crates/stunt-plane-wasm/) (the web plane toy's WebAssembly, #1891) | Seam 3 | [`[I1]`][I1], [`[I3]`][I3] | [`palette-and-shading.md`][] |
 | [`crates/stunt-player/`](../crates/stunt-player/) (camera, events, `?debug` picks, #2277) and `stunt-player-wasm` (its page bindings, #2136; `crates/stunt-open-assets` lists the files the open-model fit reads for the site's open-assets zip) | Seam 2 | [`[I1]`][I1], [`[I4]`][I4] | [ADR 0067][] |
-| [`crates/stunt-gen/`](../crates/stunt-gen/) (open models built at load time from a pack's `[[template]]` rows) | Static world | [`[I1]`][I1], [`[I3]`][I3] | [ADR 0069](adr/0069-open-models-draw-from-an-ordered-list-of-shape-packs.md) |
+| [`crates/stunt-gen/`](../crates/stunt-gen/) (open models built at load time from a pack's `[[template]]` rows) | Static world | [`[I1]`][I1], [`[I3]`][I3] | [ADR 0069](adr/0069-open-models-draw-from-an-ordered-list-of-shape-packs.md), [ADR 0072][] |
 | [`data/open/`](../data/open/palette.toml) and [`assets/packs/`][] (open-model rows and pack models) | Static world | [`[I3]`][I3] | [`docs/open-models/`](open-models/README.md) |
 | [`crates/stunt-scene/`](../crates/stunt-scene/) (file-free film loading for the CLI and web player, #2135: `AssetSource`, the 50 Hz clock, the open-model loader, scene assembly; wasm32, file, environment and clock calls banned) | Seam 2 | [`[I1]`][I1], [`[I3]`][I3], [`[I4]`][I4], [`[I7]`][I7], [`[I8]`][I8] | [`timeline-and-ticks.md`][], [ADR 0067][] |
 | [`crates/stunt-cli/src/scene/mod.rs`](../crates/stunt-cli/src/scene/mod.rs) | Seam 3, Seam 1 | [`[FMT-ALL-CHUNKS]`][FMT-ALL-CHUNKS], [`[I8]`][I8] | [`all.md`][], [`sod.md`][], [`coordinates-and-units.md`](../research/formats/concepts/coordinates-and-units.md#12-right-handed-metric-basis-i1) |
@@ -61,6 +61,7 @@ Each seam's contract type is named in the table's first five rows.
 [ADR 0060]: adr/0060-the-static-world-is-streamed-each-frame-not-uploaded.md
 [ADR 0066]: adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md
 [ADR 0067]: adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md
+[ADR 0072]: adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md
 [`all.md`]: ../research/formats/all.md
 [`anchorpt.md`]: ../research/formats/auxiliary/anchorpt.md
 [`assets/packs/`]: ../assets/packs/kenney/PACK.toml

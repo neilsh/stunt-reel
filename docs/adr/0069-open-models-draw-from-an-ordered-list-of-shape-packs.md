@@ -7,6 +7,7 @@ The owner added the narrow `picks` pack, ahead of `generated`, at the plan revie
 The [plan](../../work/2026-12/2394_shape-packs/plan.md) lands it in its first two phases.
 It touches open-model drawing only: the `.ALL` path, the only one pixel parity scores, is unchanged.
 Amended 2026-12-11 for [#2449](https://github.com/neilsh/stunt-reel/issues/2449): a table pack may also hold `[[template]]` rows a built-in template builds at load time (the owner's decision 3 on the issue's plan).
+Amended 2026-12-14 for [#2627](https://github.com/neilsh/stunt-reel/issues/2627) by [ADR 0072](0072-new-procedural-open-models-consolidate-in-stunt-gen.md) (proposed): models built from `[[template]]` rows may use intrinsic exact-bounds placement (`OpenModelMesh::exact_bounds`) and v1 `Joint` (`MeshPart`) moving parts.
 
 ## Context
 
