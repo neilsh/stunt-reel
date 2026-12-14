@@ -13,6 +13,7 @@ pub mod colour;
 pub mod model;
 pub mod parts;
 pub mod prelude;
+pub mod profile;
 pub mod rng;
 pub mod solid;
 pub mod space;
@@ -21,9 +22,11 @@ pub mod tree;
 
 pub use colour::{Colour, swatch};
 pub use model::{Canopy, FitMode, Joint, JointError, Look, Model};
+pub use profile::{Profile, ProfileError};
 pub use rng::{Rng, mix};
-pub use solid::{BallTier, Solid};
+pub use solid::{BallTier, Caps, ExtrudeError, SlopeAxis, Solid};
 pub use space::{
-    Axis, Box3, BoxError, BoxFace, Detail, DetailTier, FaceFrame, Frame, Layout, Side,
+    Axis, Box3, BoxError, BoxFace, Detail, DetailTier, FaceFrame, Frame, Layout, Path, PathSample,
+    Side,
 };
 pub use template::{Budget, Site, TEMPLATES, Template, budget, build_row, check_row};
