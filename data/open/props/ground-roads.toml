@@ -8,7 +8,7 @@ generator = "flat:road"
 
 [[prop]]
 id = 0x0227
-generator = "flat:air:white@0-48,0-7:white@0-48,14-21:white@0-48,27-34:white@0-48,41-48"
+generator = "flat:air:white@0-48,0-4:white@0-48,9-13:white@0-48,18-22:white@0-48,26-30:white@0-48,35-39:white@0-48,44-48"
 
 [[prop]]
 id = 0x031C
@@ -235,7 +235,7 @@ generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x05F6
-generator = "flat:air:white@0-21,0-48:white@27-48,0-48"
+generator = "flat:air:white@0-18,0-48:white@30-48,0-48"
 
 [[prop]]
 id = 0x064A

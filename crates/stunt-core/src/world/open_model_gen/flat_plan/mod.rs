@@ -162,8 +162,8 @@ pub(super) const FLAT: &[&str] = &[
     "flat:plan:grey@0-48,0-48:mark@44,0-44,48",
     "flat:air:paint@t8.L/3/0-48,0-48",
     "flat:air:paint@t8.R/3/0-48,0-48",
-    "flat:air:white@0-21,0-48:white@27-48,0-48",
-    "flat:air:white@0-48,0-7:white@0-48,14-21:white@0-48,27-34:white@0-48,41-48",
+    "flat:air:white@0-18,0-48:white@30-48,0-48",
+    "flat:air:white@0-48,0-4:white@0-48,9-13:white@0-48,18-22:white@0-48,26-30:white@0-48,35-39:white@0-48,44-48",
     "flat:plan:apron@0-24,0-48:tar@24-48,0-48:apron@o24-46,4-20:tar@o8-20,1-13:tar@14,13-14,24~1:tar@2-6,10-30:tar@22-26,10-22:grass@23-25,12-20:tar@2-22,32-46",
     "flat:plan:concrete@0-48,0-48:mark@4,16-44,16:mark@4,32-44,32:mark@4,8-4,16:mark@4,32-4,40:mark@8,8-8,16:mark@8,32-8,40:mark@12,8-12,16:mark@12,32-12,40:mark@16,8-16,16:mark@16,32-16,40:mark@20,8-20,16:mark@20,32-20,40:mark@24,8-24,16:mark@24,32-24,40:mark@28,8-28,16:mark@28,32-28,40:mark@32,8-32,16:mark@32,32-32,40:mark@36,8-36,16:mark@36,32-36,40:mark@40,8-40,16:mark@40,32-40,40:mark@44,8-44,16:mark@44,32-44,40",
     "flat:plan:concrete@0-48,0-48:pale@6-18,6-42:pale@30-42,6-42",
@@ -173,7 +173,7 @@ pub(super) const FLAT: &[&str] = &[
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:earth@12-36,12-36:khaki@p12,16/16,12/36,32/32,36:water@p22,13/28,14/30,22/30,30/26,33/22,28/21,20",
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:sand@12-18,12-36:cyan@18-36,12-36",
     "flat:plan:field@0-48,0-48:pale@6-42,6-42:roof@p6,42/12,36/36,36/42,42:red@9-10,19-24:sand@12-18,12-36:cyan@18-36,12-36:water@12-16,22-25",
-    "flat:plan:field@p0,0/29,7/34,17/40,25/42,43/38,48/33,48/24,42/12,19:water@p25,25/27,19/29,21/33,16/36,15/40,25/42,36/42,42/38,42/32,39/30,30:grey@p41,25/48,30/46,31/42,31",
+    "flat:plan:field@p0,0/14,3/27,10/37,20/42,32/38,48/33,48/20,40/8,27/2,13:grey@30,30-48,30~2:sand@o15-33,20-38:water@o16-32,21-37",
     "flat:plan:grass@0-48,0-48:path@24-25,0-24:path@0-48,23-26:path@p24,24/27,24/3,48/0,48:path@33-39,21-27",
     "flat:plan:grey@0,48-4,40-12,34-24,32-48,32~1:grey@48,0-27,0-12,3-0,8~1",
     "flat:plan:grey@0-48,0-48:concrete@18-48,0-48:grey@33-48,0-24:pale@6-12,18-24:pale@6-12,30-42",
@@ -1247,6 +1247,72 @@ mod tests {
                 assert!(
                     low[axis] < 1e-4 && high[axis] > 1.0 - 1e-4,
                     "{name} spans 0..1: {low:?} {high:?}"
+                );
+            }
+        }
+    }
+
+    /// Issue #2354's redrawn field and markings: our own pond, six stripes and a wide dash gap,
+    /// each within its `stunt_gen::budget` (250, 200 and 200 from `shapes.csv`'s tris and near).
+    #[test]
+    fn the_2354_field_and_markings_are_our_own_and_in_budget() {
+        let field = mesh(
+            "flat:plan:field@p0,0/14,3/27,10/37,20/42,32/38,48/33,48/20,40/8,27/2,13:grey@30,30-48,30~2:sand@o15-33,20-38:water@o16-32,21-37",
+        )
+        .expect("0x02AA's field");
+        assert!(field.triangles.len() <= 250, "{}", field.triangles.len());
+        let water: Vec<_> = field
+            .triangles
+            .iter()
+            .filter(|(_, paint)| *paint == 208)
+            .collect();
+        assert!(!water.is_empty(), "the field has a pond");
+        for (corners, _) in water {
+            for [x, _, z] in corners {
+                assert!(
+                    (16.0 / 48.0 - 1e-5..=32.0 / 48.0 + 1e-5).contains(x)
+                        && (21.0 / 48.0 - 1e-5..=37.0 / 48.0 + 1e-5).contains(z),
+                    "water corner at {x}, {z}"
+                );
+            }
+        }
+
+        let stripes = mesh(
+            "flat:air:white@0-48,0-4:white@0-48,9-13:white@0-48,18-22:white@0-48,26-30:white@0-48,35-39:white@0-48,44-48",
+        )
+        .expect("0x0227's threshold stripes");
+        assert!(
+            stripes.triangles.len() <= 200,
+            "{}",
+            stripes.triangles.len()
+        );
+        let mut stripe_starts = std::collections::BTreeSet::new();
+        for ([a, b, c], paint) in &stripes.triangles {
+            if *paint == 62 {
+                let low_z = a[2].min(b[2]).min(c[2]);
+                #[expect(
+                    clippy::cast_possible_truncation,
+                    reason = "z is in 0..=1, so z * 1e4 fits an i32"
+                )]
+                let rounded = (low_z * 1e4).round() as i32;
+                stripe_starts.insert(rounded);
+            }
+        }
+        assert_eq!(stripe_starts.len(), 6, "{stripe_starts:?}");
+
+        let dashes =
+            mesh("flat:air:white@0-18,0-48:white@30-48,0-48").expect("0x05F6's centre-line dashes");
+        assert!(dashes.triangles.len() <= 200, "{}", dashes.triangles.len());
+        assert!(
+            dashes.triangles.iter().any(|(_, paint)| *paint == 62),
+            "the marking has white dashes"
+        );
+        for ([a, b, c], paint) in &dashes.triangles {
+            if *paint == 62 {
+                let x = (a[0] + b[0] + c[0]) / 3.0;
+                assert!(
+                    !(18.0 / 48.0 + 1e-5 < x && x < 30.0 / 48.0 - 1e-5),
+                    "dash centroid in the gap: {x}"
                 );
             }
         }
