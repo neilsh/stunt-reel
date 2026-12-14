@@ -1452,9 +1452,9 @@ fn diag_box(mesh: &mut OpenModelMesh, u: (f32, f32), y: (f32, f32), v: (f32, f32
 /// toward the centre along the anti-diagonal, `far` at `(x=0, z=1)`.
 fn diag_wedge(mesh: &mut OpenModelMesh, far: bool, paint: Paint) {
     let points: &[[f32; 2]] = if far {
-        &[[1.0, 0.0], [0.66, 0.0], [0.66, 0.85], [1.0, 0.06]]
+        &[[1.0, 0.0], [0.58, 0.0], [0.58, 0.85], [1.0, 0.3]]
     } else {
-        &[[0.0, 0.0], [0.34, 0.0], [0.34, 0.85], [0.0, 0.06]]
+        &[[0.0, 0.0], [0.42, 0.0], [0.42, 0.85], [0.0, 0.3]]
     };
     super::scenery_ship::prism(
         mesh,
@@ -1462,11 +1462,32 @@ fn diag_wedge(mesh: &mut OpenModelMesh, far: bool, paint: Paint) {
         |[u, y], end| {
             // The footprint tapers to the corner point: half-width grows with the
             // distance along the diagonal from that corner.
-            let w = if far { 1.0 - u } else { u };
+            let w = (if far { 1.0 - u } else { u }) * 1.19;
             let [x, z] = diag_point(u, if end { w } else { -w });
             [x, y, z]
         },
         paint,
+    );
+}
+
+/// Appends one onramp strip climbing a corner hill's slope to the raised road: a band
+/// just above the slope face, full road width once the hill is wide enough for it.
+fn diag_onramp(mesh: &mut OpenModelMesh, far: bool) {
+    let points: &[[f32; 2]] = if far {
+        &[[1.0, 0.3], [0.58, 0.85], [0.58, 0.9], [1.0, 0.35]]
+    } else {
+        &[[0.0, 0.3], [0.42, 0.85], [0.42, 0.9], [0.0, 0.35]]
+    };
+    super::scenery_ship::prism(
+        mesh,
+        points,
+        |[u, y], end| {
+            let dist = if far { 1.0 - u } else { u };
+            let w = 0.055 * (dist / 0.42).min(1.0);
+            let [x, z] = diag_point(u, if end { w } else { -w });
+            [x, y, z]
+        },
+        ROADBED,
     );
 }
 
@@ -1476,6 +1497,8 @@ fn diag_span(mesh: &mut OpenModelMesh, kind: Diag) {
     diag_wedge(mesh, true, LEAF);
     match kind {
         Diag::Road => {
+            diag_onramp(mesh, false);
+            diag_onramp(mesh, true);
             diag_box(mesh, (0.18, 0.82), (0.72, 0.82), (-0.075, 0.075), ROADBED);
             diag_box(mesh, (0.18, 0.82), (0.82, 0.835), (-0.012, 0.012), MARKING);
             for side in [(-0.075, -0.06), (0.06, 0.075)] {
