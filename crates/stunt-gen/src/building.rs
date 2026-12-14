@@ -262,11 +262,24 @@ impl Template for Building {
             },
         ];
         let mut chosen = levels[levels.len() - 1];
+        let mut fits = false;
         for d in levels {
             if cost(p, site, d) <= site.budget {
                 chosen = d;
+                fits = true;
                 break;
             }
+        }
+        if !fits {
+            // Even the barest detailed level costs more than the budget: a flat-roofed box is
+            // the fewest triangles a building draws recognisably.
+            let fallback = taper_box([0.0; 4], false);
+            if fallback.tris() <= site.budget {
+                let [w, h, l] = site.size;
+                let solid = fallback.fit([-w / 2.0, 0.0, -l / 2.0], [w / 2.0, h, l / 2.0]);
+                m.add(solid, p.wall, Look::Flat);
+            }
+            return;
         }
         for (solid, rgb, look) in parts(p, site, chosen) {
             m.add(solid, rgb, look);
@@ -609,10 +622,21 @@ pub(crate) fn check_up_to(p: &BuildingParams, most: usize) -> Result<(), String>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::template::{build_row, check_row};
+    use crate::template::check_row;
+    use crate::testing::{CheckOpts, TemplateCase, check_template};
 
     fn row(text: &str) -> toml::Value {
         toml::from_str::<toml::Value>(&format!("p = {text}")).unwrap()["p"].clone()
+    }
+
+    fn case(label: &'static str, text: &'static str) -> TemplateCase<'static, BuildingParams> {
+        let params: BuildingParams = row(text).try_into().unwrap();
+        TemplateCase {
+            label,
+            params,
+            toml: text,
+            flat: false,
+        }
     }
 
     const ROWS: [&str; 4] = [
@@ -655,27 +679,21 @@ mod tests {
 
     #[test]
     fn rows_fill_their_box_within_budget() {
-        for (i, text) in ROWS.iter().enumerate() {
-            for budget in [200, 440, 2000] {
-                let site = Site {
-                    size: [12.0, 7.0, 9.0],
-                    seed: 7,
-                    budget,
-                };
-                let mesh = build_row("building", row(text), &site).unwrap();
-                let n = u32::try_from(mesh.triangles.len()).unwrap();
-                assert!(n <= budget, "row {i} at {budget}: {n}");
-                let (lo, hi) = crate::solid::bounds(
-                    mesh.triangles.iter().flat_map(|(t, _)| t.iter().copied()),
-                );
-                for a in 0..3 {
-                    assert!(
-                        (hi[a] - lo[a] - site.size[a]).abs() < 1e-3,
-                        "row {i} axis {a}"
-                    );
-                }
-            }
-        }
+        let cases = [
+            case("saloon", ROWS[0]),
+            case("gable-and-shed", ROWS[1]),
+            case("octagon-cone", ROWS[2]),
+            case("barrel-and-emblem", ROWS[3]),
+        ];
+        check_template::<Building>(
+            &cases,
+            &[(20, 1), (44, 1), (100, 1), (100, 2000), (200, 1), (2500, 1)],
+            CheckOpts {
+                fit: Building::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
     }
 
     /// Build cost per triangle, without and with [`Model::finish`]:
@@ -776,20 +794,6 @@ mod tests {
         }
         for good in ROWS {
             check_row("building", row(good)).unwrap();
-        }
-    }
-
-    #[test]
-    fn the_same_row_builds_the_same_twice() {
-        let site = Site {
-            size: [10.0, 6.0, 8.0],
-            seed: 3,
-            budget: 600,
-        };
-        for text in ROWS {
-            let a = build_row("building", row(text), &site).unwrap();
-            let b = build_row("building", row(text), &site).unwrap();
-            assert_eq!(a.triangles, b.triangles);
         }
     }
 }

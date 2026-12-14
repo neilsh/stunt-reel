@@ -20,6 +20,9 @@ pub mod space;
 pub mod template;
 pub mod tree;
 
+#[cfg(test)]
+pub(crate) mod testing;
+
 pub use colour::{Colour, swatch};
 pub use model::{Canopy, FitMode, Joint, JointError, Look, Model};
 pub use profile::{Profile, ProfileError};

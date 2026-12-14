@@ -1,0 +1,575 @@
+//! Shared invariant harness for template unit tests.
+
+#![expect(
+    unreachable_pub,
+    reason = "the test-only harness exposes its items crate-wide"
+)]
+
+use stunt_core::world::{OpenModelMesh, is_night_face};
+
+use crate::model::{FitMode, Model};
+use crate::solid::{dot, facet};
+use crate::template::{Site, Template};
+
+/// One test row: its label, its typed parameters, the TOML row it parses from and whether it is
+/// a flat prop.
+#[derive(Clone, Debug)]
+pub struct TemplateCase<'a, P> {
+    /// The case's name in assertion messages.
+    pub label: &'a str,
+    /// The row's typed parameters.
+    pub params: P,
+    /// The row's parameters as a TOML inline table.
+    pub toml: &'a str,
+    /// Whether the row is a flat prop, built with zero-height sites and required to have zero
+    /// height.
+    pub flat: bool,
+}
+
+/// What [`check_template`] expects of the template's meshes.
+#[derive(Clone, Copy, Debug)]
+pub struct CheckOpts {
+    /// The template's fit mode, matching [`Template::FIT`].
+    pub fit: FitMode,
+    /// Whether the mesh's triangles must close into a surface.
+    pub closed_solids: bool,
+    /// Whether an empty mesh is accepted.
+    pub allow_empty: bool,
+}
+
+const SEEDS: [u32; 3] = [0, 7, 542];
+
+static SIZES: [[f32; 3]; 3] = [[4.0, 6.0, 4.0], [16.0, 6.0, 4.0], [4.0, 6.0, 16.0]];
+
+static FLAT_SIZES: [[f32; 3]; 3] = [[4.0, 0.0, 4.0], [16.0, 0.0, 4.0], [4.0, 0.0, 16.0]];
+
+/// The site sizes to try for a case: zero-height boxes for a flat case, else the standing boxes.
+fn site_sizes(flat: bool) -> &'static [[f32; 3]; 3] {
+    if flat { &FLAT_SIZES } else { &SIZES }
+}
+
+/// Checks `T` over `cases`, seeds, box aspect ratios and budgets derived from `row_budgets`.
+///
+/// Each point builds directly through [`Template::build`] and through [`crate::build_row`], then
+/// checks both meshes for budget, geometry, fill or containment, grounding, determinism and
+/// aligned corner data. A case's `flat` input selects zero-height sites and requires zero height;
+/// other cases use standing sites. `row_budgets` holds `(tris, near)` pairs passed to
+/// [`crate::budget`]; [`Template::FLOOR`] and a budget above 2000 are always included. Invalid
+/// TOML parameters must fail [`crate::check_row`], and budgets below [`Template::FLOOR`] must
+/// not panic.
+///
+/// # Panics
+/// When any assertion fails.
+pub fn check_template<T: Template>(
+    cases: &[TemplateCase<'_, T::Params>],
+    row_budgets: &[(u32, u32)],
+    opts: CheckOpts,
+) {
+    check_harness(
+        TemplateSpec {
+            name: T::NAME,
+            fit: T::FIT,
+            floor: T::FLOOR,
+        },
+        cases,
+        row_budgets,
+        opts,
+        T::build,
+        |value| crate::check_row(T::NAME, value),
+        |value, site| crate::build_row(T::NAME, value, site),
+    );
+}
+
+/// A template's name and invariants for [`check_harness`].
+#[derive(Clone, Copy, Debug)]
+struct TemplateSpec<'a> {
+    name: &'a str,
+    fit: FitMode,
+    floor: u32,
+}
+
+/// [`check_template`]'s matrix with its row entry points injected, so a test-only template can
+/// run it without joining the registry.
+fn check_harness<P, B, C, R>(
+    spec: TemplateSpec<'_>,
+    cases: &[TemplateCase<'_, P>],
+    row_budgets: &[(u32, u32)],
+    opts: CheckOpts,
+    build: B,
+    check_row: C,
+    build_row: R,
+) where
+    B: Fn(&P, &Site, &mut Model),
+    C: Fn(toml::Value) -> Result<(), String>,
+    R: Fn(toml::Value, &Site) -> Result<OpenModelMesh, String>,
+{
+    assert_eq!(
+        opts.fit, spec.fit,
+        "{}: check_template fit disagrees with Template::FIT",
+        spec.name
+    );
+    match check_row(toml::Value::String("not a row".to_owned())) {
+        Ok(()) => panic!("{}: check_row accepts invalid TOML params", spec.name),
+        Err(err) => assert!(
+            err.contains(spec.name),
+            "{}: refusal does not name the template: {err}",
+            spec.name
+        ),
+    }
+
+    let mut budgets: Vec<u32> = row_budgets
+        .iter()
+        .map(|&(tris, near)| crate::budget(tris, near))
+        .collect();
+    budgets.push(spec.floor);
+    budgets.push(crate::budget(2500, 1));
+    budgets.sort_unstable();
+    budgets.dedup();
+    for case in cases {
+        let value = toml_row(case.toml);
+        check_row(value.clone()).unwrap_or_else(|err| {
+            panic!(
+                "{} ({}): check_row refused its row: {err}",
+                spec.name, case.label
+            );
+        });
+        let sizes = site_sizes(case.flat);
+        for &size in sizes {
+            for seed in SEEDS {
+                for &budget in &budgets {
+                    let site = Site { size, seed, budget };
+                    let what = format!(
+                        "{} ({}) size {size:?} seed {seed} budget {budget}",
+                        spec.name, case.label
+                    );
+                    let mut m = Model::new();
+                    build(&case.params, &site, &mut m);
+                    let direct = m.finish_with(site.size, spec.fit);
+                    let row = build_row(value.clone(), &site)
+                        .unwrap_or_else(|err| panic!("{what}: build_row failed: {err}"));
+                    check_mesh(&direct, &site, opts, case.flat, &format!("{what} direct"));
+                    check_mesh(&row, &site, opts, case.flat, &what);
+                    assert_eq!(direct, row, "{what}: direct and row builds differ");
+                }
+            }
+        }
+        if spec.floor > 0 {
+            for budget in [0, spec.floor - 1] {
+                let site = Site {
+                    size: sizes[0],
+                    seed: SEEDS[0],
+                    budget,
+                };
+                let what = format!("{} ({}) below floor budget {budget}", spec.name, case.label);
+                let mut m = Model::new();
+                build(&case.params, &site, &mut m);
+                let direct = m.finish_with(site.size, spec.fit);
+                let row = build_row(value.clone(), &site)
+                    .unwrap_or_else(|err| panic!("{what}: build_row failed: {err}"));
+                for (name, mesh) in [("direct", &direct), ("row", &row)] {
+                    assert_eq!(
+                        mesh.corner_colours.len(),
+                        mesh.triangles.len(),
+                        "{what} {name}: corner colours misaligned"
+                    );
+                    assert_eq!(
+                        mesh.corner_normals.len(),
+                        mesh.triangles.len(),
+                        "{what} {name}: corner normals misaligned"
+                    );
+                }
+            }
+        }
+    }
+}
+
+fn toml_row(text: &str) -> toml::Value {
+    let wrapped = format!("p = {text}");
+    let doc: toml::Value =
+        toml::from_str(&wrapped).unwrap_or_else(|err| panic!("test row is not TOML: {err}"));
+    doc.get("p")
+        .cloned()
+        .unwrap_or_else(|| panic!("test row has no value: {text}"))
+}
+
+fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, what: &str) {
+    let n = mesh.triangles.len();
+    let tris = u32::try_from(n).unwrap_or(u32::MAX);
+    assert!(
+        tris <= site.budget,
+        "{what}: {tris} triangles over budget {}",
+        site.budget
+    );
+    assert_eq!(
+        mesh.corner_colours.len(),
+        n,
+        "{what}: corner colours misaligned"
+    );
+    assert_eq!(
+        mesh.corner_normals.len(),
+        n,
+        "{what}: corner normals misaligned"
+    );
+    for part in &mesh.parts {
+        assert!(
+            part.triangles.start <= part.triangles.end,
+            "{what}: inverted part range {:?}",
+            part.triangles
+        );
+        assert!(
+            part.triangles.end <= n,
+            "{what}: part range {:?} past {n}",
+            part.triangles
+        );
+    }
+    for smooth in &mesh.smooth {
+        assert!(
+            smooth.triangle < n,
+            "{what}: smooth triangle {} past {n}",
+            smooth.triangle
+        );
+    }
+    if n == 0 {
+        assert!(opts.allow_empty, "{what}: empty mesh");
+        return;
+    }
+    let mut lo = [f32::INFINITY; 3];
+    let mut hi = [f32::NEG_INFINITY; 3];
+    for (index, (corners, paint)) in mesh.triangles.iter().enumerate() {
+        assert!(
+            *paint == 0 || is_night_face(*paint),
+            "{what}: triangle {index} has invalid palette index {paint}"
+        );
+        let normal = facet(*corners);
+        assert!(
+            dot(normal, normal) > 1e-12,
+            "{what}: triangle {index} is degenerate"
+        );
+        for corner in corners {
+            for (axis, value) in corner.iter().enumerate() {
+                assert!(
+                    value.is_finite(),
+                    "{what}: triangle {index} has non-finite vertex {corner:?}"
+                );
+                lo[axis] = lo[axis].min(*value);
+                hi[axis] = hi[axis].max(*value);
+            }
+        }
+    }
+    for (index, normals) in mesh.corner_normals.iter().enumerate() {
+        for normal in normals {
+            assert!(
+                normal.iter().all(|value| value.is_finite()),
+                "{what}: triangle {index} has non-finite normal {normal:?}"
+            );
+            assert!(
+                (dot(*normal, *normal) - 1.0).abs() < 1e-3,
+                "{what}: triangle {index} has non-unit normal {normal:?}"
+            );
+        }
+    }
+    assert!(lo[1].abs() <= 1e-4, "{what}: floor is at {}", lo[1]);
+    if flat {
+        assert!(
+            hi[1] - lo[1] <= 1e-4,
+            "{what}: flat mesh has height {}",
+            hi[1] - lo[1]
+        );
+    }
+    match opts.fit {
+        FitMode::Stretch => {
+            for axis in 0..3 {
+                let want = site.size[axis];
+                let got = hi[axis] - lo[axis];
+                assert!(
+                    (got - want).abs() <= want * 0.01,
+                    "{what}: axis {axis} fills {got} of {want}"
+                );
+            }
+        }
+        FitMode::Exact => {
+            let tol = 1e-3 * site.size.iter().copied().fold(1.0f32, f32::max);
+            let turns = mesh.yaw_quarters % 4;
+            let (local_width, local_length) = if turns % 2 == 1 {
+                (site.size[2], site.size[0])
+            } else {
+                (site.size[0], site.size[2])
+            };
+            let box_lo = [-local_width / 2.0, 0.0, -local_length / 2.0];
+            let box_hi = [local_width / 2.0, site.size[1], local_length / 2.0];
+            for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
+                for corner in corners {
+                    for axis in 0..3 {
+                        assert!(
+                            corner[axis] >= box_lo[axis] - tol
+                                && corner[axis] <= box_hi[axis] + tol,
+                            "{what}: triangle {index} vertex {corner:?} outside Exact box \
+                             {box_lo:?}..{box_hi:?} at yaw {turns}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+    if opts.closed_solids {
+        assert!(is_closed(mesh), "{what}: mesh is not closed");
+    }
+}
+
+fn is_closed(mesh: &OpenModelMesh) -> bool {
+    fn bits(point: [f32; 3]) -> [u32; 3] {
+        point.map(|v| if v.abs() > 0.0 { v.to_bits() } else { 0 })
+    }
+    let mut edges: Vec<([u32; 3], [u32; 3])> = Vec::with_capacity(mesh.triangles.len() * 3);
+    for (corners, _) in &mesh.triangles {
+        let [a, b, c] = corners.map(bits);
+        edges.extend([(a, b), (b, c), (c, a)]);
+    }
+    edges.sort_unstable();
+    let unique = edges.windows(2).all(|pair| pair.first() != pair.last());
+    unique
+        && edges
+            .iter()
+            .all(|&(a, b)| edges.binary_search(&(b, a)).is_ok())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::Look;
+    use crate::solid::{facing, taper_box};
+    use serde::Deserialize;
+
+    const EXTENTS: [f32; 3] = [16.0, 6.0, 4.0];
+    const FLAT_EXTENTS: [f32; 3] = [16.0, 0.0, 4.0];
+    const RISE_WITHIN_TOLERANCE: f32 = 0.002;
+
+    /// Parameters for [`ExactFlatFixture`]: a positive `rise` makes the mesh gain height, while
+    /// zero takes its height from the site.
+    #[derive(Clone, Copy, Debug, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct FlatFixtureParams {
+        rise: f32,
+    }
+
+    /// A test-only Exact template whose flat build is zero height only on a zero-height site.
+    #[derive(Clone, Copy, Debug)]
+    struct ExactFlatFixture;
+
+    impl Template for ExactFlatFixture {
+        const NAME: &'static str = "exact_flat_fixture";
+        const FLOOR: u32 = 12;
+        const FIT: FitMode = FitMode::Exact;
+        type Params = FlatFixtureParams;
+
+        fn build(p: &FlatFixtureParams, site: &Site, m: &mut Model) {
+            let (width, length) = (site.size[0], site.size[2]);
+            let height = if p.rise > 0.0 { p.rise } else { site.size[1] };
+            if height > 0.0 {
+                m.add(
+                    taper_box([0.0; 4], true).fit(
+                        [-width / 2.0, 0.0, -length / 2.0],
+                        [width / 2.0, height, length / 2.0],
+                    ),
+                    [40, 80, 120],
+                    Look::Flat,
+                );
+            } else {
+                let ring = [
+                    [-width / 2.0, 0.0, -length / 2.0],
+                    [width / 2.0, 0.0, -length / 2.0],
+                    [width / 2.0, 0.0, length / 2.0],
+                    [-width / 2.0, 0.0, length / 2.0],
+                ];
+                m.add(facing(&ring, [0.0, 1.0, 0.0]), [40, 80, 120], Look::Flat);
+            }
+        }
+
+        fn check(p: &FlatFixtureParams) -> Result<(), String> {
+            if p.rise.is_finite() && p.rise >= 0.0 {
+                Ok(())
+            } else {
+                Err("rise must be finite and non-negative".to_owned())
+            }
+        }
+    }
+
+    fn fixture_row(name: &str, value: toml::Value) -> Result<FlatFixtureParams, String> {
+        let params: FlatFixtureParams = value
+            .try_into()
+            .map_err(|err| format!("{name} params: {err}"))?;
+        ExactFlatFixture::check(&params).map_err(|err| format!("{name} params: {err}"))?;
+        Ok(params)
+    }
+
+    fn fixture_case(
+        label: &'static str,
+        text: &'static str,
+    ) -> TemplateCase<'static, FlatFixtureParams> {
+        let params = fixture_row(ExactFlatFixture::NAME, toml_row(text))
+            .unwrap_or_else(|err| panic!("{err}"));
+        TemplateCase {
+            label,
+            params,
+            toml: text,
+            flat: true,
+        }
+    }
+
+    fn check_flat_fixture(cases: &[TemplateCase<'_, FlatFixtureParams>]) {
+        let name = ExactFlatFixture::NAME;
+        check_harness(
+            TemplateSpec {
+                name,
+                fit: ExactFlatFixture::FIT,
+                floor: ExactFlatFixture::FLOOR,
+            },
+            cases,
+            &[(20, 1)],
+            CheckOpts {
+                fit: ExactFlatFixture::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+            ExactFlatFixture::build,
+            |value| fixture_row(name, value).map(|_| ()),
+            |value, site| {
+                let params = fixture_row(name, value)?;
+                let mut m = Model::new();
+                ExactFlatFixture::build(&params, site, &mut m);
+                Ok(m.finish_with(site.size, ExactFlatFixture::FIT))
+            },
+        );
+    }
+
+    fn test_site(size: [f32; 3]) -> Site {
+        Site {
+            size,
+            seed: 0,
+            budget: 200,
+        }
+    }
+
+    /// A non-square Exact fixture occupying the local box of a yawed prop.
+    fn box_fixture(size: [f32; 3], geometry_yaw: u8, mesh_yaw: u8) -> OpenModelMesh {
+        let (width, length) = if geometry_yaw % 2 == 1 {
+            (size[2], size[0])
+        } else {
+            (size[0], size[2])
+        };
+        let mut m = Model::new();
+        m.add(
+            taper_box([0.0; 4], true).fit(
+                [-width / 2.0, 0.0, -length / 2.0],
+                [width / 2.0, size[1], length / 2.0],
+            ),
+            [40, 80, 120],
+            Look::Flat,
+        );
+        let mut mesh = m.finish_with(size, FitMode::Exact);
+        mesh.yaw_quarters = mesh_yaw;
+        mesh
+    }
+
+    #[test]
+    fn exact_containment_uses_the_yawed_non_square_local_box() {
+        let site = test_site(EXTENTS);
+        let opts = CheckOpts {
+            fit: FitMode::Exact,
+            closed_solids: true,
+            allow_empty: false,
+        };
+        check_mesh(
+            &box_fixture(EXTENTS, 1, 1),
+            &site,
+            opts,
+            false,
+            "yawed non-square Exact fixture",
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "outside Exact box")]
+    fn exact_containment_rejects_a_mis_yawed_non_square_fixture() {
+        let site = test_site(EXTENTS);
+        let opts = CheckOpts {
+            fit: FitMode::Exact,
+            closed_solids: true,
+            allow_empty: false,
+        };
+        check_mesh(
+            &box_fixture(EXTENTS, 1, 0),
+            &site,
+            opts,
+            false,
+            "mis-yawed non-square Exact fixture",
+        );
+    }
+
+    #[test]
+    fn flat_exact_fixture_is_checked_at_zero_height_under_yaw() {
+        let site = test_site(FLAT_EXTENTS);
+        let (width, length) = (FLAT_EXTENTS[2], FLAT_EXTENTS[0]);
+        let ring = [
+            [-width / 2.0, 0.0, -length / 2.0],
+            [width / 2.0, 0.0, -length / 2.0],
+            [width / 2.0, 0.0, length / 2.0],
+            [-width / 2.0, 0.0, length / 2.0],
+        ];
+        let mut m = Model::new();
+        m.add(facing(&ring, [0.0, 1.0, 0.0]), [40, 80, 120], Look::Flat);
+        let mut mesh = m.finish_with(FLAT_EXTENTS, FitMode::Exact);
+        mesh.yaw_quarters = 1;
+        let opts = CheckOpts {
+            fit: FitMode::Exact,
+            closed_solids: false,
+            allow_empty: false,
+        };
+        check_mesh(
+            &mesh,
+            &site,
+            opts,
+            true,
+            "yawed non-square flat Exact fixture",
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "flat mesh has height")]
+    fn flat_input_rejects_a_mesh_that_regains_height() {
+        let site = test_site(FLAT_EXTENTS);
+        let mut m = Model::new();
+        m.add(
+            taper_box([0.0; 4], true).fit([-2.0, 0.0, -8.0], [2.0, RISE_WITHIN_TOLERANCE, 8.0]),
+            [40, 80, 120],
+            Look::Flat,
+        );
+        let mut mesh = m.finish_with(FLAT_EXTENTS, FitMode::Exact);
+        mesh.yaw_quarters = 1;
+        let opts = CheckOpts {
+            fit: FitMode::Exact,
+            closed_solids: true,
+            allow_empty: false,
+        };
+        check_mesh(&mesh, &site, opts, true, "height regression in flat case");
+    }
+
+    #[test]
+    fn flat_case_input_selects_zero_height_sites() {
+        assert_eq!(site_sizes(true), &FLAT_SIZES);
+        assert!(FLAT_SIZES.iter().all(|size| size[1] == 0.0));
+        assert_eq!(site_sizes(false), &SIZES);
+        assert!(SIZES.iter().all(|size| size[1] > 0.0));
+    }
+
+    #[test]
+    fn exact_flat_case_passes_the_shared_harness_matrix() {
+        check_flat_fixture(&[fixture_case("exact-flat", "{ rise = 0.0 }")]);
+    }
+
+    #[test]
+    #[should_panic(expected = "flat mesh has height")]
+    fn exact_flat_case_that_regains_height_fails_the_shared_harness_matrix() {
+        check_flat_fixture(&[fixture_case("raised-exact-flat", "{ rise = 0.002 }")]);
+    }
+}
