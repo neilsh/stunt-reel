@@ -123,12 +123,32 @@ impl Solid {
     }
 
     /// Each vertex moved by `f`.
+    ///
+    /// This changes positions only: it keeps every face, its winding and its smooth flag, so `f`
+    /// must not reflect the solid; use [`Solid::reflect`] to mirror one.
     #[must_use]
     pub fn map(mut self, f: impl Fn([f32; 3]) -> [f32; 3]) -> Self {
         for v in &mut self.verts {
             *v = f(*v);
         }
         self
+    }
+
+    /// The solid mirrored across the plane through the origin normal to `axis`.
+    ///
+    /// Each face is reversed once, so the mirrored surface still winds outward; its smooth flags
+    /// and the order of its faces stay as they were.
+    #[must_use]
+    pub fn reflect(self, axis: Axis) -> Self {
+        let k = axis.index();
+        let mut out = self.map(|mut p| {
+            p[k] = -p[k];
+            p
+        });
+        for face in &mut out.faces {
+            face.v.swap(1, 2);
+        }
+        out
     }
 
     /// The solid stretched to fill the box from `lo` to `hi`.
@@ -309,14 +329,77 @@ fn subdivide(verts: &[[f32; 3]], faces: &[[u32; 3]]) -> (Vec<[f32; 3]>, Vec<[u32
     (out, cut)
 }
 
-/// A prism or pyramid on `sides` sides about `+y`.
+/// One of the principal axes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Axis {
+    /// The `+x` axis.
+    X,
+    /// The `+y` axis, up.
+    Y,
+    /// The `+z` axis.
+    Z,
+}
+
+impl Axis {
+    /// The axis's index into a point.
+    const fn index(self) -> usize {
+        match self {
+            Self::X => 0,
+            Self::Y => 1,
+            Self::Z => 2,
+        }
+    }
+}
+
+/// How a prism's sides shade.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SideShading {
+    /// Every side flat, with its own facet normal.
+    Faceted,
+    /// The sides share averaged normals, as a round column's do.
+    Smooth,
+}
+
+/// Whether a prism has a floor.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum BottomCap {
+    /// No floor: the solid is open underneath.
+    Open,
+    /// A flat floor.
+    Capped,
+}
+
+/// A prism or pyramid about `+y`: its side count, taper, phase and shading.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct PrismSpec {
+    /// The side count, at least 3.
+    pub sides: usize,
+    /// The top ring's radius; zero or less meets in an apex.
+    pub top_radius: f32,
+    /// The first corner's angle from `+x`, in radians.
+    pub phase_radians: f32,
+    /// How the sides shade.
+    pub side_shading: SideShading,
+    /// Whether it has a floor.
+    pub bottom_cap: BottomCap,
+}
+
+/// A prism or pyramid from `spec`.
 ///
-/// It runs from `y = 0` (radius 1) to `y = 1` (radius `top`; 0 meets in an apex), its first
-/// corner `phase` radians from `+x`. Its sides shade
-/// smooth when `round`; its caps are flat, and it has a floor only when `floor`.
+/// It runs from `y = 0` (radius 1) to `y = 1` (radius [`PrismSpec::top_radius`]; zero or less
+/// meets in an apex), its first corner [`PrismSpec::phase_radians`] from `+x`. Its caps are
+/// flat, and it has a floor only when [`PrismSpec::bottom_cap`] is [`BottomCap::Capped`].
 #[must_use]
-pub fn prism(sides: usize, top: f32, phase: f32, round: bool, floor: bool) -> Solid {
+pub fn prism(spec: PrismSpec) -> Solid {
+    let PrismSpec {
+        sides,
+        top_radius: top,
+        phase_radians: phase,
+        side_shading,
+        bottom_cap,
+    } = spec;
     let n = sides.max(3);
+    let round = side_shading == SideShading::Smooth;
     let ring = |y: f32, r: f32| {
         (0..n).map(move |k| {
             let a = phase + std::f32::consts::TAU * k as f32 / n as f32;
@@ -354,7 +437,7 @@ pub fn prism(sides: usize, top: f32, phase: f32, round: bool, floor: bool) -> So
             });
         }
     }
-    if floor {
+    if bottom_cap == BottomCap::Capped {
         for k in 1..un - 1 {
             faces.push(Face {
                 v: [0, k, k + 1],
@@ -600,11 +683,49 @@ mod tests {
     fn prisms_and_pyramids_are_closed_and_outward() {
         for sides in [3, 4, 6, 8] {
             for top in [0.0, 0.6] {
-                let p = prism(sides, top, 0.3, true, true);
+                let p = prism(PrismSpec {
+                    sides,
+                    top_radius: top,
+                    phase_radians: 0.3,
+                    side_shading: SideShading::Smooth,
+                    bottom_cap: BottomCap::Capped,
+                });
                 assert!(closed(&p), "{sides} {top} closed");
                 assert!(volume(&p) > 0.0, "{sides} {top} outward");
             }
         }
+    }
+
+    /// A reflection mirrors the corners, reverses each face once and keeps its smooth flag, so
+    /// the outward winding survives and reflecting twice restores the solid.
+    #[test]
+    fn reflection_reverses_winding_once_and_keeps_smooth_flags() {
+        let solid = prism(PrismSpec {
+            sides: 5,
+            top_radius: 0.4,
+            phase_radians: 0.3,
+            side_shading: SideShading::Smooth,
+            bottom_cap: BottomCap::Capped,
+        });
+        assert!(solid.faces.iter().any(|f| f.smooth), "smooth sides");
+        assert!(solid.faces.iter().any(|f| !f.smooth), "flat caps");
+        let mirrored = solid.clone().reflect(Axis::X);
+        assert_eq!(
+            mirrored.verts,
+            solid
+                .verts
+                .iter()
+                .map(|[x, y, z]| [-x, *y, *z])
+                .collect::<Vec<_>>()
+        );
+        assert_eq!(mirrored.faces.len(), solid.faces.len());
+        for (got, want) in mirrored.faces.iter().zip(&solid.faces) {
+            assert_eq!(got.v, [want.v[0], want.v[2], want.v[1]]);
+            assert_eq!(got.smooth, want.smooth);
+        }
+        assert!(closed(&mirrored), "still closed");
+        assert!(volume(&mirrored) > 0.0, "still wound outward");
+        assert_eq!(mirrored.reflect(Axis::X), solid, "twice is the original");
     }
 
     #[test]

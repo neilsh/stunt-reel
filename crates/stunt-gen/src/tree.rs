@@ -22,7 +22,7 @@ use serde::Deserialize;
 use crate::model::{Canopy, Look, Model};
 use crate::parts::tone::scale;
 use crate::rng::Rng;
-use crate::solid::{BallTier, Solid, ball, prism, strip, tube};
+use crate::solid::{BallTier, BottomCap, PrismSpec, SideShading, Solid, ball, prism, strip, tube};
 use crate::template::{Budget, Site, Template, hex, some_hex};
 
 /// The tree template.
@@ -123,7 +123,14 @@ impl Template for Tree {
         {
             let half = POT_WIDE / 2.0;
             // Wider at the rim than the foot.
-            let solid = prism(4, 1.25, PI / 4.0, false, true).fit(
+            let solid = prism(PrismSpec {
+                sides: 4,
+                top_radius: 1.25,
+                phase_radians: PI / 4.0,
+                side_shading: SideShading::Faceted,
+                bottom_cap: BottomCap::Capped,
+            })
+            .fit(
                 box_.at([0.5 - half, 0.0, 0.5 - half]),
                 box_.at([0.5 + half, POT_TALL, 0.5 + half]),
             );
@@ -199,7 +206,18 @@ fn trunk(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, top: f32) {
         0.0,
         TRUNK_WIDTH * w.min(l) / 2.0 / l,
     ];
-    let solid = prism(sides as usize, 0.6, PI / sides as f32, sides > 4, false).fit(
+    let solid = prism(PrismSpec {
+        sides: sides as usize,
+        top_radius: 0.6,
+        phase_radians: PI / sides as f32,
+        side_shading: if sides > 4 {
+            SideShading::Smooth
+        } else {
+            SideShading::Faceted
+        },
+        bottom_cap: BottomCap::Open,
+    })
+    .fit(
         frame.at([0.5 - half[0], 0.0, 0.5 - half[2]]),
         frame.at([0.5 + half[0], top, 0.5 + half[2]]),
     );
@@ -335,7 +353,14 @@ fn pine(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, bare: f32, tiers
         };
         // Every other tier turned, so its corners stand where the one below has sides.
         let phase = if k % 2 == 0 { PI / sides as f32 } else { 0.0 };
-        let solid = prism(sides as usize, 0.0, phase, false, true).fit(
+        let solid = prism(PrismSpec {
+            sides: sides as usize,
+            top_radius: 0.0,
+            phase_radians: phase,
+            side_shading: SideShading::Faceted,
+            bottom_cap: BottomCap::Capped,
+        })
+        .fit(
             frame.at([0.5 - half, y0, 0.5 - half]),
             frame.at([0.5 + half, y1, 0.5 + half]),
         );

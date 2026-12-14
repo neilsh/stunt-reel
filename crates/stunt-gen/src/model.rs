@@ -153,10 +153,22 @@ fn emit(solid: &Solid, rgb: [u8; 3], look: Look, mesh: &mut OpenModelMesh) {
             Look::Canopy(c) | Look::FlatShaded(c) => corners.map(|p| shaded(rgb, p, c)),
             Look::Flat | Look::Smooth => [rgb; 3],
         };
-        mesh.triangles.push((corners, 0));
-        mesh.corner_colours.push(colours);
-        mesh.corner_normals.push(normals);
+        emit_face(mesh, corners, 0, colours, normals);
     }
+}
+
+/// Appends one triangle with its paint and both of its corner-attribute arrays, so the three
+/// arrays can never drift apart.
+fn emit_face(
+    mesh: &mut OpenModelMesh,
+    corners: [[f32; 3]; 3],
+    paint: u8,
+    colours: [[u8; 3]; 3],
+    normals: [[f32; 3]; 3],
+) {
+    mesh.triangles.push((corners, paint));
+    mesh.corner_colours.push(colours);
+    mesh.corner_normals.push(normals);
 }
 
 /// `rgb` at `p`, darker low in the canopy and towards its middle, never lighter.
@@ -222,7 +234,7 @@ fn face_normals<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::solid::{BallTier, ball};
+    use crate::solid::{BallTier, Face, ball, facing, unit};
 
     #[test]
     fn finish_fills_the_box_on_the_floor_with_unit_normals() {
@@ -288,5 +300,75 @@ mod tests {
             assert!((*got - want).abs() < 1e-5, "{at:?}");
         }
         assert_eq!(*index, 218);
+    }
+
+    /// A mixed smooth and faceted solid keeps one colour and one normal per triangle, in the
+    /// triangle's corner order, even though its flat fan skipped a collinear triangle.
+    #[test]
+    fn emission_keeps_each_corners_colour_and_normal_with_its_triangle() {
+        let mut solid = Solid {
+            verts: vec![
+                [0.0, 0.0, 0.0],
+                [1.0, 0.0, 0.0],
+                [0.0, 1.0, 0.0],
+                [0.0, 0.0, 1.0],
+                [2.0, 0.0, 0.0],
+                [3.0, 0.0, 0.0],
+                [2.0, 1.0, 0.0],
+            ],
+            faces: vec![
+                Face {
+                    v: [0, 1, 2],
+                    smooth: true,
+                },
+                Face {
+                    v: [0, 1, 3],
+                    smooth: true,
+                },
+                Face {
+                    v: [4, 5, 6],
+                    smooth: false,
+                },
+            ],
+        };
+        let flat = facing(
+            &[
+                [0.0, 0.0, 2.0],
+                [1.0, 0.0, 2.0],
+                [2.0, 0.0, 2.0],
+                [2.0, 0.0, 3.0],
+            ],
+            [0.0, 1.0, 0.0],
+        );
+        assert_eq!(flat.tris(), 1, "the collinear triangle is skipped");
+        solid.append(flat);
+
+        let rgb = [60, 90, 30];
+        let diagonal = unit([0.0, -1.0, 1.0]);
+        let want_normals = [
+            [diagonal, diagonal, [0.0, 0.0, 1.0]],
+            [diagonal, diagonal, [0.0, -1.0, 0.0]],
+            [[0.0, 0.0, 1.0]; 3],
+            [[0.0, 1.0, 0.0]; 3],
+        ];
+        let mut smooth = OpenModelMesh::default();
+        emit(&solid, rgb, Look::Smooth, &mut smooth);
+        assert_eq!(smooth.triangles.len(), solid.faces.len());
+        assert_eq!(smooth.corner_normals, want_normals.to_vec());
+        assert_eq!(smooth.corner_colours, vec![[rgb; 3]; solid.faces.len()]);
+
+        let canopy = Canopy {
+            centre: [0.5, 0.5, 0.5],
+            radii: [1.0, 1.0, 1.0],
+        };
+        let mut shaded_mesh = OpenModelMesh::default();
+        emit(&solid, rgb, Look::Canopy(canopy), &mut shaded_mesh);
+        assert_eq!(shaded_mesh.triangles.len(), solid.faces.len());
+        assert_eq!(shaded_mesh.corner_colours.len(), solid.faces.len());
+        assert_eq!(shaded_mesh.corner_normals.len(), solid.faces.len());
+        for (i, (corners, _)) in shaded_mesh.triangles.iter().enumerate() {
+            let want = corners.map(|p| shaded(rgb, p, canopy));
+            assert_eq!(shaded_mesh.corner_colours[i], want, "triangle {i}");
+        }
     }
 }
