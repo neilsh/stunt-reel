@@ -42,6 +42,13 @@ pub fn stilted_deck(bounds: Box3, thickness: f32, posts: u8, post: Colour, deck:
     };
     let along = post_line(along_lo, along_hi, n, post_size);
     let sides = post_line(side_lo, side_hi, 2, post_size);
+    let post_edges = |centre: f32, lo: f32, hi: f32| {
+        if hi - lo <= post_size {
+            return (lo, hi);
+        }
+        let half = post_size / 2.0;
+        ((centre - half).max(lo), (centre + half).min(hi))
+    };
     let mut stilts = Solid::default();
     let mut placed: Vec<Box3> = Vec::new();
     for position in along {
@@ -51,10 +58,12 @@ pub fn stilted_deck(bounds: Box3, thickness: f32, posts: u8, post: Colour, deck:
             } else {
                 (side, position)
             };
-            let Ok(post_box) = Box3::try_new(
-                [x - post_size / 2.0, min[1], z - post_size / 2.0],
-                [x + post_size / 2.0, under, z + post_size / 2.0],
-            ) else {
+            let (x_min, x_max) = post_edges(x, min[0], max[0]);
+            let (z_min, z_max) = post_edges(z, min[2], max[2]);
+            if x_min >= x_max || z_min >= z_max {
+                continue;
+            }
+            let Ok(post_box) = Box3::try_new([x_min, min[1], z_min], [x_max, under, z_max]) else {
                 continue;
             };
             if placed.contains(&post_box) {
@@ -167,6 +176,31 @@ mod tests {
                     "{width} x {length} max axis {axis}: {:?}",
                     got.max()
                 );
+            }
+        }
+    }
+
+    #[test]
+    fn post_edges_fit_translated_narrow_decks() {
+        let next_x = 10.0f32.next_up();
+        for x_max in [10.04, next_x] {
+            let bounds =
+                Box3::from_min_max([10.0, 0.0, 0.0], [x_max, 2.0, 4.0]).expect("a valid box");
+            let model = stilted_deck(
+                bounds,
+                0.25,
+                4,
+                Colour([80, 60, 40]),
+                Colour([200, 190, 160]),
+            );
+            assert_eq!(model.tris(), 12 + 4 * 12);
+            assert_eq!(model.bounds(), Some(bounds));
+            let mesh = model.finish_with(bounds.size(), crate::model::FitMode::Exact);
+            for (triangle, _) in mesh.triangles {
+                let [a, b, c] = triangle;
+                assert_ne!(a, b);
+                assert_ne!(b, c);
+                assert_ne!(c, a);
             }
         }
     }
