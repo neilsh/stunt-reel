@@ -198,10 +198,12 @@ fn barrel(
         .map(|k| {
             #[expect(clippy::cast_precision_loss, reason = "a handful of segments")]
             let th = PI * k as f32 / facets as f32;
-            (
-                f32::midpoint(c0, c1) - (c1 - c0) / 2.0 * th.cos(),
-                y0 + (y1 - y0) * th.sin(),
-            )
+            let y = if k == facets / 2 {
+                y1
+            } else {
+                y0 + (y1 - y0) * th.sin()
+            };
+            (f32::midpoint(c0, c1) - (c1 - c0) / 2.0 * th.cos(), y)
         })
         .collect();
     let mut vault = Solid::default();
@@ -454,6 +456,34 @@ mod tests {
                         .iter()
                         .any(|&(c, y)| (p[2] - c).abs() < 1e-5 && (p[1] - y).abs() < 1e-5),
                     "triangle {index} corner {p:?} lies on the six-facet arc"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn mixed_magnitude_barrel_anchors_its_apex_at_the_top() {
+        let bounds = box3([0.0, 0.0, 4.0, 2.0], -1_024.0, 0.00002);
+        let roof_colour = Colour([90, 80, 70]);
+        let wall_colour = Colour([200; 3]);
+        for along_x in [true, false] {
+            for facets in [2usize, 6, 8] {
+                let built = roof(
+                    bounds,
+                    Roof::Barrel,
+                    Plan::Rect,
+                    along_x,
+                    Side::S,
+                    roof_colour,
+                    wall_colour,
+                    facets,
+                );
+                let got = built.model.bounds().expect("a barrel has geometry");
+                assert_eq!(
+                    got.max()[1],
+                    bounds.max()[1],
+                    "along_x {along_x}, facets {facets} reaches the top exactly: {:?}",
+                    got.max()
                 );
             }
         }

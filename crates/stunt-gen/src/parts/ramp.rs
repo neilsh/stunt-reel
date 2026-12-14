@@ -2,7 +2,7 @@
 
 use crate::colour::Colour;
 use crate::model::{Look, Model};
-use crate::solid::Solid;
+use crate::solid::{Solid, dot, facet};
 use crate::space::{Box3, Side};
 
 /// The greatest vertical thickness of a ramp slab, in metres.
@@ -12,29 +12,41 @@ const THICK: f32 = 0.1;
 /// its top, at most `THICK` thick.
 ///
 /// Its thickness is limited to the available rise so its walking surface never slopes down. A
-/// ramp with no rise, horizontal run or positive width is empty.
+/// ramp with no rise or horizontal run, no positive width, or no representable slab is empty.
 #[must_use]
 pub fn ramp(from: [f32; 3], to: [f32; 3], width: f32, colour: Colour) -> Model {
     let mut model = Model::new();
-    let rise = to[1] - from[1];
-    let run = (to[0] - from[0]).hypot(to[2] - from[2]);
+    let dx = to[0] - from[0];
+    let dz = to[2] - from[2];
+    let run = dx.hypot(dz);
     let w = width.abs();
-    if !rise.is_finite()
-        || rise <= 0.0
-        || !run.is_finite()
-        || run <= 0.0
-        || !w.is_finite()
-        || w <= 0.0
-    {
+    if !run.is_finite() || run <= 0.0 || !w.is_finite() || w <= 0.0 {
         return model;
     }
-    let thick = THICK.min(rise);
-    // The beam's section is `w` across horizontally and `thick` high vertically; its centre line
-    // is shifted so the underside starts at `from` and the top ends at `to`.
-    let start = [from[0], from[1] + thick / 2.0, from[2]];
-    let end = [to[0], to[1] - thick / 2.0, to[2]];
-    let solid = Solid::beam(start, end, [0.0, thick / w, 0.0], w / 2.0);
-    model.add(solid, colour, Look::Flat);
+    let Some((low_y, high_y)) = ramp_levels(from[1], to[1]) else {
+        return model;
+    };
+    // The slab is `w` across horizontally, its exact underside starts at `from` and its exact
+    // top ends at `to`.
+    let horizontal = w / 2.0;
+    let side = [-dz / run * horizontal, dx / run * horizontal];
+    let low = [from[0], from[2]];
+    let high = [to[0], to[2]];
+    let solid = closed_slab(
+        [
+            [low[0] - side[0], low[1] - side[1]],
+            [low[0] + side[0], low[1] + side[1]],
+        ],
+        [
+            [high[0] - side[0], high[1] - side[1]],
+            [high[0] + side[0], high[1] + side[1]],
+        ],
+        low_y,
+        high_y,
+    );
+    if nondegenerate(&solid) {
+        model.add(solid, colour, Look::Flat);
+    }
     model
 }
 
@@ -42,41 +54,95 @@ pub fn ramp(from: [f32; 3], to: [f32; 3], width: f32, colour: Colour) -> Model {
 ///
 /// For example, `Side::N` starts at `bounds.min()[2]` and reaches `bounds.max()[1]` at
 /// `bounds.max()[2]`, spanning the full width in `x`. Returns an empty model when `bounds` has no
-/// height or no horizontal footprint.
+/// height or no horizontal footprint, or no representable slab thickness or width.
 #[must_use]
 pub fn ramp_in(bounds: Box3, rise_toward: Side, colour: Colour) -> Model {
+    let mut model = Model::new();
     if bounds.height() <= 0.0 || bounds.width() <= 0.0 || bounds.length() <= 0.0 {
-        return Model::new();
+        return model;
     }
     let min = bounds.min();
     let max = bounds.max();
-    let centre = bounds.center();
-    match rise_toward {
-        Side::E => ramp(
-            [min[0], min[1], centre[2]],
-            [max[0], max[1], centre[2]],
-            bounds.length(),
-            colour,
+    let Some((low_y, high_y)) = ramp_levels(min[1], max[1]) else {
+        return model;
+    };
+    let (low, high) = match rise_toward {
+        Side::E => (
+            [[min[0], min[2]], [min[0], max[2]]],
+            [[max[0], min[2]], [max[0], max[2]]],
         ),
-        Side::W => ramp(
-            [max[0], min[1], centre[2]],
-            [min[0], max[1], centre[2]],
-            bounds.length(),
-            colour,
+        Side::W => (
+            [[max[0], max[2]], [max[0], min[2]]],
+            [[min[0], max[2]], [min[0], min[2]]],
         ),
-        Side::N => ramp(
-            [centre[0], min[1], min[2]],
-            [centre[0], max[1], max[2]],
-            bounds.width(),
-            colour,
+        Side::N => (
+            [[max[0], min[2]], [min[0], min[2]]],
+            [[max[0], max[2]], [min[0], max[2]]],
         ),
-        Side::S => ramp(
-            [centre[0], min[1], max[2]],
-            [centre[0], max[1], min[2]],
-            bounds.width(),
-            colour,
+        Side::S => (
+            [[min[0], max[2]], [max[0], max[2]]],
+            [[min[0], min[2]], [max[0], min[2]]],
         ),
+    };
+    let solid = closed_slab(low, high, low_y, high_y);
+    if nondegenerate(&solid) {
+        model.add(solid, colour, Look::Flat);
     }
+    model
+}
+
+/// The exact bottom and top elevations at a ramp's low and high ends, or `None` when its rise or
+/// representable thickness collapses.
+fn ramp_levels(from: f32, to: f32) -> Option<([f32; 2], [f32; 2])> {
+    let rise = to - from;
+    if !rise.is_finite() || rise <= 0.0 {
+        return None;
+    }
+    let thick = THICK.min(rise);
+    let low_bottom = from;
+    let low_top = (from + thick).min(to);
+    let high_bottom = (to - thick).max(from);
+    let high_top = to;
+    if low_top <= low_bottom || high_bottom >= high_top {
+        return None;
+    }
+    Some(([low_bottom, low_top], [high_bottom, high_top]))
+}
+
+/// A closed slab with horizontal edges `low` and `high` (each `[left, right]`) and the given
+/// bottom and top elevations at its low and high ends.
+fn closed_slab(
+    low: [[f32; 2]; 2],
+    high: [[f32; 2]; 2],
+    low_y: [f32; 2],
+    high_y: [f32; 2],
+) -> Solid {
+    Solid::box_(Box3::unit()).map(|p| {
+        let high_end = p[0] > 0.0;
+        let top = p[1] > 0.0;
+        let right = p[2] > 0.0;
+        let edge = match (high_end, right) {
+            (false, false) => low[0],
+            (false, true) => low[1],
+            (true, false) => high[0],
+            (true, true) => high[1],
+        };
+        let y = match (high_end, top) {
+            (false, false) => low_y[0],
+            (false, true) => low_y[1],
+            (true, false) => high_y[0],
+            (true, true) => high_y[1],
+        };
+        [edge[0], y, edge[1]]
+    })
+}
+
+/// Whether every face of `solid` spans a nonzero area.
+fn nondegenerate(solid: &Solid) -> bool {
+    solid.faces.iter().all(|face| {
+        let n = facet(solid.corners(*face));
+        dot(n, n) > 0.0
+    })
 }
 
 #[cfg(test)]
@@ -203,5 +269,36 @@ mod tests {
             assert_eq!(model.tris(), 0, "ramp to {to:?}");
             assert!(model.bounds().is_none(), "ramp to {to:?}");
         }
+    }
+
+    #[test]
+    fn high_ramps_stay_inside_a_one_ulp_box() {
+        let colour = Colour([180, 170, 160]);
+        let one_ulp: f32 = 1.0 / 8_192.0;
+        for rise in [one_ulp, 2.0 * one_ulp, 1.0] {
+            let bounds = Box3::from_min_max([1.0, 1_024.0, 3.0], [7.0, 1_024.0 + rise, 11.0])
+                .expect("a valid box");
+            for side in [Side::N, Side::S, Side::E, Side::W] {
+                let model = ramp_in(bounds, side, colour);
+                let got = model.bounds().expect("a nondegenerate ramp");
+                assert_eq!(got, bounds, "{side:?} rise {rise}");
+                assert_eq!(model.tris(), 12, "{side:?} rise {rise}");
+            }
+        }
+    }
+
+    #[test]
+    fn ramps_with_no_representable_slab_are_empty() {
+        let colour = Colour([180, 170, 160]);
+        // A tenth of a metre is below one ULP at 1e8, so the thick slab collapses.
+        let bounds =
+            Box3::from_min_max([0.0, 1.0e8, 0.0], [4.0, 1.0e8 + 8.0, 2.0]).expect("a valid box");
+        let model = ramp_in(bounds, Side::E, colour);
+        assert_eq!(model.tris(), 0);
+        assert!(model.bounds().is_none());
+        // A metre of width is below one ULP at 1e8, so the slab has no horizontal width.
+        let model = ramp([1.0e8, 0.0, 1.0e8], [1.0e8 + 8.0, 1.0, 1.0e8], 1.0, colour);
+        assert_eq!(model.tris(), 0);
+        assert!(model.bounds().is_none());
     }
 }

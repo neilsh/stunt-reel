@@ -10,8 +10,8 @@ const POST: f32 = 0.08;
 
 /// A deck over `bounds` from `bounds.max()[1] - thickness` to `bounds.max()[1]`, on square posts.
 ///
-/// `posts` is clamped to 2 to 6. Each post's side is fitted to the narrower footprint, each
-/// position is emitted once, and the posts run from `bounds.min()[1]` to the deck's underside.
+/// `posts` is clamped to 2 to 6. Each post's side is fitted to the narrower footprint, each post
+/// box is emitted once, and the posts run from `bounds.min()[1]` to the deck's underside.
 #[must_use]
 pub fn stilted_deck(bounds: Box3, thickness: f32, posts: u8, post: Colour, deck: Colour) -> Model {
     let min = bounds.min();
@@ -43,6 +43,7 @@ pub fn stilted_deck(bounds: Box3, thickness: f32, posts: u8, post: Colour, deck:
     let along = post_line(along_lo, along_hi, n, post_size);
     let sides = post_line(side_lo, side_hi, 2, post_size);
     let mut stilts = Solid::default();
+    let mut placed: Vec<Box3> = Vec::new();
     for position in along {
         for &side in &sides {
             let (x, z) = if along_x {
@@ -50,12 +51,17 @@ pub fn stilted_deck(bounds: Box3, thickness: f32, posts: u8, post: Colour, deck:
             } else {
                 (side, position)
             };
-            if let Ok(post_box) = Box3::try_new(
+            let Ok(post_box) = Box3::try_new(
                 [x - post_size / 2.0, min[1], z - post_size / 2.0],
                 [x + post_size / 2.0, under, z + post_size / 2.0],
-            ) {
-                stilts.append(Solid::box_(post_box));
+            ) else {
+                continue;
+            };
+            if placed.contains(&post_box) {
+                continue;
             }
+            placed.push(post_box);
+            stilts.append(Solid::box_(post_box));
         }
     }
     if stilts.tris() > 0 {
@@ -64,8 +70,8 @@ pub fn stilted_deck(bounds: Box3, thickness: f32, posts: u8, post: Colour, deck:
     model
 }
 
-/// `count` centres spaced from `lo` to `hi`, inset by half a post side; a span no longer than a
-/// post gets its midpoint once.
+/// `count` centres spaced from `lo` to `hi`, inset by half a post side, with repeated rounded
+/// centres removed; a span no longer than a post gets its midpoint once.
 fn post_line(lo: f32, hi: f32, count: u8, side: f32) -> Vec<f32> {
     if hi - lo <= side {
         return vec![f32::midpoint(lo, hi)];
@@ -73,9 +79,11 @@ fn post_line(lo: f32, hi: f32, count: u8, side: f32) -> Vec<f32> {
     let half = side / 2.0;
     let (a, b) = (lo + half, hi - half);
     let denom = f32::from(count - 1);
-    (0..count)
+    let mut line: Vec<f32> = (0..count)
         .map(|k| a + (b - a) * (f32::from(k) / denom))
-        .collect()
+        .collect();
+    line.dedup();
+    line
 }
 
 #[cfg(test)]
@@ -127,6 +135,8 @@ mod tests {
         let cases = [
             ((0.04, 4.0), 4, 4),
             ((0.08, 4.0), 4, 4),
+            ((0.080_000_005, 0.080_000_005), 6, 6),
+            ((0.080_000_01, 0.080_000_01), 6, 10),
             ((0.04, 0.04), 4, 1),
             ((6.0, 5.0), 4, 8),
         ];
@@ -158,6 +168,26 @@ mod tests {
                     got.max()
                 );
             }
+        }
+    }
+
+    #[test]
+    fn rounded_post_boxes_are_emitted_once() {
+        let half = 0.080_000_005 / 2.0;
+        let bounds =
+            Box3::from_min_max([-half, 0.0, -half], [half, 2.0, half]).expect("a valid box");
+        let model = stilted_deck(
+            bounds,
+            0.25,
+            6,
+            Colour([80, 60, 40]),
+            Colour([200, 190, 160]),
+        );
+        assert_eq!(model.tris(), 12 + 6 * 12);
+        let got = model.bounds().expect("a stilted deck has geometry");
+        for axis in [0, 2] {
+            assert!(got.min()[axis] >= bounds.min()[axis], "min axis {axis}");
+            assert!(got.max()[axis] <= bounds.max()[axis], "max axis {axis}");
         }
     }
 }
