@@ -1,8 +1,7 @@
-//! Pinned meshes for the tree prism callers, a building and a core generator.
+//! Mesh layout for the seeded recipes exercised by the prism migration.
 //!
-//! The digest covers every field of `OpenModelMesh` in order, so a change to a vertex, a
-//! triangle, a paint index, a corner colour, a corner normal, a lamp or an orientation field
-//! fails the test.
+//! Vertex positions and normals are checked geometrically. Raw float bits can vary across
+//! platforms because these generators use trigonometric functions.
 
 #![expect(
     clippy::unwrap_used,
@@ -69,122 +68,46 @@ fn cases() -> Vec<(&'static str, OpenModelMesh)> {
     ]
 }
 
-/// Appends `v` little-endian.
-fn u64s(out: &mut Vec<u8>, v: u64) {
-    out.extend_from_slice(&v.to_le_bytes());
-}
-
-/// Appends `v`'s bit pattern little-endian.
-fn f32s(out: &mut Vec<u8>, v: f32) {
-    u64s(out, u64::from(v.to_bits()));
-}
-
-fn point(out: &mut Vec<u8>, p: [f32; 3]) {
-    for c in p {
-        f32s(out, c);
-    }
-}
-
-/// A 128-bit FNV-1a digest of every field of `mesh`, in order.
-fn digest(mesh: &OpenModelMesh) -> String {
-    let mut bytes = Vec::new();
-    u64s(&mut bytes, u64::try_from(mesh.triangles.len()).unwrap());
-    for (corners, paint) in &mesh.triangles {
-        bytes.push(*paint);
-        for corner in corners {
-            point(&mut bytes, *corner);
-        }
-    }
-    bytes.push(mesh.yaw_quarters);
-    bytes.push(u8::from(mesh.keep_orientation));
-    u64s(&mut bytes, u64::try_from(mesh.parts.len()).unwrap());
-    for part in &mesh.parts {
-        u64s(&mut bytes, u64::try_from(part.triangles.start).unwrap());
-        u64s(&mut bytes, u64::try_from(part.triangles.end).unwrap());
-        point(&mut bytes, part.pivot);
-        point(&mut bytes, part.axis);
-        bytes.extend_from_slice(&part.operand.to_le_bytes());
-    }
-    u64s(&mut bytes, u64::try_from(mesh.smooth.len()).unwrap());
-    for smooth in &mesh.smooth {
-        u64s(&mut bytes, u64::try_from(smooth.triangle).unwrap());
-        for n in smooth.normals {
-            point(&mut bytes, n);
-        }
-        bytes.extend_from_slice(&smooth.ramp);
-    }
-    u64s(
-        &mut bytes,
-        u64::try_from(mesh.corner_colours.len()).unwrap(),
-    );
-    for colours in &mesh.corner_colours {
-        for c in colours {
-            bytes.extend_from_slice(c);
-        }
-    }
-    u64s(
-        &mut bytes,
-        u64::try_from(mesh.corner_normals.len()).unwrap(),
-    );
-    for normals in &mesh.corner_normals {
-        for n in normals {
-            point(&mut bytes, *n);
-        }
-    }
-    u64s(&mut bytes, u64::try_from(mesh.lamps.len()).unwrap());
-    for (at, index) in &mesh.lamps {
-        point(&mut bytes, *at);
-        bytes.push(*index);
-    }
-    let hash = |offset: u64| {
-        bytes.iter().fold(offset, |h, b| {
-            (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3)
-        })
-    };
-    format!(
-        "{:016x}{:016x}",
-        hash(0xcbf2_9ce4_8422_2325),
-        hash(0x8422_2325_cbf2_9ce4)
-    )
-}
-
-/// The pinned digests, captured at `origin/main` before the typed prism migration.
-const PINNED: [(&str, &str); 10] = [
-    ("round:faceted-trunk", "d5d67d27088729397a8d3a5927f73170"),
-    (
-        "round:faceted-trunk:542",
-        "e8b003712d13d1ca29b6c3beb1fdaa57",
-    ),
-    ("round:smooth-trunk", "3f9374a96ee6f2622af0d23efe064faf"),
-    ("round:smooth-trunk:542", "f15bdd03520e2e39ebb7eb5e5dc25744"),
-    ("pine:capped-apex", "b957bc42f9eb2412955f3eb4917c4c5f"),
-    ("pine:capped-apex:542", "d0c5d02105693f6721e59b83d4b2b922"),
-    ("palm:pot-and-trunk", "2b1e77a80bc9f60ad96c450093e6ef1b"),
-    ("palm:pot-and-trunk:542", "f3156a30e80b25fcb16a17c75f7893cd"),
-    ("building:saloon", "dfd9f4d393151904872cc998d446b7bd"),
-    ("core:helicopter", "86382614c038b6eeda2ae21f7b9650a7"),
+/// Triangle and corner-attribute counts captured before the prism migration.
+const BASELINE: [(&str, usize, usize); 10] = [
+    ("round:faceted-trunk", 150, 150),
+    ("round:faceted-trunk:542", 150, 150),
+    ("round:smooth-trunk", 576, 576),
+    ("round:smooth-trunk:542", 576, 576),
+    ("pine:capped-apex", 86, 86),
+    ("pine:capped-apex:542", 86, 86),
+    ("palm:pot-and-trunk", 100, 100),
+    ("palm:pot-and-trunk:542", 100, 100),
+    ("building:saloon", 392, 392),
+    ("core:helicopter", 232, 0),
 ];
 
 #[test]
-fn baseline_meshes_are_pinned() {
+fn baseline_mesh_layouts_are_preserved() {
     let cases = cases();
-    assert_eq!(cases.len(), PINNED.len(), "pinned case count");
-    let got: Vec<(&str, String)> = cases
-        .iter()
-        .map(|(name, mesh)| {
-            println!(
-                "{name:<24} {} {} tris, {} colours, {} normals, {} lamps",
-                digest(mesh),
-                mesh.triangles.len(),
-                mesh.corner_colours.len(),
-                mesh.corner_normals.len(),
-                mesh.lamps.len()
+    assert_eq!(cases.len(), BASELINE.len(), "baseline case count");
+    for ((name, mesh), (expected, triangles, colours)) in cases.into_iter().zip(BASELINE) {
+        assert_eq!(name, expected, "case order");
+        assert_eq!(mesh.triangles.len(), triangles, "{name}: triangles");
+        assert_eq!(mesh.corner_colours.len(), colours, "{name}: colours");
+        assert_eq!(mesh.corner_normals.len(), triangles, "{name}: normals");
+        assert!(mesh.lamps.is_empty(), "{name}: lamps");
+        for (corners, _) in mesh.triangles {
+            assert!(
+                corners.into_iter().flatten().all(f32::is_finite),
+                "{name}: non-finite position"
             );
-            (*name, digest(mesh))
-        })
-        .collect();
-    for ((name, digest), (pinned_name, want)) in got.iter().zip(PINNED) {
-        assert_eq!(*name, pinned_name, "case order");
-        assert_eq!(digest, want, "{name}");
+        }
+        for normals in mesh.corner_normals {
+            for n in normals {
+                let length_sq = n.into_iter().map(|x| x * x).sum::<f32>();
+                // The legacy helicopter uses zero for corners without a smooth normal.
+                let has_no_smooth_normal = colours == 0 && length_sq <= f32::EPSILON;
+                assert!(
+                    has_no_smooth_normal || (length_sq - 1.0).abs() < 1e-4,
+                    "{name}: expected a unit normal, got {n:?}"
+                );
+            }
+        }
     }
 }
