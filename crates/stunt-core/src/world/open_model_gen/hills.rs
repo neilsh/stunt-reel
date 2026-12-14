@@ -3,7 +3,7 @@
 //! sheet's top view shows the original (`u` across, `v` down), with heights as its side and front
 //! views show them. The `:z` and `:t` suffixes of [`super::scenery_ship`] orient them.
 
-use super::nature::hexahedron;
+use super::geometry::hexahedron;
 use super::scenery_misc::fill_plan;
 use super::scenery_ship::{orient, outward, prism, suffixes};
 use super::{OpenModelMesh, Paint};

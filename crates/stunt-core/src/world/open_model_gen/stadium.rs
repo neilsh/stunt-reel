@@ -6,7 +6,7 @@
     reason = "segment counters stay below 8, far from usize overflow"
 )]
 
-use super::nature::hexahedron;
+use super::geometry::hexahedron;
 use super::{GRASS, OpenModelMesh, Paint, ROOF_DARK, WALL_TAN, WALL_WHITE, cuboid};
 
 /// Seating and hall walls: the grey ramp's middle levels, a blue-grey on the island palette.

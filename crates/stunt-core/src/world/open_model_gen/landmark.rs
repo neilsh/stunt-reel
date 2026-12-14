@@ -6,8 +6,7 @@
     reason = "segment and step counters stay below 20, far from usize or u8 overflow"
 )]
 
-use super::infrastructure::beam;
-use super::nature::hexahedron;
+use super::geometry::{beam, hexahedron};
 use super::{
     CREAM, GRASS, HANGAR_OLIVE, ISLAND_ROCK, OpenModelMesh, Paint, ROOF_DARK, ROOF_RED, STEEL_RED,
     WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE, YOLK, area_squared, cuboid, tri,

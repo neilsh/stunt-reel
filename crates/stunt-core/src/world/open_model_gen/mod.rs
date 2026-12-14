@@ -7,6 +7,7 @@ mod control_towers;
 mod dock;
 mod flags;
 mod flat_plan;
+mod geometry;
 mod hills;
 mod infrastructure;
 mod landmark;
@@ -30,8 +31,8 @@ use super::open_model::{MeshPart, OpenModelMesh, crease_normals};
 use super::open_model_plane::PROPELLER_OPERAND;
 use super::open_model_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
 pub use animal::{ANIMAL_COLOURS, ANIMAL_KINDS};
+pub(super) use geometry::hexahedron;
 pub use letters::LETTER_NAMES;
-pub(super) use nature::hexahedron;
 
 /// Generator names [`generator_mesh`] knows, besides the `vehicle:<kind>:<colour>`, `animal:<kind>:<colour>` and `person:<pose>:<colour>` families and [`LETTER_NAMES`] (`VEHICLE_KINDS`, `VEHICLE_COLOURS`, `PERSON_POSES`, `PERSON_COLOURS`).
 pub const GENERATORS: &[&str] = &[

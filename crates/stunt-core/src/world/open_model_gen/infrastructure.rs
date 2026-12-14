@@ -1,8 +1,8 @@
 //! Generators for the infrastructure family of issue #2053 that no Kenney model or older
 //! generator fits: the ferris wheel, the windmill and the draw bridge, each in a unit box.
 
-use super::nature::hexahedron;
-use super::{OpenModelMesh, Paint, ROOF_DARK, ROOF_RED, STEEL_RED, WALL_GREY, WALL_WHITE, cuboid};
+use super::geometry::{beam, hexahedron};
+use super::{OpenModelMesh, ROOF_DARK, ROOF_RED, STEEL_RED, WALL_GREY, WALL_WHITE, cuboid};
 
 /// The ferris wheel's hub, on the `x = 0.5` plane the wheel turns in.
 const WHEEL_HUB: [f32; 3] = [0.5, 0.57, 0.5];
@@ -24,46 +24,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "bridge:draw" => draw_bridge(),
         _ => return None,
     })
-}
-
-/// Appends a square beam of half-width `half` from `a` to `b`, its sides square to `across`.
-pub(super) fn beam(
-    mesh: &mut OpenModelMesh,
-    a: [f32; 3],
-    b: [f32; 3],
-    across: [f32; 3],
-    half: f32,
-    paint: Paint,
-) {
-    let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-    let side = [
-        d[1] * across[2] - d[2] * across[1],
-        d[2] * across[0] - d[0] * across[2],
-        d[0] * across[1] - d[1] * across[0],
-    ];
-    let length = side
-        .iter()
-        .map(|v| v * v)
-        .sum::<f32>()
-        .sqrt()
-        .max(f32::EPSILON);
-    let side = side.map(|v| v / length * half);
-    let across = across.map(|v| v * half);
-    hexahedron(
-        mesh,
-        |i, j, k| {
-            let end = if i { b } else { a };
-            let s = if j { 1.0 } else { -1.0 };
-            let t = if k { 1.0 } else { -1.0 };
-            let ([e0, e1, e2], [s0, s1, s2], [a0, a1, a2]) = (end, side, across);
-            [
-                e0 + s * s0 + t * a0,
-                e1 + s * s1 + t * a1,
-                e2 + s * s2 + t * a2,
-            ]
-        },
-        paint,
-    );
 }
 
 /// The point on a circle of `radius` about `centre` in the `y`-`z` plane at `step` of `steps`.
