@@ -65,18 +65,55 @@ pub fn check_template<T: Template>(
     row_budgets: &[(u32, u32)],
     opts: CheckOpts,
 ) {
-    assert_eq!(
-        opts.fit,
-        T::FIT,
-        "{}: check_template fit disagrees with Template::FIT",
-        T::NAME
+    check_harness(
+        TemplateSpec {
+            name: T::NAME,
+            fit: T::FIT,
+            floor: T::FLOOR,
+        },
+        cases,
+        row_budgets,
+        opts,
+        T::build,
+        |value| crate::check_row(T::NAME, value),
+        |value, site| crate::build_row(T::NAME, value, site),
     );
-    match crate::check_row(T::NAME, toml::Value::String("not a row".to_owned())) {
-        Ok(()) => panic!("{}: check_row accepts invalid TOML params", T::NAME),
+}
+
+/// A template's name and invariants for [`check_harness`].
+#[derive(Clone, Copy, Debug)]
+struct TemplateSpec<'a> {
+    name: &'a str,
+    fit: FitMode,
+    floor: u32,
+}
+
+/// [`check_template`]'s matrix with its row entry points injected, so a test-only template can
+/// run it without joining the registry.
+fn check_harness<P, B, C, R>(
+    spec: TemplateSpec<'_>,
+    cases: &[TemplateCase<'_, P>],
+    row_budgets: &[(u32, u32)],
+    opts: CheckOpts,
+    build: B,
+    check_row: C,
+    build_row: R,
+) where
+    B: Fn(&P, &Site, &mut Model),
+    C: Fn(toml::Value) -> Result<(), String>,
+    R: Fn(toml::Value, &Site) -> Result<OpenModelMesh, String>,
+{
+    assert_eq!(
+        opts.fit, spec.fit,
+        "{}: check_template fit disagrees with Template::FIT",
+        spec.name
+    );
+    match check_row(toml::Value::String("not a row".to_owned())) {
+        Ok(()) => panic!("{}: check_row accepts invalid TOML params", spec.name),
         Err(err) => assert!(
-            err.contains(T::NAME),
+            err.contains(spec.name),
             "{}: refusal does not name the template: {err}",
-            T::NAME
+            spec.name
         ),
     }
 
@@ -84,17 +121,16 @@ pub fn check_template<T: Template>(
         .iter()
         .map(|&(tris, near)| crate::budget(tris, near))
         .collect();
-    budgets.push(T::FLOOR);
+    budgets.push(spec.floor);
     budgets.push(crate::budget(2500, 1));
     budgets.sort_unstable();
     budgets.dedup();
     for case in cases {
         let value = toml_row(case.toml);
-        crate::check_row(T::NAME, value.clone()).unwrap_or_else(|err| {
+        check_row(value.clone()).unwrap_or_else(|err| {
             panic!(
                 "{} ({}): check_row refused its row: {err}",
-                T::NAME,
-                case.label
+                spec.name, case.label
             );
         });
         let sizes = site_sizes(case.flat);
@@ -104,13 +140,12 @@ pub fn check_template<T: Template>(
                     let site = Site { size, seed, budget };
                     let what = format!(
                         "{} ({}) size {size:?} seed {seed} budget {budget}",
-                        T::NAME,
-                        case.label
+                        spec.name, case.label
                     );
                     let mut m = Model::new();
-                    T::build(&case.params, &site, &mut m);
-                    let direct = m.finish_with(site.size, T::FIT);
-                    let row = crate::build_row(T::NAME, value.clone(), &site)
+                    build(&case.params, &site, &mut m);
+                    let direct = m.finish_with(site.size, spec.fit);
+                    let row = build_row(value.clone(), &site)
                         .unwrap_or_else(|err| panic!("{what}: build_row failed: {err}"));
                     check_mesh(&direct, &site, opts, case.flat, &format!("{what} direct"));
                     check_mesh(&row, &site, opts, case.flat, &what);
@@ -118,18 +153,18 @@ pub fn check_template<T: Template>(
                 }
             }
         }
-        if T::FLOOR > 0 {
-            for budget in [0, T::FLOOR - 1] {
+        if spec.floor > 0 {
+            for budget in [0, spec.floor - 1] {
                 let site = Site {
                     size: sizes[0],
                     seed: SEEDS[0],
                     budget,
                 };
-                let what = format!("{} ({}) below floor budget {budget}", T::NAME, case.label);
+                let what = format!("{} ({}) below floor budget {budget}", spec.name, case.label);
                 let mut m = Model::new();
-                T::build(&case.params, &site, &mut m);
-                let direct = m.finish_with(site.size, T::FIT);
-                let row = crate::build_row(T::NAME, value.clone(), &site)
+                build(&case.params, &site, &mut m);
+                let direct = m.finish_with(site.size, spec.fit);
+                let row = build_row(value.clone(), &site)
                     .unwrap_or_else(|err| panic!("{what}: build_row failed: {err}"));
                 for (name, mesh) in [("direct", &direct), ("row", &row)] {
                     assert_eq!(
@@ -303,9 +338,109 @@ mod tests {
     use super::*;
     use crate::model::Look;
     use crate::solid::{facing, taper_box};
+    use serde::Deserialize;
 
     const EXTENTS: [f32; 3] = [16.0, 6.0, 4.0];
     const FLAT_EXTENTS: [f32; 3] = [16.0, 0.0, 4.0];
+    const RISE_WITHIN_TOLERANCE: f32 = 0.002;
+
+    /// Parameters for [`ExactFlatFixture`]: a positive `rise` makes the mesh gain height, while
+    /// zero takes its height from the site.
+    #[derive(Clone, Copy, Debug, Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct FlatFixtureParams {
+        rise: f32,
+    }
+
+    /// A test-only Exact template whose flat build is zero height only on a zero-height site.
+    #[derive(Clone, Copy, Debug)]
+    struct ExactFlatFixture;
+
+    impl Template for ExactFlatFixture {
+        const NAME: &'static str = "exact_flat_fixture";
+        const FLOOR: u32 = 12;
+        const FIT: FitMode = FitMode::Exact;
+        type Params = FlatFixtureParams;
+
+        fn build(p: &FlatFixtureParams, site: &Site, m: &mut Model) {
+            let (width, length) = (site.size[0], site.size[2]);
+            let height = if p.rise > 0.0 { p.rise } else { site.size[1] };
+            if height > 0.0 {
+                m.add(
+                    taper_box([0.0; 4], true).fit(
+                        [-width / 2.0, 0.0, -length / 2.0],
+                        [width / 2.0, height, length / 2.0],
+                    ),
+                    [40, 80, 120],
+                    Look::Flat,
+                );
+            } else {
+                let ring = [
+                    [-width / 2.0, 0.0, -length / 2.0],
+                    [width / 2.0, 0.0, -length / 2.0],
+                    [width / 2.0, 0.0, length / 2.0],
+                    [-width / 2.0, 0.0, length / 2.0],
+                ];
+                m.add(facing(&ring, [0.0, 1.0, 0.0]), [40, 80, 120], Look::Flat);
+            }
+        }
+
+        fn check(p: &FlatFixtureParams) -> Result<(), String> {
+            if p.rise.is_finite() && p.rise >= 0.0 {
+                Ok(())
+            } else {
+                Err("rise must be finite and non-negative".to_owned())
+            }
+        }
+    }
+
+    fn fixture_row(name: &str, value: toml::Value) -> Result<FlatFixtureParams, String> {
+        let params: FlatFixtureParams = value
+            .try_into()
+            .map_err(|err| format!("{name} params: {err}"))?;
+        ExactFlatFixture::check(&params).map_err(|err| format!("{name} params: {err}"))?;
+        Ok(params)
+    }
+
+    fn fixture_case(
+        label: &'static str,
+        text: &'static str,
+    ) -> TemplateCase<'static, FlatFixtureParams> {
+        let params = fixture_row(ExactFlatFixture::NAME, toml_row(text))
+            .unwrap_or_else(|err| panic!("{err}"));
+        TemplateCase {
+            label,
+            params,
+            toml: text,
+            flat: true,
+        }
+    }
+
+    fn check_flat_fixture(cases: &[TemplateCase<'_, FlatFixtureParams>]) {
+        let name = ExactFlatFixture::NAME;
+        check_harness(
+            TemplateSpec {
+                name,
+                fit: ExactFlatFixture::FIT,
+                floor: ExactFlatFixture::FLOOR,
+            },
+            cases,
+            &[(20, 1)],
+            CheckOpts {
+                fit: ExactFlatFixture::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+            ExactFlatFixture::build,
+            |value| fixture_row(name, value).map(|_| ()),
+            |value, site| {
+                let params = fixture_row(name, value)?;
+                let mut m = Model::new();
+                ExactFlatFixture::build(&params, site, &mut m);
+                Ok(m.finish_with(site.size, ExactFlatFixture::FIT))
+            },
+        );
+    }
 
     fn test_site(size: [f32; 3]) -> Site {
         Site {
@@ -405,7 +540,7 @@ mod tests {
         let site = test_site(FLAT_EXTENTS);
         let mut m = Model::new();
         m.add(
-            taper_box([0.0; 4], true).fit([-2.0, 0.0, -8.0], [2.0, 3.0, 8.0]),
+            taper_box([0.0; 4], true).fit([-2.0, 0.0, -8.0], [2.0, RISE_WITHIN_TOLERANCE, 8.0]),
             [40, 80, 120],
             Look::Flat,
         );
@@ -425,5 +560,16 @@ mod tests {
         assert!(FLAT_SIZES.iter().all(|size| size[1] == 0.0));
         assert_eq!(site_sizes(false), &SIZES);
         assert!(SIZES.iter().all(|size| size[1] > 0.0));
+    }
+
+    #[test]
+    fn exact_flat_case_passes_the_shared_harness_matrix() {
+        check_flat_fixture(&[fixture_case("exact-flat", "{ rise = 0.0 }")]);
+    }
+
+    #[test]
+    #[should_panic(expected = "flat mesh has height")]
+    fn exact_flat_case_that_regains_height_fails_the_shared_harness_matrix() {
+        check_flat_fixture(&[fixture_case("raised-exact-flat", "{ rise = 0.002 }")]);
     }
 }
