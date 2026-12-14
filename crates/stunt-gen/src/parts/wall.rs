@@ -10,6 +10,7 @@ use serde::Deserialize;
 
 use crate::parts::bands::Face;
 use crate::solid::dot;
+pub use crate::space::Side;
 
 /// A footprint's shape within its rectangle.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
@@ -22,34 +23,6 @@ pub enum Plan {
     Octagon,
     /// A trapezoid: narrow along the `-x` side, full width along `+x`, its `-x` side inset by a fifth of the depth at each corner.
     Fan,
-}
-
-/// A side of the box, by the way it faces: `n` is `+z`, `s` `-z`, `e` `+x`, `w` `-x`.
-#[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum Side {
-    /// `+z`.
-    N,
-    /// `-z`.
-    #[default]
-    S,
-    /// `+x`.
-    E,
-    /// `-x`.
-    W,
-}
-
-impl Side {
-    /// The way it faces.
-    #[must_use]
-    pub const fn dir(self) -> [f32; 3] {
-        match self {
-            Self::N => [0.0, 0.0, 1.0],
-            Self::S => [0.0, 0.0, -1.0],
-            Self::E => [1.0, 0.0, 0.0],
-            Self::W => [-1.0, 0.0, 0.0],
-        }
-    }
 }
 
 /// The share of a side an octagon's corner cuts off: `(1 - 1 / (1 + sqrt 2)) / 2`.

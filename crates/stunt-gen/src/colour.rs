@@ -1,0 +1,227 @@
+//! True sRGB colours and the island-safe swatch palette shared by open-model templates.
+
+use serde::Deserialize;
+use serde::de::Error as _;
+
+/// A true sRGB colour.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub struct Colour(pub [u8; 3]);
+
+impl Colour {
+    /// The colour from its red, green and blue channels.
+    #[must_use]
+    pub const fn rgb(r: u8, g: u8, b: u8) -> Self {
+        Self([r, g, b])
+    }
+
+    /// The colour from a `0xrrggbb` value.
+    #[must_use]
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "each shifted channel is masked to its 8 bits"
+    )]
+    pub const fn hex(rgb: u32) -> Self {
+        Self([(rgb >> 16) as u8, (rgb >> 8) as u8, rgb as u8])
+    }
+
+    /// The colour's channels scaled by `f` and clamped to the byte range.
+    #[must_use]
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "clamped to 0..=255 first"
+    )]
+    pub fn scale(self, f: f32) -> Self {
+        Self(
+            self.0
+                .map(|c| (f32::from(c) * f).clamp(0.0, 255.0).round() as u8),
+        )
+    }
+
+    /// The colour darker by `share` (`0` keeps it, `1` is black).
+    #[must_use]
+    pub fn darker(self, share: f32) -> Self {
+        self.scale(1.0 - share.clamp(0.0, 1.0))
+    }
+
+    /// The colour lighter by `share` of the way to white.
+    #[must_use]
+    #[expect(
+        clippy::cast_possible_truncation,
+        clippy::cast_sign_loss,
+        reason = "between the byte and 255"
+    )]
+    pub fn lighter(self, share: f32) -> Self {
+        let s = share.clamp(0.0, 1.0);
+        Self(
+            self.0
+                .map(|c| (f32::from(c) + (255.0 - f32::from(c)) * s).round() as u8),
+        )
+    }
+
+    /// Whether the colour reads as light: its luma is above the middle.
+    #[must_use]
+    pub fn is_light(self) -> bool {
+        let [r, g, b] = self.0.map(f32::from);
+        0.299 * r + 0.587 * g + 0.114 * b > 127.5
+    }
+
+    /// A colour that reads on this one: a dark shade of a light colour, a light shade of a dark one.
+    #[must_use]
+    pub fn contrast(self) -> Self {
+        if self.is_light() {
+            self.darker(0.7)
+        } else {
+            self.lighter(0.75)
+        }
+    }
+}
+
+impl From<[u8; 3]> for Colour {
+    fn from(rgb: [u8; 3]) -> Self {
+        Self(rgb)
+    }
+}
+
+impl From<Colour> for [u8; 3] {
+    fn from(colour: Colour) -> Self {
+        colour.0
+    }
+}
+
+impl<'de> Deserialize<'de> for Colour {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let text = String::deserialize(deserializer)?;
+        crate::template::parse_hex(&text)
+            .map(Self)
+            .ok_or_else(|| D::Error::custom(format!("{text:?} is not #rrggbb")))
+    }
+}
+
+/// Named island-safe colours ported from sand3d `style.py`, plus matched ground and water tones.
+pub mod swatch {
+    use super::Colour;
+
+    /// Dark glass.
+    pub const GLASS: Colour = Colour::hex(0x3a_3d_42);
+    /// Black rubber.
+    pub const TYRE: Colour = Colour::hex(0x1e_1a_1a);
+    /// Light grey metal.
+    pub const CHROME: Colour = Colour::hex(0xaa_aa_aa);
+    /// A pale lamp or trim.
+    pub const LIGHT: Colour = Colour::hex(0xe6_e6_e6);
+    /// White.
+    pub const WHITE: Colour = Colour::hex(0xf2_f2_f2);
+    /// Black.
+    pub const BLACK: Colour = Colour::hex(0x22_22_22);
+    /// Mid grey.
+    pub const GREY: Colour = Colour::hex(0x99_99_99);
+    /// Red paint.
+    pub const RED: Colour = Colour::hex(0xc0_20_20);
+    /// Muted yellow-ochre.
+    pub const OCHRE: Colour = Colour::hex(0xb8_9a_62);
+    /// Dark bark.
+    pub const TRUNK: Colour = Colour::hex(0x4f_40_37);
+    /// Leaf green.
+    pub const FOLIAGE: Colour = Colour::hex(0x4c_6a_1e);
+    /// Dark leaf green.
+    pub const FOLIAGE_DARK: Colour = Colour::hex(0x4f_6a_52);
+    /// Olive leaf green.
+    pub const FOLIAGE_OLIVE: Colour = Colour::hex(0x5a_6a_3a);
+    /// Dark brown roof.
+    pub const ROOF_BROWN: Colour = Colour::hex(0x7a_3a_1e);
+    /// Brown timber roof.
+    pub const ROOF_WOOD: Colour = Colour::hex(0x7a_5a_3c);
+    /// Pale wall render.
+    pub const WALL: Colour = Colour::hex(0xd8_d2_c4);
+    /// Concrete grey.
+    pub const CONCRETE: Colour = Colour::hex(0x99_99_99);
+    /// Dark asphalt road.
+    pub const ASPHALT: Colour = Colour::hex(0x51_55_66);
+    /// Blue-green water.
+    pub const WATER: Colour = Colour::hex(0x3c_6e_a0);
+    /// Warm pale sand.
+    pub const SAND: Colour = Colour::hex(0xe6_d4_a0);
+    /// Warm brick red.
+    pub const BRICK: Colour = Colour::hex(0xa8_50_3c);
+
+    /// Every named swatch, for gates that measure them against the island palette.
+    pub const ALL: &[(&str, Colour)] = &[
+        ("glass", GLASS),
+        ("tyre", TYRE),
+        ("chrome", CHROME),
+        ("light", LIGHT),
+        ("white", WHITE),
+        ("black", BLACK),
+        ("grey", GREY),
+        ("red", RED),
+        ("ochre", OCHRE),
+        ("trunk", TRUNK),
+        ("foliage", FOLIAGE),
+        ("foliage_dark", FOLIAGE_DARK),
+        ("foliage_olive", FOLIAGE_OLIVE),
+        ("roof_brown", ROOF_BROWN),
+        ("roof_wood", ROOF_WOOD),
+        ("wall", WALL),
+        ("concrete", CONCRETE),
+        ("asphalt", ASPHALT),
+        ("water", WATER),
+        ("sand", SAND),
+        ("brick", BRICK),
+    ];
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Deserialize)]
+    struct Row {
+        ink: Colour,
+        accent: Option<Colour>,
+        list: Vec<Colour>,
+    }
+
+    #[test]
+    fn hex_and_deserialise_read_rrggbb_only() {
+        assert_eq!(Colour::hex(0x0a_1b_2c), Colour([10, 27, 44]));
+        assert_eq!(Colour::rgb(1, 2, 3), Colour([1, 2, 3]));
+        assert_eq!(<[u8; 3]>::from(Colour([4, 5, 6])), [4, 5, 6]);
+        assert_eq!(Colour::from([7, 8, 9]), Colour([7, 8, 9]));
+
+        let row: Row = toml::from_str(
+            "ink = \"#0a1b2c\"\naccent = \"#ffffff\"\nlist = [\"#000000\", \"#ff8000\"]",
+        )
+        .unwrap();
+        assert_eq!(row.ink, Colour([10, 27, 44]));
+        assert_eq!(row.accent, Some(Colour([255, 255, 255])));
+        assert_eq!(row.list, vec![Colour([0, 0, 0]), Colour([255, 128, 0])]);
+
+        for bad in ["#gg0000", "0a1b2c", "#0a1b2", "#0a1b2cc"] {
+            let text = format!("ink = \"{bad}\"\nlist = []");
+            assert!(toml::from_str::<Row>(&text).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn shades_move_the_right_way() {
+        let c = Colour([100, 150, 50]);
+        assert_eq!(c.darker(0.0), c);
+        assert_eq!(c.darker(1.0), Colour([0, 0, 0]));
+        assert_eq!(c.lighter(0.0), c);
+        assert_eq!(c.lighter(1.0), Colour([255, 255, 255]));
+        assert!(c.darker(0.3).0.iter().zip(c.0).all(|(d, o)| *d <= o));
+        assert!(c.lighter(0.3).0.iter().zip(c.0).all(|(l, o)| *l >= o));
+        assert!(c.lighter(0.3).is_light());
+    }
+
+    #[test]
+    fn contrast_picks_a_readable_shade() {
+        assert!(Colour([240, 240, 230]).is_light());
+        assert!(!Colour([30, 30, 40]).is_light());
+        assert!(!Colour([240, 240, 230]).contrast().is_light());
+        assert!(Colour([30, 30, 40]).contrast().is_light());
+        assert!(!Colour([128, 128, 128]).contrast().is_light());
+        assert!(Colour([127, 127, 127]).contrast().is_light());
+    }
+}

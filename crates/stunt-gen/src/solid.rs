@@ -9,6 +9,7 @@
 )]
 
 use crate::rng::Rng;
+pub use crate::space::Axis;
 
 /// One face: three vertex indices, wound outward, and whether it shades smooth with the
 /// smooth faces it shares a vertex with.
@@ -327,28 +328,6 @@ fn subdivide(verts: &[[f32; 3]], faces: &[[u32; 3]]) -> (Vec<[f32; 3]>, Vec<[u32
         cut.extend([[a, ab, ca], [b, bc, ab], [c, ca, bc], [ab, bc, ca]]);
     }
     (out, cut)
-}
-
-/// One of the principal axes.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Axis {
-    /// The `+x` axis.
-    X,
-    /// The `+y` axis, up.
-    Y,
-    /// The `+z` axis.
-    Z,
-}
-
-impl Axis {
-    /// The axis's index into a point.
-    const fn index(self) -> usize {
-        match self {
-            Self::X => 0,
-            Self::Y => 1,
-            Self::Z => 2,
-        }
-    }
 }
 
 /// How a prism's sides shade.

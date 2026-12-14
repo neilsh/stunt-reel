@@ -23,23 +23,12 @@ use crate::parts::text::letters;
 use crate::parts::tone::{contrast, darker};
 use crate::parts::wall::{Plan, Side, facing, footprint, walls};
 use crate::solid::{Solid, facing as fan, taper_box};
+pub use crate::space::Axis;
 use crate::template::{Site, Template, hex, hexes, some_hex};
 
 /// The building template.
 #[derive(Clone, Copy, Debug)]
 pub struct Building;
-
-/// A horizontal axis, or up.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum Axis {
-    /// Across the box.
-    X,
-    /// Up.
-    Y,
-    /// Along the box.
-    Z,
-}
 
 /// Paint in bands: stripes changing colour along `across`, or a chequer when `check`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
@@ -247,25 +236,25 @@ impl Template for Building {
     fn build(p: &BuildingParams, site: &Site, m: &mut Model) {
         // Windows: panes, then strips, then none; lettering is dropped last.
         let levels = [
-            Detail {
+            BuildingDetail {
                 panes: true,
                 windows: true,
                 text: true,
                 crenel: true,
             },
-            Detail {
+            BuildingDetail {
                 panes: false,
                 windows: true,
                 text: true,
                 crenel: true,
             },
-            Detail {
+            BuildingDetail {
                 panes: false,
                 windows: false,
                 text: true,
                 crenel: true,
             },
-            Detail {
+            BuildingDetail {
                 panes: false,
                 windows: false,
                 text: false,
@@ -291,7 +280,7 @@ impl Template for Building {
     clippy::struct_excessive_bools,
     reason = "one switch per kind of detail"
 )]
-struct Detail {
+struct BuildingDetail {
     panes: bool,
     windows: bool,
     text: bool,
@@ -299,12 +288,12 @@ struct Detail {
 }
 
 /// The triangles `p` draws at `d`.
-fn cost(p: &BuildingParams, site: &Site, d: Detail) -> u32 {
+fn cost(p: &BuildingParams, site: &Site, d: BuildingDetail) -> u32 {
     parts(p, site, d).iter().map(|s| s.0.tris()).sum()
 }
 
 /// Every solid of `p` at `site` with detail `d`, its colour and look, in metres.
-fn parts(p: &BuildingParams, site: &Site, d: Detail) -> Vec<(Solid, [u8; 3], Look)> {
+fn parts(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Vec<(Solid, [u8; 3], Look)> {
     let [w, h, l] = site.size;
     let mut out = Vec::new();
     for mass in &p.masses {
@@ -472,7 +461,7 @@ fn parts(p: &BuildingParams, site: &Site, d: Detail) -> Vec<(Solid, [u8; 3], Loo
 }
 
 /// The height of `mass`'s battlements in metres in a box `h` tall; 0 for a mass without any.
-fn merlon_height(mass: &Mass, h: f32, d: Detail) -> f32 {
+fn merlon_height(mass: &Mass, h: f32, d: BuildingDetail) -> f32 {
     if mass.crenel && d.crenel && mass.roof == Roof::Flat {
         (mass.h * h * 0.12).clamp(0.4, 1.0)
     } else {
@@ -646,7 +635,7 @@ mod tests {
             seed: 0,
             budget: 2000,
         };
-        let d = Detail {
+        let d = BuildingDetail {
             panes: false,
             windows: false,
             text: false,
@@ -741,7 +730,7 @@ mod tests {
         let full = cost(
             &p,
             &site,
-            Detail {
+            BuildingDetail {
                 panes: true,
                 windows: true,
                 text: true,
@@ -751,7 +740,7 @@ mod tests {
         let strips = cost(
             &p,
             &site,
-            Detail {
+            BuildingDetail {
                 panes: false,
                 windows: true,
                 text: true,
@@ -761,7 +750,7 @@ mod tests {
         let bare = cost(
             &p,
             &site,
-            Detail {
+            BuildingDetail {
                 panes: false,
                 windows: false,
                 text: false,

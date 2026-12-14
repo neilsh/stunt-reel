@@ -8,6 +8,8 @@ use serde::de::DeserializeOwned;
 use stunt_core::world::OpenModelMesh;
 
 use crate::model::Model;
+use crate::rng::Rng;
+use crate::space::{Box3, BoxError, Detail};
 
 /// Where a row's model is built: the prop's box, the row's seed and the triangle budget.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -18,6 +20,34 @@ pub struct Site {
     pub seed: u32,
     /// The most triangles the model may hold.
     pub budget: u32,
+}
+
+impl Site {
+    /// The box the model fills, centred in `x` and `z` and standing on `y = 0`.
+    ///
+    /// # Errors
+    /// A non-finite or negative size.
+    pub fn box3(&self) -> Result<Box3, BoxError> {
+        Box3::from_size(self.size)
+    }
+
+    /// The detail tier of the site's triangle budget.
+    #[must_use]
+    pub const fn detail(&self) -> Detail {
+        Detail::from_budget(self.budget)
+    }
+
+    /// The site's budget as a ledger.
+    #[must_use]
+    pub const fn budget(&self) -> Budget {
+        Budget(self.budget)
+    }
+
+    /// The repeatable draw stream named `stream` from the site's seed.
+    #[must_use]
+    pub fn rng(&self, stream: &str) -> Rng {
+        Rng::new(self.seed, stream)
+    }
 }
 
 /// A family of models built from parameters.
