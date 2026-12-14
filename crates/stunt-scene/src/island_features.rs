@@ -1161,6 +1161,85 @@ mod tests {
         assert_eq!(ids(&open.actors_among(wanted)), [0x0102, 0x0202]);
     }
 
+    /// An asymmetric partial exact-bounds mesh keeps its local shape, lands on the prop box's
+    /// floor centre, and loses the actor lift only for `Role::Actor`, through both placement
+    /// paths.
+    #[test]
+    fn exact_bounds_actor_lift_places_the_same_through_fitted_and_shape() {
+        let mesh = OpenModelMesh {
+            triangles: vec![([[0.2, 0.1, -0.4], [1.2, 0.1, -0.4], [0.2, 0.9, 0.6]], 40)],
+            corner_normals: vec![[[0.0, 1.0, 0.0]; 3]],
+            exact_bounds: true,
+            ..OpenModelMesh::default()
+        };
+        let prop = PropOpenModel {
+            id: 0x0101,
+            min: [10.0, 4.0, -3.0],
+            max: [14.0, 8.0, 1.0],
+            class: PropClass::Building,
+            solid: true,
+            pass_through: false,
+            flat: false,
+            sprite: false,
+            plane: None,
+            mesh: Some(mesh),
+            colour: None,
+            dressing: None,
+            scatter: None,
+        };
+        let open = OpenModels {
+            features: parse_island_features("[coast]\ncentre = [0, 0]\nradius = 10\n")
+                .expect("features"),
+            props: vec![prop],
+            shapes: vec![ShapeRow {
+                id: 0x0101,
+                bounds: None,
+                lift: 0.5,
+                family: String::new(),
+                tris: None,
+                near: 0,
+            }],
+            hills: Vec::new(),
+            cels: HashMap::new(),
+            palette: None,
+        };
+        let scenic = open.lookup(0x0101, Role::Scenery).expect("scenery prop");
+        let actor = open.lookup(0x0101, Role::Actor).expect("actor prop");
+        assert_eq!(scenic.min, [10.0, 4.0, -3.0]);
+        assert_eq!(actor.min, [10.0, 3.5, -3.0]);
+        let first = |p: &PropOpenModel| {
+            p.mesh
+                .as_ref()
+                .expect("mesh")
+                .fitted(p.min, p.max)
+                .triangles[0]
+                .0[0]
+        };
+        let scenic_placed = first(&scenic);
+        let actor_placed = first(&actor);
+        for (got, want) in scenic_placed.iter().zip([12.2, 4.1, -1.4]) {
+            assert!((*got - want).abs() < 1e-5, "{scenic_placed:?}");
+        }
+        for (got, want) in actor_placed.iter().zip([12.2, 3.6, -1.4]) {
+            assert!((*got - want).abs() < 1e-5, "{actor_placed:?}");
+        }
+        let shape_vertex = |p: &PropOpenModel| {
+            stunt_core::world::open_model_shape(p)
+                .vertices
+                .first()
+                .expect("a vertex")
+                .position
+        };
+        let scenic_shape = shape_vertex(&scenic);
+        let actor_shape = shape_vertex(&actor);
+        for (got, want) in scenic_shape.iter().zip([12.2, 4.1, -1.4]) {
+            assert!((*got - want).abs() < 1e-5, "{scenic_shape:?}");
+        }
+        for (got, want) in actor_shape.iter().zip([12.2, 3.6, -1.4]) {
+            assert!((*got - want).abs() < 1e-5, "{actor_shape:?}");
+        }
+    }
+
     /// The hills films pass only through the empty part of (map-contacts survey, issue #1966).
     const BOX_ONLY_HILLS: [u16; 14] = [
         0x0213, 0x02A5, 0x02A6, 0x03DA, 0x0401, 0x042A, 0x0443, 0x0445, 0x0446, 0x0447, 0x0448,

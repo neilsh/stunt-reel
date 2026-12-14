@@ -8,6 +8,7 @@
 //! bank's words are filled per frame and per actor (`research/playone-exe/angle-bank.md`).
 
 use crate::contracts::{JointTurn, SodModelIr};
+use crate::world::snorm8;
 
 /// First operand the bank defines, `work:0x811E`.
 const FIRST: u16 = 0x10;
@@ -144,8 +145,8 @@ fn rotation_about(axis: [f32; 3], angle: u16) -> Mat3 {
 
 /// `shape` with each [`JointTurn`] part turned about its pivot by its word of `bank`.
 ///
-/// Normals turn with it. `None` when the shape has no joint turns. A part whose word is 0
-/// stays at rest, as a `ROT*` on a zero word is skipped.
+/// Normals and corner `smooth_normal`s turn with it. `None` when the shape has no joint turns. A
+/// part whose word is 0 stays at rest, as a `ROT*` on a zero word is skipped.
 #[must_use]
 pub fn pose_joints(shape: &SodModelIr, bank: AngleBank) -> Option<SodModelIr> {
     let turns: Vec<JointTurn> = shape.joint_turns().copied().collect();
@@ -169,6 +170,19 @@ pub fn pose_joints(shape: &SodModelIr, bank: AngleBank) -> Option<SodModelIr> {
             );
             v.position = [x + px, y + py, z + pz];
             v.normal = apply3(&m, v.normal);
+            let [nx, ny, nz, w] = v.smooth_normal;
+            if [nx, ny, nz] != [0, 0, 0] {
+                let n = apply3(
+                    &m,
+                    [
+                        f32::from(nx) / 127.0,
+                        f32::from(ny) / 127.0,
+                        f32::from(nz) / 127.0,
+                    ],
+                )
+                .map(snorm8);
+                v.smooth_normal = [n[0], n[1], n[2], w];
+            }
         }
     }
     Some(posed)
@@ -301,5 +315,27 @@ mod pose_tests {
             pose_joints(&SodModelIr::new("PLAIN"), AngleBank::REST),
             None
         );
+    }
+
+    /// A mirrored quarter-turn joint turns both the facet normal and a packed smooth normal,
+    /// preserving the smooth normal's fourth byte, and leaves zero smooth normals alone.
+    #[test]
+    fn a_mirrored_quarter_turn_rotates_normal_and_smooth_normal() {
+        let mut ir = shape([0.0, 0.0, -1.0], [0.0; 3]);
+        for v in &mut ir.vertices {
+            v.normal = [1.0, 0.0, 0.0];
+            v.smooth_normal = [127, 0, 0, 7];
+        }
+        if let Some(rest) = ir.vertices.first_mut() {
+            rest.smooth_normal = [0, 0, 0, 3];
+        }
+        let posed = pose_joints(&ir, AngleBank::REST.with(0x14, 0x4000)).expect("posable");
+        let [rest, part] = posed.vertices.as_slice() else {
+            panic!("two vertices");
+        };
+        assert!(close(part.normal, [0.0, -1.0, 0.0]), "{:?}", part.normal);
+        assert_eq!(part.smooth_normal, [0, -127, 0, 7]);
+        assert_eq!(rest.normal, [1.0, 0.0, 0.0]);
+        assert_eq!(rest.smooth_normal, [0, 0, 0, 3]);
     }
 }

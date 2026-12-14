@@ -70,6 +70,7 @@ pub fn decode_open_models(bytes: &[u8]) -> Result<OpenModels, postcard::Error> {
 mod tests {
     use super::*;
     use crate::test_support::{default_dir, read_open_models};
+    use stunt_core::world::MeshPart;
 
     /// The committed open models decode equal to the fitted ones, and encode the same twice.
     #[test]
@@ -98,5 +99,34 @@ mod tests {
     #[test]
     fn other_bytes_are_an_error() {
         decode_open_models(&[0xff; 4]).unwrap_err();
+    }
+
+    /// Exact placement and jointed `parts` survive a same-build Postcard round trip.
+    #[test]
+    fn exact_bounds_and_parts_roundtrip_through_the_handoff() {
+        let mut models = read_open_models(&default_dir()).expect("committed open models");
+        let mesh = models
+            .props
+            .iter_mut()
+            .filter_map(|p| p.mesh.as_mut())
+            .find(|m| !m.triangles.is_empty())
+            .expect("a prop mesh");
+        mesh.exact_bounds = true;
+        mesh.parts = vec![MeshPart {
+            triangles: 0..1,
+            pivot: [1.0, 2.0, 3.0],
+            axis: [0.0, 1.0, 0.0],
+            operand: 0x14,
+        }];
+        let bytes = encode_open_models(&models).expect("encodes");
+        let decoded = decode_open_models(&bytes).expect("decodes");
+        assert_eq!(decoded, models);
+        let carried = decoded
+            .props
+            .iter()
+            .filter_map(|p| p.mesh.as_ref())
+            .find(|m| m.exact_bounds)
+            .expect("exact_bounds survives");
+        assert_eq!(carried.parts.len(), 1);
     }
 }
