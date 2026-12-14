@@ -969,27 +969,9 @@ impl Canvas {
         paint: Paint,
     ) {
         let (inner, outer) = (offset(line, d0), offset(line, d1));
-        for (i, start, length) in Path::new(line).segments() {
-            let end = start + length;
-            let (from, to) = (s0.max(start), s1.min(end));
-            if to > from && length > 0.0 {
-                let (t0, t1) = ((from - start) / length, (to - start) / length);
-                let at = |side: &[[f32; 2]], t: f32| {
-                    let p = side.get(i).copied().unwrap_or_default();
-                    let q = side.get(i.wrapping_add(1)).copied().unwrap_or_default();
-                    [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t]
-                };
-                self.convex(
-                    &[
-                        at(&inner, t0),
-                        at(&inner, t1),
-                        at(&outer, t1),
-                        at(&outer, t0),
-                    ],
-                    paint,
-                );
-            }
-        }
+        Path::new(line).visit_strip((s0, s1), &inner, &outer, |corners| {
+            self.convex(&corners, paint);
+        });
     }
 
     /// The pieces as upward triangles on `y = 0`.

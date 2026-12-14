@@ -100,7 +100,8 @@ impl Axis {
 )]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum ExtrudeError {
-    /// The span was not finite and ordered `start < end`.
+    /// The span was not finite and ordered `start < end`, or too short in `f32` for its side
+    /// walls to keep a nonzero area.
     BadSpan,
     /// The outline had fewer than three distinct, non-collinear corners.
     DegenerateOutline,
@@ -123,7 +124,7 @@ pub(super) fn triangles(outline: &[[f32; 2]]) -> Option<Vec<[[f32; 2]; 3]>> {
 ///
 /// The caps and side walls are triangulated from the same normalized outline, so the result is
 /// closed and wound outward. A failed or incomplete triangulation is rejected before the mesh is
-/// touched.
+/// touched, as is a span too short to keep the side walls nondegenerate in `f32`.
 ///
 /// The outline reads the two coordinates of `axis`: `[y, z]` for an `x` extrusion, `[x, z]` for
 /// a `y` one, and `[x, y]` for a `z` one.
@@ -170,9 +171,10 @@ pub(super) fn extrude(
             ([a0, b0, c0], [a1, c1, b1])
         };
         for corners in [start_cap, end_cap] {
-            if area_squared(corners) > 0.0 {
-                tri(&mut part, corners[0], corners[1], corners[2], paint);
+            if area_squared(corners) <= 0.0 {
+                return Err(ExtrudeError::DegenerateOutline);
             }
+            tri(&mut part, corners[0], corners[1], corners[2], paint);
         }
     }
     for (p, q) in points.iter().zip(points.iter().cycle().skip(1)) {
@@ -183,7 +185,11 @@ pub(super) fn extrude(
         } else {
             [p0, p1, q1, q0]
         };
+        let before = part.triangles.len();
         quad(&mut part, side, paint);
+        if part.triangles.len() != before.saturating_add(2) {
+            return Err(ExtrudeError::BadSpan);
+        }
     }
     mesh.triangles.extend(part.triangles);
     Ok(())
@@ -317,23 +323,61 @@ pub(super) fn beam(
     )
 )]
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub(super) struct PathSample {
+pub(super) struct PathSample<const N: usize> {
     /// The point at the requested distance.
-    pub position: [f32; 2],
+    pub position: [f32; N],
     /// The unit direction of the nonzero segment at that point.
-    pub tangent: [f32; 2],
+    pub tangent: [f32; N],
 }
 
 /// A polyline read by distance, ignoring zero-length segments.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct Path<'a> {
-    points: &'a [[f32; 2]],
+pub(super) struct Path<'a, const N: usize> {
+    points: &'a [[f32; N]],
 }
 
-impl<'a> Path<'a> {
+/// The distance between two corners of a polyline in `N` dimensions.
+fn segment_length<const N: usize>(a: [f32; N], b: [f32; N]) -> f32 {
+    // `hypot` keeps the two-dimensional flat-plan lengths bit-identical.
+    if N == 2 {
+        return (b[0] - a[0]).hypot(b[1] - a[1]);
+    }
+    let mut sum = 0.0f32;
+    for k in 0..N {
+        let d = b[k] - a[k];
+        sum += d * d;
+    }
+    sum.sqrt()
+}
+
+/// Linearly interpolate `a` to `b` at `t`.
+fn lerp<const N: usize>(a: [f32; N], b: [f32; N], t: f32) -> [f32; N] {
+    let mut out = [0.0f32; N];
+    for k in 0..N {
+        out[k] = a[k] + (b[k] - a[k]) * t;
+    }
+    out
+}
+
+/// The fraction along a nonzero segment of length `length` starting at `start`, clamped to
+/// `0..=1`.
+fn fraction(start: f32, length: f32, distance: f32) -> f32 {
+    ((distance - start) / length).clamp(0.0, 1.0)
+}
+
+/// Where [`Path::locate`] found a distance.
+#[derive(Clone, Copy, Debug)]
+enum Location {
+    /// Inside a nonzero segment, at its index and fraction.
+    Inside(usize, f32),
+    /// At or past the final endpoint, on the last nonzero segment.
+    End(usize),
+}
+
+impl<'a, const N: usize> Path<'a, N> {
     /// The distance reader over `points`.
     #[must_use]
-    pub(super) const fn new(points: &'a [[f32; 2]]) -> Self {
+    pub(super) const fn new(points: &'a [[f32; N]]) -> Self {
         Self { points }
     }
 
@@ -344,7 +388,7 @@ impl<'a> Path<'a> {
             .windows(2)
             .map(|pair| {
                 let [a, b] = pair else { return 0.0 };
-                (b[0] - a[0]).hypot(b[1] - a[1])
+                segment_length(*a, *b)
             })
             .sum()
     }
@@ -369,12 +413,28 @@ impl<'a> Path<'a> {
             .enumerate()
             .scan(0.0f32, |start, (i, pair)| {
                 let [a, b] = pair else { return None };
-                let length = (b[0] - a[0]).hypot(b[1] - a[1]);
+                let length = segment_length(*a, *b);
                 let segment = (i, *start, length);
                 *start += length;
                 Some(segment)
             })
             .filter(|&(_, _, length)| length > 0.0)
+    }
+
+    /// The nonzero segment containing `distance` and its fraction `t`, clamping a distance
+    /// outside the polyline to its nearest endpoint. At an interior vertex the outgoing
+    /// segment's start is chosen, and at the final endpoint the incoming segment's end.
+    fn locate(&self, distance: f32) -> Option<Location> {
+        let mut last = None;
+        for (i, start, length) in self.segments() {
+            let end = start + length;
+            if distance < end {
+                let t = fraction(start, length, distance);
+                return Some(Location::Inside(i, t));
+            }
+            last = Some(i);
+        }
+        last.map(Location::End)
     }
 
     /// The point and tangent `distance` along the polyline, or `None` when it has no nonzero
@@ -392,24 +452,52 @@ impl<'a> Path<'a> {
         )
     )]
     #[must_use]
-    pub(super) fn sample(&self, distance: f32) -> Option<PathSample> {
-        let mut last = None;
-        for (i, start, length) in self.segments() {
-            let a = *self.points.get(i)?;
-            let b = *self.points.get(i.checked_add(1)?)?;
-            let tangent = [(b[0] - a[0]) / length, (b[1] - a[1]) / length];
-            last = Some((b, tangent));
+    pub(super) fn sample(&self, distance: f32) -> Option<PathSample<N>> {
+        let location = self.locate(distance)?;
+        let (i, t) = match location {
+            Location::Inside(i, t) => (i, t),
+            Location::End(i) => (i, 1.0),
+        };
+        let a = *self.points.get(i)?;
+        let b = *self.points.get(i.checked_add(1)?)?;
+        let length = segment_length(a, b);
+        let mut tangent = [0.0f32; N];
+        for k in 0..N {
+            tangent[k] = (b[k] - a[k]) / length;
+        }
+        let position = match location {
+            Location::Inside(_, _) => lerp(a, b, t),
+            Location::End(_) => b,
+        };
+        Some(PathSample { position, tangent })
+    }
+
+    /// Visit each nonzero segment clipped to `range` as its four corners on the parallel
+    /// vertex lines `first` and `second`, in order `[first from, first to, second to,
+    /// second from]`.
+    ///
+    /// The segment lookup, corner splitting and interpolation keep the flat-plan strips'
+    /// exact corner joins and dash pitch.
+    pub(super) fn visit_strip<const M: usize>(
+        &self,
+        (s0, s1): (f32, f32),
+        first: &[[f32; M]],
+        second: &[[f32; M]],
+        mut visit: impl FnMut([[f32; M]; 4]),
+    ) {
+        for (index, start, length) in self.segments() {
             let end = start + length;
-            if distance < end {
-                let t = ((distance - start) / length).clamp(0.0, 1.0);
-                return Some(PathSample {
-                    position: [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t],
-                    tangent,
-                });
+            let (from, to) = (s0.max(start), s1.min(end));
+            if to > from && length > 0.0 {
+                let (t0, t1) = ((from - start) / length, (to - start) / length);
+                let at = |line: &[[f32; M]], t: f32| {
+                    let p = line.get(index).copied().unwrap_or([0.0; M]);
+                    let q = line.get(index.wrapping_add(1)).copied().unwrap_or([0.0; M]);
+                    lerp(p, q, t)
+                };
+                visit([at(first, t0), at(first, t1), at(second, t1), at(second, t0)]);
             }
         }
-        let (position, tangent) = last?;
-        Some(PathSample { position, tangent })
     }
 }
 
@@ -800,6 +888,26 @@ mod tests {
     }
 
     #[test]
+    fn a_collapsed_span_is_rejected_and_leaves_the_destination_untouched() {
+        let mut mesh = OpenModelMesh::default();
+        tri(&mut mesh, [0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], PAINT);
+        let before = mesh.clone();
+        let square = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0], [0.0, 1.0]];
+        assert_eq!(
+            extrude(&mut mesh, &square, Axis::Z, 0.0, 1e-30, PAINT),
+            Err(ExtrudeError::BadSpan)
+        );
+        assert_eq!(mesh, before, "a collapsed span writes nothing");
+        let mut valid = OpenModelMesh::default();
+        extrude(&mut valid, &square, Axis::Z, 0.0, 1e-3, PAINT).expect("a nondegenerate span");
+        assert!(closed(&valid), "a representable tiny span is closed");
+        assert!(
+            volume(&valid) > 0.0,
+            "a representable tiny span winds outward"
+        );
+    }
+
+    #[test]
     fn a_sloped_slab_tops_up_and_slopes_on_both_axes() {
         for (axis, span_axis) in [(SlopeAxis::X, 0usize), (SlopeAxis::Z, 2usize)] {
             let mut mesh = OpenModelMesh::default();
@@ -897,5 +1005,60 @@ mod tests {
             assert_eq!(path.length(), 0.0, "{line:?}");
             assert_eq!(path.sample(0.0), None, "{line:?}");
         }
+    }
+
+    #[test]
+    fn a_three_dimensional_path_samples_its_rising_segments() {
+        let line = [
+            [0.0, 0.0, 0.0],
+            [0.0, 0.0, 0.0],
+            [3.0, 4.0, 0.0],
+            [3.0, 4.0, 12.0],
+        ];
+        let path = Path::new(&line);
+        assert!((path.length() - 17.0).abs() < 1e-6);
+        assert!(!path.is_empty());
+        let at = |d| path.sample(d).expect("a nonzero path");
+        let start = at(0.0);
+        assert_eq!(start.position, [0.0, 0.0, 0.0]);
+        assert!((start.tangent[0] - 0.6).abs() < 1e-6);
+        assert!((start.tangent[1] - 0.8).abs() < 1e-6);
+        assert!(start.tangent[2].abs() < 1e-6);
+        let rising = at(2.5);
+        assert!((rising.position[0] - 1.5).abs() < 1e-6);
+        assert!((rising.position[1] - 2.0).abs() < 1e-6);
+        assert!(rising.position[2].abs() < 1e-6);
+        assert!((rising.tangent[0] - 0.6).abs() < 1e-6);
+        assert!((rising.tangent[1] - 0.8).abs() < 1e-6);
+        assert!(rising.tangent[2].abs() < 1e-6);
+        let corner = at(5.0);
+        assert_eq!(corner.position, [3.0, 4.0, 0.0]);
+        assert_eq!(
+            corner.tangent,
+            [0.0, 0.0, 1.0],
+            "the outgoing segment at a vertex"
+        );
+        let high = at(11.0);
+        assert!((high.position[2] - 6.0).abs() < 1e-6);
+        assert_eq!(high.tangent, [0.0, 0.0, 1.0]);
+        let end = at(17.0);
+        assert_eq!(end.position, [3.0, 4.0, 12.0]);
+        assert_eq!(
+            end.tangent,
+            [0.0, 0.0, 1.0],
+            "the incoming segment at the end"
+        );
+        let before = at(-1.0);
+        assert_eq!(before.position, [0.0, 0.0, 0.0]);
+        assert!((before.tangent[0] - 0.6).abs() < 1e-6);
+        let after = at(99.0);
+        assert_eq!(after.position, [3.0, 4.0, 12.0]);
+        assert_eq!(after.tangent, [0.0, 0.0, 1.0]);
+        let sides = [[0.0, 1.0], [0.0, 1.0], [3.0, 5.0], [3.0, 17.0]];
+        let mut quads = Vec::new();
+        path.visit_strip((0.0, 17.0), &sides, &sides, |quad| quads.push(quad));
+        assert_eq!(quads.len(), 2, "the two nonzero segments");
+        assert_eq!(quads[0], [[0.0, 1.0], [3.0, 5.0], [3.0, 5.0], [0.0, 1.0]]);
+        assert_eq!(quads[1], [[3.0, 5.0], [3.0, 17.0], [3.0, 17.0], [3.0, 5.0]]);
     }
 }
