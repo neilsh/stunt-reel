@@ -1448,76 +1448,53 @@ fn diag_box(mesh: &mut OpenModelMesh, u: (f32, f32), y: (f32, f32), v: (f32, f32
     );
 }
 
-/// Half-width across the anti-diagonal at `u`: broad at the two hilltops, narrow at
-/// the valley between them where the absent NW–SE highway passes under the raised road.
+/// Half-width across the anti-diagonal at `u` for the bottom-left hill (`0..0.33`)
+/// and the top-right hill (`0.45..1.0`), leaving the NW–SE highway corridor at `u = 0.33..0.45`
+/// empty between them as the game shapes show in plan.
 fn diag_halfwidth(u: f32) -> f32 {
-    const CONTROL: &[(f32, f32)] = &[
-        (0.0, 0.02),
-        (0.28, 0.3),
-        (0.5, 0.05),
-        (0.72, 0.3),
-        (1.0, 0.02),
-    ];
-    for pair in CONTROL.windows(2) {
-        let &[(u0, w0), (u1, w1)] = pair else {
-            continue;
-        };
-        if u <= u1 {
-            return w0 + (w1 - w0) * (u - u0) / (u1 - u0);
-        }
+    if u <= 0.33 {
+        // Fills the bottom-left `(1, 0)` corner out to the corridor edge at `u = 0.33`.
+        0.02 + 0.31 * (u / 0.33)
+    } else if u <= 0.75 {
+        // Broad plateau/ridge from the corridor (`u = 0.45`) to the peak (`u = 0.75`).
+        0.26 + 0.04 * ((u - 0.45) / 0.30)
+    } else {
+        // Tapers down the outer slope to the top-right `(0, 1)` corner (`u = 1.0`).
+        0.30 - 0.28 * ((u - 0.75) / 0.25)
     }
-    0.3
 }
 
-/// The hill profile along the anti-diagonal: peaks inset from the corners, valley
-/// between them, matching the game shapes' side and front silhouettes.
+/// The hill profile along the anti-diagonal (`u = 0` at `(1, 0)` to `u = 1` at `(0, 1)`):
+/// peaks at `u = 0` and `u = 0.75`, sloping down to the corridor (`u = 0.33..0.45`) and
+/// the far corner (`u = 1.0`), matching the game shapes' side and front silhouettes.
 fn diag_profile(u: f32) -> f32 {
-    const CONTROL: &[(f32, f32)] = &[
-        (0.0, 0.55),
-        (0.2, 0.9),
-        (0.3, 1.0),
-        (0.42, 0.52),
-        (0.5, 0.3),
-        (0.58, 0.52),
-        (0.7, 1.0),
-        (0.8, 0.9),
-        (1.0, 0.55),
-    ];
-    for pair in CONTROL.windows(2) {
-        let &[(u0, y0), (u1, y1)] = pair else {
-            continue;
-        };
-        if u <= u1 {
-            return y0 + (y1 - y0) * (u - u0) / (u1 - u0);
-        }
+    if u <= 0.33 {
+        0.95 - 0.91 * (u / 0.33)
+    } else if u <= 0.75 {
+        0.04 + 0.91 * ((u - 0.45).max(0.0) / 0.30)
+    } else {
+        0.95 - 0.91 * ((u - 0.75) / 0.25)
     }
-    0.55
 }
 
-/// Appends the twin-hill ground of the diagonal family as a height field: the hill
-/// profile along the diagonal falling off toward its sides, so side and front views
-/// show two humps and the valley dip between them, not a flat bar. Closed by a skirt
-/// to `y = 0` and a bottom fan.
-#[expect(clippy::cast_precision_loss, reason = "grid indices are at most 24")]
-fn diag_ground(mesh: &mut OpenModelMesh) {
-    const NU: usize = 24;
+/// Appends one hill of the diagonal family over `u0..u1` as a height field: the hill
+/// profile along the diagonal with gentle lateral falloff across the top-right flanks,
+/// closed by a skirt to `y = 0` and a bottom fan.
+#[expect(clippy::cast_precision_loss, reason = "grid indices are at most 14")]
+fn diag_hill(mesh: &mut OpenModelMesh, u0: f32, u1: f32, side_falloff: f32) {
+    const NU: usize = 14;
     const NV: usize = 10;
     let point = |i: usize, j: usize| -> [f32; 3] {
-        let u = i as f32 / NU as f32;
+        let u = u0 + (u1 - u0) * (i as f32 / NU as f32);
         let vn = j as f32 / NV as f32 * 2.0 - 1.0;
         let [x, z] = diag_point(u, vn * diag_halfwidth(u));
-        [x, diag_profile(u) * (1.0 - 0.88 * vn.abs()), z]
+        [x, diag_profile(u) * (1.0 - side_falloff * vn.abs()), z]
     };
-    for i in 0..NU {
-        for j in 0..NV {
+    for (i, i1) in (0..NU).zip(1..=NU) {
+        for (j, j1) in (0..NV).zip(1..=NV) {
             quad(
                 mesh,
-                [
-                    point(i, j),
-                    point(i + 1, j),
-                    point(i + 1, j + 1),
-                    point(i, j + 1),
-                ],
+                [point(i, j), point(i1, j), point(i1, j1), point(i, j1)],
                 LEAF,
             );
         }
@@ -1532,84 +1509,94 @@ fn diag_ground(mesh: &mut OpenModelMesh) {
     for j in (0..NV).rev() {
         boundary.push(point(NU, j));
     }
-    for i in (1..NU).rev() {
+    for i in (0..NU).rev() {
         boundary.push(point(i, 0));
     }
-    let centre = [0.5, 0.0, 0.5];
-    for k in 0..boundary.len() {
-        let a = boundary[k];
-        let b = boundary[(k + 1) % boundary.len()];
-        let (bot_a, bot_b) = ([a[0], 0.0, a[2]], [b[0], 0.0, b[2]]);
-        quad(mesh, [a, b, bot_b, bot_a], LEAF);
-        tri(mesh, centre, bot_a, bot_b, LEAF);
+    let [cx, cz] = diag_point(f32::midpoint(u0, u1), 0.0);
+    let centre = [cx, 0.0, cz];
+    for pair in boundary.windows(2) {
+        if let [a, b] = *pair {
+            let (bot_a, bot_b) = ([a[0], 0.0, a[2]], [b[0], 0.0, b[2]]);
+            quad(mesh, [a, b, bot_b, bot_a], LEAF);
+            tri(mesh, centre, bot_a, bot_b, LEAF);
+        }
     }
 }
 
-/// Appends one onramp ribbon climbing a hill from its outer foot to the raised road:
-/// a band just above the hill profile, road width across the diagonal.
-fn diag_onramp(mesh: &mut OpenModelMesh, far: bool) {
-    let points: &[[f32; 2]] = if far {
-        &[
-            [1.0, 0.59],
-            [0.8, 0.94],
-            [0.7, 1.0],
-            [0.7, 0.94],
-            [0.8, 0.88],
-            [1.0, 0.53],
-        ]
-    } else {
-        &[
-            [0.0, 0.59],
-            [0.2, 0.94],
-            [0.3, 1.0],
-            [0.3, 0.94],
-            [0.2, 0.88],
-            [0.0, 0.53],
-        ]
-    };
-    super::scenery_ship::prism(
+/// Appends the two hills of the diagonal family, leaving the NW–SE highway corridor
+/// (`u = 0.33..0.45`) empty between them.
+fn diag_ground(mesh: &mut OpenModelMesh) {
+    diag_hill(mesh, 0.0, 0.33, 0.0);
+    diag_hill(mesh, 0.45, 1.0, 0.25);
+}
+
+/// Appends a sloped road arm along `x` or `z` from `([x0, y0, z0])` to `([x1, y1, z1])`,
+/// resting on the hillside without projecting into the open corridor.
+fn diag_arm_x(mesh: &mut OpenModelMesh, x: (f32, f32), y: (f32, f32), z: (f32, f32), thick: f32) {
+    hexahedron(
         mesh,
-        points,
-        |[u, y], end| {
-            let [x, z] = diag_point(u, if end { 0.045 } else { -0.045 });
-            [x, y, z]
+        |i, j, k| {
+            let yy = if i { y.1 } else { y.0 };
+            [
+                if i { x.1 } else { x.0 },
+                if k { yy } else { (yy - thick).max(0.0) },
+                if j { z.1 } else { z.0 },
+            ]
         },
         ROADBED,
     );
 }
 
-/// Appends the twin-hill ground and the span joining its hilltops for one diagonal
-/// `kind`: the raised road on posts over the valley, or one thin cable.
+fn diag_arm_z(mesh: &mut OpenModelMesh, x: (f32, f32), y: (f32, f32), z: (f32, f32), thick: f32) {
+    hexahedron(
+        mesh,
+        |i, j, k| {
+            let yy = if j { y.1 } else { y.0 };
+            [
+                if i { x.1 } else { x.0 },
+                if k { yy } else { (yy - thick).max(0.0) },
+                if j { z.1 } else { z.0 },
+            ]
+        },
+        ROADBED,
+    );
+}
+
+/// Appends the two hills and the span joining their peaks for one diagonal `kind`:
+/// the raised road with corner onramps and a corridor pier, or one thin cable.
 fn diag_span(mesh: &mut OpenModelMesh, kind: Diag) {
     diag_ground(mesh);
     match kind {
         Diag::Road => {
-            diag_onramp(mesh, false);
-            diag_onramp(mesh, true);
-            diag_box(mesh, (0.3, 0.7), (0.92, 0.98), (-0.045, 0.045), ROADBED);
-            for dash in [0.34, 0.42, 0.5, 0.58, 0.66] {
+            // Raised diagonal road spanning from the bottom-left peak (`u = 0.02`) across the
+            // open corridor (`u = 0.33..0.45`) to the top-right ridge (`u = 0.75`).
+            diag_box(mesh, (0.02, 0.75), (0.93, 0.98), (-0.032, 0.032), ROADBED);
+            for step in 0..8 {
+                #[expect(clippy::cast_precision_loss, reason = "dash index is below 8")]
+                let dash = 0.06 + step as f32 * 0.095;
                 diag_box(
                     mesh,
-                    (dash - 0.02, dash + 0.02),
+                    (dash - 0.022, dash + 0.022),
                     (0.98, 1.0),
-                    (-0.007, 0.007),
+                    (-0.006, 0.006),
                     MARKING,
                 );
             }
-            for side in [(-0.045, -0.038), (0.038, 0.045)] {
-                diag_box(mesh, (0.3, 0.7), (0.98, 1.0), side, STONE);
+            for side in [(-0.032, -0.026), (0.026, 0.032)] {
+                diag_box(mesh, (0.02, 0.75), (0.98, 1.0), side, STONE);
             }
-            diag_box(mesh, (0.47, 0.53), (0.25, 0.92), (-0.05, 0.05), STONE);
-            // Corner posts and edge arms at the road's two ends, as the game shapes show
-            // them in plan: grey strips along the box edges from each corner.
-            cuboid(mesh, [0.97, 0.0, 0.0], [1.0, 0.95, 0.06], STONE);
-            cuboid(mesh, [0.0, 0.0, 0.94], [0.03, 0.95, 1.0], STONE);
-            cuboid(mesh, [0.5, 0.5, 0.0], [1.0, 0.58, 0.06], ROADBED);
-            cuboid(mesh, [0.94, 0.5, 0.0], [1.0, 0.58, 0.5], ROADBED);
-            cuboid(mesh, [0.0, 0.5, 0.94], [0.5, 0.58, 1.0], ROADBED);
-            cuboid(mesh, [0.0, 0.5, 0.5], [0.06, 0.58, 1.0], ROADBED);
+            // Single pier in the middle of the open corridor (`u = 0.39`).
+            diag_box(mesh, (0.37, 0.41), (0.0, 0.93), (-0.03, 0.03), STONE);
+            // Corner abutment post at `(1, 0)` and sloped hillside arms along both edges.
+            cuboid(mesh, [0.95, 0.0, 0.0], [1.0, 0.98, 0.05], STONE);
+            diag_arm_x(mesh, (0.95, 0.35), (0.97, 0.08), (0.0, 0.05), 0.06);
+            diag_arm_z(mesh, (0.95, 1.0), (0.97, 0.08), (0.05, 0.65), 0.06);
+            // Top-right ridge hub and sloped onramp arms descending to the corridor edges.
+            cuboid(mesh, [0.22, 0.85, 0.72], [0.28, 0.99, 0.78], STONE);
+            diag_arm_x(mesh, (0.28, 0.82), (0.97, 0.14), (0.72, 0.78), 0.06);
+            diag_arm_z(mesh, (0.22, 0.28), (0.14, 0.97), (0.18, 0.72), 0.06);
         }
-        Diag::Cable => diag_box(mesh, (0.24, 0.76), (0.96, 1.0), (-0.01, 0.01), GIRDER),
+        Diag::Cable => diag_box(mesh, (0.02, 0.75), (0.97, 1.0), (-0.008, 0.008), GIRDER),
     }
 }
 
