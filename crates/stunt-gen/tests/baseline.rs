@@ -1,7 +1,7 @@
-//! Mesh layout for the seeded recipes exercised by the prism migration.
+//! Pinned meshes for the tree prism callers, a building and a core generator.
 //!
-//! Vertex positions and normals are checked geometrically. Raw float bits can vary across
-//! platforms because these generators use trigonometric functions.
+//! The digest covers every field of `OpenModelMesh` in order. Positions and normals are
+//! rounded to 0.0001 for these fixtures. Discrete fields are exact.
 
 #![expect(
     clippy::unwrap_used,
@@ -68,46 +68,116 @@ fn cases() -> Vec<(&'static str, OpenModelMesh)> {
     ]
 }
 
-/// Triangle and corner-attribute counts captured before the prism migration.
-const BASELINE: [(&str, usize, usize); 10] = [
-    ("round:faceted-trunk", 150, 150),
-    ("round:faceted-trunk:542", 150, 150),
-    ("round:smooth-trunk", 576, 576),
-    ("round:smooth-trunk:542", 576, 576),
-    ("pine:capped-apex", 86, 86),
-    ("pine:capped-apex:542", 86, 86),
-    ("palm:pot-and-trunk", 100, 100),
-    ("palm:pot-and-trunk:542", 100, 100),
-    ("building:saloon", 392, 392),
-    ("core:helicopter", 232, 0),
+/// Appends `v` little-endian.
+fn append_u64(out: &mut Vec<u8>, v: u64) {
+    out.extend_from_slice(&v.to_le_bytes());
+}
+
+/// Appends a quantized component little-endian.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "the value is rounded and checked"
+)]
+fn append_component(out: &mut Vec<u8>, v: f32) {
+    assert!(
+        v.is_finite() && v.abs() < 100_000.0,
+        "invalid mesh component: {v}"
+    );
+    out.extend_from_slice(&((f64::from(v) * 10_000.0).round() as i64).to_le_bytes());
+}
+
+fn point(out: &mut Vec<u8>, p: [f32; 3]) {
+    for c in p {
+        append_component(out, c);
+    }
+}
+
+/// Hashes each field of `mesh` in order using two 64-bit FNV-1a folds.
+fn digest(mesh: &OpenModelMesh) -> String {
+    let mut bytes = Vec::new();
+    append_u64(&mut bytes, u64::try_from(mesh.triangles.len()).unwrap());
+    for (corners, paint) in &mesh.triangles {
+        bytes.push(*paint);
+        for corner in corners {
+            point(&mut bytes, *corner);
+        }
+    }
+    bytes.push(mesh.yaw_quarters);
+    bytes.push(u8::from(mesh.keep_orientation));
+    append_u64(&mut bytes, u64::try_from(mesh.parts.len()).unwrap());
+    for part in &mesh.parts {
+        append_u64(&mut bytes, u64::try_from(part.triangles.start).unwrap());
+        append_u64(&mut bytes, u64::try_from(part.triangles.end).unwrap());
+        point(&mut bytes, part.pivot);
+        point(&mut bytes, part.axis);
+        bytes.extend_from_slice(&part.operand.to_le_bytes());
+    }
+    append_u64(&mut bytes, u64::try_from(mesh.smooth.len()).unwrap());
+    for smooth in &mesh.smooth {
+        append_u64(&mut bytes, u64::try_from(smooth.triangle).unwrap());
+        for n in smooth.normals {
+            point(&mut bytes, n);
+        }
+        bytes.extend_from_slice(&smooth.ramp);
+    }
+    append_u64(
+        &mut bytes,
+        u64::try_from(mesh.corner_colours.len()).unwrap(),
+    );
+    for colours in &mesh.corner_colours {
+        for c in colours {
+            bytes.extend_from_slice(c);
+        }
+    }
+    append_u64(
+        &mut bytes,
+        u64::try_from(mesh.corner_normals.len()).unwrap(),
+    );
+    for normals in &mesh.corner_normals {
+        for n in normals {
+            point(&mut bytes, *n);
+        }
+    }
+    append_u64(&mut bytes, u64::try_from(mesh.lamps.len()).unwrap());
+    for (at, index) in &mesh.lamps {
+        point(&mut bytes, *at);
+        bytes.push(*index);
+    }
+    let hash = |offset: u64| {
+        bytes.iter().fold(offset, |h, b| {
+            (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3)
+        })
+    };
+    format!(
+        "{:016x}{:016x}",
+        hash(0xcbf2_9ce4_8422_2325),
+        hash(0x8422_2325_cbf2_9ce4)
+    )
+}
+
+/// The pinned digests, captured on Windows and Linux at `a961d833` before the migration.
+const PINNED: [(&str, &str); 10] = [
+    ("round:faceted-trunk", "b38a7f394d7e7a71480bd1eac15c1414"),
+    (
+        "round:faceted-trunk:542",
+        "8daa5b4adf0d18d2323b2f03c9dab69b",
+    ),
+    ("round:smooth-trunk", "8178e109e23c9394e775b7503c7c22c5"),
+    ("round:smooth-trunk:542", "bdacbe5f89036345d30f2b3b35a4e4e8"),
+    ("pine:capped-apex", "345f540fa48b963a7599042377eced67"),
+    ("pine:capped-apex:542", "8be9d18e010a83f2ab07271b65868b73"),
+    ("palm:pot-and-trunk", "fdda70993cecd026b16c54b84224ed67"),
+    ("palm:pot-and-trunk:542", "84fe33afb02dbcfdf563244383f56d2c"),
+    ("building:saloon", "7241ade8d955d5b0e962453d37045f29"),
+    ("core:helicopter", "d8194f084c799a61deafedb82974f4c0"),
 ];
 
 #[test]
-fn baseline_mesh_layouts_are_preserved() {
+fn baseline_meshes_are_pinned() {
     let cases = cases();
-    assert_eq!(cases.len(), BASELINE.len(), "baseline case count");
-    for ((name, mesh), (expected, triangles, colours)) in cases.into_iter().zip(BASELINE) {
-        assert_eq!(name, expected, "case order");
-        assert_eq!(mesh.triangles.len(), triangles, "{name}: triangles");
-        assert_eq!(mesh.corner_colours.len(), colours, "{name}: colours");
-        assert_eq!(mesh.corner_normals.len(), triangles, "{name}: normals");
-        assert!(mesh.lamps.is_empty(), "{name}: lamps");
-        for (corners, _) in mesh.triangles {
-            assert!(
-                corners.into_iter().flatten().all(f32::is_finite),
-                "{name}: non-finite position"
-            );
-        }
-        for normals in mesh.corner_normals {
-            for n in normals {
-                let length_sq = n.into_iter().map(|x| x * x).sum::<f32>();
-                // The legacy helicopter uses zero for corners without a smooth normal.
-                let has_no_smooth_normal = colours == 0 && length_sq <= f32::EPSILON;
-                assert!(
-                    has_no_smooth_normal || (length_sq - 1.0).abs() < 1e-4,
-                    "{name}: expected a unit normal, got {n:?}"
-                );
-            }
-        }
+    assert_eq!(cases.len(), PINNED.len(), "pinned case count");
+    for ((name, mesh), (pinned_name, expected_digest)) in cases.into_iter().zip(PINNED) {
+        assert_eq!(name, pinned_name, "case order");
+        assert_eq!(digest(&mesh), expected_digest, "{name}");
     }
 }
