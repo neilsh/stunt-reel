@@ -72,59 +72,62 @@ pub trait Template {
     }
 }
 
-/// The templates a row may name.
-pub const TEMPLATES: [&str; 3] = [
-    crate::tree::Tree::NAME,
-    crate::building::Building::NAME,
-    crate::building_kind::BuildingKind::NAME,
-];
+/// Declares the registered templates and the row entry points that dispatch to them.
+macro_rules! register_templates {
+    ($($template:path),+ $(,)?) => {
+        /// The templates a row may name.
+        pub const TEMPLATES: [&str; [$(<$template as Template>::NAME),+].len()] = [
+            $(<$template as Template>::NAME),+
+        ];
 
-/// The mesh of the `template` row with parameters `params` at `site`, in metres at the box's
-/// true size, `y` up, standing on `y = 0`, centred in `x` and `z` ([`Model::finish`]).
-///
-/// # Errors
-/// An unknown template, or parameters it does not take.
-pub fn build_row<'de, D>(template: &str, params: D, site: &Site) -> Result<OpenModelMesh, String>
-where
-    D: Deserializer<'de>,
-    D::Error: Display,
-{
-    match template {
-        crate::tree::Tree::NAME => Ok(build::<crate::tree::Tree, D>(params, site)?),
-        crate::building::Building::NAME => Ok(build::<crate::building::Building, D>(params, site)?),
-        crate::building_kind::BuildingKind::NAME => Ok(build::<
-            crate::building_kind::BuildingKind,
-            D,
-        >(params, site)?),
-        other => Err(unknown(other)),
-    }
+        /// The mesh of the `template` row with parameters `params` at `site`, in metres at the
+        /// box's true size, `y` up, standing on `y = 0`, centred in `x` and `z`
+        /// ([`Model::finish_with`]).
+        ///
+        /// # Errors
+        /// An unknown template, or parameters it does not take.
+        pub fn build_row<'de, D>(
+            template: &str,
+            params: D,
+            site: &Site,
+        ) -> Result<OpenModelMesh, String>
+        where
+            D: Deserializer<'de>,
+            D::Error: Display,
+        {
+            match template {
+                $(<$template as Template>::NAME => Ok(build::<$template, D>(params, site)?),)+
+                other => Err(unknown(other)),
+            }
+        }
+
+        /// Whether `params` are parameters `template` takes.
+        ///
+        /// # Errors
+        /// As [`build_row`].
+        pub fn check_row<'de, D>(template: &str, params: D) -> Result<(), String>
+        where
+            D: Deserializer<'de>,
+            D::Error: Display,
+        {
+            match template {
+                $(
+                    <$template as Template>::NAME => {
+                        parse::<$template, D>(params)?;
+                        Ok(())
+                    }
+                )+
+                other => Err(unknown(other)),
+            }
+        }
+    };
 }
 
-/// Whether `params` are parameters `template` takes.
-///
-/// # Errors
-/// As [`build_row`].
-pub fn check_row<'de, D>(template: &str, params: D) -> Result<(), String>
-where
-    D: Deserializer<'de>,
-    D::Error: Display,
-{
-    match template {
-        crate::tree::Tree::NAME => {
-            parse::<crate::tree::Tree, D>(params)?;
-            Ok(())
-        }
-        crate::building::Building::NAME => {
-            parse::<crate::building::Building, D>(params)?;
-            Ok(())
-        }
-        crate::building_kind::BuildingKind::NAME => {
-            parse::<crate::building_kind::BuildingKind, D>(params)?;
-            Ok(())
-        }
-        other => Err(unknown(other)),
-    }
-}
+register_templates!(
+    crate::tree::Tree,
+    crate::building::Building,
+    crate::building_kind::BuildingKind,
+);
 
 fn unknown(template: &str) -> String {
     format!(

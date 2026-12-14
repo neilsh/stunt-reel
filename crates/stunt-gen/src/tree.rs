@@ -514,11 +514,20 @@ fn palm(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, bare: f32, frond
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::solid::{bounds, dot};
     use crate::template::build_row;
+    use crate::testing::{CheckOpts, TemplateCase, check_template};
 
     fn row(text: &str) -> toml::Value {
         toml::from_str::<toml::Value>(&format!("p = {text}")).unwrap()["p"].clone()
+    }
+
+    fn case(label: &'static str, text: &'static str) -> TemplateCase<'static, TreeParams> {
+        let params: TreeParams = row(text).try_into().unwrap();
+        TemplateCase {
+            label,
+            params,
+            toml: text,
+        }
     }
 
     const ROWS: [&str; 5] = [
@@ -530,40 +539,25 @@ mod tests {
     ];
 
     /// Over species, sizes, seeds and budgets from the floor up: the mesh fills its box on the
-    /// floor, holds at most the budget, has unit normals and builds the same twice.
+    /// floor, holds at most the budget, has aligned corner data and builds the same twice.
     #[test]
     fn every_species_fills_its_box_within_budget() {
-        for text in ROWS {
-            for size in [[3.0, 9.0, 3.0], [12.0, 14.0, 9.0], [1.5, 0.8, 2.5]] {
-                for seed in [0, 7, 542] {
-                    for budget in [Tree::FLOOR, 61, 90, 200, 333, 980, 2000] {
-                        let site = Site { size, seed, budget };
-                        let mesh = build_row("tree", row(text), &site).unwrap();
-                        let what = format!("{text} {size:?} seed {seed} budget {budget}");
-                        let tris = u32::try_from(mesh.triangles.len()).unwrap();
-                        assert!(tris <= budget, "{what}: {tris} triangles");
-                        assert!(tris > 0, "{what}: empty");
-                        let (lo, hi) =
-                            bounds(mesh.triangles.iter().flat_map(|(t, _)| t.iter().copied()));
-                        for a in 0..3 {
-                            assert!(
-                                (hi[a] - lo[a] - size[a]).abs() <= size[a] * 1e-3,
-                                "{what}: axis {a}"
-                            );
-                        }
-                        assert!(lo[1].abs() < 1e-4, "{what}: floor {}", lo[1]);
-                        for n in mesh.corner_normals.iter().flatten() {
-                            assert!((dot(*n, *n) - 1.0).abs() < 1e-3, "{what}: normal {n:?}");
-                        }
-                        assert_eq!(
-                            mesh,
-                            build_row("tree", row(text), &site).unwrap(),
-                            "{what}: repeats"
-                        );
-                    }
-                }
-            }
-        }
+        let cases = [
+            case("round", ROWS[0]),
+            case("pine", ROWS[1]),
+            case("poplar", ROWS[2]),
+            case("clump", ROWS[3]),
+            case("palm", ROWS[4]),
+        ];
+        check_template::<Tree>(
+            &cases,
+            &[(10, 2000), (20, 1), (60, 1), (100, 1), (200, 1), (2500, 1)],
+            CheckOpts {
+                fit: Tree::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
     }
 
     /// Build cost per triangle, without and with [`Model::finish`] (the settle, normals and

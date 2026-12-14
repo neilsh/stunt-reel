@@ -27,7 +27,7 @@ Explicit non-goals: no 3D boolean CSG (`hole`, `pocket`, `fillet`), no post-proc
 | [`lib.rs`](src/lib.rs) | Re-exports `Canopy`, `Look`, `Model`, `Rng`, `mix`, `BallTier`, `Solid`, `Site`, `TEMPLATES`, `Template`, `budget`, `build_row`, `check_row`; declares the top-level modules below. |
 | [`solid.rs`](src/solid.rs) | `Solid { verts, faces }`, `Face { v, smooth }`, `Axis::{X, Y, Z}`, `SideShading::{Faceted, Smooth}`, `BottomCap::{Open, Capped}`, `PrismSpec`, `TaperSides`, `BallTier::{Ring, Ico, Fine}` (`ALL`, `tris`); constructors `ball`, `prism(PrismSpec)`, `tube`, `strip`, `taper_sides`, `taper_box`, `facing`; methods `tris`, `corners`, `bounds`, `map`, `reflect`, `fit`, `yaw`, `lumpy`, `append`; helpers `cross`, `dot`, `unit`, `facet`, `bounds`. |
 | [`model.rs`](src/model.rs) | `Model { new, add(solid, rgb, look), lamp(at, index), tris, finish(size) }`; `Canopy { centre, radii }`; `Look::{Flat, Smooth, Canopy, FlatShaded}`; `finish` stretches parts to the prop box and builds the `OpenModelMesh` with true-sRGB corner colours, corner normals and lamps. |
-| [`template.rs`](src/template.rs) | `Site { size, seed, budget }`; `Template { NAME, FLOOR, Params, build, check }`; `TEMPLATES`, `build_row`, `check_row`; `budget(tris, near)`, `Budget::{spend, left}`; `#rrggbb` adapters `hex`, `some_hex`, `hexes`, `parse_hex`. Registry currently holds `tree`, `building` and `building_kind`. |
+| [`template.rs`](src/template.rs) | `Site { size, seed, budget }`; `Template { NAME, FLOOR, Params, build, check }`; `register_templates!` generates `TEMPLATES`, `build_row` and `check_row`; `budget(tris, near)`, `Budget::{spend, left}`; `#rrggbb` adapters `hex`, `some_hex`, `hexes`, `parse_hex`. Registry currently holds `tree`, `building` and `building_kind`. |
 | [`rng.rs`](src/rng.rs) | Deterministic `Rng` seeded by `(seed, stream name)` with `mix`; templates draw from named streams so new streams never reshuffle existing ones. |
 | [`parts/bands.rs`](src/parts/bands.rs) | Face-paint parts: `Face`, `Patch`, `Run`, `runs`, `cost`, `paint`, `rect_solid`, `stripes`, `checks`, `windows`. |
 | [`parts/front.rs`](src/parts/front.rs) | Frontage parts: `door`, `SIGN`, `Shape`, `emblem`, `awning`. |
@@ -39,6 +39,13 @@ Explicit non-goals: no 3D boolean CSG (`hole`, `pocket`, `fillet`), no post-proc
 | [`tree.rs`](src/tree.rs) | The `Tree` template: `Tree`, `Species`, `TreeParams`. |
 | [`building.rs`](src/building.rs) | The `Building` template: `Building`, `BuildingParams`, `Bands`, `Emblem`, `Awning`, `Mass`, `MASSES`, `DESIGN_MASSES` (plus a legacy `Axis` enum to remove during consolidation). |
 | [`building_kind/mod.rs`](src/building_kind/mod.rs) | The kind-based `BuildingKind` template: `Kind`, `Style`, `Feature`, `KindParams`, `design(p, site)`; internal `block`, `facade` and `gabled` recipe modules. |
+
+## Adding a template
+
+1. Implement `Template` in the template's module and add its type to the `register_templates!` list in [`template.rs`](src/template.rs), which generates `TEMPLATES`, `build_row` and `check_row` from that single list.
+2. Write the template's unit test with [`testing::check_template`](src/testing.rs), giving each row a `TemplateCase { label, params, toml }` and passing `(tris, near)` pairs for real `budget(tris, near)` values; `Template::FLOOR` and a budget above 2000 are always checked too.
+3. Keep the template's unique behaviour assertions in focused tests beside the shared harness checks.
+`testing` is compiled only under `#[cfg(test)]`, so no test code reaches release or WASM builds.
 
 ## Planned Consolidation Roadmap (#2627)
 

@@ -1261,6 +1261,27 @@ fn low_block(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
 mod tests {
     use super::*;
     use crate::building::{DESIGN_MASSES, check_up_to};
+    use crate::testing::{CheckOpts, TemplateCase, check_template};
+
+    fn row(text: &str) -> toml::Value {
+        toml::from_str::<toml::Value>(&format!("p = {text}")).unwrap()["p"].clone()
+    }
+
+    fn case(label: &'static str, text: &'static str) -> TemplateCase<'static, KindParams> {
+        let params: KindParams = row(text).try_into().unwrap();
+        TemplateCase {
+            label,
+            params,
+            toml: text,
+        }
+    }
+
+    const ROWS: [&str; 4] = [
+        r#"{ kind = "warehouse" }"#,
+        r#"{ kind = "house", style = "victorian", features = ["chimney", "marquee"] }"#,
+        r#"{ kind = "theatre", front = "e", features = ["marquee", "blade_sign"] }"#,
+        r#"{ kind = "castle", style = "classical", features = ["twin_towers", "clock"] }"#,
+    ];
 
     const KINDS: [Kind; 32] = [
         Kind::Warehouse,
@@ -1341,6 +1362,25 @@ mod tests {
             Feature::ChequerRoof,
         ]);
         sets
+    }
+
+    #[test]
+    fn kinds_fill_their_box_within_budget_and_repeat() {
+        let cases = [
+            case("warehouse", ROWS[0]),
+            case("house", ROWS[1]),
+            case("theatre", ROWS[2]),
+            case("castle", ROWS[3]),
+        ];
+        check_template::<BuildingKind>(
+            &cases,
+            &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
+            CheckOpts {
+                fit: BuildingKind::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
     }
 
     #[test]
