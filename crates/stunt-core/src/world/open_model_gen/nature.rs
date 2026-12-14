@@ -77,8 +77,7 @@ pub(super) const SOLID: &[&str] = &[
     "ramp:thin:rev",
     "scenery:ramp:grey",
     "scenery:ramps:diag:cable",
-    "scenery:ramps:diag:deck",
-    "scenery:ramps:diag:truss",
+    "scenery:ramps:diag:road",
     "sign:gantry:green",
     "terrain:aqueduct:trough",
     "terrain:channel:cross",
@@ -1044,10 +1043,9 @@ fn ramp(road: bool) -> OpenModelMesh {
 /// The diagonal crossing family of issue #2330: which span joins the corner ramps.
 #[derive(Clone, Copy)]
 enum Diag {
-    /// A truss frame along the anti-diagonal.
-    Truss,
-    /// A plain road-deck slab along the anti-diagonal.
-    Deck,
+    /// A road slab with centre stripe and kerbs along the anti-diagonal, joining
+    /// the corner earth onramps (`0x044C`–`0x044E`).
+    Road,
     /// One thin cable along the anti-diagonal.
     Cable,
 }
@@ -1142,8 +1140,7 @@ const ONE_OFFS: &[(&str, &[Piece])] = &[
             Piece::Water(0.16, 0.34, 0.66, 0.02, 0.98, WATER),
         ],
     ),
-    ("scenery:ramps:diag:truss", &[Piece::Diag(Diag::Truss)]),
-    ("scenery:ramps:diag:deck", &[Piece::Diag(Diag::Deck)]),
+    ("scenery:ramps:diag:road", &[Piece::Diag(Diag::Road)]),
     ("scenery:ramps:diag:cable", &[Piece::Diag(Diag::Cable)]),
     (
         "bridge:span:brace",
@@ -1478,17 +1475,14 @@ fn diag_span(mesh: &mut OpenModelMesh, kind: Diag) {
     diag_wedge(mesh, false, LEAF);
     diag_wedge(mesh, true, LEAF);
     match kind {
-        Diag::Deck => diag_box(mesh, (0.18, 0.82), (0.72, 0.82), (-0.045, 0.045), ROADBED),
-        Diag::Cable => diag_box(mesh, (0.18, 0.82), (0.8, 0.84), (-0.01, 0.01), GIRDER),
-        Diag::Truss => {
-            diag_box(mesh, (0.18, 0.82), (0.72, 0.82), (-0.055, 0.055), ROADBED);
-            for side in [(-0.055, -0.035), (0.035, 0.055)] {
-                diag_box(mesh, (0.18, 0.82), (0.93, 1.0), side, GIRDER);
-                for u in [0.3, 0.42, 0.5, 0.58, 0.7] {
-                    diag_box(mesh, (u - 0.012, u + 0.012), (0.82, 0.93), side, GIRDER);
-                }
+        Diag::Road => {
+            diag_box(mesh, (0.18, 0.82), (0.72, 0.82), (-0.075, 0.075), ROADBED);
+            diag_box(mesh, (0.18, 0.82), (0.82, 0.835), (-0.012, 0.012), MARKING);
+            for side in [(-0.075, -0.06), (0.06, 0.075)] {
+                diag_box(mesh, (0.18, 0.82), (0.82, 0.86), side, STONE);
             }
         }
+        Diag::Cable => diag_box(mesh, (0.18, 0.82), (0.8, 0.84), (-0.01, 0.01), GIRDER),
     }
 }
 

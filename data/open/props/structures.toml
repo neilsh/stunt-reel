@@ -706,7 +706,7 @@ generator = "bridge:span:brace"
 [[prop]]
 id = 0x044D
 solid = true
-generator = "scenery:ramps:diag:truss"
+generator = "scenery:ramps:diag:road"
 
 [[prop]]
 id = 0x045F

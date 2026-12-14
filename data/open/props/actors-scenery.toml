@@ -200,12 +200,12 @@ generator = "scenery:hills:crossroads:2"
 [[prop]]
 id = 0x044C
 solid = true
-generator = "scenery:ramps:diag:truss"
+generator = "scenery:ramps:diag:road"
 
 [[prop]]
 id = 0x044E
 solid = true
-generator = "scenery:ramps:diag:deck"
+generator = "scenery:ramps:diag:road"
 
 [[prop]]
 id = 0x044F
