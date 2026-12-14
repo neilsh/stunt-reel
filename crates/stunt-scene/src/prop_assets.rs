@@ -131,6 +131,7 @@ struct CompositeRow {
 const COMPOSITE_PREFIX: &str = "composite:";
 
 /// `composite`'s parts, each of `load`'s mesh fitted into its box and merged into one mesh.
+/// Jointed inputs are rejected before fitting can strip their parts.
 fn compose_parts(
     composite: &CompositeRow,
     mut load: impl FnMut(&CompositePart) -> Result<OpenModelMesh, String>,
@@ -138,11 +139,22 @@ fn compose_parts(
 ) -> Result<OpenModelMesh, String> {
     let mut parts = Vec::new();
     for part in &composite.parts {
-        let mesh = load(part)?.fitted(part.min, part.max);
+        let mesh = load(part)?;
+        reject_jointed(&mesh)?;
+        let mesh = mesh.fitted(part.min, part.max);
         let all = (0..mesh.triangles.len()).collect();
         parts.push((mesh, all));
     }
     merge(&parts, snap)
+}
+
+/// Rejects a jointed mesh input before a fit or merge discards its parts.
+fn reject_jointed(mesh: &OpenModelMesh) -> Result<(), String> {
+    if mesh.parts.is_empty() {
+        Ok(())
+    } else {
+        Err("cannot merge a jointed mesh into a compound model".to_owned())
+    }
 }
 
 /// The folder under `assets/packs/` holding one model per `letter:<token>` generator (#2110),
@@ -806,6 +818,10 @@ fn compose_masses(
     max_lots: u8,
     snap: &[(u8, u8, u8); 256],
 ) -> Result<OpenModelMesh, String> {
+    reject_jointed(generator)?;
+    for model in models {
+        reject_jointed(model)?;
+    }
     let ground = generator.fitted(p.min, p.max);
     let split = building_masses(&ground, MIN_MASS_HEIGHT);
     let mut parts: Vec<(OpenModelMesh, Vec<usize>)> = vec![(ground, split.keep)];
@@ -896,8 +912,8 @@ fn merge(
     parts: &[(OpenModelMesh, Vec<usize>)],
     snap: &[(u8, u8, u8); 256],
 ) -> Result<OpenModelMesh, String> {
-    if parts.iter().any(|(mesh, _)| !mesh.parts.is_empty()) {
-        return Err("cannot merge a jointed mesh into a compound model".to_owned());
+    for (mesh, _) in parts {
+        reject_jointed(mesh)?;
     }
     let colours = parts.iter().any(|(m, _)| !m.corner_colours.is_empty());
     let normals = parts.iter().any(|(m, _)| !m.corner_normals.is_empty());
@@ -2667,35 +2683,41 @@ mod tests {
     }
 
     /// The template post-build pass snaps and recolours ordinary faces, but leaves night-lit
-    /// faces (palette 213) and their corner colours untouched, keeping the arrays aligned.
+    /// faces (palette 213) and their corner colours untouched, keeping the arrays aligned, when
+    /// built through the loader with an island palette.
     #[test]
     fn night_lit_template_faces_skip_snapping_and_recolouring() {
-        let solid = || stunt_gen::solid::Solid {
-            verts: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
-            faces: vec![stunt_gen::solid::Face {
-                v: [0, 1, 2],
-                smooth: false,
-            }],
+        let row = TemplateRow {
+            id: 1,
+            template: "test_mixed_night".to_owned(),
+            seed: Some(7),
+            yaw: 0,
+            params: toml::Table::new(),
         };
-        let mut model = stunt_gen::Model::new();
-        model.add(solid(), [220, 40, 30], stunt_gen::Look::Flat);
-        model.add(solid(), [80, 90, 100], stunt_gen::Look::NightLit);
-        let mesh = model.finish_with([4.0, 4.0, 4.0], stunt_gen::FitMode::Exact);
-        assert!(mesh.exact_bounds);
-        assert_eq!(mesh.triangles[0].1, 0);
-        assert_eq!(mesh.triangles[1].1, 213);
+        let prop = template_prop([0.0; 3], [4.0, 4.0, 4.0], false);
         let island = IslandPalette::new(&[(0, 0, 255)]).expect("one anchor palette");
-        let night_colours = mesh.corner_colours[1];
-        let night_normals = mesh.corner_normals[1];
-        let snapped = snap_template_mesh(mesh.clone(), 0, &MODE_13H_PALETTE, Some(&island));
+        let site = stunt_gen::Site {
+            size: [4.0, 4.0, 4.0],
+            seed: 7,
+            budget: 200,
+        };
+        let raw =
+            stunt_gen::build_row(&row.template, toml::Value::Table(row.params.clone()), &site)
+                .expect("fixture builds");
+        assert!(raw.exact_bounds);
+        assert_eq!(raw.triangles[0].1, 0);
+        assert_eq!(raw.triangles[1].1, 213);
+        let snapped = build_template(&row, &prop, 200, &MODE_13H_PALETTE, Some(&island))
+            .expect("template loads");
+        assert!(snapped.exact_bounds);
         assert_ne!(snapped.triangles[0].1, 0, "ordinary face snaps");
         assert_ne!(
-            snapped.corner_colours[0], mesh.corner_colours[0],
+            snapped.corner_colours[0], raw.corner_colours[0],
             "ordinary face recolours"
         );
         assert_eq!(snapped.triangles[1].1, 213, "night face keeps its index");
-        assert_eq!(snapped.corner_colours[1], night_colours);
-        assert_eq!(snapped.corner_normals[1], night_normals);
+        assert_eq!(snapped.corner_colours[1], raw.corner_colours[1]);
+        assert_eq!(snapped.corner_normals[1], raw.corner_normals[1]);
         assert_eq!(snapped.corner_colours.len(), snapped.triangles.len());
         assert_eq!(snapped.corner_normals.len(), snapped.triangles.len());
     }
@@ -2714,6 +2736,70 @@ mod tests {
         };
         let all = (0..jointed.triangles.len()).collect();
         let err = merge(&[(jointed, all)], &MODE_13H_PALETTE).expect_err("jointed rejected");
+        assert!(err.contains("jointed"), "{err}");
+    }
+
+    /// A jointed composite part is rejected before `.fitted()` strips its parts.
+    #[test]
+    fn compose_parts_rejects_jointed_parts_before_fitting() {
+        let composite: CompositeRow = toml::from_str(
+            "name = \"one\"\nparts = [{ model = \"a\", min = [0, 0, 0], max = [1, 1, 1] }]\n",
+        )
+        .expect("composite parses");
+        let err = compose_parts(
+            &composite,
+            |_| {
+                Ok(OpenModelMesh {
+                    triangles: vec![([[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], 1)],
+                    parts: vec![stunt_core::world::MeshPart {
+                        triangles: 0..1,
+                        pivot: [0.0; 3],
+                        axis: [0.0, 1.0, 0.0],
+                        operand: 0x10,
+                    }],
+                    ..OpenModelMesh::default()
+                })
+            },
+            &MODE_13H_PALETTE,
+        )
+        .expect_err("jointed part rejected");
+        assert!(err.contains("jointed"), "{err}");
+    }
+
+    /// A jointed replacement model or generator is rejected before composition fits it and
+    /// clears its parts.
+    #[test]
+    fn compose_masses_rejects_jointed_inputs_before_fitting() {
+        let prop = template_prop([0.0; 3], [2.0, 2.0, 2.0], false);
+        let generator = OpenModelMesh {
+            triangles: vec![([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 2.0, 0.0]], 1)],
+            keep_orientation: true,
+            ..OpenModelMesh::default()
+        };
+        let model = OpenModelMesh {
+            triangles: vec![([[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], 2)],
+            ..OpenModelMesh::default()
+        };
+        let jointed = |mut mesh: OpenModelMesh| {
+            mesh.parts = vec![stunt_core::world::MeshPart {
+                triangles: 0..1,
+                pivot: [0.0; 3],
+                axis: [0.0, 1.0, 0.0],
+                operand: 0x10,
+            }];
+            mesh
+        };
+        let err = compose_masses(
+            &prop,
+            &jointed(generator.clone()),
+            std::slice::from_ref(&model),
+            1,
+            &MODE_13H_PALETTE,
+        )
+        .expect_err("jointed generator rejected");
+        assert!(err.contains("jointed"), "{err}");
+        let err = compose_masses(&prop, &generator, &[jointed(model)], 1, &MODE_13H_PALETTE)
+            .expect_err("jointed replacement rejected");
         assert!(err.contains("jointed"), "{err}");
     }
 }

@@ -1673,15 +1673,16 @@ fn box_fit(frame: &OpenModelMesh, min: [f32; 3], max: [f32; 3]) -> (u8, [f32; 3]
 }
 
 /// `n` turned `turns` quarter turns about `+y` and stretched by the inverse of `scale`, then
-/// normalised. A flat mesh (`flat_y`) has no height to divide by, so its `y` is left unchanged.
-fn fit_normal(n: [f32; 3], turns: u8, scale: [f32; 3], flat_y: bool) -> [f32; 3] {
+/// normalised. A zero `scale[1]` (a collapsed axis) leaves `y` unscaled so the result stays
+/// finite; a positive scale, including on a flat prop, divides every axis.
+fn fit_normal(n: [f32; 3], turns: u8, scale: [f32; 3]) -> [f32; 3] {
     let mut n = n;
     for _ in 0..turns % 4 {
         n = quarter_turn(n);
     }
     let [x, y, z] = n;
     let [sx, sy, sz] = scale;
-    let y = if flat_y { y } else { y / sy };
+    let y = if sy == 0.0 { y } else { y / sy };
     let n = [x / sx, y, z / sz];
     let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-12);
     n.map(|v| v / length)
@@ -1698,8 +1699,10 @@ impl OpenModelMesh {
     /// its longer horizontal axis lies along the box's unless it keeps its orientation (plus
     /// `yaw_quarters`), then stretched to fill it. An `exact_bounds` mesh is instead turned by
     /// `yaw_quarters` and translated from its local floor centre to the box's floor centre,
-    /// without stretching extents. The result needs no turn, so a prop of that box draws it
-    /// unchanged; it has no turning `parts` (a static snapshot without joints).
+    /// without stretching extents. The result is a static snapshot in the box's world metres
+    /// with `yaw_quarters` 0, `exact_bounds` false and no turning `parts`; a prop whose mesh
+    /// fills that box draws it unchanged, while a partial exact snapshot assigned back to a prop
+    /// is fitted again as an ordinary mesh and stretched to the box.
     #[must_use]
     pub fn fitted(&self, min: [f32; 3], max: [f32; 3]) -> Self {
         let (turns, lo, scale) = box_fit(self, min, max);
@@ -1732,7 +1735,7 @@ impl OpenModelMesh {
                 .smooth
                 .iter()
                 .map(|s| SmoothTriangle {
-                    normals: s.normals.map(|n| fit_normal(n, turns, scale, flat)),
+                    normals: s.normals.map(|n| fit_normal(n, turns, scale)),
                     ..*s
                 })
                 .collect(),
@@ -1740,7 +1743,7 @@ impl OpenModelMesh {
             corner_normals: self
                 .corner_normals
                 .iter()
-                .map(|n| n.map(|n| fit_normal(n, turns, scale, flat)))
+                .map(|n| n.map(|n| fit_normal(n, turns, scale)))
                 .collect(),
             lamps: self
                 .lamps
@@ -1772,7 +1775,6 @@ fn push_framed_mesh(
     let base = arena_index(ir.vertices.len());
     let (turns, lo, [sx, sy, sz]) = box_fit(frame, p.min, p.max);
     let flat = flat_in_y(frame);
-    let flat_y = flat || p.flat;
     let turn = |mut q: [f32; 3]| {
         for _ in 0..turns {
             q = quarter_turn(q);
@@ -1807,7 +1809,7 @@ fn push_framed_mesh(
             }
             if let Some(&[n0, n1, n2]) = mesh.corner_normals.get(index) {
                 for (v, n) in pushed.iter_mut().zip([n0, n2, n1]) {
-                    let [x, y, z] = fit_normal(n, turns, [sx, sy, sz], flat_y).map(snorm8);
+                    let [x, y, z] = fit_normal(n, turns, [sx, sy, sz]).map(snorm8);
                     v.smooth_normal = [x, y, z, 0];
                 }
             }
@@ -1817,9 +1819,7 @@ fn push_framed_mesh(
         let Some(s) = smooth.next_if(|s| s.triangle == index) else {
             continue;
         };
-        let [na, nc, nb] = s
-            .normals
-            .map(|n| fit_normal(n, turns, [sx, sy, sz], flat_y));
+        let [na, nc, nb] = s.normals.map(|n| fit_normal(n, turns, [sx, sy, sz]));
         let normals = vec![na, nb, nc];
         let paint = Paint {
             base: s.ramp[0],
@@ -3240,23 +3240,59 @@ mod tests {
         assert!((hi[2] - lo[2] - 1.0).abs() < 1e-5, "{lo:?}..{hi:?}");
     }
 
-    /// Shared `fit_normal` stays finite on a collapsed flat `y` and does not erase a valid small
-    /// positive `x`/`z` scale.
+    /// Shared `fit_normal` stays finite on a collapsed flat `y`, divides every axis on a
+    /// positive `y` scale, and does not erase a valid small positive `x`/`z` scale.
     #[test]
-    fn fit_normal_handles_flat_y_and_small_positive_scales() {
+    fn fit_normal_handles_collapsed_y_and_small_positive_scales() {
         assert_eq!(
-            fit_normal([0.0, 1.0, 0.0], 0, [1.0, 0.0, 1.0], true),
+            fit_normal([0.0, 1.0, 0.0], 0, [1.0, 0.0, 1.0]),
             [0.0, 1.0, 0.0]
         );
-        let tilted = fit_normal([0.0, 1.0, 1.0], 0, [1.0, 0.0, 1.0], true);
+        let tilted = fit_normal([0.0, 1.0, 1.0], 0, [1.0, 0.0, 1.0]);
         assert!(tilted.iter().all(|v| v.is_finite()), "{tilted:?}");
         assert!(
             (tilted[1] - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-6,
             "{tilted:?}"
         );
-        let small = fit_normal([1.0, 1.0, 0.0], 0, [1e-8, 1.0, 1.0], false);
+        let scaled = fit_normal([1.0, 1.0, 0.0], 0, [1.0, 0.5, 1.0]);
+        let want = [1.0 / 5.0f32.sqrt(), 2.0 / 5.0f32.sqrt(), 0.0];
+        assert!(close3(scaled, want), "{scaled:?}");
+        let small = fit_normal([1.0, 1.0, 0.0], 0, [1e-8, 1.0, 1.0]);
         assert!(small.iter().all(|v| v.is_finite()), "{small:?}");
         assert!(small[0] > 0.999 && small[1].abs() < 1e-3, "{small:?}");
+    }
+
+    /// A positive-height flat prop scales a tilted corner normal by the inverse of its Y scale
+    /// through both `.fitted()` and `open_model_shape`, not only the first.
+    #[test]
+    fn a_flat_prop_stretches_tilted_normals_the_same_through_both_paths() {
+        let mesh = OpenModelMesh {
+            triangles: vec![([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 2.0, 1.0]], 40)],
+            corner_normals: vec![[[1.0, 1.0, 0.0]; 3]],
+            smooth: vec![SmoothTriangle {
+                triangle: 0,
+                normals: [[1.0, 1.0, 0.0]; 3],
+                ramp: [1, 2],
+            }],
+            ..OpenModelMesh::default()
+        };
+        let (min, max) = ([0.0, 0.0, 0.0], [1.0, 1.0, 1.0]);
+        let want = fit_normal([1.0, 1.0, 0.0], 0, [1.0, 0.5, 1.0]);
+        let fitted = mesh.fitted(min, max);
+        let corner = fitted.corner_normals[0][0];
+        assert!(close3(corner, want), "{corner:?} != {want:?}");
+        let smooth = fitted.smooth[0].normals[0];
+        assert!(close3(smooth, want), "{smooth:?} != {want:?}");
+        let shape = open_model_shape(&prop_with(mesh, min, max, true));
+        let v = shape.vertices.first().expect("a vertex");
+        let packed = want.map(snorm8);
+        assert_eq!(v.smooth_normal, [packed[0], packed[1], packed[2], 0]);
+        let gouraud = shape.gouraud.first().expect("a smooth polygon");
+        assert!(
+            gouraud.normals.iter().all(|&n| close3(n, want)),
+            "{:?} != {want:?}",
+            gouraud.normals
+        );
     }
 
     /// Flat meshes with authored corner normals stay finite when fitted or shaped, even when

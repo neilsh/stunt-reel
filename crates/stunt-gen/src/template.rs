@@ -14,7 +14,8 @@ use crate::space::{Box3, BoxError, Detail};
 /// Where a row's model is built: the prop's box, the row's seed and the triangle budget.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Site {
-    /// The box's width, height and length (x, y, z), in metres, each above zero.
+    /// The box's width, height and length (x, y, z), in metres: width and length above zero,
+    /// height above zero or zero for a flat site.
     pub size: [f32; 3],
     /// The row's seed.
     pub seed: u32,
@@ -96,6 +97,8 @@ where
             crate::building_kind::BuildingKind,
             D,
         >(params, site)?),
+        #[cfg(feature = "test-fixture")]
+        "test_mixed_night" => Ok(mixed_night_fixture()),
         other => Err(unknown(other)),
     }
 }
@@ -122,6 +125,8 @@ where
             parse::<crate::building_kind::BuildingKind, D>(params)?;
             Ok(())
         }
+        #[cfg(feature = "test-fixture")]
+        "test_mixed_night" => Ok(()),
         other => Err(unknown(other)),
     }
 }
@@ -131,6 +136,25 @@ fn unknown(template: &str) -> String {
         "no template named {template}; the templates are {}",
         TEMPLATES.join(", ")
     )
+}
+
+/// A loader test fixture with one ordinary and one night-lit face, kept off release builds.
+#[cfg(feature = "test-fixture")]
+fn mixed_night_fixture() -> OpenModelMesh {
+    use crate::model::{Look, Model};
+    use crate::solid::{Face, Solid};
+
+    let solid = || Solid {
+        verts: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+        faces: vec![Face {
+            v: [0, 1, 2],
+            smooth: false,
+        }],
+    };
+    let mut model = Model::new();
+    model.add(solid(), [220, 40, 30], Look::Flat);
+    model.add(solid(), [80, 90, 100], Look::NightLit);
+    model.finish_with([4.0, 4.0, 4.0], FitMode::Exact)
 }
 
 fn parse<'de, T: Template, D>(params: D) -> Result<T::Params, String>

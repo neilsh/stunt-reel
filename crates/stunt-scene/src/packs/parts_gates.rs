@@ -14,6 +14,32 @@ const SLOP: f32 = 1e-3;
 /// How high above the floor a flat ground tile's lamps stand, in metres.
 const FLAT_LAMP_HEIGHT: f32 = 0.3;
 
+/// Why `mesh`'s lamps fail `prop`'s flat placement: each must lie inside a flat prop's box and
+/// stand [`FLAT_LAMP_HEIGHT`] above its floor, for exact and stretched parts models alike.
+fn flat_lamp_failures(prop: &PropOpenModel, mesh: &OpenModelMesh) -> Vec<String> {
+    let id = prop.id;
+    let mut failures = Vec::new();
+    for &(at, _) in &mesh.fitted(prop.min, prop.max).lamps {
+        if at[0] < prop.min[0] - SLOP
+            || at[0] > prop.max[0] + SLOP
+            || at[2] < prop.min[2] - SLOP
+            || at[2] > prop.max[2] + SLOP
+        {
+            failures.push(format!(
+                "prop {id:#06X}: flat lamp {at:?} outside box {:?}..{:?}",
+                prop.min, prop.max
+            ));
+        }
+        let above = at[1] - prop.min[1];
+        if (above - FLAT_LAMP_HEIGHT).abs() > SLOP {
+            failures.push(format!(
+                "prop {id:#06X}: flat lamp {at:?} is {above} m above the floor, not {FLAT_LAMP_HEIGHT}"
+            ));
+        }
+    }
+    failures
+}
+
 fn parts_pack() -> PackFile {
     let path = workspace_root().join("data/open/packs/parts.toml");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -84,20 +110,6 @@ fn every_parts_model_fills_its_box_on_the_ground_within_budget() {
                     );
                 }
             }
-            if prop.flat {
-                for &(at, _) in &mesh.lamps {
-                    assert!(
-                        at[0].abs() <= local_width * 0.5 + SLOP
-                            && at[2].abs() <= local_length * 0.5 + SLOP,
-                        "prop {id:#06X}: flat lamp {at:?} outside exact local box"
-                    );
-                    assert!(
-                        (at[1] - FLAT_LAMP_HEIGHT).abs() <= SLOP,
-                        "prop {id:#06X}: flat lamp {at:?} is {} m above the floor, not {FLAT_LAMP_HEIGHT}",
-                        at[1]
-                    );
-                }
-            }
         } else {
             for axis in 0..3 {
                 let want = prop.max[axis] - prop.min[axis];
@@ -115,6 +127,10 @@ fn every_parts_model_fills_its_box_on_the_ground_within_budget() {
                     "prop {id:#06X} axis {axis}: mesh size {own} vs box size {want}"
                 );
             }
+        }
+        if prop.flat {
+            let failures = flat_lamp_failures(&prop, &mesh);
+            assert!(failures.is_empty(), "{}", failures.join("\n"));
         }
         assert!(lo[1].abs() <= 0.001, "prop {id:#06X} has least y {}", lo[1]);
         let count = u32::try_from(mesh.triangles.len()).expect("a triangle count fits u32");
@@ -215,5 +231,46 @@ fn every_parts_model_builds_the_same_twice() {
     let second = parts_models();
     for ((prop, _, a), (_, _, b)) in first.iter().zip(&second) {
         assert_eq!(a, b, "prop {:#06X}", prop.id);
+    }
+}
+
+/// The flat-lamp gate checks exact-bounds and stretch-built meshes alike, reporting a lamp
+/// outside the box or off the floor height in either fit mode.
+#[test]
+fn flat_lamp_gate_checks_both_fit_modes() {
+    let prop = PropOpenModel {
+        id: 0x1234,
+        min: [0.0, 2.0, 0.0],
+        max: [4.0, 2.0, 3.0],
+        class: stunt_core::world::PropClass::Other,
+        solid: false,
+        pass_through: false,
+        flat: true,
+        sprite: false,
+        plane: None,
+        mesh: None,
+        colour: None,
+        dressing: None,
+        scatter: None,
+    };
+    let mesh = |exact_bounds: bool, lamp: [f32; 3]| OpenModelMesh {
+        triangles: vec![
+            ([[-2.0, 0.0, -1.5], [2.0, 0.0, -1.5], [2.0, 0.0, 1.5]], 10),
+            ([[-2.0, 0.0, -1.5], [2.0, 0.0, 1.5], [-2.0, 0.0, 1.5]], 10),
+        ],
+        lamps: vec![(lamp, 219)],
+        exact_bounds,
+        keep_orientation: true,
+        ..OpenModelMesh::default()
+    };
+    for exact_bounds in [true, false] {
+        let good = flat_lamp_failures(&prop, &mesh(exact_bounds, [1.0, 0.3, 0.5]));
+        assert!(good.is_empty(), "exact_bounds {exact_bounds}: {good:?}");
+        for bad in [[5.0, 0.3, 0.5], [1.0, 0.1, 0.5]] {
+            assert!(
+                !flat_lamp_failures(&prop, &mesh(exact_bounds, bad)).is_empty(),
+                "exact_bounds {exact_bounds}, lamp {bad:?} must fail"
+            );
+        }
     }
 }

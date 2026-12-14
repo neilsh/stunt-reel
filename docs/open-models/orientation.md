@@ -9,6 +9,8 @@ A model lies along its box.
 Its longer horizontal side, after the turns its box fit gives it, runs along the box's longer horizontal side.
 The loader gives the turns: `OpenModelMesh::fit_turns` returns the quarter turns `fitted` applies, so a test asks the loader rather than repeating its arithmetic.
 
+- A mesh flagged `exact_bounds` (built in exact box metres by `FitMode::Exact`) turns only by its own `yaw` around its local floor centre and must stay inside its box after that turn.
+  An odd yaw swaps its local horizontal extents.
 - A mesh that keeps its orientation (`keep_orientation`, as the sand3d and parts packs declare) turns only by its row's `yaw`.
 - Every other mesh turns once when its longer side and its box's disagree, plus its row's `yaw`.
 - A box or mesh whose two horizontal sides tie (within 0.05% of the longer) has no long axis to check, so it is exempt.
@@ -20,6 +22,8 @@ The loader gives the turns: `OpenModelMesh::fit_turns` returns the quarter turns
 
 1. **Every row lies along its box.**
    Each pack is loaded alone, so a row that loses to another pack in the default order is still checked.
+   An `exact_bounds` row is checked for its own yaw alone and for staying inside its box.
+   Every other row must lie along the box's longer side.
    A failure names the id, the pack, the box and mesh sides and the turns, and gives the fix: a strict long axis (as `vehicle:` meshes have), or `:z` or `yaw`.
 2. **No new generator relies on a tie.**
    Only the generated pack is checked here.
@@ -33,7 +37,8 @@ The author checks the mesh lies the way the game's original does, then gives the
 
 ## Evidence
 
-- **Rule:** the loader's `box_fit` turns every non-kept mesh along its box.
+- **Rule:** the loader's `box_fit` turns every non-kept, non-exact mesh along its box.
+  An `exact_bounds` mesh turns by its intrinsic `yaw` alone and is checked for containment.
   The first check guards it against a row whose `yaw` or pack turns a mesh across its box.
 - **Ties:** landmarks (#2050, all 1 x 1 bounds), the airfield pieces (#2464), the hills' `:z` rows and the animal bird (#2429) are the tie cases that turned a row across its box.
   The bridge truss (#2473) sits in a square box that no bounds test can judge.
