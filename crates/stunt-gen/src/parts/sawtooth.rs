@@ -1,72 +1,111 @@
 //! Sawtooth roofs: parallel pitched bays, each a long slope and a vertical north-light glazed
 //! face on its tall side.
 
-use crate::solid::{Solid, facing};
+use crate::colour::Colour;
+use crate::model::{Look, Model};
+use crate::solid::facing;
+use crate::space::{Axis, Box3};
 
-/// A roof of `bays` (2 to 8) over `rect` (`[x0, z0, x1, z1]`), its ridges along `x` when
-/// `ridge_along_x`, each bay a long slope in `roof` to a vertical glazed face in `glass`.
+/// A roof of `bays` (clamped to 2 to 8) filling `bounds`, rising from its floor to its top.
+///
+/// Its ridges run along `Axis::X` or `Axis::Z` (`Axis::Y` is treated as `Axis::Z`). Each bay is a
+/// long slope in `roof` to a vertical glazed face in `glass`.
 #[must_use]
 pub fn sawtooth_roof(
-    rect: [f32; 4],
+    bounds: Box3,
     bays: u8,
-    ridge_along_x: bool,
-    glass: [u8; 3],
-    roof: [u8; 3],
-) -> Vec<(Solid, [u8; 3])> {
-    let [x0, z0, x1, z1] = rect;
+    ridge_along: Axis,
+    glass: Colour,
+    roof: Colour,
+) -> Model {
+    let min = bounds.min();
+    let max = bounds.max();
+    let [x0, y0, z0] = min;
+    let [x1, y1, z1] = max;
+    let along_x = matches!(ridge_along, Axis::X);
     let n = bays.clamp(2, 8);
-    let (a0, a1, b0, b1) = if ridge_along_x {
+    let (a0, a1, b0, b1) = if along_x {
         (z0, z1, x0, x1)
     } else {
         (x0, x1, z0, z1)
     };
-    let put = |a: f32, y: f32, b: f32| if ridge_along_x { [b, y, a] } else { [a, y, b] };
+    let put = |a: f32, y: f32, b: f32| if along_x { [b, y, a] } else { [a, y, b] };
     let pitch = (a1 - a0) / f32::from(n);
-    let mut out = Vec::with_capacity(2 * usize::from(n));
+    let mut model = Model::new();
     for k in 0..n {
         let low = a0 + pitch * f32::from(k);
         let high = low + pitch;
-        let ridge = pitch;
         let slope = [
-            put(low, 0.0, b0),
-            put(low, 0.0, b1),
-            put(high, ridge, b1),
-            put(high, ridge, b0),
+            put(low, y0, b0),
+            put(low, y0, b1),
+            put(high, y1, b1),
+            put(high, y1, b0),
         ];
-        out.push((facing(&slope, [0.0, 1.0, 0.0]), roof));
+        model.add(facing(&slope, [0.0, 1.0, 0.0]), roof, Look::Flat);
         let glazed = [
-            put(high, 0.0, b0),
-            put(high, 0.0, b1),
-            put(high, ridge, b1),
-            put(high, ridge, b0),
+            put(high, y0, b0),
+            put(high, y0, b1),
+            put(high, y1, b1),
+            put(high, y1, b0),
         ];
-        out.push((facing(&glazed, put(1.0, 0.0, 0.0)), glass));
+        model.add(facing(&glazed, put(1.0, 0.0, 0.0)), glass, Look::Flat);
     }
-    out
+    model
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::FitMode;
 
     #[test]
     fn bays_pair_a_slope_with_its_glazing_within_the_roof() {
-        let rect = [1.0, 2.0, 5.0, 6.0];
-        for ridge_along_x in [true, false] {
-            let parts = sawtooth_roof(rect, 4, ridge_along_x, [120, 160, 200], [90, 80, 70]);
-            assert_eq!(parts.len(), 8, "two faces a bay");
-            let max = if ridge_along_x {
-                (rect[3] - rect[1]) / 4.0
-            } else {
-                (rect[2] - rect[0]) / 4.0
-            };
-            for (solid, _) in &parts {
-                let (lo, hi) = solid.bounds();
-                assert!(lo[1] >= -1e-5, "above the ground: {lo:?}");
-                assert!(hi[1] <= max + 1e-5, "below the tallest ridge: {hi:?}");
+        let bounds = Box3::from_min_max([1.0, 2.0, 3.0], [9.0, 3.0, 7.0]).expect("a valid box");
+        let glass = Colour([120, 160, 200]);
+        let roof = Colour([90, 80, 70]);
+        for ridge_along in [Axis::X, Axis::Z] {
+            let model = sawtooth_roof(bounds, 4, ridge_along, glass, roof);
+            assert_eq!(model.tris(), 16, "four triangles a bay");
+            let got = model.bounds().expect("a sawtooth has geometry");
+            for axis in 0..3 {
+                assert!(
+                    got.min()[axis] >= bounds.min()[axis] - 1e-5,
+                    "{ridge_along:?} axis {axis} stays inside"
+                );
+                assert!(
+                    got.max()[axis] <= bounds.max()[axis] + 1e-5,
+                    "{ridge_along:?} axis {axis} stays inside"
+                );
             }
-            assert!(parts.iter().any(|(_, ink)| *ink == [120, 160, 200]));
-            assert!(parts.iter().any(|(_, ink)| *ink == [90, 80, 70]));
+            assert!(
+                (got.max()[1] - bounds.max()[1]).abs() < 1e-5,
+                "the tallest ridge reaches the top"
+            );
+            let mesh = model.finish_with([1.0; 3], FitMode::Exact);
+            let colours: Vec<[u8; 3]> = mesh
+                .corner_colours
+                .iter()
+                .map(|corners| corners[0])
+                .collect();
+            assert!(colours.contains(&glass.0), "glass is painted");
+            assert!(colours.contains(&roof.0), "roof is painted");
         }
+    }
+
+    #[test]
+    fn bay_count_is_clamped_to_two_through_eight() {
+        let bounds = Box3::unit();
+        let glass = Colour([1, 2, 3]);
+        let roof = Colour([4, 5, 6]);
+        assert_eq!(
+            sawtooth_roof(bounds, 1, Axis::X, glass, roof).tris(),
+            8,
+            "at least two bays"
+        );
+        assert_eq!(
+            sawtooth_roof(bounds, 99, Axis::Z, glass, roof).tris(),
+            32,
+            "at most eight bays"
+        );
     }
 }

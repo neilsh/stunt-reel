@@ -12,15 +12,18 @@
 
 use serde::Deserialize;
 
-use crate::parts::bands::{Face, Patch, paint};
+use crate::colour::Colour;
+use crate::model::{Look, Model};
+use crate::parts::bands::{Patch, paint};
 use crate::solid::{Solid, facing, unit};
+use crate::space::FaceFrame;
 
 /// The door a wall `size` metres across and up gets.
 ///
 /// `at` is `[s0, s1, t1]` of the face, from the ground up to `t1`; with none, a door about 1.6
 /// metres wide (at most a third of the face) and 2.6 tall (at most 0.6 of the wall), centred.
 #[must_use]
-pub fn door(size: [f32; 2], at: Option<[f32; 3]>, ink: [u8; 3]) -> Patch {
+pub fn door(size: [f32; 2], at: Option<[f32; 3]>, ink: Colour) -> Patch {
     const WIDE: f32 = 1.6;
     const TALL: f32 = 2.6;
     let [s0, s1, t1] = at.unwrap_or_else(|| {
@@ -48,16 +51,16 @@ pub enum Shape {
 /// An emblem of `shape` in `ink` on `face`, painted `base` behind it.
 ///
 /// It is centred at `(s, t)` and `side` metres square. Returns the patches to lay on the face (a
-/// hole the emblem fills, or the cross's arms) and the emblem's own solids with their colours.
+/// hole the emblem fills, or the cross's arms) and the emblem's own model.
 #[must_use]
 pub fn emblem(
-    face: &Face,
+    face: &FaceFrame,
     shape: Shape,
-    ink: [u8; 3],
-    base: [u8; 3],
+    ink: Colour,
+    base: Colour,
     [s, t]: [f32; 2],
     side: f32,
-) -> (Vec<Patch>, Vec<(Solid, [u8; 3])>) {
+) -> (Vec<Patch>, Model) {
     let size = face.size();
     let (hs, ht) = (
         side / 2.0 / size[0].max(1e-6),
@@ -71,7 +74,7 @@ pub fn emblem(
                 Patch::new([s - as_, t - ht, s + as_, t + ht], ink),
                 Patch::new([s - hs, t - at_, s + hs, t + at_], ink),
             ],
-            Vec::new(),
+            Model::new(),
         );
     }
     let hole = Patch {
@@ -79,7 +82,7 @@ pub fn emblem(
         ink: None,
     };
     let out = face.normal();
-    let at = |ds: f32, dt: f32| face.at(s + ds * hs, t + dt * ht);
+    let at = |ds: f32, dt: f32| face.point_at(s + ds * hs, t + dt * ht);
     // The shape's ring, then the corners of the square outside it, each with its two ring points.
     let r = core::f32::consts::FRAC_1_SQRT_2;
     let (ring, fill): (Vec<[f32; 3]>, Vec<[[f32; 3]; 3]>) = match shape {
@@ -123,7 +126,10 @@ pub fn emblem(
     for tri in fill {
         back.append(facing(&tri, out));
     }
-    (vec![hole], vec![(facing(&ring, out), ink), (back, base)])
+    let mut model = Model::new();
+    model.add(facing(&ring, out), ink, Look::Flat);
+    model.add(back, base, Look::Flat);
+    (vec![hole], model)
 }
 
 /// An awning out from `face` (a front wall) over `s0..s1` of it: hung at `t` of the wall's
@@ -131,17 +137,17 @@ pub fn emblem(
 /// stripes (one colour is plain).
 #[must_use]
 pub fn awning(
-    face: &Face,
+    face: &FaceFrame,
     [s0, s1]: [f32; 2],
     t: f32,
     depth: f32,
     drop: f32,
-    inks: &[[u8; 3]],
+    inks: &[Colour],
     stripes: u8,
-) -> Vec<(Solid, [u8; 3])> {
+) -> Model {
     let out = unit(face.normal());
-    let hang = face.at(s0, t);
-    let top = Face {
+    let hang = face.point_at(s0, t);
+    let top = FaceFrame {
         o: hang,
         u: face.u.map(|c| c * (s1 - s0)),
         v: [out[0] * depth, -drop, out[2] * depth],
@@ -155,15 +161,15 @@ pub fn awning(
     };
     let n = if inks.len() > 1 { stripes.max(1) } else { 1 };
     let patches = crate::parts::bands::stripes(inks, n, false);
-    let base = inks.first().copied().unwrap_or([128; 3]);
-    let mut parts = paint(&over, base, &patches);
-    parts.extend(paint(&under, base, &patches));
-    parts
+    let base = inks.first().copied().unwrap_or(Colour([128; 3]));
+    let mut model = paint(&over, base, &patches);
+    model.push(paint(&under, base, &patches));
+    model
 }
 
 /// `f` seen from its other side, covering the same points.
-fn flip(f: &Face) -> Face {
-    Face {
+fn flip(f: &FaceFrame) -> FaceFrame {
+    FaceFrame {
         o: [0, 1, 2].map(|a| f.o[a] + f.u[a]),
         u: f.u.map(|c| -c),
         v: f.v,
@@ -173,10 +179,11 @@ fn flip(f: &Face) -> Face {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::model::FitMode;
     use crate::solid::{dot, facet};
 
-    fn wall() -> Face {
-        Face {
+    fn wall() -> FaceFrame {
+        FaceFrame {
             o: [0.0, 0.0, 0.0],
             u: [8.0, 0.0, 0.0],
             v: [0.0, 4.0, 0.0],
@@ -185,7 +192,7 @@ mod tests {
 
     #[test]
     fn a_door_stands_on_the_ground_in_the_middle() {
-        let d = door([8.0, 4.0], None, [0; 3]);
+        let d = door([8.0, 4.0], None, Colour([0; 3]));
         assert_eq!(d.rect[1], 0.0);
         assert!((d.rect[0] + d.rect[2] - 1.0).abs() < 1e-6);
         assert!(d.rect[3] <= 0.6 + 1e-6);
@@ -195,12 +202,21 @@ mod tests {
     fn emblems_fill_their_square_facing_out() {
         let f = wall();
         for shape in [Shape::Disc, Shape::Diamond] {
-            let (patches, solids) = emblem(&f, shape, [255, 0, 0], [200; 3], [0.5, 0.6], 2.0);
+            let (patches, model) = emblem(
+                &f,
+                shape,
+                Colour([255, 0, 0]),
+                Colour([200; 3]),
+                [0.5, 0.6],
+                2.0,
+            );
             assert_eq!(patches.len(), 1, "one hole");
-            let area: f32 = solids
+            let mesh = model.finish_with([1.0; 3], FitMode::Exact);
+            let area: f32 = mesh
+                .triangles
                 .iter()
-                .flat_map(|(s, _)| s.faces.iter().map(|t| facet(s.corners(*t))))
-                .map(|n| {
+                .map(|(corners, _)| {
+                    let n = facet(*corners);
                     assert!(dot(n, f.normal()) > 0.0, "{shape:?} faces out");
                     dot(n, n).sqrt() / 2.0
                 })
@@ -210,27 +226,33 @@ mod tests {
                 "{shape:?} fills its square: {area}"
             );
         }
-        let (arms, none) = emblem(&f, Shape::Cross, [255, 0, 0], [200; 3], [0.5, 0.5], 2.0);
-        assert_eq!((arms.len(), none.len()), (2, 0));
+        let (arms, model) = emblem(
+            &f,
+            Shape::Cross,
+            Colour([255, 0, 0]),
+            Colour([200; 3]),
+            [0.5, 0.5],
+            2.0,
+        );
+        assert_eq!((arms.len(), model.tris()), (2, 0));
     }
 
     #[test]
     fn an_awning_reaches_out_and_down_both_sides() {
-        let parts = awning(
+        let model = awning(
             &wall(),
             [0.1, 0.9],
             0.7,
             1.5,
             0.5,
-            &[[200, 0, 0], [255; 3]],
+            &[Colour([200, 0, 0]), Colour([255; 3])],
             4,
         );
-        let tris: u32 = parts.iter().map(|(s, _)| s.tris()).sum();
-        assert_eq!(tris, 2 * 2 * 4, "four stripes a side");
-        let lo = parts
-            .iter()
-            .map(|(s, _)| s.bounds().0)
-            .fold([f32::MAX; 3], |a, b| [0, 1, 2].map(|k| a[k].min(b[k])));
-        assert!((lo[1] - (2.8 - 0.5)).abs() < 1e-4, "drops from the hang");
+        assert_eq!(model.tris(), 2 * 2 * 4, "four stripes a side");
+        let lo = model.bounds().expect("an awning has geometry").min();
+        assert!(
+            (lo[1] - (2.8 - 0.5)).abs() < 1e-4,
+            "drops from the hang: {lo:?}"
+        );
     }
 }

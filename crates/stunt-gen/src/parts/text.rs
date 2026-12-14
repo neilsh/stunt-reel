@@ -1,6 +1,7 @@
 //! Blocky sign lettering: each letter a 5 by 5 grid of cells, laid as [`Patch`]es on a sign's
 //! face. The glyphs are typed here by hand (#2519); none is read from a game shape (#2507).
 
+use crate::colour::Colour;
 use crate::parts::bands::Patch;
 
 /// Columns and rows of a glyph.
@@ -75,7 +76,7 @@ fn row_runs(c: char, r: usize) -> Vec<(usize, usize)> {
 /// The letters are square-celled and as big as fit with a cell's margin all round: in a line
 /// when the rectangle is wider than tall, else stacked top to bottom.
 #[must_use]
-pub fn letters(text: &str, ink: [u8; 3], rect: [f32; 4], size: [f32; 2]) -> Vec<Patch> {
+pub fn letters(text: &str, ink: Colour, rect: [f32; 4], size: [f32; 2]) -> Vec<Patch> {
     let chars: Vec<char> = text.chars().collect();
     let n = chars.len();
     if n == 0 {
@@ -157,7 +158,7 @@ mod tests {
     fn letters_stay_in_their_rectangle_and_stack_when_tall() {
         let rect = [0.2, 0.6, 0.8, 0.9];
         for (size, text) in [([10.0, 4.0], "BIJOU"), ([4.0, 12.0], "PARK")] {
-            let p = letters(text, [255, 255, 255], rect, size);
+            let p = letters(text, Colour([255, 255, 255]), rect, size);
             assert!(!p.is_empty());
             for q in &p {
                 let [s0, t0, s1, t1] = q.rect;
@@ -173,8 +174,8 @@ mod tests {
                 );
             }
         }
-        let wide = letters("I", [0; 3], [0.0, 0.0, 1.0, 1.0], [10.0, 1.0]);
-        let tall = letters("II", [0; 3], [0.0, 0.0, 1.0, 1.0], [1.0, 10.0]);
+        let wide = letters("I", Colour([0; 3]), [0.0, 0.0, 1.0, 1.0], [10.0, 1.0]);
+        let tall = letters("II", Colour([0; 3]), [0.0, 0.0, 1.0, 1.0], [1.0, 10.0]);
         assert!(wide.len() == 5 && tall.len() == 10, "I is a run a row");
         let top = tall.iter().map(|p| p.rect[3]).fold(0.0, f32::max);
         let first_top = tall.iter().take(3).map(|p| p.rect[3]).fold(0.0, f32::max);

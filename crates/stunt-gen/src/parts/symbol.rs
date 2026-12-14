@@ -5,6 +5,7 @@
 
 use serde::Deserialize;
 
+use crate::colour::Colour;
 use crate::parts::bands::Patch;
 
 /// Columns and rows of a symbol.
@@ -75,7 +76,7 @@ impl Symbol {
 pub fn symbols(
     symbol: Symbol,
     count: u8,
-    ink: [u8; 3],
+    ink: Colour,
     rect: [f32; 4],
     size: [f32; 2],
 ) -> Vec<Patch> {
@@ -139,7 +140,7 @@ mod tests {
         let rect = [0.2, 0.6, 0.8, 0.9];
         for s in ALL {
             for count in 1..=3 {
-                let p = symbols(s, count, [255; 3], rect, [10.0, 4.0]);
+                let p = symbols(s, count, Colour([255; 3]), rect, [10.0, 4.0]);
                 assert!(!p.is_empty(), "{s:?}");
                 for q in &p {
                     let [s0, t0, s1, t1] = q.rect;
