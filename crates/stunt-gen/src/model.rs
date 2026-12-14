@@ -6,9 +6,13 @@
     reason = "x, y and z of a `[f32; 3]` indexed by an axis in 0..3"
 )]
 
-use stunt_core::world::OpenModelMesh;
+use core::ops::Range;
+
+use stunt_core::world::{MeshPart, NIGHT_FACE_ENTRIES, OpenModelMesh};
 
 use crate::solid::{Solid, bounds, dot, facet, unit};
+use crate::space::{Axis, Box3, Frame};
+use crate::template::Budget;
 
 /// The ellipsoid a crown fills: its leaf normals lean away from its middle, so a crown of many
 /// balls lights as one dome, and its colours darken low and inside, as cheap ambient occlusion.
@@ -16,8 +20,26 @@ use crate::solid::{Solid, bounds, dot, facet, unit};
 pub struct Canopy {
     /// The middle, in metres.
     pub centre: [f32; 3],
-    /// The half sizes along x, y and z, in metres, each above zero.
+    /// The half sizes along the canopy's local x, y and z, in metres, each above zero.
     pub radii: [f32; 3],
+    /// The unit directions of the canopy's local x, y and z in model space; [`Self::IDENTITY_AXES`]
+    /// when unrotated.
+    pub axes: [[f32; 3]; 3],
+}
+
+impl Canopy {
+    /// The unrotated axes: local `x`, `y` and `z` point along model `+x`, `+y` and `+z`.
+    pub const IDENTITY_AXES: [[f32; 3]; 3] = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
+
+    /// An unrotated canopy at `centre` with half sizes `radii`.
+    #[must_use]
+    pub const fn new(centre: [f32; 3], radii: [f32; 3]) -> Self {
+        Self {
+            centre,
+            radii,
+            axes: Self::IDENTITY_AXES,
+        }
+    }
 }
 
 /// How a part shades: its normals and its colour across its corners.
@@ -31,6 +53,9 @@ pub enum Look {
     Canopy(Canopy),
     /// Facet normals, and corners darker low and inside the canopy.
     FlatShaded(Canopy),
+    /// Night-lit faces in palette index [`NIGHT_FACE_ENTRIES`]`[0]` (`213`), with facet normals and
+    /// un-recoloured corners.
+    NightLit,
 }
 
 /// How much of a canopy leaf's normal is the canopy's, the rest its own.
@@ -38,19 +63,64 @@ const CANOPY_LEAN: f32 = 0.65;
 /// How much darker a canopy corner is at its lowest and innermost than on top and outside.
 const CANOPY_SHADOW: f32 = 0.3;
 
+/// A v1 single-axis joint: a range of parts turning about `pivot` on `axis` by the bank word
+/// `operand`.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Joint {
+    /// The point it turns about, in model space.
+    pub pivot: [f32; 3],
+    /// The unit signed principal axis (`±x`, `±y` or `±z`) it turns about, right-handed.
+    pub axis: [f32; 3],
+    /// The non-zero bank word operand that angles it.
+    pub operand: u16,
+}
+
+/// Why a [`Joint`] cannot be added to a model.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum JointError {
+    /// The joint's angle-bank operand is zero.
+    ZeroOperand,
+    /// The joint's axis is not within `1e-5` of `±x`, `±y` or `±z`.
+    NonPrincipalAxis,
+    /// The jointed part carries lamps, which cannot turn with a joint.
+    LampsInJoint,
+    /// The jointed part already contains a joint.
+    NestedJoint,
+    /// A non-uniform scale or fit would stretch a jointed model's motion ellipse.
+    NonUniformJointTransform,
+}
+
+/// How [`Model::finish_with`] settles the model into its box.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum FitMode {
+    /// Stretch the model to touch every side of the box.
+    #[default]
+    Stretch,
+    /// Keep local floor-centred metres unstretched.
+    Exact,
+}
+
 /// A part: a placed solid, its colour and look.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 struct Part {
     solid: Solid,
     rgb: [u8; 3],
     look: Look,
 }
 
+/// A joint and the disjoint range of [`Model::parts`] that turns with it.
+#[derive(Clone, Debug, PartialEq)]
+struct JointSpan {
+    joint: Joint,
+    part_range: Range<usize>,
+}
+
 /// A model under construction, in metres, `y` up.
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Model {
     parts: Vec<Part>,
     lamps: Vec<([f32; 3], u8)>,
+    joints: Vec<JointSpan>,
 }
 
 impl Model {
@@ -60,20 +130,278 @@ impl Model {
         Self::default()
     }
 
-    /// Adds `solid` in `rgb` with `look`.
-    pub fn add(&mut self, solid: Solid, rgb: [u8; 3], look: Look) {
-        self.parts.push(Part { solid, rgb, look });
+    /// The least and greatest corner of the model's vertices, or `None` when it has none.
+    #[must_use]
+    pub fn bounds(&self) -> Option<Box3> {
+        if !self.parts.iter().any(|p| !p.solid.verts.is_empty()) {
+            return None;
+        }
+        let (lo, hi) = bounds(
+            self.parts
+                .iter()
+                .flat_map(|p| p.solid.verts.iter().copied()),
+        );
+        Box3::try_new(lo, hi).ok()
+    }
+
+    /// Adds `solid` in `colour` with `look`.
+    pub fn add(&mut self, solid: Solid, colour: impl Into<[u8; 3]>, look: Look) -> &mut Self {
+        self.parts.push(Part {
+            solid,
+            rgb: colour.into(),
+            look,
+        });
+        self
     }
 
     /// Adds an always-lit lamp at `at` glowing in palette `index`.
-    pub fn lamp(&mut self, at: [f32; 3], index: u8) {
+    pub fn lamp(&mut self, at: [f32; 3], index: u8) -> &mut Self {
         self.lamps.push((at, index));
+        self
+    }
+
+    /// Appends `other`'s parts, lamps and joints, rebasing its joint ranges onto this model's
+    /// parts.
+    pub fn push(&mut self, other: Self) -> &mut Self {
+        let Self {
+            parts,
+            lamps,
+            joints,
+        } = other;
+        let base = self.parts.len();
+        self.parts.extend(parts);
+        self.lamps.extend(lamps);
+        self.joints.extend(joints.into_iter().map(|mut span| {
+            span.part_range = base + span.part_range.start..base + span.part_range.end;
+            span
+        }));
+        self
+    }
+
+    /// Adds `part` when `budget` can pay its triangles.
+    ///
+    /// On rejection both `self` and `budget` are left untouched.
+    pub fn try_add(&mut self, budget: &mut Budget, part: Self) -> bool {
+        if budget.spend(part.tris()) {
+            self.push(part);
+            true
+        } else {
+            false
+        }
+    }
+
+    /// Adds a transformed copy of `part` moved into `frame`.
+    pub fn place(&mut self, part: &Self, frame: Frame) -> &mut Self {
+        self.push(part.clone().apply(frame))
+    }
+
+    /// Adds a transformed copy of `part` at each of `frames`.
+    pub fn place_each(
+        &mut self,
+        part: &Self,
+        frames: impl IntoIterator<Item = Frame>,
+    ) -> &mut Self {
+        for frame in frames {
+            self.place(part, frame);
+        }
+        self
+    }
+
+    /// Adds `part` as one jointed range turning about `joint`.
+    ///
+    /// # Errors
+    /// [`JointError::LampsInJoint`] when `part` has lamps, [`JointError::NestedJoint`] when it
+    /// already has a joint, [`JointError::ZeroOperand`] when `joint.operand` is zero, or
+    /// [`JointError::NonPrincipalAxis`] when `joint.axis` is not within `1e-5` of `±x`, `±y` or
+    /// `±z`.
+    pub fn add_joint(&mut self, joint: Joint, part: Self) -> Result<&mut Self, JointError> {
+        if !part.lamps.is_empty() {
+            return Err(JointError::LampsInJoint);
+        }
+        if !part.joints.is_empty() {
+            return Err(JointError::NestedJoint);
+        }
+        if joint.operand == 0 {
+            return Err(JointError::ZeroOperand);
+        }
+        let Some(axis) = principal_axis(joint.axis) else {
+            return Err(JointError::NonPrincipalAxis);
+        };
+        let Self {
+            parts,
+            lamps,
+            joints: _,
+        } = part;
+        let base = self.parts.len();
+        let end = base + parts.len();
+        self.parts.extend(parts);
+        self.lamps.extend(lamps);
+        self.joints.push(JointSpan {
+            joint: Joint { axis, ..joint },
+            part_range: base..end,
+        });
+        Ok(self)
     }
 
     /// The triangles so far.
     #[must_use]
     pub fn tris(&self) -> u32 {
         self.parts.iter().map(|p| p.solid.tris()).sum()
+    }
+
+    /// The model moved by `delta`.
+    #[must_use]
+    pub fn translate(mut self, delta: [f32; 3]) -> Self {
+        let shift = |p: [f32; 3]| [p[0] + delta[0], p[1] + delta[1], p[2] + delta[2]];
+        for part in &mut self.parts {
+            let solid = core::mem::take(&mut part.solid);
+            part.solid = solid.map(shift);
+            part.look = match part.look {
+                Look::Canopy(c) => Look::Canopy(Canopy {
+                    centre: shift(c.centre),
+                    ..c
+                }),
+                Look::FlatShaded(c) => Look::FlatShaded(Canopy {
+                    centre: shift(c.centre),
+                    ..c
+                }),
+                other => other,
+            };
+        }
+        for lamp in &mut self.lamps {
+            lamp.0 = shift(lamp.0);
+        }
+        for span in &mut self.joints {
+            span.joint.pivot = shift(span.joint.pivot);
+        }
+        self
+    }
+
+    /// The model moved so its box's floor-centre sits at `bottom_center`; an empty model is
+    /// unchanged.
+    #[must_use]
+    pub fn at(self, bottom_center: [f32; 3]) -> Self {
+        let Some(b) = self.bounds() else {
+            return self;
+        };
+        let from = b.bottom_center();
+        self.translate([0, 1, 2].map(|a| bottom_center[a] - from[a]))
+    }
+
+    /// The model scaled about the origin by `factors`.
+    ///
+    /// A jointed model may only be scaled uniformly; the release build leaves a non-uniform call
+    /// unchanged, and debug builds assert. Use [`Self::try_scale`] to handle the error.
+    #[must_use]
+    pub fn scale(self, factors: [f32; 3]) -> Self {
+        if let Err(err) = self.check_scale(factors) {
+            debug_assert!(false, "scale on a jointed model must be uniform: {err:?}");
+            return self;
+        }
+        self.scale_unchecked(factors)
+    }
+
+    /// The model scaled about the origin by `factors`.
+    ///
+    /// # Errors
+    /// [`JointError::NonUniformJointTransform`] when the model has joints and `factors` are not
+    /// all equal.
+    pub fn try_scale(self, factors: [f32; 3]) -> Result<Self, JointError> {
+        self.check_scale(factors)?;
+        Ok(self.scale_unchecked(factors))
+    }
+
+    /// The model stretched to fill `box3`.
+    ///
+    /// A jointed model may only be fitted uniformly; the release build leaves a non-uniform call
+    /// unchanged, and debug builds assert. Use [`Self::try_fit`] to handle the error.
+    #[must_use]
+    pub fn fit(self, box3: Box3) -> Self {
+        let plan = self.fit_plan(box3);
+        match plan {
+            Ok(Some(plan)) => self.apply_fit(&plan),
+            Ok(None) => self,
+            Err(err) => {
+                debug_assert!(false, "fit on a jointed model must be uniform: {err:?}");
+                self
+            }
+        }
+    }
+
+    /// The model stretched to fill `box3`.
+    ///
+    /// # Errors
+    /// [`JointError::NonUniformJointTransform`] when the model has joints and filling `box3`
+    /// would scale its axes unequally.
+    pub fn try_fit(self, box3: Box3) -> Result<Self, JointError> {
+        let plan = self.fit_plan(box3)?;
+        match plan {
+            Some(plan) => Ok(self.apply_fit(&plan)),
+            None => Ok(self),
+        }
+    }
+
+    /// The model turned `deg` degrees about `+y`, counter-clockwise seen from above.
+    #[must_use]
+    pub fn yaw_deg(self, deg: f32) -> Self {
+        self.apply(Frame::yaw_deg(deg))
+    }
+
+    /// The model turned `deg` degrees about `axis` by the right hand.
+    #[must_use]
+    pub fn rotate_deg(self, axis: Axis, deg: f32) -> Self {
+        self.apply(Frame::rotate_deg(axis, deg))
+    }
+
+    /// The model transformed by `frame`.
+    ///
+    /// A reflected frame reverses every face's winding and transforms each joint axis as a
+    /// pseudovector `det(R) * R * axis`.
+    #[must_use]
+    pub fn apply(mut self, frame: Frame) -> Self {
+        let reflected = frame.is_reflected();
+        for part in &mut self.parts {
+            let solid = core::mem::take(&mut part.solid);
+            part.solid = solid.map(|p| frame.apply_point(p));
+            if reflected {
+                for face in &mut part.solid.faces {
+                    face.v.swap(1, 2);
+                }
+            }
+            part.look = match part.look {
+                Look::Canopy(c) => Look::Canopy(rotated_canopy(c, frame)),
+                Look::FlatShaded(c) => Look::FlatShaded(rotated_canopy(c, frame)),
+                other => other,
+            };
+        }
+        for lamp in &mut self.lamps {
+            lamp.0 = frame.apply_point(lamp.0);
+        }
+        for span in &mut self.joints {
+            span.joint.pivot = frame.apply_point(span.joint.pivot);
+            let mapped = frame.apply_vec(span.joint.axis);
+            let signed = if reflected {
+                mapped.map(|v| -v)
+            } else {
+                mapped
+            };
+            span.joint.axis = unit(signed);
+        }
+        self
+    }
+
+    /// The model mirrored across the plane through the origin normal to `axis`.
+    #[must_use]
+    pub fn mirror(self, axis: Axis) -> Self {
+        self.apply(Frame::mirror(axis))
+    }
+
+    /// The model with a mirrored copy of itself appended.
+    #[must_use]
+    pub fn mirror_and_merge(mut self, axis: Axis) -> Self {
+        let mirrored = self.clone().mirror(axis);
+        self.push(mirrored);
+        self
     }
 
     /// The model stretched to touch every side of the box `size` (w, h, l in metres) about the
@@ -83,12 +411,122 @@ impl Model {
     /// stretch.
     #[must_use]
     pub fn finish(self, size: [f32; 3]) -> OpenModelMesh {
-        let lamps = self.lamps;
-        let (lo, hi) = bounds(
-            self.parts
-                .iter()
-                .flat_map(|p| p.solid.verts.iter().copied()),
-        );
+        self.finish_with(size, FitMode::Stretch)
+    }
+
+    /// The model settled into `size` as `mode` says, with disjoint joint ranges in
+    /// [`OpenModelMesh::parts`].
+    ///
+    /// [`FitMode::Exact`] keeps the model's local floor-centred metres unstretched.
+    #[must_use]
+    pub fn finish_with(self, size: [f32; 3], mode: FitMode) -> OpenModelMesh {
+        match mode {
+            FitMode::Stretch => self.finish_stretched(size),
+            FitMode::Exact => self.finish_exact(),
+        }
+    }
+
+    /// Checks that `factors` is uniform when this model has joints.
+    fn check_scale(&self, factors: [f32; 3]) -> Result<(), JointError> {
+        if self.joints.is_empty() || is_uniform(factors) {
+            Ok(())
+        } else {
+            Err(JointError::NonUniformJointTransform)
+        }
+    }
+
+    /// The plan for stretching this model to fill `target`, rejecting a non-uniform fit when it
+    /// has joints.
+    fn fit_plan(&self, target: Box3) -> Result<Option<FitPlan>, JointError> {
+        let Some(source) = self.bounds() else {
+            return Ok(None);
+        };
+        let source_lo = source.min();
+        let source_hi = source.max();
+        let target_lo = target.min();
+        let target_size = target.size();
+        let factors = [0, 1, 2].map(|a| {
+            let span = source_hi[a] - source_lo[a];
+            if span > 0.0 {
+                target_size[a] / span
+            } else {
+                0.0
+            }
+        });
+        if !self.joints.is_empty() && !is_uniform_fit(factors, source_lo, source_hi) {
+            return Err(JointError::NonUniformJointTransform);
+        }
+        Ok(Some(FitPlan {
+            source_lo,
+            source_hi,
+            target_lo,
+            target_size,
+            factors,
+        }))
+    }
+
+    /// The model scaled by arbitrary `factors`; a jointed model's axes travel as pseudovectors.
+    fn scale_unchecked(mut self, factors: [f32; 3]) -> Self {
+        let det = factors[0] * factors[1] * factors[2];
+        let reflected = det < 0.0;
+        let sign = if reflected { -1.0 } else { 1.0 };
+        let scale = |p: [f32; 3]| [0, 1, 2].map(|a| p[a] * factors[a]);
+        for part in &mut self.parts {
+            let solid = core::mem::take(&mut part.solid);
+            part.solid = solid.map(scale);
+            if reflected {
+                for face in &mut part.solid.faces {
+                    face.v.swap(1, 2);
+                }
+            }
+            part.look = match part.look {
+                Look::Canopy(c) => Look::Canopy(map_canopy(c, scale, scale)),
+                Look::FlatShaded(c) => Look::FlatShaded(map_canopy(c, scale, scale)),
+                other => other,
+            };
+        }
+        for lamp in &mut self.lamps {
+            lamp.0 = scale(lamp.0);
+        }
+        for span in &mut self.joints {
+            span.joint.pivot = scale(span.joint.pivot);
+            span.joint.axis = unit(scale(span.joint.axis).map(|v| v * sign));
+        }
+        self
+    }
+
+    /// The model mapped by `plan`; target extents are never negative, so winding is unchanged.
+    fn apply_fit(mut self, plan: &FitPlan) -> Self {
+        let plan = *plan;
+        let point = |p: [f32; 3]| plan.point(p);
+        let vector = |v: [f32; 3]| plan.vector(v);
+        for part in &mut self.parts {
+            let solid = core::mem::take(&mut part.solid);
+            part.solid = solid.map(point);
+            part.look = match part.look {
+                Look::Canopy(c) => Look::Canopy(map_canopy(c, point, vector)),
+                Look::FlatShaded(c) => Look::FlatShaded(map_canopy(c, point, vector)),
+                other => other,
+            };
+        }
+        for lamp in &mut self.lamps {
+            lamp.0 = point(lamp.0);
+        }
+        for span in &mut self.joints {
+            span.joint.pivot = point(span.joint.pivot);
+            span.joint.axis = unit(vector(span.joint.axis));
+        }
+        self
+    }
+
+    /// Emits the model stretched into `size`.
+    fn finish_stretched(self, size: [f32; 3]) -> OpenModelMesh {
+        let Self {
+            parts,
+            lamps,
+            joints,
+        } = self;
+        let (lo, hi) = bounds(parts.iter().flat_map(|p| p.solid.verts.iter().copied()));
         let target_lo = [-size[0] / 2.0, 0.0, -size[2] / 2.0];
         let scale = [0, 1, 2].map(|a| {
             let span = hi[a] - lo[a];
@@ -99,29 +537,204 @@ impl Model {
             keep_orientation: true,
             ..OpenModelMesh::default()
         };
-        for part in self.parts {
+        let mut starts = Vec::with_capacity(parts.len() + 1);
+        starts.push(0usize);
+        let mut emitted = 0usize;
+        for part in parts {
             let solid = part.solid.map(settle);
             let look = match part.look {
                 Look::Canopy(c) => Look::Canopy(settled(c, settle, scale)),
                 Look::FlatShaded(c) => Look::FlatShaded(settled(c, settle, scale)),
                 other => other,
             };
+            emitted += solid.faces.len();
             emit(&solid, part.rgb, look, &mut mesh);
+            starts.push(emitted);
         }
+        append_joint_parts(&mut mesh, &starts, &joints, settle);
         mesh.lamps = lamps
             .into_iter()
             .map(|(at, index)| (settle(at), index))
             .collect();
         mesh
     }
+
+    /// Emits the model unchanged in its local floor-centred metres.
+    fn finish_exact(self) -> OpenModelMesh {
+        let Self {
+            parts,
+            lamps,
+            joints,
+        } = self;
+        let mut mesh = OpenModelMesh {
+            keep_orientation: true,
+            ..OpenModelMesh::default()
+        };
+        let mut starts = Vec::with_capacity(parts.len() + 1);
+        starts.push(0usize);
+        let mut emitted = 0usize;
+        for part in parts {
+            emitted += part.solid.faces.len();
+            emit(&part.solid, part.rgb, part.look, &mut mesh);
+            starts.push(emitted);
+        }
+        append_joint_parts(&mut mesh, &starts, &joints, |p| p);
+        mesh.lamps = lamps;
+        mesh
+    }
+}
+
+/// The affine fit from a source box to a target box.
+#[derive(Clone, Copy, Debug)]
+struct FitPlan {
+    source_lo: [f32; 3],
+    source_hi: [f32; 3],
+    target_lo: [f32; 3],
+    target_size: [f32; 3],
+    factors: [f32; 3],
+}
+
+impl FitPlan {
+    /// `p` mapped from the source box into the target box.
+    fn point(self, p: [f32; 3]) -> [f32; 3] {
+        [0, 1, 2].map(|a| {
+            let span = self.source_hi[a] - self.source_lo[a];
+            let t = if span > 0.0 {
+                (p[a] - self.source_lo[a]) / span
+            } else {
+                0.5
+            };
+            self.target_lo[a] + self.target_size[a] * t
+        })
+    }
+
+    /// `v` mapped by the fit's linear part.
+    fn vector(self, v: [f32; 3]) -> [f32; 3] {
+        [0, 1, 2].map(|a| v[a] * self.factors[a])
+    }
 }
 
 /// `c` moved by `settle`, its radii by `scale`.
 fn settled(c: Canopy, settle: impl Fn([f32; 3]) -> [f32; 3], scale: [f32; 3]) -> Canopy {
-    Canopy {
-        centre: settle(c.centre),
-        radii: [0, 1, 2].map(|a| (c.radii[a] * scale[a]).max(1e-6)),
+    if axes_are_identity(c.axes) && scale.iter().all(|s| *s >= 0.0) {
+        return Canopy {
+            centre: settle(c.centre),
+            radii: [0, 1, 2].map(|a| (c.radii[a] * scale[a]).max(1e-6)),
+            axes: c.axes,
+        };
     }
+    map_canopy(c, settle, |v| [0, 1, 2].map(|a| v[a] * scale[a]))
+}
+
+/// Whether `axes` is the identity basis.
+fn axes_are_identity(axes: [[f32; 3]; 3]) -> bool {
+    axes.iter().enumerate().all(|(k, row)| {
+        row.iter().enumerate().all(|(a, value)| {
+            let want = if k == a { 1.0 } else { 0.0 };
+            (*value - want).abs() <= 1e-7
+        })
+    })
+}
+
+/// `c` transformed by the orthonormal `frame`.
+fn rotated_canopy(c: Canopy, frame: Frame) -> Canopy {
+    Canopy {
+        centre: frame.apply_point(c.centre),
+        radii: c.radii,
+        axes: c.axes.map(|axis| frame.apply_vec(axis)),
+    }
+}
+
+/// `c` with its centre mapped as a point and its axes and radii by the linear map `map_vec`.
+fn map_canopy(
+    c: Canopy,
+    map_point: impl Fn([f32; 3]) -> [f32; 3],
+    map_vec: impl Fn([f32; 3]) -> [f32; 3],
+) -> Canopy {
+    let mut axes = c.axes;
+    let mut radii = c.radii;
+    for (((axis, old_radius), out_axis), out_radius) in c
+        .axes
+        .iter()
+        .zip(c.radii.iter())
+        .zip(axes.iter_mut())
+        .zip(radii.iter_mut())
+    {
+        let mapped = map_vec(*axis);
+        let len = dot(mapped, mapped).sqrt();
+        if len > 1e-6 {
+            *out_axis = mapped.map(|v| v / len);
+            *out_radius = (*old_radius * len).max(1e-6);
+        } else {
+            *out_radius = 1e-6;
+        }
+    }
+    Canopy {
+        centre: map_point(c.centre),
+        radii,
+        axes,
+    }
+}
+
+/// Appends `joints`' ranges as [`MeshPart`]s, mapping each pivot by `map_pivot`.
+fn append_joint_parts(
+    mesh: &mut OpenModelMesh,
+    starts: &[usize],
+    joints: &[JointSpan],
+    map_pivot: impl Fn([f32; 3]) -> [f32; 3],
+) {
+    let total = starts.last().copied().unwrap_or(0);
+    for span in joints {
+        let start = starts.get(span.part_range.start).copied().unwrap_or(total);
+        let end = starts.get(span.part_range.end).copied().unwrap_or(total);
+        mesh.parts.push(MeshPart {
+            triangles: start..end,
+            pivot: map_pivot(span.joint.pivot),
+            axis: span.joint.axis,
+            operand: span.joint.operand,
+        });
+    }
+}
+
+/// The signed principal axis `axis` names, when it is within `1e-5` of one.
+fn principal_axis(axis: [f32; 3]) -> Option<[f32; 3]> {
+    const AXES: [[f32; 3]; 6] = [
+        [1.0, 0.0, 0.0],
+        [-1.0, 0.0, 0.0],
+        [0.0, 1.0, 0.0],
+        [0.0, -1.0, 0.0],
+        [0.0, 0.0, 1.0],
+        [0.0, 0.0, -1.0],
+    ];
+    const TOL: f32 = 1e-5;
+    AXES.into_iter()
+        .find(|p| (0..3).all(|a| (axis[a] - p[a]).abs() <= TOL))
+}
+
+/// Whether all three scale factors agree within tolerance.
+fn is_uniform(factors: [f32; 3]) -> bool {
+    let lo = factors.iter().copied().fold(f32::INFINITY, f32::min);
+    let hi = factors.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+    hi - lo <= 1e-5 * hi.abs().max(lo.abs()).max(1.0)
+}
+
+/// Whether a fit's scale factors agree on every axis whose source span is positive.
+fn is_uniform_fit(factors: [f32; 3], source_lo: [f32; 3], source_hi: [f32; 3]) -> bool {
+    let mut reference: Option<f32> = None;
+    for a in 0..3 {
+        if source_hi[a] - source_lo[a] <= 0.0 {
+            continue;
+        }
+        match reference {
+            None => reference = Some(factors[a]),
+            Some(r) => {
+                if (factors[a] - r).abs() > 1e-5 * r.abs().max(1.0) {
+                    return false;
+                }
+            }
+        }
+    }
+    true
 }
 
 /// Appends `solid`'s triangles to `mesh` in `rgb` with `look`.
@@ -130,15 +743,21 @@ fn emit(solid: &Solid, rgb: [u8; 3], look: Look, mesh: &mut OpenModelMesh) {
     for (face, vertex_normals) in solid.faces.iter().zip(face_normals(solid, &smooth)) {
         let corners = solid.corners(*face);
         let flat = unit(facet(corners));
-        let normals = match look {
-            Look::Flat | Look::FlatShaded(_) => [flat; 3],
-            Look::Smooth => vertex_normals,
+        let (paint, normals) = match look {
+            Look::NightLit => (NIGHT_FACE_ENTRIES[0], [flat; 3]),
+            Look::Flat | Look::FlatShaded(_) => (0, [flat; 3]),
+            Look::Smooth => (0, vertex_normals),
             Look::Canopy(c) => {
                 let mut n = [[0.0; 3]; 3];
                 for (k, p) in corners.iter().enumerate() {
                     let own = vertex_normals.get(k).copied().unwrap_or(flat);
-                    let dome =
-                        unit([0, 1, 2].map(|a| (p[a] - c.centre[a]) / (c.radii[a] * c.radii[a])));
+                    let offset = [0, 1, 2].map(|a| p[a] - c.centre[a]);
+                    let local = [0, 1, 2].map(|i| dot(offset, c.axes[i]));
+                    let dome = unit([0, 1, 2].map(|a| {
+                        c.axes[0][a] * (local[0] / (c.radii[0] * c.radii[0]))
+                            + c.axes[1][a] * (local[1] / (c.radii[1] * c.radii[1]))
+                            + c.axes[2][a] * (local[2] / (c.radii[2] * c.radii[2]))
+                    }));
                     let lean = unit(
                         [0, 1, 2].map(|a| own[a] * (1.0 - CANOPY_LEAN) + dome[a] * CANOPY_LEAN),
                     );
@@ -146,14 +765,14 @@ fn emit(solid: &Solid, rgb: [u8; 3], look: Look, mesh: &mut OpenModelMesh) {
                         *slot = if dot(lean, lean) > 0.0 { lean } else { own };
                     }
                 }
-                n
+                (0, n)
             }
         };
         let colours = match look {
             Look::Canopy(c) | Look::FlatShaded(c) => corners.map(|p| shaded(rgb, p, c)),
-            Look::Flat | Look::Smooth => [rgb; 3],
+            Look::Flat | Look::Smooth | Look::NightLit => [rgb; 3],
         };
-        emit_face(mesh, corners, 0, colours, normals);
+        emit_face(mesh, corners, paint, colours, normals);
     }
 }
 
@@ -173,9 +792,11 @@ fn emit_face(
 
 /// `rgb` at `p`, darker low in the canopy and towards its middle, never lighter.
 fn shaded(rgb: [u8; 3], p: [f32; 3], c: Canopy) -> [u8; 3] {
-    let up = ((p[1] - c.centre[1]) / c.radii[1]).clamp(-1.0, 1.0) * 0.5 + 0.5;
+    let offset = [0, 1, 2].map(|a| p[a] - c.centre[a]);
+    let local = [0, 1, 2].map(|k| dot(offset, c.axes[k]));
+    let up = (local[1] / c.radii[1]).clamp(-1.0, 1.0) * 0.5 + 0.5;
     let out = [0, 2]
-        .map(|a| ((p[a] - c.centre[a]) / c.radii[a]).powi(2))
+        .map(|k| (local[k] / c.radii[k]).powi(2))
         .iter()
         .sum::<f32>()
         .sqrt()
@@ -234,7 +855,42 @@ fn face_normals<'a>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::solid::{BallTier, Face, ball, facing, unit};
+    use crate::solid::{BallTier, Face, ball, cross, facing, unit};
+
+    fn tri() -> Solid {
+        Solid {
+            verts: vec![[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            faces: vec![Face {
+                v: [0, 1, 2],
+                smooth: false,
+            }],
+        }
+    }
+
+    fn one_part(look: Look) -> Model {
+        let mut m = Model::new();
+        m.add(tri(), [10, 20, 30], look);
+        m
+    }
+
+    fn signed_volume(mesh: &OpenModelMesh) -> f32 {
+        mesh.triangles
+            .iter()
+            .map(|(corners, _)| {
+                let [a, b, c] = *corners;
+                dot(a, cross(b, c)) / 6.0
+            })
+            .sum()
+    }
+
+    fn assert_near(got: [f32; 3], want: [f32; 3]) {
+        for a in 0..3 {
+            assert!(
+                (got[a] - want[a]).abs() < 1e-4,
+                "{got:?} != {want:?} on axis {a}"
+            );
+        }
+    }
 
     #[test]
     fn finish_fills_the_box_on_the_floor_with_unit_normals() {
@@ -261,10 +917,7 @@ mod tests {
 
     #[test]
     fn a_canopy_only_darkens() {
-        let c = Canopy {
-            centre: [0.0; 3],
-            radii: [1.0; 3],
-        };
+        let c = Canopy::new([0.0; 3], [1.0; 3]);
         for p in [
             [0.0, -1.0, 0.0],
             [0.0, 0.0, 0.0],
@@ -357,10 +1010,7 @@ mod tests {
         assert_eq!(smooth.corner_normals, want_normals.to_vec());
         assert_eq!(smooth.corner_colours, vec![[rgb; 3]; solid.faces.len()]);
 
-        let canopy = Canopy {
-            centre: [0.5, 0.5, 0.5],
-            radii: [1.0, 1.0, 1.0],
-        };
+        let canopy = Canopy::new([0.5, 0.5, 0.5], [1.0; 3]);
         let mut shaded_mesh = OpenModelMesh::default();
         emit(&solid, rgb, Look::Canopy(canopy), &mut shaded_mesh);
         assert_eq!(shaded_mesh.triangles.len(), solid.faces.len());
@@ -370,5 +1020,431 @@ mod tests {
             let want = corners.map(|p| shaded(rgb, p, canopy));
             assert_eq!(shaded_mesh.corner_colours[i], want, "triangle {i}");
         }
+    }
+
+    #[test]
+    fn place_and_transforms_carry_solids_canopies_lamps_and_joints() {
+        let canopy = Canopy::new([1.0, 2.0, 3.0], [2.0, 1.0, 4.0]);
+        let mut inner = Model::new();
+        inner.add(tri(), [10, 20, 30], Look::Canopy(canopy));
+        inner.lamp([1.0, 0.0, 0.0], 217);
+        let mut bridged = Model::new();
+        bridged.add(tri(), [40, 50, 60], Look::Flat);
+        let joint = Joint {
+            pivot: [1.0, 2.0, 3.0],
+            axis: [0.0, 1.0, 0.0],
+            operand: 9,
+        };
+        inner.add_joint(joint, bridged).unwrap();
+
+        let yaw = Frame::yaw_deg(90.0);
+        let frame = yaw.then(Frame::translate([5.0, 6.0, 7.0]));
+        let mut outer = Model::new();
+        outer.place(&inner, frame);
+        outer.place_each(
+            &inner,
+            [
+                Frame::translate([0.0, 0.0, 0.0]),
+                Frame::translate([1.0, 0.0, 0.0]),
+            ],
+        );
+
+        assert_eq!(outer.parts.len(), 6, "three copies of two parts");
+        assert_eq!(outer.lamps.len(), 3);
+        assert_eq!(
+            outer.lamps[0].0,
+            frame.apply_point([1.0, 0.0, 0.0]),
+            "first lamp follows the frame"
+        );
+        assert_eq!(outer.lamps[1].0, [1.0, 0.0, 0.0]);
+        assert_eq!(outer.lamps[2].0, [2.0, 0.0, 0.0]);
+
+        assert_near(
+            outer.parts[0].solid.verts[0],
+            frame.apply_point([1.0, 0.0, 0.0]),
+        );
+        let Look::Canopy(first_canopy) = outer.parts[0].look else {
+            panic!("first part is a canopy");
+        };
+        assert_near(first_canopy.centre, frame.apply_point([1.0, 2.0, 3.0]));
+        assert_near(
+            first_canopy.axes[0],
+            yaw.apply_vec(Canopy::IDENTITY_AXES[0]),
+        );
+        assert_near(
+            first_canopy.axes[2],
+            yaw.apply_vec(Canopy::IDENTITY_AXES[2]),
+        );
+        assert_eq!(first_canopy.radii, [2.0, 1.0, 4.0]);
+
+        let ranges: Vec<Range<usize>> = outer
+            .joints
+            .iter()
+            .map(|span| span.part_range.clone())
+            .collect();
+        assert_eq!(ranges, vec![1..2, 3..4, 5..6], "rebased disjoint ranges");
+        for (span, expected_pivot) in outer.joints.iter().zip([
+            frame.apply_point(joint.pivot),
+            joint.pivot,
+            [joint.pivot[0] + 1.0, joint.pivot[1], joint.pivot[2]],
+        ]) {
+            assert_near(span.joint.pivot, expected_pivot);
+            assert_eq!(span.joint.axis, [0.0, 1.0, 0.0]);
+            assert_eq!(span.joint.operand, 9);
+        }
+
+        let mesh = outer.clone().finish_with([1.0; 3], FitMode::Exact);
+        let part_ranges: Vec<Range<usize>> = mesh
+            .parts
+            .iter()
+            .map(|part| part.triangles.clone())
+            .collect();
+        assert_eq!(part_ranges, vec![1..2, 3..4, 5..6]);
+        assert_eq!(mesh.parts[0].pivot, frame.apply_point(joint.pivot));
+        assert_eq!(mesh.parts[0].axis, [0.0, 1.0, 0.0]);
+
+        let fluent = inner.clone().yaw_deg(90.0).translate([5.0, 6.0, 7.0]);
+        assert_eq!(
+            fluent.parts[0].solid.verts[0], outer.parts[0].solid.verts[0],
+            "yaw then translate matches place"
+        );
+        assert_eq!(fluent.lamps[0].0, outer.lamps[0].0);
+    }
+
+    #[test]
+    fn mirror_keeps_winding_and_reflects_joint_axes_as_pseudovectors() {
+        let mut m = Model::new();
+        m.add(ball(BallTier::Ico), [10, 20, 30], Look::Flat);
+        for (axis, pivot, operand) in [
+            ([1.0, 0.0, 0.0], [1.0, 2.0, 3.0], 1),
+            ([0.0, 1.0, 0.0], [-2.0, 4.0, 6.0], 2),
+            ([0.0, 0.0, 1.0], [0.5, -1.0, 7.0], 3),
+        ] {
+            let mut child = Model::new();
+            child.add(ball(BallTier::Ring), [40, 50, 60], Look::Flat);
+            m.add_joint(
+                Joint {
+                    pivot,
+                    axis,
+                    operand,
+                },
+                child,
+            )
+            .unwrap();
+        }
+        let before = m.clone().finish_with([1.0; 3], FitMode::Exact);
+        assert!(signed_volume(&before) > 0.0, "outward before mirror");
+        let original = m.bounds().unwrap();
+
+        let mirrored = m.clone().mirror(Axis::X);
+        let after = mirrored.clone().finish_with([1.0; 3], FitMode::Exact);
+        let volume = signed_volume(&after);
+        assert!(
+            volume > 0.0,
+            "mirrored winding still faces outward: {volume}"
+        );
+        assert!((volume - signed_volume(&before)).abs() < 1e-4);
+
+        let bounds = mirrored.bounds().unwrap();
+        assert!(
+            (bounds.min()[0] + original.max()[0]).abs() < 1e-5,
+            "x bounds swap under mirror"
+        );
+        assert!((bounds.max()[0] + original.min()[0]).abs() < 1e-5);
+
+        let want_axes = [[1.0, 0.0, 0.0], [0.0, -1.0, 0.0], [0.0, 0.0, -1.0]];
+        let want_pivots = [[-1.0, 2.0, 3.0], [2.0, 4.0, 6.0], [-0.5, -1.0, 7.0]];
+        for ((span, axis), pivot) in mirrored.joints.iter().zip(want_axes).zip(want_pivots) {
+            assert_eq!(span.joint.axis, axis);
+            assert_eq!(span.joint.pivot, pivot);
+        }
+        for (part, axis) in after.parts.iter().zip(want_axes) {
+            assert_eq!(part.axis, axis);
+        }
+        assert_eq!(
+            mirrored,
+            m.clone().apply(Frame::mirror(Axis::X)),
+            "mirror is a reflected frame application"
+        );
+    }
+
+    #[test]
+    fn add_joint_rejects_lamps_nesting_zero_and_non_principal_axes() {
+        let joint = Joint {
+            pivot: [0.0; 3],
+            axis: [0.0, 1.0, 0.0],
+            operand: 3,
+        };
+
+        let mut lamped = one_part(Look::Flat);
+        lamped.lamp([0.0; 3], 217);
+        let mut m = Model::new();
+        assert_eq!(
+            m.add_joint(joint, lamped).unwrap_err(),
+            JointError::LampsInJoint
+        );
+        assert!(
+            m.parts.is_empty() && m.joints.is_empty(),
+            "unchanged on error"
+        );
+
+        let mut nested = one_part(Look::Flat);
+        nested.add_joint(joint, one_part(Look::Flat)).unwrap();
+        assert_eq!(
+            m.add_joint(joint, nested).unwrap_err(),
+            JointError::NestedJoint
+        );
+
+        assert_eq!(
+            m.add_joint(
+                Joint {
+                    operand: 0,
+                    ..joint
+                },
+                one_part(Look::Flat)
+            )
+            .unwrap_err(),
+            JointError::ZeroOperand
+        );
+
+        for axis in [
+            [1.0, 1.0, 0.0],
+            [0.0, 0.0, 0.0],
+            [0.0, 0.5, 0.0],
+            [1.0, 0.0, 1e-3],
+        ] {
+            assert_eq!(
+                m.add_joint(Joint { axis, ..joint }, one_part(Look::Flat))
+                    .unwrap_err(),
+                JointError::NonPrincipalAxis,
+                "{axis:?}"
+            );
+        }
+        assert!(
+            m.parts.is_empty() && m.joints.is_empty(),
+            "unchanged on error"
+        );
+
+        let near = Joint {
+            axis: [0.0, 1.0, 1e-7],
+            ..joint
+        };
+        m.add_joint(near, one_part(Look::Flat)).unwrap();
+        assert_eq!(m.joints.len(), 1);
+        assert_eq!(m.joints[0].joint.axis, [0.0, 1.0, 0.0], "snapped principal");
+        assert_eq!(m.joints[0].part_range, 0..1);
+    }
+
+    #[test]
+    fn try_add_spends_budget_and_leaves_everything_on_rejection() {
+        let mut child = Model::new();
+        child.add(ball(BallTier::Ico), [1, 2, 3], Look::Flat);
+        child.lamp([0.0, 1.0, 0.0], 217);
+        let tris = child.tris();
+        assert_eq!(tris, 20);
+
+        let mut budget = Budget(tris - 1);
+        let mut m = Model::new();
+        assert!(!m.try_add(&mut budget, child.clone()));
+        assert_eq!(budget.left(), tris - 1, "budget untouched");
+        assert_eq!(m.tris(), 0, "model untouched");
+        assert!(m.lamps.is_empty());
+
+        let mut budget = Budget(tris);
+        assert!(m.try_add(&mut budget, child));
+        assert_eq!(budget.left(), 0);
+        assert_eq!(m.tris(), tris);
+        assert_eq!(m.lamps.len(), 1);
+
+        let mut jointed = Model::new();
+        jointed.add(tri(), [1, 2, 3], Look::Flat);
+        jointed
+            .add_joint(
+                Joint {
+                    pivot: [0.0; 3],
+                    axis: [0.0, 1.0, 0.0],
+                    operand: 1,
+                },
+                one_part(Look::Flat),
+            )
+            .unwrap();
+        let mut budget = Budget(2);
+        assert!(m.try_add(&mut budget, jointed));
+        assert_eq!(m.joints[0].part_range, 2..3, "rebased by push");
+    }
+
+    #[test]
+    fn night_lit_emits_palette_213_with_facet_normals_and_plain_corners() {
+        let rgb = [70, 80, 90];
+        let solid = tri();
+        let flat = unit(facet(solid.corners(solid.faces[0])));
+        let mut m = Model::new();
+        m.add(solid, rgb, Look::NightLit);
+        let mesh = m.finish_with([10.0, 10.0, 10.0], FitMode::Exact);
+        assert_eq!(mesh.triangles.len(), 1);
+        assert_eq!(mesh.triangles[0].1, 213);
+        assert_eq!(mesh.triangles[0].1, NIGHT_FACE_ENTRIES[0]);
+        assert_eq!(mesh.corner_colours, vec![[rgb; 3]]);
+        assert_eq!(mesh.corner_normals, vec![[flat; 3]]);
+    }
+
+    #[test]
+    fn rotated_canopy_shades_along_its_rotated_up_axis() {
+        let rgb = [100, 150, 50];
+        let rotated_axes = [[0.0, 1.0, 0.0], [-1.0, 0.0, 0.0], [0.0, 0.0, 1.0]];
+        let c = Canopy {
+            centre: [0.0; 3],
+            radii: [2.0, 1.0, 4.0],
+            axes: rotated_axes,
+        };
+        let top =
+            [0, 1, 2].map(|a| c.centre[a] + c.axes[0][a] * c.radii[0] + c.axes[1][a] * c.radii[1]);
+        let bottom = [0, 1, 2].map(|a| c.centre[a] - c.axes[1][a] * c.radii[1]);
+        assert_eq!(top, [-1.0, 2.0, 0.0]);
+        assert_eq!(shaded(rgb, top, c), rgb, "top outside keeps the colour");
+        let dark = shaded(rgb, bottom, c);
+        assert!(dark[0] < rgb[0] && dark[1] < rgb[1] && dark[2] < rgb[2]);
+        assert_eq!(dark, rgb.map(|v| to_u8(f32::from(v) * 0.7)));
+
+        let mut m = Model::new();
+        m.add(
+            tri(),
+            rgb,
+            Look::Canopy(Canopy::new([0.0; 3], [2.0, 1.0, 4.0])),
+        );
+        let rotated = m.rotate_deg(Axis::Z, 90.0);
+        let Look::Canopy(rc) = &rotated.parts[0].look else {
+            panic!("rotated part keeps its canopy");
+        };
+        assert_near(rc.axes[1], [-1.0, 0.0, 0.0]);
+        assert_near(rc.axes[0], [0.0, 1.0, 0.0]);
+
+        let stretched = settled(c, |p| p, [2.0, 2.0, 2.0]);
+        assert_eq!(stretched.axes, rotated_axes);
+        assert_eq!(stretched.radii, [4.0, 2.0, 8.0]);
+        assert_eq!(shaded(rgb, [-2.0, 4.0, 0.0], stretched), rgb);
+
+        let near_top = Solid {
+            verts: vec![[-0.8, 0.2, 0.0], [-0.8, -0.2, 0.0], [-0.8, 0.0, 0.3]],
+            faces: vec![Face {
+                v: [0, 1, 2],
+                smooth: false,
+            }],
+        };
+        let mut mesh = OpenModelMesh::default();
+        emit(&near_top, rgb, Look::Canopy(c), &mut mesh);
+        for normals in &mesh.corner_normals {
+            for normal in normals {
+                assert!(
+                    normal[0] < 0.0,
+                    "normals lean along rotated up (-x): {normal:?}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn nonuniform_scale_and_fit_guard_jointed_models() {
+        let mut m = Model::new();
+        let mut child = Model::new();
+        child.add(ball(BallTier::Ring), [1, 2, 3], Look::Flat);
+        m.add_joint(
+            Joint {
+                pivot: [1.0, 0.0, 0.0],
+                axis: [0.0, 1.0, 0.0],
+                operand: 2,
+            },
+            child,
+        )
+        .unwrap();
+
+        assert_eq!(
+            m.clone().try_scale([2.0, 1.0, 1.0]),
+            Err(JointError::NonUniformJointTransform)
+        );
+        let scaled = m.clone().try_scale([2.0, 2.0, 2.0]).unwrap();
+        assert_eq!(scaled.joints[0].joint.pivot, [2.0, 0.0, 0.0]);
+        assert_eq!(scaled.joints[0].joint.axis, [0.0, 1.0, 0.0]);
+        let source = m.bounds().unwrap();
+        assert_near(
+            scaled.bounds().unwrap().min(),
+            source.min().map(|v| v * 2.0),
+        );
+
+        let target = Box3::from_min_max([0.0, 0.0, 0.0], [4.0, 2.0, 2.0]).unwrap();
+        assert_eq!(
+            m.clone().try_fit(target),
+            Err(JointError::NonUniformJointTransform)
+        );
+        let target_lo = [1.0, 2.0, 3.0];
+        let square = Box3::from_min_max(
+            target_lo,
+            [0, 1, 2].map(|a| target_lo[a] + 2.0 * source.size()[a]),
+        )
+        .unwrap();
+        let fitted = m.clone().try_fit(square).unwrap();
+        let fitted_bounds = fitted.bounds().unwrap();
+        assert_near(fitted_bounds.min(), square.min());
+        assert_near(fitted_bounds.max(), square.max());
+        let pivot = [1.0, 0.0, 0.0];
+        let want_pivot = [0, 1, 2].map(|a| {
+            let t = (pivot[a] - source.min()[a]) / source.size()[a];
+            square.min()[a] + square.size()[a] * t
+        });
+        assert_near(fitted.joints[0].joint.pivot, want_pivot);
+        assert_eq!(fitted.joints[0].joint.axis, [0.0, 1.0, 0.0]);
+
+        let plain = one_part(Look::Flat);
+        let stretched = plain.fit(square);
+        assert_near(stretched.bounds().unwrap().min(), square.min());
+    }
+
+    #[test]
+    fn mirror_and_merge_duplicates_parts_lamps_and_joints() {
+        let mut m = one_part(Look::Flat);
+        m.lamp([1.0, 2.0, 3.0], 217);
+        // A jointed part cannot have lamps; the parent keeps the lamp.
+        let joint_child = one_part(Look::Flat);
+        m.add_joint(
+            Joint {
+                pivot: [1.0, 2.0, 3.0],
+                axis: [0.0, 1.0, 0.0],
+                operand: 5,
+            },
+            joint_child,
+        )
+        .unwrap();
+        let merged = m.mirror_and_merge(Axis::X);
+        assert_eq!(merged.parts.len(), 4);
+        assert_eq!(merged.lamps.len(), 2);
+        assert_eq!(merged.joints.len(), 2);
+        let ranges: Vec<Range<usize>> = merged
+            .joints
+            .iter()
+            .map(|span| span.part_range.clone())
+            .collect();
+        assert_eq!(ranges, vec![1..2, 3..4]);
+        assert_eq!(merged.joints[0].joint.axis, [0.0, 1.0, 0.0]);
+        assert_eq!(merged.joints[1].joint.axis, [0.0, -1.0, 0.0]);
+    }
+
+    #[test]
+    fn bounds_and_at_use_the_floor_centre() {
+        let mut empty = Model::new();
+        assert_eq!(empty.bounds(), None);
+        empty = empty.at([5.0, 6.0, 7.0]);
+        assert_eq!(empty.bounds(), None);
+
+        let mut m = Model::new();
+        m.add(
+            ball(BallTier::Ring).fit([0.0, 0.0, 0.0], [2.0, 3.0, 4.0]),
+            [10, 20, 30],
+            Look::Flat,
+        );
+        let placed = m.at([10.0, 5.0, -2.0]);
+        let b = placed.bounds().unwrap();
+        assert_near(b.min(), [9.0, 5.0, -4.0]);
+        assert_near(b.max(), [11.0, 8.0, 0.0]);
+        assert_near(b.bottom_center(), [10.0, 5.0, -2.0]);
     }
 }

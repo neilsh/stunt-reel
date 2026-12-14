@@ -160,10 +160,10 @@ impl Frame {
     /// The ellipsoid filling the box's band from `y0` to `y1` (fractions of the height).
     fn band(self, y0: f32, y1: f32) -> Canopy {
         let [w, h, l] = self.0;
-        Canopy {
-            centre: [0.0, f32::midpoint(y0, y1) * h, 0.0],
-            radii: [w / 2.0, ((y1 - y0) / 2.0 * h).max(1e-3), l / 2.0],
-        }
+        Canopy::new(
+            [0.0, f32::midpoint(y0, y1) * h, 0.0],
+            [w / 2.0, ((y1 - y0) / 2.0 * h).max(1e-3), l / 2.0],
+        )
     }
 }
 
@@ -438,10 +438,7 @@ fn clump(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, lobes: u8) {
         ));
     }
     let [w, h, l] = frame.0;
-    let canopy = Canopy {
-        centre: [0.0, 0.0, 0.0],
-        radii: [w / 2.0, h, l / 2.0],
-    };
+    let canopy = Canopy::new([0.0, 0.0, 0.0], [w / 2.0, h, l / 2.0]);
     balls(m, b, t, &cells, canopy, 0);
 }
 
@@ -475,10 +472,7 @@ fn palm(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, bare: f32, frond
         );
     }
     let n = afford(*b, frond_cost, fronds);
-    let canopy = Canopy {
-        centre: top,
-        radii: [w / 2.0, (h * 0.35).max(1e-3), l / 2.0],
-    };
+    let canopy = Canopy::new(top, [w / 2.0, (h * 0.35).max(1e-3), l / 2.0]);
     let spin = shape.range(0.0, TAU / n as f32);
     for k in 0..n {
         if !b.spend(frond_cost) {
