@@ -43,7 +43,7 @@ Explicit non-goals: no 3D boolean CSG (`hole`, `pocket`, `fillet`), no post-proc
 ## Adding a template
 
 1. Implement `Template` in the template's module and add its type to the `register_templates!` list in [`template.rs`](src/template.rs), which generates `TEMPLATES`, `build_row` and `check_row` from that single list.
-2. Write the template's unit test with [`testing::check_template`](src/testing.rs), giving each row a `TemplateCase { label, params, toml }` and passing `(tris, near)` pairs for real `budget(tris, near)` values; `Template::FLOOR` and a budget above 2000 are always checked too.
+2. Write the template's unit test with [`testing::check_template`](src/testing.rs), giving each row a `TemplateCase { label, params, toml, flat }` and passing `(tris, near)` pairs for real `budget(tris, near)` values; `Template::FLOOR` and a budget above 2000 are always checked too. Set `flat` only for zero-height props, which the harness checks with zero-height sites; `FitMode::Exact` containment is checked in the mesh's yawed local box.
 3. Keep the template's unique behaviour assertions in focused tests beside the shared harness checks.
 `testing` is compiled only under `#[cfg(test)]`, so no test code reaches release or WASM builds.
 

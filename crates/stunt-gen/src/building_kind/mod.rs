@@ -1273,6 +1273,7 @@ mod tests {
             label,
             params,
             toml: text,
+            flat: false,
         }
     }
 

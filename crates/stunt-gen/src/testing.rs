@@ -11,7 +11,8 @@ use crate::model::{FitMode, Model};
 use crate::solid::{dot, facet};
 use crate::template::{Site, Template};
 
-/// One test row: its label, its typed parameters and the TOML row it parses from.
+/// One test row: its label, its typed parameters, the TOML row it parses from and whether it is
+/// a flat prop.
 #[derive(Clone, Debug)]
 pub struct TemplateCase<'a, P> {
     /// The case's name in assertion messages.
@@ -20,6 +21,9 @@ pub struct TemplateCase<'a, P> {
     pub params: P,
     /// The row's parameters as a TOML inline table.
     pub toml: &'a str,
+    /// Whether the row is a flat prop, built with zero-height sites and required to have zero
+    /// height.
+    pub flat: bool,
 }
 
 /// What [`check_template`] expects of the template's meshes.
@@ -35,17 +39,24 @@ pub struct CheckOpts {
 
 const SEEDS: [u32; 3] = [0, 7, 542];
 
-const SIZES: [[f32; 3]; 3] = [[4.0, 6.0, 4.0], [16.0, 6.0, 4.0], [4.0, 6.0, 16.0]];
+static SIZES: [[f32; 3]; 3] = [[4.0, 6.0, 4.0], [16.0, 6.0, 4.0], [4.0, 6.0, 16.0]];
 
-const FLAT_SIZES: [[f32; 3]; 3] = [[4.0, 0.0, 4.0], [16.0, 0.0, 4.0], [4.0, 0.0, 16.0]];
+static FLAT_SIZES: [[f32; 3]; 3] = [[4.0, 0.0, 4.0], [16.0, 0.0, 4.0], [4.0, 0.0, 16.0]];
+
+/// The site sizes to try for a case: zero-height boxes for a flat case, else the standing boxes.
+fn site_sizes(flat: bool) -> &'static [[f32; 3]; 3] {
+    if flat { &FLAT_SIZES } else { &SIZES }
+}
 
 /// Checks `T` over `cases`, seeds, box aspect ratios and budgets derived from `row_budgets`.
 ///
 /// Each point builds directly through [`Template::build`] and through [`crate::build_row`], then
 /// checks both meshes for budget, geometry, fill or containment, grounding, determinism and
-/// aligned corner data. `row_budgets` holds `(tris, near)` pairs passed to [`crate::budget`];
-/// [`Template::FLOOR`] and a budget above 2000 are always included. Invalid TOML parameters must
-/// fail [`crate::check_row`], and budgets below [`Template::FLOOR`] must not panic.
+/// aligned corner data. A case's `flat` input selects zero-height sites and requires zero height;
+/// other cases use standing sites. `row_budgets` holds `(tris, near)` pairs passed to
+/// [`crate::budget`]; [`Template::FLOOR`] and a budget above 2000 are always included. Invalid
+/// TOML parameters must fail [`crate::check_row`], and budgets below [`Template::FLOOR`] must
+/// not panic.
 ///
 /// # Panics
 /// When any assertion fails.
@@ -77,8 +88,6 @@ pub fn check_template<T: Template>(
     budgets.push(crate::budget(2500, 1));
     budgets.sort_unstable();
     budgets.dedup();
-    let largest = budgets.last().copied().unwrap_or(T::FLOOR);
-
     for case in cases {
         let value = toml_row(case.toml);
         crate::check_row(T::NAME, value.clone()).unwrap_or_else(|err| {
@@ -88,12 +97,8 @@ pub fn check_template<T: Template>(
                 case.label
             );
         });
-        let sizes = if opts.fit == FitMode::Exact && is_flat::<T>(case, largest) {
-            FLAT_SIZES
-        } else {
-            SIZES
-        };
-        for size in sizes {
+        let sizes = site_sizes(case.flat);
+        for &size in sizes {
             for seed in SEEDS {
                 for &budget in &budgets {
                     let site = Site { size, seed, budget };
@@ -107,8 +112,8 @@ pub fn check_template<T: Template>(
                     let direct = m.finish_with(site.size, T::FIT);
                     let row = crate::build_row(T::NAME, value.clone(), &site)
                         .unwrap_or_else(|err| panic!("{what}: build_row failed: {err}"));
-                    check_mesh(&direct, &site, opts, &format!("{what} direct"));
-                    check_mesh(&row, &site, opts, &what);
+                    check_mesh(&direct, &site, opts, case.flat, &format!("{what} direct"));
+                    check_mesh(&row, &site, opts, case.flat, &what);
                     assert_eq!(direct, row, "{what}: direct and row builds differ");
                 }
             }
@@ -116,7 +121,7 @@ pub fn check_template<T: Template>(
         if T::FLOOR > 0 {
             for budget in [0, T::FLOOR - 1] {
                 let site = Site {
-                    size: SIZES[0],
+                    size: sizes[0],
                     seed: SEEDS[0],
                     budget,
                 };
@@ -152,30 +157,7 @@ fn toml_row(text: &str) -> toml::Value {
         .unwrap_or_else(|| panic!("test row has no value: {text}"))
 }
 
-fn is_flat<T: Template>(case: &TemplateCase<'_, T::Params>, budget: u32) -> bool {
-    let site = Site {
-        size: SIZES[0],
-        seed: SEEDS[0],
-        budget,
-    };
-    let mut m = Model::new();
-    T::build(&case.params, &site, &mut m);
-    let mesh = m.finish_with(site.size, T::FIT);
-    if mesh.triangles.is_empty() {
-        return false;
-    }
-    let mut lo = f32::INFINITY;
-    let mut hi = f32::NEG_INFINITY;
-    for (corners, _) in &mesh.triangles {
-        for corner in corners {
-            lo = lo.min(corner[1]);
-            hi = hi.max(corner[1]);
-        }
-    }
-    lo.abs() <= 1e-4 && hi.abs() <= 1e-4
-}
-
-fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, what: &str) {
+fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, what: &str) {
     let n = mesh.triangles.len();
     let tris = u32::try_from(n).unwrap_or(u32::MAX);
     assert!(
@@ -252,6 +234,13 @@ fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, what: &str) {
         }
     }
     assert!(lo[1].abs() <= 1e-4, "{what}: floor is at {}", lo[1]);
+    if flat {
+        assert!(
+            hi[1] - lo[1] <= 1e-4,
+            "{what}: flat mesh has height {}",
+            hi[1] - lo[1]
+        );
+    }
     match opts.fit {
         FitMode::Stretch => {
             for axis in 0..3 {
@@ -265,8 +254,14 @@ fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, what: &str) {
         }
         FitMode::Exact => {
             let tol = 1e-3 * site.size.iter().copied().fold(1.0f32, f32::max);
-            let box_lo = [-site.size[0] / 2.0, 0.0, -site.size[2] / 2.0];
-            let box_hi = [site.size[0] / 2.0, site.size[1], site.size[2] / 2.0];
+            let turns = mesh.yaw_quarters % 4;
+            let (local_width, local_length) = if turns % 2 == 1 {
+                (site.size[2], site.size[0])
+            } else {
+                (site.size[0], site.size[2])
+            };
+            let box_lo = [-local_width / 2.0, 0.0, -local_length / 2.0];
+            let box_hi = [local_width / 2.0, site.size[1], local_length / 2.0];
             for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
                 for corner in corners {
                     for axis in 0..3 {
@@ -274,7 +269,7 @@ fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, what: &str) {
                             corner[axis] >= box_lo[axis] - tol
                                 && corner[axis] <= box_hi[axis] + tol,
                             "{what}: triangle {index} vertex {corner:?} outside Exact box \
-                             {box_lo:?}..{box_hi:?}"
+                             {box_lo:?}..{box_hi:?} at yaw {turns}"
                         );
                     }
                 }
@@ -301,4 +296,134 @@ fn is_closed(mesh: &OpenModelMesh) -> bool {
         && edges
             .iter()
             .all(|&(a, b)| edges.binary_search(&(b, a)).is_ok())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::Look;
+    use crate::solid::{facing, taper_box};
+
+    const EXTENTS: [f32; 3] = [16.0, 6.0, 4.0];
+    const FLAT_EXTENTS: [f32; 3] = [16.0, 0.0, 4.0];
+
+    fn test_site(size: [f32; 3]) -> Site {
+        Site {
+            size,
+            seed: 0,
+            budget: 200,
+        }
+    }
+
+    /// A non-square Exact fixture occupying the local box of a yawed prop.
+    fn box_fixture(size: [f32; 3], geometry_yaw: u8, mesh_yaw: u8) -> OpenModelMesh {
+        let (width, length) = if geometry_yaw % 2 == 1 {
+            (size[2], size[0])
+        } else {
+            (size[0], size[2])
+        };
+        let mut m = Model::new();
+        m.add(
+            taper_box([0.0; 4], true).fit(
+                [-width / 2.0, 0.0, -length / 2.0],
+                [width / 2.0, size[1], length / 2.0],
+            ),
+            [40, 80, 120],
+            Look::Flat,
+        );
+        let mut mesh = m.finish_with(size, FitMode::Exact);
+        mesh.yaw_quarters = mesh_yaw;
+        mesh
+    }
+
+    #[test]
+    fn exact_containment_uses_the_yawed_non_square_local_box() {
+        let site = test_site(EXTENTS);
+        let opts = CheckOpts {
+            fit: FitMode::Exact,
+            closed_solids: true,
+            allow_empty: false,
+        };
+        check_mesh(
+            &box_fixture(EXTENTS, 1, 1),
+            &site,
+            opts,
+            false,
+            "yawed non-square Exact fixture",
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "outside Exact box")]
+    fn exact_containment_rejects_a_mis_yawed_non_square_fixture() {
+        let site = test_site(EXTENTS);
+        let opts = CheckOpts {
+            fit: FitMode::Exact,
+            closed_solids: true,
+            allow_empty: false,
+        };
+        check_mesh(
+            &box_fixture(EXTENTS, 1, 0),
+            &site,
+            opts,
+            false,
+            "mis-yawed non-square Exact fixture",
+        );
+    }
+
+    #[test]
+    fn flat_exact_fixture_is_checked_at_zero_height_under_yaw() {
+        let site = test_site(FLAT_EXTENTS);
+        let (width, length) = (FLAT_EXTENTS[2], FLAT_EXTENTS[0]);
+        let ring = [
+            [-width / 2.0, 0.0, -length / 2.0],
+            [width / 2.0, 0.0, -length / 2.0],
+            [width / 2.0, 0.0, length / 2.0],
+            [-width / 2.0, 0.0, length / 2.0],
+        ];
+        let mut m = Model::new();
+        m.add(facing(&ring, [0.0, 1.0, 0.0]), [40, 80, 120], Look::Flat);
+        let mut mesh = m.finish_with(FLAT_EXTENTS, FitMode::Exact);
+        mesh.yaw_quarters = 1;
+        let opts = CheckOpts {
+            fit: FitMode::Exact,
+            closed_solids: false,
+            allow_empty: false,
+        };
+        check_mesh(
+            &mesh,
+            &site,
+            opts,
+            true,
+            "yawed non-square flat Exact fixture",
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "flat mesh has height")]
+    fn flat_input_rejects_a_mesh_that_regains_height() {
+        let site = test_site(FLAT_EXTENTS);
+        let mut m = Model::new();
+        m.add(
+            taper_box([0.0; 4], true).fit([-2.0, 0.0, -8.0], [2.0, 3.0, 8.0]),
+            [40, 80, 120],
+            Look::Flat,
+        );
+        let mut mesh = m.finish_with(FLAT_EXTENTS, FitMode::Exact);
+        mesh.yaw_quarters = 1;
+        let opts = CheckOpts {
+            fit: FitMode::Exact,
+            closed_solids: true,
+            allow_empty: false,
+        };
+        check_mesh(&mesh, &site, opts, true, "height regression in flat case");
+    }
+
+    #[test]
+    fn flat_case_input_selects_zero_height_sites() {
+        assert_eq!(site_sizes(true), &FLAT_SIZES);
+        assert!(FLAT_SIZES.iter().all(|size| size[1] == 0.0));
+        assert_eq!(site_sizes(false), &SIZES);
+        assert!(SIZES.iter().all(|size| size[1] > 0.0));
+    }
 }
