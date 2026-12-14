@@ -198,6 +198,21 @@ solid = true
 generator = "scenery:hills:crossroads:2"
 
 [[prop]]
+id = 0x044C
+solid = true
+generator = "scenery:ramps:diag:truss"
+
+[[prop]]
+id = 0x044E
+solid = true
+generator = "scenery:ramps:diag:deck"
+
+[[prop]]
+id = 0x044F
+solid = true
+generator = "scenery:ramps:diag:cable"
+
+[[prop]]
 id = 0x0456
 solid = true
 generator = "scenery:roads:sparse"

@@ -72,7 +72,7 @@ generator = "bridge:deck"
 [[prop]]
 id = 0x0238
 solid = true
-generator = "bridge:deck"
+generator = "scenery:ramp:grey"
 
 [[prop]]
 id = 0x023D
@@ -424,7 +424,7 @@ id = 0x036D
 min = [-20.0, 0.0, -8.0]
 max = [20.0, 9.0, 8.0]
 solid = true
-generator = "bridge:piers"
+generator = "terrain:embankment:river"
 
 [[prop]]
 id = 0x0376
@@ -701,12 +701,12 @@ generator = "ramp"
 [[prop]]
 id = 0x0444
 solid = true
-generator = "bridge:piers"
+generator = "bridge:span:brace"
 
 [[prop]]
 id = 0x044D
 solid = true
-generator = "bridge:deck"
+generator = "scenery:ramps:diag:truss"
 
 [[prop]]
 id = 0x045F
@@ -775,21 +775,21 @@ id = 0x0573
 min = [-20.0, 0.0, -8.0]
 max = [20.0, 9.0, 8.0]
 solid = true
-generator = "bridge:piers"
+generator = "terrain:channel:cross"
 
 [[prop]]
 id = 0x0574
 min = [-20.0, 0.0, -8.0]
 max = [20.0, 9.0, 8.0]
 solid = true
-generator = "bridge:piers"
+generator = "terrain:channel:cut"
 
 [[prop]]
 id = 0x0575
 min = [-20.0, 0.0, -8.0]
 max = [20.0, 9.0, 8.0]
 solid = true
-generator = "bridge:piers"
+generator = "terrain:channel:cut"
 
 [[prop]]
 id = 0x0576
@@ -811,7 +811,7 @@ generator = "landmark:platform:oil"
 [[prop]]
 id = 0x058A
 solid = true
-generator = "bridge:deck"
+generator = "bridge:arch:foot"
 
 [[prop]]
 id = 0x058C
@@ -902,7 +902,7 @@ id = 0x05D8
 min = [-1.5, 0.0, -6.0]
 max = [1.5, 10.3, 6.0]
 solid = true
-generator = "bridge:piers"
+generator = "bridge:pier:arch"
 
 [[prop]]
 id = 0x05E0

@@ -151,6 +151,11 @@ generator = "arch:tan"
 yaw = 1
 
 [[prop]]
+id = 0x034D
+solid = true
+generator = "terrain:aqueduct:trough"
+
+[[prop]]
 id = 0x0358
 solid = true
 generator = "lot:house:2"

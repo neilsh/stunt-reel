@@ -51,16 +51,6 @@ generator = "bridge:truss"
 yaw = 1
 
 [[prop]]
-id = 0x023F
-solid = true
-generator = "bridge:deck"
-
-[[prop]]
-id = 0x0240
-solid = true
-generator = "bridge:deck"
-
-[[prop]]
 id = 0x024D
 solid = true
 generator = "bridge:truss"
@@ -231,11 +221,6 @@ solid = true
 generator = "bridge:hangers"
 
 [[prop]]
-id = 0x034D
-solid = true
-generator = "bridge:deck"
-
-[[prop]]
 id = 0x03D1
 solid = true
 generator = "bridge:overpass"
@@ -246,29 +231,9 @@ solid = true
 generator = "bridge:overpass"
 
 [[prop]]
-id = 0x044C
-solid = true
-generator = "bridge:deck"
-
-[[prop]]
-id = 0x044E
-solid = true
-generator = "bridge:deck"
-
-[[prop]]
-id = 0x044F
-solid = true
-generator = "bridge:deck"
-
-[[prop]]
-id = 0x058B
-solid = true
-generator = "bridge:deck"
-
-[[prop]]
 id = 0x05D9
 solid = true
-generator = "bridge:piers"
+generator = "bridge:pier:trestle"
 
 [[prop]]
 id = 0x4029
@@ -276,16 +241,6 @@ solid = true
 generator = "bridge:draw"
 
 [[prop]]
-id = 0x4034
-solid = true
-generator = "bridge:deck"
-
-[[prop]]
-id = 0x4035
-solid = true
-generator = "bridge:deck"
-
-[[prop]]
 id = 0x406A
 solid = true
-generator = "bridge:deck"
+generator = "bridge:rope:planks"

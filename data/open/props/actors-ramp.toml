@@ -3,6 +3,16 @@
 group = "actors-ramp"
 
 [[prop]]
+id = 0x023F
+solid = true
+generator = "ramp:thin:rev"
+
+[[prop]]
+id = 0x0240
+solid = true
+generator = "ramp:thin"
+
+[[prop]]
 id = 0x036A
 solid = true
 generator = "ramp"
@@ -51,3 +61,8 @@ generator = "ramp:road"
 id = 0x045D
 solid = true
 generator = "ramp:road"
+
+[[prop]]
+id = 0x058B
+solid = true
+generator = "ramp:plank:peaked"

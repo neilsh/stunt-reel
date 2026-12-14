@@ -66,8 +66,24 @@ pub(super) const SOLID: &[&str] = &[
     "bridge:hangers",
     "bridge:hangers:up",
     "bridge:truss",
-    "bridge:piers",
     "bridge:pier",
+    "bridge:arch:foot",
+    "bridge:pier:arch",
+    "bridge:pier:trestle",
+    "bridge:rope:planks",
+    "bridge:span:brace",
+    "ramp:plank:peaked",
+    "ramp:thin",
+    "ramp:thin:rev",
+    "scenery:ramp:grey",
+    "scenery:ramps:diag:cable",
+    "scenery:ramps:diag:deck",
+    "scenery:ramps:diag:truss",
+    "sign:gantry:green",
+    "terrain:aqueduct:trough",
+    "terrain:channel:cross",
+    "terrain:channel:cut",
+    "terrain:embankment:river",
     "ramp",
     "ramp:road",
     "hill:peak:sand",
@@ -202,6 +218,9 @@ const CLOUD: Paint = Paint {
 
 /// The mesh of generator `name` from this module, if it is one.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
+    if let Some(mesh) = one_off_mesh(name) {
+        return Some(mesh);
+    }
     Some(match name {
         "flat:road" => flat_road(),
         "flat:road:4m" => flat_road_4m(),
@@ -249,7 +268,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "bridge:hangers" => bridge_hangers(false),
         "bridge:hangers:up" => bridge_hangers(true),
         "bridge:truss" => bridge_truss(),
-        "bridge:piers" => bridge_piers(),
         "bridge:pier" => bridge_pier(),
         "ramp" => ramp(false),
         "ramp:road" => ramp(true),
@@ -978,21 +996,6 @@ fn bridge_truss() -> OpenModelMesh {
     mesh
 }
 
-/// A deck along `x` on four piers.
-fn bridge_piers() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.85, 0.0], [1.0, 1.0, 1.0], ROADBED);
-    for x in [0.1, 0.37, 0.63, 0.9] {
-        cuboid(
-            &mut mesh,
-            [x - 0.04, 0.0, 0.2],
-            [x + 0.04, 0.85, 0.8],
-            STONE,
-        );
-    }
-    mesh
-}
-
 /// One pier: a column with a wider head.
 fn bridge_pier() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
@@ -1036,6 +1039,457 @@ fn ramp(road: bool) -> OpenModelMesh {
         );
     }
     mesh
+}
+
+/// The diagonal crossing family of issue #2330: which span joins the corner ramps.
+#[derive(Clone, Copy)]
+enum Diag {
+    /// A truss frame along the anti-diagonal.
+    Truss,
+    /// A plain road-deck slab along the anti-diagonal.
+    Deck,
+    /// One thin cable along the anti-diagonal.
+    Cable,
+}
+
+/// One piece of a one-off crossing, terrain or ramp shape (issue #2330), built in the
+/// unit box span along `x`, height `y`, across `z` inset so the mesh keeps a strict
+/// long `x` side for the loader's box fit (`docs/open-models/orientation.md`).
+enum Piece {
+    /// A polygon in the span plane `(x, y)` extruded across `z0..z1`.
+    Profile(&'static [[f32; 2]], f32, f32, Paint),
+    /// A polygon in the across plane `(z, y)` extruded along `x0..x1`: a channel section.
+    Across(&'static [[f32; 2]], f32, f32, Paint),
+    /// A closed slab following the polyline in the span plane, `thick` below it.
+    Curve(&'static [[f32; 2]], f32, f32, f32, Paint),
+    /// One member between two span-plane points, `thick` below the chord.
+    Beam([f32; 2], [f32; 2], f32, f32, f32, Paint),
+    /// Planks along the polyline, each shrunk toward its middle, `thick` below it.
+    Planks(&'static [[f32; 2]], f32, f32, f32, Paint),
+    /// Vertical supports at the given span positions, from `y0` to `y1`.
+    Legs(&'static [f32], f32, f32, f32, f32, Paint),
+    /// A flat water slab at height `y` over `x0..x1`, `z0..z1`.
+    Water(f32, f32, f32, f32, f32, Paint),
+    /// An axis-aligned block.
+    Block([f32; 3], [f32; 3], Paint),
+    /// Earth ramps and a span in the anti-diagonal plan frame (square boxes only).
+    Diag(Diag),
+}
+
+/// The one-off shapes of issue #2330 and their pieces, in the unit box.
+const ONE_OFFS: &[(&str, &[Piece])] = &[
+    (
+        "terrain:channel:cut",
+        &[
+            Piece::Profile(
+                &[
+                    [0.0, 0.0],
+                    [1.0, 0.0],
+                    [1.0, 1.0],
+                    [0.82, 1.0],
+                    [0.62, 0.32],
+                    [0.38, 0.32],
+                    [0.18, 1.0],
+                    [0.0, 1.0],
+                ],
+                0.02,
+                0.98,
+                GRASS_HILL,
+            ),
+            Piece::Water(0.34, 0.36, 0.64, 0.02, 0.98, WATER),
+        ],
+    ),
+    (
+        "terrain:channel:cross",
+        &[
+            Piece::Profile(
+                &[
+                    [0.0, 0.0],
+                    [1.0, 0.0],
+                    [1.0, 1.0],
+                    [0.82, 1.0],
+                    [0.62, 0.32],
+                    [0.38, 0.32],
+                    [0.18, 1.0],
+                    [0.0, 1.0],
+                ],
+                0.02,
+                0.98,
+                GRASS_HILL,
+            ),
+            Piece::Water(0.34, 0.36, 0.64, 0.02, 0.98, WATER),
+            Piece::Beam([0.0, 0.92], [1.0, 0.92], 0.38, 0.62, 0.08, ROADBED),
+            Piece::Legs(&[0.44, 0.56], 0.3, 0.84, 0.42, 0.58, STONE),
+        ],
+    ),
+    (
+        "terrain:embankment:river",
+        &[
+            Piece::Profile(
+                &[[0.0, 0.0], [0.34, 0.0], [0.42, 0.68], [0.0, 0.68]],
+                0.02,
+                0.98,
+                GRASS_HILL,
+            ),
+            Piece::Profile(
+                &[[0.66, 0.0], [1.0, 0.0], [1.0, 0.68], [0.58, 0.68]],
+                0.02,
+                0.98,
+                GRASS_HILL,
+            ),
+            Piece::Beam([0.3, 0.76], [0.7, 0.76], 0.36, 0.64, 0.08, ROADBED),
+            Piece::Legs(&[0.43, 0.57], 0.1, 0.68, 0.38, 0.62, TIMBER),
+            Piece::Water(0.16, 0.34, 0.66, 0.02, 0.98, WATER),
+        ],
+    ),
+    ("scenery:ramps:diag:truss", &[Piece::Diag(Diag::Truss)]),
+    ("scenery:ramps:diag:deck", &[Piece::Diag(Diag::Deck)]),
+    ("scenery:ramps:diag:cable", &[Piece::Diag(Diag::Cable)]),
+    (
+        "bridge:span:brace",
+        &[
+            Piece::Beam([0.0, 0.86], [1.0, 0.86], 0.02, 0.98, 0.08, ROADBED),
+            Piece::Profile(
+                &[[0.02, 0.78], [0.34, 0.78], [0.16, 0.12]],
+                0.02,
+                0.98,
+                OLIVE_HILL,
+            ),
+            Piece::Profile(
+                &[[0.66, 0.78], [0.98, 0.78], [0.84, 0.12]],
+                0.02,
+                0.98,
+                OLIVE_HILL,
+            ),
+            Piece::Legs(&[0.16, 0.84], 0.0, 0.78, 0.3, 0.7, STONE),
+        ],
+    ),
+    (
+        "scenery:ramp:grey",
+        &[
+            Piece::Profile(
+                &[[0.0, 1.0], [1.0, 0.45], [1.0, 0.35], [0.0, 0.9]],
+                0.02,
+                0.98,
+                ROADBED,
+            ),
+            Piece::Block([0.065, 0.0, 0.06], [0.135, 0.92, 0.24], STONE),
+            Piece::Block([0.065, 0.0, 0.76], [0.135, 0.92, 0.94], STONE),
+        ],
+    ),
+    (
+        "ramp:thin",
+        &[Piece::Profile(
+            &[[0.0, 0.98], [1.0, 0.1], [1.0, 0.02], [0.0, 0.9]],
+            0.02,
+            0.98,
+            ROADBED,
+        )],
+    ),
+    (
+        "ramp:thin:rev",
+        &[Piece::Profile(
+            &[[0.0, 0.1], [1.0, 0.98], [1.0, 0.9], [0.0, 0.02]],
+            0.02,
+            0.98,
+            ROADBED,
+        )],
+    ),
+    (
+        "bridge:pier:arch",
+        &[
+            Piece::Beam([0.0, 1.0], [1.0, 1.0], 0.05, 0.95, 0.1, super::WALL_TAN),
+            Piece::Block([0.0, 0.8, 0.05], [0.08, 0.92, 0.95], super::WALL_TAN),
+            Piece::Block([0.92, 0.8, 0.05], [1.0, 0.92, 0.95], super::WALL_TAN),
+            Piece::Legs(&[0.14, 0.86], 0.0, 0.9, 0.05, 0.95, super::WALL_TAN),
+            Piece::Block([0.07, 0.0, 0.05], [0.21, 0.12, 0.95], super::WALL_TAN),
+            Piece::Block([0.79, 0.0, 0.05], [0.93, 0.12, 0.95], super::WALL_TAN),
+            Piece::Curve(
+                &[
+                    [0.0, 0.35],
+                    [0.125, 0.45],
+                    [0.25, 0.55],
+                    [0.375, 0.62],
+                    [0.5, 0.65],
+                    [0.625, 0.62],
+                    [0.75, 0.55],
+                    [0.875, 0.45],
+                    [1.0, 0.35],
+                ],
+                0.12,
+                0.36,
+                0.64,
+                super::WALL_TAN,
+            ),
+        ],
+    ),
+    (
+        "bridge:pier:trestle",
+        &[
+            Piece::Beam([0.0, 1.0], [1.0, 1.0], 0.05, 0.95, 0.12, super::WALL_TAN),
+            Piece::Legs(&[0.14, 0.86], 0.0, 0.88, 0.05, 0.95, super::WALL_TAN),
+        ],
+    ),
+    (
+        "sign:gantry:green",
+        &[
+            Piece::Block([0.0, 0.0, 0.02], [0.16, 1.0, 0.98], STONE),
+            Piece::Block([0.84, 0.0, 0.02], [1.0, 1.0, 0.98], STONE),
+            Piece::Block([0.18, 0.6, 0.42], [0.82, 0.94, 0.58], LEAF),
+        ],
+    ),
+    (
+        "bridge:arch:foot",
+        &[Piece::Profile(
+            &[
+                [0.0, 0.36],
+                [0.125, 0.56],
+                [0.25, 0.73],
+                [0.375, 0.86],
+                [0.5, 0.91],
+                [0.625, 0.86],
+                [0.75, 0.73],
+                [0.875, 0.56],
+                [1.0, 0.36],
+                [1.0, 0.2],
+                [0.875, 0.4],
+                [0.75, 0.57],
+                [0.625, 0.7],
+                [0.5, 0.75],
+                [0.375, 0.7],
+                [0.25, 0.57],
+                [0.125, 0.4],
+                [0.0, 0.2],
+            ],
+            0.02,
+            0.98,
+            OLIVE_HILL,
+        )],
+    ),
+    (
+        "bridge:rope:planks",
+        &[
+            Piece::Curve(
+                &[
+                    [0.0, 0.95],
+                    [0.125, 0.72],
+                    [0.25, 0.56],
+                    [0.375, 0.45],
+                    [0.5, 0.41],
+                    [0.625, 0.45],
+                    [0.75, 0.56],
+                    [0.875, 0.72],
+                    [1.0, 0.95],
+                ],
+                0.04,
+                0.02,
+                0.98,
+                TIMBER,
+            ),
+            Piece::Planks(
+                &[
+                    [0.0, 0.95],
+                    [0.125, 0.72],
+                    [0.25, 0.56],
+                    [0.375, 0.45],
+                    [0.5, 0.41],
+                    [0.625, 0.45],
+                    [0.75, 0.56],
+                    [0.875, 0.72],
+                    [1.0, 0.95],
+                ],
+                0.03,
+                0.15,
+                0.85,
+                TIMBER,
+            ),
+            Piece::Legs(&[0.05, 0.95], 0.35, 1.0, 0.4, 0.6, TIMBER),
+        ],
+    ),
+    (
+        "terrain:aqueduct:trough",
+        &[
+            Piece::Across(
+                &[
+                    [0.02, 0.5],
+                    [0.02, 0.88],
+                    [0.2, 0.88],
+                    [0.34, 0.52],
+                    [0.66, 0.52],
+                    [0.8, 0.88],
+                    [0.98, 0.88],
+                    [0.98, 0.5],
+                    [0.64, 0.5],
+                    [0.64, 0.18],
+                    [0.36, 0.18],
+                    [0.36, 0.5],
+                ],
+                0.0,
+                1.0,
+                OLIVE_HILL,
+            ),
+            Piece::Water(0.54, 0.0, 1.0, 0.36, 0.64, WATER),
+        ],
+    ),
+    (
+        "ramp:plank:peaked",
+        &[
+            Piece::Profile(
+                &[
+                    [0.0, 0.2],
+                    [0.5, 0.95],
+                    [1.0, 0.2],
+                    [1.0, 0.08],
+                    [0.5, 0.75],
+                    [0.0, 0.08],
+                ],
+                0.02,
+                0.98,
+                TIMBER,
+            ),
+            Piece::Planks(
+                &[[0.0, 0.26], [0.5, 1.0], [1.0, 0.26]],
+                0.04,
+                0.05,
+                0.95,
+                TIMBER,
+            ),
+        ],
+    ),
+];
+
+/// The mesh of one-off generator `name` (issue #2330), if it is one.
+fn one_off_mesh(name: &str) -> Option<OpenModelMesh> {
+    let (_, pieces) = ONE_OFFS.iter().find(|(n, _)| *n == name)?;
+    let mut mesh = OpenModelMesh::default();
+    for piece in *pieces {
+        apply_piece(&mut mesh, piece);
+    }
+    Some(mesh)
+}
+
+/// Appends one one-off `piece` to `mesh` in unit-box coordinates.
+fn apply_piece(mesh: &mut OpenModelMesh, piece: &Piece) {
+    match *piece {
+        Piece::Profile(points, z0, z1, paint) => {
+            super::scenery_ship::prism(
+                mesh,
+                points,
+                |[x, y], end| [x, y, if end { z1 } else { z0 }],
+                paint,
+            );
+        }
+        Piece::Across(points, x0, x1, paint) => {
+            super::scenery_ship::prism(
+                mesh,
+                points,
+                |[z, y], end| [if end { x1 } else { x0 }, y, z],
+                paint,
+            );
+        }
+        Piece::Curve(points, thick, z0, z1, paint) => {
+            push_curve(mesh, points, thick, (z0, z1), paint);
+        }
+        Piece::Beam(a, b, z0, z1, thick, paint) => {
+            hexahedron(
+                mesh,
+                |i, j, k| {
+                    let [x, y] = if i { b } else { a };
+                    [x, if j { y } else { y - thick }, if k { z1 } else { z0 }]
+                },
+                paint,
+            );
+        }
+        Piece::Planks(points, thick, z0, z1, paint) => {
+            for pair in points.windows(2) {
+                let &[[ax, ay], [bx, by]] = pair else {
+                    continue;
+                };
+                let a = [ax + (bx - ax) * 0.12, ay + (by - ay) * 0.12];
+                let b = [bx - (bx - ax) * 0.12, by - (by - ay) * 0.12];
+                hexahedron(
+                    mesh,
+                    |i, j, k| {
+                        let [x, y] = if i { b } else { a };
+                        [x, if j { y } else { y - thick }, if k { z1 } else { z0 }]
+                    },
+                    paint,
+                );
+            }
+        }
+        Piece::Legs(xs, y0, y1, z0, z1, paint) => {
+            for &x in xs {
+                cuboid(mesh, [x - 0.035, y0, z0], [x + 0.035, y1, z1], paint);
+            }
+        }
+        Piece::Water(y, x0, x1, z0, z1, paint) => {
+            cuboid(mesh, [x0, y - 0.03, z0], [x1, y, z1], paint);
+        }
+        Piece::Block(lo, hi, paint) => cuboid(mesh, lo, hi, paint),
+        Piece::Diag(kind) => diag_span(mesh, kind),
+    }
+}
+
+/// A point of the anti-diagonal frame: along `u` from `(x=1, z=0)` to `(x=0, z=1)`,
+/// across `v` perpendicular to it, as `(x, z)` clamped into the unit box (the corner
+/// ramps fill their corners, so their outer points land on the box edges).
+fn diag_point(u: f32, v: f32) -> [f32; 2] {
+    [(1.0 - u + v).clamp(0.0, 1.0), (u + v).clamp(0.0, 1.0)]
+}
+
+/// Appends the block spanning `u`, `y` and `v` ranges in the anti-diagonal frame.
+fn diag_box(mesh: &mut OpenModelMesh, u: (f32, f32), y: (f32, f32), v: (f32, f32), paint: Paint) {
+    hexahedron(
+        mesh,
+        |i, j, k| {
+            let along = if i { u.1 } else { u.0 };
+            let across = if j { v.1 } else { v.0 };
+            let [x, z] = diag_point(along, across);
+            [x, if k { y.1 } else { y.0 }, z]
+        },
+        paint,
+    );
+}
+
+/// Appends one corner earth ramp of the diagonal family: low at its corner, rising
+/// toward the centre along the anti-diagonal, `far` at `(x=0, z=1)`.
+fn diag_wedge(mesh: &mut OpenModelMesh, far: bool, paint: Paint) {
+    let points: &[[f32; 2]] = if far {
+        &[[1.0, 0.0], [0.66, 0.0], [0.66, 0.85], [1.0, 0.06]]
+    } else {
+        &[[0.0, 0.0], [0.34, 0.0], [0.34, 0.85], [0.0, 0.06]]
+    };
+    super::scenery_ship::prism(
+        mesh,
+        points,
+        |[u, y], end| {
+            // The footprint tapers to the corner point: half-width grows with the
+            // distance along the diagonal from that corner.
+            let w = if far { 1.0 - u } else { u };
+            let [x, z] = diag_point(u, if end { w } else { -w });
+            [x, y, z]
+        },
+        paint,
+    );
+}
+
+/// Appends the corner ramps and the span joining them for one diagonal `kind`.
+fn diag_span(mesh: &mut OpenModelMesh, kind: Diag) {
+    diag_wedge(mesh, false, LEAF);
+    diag_wedge(mesh, true, LEAF);
+    match kind {
+        Diag::Deck => diag_box(mesh, (0.18, 0.82), (0.72, 0.82), (-0.045, 0.045), ROADBED),
+        Diag::Cable => diag_box(mesh, (0.18, 0.82), (0.8, 0.84), (-0.01, 0.01), GIRDER),
+        Diag::Truss => {
+            diag_box(mesh, (0.18, 0.82), (0.72, 0.82), (-0.055, 0.055), ROADBED);
+            for side in [(-0.055, -0.035), (0.035, 0.055)] {
+                diag_box(mesh, (0.18, 0.82), (0.93, 1.0), side, GIRDER);
+                for u in [0.3, 0.42, 0.5, 0.58, 0.7] {
+                    diag_box(mesh, (u - 0.012, u + 0.012), (0.82, 0.93), side, GIRDER);
+                }
+            }
+        }
+    }
 }
 
 /// Appends triangle `abc` wound to face away from `inside`.
@@ -1793,6 +2247,30 @@ mod tests {
                 assert!(corners.iter().all(|c| c[1] == 0.0), "{name} lies on y = 0");
             }
         }
+    }
+
+    #[test]
+    fn one_offs_are_listed_and_keep_a_strict_long_axis() {
+        for &(name, _) in ONE_OFFS {
+            assert!(super::super::GENERATORS.contains(&name), "{name} is listed");
+            let built = one_off_mesh(name).expect(name);
+            assert!(!built.triangles.is_empty(), "{name}");
+            if name.contains(":diag:") {
+                continue;
+            }
+            let (mut lo, mut hi) = ([f32::MAX; 3], [f32::MIN; 3]);
+            for &[x, y, z] in built.triangles.iter().flat_map(|(t, _)| t.iter()) {
+                lo = [lo[0].min(x), lo[1].min(y), lo[2].min(z)];
+                hi = [hi[0].max(x), hi[1].max(y), hi[2].max(z)];
+            }
+            assert!(
+                hi[0] - lo[0] > hi[2] - lo[2],
+                "{name} ties its horizontal sides: {} x {}",
+                hi[0] - lo[0],
+                hi[2] - lo[2]
+            );
+        }
+        assert!(one_off_mesh("bridge:piers").is_none());
     }
 
     #[test]

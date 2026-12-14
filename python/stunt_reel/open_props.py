@@ -33,6 +33,7 @@ GROUPS: dict[str, str] = {
     "actors-scenery": "the actors' one-off scenery rows (#2121), split out when actors outgrew 24 KiB",
     "actors-letters": "the block letters and symbols, drawn by letter generators",
     "actors-ramp": "the actors' ramp rows, split out when actors outgrew 24 KiB",
+    "actors-sign": "the actors' sign rows (#2330), split out by kind like the other actors-* files",
     "actors-rock": "the actors' rock rows, split out when actors outgrew 24 KiB",
     "buildings": "buildings, hangars, churches and small building props",
     "buildings-lots": "house lots and town blocks",
