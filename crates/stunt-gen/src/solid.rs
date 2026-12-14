@@ -1,15 +1,24 @@
 //! Solids: indexed triangle meshes whose faces know whether they shade smooth, built as unit
-//! parts and then placed ([`Solid::fit`]).
+//! parts and then placed with the fluent transforms ([`Solid::fit_box`], [`Solid::at`],
+//! [`Solid::mirror`]).
 //!
 //! Every closed solid is wound outward, so the renderer's back-face culling keeps its outside.
+//! A constructor or option documented as closed emits both caps with outward winding; the open
+//! surfaces ([`strip`], [`facing`], [`BottomCap::Open`] and [`Caps`] other than [`Caps::Both`])
+//! are intentionally single-sided or missing a cap.
+//!
+//! 3D boolean CSG (`hole`, `pocket`, `fillet`) is an explicit non-goal of this kernel.
+//! `Solid::loft`, `Solid::revolve` and `Solid::sweep` are deferred to #2634.
 
 #![expect(
     clippy::indexing_slicing,
     reason = "x, y and z of a `[f32; 3]` indexed by an axis in 0..3"
 )]
 
+use crate::profile::Profile;
 use crate::rng::Rng;
 pub use crate::space::Axis;
+use crate::space::{Box3, Frame};
 
 /// One face: three vertex indices, wound outward, and whether it shades smooth with the
 /// smooth faces it shares a vertex with.
@@ -225,6 +234,533 @@ impl Solid {
             smooth: f.smooth,
         }));
     }
+
+    /// The solid moved by `delta`.
+    #[must_use]
+    pub fn translate(self, delta: [f32; 3]) -> Self {
+        self.map(|p| [p[0] + delta[0], p[1] + delta[1], p[2] + delta[2]])
+    }
+
+    /// The solid moved so its bottom centre (`x`/`z` middle at the least `y`) sits at
+    /// `bottom_center`.
+    #[must_use]
+    pub fn at(self, bottom_center: [f32; 3]) -> Self {
+        let (lo, hi) = self.bounds();
+        let current = [
+            f32::midpoint(lo[0], hi[0]),
+            lo[1],
+            f32::midpoint(lo[2], hi[2]),
+        ];
+        self.translate([
+            bottom_center[0] - current[0],
+            bottom_center[1] - current[1],
+            bottom_center[2] - current[2],
+        ])
+    }
+
+    /// The solid scaled about the origin by `factors`.
+    ///
+    /// A reflected scaling (an odd number of negative factors) reverses every face once so the
+    /// surface still winds outward.
+    #[must_use]
+    pub fn scale(self, factors: [f32; 3]) -> Self {
+        let reflected = factors[0] * factors[1] * factors[2] < 0.0;
+        let mut out = self.map(|p| [p[0] * factors[0], p[1] * factors[1], p[2] * factors[2]]);
+        if reflected {
+            for face in &mut out.faces {
+                face.v.swap(1, 2);
+            }
+        }
+        out
+    }
+
+    /// The solid stretched to fill `b`.
+    #[must_use]
+    pub fn fit_box(self, b: Box3) -> Self {
+        self.fit(b.min(), b.max())
+    }
+
+    /// The solid turned `deg` degrees about `+y`, counter-clockwise seen from above.
+    #[must_use]
+    pub fn yaw_deg(self, deg: f32) -> Self {
+        self.yaw(deg.to_radians())
+    }
+
+    /// The solid turned `deg` degrees about `axis` by the right hand, about the origin.
+    #[must_use]
+    pub fn rotate_deg(self, axis: Axis, deg: f32) -> Self {
+        self.apply(Frame::rotate_deg(axis, deg))
+    }
+
+    /// The solid mirrored across the plane through the origin normal to `axis`, keeping its
+    /// outward winding.
+    #[must_use]
+    pub fn mirror(self, axis: Axis) -> Self {
+        self.reflect(axis)
+    }
+
+    /// The solid transformed by `frame`.
+    ///
+    /// A reflected frame (`frame.is_reflected()`) reverses every face once so the surface still
+    /// winds outward.
+    #[must_use]
+    pub fn apply(self, frame: Frame) -> Self {
+        let reflected = frame.is_reflected();
+        let mut out = self.map(|p| frame.apply_point(p));
+        if reflected {
+            for face in &mut out.faces {
+                face.v.swap(1, 2);
+            }
+        }
+        out
+    }
+
+    /// The axis-aligned box around the solid; an empty or non-finite solid gives the zero box
+    /// at the origin.
+    #[must_use]
+    pub fn bounds_box(&self) -> Box3 {
+        let (lo, hi) = self.bounds();
+        Box3::try_new(lo, hi)
+            .unwrap_or_else(|_| Box3::try_new([0.0; 3], [0.0; 3]).unwrap_or_else(|_| Box3::unit()))
+    }
+
+    /// A closed cuboid of width `w`, height `h` and depth `d`, bottom-centred at `[0, 0, 0]`
+    /// (its `x` and `z` spans centred at zero and its `y` span `0..h`).
+    #[must_use]
+    pub fn cuboid(w: f32, h: f32, d: f32) -> Self {
+        hexahedron(|x, y, z| {
+            [
+                if x { w / 2.0 } else { -w / 2.0 },
+                if y { h } else { 0.0 },
+                if z { d / 2.0 } else { -d / 2.0 },
+            ]
+        })
+        .outward()
+    }
+
+    /// A closed cuboid fitted to `b.min()`..`b.max()`.
+    #[must_use]
+    pub fn box_(b: Box3) -> Self {
+        let [x0, y0, z0] = b.min();
+        let [x1, y1, z1] = b.max();
+        hexahedron(|x, y, z| {
+            [
+                if x { x1 } else { x0 },
+                if y { y1 } else { y0 },
+                if z { z1 } else { z0 },
+            ]
+        })
+        .outward()
+    }
+
+    /// A closed, smooth-sided cylinder of radius `r` and height `h`, bottom-capped and standing
+    /// on `y = 0`, with `facets` sides.
+    #[must_use]
+    pub fn cylinder(r: f32, h: f32, facets: usize) -> Self {
+        conical(r, r, h, facets)
+    }
+
+    /// A closed, smooth-sided cone or frustum of bottom radius `r0`, top radius `r1` (zero or
+    /// less meets in an apex) and height `h`, bottom-capped and standing on `y = 0`, with
+    /// `facets` sides.
+    #[must_use]
+    pub fn cone(r0: f32, r1: f32, h: f32, facets: usize) -> Self {
+        conical(r0, r1, h, facets)
+    }
+
+    /// The planar `profile` extruded along `axis` over `span`, with the requested `caps`.
+    ///
+    /// The outline reads `[y, z]` on [`Axis::X`], `[x, z]` on [`Axis::Y`] and `[x, y]` on
+    /// [`Axis::Z`], preserving right-handed outward winding on all three. Concave profiles are
+    /// ear-clipped safely. Only [`Caps::Both`] is closed; the other cap choices leave an open
+    /// surface.
+    ///
+    /// # Errors
+    /// [`ExtrudeError::BadSpan`] when the span is non-finite, unordered or too short for its
+    /// side walls to keep nonzero area in `f32`; [`ExtrudeError::DegenerateProfile`] when the
+    /// profile is degenerate or cannot be triangulated.
+    pub fn extrude(
+        profile: &Profile,
+        axis: Axis,
+        span: core::ops::Range<f32>,
+        caps: Caps,
+    ) -> Result<Self, ExtrudeError> {
+        if !span.start.is_finite() || !span.end.is_finite() || span.end <= span.start {
+            return Err(ExtrudeError::BadSpan);
+        }
+        let points = profile.points();
+        if points.len() < 3 {
+            return Err(ExtrudeError::DegenerateProfile);
+        }
+        let triangles = profile
+            .triangles()
+            .map_err(|_| ExtrudeError::DegenerateProfile)?;
+        let (u, v) = axis_outline(axis);
+        let w = axis.index();
+        let right_handed = axis_right_handed(axis);
+        let at = |[a, b]: [f32; 2], along: f32| {
+            let mut p = [0.0f32; 3];
+            p[u] = a;
+            p[v] = b;
+            p[w] = along;
+            p
+        };
+        let end_ring = ix(points.len());
+        let mut verts = Vec::with_capacity(points.len().saturating_mul(2));
+        for &p in points {
+            verts.push(at(p, span.start));
+        }
+        for &p in points {
+            verts.push(at(p, span.end));
+        }
+        let mut faces = Vec::new();
+        for &[ia, ib, ic] in &triangles {
+            let (Some(&a), Some(&b), Some(&c)) = (points.get(ia), points.get(ib), points.get(ic))
+            else {
+                return Err(ExtrudeError::DegenerateProfile);
+            };
+            let (start_cap, end_cap) = if right_handed {
+                (
+                    [at(a, span.start), at(c, span.start), at(b, span.start)],
+                    [at(a, span.end), at(b, span.end), at(c, span.end)],
+                )
+            } else {
+                (
+                    [at(a, span.start), at(b, span.start), at(c, span.start)],
+                    [at(a, span.end), at(c, span.end), at(b, span.end)],
+                )
+            };
+            if area_squared(start_cap) <= 0.0 || area_squared(end_cap) <= 0.0 {
+                return Err(ExtrudeError::DegenerateProfile);
+            }
+            if matches!(caps, Caps::Both | Caps::Start) {
+                let indices = if right_handed {
+                    [ia, ic, ib]
+                } else {
+                    [ia, ib, ic]
+                };
+                faces.push(Face {
+                    v: indices.map(ix),
+                    smooth: false,
+                });
+            }
+            if matches!(caps, Caps::Both | Caps::End) {
+                let indices = if right_handed {
+                    [ia, ib, ic]
+                } else {
+                    [ia, ic, ib]
+                };
+                faces.push(Face {
+                    v: indices.map(|index| end_ring + ix(index)),
+                    smooth: false,
+                });
+            }
+        }
+        for (k, &p) in points.iter().enumerate() {
+            let Some(&q) = points.get((k + 1) % points.len()) else {
+                return Err(ExtrudeError::DegenerateProfile);
+            };
+            let p0 = ix(k);
+            let q0 = ix((k + 1) % points.len());
+            let p1 = end_ring + p0;
+            let q1 = end_ring + q0;
+            let (p_start, p_end) = (at(p, span.start), at(p, span.end));
+            let (q_start, q_end) = (at(q, span.start), at(q, span.end));
+            if area_squared([p_start, q_start, q_end]) <= 0.0
+                || area_squared([p_start, q_end, p_end]) <= 0.0
+            {
+                return Err(ExtrudeError::BadSpan);
+            }
+            let (first, second) = if right_handed {
+                ([p0, q0, q1], [p0, q1, p1])
+            } else {
+                ([p0, p1, q1], [p0, q1, q0])
+            };
+            faces.push(Face {
+                v: first,
+                smooth: false,
+            });
+            faces.push(Face {
+                v: second,
+                smooth: false,
+            });
+        }
+        Ok(Self { verts, faces })
+    }
+
+    /// A closed square beam of half-width `half` from `a` to `b`, its sides square to `across`.
+    #[must_use]
+    pub fn beam(a: [f32; 3], b: [f32; 3], across: [f32; 3], half: f32) -> Self {
+        let d = sub(b, a);
+        let side = cross(d, across);
+        let length = dot(side, side).sqrt().max(f32::EPSILON);
+        let side = side.map(|value| value / length * half);
+        let across = across.map(|value| value * half);
+        hexahedron(|i, j, k| {
+            let end = if i { b } else { a };
+            let s = if j { 1.0 } else { -1.0 };
+            let t = if k { 1.0 } else { -1.0 };
+            [
+                end[0] + s * side[0] + t * across[0],
+                end[1] + s * side[1] + t * across[1],
+                end[2] + s * side[2] + t * across[2],
+            ]
+        })
+        .outward()
+    }
+
+    /// A closed sloped slab from `span[0]` to `span[1]` along `axis`, its top `tops[0]` to
+    /// `tops[1]` high there, `thickness` deep and `across` wide on the other horizontal axis.
+    ///
+    /// The span, tops and across extents are ordered ascending, so either reading winds
+    /// outward; `thickness` is positive and measured down from the top.
+    #[must_use]
+    pub fn sloped_slab(
+        axis: SlopeAxis,
+        span: [f32; 2],
+        across: [f32; 2],
+        tops: [f32; 2],
+        thickness: f32,
+    ) -> Self {
+        let (span, tops) = if span[0] <= span[1] {
+            (span, tops)
+        } else {
+            ([span[1], span[0]], [tops[1], tops[0]])
+        };
+        let across = [across[0].min(across[1]), across[0].max(across[1])];
+        let at = |i: bool, j: bool, k: bool| {
+            let (span_at, top, across_at) = match axis {
+                SlopeAxis::X => (
+                    if i { span[1] } else { span[0] },
+                    if i { tops[1] } else { tops[0] },
+                    if k { across[1] } else { across[0] },
+                ),
+                SlopeAxis::Z => (
+                    if k { span[1] } else { span[0] },
+                    if k { tops[1] } else { tops[0] },
+                    if i { across[1] } else { across[0] },
+                ),
+            };
+            let y = if j { top } else { top - thickness };
+            match axis {
+                SlopeAxis::X => [span_at, y, across_at],
+                SlopeAxis::Z => [across_at, y, span_at],
+            }
+        };
+        hexahedron(at).outward()
+    }
+
+    /// A closed concave arched portal wall: outer `width` by `height`, with an upright doorway
+    /// opening `opening_w` wide from the floor to `opening_h`, its jambs straight to
+    /// `spring_h` and its crown rounded from `spring_h` to `opening_h` over `segs` chords (at
+    /// least two), extruded `thickness` along `z` and centred on `x = z = 0`, standing on
+    /// `y = 0`.
+    ///
+    /// # Errors
+    /// [`ExtrudeError::BadSpan`] when `thickness` is non-positive or non-finite;
+    /// [`ExtrudeError::DegenerateProfile`] when the wall or opening dimensions are invalid or
+    /// the outline is degenerate.
+    pub fn arch_opening(
+        width: f32,
+        height: f32,
+        opening_w: f32,
+        opening_h: f32,
+        spring_h: f32,
+        thickness: f32,
+        segs: usize,
+    ) -> Result<Self, ExtrudeError> {
+        if ![width, height, opening_w, opening_h, spring_h]
+            .iter()
+            .all(|value| value.is_finite())
+            || width <= 0.0
+            || height <= 0.0
+            || opening_w <= 0.0
+            || opening_h <= 0.0
+            || spring_h < 0.0
+            || opening_w >= width
+            || opening_h >= height
+            || spring_h >= opening_h
+            || segs < 2
+        {
+            return Err(ExtrudeError::DegenerateProfile);
+        }
+        let hw = width / 2.0;
+        let ow = opening_w / 2.0;
+        let crown = opening_h - spring_h;
+        let mut points = vec![
+            [-hw, 0.0],
+            [-hw, height],
+            [hw, height],
+            [hw, 0.0],
+            [ow, 0.0],
+            [ow, spring_h],
+        ];
+        for k in 1..segs {
+            let angle = std::f32::consts::PI * k as f32 / segs as f32;
+            points.push([ow * angle.cos(), spring_h + crown * angle.sin()]);
+        }
+        points.push([-ow, spring_h]);
+        points.push([-ow, 0.0]);
+        let profile = Profile::poly(&points).map_err(|_| ExtrudeError::DegenerateProfile)?;
+        Self::extrude(
+            &profile,
+            Axis::Z,
+            -thickness / 2.0..thickness / 2.0,
+            Caps::Both,
+        )
+    }
+
+    /// A closed channel section extruded from [`Profile::u_channel`] along `z` over
+    /// `-length / 2..length / 2`: `outer_w` wide, `outer_h` tall, `wall` thick on each side
+    /// and `floor` thick at the bottom.
+    ///
+    /// # Errors
+    /// [`ExtrudeError::DegenerateProfile`] for invalid channel dimensions;
+    /// [`ExtrudeError::BadSpan`] for a non-positive or non-finite `length`.
+    pub fn channel(
+        outer_w: f32,
+        outer_h: f32,
+        wall: f32,
+        floor: f32,
+        length: f32,
+    ) -> Result<Self, ExtrudeError> {
+        let profile = Profile::u_channel(outer_w, outer_h, wall, floor)
+            .map_err(|_| ExtrudeError::DegenerateProfile)?;
+        Self::extrude(&profile, Axis::Z, -length / 2.0..length / 2.0, Caps::Both)
+    }
+}
+
+/// The outline pair in a point for an extrusion along `axis`.
+fn axis_outline(axis: Axis) -> (usize, usize) {
+    match axis {
+        Axis::X => (1, 2),
+        Axis::Y => (0, 2),
+        Axis::Z => (0, 1),
+    }
+}
+
+/// Whether the outline's `u x v` normal points along the extrusion `axis`.
+fn axis_right_handed(axis: Axis) -> bool {
+    !matches!(axis, Axis::Y)
+}
+
+/// The squared area of a triangle: zero when its corners are collinear.
+fn area_squared(triangle: [[f32; 3]; 3]) -> f32 {
+    let n = facet(triangle);
+    dot(n, n)
+}
+
+/// The closed hexahedron whose corner `corner(x_high, y_high, z_high)` sits where a cuboid's
+/// would, its faces wound as a cuboid's.
+fn hexahedron(corner: impl Fn(bool, bool, bool) -> [f32; 3]) -> Solid {
+    let mut verts = Vec::with_capacity(8);
+    for index in 0..8u8 {
+        let x = (index & 1) != 0;
+        let y = (index & 2) != 0;
+        let z = (index & 4) != 0;
+        verts.push(corner(x, y, z));
+    }
+    let p = |x: u8, y: u8, z: u8| u32::from(x) | (u32::from(y) << 1) | (u32::from(z) << 2);
+    let mut faces = Vec::with_capacity(12);
+    for corners in [
+        [p(0, 0, 0), p(0, 0, 1), p(0, 1, 1), p(0, 1, 0)],
+        [p(1, 0, 0), p(1, 1, 0), p(1, 1, 1), p(1, 0, 1)],
+        [p(0, 0, 0), p(1, 0, 0), p(1, 0, 1), p(0, 0, 1)],
+        [p(0, 1, 0), p(0, 1, 1), p(1, 1, 1), p(1, 1, 0)],
+        [p(0, 0, 0), p(0, 1, 0), p(1, 1, 0), p(1, 0, 0)],
+        [p(0, 0, 1), p(1, 0, 1), p(1, 1, 1), p(0, 1, 1)],
+    ] {
+        let [a, b, c, d] = corners;
+        faces.push(Face {
+            v: [a, b, c],
+            smooth: false,
+        });
+        faces.push(Face {
+            v: [a, c, d],
+            smooth: false,
+        });
+    }
+    Solid { verts, faces }
+}
+
+/// A smooth-sided capped cylinder or cone from `r0` at `y = 0` to `r1` at `y = h`; a
+/// non-positive radius becomes an apex.
+fn conical(r0: f32, r1: f32, h: f32, facets: usize) -> Solid {
+    let n = facets.max(3);
+    let un = ix(n);
+    let mut verts = Vec::new();
+    let mut faces = Vec::new();
+    let push_ring = |y: f32, radius: f32, verts: &mut Vec<[f32; 3]>| {
+        for k in 0..n {
+            let angle = std::f32::consts::TAU * k as f32 / n as f32;
+            verts.push([radius * angle.cos(), y, radius * angle.sin()]);
+        }
+    };
+    if r0 > 0.0 && r1 > 0.0 {
+        push_ring(0.0, r0, &mut verts);
+        push_ring(h, r1, &mut verts);
+        for k in 0..un {
+            let k1 = (k + 1) % un;
+            let (bottom, next_bottom) = (k, k1);
+            let (top, next_top) = (un + k, un + k1);
+            faces.push(Face {
+                v: [bottom, next_bottom, next_top],
+                smooth: true,
+            });
+            faces.push(Face {
+                v: [bottom, next_top, top],
+                smooth: true,
+            });
+        }
+        for k in 1..un.saturating_sub(1) {
+            faces.push(Face {
+                v: [un, un + k, un + k + 1],
+                smooth: false,
+            });
+            faces.push(Face {
+                v: [0, k + 1, k],
+                smooth: false,
+            });
+        }
+    } else if r0 > 0.0 {
+        push_ring(0.0, r0, &mut verts);
+        let apex = ix(verts.len());
+        verts.push([0.0, h, 0.0]);
+        for k in 0..un {
+            let k1 = (k + 1) % un;
+            faces.push(Face {
+                v: [k, k1, apex],
+                smooth: true,
+            });
+        }
+        for k in 1..un.saturating_sub(1) {
+            faces.push(Face {
+                v: [0, k + 1, k],
+                smooth: false,
+            });
+        }
+    } else if r1 > 0.0 {
+        let apex = 0u32;
+        verts.push([0.0, 0.0, 0.0]);
+        push_ring(h, r1, &mut verts);
+        for k in 0..n {
+            let k1 = (k + 1) % n;
+            let (top, next_top) = (1 + ix(k), 1 + ix(k1));
+            faces.push(Face {
+                v: [apex, next_top, top],
+                smooth: true,
+            });
+        }
+        for k in 1..un.saturating_sub(1) {
+            faces.push(Face {
+                v: [1, 1 + k, 1 + k + 1],
+                smooth: false,
+            });
+        }
+    } else {
+        return Solid::default();
+    }
+    Solid { verts, faces }.outward()
 }
 
 /// The least and greatest of `points`.
@@ -346,6 +882,38 @@ pub enum BottomCap {
     Open,
     /// A flat floor.
     Capped,
+}
+
+/// Which ends of an extrusion receive a flat cap.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Caps {
+    /// Neither end: the extrusion is an open tube of side walls.
+    Neither,
+    /// Both ends: the extrusion is closed and outward-wound.
+    Both,
+    /// Only the start end (`span.start`): open at the end.
+    Start,
+    /// Only the end end (`span.end`): open at the start.
+    End,
+}
+
+/// Why a [`Solid::extrude`] could not be built.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ExtrudeError {
+    /// The span was not finite and ordered `start < end`, or was too short in `f32` for its
+    /// side walls to keep nonzero area.
+    BadSpan,
+    /// The profile was degenerate or could not be triangulated.
+    DegenerateProfile,
+}
+
+/// The horizontal axis a [`Solid::sloped_slab`]'s span runs along.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SlopeAxis {
+    /// The span runs along `x`; `across` is `z`.
+    X,
+    /// The span runs along `z`; `across` is `x`.
+    Z,
 }
 
 /// A prism or pyramid about `+y`: its side count, taper, phase and shading.
@@ -621,6 +1189,7 @@ pub fn facing(ring: &[[f32; 3]], out: [f32; 3]) -> Solid {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::profile::ProfileError;
 
     /// Every directed edge appears once and its opposite once: the solid is closed.
     fn closed(s: &Solid) -> bool {
@@ -757,5 +1326,318 @@ mod tests {
             assert!((lo[a] - [1.0, 2.0, 3.0][a]).abs() < 1e-5, "lo {a}");
             assert!((hi[a] - [2.0, 5.0, 4.0][a]).abs() < 1e-5, "hi {a}");
         }
+    }
+
+    fn assert_closed_outward(s: &Solid, label: &str) {
+        assert!(closed(s), "{label} is closed");
+        let signed = volume(s);
+        assert!(
+            signed.is_finite() && signed > 0.0,
+            "{label} is outward: volume {signed}"
+        );
+    }
+
+    fn assert_transforms_keep_closed_outward(s: &Solid, label: &str) {
+        assert_closed_outward(s, label);
+        let fit = Box3::from_min_max([-1.0, 0.5, -2.0], [3.0, 4.5, 2.0]).expect("a valid box");
+        let cases = [
+            ("translate", s.clone().translate([2.0, -3.0, 4.0])),
+            ("at", s.clone().at([4.0, 1.0, -5.0])),
+            ("scale", s.clone().scale([2.0, 0.5, 1.5])),
+            ("fit_box", s.clone().fit_box(fit)),
+            ("yaw_deg", s.clone().yaw_deg(37.0)),
+            ("rotate_x", s.clone().rotate_deg(Axis::X, 23.0)),
+            ("rotate_y", s.clone().rotate_deg(Axis::Y, -41.0)),
+            ("rotate_z", s.clone().rotate_deg(Axis::Z, 67.0)),
+            ("apply", s.clone().apply(Frame::yaw_deg(31.0))),
+            ("apply_reflected", s.clone().apply(Frame::mirror(Axis::X))),
+            ("mirror_x", s.clone().mirror(Axis::X)),
+            ("mirror_y", s.clone().mirror(Axis::Y)),
+            ("mirror_z", s.clone().mirror(Axis::Z)),
+        ];
+        for (name, transformed) in cases {
+            assert_closed_outward(&transformed, &format!("{label} {name}"));
+        }
+    }
+
+    #[test]
+    fn closed_constructors_stay_closed_outward_through_transforms() {
+        let rect = Profile::rect(2.0, 1.5).expect("a valid rectangle");
+        let u = Profile::u_channel(3.0, 3.0, 0.75, 0.5).expect("a valid channel");
+        let arch = Profile::arch(2.5, 3.0, 1.2, 8).expect("a valid arch");
+        let solids = [
+            ("cuboid", Solid::cuboid(2.0, 3.0, 4.0)),
+            (
+                "box_",
+                Solid::box_(
+                    Box3::from_min_max([-1.0, 0.0, -2.0], [1.0, 2.5, 3.0]).expect("a valid box"),
+                ),
+            ),
+            ("cylinder", Solid::cylinder(1.0, 2.0, 12)),
+            ("frustum", Solid::cone(1.0, 0.5, 2.0, 12)),
+            ("cone", Solid::cone(1.0, 0.0, 2.0, 12)),
+            (
+                "rect X",
+                Solid::extrude(&rect, Axis::X, 0.0..2.0, Caps::Both).expect("extruded"),
+            ),
+            (
+                "rect Y",
+                Solid::extrude(&rect, Axis::Y, -1.0..1.0, Caps::Both).expect("extruded"),
+            ),
+            (
+                "rect Z",
+                Solid::extrude(&rect, Axis::Z, 0.0..2.0, Caps::Both).expect("extruded"),
+            ),
+            (
+                "u X",
+                Solid::extrude(&u, Axis::X, 0.0..2.0, Caps::Both).expect("extruded"),
+            ),
+            (
+                "u Y",
+                Solid::extrude(&u, Axis::Y, 0.0..2.0, Caps::Both).expect("extruded"),
+            ),
+            (
+                "u Z",
+                Solid::extrude(&u, Axis::Z, 0.0..2.0, Caps::Both).expect("extruded"),
+            ),
+            (
+                "arch Z",
+                Solid::extrude(&arch, Axis::Z, 0.0..2.0, Caps::Both).expect("extruded"),
+            ),
+            (
+                "beam",
+                Solid::beam([0.0, 0.0, 0.0], [2.0, 1.0, 0.0], [0.0, 0.0, 1.0], 0.25),
+            ),
+            (
+                "sloped X",
+                Solid::sloped_slab(SlopeAxis::X, [5.0, 1.0], [4.0, 2.0], [1.0, 3.0], 0.5),
+            ),
+            (
+                "sloped Z",
+                Solid::sloped_slab(SlopeAxis::Z, [5.0, 1.0], [4.0, 2.0], [1.0, 3.0], 0.5),
+            ),
+            (
+                "arch opening",
+                Solid::arch_opening(4.0, 3.0, 2.0, 2.4, 1.4, 0.5, 8).expect("a portal wall"),
+            ),
+            (
+                "channel",
+                Solid::channel(3.0, 3.0, 0.5, 0.4, 2.0).expect("a channel solid"),
+            ),
+        ];
+        for (name, solid) in &solids {
+            assert_transforms_keep_closed_outward(solid, name);
+        }
+    }
+
+    #[test]
+    fn closed_constructor_volumes_match_their_dimensions() {
+        let cuboid = Solid::cuboid(2.0, 3.0, 4.0);
+        assert!((volume(&cuboid) - 24.0).abs() < 1e-4, "cuboid volume");
+        let (lo, hi) = cuboid.bounds();
+        assert_eq!(
+            (lo, hi),
+            ([-1.0, 0.0, -2.0], [1.0, 3.0, 2.0]),
+            "cuboid bounds"
+        );
+
+        let box_ =
+            Solid::box_(Box3::from_min_max([1.0, 2.0, 3.0], [3.0, 5.0, 7.0]).expect("a valid box"));
+        assert!((volume(&box_) - 24.0).abs() < 1e-4, "box volume");
+        assert_eq!(
+            (box_.bounds_box().min(), box_.bounds_box().max()),
+            ([1.0, 2.0, 3.0], [3.0, 5.0, 7.0]),
+            "box fits its bounds"
+        );
+
+        let cyl = Solid::cylinder(2.0, 3.0, 96);
+        let want_cyl = std::f32::consts::PI * 4.0 * 3.0;
+        assert!(
+            (volume(&cyl) - want_cyl).abs() < 5e-2,
+            "cylinder volume {} vs {want_cyl}",
+            volume(&cyl)
+        );
+        let frustum = Solid::cone(2.0, 1.0, 3.0, 96);
+        let want_frustum = std::f32::consts::PI * 3.0 / 3.0 * 7.0;
+        assert!(
+            (volume(&frustum) - want_frustum).abs() < 5e-2,
+            "frustum volume {} vs {want_frustum}",
+            volume(&frustum)
+        );
+        let cone = Solid::cone(2.0, 0.0, 3.0, 96);
+        let want_cone = std::f32::consts::PI * 4.0;
+        assert!(
+            (volume(&cone) - want_cone).abs() < 5e-2,
+            "cone volume {} vs {want_cone}",
+            volume(&cone)
+        );
+
+        let rect = Profile::rect(2.0, 1.5).expect("a valid rectangle");
+        for axis in [Axis::X, Axis::Y, Axis::Z] {
+            let prism = Solid::extrude(&rect, axis, -1.0..2.0, Caps::Both).expect("extruded");
+            assert!(
+                (volume(&prism) - 9.0).abs() < 1e-4,
+                "{axis:?} prism volume {}",
+                volume(&prism)
+            );
+        }
+        let u = Profile::u_channel(3.0, 3.0, 1.0, 1.0).expect("a valid channel");
+        let u_extrude =
+            Solid::extrude(&u, Axis::Z, 0.0..2.0, Caps::Both).expect("extruded channel");
+        assert!(
+            (volume(&u_extrude) - 14.0).abs() < 1e-4,
+            "U extrusion volume {}",
+            volume(&u_extrude)
+        );
+        let arch = Profile::arch(2.0, 3.0, 1.0, 16).expect("a valid arch");
+        let arch_extrude =
+            Solid::extrude(&arch, Axis::Z, 0.0..2.0, Caps::Both).expect("extruded arch");
+        assert!(
+            (volume(&arch_extrude) - arch.area() * 2.0).abs() < 1e-4,
+            "arch extrusion volume {}",
+            volume(&arch_extrude)
+        );
+
+        let beam = Solid::beam([0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 0.0, 1.0], 0.5);
+        assert!(
+            (volume(&beam) - 2.0).abs() < 1e-4,
+            "beam volume {}",
+            volume(&beam)
+        );
+        for axis in [SlopeAxis::X, SlopeAxis::Z] {
+            let slab = Solid::sloped_slab(axis, [5.0, 1.0], [4.0, 2.0], [1.0, 3.0], 0.5);
+            assert!(
+                (volume(&slab) - 4.0).abs() < 1e-4,
+                "{axis:?} slab volume {}",
+                volume(&slab)
+            );
+        }
+
+        let opening = Solid::arch_opening(4.0, 3.0, 2.0, 2.4, 1.4, 0.5, 16).expect("a portal wall");
+        let wall_box = 4.0 * 3.0 * 0.5;
+        assert!(
+            volume(&opening) > 0.0 && volume(&opening) < wall_box,
+            "concave opening volume {} below solid wall {wall_box}",
+            volume(&opening)
+        );
+        let channel = Solid::channel(3.0, 3.0, 1.0, 1.0, 2.0).expect("a channel solid");
+        assert!(
+            (volume(&channel) - 14.0).abs() < 1e-4,
+            "channel volume {}",
+            volume(&channel)
+        );
+    }
+
+    #[test]
+    fn extrusion_caps_control_closedness_and_triangle_count() {
+        let u = Profile::u_channel(3.0, 3.0, 1.0, 1.0).expect("a valid channel");
+        let n = u.points().len();
+        for axis in [Axis::X, Axis::Y, Axis::Z] {
+            let both = Solid::extrude(&u, axis, 0.0..2.0, Caps::Both).expect("extruded both ends");
+            assert_eq!(both.faces.len(), 4 * n - 4, "{axis:?} both cap faces");
+            assert_closed_outward(&both, &format!("{axis:?} both"));
+
+            let neither =
+                Solid::extrude(&u, axis, 0.0..2.0, Caps::Neither).expect("extruded sides");
+            assert_eq!(neither.faces.len(), 2 * n, "{axis:?} side faces");
+            assert!(!closed(&neither), "{axis:?} neither cap is open");
+
+            let start = Solid::extrude(&u, axis, 0.0..2.0, Caps::Start).expect("extruded start");
+            assert_eq!(start.faces.len(), 3 * n - 2, "{axis:?} start cap faces");
+            assert!(!closed(&start), "{axis:?} start cap leaves the end open");
+
+            let end = Solid::extrude(&u, axis, 0.0..2.0, Caps::End).expect("extruded end");
+            assert_eq!(end.faces.len(), 3 * n - 2, "{axis:?} end cap faces");
+            assert!(!closed(&end), "{axis:?} end cap leaves the start open");
+        }
+    }
+
+    #[test]
+    fn extrusion_rejects_bad_spans_and_degenerate_profiles() {
+        let rect = Profile::rect(2.0, 1.0).expect("a valid rectangle");
+        for span in [
+            0.0..0.0,
+            2.0..1.0,
+            f32::NAN..1.0,
+            0.0..f32::INFINITY,
+            0.0..1e-30,
+        ] {
+            let label = format!("span {span:?}");
+            assert_eq!(
+                Solid::extrude(&rect, Axis::Z, span, Caps::Both),
+                Err(ExtrudeError::BadSpan),
+                "{label}"
+            );
+        }
+        let awkward = Profile::poly(&[[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [0.0, 2.0], [0.0, 3.0]])
+            .expect("a profile can have signed area yet fail ear-clipping");
+        assert_eq!(awkward.triangles(), Err(ProfileError::Untriangulable));
+        assert_eq!(
+            Solid::extrude(&awkward, Axis::Z, 0.0..1.0, Caps::Both),
+            Err(ExtrudeError::DegenerateProfile)
+        );
+        assert_eq!(
+            Solid::arch_opening(4.0, 3.0, 2.0, 2.4, 1.4, 0.0, 8),
+            Err(ExtrudeError::BadSpan)
+        );
+        assert_eq!(
+            Solid::arch_opening(4.0, 3.0, 4.0, 2.4, 1.4, 0.5, 8),
+            Err(ExtrudeError::DegenerateProfile)
+        );
+        assert_eq!(
+            Solid::channel(3.0, 3.0, 2.0, 1.0, 2.0),
+            Err(ExtrudeError::DegenerateProfile)
+        );
+    }
+
+    #[test]
+    fn fluent_transforms_place_and_mirror_solids() {
+        let base = Solid::cuboid(2.0, 4.0, 6.0);
+        let moved = base.clone().at([10.0, 5.0, 20.0]);
+        let b = moved.bounds_box();
+        assert!(
+            (b.center()[0] - 10.0).abs() < 1e-5
+                && (b.min()[1] - 5.0).abs() < 1e-5
+                && (b.center()[2] - 20.0).abs() < 1e-5,
+            "at places the bottom centre: {:?}..{:?}",
+            b.min(),
+            b.max()
+        );
+        let fit = Box3::from_min_max([-3.0, 1.0, -2.0], [5.0, 4.0, 8.0]).expect("a valid box");
+        let fitted = base.clone().fit_box(fit);
+        let fb = fitted.bounds_box();
+        assert_eq!(
+            (fb.min(), fb.max()),
+            (fit.min(), fit.max()),
+            "fit_box fills the box"
+        );
+        let scaled = base.clone().scale([2.0, 0.5, 3.0]);
+        assert!(
+            (volume(&scaled) - volume(&base) * 3.0).abs() < 1e-4,
+            "positive scaling multiplies volume"
+        );
+        let rotated = base.clone().rotate_deg(Axis::Y, 90.0);
+        let rb = rotated.bounds_box();
+        assert!(
+            (rb.width() - 6.0).abs() < 1e-4 && (rb.length() - 2.0).abs() < 1e-4,
+            "yaw swaps width and length: {:?}",
+            rb.size()
+        );
+        let mirrored = base.clone().mirror(Axis::X);
+        assert_eq!(mirrored, base.clone().reflect(Axis::X), "mirror mirrors");
+        assert_eq!(mirrored.mirror(Axis::X), base, "mirror twice restores");
+        assert_eq!(
+            base.clone().apply(Frame::mirror(Axis::Z)),
+            base.clone().mirror(Axis::Z),
+            "reflected frame mirrors once"
+        );
+        let reflected_scale = base.scale([-1.0, 1.0, 1.0]);
+        assert!(
+            closed(&reflected_scale) && volume(&reflected_scale) > 0.0,
+            "negative scaling keeps outward winding"
+        );
+        let empty = Solid::default().bounds_box();
+        assert_eq!(empty.min(), [0.0; 3], "empty solid box");
+        assert_eq!(empty.max(), [0.0; 3], "empty solid box");
     }
 }
