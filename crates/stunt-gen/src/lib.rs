@@ -20,7 +20,7 @@ pub mod template;
 pub mod tree;
 
 pub use colour::{Colour, swatch};
-pub use model::{Canopy, Look, Model};
+pub use model::{Canopy, FitMode, Joint, JointError, Look, Model};
 pub use rng::{Rng, mix};
 pub use solid::{BallTier, Solid};
 pub use space::{

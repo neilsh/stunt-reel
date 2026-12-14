@@ -7,7 +7,7 @@ use serde::Deserializer;
 use serde::de::DeserializeOwned;
 use stunt_core::world::OpenModelMesh;
 
-use crate::model::Model;
+use crate::model::{FitMode, Model};
 use crate::rng::Rng;
 use crate::space::{Box3, BoxError, Detail};
 
@@ -56,6 +56,8 @@ pub trait Template {
     const NAME: &'static str;
     /// The fewest triangles it draws recognisably: a budget at or above it is never exceeded.
     const FLOOR: u32;
+    /// How the built model is settled into the site's box.
+    const FIT: FitMode = FitMode::Stretch;
     /// What a row says.
     type Params: DeserializeOwned;
     /// Builds the model of `p` at `site` into `m`, within `site.budget` triangles.
@@ -150,7 +152,7 @@ where
     let p = parse::<T, D>(params)?;
     let mut m = Model::new();
     T::build(&p, site, &mut m);
-    Ok(m.finish(site.size))
+    Ok(m.finish_with(site.size, T::FIT))
 }
 
 /// The triangle budget of a shape of `tris` triangles with `near` near island placements.
