@@ -19,6 +19,11 @@ use crate::parts::wall::{Plan, Side, footprint};
 use crate::solid::{Face as Tri, Solid, dot, facet, facing, taper_sides};
 use crate::space::{Box3, FaceFrame};
 
+/// The fewest chords a barrel roof may use: one chord is flat, so two reach the top.
+const MIN_BARREL_FACETS: usize = 2;
+/// The most chords a barrel roof may use, bounding its allocation.
+const MAX_BARREL_FACETS: usize = 64;
+
 /// A roof's kind.
 #[derive(Clone, Copy, Debug, Default, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
@@ -65,7 +70,8 @@ pub struct RoofModel {
 /// shed falls to `low`. A flat rectangle roof ignores the box top and returns its top face at
 /// the eaves in [`RoofModel::top`].
 ///
-/// `barrel_facets` is the number of chords round a barrel roof's half circle (at least one).
+/// `barrel_facets` is the number of chords round a barrel roof's half circle; it is clamped to
+/// `2..=64` and rounded up to an even count so every supported barrel reaches the box top.
 #[must_use]
 #[expect(
     clippy::too_many_arguments,
@@ -185,7 +191,9 @@ fn barrel(
         (z0, z1, x0, x1)
     };
     let put = |a: f32, c: f32, y: f32| if along_x { [a, y, c] } else { [c, y, a] };
-    let facets = barrel_facets.max(1);
+    let clamped = barrel_facets.clamp(MIN_BARREL_FACETS, MAX_BARREL_FACETS);
+    // An odd count cannot sample the apex at the middle of a symmetric arc.
+    let facets = clamped + (clamped & 1);
     let arc: Vec<(f32, f32)> = (0..=facets)
         .map(|k| {
             #[expect(clippy::cast_precision_loss, reason = "a handful of segments")]
@@ -367,24 +375,87 @@ mod tests {
     }
 
     #[test]
-    fn barrel_facets_set_its_triangle_count() {
+    fn barrel_facets_are_bounded_and_reach_the_top() {
         let bounds = box3([0.0, 0.0, 4.0, 2.0], 1.0, 2.0);
-        for facets in [1usize, 4, 6, 8] {
+        let roof_colour = Colour([90, 80, 70]);
+        let wall_colour = Colour([200; 3]);
+        for asked in (0..=70usize).chain([usize::MAX]) {
             let built = roof(
                 bounds,
                 Roof::Barrel,
                 Plan::Rect,
                 true,
                 Side::S,
-                Colour([90, 80, 70]),
-                Colour([200; 3]),
-                facets,
+                roof_colour,
+                wall_colour,
+                asked,
             );
+            let clamped = asked.clamp(MIN_BARREL_FACETS, MAX_BARREL_FACETS);
+            let facets = clamped + (clamped & 1);
             assert_eq!(
                 built.model.tris(),
                 4 * u32::try_from(facets).unwrap_or(u32::MAX) - 2,
-                "facets {facets}"
+                "asked {asked} -> facets {facets}"
             );
+            let got = built.model.bounds().expect("a barrel has geometry");
+            assert!(
+                got.max()[1] <= bounds.max()[1] + 1e-5,
+                "asked {asked} stays under the top: {:?}",
+                got.max()
+            );
+            assert!(
+                (got.max()[1] - bounds.max()[1]).abs() < 1e-5,
+                "asked {asked} reaches the top: {:?}",
+                got.max()
+            );
+            assert!(
+                got.min()[1] >= bounds.min()[1] - 1e-5,
+                "asked {asked} stays above the eaves: {:?}",
+                got.min()
+            );
+        }
+    }
+
+    #[test]
+    fn six_facet_barrel_keeps_the_production_arc() {
+        let bounds = box3([0.0, 0.0, 4.0, 2.0], 1.0, 2.0);
+        let roof_colour = Colour([90, 80, 70]);
+        let built = roof(
+            bounds,
+            Roof::Barrel,
+            Plan::Rect,
+            true,
+            Side::S,
+            roof_colour,
+            Colour([200; 3]),
+            6,
+        );
+        let mesh = built.model.finish_with([1.0; 3], FitMode::Exact);
+        assert_eq!(mesh.triangles.len(), 22);
+        let expected: Vec<(f32, f32)> = (0..=6)
+            .map(|k| {
+                #[expect(clippy::cast_precision_loss, reason = "six segments")]
+                let theta = PI * k as f32 / 6.0;
+                (1.0 - theta.cos(), 1.0 + theta.sin())
+            })
+            .collect();
+        for (index, (corners, _)) in mesh.triangles.iter().take(12).enumerate() {
+            assert_eq!(
+                mesh.corner_colours[index][0], roof_colour.0,
+                "triangle {index} is roof-coloured"
+            );
+            for p in corners {
+                assert!(
+                    p[0].abs() < 1e-5 || (p[0] - 4.0).abs() < 1e-5,
+                    "triangle {index} stays on the ridge span: {p:?}"
+                );
+                assert!(
+                    expected
+                        .iter()
+                        .any(|&(c, y)| (p[2] - c).abs() < 1e-5 && (p[1] - y).abs() < 1e-5),
+                    "triangle {index} corner {p:?} lies on the six-facet arc"
+                );
+            }
         }
     }
 }

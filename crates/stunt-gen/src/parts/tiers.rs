@@ -9,7 +9,8 @@ use crate::space::{Axis, Box3, Side};
 /// closed box from `bounds.min()[1]` up to its step top.
 ///
 /// A `step_h` of `Some(h)` makes each step `h` metres taller than the last, capped at the top of
-/// `bounds`; `None` divides the box's full height evenly among the steps.
+/// `bounds`; `None` divides the box's full height evenly among the steps. A non-positive or
+/// non-finite `step_h`, or a box with no height or horizontal footprint, returns an empty model.
 #[must_use]
 pub fn tiers(
     bounds: Box3,
@@ -18,7 +19,19 @@ pub fn tiers(
     step_h: Option<f32>,
     colour: Colour,
 ) -> Model {
+    let mut model = Model::new();
     let n = steps.clamp(2, 12);
+    let base = bounds.min()[1];
+    let limit = bounds.max()[1];
+    let height = limit - base;
+    let step = match step_h {
+        Some(h) if h.is_finite() => h.max(0.0),
+        Some(_) => 0.0,
+        None => height / f32::from(n),
+    };
+    if height <= 0.0 || step <= 0.0 || bounds.width() <= 0.0 || bounds.length() <= 0.0 {
+        return model;
+    }
     let axis = match rise_toward {
         Side::E | Side::W => Axis::X,
         Side::N | Side::S => Axis::Z,
@@ -28,24 +41,17 @@ pub fn tiers(
     if matches!(rise_toward, Side::W | Side::S) {
         slices.reverse();
     }
-    let base = bounds.min()[1];
-    let limit = bounds.max()[1];
-    let height = limit - base;
-    let step = step_h.map_or_else(
-        || height / f32::from(n),
-        |h| {
-            if h.is_finite() { h.max(0.0) } else { 0.0 }
-        },
-    );
-    let mut model = Model::new();
     for (index, slice) in (1..=n).zip(slices) {
         let top = (base + step * f32::from(index)).min(limit);
-        let tier = Box3::try_new(
+        if top <= base || slice.width() <= 0.0 || slice.length() <= 0.0 {
+            continue;
+        }
+        if let Ok(tier) = Box3::try_new(
             [slice.min()[0], base, slice.min()[2]],
             [slice.max()[0], top, slice.max()[2]],
-        )
-        .unwrap_or(slice);
-        model.add(Solid::box_(tier), colour, Look::Flat);
+        ) {
+            model.add(Solid::box_(tier), colour, Look::Flat);
+        }
     }
     model
 }
@@ -115,6 +121,29 @@ mod tests {
                 got.max()[1] <= bounds.max()[1] + 1e-5,
                 "{side:?} stays under the top"
             );
+        }
+    }
+
+    #[test]
+    fn zero_rise_tiers_are_empty_and_charge_no_budget() {
+        let colour = Colour([180, 170, 150]);
+        let full = Box3::from_min_max([0.0, 1.0, 0.0], [4.0, 2.0, 2.0]).expect("a valid box");
+        for step_h in [
+            Some(0.0),
+            Some(-0.5),
+            Some(f32::NAN),
+            Some(f32::INFINITY),
+            Some(f32::NEG_INFINITY),
+        ] {
+            let model = tiers(full, Side::E, 4, step_h, colour);
+            assert_eq!(model.tris(), 0, "{step_h:?}");
+            assert!(model.bounds().is_none(), "{step_h:?}");
+        }
+        let flat = Box3::from_min_max([0.0, 1.0, 0.0], [4.0, 1.0, 2.0]).expect("a valid box");
+        for step_h in [None, Some(0.5)] {
+            let model = tiers(flat, Side::E, 4, step_h, colour);
+            assert_eq!(model.tris(), 0, "flat {step_h:?}");
+            assert!(model.bounds().is_none(), "flat {step_h:?}");
         }
     }
 }
