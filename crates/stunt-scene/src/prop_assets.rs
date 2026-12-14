@@ -1110,6 +1110,26 @@ pub(crate) fn snap_distance(rgb: [f32; 3], palette: &[(u8, u8, u8); 256]) -> f32
         .sqrt()
 }
 
+/// The index among the entries a model snaps to that is nearest `rgb` (0-255 sRGB).
+#[cfg(test)]
+pub(crate) fn snap_index(rgb: [f32; 3], palette: &[(u8, u8, u8); 256]) -> usize {
+    let rgb_lab = lab_chroma(rgb);
+    palette[..SNAP_ENTRIES]
+        .iter()
+        .enumerate()
+        .map(|(i, &(r, g, b))| {
+            (
+                i,
+                snap_cost(
+                    lab_chroma([f32::from(r), f32::from(g), f32::from(b)]),
+                    rgb_lab,
+                ),
+            )
+        })
+        .min_by(|a, b| a.1.total_cmp(&b.1))
+        .map_or(0, |(i, _)| i)
+}
+
 /// Texel of `image` at `uv`, wrapped, as 0–255 RGB.
 fn sample(image: &Texture, uv: [f32; 2]) -> Option<[f32; 3]> {
     let channels = image.channels;

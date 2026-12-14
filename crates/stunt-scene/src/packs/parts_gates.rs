@@ -4,7 +4,7 @@
 //! sand3d pack's gates ([`super::sand3d_gates`]) mirrored for templates.
 
 use super::sand3d_gates::{PALETTE_BAR, budget_inputs, extent};
-use crate::prop_assets::{PackFile, build_template, parse_pack, snap_distance};
+use crate::prop_assets::{PackFile, build_template, parse_pack, snap_distance, snap_index};
 use crate::test_support::{read_props, workspace_root};
 use stunt_core::contracts::MODE_13H_PALETTE;
 use stunt_core::world::{OpenModelMesh, PropOpenModel};
@@ -101,6 +101,45 @@ fn every_parts_colour_is_near_the_island_palette() {
         }
     }
     assert!(far.is_empty(), "{}", far.join("\n"));
+}
+
+/// Every swatch is within the palette bar and snaps to a palette entry that stays in its own hue
+/// family after the island recolouring, avoiding the dark-brown and olive entries that snap blue.
+#[test]
+fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
+    let path = workspace_root().join("data/open/palette.toml");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let palette = crate::island_features::parse_palette(&text)
+        .expect("data/open/palette.toml parses")
+        .expect("data/open/palette.toml defines anchors");
+    let recoloured = palette.apply(&MODE_13H_PALETTE);
+    let blue: Vec<usize> = (64..=75)
+        .chain(100..=127)
+        .filter(|&i| {
+            let (r, g, b) = recoloured[i];
+            b > r.max(g)
+        })
+        .collect();
+    assert_eq!(
+        blue,
+        [64, 65, 100, 101, 102, 103],
+        "the blue-snap dark-brown and olive entries"
+    );
+    let mut far: Vec<String> = Vec::new();
+    let mut snapped_blue: Vec<String> = Vec::new();
+    for &(name, colour) in stunt_gen::colour::swatch::ALL {
+        let rgb = colour.0.map(f32::from);
+        let distance = snap_distance(rgb, &MODE_13H_PALETTE);
+        if distance > PALETTE_BAR {
+            far.push(format!("swatch {name} is {distance} from the palette"));
+        }
+        let index = snap_index(rgb, &MODE_13H_PALETTE);
+        if blue.contains(&index) {
+            snapped_blue.push(format!("swatch {name} snaps to blue-snap entry {index}"));
+        }
+    }
+    assert!(far.is_empty(), "{}", far.join("\n"));
+    assert!(snapped_blue.is_empty(), "{}", snapped_blue.join("\n"));
 }
 
 /// The pack's models hold at most 1.6 million triangles together, as the sand3d pack's must.

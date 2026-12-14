@@ -9,14 +9,21 @@
 
 pub mod building;
 pub mod building_kind;
+pub mod colour;
 pub mod model;
 pub mod parts;
+pub mod prelude;
 pub mod rng;
 pub mod solid;
+pub mod space;
 pub mod template;
 pub mod tree;
 
+pub use colour::{Colour, swatch};
 pub use model::{Canopy, Look, Model};
 pub use rng::{Rng, mix};
 pub use solid::{BallTier, Solid};
-pub use template::{Site, TEMPLATES, Template, budget, build_row, check_row};
+pub use space::{
+    Axis, Box3, BoxError, BoxFace, Detail, DetailTier, FaceFrame, Frame, Layout, Side,
+};
+pub use template::{Budget, Site, TEMPLATES, Template, budget, build_row, check_row};
