@@ -3,7 +3,7 @@
 // hosted film or clear the cached ones. Choosing a film hands it to the page's `play`.
 import { FilmCache, recentFilms, rememberFilm } from "./cache";
 import {
-  ALL, START, alsoIn, collectionNames, filmsInView, formatBytes, formatLength, unplayable,
+  ALL, START, alsoIn, collectionNames, filmsInView, formatBytes, formatLength, formatProps, unplayable,
   type Catalogue, type Film, type SortKey, type View,
 } from "./catalogue";
 import { FilmUnavailable, downloadFilm } from "./download";
@@ -233,6 +233,7 @@ export class Library {
     cell(film.year);
     cell(film.collections.join(", "));
     cell(formatLength(film.ticks), "num");
+    cell(formatProps(film.props), "num");
     const own = this.own.has(film.id);
     cell(own ? "Yours" : film.status === "kit" ? "Demo" : this.cached.has(film.id) ? "Cached" : formatBytes(film.gz), "num");
     cell(blocked ?? (own ? "Plays from your files" : film.status === "kit" ? "Plays from the demo kit" : "Ready"));

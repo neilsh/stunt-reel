@@ -1,17 +1,17 @@
 import { describe, expect, test } from "bun:test";
 import {
   ALL, CACHED, DEMO, RECENT, START, SCHEMA, YOURS, alsoIn, buildCatalogue, collectionNames, filmsInView,
-  formatBytes, formatLength, heldIds, parseCsv, readCatalogue, unplayable, type Catalogue, type SortKey,
+  formatBytes, formatLength, formatProps, heldIds, parseCsv, readCatalogue, unplayable, type Catalogue, type SortKey,
 } from "./catalogue";
 
-const HEADER = "id,sha256,flm_bytes,gz_bytes,collection,source,hosting,names,alls,ticks,cuts,explosions,titles,shapes,custom,wrong_kind,title,author,year";
-const row = (id: string, source: string, hosting: string, names: string, title = "", ticks = 500, gz = 1000, collection = names.split("/")[0]) =>
-  `${id},${id}${"0".repeat(48)},${gz * 4},${gz},${collection},${source},${hosting},${names},,${ticks},0,0,0,0x3B2A,0,,${title},A.B.,1993`;
+const HEADER = "id,sha256,flm_bytes,gz_bytes,collection,source,hosting,names,alls,ticks,cuts,explosions,titles,props,shapes,custom,wrong_kind,title,author,year";
+const row = (id: string, source: string, hosting: string, names: string, title = "", ticks = 500, gz = 1000, collection = names.split("/")[0], props = "") =>
+  `${id},${id}${"0".repeat(48)},${gz * 4},${gz},${collection},${source},${hosting},${names},,${ticks},0,0,0,${props},0x3B2A,0,,${title},A.B.,1993`;
 
 const CSV = [
   HEADER,
-  row("aaaaaaaaaaaaaaaa", "community", "hosted", "FLMOnly/ZED.FLM", '"Dogfight, the film"', 3000, 500),
-  row("bbbbbbbbbbbbbbbb", "community", "hosted", "NewPLAY/Vault/ALPHA.FLM;OldPLAY/Vault/ALPHA.FLM", "Alpha", 100, 9000, "NewPLAY;OldPLAY"),
+  row("aaaaaaaaaaaaaaaa", "community", "hosted", "FLMOnly/ZED.FLM", '"Dogfight, the film"', 3000, 500, "FLMOnly", "1200"),
+  row("bbbbbbbbbbbbbbbb", "community", "hosted", "NewPLAY/Vault/ALPHA.FLM;OldPLAY/Vault/ALPHA.FLM", "Alpha", 100, 9000, "NewPLAY;OldPLAY", "35"),
   row("cccccccccccccccc", "kit", "held:kit", "NewPLAY/Vault/CTRY.FLM"),
   row("dddddddddddddddd", "disney", "held:disney", "NewPLAY/Vault/DINTRO.FLM"),
   row("eeeeeeeeeeeeeeee", "community", "held:custom-shapes", "MultiFLM/TWars2/E.FLM"),
@@ -51,6 +51,9 @@ describe("buildCatalogue", () => {
 
   test("keeps titles, initials, other names and sizes", () => {
     expect(byId.get("aaaaaaaaaaaaaaaa")).toMatchObject({ title: "Dogfight, the film", author: "A.B.", year: "1993", gz: 500, bytes: 2000 });
+    expect(byId.get("aaaaaaaaaaaaaaaa")!.props).toBe(1200);
+    expect(byId.get("cccccccccccccccc")!.props).toBeUndefined();
+    expect("props" in byId.get("cccccccccccccccc")!).toBe(false);
     expect(byId.get("bbbbbbbbbbbbbbbb")).toMatchObject({ collections: ["NewPLAY", "OldPLAY"], also: ["OldPLAY/Vault/ALPHA.FLM"] });
   });
 
@@ -76,6 +79,7 @@ describe("buildCatalogue", () => {
     expect(names(ALL, "dogfight 1994")).toEqual([]);
     expect(names(ALL, "oldplay")).toEqual(["ALPHA.FLM"]);
     expect(names(ALL, "", "length")[0]).toBe("ALPHA.FLM");
+    expect(names(ALL, "", "props").slice(0, 2)).toEqual(["ALPHA.FLM", "ZED.FLM"]);
     expect(names(ALL, "", "size").at(-1)).toBe("ALPHA.FLM");
     expect(names(CACHED)).toEqual(["ALPHA.FLM"]);
     expect(names(RECENT, "", "by", ["eeeeeeeeeeeeeeee", "gone", "aaaaaaaaaaaaaaaa"])).toEqual(["E.FLM", "ZED.FLM"]);
@@ -109,11 +113,14 @@ test("formats lengths and sizes", () => {
   expect(formatLength(1342)).toBe("0:27");
   expect(formatBytes(31_000)).toBe("31 kB");
   expect(formatBytes(16_400_000)).toBe("16.4 MB");
+  expect(formatProps(47783)).toBe("47,783");
+  expect(formatProps(0)).toBe("0");
+  expect(formatProps(undefined)).toBe("–");
 });
 
 describe("the default order: By, then year, then file, blanks last", () => {
   const dated = (id: string, names: string, author: string, year: string) =>
-    `${id},${id}${"0".repeat(48)},4000,1000,FLMOnly,community,hosted,${names},,500,0,0,0,0x3B2A,0,,Title,${author},${year}`;
+    `${id},${id}${"0".repeat(48)},4000,1000,FLMOnly,community,hosted,${names},,500,0,0,0,,0x3B2A,0,,Title,${author},${year}`;
   const ROWS = [
     dated("3000000000000001", "FLMOnly/C.FLM", "B.B.", "1995"),
     dated("3000000000000002", "FLMOnly/A.FLM", "A.A.", "1999"),

@@ -42,7 +42,7 @@ pub use self::impact::{
     IMPACT_NEAR_METRES, IMPACT_REST_TICKS, Impact, ImpactDraw, Impacts,
 };
 pub use self::labels::{ShapeNames, label_lines};
-pub use self::projection::{GateView, ViewCamera};
+pub use self::projection::{GateView, ViewCamera, film_prop_count};
 pub use self::shapes::{
     ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes,
     decode_archive_shapes_painted, decode_res_shapes, decode_res_shapes_among,

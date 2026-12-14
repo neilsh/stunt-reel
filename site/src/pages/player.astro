@@ -219,6 +219,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
             <label>Sort <select id="library-sort">
               <option value="by">By, year, file</option>
               <option value="length">Length</option>
+              <option value="props">Props</option>
               <option value="size">Download size</option>
             </select></label>
             <span id="library-count"></span>
@@ -226,7 +227,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
         </header>
         <div class="rows">
           <table>
-            <thead><tr><th>File</th><th>Title</th><th>By</th><th>Year</th><th>Collection</th><th>Length</th><th>Size</th><th>Status</th></tr></thead>
+            <thead><tr><th>File</th><th>Title</th><th>By</th><th>Year</th><th>Collection</th><th>Length</th><th>Props</th><th>Size</th><th>Status</th></tr></thead>
             <tbody id="library-rows"></tbody>
           </table>
         </div>

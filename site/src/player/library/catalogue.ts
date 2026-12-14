@@ -31,6 +31,8 @@ export interface Film {
   /** The archive folders it sits in, or `Demo` for a kit film. */
   collections: string[];
   ticks: number;
+  /** Props the film's scenery walk places at the classic detail; absent when the catalogue has no count. */
+  props?: number;
   /** The script's size, raw and gzipped as hosted. */
   bytes: number;
   gz: number;
@@ -144,6 +146,7 @@ export function buildCatalogue(catalogueCsv: string, heldToml: string, loadsCsv:
       reason = loads.get(row.id)?.detail || "did not load on open models";
     } else continue;
     const [first, ...also] = row.names.split(";");
+    const props = /^\d+$/.test(row.props ?? "") ? Number(row.props) : undefined;
     films.push({
       id: row.id,
       sha256: row.sha256,
@@ -151,6 +154,7 @@ export function buildCatalogue(catalogueCsv: string, heldToml: string, loadsCsv:
       also,
       collections: status === "kit" ? [DEMO] : row.collection.split(";").filter(Boolean),
       ticks: Number(row.ticks),
+      ...(props !== undefined ? { props } : {}),
       bytes: Number(row.flm_bytes),
       gz: Number(row.gz_bytes),
       status,
@@ -192,8 +196,8 @@ export function collectionNames(catalogue: Catalogue): string[] {
   return [START, RECENT, CACHED, ALL, YOURS, DEMO, ...[...folders].sort()];
 }
 
-/** `by` is By, then year, then file name (the default); `length` and `size` sort by those. */
-export type SortKey = "by" | "length" | "size";
+/** `by` is By, then year, then file name (the default); `length`, `props` and `size` sort by those, props with no count last. */
+export type SortKey = "by" | "length" | "props" | "size";
 
 export interface View {
   collection: string;
@@ -203,7 +207,7 @@ export interface View {
 
 /**
  * The films *view* shows: those in its collection (Start here and Recent in their own order,
- * unless length or size is chosen) whose name, other names, title, creator or year
+ * unless length, props or size is chosen) whose name, other names, title, creator or year
  * contain every word of the query, case ignored. Disney's films show only when *own*, the ids
  * the visitor's own files hold, has them.
  */
@@ -241,9 +245,16 @@ export function filmsInView(
     });
   }
   if (view.sort === "length") films.sort((a, b) => a.ticks - b.ticks);
+  else if (view.sort === "props") films.sort(byProps);
   else if (view.sort === "size") films.sort((a, b) => a.gz - b.gz);
   else if (!ordered) films.sort(byAuthorYearFile);
   return films;
+}
+
+/** Fewest props first; a film with no count after every other. */
+function byProps(a: Film, b: Film): number {
+  if (a.props === undefined || b.props === undefined) return Number(a.props === undefined) - Number(b.props === undefined);
+  return a.props - b.props;
 }
 
 /** A length in 50 Hz ticks as `m:ss`. */
@@ -256,6 +267,11 @@ export function formatLength(ticks: number): string {
 export function formatBytes(bytes: number): string {
   if (bytes < 1_000_000) return `${Math.max(1, Math.round(bytes / 1000))} kB`;
   return `${(bytes / 1_000_000).toFixed(1)} MB`;
+}
+
+/** A prop count with a thousands separator, or a dash when there is none. */
+export function formatProps(props?: number): string {
+  return props === undefined ? "–" : props.toLocaleString("en-US");
 }
 
 /** Where the other copies of a film sit, as "also in NewPLAY, OldPLAY", or "". */
