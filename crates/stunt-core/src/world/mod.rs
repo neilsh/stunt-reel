@@ -48,6 +48,7 @@ pub use assemble::{
 pub use ground_order::GroundOrder;
 pub use mesh::{Bake, GROUND_NODE, PropRun};
 pub use open_hill::OpenHill;
+pub(crate) use open_model::snorm8;
 pub use open_model::{
     Axis, CityGrid, Coast, District, IslandFeatures, LAMP_ENTRIES, LAND_COLOUR, LOT_COLOUR,
     MeshPart, NIGHT_FACE_ENTRIES, OpenModelBox, OpenModelMesh, PropClass, PropOpenModel,

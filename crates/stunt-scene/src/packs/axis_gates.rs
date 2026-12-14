@@ -8,7 +8,7 @@ use super::{PackOrder, pack_names};
 use crate::island_features::load_open_models;
 use crate::test_support::{repo_assets, repo_source, workspace_root};
 use std::collections::{BTreeMap, BTreeSet};
-use stunt_core::world::{OpenModelMesh, PropOpenModel};
+use stunt_core::world::{OpenModelMesh, PropClass, PropOpenModel};
 
 /// Two sides within this share of the longer are tied.
 const TIE: f32 = 0.0005;
@@ -92,12 +92,46 @@ fn props_by_pack() -> Vec<(String, Vec<PropOpenModel>)> {
         .collect()
 }
 
+/// Why `p`'s exact-bounds `mesh` is oriented wrongly, or `None` when it turns only by its own
+/// yaw and lands inside `p`'s box.
+fn exact_placement_error(p: &PropOpenModel, mesh: &OpenModelMesh) -> Option<String> {
+    if !mesh.exact_bounds {
+        return None;
+    }
+    let yaw = mesh.yaw_quarters % 4;
+    let turns = mesh.fit_turns(p.min, p.max);
+    if turns != yaw {
+        return Some(format!(
+            "{:#06x}: exact-bounds turns {turns} != its yaw {yaw}",
+            p.id
+        ));
+    }
+    let slop = 1e-3;
+    for (tri, _) in &mesh.fitted(p.min, p.max).triangles {
+        for v in tri {
+            if (0..3).any(|axis| v[axis] < p.min[axis] - slop || v[axis] > p.max[axis] + slop) {
+                return Some(format!(
+                    "{:#06x}: exact vertex {v:?} outside box {:?}..{:?} after yaw {yaw}",
+                    p.id, p.min, p.max
+                ));
+            }
+        }
+    }
+    None
+}
+
 #[test]
 fn every_model_lies_along_its_box() {
     let mut failures = Vec::new();
     for (pack, props) in props_by_pack() {
         for p in &props {
             let Some(mesh) = &p.mesh else { continue };
+            if mesh.exact_bounds {
+                if let Some(failure) = exact_placement_error(p, mesh) {
+                    failures.push(format!("{failure} ({pack})"));
+                }
+                continue;
+            }
             let Some((sx, sz)) = horizontal_sides(mesh) else {
                 continue;
             };
@@ -135,6 +169,9 @@ fn no_new_generator_relies_on_the_tie() {
         }
         for p in &props {
             let Some(mesh) = &p.mesh else { continue };
+            if mesh.exact_bounds {
+                continue;
+            }
             let Some((sx, sz)) = horizontal_sides(mesh) else {
                 continue;
             };
@@ -165,4 +202,48 @@ fn no_new_generator_relies_on_the_tie() {
         new.is_empty() && unused.is_empty(),
         "tie list out of date.\nNew tied generators (check the sheet, then add to data/open/rules/square-meshes.toml, or give the mesh a strict long axis): {new:?}\nListed but no longer tied or used (remove): {unused:?}"
     );
+}
+
+/// Exact-bounds meshes turn only by their own yaw, never by the longer-side heuristic, and an
+/// asymmetric fixture built in its yawed local box fails placement under a wrong yaw.
+#[test]
+fn exact_bounds_meshes_place_by_yaw_alone() {
+    let prop = |id| PropOpenModel {
+        id,
+        min: [-2.0, 0.0, -0.5],
+        max: [2.0, 2.0, 0.5],
+        class: PropClass::Other,
+        solid: false,
+        pass_through: false,
+        flat: false,
+        sprite: false,
+        plane: None,
+        mesh: None,
+        colour: None,
+        dressing: None,
+        scatter: None,
+    };
+    let p = prop(1);
+    let mesh = |yaw_quarters| OpenModelMesh {
+        triangles: vec![([[0.4, 0.0, 1.9], [-0.4, 0.0, 1.9], [0.4, 0.0, 0.6]], 7)],
+        yaw_quarters,
+        exact_bounds: true,
+        ..OpenModelMesh::default()
+    };
+    assert!(
+        exact_placement_error(&p, &mesh(1)).is_none(),
+        "{:?}",
+        exact_placement_error(&p, &mesh(1))
+    );
+    assert!(
+        exact_placement_error(&p, &mesh(0)).is_some(),
+        "the wrong yaw must leave the box"
+    );
+    // A z-long mesh in an x-long box would be auto-turned without `exact_bounds`.
+    let z_long = OpenModelMesh {
+        triangles: vec![([[0.0, 0.0, -1.0], [0.2, 0.0, -1.0], [0.0, 0.5, 1.0]], 7)],
+        exact_bounds: true,
+        ..OpenModelMesh::default()
+    };
+    assert_eq!(z_long.fit_turns(p.min, p.max), 0, "no auto-turn");
 }

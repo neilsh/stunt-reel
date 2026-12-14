@@ -1022,6 +1022,12 @@ pub struct OpenModelMesh {
     /// (usually one of [`LAMP_ENTRIES`]); each draws as an `OP_DOT` does.
     #[cfg_attr(feature = "serde", serde(default))]
     pub lamps: Vec<([f32; 3], u8)>,
+    /// Whether this mesh is built in exact box metres around the local floor centre `[0, 0, 0]`,
+    /// so placement turns it by `yaw_quarters` around `(0, 0)` and translates to the box's floor
+    /// centre without stretching extents or auto-rotating by longest axis. An odd `yaw_quarters`
+    /// swaps its local `x` and `z` extents.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub exact_bounds: bool,
 }
 
 /// A [`OpenModelMesh`] triangle drawn as a Gouraud polygon too, its corners lit by their own
@@ -1587,7 +1593,7 @@ fn push_lamp(ir: &mut SodModelIr, position: [f32; 3], index: u8, scenery_class: 
     clippy::cast_possible_truncation,
     reason = "the value is clamped to -127..=127 first"
 )]
-fn snorm8(v: f32) -> i8 {
+pub(crate) fn snorm8(v: f32) -> i8 {
     (v.clamp(-1.0, 1.0) * 127.0).round() as i8
 }
 
@@ -1634,10 +1640,18 @@ fn flat_in_y(frame: &OpenModelMesh) -> bool {
     ys().fold(f32::NEG_INFINITY, f32::max) - ys().fold(f32::INFINITY, f32::min) <= 1e-6
 }
 
-/// How `frame` fits a box from `min` to `max`: the quarter turns that line its longer horizontal
-/// axis up with the box's unless it keeps its orientation (plus its own `yaw_quarters`), its turned bounds' minimum corner, and the
-/// stretch on each axis that fills the box.
+/// How `frame` fits a box from `min` to `max`: the quarter turns applied, the offset `lo` such
+/// that `(q - lo)` is the turned point relative to the box's floor corner, and the stretch on each
+/// axis that fills the box. An `exact_bounds` frame keeps scale one and turns by `yaw_quarters`
+/// alone about its local floor centre `[0, 0, 0]`, translating that centre to the box's floor
+/// centre; an odd yaw swaps its horizontal extents in the box.
 fn box_fit(frame: &OpenModelMesh, min: [f32; 3], max: [f32; 3]) -> (u8, [f32; 3], [f32; 3]) {
+    if frame.exact_bounds {
+        let turns = frame.yaw_quarters % 4;
+        let centre = [min[0].midpoint(max[0]), min[1], min[2].midpoint(max[2])];
+        let lo = [min[0] - centre[0], min[1] - centre[1], min[2] - centre[2]];
+        return (turns, lo, [1.0; 3]);
+    }
     let frame_corners = || frame.triangles.iter().flat_map(|(t, _)| t.iter().copied());
     let (lo, hi) = bounds(frame_corners());
     let mesh_long_x = hi[0] - lo[0] >= hi[2] - lo[2];
@@ -1658,6 +1672,21 @@ fn box_fit(frame: &OpenModelMesh, min: [f32; 3], max: [f32; 3]) -> (u8, [f32; 3]
     (turns, lo, scale)
 }
 
+/// `n` turned `turns` quarter turns about `+y` and stretched by the inverse of `scale`, then
+/// normalised. A flat mesh (`flat_y`) has no height to divide by, so its `y` is left unchanged.
+fn fit_normal(n: [f32; 3], turns: u8, scale: [f32; 3], flat_y: bool) -> [f32; 3] {
+    let mut n = n;
+    for _ in 0..turns % 4 {
+        n = quarter_turn(n);
+    }
+    let [x, y, z] = n;
+    let [sx, sy, sz] = scale;
+    let y = if flat_y { y } else { y / sy };
+    let n = [x / sx, y, z / sz];
+    let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-12);
+    n.map(|v| v / length)
+}
+
 impl OpenModelMesh {
     /// The quarter turns [`Self::fitted`] applies to this mesh in the box from `min` to `max`.
     #[must_use]
@@ -1667,8 +1696,10 @@ impl OpenModelMesh {
 
     /// This mesh placed in the box from `min` to `max` as a prop of that box draws it: turned so
     /// its longer horizontal axis lies along the box's unless it keeps its orientation (plus
-    /// `yaw_quarters`), then stretched to fill it. The result needs no turn, so a prop of that
-    /// box draws it unchanged; it has no turning `parts`.
+    /// `yaw_quarters`), then stretched to fill it. An `exact_bounds` mesh is instead turned by
+    /// `yaw_quarters` and translated from its local floor centre to the box's floor centre,
+    /// without stretching extents. The result needs no turn, so a prop of that box draws it
+    /// unchanged; it has no turning `parts` (a static snapshot without joints).
     #[must_use]
     pub fn fitted(&self, min: [f32; 3], max: [f32; 3]) -> Self {
         let (turns, lo, scale) = box_fit(self, min, max);
@@ -1688,14 +1719,6 @@ impl OpenModelMesh {
                 (tz - lz).mul_add(sz, mz),
             ]
         };
-        let fit_normal = |n: [f32; 3]| {
-            let [tx, ty, tz] = turn(n);
-            let [sx, sy, sz] = scale;
-            let n = [tx / sx, ty / sy, tz / sz];
-            let [x, y, z] = n;
-            let length = z.mul_add(z, x.mul_add(x, y * y)).sqrt().max(1e-12);
-            n.map(|v| v / length)
-        };
         Self {
             triangles: self
                 .triangles
@@ -1709,7 +1732,7 @@ impl OpenModelMesh {
                 .smooth
                 .iter()
                 .map(|s| SmoothTriangle {
-                    normals: s.normals.map(fit_normal),
+                    normals: s.normals.map(|n| fit_normal(n, turns, scale, flat)),
                     ..*s
                 })
                 .collect(),
@@ -1717,7 +1740,7 @@ impl OpenModelMesh {
             corner_normals: self
                 .corner_normals
                 .iter()
-                .map(|n| n.map(fit_normal))
+                .map(|n| n.map(|n| fit_normal(n, turns, scale, flat)))
                 .collect(),
             lamps: self
                 .lamps
@@ -1728,6 +1751,7 @@ impl OpenModelMesh {
                     ([x, y, z], index)
                 })
                 .collect(),
+            exact_bounds: false,
         }
     }
 }
@@ -1747,6 +1771,8 @@ fn push_framed_mesh(
 ) -> Vec<JointTurn> {
     let base = arena_index(ir.vertices.len());
     let (turns, lo, [sx, sy, sz]) = box_fit(frame, p.min, p.max);
+    let flat = flat_in_y(frame);
+    let flat_y = flat || p.flat;
     let turn = |mut q: [f32; 3]| {
         for _ in 0..turns {
             q = quarter_turn(q);
@@ -1760,13 +1786,6 @@ fn push_framed_mesh(
             (y - lo[1]).mul_add(sy, p.min[1]),
             (z - lo[2]).mul_add(sz, p.min[2]),
         ]
-    };
-    // A normal turns with the mesh and stretches by the inverse of its scale.
-    let fit_normal = |n: [f32; 3]| {
-        let [x, y, z] = turn(n);
-        let n = [x / sx, y / sy, z / sz];
-        let length = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt().max(1e-12);
-        n.map(|v| v / length)
     };
     let mut smooth = mesh.smooth.iter().peekable();
     for (index, (tri, colour)) in mesh.triangles.iter().enumerate() {
@@ -1788,7 +1807,7 @@ fn push_framed_mesh(
             }
             if let Some(&[n0, n1, n2]) = mesh.corner_normals.get(index) {
                 for (v, n) in pushed.iter_mut().zip([n0, n2, n1]) {
-                    let [x, y, z] = fit_normal(n).map(snorm8);
+                    let [x, y, z] = fit_normal(n, turns, [sx, sy, sz], flat_y).map(snorm8);
                     v.smooth_normal = [x, y, z, 0];
                 }
             }
@@ -1798,7 +1817,9 @@ fn push_framed_mesh(
         let Some(s) = smooth.next_if(|s| s.triangle == index) else {
             continue;
         };
-        let [na, nc, nb] = s.normals.map(fit_normal);
+        let [na, nc, nb] = s
+            .normals
+            .map(|n| fit_normal(n, turns, [sx, sy, sz], flat_y));
         let normals = vec![na, nb, nc];
         let paint = Paint {
             base: s.ramp[0],
@@ -1812,7 +1833,6 @@ fn push_framed_mesh(
             indices: fan..fan + 3,
         });
     }
-    let flat = flat_in_y(frame);
     for &(at, index) in &mesh.lamps {
         let [x, y, z] = place(at);
         let y = if flat { at[1] - lo[1] + p.min[1] } else { y };
@@ -3139,6 +3159,231 @@ mod tests {
         assert!((top - 0.3).abs() < 1e-5, "{top}");
     }
 
+    fn prop_with(mesh: OpenModelMesh, min: [f32; 3], max: [f32; 3], flat: bool) -> PropOpenModel {
+        PropOpenModel {
+            mesh: Some(mesh),
+            colour: None,
+            id: 1,
+            min,
+            max,
+            class: PropClass::Building,
+            solid: false,
+            pass_through: false,
+            flat,
+            sprite: false,
+            plane: None,
+            dressing: None,
+            scatter: None,
+        }
+    }
+
+    fn close3(a: [f32; 3], b: [f32; 3]) -> bool {
+        a.iter().zip(b).all(|(x, y)| (x - y).abs() < 1e-4)
+    }
+
+    /// An asymmetric partial exact-bounds mesh keeps its local shape, translates its floor
+    /// centre to a non-centred box's floor centre, and lands the same through both placement
+    /// paths.
+    #[test]
+    fn exact_bounds_keeps_its_local_shape_at_the_box_floor_centre() {
+        let mesh = OpenModelMesh {
+            triangles: vec![([[0.2, 0.1, -0.4], [1.2, 0.1, -0.4], [0.2, 0.9, 0.6]], 40)],
+            smooth: vec![SmoothTriangle {
+                triangle: 0,
+                normals: [[0.0, 1.0, 0.0]; 3],
+                ramp: [1, 2],
+            }],
+            corner_colours: vec![[[10, 20, 30]; 3]],
+            corner_normals: vec![[[0.0, 1.0, 0.0]; 3]],
+            exact_bounds: true,
+            ..OpenModelMesh::default()
+        };
+        let (min, max) = ([10.0, 4.0, -3.0], [14.0, 8.0, 1.0]);
+        let expected = [[12.2, 4.1, -1.4], [13.2, 4.1, -1.4], [12.2, 4.9, -0.4]];
+        let fitted = mesh.fitted(min, max);
+        assert!(!fitted.exact_bounds);
+        assert!(fitted.parts.is_empty());
+        for (corner, want) in fitted.triangles[0].0.iter().zip(expected) {
+            assert!(close3(*corner, want), "{corner:?} != {want:?}");
+        }
+        let shape = open_model_shape(&prop_with(mesh, min, max, false));
+        for want in expected {
+            assert!(
+                shape.vertices.iter().any(|v| close3(v.position, want)),
+                "missing {want:?} in {:?}",
+                shape
+                    .vertices
+                    .iter()
+                    .map(|v| v.position)
+                    .collect::<Vec<_>>()
+            );
+        }
+    }
+
+    /// An odd exact-bounds yaw swaps the mesh's horizontal extents around its floor centre.
+    #[test]
+    fn exact_bounds_odd_yaw_swaps_horizontal_extents() {
+        let mesh = OpenModelMesh {
+            triangles: vec![([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 2.0]], 7)],
+            yaw_quarters: 1,
+            exact_bounds: true,
+            ..OpenModelMesh::default()
+        };
+        let fitted = mesh.fitted([-2.0, 1.0, -1.0], [2.0, 3.0, 1.0]);
+        let expected = [[0.0, 1.0, 0.0], [0.0, 1.0, -1.0], [2.0, 2.0, 0.0]];
+        for (corner, want) in fitted.triangles[0].0.iter().zip(expected) {
+            assert!(close3(*corner, want), "{corner:?} != {want:?}");
+        }
+        let (lo, hi) = bounds(fitted.triangles.iter().flat_map(|(t, _)| t.iter().copied()));
+        // Local width 1 and depth 2 became world width 2 and depth 1.
+        assert!((hi[0] - lo[0] - 2.0).abs() < 1e-5, "{lo:?}..{hi:?}");
+        assert!((hi[2] - lo[2] - 1.0).abs() < 1e-5, "{lo:?}..{hi:?}");
+    }
+
+    /// Shared `fit_normal` stays finite on a collapsed flat `y` and does not erase a valid small
+    /// positive `x`/`z` scale.
+    #[test]
+    fn fit_normal_handles_flat_y_and_small_positive_scales() {
+        assert_eq!(
+            fit_normal([0.0, 1.0, 0.0], 0, [1.0, 0.0, 1.0], true),
+            [0.0, 1.0, 0.0]
+        );
+        let tilted = fit_normal([0.0, 1.0, 1.0], 0, [1.0, 0.0, 1.0], true);
+        assert!(tilted.iter().all(|v| v.is_finite()), "{tilted:?}");
+        assert!(
+            (tilted[1] - std::f32::consts::FRAC_1_SQRT_2).abs() < 1e-6,
+            "{tilted:?}"
+        );
+        let small = fit_normal([1.0, 1.0, 0.0], 0, [1e-8, 1.0, 1.0], false);
+        assert!(small.iter().all(|v| v.is_finite()), "{small:?}");
+        assert!(small[0] > 0.999 && small[1].abs() < 1e-3, "{small:?}");
+    }
+
+    /// Flat meshes with authored corner normals stay finite when fitted or shaped, even when
+    /// the box has no height to scale.
+    #[test]
+    fn flat_meshes_keep_finite_corner_normals() {
+        let mesh = OpenModelMesh {
+            triangles: vec![([[0.0, 0.0, 0.0], [1.0, 0.0, 1.0], [1.0, 0.0, 0.0]], 40)],
+            corner_normals: vec![[[0.0, 1.0, 0.0]; 3]],
+            ..OpenModelMesh::default()
+        };
+        let fitted = mesh.fitted([0.0, 0.0, 0.0], [4.0, 0.0, 3.0]);
+        for n in fitted.corner_normals.iter().flatten() {
+            assert!(n.iter().all(|v| v.is_finite()), "{n:?}");
+            assert!((n[1] - 1.0).abs() < 1e-4, "{n:?}");
+        }
+        let shape = open_model_shape(&prop_with(mesh, [0.0, 0.0, 0.0], [4.0, 0.0, 3.0], true));
+        for v in &shape.vertices {
+            assert_ne!(v.smooth_normal, [0; 4], "{:?}", v.position);
+            let n = v.smooth_normal.map(|c| f32::from(c) / 127.0);
+            let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
+            assert!((len - 1.0).abs() < 0.02, "{n:?}");
+        }
+    }
+
+    /// A flat tile's lamp stands above the ground plane after placement, so the ground pass
+    /// keeps it off the ground.
+    #[test]
+    fn a_flat_lamp_stays_off_the_ground_plane() {
+        let mesh = OpenModelMesh {
+            triangles: vec![([[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 0.0, 2.0]], 40)],
+            lamps: vec![([1.0, 0.3, 1.0], 219)],
+            exact_bounds: true,
+            ..OpenModelMesh::default()
+        };
+        let floor = 2.0;
+        let shape = open_model_shape(&prop_with(
+            mesh,
+            [-1.0, floor, -1.0],
+            [1.0, floor, 1.0],
+            true,
+        ));
+        let ys: Vec<f32> = shape
+            .vertices
+            .iter()
+            .filter(|v| v.palette_index == 219)
+            .map(|v| v.position[1] - floor)
+            .collect();
+        assert!(!ys.is_empty(), "the lamp draws");
+        assert!(ys.iter().all(|y| (y - 0.3).abs() < 1e-5), "{ys:?}");
+        assert!(
+            !crate::world::terrain::lies_on_ground_plane(ys.iter().copied()),
+            "a flat lamp must stay off the ground plane: {ys:?}"
+        );
+    }
+
+    /// A jointed exact-bounds mesh places rigidly and a jointed mesh in a uniformly scaled box
+    /// scales uniformly; posing turns the part about its placed pivot and rotates both normals.
+    #[test]
+    fn jointed_meshes_place_rigidly_and_at_uniform_scale() {
+        let mesh = |exact_bounds: bool| OpenModelMesh {
+            triangles: vec![
+                ([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], 40),
+                ([[0.0, 0.0, 1.0], [1.0, 0.0, 1.0], [0.0, 1.0, 1.0]], 40),
+                ([[0.5, 0.5, 0.0], [1.0, 0.5, 0.0], [0.5, 1.0, 0.0]], 40),
+            ],
+            parts: vec![MeshPart {
+                triangles: 2..3,
+                pivot: [0.5, 0.5, 0.0],
+                axis: [0.0, 0.0, 1.0],
+                operand: 0x14,
+            }],
+            corner_normals: vec![[[1.0, 0.0, 0.0]; 3]; 3],
+            exact_bounds,
+            keep_orientation: true,
+            ..OpenModelMesh::default()
+        };
+        let check = |p: PropOpenModel, want_pivot: [f32; 3], want_radius: f32| {
+            let ir = open_model_shape(&p);
+            let turns: Vec<_> = ir.joint_turns().copied().collect();
+            let [turn] = turns.as_slice() else {
+                panic!("one turn, got {turns:?}");
+            };
+            assert!(close3(turn.pivot, want_pivot), "{:?}", turn.pivot);
+            let start = turn.vertex_offset as usize;
+            let end = start + turn.vertex_count as usize;
+            let before: Vec<_> = ir.vertices.get(start..end).expect("part vertices").to_vec();
+            let radius = |v: &SodVertex| {
+                let d = [0, 1, 2].map(|i| v.position[i] - turn.pivot[i]);
+                (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
+            };
+            assert!(
+                before
+                    .iter()
+                    .any(|v| (radius(v) - want_radius).abs() < 1e-4),
+                "part radius {:?}",
+                before.iter().map(radius).collect::<Vec<_>>()
+            );
+            let posed =
+                crate::sod::pose_joints(&ir, crate::sod::AngleBank::REST.with(0x14, 0x4000))
+                    .expect("posed");
+            for (a, b) in before.iter().zip(&posed.vertices[start..end]) {
+                assert!((radius(a) - radius(b)).abs() < 1e-4, "rigid radius");
+                let n = a.smooth_normal.map(|c| f32::from(c) / 127.0);
+                let m = b.smooth_normal.map(|c| f32::from(c) / 127.0);
+                assert!(n[0] > 0.99 && m[1] > 0.99, "{n:?} -> {m:?}");
+            }
+            assert!(
+                before
+                    .iter()
+                    .zip(&posed.vertices[start..end])
+                    .any(|(a, b)| !close3(a.position, b.position)),
+                "the part turned"
+            );
+        };
+        check(
+            prop_with(mesh(true), [10.0, 4.0, -3.0], [14.0, 8.0, 1.0], false),
+            [12.5, 4.5, -1.0],
+            0.5,
+        );
+        check(
+            prop_with(mesh(false), [10.0, 4.0, -3.0], [12.0, 6.0, -1.0], false),
+            [11.0, 5.0, -3.0],
+            1.0,
+        );
+    }
+
     /// A mesh's lamps survive JSON, and a mesh saved before they existed loads with none.
     #[cfg(feature = "serde")]
     #[test]
@@ -3155,6 +3400,29 @@ mod tests {
         value.as_object_mut().expect("object").remove("lamps");
         let legacy: OpenModelMesh = serde_json::from_value(value).expect("legacy loads");
         assert!(legacy.lamps.is_empty(), "no lamps key, no lamps");
+    }
+
+    /// `exact_bounds` round-trips through JSON, and a mesh saved before the field existed loads
+    /// with it false.
+    #[cfg(feature = "serde")]
+    #[test]
+    fn exact_bounds_roundtrips_and_defaults_to_false() {
+        let mesh = OpenModelMesh {
+            triangles: vec![([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 1.0]], 7)],
+            exact_bounds: true,
+            ..OpenModelMesh::default()
+        };
+        let json = serde_json::to_string(&mesh).expect("serialize");
+        let back: OpenModelMesh = serde_json::from_str(&json).expect("deserialize");
+        assert!(back.exact_bounds);
+        assert_eq!(back, mesh);
+        let mut value = serde_json::to_value(&mesh).expect("to value");
+        value
+            .as_object_mut()
+            .expect("object")
+            .remove("exact_bounds");
+        let legacy: OpenModelMesh = serde_json::from_value(value).expect("legacy loads");
+        assert!(!legacy.exact_bounds);
     }
 
     /// A night face keeps no true colour, while an ordinary face keeps its own.

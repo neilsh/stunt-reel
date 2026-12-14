@@ -146,6 +146,9 @@ fn digest(mesh: &OpenModelMesh) -> String {
         point(&mut bytes, *at);
         bytes.push(*index);
     }
+    if mesh.exact_bounds {
+        bytes.push(1);
+    }
     let hash = |offset: u64| {
         bytes.iter().fold(offset, |h, b| {
             (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3)
@@ -268,4 +271,13 @@ fn generated_meshes_are_pinned() {
         assert_eq!(name, pinned_name, "case order");
         assert_eq!(digest(&mesh), expected, "{name}");
     }
+}
+
+#[test]
+fn digest_covers_exact_bounds() {
+    let (_, mut mesh) = cases().into_iter().next().expect("a case");
+    assert!(!mesh.exact_bounds, "pinned meshes are stretched");
+    let stretched = digest(&mesh);
+    mesh.exact_bounds = true;
+    assert_ne!(digest(&mesh), stretched);
 }

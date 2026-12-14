@@ -568,6 +568,7 @@ impl Model {
         } = self;
         let mut mesh = OpenModelMesh {
             keep_orientation: true,
+            exact_bounds: true,
             ..OpenModelMesh::default()
         };
         let mut starts = Vec::with_capacity(parts.len() + 1);

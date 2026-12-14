@@ -9,6 +9,11 @@ use crate::test_support::{read_props, workspace_root};
 use stunt_core::contracts::MODE_13H_PALETTE;
 use stunt_core::world::{OpenModelMesh, PropOpenModel};
 
+/// How far a parts model may stray outside its local box, in metres.
+const SLOP: f32 = 1e-3;
+/// How high above the floor a flat ground tile's lamps stand, in metres.
+const FLAT_LAMP_HEIGHT: f32 = 0.3;
+
 fn parts_pack() -> PackFile {
     let path = workspace_root().join("data/open/packs/parts.toml");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -55,12 +60,61 @@ fn every_parts_model_fills_its_box_on_the_ground_within_budget() {
     for (prop, budget, mesh) in parts_models() {
         let id = prop.id;
         let (lo, hi) = extent(&mesh);
-        for axis in 0..3 {
-            let (own, want) = (hi[axis] - lo[axis], prop.max[axis] - prop.min[axis]);
-            assert!(
-                (own - want).abs() <= want * 0.01,
-                "prop {id:#06X} axis {axis}: mesh size {own} vs box size {want}"
-            );
+        if mesh.exact_bounds {
+            let size = [0, 1, 2].map(|axis| prop.max[axis] - prop.min[axis]);
+            let [width, height, length] = size;
+            // `build_template` hands back unplaced local floor-centred metres; an odd yaw swaps
+            // the local horizontal extents in the destination box.
+            let turns = mesh.yaw_quarters % 4;
+            let (local_width, local_length) = if turns % 2 == 1 {
+                (length, width)
+            } else {
+                (width, length)
+            };
+            for (tri, _) in &mesh.triangles {
+                for p in tri {
+                    assert!(
+                        p[0].abs() <= local_width * 0.5 + SLOP
+                            && p[2].abs() <= local_length * 0.5 + SLOP,
+                        "prop {id:#06X}: vertex {p:?} outside exact local box {local_width} x {local_length}"
+                    );
+                    assert!(
+                        p[1] >= -SLOP && p[1] <= height + SLOP,
+                        "prop {id:#06X}: vertex {p:?} outside exact height 0..{height}"
+                    );
+                }
+            }
+            if prop.flat {
+                for &(at, _) in &mesh.lamps {
+                    assert!(
+                        at[0].abs() <= local_width * 0.5 + SLOP
+                            && at[2].abs() <= local_length * 0.5 + SLOP,
+                        "prop {id:#06X}: flat lamp {at:?} outside exact local box"
+                    );
+                    assert!(
+                        (at[1] - FLAT_LAMP_HEIGHT).abs() <= SLOP,
+                        "prop {id:#06X}: flat lamp {at:?} is {} m above the floor, not {FLAT_LAMP_HEIGHT}",
+                        at[1]
+                    );
+                }
+            }
+        } else {
+            for axis in 0..3 {
+                let want = prop.max[axis] - prop.min[axis];
+                if axis == 1 && prop.flat && want == 0.0 {
+                    assert!(
+                        (hi[1] - lo[1]).abs() <= SLOP,
+                        "prop {id:#06X}: flat mesh has y extent {}",
+                        hi[1] - lo[1]
+                    );
+                    continue;
+                }
+                let own = hi[axis] - lo[axis];
+                assert!(
+                    (own - want).abs() <= want * 0.01,
+                    "prop {id:#06X} axis {axis}: mesh size {own} vs box size {want}"
+                );
+            }
         }
         assert!(lo[1].abs() <= 0.001, "prop {id:#06X} has least y {}", lo[1]);
         let count = u32::try_from(mesh.triangles.len()).expect("a triangle count fits u32");

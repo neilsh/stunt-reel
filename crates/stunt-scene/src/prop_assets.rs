@@ -142,7 +142,7 @@ fn compose_parts(
         let all = (0..mesh.triangles.len()).collect();
         parts.push((mesh, all));
     }
-    Ok(merge(&parts, snap))
+    merge(&parts, snap)
 }
 
 /// The folder under `assets/packs/` holding one model per `letter:<token>` generator (#2110),
@@ -563,7 +563,7 @@ pub fn apply_prop_assets(
                     &models,
                     row.lots.unwrap_or(MAX_LOTS),
                     snap,
-                ));
+                )?);
                 p.plane = None;
             }
             Resolved::Table {
@@ -693,21 +693,37 @@ pub(crate) fn build_template(
         seed: row.seed.unwrap_or_else(|| u32::from(p.id)),
         budget,
     };
-    if site
-        .size
-        .iter()
-        .any(|&s| s.partial_cmp(&0.0) != Some(core::cmp::Ordering::Greater))
-    {
+    let [width, height, depth] = site.size;
+    let valid_size = width.is_finite()
+        && height.is_finite()
+        && depth.is_finite()
+        && width > 0.0
+        && depth > 0.0
+        && (height > 0.0 || (p.flat && height == 0.0));
+    if !valid_size {
         return Err(format!(
-            "prop {:#06X} has an empty box for its template row",
+            "prop {:#06X} has an invalid box for its template row",
             p.id
         ));
     }
-    let mut mesh =
-        stunt_gen::build_row(&row.template, toml::Value::Table(row.params.clone()), &site)
-            .map_err(|e| format!("template row {:#06X}: {e}", row.id))?;
+    let mesh = stunt_gen::build_row(&row.template, toml::Value::Table(row.params.clone()), &site)
+        .map_err(|e| format!("template row {:#06X}: {e}", row.id))?;
+    Ok(snap_template_mesh(mesh, row.yaw, snap, island))
+}
+
+/// Snaps `mesh`'s triangles to `snap` and recolours its corner colours to `island`, leaving
+/// night-lit faces and their corner colours untouched.
+fn snap_template_mesh(
+    mut mesh: OpenModelMesh,
+    yaw: u8,
+    snap: &[(u8, u8, u8); 256],
+    island: Option<&IslandPalette>,
+) -> OpenModelMesh {
     let mut recoloured = HashMap::new();
     for ((_, index), colours) in mesh.triangles.iter_mut().zip(&mut mesh.corner_colours) {
+        if stunt_core::world::is_night_face(*index) {
+            continue;
+        }
         let mean = colours
             .iter()
             .fold([0.0f32; 3], |[r, g, b], &[cr, cg, cb]| {
@@ -727,8 +743,8 @@ pub(crate) fn build_template(
             }
         }
     }
-    mesh.yaw_quarters = row.yaw % 4;
-    Ok(mesh)
+    mesh.yaw_quarters = yaw % 4;
+    mesh
 }
 
 /// Each prop id's `(tris, near)` from the open-model folder's `shapes.csv`
@@ -789,7 +805,7 @@ fn compose_masses(
     models: &[OpenModelMesh],
     max_lots: u8,
     snap: &[(u8, u8, u8); 256],
-) -> OpenModelMesh {
+) -> Result<OpenModelMesh, String> {
     let ground = generator.fitted(p.min, p.max);
     let split = building_masses(&ground, MIN_MASS_HEIGHT);
     let mut parts: Vec<(OpenModelMesh, Vec<usize>)> = vec![(ground, split.keep)];
@@ -875,7 +891,14 @@ fn lot_grid(
 
 /// The listed triangles of each mesh in `parts` as one mesh; corner colours and normals are kept
 /// when any part has them, a part without them taking its palette colour and its facet normal.
-fn merge(parts: &[(OpenModelMesh, Vec<usize>)], snap: &[(u8, u8, u8); 256]) -> OpenModelMesh {
+/// Jointed inputs are rejected rather than silently stripped of their joints.
+fn merge(
+    parts: &[(OpenModelMesh, Vec<usize>)],
+    snap: &[(u8, u8, u8); 256],
+) -> Result<OpenModelMesh, String> {
+    if parts.iter().any(|(mesh, _)| !mesh.parts.is_empty()) {
+        return Err("cannot merge a jointed mesh into a compound model".to_owned());
+    }
     let colours = parts.iter().any(|(m, _)| !m.corner_colours.is_empty());
     let normals = parts.iter().any(|(m, _)| !m.corner_normals.is_empty());
     let mut out = OpenModelMesh::default();
@@ -909,7 +932,7 @@ fn merge(parts: &[(OpenModelMesh, Vec<usize>)], snap: &[(u8, u8, u8); 256]) -> O
             out.triangles.push((tri, paint));
         }
     }
-    out
+    Ok(out)
 }
 
 /// The unit normal of `tri`, wound as its corners run.
@@ -2346,7 +2369,8 @@ mod tests {
                         &models,
                         row.lots.unwrap_or(MAX_LOTS),
                         &MODE_13H_PALETTE,
-                    );
+                    )
+                    .expect("compose masses");
                     let mut lo = [f32::INFINITY; 3];
                     let mut hi = [f32::NEG_INFINITY; 3];
                     for corner in mesh.triangles.iter().flat_map(|(t, _)| t.iter()) {
@@ -2571,5 +2595,125 @@ mod tests {
     fn a_tint_component_over_255_does_not_parse() {
         let bad = "[[asset]]\nid = 1\nmodels = [\"a.glb\"]\ntint = [1, 2, 300]\n";
         assert!(parse_pack(bad).is_err());
+    }
+
+    fn tree_template_row() -> TemplateRow {
+        TemplateRow {
+            id: 1,
+            template: "tree".to_owned(),
+            seed: Some(7),
+            yaw: 0,
+            params: toml::from_str("species = \"round\"\nleaf = \"#69781c\"").expect("tree params"),
+        }
+    }
+
+    fn template_prop(min: [f32; 3], max: [f32; 3], flat: bool) -> PropOpenModel {
+        PropOpenModel {
+            id: 1,
+            min,
+            max,
+            class: stunt_core::world::PropClass::Other,
+            solid: true,
+            pass_through: false,
+            flat,
+            sprite: false,
+            plane: None,
+            mesh: None,
+            colour: None,
+            dressing: None,
+            scatter: None,
+        }
+    }
+
+    #[test]
+    fn build_template_checks_finite_and_flat_zero_boxes() {
+        let row = tree_template_row();
+        build_template(
+            &row,
+            &template_prop([0.0; 3], [4.0, 4.0, 3.0], false),
+            200,
+            &MODE_13H_PALETTE,
+            None,
+        )
+        .expect("a positive finite box builds");
+        build_template(
+            &row,
+            &template_prop([0.0; 3], [4.0, 0.0, 3.0], true),
+            200,
+            &MODE_13H_PALETTE,
+            None,
+        )
+        .expect("a flat prop allows a zero-height box");
+        for (min, max, flat) in [
+            ([0.0; 3], [4.0, 0.0, 3.0], false),
+            ([0.0; 3], [4.0, -1.0, 3.0], true),
+            ([0.0; 3], [0.0, 4.0, 3.0], false),
+            ([0.0; 3], [4.0, 4.0, 0.0], false),
+            ([0.0; 3], [4.0, f32::INFINITY, 3.0], false),
+            ([f32::NAN, 0.0, 0.0], [4.0, 4.0, 3.0], false),
+        ] {
+            assert!(
+                build_template(
+                    &row,
+                    &template_prop(min, max, flat),
+                    200,
+                    &MODE_13H_PALETTE,
+                    None,
+                )
+                .is_err(),
+                "{min:?}..{max:?} flat {flat}"
+            );
+        }
+    }
+
+    /// The template post-build pass snaps and recolours ordinary faces, but leaves night-lit
+    /// faces (palette 213) and their corner colours untouched, keeping the arrays aligned.
+    #[test]
+    fn night_lit_template_faces_skip_snapping_and_recolouring() {
+        let solid = || stunt_gen::solid::Solid {
+            verts: vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]],
+            faces: vec![stunt_gen::solid::Face {
+                v: [0, 1, 2],
+                smooth: false,
+            }],
+        };
+        let mut model = stunt_gen::Model::new();
+        model.add(solid(), [220, 40, 30], stunt_gen::Look::Flat);
+        model.add(solid(), [80, 90, 100], stunt_gen::Look::NightLit);
+        let mesh = model.finish_with([4.0, 4.0, 4.0], stunt_gen::FitMode::Exact);
+        assert!(mesh.exact_bounds);
+        assert_eq!(mesh.triangles[0].1, 0);
+        assert_eq!(mesh.triangles[1].1, 213);
+        let island = IslandPalette::new(&[(0, 0, 255)]).expect("one anchor palette");
+        let night_colours = mesh.corner_colours[1];
+        let night_normals = mesh.corner_normals[1];
+        let snapped = snap_template_mesh(mesh.clone(), 0, &MODE_13H_PALETTE, Some(&island));
+        assert_ne!(snapped.triangles[0].1, 0, "ordinary face snaps");
+        assert_ne!(
+            snapped.corner_colours[0], mesh.corner_colours[0],
+            "ordinary face recolours"
+        );
+        assert_eq!(snapped.triangles[1].1, 213, "night face keeps its index");
+        assert_eq!(snapped.corner_colours[1], night_colours);
+        assert_eq!(snapped.corner_normals[1], night_normals);
+        assert_eq!(snapped.corner_colours.len(), snapped.triangles.len());
+        assert_eq!(snapped.corner_normals.len(), snapped.triangles.len());
+    }
+
+    #[test]
+    fn merge_rejects_jointed_meshes() {
+        let jointed = OpenModelMesh {
+            triangles: vec![([[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], 1)],
+            parts: vec![stunt_core::world::MeshPart {
+                triangles: 0..1,
+                pivot: [0.0; 3],
+                axis: [0.0, 1.0, 0.0],
+                operand: 0x10,
+            }],
+            ..OpenModelMesh::default()
+        };
+        let all = (0..jointed.triangles.len()).collect();
+        let err = merge(&[(jointed, all)], &MODE_13H_PALETTE).expect_err("jointed rejected");
+        assert!(err.contains("jointed"), "{err}");
     }
 }
