@@ -11,6 +11,11 @@ publish.workspace = true
 [lints]
 workspace = true
 
+[features]
+# A test-only template that emits mixed ordinary and night-lit faces, enabled by stunt-scene's
+# tests; release builds leave it off.
+test-fixture = []
+
 [dependencies]
 stunt-core = { path = "../stunt-core" }
 serde.workspace = true
