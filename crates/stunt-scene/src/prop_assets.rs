@@ -2938,6 +2938,262 @@ mod tests {
         assert_eq!(snapped.corner_normals.len(), snapped.triangles.len());
     }
 
+    fn flat_tri_area([a, b, c]: &[[f32; 3]; 3]) -> f32 {
+        let cross = (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0]);
+        cross.abs() * 0.5
+    }
+
+    fn flat_xz_cross(a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> f32 {
+        (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    }
+
+    fn flat_covered_point(triangles: &[([[f32; 3]; 3], u8)], p: [f32; 2]) -> bool {
+        triangles.iter().any(|(tri, _)| {
+            let q = tri.map(|v| [v[0], v[2]]);
+            let area = flat_xz_cross(q[0], q[1], q[2]);
+            if area.abs() <= 1e-12 {
+                return false;
+            }
+            let sign = if area > 0.0 { 1.0 } else { -1.0 };
+            sign * flat_xz_cross(q[0], q[1], p) >= -1e-5
+                && sign * flat_xz_cross(q[1], q[2], p) >= -1e-5
+                && sign * flat_xz_cross(q[2], q[0], p) >= -1e-5
+        })
+    }
+
+    fn flat_xz_overlap(a: &[[f32; 3]; 3], b: &[[f32; 3]; 3]) -> bool {
+        let pa = a.map(|v| [v[0], v[2]]);
+        let pb = b.map(|v| [v[0], v[2]]);
+        for tri in [pa, pb] {
+            for k in 0..3 {
+                let p = tri[k];
+                let q = tri[(k + 1) % 3];
+                let axis = [-(q[1] - p[1]), q[0] - p[0]];
+                let len = axis[0].hypot(axis[1]);
+                if len <= 0.0 {
+                    continue;
+                }
+                let project = |t: [[f32; 2]; 3]| {
+                    t.iter()
+                        .map(|v| v[0] * axis[0] + v[1] * axis[1])
+                        .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), x| {
+                            (lo.min(x), hi.max(x))
+                        })
+                };
+                let (amin, amax) = project(pa);
+                let (bmin, bmax) = project(pb);
+                let tol = 1e-6 * len;
+                if amax <= bmin + tol || bmax <= amin + tol {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    /// The flat `test_flat_canvas` fixture exercises `build_template`, `open_model_shape`, the
+    /// ground-plane lie check, and the parts/axis placement gates: exact-bounds zero-height
+    /// containment in its yawed local box, non-overlapping XZ triangles, and a flat lamp at
+    /// `floor + 0.3 m` that stays off the ground plane.
+    #[test]
+    fn flat_canvas_template_places_flat_sod_geometry_and_lamps() {
+        let cases = [
+            ([4.0, 2.0, 1.0], [12.0, 2.0, 7.0], 0u8),
+            ([4.0, 2.0, 1.0], [12.0, 2.0, 7.0], 2u8),
+            ([4.0, 2.0, 1.0], [12.0, 2.0, 9.0], 1u8),
+        ];
+        let slop = 1e-3;
+        for (min, max, yaw) in cases {
+            let prop = template_prop(min, max, true);
+            let (width, height, depth) = (max[0] - min[0], max[1] - min[1], max[2] - min[2]);
+            assert!(height.abs() <= 1e-6, "flat prop size[1] is zero");
+            let floor = min[1];
+            let row = TemplateRow {
+                id: 1,
+                template: "test_flat_canvas".to_owned(),
+                seed: Some(7),
+                yaw,
+                params: toml::Table::new(),
+            };
+            let mesh = build_template(&row, &prop, 200, &MODE_13H_PALETTE, None)
+                .unwrap_or_else(|err| panic!("yaw {yaw}: {err}"));
+            assert!(mesh.exact_bounds, "flat Exact template keeps exact bounds");
+            assert!(mesh.keep_orientation, "flat template keeps orientation");
+            assert_eq!(mesh.yaw_quarters, yaw, "row yaw applies");
+            assert!(!mesh.triangles.is_empty(), "fixture paints triangles");
+            assert_eq!(mesh.corner_colours.len(), mesh.triangles.len());
+            assert_eq!(mesh.corner_normals.len(), mesh.triangles.len());
+            assert_eq!(mesh.lamps.len(), 1, "fixture stands one lamp");
+
+            let turns = mesh.yaw_quarters % 4;
+            let (local_width, local_length) = if turns % 2 == 1 {
+                (depth, width)
+            } else {
+                (width, depth)
+            };
+            for (tri, _) in &mesh.triangles {
+                for p in tri {
+                    assert!(p[1].abs() <= slop, "local vertex {p:?} lies on y = 0");
+                    assert!(
+                        p[0].abs() <= local_width / 2.0 + slop
+                            && p[2].abs() <= local_length / 2.0 + slop,
+                        "local vertex {p:?} inside yawed box {local_width} x {local_length}"
+                    );
+                }
+            }
+            let area: f32 = mesh
+                .triangles
+                .iter()
+                .map(|(tri, _)| flat_tri_area(tri))
+                .sum();
+            let expected_area = 0.75 * width * depth;
+            assert!(
+                (area - expected_area).abs() <= 1e-2,
+                "yaw {yaw}: partial coverage keeps the notch blank: {area} vs {expected_area}"
+            );
+            assert!(
+                !flat_covered_point(&mesh.triangles, [width / 4.0, depth / 4.0]),
+                "yaw {yaw}: the concave notch stays blank"
+            );
+            assert!(
+                flat_covered_point(&mesh.triangles, [-width / 8.0, depth / 4.0]),
+                "yaw {yaw}: overpaint stays on ground already painted"
+            );
+            for (i, (a, _)) in mesh.triangles.iter().enumerate() {
+                for (b, _) in mesh.triangles.iter().skip(i + 1) {
+                    assert!(
+                        !flat_xz_overlap(a, b),
+                        "yaw {yaw}: XZ triangles overlap: {a:?} {b:?}"
+                    );
+                }
+            }
+            let mut colours: Vec<[u8; 3]> = Vec::new();
+            for corner in mesh.corner_colours.iter().flatten() {
+                if !colours.contains(corner) {
+                    colours.push(*corner);
+                }
+            }
+            assert!(
+                colours.len() >= 2,
+                "yaw {yaw}: base and overpaint colours both survive: {colours:?}"
+            );
+
+            assert_eq!(
+                mesh.fit_turns(prop.min, prop.max),
+                yaw,
+                "exact-bounds mesh turns by its yaw alone"
+            );
+            let placed = mesh.fitted(prop.min, prop.max);
+            for (tri, _) in &placed.triangles {
+                for p in tri {
+                    assert!(
+                        p.iter().all(|v| v.is_finite()),
+                        "placed vertex {p:?} is finite"
+                    );
+                    assert!(
+                        (0..3).all(|axis| {
+                            p[axis] >= prop.min[axis] - slop && p[axis] <= prop.max[axis] + slop
+                        }),
+                        "placed vertex {p:?} outside prop box {:?}..{:?}",
+                        prop.min,
+                        prop.max
+                    );
+                }
+            }
+            let [(lamp_at, lamp_index)] = placed.lamps.as_slice() else {
+                panic!("yaw {yaw}: one placed lamp, got {:?}", placed.lamps);
+            };
+            assert_eq!(*lamp_index, 219, "place lamp palette index");
+            assert!(
+                lamp_at.iter().all(|v| v.is_finite()),
+                "placed lamp {lamp_at:?} is finite"
+            );
+            assert!(
+                lamp_at[0] >= prop.min[0] - slop
+                    && lamp_at[0] <= prop.max[0] + slop
+                    && lamp_at[2] >= prop.min[2] - slop
+                    && lamp_at[2] <= prop.max[2] + slop,
+                "placed lamp {lamp_at:?} inside flat prop x/z box"
+            );
+            assert!(
+                (lamp_at[1] - (floor + stunt_gen::LAMP_HEIGHT_M)).abs() <= slop,
+                "placed flat lamp {lamp_at:?} stands at floor + 0.3 m"
+            );
+            assert!(
+                (lamp_at[1] - floor).abs() > 0.1,
+                "flat lamp stays above terrain::GROUND_LIE_TOLERANCE"
+            );
+
+            let mut sod_prop = prop.clone();
+            sod_prop.mesh = Some(mesh);
+            let shape = stunt_core::world::open_model_shape(&sod_prop);
+            let line_flag = stunt_core::contracts::VERTEX_FLAG_LINE;
+            let surface: Vec<_> = shape
+                .vertices
+                .iter()
+                .filter(|v| v.flags & line_flag == 0)
+                .collect();
+            assert!(!surface.is_empty(), "yaw {yaw}: flat surface draws");
+            for v in &surface {
+                assert!(
+                    (v.normal[0]).abs() <= 1e-5
+                        && (v.normal[1] - 1.0).abs() <= 1e-5
+                        && v.normal[2].abs() <= 1e-5,
+                    "yaw {yaw}: SOD surface normal is upward +Y: {:?}",
+                    v.normal
+                );
+                assert!(
+                    (v.position[1] - floor).abs() <= 1e-5,
+                    "yaw {yaw}: SOD surface vertex {:?} lies on floor {floor}",
+                    v.position
+                );
+                assert!(
+                    (0..3).all(|axis| {
+                        v.position[axis] >= prop.min[axis] - slop
+                            && v.position[axis] <= prop.max[axis] + slop
+                    }),
+                    "yaw {yaw}: SOD surface vertex {:?} inside prop box",
+                    v.position
+                );
+            }
+            let surface_ys: Vec<f32> = surface.iter().map(|v| v.position[1] - floor).collect();
+            assert!(
+                surface_ys.iter().all(|y| y.abs() <= 0.1),
+                "yaw {yaw}: surface lies on ground plane (terrain::lies_on_ground_plane): {surface_ys:?}"
+            );
+            let lamp_vertices: Vec<_> = shape
+                .vertices
+                .iter()
+                .filter(|v| v.flags & line_flag != 0)
+                .collect();
+            assert_eq!(
+                lamp_vertices.len(),
+                4,
+                "yaw {yaw}: one lamp draws four line corners"
+            );
+            for v in &lamp_vertices {
+                assert_eq!(v.palette_index, 219, "SOD lamp keeps its palette index");
+                assert!(
+                    (v.position[1] - (floor + stunt_gen::LAMP_HEIGHT_M)).abs() <= 1e-5,
+                    "yaw {yaw}: SOD lamp vertex {:?} stands at floor + 0.3 m",
+                    v.position
+                );
+                assert!(
+                    (v.position[1] - floor).abs() > 0.1,
+                    "yaw {yaw}: SOD lamp stays off the ground plane"
+                );
+                assert!(
+                    v.position[0] >= prop.min[0] - slop
+                        && v.position[0] <= prop.max[0] + slop
+                        && v.position[2] >= prop.min[2] - slop
+                        && v.position[2] <= prop.max[2] + slop,
+                    "yaw {yaw}: SOD lamp vertex {:?} inside prop x/z box",
+                    v.position
+                );
+            }
+        }
+    }
+
     #[test]
     fn merge_rejects_jointed_meshes() {
         let jointed = OpenModelMesh {

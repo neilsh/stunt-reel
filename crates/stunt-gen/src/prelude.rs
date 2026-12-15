@@ -1,5 +1,6 @@
 //! The crate's common surface: `use stunt_gen::prelude::*;`.
 
+pub use crate::canvas::{Canvas, LAMP_HEIGHT_M};
 pub use crate::colour::{Colour, swatch};
 pub use crate::model::{Canopy, FitMode, Joint, JointError, Look, Model};
 pub use crate::profile::{Profile, ProfileError};

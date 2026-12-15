@@ -9,6 +9,7 @@
 
 pub mod building;
 pub mod building_kind;
+pub mod canvas;
 pub mod colour;
 pub mod model;
 pub mod parts;
@@ -24,6 +25,7 @@ pub mod tree;
 #[cfg(test)]
 pub(crate) mod testing;
 
+pub use canvas::{Canvas, LAMP_HEIGHT_M};
 pub use colour::{Colour, swatch};
 pub use model::{Canopy, FitMode, Joint, JointError, Look, Model};
 pub use profile::{Profile, ProfileError};
