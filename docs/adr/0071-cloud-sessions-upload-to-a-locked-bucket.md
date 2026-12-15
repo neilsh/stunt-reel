@@ -2,7 +2,7 @@
 
 ## Status
 
-proposed 2026-12-12 for [#2133](https://github.com/neilsh/stunt-reel/issues/2133); the owner chose a read-write cloud key on the existing bucket, behind a bucket lock, on 2026-12-12.
+accepted 2026-12-14 for [#2133](https://github.com/neilsh/stunt-reel/issues/2133); the owner chose a read-write cloud key on the existing bucket, behind a bucket lock, on 2026-12-12, and on 2026-12-14 confirmed the bucket lock is active and accepted the arrangement, rotating the key pair on any sighting of the secret.
 It amends [ADR 0039](0039-cloud-sessions-fetch-pinned-game-archives.md), under which the cloud key reads only and only the owner uploads.
 
 ## Context
