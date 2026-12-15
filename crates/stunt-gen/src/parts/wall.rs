@@ -1,5 +1,5 @@
 //! A mass's walls: the vertical faces round a footprint (a rectangle or a regular octagon
-//! stretched into one), each a [`Face`] that `bands` paints with windows or stripes.
+//! stretched into one), each a [`FaceFrame`] that `bands` paints with windows or stripes.
 
 #![expect(
     clippy::indexing_slicing,
@@ -8,8 +8,8 @@
 
 use serde::Deserialize;
 
-use crate::parts::bands::Face;
 use crate::solid::dot;
+use crate::space::FaceFrame;
 pub use crate::space::Side;
 
 /// A footprint's shape within its rectangle.
@@ -56,7 +56,7 @@ pub fn footprint(plan: Plan, [x0, z0, x1, z1]: [f32; 4]) -> Vec<[f32; 2]> {
 /// The walls round `ring` from `y0` up to `y1`, each facing out of the ring, `u` along the
 /// ground and `v` up.
 #[must_use]
-pub fn walls(ring: &[[f32; 2]], y0: f32, y1: f32) -> Vec<Face> {
+pub fn walls(ring: &[[f32; 2]], y0: f32, y1: f32) -> Vec<FaceFrame> {
     let n = ring.len().max(1) as f32;
     let mid = ring
         .iter()
@@ -73,7 +73,7 @@ pub fn walls(ring: &[[f32; 2]], y0: f32, y1: f32) -> Vec<Face> {
         if -dz * (edge_mid[0] - mid[0]) + dx * (edge_mid[1] - mid[1]) < 0.0 {
             (a, b) = (b, a);
         }
-        out.push(Face {
+        out.push(FaceFrame {
             o: [a[0], y0, a[1]],
             u: [b[0] - a[0], 0.0, b[1] - a[1]],
             v: [0.0, y1 - y0, 0.0],
@@ -84,8 +84,8 @@ pub fn walls(ring: &[[f32; 2]], y0: f32, y1: f32) -> Vec<Face> {
 
 /// The index of the wall in `walls` that faces most nearly `side`.
 #[must_use]
-pub fn facing(walls: &[Face], side: Side) -> Option<usize> {
-    let score = |f: &Face| {
+pub fn facing(walls: &[FaceFrame], side: Side) -> Option<usize> {
+    let score = |f: &FaceFrame| {
         let n = f.normal();
         let len = dot(n, n).sqrt().max(1e-9);
         dot(n, side.dir()) / len
@@ -105,7 +105,7 @@ mod tests {
             assert_eq!(w.len(), ring.len());
             for f in &w {
                 let n = f.normal();
-                let c = f.at(0.5, 0.5);
+                let c = f.point_at(0.5, 0.5);
                 assert!(
                     n[0] * (c[0] - 2.0) + n[2] * (c[2] - 1.0) > 0.0,
                     "{plan:?} out"

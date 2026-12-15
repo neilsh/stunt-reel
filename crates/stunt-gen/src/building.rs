@@ -14,16 +14,18 @@
 
 use serde::Deserialize;
 
+use crate::colour::Colour;
 use crate::model::{Look, Model};
-use crate::parts::bands::{Face, Patch, checks, paint, stripes, windows};
+use crate::parts::bands::{Patch, checks, paint, stripes, windows};
 use crate::parts::front::{SIGN, Shape, awning, door, emblem};
-use crate::parts::roof::{Piece, Roof, roof};
+use crate::parts::roof::{Roof, roof};
 use crate::parts::symbol::{Symbol, symbols};
 use crate::parts::text::letters;
 use crate::parts::tone::{contrast, darker};
 use crate::parts::wall::{Plan, Side, facing, footprint, walls};
 use crate::solid::{Solid, facing as fan, taper_box};
 pub use crate::space::Axis;
+use crate::space::{Box3, FaceFrame};
 use crate::template::{Site, Template, hex, hexes, some_hex};
 
 /// The building template.
@@ -211,6 +213,8 @@ const GRID: f32 = 0.05;
 const STOREYS: u8 = 12;
 /// About how far apart window panes are, in metres.
 const PANE_PITCH: f32 = 3.2;
+/// Chords round a barrel roof's half circle.
+const BARREL_FACETS: usize = 6;
 
 impl Roof {
     /// The roof's share of a mass's height when a row gives none.
@@ -281,9 +285,7 @@ impl Template for Building {
             }
             return;
         }
-        for (solid, rgb, look) in parts(p, site, chosen) {
-            m.add(solid, rgb, look);
-        }
+        m.push(parts(p, site, chosen));
     }
 }
 
@@ -302,19 +304,21 @@ struct BuildingDetail {
 
 /// The triangles `p` draws at `d`.
 fn cost(p: &BuildingParams, site: &Site, d: BuildingDetail) -> u32 {
-    parts(p, site, d).iter().map(|s| s.0.tris()).sum()
+    parts(p, site, d).tris()
 }
 
-/// Every solid of `p` at `site` with detail `d`, its colour and look, in metres.
-fn parts(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Vec<(Solid, [u8; 3], Look)> {
+/// The model of `p` at `site` with detail `d`, in metres.
+fn parts(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
     let [w, h, l] = site.size;
-    let mut out = Vec::new();
+    let mut out = Model::new();
     for mass in &p.masses {
         let wall = mass.wall.unwrap_or(p.wall);
+        let wall_colour = Colour(wall);
         let roof_rgb = mass
             .roof_colour
             .or(p.roof_colour)
             .unwrap_or_else(|| darker(wall, 0.3));
+        let roof_colour = Colour(roof_rgb);
         let [fx0, fz0, fx1, fz1] = mass.rect;
         let mut rect = [
             (fx0 - 0.5) * w,
@@ -341,7 +345,7 @@ fn parts(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Vec<(Solid, [u8;
             .clamp(0.0, 0.95);
         let eave = top - pitch * (top - y0);
         // An awning stands its wall back by its depth; the awning fills the gap.
-        let mut hung: Option<(Face, &Awning)> = None;
+        let mut hung: Option<(FaceFrame, &Awning)> = None;
         if let Some(a) = &mass.awning {
             let deep = match p.front {
                 Side::N | Side::S => rect[3] - rect[1],
@@ -388,27 +392,34 @@ fn parts(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Vec<(Solid, [u8;
                 )]
                 let panes = panes as u8;
                 let margin = (0.6 / fw.max(1e-6)).min(0.08);
-                patches.extend(windows(ink, storeys, panes, margin));
+                patches.extend(windows(Colour(ink), storeys, panes, margin));
             }
-            let mut extra: Vec<(Solid, [u8; 3])> = Vec::new();
+            let mut extra = Model::new();
             if Some(k) == front {
                 if let Some(ink) = mass.door {
-                    patches.push(door([fw, fh], mass.door_at, ink));
+                    patches.push(door([fw, fh], mass.door_at, Colour(ink)));
                 }
                 if let Some(e) = mass.emblem {
-                    let (holes, solids) = emblem(face, e.shape, e.colour, wall, e.at, e.size * fh);
+                    let (holes, solids) = emblem(
+                        face,
+                        e.shape,
+                        Colour(e.colour),
+                        wall_colour,
+                        e.at,
+                        e.size * fh,
+                    );
                     patches.extend(holes);
-                    extra.extend(solids);
+                    extra.push(solids);
                 }
                 if let Some(sign) = mass.sign {
                     let at = mass.sign_at.unwrap_or(SIGN);
-                    patches.push(Patch::new(at, sign));
+                    patches.push(Patch::new(at, Colour(sign)));
                     if let (Some(text), true) = (&mass.text, d.text) {
-                        let ink = mass.ink.unwrap_or_else(|| contrast(sign));
+                        let ink = Colour(mass.ink.unwrap_or_else(|| contrast(sign)));
                         patches.extend(letters(text, ink, at, [fw, fh]));
                     }
                     if let (Some(sym), true) = (mass.symbol, d.text) {
-                        let ink = mass.ink.unwrap_or_else(|| contrast(sign));
+                        let ink = Colour(mass.ink.unwrap_or_else(|| contrast(sign)));
                         let ratio = (at[2] - at[0]) * fw / ((at[3] - at[1]) * fh).max(1e-6);
                         #[expect(
                             clippy::cast_possible_truncation,
@@ -420,9 +431,9 @@ fn parts(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Vec<(Solid, [u8;
                     }
                 }
             }
-            for (s, c) in paint(face, wall, &patches).into_iter().chain(extra) {
-                out.push((s, c, Look::Flat));
-            }
+            let mut painted = paint(face, wall_colour, &patches);
+            painted.push(extra);
+            out.push(painted);
         }
         if let Some((face, a)) = hung {
             let [_, fh] = face.size();
@@ -430,21 +441,24 @@ fn parts(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Vec<(Solid, [u8;
                 Side::N | Side::S => (mass.rect[3] - mass.rect[1]) * l,
                 Side::E | Side::W => (mass.rect[2] - mass.rect[0]) * w,
             } * a.depth.clamp(0.0, 0.5);
-            for (s, c) in awning(
+            let inks: Vec<Colour> = a.colours.iter().copied().map(Colour).collect();
+            out.push(awning(
                 &face,
                 [0.0, 1.0],
                 a.at,
                 deep,
                 (deep * 0.4).min(fh * a.at),
-                &a.colours,
+                &inks,
                 a.stripes,
-            ) {
-                out.push((s, c, Look::Flat));
-            }
+            ));
         }
         if y0 > 0.0 {
             let ring3: Vec<[f32; 3]> = ring.iter().map(|q| [q[0], y0, q[1]]).collect();
-            out.push((fan(&ring3, [0.0, -1.0, 0.0]), darker(wall, 0.2), Look::Flat));
+            out.add(
+                fan(&ring3, [0.0, -1.0, 0.0]),
+                Colour(darker(wall, 0.2)),
+                Look::Flat,
+            );
         }
         let along_x = match mass.ridge {
             Some(Axis::X) => true,
@@ -452,21 +466,26 @@ fn parts(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Vec<(Solid, [u8;
             _ => rect[2] - rect[0] >= rect[3] - rect[1],
         };
         let low = mass.low.unwrap_or(p.front);
-        for piece in roof(mass.roof, mass.plan, rect, eave, top, along_x, low) {
-            match piece {
-                Piece::Roof(s, look) => out.push((s, roof_rgb, look)),
-                Piece::Wall(s) => out.push((s, wall, Look::Flat)),
-                Piece::Top(face) => {
-                    let patches = mass.roof_bands.as_ref().map_or_else(Vec::new, roof_bands);
-                    for (s, c) in paint(&face, roof_rgb, &patches) {
-                        out.push((s, c, Look::Flat));
-                    }
-                }
+        if let Ok(roof_bounds) = Box3::try_new([rect[0], eave, rect[1]], [rect[2], top, rect[3]]) {
+            let built = roof(
+                roof_bounds,
+                mass.roof,
+                mass.plan,
+                along_x,
+                low,
+                roof_colour,
+                wall_colour,
+                BARREL_FACETS,
+            );
+            out.push(built.model);
+            if let Some(face) = built.top {
+                let patches = mass.roof_bands.as_ref().map_or_else(Vec::new, roof_bands);
+                out.push(paint(&face, roof_colour, &patches));
             }
         }
         if merlon_h > 0.0 {
             for s in merlons(rect, top, merlon_top) {
-                out.push((s, darker(wall, 0.1), Look::Flat));
+                out.add(s, Colour(darker(wall, 0.1)), Look::Flat);
             }
         }
     }
@@ -520,11 +539,12 @@ fn merlons(rect: [f32; 4], y0: f32, y1: f32) -> Vec<Solid> {
 /// The patches of `b` on an upright wall.
 fn wall_bands(b: &Bands) -> Vec<Patch> {
     let rows = if b.rows == 0 { b.n } else { b.rows };
+    let colours: Vec<Colour> = b.colours.iter().copied().map(Colour).collect();
     if b.check {
-        checks(&b.colours, b.n, rows)
+        checks(&colours, b.n, rows)
     } else {
         // `y` bands stack up the wall; `x` or `z` stripes stand along it.
-        stripes(&b.colours, b.n, b.across == Axis::Y)
+        stripes(&colours, b.n, b.across == Axis::Y)
     }
 }
 
@@ -532,10 +552,11 @@ fn wall_bands(b: &Bands) -> Vec<Patch> {
 /// has `n` columns across `x` and `rows` along `z`.
 fn roof_bands(b: &Bands) -> Vec<Patch> {
     let rows = if b.rows == 0 { b.n } else { b.rows };
+    let colours: Vec<Colour> = b.colours.iter().copied().map(Colour).collect();
     if b.check {
-        checks(&b.colours, rows, b.n)
+        checks(&colours, rows, b.n)
     } else {
-        stripes(&b.colours, b.n, b.across == Axis::X)
+        stripes(&colours, b.n, b.across == Axis::X)
     }
 }
 
@@ -666,13 +687,14 @@ mod tests {
             crenel: true,
         };
         // The base is 5 m tall and its battlements 0.6 m, so its roof is at 4.4 m.
-        let low = parts(&p, &site, d)
+        let mesh =
+            parts(&p, &site, d).finish_with([10.0, 10.0, 10.0], crate::model::FitMode::Exact);
+        let low = mesh
+            .triangles
             .iter()
-            .map(|(s, _, _)| s.bounds())
-            .filter(|(lo, hi)| {
-                lo[1] > 1.0 && lo[0] > -1.1 && hi[0] < 1.1 && lo[2] > -1.1 && hi[2] < 1.1
-            })
-            .map(|(lo, _)| lo[1])
+            .flat_map(|(corners, _)| corners.iter())
+            .filter(|p| p[1] > 1.0 && p[0].abs() < 1.1 && p[2].abs() < 1.1)
+            .map(|p| p[1])
             .fold(f32::MAX, f32::min);
         assert!((low - 4.4).abs() < 1e-3, "the tower starts at {low}");
     }
