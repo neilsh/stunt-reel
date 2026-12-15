@@ -100,6 +100,12 @@ macro_rules! register_templates {
                 $(<$template as Template>::NAME => Ok(build::<$template, D>(params, site)?),)+
                 #[cfg(feature = "test-fixture")]
                 "test_mixed_night" => Ok(mixed_night_fixture()),
+                #[cfg(feature = "test-fixture")]
+                "test_flat_canvas" => {
+                    Ok(build::<flat_canvas_fixture::FlatCanvasFixture, D>(
+                        params, site,
+                    )?)
+                }
                 other => Err(unknown(other)),
             }
         }
@@ -122,6 +128,8 @@ macro_rules! register_templates {
                 )+
                 #[cfg(feature = "test-fixture")]
                 "test_mixed_night" => Ok(()),
+                #[cfg(feature = "test-fixture")]
+                "test_flat_canvas" => Ok(()),
                 other => Err(unknown(other)),
             }
         }
@@ -159,6 +167,64 @@ fn mixed_night_fixture() -> OpenModelMesh {
     model.add(solid(), [220, 40, 30], Look::Flat);
     model.add(solid(), [80, 90, 100], Look::NightLit);
     model.finish_with([4.0, 4.0, 4.0], FitMode::Exact)
+}
+
+/// A test-only flat `Exact` template built from a layered [`Canvas`](crate::canvas::Canvas), kept
+/// off release builds.
+#[cfg(feature = "test-fixture")]
+mod flat_canvas_fixture {
+    use crate::canvas::Canvas;
+    use crate::colour::Colour;
+    use crate::model::{FitMode, Model};
+    use crate::profile::Profile;
+    use crate::template::{Site, Template};
+
+    /// The base ground colour.
+    const BASE: Colour = Colour::rgb(90, 120, 70);
+    /// The overpaint marking colour.
+    const OVER: Colour = Colour::rgb(200, 60, 40);
+    /// The fixture's lamp palette index.
+    const LAMP: u8 = 219;
+
+    /// The `test_flat_canvas` fixture template.
+    #[derive(Clone, Copy, Debug)]
+    pub(super) struct FlatCanvasFixture;
+
+    impl Template for FlatCanvasFixture {
+        const NAME: &'static str = "test_flat_canvas";
+        const FLOOR: u32 = 19;
+        const FIT: FitMode = FitMode::Exact;
+        type Params = serde::de::IgnoredAny;
+
+        fn build(_p: &Self::Params, site: &Site, m: &mut Model) {
+            let Ok(bounds) = site.box3() else {
+                return;
+            };
+            let size = bounds.size();
+            let (hw, hl) = (size[0] / 2.0, size[2] / 2.0);
+            let mut canvas = Canvas::blank(bounds);
+            // A concave L leaving the top-right quadrant blank.
+            let Ok(base) = Profile::poly(&[
+                [-hw, -hl],
+                [hw, -hl],
+                [hw, 0.0],
+                [0.0, 0.0],
+                [0.0, hl],
+                [-hw, hl],
+            ]) else {
+                return;
+            };
+            canvas.paint_profile(&base, BASE);
+            // Overpaint straddles the painted left column and the blank notch on the right.
+            let Ok(over) = Profile::rect(hw, hl / 2.0) else {
+                return;
+            };
+            canvas.overpaint(&over.translate([0.0, hl / 2.0]), OVER);
+            canvas.lamp([-hw / 2.0, -hl / 2.0], LAMP);
+            let mut budget = site.budget();
+            m.try_add(&mut budget, canvas.into_model());
+        }
+    }
 }
 
 fn parse<'de, T: Template, D>(params: D) -> Result<T::Params, String>

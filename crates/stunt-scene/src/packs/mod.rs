@@ -176,9 +176,9 @@ pub(crate) fn resolve<'a>(packs: &'a [Pack], p: &PropOpenModel) -> Resolved<'a> 
 }
 
 #[cfg(test)]
-mod axis_gates;
+pub(crate) mod axis_gates;
 #[cfg(test)]
-mod parts_gates;
+pub(crate) mod parts_gates;
 #[cfg(test)]
 mod sand3d_gates;
 

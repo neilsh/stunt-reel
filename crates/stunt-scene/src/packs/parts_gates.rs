@@ -91,65 +91,88 @@ fn parts_models() -> Vec<(PropOpenModel, u32, OpenModelMesh)> {
 #[test]
 fn every_parts_model_fills_its_box_on_the_ground_within_budget() {
     for (prop, budget, mesh) in parts_models() {
-        let id = prop.id;
-        let (lo, hi) = extent(&mesh);
-        if mesh.exact_bounds {
-            let size = [0, 1, 2].map(|axis| prop.max[axis] - prop.min[axis]);
-            let [width, height, length] = size;
-            // `build_template` hands back unplaced local floor-centred metres; an odd yaw swaps
-            // the local horizontal extents in the destination box.
-            let turns = mesh.yaw_quarters % 4;
-            let (local_width, local_length) = if turns % 2 == 1 {
-                (length, width)
-            } else {
-                (width, length)
-            };
-            for (tri, _) in &mesh.triangles {
-                for p in tri {
-                    assert!(
-                        p[0].abs() <= local_width * 0.5 + SLOP
-                            && p[2].abs() <= local_length * 0.5 + SLOP,
-                        "prop {id:#06X}: vertex {p:?} outside exact local box {local_width} x {local_length}"
-                    );
-                    assert!(
-                        p[1] >= -SLOP && p[1] <= height + SLOP,
-                        "prop {id:#06X}: vertex {p:?} outside exact height 0..{height}"
-                    );
-                }
-            }
+        let failures = parts_gate_failures(&prop, budget, &mesh);
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+}
+
+/// Why `mesh`, built for `prop` within `budget`, fails the parts pack placement, grounding,
+/// lamp, orientation and triangle-count gates.
+pub(crate) fn parts_gate_failures(
+    prop: &PropOpenModel,
+    budget: u32,
+    mesh: &OpenModelMesh,
+) -> Vec<String> {
+    let id = prop.id;
+    let mut failures = Vec::new();
+    let (lo, hi) = extent(mesh);
+    if mesh.exact_bounds {
+        let size = [0, 1, 2].map(|axis| prop.max[axis] - prop.min[axis]);
+        let [width, height, length] = size;
+        // `build_template` hands back unplaced local floor-centred metres; an odd yaw swaps
+        // the local horizontal extents in the destination box.
+        let turns = mesh.yaw_quarters % 4;
+        let (local_width, local_length) = if turns % 2 == 1 {
+            (length, width)
         } else {
-            for axis in 0..3 {
-                let want = prop.max[axis] - prop.min[axis];
-                if axis == 1 && prop.flat && want == 0.0 {
-                    assert!(
-                        (hi[1] - lo[1]).abs() <= SLOP,
-                        "prop {id:#06X}: flat mesh has y extent {}",
-                        hi[1] - lo[1]
-                    );
+            (width, length)
+        };
+        for (tri, _) in &mesh.triangles {
+            for p in tri {
+                if !p.iter().all(|v| v.is_finite()) {
+                    failures.push(format!(
+                        "prop {id:#06X}: vertex {p:?} has non-finite coordinates"
+                    ));
                     continue;
                 }
-                let own = hi[axis] - lo[axis];
-                assert!(
-                    (own - want).abs() <= want * 0.01,
-                    "prop {id:#06X} axis {axis}: mesh size {own} vs box size {want}"
-                );
+                if p[0].abs() > local_width * 0.5 + SLOP || p[2].abs() > local_length * 0.5 + SLOP {
+                    failures.push(format!(
+                        "prop {id:#06X}: vertex {p:?} outside exact local box {local_width} x {local_length}"
+                    ));
+                }
+                if p[1] < -SLOP || p[1] > height + SLOP {
+                    failures.push(format!(
+                        "prop {id:#06X}: vertex {p:?} outside exact height 0..{height}"
+                    ));
+                }
             }
         }
-        if prop.flat {
-            let failures = flat_lamp_failures(&prop, &mesh);
-            assert!(failures.is_empty(), "{}", failures.join("\n"));
+    } else {
+        for axis in 0..3 {
+            let want = prop.max[axis] - prop.min[axis];
+            if axis == 1 && prop.flat && want == 0.0 {
+                if (hi[1] - lo[1]).abs() > SLOP {
+                    failures.push(format!(
+                        "prop {id:#06X}: flat mesh has y extent {}",
+                        hi[1] - lo[1]
+                    ));
+                }
+                continue;
+            }
+            let own = hi[axis] - lo[axis];
+            if (own - want).abs() > want * 0.01 {
+                failures.push(format!(
+                    "prop {id:#06X} axis {axis}: mesh size {own} vs box size {want}"
+                ));
+            }
         }
-        assert!(lo[1].abs() <= 0.001, "prop {id:#06X} has least y {}", lo[1]);
-        let count = u32::try_from(mesh.triangles.len()).expect("a triangle count fits u32");
-        assert!(
-            count <= budget,
-            "prop {id:#06X} draws {count} triangles, over its {budget}"
-        );
-        assert!(
-            mesh.keep_orientation,
-            "prop {id:#06X} keeps its orientation"
-        );
     }
+    if prop.flat {
+        failures.extend(flat_lamp_failures(prop, mesh));
+    }
+    if lo[1].abs() > 0.001 {
+        failures.push(format!("prop {id:#06X} has least y {}", lo[1]));
+    }
+    let count = u32::try_from(mesh.triangles.len()).unwrap_or(u32::MAX);
+    if count > budget {
+        failures.push(format!(
+            "prop {id:#06X} draws {count} triangles, over its {budget}"
+        ));
+    }
+    if !mesh.keep_orientation {
+        failures.push(format!("prop {id:#06X} does not keep its orientation"));
+    }
+    failures
 }
 
 /// The palette indices in dark-brown and olive ramps that recolour blue under the island palette.
@@ -270,9 +293,9 @@ fn every_parts_model_builds_the_same_twice() {
 
 /// The flat-lamp gate checks exact-bounds and stretch-built meshes alike, reporting a lamp
 /// outside the box, off the floor height, or with non-finite placed coordinates in either fit
-/// mode.
+/// mode. The exact vertex gate also rejects non-finite coordinates.
 #[test]
-fn flat_lamp_gate_checks_both_fit_modes() {
+fn flat_pack_gates_check_lamps_and_exact_vertices() {
     let prop = PropOpenModel {
         id: 0x1234,
         min: [0.0, 2.0, 0.0],
@@ -313,5 +336,15 @@ fn flat_lamp_gate_checks_both_fit_modes() {
                 "exact_bounds {exact_bounds}, lamp {bad:?} must fail"
             );
         }
+    }
+    for axis in 0..3 {
+        let mut bad_vertex = mesh(true, [1.0, 0.3, 0.5]);
+        bad_vertex.triangles[0].0[0][axis] = f32::NAN;
+        assert!(
+            parts_gate_failures(&prop, 2, &bad_vertex)
+                .iter()
+                .any(|message| message.contains("vertex") && message.contains("non-finite")),
+            "a NaN vertex coordinate on axis {axis} must fail"
+        );
     }
 }

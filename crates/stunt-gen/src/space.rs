@@ -682,6 +682,12 @@ impl<'a, const N: usize> Path<'a, N> {
         Self { points }
     }
 
+    /// The polyline's corners.
+    #[must_use]
+    pub const fn points(&self) -> &'a [[f32; N]] {
+        self.points
+    }
+
     /// The polyline's length, without its zero-length segments.
     #[must_use]
     pub fn total_length(&self) -> f32 {
@@ -814,6 +820,30 @@ impl<'a, const N: usize> Path<'a, N> {
             out.push(sample);
         }
         out
+    }
+
+    /// Visit each nonzero segment clipped to `range` as the four corners on the parallel vertex
+    /// lines `first` and `second`, in order `[first from, first to, second to, second from]`.
+    pub(crate) fn visit_strip(
+        &self,
+        (s0, s1): (f32, f32),
+        first: &[[f32; N]],
+        second: &[[f32; N]],
+        mut visit: impl FnMut([[f32; N]; 4]),
+    ) {
+        for (index, start, length) in self.segments() {
+            let end = start + length;
+            let (from, to) = (s0.max(start), s1.min(end));
+            if to > from && length > 0.0 {
+                let (t0, t1) = ((from - start) / length, (to - start) / length);
+                let at = |line: &[[f32; N]], t: f32| {
+                    let p = line.get(index).copied().unwrap_or([0.0; N]);
+                    let q = line.get(index.wrapping_add(1)).copied().unwrap_or([0.0; N]);
+                    lerp(p, q, t)
+                };
+                visit([at(first, t0), at(first, t1), at(second, t1), at(second, t0)]);
+            }
+        }
     }
 }
 

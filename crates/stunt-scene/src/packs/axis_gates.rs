@@ -95,7 +95,7 @@ fn props_by_pack() -> Vec<(String, Vec<PropOpenModel>)> {
 
 /// Why `p`'s exact-bounds `mesh` is oriented wrongly, or `None` when it turns only by its own
 /// yaw and lands inside `p`'s box.
-fn exact_placement_error(p: &PropOpenModel, mesh: &OpenModelMesh) -> Option<String> {
+pub(crate) fn exact_placement_error(p: &PropOpenModel, mesh: &OpenModelMesh) -> Option<String> {
     if !mesh.exact_bounds {
         return None;
     }

@@ -697,15 +697,8 @@ pub(crate) fn build_template(
     snap: &[(u8, u8, u8); 256],
     island: Option<&IslandPalette>,
 ) -> Result<OpenModelMesh, String> {
-    let site = stunt_gen::Site {
-        size: {
-            let ([x0, y0, z0], [x1, y1, z1]) = (p.min, p.max);
-            [x1 - x0, y1 - y0, z1 - z0]
-        },
-        seed: row.seed.unwrap_or_else(|| u32::from(p.id)),
-        budget,
-    };
-    let [width, height, depth] = site.size;
+    let ([x0, y0, z0], [x1, y1, z1]) = (p.min, p.max);
+    let [width, height, depth] = [x1 - x0, y1 - y0, z1 - z0];
     let valid_size = width.is_finite()
         && height.is_finite()
         && depth.is_finite()
@@ -718,6 +711,18 @@ pub(crate) fn build_template(
             p.id
         ));
     }
+    // An odd yaw turns the mesh a quarter about +y when placed, so it is authored in the
+    // swapped local footprint that lands inside the prop's box.
+    let size = if row.yaw % 2 == 1 {
+        [depth, height, width]
+    } else {
+        [width, height, depth]
+    };
+    let site = stunt_gen::Site {
+        size,
+        seed: row.seed.unwrap_or_else(|| u32::from(p.id)),
+        budget,
+    };
     let mesh = stunt_gen::build_row(&row.template, toml::Value::Table(row.params.clone()), &site)
         .map_err(|e| format!("template row {:#06X}: {e}", row.id))?;
     Ok(snap_template_mesh(mesh, row.yaw, snap, island))
@@ -1577,6 +1582,42 @@ mod tests {
     }
 
     use super::*;
+    use crate::packs::{axis_gates, parts_gates};
+    use stunt_core::contracts::{SCENERY_PROP, SodModelIr, VERTEX_FLAG_LINE};
+    use stunt_core::sod::ShadeLight;
+    use stunt_core::world::{GROUND_NODE, LodSpan, WorldInputs, build_world};
+
+    /// A synthetic world holding `shape` placed so its floor at local `floor` lands on world
+    /// `y = 0`, for the production ground-plane classification pass.
+    #[expect(
+        clippy::cast_possible_truncation,
+        reason = "the synthetic fixture's floors are whole metres"
+    )]
+    fn fixture_world(shape: SodModelIr, shape_id: u16, floor: f32) -> stunt_core::world::World {
+        let mut words = [0i32; 8];
+        words[1] = 0; // SP_POS
+        words[2] = 0;
+        words[3] = floor as i32;
+        words[4] = 0;
+        words[5] = 12; // next -> word 6
+        words[6] = 10; // SP_LEAF
+        words[7] = i32::from(shape_id);
+        let scenery: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
+        let inputs = WorldInputs {
+            anchors: &[],
+            map: None,
+            scenery: Some((&scenery).into()),
+            view_eyes: &[],
+            max_zoom: 1.0,
+            lod_spans: &LodSpan::path(&[], 1, 0.804),
+            scenery_detail: 1,
+            anchored_shapes: &HashMap::new(),
+            open_hills: &[],
+            light: ShadeLight::default(),
+        };
+        let shapes = HashMap::from([(shape_id, shape)]);
+        build_world(&inputs, &shapes).expect("the synthetic fixture world builds")
+    }
 
     #[test]
     fn a_painted_face_takes_its_mean_and_a_strip_keeps_per_texel_sampling() {
@@ -2936,6 +2977,297 @@ mod tests {
         assert_eq!(snapped.corner_normals[1], raw.corner_normals[1]);
         assert_eq!(snapped.corner_colours.len(), snapped.triangles.len());
         assert_eq!(snapped.corner_normals.len(), snapped.triangles.len());
+    }
+
+    fn flat_tri_area([a, b, c]: &[[f32; 3]; 3]) -> f32 {
+        let cross = (b[0] - a[0]) * (c[2] - a[2]) - (b[2] - a[2]) * (c[0] - a[0]);
+        cross.abs() * 0.5
+    }
+
+    fn flat_xz_cross(a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> f32 {
+        (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    }
+
+    fn flat_covered_point(triangles: &[([[f32; 3]; 3], u8)], p: [f32; 2]) -> bool {
+        triangles.iter().any(|(tri, _)| {
+            let q = tri.map(|v| [v[0], v[2]]);
+            let area = flat_xz_cross(q[0], q[1], q[2]);
+            if area.abs() <= 1e-12 {
+                return false;
+            }
+            let sign = if area > 0.0 { 1.0 } else { -1.0 };
+            sign * flat_xz_cross(q[0], q[1], p) >= -1e-5
+                && sign * flat_xz_cross(q[1], q[2], p) >= -1e-5
+                && sign * flat_xz_cross(q[2], q[0], p) >= -1e-5
+        })
+    }
+
+    fn flat_xz_overlap(a: &[[f32; 3]; 3], b: &[[f32; 3]; 3]) -> bool {
+        let pa = a.map(|v| [v[0], v[2]]);
+        let pb = b.map(|v| [v[0], v[2]]);
+        for tri in [pa, pb] {
+            for k in 0..3 {
+                let p = tri[k];
+                let q = tri[(k + 1) % 3];
+                let axis = [-(q[1] - p[1]), q[0] - p[0]];
+                let len = axis[0].hypot(axis[1]);
+                if len <= 0.0 {
+                    continue;
+                }
+                let project = |t: [[f32; 2]; 3]| {
+                    t.iter()
+                        .map(|v| v[0] * axis[0] + v[1] * axis[1])
+                        .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), x| {
+                            (lo.min(x), hi.max(x))
+                        })
+                };
+                let (amin, amax) = project(pa);
+                let (bmin, bmax) = project(pb);
+                let tol = 1e-6 * len;
+                if amax <= bmin + tol || bmax <= amin + tol {
+                    return false;
+                }
+            }
+        }
+        true
+    }
+
+    /// The flat `test_flat_canvas` fixture exercises `build_template`, the parts and axis pack
+    /// gates, `open_model_shape`, and the production ground-plane classifier: a non-square flat
+    /// `Exact` box at every quarter-turn yaw keeps its authored local footprint inside the
+    /// yawed local box, paints non-overlapping upward SOD triangles over its painted area,
+    /// stands a lamp off the ground, and has its surface classified as ground while the lamp
+    /// stays raised.
+    #[test]
+    fn flat_canvas_template_places_flat_sod_geometry_and_lamps() {
+        let cases = [
+            ([4.0, 2.0, 1.0], [12.0, 2.0, 7.0], 0u8),
+            ([4.0, 2.0, 1.0], [12.0, 2.0, 7.0], 1u8),
+            ([4.0, 2.0, 1.0], [12.0, 2.0, 7.0], 2u8),
+            ([4.0, 2.0, 1.0], [12.0, 2.0, 7.0], 3u8),
+        ];
+        let slop = 1e-3;
+        let budget = 200u32;
+        for (min, max, yaw) in cases {
+            let prop = template_prop(min, max, true);
+            let (width, height, depth) = (max[0] - min[0], max[1] - min[1], max[2] - min[2]);
+            assert!(height.abs() <= 1e-6, "flat prop size[1] is zero");
+            assert_ne!(width, depth, "the yawed box is genuinely non-square");
+            let floor = min[1];
+            let row = TemplateRow {
+                id: 1,
+                template: "test_flat_canvas".to_owned(),
+                seed: Some(7),
+                yaw,
+                params: toml::Table::new(),
+            };
+            let mesh = build_template(&row, &prop, budget, &MODE_13H_PALETTE, None)
+                .unwrap_or_else(|err| panic!("yaw {yaw}: {err}"));
+            assert!(mesh.exact_bounds, "flat Exact template keeps exact bounds");
+            assert!(mesh.keep_orientation, "flat template keeps orientation");
+            assert_eq!(mesh.yaw_quarters, yaw, "row yaw applies");
+            assert!(!mesh.triangles.is_empty(), "fixture paints triangles");
+            assert_eq!(mesh.corner_colours.len(), mesh.triangles.len());
+            assert_eq!(mesh.corner_normals.len(), mesh.triangles.len());
+            assert_eq!(mesh.lamps.len(), 1, "fixture stands one lamp");
+
+            let turns = mesh.yaw_quarters % 4;
+            let (local_width, local_length) = if turns % 2 == 1 {
+                (depth, width)
+            } else {
+                (width, depth)
+            };
+            let (mut lo_x, mut hi_x, mut lo_z, mut hi_z) = (
+                f32::INFINITY,
+                f32::NEG_INFINITY,
+                f32::INFINITY,
+                f32::NEG_INFINITY,
+            );
+            for (tri, _) in &mesh.triangles {
+                for p in tri {
+                    assert!(p[1].abs() <= slop, "local vertex {p:?} lies on y = 0");
+                    assert!(
+                        p[0].abs() <= local_width / 2.0 + slop
+                            && p[2].abs() <= local_length / 2.0 + slop,
+                        "local vertex {p:?} inside yawed box {local_width} x {local_length}"
+                    );
+                    lo_x = lo_x.min(p[0]);
+                    hi_x = hi_x.max(p[0]);
+                    lo_z = lo_z.min(p[2]);
+                    hi_z = hi_z.max(p[2]);
+                }
+            }
+            assert!(
+                (lo_x + local_width / 2.0).abs() <= slop
+                    && (hi_x - local_width / 2.0).abs() <= slop
+                    && (lo_z + local_length / 2.0).abs() <= slop
+                    && (hi_z - local_length / 2.0).abs() <= slop,
+                "yaw {yaw}: authored local footprint {lo_x}..{hi_x} x {lo_z}..{hi_z} fills \
+                 {local_width} x {local_length}"
+            );
+            let area: f32 = mesh
+                .triangles
+                .iter()
+                .map(|(tri, _)| flat_tri_area(tri))
+                .sum();
+            let expected_area = 0.75 * width * depth;
+            assert!(
+                (area - expected_area).abs() <= 1e-2,
+                "yaw {yaw}: partial coverage keeps the notch blank: {area} vs {expected_area}"
+            );
+            assert!(
+                !flat_covered_point(&mesh.triangles, [local_width / 4.0, local_length / 4.0]),
+                "yaw {yaw}: the concave notch stays blank"
+            );
+            assert!(
+                flat_covered_point(&mesh.triangles, [-local_width / 8.0, local_length / 4.0]),
+                "yaw {yaw}: overpaint stays on ground already painted"
+            );
+            for (i, (a, _)) in mesh.triangles.iter().enumerate() {
+                for (b, _) in mesh.triangles.iter().skip(i + 1) {
+                    assert!(
+                        !flat_xz_overlap(a, b),
+                        "yaw {yaw}: XZ triangles overlap: {a:?} {b:?}"
+                    );
+                }
+            }
+            let mut colours: Vec<[u8; 3]> = Vec::new();
+            for corner in mesh.corner_colours.iter().flatten() {
+                if !colours.contains(corner) {
+                    colours.push(*corner);
+                }
+            }
+            assert!(
+                colours.len() >= 2,
+                "yaw {yaw}: base and overpaint colours both survive: {colours:?}"
+            );
+
+            let placement = axis_gates::exact_placement_error(&prop, &mesh);
+            assert!(placement.is_none(), "yaw {yaw}: {placement:?}");
+            let failures = parts_gates::parts_gate_failures(&prop, budget, &mesh);
+            assert!(
+                failures.is_empty(),
+                "yaw {yaw}: parts gate failures:\n{}",
+                failures.join("\n")
+            );
+            if yaw == 0 {
+                let short = build_template(&row, &prop, 18, &MODE_13H_PALETTE, None)
+                    .expect("a below-floor budget still builds");
+                assert!(
+                    short.triangles.is_empty(),
+                    "the fixture honors its 19-triangle floor"
+                );
+                let at_floor = build_template(&row, &prop, 19, &MODE_13H_PALETTE, None)
+                    .expect("a budget at the floor builds");
+                assert_eq!(
+                    at_floor.triangles.len(),
+                    19,
+                    "the fixture's floor matches the triangles it draws"
+                );
+            }
+
+            let surface_triangles = mesh.triangles.len();
+            let mut sod_prop = prop.clone();
+            sod_prop.mesh = Some(mesh);
+            let shape = stunt_core::world::open_model_shape(&sod_prop);
+            let surface: Vec<_> = shape
+                .vertices
+                .iter()
+                .filter(|v| v.flags & VERTEX_FLAG_LINE == 0)
+                .collect();
+            assert!(!surface.is_empty(), "yaw {yaw}: flat surface draws");
+            assert_eq!(
+                surface.len(),
+                surface_triangles * 3,
+                "yaw {yaw}: every surface triangle reaches the SOD shape"
+            );
+            for v in &surface {
+                assert!(
+                    (v.normal[0]).abs() <= 1e-5
+                        && (v.normal[1] - 1.0).abs() <= 1e-5
+                        && v.normal[2].abs() <= 1e-5,
+                    "yaw {yaw}: SOD surface normal is upward +Y: {:?}",
+                    v.normal
+                );
+                assert!(
+                    (v.position[1] - floor).abs() <= 1e-5,
+                    "yaw {yaw}: SOD surface vertex {:?} lies on floor {floor}",
+                    v.position
+                );
+            }
+            let lamp_vertices: Vec<_> = shape
+                .vertices
+                .iter()
+                .filter(|v| v.flags & VERTEX_FLAG_LINE != 0)
+                .collect();
+            assert_eq!(
+                lamp_vertices.len(),
+                4,
+                "yaw {yaw}: one lamp draws four line corners"
+            );
+            for v in &lamp_vertices {
+                assert_eq!(v.palette_index, 219, "SOD lamp keeps its palette index");
+                assert!(
+                    (v.position[1] - (floor + stunt_gen::LAMP_HEIGHT_M)).abs() <= 1e-5,
+                    "yaw {yaw}: SOD lamp vertex {:?} stands at floor + 0.3 m",
+                    v.position
+                );
+            }
+
+            let world = fixture_world(shape, prop.id, floor);
+            assert_eq!(world.props_placed, 1, "yaw {yaw}: fixture prop is placed");
+            let mut ground_triangles = 0usize;
+            let mut raised_triangles = 0usize;
+            for mesh in world.ir.meshes() {
+                let is_ground = mesh.node.name == GROUND_NODE;
+                for tri in mesh.indices.as_chunks::<3>().0 {
+                    let vertices: Vec<_> = tri
+                        .iter()
+                        .map(|&i| {
+                            world
+                                .ir
+                                .vertices
+                                .get(usize::try_from(i).expect("an arena index fits usize"))
+                                .expect("an arena index is in range")
+                        })
+                        .collect();
+                    if !vertices.iter().all(|v| v.scenery_class == SCENERY_PROP) {
+                        continue;
+                    }
+                    if is_ground {
+                        ground_triangles += 1;
+                        for v in &vertices {
+                            assert!(
+                                v.position[1].abs() <= 1e-5,
+                                "yaw {yaw}: ground surface vertex {:?} lies on the ground plane",
+                                v.position
+                            );
+                        }
+                    } else {
+                        raised_triangles += 1;
+                        for v in &vertices {
+                            assert!(
+                                v.flags & VERTEX_FLAG_LINE != 0,
+                                "yaw {yaw}: raised prop triangle is the lamp line"
+                            );
+                            assert!(
+                                (v.position[1] - stunt_gen::LAMP_HEIGHT_M).abs() <= 1e-5,
+                                "yaw {yaw}: raised lamp vertex {:?} stays off the ground plane",
+                                v.position
+                            );
+                        }
+                    }
+                }
+            }
+            assert_eq!(
+                ground_triangles, surface_triangles,
+                "yaw {yaw}: terrain::lies_on_ground_plane classifies every surface triangle as ground"
+            );
+            assert_eq!(
+                raised_triangles, 4,
+                "yaw {yaw}: the lamp's four triangles stay off the ground plane"
+            );
+        }
     }
 
     #[test]
