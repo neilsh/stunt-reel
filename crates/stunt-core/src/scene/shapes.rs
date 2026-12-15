@@ -12,6 +12,11 @@ use crate::sod::{
 use crate::sprite::SpriteImage;
 use crate::vfs::{ResRegions, VfsError};
 
+/// Most pixels all sprite images of one decoded shape source may hold together: a resource
+/// guard for untrusted archives so many small blank span grids cannot multiply into gigabytes.
+/// Frames past the cap are left absent, as for a missing chunk.
+const MAX_ARCHIVE_SPRITE_PIXELS: usize = 1 << 24;
+
 /// Where a scene's shapes come from.
 #[derive(Clone, Copy, Debug)]
 pub enum ShapeSource<'a> {
@@ -229,12 +234,30 @@ fn sprite_images<'a>(
     shapes: &HashMap<u16, SodModelIr>,
     payload: impl Fn(u16) -> Option<&'a [u8]>,
 ) -> HashMap<u16, SpriteImage> {
-    shapes
+    let mut images = HashMap::new();
+    let mut pixels = 0usize;
+    let mut ids: Vec<u16> = shapes
         .values()
         .flat_map(|shape| &shape.sprites)
         .flat_map(|sprite| &sprite.frames)
-        .filter_map(|&id| Some((id, SpriteImage::parse(payload(id)?)?)))
-        .collect()
+        .copied()
+        .collect();
+    ids.sort_unstable();
+    ids.dedup();
+    for id in ids {
+        let Some(image) = payload(id).and_then(SpriteImage::parse) else {
+            continue;
+        };
+        let Some(total) = pixels.checked_add(image.pixels.len()) else {
+            continue;
+        };
+        if total > MAX_ARCHIVE_SPRITE_PIXELS {
+            continue;
+        }
+        pixels = total;
+        images.insert(id, image);
+    }
+    images
 }
 
 /// Decodes `(shape id, chunk name, payload)` chunks leniently, keeping failures as skipped;
@@ -331,5 +354,51 @@ mod posable_tests {
         );
         assert_eq!(relit.decode(2, ShadeLight::WORLD_0X2D, bank), None);
         assert_eq!(relit.decode(3, ShadeLight::WORLD_0X2D, bank), None);
+    }
+}
+
+#[cfg(test)]
+mod sprite_image_tests {
+    use crate::contracts::shape::{ShapeSprite, VisibilityCondition};
+    use crate::sod::decode_sod;
+
+    use super::*;
+
+    /// `synthetic_minimal.sod`, the fixture the decode tests use.
+    const MINIMAL_SOD: &[u8] = include_bytes!("../../../../tests/fixtures/synthetic_minimal.sod");
+
+    /// A span-coded image just under the per-image cap: 65535 × 16 pixels, all blank, encoded
+    /// by 16 zero row terminators.
+    fn blank_span_sprite() -> Vec<u8> {
+        let mut data = vec![0xFF, 0xFF, 0x10, 0x00, 0x02, 0x00];
+        data.extend(std::iter::repeat_n(0u8, 16));
+        data
+    }
+
+    #[test]
+    fn sprite_images_stop_at_the_archive_pixel_budget() {
+        let mut shape = decode_sod(MINIMAL_SOD, "MINIMAL", None, DecodeMode::Lenient)
+            .expect("synthetic minimal SOD decodes");
+        shape.sprites.push(ShapeSprite {
+            anchor: [0.0; 3],
+            size: 1.0,
+            selector: 0,
+            frames: (1..=17).collect(),
+            visibility: VisibilityCondition::Always,
+        });
+        let shapes = HashMap::from([(1, shape)]);
+        let payload = blank_span_sprite();
+        let payloads: HashMap<u16, Vec<u8>> = (1..=17).map(|id| (id, payload.clone())).collect();
+        let images = sprite_images(&shapes, |id| payloads.get(&id).map(Vec::as_slice));
+        // Sixteen fit; the seventeenth would pass the 16 MiB-pixel archive cap.
+        assert_eq!(
+            images.len(),
+            16,
+            "the archive pixel budget bounds stored images"
+        );
+        assert!(
+            !images.contains_key(&17),
+            "the over-budget image is skipped"
+        );
     }
 }
