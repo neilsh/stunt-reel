@@ -137,9 +137,9 @@ macro_rules! register_templates {
 }
 
 register_templates!(
-    crate::tree::Tree,
-    crate::building::Building,
-    crate::building_kind::BuildingKind,
+    crate::templates::tree::Tree,
+    crate::templates::building::Building,
+    crate::templates::building_kind::BuildingKind,
     crate::templates::arched_bridge::ArchedBridge,
 );
 
@@ -287,37 +287,6 @@ impl Budget {
     pub const fn left(self) -> u32 {
         self.0
     }
-}
-
-/// `#rrggbb` as three bytes.
-///
-/// # Errors
-/// Text that is not `#` and six hex digits.
-pub fn hex<'de, D: Deserializer<'de>>(d: D) -> Result<[u8; 3], D::Error> {
-    let text = <String as serde::Deserialize>::deserialize(d)?;
-    parse_hex(&text).ok_or_else(|| serde::de::Error::custom(format!("{text:?} is not #rrggbb")))
-}
-
-/// [`hex`] for an optional field.
-///
-/// # Errors
-/// As [`hex`].
-pub fn some_hex<'de, D: Deserializer<'de>>(d: D) -> Result<Option<[u8; 3]>, D::Error> {
-    hex(d).map(Some)
-}
-
-/// A list of `#rrggbb` colours.
-///
-/// # Errors
-/// Any entry that is not `#` and six hex digits.
-pub fn hexes<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<[u8; 3]>, D::Error> {
-    let texts = <Vec<String> as serde::Deserialize>::deserialize(d)?;
-    texts
-        .iter()
-        .map(|t| {
-            parse_hex(t).ok_or_else(|| serde::de::Error::custom(format!("{t:?} is not #rrggbb")))
-        })
-        .collect()
 }
 
 /// `#rrggbb` as three bytes, if it is one.

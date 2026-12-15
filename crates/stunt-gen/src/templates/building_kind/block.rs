@@ -1,18 +1,18 @@
 //! Recipes for the block kinds (#2565).
 
-use crate::parts::tone::lighter;
+use crate::colour::Colour;
 use crate::parts::wall::Plan;
 use crate::rng::Rng;
 
 use super::{
     ASPHALT, Awning, Axis, BLUE, Bands, BuildingParams, DARK_BLUE, DARK_RED, DIRT, Frame, GOLD,
-    GREEN, ORANGE, RED, ROAD, ROCK, Roof, SAND, Site, Streams, Symbol, WHITE, WOOD, darker, grid,
-    mass, params, pick, snap, storeys,
+    GREEN, ORANGE, RED, ROAD, ROCK, Roof, SAND, Site, Streams, Symbol, WHITE, WOOD, grid, mass,
+    params, pick, snap, storeys,
 };
 
 /// An office: a bar, an L, an H or a courtyard of storeys, under flat or hipped roofs.
 pub(super) fn office(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [([u8; 3], [u8; 3]); 6] = [
+    const PAIRS: [(Colour, Colour); 6] = [
         (SAND, ROAD),
         (WHITE, ASPHALT),
         (ROCK, DARK_RED),
@@ -21,7 +21,7 @@ pub(super) fn office(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
         (WOOD, DARK_RED),
     ];
     let (wall, roof) = pick(&mut r.tone, &PAIRS);
-    let wall = darker(wall, r.tone.range(0.0, 0.1));
+    let wall = wall.darker(r.tone.range(0.0, 0.1));
     let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
     let mut masses = Vec::new();
     match pick(&mut r.plan, &[0, 1, 2, 3]) {
@@ -69,7 +69,7 @@ pub(super) fn office(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
         m.storeys = Some(storeys(site.size[1] * m.h).clamp(2, 5));
     }
     if let Some(m) = masses.first_mut() {
-        m.door = Some(darker(wall, 0.45));
+        m.door = Some(wall.darker(0.45));
         if r.sign.chance(0.35) {
             m.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, ASPHALT]));
             m.symbol = Some(Symbol::Gear);
@@ -83,7 +83,7 @@ pub(super) fn office(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
 
 /// A tower: a slab, a stepped tower or a slab on a podium, under flat roofs.
 pub(super) fn tower(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [([u8; 3], [u8; 3]); 5] = [
+    const PAIRS: [(Colour, Colour); 5] = [
         (ROCK, ROAD),
         (ROAD, ASPHALT),
         (WHITE, ROAD),
@@ -91,7 +91,7 @@ pub(super) fn tower(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
         (DARK_RED, ASPHALT),
     ];
     let (wall, roof) = pick(&mut r.tone, &PAIRS);
-    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let wall = wall.darker(r.tone.range(0.0, 0.08));
     let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
     let h = site.size[1];
     let mut masses = Vec::new();
@@ -130,7 +130,7 @@ pub(super) fn tower(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
         _ => {
             let base = grid(&mut r.plan, 0.1, 0.2);
             let mut podium = mass(f, [0.0, 0.0, 1.0, 1.0], base);
-            podium.wall = Some(darker(wall, 0.15));
+            podium.wall = Some(wall.darker(0.15));
             podium.storeys = Some(1);
             podium.door = Some(ASPHALT);
             let du = grid(&mut r.plan, 0.05, 0.2);
@@ -158,7 +158,7 @@ pub(super) fn tower(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
 
 /// A compound: a paved lot with two or three separate blocks in a row or staggered.
 pub(super) fn compound(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [([u8; 3], [u8; 3]); 5] = [
+    const PAIRS: [(Colour, Colour); 5] = [
         (WHITE, ROAD),
         (SAND, DARK_RED),
         (ROCK, ASPHALT),
@@ -166,7 +166,7 @@ pub(super) fn compound(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
         (DIRT, DARK_RED),
     ];
     let (wall, roof) = pick(&mut r.tone, &PAIRS);
-    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let wall = wall.darker(r.tone.range(0.0, 0.08));
     let paving = pick(&mut r.tone, &[ROAD, ASPHALT, DIRT, ROCK, GREEN]);
     let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
     let h = site.size[1];
@@ -242,7 +242,7 @@ pub(super) fn compound(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
         m.ridge = Some(f.ridge(r.roof.chance(0.5)));
         let base = pick(&mut r.tone, &pool);
         pool.retain(|c| *c != base);
-        m.wall = Some(darker(base, r.tone.range(0.0, 0.1)));
+        m.wall = Some(base.darker(r.tone.range(0.0, 0.1)));
         m.roof_colour = Some(pick(
             &mut r.tone,
             &[DARK_RED, RED, GREEN, DARK_BLUE, GOLD, ORANGE, ROAD, WOOD],
@@ -251,7 +251,7 @@ pub(super) fn compound(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
         masses.push(m);
     }
     if let Some(m) = masses.get_mut(1) {
-        m.door = Some(darker(wall, 0.45));
+        m.door = Some(wall.darker(0.45));
         m.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, ASPHALT]));
         m.symbol = Some(Symbol::Gear);
         m.sign_at = Some([0.62, 0.7, 0.9, 0.9]);
@@ -263,7 +263,7 @@ pub(super) fn compound(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
 
 /// A pad: a striped apron with one or two low sheds at its edge or corners.
 pub(super) fn pad(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [([u8; 3], [u8; 3]); 5] = [
+    const PAIRS: [(Colour, Colour); 5] = [
         (WHITE, ROAD),
         (SAND, DARK_RED),
         (ROCK, ASPHALT),
@@ -271,7 +271,7 @@ pub(super) fn pad(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
         (BLUE, DARK_RED),
     ];
     let (wall, roof) = pick(&mut r.tone, &PAIRS);
-    let wall = darker(wall, r.tone.range(0.0, 0.1));
+    let wall = wall.darker(r.tone.range(0.0, 0.1));
     let paving = pick(&mut r.tone, &[ROAD, ASPHALT, ROCK, DIRT]);
     let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
     let h = site.size[1];
@@ -330,11 +330,11 @@ pub(super) fn pad(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
         m.wall = Some(if k == 0 {
             wall
         } else {
-            darker(wall, r.tone.range(0.1, 0.25))
+            wall.darker(r.tone.range(0.1, 0.25))
         });
         m.storeys = Some(storeys(h * block_h));
         if k == 0 {
-            m.door = Some(darker(wall, 0.5));
+            m.door = Some(wall.darker(0.5));
             m.door_at = Some([0.4, 0.6, 0.5]);
         }
         masses.push(m);
@@ -346,7 +346,7 @@ pub(super) fn pad(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
 
 /// A station: a low awninged hall, a rear annex and sometimes a control tower.
 pub(super) fn station(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [([u8; 3], [u8; 3]); 5] = [
+    const PAIRS: [(Colour, Colour); 5] = [
         (WHITE, ROAD),
         (SAND, DARK_RED),
         (ROCK, ROAD),
@@ -357,7 +357,7 @@ pub(super) fn station(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams 
         return gas_station(f, site, r);
     }
     let (wall, roof) = pick(&mut r.tone, &PAIRS);
-    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let wall = wall.darker(r.tone.range(0.0, 0.08));
     let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
     let h = site.size[1];
     let mut masses = Vec::new();
@@ -369,7 +369,7 @@ pub(super) fn station(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams 
         hall.low = Some(f.front);
     }
     hall.storeys = Some(storeys(h * hall_h));
-    hall.door = Some(darker(wall, 0.45));
+    hall.door = Some(wall.darker(0.45));
     hall.door_at = Some([0.35, 0.65, 0.45]);
     hall.awning = Some(Awning {
         colours: pick(
@@ -402,7 +402,7 @@ pub(super) fn station(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams 
     };
     let mut annex = mass(f, annex_uv, grid(&mut r.plan, 0.2, 0.35));
     annex.roof = Roof::Flat;
-    annex.wall = Some(darker(wall, 0.15));
+    annex.wall = Some(wall.darker(0.15));
     annex.storeys = Some(1);
     masses.push(annex);
     if r.plan.chance(0.5) {
@@ -410,7 +410,7 @@ pub(super) fn station(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams 
         let u0 = if r.plan.chance(0.5) { 0.0 } else { 1.0 - tw };
         let mut tower = mass(f, [u0, depth - 0.05, u0 + tw, 1.0], 1.0);
         tower.roof = pick(&mut r.roof, &[Roof::Flat, Roof::Hip]);
-        tower.wall = Some(darker(wall, 0.1));
+        tower.wall = Some(wall.darker(0.1));
         tower.windows = Some(windows);
         tower.storeys = Some(2);
         masses.push(tower);
@@ -444,7 +444,7 @@ fn gas_station(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     let u1 = snap(u0 + grid(&mut r.plan, 0.3, 0.45), 0.5, 1.0);
     let depth = grid(&mut r.plan, 0.25, 0.4);
     let mut kiosk = mass(f, [u0, 1.0 - depth, u1, 1.0], kiosk_h);
-    kiosk.door = Some(darker(wall, 0.45));
+    kiosk.door = Some(wall.darker(0.45));
     kiosk.door_at = Some([0.3, 0.6, 0.45]);
     kiosk.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, ASPHALT]));
     kiosk.symbol = Some(Symbol::Pump);
@@ -476,12 +476,12 @@ pub(super) fn hospital(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
     let pairs = [
         (WHITE, ROAD),
         (SAND, ROAD),
-        (darker(WHITE, 0.04), ROAD),
-        (darker(SAND, 0.04), ROAD),
-        (darker(WHITE, 0.08), ROAD),
+        (WHITE.darker(0.04), ROAD),
+        (SAND.darker(0.04), ROAD),
+        (WHITE.darker(0.08), ROAD),
     ];
     let (wall, roof) = pick(&mut r.tone, &pairs);
-    let wall = darker(wall, r.tone.range(0.0, 0.05));
+    let wall = wall.darker(r.tone.range(0.0, 0.05));
     let windows = pick(&mut r.tone, &[DARK_BLUE, GREEN]);
     let h = site.size[1];
     let mut masses = Vec::new();
@@ -509,9 +509,9 @@ pub(super) fn hospital(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
         _ => mass(f, [0.0, 0.0, 1.0, 1.0 - depth + 0.05], wing_h),
     };
     wing.roof = Roof::Flat;
-    wing.wall = Some(darker(wall, 0.08));
+    wing.wall = Some(wall.darker(0.08));
     wing.storeys = Some(storeys(h * wing_h).clamp(1, 3));
-    wing.door = Some(darker(wall, 0.45));
+    wing.door = Some(wall.darker(0.45));
     wing.door_at = Some([0.35, 0.65, 0.45]);
     if r.tone.chance(0.3) {
         wing.awning = Some(Awning {
@@ -529,7 +529,7 @@ pub(super) fn hospital(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
 
 /// A fast-food restaurant: a low box on an apron, with a sign board on its roof's front edge.
 pub(super) fn fast_food(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [([u8; 3], [u8; 3]); 6] = [
+    const PAIRS: [(Colour, Colour); 6] = [
         (WHITE, RED),
         (WHITE, ORANGE),
         (GOLD, RED),
@@ -538,7 +538,7 @@ pub(super) fn fast_food(f: Frame, _site: &Site, r: &mut Streams) -> BuildingPara
         (GOLD, ORANGE),
     ];
     let (wall, roof) = pick(&mut r.tone, &PAIRS);
-    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let wall = wall.darker(r.tone.range(0.0, 0.08));
     let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
     let inset = pick(&mut r.plan, &[0.0f32, 0.05]);
     let building_h = grid(&mut r.plan, 0.5, 0.65);
@@ -549,7 +549,7 @@ pub(super) fn fast_food(f: Frame, _site: &Site, r: &mut Streams) -> BuildingPara
     let mut building = mass(f, [inset, 0.15, 1.0 - inset, 0.75], building_h);
     building.roof = Roof::Flat;
     building.storeys = Some(1);
-    building.door = Some(darker(wall, 0.45));
+    building.door = Some(wall.darker(0.45));
     building.door_at = Some([0.35, 0.65, 0.55]);
     let mut board = mass(f, [0.1, 0.15, 0.9, 0.2], 1.0 - building_h);
     board.y0 = building_h;
@@ -567,7 +567,7 @@ pub(super) fn fast_food(f: Frame, _site: &Site, r: &mut Streams) -> BuildingPara
 
 /// A big-box store: a wide single-storey hall on an asphalt lot, its sign across the front.
 pub(super) fn big_box(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [([u8; 3], [u8; 3]); 6] = [
+    const PAIRS: [(Colour, Colour); 6] = [
         (WHITE, ROAD),
         (SAND, ASPHALT),
         (ROCK, ROAD),
@@ -576,14 +576,14 @@ pub(super) fn big_box(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams
         (GOLD, ASPHALT),
     ];
     let (wall, roof) = pick(&mut r.tone, &PAIRS);
-    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let wall = wall.darker(r.tone.range(0.0, 0.08));
     let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
     let hall_h = grid(&mut r.plan, 0.75, 0.9);
     let mut hall = mass(f, [0.0, 0.0, 0.7, 1.0], hall_h);
     hall.roof = Roof::Flat;
     hall.wall = Some(wall);
     hall.storeys = Some(1);
-    hall.door = Some(darker(wall, 0.45));
+    hall.door = Some(wall.darker(0.45));
     hall.door_at = Some([0.15, 0.35, 0.62]);
     hall.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, RED, ORANGE]));
     hall.symbol = Some(Symbol::Cart);
@@ -600,7 +600,7 @@ pub(super) fn big_box(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams
 
 /// A kiosk: a small booth on a paved lot with a flat canopy over its front.
 pub(super) fn kiosk(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [([u8; 3], [u8; 3]); 5] = [
+    const PAIRS: [(Colour, Colour); 5] = [
         (WHITE, ROAD),
         (SAND, DARK_RED),
         (BLUE, ROAD),
@@ -608,7 +608,7 @@ pub(super) fn kiosk(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
         (GREEN, ROAD),
     ];
     let (wall, roof) = pick(&mut r.tone, &PAIRS);
-    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let wall = wall.darker(r.tone.range(0.0, 0.08));
     let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
     let paving = pick(&mut r.tone, &[ROAD, ASPHALT, ROCK, DIRT]);
     let booth_h = grid(&mut r.plan, 0.6, 0.8);
@@ -620,7 +620,7 @@ pub(super) fn kiosk(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     booth.roof = Roof::Flat;
     booth.wall = Some(wall);
     booth.storeys = Some(1);
-    booth.door = Some(darker(wall, 0.45));
+    booth.door = Some(wall.darker(0.45));
     booth.door_at = Some([0.35, 0.65, 0.55]);
     booth.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, RED, ORANGE]));
     booth.symbol = Some(Symbol::Cup);
@@ -640,7 +640,7 @@ pub(super) fn kiosk(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
 
 /// A notched office: three storeys on a square plan with one quadrant cut away.
 pub(super) fn notched_office(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [([u8; 3], [u8; 3]); 5] = [
+    const PAIRS: [(Colour, Colour); 5] = [
         (WHITE, ROAD),
         (SAND, ASPHALT),
         (ROCK, ROAD),
@@ -648,14 +648,14 @@ pub(super) fn notched_office(f: Frame, site: &Site, r: &mut Streams) -> Building
         (DIRT, ROAD),
     ];
     let (wall, roof) = pick(&mut r.tone, &PAIRS);
-    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let wall = wall.darker(r.tone.range(0.0, 0.08));
     let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
     let n = storeys(site.size[1]);
     let mut bar = mass(f, [0.0, 0.0, 1.0, 0.5], 1.0);
     bar.roof = Roof::Flat;
     bar.wall = Some(wall);
     bar.storeys = Some(n);
-    bar.door = Some(darker(wall, 0.45));
+    bar.door = Some(wall.darker(0.45));
     bar.door_at = Some([0.3, 0.6, 0.55]);
     bar.awning = Some(Awning {
         colours: vec![pick(&mut r.tone, &[RED, ORANGE, GOLD, WHITE])],
@@ -665,7 +665,7 @@ pub(super) fn notched_office(f: Frame, site: &Site, r: &mut Streams) -> Building
     });
     let mut wing = mass(f, [0.0, 0.5, 0.5, 1.0], 1.0);
     wing.roof = Roof::Flat;
-    wing.wall = Some(darker(wall, r.tone.range(0.05, 0.15)));
+    wing.wall = Some(wall.darker(r.tone.range(0.05, 0.15)));
     wing.storeys = Some(n);
     let masses = vec![bar, wing];
     let mut p = params(wall, roof, Some(windows), masses);
@@ -675,7 +675,7 @@ pub(super) fn notched_office(f: Frame, site: &Site, r: &mut Streams) -> Building
 
 /// A court office: three sides of a court, open to the east.
 pub(super) fn court_office(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [([u8; 3], [u8; 3]); 5] = [
+    const PAIRS: [(Colour, Colour); 5] = [
         (WHITE, ROAD),
         (SAND, ASPHALT),
         (ROCK, ROAD),
@@ -683,25 +683,25 @@ pub(super) fn court_office(f: Frame, site: &Site, r: &mut Streams) -> BuildingPa
         (DIRT, ROAD),
     ];
     let (wall, roof) = pick(&mut r.tone, &PAIRS);
-    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let wall = wall.darker(r.tone.range(0.0, 0.08));
     let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
     let n = storeys(site.size[1]).clamp(2, 3);
     let mut front = mass(f, [0.0, 0.0, 1.0, 0.25], 1.0);
     front.roof = Roof::Flat;
     front.wall = Some(wall);
     front.storeys = Some(n);
-    front.door = Some(darker(wall, 0.45));
+    front.door = Some(wall.darker(0.45));
     front.door_at = Some([0.3, 0.6, 0.55]);
     front.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, ASPHALT]));
     front.symbol = Some(Symbol::Gear);
     front.sign_at = Some([0.6, 0.66, 0.9, 0.88]);
     let mut back = mass(f, [0.0, 0.75, 1.0, 1.0], 1.0);
     back.roof = Roof::Flat;
-    back.wall = Some(darker(wall, r.tone.range(0.05, 0.15)));
+    back.wall = Some(wall.darker(r.tone.range(0.05, 0.15)));
     back.storeys = Some(n);
     let mut link = mass(f, [0.0, 0.25, 0.25, 0.75], 1.0);
     link.roof = Roof::Flat;
-    link.wall = Some(darker(wall, r.tone.range(0.1, 0.2)));
+    link.wall = Some(wall.darker(r.tone.range(0.1, 0.2)));
     link.storeys = Some(n);
     let masses = vec![front, back, link];
     let mut p = params(wall, roof, Some(windows), masses);
@@ -711,7 +711,7 @@ pub(super) fn court_office(f: Frame, site: &Site, r: &mut Streams) -> BuildingPa
 
 /// A depot: a two-storey building ringed by an elevated loading dock.
 pub(super) fn depot(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [([u8; 3], [u8; 3]); 5] = [
+    const PAIRS: [(Colour, Colour); 5] = [
         (WHITE, ROAD),
         (SAND, ASPHALT),
         (ROCK, ROAD),
@@ -719,14 +719,14 @@ pub(super) fn depot(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
         (RED, ROAD),
     ];
     let (wall, roof) = pick(&mut r.tone, &PAIRS);
-    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let wall = wall.darker(r.tone.range(0.0, 0.08));
     let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
     let mut building = mass(f, [0.2, 0.2, 0.8, 0.8], 1.0);
     building.roof = Roof::Flat;
     building.wall = Some(wall);
     building.roof_colour = Some(roof);
     building.storeys = Some(2);
-    building.door = Some(darker(wall, 0.45));
+    building.door = Some(wall.darker(0.45));
     building.door_at = Some([0.35, 0.65, 0.5]);
     building.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, ASPHALT]));
     building.symbol = Some(Symbol::Crate);
@@ -754,7 +754,7 @@ pub(super) fn depot(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
 /// The UN General Assembly complex: a block with an octagon drum rising from it, a low fan-shaped
 /// hall with a clerestory, and a wing.
 pub(super) fn assembly(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    const PAIRS: [([u8; 3], [u8; 3]); 6] = [
+    const PAIRS: [(Colour, Colour); 6] = [
         (WHITE, ROCK),
         (WHITE, ASPHALT),
         (WHITE, ROAD),
@@ -765,7 +765,7 @@ pub(super) fn assembly(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
     let (wall, roof) = pick(&mut r.tone, &PAIRS);
     let windows = DARK_BLUE;
     // The hall's clerestory and drum: a pale green-grey, under the green cone.
-    let pale = lighter(GREEN, 0.45);
+    let pale = GREEN.lighter(0.45);
     let h = site.size[1];
     // The block on the narrow end; the drum rises above it.
     let mut slab = mass(f, [0.0, 0.0, 0.55, 1.0], 0.80);
@@ -810,10 +810,7 @@ pub(super) fn assembly(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
 
 /// The Secretariat: a tall glazed slab, with a small plant cap centred on the top.
 pub(super) fn secretariat(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
-    let glass = darker(
-        pick(&mut r.tone, &[BLUE, DARK_BLUE, ROCK]),
-        r.tone.range(0.0, 0.12),
-    );
+    let glass = pick(&mut r.tone, &[BLUE, DARK_BLUE, ROCK]).darker(r.tone.range(0.0, 0.12));
     let h = site.size[1];
     let mut slab = mass(f, [0.0, 0.0, 1.0, 1.0], 0.95);
     slab.roof = Roof::Flat;
@@ -832,10 +829,10 @@ pub(super) fn secretariat(f: Frame, site: &Site, r: &mut Streams) -> BuildingPar
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::building::{DESIGN_MASSES, check_up_to};
-    use crate::building_kind::{BuildingKind, Kind, KindParams, design};
     use crate::model::Model;
     use crate::template::Template as _;
+    use crate::templates::building::{DESIGN_MASSES, check_up_to};
+    use crate::templates::building_kind::{BuildingKind, Kind, KindParams, design};
 
     /// The kinds whose placeholders these recipes replaced.
     const NEW_KINDS: [Kind; 6] = [

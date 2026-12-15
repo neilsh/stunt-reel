@@ -2,16 +2,16 @@
 
 use super::{
     ASPHALT, BLUE, BuildingParams, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT, Frame, GOLD, Mass, ROAD,
-    ROCK, Roof, SAND, Side, Site, Streams, Symbol, WHITE, WOOD, darker, grid, mass, params, pick,
-    storeys,
+    ROCK, Roof, SAND, Side, Site, Streams, Symbol, WHITE, WOOD, grid, mass, params, pick, storeys,
 };
+use crate::colour::Colour;
 use crate::parts::wall::Plan;
 
 /// A cottage row's pastel walls, one per house.
-const COTTAGE_WALLS: [[u8; 3]; 6] = [WHITE, SAND, GOLD, BLUE, DIRT, ROCK];
+const COTTAGE_WALLS: [Colour; 6] = [WHITE, SAND, GOLD, BLUE, DIRT, ROCK];
 
 /// The wall the row starts at, and its shared roof.
-const COTTAGE_SCHEMES: [(usize, [u8; 3]); 6] = [
+const COTTAGE_SCHEMES: [(usize, Colour); 6] = [
     (0, DARK_RED),
     (1, ASPHALT),
     (2, DARK_WOOD),
@@ -43,10 +43,10 @@ pub(super) fn barn(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
             (WOOD, ASPHALT),
         ],
     );
-    let wall = darker(wall, r.tone.range(0.0, 0.1));
+    let wall = wall.darker(r.tone.range(0.0, 0.1));
     let form = pick(&mut r.roof, &[Roof::Barrel, Roof::Gable]);
     let pitch = grid(&mut r.roof, 0.3, 0.45);
-    let door = darker(wall, 0.5);
+    let door = wall.darker(0.5);
     let mut masses = Vec::new();
     match pick(&mut r.plan, &[0, 1, 2]) {
         // A lone barn.
@@ -126,10 +126,10 @@ pub(super) fn house(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
             (DARK_RED, DARK_WOOD),
         ],
     );
-    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let wall = wall.darker(r.tone.range(0.0, 0.08));
     let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
     let h = site.size[1];
-    let door = darker(wall, 0.45);
+    let door = wall.darker(0.45);
     let mut masses = Vec::new();
     match pick(&mut r.plan, &[0, 1, 2]) {
         // A main gabled volume with a lower wing beside it.
@@ -216,18 +216,18 @@ pub(super) fn cottages(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
         main.roof = Roof::Gable;
         main.ridge = Some(f.ridge(false));
         main.pitch = Some(grid(&mut r.roof, 0.3, 0.4));
-        main.wall = Some(darker(main_wall, r.tone.range(0.0, 0.05)));
+        main.wall = Some(main_wall.darker(r.tone.range(0.0, 0.05)));
         main.roof_colour = Some(roof);
-        main.door = Some(darker(main_wall, 0.45));
+        main.door = Some(main_wall.darker(0.45));
         main.door_at = Some([0.35, 0.65, 0.6]);
         masses.push(main);
         let mut wing = mass(f, [main_w, 0.0, 1.0, wing_d], wing_h);
         wing.roof = Roof::Gable;
         wing.ridge = Some(f.ridge(false));
         wing.pitch = Some(grid(&mut r.roof, 0.3, 0.4));
-        wing.wall = Some(darker(wing_wall, r.tone.range(0.0, 0.05)));
+        wing.wall = Some(wing_wall.darker(r.tone.range(0.0, 0.05)));
         wing.roof_colour = Some(roof);
-        wing.door = Some(darker(wing_wall, 0.45));
+        wing.door = Some(wing_wall.darker(0.45));
         wing.door_at = Some([0.35, 0.65, 0.6]);
         masses.push(wing);
     } else {
@@ -257,20 +257,18 @@ pub(super) fn cottages(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
             } else {
                 grid(&mut r.plan, 0.75, 0.95)
             };
-            let wall = darker(
-                COTTAGE_WALLS
-                    .get((start + k) % COTTAGE_WALLS.len())
-                    .copied()
-                    .unwrap_or(WHITE),
-                r.tone.range(0.0, 0.05),
-            );
+            let wall = COTTAGE_WALLS
+                .get((start + k) % COTTAGE_WALLS.len())
+                .copied()
+                .unwrap_or(WHITE)
+                .darker(r.tone.range(0.0, 0.05));
             let mut m = mass(f, [u0, v0, u1, 1.0], tall);
             m.roof = Roof::Gable;
             m.ridge = Some(f.ridge(false));
             m.pitch = Some(grid(&mut r.roof, 0.3, 0.4));
             m.wall = Some(wall);
             m.roof_colour = Some(roof);
-            m.door = Some(darker(wall, 0.45));
+            m.door = Some(wall.darker(0.45));
             m.door_at = Some([0.35, 0.65, 0.6]);
             masses.push(m);
         }
@@ -294,9 +292,9 @@ pub(super) fn hut(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
             (SAND, GOLD),
         ],
     );
-    let wall = darker(wall, r.tone.range(0.0, 0.06));
+    let wall = wall.darker(r.tone.range(0.0, 0.06));
     let pitch = grid(&mut r.roof, 0.35, 0.45);
-    let door = darker(wall, 0.4);
+    let door = wall.darker(0.4);
     let mut masses = Vec::new();
     match pick(&mut r.plan, &[0, 0, 1, 2]) {
         // A round octagonal hut.
@@ -347,7 +345,7 @@ fn open_water(mut p: BuildingParams) -> BuildingParams {
 }
 
 /// A thin post from the ground up to `top`, at `[u, v]`.
-fn post(f: Frame, at: [f32; 2], top: f32, colour: [u8; 3]) -> Mass {
+fn post(f: Frame, at: [f32; 2], top: f32, colour: Colour) -> Mass {
     let [u, v] = at;
     let mut m = mass(f, [u, v, u + 0.05, v + 0.05], top);
     m.roof = Roof::Flat;
@@ -375,14 +373,14 @@ fn raised_deck(
     uv: [f32; 4],
     levels: DeckLevels,
     at: &[[f32; 2]],
-    post_colour: [u8; 3],
-    timber: [u8; 3],
+    post_colour: Colour,
+    timber: Colour,
 ) -> (Mass, Vec<Mass>) {
     let mut deck = mass(f, uv, levels.top - levels.under);
     deck.y0 = levels.under;
     deck.roof = Roof::Flat;
     deck.wall = Some(timber);
-    deck.roof_colour = Some(darker(timber, 0.2));
+    deck.roof_colour = Some(timber.darker(0.2));
     deck.storeys = Some(0);
     let posts = at
         .iter()
@@ -404,12 +402,12 @@ pub(super) fn stilt_huts(f: Frame, _site: &Site, r: &mut Streams) -> BuildingPar
             (WHITE, ROAD),
         ],
     );
-    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let wall = wall.darker(r.tone.range(0.0, 0.08));
     let timber = pick(&mut r.tone, &[WOOD, DARK_WOOD]);
-    let post_colour = darker(timber, 0.25);
+    let post_colour = timber.darker(0.25);
     let deck_under = 0.25;
     let deck_top = 0.30;
-    let door = darker(wall, 0.45);
+    let door = wall.darker(0.45);
     let mut masses = Vec::new();
     // The deck, two huts and four posts fill the mass cap.
     let (deck, posts) = raised_deck(
@@ -453,12 +451,12 @@ pub(super) fn pier(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
             (WHITE, ROAD),
         ],
     );
-    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let wall = wall.darker(r.tone.range(0.0, 0.08));
     let timber = pick(&mut r.tone, &[WOOD, DARK_WOOD]);
-    let post_colour = darker(timber, 0.25);
+    let post_colour = timber.darker(0.25);
     let deck_under = 0.25;
     let deck_top = 0.30;
-    let door = darker(wall, 0.45);
+    let door = wall.darker(0.45);
     let mut masses = Vec::new();
     // The deck, two buildings and four posts fill the mass cap.
     let (deck, posts) = raised_deck(
@@ -499,10 +497,10 @@ pub(super) fn pier(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::building::{DESIGN_MASSES, check_up_to};
-    use crate::building_kind::{BuildingKind, Kind, KindParams, design};
     use crate::model::Model;
     use crate::template::{Site, Template as _};
+    use crate::templates::building::{DESIGN_MASSES, check_up_to};
+    use crate::templates::building_kind::{BuildingKind, Kind, KindParams, design};
 
     #[test]
     fn pier_and_stilt_huts_design_valid_buildings_for_three_seeds() {
@@ -537,8 +535,8 @@ mod tests {
     #[test]
     fn a_raised_deck_hangs_its_posts_from_its_underside_at_the_given_positions() {
         let f = Frame { front: Side::S };
-        let timber = [90, 70, 50];
-        let post_colour = darker(timber, 0.25);
+        let timber = Colour([90, 70, 50]);
+        let post_colour = timber.darker(0.25);
         let (deck, posts) = raised_deck(
             f,
             [0.1, 0.2, 0.9, 0.8],
@@ -561,7 +559,7 @@ mod tests {
         );
         assert_eq!(deck.roof, Roof::Flat);
         assert_eq!(deck.wall, Some(timber));
-        assert_eq!(deck.roof_colour, Some(darker(timber, 0.2)));
+        assert_eq!(deck.roof_colour, Some(timber.darker(0.2)));
         assert_eq!(deck.storeys, Some(0));
         assert_eq!(posts.len(), 2);
         for (p, at) in posts.iter().zip([[0.1, 0.2], [0.9, 0.8]]) {

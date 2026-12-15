@@ -33,7 +33,7 @@ seed = 522
 params = { kind = "warehouse" }        # optional: colour = "brick", front = "s"
 ```
 
-- `kind`: a snake_case enum per family, as `tree`'s `species` already is ([`tree.rs`](../../../crates/stunt-gen/src/tree.rs) l. 53).
+- `kind`: a snake_case enum per family, as `tree`'s `species` already is ([`tree.rs`](../../../crates/stunt-gen/src/templates/tree.rs) l. 53).
 - `seed`: the row's existing seed; the recipe draws from named [`Rng`](../../../crates/stunt-gen/src/rng.rs) streams (`plan`, `roof`, `windows`, `sign`, `tone`), so a new stream never reshuffles another.
 - `colour`: a named colour family (`white`, `cream`, `sand`, `tan`, `brown`, `brick`, `red`, `pink`, `mauve`, `olive`, `green`, `blue`, `grey`), only under the rule in § 4.
 - `front`: the side the door and sign face, when the seed's choice would face a wall; never a geometry value.

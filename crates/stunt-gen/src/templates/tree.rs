@@ -19,11 +19,8 @@ use core::f32::consts::{PI, TAU};
 
 use serde::Deserialize;
 
-use crate::model::{Canopy, Look, Model};
-use crate::parts::tone::scale;
-use crate::rng::Rng;
-use crate::solid::{BallTier, BottomCap, PrismSpec, SideShading, Solid, ball, prism, strip, tube};
-use crate::template::{Budget, Site, Template, hex, some_hex};
+use crate::prelude::*;
+use crate::solid::{BottomCap, PrismSpec, SideShading, ball, prism, strip, tube};
 
 /// The tree template.
 #[derive(Clone, Copy, Debug)]
@@ -59,15 +56,14 @@ pub struct TreeParams {
     #[serde(default)]
     pub trunk: Option<f32>,
     /// The leaves' colour, `#rrggbb`.
-    #[serde(deserialize_with = "hex")]
-    pub leaf: [u8; 3],
+    pub leaf: Colour,
     /// The bark's colour, `#rrggbb`.
-    #[serde(default = "bark", deserialize_with = "hex")]
-    pub bark: [u8; 3],
+    #[serde(default = "bark")]
+    pub bark: Colour,
     /// A planter's colour, `#rrggbb`: the tree stands in a pot filling the box's lowest
     /// seventh at half its width.
-    #[serde(default, deserialize_with = "some_hex")]
-    pub pot: Option<[u8; 3]>,
+    #[serde(default)]
+    pub pot: Option<Colour>,
 }
 
 /// A pot's share of the height and of the width.
@@ -76,8 +72,8 @@ const POT_TALL: f32 = 0.14;
 const POT_WIDE: f32 = 0.5;
 
 /// The default bark: the game's trunk grey-brown.
-const fn bark() -> [u8; 3] {
-    [0x83, 0x93, 0x83]
+const fn bark() -> Colour {
+    Colour::rgb(0x83, 0x93, 0x83)
 }
 
 /// How much darker a leaf piece may draw than the row's colour, and a bark piece lighter.
@@ -108,19 +104,19 @@ impl Template for Tree {
     type Params = TreeParams;
 
     fn build(p: &TreeParams, site: &Site, m: &mut Model) {
+        let Ok(bounds) = site.box3() else {
+            return;
+        };
         let (bare, lobes) = p.species.defaults();
         let bare = p.trunk.unwrap_or(bare).clamp(0.0, 0.9);
         let lobes = if p.lobes == 0 { lobes } else { p.lobes }.max(1);
-        let mut b = Budget(site.budget);
+        let mut budget = site.budget();
         let t = Tones {
             seed: site.seed,
             leaf: p.leaf,
             bark: p.bark,
         };
-        let box_ = Frame(site.size);
-        if let Some(pot) = p.pot
-            && b.spend(12)
-        {
+        if let Some(pot) = p.pot {
             let half = POT_WIDE / 2.0;
             // Wider at the rim than the foot.
             let solid = prism(PrismSpec {
@@ -131,80 +127,94 @@ impl Template for Tree {
                 bottom_cap: BottomCap::Capped,
             })
             .fit(
-                box_.at([0.5 - half, 0.0, 0.5 - half]),
-                box_.at([0.5 + half, POT_TALL, 0.5 + half]),
+                at(bounds, [0.5 - half, 0.0, 0.5 - half]),
+                at(bounds, [0.5 + half, POT_TALL, 0.5 + half]),
             );
-            m.add(solid, pot, Look::Flat);
+            add_part(m, &mut budget, solid, pot, Look::Flat);
         }
         match p.species {
-            Species::Round => round(m, &mut b, box_, &t, bare, lobes),
-            Species::Pine => pine(m, &mut b, box_, &t, bare, lobes),
-            Species::Poplar => poplar(m, &mut b, box_, &t, bare, lobes),
-            Species::Clump => clump(m, &mut b, box_, &t, lobes),
-            Species::Palm => palm(m, &mut b, box_, &t, bare, lobes),
+            Species::Round => round(m, &mut budget, bounds, &t, bare, lobes),
+            Species::Pine => pine(m, &mut budget, bounds, &t, bare, lobes),
+            Species::Poplar => poplar(m, &mut budget, bounds, &t, bare, lobes),
+            Species::Clump => clump(m, &mut budget, bounds, &t, lobes),
+            Species::Palm => palm(m, &mut budget, bounds, &t, bare, lobes),
         }
     }
 }
 
-/// The box a tree fills, in metres: `x` and `z` centred, `y` from the floor.
-#[derive(Clone, Copy, Debug)]
-struct Frame([f32; 3]);
+/// The point at box fractions `f` (across, up, along).
+fn at(bounds: Box3, [fx, fy, fz]: [f32; 3]) -> [f32; 3] {
+    let size = bounds.size();
+    [
+        (fx - 0.5) * size[0],
+        bounds.min()[1] + fy * size[1],
+        (fz - 0.5) * size[2],
+    ]
+}
 
-impl Frame {
-    /// The point at box fractions `f` (across, up, along).
-    fn at(self, f: [f32; 3]) -> [f32; 3] {
-        let [w, h, l] = self.0;
-        [(f[0] - 0.5) * w, f[1] * h, (f[2] - 0.5) * l]
-    }
+/// The ellipsoid filling the box's band from `y0` to `y1` (fractions of the height).
+fn band(bounds: Box3, y0: f32, y1: f32) -> Canopy {
+    let size = bounds.size();
+    let centre = bounds.center();
+    Canopy::new(
+        [
+            centre[0],
+            bounds.min()[1] + f32::midpoint(y0, y1) * size[1],
+            centre[2],
+        ],
+        [
+            size[0] / 2.0,
+            ((y1 - y0) / 2.0 * size[1]).max(1e-3),
+            size[2] / 2.0,
+        ],
+    )
+}
 
-    /// The ellipsoid filling the box's band from `y0` to `y1` (fractions of the height).
-    fn band(self, y0: f32, y1: f32) -> Canopy {
-        let [w, h, l] = self.0;
-        Canopy::new(
-            [0.0, f32::midpoint(y0, y1) * h, 0.0],
-            [w / 2.0, ((y1 - y0) / 2.0 * h).max(1e-3), l / 2.0],
-        )
-    }
+/// Adds a one-solid part to `m` when `budget` can pay its triangles.
+fn add_part(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour, look: Look) {
+    let mut part = Model::new();
+    part.add(solid, colour, look);
+    m.try_add(budget, part);
 }
 
 /// A row's colours and the seed that varies them.
 #[derive(Clone, Copy, Debug)]
 struct Tones {
     seed: u32,
-    leaf: [u8; 3],
-    bark: [u8; 3],
+    leaf: Colour,
+    bark: Colour,
 }
 
 impl Tones {
     /// The leaf colour of piece `k`, darker by up to [`TONE`].
-    fn leaf(&self, k: u32) -> [u8; 3] {
+    fn leaf(&self, k: u32) -> Colour {
         let mut r = Rng::new(self.seed, "tone");
         let mut f = 1.0;
         for _ in 0..=k {
             f = 1.0 - TONE * r.unit();
         }
-        scale(self.leaf, f)
+        self.leaf.scale(f)
     }
 
     /// The bark colour, lighter by up to [`TONE`].
-    fn bark(&self) -> [u8; 3] {
-        scale(self.bark, 1.0 + TONE * Rng::new(self.seed, "bark").unit())
+    fn bark(&self) -> Colour {
+        self.bark
+            .scale(1.0 + TONE * Rng::new(self.seed, "bark").unit())
     }
 }
 
 /// A straight tapering trunk from the floor to `top` (a fraction of the height), its sides
 /// count fitting the budget; nothing when the budget cannot pay.
-fn trunk(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, top: f32) {
-    let sides = if b.left() >= 400 { 6 } else { 4 };
-    let cost = 3 * sides - 2;
-    if top <= 0.0 || !b.spend(cost) {
+fn trunk(m: &mut Model, budget: &mut Budget, bounds: Box3, t: &Tones, top: f32) {
+    let sides: u32 = if budget.left() >= 400 { 6 } else { 4 };
+    if top <= 0.0 {
         return;
     }
-    let [w, _, l] = frame.0;
+    let size = bounds.size();
     let half = [
-        TRUNK_WIDTH * w.min(l) / 2.0 / w,
+        TRUNK_WIDTH * size[0].min(size[2]) / 2.0 / size[0],
         0.0,
-        TRUNK_WIDTH * w.min(l) / 2.0 / l,
+        TRUNK_WIDTH * size[0].min(size[2]) / 2.0 / size[2],
     ];
     let solid = prism(PrismSpec {
         sides: sides as usize,
@@ -218,11 +228,11 @@ fn trunk(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, top: f32) {
         bottom_cap: BottomCap::Open,
     })
     .fit(
-        frame.at([0.5 - half[0], 0.0, 0.5 - half[2]]),
-        frame.at([0.5 + half[0], top, 0.5 + half[2]]),
+        at(bounds, [0.5 - half[0], 0.0, 0.5 - half[2]]),
+        at(bounds, [0.5 + half[0], top, 0.5 + half[2]]),
     );
     let look = if sides > 4 { Look::Smooth } else { Look::Flat };
-    m.add(solid, t.bark(), look);
+    add_part(m, budget, solid, t.bark(), look);
 }
 
 /// Each ball's tier, by index: all [`BallTier::Ring`], then the biggest (by `volumes`) one tier
@@ -273,7 +283,7 @@ fn balls(
     let tiers = ball_detail(&volumes, b.left());
     let mut lumps = Rng::new(t.seed, "lumps");
     for (k, (&(lo, hi), tier)) in cells.iter().zip(tiers).enumerate() {
-        if !b.spend(tier.tris()) {
+        if b.left() < tier.tris() {
             continue;
         }
         // A ringed ball has too few corners to lump: lumps turn it into a shard. Turning it
@@ -285,15 +295,15 @@ fn balls(
         }
         .fit(lo, hi);
         let piece = u32::try_from(k).unwrap_or(0) + salt;
-        m.add(solid, t.leaf(piece), Look::Canopy(canopy));
+        add_part(m, b, solid, t.leaf(piece), Look::Canopy(canopy));
     }
 }
 
-fn round(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, bare: f32, lobes: u8) {
+fn round(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, lobes: u8) {
     if bare > 0.0 {
-        trunk(m, b, frame, t, bare + 0.3 * (1.0 - bare));
+        trunk(m, b, bounds, t, bare + 0.3 * (1.0 - bare));
     }
-    let crown = frame.band(bare, 1.0);
+    let crown = band(bounds, bare, 1.0);
     let n = afford(*b, BallTier::Ring.tris(), lobes);
     let mut shape = Rng::new(t.seed, "shape");
     // A crown with little bare trunk under it reaches down to its floor; a high one bulges up.
@@ -321,8 +331,8 @@ fn round(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, bare: f32, lobe
     balls(m, b, t, &cells, crown, 0);
 }
 
-fn pine(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, bare: f32, tiers: u8) {
-    trunk(m, b, frame, t, bare + 0.15 * (1.0 - bare));
+fn pine(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, tiers: u8) {
+    trunk(m, b, bounds, t, bare + 0.15 * (1.0 - bare));
     let sides: u32 = if b.left() >= 600 {
         8
     } else if b.left() >= 250 {
@@ -332,11 +342,11 @@ fn pine(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, bare: f32, tiers
     };
     let cost = 2 * sides - 2;
     let n = afford(*b, cost, tiers);
-    let canopy = frame.band(bare, 1.0);
+    let canopy = band(bounds, bare, 1.0);
     let mut shape = Rng::new(t.seed, "shape");
     let crown = 1.0 - bare;
     for k in 0..n {
-        if !b.spend(cost) {
+        if b.left() < cost {
             break;
         }
         let f = k as f32 / n as f32;
@@ -361,10 +371,12 @@ fn pine(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, bare: f32, tiers
             bottom_cap: BottomCap::Capped,
         })
         .fit(
-            frame.at([0.5 - half, y0, 0.5 - half]),
-            frame.at([0.5 + half, y1, 0.5 + half]),
+            at(bounds, [0.5 - half, y0, 0.5 - half]),
+            at(bounds, [0.5 + half, y1, 0.5 + half]),
         );
-        m.add(
+        add_part(
+            m,
+            b,
             solid,
             t.leaf(u32::try_from(k).unwrap_or(0)),
             Look::FlatShaded(canopy),
@@ -372,9 +384,9 @@ fn pine(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, bare: f32, tiers
     }
 }
 
-fn poplar(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, bare: f32, lobes: u8) {
-    trunk(m, b, frame, t, bare + 0.85 * (1.0 - bare));
-    let crown = frame.band(bare, 1.0);
+fn poplar(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, lobes: u8) {
+    trunk(m, b, bounds, t, bare + 0.85 * (1.0 - bare));
+    let crown = band(bounds, bare, 1.0);
     let n = afford(*b, BallTier::Ring.tris(), lobes);
     let mut shape = Rng::new(t.seed, "shape");
     // Lobes in pairs up the trunk, each pair turned from the one below, the crown widest a
@@ -401,22 +413,28 @@ fn poplar(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, bare: f32, lob
         };
         let reach = (wide - s) / 2.0;
         let centre = [0.5 + reach * a.cos(), 0.5 + reach * a.sin()];
-        let lo = frame.at([
-            centre[0] - s / 2.0,
-            mid_y - (1.0 - bare) * tall / 2.0,
-            centre[1] - s / 2.0,
-        ]);
-        let hi = frame.at([
-            centre[0] + s / 2.0,
-            mid_y + (1.0 - bare) * tall / 2.0,
-            centre[1] + s / 2.0,
-        ]);
+        let lo = at(
+            bounds,
+            [
+                centre[0] - s / 2.0,
+                mid_y - (1.0 - bare) * tall / 2.0,
+                centre[1] - s / 2.0,
+            ],
+        );
+        let hi = at(
+            bounds,
+            [
+                centre[0] + s / 2.0,
+                mid_y + (1.0 - bare) * tall / 2.0,
+                centre[1] + s / 2.0,
+            ],
+        );
         cells.push((lo, hi));
     }
     balls(m, b, t, &cells, crown, 0);
 }
 
-fn clump(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, lobes: u8) {
+fn clump(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, lobes: u8) {
     let n = afford(*b, BallTier::Ring.tris(), lobes);
     let mut shape = Rng::new(t.seed, "shape");
     let spin = shape.range(0.0, TAU);
@@ -433,17 +451,17 @@ fn clump(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, lobes: u8) {
             (s, tall, [0.5 + reach * a.cos(), 0.5 + reach * a.sin()])
         };
         cells.push((
-            frame.at([centre[0] - s / 2.0, 0.0, centre[1] - s / 2.0]),
-            frame.at([centre[0] + s / 2.0, tall, centre[1] + s / 2.0]),
+            at(bounds, [centre[0] - s / 2.0, 0.0, centre[1] - s / 2.0]),
+            at(bounds, [centre[0] + s / 2.0, tall, centre[1] + s / 2.0]),
         ));
     }
-    let [w, h, l] = frame.0;
+    let [w, h, l] = bounds.size();
     let canopy = Canopy::new([0.0, 0.0, 0.0], [w / 2.0, h, l / 2.0]);
     balls(m, b, t, &cells, canopy, 0);
 }
 
-fn palm(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, bare: f32, fronds: u8) {
-    let [w, h, l] = frame.0;
+fn palm(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, fronds: u8) {
+    let [w, h, l] = bounds.size();
     let mut shape = Rng::new(t.seed, "shape");
     let sides: u32 = if b.left() >= 400 { 6 } else { 4 };
     let segments: u32 = if b.left() >= 150 { 3 } else { 2 };
@@ -452,7 +470,7 @@ fn palm(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, bare: f32, frond
     let frond_cost = 6;
     let lean = [shape.range(-0.12, 0.12) * w, shape.range(-0.12, 0.12) * l];
     let top = [lean[0], bare * h, lean[1]];
-    if b.spend(trunk_cost) {
+    if b.left() >= trunk_cost {
         let r0 = 0.08 * w.min(l);
         let rings: Vec<([f32; 3], f32)> = (0..=segments)
             .map(|i| {
@@ -465,7 +483,9 @@ fn palm(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, bare: f32, frond
             })
             .collect();
         let look = if sides > 4 { Look::Smooth } else { Look::Flat };
-        m.add(
+        add_part(
+            m,
+            b,
             tube(&rings, sides as usize, PI / sides as f32),
             t.bark(),
             look,
@@ -475,7 +495,7 @@ fn palm(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, bare: f32, frond
     let canopy = Canopy::new(top, [w / 2.0, (h * 0.35).max(1e-3), l / 2.0]);
     let spin = shape.range(0.0, TAU / n as f32);
     for k in 0..n {
-        if !b.spend(frond_cost) {
+        if b.left() < frond_cost {
             break;
         }
         let a = spin + TAU * k as f32 / n as f32;
@@ -503,7 +523,9 @@ fn palm(m: &mut Model, b: &mut Budget, frame: Frame, t: &Tones, bare: f32, frond
             &[wide(top, base, -1.0), wide(mid, broad, -1.0), tip],
             &[wide(top, base, 1.0), wide(mid, broad, 1.0), tip],
         );
-        m.add(
+        add_part(
+            m,
+            b,
             leaf,
             t.leaf(u32::try_from(k).unwrap_or(0)),
             Look::FlatShaded(canopy),
@@ -571,7 +593,6 @@ mod tests {
         reason = "a timing run reads the clock; the crate's models never do"
     )]
     fn ns_per_tri() {
-        use crate::model::Model;
         for text in ROWS {
             let p: TreeParams = row(text).try_into().unwrap();
             for budget in [60, 200, 980, 2000] {
@@ -611,11 +632,12 @@ mod tests {
             budget: 980,
         };
         let mesh = build_row("tree", row(ROWS[0]), &site).unwrap();
-        let leaf = [0x64, 0x77, 0x18];
-        let bark = scale(bark(), 1.0 + TONE);
+        let leaf = Colour::rgb(0x64, 0x77, 0x18);
+        let bark = bark().scale(1.0 + TONE);
         for c in mesh.corner_colours.iter().flatten() {
-            let leafy = c.iter().zip(leaf).all(|(v, l)| *v <= l);
-            let woody = c.iter().zip(bark).all(|(v, l)| *v <= l) && c[2] > c[1] / 2;
+            let c = Colour(*c);
+            let leafy = c.0.iter().zip(leaf.0).all(|(v, l)| *v <= l);
+            let woody = c.0.iter().zip(bark.0).all(|(v, l)| *v <= l) && c.0[2] > c.0[1] / 2;
             assert!(leafy || woody, "{c:?}");
         }
     }
@@ -627,10 +649,7 @@ mod tests {
             r#"{ species = "round", leaf = "green" }"#,
             r##"{ species = "round", leaf = "#647718", leaves = 3 }"##,
         ] {
-            assert!(
-                crate::template::check_row("tree", row(bad)).is_err(),
-                "{bad}"
-            );
+            assert!(check_row("tree", row(bad)).is_err(), "{bad}");
         }
     }
 }

@@ -7,8 +7,6 @@
 //! its triangle budget. Colours are true sRGB: the caller snaps them to the palette (`[I3]`) and
 //! recolours them as it does a baked model's.
 
-pub mod building;
-pub mod building_kind;
 pub mod canvas;
 pub mod colour;
 pub mod model;
@@ -20,7 +18,6 @@ pub mod solid;
 pub mod space;
 pub mod template;
 pub mod templates;
-pub mod tree;
 
 #[cfg(test)]
 pub(crate) mod testing;
@@ -36,3 +33,4 @@ pub use space::{
     Side,
 };
 pub use template::{Budget, Site, TEMPLATES, Template, budget, build_row, check_row};
+pub use templates::{building, building_kind, tree};

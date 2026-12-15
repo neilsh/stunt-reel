@@ -3,7 +3,7 @@
 use super::{
     ASPHALT, Awning, Axis, BLUE, Bands, BuildingParams, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT,
     Frame, GOLD, GREEN, ORANGE, RED, ROAD, ROCK, Roof, SAND, Site, Streams, Symbol, WHITE, WOOD,
-    darker, grid, mass, params, pick, snap, storeys,
+    grid, mass, params, pick, snap, storeys,
 };
 use crate::parts::wall::Plan;
 
@@ -20,7 +20,7 @@ pub(super) fn shopfront(f: Frame, site: &Site, r: &mut Streams) -> BuildingParam
             (WHITE, DARK_BLUE),
         ],
     );
-    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let wall = wall.darker(r.tone.range(0.0, 0.08));
     let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE, ROAD]);
     let awnings = [
         vec![RED, WHITE],
@@ -80,7 +80,7 @@ pub(super) fn shopfront(f: Frame, site: &Site, r: &mut Streams) -> BuildingParam
     }
     let symbol = pick(&mut r.sign, &[Symbol::Cart, Symbol::Cart, Symbol::Cup]);
     for m in masses.iter_mut().take(fronts) {
-        m.door = Some(darker(wall, 0.5));
+        m.door = Some(wall.darker(0.5));
         m.door_at = Some([0.35, 0.65, 0.6]);
         m.awning = Some(Awning {
             colours: pick(&mut r.tone, &awnings),
@@ -110,7 +110,7 @@ pub(super) fn cafe(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
             (SAND, GREEN),
         ],
     );
-    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let wall = wall.darker(r.tone.range(0.0, 0.08));
     let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
     let awnings = [
         vec![RED, WHITE],
@@ -133,7 +133,7 @@ pub(super) fn cafe(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
             building.roof = pick(&mut r.roof, &[Roof::Flat, Roof::Gable, Roof::Hip]);
             building.ridge = Some(f.ridge(true));
             building.storeys = Some(storeys(h * building_h));
-            building.door = Some(darker(wall, 0.5));
+            building.door = Some(wall.darker(0.5));
             building.door_at = Some([0.4, 0.6, 0.55]);
             building.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, DARK_RED, DARK_BLUE]));
             building.symbol = Some(Symbol::Cup);
@@ -169,7 +169,7 @@ pub(super) fn cafe(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
             let counter_depth = grid(&mut r.plan, 0.4, 0.6);
             let mut counter = mass(f, [0.0, 0.0, 1.0, counter_depth], 0.3);
             counter.storeys = Some(0);
-            counter.door = Some(darker(wall, 0.5));
+            counter.door = Some(wall.darker(0.5));
             counter.door_at = Some([0.35, 0.65, 0.5]);
             counter.sign = Some(pick(&mut r.sign, &[WHITE, GOLD, DARK_RED]));
             counter.symbol = Some(Symbol::Cup);
@@ -189,7 +189,7 @@ pub(super) fn cafe(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
             let mut block = mass(f, [0.0, 0.0, 1.0, 1.0], block_h);
             block.roof = Roof::Flat;
             block.storeys = Some(storeys(h * block_h));
-            block.door = Some(darker(wall, 0.5));
+            block.door = Some(wall.darker(0.5));
             block.awning = Some(Awning {
                 colours: pick(&mut r.tone, &awnings),
                 stripes: 6,
@@ -220,7 +220,7 @@ pub(super) fn castle(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
             (SAND, ROAD),
         ],
     );
-    let wall = darker(wall, r.tone.range(0.0, 0.06));
+    let wall = wall.darker(r.tone.range(0.0, 0.06));
     let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
     let h = site.size[1];
     // A low ward and 0.5-high towers keep every tower below the keep, so a feature stands on
@@ -235,7 +235,7 @@ pub(super) fn castle(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     } else {
         Some(0)
     };
-    base.door = Some(darker(wall, 0.5));
+    base.door = Some(wall.darker(0.5));
     base.door_at = Some([0.4, 0.6, 0.6]);
     masses.push(base);
     let kw = grid(&mut r.plan, 0.3, 0.45);
@@ -288,7 +288,7 @@ pub(super) fn castle(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     };
     keep.crenel = keep.roof == Roof::Flat;
     keep.pitch = (keep.roof != Roof::Flat).then_some(0.45);
-    keep.wall = Some(darker(wall, 0.08));
+    keep.wall = Some(wall.darker(0.08));
     keep.windows = Some(ASPHALT);
     keep.storeys = Some(2);
     masses.push(keep);
@@ -297,7 +297,7 @@ pub(super) fn castle(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
         tower.y0 = base_h;
         tower.roof = Roof::Flat;
         tower.crenel = true;
-        tower.wall = Some(darker(wall, 0.2));
+        tower.wall = Some(wall.darker(0.2));
         tower.storeys = Some(0);
         masses.push(tower);
     }
@@ -314,11 +314,11 @@ pub(super) fn soundstage(f: Frame, _site: &Site, r: &mut Streams) -> BuildingPar
     main.roof = pick(&mut r.roof, &[Roof::Flat, Roof::Barrel]);
     main.ridge = Some(f.ridge(true));
     main.storeys = Some(0);
-    main.door = Some(darker(wall, 0.6));
+    main.door = Some(wall.darker(0.6));
     main.door_at = Some([0.3, 0.1, 0.7]);
     let mut stage = mass(f, [0.0, 0.6, 1.0, 1.0], 0.6);
     stage.roof = Roof::Flat;
-    stage.wall = Some(darker(wall, 0.08));
+    stage.wall = Some(wall.darker(0.08));
     stage.storeys = Some(0);
     let mut p = params(wall, roof, None, vec![main, stage]);
     p.storeys = 0;
@@ -338,13 +338,13 @@ pub(super) fn police_station(f: Frame, site: &Site, r: &mut Streams) -> Building
             (BLUE, ASPHALT),
         ],
     );
-    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let wall = wall.darker(r.tone.range(0.0, 0.08));
     let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
     let levels = storeys(site.size[1]);
     let mut right = mass(f, [0.5, 0.0, 1.0, 1.0], 1.0);
     right.roof = Roof::Flat;
     right.storeys = Some(levels);
-    right.door = Some(darker(wall, 0.5));
+    right.door = Some(wall.darker(0.5));
     right.door_at = Some([0.35, 0.65, 0.6]);
     let mut back_left = mass(f, [0.0, 0.5, 0.5, 1.0], 1.0);
     back_left.roof = Roof::Flat;
@@ -367,7 +367,7 @@ pub(super) fn factory(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams
             (SAND, ROAD),
         ],
     );
-    let wall = darker(wall, r.tone.range(0.0, 0.05));
+    let wall = wall.darker(r.tone.range(0.0, 0.05));
     let glass = BLUE;
     // The hall is one low storey; the bays above it are the sawtooth's glazed faces and slopes.
     let base_h = grid(&mut r.plan, 0.3, 0.35);
@@ -376,7 +376,7 @@ pub(super) fn factory(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams
     let mut base = mass(f, [0.0, 0.0, 1.0, 1.0], base_h);
     base.roof = Roof::Flat;
     base.storeys = Some(1);
-    base.door = Some(darker(wall, 0.5));
+    base.door = Some(wall.darker(0.5));
     base.door_at = Some([0.3, 0.7, 0.6]);
     let mut masses = vec![base];
     // One wedge a bay: its tall side is the glazed face and its slope falls to the front.
@@ -400,7 +400,7 @@ pub(super) fn factory(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams
     canopy.roof = Roof::Shed;
     canopy.pitch = Some(pitch);
     canopy.low = Some(f.front);
-    canopy.wall = Some(darker(wall, 0.1));
+    canopy.wall = Some(wall.darker(0.1));
     canopy.storeys = Some(0);
     masses.push(canopy);
     params(wall, roof, Some(glass), masses)
@@ -410,9 +410,9 @@ pub(super) fn factory(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams
 mod tests {
     use super::super::{BuildingKind, Kind, KindParams, design};
     use super::*;
-    use crate::building::{DESIGN_MASSES, check_up_to};
     use crate::model::Model;
     use crate::template::Template as _;
+    use crate::templates::building::{DESIGN_MASSES, check_up_to};
 
     #[test]
     fn the_revised_kinds_design_valid_buildings() {
