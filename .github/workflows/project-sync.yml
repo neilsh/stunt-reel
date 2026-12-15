@@ -22,6 +22,10 @@ permissions:
 jobs:
   sync:
     name: Sync Status and Priority from labels
+    # Defense-in-depth: a manual dispatch on a branch must not run that branch's scripts with the
+    # PAT. The hard boundary is a protected environment / main-only dispatch (#2612), since a
+    # branch that can edit this workflow could remove the guard.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
