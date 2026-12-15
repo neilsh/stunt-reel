@@ -133,10 +133,14 @@ impl Canvas {
         range: (f32, f32),
         colour: Colour,
     ) -> &mut Self {
-        let line = path.points();
-        let first = offset_line(line, offset.0);
-        let second = offset_line(line, offset.1);
-        path.visit_strip(range, &first, &second, |corners| {
+        let line = without_repeats(path.points());
+        if line.len() < 2 {
+            return self;
+        }
+        let clean = Path::new(&line);
+        let first = offset_line(&line, offset.0);
+        let second = offset_line(&line, offset.1);
+        clean.visit_strip(range, &first, &second, |corners| {
             self.paint_convex(&corners, colour);
         });
         self
@@ -329,13 +333,32 @@ impl Canvas {
 
 /// `value` snapped to `lo` or `hi` when within [`VERTEX_EPS_M`], else clamped to their range.
 fn snap_to_edge(value: f32, lo: f32, hi: f32) -> f32 {
-    if (value - lo).abs() <= VERTEX_EPS_M {
+    let clamped = value.clamp(lo, hi);
+    let to_lo = clamped - lo;
+    let to_hi = hi - clamped;
+    if to_lo <= VERTEX_EPS_M && to_hi > VERTEX_EPS_M {
         lo
-    } else if (value - hi).abs() <= VERTEX_EPS_M {
+    } else if to_hi <= VERTEX_EPS_M && to_lo > VERTEX_EPS_M {
         hi
     } else {
-        value.clamp(lo, hi)
+        clamped
     }
+}
+
+/// `line` without consecutive repeated corners, so zero-length segments do not break the offsets
+/// and join topology [`Path`] walks.
+#[expect(
+    clippy::float_cmp,
+    reason = "a zero-length segment has exactly equal endpoints"
+)]
+fn without_repeats(line: &[[f32; 2]]) -> Vec<[f32; 2]> {
+    let mut out: Vec<[f32; 2]> = Vec::with_capacity(line.len());
+    for &point in line {
+        if out.last().is_none_or(|&last| last != point) {
+            out.push(point);
+        }
+    }
+    out
 }
 
 /// `points` cleaned as a counter-clockwise simple polygon, or `None` when degenerate or a sliver.
@@ -685,17 +708,83 @@ mod tests {
     }
 
     #[test]
+    fn narrow_adjacent_edges_do_not_snap_together() {
+        let bounds = box_xz(0.0, 0.0, 0.00005, 64.0);
+        let mesh = mesh_of(Canvas::filled(bounds, BASE), bounds);
+        assert!(!mesh.triangles.is_empty(), "the narrow footprint paints");
+        let expected = 0.00005 * 64.0;
+        assert!(
+            (covered_area(&mesh) - expected).abs() <= 1e-6,
+            "the thin footprint keeps its area {expected}, got {}",
+            covered_area(&mesh)
+        );
+        let mut xs: Vec<f32> = Vec::new();
+        for (tri, _) in &mesh.triangles {
+            for p in tri {
+                assert!(
+                    p[0] >= 0.0 && p[0] <= 0.00005 && p[2] >= 0.0 && p[2] <= 64.0,
+                    "vertex {p:?} stays inside the narrow bounds"
+                );
+                if !xs.contains(&p[0]) {
+                    xs.push(p[0]);
+                }
+            }
+        }
+        xs.sort_by(f32::total_cmp);
+        assert_eq!(
+            xs,
+            [0.0, 0.00005],
+            "both exact boundary coordinates survive snapping"
+        );
+    }
+
+    #[test]
+    fn runway_scale_thin_rectangle_keeps_its_translation_stable_area() {
+        let bounds = box_xz(-50.0, -50.0, 50.0, 50.0);
+        let mut canvas = Canvas::blank(bounds);
+        canvas.paint_rect([30.0, 40.0], [32.0, 40.00001], BASE);
+        let mesh = mesh_of(canvas, bounds);
+        assert!(!mesh.triangles.is_empty(), "the thin rectangle paints");
+        let dz = 40.00001f32 - 40.0f32;
+        let expected = 2.0 * dz;
+        assert!(
+            (covered_area(&mesh) - expected).abs() <= 1e-7,
+            "area {} matches {expected}",
+            covered_area(&mesh)
+        );
+        let z_bounds = mesh
+            .triangles
+            .iter()
+            .flat_map(|(tri, _)| tri.iter().map(|p| p[2]))
+            .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), z| {
+                (lo.min(z), hi.max(z))
+            });
+        assert!(
+            (z_bounds.0 - 40.0).abs() <= f32::EPSILON && (z_bounds.1 - 40.00001).abs() <= 1e-5,
+            "z bounds {z_bounds:?} preserve the thin strip"
+        );
+    }
+
+    #[test]
     fn sliver_triangles_below_the_threshold_are_dropped() {
         let bounds = box_xz(-10.0, -10.0, 10.0, 10.0);
+        let outline = [[0.0, 0.0], [0.5, 0.0], [0.5, 2.0e-6]];
+        let profile = Profile::poly(&outline).expect("a genuine thin triangle");
+        assert!(
+            profile.area() > 0.0 && profile.area() < SLIVER_AREA_M2,
+            "the triangle keeps its corners and lies below the sliver cutoff: {}",
+            profile.area()
+        );
         let mut thin = Canvas::blank(bounds);
-        thin.paint_convex(&[[0.0, 0.0], [2.0, 0.0], [0.0, 2.0e-7]], BASE);
+        thin.paint_convex(&outline, BASE);
         assert!(
             mesh_of(thin, bounds).triangles.is_empty(),
             "a piece below SLIVER_AREA_M2 is dropped"
         );
 
-        let quad = Profile::poly(&[[0.0, 0.0], [4.0, 0.0], [4.0, 2.0e-7], [0.0, 1.0]])
+        let quad = Profile::poly(&[[0.0, 0.0], [0.5, 0.0], [0.5, 2.0e-6], [0.0, 2.0]])
             .expect("a convex quad with a sliver ear");
+        assert_eq!(quad.points().len(), 4, "the sliver ear keeps its corners");
         assert!(quad.area() >= SLIVER_AREA_M2, "quad keeps a real area");
         let mut ear = Canvas::blank(bounds);
         ear.paint_convex(quad.points(), BASE);
@@ -711,6 +800,73 @@ mod tests {
                 .all(|(t, _)| tri_area(t) >= SLIVER_AREA_M2),
             "every emitted triangle meets the sliver threshold"
         );
+    }
+
+    #[test]
+    fn strips_and_dashed_strips_join_across_repeated_points() {
+        let bounds = box_xz(-1.0, -1.0, 2.0, 2.0);
+        let clean = [[0.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
+        let repeated = [[0.0, 0.0], [1.0, 0.0], [1.0, 0.0], [1.0, 1.0]];
+        let clean_path = Path::new(&clean);
+        let repeated_path = Path::new(&repeated);
+        assert!(
+            (clean_path.total_length() - repeated_path.total_length()).abs() <= 1e-6,
+            "the repeated corner adds no length"
+        );
+
+        let mut clean_strip = Canvas::blank(bounds);
+        clean_strip.strip(
+            &clean_path,
+            (-0.2, 0.0),
+            (0.0, clean_path.total_length()),
+            BASE,
+        );
+        let clean_mesh = mesh_of(clean_strip, bounds);
+        let mut repeated_strip = Canvas::blank(bounds);
+        repeated_strip.strip(
+            &repeated_path,
+            (-0.2, 0.0),
+            (0.0, repeated_path.total_length()),
+            BASE,
+        );
+        let repeated_mesh = mesh_of(repeated_strip, bounds);
+        assert!(!repeated_mesh.triangles.is_empty(), "the strip paints");
+        assert_eq!(
+            repeated_mesh.triangles, clean_mesh.triangles,
+            "a repeated corner leaves the solid strip unchanged"
+        );
+        assert!(
+            covered_point(&repeated_mesh, [1.05, -0.15]),
+            "the outside turn corner is filled"
+        );
+        assert!(
+            (covered_area(&repeated_mesh) - 0.44).abs() <= 1e-3,
+            "mitered strip area is 0.44, got {}",
+            covered_area(&repeated_mesh)
+        );
+        assert_no_overlap(&repeated_mesh);
+        assert_flat_upward(&repeated_mesh);
+
+        let mut clean_dashed = Canvas::blank(bounds);
+        clean_dashed.dashed_strip(&clean_path, (-0.2, 0.0), 1.25, 0.25, MARK);
+        let clean_dashed_mesh = mesh_of(clean_dashed, bounds);
+        let mut repeated_dashed = Canvas::blank(bounds);
+        repeated_dashed.dashed_strip(&repeated_path, (-0.2, 0.0), 1.25, 0.25, MARK);
+        let repeated_dashed_mesh = mesh_of(repeated_dashed, bounds);
+        assert!(
+            !repeated_dashed_mesh.triangles.is_empty(),
+            "the dashed strip paints"
+        );
+        assert_eq!(
+            repeated_dashed_mesh.triangles, clean_dashed_mesh.triangles,
+            "a repeated corner leaves the dashed strip unchanged"
+        );
+        assert!(
+            covered_point(&repeated_dashed_mesh, [1.05, -0.15]),
+            "the first dash fills the outside turn corner"
+        );
+        assert_no_overlap(&repeated_dashed_mesh);
+        assert_flat_upward(&repeated_dashed_mesh);
     }
 
     #[test]

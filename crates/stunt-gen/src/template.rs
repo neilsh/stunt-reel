@@ -192,7 +192,7 @@ mod flat_canvas_fixture {
 
     impl Template for FlatCanvasFixture {
         const NAME: &'static str = "test_flat_canvas";
-        const FLOOR: u32 = 1;
+        const FLOOR: u32 = 19;
         const FIT: FitMode = FitMode::Exact;
         type Params = serde::de::IgnoredAny;
 
@@ -221,7 +221,8 @@ mod flat_canvas_fixture {
             };
             canvas.overpaint(&over.translate([0.0, hl / 2.0]), OVER);
             canvas.lamp([-hw / 2.0, -hl / 2.0], LAMP);
-            m.push(canvas.into_model());
+            let mut budget = site.budget();
+            m.try_add(&mut budget, canvas.into_model());
         }
     }
 }

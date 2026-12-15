@@ -91,65 +91,82 @@ fn parts_models() -> Vec<(PropOpenModel, u32, OpenModelMesh)> {
 #[test]
 fn every_parts_model_fills_its_box_on_the_ground_within_budget() {
     for (prop, budget, mesh) in parts_models() {
-        let id = prop.id;
-        let (lo, hi) = extent(&mesh);
-        if mesh.exact_bounds {
-            let size = [0, 1, 2].map(|axis| prop.max[axis] - prop.min[axis]);
-            let [width, height, length] = size;
-            // `build_template` hands back unplaced local floor-centred metres; an odd yaw swaps
-            // the local horizontal extents in the destination box.
-            let turns = mesh.yaw_quarters % 4;
-            let (local_width, local_length) = if turns % 2 == 1 {
-                (length, width)
-            } else {
-                (width, length)
-            };
-            for (tri, _) in &mesh.triangles {
-                for p in tri {
-                    assert!(
-                        p[0].abs() <= local_width * 0.5 + SLOP
-                            && p[2].abs() <= local_length * 0.5 + SLOP,
+        let failures = parts_gate_failures(&prop, budget, &mesh);
+        assert!(failures.is_empty(), "{}", failures.join("\n"));
+    }
+}
+
+/// Why `mesh`, built for `prop` within `budget`, fails the parts pack placement, grounding,
+/// lamp, orientation and triangle-count gates.
+pub(crate) fn parts_gate_failures(
+    prop: &PropOpenModel,
+    budget: u32,
+    mesh: &OpenModelMesh,
+) -> Vec<String> {
+    let id = prop.id;
+    let mut failures = Vec::new();
+    let (lo, hi) = extent(mesh);
+    if mesh.exact_bounds {
+        let size = [0, 1, 2].map(|axis| prop.max[axis] - prop.min[axis]);
+        let [width, height, length] = size;
+        // `build_template` hands back unplaced local floor-centred metres; an odd yaw swaps
+        // the local horizontal extents in the destination box.
+        let turns = mesh.yaw_quarters % 4;
+        let (local_width, local_length) = if turns % 2 == 1 {
+            (length, width)
+        } else {
+            (width, length)
+        };
+        for (tri, _) in &mesh.triangles {
+            for p in tri {
+                if p[0].abs() > local_width * 0.5 + SLOP || p[2].abs() > local_length * 0.5 + SLOP {
+                    failures.push(format!(
                         "prop {id:#06X}: vertex {p:?} outside exact local box {local_width} x {local_length}"
-                    );
-                    assert!(
-                        p[1] >= -SLOP && p[1] <= height + SLOP,
+                    ));
+                }
+                if p[1] < -SLOP || p[1] > height + SLOP {
+                    failures.push(format!(
                         "prop {id:#06X}: vertex {p:?} outside exact height 0..{height}"
-                    );
+                    ));
                 }
             }
-        } else {
-            for axis in 0..3 {
-                let want = prop.max[axis] - prop.min[axis];
-                if axis == 1 && prop.flat && want == 0.0 {
-                    assert!(
-                        (hi[1] - lo[1]).abs() <= SLOP,
+        }
+    } else {
+        for axis in 0..3 {
+            let want = prop.max[axis] - prop.min[axis];
+            if axis == 1 && prop.flat && want == 0.0 {
+                if (hi[1] - lo[1]).abs() > SLOP {
+                    failures.push(format!(
                         "prop {id:#06X}: flat mesh has y extent {}",
                         hi[1] - lo[1]
-                    );
-                    continue;
+                    ));
                 }
-                let own = hi[axis] - lo[axis];
-                assert!(
-                    (own - want).abs() <= want * 0.01,
+                continue;
+            }
+            let own = hi[axis] - lo[axis];
+            if (own - want).abs() > want * 0.01 {
+                failures.push(format!(
                     "prop {id:#06X} axis {axis}: mesh size {own} vs box size {want}"
-                );
+                ));
             }
         }
-        if prop.flat {
-            let failures = flat_lamp_failures(&prop, &mesh);
-            assert!(failures.is_empty(), "{}", failures.join("\n"));
-        }
-        assert!(lo[1].abs() <= 0.001, "prop {id:#06X} has least y {}", lo[1]);
-        let count = u32::try_from(mesh.triangles.len()).expect("a triangle count fits u32");
-        assert!(
-            count <= budget,
-            "prop {id:#06X} draws {count} triangles, over its {budget}"
-        );
-        assert!(
-            mesh.keep_orientation,
-            "prop {id:#06X} keeps its orientation"
-        );
     }
+    if prop.flat {
+        failures.extend(flat_lamp_failures(prop, mesh));
+    }
+    if lo[1].abs() > 0.001 {
+        failures.push(format!("prop {id:#06X} has least y {}", lo[1]));
+    }
+    let count = u32::try_from(mesh.triangles.len()).unwrap_or(u32::MAX);
+    if count > budget {
+        failures.push(format!(
+            "prop {id:#06X} draws {count} triangles, over its {budget}"
+        ));
+    }
+    if !mesh.keep_orientation {
+        failures.push(format!("prop {id:#06X} does not keep its orientation"));
+    }
+    failures
 }
 
 /// The palette indices in dark-brown and olive ramps that recolour blue under the island palette.

@@ -50,10 +50,20 @@ fn turn(a: [f32; 2], b: [f32; 2], c: [f32; 2]) -> f32 {
 
 /// Twice the signed area of `polygon`, positive when it runs counter-clockwise.
 fn signed_area2(polygon: &[[f32; 2]]) -> f32 {
+    let Some(&[ox, oy]) = polygon.first() else {
+        return 0.0;
+    };
     polygon
         .iter()
-        .zip(polygon.iter().cycle().skip(1))
-        .map(|(a, b)| a[0] * b[1] - b[0] * a[1])
+        .skip(1)
+        .zip(polygon.iter().skip(2))
+        .map(|(&[ax, ay], &[bx, by])| {
+            let ax = ax - ox;
+            let ay = ay - oy;
+            let bx = bx - ox;
+            let by = by - oy;
+            ax * by - ay * bx
+        })
         .sum()
 }
 
@@ -665,6 +675,26 @@ mod tests {
         assert!(
             x.abs() < 1e-6 && (y - (-1.0)).abs() < 1e-6,
             "rotated point {x} {y}"
+        );
+    }
+
+    /// Area is measured from one corner, so a thin polygon far from the origin keeps its area
+    /// instead of cancelling against the large absolute coordinates.
+    #[test]
+    fn area_is_translation_stable_far_from_the_origin() {
+        let rect = Profile::poly(&[
+            [30.0, 40.0],
+            [32.0, 40.0],
+            [32.0, 40.00001],
+            [30.0, 40.00001],
+        ])
+        .expect("a thin runway-scale rectangle");
+        let dz = 40.00001f32 - 40.0f32;
+        assert!(
+            (rect.area() - 2.0 * dz).abs() <= 1e-8,
+            "thin rectangle area {} vs {}",
+            rect.area(),
+            2.0 * dz
         );
     }
 
