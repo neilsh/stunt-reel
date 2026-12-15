@@ -5,6 +5,7 @@
 //! [`roof::RoofModel`]). A part enters here only when a template uses it.
 
 pub mod bands;
+pub mod curved_band;
 pub mod front;
 pub mod ramp;
 pub mod roof;

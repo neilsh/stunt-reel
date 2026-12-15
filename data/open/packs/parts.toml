@@ -1437,3 +1437,15 @@ id = 0x040A                    # tower (kind-based, #2565)
 template = "building_kind"
 seed = 1034
 params = { kind = "tower", style = "modern" }
+
+[[template]]
+id = 0x058A                    # olive-brown humped footbridge (pilot, #2637)
+template = "arched_bridge"
+yaw = 0
+params = { kind = "footbridge" }
+
+[[template]]
+id = 0x05D8                    # pinkish-tan arched two-leg trestle bent (pilot, #2637)
+template = "arched_bridge"
+yaw = 0
+params = { kind = "pier_bent" }
