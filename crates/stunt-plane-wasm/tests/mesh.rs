@@ -127,7 +127,7 @@ fn every_plane_row_builds_inside_its_prop_box() {
         assert_eq!(
             mesh.joints.len() % 9,
             0,
-            "plane {id:#06x} joints are eight floats each"
+            "plane {id:#06x} joints are nine floats each"
         );
         let vertices = mesh.positions.len() / 3;
         assert!(vertices > 0, "plane {id:#06x} has geometry");
@@ -212,7 +212,7 @@ fn toml_and_json_rows_build_the_same_mesh_and_wrapped_form_parses() {
 }
 
 #[test]
-fn prop_preset_has_one_part_and_jet_has_none() {
+fn prop_preset_has_one_propeller_joint_and_jet_has_none() {
     let min = [-4.0, -0.5, -6.0];
     let max = [4.0, 2.5, 7.0];
     let prop = plane_mesh(&PlaneKind::Prop.spec(), min, max, false).unwrap();

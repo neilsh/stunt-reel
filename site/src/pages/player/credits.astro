@@ -6,7 +6,17 @@ import { readFileSync } from "node:fs";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
 interface CreditEntry { name: string; url: string; author: string; licence: string; version: string }
-interface Credit { pack: string; licence: string; source: string; upstream: string; files: number; entries: CreditEntry[]; notes: string[] }
+interface Credit {
+  pack: string;
+  licence: string;
+  source: string;
+  upstream: string;
+  files: number;
+  entries?: CreditEntry[];
+  /** Manifests generated before the stunt-gen rename. */
+  parts?: CreditEntry[];
+  notes: string[];
+}
 interface Zip { name: string; bytes: number; files: number; credits: Credit[] }
 let manifest: (Zip & { lazy?: (Zip & { pack: string })[]; order?: (Zip & { pack: string })[] }) | null = null;
 try {
@@ -51,25 +61,33 @@ const groups = manifest
       {manifest && <>The page downloads them as a zip, <code>{manifest.name}</code> ({mb(manifest)}), and a film that needs one of the packs fetched only on demand downloads that pack's zip too{(manifest.lazy ?? []).map((z) => <>: <code>{z.name}</code> ({mb(z)}), the {z.pack} pack</>)}; ordering the shape packs otherwise downloads the extra files the order needs{(manifest.order ?? []).map((z) => <>: <code>{z.name}</code> ({mb(z)}), the {z.pack} pack</>)}. Each zip also holds its packs' <code>PACK.toml</code>, their licence files and a <code>CREDITS.md</code>.</>}
       Every bundled pack file is checked at build against the hash its pack pins, and its pack must record a licence.</p>
     {manifest === null && <p>This build of the site has no open-model assets.</p>}
-    {groups.map(({ zip, pack, note }) => zip.credits.map((c) => (
-      <section>
-        <h2>{c.pack}{pack && ` (in ${zip.name}, ${note})`}</h2>
-        <dl>
-          <dt>Licence</dt><dd>{c.licence}</dd>
-          <dt>Source</dt><dd>{c.source}</dd>
-          {c.upstream && <><dt>Upstream</dt><dd><a href={c.upstream}>{c.upstream}</a></dd></>}
-          <dt>Files used</dt><dd>{c.files} (<a href={`${repo}/assets/packs/${c.pack}/PACK.toml`}>PACK.toml</a>)</dd>
-        </dl>
-        {(c.entries.length > 0 || c.notes.length > 0) && (
-          <ul>
-            {c.entries.map((entry) => (
-              <li>{entry.url ? <a href={entry.url}>{entry.name}</a> : entry.name}{[entry.author && `by ${entry.author}`, entry.licence, entry.version && `version ${entry.version}`].filter(Boolean).length > 0 && ` (${[entry.author && `by ${entry.author}`, entry.licence, entry.version && `version ${entry.version}`].filter(Boolean).join(", ")})`}</li>
-            ))}
-            {c.notes.map((n) => <li>{n}</li>)}
-          </ul>
-        )}
-      </section>
-    )))}
+    {groups.map(({ zip, pack, note }) => zip.credits.map((c) => {
+      const entries = c.entries ?? c.parts ?? [];
+      return (
+        <section>
+          <h2>{c.pack}{pack && ` (in ${zip.name}, ${note})`}</h2>
+          <dl>
+            <dt>Licence</dt><dd>{c.licence}</dd>
+            <dt>Source</dt><dd>{c.source}</dd>
+            {c.upstream && <><dt>Upstream</dt><dd><a href={c.upstream}>{c.upstream}</a></dd></>}
+            <dt>Files used</dt><dd>{c.files} (<a href={`${repo}/assets/packs/${c.pack}/PACK.toml`}>PACK.toml</a>)</dd>
+          </dl>
+          {(entries.length > 0 || c.notes.length > 0) && (
+            <ul>
+              {entries.map((entry) => {
+                const details = [
+                  entry.author && `by ${entry.author}`,
+                  entry.licence,
+                  entry.version && `version ${entry.version}`,
+                ].filter(Boolean).join(", ");
+                return <li>{entry.url ? <a href={entry.url}>{entry.name}</a> : entry.name}{details && ` (${details})`}</li>;
+              })}
+              {c.notes.map((n) => <li>{n}</li>)}
+            </ul>
+          )}
+        </section>
+      );
+    }))}
     <h2>The demo kit</h2>
     <p>The island, the font and the CTRY and INTRO films come from the free <em>Stunt Island</em> demo, hosted on the strength of its handbook's statement that the player and its files may be copied freely
       (<a href={`${repo}/NOTICE.md`}>NOTICE.md</a>, <a href={`${repo}/docs/adr/0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md`}>ADR 0067</a>).</p>

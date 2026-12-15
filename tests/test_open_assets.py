@@ -65,6 +65,7 @@ def test_the_zip_holds_the_files_their_licences_the_pack_toml_and_credits(tmp_pa
     (credit,) = built.credits
     assert (credit.pack, credit.licence, credit.files) == ("kit", "CC0-1.0", 1)
     assert [(entry.name, entry.version) for entry in credit.entries] == [("Car Kit", "3.1")]
+    assert script._entry(built)["credits"][0]["entries"][0]["name"] == "Car Kit"
     assert "Car Kit: <https://example.org/car> (version 3.1)" in credits_markdown(built.credits)
     assert built.name == f"open-assets-{hashlib.sha256(built.data).hexdigest()[:16]}.zip"
     assert build(tmp_path, files).data == built.data, "the same files give the same bytes"
