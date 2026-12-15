@@ -321,9 +321,10 @@ fn draw_views(options: &Options) -> Result<Manifest, ViewsError> {
         shapes: entries,
     };
     let path = options.out.join("manifest.json");
-    let json =
+    let mut json =
         serde_json::to_string_pretty(&manifest).map_err(|e| format!("serialize manifest: {e}"))?;
-    fs::write(&path, json + "\n").map_err(|e| format!("write {}: {e}", path.display()))?;
+    json.push('\n');
+    fs::write(&path, json).map_err(|e| format!("write {}: {e}", path.display()))?;
     Ok(manifest)
 }
 

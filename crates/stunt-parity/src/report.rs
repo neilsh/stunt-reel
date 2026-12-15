@@ -138,12 +138,12 @@ impl Report {
     /// `IoU` scored mean is missing while `scored_frames` is non-zero or present while it is
     /// zero, or `i6_gate.initial` is true with no scored frame.
     pub fn validate(&self) -> Result<(), ArtifactError> {
-        if self.reference_frames != self.frames + self.unmatched {
+        if self.frames.checked_add(self.unmatched) != Some(self.reference_frames) {
             return Err(ArtifactError::report(
                 "reference_frames must equal frames + unmatched",
             ));
         }
-        if self.frames != self.scored_frames + self.excluded_frames {
+        if self.scored_frames.checked_add(self.excluded_frames) != Some(self.frames) {
             return Err(ArtifactError::report(
                 "frames must equal scored_frames + excluded_frames",
             ));

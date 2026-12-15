@@ -1,5 +1,8 @@
 //! WebAssembly bindings for the plane open model builder.
 
+// Checked vertex range arithmetic only.
+#![warn(clippy::arithmetic_side_effects)]
+
 pub mod catalog;
 pub mod mesh;
 

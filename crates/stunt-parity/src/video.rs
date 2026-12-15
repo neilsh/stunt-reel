@@ -301,7 +301,7 @@ impl VideoCapture {
             if prev.checked_add(1) != Some(next) {
                 return Err(ArtifactError::video_log(format!(
                     "frames must ascend by one: index {} is {next} after {prev}",
-                    index + 1,
+                    index.saturating_add(1),
                 )));
             }
         }
@@ -319,7 +319,7 @@ impl VideoCapture {
         for (index, (pair, &frame)) in pairs.skip(start) {
             if let [prev, tick] = *pair
                 && tick < prev
-                && !self.settles_at_end(index + 1)
+                && !self.settles_at_end(index.saturating_add(1))
             {
                 return Err(ArtifactError::video_log(format!(
                     "film_tick falls at frame {frame}: {tick} after {prev}"
@@ -409,7 +409,10 @@ impl VideoCapture {
         let last_frame = self.log.frame.last().copied();
         let mut previous: Option<u64> = None;
         for (index, change) in palettes.changes.iter().enumerate() {
-            if usize::from(change.first) + change.rgb.len() > PALETTE_ENTRIES {
+            if usize::from(change.first)
+                .checked_add(change.rgb.len())
+                .is_none_or(|end| end > PALETTE_ENTRIES)
+            {
                 return Err(ArtifactError::video_log(format!(
                     "palette change {index} writes {} entries from {}, past entry {}",
                     change.rgb.len(),

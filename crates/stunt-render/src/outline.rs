@@ -450,7 +450,7 @@ mod tests {
         // The two triangles, then four line quads of four corners and twelve indices.
         assert_eq!(out.vertices.len(), 4 + 4 * 4);
         assert_eq!(out.indices.len(), 6 + 4 * 12);
-        assert_eq!(&out.indices[..6], &ir.indices[..]);
+        assert_eq!(&out.indices[..6], &*ir.indices);
         let mesh = out.meshes().next().expect("the quad's node");
         assert_eq!(mesh.indices.len(), out.indices.len());
         let (lines, rest) = out.vertices[4..].as_chunks::<4>();

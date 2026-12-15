@@ -207,13 +207,11 @@ pub(crate) fn chunk_spans(ends: &[StreamEnd], limit: u64) -> (Vec<ChunkSpan>, us
             spans.push(ChunkSpan::between(start, last));
             start = last;
         }
-        if fits(start, end) {
-            last = end;
-        } else {
+        if !fits(start, end) {
             left_out = left_out.saturating_add(1);
             start = end;
-            last = end;
         }
+        last = end;
     }
     if last != start {
         spans.push(ChunkSpan::between(start, last));

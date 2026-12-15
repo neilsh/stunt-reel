@@ -221,10 +221,22 @@ impl VideoDerived {
                     "reference_check.capture_digest is not 64 lower-case hex digits",
                 ));
             }
-            let compared: u64 = check.offsets.values().sum();
+            let Some(compared) = check
+                .offsets
+                .values()
+                .try_fold(0u64, |acc, &count| acc.checked_add(count))
+            else {
+                return Err(ArtifactError::video_log(
+                    "reference_check offsets overflow u64",
+                ));
+            };
+            let page_classes = check
+                .exact_pages
+                .checked_add(check.split_pages)
+                .and_then(|sum| sum.checked_add(check.band_pages));
             if check.rows[0] > check.rows[1]
                 || compared != check.pages.saturating_sub(check.skipped)
-                || check.exact_pages + check.split_pages + check.band_pages != compared
+                || page_classes != Some(compared)
             {
                 return Err(ArtifactError::video_log(
                     "reference_check rows, offsets, pages, skipped and page classes disagree",

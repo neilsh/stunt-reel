@@ -83,6 +83,25 @@ fn identities_are_checked() {
 }
 
 #[test]
+fn identities_that_overflow_usize_are_report_inconsistent_not_panics() {
+    let mut overflowing_frames = report();
+    overflowing_frames.frames = usize::MAX;
+    overflowing_frames.unmatched = 1;
+    assert!(matches!(
+        overflowing_frames.validate(),
+        Err(ArtifactError::ReportInconsistent { .. })
+    ));
+
+    let mut overflowing_scored = report();
+    overflowing_scored.scored_frames = usize::MAX;
+    overflowing_scored.excluded_frames = 1;
+    assert!(matches!(
+        overflowing_scored.validate(),
+        Err(ArtifactError::ReportInconsistent { .. })
+    ));
+}
+
+#[test]
 fn old_reports_without_optional_fields_parse() {
     let text = r#"{"per_frame":[{"film_tick":9,"ssim":0.7,"iou":0.9}]}"#;
     let report: Report = serde_json::from_str(text).expect("legacy report");

@@ -1804,7 +1804,7 @@ mod tests {
             pack.asset
                 .iter()
                 .flat_map(|r| &r.models)
-                .map(|m| (&pack.composite[..], m))
+                .map(|m| (&*pack.composite, m))
         });
         for (composites, model) in features.chain(packed) {
             let mesh = load_mapped(&root, composites, model, None);

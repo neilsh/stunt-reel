@@ -36,8 +36,8 @@ impl Geometry {
     /// Checks that the raster is positive and the viewport fits inside it.
     ///
     /// # Errors
-    /// Returns [`ArtifactError::Geometry`] if `width` or `height` is zero, or `viewport_rows`
-    /// is zero or taller than `height`.
+    /// Returns [`ArtifactError::Geometry`] if `width` or `height` is zero, `viewport_rows`
+    /// is zero or taller than `height`, or `width * height` overflows `usize`.
     pub fn validate(&self) -> Result<(), ArtifactError> {
         if self.width == 0 || self.height == 0 {
             return Err(ArtifactError::geometry("width and height must be positive"));
@@ -49,13 +49,23 @@ impl Geometry {
                 "viewport_rows must be between 1 and height",
             ));
         }
+        let fits = usize::try_from(self.width)
+            .ok()
+            .zip(usize::try_from(self.height).ok())
+            .and_then(|(w, h)| w.checked_mul(h))
+            .is_some();
+        if !fits {
+            return Err(ArtifactError::geometry("width * height overflows usize"));
+        }
         Ok(())
     }
 
     /// Pixels in one plane: the full raster, not the narrowed viewport.
     #[must_use]
     pub fn pixel_count(&self) -> usize {
-        self.width as usize * self.height as usize
+        usize::try_from(self.width)
+            .unwrap_or(usize::MAX)
+            .saturating_mul(usize::try_from(self.height).unwrap_or(usize::MAX))
     }
 }
 
@@ -254,10 +264,14 @@ impl RenderRecord {
             match prev.tick.cmp(&next.tick) {
                 std::cmp::Ordering::Less => {}
                 std::cmp::Ordering::Equal => {
-                    return Err(ArtifactError::TickDuplicate { index: index + 1 });
+                    return Err(ArtifactError::TickDuplicate {
+                        index: index.saturating_add(1),
+                    });
                 }
                 std::cmp::Ordering::Greater => {
-                    return Err(ArtifactError::TickOrder { index: index + 1 });
+                    return Err(ArtifactError::TickOrder {
+                        index: index.saturating_add(1),
+                    });
                 }
             }
         }
@@ -362,12 +376,17 @@ impl RenderRecord {
             };
             index_end = index;
             layer_end = layer;
-            let end = next_tick + chunk.ticks as usize;
+            let Some(end) = usize::try_from(chunk.ticks)
+                .ok()
+                .and_then(|ticks| next_tick.checked_add(ticks))
+            else {
+                return Err(at("tick count overflows usize".to_string()));
+            };
             let Some(ticks) = self.ticks.get(next_tick..end) else {
                 return Err(at(format!(
                     "claims {} ticks but only {} remain",
                     chunk.ticks,
-                    self.ticks.len() - next_tick
+                    self.ticks.len().saturating_sub(next_tick)
                 )));
             };
             if let Some(stray) = ticks
@@ -401,11 +420,13 @@ impl RenderRecord {
             .ok()?;
         let mut first = 0usize;
         for (chunk, entry) in self.chunks.iter().enumerate() {
-            let end = first + entry.ticks as usize;
+            let end = usize::try_from(entry.ticks)
+                .ok()
+                .and_then(|ticks| first.checked_add(ticks))?;
             if row < end {
                 return Some(TickSlot {
                     chunk,
-                    position: row - first,
+                    position: row.saturating_sub(first),
                 });
             }
             first = end;

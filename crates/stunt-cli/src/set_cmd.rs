@@ -1567,7 +1567,8 @@ mod tests {
     #[test]
     fn vocab_json_matches_the_pinned_fixture() {
         let pinned = include_str!("../../../tests/fixtures/set_vocab.json");
-        let text = serde_json::to_string_pretty(&vocab_json()).unwrap() + "\n";
+        let mut text = serde_json::to_string_pretty(&vocab_json()).unwrap();
+        text.push('\n');
         assert_eq!(
             pinned, text,
             "regenerate tests/fixtures/set_vocab.json with `stuntreel set vocab --json`"

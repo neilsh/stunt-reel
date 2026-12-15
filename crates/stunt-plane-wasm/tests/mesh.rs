@@ -5,7 +5,9 @@
     clippy::panic,
     clippy::unwrap_used,
     clippy::expect_used,
-    reason = "the tests read committed TOML fixtures, and a panic names the malformed fixture"
+    clippy::disallowed_methods,
+    clippy::disallowed_types,
+    reason = "the tests read committed TOML fixtures from disk, and a panic names the malformed fixture"
 )]
 
 use std::fs;

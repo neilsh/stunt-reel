@@ -1018,7 +1018,7 @@ mod tests {
                 "[[prop]]\nid = {id}\nmin = [0, 0, 0]\nmax = [1, 1, 1]\nclass = \"car\"\nsolid = true\npass_through = false\nflat = false\nsprite = false\ngenerator = \"vehicle:tank:olive\"\nyaw = {yaw}\n"
             )
         };
-        let props = parse_props(&(row(1, 1) + &row(2, 3)), &[]).expect("props parse");
+        let props = parse_props(&format!("{}{}", row(1, 1), row(2, 3)), &[]).expect("props parse");
         let mut built = generator_mesh("vehicle:tank:olive").expect("a generator");
         for (prop, yaw) in props.iter().zip([1, 3]) {
             built.yaw_quarters = yaw;

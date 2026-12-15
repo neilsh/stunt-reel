@@ -93,7 +93,7 @@ mod tests {
         );
         let source = MemSource::from_zip(&bytes).unwrap();
         assert_eq!(source.len(), 2);
-        assert_eq!(source.read("features.toml").unwrap().unwrap(), &text[..]);
+        assert_eq!(source.read("features.toml").unwrap().unwrap(), &*text);
         assert_eq!(
             source.read("PROPS/house.glb").unwrap().unwrap(),
             &b"glTF"[..]
