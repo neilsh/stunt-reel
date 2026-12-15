@@ -3,8 +3,8 @@
 `mise run check-layers` runs `tach check` on the tree as it is; these tests check that the
 configuration would catch a change. The planted imports run on one module-scoped copy of
 `python/`, restored after each case, so the checkout is never edited and every violation is
-tested independently. The module carries the `windows` marker so the pull-request Windows job
-runs tach there too, and an `xdist_group` so one worker serves all the cases with that one copy:
+tested independently. The module carries the `windows` marker so the Windows smoke job runs tach
+there too, and an `xdist_group` so one worker serves all the cases with that one copy:
 the gate runs on both platforms (ADR 0050).
 """
 

@@ -2,9 +2,10 @@
 
 The `scope` job asks `gate.py scope` whether a pull request's changed paths are all docs, and
 whether Cargo.toml's MSRV floor differs from mise.toml's rust pin. The required checks keep their
-names, every dependent runs unless `scope` succeeded and its answer skips it, and no
-workflow-level path filter can leave a required check pending. The workflow is read as text, as
-`tests/test_prek_hooks.py` reads it: no YAML parser is a dependency.
+names, every dependent except the coverage jobs runs unless cancelled or `scope` succeeded and
+its answer skips it (`windows-smoke` also skips manual runs), and no workflow-level path filter
+can leave a required check pending. The workflow is read as text, as `tests/test_prek_hooks.py`
+reads it: no YAML parser is a dependency.
 """
 
 from __future__ import annotations
@@ -104,9 +105,14 @@ def test_every_dependent_runs_unless_scope_succeeded_and_skips_it() -> None:
         if name == "msrv":
             assert condition == f"${{{{ !cancelled() && !({_MSRV_SKIP_CONDITION}) }}}}", name
             continue
-        event = "github.event_name == 'pull_request' && " if name == "windows-smoke" else ""
+        event = "github.event_name != 'workflow_dispatch' && " if name == "windows-smoke" else ""
         assert condition == f"${{{{ !cancelled() && {event}!({_SKIP_CONDITION}) }}}}", name
     assert "needs:" not in _job("windows")
+
+
+def test_the_full_windows_gate_runs_only_on_manual_runs() -> None:
+    """A push to main and a non-docs pull request run smoke; manual runs get the full gate."""
+    assert _job_if(_job("windows")) == "github.event_name == 'workflow_dispatch'"
 
 
 def test_the_required_quality_check_passes_only_when_both_halves_pass() -> None:

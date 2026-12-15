@@ -8,6 +8,7 @@ accepted 2026-11-17 for [#659](https://github.com/neilsh/stunt-reel/issues/659),
 runs the gate on every pull request" no longer holds for a docs-only pull request, which runs the
 docs half. ADR 0038's rules for `mise run check` are unchanged, a set `CI` included.
 Amended 2026-11-28 for [#1050](https://github.com/neilsh/stunt-reel/issues/1050): `scope` runs on the runner's `python3` with no toolchain install, and also prints `msrv_differs`, by which `msrv` skips while `Cargo.toml`'s `rust-version` and `mise.toml`'s rust pin agree (below).
+Amended 2026-12-14: `windows-smoke` runs on pushes to `main` and non-docs pull requests, and the full Windows gate runs only on manual runs ([`docs/quality-gate.md`](../quality-gate.md)).
 
 ## Context
 
@@ -40,14 +41,17 @@ filter never starts leaves its check pending, which blocks the merge.
   Each output line must be one of the four, and the output must start with the `docs_only` line and carry the `msrv_differs` line after it, or the job fails.
   `scope` is not a required check.
 - **One docs-only skip condition**: `scope` succeeded and said `docs_only=true`.
-  A failed `scope` or a skipped one (a push to `main`, a manual run) runs every job as before.
+  A failed `scope` or a skipped one (a push to `main`, a manual run) runs every job as before,
+  except that a push to `main` runs `windows-smoke` in place of the full Windows gate
+  (amended 2026-12-14).
   `docs_only=false` runs every job but `msrv`, which runs only when `msrv_differs=true` (amended 2026-11-28).
 - **`quality` always runs** (`!cancelled()`), under its own name. Under the skip condition its
   steps leave out the lavapipe install, `rust` from the mise install, the cargo cache and
   `mise run check`, and run `mise run check-docs` instead; the empty-diff check, `uv sync`, the
   Java and Kaitai install and the prek built-ins still run.
 - **`msrv`, `deny` and `windows-smoke` skip** under the skip condition, by their own `if:`, and
-  run otherwise unless the run was cancelled. `windows-smoke` still runs on pull requests only.
+  run otherwise unless the run was cancelled.
+  `windows-smoke` also skips manual runs, where the full Windows gate runs (amended 2026-12-14).
   `msrv` also skips when `scope` succeeded and said `msrv_differs=false`, since the gate's Rust half then builds with the declared MSRV's major.minor; a failed or skipped `scope` runs it (amended 2026-11-28).
 - **No workflow-level `paths:` or `paths-ignore:`**, and no job `name:` changes: the ruleset
   matches by those names.
@@ -69,8 +73,9 @@ filter never starts leaves its check pending, which blocks the merge.
   failure shows as a red check on `main`'s push run. ADR 0038's example is a Python test that
   reads `AGENTS.md` without the `docs` marker. The owner accepted this on 2026-11-17.
 - `deny` does not run on a docs-only pull request, so a new advisory first shows on the next code
-  pull request or push to `main`. Pushes to `main` and `workflow_dispatch` runs run every job they
-  ran before.
+  pull request or push to `main`.
+  Pushes to `main` still run every Ubuntu job they ran before, plus `windows-smoke`;
+  `workflow_dispatch` runs the full Windows gate in place of `windows-smoke` (amended 2026-12-14).
 - A change to `ci.yml` or `mise.toml` is an `other` path, so its pull request runs every
   pull-request job, as before, but `msrv` while the pins agree (amended 2026-11-28).
 - While `Cargo.toml`'s `rust-version` and `mise.toml`'s rust pin agree, as `1.100` and `1.100.0` did on 2026-11-28, a pull request does not run the `msrv` job's `cargo +1.100 check --workspace --all-features --locked`.

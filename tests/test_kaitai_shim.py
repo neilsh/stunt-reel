@@ -2,8 +2,8 @@
 
 The compiler is installed as a batch file there, so the resolver has to look for
 ``kaitai-struct-compiler.bat`` first and start it through the command interpreter; a native
-launcher runs directly.  The catalog tests need the JVM, so they stay out of the pull-request
-Windows job; this covers the branch they would leave untested.
+launcher runs directly.  The catalog tests need the JVM, so they stay out of the Windows smoke
+job; this covers the branch they would leave untested.
 """
 
 from __future__ import annotations
