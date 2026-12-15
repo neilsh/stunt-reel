@@ -10,7 +10,7 @@
 )]
 
 use stunt_core::world::{OpenModelMesh, generator_mesh};
-use stunt_gen::building_kind::{BuildingKind, Kind, KindParams};
+use stunt_gen::building::{Building, BuildingParams, Kind, KindParams, build_masses, check_masses};
 use stunt_gen::model::Model;
 use stunt_gen::template::Template as _;
 use stunt_gen::template::{Site, build_row};
@@ -51,19 +51,7 @@ fn cases() -> Vec<(&'static str, OpenModelMesh)> {
         ("pine:capped-apex:542", tree(pine, size, OTHER_SEED, 980)),
         ("palm:pot-and-trunk", tree(palm, size, SEED, 980)),
         ("palm:pot-and-trunk:542", tree(palm, size, OTHER_SEED, 980)),
-        (
-            "building:saloon",
-            build_row(
-                "building",
-                row(building),
-                &Site {
-                    size: [12.0, 7.0, 9.0],
-                    seed: SEED,
-                    budget: 440,
-                },
-            )
-            .unwrap(),
-        ),
+        ("building:saloon", masses_saloon(building)),
         (
             "core:helicopter",
             generator_mesh("helicopter").expect("a known generator"),
@@ -226,7 +214,7 @@ fn generated_cases() -> Vec<(String, OpenModelMesh)> {
                 budget: 2000,
             };
             let mut m = Model::new();
-            BuildingKind::build(&p, &site, &mut m);
+            Building::build(&p, &site, &mut m);
             cases.push((format!("{kind:?}:{seed}"), m.finish(site.size)));
         }
     }
@@ -280,4 +268,43 @@ fn digest_covers_exact_bounds() {
     let stretched = digest(&mesh);
     mesh.exact_bounds = true;
     assert_ne!(digest(&mesh), stretched);
+}
+
+/// The saloon masses design built through the public masses entry point: the same mesh the
+/// retired masses row built through `build_row`.
+fn masses_saloon(text: &str) -> OpenModelMesh {
+    let params: BuildingParams = row(text).try_into().unwrap();
+    let site = Site {
+        size: [12.0, 7.0, 9.0],
+        seed: SEED,
+        budget: 440,
+    };
+    let mut m = Model::new();
+    build_masses(&params, &site, &mut m);
+    m.finish(site.size)
+}
+
+#[test]
+fn building_compat_aliases_remain() {
+    assert_eq!(stunt_gen::building::MASSES, 4);
+    assert_eq!(stunt_gen::building::DESIGN_MASSES, 8);
+    let axis: stunt_gen::building::Axis = stunt_gen::building::Axis::X;
+    assert_eq!(axis, stunt_gen::building::Axis::X);
+    let mass = stunt_gen::building::Mass::default();
+    assert_eq!(mass.h, 0.0);
+    let bands: Option<stunt_gen::building::Bands> = None;
+    let emblem: Option<stunt_gen::building::Emblem> = None;
+    let awning: Option<stunt_gen::building::Awning> = None;
+    let params: Option<BuildingParams> = None;
+    assert!(bands.is_none() && emblem.is_none() && awning.is_none() && params.is_none());
+    let accepted: BuildingParams =
+        row(r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 1.00005 } ] }"##)
+            .try_into()
+            .unwrap();
+    check_masses(&accepted, 4).expect("the accepted mass top height stays valid");
+    let rejected: BuildingParams =
+        row(r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 1.2 } ] }"##)
+            .try_into()
+            .unwrap();
+    assert!(check_masses(&rejected, 4).is_err());
 }

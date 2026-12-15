@@ -139,7 +139,11 @@ macro_rules! register_templates {
 register_templates!(
     crate::templates::tree::Tree,
     crate::templates::building::Building,
-    crate::templates::building_kind::BuildingKind,
+    crate::templates::channel::Channel,
+    crate::templates::monument::Monument,
+    crate::templates::ramp::Ramp,
+    crate::templates::bin::Bin,
+    crate::templates::wall::Wall,
     crate::templates::arched_bridge::ArchedBridge,
 );
 
@@ -317,5 +321,66 @@ mod tests {
         let value: toml::Value = toml::from_str("x = 1").unwrap();
         let err = check_row("bridge", value).unwrap_err();
         assert!(err.contains("tree"), "{err}");
+    }
+
+    #[test]
+    fn the_templates_are_pinned() {
+        assert_eq!(
+            TEMPLATES,
+            [
+                "tree",
+                "building",
+                "channel",
+                "monument",
+                "ramp",
+                "bin",
+                "wall",
+                "arched_bridge",
+            ]
+        );
+    }
+
+    fn real_params(text: &str) -> toml::Value {
+        toml::from_str::<toml::Value>(&format!("p = {text}"))
+            .unwrap()
+            .get("p")
+            .cloned()
+            .unwrap()
+    }
+
+    #[test]
+    fn the_retired_building_kind_name_is_refused() {
+        let params = real_params(r#"{ kind = "warehouse" }"#);
+        let site = Site {
+            size: [12.0, 7.0, 9.0],
+            seed: 1,
+            budget: 2000,
+        };
+        let check = check_row("building_kind", params.clone()).unwrap_err();
+        let build = build_row("building_kind", params, &site).unwrap_err();
+        for err in [check, build] {
+            assert!(err.contains("no template named building_kind"), "{err}");
+            assert!(err.contains("the templates are tree, building"), "{err}");
+        }
+    }
+
+    #[test]
+    fn building_accepts_kind_rows_and_refuses_masses_rows() {
+        let kind = real_params(r#"{ kind = "warehouse", front = "n" }"#);
+        check_row("building", kind.clone()).unwrap();
+        let site = Site {
+            size: [12.0, 7.0, 9.0],
+            seed: 1,
+            budget: 2000,
+        };
+        build_row("building", kind, &site).unwrap();
+        let masses = real_params(
+            r##"{ wall = "#808080", front = "n", masses = [ { box = [0, 0, 1, 1], h = 1 } ] }"##,
+        );
+        let check = check_row("building", masses.clone()).unwrap_err();
+        let build = build_row("building", masses, &site).unwrap_err();
+        for err in [check, build] {
+            assert!(err.contains("building params"), "{err}");
+        }
     }
 }

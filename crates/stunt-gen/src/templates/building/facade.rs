@@ -408,7 +408,7 @@ pub(super) fn factory(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams
 
 #[cfg(test)]
 mod tests {
-    use super::super::{BuildingKind, Kind, KindParams, design};
+    use super::super::{Building, Kind, KindParams, design};
     use super::*;
     use crate::model::Model;
     use crate::template::Template as _;
@@ -433,7 +433,7 @@ mod tests {
                 check_up_to(&d, DESIGN_MASSES)
                     .unwrap_or_else(|e| panic!("{kind:?} seed {seed}: {e}"));
                 let mut m = Model::new();
-                BuildingKind::build(&p, &site, &mut m);
+                Building::build(&p, &site, &mut m);
                 assert!(m.tris() <= 2000, "{kind:?} seed {seed} is over budget");
             }
         }

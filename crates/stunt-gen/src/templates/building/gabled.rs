@@ -499,8 +499,9 @@ mod tests {
     use super::*;
     use crate::model::Model;
     use crate::template::{Site, Template as _};
-    use crate::templates::building::{DESIGN_MASSES, check_up_to};
-    use crate::templates::building_kind::{BuildingKind, Kind, KindParams, design};
+    use crate::templates::building::{
+        Building, DESIGN_MASSES, Kind, KindParams, check_up_to, design,
+    };
 
     #[test]
     fn pier_and_stilt_huts_design_valid_buildings_for_three_seeds() {
@@ -524,7 +525,7 @@ mod tests {
                             panic!("{kind:?} seed {seed} size {size:?} front {front:?}: {e}")
                         });
                         let mut m = Model::new();
-                        BuildingKind::build(&p, &site, &mut m);
+                        Building::build(&p, &site, &mut m);
                         assert!(m.tris() <= site.budget, "{kind:?} within budget");
                     }
                 }

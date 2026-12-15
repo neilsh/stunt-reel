@@ -1,9 +1,9 @@
-//! Kind-based buildings (#2559 sample): a row names a kind and the recipe designs the building.
+//! The building template (#2559): a row names a kind and the recipe designs the building.
 //!
 //! A row gives `kind`, and at most the side its front faces, a `style` and notable `features`;
 //! the prop's box and the row's seed do the rest. Each kind's recipe draws, from named [`Rng`] streams, a layout from the kind's
 //! plan forms, heights, roofs, a colour scheme from the kind's few, and a sign symbol, then hands
-//! the [`BuildingParams`] it designed to the [`Building`] template. Nothing in a recipe comes
+//! the [`BuildingParams`] it designed to the internal masses design. Nothing in a recipe comes
 //! from a game shape: two rows of one kind differ by seed, not by copying an original (#2559).
 
 use serde::Deserialize;
@@ -11,6 +11,12 @@ use serde::Deserialize;
 mod block;
 mod facade;
 mod gabled;
+mod masses;
+mod variants;
+
+pub use crate::space::Axis;
+pub use masses::{Awning, Bands, BuildingParams, DESIGN_MASSES, Emblem, MASSES, Mass};
+pub(crate) use masses::{FLOOR as MASSES_FLOOR, check_up_to};
 
 use crate::colour::Colour;
 use crate::model::Model;
@@ -18,13 +24,25 @@ use crate::parts::front::Shape;
 use crate::parts::roof::Roof;
 use crate::parts::symbol::Symbol;
 use crate::rng::Rng;
-use crate::space::{Axis, Side};
+use crate::space::Side;
 use crate::template::{Site, Template};
-use crate::templates::building::{Awning, Bands, Building, BuildingParams, Emblem, Mass};
 
-/// The kind-based building template.
+/// Adds the model of a reusable masses design `p` at `site` to `m`.
+pub fn build_masses(p: &BuildingParams, site: &Site, m: &mut Model) {
+    masses::build(p, site, m);
+}
+
+/// Whether `p` is a valid masses design of at most `most` masses.
+///
+/// # Errors
+/// What is wrong with the design.
+pub fn check_masses(p: &BuildingParams, most: usize) -> Result<(), String> {
+    check_up_to(p, most)
+}
+
+/// The building template: a row names a kind and the recipe designs it.
 #[derive(Clone, Copy, Debug)]
-pub struct BuildingKind;
+pub struct Building;
 
 /// What a building is.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
@@ -94,6 +112,10 @@ pub enum Kind {
     Assembly,
     /// The Secretariat: a tall glazed slab, with a small plant cap centred on the top.
     Secretariat,
+    /// A garage beside a low slab and a red sign plate (#2576).
+    Garage,
+    /// A small lean-to on a pale pad (#2576).
+    LeanTo,
 }
 
 /// The architecture a row asks for: it sets the wall materials, roof forms and pitch.
@@ -161,13 +183,13 @@ pub struct KindParams {
     pub features: Vec<Feature>,
 }
 
-impl Template for BuildingKind {
-    const NAME: &'static str = "building_kind";
-    const FLOOR: u32 = Building::FLOOR;
+impl Template for Building {
+    const NAME: &'static str = "building";
+    const FLOOR: u32 = masses::FLOOR;
     type Params = KindParams;
 
     fn build(p: &KindParams, site: &Site, m: &mut Model) {
-        Building::build(&design(p, site), site, m);
+        masses::build(&design(p, site), site, m);
     }
 }
 
@@ -328,6 +350,8 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::CourtOffice => block::court_office(f, site, &mut r),
         Kind::Assembly => block::assembly(f, site, &mut r),
         Kind::Secretariat => block::secretariat(f, site, &mut r),
+        Kind::Garage => variants::garage(f, site, &mut r),
+        Kind::LeanTo => variants::lean_to(f, site, &mut r),
         Kind::Depot => block::depot(f, site, &mut r),
         Kind::Soundstage => facade::soundstage(f, site, &mut r),
         Kind::PoliceStation => facade::police_station(f, site, &mut r),
@@ -474,7 +498,7 @@ fn apply_style(b: &mut BuildingParams, style: Style, f: Frame, r: &mut Rng) {
 }
 
 /// The most masses a kind-based design holds (bodies and features).
-const MASSES_MAX: usize = crate::templates::building::DESIGN_MASSES;
+const MASSES_MAX: usize = DESIGN_MASSES;
 
 /// The index of the tallest mass that is not a fixture.
 fn tallest_body(b: &BuildingParams, f: Frame) -> Option<usize> {
@@ -1260,7 +1284,7 @@ fn low_block(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::templates::building::{DESIGN_MASSES, check_up_to};
+    use super::{DESIGN_MASSES, check_up_to};
     use crate::testing::{CheckOpts, TemplateCase, check_template};
 
     fn row(text: &str) -> toml::Value {
@@ -1284,7 +1308,7 @@ mod tests {
         r#"{ kind = "castle", style = "classical", features = ["twin_towers", "clock"] }"#,
     ];
 
-    const KINDS: [Kind; 32] = [
+    const KINDS: [Kind; 34] = [
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
@@ -1317,7 +1341,12 @@ mod tests {
         Kind::CourtOffice,
         Kind::Assembly,
         Kind::Secretariat,
+        Kind::Garage,
+        Kind::LeanTo,
     ];
+
+    /// The authored one-off building variants, fixed by kind rather than varied by seed.
+    const FIXED_KINDS: [Kind; 2] = [Kind::Garage, Kind::LeanTo];
 
     const STYLES: [Option<Style>; 8] = [
         None,
@@ -1373,11 +1402,11 @@ mod tests {
             case("theatre", ROWS[2]),
             case("castle", ROWS[3]),
         ];
-        check_template::<BuildingKind>(
+        check_template::<Building>(
             &cases,
             &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
             CheckOpts {
-                fit: BuildingKind::FIT,
+                fit: Building::FIT,
                 closed_solids: false,
                 allow_empty: false,
             },
@@ -1411,7 +1440,7 @@ mod tests {
                                 panic!("{kind:?} {size:?} {style:?} {features:?} seed {seed}: {e}")
                             });
                             let mut m = Model::new();
-                            BuildingKind::build(&p, &site, &mut m);
+                            Building::build(&p, &site, &mut m);
                             assert!(m.tris() <= 2000, "{kind:?} within budget");
                         }
                     }
@@ -1446,6 +1475,28 @@ mod tests {
                         }
                     }
                 }
+            }
+        }
+    }
+
+    #[test]
+    fn fixed_variants_keep_their_authored_layout_for_every_seed() {
+        for kind in FIXED_KINDS {
+            let site = |seed| Site {
+                size: [16.0, 9.0, 12.0],
+                seed,
+                budget: 2000,
+            };
+            let p = KindParams {
+                kind,
+                front: None,
+                style: None,
+                features: Vec::new(),
+            };
+            let first = design(&p, &site(0));
+            check_up_to(&first, DESIGN_MASSES).unwrap();
+            for seed in [7, 542] {
+                assert_eq!(design(&p, &site(seed)), first, "{kind:?} seed {seed}");
             }
         }
     }
@@ -1485,7 +1536,7 @@ mod tests {
 
     #[test]
     fn seeds_give_different_layouts() {
-        for kind in KINDS {
+        for kind in KINDS.iter().copied().filter(|k| !FIXED_KINDS.contains(k)) {
             let site = |seed| Site {
                 size: [16.0, 9.0, 12.0],
                 seed,
@@ -1577,7 +1628,7 @@ mod tests {
             );
         }
         let mut m = Model::new();
-        BuildingKind::build(&p, &site, &mut m);
+        Building::build(&p, &site, &mut m);
         assert!(m.tris() <= site.budget, "0x06F4 within budget");
     }
 
@@ -1603,7 +1654,7 @@ mod tests {
                         panic!("seed {seed} size {size:?} front {front:?}: {e}")
                     });
                     let mut m = Model::new();
-                    BuildingKind::build(&p, &site, &mut m);
+                    Building::build(&p, &site, &mut m);
                     assert!(m.tris() <= site.budget, "seed {seed} within budget");
                     if d.masses
                         .iter()

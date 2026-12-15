@@ -82,15 +82,15 @@ pub fn check_template<T: Template>(
 
 /// A template's name and invariants for [`check_harness`].
 #[derive(Clone, Copy, Debug)]
-struct TemplateSpec<'a> {
-    name: &'a str,
-    fit: FitMode,
-    floor: u32,
+pub(crate) struct TemplateSpec<'a> {
+    pub(crate) name: &'a str,
+    pub(crate) fit: FitMode,
+    pub(crate) floor: u32,
 }
 
 /// [`check_template`]'s matrix with its row entry points injected, so a test-only template can
 /// run it without joining the registry.
-fn check_harness<P, B, C, R>(
+pub(crate) fn check_harness<P, B, C, R>(
     spec: TemplateSpec<'_>,
     cases: &[TemplateCase<'_, P>],
     row_budgets: &[(u32, u32)],

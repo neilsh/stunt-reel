@@ -1,4 +1,5 @@
-//! Block buildings (#2519): up to four box masses with roofs, painted walls and a dressed front.
+//! Internal mass design for `building` and the named non-building recipes (#2519, #2576): up to
+//! four box masses with roofs, painted walls and a dressed front.
 //!
 //! Each mass is a rectangle or octagon on the floor plan with its own roof (flat, gable, hip, shed, cone or barrel), walls painted with window
 //! strips or stripes, and on the front a door, a sign with lettering, an emblem or an awning.
@@ -6,6 +7,7 @@
 //! A row gives the masses' plan rectangles and heights as box fractions on a 0.05 grid, read by
 //! eye; together they span the box, so the model fills it without stretching. Windows are paint
 //! on the wall faces, never geometry, and the budget decides between panes, strips and none.
+//! It is not itself a [`Template`](crate::template::Template) row template.
 
 #![expect(
     clippy::indexing_slicing,
@@ -22,11 +24,9 @@ use crate::parts::text::letters;
 use crate::parts::wall::{Plan, facing, footprint, walls};
 use crate::prelude::*;
 use crate::solid::{facing as fan, taper_box};
-pub use crate::space::Axis;
 
-/// The building template.
-#[derive(Clone, Copy, Debug)]
-pub struct Building;
+/// The fewest triangles the masses design draws recognisably.
+pub(crate) const FLOOR: u32 = 10;
 
 /// Paint in bands: stripes changing colour along `across`, or a chequer when `check`.
 #[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
@@ -220,66 +220,57 @@ impl Roof {
     }
 }
 
-impl Template for Building {
-    const NAME: &'static str = "building";
-    const FLOOR: u32 = 10;
-    type Params = BuildingParams;
-
-    fn check(p: &BuildingParams) -> Result<(), String> {
-        check(p)
-    }
-
-    fn build(p: &BuildingParams, site: &Site, m: &mut Model) {
-        // Windows: panes, then strips, then none; lettering is dropped last.
-        let levels = [
-            BuildingDetail {
-                panes: true,
-                windows: true,
-                text: true,
-                crenel: true,
-            },
-            BuildingDetail {
-                panes: false,
-                windows: true,
-                text: true,
-                crenel: true,
-            },
-            BuildingDetail {
-                panes: false,
-                windows: false,
-                text: true,
-                crenel: true,
-            },
-            BuildingDetail {
-                panes: false,
-                windows: false,
-                text: false,
-                crenel: false,
-            },
-        ];
-        let mut chosen = levels[levels.len() - 1];
-        let mut fits = false;
-        for d in levels {
-            if cost(p, site, d) <= site.budget {
-                chosen = d;
-                fits = true;
-                break;
-            }
+/// Adds the model of `p` at `site` to `m`.
+pub(crate) fn build(p: &BuildingParams, site: &Site, m: &mut Model) {
+    // Windows: panes, then strips, then none; lettering is dropped last.
+    let levels = [
+        BuildingDetail {
+            panes: true,
+            windows: true,
+            text: true,
+            crenel: true,
+        },
+        BuildingDetail {
+            panes: false,
+            windows: true,
+            text: true,
+            crenel: true,
+        },
+        BuildingDetail {
+            panes: false,
+            windows: false,
+            text: true,
+            crenel: true,
+        },
+        BuildingDetail {
+            panes: false,
+            windows: false,
+            text: false,
+            crenel: false,
+        },
+    ];
+    let mut chosen = levels[levels.len() - 1];
+    let mut fits = false;
+    for d in levels {
+        if cost(p, site, d) <= site.budget {
+            chosen = d;
+            fits = true;
+            break;
         }
-        if !fits {
-            // Even the barest detailed level costs more than the budget: a flat-roofed box is
-            // the fewest triangles a building draws recognisably.
-            let fallback = taper_box([0.0; 4], false);
-            if fallback.tris() <= site.budget
-                && let Ok(bounds) = site.box3()
-            {
-                let solid = fallback.fit(bounds.min(), bounds.max());
-                m.add(solid, p.wall, Look::Flat);
-            }
-            return;
-        }
-        m.push(parts(p, site, chosen));
     }
+    if !fits {
+        // Even the barest detailed level costs more than the budget: a flat-roofed box is
+        // the fewest triangles a building draws recognisably.
+        let fallback = taper_box([0.0; 4], false);
+        if fallback.tris() <= site.budget
+            && let Ok(bounds) = site.box3()
+        {
+            let solid = fallback.fit(bounds.min(), bounds.max());
+            m.add(solid, p.wall, Look::Flat);
+        }
+        return;
+    }
+    m.push(parts(p, site, chosen));
 }
 
 /// How much detail a building draws.
@@ -544,12 +535,7 @@ fn on_grid(v: f32) -> bool {
     ((v / GRID).round() * GRID - v).abs() < 1e-4
 }
 
-/// The checks a parse cannot make: see [`Template::check`].
-fn check(p: &BuildingParams) -> Result<(), String> {
-    check_up_to(p, MASSES)
-}
-
-/// [`check`] with at most `most` masses.
+/// The checks a design cannot make, with at most `most` masses.
 pub(crate) fn check_up_to(p: &BuildingParams, most: usize) -> Result<(), String> {
     if p.masses.is_empty() || p.masses.len() > most {
         return Err(format!("{} masses; give 1 to {most}", p.masses.len()));
@@ -622,15 +608,22 @@ pub(crate) fn check_up_to(p: &BuildingParams, most: usize) -> Result<(), String>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::template::check_row;
-    use crate::testing::{CheckOpts, TemplateCase, check_template};
+    use crate::testing::{CheckOpts, TemplateCase, TemplateSpec, check_harness};
 
     fn row(text: &str) -> toml::Value {
         toml::from_str::<toml::Value>(&format!("p = {text}")).unwrap()["p"].clone()
     }
 
+    fn parse_row(text: &str) -> Result<BuildingParams, String> {
+        let p: BuildingParams = row(text)
+            .try_into()
+            .map_err(|e: toml::de::Error| e.to_string())?;
+        check_up_to(&p, MASSES)?;
+        Ok(p)
+    }
+
     fn case(label: &'static str, text: &'static str) -> TemplateCase<'static, BuildingParams> {
-        let params: BuildingParams = row(text).try_into().unwrap();
+        let params: BuildingParams = parse_row(text).unwrap();
         TemplateCase {
             label,
             params,
@@ -683,7 +676,7 @@ mod tests {
             row(r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 1.00005 } ] }"##)
                 .try_into()
                 .unwrap();
-        check(&p).expect("the height is within the accepted tolerance");
+        check_up_to(&p, MASSES).expect("the height is within the accepted tolerance");
         let site = Site {
             size: [10.0; 3],
             seed: 0,
@@ -709,13 +702,33 @@ mod tests {
             case("octagon-cone", ROWS[2]),
             case("barrel-and-emblem", ROWS[3]),
         ];
-        check_template::<Building>(
+        let parse = |value: toml::Value| -> Result<BuildingParams, String> {
+            let p: BuildingParams = value
+                .try_into()
+                .map_err(|e: toml::de::Error| format!("masses params: {e}"))?;
+            check_up_to(&p, MASSES).map_err(|e| format!("masses params: {e}"))?;
+            Ok(p)
+        };
+        check_harness(
+            TemplateSpec {
+                name: "masses",
+                fit: FitMode::Stretch,
+                floor: FLOOR,
+            },
             &cases,
             &[(20, 1), (44, 1), (100, 1), (100, 2000), (200, 1), (2500, 1)],
             CheckOpts {
-                fit: Building::FIT,
+                fit: FitMode::Stretch,
                 closed_solids: false,
                 allow_empty: false,
+            },
+            build,
+            |value| parse(value).map(|_| ()),
+            |value, site| {
+                let p = parse(value)?;
+                let mut m = Model::new();
+                build(&p, site, &mut m);
+                Ok(m.finish_with(site.size, FitMode::Stretch))
             },
         );
     }
@@ -744,7 +757,7 @@ mod tests {
                 for _ in 0..rounds {
                     let t = std::time::Instant::now();
                     let mut m = Model::new();
-                    Building::build(&p, &site, &mut m);
+                    build(&p, &site, &mut m);
                     placed += t.elapsed().as_secs_f64();
                     tris = m.tris();
                     let mesh = std::hint::black_box(m.finish(site.size));
@@ -814,10 +827,10 @@ mod tests {
             r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 1, porch = true } ] }"##,
             r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 1 }, { box = [0, 0, 1, 1], h = 1 }, { box = [0, 0, 1, 1], h = 1 }, { box = [0, 0, 1, 1], h = 1 }, { box = [0, 0, 1, 1], h = 1 } ] }"##,
         ] {
-            assert!(check_row("building", row(bad)).is_err(), "{bad}");
+            assert!(parse_row(bad).is_err(), "{bad}");
         }
         for good in ROWS {
-            check_row("building", row(good)).unwrap();
+            parse_row(good).unwrap();
         }
     }
 }
