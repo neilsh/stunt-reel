@@ -12,15 +12,15 @@ mod block;
 mod facade;
 mod gabled;
 
-use crate::building::{Awning, Axis, Bands, Building, BuildingParams, Emblem, Mass};
+use crate::colour::Colour;
 use crate::model::Model;
 use crate::parts::front::Shape;
 use crate::parts::roof::Roof;
 use crate::parts::symbol::Symbol;
-use crate::parts::tone::darker;
-use crate::parts::wall::Side;
 use crate::rng::Rng;
+use crate::space::{Axis, Side};
 use crate::template::{Site, Template};
+use crate::templates::building::{Awning, Bands, Building, BuildingParams, Emblem, Mass};
 
 /// The kind-based building template.
 #[derive(Clone, Copy, Debug)]
@@ -172,21 +172,21 @@ impl Template for BuildingKind {
 }
 
 // Colours: the open-model island's palette anchors, picked by eye (`data/open/palette.toml`).
-const WHITE: [u8; 3] = [230, 235, 240];
-const SAND: [u8; 3] = [230, 212, 160];
-const DIRT: [u8; 3] = [210, 180, 130];
-const WOOD: [u8; 3] = [170, 130, 95];
-const DARK_WOOD: [u8; 3] = [130, 95, 70];
-const ROCK: [u8; 3] = [150, 160, 180];
-const ROAD: [u8; 3] = [110, 118, 140];
-const ASPHALT: [u8; 3] = [81, 85, 102];
-const BLUE: [u8; 3] = [90, 160, 220];
-const DARK_BLUE: [u8; 3] = [60, 110, 180];
-const RED: [u8; 3] = [200, 80, 75];
-const DARK_RED: [u8; 3] = [150, 60, 60];
-const ORANGE: [u8; 3] = [156, 84, 52];
-const GREEN: [u8; 3] = [72, 150, 70];
-const GOLD: [u8; 3] = [236, 200, 124];
+const WHITE: Colour = Colour::rgb(230, 235, 240);
+const SAND: Colour = Colour::rgb(230, 212, 160);
+const DIRT: Colour = Colour::rgb(210, 180, 130);
+const WOOD: Colour = Colour::rgb(170, 130, 95);
+const DARK_WOOD: Colour = Colour::rgb(130, 95, 70);
+const ROCK: Colour = Colour::rgb(150, 160, 180);
+const ROAD: Colour = Colour::rgb(110, 118, 140);
+const ASPHALT: Colour = Colour::rgb(81, 85, 102);
+const BLUE: Colour = Colour::rgb(90, 160, 220);
+const DARK_BLUE: Colour = Colour::rgb(60, 110, 180);
+const RED: Colour = Colour::rgb(200, 80, 75);
+const DARK_RED: Colour = Colour::rgb(150, 60, 60);
+const ORANGE: Colour = Colour::rgb(156, 84, 52);
+const GREEN: Colour = Colour::rgb(72, 150, 70);
+const GOLD: Colour = Colour::rgb(236, 200, 124);
 
 /// About how tall a storey is, in metres.
 const STOREY: f32 = 3.2;
@@ -365,8 +365,8 @@ fn fixture(f: Frame, m: &Mass) -> bool {
 
 /// A style's materials and roofs.
 struct Look {
-    walls: &'static [[u8; 3]],
-    roofs: &'static [[u8; 3]],
+    walls: &'static [Colour],
+    roofs: &'static [Colour],
     forms: &'static [Roof],
     pitch: [f32; 2],
 }
@@ -421,7 +421,7 @@ const fn look(s: Style) -> Look {
 /// Recolours and re-roofs `b`'s bodies in `style`.
 fn apply_style(b: &mut BuildingParams, style: Style, f: Frame, r: &mut Rng) {
     let lk = look(style);
-    b.wall = darker(pick(r, lk.walls), r.range(0.0, 0.08));
+    b.wall = pick(r, lk.walls).darker(r.range(0.0, 0.08));
     b.roof_colour = Some(pick(r, lk.roofs));
     let form = pick(r, lk.forms);
     let pitch = r.range(lk.pitch[0], lk.pitch[1]);
@@ -435,7 +435,7 @@ fn apply_style(b: &mut BuildingParams, style: Style, f: Frame, r: &mut Rng) {
         .collect();
     for m in b.masses.iter_mut().filter(|m| !fixture(f, m)) {
         if m.wall.is_some() {
-            m.wall = Some(darker(wall, r.range(0.08, 0.2)));
+            m.wall = Some(wall.darker(r.range(0.08, 0.2)));
         }
         let top = m.y0 + m.h;
         let carries = bases.iter().any(|y| (y - top).abs() < 1e-3);
@@ -474,7 +474,7 @@ fn apply_style(b: &mut BuildingParams, style: Style, f: Frame, r: &mut Rng) {
 }
 
 /// The most masses a kind-based design holds (bodies and features).
-const MASSES_MAX: usize = crate::building::DESIGN_MASSES;
+const MASSES_MAX: usize = crate::templates::building::DESIGN_MASSES;
 
 /// The index of the tallest mass that is not a fixture.
 fn tallest_body(b: &BuildingParams, f: Frame) -> Option<usize> {
@@ -554,7 +554,7 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
             top_of(Feature::Tower)
         };
         let mut t = mass(f, [u0, mv0, u0 + tw, mv0 + depth], top);
-        t.wall = Some(darker(wall, 0.1));
+        t.wall = Some(wall.darker(0.1));
         t.roof = if spire || twin {
             Roof::Flat
         } else {
@@ -571,7 +571,7 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
         }
         if twin {
             t.bands = Some(Bands {
-                colours: vec![darker(wall, 0.1), pick(r, &[WHITE, GOLD, SAND])],
+                colours: vec![wall.darker(0.1), pick(r, &[WHITE, GOLD, SAND])],
                 n: 5,
                 across: Axis::X,
                 check: false,
@@ -601,7 +601,7 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
             plan: crate::parts::wall::Plan::Octagon,
             roof: Roof::Cone,
             pitch: Some(0.9),
-            wall: Some(darker(wall, 0.1)),
+            wall: Some(wall.darker(0.1)),
             roof_colour: b.roof_colour,
             storeys: Some(0),
             ..Mass::default()
@@ -622,7 +622,7 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
         t.y0 = y0;
         t.roof = pick(r, &[Roof::Hip, Roof::Cone]);
         t.pitch = Some(0.45);
-        t.wall = Some(darker(wall, 0.05));
+        t.wall = Some(wall.darker(0.05));
         t.storeys = Some(0);
         t.emblem = Some(Emblem {
             shape: Shape::Disc,
@@ -808,9 +808,9 @@ struct Streams {
 
 /// A design with walls `wall`, roofs `roof`, windows `windows` and these masses.
 fn params(
-    wall: [u8; 3],
-    roof: [u8; 3],
-    windows: Option<[u8; 3]>,
+    wall: Colour,
+    roof: Colour,
+    windows: Option<Colour>,
     masses: Vec<Mass>,
 ) -> BuildingParams {
     BuildingParams {
@@ -836,13 +836,13 @@ fn warehouse(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
             (DARK_RED, ROAD),
         ],
     );
-    let wall = darker(wall, r.tone.range(0.0, 0.1));
+    let wall = wall.darker(r.tone.range(0.0, 0.1));
     let shed_roof = pick(
         &mut r.roof,
         &[Roof::Gable, Roof::Barrel, Roof::Gable, Roof::Shed],
     );
     let ridge_along = r.roof.chance(0.5);
-    let door = darker(wall, 0.45);
+    let door = wall.darker(0.45);
     let mut masses = Vec::new();
     let base = pick(&mut r.plan, &[0, 1, 2]);
     // Its own stream picks the three-bay row, so every other plan keeps its seeds.
@@ -933,7 +933,7 @@ fn town_hall(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
             (WHITE, GREEN),
         ],
     );
-    let wall = darker(wall, r.tone.range(0.0, 0.08));
+    let wall = wall.darker(r.tone.range(0.0, 0.08));
     let h = site.size[1];
     let wing_h = grid(&mut r.plan, 0.5, 0.75);
     let centre_roof = pick(&mut r.roof, &[Roof::Gable, Roof::Hip, Roof::Cone]);
@@ -1100,7 +1100,7 @@ fn store(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     }
     let symbol = pick(&mut r.sign, &[Symbol::Cart, Symbol::Cart, Symbol::Cup]);
     for m in masses.iter_mut().take(fronts) {
-        m.door = Some(darker(wall, 0.5));
+        m.door = Some(wall.darker(0.5));
         m.awning = Some(Awning {
             colours: pick(&mut r.tone, &awnings),
             stripes: 6,
@@ -1134,7 +1134,7 @@ fn hotel(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
         // A slab on a podium.
         let base = grid(&mut r.plan, 0.15, 0.3);
         let mut podium = mass(f, [0.0, 0.0, 1.0, 1.0], base);
-        podium.wall = Some(darker(wall, 0.15));
+        podium.wall = Some(wall.darker(0.15));
         podium.storeys = Some(1);
         podium.door = Some(ASPHALT);
         podium.awning = Some(Awning {
@@ -1218,7 +1218,7 @@ fn low_block(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
         };
         let mut m = mass(f, [cut, back, end, 1.0], tall);
         if k > 0 {
-            m.wall = Some(darker(wall, r.tone.range(0.05, 0.2)));
+            m.wall = Some(wall.darker(r.tone.range(0.05, 0.2)));
         }
         masses.push(m);
         if k == 0 {
@@ -1260,7 +1260,7 @@ fn low_block(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::building::{DESIGN_MASSES, check_up_to};
+    use crate::templates::building::{DESIGN_MASSES, check_up_to};
     use crate::testing::{CheckOpts, TemplateCase, check_template};
 
     fn row(text: &str) -> toml::Value {

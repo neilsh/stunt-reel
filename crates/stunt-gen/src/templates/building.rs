@@ -14,19 +14,15 @@
 
 use serde::Deserialize;
 
-use crate::colour::Colour;
-use crate::model::{Look, Model};
 use crate::parts::bands::{Patch, checks, paint, stripes, windows};
 use crate::parts::front::{SIGN, Shape, awning, door, emblem};
 use crate::parts::roof::{Roof, roof};
 use crate::parts::symbol::{Symbol, symbols};
 use crate::parts::text::letters;
-use crate::parts::tone::{contrast, darker};
-use crate::parts::wall::{Plan, Side, facing, footprint, walls};
-use crate::solid::{Solid, facing as fan, taper_box};
+use crate::parts::wall::{Plan, facing, footprint, walls};
+use crate::prelude::*;
+use crate::solid::{facing as fan, taper_box};
 pub use crate::space::Axis;
-use crate::space::{Box3, FaceFrame};
-use crate::template::{Site, Template, hex, hexes, some_hex};
 
 /// The building template.
 #[derive(Clone, Copy, Debug)]
@@ -37,8 +33,7 @@ pub struct Building;
 #[serde(deny_unknown_fields)]
 pub struct Bands {
     /// The colours, cycled.
-    #[serde(deserialize_with = "hexes")]
-    pub colours: Vec<[u8; 3]>,
+    pub colours: Vec<Colour>,
     /// How many bands (a chequer's columns).
     pub n: u8,
     /// The axis the colour changes along; `y` stacks bands up a wall.
@@ -63,8 +58,7 @@ pub struct Emblem {
     /// Its shape.
     pub shape: Shape,
     /// Its colour.
-    #[serde(deserialize_with = "hex")]
-    pub colour: [u8; 3],
+    pub colour: Colour,
     /// Its middle, `[s, t]` fractions of the front wall (across, up).
     pub at: [f32; 2],
     /// Its side, a share of the wall's height.
@@ -76,8 +70,7 @@ pub struct Emblem {
 #[serde(deny_unknown_fields)]
 pub struct Awning {
     /// Its colours: one plain, two or more striped.
-    #[serde(deserialize_with = "hexes")]
-    pub colours: Vec<[u8; 3]>,
+    pub colours: Vec<Colour>,
     /// Stripes across it when it has two colours or more.
     #[serde(default = "awning_stripes")]
     pub stripes: u8,
@@ -127,14 +120,14 @@ pub struct Mass {
     #[serde(default)]
     pub low: Option<Side>,
     /// Its wall colour; the row's when absent.
-    #[serde(default, deserialize_with = "some_hex")]
-    pub wall: Option<[u8; 3]>,
+    #[serde(default)]
+    pub wall: Option<Colour>,
     /// Its roof colour; the row's, else a darker wall, when absent.
-    #[serde(default, deserialize_with = "some_hex")]
-    pub roof_colour: Option<[u8; 3]>,
+    #[serde(default)]
+    pub roof_colour: Option<Colour>,
     /// Its window colour; the row's when absent.
-    #[serde(default, deserialize_with = "some_hex")]
-    pub windows: Option<[u8; 3]>,
+    #[serde(default)]
+    pub windows: Option<Colour>,
     /// Its storeys of windows; the row's when absent, 0 for none.
     #[serde(default)]
     pub storeys: Option<u8>,
@@ -145,14 +138,14 @@ pub struct Mass {
     #[serde(default)]
     pub roof_bands: Option<Bands>,
     /// A door on its front wall, in this colour.
-    #[serde(default, deserialize_with = "some_hex")]
-    pub door: Option<[u8; 3]>,
+    #[serde(default)]
+    pub door: Option<Colour>,
     /// The door's `[s0, s1, t1]` on the front wall; a centred door when absent.
     #[serde(default)]
     pub door_at: Option<[f32; 3]>,
     /// A sign on its front wall, in this colour.
-    #[serde(default, deserialize_with = "some_hex")]
-    pub sign: Option<[u8; 3]>,
+    #[serde(default)]
+    pub sign: Option<Colour>,
     /// The sign's `[s0, t0, s1, t1]` on the front wall; a band across the top when absent.
     #[serde(default)]
     pub sign_at: Option<[f32; 4]>,
@@ -163,8 +156,8 @@ pub struct Mass {
     #[serde(default)]
     pub symbol: Option<Symbol>,
     /// The lettering's colour; one that reads on the sign when absent.
-    #[serde(default, deserialize_with = "some_hex")]
-    pub ink: Option<[u8; 3]>,
+    #[serde(default)]
+    pub ink: Option<Colour>,
     /// An emblem on its front wall.
     #[serde(default)]
     pub emblem: Option<Emblem>,
@@ -181,14 +174,13 @@ pub struct Mass {
 #[serde(deny_unknown_fields)]
 pub struct BuildingParams {
     /// The wall colour.
-    #[serde(deserialize_with = "hex")]
-    pub wall: [u8; 3],
+    pub wall: Colour,
     /// The roof colour; a darker wall when absent.
-    #[serde(default, deserialize_with = "some_hex")]
-    pub roof_colour: Option<[u8; 3]>,
+    #[serde(default)]
+    pub roof_colour: Option<Colour>,
     /// The window colour; none when absent.
-    #[serde(default, deserialize_with = "some_hex")]
-    pub windows: Option<[u8; 3]>,
+    #[serde(default)]
+    pub windows: Option<Colour>,
     /// Storeys of windows; one when there are windows and this is 0.
     #[serde(default)]
     pub storeys: u8,
@@ -278,9 +270,10 @@ impl Template for Building {
             // Even the barest detailed level costs more than the budget: a flat-roofed box is
             // the fewest triangles a building draws recognisably.
             let fallback = taper_box([0.0; 4], false);
-            if fallback.tris() <= site.budget {
-                let [w, h, l] = site.size;
-                let solid = fallback.fit([-w / 2.0, 0.0, -l / 2.0], [w / 2.0, h, l / 2.0]);
+            if fallback.tris() <= site.budget
+                && let Ok(bounds) = site.box3()
+            {
+                let solid = fallback.fit(bounds.min(), bounds.max());
                 m.add(solid, p.wall, Look::Flat);
             }
             return;
@@ -309,23 +302,23 @@ fn cost(p: &BuildingParams, site: &Site, d: BuildingDetail) -> u32 {
 
 /// The model of `p` at `site` with detail `d`, in metres.
 fn parts(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
-    let [w, h, l] = site.size;
+    let Ok(bounds) = site.box3() else {
+        return Model::new();
+    };
+    let [w, h, l] = bounds.size();
     let mut out = Model::new();
     for mass in &p.masses {
         let wall = mass.wall.unwrap_or(p.wall);
-        let wall_colour = Colour(wall);
-        let roof_rgb = mass
+        let roof_colour = mass
             .roof_colour
             .or(p.roof_colour)
-            .unwrap_or_else(|| darker(wall, 0.3));
-        let roof_colour = Colour(roof_rgb);
+            .unwrap_or_else(|| wall.darker(0.3));
         let [fx0, fz0, fx1, fz1] = mass.rect;
-        let mut rect = [
-            (fx0 - 0.5) * w,
-            (fz0 - 0.5) * l,
-            (fx1 - 0.5) * w,
-            (fz1 - 0.5) * l,
-        ];
+        let mut rect = bounds
+            .slice_fraction(Axis::X, fx0..fx1)
+            .slice_fraction(Axis::Z, fz0..fz1)
+            .rect_xz();
+        // The mass validator allows a small tolerance above normalized height 1.0.
         let (mut y0, mut top) = (mass.y0 * h, (mass.y0 + mass.h) * h);
         // Battlements stand inside the mass's height, on a flat roof; a mass standing on one
         // starts at the lowered roof.
@@ -392,34 +385,27 @@ fn parts(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
                 )]
                 let panes = panes as u8;
                 let margin = (0.6 / fw.max(1e-6)).min(0.08);
-                patches.extend(windows(Colour(ink), storeys, panes, margin));
+                patches.extend(windows(ink, storeys, panes, margin));
             }
             let mut extra = Model::new();
             if Some(k) == front {
                 if let Some(ink) = mass.door {
-                    patches.push(door([fw, fh], mass.door_at, Colour(ink)));
+                    patches.push(door([fw, fh], mass.door_at, ink));
                 }
                 if let Some(e) = mass.emblem {
-                    let (holes, solids) = emblem(
-                        face,
-                        e.shape,
-                        Colour(e.colour),
-                        wall_colour,
-                        e.at,
-                        e.size * fh,
-                    );
+                    let (holes, solids) = emblem(face, e.shape, e.colour, wall, e.at, e.size * fh);
                     patches.extend(holes);
                     extra.push(solids);
                 }
                 if let Some(sign) = mass.sign {
                     let at = mass.sign_at.unwrap_or(SIGN);
-                    patches.push(Patch::new(at, Colour(sign)));
+                    patches.push(Patch::new(at, sign));
                     if let (Some(text), true) = (&mass.text, d.text) {
-                        let ink = Colour(mass.ink.unwrap_or_else(|| contrast(sign)));
+                        let ink = mass.ink.unwrap_or_else(|| sign.contrast());
                         patches.extend(letters(text, ink, at, [fw, fh]));
                     }
                     if let (Some(sym), true) = (mass.symbol, d.text) {
-                        let ink = Colour(mass.ink.unwrap_or_else(|| contrast(sign)));
+                        let ink = mass.ink.unwrap_or_else(|| sign.contrast());
                         let ratio = (at[2] - at[0]) * fw / ((at[3] - at[1]) * fh).max(1e-6);
                         #[expect(
                             clippy::cast_possible_truncation,
@@ -431,7 +417,7 @@ fn parts(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
                     }
                 }
             }
-            let mut painted = paint(face, wall_colour, &patches);
+            let mut painted = paint(face, wall, &patches);
             painted.push(extra);
             out.push(painted);
         }
@@ -441,24 +427,19 @@ fn parts(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
                 Side::N | Side::S => (mass.rect[3] - mass.rect[1]) * l,
                 Side::E | Side::W => (mass.rect[2] - mass.rect[0]) * w,
             } * a.depth.clamp(0.0, 0.5);
-            let inks: Vec<Colour> = a.colours.iter().copied().map(Colour).collect();
             out.push(awning(
                 &face,
                 [0.0, 1.0],
                 a.at,
                 deep,
                 (deep * 0.4).min(fh * a.at),
-                &inks,
+                &a.colours,
                 a.stripes,
             ));
         }
         if y0 > 0.0 {
             let ring3: Vec<[f32; 3]> = ring.iter().map(|q| [q[0], y0, q[1]]).collect();
-            out.add(
-                fan(&ring3, [0.0, -1.0, 0.0]),
-                Colour(darker(wall, 0.2)),
-                Look::Flat,
-            );
+            out.add(fan(&ring3, [0.0, -1.0, 0.0]), wall.darker(0.2), Look::Flat);
         }
         let along_x = match mass.ridge {
             Some(Axis::X) => true,
@@ -474,7 +455,7 @@ fn parts(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
                 along_x,
                 low,
                 roof_colour,
-                wall_colour,
+                wall,
                 BARREL_FACETS,
             );
             out.push(built.model);
@@ -485,7 +466,7 @@ fn parts(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
         }
         if merlon_h > 0.0 {
             for s in merlons(rect, top, merlon_top) {
-                out.add(s, Colour(darker(wall, 0.1)), Look::Flat);
+                out.add(s, wall.darker(0.1), Look::Flat);
             }
         }
     }
@@ -539,12 +520,11 @@ fn merlons(rect: [f32; 4], y0: f32, y1: f32) -> Vec<Solid> {
 /// The patches of `b` on an upright wall.
 fn wall_bands(b: &Bands) -> Vec<Patch> {
     let rows = if b.rows == 0 { b.n } else { b.rows };
-    let colours: Vec<Colour> = b.colours.iter().copied().map(Colour).collect();
     if b.check {
-        checks(&colours, b.n, rows)
+        checks(&b.colours, b.n, rows)
     } else {
         // `y` bands stack up the wall; `x` or `z` stripes stand along it.
-        stripes(&colours, b.n, b.across == Axis::Y)
+        stripes(&b.colours, b.n, b.across == Axis::Y)
     }
 }
 
@@ -552,11 +532,10 @@ fn wall_bands(b: &Bands) -> Vec<Patch> {
 /// has `n` columns across `x` and `rows` along `z`.
 fn roof_bands(b: &Bands) -> Vec<Patch> {
     let rows = if b.rows == 0 { b.n } else { b.rows };
-    let colours: Vec<Colour> = b.colours.iter().copied().map(Colour).collect();
     if b.check {
-        checks(&colours, rows, b.n)
+        checks(&b.colours, rows, b.n)
     } else {
-        stripes(&colours, b.n, b.across == Axis::X)
+        stripes(&b.colours, b.n, b.across == Axis::X)
     }
 }
 
@@ -687,8 +666,7 @@ mod tests {
             crenel: true,
         };
         // The base is 5 m tall and its battlements 0.6 m, so its roof is at 4.4 m.
-        let mesh =
-            parts(&p, &site, d).finish_with([10.0, 10.0, 10.0], crate::model::FitMode::Exact);
+        let mesh = parts(&p, &site, d).finish_with([10.0, 10.0, 10.0], FitMode::Exact);
         let low = mesh
             .triangles
             .iter()
@@ -697,6 +675,30 @@ mod tests {
             .map(|p| p[1])
             .fold(f32::MAX, f32::min);
         assert!((low - 4.4).abs() < 1e-3, "the tower starts at {low}");
+    }
+
+    #[test]
+    fn an_accepted_mass_top_keeps_its_height() {
+        let p: BuildingParams =
+            row(r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 1.00005 } ] }"##)
+                .try_into()
+                .unwrap();
+        check(&p).expect("the height is within the accepted tolerance");
+        let site = Site {
+            size: [10.0; 3],
+            seed: 0,
+            budget: 2000,
+        };
+        let detail = BuildingDetail {
+            panes: false,
+            windows: false,
+            text: false,
+            crenel: false,
+        };
+        let model = parts(&p, &site, detail);
+        let top = model.bounds().expect("the mass has geometry").max()[1];
+        assert_eq!(top.to_bits(), (p.masses[0].h * site.size[1]).to_bits());
+        assert!(top > site.size[1]);
     }
 
     #[test]
