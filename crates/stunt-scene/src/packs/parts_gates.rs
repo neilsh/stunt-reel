@@ -152,6 +152,29 @@ fn every_parts_model_fills_its_box_on_the_ground_within_budget() {
     }
 }
 
+/// The palette indices in dark-brown and olive ramps that recolour blue under the island palette.
+fn blue_snap_entries() -> Vec<usize> {
+    let path = workspace_root().join("data/open/palette.toml");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let palette = crate::island_features::parse_palette(&text)
+        .expect("data/open/palette.toml parses")
+        .expect("data/open/palette.toml defines anchors");
+    let recoloured = palette.apply(&MODE_13H_PALETTE);
+    let blue: Vec<usize> = (64..=75)
+        .chain(100..=127)
+        .filter(|&i| {
+            let (r, g, b) = recoloured[i];
+            b > r.max(g)
+        })
+        .collect();
+    assert_eq!(
+        blue,
+        [64, 65, 100, 101, 102, 103],
+        "the blue-snap dark-brown and olive entries"
+    );
+    blue
+}
+
 #[test]
 fn every_parts_colour_is_near_the_island_palette() {
     let mut far: Vec<String> = Vec::new();
@@ -180,28 +203,12 @@ fn every_parts_colour_is_near_the_island_palette() {
     assert!(far.is_empty(), "{}", far.join("\n"));
 }
 
-/// Every swatch is within the palette bar and snaps to a palette entry that stays in its own hue
-/// family after the island recolouring, avoiding the dark-brown and olive entries that snap blue.
+/// Every swatch and new `arched_bridge` template colour is within the palette bar and snaps to a
+/// palette entry that stays in its own hue family after the island recolouring, avoiding the
+/// dark-brown and olive entries that snap blue.
 #[test]
 fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
-    let path = workspace_root().join("data/open/palette.toml");
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    let palette = crate::island_features::parse_palette(&text)
-        .expect("data/open/palette.toml parses")
-        .expect("data/open/palette.toml defines anchors");
-    let recoloured = palette.apply(&MODE_13H_PALETTE);
-    let blue: Vec<usize> = (64..=75)
-        .chain(100..=127)
-        .filter(|&i| {
-            let (r, g, b) = recoloured[i];
-            b > r.max(g)
-        })
-        .collect();
-    assert_eq!(
-        blue,
-        [64, 65, 100, 101, 102, 103],
-        "the blue-snap dark-brown and olive entries"
-    );
+    let blue = blue_snap_entries();
     let mut far: Vec<String> = Vec::new();
     let mut snapped_blue: Vec<String> = Vec::new();
     for &(name, colour) in stunt_gen::colour::swatch::ALL {
@@ -213,6 +220,26 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
         let index = snap_index(rgb, &MODE_13H_PALETTE);
         if blue.contains(&index) {
             snapped_blue.push(format!("swatch {name} snaps to blue-snap entry {index}"));
+        }
+    }
+    let pack = parts_pack();
+    for (row, (prop, _, mesh)) in pack.template.iter().zip(parts_models()) {
+        if row.template != "arched_bridge" {
+            continue;
+        }
+        let mut seen: Vec<[u8; 3]> = Vec::new();
+        for corner in mesh.corner_colours.iter().flatten() {
+            if seen.contains(corner) {
+                continue;
+            }
+            seen.push(*corner);
+            let index = snap_index(corner.map(f32::from), &MODE_13H_PALETTE);
+            if blue.contains(&index) {
+                snapped_blue.push(format!(
+                    "prop {:#06X} colour #{:02x}{:02x}{:02x} snaps to blue-snap entry {index}",
+                    prop.id, corner[0], corner[1], corner[2]
+                ));
+            }
         }
     }
     assert!(far.is_empty(), "{}", far.join("\n"));

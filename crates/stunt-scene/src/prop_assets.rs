@@ -2337,6 +2337,9 @@ mod tests {
         let assets = crate::test_support::repo_assets(&source);
         let features = committed_features();
         let packs_in_tables = committed_packs();
+        let base_features =
+            crate::test_support::read_island_features(&root.join("data/open/features.toml"))
+                .expect("features read");
         let cases = [
             (0x058Au16, "bridge:deck", "footbridge", 440u32),
             (0x05D8, "bridge:piers", "pier_bent", 1740),
@@ -2492,6 +2495,35 @@ mod tests {
                     template_mesh.is_some() || want != "parts",
                     "{id:#06X} {label}: built the template mesh"
                 );
+                let mut loaded_props = vec![prop.clone()];
+                let mut loaded_features = base_features.clone();
+                apply_prop_assets(
+                    &mut loaded_props,
+                    &mut loaded_features,
+                    &assets,
+                    &order,
+                    &MODE_13H_PALETTE,
+                    None,
+                )
+                .unwrap_or_else(|e| panic!("{id:#06X} {label} apply_prop_assets: {e}"));
+                let loaded = &loaded_props[0];
+                assert!(loaded.plane.is_none(), "{id:#06X} {label}: plane cleared");
+                assert!(loaded.dressing.is_none(), "{id:#06X} {label}: no dressing");
+                assert!(loaded.scatter.is_none(), "{id:#06X} {label}: no scatter");
+                let loaded_mesh = loaded.mesh.as_ref().expect("applied mesh");
+                if want == "parts" {
+                    assert_eq!(
+                        loaded_mesh,
+                        template_mesh.as_ref().expect("template mesh"),
+                        "{id:#06X} {label}: apply_prop_assets built template mesh"
+                    );
+                } else {
+                    assert_eq!(
+                        loaded_mesh,
+                        prop.mesh.as_ref().expect("generated mesh"),
+                        "{id:#06X} {label}: apply_prop_assets kept fallback mesh"
+                    );
+                }
             }
         }
     }

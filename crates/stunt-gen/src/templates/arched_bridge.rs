@@ -463,6 +463,18 @@ mod tests {
         let direct = footbridge.finish_with([4.0, 6.0, 4.0], FitMode::Exact);
         let part = footbridge_band.finish_with([4.0, 6.0, 4.0], FitMode::Exact);
         assert_eq!(direct, part, "footbridge uses the shared part");
+        let direct_band = curved_band(
+            bounds,
+            bounds.height() * (1.0 - FOOTBRIDGE_DEPTH),
+            bounds.height() * FOOTBRIDGE_DEPTH,
+            detail,
+            FOOTBRIDGE,
+        )
+        .finish_with([4.0, 6.0, 4.0], FitMode::Exact);
+        assert_eq!(
+            direct, direct_band,
+            "footbridge matches curved_band directly"
+        );
 
         let bent_band = bent_band(bounds, detail);
         let bent_size = bent_band.bounds().expect("band").size();
@@ -476,6 +488,19 @@ mod tests {
         );
         let total = bent.finish_with([4.0, 6.0, 4.0], FitMode::Exact);
         let band = bent_band.finish_with([4.0, 6.0, 4.0], FitMode::Exact);
+        let direct_bent_box = bent_band_bounds(bounds);
+        let direct_bent_band = curved_band(
+            direct_bent_box,
+            direct_bent_box.height() - bounds.height() * BENT_BAND_DEPTH,
+            bounds.height() * BENT_BAND_DEPTH,
+            detail,
+            BENT,
+        )
+        .finish_with([4.0, 6.0, 4.0], FitMode::Exact);
+        assert_eq!(
+            band, direct_bent_band,
+            "bent arch matches curved_band directly"
+        );
         assert_eq!(
             total.triangles[..band.triangles.len()],
             band.triangles[..],

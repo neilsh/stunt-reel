@@ -44,8 +44,8 @@ Explicit non-goals: no 3D boolean CSG (`hole`, `pocket`, `fillet`), no post-proc
 
 ## Arched bridge pilot (#2637)
 
-`arched_bridge` is the first template under [`src/templates/`](src/templates/) and the first migration of an `open_model_gen` family into `parts.toml`.
-The footbridge (`0x058A`) and pier bent (`0x05D8`) are designed by eye from their box proportions and two views, with no game geometry or colours read into the rows: the only parameter is `kind`, and both rows use their existing prop boxes and id-derived seeds.
+`arched_bridge` is the first template under [`src/templates/`](src/templates/) (following `building_kind`'s kind-based rows in `parts.toml`).
+The footbridge (`0x058A`) and pier bent (`0x05D8`) proportions and colours are designed from their box shapes, with no original mesh geometry or colour bytes read into the rows: the only parameter is `kind`, and both rows keep their existing prop boxes without explicit seeds (`site.rng` is unused).
 The footbridge uses `#907c4c` olive-brown; the bent uses `#c0968c` pinkish-tan stone with `#b08c82` cap and end blocks.
 The `curved_band` part carries the shared arched profile.
 Both legacy bridge bindings, their square-mesh tie entries and the other #2330 rows stay untouched; the pilot deletes no legacy dispatcher entry.
