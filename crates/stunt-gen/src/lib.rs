@@ -18,6 +18,7 @@ pub mod rng;
 pub mod solid;
 pub mod space;
 pub mod template;
+pub mod templates;
 pub mod tree;
 
 #[cfg(test)]

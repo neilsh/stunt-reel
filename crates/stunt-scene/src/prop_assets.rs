@@ -2288,8 +2288,9 @@ mod tests {
         assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 42);
     }
 
-    /// Under the default order each committed prop draws from its pack: 1,962 `generated`,
-    /// 232 `parts` (134 trees and 98 block buildings, the Secretariat `0x072B` among them, #2565),
+    /// Under the default order each committed prop draws from its pack: 1,960 `generated`,
+    /// 234 `parts` (134 trees, 98 block buildings, the Secretariat `0x072B` among them, #2565,
+    /// and the two #2637 arched bridges),
     /// 140 `sand3d` (`0x3F53`, the 21 cars, the 63 houses, the 45 towers and the 10 boats),
     /// 23 `people`, 10 `picks`, 17 `kenney` (of 261 it covers), and the floor for `0x0101` alone.
     #[test]
@@ -2314,9 +2315,9 @@ mod tests {
         }
         let want = [
             ("floor", 1),
-            ("generated", 1962),
+            ("generated", 1960),
             ("kenney", 17),
-            ("parts", 232),
+            ("parts", 234),
             ("people", 23),
             ("picks", 10),
             ("sand3d", 140),
@@ -2324,6 +2325,189 @@ mod tests {
         assert_eq!(counts.into_iter().collect::<Vec<_>>(), want);
         assert_eq!(floor, [0x0101]);
         assert_eq!(props.len(), 2385);
+    }
+
+    /// The #2637 pilot rows resolve by pack order while keeping the generated fallback mesh,
+    /// their final box origin, and no dress, split or scatter rows.
+    #[test]
+    fn pilot_arched_bridges_resolve_by_pack_order_and_keep_the_generated_fallback() {
+        let root = crate::test_support::workspace_root();
+        let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
+        let source = crate::test_support::repo_source();
+        let assets = crate::test_support::repo_assets(&source);
+        let features = committed_features();
+        let packs_in_tables = committed_packs();
+        let cases = [
+            (0x058Au16, "bridge:deck", "footbridge", 440u32),
+            (0x05D8, "bridge:piers", "pier_bent", 1740),
+        ];
+        for &(id, generator, kind, want_budget) in &cases {
+            let prop = props
+                .iter()
+                .find(|p| p.id == id)
+                .unwrap_or_else(|| panic!("no prop {id:#06X}"));
+            let (want_min, want_max) = match id {
+                0x058A => ([0.0, 0.0, -5.0], [1.0, 2.0, 5.0]),
+                _ => ([-1.5, 0.0, -6.0], [1.5, 10.3, 6.0]),
+            };
+            for axis in 0..3 {
+                assert!(
+                    (prop.min[axis] - want_min[axis]).abs() < 1e-4
+                        && (prop.max[axis] - want_max[axis]).abs() < 1e-4,
+                    "{id:#06X} box axis {axis}: {:?}..{:?}",
+                    prop.min,
+                    prop.max
+                );
+            }
+            assert_eq!(
+                prop.mesh,
+                generator_mesh(generator),
+                "{id:#06X} keeps its {generator} fallback"
+            );
+            assert!(
+                features.asset.iter().all(|row| !row.maps(id)),
+                "pilot {id:#06X} has a prop_assets dress or scatter row"
+            );
+            for (name, pack) in &packs_in_tables {
+                assert!(
+                    pack.asset.iter().all(|row| !row.maps(id)),
+                    "pilot {id:#06X} has an asset row in {name}"
+                );
+            }
+            let shapes = crate::island_features::parse_shapes(
+                &std::fs::read_to_string(root.join("data/open/shapes.csv")).expect("shapes read"),
+            )
+            .expect("shapes parse");
+            let shape = shapes
+                .iter()
+                .find(|s| s.id == id)
+                .unwrap_or_else(|| panic!("no shape row {id:#06X}"));
+            let budget = stunt_gen::budget(shape.tris.unwrap_or(0), shape.near);
+            assert_eq!(budget, want_budget, "budget for {id:#06X}");
+
+            let orders = [
+                ("default", PackOrder::default(), "parts"),
+                ("parts", PackOrder::parse("parts").expect("order"), "parts"),
+                (
+                    "generated",
+                    PackOrder::parse("generated").expect("order"),
+                    "generated",
+                ),
+                (
+                    "parts,generated",
+                    PackOrder::parse("parts,generated").expect("order"),
+                    "parts",
+                ),
+                (
+                    "generated,parts",
+                    PackOrder::parse("generated,parts").expect("order"),
+                    "generated",
+                ),
+                (
+                    "kenney,generated,parts",
+                    PackOrder::parse("kenney,generated,parts").expect("order"),
+                    "generated",
+                ),
+                (
+                    "kenney,parts,generated",
+                    PackOrder::parse("kenney,parts,generated").expect("order"),
+                    "parts",
+                ),
+            ];
+            let mut template_mesh: Option<OpenModelMesh> = None;
+            for (label, order, want) in orders {
+                let packs = read_packs(&assets, &order).expect("packs read");
+                let winner = match resolve(&packs, prop) {
+                    Resolved::Template { name, file, row } => {
+                        assert_eq!(name, "parts", "{id:#06X} {label}");
+                        assert!(file.pack.keep_orientation, "parts pack keeps orientation");
+                        assert_eq!(row.template, "arched_bridge", "{id:#06X} {label}");
+                        assert_eq!(row.yaw, 0, "{id:#06X} {label}");
+                        assert!(row.seed.is_none(), "{id:#06X} {label}: default seed");
+                        assert_eq!(
+                            row.params.get("kind").and_then(toml::Value::as_str),
+                            Some(kind),
+                            "{id:#06X} {label}"
+                        );
+                        let mesh = build_template(row, prop, budget, &MODE_13H_PALETTE, None)
+                            .unwrap_or_else(|e| panic!("{id:#06X} {label}: {e}"));
+                        assert!(mesh.keep_orientation, "{id:#06X} {label}");
+                        assert_eq!(mesh.yaw_quarters, 0, "{id:#06X} {label}");
+                        assert_eq!(
+                            mesh.fit_turns(prop.min, prop.max),
+                            0,
+                            "{id:#06X} {label}: no fit turns"
+                        );
+                        let (mlo, mhi) = pilot_bounds(&mesh);
+                        assert!(
+                            mhi[2] - mlo[2] > mhi[0] - mlo[0],
+                            "{id:#06X} {label}: template is Z-long"
+                        );
+                        assert!(
+                            mesh.triangles.len() <= usize::try_from(budget).expect("u32 usize"),
+                            "{id:#06X} {label}: triangles {} over {budget}",
+                            mesh.triangles.len()
+                        );
+                        let (lo, hi) = pilot_bounds(&mesh.fitted(prop.min, prop.max));
+                        for axis in 0..3 {
+                            assert!(
+                                (lo[axis] - prop.min[axis]).abs() < 1e-3
+                                    && (hi[axis] - prop.max[axis]).abs() < 1e-3,
+                                "{id:#06X} {label}: fitted box axis {axis} {lo:?}..{hi:?} vs \
+                                 {:?}..{:?}",
+                                prop.min,
+                                prop.max
+                            );
+                        }
+                        if let Some(first) = &template_mesh {
+                            assert_eq!(first, &mesh, "{id:#06X} {label}: deterministic template");
+                        } else {
+                            template_mesh = Some(mesh);
+                        }
+                        "parts"
+                    }
+                    Resolved::Generated => {
+                        let mesh = prop.mesh.as_ref().expect("generated mesh");
+                        assert_eq!(mesh, &generator_mesh(generator).expect(generator));
+                        let (lo, hi) = pilot_bounds(&mesh.fitted(prop.min, prop.max));
+                        for axis in 0..3 {
+                            assert!(
+                                (lo[axis] - prop.min[axis]).abs() < 1e-3
+                                    && (hi[axis] - prop.max[axis]).abs() < 1e-3,
+                                "{id:#06X} {label}: fallback box axis {axis} {lo:?}..{hi:?} vs \
+                                 {:?}..{:?}",
+                                prop.min,
+                                prop.max
+                            );
+                        }
+                        "generated"
+                    }
+                    Resolved::Table { name, .. } => {
+                        panic!("{id:#06X} {label}: unexpected pack {name}")
+                    }
+                    Resolved::Floor => panic!("{id:#06X} {label}: unexpected floor"),
+                };
+                assert_eq!(winner, want, "{id:#06X} {label}");
+                assert!(
+                    template_mesh.is_some() || want != "parts",
+                    "{id:#06X} {label}: built the template mesh"
+                );
+            }
+        }
+    }
+
+    fn pilot_bounds(mesh: &OpenModelMesh) -> ([f32; 3], [f32; 3]) {
+        let mut lo = [f32::INFINITY; 3];
+        let mut hi = [f32::NEG_INFINITY; 3];
+        for (tri, _) in &mesh.triangles {
+            for p in tri {
+                for axis in 0..3 {
+                    lo[axis] = lo[axis].min(p[axis]);
+                    hi[axis] = hi[axis].max(p[axis]);
+                }
+            }
+        }
+        (lo, hi)
     }
 
     /// Each split row's props draw a generator, take that row, and compose to fill their box.

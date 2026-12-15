@@ -132,6 +132,7 @@ register_templates!(
     crate::tree::Tree,
     crate::building::Building,
     crate::building_kind::BuildingKind,
+    crate::templates::arched_bridge::ArchedBridge,
 );
 
 fn unknown(template: &str) -> String {
