@@ -22,6 +22,7 @@ use crate::parts::text::letters;
 use crate::parts::wall::{Plan, facing, footprint, walls};
 use crate::prelude::*;
 use crate::solid::{facing as fan, taper_box};
+pub use crate::space::Axis;
 
 /// The building template.
 #[derive(Clone, Copy, Debug)]
@@ -317,8 +318,8 @@ fn parts(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
             .slice_fraction(Axis::X, fx0..fx1)
             .slice_fraction(Axis::Z, fz0..fz1)
             .rect_xz();
-        let y_box = bounds.slice_fraction(Axis::Y, mass.y0..mass.y0 + mass.h);
-        let (mut y0, mut top) = (y_box.min()[1], y_box.max()[1]);
+        // The mass validator allows a small tolerance above normalized height 1.0.
+        let (mut y0, mut top) = (mass.y0 * h, (mass.y0 + mass.h) * h);
         // Battlements stand inside the mass's height, on a flat roof; a mass standing on one
         // starts at the lowered roof.
         let merlon_h = merlon_height(mass, h, d);
@@ -674,6 +675,30 @@ mod tests {
             .map(|p| p[1])
             .fold(f32::MAX, f32::min);
         assert!((low - 4.4).abs() < 1e-3, "the tower starts at {low}");
+    }
+
+    #[test]
+    fn an_accepted_mass_top_keeps_its_height() {
+        let p: BuildingParams =
+            row(r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 1.00005 } ] }"##)
+                .try_into()
+                .unwrap();
+        check(&p).expect("the height is within the accepted tolerance");
+        let site = Site {
+            size: [10.0; 3],
+            seed: 0,
+            budget: 2000,
+        };
+        let detail = BuildingDetail {
+            panes: false,
+            windows: false,
+            text: false,
+            crenel: false,
+        };
+        let model = parts(&p, &site, detail);
+        let top = model.bounds().expect("the mass has geometry").max()[1];
+        assert_eq!(top.to_bits(), (p.masses[0].h * site.size[1]).to_bits());
+        assert!(top > site.size[1]);
     }
 
     #[test]
