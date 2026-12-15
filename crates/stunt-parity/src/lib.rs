@@ -23,6 +23,10 @@
 //! The adapter a render was drawn on is optional in both `render.json` and
 //! `report.json`, so recording it moved no version.
 
+// Counts and offsets come from deserialized artifact JSON, so validator
+// arithmetic must be checked instead of panicking on overflow.
+#![warn(clippy::arithmetic_side_effects)]
+
 pub mod capture;
 pub mod error;
 pub mod film;

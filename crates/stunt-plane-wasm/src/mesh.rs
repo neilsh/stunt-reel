@@ -47,7 +47,9 @@ fn lift_decals(ir: &mut SodModelIr, min: [f32; 3], max: [f32; 3]) {
                 vertex_count,
                 is_decal: true,
                 ..
-            } => Some(vertex_offset as usize..(vertex_offset + vertex_count) as usize),
+            } => vertex_offset
+                .checked_add(vertex_count)
+                .map(|end| vertex_offset as usize..end as usize),
             _ => None,
         })
         .collect();

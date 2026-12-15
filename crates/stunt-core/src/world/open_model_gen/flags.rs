@@ -369,7 +369,7 @@ mod tests {
         assert!(three.triangles.len() > two.triangles.len());
         assert_eq!(
             three.triangles.get(..two.triangles.len()),
-            Some(&two.triangles[..]),
+            Some(&*two.triangles),
             "the two-colour cross draws first, unchanged"
         );
         assert!(

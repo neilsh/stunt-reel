@@ -14,6 +14,7 @@
     clippy::print_stderr,
     reason = "a command-line tool reports its error to its terminal"
 )]
+#![warn(clippy::arithmetic_side_effects)]
 
 use std::borrow::Cow;
 use std::cell::RefCell;
@@ -122,18 +123,26 @@ fn fitted_files(root: &Path, order: &PackOrder) -> Result<Vec<String>, String> {
 
 /// The triangles the island places: each prop mesh's triangles times its shape's `near`
 /// placements in `shapes.csv`; a prop without a mesh, or a shape without a row, counts 0.
-fn placed_triangles(models: &OpenModels) -> u64 {
+fn placed_triangles(models: &OpenModels) -> Result<u64, String> {
     let near: std::collections::HashMap<u16, u32> =
         models.shapes.iter().map(|row| (row.id, row.near)).collect();
-    models
-        .props
-        .iter()
-        .filter_map(|prop| {
-            let mesh = prop.mesh.as_ref()?;
-            let placed = u64::from(*near.get(&prop.id)?);
-            Some(placed * mesh.triangles.len() as u64)
-        })
-        .sum()
+    models.props.iter().try_fold(0u64, |total, prop| {
+        let Some(mesh) = prop.mesh.as_ref() else {
+            return Ok(total);
+        };
+        let Some(placed) = near.get(&prop.id) else {
+            return Ok(total);
+        };
+        let placed = u64::from(*placed);
+        let triangles = u64::try_from(mesh.triangles.len())
+            .map_err(|_| "mesh triangle count overflows u64".to_owned())?;
+        let count = placed
+            .checked_mul(triangles)
+            .ok_or_else(|| "placed triangle count overflows u64".to_owned())?;
+        total
+            .checked_add(count)
+            .ok_or_else(|| "placed triangle total overflows u64".to_owned())
+    })
 }
 
 /// The process's peak resident memory in bytes, from `/proc/self/status`; `None` off Linux.
@@ -141,7 +150,7 @@ fn peak_rss_bytes() -> Option<u64> {
     let status = std::fs::read_to_string("/proc/self/status").ok()?;
     let line = status.lines().find(|l| l.starts_with("VmHWM:"))?;
     let kib: u64 = line.split_whitespace().nth(1)?.parse().ok()?;
-    Some(kib * 1024)
+    kib.checked_mul(1024)
 }
 
 /// The budget figures of the checkout at `root` fitted in `order`, as one JSON object.
@@ -153,7 +162,7 @@ fn budget(root: &Path, order: &PackOrder) -> Result<String, String> {
         let fitted = fit(&recording(root), order)?;
         best = best.min(started.elapsed().as_secs_f64() * 1000.0);
         // Each fit is dropped before the next, so the peak holds one set of models.
-        triangles = placed_triangles(&fitted);
+        triangles = placed_triangles(&fitted)?;
     }
     let peak = peak_rss_bytes().map_or_else(|| "null".to_owned(), |b| b.to_string());
     Ok(format!(
@@ -325,7 +334,7 @@ mod tests {
         };
         models.shapes = vec![row(a.id, 2), row(b.id, 3), row(c.id, 9)];
         models.props = vec![a, b, c];
-        assert_eq!(placed_triangles(&models), 20);
+        assert_eq!(placed_triangles(&models), Ok(20));
     }
 
     #[test]

@@ -2373,13 +2373,11 @@ fn push_envelope(mesh: &mut OpenModelMesh) {
             let b1 = ring(next, back_y, back_radius);
             let f0 = ring(k, front_y, front_radius);
             let f1 = ring(next, front_y, front_radius);
-            if back_radius < f32::EPSILON {
-                // The top ring is a point, so only the quad's lower triangle has area.
-                tri(mesh, b0, f1, f0, paint);
-            } else {
+            if back_radius >= f32::EPSILON {
                 tri(mesh, b0, b1, f1, paint);
-                tri(mesh, b0, f1, f0, paint);
             }
+            // When the top ring is a point (`back_radius < f32::EPSILON`), only the lower triangle has area.
+            tri(mesh, b0, f1, f0, paint);
         }
     }
     if let Some(&(cap_y, cap_radius)) = RINGS.last() {

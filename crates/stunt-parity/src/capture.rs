@@ -294,7 +294,7 @@ impl TryFrom<CaptureDocument> for CaptureSet {
     fn try_from(document: CaptureDocument) -> Result<Self, Self::Error> {
         let mut frames = Vec::with_capacity(document.frames.len());
         for (index, frame) in document.frames.into_iter().enumerate() {
-            let ordinal = u32::try_from(index + 1).unwrap_or(u32::MAX);
+            let ordinal = u32::try_from(index.saturating_add(1)).unwrap_or(u32::MAX);
             let Some(film_tick) = frame.film_tick else {
                 return Err(MissingFilmTick { ordinal });
             };

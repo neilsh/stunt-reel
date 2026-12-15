@@ -214,9 +214,12 @@ mod tests {
     }
 
     fn table(name: &str, ids: &[u16]) -> Pack {
-        let rows = ids.iter().fold(String::new(), |rows, id| {
-            rows + &format!("[[asset]]\nid = {id}\nmodels = [\"{name}.glb\"]\n")
-        });
+        use std::fmt::Write as _;
+        let mut rows = String::new();
+        for id in ids {
+            writeln!(rows, "[[asset]]\nid = {id}\nmodels = [\"{name}.glb\"]")
+                .expect("writing to a String cannot fail");
+        }
         Pack::Table {
             name: name.to_owned(),
             file: parse_pack(&rows).expect("table parses"),
@@ -305,11 +308,10 @@ mod tests {
 
     #[test]
     fn an_unknown_pack_is_an_error_naming_the_known_packs() {
-        let source: MemSource = [(
+        let source: MemSource = std::iter::once((
             "o/packs/picks.toml".to_owned(),
             b"[[asset]]\nid = 1\nmodels = [\"a.glb\"]\n".to_vec(),
-        )]
-        .into_iter()
+        ))
         .collect();
         let assets = OpenAssets {
             source: &source,
