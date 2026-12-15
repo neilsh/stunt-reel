@@ -3,14 +3,14 @@
 //! its box.
 //!
 //! A table pack is `packs/<name>.toml` in the open-model folder, of `[[asset]]` and
-//! `[[composite]]` rows and `[[template]]` rows a built-in [`stunt_gen`] template builds
+//! `[[composite]]` rows and `[[recipe]]` rows a built-in [`stunt_gen`] recipe builds
 //! ([`crate::prop_assets`]); the built-in [`GENERATED`] pack covers a prop whose row has a
 //! `generator`, `plane`, `sprite` or `flat`.
 
 use stunt_core::world::PropOpenModel;
 
 use crate::assets::OpenAssets;
-use crate::prop_assets::{AssetRow, PackFile, TemplateRow, parse_pack};
+use crate::prop_assets::{AssetRow, PackFile, RecipeRow, parse_pack};
 
 /// The built-in pack: a prop's own generator mesh, plane model, sprite or flat quad.
 pub const GENERATED: &str = "generated";
@@ -28,7 +28,14 @@ pub struct PackOrder {
 
 impl PackOrder {
     /// The default order's pack names.
-    pub const DEFAULT: [&str; 6] = ["parts", "sand3d", "people", "picks", GENERATED, "kenney"];
+    pub const DEFAULT: [&str; 6] = [
+        "stunt-gen",
+        "sand3d",
+        "people",
+        "picks",
+        GENERATED,
+        "kenney",
+    ];
 
     /// An order from comma-separated pack names, such as `picks,generated,kenney`; each name
     /// must later have a table or be [`GENERATED`].
@@ -143,10 +150,10 @@ pub(crate) enum Resolved<'a> {
         file: &'a PackFile,
         row: &'a AssetRow,
     },
-    Template {
+    Recipe {
         name: &'a str,
         file: &'a PackFile,
-        row: &'a TemplateRow,
+        row: &'a RecipeRow,
     },
     Floor,
 }
@@ -166,8 +173,8 @@ pub(crate) fn resolve<'a>(packs: &'a [Pack], p: &PropOpenModel) -> Resolved<'a> 
                 if let Some(row) = file.asset.iter().find(|r| r.maps(p.id)) {
                     return Resolved::Table { name, file, row };
                 }
-                if let Some(row) = file.template.iter().find(|r| r.id == p.id) {
-                    return Resolved::Template { name, file, row };
+                if let Some(row) = file.recipe.iter().find(|r| r.id == p.id) {
+                    return Resolved::Recipe { name, file, row };
                 }
             }
         }
@@ -178,9 +185,9 @@ pub(crate) fn resolve<'a>(packs: &'a [Pack], p: &PropOpenModel) -> Resolved<'a> 
 #[cfg(test)]
 pub(crate) mod axis_gates;
 #[cfg(test)]
-pub(crate) mod parts_gates;
-#[cfg(test)]
 mod sand3d_gates;
+#[cfg(test)]
+pub(crate) mod stunt_gen_gates;
 
 #[cfg(test)]
 mod tests {
@@ -219,7 +226,7 @@ mod tests {
     fn winner(packs: &[Pack], p: &PropOpenModel) -> String {
         match resolve(packs, p) {
             Resolved::Generated => GENERATED.to_owned(),
-            Resolved::Table { name, .. } | Resolved::Template { name, .. } => name.to_owned(),
+            Resolved::Table { name, .. } | Resolved::Recipe { name, .. } => name.to_owned(),
             Resolved::Floor => "floor".to_owned(),
         }
     }

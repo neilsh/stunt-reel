@@ -7,7 +7,7 @@
 //! A design gives each mass's plan rectangle and height as box fractions on the 0.05 grid, read by
 //! eye; together they span the box, so the model fills it without stretching. Windows are paint
 //! on the wall faces, never geometry, and the budget decides between panes, strips and none.
-//! It is not itself a [`Template`](crate::template::Template) row template.
+//! It is not itself a [`Recipe`](crate::recipe::Recipe).
 
 #![expect(
     clippy::indexing_slicing,
@@ -292,7 +292,7 @@ pub(crate) fn build(p: &BuildingParams, site: &Site, m: &mut Model) {
         }
         return;
     }
-    m.push(parts(p, site, chosen));
+    m.push(design(p, site, chosen));
 }
 
 /// How much detail a building draws.
@@ -310,11 +310,11 @@ struct BuildingDetail {
 
 /// The triangles `p` draws at `d`.
 fn cost(p: &BuildingParams, site: &Site, d: BuildingDetail) -> u32 {
-    parts(p, site, d).tris()
+    design(p, site, d).tris()
 }
 
 /// The model of `p` at `site` with detail `d`, in metres.
-fn parts(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
+fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
     let Ok(bounds) = site.box3() else {
         return Model::new();
     };
@@ -630,7 +630,7 @@ pub(crate) fn check_up_to(p: &BuildingParams, most: usize) -> Result<(), String>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, TemplateSpec, check_harness, template_case, toml_row};
+    use crate::testing::{CheckOpts, RecipeSpec, check_harness, recipe_case, toml_row};
 
     fn parse_row(text: &str) -> Result<BuildingParams, String> {
         let p: BuildingParams = toml_row(text)
@@ -667,7 +667,7 @@ mod tests {
             crenel: true,
         };
         // The base is 5 m tall and its battlements 0.6 m, so its roof is at 4.4 m.
-        let mesh = parts(&p, &site, d).finish_with([10.0, 10.0, 10.0], FitMode::Exact);
+        let mesh = design(&p, &site, d).finish_with([10.0, 10.0, 10.0], FitMode::Exact);
         let low = mesh
             .triangles
             .iter()
@@ -696,7 +696,7 @@ mod tests {
             text: false,
             crenel: false,
         };
-        let model = parts(&p, &site, detail);
+        let model = design(&p, &site, detail);
         let top = model.bounds().expect("the mass has geometry").max()[1];
         assert_eq!(top.to_bits(), (p.masses[0].h * site.size[1]).to_bits());
         assert!(top > site.size[1]);
@@ -705,10 +705,10 @@ mod tests {
     #[test]
     fn rows_fill_their_box_within_budget() {
         let cases = [
-            template_case("saloon", ROWS[0]),
-            template_case("gable-and-shed", ROWS[1]),
-            template_case("octagon-cone", ROWS[2]),
-            template_case("barrel-and-emblem", ROWS[3]),
+            recipe_case("saloon", ROWS[0]),
+            recipe_case("gable-and-shed", ROWS[1]),
+            recipe_case("octagon-cone", ROWS[2]),
+            recipe_case("barrel-and-emblem", ROWS[3]),
         ];
         let parse = |value: toml::Value| -> Result<BuildingParams, String> {
             let p: BuildingParams = value
@@ -718,7 +718,7 @@ mod tests {
             Ok(p)
         };
         check_harness(
-            TemplateSpec {
+            RecipeSpec {
                 name: "masses",
                 fit: FitMode::Stretch,
                 floor: FLOOR,

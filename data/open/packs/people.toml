@@ -1,6 +1,6 @@
 # The `people` shape pack (ADR 0069, #2491): the 23 standing crew, posed Modular rigs baked by
 # `mise run bake-people` (#2079, #2124, #2125). Third in the default order
-# `parts, sand3d, people, picks, generated, kenney`; the person generator in props/actors.toml stays the
+# `stunt-gen, sand3d, people, picks, generated, kenney`; the person generator in props/actors.toml stays the
 # fallback for any id without a row here. The web player fetches these models in their own zip, only for
 # a film that names one of these ids (#2491). Rows take the form ./picks.toml's header describes.
 

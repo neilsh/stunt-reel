@@ -35,6 +35,17 @@ test("null, bad JSON and wrong shapes read the default setting", () => {
   expect(readPacks("null", known, defaults)).toEqual(fallback);
 });
 
+test("a saved order or dropped state naming the old parts pack migrates to stunt-gen", () => {
+  const nextKnown = ["stunt-gen", "people"];
+  const nextDefaults = ["stunt-gen", "people"];
+  expect(readPacks('{"order":["people","parts"],"dropped":[]}', nextKnown, nextDefaults))
+    .toEqual({ order: ["people", "stunt-gen"], dropped: [] });
+  expect(readPacks('{"order":["people"],"dropped":["parts"]}', nextKnown, nextDefaults))
+    .toEqual({ order: ["people"], dropped: ["stunt-gen"] });
+  expect(readPacks('{"order":["parts","stunt-gen","people"],"dropped":[]}', nextKnown, nextDefaults))
+    .toEqual({ order: ["stunt-gen", "people"], dropped: [] });
+});
+
 test("serialize round trips through readPacks", () => {
   const setting: PackSetting = { order: ["cars", "base", "people"], dropped: ["planes"] };
   expect(serializePacks(setting)).toBe('{"order":["cars","base","people"],"dropped":["planes"]}');

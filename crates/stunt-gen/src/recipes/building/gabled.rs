@@ -1,4 +1,4 @@
-//! Recipes for the gabled kinds (#2565).
+//! Designs for the gabled kinds (#2565).
 
 use super::{
     ASPHALT, BLUE, BuildingParams, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT, Frame, GOLD, Mass, ROAD,
@@ -367,7 +367,7 @@ struct DeckLevels {
 /// The deck over `uv` and the posts at `at`, each from the ground to its underside.
 ///
 /// This is the mass-level counterpart of [`crate::parts::stilts::stilted_deck`]: that helper
-/// spaces its own posts evenly, which would move the two recipes' explicit positions.
+/// spaces its own posts evenly, which would move the two designs' explicit positions.
 fn raised_deck(
     f: Frame,
     uv: [f32; 4],
@@ -498,8 +498,8 @@ pub(super) fn pier(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
 mod tests {
     use super::*;
     use crate::model::Model;
-    use crate::template::{Site, Template as _};
-    use crate::templates::building::{
+    use crate::recipe::{Recipe as _, Site};
+    use crate::recipes::building::{
         Building, DESIGN_MASSES, Kind, KindParams, check_up_to, design,
     };
 

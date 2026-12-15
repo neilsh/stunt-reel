@@ -178,6 +178,22 @@ _Avoid_: cleanroom
 Its data lives in `data/open/`, and [`assets/packs/CREDITS.md`](assets/packs/CREDITS.md) lists the packs it may draw.
 _Avoid_: stand-in, stand-ins (the old name; the game's `SP_1NODE` far substitute keeps "stand-in")
 
+**Shape pack**: One source of open-model shapes that a prop can draw: a table under `data/open/packs/` or the built-in `generated` pack, tried in the order the player keeps.
+`stunt-gen` builds its rows at load time from `crates/stunt-gen/`; `sand3d`, `people`, `picks` and `kenney` draw baked GLBs.
+_Avoid_: parts pack (the old name of `stunt-gen`), template pack
+
+**Recipe**: A registered whole-prop builder in `stunt-gen` that takes a `Site` and typed `Params` and fills a `Model` that `build_row` finishes into an `OpenModelMesh`; a pack's `[[recipe]]` row names one with `recipe = "..."`, `seed`, `yaw` and `params`.
+The trait is `stunt_gen::Recipe`; unregistered helpers live in `crates/stunt-gen/src/parts/`.
+_Avoid_: template (for a `stunt-gen` builder; it stays sand3d's bake-script word), assembly, generator (the legacy `open_model_gen`), family (a prop cohort)
+
+**Part**: A reusable, unregistered sub-builder in `crates/stunt-gen/src/parts/` over `Box3`, `FaceFrame` and `Colour`, returning a `Model`, `RoofModel`, patches or face frames.
+It is not a placed solid inside a `Model`, a moving span of an `OpenModelMesh`, a composite placement or a pack-credit entry.
+_Avoid_: part for `ShadedSolid`/`Model::solids`, a `MeshJoint`, a `CompositePlacement`, a `CreditEntry`, or a cell of a pack `[[recipe]]` row
+
+**MeshJoint**: One contiguous range of an `OpenModelMesh`'s triangles that turns about a pivot on an axis by a `u16` angle-bank operand, stored in `OpenModelMesh::joints` and lowered to a `JointTurn` for `pose_joints`.
+`PlaneMesh::joints` and `PlaneGeometry::joints()` are the plane toy's counterpart.
+_Avoid_: part, MeshPart
+
 ## Production (authoring)
 
 Vocabulary the handbook uses for the authoring front end.

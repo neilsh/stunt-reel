@@ -70,7 +70,7 @@ pub fn decode_open_models(bytes: &[u8]) -> Result<OpenModels, postcard::Error> {
 mod tests {
     use super::*;
     use crate::test_support::{default_dir, read_open_models};
-    use stunt_core::world::MeshPart;
+    use stunt_core::world::MeshJoint;
 
     /// The committed open models decode equal to the fitted ones, and encode the same twice.
     #[test]
@@ -101,9 +101,9 @@ mod tests {
         decode_open_models(&[0xff; 4]).unwrap_err();
     }
 
-    /// Exact placement and jointed `parts` survive a same-build Postcard round trip.
+    /// Exact placement and joints survive a same-build Postcard round trip.
     #[test]
-    fn exact_bounds_and_parts_roundtrip_through_the_handoff() {
+    fn exact_bounds_and_joints_roundtrip_through_the_handoff() {
         let mut models = read_open_models(&default_dir()).expect("committed open models");
         let mesh = models
             .props
@@ -112,7 +112,7 @@ mod tests {
             .find(|m| !m.triangles.is_empty())
             .expect("a prop mesh");
         mesh.exact_bounds = true;
-        mesh.parts = vec![MeshPart {
+        mesh.joints = vec![MeshJoint {
             triangles: 0..1,
             pivot: [1.0, 2.0, 3.0],
             axis: [0.0, 1.0, 0.0],
@@ -127,6 +127,6 @@ mod tests {
             .filter_map(|p| p.mesh.as_ref())
             .find(|m| m.exact_bounds)
             .expect("exact_bounds survives");
-        assert_eq!(carried.parts.len(), 1);
+        assert_eq!(carried.joints.len(), 1);
     }
 }

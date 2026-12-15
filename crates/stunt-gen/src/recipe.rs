@@ -1,4 +1,4 @@
-//! Templates: a row says what a model is (its parameters and seed); the template decides how
+//! Recipes: a row says what a model is (its parameters and seed); the recipe decides how
 //! to build it within the prop's box and triangle budget.
 
 use core::fmt::Display;
@@ -51,9 +51,9 @@ impl Site {
     }
 }
 
-/// A family of models built from parameters.
-pub trait Template {
-    /// The name a `[[template]]` row gives.
+/// A recipe for a whole prop built from parameters.
+pub trait Recipe {
+    /// The name a `[[recipe]]` row gives.
     const NAME: &'static str;
     /// The fewest triangles it draws recognisably: a budget at or above it is never exceeded.
     const FLOOR: u32;
@@ -64,7 +64,7 @@ pub trait Template {
     /// Builds the model of `p` at `site` into `m`, within `site.budget` triangles.
     fn build(p: &Self::Params, site: &Site, m: &mut Model);
 
-    /// Whether `p` is a row this template can build as it says: the checks a parse cannot make.
+    /// Whether `p` is a row this recipe can build as it says: the checks a parse cannot make.
     ///
     /// # Errors
     /// What is wrong with the row.
@@ -73,22 +73,22 @@ pub trait Template {
     }
 }
 
-/// Declares the registered templates and the row entry points that dispatch to them.
-macro_rules! register_templates {
-    ($($template:path),+ $(,)?) => {
-        /// The templates a row may name.
-        pub const TEMPLATES: [&str; [$(<$template as Template>::NAME),+].len()] = [
-            $(<$template as Template>::NAME),+
+/// Declares the registered recipes and the row entry points that dispatch to them.
+macro_rules! register_recipes {
+    ($($recipe:path),+ $(,)?) => {
+        /// The recipes a row may name.
+        pub const RECIPES: [&str; [$(<$recipe as Recipe>::NAME),+].len()] = [
+            $(<$recipe as Recipe>::NAME),+
         ];
 
-        /// The mesh of the `template` row with parameters `params` at `site`, in metres at the
+        /// The mesh of the `recipe` row with parameters `params` at `site`, in metres at the
         /// box's true size, `y` up, standing on `y = 0`, centred in `x` and `z`
         /// ([`Model::finish_with`]).
         ///
         /// # Errors
-        /// An unknown template, or parameters it does not take.
+        /// An unknown recipe, or parameters it does not take.
         pub fn build_row<'de, D>(
-            template: &str,
+            recipe: &str,
             params: D,
             site: &Site,
         ) -> Result<OpenModelMesh, String>
@@ -96,8 +96,8 @@ macro_rules! register_templates {
             D: Deserializer<'de>,
             D::Error: Display,
         {
-            match template {
-                $(<$template as Template>::NAME => Ok(build::<$template, D>(params, site)?),)+
+            match recipe {
+                $(<$recipe as Recipe>::NAME => Ok(build::<$recipe, D>(params, site)?),)+
                 #[cfg(feature = "test-fixture")]
                 "test_mixed_night" => Ok(mixed_night_fixture()),
                 #[cfg(feature = "test-fixture")]
@@ -110,19 +110,19 @@ macro_rules! register_templates {
             }
         }
 
-        /// Whether `params` are parameters `template` takes.
+        /// Whether `params` are parameters `recipe` takes.
         ///
         /// # Errors
         /// As [`build_row`].
-        pub fn check_row<'de, D>(template: &str, params: D) -> Result<(), String>
+        pub fn check_row<'de, D>(recipe: &str, params: D) -> Result<(), String>
         where
             D: Deserializer<'de>,
             D::Error: Display,
         {
-            match template {
+            match recipe {
                 $(
-                    <$template as Template>::NAME => {
-                        parse::<$template, D>(params)?;
+                    <$recipe as Recipe>::NAME => {
+                        parse::<$recipe, D>(params)?;
                         Ok(())
                     }
                 )+
@@ -136,21 +136,21 @@ macro_rules! register_templates {
     };
 }
 
-register_templates!(
-    crate::templates::tree::Tree,
-    crate::templates::building::Building,
-    crate::templates::channel::Channel,
-    crate::templates::monument::Monument,
-    crate::templates::ramp::Ramp,
-    crate::templates::bin::Bin,
-    crate::templates::wall::Wall,
-    crate::templates::arched_bridge::ArchedBridge,
+register_recipes!(
+    crate::recipes::tree::Tree,
+    crate::recipes::building::Building,
+    crate::recipes::channel::Channel,
+    crate::recipes::monument::Monument,
+    crate::recipes::ramp::Ramp,
+    crate::recipes::bin::Bin,
+    crate::recipes::wall::Wall,
+    crate::recipes::arched_bridge::ArchedBridge,
 );
 
-fn unknown(template: &str) -> String {
+fn unknown(recipe: &str) -> String {
     format!(
-        "no template named {template}; the templates are {}",
-        TEMPLATES.join(", ")
+        "no recipe named {recipe}; the recipes are {}",
+        RECIPES.join(", ")
     )
 }
 
@@ -173,7 +173,7 @@ fn mixed_night_fixture() -> OpenModelMesh {
     model.finish_with([4.0, 4.0, 4.0], FitMode::Exact)
 }
 
-/// A test-only flat `Exact` template built from a layered [`Canvas`](crate::canvas::Canvas), kept
+/// A test-only flat `Exact` recipe built from a layered [`Canvas`](crate::canvas::Canvas), kept
 /// off release builds.
 #[cfg(feature = "test-fixture")]
 mod flat_canvas_fixture {
@@ -181,7 +181,7 @@ mod flat_canvas_fixture {
     use crate::colour::Colour;
     use crate::model::{FitMode, Model};
     use crate::profile::Profile;
-    use crate::template::{Site, Template};
+    use crate::recipe::{Recipe, Site};
 
     /// The base ground colour.
     const BASE: Colour = Colour::rgb(90, 120, 70);
@@ -190,11 +190,11 @@ mod flat_canvas_fixture {
     /// The fixture's lamp palette index.
     const LAMP: u8 = 219;
 
-    /// The `test_flat_canvas` fixture template.
+    /// The `test_flat_canvas` fixture recipe.
     #[derive(Clone, Copy, Debug)]
     pub(super) struct FlatCanvasFixture;
 
-    impl Template for FlatCanvasFixture {
+    impl Recipe for FlatCanvasFixture {
         const NAME: &'static str = "test_flat_canvas";
         const FLOOR: u32 = 19;
         const FIT: FitMode = FitMode::Exact;
@@ -231,7 +231,7 @@ mod flat_canvas_fixture {
     }
 }
 
-fn parse<'de, T: Template, D>(params: D) -> Result<T::Params, String>
+fn parse<'de, T: Recipe, D>(params: D) -> Result<T::Params, String>
 where
     D: Deserializer<'de>,
     D::Error: Display,
@@ -242,7 +242,7 @@ where
     Ok(p)
 }
 
-fn build<'de, T: Template, D>(params: D, site: &Site) -> Result<OpenModelMesh, String>
+fn build<'de, T: Recipe, D>(params: D, site: &Site) -> Result<OpenModelMesh, String>
 where
     D: Deserializer<'de>,
     D::Error: Display,
@@ -271,7 +271,7 @@ pub fn budget(tris: u32, near: u32) -> u32 {
     full.max(tris)
 }
 
-/// A budget ledger: parts spend from it, and one that cannot pay is left out.
+/// A budget ledger: children spend from it, and one that cannot pay is left out.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Budget(pub u32);
 
@@ -317,16 +317,16 @@ mod tests {
     }
 
     #[test]
-    fn an_unknown_template_names_the_known_ones() {
+    fn an_unknown_recipe_names_the_known_ones() {
         let value: toml::Value = toml::from_str("x = 1").unwrap();
         let err = check_row("bridge", value).unwrap_err();
         assert!(err.contains("tree"), "{err}");
     }
 
     #[test]
-    fn the_templates_are_pinned() {
+    fn the_recipes_are_pinned() {
         assert_eq!(
-            TEMPLATES,
+            RECIPES,
             [
                 "tree",
                 "building",
@@ -359,8 +359,8 @@ mod tests {
         let check = check_row("building_kind", params.clone()).unwrap_err();
         let build = build_row("building_kind", params, &site).unwrap_err();
         for err in [check, build] {
-            assert!(err.contains("no template named building_kind"), "{err}");
-            assert!(err.contains("the templates are tree, building"), "{err}");
+            assert!(err.contains("no recipe named building_kind"), "{err}");
+            assert!(err.contains("the recipes are tree, building"), "{err}");
         }
     }
 

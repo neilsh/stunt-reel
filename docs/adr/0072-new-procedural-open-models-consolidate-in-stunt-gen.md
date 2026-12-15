@@ -3,27 +3,27 @@
 ## Status
 
 proposed 2026-12-14 alongside the [consolidation plan](../../work/2026-12/2627_stunt-gen-consolidation/plan.md).
-It amends [ADR 0069](0069-open-models-draw-from-an-ordered-list-of-shape-packs.md)'s static-only pack expectation by permitting v1 articulated moving parts (`MeshPart`) and intrinsic exact-bounds placement for models built from `[[template]]` rows.
+It amends [ADR 0069](0069-open-models-draw-from-an-ordered-list-of-shape-packs.md)'s static-only pack expectation by permitting v1 articulated moving joints (`MeshJoint`) and intrinsic exact-bounds placement for models built from `[[recipe]]` rows.
 
 ## Context
 
-Non-plane procedural open-model generators are split between the legacy unit-box string dispatcher in `crates/stunt-core/src/world/open_model_gen/` (22,602 lines across 31 files at `90848a8d`, plus sibling `open_model_vehicle.rs` and `open_model_person.rs`) and the pure template crate `crates/stunt-gen/` (8,149 lines across 23 files under `src/` at `90848a8d`) that backs `data/open/packs/parts.toml`.
-Keeping legacy `open_model_gen` active for new work leaves geometry duplicated inside `stunt-core` (where untrusted-byte lints apply and `dev` rebuilds are heavier), spreads reusable parts across incompatible unit-box vs. metre conventions, and bypasses `parts.toml`'s parameterized, budget-aware model loading.
-At the same time, moving 22k lines of legacy `open_model_gen` code directly into `crates/stunt-gen/` would pollute agent context with old idioms, and flat ground tiles plus articulated shapes require `OpenModelMesh` placement and joint contracts that the initial `[[template]]` amendment in ADR 0069 left out.
+Non-plane procedural open-model generators are split between the legacy unit-box string dispatcher in `crates/stunt-core/src/world/open_model_gen/` (22,602 lines across 31 files at `90848a8d`, plus sibling `open_model_vehicle.rs` and `open_model_person.rs`) and the pure recipe crate `crates/stunt-gen/` (8,149 lines across 23 files under `src/` at `90848a8d`) that backs `data/open/packs/stunt-gen.toml`.
+Keeping legacy `open_model_gen` active for new work leaves geometry duplicated inside `stunt-core` (where untrusted-byte lints apply and `dev` rebuilds are heavier), spreads reusable parts across incompatible unit-box vs. metre conventions, and bypasses `stunt-gen.toml`'s parameterized, budget-aware model loading.
+At the same time, moving 22k lines of legacy `open_model_gen` code directly into `crates/stunt-gen/` would pollute agent context with old idioms, and flat ground tiles plus articulated shapes require `OpenModelMesh` placement and joint contracts that the initial pack-row amendment in ADR 0069 left out.
 
 ## Decision
 
 * **Consolidate all new procedural models and parts in `stunt-gen`.**
-  All new procedural open-model families, templates, and reusable parts live in `crates/stunt-gen/` and ship as `[[template]]` rows in `data/open/packs/parts.toml`.
+  All new procedural open-model families, recipes, and reusable parts live in `crates/stunt-gen/` and ship as `[[recipe]]` rows in `data/open/packs/stunt-gen.toml`.
   `crates/stunt-core/src/world/open_model_gen/` is soft-frozen: bug fixes to existing legacy shapes remain allowed, while no new generators or families are added there, enforced by review rather than a shrink-only CI gate.
 * **Keep legacy code out of `stunt-gen` and gate deletions on pack compatibility.**
-  Legacy generators remain in `open_model_gen` until superseded by `parts.toml` templates and deleted in family-sized slices after passing the [Legacy Deletion Pack-Compatibility Checklist](../../work/2026-12/2627_stunt-gen-consolidation/plan.md#legacy-deletion-pack-compatibility-checklist) across `generated`, `parts`, default, and affected alternate pack orders (including `split`, `dress`, odd `yaw`, and axis tie-gate allowlists).
+  Legacy generators remain in `open_model_gen` until superseded by `stunt-gen.toml` recipes and deleted in family-sized slices after passing the [Legacy Deletion Pack-Compatibility Checklist](../../work/2026-12/2627_stunt-gen-consolidation/plan.md#legacy-deletion-pack-compatibility-checklist) across `generated`, `stunt-gen`, default, and affected alternate pack orders (including `split`, `dress`, odd `yaw`, and axis tie-gate allowlists).
 * **Follow a `sand3d`-inspired, idiomatic Rust value API with explicit non-goals.**
   `stunt-gen` adopts a `sand3d`-inspired composable vocabulary (`Profile`, `extrude`, `mirror`, `joint`, `facets`/generation-time `Detail`) paired with Rust value types and structural builders (`Box3`, `Frame`, `Layout`, `beam`, `sloped_slab`), using plain Rust structs, enums, inherent methods, a single `Budget` ledger, `[I1]` metres/`y`-up coordinates, and degree-based rotation APIs.
   String-keyed scene graphs, implicit global/thread-local `facets` state, post-process mesh decimation, and 3D boolean CSG (`hole`, `pocket`, `fillet`) are excluded by design; reusable clean parts take precedence over bit-identical output matching legacy generators or earlier baseline digests.
 * **Extend `OpenModelMesh` for exact-bounds placement, night-lit faces, and v1 joints.**
   `OpenModelMesh::exact_bounds` (`#[cfg_attr(feature = "serde", serde(default))]`, false by default) declares an intrinsic unstretched floor-centred placement contract independent of `[pack] keep_orientation`, supporting partial and flat ground tiles built via `Canvas`.
-  `build_template` preserves night-lit palette entries (`is_night_face`, `Look::NightLit`) through snapping and island recolouring, and `stunt-gen` + `pose_joints` support v1 single-joint rigid/uniformly-scaled moving sub-parts (`MeshPart`).
+  `build_recipe` preserves night-lit palette entries (`is_night_face`, `Look::NightLit`) through snapping and island recolouring, and `stunt-gen` + `pose_joints` support v1 single-joint rigid/uniformly-scaled moving joints (`MeshJoint`).
 
 ## Considered options
 
@@ -37,5 +37,5 @@ At the same time, moving 22k lines of legacy `open_model_gen` code directly into
 ## Consequences
 
 * `crates/stunt-gen/` stays small, idiomatic, and self-documented in `crates/stunt-gen/README.md` while growing into the primary long-term procedural prop-model crate (with aircraft planes remaining under `generated` per ADR 0069 until a separate decision).
-* Flat ground tiles (`Canvas`), night-lit control towers, and single-joint vehicles/windmills/buildings can migrate into `parts.toml` without dropping runtime capabilities.
+* Flat ground tiles (`Canvas`), night-lit control towers, and single-joint vehicles/windmills/buildings can migrate into `stunt-gen.toml` without dropping runtime capabilities.
 * Contributors and coding agents follow a single written boundary enforced in review and linked from `AGENTS.md`, `docs/ARCHITECTURE.md`, and `docs/open-models/README.md`.

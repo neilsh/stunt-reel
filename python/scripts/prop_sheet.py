@@ -7,7 +7,7 @@ Usage::
 ``data/open/packs/<name>.toml`` maps a prop id to a model under ``assets/packs/``; the built-in
 ``generated`` pack covers a prop whose row sets ``generator``, ``plane``, ``sprite`` or ``flat``;
 ``data/open/props/`` lists the props. The packs are tried in ``--packs`` order, first covering
-pack wins (default ``parts,sand3d,people,picks,generated,kenney``), and a prop no pack covers draws a wireframe of its box, labelled ``box``.
+pack wins (default ``stunt-gen,sand3d,people,picks,generated,kenney``), and a prop no pack covers draws a wireframe of its box, labelled ``box``.
 For each prop the sheet runs ``stuntreel shape-views`` twice with that shape id: once with
 ``--open-models`` for the stand-in the kit draws, and once without it for the original game
 shape. The two renders sit side by side in one cell, under a label naming the prop id, model
@@ -38,8 +38,8 @@ if TYPE_CHECKING:
 
 #: The archive of every stock shape that ``mise run superset-all`` writes.
 SUPERSET = Path("target") / "linked" / "superset" / "SUPERSET.ALL"
-#: The default pack order (ADR 0069): parts, sand3d, people and picks, the built-in generated pack, then kenney.
-DEFAULT_PACKS = ("parts", "sand3d", "people", "picks", "generated", "kenney")
+#: The default pack order (ADR 0069): stunt-gen, sand3d, people and picks, the built-in generated pack, then kenney.
+DEFAULT_PACKS = ("stunt-gen", "sand3d", "people", "picks", "generated", "kenney")
 #: The built-in pack covering a prop's own generator, plane, sprite or flat shape.
 GENERATED = "generated"
 #: The open model folder whose ``props/`` group files (or one ``props.toml``) list the props.
@@ -198,23 +198,23 @@ def _prop_row(value: object, path: Path, number: int, group: str) -> Prop:
 
 
 def read_assets(path: Path) -> list[AssetRow]:
-    """``path``'s non-dress ``[[asset]]`` rows in file order, then its ``[[template]]`` rows
-    (ADR 0069, #2449), each labelled ``template:<name>``; a ``[[district]]`` row is not one."""
+    """``path``'s non-dress ``[[asset]]`` rows in file order, then its ``[[recipe]]`` rows
+    (ADR 0069, #2449), each labelled ``recipe:<name>``; a ``[[district]]`` row is not one."""
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     rows = data.get("asset", [])
     if not isinstance(rows, list):
         raise TypeError(f"{path}: asset must be an array of tables")
-    templates = data.get("template", [])
-    if not isinstance(templates, list):
-        raise TypeError(f"{path}: template must be an array of tables")
+    recipes = data.get("recipe", [])
+    if not isinstance(recipes, list):
+        raise TypeError(f"{path}: recipe must be an array of tables")
     mapped = [r for number, row in enumerate(rows, 1) for r in _asset_rows(row, path, number)]
-    for number, value in enumerate(templates, 1):
-        what = f"{path}: template row {number}"
+    for number, value in enumerate(recipes, 1):
+        what = f"{path}: recipe row {number}"
         row = _table(value, what)
-        name = row.get("template")
+        name = row.get("recipe")
         if not isinstance(name, str) or not name:
-            raise ValueError(f"{what}: template must be a name")
-        mapped.append(AssetRow(_prop_id(row.get("id"), what), (f"template:{name}",)))
+            raise ValueError(f"{what}: recipe must be a name")
+        mapped.append(AssetRow(_prop_id(row.get("id"), what), (f"recipe:{name}",)))
     return mapped
 
 

@@ -40,10 +40,10 @@ impl PlaneGeometry {
         self.mesh.indices.clone()
     }
 
-    /// The articulated parts, nine floats each (see [`PlaneMesh::parts`]).
+    /// The articulated joints, nine floats each (see [`PlaneMesh::joints`]).
     #[must_use]
-    pub fn parts(&self) -> Vec<f32> {
-        self.mesh.parts.clone()
+    pub fn joints(&self) -> Vec<f32> {
+        self.mesh.joints.clone()
     }
 }
 

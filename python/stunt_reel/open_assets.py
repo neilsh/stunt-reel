@@ -30,7 +30,7 @@ PACKS = PurePosixPath("assets/packs")
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 
 #: The ``PACK.toml`` tables whose keys name a pack's first-level folders.
-_PART_TABLES = ("kits", "packs", "items")
+_CREDIT_TABLES = ("kits", "packs", "items")
 
 
 class OpenAssetsError(Exception):
@@ -38,7 +38,7 @@ class OpenAssetsError(Exception):
 
 
 @dataclass
-class Part:
+class CreditEntry:
     """A kit, pack or item of a pack that the zip draws from."""
 
     name: str
@@ -50,14 +50,14 @@ class Part:
 
 @dataclass
 class PackCredit:
-    """One pack's credit: its ``PACK.toml`` fields and the parts the zip uses."""
+    """One pack's credit: its ``PACK.toml`` fields and the entries the zip uses."""
 
     pack: str
     licence: str
     source: str
     upstream: str
     files: int = 0
-    parts: list[Part] = field(default_factory=list)
+    entries: list[CreditEntry] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
 
@@ -130,8 +130,8 @@ def _licence_files(pack_dir: Path, inner: PurePosixPath) -> list[PurePosixPath]:
     return found
 
 
-def _part(name: str, row: dict[str, Any]) -> Part:
-    return Part(
+def _credit_entry(name: str, row: dict[str, Any]) -> CreditEntry:
+    return CreditEntry(
         name=name,
         url=str(row.get("url", row.get("source", ""))),
         author=str(row.get("author", "")),
@@ -150,15 +150,15 @@ def _credit(pack: str, meta: dict[str, Any], used: Sequence[PurePosixPath]) -> P
         files=len(used),
     )
     tops = {p.parts[0] for p in used if len(p.parts) > 1}
-    for table in _PART_TABLES:
+    for table in _CREDIT_TABLES:
         for name, row in sorted(meta.get(table, {}).items()):
             if name in tops and isinstance(row, dict):
-                credit.parts.append(_part(name, row))
+                credit.entries.append(_credit_entry(name, row))
     # A table named after a folder (kenney's smoke-particles) credits that folder.
     for name in sorted(tops):
         row = meta.get(name)
-        if isinstance(row, dict) and name not in _PART_TABLES:
-            credit.parts.append(_part(name, row))
+        if isinstance(row, dict) and name not in _CREDIT_TABLES:
+            credit.entries.append(_credit_entry(name, row))
     # sand3d credits adapted rows by shape id, the GLB's stem.
     stems = {p.stem.lower() for p in used}
     for key, row in sorted(meta.get("credits", {}).items()):
@@ -173,7 +173,7 @@ def _credit(pack: str, meta: dict[str, Any], used: Sequence[PurePosixPath]) -> P
 
 
 def credits_markdown(packs: Iterable[PackCredit]) -> str:
-    """The zip's ``CREDITS.md``: each pack, its licence and source, and the parts it uses."""
+    """The zip's ``CREDITS.md``: each pack, its licence and source, and the entries it uses."""
     lines = [
         "# Open-model credits",
         "",
@@ -187,17 +187,17 @@ def credits_markdown(packs: Iterable[PackCredit]) -> str:
         if c.upstream:
             lines.append(f"- Upstream: <{c.upstream}>")
         lines.append(f"- Files bundled: {c.files}")
-        for p in c.parts:
+        for entry in c.entries:
             extra = ", ".join(
                 x
                 for x in (
-                    f"by {p.author}" if p.author else "",
-                    p.licence,
-                    f"version {p.version}" if p.version else "",
+                    f"by {entry.author}" if entry.author else "",
+                    entry.licence,
+                    f"version {entry.version}" if entry.version else "",
                 )
                 if x
             )
-            lines.append(f"- {p.name}: <{p.url}>" + (f" ({extra})" if extra else ""))
+            lines.append(f"- {entry.name}: <{entry.url}>" + (f" ({extra})" if extra else ""))
         lines += [f"- {n}" for n in c.notes]
         lines.append("")
     return "\n".join(lines)
@@ -263,7 +263,7 @@ def pack_ids(root: Path, pack: str) -> list[int]:
     except (OSError, tomllib.TOMLDecodeError) as err:
         raise OpenAssetsError(f"{path}: unreadable pack table ({err})") from err
     ids = set()
-    for kind in ("asset", "template"):
+    for kind in ("asset", "recipe"):
         for row in table.get(kind, []):
             ids.update([row["id"]] if "id" in row else [])
             ids.update(row.get("ids", []))

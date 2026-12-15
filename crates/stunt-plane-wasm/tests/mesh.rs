@@ -125,9 +125,9 @@ fn every_plane_row_builds_inside_its_prop_box() {
             "plane {id:#06x} colours are rgb triples"
         );
         assert_eq!(
-            mesh.parts.len() % 9,
+            mesh.joints.len() % 9,
             0,
-            "plane {id:#06x} parts are eight floats each"
+            "plane {id:#06x} joints are nine floats each"
         );
         let vertices = mesh.positions.len() / 3;
         assert!(vertices > 0, "plane {id:#06x} has geometry");
@@ -212,13 +212,13 @@ fn toml_and_json_rows_build_the_same_mesh_and_wrapped_form_parses() {
 }
 
 #[test]
-fn prop_preset_has_one_part_and_jet_has_none() {
+fn prop_preset_has_one_propeller_joint_and_jet_has_none() {
     let min = [-4.0, -0.5, -6.0];
     let max = [4.0, 2.5, 7.0];
     let prop = plane_mesh(&PlaneKind::Prop.spec(), min, max, false).unwrap();
     let vertices = prop.positions.len() as f32 / 3.0;
-    let propellers = |parts: &[f32]| -> Vec<[f32; 9]> {
-        parts
+    let propellers = |joints: &[f32]| -> Vec<[f32; 9]> {
+        joints
             .as_chunks::<9>()
             .0
             .iter()
@@ -226,24 +226,27 @@ fn prop_preset_has_one_part_and_jet_has_none() {
             .copied()
             .collect()
     };
-    let spinning = propellers(&prop.parts);
+    let spinning = propellers(&prop.joints);
     assert_eq!(
         spinning.len(),
         1,
         "the prop preset turns exactly one propeller"
     );
-    let part = spinning[0];
-    let offset = part[6];
-    let count = part[7];
-    assert!(offset >= 0.0 && count > 0.0, "the prop part holds vertices");
+    let joint = spinning[0];
+    let offset = joint[6];
+    let count = joint[7];
+    assert!(
+        offset >= 0.0 && count > 0.0,
+        "the prop joint holds vertices"
+    );
     assert!(
         offset + count <= vertices,
-        "the prop part range {offset}..{} is inside {vertices} vertices",
+        "the prop joint range {offset}..{} is inside {vertices} vertices",
         offset + count
     );
     let jet = plane_mesh(&PlaneKind::Jet.spec(), min, max, false).unwrap();
     assert!(
-        propellers(&jet.parts).is_empty(),
+        propellers(&jet.joints).is_empty(),
         "the jet preset turns no propeller"
     );
 }

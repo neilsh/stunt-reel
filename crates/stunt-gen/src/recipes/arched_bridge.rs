@@ -9,7 +9,7 @@ use serde::Deserialize;
 use crate::parts::curved_band::curved_band;
 use crate::prelude::*;
 
-/// The arched bridge template.
+/// The arched bridge recipe.
 #[derive(Clone, Copy, Debug)]
 pub struct ArchedBridge;
 
@@ -62,7 +62,7 @@ const BENT_BLOCK_H: f32 = 0.12;
 /// Bent curved-band width, as a share of width.
 const BENT_BAND_WIDTH: f32 = 0.30;
 
-impl Template for ArchedBridge {
+impl Recipe for ArchedBridge {
     const NAME: &'static str = "arched_bridge";
     /// The bent's lowest-detail closed assembly.
     const FLOOR: u32 = 120;
@@ -117,9 +117,9 @@ fn bent_band_bounds(bounds: Box3) -> Box3 {
     .unwrap_or(bounds)
 }
 
-/// Adds `part` to `m` when `budget` can pay for it.
-fn add(m: &mut Model, budget: &mut Budget, part: Model) {
-    m.try_add(budget, part);
+/// Adds `child` to `m` when `budget` can pay for it.
+fn add(m: &mut Model, budget: &mut Budget, child: Model) {
+    m.try_add(budget, child);
 }
 
 /// Adds a closed flat-shaded box from `lo` to `hi` when `budget` can pay for it.
@@ -127,9 +127,9 @@ fn add_box(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colou
     let Ok(bounds) = Box3::try_new(lo, hi) else {
         return;
     };
-    let mut part = Model::new();
-    part.add(Solid::box_(bounds), colour, Look::Flat);
-    add(m, budget, part);
+    let mut child = Model::new();
+    child.add(Solid::box_(bounds), colour, Look::Flat);
+    add(m, budget, child);
 }
 
 /// Builds the arched two-leg trestle bent into `m`.
@@ -200,7 +200,7 @@ fn pier_bent(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
 mod tests {
     use super::*;
     use crate::solid::{cross, dot, facet};
-    use crate::testing::{CheckOpts, TemplateCase, check_template};
+    use crate::testing::{CheckOpts, RecipeCase, check_recipe};
     use stunt_core::world::OpenModelMesh;
 
     const FOOTBRIDGE_ROW: &str = r#"{ kind = "footbridge" }"#;
@@ -211,9 +211,9 @@ mod tests {
         doc.get("p").cloned().expect("row value")
     }
 
-    fn case(label: &'static str, text: &'static str) -> TemplateCase<'static, Params> {
+    fn case(label: &'static str, text: &'static str) -> RecipeCase<'static, Params> {
         let params: Params = row(text).try_into().expect("params");
-        TemplateCase {
+        RecipeCase {
             label,
             params,
             toml: text,
@@ -307,7 +307,7 @@ mod tests {
             case("footbridge", FOOTBRIDGE_ROW),
             case("pier-bent", PIER_BENT_ROW),
         ];
-        check_template::<ArchedBridge>(
+        check_recipe::<ArchedBridge>(
             &cases,
             &[(44, 1), (174, 1)],
             CheckOpts {
@@ -461,8 +461,11 @@ mod tests {
             &mut footbridge,
         );
         let direct = footbridge.finish_with([4.0, 6.0, 4.0], FitMode::Exact);
-        let part = footbridge_band.finish_with([4.0, 6.0, 4.0], FitMode::Exact);
-        assert_eq!(direct, part, "footbridge uses the shared part");
+        let shared = footbridge_band.finish_with([4.0, 6.0, 4.0], FitMode::Exact);
+        assert_eq!(
+            direct, shared,
+            "footbridge uses the shared curved_band helper"
+        );
         let direct_band = curved_band(
             bounds,
             bounds.height() * (1.0 - FOOTBRIDGE_DEPTH),
@@ -504,7 +507,7 @@ mod tests {
         assert_eq!(
             total.triangles[..band.triangles.len()],
             band.triangles[..],
-            "bent starts with the shared part"
+            "bent starts with the shared curved_band helper"
         );
         assert_eq!(
             total.corner_colours[..band.triangles.len()],
@@ -516,7 +519,7 @@ mod tests {
         );
         assert!(
             (0..3).any(|axis| (bent_size[axis] - footbridge_size[axis]).abs() > 0.5),
-            "the two kinds give the part distinct bounds: {footbridge_size:?} vs {bent_size:?}"
+            "the two kinds give the helper distinct bounds: {footbridge_size:?} vs {bent_size:?}"
         );
     }
 

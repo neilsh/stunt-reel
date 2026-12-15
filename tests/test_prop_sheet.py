@@ -161,7 +161,7 @@ def _fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
     (packs / "picks.toml").write_text(PICKS_TOML, encoding="utf-8")
     (packs / "kenney.toml").write_text(KENNEY_TOML, encoding="utf-8")
     (packs / "sand3d.toml").write_text("", encoding="utf-8")
-    (packs / "parts.toml").write_text("", encoding="utf-8")
+    (packs / "stunt-gen.toml").write_text("", encoding="utf-8")
     (packs / "people.toml").write_text("", encoding="utf-8")
     (tmp_path / "props.toml").write_text(PROPS_TOML, encoding="utf-8")
     props = tmp_path
@@ -228,17 +228,17 @@ def test_read_packs_keeps_the_order_and_gives_generated_no_rows(tmp_path: Path) 
     ]
 
 
-def test_read_assets_labels_template_rows_by_their_template(tmp_path: Path) -> None:
-    path = tmp_path / "parts.toml"
+def test_read_assets_labels_recipe_rows_by_their_recipe(tmp_path: Path) -> None:
+    path = tmp_path / "stunt-gen.toml"
     path.write_text(
-        "[pack]\nkeep_orientation = true\n\n[[template]]\nid = 0x021E\n"
-        'template = "tree"\nparams = { species = "round", leaf = "#647718" }\n',
+        "[pack]\nkeep_orientation = true\n\n[[recipe]]\nid = 0x021E\n"
+        'recipe = "tree"\nparams = { species = "round", leaf = "#647718" }\n',
         encoding="utf-8",
     )
 
     rows = prop_sheet.read_assets(path)
 
-    assert [(row.prop_id, row.models) for row in rows] == [(0x021E, ("template:tree",))]
+    assert [(row.prop_id, row.models) for row in rows] == [(0x021E, ("recipe:tree",))]
 
 
 def test_read_packs_rejects_a_missing_table(tmp_path: Path) -> None:
@@ -472,7 +472,7 @@ def test_a_composite_row_is_not_a_prop_mapping_and_its_model_names_a_cell(
 ) -> None:
     path = tmp_path / "prop_assets.toml"
     path.write_text(
-        '[[composite]]\nname = "tower"\nparts = [{ model = "a.glb", min = [0, 0, 0],'
+        '[[composite]]\nname = "tower"\nplacements = [{ model = "a.glb", min = [0, 0, 0],'
         ' max = [1, 1, 1] }]\n[[asset]]\nid = 0x1100\nmodels = ["composite:tower"]\n',
         encoding="utf-8",
     )

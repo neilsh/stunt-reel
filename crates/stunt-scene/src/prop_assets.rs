@@ -34,7 +34,7 @@ struct AssetsFile {
 }
 
 /// A table pack, `packs/<name>.toml`: id rows of models, the composites they name, and id rows
-/// a built-in template builds (ADR 0069, #2449).
+/// a built-in recipe builds (ADR 0069, #2449).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PackFile {
@@ -45,25 +45,25 @@ pub(crate) struct PackFile {
     #[serde(default)]
     composite: Vec<CompositeRow>,
     #[serde(default)]
-    pub(crate) template: Vec<TemplateRow>,
+    pub(crate) recipe: Vec<RecipeRow>,
 }
 
-/// A prop id whose model a [`stunt_gen`] template builds at load time from `params`, at the
+/// A prop id whose model a [`stunt_gen`] recipe builds at load time from `params`, at the
 /// prop's box and its `shapes.csv` triangle budget ([`stunt_gen::budget`]).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-pub(crate) struct TemplateRow {
+pub(crate) struct RecipeRow {
     pub(crate) id: u16,
-    /// The template's name ([`stunt_gen::TEMPLATES`]).
-    pub(crate) template: String,
-    /// The seed the template varies the model by; the id when absent.
+    /// The recipe's name ([`stunt_gen::RECIPES`]).
+    pub(crate) recipe: String,
+    /// The seed the recipe varies the model by; the id when absent.
     #[serde(default)]
     pub(crate) seed: Option<u32>,
     /// Half turns as quarter turns about `+y`: 0 or 2, since the model is built at its box's
     /// size and an odd turn would swap its width and length.
     #[serde(default)]
     pub(crate) yaw: u8,
-    /// What the model is, as the template reads it.
+    /// What the model is, as the recipe reads it.
     pub(crate) params: toml::Table,
 }
 
@@ -82,20 +82,20 @@ pub(crate) fn parse_pack(text: &str) -> Result<PackFile, String> {
     let file: PackFile = toml::from_str(text).map_err(|e| e.to_string())?;
     check_composites(&file.composite, &file.asset)?;
     check_pack_rows(&file.asset)?;
-    check_template_rows(&file.template, &file.asset)?;
+    check_recipe_rows(&file.recipe, &file.asset)?;
     Ok(file)
 }
 
-/// Rejects a template row whose template is unknown or does not take its params, whose yaw is
+/// Rejects a recipe row whose recipe is unknown or does not take its params, whose yaw is
 /// odd or past a turn, or whose id another row of the pack also names.
-fn check_template_rows(rows: &[TemplateRow], assets: &[AssetRow]) -> Result<(), String> {
+fn check_recipe_rows(rows: &[RecipeRow], assets: &[AssetRow]) -> Result<(), String> {
     for (i, row) in rows.iter().enumerate() {
         let id = row.id;
-        stunt_gen::check_row(&row.template, toml::Value::Table(row.params.clone()))
-            .map_err(|e| format!("template row {id:#06X}: {e}"))?;
+        stunt_gen::check_row(&row.recipe, toml::Value::Table(row.params.clone()))
+            .map_err(|e| format!("recipe row {id:#06X}: {e}"))?;
         if row.yaw % 2 != 0 || row.yaw > 2 {
             return Err(format!(
-                "template row {id:#06X}: yaw is 0 or 2, not {}",
+                "recipe row {id:#06X}: yaw is 0 or 2, not {}",
                 row.yaw
             ));
         }
@@ -109,7 +109,7 @@ fn check_template_rows(rows: &[TemplateRow], assets: &[AssetRow]) -> Result<(), 
 /// One model of a [`CompositeRow`], placed in the box from `min` to `max` (metres).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
-struct CompositePart {
+struct CompositePlacement {
     model: String,
     min: [f32; 3],
     max: [f32; 3],
@@ -118,39 +118,39 @@ struct CompositePart {
     yaw: u8,
 }
 
-/// A model built at load time from placed `parts`, named by `models = ["composite:<name>"]` in
-/// an asset row (#2207); the parts' boxes together give its extents.
+/// A model built at load time from its `placements`, named by `models = ["composite:<name>"]` in
+/// an asset row (#2207); the placements' boxes together give its extents.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 struct CompositeRow {
     name: String,
-    parts: Vec<CompositePart>,
+    placements: Vec<CompositePlacement>,
 }
 
 /// The prefix of a `models` entry that names a [`CompositeRow`].
 const COMPOSITE_PREFIX: &str = "composite:";
 
-/// `composite`'s parts, each of `load`'s mesh fitted into its box and merged into one mesh.
-/// Jointed inputs are rejected before fitting can strip their parts.
-fn compose_parts(
+/// `composite`'s placements, each of `load`'s mesh fitted into its box and merged into one mesh.
+/// Jointed inputs are rejected before fitting can strip their joints.
+fn compose_placements(
     composite: &CompositeRow,
-    mut load: impl FnMut(&CompositePart) -> Result<OpenModelMesh, String>,
+    mut load: impl FnMut(&CompositePlacement) -> Result<OpenModelMesh, String>,
     snap: &[(u8, u8, u8); 256],
 ) -> Result<OpenModelMesh, String> {
-    let mut parts = Vec::new();
-    for part in &composite.parts {
-        let mesh = load(part)?;
+    let mut placed = Vec::new();
+    for placement in &composite.placements {
+        let mesh = load(placement)?;
         reject_jointed(&mesh)?;
-        let mesh = mesh.fitted(part.min, part.max);
+        let mesh = mesh.fitted(placement.min, placement.max);
         let all = (0..mesh.triangles.len()).collect();
-        parts.push((mesh, all));
+        placed.push((mesh, all));
     }
-    merge(&parts, snap)
+    merge(&placed, snap)
 }
 
-/// Rejects a jointed mesh input before a fit or merge discards its parts.
+/// Rejects a jointed mesh input before a fit or merge discards its joints.
 fn reject_jointed(mesh: &OpenModelMesh) -> Result<(), String> {
-    if mesh.parts.is_empty() {
+    if mesh.joints.is_empty() {
         Ok(())
     } else {
         Err("cannot merge a jointed mesh into a compound model".to_owned())
@@ -292,18 +292,23 @@ impl AssetRow {
 /// Rejects a malformed `[[composite]]`, or a `composite:` model of `rows` no composite builds.
 fn check_composites(composites: &[CompositeRow], rows: &[AssetRow]) -> Result<(), String> {
     for (i, composite) in composites.iter().enumerate() {
-        if composite.parts.is_empty() {
-            return Err(format!("composite {} has no parts", composite.name));
+        if composite.placements.is_empty() {
+            return Err(format!("composite {} has no placements", composite.name));
         }
         if composites.iter().take(i).any(|c| c.name == composite.name) {
             return Err(format!("composite {} is named twice", composite.name));
         }
-        for part in &composite.parts {
-            if part.model.starts_with(COMPOSITE_PREFIX) {
-                return Err("a composite part is a model, not a composite".to_owned());
+        for placement in &composite.placements {
+            if placement.model.starts_with(COMPOSITE_PREFIX) {
+                return Err("a composite placement is a model, not a composite".to_owned());
             }
-            if part.min.iter().zip(&part.max).any(|(lo, hi)| lo >= hi) {
-                return Err("a composite part's min is below its max".to_owned());
+            if placement
+                .min
+                .iter()
+                .zip(&placement.max)
+                .any(|(lo, hi)| lo >= hi)
+            {
+                return Err("a composite placement's min is below its max".to_owned());
             }
         }
     }
@@ -486,9 +491,16 @@ impl Loader<'_, '_> {
             .find(|c| c.name == name)
             .ok_or_else(|| format!("no composite named {name}"))?;
         let snap = self.snap;
-        let mut m = compose_parts(
+        let mut m = compose_placements(
             composite,
-            |part| self.file(&part.model, part.yaw, row.tint, row.texture.as_ref()),
+            |placement| {
+                self.file(
+                    &placement.model,
+                    placement.yaw,
+                    row.tint,
+                    row.texture.as_ref(),
+                )
+            },
             snap,
         )?;
         m.yaw_quarters = row.yaw % 4;
@@ -535,7 +547,7 @@ pub fn apply_prop_assets(
         Some(row) => Some((row, letter_tokens(assets)?)),
         None => None,
     };
-    // Each prop id's `(tris, near)` from `shapes.csv`, read once the first template row needs it.
+    // Each prop id's `(tris, near)` from `shapes.csv`, read once the first recipe row needs it.
     let mut budgets: Option<HashMap<u16, (u32, u32)>> = None;
     for p in props.iter_mut() {
         let resolved = resolve(&packs, p);
@@ -593,7 +605,7 @@ pub fn apply_prop_assets(
                 p.mesh = Some(mesh);
                 p.plane = None;
             }
-            Resolved::Template {
+            Resolved::Recipe {
                 name,
                 file: pack,
                 row,
@@ -603,7 +615,7 @@ pub fn apply_prop_assets(
                     None => budgets.insert(shape_budgets(assets)?),
                 };
                 let (tris, near) = budgets.get(&p.id).copied().unwrap_or((0, 0));
-                let mut mesh = build_template(row, p, stunt_gen::budget(tris, near), snap, island)
+                let mut mesh = build_recipe(row, p, stunt_gen::budget(tris, near), snap, island)
                     .map_err(|e| format!("packs/{name}.toml: {e}"))?;
                 mesh.keep_orientation = pack.pack.keep_orientation;
                 p.mesh = Some(mesh);
@@ -690,8 +702,8 @@ pub fn apply_prop_assets(
 /// `row`'s model built at `p`'s box within `budget` triangles, turned by its `yaw`, each
 /// triangle's palette index the nearest of `snap` to its corners' mean colour and its corner
 /// colours recoloured to `island`, as [`load_glb`] treats a baked model's.
-pub(crate) fn build_template(
-    row: &TemplateRow,
+pub(crate) fn build_recipe(
+    row: &RecipeRow,
     p: &PropOpenModel,
     budget: u32,
     snap: &[(u8, u8, u8); 256],
@@ -707,7 +719,7 @@ pub(crate) fn build_template(
         && (height > 0.0 || (p.flat && height == 0.0));
     if !valid_size {
         return Err(format!(
-            "prop {:#06X} has an invalid box for its template row",
+            "prop {:#06X} has an invalid box for its recipe row",
             p.id
         ));
     }
@@ -723,14 +735,14 @@ pub(crate) fn build_template(
         seed: row.seed.unwrap_or_else(|| u32::from(p.id)),
         budget,
     };
-    let mesh = stunt_gen::build_row(&row.template, toml::Value::Table(row.params.clone()), &site)
-        .map_err(|e| format!("template row {:#06X}: {e}", row.id))?;
-    Ok(snap_template_mesh(mesh, row.yaw, snap, island))
+    let mesh = stunt_gen::build_row(&row.recipe, toml::Value::Table(row.params.clone()), &site)
+        .map_err(|e| format!("recipe row {:#06X}: {e}", row.id))?;
+    Ok(snap_recipe_mesh(mesh, row.yaw, snap, island))
 }
 
 /// Snaps `mesh`'s triangles to `snap` and recolours its corner colours to `island`, leaving
 /// night-lit faces and their corner colours untouched.
-fn snap_template_mesh(
+fn snap_recipe_mesh(
     mut mesh: OpenModelMesh,
     yaw: u8,
     snap: &[(u8, u8, u8); 256],
@@ -1481,7 +1493,7 @@ mod tests {
     }
 
     /// The mesh `model` draws as in a committed pack whose composites are `composites`: a
-    /// `composite:<name>` model composed from its parts, any other model loaded from
+    /// `composite:<name>` model composed from its placements, any other model loaded from
     /// `assets/packs/`.
     fn load_mapped(
         root: &std::path::Path,
@@ -1498,7 +1510,12 @@ mod tests {
                 .iter()
                 .find(|c| c.name == name)
                 .expect("composite named");
-            compose_parts(composite, |part| Ok(load(&part.model)), &MODE_13H_PALETTE).expect(model)
+            compose_placements(
+                composite,
+                |placement| Ok(load(&placement.model)),
+                &MODE_13H_PALETTE,
+            )
+            .expect(model)
         } else {
             load(model)
         }
@@ -1582,7 +1599,7 @@ mod tests {
     }
 
     use super::*;
-    use crate::packs::{axis_gates, parts_gates};
+    use crate::packs::{axis_gates, stunt_gen_gates};
     use stunt_core::contracts::{SCENERY_PROP, SodModelIr, VERTEX_FLAG_LINE};
     use stunt_core::sod::ShadeLight;
     use stunt_core::world::{GROUND_NODE, LodSpan, WorldInputs, build_world};
@@ -2012,7 +2029,7 @@ mod tests {
     fn prop_assets_rejects_id_rows_and_composites() {
         for bad in [
             "[[asset]]\nid = 1\nmodels = [\"m.glb\"]\n",
-            "[[composite]]\nname = \"a\"\nparts = []\n",
+            "[[composite]]\nname = \"a\"\nplacements = []\n",
             "[pack]\nkeep_orientation = true\n",
         ] {
             let checked = toml::from_str::<AssetsFile>(bad)
@@ -2231,18 +2248,18 @@ mod tests {
             .expect("a valid split row");
     }
 
-    const TREE_ROW: &str = "[[template]]\nid = 1\ntemplate = \"tree\"\n\
+    const TREE_ROW: &str = "[[recipe]]\nid = 1\nrecipe = \"tree\"\n\
         params = { species = \"round\", leaf = \"#647718\" }\n";
 
     #[test]
-    fn a_pack_table_rejects_bad_template_rows() {
-        parse_pack(TREE_ROW).expect("a valid template row");
+    fn a_pack_table_rejects_bad_recipe_rows() {
+        parse_pack(TREE_ROW).expect("a valid recipe row");
         for bad in [
             TREE_ROW.replace("tree", "bridge"),
-            "[[template]]\nid = 1\ntemplate = \"building_kind\"\n\
+            "[[recipe]]\nid = 1\nrecipe = \"building_kind\"\n\
                 params = { kind = \"warehouse\" }\n"
                 .to_owned(),
-            "[[template]]\nid = 1\ntemplate = \"building\"\n\
+            "[[recipe]]\nid = 1\nrecipe = \"building\"\n\
                 params = { wall = \"#808080\", masses = [ { box = [0, 0, 1, 1], h = 1 } ] }\n"
                 .to_owned(),
             TREE_ROW.replace("round", "oak"),
@@ -2255,24 +2272,24 @@ mod tests {
         }
     }
 
-    /// A template row's model fills its prop's box within the `shapes.csv` budget, keeps its
+    /// A recipe row's model fills its prop's box within the `shapes.csv` budget, keeps its
     /// orientation, turns by its yaw and takes palette indices from the snap.
     #[test]
-    fn a_template_row_builds_its_model_within_its_budget() {
+    fn a_recipe_row_builds_its_model_within_its_budget() {
         let table = format!("[pack]\nkeep_orientation = true\n\n{TREE_ROW}yaw = 2\n");
         let shapes = "id,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,tris,near\n\
             0x0001,0,0,0,4,9,3,,,6,2000\n";
         let source = mem_source(
             &[
-                ("open/packs/parts.toml", &table),
+                ("open/packs/stunt-gen.toml", &table),
                 ("open/shapes.csv", shapes),
             ],
             &[],
         );
         let mut tree = car(1, None);
         tree.max = [4.0, 9.0, 3.0];
-        let after = applied(&source, "parts", vec![tree]).expect("applies");
-        let mesh = after[0].mesh.as_ref().expect("a template mesh");
+        let after = applied(&source, "stunt-gen", vec![tree]).expect("applies");
+        let mesh = after[0].mesh.as_ref().expect("a recipe mesh");
         assert!(mesh.keep_orientation, "kept orientation");
         assert_eq!(mesh.yaw_quarters, 2, "the row's yaw");
         // budget(6, 2000): 60 tris, the share floor.
@@ -2336,7 +2353,7 @@ mod tests {
     }
 
     /// Under the default order each committed prop draws from its pack: 1,960 `generated`,
-    /// 234 `parts` (134 trees, 98 block buildings, the Secretariat `0x072B` among them, #2565,
+    /// 234 `stunt-gen` (134 trees, 98 block buildings, the Secretariat `0x072B` among them, #2565,
     /// and the two #2637 arched bridges),
     /// 140 `sand3d` (`0x3F53`, the 21 cars, the 63 houses, the 45 towers and the 10 boats),
     /// 23 `people`, 10 `picks`, 17 `kenney` (of 261 it covers), and the floor for `0x0101` alone.
@@ -2352,7 +2369,7 @@ mod tests {
         for p in &props {
             let name = match resolve(&packs, p) {
                 Resolved::Generated => crate::packs::GENERATED,
-                Resolved::Table { name, .. } | Resolved::Template { name, .. } => name,
+                Resolved::Table { name, .. } | Resolved::Recipe { name, .. } => name,
                 Resolved::Floor => {
                     floor.push(p.id);
                     "floor"
@@ -2364,10 +2381,10 @@ mod tests {
             ("floor", 1),
             ("generated", 1960),
             ("kenney", 17),
-            ("parts", 234),
             ("people", 23),
             ("picks", 10),
             ("sand3d", 140),
+            ("stunt-gen", 234),
         ];
         assert_eq!(counts.into_iter().collect::<Vec<_>>(), want);
         assert_eq!(floor, [0x0101]);
@@ -2436,42 +2453,49 @@ mod tests {
             assert_eq!(budget, want_budget, "budget for {id:#06X}");
 
             let orders = [
-                ("default", PackOrder::default(), "parts"),
-                ("parts", PackOrder::parse("parts").expect("order"), "parts"),
+                ("default", PackOrder::default(), "stunt-gen"),
+                (
+                    "stunt-gen",
+                    PackOrder::parse("stunt-gen").expect("order"),
+                    "stunt-gen",
+                ),
                 (
                     "generated",
                     PackOrder::parse("generated").expect("order"),
                     "generated",
                 ),
                 (
-                    "parts,generated",
-                    PackOrder::parse("parts,generated").expect("order"),
-                    "parts",
+                    "stunt-gen,generated",
+                    PackOrder::parse("stunt-gen,generated").expect("order"),
+                    "stunt-gen",
                 ),
                 (
-                    "generated,parts",
-                    PackOrder::parse("generated,parts").expect("order"),
+                    "generated,stunt-gen",
+                    PackOrder::parse("generated,stunt-gen").expect("order"),
                     "generated",
                 ),
                 (
-                    "kenney,generated,parts",
-                    PackOrder::parse("kenney,generated,parts").expect("order"),
+                    "kenney,generated,stunt-gen",
+                    PackOrder::parse("kenney,generated,stunt-gen").expect("order"),
                     "generated",
                 ),
                 (
-                    "kenney,parts,generated",
-                    PackOrder::parse("kenney,parts,generated").expect("order"),
-                    "parts",
+                    "kenney,stunt-gen,generated",
+                    PackOrder::parse("kenney,stunt-gen,generated").expect("order"),
+                    "stunt-gen",
                 ),
             ];
-            let mut template_mesh: Option<OpenModelMesh> = None;
+            let mut recipe_mesh: Option<OpenModelMesh> = None;
             for (label, order, want) in orders {
                 let packs = read_packs(&assets, &order).expect("packs read");
                 let winner = match resolve(&packs, prop) {
-                    Resolved::Template { name, file, row } => {
-                        assert_eq!(name, "parts", "{id:#06X} {label}");
-                        assert!(file.pack.keep_orientation, "parts pack keeps orientation");
-                        assert_eq!(row.template, "arched_bridge", "{id:#06X} {label}");
+                    Resolved::Recipe { name, file, row } => {
+                        assert_eq!(name, "stunt-gen", "{id:#06X} {label}");
+                        assert!(
+                            file.pack.keep_orientation,
+                            "stunt-gen pack keeps orientation"
+                        );
+                        assert_eq!(row.recipe, "arched_bridge", "{id:#06X} {label}");
                         assert_eq!(row.yaw, 0, "{id:#06X} {label}");
                         assert!(row.seed.is_none(), "{id:#06X} {label}: default seed");
                         assert_eq!(
@@ -2479,7 +2503,7 @@ mod tests {
                             Some(kind),
                             "{id:#06X} {label}"
                         );
-                        let mesh = build_template(row, prop, budget, &MODE_13H_PALETTE, None)
+                        let mesh = build_recipe(row, prop, budget, &MODE_13H_PALETTE, None)
                             .unwrap_or_else(|e| panic!("{id:#06X} {label}: {e}"));
                         assert!(mesh.keep_orientation, "{id:#06X} {label}");
                         assert_eq!(mesh.yaw_quarters, 0, "{id:#06X} {label}");
@@ -2491,7 +2515,7 @@ mod tests {
                         let (mlo, mhi) = pilot_bounds(&mesh);
                         assert!(
                             mhi[2] - mlo[2] > mhi[0] - mlo[0],
-                            "{id:#06X} {label}: template is Z-long"
+                            "{id:#06X} {label}: recipe is Z-long"
                         );
                         assert!(
                             mesh.triangles.len() <= usize::try_from(budget).expect("u32 usize"),
@@ -2509,12 +2533,12 @@ mod tests {
                                 prop.max
                             );
                         }
-                        if let Some(first) = &template_mesh {
-                            assert_eq!(first, &mesh, "{id:#06X} {label}: deterministic template");
+                        if let Some(first) = &recipe_mesh {
+                            assert_eq!(first, &mesh, "{id:#06X} {label}: deterministic recipe");
                         } else {
-                            template_mesh = Some(mesh);
+                            recipe_mesh = Some(mesh);
                         }
-                        "parts"
+                        "stunt-gen"
                     }
                     Resolved::Generated => {
                         let mesh = prop.mesh.as_ref().expect("generated mesh");
@@ -2539,8 +2563,8 @@ mod tests {
                 };
                 assert_eq!(winner, want, "{id:#06X} {label}");
                 assert!(
-                    template_mesh.is_some() || want != "parts",
-                    "{id:#06X} {label}: built the template mesh"
+                    recipe_mesh.is_some() || want != "stunt-gen",
+                    "{id:#06X} {label}: built the recipe mesh"
                 );
                 let mut loaded_props = vec![prop.clone()];
                 let mut loaded_features = base_features.clone();
@@ -2558,11 +2582,11 @@ mod tests {
                 assert!(loaded.dressing.is_none(), "{id:#06X} {label}: no dressing");
                 assert!(loaded.scatter.is_none(), "{id:#06X} {label}: no scatter");
                 let loaded_mesh = loaded.mesh.as_ref().expect("applied mesh");
-                if want == "parts" {
+                if want == "stunt-gen" {
                     assert_eq!(
                         loaded_mesh,
-                        template_mesh.as_ref().expect("template mesh"),
-                        "{id:#06X} {label}: apply_prop_assets built template mesh"
+                        recipe_mesh.as_ref().expect("recipe mesh"),
+                        "{id:#06X} {label}: apply_prop_assets built recipe mesh"
                     );
                 } else {
                     assert_eq!(
@@ -2575,10 +2599,10 @@ mod tests {
         }
     }
 
-    /// The ten #2576 named recipes resolve from `parts` in the default order, keep their
+    /// The ten #2576 named recipes resolve from `stunt-gen` in the default order, keep their
     /// generated fallbacks, and follow pack precedence in forward, reverse and alternate orders.
     #[test]
-    fn migrated_parts_rows_resolve_by_pack_order_and_keep_the_generated_fallback() {
+    fn migrated_recipe_rows_resolve_by_pack_order_and_keep_the_generated_fallback() {
         let root = crate::test_support::workspace_root();
         let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
         let source = crate::test_support::repo_source();
@@ -2647,34 +2671,34 @@ mod tests {
         };
         let orders = [
             ("default", PackOrder::default()),
-            ("parts", PackOrder::parse("parts").expect("order")),
+            ("stunt-gen", PackOrder::parse("stunt-gen").expect("order")),
             ("generated", PackOrder::parse("generated").expect("order")),
             (
-                "parts,generated",
-                PackOrder::parse("parts,generated").expect("order"),
+                "stunt-gen,generated",
+                PackOrder::parse("stunt-gen,generated").expect("order"),
             ),
             (
-                "generated,parts",
-                PackOrder::parse("generated,parts").expect("order"),
+                "generated,stunt-gen",
+                PackOrder::parse("generated,stunt-gen").expect("order"),
             ),
             (
-                "kenney,generated,parts",
-                PackOrder::parse("kenney,generated,parts").expect("order"),
+                "kenney,generated,stunt-gen",
+                PackOrder::parse("kenney,generated,stunt-gen").expect("order"),
             ),
             (
-                "kenney,parts,generated",
-                PackOrder::parse("kenney,parts,generated").expect("order"),
+                "kenney,stunt-gen,generated",
+                PackOrder::parse("kenney,stunt-gen,generated").expect("order"),
             ),
             (
                 "reverse-default",
-                PackOrder::parse("kenney,generated,picks,people,sand3d,parts").expect("order"),
+                PackOrder::parse("kenney,generated,picks,people,sand3d,stunt-gen").expect("order"),
             ),
             (
                 "alternate",
-                PackOrder::parse("people,kenney,sand3d,picks,generated,parts").expect("order"),
+                PackOrder::parse("people,kenney,sand3d,picks,generated,stunt-gen").expect("order"),
             ),
         ];
-        for &(id, generator, template, kind, seed, want_budget) in &cases {
+        for &(id, generator, recipe, kind, seed, want_budget) in &cases {
             let prop = props
                 .iter()
                 .find(|p| p.id == id)
@@ -2694,34 +2718,34 @@ mod tests {
                 .unwrap_or_else(|| panic!("no shape row {id:#06X}"));
             let budget = stunt_gen::budget(shape.tris.unwrap_or(0), shape.near);
             assert_eq!(budget, want_budget, "budget for {id:#06X}");
-            let mut template_mesh: Option<OpenModelMesh> = None;
+            let mut recipe_mesh: Option<OpenModelMesh> = None;
             for (label, order) in &orders {
                 let packs = read_packs(&assets, order).expect("packs read");
                 let kenney = kenney_covers(id);
-                let want = match *label {
-                    "default" | "parts" | "parts,generated" => "parts",
-                    "kenney,parts,generated" => {
-                        if kenney {
-                            "kenney"
-                        } else {
-                            "parts"
+                let want =
+                    match *label {
+                        "default" | "stunt-gen" | "stunt-gen,generated" => "stunt-gen",
+                        "kenney,stunt-gen,generated" => {
+                            if kenney {
+                                "kenney"
+                            } else {
+                                "stunt-gen"
+                            }
                         }
-                    }
-                    "generated" | "generated,parts" => "generated",
-                    "kenney,generated,parts" | "reverse-default" | "alternate" => {
-                        if kenney {
-                            "kenney"
-                        } else {
-                            "generated"
+                        "generated" | "generated,stunt-gen" => "generated",
+                        "kenney,generated,stunt-gen" | "reverse-default" | "alternate" => {
+                            if kenney { "kenney" } else { "generated" }
                         }
-                    }
-                    other => panic!("unexpected order label {other}"),
-                };
+                        other => panic!("unexpected order label {other}"),
+                    };
                 let winner = match resolve(&packs, prop) {
-                    Resolved::Template { name, file, row } => {
-                        assert_eq!(name, "parts", "{id:#06X} {label}");
-                        assert!(file.pack.keep_orientation, "parts pack keeps orientation");
-                        assert_eq!(row.template, template, "{id:#06X} {label}");
+                    Resolved::Recipe { name, file, row } => {
+                        assert_eq!(name, "stunt-gen", "{id:#06X} {label}");
+                        assert!(
+                            file.pack.keep_orientation,
+                            "stunt-gen pack keeps orientation"
+                        );
+                        assert_eq!(row.recipe, recipe, "{id:#06X} {label}");
                         assert_eq!(row.seed, Some(seed), "{id:#06X} {label}");
                         assert_eq!(row.yaw, 0, "{id:#06X} {label}");
                         assert_eq!(
@@ -2730,7 +2754,7 @@ mod tests {
                             "{id:#06X} {label}"
                         );
                         assert!(!row.params.contains_key("masses"), "{id:#06X} {label}");
-                        let mesh = build_template(row, prop, budget, &MODE_13H_PALETTE, None)
+                        let mesh = build_recipe(row, prop, budget, &MODE_13H_PALETTE, None)
                             .unwrap_or_else(|e| panic!("{id:#06X} {label}: {e}"));
                         assert!(mesh.keep_orientation, "{id:#06X} {label}");
                         assert_eq!(mesh.yaw_quarters, 0, "{id:#06X} {label}");
@@ -2755,12 +2779,12 @@ mod tests {
                                 prop.max
                             );
                         }
-                        if let Some(first) = &template_mesh {
-                            assert_eq!(first, &mesh, "{id:#06X} {label}: deterministic template");
+                        if let Some(first) = &recipe_mesh {
+                            assert_eq!(first, &mesh, "{id:#06X} {label}: deterministic recipe");
                         } else {
-                            template_mesh = Some(mesh);
+                            recipe_mesh = Some(mesh);
                         }
-                        "parts"
+                        "stunt-gen"
                     }
                     Resolved::Generated => {
                         let mesh = prop.mesh.as_ref().expect("generated mesh");
@@ -2775,8 +2799,8 @@ mod tests {
                 };
                 assert_eq!(winner, want, "{id:#06X} {label}");
                 assert!(
-                    template_mesh.is_some() || want != "parts",
-                    "{id:#06X} {label}: built the template mesh"
+                    recipe_mesh.is_some() || want != "stunt-gen",
+                    "{id:#06X} {label}: built the recipe mesh"
                 );
                 let mut loaded_props = vec![prop.clone()];
                 let mut loaded_features = base_features.clone();
@@ -2795,10 +2819,10 @@ mod tests {
                 assert!(loaded.scatter.is_none(), "{id:#06X} {label}: no scatter");
                 let loaded_mesh = loaded.mesh.as_ref().expect("applied mesh");
                 match want {
-                    "parts" => assert_eq!(
+                    "stunt-gen" => assert_eq!(
                         loaded_mesh,
-                        template_mesh.as_ref().expect("template mesh"),
-                        "{id:#06X} {label}: apply_prop_assets built template mesh"
+                        recipe_mesh.as_ref().expect("recipe mesh"),
+                        "{id:#06X} {label}: apply_prop_assets built recipe mesh"
                     ),
                     "generated" => assert_eq!(
                         loaded_mesh,
@@ -2980,24 +3004,24 @@ mod tests {
         let part = "{ model = \"m.glb\", min = [0, 0, 0], max = [1, 1, 1] }";
         let check = |text: &str| parse_pack(text);
         let ok = format!(
-            "[[composite]]\nname = \"a\"\nparts = [{part}]\n\
+            "[[composite]]\nname = \"a\"\nplacements = [{part}]\n\
              [[asset]]\nid = 1\nmodels = [\"composite:a\"]\n"
         );
         check(&ok).expect("a valid composite row");
         for bad in [
-            "[[composite]]\nname = \"a\"\nparts = []\n".to_owned(),
-            format!("[[composite]]\nname = \"a\"\nparts = [{part}]\n[[composite]]\nname = \"a\"\nparts = [{part}]\n"),
-            "[[composite]]\nname = \"a\"\nparts = [{ model = \"composite:b\", min = [0, 0, 0], max = [1, 1, 1] }]\n"
+            "[[composite]]\nname = \"a\"\nplacements = []\n".to_owned(),
+            format!("[[composite]]\nname = \"a\"\nplacements = [{part}]\n[[composite]]\nname = \"a\"\nplacements = [{part}]\n"),
+            "[[composite]]\nname = \"a\"\nplacements = [{ model = \"composite:b\", min = [0, 0, 0], max = [1, 1, 1] }]\n"
                 .to_owned(),
-            "[[composite]]\nname = \"a\"\nparts = [{ model = \"m.glb\", min = [0, 1, 0], max = [1, 1, 1] }]\n"
+            "[[composite]]\nname = \"a\"\nplacements = [{ model = \"m.glb\", min = [0, 1, 0], max = [1, 1, 1] }]\n"
                 .to_owned(),
             "[[asset]]\nid = 1\nmodels = [\"composite:none\"]\n".to_owned(),
             format!(
-                "[[composite]]\nname = \"a\"\nparts = [{part}]\n\
+                "[[composite]]\nname = \"a\"\nplacements = [{part}]\n\
                  [[district]]\ngrid = 0\nmodels = [\"composite:a\"]\nlots = 1\nheight = [1, 2]\nwidth = 1\n"
             ),
             format!(
-                "[[composite]]\nname = \"a\"\nparts = [{part}]\n\
+                "[[composite]]\nname = \"a\"\nplacements = [{part}]\n\
                  [[asset]]\nid = 1\ndress = true\nlook = \"modern\"\nscatter = 3\nmodels = [\"composite:a\"]\n"
             ),
         ] {
@@ -3005,9 +3029,9 @@ mod tests {
         }
     }
 
-    /// Two parts placed side by side give one mesh over the union of their boxes.
+    /// Two placements placed side by side give one mesh over the union of their boxes.
     #[test]
-    fn a_composite_fills_the_union_of_its_part_boxes() {
+    fn a_composite_fills_the_union_of_its_placement_boxes() {
         let unit = |c: u8| {
             let tri = [[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 1.0, 1.0]];
             OpenModelMesh {
@@ -3016,14 +3040,14 @@ mod tests {
             }
         };
         let composite: CompositeRow = toml::from_str(
-            "name = \"pair\"\nparts = [\
+            "name = \"pair\"\nplacements = [\
              { model = \"a\", min = [0, 0, 0], max = [1, 1, 1] },\
              { model = \"b\", min = [1, 0, 0], max = [2, 2, 1] }]\n",
         )
         .expect("composite parses");
-        let mesh = compose_parts(
+        let mesh = compose_placements(
             &composite,
-            |part| Ok(unit(if part.model == "a" { 1 } else { 2 })),
+            |placement| Ok(unit(if placement.model == "a" { 1 } else { 2 })),
             &MODE_13H_PALETTE,
         )
         .expect("composes");
@@ -3034,35 +3058,35 @@ mod tests {
         }
     }
 
-    /// A part is fitted to its own box, so it must not be distorted past the guard inside it.
+    /// A placement is fitted to its own box, so it must not be distorted past the guard inside it.
     #[test]
-    fn every_composite_part_fits_its_box_within_the_guard() {
+    fn every_composite_placement_fits_its_box_within_the_guard() {
         let root = crate::test_support::workspace_root();
         let packs = committed_packs();
         let sorted = |d: [f32; 3]| [d[0].max(d[2]), d[1], d[0].min(d[2])];
         for composite in packs.iter().flat_map(|(_, pack)| &pack.composite) {
-            for part in &composite.parts {
+            for placement in &composite.placements {
                 let mesh = load_glb_path(
-                    &root.join("assets/packs").join(&part.model),
+                    &root.join("assets/packs").join(&placement.model),
                     &MODE_13H_PALETTE,
                     None,
                     None,
                     None,
                 )
-                .expect(&part.model);
+                .expect(&placement.model);
                 let mut own = sorted(mesh_extent(&mesh));
-                if part.yaw % 2 == 1 {
+                if placement.yaw % 2 == 1 {
                     own.swap(0, 2);
                 }
-                let boxed = sorted(extent(part.min, part.max));
+                let boxed = sorted(extent(placement.min, placement.max));
                 let stretch = [0, 1, 2].map(|i| boxed[i] / own[i].max(1e-6));
                 let worst = stretch.iter().copied().fold(0.0f32, f32::max)
                     / stretch.iter().copied().fold(f32::INFINITY, f32::min);
                 assert!(
                     worst <= MAX_STRETCH + 1e-3,
-                    "{} part {}: stretch ratio {worst}",
+                    "{} placement {}: stretch ratio {worst}",
                     composite.name,
-                    part.model
+                    placement.model
                 );
             }
         }
@@ -3112,17 +3136,17 @@ mod tests {
         assert!(parse_pack(bad).is_err());
     }
 
-    fn tree_template_row() -> TemplateRow {
-        TemplateRow {
+    fn tree_recipe_row() -> RecipeRow {
+        RecipeRow {
             id: 1,
-            template: "tree".to_owned(),
+            recipe: "tree".to_owned(),
             seed: Some(7),
             yaw: 0,
             params: toml::from_str("species = \"round\"\nleaf = \"#69781c\"").expect("tree params"),
         }
     }
 
-    fn template_prop(min: [f32; 3], max: [f32; 3], flat: bool) -> PropOpenModel {
+    fn recipe_prop(min: [f32; 3], max: [f32; 3], flat: bool) -> PropOpenModel {
         PropOpenModel {
             id: 1,
             min,
@@ -3141,19 +3165,19 @@ mod tests {
     }
 
     #[test]
-    fn build_template_checks_finite_and_flat_zero_boxes() {
-        let row = tree_template_row();
-        build_template(
+    fn build_recipe_checks_finite_and_flat_zero_boxes() {
+        let row = tree_recipe_row();
+        build_recipe(
             &row,
-            &template_prop([0.0; 3], [4.0, 4.0, 3.0], false),
+            &recipe_prop([0.0; 3], [4.0, 4.0, 3.0], false),
             200,
             &MODE_13H_PALETTE,
             None,
         )
         .expect("a positive finite box builds");
-        build_template(
+        build_recipe(
             &row,
-            &template_prop([0.0; 3], [4.0, 0.0, 3.0], true),
+            &recipe_prop([0.0; 3], [4.0, 0.0, 3.0], true),
             200,
             &MODE_13H_PALETTE,
             None,
@@ -3168,9 +3192,9 @@ mod tests {
             ([f32::NAN, 0.0, 0.0], [4.0, 4.0, 3.0], false),
         ] {
             assert!(
-                build_template(
+                build_recipe(
                     &row,
-                    &template_prop(min, max, flat),
+                    &recipe_prop(min, max, flat),
                     200,
                     &MODE_13H_PALETTE,
                     None,
@@ -3181,33 +3205,32 @@ mod tests {
         }
     }
 
-    /// The template post-build pass snaps and recolours ordinary faces, but leaves night-lit
+    /// The recipe post-build pass snaps and recolours ordinary faces, but leaves night-lit
     /// faces (palette 213) and their corner colours untouched, keeping the arrays aligned, when
     /// built through the loader with an island palette.
     #[test]
-    fn night_lit_template_faces_skip_snapping_and_recolouring() {
-        let row = TemplateRow {
+    fn night_lit_recipe_faces_skip_snapping_and_recolouring() {
+        let row = RecipeRow {
             id: 1,
-            template: "test_mixed_night".to_owned(),
+            recipe: "test_mixed_night".to_owned(),
             seed: Some(7),
             yaw: 0,
             params: toml::Table::new(),
         };
-        let prop = template_prop([0.0; 3], [4.0, 4.0, 4.0], false);
+        let prop = recipe_prop([0.0; 3], [4.0, 4.0, 4.0], false);
         let island = IslandPalette::new(&[(0, 0, 255)]).expect("one anchor palette");
         let site = stunt_gen::Site {
             size: [4.0, 4.0, 4.0],
             seed: 7,
             budget: 200,
         };
-        let raw =
-            stunt_gen::build_row(&row.template, toml::Value::Table(row.params.clone()), &site)
-                .expect("fixture builds");
+        let raw = stunt_gen::build_row(&row.recipe, toml::Value::Table(row.params.clone()), &site)
+            .expect("fixture builds");
         assert!(raw.exact_bounds);
         assert_eq!(raw.triangles[0].1, 0);
         assert_eq!(raw.triangles[1].1, 213);
-        let snapped = build_template(&row, &prop, 200, &MODE_13H_PALETTE, Some(&island))
-            .expect("template loads");
+        let snapped =
+            build_recipe(&row, &prop, 200, &MODE_13H_PALETTE, Some(&island)).expect("recipe loads");
         assert!(snapped.exact_bounds);
         assert_ne!(snapped.triangles[0].1, 0, "ordinary face snaps");
         assert_ne!(
@@ -3274,14 +3297,14 @@ mod tests {
         true
     }
 
-    /// The flat `test_flat_canvas` fixture exercises `build_template`, the parts and axis pack
+    /// The flat `test_flat_canvas` fixture exercises `build_recipe`, the stunt-gen and axis pack
     /// gates, `open_model_shape`, and the production ground-plane classifier: a non-square flat
     /// `Exact` box at every quarter-turn yaw keeps its authored local footprint inside the
     /// yawed local box, paints non-overlapping upward SOD triangles over its painted area,
     /// stands a lamp off the ground, and has its surface classified as ground while the lamp
     /// stays raised.
     #[test]
-    fn flat_canvas_template_places_flat_sod_geometry_and_lamps() {
+    fn flat_canvas_recipe_places_flat_sod_geometry_and_lamps() {
         let cases = [
             ([4.0, 2.0, 1.0], [12.0, 2.0, 7.0], 0u8),
             ([4.0, 2.0, 1.0], [12.0, 2.0, 7.0], 1u8),
@@ -3291,22 +3314,22 @@ mod tests {
         let slop = 1e-3;
         let budget = 200u32;
         for (min, max, yaw) in cases {
-            let prop = template_prop(min, max, true);
+            let prop = recipe_prop(min, max, true);
             let (width, height, depth) = (max[0] - min[0], max[1] - min[1], max[2] - min[2]);
             assert!(height.abs() <= 1e-6, "flat prop size[1] is zero");
             assert_ne!(width, depth, "the yawed box is genuinely non-square");
             let floor = min[1];
-            let row = TemplateRow {
+            let row = RecipeRow {
                 id: 1,
-                template: "test_flat_canvas".to_owned(),
+                recipe: "test_flat_canvas".to_owned(),
                 seed: Some(7),
                 yaw,
                 params: toml::Table::new(),
             };
-            let mesh = build_template(&row, &prop, budget, &MODE_13H_PALETTE, None)
+            let mesh = build_recipe(&row, &prop, budget, &MODE_13H_PALETTE, None)
                 .unwrap_or_else(|err| panic!("yaw {yaw}: {err}"));
-            assert!(mesh.exact_bounds, "flat Exact template keeps exact bounds");
-            assert!(mesh.keep_orientation, "flat template keeps orientation");
+            assert!(mesh.exact_bounds, "flat Exact recipe keeps exact bounds");
+            assert!(mesh.keep_orientation, "flat recipe keeps orientation");
             assert_eq!(mesh.yaw_quarters, yaw, "row yaw applies");
             assert!(!mesh.triangles.is_empty(), "fixture paints triangles");
             assert_eq!(mesh.corner_colours.len(), mesh.triangles.len());
@@ -3386,20 +3409,20 @@ mod tests {
 
             let placement = axis_gates::exact_placement_error(&prop, &mesh);
             assert!(placement.is_none(), "yaw {yaw}: {placement:?}");
-            let failures = parts_gates::parts_gate_failures(&prop, budget, &mesh);
+            let failures = stunt_gen_gates::stunt_gen_gate_failures(&prop, budget, &mesh);
             assert!(
                 failures.is_empty(),
-                "yaw {yaw}: parts gate failures:\n{}",
+                "yaw {yaw}: stunt-gen gate failures:\n{}",
                 failures.join("\n")
             );
             if yaw == 0 {
-                let short = build_template(&row, &prop, 18, &MODE_13H_PALETTE, None)
+                let short = build_recipe(&row, &prop, 18, &MODE_13H_PALETTE, None)
                     .expect("a below-floor budget still builds");
                 assert!(
                     short.triangles.is_empty(),
                     "the fixture honors its 19-triangle floor"
                 );
-                let at_floor = build_template(&row, &prop, 19, &MODE_13H_PALETTE, None)
+                let at_floor = build_recipe(&row, &prop, 19, &MODE_13H_PALETTE, None)
                     .expect("a budget at the floor builds");
                 assert_eq!(
                     at_floor.triangles.len(),
@@ -3516,7 +3539,7 @@ mod tests {
     fn merge_rejects_jointed_meshes() {
         let jointed = OpenModelMesh {
             triangles: vec![([[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], 1)],
-            parts: vec![stunt_core::world::MeshPart {
+            joints: vec![stunt_core::world::MeshJoint {
                 triangles: 0..1,
                 pivot: [0.0; 3],
                 axis: [0.0, 1.0, 0.0],
@@ -3529,19 +3552,19 @@ mod tests {
         assert!(err.contains("jointed"), "{err}");
     }
 
-    /// A jointed composite part is rejected before `.fitted()` strips its parts.
+    /// A jointed composite placement is rejected before `.fitted()` strips its joints.
     #[test]
-    fn compose_parts_rejects_jointed_parts_before_fitting() {
+    fn compose_placements_rejects_jointed_placements_before_fitting() {
         let composite: CompositeRow = toml::from_str(
-            "name = \"one\"\nparts = [{ model = \"a\", min = [0, 0, 0], max = [1, 1, 1] }]\n",
+            "name = \"one\"\nplacements = [{ model = \"a\", min = [0, 0, 0], max = [1, 1, 1] }]\n",
         )
         .expect("composite parses");
-        let err = compose_parts(
+        let err = compose_placements(
             &composite,
             |_| {
                 Ok(OpenModelMesh {
                     triangles: vec![([[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]], 1)],
-                    parts: vec![stunt_core::world::MeshPart {
+                    joints: vec![stunt_core::world::MeshJoint {
                         triangles: 0..1,
                         pivot: [0.0; 3],
                         axis: [0.0, 1.0, 0.0],
@@ -3552,15 +3575,15 @@ mod tests {
             },
             &MODE_13H_PALETTE,
         )
-        .expect_err("jointed part rejected");
+        .expect_err("jointed placement rejected");
         assert!(err.contains("jointed"), "{err}");
     }
 
     /// A jointed replacement model or generator is rejected before composition fits it and
-    /// clears its parts.
+    /// clears its joints.
     #[test]
     fn compose_masses_rejects_jointed_inputs_before_fitting() {
-        let prop = template_prop([0.0; 3], [2.0, 2.0, 2.0], false);
+        let prop = recipe_prop([0.0; 3], [2.0, 2.0, 2.0], false);
         let generator = OpenModelMesh {
             triangles: vec![([[0.0, 0.0, 0.0], [1.0, 0.0, 0.0], [0.0, 2.0, 0.0]], 1)],
             keep_orientation: true,
@@ -3571,7 +3594,7 @@ mod tests {
             ..OpenModelMesh::default()
         };
         let jointed = |mut mesh: OpenModelMesh| {
-            mesh.parts = vec![stunt_core::world::MeshPart {
+            mesh.joints = vec![stunt_core::world::MeshJoint {
                 triangles: 0..1,
                 pivot: [0.0; 3],
                 axis: [0.0, 1.0, 0.0],

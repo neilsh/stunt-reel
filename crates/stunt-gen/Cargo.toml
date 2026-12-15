@@ -12,7 +12,7 @@ publish.workspace = true
 workspace = true
 
 [features]
-# A test-only template that emits mixed ordinary and night-lit faces, enabled by stunt-scene's
+# A test-only recipe that emits mixed ordinary and night-lit faces, enabled by stunt-scene's
 # tests; release builds leave it off.
 test-fixture = []
 

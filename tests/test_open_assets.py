@@ -64,7 +64,8 @@ def test_the_zip_holds_the_files_their_licences_the_pack_toml_and_credits(tmp_pa
     ]
     (credit,) = built.credits
     assert (credit.pack, credit.licence, credit.files) == ("kit", "CC0-1.0", 1)
-    assert [(p.name, p.version) for p in credit.parts] == [("Car Kit", "3.1")]
+    assert [(entry.name, entry.version) for entry in credit.entries] == [("Car Kit", "3.1")]
+    assert script._entry(built)["credits"][0]["entries"][0]["name"] == "Car Kit"
     assert "Car Kit: <https://example.org/car> (version 3.1)" in credits_markdown(built.credits)
     assert built.name == f"open-assets-{hashlib.sha256(built.data).hexdigest()[:16]}.zip"
     assert build(tmp_path, files).data == built.data, "the same files give the same bytes"
@@ -276,7 +277,7 @@ def test_sample_orders_fit_from_the_zips_they_fetch() -> None:
         "picks": ["picks"],
         "generated": ["generated"],
         "sand3d": ["sand3d"],
-        "parts": ["parts"],
+        "stunt-gen": ["stunt-gen"],
     }
     for order, packs in orders.items():
         reads = set(fit_files(ROOT, "--only", order))

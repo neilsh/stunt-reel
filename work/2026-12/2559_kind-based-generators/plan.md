@@ -11,7 +11,7 @@ The candidate kinds come from the project file `2519-block-buildings/kinds.md`, 
 
 Each PR's review lists these `met`, `waived` (a `Waived:` line) or `missing` ([`harness.md`](../../../docs/harness.md)).
 
-- **R1** A `building` row's `params` hold `kind` and at most `colour` and `front`; `seed` and `yaw` stay the row's own fields; its size is the prop's box (`Site.size`, [`template.rs`](../../../crates/stunt-gen/src/template.rs) l. 16).
+- **R1** A `building` row's `params` hold `kind` and at most `colour` and `front`; `seed` and `yaw` stay the row's own fields; its size is the prop's box (`Site.size`, [`recipe.rs`](../../../crates/stunt-gen/src/recipe.rs) l. 16).
   No row holds masses, roof kinds, sign words or hex colours; `deny_unknown_fields` refuses them.
 - **R2** Two rows of one kind differ by seed; twin rows (§ 4) share a seed and differ only by `colour`.
 - **R3** No lettering a model draws equals or contains a word on the denylist (§ 3); a test checks every word list.

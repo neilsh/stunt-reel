@@ -9,7 +9,7 @@ const MAX_WINGS: usize = 8;
 /// The most engines a plane row may hold.
 const MAX_ENGINES: usize = 8;
 
-/// A plane mesh ready to upload: triangle vertices, indices and articulated parts.
+/// A plane mesh ready to upload: triangle vertices, indices and articulated joints.
 #[derive(Clone, Debug, PartialEq)]
 pub struct PlaneMesh {
     /// Vertex positions, three floats each.
@@ -20,9 +20,9 @@ pub struct PlaneMesh {
     pub colors: Vec<u8>,
     /// Triangle indices into `positions`.
     pub indices: Vec<u32>,
-    /// Nine floats per articulated part: pivot `xyz`, axis `xyz`, vertex offset and count, and the
+    /// Nine floats per articulated joint: pivot `xyz`, axis `xyz`, vertex offset and count, and the
     /// angle-bank operand that turns it (`0x14` a propeller, `0x18`/`0x1A` landing gear).
-    pub parts: Vec<f32>,
+    pub joints: Vec<f32>,
 }
 
 /// The share of the box's diagonal a marking is lifted off the face it paints.
@@ -165,7 +165,7 @@ pub fn plane_mesh(
     } else {
         Vec::new()
     };
-    let parts: Vec<f32> = ir
+    let joints: Vec<f32> = ir
         .joint_turns()
         .flat_map(|turn| {
             [
@@ -186,7 +186,7 @@ pub fn plane_mesh(
         normals,
         colors,
         indices: ir.indices,
-        parts,
+        joints,
     })
 }
 

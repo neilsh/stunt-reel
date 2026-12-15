@@ -6,7 +6,7 @@ The [`reviewer`](../../.claude/agents/reviewer.md) blocks an open-model PR whose
 
 ## Steps
 
-1. At the PR head, draw the ids whose drawing the diff changes (rows added or changed under `data/open/props/` or `data/open/packs/`, or every id a changed generator, template or pack model draws):
+1. At the PR head, draw the ids whose drawing the diff changes (rows added or changed under `data/open/props/` or `data/open/packs/`, or every id a changed generator, recipe or pack model draws):
 
    ```bash
    mise run blind-sheet -- draw --ids 0x07CC,0x07CE,0x0641 --tile 160

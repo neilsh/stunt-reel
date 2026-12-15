@@ -8,11 +8,11 @@ use serde::Deserialize;
 
 use crate::parts::roof::Roof;
 use crate::prelude::*;
-use crate::templates::building::{
+use crate::recipes::building::{
     Bands, BuildingParams, MASSES, MASSES_FLOOR, Mass, build_masses, check_up_to,
 };
 
-/// The ramp template.
+/// The ramp recipe.
 #[derive(Clone, Copy, Debug)]
 pub struct Ramp;
 
@@ -32,7 +32,7 @@ pub struct Params {
     pub kind: Kind,
 }
 
-impl Template for Ramp {
+impl Recipe for Ramp {
     const NAME: &'static str = "ramp";
     const FLOOR: u32 = MASSES_FLOOR;
     type Params = Params;
@@ -97,15 +97,12 @@ fn low_platform() -> BuildingParams {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_template, template_case};
+    use crate::testing::{CheckOpts, check_recipe, recipe_case};
 
     #[test]
     fn ramp_fills_its_box_within_its_budget() {
-        let cases = [template_case(
-            "low-platform",
-            r#"{ kind = "low_platform" }"#,
-        )];
-        check_template::<Ramp>(
+        let cases = [recipe_case("low-platform", r#"{ kind = "low_platform" }"#)];
+        check_recipe::<Ramp>(
             &cases,
             &[(36, 0), (20, 1), (100, 2000), (2500, 1)],
             CheckOpts {

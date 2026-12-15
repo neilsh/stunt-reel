@@ -21,9 +21,9 @@ A little different or more detailed is preferred: spend spare triangles on detai
 Grade kind and silhouette, not sameness, with the #2272 rubric (two notes added by the #2559 sample): `wrong-look` is a clear miss in outline, colour family or pattern, or a missing notable detail of the game shape; a different colour, layout or roof is not one when the kind reads the same.
 The blind grade adds `too-close`: ours reads as a copy (same masses, roofs and colours on the same parts) and `same-lettering` (the game's own words on a sign), each of which fails the row; only Neil's recorded answer waives `too-close`, while `same-lettering` takes a written reason (#2559).
 
-A kind-based family's row says what, and the template says how: `kind` (a snake_case enum of the family), `seed`, and optionally `front`, `style` and `features`, all named by eye, never a size or a place; no sign words, only the family's pictograms ([#2559](https://github.com/neilsh/stunt-reel/issues/2559)). _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md); the notes, `too-close` and the row contract: [#2559](https://github.com/neilsh/stunt-reel/issues/2559)._
+A kind-based family's row says what, and the recipe says how: `kind` (a snake_case enum of the family), `seed`, and optionally `front`, `style` and `features`, all named by eye, never a size or a place; no sign words, only the family's pictograms ([#2559](https://github.com/neilsh/stunt-reel/issues/2559)). _Source: [#2272 rubric](../../work/2026-12/2272_open-model-audit/rubric.md); the notes, `too-close` and the row contract: [#2559](https://github.com/neilsh/stunt-reel/issues/2559)._
 
-The triangle budget a model may spend is `stunt_gen::budget` ([`template.rs`](../../crates/stunt-gen/src/template.rs)), from the `tris` and `near` columns of [`shapes.csv`](../../data/open/shapes.csv) ([ADR 0069](../adr/0069-open-models-draw-from-an-ordered-list-of-shape-packs.md)).
+The triangle budget a model may spend is `stunt_gen::budget` ([`recipe.rs`](../../crates/stunt-gen/src/recipe.rs)), from the `tris` and `near` columns of [`shapes.csv`](../../data/open/shapes.csv) ([ADR 0069](../adr/0069-open-models-draw-from-an-ordered-list-of-shape-packs.md)).
 
 ## Colour
 
@@ -39,12 +39,12 @@ So a colour can land on another hue than the one drafted.
 
 ## One family first
 
-A new model source (a kit or dataset), a new pack (`data/open/packs/<name>.toml` or `assets/packs/<name>/`) or a new template system ships one family first.
-Its pull request reports a go/no-go on blind grades, load time (native and wasm, against what those ids draw today), bytes (wasm, rows, models) and upkeep (template lines, row keys, any bake step).
+A new model source (a kit or dataset), a new pack (`data/open/packs/<name>.toml` or `assets/packs/<name>/`) or a new recipe system ships one family first.
+Its pull request reports a go/no-go on blind grades, load time (native and wasm, against what those ids draw today), bytes (wasm, rows, models) and upkeep (recipe lines, row keys, any bake step).
 The second family waits for Neil's recorded go on the issue.
 
 A new family under a stack that already has its go is not a new stack: the `stunt-gen` ports under #2514 follow that issue's order.
-New procedural families and reusable parts belong in [`crates/stunt-gen/`](../../crates/stunt-gen/README.md) and ship as `[[template]]` rows in [`data/open/packs/parts.toml`](../../data/open/packs/parts.toml); the legacy `open_model_gen` generators are soft-frozen per [ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md).
+New procedural families and reusable parts belong in [`crates/stunt-gen/`](../../crates/stunt-gen/README.md) and ship as `[[recipe]]` rows in [`data/open/packs/stunt-gen.toml`](../../data/open/packs/stunt-gen.toml); the legacy `open_model_gen` generators are soft-frozen per [ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md).
 
 ## Evidence
 

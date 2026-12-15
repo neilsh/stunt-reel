@@ -1,4 +1,4 @@
-//! Recipes for the facade kinds (#2565).
+//! Designs for the facade kinds (#2565).
 
 use super::{
     ASPHALT, Awning, Axis, BLUE, Bands, BuildingParams, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT,
@@ -411,8 +411,8 @@ mod tests {
     use super::super::{Building, Kind, KindParams, design};
     use super::*;
     use crate::model::Model;
-    use crate::template::Template as _;
-    use crate::templates::building::{DESIGN_MASSES, check_up_to};
+    use crate::recipe::Recipe as _;
+    use crate::recipes::building::{DESIGN_MASSES, check_up_to};
 
     #[test]
     fn the_revised_kinds_design_valid_buildings() {

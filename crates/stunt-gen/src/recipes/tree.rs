@@ -1,7 +1,7 @@
 //! Trees by species: round, pine, poplar, clump or palm.
 //!
 //! A row says which, its colours, how much of its height is bare trunk and how many lobes, tiers
-//! or fronds; the template builds them from balls, pyramids, a tube and leaf strips within the
+//! or fronds; the recipe builds them from balls, pyramids, a tube and leaf strips within the
 //! budget.
 //!
 //! Findings from the sand3d tree template (#2406, #2449): a 16-triangle ringed ball is the
@@ -22,7 +22,7 @@ use serde::Deserialize;
 use crate::prelude::*;
 use crate::solid::{BottomCap, PrismSpec, SideShading, ball, prism, strip, tube};
 
-/// The tree template.
+/// The tree recipe.
 #[derive(Clone, Copy, Debug)]
 pub struct Tree;
 
@@ -98,7 +98,7 @@ impl Species {
     }
 }
 
-impl Template for Tree {
+impl Recipe for Tree {
     const NAME: &'static str = "tree";
     const FLOOR: u32 = 60;
     type Params = TreeParams;
@@ -130,7 +130,7 @@ impl Template for Tree {
                 at(bounds, [0.5 - half, 0.0, 0.5 - half]),
                 at(bounds, [0.5 + half, POT_TALL, 0.5 + half]),
             );
-            add_part(m, &mut budget, solid, pot, Look::Flat);
+            add_child(m, &mut budget, solid, pot, Look::Flat);
         }
         match p.species {
             Species::Round => round(m, &mut budget, bounds, &t, bare, lobes),
@@ -170,11 +170,11 @@ fn band(bounds: Box3, y0: f32, y1: f32) -> Canopy {
     )
 }
 
-/// Adds a one-solid part to `m` when `budget` can pay its triangles.
-fn add_part(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour, look: Look) {
-    let mut part = Model::new();
-    part.add(solid, colour, look);
-    m.try_add(budget, part);
+/// Adds a one-solid child to `m` when `budget` can pay its triangles.
+fn add_child(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour, look: Look) {
+    let mut child = Model::new();
+    child.add(solid, colour, look);
+    m.try_add(budget, child);
 }
 
 /// A row's colours and the seed that varies them.
@@ -232,7 +232,7 @@ fn trunk(m: &mut Model, budget: &mut Budget, bounds: Box3, t: &Tones, top: f32) 
         at(bounds, [0.5 + half[0], top, 0.5 + half[2]]),
     );
     let look = if sides > 4 { Look::Smooth } else { Look::Flat };
-    add_part(m, budget, solid, t.bark(), look);
+    add_child(m, budget, solid, t.bark(), look);
 }
 
 /// Each ball's tier, by index: all [`BallTier::Ring`], then the biggest (by `volumes`) one tier
@@ -295,7 +295,7 @@ fn balls(
         }
         .fit(lo, hi);
         let piece = u32::try_from(k).unwrap_or(0) + salt;
-        add_part(m, b, solid, t.leaf(piece), Look::Canopy(canopy));
+        add_child(m, b, solid, t.leaf(piece), Look::Canopy(canopy));
     }
 }
 
@@ -374,7 +374,7 @@ fn pine(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, tiers
             at(bounds, [0.5 - half, y0, 0.5 - half]),
             at(bounds, [0.5 + half, y1, 0.5 + half]),
         );
-        add_part(
+        add_child(
             m,
             b,
             solid,
@@ -483,7 +483,7 @@ fn palm(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, frond
             })
             .collect();
         let look = if sides > 4 { Look::Smooth } else { Look::Flat };
-        add_part(
+        add_child(
             m,
             b,
             tube(&rings, sides as usize, PI / sides as f32),
@@ -523,7 +523,7 @@ fn palm(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, frond
             &[wide(top, base, -1.0), wide(mid, broad, -1.0), tip],
             &[wide(top, base, 1.0), wide(mid, broad, 1.0), tip],
         );
-        add_part(
+        add_child(
             m,
             b,
             leaf,
@@ -536,16 +536,16 @@ fn palm(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, frond
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::template::build_row;
-    use crate::testing::{CheckOpts, TemplateCase, check_template};
+    use crate::recipe::build_row;
+    use crate::testing::{CheckOpts, RecipeCase, check_recipe};
 
     fn row(text: &str) -> toml::Value {
         toml::from_str::<toml::Value>(&format!("p = {text}")).unwrap()["p"].clone()
     }
 
-    fn case(label: &'static str, text: &'static str) -> TemplateCase<'static, TreeParams> {
+    fn case(label: &'static str, text: &'static str) -> RecipeCase<'static, TreeParams> {
         let params: TreeParams = row(text).try_into().unwrap();
-        TemplateCase {
+        RecipeCase {
             label,
             params,
             toml: text,
@@ -572,7 +572,7 @@ mod tests {
             case("clump", ROWS[3]),
             case("palm", ROWS[4]),
         ];
-        check_template::<Tree>(
+        check_recipe::<Tree>(
             &cases,
             &[(10, 2000), (20, 1), (60, 1), (100, 1), (200, 1), (2500, 1)],
             CheckOpts {

@@ -28,5 +28,5 @@ postcard = { version = "1.1", default-features = false, features = ["use-std"] }
 zip = { version = "9.9.0", default-features = false, features = ["deflate-flate2"] }
 
 [dev-dependencies]
-# `test_mixed_night` exercises mixed night-lit face snapping through `build_template`.
+# `test_mixed_night` exercises mixed night-lit face snapping through `build_recipe`.
 stunt-gen = { path = "../stunt-gen", features = ["test-fixture"] }
