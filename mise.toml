@@ -899,16 +899,17 @@ run = "prek run --quiet --config prek.toml"
 description = "[gate] Windows full gate (gate.py all --full: fmt, lint, module layers, typecheck, rustdoc, both test suites and the no-default-features matrix in parallel lanes; the Kaitai compiler and prek are required, and GPU tests skip without a driver)"
 run = "python python/scripts/gate.py all --full"
 
-# The Windows-only behaviour is all in the Python tree — junctions, reparse points, the
-# .cache link, the pytest basetemp workaround, Cargo's build locks and robocopy in the target
-# seed — so the pull-request job runs this instead of the whole check-windows; the full task
-# stays on main. A module carries the `windows` marker to run here, and
-# tests/test_windows_marker.py fails one that checks the platform without it. The module-layers
-# test carries it too, so a pull request proves tach runs on Windows (ADR 0050).
+# The Windows-specific Python tests — junctions, reparse points, the .cache link, the pytest
+# basetemp workaround, Cargo's build locks and robocopy in the target seed — are marked
+# `windows` (except a few JVM-backed schema suites), so pushes to main and non-docs pull
+# requests run this instead of the whole check-windows; the full task stays for manual CI runs.
+# A module carries the `windows` marker to run here, and tests/test_windows_marker.py fails one
+# that checks the platform without it. The module-layers test carries it too, so a push to main
+# or non-docs pull request proves tach runs on Windows (ADR 0050).
 [tasks.check-windows-smoke]
 description = "[gate] Windows-only smoke: the tests marked `windows` (junctions, reparse points, .cache links, build locks, tach's module layers)"
 # Across every core as the gate runs pytest (ADR 0040): serial, the ~1,550 tests took 7.7 min,
-# the pull request's slowest job.
+# the Windows smoke job's slowest step.
 run = "uv run pytest -m windows -n auto --dist loadgroup --durations=20"
 
 [tasks.verify-corpus]
