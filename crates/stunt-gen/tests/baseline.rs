@@ -286,17 +286,53 @@ fn masses_saloon(text: &str) -> OpenModelMesh {
 
 #[test]
 fn building_compat_aliases_remain() {
+    use stunt_gen::building::{Awning, Axis, Bands, Emblem, Mass};
+    use stunt_gen::parts::front::Shape;
+    use stunt_gen::{Colour, Side};
     assert_eq!(stunt_gen::building::MASSES, 4);
     assert_eq!(stunt_gen::building::DESIGN_MASSES, 8);
-    let axis: stunt_gen::building::Axis = stunt_gen::building::Axis::X;
-    assert_eq!(axis, stunt_gen::building::Axis::X);
-    let mass = stunt_gen::building::Mass::default();
-    assert_eq!(mass.h, 0.0);
-    let bands: Option<stunt_gen::building::Bands> = None;
-    let emblem: Option<stunt_gen::building::Emblem> = None;
-    let awning: Option<stunt_gen::building::Awning> = None;
-    let params: Option<BuildingParams> = None;
-    assert!(bands.is_none() && emblem.is_none() && awning.is_none() && params.is_none());
+    let mass = Mass {
+        rect: [0.0, 0.0, 1.0, 1.0],
+        h: 1.0,
+        bands: Some(Bands {
+            colours: vec![Colour::rgb(200, 180, 120)],
+            n: 2,
+            across: Axis::X,
+            check: false,
+            rows: 0,
+        }),
+        emblem: Some(Emblem {
+            shape: Shape::Cross,
+            colour: Colour::rgb(200, 50, 50),
+            at: [0.5, 0.8],
+            size: 0.2,
+        }),
+        awning: Some(Awning {
+            colours: vec![Colour::rgb(120, 60, 40)],
+            stripes: 4,
+            depth: 0.2,
+            at: 0.75,
+        }),
+        ..Mass::default()
+    };
+    let params = BuildingParams {
+        wall: Colour::rgb(128, 128, 128),
+        roof_colour: None,
+        windows: None,
+        storeys: 0,
+        front: Side::S,
+        masses: vec![mass],
+        open_under: false,
+    };
+    check_masses(&params, 4).unwrap();
+    let site = Site {
+        size: [8.0, 6.0, 8.0],
+        seed: SEED,
+        budget: 2000,
+    };
+    let mut m = Model::new();
+    build_masses(&params, &site, &mut m);
+    assert!(m.tris() > 0, "the compat aliases build a model");
     let accepted: BuildingParams =
         row(r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 1.00005 } ] }"##)
             .try_into()

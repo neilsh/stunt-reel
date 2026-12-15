@@ -102,39 +102,17 @@ fn tank() -> BuildingParams {
             ..Mass::default()
         },
     ];
-    BuildingParams {
-        wall: tan,
-        roof_colour: None,
-        windows: None,
-        storeys: 0,
-        front: Side::S,
-        masses,
-        open_under: false,
-    }
+    BuildingParams::authored(tan, Side::S, masses)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, TemplateCase, check_template};
-
-    fn row(text: &str) -> toml::Value {
-        toml::from_str::<toml::Value>(&format!("p = {text}")).unwrap()["p"].clone()
-    }
-
-    fn case(label: &'static str, text: &'static str) -> TemplateCase<'static, Params> {
-        let params: Params = row(text).try_into().unwrap();
-        TemplateCase {
-            label,
-            params,
-            toml: text,
-            flat: false,
-        }
-    }
+    use crate::testing::{CheckOpts, check_template, template_case};
 
     #[test]
     fn monument_fills_its_box_within_its_budget() {
-        let cases = [case("tank", r#"{ kind = "tank" }"#)];
+        let cases = [template_case("tank", r#"{ kind = "tank" }"#)];
         check_template::<Monument>(
             &cases,
             &[(348, 0), (20, 1), (2500, 1)],

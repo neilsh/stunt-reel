@@ -72,41 +72,19 @@ fn trash_can(front: Side) -> BuildingParams {
         ink: Some(ink),
         ..Mass::default()
     }];
-    BuildingParams {
-        wall: body,
-        roof_colour: Some(lid),
-        windows: None,
-        storeys: 0,
-        front,
-        masses,
-        open_under: false,
-    }
+    BuildingParams::authored(body, front, masses).with_roof_colour(lid)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, TemplateCase, check_template};
-
-    fn row(text: &str) -> toml::Value {
-        toml::from_str::<toml::Value>(&format!("p = {text}")).unwrap()["p"].clone()
-    }
-
-    fn case(label: &'static str, text: &'static str) -> TemplateCase<'static, Params> {
-        let params: Params = row(text).try_into().unwrap();
-        TemplateCase {
-            label,
-            params,
-            toml: text,
-            flat: false,
-        }
-    }
+    use crate::testing::{CheckOpts, check_template, template_case};
 
     #[test]
     fn bin_fills_its_box_within_its_budget() {
         let cases = [
-            case("trash-can", r#"{ kind = "trash_can", front = "n" }"#),
-            case("trash-can-default-front", r#"{ kind = "trash_can" }"#),
+            template_case("trash-can", r#"{ kind = "trash_can", front = "n" }"#),
+            template_case("trash-can-default-front", r#"{ kind = "trash_can" }"#),
         ];
         check_template::<Bin>(
             &cases,

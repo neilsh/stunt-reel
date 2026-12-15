@@ -81,41 +81,19 @@ fn diagonal(front: Side) -> BuildingParams {
             ..Mass::default()
         },
     ];
-    BuildingParams {
-        wall,
-        roof_colour: None,
-        windows: None,
-        storeys: 0,
-        front,
-        masses,
-        open_under: false,
-    }
+    BuildingParams::authored(wall, front, masses)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, TemplateCase, check_template};
-
-    fn row(text: &str) -> toml::Value {
-        toml::from_str::<toml::Value>(&format!("p = {text}")).unwrap()["p"].clone()
-    }
-
-    fn case(label: &'static str, text: &'static str) -> TemplateCase<'static, Params> {
-        let params: Params = row(text).try_into().unwrap();
-        TemplateCase {
-            label,
-            params,
-            toml: text,
-            flat: false,
-        }
-    }
+    use crate::testing::{CheckOpts, check_template, template_case};
 
     #[test]
     fn wall_fills_its_box_within_its_budget() {
         let cases = [
-            case("diagonal", r#"{ kind = "diagonal", front = "n" }"#),
-            case("diagonal-default-front", r#"{ kind = "diagonal" }"#),
+            template_case("diagonal", r#"{ kind = "diagonal", front = "n" }"#),
+            template_case("diagonal-default-front", r#"{ kind = "diagonal" }"#),
         ];
         check_template::<Wall>(
             &cases,

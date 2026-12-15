@@ -5,6 +5,7 @@
     reason = "the test-only harness exposes its items crate-wide"
 )]
 
+use serde::de::DeserializeOwned;
 use stunt_core::world::{OpenModelMesh, is_night_face};
 
 use crate::model::{FitMode, Model};
@@ -88,8 +89,8 @@ pub(crate) struct TemplateSpec<'a> {
     pub(crate) floor: u32,
 }
 
-/// [`check_template`]'s matrix with its row entry points injected, so a test-only template can
-/// run it without joining the registry.
+/// [`check_template`]'s matrix with its row entry points injected, so a test-only template or an
+/// internal design can run it without joining the registry.
 pub(crate) fn check_harness<P, B, C, R>(
     spec: TemplateSpec<'_>,
     cases: &[TemplateCase<'_, P>],
@@ -183,13 +184,31 @@ pub(crate) fn check_harness<P, B, C, R>(
     }
 }
 
-fn toml_row(text: &str) -> toml::Value {
+/// The parsed value of the TOML inline table `text`.
+#[must_use]
+pub(crate) fn toml_row(text: &str) -> toml::Value {
     let wrapped = format!("p = {text}");
     let doc: toml::Value =
         toml::from_str(&wrapped).unwrap_or_else(|err| panic!("test row is not TOML: {err}"));
     doc.get("p")
         .cloned()
         .unwrap_or_else(|| panic!("test row has no value: {text}"))
+}
+
+/// One standing test row with its typed parameters parsed from `text`.
+pub(crate) fn template_case<P: DeserializeOwned>(
+    label: &'static str,
+    text: &'static str,
+) -> TemplateCase<'static, P> {
+    let params: P = toml_row(text)
+        .try_into()
+        .unwrap_or_else(|err| panic!("{label}: invalid test row params: {err}"));
+    TemplateCase {
+        label,
+        params,
+        toml: text,
+        flat: false,
+    }
 }
 
 fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, what: &str) {

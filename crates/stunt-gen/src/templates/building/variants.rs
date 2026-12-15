@@ -4,14 +4,11 @@
 use super::{BuildingParams, Colour, Frame, Mass, Roof, Side, Site, Streams};
 
 /// An olive garage with doorways beside a maroon slab and a red sign plate.
-pub(super) fn garage(_f: Frame, _site: &Site, _r: &mut Streams) -> BuildingParams {
-    BuildingParams {
-        wall: Colour::hex(0x6c_6838),
-        roof_colour: None,
-        windows: None,
-        storeys: 0,
-        front: Side::N,
-        masses: vec![
+pub(super) fn garage(f: Frame, _site: &Site, _r: &mut Streams) -> BuildingParams {
+    BuildingParams::authored(
+        Colour::hex(0x6c_6838),
+        f.front,
+        vec![
             Mass {
                 rect: [0.5, 0.0, 1.0, 1.0],
                 h: 0.6,
@@ -38,19 +35,15 @@ pub(super) fn garage(_f: Frame, _site: &Site, _r: &mut Streams) -> BuildingParam
                 ..Mass::default()
             },
         ],
-        open_under: false,
-    }
+    )
 }
 
 /// A small lean-to with a brown sloped roof on a pale pad.
-pub(super) fn lean_to(_f: Frame, _site: &Site, _r: &mut Streams) -> BuildingParams {
-    BuildingParams {
-        wall: Colour::hex(0xd0_c8c8),
-        roof_colour: Some(Colour::hex(0x7c_4c30)),
-        windows: None,
-        storeys: 0,
-        front: Side::S,
-        masses: vec![
+pub(super) fn lean_to(f: Frame, _site: &Site, _r: &mut Streams) -> BuildingParams {
+    BuildingParams::authored(
+        Colour::hex(0xd0_c8c8),
+        f.front,
+        vec![
             Mass {
                 rect: [0.0, 0.0, 1.0, 1.0],
                 h: 0.05,
@@ -67,6 +60,6 @@ pub(super) fn lean_to(_f: Frame, _site: &Site, _r: &mut Streams) -> BuildingPara
                 ..Mass::default()
             },
         ],
-        open_under: false,
-    }
+    )
+    .with_roof_colour(Colour::hex(0x7c_4c30))
 }

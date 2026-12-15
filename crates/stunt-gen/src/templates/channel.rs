@@ -165,35 +165,13 @@ fn channel(spec: &ChannelSpec) -> BuildingParams {
     } else {
         vec![left, right, floor]
     };
-    BuildingParams {
-        wall: spec.wall,
-        roof_colour: Some(spec.roof),
-        windows: None,
-        storeys: 0,
-        front: Side::S,
-        masses,
-        open_under: false,
-    }
+    BuildingParams::authored(spec.wall, Side::S, masses).with_roof_colour(spec.roof)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, TemplateCase, check_template};
-
-    fn row(text: &str) -> toml::Value {
-        toml::from_str::<toml::Value>(&format!("p = {text}")).unwrap()["p"].clone()
-    }
-
-    fn case(label: &'static str, text: &'static str) -> TemplateCase<'static, Params> {
-        let params: Params = row(text).try_into().unwrap();
-        TemplateCase {
-            label,
-            params,
-            toml: text,
-            flat: false,
-        }
-    }
+    use crate::testing::{CheckOpts, check_template, template_case};
 
     const ROWS: [&str; 4] = [
         r#"{ kind = "stepped" }"#,
@@ -205,10 +183,10 @@ mod tests {
     #[test]
     fn channel_variants_fill_their_boxes_within_their_budget() {
         let cases = [
-            case("stepped", ROWS[0]),
-            case("pit", ROWS[1]),
-            case("trough", ROWS[2]),
-            case("ditch", ROWS[3]),
+            template_case("stepped", ROWS[0]),
+            template_case("pit", ROWS[1]),
+            template_case("trough", ROWS[2]),
+            template_case("ditch", ROWS[3]),
         ];
         check_template::<Channel>(
             &cases,

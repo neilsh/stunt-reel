@@ -4,7 +4,7 @@
 //! Each mass is a rectangle or octagon on the floor plan with its own roof (flat, gable, hip, shed, cone or barrel), walls painted with window
 //! strips or stripes, and on the front a door, a sign with lettering, an emblem or an awning.
 //!
-//! A row gives the masses' plan rectangles and heights as box fractions on a 0.05 grid, read by
+//! A design gives each mass's plan rectangle and height as box fractions on the 0.05 grid, read by
 //! eye; together they span the box, so the model fills it without stretching. Windows are paint
 //! on the wall faces, never geometry, and the budget decides between panes, strips and none.
 //! It is not itself a [`Template`](crate::template::Template) row template.
@@ -193,6 +193,28 @@ pub struct BuildingParams {
     /// since the island draws the water beneath (#2565).
     #[serde(default)]
     pub open_under: bool,
+}
+
+impl BuildingParams {
+    /// The authored design `wall` with `masses` facing `front`, without a roof colour or windows.
+    pub(crate) fn authored(wall: Colour, front: Side, masses: Vec<Mass>) -> Self {
+        Self {
+            wall,
+            roof_colour: None,
+            windows: None,
+            storeys: 0,
+            front,
+            masses,
+            open_under: false,
+        }
+    }
+
+    /// The design with its roof in `roof_colour`.
+    #[must_use]
+    pub(crate) fn with_roof_colour(mut self, roof_colour: Colour) -> Self {
+        self.roof_colour = Some(roof_colour);
+        self
+    }
 }
 
 /// The most masses a row may give.
@@ -608,28 +630,14 @@ pub(crate) fn check_up_to(p: &BuildingParams, most: usize) -> Result<(), String>
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, TemplateCase, TemplateSpec, check_harness};
-
-    fn row(text: &str) -> toml::Value {
-        toml::from_str::<toml::Value>(&format!("p = {text}")).unwrap()["p"].clone()
-    }
+    use crate::testing::{CheckOpts, TemplateSpec, check_harness, template_case, toml_row};
 
     fn parse_row(text: &str) -> Result<BuildingParams, String> {
-        let p: BuildingParams = row(text)
+        let p: BuildingParams = toml_row(text)
             .try_into()
             .map_err(|e: toml::de::Error| e.to_string())?;
         check_up_to(&p, MASSES)?;
         Ok(p)
-    }
-
-    fn case(label: &'static str, text: &'static str) -> TemplateCase<'static, BuildingParams> {
-        let params: BuildingParams = parse_row(text).unwrap();
-        TemplateCase {
-            label,
-            params,
-            toml: text,
-            flat: false,
-        }
     }
 
     const ROWS: [&str; 4] = [
@@ -642,7 +650,7 @@ mod tests {
     /// A mass standing on a crenellated one starts at its lowered roof, so nothing floats.
     #[test]
     fn a_mass_on_battlements_stands_on_the_lowered_roof() {
-        let p: BuildingParams = row(
+        let p: BuildingParams = toml_row(
             r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 0.5, crenel = true }, { box = [0.4, 0.4, 0.6, 0.6], y0 = 0.5, h = 0.5 } ] }"##,
         )
         .try_into()
@@ -673,7 +681,7 @@ mod tests {
     #[test]
     fn an_accepted_mass_top_keeps_its_height() {
         let p: BuildingParams =
-            row(r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 1.00005 } ] }"##)
+            toml_row(r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 1.00005 } ] }"##)
                 .try_into()
                 .unwrap();
         check_up_to(&p, MASSES).expect("the height is within the accepted tolerance");
@@ -697,10 +705,10 @@ mod tests {
     #[test]
     fn rows_fill_their_box_within_budget() {
         let cases = [
-            case("saloon", ROWS[0]),
-            case("gable-and-shed", ROWS[1]),
-            case("octagon-cone", ROWS[2]),
-            case("barrel-and-emblem", ROWS[3]),
+            template_case("saloon", ROWS[0]),
+            template_case("gable-and-shed", ROWS[1]),
+            template_case("octagon-cone", ROWS[2]),
+            template_case("barrel-and-emblem", ROWS[3]),
         ];
         let parse = |value: toml::Value| -> Result<BuildingParams, String> {
             let p: BuildingParams = value
@@ -745,7 +753,7 @@ mod tests {
     fn building_ns_per_tri() {
         use crate::model::Model;
         for (i, text) in ROWS.iter().enumerate() {
-            let p: BuildingParams = toml::Value::try_into(row(text)).unwrap();
+            let p: BuildingParams = toml::Value::try_into(toml_row(text)).unwrap();
             for budget in [200, 440, 2000] {
                 let site = Site {
                     size: [12.0, 7.0, 9.0],
@@ -776,7 +784,7 @@ mod tests {
 
     #[test]
     fn a_tight_budget_drops_panes_first() {
-        let p: BuildingParams = toml::Value::try_into(row(ROWS[0])).unwrap();
+        let p: BuildingParams = toml::Value::try_into(toml_row(ROWS[0])).unwrap();
         let site = Site {
             size: [30.0, 9.0, 12.0],
             seed: 1,
