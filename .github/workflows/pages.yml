@@ -121,13 +121,16 @@ jobs:
         env:
           # Read by site-prep for the status page's weekly pace, on deploy builds only: the
           # ~56 API calls take about 75 s, so PR builds skip them and say pace is unavailable.
-          SITE_PACE_TOKEN: ${{ github.event_name != 'pull_request' && github.token || '' }}
+          # A non-main `workflow_dispatch` runs branch code, so only `main` gets the token.
+          SITE_PACE_TOKEN: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.token || '' }}
       # The handbook's free PLAYONE kit (ADR 0067): copied from the private bucket into the
       # site at its pinned key, so the site serves it under manifests/public-assets.toml's
       # base_url. Runs straight on the pinned interpreter, as site-prep does; skipped with a
       # warning until the R2 read secrets exist.
+      # Defense-in-depth against a branch `workflow_dispatch`; the protected environment (#2596)
+      # is the hard boundary, since a branch that can edit this file can remove the guard.
       - name: Stage the PLAYONE kit
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -143,7 +146,7 @@ jobs:
       # checked by hash and gzipped into the site as films/v1/<id>.flm.gz. Fails the build if a
       # hosted film is Disney's or the kit's by hash.
       - name: Stage the community film scripts
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
         env:
           R2_ACCOUNT_ID: ${{ secrets.R2_ACCOUNT_ID }}
           R2_ACCESS_KEY_ID: ${{ secrets.R2_ACCESS_KEY_ID }}
@@ -178,6 +181,8 @@ jobs:
   # (ADR 0070), so a deploy that dropped or damaged one fails here rather than in a visitor's
   # browser.
   check-films:
+    # `needs: deploy` already skips off main; the guard is defense-in-depth like the build steps.
+    if: github.ref == 'refs/heads/main'
     needs: deploy
     runs-on: ubuntu-latest
     timeout-minutes: 10
