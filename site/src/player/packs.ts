@@ -4,6 +4,9 @@
 /** The order the page fits with: the kept packs first-wins, and the packs the visitor dropped. */
 export interface PackSetting { order: string[]; dropped: string[]; }
 
+/** Pack names a later build renamed, mapped one way before a saved setting is filtered. */
+const RENAMED_PACKS: ReadonlyMap<string, string> = new Map([["parts", "stunt-gen"]]);
+
 /** The storage value for `setting`: JSON `{"order": [...], "dropped": [...]}`. */
 export function serializePacks(setting: PackSetting): string {
   return JSON.stringify({ order: setting.order, dropped: setting.dropped });
@@ -12,6 +15,7 @@ export function serializePacks(setting: PackSetting): string {
 /** `known` = the pack names the build offers, in the build's default order (`defaults`, a subset-ordered list of known names that the default fit uses). `stored` = raw localStorage text or null.
  * Rules:
  *  - null, unparseable JSON, or a wrong shape (order/dropped not string arrays) -> the default setting: order = defaults filtered to names in `known`, dropped = [].
+ *  - names renamed by a later build (`parts` -> `stunt-gen`) map before filtering, so a saved position and dropped state survive;
  *  - names not in `known` are removed from order and dropped (the build no longer has them); duplicates keep the first.
  *  - a name in `known` that is in neither order nor dropped (new in a later build): if it is in `defaults`, insert it into order right after its nearest predecessor in `defaults` that is present in order (at the front if none is); if it is not in `defaults`, put it in dropped.
  * Never mutates its arguments. */
@@ -28,9 +32,12 @@ export function readPacks(stored: string | null, known: readonly string[], defau
   }
   if (!isStoredSetting(parsed)) return fallback();
 
+  const renamed = (names: readonly string[]): string[] =>
+    names.map((name) => RENAMED_PACKS.get(name) ?? name);
+
   const seen = new Set<string>();
-  const order = knownOnce(parsed.order, knownNames, seen);
-  const dropped = knownOnce(parsed.dropped, knownNames, seen);
+  const order = knownOnce(renamed(parsed.order), knownNames, seen);
+  const dropped = knownOnce(renamed(parsed.dropped), knownNames, seen);
 
   for (let index = 0; index < defaults.length; index++) {
     const name = defaults[index];

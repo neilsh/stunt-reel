@@ -5,8 +5,8 @@
 import { readFileSync } from "node:fs";
 
 const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
-interface Part { name: string; url: string; author: string; licence: string; version: string }
-interface Credit { pack: string; licence: string; source: string; upstream: string; files: number; parts: Part[]; notes: string[] }
+interface CreditEntry { name: string; url: string; author: string; licence: string; version: string }
+interface Credit { pack: string; licence: string; source: string; upstream: string; files: number; entries: CreditEntry[]; notes: string[] }
 interface Zip { name: string; bytes: number; files: number; credits: Credit[] }
 let manifest: (Zip & { lazy?: (Zip & { pack: string })[]; order?: (Zip & { pack: string })[] }) | null = null;
 try {
@@ -60,10 +60,10 @@ const groups = manifest
           {c.upstream && <><dt>Upstream</dt><dd><a href={c.upstream}>{c.upstream}</a></dd></>}
           <dt>Files used</dt><dd>{c.files} (<a href={`${repo}/assets/packs/${c.pack}/PACK.toml`}>PACK.toml</a>)</dd>
         </dl>
-        {(c.parts.length > 0 || c.notes.length > 0) && (
+        {(c.entries.length > 0 || c.notes.length > 0) && (
           <ul>
-            {c.parts.map((p) => (
-              <li>{p.url ? <a href={p.url}>{p.name}</a> : p.name}{[p.author && `by ${p.author}`, p.licence, p.version && `version ${p.version}`].filter(Boolean).length > 0 && ` (${[p.author && `by ${p.author}`, p.licence, p.version && `version ${p.version}`].filter(Boolean).join(", ")})`}</li>
+            {c.entries.map((entry) => (
+              <li>{entry.url ? <a href={entry.url}>{entry.name}</a> : entry.name}{[entry.author && `by ${entry.author}`, entry.licence, entry.version && `version ${entry.version}`].filter(Boolean).length > 0 && ` (${[entry.author && `by ${entry.author}`, entry.licence, entry.version && `version ${entry.version}`].filter(Boolean).join(", ")})`}</li>
             ))}
             {c.notes.map((n) => <li>{n}</li>)}
           </ul>

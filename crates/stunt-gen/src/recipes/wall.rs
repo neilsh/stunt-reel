@@ -5,11 +5,11 @@
 use serde::Deserialize;
 
 use crate::prelude::*;
-use crate::templates::building::{
+use crate::recipes::building::{
     BuildingParams, MASSES, MASSES_FLOOR, Mass, build_masses, check_up_to,
 };
 
-/// The wall template.
+/// The wall recipe.
 #[derive(Clone, Copy, Debug)]
 pub struct Wall;
 
@@ -32,7 +32,7 @@ pub struct Params {
     pub front: Option<Side>,
 }
 
-impl Template for Wall {
+impl Recipe for Wall {
     const NAME: &'static str = "wall";
     const FLOOR: u32 = MASSES_FLOOR;
     type Params = Params;
@@ -87,15 +87,15 @@ fn diagonal(front: Side) -> BuildingParams {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_template, template_case};
+    use crate::testing::{CheckOpts, check_recipe, recipe_case};
 
     #[test]
     fn wall_fills_its_box_within_its_budget() {
         let cases = [
-            template_case("diagonal", r#"{ kind = "diagonal", front = "n" }"#),
-            template_case("diagonal-default-front", r#"{ kind = "diagonal" }"#),
+            recipe_case("diagonal", r#"{ kind = "diagonal", front = "n" }"#),
+            recipe_case("diagonal-default-front", r#"{ kind = "diagonal" }"#),
         ];
-        check_template::<Wall>(
+        check_recipe::<Wall>(
             &cases,
             &[(26, 0), (20, 1), (100, 2000), (2500, 1)],
             CheckOpts {

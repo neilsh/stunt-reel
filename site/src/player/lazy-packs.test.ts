@@ -19,8 +19,8 @@ test("a film naming none of its ids never fetches it", () => {
 });
 
 test("a film zip is fetched only when its pack is in the order", () => {
-  expect(zipsToFetch([0x3b03], [people], new Set(), ["parts", "people"])).toEqual([people]);
-  expect(zipsToFetch([0x3b03], [people], new Set(), ["parts", "kenney"])).toEqual([]);
+  expect(zipsToFetch([0x3b03], [people], new Set(), ["stunt-gen", "people"])).toEqual([people]);
+  expect(zipsToFetch([0x3b03], [people], new Set(), ["stunt-gen", "kenney"])).toEqual([]);
 });
 
 const kenney = { pack: "kenney", url: "/open/open-kenney-order-1.zip", sha256: "bb" };
@@ -37,8 +37,8 @@ test("order zips are fetched only for a non-default order holding their pack", (
 });
 
 test("the effective order leaves out a film pack whose zip is not fetched", () => {
-  const order = ["parts", "people", "kenney"];
-  expect(effectiveOrder(order, [people], new Set())).toEqual(["parts", "kenney"]);
+  const order = ["stunt-gen", "people", "kenney"];
+  expect(effectiveOrder(order, [people], new Set())).toEqual(["stunt-gen", "kenney"]);
   expect(effectiveOrder(order, [people], new Set(["people"]))).toEqual(order);
 });
 

@@ -210,7 +210,7 @@ struct Options {
     #[arg(long, conflicts_with_all = ["all", "game", "sod"])]
     force_open_models: bool,
     /// With open models: the shape packs to draw props from, comma-separated, first covering
-    /// a prop wins (default parts,sand3d,picks,generated,kenney); a pack with no table is an
+    /// a prop wins (default stunt-gen,sand3d,people,picks,generated,kenney); a pack with no table is an
     /// error naming the known packs, and a pack left out draws nothing (ADR 0069)
     #[arg(long, value_name = "PACK,...", value_parser = stunt_scene::PackOrder::parse)]
     packs: Option<stunt_scene::PackOrder>,

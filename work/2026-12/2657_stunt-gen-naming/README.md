@@ -2,7 +2,7 @@
 title: "stunt-gen and pack schema overload \"part\" and stutter on [[template]]"
 started: 2026-12-14
 issue: 2657
-outcome: ""
+outcome: "Renamed the pack, row schema, builder trait and mesh joints; gate, Python and site tests pass; no prop draws differently."
 ---
 
 # stunt-gen and pack schema overload "part" and stutter on [[template]]

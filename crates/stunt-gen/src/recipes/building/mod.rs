@@ -1,9 +1,9 @@
-//! The building template (#2559): a row names a kind and the recipe designs the building.
+//! The building recipe (#2559): a row names a kind and the design draws the building.
 //!
 //! A row gives `kind`, and at most the side its front faces, a `style` and notable `features`;
-//! the prop's box and the row's seed do the rest. Each kind's recipe draws, from named [`Rng`] streams, a layout from the kind's
+//! the prop's box and the row's seed do the rest. Each kind's design draws, from named [`Rng`] streams, a layout from the kind's
 //! plan forms, heights, roofs, a colour scheme from the kind's few, and a sign symbol, then hands
-//! the [`BuildingParams`] it designed to the internal masses design. Nothing in a recipe comes
+//! the [`BuildingParams`] it designed to the internal masses design. Nothing in a design comes
 //! from a game shape: two rows of one kind differ by seed, not by copying an original (#2559).
 
 use serde::Deserialize;
@@ -23,9 +23,9 @@ use crate::model::Model;
 use crate::parts::front::Shape;
 use crate::parts::roof::Roof;
 use crate::parts::symbol::Symbol;
+use crate::recipe::{Recipe, Site};
 use crate::rng::Rng;
 use crate::space::Side;
-use crate::template::{Site, Template};
 
 /// Adds the model of a reusable masses design `p` at `site` to `m`.
 pub fn build_masses(p: &BuildingParams, site: &Site, m: &mut Model) {
@@ -40,7 +40,7 @@ pub fn check_masses(p: &BuildingParams, most: usize) -> Result<(), String> {
     check_up_to(p, most)
 }
 
-/// The building template: a row names a kind and the recipe designs it.
+/// The building recipe: a row names a kind and the design draws it.
 #[derive(Clone, Copy, Debug)]
 pub struct Building;
 
@@ -138,7 +138,7 @@ pub enum Style {
     Western,
 }
 
-/// A notable detail of the building, which the recipe places in its own way.
+/// A notable detail of the building, which the design places in its own way.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Feature {
@@ -183,7 +183,7 @@ pub struct KindParams {
     pub features: Vec<Feature>,
 }
 
-impl Template for Building {
+impl Recipe for Building {
     const NAME: &'static str = "building";
     const FLOOR: u32 = masses::FLOOR;
     type Params = KindParams;
@@ -237,7 +237,7 @@ fn grid(r: &mut Rng, lo: f32, hi: f32) -> f32 {
     snap(r.range(lo, hi), lo, hi)
 }
 
-/// The recipe's frame: `u` runs along the front, `v` from the front (0) to the back (1).
+/// The design's frame: `u` runs along the front, `v` from the front (0) to the back (1).
 #[derive(Clone, Copy, Debug)]
 struct Frame {
     front: Side,
@@ -822,7 +822,7 @@ fn blade(f: Frame, r: &mut Rng) -> Mass {
     blade
 }
 
-/// The recipe's random streams, one per aspect, so a change to one never reshuffles another.
+/// The design's random streams, one per aspect, so a change to one never reshuffles another.
 struct Streams {
     plan: Rng,
     roof: Rng,
@@ -1221,11 +1221,11 @@ fn low_block(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     );
     let h = site.size[1];
     let mut masses = Vec::new();
-    let parts = pick(&mut r.plan, &[1, 2, 2, 3]);
+    let bodies = pick(&mut r.plan, &[1, 2, 2, 3]);
     let mut cut = 0.0;
     let mut first_end = 1.0;
-    for k in 0..parts {
-        let end = if k + 1 == parts {
+    for k in 0..bodies {
+        let end = if k + 1 == bodies {
             1.0
         } else {
             grid(&mut r.plan, cut + 0.25, cut + 0.6).min(0.8)
@@ -1285,15 +1285,15 @@ fn low_block(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
 mod tests {
     use super::*;
     use super::{DESIGN_MASSES, check_up_to};
-    use crate::testing::{CheckOpts, TemplateCase, check_template};
+    use crate::testing::{CheckOpts, RecipeCase, check_recipe};
 
     fn row(text: &str) -> toml::Value {
         toml::from_str::<toml::Value>(&format!("p = {text}")).unwrap()["p"].clone()
     }
 
-    fn case(label: &'static str, text: &'static str) -> TemplateCase<'static, KindParams> {
+    fn case(label: &'static str, text: &'static str) -> RecipeCase<'static, KindParams> {
         let params: KindParams = row(text).try_into().unwrap();
-        TemplateCase {
+        RecipeCase {
             label,
             params,
             toml: text,
@@ -1402,7 +1402,7 @@ mod tests {
             case("theatre", ROWS[2]),
             case("castle", ROWS[3]),
         ];
-        check_template::<Building>(
+        check_recipe::<Building>(
             &cases,
             &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
             CheckOpts {

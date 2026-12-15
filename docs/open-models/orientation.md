@@ -12,7 +12,7 @@ The loader gives the turns: `OpenModelMesh::fit_turns` returns the quarter turns
 - An Exact mesh (`exact_bounds`, built in exact box metres by `FitMode::Exact`) turns only by its own `yaw` around its local floor centre and must stay inside its box after that turn.
   It is checked for yaw and containment, not the long-axis rule.
   An odd yaw swaps its local horizontal extents.
-- A Stretch mesh that keeps its orientation (`keep_orientation`, as the sand3d and parts packs declare) turns only by its row's `yaw`.
+- A Stretch mesh that keeps its orientation (`keep_orientation`, as the sand3d and stunt-gen packs declare) turns only by its row's `yaw`.
 - Every other Stretch mesh turns once when its longer side and its box's disagree, plus its row's `yaw`.
 - A Stretch box or mesh whose two horizontal sides tie (within 0.05% of the longer) has no long axis to check, so it is exempt from the long-axis rule.
   Nothing else is exempt from the long-axis rule.

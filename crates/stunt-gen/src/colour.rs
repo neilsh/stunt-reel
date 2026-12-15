@@ -1,4 +1,4 @@
-//! True sRGB colours and the island-safe swatch palette shared by open-model templates.
+//! True sRGB colours and the island-safe swatch palette shared by open-model recipes.
 
 use serde::Deserialize;
 use serde::de::Error as _;
@@ -92,7 +92,7 @@ impl From<Colour> for [u8; 3] {
 impl<'de> Deserialize<'de> for Colour {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let text = String::deserialize(deserializer)?;
-        crate::template::parse_hex(&text)
+        crate::recipe::parse_hex(&text)
             .map(Self)
             .ok_or_else(|| D::Error::custom(format!("{text:?} is not #rrggbb")))
     }

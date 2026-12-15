@@ -51,7 +51,7 @@ pub use open_hill::OpenHill;
 pub(crate) use open_model::snorm8;
 pub use open_model::{
     Axis, CityGrid, Coast, District, IslandFeatures, LAMP_ENTRIES, LAND_COLOUR, LOT_COLOUR,
-    MeshPart, NIGHT_FACE_ENTRIES, OpenModelBox, OpenModelMesh, PropClass, PropOpenModel,
+    MeshJoint, NIGHT_FACE_ENTRIES, OpenModelBox, OpenModelMesh, PropClass, PropOpenModel,
     RAIL_COLOUR, ROAD_COLOUR, RUNWAY_COLOUR, Rail, RoadKit, Runway, SEA_COLOUR, Scatter,
     SmoothTriangle, box_faces, build_open_model_world, class_colour, drop_town_roads, grid_streets,
     is_night_face, open_model_shape, strip_quad,

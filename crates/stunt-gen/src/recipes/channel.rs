@@ -5,11 +5,11 @@ use serde::Deserialize;
 
 use crate::parts::roof::Roof;
 use crate::prelude::*;
-use crate::templates::building::{
+use crate::recipes::building::{
     Bands, BuildingParams, MASSES, MASSES_FLOOR, Mass, build_masses, check_up_to,
 };
 
-/// The channel template.
+/// The channel recipe.
 #[derive(Clone, Copy, Debug)]
 pub struct Channel;
 
@@ -35,7 +35,7 @@ pub struct Params {
     pub kind: Kind,
 }
 
-impl Template for Channel {
+impl Recipe for Channel {
     const NAME: &'static str = "channel";
     const FLOOR: u32 = MASSES_FLOOR;
     type Params = Params;
@@ -171,7 +171,7 @@ fn channel(spec: &ChannelSpec) -> BuildingParams {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_template, template_case};
+    use crate::testing::{CheckOpts, check_recipe, recipe_case};
 
     const ROWS: [&str; 4] = [
         r#"{ kind = "stepped" }"#,
@@ -183,12 +183,12 @@ mod tests {
     #[test]
     fn channel_variants_fill_their_boxes_within_their_budget() {
         let cases = [
-            template_case("stepped", ROWS[0]),
-            template_case("pit", ROWS[1]),
-            template_case("trough", ROWS[2]),
-            template_case("ditch", ROWS[3]),
+            recipe_case("stepped", ROWS[0]),
+            recipe_case("pit", ROWS[1]),
+            recipe_case("trough", ROWS[2]),
+            recipe_case("ditch", ROWS[3]),
         ];
-        check_template::<Channel>(
+        check_recipe::<Channel>(
             &cases,
             &[(18, 0), (58, 0), (10, 0), (12, 0), (100, 2000)],
             CheckOpts {

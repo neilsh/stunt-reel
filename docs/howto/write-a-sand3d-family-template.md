@@ -134,7 +134,7 @@ The pull request posts, as PNGs in its project thread and never committed: the f
 - An unused parameter fails lint (ARG); a parameter every row leaves at its default is a sign it is not needed.
 - `prop-sheet --packs` draws in that order, but `--packs-dir` only changes the labels, and a sand3d row draws the GLB `data/open/packs/sand3d.toml` names: bake a row (`bake-sand3d -- --only`) before you judge it on the sheet.
 - Open models draw in the island palette, so a drafted colour can land on another hue: see [Open models § Colour](../open-models/README.md#colour) and check each new colour on the sheet.
-- A 16-triangle ringed ball cannot take lumps: pushing its corners out makes shards; turn each ball instead, so neighbouring lobes do not line up into a square plan (found building `stunt-gen`'s `tree` template for the `parts` pack, which now draws the trees, #2449).
+- A 16-triangle ringed ball cannot take lumps: pushing its corners out makes shards; turn each ball instead, so neighbouring lobes do not line up into a square plan (found building the `stunt-gen` `tree` recipe, which now draws the trees, #2449).
 - A game shape's box can reach past what its sheet shows, to lines the game draws (an aerial, a wire): `0x06B8`'s solid part stops at half its height, so its row adds a thin mast to the top; place each piece against the box.
 - A parameter named like a part you import (`boat`'s `hull` colour beside `parts.hull.hull`) hides the part inside the head function: import the part under another name.
 - A stripe, emblem or lamp must stay inside the box: inset the body it sits on (`car.py` narrows the body to `body_w` for its stripes and camouflage, and shortens it by `LAMP` at each end for its lamps).

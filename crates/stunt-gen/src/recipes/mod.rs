@@ -1,4 +1,4 @@
-//! Built-in templates by family.
+//! Built-in recipes by family.
 
 pub mod arched_bridge;
 pub mod bin;

@@ -1,22 +1,22 @@
-//! Gates on the committed parts pack (`data/open/packs/parts.toml`, #2449): each row's model as
+//! Gates on the committed stunt-gen pack (`data/open/packs/stunt-gen.toml`, #2449): each row's model as
 //! the loader builds it fills its prop's box at stretch one, stands on the ground, keeps within
 //! its `shapes.csv` triangle budget and near the island palette, and builds the same twice; the
-//! sand3d pack's gates ([`super::sand3d_gates`]) mirrored for templates.
+//! sand3d pack's gates ([`super::sand3d_gates`]) mirrored for recipes.
 
 use super::sand3d_gates::{PALETTE_BAR, budget_inputs, extent};
-use crate::prop_assets::{PackFile, build_template, parse_pack, snap_distance, snap_index};
+use crate::prop_assets::{PackFile, build_recipe, parse_pack, snap_distance, snap_index};
 use crate::test_support::{read_props, workspace_root};
 use stunt_core::contracts::MODE_13H_PALETTE;
 use stunt_core::world::{OpenModelMesh, PropOpenModel};
 
-/// How far a parts model may stray outside its local box, in metres.
+/// How far a stunt-gen model may stray outside its local box, in metres.
 const SLOP: f32 = 1e-3;
 /// How high above the floor a flat ground tile's lamps stand, in metres.
 const FLAT_LAMP_HEIGHT: f32 = 0.3;
 
 /// Why `mesh`'s lamps fail `prop`'s flat placement: each must lie inside a flat prop's box and
 /// stand [`FLAT_LAMP_HEIGHT`] above its floor with finite placed coordinates, for exact and
-/// stretched parts models alike.
+/// stretched stunt-gen models alike.
 fn flat_lamp_failures(prop: &PropOpenModel, mesh: &OpenModelMesh) -> Vec<String> {
     let id = prop.id;
     let mut failures = Vec::new();
@@ -47,27 +47,27 @@ fn flat_lamp_failures(prop: &PropOpenModel, mesh: &OpenModelMesh) -> Vec<String>
     failures
 }
 
-fn parts_pack() -> PackFile {
-    let path = workspace_root().join("data/open/packs/parts.toml");
+fn stunt_gen_pack() -> PackFile {
+    let path = workspace_root().join("data/open/packs/stunt-gen.toml");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    parse_pack(&text).expect("the parts pack parses")
+    parse_pack(&text).expect("the stunt-gen pack parses")
 }
 
-/// Each template row's prop, budget and model as the loader builds it, unrecoloured.
-fn parts_models() -> Vec<(PropOpenModel, u32, OpenModelMesh)> {
-    let pack = parts_pack();
+/// Each recipe row's prop, budget and model as the loader builds it, unrecoloured.
+fn stunt_gen_models() -> Vec<(PropOpenModel, u32, OpenModelMesh)> {
+    let pack = stunt_gen_pack();
     assert!(
         pack.pack.keep_orientation,
-        "the parts pack declares keep_orientation"
+        "the stunt-gen pack declares keep_orientation"
     );
     assert!(
         pack.asset.is_empty(),
-        "the parts pack holds template rows only"
+        "the stunt-gen pack holds recipe rows only"
     );
     let props = read_props(&workspace_root().join("data/open")).expect("the open props read");
     let budgets = budget_inputs();
     let models: Vec<_> = pack
-        .template
+        .recipe
         .iter()
         .map(|row| {
             let prop = props
@@ -78,27 +78,27 @@ fn parts_models() -> Vec<(PropOpenModel, u32, OpenModelMesh)> {
                 .get(&row.id)
                 .unwrap_or_else(|| panic!("no tris for prop {:#06X}", row.id));
             let budget = stunt_gen::budget(tris, near);
-            let mesh = build_template(row, prop, budget, &MODE_13H_PALETTE, None)
+            let mesh = build_recipe(row, prop, budget, &MODE_13H_PALETTE, None)
                 .unwrap_or_else(|e| panic!("{e}"));
             (prop.clone(), budget, mesh)
         })
         .collect();
-    assert_eq!(models.len(), pack.template.len(), "every row built");
-    assert!(!models.is_empty(), "the parts pack has no rows");
+    assert_eq!(models.len(), pack.recipe.len(), "every row built");
+    assert!(!models.is_empty(), "the stunt-gen pack has no rows");
     models
 }
 
 #[test]
-fn every_parts_model_fills_its_box_on_the_ground_within_budget() {
-    for (prop, budget, mesh) in parts_models() {
-        let failures = parts_gate_failures(&prop, budget, &mesh);
+fn every_stunt_gen_model_fills_its_box_on_the_ground_within_budget() {
+    for (prop, budget, mesh) in stunt_gen_models() {
+        let failures = stunt_gen_gate_failures(&prop, budget, &mesh);
         assert!(failures.is_empty(), "{}", failures.join("\n"));
     }
 }
 
-/// Why `mesh`, built for `prop` within `budget`, fails the parts pack placement, grounding,
+/// Why `mesh`, built for `prop` within `budget`, fails the stunt-gen pack placement, grounding,
 /// lamp, orientation and triangle-count gates.
-pub(crate) fn parts_gate_failures(
+pub(crate) fn stunt_gen_gate_failures(
     prop: &PropOpenModel,
     budget: u32,
     mesh: &OpenModelMesh,
@@ -109,7 +109,7 @@ pub(crate) fn parts_gate_failures(
     if mesh.exact_bounds {
         let size = [0, 1, 2].map(|axis| prop.max[axis] - prop.min[axis]);
         let [width, height, length] = size;
-        // `build_template` hands back unplaced local floor-centred metres; an odd yaw swaps
+        // `build_recipe` hands back unplaced local floor-centred metres; an odd yaw swaps
         // the local horizontal extents in the destination box.
         let turns = mesh.yaw_quarters % 4;
         let (local_width, local_length) = if turns % 2 == 1 {
@@ -199,9 +199,9 @@ fn blue_snap_entries() -> Vec<usize> {
 }
 
 #[test]
-fn every_parts_colour_is_near_the_island_palette() {
+fn every_stunt_gen_colour_is_near_the_island_palette() {
     let mut far: Vec<String> = Vec::new();
-    for (prop, _, mesh) in parts_models() {
+    for (prop, _, mesh) in stunt_gen_models() {
         assert_eq!(
             mesh.corner_colours.len(),
             mesh.triangles.len(),
@@ -226,7 +226,7 @@ fn every_parts_colour_is_near_the_island_palette() {
     assert!(far.is_empty(), "{}", far.join("\n"));
 }
 
-/// Every swatch and new `arched_bridge` template colour is within the palette bar and snaps to a
+/// Every swatch and new `arched_bridge` recipe colour is within the palette bar and snaps to a
 /// palette entry that stays in its own hue family after the island recolouring, avoiding the
 /// dark-brown and olive entries that snap blue.
 #[test]
@@ -245,9 +245,9 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
             snapped_blue.push(format!("swatch {name} snaps to blue-snap entry {index}"));
         }
     }
-    let pack = parts_pack();
-    for (row, (prop, _, mesh)) in pack.template.iter().zip(parts_models()) {
-        if row.template != "arched_bridge" {
+    let pack = stunt_gen_pack();
+    for (row, (prop, _, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
+        if row.recipe != "arched_bridge" {
             continue;
         }
         let mut seen: Vec<[u8; 3]> = Vec::new();
@@ -271,21 +271,21 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
 
 /// The pack's models hold at most 1.6 million triangles together, as the sand3d pack's must.
 #[test]
-fn the_parts_pack_holds_at_most_1_6m_triangles() {
-    let total: usize = parts_models()
+fn the_stunt_gen_pack_holds_at_most_1_6m_triangles() {
+    let total: usize = stunt_gen_models()
         .iter()
         .map(|(_, _, m)| m.triangles.len())
         .sum();
     assert!(
         total <= 1_600_000,
-        "the parts pack's models hold {total} triangles"
+        "the stunt-gen pack's models hold {total} triangles"
     );
 }
 
 #[test]
-fn every_parts_model_builds_the_same_twice() {
-    let first = parts_models();
-    let second = parts_models();
+fn every_stunt_gen_model_builds_the_same_twice() {
+    let first = stunt_gen_models();
+    let second = stunt_gen_models();
     for ((prop, _, a), (_, _, b)) in first.iter().zip(&second) {
         assert_eq!(a, b, "prop {:#06X}", prop.id);
     }
@@ -341,7 +341,7 @@ fn flat_pack_gates_check_lamps_and_exact_vertices() {
         let mut bad_vertex = mesh(true, [1.0, 0.3, 0.5]);
         bad_vertex.triangles[0].0[0][axis] = f32::NAN;
         assert!(
-            parts_gate_failures(&prop, 2, &bad_vertex)
+            stunt_gen_gate_failures(&prop, 2, &bad_vertex)
                 .iter()
                 .any(|message| message.contains("vertex") && message.contains("non-finite")),
             "a NaN vertex coordinate on axis {axis} must fail"

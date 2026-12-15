@@ -90,7 +90,7 @@ const flatMaterial = new THREE.MeshBasicMaterial({ vertexColors: true, side: THR
 const plane = new THREE.Mesh(new THREE.BufferGeometry(), modernMaterial);
 scene.add(plane);
 let rest = new Float32Array();
-let parts = new Float32Array();
+let joints = new Float32Array();
 
 const state = {
   pick: 0,
@@ -115,7 +115,7 @@ function rebuild() {
     if (normals.length) geometry.setAttribute("normal", new THREE.BufferAttribute(normals, 3));
     else geometry.setAttribute("normal", new THREE.BufferAttribute(new Float32Array(rest.length), 3));
     geometry.setIndex(new THREE.BufferAttribute(g.indices(), 1));
-    parts = g.parts();
+    joints = g.joints();
     g.free();
     plane.geometry.dispose();
     plane.geometry = geometry;
@@ -154,10 +154,10 @@ const q = new THREE.Quaternion();
 const v = new THREE.Vector3();
 const axis = new THREE.Vector3();
 function spin(t: number) {
-  if (!parts.length) return;
+  if (!joints.length) return;
   const pos = plane.geometry.getAttribute("position") as THREE.BufferAttribute;
-  for (let p = 0; p < parts.length; p += 9) {
-    const [px, py, pz, ax, ay, az, off, count, operand] = parts.subarray(p, p + 9);
+  for (let p = 0; p < joints.length; p += 9) {
+    const [px, py, pz, ax, ay, az, off, count, operand] = joints.subarray(p, p + 9);
     if (operand !== PROPELLER) continue;
     q.setFromAxisAngle(axis.set(ax, ay, az), state.spin ? t * 0.02 : 0);
     for (let i = off; i < off + count; i++) {

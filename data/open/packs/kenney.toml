@@ -1,13 +1,13 @@
-# The `kenney` shape pack (ADR 0069, #2401): last in the default order `parts, sand3d, people, picks, generated, kenney`, so it
+# The `kenney` shape pack (ADR 0069, #2401): last in the default order `stunt-gen, sand3d, people, picks, generated, kenney`, so it
 # draws only the ids no generator, plane, sprite or flat row covers; the building, lot, town-block
 # and wall rows here are behind their generators until a user orders `kenney` before `generated`
-# (`--packs parts,sand3d,people,picks,kenney,generated`). Rows take the form ./picks.toml's header describes.
+# (`--packs stunt-gen,sand3d,people,picks,kenney,generated`). Rows take the form ./picks.toml's header describes.
 
-# Composite models (#2207): named parts, each fitted into its box in metres.
+# Composite models (#2207): named placements, each fitted into its box in metres.
 
 [[composite]]
 name = "mural-wall"
-parts = [
+placements = [
   { model = "kenney/Retro Urban Kit/Models/GLB format/wall-a-detail-painted.glb", min = [0.0, 0, 0], max = [0.767, 1.6, 0.35] },
   { model = "kenney/Retro Urban Kit/Models/GLB format/wall-a-detail-painted.glb", min = [0.767, 0, 0], max = [1.534, 1.6, 0.35] },
   { model = "kenney/Retro Urban Kit/Models/GLB format/wall-a-detail-painted.glb", min = [1.534, 0, 0], max = [2.301, 1.6, 0.35] },

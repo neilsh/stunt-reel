@@ -1,4 +1,4 @@
-//! Space: checked boxes, rigid frames, layouts and detail tiers shared by templates.
+//! Space: checked boxes, rigid frames, layouts and detail tiers shared by recipes.
 
 #![expect(
     clippy::indexing_slicing,

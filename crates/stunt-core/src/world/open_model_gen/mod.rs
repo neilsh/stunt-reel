@@ -3,9 +3,9 @@
 //! **Soft-frozen** (ADR 0072): bug fixes to existing legacy shapes remain allowed; add no new
 //! generators or families here.
 //! All new procedural generators and reusable parts go in `crates/stunt-gen/`
-//! (`data/open/packs/parts.toml`) per `docs/adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md`.
+//! (`data/open/packs/stunt-gen.toml`) per `docs/adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md`.
 //! Legacy families may be deleted only after running the Legacy Deletion Pack-Compatibility
-//! Checklist across default, `parts`, `generated`, and affected alternate pack orders.
+//! Checklist across default, `stunt-gen`, `generated`, and affected alternate pack orders.
 
 mod animal;
 mod billboards;
@@ -34,7 +34,7 @@ mod stonehenge;
 mod towers;
 mod tunnels;
 
-use super::open_model::{MeshPart, OpenModelMesh, crease_normals};
+use super::open_model::{MeshJoint, OpenModelMesh, crease_normals};
 use super::open_model_plane::PROPELLER_OPERAND;
 use super::open_model_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
 pub use animal::{ANIMAL_COLOURS, ANIMAL_KINDS};
@@ -1204,7 +1204,7 @@ fn bird() -> OpenModelMesh {
     loft(&mut mesh, &rings, BODY, BODY, BODY);
     let start = mesh.triangles.len();
     cuboid(&mut mesh, [0.0, 0.50, 0.40], [0.45, 0.53, 0.65], BODY);
-    mesh.parts.push(MeshPart {
+    mesh.joints.push(MeshJoint {
         triangles: start..mesh.triangles.len(),
         pivot: [0.45, 0.515, 0.525],
         axis: [0.0, 0.0, 1.0],
@@ -1212,7 +1212,7 @@ fn bird() -> OpenModelMesh {
     });
     let start = mesh.triangles.len();
     cuboid(&mut mesh, [0.55, 0.50, 0.40], [1.0, 0.53, 0.65], BODY);
-    mesh.parts.push(MeshPart {
+    mesh.joints.push(MeshJoint {
         triangles: start..mesh.triangles.len(),
         pivot: [0.55, 0.515, 0.525],
         axis: [0.0, 0.0, -1.0],
@@ -1251,7 +1251,7 @@ fn helicopter() -> OpenModelMesh {
     ] {
         cuboid(&mut mesh, min, max, DARK);
     }
-    mesh.parts.push(MeshPart {
+    mesh.joints.push(MeshJoint {
         triangles: start..mesh.triangles.len(),
         pivot: MAIN_HUB,
         axis: [0.0, -1.0, 0.0],
@@ -1260,7 +1260,7 @@ fn helicopter() -> OpenModelMesh {
     let start = mesh.triangles.len();
     cuboid(&mut mesh, [0.55, 0.43, 0.04], [0.57, 0.73, 0.06], DARK);
     cuboid(&mut mesh, [0.55, 0.57, 0.0], [0.57, 0.59, 0.10], DARK);
-    mesh.parts.push(MeshPart {
+    mesh.joints.push(MeshJoint {
         triangles: start..mesh.triangles.len(),
         pivot: TAIL_HUB,
         axis: [1.0, 0.0, 0.0],
@@ -1282,7 +1282,7 @@ const TANDEM_RINGS: [(f32, f32, f32, f32); 5] = [
 const TANDEM_HUBS: [[f32; 3]; 2] = [[0.5, 0.96, 0.22], [0.5, 0.86, 0.80]];
 
 /// A twin-rotor (tandem) helicopter (#2004): a long fuselage on wheels under a rotor at each
-/// end, the aft one on a raised pylon, and no tail rotor; each rotor a part that turns with the
+/// end, the aft one on a raised pylon, and no tail rotor; each rotor a joint that turns with the
 /// propeller operand.
 fn tandem_helicopter() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
@@ -1319,7 +1319,7 @@ fn tandem_helicopter() -> OpenModelMesh {
         ] {
             cuboid(&mut mesh, min, max, DARK);
         }
-        mesh.parts.push(MeshPart {
+        mesh.joints.push(MeshJoint {
             triangles: start..mesh.triangles.len(),
             pivot: [x, y, z],
             axis: [0.0, -1.0, 0.0],
@@ -2588,10 +2588,10 @@ mod tests {
     #[test]
     fn the_tandem_helicopter_turns_two_upright_rotors_fore_and_aft() {
         let mesh = generator_mesh("helicopter:tandem").expect("tandem helicopter");
-        let hubs: Vec<[f32; 3]> = mesh.parts.iter().map(|p| p.pivot).collect();
+        let hubs: Vec<[f32; 3]> = mesh.joints.iter().map(|p| p.pivot).collect();
         assert_eq!(hubs.len(), 2, "two rotors and no tail rotor");
         assert!(
-            mesh.parts
+            mesh.joints
                 .iter()
                 .all(|p| (p.axis[1] + 1.0).abs() < 1e-6 && p.operand == PROPELLER_OPERAND)
         );
@@ -2765,25 +2765,25 @@ mod tests {
     #[test]
     fn bird_wings_flap_on_word_0x1a() {
         let mesh = generator_mesh("bird").expect("bird has a mesh");
-        assert_eq!(mesh.parts.len(), 2, "bird has one part per wing");
-        for part in &mesh.parts {
-            assert_eq!(part.operand, 0x1A, "a wing turns on word 0x1A");
+        assert_eq!(mesh.joints.len(), 2, "bird has one joint per wing");
+        for joint in &mesh.joints {
+            assert_eq!(joint.operand, 0x1A, "a wing turns on word 0x1A");
             assert!(
-                part.triangles.start < part.triangles.end,
+                joint.triangles.start < joint.triangles.end,
                 "a wing has triangles"
             );
             assert!(
-                part.triangles.end <= mesh.triangles.len(),
+                joint.triangles.end <= mesh.triangles.len(),
                 "a wing's triangles lie in the mesh"
             );
         }
         assert_ne!(
-            mesh.parts[0].axis, mesh.parts[1].axis,
+            mesh.joints[0].axis, mesh.joints[1].axis,
             "the wings turn opposite ways"
         );
         assert_eq!(
-            mesh.parts[0].axis.map(|value| -value),
-            mesh.parts[1].axis,
+            mesh.joints[0].axis.map(|value| -value),
+            mesh.joints[1].axis,
             "the wings' axes are opposite"
         );
     }

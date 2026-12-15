@@ -1,4 +1,4 @@
-//! Recipes for the block kinds (#2565).
+//! Designs for the block kinds (#2565).
 
 use crate::colour::Colour;
 use crate::parts::wall::Plan;
@@ -100,8 +100,8 @@ pub(super) fn tower(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
         0 => masses.push(mass(f, [0.0, 0.0, 1.0, 1.0], 1.0)),
         // A stepped tower, tallest at the back.
         1 => {
-            let parts = pick(&mut r.plan, &[2usize, 3]);
-            let heights = if parts == 3 {
+            let stages = pick(&mut r.plan, &[2usize, 3]);
+            let heights = if stages == 3 {
                 vec![
                     grid(&mut r.plan, 0.3, 0.5),
                     grid(&mut r.plan, 0.6, 0.8),
@@ -112,7 +112,7 @@ pub(super) fn tower(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
             };
             let mut v0 = 0.0;
             for (k, &height) in heights.iter().enumerate() {
-                let v1 = if k + 1 == parts {
+                let v1 = if k + 1 == stages {
                     1.0
                 } else {
                     grid(&mut r.plan, v0 + 0.2, v0 + 0.4).min(0.85)
@@ -830,12 +830,12 @@ pub(super) fn secretariat(f: Frame, site: &Site, r: &mut Streams) -> BuildingPar
 mod tests {
     use super::*;
     use crate::model::Model;
-    use crate::template::Template as _;
-    use crate::templates::building::{
+    use crate::recipe::Recipe as _;
+    use crate::recipes::building::{
         Building, DESIGN_MASSES, Kind, KindParams, check_up_to, design,
     };
 
-    /// The kinds whose placeholders these recipes replaced.
+    /// The kinds whose placeholders these designs replaced.
     const NEW_KINDS: [Kind; 6] = [
         Kind::FastFood,
         Kind::BigBox,

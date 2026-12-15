@@ -335,7 +335,7 @@ fn every_sand3d_colour_is_near_the_island_palette() {
     assert!(checked > 0, "the sand3d pack has no models");
 }
 
-/// [`stunt_gen::budget`], the loader's budget for a template row, matches every shared case in `tests/fixtures/sand3d/budget-cases.csv`.
+/// [`stunt_gen::budget`], the loader's budget for a recipe row, matches every shared case in `tests/fixtures/sand3d/budget-cases.csv`.
 #[test]
 fn the_budget_matches_the_shared_cases() {
     let path = workspace_root().join("tests/fixtures/sand3d/budget-cases.csv");

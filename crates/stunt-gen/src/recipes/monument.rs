@@ -5,11 +5,11 @@ use serde::Deserialize;
 
 use crate::parts::roof::Roof;
 use crate::prelude::*;
-use crate::templates::building::{
+use crate::recipes::building::{
     Bands, BuildingParams, MASSES, MASSES_FLOOR, Mass, build_masses, check_up_to,
 };
 
-/// The monument template.
+/// The monument recipe.
 #[derive(Clone, Copy, Debug)]
 pub struct Monument;
 
@@ -29,7 +29,7 @@ pub struct Params {
     pub kind: Kind,
 }
 
-impl Template for Monument {
+impl Recipe for Monument {
     const NAME: &'static str = "monument";
     const FLOOR: u32 = MASSES_FLOOR;
     type Params = Params;
@@ -108,12 +108,12 @@ fn tank() -> BuildingParams {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_template, template_case};
+    use crate::testing::{CheckOpts, check_recipe, recipe_case};
 
     #[test]
     fn monument_fills_its_box_within_its_budget() {
-        let cases = [template_case("tank", r#"{ kind = "tank" }"#)];
-        check_template::<Monument>(
+        let cases = [recipe_case("tank", r#"{ kind = "tank" }"#)];
+        check_recipe::<Monument>(
             &cases,
             &[(348, 0), (20, 1), (2500, 1)],
             CheckOpts {

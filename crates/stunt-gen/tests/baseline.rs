@@ -12,8 +12,8 @@
 use stunt_core::world::{OpenModelMesh, generator_mesh};
 use stunt_gen::building::{Building, BuildingParams, Kind, KindParams, build_masses, check_masses};
 use stunt_gen::model::Model;
-use stunt_gen::template::Template as _;
-use stunt_gen::template::{Site, build_row};
+use stunt_gen::recipe::Recipe as _;
+use stunt_gen::recipe::{Site, build_row};
 
 /// The seed the tree baselines use.
 const SEED: u32 = 7;
@@ -95,13 +95,13 @@ fn digest(mesh: &OpenModelMesh) -> String {
     }
     bytes.push(mesh.yaw_quarters);
     bytes.push(u8::from(mesh.keep_orientation));
-    append_u64(&mut bytes, u64::try_from(mesh.parts.len()).unwrap());
-    for part in &mesh.parts {
-        append_u64(&mut bytes, u64::try_from(part.triangles.start).unwrap());
-        append_u64(&mut bytes, u64::try_from(part.triangles.end).unwrap());
-        point(&mut bytes, part.pivot);
-        point(&mut bytes, part.axis);
-        bytes.extend_from_slice(&part.operand.to_le_bytes());
+    append_u64(&mut bytes, u64::try_from(mesh.joints.len()).unwrap());
+    for joint in &mesh.joints {
+        append_u64(&mut bytes, u64::try_from(joint.triangles.start).unwrap());
+        append_u64(&mut bytes, u64::try_from(joint.triangles.end).unwrap());
+        point(&mut bytes, joint.pivot);
+        point(&mut bytes, joint.axis);
+        bytes.extend_from_slice(&joint.operand.to_le_bytes());
     }
     append_u64(&mut bytes, u64::try_from(mesh.smooth.len()).unwrap());
     for smooth in &mesh.smooth {

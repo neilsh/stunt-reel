@@ -5,7 +5,7 @@ Part of the [open-models brief](README.md); which values are game-derived and no
 
 ## The rule
 
-Open-model rows (the `data/open/` tables, the `assets/packs/*/rows/` files and `[[template]]` rows) hold boxes, counts, colours chosen by eye, and the game-derived values `NOTICE.md` § Game-derived data lists.
+Open-model rows (the `data/open/` tables, the `assets/packs/*/rows/` files and `[[recipe]]` rows) hold boxes, counts, colours chosen by eye, and the game-derived values `NOTICE.md` § Game-derived data lists.
 Any other value read from a game shape's faces or vertices needs Neil's approval and a line in that section before it merges.
 
 Such values include:
@@ -31,4 +31,4 @@ The [reviewer](../../.claude/agents/reviewer.md) reads the pull request body and
 ## Evidence
 
 - The rule: generator retro R2 (#2507), accepted by Neil on 2026-12-12; the sand3d tree rows measured off faces were deleted under it (PR 2526).
-- What the check of the existing families found (the `parts.toml` tree values and the sand3d house, tower and boat rows, now listed in `NOTICE.md`). _Source: [#2507 provenance check](../../work/2026-12/2507_open-model-provenance/README.md#provenance-check)._
+- What the check of the existing families found (the `stunt-gen.toml` tree values and the sand3d house, tower and boat rows, now listed in `NOTICE.md`). _Source: [#2507 provenance check](../../work/2026-12/2507_open-model-provenance/README.md#provenance-check)._

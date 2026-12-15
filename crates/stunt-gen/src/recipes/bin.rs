@@ -8,11 +8,11 @@ use serde::Deserialize;
 use crate::parts::symbol::Symbol;
 use crate::parts::wall::Plan;
 use crate::prelude::*;
-use crate::templates::building::{
+use crate::recipes::building::{
     BuildingParams, MASSES, MASSES_FLOOR, Mass, build_masses, check_up_to,
 };
 
-/// The bin template.
+/// The bin recipe.
 #[derive(Clone, Copy, Debug)]
 pub struct Bin;
 
@@ -35,7 +35,7 @@ pub struct Params {
     pub front: Option<Side>,
 }
 
-impl Template for Bin {
+impl Recipe for Bin {
     const NAME: &'static str = "bin";
     const FLOOR: u32 = MASSES_FLOOR;
     type Params = Params;
@@ -78,15 +78,15 @@ fn trash_can(front: Side) -> BuildingParams {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_template, template_case};
+    use crate::testing::{CheckOpts, check_recipe, recipe_case};
 
     #[test]
     fn bin_fills_its_box_within_its_budget() {
         let cases = [
-            template_case("trash-can", r#"{ kind = "trash_can", front = "n" }"#),
-            template_case("trash-can-default-front", r#"{ kind = "trash_can" }"#),
+            recipe_case("trash-can", r#"{ kind = "trash_can", front = "n" }"#),
+            recipe_case("trash-can-default-front", r#"{ kind = "trash_can" }"#),
         ];
-        check_template::<Bin>(
+        check_recipe::<Bin>(
             &cases,
             &[(50, 0), (20, 1), (2500, 1)],
             CheckOpts {

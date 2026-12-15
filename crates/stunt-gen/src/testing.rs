@@ -1,4 +1,4 @@
-//! Shared invariant harness for template unit tests.
+//! Shared invariant harness for recipe unit tests.
 
 #![expect(
     unreachable_pub,
@@ -9,13 +9,13 @@ use serde::de::DeserializeOwned;
 use stunt_core::world::{OpenModelMesh, is_night_face};
 
 use crate::model::{FitMode, Model};
+use crate::recipe::{Recipe, Site};
 use crate::solid::{dot, facet};
-use crate::template::{Site, Template};
 
 /// One test row: its label, its typed parameters, the TOML row it parses from and whether it is
 /// a flat prop.
 #[derive(Clone, Debug)]
-pub struct TemplateCase<'a, P> {
+pub struct RecipeCase<'a, P> {
     /// The case's name in assertion messages.
     pub label: &'a str,
     /// The row's typed parameters.
@@ -27,10 +27,10 @@ pub struct TemplateCase<'a, P> {
     pub flat: bool,
 }
 
-/// What [`check_template`] expects of the template's meshes.
+/// What [`check_recipe`] expects of the recipe's meshes.
 #[derive(Clone, Copy, Debug)]
 pub struct CheckOpts {
-    /// The template's fit mode, matching [`Template::FIT`].
+    /// The recipe's fit mode, matching [`Recipe::FIT`].
     pub fit: FitMode,
     /// Whether the mesh's triangles must close into a surface.
     pub closed_solids: bool,
@@ -51,23 +51,23 @@ fn site_sizes(flat: bool) -> &'static [[f32; 3]; 3] {
 
 /// Checks `T` over `cases`, seeds, box aspect ratios and budgets derived from `row_budgets`.
 ///
-/// Each point builds directly through [`Template::build`] and through [`crate::build_row`], then
+/// Each point builds directly through [`Recipe::build`] and through [`crate::build_row`], then
 /// checks both meshes for budget, geometry, fill or containment, grounding, determinism and
 /// aligned corner data. A case's `flat` input selects zero-height sites and requires zero height;
 /// other cases use standing sites. `row_budgets` holds `(tris, near)` pairs passed to
-/// [`crate::budget`]; [`Template::FLOOR`] and a budget above 2000 are always included. Invalid
-/// TOML parameters must fail [`crate::check_row`], and budgets below [`Template::FLOOR`] must
+/// [`crate::budget`]; [`Recipe::FLOOR`] and a budget above 2000 are always included. Invalid
+/// TOML parameters must fail [`crate::check_row`], and budgets below [`Recipe::FLOOR`] must
 /// not panic.
 ///
 /// # Panics
 /// When any assertion fails.
-pub fn check_template<T: Template>(
-    cases: &[TemplateCase<'_, T::Params>],
+pub fn check_recipe<T: Recipe>(
+    cases: &[RecipeCase<'_, T::Params>],
     row_budgets: &[(u32, u32)],
     opts: CheckOpts,
 ) {
     check_harness(
-        TemplateSpec {
+        RecipeSpec {
             name: T::NAME,
             fit: T::FIT,
             floor: T::FLOOR,
@@ -81,19 +81,19 @@ pub fn check_template<T: Template>(
     );
 }
 
-/// A template's name and invariants for [`check_harness`].
+/// A recipe's name and invariants for [`check_harness`].
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct TemplateSpec<'a> {
+pub(crate) struct RecipeSpec<'a> {
     pub(crate) name: &'a str,
     pub(crate) fit: FitMode,
     pub(crate) floor: u32,
 }
 
-/// [`check_template`]'s matrix with its row entry points injected, so a test-only template or an
+/// [`check_recipe`]'s matrix with its row entry points injected, so a test-only recipe or an
 /// internal design can run it without joining the registry.
 pub(crate) fn check_harness<P, B, C, R>(
-    spec: TemplateSpec<'_>,
-    cases: &[TemplateCase<'_, P>],
+    spec: RecipeSpec<'_>,
+    cases: &[RecipeCase<'_, P>],
     row_budgets: &[(u32, u32)],
     opts: CheckOpts,
     build: B,
@@ -106,14 +106,14 @@ pub(crate) fn check_harness<P, B, C, R>(
 {
     assert_eq!(
         opts.fit, spec.fit,
-        "{}: check_template fit disagrees with Template::FIT",
+        "{}: check_recipe fit disagrees with Recipe::FIT",
         spec.name
     );
     match check_row(toml::Value::String("not a row".to_owned())) {
         Ok(()) => panic!("{}: check_row accepts invalid TOML params", spec.name),
         Err(err) => assert!(
             err.contains(spec.name),
-            "{}: refusal does not name the template: {err}",
+            "{}: refusal does not name the recipe: {err}",
             spec.name
         ),
     }
@@ -196,14 +196,14 @@ pub(crate) fn toml_row(text: &str) -> toml::Value {
 }
 
 /// One standing test row with its typed parameters parsed from `text`.
-pub(crate) fn template_case<P: DeserializeOwned>(
+pub(crate) fn recipe_case<P: DeserializeOwned>(
     label: &'static str,
     text: &'static str,
-) -> TemplateCase<'static, P> {
+) -> RecipeCase<'static, P> {
     let params: P = toml_row(text)
         .try_into()
         .unwrap_or_else(|err| panic!("{label}: invalid test row params: {err}"));
-    TemplateCase {
+    RecipeCase {
         label,
         params,
         toml: text,
@@ -229,16 +229,16 @@ fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, wh
         n,
         "{what}: corner normals misaligned"
     );
-    for part in &mesh.parts {
+    for joint in &mesh.joints {
         assert!(
-            part.triangles.start <= part.triangles.end,
-            "{what}: inverted part range {:?}",
-            part.triangles
+            joint.triangles.start <= joint.triangles.end,
+            "{what}: inverted joint range {:?}",
+            joint.triangles
         );
         assert!(
-            part.triangles.end <= n,
-            "{what}: part range {:?} past {n}",
-            part.triangles
+            joint.triangles.end <= n,
+            "{what}: joint range {:?} past {n}",
+            joint.triangles
         );
     }
     for smooth in &mesh.smooth {
@@ -371,11 +371,11 @@ mod tests {
         rise: f32,
     }
 
-    /// A test-only Exact template whose flat build is zero height only on a zero-height site.
+    /// A test-only Exact recipe whose flat build is zero height only on a zero-height site.
     #[derive(Clone, Copy, Debug)]
     struct ExactFlatFixture;
 
-    impl Template for ExactFlatFixture {
+    impl Recipe for ExactFlatFixture {
         const NAME: &'static str = "exact_flat_fixture";
         const FLOOR: u32 = 12;
         const FIT: FitMode = FitMode::Exact;
@@ -424,10 +424,10 @@ mod tests {
     fn fixture_case(
         label: &'static str,
         text: &'static str,
-    ) -> TemplateCase<'static, FlatFixtureParams> {
+    ) -> RecipeCase<'static, FlatFixtureParams> {
         let params = fixture_row(ExactFlatFixture::NAME, toml_row(text))
             .unwrap_or_else(|err| panic!("{err}"));
-        TemplateCase {
+        RecipeCase {
             label,
             params,
             toml: text,
@@ -435,10 +435,10 @@ mod tests {
         }
     }
 
-    fn check_flat_fixture(cases: &[TemplateCase<'_, FlatFixtureParams>]) {
+    fn check_flat_fixture(cases: &[RecipeCase<'_, FlatFixtureParams>]) {
         let name = ExactFlatFixture::NAME;
         check_harness(
-            TemplateSpec {
+            RecipeSpec {
                 name,
                 fit: ExactFlatFixture::FIT,
                 floor: ExactFlatFixture::FLOOR,

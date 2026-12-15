@@ -1009,7 +1009,7 @@ pub struct OpenModelMesh {
     /// alone and never to line up its longer horizontal axis (ADR 0069).
     pub keep_orientation: bool,
     /// Runs of [`Self::triangles`] that turn with the angle bank, such as a rotor.
-    pub parts: Vec<MeshPart>,
+    pub joints: Vec<MeshJoint>,
     /// Triangles that also shade smoothly across their corners, as a lofted body does.
     pub smooth: Vec<SmoothTriangle>,
     /// Each triangle's corners in their own sRGB colour, in [`Self::triangles`]' order and corner
@@ -1044,11 +1044,11 @@ pub struct SmoothTriangle {
 }
 
 /// A run of a [`OpenModelMesh`]'s triangles that turns about a pivot by an angle-bank word, as a
-/// game shape's `ROT*` turns a part ([`JointTurn`]).
+/// game shape's `ROT*` turns a joint ([`JointTurn`]).
 #[derive(Clone, Debug, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
-pub struct MeshPart {
-    /// The part's triangles, as a range of [`OpenModelMesh::triangles`].
+pub struct MeshJoint {
+    /// The joint's triangles, as a range of [`OpenModelMesh::triangles`].
     pub triangles: core::ops::Range<usize>,
     /// The point it turns about, in the mesh's space.
     pub pivot: [f32; 3],
@@ -1717,7 +1717,7 @@ impl OpenModelMesh {
     /// `yaw_quarters`), then stretched to fill it. An `exact_bounds` mesh is instead turned by
     /// `yaw_quarters` and translated from its local floor centre to the box's floor centre,
     /// without stretching extents. The result is a static snapshot in the box's world metres
-    /// with `yaw_quarters` 0, `exact_bounds` false and no turning `parts`; a prop whose mesh
+    /// with `yaw_quarters` 0, `exact_bounds` false and no turning `joints`; a prop whose mesh
     /// fills that box draws it unchanged, while a partial exact snapshot assigned back to a prop
     /// is fitted again as an ordinary mesh and stretched to the box.
     #[must_use]
@@ -1747,7 +1747,7 @@ impl OpenModelMesh {
                 .collect(),
             yaw_quarters: 0,
             keep_orientation: false,
-            parts: Vec::new(),
+            joints: Vec::new(),
             smooth: self
                 .smooth
                 .iter()
@@ -1856,14 +1856,14 @@ fn push_framed_mesh(
         push_lamp(ir, [x, y, z], index, scenery_class);
     }
     // The stretch is positive on each axis, so an axis-aligned turn axis keeps its direction.
-    mesh.parts
+    mesh.joints
         .iter()
-        .map(|part| JointTurn {
-            operand: part.operand,
-            pivot: place(part.pivot),
-            axis: turn(part.axis),
-            vertex_offset: base + 3 * arena_index(part.triangles.start),
-            vertex_count: 3 * arena_index(part.triangles.len()),
+        .map(|joint| JointTurn {
+            operand: joint.operand,
+            pivot: place(joint.pivot),
+            axis: turn(joint.axis),
+            vertex_offset: base + 3 * arena_index(joint.triangles.start),
+            vertex_count: 3 * arena_index(joint.triangles.len()),
         })
         .collect()
 }
@@ -1971,7 +1971,7 @@ fn triangle_normal(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> [f32; 3] {
 /// Each triangle's corner normals in `mesh`'s space, for [`OpenModelMesh::corner_normals`]: the
 /// angle-weighted mean of the faces meeting at that corner's position that lie within `crease_deg`
 /// of this triangle's face, so an edge sharper than the crease stays hard. A triangle in
-/// [`OpenModelMesh::smooth`] keeps its authored normals; one in a turning [`MeshPart`] gets zero
+/// [`OpenModelMesh::smooth`] keeps its authored normals; one in a turning [`MeshJoint`] gets zero
 /// normals, which light by the facet, as its corner normals would not turn with it.
 #[must_use]
 #[expect(
@@ -1986,10 +1986,10 @@ pub(super) fn crease_normals(mesh: &OpenModelMesh, crease_deg: f32) -> Vec<[[f32
     };
     let count = mesh.triangles.len();
     let mut turning = vec![false; count];
-    for part in &mesh.parts {
-        let end = part.triangles.end.min(count);
+    for joint in &mesh.joints {
+        let end = joint.triangles.end.min(count);
         for t in turning
-            .get_mut(part.triangles.start..end)
+            .get_mut(joint.triangles.start..end)
             .into_iter()
             .flatten()
         {
@@ -3219,7 +3219,7 @@ mod tests {
         let expected = [[12.2, 4.1, -1.4], [13.2, 4.1, -1.4], [12.2, 4.9, -0.4]];
         let fitted = mesh.fitted(min, max);
         assert!(!fitted.exact_bounds);
-        assert!(fitted.parts.is_empty());
+        assert!(fitted.joints.is_empty());
         for (corner, want) in fitted.triangles[0].0.iter().zip(expected) {
             assert!(close3(*corner, want), "{corner:?} != {want:?}");
         }
@@ -3407,7 +3407,7 @@ mod tests {
     }
 
     /// A jointed exact-bounds mesh places rigidly and a jointed mesh in a uniformly scaled box
-    /// scales uniformly; posing turns the part about its placed pivot and rotates both normals.
+    /// scales uniformly; posing turns the joint about its placed pivot and rotates both normals.
     #[test]
     fn jointed_meshes_place_rigidly_and_at_uniform_scale() {
         let mesh = |exact_bounds: bool| OpenModelMesh {
@@ -3416,7 +3416,7 @@ mod tests {
                 ([[0.0, 0.0, 1.0], [1.0, 0.0, 1.0], [0.0, 1.0, 1.0]], 40),
                 ([[0.5, 0.5, 0.0], [1.0, 0.5, 0.0], [0.5, 1.0, 0.0]], 40),
             ],
-            parts: vec![MeshPart {
+            joints: vec![MeshJoint {
                 triangles: 2..3,
                 pivot: [0.5, 0.5, 0.0],
                 axis: [0.0, 0.0, 1.0],
@@ -3436,7 +3436,11 @@ mod tests {
             assert!(close3(turn.pivot, want_pivot), "{:?}", turn.pivot);
             let start = turn.vertex_offset as usize;
             let end = start + turn.vertex_count as usize;
-            let before: Vec<_> = ir.vertices.get(start..end).expect("part vertices").to_vec();
+            let before: Vec<_> = ir
+                .vertices
+                .get(start..end)
+                .expect("joint vertices")
+                .to_vec();
             let radius = |v: &SodVertex| {
                 let d = [0, 1, 2].map(|i| v.position[i] - turn.pivot[i]);
                 (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt()
@@ -3445,7 +3449,7 @@ mod tests {
                 before
                     .iter()
                     .any(|v| (radius(v) - want_radius).abs() < 1e-4),
-                "part radius {:?}",
+                "joint radius {:?}",
                 before.iter().map(radius).collect::<Vec<_>>()
             );
             let posed =
@@ -3462,7 +3466,7 @@ mod tests {
                     .iter()
                     .zip(&posed.vertices[start..end])
                     .any(|(a, b)| !close3(a.position, b.position)),
-                "the part turned"
+                "the joint turned"
             );
         };
         check(
