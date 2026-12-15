@@ -29,8 +29,8 @@ use stunt_core::contracts::trajectory::{
     ActorTransform, AudioCue, CameraTransform, PLAYONE_FOV_Y_DEGREES, TrajectoryRecord,
 };
 use stunt_core::flm::{
-    FilmTimeline, FlmError, GATE_G04_RMSE_THRESHOLD_METERS, SIF_ANIMATES, SIF_DRAW, SIF_EXISTS,
-    SIF_MOVES, SIF_ROTATES, SliceKeyframe, SlotState, compute_position_rmse,
+    FilmTimeline, FlmError, FlmOpError, GATE_G04_RMSE_THRESHOLD_METERS, SIF_ANIMATES, SIF_DRAW,
+    SIF_EXISTS, SIF_MOVES, SIF_ROTATES, SliceKeyframe, SlotState, compute_position_rmse,
 };
 
 use common::{assert_gate_g04, build_synthetic_intro_flm, quat_norm_diff};
@@ -235,10 +235,20 @@ fn flm_error_display_and_traits() {
     };
     assert!(err_eof.to_string().contains("unexpected EOF"));
 
-    let err_slice = FlmError::InvalidSlice {
-        reason: "missing terminator".to_string(),
+    let err_slice = FlmError::MissingTerminator { offset: 0x12 };
+    assert!(
+        err_slice
+            .to_string()
+            .contains("ends without a 0xFF terminator")
+    );
+    assert!(err_slice.to_string().contains("0x0012"));
+    let err_op_defect = FlmError::InvalidOp {
+        slice: 1,
+        op: 2,
+        defect: FlmOpError::SlotTooLarge { slot: 64 },
     };
-    assert!(err_slice.to_string().contains("missing terminator"));
+    assert!(err_op_defect.to_string().contains("slice 1 op 2"));
+    assert!(err_op_defect.to_string().contains("slot 64 is above 63"));
 
     let err_op = FlmError::InvalidOpcode {
         opcode: 0xF0,
@@ -247,9 +257,9 @@ fn flm_error_display_and_traits() {
     assert!(err_op.to_string().contains("0xF0"));
     assert!(err_op.to_string().contains("0x0012"));
 
-    // Trait checks
-    let cloned = err_sig.clone();
-    assert_eq!(err_sig, cloned);
+    // Trait checks: a `FlmError` is `Copy`, so copying it out needs no clone.
+    let copied = err_sig;
+    assert_eq!(err_sig, copied);
 }
 
 #[test]
@@ -363,7 +373,7 @@ fn unterminated_slice_body_is_a_structured_stop_reason() {
     assert!(timeline.slices().is_empty());
     assert!(matches!(
         timeline.stop_reason(),
-        Some(FlmError::InvalidSlice { .. })
+        Some(FlmError::UnterminatedSlice { .. })
     ));
 
     // Slices that end abruptly without 0xFF terminator, whatever the last opcode was
@@ -393,13 +403,13 @@ fn unterminated_slice_body_is_a_structured_stop_reason() {
             0,
             "Unclosed slice (body {body:02X?}) must not produce a valid keyframe"
         );
-        let last_err = timeline.stop_reason().cloned();
+        let last_err = timeline.stop_reason().copied();
         assert!(
             matches!(
                 last_err,
-                Some(FlmError::InvalidSlice { .. } | FlmError::UnexpectedEof { .. })
+                Some(FlmError::UnterminatedSlice { .. } | FlmError::UnexpectedEof { .. })
             ),
-            "Expected InvalidSlice or UnexpectedEof for unclosed slice without 0xFF, got {last_err:?}"
+            "Expected UnterminatedSlice or UnexpectedEof for unclosed slice without 0xFF, got {last_err:?}"
         );
     }
 }

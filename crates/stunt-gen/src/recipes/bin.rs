@@ -44,8 +44,8 @@ impl Recipe for Bin {
         build_masses(&design(*p), site, m);
     }
 
-    fn check(p: &Params) -> Result<(), String> {
-        check_up_to(&design(*p), MASSES)
+    fn check(p: &Params) -> Result<(), RecipeError> {
+        check_up_to(&design(*p), MASSES).map_err(RecipeError::from)
     }
 }
 

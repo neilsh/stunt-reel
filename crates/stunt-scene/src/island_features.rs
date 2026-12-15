@@ -4,6 +4,7 @@
 
 use std::collections::HashMap;
 
+use crate::LoadError;
 use crate::assets::OpenAssets;
 use stunt_core::contracts::MODE_13H_PALETTE;
 use stunt_core::island_palette::IslandPalette;
@@ -186,14 +187,14 @@ impl OpenModels {
 }
 
 /// Parses `shapes.csv` (header `id,res,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,...`).
-pub fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, String> {
+pub fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, LoadError> {
     let mut lines = text.lines();
     let header: Vec<&str> = lines.next().unwrap_or_default().split(',').collect();
     let column = |name: &str| {
         header
             .iter()
             .position(|h| *h == name)
-            .ok_or_else(|| format!("no {name} column"))
+            .ok_or_else(|| LoadError::message(format!("no {name} column")))
     };
     let id_at = column("id")?;
     let min_at = [column("min_x")?, column("min_y")?, column("min_z")?];
@@ -211,11 +212,11 @@ pub fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, String> {
             let field = |at: usize| fields.get(at).copied().unwrap_or_default().trim();
             let at = || format!("row {}", n + 2);
             let id = u16::from_str_radix(field(id_at).trim_start_matches("0x"), 16)
-                .map_err(|e| format!("{}: id: {e}", at()))?;
+                .map_err(|e| LoadError::at(format!("{}: id", at()), e))?;
             let number = |at_: usize| {
                 field(at_)
                     .parse::<f32>()
-                    .map_err(|e| format!("{}: {e}", at()))
+                    .map_err(|e| LoadError::at(at(), e))
             };
             let [min_x, ..] = min_at;
             let bounds = if field(min_x).is_empty() {
@@ -238,7 +239,7 @@ pub fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, String> {
                 Some(text) => text
                     .parse::<u32>()
                     .map(Some)
-                    .map_err(|e| format!("{}: {e}", at())),
+                    .map_err(|e| LoadError::at(at(), e)),
             };
             Ok(ShapeRow {
                 id,
@@ -260,11 +261,11 @@ pub fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, String> {
 pub fn load_open_models(
     assets: &OpenAssets<'_>,
     order: &crate::packs::PackOrder,
-) -> Result<OpenModels, String> {
+) -> Result<OpenModels, LoadError> {
     let optional = |name: &str| assets.text(&assets.open_key(name));
     let palette = match optional("palette.toml")? {
         Some(text) => {
-            parse_palette(&text).map_err(|e| format!("{}: {e}", assets.open_key("palette.toml")))?
+            parse_palette(&text).map_err(|e| LoadError::at(assets.open_key("palette.toml"), e))?
         }
         None => None,
     };
@@ -275,11 +276,11 @@ pub fn load_open_models(
     let mut props = load_props(assets)?;
     if let Some(text) = optional("planes.toml")? {
         apply_planes(&mut props, &text)
-            .map_err(|e| format!("{}: {e}", assets.open_key("planes.toml")))?;
+            .map_err(|e| LoadError::at(assets.open_key("planes.toml"), e))?;
     }
     let features_key = assets.open_key("features.toml");
     let mut features = parse_island_features(&assets.required_text(&features_key)?)
-        .map_err(|e| format!("{features_key}: {e}"))?;
+        .map_err(|e| LoadError::at(features_key.clone(), e))?;
     crate::prop_assets::apply_prop_assets(
         &mut props,
         &mut features,
@@ -290,13 +291,13 @@ pub fn load_open_models(
     )?;
     let shapes = match optional("shapes.csv")? {
         Some(text) => {
-            parse_shapes(&text).map_err(|e| format!("{}: {e}", assets.open_key("shapes.csv")))?
+            parse_shapes(&text).map_err(|e| LoadError::at(assets.open_key("shapes.csv"), e))?
         }
         None => Vec::new(),
     };
     let hills = match optional("hills.toml")? {
         Some(text) => {
-            parse_hills(&text).map_err(|e| format!("{}: {e}", assets.open_key("hills.toml")))?
+            parse_hills(&text).map_err(|e| LoadError::at(assets.open_key("hills.toml"), e))?
         }
         None => Vec::new(),
     };
@@ -320,19 +321,19 @@ pub fn load_open_models(
 }
 
 /// Parses `palette.toml`: its `anchors`, each an `[r, g, b]` triple; `None` when it lists none.
-pub fn parse_palette(text: &str) -> Result<Option<IslandPalette>, String> {
+pub fn parse_palette(text: &str) -> Result<Option<IslandPalette>, LoadError> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct PaletteFile {
         anchors: Vec<(u8, u8, u8)>,
     }
-    let file: PaletteFile = toml::from_str(text).map_err(|e| e.to_string())?;
+    let file: PaletteFile = toml::from_str(text)?;
     Ok(IslandPalette::new(&file.anchors))
 }
 
 /// Parses `hills.toml`, rejecting an unknown field, an id given twice or a hill with fewer than
 /// two anchors.
-pub fn parse_hills(text: &str) -> Result<Vec<OpenHill>, String> {
+pub fn parse_hills(text: &str) -> Result<Vec<OpenHill>, LoadError> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
     struct Row {
@@ -348,16 +349,22 @@ pub fn parse_hills(text: &str) -> Result<Vec<OpenHill>, String> {
         #[serde(default)]
         hill: Vec<Row>,
     }
-    let file: HillsFile = toml::from_str(text).map_err(|e| e.to_string())?;
+    let file: HillsFile = toml::from_str(text)?;
     let mut seen = std::collections::BTreeSet::new();
     file.hill
         .into_iter()
         .map(|r| {
             if !seen.insert(r.id) {
-                return Err(format!("hill {:#06x} appears twice", r.id));
+                return Err(LoadError::message(format!(
+                    "hill {:#06x} appears twice",
+                    r.id
+                )));
             }
             if r.anchors.len() < 2 {
-                return Err(format!("hill {:#06x} needs two or more anchors", r.id));
+                return Err(LoadError::message(format!(
+                    "hill {:#06x} needs two or more anchors",
+                    r.id
+                )));
             }
             Ok(OpenHill {
                 id: r.id,
@@ -371,32 +378,32 @@ pub fn parse_hills(text: &str) -> Result<Vec<OpenHill>, String> {
 
 /// Gives each prop that a `planes.toml` row names that row's plane spec (issue #1884), replacing its `plane`
 /// preset; rejects a row whose id has no prop or appears twice, or an unknown field.
-pub fn apply_planes(props: &mut [PropOpenModel], text: &str) -> Result<(), String> {
+pub fn apply_planes(props: &mut [PropOpenModel], text: &str) -> Result<(), LoadError> {
     #[derive(Deserialize)]
     struct PlanesFile {
         #[serde(default)]
         plane: Vec<toml::Table>,
     }
-    let file: PlanesFile = toml::from_str(text).map_err(|e| e.to_string())?;
+    let file: PlanesFile = toml::from_str(text)?;
     let mut seen = std::collections::BTreeSet::new();
     for mut row in file.plane {
         let id = row
             .remove("id")
             .and_then(|v| v.as_integer())
             .and_then(|v| u16::try_from(v).ok())
-            .ok_or("a plane row needs an integer `id`")?;
+            .ok_or_else(|| LoadError::message("a plane row needs an integer `id`"))?;
         // `aircraft` names what the row was modelled on; it is for people, not the builder.
         row.remove("aircraft");
         if !seen.insert(id) {
-            return Err(format!("plane {id:#06x} appears twice"));
+            return Err(LoadError::message(format!("plane {id:#06x} appears twice")));
         }
         let spec: PlaneSpec = row
             .try_into()
-            .map_err(|e: toml::de::Error| format!("plane {id:#06x}: {e}"))?;
+            .map_err(|e: toml::de::Error| LoadError::at(format!("plane {id:#06x}"), e))?;
         let prop = props
             .iter_mut()
             .find(|p| p.id == id)
-            .ok_or_else(|| format!("plane {id:#06x} has no prop in props/"))?;
+            .ok_or_else(|| LoadError::message(format!("plane {id:#06x} has no prop in props/")))?;
         prop.plane = Some(spec);
     }
     Ok(())
@@ -467,38 +474,47 @@ struct BoxRow {
     wall: f32,
 }
 
-fn positive(value: f32, what: &str) -> Result<f32, String> {
+fn positive(value: f32, what: &str) -> Result<f32, LoadError> {
     if value > 0.0 {
         Ok(value)
     } else {
-        Err(format!("{what} must be positive, is {value}"))
+        Err(LoadError::message(format!(
+            "{what} must be positive, is {value}"
+        )))
     }
 }
 
-fn ordered(min: [f32; 3], max: [f32; 3], what: &str) -> Result<(), String> {
+fn ordered(min: [f32; 3], max: [f32; 3], what: &str) -> Result<(), LoadError> {
     if min.iter().zip(max).all(|(lo, hi)| *lo <= hi) {
         Ok(())
     } else {
-        Err(format!("{what}: min {min:?} exceeds max {max:?}"))
+        Err(LoadError::message(format!(
+            "{what}: min {min:?} exceeds max {max:?}"
+        )))
     }
 }
 
-fn axis(open: Option<&str>, what: &str) -> Result<Option<Axis>, String> {
+fn axis(open: Option<&str>, what: &str) -> Result<Option<Axis>, LoadError> {
     match open {
         None => Ok(None),
         Some("x") => Ok(Some(Axis::X)),
         Some("z") => Ok(Some(Axis::Z)),
-        Some(other) => Err(format!("{what}: open must be \"x\" or \"z\", is {other:?}")),
+        Some(other) => Err(LoadError::message(format!(
+            "{what}: open must be \"x\" or \"z\", is {other:?}"
+        ))),
     }
 }
 
 /// `rows` as polylines named `what` in errors, rejecting one of fewer than 2 points or a
 /// non-positive width.
-fn polylines(rows: Vec<RailRow>, what: &str) -> Result<Vec<Rail>, String> {
+fn polylines(rows: Vec<RailRow>, what: &str) -> Result<Vec<Rail>, LoadError> {
     rows.into_iter()
         .map(|r| {
             if r.points.len() < 2 {
-                return Err(format!("{what} needs 2 points, has {}", r.points.len()));
+                return Err(LoadError::message(format!(
+                    "{what} needs 2 points, has {}",
+                    r.points.len()
+                )));
             }
             Ok(Rail {
                 width: positive(r.width, &format!("{what} width"))?,
@@ -511,8 +527,8 @@ fn polylines(rows: Vec<RailRow>, what: &str) -> Result<Vec<Rail>, String> {
 /// Parses the open-model island's features, rejecting a non-positive width (of a runway, lot, rail,
 /// road or water), radius or block, a rail, road or water line of fewer than 2 points and a box
 /// whose `min` exceeds its `max`.
-pub fn parse_island_features(text: &str) -> Result<IslandFeatures, String> {
-    let file: FeaturesFile = toml::from_str(text).map_err(|e| e.to_string())?;
+pub fn parse_island_features(text: &str) -> Result<IslandFeatures, LoadError> {
+    let file: FeaturesFile = toml::from_str(text)?;
     let coast = Coast {
         centre: file.coast.centre,
         radius: positive(file.coast.radius, "coast radius")?,
@@ -530,7 +546,7 @@ pub fn parse_island_features(text: &str) -> Result<IslandFeatures, String> {
                 road_width: positive(g.road_width, "grid road_width")?,
             })
         })
-        .collect::<Result<_, String>>()?;
+        .collect::<Result<_, LoadError>>()?;
     let runways = file
         .runway
         .into_iter()
@@ -540,7 +556,7 @@ pub fn parse_island_features(text: &str) -> Result<IslandFeatures, String> {
                 width: positive(r.width, "runway width")?,
             })
         })
-        .collect::<Result<_, String>>()?;
+        .collect::<Result<_, LoadError>>()?;
     let rails = polylines(file.rail, "rail")?;
     let roads = polylines(file.road, "road")?;
     let water = polylines(file.water, "water")?;
@@ -553,14 +569,17 @@ pub fn parse_island_features(text: &str) -> Result<IslandFeatures, String> {
                 width: positive(r.width, "lot width")?,
             })
         })
-        .collect::<Result<_, String>>()?;
+        .collect::<Result<_, LoadError>>()?;
     let boxes = file
         .boxes
         .into_iter()
         .map(|b| {
             ordered(b.min, b.max, "box")?;
             if b.wall < 0.0 {
-                return Err(format!("box wall must not be negative, is {}", b.wall));
+                return Err(LoadError::message(format!(
+                    "box wall must not be negative, is {}",
+                    b.wall
+                )));
             }
             let colour = match b.class.as_str() {
                 "tunnel" => TUNNEL_COLOUR,
@@ -574,7 +593,7 @@ pub fn parse_island_features(text: &str) -> Result<IslandFeatures, String> {
                 colour,
             })
         })
-        .collect::<Result<_, String>>()?;
+        .collect::<Result<_, LoadError>>()?;
     Ok(IslandFeatures {
         coast,
         grids,
@@ -635,7 +654,7 @@ fn other_class() -> String {
     "other".to_owned()
 }
 
-fn prop_class(word: &str) -> Result<PropClass, String> {
+fn prop_class(word: &str) -> Result<PropClass, LoadError> {
     Ok(match word {
         "plane" => PropClass::Plane,
         "car" => PropClass::Car,
@@ -646,34 +665,34 @@ fn prop_class(word: &str) -> Result<PropClass, String> {
         "person" => PropClass::Person,
         "tile" => PropClass::Tile,
         "other" => PropClass::Other,
-        other => return Err(format!("unknown class {other:?}")),
+        other => return Err(LoadError::message(format!("unknown class {other:?}"))),
     })
 }
 
-fn plane_kind(word: &str) -> Result<PlaneKind, String> {
+fn plane_kind(word: &str) -> Result<PlaneKind, LoadError> {
     Ok(match word {
         "prop" => PlaneKind::Prop,
         "jet" => PlaneKind::Jet,
-        other => return Err(format!("unknown plane {other:?}")),
+        other => return Err(LoadError::message(format!("unknown plane {other:?}"))),
     })
 }
 
 /// Parses the actor boxes, a row without `min`/`max` taking its `shapes` box (`default_box`),
 /// rejecting an unknown class, plane kind or generator, a `min` exceeding its `max`, only one of
 /// `min` and `max`, and a boxless row that is a plane or has no `shapes` box.
-pub fn parse_props(text: &str, shapes: &[ShapeRow]) -> Result<Vec<PropOpenModel>, String> {
-    let file: PropsFile = toml::from_str(text).map_err(|e| e.to_string())?;
+pub fn parse_props(text: &str, shapes: &[ShapeRow]) -> Result<Vec<PropOpenModel>, LoadError> {
+    let file: PropsFile = toml::from_str(text)?;
     props_of(file, shapes, &mut HashMap::new())
 }
 
 /// A boxless prop row's box: its `shapes.csv` box raised by its `lift`, a zero-thickness axis
 /// widened by 0.05 m each side.
-fn default_box(id: u16, shapes: &[ShapeRow]) -> Result<([f32; 3], [f32; 3]), String> {
+fn default_box(id: u16, shapes: &[ShapeRow]) -> Result<([f32; 3], [f32; 3]), LoadError> {
     let row = shapes.iter().find(|r| r.id == id);
     let Some((mut min, mut max)) = row.and_then(|r| r.bounds) else {
-        return Err(format!(
+        return Err(LoadError::message(format!(
             "prop {id:#06x}: no min/max and no shapes.csv box to default to"
-        ));
+        )));
     };
     let lift = row.map_or(0.0, |r| r.lift);
     min[1] += lift;
@@ -693,29 +712,32 @@ fn props_of(
     file: PropsFile,
     shapes: &[ShapeRow],
     built: &mut HashMap<String, OpenModelMesh>,
-) -> Result<Vec<PropOpenModel>, String> {
+) -> Result<Vec<PropOpenModel>, LoadError> {
     file.prop
         .into_iter()
         .map(|p| {
             let (min, max) = match (p.min, p.max) {
                 (Some(min), Some(max)) => (min, max),
                 (None, None) if p.plane.is_some() => {
-                    return Err(format!(
+                    return Err(LoadError::message(format!(
                         "prop {:#06x}: a plane row needs its own min and max",
                         p.id
-                    ));
+                    )));
                 }
                 (None, None) => default_box(p.id, shapes)?,
                 _ => {
-                    return Err(format!(
+                    return Err(LoadError::message(format!(
                         "prop {:#06x}: give both min and max, or neither",
                         p.id
-                    ));
+                    )));
                 }
             };
             ordered(min, max, &format!("prop {:#06x}", p.id))?;
             if p.yaw.is_some() && p.generator.is_none() {
-                return Err(format!("prop {:#06x}: yaw needs a generator", p.id));
+                return Err(LoadError::message(format!(
+                    "prop {:#06x}: yaw needs a generator",
+                    p.id
+                )));
             }
             Ok(PropOpenModel {
                 id: p.id,
@@ -739,13 +761,14 @@ fn props_of(
                         let mut mesh = if let Some(mesh) = built.get(name) {
                             mesh.clone()
                         } else {
-                            let mesh = generator_mesh(name)
-                                .ok_or_else(|| format!("unknown generator {name:?}"))?;
+                            let mesh = generator_mesh(name).ok_or_else(|| {
+                                LoadError::message(format!("unknown generator {name:?}"))
+                            })?;
                             built.insert(name.to_owned(), mesh.clone());
                             mesh
                         };
                         mesh.yaw_quarters = p.yaw.unwrap_or(0) % 4;
-                        Ok::<_, String>(mesh)
+                        Ok::<_, LoadError>(mesh)
                     })
                     .transpose()?,
                 colour: None,
@@ -758,23 +781,23 @@ fn props_of(
 
 /// The props of the open-model folder `assets` names: every `props/*.toml` group file in name order,
 /// else the one `props.toml`.
-pub fn load_props(assets: &OpenAssets<'_>) -> Result<Vec<PropOpenModel>, String> {
+pub fn load_props(assets: &OpenAssets<'_>) -> Result<Vec<PropOpenModel>, LoadError> {
     let shapes_csv = assets.open_key("shapes.csv");
     let shapes = match assets.text(&shapes_csv)? {
-        Some(text) => parse_shapes(&text).map_err(|e| format!("{shapes_csv}: {e}"))?,
+        Some(text) => parse_shapes(&text).map_err(|e| LoadError::at(shapes_csv.clone(), e))?,
         None => Vec::new(),
     };
     let single = assets.open_key("props.toml");
     let listed = assets.list(&assets.open_key("props/"))?;
     if listed.is_empty() {
         return parse_props(&assets.required_text(&single)?, &shapes)
-            .map_err(|e| format!("{single}: {e}"));
+            .map_err(|e| LoadError::at(single.clone(), e));
     }
     if assets.bytes(&single)?.is_some() {
-        return Err(format!(
+        return Err(LoadError::message(format!(
             "{}: both props/ and props.toml; keep one",
             assets.open
-        ));
+        )));
     }
     let paths: Vec<String> = listed
         .into_iter()
@@ -786,14 +809,14 @@ pub fn load_props(assets: &OpenAssets<'_>) -> Result<Vec<PropOpenModel>, String>
     for path in &paths {
         let name = path.rsplit('/').next().unwrap_or_default().to_owned();
         let stem = name.strip_suffix(".toml").unwrap_or(&name).to_owned();
-        let at = |e: String| format!("{path}: {e}");
+        let at = |e: LoadError| LoadError::at(path.clone(), e);
         let file: PropsFile =
-            toml::from_str(&assets.required_text(path)?).map_err(|e| at(e.to_string()))?;
+            toml::from_str(&assets.required_text(path)?).map_err(|e| at(LoadError::from(e)))?;
         if file.group.as_deref() != Some(stem.as_str()) {
-            return Err(at(format!(
+            return Err(at(LoadError::message(format!(
                 "group must be {stem:?}, found {:?}",
                 file.group
-            )));
+            ))));
         }
         let ids: Vec<u16> = file.prop.iter().map(|p| p.id).collect();
         let backwards = ids.windows(2).find_map(|pair| match *pair {
@@ -801,11 +824,15 @@ pub fn load_props(assets: &OpenAssets<'_>) -> Result<Vec<PropOpenModel>, String>
             _ => None,
         });
         if let Some((a, b)) = backwards {
-            return Err(at(format!("ids out of order: {a:#06x} before {b:#06x}")));
+            return Err(at(LoadError::message(format!(
+                "ids out of order: {a:#06x} before {b:#06x}"
+            ))));
         }
         for &id in &ids {
             if let Some(other) = home.insert(id, name.clone()) {
-                return Err(format!("prop {id:#06x} is in both {other} and {name}"));
+                return Err(LoadError::message(format!(
+                    "prop {id:#06x} is in both {other} and {name}"
+                )));
             }
         }
         props.extend(props_of(file, &shapes, &mut built).map_err(at)?);
@@ -840,16 +867,16 @@ mod tests {
         case: &str,
         files: &[(&str, &str)],
         single: bool,
-    ) -> Result<usize, String> {
+    ) -> Result<usize, LoadError> {
         let dir =
             std::env::temp_dir().join(format!("stunt-reel-props-{case}-{}", std::process::id()));
         drop(std::fs::remove_dir_all(&dir));
-        std::fs::create_dir_all(dir.join("props")).map_err(|e| e.to_string())?;
+        std::fs::create_dir_all(dir.join("props"))?;
         for (name, text) in files {
-            std::fs::write(dir.join("props").join(name), text).map_err(|e| e.to_string())?;
+            std::fs::write(dir.join("props").join(name), text)?;
         }
         if single {
-            std::fs::write(dir.join("props.toml"), "").map_err(|e| e.to_string())?;
+            std::fs::write(dir.join("props.toml"), "")?;
         }
         let read = read_props(&dir).map(|props| props.len());
         drop(std::fs::remove_dir_all(&dir));
@@ -870,18 +897,22 @@ mod tests {
         let err = read_scratch_props("twice", &[("a.toml", &a), ("b.toml", &twice)], false);
         assert!(
             err.unwrap_err()
+                .to_string()
                 .contains("0x0102 is in both a.toml and b.toml")
         );
 
         let named = read_scratch_props("named", &[("c.toml", &a)], false).unwrap_err();
-        assert!(named.contains("group must be \"c\""), "{named}");
+        assert!(named.to_string().contains("group must be \"c\""), "{named}");
 
         let order = format!("group = \"a\"\n{}{}", row("0x0102"), row("0x0101"));
         let order = read_scratch_props("order", &[("a.toml", &order)], false).unwrap_err();
-        assert!(order.contains("ids out of order"), "{order}");
+        assert!(order.to_string().contains("ids out of order"), "{order}");
 
         let both = read_scratch_props("both", &[("a.toml", &a)], true).unwrap_err();
-        assert!(both.contains("both props/ and props.toml"), "{both}");
+        assert!(
+            both.to_string().contains("both props/ and props.toml"),
+            "{both}"
+        );
     }
 
     #[test]
@@ -913,7 +944,7 @@ mod tests {
             ),
         ] {
             let err = parse_props(row, &shapes).unwrap_err();
-            assert!(err.contains(words), "{err}");
+            assert!(err.to_string().contains(words), "{err}");
         }
     }
 
@@ -950,14 +981,14 @@ mod tests {
         let one =
             "[coast]\ncentre = [0, 0]\nradius = 10\n[[water]]\npoints = [[0, 0]]\nwidth = 12\n";
         let err = parse_island_features(one).expect_err("one point");
-        assert!(err.contains("water needs 2 points"), "{err}");
+        assert!(err.to_string().contains("water needs 2 points"), "{err}");
     }
 
     #[test]
     fn a_zero_width_is_refused_by_name() {
         let text = "[coast]\ncentre = [0, 0]\nradius = 10\n[[runway]]\nends = [[0, 0], [1, 0]]\nwidth = 0\n";
         let err = parse_island_features(text).unwrap_err();
-        assert!(err.contains("runway width"), "{err}");
+        assert!(err.to_string().contains("runway width"), "{err}");
     }
 
     #[test]
@@ -977,7 +1008,7 @@ mod tests {
         let text =
             "[coast]\ncentre = [0, 0]\nradius = 10\n[[road]]\npoints = [[0, 0]]\nwidth = 4\n";
         let err = parse_island_features(text).unwrap_err();
-        assert!(err.contains("road needs 2 points"), "{err}");
+        assert!(err.to_string().contains("road needs 2 points"), "{err}");
     }
 
     #[test]
@@ -985,14 +1016,14 @@ mod tests {
         let text =
             "[coast]\ncentre = [0, 0]\nradius = 10\n[[lot]]\nends = [[0, 0], [1, 0]]\nwidth = 0\n";
         let err = parse_island_features(text).unwrap_err();
-        assert!(err.contains("lot width"), "{err}");
+        assert!(err.to_string().contains("lot width"), "{err}");
     }
 
     #[test]
     fn a_prop_with_min_over_max_is_refused() {
         let text = "[[prop]]\nid = 1\nmin = [1, 0, 0]\nmax = [0, 1, 1]\nclass = \"car\"\nsolid = false\npass_through = false\nflat = false\nsprite = false\n";
         let err = parse_props(text, &[]).unwrap_err();
-        assert!(err.contains("exceeds"), "{err}");
+        assert!(err.to_string().contains("exceeds"), "{err}");
     }
 
     #[test]
@@ -1008,7 +1039,7 @@ mod tests {
             Some(PlaneKind::Prop.spec())
         );
         let err = parse_props(&row("glider"), &[]).unwrap_err();
-        assert!(err.contains("unknown plane"), "{err}");
+        assert!(err.to_string().contains("unknown plane"), "{err}");
     }
 
     #[test]
@@ -1036,15 +1067,15 @@ mod tests {
         assert_eq!(spec.wings.len(), 1);
         assert!(spec.fuselage.is_none());
         let err = apply_planes(&mut props, "[[plane]]\nid = 9\n").unwrap_err();
-        assert!(err.contains("no prop"), "{err}");
+        assert!(err.to_string().contains("no prop"), "{err}");
         let err = apply_planes(&mut props, "[[plane]]\nid = 0x7F04\nwingz = 1\n").unwrap_err();
-        assert!(err.contains("unknown field"), "{err}");
+        assert!(err.to_string().contains("unknown field"), "{err}");
         let err = apply_planes(
             &mut props,
             "[[plane]]\nid = 0x7F04\n[[plane]]\nid = 0x7F04\n",
         )
         .unwrap_err();
-        assert!(err.contains("twice"), "{err}");
+        assert!(err.to_string().contains("twice"), "{err}");
     }
 
     #[test]
@@ -1083,7 +1114,7 @@ mod tests {
             "balloon has a mesh"
         );
         let err = parse_props(&row("nope"), &[]).unwrap_err();
-        assert!(err.contains("unknown generator"), "{err}");
+        assert!(err.to_string().contains("unknown generator"), "{err}");
         let turned = parse_props(&format!("{}yaw = 3\n", row("hedge")), &[]).expect("yaw parses");
         assert_eq!(
             turned
@@ -1098,7 +1129,7 @@ mod tests {
             &[],
         )
         .unwrap_err();
-        assert!(err.contains("yaw needs a generator"), "{err}");
+        assert!(err.to_string().contains("yaw needs a generator"), "{err}");
     }
 
     /// One lookup, in order: a `props/` row (its model, else its box, as written), then the
@@ -1272,11 +1303,13 @@ mod tests {
         assert!(
             parse_hills(&format!("{row}{row}"))
                 .unwrap_err()
+                .to_string()
                 .contains("twice")
         );
         assert!(
             parse_hills("[[hill]]\nid = 1\nanchors = [1]\ncolour = 3\n")
                 .unwrap_err()
+                .to_string()
                 .contains("two or more")
         );
         parse_hills(&format!("{row}size = 2\n")).unwrap_err();

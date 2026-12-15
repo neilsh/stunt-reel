@@ -6,6 +6,7 @@
 //! a flash, a fireball that grows to the cel's edge and dies down, then black smoke that shrinks away,
 //! following how much of each game frame is opaque.
 
+use crate::LoadError;
 use crate::assets::OpenAssets;
 use std::collections::HashMap;
 
@@ -58,18 +59,18 @@ pub fn read_cels(
     assets: &OpenAssets<'_>,
     dir: &str,
     snap: &[(u8, u8, u8); 256],
-) -> Result<HashMap<u16, SpriteImage>, String> {
+) -> Result<HashMap<u16, SpriteImage>, LoadError> {
     let explosion = EXPLOSION_CELS.iter().zip(EXPLOSION_FRAMES);
     let smoke = SMOKE_CELS.iter().zip(SMOKE_FRAMES.map(|f| (f, 1.0)));
     explosion
         .chain(smoke)
         .map(|(&id, (file, fill))| {
             let path = assets.pack_key(&format!("{dir}/{file}"));
-            let bytes = assets
-                .bytes(&path)?
-                .ok_or_else(|| format!("{path}: not found"))?;
+            let bytes = assets.bytes(&path)?.ok_or_else(|| {
+                LoadError::Asset(crate::AssetError::NotFound { key: path.clone() })
+            })?;
             let rgba = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
-                .map_err(|e| format!("{path}: {e}"))?
+                .map_err(|e| LoadError::at(path.clone(), LoadError::message(e.to_string())))?
                 .to_rgba8();
             let tint = file.starts_with("flash") || file.starts_with("explosion");
             Ok((id, cel(&rgba, fill, tint, snap)))
@@ -154,7 +155,7 @@ fn cel(rgba: &image::RgbaImage, fill: f32, tint: bool, snap: &[(u8, u8, u8); 256
 mod tests {
     use super::*;
 
-    fn read_pack_cels(snap: &[(u8, u8, u8); 256]) -> Result<HashMap<u16, SpriteImage>, String> {
+    fn read_pack_cels(snap: &[(u8, u8, u8); 256]) -> Result<HashMap<u16, SpriteImage>, LoadError> {
         let source = crate::test_support::repo_source();
         read_cels(
             &crate::test_support::repo_assets(&source),
@@ -194,7 +195,7 @@ mod tests {
             &stunt_core::contracts::MODE_13H_PALETTE,
         )
         .unwrap_err();
-        assert!(err.contains("flash00.png"), "{err}");
+        assert!(err.to_string().contains("flash00.png"), "{err}");
     }
 
     #[test]

@@ -943,7 +943,7 @@ impl FilmScene {
         let report = SceneReport {
             skipped: decoded.skipped,
             anchors_loaded: !anchors.is_empty(),
-            film_stop: timeline.stop_reason().cloned(),
+            film_stop: timeline.stop_reason().copied(),
             world: world.as_ref().map(|w| WorldStats {
                 terrain_patches: w.terrain_patches,
                 props_placed: w.props_placed,

@@ -63,6 +63,7 @@ pub(crate) fn read_open_models(
         },
         order,
     )
+    .map_err(|e| e.to_string())
 }
 
 fn read_text(path: &Path) -> Result<String, String> {

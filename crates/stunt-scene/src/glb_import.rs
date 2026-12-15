@@ -1,6 +1,7 @@
 //! Reading a `.glb` and the images it references through an [`OpenAssets`] source, as
 //! `gltf::import` reads them from disk (issue #2135).
 
+use crate::LoadError;
 use crate::assets::{OpenAssets, normalise};
 
 /// A glTF document with its buffers' bytes and its images decoded.
@@ -26,33 +27,40 @@ pub struct Texture {
 /// # Errors
 /// Names `key` when the file is absent, does not parse, or references a buffer or image that
 /// is absent, a `data:` or other scheme URI, or an image that does not decode.
-pub fn import(assets: &OpenAssets<'_>, key: &str) -> Result<Import, String> {
-    let at = |e: &dyn std::fmt::Display| format!("{key}: {e}");
-    let bytes = assets
-        .bytes(key)?
-        .ok_or_else(|| format!("{key}: not found"))?;
-    let gltf::Gltf { document, mut blob } = gltf::Gltf::from_slice(&bytes).map_err(|e| at(&e))?;
+pub fn import(assets: &OpenAssets<'_>, key: &str) -> Result<Import, LoadError> {
+    let at = |message: String| LoadError::at(key.to_owned(), LoadError::message(message));
+    let bytes = assets.bytes(key)?.ok_or_else(|| {
+        LoadError::Asset(crate::AssetError::NotFound {
+            key: key.to_owned(),
+        })
+    })?;
+    let gltf::Gltf { document, mut blob } = gltf::Gltf::from_slice(&bytes)
+        .map_err(|e| LoadError::at(key.to_owned(), LoadError::message(e.to_string())))?;
     let folder = key.rsplit_once('/').map_or("", |(dir, _)| dir);
     // A `data:` URI's bytes, or the asset a relative URI names.
-    let uri_bytes = |uri: &str| -> Result<Vec<u8>, String> {
+    let uri_bytes = |uri: &str| -> Result<Vec<u8>, LoadError> {
         if let Some(rest) = uri.strip_prefix("data:") {
             let payload = rest.split_once(";base64,").map_or(rest, |(_, b)| b);
-            return base64(payload).ok_or_else(|| at(&"bad base64 in a data: URI"));
+            return base64(payload).ok_or_else(|| at("bad base64 in a data: URI".to_owned()));
         }
         if uri.contains(':') {
-            return Err(at(&format!("unsupported URI scheme in {uri:?}")));
+            return Err(at(format!("unsupported URI scheme in {uri:?}")));
         }
         let k = normalise(&format!("{folder}/{}", percent_decode(uri)));
-        assets.bytes(&k)?.ok_or_else(|| format!("{k}: not found"))
+        assets
+            .bytes(&k)?
+            .ok_or_else(|| LoadError::Asset(crate::AssetError::NotFound { key: k.clone() }))
     };
     let mut buffers = Vec::new();
     for buffer in document.buffers() {
         let data = match buffer.source() {
-            gltf::buffer::Source::Bin => blob.take().ok_or_else(|| at(&"missing BIN chunk"))?,
+            gltf::buffer::Source::Bin => blob
+                .take()
+                .ok_or_else(|| at("missing BIN chunk".to_owned()))?,
             gltf::buffer::Source::Uri(uri) => uri_bytes(uri)?,
         };
         if data.len() < buffer.length() {
-            return Err(at(&format!("buffer {} too short", buffer.index())));
+            return Err(at(format!("buffer {} too short", buffer.index())));
         }
         buffers.push(data);
     }
@@ -62,14 +70,17 @@ pub fn import(assets: &OpenAssets<'_>, key: &str) -> Result<Import, String> {
             gltf::image::Source::View { view, .. } => {
                 let data = buffers
                     .get(view.buffer().index())
-                    .ok_or_else(|| at(&"image view names no buffer"))?;
+                    .ok_or_else(|| at("image view names no buffer".to_owned()))?;
                 data.get(view.offset()..view.offset() + view.length())
-                    .ok_or_else(|| at(&"image view out of range"))?
+                    .ok_or_else(|| at("image view out of range".to_owned()))?
                     .to_vec()
             }
             gltf::image::Source::Uri { uri, .. } => uri_bytes(uri)?,
         };
-        images.push(decode_png(encoded).map_err(|e| at(&e))?);
+        images.push(
+            decode_png(encoded)
+                .map_err(|e| LoadError::at(key.to_owned(), LoadError::message(e.to_string())))?,
+        );
     }
     Ok((document, buffers, images))
 }

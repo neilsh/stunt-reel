@@ -38,8 +38,8 @@ impl Recipe for Monument {
         build_masses(&design(p.kind), site, m);
     }
 
-    fn check(p: &Params) -> Result<(), String> {
-        check_up_to(&design(p.kind), MASSES)
+    fn check(p: &Params) -> Result<(), RecipeError> {
+        check_up_to(&design(p.kind), MASSES).map_err(RecipeError::from)
     }
 }
 

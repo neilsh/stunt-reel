@@ -24,7 +24,61 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use stunt_scene::island_features::{OpenModels, load_open_models};
-use stunt_scene::{AssetError, AssetSource, OpenAssets, PackOrder};
+use stunt_scene::{AssetError, AssetSource, LoadError, OpenAssets, PackOrder, PackOrderError};
+
+/// Why the files the fit reads could not be listed, or the arguments could not be read.
+#[derive(Debug)]
+enum CliError {
+    /// The open-model fit failed.
+    Load(LoadError),
+    /// A pack order name could not be parsed.
+    PackOrder(PackOrderError),
+    /// `--without` or `--only` was given without its pack name.
+    MissingPackName {
+        /// The flag missing its pack name.
+        flag: &'static str,
+    },
+    /// An argument the tool does not take.
+    UnexpectedArgument {
+        /// The argument as given.
+        argument: String,
+    },
+}
+
+impl std::fmt::Display for CliError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Load(error) => write!(f, "{error}"),
+            Self::PackOrder(error) => write!(f, "{error}"),
+            Self::MissingPackName { flag } => write!(f, "{flag} needs a pack name"),
+            Self::UnexpectedArgument { argument } => {
+                write!(f, "unexpected argument {argument}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for CliError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Load(error) => Some(error),
+            Self::PackOrder(error) => Some(error),
+            Self::MissingPackName { .. } | Self::UnexpectedArgument { .. } => None,
+        }
+    }
+}
+
+impl From<LoadError> for CliError {
+    fn from(error: LoadError) -> Self {
+        Self::Load(error)
+    }
+}
+
+impl From<PackOrderError> for CliError {
+    fn from(error: PackOrderError) -> Self {
+        Self::PackOrder(error)
+    }
+}
 
 /// The files below a root, each key matched segment by segment, exactly or else in any ASCII
 /// case, as the CLI's source does; every file read is recorded under its disk spelling.
@@ -95,7 +149,7 @@ impl AssetSource for RecordingDir {
 }
 
 /// The open models of the checkout at `source`'s root, in the pack order `order`.
-fn fit(source: &RecordingDir, order: &PackOrder) -> Result<OpenModels, String> {
+fn fit(source: &RecordingDir, order: &PackOrder) -> Result<OpenModels, LoadError> {
     load_open_models(
         &OpenAssets {
             source,
@@ -115,7 +169,7 @@ fn recording(root: &Path) -> RecordingDir {
 }
 
 /// The files the fit of the checkout at `root` in `order` reads, sorted.
-fn fitted_files(root: &Path, order: &PackOrder) -> Result<Vec<String>, String> {
+fn fitted_files(root: &Path, order: &PackOrder) -> Result<Vec<String>, LoadError> {
     let source = recording(root);
     fit(&source, order)?;
     Ok(source.read.into_inner().into_iter().collect())
@@ -154,7 +208,7 @@ fn peak_rss_bytes() -> Option<u64> {
 }
 
 /// The budget figures of the checkout at `root` fitted in `order`, as one JSON object.
-fn budget(root: &Path, order: &PackOrder) -> Result<String, String> {
+fn budget(root: &Path, order: &PackOrder) -> Result<String, LoadError> {
     let mut best = f64::INFINITY;
     let mut triangles = 0;
     for _ in 0..3 {
@@ -173,7 +227,7 @@ fn budget(root: &Path, order: &PackOrder) -> Result<String, String> {
 /// The command line: `--budget`, the pack order less each `--without` pack, and the root.
 fn parse_args(
     args: impl IntoIterator<Item = std::ffi::OsString>,
-) -> Result<(bool, PackOrder, PathBuf), String> {
+) -> Result<(bool, PackOrder, PathBuf), CliError> {
     let mut budget_mode = false;
     let mut order = PackOrder::default();
     let mut root = None;
@@ -182,15 +236,21 @@ fn parse_args(
         if arg == "--budget" {
             budget_mode = true;
         } else if arg == "--without" {
-            let pack = args.next().ok_or("--without needs a pack name")?;
+            let pack = args
+                .next()
+                .ok_or(CliError::MissingPackName { flag: "--without" })?;
             order = order.without(&pack.to_string_lossy());
         } else if arg == "--only" {
-            let pack = args.next().ok_or("--only needs a pack name")?;
+            let pack = args
+                .next()
+                .ok_or(CliError::MissingPackName { flag: "--only" })?;
             order = PackOrder::parse(&pack.to_string_lossy())?;
         } else if root.is_none() {
             root = Some(PathBuf::from(arg));
         } else {
-            return Err(format!("unexpected argument {}", arg.to_string_lossy()));
+            return Err(CliError::UnexpectedArgument {
+                argument: arg.to_string_lossy().into_owned(),
+            });
         }
     }
     Ok((
@@ -200,14 +260,21 @@ fn parse_args(
     ))
 }
 
+/// The lines to print: the fitted files, or the one budget line with `--budget`.
+///
+/// # Errors
+/// A bad argument, or the fit's [`LoadError`].
+fn run() -> Result<Vec<String>, CliError> {
+    let (budget_mode, order, root) = parse_args(std::env::args_os().skip(1))?;
+    if budget_mode {
+        Ok(vec![budget(&root, &order)?])
+    } else {
+        Ok(fitted_files(&root, &order)?)
+    }
+}
+
 fn main() -> ExitCode {
-    let lines = parse_args(std::env::args_os().skip(1)).and_then(|(budget_mode, order, root)| {
-        if budget_mode {
-            budget(&root, &order).map(|line| vec![line])
-        } else {
-            fitted_files(&root, &order)
-        }
-    });
+    let lines = run();
     match lines {
         Ok(lines) => {
             let mut out = std::io::stdout().lock();
@@ -340,6 +407,6 @@ mod tests {
     #[test]
     fn a_root_without_the_tables_is_an_error() {
         let error = fitted_files(Path::new("no-such-checkout"), &PackOrder::default()).unwrap_err();
-        assert!(error.contains("not found"), "{error}");
+        assert!(error.to_string().contains("not found"), "{error}");
     }
 }

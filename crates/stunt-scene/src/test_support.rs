@@ -12,7 +12,7 @@ use stunt_core::world::{IslandFeatures, PropOpenModel};
 
 use crate::assets::OpenAssets;
 use crate::island_features::{OpenModels, load_open_models, load_props, parse_island_features};
-use crate::{AssetError, AssetSource};
+use crate::{AssetError, AssetSource, LoadError};
 
 /// The workspace root, two levels above the `CARGO_MANIFEST_DIR` Cargo sets for a test run.
 ///
@@ -104,7 +104,7 @@ fn dir_assets(dir: &Path) -> (DirSource, String) {
 }
 
 /// [`load_open_models`] of the open-model folder `dir`.
-pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
+pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, LoadError> {
     let (source, open) = dir_assets(dir);
     load_open_models(
         &OpenAssets {
@@ -117,7 +117,7 @@ pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, String> {
 }
 
 /// [`load_props`] of the open-model folder `dir`.
-pub(crate) fn read_props(dir: &Path) -> Result<Vec<PropOpenModel>, String> {
+pub(crate) fn read_props(dir: &Path) -> Result<Vec<PropOpenModel>, LoadError> {
     let (source, open) = dir_assets(dir);
     load_props(&OpenAssets {
         source: &source,
@@ -127,7 +127,8 @@ pub(crate) fn read_props(dir: &Path) -> Result<Vec<PropOpenModel>, String> {
 }
 
 /// [`parse_island_features`] of the file at `path`.
-pub(crate) fn read_island_features(path: &Path) -> Result<IslandFeatures, String> {
-    let text = std::fs::read_to_string(path).map_err(|e| format!("{}: {e}", path.display()))?;
-    parse_island_features(&text).map_err(|e| format!("{}: {e}", path.display()))
+pub(crate) fn read_island_features(path: &Path) -> Result<IslandFeatures, LoadError> {
+    let text =
+        std::fs::read_to_string(path).map_err(|e| LoadError::at(path.display().to_string(), e))?;
+    parse_island_features(&text).map_err(|e| LoadError::at(path.display().to_string(), e))
 }

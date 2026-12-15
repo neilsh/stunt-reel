@@ -7,6 +7,7 @@
 use crate::assets::OpenAssets;
 use crate::glb_import::{Import, Texture};
 use crate::packs::{PackOrder, Resolved, read_packs, resolve};
+use crate::{AssetError, LoadError};
 
 use serde::Deserialize;
 use std::collections::HashMap;
@@ -78,8 +79,8 @@ pub(crate) struct PackHeader {
 }
 
 /// Parses and checks a table pack ([`PackFile`]).
-pub(crate) fn parse_pack(text: &str) -> Result<PackFile, String> {
-    let file: PackFile = toml::from_str(text).map_err(|e| e.to_string())?;
+pub(crate) fn parse_pack(text: &str) -> Result<PackFile, LoadError> {
+    let file: PackFile = toml::from_str(text)?;
     check_composites(&file.composite, &file.asset)?;
     check_pack_rows(&file.asset)?;
     check_recipe_rows(&file.recipe, &file.asset)?;
@@ -88,19 +89,21 @@ pub(crate) fn parse_pack(text: &str) -> Result<PackFile, String> {
 
 /// Rejects a recipe row whose recipe is unknown or does not take its params, whose yaw is
 /// odd or past a turn, or whose id another row of the pack also names.
-fn check_recipe_rows(rows: &[RecipeRow], assets: &[AssetRow]) -> Result<(), String> {
+fn check_recipe_rows(rows: &[RecipeRow], assets: &[AssetRow]) -> Result<(), LoadError> {
     for (i, row) in rows.iter().enumerate() {
         let id = row.id;
         stunt_gen::check_row(&row.recipe, toml::Value::Table(row.params.clone()))
-            .map_err(|e| format!("recipe row {id:#06X}: {e}"))?;
+            .map_err(|e| LoadError::at(format!("recipe row {id:#06X}"), e))?;
         if row.yaw % 2 != 0 || row.yaw > 2 {
-            return Err(format!(
+            return Err(LoadError::message(format!(
                 "recipe row {id:#06X}: yaw is 0 or 2, not {}",
                 row.yaw
-            ));
+            )));
         }
         if rows.iter().take(i).any(|r| r.id == id) || assets.iter().any(|r| r.maps(id)) {
-            return Err(format!("prop {id:#06X} is named by two rows of the pack"));
+            return Err(LoadError::message(format!(
+                "prop {id:#06X} is named by two rows of the pack"
+            )));
         }
     }
     Ok(())
@@ -134,9 +137,9 @@ const COMPOSITE_PREFIX: &str = "composite:";
 /// Jointed inputs are rejected before fitting can strip their joints.
 fn compose_placements(
     composite: &CompositeRow,
-    mut load: impl FnMut(&CompositePlacement) -> Result<OpenModelMesh, String>,
+    mut load: impl FnMut(&CompositePlacement) -> Result<OpenModelMesh, LoadError>,
     snap: &[(u8, u8, u8); 256],
-) -> Result<OpenModelMesh, String> {
+) -> Result<OpenModelMesh, LoadError> {
     let mut placed = Vec::new();
     for placement in &composite.placements {
         let mesh = load(placement)?;
@@ -149,11 +152,13 @@ fn compose_placements(
 }
 
 /// Rejects a jointed mesh input before a fit or merge discards its joints.
-fn reject_jointed(mesh: &OpenModelMesh) -> Result<(), String> {
+fn reject_jointed(mesh: &OpenModelMesh) -> Result<(), LoadError> {
     if mesh.joints.is_empty() {
         Ok(())
     } else {
-        Err("cannot merge a jointed mesh into a compound model".to_owned())
+        Err(LoadError::message(
+            "cannot merge a jointed mesh into a compound model",
+        ))
     }
 }
 
@@ -180,7 +185,7 @@ fn letter_file(token: &str) -> String {
 
 /// Each prop id of the open model folder `dir` whose `generator` is `letter:<token>`, with its
 /// token, read from `props/*.toml` or `props.toml`.
-fn letter_tokens(assets: &OpenAssets<'_>) -> Result<HashMap<u16, String>, String> {
+fn letter_tokens(assets: &OpenAssets<'_>) -> Result<HashMap<u16, String>, LoadError> {
     let mut files = assets.list(&assets.open_key("props/"))?;
     files.push(assets.open_key("props.toml"));
     let mut tokens = HashMap::new();
@@ -191,7 +196,8 @@ fn letter_tokens(assets: &OpenAssets<'_>) -> Result<HashMap<u16, String>, String
         let Ok(Some(text)) = assets.text(path) else {
             continue;
         };
-        let value: toml::Table = toml::from_str(&text).map_err(|e| format!("{path}: {e}"))?;
+        let value: toml::Table =
+            toml::from_str(&text).map_err(|e| LoadError::at(path.clone(), e))?;
         let rows = value.get("prop").and_then(toml::Value::as_array);
         for row in rows.into_iter().flatten() {
             let id = row.get("id").and_then(toml::Value::as_integer);
@@ -290,17 +296,25 @@ impl AssetRow {
 }
 
 /// Rejects a malformed `[[composite]]`, or a `composite:` model of `rows` no composite builds.
-fn check_composites(composites: &[CompositeRow], rows: &[AssetRow]) -> Result<(), String> {
+fn check_composites(composites: &[CompositeRow], rows: &[AssetRow]) -> Result<(), LoadError> {
     for (i, composite) in composites.iter().enumerate() {
         if composite.placements.is_empty() {
-            return Err(format!("composite {} has no placements", composite.name));
+            return Err(LoadError::message(format!(
+                "composite {} has no placements",
+                composite.name
+            )));
         }
         if composites.iter().take(i).any(|c| c.name == composite.name) {
-            return Err(format!("composite {} is named twice", composite.name));
+            return Err(LoadError::message(format!(
+                "composite {} is named twice",
+                composite.name
+            )));
         }
         for placement in &composite.placements {
             if placement.model.starts_with(COMPOSITE_PREFIX) {
-                return Err("a composite placement is a model, not a composite".to_owned());
+                return Err(LoadError::message(
+                    "a composite placement is a model, not a composite",
+                ));
             }
             if placement
                 .min
@@ -308,7 +322,9 @@ fn check_composites(composites: &[CompositeRow], rows: &[AssetRow]) -> Result<()
                 .zip(&placement.max)
                 .any(|(lo, hi)| lo >= hi)
             {
-                return Err("a composite placement's min is below its max".to_owned());
+                return Err(LoadError::message(
+                    "a composite placement's min is below its max",
+                ));
             }
         }
     }
@@ -316,7 +332,7 @@ fn check_composites(composites: &[CompositeRow], rows: &[AssetRow]) -> Result<()
         if let Some(name) = model.strip_prefix(COMPOSITE_PREFIX)
             && !composites.iter().any(|c| c.name == name)
         {
-            return Err(format!("no composite named {name}"));
+            return Err(LoadError::message(format!("no composite named {name}")));
         }
     }
     Ok(())
@@ -324,7 +340,7 @@ fn check_composites(composites: &[CompositeRow], rows: &[AssetRow]) -> Result<()
 
 /// Rejects a pack row that is a dress row, names no id, has no models, or whose `ids`, `split`
 /// or `lots` disagree.
-fn check_pack_rows(rows: &[AssetRow]) -> Result<(), String> {
+fn check_pack_rows(rows: &[AssetRow]) -> Result<(), LoadError> {
     for row in rows {
         if row.dress
             || row.look.is_some()
@@ -332,22 +348,21 @@ fn check_pack_rows(rows: &[AssetRow]) -> Result<(), String> {
             || row.size.is_some()
             || !row.avoid.is_empty()
         {
-            return Err(
-                "dress, look, scatter, size and avoid belong in prop_assets.toml, not a pack"
-                    .to_owned(),
-            );
+            return Err(LoadError::message(
+                "dress, look, scatter, size and avoid belong in prop_assets.toml, not a pack",
+            ));
         }
         if !row.ids.is_empty() && row.id.is_some() {
-            return Err("a row with ids names no id".to_owned());
+            return Err(LoadError::message("a row with ids names no id"));
         }
         if !row.names_ids() {
-            return Err("a pack row needs an id or ids".to_owned());
+            return Err(LoadError::message("a pack row needs an id or ids"));
         }
         if row.models.is_empty() {
-            return Err("a pack row needs models".to_owned());
+            return Err(LoadError::message("a pack row needs models"));
         }
         if !row.split && row.lots.is_some() {
-            return Err("lots needs split = true".to_owned());
+            return Err(LoadError::message("lots needs split = true"));
         }
     }
     Ok(())
@@ -356,43 +371,50 @@ fn check_pack_rows(rows: &[AssetRow]) -> Result<(), String> {
 /// Rejects a `prop_assets.toml` row that is not a dress row (a prop's own model comes from a
 /// pack), a `composite:` model (composites live in packs), and a dress row whose fields do not
 /// describe a dress model.
-fn check_feature_rows(file: &AssetsFile) -> Result<(), String> {
+fn check_feature_rows(file: &AssetsFile) -> Result<(), LoadError> {
     let models = file
         .district
         .iter()
         .flat_map(|d| &d.models)
         .chain(file.asset.iter().flat_map(|r| &r.models));
     if models.into_iter().any(|m| m.starts_with(COMPOSITE_PREFIX)) {
-        return Err("composites belong in a pack under packs/, not prop_assets.toml".to_owned());
+        return Err(LoadError::message(
+            "composites belong in a pack under packs/, not prop_assets.toml",
+        ));
     }
     for row in &file.asset {
         if !row.dress {
-            return Err(
+            return Err(LoadError::message(
                 "a prop's own model belongs in a pack under packs/ (ADR 0069); \
-                 prop_assets.toml holds dress rows"
-                    .to_owned(),
-            );
+                 prop_assets.toml holds dress rows",
+            ));
         }
         if row.id.is_none() || !row.ids.is_empty() {
-            return Err("a dress row needs an id".to_owned());
+            return Err(LoadError::message("a dress row needs an id"));
         }
         if row.split || row.lots.is_some() {
-            return Err("split and lots need a row without dress".to_owned());
+            return Err(LoadError::message(
+                "split and lots need a row without dress",
+            ));
         }
         if row.look.as_deref() != Some("modern") {
-            return Err("a dress row needs look = \"modern\"".to_owned());
+            return Err(LoadError::message("a dress row needs look = \"modern\""));
         }
         if row.yaw % 2 == 1 {
-            return Err("a dress row's yaw is 0 or 2 (its face or the opposite one)".to_owned());
+            return Err(LoadError::message(
+                "a dress row's yaw is 0 or 2 (its face or the opposite one)",
+            ));
         }
         if row.scatter.is_none() && (row.size.is_some() || !row.avoid.is_empty()) {
-            return Err("size and avoid need scatter".to_owned());
+            return Err(LoadError::message("size and avoid need scatter"));
         }
         if row
             .size
             .is_some_and(|[lo, hi]| !(lo > 0.0 && hi >= lo && hi.is_finite()))
         {
-            return Err("a scatter row's size is [smallest, largest] shares above 0".to_owned());
+            return Err(LoadError::message(
+                "a scatter row's size is [smallest, largest] shares above 0",
+            ));
         }
     }
     Ok(())
@@ -439,7 +461,7 @@ impl Loader<'_, '_> {
         yaw: u8,
         tint: Option<[u8; 3]>,
         texture: Option<&String>,
-    ) -> Result<OpenModelMesh, String> {
+    ) -> Result<OpenModelMesh, LoadError> {
         let key = (
             self.assets.pack_key(model),
             tint,
@@ -472,7 +494,7 @@ impl Loader<'_, '_> {
         row: &AssetRow,
         composites: &[CompositeRow],
         scope: &str,
-    ) -> Result<OpenModelMesh, String> {
+    ) -> Result<OpenModelMesh, LoadError> {
         let Some(name) = model.strip_prefix(COMPOSITE_PREFIX) else {
             return self.file(model, row.yaw, row.tint, row.texture.as_ref());
         };
@@ -489,7 +511,7 @@ impl Loader<'_, '_> {
         let composite = composites
             .iter()
             .find(|c| c.name == name)
-            .ok_or_else(|| format!("no composite named {name}"))?;
+            .ok_or_else(|| LoadError::message(format!("no composite named {name}")))?;
         let snap = self.snap;
         let mut m = compose_placements(
             composite,
@@ -524,13 +546,14 @@ pub fn apply_prop_assets(
     order: &PackOrder,
     snap: &[(u8, u8, u8); 256],
     island: Option<&IslandPalette>,
-) -> Result<(), String> {
+) -> Result<(), LoadError> {
     let packs = read_packs(assets, order)?;
     let mapping = assets.open_key("prop_assets.toml");
     let file = match assets.text(&mapping) {
         Ok(Some(text)) => {
-            let file: AssetsFile = toml::from_str(&text).map_err(|e| format!("{mapping}: {e}"))?;
-            check_feature_rows(&file).map_err(|e| format!("{mapping}: {e}"))?;
+            let file: AssetsFile =
+                toml::from_str(&text).map_err(|e| LoadError::at(mapping.clone(), e))?;
+            check_feature_rows(&file).map_err(|e| LoadError::at(mapping.clone(), e))?;
             Some(file)
         }
         _ => None,
@@ -570,11 +593,11 @@ pub fn apply_prop_assets(
                 row,
             } if row.split => {
                 let Some(generator) = p.mesh.clone() else {
-                    return Err(format!(
+                    return Err(LoadError::message(format!(
                         "{}: prop {:#06X} has a split row but no generator mesh to split",
                         assets.open_key(&format!("packs/{name}.toml")),
                         p.id
-                    ));
+                    )));
                 };
                 let models = row
                     .models
@@ -599,7 +622,9 @@ pub fn apply_prop_assets(
                 let model = row
                     .models
                     .get(usize::from(p.id) % row.models.len().max(1))
-                    .ok_or_else(|| format!("packs/{name}.toml: a row without models"))?;
+                    .ok_or_else(|| {
+                        LoadError::message(format!("packs/{name}.toml: a row without models"))
+                    })?;
                 let mut mesh = loader.row_model(model, row, &pack.composite, name)?;
                 mesh.keep_orientation = pack.pack.keep_orientation;
                 p.mesh = Some(mesh);
@@ -616,7 +641,7 @@ pub fn apply_prop_assets(
                 };
                 let (tris, near) = budgets.get(&p.id).copied().unwrap_or((0, 0));
                 let mut mesh = build_recipe(row, p, stunt_gen::budget(tris, near), snap, island)
-                    .map_err(|e| format!("packs/{name}.toml: {e}"))?;
+                    .map_err(|e| LoadError::at(format!("packs/{name}.toml"), e))?;
                 mesh.keep_orientation = pack.pack.keep_orientation;
                 p.mesh = Some(mesh);
                 p.plane = None;
@@ -631,10 +656,10 @@ pub fn apply_prop_assets(
         };
         if generated && let Some(row) = pick_dress_row(file, p) {
             if p.mesh.is_none() {
-                return Err(format!(
+                return Err(LoadError::message(format!(
                     "{}: prop {:#06X} has a dress row but no mesh for it to stand on",
                     mapping, p.id
-                ));
+                )));
             }
             p.dressing = row
                 .models
@@ -644,10 +669,10 @@ pub fn apply_prop_assets(
         }
         if let Some(row) = pick_scatter_row(file, p) {
             if p.mesh.is_none() {
-                return Err(format!(
+                return Err(LoadError::message(format!(
                     "{}: prop {:#06X} has a scatter row but no mesh for it to stand on",
                     mapping, p.id
-                ));
+                )));
             }
             let models = row
                 .models
@@ -670,7 +695,7 @@ pub fn apply_prop_assets(
         let slot = features
             .districts
             .get_mut(row.grid)
-            .ok_or_else(|| format!("{mapping}: no grid {}", row.grid))?;
+            .ok_or_else(|| LoadError::message(format!("{mapping}: no grid {}", row.grid)))?;
         let models = std::iter::once(None)
             .chain(row.textures.iter().map(Some))
             .flat_map(|t| row.models.iter().map(move |m| (m, t)))
@@ -688,7 +713,7 @@ pub fn apply_prop_assets(
         .as_ref()
         .map(|r| {
             let mut load = |m: &String| loader.file(m, 0, None, None).map(pave_kerbs);
-            Ok::<_, String>(RoadKit {
+            Ok::<_, LoadError>(RoadKit {
                 straight: load(&r.straight)?,
                 bend: load(&r.bend)?,
                 junction: load(&r.junction)?,
@@ -708,7 +733,7 @@ pub(crate) fn build_recipe(
     budget: u32,
     snap: &[(u8, u8, u8); 256],
     island: Option<&IslandPalette>,
-) -> Result<OpenModelMesh, String> {
+) -> Result<OpenModelMesh, LoadError> {
     let ([x0, y0, z0], [x1, y1, z1]) = (p.min, p.max);
     let [width, height, depth] = [x1 - x0, y1 - y0, z1 - z0];
     let valid_size = width.is_finite()
@@ -718,10 +743,10 @@ pub(crate) fn build_recipe(
         && depth > 0.0
         && (height > 0.0 || (p.flat && height == 0.0));
     if !valid_size {
-        return Err(format!(
+        return Err(LoadError::message(format!(
             "prop {:#06X} has an invalid box for its recipe row",
             p.id
-        ));
+        )));
     }
     // An odd yaw turns the mesh a quarter about +y when placed, so it is authored in the
     // swapped local footprint that lands inside the prop's box.
@@ -736,7 +761,7 @@ pub(crate) fn build_recipe(
         budget,
     };
     let mesh = stunt_gen::build_row(&row.recipe, toml::Value::Table(row.params.clone()), &site)
-        .map_err(|e| format!("recipe row {:#06X}: {e}", row.id))?;
+        .map_err(|e| LoadError::at(format!("recipe row {:#06X}", row.id), e))?;
     Ok(snap_recipe_mesh(mesh, row.yaw, snap, island))
 }
 
@@ -778,12 +803,15 @@ fn snap_recipe_mesh(
 
 /// Each prop id's `(tris, near)` from the open-model folder's `shapes.csv`
 /// ([`crate::island_features::parse_shapes`]), rows with no `tris` skipped; none without the file.
-pub(crate) fn shape_budgets(assets: &OpenAssets<'_>) -> Result<HashMap<u16, (u32, u32)>, String> {
+pub(crate) fn shape_budgets(
+    assets: &OpenAssets<'_>,
+) -> Result<HashMap<u16, (u32, u32)>, LoadError> {
     let key = assets.open_key("shapes.csv");
     let Some(text) = assets.text(&key)? else {
         return Ok(HashMap::new());
     };
-    let rows = crate::island_features::parse_shapes(&text).map_err(|e| format!("{key}: {e}"))?;
+    let rows =
+        crate::island_features::parse_shapes(&text).map_err(|e| LoadError::at(key.clone(), e))?;
     Ok(rows
         .into_iter()
         .filter_map(|r| r.tris.map(|tris| (r.id, (tris, r.near))))
@@ -834,7 +862,7 @@ fn compose_masses(
     models: &[OpenModelMesh],
     max_lots: u8,
     snap: &[(u8, u8, u8); 256],
-) -> Result<OpenModelMesh, String> {
+) -> Result<OpenModelMesh, LoadError> {
     reject_jointed(generator)?;
     for model in models {
         reject_jointed(model)?;
@@ -928,7 +956,7 @@ fn lot_grid(
 fn merge(
     parts: &[(OpenModelMesh, Vec<usize>)],
     snap: &[(u8, u8, u8); 256],
-) -> Result<OpenModelMesh, String> {
+) -> Result<OpenModelMesh, LoadError> {
     for (mesh, _) in parts {
         reject_jointed(mesh)?;
     }
@@ -1254,7 +1282,7 @@ pub(crate) fn load_glb(
     island: Option<&IslandPalette>,
     tint: Option<[u8; 3]>,
     texture: Option<&str>,
-) -> Result<OpenModelMesh, String> {
+) -> Result<OpenModelMesh, LoadError> {
     load_glb_cached(
         &mut ImageCache::default(),
         assets,
@@ -1276,7 +1304,7 @@ pub(crate) struct ImageCache {
 
 impl ImageCache {
     /// The import of the `.glb` at `path`, read and decoded on a miss.
-    fn import(&mut self, assets: &OpenAssets<'_>, path: &str) -> Result<Rc<Import>, String> {
+    fn import(&mut self, assets: &OpenAssets<'_>, path: &str) -> Result<Rc<Import>, LoadError> {
         if let Some(import) = self.imports.get(path) {
             return Ok(Rc::clone(import));
         }
@@ -1286,15 +1314,17 @@ impl ImageCache {
     }
 
     /// The PNG at `key` decoded, read and decoded on a miss.
-    fn swap(&mut self, assets: &OpenAssets<'_>, key: &str) -> Result<Rc<Texture>, String> {
+    fn swap(&mut self, assets: &OpenAssets<'_>, key: &str) -> Result<Rc<Texture>, LoadError> {
         if let Some(texture) = self.swaps.get(key) {
             return Ok(Rc::clone(texture));
         }
-        let bytes = assets
-            .bytes(key)?
-            .ok_or_else(|| format!("{key}: not found"))?;
+        let bytes = assets.bytes(key)?.ok_or_else(|| {
+            LoadError::Asset(AssetError::NotFound {
+                key: key.to_owned(),
+            })
+        })?;
         let rgba = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
-            .map_err(|e| format!("{key}: {e}"))?
+            .map_err(|e| LoadError::at(key.to_owned(), e))?
             .into_rgba8();
         let texture = Rc::new(Texture {
             width: rgba.width(),
@@ -1316,7 +1346,7 @@ fn load_glb_cached(
     island: Option<&IslandPalette>,
     tint: Option<[u8; 3]>,
     texture: Option<&str>,
-) -> Result<OpenModelMesh, String> {
+) -> Result<OpenModelMesh, LoadError> {
     let import = images.import(assets, path)?;
     let (doc, buffers, pack_images) = (&import.0, &import.1, &import.2);
     let swap = texture.map(|t| images.swap(assets, t)).transpose()?;
@@ -1329,7 +1359,7 @@ fn load_glb_cached(
     let scene = doc
         .default_scene()
         .or_else(|| doc.scenes().next())
-        .ok_or_else(|| format!("{path}: no scene"))?;
+        .ok_or_else(|| LoadError::message(format!("{path}: no scene")))?;
     let mut stack: Vec<(gltf::Node<'_>, glam::Mat4)> =
         scene.nodes().map(|n| (n, glam::Mat4::IDENTITY)).collect();
     while let Some((node, parent)) = stack.pop() {
@@ -1466,7 +1496,7 @@ mod tests {
         island: Option<&IslandPalette>,
         tint: Option<[u8; 3]>,
         texture: Option<&std::path::Path>,
-    ) -> Result<OpenModelMesh, String> {
+    ) -> Result<OpenModelMesh, LoadError> {
         let source = crate::test_support::DirSource::new("/");
         let assets = OpenAssets {
             source: &source,
@@ -1583,7 +1613,7 @@ mod tests {
         source: &crate::MemSource,
         order: &str,
         mut props: Vec<PropOpenModel>,
-    ) -> Result<Vec<PropOpenModel>, String> {
+    ) -> Result<Vec<PropOpenModel>, LoadError> {
         let root = crate::test_support::workspace_root();
         let mut features =
             crate::test_support::read_island_features(&root.join("data/open/features.toml"))?;
@@ -2033,7 +2063,7 @@ mod tests {
             "[pack]\nkeep_orientation = true\n",
         ] {
             let checked = toml::from_str::<AssetsFile>(bad)
-                .map_err(|e| e.to_string())
+                .map_err(LoadError::from)
                 .and_then(|f| check_feature_rows(&f));
             assert!(checked.is_err(), "{bad}");
         }
@@ -2125,7 +2155,7 @@ mod tests {
         let Err(error) = applied(&source, "kenney", vec![car(0x0102, None)]) else {
             panic!("a split row needs a generator mesh");
         };
-        assert!(error.contains("split"), "{error}");
+        assert!(error.to_string().contains("split"), "{error}");
     }
 
     #[test]
@@ -2216,7 +2246,7 @@ mod tests {
     #[test]
     fn check_feature_rows_rejects_bad_dress_rows() {
         let check = |text: &str| {
-            let file = toml::from_str::<AssetsFile>(text).map_err(|e| e.to_string())?;
+            let file = toml::from_str::<AssetsFile>(text)?;
             check_feature_rows(&file)
         };
         for bad in [
@@ -3549,7 +3579,7 @@ mod tests {
         };
         let all = (0..jointed.triangles.len()).collect();
         let err = merge(&[(jointed, all)], &MODE_13H_PALETTE).expect_err("jointed rejected");
-        assert!(err.contains("jointed"), "{err}");
+        assert!(err.to_string().contains("jointed"), "{err}");
     }
 
     /// A jointed composite placement is rejected before `.fitted()` strips its joints.
@@ -3576,7 +3606,7 @@ mod tests {
             &MODE_13H_PALETTE,
         )
         .expect_err("jointed placement rejected");
-        assert!(err.contains("jointed"), "{err}");
+        assert!(err.to_string().contains("jointed"), "{err}");
     }
 
     /// A jointed replacement model or generator is rejected before composition fits it and
@@ -3610,9 +3640,9 @@ mod tests {
             &MODE_13H_PALETTE,
         )
         .expect_err("jointed generator rejected");
-        assert!(err.contains("jointed"), "{err}");
+        assert!(err.to_string().contains("jointed"), "{err}");
         let err = compose_masses(&prop, &generator, &[jointed(model)], 1, &MODE_13H_PALETTE)
             .expect_err("jointed replacement rejected");
-        assert!(err.contains("jointed"), "{err}");
+        assert!(err.to_string().contains("jointed"), "{err}");
     }
 }

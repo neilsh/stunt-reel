@@ -3,7 +3,7 @@
 use std::borrow::Cow;
 
 /// Why an [`AssetSource`] could not answer.
-#[derive(Debug, thiserror::Error)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
 pub enum AssetError {
     /// The backing store failed to read `key`, for example a disk error.
     #[error("cannot read asset {key}: {message}")]
@@ -22,6 +22,104 @@ pub enum AssetError {
     /// A zip archive could not be read.
     #[error("cannot read zip archive: {0}")]
     Zip(String),
+    /// An asset `key` was required but there is no such asset.
+    #[error("{key}: not found")]
+    NotFound {
+        /// The key asked for.
+        key: String,
+    },
+}
+
+/// Why loading the open models, a pack, or a part of either failed.
+///
+/// An [`AssetError`](AssetError) or a [`stunt_gen::RecipeError`] keeps its own type inside;
+/// [`LoadError::At`] names the file or row a failure came from, over the error that failed,
+/// and [`LoadError::Message`] carries the validation failures that are a sentence already.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum LoadError {
+    /// An asset could not be read or was absent.
+    #[error(transparent)]
+    Asset(#[from] AssetError),
+    /// A recipe row could not be checked or built.
+    #[error(transparent)]
+    Recipe(#[from] stunt_gen::RecipeError),
+    /// A pack order could not be parsed.
+    #[error(transparent)]
+    PackOrder(#[from] crate::packs::PackOrderError),
+    /// `source` failed while reading or checking `context` (a file, pack or row).
+    #[error("{context}: {source}")]
+    At {
+        /// The file, pack or row being read or checked.
+        context: String,
+        /// The failure inside it.
+        #[source]
+        source: Box<Self>,
+    },
+    /// A validation failure stated as a message.
+    #[error("{message}")]
+    Message {
+        /// What is wrong.
+        message: String,
+    },
+}
+
+impl LoadError {
+    /// A validation failure stated as `message`.
+    pub(crate) fn message(message: impl Into<String>) -> Self {
+        Self::Message {
+            message: message.into(),
+        }
+    }
+
+    /// `source` reframed as a failure while reading or checking `context`.
+    pub(crate) fn at(context: impl Into<String>, source: impl Into<Self>) -> Self {
+        Self::At {
+            context: context.into(),
+            source: Box::new(source.into()),
+        }
+    }
+}
+
+impl From<String> for LoadError {
+    fn from(message: String) -> Self {
+        Self::message(message)
+    }
+}
+
+impl From<&str> for LoadError {
+    fn from(message: &str) -> Self {
+        Self::message(message)
+    }
+}
+
+impl From<toml::de::Error> for LoadError {
+    fn from(error: toml::de::Error) -> Self {
+        Self::message(error.to_string())
+    }
+}
+
+impl From<std::io::Error> for LoadError {
+    fn from(error: std::io::Error) -> Self {
+        Self::message(error.to_string())
+    }
+}
+
+impl From<std::num::ParseIntError> for LoadError {
+    fn from(error: std::num::ParseIntError) -> Self {
+        Self::message(error.to_string())
+    }
+}
+
+impl From<std::num::ParseFloatError> for LoadError {
+    fn from(error: std::num::ParseFloatError) -> Self {
+        Self::message(error.to_string())
+    }
+}
+
+impl From<image::ImageError> for LoadError {
+    fn from(error: image::ImageError) -> Self {
+        Self::message(error.to_string())
+    }
 }
 
 /// A read-only store of whole assets, keyed by '/'-separated paths such as

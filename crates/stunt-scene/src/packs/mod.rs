@@ -9,6 +9,7 @@
 
 use stunt_core::world::PropOpenModel;
 
+use crate::LoadError;
 use crate::assets::OpenAssets;
 use crate::prop_assets::{AssetRow, PackFile, RecipeRow, parse_pack};
 
@@ -17,6 +18,29 @@ pub const GENERATED: &str = "generated";
 
 /// The folder of table packs in the open-model folder.
 const PACKS_DIR: &str = "packs/";
+
+/// Why a [`PackOrder`] could not be parsed.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum PackOrderError {
+    /// The list, or a name in it, is empty.
+    #[error("pack order {text:?} has an empty name")]
+    EmptyName {
+        /// The list as given.
+        text: String,
+    },
+    /// A name is not lower-case letters, digits, `-` or `_`.
+    #[error("pack name {name:?} is not lower-case letters, digits, - or _")]
+    InvalidName {
+        /// The name as given.
+        name: String,
+    },
+    /// A name is given twice.
+    #[error("pack {name} is named twice")]
+    Duplicate {
+        /// The repeated name.
+        name: String,
+    },
+}
 
 /// The order a prop's packs are tried in, first wins.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -42,22 +66,26 @@ impl PackOrder {
     ///
     /// # Errors
     /// An empty list or name, a name given twice, or one outside `[a-z0-9_-]`.
-    pub fn parse(text: &str) -> Result<Self, String> {
+    pub fn parse(text: &str) -> Result<Self, PackOrderError> {
         let mut names: Vec<String> = Vec::new();
         for name in text.split(',').map(str::trim) {
             if name.is_empty() {
-                return Err(format!("pack order {text:?} has an empty name"));
+                return Err(PackOrderError::EmptyName {
+                    text: text.to_owned(),
+                });
             }
             if !name
                 .bytes()
                 .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
             {
-                return Err(format!(
-                    "pack name {name:?} is not lower-case letters, digits, - or _"
-                ));
+                return Err(PackOrderError::InvalidName {
+                    name: name.to_owned(),
+                });
             }
             if names.iter().any(|n| n == name) {
-                return Err(format!("pack {name} is named twice"));
+                return Err(PackOrderError::Duplicate {
+                    name: name.to_owned(),
+                });
             }
             names.push(name.to_owned());
         }
@@ -95,13 +123,16 @@ impl Default for PackOrder {
 
 /// The packs the open-model folder `assets` names offers: [`GENERATED`], then each
 /// `packs/<name>.toml` table's name in name order.
-pub fn pack_names(assets: &OpenAssets<'_>) -> Result<Vec<String>, String> {
+pub fn pack_names(assets: &OpenAssets<'_>) -> Result<Vec<String>, LoadError> {
     let mut names = vec![GENERATED.to_owned()];
     for path in assets.list(&assets.open_key(PACKS_DIR))? {
         let file = path.rsplit('/').next().unwrap_or_default();
         if let Some(name) = file.strip_suffix(".toml") {
             if name == GENERATED {
-                return Err(format!("{path}: {GENERATED} is the built-in pack"));
+                return Err(LoadError::at(
+                    path,
+                    LoadError::message(format!("{GENERATED} is the built-in pack")),
+                ));
             }
             names.push(name.to_owned());
         }
@@ -117,7 +148,10 @@ pub(crate) enum Pack {
 
 /// The packs `order` names, each table read and checked from the open-model folder `assets`
 /// names; a strict order's name with no table is an error naming the known packs.
-pub(crate) fn read_packs(assets: &OpenAssets<'_>, order: &PackOrder) -> Result<Vec<Pack>, String> {
+pub(crate) fn read_packs(
+    assets: &OpenAssets<'_>,
+    order: &PackOrder,
+) -> Result<Vec<Pack>, LoadError> {
     let mut packs = Vec::new();
     for name in order.names() {
         if name == GENERATED {
@@ -128,13 +162,13 @@ pub(crate) fn read_packs(assets: &OpenAssets<'_>, order: &PackOrder) -> Result<V
         match assets.text(&key)? {
             Some(text) => packs.push(Pack::Table {
                 name: name.clone(),
-                file: parse_pack(&text).map_err(|e| format!("{key}: {e}"))?,
+                file: parse_pack(&text).map_err(|e| LoadError::at(key.clone(), e))?,
             }),
             None if order.strict => {
-                return Err(format!(
+                return Err(LoadError::message(format!(
                     "no pack named {name}; the packs are {}",
                     pack_names(assets)?.join(", ")
-                ));
+                )));
             }
             None => {}
         }
@@ -322,8 +356,8 @@ mod tests {
         let Err(error) = read_packs(&assets, &order) else {
             panic!("sand3d has no table");
         };
-        assert!(error.contains("sand3d"), "{error}");
-        assert!(error.contains("generated, picks"), "{error}");
+        assert!(error.to_string().contains("sand3d"), "{error}");
+        assert!(error.to_string().contains("generated, picks"), "{error}");
         let lenient = read_packs(&assets, &PackOrder::default())
             .expect("the default skips sand3d and kenney");
         assert_eq!(lenient.len(), 2, "picks and generated");

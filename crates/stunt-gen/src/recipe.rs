@@ -51,6 +51,71 @@ impl Site {
     }
 }
 
+/// Why a recipe row cannot be checked or built.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum RecipeError {
+    /// The row names a recipe this build does not know.
+    UnknownRecipe {
+        /// The name the row gave.
+        name: String,
+    },
+    /// The row's parameters do not deserialize, or its recipe's checks reject them.
+    InvalidParams {
+        /// The recipe the row named; empty until the registry dispatch names it.
+        recipe: String,
+        /// What is wrong with the parameters.
+        reason: String,
+    },
+}
+
+impl RecipeError {
+    /// Parameters `reason` is wrong with, before the registry names their recipe.
+    #[must_use]
+    pub fn invalid(reason: impl Into<String>) -> Self {
+        Self::InvalidParams {
+            recipe: String::new(),
+            reason: reason.into(),
+        }
+    }
+
+    /// This error naming `recipe`, for an error a recipe's `check` raised unnamed.
+    #[must_use]
+    pub fn named(mut self, recipe: &str) -> Self {
+        if let Self::InvalidParams { recipe: name, .. } = &mut self
+            && name.is_empty()
+        {
+            recipe.clone_into(name);
+        }
+        self
+    }
+}
+
+impl Display for RecipeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::UnknownRecipe { name } => write!(
+                f,
+                "no recipe named {name}; the recipes are {}",
+                RECIPES.join(", ")
+            ),
+            Self::InvalidParams { recipe, reason } if recipe.is_empty() => {
+                write!(f, "{reason}")
+            }
+            Self::InvalidParams { recipe, reason } => {
+                write!(f, "{recipe} params: {reason}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for RecipeError {}
+
+impl From<crate::recipes::building::MassesError> for RecipeError {
+    fn from(error: crate::recipes::building::MassesError) -> Self {
+        Self::invalid(error.to_string())
+    }
+}
+
 /// A recipe for a whole prop built from parameters.
 pub trait Recipe {
     /// The name a `[[recipe]]` row gives.
@@ -68,7 +133,7 @@ pub trait Recipe {
     ///
     /// # Errors
     /// What is wrong with the row.
-    fn check(_p: &Self::Params) -> Result<(), String> {
+    fn check(_p: &Self::Params) -> Result<(), RecipeError> {
         Ok(())
     }
 }
@@ -91,7 +156,7 @@ macro_rules! register_recipes {
             recipe: &str,
             params: D,
             site: &Site,
-        ) -> Result<OpenModelMesh, String>
+        ) -> Result<OpenModelMesh, RecipeError>
         where
             D: Deserializer<'de>,
             D::Error: Display,
@@ -106,7 +171,9 @@ macro_rules! register_recipes {
                         params, site,
                     )?)
                 }
-                other => Err(unknown(other)),
+                other => Err(RecipeError::UnknownRecipe {
+                    name: other.to_owned(),
+                }),
             }
         }
 
@@ -114,7 +181,7 @@ macro_rules! register_recipes {
         ///
         /// # Errors
         /// As [`build_row`].
-        pub fn check_row<'de, D>(recipe: &str, params: D) -> Result<(), String>
+        pub fn check_row<'de, D>(recipe: &str, params: D) -> Result<(), RecipeError>
         where
             D: Deserializer<'de>,
             D::Error: Display,
@@ -130,7 +197,9 @@ macro_rules! register_recipes {
                 "test_mixed_night" => Ok(()),
                 #[cfg(feature = "test-fixture")]
                 "test_flat_canvas" => Ok(()),
-                other => Err(unknown(other)),
+                other => Err(RecipeError::UnknownRecipe {
+                    name: other.to_owned(),
+                }),
             }
         }
     };
@@ -146,13 +215,6 @@ register_recipes!(
     crate::recipes::wall::Wall,
     crate::recipes::arched_bridge::ArchedBridge,
 );
-
-fn unknown(recipe: &str) -> String {
-    format!(
-        "no recipe named {recipe}; the recipes are {}",
-        RECIPES.join(", ")
-    )
-}
 
 /// A loader test fixture with one ordinary and one night-lit face, kept off release builds.
 #[cfg(feature = "test-fixture")]
@@ -231,18 +293,22 @@ mod flat_canvas_fixture {
     }
 }
 
-fn parse<'de, T: Recipe, D>(params: D) -> Result<T::Params, String>
+fn parse<'de, T: Recipe, D>(params: D) -> Result<T::Params, RecipeError>
 where
     D: Deserializer<'de>,
     D::Error: Display,
 {
-    let p = <T::Params as serde::Deserialize<'de>>::deserialize(params)
-        .map_err(|e| format!("{} params: {e}", T::NAME))?;
-    T::check(&p).map_err(|e| format!("{} params: {e}", T::NAME))?;
+    let p = <T::Params as serde::Deserialize<'de>>::deserialize(params).map_err(|e| {
+        RecipeError::InvalidParams {
+            recipe: T::NAME.to_owned(),
+            reason: e.to_string(),
+        }
+    })?;
+    T::check(&p).map_err(|e| e.named(T::NAME))?;
     Ok(p)
 }
 
-fn build<'de, T: Recipe, D>(params: D, site: &Site) -> Result<OpenModelMesh, String>
+fn build<'de, T: Recipe, D>(params: D, site: &Site) -> Result<OpenModelMesh, RecipeError>
 where
     D: Deserializer<'de>,
     D::Error: Display,
@@ -320,7 +386,7 @@ mod tests {
     fn an_unknown_recipe_names_the_known_ones() {
         let value: toml::Value = toml::from_str("x = 1").unwrap();
         let err = check_row("bridge", value).unwrap_err();
-        assert!(err.contains("tree"), "{err}");
+        assert!(err.to_string().contains("tree"), "{err}");
     }
 
     #[test]
@@ -359,8 +425,14 @@ mod tests {
         let check = check_row("building_kind", params.clone()).unwrap_err();
         let build = build_row("building_kind", params, &site).unwrap_err();
         for err in [check, build] {
-            assert!(err.contains("no recipe named building_kind"), "{err}");
-            assert!(err.contains("the recipes are tree, building"), "{err}");
+            assert!(
+                err.to_string().contains("no recipe named building_kind"),
+                "{err}"
+            );
+            assert!(
+                err.to_string().contains("the recipes are tree, building"),
+                "{err}"
+            );
         }
     }
 
@@ -380,7 +452,7 @@ mod tests {
         let check = check_row("building", masses.clone()).unwrap_err();
         let build = build_row("building", masses, &site).unwrap_err();
         for err in [check, build] {
-            assert!(err.contains("building params"), "{err}");
+            assert!(err.to_string().contains("building params"), "{err}");
         }
     }
 }
