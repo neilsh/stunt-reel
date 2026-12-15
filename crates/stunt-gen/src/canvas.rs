@@ -10,7 +10,7 @@
 //! triangles, and lamps are emitted independently of the painted pieces. [`Canvas::overpaint`]
 //! recolours only existing painted ground and never fills blank ground.
 //!
-//! Corners within `VERTEX_EPS_M` of a `Box3` edge snap onto that edge, so adjacent tiles
+//! Corners within `VERTEX_EPS_M` may snap to a `Box3` edge without collapsing paint, so adjacent tiles
 //! sharing a `Box3` boundary meet flush along the same metre coordinate without gaps or overlap.
 //! Painted pieces and emitted triangles smaller than `SLIVER_AREA_M2` are dropped.
 
@@ -271,7 +271,7 @@ impl Canvas {
     }
 
     /// `points` snapped onto the bounds edges, clamped inside them and cleaned as a sliver-free
-    /// counter-clockwise profile.
+    /// counter-clockwise profile. Keep the clipped profile when snapping would erase it.
     fn snap_and_clean(&self, points: &[[f32; 2]]) -> Option<Profile> {
         let [min_x, _, min_z] = self.bounds.min();
         let [max_x, _, max_z] = self.bounds.max();
@@ -279,7 +279,13 @@ impl Canvas {
             .iter()
             .map(|&[x, z]| [snap_to_edge(x, min_x, max_x), snap_to_edge(z, min_z, max_z)])
             .collect();
-        piece(&snapped)
+        piece(&snapped).or_else(|| {
+            let clamped: Vec<[f32; 2]> = points
+                .iter()
+                .map(|&[x, z]| [x.clamp(min_x, max_x), z.clamp(min_z, max_z)])
+                .collect();
+            piece(&clamped)
+        })
     }
 
     /// Removes the convex `hole` from every painted piece.
@@ -384,7 +390,18 @@ fn split(polygon: &Profile, a: [f32; 2], b: [f32; 2]) -> (Option<Profile>, Optio
         }
         if (sp > 0.0 && sq < 0.0) || (sp < 0.0 && sq > 0.0) {
             let t = sp / (sp - sq);
-            let cross = [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+            // Intersections with axis-aligned edges have an exact coordinate on the edge.
+            let x = if bx - ax == 0.0 {
+                ax
+            } else {
+                p[0] + (q[0] - p[0]) * t
+            };
+            let z = if bz - az == 0.0 {
+                az
+            } else {
+                p[1] + (q[1] - p[1]) * t
+            };
+            let cross = [x, z];
             left.push(cross);
             right.push(cross);
         }
@@ -736,6 +753,25 @@ mod tests {
             [0.0, 0.00005],
             "both exact boundary coordinates survive snapping"
         );
+    }
+
+    #[test]
+    fn clipping_keeps_thin_paint_along_an_exact_shared_edge() {
+        let bounds = box_xz(0.0, 0.0, 100.0, 64.0);
+        let mut canvas = Canvas::blank(bounds);
+        canvas.paint_rect([-1.0, 0.0], [0.00005, 64.0], BASE);
+        let mesh = mesh_of(canvas, bounds);
+        let expected = 0.00005 * 64.0;
+        assert!((covered_area(&mesh) - expected).abs() <= 1e-6);
+        let mut edge = [false; 2];
+        for vertex in mesh.triangles.iter().flat_map(|(tri, _)| tri) {
+            assert!((0.0..=0.00005).contains(&vertex[0]));
+            if vertex[0] == 0.0 {
+                edge[0] |= vertex[2] == 0.0;
+                edge[1] |= vertex[2].to_bits() == 64.0f32.to_bits();
+            }
+        }
+        assert_eq!(edge, [true, true], "both shared-edge corners are exact");
     }
 
     #[test]

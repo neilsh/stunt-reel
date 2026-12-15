@@ -119,6 +119,12 @@ pub(crate) fn parts_gate_failures(
         };
         for (tri, _) in &mesh.triangles {
             for p in tri {
+                if !p.iter().all(|v| v.is_finite()) {
+                    failures.push(format!(
+                        "prop {id:#06X}: vertex {p:?} has non-finite coordinates"
+                    ));
+                    continue;
+                }
                 if p[0].abs() > local_width * 0.5 + SLOP || p[2].abs() > local_length * 0.5 + SLOP {
                     failures.push(format!(
                         "prop {id:#06X}: vertex {p:?} outside exact local box {local_width} x {local_length}"
@@ -287,9 +293,9 @@ fn every_parts_model_builds_the_same_twice() {
 
 /// The flat-lamp gate checks exact-bounds and stretch-built meshes alike, reporting a lamp
 /// outside the box, off the floor height, or with non-finite placed coordinates in either fit
-/// mode.
+/// mode. The exact vertex gate also rejects non-finite coordinates.
 #[test]
-fn flat_lamp_gate_checks_both_fit_modes() {
+fn flat_pack_gates_check_lamps_and_exact_vertices() {
     let prop = PropOpenModel {
         id: 0x1234,
         min: [0.0, 2.0, 0.0],
@@ -330,5 +336,15 @@ fn flat_lamp_gate_checks_both_fit_modes() {
                 "exact_bounds {exact_bounds}, lamp {bad:?} must fail"
             );
         }
+    }
+    for axis in 0..3 {
+        let mut bad_vertex = mesh(true, [1.0, 0.3, 0.5]);
+        bad_vertex.triangles[0].0[0][axis] = f32::NAN;
+        assert!(
+            parts_gate_failures(&prop, 2, &bad_vertex)
+                .iter()
+                .any(|message| message.contains("vertex") && message.contains("non-finite")),
+            "a NaN vertex coordinate on axis {axis} must fail"
+        );
     }
 }
