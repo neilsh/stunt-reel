@@ -2239,6 +2239,12 @@ mod tests {
         parse_pack(TREE_ROW).expect("a valid template row");
         for bad in [
             TREE_ROW.replace("tree", "bridge"),
+            "[[template]]\nid = 1\ntemplate = \"building_kind\"\n\
+                params = { kind = \"warehouse\" }\n"
+                .to_owned(),
+            "[[template]]\nid = 1\ntemplate = \"building\"\n\
+                params = { wall = \"#808080\", masses = [ { box = [0, 0, 1, 1], h = 1 } ] }\n"
+                .to_owned(),
             TREE_ROW.replace("round", "oak"),
             format!("{TREE_ROW}yaw = 1\n"),
             format!("{TREE_ROW}yaw = 4\n"),
@@ -2564,6 +2570,242 @@ mod tests {
                         prop.mesh.as_ref().expect("generated mesh"),
                         "{id:#06X} {label}: apply_prop_assets kept fallback mesh"
                     );
+                }
+            }
+        }
+    }
+
+    /// The ten #2576 named recipes resolve from `parts` in the default order, keep their
+    /// generated fallbacks, and follow pack precedence in forward, reverse and alternate orders.
+    #[test]
+    fn migrated_parts_rows_resolve_by_pack_order_and_keep_the_generated_fallback() {
+        let root = crate::test_support::workspace_root();
+        let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
+        let source = crate::test_support::repo_source();
+        let assets = crate::test_support::repo_assets(&source);
+        let features = committed_features();
+        let packs_in_tables = committed_packs();
+        let base_features =
+            crate::test_support::read_island_features(&root.join("data/open/features.toml"))
+                .expect("features read");
+        let shapes = crate::island_features::parse_shapes(
+            &std::fs::read_to_string(root.join("data/open/shapes.csv")).expect("shapes read"),
+        )
+        .expect("shapes parse");
+        let cases = [
+            (
+                0x4014u16,
+                "building:flat:brick",
+                "building",
+                "garage",
+                16404u32,
+                1570u32,
+            ),
+            (
+                0x069C,
+                "building:gable:grey",
+                "building",
+                "lean_to",
+                1692,
+                200,
+            ),
+            (0x400F, "building:flat:tan", "monument", "tank", 16399, 2000),
+            (
+                0x0383,
+                "building:gable:brick",
+                "channel",
+                "stepped",
+                899,
+                200,
+            ),
+            (0x0384, "building:gable:brick", "channel", "pit", 900, 580),
+            (
+                0x0385,
+                "building:gable:brick",
+                "channel",
+                "trough",
+                901,
+                200,
+            ),
+            (0x0386, "building:gable:brick", "channel", "ditch", 902, 200),
+            (
+                0x06F9,
+                "building:flat:tan",
+                "ramp",
+                "low_platform",
+                1785,
+                360,
+            ),
+            (0x3F4C, "building:flat:tan", "bin", "trash_can", 16204, 500),
+            (0x07E1, "building:slab:d:t", "wall", "diagonal", 2017, 260),
+        ];
+        let kenney_covers = |id: u16| {
+            packs_in_tables
+                .iter()
+                .find(|(name, _)| name == "kenney")
+                .is_some_and(|(_, pack)| pack.asset.iter().any(|row| row.maps(id)))
+        };
+        let orders = [
+            ("default", PackOrder::default()),
+            ("parts", PackOrder::parse("parts").expect("order")),
+            ("generated", PackOrder::parse("generated").expect("order")),
+            (
+                "parts,generated",
+                PackOrder::parse("parts,generated").expect("order"),
+            ),
+            (
+                "generated,parts",
+                PackOrder::parse("generated,parts").expect("order"),
+            ),
+            (
+                "kenney,generated,parts",
+                PackOrder::parse("kenney,generated,parts").expect("order"),
+            ),
+            (
+                "kenney,parts,generated",
+                PackOrder::parse("kenney,parts,generated").expect("order"),
+            ),
+            (
+                "reverse-default",
+                PackOrder::parse("kenney,generated,picks,people,sand3d,parts").expect("order"),
+            ),
+            (
+                "alternate",
+                PackOrder::parse("people,kenney,sand3d,picks,generated,parts").expect("order"),
+            ),
+        ];
+        for &(id, generator, template, kind, seed, want_budget) in &cases {
+            let prop = props
+                .iter()
+                .find(|p| p.id == id)
+                .unwrap_or_else(|| panic!("no prop {id:#06X}"));
+            assert_eq!(
+                prop.mesh,
+                generator_mesh(generator),
+                "{id:#06X} keeps its {generator} generated fallback"
+            );
+            assert!(
+                features.asset.iter().all(|row| !row.maps(id)),
+                "#2576 {id:#06X} has a prop_assets dress or scatter row"
+            );
+            let shape = shapes
+                .iter()
+                .find(|s| s.id == id)
+                .unwrap_or_else(|| panic!("no shape row {id:#06X}"));
+            let budget = stunt_gen::budget(shape.tris.unwrap_or(0), shape.near);
+            assert_eq!(budget, want_budget, "budget for {id:#06X}");
+            let mut template_mesh: Option<OpenModelMesh> = None;
+            for (label, order) in &orders {
+                let packs = read_packs(&assets, order).expect("packs read");
+                let kenney = kenney_covers(id);
+                let want = match *label {
+                    "default" | "parts" | "parts,generated" => "parts",
+                    "kenney,parts,generated" => {
+                        if kenney {
+                            "kenney"
+                        } else {
+                            "parts"
+                        }
+                    }
+                    "generated" | "generated,parts" => "generated",
+                    "kenney,generated,parts" | "reverse-default" | "alternate" => {
+                        if kenney {
+                            "kenney"
+                        } else {
+                            "generated"
+                        }
+                    }
+                    other => panic!("unexpected order label {other}"),
+                };
+                let winner = match resolve(&packs, prop) {
+                    Resolved::Template { name, file, row } => {
+                        assert_eq!(name, "parts", "{id:#06X} {label}");
+                        assert!(file.pack.keep_orientation, "parts pack keeps orientation");
+                        assert_eq!(row.template, template, "{id:#06X} {label}");
+                        assert_eq!(row.seed, Some(seed), "{id:#06X} {label}");
+                        assert_eq!(row.yaw, 0, "{id:#06X} {label}");
+                        assert_eq!(
+                            row.params.get("kind").and_then(toml::Value::as_str),
+                            Some(kind),
+                            "{id:#06X} {label}"
+                        );
+                        assert!(!row.params.contains_key("masses"), "{id:#06X} {label}");
+                        let mesh = build_template(row, prop, budget, &MODE_13H_PALETTE, None)
+                            .unwrap_or_else(|e| panic!("{id:#06X} {label}: {e}"));
+                        assert!(mesh.keep_orientation, "{id:#06X} {label}");
+                        assert_eq!(mesh.yaw_quarters, 0, "{id:#06X} {label}");
+                        assert_eq!(
+                            mesh.fit_turns(prop.min, prop.max),
+                            0,
+                            "{id:#06X} {label}: no fit turns"
+                        );
+                        assert!(
+                            mesh.triangles.len() <= usize::try_from(budget).expect("u32 usize"),
+                            "{id:#06X} {label}: triangles {} over {budget}",
+                            mesh.triangles.len()
+                        );
+                        let (lo, hi) = pilot_bounds(&mesh.fitted(prop.min, prop.max));
+                        for axis in 0..3 {
+                            assert!(
+                                (lo[axis] - prop.min[axis]).abs() < 1e-3
+                                    && (hi[axis] - prop.max[axis]).abs() < 1e-3,
+                                "{id:#06X} {label}: fitted box axis {axis} {lo:?}..{hi:?} vs \
+                                 {:?}..{:?}",
+                                prop.min,
+                                prop.max
+                            );
+                        }
+                        if let Some(first) = &template_mesh {
+                            assert_eq!(first, &mesh, "{id:#06X} {label}: deterministic template");
+                        } else {
+                            template_mesh = Some(mesh);
+                        }
+                        "parts"
+                    }
+                    Resolved::Generated => {
+                        let mesh = prop.mesh.as_ref().expect("generated mesh");
+                        assert_eq!(mesh, &generator_mesh(generator).expect(generator));
+                        "generated"
+                    }
+                    Resolved::Table { name, .. } => {
+                        assert_eq!(name, "kenney", "{id:#06X} {label}");
+                        "kenney"
+                    }
+                    Resolved::Floor => panic!("{id:#06X} {label}: unexpected floor"),
+                };
+                assert_eq!(winner, want, "{id:#06X} {label}");
+                assert!(
+                    template_mesh.is_some() || want != "parts",
+                    "{id:#06X} {label}: built the template mesh"
+                );
+                let mut loaded_props = vec![prop.clone()];
+                let mut loaded_features = base_features.clone();
+                apply_prop_assets(
+                    &mut loaded_props,
+                    &mut loaded_features,
+                    &assets,
+                    order,
+                    &MODE_13H_PALETTE,
+                    None,
+                )
+                .unwrap_or_else(|e| panic!("{id:#06X} {label} apply_prop_assets: {e}"));
+                let loaded = &loaded_props[0];
+                assert!(loaded.plane.is_none(), "{id:#06X} {label}: plane cleared");
+                assert!(loaded.dressing.is_none(), "{id:#06X} {label}: no dressing");
+                assert!(loaded.scatter.is_none(), "{id:#06X} {label}: no scatter");
+                let loaded_mesh = loaded.mesh.as_ref().expect("applied mesh");
+                match want {
+                    "parts" => assert_eq!(
+                        loaded_mesh,
+                        template_mesh.as_ref().expect("template mesh"),
+                        "{id:#06X} {label}: apply_prop_assets built template mesh"
+                    ),
+                    "generated" => assert_eq!(
+                        loaded_mesh,
+                        prop.mesh.as_ref().expect("generated mesh"),
+                        "{id:#06X} {label}: apply_prop_assets kept fallback mesh"
+                    ),
+                    _ => {}
                 }
             }
         }

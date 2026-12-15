@@ -33,4 +33,4 @@ pub use space::{
     Side,
 };
 pub use template::{Budget, Site, TEMPLATES, Template, budget, build_row, check_row};
-pub use templates::{building, building_kind, tree};
+pub use templates::{building, tree};

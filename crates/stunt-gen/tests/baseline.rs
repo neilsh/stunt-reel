@@ -10,7 +10,7 @@
 )]
 
 use stunt_core::world::{OpenModelMesh, generator_mesh};
-use stunt_gen::building_kind::{BuildingKind, Kind, KindParams};
+use stunt_gen::building::{Building, BuildingParams, Kind, KindParams, build_masses, check_masses};
 use stunt_gen::model::Model;
 use stunt_gen::template::Template as _;
 use stunt_gen::template::{Site, build_row};
@@ -51,19 +51,7 @@ fn cases() -> Vec<(&'static str, OpenModelMesh)> {
         ("pine:capped-apex:542", tree(pine, size, OTHER_SEED, 980)),
         ("palm:pot-and-trunk", tree(palm, size, SEED, 980)),
         ("palm:pot-and-trunk:542", tree(palm, size, OTHER_SEED, 980)),
-        (
-            "building:saloon",
-            build_row(
-                "building",
-                row(building),
-                &Site {
-                    size: [12.0, 7.0, 9.0],
-                    seed: SEED,
-                    budget: 440,
-                },
-            )
-            .unwrap(),
-        ),
+        ("building:saloon", masses_saloon(building)),
         (
             "core:helicopter",
             generator_mesh("helicopter").expect("a known generator"),
@@ -226,7 +214,7 @@ fn generated_cases() -> Vec<(String, OpenModelMesh)> {
                 budget: 2000,
             };
             let mut m = Model::new();
-            BuildingKind::build(&p, &site, &mut m);
+            Building::build(&p, &site, &mut m);
             cases.push((format!("{kind:?}:{seed}"), m.finish(site.size)));
         }
     }
@@ -280,4 +268,79 @@ fn digest_covers_exact_bounds() {
     let stretched = digest(&mesh);
     mesh.exact_bounds = true;
     assert_ne!(digest(&mesh), stretched);
+}
+
+/// The saloon masses design built through the public masses entry point: the same mesh the
+/// retired masses row built through `build_row`.
+fn masses_saloon(text: &str) -> OpenModelMesh {
+    let params: BuildingParams = row(text).try_into().unwrap();
+    let site = Site {
+        size: [12.0, 7.0, 9.0],
+        seed: SEED,
+        budget: 440,
+    };
+    let mut m = Model::new();
+    build_masses(&params, &site, &mut m);
+    m.finish(site.size)
+}
+
+#[test]
+fn building_compat_aliases_remain() {
+    use stunt_gen::building::{Awning, Axis, Bands, Emblem, Mass};
+    use stunt_gen::parts::front::Shape;
+    use stunt_gen::{Colour, Side};
+    assert_eq!(stunt_gen::building::MASSES, 4);
+    assert_eq!(stunt_gen::building::DESIGN_MASSES, 8);
+    let mass = Mass {
+        rect: [0.0, 0.0, 1.0, 1.0],
+        h: 1.0,
+        bands: Some(Bands {
+            colours: vec![Colour::rgb(200, 180, 120)],
+            n: 2,
+            across: Axis::X,
+            check: false,
+            rows: 0,
+        }),
+        emblem: Some(Emblem {
+            shape: Shape::Cross,
+            colour: Colour::rgb(200, 50, 50),
+            at: [0.5, 0.8],
+            size: 0.2,
+        }),
+        awning: Some(Awning {
+            colours: vec![Colour::rgb(120, 60, 40)],
+            stripes: 4,
+            depth: 0.2,
+            at: 0.75,
+        }),
+        ..Mass::default()
+    };
+    let params = BuildingParams {
+        wall: Colour::rgb(128, 128, 128),
+        roof_colour: None,
+        windows: None,
+        storeys: 0,
+        front: Side::S,
+        masses: vec![mass],
+        open_under: false,
+    };
+    check_masses(&params, 4).unwrap();
+    let site = Site {
+        size: [8.0, 6.0, 8.0],
+        seed: SEED,
+        budget: 2000,
+    };
+    let mut m = Model::new();
+    build_masses(&params, &site, &mut m);
+    assert!(m.tris() > 0, "the compat aliases build a model");
+    let accepted: BuildingParams =
+        row(r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 1.00005 } ] }"##)
+            .try_into()
+            .unwrap();
+    check_masses(&accepted, 4).expect("the accepted mass top height stays valid");
+    let rejected: BuildingParams =
+        row(r##"{ wall = "#808080", masses = [ { box = [0, 0, 1, 1], h = 1.2 } ] }"##)
+            .try_into()
+            .unwrap();
+    assert!(check_masses(&rejected, 4).is_err());
 }

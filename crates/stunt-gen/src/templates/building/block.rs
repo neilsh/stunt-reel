@@ -831,8 +831,9 @@ mod tests {
     use super::*;
     use crate::model::Model;
     use crate::template::Template as _;
-    use crate::templates::building::{DESIGN_MASSES, check_up_to};
-    use crate::templates::building_kind::{BuildingKind, Kind, KindParams, design};
+    use crate::templates::building::{
+        Building, DESIGN_MASSES, Kind, KindParams, check_up_to, design,
+    };
 
     /// The kinds whose placeholders these recipes replaced.
     const NEW_KINDS: [Kind; 6] = [
@@ -863,7 +864,7 @@ mod tests {
                 check_up_to(&d, DESIGN_MASSES)
                     .unwrap_or_else(|e| panic!("{kind:?} seed {seed}: {e}"));
                 let mut m = Model::new();
-                BuildingKind::build(&p, &site, &mut m);
+                Building::build(&p, &site, &mut m);
                 assert!(m.tris() <= 2000, "{kind:?} seed {seed} within budget");
             }
         }
