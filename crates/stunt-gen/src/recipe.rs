@@ -52,7 +52,7 @@ impl Site {
 }
 
 /// Why a recipe row cannot be checked or built.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug)]
 pub enum RecipeError {
     /// The row names a recipe this build does not know.
     UnknownRecipe {
@@ -65,6 +65,14 @@ pub enum RecipeError {
         recipe: String,
         /// What is wrong with the parameters.
         reason: String,
+    },
+    /// A recipe's masses design does not check.
+    Masses {
+        /// The recipe the row named; empty until the registry dispatch names it.
+        recipe: String,
+        /// The concrete masses check that failed; this error's
+        /// [`std::error::Error::source`].
+        source: crate::recipes::building::MassesError,
     },
 }
 
@@ -81,9 +89,11 @@ impl RecipeError {
     /// This error naming `recipe`, for an error a recipe's `check` raised unnamed.
     #[must_use]
     pub fn named(mut self, recipe: &str) -> Self {
-        if let Self::InvalidParams { recipe: name, .. } = &mut self
-            && name.is_empty()
-        {
+        let name = match &mut self {
+            Self::InvalidParams { recipe: name, .. } | Self::Masses { recipe: name, .. } => name,
+            Self::UnknownRecipe { .. } => return self,
+        };
+        if name.is_empty() {
             recipe.clone_into(name);
         }
         self
@@ -104,15 +114,31 @@ impl Display for RecipeError {
             Self::InvalidParams { recipe, reason } => {
                 write!(f, "{recipe} params: {reason}")
             }
+            Self::Masses { recipe, source } if recipe.is_empty() => {
+                write!(f, "{source}")
+            }
+            Self::Masses { recipe, source } => {
+                write!(f, "{recipe} params: {source}")
+            }
         }
     }
 }
 
-impl std::error::Error for RecipeError {}
+impl std::error::Error for RecipeError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Masses { source, .. } => Some(source),
+            Self::UnknownRecipe { .. } | Self::InvalidParams { .. } => None,
+        }
+    }
+}
 
 impl From<crate::recipes::building::MassesError> for RecipeError {
-    fn from(error: crate::recipes::building::MassesError) -> Self {
-        Self::invalid(error.to_string())
+    fn from(source: crate::recipes::building::MassesError) -> Self {
+        Self::Masses {
+            recipe: String::new(),
+            source,
+        }
     }
 }
 
@@ -434,6 +460,29 @@ mod tests {
                 "{err}"
             );
         }
+    }
+
+    #[test]
+    fn a_masses_failure_keeps_its_concrete_source() {
+        let err = RecipeError::from(crate::recipes::building::MassesError::Reach).named("wall");
+        assert!(
+            matches!(
+                &err,
+                RecipeError::Masses {
+                    recipe,
+                    source: crate::recipes::building::MassesError::Reach,
+                } if recipe == "wall"
+            ),
+            "{err:?}"
+        );
+        assert_eq!(
+            err.to_string(),
+            "wall params: the masses must reach every side of the box: 0..1 across, along and up",
+            "the masses failure keeps its wording"
+        );
+        let source = <RecipeError as std::error::Error>::source(&err)
+            .expect("a masses failure names its source");
+        assert!(source.to_string().contains("reach every side"), "{source}");
     }
 
     #[test]

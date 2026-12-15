@@ -889,8 +889,10 @@ mod tests {
         let a = format!("group = \"a\"\n{}{}", row("0x0101"), row("0x0102"));
         let b = format!("group = \"b\"\n{}", row("0x0103"));
         assert_eq!(
-            read_scratch_props("ok", &[("a.toml", &a), ("b.toml", &b)], false),
-            Ok(3)
+            read_scratch_props("ok", &[("a.toml", &a), ("b.toml", &b)], false)
+                .expect("grouped props read"),
+            3,
+            "three props read together"
         );
 
         let twice = format!("group = \"b\"\n{}", row("0x0102"));
@@ -1387,6 +1389,10 @@ mod tests {
     #[test]
     fn a_palette_file_with_an_unknown_field_is_refused() {
         parse_palette("anchors = []\ntint = 1").unwrap_err();
-        assert_eq!(parse_palette("anchors = []"), Ok(None));
+        assert_eq!(
+            parse_palette("anchors = []").expect("an empty palette parses"),
+            None,
+            "no anchors, no palette"
+        );
     }
 }

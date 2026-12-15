@@ -70,7 +70,7 @@ pub fn read_cels(
                 LoadError::Asset(crate::AssetError::NotFound { key: path.clone() })
             })?;
             let rgba = image::load_from_memory_with_format(&bytes, image::ImageFormat::Png)
-                .map_err(|e| LoadError::at(path.clone(), LoadError::message(e.to_string())))?
+                .map_err(|e| LoadError::at(path.clone(), e))?
                 .to_rgba8();
             let tint = file.starts_with("flash") || file.starts_with("explosion");
             Ok((id, cel(&rgba, fill, tint, snap)))
