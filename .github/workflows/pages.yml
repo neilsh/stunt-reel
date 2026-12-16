@@ -238,9 +238,10 @@ jobs:
             mesa-vulkan-drivers=25.2.8-0ubuntu0.24.04.5 libllvm20=1:20.1.2-0ubuntu1~24.04.3 libvulkan1
       - name: Install Playwright's Chromium
         # The version the cloud container preinstalls, so a local run measures the same browser.
+        # tools/open-model-budget/package.json and package-lock.json lock its tree (#2600).
         run: |
-          npm install --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          npm ci --prefix tools/open-model-budget
+          tools/open-model-budget/node_modules/.bin/playwright install --with-deps chromium
       - name: Restore the load history
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -251,7 +252,7 @@ jobs:
       - name: Time the loads
         env:
           SITE_URL: ${{ needs.deploy.outputs.page_url }}
-          NODE_PATH: ${{ runner.temp }}/pw/node_modules
+          NODE_PATH: ${{ github.workspace }}/tools/open-model-budget/node_modules
         # The kit's default film, then three library films: a short one and the two longest.
         run: |
           node tools/open-model-budget/browser-load.cjs "${SITE_URL%/}/player/" \
