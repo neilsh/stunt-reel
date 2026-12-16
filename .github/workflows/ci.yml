@@ -72,6 +72,24 @@ jobs:
           esac
           [ "$fail" -eq 0 ] || exit 1
 
+  dependency-review:
+    name: Dependency review
+    # Issue #2598: dependency review compares the dependency graph snapshots of the base and
+    # head of a pull request, so it runs only there: push and manual runs have no base to compare.
+    # It runs for every pull request, docs-only included, and has no `needs` on `scope`.
+    # `contents: read` is the action's documented minimum without `comment-summary-in-pr`; its
+    # comments come from the job summary, so it needs no `pull-requests: write`.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
   quality:
     name: Quality gate (ubuntu, ${{ matrix.lane }})
     # The gate's Rust and Python halves run as separate jobs: side by side on one 4-vCPU

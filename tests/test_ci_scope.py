@@ -110,6 +110,19 @@ def test_every_dependent_runs_unless_scope_succeeded_and_skips_it() -> None:
     assert "needs:" not in _job("windows")
 
 
+def test_dependency_review_runs_only_on_pull_requests_with_pinned_action() -> None:
+    """Issue #2598: dependency review runs on every pull request, with its action pinned."""
+    review = _job("dependency-review")
+    assert re.search(r"^    name: Dependency review$", review, re.MULTILINE), "display name"
+    assert _job_if(review) == "github.event_name == 'pull_request'", "pull_request only"
+    assert re.search(r"^    permissions:\n      contents: read$", review, re.MULTILINE), "perms"
+    assert not re.search(r"^    needs:", review, re.MULTILINE), "no docs-only scope dependency"
+    assert re.search(
+        r"uses: actions/dependency-review-action@[0-9a-f]{40}(?: # v[\w.]+)?\n", review
+    ), "the dependency review action is pinned to a 40-character commit SHA"
+    assert "fail-on-severity: high" in review, "fail on high severity"
+
+
 def test_the_full_windows_gate_runs_only_on_manual_runs() -> None:
     """A push to main and a non-docs pull request run smoke; manual runs get the full gate."""
     assert _job_if(_job("windows")) == "github.event_name == 'workflow_dispatch'"
