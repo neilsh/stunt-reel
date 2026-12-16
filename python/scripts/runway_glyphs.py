@@ -16,7 +16,7 @@ import urllib.request
 from pathlib import Path
 from typing import Any
 
-# fontTools and shapely come from `uv run --with` (the runway-glyphs task), not the project's deps.
+# fontTools and shapely are dev dependencies pinned in uv.lock (#2606).
 shapely = importlib.import_module("shapely")
 Polygon = importlib.import_module("shapely.geometry").Polygon
 RecordingPen = importlib.import_module("fontTools.pens.recordingPen").RecordingPen
