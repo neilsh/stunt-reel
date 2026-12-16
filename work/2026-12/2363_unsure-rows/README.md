@@ -42,7 +42,7 @@ Each wrong row instead names its owning issue in `grades.csv`: #2520 for 0x0725,
 
 The plates are PRODTOOL collision windows.
 `shapes.csv` gives tris 0 for each of the 101 ids, checked by script at grading time.
-The #2272 audit left all 101 `unsure`; the 2026-12-11 plan's tile-300 probe sheet (`prop-sheet --ids 0x3A02,0x3A34,0x3A36,0x3A28,0x0101,0x0458`) showed three of the 101 (0x3A02, 0x3A28 and 0x3A36) as white wire outlines against our solid plate, and the plan recorded all 101 `wrong-look` as one class (`tris` 0, the same PRODTOOL collision window).
+The #2272 audit left all 101 `unsure`; the 2026-12-11 plan's tile-300 probe sheet (`mise run prop-sheet -- --no-build --ids 0x3A02,0x3A34,0x3A36,0x3A28,0x0101,0x0458 --tile 300`) showed three of the 101 (0x3A02, 0x3A28 and 0x3A36) as white wire outlines against our solid plate, and the plan recorded all 101 `wrong-look` as one class (`tris` 0, the same PRODTOOL collision window).
 Those 101 rows in `grades.csv` keep the audit's generator, game-shape and ours text, with grader `plan-probe-2026-12-11` and source `plan comment 2026-12-11`.
 The three probed rows have checked `tile300-probe`; the other 98, which the probe did not show, have checked `class-rule-tris0`.
 #2352 (closed) changed the generator to `plate:outline`.
