@@ -431,7 +431,7 @@ def main(argv: list[str] | None = None) -> int:
         "score": _RENDER_TIMEOUT,
     }
     if not args.no_build and {"render", "score"} & set(stages):
-        print("[batch] cargo build --release --locked -p stunt-cli", file=sys.stderr)
+        print("[batch] cargo build --release -p stunt-cli", file=sys.stderr)
         try:
             build_release()
         except RuntimeError as err:
