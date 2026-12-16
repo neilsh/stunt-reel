@@ -2,7 +2,8 @@
 
 Bake the [sand3d](https://github.com/Sandflow-ai/sand3d) pack's programs in `assets/packs/sand3d/` to one GLB per prop, with `mise run bake-sand3d` ([`bake_sand3d.py`](../../python/scripts/bake_sand3d.py)).
 The pack's rules (box, program hash, GLB checks, credits) are in [`sand3d_pack.py`](../../python/stunt_reel/sand3d_pack.py), and [ADR 0069](../adr/0069-open-models-draw-from-an-ordered-list-of-shape-packs.md) orders it after `stunt-gen`, ahead of the other packs; its geometry gates are in [`sand3d_gates.rs`](../../crates/stunt-scene/src/packs/sand3d_gates.rs).
-The commands below were run on 2026-12-11 in a cloud session (Ubuntu 24.04, no GPU); no system library had to be added.
+The bake commands in step 2 were run on 2026-12-11 in a cloud session (Ubuntu 24.04, no GPU); no system library had to be added.
+Step 1's `bake_env.py` setup was added for #2606 and has not been run end to end.
 
 ## 1. Set up `BAKE_PYTHON`
 

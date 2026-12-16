@@ -22,8 +22,6 @@ import tomllib
 import urllib.request
 from pathlib import Path
 
-from stunt_reel import bake_env
-
 ROOT = Path(__file__).resolve().parents[2]
 LETTERS_RS = ROOT / "crates/stunt-core/src/world/open_model_gen/letters.rs"
 PACK = ROOT / "assets/packs/quantico-letters"
@@ -120,6 +118,9 @@ def ensure_font() -> None:
 
 def ensure_venv() -> Path:
     """The bpy venv's Python, made with uv from the verified pinned wheel on first use."""
+    # --in-bpy re-execs in build/bpy-venv, which has no stunt_reel package.
+    from stunt_reel import bake_env  # noqa: PLC0415
+
     return bake_env.ensure_bpy_venv(VENV, BAKE_PACK)
 
 
@@ -230,6 +231,9 @@ def main() -> None:
             build(only)
         else:
             ensure_font()
+            # Keep stunt_reel out of the --in-bpy branch, which runs in build/bpy-venv.
+            from stunt_reel import bake_env  # noqa: PLC0415
+
             try:
                 python = ensure_venv()
             except bake_env.DigestMismatchError as error:

@@ -67,6 +67,20 @@ def test_letter_glbs_refuses_corrupted_bpy_bytes_before_uv_runs(
     assert not (tmp_path / "bpy-venv").exists()
 
 
+def test_letter_glbs_in_bpy_runs_without_stunt_reel() -> None:
+    """The --in-bpy re-exec uses build/bpy-venv, which has no stunt_reel package."""
+    script = ROOT / "python/scripts/letter_glbs.py"
+    done = subprocess.run(  # noqa: S603 - fixed arguments, this interpreter
+        [sys.executable, "-S", str(script), "--in-bpy", "--only", "A"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert done.returncode != 0
+    assert "stunt_reel" not in done.stderr, done.stderr
+    assert "No module named 'bpy'" in done.stderr, done.stderr
+
+
 def test_sand3d_setup_refuses_a_distribution_with_the_wrong_hash(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
