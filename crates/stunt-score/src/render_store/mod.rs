@@ -646,7 +646,23 @@ impl RenderStore {
             *self.record.chunks.get(chunk).ok_or_else(|| {
                 corrupt(&self.dir, format!("the chunk table has no chunk {chunk}"))
             })?;
-        let pixels = self.record.geometry.pixel_count() * entry.ticks as usize;
+        let at = |count: String| {
+            corrupt(
+                &self.dir,
+                format!("chunk {chunk} (second {}): {count}", entry.second),
+            )
+        };
+        // A record's ticks and resolution can each fit while their product does not.
+        let ticks = entry.ticks as usize;
+        let pixel_count = self.record.geometry.pixel_count();
+        let pixels = pixel_count.checked_mul(ticks).ok_or_else(|| {
+            at(format!(
+                "{ticks} ticks of {pixel_count} pixels overflow usize"
+            ))
+        })?;
+        let plane_bytes = pixels
+            .checked_mul(2)
+            .ok_or_else(|| at(format!("a u16 plane of {pixels} pixels overflows usize")))?;
         let read = |name: &str, span: StoreSpan, expected: usize| {
             let path = self.dir.join(name);
             let mut file = File::open(&path).map_err(io(&path))?;
@@ -691,13 +707,13 @@ impl RenderStore {
             .as_deref()
             .and_then(|spans| spans.get(chunk))
         {
-            Some(&span) => Some(read(SHAPE_FILE, span, pixels * 2)?),
+            Some(&span) => Some(read(SHAPE_FILE, span, plane_bytes)?),
             None => None,
         };
         Ok(DecodedChunk {
             chunk,
             indices: read(INDEX_FILE, entry.index, pixels)?,
-            layers: read(LAYER_FILE, entry.layer, pixels * 2)?,
+            layers: read(LAYER_FILE, entry.layer, plane_bytes)?,
             shapes,
         })
     }
