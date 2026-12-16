@@ -25,16 +25,22 @@ SHELL_OPERATORS = frozenset({"&&", "||", ";", "|", "&"})
 
 
 def _allowed(args: list[str]) -> bool:
-    """Whether cargo *args* carry a lock flag or are one of the two documented exemptions."""
-    if any(arg in LOCK_FLAGS for arg in args):
+    """Whether cargo *args* carry a lock flag or are one of the two documented exemptions.
+
+    ``--`` ends cargo's own arguments: a lock flag after it goes to the binary, not cargo.
+    """
+    cargo_args = args[: args.index("--")] if "--" in args else args
+    if any(arg in LOCK_FLAGS for arg in cargo_args):
         return True
-    words = [arg for arg in args if not arg.startswith("-")]
+    words = [arg for arg in cargo_args if not arg.startswith("-")]
     if words and words[0] == "deny":
         return True
     return len(words) >= 2 and words[0].startswith("+") and words[1] == "fuzz"
 
 
 def _shell_tokens(command: str) -> list[str]:
+    # A backslash-newline continues the command; any other newline ends it like `;`.
+    command = command.replace("\r\n", "\n").replace("\\\n", " ").replace("\n", " ; ")
     lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|")
     lexer.whitespace_split = True
     return list(lexer)
@@ -152,10 +158,38 @@ def test_the_scanner_flags_an_unlocked_mise_task() -> None:
 
 
 @pytest.mark.parametrize(
+    "text",
+    [
+        '[tasks.example]\nrun = """\ncargo doc --workspace\ncargo fmt --locked\n"""\n',
+        '[tasks.example]\nrun = "cargo doc --workspace && cargo fmt --locked"\n',
+        '[tasks.example]\nrun = "cargo doc --workspace; cargo fmt --locked"\n',
+    ],
+)
+def test_a_shell_separator_ends_a_cargo_invocation(text: str) -> None:
+    assert _mise_offenders(text) == ["mise.toml task example: cargo doc --workspace"]
+
+
+def test_a_line_continuation_keeps_one_cargo_invocation() -> None:
+    text = r"""[tasks.example]
+run = "cargo \\\n--locked fmt --check"
+"""
+    assert _mise_offenders(text) == []
+
+
+def test_locked_after_a_double_dash_goes_to_the_binary() -> None:
+    source = 'ARGV = ["cargo", "run", "--", "--locked"]\n'
+    assert _python_offenders(source, "synthetic.py") == ["synthetic.py:1: cargo run -- --locked"]
+    text = '[tasks.example]\nrun = "cargo run -- --locked"\n'
+    assert _mise_offenders(text) == ["mise.toml task example: cargo run -- --locked"]
+
+
+@pytest.mark.parametrize(
     "source",
     [
         'ARGV = ("cargo", "build", "--locked")\n',
         'ARGV = ["cargo", "--frozen", "build"]\n',
+        'ARGV = ["cargo", "build", "--locked", "--release", "-p", "stunt-cli"]\n',
+        'ARGV = ["cargo", "run", "--locked", "--", "--verbose"]\n',
         'ARGV = ["cargo", "deny", "check"]\n',
         'ARGV = ["cargo", "+nightly", "fuzz", "run"]\n',
         '"""cargo build --release"""\nprint("cargo build --release")\n',
@@ -169,6 +203,7 @@ def test_the_scanner_accepts_locked_and_exempt_invocations(source: str) -> None:
     "text",
     [
         '[tasks.example]\nrun = "cargo --locked fmt --check"\n',
+        '[tasks.example]\nrun = "cargo build --locked --release -p stunt-cli"\n',
         '[tasks.example]\nrun = "cargo deny check"\n',
         '[tasks.example]\nrun = "cargo +nightly fuzz run"\n',
         '[tasks.example]\ndescription = "cargo doc --workspace"\n',
