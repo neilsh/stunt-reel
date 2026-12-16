@@ -617,6 +617,29 @@ pub struct Renderer {
     shadow_mask: Option<ShadowMask>,
     /// The sun shadow maps' depth pipeline, when the camera has sun maps (`--sun-shadows`).
     sun_depth: Option<wgpu::RenderPipeline>,
+    /// The colour format the scene pipelines were built for.
+    color_format: wgpu::TextureFormat,
+    /// The options the renderer was opened with, which each inset's post chain follows.
+    options: RenderOptions,
+    /// The open film-camera insets, addressed by [`InsetId`].
+    insets: Vec<Inset>,
+}
+
+/// A handle to an open inset, from [`Renderer::open_inset`] or [`Renderer::open_inset_offscreen`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct InsetId(usize);
+
+/// One open inset's destination, own depth and post targets, sharing the renderer's device,
+/// queue, palette, world, scene buffers and pipeline set.
+struct Inset {
+    target: InsetTarget,
+}
+
+/// Where one inset presents: its own surface, or a native offscreen target (for tests and native
+/// callers) that reads its page back to a sink.
+enum InsetTarget {
+    Surface(Box<SurfaceTarget>),
+    Offscreen(Box<OffscreenTarget>),
 }
 
 impl fmt::Debug for Renderer {
@@ -822,6 +845,9 @@ impl Renderer {
             labels,
             shadow_mask: None,
             sun_depth,
+            color_format: COLOR_FORMAT,
+            options,
+            insets: Vec::new(),
         }
     }
 
@@ -932,6 +958,7 @@ impl Renderer {
             scene_pass.enable_labels(scene, labels.columns, labels.rows);
         }
         Ok(Self {
+            color_format: surface_target.config.format,
             adapter: AdapterIdentity::of(adapter),
             device,
             queue,
@@ -945,7 +972,64 @@ impl Renderer {
             labels,
             shadow_mask: None,
             sun_depth,
+            options,
+            insets: Vec::new(),
         })
+    }
+
+    /// Opens a film-camera inset on `surface`, configured at `width` x `height` pixels.
+    ///
+    /// The surface must advertise the colour format the scene pipelines were built for; an
+    /// unsupported surface is reported as [`RenderError::SurfaceConfig`]. The inset shares the
+    /// renderer's device, queue, palette, world, scene buffers and pipeline set, and owns its
+    /// depth and post targets. It draws no credits, labels or picking.
+    ///
+    /// # Errors
+    /// [`RenderError::SurfaceConfig`] if the surface does not advertise the renderer's format or
+    /// an alpha mode.
+    pub fn open_inset(
+        &mut self,
+        surface: wgpu::Surface<'static>,
+        adapter: &wgpu::Adapter,
+        width: u32,
+        height: u32,
+    ) -> Result<InsetId, RenderError> {
+        let format = self.color_format;
+        let post = PostChain::open(&self.device, format, self.options);
+        let target = SurfaceTarget::new_inset(
+            surface,
+            adapter,
+            &self.device,
+            format,
+            post,
+            self.options.look != Look::Mode13h,
+            width,
+            height,
+        )?;
+        Ok(self.push_inset(InsetTarget::Surface(Box::new(target))))
+    }
+
+    /// [`Self::open_inset`] on a native offscreen target, which reads each drawn inset page back
+    /// to `sink`; tests use it to exercise the production inset path without a window surface.
+    pub fn open_inset_offscreen(&mut self, target: Offscreen, sink: Box<dyn PageSink>) -> InsetId {
+        let target = Offscreen {
+            widescreen: self.options.look != Look::Mode13h,
+            ..target
+        };
+        let post = PostChain::open(&self.device, self.color_format, self.options);
+        let target = OffscreenTarget::new(&self.device, target, sink, post);
+        self.push_inset(InsetTarget::Offscreen(Box::new(target)))
+    }
+
+    fn push_inset(&mut self, target: InsetTarget) -> InsetId {
+        let id = InsetId(self.insets.len());
+        self.insets.push(Inset { target });
+        id
+    }
+
+    /// Releases every open inset and its depth and post targets.
+    pub fn close_insets(&mut self) {
+        self.insets.clear();
     }
 
     /// How long the open spent uploading the scene's shapes and planning its world.
@@ -1021,10 +1105,249 @@ impl Renderer {
     /// - [`RenderError::Sink`] if the sink rejects a page.
     pub fn finish(&mut self) -> Result<(), RenderError> {
         let device = &self.device;
-        let Destination::Offscreen(target) = &mut self.destination else {
-            return Ok(());
+        if let Destination::Offscreen(target) = &mut self.destination {
+            target.finish(device)?;
+        }
+        for inset in &mut self.insets {
+            if let InsetTarget::Offscreen(target) = &mut inset.target {
+                target.finish(device)?;
+            }
+        }
+        Ok(())
+    }
+
+    /// Draws `frame` into the inset `id`, using the frame's own camera for its terrain order and
+    /// level of detail; an unknown or closed id is ignored.
+    ///
+    /// The inset shares the renderer's palette, world, scene buffers and pipelines, and leaves
+    /// the main view's label candidates and picking untouched; it draws no credits or labels.
+    /// An offscreen inset queues its page for [`Self::finish`]; a surface inset presents it now.
+    #[expect(
+        clippy::print_stderr,
+        reason = "an offscreen inset's queued-frame readback error has no return value here"
+    )]
+    pub fn draw_inset(&mut self, id: InsetId, frame: &SceneFrame) {
+        let Self {
+            adapter: _,
+            device,
+            queue,
+            pipelines,
+            palette_lut,
+            camera_resources,
+            scene_pass,
+            clear_palette_index,
+            destination: _,
+            font: _,
+            labels: _,
+            shadow_mask,
+            sun_depth,
+            color_format: _,
+            options: _,
+            insets,
+        } = self;
+        let Some(inset) = insets.get_mut(id.0) else {
+            return;
         };
-        target.finish(device)
+        palette_lut.set_controls(queue, frame.palette);
+        let clear = |palette_lut: &PaletteLut| {
+            let (r, g, b) = palette_lut.rgb_float(*clear_palette_index);
+            wgpu::Color {
+                r: f64::from(r),
+                g: f64::from(g),
+                b: f64::from(b),
+                a: 1.0,
+            }
+        };
+        match &mut inset.target {
+            InsetTarget::Surface(target) => {
+                let widen = target.widening();
+                scene_pass.prepare_inset(device, queue, camera_resources, frame, None, widen);
+                encode_sun_map(
+                    device,
+                    queue,
+                    camera_resources,
+                    sun_depth.as_ref(),
+                    scene_pass,
+                );
+                let surface_texture = match target.surface.get_current_texture() {
+                    wgpu::CurrentSurfaceTexture::Success(texture)
+                    | wgpu::CurrentSurfaceTexture::Suboptimal(texture) => texture,
+                    wgpu::CurrentSurfaceTexture::Lost | wgpu::CurrentSurfaceTexture::Outdated => {
+                        target.surface.configure(device, &target.config);
+                        return;
+                    }
+                    wgpu::CurrentSurfaceTexture::Timeout
+                    | wgpu::CurrentSurfaceTexture::Occluded
+                    | wgpu::CurrentSurfaceTexture::Validation => return,
+                };
+                let output = surface_texture
+                    .texture
+                    .create_view(&wgpu::TextureViewDescriptor::default());
+                let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("stunt_renderer_inset_encoder"),
+                });
+                let scene_frame = target.frame();
+                let [sc_x, sc_y, sc_w, sc_h] = scene_frame;
+                let bars = letterbox::bars(target.config.width, target.config.height, scene_frame);
+                let (win_w, win_h) = (target.config.width as f32, target.config.height as f32);
+                let (vp_x, vp_y, vp_w, vp_h) = (sc_x as f32, sc_y as f32, sc_w as f32, sc_h as f32);
+                let clear_color = clear(palette_lut);
+                let chain = target.post.as_ref();
+                let scene_view = chain.map_or(&output, |(_, targets)| &targets.scene_view);
+                {
+                    let mut rpass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                        label: Some("stunt_renderer_inset_render_pass"),
+                        color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                            view: scene_view,
+                            resolve_target: None,
+                            depth_slice: None,
+                            ops: wgpu::Operations {
+                                load: wgpu::LoadOp::Clear(clear_color),
+                                store: wgpu::StoreOp::Store,
+                            },
+                        })],
+                        depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                            view: &target.depth_view,
+                            depth_ops: Some(wgpu::Operations {
+                                load: wgpu::LoadOp::Clear(DEPTH_CLEAR),
+                                store: wgpu::StoreOp::Store,
+                            }),
+                            stencil_ops: None,
+                        }),
+                        timestamp_writes: None,
+                        occlusion_query_set: None,
+                        multiview_mask: None,
+                    });
+                    rpass.set_viewport(vp_x, vp_y, vp_w, vp_h, 0.0, 1.0);
+                    camera_resources.upload_view(queue, [vp_x, vp_y, vp_w, vp_h]);
+                    rpass.set_scissor_rect(sc_x, sc_y, sc_w, sc_h);
+                    scene_pass.draw(
+                        &mut rpass,
+                        pipelines,
+                        camera_resources,
+                        palette_lut,
+                        edge_brush_instances(vp_w, raster_columns(widen)),
+                    );
+                    if chain.is_none() {
+                        rpass.set_viewport(0.0, 0.0, win_w, win_h, 0.0, 1.0);
+                        rpass.set_pipeline(&pipelines.bar_pipeline);
+                        for [bar_x, bar_y, bar_w, bar_h] in bars {
+                            if bar_w == 0 || bar_h == 0 {
+                                continue;
+                            }
+                            rpass.set_scissor_rect(bar_x, bar_y, bar_w, bar_h);
+                            rpass.draw(0..3, 0..1);
+                        }
+                    }
+                }
+                let shadow_target = ShadowTarget {
+                    color: scene_view,
+                    depth: &target.depth_view,
+                    size: (target.config.width, target.config.height),
+                    viewport: [vp_x, vp_y, vp_w, vp_h],
+                    scissor: scene_frame,
+                };
+                shadow::encode(
+                    &mut encoder,
+                    device,
+                    pipelines
+                        .shadows
+                        .as_ref()
+                        .filter(|_| camera_resources.casting_sun().is_none()),
+                    pipelines.sprites.as_ref(),
+                    shadow_mask,
+                    &shadow_target,
+                    scene_pass,
+                    camera_resources,
+                    palette_lut,
+                );
+                lamps::encode(
+                    &mut encoder,
+                    device,
+                    pipelines,
+                    &shadow_target,
+                    scene_pass,
+                    camera_resources,
+                    palette_lut,
+                );
+                if let Some((chain, targets)) = chain {
+                    chain.encode(
+                        &mut encoder,
+                        targets,
+                        &output,
+                        scene_frame,
+                        wgpu::Color::BLACK,
+                    );
+                }
+                queue.submit(Some(encoder.finish()));
+                queue.present(surface_texture);
+            }
+            InsetTarget::Offscreen(target) => {
+                scene_pass.prepare_inset(
+                    device,
+                    queue,
+                    camera_resources,
+                    frame,
+                    None,
+                    target.widen,
+                );
+                encode_sun_map(
+                    device,
+                    queue,
+                    camera_resources,
+                    sun_depth.as_ref(),
+                    scene_pass,
+                );
+                let view = target.view_rect();
+                camera_resources.upload_view(queue, view);
+                let edge_instances = edge_brush_instances(view[2], raster_columns(target.widen));
+                let clear_color = clear(palette_lut);
+                let queued = target.submit(
+                    device,
+                    queue,
+                    clear_color,
+                    *clear_palette_index,
+                    |rpass| {
+                        scene_pass.draw(
+                            rpass,
+                            pipelines,
+                            camera_resources,
+                            palette_lut,
+                            edge_instances,
+                        );
+                    },
+                    |encoder, shadow_target| {
+                        shadow::encode(
+                            encoder,
+                            device,
+                            pipelines
+                                .shadows
+                                .as_ref()
+                                .filter(|_| camera_resources.casting_sun().is_none()),
+                            pipelines.sprites.as_ref(),
+                            shadow_mask,
+                            shadow_target,
+                            scene_pass,
+                            camera_resources,
+                            palette_lut,
+                        );
+                        lamps::encode(
+                            encoder,
+                            device,
+                            pipelines,
+                            shadow_target,
+                            scene_pass,
+                            camera_resources,
+                            palette_lut,
+                        );
+                    },
+                    None,
+                );
+                if let Err(error) = queued {
+                    eprintln!("[stuntreel] inset draw failed: {error}");
+                }
+            }
+        }
     }
 
     /// Starts or stops collecting each frame's pickable objects from `scene`, the scene this was
@@ -1131,6 +1454,9 @@ impl Renderer {
             labels,
             shadow_mask,
             sun_depth,
+            color_format: _,
+            options: _,
+            insets: _,
         } = self;
         let Destination::Offscreen(target) = destination else {
             return Ok(());
@@ -1248,6 +1574,9 @@ impl Renderer {
             labels,
             shadow_mask,
             sun_depth,
+            color_format: _,
+            options: _,
+            insets: _,
         } = self;
         let Destination::Surface(target) = destination else {
             return;
@@ -1261,10 +1590,8 @@ impl Renderer {
         let credits_rect = credits_rect(scene_frame, widen);
         let credits = font.as_ref().zip(frame.credits.as_ref());
         let show_credits = credits.is_some();
-        if let Some((font, lines)) = credits {
-            target
-                .credits
-                .update(queue, font, lines, &palette_lut.palette());
+        if let (Some((font, lines)), Some(credits)) = (credits, target.credits.as_mut()) {
+            credits.update(queue, font, lines, &palette_lut.palette());
         }
         if let Some(labels) = labels.as_mut() {
             labels.set_columns(device, view_columns(widen));
@@ -1407,10 +1734,8 @@ impl Renderer {
         if let Some((chain, targets)) = chain {
             chain.encode(&mut encoder, targets, &view, frame, wgpu::Color::BLACK);
         }
-        if show_credits {
-            target
-                .credits
-                .encode(queue, &mut encoder, &view, credits_rect);
+        if show_credits && let Some(credits) = target.credits.as_ref() {
+            credits.encode(queue, &mut encoder, &view, credits_rect);
         }
 
         queue.submit(Some(encoder.finish()));
