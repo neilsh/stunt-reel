@@ -7,7 +7,7 @@ Where the memory goes, with figures, is [`lavapipe-render-workers.md` § 3](../.
 ## 1. Run it
 
 `<data root>` is `STUNT_DATA_ROOT`, as in [Render on lavapipe beside a GPU](render-on-lavapipe.md).
-This is the render #733 measured, LOCATION ticks 12-120 on the software adapter, with the flags the parity loop passes (`RENDER_FLAGS` in [`parity_pipeline.py`](../../python/stunt_reel/parity_pipeline.py)); build the release binary first (`cargo build --release -p stunt-cli`).
+This is the render #733 measured, LOCATION ticks 12-120 on the software adapter, with the flags the parity loop passes (`RENDER_FLAGS` in [`parity_pipeline.py`](../../python/stunt_reel/parity_pipeline.py)); build the release binary first (`cargo build --locked --release -p stunt-cli`).
 
 ```bash
 target/release/stuntreel --headless "<data root>/builds/patch3/VAULT/LOCATION.FLM" \
