@@ -241,7 +241,7 @@ def main(argv: list[str] | None = None) -> int:
         rescored=rescored_with(options) is not None,
     )
     if not options.no_build:
-        print("[parity] cargo build --release -p stunt-cli", file=sys.stderr)
+        print("[parity] cargo build --release --locked -p stunt-cli", file=sys.stderr)
         try:
             build_release()
         except RuntimeError as err:

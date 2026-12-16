@@ -654,7 +654,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     if not options.no_build:
-        print("[sweep] cargo build --release -p stunt-cli", file=sys.stderr)
+        print("[sweep] cargo build --release --locked -p stunt-cli", file=sys.stderr)
         try:
             build_release()
         except RuntimeError as err:
