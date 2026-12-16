@@ -64,7 +64,7 @@ def build(worktree: Path) -> Path:
         "TMPDIR": str(temporary),
     }
     subprocess.run(  # noqa: S603 - fixed argv, cargo resolved from PATH
-        [tool("cargo"), "build", "-p", "stunt-cli", "--release"],
+        [tool("cargo"), "build", "--locked", "-p", "stunt-cli", "--release"],
         cwd=worktree,
         env=env,
         check=True,

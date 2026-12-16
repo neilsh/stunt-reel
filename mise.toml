@@ -711,7 +711,7 @@ run = "actionlint"
 
 [tasks.fmt-rust]
 description = "[gate] Format Rust source files"
-run = "cargo fmt"
+run = "cargo --locked fmt"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.fmt-py]
@@ -724,7 +724,7 @@ depends = ["fmt-rust", "fmt-py"]
 
 [tasks.fmt-check-rust]
 description = "[gate] Check Rust formatting"
-run = "cargo fmt --check"
+run = "cargo --locked fmt --check"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.fmt-check-py]
@@ -793,8 +793,8 @@ run = [
   "cargo llvm-cov --locked --workspace --all-features --no-report",
   # `gpu` has `test = false`, so the workspace run skips it; naming it runs it into the same profile.
   "cargo llvm-cov --locked --workspace --all-features --test gpu --no-report",
-  "cargo llvm-cov report --ignore-filename-regex \"crates.[a-z-]+.tests.|.registry.src.\" --summary-only",
-  "cargo llvm-cov report --ignore-filename-regex \"crates.[a-z-]+.tests.|.registry.src.\" --lcov --output-path target/coverage/lcov.info",
+  "cargo llvm-cov --locked report --ignore-filename-regex \"crates.[a-z-]+.tests.|.registry.src.\" --summary-only",
+  "cargo llvm-cov --locked report --ignore-filename-regex \"crates.[a-z-]+.tests.|.registry.src.\" --lcov --output-path target/coverage/lcov.info",
 ]
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
@@ -826,7 +826,7 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 [tasks.doc]
 depends = ["ensure"]
 description = "[gate] Build rustdoc with warnings denied"
-run = "cargo doc --workspace --no-deps --all-features"
+run = "cargo doc --locked --workspace --no-deps --all-features"
 # rustdoc reads its dependencies' metadata, the same units clippy builds in target/check; in
 # target/ it would build a second copy of them (192 MB) beside the test lane's. It turns off
 # incremental state like clippy, whose units it reuses.
@@ -839,7 +839,7 @@ description = "[gate] Test stunt-core without optional features, in a target dir
 # `cargo check` prefix compiled the same no-default-features library a second time for no extra
 # coverage. The private directory keeps this build from invalidating the all-features
 # artifacts in target/ and lets it run beside the other lanes.
-run = "cargo test -p stunt-core --no-default-features"
+run = "cargo test --locked -p stunt-core --no-default-features"
 env = { CARGO_HOME = "{{vars.cargo_home}}", CARGO_TARGET_DIR = "{{config_root}}/target/matrix", CARGO_INCREMENTAL = "0" }
 
 [tasks.check-wasm]

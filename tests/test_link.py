@@ -87,7 +87,9 @@ def test_ensure_binary_skips_cargo_when_the_binary_is_locked(
 
     monkeypatch.setattr(link, "binary_locked", lambda _path: False)
     link.ensure_binary(run=run)
-    assert [argv for argv, _ in run.calls] == [["cargo", "build", "--release", "-p", "stunt-cli"]]
+    assert [argv for argv, _ in run.calls] == [
+        ["cargo", "build", "--release", "--locked", "-p", "stunt-cli"]
+    ]
 
 
 def test_a_failed_cargo_build_is_a_link_error(monkeypatch: pytest.MonkeyPatch) -> None:
