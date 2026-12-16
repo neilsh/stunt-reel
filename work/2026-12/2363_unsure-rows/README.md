@@ -2,14 +2,14 @@
 title: "Grade the 113 rows the sheet audit could not read"
 started: 2026-12-16
 issue: 2363
-outcome: "12 non-plate rows graded (4 ok, 2 wrong-look, 6 wrong-kind); 101 plates were wrong-look at audit and draw plate:outline since #2352; no prop row changed"
+outcome: "12 non-plate rows graded (4 ok, 2 wrong-look, 6 wrong-kind); 101 plates: audit unsure, the 2026-12-11 plan's tile-300 probe recorded wrong-look, and they draw plate:outline since #2352; no prop row changed"
 ---
 
 # Grade the 113 rows the sheet audit could not read
 
 [`grades.csv`](grades.csv) holds one row for each of the 113 ids the #2272 audit marked `unsure`.
 The 12 non-plate rows were graded again at base `8aceedab` by the method below.
-The 101 plates carry their audit-time verdict and their fix, as the next section explains.
+The 101 plates keep the audit's `unsure` text and the verdict the 2026-12-11 plan's tile-300 probe recorded, `wrong-look`, with their fix under #2352, as the next section explains.
 
 ## Method
 
@@ -28,7 +28,7 @@ Verdicts follow the #2272 rubric.
 
 Two rows grade what changed since the audit.
 0x0101 has no generator or pack row in `data/open/props/actors.toml`, so it draws the wireframe floor, not the audit's green box.
-0x0725 resolves to `sand3d/glb/0725.glb` under the default pack order, shadowing its `lot:house:2` and Kenney rows, so it grades as a dark slab with a hollow front frame, not as a lot with houses.
+0x0725 resolves to `sand3d/glb/0725.glb` under the default pack order, shadowing its `lot:house:2` and Kenney rows, so it grades as a slab, not as a lot with houses.
 
 No oblique view was added.
 0x0382 and 0x03F2 are readable at `--tile 300`, 0x0382 as a stepped structure and 0x03F2 as a flat strip, so the lean-pass condition for `View::Oblique` does not arise.
@@ -36,20 +36,21 @@ No oblique view was added.
 No prop row changed, so no blind grade was needed.
 A generator swap would need a fresh Opus `sheet-grader` pass, and this session has no Opus grader.
 Each wrong row instead names its owning issue in `grades.csv`: #2520 for 0x0725, #2359 for 0x038D and 0x023A, #2348 for 0x4033, and #2353 for 0x03F2.
-0x0101, 0x0382 and 0x0458 name #2095, because their audit family issues (#2325 for gable buildings and #2303 and #2304 for flat tiles) are closed.
+0x0101, 0x0382 and 0x0458 name #2689, filed for them because their audit family issues (#2325 for gable buildings and #2303 and #2304 for flat tiles) are closed.
 
 ## The 101 plates
 
 The plates are PRODTOOL collision windows.
 `shapes.csv` gives tris 0 for each of the 101 ids, checked by script at grading time.
-At audit time ours drew a solid plate, so the verdict recorded here is `wrong-look`: a white wire outline against a solid slab.
+The #2272 audit left all 101 `unsure`; the 2026-12-11 plan's tile-300 probe recorded them `wrong-look`: the game draws a white wire outline, ours drew a solid plate.
+Those 101 rows in `grades.csv` keep the audit's generator, game-shape and ours text, with grader `plan-probe-2026-12-11`, checked `tile300-probe` and source `plan comment 2026-12-11`.
 #2352 (closed) changed the generator to `plate:outline`.
 Every row of `data/open/props/actors-plate.toml` now reads `generator = "plate:outline"`.
-The plate rows were not re-graded by eye in this pass.
+The plate rows were not re-graded by eye in this PR.
 
 ## Counts
 
 | rows | ok | wrong-look | wrong-kind |
 |---|---:|---:|---:|
 | 12 others | 4 | 2 | 6 |
-| 101 plates (audit-time verdict) | 0 | 101 | 0 |
+| 101 plates (wrong-look by the 2026-12-11 plan probe) | 0 | 101 | 0 |
