@@ -69,6 +69,14 @@ os = ["windows"]
 asset_pattern = "dosbox-x-vsbuild-win64-*.zip"
 bin_path = "bin/x64/Release"
 
+# Lints GitHub Actions workflows (`mise run lint-workflows`, the CI `lint-workflows` job). The
+# release publishes one archive per OS and arch; the regex keeps the Linux and Windows x64
+# archives, and mise picks the matching one per platform and records its URL and checksum in
+# mise.lock.
+[tools."github:rhysd/actionlint"]
+version = "1.7.12"
+matching_regex = '^actionlint_[0-9.]+_(linux|windows)_amd64\.(tar\.gz|zip)$'
+
 [env]
 # One shared, writable tool cache per primary checkout, named by absolute path from every
 # checkout, so a worktree needs no .cache link (ADR 0013, ADR 0036). Each worktree keeps uv's
@@ -693,6 +701,12 @@ run = "uv run tach check"
 [tasks.lint]
 description = "[gate] Run all Rust and Python linters"
 depends = ["lint-rust", "lint-py"]
+
+[tasks.lint-workflows]
+description = "[gate] Lint the GitHub Actions workflows with actionlint"
+# actionlint with no arguments reads every workflow file under .github/workflows, as its
+# documented default; passing the directory or a glob fails on Windows.
+run = "actionlint"
 
 [tasks.fmt-rust]
 description = "[gate] Format Rust source files"

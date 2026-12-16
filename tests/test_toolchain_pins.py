@@ -354,6 +354,20 @@ def test_the_lockfile_gives_the_cloud_a_download(name: str) -> None:
     assert linux["checksum"].startswith("sha256:")
 
 
+def test_the_actionlint_pin_locks_linux_and_windows_downloads() -> None:
+    """Issue #2602: the workflow linter installs on Linux CI and Windows worktrees from the lock."""
+    [entry] = _lock()["github:rhysd/actionlint"]
+    version = _pin(_mise_tools()["github:rhysd/actionlint"])
+    expected = {
+        "linux-x64": f"actionlint_{version}_linux_amd64.tar.gz",
+        "windows-x64": f"actionlint_{version}_windows_amd64.zip",
+    }
+    for platform, asset in expected.items():
+        locked = entry[f"platforms.{platform}"]
+        assert locked["url"].endswith(f"/{asset}")
+        assert locked["checksum"].startswith("sha256:")
+
+
 #: Pins the CI workflow and the cloud setup repeat from another file. Renovate moves the
 #: mise and Cargo declarations but cannot see a `tool:` string or an apt `package=version`,
 #: so each copy has to be checked against the declaration that owns it.
