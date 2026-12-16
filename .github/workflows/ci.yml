@@ -91,6 +91,30 @@ jobs:
         with:
           fail-on-severity: high
 
+  lint-workflows:
+    name: Lint workflows
+    # Issue #2602: actionlint checks the workflow files on every pull request and push, and
+    # skips under the skip condition only (ADR 0047). It is not a required check.
+    needs: scope
+    if: ${{ !cancelled() && !(needs.scope.result == 'success' && needs.scope.outputs.docs_only == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      MISE_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+        with:
+          version: 2026.10.12
+          # The full backend id, as for the Kaitai compiler: the bare `actionlint` name resolves
+          # to the deprecated aqua registry entry, which has no lockfile URL.
+          install_args: github:rhysd/actionlint
+      - run: mise run lint-workflows
+
   quality:
     name: Quality gate (ubuntu, ${{ matrix.lane }})
     # The gate's Rust and Python halves run as separate jobs: side by side on one 4-vCPU
