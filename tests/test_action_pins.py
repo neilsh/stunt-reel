@@ -15,8 +15,11 @@ import pytest
 REPO_ROOT = Path(__file__).resolve().parent.parent
 WORKFLOWS_DIR = REPO_ROOT / ".github" / "workflows"
 
-#: A step's or reusable workflow's `uses:` line, with the reference in the `value` group.
-_USES = re.compile(r"^\s*(?:-\s+)?uses:\s*(?P<value>.+?)\s*$")
+#: A `uses:` key after the start of a block line or a flow delimiter (`{`, `,` or `[`),
+#: quoted or bare, with the reference in the `value` group and stopped by `}`, `,` or `]`.
+_USES = re.compile(
+    r"(?:^|[{,\[])\s*(?:-\s+)?(?:[\"']uses[\"']|uses)\s*:\s*(?P<value>[^}\],]+?)\s*(?=[}\],]|$)"
+)
 
 #: An action reference ending at `@` in exactly 40 lowercase hexadecimal characters.
 _PINNED = re.compile(r"^[^@\s]+@[0-9a-f]{40}$")
@@ -28,18 +31,17 @@ def _unpinned_uses(relative: str, text: str) -> list[str]:
     for number, line in enumerate(text.splitlines(), start=1):
         if line.lstrip().startswith("#"):
             continue
-        match = _USES.match(line)
-        if match is None:
-            continue
-        # Drop a trailing YAML comment (`# v4.2.0`) before checking the reference itself.
-        value = re.split(r"\s+#", match.group("value"), maxsplit=1)[0].strip()
-        if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
-            value = value[1:-1]
-        if not _PINNED.fullmatch(value):
-            findings.append(
-                f"{relative}:{number}: action reference {value!r} is not pinned to a "
-                "40-character lowercase commit SHA"
-            )
+        # Drop a trailing YAML comment (`# v4.2.0`) before checking references themselves.
+        code = re.split(r"\s+#", line, maxsplit=1)[0]
+        for match in _USES.finditer(code):
+            value = match.group("value").strip()
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+            if not _PINNED.fullmatch(value):
+                findings.append(
+                    f"{relative}:{number}: action reference {value!r} is not pinned to a "
+                    "40-character lowercase commit SHA"
+                )
     return findings
 
 
@@ -90,8 +92,18 @@ def test_the_pin_check_reports_an_unpinned_fixture_with_file_and_line(tmp_path: 
         "some/action",
     ],
 )
-def test_a_reference_without_a_full_lowercase_sha_is_rejected(reference: str) -> None:
-    findings = _unpinned_uses("fixture.yml", f"      - uses: {reference}\n")
+@pytest.mark.parametrize(
+    "template",
+    [
+        "      - uses: {reference}",
+        '      "uses": {reference}',
+        "      steps: [{uses: {reference}}]",
+    ],
+)
+def test_a_reference_without_a_full_lowercase_sha_is_rejected(
+    reference: str, template: str
+) -> None:
+    findings = _unpinned_uses("fixture.yml", template.replace("{reference}", reference) + "\n")
     assert len(findings) == 1
     assert f"fixture.yml:1: action reference {reference!r}" in findings[0]
 
@@ -104,5 +116,7 @@ def test_commented_lines_and_trailing_comments_are_ignored() -> None:
         "      # uses: actions/setup-example@v1\n"
         "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n"
         '      - uses: "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9"\n'
+        '      - "uses": actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # quoted\n'
+        "      steps: [{uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1}] # flow\n"
     )
     assert _unpinned_uses("workflow.yml", text) == []

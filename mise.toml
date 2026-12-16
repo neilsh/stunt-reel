@@ -71,10 +71,11 @@ bin_path = "bin/x64/Release"
 
 # Lints GitHub Actions workflows (`mise run lint-workflows`, the CI `lint-workflows` job). The
 # release publishes one archive per OS and arch; the regex keeps the Linux and Windows x64
-# archives, and mise picks the matching one per platform and records its URL and checksum in
-# mise.lock.
+# archives, the only platforms this tool is restricted to, and mise picks the matching one per
+# platform and records its URL and checksum in mise.lock.
 [tools."github:rhysd/actionlint"]
 version = "1.7.12"
+os = ["linux", "windows"]
 matching_regex = '^actionlint_[0-9.]+_(linux|windows)_amd64\.(tar\.gz|zip)$'
 
 [env]
