@@ -908,7 +908,7 @@ mod tests {
             fin_band: Some(Ramp::Yellow),
             cheatline: Some(Ramp::Blue),
             wingtips: Some(Ramp::Red),
-            code: Some(Code::try_from("AB-12".to_owned()).unwrap()),
+            code: Some(Code::try_from("AB-12").unwrap()),
             code_paint: Ramp::Yellow,
             panel_lines: Some(PanelLines::Jet),
             anti_glare: Some(Ramp::Black),
@@ -948,7 +948,7 @@ mod tests {
                 on: InsigniaOn::Fuselage,
                 ..Insignia::default()
             }),
-            code: Some(Code::try_from("WXYZ88".to_owned()).unwrap()),
+            code: Some(Code::try_from("WXYZ88").unwrap()),
             code_paint: Ramp::Yellow,
             ..Markings::default()
         };
@@ -984,7 +984,7 @@ mod tests {
         // Seen from -x, the side view, the nose is on the right: the code's first character
         // lies aft of its last.
         let markings = Markings {
-            code: Some(Code::try_from("I-----".to_owned()).unwrap()),
+            code: Some(Code::try_from("I-----").unwrap()),
             code_paint: Ramp::Yellow,
             ..Markings::default()
         };
@@ -1007,7 +1007,7 @@ mod tests {
     fn a_code_stands_upright() {
         // A 'T': its top bar spans further along the fuselage than its foot.
         let markings = Markings {
-            code: Some(Code::try_from("T".to_owned()).unwrap()),
+            code: Some(Code::try_from("T").unwrap()),
             code_paint: Ramp::Yellow,
             ..Markings::default()
         };

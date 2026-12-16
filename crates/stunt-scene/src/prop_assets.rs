@@ -1621,7 +1621,7 @@ mod tests {
             &mut props,
             &mut features,
             &mem_assets(source),
-            &PackOrder::parse(order)?,
+            &order.parse()?,
             &MODE_13H_PALETTE,
             None,
         )?;
@@ -2486,32 +2486,32 @@ mod tests {
                 ("default", PackOrder::default(), "stunt-gen"),
                 (
                     "stunt-gen",
-                    PackOrder::parse("stunt-gen").expect("order"),
+                    "stunt-gen".parse().expect("order"),
                     "stunt-gen",
                 ),
                 (
                     "generated",
-                    PackOrder::parse("generated").expect("order"),
+                    "generated".parse().expect("order"),
                     "generated",
                 ),
                 (
                     "stunt-gen,generated",
-                    PackOrder::parse("stunt-gen,generated").expect("order"),
+                    "stunt-gen,generated".parse().expect("order"),
                     "stunt-gen",
                 ),
                 (
                     "generated,stunt-gen",
-                    PackOrder::parse("generated,stunt-gen").expect("order"),
+                    "generated,stunt-gen".parse().expect("order"),
                     "generated",
                 ),
                 (
                     "kenney,generated,stunt-gen",
-                    PackOrder::parse("kenney,generated,stunt-gen").expect("order"),
+                    "kenney,generated,stunt-gen".parse().expect("order"),
                     "generated",
                 ),
                 (
                     "kenney,stunt-gen,generated",
-                    PackOrder::parse("kenney,stunt-gen,generated").expect("order"),
+                    "kenney,stunt-gen,generated".parse().expect("order"),
                     "stunt-gen",
                 ),
             ];
@@ -2701,31 +2701,35 @@ mod tests {
         };
         let orders = [
             ("default", PackOrder::default()),
-            ("stunt-gen", PackOrder::parse("stunt-gen").expect("order")),
-            ("generated", PackOrder::parse("generated").expect("order")),
+            ("stunt-gen", "stunt-gen".parse().expect("order")),
+            ("generated", "generated".parse().expect("order")),
             (
                 "stunt-gen,generated",
-                PackOrder::parse("stunt-gen,generated").expect("order"),
+                "stunt-gen,generated".parse().expect("order"),
             ),
             (
                 "generated,stunt-gen",
-                PackOrder::parse("generated,stunt-gen").expect("order"),
+                "generated,stunt-gen".parse().expect("order"),
             ),
             (
                 "kenney,generated,stunt-gen",
-                PackOrder::parse("kenney,generated,stunt-gen").expect("order"),
+                "kenney,generated,stunt-gen".parse().expect("order"),
             ),
             (
                 "kenney,stunt-gen,generated",
-                PackOrder::parse("kenney,stunt-gen,generated").expect("order"),
+                "kenney,stunt-gen,generated".parse().expect("order"),
             ),
             (
                 "reverse-default",
-                PackOrder::parse("kenney,generated,picks,people,sand3d,stunt-gen").expect("order"),
+                "kenney,generated,picks,people,sand3d,stunt-gen"
+                    .parse()
+                    .expect("order"),
             ),
             (
                 "alternate",
-                PackOrder::parse("people,kenney,sand3d,picks,generated,stunt-gen").expect("order"),
+                "people,kenney,sand3d,picks,generated,stunt-gen"
+                    .parse()
+                    .expect("order"),
             ),
         ];
         for &(id, generator, recipe, kind, seed, want_budget) in &cases {

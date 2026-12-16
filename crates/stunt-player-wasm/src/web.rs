@@ -28,11 +28,13 @@ fn js_error(error: impl std::fmt::Display) -> JsValue {
 
 /// The shapes `name` names: `own` (a film's `.ALL`), `game` (the game folder's) or `open`.
 fn shapes_named(name: &str) -> Result<Drawn, JsValue> {
-    Drawn::parse(name).ok_or_else(|| js_error(format!("unknown shapes {name}")))
+    name.parse()
+        .map_err(|_| js_error(format!("unknown shapes {name}")))
 }
 
 fn look_named(name: &str) -> Result<PlayerLook, JsValue> {
-    PlayerLook::parse(name).ok_or_else(|| js_error(format!("unknown look {name}")))
+    name.parse()
+        .map_err(|_| js_error(format!("unknown look {name}")))
 }
 
 /// A film playing on a canvas: the kit, the loaded film's bytes and scene, and the renderer.
@@ -253,7 +255,7 @@ impl Player {
     pub fn shapes(&self) -> String {
         self.film
             .as_ref()
-            .map_or_else(String::new, |f| f.drawn.name().to_owned())
+            .map_or_else(String::new, |f| f.drawn.to_string())
     }
 
     /// The loaded film's actor shapes that no shape source supplies, which draw as plain boxes,
@@ -290,8 +292,9 @@ impl Player {
     /// Sets the modern look's quality preset (`low`, `standard` or `high`) and redraws the loaded
     /// film at the same tick, as `set_look` does.
     pub fn set_quality(&mut self, name: &str) -> Result<(), JsValue> {
-        let quality =
-            Quality::parse(name).ok_or_else(|| js_error(format!("unknown quality {name}")))?;
+        let quality: Quality = name
+            .parse()
+            .map_err(|_| js_error(format!("unknown quality {name}")))?;
         let previous = std::mem::replace(&mut self.quality, quality);
         let tick = self.clock.tick();
         let Some(film) = self.film.take() else {
@@ -385,7 +388,7 @@ impl Player {
         self.scene.as_ref().map_or_else(Vec::new, |scene| {
             CameraChoice::film_cameras(scene.timeline())
                 .into_iter()
-                .map(CameraChoice::name)
+                .map(|choice| choice.to_string())
                 .collect()
         })
     }
@@ -417,8 +420,9 @@ impl Player {
     /// Chooses the camera: `film` (the film's own, with its cuts), `camera-N` (film camera N
     /// throughout), `orbit` (round the stunt plane) or `free`.
     pub fn set_camera(&mut self, name: &str) -> Result<(), JsValue> {
-        let choice =
-            CameraChoice::parse(name).ok_or_else(|| js_error(format!("unknown camera {name}")))?;
+        let choice: CameraChoice = name
+            .parse()
+            .map_err(|_| js_error(format!("unknown camera {name}")))?;
         // The next frame starts the choice from the film's view.
         self.camera_choice = choice;
         self.reseed_camera = true;
@@ -723,7 +727,7 @@ pub fn fit_open_models(
     order: Option<String>,
 ) -> Result<FittedModels, JsValue> {
     let order = match order {
-        Some(text) => stunt_scene::PackOrder::parse(&text).map_err(js_error)?,
+        Some(text) => text.parse().map_err(js_error)?,
         None => stunt_scene::PackOrder::default(),
     };
     let zips: Vec<Vec<u8>> = zips.iter().map(js_sys::Uint8Array::to_vec).collect();

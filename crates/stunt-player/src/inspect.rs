@@ -46,8 +46,11 @@ impl Inspection {
     pub fn to_json(&self) -> String {
         let [x, y, width, height] = self.rect.map(finite);
         format!(
-            r#"{{"shape":"0x{:04X}","archive":{:?},"role":"{}","placements":{},"rect":[{x},{y},{width},{height}]}}"#,
-            self.shape, self.archive, self.role, self.placements
+            r#"{{"shape":"0x{:04X}","archive":{},"role":{},"placements":{},"rect":[{x},{y},{width},{height}]}}"#,
+            self.shape,
+            json_string(&self.archive),
+            json_string(self.role),
+            self.placements
         )
     }
 }
@@ -55,6 +58,30 @@ impl Inspection {
 /// `value`, or 0 when it is not finite, which JSON cannot write.
 fn finite(value: f32) -> f32 {
     if value.is_finite() { value } else { 0.0 }
+}
+
+/// `text` as a JSON string (RFC 8259): quoted, with `"`, `\` and the control
+/// characters escaped; every other character goes through as itself.
+fn json_string(text: &str) -> String {
+    use std::fmt::Write as _;
+
+    let mut quoted = String::with_capacity(text.len() + 2);
+    quoted.push('"');
+    for ch in text.chars() {
+        match ch {
+            '"' => quoted.push_str("\\\""),
+            '\\' => quoted.push_str("\\\\"),
+            '\n' => quoted.push_str("\\n"),
+            '\r' => quoted.push_str("\\r"),
+            '\t' => quoted.push_str("\\t"),
+            '\u{8}' => quoted.push_str("\\b"),
+            '\u{c}' => quoted.push_str("\\f"),
+            ch if ch < ' ' => write!(quoted, "\\u{:04x}", u32::from(ch)).unwrap_or_default(),
+            ch => quoted.push(ch),
+        }
+    }
+    quoted.push('"');
+    quoted
 }
 
 /// How many of `scene`'s world placements carry `shape`; 0 without a world.
@@ -134,6 +161,26 @@ mod tests {
         assert_eq!(
             inspection.to_json(),
             r#"{"shape":"0x02A7","archive":"SCENERY1 #166","role":"scenery","placements":0,"rect":[10,20.5,30,0]}"#
+        );
+    }
+
+    #[test]
+    fn json_strings_are_escaped_per_rfc_8259() {
+        assert_eq!(json_string("plain"), "\"plain\"");
+        assert_eq!(
+            json_string("a\"b\\c\nd\re\tf\u{8}g\u{c}h\u{0}\u{1}\u{1f} \u{7f}ié🛫"),
+            "\"a\\\"b\\\\c\\nd\\re\\tf\\bg\\fh\\u0000\\u0001\\u001f \u{7f}ié🛫\""
+        );
+        let inspection = Inspection {
+            shape: 0x02A7,
+            archive: "SCENERY \"1\" \\ #166\n".to_owned(),
+            role: "role\t\"x\"",
+            placements: 2,
+            rect: [0.0, f32::INFINITY, f32::NEG_INFINITY, f32::NAN],
+        };
+        assert_eq!(
+            inspection.to_json(),
+            "{\"shape\":\"0x02A7\",\"archive\":\"SCENERY \\\"1\\\" \\\\ #166\\n\",\"role\":\"role\\t\\\"x\\\"\",\"placements\":2,\"rect\":[0,0,0,0]}"
         );
     }
 

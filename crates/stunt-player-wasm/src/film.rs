@@ -1,6 +1,8 @@
 //! Looks, the kit, and a film's scene built from bytes.
 
 use std::collections::{BTreeSet, HashSet};
+use std::fmt;
+use std::str::FromStr;
 use stunt_core::contracts::palette::MODE_13H_PALETTE;
 use stunt_core::credits::{ClipRect, CreditLines, draw_credits};
 use stunt_core::flm::FilmTimeline;
@@ -64,26 +66,28 @@ pub enum Drawn {
     Open,
 }
 
-impl Drawn {
-    /// The shapes named `name` (`own`, `game` or `open`), if any.
-    #[must_use]
-    pub fn parse(name: &str) -> Option<Self> {
+impl FromStr for Drawn {
+    type Err = String;
+
+    /// The shapes named `name` (`own`, `game` or `open`).
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
         match name {
-            "own" => Some(Self::Own),
-            "game" => Some(Self::Game),
-            "open" => Some(Self::Open),
-            _ => None,
+            "own" => Ok(Self::Own),
+            "game" => Ok(Self::Game),
+            "open" => Ok(Self::Open),
+            _ => Err(format!("unknown shapes {name:?}")),
         }
     }
+}
 
-    /// The name [`Self::parse`] reads.
-    #[must_use]
-    pub fn name(self) -> &'static str {
-        match self {
+impl fmt::Display for Drawn {
+    /// The name [`FromStr`] reads.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
             Self::Own => "own",
             Self::Game => "game",
             Self::Open => "open",
-        }
+        })
     }
 }
 
@@ -208,7 +212,7 @@ impl GameFiles {
     }
 }
 
-fn kit_error(error: impl std::fmt::Display) -> PlayerError {
+fn kit_error(error: impl fmt::Display) -> PlayerError {
     PlayerError::Kit(error.to_string())
 }
 
@@ -264,7 +268,7 @@ impl Kit {
         shapes: FilmShapes<'_>,
         look: PlayerLook,
     ) -> Result<FilmScene, PlayerError> {
-        let film_error = |error: &dyn std::fmt::Display| PlayerError::Film(error.to_string());
+        let film_error = |error: &dyn fmt::Display| PlayerError::Film(error.to_string());
         let scene = match shapes {
             FilmShapes::Archive(all) => {
                 let timeline = FilmTimeline::from_bytes(flm).map_err(|e| film_error(&e))?;
@@ -491,31 +495,57 @@ pub enum Quality {
     High,
 }
 
-impl Quality {
-    /// The preset named `name` (`low`, `standard` or `high`, lowercase only), if any.
-    #[must_use]
-    pub fn parse(name: &str) -> Option<Self> {
+impl FromStr for Quality {
+    type Err = String;
+
+    /// The preset named `name` (`low`, `standard` or `high`, lowercase only).
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
         match name {
-            "low" => Some(Self::Low),
-            "standard" => Some(Self::Standard),
-            "high" => Some(Self::High),
-            _ => None,
+            "low" => Ok(Self::Low),
+            "standard" => Ok(Self::Standard),
+            "high" => Ok(Self::High),
+            _ => Err(format!("unknown quality {name:?}")),
         }
     }
 }
 
-impl PlayerLook {
-    /// The look named `name` (`classic`, `modern` or `diagnostic`), if any.
-    #[must_use]
-    pub fn parse(name: &str) -> Option<Self> {
+impl fmt::Display for Quality {
+    /// The name [`FromStr`] reads.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Low => "low",
+            Self::Standard => "standard",
+            Self::High => "high",
+        })
+    }
+}
+
+impl FromStr for PlayerLook {
+    type Err = String;
+
+    /// The look named `name` (`classic`, `modern` or `diagnostic`).
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
         match name {
-            "classic" => Some(Self::Classic),
-            "modern" => Some(Self::Modern),
-            "diagnostic" => Some(Self::Diagnostic),
-            _ => None,
+            "classic" => Ok(Self::Classic),
+            "modern" => Ok(Self::Modern),
+            "diagnostic" => Ok(Self::Diagnostic),
+            _ => Err(format!("unknown look {name:?}")),
         }
     }
+}
 
+impl fmt::Display for PlayerLook {
+    /// The name [`FromStr`] reads.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::Classic => "classic",
+            Self::Modern => "modern",
+            Self::Diagnostic => "diagnostic",
+        })
+    }
+}
+
+impl PlayerLook {
     /// How many times `PLAYONE`'s scenery detail this look draws.
     #[must_use]
     pub fn scenery_detail(self) -> u8 {
@@ -584,13 +614,24 @@ mod tests {
 
     #[test]
     fn looks_parse_by_name() {
-        assert_eq!(PlayerLook::parse("classic"), Some(PlayerLook::Classic));
-        assert_eq!(PlayerLook::parse("modern"), Some(PlayerLook::Modern));
+        assert_eq!("classic".parse(), Ok(PlayerLook::Classic));
+        assert_eq!("modern".parse(), Ok(PlayerLook::Modern));
+        assert_eq!("diagnostic".parse(), Ok(PlayerLook::Diagnostic));
         assert_eq!(
-            PlayerLook::parse("diagnostic"),
-            Some(PlayerLook::Diagnostic)
+            "Modern".parse::<PlayerLook>(),
+            Err("unknown look \"Modern\"".to_owned())
         );
-        assert_eq!(PlayerLook::parse("Modern"), None);
+        assert_eq!(
+            "".parse::<PlayerLook>(),
+            Err("unknown look \"\"".to_owned())
+        );
+        for look in [
+            PlayerLook::Classic,
+            PlayerLook::Modern,
+            PlayerLook::Diagnostic,
+        ] {
+            assert_eq!(look.to_string().parse(), Ok(look));
+        }
     }
 
     #[test]
@@ -641,12 +682,21 @@ mod tests {
 
     #[test]
     fn qualities_parse_by_name() {
-        assert_eq!(Quality::parse("low"), Some(Quality::Low));
-        assert_eq!(Quality::parse("standard"), Some(Quality::Standard));
-        assert_eq!(Quality::parse("high"), Some(Quality::High));
-        assert_eq!(Quality::parse("High"), None);
-        assert_eq!(Quality::parse(""), None);
+        assert_eq!("low".parse(), Ok(Quality::Low));
+        assert_eq!("standard".parse(), Ok(Quality::Standard));
+        assert_eq!("high".parse(), Ok(Quality::High));
+        assert_eq!(
+            "High".parse::<Quality>(),
+            Err("unknown quality \"High\"".to_owned())
+        );
+        assert_eq!(
+            "".parse::<Quality>(),
+            Err("unknown quality \"\"".to_owned())
+        );
         assert_eq!(Quality::default(), Quality::Standard);
+        for quality in [Quality::Low, Quality::Standard, Quality::High] {
+            assert_eq!(quality.to_string().parse(), Ok(quality));
+        }
     }
 
     #[test]
@@ -764,10 +814,17 @@ mod tests {
 
     #[test]
     fn shapes_parse_by_name() {
+        assert_eq!("own".parse(), Ok(Drawn::Own));
+        assert_eq!("game".parse(), Ok(Drawn::Game));
+        assert_eq!("open".parse(), Ok(Drawn::Open));
         for drawn in [Drawn::Own, Drawn::Game, Drawn::Open] {
-            assert_eq!(Drawn::parse(drawn.name()), Some(drawn));
+            assert_eq!(drawn.to_string().parse(), Ok(drawn));
         }
-        assert_eq!(Drawn::parse("Game"), None);
+        assert_eq!(
+            "Game".parse::<Drawn>(),
+            Err("unknown shapes \"Game\"".to_owned())
+        );
+        assert_eq!("".parse::<Drawn>(), Err("unknown shapes \"\"".to_owned()));
     }
 
     /// A `RES` file of `index` holding `items`, in the layout `link_scen.res` documents.

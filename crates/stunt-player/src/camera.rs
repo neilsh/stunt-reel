@@ -3,6 +3,9 @@
 //! [`PlayerCamera`] owns the [`CameraController`] the renderer draws through. Input arrives as
 //! plain numbers (drag pixels, a zoom factor, move axes), so the page only forwards events.
 
+use std::fmt;
+use std::str::FromStr;
+
 use glam::Vec3;
 use stunt_core::contracts::TrajectoryRecord;
 use stunt_core::flm::{FILM_CAMERA_SLOTS, FilmTimeline};
@@ -39,35 +42,41 @@ pub enum CameraChoice {
     Slot(u8),
 }
 
-impl CameraChoice {
+impl FromStr for CameraChoice {
+    type Err = String;
+
     /// The choice named `film`, `orbit`, `free` or `camera-N`, N being 1 to
     /// [`FILM_CAMERA_SLOTS`].
-    #[must_use]
-    pub fn parse(name: &str) -> Option<Self> {
+    fn from_str(name: &str) -> Result<Self, Self::Err> {
         match name {
-            "film" => Some(Self::Film),
-            "orbit" => Some(Self::Orbit),
-            "free" => Some(Self::Free),
-            _ => {
-                let number: u8 = name.strip_prefix("camera-")?.parse().ok()?;
-                (1..=FILM_CAMERA_SLOTS)
-                    .contains(&number)
-                    .then(|| Self::Slot(number - 1))
-            }
+            "film" => Ok(Self::Film),
+            "orbit" => Ok(Self::Orbit),
+            "free" => Ok(Self::Free),
+            _ => name
+                .strip_prefix("camera-")
+                .and_then(|number| number.parse::<u8>().ok())
+                .filter(|number| (1..=FILM_CAMERA_SLOTS).contains(number))
+                .map_or_else(
+                    || Err(format!("unknown camera {name:?}")),
+                    |number| Ok(Self::Slot(number - 1)),
+                ),
         }
     }
+}
 
-    /// The name [`Self::parse`] reads.
-    #[must_use]
-    pub fn name(self) -> String {
+impl fmt::Display for CameraChoice {
+    /// The name [`FromStr`] reads.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::Film => "film".to_owned(),
-            Self::Orbit => "orbit".to_owned(),
-            Self::Free => "free".to_owned(),
-            Self::Slot(slot) => format!("camera-{}", u16::from(slot) + 1),
+            Self::Film => f.write_str("film"),
+            Self::Orbit => f.write_str("orbit"),
+            Self::Free => f.write_str("free"),
+            Self::Slot(slot) => write!(f, "camera-{}", u16::from(*slot) + 1),
         }
     }
+}
 
+impl CameraChoice {
     /// One `Slot` choice per camera the film views through, in slot order.
     #[must_use]
     pub fn film_cameras(timeline: &FilmTimeline) -> Vec<Self> {
@@ -480,21 +489,33 @@ mod tests {
 
     #[test]
     fn parse_names() {
-        assert_eq!(CameraChoice::parse("orbit"), Some(CameraChoice::Orbit));
-        assert_eq!(CameraChoice::parse("film"), Some(CameraChoice::Film));
-        assert_eq!(CameraChoice::parse("free"), Some(CameraChoice::Free));
-        assert_eq!(CameraChoice::parse("camera-1"), Some(CameraChoice::Slot(0)));
-        assert_eq!(CameraChoice::parse("camera-8"), Some(CameraChoice::Slot(7)));
-        for bad in ["x", "camera-0", "camera-9", "camera-", "camera-x"] {
-            assert_eq!(CameraChoice::parse(bad), None, "{bad}");
+        assert_eq!("orbit".parse(), Ok(CameraChoice::Orbit));
+        assert_eq!("film".parse(), Ok(CameraChoice::Film));
+        assert_eq!("free".parse(), Ok(CameraChoice::Free));
+        assert_eq!("camera-1".parse(), Ok(CameraChoice::Slot(0)));
+        assert_eq!("camera-8".parse(), Ok(CameraChoice::Slot(7)));
+        for bad in [
+            "", "x", "Orbit", "camera-0", "camera-9", "camera-", "camera-x",
+        ] {
+            assert_eq!(
+                bad.parse::<CameraChoice>(),
+                Err(format!("unknown camera {bad:?}")),
+                "{bad}"
+            );
         }
         for choice in [
             CameraChoice::Film,
+            CameraChoice::Orbit,
             CameraChoice::Free,
             CameraChoice::Slot(3),
         ] {
-            assert_eq!(CameraChoice::parse(&choice.name()), Some(choice));
+            assert_eq!(choice.to_string().parse(), Ok(choice));
         }
+        assert_eq!(CameraChoice::Film.to_string(), "film");
+        assert_eq!(CameraChoice::Orbit.to_string(), "orbit");
+        assert_eq!(CameraChoice::Free.to_string(), "free");
+        assert_eq!(CameraChoice::Slot(0).to_string(), "camera-1");
+        assert_eq!(CameraChoice::Slot(7).to_string(), "camera-8");
     }
 
     fn view_timeline() -> FilmTimeline {
