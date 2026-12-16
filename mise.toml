@@ -613,7 +613,7 @@ description = "[capture] Copy a .ALL with every sound sample stubbed, as capture
 run = "uv run python python/scripts/stub_sound_samples.py"
 
 [tasks.cloud-assets]
-description = "[session] Pack, upload, fetch or verify the game archives cloud sessions use (mise run cloud-assets -- [--data-root DIR] pack|upload|fetch|status|verify [ARCHIVE...]; verify downloads and unpacks to a temp dir, leaving the data root alone; ADR 0039)"
+description = "[session] Pack, upload, fetch or verify the game archives cloud sessions use (mise run cloud-assets -- [--data-root DIR] pack|upload|fetch|status|verify [ARCHIVE...]; fetch replays each folder's recorded per-file sha256 before skipping, verify downloads to a temp dir leaving the data root alone, verify --cache re-hashes the data root with no credentials or network; ADR 0039)"
 run = "uv run python python/scripts/cloud_assets.py"
 
 [tasks.film-hosting]
@@ -621,7 +621,7 @@ description = "[session] Stage the community film scripts the site serves from t
 run = "uv run python python/scripts/film_hosting.py"
 
 [tasks.public-assets]
-description = "[session] Build or fetch the handbook's free PLAYONE kit zip in the public R2 bucket; fetch needs no credentials (mise run public-assets -- [--data-root DIR] build|fetch|status; ADR 0067)"
+description = "[session] Build or fetch the handbook's free PLAYONE kit zip in the public R2 bucket; fetch needs no credentials and replays its recorded per-file sha256 before skipping a cached folder (mise run public-assets -- [--data-root DIR] build|fetch|status; ADR 0067)"
 run = "uv run python python/scripts/public_assets.py"
 
 [tasks.doctor]
@@ -629,7 +629,7 @@ description = "[session] Check the environment without starting or fetching anyt
 run = "uv run python python/scripts/doctor.py \"$@\""
 
 [tasks.cloud-session-start]
-description = "[session] The SessionStart hook: in a cloud session only, rerun the cloud setup, fetch the game archives, build the game trees and SUPERSET.ALL (ADR 0039)"
+description = "[session] The SessionStart hook: in a cloud session only, rerun the cloud setup, fetch the game archives, verify the cached folders' recorded per-file hashes, build the game trees and SUPERSET.ALL (ADR 0039)"
 hide = true
 # The hook runs on every session start; outside a cloud session it does nothing, so a local
 # machine never reaches the cloud setup's apt or mise install. It reruns .claude/cloud-setup.sh
@@ -637,9 +637,10 @@ hide = true
 # fetches here, not in the setup script, because the environment's R2_* and STUNT_DATA_ROOT are
 # set only once Claude Code starts. --replace-unmarked: a cloud data root's archive folders hold
 # what fetch wrote, from before its pin files too, and what a session added, which replacing
-# deletes (ADR 0042). It always exits 0 and prints one line: a hook's stdout
-# reaches Claude only on success, and Claude must know when the archives are missing. Each run
-# appends under a dated header, so a rerun keeps the startup run's lines.
+# deletes (ADR 0042). It then runs verify --cache, which needs no credentials or network, to
+# replay the per-file hashes fetch recorded. It always exits 0 and prints one line: a hook's
+# stdout reaches Claude only on success, and Claude must know when the archives are missing.
+# Each run appends under a dated header, so a rerun keeps the startup run's lines.
 # The harness's /etc/profile.d/ccr-agent-proxy-ca.sh sets the deprecated UV_NATIVE_TLS, which
 # makes every uv call warn; swap it for UV_SYSTEM_CERTS here, for this run and, through
 # CLAUDE_ENV_FILE, for the session's later commands (docs/cloud-sessions.md, "uv and the proxy
@@ -655,7 +656,8 @@ fi
 log=/tmp/cloud-session-start.log
 echo "== $(date -u +%FT%TZ) $(git rev-parse --short HEAD 2>/dev/null) ==" >>"$log"
 if { DSH_FOREGROUND=1 bash .claude/cloud-setup.sh --cloud &&
-     mise run cloud-assets -- fetch --replace-unmarked && mise run game-builds &&
+     mise run cloud-assets -- fetch --replace-unmarked &&
+     mise run cloud-assets -- verify --cache && mise run game-builds &&
      mise run superset-all; } >>"$log" 2>&1; then
   echo "cloud-session-start: tools, game archives, game builds and SUPERSET.ALL ready (log: $log)"
 else

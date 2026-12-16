@@ -20,6 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 PACK_TOML = ROOT / "assets/packs/sand3d/PACK.toml"
 sys.path.insert(0, str(ROOT / "python/scripts"))
 import letter_glbs  # noqa: E402 - a script, beside the tests' path
+import runway_glyphs  # noqa: E402 - a script, beside the tests' path
 
 
 def _response(body: bytes) -> io.BytesIO:
@@ -65,6 +66,105 @@ def test_letter_glbs_refuses_corrupted_bpy_bytes_before_uv_runs(
     assert actual in str(raised.value)
     assert calls == []
     assert not (tmp_path / "bpy-venv").exists()
+
+
+def test_letter_glbs_replaces_a_bad_cached_font_and_re_downloads_once(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pack = tmp_path / "pack"
+    pack.mkdir()
+    good = b"good Quantico font"
+    pinned = hashlib.sha256(good).hexdigest()
+    (pack / "PACK.toml").write_text(f'[font]\nsha256 = "{pinned}"\n', encoding="utf-8")
+    font = tmp_path / "fonts" / "Quantico-Bold.ttf"
+    font.parent.mkdir()
+    font.write_bytes(b"bad cached font")
+    downloads: list[int] = []
+
+    def fake_download() -> bytes:
+        downloads.append(1)
+        return good
+
+    monkeypatch.setattr(letter_glbs, "PACK", pack)
+    monkeypatch.setattr(letter_glbs, "FONT", font)
+    monkeypatch.setattr(letter_glbs, "download_font", fake_download)
+    letter_glbs.ensure_font()
+    assert font.read_bytes() == good
+    assert len(downloads) == 1
+
+
+def test_letter_glbs_removes_a_font_whose_fresh_download_also_fails(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    pack = tmp_path / "pack"
+    pack.mkdir()
+    pinned = hashlib.sha256(b"good Quantico font").hexdigest()
+    (pack / "PACK.toml").write_text(f'[font]\nsha256 = "{pinned}"\n', encoding="utf-8")
+    font = tmp_path / "fonts" / "Quantico-Bold.ttf"
+    font.parent.mkdir()
+    font.write_bytes(b"bad cached font")
+    downloads: list[int] = []
+
+    def fake_download() -> bytes:
+        downloads.append(1)
+        return b"also bad"
+
+    monkeypatch.setattr(letter_glbs, "PACK", pack)
+    monkeypatch.setattr(letter_glbs, "FONT", font)
+    monkeypatch.setattr(letter_glbs, "download_font", fake_download)
+    with pytest.raises(SystemExit) as raised:
+        letter_glbs.ensure_font()
+    assert "sha256" in str(raised.value)
+    assert not font.exists()
+    assert len(downloads) == 1
+
+
+def test_runway_glyphs_replaces_a_bad_cached_font_and_removes_a_bad_fresh_one(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    good = b"good runway font"
+    font = tmp_path / "fonts" / "OpenRunwayNumbers.ttf"
+    font.parent.mkdir()
+    monkeypatch.setattr(runway_glyphs, "FONT", font)
+    monkeypatch.setattr(runway_glyphs, "SHA256", hashlib.sha256(good).hexdigest())
+    downloads: list[bytes] = []
+
+    def fake_download() -> bytes:
+        payload = b"also bad" if len(downloads) else good
+        downloads.append(payload)
+        return payload
+
+    monkeypatch.setattr(runway_glyphs, "download_font", fake_download)
+    font.write_bytes(b"bad cached font")
+    assert runway_glyphs.font_path() == font
+    assert font.read_bytes() == good
+    assert len(downloads) == 1
+    font.write_bytes(b"bad cached font")
+    monkeypatch.setattr(runway_glyphs, "download_font", lambda: b"also bad")
+    with pytest.raises(SystemExit) as raised:
+        runway_glyphs.font_path()
+    assert "sha256" in str(raised.value)
+    assert not font.exists()
+
+
+def test_runway_glyphs_removes_a_first_download_that_mismatches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    font = tmp_path / "fonts" / "OpenRunwayNumbers.ttf"
+    monkeypatch.setattr(runway_glyphs, "FONT", font)
+    monkeypatch.setattr(runway_glyphs, "SHA256", hashlib.sha256(b"good").hexdigest())
+    downloads: list[int] = []
+
+    def fake_download() -> bytes:
+        downloads.append(1)
+        return b"bad"
+
+    monkeypatch.setattr(runway_glyphs, "download_font", fake_download)
+    with pytest.raises(SystemExit) as raised:
+        runway_glyphs.font_path()
+    assert "sha256" in str(raised.value)
+    assert not font.exists()
+    assert len(downloads) == 2
 
 
 def test_letter_glbs_in_bpy_runs_without_stunt_reel() -> None:

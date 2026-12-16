@@ -2,7 +2,7 @@
 
 ## Status
 
-accepted 2026-11-08, amended 2026-12-12 to keep nested archive folders (#2133).
+accepted 2026-11-08, amended 2026-12-12 to keep nested archive folders (#2133), amended 2026-12-16 to re-verify recorded per-file hashes before skipping (#2608).
 Amends [ADR 0039](0039-cloud-sessions-fetch-pinned-game-archives.md)'s
 "Fetch writes only an absent folder".
 
@@ -60,3 +60,11 @@ three films whose manifests read the files `v2` added. Every repin would do the 
   Whatever a session wrote inside a replaced folder is deleted. Cloud sessions have no DOSBox
   (`.claude/cloud-setup.sh`), so they make no captures or `make-all` archives there.
 - On the primary machine, `fetch` replaces only a folder it wrote there itself.
+
+## Amendment 2026-12-16: re-verified caches
+
+A pin naming the current key is not enough to skip a folder ([#2608](https://github.com/neilsh/stunt-reel/issues/2608)).
+Fetch also writes `.cloud-assets-hashes`, the sha256 of every extracted file, beside `.cloud-assets-pin`, and on a skip whose pin names the current key it re-hashes every recorded file.
+It skips the folder only when every recorded file exists and matches; a missing file, a hash mismatch, or a legacy pin without a record is replaced by a fresh download and its records written fresh, with the archive's sha256 check still applying.
+A folder without a pin file still follows the earlier rule: it is left alone unless `--replace-unmarked` is passed.
+`verify --cache [ARCHIVE...]` checks the data-root folders against their pins and recorded hashes without downloading, credentials or network, and fails on a missing folder, pin or record, or a missing or mismatched file.

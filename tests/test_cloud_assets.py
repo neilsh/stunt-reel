@@ -20,6 +20,7 @@ import pytest
 from stunt_reel import cloud_assets, parity_layout, references
 from stunt_reel.cloud_assets import (
     CURL_ARGV,
+    HASHES_FILE,
     KEY_PAIR_ENV,
     MANIFEST_PATH,
     PIN_FILE,
@@ -36,12 +37,14 @@ from stunt_reel.cloud_assets import (
     manifest_text,
     pack,
     put,
+    read_hash_record,
     read_manifest,
     select_files,
     status,
     tar_bytes,
     upload,
     verify,
+    verify_cache,
     with_archive,
 )
 from stunt_reel.dataroot import REPO_ROOT
@@ -80,7 +83,10 @@ def test_select_files_applies_include_and_exclude_case_insensitively(tmp_path: P
 
 def test_select_files_leaves_out_the_pin_file(tmp_path: Path) -> None:
     base = tmp_path / "tree"
-    _write(base, {"RES/GAME.RES": b"game", PIN_FILE: b"v2/key\n"})
+    _write(
+        base,
+        {"RES/GAME.RES": b"game", PIN_FILE: b"v2/key\n", HASHES_FILE: b"hash  RES/GAME.RES\n"},
+    )
     assert select_files(base, read_manifest().archives["corpus-stuntisl"]) == ["RES/GAME.RES"]
 
 
@@ -515,6 +521,10 @@ def test_fetch_extracts_a_matching_archive_into_place(tmp_path: Path) -> None:
     assert (into / "RES" / "GAME.RES").read_bytes() == b"game"
     assert (into / "VAULT" / "CTRY.FLM").read_bytes() == b"film"
     assert (into / PIN_FILE).read_text(encoding="utf-8") == f"{m.archives['corpus-stuntisl'].key}\n"
+    assert read_hash_record(into, HASHES_FILE) == {
+        "RES/GAME.RES": hashlib.sha256(b"game").hexdigest(),
+        "VAULT/CTRY.FLM": hashlib.sha256(b"film").hexdigest(),
+    }
     assert not (data_root / "corpus" / "stuntisl.new").exists()
     assert not list(data_root.rglob("*.part"))
 
@@ -623,7 +633,56 @@ def test_fetch_skips_a_folder_holding_its_pin_without_a_request(tmp_path: Path) 
     run = FakeCurl(data)
     lines = fetch(m, ["corpus-stuntisl"], data_root, {}, run=run)
     assert run.calls == []
-    assert lines == [f"skipped corpus-stuntisl: {data_root / 'corpus/stuntisl'} holds its pin"]
+    into = data_root / "corpus/stuntisl"
+    assert lines == [
+        f"skipped corpus-stuntisl: {into} holds its pin and every recorded file matches"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("change", "reason"),
+    [
+        ("modify", "differs from its recorded sha256"),
+        ("delete", "is missing"),
+    ],
+)
+def test_fetch_replaces_a_cache_whose_recorded_file_is_tampered(
+    tmp_path: Path, change: str, reason: str
+) -> None:
+    m, data = _packed(tmp_path, {"RES/GAME.RES": b"game"})
+    data_root = tmp_path / "data"
+    into = data_root / "corpus" / "stuntisl"
+    fetch(m, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(data))
+    target = into / "RES" / "GAME.RES"
+    if change == "modify":
+        target.write_bytes(b"tampered")
+    else:
+        target.unlink()
+    run = FakeCurl(data)
+    [line] = fetch(m, ["corpus-stuntisl"], data_root, ENV, run=run)
+    assert len(run.calls) == 1
+    assert line.startswith("replaced corpus-stuntisl:")
+    assert reason in line
+    assert target.read_bytes() == b"game"
+    assert read_hash_record(into, HASHES_FILE) == {
+        "RES/GAME.RES": hashlib.sha256(b"game").hexdigest()
+    }
+
+
+def test_fetch_replaces_a_legacy_pin_without_a_hash_record(tmp_path: Path) -> None:
+    m, data = _packed(tmp_path, {"RES/GAME.RES": b"game"})
+    data_root = tmp_path / "data"
+    into = data_root / "corpus" / "stuntisl"
+    fetch(m, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(data))
+    (into / HASHES_FILE).unlink()
+    run = FakeCurl(data)
+    [line] = fetch(m, ["corpus-stuntisl"], data_root, ENV, run=run)
+    assert len(run.calls) == 1
+    assert "replaced corpus-stuntisl:" in line
+    assert "no per-file hash record" in line
+    assert read_hash_record(into, HASHES_FILE) == {
+        "RES/GAME.RES": hashlib.sha256(b"game").hexdigest()
+    }
 
 
 def test_fetch_replaces_a_folder_it_wrote_for_another_pin(tmp_path: Path) -> None:
@@ -658,7 +717,7 @@ def test_fetch_removes_a_leftover_new_folder_first(tmp_path: Path) -> None:
     _write(data_root / "corpus" / "stuntisl.new", {"STALE.TXT": b"old", PIN_FILE: b"v1/k\n"})
     fetch(m, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(data))
     into = data_root / "corpus" / "stuntisl"
-    assert sorted(p.name for p in into.iterdir()) == [PIN_FILE, "RES"]
+    assert sorted(p.name for p in into.iterdir()) == [HASHES_FILE, PIN_FILE, "RES"]
     assert not (data_root / "corpus" / "stuntisl.new").exists()
 
 
@@ -702,6 +761,98 @@ def test_verify_needs_credentials(tmp_path: Path) -> None:
     m, data = _packed(tmp_path, {"RES/GAME.RES": b"game"})
     with pytest.raises(MissingCredentials):
         verify(m, ["corpus-stuntisl"], {}, run=FakeCurl(data))
+
+
+def test_verify_cache_passes_on_a_matching_cache_without_modifying_it(tmp_path: Path) -> None:
+    m, data = _packed(tmp_path, {"RES/GAME.RES": b"game", "VAULT/CTRY.FLM": b"film"})
+    data_root = tmp_path / "data"
+    fetch(m, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(data))
+    before = {
+        p.relative_to(data_root).as_posix(): p.read_bytes()
+        for p in data_root.rglob("*")
+        if p.is_file()
+    }
+    lines, ok = verify_cache(m, ["corpus-stuntisl"], data_root)
+    assert ok
+    assert lines == [f"verified corpus-stuntisl: {m.archives['corpus-stuntisl'].key}"]
+    after = {
+        p.relative_to(data_root).as_posix(): p.read_bytes()
+        for p in data_root.rglob("*")
+        if p.is_file()
+    }
+    assert after == before
+
+
+def test_verify_cache_names_a_mismatched_or_missing_file(tmp_path: Path) -> None:
+    m, data = _packed(tmp_path, {"RES/GAME.RES": b"game"})
+    data_root = tmp_path / "data"
+    into = data_root / "corpus" / "stuntisl"
+    fetch(m, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(data))
+    target = into / "RES" / "GAME.RES"
+    target.write_bytes(b"tampered")
+    lines, ok = verify_cache(m, ["corpus-stuntisl"], data_root)
+    assert not ok
+    [line] = lines
+    assert line.startswith("FAILED corpus-stuntisl:")
+    assert "GAME.RES" in line
+    assert "differs from its recorded sha256" in line
+    target.unlink()
+    lines, ok = verify_cache(m, ["corpus-stuntisl"], data_root)
+    assert not ok
+    assert "GAME.RES" in lines[0]
+    assert "is missing" in lines[0]
+
+
+def test_verify_cache_fails_on_a_missing_folder_pin_or_record(tmp_path: Path) -> None:
+    m, data = _packed(tmp_path, {"RES/GAME.RES": b"game"})
+    data_root = tmp_path / "data"
+    lines, ok = verify_cache(m, ["corpus-stuntisl"], data_root)
+    assert not ok
+    assert "absent" in lines[0]
+    into = data_root / "corpus" / "stuntisl"
+    fetch(m, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(data))
+    (into / HASHES_FILE).unlink()
+    lines, ok = verify_cache(m, ["corpus-stuntisl"], data_root)
+    assert not ok
+    assert HASHES_FILE in lines[0]
+    assert "no per-file hash record" in lines[0]
+    (into / PIN_FILE).unlink()
+    lines, ok = verify_cache(m, ["corpus-stuntisl"], data_root)
+    assert not ok
+    assert PIN_FILE in lines[0]
+
+
+def test_verify_cache_fails_on_an_unpinned_archive_and_skips_on_demand(tmp_path: Path) -> None:
+    m, data = _packed(tmp_path, {"RES/GAME.RES": b"game"})
+    data_root = tmp_path / "data"
+    fetch(m, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(data))
+    unpinned = _unpinned()
+    lines, ok = verify_cache(unpinned, ["corpus-stuntisl"], data_root)
+    assert not ok
+    assert "no pin" in lines[0]
+    lines, ok = verify_cache(_with_on_demand(m), [], data_root)
+    assert ok
+    assert len(lines) == 1
+
+
+def test_verify_cache_cli_needs_no_credentials(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    for name in (*REQUIRED_ENV, *KEY_PAIR_ENV):
+        monkeypatch.delenv(name, raising=False)
+    script = _script()
+    m, data = _packed(tmp_path, {"RES/GAME.RES": b"game"})
+    monkeypatch.setattr(script.cloud_assets, "read_manifest", lambda: m)
+    data_root = tmp_path / "data"
+    fetch(m, ["corpus-stuntisl"], data_root, ENV, run=FakeCurl(data))
+    assert script.main(["--data-root", str(data_root), "verify", "--cache", "corpus-stuntisl"]) == 0
+    out = capsys.readouterr().out
+    assert "verified corpus-stuntisl" in out
+    (data_root / "corpus" / "stuntisl" / "RES" / "GAME.RES").write_bytes(b"tampered")
+    assert script.main(["--data-root", str(data_root), "verify", "--cache", "corpus-stuntisl"]) == 1
+    out = capsys.readouterr().out
+    assert "FAILED corpus-stuntisl" in out
+    assert "GAME.RES" in out
 
 
 def test_fetch_refuses_a_member_outside_its_folder(tmp_path: Path) -> None:

@@ -9,6 +9,7 @@ Amended 2026-11-27: `on_demand` archives (below).
 Amended 2026-11-08 by [ADR 0042](0042-fetch-replaces-a-folder-it-wrote-when-the-pin-changes.md): fetch replaces a folder it wrote when the pin changes.
 Amended 2026-12-07 by [ADR 0067](0067-the-handbooks-free-player-kit-is-hosted-in-a-public-bucket.md): the handbook's free PLAYONE kit, kept in this bucket, is copied into the public project site, and its object alone may be deleted to take the kit down.
 Amended 2026-12-12 by [ADR 0071](0071-cloud-sessions-upload-to-a-locked-bucket.md): the cloud key reads and writes, behind a bucket lock.
+Amended 2026-12-16 by [#2608](https://github.com/neilsh/stunt-reel/issues/2608): fetch re-verifies recorded per-file hashes before skipping, and `verify --cache` checks the data root with no credentials or network.
 
 ## Context
 
@@ -97,3 +98,14 @@ Naming it works as for any archive, and an unpinned one still stops with `has no
 `status` still lists it, as `on demand, not packed` until its first pack, and never fails on it.
 The seven `captures-video-<film>` archives are on demand, each `into` the film's `captures-video/<slug>` folder (`vault-ctry`, say): a session that wants a film's video capture runs `mise run cloud-assets -- fetch captures-video-<film>`.
 Bare `pack` and bare `upload` skip it too: name it to pack or upload it.
+
+## Amendment 2026-12-16: re-verified caches
+
+Fetch records the sha256 of every extracted file in `.cloud-assets-hashes` beside the pin ([#2608](https://github.com/neilsh/stunt-reel/issues/2608)).
+The record file and the pin file stay out of packed archives, as the pin file already did.
+On a skip whose pin names the current key, fetch re-hashes every recorded file and skips only when every file exists and matches.
+A missing file, a hash mismatch, or a pin without per-file hashes (a legacy pin) is not trusted and is replaced by a fresh download, whose archive sha256 check still applies, writing fresh records; `--replace-unmarked` behavior for folders without a pin is unchanged.
+`verify --cache [ARCHIVE...]` checks the data-root folders against their pins and recorded hashes without downloading, network or credentials, reading the data root without modifying it.
+It selects archives as `fetch` does, prints one line per archive (`verified`, absent, or the failing invalid pin or record and missing or mismatched file), and exits 1 if any selected archive is missing or fails, including a folder without a pin, a legacy pin without per-file hash records, or an unpinned archive.
+`verify` without `--cache` still downloads each archive into a temporary directory and leaves the data root alone.
+The SessionStart hook runs `fetch --replace-unmarked`, then `verify --cache`, then the game builds and `SUPERSET.ALL`.

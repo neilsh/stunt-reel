@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING
 import pytest
 
 from stunt_reel import public_assets
-from stunt_reel.cloud_assets import CloudAssetsError
+from stunt_reel.cloud_assets import CloudAssetsError, read_hash_record
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -88,6 +88,35 @@ def test_fetch_unpacks_without_credentials_then_skips(tmp_path: Path) -> None:
     assert "\nuser = " not in calls[0]  # no key pair is sent
     assert public_assets.fetch(pin, root, {}, run=_runner(data, calls)).startswith("skipped")
     assert len(calls) == 1
+    assert read_hash_record(root / "playone-dist", public_assets.HASHES_FILE) == {
+        name: hashlib.sha256((root / "playone-dist" / name).read_bytes()).hexdigest()
+        for name in [*public_assets.KIT_FILES, "README.md"]
+    }
+
+
+@pytest.mark.parametrize("change", ["modify", "delete", "legacy", "tamper-record"])
+def test_fetch_replaces_a_cache_that_fails_its_record_once(tmp_path: Path, change: str) -> None:
+    data = public_assets.build_zip(_source(tmp_path), _readme(tmp_path))
+    pin, calls = _pin_and_runner(data)
+    root = tmp_path / "root"
+    into = root / "playone-dist"
+    public_assets.fetch(pin, root, {}, run=_runner(data, calls))
+    target = into / "VAULT" / "INTRO.ALL"
+    if change == "modify":
+        target.write_bytes(b"tampered")
+    elif change == "delete":
+        target.unlink()
+    elif change == "legacy":
+        (into / public_assets.HASHES_FILE).unlink()
+    else:
+        (into / public_assets.HASHES_FILE).write_text("not a hash record\n", encoding="utf-8")
+    line = public_assets.fetch(pin, root, {}, run=_runner(data, calls))
+    assert line.startswith("replaced")
+    assert len(calls) == 2
+    assert target.read_bytes() == b"VAULT/INTRO.ALL"
+    record = read_hash_record(into, public_assets.HASHES_FILE)
+    assert record is not None
+    assert record["VAULT/INTRO.ALL"] == hashlib.sha256(b"VAULT/INTRO.ALL").hexdigest()
 
 
 def test_fetch_rejects_bytes_that_differ_from_the_pin(tmp_path: Path) -> None:
