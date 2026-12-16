@@ -41,6 +41,7 @@ jobs:
             python/scripts/labels.py
             python/scripts/project_sync.py
           sparse-checkout-cone-mode: false
+          persist-credentials: false
       # The scripts need only the standard library and gh, both on the runner, so no toolchain.
       - name: Sync one issue
         if: github.event_name == 'issues'
