@@ -41,6 +41,11 @@ version = "0.9.1"
 backend = "cargo:cargo-llvm-cov"
 specifiers = ["0.9.1"]
 
+[[tools."cargo:cargo-sbom"]]
+version = "0.10.0"
+backend = "cargo:cargo-sbom"
+specifiers = ["0.10.0"]
+
 [[tools."github:dosbox-automation/dosbox-automation"]]
 version = "0.85.1"
 backend = "github:dosbox-automation/dosbox-automation"

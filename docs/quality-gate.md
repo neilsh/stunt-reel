@@ -49,6 +49,12 @@ The full Windows gate runs only on manual runs, so it is not a required check.
 A separate workflow, [`.github/workflows/pr-title.yml`](../.github/workflows/pr-title.yml), checks the pull request's title as a Conventional Commit (job `PR title`).
 Actions are pinned to commit SHAs with the release in a trailing comment, and Renovate bumps them ([Dependency updates](toolchain.md#dependency-updates)).
 
+## Pages deploy
+
+The [Pages workflow](../.github/workflows/pages.yml) runs `mise run site-sbom` after `mise run site` to write the Rust workspace's merged CycloneDX JSON SBOM to `site/dist/sbom.cdx.json`, then `mise run site-checksums` after kit and film staging to write `site/dist/SHA256SUMS` covering every other file under `site/dist`.
+On `main` pushes and `main` workflow dispatches it attests both files with `actions/attest-build-provenance`; pull requests skip the attestation.
+Verify the attestation with `gh attestation verify SHA256SUMS -R neilsh/stunt-reel` (or name `sbom.cdx.json` in place of `SHA256SUMS`).
+
 ## GPU tests
 
 The `gpu` test binary (`crates/stunt-render/tests/gpu/`, kept apart from the merged `it` binary so the hang-rate loop can run it alone) exercises the Vulkan/DX12/GL loader and vendor driver locks, and a wedge there leaves a plain `cargo test` waiting forever without printing a result; [run it with the per-test deadline](howto/run-the-gpu-tests.md).
