@@ -7,17 +7,16 @@ The commands below were run on 2026-12-11 in a cloud session (Ubuntu 24.04, no G
 ## 1. Set up `BAKE_PYTHON`
 
 The bake runs [`tools/bake-sand3d/bake.py`](../../tools/bake-sand3d/bake.py) under a Python 3.13 with the `bpy` 5.3.1 wheel and sand3d 1.7.0, the versions `PACK.toml` pins.
-It shares `build/bpy-venv` with [`letter_glbs.py`](../../python/scripts/letter_glbs.py), which makes the venv with the same Python and wheel.
+[`bake_env.py`](../../python/scripts/bake_env.py) creates `build/bpy-venv` on first use, reads the pins and each wheel's SHA-256 from `assets/packs/sand3d/PACK.toml`'s `[tool_sha256]` table, downloads both wheels and checks their digests before uv installs anything.
+A digest that differs from the recorded one exits naming the package and its expected and actual SHA-256, leaving the virtualenv as it was.
+It shares `bake_env.py`'s bpy bootstrap with [`letter_glbs.py`](../../python/scripts/letter_glbs.py), so both read the same recorded bpy hash.
 
 ```bash
-uv venv -p 3.13 build/bpy-venv
-uv pip install --python build/bpy-venv/bin/python \
-    https://download.blender.org/pypi/bpy/bpy-5.3.1-cp313-cp313-manylinux_2_28_x86_64.whl
-uv pip install --python build/bpy-venv/bin/python --no-deps sand3d==1.7.0
+uv run python python/scripts/bake_env.py
 export BAKE_PYTHON=$PWD/build/bpy-venv/bin/python
 ```
 
-- `--no-deps`: sand3d 1.7.0 asks for `bpy>=5.2,<5.3`, which uv cannot satisfy beside the 5.3.1 wheel; sand3d runs on 5.3.1, as the trial did, and needs nothing else.
+- `--no-deps`: `bake_env.py` installs sand3d 1.7.0 with `--no-deps`; sand3d asks for `bpy>=5.2,<5.3`, which uv cannot satisfy beside the 5.3.1 wheel, and sand3d runs on 5.3.1, as the trial did, and needs nothing else.
 - Run the `uv` commands outside the checkout (or with `--no-config`) when the repository's `uv` pin is newer than the installed `uv`.
 - CI never bakes: every test reads the committed files, so `mise run check` passes with `BAKE_PYTHON` unset.
 

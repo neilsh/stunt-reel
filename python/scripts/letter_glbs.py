@@ -5,8 +5,9 @@ Writes one .glb per token of `letters.rs` `LETTER_NAMES` into
 and back faces, white sides, flat shaded, fitted to the unit box the block glyph fills.
 Arrows are drawn here, as Quantico has none.
 
-Runs itself again under Blender's `bpy` in `build/bpy-venv` (Python 3.13), made on first use;
-the font is downloaded to `build/fonts/` and checked against its pinned SHA-256.
+Runs itself again under Blender's `bpy` in `build/bpy-venv` (Python 3.13), made on first use
+from the wheel whose SHA-256 `assets/packs/sand3d/PACK.toml` pins; the font is downloaded to
+`build/fonts/` and checked against its pinned SHA-256.
 """
 
 from __future__ import annotations
@@ -14,22 +15,22 @@ from __future__ import annotations
 import argparse
 import hashlib
 import importlib
-import os
 import re
-import shutil
 import subprocess
 import sys
 import tomllib
 import urllib.request
 from pathlib import Path
 
+from stunt_reel import bake_env
+
 ROOT = Path(__file__).resolve().parents[2]
 LETTERS_RS = ROOT / "crates/stunt-core/src/world/open_model_gen/letters.rs"
 PACK = ROOT / "assets/packs/quantico-letters"
+BAKE_PACK = ROOT / "assets/packs/sand3d/PACK.toml"
 VENV = ROOT / "build/bpy-venv"
 FONT = ROOT / "build/fonts/Quantico-Bold.ttf"
 FONT_URL = "https://raw.githubusercontent.com/google/fonts/main/ofl/quantico/Quantico-Bold.ttf"
-BPY_WHEEL = "https://download.blender.org/pypi/bpy/bpy-5.3.1-cp313-cp313-manylinux_2_28_x86_64.whl"
 BUDGET_BYTES = 4_000_000
 
 # sRGB base colours, read by `load_glb` as sRGB and snapped to the island palette.
@@ -118,14 +119,8 @@ def ensure_font() -> None:
 
 
 def ensure_venv() -> Path:
-    """The bpy venv's Python, made with uv on first use."""
-    python = VENV / "bin/python"
-    if not python.is_file():
-        uv = shutil.which("uv") or sys.exit("uv is not on PATH")
-        subprocess.run([uv, "venv", "-q", "-p", "3.13", str(VENV)], check=True)  # noqa: S603 - fixed arguments
-        env = {**os.environ, "VIRTUAL_ENV": str(VENV)}
-        subprocess.run([uv, "pip", "install", "-q", BPY_WHEEL], check=True, env=env)  # noqa: S603
-    return python
+    """The bpy venv's Python, made with uv from the verified pinned wheel on first use."""
+    return bake_env.ensure_bpy_venv(VENV, BAKE_PACK)
 
 
 def build(only: list[str]) -> None:
@@ -235,7 +230,10 @@ def main() -> None:
             build(only)
         else:
             ensure_font()
-            python = ensure_venv()
+            try:
+                python = ensure_venv()
+            except bake_env.DigestMismatchError as error:
+                sys.exit(f"letter_glbs: {error}")
             subprocess.run([str(python), __file__, "--in-bpy", "--only", args.only], check=True)  # noqa: S603 - fixed arguments
             write_hashes()
     total = sum(p.stat().st_size for p in (PACK / "Models").glob("*.glb"))
