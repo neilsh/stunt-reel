@@ -499,6 +499,133 @@ fn tree(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
     files
 }
 
+/// Writes a render of `width` x `height` whose one chunk holds `ticks` ticks and whose plane
+/// files hold bytes that are not zstd frames, so a decode that reads one says so.
+///
+/// The record passes validation: its chunk's tick count is the number of listed ticks, and only
+/// the sizes decode derives from it do not fit a `usize`.
+fn write_oversized_record(dir: &Path, width: u32, height: u32, ticks: u32, shapes: bool) {
+    let not_zstd = [0xAAu8; 8];
+    fs::write(dir.join(INDEX_FILE), not_zstd).expect("write");
+    fs::write(dir.join(LAYER_FILE), not_zstd).expect("write");
+    let span = StoreSpan {
+        offset: 0,
+        length: not_zstd.len() as u64,
+    };
+    let mut planes = BTreeMap::new();
+    if shapes {
+        fs::write(dir.join(SHAPE_FILE), not_zstd).expect("write");
+        planes.insert(
+            SHAPE_FILE.to_string(),
+            PlaneListing {
+                sha256: crate::sha256(&not_zstd),
+                chunks: vec![span],
+            },
+        );
+    }
+    fs::write(
+        dir.join(PALETTE_FILE),
+        zstd::bulk::compress(&vec![0u8; PALETTE_BYTES], 3).expect("compress"),
+    )
+    .expect("write");
+    let record = RenderRecord {
+        schema_version: RENDER_SCHEMA_VERSION,
+        film: FilmId::default(),
+        geometry: Geometry {
+            width,
+            height,
+            viewport_rows: None,
+        },
+        ticks: (0..ticks)
+            .map(|tick| RenderTick {
+                credits: false,
+                bank_span: 0,
+                rotor_arm: None,
+                tick,
+                palette: RenderPalette {
+                    sky: 0,
+                    brightness: 0x8000,
+                    saturation: 0x8000,
+                },
+                camera: CameraPose {
+                    eye: [0.0; 3],
+                    target: [0.0; 3],
+                    fov_degrees: 45.0,
+                    roll_radians: 0.0,
+                },
+                palette_index: 0,
+            })
+            .collect(),
+        palette_count: 1,
+        chunks: vec![RenderChunk {
+            second: 0,
+            ticks,
+            index: span,
+            layer: span,
+        }],
+        planes,
+        adapter: None,
+    };
+    parity_artifacts::write_render_record(dir, &record).expect("write record");
+}
+
+/// `u32::MAX` pixels squared fits a 64-bit `usize`; two ticks of them do not.
+#[test]
+#[cfg(target_pointer_width = "64")]
+fn a_chunk_whose_pixel_count_overflows_is_refused() {
+    let dir = temp_dir("pixel-overflow");
+    write_oversized_record(&dir, u32::MAX, u32::MAX, 2, false);
+    let mut store = RenderStore::open(&dir).expect("open");
+    let error = store.frame(0).unwrap_err().to_string();
+    assert!(error.contains("chunk 0 (second 0)"), "{error}");
+    assert!(
+        error.contains("2 ticks of 18446744065119617025 pixels overflow usize"),
+        "{error}"
+    );
+    // The plane files are not zstd frames, so a decode that read one would say so instead.
+    assert!(!error.contains("does not decompress"), "{error}");
+}
+
+#[test]
+#[cfg(target_pointer_width = "64")]
+fn a_chunk_whose_two_byte_plane_size_overflows_is_refused() {
+    // One tick of u32::MAX x u32::MAX pixels fits; its doubled plane size does not.
+    let unlisted = temp_dir("plane-overflow-unlisted");
+    write_oversized_record(&unlisted, u32::MAX, u32::MAX, 1, false);
+    let mut store = RenderStore::open(&unlisted).expect("open");
+    let without_shapes = store.frame(0).unwrap_err().to_string();
+    assert!(
+        without_shapes.contains(
+            "chunk 0 (second 0): a u16 plane of 18446744065119617025 pixels overflows usize"
+        ),
+        "{without_shapes}"
+    );
+    assert!(
+        !without_shapes.contains("does not decompress"),
+        "{without_shapes}"
+    );
+
+    // The shapes plane is the first two-byte plane decode reads, and it reports the same.
+    let listed = temp_dir("plane-overflow-listed");
+    write_oversized_record(&listed, u32::MAX, u32::MAX, 1, true);
+    let mut store = RenderStore::open(&listed).expect("open");
+    let with_shapes = store.frame(0).unwrap_err().to_string();
+    let message = |dir: &Path, error: &str| {
+        error
+            .strip_prefix(&format!("{}: ", dir.display()))
+            .unwrap_or(error)
+            .to_string()
+    };
+    assert_eq!(
+        message(&listed, &with_shapes),
+        message(&unlisted, &without_shapes)
+    );
+    assert!(
+        !with_shapes.contains("does not decompress"),
+        "{with_shapes}"
+    );
+}
+
 #[test]
 fn merged_parts_are_byte_identical_to_one_writer() {
     let root = temp_dir("merge");
