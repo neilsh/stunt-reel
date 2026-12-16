@@ -120,7 +120,10 @@ def test_dependency_review_runs_only_on_pull_requests_with_pinned_action() -> No
     assert re.search(
         r"uses: actions/dependency-review-action@[0-9a-f]{40}(?: # v[\w.]+)?\n", review
     ), "the dependency review action is pinned to a 40-character commit SHA"
-    assert "fail-on-severity: high" in review, "fail on high severity"
+    action = _step(review, "actions/dependency-review-action@")
+    assert re.search(r"^        with:\n          fail-on-severity: high$", action, re.MULTILINE), (
+        "fail on high severity in the action's with block"
+    )
 
 
 def test_lint_workflows_job_installs_actionlint_and_runs_the_task() -> None:
