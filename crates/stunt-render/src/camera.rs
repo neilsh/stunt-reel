@@ -799,10 +799,8 @@ impl CameraController {
         self.mode = CameraMode::Authored;
     }
 
-    /// Enters the free camera where the authored camera now looks, at `move_speed`
-    /// metres per second and `look_sensitivity` radians per dragged pixel, whatever
-    /// mode the controller was in: the authored transform is reseeded into the free
-    /// camera first, so the picture does not jump.
+    /// Enters free-camera mode from the authored eye and seeds yaw and pitch from its target.
+    /// Sets `move_speed` in metres per second and `look_sensitivity` in radians per dragged pixel.
     pub fn use_free_cam(&mut self, move_speed: f32, look_sensitivity: f32) {
         self.mode = CameraMode::Authored;
         self.toggle_mode();

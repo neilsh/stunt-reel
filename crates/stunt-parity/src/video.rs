@@ -210,9 +210,9 @@ pub struct VideoCapture {
 fn validate_paired_columns(
     rows: usize,
     left_name: &str,
-    left: Option<&Vec<u16>>,
+    left: Option<&[u16]>,
     right_name: &str,
-    right: Option<&Vec<u16>>,
+    right: Option<&[u16]>,
 ) -> Result<(), ArtifactError> {
     match (left, right) {
         (None, None) => Ok(()),
@@ -293,16 +293,16 @@ impl VideoCapture {
         validate_paired_columns(
             rows,
             "slot_clock",
-            log.slot_clock.as_ref(),
+            log.slot_clock.as_deref(),
             "slot_ticks",
-            log.slot_ticks.as_ref(),
+            log.slot_ticks.as_deref(),
         )?;
         validate_paired_columns(
             rows,
             "bank_word_12",
-            log.bank_word_12.as_ref(),
+            log.bank_word_12.as_deref(),
             "previous_var10",
-            log.previous_var10.as_ref(),
+            log.previous_var10.as_deref(),
         )?;
         let pairs = log.frame.iter().zip(log.frame.iter().skip(1));
         for (index, (&prev, &next)) in pairs.enumerate() {

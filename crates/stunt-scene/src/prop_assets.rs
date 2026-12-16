@@ -545,8 +545,9 @@ impl Loader<'_, '_> {
 /// ([`IslandPalette::recolour`]).
 ///
 /// # Errors
-/// Reading the packs `order` names or `prop_assets.toml` fails or either is malformed, or a
-/// model, image or letter glyph a prop draws cannot be read or decoded.
+/// A pack named in `order` is missing, unreadable or invalid, or a readable
+/// `prop_assets.toml` is invalid.
+/// Fitting a model or loading an asset it uses may also fail.
 pub fn apply_prop_assets(
     props: &mut [PropOpenModel],
     features: &mut IslandFeatures,

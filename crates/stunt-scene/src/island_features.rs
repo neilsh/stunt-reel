@@ -273,8 +273,8 @@ pub fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, LoadError> {
 /// the smoke cels' are snapped to the palette `palette.toml` recolours, when present.
 ///
 /// # Errors
-/// Any table the folder holds is unreadable or malformed, `features.toml` is absent, or
-/// fitting the props to their packs fails; see the parsers named above.
+/// A required table is missing, a table the loader reads is unreadable or invalid,
+/// or fitting the pack models or loading smoke cels fails.
 pub fn load_open_models(
     assets: &OpenAssets<'_>,
     order: &crate::packs::PackOrder,
@@ -400,12 +400,11 @@ pub fn parse_hills(text: &str) -> Result<Vec<OpenHill>, LoadError> {
         .collect()
 }
 
-/// Gives each prop that a `planes.toml` row names that row's plane spec (issue #1884), replacing its `plane`
-/// preset; rejects a row whose id has no prop or appears twice, or an unknown field.
+/// Replaces each prop's plane preset with its spec from `planes.toml` (issue #1884).
 ///
 /// # Errors
-/// `text` is malformed TOML, a row has no integer `id` or names it twice, a row's spec is
-/// malformed, or its id has no prop in `props`.
+/// `text` is malformed TOML, a row has an invalid spec or lacks a valid 16-bit unsigned `id`,
+/// an id appears in multiple rows, or a row's id has no prop in `props`.
 pub fn apply_planes(props: &mut [PropOpenModel], text: &str) -> Result<(), LoadError> {
     #[derive(Deserialize)]
     struct PlanesFile {
@@ -554,12 +553,10 @@ fn polylines(rows: Vec<RailRow>, what: &str) -> Result<Vec<Rail>, LoadError> {
 
 /// Parses the open-model island's features.
 ///
-/// Rejects a non-positive width (of a runway, lot, rail, road or water), radius or block, a
-/// rail, road or water line of fewer than 2 points and a box whose `min` exceeds its `max`.
-///
 /// # Errors
-/// `text` is malformed TOML or holds an unknown field, or any measure rejected above is
-/// not positive, any such line has fewer than 2 points, or a box's `min` exceeds its `max`.
+/// `text` is malformed TOML or does not match the feature tables.
+/// Rejects invalid box bounds, a negative wall thickness, an unknown box class or open axis,
+/// a non-positive width, coast radius or grid block size, or a polyline with fewer than two points.
 pub fn parse_island_features(text: &str) -> Result<IslandFeatures, LoadError> {
     let file: FeaturesFile = toml::from_str(text)?;
     let coast = Coast {
@@ -712,11 +709,10 @@ fn plane_kind(word: &str) -> Result<PlaneKind, LoadError> {
 
 /// Parses the actor boxes, a row without `min`/`max` taking its `shapes` box (`default_box`).
 ///
-/// Rejects an unknown class, plane kind or generator, a `min` exceeding its `max`, only one of
-/// `min` and `max`, and a boxless row that is a plane or has no `shapes` box.
-///
 /// # Errors
-/// `text` is malformed TOML, or any row is rejected as described above.
+/// `text` does not match the prop tables, or a row has an unknown class, plane kind or generator,
+/// a `yaw` without a generator, or invalid bounds.
+/// Planes need explicit bounds, and other props need either both `min` and `max` or a box in `shapes`.
 pub fn parse_props(text: &str, shapes: &[ShapeRow]) -> Result<Vec<PropOpenModel>, LoadError> {
     let file: PropsFile = toml::from_str(text)?;
     props_of(file, shapes, &mut HashMap::new())
@@ -820,9 +816,10 @@ fn props_of(
 /// else the one `props.toml`.
 ///
 /// # Errors
-/// `shapes.csv` or a props file is unreadable or malformed, both `props/` and `props.toml`
-/// are present, a group file's `group` does not match its file name, its ids are out of
-/// order or given in two files, or a row [`parse_props`] rejects.
+/// Listing `props/` fails, the required props file is missing, or `shapes.csv` or a props
+/// file is unreadable or invalid.
+/// Rejects simultaneous `props/` and `props.toml`, mismatched group names, out-of-order or
+/// duplicate group ids, and invalid prop rows (see [`parse_props`]).
 pub fn load_props(assets: &OpenAssets<'_>) -> Result<Vec<PropOpenModel>, LoadError> {
     let shapes_csv = assets.open_key("shapes.csv");
     let shapes = match assets.text(&shapes_csv)? {
