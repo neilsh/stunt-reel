@@ -281,7 +281,10 @@ mod tests {
             packs: "p/".to_owned(),
         };
         let err = stunt_scene::island_features::load_props(&assets).unwrap_err();
-        assert!(err.contains("both props/ and props.toml"), "{err}");
+        assert!(
+            err.to_string().contains("both props/ and props.toml"),
+            "{err}"
+        );
     }
 
     #[test]

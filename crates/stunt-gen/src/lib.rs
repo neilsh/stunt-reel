@@ -26,7 +26,7 @@ pub use canvas::{Canvas, LAMP_HEIGHT_M};
 pub use colour::{Colour, swatch};
 pub use model::{Canopy, FitMode, Joint, JointError, Look, Model};
 pub use profile::{Profile, ProfileError};
-pub use recipe::{Budget, RECIPES, Recipe, Site, budget, build_row, check_row};
+pub use recipe::{Budget, RECIPES, Recipe, RecipeError, Site, budget, build_row, check_row};
 pub use recipes::{building, tree};
 pub use rng::{Rng, mix};
 pub use solid::{BallTier, Caps, ExtrudeError, SlopeAxis, Solid};

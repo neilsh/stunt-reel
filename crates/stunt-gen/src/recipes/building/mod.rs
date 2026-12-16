@@ -15,7 +15,7 @@ mod masses;
 mod variants;
 
 pub use crate::space::Axis;
-pub use masses::{Awning, Bands, BuildingParams, DESIGN_MASSES, Emblem, MASSES, Mass};
+pub use masses::{Awning, Bands, BuildingParams, DESIGN_MASSES, Emblem, MASSES, Mass, MassesError};
 pub(crate) use masses::{FLOOR as MASSES_FLOOR, check_up_to};
 
 use crate::colour::Colour;
@@ -36,7 +36,7 @@ pub fn build_masses(p: &BuildingParams, site: &Site, m: &mut Model) {
 ///
 /// # Errors
 /// What is wrong with the design.
-pub fn check_masses(p: &BuildingParams, most: usize) -> Result<(), String> {
+pub fn check_masses(p: &BuildingParams, most: usize) -> Result<(), MassesError> {
     check_up_to(p, most)
 }
 

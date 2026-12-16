@@ -40,5 +40,5 @@ mod zip_source;
 
 pub use assets::OpenAssets;
 pub use mem::MemSource;
-pub use packs::PackOrder;
-pub use source::{AssetError, AssetSource};
+pub use packs::{PackOrder, PackOrderError};
+pub use source::{AssetError, AssetSource, LoadError};

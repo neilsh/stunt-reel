@@ -69,7 +69,7 @@ fn derived(capture: &VideoCapture) -> VideoDerived {
 
 fn reason(error: ArtifactError) -> String {
     match error {
-        ArtifactError::VideoLog { reason } => reason,
+        ArtifactError::VideoLog { reason } => reason.into_owned(),
         other => panic!("expected VideoLog, got {other:?}"),
     }
 }

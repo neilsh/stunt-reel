@@ -46,7 +46,7 @@ pub const CAMERA_FORWARD: [f32; 3] = [0.0, 0.0, 1.0];
 pub const CAMERA_LOOKAHEAD_METERS: f32 = 1000.0;
 
 /// Errors that can occur during `.FLM` choreography parsing and evaluation.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
 pub enum FlmError {
     /// Magic signature mismatch (expected `b"FILM"`).
     #[error("invalid FILM signature: expected {:?}, found {:?}", .expected.map(|b| b as char), .actual.map(|b| b as char))]
@@ -64,11 +64,70 @@ pub enum FlmError {
         /// Buffer length actually available.
         actual: usize,
     },
-    /// Malformed time slice or unexpected termination.
-    #[error("invalid slice: {reason}")]
-    InvalidSlice {
-        /// Human-readable description of the malformed slice.
-        reason: String,
+    /// A slice's `tick_duration` is above `0x7F`, which reads as the end-of-film marker.
+    #[error(
+        "invalid slice: tick_duration 0x{tick_duration:02X} is above 0x7F and reads as the \
+         end-of-film marker"
+    )]
+    TickDurationTooLarge {
+        /// The tick duration that is too large.
+        tick_duration: u8,
+    },
+    /// A slice in a document carries `0xFF`, the epilogue marker, as its `tick_duration`.
+    #[error("invalid slice: slice {slice} has tick_duration 0xFF, the epilogue marker")]
+    EpilogueTickDuration {
+        /// Index of the slice in the document.
+        slice: usize,
+    },
+    /// A document's stream ends inside a slice, without its `0xFF` terminator.
+    #[error("invalid slice: slice at 0x{offset:04X} ends without a 0xFF terminator")]
+    MissingTerminator {
+        /// Byte offset of the slice's header.
+        offset: usize,
+    },
+    /// The player's stream ends inside a slice, without its `0xFF` terminator.
+    #[error(
+        "invalid slice: slice starting at offset 0x{offset:04X} ended abruptly without 0xFF \
+         terminator"
+    )]
+    UnterminatedSlice {
+        /// Byte offset of the slice's header.
+        offset: usize,
+    },
+    /// The cumulative tick count overflowed `u32`.
+    #[error("invalid slice: cumulative tick count overflows u32")]
+    TickCountOverflow,
+    /// The reader stands before the slice it is measuring the length of.
+    #[error("invalid slice: reader moved before the slice start")]
+    ReaderMovedBackwards,
+    /// Fewer than four bytes for the `FILM` magic.
+    #[error("invalid slice: short magic")]
+    ShortMagic,
+    /// An epilogue marker other than `0xFF` is followed by filler, so it reads back as a slice.
+    #[error(
+        "invalid slice: an epilogue marker 0x{marker:02X} followed by filler reads back as a \
+         slice"
+    )]
+    EpilogueMarkerWithFiller {
+        /// The epilogue marker byte.
+        marker: u8,
+    },
+    /// A slice is too long for the `u16` back-pointer that reaches back to the previous one.
+    #[error("invalid slice: a {len} byte slice overflows prev_slice_len")]
+    SliceTooLong {
+        /// The encoded slice's length in bytes.
+        len: usize,
+    },
+    /// An opcode's payload does not fit the slot masks threaded from the `create`s before it.
+    #[error("invalid slice: slice {slice} op {op}: {defect}")]
+    InvalidOp {
+        /// Index of the slice in the document.
+        slice: usize,
+        /// Index of the opcode in its slice.
+        op: usize,
+        /// What does not fit.
+        #[source]
+        defect: FlmOpError,
     },
     /// Unrecognized or invalid opcode in the slice stream.
     #[error("invalid FLM opcode 0x{opcode:02X} at byte offset 0x{offset:04X}")]
@@ -78,6 +137,51 @@ pub enum FlmError {
         /// Byte offset of the opcode within the file.
         offset: usize,
     },
+}
+
+/// Why one opcode of a document does not fit the slot masks threaded from the `create`s
+/// before it; [`FlmError::InvalidOp`] names the slice and opcode carrying it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, thiserror::Error)]
+pub enum FlmOpError {
+    /// The opcode addresses a slot above 63.
+    #[error("slot {slot} is above 63")]
+    SlotTooLarge {
+        /// The slot addressed.
+        slot: u8,
+    },
+    /// A payload is present but the flags omit it.
+    #[error("{field} is present but the flags omit it")]
+    PresentButOmitted {
+        /// The payload's field (`shape_id`, `position`, `rotation` or `animate`).
+        field: &'static str,
+    },
+    /// A payload is missing but the flags call for it.
+    #[error("{field} is missing but the flags call for it")]
+    MissingButRequired {
+        /// The payload's field (`shape_id`, `position`, `rotation` or `animate`).
+        field: &'static str,
+    },
+    /// A `var_set` index is above 15.
+    #[error("var_set index {var} is above 15")]
+    VarSetIndexTooLarge {
+        /// The variable index.
+        var: u8,
+    },
+    /// A `view_obj` value is above 7.
+    #[error("view_obj {view} is above 7")]
+    ViewObjTooLarge {
+        /// The view slot.
+        view: u8,
+    },
+    /// A `before` index is above 31.
+    #[error("before index {var} is above 31")]
+    BeforeIndexTooLarge {
+        /// The variable index.
+        var: u8,
+    },
+    /// A credits line holds a NUL byte.
+    #[error("a credits line holds a NUL")]
+    CreditsLineNul,
 }
 
 impl From<crate::reader::Eof> for FlmError {

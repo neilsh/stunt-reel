@@ -57,7 +57,7 @@ fn record(ticks: Vec<u32>) -> RenderRecord {
 
 fn store_error(record: &RenderRecord) -> String {
     match record.validate() {
-        Err(ArtifactError::RenderStore { reason }) => reason,
+        Err(ArtifactError::RenderStore { reason }) => reason.into_owned(),
         other => panic!("expected a render store error, got {other:?}"),
     }
 }

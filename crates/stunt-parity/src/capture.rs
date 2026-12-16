@@ -183,14 +183,14 @@ impl CaptureSet {
         if self.geometry.viewport_rows.is_some() {
             // meta.json has no viewport field: a capture is the whole screen.
             return Err(ArtifactError::Geometry {
-                reason: "a capture has no viewport_rows".to_string(),
+                reason: "a capture has no viewport_rows".into(),
             });
         }
         for frame in &self.frames {
             if frame.frame_file.is_empty() || frame.palette_file.is_empty() {
                 return Err(ArtifactError::Frame {
                     ordinal: frame.ordinal,
-                    reason: "frame_file and palette_file are required".to_string(),
+                    reason: "frame_file and palette_file are required".into(),
                 });
             }
             for (field, name) in [
@@ -203,7 +203,8 @@ impl CaptureSet {
                         ordinal: frame.ordinal,
                         reason: format!(
                             "{field} must be a basename, optionally under {FRAMES_DIR}"
-                        ),
+                        )
+                        .into(),
                     });
                 }
             }

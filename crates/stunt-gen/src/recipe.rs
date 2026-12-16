@@ -51,6 +51,97 @@ impl Site {
     }
 }
 
+/// Why a recipe row cannot be checked or built.
+#[derive(Clone, Debug)]
+pub enum RecipeError {
+    /// The row names a recipe this build does not know.
+    UnknownRecipe {
+        /// The name the row gave.
+        name: String,
+    },
+    /// The row's parameters do not deserialize, or its recipe's checks reject them.
+    InvalidParams {
+        /// The recipe the row named; empty until the registry dispatch names it.
+        recipe: String,
+        /// What is wrong with the parameters.
+        reason: String,
+    },
+    /// A recipe's masses design does not check.
+    Masses {
+        /// The recipe the row named; empty until the registry dispatch names it.
+        recipe: String,
+        /// The concrete masses check that failed; this error's
+        /// [`std::error::Error::source`].
+        source: crate::recipes::building::MassesError,
+    },
+}
+
+impl RecipeError {
+    /// Parameters `reason` is wrong with, before the registry names their recipe.
+    #[must_use]
+    pub fn invalid(reason: impl Into<String>) -> Self {
+        Self::InvalidParams {
+            recipe: String::new(),
+            reason: reason.into(),
+        }
+    }
+
+    /// This error naming `recipe`, for an error a recipe's `check` raised unnamed.
+    #[must_use]
+    pub fn named(mut self, recipe: &str) -> Self {
+        let name = match &mut self {
+            Self::InvalidParams { recipe: name, .. } | Self::Masses { recipe: name, .. } => name,
+            Self::UnknownRecipe { .. } => return self,
+        };
+        if name.is_empty() {
+            recipe.clone_into(name);
+        }
+        self
+    }
+}
+
+impl Display for RecipeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::UnknownRecipe { name } => write!(
+                f,
+                "no recipe named {name}; the recipes are {}",
+                RECIPES.join(", ")
+            ),
+            Self::InvalidParams { recipe, reason } if recipe.is_empty() => {
+                write!(f, "{reason}")
+            }
+            Self::InvalidParams { recipe, reason } => {
+                write!(f, "{recipe} params: {reason}")
+            }
+            Self::Masses { recipe, source } if recipe.is_empty() => {
+                write!(f, "{source}")
+            }
+            Self::Masses { recipe, source } => {
+                write!(f, "{recipe} params: {source}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for RecipeError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Masses { source, .. } => Some(source),
+            Self::UnknownRecipe { .. } | Self::InvalidParams { .. } => None,
+        }
+    }
+}
+
+impl From<crate::recipes::building::MassesError> for RecipeError {
+    fn from(source: crate::recipes::building::MassesError) -> Self {
+        Self::Masses {
+            recipe: String::new(),
+            source,
+        }
+    }
+}
+
 /// A recipe for a whole prop built from parameters.
 pub trait Recipe {
     /// The name a `[[recipe]]` row gives.
@@ -68,7 +159,7 @@ pub trait Recipe {
     ///
     /// # Errors
     /// What is wrong with the row.
-    fn check(_p: &Self::Params) -> Result<(), String> {
+    fn check(_p: &Self::Params) -> Result<(), RecipeError> {
         Ok(())
     }
 }
@@ -91,7 +182,7 @@ macro_rules! register_recipes {
             recipe: &str,
             params: D,
             site: &Site,
-        ) -> Result<OpenModelMesh, String>
+        ) -> Result<OpenModelMesh, RecipeError>
         where
             D: Deserializer<'de>,
             D::Error: Display,
@@ -106,7 +197,9 @@ macro_rules! register_recipes {
                         params, site,
                     )?)
                 }
-                other => Err(unknown(other)),
+                other => Err(RecipeError::UnknownRecipe {
+                    name: other.to_owned(),
+                }),
             }
         }
 
@@ -114,7 +207,7 @@ macro_rules! register_recipes {
         ///
         /// # Errors
         /// As [`build_row`].
-        pub fn check_row<'de, D>(recipe: &str, params: D) -> Result<(), String>
+        pub fn check_row<'de, D>(recipe: &str, params: D) -> Result<(), RecipeError>
         where
             D: Deserializer<'de>,
             D::Error: Display,
@@ -130,7 +223,9 @@ macro_rules! register_recipes {
                 "test_mixed_night" => Ok(()),
                 #[cfg(feature = "test-fixture")]
                 "test_flat_canvas" => Ok(()),
-                other => Err(unknown(other)),
+                other => Err(RecipeError::UnknownRecipe {
+                    name: other.to_owned(),
+                }),
             }
         }
     };
@@ -146,13 +241,6 @@ register_recipes!(
     crate::recipes::wall::Wall,
     crate::recipes::arched_bridge::ArchedBridge,
 );
-
-fn unknown(recipe: &str) -> String {
-    format!(
-        "no recipe named {recipe}; the recipes are {}",
-        RECIPES.join(", ")
-    )
-}
 
 /// A loader test fixture with one ordinary and one night-lit face, kept off release builds.
 #[cfg(feature = "test-fixture")]
@@ -231,18 +319,22 @@ mod flat_canvas_fixture {
     }
 }
 
-fn parse<'de, T: Recipe, D>(params: D) -> Result<T::Params, String>
+fn parse<'de, T: Recipe, D>(params: D) -> Result<T::Params, RecipeError>
 where
     D: Deserializer<'de>,
     D::Error: Display,
 {
-    let p = <T::Params as serde::Deserialize<'de>>::deserialize(params)
-        .map_err(|e| format!("{} params: {e}", T::NAME))?;
-    T::check(&p).map_err(|e| format!("{} params: {e}", T::NAME))?;
+    let p = <T::Params as serde::Deserialize<'de>>::deserialize(params).map_err(|e| {
+        RecipeError::InvalidParams {
+            recipe: T::NAME.to_owned(),
+            reason: e.to_string(),
+        }
+    })?;
+    T::check(&p).map_err(|e| e.named(T::NAME))?;
     Ok(p)
 }
 
-fn build<'de, T: Recipe, D>(params: D, site: &Site) -> Result<OpenModelMesh, String>
+fn build<'de, T: Recipe, D>(params: D, site: &Site) -> Result<OpenModelMesh, RecipeError>
 where
     D: Deserializer<'de>,
     D::Error: Display,
@@ -320,7 +412,7 @@ mod tests {
     fn an_unknown_recipe_names_the_known_ones() {
         let value: toml::Value = toml::from_str("x = 1").unwrap();
         let err = check_row("bridge", value).unwrap_err();
-        assert!(err.contains("tree"), "{err}");
+        assert!(err.to_string().contains("tree"), "{err}");
     }
 
     #[test]
@@ -359,9 +451,38 @@ mod tests {
         let check = check_row("building_kind", params.clone()).unwrap_err();
         let build = build_row("building_kind", params, &site).unwrap_err();
         for err in [check, build] {
-            assert!(err.contains("no recipe named building_kind"), "{err}");
-            assert!(err.contains("the recipes are tree, building"), "{err}");
+            assert!(
+                err.to_string().contains("no recipe named building_kind"),
+                "{err}"
+            );
+            assert!(
+                err.to_string().contains("the recipes are tree, building"),
+                "{err}"
+            );
         }
+    }
+
+    #[test]
+    fn a_masses_failure_keeps_its_concrete_source() {
+        let err = RecipeError::from(crate::recipes::building::MassesError::Reach).named("wall");
+        assert!(
+            matches!(
+                &err,
+                RecipeError::Masses {
+                    recipe,
+                    source: crate::recipes::building::MassesError::Reach,
+                } if recipe == "wall"
+            ),
+            "{err:?}"
+        );
+        assert_eq!(
+            err.to_string(),
+            "wall params: the masses must reach every side of the box: 0..1 across, along and up",
+            "the masses failure keeps its wording"
+        );
+        let source = <RecipeError as std::error::Error>::source(&err)
+            .expect("a masses failure names its source");
+        assert!(source.to_string().contains("reach every side"), "{source}");
     }
 
     #[test]
@@ -380,7 +501,25 @@ mod tests {
         let check = check_row("building", masses.clone()).unwrap_err();
         let build = build_row("building", masses, &site).unwrap_err();
         for err in [check, build] {
-            assert!(err.contains("building params"), "{err}");
+            assert!(err.to_string().contains("building params"), "{err}");
+        }
+    }
+
+    #[test]
+    fn geometry_and_joint_errors_implement_display_and_error() {
+        let errors: [&dyn std::error::Error; 4] = [
+            &BoxError::Inverted {
+                axis: crate::space::Axis::X,
+                min: 2.0,
+                max: 1.0,
+            },
+            &crate::profile::ProfileError::Degenerate,
+            &crate::solid::ExtrudeError::BadSpan,
+            &crate::model::JointError::NonUniformJointTransform,
+        ];
+        for err in errors {
+            assert!(!err.to_string().is_empty());
+            assert!(err.source().is_none());
         }
     }
 }
