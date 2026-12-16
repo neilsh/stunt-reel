@@ -49,6 +49,7 @@ jobs:
         with:
           # The classifier diffs against origin/<base>, so it needs the base's history.
           fetch-depth: 0
+          persist-credentials: false
       - name: Classify the changed paths
         id: scope
         env:
@@ -118,6 +119,7 @@ jobs:
           # The empty-diff and commit-hook steps below diff against the base branch (the hooks,
           # on a push, against the previous tip), so they need its history and origin/<base>.
           fetch-depth: 0
+          persist-credentials: false
       - name: The pull request changes files
         # Issue #216: a branch whose commits already merged as a squash still lists them ahead
         # of the base, so PR #214 was reviewed before anyone saw it was #192 again. The tree
@@ -389,6 +391,8 @@ jobs:
       STUNT_REQUIRE_PREK: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Cache the lavapipe package
         # As in `quality`.
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -555,6 +559,8 @@ jobs:
       MISE_AUTO_INSTALL: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
           install_args: python
@@ -607,6 +613,8 @@ jobs:
       MISE_AUTO_INSTALL: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
           install_args: python uv
@@ -626,6 +634,8 @@ jobs:
       MISE_AUTO_INSTALL: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
           # Java, the Kaitai compiler and prek keep this run's pytest selection identical to the
@@ -663,6 +673,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Restore the Cargo cache
         id: cargo-cache
         # #1901: only a push to main saves it, as in `quality`.
@@ -706,6 +718,8 @@ jobs:
       MISE_AUTO_INSTALL: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
           install_args: rust
