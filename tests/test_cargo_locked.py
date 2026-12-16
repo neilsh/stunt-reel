@@ -21,7 +21,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 PYTHON_ROOT = REPO_ROOT / "python"
 
 LOCK_FLAGS = frozenset({"--locked", "--frozen"})
-SHELL_OPERATORS = frozenset({"&&", "||", ";", "|", "&"})
+SHELL_OPERATORS = frozenset({"&&", "||", ";", "|", "&", "|&"})
 
 
 def _allowed(args: list[str]) -> bool:
@@ -163,6 +163,7 @@ def test_the_scanner_flags_an_unlocked_mise_task() -> None:
         '[tasks.example]\nrun = """\ncargo doc --workspace\ncargo fmt --locked\n"""\n',
         '[tasks.example]\nrun = "cargo doc --workspace && cargo fmt --locked"\n',
         '[tasks.example]\nrun = "cargo doc --workspace; cargo fmt --locked"\n',
+        '[tasks.example]\nrun = "cargo doc --workspace |& cargo fmt --locked"\n',
     ],
 )
 def test_a_shell_separator_ends_a_cargo_invocation(text: str) -> None:
@@ -203,6 +204,7 @@ def test_the_scanner_accepts_locked_and_exempt_invocations(source: str) -> None:
     "text",
     [
         '[tasks.example]\nrun = "cargo --locked fmt --check"\n',
+        '[tasks.example]\nrun = "cargo --locked fmt |& cargo --locked fmt --check"\n',
         '[tasks.example]\nrun = "cargo build --locked --release -p stunt-cli"\n',
         '[tasks.example]\nrun = "cargo deny check"\n',
         '[tasks.example]\nrun = "cargo +nightly fuzz run"\n',
