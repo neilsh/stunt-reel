@@ -617,7 +617,7 @@ fn with_no_shape_source_the_scenery_places_its_open_models() {
     let scenery_models = [open_box(0x0102, 4.0, 44), open_box(0x0104, 9.0, 44)];
     let actor_models = [open_box(0x0102, 1.0, 26), open_box(0x0104, 1.0, 26)];
     let (scene, report) = FilmScene::load(&SceneInputs {
-        scenery: Some((&scenery).into()),
+        scenery: Some(scenery.as_slice().into()),
         open_model_props: Some(&actor_models),
         open_model_scenery: &scenery_models,
         open_hills: &[],
@@ -685,7 +685,7 @@ fn res_files_give_the_shapes_of_an_archive_of_their_items() {
         FilmScene::load(&SceneInputs {
             shapes: Some(shapes),
             anchors: Some(&anchors),
-            scenery: Some((&scenery).into()),
+            scenery: Some(scenery.as_slice().into()),
             ..scene_inputs(&film)
         })
         .expect("load")
@@ -724,7 +724,7 @@ fn a_res_scene_decodes_only_the_shapes_its_film_or_scenery_place() {
         let files = [res_regions(bytes).expect("split")];
         FilmScene::load(&SceneInputs {
             shapes: Some(ShapeSource::Res(&files)),
-            scenery: Some((&scenery).into()),
+            scenery: Some(scenery.as_slice().into()),
             ..scene_inputs(&film)
         })
         .expect("load")
@@ -752,7 +752,7 @@ fn a_res_scene_whose_scenery_walk_halts_decodes_every_shape() {
     let scenery = fixture("synthetic_cyclic.scn");
     let (scene, report) = FilmScene::load(&SceneInputs {
         shapes: Some(ShapeSource::Res(&files)),
-        scenery: Some((&scenery).into()),
+        scenery: Some(scenery.as_slice().into()),
         ..scene_inputs(&film)
     })
     .expect("load");
@@ -783,7 +783,7 @@ fn cyclic_scenery_surfaces_its_stop_in_the_report() {
     let film = film([0.0, 0.0, 10.0], &[]);
     let scenery = fixture("synthetic_cyclic.scn");
     let (_, report) = FilmScene::load(&SceneInputs {
-        scenery: Some((&scenery).into()),
+        scenery: Some(scenery.as_slice().into()),
         ..scene_inputs(&film)
     })
     .expect("load");
@@ -852,7 +852,7 @@ fn a_sprite_lists_the_placements_the_walk_draws_after_it() {
     let scenery: Vec<u8> = words.iter().flat_map(|w| w.to_le_bytes()).collect();
     let (scene, _) = FilmScene::load(&SceneInputs {
         shapes: Some(ShapeSource::Archive(&all)),
-        scenery: Some((&scenery).into()),
+        scenery: Some(scenery.as_slice().into()),
         ..scene_inputs(&film)
     })
     .expect("load");
@@ -1078,7 +1078,7 @@ fn a_drawn_only_scene_keeps_the_actor_and_the_view_facing_lod_child() {
 
     let (scene, _) = FilmScene::load(&SceneInputs {
         shapes: Some(ShapeSource::Archive(&all)),
-        scenery: Some((&scenery).into()),
+        scenery: Some(scenery.as_slice().into()),
         ..scene_inputs(&film)
     })
     .expect("load");
@@ -1159,7 +1159,7 @@ fn a_view_facing_prop_is_dropped_on_a_frame_past_its_distance_cut() {
 
     let (scene, _) = FilmScene::load(&SceneInputs {
         shapes: Some(ShapeSource::Archive(&all)),
-        scenery: Some((&scenery).into()),
+        scenery: Some(scenery.as_slice().into()),
         ..scene_inputs(&film)
     })
     .expect("load");

@@ -246,9 +246,7 @@ fn exported_normals(model: &SodModelIr) -> Vec<[f32; 3]> {
         {
             continue;
         }
-        let [Some(a), Some(b), Some(c)] =
-            tri.map(|i| model.vertices.get(i as usize).map(|v| v.position))
-        else {
+        let [Some(a), Some(b), Some(c)] = tri.map(|i| model.vertex(i).map(|v| v.position)) else {
             continue;
         };
         let (u, w) = (sub(b, a), sub(c, a));
@@ -300,7 +298,7 @@ fn lifted_positions(model: &SodModelIr) -> Vec<[f32; 3]> {
         // A dot is a segment from its point to itself, so it is lifted like a line endpoint.
         lines.extend(mesh_points.iter().flat_map(|&p| [p, p]));
     }
-    let position = |i: u32| model.vertices.get(i as usize).map(|v| v.position);
+    let position = |i: u32| model.vertex(i).map(|v| v.position);
     for seg in lines.as_chunks::<2>().0 {
         let [Some(a), Some(b)] = seg.map(position) else {
             continue;

@@ -12,7 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::error::ArtifactError;
 use crate::film::FilmId;
-use crate::render::Geometry;
+use crate::render::{Geometry, is_sha256};
 
 /// File name of the recorded video inside a video capture directory.
 pub const VIDEO_FILE: &str = "capture.avi";
@@ -205,6 +205,34 @@ pub struct VideoCapture {
     pub film_ticks: Option<[u32; 2]>,
 }
 
+/// Checks a pair of optional log columns that are present together, each holding one
+/// entry per row (`rows` rows).
+fn validate_paired_columns(
+    rows: usize,
+    left_name: &str,
+    left: Option<&[u16]>,
+    right_name: &str,
+    right: Option<&[u16]>,
+) -> Result<(), ArtifactError> {
+    match (left, right) {
+        (None, None) => Ok(()),
+        (Some(left), Some(right)) => {
+            if left.len() != rows || right.len() != rows {
+                Err(ArtifactError::video_log(format!(
+                    "log columns differ in length: frame {rows}, {left_name} {}, {right_name} {}",
+                    left.len(),
+                    right.len()
+                )))
+            } else {
+                Ok(())
+            }
+        }
+        _ => Err(ArtifactError::video_log(format!(
+            "{left_name} and {right_name} must come together"
+        ))),
+    }
+}
+
 impl VideoCapture {
     /// Checks the schema version, kind, geometry, log columns, palette history and the
     /// whole-film fields that summarise them.
@@ -262,40 +290,20 @@ impl VideoCapture {
                 log.global_tick.len()
             )));
         }
-        match (&log.slot_clock, &log.slot_ticks) {
-            (None, None) => {}
-            (Some(clock), Some(ticks)) => {
-                if clock.len() != rows || ticks.len() != rows {
-                    return Err(ArtifactError::video_log(format!(
-                        "log columns differ in length: frame {rows}, slot_clock {}, slot_ticks {}",
-                        clock.len(),
-                        ticks.len()
-                    )));
-                }
-            }
-            _ => {
-                return Err(ArtifactError::video_log(
-                    "slot_clock and slot_ticks must come together",
-                ));
-            }
-        }
-        match (&log.bank_word_12, &log.previous_var10) {
-            (None, None) => {}
-            (Some(word), Some(var10)) => {
-                if word.len() != rows || var10.len() != rows {
-                    return Err(ArtifactError::video_log(format!(
-                        "log columns differ in length: frame {rows}, bank_word_12 {}, previous_var10 {}",
-                        word.len(),
-                        var10.len()
-                    )));
-                }
-            }
-            _ => {
-                return Err(ArtifactError::video_log(
-                    "bank_word_12 and previous_var10 must come together",
-                ));
-            }
-        }
+        validate_paired_columns(
+            rows,
+            "slot_clock",
+            log.slot_clock.as_deref(),
+            "slot_ticks",
+            log.slot_ticks.as_deref(),
+        )?;
+        validate_paired_columns(
+            rows,
+            "bank_word_12",
+            log.bank_word_12.as_deref(),
+            "previous_var10",
+            log.previous_var10.as_deref(),
+        )?;
         let pairs = log.frame.iter().zip(log.frame.iter().skip(1));
         for (index, (&prev, &next)) in pairs.enumerate() {
             if prev.checked_add(1) != Some(next) {
@@ -383,12 +391,7 @@ impl VideoCapture {
                     video.file
                 )));
             }
-            let hex = video.sha256.len() == 64
-                && video
-                    .sha256
-                    .bytes()
-                    .all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'));
-            if !hex {
+            if !is_sha256(&video.sha256) {
                 return Err(ArtifactError::video_log(
                     "video.sha256 is not 64 lower-case hex digits",
                 ));

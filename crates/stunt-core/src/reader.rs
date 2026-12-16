@@ -62,11 +62,18 @@ impl<'a> ByteReader<'a> {
         self.data.is_empty()
     }
 
+    /// Bytes remaining after the cursor; zero when the cursor is at or past the end.
+    #[inline]
+    #[must_use]
+    pub fn remaining(&self) -> usize {
+        self.data.len().saturating_sub(self.pos)
+    }
+
     /// True if at least one byte remains after the cursor.
     #[inline]
     #[must_use]
     pub fn has_more(&self) -> bool {
-        self.pos < self.data.len()
+        self.remaining() > 0
     }
 
     /// Consume `n` bytes, or fail with the buffer length the read needed.
@@ -179,6 +186,20 @@ mod tests {
         assert_eq!(r.read_i32_le(), Ok(-1));
         assert_eq!(r.pos(), 13);
         assert!(!r.has_more());
+    }
+
+    #[test]
+    fn remaining_counts_bytes_after_the_cursor_while_len_is_the_whole_buffer() {
+        let mut r = ByteReader::new(&[1, 2, 3, 4]);
+        assert_eq!(r.len(), 4);
+        assert_eq!(r.remaining(), 4);
+        assert!(!r.is_empty());
+        r.read_u8().expect("first byte");
+        assert_eq!(r.remaining(), 3);
+        r.set_pos(99);
+        assert_eq!(r.remaining(), 0);
+        assert!(!r.has_more());
+        assert!(!r.is_empty(), "the buffer itself is not empty");
     }
 
     #[test]

@@ -172,10 +172,8 @@ pub(super) fn compute_window_scores(
     let max_y = height.saturating_sub(window_size);
     let max_x = width.saturating_sub(window_size);
 
-    let mut y = 0;
-    while y <= max_y {
-        let mut x = 0;
-        while x <= max_x {
+    for y in (0..=max_y).step_by(stride) {
+        for x in (0..=max_x).step_by(stride) {
             win_a.clear();
             win_b.clear();
             let mut touches_mask = false;
@@ -199,10 +197,7 @@ pub(super) fn compute_window_scores(
                     score: compute_window_ssim(&win_a, &win_b, C1_CONSTANT, C2_CONSTANT),
                 });
             }
-
-            x += stride;
         }
-        y += stride;
     }
     scores
 }

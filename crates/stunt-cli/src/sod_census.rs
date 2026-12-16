@@ -322,7 +322,7 @@ fn scan_corpus(root: &Path, scenery_override: Option<(&Path, &[u8])>) -> Scan {
 
     for (scn_path, scn_bytes) in scenery_inputs {
         scan.scenery_files += 1;
-        let audit = scenery_shape_ids(&scn_bytes);
+        let audit = scenery_shape_ids(scn_bytes.as_slice());
         let label = relative_label(root, &scn_path);
         if let Some(stop) = audit.stop {
             scan.scenery_stops.push((label.clone(), stop));

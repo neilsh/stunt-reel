@@ -42,6 +42,11 @@ fn look_named(name: &str) -> Result<PlayerLook, JsValue> {
 /// Loading a film or switching looks rebuilds the scene and the renderer over the same device.
 #[wasm_bindgen]
 #[derive(Debug)]
+#[expect(
+    clippy::struct_excessive_bools,
+    reason = "the player's playback, camera and sound flags are independent page state; \
+              grouping them into a state machine would not remove any of them"
+)]
 pub struct Player {
     kit: Kit,
     canvas: web_sys::HtmlCanvasElement,
@@ -707,7 +712,8 @@ impl Player {
 
 /// Open models the worker fitted, held until [`FittedModels::encode`] encodes them for the page.
 #[wasm_bindgen]
-pub struct FittedModels(stunt_scene::island_features::OpenModels);
+#[derive(Debug)]
+pub struct FittedModels(OpenModels);
 
 #[wasm_bindgen]
 impl FittedModels {
@@ -718,10 +724,15 @@ impl FittedModels {
     }
 }
 
-/// Fits the open models in the open-assets zips `zips`, the base zip first, then any lazy pack's,
-/// drawing props from the packs `order` names (comma-separated, first wins), or the default order
-/// when it is absent.
+/// Fits the open models in the open-assets zips `zips`.
+///
+/// The base zip comes first, then any lazy pack's; props draw from the packs `order` names
+/// (comma-separated, first wins), or the default order when it is absent.
 #[wasm_bindgen]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "wasm-bindgen passes the page's JS arrays by value"
+)]
 pub fn fit_open_models(
     zips: Vec<js_sys::Uint8Array>,
     order: Option<String>,
@@ -737,12 +748,17 @@ pub fn fit_open_models(
 
 /// The packs the open-assets zips `zips` offer: `generated`, then each table in name order.
 #[wasm_bindgen]
+#[expect(
+    clippy::needless_pass_by_value,
+    reason = "wasm-bindgen passes the page's JS arrays by value"
+)]
 pub fn pack_names(zips: Vec<js_sys::Uint8Array>) -> Result<Vec<String>, JsValue> {
     crate::open_models::pack_names(zips.iter().map(js_sys::Uint8Array::to_vec)).map_err(js_error)
 }
 
 /// The default pack order's names, first wins.
 #[wasm_bindgen]
+#[must_use]
 pub fn default_packs() -> Vec<String> {
     stunt_scene::PackOrder::default().names().to_vec()
 }

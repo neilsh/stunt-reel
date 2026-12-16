@@ -68,7 +68,7 @@ use matched::{Matching, ReportFrames};
 use report::{FrameReport, I6Gate, Report};
 use score::{FrameMetrics, RenderFrame, ScorePolicy, score_frame};
 use sheets::{ContactSheets, contact_panels};
-use stunt_parity::{CapturedFrame, FilmCheck, FilmField, FilmId, RenderAdapter};
+use stunt_parity::{ArchiveWaiver, CapturedFrame, FilmCheck, FilmField, FilmId, RenderAdapter};
 
 use crate::parity_artifacts;
 use crate::render_store::RenderStore;
@@ -116,7 +116,7 @@ struct FilmClearance {
 fn check_film(
     capture: &FilmId,
     render: &FilmId,
-    waive_archive: bool,
+    waive_archive: ArchiveWaiver,
 ) -> Result<FilmClearance, ParityError> {
     let archives = || {
         (
@@ -460,7 +460,11 @@ pub fn run(args: &Options) -> Result<(), ParityError> {
     let clearance = check_film(
         &capture.film,
         &store.record().film,
-        args.waive_archive_conflict,
+        if args.waive_archive_conflict {
+            ArchiveWaiver::Waive
+        } else {
+            ArchiveWaiver::Refuse
+        },
     )?;
     if let Some(note) = &clearance.note {
         println!("{note}");

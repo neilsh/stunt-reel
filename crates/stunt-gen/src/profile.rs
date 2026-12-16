@@ -117,17 +117,13 @@ fn without_collinear(points: Vec<[f32; 2]>) -> Vec<[f32; 2]> {
     if n < 3 {
         return points;
     }
+    let (Some(&first), Some(&last)) = (points.first(), points.last()) else {
+        return points;
+    };
+    let previous = std::iter::once(&last).chain(points.iter().take(n.saturating_sub(1)));
+    let next = points.iter().skip(1).chain(std::iter::once(&first));
     let mut out = Vec::with_capacity(n);
-    for i in 0..n {
-        let Some(&b) = points.get(i) else {
-            continue;
-        };
-        let Some(&a) = points.get(i.checked_sub(1).unwrap_or_else(|| n.saturating_sub(1))) else {
-            continue;
-        };
-        let Some(&c) = points.get(i.checked_add(1).filter(|&next| next < n).unwrap_or(0)) else {
-            continue;
-        };
+    for ((&a, &b), &c) in previous.zip(points.iter()).zip(next) {
         let straight = turn(a, b, c).abs() <= STRAIGHT && dot(sub(b, a), sub(c, b)) >= 0.0;
         if !straight {
             out.push(b);

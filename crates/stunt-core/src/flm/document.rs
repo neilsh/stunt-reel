@@ -295,7 +295,7 @@ impl FlmDocument {
                 ));
             }
             if !r.has_more() || tick == EPILOGUE_MARKER {
-                let filler = r.take(r.len() - r.pos())?.to_vec();
+                let filler = r.take(r.remaining())?.to_vec();
                 doc.epilogue = Some(Epilogue {
                     marker: tick,
                     filler,

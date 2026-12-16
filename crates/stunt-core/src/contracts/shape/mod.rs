@@ -700,6 +700,12 @@ impl SodModelIr {
         self.nodes.get(id.0 as usize)
     }
 
+    /// The vertex at `index` in [`Self::vertices`], or `None` when `index` is past them.
+    #[must_use]
+    pub fn vertex(&self, index: u32) -> Option<&SodVertex> {
+        self.vertices.get(index as usize)
+    }
+
     /// Every mesh slice of the shape, in arena order.
     ///
     /// One item per mesh node, empty slices included. A node whose windows leave the

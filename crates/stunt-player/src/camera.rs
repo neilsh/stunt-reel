@@ -10,7 +10,7 @@ use glam::Vec3;
 use stunt_core::contracts::TrajectoryRecord;
 use stunt_core::flm::{FILM_CAMERA_SLOTS, FilmTimeline};
 use stunt_core::scene::ViewCamera;
-use stunt_render::{CameraController, CameraMode};
+use stunt_render::CameraController;
 
 /// Orbit distance limits from the hero, in metres.
 pub const ORBIT_DISTANCE: (f32, f32) = (5.0, 2000.0);
@@ -162,14 +162,11 @@ impl PlayerCamera {
         self.controller.set_authored_transform(*film);
         match choice {
             CameraChoice::Film | CameraChoice::Slot(_) => {
-                self.controller.mode = CameraMode::Authored;
+                self.controller.use_authored();
             }
             CameraChoice::Free => {
                 // The controller seeds the fly camera from the authored camera.
-                self.controller.mode = CameraMode::Authored;
-                self.controller.toggle_mode();
-                self.controller.free_cam.move_speed = FREE_SPEED;
-                self.controller.free_cam.look_sensitivity = FREE_SENSITIVITY;
+                self.controller.use_free_cam(FREE_SPEED, FREE_SENSITIVITY);
             }
             CameraChoice::Orbit => {
                 let offset = Vec3::from(film.eye) - Vec3::from(hero);
@@ -181,7 +178,7 @@ impl PlayerCamera {
                     self.orbit.distance = distance;
                 }
                 self.clamp_orbit();
-                self.controller.mode = CameraMode::FreeCam;
+                self.controller.enter_free_cam();
                 self.place_orbit(hero);
             }
         }
@@ -294,6 +291,7 @@ impl PlayerCamera {
 mod tests {
     use super::*;
     use stunt_core::contracts::{ActorTransform, BankVariables, CameraTransform, PaletteControls};
+    use stunt_render::CameraMode;
 
     fn film() -> ViewCamera {
         ViewCamera {

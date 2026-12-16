@@ -1,6 +1,28 @@
 use super::*;
 
 #[test]
+fn vertex_reads_the_indexed_vertex_and_none_past_them() {
+    let at = |x| SodVertex {
+        position: [x, 0.0, 0.0],
+        normal: [0.0, 1.0, 0.0],
+        palette_index: 7,
+        flags: 0,
+        scenery_class: 0,
+        decal_tie: 0,
+        list_rank: 0,
+        floor_bias: 0.0,
+        true_colour: [0; 4],
+        smooth_normal: [0; 4],
+    };
+    let mut ir = SodModelIr::new("VERTICES");
+    ir.vertices = vec![at(1.0), at(2.0)];
+    assert_eq!(ir.vertex(0), ir.vertices.first());
+    assert_eq!(ir.vertex(1).map(|v| v.position), Some([2.0, 0.0, 0.0]));
+    assert_eq!(ir.vertex(2), None);
+    assert_eq!(ir.vertex(u32::MAX), None);
+}
+
+#[test]
 fn decode_record_keeps_stream_provenance() {
     let header = SodHeader {
         bounding_size: 100,

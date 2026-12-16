@@ -3,7 +3,7 @@
 use std::fs;
 
 use serde_json::json;
-use stunt_parity::{AdapterClass, FilmId, RenderAdapter};
+use stunt_parity::{AdapterClass, ArchiveWaiver, FilmId, RenderAdapter};
 
 use super::Options;
 use super::loss::LOSS_CLASSES;
@@ -709,7 +709,7 @@ fn a_capture_without_an_archive_hash_scores_and_says_the_archive_was_not_checked
             .get("archive_conflict_waived")
             .is_none()
     );
-    let clearance = super::check_film(&capture, &render, false).unwrap();
+    let clearance = super::check_film(&capture, &render, ArchiveWaiver::Refuse).unwrap();
     assert_eq!(
         clearance.note.as_deref(),
         Some("[parity] archive not checked: the capture records no archive hash")

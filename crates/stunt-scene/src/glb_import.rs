@@ -115,6 +115,7 @@ fn decode_png(encoded: Vec<u8>) -> Result<Texture, image::ImageError> {
 }
 
 /// `image` as a [`Texture`], RGB and RGBA kept as decoded, as `gltf::import` keeps them.
+#[must_use]
 pub fn texture(image: image::DynamicImage) -> Texture {
     let channels = match &image {
         image::DynamicImage::ImageRgb8(_) => 3,
