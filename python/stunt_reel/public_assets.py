@@ -4,7 +4,8 @@
 URL it is served under, its key, sha256 and size. :func:`build_zip` makes the same bytes from
 the same files on any machine. :func:`download` reads it from the private bucket when the R2
 variables are set (a cloud session, the Pages deploy), else from the site with no credentials;
-:func:`fetch` unpacks it into ``<data root>/playone-dist/``.
+:func:`fetch` unpacks it into ``<data root>/playone-dist/``, recording the sha256 of every file
+it extracted beside its pin and re-verifying that record before skipping a folder.
 """
 
 from __future__ import annotations
@@ -27,7 +28,9 @@ from stunt_reel.cloud_assets import (
     _credentials,
     _curl,
     _redacted,
+    check_hashes,
     curl_config,
+    write_hash_record,
 )
 from stunt_reel.dataroot import REPO_ROOT
 
@@ -35,6 +38,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping, Sequence
 
 __all__ = [
+    "HASHES_FILE",
     "INTO",
     "KIT_FILES",
     "MANIFEST_PATH",
@@ -72,6 +76,9 @@ INTO = "playone-dist"
 
 #: The file fetch writes in :data:`INTO` naming the key it came from.
 PIN_FILE = ".public-assets-pin"
+
+#: The file fetch writes in :data:`INTO` recording the sha256 of every extracted file (#2608).
+HASHES_FILE = ".public-assets-hashes"
 
 #: Every member's zip timestamp, the earliest a zip can hold, so a rebuild is byte-identical.
 _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
@@ -209,14 +216,16 @@ def download(pin: Pin, work: Path, env: Mapping[str, str], *, run: CurlRunner = 
 def fetch(pin: Pin, data_root: Path, env: Mapping[str, str], *, run: CurlRunner = _curl) -> str:
     """Puts the pinned kit in ``<data_root>/playone-dist/``; returns one line saying what it did.
 
-    A folder holding the pinned key is kept; one holding another key is replaced; one without
-    :data:`PIN_FILE` is left alone, since fetch did not write it. Raises CloudAssetsError when
-    :func:`download` fails or the zip cannot be unpacked.
+    A folder holding the pinned key and matching every file of its :data:`HASHES_FILE` record is
+    kept; one holding another key, a missing or mismatched recorded file, or a pin without a
+    record is deleted and downloaded once more; one without :data:`PIN_FILE` is left alone,
+    since fetch did not write it. Raises CloudAssetsError when :func:`download` fails or the zip
+    cannot be unpacked.
     """
     into = data_root / INTO
     held = _held_pin(into)
-    if into.exists() and held == pin.key:
-        return f"skipped playone-dist: {into} holds its pin"
+    if into.exists() and held == pin.key and check_hashes(into, HASHES_FILE) is None:
+        return f"skipped playone-dist: {into} holds its pin and every recorded file matches"
     if into.exists() and held is None:
         return f"skipped playone-dist: {into} exists without {PIN_FILE}, so fetch leaves it"
     data = download(pin, data_root, env, run=run)
@@ -228,6 +237,7 @@ def fetch(pin: Pin, data_root: Path, env: Mapping[str, str], *, run: CurlRunner 
             _check_members(zf.namelist(), into)
             zf.extractall(new)
         (new / PIN_FILE).write_text(f"{pin.key}\n", encoding="utf-8", newline="\n")
+        write_hash_record(new, HASHES_FILE, skip=(PIN_FILE, HASHES_FILE))
         if into.exists():
             shutil.rmtree(into)
         new.rename(into)

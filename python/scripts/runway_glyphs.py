@@ -34,15 +34,38 @@ CHARS = "0123456789CLR"
 EPS = 1e-6
 
 
-def font_path() -> Path:
-    """The pinned font, downloaded on first use."""
-    if not FONT.exists():
-        FONT.parent.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(URL) as response:
-            FONT.write_bytes(response.read())
+def download_font() -> bytes:
+    """The pinned font's bytes from :data:`URL`."""
+    with urllib.request.urlopen(URL) as response:
+        return bytes(response.read())
+
+
+def _fetch_font() -> None:
+    """Writes a fresh download of the font to :data:`FONT`."""
+    FONT.parent.mkdir(parents=True, exist_ok=True)
+    FONT.write_bytes(download_font())
+
+
+def _font_problem() -> str | None:
+    """The hash error for :data:`FONT`, or ``None`` when its bytes match :data:`SHA256`."""
     digest = hashlib.sha256(FONT.read_bytes()).hexdigest()
-    if digest != SHA256:
-        sys.exit(f"{FONT}: sha256 {digest}, expected {SHA256}")
+    if digest == SHA256:
+        return None
+    return f"{FONT}: sha256 {digest}, expected {SHA256}"
+
+
+def font_path() -> Path:
+    """The pinned font, downloaded on first use; a mismatched file is deleted and fetched once more."""
+    if not FONT.exists():
+        _fetch_font()
+    error = _font_problem()
+    if error is not None:
+        FONT.unlink(missing_ok=True)
+        _fetch_font()
+        error = _font_problem()
+        if error is not None:
+            FONT.unlink(missing_ok=True)
+            sys.exit(error)
     return FONT
 
 

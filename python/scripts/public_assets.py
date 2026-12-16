@@ -4,9 +4,11 @@
 into ``target/public-assets/``, rewrites the pin in ``manifests/public-assets.toml`` and prints
 the owner's wrangler upload command to the private bucket; commit the manifest. ``fetch``
 downloads the pinned zip, from the private bucket when ``R2_ACCOUNT_ID`` is set and from the
-site with no credentials otherwise, and unpacks it into ``<data root>/playone-dist/``. ``stage
-DIR`` writes the zip from the private bucket to ``DIR/<key>`` for the Pages deploy. ``status``
-shows the pin and whether the data root holds it.
+site with no credentials otherwise, re-verifies every recorded extracted-file sha256 before
+skipping its folder, replaces a folder whose cache fails or lacks the record, and unpacks it
+into ``<data root>/playone-dist/``. ``stage DIR`` writes the zip from the private bucket to
+``DIR/<key>`` for the Pages deploy. ``status`` shows the pin and whether the data root holds
+it.
 
 Exit status: 0 done, 1 the kit could not be built, fetched or staged, 2 the R2 variables are
 half set.

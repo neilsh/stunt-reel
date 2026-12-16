@@ -39,11 +39,11 @@ A session built lavapipe from Mesa's source, allowed per issue: [Build Mesa in a
 ## The SessionStart hook
 
 The repo's SessionStart hook (`.claude/settings.json`) runs `mise run cloud-session-start` on every session start and resume.
-Outside a cloud session (`CLAUDE_CODE_REMOTE` unset) it does nothing; in one it runs the cloud setup again, then `mise run cloud-assets -- fetch --replace-unmarked`, `mise run game-builds` and `mise run superset-all`, with the environment variables set.
+Outside a cloud session (`CLAUDE_CODE_REMOTE` unset) it does nothing; in one it runs the cloud setup again, then `mise run cloud-assets -- fetch --replace-unmarked`, `mise run cloud-assets -- verify --cache`, `mise run game-builds` and `mise run superset-all`, with the environment variables set.
 `game-builds` makes `builds/unpatched` and `builds/patch3` from `corpus/stuntisl` and `corpus/patches`, the builds the reference rows name.
 The unpatched tree lacks the music files the corpus archive leaves out, and the Patch 3 tree lacks its six `.XMI`/`.XMM`/`.XMP` files; otherwise each has a full-corpus build's file list, and Patch 3's five replaced files are byte-identical to it _Source: [the builds' file lists](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-08-the-cloud-builds-file-lists)._
 The setup script's install stamp outlives a pin change, so the rerun is what brings a new pin; work already done costs nothing, while a new kache pin clears the old store and its `.warmed` marker, so the warm runs on that rerun and counts against the hook's 600 s budget ([The Rust build cache](cloud-rust-build-cache.md)).
-A new session can find an earlier session's archive folders already in its data root (mechanism unknown), so fetch replaces each one that holds another pin ([ADR 0042](adr/0042-fetch-replaces-a-folder-it-wrote-when-the-pin-changes.md)).
+A new session can find an earlier session's archive folders already in its data root (mechanism unknown), so fetch replaces each one that holds another pin, a missing or mismatched recorded file, or a legacy pin without per-file hash records ([ADR 0042](adr/0042-fetch-replaces-a-folder-it-wrote-when-the-pin-changes.md)).
 The hook prints one line to the session, `ready` or `FAILED`, and appends the rest to `/tmp/cloud-session-start.log` under a `== <UTC time> <commit> ==` line per run, so a rerun keeps the startup run's output.
 
 A second hook, `mise run session-environment`, prints the session's environment at start, resume, clear and compaction, and in a cloud session the file to read ([`working-in-an-environment`](../.agents/skills/working-in-an-environment/SKILL.md)).
@@ -60,8 +60,10 @@ The real fix is upstream: the harness exporting `UV_SYSTEM_CERTS` instead (issue
 
 ## Fetching
 
-Fetch writes `.cloud-assets-pin`, the archive's key, into each folder it unpacks.
-It skips a folder whose pin file names the pinned key and replaces one naming another, so a session takes a newer pin at its next start or resume.
+Fetch writes `.cloud-assets-pin`, the archive's key, and `.cloud-assets-hashes`, the sha256 of every extracted file, into each folder it unpacks.
+It skips a folder only when its pin file names the pinned key and every file of its hash record exists and matches that hash.
+A missing file, a hash mismatch, a legacy pin without a hash record, or a pin naming another key makes fetch replace the folder from a fresh download and write fresh records, so a session takes a newer pin at its next start or resume.
+The hash record and pin file stay out of packed archives, as the pin file already did.
 It never touches a folder without a pin file, such as the primary machine's corpus, unless given `--replace-unmarked`, which the SessionStart hook alone passes ([ADR 0042](adr/0042-fetch-replaces-a-folder-it-wrote-when-the-pin-changes.md)).
 An archive marked `on_demand = true` in the manifest is left out of a bare `fetch` and `verify`, so the hook skips it ([ADR 0039](adr/0039-cloud-sessions-fetch-pinned-game-archives.md#amendment-2026-11-27-on-demand-archives)).
 The video captures are such archives, one per film: fetch one with `mise run cloud-assets -- fetch captures-video-<film>` (for example `captures-video-ctry`), which unpacks `capture.avi` and `meta.json` (and `stream.mkv` and `stream.json`) into `captures-video/<slug>/` of the data root (`captures-video/vault-ctry/` for `captures-video-ctry`).
@@ -77,10 +79,13 @@ An archive with no pin stops `fetch` with `has no pin`.
 `mise run cloud-assets -- status` shows each pin and what its folder holds, reading nothing remote.
 From `fetch`, exit 2 means `R2_ACCOUNT_ID`, or one half of the key pair, is unset, and a 403 means the key pair or the network secret cannot read the bucket.
 
-Fetch skips a folder that already holds its pin, so a resumed container proves nothing about R2.
+Fetch re-hashes the files it recorded before skipping a folder, so a resumed container catches a tampered or incomplete cache, but it never contacts R2.
 `mise run cloud-assets -- verify [ARCHIVE...]` downloads each pinned archive (all when none is named) into a fresh temporary directory, signed as `fetch` signs it, checks its sha256 and that it unpacks, prints one line per archive (`verified`, or the failing step and its error) and deletes the directory.
 It never reads or writes the data root, and exits 1 if any archive fails, 2 if the R2 variables are unset.
 Use it to check a new or resumed cloud environment.
+`mise run cloud-assets -- verify --cache [ARCHIVE...]` instead checks the data-root folders against their pins and recorded per-file hashes without downloading, needing no credentials or network, and never modifying the data root.
+It selects archives as `fetch` does (named ones, or every archive not marked `on_demand`), prints one line per archive (`verified`, absent, or the failing invalid pin or record and missing or mismatched file) and exits 1 if any selected archive is absent or fails, including a folder without a pin, a legacy pin without per-file hash records, or an unpinned archive.
+The SessionStart hook runs it after `fetch --replace-unmarked` and before `game-builds`.
 
 ## Running the emulator
 

@@ -33,6 +33,7 @@ if TYPE_CHECKING:
 
 __all__ = [
     "CURL_ARGV",
+    "HASHES_FILE",
     "KEY_PAIR_ENV",
     "MANIFEST_PATH",
     "PIN_FILE",
@@ -45,6 +46,7 @@ __all__ = [
     "Manifest",
     "MissingCredentials",
     "archive_named",
+    "check_hashes",
     "check_manifest_sources",
     "check_references",
     "curl_config",
@@ -53,13 +55,16 @@ __all__ = [
     "manifest_text",
     "pack",
     "put",
+    "read_hash_record",
     "read_manifest",
     "select_files",
     "status",
     "tar_bytes",
     "upload",
     "verify",
+    "verify_cache",
     "with_archive",
+    "write_hash_record",
 ]
 
 #: zstd level of every archive (spec decision 5).
@@ -80,6 +85,9 @@ REST_HOST = "api.cloudflare.com"
 
 #: The file in each folder fetch unpacked that names the key it came from (ADR 0042).
 PIN_FILE = ".cloud-assets-pin"
+
+#: The file in each folder fetch unpacked recording the sha256 of every extracted file (#2608).
+HASHES_FILE = ".cloud-assets-hashes"
 
 #: curl reads the whole request, the key pair included, from the config on standard input.
 CURL_ARGV = ("curl", "--silent", "--show-error", "--fail", "--config", "-")
@@ -251,8 +259,8 @@ def select_files(
     used = [False] * len(archive.include)
     chosen = []
     for path in found:
-        if path.lower() == PIN_FILE:
-            continue  # fetch's record of a cloud tree (ADR 0042), not game data
+        if path.lower() in {PIN_FILE, HASHES_FILE}:
+            continue  # fetch's pin and hash record of a cloud tree (ADR 0042), not game data
         included = _matches(path, archive.include)
         used = [a or b for a, b in zip(used, included, strict=True)]
         if any(included) and not any(_matches(path, archive.exclude)):
@@ -553,6 +561,84 @@ def _download(
     return data
 
 
+def _file_hashes(folder: Path, skip: Collection[str]) -> dict[str, str]:
+    """The sha256 of every file under *folder*, keyed by POSIX path, skipping *skip* names (lowercase)."""
+    skipped = {name.lower() for name in skip}
+    hashes = {}
+    for path in sorted(folder.rglob("*")):
+        if not path.is_file():
+            continue
+        rel = path.relative_to(folder).as_posix()
+        if rel.lower() in skipped:
+            continue
+        hashes[rel] = hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashes
+
+
+def write_hash_record(folder: Path, record_name: str, *, skip: Collection[str] = ()) -> None:
+    """Writes the sha256 of every file under *folder* to *folder*/*record_name*, one sorted line each."""
+    hashes = _file_hashes(folder, skip)
+    text = "".join(f"{digest} {rel}\n" for rel, digest in sorted(hashes.items()))
+    (folder / record_name).write_text(text, encoding="utf-8", newline="\n")
+
+
+def read_hash_record(folder: Path, record_name: str) -> dict[str, str] | None:
+    """The per-file sha256 record *folder*/*record_name* holds, or ``None`` when absent or empty.
+
+    Raises:
+        CloudAssetsError: the record cannot be read or holds a malformed line.
+    """
+    record = folder / record_name
+    try:
+        text = record.read_text(encoding="utf-8")
+    except FileNotFoundError, NotADirectoryError:
+        return None
+    except OSError as err:
+        raise CloudAssetsError(f"cannot read {record}: {err}") from err
+    if not text.strip():
+        return None
+    hashes: dict[str, str] = {}
+    for line in text.splitlines():
+        digest, space, rel = line.partition(" ")
+        path = PurePosixPath(rel)
+        if (
+            not space
+            or not rel
+            or len(digest) != 64
+            or any(ch not in "0123456789abcdef" for ch in digest)
+            or path.is_absolute()
+            or ".." in path.parts
+            or "\\" in rel
+            or rel in hashes
+        ):
+            raise CloudAssetsError(f"{record}: malformed hash record line {line!r}")
+        hashes[rel] = digest
+    return hashes
+
+
+def check_hashes(folder: Path, record_name: str) -> str | None:
+    """Why *folder* disagrees with its per-file hash record, or ``None`` when every recorded file matches.
+
+    A missing, empty or malformed record, an absent recorded file and one whose sha256 differs
+    each return a message naming the record or file.
+    """
+    record = folder / record_name
+    try:
+        hashes = read_hash_record(folder, record_name)
+    except CloudAssetsError as err:
+        return str(err)
+    if hashes is None:
+        return f"{record} is absent: no per-file hash record"
+    for rel, digest in sorted(hashes.items()):
+        path = folder / rel
+        if not path.is_file():
+            return f"{path} is missing"
+        actual = hashlib.sha256(path.read_bytes()).hexdigest()
+        if actual != digest:
+            return f"{path} differs from its recorded sha256"
+    return None
+
+
 def _held_pin(into: Path) -> str | None:
     """The key *into*'s :data:`PIN_FILE` records, or ``None`` when fetch did not write *into*."""
     try:
@@ -564,12 +650,22 @@ def _held_pin(into: Path) -> str | None:
     return held or None
 
 
+def _cache_problem(into: Path, archive: Archive) -> str | None:
+    """Why *into* does not match *archive*'s pin and hash record, or ``None`` when it does."""
+    held = _held_pin(into)
+    if held is None:
+        return f"{into / PIN_FILE} is absent"
+    if held != archive.key:
+        return f"{into} holds {held}, not the pin {archive.key}"
+    return check_hashes(into, HASHES_FILE)
+
+
 def _delete_pin_last(folder: Path) -> None:
-    """Deletes *folder*, its :data:`PIN_FILE` last, so a delete that stops keeps the pin."""
+    """Deletes *folder*, its pin and hash record last, so a delete that stops keeps the pin."""
     if folder.is_symlink() or folder.is_junction():
         raise OSError(f"{folder} is a link")
     for child in folder.iterdir():
-        if child.name.lower() == PIN_FILE:
+        if child.name.lower() in {PIN_FILE, HASHES_FILE}:
             continue
         if child.is_dir() and not (child.is_symlink() or child.is_junction()):
             shutil.rmtree(child)
@@ -609,7 +705,7 @@ def _restore_nested(into: Path, new: Path, moved: list[Path]) -> None:
 
 
 def _extract(archive: Archive, data: bytes, into: Path, *, replace_unmarked: bool) -> None:
-    """Unpacks *data* and its :data:`PIN_FILE` into ``<into>.new/``, then moves that to *into*.
+    """Unpacks *data* with its :data:`PIN_FILE` and :data:`HASHES_FILE` into ``<into>.new/``, then moves it to *into*.
 
     A folder in an existing *into* that holds its own pin file moves into ``<into>.new/`` first,
     and back again if a later step fails. *into* is then deleted just before the rename, its pin
@@ -633,6 +729,7 @@ def _extract(archive: Archive, data: bytes, into: Path, *, replace_unmarked: boo
         (new / PIN_FILE).write_text(f"{archive.key}\n", encoding="utf-8", newline="\n")
         with tarfile.open(fileobj=io.BytesIO(compression.zstd.decompress(data))) as tar:
             tar.extractall(new, filter="data")
+        write_hash_record(new, HASHES_FILE, skip=(PIN_FILE, HASHES_FILE))
         if into.exists():
             step = f"keep the archive folders nested in {into}"
             _move_nested_pinned(into, new, moved)
@@ -657,12 +754,13 @@ def fetch(
 ) -> list[str]:
     """Puts each archive of *names* (every archive not on demand when empty) in its folder.
 
-    A folder that already holds the archive is left alone.
-
-    A folder whose :data:`PIN_FILE` names the pinned key is kept, and one naming another key is
-    replaced (ADR 0042). A folder without one is never touched, since fetch did not write it,
-    unless *replace_unmarked*, for a data root that fetch alone filled (a cloud session's).
-    Returns one line per archive: ``fetched``, ``replaced`` or ``skipped``.
+    A folder whose :data:`PIN_FILE` names the pinned key is skipped only when every file of its
+    :data:`HASHES_FILE` record exists and matches its recorded sha256; a missing file, mismatch
+    or pin without a record (a legacy pin) is replaced from a fresh download and recorded again.
+    One naming another key is replaced too (ADR 0042). A folder without a pin file is never
+    touched, since fetch did not write it, unless *replace_unmarked*, for a data root that fetch
+    alone filled (a cloud session's). Returns one line per archive: ``fetched``, ``replaced`` or
+    ``skipped``.
 
     Raises:
         MissingCredentials: a download is needed and :data:`REQUIRED_ENV` or half of
@@ -676,9 +774,14 @@ def fetch(
         into = data_root / archive.into
         held = _held_pin(into)
         existed = into.exists()
+        problem: str | None = None
         if existed and held == archive.key:
-            lines.append(f"skipped {name}: {into} holds its pin")
-            continue
+            problem = check_hashes(into, HASHES_FILE)
+            if problem is None:
+                lines.append(
+                    f"skipped {name}: {into} holds its pin and every recorded file matches"
+                )
+                continue
         if existed and held is None and not replace_unmarked:
             lines.append(f"skipped {name}: {into} exists without {PIN_FILE}, so fetch leaves it")
             continue
@@ -690,7 +793,10 @@ def fetch(
         data = _download(manifest, archive, archive.key, data_root, env, run)
         _extract(archive, data, into, replace_unmarked=replace_unmarked)
         if existed:
-            lines.append(f"replaced {name}: {into} held {held or f'no {PIN_FILE}'}")
+            if problem is not None:
+                lines.append(f"replaced {name}: {into} held its pin but {problem}")
+            else:
+                lines.append(f"replaced {name}: {into} held {held or f'no {PIN_FILE}'}")
         else:
             lines.append(f"fetched {name} -> {into}")
     return lines
@@ -737,6 +843,41 @@ def verify(
                 lines.append(f"FAILED {name}: {step}: {err}")
                 ok = False
                 continue
+        lines.append(f"verified {name}: {archive.key}")
+    return lines, ok
+
+
+def verify_cache(
+    manifest: Manifest, names: Sequence[str], data_root: Path
+) -> tuple[list[str], bool]:
+    """Checks each archive of *names* (all not on demand when empty) in the data root, without downloading.
+
+    Re-hashes every recorded file of each folder against its :data:`PIN_FILE` and
+    :data:`HASHES_FILE`, reading the data root and modifying nothing, with no credentials or
+    network. Returns one line per archive (``verified``, or ``FAILED`` naming the absent folder,
+    invalid pin or record, or missing or mismatched file) and whether all passed.
+
+    Raises:
+        CloudAssetsError: no such archive.
+    """
+    lines = []
+    ok = True
+    for name in names or default_names(manifest):
+        archive = archive_named(manifest, name)
+        if archive.key is None or archive.sha256 is None or archive.bytes is None:
+            lines.append(f"FAILED {name}: no pin in {MANIFEST_PATH.name}")
+            ok = False
+            continue
+        into = data_root / archive.into
+        if not into.exists():
+            lines.append(f"FAILED {name}: {into} is absent")
+            ok = False
+            continue
+        problem = _cache_problem(into, archive)
+        if problem is not None:
+            lines.append(f"FAILED {name}: {problem}")
+            ok = False
+            continue
         lines.append(f"verified {name}: {archive.key}")
     return lines, ok
 

@@ -104,16 +104,39 @@ def snap(v: float) -> float:
     return 0.0 if abs(v) < 1e-5 else 1.0 if abs(v - 1.0) < 1e-5 else v
 
 
-def ensure_font() -> None:
-    """Downloads the font once and refuses a file whose hash is not the pinned one."""
-    if not FONT.is_file():
-        FONT.parent.mkdir(parents=True, exist_ok=True)
-        with urllib.request.urlopen(FONT_URL) as r:
-            FONT.write_bytes(r.read())
-    pinned = tomllib.loads((PACK / "PACK.toml").read_text(encoding="utf-8"))["font"]["sha256"]
+def download_font() -> bytes:
+    """The pinned font's bytes from :data:`FONT_URL`."""
+    with urllib.request.urlopen(FONT_URL) as response:
+        return bytes(response.read())
+
+
+def _fetch_font() -> None:
+    """Writes a fresh download of the font to :data:`FONT`."""
+    FONT.parent.mkdir(parents=True, exist_ok=True)
+    FONT.write_bytes(download_font())
+
+
+def _font_problem(pinned: str) -> str | None:
+    """The hash error for :data:`FONT`, or ``None`` when its bytes match *pinned*."""
     digest = hashlib.sha256(FONT.read_bytes()).hexdigest()
-    if digest != pinned:
-        sys.exit(f"{FONT}: sha256 {digest}, PACK.toml pins {pinned}")
+    if digest == pinned:
+        return None
+    return f"{FONT}: sha256 {digest}, PACK.toml pins {pinned}"
+
+
+def ensure_font() -> None:
+    """Downloads the pinned font; a mismatched cached or fresh file is deleted and fetched once more."""
+    pinned = tomllib.loads((PACK / "PACK.toml").read_text(encoding="utf-8"))["font"]["sha256"]
+    if not FONT.is_file():
+        _fetch_font()
+    error = _font_problem(pinned)
+    if error is not None:
+        FONT.unlink(missing_ok=True)
+        _fetch_font()
+        error = _font_problem(pinned)
+        if error is not None:
+            FONT.unlink(missing_ok=True)
+            sys.exit(error)
 
 
 def ensure_venv() -> Path:
