@@ -30,7 +30,7 @@ __all__ = [
 ]
 
 #: Builds the release binary; ``parity_pipeline.build_release`` runs the same command.
-BUILD_ARGV: tuple[str, ...] = ("cargo", "build", "--release", "-p", "stunt-cli")
+BUILD_ARGV: tuple[str, ...] = ("cargo", "build", "--release", "--locked", "-p", "stunt-cli")
 
 #: ``stuntreel link``'s exit code for an archive with no manifest (``EXIT_NOT_LINKABLE`` in Rust).
 EXIT_NOT_LINKABLE = 3

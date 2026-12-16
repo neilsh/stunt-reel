@@ -1,0 +1,178 @@
+"""Every cargo invocation in mise.toml tasks and python/ passes ``--locked`` or ``--frozen``.
+
+An unlocked cargo command can resolve dependencies or rewrite ``Cargo.lock`` (#2604). The
+scanner reads mise.toml task ``run`` strings and Python AST command lists or argv constants;
+it ignores comments, docstrings and log or print text. Only two invocations are exempt:
+``cargo deny`` (which rejects ``--locked``) and ``cargo +nightly fuzz`` commands (the separate
+``fuzz/`` workspace, #2615).
+"""
+
+from __future__ import annotations
+
+import ast
+import shlex
+import tomllib
+from pathlib import Path
+from typing import Any
+
+import pytest
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+PYTHON_ROOT = REPO_ROOT / "python"
+
+LOCK_FLAGS = frozenset({"--locked", "--frozen"})
+SHELL_OPERATORS = frozenset({"&&", "||", ";", "|", "&"})
+
+
+def _allowed(args: list[str]) -> bool:
+    """Whether cargo *args* carry a lock flag or are one of the two documented exemptions."""
+    if any(arg in LOCK_FLAGS for arg in args):
+        return True
+    words = [arg for arg in args if not arg.startswith("-")]
+    if words and words[0] == "deny":
+        return True
+    return len(words) >= 2 and words[0].startswith("+") and words[1] == "fuzz"
+
+
+def _shell_tokens(command: str) -> list[str]:
+    lexer = shlex.shlex(command, posix=True, punctuation_chars=";&|")
+    lexer.whitespace_split = True
+    return list(lexer)
+
+
+def _shell_offenders(command: str, where: str) -> list[str]:
+    tokens = _shell_tokens(command)
+    offenders: list[str] = []
+    index = 0
+    while index < len(tokens):
+        if Path(tokens[index]).name not in {"cargo", "cargo.exe"}:
+            index += 1
+            continue
+        args: list[str] = []
+        index += 1
+        while index < len(tokens) and tokens[index] not in SHELL_OPERATORS:
+            args.append(tokens[index])
+            index += 1
+        if not _allowed(args):
+            offenders.append(f"{where}: cargo {' '.join(args)}")
+    return offenders
+
+
+def _commands(run: Any) -> list[str]:
+    if isinstance(run, str):
+        return [run]
+    if isinstance(run, list):
+        return [command for item in run for command in _commands(item)]
+    return []
+
+
+def _mise_offenders(text: str) -> list[str]:
+    tasks: dict[str, Any] = tomllib.loads(text)["tasks"]
+    offenders: list[str] = []
+    for name, task in tasks.items():
+        for command in _commands(task.get("run")):
+            if "cargo" in command:
+                offenders.extend(_shell_offenders(command, f"mise.toml task {name}"))
+    return offenders
+
+
+def _is_cargo_marker(node: ast.expr) -> bool:
+    """Whether an argv element resolves the cargo executable."""
+    if isinstance(node, ast.Constant) and node.value == "cargo":
+        return True
+    if isinstance(node, ast.BoolOp):
+        return any(_is_cargo_marker(value) for value in node.values)
+    if isinstance(node, ast.Call):
+        func = node.func
+        name = (
+            func.id
+            if isinstance(func, ast.Name)
+            else func.attr
+            if isinstance(func, ast.Attribute)
+            else ""
+        )
+        return name in {"tool", "which"} and bool(node.args) and _is_cargo_marker(node.args[0])
+    return False
+
+
+def _python_offenders(source: str, filename: str) -> list[str]:
+    tree = ast.parse(source, filename=filename)
+    offenders: list[str] = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.List | ast.Tuple) or not node.elts:
+            continue
+        if not _is_cargo_marker(node.elts[0]):
+            continue
+        args = [
+            element.value
+            for element in node.elts[1:]
+            if isinstance(element, ast.Constant) and isinstance(element.value, str)
+        ]
+        if not _allowed(args):
+            offenders.append(f"{filename}:{node.lineno}: cargo {' '.join(args)}")
+    return offenders
+
+
+def test_every_mise_cargo_invocation_is_locked() -> None:
+    offenders = _mise_offenders((REPO_ROOT / "mise.toml").read_text(encoding="utf-8"))
+    assert offenders == [], f"pass --locked or --frozen: {offenders}"
+
+
+def test_the_fmt_tasks_pass_locked_before_the_subcommand() -> None:
+    """``cargo fmt`` rejects ``--locked`` after the subcommand, so it goes before it."""
+    tasks: dict[str, Any] = tomllib.loads((REPO_ROOT / "mise.toml").read_text(encoding="utf-8"))[
+        "tasks"
+    ]
+    assert tasks["fmt-rust"]["run"] == "cargo --locked fmt"
+    assert tasks["fmt-check-rust"]["run"] == "cargo --locked fmt --check"
+
+
+def test_every_python_cargo_invocation_is_locked() -> None:
+    files = sorted(PYTHON_ROOT.rglob("*.py"))
+    assert files, "no Python modules found under python/"
+    offenders = [
+        offender
+        for path in files
+        for offender in _python_offenders(
+            path.read_text(encoding="utf-8"), path.relative_to(REPO_ROOT).as_posix()
+        )
+    ]
+    assert offenders == [], f"pass --locked or --frozen: {offenders}"
+
+
+def test_the_scanner_flags_an_unlocked_python_invocation() -> None:
+    source = 'ARGV = ("cargo", "build", "--release", "-p", "stunt-cli")\n'
+    offenders = _python_offenders(source, "synthetic.py")
+    assert offenders == ["synthetic.py:1: cargo build --release -p stunt-cli"]
+
+
+def test_the_scanner_flags_an_unlocked_mise_task() -> None:
+    text = '[tasks.example]\nrun = "cargo doc --workspace"\n'
+    assert _mise_offenders(text) == ["mise.toml task example: cargo doc --workspace"]
+
+
+@pytest.mark.parametrize(
+    "source",
+    [
+        'ARGV = ("cargo", "build", "--locked")\n',
+        'ARGV = ["cargo", "--frozen", "build"]\n',
+        'ARGV = ["cargo", "deny", "check"]\n',
+        'ARGV = ["cargo", "+nightly", "fuzz", "run"]\n',
+        '"""cargo build --release"""\nprint("cargo build --release")\n',
+    ],
+)
+def test_the_scanner_accepts_locked_and_exempt_invocations(source: str) -> None:
+    assert _python_offenders(source, "synthetic.py") == []
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        '[tasks.example]\nrun = "cargo --locked fmt --check"\n',
+        '[tasks.example]\nrun = "cargo deny check"\n',
+        '[tasks.example]\nrun = "cargo +nightly fuzz run"\n',
+        '[tasks.example]\ndescription = "cargo doc --workspace"\n',
+    ],
+)
+def test_the_mise_scanner_accepts_locked_and_exempt_invocations(text: str) -> None:
+    assert _mise_offenders(text) == []
