@@ -100,7 +100,7 @@ fn actor(id: u32, shape_id: u16, position: [f32; 3], casts_shadow: bool) -> Acto
 
 /// A 3 m slab [`HEIGHT`] up over the origin, when `slab`, over a 40 m ground, under the sun of
 /// variable 13 `sun`; the slab casts PLAYONE's flat shadow when `flat_shadow`.
-fn scene(slab: bool, flat_shadow: bool, sun: u16) -> FilmScene {
+pub(crate) fn scene(slab: bool, flat_shadow: bool, sun: u16) -> FilmScene {
     scene_on(slab, flat_shadow, sun, false)
 }
 
