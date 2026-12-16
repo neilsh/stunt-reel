@@ -111,7 +111,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
-          version: 2026.10.12
+          version: 2026.12.9
           # The full backend id, as for the Kaitai compiler: the bare `actionlint` name resolves
           # to the deprecated aqua registry entry, which has no lockfile URL.
           install_args: github:rhysd/actionlint
@@ -227,7 +227,7 @@ jobs:
           dpkg-query -W mesa-vulkan-drivers libllvm20 libvulkan1
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
-          version: 2026.10.12
+          version: 2026.12.9
           # java and the Kaitai compiler are not optional: the gate's `test-py` step sets
           # STUNT_REQUIRE_KSC=1, so a missing compiler fails the schema contract test rather
           # than skipping it. prek is likewise required (STUNT_REQUIRE_PREK=1), and runs the
@@ -477,7 +477,7 @@ jobs:
           dpkg-query -W mesa-vulkan-drivers libllvm20 libvulkan1
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
-          version: 2026.10.12
+          version: 2026.12.9
           # rust brings the llvm-tools component mise.toml names; cargo-llvm-cov itself comes
           # from the prebuilt binary below, as cargo-deny does in `deny`, not from mise's
           # source build.
@@ -609,7 +609,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
-          version: 2026.10.12
+          version: 2026.12.9
           install_args: python
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -664,7 +664,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
-          version: 2026.10.12
+          version: 2026.12.9
           install_args: python uv
       - name: Install Python environment
         run: uv sync --locked --all-groups
@@ -686,7 +686,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
-          version: 2026.10.12
+          version: 2026.12.9
           # Java, the Kaitai compiler and prek keep this run's pytest selection identical to the
           # Ubuntu gate's, instead of letting the schema contract and commit-hook tests skip.
           install_args: rust python uv java github:kaitai-io/kaitai_struct_compiler prek
@@ -771,7 +771,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
-          version: 2026.10.12
+          version: 2026.12.9
           install_args: bun rust
       - uses: taiki-e/install-action@86f7a0ffb25f40114606501a311ebcfaf882ea32 # v2.88.0
         with:
