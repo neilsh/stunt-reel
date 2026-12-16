@@ -73,6 +73,7 @@ site/public/media/
 # The player's open-assets zip, built by mise run open-assets.
 site/public/open/
 
-# glb-check's validator dependencies (npm ci in tools/glb-check)
+# JavaScript dependencies installed by the glb-check task and the Pages load-figures job
 tools/glb-check/node_modules/
+tools/open-model-budget/node_modules/
 site/src/wasm/

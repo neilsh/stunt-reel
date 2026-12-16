@@ -134,7 +134,7 @@ description = "[worktree] Make a review's detached worktree at <primary>/.claude
 run = "uv run python python/scripts/worktree_init.py review"
 
 [tasks.glb-check]
-description = "[re] Check one .glb with no GPU: the Khronos glTF validator, then a PNG render by Blender on the CPU or F3D (mise run glb-check -- <file.glb> [--time S] [--renderer blender|f3d] [--validate-only]); needs `npm ci` in tools/glb-check and blender or f3d on PATH"
+description = "[re] Check one .glb with no GPU: the Khronos glTF validator, then a PNG render by Blender on the CPU or F3D (mise run glb-check -- <file.glb> [--time S] [--renderer blender|f3d] [--validate-only]); installs the validator in tools/glb-check on first use, and needs node, npm and blender or f3d on PATH"
 run = "uv run python python/scripts/glb_check.py"
 
 [tasks.letter-glbs]
