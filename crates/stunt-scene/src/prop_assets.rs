@@ -1500,8 +1500,8 @@ mod tests {
         let source = crate::test_support::DirSource::new("/");
         let assets = OpenAssets {
             source: &source,
-            open: String::new(),
-            packs: String::new(),
+            open: "".into(),
+            packs: "".into(),
         };
         let key = |p: &std::path::Path| {
             let p = std::path::absolute(p).expect("absolute");
@@ -1603,8 +1603,8 @@ mod tests {
     fn mem_assets(source: &crate::MemSource) -> OpenAssets<'_> {
         OpenAssets {
             source,
-            open: "open/".to_owned(),
-            packs: "assets/packs/".to_owned(),
+            open: "open/".into(),
+            packs: "assets/packs/".into(),
         }
     }
 
@@ -1999,8 +1999,8 @@ mod tests {
                 &mut features,
                 &OpenAssets {
                     source: &source,
-                    open: "open/".to_owned(),
-                    packs: "assets/packs/".to_owned(),
+                    open: "open/".into(),
+                    packs: "assets/packs/".into(),
                 },
                 &PackOrder::default(),
                 &MODE_13H_PALETTE,

@@ -84,8 +84,8 @@ pub(crate) fn repo_source() -> DirSource {
 pub(crate) fn repo_assets(source: &dyn AssetSource) -> OpenAssets<'_> {
     OpenAssets {
         source,
-        open: "data/open/".to_owned(),
-        packs: "assets/packs/".to_owned(),
+        open: "data/open/".into(),
+        packs: "assets/packs/".into(),
     }
 }
 
@@ -109,8 +109,8 @@ pub(crate) fn read_open_models(dir: &Path) -> Result<OpenModels, LoadError> {
     load_open_models(
         &OpenAssets {
             source: &source,
-            open,
-            packs: "assets/packs/".to_owned(),
+            open: open.into(),
+            packs: "assets/packs/".into(),
         },
         &crate::PackOrder::default(),
     )
@@ -121,8 +121,8 @@ pub(crate) fn read_props(dir: &Path) -> Result<Vec<PropOpenModel>, LoadError> {
     let (source, open) = dir_assets(dir);
     load_props(&OpenAssets {
         source: &source,
-        open,
-        packs: "assets/packs/".to_owned(),
+        open: open.into(),
+        packs: "assets/packs/".into(),
     })
 }
 

@@ -10,7 +10,6 @@ pub mod render_store;
 mod test_support;
 
 use std::fmt::Write as _;
-use std::io::{BufRead as _, BufReader};
 use std::path::Path;
 
 use sha2::{Digest as _, Sha256};
@@ -27,18 +26,26 @@ pub fn sha256(bytes: &[u8]) -> String {
 ///
 /// The I/O error from opening or reading `path`.
 pub fn sha256_file(path: &Path) -> std::io::Result<String> {
-    let mut reader = BufReader::new(std::fs::File::open(path)?);
+    let mut file = std::fs::File::open(path)?;
     let mut hasher = Sha256::new();
-    loop {
-        let chunk = reader.fill_buf()?;
-        if chunk.is_empty() {
-            break;
-        }
-        hasher.update(chunk);
-        let used = chunk.len();
-        reader.consume(used);
-    }
+    std::io::copy(&mut file, &mut HasherWriter(&mut hasher))?;
     Ok(hex(&hasher.finalize()))
+}
+
+/// A `Sha256` as an [`std::io::Write`]: `digest` 0.11 provides no `io::Write`
+/// for `Sha256`, so this adapter lets `io::copy` drive [`sha256_file`]'s loop
+/// instead of a hand-rolled `fill_buf`/`consume`.
+struct HasherWriter<'a>(&'a mut Sha256);
+
+impl std::io::Write for HasherWriter<'_> {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.0.update(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
 }
 
 fn hex(digest: &[u8]) -> String {

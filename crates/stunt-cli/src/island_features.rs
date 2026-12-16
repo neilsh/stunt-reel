@@ -58,8 +58,8 @@ pub(crate) fn read_open_models(
     load_open_models(
         &OpenAssets {
             source: &source,
-            open,
-            packs: "assets/packs/".to_owned(),
+            open: open.into(),
+            packs: "assets/packs/".into(),
         },
         order,
     )

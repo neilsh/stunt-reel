@@ -186,8 +186,8 @@ fn fit(source: &RecordingDir, order: &PackOrder) -> Result<OpenModels, LoadError
     load_open_models(
         &OpenAssets {
             source,
-            open: "data/open/".to_owned(),
-            packs: "assets/packs/".to_owned(),
+            open: "data/open/".into(),
+            packs: "assets/packs/".into(),
         },
         order,
     )

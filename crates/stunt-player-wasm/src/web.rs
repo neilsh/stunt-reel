@@ -730,9 +730,7 @@ pub fn fit_open_models(
         Some(text) => text.parse().map_err(js_error)?,
         None => stunt_scene::PackOrder::default(),
     };
-    let zips: Vec<Vec<u8>> = zips.iter().map(js_sys::Uint8Array::to_vec).collect();
-    let slices: Vec<&[u8]> = zips.iter().map(Vec::as_slice).collect();
-    crate::open_models::fit_open_models(&slices, &order)
+    crate::open_models::fit_open_models(zips.iter().map(js_sys::Uint8Array::to_vec), &order)
         .map(FittedModels)
         .map_err(js_error)
 }
@@ -740,9 +738,7 @@ pub fn fit_open_models(
 /// The packs the open-assets zips `zips` offer: `generated`, then each table in name order.
 #[wasm_bindgen]
 pub fn pack_names(zips: Vec<js_sys::Uint8Array>) -> Result<Vec<String>, JsValue> {
-    let zips: Vec<Vec<u8>> = zips.iter().map(js_sys::Uint8Array::to_vec).collect();
-    let slices: Vec<&[u8]> = zips.iter().map(Vec::as_slice).collect();
-    crate::open_models::pack_names(&slices).map_err(js_error)
+    crate::open_models::pack_names(zips.iter().map(js_sys::Uint8Array::to_vec)).map_err(js_error)
 }
 
 /// The default pack order's names, first wins.

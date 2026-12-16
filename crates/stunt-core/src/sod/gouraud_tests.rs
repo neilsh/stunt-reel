@@ -74,7 +74,18 @@ fn an_empty_span_gives_its_left_end() {
 
 #[test]
 fn a_walk_that_never_descends_gives_none() {
-    assert_eq!(walk(&[[0, 0], [0, 1], [0, 2]], 0, Side::Left, 0, 1), None);
+    let points = [[0, 0], [0, 1], [0, 2]];
+    assert_eq!(
+        walk(
+            points.len(),
+            |i| points.get(i).copied(),
+            0,
+            Side::Left,
+            0,
+            1
+        ),
+        None
+    );
 }
 
 #[test]

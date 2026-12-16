@@ -17,10 +17,10 @@ pub const PACKS_PREFIX: &str = "assets/packs/";
 ///
 /// # Errors
 /// [`AssetError::Zip`] when a zip cannot be read.
-fn zips_source(zips: &[&[u8]]) -> Result<MemSource, AssetError> {
+fn zips_source<Z: AsRef<[u8]>>(zips: impl IntoIterator<Item = Z>) -> Result<MemSource, AssetError> {
     let mut source = MemSource::new();
     for zip in zips {
-        source.add_zip(zip)?;
+        source.add_zip(zip.as_ref())?;
     }
     Ok(source)
 }
@@ -29,8 +29,8 @@ fn zips_source(zips: &[&[u8]]) -> Result<MemSource, AssetError> {
 fn assets(source: &MemSource) -> OpenAssets<'_> {
     OpenAssets {
         source,
-        open: OPEN_PREFIX.to_owned(),
-        packs: PACKS_PREFIX.to_owned(),
+        open: OPEN_PREFIX.into(),
+        packs: PACKS_PREFIX.into(),
     }
 }
 
@@ -42,8 +42,8 @@ fn assets(source: &MemSource) -> OpenAssets<'_> {
 /// # Errors
 /// [`LoadError`] naming the file when a zip or a table in it cannot be read, including
 /// [`AssetError::Zip`] when the zip itself is invalid.
-pub fn fit_open_models(
-    zips: &[&[u8]],
+pub fn fit_open_models<Z: AsRef<[u8]>>(
+    zips: impl IntoIterator<Item = Z>,
     order: &stunt_scene::PackOrder,
 ) -> Result<OpenModels, LoadError> {
     let source = zips_source(zips)?;
@@ -56,7 +56,9 @@ pub fn fit_open_models(
 /// # Errors
 /// [`LoadError`] naming the file when a zip or a table in it cannot be read, including
 /// [`AssetError::Zip`] when the zip itself is invalid.
-pub fn pack_names(zips: &[&[u8]]) -> Result<Vec<String>, LoadError> {
+pub fn pack_names<Z: AsRef<[u8]>>(
+    zips: impl IntoIterator<Item = Z>,
+) -> Result<Vec<String>, LoadError> {
     let source = zips_source(zips)?;
     stunt_scene::packs::pack_names(&assets(&source))
 }
@@ -100,7 +102,7 @@ mod tests {
 
     #[test]
     fn a_zip_without_the_tables_is_an_error_naming_them() {
-        let error = fit_open_models(&[b"not a zip"], &PackOrder::default()).unwrap_err();
+        let error = fit_open_models([b"not a zip"], &PackOrder::default()).unwrap_err();
         assert!(
             matches!(error, LoadError::Asset(AssetError::Zip(_))),
             "{error:?}"
@@ -111,15 +113,15 @@ mod tests {
     #[test]
     fn fit_open_models_follows_the_order() {
         let zip = open_zip();
-        let error = fit_open_models(&[&zip], &"picks,nosuch".parse().unwrap()).unwrap_err();
+        let error = fit_open_models([&zip], &"picks,nosuch".parse().unwrap()).unwrap_err();
         assert!(error.to_string().contains("nosuch"), "{error}");
         assert!(error.to_string().contains("generated, picks"), "{error}");
-        fit_open_models(&[&zip], &"generated".parse().unwrap())
+        fit_open_models([&zip], &"generated".parse().unwrap())
             .expect("the built-in pack needs no table");
     }
 
     #[test]
     fn pack_names_lists_generated_and_each_table() {
-        assert_eq!(pack_names(&[&open_zip()]).unwrap(), ["generated", "picks"]);
+        assert_eq!(pack_names([&open_zip()]).unwrap(), ["generated", "picks"]);
     }
 }

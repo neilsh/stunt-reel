@@ -400,8 +400,8 @@ mod tests {
         .collect();
         let assets = OpenAssets {
             source: &source,
-            open: "o/".to_owned(),
-            packs: "p/".to_owned(),
+            open: "o/".into(),
+            packs: "p/".into(),
         };
         let order = "picks,sand3d".parse().expect("parses");
         let Err(error) = read_packs(&assets, &order) else {
