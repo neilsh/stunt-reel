@@ -123,7 +123,16 @@ fn corrupt(path: &Path, message: impl Into<String>) -> StoreError {
 /// `words` as little-endian u16s, or the first word that does not fit, named as `what` of
 /// `tick` in `path`.
 fn u16_bytes(words: &[u32], path: &Path, tick: u32, what: &str) -> Result<Vec<u8>, StoreError> {
-    let mut bytes = Vec::with_capacity(words.len() * 2);
+    let capacity = words.len().checked_mul(2).ok_or_else(|| {
+        corrupt(
+            path,
+            format!(
+                "tick {tick} has {} {what} words, overflowing usize",
+                words.len()
+            ),
+        )
+    })?;
+    let mut bytes = Vec::with_capacity(capacity);
     for (pixel, &word) in words.iter().enumerate() {
         let word = u16::try_from(word).map_err(|_| {
             corrupt(
@@ -134,6 +143,14 @@ fn u16_bytes(words: &[u32], path: &Path, tick: u32, what: &str) -> Result<Vec<u8
         bytes.extend_from_slice(&word.to_le_bytes());
     }
     Ok(bytes)
+}
+
+/// The `(index, two-byte-plane)` chunk capacities for `expected` pixels, or `None` when either
+/// multiplication overflows `usize`.
+fn chunk_capacities(expected: usize) -> Option<(usize, usize)> {
+    let indices = expected.checked_mul(RENDER_CHUNK_TICKS as usize)?;
+    let planes = indices.checked_mul(2)?;
+    Some((indices, planes))
 }
 
 /// The film second a tick's planes are stored in.
@@ -256,6 +273,16 @@ impl StoreWriter {
     ) -> Result<u32, StoreError> {
         let expected = self.geometry.pixel_count();
         let at = self.dir.join(INDEX_FILE);
+        // A geometry can fit while its chunk capacities do not.
+        let (index_capacity, plane_capacity) = chunk_capacities(expected).ok_or_else(|| {
+            corrupt(
+                &at,
+                format!(
+                    "tick {tick} of {expected} pixels for {}x{} overflows usize chunk capacity",
+                    self.geometry.width, self.geometry.height
+                ),
+            )
+        })?;
         if indices.len() != expected || layers.len() != expected || shapes.len() != expected {
             return Err(corrupt(
                 &at,
@@ -291,9 +318,9 @@ impl StoreWriter {
         let open = self.open.get_or_insert_with(|| OpenChunk {
             second,
             ticks: 0,
-            indices: Vec::with_capacity(expected * RENDER_CHUNK_TICKS as usize),
-            layers: Vec::with_capacity(expected * 2 * RENDER_CHUNK_TICKS as usize),
-            shapes: Vec::with_capacity(expected * 2 * RENDER_CHUNK_TICKS as usize),
+            indices: Vec::with_capacity(index_capacity),
+            layers: Vec::with_capacity(plane_capacity),
+            shapes: Vec::with_capacity(plane_capacity),
         });
         open.ticks += 1;
         open.indices.extend_from_slice(indices);

@@ -187,6 +187,26 @@ fn the_writer_refuses_bad_planes_and_unordered_ticks() {
     );
 }
 
+/// `u32::MAX` by `u32::MAX` pixels fits a 64-bit `usize`; a chunk of them does not.
+#[test]
+#[cfg(target_pointer_width = "64")]
+fn a_writer_whose_chunk_capacities_overflow_is_refused() {
+    assert_eq!(chunk_capacities(12), Some((600, 1200)));
+    let dir = temp_dir("writer-overflow");
+    let huge = Geometry {
+        width: u32::MAX,
+        height: u32::MAX,
+        viewport_rows: None,
+    };
+    let mut writer = StoreWriter::new(&dir, &huge);
+    let error = writer
+        .push(0, &grey(0), &[], &[], &[])
+        .unwrap_err()
+        .to_string();
+    assert!(error.contains("overflows usize chunk capacity"), "{error}");
+    assert!(!dir.join(INDEX_FILE).exists(), "{error}");
+}
+
 #[test]
 fn a_version_1_render_is_refused_with_the_re_render_action() {
     let dir = temp_dir("v1");
