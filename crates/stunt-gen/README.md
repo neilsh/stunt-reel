@@ -12,6 +12,25 @@ The legacy string-dispatched generators in [`crates/stunt-core/src/world/open_mo
 4. Optimize for agent ergonomics and token efficiency (`crates/stunt-gen/README.md` as a concise LLM-sized API reference, single `prelude`, checked `Box3` box splitting, single-source recipe macro, shared invariant test harness).
 5. Extract and use reusable parts whenever possible — reusability is more important than exact parity.
 
+## Contract rules
+
+What a caller must know before writing a recipe; the [module table](#current-public-surface-cratesstunt-gensrc) lists each module's main items, and [`model.rs`](src/model.rs) and [`recipe.rs`](src/recipe.rs) hold the full signatures.
+
+1. **A recipe is pure.**
+   A mesh is a function of its `Params`, its `Site` and its triangle budget, with no I/O, clock or globals; variation is drawn from a named `site.rng("stream")`, so a new stream never reshuffles an old one ([`rng.rs`](src/rng.rs)).
+2. **Metres, `y` up, on the floor** ([coordinates below](#coordinates-units-and-non-goals)).
+   A recipe is given `Site { size, seed, budget }` and implements `Recipe { NAME, FLOOR, FIT, Params, build, check }`.
+3. **Spend the budget explicitly.**
+   `Model::try_add(&mut budget, child)` charges `Budget::spend`, leaving model and budget untouched when it cannot pay, and `budget(tris, near)` takes a `shapes.csv` row's `tris` and `near` columns.
+4. **Colour is true sRGB at the boundary.**
+   Triangles carry unsnapped corner colours and palette index 0 for the caller to snap and recolour to the 256-entry island palette (`[I3]`), except `Look::NightLit` faces, which carry palette index 213; `Look` picks shading and `Model::lamp` places an `OP_DOT` lamp.
+5. **`Recipe` is the registered whole-prop builder.**
+   A `[[recipe]]` row names one in `RECIPES`, while `parts/` helpers return a `Model`, a typed value or a list of them and are not registered; internally a `Model` holds `ShadedSolid`s and an `OpenModelMesh` holds `MeshJoint`s (#2657).
+6. **Composition flattens a child model.**
+   `Model::place`/`place_each` copy a child through a `Frame`, `try_add` merges it whole, and `add_joint` records its solid range, which `finish` maps to a triangle range; there is no named scene graph.
+7. **Joints are v1 single-axis.**
+   `Joint { pivot, axis, operand }` turns a range of solids about `pivot` on a signed principal `axis` by a non-zero `u16` bank-word `operand`; a jointed child cannot carry lamps or an existing joint, and a jointed model may only be scaled or fitted uniformly.
+
 ## Coordinates, units and non-goals
 
 The coordinate contract is `[I1]`: metres, right-handed with `y` up, models standing on `y = 0` and bottom-centred in `x` and `z`.
@@ -24,12 +43,16 @@ Explicit non-goals: no 3D boolean CSG (`hole`, `pocket`, `fillet`), no post-proc
 
 | Module | Public items and role |
 |---|---|
-| [`lib.rs`](src/lib.rs) | Re-exports `Canvas`, `LAMP_HEIGHT_M`, `Canopy`, `Look`, `Model`, `Rng`, `mix`, `BallTier`, `Solid`, `Site`, `RECIPES`, `Recipe`, `budget`, `build_row`, `check_row` and the `recipes::{building, tree}` module paths; declares the top-level modules below. |
+| [`lib.rs`](src/lib.rs) | Re-exports `Canvas`, `LAMP_HEIGHT_M`, `Colour`, `swatch`, `Canopy`, `FitMode`, `Joint`, `JointError`, `Look`, `Model`, `Profile`, `ProfileError`, `Budget`, `RECIPES`, `Recipe`, `RecipeError`, `Site`, `budget`, `build_row`, `check_row`, `Rng`, `mix`, `BallTier`, `Caps`, `ExtrudeError`, `SlopeAxis`, `Solid`, the `space` types (`Axis`, `Box3`, `BoxError`, `BoxFace`, `Detail`, `DetailTier`, `FaceFrame`, `Frame`, `Layout`, `Path`, `PathSample`, `Side`) and the `recipes::{building, tree}` module paths; declares the top-level modules below. |
+| [`prelude.rs`](src/prelude.rs) | `use stunt_gen::prelude::*;` re-exports every item in the `lib.rs` row above except the `recipes::{building, tree}` module paths. |
 | [`solid.rs`](src/solid.rs) | `Solid { verts, faces }`, `Face { v, smooth }`, `Axis::{X, Y, Z}`, `SideShading::{Faceted, Smooth}`, `BottomCap::{Open, Capped}`, `PrismSpec`, `TaperSides`, `BallTier::{Ring, Ico, Fine}` (`ALL`, `tris`); constructors `ball`, `prism(PrismSpec)`, `tube`, `strip`, `taper_sides`, `taper_box`, `facing`; methods `tris`, `corners`, `bounds`, `map`, `reflect`, `fit`, `yaw`, `lumpy`, `append`; helpers `cross`, `dot`, `unit`, `facet`, `bounds`. |
-| [`model.rs`](src/model.rs) | `Model { new, add(solid, rgb, look), lamp(at, index), tris, finish(size) }`; `Canopy { centre, radii }`; `Look::{Flat, Smooth, Canopy, FlatShaded, NightLit}`; `finish` stretches solids to the prop box and builds the `OpenModelMesh` with true-sRGB corner colours, corner normals and lamps. |
+| [`model.rs`](src/model.rs) | `Model { new, add(solid, rgb, look), lamp(at, index), push(other), try_add(budget, child), place(child, frame), place_each(child, frames), add_joint(joint, child), tris, finish(size), finish_with(size, mode) }`; `Canopy { centre, radii }`; `Look::{Flat, Smooth, Canopy, FlatShaded, NightLit}`; `Joint { pivot, axis, operand }`, `JointError`, `FitMode::{Stretch, Exact}`; `finish` stretches solids to the prop box and builds the `OpenModelMesh` with true-sRGB corner colours, corner normals and lamps. |
 | [`canvas.rs`](src/canvas.rs) | 2D layered metre-scale XZ ground painter: `Canvas { blank, filled, paint_rect, paint_profile, paint_convex, overpaint, strip, dashed_strip, lamp, into_model }` and `LAMP_HEIGHT_M`, clipping concave ear-clipped profiles into pairwise non-overlapping convex pieces under bounds with independent lamps. |
-| [`recipe.rs`](src/recipe.rs) | `Site { size, seed, budget }`; `Recipe { NAME, FLOOR, FIT, Params, build, check }`; `register_recipes!` generates `RECIPES`, `build_row` and `check_row`; `budget(tris, near)`, `Budget::{spend, left}`; `#rrggbb` `parse_hex` used by `Colour`. Registry currently holds `tree`, `building`, `channel`, `monument`, `ramp`, `bin`, `wall` and `arched_bridge`. |
+| [`recipe.rs`](src/recipe.rs) | `Site { size, seed, budget }` (`box3`, `detail`, `budget`, `rng`); `Recipe { NAME, FLOOR, FIT, Params, build, check }`; `register_recipes!` generates `RECIPES`, `build_row` and `check_row`; `budget(tris, near)`, `Budget::{spend, left}`; `#rrggbb` `parse_hex` used by `Colour`. Registry currently holds `tree`, `building`, `channel`, `monument`, `ramp`, `bin`, `wall` and `arched_bridge`. |
 | [`rng.rs`](src/rng.rs) | Deterministic `Rng` seeded by `(seed, stream name)` with `mix`; recipes draw from named streams so new streams never reshuffle existing ones. |
+| [`colour.rs`](src/colour.rs) | True sRGB `Colour(pub [u8; 3])` with `rgb`, `hex`, `scale`, `darker`, `lighter`, `is_light`, `contrast` and `#rrggbb` deserialization; `swatch` holds the named island-safe palette constants. |
+| [`profile.rs`](src/profile.rs) | Checked 2D simple `Profile` and `ProfileError`: constructors `rect`, `rounded_rect`, `circle`, `ngon`, `arch`, `u_channel`, `poly`; transforms `translate`, `scale`, `rotate_deg`; `points`, `area`, `triangles`, `triangle_points`. |
+| [`space.rs`](src/space.rs) | Checked `Box3` (`try_new`, `from_size`, `from_min_max`, `unit`, `min`, `max`, `size`, `width`, `height`, `length`, `center`, `bottom_center`, `point_at`, `rect_xz`, `face_frame`, `slice_fraction`, `split`, `split2`, `inset`, `inset_all`, `on_top`, `beside`) and `BoxError`; `Frame` (`translate`, `yaw_deg`, `rotate_deg`, `mirror`, `then`, `apply_point`, `apply_vec`, `apply_normal`, `is_reflected`); `Axis::{X, Y, Z}` (`index`), `Side`, `BoxFace`, `FaceFrame` (`point_at`, `size`, `normal`, `sub`); `Layout` (`grid`, `ring`, `line`); `Path`/`PathSample` (`new`, `points`, `total_length`, `is_empty`, `at`, `samples`, `sample_count`, `station_frames`); `Detail::from_budget` and `DetailTier`. |
 | [`parts/bands.rs`](src/parts/bands.rs) | Face-paint parts: `Face` (alias of `space::FaceFrame`), `Patch { rect, ink: Option<Colour> }`, `Patch::new`, `Run`, `runs(base, patches)`, `cost`, `paint(face, base, patches) -> Model`, `rect_solid`, `stripes(&[Colour], n, up)`, `checks`, `windows(ink: Colour, ...)`. |
 | [`parts/front.rs`](src/parts/front.rs) | Frontage parts: `door(size, at, ink: Colour) -> Patch`, `SIGN`, `Shape`, `emblem(face, shape, ink: Colour, base: Colour, at, side) -> (Vec<Patch>, Model)`, `awning(face, s, t, depth, drop, inks: &[Colour], stripes) -> Model`. |
 | [`parts/roof.rs`](src/parts/roof.rs) | Roof parts: `Roof` kinds, `RoofModel { model: Model, top: Option<FaceFrame> }`, `roof(Box3, Roof, Plan, ridge_along_x, low, roof_colour: Colour, wall_colour: Colour, barrel_facets) -> RoofModel`. |
