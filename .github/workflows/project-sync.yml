@@ -32,7 +32,9 @@ jobs:
       # A classic PAT with `project` scope: the repository's GITHUB_TOKEN cannot reach a project
       # owned by a user account.
       GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}
-      ARGS: --repo ${{ github.repository }} --owner neilsh --project 1
+      REPO: ${{ github.repository }}
+      OWNER: neilsh
+      PROJECT: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -47,10 +49,10 @@ jobs:
         if: github.event_name == 'issues'
         env:
           ISSUE: ${{ github.event.issue.number }}
-        run: python3 python/scripts/project_sync.py $ARGS "$ISSUE"
+        run: python3 python/scripts/project_sync.py --repo "$REPO" --owner "$OWNER" --project "$PROJECT" "$ISSUE"
       - name: Sync every open issue and project item
         if: github.event_name != 'issues'
-        run: python3 python/scripts/project_sync.py $ARGS --all
+        run: python3 python/scripts/project_sync.py --repo "$REPO" --owner "$OWNER" --project "$PROJECT" --all
 
   # A closed issue is finished, so no state label should still claim it: `Fixes #N` closes an
   # issue on squash merge and nothing else removes `status:in-progress`. Removals made with
