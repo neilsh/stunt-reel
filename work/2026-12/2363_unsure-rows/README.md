@@ -2,14 +2,14 @@
 title: "Grade the 113 rows the sheet audit could not read"
 started: 2026-12-16
 issue: 2363
-outcome: "12 non-plate rows graded (4 ok, 2 wrong-look, 6 wrong-kind); 101 plates: audit unsure, the 2026-12-11 plan's tile-300 probe recorded wrong-look, and they draw plate:outline since #2352; no prop row changed"
+outcome: "12 non-plate rows graded (4 ok, 2 wrong-look, 6 wrong-kind); 101 plates: audit unsure, the 2026-12-11 plan recorded wrong-look from a three-plate tile-300 probe plus the tris-0 class rule, and they draw plate:outline since #2352; no prop row changed"
 ---
 
 # Grade the 113 rows the sheet audit could not read
 
 [`grades.csv`](grades.csv) holds one row for each of the 113 ids the #2272 audit marked `unsure`.
 The 12 non-plate rows were graded again at base `8aceedab` by the method below.
-The 101 plates keep the audit's `unsure` text and the verdict the 2026-12-11 plan's tile-300 probe recorded, `wrong-look`, with their fix under #2352, as the next section explains.
+The 101 plates keep the audit's `unsure` text and the 2026-12-11 plan's `wrong-look` verdict, recorded from a tile-300 probe of three of them and the tris-0 class rule for the other 98, with their fix under #2352, as the next section explains.
 
 ## Method
 
@@ -42,8 +42,9 @@ Each wrong row instead names its owning issue in `grades.csv`: #2520 for 0x0725,
 
 The plates are PRODTOOL collision windows.
 `shapes.csv` gives tris 0 for each of the 101 ids, checked by script at grading time.
-The #2272 audit left all 101 `unsure`; the 2026-12-11 plan's tile-300 probe recorded them `wrong-look`: the game draws a white wire outline, ours drew a solid plate.
-Those 101 rows in `grades.csv` keep the audit's generator, game-shape and ours text, with grader `plan-probe-2026-12-11`, checked `tile300-probe` and source `plan comment 2026-12-11`.
+The #2272 audit left all 101 `unsure`; the 2026-12-11 plan's tile-300 probe sheet (`prop-sheet --ids 0x3A02,0x3A34,0x3A36,0x3A28,0x0101,0x0458`) showed three of the 101 (0x3A02, 0x3A28 and 0x3A36) as white wire outlines against our solid plate, and the plan recorded all 101 `wrong-look` as one class (`tris` 0, the same PRODTOOL collision window).
+Those 101 rows in `grades.csv` keep the audit's generator, game-shape and ours text, with grader `plan-probe-2026-12-11` and source `plan comment 2026-12-11`.
+The three probed rows have checked `tile300-probe`; the other 98, which the probe did not show, have checked `class-rule-tris0`.
 #2352 (closed) changed the generator to `plate:outline`.
 Every row of `data/open/props/actors-plate.toml` now reads `generator = "plate:outline"`.
 The plate rows were not re-graded by eye in this PR.
@@ -53,4 +54,4 @@ The plate rows were not re-graded by eye in this PR.
 | rows | ok | wrong-look | wrong-kind |
 |---|---:|---:|---:|
 | 12 others | 4 | 2 | 6 |
-| 101 plates (wrong-look by the 2026-12-11 plan probe) | 0 | 101 | 0 |
+| 101 plates (wrong-look by the 2026-12-11 plan: 3 probed, 98 by tris-0 class rule) | 0 | 101 | 0 |
