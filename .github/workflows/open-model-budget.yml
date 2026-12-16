@@ -41,6 +41,8 @@ env:
   # As ci.yml: read tool releases from the GitHub API, and install only what the job uses.
   MISE_USE_VERSIONS_HOST: "false"
   MISE_AUTO_INSTALL: "false"
+  # As ci.yml: fail a job whose mise.lock lacks a tool instead of resolving it online (#2605).
+  MISE_LOCKED: "1"
   FIGURES: build/open-model-budget/main.json
 
 jobs:
@@ -57,6 +59,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
+          version: 2026.10.12
           install_args: rust python uv
       - name: Restore the Cargo cache
         id: cargo-cache
