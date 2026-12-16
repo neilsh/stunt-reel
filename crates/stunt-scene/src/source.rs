@@ -262,7 +262,7 @@ mod tests {
         ));
         keeps_its_source(&load, &wording);
 
-        let pack_order = crate::packs::PackOrder::parse("bad name").unwrap_err();
+        let pack_order = "bad name".parse::<crate::packs::PackOrder>().unwrap_err();
         let wording = pack_order.to_string();
         let load = LoadError::from(pack_order);
         assert!(matches!(&load, LoadError::PackOrder(_)));

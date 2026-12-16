@@ -7,6 +7,9 @@
 //! ([`crate::prop_assets`]); the built-in [`GENERATED`] pack covers a prop whose row has a
 //! `generator`, `plane`, `sprite` or `flat`.
 
+use std::fmt;
+use std::str::FromStr;
+
 use stunt_core::world::PropOpenModel;
 
 use crate::LoadError;
@@ -46,7 +49,7 @@ pub enum PackOrderError {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackOrder {
     names: Vec<String>,
-    /// Whether a name with no table is an error ([`Self::parse`]) or skipped ([`Self::default`]).
+    /// Whether a name with no table is an error (from [`FromStr`]) or skipped ([`Self::default`]).
     strict: bool,
 }
 
@@ -61,12 +64,31 @@ impl PackOrder {
         "kenney",
     ];
 
+    /// The pack names, first wins.
+    pub fn names(&self) -> &[String] {
+        &self.names
+    }
+
+    /// This order without the pack `name`, which then draws nothing; the same order when it
+    /// names no such pack.
+    #[must_use]
+    pub fn without(&self, name: &str) -> Self {
+        Self {
+            names: self.names.iter().filter(|n| *n != name).cloned().collect(),
+            strict: self.strict,
+        }
+    }
+}
+
+impl FromStr for PackOrder {
+    type Err = PackOrderError;
+
     /// An order from comma-separated pack names, such as `picks,generated,kenney`; each name
     /// must later have a table or be [`GENERATED`].
     ///
     /// # Errors
     /// An empty list or name, a name given twice, or one outside `[a-z0-9_-]`.
-    pub fn parse(text: &str) -> Result<Self, PackOrderError> {
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
         let mut names: Vec<String> = Vec::new();
         for name in text.split(',').map(str::trim) {
             if name.is_empty() {
@@ -94,20 +116,18 @@ impl PackOrder {
             strict: true,
         })
     }
+}
 
-    /// The pack names, first wins.
-    pub fn names(&self) -> &[String] {
-        &self.names
-    }
-
-    /// This order without the pack `name`, which then draws nothing; the same order when it
-    /// names no such pack.
-    #[must_use]
-    pub fn without(&self, name: &str) -> Self {
-        Self {
-            names: self.names.iter().filter(|n| *n != name).cloned().collect(),
-            strict: self.strict,
+impl fmt::Display for PackOrder {
+    /// The comma-separated names [`FromStr`] reads.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (i, name) in self.names.iter().enumerate() {
+            if i > 0 {
+                f.write_str(",")?;
+            }
+            f.write_str(name)?;
         }
+        Ok(())
     }
 }
 
@@ -323,17 +343,48 @@ mod tests {
 
     #[test]
     fn an_order_parses_and_rejects_empty_repeated_and_odd_names() {
-        let order = PackOrder::parse("picks, generated,kenney").expect("parses");
+        let order = "picks, generated,kenney"
+            .parse::<PackOrder>()
+            .expect("parses");
         assert_eq!(order.names(), ["picks", GENERATED, "kenney"]);
-        for bad in ["", "a,,b", "a,a", "A", "a b", "a/b"] {
-            assert!(PackOrder::parse(bad).is_err(), "{bad:?}");
+        assert_eq!(order.to_string(), "picks,generated,kenney");
+        assert_eq!(
+            order.to_string().parse::<PackOrder>().expect("round-trips"),
+            order
+        );
+        assert_eq!(
+            "".parse::<PackOrder>(),
+            Err(PackOrderError::EmptyName {
+                text: String::new()
+            })
+        );
+        assert_eq!(
+            "a,,b".parse::<PackOrder>(),
+            Err(PackOrderError::EmptyName {
+                text: "a,,b".to_owned()
+            })
+        );
+        assert_eq!(
+            "a,a".parse::<PackOrder>(),
+            Err(PackOrderError::Duplicate {
+                name: "a".to_owned()
+            })
+        );
+        for bad in ["A", "a b", "a/b"] {
+            assert_eq!(
+                bad.parse::<PackOrder>(),
+                Err(PackOrderError::InvalidName {
+                    name: bad.to_owned()
+                }),
+                "{bad:?}"
+            );
         }
         assert_eq!(PackOrder::default().names(), PackOrder::DEFAULT);
     }
 
     #[test]
     fn an_order_without_a_pack_keeps_the_rest_in_order() {
-        let order = PackOrder::parse("people,picks,generated").expect("parses");
+        let order: PackOrder = "people,picks,generated".parse().expect("parses");
         assert_eq!(order.without("picks").names(), ["people", GENERATED]);
         assert_eq!(order.without("absent"), order);
         let lenient = PackOrder::default().without("people");
@@ -352,7 +403,7 @@ mod tests {
             open: "o/".to_owned(),
             packs: "p/".to_owned(),
         };
-        let order = PackOrder::parse("picks,sand3d").expect("parses");
+        let order = "picks,sand3d".parse().expect("parses");
         let Err(error) = read_packs(&assets, &order) else {
             panic!("sand3d has no table");
         };

@@ -5,7 +5,7 @@
 //! Generated meshes whose horizontal sides are tied in a long box are listed in `data/open/rules/square-meshes.toml`,
 //! which can only shrink.
 
-use super::{PackOrder, pack_names};
+use super::pack_names;
 use crate::island_features::load_open_models;
 use crate::test_support::{repo_assets, repo_source, workspace_root};
 use std::collections::{BTreeMap, BTreeSet};
@@ -85,7 +85,7 @@ fn props_by_pack() -> Vec<(String, Vec<PropOpenModel>)> {
     names
         .into_iter()
         .map(|name| {
-            let order = PackOrder::parse(&name).expect("a pack name parses");
+            let order = name.parse().expect("a pack name parses");
             let models =
                 load_open_models(&assets, &order).unwrap_or_else(|e| panic!("pack {name}: {e}"));
             (name, models.props)

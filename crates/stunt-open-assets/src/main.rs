@@ -238,6 +238,48 @@ fn peak_rss_bytes() -> Option<u64> {
     kib.checked_mul(1024)
 }
 
+/// `text` as a JSON string (RFC 8259): quoted, with `"`, `\` and the control
+/// characters escaped; every other character goes through as itself.
+fn json_string(text: &str) -> String {
+    use std::fmt::Write as _;
+
+    let mut quoted = String::with_capacity(text.len().saturating_add(2));
+    quoted.push('"');
+    for ch in text.chars() {
+        match ch {
+            '"' => quoted.push_str("\\\""),
+            '\\' => quoted.push_str("\\\\"),
+            '\n' => quoted.push_str("\\n"),
+            '\r' => quoted.push_str("\\r"),
+            '\t' => quoted.push_str("\\t"),
+            '\u{8}' => quoted.push_str("\\b"),
+            '\u{c}' => quoted.push_str("\\f"),
+            ch if ch < ' ' => write!(quoted, "\\u{:04x}", u32::from(ch)).unwrap_or_default(),
+            ch => quoted.push(ch),
+        }
+    }
+    quoted.push('"');
+    quoted
+}
+
+/// The budget figures as one JSON object line; every string in it (the keys) goes
+/// through [`json_string`], so the shape stays valid JSON as it grows. Non-finite `fit_ms`
+/// is written as `null`.
+fn budget_json(triangles: u64, fit_ms: f64, peak_rss_bytes: Option<u64>) -> String {
+    let fit_ms = if fit_ms.is_finite() {
+        format!("{fit_ms:.1}")
+    } else {
+        "null".to_owned()
+    };
+    let peak = peak_rss_bytes.map_or_else(|| "null".to_owned(), |b| b.to_string());
+    let fields = [
+        format!("{}: {triangles}", json_string("placed_triangles")),
+        format!("{}: {fit_ms}", json_string("fit_ms")),
+        format!("{}: {peak}", json_string("peak_rss_bytes")),
+    ];
+    format!("{{{}}}", fields.join(", "))
+}
+
 /// The budget figures of the checkout at `root` fitted in `order`, as one JSON object.
 fn budget(root: &Path, order: &PackOrder) -> Result<String, CliError> {
     let mut best = f64::INFINITY;
@@ -249,10 +291,7 @@ fn budget(root: &Path, order: &PackOrder) -> Result<String, CliError> {
         // Each fit is dropped before the next, so the peak holds one set of models.
         triangles = placed_triangles(&fitted)?;
     }
-    let peak = peak_rss_bytes().map_or_else(|| "null".to_owned(), |b| b.to_string());
-    Ok(format!(
-        "{{\"placed_triangles\": {triangles}, \"fit_ms\": {best:.1}, \"peak_rss_bytes\": {peak}}}"
-    ))
+    Ok(budget_json(triangles, best, peak_rss_bytes()))
 }
 
 /// The command line: `--budget`, the pack order less each `--without` pack, and the root.
@@ -275,7 +314,7 @@ fn parse_args(
             let pack = args
                 .next()
                 .ok_or(CliError::MissingPackName { flag: "--only" })?;
-            order = PackOrder::parse(&pack.to_string_lossy())?;
+            order = pack.to_string_lossy().parse()?;
         } else if root.is_none() {
             root = Some(PathBuf::from(arg));
         } else {
@@ -389,7 +428,7 @@ mod tests {
     #[test]
     fn the_only_listing_reads_one_packs_table_and_models() {
         let root = workspace_root();
-        let only = fitted_files(&root, &PackOrder::parse("kenney").unwrap()).unwrap();
+        let only = fitted_files(&root, &"kenney".parse().unwrap()).unwrap();
         assert!(
             only.contains(&"data/open/packs/kenney.toml".to_owned()),
             "{only:?}"
@@ -436,6 +475,37 @@ mod tests {
     }
 
     #[test]
+    fn json_strings_are_escaped_per_rfc_8259() {
+        assert_eq!(json_string("plain"), "\"plain\"");
+        assert_eq!(
+            json_string("a\"b\\c\nd\re\tf\u{8}g\u{c}h\u{0}\u{1}\u{1f} \u{7f}ié🛫"),
+            "\"a\\\"b\\\\c\\nd\\re\\tf\\bg\\fh\\u0000\\u0001\\u001f \u{7f}ié🛫\""
+        );
+    }
+
+    #[test]
+    fn the_budget_is_one_json_object_line() {
+        assert_eq!(
+            budget_json(42, 12.34, Some(2048)),
+            "{\"placed_triangles\": 42, \"fit_ms\": 12.3, \"peak_rss_bytes\": 2048}"
+        );
+        assert_eq!(
+            budget_json(0, 0.04, None),
+            "{\"placed_triangles\": 0, \"fit_ms\": 0.0, \"peak_rss_bytes\": null}"
+        );
+        for non_finite in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(
+                budget_json(u64::MAX, non_finite, Some(u64::MAX)),
+                format!(
+                    "{{\"placed_triangles\": {}, \"fit_ms\": null, \"peak_rss_bytes\": {}}}",
+                    u64::MAX,
+                    u64::MAX
+                )
+            );
+        }
+    }
+
+    #[test]
     fn a_root_without_the_tables_is_an_error() {
         let error = fitted_files(Path::new("no-such-checkout"), &PackOrder::default()).unwrap_err();
         assert!(error.to_string().contains("not found"), "{error}");
@@ -453,7 +523,7 @@ mod tests {
                 .is_some_and(|s| s.to_string().contains("not found"))
         );
 
-        let order = CliError::from(PackOrder::parse("bad name").unwrap_err());
+        let order = CliError::from("bad name".parse::<PackOrder>().unwrap_err());
         assert!(
             order
                 .source()

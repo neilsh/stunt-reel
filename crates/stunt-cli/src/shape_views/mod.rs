@@ -69,7 +69,7 @@ struct Options {
     open_models: bool,
     /// With --open-models: the shape packs to draw from, comma-separated, first wins
     /// (default the shared order, as stuntreel --packs)
-    #[arg(long, value_name = "PACK,...", requires = "open_models", value_parser = stunt_scene::PackOrder::parse)]
+    #[arg(long, value_name = "PACK,...", requires = "open_models", value_parser = clap::value_parser!(stunt_scene::PackOrder))]
     packs: Option<stunt_scene::PackOrder>,
     /// Output directory for one PNG per shape (named by its hex id) and manifest.json
     #[arg(long, value_name = "DIR")]

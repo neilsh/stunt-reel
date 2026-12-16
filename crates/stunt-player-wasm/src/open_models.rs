@@ -111,11 +111,10 @@ mod tests {
     #[test]
     fn fit_open_models_follows_the_order() {
         let zip = open_zip();
-        let error =
-            fit_open_models(&[&zip], &PackOrder::parse("picks,nosuch").unwrap()).unwrap_err();
+        let error = fit_open_models(&[&zip], &"picks,nosuch".parse().unwrap()).unwrap_err();
         assert!(error.to_string().contains("nosuch"), "{error}");
         assert!(error.to_string().contains("generated, picks"), "{error}");
-        fit_open_models(&[&zip], &PackOrder::parse("generated").unwrap())
+        fit_open_models(&[&zip], &"generated".parse().unwrap())
             .expect("the built-in pack needs no table");
     }
 
