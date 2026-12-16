@@ -504,6 +504,7 @@ fn tree(dir: &Path) -> BTreeMap<PathBuf, Vec<u8>> {
 ///
 /// The record passes validation: its chunk's tick count is the number of listed ticks, and only
 /// the sizes decode derives from it do not fit a `usize`.
+#[cfg(target_pointer_width = "64")]
 fn write_oversized_record(dir: &Path, width: u32, height: u32, ticks: u32, shapes: bool) {
     let not_zstd = [0xAAu8; 8];
     fs::write(dir.join(INDEX_FILE), not_zstd).expect("write");
