@@ -37,7 +37,7 @@ pub mod video_derived;
 
 pub use capture::{CaptureSet, CapturedFrame, bank_span, render_tick, stale_read};
 pub use error::ArtifactError;
-pub use film::{FilmCheck, FilmField, FilmId};
+pub use film::{ArchiveWaiver, FilmCheck, FilmField, FilmId};
 pub use render::{
     AdapterClass, CORE_FILES, CameraPose, Geometry, PALETTE_BYTES, PlaneListing,
     RENDER_CHUNK_TICKS, RenderAdapter, RenderChunk, RenderPalette, RenderRecord, RenderTick,

@@ -52,118 +52,70 @@ mod window;
 mod workers;
 
 use std::env;
+use std::process::ExitCode;
 
 use config::CliConfig;
 use scene::{SceneSources, attach_label_font, build_timed_scene};
 use stunt_render::Explosions;
 use winit::event_loop::{ControlFlow, EventLoop};
 
-fn main() {
+/// The exit code of a subcommand that reported its error as `[stuntreel error] {e}`:
+/// [`ExitCode::SUCCESS`] when it ran, [`ExitCode::FAILURE`] when it did not.
+fn report<E: std::fmt::Display>(result: Result<(), E>) -> ExitCode {
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("[stuntreel error] {e}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
+/// [`report`] for `link`, whose failures carry their own process exit codes (see
+/// `link::LinkFailure::exit_code`).
+fn report_link(result: Result<(), link::LinkFailure>) -> ExitCode {
+    match result {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("[stuntreel error] {e}");
+            ExitCode::from(u8::try_from(e.exit_code()).unwrap_or(1))
+        }
+    }
+}
+
+/// Runs the subcommand `subcommand` on `args` (the arguments after it), or `None`
+/// when `subcommand` names none of them and the playback path below takes over.
+fn dispatch(subcommand: Option<&str>, args: impl Iterator<Item = String>) -> Option<ExitCode> {
+    let code = match subcommand {
+        Some("parity") => report(parity::run(args)),
+        Some("sod-census") => report(sod_census::run(args)),
+        Some("film-catalogue") => report(film_catalogue::run(args)),
+        Some("film-shapes") => report(film_shapes::run(args)),
+        Some("film-slots") => report(film_slots::run(args)),
+        Some("set") => report(set_cmd::run(args)),
+        Some("sod-trace") => report(sod_trace::run(args)),
+        Some("link") => report_link(link::run(args)),
+        Some("shape-views") => report(shape_views::run(args)),
+        Some("map-contacts") => report(map_contacts::run(args)),
+        Some("shape-boxes") => report(shape_boxes::run(args)),
+        Some("shape-catalog") => report(shape_catalog::run(args)),
+        Some("export-gltf") => report(export::run(args)),
+        _ => return None,
+    };
+    Some(code)
+}
+
+fn main() -> ExitCode {
     let mut subcommand_args = env::args().skip(1);
-    match subcommand_args.next().as_deref() {
-        Some("parity") => {
-            if let Err(e) = parity::run(subcommand_args) {
-                eprintln!("[stuntreel error] {e}");
-                std::process::exit(1);
-            }
-            return;
-        }
-        Some("sod-census") => {
-            if let Err(e) = sod_census::run(subcommand_args) {
-                eprintln!("[stuntreel error] {e}");
-                std::process::exit(1);
-            }
-            return;
-        }
-        Some("film-catalogue") => {
-            if let Err(e) = film_catalogue::run(subcommand_args) {
-                eprintln!("[stuntreel error] {e}");
-                std::process::exit(1);
-            }
-            return;
-        }
-        Some("film-shapes") => {
-            if let Err(e) = film_shapes::run(subcommand_args) {
-                eprintln!("[stuntreel error] {e}");
-                std::process::exit(1);
-            }
-            return;
-        }
-        Some("film-slots") => {
-            if let Err(e) = film_slots::run(subcommand_args) {
-                eprintln!("[stuntreel error] {e}");
-                std::process::exit(1);
-            }
-            return;
-        }
-        Some("set") => {
-            if let Err(e) = set_cmd::run(subcommand_args) {
-                eprintln!("[stuntreel error] {e}");
-                std::process::exit(1);
-            }
-            return;
-        }
-        Some("sod-trace") => {
-            if let Err(e) = sod_trace::run(subcommand_args) {
-                eprintln!("[stuntreel error] {e}");
-                std::process::exit(1);
-            }
-            return;
-        }
-        Some("link") => {
-            if let Err(e) = link::run(subcommand_args) {
-                eprintln!("[stuntreel error] {e}");
-                std::process::exit(e.exit_code());
-            }
-            return;
-        }
-        Some("shape-views") => {
-            if let Err(e) = shape_views::run(subcommand_args) {
-                eprintln!("[stuntreel error] {e}");
-                std::process::exit(1);
-            }
-            return;
-        }
-        Some("map-contacts") => {
-            if let Err(e) = map_contacts::run(subcommand_args) {
-                eprintln!("[stuntreel error] {e}");
-                std::process::exit(1);
-            }
-            return;
-        }
-        Some("shape-boxes") => {
-            if let Err(e) = shape_boxes::run(subcommand_args) {
-                eprintln!("[stuntreel error] {e}");
-                std::process::exit(1);
-            }
-            return;
-        }
-        Some("shape-catalog") => {
-            if let Err(e) = shape_catalog::run(subcommand_args) {
-                eprintln!("[stuntreel error] {e}");
-                std::process::exit(1);
-            }
-            return;
-        }
-        Some("export-gltf") => {
-            if let Err(e) = export::run(subcommand_args) {
-                eprintln!("[stuntreel error] {e}");
-                std::process::exit(1);
-            }
-            return;
-        }
-        _ => {}
+    if let Some(code) = dispatch(subcommand_args.next().as_deref(), subcommand_args) {
+        return code;
     }
 
     let config = CliConfig::parse().unwrap_or_else(|e| e.exit());
 
     if config.workers > 1 && config.shard.is_none() {
         let args: Vec<_> = env::args_os().skip(1).collect();
-        if let Err(e) = workers::run(&config, &args) {
-            eprintln!("[stuntreel error] {e}");
-            std::process::exit(1);
-        }
-        return;
+        return report(workers::run(&config, &args));
     }
 
     // A film with no archive, game tree or model plays on the kit island with open models
@@ -184,7 +136,7 @@ fn main() {
             "[stuntreel error] --force-open-models needs the playone-dist kit; fetch it with \
              `mise run public-assets -- fetch` or name its PLAYONE.EXE with --player"
         );
-        std::process::exit(1);
+        return ExitCode::FAILURE;
     }
     let mut config = config;
     if config.packs.is_some() && config.open_models.is_none() && kit_player.is_none() {
@@ -203,18 +155,24 @@ fn main() {
         .open_models
         .clone()
         .or_else(|| kit_player.is_some().then(|| "data/open".into()));
-    let open_model = open_models_dir.as_deref().map(|dir| {
-        let dir = if dir == std::path::Path::new("data/open") {
-            island_features::default_dir()
-        } else {
-            dir.to_path_buf()
-        };
-        island_features::read_open_models(&dir, &config.packs.clone().unwrap_or_default())
-            .unwrap_or_else(|e| {
-                eprintln!("[stuntreel error] open models: {e}");
-                std::process::exit(1);
-            })
-    });
+    let open_model = match open_models_dir.as_deref() {
+        None => None,
+        Some(dir) => {
+            let dir = if dir == std::path::Path::new("data/open") {
+                island_features::default_dir()
+            } else {
+                dir.to_path_buf()
+            };
+            match island_features::read_open_models(&dir, &config.packs.clone().unwrap_or_default())
+            {
+                Ok(models) => Some(models),
+                Err(e) => {
+                    eprintln!("[stuntreel error] open models: {e}");
+                    return ExitCode::FAILURE;
+                }
+            }
+        }
+    };
     let sources = SceneSources {
         open_models: open_model.as_ref(),
         flm: config.flm_path.as_deref(),
@@ -233,7 +191,7 @@ fn main() {
         Ok(built) => built,
         Err(e) => {
             eprintln!("[stuntreel error] {e}");
-            std::process::exit(1);
+            return ExitCode::FAILURE;
         }
     };
     if config.labels {
@@ -251,25 +209,29 @@ fn main() {
     }
 
     if config.headless {
-        if let Err(e) = headless::run_headless(&config, &mut scene, film, scene_times) {
-            eprintln!("[stuntreel error] {e}");
-            std::process::exit(1);
-        }
-        return;
+        return report(headless::run_headless(
+            &config,
+            &mut scene,
+            film,
+            scene_times,
+        ));
     }
 
     let event_loop = match EventLoop::new() {
         Ok(el) => el,
         Err(e) => {
             eprintln!("[stuntreel] Failed to create event loop: {e}");
-            std::process::exit(1);
+            return ExitCode::FAILURE;
         }
     };
     event_loop.set_control_flow(ControlFlow::Poll);
 
     let mut app = window::WindowApp::new(config, scene);
-    if let Err(e) = event_loop.run_app(&mut app) {
-        eprintln!("[stuntreel] Application error: {e}");
-        std::process::exit(1);
+    match event_loop.run_app(&mut app) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(e) => {
+            eprintln!("[stuntreel] Application error: {e}");
+            ExitCode::FAILURE
+        }
     }
 }

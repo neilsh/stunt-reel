@@ -100,7 +100,7 @@ fn described() -> VideoCapture {
 
 fn reason(error: ArtifactError) -> String {
     match error {
-        ArtifactError::VideoLog { reason } => reason,
+        ArtifactError::VideoLog { reason } => reason.into_owned(),
         other => panic!("expected VideoLog, got {other:?}"),
     }
 }
@@ -242,17 +242,26 @@ fn slot_columns_are_optional_and_round_trip() {
 fn the_slot_columns_come_together() {
     let mut clock_only = with_slots();
     clock_only.log.slot_ticks = None;
-    assert!(reason(clock_only.validate().expect_err("pair")).contains("together"));
+    assert_eq!(
+        reason(clock_only.validate().expect_err("pair")),
+        "slot_clock and slot_ticks must come together"
+    );
     let mut ticks_only = with_slots();
     ticks_only.log.slot_clock = None;
-    assert!(reason(ticks_only.validate().expect_err("pair")).contains("together"));
+    assert_eq!(
+        reason(ticks_only.validate().expect_err("pair")),
+        "slot_clock and slot_ticks must come together"
+    );
 }
 
 #[test]
 fn the_slot_columns_match_the_log_length() {
     let mut short = with_slots();
     short.log.slot_ticks.as_mut().expect("ticks").pop();
-    assert!(reason(short.validate().expect_err("columns")).contains("slot_ticks"));
+    assert_eq!(
+        reason(short.validate().expect_err("columns")),
+        "log columns differ in length: frame 4, slot_clock 4, slot_ticks 3"
+    );
 }
 
 #[test]
@@ -274,10 +283,16 @@ fn bank_columns_are_optional_and_round_trip() {
 fn the_bank_columns_come_together_and_match_the_log_length() {
     let mut word_only = with_bank();
     word_only.log.previous_var10 = None;
-    assert!(reason(word_only.validate().expect_err("pair")).contains("together"));
+    assert_eq!(
+        reason(word_only.validate().expect_err("pair")),
+        "bank_word_12 and previous_var10 must come together"
+    );
     let mut short = with_bank();
     short.log.bank_word_12.as_mut().expect("word").pop();
-    assert!(reason(short.validate().expect_err("columns")).contains("bank_word_12"));
+    assert_eq!(
+        reason(short.validate().expect_err("columns")),
+        "log columns differ in length: frame 4, bank_word_12 3, previous_var10 4"
+    );
 }
 
 #[test]

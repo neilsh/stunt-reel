@@ -92,8 +92,7 @@ pub(crate) fn add_shape_assets(
             (triangles, lines, points, expanded)
         })
         .collect();
-    let vertices: Vec<&SodVertex> = model.vertices.iter().chain(&spheres).collect();
-    let vertex_count = vertices.len();
+    let vertex_count = model.vertices.len().saturating_add(spheres.len());
     let mut lifted = lifted_positions(model);
     lifted.extend(spheres.iter().map(|v| v.position));
     let mut normals_out = exported_normals(model);
@@ -110,7 +109,13 @@ pub(crate) fn add_shape_assets(
     let mut positions = Vec::with_capacity(vertex_count * 12);
     let mut normals = Vec::with_capacity(vertex_count * 12);
     let mut colors = Vec::with_capacity(vertex_count * 16);
-    for ((v, lifted), normal) in vertices.iter().zip(&lifted).zip(&normals_out) {
+    for ((v, lifted), normal) in model
+        .vertices
+        .iter()
+        .chain(&spheres)
+        .zip(&lifted)
+        .zip(&normals_out)
+    {
         for (p, n) in lifted.iter().zip(normal) {
             positions.extend_from_slice(&p.to_le_bytes());
             normals.extend_from_slice(&n.to_le_bytes());
@@ -241,9 +246,7 @@ fn exported_normals(model: &SodModelIr) -> Vec<[f32; 3]> {
         {
             continue;
         }
-        let [Some(a), Some(b), Some(c)] =
-            tri.map(|i| model.vertices.get(i as usize).map(|v| v.position))
-        else {
+        let [Some(a), Some(b), Some(c)] = tri.map(|i| model.vertex(i).map(|v| v.position)) else {
             continue;
         };
         let (u, w) = (sub(b, a), sub(c, a));
@@ -295,7 +298,7 @@ fn lifted_positions(model: &SodModelIr) -> Vec<[f32; 3]> {
         // A dot is a segment from its point to itself, so it is lifted like a line endpoint.
         lines.extend(mesh_points.iter().flat_map(|&p| [p, p]));
     }
-    let position = |i: u32| model.vertices.get(i as usize).map(|v| v.position);
+    let position = |i: u32| model.vertex(i).map(|v| v.position);
     for seg in lines.as_chunks::<2>().0 {
         let [Some(a), Some(b)] = seg.map(position) else {
             continue;
@@ -612,6 +615,114 @@ fn node_json(node: &SodNode, assets: &ShapeAssets, children: &[usize]) -> Value 
     ])
 }
 
+/// The stable spelling of `visibility` recorded in a node's `extras`: written out
+/// variant by variant here, so a change to the derived `Debug` of
+/// [`VisibilityCondition`] cannot silently change an exported `.glb`.
 fn visibility_text(visibility: VisibilityCondition) -> String {
-    format!("{visibility:?}")
+    match visibility {
+        VisibilityCondition::Always => "Always".to_owned(),
+        VisibilityCondition::ModernLook => "ModernLook".to_owned(),
+        VisibilityCondition::LodDistanceSq(max_distance_sq) => {
+            format!("LodDistanceSq({max_distance_sq:?})")
+        }
+        VisibilityCondition::FacesEye {
+            point,
+            normal,
+            replay,
+        } => format!("FacesEye {{ point: {point:?}, normal: {normal:?}, replay: {replay:?} }}"),
+        VisibilityCondition::ActorState { mask, expected } => {
+            format!("ActorState {{ mask: {mask}, expected: {expected} }}")
+        }
+        VisibilityCondition::LodBranch {
+            point,
+            ext,
+            splitdist,
+            near,
+        } => format!(
+            "LodBranch {{ point: {point:?}, ext: {ext}, splitdist: {splitdist}, near: {near} }}"
+        ),
+        VisibilityCondition::BeyondDepth { point, depth } => {
+            format!("BeyondDepth {{ point: {point:?}, depth: {depth:?} }}")
+        }
+        VisibilityCondition::ScaleReach { point, scale_index } => {
+            format!("ScaleReach {{ point: {point:?}, scale_index: {scale_index} }}")
+        }
+        VisibilityCondition::AngleCone { normal, max_dot } => {
+            format!("AngleCone {{ normal: {normal:?}, max_dot: {max_dot:?} }}")
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn visibility_text_matches_stable_debug_spelling_for_every_variant() {
+        let cases = [
+            (VisibilityCondition::Always, "Always"),
+            (VisibilityCondition::ModernLook, "ModernLook"),
+            (
+                VisibilityCondition::LodDistanceSq(9.0),
+                "LodDistanceSq(9.0)",
+            ),
+            (
+                VisibilityCondition::FacesEye {
+                    point: [1.0, -2.0, 3.5],
+                    normal: [0.0, 0.0, 4.0],
+                    replay: None,
+                },
+                "FacesEye { point: [1.0, -2.0, 3.5], normal: [0.0, 0.0, 4.0], replay: None }",
+            ),
+            (
+                VisibilityCondition::FacesEye {
+                    point: [1.0, 2.0, 3.0],
+                    normal: [0.0, 1.0, 0.0],
+                    replay: Some(4),
+                },
+                "FacesEye { point: [1.0, 2.0, 3.0], normal: [0.0, 1.0, 0.0], replay: Some(4) }",
+            ),
+            (
+                VisibilityCondition::ActorState {
+                    mask: 3,
+                    expected: 1,
+                },
+                "ActorState { mask: 3, expected: 1 }",
+            ),
+            (
+                VisibilityCondition::LodBranch {
+                    point: [0.0, 1.5, -2.0],
+                    ext: 12,
+                    splitdist: -50,
+                    near: false,
+                },
+                "LodBranch { point: [0.0, 1.5, -2.0], ext: 12, splitdist: -50, near: false }",
+            ),
+            (
+                VisibilityCondition::BeyondDepth {
+                    point: [1.0, 2.0, 3.0],
+                    depth: 12.5,
+                },
+                "BeyondDepth { point: [1.0, 2.0, 3.0], depth: 12.5 }",
+            ),
+            (
+                VisibilityCondition::ScaleReach {
+                    point: [4.0, 0.0, -8.0],
+                    scale_index: 5,
+                },
+                "ScaleReach { point: [4.0, 0.0, -8.0], scale_index: 5 }",
+            ),
+            (
+                VisibilityCondition::AngleCone {
+                    normal: [0.0, 1.0, 0.0],
+                    max_dot: 0.25,
+                },
+                "AngleCone { normal: [0.0, 1.0, 0.0], max_dot: 0.25 }",
+            ),
+        ];
+        for (condition, want) in cases {
+            assert_eq!(visibility_text(condition), want);
+            assert_eq!(visibility_text(condition), format!("{condition:?}"));
+        }
+    }
 }

@@ -13,8 +13,8 @@
     reason = "lengths are sums of small payload widths inside a Vec that already holds them"
 )]
 
-use super::FlmError;
 use super::player::{SIF_ANIMATES, SIF_DRAW, SIF_EXISTS, SIF_MOVES, SIF_ROTATES};
+use super::{FlmError, FlmOpError};
 use crate::reader::ByteReader;
 
 const MAGIC: &[u8; 4] = b"FILM";
@@ -127,8 +127,8 @@ impl Slice {
     /// An empty slice lasting `tick_duration` ticks.
     ///
     /// # Errors
-    /// [`FlmError::InvalidSlice`] when `tick_duration` is above `0x7F`, which reads as the
-    /// end-of-film marker.
+    /// [`FlmError::TickDurationTooLarge`] when `tick_duration` is above `0x7F`, which reads as
+    /// the end-of-film marker.
     pub fn new(tick_duration: u8) -> Result<Self, FlmError> {
         check_duration(tick_duration)?;
         Ok(Self {
@@ -158,7 +158,7 @@ impl Slice {
     /// Set the ticks since the previous slice.
     ///
     /// # Errors
-    /// [`FlmError::InvalidSlice`] when `ticks` is above `0x7F`.
+    /// [`FlmError::TickDurationTooLarge`] when `ticks` is above `0x7F`.
     pub fn set_tick_duration(&mut self, ticks: u8) -> Result<(), FlmError> {
         check_duration(ticks)?;
         self.tick_duration = ticks;
@@ -168,9 +168,9 @@ impl Slice {
 
 fn check_duration(ticks: u8) -> Result<(), FlmError> {
     if ticks > MAX_TICK_DURATION {
-        return Err(invalid(format!(
-            "tick_duration 0x{ticks:02X} is above 0x7F and reads as the end-of-film marker"
-        )));
+        return Err(FlmError::TickDurationTooLarge {
+            tick_duration: ticks,
+        });
     }
     Ok(())
 }
@@ -260,10 +260,6 @@ impl Masks {
     }
 }
 
-fn invalid(reason: String) -> FlmError {
-    FlmError::InvalidSlice { reason }
-}
-
 impl FlmDocument {
     /// Parse a film, keeping every byte.
     ///
@@ -272,14 +268,11 @@ impl FlmDocument {
     ///
     /// # Errors
     /// [`FlmError::InvalidSignature`] without the `FILM` magic, [`FlmError::InvalidOpcode`] for an
-    /// opcode the table cannot size, and [`FlmError::UnexpectedEof`] or
-    /// [`FlmError::InvalidSlice`] for a stream that ends inside a slice header or slice.
+    /// opcode the table cannot size, [`FlmError::UnexpectedEof`] for a stream that ends inside
+    /// a slice header, and [`FlmError::MissingTerminator`] for one that ends inside a slice.
     pub fn from_bytes(data: &[u8]) -> Result<Self, FlmError> {
         let mut r = ByteReader::new(data);
-        let magic: [u8; 4] = r
-            .take(4)?
-            .try_into()
-            .map_err(|_| invalid("short magic".to_string()))?;
+        let magic: [u8; 4] = r.take(4)?.try_into().map_err(|_| FlmError::ShortMagic)?;
         if &magic != MAGIC {
             return Err(FlmError::InvalidSignature {
                 expected: *MAGIC,
@@ -302,7 +295,7 @@ impl FlmDocument {
                 ));
             }
             if !r.has_more() || tick == EPILOGUE_MARKER {
-                let filler = r.take(r.len() - r.pos())?.to_vec();
+                let filler = r.take(r.remaining())?.to_vec();
                 doc.epilogue = Some(Epilogue {
                     marker: tick,
                     filler,
@@ -313,11 +306,9 @@ impl FlmDocument {
             let mut ops = Vec::new();
             loop {
                 let offset = r.pos();
-                let c = r.read_u8().map_err(|_| {
-                    invalid(format!(
-                        "slice at 0x{start:04X} ends without a 0xFF terminator"
-                    ))
-                })?;
+                let c = r
+                    .read_u8()
+                    .map_err(|_| FlmError::MissingTerminator { offset: start })?;
                 if c == SLICE_END {
                     break;
                 }
@@ -365,28 +356,30 @@ impl FlmDocument {
     /// that the stream would read back as the same slices and epilogue.
     ///
     /// # Errors
-    /// [`FlmError::InvalidSlice`] naming the first slice and opcode that does not fit.
+    /// [`FlmError::EpilogueTickDuration`] for a slice carrying the epilogue marker,
+    /// [`FlmError::InvalidOp`] naming the first slice and opcode that does not fit, and
+    /// [`FlmError::EpilogueMarkerWithFiller`] for an epilogue that would read back as a slice.
     pub fn validate(&self) -> Result<(), FlmError> {
         let mut masks = Masks::default();
         for (i, slice) in self.slices.iter().enumerate() {
             if slice.tick_duration == EPILOGUE_MARKER {
-                return Err(invalid(format!(
-                    "slice {i} has tick_duration 0xFF, the epilogue marker"
-                )));
+                return Err(FlmError::EpilogueTickDuration { slice: i });
             }
             for (j, op) in slice.ops.iter().enumerate() {
-                check_op(op, &mut masks)
-                    .map_err(|why| invalid(format!("slice {i} op {j}: {why}")))?;
+                check_op(op, &mut masks).map_err(|defect| FlmError::InvalidOp {
+                    slice: i,
+                    op: j,
+                    defect,
+                })?;
             }
         }
         if let Some(epilogue) = &self.epilogue
             && epilogue.marker != EPILOGUE_MARKER
             && !epilogue.filler.is_empty()
         {
-            return Err(invalid(format!(
-                "an epilogue marker 0x{:02X} followed by filler reads back as a slice",
-                epilogue.marker
-            )));
+            return Err(FlmError::EpilogueMarkerWithFiller {
+                marker: epilogue.marker,
+            });
         }
         Ok(())
     }
@@ -444,11 +437,8 @@ fn push_back(
 ) -> Result<(), FlmError> {
     let back = match (stored, prev_len) {
         (Some((back, was)), len) if was == len => back,
-        (_, len) => u16::try_from(len.unwrap_or(0)).map_err(|_| {
-            invalid(format!(
-                "a {} byte slice overflows prev_slice_len",
-                len.unwrap_or(0)
-            ))
+        (_, len) => u16::try_from(len.unwrap_or(0)).map_err(|_| FlmError::SliceTooLong {
+            len: len.unwrap_or(0),
         })?,
     };
     out.extend_from_slice(&back.to_le_bytes());
@@ -542,19 +532,19 @@ fn read_op(
     })
 }
 
-fn presence(name: &str, has: bool, want: bool) -> Result<(), String> {
+fn presence(field: &'static str, has: bool, want: bool) -> Result<(), FlmOpError> {
     match (has, want) {
-        (true, false) => Err(format!("{name} is present but the flags omit it")),
-        (false, true) => Err(format!("{name} is missing but the flags call for it")),
+        (true, false) => Err(FlmOpError::PresentButOmitted { field }),
+        (false, true) => Err(FlmOpError::MissingButRequired { field }),
         _ => Ok(()),
     }
 }
 
-fn check_op(op: &Op, masks: &mut Masks) -> Result<(), String> {
+fn check_op(op: &Op, masks: &mut Masks) -> Result<(), FlmOpError> {
     match op {
         Op::Create(c) => {
             if c.slot > 0x3F {
-                return Err(format!("slot {} is above 63", c.slot));
+                return Err(FlmOpError::SlotTooLarge { slot: c.slot });
             }
             let exists = c.type_flags & SIF_EXISTS != 0;
             presence(
@@ -576,7 +566,7 @@ fn check_op(op: &Op, masks: &mut Masks) -> Result<(), String> {
         }
         Op::Interp(i) => {
             if i.slot > 0x3F {
-                return Err(format!("slot {} is above 63", i.slot));
+                return Err(FlmOpError::SlotTooLarge { slot: i.slot });
             }
             let slot = i.slot;
             presence(
@@ -596,14 +586,16 @@ fn check_op(op: &Op, masks: &mut Masks) -> Result<(), String> {
             )?;
         }
         Op::VarSet { var, .. } if *var > 0x0F => {
-            return Err(format!("var_set index {var} is above 15"));
+            return Err(FlmOpError::VarSetIndexTooLarge { var: *var });
         }
-        Op::ViewObj(v) if *v > 0x07 => return Err(format!("view_obj {v} is above 7")),
+        Op::ViewObj(v) if *v > 0x07 => {
+            return Err(FlmOpError::ViewObjTooLarge { view: *v });
+        }
         Op::Before { var, .. } if *var > 0x1F => {
-            return Err(format!("before index {var} is above 31"));
+            return Err(FlmOpError::BeforeIndexTooLarge { var: *var });
         }
         Op::CreditsSet { line1, line2 } if line1.contains(&0) || line2.contains(&0) => {
-            return Err("a credits line holds a NUL".to_string());
+            return Err(FlmOpError::CreditsLineNul);
         }
         _ => {}
     }

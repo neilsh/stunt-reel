@@ -329,7 +329,7 @@ mod tests {
             r#"{ kind = "footbridge", rise = 1.0 }"#,
         ] {
             let err = check_row(ArchedBridge::NAME, row(bad)).expect_err(bad);
-            assert!(err.contains(ArchedBridge::NAME), "{bad}: {err}");
+            assert!(err.to_string().contains(ArchedBridge::NAME), "{bad}: {err}");
         }
     }
 

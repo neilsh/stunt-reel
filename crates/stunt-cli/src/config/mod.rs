@@ -212,7 +212,7 @@ struct Options {
     /// With open models: the shape packs to draw props from, comma-separated, first covering
     /// a prop wins (default stunt-gen,sand3d,people,picks,generated,kenney); a pack with no table is an
     /// error naming the known packs, and a pack left out draws nothing (ADR 0069)
-    #[arg(long, value_name = "PACK,...", value_parser = stunt_scene::PackOrder::parse)]
+    #[arg(long, value_name = "PACK,...", value_parser = clap::value_parser!(stunt_scene::PackOrder))]
     packs: Option<stunt_scene::PackOrder>,
     /// With --look diagnostic: draw no object labels (each shows its name over its archive and
     /// item number)

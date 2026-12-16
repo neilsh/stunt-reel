@@ -53,13 +53,6 @@ impl<'a> From<&'a [u8]> for SceneryTree<'a> {
     }
 }
 
-impl<'a> From<&'a Vec<u8>> for SceneryTree<'a> {
-    /// Bytes alone are `SCENERY.scn`.
-    fn from(bytes: &'a Vec<u8>) -> Self {
-        Self::Scn(bytes)
-    }
-}
-
 /// One prop the world draws: a shape standing at a position.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct Placement {
@@ -1433,7 +1426,7 @@ mod chain_cache_tests {
             .map(|id| (id, shape()))
             .collect();
         let placements = place_props(
-            &scn(&words),
+            scn(&words).as_slice(),
             &shapes,
             &LodSpan::path(&[[600.0, 0.0, 0.0]], 1, CORNER_DEPTH_FLOOR),
             1,

@@ -90,6 +90,27 @@ pub enum JointError {
     NonUniformJointTransform,
 }
 
+impl std::fmt::Display for JointError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::ZeroOperand => write!(f, "joint operand is zero"),
+            Self::NonPrincipalAxis => {
+                write!(f, "joint axis is not within 1e-5 of ±x, ±y or ±z")
+            }
+            Self::LampsInJoint => write!(f, "a jointed child cannot carry lamps"),
+            Self::NestedJoint => write!(f, "a jointed child cannot already contain a joint"),
+            Self::NonUniformJointTransform => {
+                write!(
+                    f,
+                    "a jointed model cannot be scaled or fitted non-uniformly"
+                )
+            }
+        }
+    }
+}
+
+impl std::error::Error for JointError {}
+
 /// How [`Model::finish_with`] settles the model into its box.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum FitMode {
@@ -295,7 +316,7 @@ impl Model {
     #[must_use]
     pub fn scale(self, factors: [f32; 3]) -> Self {
         if let Err(err) = self.check_scale(factors) {
-            debug_assert!(false, "scale on a jointed model must be uniform: {err:?}");
+            debug_assert!(false, "scale on a jointed model must be uniform: {err}");
             return self;
         }
         self.scale_unchecked(factors)
@@ -322,7 +343,7 @@ impl Model {
             Ok(Some(plan)) => self.apply_fit(&plan),
             Ok(None) => self,
             Err(err) => {
-                debug_assert!(false, "fit on a jointed model must be uniform: {err:?}");
+                debug_assert!(false, "fit on a jointed model must be uniform: {err}");
                 self
             }
         }

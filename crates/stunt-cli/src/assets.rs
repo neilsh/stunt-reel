@@ -131,8 +131,8 @@ pub(crate) fn repo_source() -> DirSource {
 pub(crate) fn repo_assets(source: &dyn AssetSource) -> OpenAssets<'_> {
     OpenAssets {
         source,
-        open: "data/open/".to_owned(),
-        packs: "assets/packs/".to_owned(),
+        open: "data/open/".into(),
+        packs: "assets/packs/".into(),
     }
 }
 
@@ -277,11 +277,14 @@ mod tests {
         let source = memory(&[("o/props/readme.txt", b"x"), ("o/props.toml", b"")]);
         let assets = OpenAssets {
             source: &source,
-            open: "o/".to_owned(),
-            packs: "p/".to_owned(),
+            open: "o/".into(),
+            packs: "p/".into(),
         };
         let err = stunt_scene::island_features::load_props(&assets).unwrap_err();
-        assert!(err.contains("both props/ and props.toml"), "{err}");
+        assert!(
+            err.to_string().contains("both props/ and props.toml"),
+            "{err}"
+        );
     }
 
     #[test]
@@ -294,8 +297,8 @@ mod tests {
             let source = memory(&[("o/prop_assets.toml", mapping), ("o/props/a.toml", &[0xFF])]);
             let assets = OpenAssets {
                 source: &source,
-                open: "o/".to_owned(),
-                packs: "p/".to_owned(),
+                open: "o/".into(),
+                packs: "p/".into(),
             };
             stunt_scene::prop_assets::apply_prop_assets(
                 &mut [],

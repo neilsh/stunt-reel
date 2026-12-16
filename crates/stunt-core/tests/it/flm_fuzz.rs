@@ -175,7 +175,7 @@ fn matrix_create_truncation() {
 
             let res = catch_unwind(AssertUnwindSafe(|| {
                 let timeline = FilmTimeline::from_bytes(&film).unwrap();
-                timeline.stop_reason().cloned()
+                timeline.stop_reason().copied()
             }));
 
             assert!(
@@ -186,9 +186,9 @@ fn matrix_create_truncation() {
             assert!(
                 matches!(
                     err,
-                    Some(FlmError::UnexpectedEof { .. } | FlmError::InvalidSlice { .. })
+                    Some(FlmError::UnexpectedEof { .. } | FlmError::UnterminatedSlice { .. })
                 ),
-                "Expected UnexpectedEof or InvalidSlice, got {err:?}"
+                "Expected UnexpectedEof or UnterminatedSlice, got {err:?}"
             );
         }
 
@@ -213,7 +213,7 @@ fn matrix_create_truncation() {
 
             let res = catch_unwind(AssertUnwindSafe(|| {
                 let timeline = FilmTimeline::from_bytes(&film).unwrap();
-                timeline.stop_reason().cloned()
+                timeline.stop_reason().copied()
             }));
 
             assert!(
@@ -262,7 +262,7 @@ fn matrix_interp_truncation() {
             let res = catch_unwind(AssertUnwindSafe(|| {
                 let timeline = FilmTimeline::from_bytes(&film).unwrap();
                 // Slice 0 succeeds, slice 1 fails cleanly and is reported as the stop reason
-                (timeline.slices().len(), timeline.stop_reason().cloned())
+                (timeline.slices().len(), timeline.stop_reason().copied())
             }));
 
             assert!(
@@ -274,7 +274,7 @@ fn matrix_interp_truncation() {
             assert!(
                 matches!(
                     err,
-                    Some(FlmError::UnexpectedEof { .. } | FlmError::InvalidSlice { .. })
+                    Some(FlmError::UnexpectedEof { .. } | FlmError::UnterminatedSlice { .. })
                 ),
                 "Expected error on truncated interp, got {err:?}"
             );
@@ -301,7 +301,7 @@ fn matrix_misc_truncations_and_unhandled_opcodes() {
 
             let res = catch_unwind(AssertUnwindSafe(|| {
                 let timeline = FilmTimeline::from_bytes(&film).unwrap();
-                timeline.stop_reason().cloned()
+                timeline.stop_reason().copied()
             }));
             assert!(
                 res.is_ok(),
@@ -321,7 +321,7 @@ fn matrix_misc_truncations_and_unhandled_opcodes() {
 
     let res = catch_unwind(AssertUnwindSafe(|| {
         let timeline = FilmTimeline::from_bytes(&film_cr).unwrap();
-        timeline.stop_reason().cloned()
+        timeline.stop_reason().copied()
     }));
     assert!(res.is_ok(), "Panicked on unterminated cstring");
     assert!(matches!(res.unwrap(), Some(FlmError::UnexpectedEof { .. })));
@@ -338,7 +338,7 @@ fn matrix_misc_truncations_and_unhandled_opcodes() {
 
         let res = catch_unwind(AssertUnwindSafe(|| {
             let timeline = FilmTimeline::from_bytes(&film).unwrap();
-            timeline.stop_reason().cloned()
+            timeline.stop_reason().copied()
         }));
         assert!(res.is_ok(), "Panicked on truncated sound cue");
         assert!(matches!(res.unwrap(), Some(FlmError::UnexpectedEof { .. })));
@@ -354,7 +354,7 @@ fn matrix_misc_truncations_and_unhandled_opcodes() {
 
         let res = catch_unwind(AssertUnwindSafe(|| {
             let timeline = FilmTimeline::from_bytes(&film).unwrap();
-            timeline.stop_reason().cloned()
+            timeline.stop_reason().copied()
         }));
         assert!(
             res.is_ok(),
@@ -380,7 +380,7 @@ fn matrix_misc_truncations_and_unhandled_opcodes() {
 
         let res = catch_unwind(AssertUnwindSafe(|| {
             let timeline = FilmTimeline::from_bytes(&film).unwrap();
-            timeline.stop_reason().cloned()
+            timeline.stop_reason().copied()
         }));
         assert!(res.is_ok(), "Panicked on invalid opcode 0x{invalid_op:02X}");
         assert_eq!(

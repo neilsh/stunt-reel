@@ -787,8 +787,7 @@ fn push_fan(
 /// Appends `triangle` wound clockwise seen from its vertices' normal side, the winding the decal
 /// pass's back-face culling keeps (`FrontFace::Cw`), so it draws seen from that side.
 fn push_front_facing(ir: &mut SodModelIr, [a, b, c]: [u32; 3]) {
-    let vertex = |i: u32| ir.vertices.get(i as usize);
-    let reversed = match (vertex(a), vertex(b), vertex(c)) {
+    let reversed = match (ir.vertex(a), ir.vertex(b), ir.vertex(c)) {
         (Some(va), Some(vb), Some(vc)) => {
             let wound = cross(sub(vb.position, va.position), sub(vc.position, va.position));
             dot(wound, va.normal) > 0.0
@@ -908,7 +907,7 @@ mod tests {
             fin_band: Some(Ramp::Yellow),
             cheatline: Some(Ramp::Blue),
             wingtips: Some(Ramp::Red),
-            code: Some(Code::try_from("AB-12".to_owned()).unwrap()),
+            code: Some(Code::try_from("AB-12").unwrap()),
             code_paint: Ramp::Yellow,
             panel_lines: Some(PanelLines::Jet),
             anti_glare: Some(Ramp::Black),
@@ -948,7 +947,7 @@ mod tests {
                 on: InsigniaOn::Fuselage,
                 ..Insignia::default()
             }),
-            code: Some(Code::try_from("WXYZ88".to_owned()).unwrap()),
+            code: Some(Code::try_from("WXYZ88").unwrap()),
             code_paint: Ramp::Yellow,
             ..Markings::default()
         };
@@ -984,7 +983,7 @@ mod tests {
         // Seen from -x, the side view, the nose is on the right: the code's first character
         // lies aft of its last.
         let markings = Markings {
-            code: Some(Code::try_from("I-----".to_owned()).unwrap()),
+            code: Some(Code::try_from("I-----").unwrap()),
             code_paint: Ramp::Yellow,
             ..Markings::default()
         };
@@ -1007,7 +1006,7 @@ mod tests {
     fn a_code_stands_upright() {
         // A 'T': its top bar spans further along the fuselage than its foot.
         let markings = Markings {
-            code: Some(Code::try_from("T".to_owned()).unwrap()),
+            code: Some(Code::try_from("T").unwrap()),
             code_paint: Ramp::Yellow,
             ..Markings::default()
         };

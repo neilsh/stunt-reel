@@ -367,19 +367,15 @@ impl<'a> FlmPlayer<'a> {
         self.current_tick = self
             .current_tick
             .checked_add(u32::from(tick_duration))
-            .ok_or_else(|| FlmError::InvalidSlice {
-                reason: "cumulative tick count overflows u32".to_string(),
-            })?;
+            .ok_or(FlmError::TickCountOverflow)?;
 
         let mut sound_cues = Vec::new();
         let mut credits = Vec::new();
 
         loop {
             if self.reader.pos() >= self.reader.len() {
-                return Err(FlmError::InvalidSlice {
-                    reason: format!(
-                        "slice starting at offset 0x{slice_start:04X} ended abruptly without 0xFF terminator"
-                    ),
+                return Err(FlmError::UnterminatedSlice {
+                    offset: slice_start,
                 });
             }
 
@@ -532,13 +528,11 @@ impl<'a> FlmPlayer<'a> {
             }
         }
 
-        let slice_len =
-            self.reader
-                .pos()
-                .checked_sub(slice_start)
-                .ok_or_else(|| FlmError::InvalidSlice {
-                    reason: "reader moved before the slice start".to_string(),
-                })?;
+        let slice_len = self
+            .reader
+            .pos()
+            .checked_sub(slice_start)
+            .ok_or(FlmError::ReaderMovedBackwards)?;
         self.last_slice_len = Some(slice_len);
 
         Ok(Some(DecodedSlice {

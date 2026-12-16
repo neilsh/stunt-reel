@@ -792,6 +792,28 @@ fn authored_up(forward: Vec3) -> Vec3 {
 }
 
 impl CameraController {
+    /// Draws through the authored camera: the mode returns to
+    /// [`CameraMode::Authored`], leaving the free camera's state untouched for a
+    /// later [`Self::use_free_cam`] to reseed.
+    pub fn use_authored(&mut self) {
+        self.mode = CameraMode::Authored;
+    }
+
+    /// Enters free-camera mode from the authored eye and seeds yaw and pitch from its target.
+    /// Sets `move_speed` in metres per second and `look_sensitivity` in radians per dragged pixel.
+    pub fn use_free_cam(&mut self, move_speed: f32, look_sensitivity: f32) {
+        self.mode = CameraMode::Authored;
+        self.toggle_mode();
+        self.free_cam.move_speed = move_speed;
+        self.free_cam.look_sensitivity = look_sensitivity;
+    }
+
+    /// Enters the free camera without reseeding it, for a caller that places the
+    /// free camera itself before the next draw.
+    pub fn enter_free_cam(&mut self) {
+        self.mode = CameraMode::FreeCam;
+    }
+
     /// Toggles between authored trajectory playback and interactive Free-Cam.
     pub fn toggle_mode(&mut self) {
         self.mode = match self.mode {
@@ -2024,5 +2046,28 @@ mod tests {
         assert_eq!(controller.mode, CameraMode::FreeCam);
         controller.toggle_mode();
         assert_eq!(controller.mode, CameraMode::Authored);
+    }
+
+    #[test]
+    fn use_free_cam_seeds_from_the_authored_camera_and_sets_the_tuning() {
+        let mut controller = CameraController::default();
+        controller.set_authored_transform(ViewCamera {
+            eye: [10.0, 20.0, 30.0],
+            target: [10.0, 20.0, 20.0],
+            ..ViewCamera::default()
+        });
+        // From the free camera too: reseeding puts it back on the authored eye.
+        controller.enter_free_cam();
+        controller.free_cam.position = Vec3::ZERO;
+        controller.use_free_cam(12.0, 0.25);
+        assert_eq!(controller.mode, CameraMode::FreeCam);
+        assert_eq!(controller.free_cam.position, Vec3::new(10.0, 20.0, 30.0));
+        assert_eq!(controller.free_cam.move_speed, 12.0);
+        assert_eq!(controller.free_cam.look_sensitivity, 0.25);
+        assert!(controller.free_cam.forward().dot(-Vec3::Z) > 0.9999);
+        controller.use_authored();
+        assert_eq!(controller.mode, CameraMode::Authored);
+        // The free camera keeps its place for the next seeding decision.
+        assert_eq!(controller.free_cam.position, Vec3::new(10.0, 20.0, 30.0));
     }
 }

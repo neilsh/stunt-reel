@@ -10,6 +10,9 @@
 //! centreline at `y = 0`, a half-height of `1`). Wings sit in that frame, the canopy and tail on
 //! the fuselage, and each engine on the nose, the fuselage or a wing.
 
+use std::fmt;
+use std::str::FromStr;
+
 #[cfg(feature = "serde")]
 use serde::{Deserialize, Serialize};
 
@@ -647,24 +650,52 @@ impl Code {
     pub fn as_str(&self) -> &str {
         &self.0
     }
-}
 
-impl TryFrom<String> for Code {
-    type Error = String;
-
-    fn try_from(text: String) -> Result<Self, Self::Error> {
+    fn validate(text: &str) -> Result<(), String> {
         let fits = (1..=Self::MAX_LEN).contains(&text.chars().count())
             && text
                 .chars()
                 .all(|c| c.is_ascii_uppercase() || c.is_ascii_digit() || c == '-');
         if fits {
-            Ok(Self(text))
+            Ok(())
         } else {
             Err(format!(
                 "code {text:?} is not 1 to {} of A-Z, 0-9 and -",
                 Self::MAX_LEN
             ))
         }
+    }
+}
+
+impl TryFrom<&str> for Code {
+    type Error = String;
+
+    fn try_from(text: &str) -> Result<Self, Self::Error> {
+        Self::validate(text)?;
+        Ok(Self(text.to_owned()))
+    }
+}
+
+impl TryFrom<String> for Code {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, Self::Error> {
+        Self::validate(&text)?;
+        Ok(Self(text))
+    }
+}
+
+impl FromStr for Code {
+    type Err = String;
+
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        Self::try_from(text)
+    }
+}
+
+impl fmt::Display for Code {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(&self.0)
     }
 }
 
@@ -679,5 +710,28 @@ impl Markings {
     #[must_use]
     pub fn is_empty(&self) -> bool {
         *self == Self::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_code_parses_displays_and_round_trips() {
+        let code: Code = "Q-AB12".parse().expect("a valid code");
+        assert_eq!(code.as_str(), "Q-AB12");
+        assert_eq!(code.to_string(), "Q-AB12");
+        assert_eq!(Code::try_from("Q-AB12"), Ok(code.clone()));
+        assert_eq!(Code::try_from("Q-AB12".to_owned()), Ok(code.clone()));
+        assert_eq!(String::from(code), "Q-AB12");
+        let max: Code = "Q-AB1234".parse().expect("max-length code");
+        assert_eq!(max.to_string(), "Q-AB1234");
+        for bad in ["", "q-ab12", "Q_AB12", "ABCDEFGHI", "É"] {
+            let want = Err(format!("code {bad:?} is not 1 to 8 of A-Z, 0-9 and -"));
+            assert_eq!(bad.parse::<Code>(), want, "{bad:?}");
+            assert_eq!(Code::try_from(bad), want, "{bad:?}");
+            assert_eq!(Code::try_from(bad.to_owned()), want, "{bad:?}");
+        }
     }
 }

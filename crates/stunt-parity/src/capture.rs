@@ -10,7 +10,7 @@
 use std::fmt;
 
 use schemars::JsonSchema;
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize, ser::SerializeSeq as _};
 
 use crate::error::ArtifactError;
 use crate::film::FilmId;
@@ -183,14 +183,14 @@ impl CaptureSet {
         if self.geometry.viewport_rows.is_some() {
             // meta.json has no viewport field: a capture is the whole screen.
             return Err(ArtifactError::Geometry {
-                reason: "a capture has no viewport_rows".to_string(),
+                reason: "a capture has no viewport_rows".into(),
             });
         }
         for frame in &self.frames {
             if frame.frame_file.is_empty() || frame.palette_file.is_empty() {
                 return Err(ArtifactError::Frame {
                     ordinal: frame.ordinal,
-                    reason: "frame_file and palette_file are required".to_string(),
+                    reason: "frame_file and palette_file are required".into(),
                 });
             }
             for (field, name) in [
@@ -203,7 +203,8 @@ impl CaptureSet {
                         ordinal: frame.ordinal,
                         reason: format!(
                             "{field} must be a basename, optionally under {FRAMES_DIR}"
-                        ),
+                        )
+                        .into(),
                     });
                 }
             }
@@ -212,20 +213,21 @@ impl CaptureSet {
     }
 }
 
-/// The flat `meta.json` shape, which predates the port's nested film records.
+/// The flat `meta.json` shape, owned on read and borrowed on write.
+/// Older captures may omit the fields with defaults.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-struct CaptureDocument {
+struct CaptureDocument<Text = String, Frames = Vec<FrameDocument>> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     schema_version: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    film: Option<String>,
+    film: Option<Text>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     flm_bytes: Option<u64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    flm_sha256: Option<String>,
+    flm_sha256: Option<Text>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    all_sha256: Option<String>,
-    frames: Vec<FrameDocument>,
+    all_sha256: Option<Text>,
+    frames: Frames,
     #[serde(default = "default_width")]
     width: u32,
     #[serde(default = "default_height")]
@@ -234,7 +236,8 @@ struct CaptureDocument {
 
 /// One frame entry of the flat `meta.json`; the ordinal and names may be absent.
 #[derive(Debug, Clone, Serialize, Deserialize, JsonSchema)]
-struct FrameDocument {
+#[schemars(rename = "FrameDocument")]
+struct FrameDocument<Text = String> {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     ordinal: Option<u32>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -252,9 +255,9 @@ struct FrameDocument {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     prev_bank_word_12: Option<u16>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    frame_file: Option<String>,
+    frame_file: Option<Text>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    palette_file: Option<String>,
+    palette_file: Option<Text>,
 }
 
 /// A legacy frame has no film clock, so parity cannot pair it with a render.
@@ -333,6 +336,30 @@ impl TryFrom<CaptureDocument> for CaptureSet {
     }
 }
 
+/// The frames of a capture as a borrowed sequence, so serializing clones nothing.
+struct CapturedFramesRef<'a>(&'a [CapturedFrame]);
+
+impl Serialize for CapturedFramesRef<'_> {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut seq = serializer.serialize_seq(Some(self.0.len()))?;
+        for frame in self.0 {
+            seq.serialize_element(&FrameDocument {
+                ordinal: Some(frame.ordinal),
+                film_tick: Some(frame.film_tick),
+                slot_clock: frame.slot_clock,
+                slot_ticks: frame.slot_ticks,
+                prev_slot_clock: frame.prev_slot_clock,
+                prev_slot_ticks: frame.prev_slot_ticks,
+                bank_word_12: frame.bank_word_12,
+                prev_bank_word_12: frame.prev_bank_word_12,
+                frame_file: Some(frame.frame_file.as_str()),
+                palette_file: Some(frame.palette_file.as_str()),
+            })?;
+        }
+        seq.end()
+    }
+}
+
 impl Serialize for CaptureSet {
     /// Writes the flat `meta.json` shape, refusing a viewport it has no field for.
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
@@ -341,36 +368,16 @@ impl Serialize for CaptureSet {
                 "a capture has no viewport_rows; meta.json has no field for one",
             ));
         }
-        CaptureDocument::from(self.clone()).serialize(serializer)
-    }
-}
-
-impl From<CaptureSet> for CaptureDocument {
-    fn from(capture: CaptureSet) -> Self {
-        Self {
-            schema_version: Some(capture.schema_version),
-            film: capture.film.name,
-            flm_bytes: capture.film.flm_bytes,
-            flm_sha256: capture.film.flm_sha256,
-            all_sha256: capture.film.all_sha256,
-            frames: capture
-                .frames
-                .into_iter()
-                .map(|frame| FrameDocument {
-                    ordinal: Some(frame.ordinal),
-                    film_tick: Some(frame.film_tick),
-                    slot_clock: frame.slot_clock,
-                    slot_ticks: frame.slot_ticks,
-                    prev_slot_clock: frame.prev_slot_clock,
-                    prev_slot_ticks: frame.prev_slot_ticks,
-                    bank_word_12: frame.bank_word_12,
-                    prev_bank_word_12: frame.prev_bank_word_12,
-                    frame_file: Some(frame.frame_file),
-                    palette_file: Some(frame.palette_file),
-                })
-                .collect(),
-            width: capture.geometry.width,
-            height: capture.geometry.height,
+        CaptureDocument {
+            schema_version: Some(self.schema_version),
+            film: self.film.name.as_deref(),
+            flm_bytes: self.film.flm_bytes,
+            flm_sha256: self.film.flm_sha256.as_deref(),
+            all_sha256: self.film.all_sha256.as_deref(),
+            frames: CapturedFramesRef(&self.frames),
+            width: self.geometry.width,
+            height: self.geometry.height,
         }
+        .serialize(serializer)
     }
 }

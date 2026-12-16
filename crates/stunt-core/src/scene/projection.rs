@@ -740,7 +740,7 @@ mod tests {
         };
         for (index, cameras) in timelines.iter().enumerate() {
             let spans = lod_spans(cameras);
-            let placements = place_props_among((&words).into(), &models, &spans, 1);
+            let placements = place_props_among(words.as_slice().into(), &models, &spans, 1);
             let placed: Vec<u16> = placements.props.iter().map(|p| p.shape).collect();
             let mut opened = 0u32;
             for pair in cameras.windows(2) {

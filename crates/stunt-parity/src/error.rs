@@ -1,4 +1,7 @@
 //! Schema defects, named without a path; the adapter adds the file it read.
+//!
+//! The `reason` fields are [`Cow<'static, str>`](std::borrow::Cow): a fixed explanation is
+//! borrowed, a formatted one owned, so naming a defect need not allocate.
 
 /// A document that does not satisfy the artifact schema.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -15,7 +18,7 @@ pub enum ArtifactError {
     #[error("invalid geometry: {reason}")]
     Geometry {
         /// What is wrong with the geometry.
-        reason: String,
+        reason: std::borrow::Cow<'static, str>,
     },
     /// Ticks are not in strictly ascending order.
     #[error("ticks are not strictly ascending at index {index}")]
@@ -35,7 +38,7 @@ pub enum ArtifactError {
         /// Capture ordinal.
         ordinal: u32,
         /// What is wrong with the frame.
-        reason: String,
+        reason: std::borrow::Cow<'static, str>,
     },
     /// A required document field is absent.
     #[error("missing field {field}")]
@@ -47,46 +50,46 @@ pub enum ArtifactError {
     #[error("render store: {reason}")]
     RenderStore {
         /// What is wrong with the table.
-        reason: String,
+        reason: std::borrow::Cow<'static, str>,
     },
     /// A video capture's tick or palette log is unusable.
     #[error("video log: {reason}")]
     VideoLog {
         /// What is wrong with the log.
-        reason: String,
+        reason: std::borrow::Cow<'static, str>,
     },
     /// The report's arithmetic identities do not hold.
     #[error("report is inconsistent: {reason}")]
     ReportInconsistent {
         /// Which identity failed.
-        reason: String,
+        reason: std::borrow::Cow<'static, str>,
     },
 }
 
 impl ArtifactError {
     /// A geometry defect with a human-readable reason.
-    pub(crate) fn geometry(reason: impl Into<String>) -> Self {
+    pub(crate) fn geometry(reason: impl Into<std::borrow::Cow<'static, str>>) -> Self {
         Self::Geometry {
             reason: reason.into(),
         }
     }
 
     /// A render store defect with a human-readable reason.
-    pub(crate) fn store(reason: impl Into<String>) -> Self {
+    pub(crate) fn store(reason: impl Into<std::borrow::Cow<'static, str>>) -> Self {
         Self::RenderStore {
             reason: reason.into(),
         }
     }
 
     /// A video log defect with a human-readable reason.
-    pub(crate) fn video_log(reason: impl Into<String>) -> Self {
+    pub(crate) fn video_log(reason: impl Into<std::borrow::Cow<'static, str>>) -> Self {
         Self::VideoLog {
             reason: reason.into(),
         }
     }
 
     /// A report identity defect with a human-readable reason.
-    pub(crate) fn report(reason: impl Into<String>) -> Self {
+    pub(crate) fn report(reason: impl Into<std::borrow::Cow<'static, str>>) -> Self {
         Self::ReportInconsistent {
             reason: reason.into(),
         }

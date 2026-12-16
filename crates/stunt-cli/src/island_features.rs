@@ -58,11 +58,12 @@ pub(crate) fn read_open_models(
     load_open_models(
         &OpenAssets {
             source: &source,
-            open,
-            packs: "assets/packs/".to_owned(),
+            open: open.into(),
+            packs: "assets/packs/".into(),
         },
         order,
     )
+    .map_err(|e| e.to_string())
 }
 
 fn read_text(path: &Path) -> Result<String, String> {

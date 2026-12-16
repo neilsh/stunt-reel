@@ -907,6 +907,25 @@ pub enum ExtrudeError {
     DegenerateProfile,
 }
 
+impl std::fmt::Display for ExtrudeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::BadSpan => write!(
+                f,
+                "extrusion span is not finite and ordered, or too short for its side walls"
+            ),
+            Self::DegenerateProfile => {
+                write!(
+                    f,
+                    "extrusion profile is degenerate or could not be triangulated"
+                )
+            }
+        }
+    }
+}
+
+impl std::error::Error for ExtrudeError {}
+
 /// The horizontal axis a [`Solid::sloped_slab`]'s span runs along.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SlopeAxis {

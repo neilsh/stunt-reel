@@ -37,14 +37,16 @@ pub fn walk_covers(corners: &[WalkCorner], pixel: [i32; 2]) -> Option<bool> {
     let (top, bottom) = (top_row(corners)?, bottom_row(corners)?);
     let row = y.clamp(top, bottom);
     let (left_x, right_x) = if top == bottom {
-        let columns = corners.iter().map(|&([x, _], _)| x);
-        (columns.clone().min()?, columns.max()?)
+        (
+            corners.iter().map(|&([x, _], _)| x).min()?,
+            corners.iter().map(|&([x, _], _)| x).max()?,
+        )
     } else {
         let first = corners.iter().position(|&([_, y], _)| y == top)?;
-        let columns: Vec<[i32; 2]> = corners.iter().map(|&([x, y], _)| [y, x]).collect();
+        let column = |i: usize| corners.get(i).map(|&([x, y], _)| [y, x]);
         (
-            walk(&columns, first, Side::Left, row, bottom)?,
-            walk(&columns, first, Side::Right, row, bottom)?,
+            walk(corners.len(), column, first, Side::Left, row, bottom)?,
+            walk(corners.len(), column, first, Side::Right, row, bottom)?,
         )
     };
     Some(row == y && (left_x..=right_x).contains(&x))
@@ -68,25 +70,22 @@ fn row_ends(corners: &[WalkCorner], row: i32) -> Option<(i32, i32, i32, i32)> {
     if top == bottom {
         // `0xCAB4`: one span from the least to the greatest column. The shade pass reuses
         // the column bounds `[0x41CC]`/`[0x41CE]` as its two ends.
-        let columns = corners.iter().map(|&([x, _], _)| x);
-        let least = columns.clone().min()?;
-        let greatest = columns.max()?;
+        let least = corners.iter().map(|&([x, _], _)| x).min()?;
+        let greatest = corners.iter().map(|&([x, _], _)| x).max()?;
         return Some((least, greatest, least, greatest));
     }
     // The column pass starts at the first topmost corner (`0xC9D4` keeps the first
     // strictly lesser row), the shade pass at the last (`0x99DD` overwrites on equal).
     let first = corners.iter().position(|&([_, y], _)| y == top)?;
     let last = corners.iter().rposition(|&([_, y], _)| y == top)?;
-    let columns: Vec<[i32; 2]> = corners.iter().map(|&([x, y], _)| [y, x]).collect();
-    let shades: Vec<[i32; 2]> = corners
-        .iter()
-        .map(|&([_, y], v)| [y, i32::from(v)])
-        .collect();
+    let column = |i: usize| corners.get(i).map(|&([x, y], _)| [y, x]);
+    let shade = |i: usize| corners.get(i).map(|&([_, y], v)| [y, i32::from(v)]);
+    let n = corners.len();
     Some((
-        walk(&columns, first, Side::Left, row, bottom)?,
-        walk(&columns, first, Side::Right, row, bottom)?,
-        walk(&shades, last, Side::Left, row, bottom)?,
-        walk(&shades, last, Side::Right, row, bottom)?,
+        walk(n, column, first, Side::Left, row, bottom)?,
+        walk(n, column, first, Side::Right, row, bottom)?,
+        walk(n, shade, last, Side::Left, row, bottom)?,
+        walk(n, shade, last, Side::Right, row, bottom)?,
     ))
 }
 
@@ -131,11 +130,17 @@ enum Side {
     Right,
 }
 
-/// The value walk `side` writes at `row` (between the polygon's top and `bottom`) over
-/// `points`, each `[row, value]`, from the topmost point `start`; `None` if it runs past
-/// every point without reaching `bottom`.
-fn walk(points: &[[i32; 2]], start: usize, side: Side, row: i32, bottom: i32) -> Option<i32> {
-    let n = points.len();
+/// The value walk `side` writes at `row` (between the polygon's top and `bottom`) over the
+/// `n` points `point` reads as `[row, value]`, from the topmost point `start`; `None` if it
+/// runs past every point without reaching `bottom`.
+fn walk(
+    n: usize,
+    point: impl Fn(usize) -> Option<[i32; 2]>,
+    start: usize,
+    side: Side,
+    row: i32,
+    bottom: i32,
+) -> Option<i32> {
     let next = |i: usize| match side {
         Side::Left => i.checked_sub(1).unwrap_or_else(|| n.saturating_sub(1)),
         Side::Right => i.saturating_add(1).checked_rem(n).unwrap_or(0),
@@ -144,13 +149,13 @@ fn walk(points: &[[i32; 2]], start: usize, side: Side, row: i32, bottom: i32) ->
     // Each corner starts at most one edge, so a walk that reaches the bottom does so in
     // `n` edges; the guard stops one that does not.
     for _ in 0..=n.saturating_mul(2) {
-        let [y0, v0] = *points.get(from)?;
+        let [y0, v0] = point(from)?;
         // Skip upward corners with the start fixed; a level one restarts there
         // (`0xCB21..0xCB2C`, `0xCDEC..0xCDF7`).
         let mut to = next(from);
         let mut level = false;
         for _ in 0..n {
-            let y = points.get(to)?[0];
+            let y = point(to)?[0];
             if y == y0 {
                 level = true;
                 break;
@@ -164,7 +169,7 @@ fn walk(points: &[[i32; 2]], start: usize, side: Side, row: i32, bottom: i32) ->
             from = to;
             continue;
         }
-        let [y1, v1] = *points.get(to)?;
+        let [y1, v1] = point(to)?;
         if y1 <= y0 {
             return None;
         }

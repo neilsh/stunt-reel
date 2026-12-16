@@ -24,8 +24,11 @@ from gh_api import GhError, gh_json
 
 #: State label -> Status option, highest precedence first. An open issue with none of these is
 #: ``Needs triage``, so an issue filed without a label shows up where the owner looks.
+#: ``BOT`` sits just below ``IN_PROGRESS``: bot ownership outranks every workflow stage, so a
+#: bot issue never surfaces as triage or ready work, but an active claim still wins while held.
 LABEL_STATUS = (
     (labels.IN_PROGRESS, "In progress"),
+    (labels.BOT, "Bot"),
     (labels.NEEDS_INFO, "Needs info"),
     (labels.PLAN_REVIEW, "Plan review"),
     (labels.READY_FOR_HUMAN, "Ready for human"),

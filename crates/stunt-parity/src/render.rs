@@ -14,6 +14,11 @@ use serde::{Deserialize, Serialize};
 use crate::error::ArtifactError;
 use crate::film::FilmId;
 
+/// Whether `text` is a SHA-256 digest as 64 lower-case hex digits.
+pub(crate) fn is_sha256(text: &str) -> bool {
+    text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
+}
+
 /// Film ticks per chunk: one film second of the authored 50 Hz clock (`[I4]`).
 pub const RENDER_CHUNK_TICKS: u32 = 50;
 
@@ -306,12 +311,7 @@ impl RenderRecord {
             if CORE_FILES.contains(&name.as_str()) {
                 return Err(at("names a file every render holds".to_string()));
             }
-            if listing.sha256.len() != 64
-                || !listing
-                    .sha256
-                    .bytes()
-                    .all(|byte| byte.is_ascii_digit() || (b'a'..=b'f').contains(&byte))
-            {
+            if !is_sha256(&listing.sha256) {
                 return Err(at(format!(
                     "sha256 {:?} is not 64 lowercase hex digits",
                     listing.sha256

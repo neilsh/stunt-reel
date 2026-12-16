@@ -24,7 +24,94 @@ use std::path::{Path, PathBuf};
 use std::process::ExitCode;
 
 use stunt_scene::island_features::{OpenModels, load_open_models};
-use stunt_scene::{AssetError, AssetSource, OpenAssets, PackOrder};
+use stunt_scene::{AssetError, AssetSource, LoadError, OpenAssets, PackOrder, PackOrderError};
+
+/// Why counting placed triangles overflowed `u64`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TriangleCountOverflow {
+    /// A mesh holds more than `u64::MAX` triangles.
+    MeshTriangles,
+    /// One prop's placements times its triangles exceeds `u64::MAX`.
+    PropTotal,
+    /// The island's total placed triangles exceeds `u64::MAX`.
+    Total,
+}
+
+impl std::fmt::Display for TriangleCountOverflow {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::MeshTriangles => write!(f, "mesh triangle count overflows u64"),
+            Self::PropTotal => write!(f, "placed triangle count overflows u64"),
+            Self::Total => write!(f, "placed triangle total overflows u64"),
+        }
+    }
+}
+
+impl std::error::Error for TriangleCountOverflow {}
+
+/// Why the files the fit reads could not be listed, or the arguments could not be read.
+#[derive(Debug)]
+enum CliError {
+    /// The open-model fit failed.
+    Load(LoadError),
+    /// A pack order name could not be parsed.
+    PackOrder(PackOrderError),
+    /// Counting placed triangles overflowed `u64`.
+    PlacedTriangles(TriangleCountOverflow),
+    /// `--without` or `--only` was given without its pack name.
+    MissingPackName {
+        /// The flag missing its pack name.
+        flag: &'static str,
+    },
+    /// An argument the tool does not take.
+    UnexpectedArgument {
+        /// The argument as given.
+        argument: String,
+    },
+}
+
+impl std::fmt::Display for CliError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Load(error) => write!(f, "{error}"),
+            Self::PackOrder(error) => write!(f, "{error}"),
+            Self::PlacedTriangles(error) => write!(f, "{error}"),
+            Self::MissingPackName { flag } => write!(f, "{flag} needs a pack name"),
+            Self::UnexpectedArgument { argument } => {
+                write!(f, "unexpected argument {argument}")
+            }
+        }
+    }
+}
+
+impl std::error::Error for CliError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::Load(error) => Some(error),
+            Self::PackOrder(error) => Some(error),
+            Self::PlacedTriangles(error) => Some(error),
+            Self::MissingPackName { .. } | Self::UnexpectedArgument { .. } => None,
+        }
+    }
+}
+
+impl From<LoadError> for CliError {
+    fn from(error: LoadError) -> Self {
+        Self::Load(error)
+    }
+}
+
+impl From<PackOrderError> for CliError {
+    fn from(error: PackOrderError) -> Self {
+        Self::PackOrder(error)
+    }
+}
+
+impl From<TriangleCountOverflow> for CliError {
+    fn from(error: TriangleCountOverflow) -> Self {
+        Self::PlacedTriangles(error)
+    }
+}
 
 /// The files below a root, each key matched segment by segment, exactly or else in any ASCII
 /// case, as the CLI's source does; every file read is recorded under its disk spelling.
@@ -95,12 +182,12 @@ impl AssetSource for RecordingDir {
 }
 
 /// The open models of the checkout at `source`'s root, in the pack order `order`.
-fn fit(source: &RecordingDir, order: &PackOrder) -> Result<OpenModels, String> {
+fn fit(source: &RecordingDir, order: &PackOrder) -> Result<OpenModels, LoadError> {
     load_open_models(
         &OpenAssets {
             source,
-            open: "data/open/".to_owned(),
-            packs: "assets/packs/".to_owned(),
+            open: "data/open/".into(),
+            packs: "assets/packs/".into(),
         },
         order,
     )
@@ -115,7 +202,7 @@ fn recording(root: &Path) -> RecordingDir {
 }
 
 /// The files the fit of the checkout at `root` in `order` reads, sorted.
-fn fitted_files(root: &Path, order: &PackOrder) -> Result<Vec<String>, String> {
+fn fitted_files(root: &Path, order: &PackOrder) -> Result<Vec<String>, LoadError> {
     let source = recording(root);
     fit(&source, order)?;
     Ok(source.read.into_inner().into_iter().collect())
@@ -123,7 +210,7 @@ fn fitted_files(root: &Path, order: &PackOrder) -> Result<Vec<String>, String> {
 
 /// The triangles the island places: each prop mesh's triangles times its shape's `near`
 /// placements in `shapes.csv`; a prop without a mesh, or a shape without a row, counts 0.
-fn placed_triangles(models: &OpenModels) -> Result<u64, String> {
+fn placed_triangles(models: &OpenModels) -> Result<u64, TriangleCountOverflow> {
     let near: std::collections::HashMap<u16, u32> =
         models.shapes.iter().map(|row| (row.id, row.near)).collect();
     models.props.iter().try_fold(0u64, |total, prop| {
@@ -135,13 +222,11 @@ fn placed_triangles(models: &OpenModels) -> Result<u64, String> {
         };
         let placed = u64::from(*placed);
         let triangles = u64::try_from(mesh.triangles.len())
-            .map_err(|_| "mesh triangle count overflows u64".to_owned())?;
+            .map_err(|_| TriangleCountOverflow::MeshTriangles)?;
         let count = placed
             .checked_mul(triangles)
-            .ok_or_else(|| "placed triangle count overflows u64".to_owned())?;
-        total
-            .checked_add(count)
-            .ok_or_else(|| "placed triangle total overflows u64".to_owned())
+            .ok_or(TriangleCountOverflow::PropTotal)?;
+        total.checked_add(count).ok_or(TriangleCountOverflow::Total)
     })
 }
 
@@ -153,8 +238,50 @@ fn peak_rss_bytes() -> Option<u64> {
     kib.checked_mul(1024)
 }
 
+/// `text` as a JSON string (RFC 8259): quoted, with `"`, `\` and the control
+/// characters escaped; every other character goes through as itself.
+fn json_string(text: &str) -> String {
+    use std::fmt::Write as _;
+
+    let mut quoted = String::with_capacity(text.len().saturating_add(2));
+    quoted.push('"');
+    for ch in text.chars() {
+        match ch {
+            '"' => quoted.push_str("\\\""),
+            '\\' => quoted.push_str("\\\\"),
+            '\n' => quoted.push_str("\\n"),
+            '\r' => quoted.push_str("\\r"),
+            '\t' => quoted.push_str("\\t"),
+            '\u{8}' => quoted.push_str("\\b"),
+            '\u{c}' => quoted.push_str("\\f"),
+            ch if ch < ' ' => write!(quoted, "\\u{:04x}", u32::from(ch)).unwrap_or_default(),
+            ch => quoted.push(ch),
+        }
+    }
+    quoted.push('"');
+    quoted
+}
+
+/// The budget figures as one JSON object line; every string in it (the keys) goes
+/// through [`json_string`], so the shape stays valid JSON as it grows. Non-finite `fit_ms`
+/// is written as `null`.
+fn budget_json(triangles: u64, fit_ms: f64, peak_rss_bytes: Option<u64>) -> String {
+    let fit_ms = if fit_ms.is_finite() {
+        format!("{fit_ms:.1}")
+    } else {
+        "null".to_owned()
+    };
+    let peak = peak_rss_bytes.map_or_else(|| "null".to_owned(), |b| b.to_string());
+    let fields = [
+        format!("{}: {triangles}", json_string("placed_triangles")),
+        format!("{}: {fit_ms}", json_string("fit_ms")),
+        format!("{}: {peak}", json_string("peak_rss_bytes")),
+    ];
+    format!("{{{}}}", fields.join(", "))
+}
+
 /// The budget figures of the checkout at `root` fitted in `order`, as one JSON object.
-fn budget(root: &Path, order: &PackOrder) -> Result<String, String> {
+fn budget(root: &Path, order: &PackOrder) -> Result<String, CliError> {
     let mut best = f64::INFINITY;
     let mut triangles = 0;
     for _ in 0..3 {
@@ -164,16 +291,13 @@ fn budget(root: &Path, order: &PackOrder) -> Result<String, String> {
         // Each fit is dropped before the next, so the peak holds one set of models.
         triangles = placed_triangles(&fitted)?;
     }
-    let peak = peak_rss_bytes().map_or_else(|| "null".to_owned(), |b| b.to_string());
-    Ok(format!(
-        "{{\"placed_triangles\": {triangles}, \"fit_ms\": {best:.1}, \"peak_rss_bytes\": {peak}}}"
-    ))
+    Ok(budget_json(triangles, best, peak_rss_bytes()))
 }
 
 /// The command line: `--budget`, the pack order less each `--without` pack, and the root.
 fn parse_args(
     args: impl IntoIterator<Item = std::ffi::OsString>,
-) -> Result<(bool, PackOrder, PathBuf), String> {
+) -> Result<(bool, PackOrder, PathBuf), CliError> {
     let mut budget_mode = false;
     let mut order = PackOrder::default();
     let mut root = None;
@@ -182,15 +306,21 @@ fn parse_args(
         if arg == "--budget" {
             budget_mode = true;
         } else if arg == "--without" {
-            let pack = args.next().ok_or("--without needs a pack name")?;
+            let pack = args
+                .next()
+                .ok_or(CliError::MissingPackName { flag: "--without" })?;
             order = order.without(&pack.to_string_lossy());
         } else if arg == "--only" {
-            let pack = args.next().ok_or("--only needs a pack name")?;
-            order = PackOrder::parse(&pack.to_string_lossy())?;
+            let pack = args
+                .next()
+                .ok_or(CliError::MissingPackName { flag: "--only" })?;
+            order = pack.to_string_lossy().parse()?;
         } else if root.is_none() {
             root = Some(PathBuf::from(arg));
         } else {
-            return Err(format!("unexpected argument {}", arg.to_string_lossy()));
+            return Err(CliError::UnexpectedArgument {
+                argument: arg.to_string_lossy().into_owned(),
+            });
         }
     }
     Ok((
@@ -200,14 +330,21 @@ fn parse_args(
     ))
 }
 
+/// The lines to print: the fitted files, or the one budget line with `--budget`.
+///
+/// # Errors
+/// A bad argument, or the fit's [`LoadError`].
+fn run() -> Result<Vec<String>, CliError> {
+    let (budget_mode, order, root) = parse_args(std::env::args_os().skip(1))?;
+    if budget_mode {
+        Ok(vec![budget(&root, &order)?])
+    } else {
+        Ok(fitted_files(&root, &order)?)
+    }
+}
+
 fn main() -> ExitCode {
-    let lines = parse_args(std::env::args_os().skip(1)).and_then(|(budget_mode, order, root)| {
-        if budget_mode {
-            budget(&root, &order).map(|line| vec![line])
-        } else {
-            fitted_files(&root, &order)
-        }
-    });
+    let lines = run();
     match lines {
         Ok(lines) => {
             let mut out = std::io::stdout().lock();
@@ -291,7 +428,7 @@ mod tests {
     #[test]
     fn the_only_listing_reads_one_packs_table_and_models() {
         let root = workspace_root();
-        let only = fitted_files(&root, &PackOrder::parse("kenney").unwrap()).unwrap();
+        let only = fitted_files(&root, &"kenney".parse().unwrap()).unwrap();
         assert!(
             only.contains(&"data/open/packs/kenney.toml".to_owned()),
             "{only:?}"
@@ -338,8 +475,66 @@ mod tests {
     }
 
     #[test]
+    fn json_strings_are_escaped_per_rfc_8259() {
+        assert_eq!(json_string("plain"), "\"plain\"");
+        assert_eq!(
+            json_string("a\"b\\c\nd\re\tf\u{8}g\u{c}h\u{0}\u{1}\u{1f} \u{7f}ié🛫"),
+            "\"a\\\"b\\\\c\\nd\\re\\tf\\bg\\fh\\u0000\\u0001\\u001f \u{7f}ié🛫\""
+        );
+    }
+
+    #[test]
+    fn the_budget_is_one_json_object_line() {
+        assert_eq!(
+            budget_json(42, 12.34, Some(2048)),
+            "{\"placed_triangles\": 42, \"fit_ms\": 12.3, \"peak_rss_bytes\": 2048}"
+        );
+        assert_eq!(
+            budget_json(0, 0.04, None),
+            "{\"placed_triangles\": 0, \"fit_ms\": 0.0, \"peak_rss_bytes\": null}"
+        );
+        for non_finite in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            assert_eq!(
+                budget_json(u64::MAX, non_finite, Some(u64::MAX)),
+                format!(
+                    "{{\"placed_triangles\": {}, \"fit_ms\": null, \"peak_rss_bytes\": {}}}",
+                    u64::MAX,
+                    u64::MAX
+                )
+            );
+        }
+    }
+
+    #[test]
     fn a_root_without_the_tables_is_an_error() {
         let error = fitted_files(Path::new("no-such-checkout"), &PackOrder::default()).unwrap_err();
-        assert!(error.contains("not found"), "{error}");
+        assert!(error.to_string().contains("not found"), "{error}");
+    }
+
+    #[test]
+    fn cli_error_keeps_its_concrete_sources() {
+        use std::error::Error as _;
+
+        let load = CliError::from(
+            fitted_files(Path::new("no-such-checkout"), &PackOrder::default()).unwrap_err(),
+        );
+        assert!(
+            load.source()
+                .is_some_and(|s| s.to_string().contains("not found"))
+        );
+
+        let order = CliError::from("bad name".parse::<PackOrder>().unwrap_err());
+        assert!(
+            order
+                .source()
+                .is_some_and(|s| s.to_string().contains("bad name"))
+        );
+
+        let overflow = CliError::from(TriangleCountOverflow::Total);
+        assert_eq!(overflow.to_string(), "placed triangle total overflows u64");
+        assert_eq!(
+            overflow.source().map(ToString::to_string).as_deref(),
+            Some("placed triangle total overflows u64")
+        );
     }
 }

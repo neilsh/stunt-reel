@@ -58,7 +58,7 @@ fn shapes(ids: &[u16]) -> HashMap<u16, SodModelIr> {
 /// `words` placed with shapes `ids` and no camera path.
 fn place(words: &[i32], ids: &[u16]) -> Placements {
     place_props(
-        &scn(words),
+        scn(words).as_slice(),
         &shapes(ids),
         &LodSpan::path(&[], 1, CORNER_DEPTH_FLOOR),
         1,
@@ -199,7 +199,7 @@ fn a_long_run_of_kept_one_nodes_halts_on_the_budget_not_its_gates() {
     }
     words.extend_from_slice(&[10, i32::from(LEAF)]);
     let placements = place_props(
-        &scn(&words),
+        scn(&words).as_slice(),
         &shapes(&[LEAF, STAND_IN]),
         &LodSpan::path(&[[300.0, 0.0, 0.0]], 1, CORNER_DEPTH_FLOOR),
         1,
@@ -462,7 +462,7 @@ fn one_node(stand_in: u16, ext: i32, splitdist: i32) -> Vec<i32> {
 fn seen_from(words: &[i32], eye_x: f32) -> Vec<u16> {
     let big = HashMap::from([(LEAF, shape(10.0)), (STAND_IN, shape(10.0))]);
     let placements = place_props(
-        &scn(words),
+        scn(words).as_slice(),
         &big,
         &LodSpan::path(&[[eye_x, 0.0, 0.0]], 1, CORNER_DEPTH_FLOOR),
         1,
@@ -485,7 +485,7 @@ fn a_one_node_keeps_both_branches_within_reach_and_only_its_stand_in_past_it() {
     // A shift of 3 (lens 44236) multiplies it by four, whatever the projection's zoom.
     let big = HashMap::from([(LEAF, shape(10.0)), (STAND_IN, shape(10.0))]);
     let placements = place_props(
-        &scn(&one_node(STAND_IN, 10, 105)),
+        scn(&one_node(STAND_IN, 10, 105)).as_slice(),
         &big,
         &LodSpan::path(&[[2414.0, 0.0, 0.0]], 3, CORNER_DEPTH_FLOOR),
         1,
@@ -515,13 +515,13 @@ fn a_cut_between_two_shots_keeps_only_the_stand_in_of_a_node_between_them() {
         },
     ];
     assert_eq!(
-        placed_shapes(&place_props(&words, &big, &cut, 1)),
+        placed_shapes(&place_props(words.as_slice(), &big, &cut, 1)),
         [STAND_IN]
     );
     let eyes = [[300.0, 0.0, -2000.0], [300.0, 0.0, 2600.0]];
     let joined = LodSpan::path(&eyes, 1, CORNER_DEPTH_FLOOR);
     assert_eq!(
-        placed_shapes(&place_props(&words, &big, &joined, 1)),
+        placed_shapes(&place_props(words.as_slice(), &big, &joined, 1)),
         [STAND_IN, LEAF]
     );
 }
@@ -539,11 +539,11 @@ fn a_zoomed_span_reaches_farther_than_a_default_lens_span() {
         }]
     };
     assert_eq!(
-        placed_shapes(&place_props(&words, &big, &at(3), 1)),
+        placed_shapes(&place_props(words.as_slice(), &big, &at(3), 1)),
         [STAND_IN, LEAF]
     );
     assert_eq!(
-        placed_shapes(&place_props(&words, &big, &at(0), 1)),
+        placed_shapes(&place_props(words.as_slice(), &big, &at(0), 1)),
         [STAND_IN]
     );
     let mixed = [
@@ -561,7 +561,7 @@ fn a_zoomed_span_reaches_farther_than_a_default_lens_span() {
         },
     ];
     assert_eq!(
-        placed_shapes(&place_props(&words, &big, &mixed, 1)),
+        placed_shapes(&place_props(words.as_slice(), &big, &mixed, 1)),
         [STAND_IN]
     );
 }
@@ -583,7 +583,7 @@ fn an_off_axis_one_node_in_a_wide_frame_the_gate_would_open_keeps_both_branches(
     let words = scn(&one_node(STAND_IN, 10, 105));
     let kept = |ratio| {
         placed_shapes(&place_props(
-            &words,
+            words.as_slice(),
             &big,
             &LodSpan::path(&[camera.eye], 1, ratio),
             1,
@@ -623,7 +623,7 @@ fn each_branch_kept_carries_its_gate_and_a_later_sibling_none() {
         i32::from(OTHER),
     ];
     let placements = place_props(
-        &scn(&words),
+        scn(&words).as_slice(),
         &shapes(&[LEAF, STAND_IN, OTHER]),
         &LodSpan::path(&[[600.0, 0.0, 0.0]], 1, CORNER_DEPTH_FLOOR),
         1,
@@ -651,7 +651,7 @@ fn each_branch_kept_carries_its_gate_and_a_later_sibling_none() {
 #[test]
 fn the_stand_in_stands_where_the_one_node_is() {
     let placements = place_props(
-        &scn(&one_node(STAND_IN, 10, 105)),
+        scn(&one_node(STAND_IN, 10, 105)).as_slice(),
         &shapes(&[LEAF, STAND_IN]),
         &LodSpan::path(&[[833.0, 0.0, 0.0]], 1, CORNER_DEPTH_FLOOR),
         1,
@@ -687,7 +687,7 @@ fn detail_scales_the_split_distance_of_both_branches_and_the_walk_reach() {
     // At 1x an eye 533 m from the node keeps only the stand-in (`the_stand_in_stands_where_
     // the_one_node_is`); at 8x the reach covers it and both gates test 8 times 105.
     let placements = place_props(
-        &scn(&one_node(STAND_IN, 10, 105)),
+        scn(&one_node(STAND_IN, 10, 105)).as_slice(),
         &shapes(&[LEAF, STAND_IN]),
         &LodSpan::path(&[[833.0, 0.0, 0.0]], 1, CORNER_DEPTH_FLOOR),
         8,
@@ -701,7 +701,7 @@ fn detail_scales_the_split_distance_of_both_branches_and_the_walk_reach() {
 /// eye at x = `eye_x` through a lens with `shift`.
 fn detailed_from(splitdist: i32, eye_x: f32, shift: u8, detail: u8) -> Vec<u16> {
     placed_shapes(&place_props(
-        &scn(&one_node(STAND_IN, 10, splitdist)),
+        scn(&one_node(STAND_IN, 10, splitdist)).as_slice(),
         &shapes(&[LEAF, STAND_IN]),
         &LodSpan::path(&[[eye_x, 0.0, 0.0]], shift, CORNER_DEPTH_FLOOR),
         detail,
@@ -735,7 +735,7 @@ fn the_fog_end_cap_leaves_playone_reach_alone() {
 #[test]
 fn a_gate_onto_a_missing_shape_keeps_its_split_distance() {
     let placements = place_props(
-        &scn(&one_node(STAND_IN, 10, 105)),
+        scn(&one_node(STAND_IN, 10, 105)).as_slice(),
         &shapes(&[STAND_IN]),
         &LodSpan::path(&[[600.0, 0.0, 0.0]], 1, CORNER_DEPTH_FLOOR),
         8,
@@ -748,10 +748,10 @@ fn a_gate_onto_a_missing_shape_keeps_its_split_distance() {
 fn a_missing_subtree_keeps_its_split_distance_at_detail_32() {
     let span = LodSpan::path(&[[600.0, 0.0, 0.0]], 1, CORNER_DEPTH_FLOOR);
     let words = scn(&one_node(STAND_IN, 10, 105));
-    let placements = place_props(&words, &shapes(&[STAND_IN]), &span, 32);
+    let placements = place_props(words.as_slice(), &shapes(&[STAND_IN]), &span, 32);
     assert_eq!(placed_shapes(&placements), [STAND_IN]);
     assert_eq!(chain_of(&placements, STAND_IN), [one_node_gate(105, false)]);
-    let placements = place_props(&words, &shapes(&[LEAF, STAND_IN]), &span, 32);
+    let placements = place_props(words.as_slice(), &shapes(&[LEAF, STAND_IN]), &span, 32);
     assert_eq!(placed_shapes(&placements), [STAND_IN, LEAF]);
     assert_eq!(chain_of(&placements, LEAF), [one_node_gate(3360, true)]);
 }
@@ -765,7 +765,7 @@ fn a_missing_shape_keeps_only_the_innermost_near_gate_above_it() {
     words.truncate(11);
     words.extend([2, i32::from(FINE), 10, 50, ptr(16), 10, i32::from(LEAF)]);
     let placements = place_props(
-        &scn(&words),
+        scn(&words).as_slice(),
         &shapes(&[STAND_IN, FINE]),
         &LodSpan::path(&[[600.0, 0.0, 0.0]], 1, CORNER_DEPTH_FLOOR),
         8,
@@ -798,7 +798,7 @@ fn a_subtree_missing_no_more_shapes_than_it_places_still_scales() {
         i32::from(FINE),
     ]);
     let placements = place_props(
-        &scn(&words),
+        scn(&words).as_slice(),
         &shapes(&[STAND_IN, FINE]),
         &LodSpan::path(&[[600.0, 0.0, 0.0]], 1, CORNER_DEPTH_FLOOR),
         8,
@@ -823,7 +823,7 @@ fn a_far_one_node_with_no_stand_in_places_nothing() {
     );
     // Nor does one whose stand-in the archive lacks.
     let placements = place_props(
-        &scn(&one_node(STAND_IN, 10, 105)),
+        scn(&one_node(STAND_IN, 10, 105)).as_slice(),
         &shapes(&[LEAF]),
         &LodSpan::path(&[[1000.0, 0.0, 0.0]], 1, CORNER_DEPTH_FLOOR),
         1,
@@ -903,7 +903,7 @@ fn the_walk_keeps_a_sub_pixel_prop_for_the_caller_to_cull() {
     let words = leaves_at(&[(LEAF, -1000)]);
     let tiny = HashMap::from([(LEAF, shape(0.01))]);
     let placements = place_props(
-        &scn(&words),
+        scn(&words).as_slice(),
         &tiny,
         &LodSpan::path(&[[0.0; 3]], 1, CORNER_DEPTH_FLOOR),
         1,
@@ -913,15 +913,15 @@ fn the_walk_keeps_a_sub_pixel_prop_for_the_caller_to_cull() {
 
 #[test]
 fn scenery_shape_ids_keeps_both_lod_branches_and_skips_zero() {
-    let audit = scenery_shape_ids(&scn(&one_node(STAND_IN, 10, 105)));
+    let audit = scenery_shape_ids(scn(&one_node(STAND_IN, 10, 105)).as_slice());
     assert_eq!(audit.shapes, BTreeSet::from([LEAF, STAND_IN]));
     assert_eq!(audit.stop, None);
 
     // Stand-in 0 is skipped while the near leaf is kept, and leaf 0 is skipped.
-    let zero_stand_in = scenery_shape_ids(&scn(&one_node(0, 10, 105)));
+    let zero_stand_in = scenery_shape_ids(scn(&one_node(0, 10, 105)).as_slice());
     assert_eq!(zero_stand_in.shapes, BTreeSet::from([LEAF]));
 
-    let zero_leaf = scenery_shape_ids(&scn(&leaves_at(&[(0, -5), (LEAF, -6)])));
+    let zero_leaf = scenery_shape_ids(scn(&leaves_at(&[(0, -5), (LEAF, -6)])).as_slice());
     assert_eq!(zero_leaf.shapes, BTreeSet::from([LEAF]));
 }
 
@@ -1175,7 +1175,7 @@ fn playones_own_tree_walks_as_its_widened_file_does() {
     assert_eq!(image.grounds, file.grounds);
     assert_eq!(
         scenery_shape_ids(SceneryTree::Image(&image_bytes)),
-        scenery_shape_ids(&scn(&words))
+        scenery_shape_ids(scn(&words).as_slice())
     );
 }
 

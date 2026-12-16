@@ -15,13 +15,6 @@
         reason = "tests read the repository's committed assets from disk"
     )
 )]
-#![allow(
-    clippy::missing_errors_doc,
-    clippy::must_use_candidate,
-    clippy::too_long_first_doc_paragraph,
-    reason = "the loader and assembly moved here unchanged from stunt-cli's crate-private modules, \
-              where these public-API lints did not apply (#2226); documenting each item is a follow-up"
-)]
 
 pub mod assemble;
 pub mod assets;
@@ -40,5 +33,5 @@ mod zip_source;
 
 pub use assets::OpenAssets;
 pub use mem::MemSource;
-pub use packs::PackOrder;
-pub use source::{AssetError, AssetSource};
+pub use packs::{PackOrder, PackOrderError};
+pub use source::{AssetError, AssetSource, LoadError};

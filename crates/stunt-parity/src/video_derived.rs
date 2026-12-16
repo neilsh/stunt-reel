@@ -12,6 +12,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::capture::render_tick;
 use crate::error::ArtifactError;
+use crate::render::is_sha256;
 use crate::video::VideoCapture;
 
 /// File name of the derived document inside a video capture directory.
@@ -121,10 +122,6 @@ pub struct VideoDerived {
     /// The comparison against the pinned frame capture, once it ran.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub reference_check: Option<ReferenceCheck>,
-}
-
-fn is_sha256(text: &str) -> bool {
-    text.len() == 64 && text.bytes().all(|b| matches!(b, b'0'..=b'9' | b'a'..=b'f'))
 }
 
 impl VideoCapture {

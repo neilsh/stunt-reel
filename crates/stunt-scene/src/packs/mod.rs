@@ -7,8 +7,12 @@
 //! ([`crate::prop_assets`]); the built-in [`GENERATED`] pack covers a prop whose row has a
 //! `generator`, `plane`, `sprite` or `flat`.
 
+use std::fmt;
+use std::str::FromStr;
+
 use stunt_core::world::PropOpenModel;
 
+use crate::LoadError;
 use crate::assets::OpenAssets;
 use crate::prop_assets::{AssetRow, PackFile, RecipeRow, parse_pack};
 
@@ -18,11 +22,34 @@ pub const GENERATED: &str = "generated";
 /// The folder of table packs in the open-model folder.
 const PACKS_DIR: &str = "packs/";
 
+/// Why a [`PackOrder`] could not be parsed.
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
+pub enum PackOrderError {
+    /// The list, or a name in it, is empty.
+    #[error("pack order {text:?} has an empty name")]
+    EmptyName {
+        /// The list as given.
+        text: String,
+    },
+    /// A name is not lower-case letters, digits, `-` or `_`.
+    #[error("pack name {name:?} is not lower-case letters, digits, - or _")]
+    InvalidName {
+        /// The name as given.
+        name: String,
+    },
+    /// A name is given twice.
+    #[error("pack {name} is named twice")]
+    Duplicate {
+        /// The repeated name.
+        name: String,
+    },
+}
+
 /// The order a prop's packs are tried in, first wins.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PackOrder {
     names: Vec<String>,
-    /// Whether a name with no table is an error ([`Self::parse`]) or skipped ([`Self::default`]).
+    /// Whether a name with no table is an error (from [`FromStr`]) or skipped ([`Self::default`]).
     strict: bool,
 }
 
@@ -37,37 +64,8 @@ impl PackOrder {
         "kenney",
     ];
 
-    /// An order from comma-separated pack names, such as `picks,generated,kenney`; each name
-    /// must later have a table or be [`GENERATED`].
-    ///
-    /// # Errors
-    /// An empty list or name, a name given twice, or one outside `[a-z0-9_-]`.
-    pub fn parse(text: &str) -> Result<Self, String> {
-        let mut names: Vec<String> = Vec::new();
-        for name in text.split(',').map(str::trim) {
-            if name.is_empty() {
-                return Err(format!("pack order {text:?} has an empty name"));
-            }
-            if !name
-                .bytes()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
-            {
-                return Err(format!(
-                    "pack name {name:?} is not lower-case letters, digits, - or _"
-                ));
-            }
-            if names.iter().any(|n| n == name) {
-                return Err(format!("pack {name} is named twice"));
-            }
-            names.push(name.to_owned());
-        }
-        Ok(Self {
-            names,
-            strict: true,
-        })
-    }
-
     /// The pack names, first wins.
+    #[must_use]
     pub fn names(&self) -> &[String] {
         &self.names
     }
@@ -83,6 +81,57 @@ impl PackOrder {
     }
 }
 
+impl FromStr for PackOrder {
+    type Err = PackOrderError;
+
+    /// An order from comma-separated pack names, such as `picks,generated,kenney`; each name
+    /// must later have a table or be [`GENERATED`].
+    ///
+    /// # Errors
+    /// An empty list or name, a name given twice, or one outside `[a-z0-9_-]`.
+    fn from_str(text: &str) -> Result<Self, Self::Err> {
+        let mut names: Vec<String> = Vec::new();
+        for name in text.split(',').map(str::trim) {
+            if name.is_empty() {
+                return Err(PackOrderError::EmptyName {
+                    text: text.to_owned(),
+                });
+            }
+            if !name
+                .bytes()
+                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+            {
+                return Err(PackOrderError::InvalidName {
+                    name: name.to_owned(),
+                });
+            }
+            if names.iter().any(|n| n == name) {
+                return Err(PackOrderError::Duplicate {
+                    name: name.to_owned(),
+                });
+            }
+            names.push(name.to_owned());
+        }
+        Ok(Self {
+            names,
+            strict: true,
+        })
+    }
+}
+
+impl fmt::Display for PackOrder {
+    /// The comma-separated names [`FromStr`] reads.
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (i, name) in self.names.iter().enumerate() {
+            if i > 0 {
+                f.write_str(",")?;
+            }
+            f.write_str(name)?;
+        }
+        Ok(())
+    }
+}
+
 impl Default for PackOrder {
     /// [`Self::DEFAULT`]; a default pack the open-model folder has no table for draws nothing.
     fn default() -> Self {
@@ -95,13 +144,19 @@ impl Default for PackOrder {
 
 /// The packs the open-model folder `assets` names offers: [`GENERATED`], then each
 /// `packs/<name>.toml` table's name in name order.
-pub fn pack_names(assets: &OpenAssets<'_>) -> Result<Vec<String>, String> {
+///
+/// # Errors
+/// Listing the packs folder fails, or a table is named [`GENERATED`], the built-in pack.
+pub fn pack_names(assets: &OpenAssets<'_>) -> Result<Vec<String>, LoadError> {
     let mut names = vec![GENERATED.to_owned()];
     for path in assets.list(&assets.open_key(PACKS_DIR))? {
         let file = path.rsplit('/').next().unwrap_or_default();
         if let Some(name) = file.strip_suffix(".toml") {
             if name == GENERATED {
-                return Err(format!("{path}: {GENERATED} is the built-in pack"));
+                return Err(LoadError::at(
+                    path,
+                    LoadError::message(format!("{GENERATED} is the built-in pack")),
+                ));
             }
             names.push(name.to_owned());
         }
@@ -117,7 +172,10 @@ pub(crate) enum Pack {
 
 /// The packs `order` names, each table read and checked from the open-model folder `assets`
 /// names; a strict order's name with no table is an error naming the known packs.
-pub(crate) fn read_packs(assets: &OpenAssets<'_>, order: &PackOrder) -> Result<Vec<Pack>, String> {
+pub(crate) fn read_packs(
+    assets: &OpenAssets<'_>,
+    order: &PackOrder,
+) -> Result<Vec<Pack>, LoadError> {
     let mut packs = Vec::new();
     for name in order.names() {
         if name == GENERATED {
@@ -128,13 +186,13 @@ pub(crate) fn read_packs(assets: &OpenAssets<'_>, order: &PackOrder) -> Result<V
         match assets.text(&key)? {
             Some(text) => packs.push(Pack::Table {
                 name: name.clone(),
-                file: parse_pack(&text).map_err(|e| format!("{key}: {e}"))?,
+                file: parse_pack(&text).map_err(|e| LoadError::at(key.clone(), e))?,
             }),
             None if order.strict => {
-                return Err(format!(
+                return Err(LoadError::message(format!(
                     "no pack named {name}; the packs are {}",
                     pack_names(assets)?.join(", ")
-                ));
+                )));
             }
             None => {}
         }
@@ -289,17 +347,48 @@ mod tests {
 
     #[test]
     fn an_order_parses_and_rejects_empty_repeated_and_odd_names() {
-        let order = PackOrder::parse("picks, generated,kenney").expect("parses");
+        let order = "picks, generated,kenney"
+            .parse::<PackOrder>()
+            .expect("parses");
         assert_eq!(order.names(), ["picks", GENERATED, "kenney"]);
-        for bad in ["", "a,,b", "a,a", "A", "a b", "a/b"] {
-            assert!(PackOrder::parse(bad).is_err(), "{bad:?}");
+        assert_eq!(order.to_string(), "picks,generated,kenney");
+        assert_eq!(
+            order.to_string().parse::<PackOrder>().expect("round-trips"),
+            order
+        );
+        assert_eq!(
+            "".parse::<PackOrder>(),
+            Err(PackOrderError::EmptyName {
+                text: String::new()
+            })
+        );
+        assert_eq!(
+            "a,,b".parse::<PackOrder>(),
+            Err(PackOrderError::EmptyName {
+                text: "a,,b".to_owned()
+            })
+        );
+        assert_eq!(
+            "a,a".parse::<PackOrder>(),
+            Err(PackOrderError::Duplicate {
+                name: "a".to_owned()
+            })
+        );
+        for bad in ["A", "a b", "a/b"] {
+            assert_eq!(
+                bad.parse::<PackOrder>(),
+                Err(PackOrderError::InvalidName {
+                    name: bad.to_owned()
+                }),
+                "{bad:?}"
+            );
         }
         assert_eq!(PackOrder::default().names(), PackOrder::DEFAULT);
     }
 
     #[test]
     fn an_order_without_a_pack_keeps_the_rest_in_order() {
-        let order = PackOrder::parse("people,picks,generated").expect("parses");
+        let order: PackOrder = "people,picks,generated".parse().expect("parses");
         assert_eq!(order.without("picks").names(), ["people", GENERATED]);
         assert_eq!(order.without("absent"), order);
         let lenient = PackOrder::default().without("people");
@@ -315,15 +404,15 @@ mod tests {
         .collect();
         let assets = OpenAssets {
             source: &source,
-            open: "o/".to_owned(),
-            packs: "p/".to_owned(),
+            open: "o/".into(),
+            packs: "p/".into(),
         };
-        let order = PackOrder::parse("picks,sand3d").expect("parses");
+        let order = "picks,sand3d".parse().expect("parses");
         let Err(error) = read_packs(&assets, &order) else {
             panic!("sand3d has no table");
         };
-        assert!(error.contains("sand3d"), "{error}");
-        assert!(error.contains("generated, picks"), "{error}");
+        assert!(error.to_string().contains("sand3d"), "{error}");
+        assert!(error.to_string().contains("generated, picks"), "{error}");
         let lenient = read_packs(&assets, &PackOrder::default())
             .expect("the default skips sand3d and kenney");
         assert_eq!(lenient.len(), 2, "picks and generated");

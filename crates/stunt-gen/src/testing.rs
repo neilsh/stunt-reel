@@ -9,7 +9,7 @@ use serde::de::DeserializeOwned;
 use stunt_core::world::{OpenModelMesh, is_night_face};
 
 use crate::model::{FitMode, Model};
-use crate::recipe::{Recipe, Site};
+use crate::recipe::{Recipe, RecipeError, Site};
 use crate::solid::{dot, facet};
 
 /// One test row: its label, its typed parameters, the TOML row it parses from and whether it is
@@ -101,8 +101,8 @@ pub(crate) fn check_harness<P, B, C, R>(
     build_row: R,
 ) where
     B: Fn(&P, &Site, &mut Model),
-    C: Fn(toml::Value) -> Result<(), String>,
-    R: Fn(toml::Value, &Site) -> Result<OpenModelMesh, String>,
+    C: Fn(toml::Value) -> Result<(), RecipeError>,
+    R: Fn(toml::Value, &Site) -> Result<OpenModelMesh, RecipeError>,
 {
     assert_eq!(
         opts.fit, spec.fit,
@@ -112,7 +112,7 @@ pub(crate) fn check_harness<P, B, C, R>(
     match check_row(toml::Value::String("not a row".to_owned())) {
         Ok(()) => panic!("{}: check_row accepts invalid TOML params", spec.name),
         Err(err) => assert!(
-            err.contains(spec.name),
+            err.to_string().contains(spec.name),
             "{}: refusal does not name the recipe: {err}",
             spec.name
         ),
@@ -404,20 +404,22 @@ mod tests {
             }
         }
 
-        fn check(p: &FlatFixtureParams) -> Result<(), String> {
+        fn check(p: &FlatFixtureParams) -> Result<(), RecipeError> {
             if p.rise.is_finite() && p.rise >= 0.0 {
                 Ok(())
             } else {
-                Err("rise must be finite and non-negative".to_owned())
+                Err(RecipeError::invalid("rise must be finite and non-negative"))
             }
         }
     }
 
-    fn fixture_row(name: &str, value: toml::Value) -> Result<FlatFixtureParams, String> {
-        let params: FlatFixtureParams = value
-            .try_into()
-            .map_err(|err| format!("{name} params: {err}"))?;
-        ExactFlatFixture::check(&params).map_err(|err| format!("{name} params: {err}"))?;
+    fn fixture_row(name: &str, value: toml::Value) -> Result<FlatFixtureParams, RecipeError> {
+        let params: FlatFixtureParams =
+            value.try_into().map_err(|err| RecipeError::InvalidParams {
+                recipe: name.to_owned(),
+                reason: err.to_string(),
+            })?;
+        ExactFlatFixture::check(&params).map_err(|err| err.named(name))?;
         Ok(params)
     }
 

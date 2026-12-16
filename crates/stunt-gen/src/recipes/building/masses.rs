@@ -557,17 +557,131 @@ fn on_grid(v: f32) -> bool {
     ((v / GRID).round() * GRID - v).abs() < 1e-4
 }
 
+/// Why a masses design cannot be built.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum MassesError {
+    /// The design has no masses, or more than the recipe allows.
+    MassCount {
+        /// How many masses it has.
+        count: usize,
+        /// The most it may have.
+        most: usize,
+    },
+    /// A mass's coordinate is off the design grid.
+    OffGrid {
+        /// The mass's index.
+        mass: usize,
+        /// The off-grid coordinate.
+        value: f32,
+    },
+    /// A mass's box is not inside `0..1` with `x0 < x1` and `z0 < z1`.
+    BoxOutside {
+        /// The mass's index.
+        mass: usize,
+        /// Its `[x0, z0, x1, z1]` box.
+        rect: [f32; 4],
+    },
+    /// A mass's `y0` and `h` leave the box.
+    HeightRange {
+        /// The mass's index.
+        mass: usize,
+        /// Where it starts above the floor.
+        y0: f32,
+        /// Its height.
+        h: f32,
+    },
+    /// A mass's roof does not fit its plan.
+    RoofPlan {
+        /// The mass's index.
+        mass: usize,
+        /// Its roof.
+        roof: Roof,
+        /// Its plan.
+        plan: Plan,
+    },
+    /// A mass's pitch is outside `0..0.95`.
+    PitchOutOfRange {
+        /// The mass's index.
+        mass: usize,
+    },
+    /// A mass has more storeys than the design counts.
+    TooManyStoreys {
+        /// The mass's index.
+        mass: usize,
+    },
+    /// A mass's bands need colours and `n` above 0.
+    Bands {
+        /// The mass's index.
+        mass: usize,
+    },
+    /// A mass's awning needs colours, depth `0..0.5` and `at` `0..1`.
+    Awning {
+        /// The mass's index.
+        mass: usize,
+    },
+    /// A mass's text or symbol needs a sign.
+    Sign {
+        /// The mass's index.
+        mass: usize,
+    },
+    /// The masses do not reach every side of the box.
+    Reach,
+}
+
+impl std::fmt::Display for MassesError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::MassCount { count, most } => write!(f, "{count} masses; give 1 to {most}"),
+            Self::OffGrid { mass, value } => {
+                write!(f, "mass {mass}: {value} is off the {GRID} grid")
+            }
+            Self::BoxOutside { mass, rect } => write!(
+                f,
+                "mass {mass}: box {rect:?} is not inside 0..1 with x0 < x1 and z0 < z1"
+            ),
+            Self::HeightRange { mass, y0, h } => {
+                write!(f, "mass {mass}: y0 {y0} and h {h} leave the box")
+            }
+            Self::RoofPlan { mass, roof, plan } => {
+                write!(
+                    f,
+                    "mass {mass}: a {roof:?} roof does not fit a {plan:?} plan"
+                )
+            }
+            Self::PitchOutOfRange { mass } => write!(f, "mass {mass}: pitch outside 0..0.95"),
+            Self::TooManyStoreys { mass } => {
+                write!(f, "mass {mass}: more than {STOREYS} storeys")
+            }
+            Self::Bands { mass } => write!(f, "mass {mass}: bands need colours and n above 0"),
+            Self::Awning { mass } => write!(
+                f,
+                "mass {mass}: an awning needs colours, depth 0..0.5 and at 0..1"
+            ),
+            Self::Sign { mass } => write!(f, "mass {mass}: text or a symbol needs a sign"),
+            Self::Reach => write!(
+                f,
+                "the masses must reach every side of the box: 0..1 across, along and up"
+            ),
+        }
+    }
+}
+
+impl std::error::Error for MassesError {}
+
 /// The checks a design cannot make, with at most `most` masses.
-pub(crate) fn check_up_to(p: &BuildingParams, most: usize) -> Result<(), String> {
+pub(crate) fn check_up_to(p: &BuildingParams, most: usize) -> Result<(), MassesError> {
     if p.masses.is_empty() || p.masses.len() > most {
-        return Err(format!("{} masses; give 1 to {most}", p.masses.len()));
+        return Err(MassesError::MassCount {
+            count: p.masses.len(),
+            most,
+        });
     }
     let (mut lo, mut hi, mut top, mut floor) = ([1.0f32; 2], [0.0f32; 2], 0.0f32, 1.0f32);
     for (k, m) in p.masses.iter().enumerate() {
         let [x0, z0, x1, z1] = m.rect;
         let all = [x0, z0, x1, z1, m.h, m.y0];
         if let Some(v) = all.iter().find(|v| !on_grid(**v)) {
-            return Err(format!("mass {k}: {v} is off the {GRID} grid"));
+            return Err(MassesError::OffGrid { mass: k, value: *v });
         }
         if !(0.0..=1.0).contains(&x0)
             || !(0.0..=1.0).contains(&z1)
@@ -576,29 +690,34 @@ pub(crate) fn check_up_to(p: &BuildingParams, most: usize) -> Result<(), String>
             || x1 > 1.0
             || z0 < 0.0
         {
-            return Err(format!(
-                "mass {k}: box {:?} is not inside 0..1 with x0 < x1 and z0 < z1",
-                m.rect
-            ));
+            return Err(MassesError::BoxOutside {
+                mass: k,
+                rect: m.rect,
+            });
         }
         if m.h <= 0.0 || m.y0 < 0.0 || m.y0 + m.h > 1.0 + 1e-4 {
-            return Err(format!("mass {k}: y0 {} and h {} leave the box", m.y0, m.h));
+            return Err(MassesError::HeightRange {
+                mass: k,
+                y0: m.y0,
+                h: m.h,
+            });
         }
         if !m.roof.fits(m.plan) {
-            return Err(format!(
-                "mass {k}: a {:?} roof does not fit a {:?} plan",
-                m.roof, m.plan
-            ));
+            return Err(MassesError::RoofPlan {
+                mass: k,
+                roof: m.roof,
+                plan: m.plan,
+            });
         }
         if m.pitch.is_some_and(|v| !(0.0..=0.95).contains(&v)) {
-            return Err(format!("mass {k}: pitch outside 0..0.95"));
+            return Err(MassesError::PitchOutOfRange { mass: k });
         }
         if m.storeys.unwrap_or(p.storeys) > STOREYS {
-            return Err(format!("mass {k}: more than {STOREYS} storeys"));
+            return Err(MassesError::TooManyStoreys { mass: k });
         }
         for b in [&m.bands, &m.roof_bands].into_iter().flatten() {
             if b.colours.is_empty() || b.n == 0 {
-                return Err(format!("mass {k}: bands need colours and n above 0"));
+                return Err(MassesError::Bands { mass: k });
             }
         }
         if let Some(a) = &m.awning
@@ -606,12 +725,10 @@ pub(crate) fn check_up_to(p: &BuildingParams, most: usize) -> Result<(), String>
                 || !(0.0..=0.5).contains(&a.depth)
                 || !(0.0..=1.0).contains(&a.at))
         {
-            return Err(format!(
-                "mass {k}: an awning needs colours, depth 0..0.5 and at 0..1"
-            ));
+            return Err(MassesError::Awning { mass: k });
         }
         if (m.text.is_some() || m.symbol.is_some()) && m.sign.is_none() {
-            return Err(format!("mass {k}: text or a symbol needs a sign"));
+            return Err(MassesError::Sign { mass: k });
         }
         lo = [lo[0].min(x0), lo[1].min(z0)];
         hi = [hi[0].max(x1), hi[1].max(z1)];
@@ -620,9 +737,7 @@ pub(crate) fn check_up_to(p: &BuildingParams, most: usize) -> Result<(), String>
     }
     let spans = lo.iter().all(|v| v.abs() < 1e-4) && hi.iter().all(|v| (v - 1.0).abs() < 1e-4);
     if (!p.open_under && (!spans || floor.abs() > 1e-4)) || (top - 1.0).abs() > 1e-4 {
-        return Err(
-            "the masses must reach every side of the box: 0..1 across, along and up".into(),
-        );
+        return Err(MassesError::Reach);
     }
     Ok(())
 }
@@ -632,11 +747,11 @@ mod tests {
     use super::*;
     use crate::testing::{CheckOpts, RecipeSpec, check_harness, recipe_case, toml_row};
 
-    fn parse_row(text: &str) -> Result<BuildingParams, String> {
+    fn parse_row(text: &str) -> Result<BuildingParams, RecipeError> {
         let p: BuildingParams = toml_row(text)
             .try_into()
-            .map_err(|e: toml::de::Error| e.to_string())?;
-        check_up_to(&p, MASSES)?;
+            .map_err(|e: toml::de::Error| RecipeError::invalid(e.to_string()))?;
+        check_up_to(&p, MASSES).map_err(RecipeError::from)?;
         Ok(p)
     }
 
@@ -710,11 +825,15 @@ mod tests {
             recipe_case("octagon-cone", ROWS[2]),
             recipe_case("barrel-and-emblem", ROWS[3]),
         ];
-        let parse = |value: toml::Value| -> Result<BuildingParams, String> {
-            let p: BuildingParams = value
-                .try_into()
-                .map_err(|e: toml::de::Error| format!("masses params: {e}"))?;
-            check_up_to(&p, MASSES).map_err(|e| format!("masses params: {e}"))?;
+        let parse = |value: toml::Value| -> Result<BuildingParams, RecipeError> {
+            let p: BuildingParams =
+                value
+                    .try_into()
+                    .map_err(|e: toml::de::Error| RecipeError::InvalidParams {
+                        recipe: "masses".to_owned(),
+                        reason: e.to_string(),
+                    })?;
+            check_up_to(&p, MASSES).map_err(|e| RecipeError::from(e).named("masses"))?;
             Ok(p)
         };
         check_harness(

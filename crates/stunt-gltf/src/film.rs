@@ -37,7 +37,7 @@
 //! colours `OP_SHADES` bakes for an actor's own light and the parts `ROT*` turn stay at rest.
 //! Shadows, sprites, palette fades, credits and audio cues are not exported.
 
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, hash_map::Entry};
 
 use glam::{Mat3, Mat4, Quat, Vec3};
 use serde_json::{Value, json};
@@ -385,31 +385,32 @@ impl Writer {
     /// Writes `values` as a float accessor of `kind`, or returns the equal one already written.
     fn floats(&mut self, kind: &'static str, values: &[f32], bounds: bool) -> usize {
         let bytes: Vec<u8> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
-        if let Some(&index) = self.accessors.get(&(kind, bounds, bytes.clone())) {
-            return index;
+        match self.accessors.entry((kind, bounds, bytes)) {
+            Entry::Occupied(entry) => *entry.get(),
+            Entry::Vacant(entry) => {
+                let width = match kind {
+                    "VEC3" => 3,
+                    "VEC4" => 4,
+                    _ => 1,
+                };
+                let accessor_bounds = bounds.then(|| {
+                    let lo = values.iter().copied().fold(f32::INFINITY, f32::min);
+                    let hi = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
+                    (vec![lo], vec![hi])
+                });
+                let view = self.builder.add_view(&entry.key().2, None);
+                let index = self.builder.add_accessor(&AccessorSpec {
+                    view,
+                    byte_offset: 0,
+                    component_type: COMPONENT_FLOAT,
+                    count: values.len() / width,
+                    kind,
+                    bounds: accessor_bounds,
+                });
+                entry.insert(index);
+                index
+            }
         }
-        let width = match kind {
-            "VEC3" => 3,
-            "VEC4" => 4,
-            _ => 1,
-        };
-        let has_bounds = bounds;
-        let bounds = bounds.then(|| {
-            let lo = values.iter().copied().fold(f32::INFINITY, f32::min);
-            let hi = values.iter().copied().fold(f32::NEG_INFINITY, f32::max);
-            (vec![lo], vec![hi])
-        });
-        let view = self.builder.add_view(&bytes, None);
-        let index = self.builder.add_accessor(&AccessorSpec {
-            view,
-            byte_offset: 0,
-            component_type: COMPONENT_FLOAT,
-            count: values.len() / width,
-            kind,
-            bounds,
-        });
-        self.accessors.insert((kind, has_bounds, bytes), index);
-        index
     }
 
     /// Adds a sampler over `keys` and returns its index.
@@ -542,11 +543,13 @@ impl Writer {
         ]));
         self.linear(node, "translation", times, translation);
         if track.rotation.is_empty() {
+            // Taken out so `keyed` can borrow `self` mutably while reading the keys.
             let keys = self
                 .facing
-                .get_or_insert_with(|| thin(times, rotation, <[f32; 4]>::close))
-                .clone();
+                .take()
+                .unwrap_or_else(|| thin(times, rotation, <[f32; 4]>::close));
             self.keyed(node, "rotation", rotation.len(), &keys);
+            self.facing = Some(keys);
         } else {
             self.linear(node, "rotation", times, rotation);
         }

@@ -424,7 +424,7 @@ fn open_model_views_draw_in_the_island_palette_and_game_shapes_in_the_games() {
 fn an_unknown_pack_fails_before_loading() {
     let island = crate::test_support::workspace_root().join("data/open");
     let mut shapes = BTreeMap::from([(0x7F02, fixture_shape())]);
-    let order = stunt_scene::PackOrder::parse("generated,nosuch").expect("parses");
+    let order = "generated,nosuch".parse().expect("parses");
     let Err(ViewsError::Other(err)) = swap_in_open_models(&island, &order, &mut shapes) else {
         panic!("nosuch has no table");
     };
