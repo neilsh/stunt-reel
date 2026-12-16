@@ -26,6 +26,29 @@ use std::process::ExitCode;
 use stunt_scene::island_features::{OpenModels, load_open_models};
 use stunt_scene::{AssetError, AssetSource, LoadError, OpenAssets, PackOrder, PackOrderError};
 
+/// Why counting placed triangles overflowed `u64`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum TriangleCountOverflow {
+    /// A mesh holds more than `u64::MAX` triangles.
+    MeshTriangles,
+    /// One prop's placements times its triangles exceeds `u64::MAX`.
+    PropTotal,
+    /// The island's total placed triangles exceeds `u64::MAX`.
+    Total,
+}
+
+impl std::fmt::Display for TriangleCountOverflow {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::MeshTriangles => write!(f, "mesh triangle count overflows u64"),
+            Self::PropTotal => write!(f, "placed triangle count overflows u64"),
+            Self::Total => write!(f, "placed triangle total overflows u64"),
+        }
+    }
+}
+
+impl std::error::Error for TriangleCountOverflow {}
+
 /// Why the files the fit reads could not be listed, or the arguments could not be read.
 #[derive(Debug)]
 enum CliError {
@@ -33,6 +56,8 @@ enum CliError {
     Load(LoadError),
     /// A pack order name could not be parsed.
     PackOrder(PackOrderError),
+    /// Counting placed triangles overflowed `u64`.
+    PlacedTriangles(TriangleCountOverflow),
     /// `--without` or `--only` was given without its pack name.
     MissingPackName {
         /// The flag missing its pack name.
@@ -50,6 +75,7 @@ impl std::fmt::Display for CliError {
         match self {
             Self::Load(error) => write!(f, "{error}"),
             Self::PackOrder(error) => write!(f, "{error}"),
+            Self::PlacedTriangles(error) => write!(f, "{error}"),
             Self::MissingPackName { flag } => write!(f, "{flag} needs a pack name"),
             Self::UnexpectedArgument { argument } => {
                 write!(f, "unexpected argument {argument}")
@@ -63,6 +89,7 @@ impl std::error::Error for CliError {
         match self {
             Self::Load(error) => Some(error),
             Self::PackOrder(error) => Some(error),
+            Self::PlacedTriangles(error) => Some(error),
             Self::MissingPackName { .. } | Self::UnexpectedArgument { .. } => None,
         }
     }
@@ -77,6 +104,12 @@ impl From<LoadError> for CliError {
 impl From<PackOrderError> for CliError {
     fn from(error: PackOrderError) -> Self {
         Self::PackOrder(error)
+    }
+}
+
+impl From<TriangleCountOverflow> for CliError {
+    fn from(error: TriangleCountOverflow) -> Self {
+        Self::PlacedTriangles(error)
     }
 }
 
@@ -177,7 +210,7 @@ fn fitted_files(root: &Path, order: &PackOrder) -> Result<Vec<String>, LoadError
 
 /// The triangles the island places: each prop mesh's triangles times its shape's `near`
 /// placements in `shapes.csv`; a prop without a mesh, or a shape without a row, counts 0.
-fn placed_triangles(models: &OpenModels) -> Result<u64, String> {
+fn placed_triangles(models: &OpenModels) -> Result<u64, TriangleCountOverflow> {
     let near: std::collections::HashMap<u16, u32> =
         models.shapes.iter().map(|row| (row.id, row.near)).collect();
     models.props.iter().try_fold(0u64, |total, prop| {
@@ -189,13 +222,11 @@ fn placed_triangles(models: &OpenModels) -> Result<u64, String> {
         };
         let placed = u64::from(*placed);
         let triangles = u64::try_from(mesh.triangles.len())
-            .map_err(|_| "mesh triangle count overflows u64".to_owned())?;
+            .map_err(|_| TriangleCountOverflow::MeshTriangles)?;
         let count = placed
             .checked_mul(triangles)
-            .ok_or_else(|| "placed triangle count overflows u64".to_owned())?;
-        total
-            .checked_add(count)
-            .ok_or_else(|| "placed triangle total overflows u64".to_owned())
+            .ok_or(TriangleCountOverflow::PropTotal)?;
+        total.checked_add(count).ok_or(TriangleCountOverflow::Total)
     })
 }
 
@@ -208,7 +239,7 @@ fn peak_rss_bytes() -> Option<u64> {
 }
 
 /// The budget figures of the checkout at `root` fitted in `order`, as one JSON object.
-fn budget(root: &Path, order: &PackOrder) -> Result<String, LoadError> {
+fn budget(root: &Path, order: &PackOrder) -> Result<String, CliError> {
     let mut best = f64::INFINITY;
     let mut triangles = 0;
     for _ in 0..3 {
@@ -408,5 +439,32 @@ mod tests {
     fn a_root_without_the_tables_is_an_error() {
         let error = fitted_files(Path::new("no-such-checkout"), &PackOrder::default()).unwrap_err();
         assert!(error.to_string().contains("not found"), "{error}");
+    }
+
+    #[test]
+    fn cli_error_keeps_its_concrete_sources() {
+        use std::error::Error as _;
+
+        let load = CliError::from(
+            fitted_files(Path::new("no-such-checkout"), &PackOrder::default()).unwrap_err(),
+        );
+        assert!(
+            load.source()
+                .is_some_and(|s| s.to_string().contains("not found"))
+        );
+
+        let order = CliError::from(PackOrder::parse("bad name").unwrap_err());
+        assert!(
+            order
+                .source()
+                .is_some_and(|s| s.to_string().contains("bad name"))
+        );
+
+        let overflow = CliError::from(TriangleCountOverflow::Total);
+        assert_eq!(overflow.to_string(), "placed triangle total overflows u64");
+        assert_eq!(
+            overflow.source().map(ToString::to_string).as_deref(),
+            Some("placed triangle total overflows u64")
+        );
     }
 }

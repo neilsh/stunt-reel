@@ -160,18 +160,6 @@ impl LoadError {
     }
 }
 
-impl From<String> for LoadError {
-    fn from(message: String) -> Self {
-        Self::message(message)
-    }
-}
-
-impl From<&str> for LoadError {
-    fn from(message: &str) -> Self {
-        Self::message(message)
-    }
-}
-
 /// A read-only store of whole assets, keyed by '/'-separated paths such as
 /// `props/house.glb`.
 ///
@@ -259,6 +247,46 @@ mod tests {
         let load = LoadError::from(gltf);
         assert!(matches!(&load, LoadError::Gltf(_)), "a glTF failure");
         keeps_its_source(&load, &wording);
+    }
+
+    #[test]
+    fn seam_and_context_errors_keep_their_concrete_sources() {
+        let asset = AssetError::NotFound {
+            key: "props.toml".to_owned(),
+        };
+        let wording = asset.to_string();
+        let load = LoadError::from(asset);
+        assert!(matches!(
+            &load,
+            LoadError::Asset(AssetError::NotFound { .. })
+        ));
+        keeps_its_source(&load, &wording);
+
+        let pack_order = crate::packs::PackOrder::parse("bad name").unwrap_err();
+        let wording = pack_order.to_string();
+        let load = LoadError::from(pack_order);
+        assert!(matches!(&load, LoadError::PackOrder(_)));
+        keeps_its_source(&load, &wording);
+
+        let io = std::io::Error::other("disk offline");
+        let wording = io.to_string();
+        let load = LoadError::from(io);
+        assert!(matches!(&load, LoadError::Io(_)));
+        keeps_its_source(&load, &wording);
+
+        let recipe =
+            stunt_gen::RecipeError::from(stunt_gen::building::MassesError::Reach).named("wall");
+        let wording = recipe.to_string();
+        let load = LoadError::at("packs/demo.toml", recipe);
+        assert_eq!(load.to_string(), format!("packs/demo.toml: {wording}"));
+        let inner = load.source().expect("At exposes its wrapped LoadError");
+        let recipe_err = inner
+            .source()
+            .expect("LoadError::Recipe exposes RecipeError");
+        let masses_err = recipe_err
+            .source()
+            .expect("RecipeError::Masses exposes MassesError");
+        assert!(masses_err.to_string().contains("reach every side"));
     }
 
     #[test]

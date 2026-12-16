@@ -504,4 +504,22 @@ mod tests {
             assert!(err.to_string().contains("building params"), "{err}");
         }
     }
+
+    #[test]
+    fn geometry_and_joint_errors_implement_display_and_error() {
+        let errors: [&dyn std::error::Error; 4] = [
+            &BoxError::Inverted {
+                axis: crate::space::Axis::X,
+                min: 2.0,
+                max: 1.0,
+            },
+            &crate::profile::ProfileError::Degenerate,
+            &crate::solid::ExtrudeError::BadSpan,
+            &crate::model::JointError::NonUniformJointTransform,
+        ];
+        for err in errors {
+            assert!(!err.to_string().is_empty());
+            assert!(err.source().is_none());
+        }
+    }
 }

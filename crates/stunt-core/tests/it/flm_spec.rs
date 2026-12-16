@@ -249,6 +249,12 @@ fn flm_error_display_and_traits() {
     };
     assert!(err_op_defect.to_string().contains("slice 1 op 2"));
     assert!(err_op_defect.to_string().contains("slot 64 is above 63"));
+    assert_eq!(
+        std::error::Error::source(&err_op_defect)
+            .map(ToString::to_string)
+            .as_deref(),
+        Some("slot 64 is above 63")
+    );
 
     let err_op = FlmError::InvalidOpcode {
         opcode: 0xF0,

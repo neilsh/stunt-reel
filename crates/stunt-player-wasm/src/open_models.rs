@@ -40,7 +40,8 @@ fn assets(source: &MemSource) -> OpenAssets<'_> {
 /// [`stunt_scene::handoff::encode_open_models`] encodes the models for the page.
 ///
 /// # Errors
-/// A message naming the file when a zip or a table in it cannot be read.
+/// [`LoadError`] naming the file when a zip or a table in it cannot be read, including
+/// [`AssetError::Zip`] when the zip itself is invalid.
 pub fn fit_open_models(
     zips: &[&[u8]],
     order: &stunt_scene::PackOrder,
@@ -53,7 +54,8 @@ pub fn fit_open_models(
 /// `data/open/packs/<name>.toml` table in name order.
 ///
 /// # Errors
-/// A message naming the file when a zip or a table in it cannot be read.
+/// [`LoadError`] naming the file when a zip or a table in it cannot be read, including
+/// [`AssetError::Zip`] when the zip itself is invalid.
 pub fn pack_names(zips: &[&[u8]]) -> Result<Vec<String>, LoadError> {
     let source = zips_source(zips)?;
     stunt_scene::packs::pack_names(&assets(&source))
