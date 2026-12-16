@@ -48,7 +48,7 @@ In Orca, send a worker its next brief only after its `worker_done`, in full: a s
 Within about 2 minutes of a dispatch, confirm once with `worker-read` that the worker has started on it ([`coordinator.md`](coordinator.md#orca-orchestration-flags)); a dsh dispatch also copies the brief into its workspace and sends its start message at once, since one dsh worker sat at its splash screen for 30 minutes ([`coordinator.md`](coordinator.md#dispatching-a-dsh-worker)).
 On Orca's "worker stopped without reporting" escalation, when its "Last output" names a running build, render or Monitor of a Claude worker, log it in `run-state.md` and leave the worker, without `worker-read`: the command's exit re-invokes it.
 Otherwise (a dsh worker included) read the worker with `worker-read`: a command still running means wait; an open PR with the worker idle means treat it as done and start the review; otherwise re-dispatch.
-The coordinator edits no PR, and sends every fix, text or code, back to a worker, since a fix needs the same re-review, except the small wording fix [`coordinator.md`](coordinator.md#roles) allows.
+The coordinator edits no PR, and sends every fix, text or code, back to a worker, since a fix needs the same re-review, except the small wording fix [`coordinator.md`](coordinator.md#roles) allows, including an exact reviewer-supplied wording fix of a few lines before its confirmation.
 
 The worker does steps 2 to 4, filing its follow-up issues; the coordinator does steps 1, 5 and 6 and step 4's claim release and label swap, from the worker's report.
 

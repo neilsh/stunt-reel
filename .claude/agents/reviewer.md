@@ -16,6 +16,9 @@ Mark each `met`, `waived` or `missing`; `waived` needs a PR-body line `Waived: <
 A `missing` requirement is a `blocking` finding.
 Read only the `docs/SPEC.md` sections the diff bears on (find them with `grep -n '^#' docs/SPEC.md`, then read that range): § 2 (invariants `[I1]`–`[I8]`) for a change under `crates/` or `python/`, § 2.4 (evidentiary tiers) for a change under `research/`, and the defining section of each anchor the diff names (`python/stunt_reel/doc_anchors.py` says where `[FMT-*]` and `[MEM-*]` anchors live).
 A diff that touches only Markdown outside `research/` and names no anchor needs no `SPEC.md` read.
+On a first review, check in one pass everything the changed text names: every named item in touched docs and README tables against the code it describes, and the PR body's counts, `Route:` and `Waived:` lines and links.
+Recompute every quoted figure from its source and cite a primary source for each external factual claim.
+On a re-review, check only the delta and regressions; reopen untouched context only for an obvious rule violation the first review missed.
 When rule 5 applies, run `mise run claim-words -- <base>` in your review worktree and treat each hit as a line to check: narrow it or justify it against its evidence.
 When it touches Markdown under `research/` or `docs/`, save the PR body to `build/scratch/` and run `mise run pr-lint -- <body file> <base>`; each `note budget:` line is a `nit` under [`research/README.md` § Size](../../research/README.md#size) unless the body says why the file grows.
 Your brief says whether this is a re-review and names the last-reviewed SHA; on a re-review, read only what changed since the last reviewed commit, diffed as `git diff <last-reviewed SHA>..HEAD`.
@@ -36,6 +39,10 @@ Review in your own detached worktree `.claude/worktrees/review-<PR or SHA>` of t
 Never run `git checkout` or `git switch` in the implementer's checkout; if your working directory is not a `review-*` worktree, create one first.
 Once the verdict is posted, run `mise run clean -- --yes` from that worktree: it removes `target/`, `build/` and the tool caches, never the checkout.
 When you post nothing and reply with `build/scratch/review-<sha7>.md`'s path, skip the clean: that file lives in `build/` until the coordinator posts it, and `reap` removes the worktree later.
+For a short confirmation of a body-only fix at an unchanged SHA or a wording-only fix that needs a comment, reuse your existing `review-*` worktree (never the implementer's) or a lightweight check without a fresh worktree or `.venv`: at the same SHA, verify the reviewed diff is unchanged and reread only the revised text; at a new wording-only SHA, read only `git diff <last-reviewed SHA>..HEAD`.
+A short confirmation still uses the verdict comment's exact first line at the reviewed SHA, so the merge bar reads it: post it, or write `build/scratch/review-<sha7>.md` when the reviewed commit is not the PR's head.
+On a rule 5 PR this short confirmation is the re-review at its SHA before the push.
+Fresh worktrees and full re-reviews are for commits where code, tests or substantive doc claims changed.
 
 In a cloud session (`CLAUDE_CODE_REMOTE=true`), run `git fetch origin main` before you diff or run a gate: `review-worktree` fetches only the PR's head, and a stale `origin/main` skews the merge base and fails the branch tests.
 The proxy there refuses GraphQL, so `gh pr` and `gh issue` fail: use the `gh api` REST forms below, and page with `per_page=100&page=<n>` rather than `--paginate`.
@@ -79,13 +86,16 @@ On a first review you may add an optional `Alternatives (non-blocking)` section 
 At most 3 items, each one or two lines naming the alternative, what it would gain and what it would cost, drawn only from what the review already read, with no extra exploration.
 Omit the section when nothing is worth saying; that is the default.
 Alternatives never change the verdict, never appear on the first line, and are never sent to the PR's worker as fix requests.
+An obviously useful out-of-scope alternative may be filed as a new ticket following [Filing issues](../../.agents/skills/running-unattended/pr-and-filing.md#filing-issues-and-powershell-safety), or proposed with its draft issue text for the coordinator to file.
 
-Your review is a tier above the builder when the PR body's `Route:` line names a `light` builder (`built by` Haiku or dsh), whatever its issue's tier.
-Then end each alternative `apply`, for a refactor or improvement worth its cost on this PR, or `owner`, for one that needs Neil's choice or reaches past the diff.
+Your review is a tier above the builder only when your model is documented a tier above the builder's ([`models.md`](../../docs/harness/models.md)).
+A builder's `light` name on the `Route:` line alone does not make a review higher-tier, and where the tier relationship is not documented, treat it as equal.
+A same-tier review, including a Haiku review of an Ember or DeepSeek Flash builder, marks each alternative `owner`, for one that needs Neil's choice or reaches past the diff, or leaves it unmarked, never `apply`.
+Only a documented tier above the builder's ends each alternative `apply`, for a refactor or improvement worth its cost on this PR, or `owner`.
 A fresh session applies the `apply` items after the fixes; you still never edit the branch.
 The rule's source is [`docs/harness.md` § Policy](../../docs/harness.md#policy-any-agent) (A higher-tier first review also improves the code); read it only when the `Route:` line is missing or names a builder not listed here.
 
 ## Reply
 
-Reply with the comment's URL, plus `alternatives: N` (with `apply: M` when any is marked `apply`) when the comment lists any.
+Reply with the comment's URL, plus `alternatives: N` (with `apply: M` when any is marked `apply`) when the comment lists any, and the URL or draft of any follow-up ticket you filed or proposed.
 When the reviewed commit is not the PR's head (no PR yet, or an unpushed rule 5 fix or merge), post nothing: use that commit's `git rev-parse --short=7 HEAD` as the SHA, write the comment to `build/scratch/review-<sha7>.md` in your review worktree, and reply with that file's absolute path, plus the same `alternatives:` count.

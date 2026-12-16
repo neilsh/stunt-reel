@@ -21,8 +21,8 @@ Orca, T3, dsh, Antigravity, Codex, PowerShell and disk checks are `local-windows
   A `model-tier:medium` issue routed to dsh first gets a [detailed plan](loop-and-bounds.md#a-detailed-plan-before-dsh) the coordinator checks.
 - **About two at once:** pair two writers only when their `area:` sets are non-empty and disjoint ([`loop-and-bounds.md`](loop-and-bounds.md#implementing-an-issue-and-bounding-rounds)), each writer in its own worktree; a read-only planner has no file conflict with a writer on another issue, and a dependent item waits for or stacks on its parent.
   Never use `/swarm`.
-- **Reviews:** one first review per PR from [`reviewer`](../../../.claude/agents/reviewer.md) (`Opus` at `medium`), plus Antigravity `Hydrogen` on an ADR or research PR when quota allows; retro Hydrogen re-reviews run last, and the one-reviewer rule is provisional ([`harness.md`](../../../docs/harness.md#policy-any-agent)).
-  Re-reviews prefer Antigravity when quota allows, covering changes since the last review; wording-only fixes skip re-review outside rule 5 PRs ([`pr-and-filing.md`](pr-and-filing.md) step 2).
+- **Reviews:** one first review per PR from [`reviewer`](../../../.claude/agents/reviewer.md) (`Opus` at `medium`), plus Antigravity `Hydrogen` on ADR/research PRs when quota allows; retro Hydrogen re-reviews last; one-reviewer rule provisional ([`harness.md`](../../../docs/harness.md#policy-any-agent)).
+  First reviews check changed doc items and PR-body claims; re-reviews only the delta; body/wording fixes needing comment get short confirmation, no new worktree or `.venv`; same-tier reviews mark no `apply` ([`pr-and-filing.md`](pr-and-filing.md) step 2).
 - **Cloud:** subagents for planning, reviews and edits, at most about two Rust builds at once ([`cloud-sessions.md`](../../../docs/cloud-sessions.md#container-limits)); child sessions (`create_session`) for builds and renders, briefed per [`worker-brief.md`](worker-brief.md#child-session-brief).
   Give each writer `isolation: "worktree"`; if that fails, run one at a time.
   Never stack: start a dependent item once its parent merges.
