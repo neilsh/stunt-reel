@@ -188,7 +188,8 @@ def test_issues_without_ready_for_agent_are_left_out() -> None:
     plan_review = {**_issue(9), "labels": [{"name": "status:plan-review"}]}
     human = {**_issue(10), "labels": [{"name": "status:ready-for-human"}]}
     plan = {**_issue(11), "labels": [{"name": "status:needs-plan"}]}
-    got = q.issue_items([triage, _issue(8), plan_review, human, plan], [])
+    bot = {**_issue(12), "labels": [{"name": "status:bot"}]}
+    got = q.issue_items([triage, _issue(8), plan_review, human, plan, bot], [])
     assert [(item.kind, item.number) for item in got] == [("issue", 8), ("plan", 11)]
 
 

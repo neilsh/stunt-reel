@@ -19,6 +19,7 @@ Every other prefix carries one muted color in the cool band (`status:` steel blu
 | `ready-for-agent` | `status:ready-for-agent` | Fully specified and unambiguous, ready for an AFK implementer |
 | `ready-for-human` | `status:ready-for-human` | Requires human implementation, credentials, or an unresearched design/visual judgment call |
 | _not in the template_ | `status:in-progress` | A session has claimed it; its claim comment names the branch or planner |
+| _not in the template_ | `status:bot` | Created and maintained by a bot; not triage work |
 | `wontfix` | _not used_ | Close the issue as "not planned" instead |
 
 `duplicate` is not a label either: close the issue with GitHub's "duplicate" reason.
@@ -31,6 +32,8 @@ Work only `local-windows` can do is `env:local-only` (**Environment roles**), no
 
 `status:in-progress` is our addition to the template's flow: every session acts as the same GitHub user, so an assignee cannot say which session holds an issue.
 A session takes it from `status:ready-for-agent`, `status:needs-plan` or `status:ready-for-human` by **Claim an issue** ([issue-tracker.md](issue-tracker.md#conventions)).
+`status:bot` is likewise ours, outside the triage flow: an issue a bot creates and maintains carries it as its one state label instead of a triage or work state.
+`mise run queue` never picks it up, since the queue takes only `status:ready-for-agent` and `status:needs-plan` issues.
 
 Every open issue without sub-issues, except a `type:tracking` one (**Category roles**), carries exactly one state label.
 A parent needs none, and any it carries is ignored ([issue-tracker.md § Organizing issues](issue-tracker.md#organizing-issues)).
