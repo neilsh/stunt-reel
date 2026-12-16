@@ -87,6 +87,10 @@ matching_regex = '^actionlint_[0-9.]+_(linux|windows)_amd64\.(tar\.gz|zip)$'
 # and a rustup inside this tree would run at the tree's low integrity and fail to reach the
 # user's RUSTUP_HOME (ADR 0013). Tasks use the OS temp directory.
 UV_CACHE_DIR = "{{vars.primary}}/.cache/uv"
+# Every `uv run` in this file must use uv.lock as written, not rewrite it during a task (#2605).
+# `uv run --with ...` still works under UV_LOCKED, and `uv sync --locked --all-groups` passes
+# the flag explicitly.
+UV_LOCKED = "1"
 # Python on Windows defaults text I/O to cp1252; scripts and docs here are UTF-8.
 PYTHONUTF8 = "1"
 

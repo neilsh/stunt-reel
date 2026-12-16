@@ -30,8 +30,8 @@ need_root() {
 
 # To move the pin, set MISE_VERSION and take the sha256 of mise-v<version>-linux-x64.tar.gz
 # from that release's SHASUMS256.txt.
-MISE_VERSION=2026.10.12
-MISE_SHA256=aa5f8fbbb942296bbeea3769abf56c6f4ee37da4d203f0044b227cac4d929a87
+MISE_VERSION=2026.12.9
+MISE_SHA256=3112ee794a9dcd23749df068b95acae96f4fb8380a0469f47aa7b2adcf8fac25
 # The canonical lavapipe, an Ubuntu 24.04 package, and the LLVM it links (research/parity/lavapipe/lavapipe.md
 # section 6); ci.yml pins the same versions. Install fails once Ubuntu supersedes them; moving
 # them moves every lavapipe pixel, so repin research/parity/expected/ with them.

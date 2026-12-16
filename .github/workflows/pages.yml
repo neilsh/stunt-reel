@@ -70,6 +70,9 @@ concurrency:
   group: pages-${{ github.ref }}
   # A PR's stale build is cancelled; a deploy from main runs to completion.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+env:
+  # As in ci.yml: fail a job whose mise.lock lacks a tool instead of resolving it online (#2605).
+  MISE_LOCKED: "1"
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -87,6 +90,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
+          version: 2026.12.9
           # No uv: site-prep runs on the pinned interpreter and imports only the standard
           # library and this repository's package, so nothing needs a virtualenv. Rust and
           # wasm-bindgen build the plane toy's and the film player's WebAssembly (mise run wasm-plane,
@@ -196,6 +200,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
+          version: 2026.12.9
           install_args: python
       - name: Check the hosted film scripts
         env:
@@ -229,6 +234,7 @@ jobs:
           persist-credentials: false
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
+          version: 2026.12.9
           install_args: python
       - name: Install lavapipe (software Vulkan)
         # The pins ci.yml's quality job installs (research/parity/lavapipe/lavapipe.md section 6).

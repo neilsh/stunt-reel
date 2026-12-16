@@ -423,6 +423,105 @@ def _cloud_setup_pin(name: str) -> str:
     return str(values[0])
 
 
+#: Workflows that use `jdx/mise-action` repeat the mise pin and enforce `mise.lock` (#2605).
+_WORKFLOWS = Path(".github") / "workflows"
+_MISE_ACTION = "jdx/mise-action"
+
+
+def _workflow_texts() -> dict[Path, str]:
+    """Every workflow file under `.github/workflows`, by repo-relative path."""
+    paths = sorted((REPO_ROOT / _WORKFLOWS).glob("*.y*ml"))
+    assert paths, ".github/workflows holds no workflow files"
+    return {path.relative_to(REPO_ROOT): path.read_text(encoding="utf-8") for path in paths}
+
+
+def _top_level_env(text: str) -> dict[str, str]:
+    """The column-0 `env:` mapping of a workflow file, as key -> unquoted value."""
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        if line.rstrip() != "env:":
+            continue
+        env: dict[str, str] = {}
+        for child in lines[index + 1 :]:
+            if not child.strip() or child.lstrip().startswith("#"):
+                continue
+            if not child[0].isspace():
+                break
+            match = re.fullmatch(r"\s+([A-Za-z_][A-Za-z0-9_]*):\s*(.*?)\s*", child)
+            if not match:
+                continue
+            value = match.group(2)
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+            env[match.group(1)] = value
+        return env
+    return {}
+
+
+def _mise_action_versions(text: str) -> list[str | None]:
+    """Each `jdx/mise-action` use's `with.version`, in file order (None when absent)."""
+    lines = text.splitlines()
+    versions: list[str | None] = []
+    for index, line in enumerate(lines):
+        if f"uses: {_MISE_ACTION}@" not in line:
+            continue
+        step_indent = len(line) - len(line.lstrip())
+        with_indent: int | None = None
+        version: str | None = None
+        for child in lines[index + 1 :]:
+            if not child.strip() or child.lstrip().startswith("#"):
+                continue
+            indent = len(child) - len(child.lstrip())
+            if indent <= step_indent:
+                break
+            stripped = child.strip()
+            if stripped == "with:":
+                with_indent = indent
+                continue
+            if with_indent is not None and indent > with_indent:
+                value = stripped.split("#", 1)[0].strip()
+                match = re.fullmatch(r"version:\s*(?:\"([^\"]+)\"|'([^']+)'|(\S+))", value)
+                if match:
+                    version = next(group for group in match.groups() if group is not None)
+        versions.append(version)
+    return versions
+
+
+def test_mise_env_enforces_the_uv_lock() -> None:
+    """`UV_LOCKED` makes every `uv run` task fail on a stale uv.lock instead of rewriting it."""
+    env = _toml("mise.toml").get("env", {})
+    assert env.get("UV_LOCKED") == "1", (
+        'mise.toml\'s [env] must set UV_LOCKED = "1" so local tasks cannot rewrite uv.lock'
+    )
+
+
+def test_every_mise_action_use_pins_the_cloud_setup_mise_version() -> None:
+    """A workflow's `jdx/mise-action` must install the mise version the cloud setup pins."""
+    expected = _cloud_setup_pin("MISE_VERSION")
+    found = 0
+    for path, text in _workflow_texts().items():
+        for version in _mise_action_versions(text):
+            found += 1
+            assert version == expected, (
+                f"{path} uses {_MISE_ACTION} with version {version!r}, but "
+                f".claude/cloud-setup.sh sets MISE_VERSION={expected}; pin the action's "
+                "`with.version` to the same release"
+            )
+    assert found, f"no workflow uses {_MISE_ACTION}; this test no longer checks the pins"
+
+
+def test_every_workflow_using_mise_action_enforces_the_mise_lock() -> None:
+    """`MISE_LOCKED` fails a job missing a locked tool instead of resolving the tool online."""
+    texts = _workflow_texts()
+    users = [path for path, text in texts.items() if f"{_MISE_ACTION}@" in text]
+    assert users, f"no workflow uses {_MISE_ACTION}; this test no longer checks the pins"
+    for path in users:
+        env = _top_level_env(texts[path])
+        assert env.get("MISE_LOCKED") == "1", (
+            f'{path} uses {_MISE_ACTION} but its workflow-level env does not set MISE_LOCKED: "1"'
+        )
+
+
 @pytest.mark.parametrize(
     ("package", "variable"),
     [
