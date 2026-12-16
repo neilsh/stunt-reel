@@ -30,13 +30,18 @@ need_root() {
 
 # To move the pin, set MISE_VERSION and take the sha256 of mise-v<version>-linux-x64.tar.gz
 # from that release's SHASUMS256.txt.
-MISE_VERSION=2026.10.12
-MISE_SHA256=aa5f8fbbb942296bbeea3769abf56c6f4ee37da4d203f0044b227cac4d929a87
-# The canonical lavapipe, an Ubuntu 24.04 package, and the LLVM it links (research/parity/lavapipe/lavapipe.md
-# section 6); ci.yml pins the same versions. Install fails once Ubuntu supersedes them; moving
-# them moves every lavapipe pixel, so repin research/parity/expected/ with them.
+MISE_VERSION=2026.12.9
+MISE_SHA256=3112ee794a9dcd23749df068b95acae96f4fb8380a0469f47aa7b2adcf8fac25
+# The canonical lavapipe, an Ubuntu 24.04 package, its LLVM and the Vulkan loader
+# (research/parity/lavapipe/lavapipe.md section 6); ci.yml and pages.yml pin the same versions.
+# Install fails once Ubuntu supersedes them; moving them moves every lavapipe pixel, so repin
+# research/parity/expected/ with them.
 LAVAPIPE_VERSION=25.2.8-0ubuntu0.24.04.5
 LAVAPIPE_LLVM_VERSION=1:20.1.2-0ubuntu1~24.04.3
+LAVAPIPE_LIBVULKAN_VERSION=1.3.275.0-1build1
+# The sha256 of mesa-vulkan-drivers_25.2.8-0ubuntu0.24.04.5_amd64.deb from Ubuntu's noble-updates
+# Packages index; ci.yml installs its cached .deb only when the file matches this checksum.
+LAVAPIPE_DEB_SHA256=899f3708357e1cec871de41f34ab62303ea003f1fff2a41999b792af5e09e065
 if [ "$MODE" = --antigravity ]; then
     MISE_BIN="${HOME}/.local/bin/mise"
     mkdir -p "${HOME}/.local/bin"
@@ -64,12 +69,12 @@ fi
 "$MISE_BIN" install rust python uv prek lychee github:kaitai-io/kaitai_struct_compiler http:dosbox-automation
 "$MISE_BIN" exec -- uv sync --locked --all-groups
 
-# Cloud sessions only: a Rust build cache, kache 2.2.0 (#814). The gate, mise's tasks and local
+# Cloud sessions only: a Rust build cache, kache 2.5.1 (#814). The gate, mise's tasks and local
 # worktrees keep none (ADR 0017, ADR 0030); the R2 remote that would share it with Jules is #878.
 # A session starts warm whatever checkout path it gets, from the snapshot's store if it kept one
 # or from this run's warm. kache changes its cache keys between versions, so pin it rather than track latest.
-KACHE_VERSION=2.2.0
-KACHE_SHA256=eeb6e72b9f55d0e9d61cae0789ffa8f3ab8c33bef166b7af655cc0806447ebac
+KACHE_VERSION=2.5.1
+KACHE_SHA256=af8c4f205bde66cf650efd35d9d912f9d631e3a19cbe410850600186cb9d00f1
 KACHE_BIN=/opt/kache/bin/kache
 KACHE_ENGINE=/opt/kache/bin/kache-engine
 KACHE_STORE=/opt/kache/store
@@ -96,9 +101,15 @@ if [ "$MODE" = --cloud ]; then
             "https://github.com/kunobi-ninja/kache/releases/download/v${KACHE_VERSION}/kache-x86_64-unknown-linux-musl.tar.gz"
         echo "${KACHE_SHA256}  $kache_tmp/kache.tar.gz" | sha256sum -c -
         tar -xzf "$kache_tmp/kache.tar.gz" -C "$kache_tmp"
+        # A daemon from an older version may still hold the store on a resumed container.
+        [ ! -x "$KACHE_BIN" ] || "$KACHE_BIN" daemon stop || true
         # kache starts its daemon from kache-engine beside it, so install the pair together.
         install -d -m 0755 /opt/kache/bin
         install -m 0755 "$kache_tmp/kache" "$kache_tmp/kache-engine" /opt/kache/bin/
+        # Cache keys change between kache versions, so a snapshot's store from another version
+        # cannot hit; clear it and its .warmed marker before stamping the new pair so a failed
+        # clear retries, and so the warm below runs for the new version.
+        rm -rf "$KACHE_STORE"
         printf '%s %s %s %s\n' "$KACHE_VERSION" "$KACHE_SHA256" \
             "$(sha256sum "$KACHE_BIN" | cut -d' ' -f1)" \
             "$(sha256sum "$KACHE_ENGINE" | cut -d' ' -f1)" >"$KACHE_STAMP"
@@ -138,7 +149,7 @@ fi
 
 if [ "$(dpkg-query -W -f '${Version}' mesa-vulkan-drivers 2>/dev/null)" != "$LAVAPIPE_VERSION" ] ||
     [ "$(dpkg-query -W -f '${Version}' libllvm20 2>/dev/null)" != "$LAVAPIPE_LLVM_VERSION" ] ||
-    ! dpkg -s libvulkan1 >/dev/null 2>&1; then
+    [ "$(dpkg-query -W -f '${Version}' libvulkan1 2>/dev/null)" != "$LAVAPIPE_LIBVULKAN_VERSION" ]; then
     # Lavapipe, as CI renders (ADR 0006), at the canonical version CI pins too
     # (research/parity/lavapipe/lavapipe.md section 6). Inside the hook stdin is the hook's JSON, so apt
     # reads /dev/null and never prompts.
@@ -151,18 +162,19 @@ if [ "$(dpkg-query -W -f '${Version}' mesa-vulkan-drivers 2>/dev/null)" != "$LAV
     fi
     "${apt_cmd[@]}" update </dev/null
     "${apt_cmd[@]}" install -y --no-install-recommends --allow-downgrades \
-        "mesa-vulkan-drivers=$LAVAPIPE_VERSION" "libllvm20=$LAVAPIPE_LLVM_VERSION" libvulkan1 </dev/null
+        "mesa-vulkan-drivers=$LAVAPIPE_VERSION" "libllvm20=$LAVAPIPE_LLVM_VERSION" \
+        "libvulkan1=$LAVAPIPE_LIBVULKAN_VERSION" </dev/null
 fi
 
 # Cloud sessions only: Blender, for the .SET add-on and `mise run glb-check`. `mise use blender`
 # fails in a cloud session (it needs the GitHub API for blender/blender; download.blender.org is
-# blocked), so take Ubuntu's package, 4.0.x. Its Python needs numpy for the glTF importer. Run it
-# headless, or under `xvfb-run` with LIBGL_ALWAYS_SOFTWARE=1 for the GUI. A failure warns and
-# goes on: nothing else depends on it.
+# blocked), so take Ubuntu's packages, blender 4.0.2 from noble and the numpy its glTF importer
+# needs, at exact versions. Run it headless, or under `xvfb-run` with LIBGL_ALWAYS_SOFTWARE=1 for
+# the GUI. A failure, including a superseded pin, warns and goes on: nothing else depends on it.
 if [ "$MODE" = --cloud ] && ! command -v blender >/dev/null 2>&1; then
     { env DEBIAN_FRONTEND=noninteractive apt-get update </dev/null &&
         env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            blender python3-numpy </dev/null; } ||
+            blender=4.0.2+dfsg-1ubuntu8 python3-numpy=1:1.26.4+ds-6ubuntu1 </dev/null; } ||
         echo "[blender-setup] WARNING: could not install blender; the .SET add-on cannot be tried here" >&2
 fi
 

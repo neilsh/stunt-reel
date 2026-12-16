@@ -93,7 +93,7 @@ def test_scope_accepts_only_its_two_lines_and_fails_the_job() -> None:
 
 
 def test_every_dependent_runs_unless_scope_succeeded_and_skips_it() -> None:
-    for name in ("quality", "msrv", "deny", "windows-smoke"):
+    for name in ("quality", "msrv", "deny", "windows-smoke", "lint-workflows"):
         block = _job(name)
         condition = _job_if(block)
         assert re.search(r"^    needs: scope$", block, re.MULTILINE), name
@@ -108,6 +108,33 @@ def test_every_dependent_runs_unless_scope_succeeded_and_skips_it() -> None:
         event = "github.event_name != 'workflow_dispatch' && " if name == "windows-smoke" else ""
         assert condition == f"${{{{ !cancelled() && {event}!({_SKIP_CONDITION}) }}}}", name
     assert "needs:" not in _job("windows")
+
+
+def test_dependency_review_runs_only_on_pull_requests_with_pinned_action() -> None:
+    """Issue #2598: dependency review runs on every pull request, with its action pinned."""
+    review = _job("dependency-review")
+    assert re.search(r"^    name: Dependency review$", review, re.MULTILINE), "display name"
+    assert _job_if(review) == "github.event_name == 'pull_request'", "pull_request only"
+    assert re.search(r"^    permissions:\n      contents: read$", review, re.MULTILINE), "perms"
+    assert not re.search(r"^    needs:", review, re.MULTILINE), "no docs-only scope dependency"
+    assert re.search(
+        r"uses: actions/dependency-review-action@[0-9a-f]{40}(?: # v[\w.]+)?\n", review
+    ), "the dependency review action is pinned to a 40-character commit SHA"
+    assert "fail-on-severity: high" in review, "fail on high severity"
+
+
+def test_lint_workflows_job_installs_actionlint_and_runs_the_task() -> None:
+    """Issue #2602: actionlint runs on pull requests and pushes, not as a required check."""
+    job = _job("lint-workflows")
+    assert re.search(r"^    name: Lint workflows$", job, re.MULTILINE), "display name"
+    assert re.search(r"^    needs: scope$", job, re.MULTILINE), "scope dependency"
+    assert re.search(r"^    timeout-minutes: \d+$", job, re.MULTILINE), "timeout"
+    assert re.search(r"^    permissions:\n      contents: read$", job, re.MULTILINE), "perms"
+    assert re.search(r'^      MISE_AUTO_INSTALL: "false"$', job, re.MULTILINE), "no auto install"
+    mise = _step(job, "jdx/mise-action@")
+    assert "version: 2026.12.9" in mise, "the cloud setup's mise pin"
+    assert re.search(r"^          install_args: github:rhysd/actionlint$", mise, re.MULTILINE)
+    assert "run: mise run lint-workflows" in job
 
 
 def test_the_full_windows_gate_runs_only_on_manual_runs() -> None:

@@ -224,3 +224,10 @@ depends_on = ["stunt_reel.open_props"]
 path = "stunt_reel.sand3d_pack"
 layer = "tooling"
 depends_on = ["stunt_reel.open_props"]
+
+# Tooling: bake_env, the hash-verified build/bpy-venv setup shared by letter_glbs.py and the
+# documented sand3d bake setup (#2606); standard library only.
+[[modules]]
+path = "stunt_reel.bake_env"
+layer = "tooling"
+depends_on = []

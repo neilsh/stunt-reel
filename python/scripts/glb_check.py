@@ -2,7 +2,8 @@
 """Check one .glb with no GPU: the Khronos glTF validator, then one PNG render.
 
 The validator is ``tools/glb-check/validate.mjs`` (npm ``gltf-validator``, pinned in its
-``package.json``). The render is Blender in background mode on the CPU (``render_blender.py``),
+``package.json`` and ``package-lock.json``; installed with ``npm ci`` on first use).
+The render is Blender in background mode on the CPU (``render_blender.py``),
 or F3D (``--renderer f3d``, which takes the same ``--time``; without DISPLAY it runs under Xvfb). Both read only the file named,
 so pass a ``.glb`` you made or trust: a glb is parsed by the renderer.
 
@@ -43,8 +44,19 @@ def validate(glb: Path, out: Path) -> int:
         print("glb-check: node is not on PATH", file=sys.stderr)
         return 2
     if not (TOOL_DIR / "node_modules" / "gltf-validator").is_dir():
-        print(f"glb-check: run `npm ci` in {TOOL_DIR} first", file=sys.stderr)
-        return 2
+        npm = shutil.which("npm")
+        if npm is None:
+            print(
+                "glb-check: npm is not on PATH (needed to install the validator)", file=sys.stderr
+            )
+            return 2
+        installed = _run([npm, "ci", "--prefix", str(TOOL_DIR)])
+        if installed.returncode != 0:
+            print(
+                f"glb-check: npm ci failed in {TOOL_DIR} (exit {installed.returncode})",
+                file=sys.stderr,
+            )
+            return 2
     done = _run([node, str(TOOL_DIR / "validate.mjs"), str(glb)], capture=True)
     if done.returncode == 2:
         print(done.stderr, file=sys.stderr)

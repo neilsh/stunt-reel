@@ -100,7 +100,7 @@ def _write_report(report: Path, *, ssim: float = 0.8, iou: float = 0.9) -> None:
 def test_build_release_runs_cargo_through_the_adapter() -> None:
     fake = FakeRun()
     parity_pipeline.build_release(run=fake)
-    assert fake.calls == [["cargo", "build", "--release", "-p", "stunt-cli"]]
+    assert fake.calls == [["cargo", "build", "--release", "--locked", "-p", "stunt-cli"]]
 
 
 def test_a_failing_command_raises_with_its_exit_and_the_tail() -> None:

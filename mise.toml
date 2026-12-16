@@ -69,6 +69,15 @@ os = ["windows"]
 asset_pattern = "dosbox-x-vsbuild-win64-*.zip"
 bin_path = "bin/x64/Release"
 
+# Lints GitHub Actions workflows (`mise run lint-workflows`, the CI `lint-workflows` job). The
+# release publishes one archive per OS and arch; the regex keeps the Linux and Windows x64
+# archives, the only platforms this tool is restricted to, and mise picks the matching one per
+# platform and records its URL and checksum in mise.lock.
+[tools."github:rhysd/actionlint"]
+version = "1.7.12"
+os = ["linux", "windows"]
+matching_regex = '^actionlint_[0-9.]+_(linux|windows)_amd64\.(tar\.gz|zip)$'
+
 [env]
 # One shared, writable tool cache per primary checkout, named by absolute path from every
 # checkout, so a worktree needs no .cache link (ADR 0013, ADR 0036). Each worktree keeps uv's
@@ -78,6 +87,10 @@ bin_path = "bin/x64/Release"
 # and a rustup inside this tree would run at the tree's low integrity and fail to reach the
 # user's RUSTUP_HOME (ADR 0013). Tasks use the OS temp directory.
 UV_CACHE_DIR = "{{vars.primary}}/.cache/uv"
+# Every `uv run` in this file must use uv.lock as written, not rewrite it during a task (#2605).
+# `uv run --with ...` still works under UV_LOCKED, and `uv sync --locked --all-groups` passes
+# the flag explicitly.
+UV_LOCKED = "1"
 # Python on Windows defaults text I/O to cp1252; scripts and docs here are UTF-8.
 PYTHONUTF8 = "1"
 
@@ -134,7 +147,7 @@ description = "[worktree] Make a review's detached worktree at <primary>/.claude
 run = "uv run python python/scripts/worktree_init.py review"
 
 [tasks.glb-check]
-description = "[re] Check one .glb with no GPU: the Khronos glTF validator, then a PNG render by Blender on the CPU or F3D (mise run glb-check -- <file.glb> [--time S] [--renderer blender|f3d] [--validate-only]); needs `npm ci` in tools/glb-check and blender or f3d on PATH"
+description = "[re] Check one .glb with no GPU: the Khronos glTF validator, then a PNG render by Blender on the CPU or F3D (mise run glb-check -- <file.glb> [--time S] [--renderer blender|f3d] [--validate-only]); installs the validator in tools/glb-check on first use, and needs node, npm and blender or f3d on PATH"
 run = "uv run python python/scripts/glb_check.py"
 
 [tasks.letter-glbs]
@@ -143,7 +156,7 @@ run = "uv run python python/scripts/letter_glbs.py"
 
 [tasks.runway-glyphs]
 description = "[re] Bake the Open Runway Numbers glyphs that runway designators paint into flat_plan/runway_glyphs.rs (mise run runway-glyphs -- [--check])"
-run = "uv run --with fonttools --with shapely python python/scripts/runway_glyphs.py"
+run = "uv run python python/scripts/runway_glyphs.py"
 
 [tasks.blender-set-zip]
 description = "[re] Zip the Blender .SET add-on in tools/blender-set to build/stunt_set.zip, ready for Blender's Install from Disk (mise run blender-set-zip)"
@@ -694,9 +707,15 @@ run = "uv run tach check"
 description = "[gate] Run all Rust and Python linters"
 depends = ["lint-rust", "lint-py"]
 
+[tasks.lint-workflows]
+description = "[gate] Lint the GitHub Actions workflows with actionlint"
+# actionlint with no arguments reads every workflow file under .github/workflows, as its
+# documented default; passing the directory or a glob fails on Windows.
+run = "actionlint"
+
 [tasks.fmt-rust]
 description = "[gate] Format Rust source files"
-run = "cargo fmt"
+run = "cargo --locked fmt"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.fmt-py]
@@ -709,7 +728,7 @@ depends = ["fmt-rust", "fmt-py"]
 
 [tasks.fmt-check-rust]
 description = "[gate] Check Rust formatting"
-run = "cargo fmt --check"
+run = "cargo --locked fmt --check"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.fmt-check-py]
@@ -778,8 +797,8 @@ run = [
   "cargo llvm-cov --locked --workspace --all-features --no-report",
   # `gpu` has `test = false`, so the workspace run skips it; naming it runs it into the same profile.
   "cargo llvm-cov --locked --workspace --all-features --test gpu --no-report",
-  "cargo llvm-cov report --ignore-filename-regex \"crates.[a-z-]+.tests.|.registry.src.\" --summary-only",
-  "cargo llvm-cov report --ignore-filename-regex \"crates.[a-z-]+.tests.|.registry.src.\" --lcov --output-path target/coverage/lcov.info",
+  "cargo llvm-cov --locked report --ignore-filename-regex \"crates.[a-z-]+.tests.|.registry.src.\" --summary-only",
+  "cargo llvm-cov --locked report --ignore-filename-regex \"crates.[a-z-]+.tests.|.registry.src.\" --lcov --output-path target/coverage/lcov.info",
 ]
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
@@ -811,7 +830,7 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 [tasks.doc]
 depends = ["ensure"]
 description = "[gate] Build rustdoc with warnings denied"
-run = "cargo doc --workspace --no-deps --all-features"
+run = "cargo doc --locked --workspace --no-deps --all-features"
 # rustdoc reads its dependencies' metadata, the same units clippy builds in target/check; in
 # target/ it would build a second copy of them (192 MB) beside the test lane's. It turns off
 # incremental state like clippy, whose units it reuses.
@@ -824,7 +843,7 @@ description = "[gate] Test stunt-core without optional features, in a target dir
 # `cargo check` prefix compiled the same no-default-features library a second time for no extra
 # coverage. The private directory keeps this build from invalidating the all-features
 # artifacts in target/ and lets it run beside the other lanes.
-run = "cargo test -p stunt-core --no-default-features"
+run = "cargo test --locked -p stunt-core --no-default-features"
 env = { CARGO_HOME = "{{vars.cargo_home}}", CARGO_TARGET_DIR = "{{config_root}}/target/matrix", CARGO_INCREMENTAL = "0" }
 
 [tasks.check-wasm]

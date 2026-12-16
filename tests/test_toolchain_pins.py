@@ -216,8 +216,8 @@ def test_the_cloud_setup_installs_the_checked_tools() -> None:
 
 #: The cloud setup's kache pin (#814): the release, its musl asset and the asset's sha256 from
 #: the release page. kache changes its cache keys between versions, so a bump re-measures.
-_KACHE_VERSION = "2.2.0"
-_KACHE_SHA256 = "eeb6e72b9f55d0e9d61cae0789ffa8f3ab8c33bef166b7af655cc0806447ebac"
+_KACHE_VERSION = "2.5.1"
+_KACHE_SHA256 = "af8c4f205bde66cf650efd35d9d912f9d631e3a19cbe410850600186cb9d00f1"
 
 
 def _cloud_setup_block() -> str:
@@ -254,6 +254,24 @@ def test_the_cloud_setup_skips_an_installed_kache_by_its_stamp() -> None:
     install = cloud.index('install -m 0755 "$kache_tmp/kache" "$kache_tmp/kache-engine"')
     assert install < cloud.index('>"$KACHE_STAMP"'), "the stamp follows the verified install"
     assert "trap 'rm -rf" in cloud, "a failed install must leave no download directory"
+
+
+def test_the_cloud_setup_clears_an_old_store_when_the_pin_changes() -> None:
+    """Cache keys change between versions, so the old store and its warm marker must go."""
+    cloud = _cloud_setup_block()
+    [reinstall] = re.findall(
+        r"^    if ! kache_installed; then\n(.*?)^    fi$",
+        cloud,
+        re.DOTALL | re.MULTILINE,
+    )
+    clear = '\n        rm -rf "$KACHE_STORE"\n'
+    assert clear in reinstall
+    stop = reinstall.index('"$KACHE_BIN" daemon stop || true')
+    install = reinstall.index('install -m 0755 "$kache_tmp/kache"')
+    stamp = reinstall.index('>"$KACHE_STAMP"')
+    assert stop < install < reinstall.index(clear) < stamp, (
+        "an old daemon stops and the store clears before the new stamp commits"
+    )
 
 
 def test_the_cloud_setup_warms_an_unwarmed_store_once() -> None:
@@ -336,10 +354,25 @@ def test_the_lockfile_gives_the_cloud_a_download(name: str) -> None:
     assert linux["checksum"].startswith("sha256:")
 
 
+def test_the_actionlint_pin_locks_linux_and_windows_downloads() -> None:
+    """Issue #2602: the workflow linter installs on Linux CI and Windows worktrees from the lock."""
+    [entry] = _lock()["github:rhysd/actionlint"]
+    version = _pin(_mise_tools()["github:rhysd/actionlint"])
+    expected = {
+        "linux-x64": f"actionlint_{version}_linux_amd64.tar.gz",
+        "windows-x64": f"actionlint_{version}_windows_amd64.zip",
+    }
+    for platform, asset in expected.items():
+        locked = entry[f"platforms.{platform}"]
+        assert locked["url"].endswith(f"/{asset}")
+        assert locked["checksum"].startswith("sha256:")
+
+
 #: Pins the CI workflow and the cloud setup repeat from another file. Renovate moves the
 #: mise and Cargo declarations but cannot see a `tool:` string or an apt `package=version`,
 #: so each copy has to be checked against the declaration that owns it.
 _CI = Path(".github") / "workflows" / "ci.yml"
+_PAGES = Path(".github") / "workflows" / "pages.yml"
 _CLOUD_SETUP = Path(".claude") / "cloud-setup.sh"
 
 
@@ -391,31 +424,226 @@ def _cloud_setup_pin(name: str) -> str:
     return str(values[0])
 
 
-@pytest.mark.parametrize(
-    ("package", "variable"),
-    [
-        ("mesa-vulkan-drivers", "LAVAPIPE_VERSION"),
-        ("libllvm20", "LAVAPIPE_LLVM_VERSION"),
-    ],
+#: Workflows that use `jdx/mise-action` repeat the mise pin and enforce `mise.lock` (#2605).
+_WORKFLOWS = Path(".github") / "workflows"
+_MISE_ACTION = "jdx/mise-action"
+
+
+def _workflow_texts() -> dict[Path, str]:
+    """Every workflow file under `.github/workflows`, by repo-relative path."""
+    paths = sorted((REPO_ROOT / _WORKFLOWS).glob("*.y*ml"))
+    assert paths, ".github/workflows holds no workflow files"
+    return {path.relative_to(REPO_ROOT): path.read_text(encoding="utf-8") for path in paths}
+
+
+def _top_level_env(text: str) -> dict[str, str]:
+    """The column-0 `env:` mapping of a workflow file, as key -> unquoted value."""
+    lines = text.splitlines()
+    for index, line in enumerate(lines):
+        if line.rstrip() != "env:":
+            continue
+        env: dict[str, str] = {}
+        for child in lines[index + 1 :]:
+            if not child.strip() or child.lstrip().startswith("#"):
+                continue
+            if not child[0].isspace():
+                break
+            match = re.fullmatch(r"\s+([A-Za-z_][A-Za-z0-9_]*):\s*(.*?)\s*", child)
+            if not match:
+                continue
+            value = match.group(2)
+            if len(value) >= 2 and value[0] == value[-1] and value[0] in "\"'":
+                value = value[1:-1]
+            env[match.group(1)] = value
+        return env
+    return {}
+
+
+def _mise_action_versions(text: str) -> list[str | None]:
+    """Each `jdx/mise-action` use's `with.version`, in file order (None when absent)."""
+    lines = text.splitlines()
+    versions: list[str | None] = []
+    for index, line in enumerate(lines):
+        if f"uses: {_MISE_ACTION}@" not in line:
+            continue
+        step_indent = len(line) - len(line.lstrip())
+        with_indent: int | None = None
+        version: str | None = None
+        for child in lines[index + 1 :]:
+            if not child.strip() or child.lstrip().startswith("#"):
+                continue
+            indent = len(child) - len(child.lstrip())
+            if indent <= step_indent:
+                break
+            stripped = child.strip()
+            if stripped == "with:":
+                with_indent = indent
+                continue
+            if with_indent is not None and indent > with_indent:
+                value = stripped.split("#", 1)[0].strip()
+                match = re.fullmatch(r"version:\s*(?:\"([^\"]+)\"|'([^']+)'|(\S+))", value)
+                if match:
+                    version = next(group for group in match.groups() if group is not None)
+        versions.append(version)
+    return versions
+
+
+def test_mise_env_enforces_the_uv_lock() -> None:
+    """`UV_LOCKED` makes every `uv run` task fail on a stale uv.lock instead of rewriting it."""
+    env = _toml("mise.toml").get("env", {})
+    assert env.get("UV_LOCKED") == "1", (
+        'mise.toml\'s [env] must set UV_LOCKED = "1" so local tasks cannot rewrite uv.lock'
+    )
+
+
+def test_every_mise_action_use_pins_the_cloud_setup_mise_version() -> None:
+    """A workflow's `jdx/mise-action` must install the mise version the cloud setup pins."""
+    expected = _cloud_setup_pin("MISE_VERSION")
+    found = 0
+    for path, text in _workflow_texts().items():
+        for version in _mise_action_versions(text):
+            found += 1
+            assert version == expected, (
+                f"{path} uses {_MISE_ACTION} with version {version!r}, but "
+                f".claude/cloud-setup.sh sets MISE_VERSION={expected}; pin the action's "
+                "`with.version` to the same release"
+            )
+    assert found, f"no workflow uses {_MISE_ACTION}; this test no longer checks the pins"
+
+
+def test_every_workflow_using_mise_action_enforces_the_mise_lock() -> None:
+    """`MISE_LOCKED` fails a job missing a locked tool instead of resolving the tool online."""
+    texts = _workflow_texts()
+    users = [path for path, text in texts.items() if f"{_MISE_ACTION}@" in text]
+    assert users, f"no workflow uses {_MISE_ACTION}; this test no longer checks the pins"
+    for path in users:
+        env = _top_level_env(texts[path])
+        assert env.get("MISE_LOCKED") == "1", (
+            f'{path} uses {_MISE_ACTION} but its workflow-level env does not set MISE_LOCKED: "1"'
+        )
+
+
+#: The apt packages that make up the canonical lavapipe, each owned by a cloud-setup variable.
+_LAVAPIPE_PINS = (
+    ("mesa-vulkan-drivers", "LAVAPIPE_VERSION"),
+    ("libllvm20", "LAVAPIPE_LLVM_VERSION"),
+    ("libvulkan1", "LAVAPIPE_LIBVULKAN_VERSION"),
 )
-def test_ci_installs_the_cloud_setups_lavapipe(package: str, variable: str) -> None:
-    """The canonical lavapipe is one Ubuntu package plus the LLVM it links."""
+
+
+@pytest.mark.parametrize(("package", "variable"), _LAVAPIPE_PINS)
+@pytest.mark.parametrize(("workflow", "minimum"), [(_CI, 2), (_PAGES, 1)])
+def test_every_lavapipe_install_site_pins_the_cloud_setups_versions(
+    package: str, variable: str, workflow: Path, minimum: int
+) -> None:
+    """The canonical lavapipe is one Ubuntu package plus the LLVM it links and the Vulkan loader."""
     expected = _cloud_setup_pin(variable)
-    ci = re.sub(r"\\\s*\n\s*", " ", _repo_text(_CI))
-    installs = re.findall(r"^\s*sudo apt-get install [^\n]*", ci, re.MULTILINE)
+    text = re.sub(r"\\\s*\n\s*", " ", _repo_text(workflow))
+    installs = re.findall(r"^\s*sudo apt-get install [^\n]*", text, re.MULTILINE)
     commands = [line for line in installs if re.search(rf"\b{re.escape(package)}\b", line)]
-    assert len(commands) >= 2, f"ci.yml must install {package} in both lavapipe jobs"
+    assert len(commands) >= minimum, (
+        f"{workflow} must install {package} in {minimum} lavapipe site(s)"
+    )
     matches = [re.search(rf"\b{re.escape(package)}=(\S+)", line) for line in commands]
     assert all(matches), (
-        f"ci.yml must pin {package} in each install; .claude/cloud-setup.sh sets "
+        f"{workflow} must pin {package} in each install; .claude/cloud-setup.sh sets "
         f"{variable}={expected}"
     )
     installed = [match.group(1) for match in matches if match]
     mismatched = sorted({version for version in installed if version != expected})
     assert not mismatched, (
-        f"ci.yml installs {package}={mismatched[0]} but .claude/cloud-setup.sh sets "
-        f"{variable}={expected}; update ci.yml's apt installs and the cloud setup together"
+        f"{workflow} installs {package}={mismatched[0]} but .claude/cloud-setup.sh sets "
+        f"{variable}={expected}; update the apt installs and the cloud setup together"
     )
+
+
+def test_the_cloud_setup_compares_and_installs_each_lavapipe_pin() -> None:
+    """An installed package at another version triggers the pinned reinstall, not a presence check."""
+    script = _repo_text(_CLOUD_SETUP)
+    for package, variable in _LAVAPIPE_PINS:
+        guarded = f'"$(dpkg-query -W -f \'${{Version}}\' {package} 2>/dev/null)" != "${variable}"'
+        assert guarded in script, (
+            f".claude/cloud-setup.sh must compare the installed {package} version with {variable}"
+        )
+        assert f'"{package}=${variable}"' in script, (
+            f".claude/cloud-setup.sh must install {package} at {variable}"
+        )
+    assert "! dpkg -s libvulkan1" not in script, (
+        "the libvulkan1 guard checks presence only; compare the installed version to the pin"
+    )
+
+
+def test_the_cloud_setup_pins_blender_and_numpy_to_exact_versions_and_only_warns() -> None:
+    """A superseded Blender pin warns and continues, like any other optional-install failure."""
+    script = _repo_text(_CLOUD_SETUP)
+    [block] = re.findall(
+        r'^if \[ "\$MODE" = --cloud \] && ! command -v blender >/dev/null 2>&1; then\n(.*?)^fi$',
+        script,
+        re.DOTALL | re.MULTILINE,
+    )
+    [guarded] = re.findall(
+        r"\{\s*(.*?)\s*\}\s*\|\|\s*echo \"\[blender-setup\] WARNING:",
+        block,
+        re.DOTALL,
+    )
+    assert "apt-get update" in guarded, (
+        "a failed Blender install must be caught by `{ ...; } ||` and only warn"
+    )
+    assert "apt-get install" in guarded, (
+        "a failed Blender install must be caught by `{ ...; } ||` and only warn"
+    )
+    joined = re.sub(r"\\\s*\n\s*", " ", guarded)
+    [command] = re.findall(r"apt-get install [^\n]*", joined)
+    for package in ("blender", "python3-numpy"):
+        match = re.search(rf"\b{re.escape(package)}=(\S+)", command)
+        assert match, f"cloud-setup.sh must pin {package} to an exact archive version"
+        assert re.fullmatch(r"[A-Za-z0-9.+:~_-]+", match.group(1)), (
+            f"cloud-setup.sh's {package} pin {match.group(1)!r} must be an exact version"
+        )
+
+
+def _lavapipe_install_steps(workflow: Path) -> list[str]:
+    """The `Install lavapipe (software Vulkan)` step blocks of *workflow*."""
+    steps = re.findall(
+        r"^      - name: Install lavapipe \(software Vulkan\)\n(.*?)(?=^      - |\Z)",
+        _repo_text(workflow),
+        re.DOTALL | re.MULTILINE,
+    )
+    assert steps, f"{workflow} has no `Install lavapipe (software Vulkan)` step"
+    return steps
+
+
+def test_ci_checks_the_cached_lavapipe_deb_against_the_recorded_checksum() -> None:
+    """A restored cache entry is untrusted: install it only after sha256sum verifies the pin."""
+    expected = _cloud_setup_pin("LAVAPIPE_DEB_SHA256")
+    assert re.fullmatch(r"[0-9a-f]{64}", expected), (
+        ".claude/cloud-setup.sh's LAVAPIPE_DEB_SHA256 must be a lowercase sha256 hex digest"
+    )
+    steps = _lavapipe_install_steps(_CI)
+    assert len(steps) == 2, "ci.yml must install lavapipe in both lavapipe jobs"
+    scripts = [step[step.index("run: |") :] for step in steps]
+    for script in scripts:
+        assert f"sha256={expected}" in script, (
+            "each ci.yml lavapipe job must check the cached .deb against cloud-setup.sh's "
+            "LAVAPIPE_DEB_SHA256"
+        )
+        condition = re.search(
+            r'if \[ -n "\$deb" \] && printf .*? \| sha256sum -c - &&\s+'
+            r'sudo dpkg -i "\$deb" && install_pins; then',
+            script,
+            re.DOTALL,
+        )
+        assert condition, (
+            "a missing or mismatching cached .deb must skip the install and take the apt fallback"
+        )
+        fallback = script[condition.end() :]
+        assert "sudo apt-get update" in fallback
+        assert "install_pins" in fallback
+        assert 'if [ ! -d "$debs" ]; then' in fallback, (
+            "a cache miss must still populate the directory from apt's archive cache"
+        )
+        assert 'cp /var/cache/apt/archives/mesa-vulkan-drivers_*.deb "$debs"/' in fallback
+    assert scripts[0] == scripts[1], "both ci.yml lavapipe jobs must install the cache the same way"
 
 
 def test_the_uv_floor_matches_the_mise_pin() -> None:

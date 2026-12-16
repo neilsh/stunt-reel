@@ -24,6 +24,8 @@ env:
   # scratch, and on 2026-10-31 that host answered 502 for the Kaitai compiler's release,
   # failing the gate before a test ran; a cache hit never asks it, so only such jobs failed.
   MISE_USE_VERSIONS_HOST: "false"
+  # Fail a job whose mise.lock lacks a tool instead of resolving it online (#2605).
+  MISE_LOCKED: "1"
 
 jobs:
   scope:
@@ -49,6 +51,7 @@ jobs:
         with:
           # The classifier diffs against origin/<base>, so it needs the base's history.
           fetch-depth: 0
+          persist-credentials: false
       - name: Classify the changed paths
         id: scope
         env:
@@ -71,6 +74,48 @@ jobs:
             *) fail=1 ;;
           esac
           [ "$fail" -eq 0 ] || exit 1
+
+  dependency-review:
+    name: Dependency review
+    # Issue #2598: dependency review compares the dependency graph snapshots of the base and
+    # head of a pull request, so it runs only there: push and manual runs have no base to compare.
+    # It runs for every pull request, docs-only included, and has no `needs` on `scope`.
+    # `contents: read` is the action's documented minimum without `comment-summary-in-pr`; its
+    # comments come from the job summary, so it needs no `pull-requests: write`.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+
+  lint-workflows:
+    name: Lint workflows
+    # Issue #2602: actionlint checks the workflow files on every pull request and push, and
+    # skips under the skip condition only (ADR 0047). It is not a required check.
+    needs: scope
+    if: ${{ !cancelled() && !(needs.scope.result == 'success' && needs.scope.outputs.docs_only == 'true') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      MISE_AUTO_INSTALL: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+        with:
+          version: 2026.12.9
+          # The full backend id, as for the Kaitai compiler: the bare `actionlint` name resolves
+          # to the deprecated aqua registry entry, which has no lockfile URL.
+          install_args: github:rhysd/actionlint
+      - run: mise run lint-workflows
 
   quality:
     name: Quality gate (ubuntu, ${{ matrix.lane }})
@@ -118,6 +163,7 @@ jobs:
           # The empty-diff and commit-hook steps below diff against the base branch (the hooks,
           # on a push, against the previous tip), so they need its history and origin/<base>.
           fetch-depth: 0
+          persist-credentials: false
       - name: The pull request changes files
         # Issue #216: a branch whose commits already merged as a squash still lists them ahead
         # of the base, so PR #214 was reviewed before anyone saw it was #192 again. The tree
@@ -150,20 +196,25 @@ jobs:
       - name: Install lavapipe (software Vulkan)
         if: env.DOCS_ONLY != 'true' && matrix.half == 'rust'
         # The canonical lavapipe (research/parity/lavapipe/lavapipe.md section 6), pinned with the LLVM it
-        # links so an Ubuntu update cannot move it silently; cloud-setup.sh pins the same
-        # versions. Install fails once Ubuntu supersedes them: then repin the versions and the
-        # expected scores together.
-        # After the cached .deb installs, `install_pins` finds the pinned versions in dpkg's own
-        # records, so it needs no package lists: it passes when every pin is installed and fails
-        # on any other version. A miss, or any failure, takes the apt-get update route; a miss
-        # also keeps the downloaded .deb for the cache.
+        # links and the Vulkan loader so an Ubuntu update cannot move it silently; cloud-setup.sh
+        # pins the same versions and owns the .deb's checksum. Install fails once Ubuntu supersedes
+        # them: then repin the versions and the expected scores together.
+        # The cached .deb installs only when its sha256 matches the recorded checksum; after that
+        # `install_pins` finds the pinned versions in dpkg's own records, so it needs no package
+        # lists: it passes when every pin is installed and fails on any other version. A miss, a
+        # checksum mismatch or any failure takes the apt-get update route; a miss also keeps the
+        # downloaded .deb for the cache.
         run: |
           debs=~/lavapipe-debs
+          sha256=899f3708357e1cec871de41f34ab62303ea003f1fff2a41999b792af5e09e065
           install_pins() {
             sudo apt-get install -y --no-install-recommends --allow-downgrades \
-              mesa-vulkan-drivers=25.2.8-0ubuntu0.24.04.5 libllvm20=1:20.1.2-0ubuntu1~24.04.3 libvulkan1
+              mesa-vulkan-drivers=25.2.8-0ubuntu0.24.04.5 libllvm20=1:20.1.2-0ubuntu1~24.04.3 \
+              libvulkan1=1.3.275.0-1build1
           }
-          if compgen -G "$debs/*.deb" >/dev/null && sudo dpkg -i "$debs"/*.deb && install_pins; then
+          deb=$(compgen -G "$debs/mesa-vulkan-drivers_*.deb" | head -n 1 || true)
+          if [ -n "$deb" ] && printf '%s  %s\n' "$sha256" "$deb" | sha256sum -c - &&
+              sudo dpkg -i "$deb" && install_pins; then
             echo "lavapipe installed from the cached package"
           else
             sudo apt-get update
@@ -181,6 +232,7 @@ jobs:
           dpkg-query -W mesa-vulkan-drivers libllvm20 libvulkan1
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
+          version: 2026.12.9
           # java and the Kaitai compiler are not optional: the gate's `test-py` step sets
           # STUNT_REQUIRE_KSC=1, so a missing compiler fails the schema contract test rather
           # than skipping it. prek is likewise required (STUNT_REQUIRE_PREK=1), and runs the
@@ -389,6 +441,8 @@ jobs:
       STUNT_REQUIRE_PREK: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Cache the lavapipe package
         # As in `quality`.
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -397,20 +451,25 @@ jobs:
           key: ${{ runner.os }}-lavapipe-v1-${{ hashFiles('.claude/cloud-setup.sh') }}
       - name: Install lavapipe (software Vulkan)
         # The canonical lavapipe (research/parity/lavapipe/lavapipe.md section 6), pinned with the LLVM it
-        # links so an Ubuntu update cannot move it silently; cloud-setup.sh pins the same
-        # versions. Install fails once Ubuntu supersedes them: then repin the versions and the
-        # expected scores together.
-        # After the cached .deb installs, `install_pins` finds the pinned versions in dpkg's own
-        # records, so it needs no package lists: it passes when every pin is installed and fails
-        # on any other version. A miss, or any failure, takes the apt-get update route; a miss
-        # also keeps the downloaded .deb for the cache.
+        # links and the Vulkan loader so an Ubuntu update cannot move it silently; cloud-setup.sh
+        # pins the same versions and owns the .deb's checksum. Install fails once Ubuntu supersedes
+        # them: then repin the versions and the expected scores together.
+        # The cached .deb installs only when its sha256 matches the recorded checksum; after that
+        # `install_pins` finds the pinned versions in dpkg's own records, so it needs no package
+        # lists: it passes when every pin is installed and fails on any other version. A miss, a
+        # checksum mismatch or any failure takes the apt-get update route; a miss also keeps the
+        # downloaded .deb for the cache.
         run: |
           debs=~/lavapipe-debs
+          sha256=899f3708357e1cec871de41f34ab62303ea003f1fff2a41999b792af5e09e065
           install_pins() {
             sudo apt-get install -y --no-install-recommends --allow-downgrades \
-              mesa-vulkan-drivers=25.2.8-0ubuntu0.24.04.5 libllvm20=1:20.1.2-0ubuntu1~24.04.3 libvulkan1
+              mesa-vulkan-drivers=25.2.8-0ubuntu0.24.04.5 libllvm20=1:20.1.2-0ubuntu1~24.04.3 \
+              libvulkan1=1.3.275.0-1build1
           }
-          if compgen -G "$debs/*.deb" >/dev/null && sudo dpkg -i "$debs"/*.deb && install_pins; then
+          deb=$(compgen -G "$debs/mesa-vulkan-drivers_*.deb" | head -n 1 || true)
+          if [ -n "$deb" ] && printf '%s  %s\n' "$sha256" "$deb" | sha256sum -c - &&
+              sudo dpkg -i "$deb" && install_pins; then
             echo "lavapipe installed from the cached package"
           else
             sudo apt-get update
@@ -428,6 +487,7 @@ jobs:
           dpkg-query -W mesa-vulkan-drivers libllvm20 libvulkan1
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
+          version: 2026.12.9
           # rust brings the llvm-tools component mise.toml names; cargo-llvm-cov itself comes
           # from the prebuilt binary below, as cargo-deny does in `deny`, not from mise's
           # source build.
@@ -555,8 +615,11 @@ jobs:
       MISE_AUTO_INSTALL: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
+          version: 2026.12.9
           install_args: python
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -607,8 +670,11 @@ jobs:
       MISE_AUTO_INSTALL: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
+          version: 2026.12.9
           install_args: python uv
       - name: Install Python environment
         run: uv sync --locked --all-groups
@@ -626,8 +692,11 @@ jobs:
       MISE_AUTO_INSTALL: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
+          version: 2026.12.9
           # Java, the Kaitai compiler and prek keep this run's pytest selection identical to the
           # Ubuntu gate's, instead of letting the schema contract and commit-hook tests skip.
           install_args: rust python uv java github:kaitai-io/kaitai_struct_compiler prek
@@ -663,6 +732,8 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - name: Restore the Cargo cache
         id: cargo-cache
         # #1901: only a push to main saves it, as in `quality`.
@@ -706,10 +777,21 @@ jobs:
       MISE_AUTO_INSTALL: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
-          install_args: rust
+          version: 2026.12.9
+          install_args: bun rust
       - uses: taiki-e/install-action@86f7a0ffb25f40114606501a311ebcfaf882ea32 # v2.88.0
         with:
           tool: cargo-deny@0.20.2
       - run: mise run deny
+      - name: Audit the research site's JavaScript dependencies
+        # #2600: bun.lock from a fresh checkout; fail the job on a high or above advisory.
+        run: mise exec -- bun audit --cwd site --audit-level=high
+      - name: Audit the glTF validator's JavaScript dependencies
+        # #2600: the lockfile alone; --package-lock-only needs no node_modules, and fails on
+        # a high or above advisory.
+        working-directory: tools/glb-check
+        run: npm audit --audit-level=high --package-lock-only

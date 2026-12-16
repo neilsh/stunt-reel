@@ -18,6 +18,7 @@ mod disc;
 mod draw_order;
 mod fragment_index;
 mod gouraud_walk;
+mod inset;
 mod lines;
 mod modern;
 mod modern_disc;

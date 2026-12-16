@@ -1,0 +1,8 @@
+{
+  "name": "open-model-budget",
+  "private": true,
+  "description": "Playwright browser used by browser-load.cjs in the Pages load-figures job (#2510)",
+  "dependencies": {
+    "playwright": "1.63.0"
+  }
+}

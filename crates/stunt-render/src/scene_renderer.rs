@@ -875,6 +875,38 @@ impl SceneRenderer {
         camera: Option<&CameraController>,
         widen: f32,
     ) {
+        self.prepare_view(device, queue, camera_resources, frame, camera, widen, true);
+    }
+
+    /// [`Self::prepare`] for an inset view: the main view's label candidates and their columns
+    /// stay as they are, so the inset neither picks nor disturbs the main view's picking.
+    pub(crate) fn prepare_inset(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        camera_resources: &CameraGpuResources,
+        frame: &SceneFrame,
+        camera: Option<&CameraController>,
+        widen: f32,
+    ) {
+        self.prepare_view(device, queue, camera_resources, frame, camera, widen, false);
+    }
+
+    /// [`Self::prepare`], clearing and collecting the label candidates only when `candidates`.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the view's frame and camera inputs, plus whether to collect label candidates"
+    )]
+    fn prepare_view(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        camera_resources: &CameraGpuResources,
+        frame: &SceneFrame,
+        camera: Option<&CameraController>,
+        widen: f32,
+        candidates: bool,
+    ) {
         let mut controller = camera.cloned().unwrap_or_else(|| {
             let mut authored = CameraController::default();
             authored.set_authored_transform(frame.view);
@@ -917,7 +949,9 @@ impl SceneRenderer {
         self.prepared.clear();
         self.steps.clear();
         self.uniforms.clear();
-        self.candidates.clear();
+        if candidates {
+            self.candidates.clear();
+        }
         self.paint.indices.clear();
         let mut world_slices = None;
         if frame.world
@@ -988,17 +1022,19 @@ impl SceneRenderer {
                 continue;
             }
             let shape_id = prop.shape_id;
-            self.candidates
-                .extend(self.labels.as_ref().and_then(|labels| {
-                    let matrix = Mat4::from_cols_array(&prop.world_matrix);
-                    labels.candidate(
-                        shape_id,
-                        PickedObject::ViewFacing(prop.source),
-                        &matrix,
-                        eye,
-                        &rotation_proj,
-                    )
-                }));
+            if candidates {
+                self.candidates
+                    .extend(self.labels.as_ref().and_then(|labels| {
+                        let matrix = Mat4::from_cols_array(&prop.world_matrix);
+                        labels.candidate(
+                            shape_id,
+                            PickedObject::ViewFacing(prop.source),
+                            &matrix,
+                            eye,
+                            &rotation_proj,
+                        )
+                    }));
+            }
             let caster_box = caster_box(model, &model_matrix);
             let uniform = ModelUniform::new(model_matrix, LAYER_PROP).with_shape(shape_id);
             let mut draw = self.stage(
@@ -1133,17 +1169,19 @@ impl SceneRenderer {
             if actor.shadow_only {
                 continue;
             }
-            self.candidates
-                .extend(self.labels.as_ref().and_then(|labels| {
-                    let matrix = Mat4::from_cols_array(&actor.world_matrix);
-                    labels.candidate(
-                        shape_id,
-                        PickedObject::Actor(actor.source),
-                        &matrix,
-                        eye,
-                        &rotation_proj,
-                    )
-                }));
+            if candidates {
+                self.candidates
+                    .extend(self.labels.as_ref().and_then(|labels| {
+                        let matrix = Mat4::from_cols_array(&actor.world_matrix);
+                        labels.candidate(
+                            shape_id,
+                            PickedObject::Actor(actor.source),
+                            &matrix,
+                            eye,
+                            &rotation_proj,
+                        )
+                    }));
+            }
             let uniform = ModelUniform::new(model_matrix, layer);
             let mut draw = self.stage(target, &uniform, (base, decals));
             draw.body = casts;
@@ -1156,7 +1194,8 @@ impl SceneRenderer {
             }
         }
 
-        if frame.world
+        if candidates
+            && frame.world
             && let Some(labels) = &self.labels
         {
             for (index, &(shape, position)) in labels.placements.iter().enumerate() {

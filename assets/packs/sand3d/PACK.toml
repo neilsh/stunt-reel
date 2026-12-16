@@ -9,6 +9,12 @@ sand3d = "1.7.0"
 bpy = "5.3.1"
 python = "3.13"
 
+# SHA-256 of the wheel each [tools] pin installs into build/bpy-venv (#2606). Outside [tools],
+# whose values program_hash covers, so pinning the wheel bytes leaves the baked rows fresh.
+[tool_sha256]
+sand3d = "8e903ad1f79d5db13f98e3baa5ee8884e41b2d2c3b7aa4532c80cf72f6c9c8f1"
+bpy = "840909a6f9295f38a9316372300cf2c98aa27831e1a75bf9e94d41c786c01177"
+
 # One table per adapted row; `mise run bake-sand3d -- --credits` writes the block in
 # assets/packs/CREDITS.md from these. `read` is when the source page and the dataset card were read.
 [credits.0x3F53]

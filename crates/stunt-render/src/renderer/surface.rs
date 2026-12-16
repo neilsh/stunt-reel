@@ -9,8 +9,8 @@ pub(super) struct SurfaceTarget {
     pub(super) surface: wgpu::Surface<'static>,
     pub(super) config: wgpu::SurfaceConfiguration,
     pub(super) depth_view: wgpu::TextureView,
-    /// The credits the window's frames paint over the scene.
-    pub(super) credits: CreditsOverlay,
+    /// The credits the window's frames paint over the scene; `None` for an inset, which draws none.
+    pub(super) credits: Option<CreditsOverlay>,
     /// The modern post chain and its scene texture, the window's size, when the look asks for one.
     pub(super) post: Option<(PostChain, PostTargets)>,
     /// Whether a window wider than 4:3 is filled edge to edge (Hor+), as the viewer looks fill it.
@@ -57,7 +57,7 @@ impl SurfaceTarget {
         };
         surface.configure(device, &config);
         let depth_view = create_depth_view(device, 1, 1);
-        let credits = CreditsOverlay::new(device, format);
+        let credits = Some(CreditsOverlay::new(device, format));
         Ok(Self {
             surface,
             config,
@@ -65,6 +65,61 @@ impl SurfaceTarget {
             credits,
             post: post.map(|chain| {
                 let targets = post_targets(&chain, device, widescreen, 1, 1);
+                (chain, targets)
+            }),
+            widescreen,
+            max_texture_dimension_2d,
+        })
+    }
+
+    /// An inset surface configured at `width` x `height` in the renderer's `format`, with no
+    /// credits overlay; the surface must advertise `format`.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the surface, its adapter and device, format, post chain, frame mode and size"
+    )]
+    pub(super) fn new_inset(
+        surface: wgpu::Surface<'static>,
+        adapter: &wgpu::Adapter,
+        device: &wgpu::Device,
+        format: wgpu::TextureFormat,
+        post: Option<PostChain>,
+        widescreen: bool,
+        width: u32,
+        height: u32,
+    ) -> Result<Self, RenderError> {
+        let capabilities = surface.get_capabilities(adapter);
+        if !capabilities.formats.contains(&format) {
+            return Err(RenderError::SurfaceConfig(format!(
+                "the inset surface does not offer the renderer's texture format {format:?}"
+            )));
+        }
+        let alpha_mode = capabilities.alpha_modes.first().copied().ok_or_else(|| {
+            RenderError::SurfaceConfig("the inset surface offers no alpha mode".to_string())
+        })?;
+        let max_texture_dimension_2d = adapter.limits().max_texture_dimension_2d;
+        let width = width.clamp(1, max_texture_dimension_2d);
+        let height = height.clamp(1, max_texture_dimension_2d);
+        let config = wgpu::SurfaceConfiguration {
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+            format,
+            color_space: wgpu::SurfaceColorSpace::Auto,
+            width,
+            height,
+            present_mode: wgpu::PresentMode::AutoVsync,
+            desired_maximum_frame_latency: 2,
+            alpha_mode,
+            view_formats: vec![],
+        };
+        surface.configure(device, &config);
+        let depth_view = create_depth_view(device, width, height);
+        Ok(Self {
+            surface,
+            config,
+            depth_view,
+            credits: None,
+            post: post.map(|chain| {
+                let targets = post_targets(&chain, device, widescreen, width, height);
                 (chain, targets)
             }),
             widescreen,

@@ -10,12 +10,11 @@ These are the cloud session's own installs, not part of the repo's gate.
 
 ```bash
 sudo apt-get install -y blender f3d xvfb python3-numpy
-(cd tools/glb-check && npm ci)
 ```
 
 - `blender` 4.0.2 from Ubuntu noble. Its glTF importer needs the system `python3-numpy`: without it, the import fails with `No module named 'numpy'`, and Blender exits 0 unless the task passes `--python-exit-code`, which `glb_check.py` does.
 - `f3d` 2.2.1 from Ubuntu noble. Without a display it segfaults, even for an offscreen `--output`. The task runs it under `xvfb-run` when `DISPLAY` is unset, so `xvfb` must be installed too.
-- The Khronos validator is the npm package `gltf-validator`, pinned in [`tools/glb-check/package.json`](../../tools/glb-check/package.json) with its lock file. `node` must be on `PATH`.
+- The Khronos validator is the npm package `gltf-validator`, pinned in [`tools/glb-check/package.json`](../../tools/glb-check/package.json) with its lock file. The task installs it with `npm ci` on first use, so `node` and `npm` must be on `PATH`.
 
 ## 2. Get the game data (only for a scene export)
 
