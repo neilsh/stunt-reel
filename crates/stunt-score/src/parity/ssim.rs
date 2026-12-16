@@ -22,15 +22,11 @@ pub(super) fn compute_luminance(r: f32, g: f32, b: f32) -> f32 {
 
 /// Converts a contiguous RGB8 buffer to a flat luminance float slice.
 pub(super) fn rgb_to_luminance(rgb: &[u8]) -> Vec<f32> {
-    let mut lum = Vec::with_capacity(rgb.len() / 3);
-    for chunk in rgb.as_chunks::<3>().0 {
-        lum.push(compute_luminance(
-            f32::from(chunk[0]),
-            f32::from(chunk[1]),
-            f32::from(chunk[2]),
-        ));
-    }
-    lum
+    rgb.as_chunks::<3>()
+        .0
+        .iter()
+        .map(|&[r, g, b]| compute_luminance(f32::from(r), f32::from(g), f32::from(b)))
+        .collect()
 }
 
 /// Rescales 320x200 Mode 13h raster to 320x240 physical 4:3 CRT aspect (1.2x stretch) via nearest-neighbor.

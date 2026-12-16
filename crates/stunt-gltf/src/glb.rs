@@ -243,13 +243,21 @@ pub fn summarize(glb: &[u8]) -> Result<GlbSummary, GltfError> {
         .ok_or(GltfError::InvalidContainer("JSON chunk truncated"))?;
     let doc: Value = serde_json::from_slice(json_bytes)
         .map_err(|_| GltfError::InvalidContainer("JSON chunk does not parse"))?;
-    let array = |value: &Value, key: &str| value.get(key).and_then(Value::as_array).cloned();
-    let count = |key: &str| array(&doc, key).map_or(0, |a| a.len());
-    let channels = array(&doc, "animations")
-        .unwrap_or_default()
-        .iter()
-        .map(|animation| array(animation, "channels").map_or(0, |c| c.len()))
-        .sum();
+    let count = |key: &str| doc.get(key).and_then(Value::as_array).map_or(0, Vec::len);
+    let channels = doc
+        .get("animations")
+        .and_then(Value::as_array)
+        .map_or(0, |animations| {
+            animations
+                .iter()
+                .map(|animation| {
+                    animation
+                        .get("channels")
+                        .and_then(Value::as_array)
+                        .map_or(0, Vec::len)
+                })
+                .sum()
+        });
     Ok(GlbSummary {
         nodes: count("nodes"),
         meshes: count("meshes"),

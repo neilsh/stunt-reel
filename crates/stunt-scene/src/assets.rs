@@ -10,9 +10,9 @@ pub struct OpenAssets<'a> {
     /// The source the keys are read from.
     pub source: &'a dyn AssetSource,
     /// The open-model folder's key prefix, ending in '/', such as `data/open/`.
-    pub open: String,
+    pub open: Cow<'a, str>,
     /// The packs' key prefix, ending in '/', such as `assets/packs/`.
-    pub packs: String,
+    pub packs: Cow<'a, str>,
 }
 
 impl std::fmt::Debug for OpenAssets<'_> {

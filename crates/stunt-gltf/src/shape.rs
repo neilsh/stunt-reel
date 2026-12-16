@@ -92,8 +92,7 @@ pub(crate) fn add_shape_assets(
             (triangles, lines, points, expanded)
         })
         .collect();
-    let vertices: Vec<&SodVertex> = model.vertices.iter().chain(&spheres).collect();
-    let vertex_count = vertices.len();
+    let vertex_count = model.vertices.len().saturating_add(spheres.len());
     let mut lifted = lifted_positions(model);
     lifted.extend(spheres.iter().map(|v| v.position));
     let mut normals_out = exported_normals(model);
@@ -110,7 +109,13 @@ pub(crate) fn add_shape_assets(
     let mut positions = Vec::with_capacity(vertex_count * 12);
     let mut normals = Vec::with_capacity(vertex_count * 12);
     let mut colors = Vec::with_capacity(vertex_count * 16);
-    for ((v, lifted), normal) in vertices.iter().zip(&lifted).zip(&normals_out) {
+    for ((v, lifted), normal) in model
+        .vertices
+        .iter()
+        .chain(&spheres)
+        .zip(&lifted)
+        .zip(&normals_out)
+    {
         for (p, n) in lifted.iter().zip(normal) {
             positions.extend_from_slice(&p.to_le_bytes());
             normals.extend_from_slice(&n.to_le_bytes());
