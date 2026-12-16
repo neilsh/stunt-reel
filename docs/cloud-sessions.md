@@ -61,7 +61,7 @@ The real fix is upstream: the harness exporting `UV_SYSTEM_CERTS` instead (issue
 ## Fetching
 
 Fetch writes `.cloud-assets-pin`, the archive's key, and `.cloud-assets-hashes`, the sha256 of every extracted file, into each folder it unpacks.
-It skips a folder only when its pin file names the pinned key and every file of its hash record exists and matches that hash.
+For a folder whose pin file names the pinned key, fetch skips it when every file of its hash record exists and matches that hash.
 A missing file, a hash mismatch, a legacy pin without a hash record, or a pin naming another key makes fetch replace the folder from a fresh download and write fresh records, so a session takes a newer pin at its next start or resume.
 The hash record and pin file stay out of packed archives, as the pin file already did.
 It never touches a folder without a pin file, such as the primary machine's corpus, unless given `--replace-unmarked`, which the SessionStart hook alone passes ([ADR 0042](adr/0042-fetch-replaces-a-folder-it-wrote-when-the-pin-changes.md)).
@@ -85,7 +85,7 @@ Re-hashing and `verify --cache` never contact R2; a folder that fails the check 
 It never reads or writes the data root, and exits 1 if any archive fails, 2 if the R2 variables are unset.
 Use it to check a new or resumed cloud environment.
 `mise run cloud-assets -- verify --cache [ARCHIVE...]` instead checks the data-root folders against their pins and recorded per-file hashes without downloading, needing no credentials or network, and never modifying the data root.
-It selects archives as `fetch` does (named ones, or every archive not marked `on_demand`), prints one line per archive (`verified`, absent, or the failing invalid pin or record and missing or mismatched file) and exits 1 if any selected archive is absent or fails, including a folder without a pin, a legacy pin without per-file hash records, or an unpinned archive.
+It selects archives as `fetch` does (named ones, or every archive not marked `on_demand`), prints one line per archive (`verified`, or `FAILED` naming the absent folder, the invalid pin or record, or the missing or mismatched file) and exits 1 if any selected archive is absent or fails, including a folder without a pin, a legacy pin without per-file hash records, or an unpinned archive.
 The SessionStart hook runs it after `fetch --replace-unmarked` and before `game-builds`.
 
 ## Running the emulator
