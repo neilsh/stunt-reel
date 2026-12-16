@@ -12,6 +12,18 @@ The legacy string-dispatched generators in [`crates/stunt-core/src/world/open_mo
 4. Optimize for agent ergonomics and token efficiency (`crates/stunt-gen/README.md` as a concise LLM-sized API reference, single `prelude`, checked `Box3` box splitting, single-source recipe macro, shared invariant test harness).
 5. Extract and use reusable parts whenever possible — reusability is more important than exact parity.
 
+## Contract rules
+
+What a caller must know before writing a recipe; the [module table](#current-public-surface-cratesstunt-gensrc) holds each signature.
+
+1. **A recipe is pure.** A mesh is a function of its `Params`, its `Site` and its triangle budget, with no I/O, clock or globals; variation is drawn from a named `site.rng("stream")`, so a new stream never reshuffles an old one ([`rng.rs`](src/rng.rs)).
+2. **Metres, `y` up, on the floor** ([coordinates below](#coordinates-units-and-non-goals)). A recipe is given `Site { size, seed, budget }` and implements `Recipe { NAME, FLOOR, FIT, Params, build, check }`.
+3. **Spend the budget explicitly.** `Model::try_add(&mut budget, child)` charges `Budget::spend`, leaving model and budget untouched when it cannot pay, and `budget(tris, near)` derives the row's cap from `shapes.csv`.
+4. **Colour is true sRGB at the boundary.** Triangles carry unsnapped corner colours and palette index 0 for the caller to snap and recolour to the 256-entry island palette (`[I3]`), except `Look::NightLit` faces, which carry palette index 213; `Look` picks shading and `Model::lamp` places an `OP_DOT` lamp.
+5. **`Recipe` is the registered whole-prop builder.** A `[[recipe]]` row names one in `RECIPES`, while `parts/` helpers return a `Model` or a typed struct and are not registered; internally a `Model` holds `ShadedSolid`s and an `OpenModelMesh` holds `MeshJoint`s (#2657).
+6. **Composition flattens a child model.** `Model::place`/`place_each` copy a child through a `Frame`, `try_add` merges it whole, and `add_joint` records its triangle range, so there is no named scene graph.
+7. **Joints are v1 single-axis.** `Joint { pivot, axis, operand }` turns one range about a signed principal axis by a non-zero `AngleBank` operand; a jointed child cannot carry lamps or an existing joint, and a jointed model may only be scaled or fitted uniformly.
+
 ## Coordinates, units and non-goals
 
 The coordinate contract is `[I1]`: metres, right-handed with `y` up, models standing on `y = 0` and bottom-centred in `x` and `z`.
