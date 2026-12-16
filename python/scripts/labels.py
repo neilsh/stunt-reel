@@ -28,6 +28,8 @@ PLAN_REVIEW = "status:plan-review"
 READY_FOR_HUMAN = "status:ready-for-human"
 READY_FOR_AGENT = "status:ready-for-agent"
 IN_PROGRESS = "status:in-progress"
+#: Created and maintained by a bot; not triage work.
+BOT = "status:bot"
 
 #: Explicit urgency; absence means unprioritized.
 PRIORITY_P0 = "priority:p0"
@@ -124,6 +126,7 @@ CATALOG: tuple[LabelSpec, ...] = (
         STATUS_COLOR,
         "A session has claimed it; its claim comment names the branch or planner",
     ),
+    LabelSpec(BOT, STATUS_COLOR, "Created and maintained by a bot; not triage work"),
     LabelSpec(
         PRIORITY_P0,
         PRIORITY_COLORS[PRIORITY_P0],
