@@ -79,7 +79,8 @@ An archive with no pin stops `fetch` with `has no pin`.
 `mise run cloud-assets -- status` shows each pin and what its folder holds, reading nothing remote.
 From `fetch`, exit 2 means `R2_ACCOUNT_ID`, or one half of the key pair, is unset, and a 403 means the key pair or the network secret cannot read the bucket.
 
-Fetch re-hashes the files it recorded before skipping a folder, so a resumed container catches a tampered or incomplete cache, but it never contacts R2.
+Fetch re-hashes the files it recorded before skipping a folder, so a resumed container catches a tampered or incomplete cache.
+Re-hashing and `verify --cache` never contact R2; a folder that fails the check is downloaded again, which needs the R2 credentials and the network.
 `mise run cloud-assets -- verify [ARCHIVE...]` downloads each pinned archive (all when none is named) into a fresh temporary directory, signed as `fetch` signs it, checks its sha256 and that it unpacks, prints one line per archive (`verified`, or the failing step and its error) and deletes the directory.
 It never reads or writes the data root, and exits 1 if any archive fails, 2 if the R2 variables are unset.
 Use it to check a new or resumed cloud environment.
