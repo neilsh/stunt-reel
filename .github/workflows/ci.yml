@@ -196,20 +196,25 @@ jobs:
       - name: Install lavapipe (software Vulkan)
         if: env.DOCS_ONLY != 'true' && matrix.half == 'rust'
         # The canonical lavapipe (research/parity/lavapipe/lavapipe.md section 6), pinned with the LLVM it
-        # links so an Ubuntu update cannot move it silently; cloud-setup.sh pins the same
-        # versions. Install fails once Ubuntu supersedes them: then repin the versions and the
-        # expected scores together.
-        # After the cached .deb installs, `install_pins` finds the pinned versions in dpkg's own
-        # records, so it needs no package lists: it passes when every pin is installed and fails
-        # on any other version. A miss, or any failure, takes the apt-get update route; a miss
-        # also keeps the downloaded .deb for the cache.
+        # links and the Vulkan loader so an Ubuntu update cannot move it silently; cloud-setup.sh
+        # pins the same versions and owns the .deb's checksum. Install fails once Ubuntu supersedes
+        # them: then repin the versions and the expected scores together.
+        # The cached .deb installs only when its sha256 matches the recorded checksum; after that
+        # `install_pins` finds the pinned versions in dpkg's own records, so it needs no package
+        # lists: it passes when every pin is installed and fails on any other version. A miss, a
+        # checksum mismatch or any failure takes the apt-get update route; a miss also keeps the
+        # downloaded .deb for the cache.
         run: |
           debs=~/lavapipe-debs
+          sha256=899f3708357e1cec871de41f34ab62303ea003f1fff2a41999b792af5e09e065
           install_pins() {
             sudo apt-get install -y --no-install-recommends --allow-downgrades \
-              mesa-vulkan-drivers=25.2.8-0ubuntu0.24.04.5 libllvm20=1:20.1.2-0ubuntu1~24.04.3 libvulkan1
+              mesa-vulkan-drivers=25.2.8-0ubuntu0.24.04.5 libllvm20=1:20.1.2-0ubuntu1~24.04.3 \
+              libvulkan1=1.3.275.0-1build1
           }
-          if compgen -G "$debs/*.deb" >/dev/null && sudo dpkg -i "$debs"/*.deb && install_pins; then
+          deb=$(compgen -G "$debs/mesa-vulkan-drivers_*.deb" | head -n 1 || true)
+          if [ -n "$deb" ] && printf '%s  %s\n' "$sha256" "$deb" | sha256sum -c - &&
+              sudo dpkg -i "$deb" && install_pins; then
             echo "lavapipe installed from the cached package"
           else
             sudo apt-get update
@@ -446,20 +451,25 @@ jobs:
           key: ${{ runner.os }}-lavapipe-v1-${{ hashFiles('.claude/cloud-setup.sh') }}
       - name: Install lavapipe (software Vulkan)
         # The canonical lavapipe (research/parity/lavapipe/lavapipe.md section 6), pinned with the LLVM it
-        # links so an Ubuntu update cannot move it silently; cloud-setup.sh pins the same
-        # versions. Install fails once Ubuntu supersedes them: then repin the versions and the
-        # expected scores together.
-        # After the cached .deb installs, `install_pins` finds the pinned versions in dpkg's own
-        # records, so it needs no package lists: it passes when every pin is installed and fails
-        # on any other version. A miss, or any failure, takes the apt-get update route; a miss
-        # also keeps the downloaded .deb for the cache.
+        # links and the Vulkan loader so an Ubuntu update cannot move it silently; cloud-setup.sh
+        # pins the same versions and owns the .deb's checksum. Install fails once Ubuntu supersedes
+        # them: then repin the versions and the expected scores together.
+        # The cached .deb installs only when its sha256 matches the recorded checksum; after that
+        # `install_pins` finds the pinned versions in dpkg's own records, so it needs no package
+        # lists: it passes when every pin is installed and fails on any other version. A miss, a
+        # checksum mismatch or any failure takes the apt-get update route; a miss also keeps the
+        # downloaded .deb for the cache.
         run: |
           debs=~/lavapipe-debs
+          sha256=899f3708357e1cec871de41f34ab62303ea003f1fff2a41999b792af5e09e065
           install_pins() {
             sudo apt-get install -y --no-install-recommends --allow-downgrades \
-              mesa-vulkan-drivers=25.2.8-0ubuntu0.24.04.5 libllvm20=1:20.1.2-0ubuntu1~24.04.3 libvulkan1
+              mesa-vulkan-drivers=25.2.8-0ubuntu0.24.04.5 libllvm20=1:20.1.2-0ubuntu1~24.04.3 \
+              libvulkan1=1.3.275.0-1build1
           }
-          if compgen -G "$debs/*.deb" >/dev/null && sudo dpkg -i "$debs"/*.deb && install_pins; then
+          deb=$(compgen -G "$debs/mesa-vulkan-drivers_*.deb" | head -n 1 || true)
+          if [ -n "$deb" ] && printf '%s  %s\n' "$sha256" "$deb" | sha256sum -c - &&
+              sudo dpkg -i "$deb" && install_pins; then
             echo "lavapipe installed from the cached package"
           else
             sudo apt-get update

@@ -32,11 +32,16 @@ need_root() {
 # from that release's SHASUMS256.txt.
 MISE_VERSION=2026.12.9
 MISE_SHA256=3112ee794a9dcd23749df068b95acae96f4fb8380a0469f47aa7b2adcf8fac25
-# The canonical lavapipe, an Ubuntu 24.04 package, and the LLVM it links (research/parity/lavapipe/lavapipe.md
-# section 6); ci.yml pins the same versions. Install fails once Ubuntu supersedes them; moving
-# them moves every lavapipe pixel, so repin research/parity/expected/ with them.
+# The canonical lavapipe, an Ubuntu 24.04 package, its LLVM and the Vulkan loader
+# (research/parity/lavapipe/lavapipe.md section 6); ci.yml and pages.yml pin the same versions.
+# Install fails once Ubuntu supersedes them; moving them moves every lavapipe pixel, so repin
+# research/parity/expected/ with them.
 LAVAPIPE_VERSION=25.2.8-0ubuntu0.24.04.5
 LAVAPIPE_LLVM_VERSION=1:20.1.2-0ubuntu1~24.04.3
+LAVAPIPE_LIBVULKAN_VERSION=1.3.275.0-1build1
+# The sha256 of mesa-vulkan-drivers_25.2.8-0ubuntu0.24.04.5_amd64.deb from Ubuntu's noble-updates
+# Packages index; ci.yml installs its cached .deb only when the file matches this checksum.
+LAVAPIPE_DEB_SHA256=899f3708357e1cec871de41f34ab62303ea003f1fff2a41999b792af5e09e065
 if [ "$MODE" = --antigravity ]; then
     MISE_BIN="${HOME}/.local/bin/mise"
     mkdir -p "${HOME}/.local/bin"
@@ -144,7 +149,7 @@ fi
 
 if [ "$(dpkg-query -W -f '${Version}' mesa-vulkan-drivers 2>/dev/null)" != "$LAVAPIPE_VERSION" ] ||
     [ "$(dpkg-query -W -f '${Version}' libllvm20 2>/dev/null)" != "$LAVAPIPE_LLVM_VERSION" ] ||
-    ! dpkg -s libvulkan1 >/dev/null 2>&1; then
+    [ "$(dpkg-query -W -f '${Version}' libvulkan1 2>/dev/null)" != "$LAVAPIPE_LIBVULKAN_VERSION" ]; then
     # Lavapipe, as CI renders (ADR 0006), at the canonical version CI pins too
     # (research/parity/lavapipe/lavapipe.md section 6). Inside the hook stdin is the hook's JSON, so apt
     # reads /dev/null and never prompts.
@@ -157,18 +162,19 @@ if [ "$(dpkg-query -W -f '${Version}' mesa-vulkan-drivers 2>/dev/null)" != "$LAV
     fi
     "${apt_cmd[@]}" update </dev/null
     "${apt_cmd[@]}" install -y --no-install-recommends --allow-downgrades \
-        "mesa-vulkan-drivers=$LAVAPIPE_VERSION" "libllvm20=$LAVAPIPE_LLVM_VERSION" libvulkan1 </dev/null
+        "mesa-vulkan-drivers=$LAVAPIPE_VERSION" "libllvm20=$LAVAPIPE_LLVM_VERSION" \
+        "libvulkan1=$LAVAPIPE_LIBVULKAN_VERSION" </dev/null
 fi
 
 # Cloud sessions only: Blender, for the .SET add-on and `mise run glb-check`. `mise use blender`
 # fails in a cloud session (it needs the GitHub API for blender/blender; download.blender.org is
-# blocked), so take Ubuntu's package, 4.0.x. Its Python needs numpy for the glTF importer. Run it
-# headless, or under `xvfb-run` with LIBGL_ALWAYS_SOFTWARE=1 for the GUI. A failure warns and
-# goes on: nothing else depends on it.
+# blocked), so take Ubuntu's packages, blender 4.0.2 from noble and the numpy its glTF importer
+# needs, at exact versions. Run it headless, or under `xvfb-run` with LIBGL_ALWAYS_SOFTWARE=1 for
+# the GUI. A failure, including a superseded pin, warns and goes on: nothing else depends on it.
 if [ "$MODE" = --cloud ] && ! command -v blender >/dev/null 2>&1; then
     { env DEBIAN_FRONTEND=noninteractive apt-get update </dev/null &&
         env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-            blender python3-numpy </dev/null; } ||
+            blender=4.0.2+dfsg-1ubuntu8 python3-numpy=1:1.26.4+ds-6ubuntu1 </dev/null; } ||
         echo "[blender-setup] WARNING: could not install blender; the .SET add-on cannot be tried here" >&2
 fi
 
