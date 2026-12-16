@@ -218,12 +218,122 @@ fn check_look(scene: &FilmScene, look: Look) -> Option<()> {
         "{look:?}: inset view B differs from main view A"
     );
 
-    // Invalid and closed ids are ignored, and closing releases the targets without touching A.
+    // Closed ids are ignored, closing releases the targets without touching A, and a reopened
+    // inset takes a fresh id so the pre-close id still addresses no inset.
     test.renderer.close_insets();
     test.renderer.draw_inset(inset_id, &frame_b);
+    test.renderer
+        .finish()
+        .expect("no page is queued for a closed id");
     let main_after_close = test.draw(&frame_a);
     assert_same_page(&main_after_close, &main_before);
+
+    let reopen_sink = RecordingSink::default();
+    let reopened_id = test
+        .renderer
+        .open_inset_offscreen(Offscreen::new(160, 120), Box::new(reopen_sink.clone()));
+    assert_ne!(
+        reopened_id, inset_id,
+        "{look:?}: a reopened inset must not reuse a closed id"
+    );
+    test.renderer.draw_inset(inset_id, &frame_a);
+    test.renderer.finish().expect("stale id queues no page");
+    assert_eq!(
+        reopen_sink.accepted(),
+        0,
+        "{look:?}: a pre-close id must draw nothing into the reopened inset"
+    );
+    test.renderer.draw_inset(reopened_id, &frame_b);
+    test.renderer
+        .finish()
+        .expect("reopened inset page reads back");
+    let reopened = reopen_sink.take();
+    assert_same_page(&reopened, &expected_inset);
     Some(())
+}
+
+/// An inset under `sun_shadows` matches ordinary offscreen rendering at its own page size, with
+/// sun maps sized for the inset rather than the main page; the slab's 45-degree sun shadow is
+/// visible in both.
+#[test]
+fn inset_matches_offscreen_at_its_size_under_sun_shadows() {
+    common::gpu_test(|| {
+        let scene = crate::modern_sun_shadow::scene(true, false, crate::modern_sun_shadow::SUN_45);
+        let options = |sun_shadows: bool| RenderOptions {
+            look: Look::Modern,
+            effects: ModernEffects {
+                sun_shadows,
+                ..ModernEffects::default()
+            },
+            ..RenderOptions::default()
+        };
+        let frame = scene.frame(0.0);
+        // A main page over 256 rows takes 2048-texel sun maps; a 160x120 inset takes 1024.
+        let Some(mut main) =
+            common::gpu_or_skip_offscreen(&scene, Offscreen::new(320, 300), options(true))
+        else {
+            return;
+        };
+        drop(main.draw(&frame));
+        let sink = RecordingSink::default();
+        let inset_id = main
+            .renderer
+            .open_inset_offscreen(Offscreen::new(160, 120), Box::new(sink.clone()));
+        main.renderer.draw_inset(inset_id, &frame);
+        main.renderer.finish().expect("inset page reads back");
+        let inset = sink.take();
+
+        let Some(mut ordinary) =
+            common::gpu_or_skip_offscreen(&scene, Offscreen::new(160, 120), options(true))
+        else {
+            return;
+        };
+        let expected = ordinary.draw(&frame);
+        assert_same_page(&inset, &expected);
+
+        let Some(mut plain) =
+            common::gpu_or_skip_offscreen(&scene, Offscreen::new(160, 120), options(false))
+        else {
+            return;
+        };
+        let unshadowed = plain.draw(&frame);
+        assert_ne!(
+            inset.rgba(),
+            unshadowed.rgba(),
+            "the sun shadow changes the inset page"
+        );
+    });
+}
+
+/// An inset with `Offscreen::viewport_rows` applies the same squeezed camera as ordinary
+/// offscreen rendering, matching it at the inset size.
+#[test]
+fn inset_with_viewport_rows_matches_ordinary_offscreen() {
+    common::gpu_test(|| {
+        let scene = scene();
+        let frame = scene.frame(0.0);
+        let target = Offscreen::new(160, 120).with_viewport_rows(90);
+        let Some(mut main) =
+            common::gpu_or_skip_offscreen(&scene, Offscreen::new(320, 240), options(Look::Modern))
+        else {
+            return;
+        };
+        let sink = RecordingSink::default();
+        let inset_id = main
+            .renderer
+            .open_inset_offscreen(target, Box::new(sink.clone()));
+        main.renderer.draw_inset(inset_id, &frame);
+        main.renderer.finish().expect("inset page reads back");
+        let inset = sink.take();
+
+        let Some(mut ordinary) =
+            common::gpu_or_skip_offscreen(&scene, target, options(Look::Modern))
+        else {
+            return;
+        };
+        let expected = ordinary.draw(&frame);
+        assert_same_page(&inset, &expected);
+    });
 }
 
 #[test]

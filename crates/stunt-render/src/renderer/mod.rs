@@ -623,16 +623,24 @@ pub struct Renderer {
     options: RenderOptions,
     /// The open film-camera insets, addressed by [`InsetId`].
     insets: Vec<Inset>,
+    /// The id the next opened inset takes; [`Self::close_insets`] does not reset it, so a closed
+    /// id never aliases a later inset.
+    next_inset_id: InsetId,
 }
 
 /// A handle to an open inset, from [`Renderer::open_inset`] or [`Renderer::open_inset_offscreen`].
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct InsetId(usize);
 
-/// One open inset's destination, own depth and post targets, sharing the renderer's device,
-/// queue, palette, world, scene buffers and pipeline set.
+/// One open inset's destination, own depth and post targets, camera resources and sun maps,
+/// sharing the renderer's device, queue, palette, world, scene buffers and pipeline set.
 struct Inset {
+    id: InsetId,
     target: InsetTarget,
+    /// Camera uniforms and sun maps sized for the inset's page height.
+    camera_resources: CameraGpuResources,
+    /// The sun shadow maps' depth pipeline, when the camera has sun maps (`--sun-shadows`).
+    sun_depth: Option<wgpu::RenderPipeline>,
 }
 
 /// Where one inset presents: its own surface, or a native offscreen target (for tests and native
@@ -848,6 +856,7 @@ impl Renderer {
             color_format: COLOR_FORMAT,
             options,
             insets: Vec::new(),
+            next_inset_id: InsetId(0),
         }
     }
 
@@ -974,6 +983,7 @@ impl Renderer {
             sun_depth,
             options,
             insets: Vec::new(),
+            next_inset_id: InsetId(0),
         })
     }
 
@@ -982,7 +992,8 @@ impl Renderer {
     /// The surface must advertise the colour format the scene pipelines were built for; an
     /// unsupported surface is reported as [`RenderError::SurfaceConfig`]. The inset shares the
     /// renderer's device, queue, palette, world, scene buffers and pipeline set, and owns its
-    /// depth and post targets. It draws no credits, labels or picking.
+    /// depth and post targets, camera uniforms and sun shadow maps sized for its page height. It
+    /// draws no credits, labels or picking.
     ///
     /// # Errors
     /// [`RenderError::SurfaceConfig`] if the surface does not advertise the renderer's format or
@@ -1006,28 +1017,61 @@ impl Renderer {
             width,
             height,
         )?;
-        Ok(self.push_inset(InsetTarget::Surface(Box::new(target))))
+        let page_height = target.config.height;
+        Ok(self.push_inset(InsetTarget::Surface(Box::new(target)), page_height))
     }
 
     /// [`Self::open_inset`] on a native offscreen target, which reads each drawn inset page back
     /// to `sink`; tests use it to exercise the production inset path without a window surface.
+    /// Like ordinary offscreen rendering, an inset target with [`Offscreen::viewport_rows`] draws
+    /// the scene squeezed into its top rows.
     pub fn open_inset_offscreen(&mut self, target: Offscreen, sink: Box<dyn PageSink>) -> InsetId {
         let target = Offscreen {
             widescreen: self.options.look != Look::Mode13h,
             ..target
         };
+        let page_height = target.size.height;
         let post = PostChain::open(&self.device, self.color_format, self.options);
         let target = OffscreenTarget::new(&self.device, target, sink, post);
-        self.push_inset(InsetTarget::Offscreen(Box::new(target)))
+        self.push_inset(InsetTarget::Offscreen(Box::new(target)), page_height)
     }
 
-    fn push_inset(&mut self, target: InsetTarget) -> InsetId {
-        let id = InsetId(self.insets.len());
-        self.insets.push(Inset { target });
+    /// Gives the inset a fresh id and its own camera uniforms and sun maps sized for
+    /// `page_height` rows of its page.
+    #[expect(
+        clippy::expect_used,
+        reason = "exhausting a usize inset id space would take 2^64 opens on 64-bit"
+    )]
+    fn push_inset(&mut self, target: InsetTarget, page_height: u32) -> InsetId {
+        let camera_resources = CameraGpuResources::new(
+            &self.device,
+            self.options.look,
+            self.options.effects,
+            page_height,
+        );
+        let sun_depth = camera_resources.sun.as_ref().map(|sun| {
+            crate::pipeline::sun_depth_pipeline(
+                &self.device,
+                &sun.layout,
+                &self.pipelines.model_bind_group_layout,
+            )
+        });
+        let id = self.next_inset_id;
+        self.next_inset_id = InsetId(
+            id.0.checked_add(1)
+                .expect("the inset id space is exhausted"),
+        );
+        self.insets.push(Inset {
+            id,
+            target,
+            camera_resources,
+            sun_depth,
+        });
         id
     }
 
-    /// Releases every open inset and its depth and post targets.
+    /// Releases every open inset and its depth and post targets. Ids of closed insets stay
+    /// ignored; they are not reused by later [`Self::open_inset`] calls.
     pub fn close_insets(&mut self) {
         self.insets.clear();
     }
@@ -1117,11 +1161,13 @@ impl Renderer {
     }
 
     /// Draws `frame` into the inset `id`, using the frame's own camera for its terrain order and
-    /// level of detail; an unknown or closed id is ignored.
+    /// level of detail; an unknown or closed id is ignored, including after [`Self::close_insets`]
+    /// and later opens (ids are never reused).
     ///
     /// The inset shares the renderer's palette, world, scene buffers and pipelines, and leaves
     /// the main view's label candidates and picking untouched; it draws no credits or labels.
-    /// An offscreen inset queues its page for [`Self::finish`]; a surface inset presents it now.
+    /// Its camera uniforms and sun maps are sized for its own page height. An offscreen inset
+    /// queues its page for [`Self::finish`]; a surface inset presents it now.
     #[expect(
         clippy::print_stderr,
         reason = "an offscreen inset's queued-frame readback error has no return value here"
@@ -1133,21 +1179,28 @@ impl Renderer {
             queue,
             pipelines,
             palette_lut,
-            camera_resources,
+            camera_resources: _,
             scene_pass,
             clear_palette_index,
             destination: _,
             font: _,
             labels: _,
             shadow_mask,
-            sun_depth,
+            sun_depth: _,
             color_format: _,
             options: _,
             insets,
+            next_inset_id: _,
         } = self;
-        let Some(inset) = insets.get_mut(id.0) else {
+        let Some(inset) = insets.iter_mut().find(|inset| inset.id == id) else {
             return;
         };
+        let Inset {
+            id: _,
+            target,
+            camera_resources,
+            sun_depth,
+        } = inset;
         palette_lut.set_controls(queue, frame.palette);
         let clear = |palette_lut: &PaletteLut| {
             let (r, g, b) = palette_lut.rgb_float(*clear_palette_index);
@@ -1158,7 +1211,7 @@ impl Renderer {
                 a: 1.0,
             }
         };
-        match &mut inset.target {
+        match target {
             InsetTarget::Surface(target) => {
                 let widen = target.widening();
                 scene_pass.prepare_inset(device, queue, camera_resources, frame, None, widen);
@@ -1283,12 +1336,19 @@ impl Renderer {
                 queue.present(surface_texture);
             }
             InsetTarget::Offscreen(target) => {
+                let squeezed = target.viewport_rows.map(|_| {
+                    let mut controller = CameraController::default();
+                    controller.set_authored_transform(frame.view);
+                    controller.projection_y_scale =
+                        target.frame[3] as f32 / target.view_rect()[3].max(1.0);
+                    controller
+                });
                 scene_pass.prepare_inset(
                     device,
                     queue,
                     camera_resources,
                     frame,
-                    None,
+                    squeezed.as_ref(),
                     target.widen,
                 );
                 encode_sun_map(
@@ -1457,6 +1517,7 @@ impl Renderer {
             color_format: _,
             options: _,
             insets: _,
+            next_inset_id: _,
         } = self;
         let Destination::Offscreen(target) = destination else {
             return Ok(());
@@ -1577,6 +1638,7 @@ impl Renderer {
             color_format: _,
             options: _,
             insets: _,
+            next_inset_id: _,
         } = self;
         let Destination::Surface(target) = destination else {
             return;
