@@ -787,8 +787,7 @@ fn push_fan(
 /// Appends `triangle` wound clockwise seen from its vertices' normal side, the winding the decal
 /// pass's back-face culling keeps (`FrontFace::Cw`), so it draws seen from that side.
 fn push_front_facing(ir: &mut SodModelIr, [a, b, c]: [u32; 3]) {
-    let vertex = |i: u32| ir.vertices.get(i as usize);
-    let reversed = match (vertex(a), vertex(b), vertex(c)) {
+    let reversed = match (ir.vertex(a), ir.vertex(b), ir.vertex(c)) {
         (Some(va), Some(vb), Some(vc)) => {
             let wound = cross(sub(vb.position, va.position), sub(vc.position, va.position));
             dot(wound, va.normal) > 0.0

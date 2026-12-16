@@ -399,6 +399,7 @@ fn decode_loose_model(
 }
 
 /// A circular fly-by around the origin: one keyframe per 20 ms tick, 60 by default.
+#[must_use]
 pub fn synthetic_orbit(max_ticks: Option<usize>) -> FilmTimeline {
     let count = max_ticks.unwrap_or(60).max(1);
     let slices = (0u32..)

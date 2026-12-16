@@ -60,17 +60,20 @@ impl OpenAssets<'_> {
     }
 
     /// The open-model table `name`'s key.
+    #[must_use]
     pub fn open_key(&self, name: &str) -> String {
         format!("{}{name}", self.open)
     }
 
     /// The pack file `name`'s key.
+    #[must_use]
     pub fn pack_key(&self, name: &str) -> String {
         normalise(&format!("{}{name}", self.packs))
     }
 }
 
 /// `key` with `.` and `..` segments resolved, as a relative URI joins onto its file's folder.
+#[must_use]
 pub fn normalise(key: &str) -> String {
     let mut parts: Vec<&str> = Vec::new();
     for part in key.split('/') {

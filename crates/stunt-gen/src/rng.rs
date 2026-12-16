@@ -15,15 +15,11 @@ pub const fn mix(seed: u32, k: u32) -> u32 {
 
 /// FNV-1a of `text`.
 const fn fnv1a(text: &str) -> u32 {
-    let bytes = text.as_bytes();
     let mut h: u32 = 0x811C_9DC5;
-    let mut i = 0;
-    while i < bytes.len() {
-        // `i < bytes.len()` bounds the index.
-        #[expect(clippy::indexing_slicing, reason = "i < bytes.len()")]
-        let b = bytes[i];
+    let mut bytes = text.as_bytes();
+    while let Some((&b, rest)) = bytes.split_first() {
         h = (h ^ b as u32).wrapping_mul(0x0100_0193);
-        i += 1;
+        bytes = rest;
     }
     h
 }

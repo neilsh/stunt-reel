@@ -2,7 +2,7 @@
 title: "Rust crates carry avoidable clippy gaps, unchecked validator arithmetic, stringly errors, clones, and boilerplate"
 started: 2026-12-15
 issue: 2664
-outcome: ""
+outcome: "Delivered in five follow-up PRs (#2665-#2669): vetted Clippy lints and checked parity arithmetic, typed crate-seam errors, standard FromStr/Display traits and stable JSON/glTF visibility formatting, clone/collect/IO cleanup, and duplicated-helper/API hygiene with the final gate green."
 ---
 
 # Rust crates carry avoidable clippy gaps, unchecked validator arithmetic, stringly errors, clones, and boilerplate

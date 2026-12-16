@@ -65,6 +65,7 @@ impl PackOrder {
     ];
 
     /// The pack names, first wins.
+    #[must_use]
     pub fn names(&self) -> &[String] {
         &self.names
     }
@@ -143,6 +144,9 @@ impl Default for PackOrder {
 
 /// The packs the open-model folder `assets` names offers: [`GENERATED`], then each
 /// `packs/<name>.toml` table's name in name order.
+///
+/// # Errors
+/// Listing the packs folder fails, or a table is named [`GENERATED`], the built-in pack.
 pub fn pack_names(assets: &OpenAssets<'_>) -> Result<Vec<String>, LoadError> {
     let mut names = vec![GENERATED.to_owned()];
     for path in assets.list(&assets.open_key(PACKS_DIR))? {

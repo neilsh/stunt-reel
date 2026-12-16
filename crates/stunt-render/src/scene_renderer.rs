@@ -2549,7 +2549,7 @@ mod tests {
         let inputs = WorldInputs {
             anchors: &[],
             map: None,
-            scenery: Some((&scenery).into()),
+            scenery: Some(scenery.as_slice().into()),
             view_eyes: &eyes,
             max_zoom: 1.0,
             lod_spans: &LodSpan::path(&eyes, 1, 0.804),
@@ -2742,7 +2742,7 @@ mod tests {
         let inputs = WorldInputs {
             anchors: &[],
             map: None,
-            scenery: Some((&scenery).into()),
+            scenery: Some(scenery.as_slice().into()),
             view_eyes: &[[0.0, -20.0, 40.0]],
             max_zoom: 1.0,
             lod_spans: &LodSpan::path(&[[0.0, -20.0, 40.0]], 1, 0.804),

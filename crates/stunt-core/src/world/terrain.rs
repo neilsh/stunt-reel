@@ -694,9 +694,8 @@ impl TerrainSurface {
     /// [`GROUND_LIE_TOLERANCE`] of the terrain under them, for [`Self::cover_near`].
     #[must_use]
     pub(super) fn with_cover(mut self, ir: &SodModelIr) -> Self {
-        let vertex = |i: u32| ir.vertices.get(i as usize);
         for tri in ir.indices.as_chunks::<3>().0 {
-            let [Some(a), Some(b), Some(c)] = tri.map(vertex) else {
+            let [Some(a), Some(b), Some(c)] = tri.map(|i| ir.vertex(i)) else {
                 continue;
             };
             let corners = [a, b, c];

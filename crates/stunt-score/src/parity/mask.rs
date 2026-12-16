@@ -63,44 +63,57 @@ fn neighbours(position: usize) -> impl Iterator<Item = usize> {
     .flatten()
 }
 
-/// Marks every 4-connected run of `index` in `sky` that borders a sky pixel, so a run
-/// touching no counted sky stays geometry (research/parity/measurement/method.md section 2.0).
-fn mark_runs_bordering_sky(indices: &[u8], index: u8, sky: &mut [bool]) {
-    let is_index = |position: usize| indices.get(position) == Some(&index);
-    let mut seen = vec![false; indices.len()];
-    for seed in 0..indices.len() {
-        if !is_index(seed) || seen.get(seed).copied().unwrap_or(true) {
+/// Calls `visit` on every 4-connected run of positions where `is_member` holds in a
+/// plane of `len` pixels, each run once and in scan order of its first pixel.
+fn for_each_connected_run(
+    len: usize,
+    is_member: impl Fn(usize) -> bool,
+    mut visit: impl FnMut(&[usize]),
+) {
+    let mut seen = vec![false; len];
+    let claim = |seen: &mut [bool], position: usize| {
+        is_member(position)
+            && seen
+                .get_mut(position)
+                .is_some_and(|cell| !std::mem::replace(cell, true))
+    };
+    for seed in 0..len {
+        if !claim(&mut seen, seed) {
             continue;
-        }
-        if let Some(cell) = seen.get_mut(seed) {
-            *cell = true;
         }
         let mut run = vec![seed];
         let mut stack = vec![seed];
         while let Some(position) = stack.pop() {
             for next in neighbours(position) {
-                let next_seen = seen.get(next).copied().unwrap_or(true);
-                if next_seen || !is_index(next) {
-                    continue;
-                }
-                if let Some(cell) = seen.get_mut(next) {
-                    *cell = true;
-                }
-                run.push(next);
-                stack.push(next);
-            }
-        }
-        let borders_sky = run
-            .iter()
-            .any(|&position| neighbours(position).any(|next| sky.get(next).is_some_and(|&s| s)));
-        if borders_sky {
-            for position in run {
-                if let Some(cell) = sky.get_mut(position) {
-                    *cell = true;
+                if claim(&mut seen, next) {
+                    run.push(next);
+                    stack.push(next);
                 }
             }
         }
+        visit(&run);
     }
+}
+
+/// Marks every 4-connected run of `index` in `sky` that borders a sky pixel, so a run
+/// touching no counted sky stays geometry (research/parity/measurement/method.md section 2.0).
+fn mark_runs_bordering_sky(indices: &[u8], index: u8, sky: &mut [bool]) {
+    for_each_connected_run(
+        indices.len(),
+        |position| indices.get(position) == Some(&index),
+        |run| {
+            let borders_sky = run.iter().any(|&position| {
+                neighbours(position).any(|next| sky.get(next).is_some_and(|&s| s))
+            });
+            if borders_sky {
+                for &position in run {
+                    if let Some(cell) = sky.get_mut(position) {
+                        *cell = true;
+                    }
+                }
+            }
+        },
+    );
 }
 
 /// Marks every row run of [`CAPTURE_SKY_FILL_INDEX`] that has counted sky directly above
@@ -170,27 +183,7 @@ pub(super) fn capture_sky_mask(indices: &[u8], previous_zenith: Option<&[bool]>)
     };
     let mut sky: Vec<bool> = indices.iter().map(|&index| is_capture_sky(index)).collect();
     let mut zenith = vec![false; indices.len()];
-    let mut seen = vec![false; indices.len()];
-    let visit = |seen: &mut [bool], position: usize| {
-        is_zenith(position)
-            && seen
-                .get_mut(position)
-                .is_some_and(|cell| !std::mem::replace(cell, true))
-    };
-    for seed in 0..indices.len() {
-        if !visit(&mut seen, seed) {
-            continue;
-        }
-        let mut run = vec![seed];
-        let mut stack = vec![seed];
-        while let Some(position) = stack.pop() {
-            for next in neighbours(position) {
-                if visit(&mut seen, next) {
-                    run.push(next);
-                    stack.push(next);
-                }
-            }
-        }
+    for_each_connected_run(indices.len(), is_zenith, |run| {
         let touches = |column: usize| run.iter().any(|&p| p % MODE13H_WIDTH == column);
         let full_width =
             run.iter().any(|&p| p < MODE13H_WIDTH) && touches(0) && touches(MODE13H_WIDTH - 1);
@@ -199,7 +192,7 @@ pub(super) fn capture_sky_mask(indices: &[u8], previous_zenith: Option<&[bool]>)
                 .any(|&p| previous.get(p).is_some_and(|&is_sky| is_sky))
         });
         if full_width || overlaps {
-            for position in run {
+            for &position in run {
                 if let Some(cell) = sky.get_mut(position) {
                     *cell = true;
                 }
@@ -208,7 +201,7 @@ pub(super) fn capture_sky_mask(indices: &[u8], previous_zenith: Option<&[bool]>)
                 }
             }
         }
-    }
+    });
     mark_runs_bordering_sky(indices, CAPTURE_SUN_INDEX, &mut sky);
     mark_sky_fill_runs(indices, &mut sky);
     CaptureSky { sky, zenith }

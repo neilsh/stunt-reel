@@ -1,6 +1,8 @@
 //! Reads the clean-room open-model island (`data/open/features.toml`) and actor boxes
-//! (`data/open/props/`), issue #1846, and the catch-all boxes of `data/open/shapes.csv`
-//! that every other stock shape draws as (issue #1928).
+//! (`data/open/props/`) (issue #1846).
+//!
+//! It also reads the catch-all boxes of `data/open/shapes.csv` that every other stock
+//! shape draws as (issue #1928).
 
 use std::collections::HashMap;
 
@@ -66,8 +68,11 @@ pub enum Role {
     Actor,
 }
 
-/// Palette index a catch-all box of colour family `family` draws in (`[I3]`): a typical shade
-/// of the shape catalog's family range (`earth` is mostly greens, `twilight` browns); [`class_colour`]'s `other` for an unknown family.
+/// Palette index a catch-all box of colour family `family` draws in (`[I3]`).
+///
+/// A typical shade of the shape catalog's family range (`earth` is mostly greens,
+/// `twilight` browns); [`class_colour`]'s `other` for an unknown family.
+#[must_use]
 pub fn family_colour(family: &str) -> u8 {
     match family {
         "shadow" => 10,
@@ -92,6 +97,7 @@ impl OpenModels {
     /// [`Role::Scenery`] only, as `PLAYONE.EXE` places scene-tree shapes but draws a film actor
     /// at its origin. `None` for an id in neither, and for a blank row: such a shape is not
     /// drawn.
+    #[must_use]
     pub fn lookup(&self, id: u16, role: Role) -> Option<PropOpenModel> {
         let row = self.shapes.iter().find(|r| r.id == id);
         if let Some(prop) = self.props.iter().find(|p| p.id == id) {
@@ -129,6 +135,7 @@ impl OpenModels {
     }
 
     /// [`Self::lookup`] of every id `props/` or `shapes.csv` holds, in `role`.
+    #[must_use]
     pub fn all(&self, role: Role) -> Vec<PropOpenModel> {
         self.all_among(role, |_| true)
     }
@@ -152,6 +159,7 @@ impl OpenModels {
     /// The actor models: [`Self::all`] for actors, with an empty box for each blank
     /// `shapes.csv` row, so such an actor (`SMOKE.BIN`, a sprite-only shape) draws nothing
     /// rather than the scene's 1 m fallback box.
+    #[must_use]
     pub fn actors(&self) -> Vec<PropOpenModel> {
         self.actors_among(|_| true)
     }
@@ -187,6 +195,10 @@ impl OpenModels {
 }
 
 /// Parses `shapes.csv` (header `id,res,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,...`).
+///
+/// # Errors
+/// A required column is absent, or a row's id, bounds, lift, `tris` or `near` number does
+/// not parse, or its box's `min` exceeds its `max`.
 pub fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, LoadError> {
     let mut lines = text.lines();
     let header: Vec<&str> = lines.next().unwrap_or_default().split(',').collect();
@@ -255,9 +267,14 @@ pub fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, LoadError> {
 
 /// Reads `features.toml` and the props ([`load_props`]) from the open-model folder `assets`
 /// names, applying `planes.toml`'s plane specs when present.
+///
 /// Each prop draws from the first of `order`'s shape packs covering it, and city grids get the
 /// models `prop_assets.toml` names ([`crate::prop_assets::apply_prop_assets`]); their colours and
 /// the smoke cels' are snapped to the palette `palette.toml` recolours, when present.
+///
+/// # Errors
+/// Any table the folder holds is unreadable or malformed, `features.toml` is absent, or
+/// fitting the props to their packs fails; see the parsers named above.
 pub fn load_open_models(
     assets: &OpenAssets<'_>,
     order: &crate::packs::PackOrder,
@@ -321,6 +338,9 @@ pub fn load_open_models(
 }
 
 /// Parses `palette.toml`: its `anchors`, each an `[r, g, b]` triple; `None` when it lists none.
+///
+/// # Errors
+/// `text` is malformed TOML, holds an unknown field, or has no `anchors` list.
 pub fn parse_palette(text: &str) -> Result<Option<IslandPalette>, LoadError> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -333,6 +353,10 @@ pub fn parse_palette(text: &str) -> Result<Option<IslandPalette>, LoadError> {
 
 /// Parses `hills.toml`, rejecting an unknown field, an id given twice or a hill with fewer than
 /// two anchors.
+///
+/// # Errors
+/// `text` is malformed TOML or holds an unknown field, a hill id is given twice, or a hill
+/// has fewer than two anchors.
 pub fn parse_hills(text: &str) -> Result<Vec<OpenHill>, LoadError> {
     #[derive(Deserialize)]
     #[serde(deny_unknown_fields)]
@@ -378,6 +402,10 @@ pub fn parse_hills(text: &str) -> Result<Vec<OpenHill>, LoadError> {
 
 /// Gives each prop that a `planes.toml` row names that row's plane spec (issue #1884), replacing its `plane`
 /// preset; rejects a row whose id has no prop or appears twice, or an unknown field.
+///
+/// # Errors
+/// `text` is malformed TOML, a row has no integer `id` or names it twice, a row's spec is
+/// malformed, or its id has no prop in `props`.
 pub fn apply_planes(props: &mut [PropOpenModel], text: &str) -> Result<(), LoadError> {
     #[derive(Deserialize)]
     struct PlanesFile {
@@ -524,9 +552,14 @@ fn polylines(rows: Vec<RailRow>, what: &str) -> Result<Vec<Rail>, LoadError> {
         .collect()
 }
 
-/// Parses the open-model island's features, rejecting a non-positive width (of a runway, lot, rail,
-/// road or water), radius or block, a rail, road or water line of fewer than 2 points and a box
-/// whose `min` exceeds its `max`.
+/// Parses the open-model island's features.
+///
+/// Rejects a non-positive width (of a runway, lot, rail, road or water), radius or block, a
+/// rail, road or water line of fewer than 2 points and a box whose `min` exceeds its `max`.
+///
+/// # Errors
+/// `text` is malformed TOML or holds an unknown field, or any measure rejected above is
+/// not positive, any such line has fewer than 2 points, or a box's `min` exceeds its `max`.
 pub fn parse_island_features(text: &str) -> Result<IslandFeatures, LoadError> {
     let file: FeaturesFile = toml::from_str(text)?;
     let coast = Coast {
@@ -677,9 +710,13 @@ fn plane_kind(word: &str) -> Result<PlaneKind, LoadError> {
     })
 }
 
-/// Parses the actor boxes, a row without `min`/`max` taking its `shapes` box (`default_box`),
-/// rejecting an unknown class, plane kind or generator, a `min` exceeding its `max`, only one of
+/// Parses the actor boxes, a row without `min`/`max` taking its `shapes` box (`default_box`).
+///
+/// Rejects an unknown class, plane kind or generator, a `min` exceeding its `max`, only one of
 /// `min` and `max`, and a boxless row that is a plane or has no `shapes` box.
+///
+/// # Errors
+/// `text` is malformed TOML, or any row is rejected as described above.
 pub fn parse_props(text: &str, shapes: &[ShapeRow]) -> Result<Vec<PropOpenModel>, LoadError> {
     let file: PropsFile = toml::from_str(text)?;
     props_of(file, shapes, &mut HashMap::new())
@@ -781,6 +818,11 @@ fn props_of(
 
 /// The props of the open-model folder `assets` names: every `props/*.toml` group file in name order,
 /// else the one `props.toml`.
+///
+/// # Errors
+/// `shapes.csv` or a props file is unreadable or malformed, both `props/` and `props.toml`
+/// are present, a group file's `group` does not match its file name, its ids are out of
+/// order or given in two files, or a row [`parse_props`] rejects.
 pub fn load_props(assets: &OpenAssets<'_>) -> Result<Vec<PropOpenModel>, LoadError> {
     let shapes_csv = assets.open_key("shapes.csv");
     let shapes = match assets.text(&shapes_csv)? {

@@ -13,7 +13,7 @@ use stunt_core::island_palette::IslandPalette;
 use stunt_core::link::{SHAPE_INDEX_LIMIT, shape_chunks};
 use stunt_core::scene::{FilmScene, SceneInputs, SceneReport, ShapeNames, ShapeSource};
 use stunt_core::vfs::{ResRegions, res_regions};
-use stunt_core::world::SceneryTree;
+use stunt_core::world::{PropOpenModel, SceneryTree};
 use stunt_render::{Explosions, Look, ModernEffects, RenderOptions, Smoke};
 use stunt_scene::assemble::{
     AssemblyLog, Island, NamedBytes, SceneFiles, ShapeFiles, assemble, parse_film,
@@ -255,6 +255,31 @@ impl Kit {
         Ok((read("FLM")?, read("ALL")?))
     }
 
+    /// The [`SceneInputs`] both archive- and game-drawn films share: the kit island's
+    /// anchors and scenery tree, no film bytes or map of their own, and the look's scenery
+    /// detail and paint-actors choice; only `shapes` and the stand-in `open_model_props`
+    /// differ between them.
+    fn inputs<'a>(
+        &'a self,
+        look: PlayerLook,
+        shapes: ShapeSource<'a>,
+        open_model_props: Option<&'a [PropOpenModel]>,
+    ) -> SceneInputs<'a> {
+        SceneInputs {
+            film: &[],
+            shapes: Some(shapes),
+            anchors: Some(&self.island.anchor_table),
+            map: None,
+            scenery: Some(SceneryTree::Image(&self.island.tree)),
+            scenery_detail: look.scenery_detail(),
+            paint_actors: look == PlayerLook::Classic,
+            open_models: None,
+            open_model_props,
+            open_model_scenery: &[],
+            open_hills: &[],
+        }
+    }
+
     /// The scene of the film `flm` on the kit island, its shapes from `shapes`, built for
     /// `look`: painted actors for the classic look, the modern look's scenery detail and effect
     /// assets, and the font the diagnostic labels draw with.
@@ -272,19 +297,7 @@ impl Kit {
         let scene = match shapes {
             FilmShapes::Archive(all) => {
                 let timeline = FilmTimeline::from_bytes(flm).map_err(|e| film_error(&e))?;
-                let inputs = SceneInputs {
-                    film: &[],
-                    shapes: Some(ShapeSource::Archive(all)),
-                    anchors: Some(&self.island.anchor_table),
-                    map: None,
-                    scenery: Some(SceneryTree::Image(&self.island.tree)),
-                    scenery_detail: look.scenery_detail(),
-                    paint_actors: look == PlayerLook::Classic,
-                    open_models: None,
-                    open_model_props: None,
-                    open_model_scenery: &[],
-                    open_hills: &[],
-                };
+                let inputs = self.inputs(look, ShapeSource::Archive(all), None);
                 let (scene, _report) =
                     FilmScene::load_with_timeline(timeline, &inputs).map_err(|e| film_error(&e))?;
                 scene.drawn_only()
@@ -301,19 +314,7 @@ impl Kit {
                     .map(|actor| actor.shape_id)
                     .collect();
                 let actors = models.actors_among(|id| in_film.contains(&id));
-                let inputs = SceneInputs {
-                    film: &[],
-                    shapes: Some(ShapeSource::Res(&regions)),
-                    anchors: Some(&self.island.anchor_table),
-                    map: None,
-                    scenery: Some(SceneryTree::Image(&self.island.tree)),
-                    scenery_detail: look.scenery_detail(),
-                    paint_actors: look == PlayerLook::Classic,
-                    open_models: None,
-                    open_model_props: Some(&actors),
-                    open_model_scenery: &[],
-                    open_hills: &[],
-                };
+                let inputs = self.inputs(look, ShapeSource::Res(&regions), Some(&actors));
                 let (scene, _report) =
                     FilmScene::load_with_timeline(timeline, &inputs).map_err(|e| film_error(&e))?;
                 scene

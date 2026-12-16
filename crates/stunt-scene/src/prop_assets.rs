@@ -1,8 +1,9 @@
-//! Fits third-party model packs (`assets/packs/`) to open-model props: each prop's model comes
-//! from the shape packs of a [`PackOrder`] (ADR 0069, [`crate::packs`]), and
-//! `data/open/prop_assets.toml` adds city districts, road pieces, letter glyphs and the models
-//! dressing a prop's own. Each model becomes a [`OpenModelMesh`] with one palette index per
-//! triangle (`[I3]`).
+//! Fits third-party model packs (`assets/packs/`) to open-model props.
+//!
+//! Each prop's model comes from the shape packs of a [`PackOrder`] (ADR 0069,
+//! [`crate::packs`]), and `data/open/prop_assets.toml` adds city districts, road pieces,
+//! letter glyphs and the models dressing a prop's own.
+//! Each model becomes a [`OpenModelMesh`] with one palette index per triangle (`[I3]`).
 
 use crate::assets::OpenAssets;
 use crate::glb_import::{Import, Texture};
@@ -531,14 +532,21 @@ impl Loader<'_, '_> {
     }
 }
 
-/// Gives each of `props` the model of the first pack of `order` covering it ([`crate::packs`]):
-/// a table pack's row model, its `split` row's lots over the prop's generator mesh, or the
-/// prop's own generator mesh, plane, sprite or flat quad under `generated`; a prop no pack
-/// covers draws a wireframe of its box. Then `prop_assets.toml`, when present, gives a
-/// `generated` prop its `[letters]` glyph and its dress model, any prop with a mesh its scatter,
-/// and each city grid a `district` row names its buildings. Models are read from `packs`; their
-/// colours snap to `snap`, the palette the island draws in, and their modern-look corner colours
-/// take `island`'s hues ([`IslandPalette::recolour`]).
+/// Gives each of `props` the model of the first pack of `order` covering it ([`crate::packs`]).
+///
+/// That is a table pack's row model, its `split` row's lots over the prop's generator mesh,
+/// or the prop's own generator mesh, plane, sprite or flat quad under `generated`; a prop no
+/// pack covers draws a wireframe of its box.
+/// Then `prop_assets.toml`, when present, gives a `generated` prop its `[letters]` glyph and
+/// its dress model, any prop with a mesh its scatter, and each city grid a `district` row
+/// names its buildings.
+/// Models are read from `packs`; their colours snap to `snap`, the palette the island draws
+/// in, and their modern-look corner colours take `island`'s hues
+/// ([`IslandPalette::recolour`]).
+///
+/// # Errors
+/// Reading the packs `order` names or `prop_assets.toml` fails or either is malformed, or a
+/// model, image or letter glyph a prop draws cannot be read or decoded.
 pub fn apply_prop_assets(
     props: &mut [PropOpenModel],
     features: &mut IslandFeatures,
@@ -1065,9 +1073,12 @@ fn nearest_index(rgb: [f32; 3]) -> u8 {
     nearest_index_in(rgb, &MODE_13H_PALETTE, 0, SNAP_ENTRIES)
 }
 
-/// The palette index nearest `rgb`, as `nearest_index` picks, among every entry from `first`
-/// on, so a sprite cel's pixel never lands on the transparent index 0; a cel may take the
+/// The palette index nearest `rgb`, as `nearest_index` picks, among every entry from
+/// `first` on.
+///
+/// So a sprite cel's pixel never lands on the transparent index 0; a cel may take the
 /// effect colours a model may not.
+#[must_use]
 pub fn nearest_index_from(rgb: [f32; 3], palette: &[(u8, u8, u8); 256], first: usize) -> u8 {
     nearest_index_in(rgb, palette, first, palette.len())
 }
@@ -1653,7 +1664,7 @@ mod tests {
         let inputs = WorldInputs {
             anchors: &[],
             map: None,
-            scenery: Some((&scenery).into()),
+            scenery: Some(scenery.as_slice().into()),
             view_eyes: &[],
             max_zoom: 1.0,
             lod_spans: &LodSpan::path(&[], 1, 0.804),
