@@ -97,6 +97,7 @@ def test_the_pin_check_reports_an_unpinned_fixture_with_file_and_line(tmp_path: 
     [
         "      - uses: {reference}",
         '      "uses": {reference}',
+        "      'uses': {reference}",
         "      steps: [{uses: {reference}}]",
     ],
 )
@@ -117,6 +118,7 @@ def test_commented_lines_and_trailing_comments_are_ignored() -> None:
         "      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1\n"
         '      - uses: "actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9"\n'
         '      - "uses": actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # quoted\n'
+        "      - 'uses': actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # single\n"
         "      steps: [{uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1}] # flow\n"
     )
     assert _unpinned_uses("workflow.yml", text) == []
