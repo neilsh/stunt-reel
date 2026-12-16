@@ -64,12 +64,12 @@ fi
 "$MISE_BIN" install rust python uv prek lychee github:kaitai-io/kaitai_struct_compiler http:dosbox-automation
 "$MISE_BIN" exec -- uv sync --locked --all-groups
 
-# Cloud sessions only: a Rust build cache, kache 2.2.0 (#814). The gate, mise's tasks and local
+# Cloud sessions only: a Rust build cache, kache 2.5.1 (#814). The gate, mise's tasks and local
 # worktrees keep none (ADR 0017, ADR 0030); the R2 remote that would share it with Jules is #878.
 # A session starts warm whatever checkout path it gets, from the snapshot's store if it kept one
 # or from this run's warm. kache changes its cache keys between versions, so pin it rather than track latest.
-KACHE_VERSION=2.2.0
-KACHE_SHA256=eeb6e72b9f55d0e9d61cae0789ffa8f3ab8c33bef166b7af655cc0806447ebac
+KACHE_VERSION=2.5.1
+KACHE_SHA256=af8c4f205bde66cf650efd35d9d912f9d631e3a19cbe410850600186cb9d00f1
 KACHE_BIN=/opt/kache/bin/kache
 KACHE_ENGINE=/opt/kache/bin/kache-engine
 KACHE_STORE=/opt/kache/store
@@ -96,9 +96,15 @@ if [ "$MODE" = --cloud ]; then
             "https://github.com/kunobi-ninja/kache/releases/download/v${KACHE_VERSION}/kache-x86_64-unknown-linux-musl.tar.gz"
         echo "${KACHE_SHA256}  $kache_tmp/kache.tar.gz" | sha256sum -c -
         tar -xzf "$kache_tmp/kache.tar.gz" -C "$kache_tmp"
+        # A daemon from an older version may still hold the store on a resumed container.
+        [ ! -x "$KACHE_BIN" ] || "$KACHE_BIN" daemon stop || true
         # kache starts its daemon from kache-engine beside it, so install the pair together.
         install -d -m 0755 /opt/kache/bin
         install -m 0755 "$kache_tmp/kache" "$kache_tmp/kache-engine" /opt/kache/bin/
+        # Cache keys change between kache versions, so a snapshot's store from another version
+        # cannot hit; clear it and its .warmed marker before stamping the new pair so a failed
+        # clear retries, and so the warm below runs for the new version.
+        rm -rf "$KACHE_STORE"
         printf '%s %s %s %s\n' "$KACHE_VERSION" "$KACHE_SHA256" \
             "$(sha256sum "$KACHE_BIN" | cut -d' ' -f1)" \
             "$(sha256sum "$KACHE_ENGINE" | cut -d' ' -f1)" >"$KACHE_STAMP"

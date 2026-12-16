@@ -216,8 +216,8 @@ def test_the_cloud_setup_installs_the_checked_tools() -> None:
 
 #: The cloud setup's kache pin (#814): the release, its musl asset and the asset's sha256 from
 #: the release page. kache changes its cache keys between versions, so a bump re-measures.
-_KACHE_VERSION = "2.2.0"
-_KACHE_SHA256 = "eeb6e72b9f55d0e9d61cae0789ffa8f3ab8c33bef166b7af655cc0806447ebac"
+_KACHE_VERSION = "2.5.1"
+_KACHE_SHA256 = "af8c4f205bde66cf650efd35d9d912f9d631e3a19cbe410850600186cb9d00f1"
 
 
 def _cloud_setup_block() -> str:
@@ -254,6 +254,24 @@ def test_the_cloud_setup_skips_an_installed_kache_by_its_stamp() -> None:
     install = cloud.index('install -m 0755 "$kache_tmp/kache" "$kache_tmp/kache-engine"')
     assert install < cloud.index('>"$KACHE_STAMP"'), "the stamp follows the verified install"
     assert "trap 'rm -rf" in cloud, "a failed install must leave no download directory"
+
+
+def test_the_cloud_setup_clears_an_old_store_when_the_pin_changes() -> None:
+    """Cache keys change between versions, so the old store and its warm marker must go."""
+    cloud = _cloud_setup_block()
+    [reinstall] = re.findall(
+        r"^    if ! kache_installed; then\n(.*?)^    fi$",
+        cloud,
+        re.DOTALL | re.MULTILINE,
+    )
+    clear = '\n        rm -rf "$KACHE_STORE"\n'
+    assert clear in reinstall
+    stop = reinstall.index('"$KACHE_BIN" daemon stop || true')
+    install = reinstall.index('install -m 0755 "$kache_tmp/kache"')
+    stamp = reinstall.index('>"$KACHE_STAMP"')
+    assert stop < install < reinstall.index(clear) < stamp, (
+        "an old daemon stops and the store clears before the new stamp commits"
+    )
 
 
 def test_the_cloud_setup_warms_an_unwarmed_store_once() -> None:

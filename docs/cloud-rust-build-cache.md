@@ -1,9 +1,10 @@
 # Cloud Rust build cache
 
 A Claude cloud session builds Rust from a warm cache ([#814](https://github.com/neilsh/stunt-reel/issues/814)); the gate and local worktrees keep none ([ADR 0017](adr/0017-the-gate-keeps-no-compiler-cache.md), [ADR 0030](adr/0030-new-worktrees-seed-target-by-block-clone.md)).
-The cloud setup installs kache 2.2.0 into `/opt/kache/bin` from the musl release tarball whose sha256 it pins in the script: kache changes its cache keys between versions, so the pin moves with a re-measurement, never with `latest`.
+The cloud setup installs kache 2.5.1 into `/opt/kache/bin` from the musl release tarball whose sha256 it pins in the script: kache changes its cache keys between versions, so the pin never tracks `latest`; ADR 0017 requires a version bump to be re-measured against the same bar, and the 2.5.1 re-measurement is pending.
 The `kache` and `kache-engine` binaries stay together, because the first starts its daemon from the second.
 A stamp beside the binaries records the pinned version, the tarball's sha256 and each installed binary's sha256, which a verified install writes; a rerun whose stamp and binaries match skips the download.
+A reinstall for a different pinned version attempts to stop any running daemon, replaces the binaries, clears the store and then writes the stamp, because entries from another version cannot hit and the removed store's `.warmed` marker lets the warm below run again.
 The setup does not read `kache --version` to decide, because that output's format is unverified.
 The setup and the sessions run as root, and the store is root-owned, mode 0755; whether a session ever runs a command as another user is untested.
 It writes `/etc/kache/config.toml` naming the store `/opt/kache/store`, and `KACHE_CONFIG` names that file, so a build started from any directory resolves the same store.
@@ -20,8 +21,8 @@ Where the hook does run, it appends the same exports to `$CLAUDE_ENV_FILE`.
 `CARGO_INCREMENTAL=0` turns off incremental compilation for the whole session, so an edit-and-rebuild loop is slower than one with incremental compilation on.
 To bypass the cache for one command, run `RUSTC_WRAPPER= cargo build ...`; for the rest of the session, append `unset RUSTC_WRAPPER CARGO_INCREMENTAL` to `$CLAUDE_ENV_FILE` where the hook ran, or `export RUSTC_WRAPPER=` and `unset CARGO_INCREMENTAL` in each command elsewhere.
 
-On ripgrep and bat, kache's hits survived a different checkout path and `CARGO_HOME` (98% and 98.6% of units); the C-heavy build scripts still missed across paths, about 28 s of bat's build ([#814](https://github.com/neilsh/stunt-reel/issues/814)).
-On 2026-12-01, in the 4-vCPU container above, with the store its setup warmed at `d29895c`, `cargo build --locked` of this workspace into an empty target directory measured as below; wrapper calls and their results come from kache's `events.jsonl`, and the first three timings have no kept log.
+With kache 2.2.0 on ripgrep and bat, kache's hits survived a different checkout path and `CARGO_HOME` (98% and 98.6% of units); the C-heavy build scripts still missed across paths, about 28 s of bat's build ([#814](https://github.com/neilsh/stunt-reel/issues/814)).
+On 2026-12-01, with kache 2.2.0, in the 4-vCPU container above, with the store its setup warmed at `d29895c`, `cargo build --locked` of this workspace into an empty target directory measured as below; wrapper calls and their results come from kache's `events.jsonl`, and the first three timings have no kept log.
 
 | case | wall time | wrapper calls |
 | --- | --- | --- |
