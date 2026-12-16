@@ -204,6 +204,20 @@ path = "stunt_reel.film_hosting"
 layer = "tooling"
 depends_on = []
 
+# Tooling: site_checksums, the SHA256SUMS manifest the Pages build publishes beside the site
+# (#2611): standard library only.
+[[modules]]
+path = "stunt_reel.site_checksums"
+layer = "tooling"
+depends_on = []
+
+# Tooling: site_sbom, the Rust workspace's CycloneDX JSON SBOM written into the site (#2611):
+# runs cargo-sbom and cargo metadata; standard library only.
+[[modules]]
+path = "stunt_reel.site_sbom"
+layer = "tooling"
+depends_on = []
+
 # Tooling: open_props, the `data/open/props/` group files: which file a prop row lives in, and
 # reading them all.
 [[modules]]

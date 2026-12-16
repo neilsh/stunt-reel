@@ -25,6 +25,9 @@ uv = "0.13.1"
 # Test coverage of the Rust workspace (`mise run cov-rust`, the CI `coverage` job); not part of `check`.
 "cargo:cargo-llvm-cov" = "0.9.1"
 
+# One merged CycloneDX JSON SBOM of the Rust workspace, published with the site (#2611).
+"cargo:cargo-sbom" = "0.10.0"
+
 # Runs the commit hooks (`mise run pre-commit`); they call mise tasks, never their own tools (ADR 0026).
 prek = "0.5.10"
 
@@ -249,6 +252,18 @@ description = "[site] Build the research site into site/dist: mise run site-prep
 depends = ["site-prep", "open-assets", "wasm-plane", "wasm-player"]
 dir = "{{config_root}}/site"
 run = ["bun install --frozen-lockfile", "bun test src", "bun run build"]
+
+[tasks.site-sbom]
+description = "[site] Write the Rust workspace's merged CycloneDX 1.6 JSON SBOM into the built site as site/dist/sbom.cdx.json (mise run site-sbom -- [OUT]); the Pages workflow calls it after mise run site (#2611)"
+# `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
+run = "python python/scripts/site_sbom.py"
+env = { PYTHONPATH = "{{config_root}}/python" }
+
+[tasks.site-checksums]
+description = "[site] Write site/dist/SHA256SUMS covering every other file under site/dist in sha256sum format (mise run site-checksums -- [DIR]); the Pages workflow calls it after staging kit and films (#2611)"
+# `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
+run = "python python/scripts/site_checksums.py"
+env = { PYTHONPATH = "{{config_root}}/python" }
 
 [tasks.test-site]
 description = "[site] Run the site's TypeScript tests (bun test: the film player's library modules, without WebGPU); mise run site runs them too, so the Pages workflow does on every pull request that touches site/"
