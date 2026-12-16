@@ -110,7 +110,9 @@ jobs:
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
           version: 2026.10.12
-          install_args: actionlint
+          # The full backend id, as for the Kaitai compiler: the bare `actionlint` name resolves
+          # to the deprecated aqua registry entry, which has no lockfile URL.
+          install_args: github:rhysd/actionlint
       - run: mise run lint-workflows
 
   quality:
