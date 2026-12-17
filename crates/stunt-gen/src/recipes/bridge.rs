@@ -38,13 +38,13 @@ pub struct Params {
 }
 
 /// The truss deck's grey road slab.
-const DECK: Colour = Colour::rgb(150, 150, 150);
+const DECK: Colour = Colour::rgb(126, 108, 108);
 /// The truss deck's light centre lane strip.
 const LANE: Colour = Colour::rgb(200, 200, 190);
 /// The truss deck's ochre lattice trusses.
 const LATTICE: Colour = Colour::rgb(190, 150, 60);
 /// The pillar pair's light-grey posts and footings.
-const PILLAR: Colour = Colour::rgb(170, 170, 170);
+const PILLAR: Colour = Colour::rgb(170, 148, 146);
 /// The rope footbridge's brown deck boards.
 const BOARD: Colour = Colour::rgb(150, 110, 60);
 /// The rope footbridge's darker posts and hand ropes.
@@ -63,7 +63,7 @@ const LANE_Z1: f32 = 0.98;
 /// Truss panel `x` centres, as shares of width, and member half-thickness as a share of width.
 const PANEL_X0: f32 = 0.06;
 const PANEL_X1: f32 = 0.94;
-const PANEL_HALF: f32 = 0.03;
+const PANEL_HALF: f32 = 0.012;
 /// Truss lower and upper chord heights, as shares of height.
 const PANEL_LOWER: f32 = 0.30;
 const PANEL_UPPER: f32 = 1.0;
@@ -334,8 +334,6 @@ mod tests {
     }
 
     fn components(mesh: &stunt_core::world::OpenModelMesh) -> Vec<Component> {
-        let n = mesh.triangles.len();
-        let mut parent: Vec<usize> = (0..n).collect();
         fn find(parent: &mut [usize], mut i: usize) -> usize {
             while parent[i] != i {
                 parent[i] = parent[parent[i]];
@@ -343,6 +341,8 @@ mod tests {
             }
             i
         }
+        let n = mesh.triangles.len();
+        let mut parent: Vec<usize> = (0..n).collect();
         let mut owners: BTreeMap<[u32; 3], usize> = BTreeMap::new();
         for (i, (corners, _)) in mesh.triangles.iter().enumerate() {
             for p in corners {
