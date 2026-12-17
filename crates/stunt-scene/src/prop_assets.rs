@@ -2537,7 +2537,7 @@ mod tests {
                             file.pack.keep_orientation,
                             "stunt-gen pack keeps orientation"
                         );
-                        assert_eq!(row.recipe, "arched_bridge", "{id:#06X} {label}");
+                        assert_eq!(row.recipe, "bridge", "{id:#06X} {label}");
                         assert_eq!(row.yaw, 0, "{id:#06X} {label}");
                         assert!(row.seed.is_none(), "{id:#06X} {label}: default seed");
                         assert_eq!(
