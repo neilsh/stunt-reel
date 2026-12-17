@@ -1075,7 +1075,7 @@ params = { kind = "cottages", style = "victorian" }
 id = 0x050A                    # house (kind-based, #2565)
 recipe = "building"
 seed = 1290
-params = { kind = "house", style = "victorian", features = ["chimney"] }
+params = { kind = "house", style = "classical", features = ["chimney"] }
 
 [[recipe]]
 id = 0x400A                    # warehouse (kind-based, #2565)
@@ -1473,9 +1473,9 @@ recipe = "building"
 params = { kind = "house" }
 
 [[recipe]]
-id = 0x4047                    # house with a chimney
+id = 0x4047                    # two-storey manor with a chimney
 recipe = "building"
-params = { kind = "house", features = ["chimney"] }
+params = { kind = "house", style = "classical", features = ["chimney"] }
 
 [[recipe]]
 id = 0x0601                    # house with a chimney
@@ -1628,9 +1628,9 @@ recipe = "building"
 params = { kind = "barn", features = ["lawn"] }
 
 [[recipe]]
-id = 0x0665                    # barn on a lawn
+id = 0x0665                    # long barn filling its lot
 recipe = "building"
-params = { kind = "barn", features = ["lawn"] }
+params = { kind = "barn" }
 
 [[recipe]]
 id = 0x069F                    # low building on a lawn
@@ -1648,14 +1648,14 @@ recipe = "building"
 params = { kind = "low_block", features = ["lawn"] }
 
 [[recipe]]
-id = 0x0673                    # low building on a lawn
+id = 0x0673                    # low building with a tower on a lawn
 recipe = "building"
-params = { kind = "low_block", features = ["lawn"] }
+params = { kind = "low_block", features = ["lawn", "tower"] }
 
 [[recipe]]
-id = 0x0666                    # low building on a lawn
+id = 0x0666                    # long low barn filling its lot
 recipe = "building"
-params = { kind = "low_block", features = ["lawn"] }
+params = { kind = "barn" }
 
 [[recipe]]
 id = 0x0694                    # low building on a lawn
@@ -1778,9 +1778,9 @@ recipe = "building"
 params = { kind = "warehouse" }
 
 [[recipe]]
-id = 0x404A                    # warehouse
+id = 0x404A                    # timber warehouse with an awning
 recipe = "building"
-params = { kind = "warehouse" }
+params = { kind = "warehouse", style = "rustic", features = ["marquee"] }
 
 [[recipe]]
 id = 0x4075                    # warehouse
@@ -1788,9 +1788,9 @@ recipe = "building"
 params = { kind = "warehouse" }
 
 [[recipe]]
-id = 0x4076                    # warehouse
+id = 0x4076                    # arched warehouse with a big sign
 recipe = "building"
-params = { kind = "warehouse", style = "industrial" }
+params = { kind = "warehouse", style = "industrial", features = ["roof_sign"] }
 
 [[recipe]]
 id = 0x069D                    # low building with a patterned roof
