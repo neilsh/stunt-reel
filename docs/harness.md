@@ -42,7 +42,7 @@ Nothing here is a fact about Stunt Island.
   Aggregate builder-participation totals can therefore exceed the number of PRs.
   That tally does not change the rework-rate denominator (PRs merged, above) or the Haiku-first attempt tally below.
   Review is *bounded* when it is clean with no findings, or a short confirmation under the Review bullet below (a fix confined to the body at an unchanged SHA, or a wording fix at the same or a new SHA).
-  Review is also bounded when its fixes are in-scope nits changing under about 30 lines with no behaviour, test-expectation, public-signature, CLI-flag or file-path change (the Review bullet's nit rule; the *small* criteria below).
+  Review is also bounded when its fixes are in-scope nits changing under about 30 lines with no output, behaviour, test-expectation, public-signature, CLI-flag or file-path change (the Review bullet's about-30-line nit rule below; the refactor *small* test below is a separate rule).
   Bounded review leaves `built by` unchanged, needs no separate credit, and does not by itself change `refactor:`.
   Review is *material* when its findings bring fixes to code, tests or substantive doc claims beyond that bound, including a behaviour or test-expectation change.
   Credit material review work to the reviewer's model in plain prose in the PR body, as a separate sentence such as "Material review by Opus: ...".
@@ -60,7 +60,7 @@ Nothing here is a fact about Stunt Island.
   `Route: built by dsh (deepseek-flash, high) (named) · model-tier:medium · escalated: no · refactor: none` — Neil named the model.
   `Route: built by Opus · model-tier:medium · escalated: from Haiku (unplanned: the plan names no test for a yawed camera) · refactor: none` — a Haiku attempt stopped; the redo model is primary.
   `Route: built by dsh · model-tier:medium · escalated: no · refactor: small` — a higher-tier small refactor commit was applied.
-  `Route: built by Opus · model-tier:heavy · escalated: from Haiku (context: it reached the context limit) · refactor: reviewed` — escalation plus a reviewed refactor commit.
+  `Route: built by Opus · model-tier:medium · escalated: from Haiku (context: it reached the context limit) · refactor: reviewed` — escalation plus a reviewed refactor commit (the redo tier, since `heavy` work gets no Haiku-first attempt).
   `Route: built by dsh · no tier · escalated: no · refactor: none` — no tier label; a bounded review (clean, wording fixes, or under-bound nit fixes) changes nothing above, and a material review is credited in a prose sentence such as "Material review by Opus: ..." with `refactor: none` unchanged unless a refactor commit ran.
   Haiku-first on `medium` was a trial counted by attempts, with rework = (escalated attempts + Haiku-built PRs fixed or reverted within 14 days of merge) / attempts and a stop at over 30% after 10 attempts; it ended on 2026-12-01, when the retro's count of `Route:` lines on merged PRs #1173 to #1471 found 16 of 25 `medium` attempts escalated (7 of 10 at the tenth, #1409), against 1 of 12 on `light`.
   The bar was passed before anyone counted, because the rule named no one to count it, so the unattended run's Shutdown summary now tallies Haiku first attempts and escalations per tier ([`loop-and-bounds.md`](../.agents/skills/running-unattended/loop-and-bounds.md) Shutdown step 4).

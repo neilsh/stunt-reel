@@ -448,7 +448,7 @@ ROUTE_EXAMPLES = (
     ),
     "Route: built by dsh · model-tier:medium · escalated: no · refactor: small",
     (
-        "Route: built by Opus · model-tier:heavy · escalated: from Haiku "
+        "Route: built by Opus · model-tier:medium · escalated: from Haiku "
         "(context: it reached the context limit) · refactor: reviewed"
     ),
     "Route: built by dsh · no tier · escalated: no · refactor: none",
