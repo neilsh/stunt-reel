@@ -45,8 +45,8 @@ commands.
 
 7. If you distilled a file: run `mise run check`, which must pass with no warnings;
    commit as AGENTS.md, Committing says; push the branch; write the PR body to a file;
-   and open a draft PR:
-   `gh api -X POST repos/neilsh/stunt-reel/pulls -f base=main -f head=claude/distill-<stem> -f title='docs(distill): <path>' -F draft=true -F body=@<body file>`.
+   and open a PR, not a draft:
+   `gh api -X POST repos/neilsh/stunt-reel/pulls -f base=main -f head=claude/distill-<stem> -f title='docs(distill): <path>' -F body=@<body file>`.
    The title starts with `docs(distill): ` and names the file. The body names the file
    and its size before and after, gives the reviewer's verdict, and holds the dead-link
    and stale-folder lists from steps 5 and 6. The body also carries, in prose, the
@@ -56,6 +56,9 @@ commands.
    and no standing issue tracks this routine's runs yet, so name #2198 (this template's fix) until one is filed. If you distilled
    nothing, open no PR and end the run with the two lists.
 
-8. Never merge the PR and never enable auto-merge: a person reviews and merges it.
-   Stop once the PR is open.
+8. Post the reviewer's verdict comment from step 4 at the pushed head, only for a review of that exact head (if any fix came after the review, review again first), its first line `<Reviewer> review at <7-char head SHA>: <verdict>` (the format in `.agents/skills/running-unattended/pr-and-filing.md`).
+   Never arm before a clean review.
+   Once the comment reads `clean` at head and `mise run merge-bar -- <n> --issue <N>` passes, arm squash auto-merge via the REST route: `gh api -X PUT repos/neilsh/stunt-reel/pulls/<n>/ccr/auto_merge -f merge_method=squash`, with `<N>` the issue named by the body's `Part of #<N>` line.
+   A `needs changes` PR stays unarmed, and the run says so.
+   Stop once the PR is armed, or left open unarmed when its review needs changes.
 ```
