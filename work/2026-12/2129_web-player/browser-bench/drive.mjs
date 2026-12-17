@@ -24,11 +24,15 @@ await page.evaluateOnNewDocument(() => {
   const raf = window.requestAnimationFrame.bind(window);
   window.__f = [];
   window.__snap = null;
+  window.__snapStrip = null;
   window.requestAnimationFrame = (cb) => raf((t) => {
     const s = performance.now();
     cb(t);
     window.__f.push([t, performance.now() - s]);
-    if (window.__snap === "want") window.__snap = document.querySelector("canvas").toDataURL("image/png");
+    if (window.__snap === "want") {
+      window.__snap = document.querySelector("canvas").toDataURL("image/png");
+      window.__snapStrip = [...document.querySelectorAll("#previews-strip canvas")].map((c) => c.toDataURL("image/png"));
+    }
   });
 });
 
@@ -63,6 +67,17 @@ async function snap(name) {
   for (let i = 0; i < 100; i++, await sleep(100)) {
     const s = await page.evaluate(() => window.__snap);
     if (s && s !== "want") return fs.writeFileSync(path.join(outDir, `${name}.png`), Buffer.from(s.split(",")[1], "base64"));
+  }
+}
+async function snapStrip(name, index = 0) {
+  await page.evaluate(() => {
+    window.__snapStrip = null;
+    window.__snap = "want";
+  });
+  for (let i = 0; i < 100; i++, await sleep(100)) {
+    const strip = await page.evaluate(() => window.__snapStrip);
+    const s = strip?.[index];
+    if (s) return fs.writeFileSync(path.join(outDir, `${name}.png`), Buffer.from(s.split(",")[1], "base64"));
   }
 }
 const choose = (id, value) => page.evaluate((id, value) => {
@@ -114,6 +129,40 @@ if (/loaded in/.test(result.firstLoad)) {
       await snap(`quality-${film}-modern-${quality}`);
       result.quality[`${film} modern ${quality}`] = { status: loaded, first2s, next6s };
     }
+  }
+  // The camera previews (#2276): paired strip-closed and strip-open timings for CTRY and
+  // INTRO in classic and modern at standard quality, plus one open-model CTRY pair below.
+  {
+    await choose("quality", "standard");
+    result.previews = {};
+    for (const film of ["CTRY", "INTRO"]) {
+      for (const look of ["classic", "modern"]) {
+        await choose("look", look);
+        await choose("film", `kit:${film}`);
+        await waitStatus(new RegExp(`${film}.*loaded in`));
+        const closed = await frames(6000);
+        await page.click("#previews");
+        await sleep(500);
+        const open = await frames(6000);
+        await snapStrip(`previews-${film}-${look}`);
+        await page.click("#previews");
+        result.previews[`${film} ${look}`] = { closed, open };
+      }
+    }
+    // One open-model run (#2276 plan item 4): CTRY on the open models, classic, the same
+    // closed/open pair. The shapes toggle reloads the film, so it comes after the kit loop.
+    await choose("shapes", "open");
+    await choose("look", "classic");
+    await choose("film", "kit:CTRY");
+    await waitStatus(/CTRY.*loaded in/);
+    const openClosed = await frames(6000);
+    await page.click("#previews");
+    await sleep(500);
+    const openOpen = await frames(6000);
+    await snapStrip("previews-CTRY-classic-open");
+    await page.click("#previews");
+    result.previews["CTRY classic open"] = { closed: openClosed, open: openOpen };
+    await choose("shapes", "own");
   }
   await choose("quality", "standard");
   await choose("film", "kit:CTRY");
