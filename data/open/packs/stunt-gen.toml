@@ -1422,3 +1422,22 @@ id = 0x05D8                    # pinkish-tan arched two-leg trestle bent (pilot,
 recipe = "arched_bridge"
 yaw = 0
 params = { kind = "pier_bent" }
+
+# Houses and lots (#2520): drafted by eye from the prop sheet; `lawn` and `plaza` stand the
+# building on part of its lot.
+
+[[recipe]]
+id = 0x0697                    # lawn with one L-shaped low building
+recipe = "building"
+params = { kind = "low_block", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06B2                    # small house with a drive on a lawn
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0675                    # low octagonal building with a window band
+recipe = "building"
+seed = 1
+params = { kind = "hut", style = "modern" }

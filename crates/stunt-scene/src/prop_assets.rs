@@ -2425,8 +2425,8 @@ mod tests {
             ("kenney", 17),
             ("people", 23),
             ("picks", 10),
-            ("sand3d", 140),
-            ("stunt-gen", 234),
+            ("sand3d", 137),
+            ("stunt-gen", 237),
         ];
         assert_eq!(counts.into_iter().collect::<Vec<_>>(), want);
         assert_eq!(floor, [0x0101]);

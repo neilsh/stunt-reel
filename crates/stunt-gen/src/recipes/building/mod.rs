@@ -11,6 +11,7 @@ use serde::Deserialize;
 mod block;
 mod facade;
 mod gabled;
+mod ground;
 mod masses;
 mod variants;
 
@@ -164,6 +165,10 @@ pub enum Feature {
     TwinTowers,
     /// A sign standing on the roof's front edge.
     RoofSign,
+    /// Grass round the building, which stands on part of its box (#2520).
+    Lawn,
+    /// Paving round the building, which stands on part of its box; with `lawn`, half of each.
+    Plaza,
 }
 
 /// What a kind-based row says.
@@ -365,6 +370,18 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         apply_style(&mut b, style, f, &mut Rng::new(site.seed, "style"));
     }
     apply_features(&mut b, &p.features, f, &mut Rng::new(site.seed, "feature"));
+    let ground = match (
+        p.features.contains(&Feature::Lawn),
+        p.features.contains(&Feature::Plaza),
+    ) {
+        (true, true) => Some(ground::Ground::Both),
+        (true, false) => Some(ground::Ground::Lawn),
+        (false, true) => Some(ground::Ground::Plaza),
+        (false, false) => None,
+    };
+    if let Some(g) = ground {
+        ground::apply(&mut b, g, f, &mut Rng::new(site.seed, "ground"));
+    }
     reach_top(&mut b);
     b
 }
@@ -523,7 +540,11 @@ const fn rise(feature: Feature) -> f32 {
         Feature::Clock => 0.25,
         Feature::Statue => 0.2,
         Feature::Chimney | Feature::RoofSign => 0.15,
-        Feature::BladeSign | Feature::Marquee | Feature::ChequerRoof => 0.0,
+        Feature::BladeSign
+        | Feature::Marquee
+        | Feature::ChequerRoof
+        | Feature::Lawn
+        | Feature::Plaza => 0.0,
     }
 }
 
@@ -1359,7 +1380,9 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 11] = [
+    const FEATURES: [Feature; 13] = [
+        Feature::Lawn,
+        Feature::Plaza,
         Feature::TwinTowers,
         Feature::RoofSign,
         Feature::Clock,
