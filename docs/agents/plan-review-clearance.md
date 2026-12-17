@@ -18,6 +18,23 @@ The maintainer names the orchestrator and explorer models; record any substituti
 Every session stays read-only until the maintainer approves a specific move in that session, then applies only that approved move.
 Use a pattern batch only after the maintainer approves the pattern once; a deviating issue returns for an individual decision.
 
+## Daily digest
+* *Cadence*: once a day, a digest thread started by the coordinator from a scheduled trigger at a fixed morning time in the maintainer's time zone builds the roster from the live tracker (`status:plan-review` issues, plus `status:needs-plan` issues for clustering only) and posts one card per cluster in the project chat via the coordinator.
+* *Clustering*: the `model-tier:light` + `model-context:wide` role in [`models.md`](../harness/models.md) (today dsh `deepseek-flash`) reads every roster issue body and its comments and proposes clusters of at most five related issues (shared code path, note, parent tracker or `area:`).
+  The "partition by workload" rule above still applies, so a repetitive family is one cluster.
+  If dsh fails (rate limit, bad JSON), fall back to Haiku when the roster fits about 100K tokens, else Opus at medium.
+* *Grouping check*: before dispatching, the digest thread checks the proposal against labels and parent links: no cluster over five, no issue in two clusters, each cluster's `area:` set sensible, blockers and sub-issue parents kept together.
+  It fixes the grouping itself and does not ask the maintainer about it.
+* *Per-cluster subagent*: one reviewer or planner subagent per cluster, at the highest `model-tier:` among its issues (`light` < `medium` < `heavy`, per [triage-labels.md Model roles](triage-labels.md#model-roles)), on a `wide` model if any issue has `model-context:wide`, so shared code and notes are read once.
+  A model the maintainer names overrides this default.
+  Subagents run in the foreground, in parallel across clusters, and stay read-only until the maintainer approves a move; a `needs-plan` issue's plan comment is the one planner action carved out of that.
+  Each issue still gets its own packet from [Per-issue verification](#per-issue-verification).
+* *Card*: one card per cluster with a recommended pick per issue.
+  Items under "Reserved to the maintainer" are marked as the maintainer's call.
+  Each issue stays individually approvable, so a move is applied only after the maintainer answers for that issue.
+* *Dedupe*: an issue whose card is unanswered is carried into the next digest with its recommendation re-verified, not posted as a new question; an issue that changed state since is dropped.
+* *Size*: no card cap; a roster over about 30 issues splits by `area:` across two days.
+
 ## Per-issue verification
 
 Each packet opens with a one-line "What this ticket entails" summary, then the verification verdict, open decisions, and the recommended move.

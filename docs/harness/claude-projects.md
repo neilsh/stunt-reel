@@ -39,7 +39,7 @@ The [routing policy](../harness.md#policy-any-agent) applies, with these project
 
 ## Talking with the owner
 
-* Questions pending across threads go out as one digest from the coordinator, each with a recommended answer.
+* Questions pending across threads, and plan-review issues, go out as one daily digest from the coordinator ([plan-review-clearance](../agents/plan-review-clearance.md#daily-digest)), each with a recommended answer.
 * Render images are attached as PNGs in the thread, so the owner can annotate them, not only linked on GitHub.
 * A choice between visual options comes with a short animation of each option and of the original.
 * Before asking the owner to allow a host, a thread follows the whole download path, every host the tool fetches from, redirects and mirrors included, and asks for all of them in one request.
