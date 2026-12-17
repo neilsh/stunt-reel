@@ -15,8 +15,8 @@ pub fn post(base: [f32; 3], height: f32, half: f32, colour: Colour) -> Model {
 
 /// `count` square posts spaced evenly from `from` to `to`, both ends included, as one solid.
 ///
-/// One post stands at the midpoint, and so does every post when `from == to`. `count == 0`, or
-/// a non-positive or non-finite `height` or `half`, gives an empty model.
+/// `count == 1`, or `from == to` with any nonzero `count`, draws one post at the midpoint.
+/// `count == 0`, or a non-positive or non-finite `height` or `half`, gives an empty model.
 #[must_use]
 pub fn post_row(
     from: [f32; 3],

@@ -91,13 +91,33 @@ mod tests {
         let model = planks(deck(), Axis::Z, 4, 0.05, WOOD, 1000);
         assert_eq!(model.bounds(), Some(deck()));
         let mesh = model.finish_with([1.0; 3], crate::model::FitMode::Exact);
-        // Boards along z are separated in x, so no corner sits in the first gap.
-        let first_gap = (6.0 - 3.0 * 0.05) / 4.0;
+        let (xs, zs) = distinct_corner_coords(&mesh);
+        assert_eq!(xs.len(), 8);
+        assert_eq!(zs.len(), 2);
+
+        let model = planks(deck(), Axis::X, 4, 0.05, WOOD, 1000);
+        assert_eq!(model.bounds(), Some(deck()));
+        let mesh = model.finish_with([1.0; 3], crate::model::FitMode::Exact);
+        let (xs, zs) = distinct_corner_coords(&mesh);
+        assert_eq!(xs.len(), 2);
+        assert_eq!(zs.len(), 8);
+    }
+
+    fn distinct_corner_coords(
+        mesh: &stunt_core::world::OpenModelMesh,
+    ) -> (
+        std::collections::BTreeSet<u32>,
+        std::collections::BTreeSet<u32>,
+    ) {
+        let mut xs = std::collections::BTreeSet::new();
+        let mut zs = std::collections::BTreeSet::new();
         for (corners, _) in &mesh.triangles {
             for p in corners {
-                assert!(p[0] <= first_gap + 1e-4 || p[0] >= first_gap + 0.05 - 1e-4);
+                xs.insert(p[0].to_bits());
+                zs.insert(p[2].to_bits());
             }
         }
+        (xs, zs)
     }
 
     #[test]

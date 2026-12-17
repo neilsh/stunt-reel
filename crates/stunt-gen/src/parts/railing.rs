@@ -72,15 +72,18 @@ pub fn railing(path: Path<'_, 3>, spec: Railing, colour: Colour) -> Model {
             reason = "a whole number from 1 to 1024"
         )]
         let gaps = gaps.min(1024.0) as usize;
-        if !bases.last().is_some_and(|&last| same(last, a)) {
+        if !bases.iter().any(|&existing| same(existing, a)) {
             bases.push(a);
         }
         for k in 1..=gaps {
-            bases.push(if k == gaps {
+            let base = if k == gaps {
                 b
             } else {
                 lerp(a, b, k as f32 / gaps as f32)
-            });
+            };
+            if !bases.iter().any(|&existing| same(existing, base)) {
+                bases.push(base);
+            }
         }
     }
     for base in bases {
@@ -138,6 +141,27 @@ mod tests {
         // 0, 2, 4 on the first segment; 2 m spacing over 3 m adds two more.
         assert_eq!(model.tris(), 5 * 12);
         assert_closed(&model);
+    }
+
+    #[test]
+    fn a_closed_loop_draws_each_corner_post_once() {
+        let points = [
+            [0.0, 0.0, 0.0],
+            [4.0, 0.0, 0.0],
+            [4.0, 0.0, 4.0],
+            [0.0, 0.0, 4.0],
+            [0.0, 0.0, 0.0],
+        ];
+        let spec = Railing {
+            rails: 0,
+            ..Railing::new(1.0)
+        };
+        let model = railing(Path::new(&points), spec, WHITE);
+        // 2 m spacing on four 4 m sides: 8 distinct posts.
+        assert_eq!(model.tris(), 8 * 12);
+        assert_closed(&model);
+        let with_rails = railing(Path::new(&points), Railing::new(1.0), WHITE);
+        assert_closed(&with_rails);
     }
 
     #[test]

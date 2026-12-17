@@ -31,9 +31,8 @@ pub fn sag_curve(a: [f32; 3], b: [f32; 3], sag: f32, segments: usize) -> Vec<[f3
 ///
 /// It takes `detail.facets` segments (4, 8 or 12 by tier), or one straight segment when `sag`
 /// is not positive. Each segment's sides are squared to the vertical plane through `a` and `b`
-/// (to `x` for an upright cable), so the cable keeps within `half` of the curve sideways and
-/// about `half * sqrt(2)` up and down. `a == b`, or a non-positive or non-finite `half`, gives an
-/// empty model.
+/// (to `x` for an upright cable), so the cable keeps within `half` of the curve sideways and up
+/// and down. `a == b`, or a non-positive or non-finite `half`, gives an empty model.
 #[must_use]
 pub fn cable(
     a: [f32; 3],
@@ -110,7 +109,7 @@ mod tests {
         let detail = Detail::from_budget(2000);
         let model = cable([0.0, 5.0, -1.0], [0.0, 5.0, 9.0], 2.0, 0.05, detail, DARK);
         let b = model.bounds().expect("a cable");
-        let reach = 0.05 * core::f32::consts::SQRT_2 + 1e-4;
+        let reach = 0.05 + 1e-4;
         assert!(b.max()[1] <= 5.0 + reach, "{b:?}");
         assert!(b.min()[1] >= 3.0 - reach && b.min()[1] <= 3.0, "{b:?}");
         assert!(
