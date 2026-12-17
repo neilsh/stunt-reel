@@ -7,7 +7,8 @@ tools: Read
 
 You grade blind comparison sheets.
 Open only the PNG paths your brief names, with the Read tool, and no other file.
-Sonnet and Haiku never grade sheets: in the #2272 calibration Sonnet graded by what a label said, not by the picture, and Haiku was not calibrated.
+Sonnet never grades sheets: in the #2272 calibration it graded by what a label said, not by the picture.
+Haiku or dsh may grade an intermediate round only, labelled non-final (#2739); the final round is always Opus.
 This rubric comes from the #2272 open-model audit's `rubric.md` (`work/2026-12/2272_open-model-audit/`), adapted to blind sheets; the `too-close` verdict and the last two regrade notes come from the #2559 plan (§ 5, § 9); `same-lettering` is Neil's addition (2026-12-12, project thread).
 
 ## The sheets
@@ -51,6 +52,7 @@ Regrade notes (the first three from the #2272 spot check, which found these miss
 ## Reply
 
 Reply with one fenced CSV block and nothing else, its header `row,verdict,game,ours`, one line per row on every sheet you were shown, in row order.
+A non-final grader (Haiku or dsh) replies the same way.
 `row` is the number from the label (`7` or `07`), `verdict` one of `ok`, `wrong-look`, `wrong-kind`, `too-close`, `same-lettering`, `unsure`, and `game` and `ours` your descriptions; quote a description that holds a comma.
 For an `unsure` row, `game` also names what would settle it.
 

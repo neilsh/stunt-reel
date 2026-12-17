@@ -1,6 +1,7 @@
 # Blind-grade an open-model PR
 
-An open-model PR's implementer has a fresh Opus grader judge every row the PR draws differently, on sheets that show no generator names, before the PR's review (#2509).
+An open-model PR's implementer has a fresh blind grader judge every row the PR draws differently, on sheets that show no generator names, before the PR's review (#2509).
+The final round is always graded by a fresh Opus, and earlier rounds may be graded by Haiku or dsh (#2739).
 The maker judging its own labelled sheet passed rows that the #2272 audit later graded wrong, and Sonnet graded by the label and failed that audit's calibration; the [`sheet-grader`](../../.claude/agents/sheet-grader.md) agent carries the audit's rubric, and its sheets label each row only by number.
 The [`reviewer`](../../.claude/agents/reviewer.md) blocks an open-model PR whose body has no `## Blind grades` section, but never grades sheets itself: it has read the diff, so it knows which generator drew each row.
 
@@ -19,6 +20,10 @@ The [`reviewer`](../../.claude/agents/reviewer.md) blocks an open-model PR whose
 2. Dispatch one `sheet-grader` agent per at most 15 sheets.
    Its brief names only the sheet paths, for example `Grade these sheets: /abs/path/build/scratch/blind/blind-01.png, /abs/path/build/scratch/blind/blind-02.png.`; never name the PR, the issue, the ids, the generators or what the rows were meant to be.
    A session started before `sheet-grader.md` existed cannot dispatch it by name: dispatch a general-purpose agent on Opus instead, its brief the agent file's body below the front matter, then the sheet paths, and name that round's grader `sheet-grader (general-purpose Opus)`.
+   Round kinds (#2739): the final round, the last one at the PR's head, is always a fresh Opus `sheet-grader` over every id the diff changes.
+   An earlier round is optional triage: Haiku at `xhigh` effort (dispatch with `model: haiku` and effort `xhigh`, which overrides the agent file's `model: opus`; the per-dispatch effort is untested, see [docs/harness.md](../harness.md)) or dsh may grade it, named `sheet-grader (Haiku xhigh, non-final)` or `sheet-grader (dsh, non-final)`.
+   A Haiku or dsh `ok` never skips the final round, and a Haiku or dsh flag may be fixed or ignored.
+   For dsh, write a task file holding the agent file's body below its front matter, then the line `Open each sheet with your image reader. Grade these sheets: <absolute paths>`, and run `dsh headless --add-dir "$PWD/build/scratch/blind" - < <task file> > <out file>` from the repo root (`--add-dir` takes an absolute path; run `command -v dsh` first, as the cloud setup installs it), then take the CSV block from its reply.
 3. Save each reply's CSV block as `build/scratch/blind/grades.csv` (append the rows of later graders under one header), then join it to the key:
 
    ```bash
@@ -26,15 +31,17 @@ The [`reviewer`](../../.claude/agents/reviewer.md) blocks an open-model PR whose
    ```
 
    It prints the counts line and a table of the rows not graded `ok`; it exits 1, naming the rows, when a row is ungraded, graded twice, not in the key, or has an unknown verdict.
-4. Fix the wrong rows, then grade the fixed ids again: a fresh `draw` (it draws a new seed) and a fresh `sheet-grader`.
+4. Fix the wrong rows, then grade the fixed ids again: a fresh `draw` (it draws a new seed) and a fresh grader; a non-final round may be Haiku or dsh.
+   The final round at the head is a fresh Opus `sheet-grader` over every id the diff changes, not only the fixed ones.
    A row you do not fix is waived in the PR body with a written reason.
 5. Post the `labelled/` sheets in the project thread as PNGs; game-derived pictures stay out of the repository and the PR.
-6. Write the PR body's section, one block per round, the last round at the PR's head (or at a commit after which nothing under the reviewer's open-model paths changed):
+6. Write the PR body's section, one block per round, the last round at the PR's head (or at a commit after which nothing under the reviewer's open-model paths changed).
+   The last block is the final Opus round and covers every changed id; each earlier block names its non-final grader.
 
    ```markdown
    ## Blind grades
 
-   Round 1 at 0123abc, 12 ids, grader `sheet-grader`:
+   Round 1 at 0123abc, 12 ids, grader `sheet-grader (Haiku xhigh, non-final)`:
    12 rows: 9 ok, 2 wrong-look, 0 wrong-kind, 0 too-close, 0 same-lettering, 1 unsure
 
    | id | verdict | game | ours | model |
@@ -43,12 +50,13 @@ The [`reviewer`](../../.claude/agents/reviewer.md) blocks an open-model PR whose
    | 0x0641 | wrong-look | ... | ... | ... |
    | 0x0642 | unsure | ... | ... | ... |
 
-   Round 2 at 4567def, 1 id (0x07CC, fixed), grader `sheet-grader`:
-   1 rows: 1 ok, 0 wrong-look, 0 wrong-kind, 0 too-close, 0 same-lettering, 0 unsure
+   Round 2 at 4567def, 12 ids (every id the diff changes; 0x07CC and 0x0641 fixed), grader `sheet-grader`, the final round:
+   12 rows: 11 ok, 0 wrong-look, 0 wrong-kind, 0 too-close, 0 same-lettering, 1 unsure
 
-   No rows other than ok.
+   | id | verdict | game | ours | model |
+   |---|---|---|---|---|
+   | 0x0642 | unsure | ... | ... | ... |
 
-   Waived: 0x0641 wrong-look — <why>
    Waived: 0x0642 unsure — <why>
    ```
 
@@ -57,5 +65,9 @@ The [`reviewer`](../../.claude/agents/reviewer.md) blocks an open-model PR whose
 
 ## Who grades
 
-Only Opus grades sheets: Sonnet and Haiku never do.
-The grader is a fresh agent with only the `Read` tool, told to open only the sheet paths its brief names.
+The final round at the PR's head is graded by a fresh Opus: a waiver rests on that round's grades, and only that round satisfies the reviewer.
+Earlier rounds may be graded by Haiku at `xhigh` effort or by dsh (#2739).
+Both over-flag rows that Opus passes, though they catch most of the known-wrong rows in a one-off calibration whose sample sets are not kept in the repo, so they triage and never gate.
+Sonnet never grades sheets (#2272), because it graded by what a label said.
+Every Claude grader is a fresh agent with only the `Read` tool, told to open only the sheet paths its brief names.
+A dsh grader gets only its task file, which names the sheet paths.
