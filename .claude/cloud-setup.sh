@@ -41,7 +41,7 @@ dsh_smoke_state() {
     # A held install lock means an install is still running (install_dsh).
     if [ ! -e /usr/local/bin/dsh ]; then
         if [ -e /opt/dsh.lock ] && ! flock -n /opt/dsh.lock true 2>/dev/null; then
-            echo "dsh unavailable: still installing (log: /tmp/dsh-setup.log); rerun CLAUDE_CODE_REMOTE=true mise run cloud-session-start, which waits for it"
+            echo "dsh unavailable: still installing (log: /tmp/dsh-setup.log); rerun CLAUDE_CODE_REMOTE=true mise run cloud-session-start, which waits up to 120 s for it"
         else
             echo "dsh unavailable: /usr/local/bin/dsh is missing or a broken link; the install failed (see /tmp/dsh-setup.log or /tmp/cloud-session-start.log)"
         fi
