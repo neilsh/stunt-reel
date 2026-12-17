@@ -80,11 +80,11 @@ Check one id on the sheet before writing the others.
 
 ## 6. Reuse parts, add shared ones
 
-Reuse what `crates/stunt-gen/` already holds before writing geometry in the recipe: `Profile`, `Box3`, `Frame`, `Layout`, `Path`, `Canvas`, `Joint`, `Look::NightLit`, the `solid::{ball, prism, tube, strip, taper_box}` constructors, and the parts under `src/parts/` (`bands`, `front`, `roof`, `wall`, `ramp`, `stilts`, `tiers`, `sawtooth`, `symbol`, `text`, `curved_band`).
+Reuse what `crates/stunt-gen/` already holds before writing geometry in the recipe: `Profile`, `Box3`, `Frame`, `Layout`, `Path`, `Canvas`, `Joint`, `Look::NightLit`, the `solid::{ball, prism, tube, strip, taper_box}` constructors, and the parts under `src/parts/` (`bands`, `front`, `roof`, `wall`, `ramp`, `stilts`, `tiers`, `sawtooth`, `symbol`, `text`, `curved_band`, and the structural `post`, `planks`, `railing`, `truss` and `cable`).
 Read the README's [module table](../../crates/stunt-gen/README.md#current-public-surface-cratesstunt-gensrc) at the current head; it is the list.
 
 A shape that two or more recipes use goes in `src/parts/`, in the first port that needs it.
-A part that is not on main yet (posts or legs, deck planks, railing, lattice or truss, a cable between two points, wheel, body, hull, lot, open shell) is added by the family's PR or by the shared-parts issue it names; the plan says which.
+A part that is not on main yet (wheel, body, hull, lot, open shell) is added by the family's PR or by the shared-parts issue it names; the plan says which.
 Caller-driven `loft`, `revolve` and `sweep` are deferred to #2634: start balloons, hulls and domes from `ball`, `extrude` and `Profile`.
 
 ## 7. Bind the rows
