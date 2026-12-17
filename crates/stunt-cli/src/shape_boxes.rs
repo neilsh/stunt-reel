@@ -12,7 +12,9 @@
 //!
 //! `--check` compares the measured rows of ids already in the table and fails past the
 //! tolerance; `--append` adds rows for ids the table lacks and leaves every existing byte as it
-//! was; otherwise the rows are printed.
+//! was; otherwise the rows are printed. `--box-only` instead prints each row's first nine
+//! fields (id, res and the box values) without computing a colour family or triangle count,
+//! and never reads the table.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
@@ -22,7 +24,7 @@ use std::path::PathBuf;
 use clap::{CommandFactory as _, Parser};
 use stunt_core::contracts::{SodModelIr, VERTEX_FLAG_LINE};
 use stunt_core::link::shape_chunks;
-use stunt_core::scene::decode_res_shapes;
+use stunt_core::scene::{ArchiveShapes, decode_res_shapes};
 use stunt_core::sod::ShadeLight;
 use stunt_core::vfs::{chunk_name, res_archive_stem, res_regions};
 
@@ -49,7 +51,7 @@ struct Args {
     /// Hex shape ids (0x optional), comma- or whitespace-separated
     #[arg(long, value_name = "IDS", value_delimiter = ',')]
     ids: Vec<String>,
-    /// The shapes.csv to check or append to
+    /// The shapes.csv to check or append to (ignored with `--box-only`)
     #[arg(long, value_name = "CSV", default_value = "data/open/shapes.csv")]
     csv: PathBuf,
     /// Compare each id's measured row with the table's; exit non-zero past the tolerance
@@ -58,6 +60,9 @@ struct Args {
     /// Append rows for the ids the table lacks, keeping existing rows byte-identical
     #[arg(long)]
     append: bool,
+    /// Print only each id's first nine fields (bounds and lift); `--csv` is ignored
+    #[arg(long, conflicts_with_all = ["check", "append"])]
+    box_only: bool,
 }
 
 /// Help text for `stuntreel shape-boxes`, also listed under the main `--help`.
@@ -77,19 +82,32 @@ pub(crate) struct BoxRow {
     pub(crate) tris: Option<u32>,
 }
 
+/// `shape`'s box values (`min_x, min_y, min_z, max_x, max_y, max_z, lift`), `None` for a
+/// missing shape or one with no vertices.
+fn box_values(shape: Option<&SodModelIr>) -> Option<[f32; 7]> {
+    let shape = shape?;
+    let extent = shape.extent()?;
+    let lift = shape.decode().map_or(0.0, |record| {
+        f32::from(record.header.ground_y_offset) * record.header.scale_factor
+    });
+    let [x0, y0, z0] = extent.min;
+    let [x1, y1, z1] = extent.max;
+    // The decoder stands every vertex `lift` up; the table keeps the model's own y.
+    Some([x0, y0 - lift, z0, x1, y1 - lift, z1, lift])
+}
+
+/// Appends `values` to `line` as `,{:.2}` fields rounded to centimetres without negative zero.
+fn push_box_values(line: &mut String, values: [f32; 7]) {
+    for v in values {
+        // `+ 0.0` turns -0.00 into 0.00.
+        let _ = write!(line, ",{:.2}", (v * 100.0).round() / 100.0 + 0.0);
+    }
+}
+
 impl BoxRow {
     /// Measures `shape` (when it decoded) as the row of `id` from `res`.
     pub(crate) fn measure(id: u16, res: &str, shape: Option<&SodModelIr>) -> Self {
-        let values = shape.and_then(|shape| {
-            let extent = shape.extent()?;
-            let lift = shape.decode().map_or(0.0, |record| {
-                f32::from(record.header.ground_y_offset) * record.header.scale_factor
-            });
-            let [x0, y0, z0] = extent.min;
-            let [x1, y1, z1] = extent.max;
-            // The decoder stands every vertex `lift` up; the table keeps the model's own y.
-            Some([x0, y0 - lift, z0, x1, y1 - lift, z1, lift])
-        });
+        let values = box_values(shape);
         let shape = shape.filter(|_| values.is_some());
         let family = shape
             .and_then(|shape| {
@@ -114,14 +132,43 @@ impl BoxRow {
         let mut line = format!("0x{:04X},{}", self.id, self.res);
         match self.values {
             Some(values) => {
-                for v in values {
-                    // `+ 0.0` turns -0.00 into 0.00.
-                    let _ = write!(line, ",{:.2}", (v * 100.0).round() / 100.0 + 0.0);
-                }
+                push_box_values(&mut line, values);
                 let tris = self.tris.map_or_else(String::new, |t| t.to_string());
                 let _ = write!(line, ",{},,,,,{tris},", self.family);
             }
             None => line.push_str(",,,,,,,,,,,,,,"),
+        }
+        line
+    }
+}
+
+/// One box-only row: an id, its RES stem and [`box_values`], with no colour family or
+/// triangle count.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) struct BoxOnlyRow {
+    pub(crate) id: u16,
+    pub(crate) res: String,
+    /// `min_x, min_y, min_z, max_x, max_y, max_z, lift`, or `None` for a shape with no vertices.
+    pub(crate) values: Option<[f32; 7]>,
+}
+
+impl BoxOnlyRow {
+    /// Measures `shape` (when it decoded) as the box-only row of `id` from `res`, through
+    /// [`box_values`] alone.
+    pub(crate) fn measure(id: u16, res: &str, shape: Option<&SodModelIr>) -> Self {
+        Self {
+            id,
+            res: res.to_string(),
+            values: box_values(shape),
+        }
+    }
+
+    /// The row's nine fields: `id,res` then the seven box values, blank when there are none.
+    pub(crate) fn line(&self) -> String {
+        let mut line = format!("0x{:04X},{}", self.id, self.res);
+        match self.values {
+            Some(values) => push_box_values(&mut line, values),
+            None => line.push_str(",,,,,,,"),
         }
         line
     }
@@ -167,6 +214,13 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
     if ids.is_empty() {
         return Err("--ids names no shape".into());
     }
+    if args.box_only {
+        let rows = measure_box_only(&args, &ids)?;
+        for row in rows.values() {
+            println!("{}", row.line());
+        }
+        return Ok(());
+    }
     let rows = measure(&args, &ids)?;
     if args.check {
         check(&args, &rows)
@@ -180,8 +234,12 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
     }
 }
 
-/// Decodes the game tree and measures each of `ids`; an id no `RES` file holds is an error.
-fn measure(args: &Args, ids: &BTreeSet<u16>) -> Result<BTreeMap<u16, BoxRow>, String> {
+/// Decodes the game tree and resolves each of `ids` to its RES stem; an id no `RES` file
+/// holds, or whose high byte no stem lists, is an error. Both measure paths share this.
+fn decoded_shapes(
+    args: &Args,
+    ids: &BTreeSet<u16>,
+) -> Result<(ArchiveShapes, BTreeMap<u16, String>), String> {
     let files = read_res_files(&args.game)?;
     let regions = files
         .iter()
@@ -193,7 +251,7 @@ fn measure(args: &Args, ids: &BTreeSet<u16>) -> Result<BTreeMap<u16, BoxRow>, St
     let decoded = decode_res_shapes(&regions, &anchors, ShadeLight::default())
         .map_err(|e| format!("{}: {e}", args.game.display()))?;
     let chunks = shape_chunks(&regions).map_err(|e| format!("{}: {e}", args.game.display()))?;
-    let mut rows = BTreeMap::new();
+    let mut stems = BTreeMap::new();
     for &id in ids {
         let held = chunks
             .get(&id)
@@ -203,9 +261,27 @@ fn measure(args: &Args, ids: &BTreeSet<u16>) -> Result<BTreeMap<u16, BoxRow>, St
         }
         let [_, index] = id.to_le_bytes();
         let res = res_archive_stem(index).ok_or_else(|| format!("0x{id:04X}: no RES file"))?;
-        rows.insert(id, BoxRow::measure(id, res, decoded.shapes.get(&id)));
+        stems.insert(id, res.to_string());
     }
-    Ok(rows)
+    Ok((decoded, stems))
+}
+
+/// Decodes the game tree and measures each of `ids`; an id no `RES` file holds is an error.
+fn measure(args: &Args, ids: &BTreeSet<u16>) -> Result<BTreeMap<u16, BoxRow>, String> {
+    let (decoded, stems) = decoded_shapes(args, ids)?;
+    Ok(stems
+        .iter()
+        .map(|(&id, res)| (id, BoxRow::measure(id, res, decoded.shapes.get(&id))))
+        .collect())
+}
+
+/// As [`measure`], but only [`box_values`] of each id: no colour family or triangle count.
+fn measure_box_only(args: &Args, ids: &BTreeSet<u16>) -> Result<BTreeMap<u16, BoxOnlyRow>, String> {
+    let (decoded, stems) = decoded_shapes(args, ids)?;
+    Ok(stems
+        .iter()
+        .map(|(&id, res)| (id, BoxOnlyRow::measure(id, res, decoded.shapes.get(&id))))
+        .collect())
 }
 
 /// The table's rows by id, as written.
@@ -410,6 +486,216 @@ mod tests {
         model.root_nodes = vec![node];
         assert_eq!(Geometry::of(&model).triangles, 2);
         assert_eq!(surface_triangles(&model), 1);
+    }
+
+    #[test]
+    fn box_only_conflicts_with_check_and_append() {
+        for flag in ["--check", "--append"] {
+            let parsed = Args::try_parse_from([
+                "stuntreel shape-boxes",
+                "--game",
+                "game",
+                "--ids",
+                "0x0001",
+                "--box-only",
+                flag,
+            ]);
+            assert!(parsed.is_err(), "{flag} must conflict with --box-only");
+        }
+    }
+
+    #[test]
+    fn box_only_with_csv_parses_and_the_default_parse_is_unchanged() {
+        let args = Args::try_parse_from([
+            "stuntreel shape-boxes",
+            "--game",
+            "game",
+            "--ids",
+            "0x0001",
+            "--box-only",
+            "--csv",
+            "other.csv",
+        ])
+        .expect("--box-only --csv parses");
+        assert!(args.box_only);
+        assert_eq!(args.csv, PathBuf::from("other.csv"));
+
+        let default =
+            Args::try_parse_from(["stuntreel shape-boxes", "--game", "game", "--ids", "0x0001"])
+                .expect("default parse");
+        assert!(!default.box_only && !default.check && !default.append);
+        assert_eq!(default.csv, PathBuf::from("data/open/shapes.csv"));
+        assert!(default.sidata.is_none());
+    }
+
+    #[test]
+    fn a_fixture_shape_box_only_measures_as_the_box_row_box() {
+        let bytes = fs::read(
+            crate::test_support::workspace_root().join("tests/fixtures/synthetic_minimal.all"),
+        )
+        .expect("fixture");
+        let decoded = stunt_core::scene::decode_archive_shapes(&bytes, &[], ShadeLight::default())
+            .expect("decode");
+        let shape = decoded.shapes.get(&1).expect("shape 0x0001");
+        let expected = [-5.00, -5.00, 0.00, 0.00, 0.00, 0.00, 0.00];
+        assert_eq!(box_values(Some(shape)), Some(expected));
+        let row = BoxOnlyRow::measure(0x0001, "GAME", Some(shape));
+        assert_eq!(row.values, Some(expected));
+        assert_eq!(
+            row.line(),
+            "0x0001,GAME,-5.00,-5.00,0.00,0.00,0.00,0.00,0.00"
+        );
+        assert_eq!(row.line().split(',').count(), 9);
+        assert_eq!(
+            BoxRow::measure(0x0001, "GAME", Some(shape)).values,
+            Some(expected)
+        );
+    }
+
+    #[test]
+    fn a_shape_with_lift_has_it_taken_out_of_its_y_bounds() {
+        use stunt_core::sod::{DecodeMode, decode_sod};
+
+        // The fixture already decodes at scale_index 1 (factor 0.5): giving its header a
+        // ground_y_offset of 4 lifts its decoded vertices by 2.00 m, which the box values
+        // take back out of y.
+        let mut bytes = fs::read(
+            crate::test_support::workspace_root().join("tests/fixtures/synthetic_minimal.sod"),
+        )
+        .expect("fixture");
+        // Header layout: OP_ID (2 bytes), bounding size (2), then ground_y_offset.
+        bytes[4..6].copy_from_slice(&4i16.to_le_bytes());
+        let shape = decode_sod(&bytes, "LIFTED", None, DecodeMode::Strict).expect("decode");
+        let record = shape.decode().expect("decoded shape keeps its record");
+        assert_eq!(record.header.ground_y_offset, 4);
+        assert_eq!(record.header.scale_index, 1);
+        let expected = [-5.00, -5.00, 0.00, 0.00, 0.00, 0.00, 2.00];
+        assert_eq!(box_values(Some(&shape)), Some(expected));
+        let row = BoxOnlyRow::measure(0x0001, "GAME", Some(&shape));
+        assert_eq!(row.values, Some(expected));
+        assert_eq!(
+            row.line(),
+            "0x0001,GAME,-5.00,-5.00,0.00,0.00,0.00,0.00,2.00"
+        );
+        assert_eq!(
+            BoxRow::measure(0x0001, "GAME", Some(&shape)).values,
+            Some(expected)
+        );
+    }
+
+    #[test]
+    fn box_only_missing_and_empty_shapes_are_blank_nine_field_lines() {
+        for shape in [None, Some(SodModelIr::new("EMPTY"))] {
+            assert_eq!(box_values(shape.as_ref()), None);
+            let row = BoxOnlyRow::measure(0x0001, "GAME", shape.as_ref());
+            assert_eq!(row.values, None);
+            assert_eq!(row.line(), "0x0001,GAME,,,,,,,");
+            assert_eq!(row.line().split(',').count(), 9);
+        }
+    }
+
+    /// A unique empty directory under the system temp dir, removed on drop.
+    struct TempGame(PathBuf);
+
+    impl TempGame {
+        fn new() -> Self {
+            use std::sync::atomic::{AtomicU32, Ordering};
+            static NEXT: AtomicU32 = AtomicU32::new(0);
+            let dir = std::env::temp_dir().join(format!(
+                "stuntreel_shape_boxes_test_{}_{}",
+                std::process::id(),
+                NEXT.fetch_add(1, Ordering::Relaxed)
+            ));
+            fs::create_dir_all(&dir).expect("create temp dir");
+            Self(dir)
+        }
+    }
+
+    impl Drop for TempGame {
+        fn drop(&mut self) {
+            drop(fs::remove_dir_all(&self.0));
+        }
+    }
+
+    /// A `.RES` file with `res_index` `index` whose item `n` is `items[n - 1]`.
+    fn res_file(index: u8, items: &[&[u8]]) -> Vec<u8> {
+        let le = |offset: usize| u32::try_from(offset).expect("small").to_le_bytes();
+        let mut offset = 4 * (items.len() + 2);
+        let count = u8::try_from(items.len()).expect("at most 255 items");
+        let mut out = vec![b'R', b'S', index, count];
+        for item in items {
+            out.extend_from_slice(&le(offset));
+            offset += item.len();
+        }
+        out.extend_from_slice(&le(offset));
+        for item in items {
+            out.extend_from_slice(item);
+        }
+        out
+    }
+
+    /// A synthetic game tree whose `RES/SHAPES.RES` holds the fixture model as item 1 of
+    /// `index`; returns the tree root (inside `t`).
+    fn game_tree(t: &TempGame, index: u8) -> PathBuf {
+        let model = fs::read(
+            crate::test_support::workspace_root().join("tests/fixtures/synthetic_minimal.sod"),
+        )
+        .expect("fixture");
+        let res = t.0.join("game").join("RES");
+        fs::create_dir_all(&res).expect("dirs");
+        fs::write(res.join("SHAPES.RES"), res_file(index, &[&model])).expect("write RES");
+        t.0.join("game")
+    }
+
+    fn box_only_run(game: &std::path::Path, id: &str) -> Result<(), String> {
+        run(vec![
+            "--game".to_string(),
+            game.display().to_string(),
+            "--box-only".to_string(),
+            "--ids".to_string(),
+            id.to_string(),
+            "--csv".to_string(),
+            game.join("no-such-table.csv").display().to_string(),
+        ])
+    }
+
+    #[test]
+    fn box_only_errors_for_an_id_no_res_file_holds_and_one_with_no_res_stem() {
+        let t = TempGame::new();
+        // Index 0x00: item 1 is shape 0x0001, whose high byte no RES stem lists.
+        let game = game_tree(&t, 0x00);
+        let err = box_only_run(&game, "0x0002").expect_err("no such chunk");
+        assert!(err.contains("holds no shape 0x0002"), "{err}");
+        let err = box_only_run(&game, "0x0001").expect_err("no stem for index 0x00");
+        assert!(err.contains("no RES file"), "{err}");
+    }
+
+    #[test]
+    fn box_only_measures_a_synthetic_game_tree_without_reading_the_table() {
+        let t = TempGame::new();
+        // Index 0x01 is GAME's: item 1 is shape 0x0101.
+        let game = game_tree(&t, 0x01);
+        // `--csv` names a file that does not exist; box-only must not read it.
+        box_only_run(&game, "0x0101").expect("box-only run");
+
+        let args = Args::try_parse_from([
+            "stuntreel shape-boxes",
+            "--game",
+            &game.display().to_string(),
+            "--ids",
+            "0x0101",
+            "--box-only",
+            "--csv",
+            &game.join("no-such-table.csv").display().to_string(),
+        ])
+        .expect("parse");
+        let rows = measure_box_only(&args, &BTreeSet::from([0x0101])).expect("measure");
+        let row = rows.get(&0x0101).expect("row 0x0101");
+        assert_eq!(row.res, "GAME");
+        assert_eq!(
+            row.line(),
+            "0x0101,GAME,-5.00,-5.00,0.00,0.00,0.00,0.00,0.00"
+        );
     }
 
     #[test]
