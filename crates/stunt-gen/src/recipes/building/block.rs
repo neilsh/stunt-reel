@@ -751,9 +751,9 @@ pub(super) fn depot(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
     p
 }
 
-/// The UN General Assembly complex: a block with an octagon drum rising from it, a low fan-shaped
-/// hall with a clerestory, and a wing.
-pub(super) fn assembly(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+/// The UN General Assembly complex: a block with a drum rising from it, a low fan-shaped hall with a
+/// clerestory, and a wing; `half_drum` makes the drum a half-round.
+pub(super) fn assembly(f: Frame, site: &Site, r: &mut Streams, half_drum: bool) -> BuildingParams {
     const PAIRS: [(Colour, Colour); 6] = [
         (WHITE, ROCK),
         (WHITE, ASPHALT),
@@ -789,9 +789,9 @@ pub(super) fn assembly(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams
     clerestory.wall = Some(pale);
     clerestory.windows = Some(windows);
     clerestory.storeys = Some(0);
-    // The drum: an octagon on the block, under a green cone.
+    // The drum: a half-round or octagon on the block, under a green cone.
     let mut drum = mass(f, [0.25, 0.20, 0.50, 0.80], 1.0);
-    drum.plan = Plan::Octagon;
+    drum.plan = if half_drum { Plan::Half } else { Plan::Octagon };
     drum.roof = Roof::Cone;
     drum.wall = Some(pale);
     drum.roof_colour = Some(GREEN);
@@ -832,7 +832,7 @@ mod tests {
     use crate::model::Model;
     use crate::recipe::Recipe as _;
     use crate::recipes::building::{
-        Building, DESIGN_MASSES, Kind, KindParams, check_up_to, design,
+        Building, DESIGN_MASSES, Feature, Kind, KindParams, check_up_to, design,
     };
 
     /// The kinds whose placeholders these designs replaced.
@@ -890,6 +890,47 @@ mod tests {
                     .unwrap_or_else(|e| panic!("assembly {size:?} seed {seed}: {e}"));
             }
         }
+    }
+
+    #[test]
+    fn the_assembly_drum_is_half_round_with_the_half_drum_feature() {
+        let site = Site {
+            size: [12.0, 7.0, 9.0],
+            seed: 1796,
+            budget: 2000,
+        };
+        let row = |features| KindParams {
+            kind: Kind::Assembly,
+            front: None,
+            style: None,
+            features,
+        };
+        let half = design(&row(vec![Feature::HalfDrum]), &site);
+        check_up_to(&half, DESIGN_MASSES).unwrap();
+        assert_eq!(
+            half.masses.iter().filter(|m| m.plan == Plan::Half).count(),
+            1
+        );
+        assert_eq!(
+            half.masses
+                .iter()
+                .filter(|m| m.plan == Plan::Octagon)
+                .count(),
+            0
+        );
+        let oct = design(&row(Vec::new()), &site);
+        check_up_to(&oct, DESIGN_MASSES).unwrap();
+        assert_eq!(
+            oct.masses
+                .iter()
+                .filter(|m| m.plan == Plan::Octagon)
+                .count(),
+            1
+        );
+        assert_eq!(
+            oct.masses.iter().filter(|m| m.plan == Plan::Half).count(),
+            0
+        );
     }
 
     #[test]
