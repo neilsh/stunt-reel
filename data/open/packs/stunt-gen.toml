@@ -1413,13 +1413,13 @@ params = { kind = "tower", style = "modern" }
 
 [[recipe]]
 id = 0x058A                    # olive-brown humped footbridge (pilot, #2637)
-recipe = "arched_bridge"
+recipe = "bridge"
 yaw = 0
 params = { kind = "footbridge" }
 
 [[recipe]]
 id = 0x05D8                    # pinkish-tan arched two-leg trestle bent (pilot, #2637)
-recipe = "arched_bridge"
+recipe = "bridge"
 yaw = 0
 params = { kind = "pier_bent" }
 
@@ -1801,3 +1801,96 @@ params = { kind = "low_block", features = ["chequer_roof"] }
 id = 0x0725                    # dark flat canopy on posts (C2)
 recipe = "building"
 params = { kind = "kiosk" }
+
+[[recipe]]
+id = 0x023D                    # grey road deck between ochre lattice truss side panels
+recipe = "bridge"
+params = { kind = "truss_deck" }
+
+[[recipe]]
+id = 0x065F                    # pair of light-grey pillars standing on footing blocks
+recipe = "bridge"
+params = { kind = "pillar_pair" }
+
+[[recipe]]
+id = 0x406A                    # brown plank footbridge between four corner posts with hand ropes
+recipe = "bridge"
+params = { kind = "rope_footbridge" }
+
+[[recipe]]
+id = 0x023C                    # flat grey road deck with a light centre stripe and thin edge rails
+recipe = "bridge"
+yaw = 0
+params = { kind = "road_deck" }
+
+[[recipe]]
+id = 0x4029                    # flat brown wooden deck with board lines
+recipe = "bridge"
+yaw = 0
+params = { kind = "plank_deck" }
+
+[[recipe]]
+id = 0x023F                    # thin sloping grey ramp deck
+recipe = "bridge"
+yaw = 2
+params = { kind = "ramp_deck" }
+
+[[recipe]]
+id = 0x0240                    # thin sloping grey ramp deck
+recipe = "bridge"
+yaw = 0
+params = { kind = "ramp_deck" }
+
+[[recipe]]
+id = 0x058B                    # thin brown peaked plank ramp
+recipe = "bridge"
+yaw = 0
+params = { kind = "peaked_ramp" }
+
+[[recipe]]
+id = 0x0238                    # sloping grey road deck rising to a two-leg bent with a cap beam
+recipe = "bridge"
+yaw = 0
+params = { kind = "approach" }
+
+[[recipe]]
+id = 0x0444                    # deck on two legs with olive knee braces
+recipe = "bridge"
+yaw = 0
+params = { kind = "braced_span" }
+
+[[recipe]]
+id = 0x05D9                    # two-leg pinkish trestle bent under a cap
+recipe = "bridge"
+yaw = 0
+params = { kind = "trestle_bent" }
+
+[[recipe]]
+id = 0x0661                    # pair of separate light-grey pillars standing on footing blocks
+recipe = "bridge"
+yaw = 0
+params = { kind = "pillar_pair" }
+
+[[recipe]]
+id = 0x03D3                    # thin pink-brown wall panel with notched top and road on top
+recipe = "bridge"
+yaw = 0
+params = { kind = "pier_wall" }
+
+[[recipe]]
+id = 0x0576                    # pink-brown block pillar with a grey top slab
+recipe = "bridge"
+yaw = 0
+params = { kind = "pier_block" }
+
+[[recipe]]
+id = 0x0577                    # pinkish stepped bridge abutment with an arch opening
+recipe = "bridge"
+yaw = 0
+params = { kind = "abutment" }
+
+[[recipe]]
+id = 0x05E0                    # pinkish arched pier portal with a cap
+recipe = "bridge"
+yaw = 0
+params = { kind = "portal" }
