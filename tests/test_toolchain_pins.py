@@ -609,6 +609,13 @@ def _install_dsh_block() -> str:
     return str(block)
 
 
+def _dsh_smoke_block() -> str:
+    """The shared `dsh_smoke_state` function of `.claude/cloud-setup.sh` (#2597)."""
+    script = _repo_text(_CLOUD_SETUP)
+    [block] = re.findall(r"^dsh_smoke_state\(\) \{\n(.*?)^\}$", script, re.DOTALL | re.MULTILINE)
+    return str(block)
+
+
 def _dsh_manifest() -> dict[str, Any]:
     """`tools/dsh/package.json`, the one home of the cloud dsh pin (#2597)."""
     text = _repo_text(Path("tools") / "dsh" / "package.json")
@@ -679,31 +686,47 @@ def test_the_cloud_dsh_install_skips_only_at_the_manifest_pin() -> None:
 
 
 def test_a_missing_cloud_dsh_is_visible_and_never_fails_the_session() -> None:
-    """Ready comes from the smoke test; every failure path says unavailable and returns 0 (#2597)."""
+    """Ready comes from the one shared smoke check; every failure path says unavailable (#2597)."""
     block = _install_dsh_block()
     assert "[dsh-setup] dsh unavailable:" in block
-    # The ready line follows the smoke checks and names the version they read.
-    assert block.index("env PATH=/usr/local/bin:/usr/bin:/bin dsh --version") < block.index(
-        'echo "[dsh-setup] dsh $runnable_version ready"'
+    # The smoke lives in one function: the version, pin, lookup and headless
+    # checks, in that order, before the only ready line.
+    smoke = _dsh_smoke_block()
+    ready = 'echo "dsh $runnable_version ready"'
+    assert smoke.index("env PATH=/usr/local/bin:/usr/bin:/bin dsh --version") < smoke.index(
+        '$runnable_version" != "$pin"'
     )
-    assert block.index("command -v dsh") < block.rindex(
-        'echo "[dsh-setup] dsh $runnable_version ready"'
-    )
-    assert "dsh headless --help" in block
-    assert '$runnable_version" != "$dsh_pin"' in block, (
+    assert smoke.index('$runnable_version" != "$pin"') < smoke.index("command -v dsh"), (
         "ready requires the runnable dsh to report the manifest pin"
     )
-    # No unconditional ready line survives outside the smoke-gated echo.
-    assert block.count("[dsh-setup] dsh $") == 1
+    assert smoke.index("command -v dsh") < smoke.index("dsh headless --help")
+    assert smoke.index("dsh headless --help") < smoke.index(ready)
+    assert smoke.count(' ready"') == 1, "the smoke must print ready from one place only"
+    assert "dsh unavailable:" in smoke
+    # install_dsh reports through that function and keeps no smoke of its own,
+    # so its line and the hook's can never disagree.
+    assert 'dsh_smoke_state "$dsh_pin"' in block
+    assert "dsh headless --help" not in block
+    assert "env PATH=/usr/local/bin:/usr/bin:/bin dsh --version" not in block
     assert "return 0" in block
     assert not re.search(r"^\s*exit\b", block, re.MULTILINE), (
         "install_dsh must never fail the session that can work without dsh"
     )
-    # The foreground hook surfaces the same state in its printed line, in both branches.
+    # The foreground hook surfaces the identical state in its printed line, in
+    # both branches, by running the setup's --dsh-smoke mode: it must not
+    # re-check dsh itself, weaker than the smoke, or invent a reason.
+    script = _repo_text(_CLOUD_SETUP)
+    assert 'echo "[dsh-setup] $(dsh_smoke_state)"' in script, (
+        "the --dsh-smoke mode must print the shared smoke's state"
+    )
     task = str(_toml("mise.toml")["tasks"]["cloud-session-start"]["run"])
-    assert "env PATH=/usr/local/bin:/usr/bin:/bin dsh --version" in task
-    assert "[dsh-setup] dsh $dsh_version ready" in task
-    assert "[dsh-setup] dsh unavailable:" in task
+    assert "bash .claude/cloud-setup.sh --dsh-smoke" in task
+    assert "dsh --version" not in task, (
+        "the hook must not weaker-check dsh with dsh --version alone"
+    )
+    assert "not runnable from /usr/local/bin" not in task, (
+        "the hook must not invent a generic unavailable reason"
+    )
     assert task.count("$dsh_state") == 2, (
         "both cloud-session-start branches must carry the dsh state"
     )

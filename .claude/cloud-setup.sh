@@ -13,10 +13,55 @@ cd "$(dirname "$0")/.."
 # CLAUDE_CODE_REMOTE cannot tell, since the setup script runs before it is set, so the callers
 # say so with --cloud or --antigravity. Nothing detects a container.
 MODE="${1:-}"
-if { [ "$MODE" != --cloud ] && [ "$MODE" != --antigravity ]; } ||
-   [ "$(uname -sm)" != "Linux x86_64" ] || ! command -v dpkg >/dev/null; then
-    echo "cloud-setup: runs only as 'cloud-setup.sh --cloud|--antigravity', on Linux x86_64 with dpkg" >&2
-    exit 1
+# --dsh-smoke only reports the installed dsh's state, so it needs neither the
+# Linux/dpkg guard nor root; every other mode keeps them.
+if [ "$MODE" != --dsh-smoke ]; then
+    if { [ "$MODE" != --cloud ] && [ "$MODE" != --antigravity ]; } ||
+       [ "$(uname -sm)" != "Linux x86_64" ] || ! command -v dpkg >/dev/null; then
+        echo "cloud-setup: runs only as 'cloud-setup.sh --cloud|--antigravity|--dsh-smoke', on Linux x86_64 with dpkg" >&2
+        exit 1
+    fi
+fi
+
+# The one dsh smoke check, shared by install_dsh's report and the
+# cloud-session-start hook's printed line (via --dsh-smoke): it prints
+# `dsh <version> ready` only when every check passes on a minimal PATH,
+# otherwise `dsh unavailable: <reason>`, and always returns 0.
+# The pin defaults to tools/dsh/package.json's; install_dsh passes the pin it
+# already read rather than reading it twice.
+dsh_smoke_state() {
+    local pin="${1:-}"
+    if [ -z "$pin" ]; then
+        pin="$(node -p "require('./tools/dsh/package.json').dependencies['@deepseek-ai/dsh']" 2>/dev/null || true)"
+    fi
+    if [ -z "$pin" ]; then
+        echo "dsh unavailable: cannot read the dsh pin from tools/dsh/package.json"
+        return 0
+    fi
+    local runnable_version
+    runnable_version="$(env PATH=/usr/local/bin:/usr/bin:/bin dsh --version 2>/dev/null || true)"
+    if [ -z "$runnable_version" ]; then
+        echo "dsh unavailable: dsh is installed but not runnable from /usr/local/bin (is node on PATH?)"
+        return 0
+    fi
+    if [ "$runnable_version" != "$pin" ]; then
+        echo "dsh unavailable: dsh from /usr/local/bin reports $runnable_version, expected $pin"
+        return 0
+    fi
+    if ! command -v dsh >/dev/null 2>&1; then
+        echo "dsh unavailable: command -v dsh fails: a thread must run CLAUDE_CODE_REMOTE=true mise run cloud-session-start"
+        return 0
+    fi
+    if ! env PATH=/usr/local/bin:/usr/bin:/bin dsh headless --help >/dev/null 2>&1; then
+        echo "dsh unavailable: dsh headless --help fails from /usr/local/bin"
+        return 0
+    fi
+    echo "dsh $runnable_version ready"
+}
+
+if [ "$MODE" = --dsh-smoke ]; then
+    echo "[dsh-setup] $(dsh_smoke_state)"
+    exit 0
 fi
 
 # As CI does: install only the tools named below, not every tool mise.toml declares (the cargo
@@ -259,28 +304,9 @@ install_dsh() {
         return 0
     fi
 
-    # Verify with a minimal PATH, the way a fresh shell would see it, and report the outcome
-    # from that check: ready only when every smoke command passes.
-    local runnable_version
-    runnable_version="$(env PATH=/usr/local/bin:/usr/bin:/bin dsh --version 2>/dev/null || true)"
-    if [ -z "$runnable_version" ]; then
-        unavailable "dsh is installed but not runnable from /usr/local/bin (is node on PATH?)"
-        return 0
-    fi
-    if [ "$runnable_version" != "$dsh_pin" ]; then
-        unavailable "dsh from /usr/local/bin reports $runnable_version, expected $dsh_pin"
-        return 0
-    fi
-    if ! command -v dsh >/dev/null 2>&1; then
-        unavailable "command -v dsh fails: a thread must run CLAUDE_CODE_REMOTE=true mise run cloud-session-start"
-        return 0
-    fi
-    if ! env PATH=/usr/local/bin:/usr/bin:/bin dsh headless --help >/dev/null 2>&1; then
-        unavailable "dsh headless --help fails from /usr/local/bin"
-        return 0
-    fi
-
-    echo "[dsh-setup] dsh $runnable_version ready"
+    # Report from the same smoke check the hook's line uses (--dsh-smoke), so
+    # the two can never disagree: ready only when every check passes.
+    echo "[dsh-setup] $(dsh_smoke_state "$dsh_pin")"
     return 0
 }
 case "$MODE" in

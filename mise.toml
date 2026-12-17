@@ -665,13 +665,11 @@ start_rc=0
      mise run cloud-assets -- fetch --replace-unmarked &&
      mise run cloud-assets -- verify --cache && mise run game-builds &&
      mise run superset-all; } >>"$log" 2>&1 || start_rc=$?
-# The same minimal-PATH check install_dsh smokes with, so a missing dsh is visible in the
-# session-start output and not only in the log; the session still starts either way.
-if dsh_version="$(env PATH=/usr/local/bin:/usr/bin:/bin dsh --version 2>/dev/null)"; then
-  dsh_state="[dsh-setup] dsh $dsh_version ready"
-else
-  dsh_state="[dsh-setup] dsh unavailable: not runnable from /usr/local/bin"
-fi
+# The identical smoke check install_dsh reports from, via the setup's
+# --dsh-smoke mode, so a missing or broken dsh is visible in the
+# session-start output with the same reason and not only in the log; the
+# session still starts either way.
+dsh_state="$(bash .claude/cloud-setup.sh --dsh-smoke 2>/dev/null || echo "[dsh-setup] dsh unavailable: cannot run .claude/cloud-setup.sh --dsh-smoke")"
 if [ "$start_rc" -eq 0 ]; then
   echo "cloud-session-start: tools, game archives, game builds and SUPERSET.ALL ready; $dsh_state (log: $log)"
 else
