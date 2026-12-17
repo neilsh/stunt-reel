@@ -102,7 +102,7 @@ What it confines, asks and gives you on this host is on its own page, [`harness/
 
 What it confines, asks and gives you, and what ships in `.claude/settings.json`, is on its own page, [`harness/claude-code.md`](harness/claude-code.md), including the Desktop app's Auto-fix and isolated-subagent behaviour.
 
-Windows Low-integrity labels and ACL failures on checkouts and the shared cache, including the 2026-11-01 low-integrity virtualenv, are in [Windows ACL and integrity labels](windows-acl.md#a-low-integrity-checkout-or-shared-cache).
+Windows Low-integrity labels and ACL failures on checkouts and the shared cache, including the low-integrity virtualenv, are in [Windows ACL and integrity labels](windows-acl.md#a-low-integrity-checkout-or-shared-cache).
 
 ## Antigravity
 
