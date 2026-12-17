@@ -189,6 +189,61 @@ def test_require_baseline_fails_distinctly_when_a_gated_figure_is_missing(
     assert "head figures" in capsys.readouterr().err
 
 
+def test_a_non_numeric_gated_figure_fails_distinctly_naming_it(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """A string, boolean or NaN gated figure is an input failure (exit 2, named), on either
+    side of the compare, instead of a TypeError out of `growth`."""
+    monkeypatch.setattr(open_model_budget, "figures", _no_measure)
+    _budget_root(tmp_path)
+    good_base = _figures_file(tmp_path / "baseline.json", BASE)
+    bad_head = _figures_file(tmp_path / "head.json", BASE | {"zip_bytes": "1708781"})
+    assert main(_compare_args(tmp_path, good_base, bad_head)) == 2
+    err = capsys.readouterr().err
+    assert "head figures" in err
+    assert "figure zip_bytes is not numeric" in err
+    bad_base = _figures_file(tmp_path / "baseline.json", BASE | {"placed_triangles": True})
+    good_head = _figures_file(tmp_path / "head.json", BASE)
+    assert main(_compare_args(tmp_path, bad_base, good_head)) == 2
+    err = capsys.readouterr().err
+    assert "trusted baseline" in err
+    assert "figure placed_triangles is not numeric" in err
+    nan_base = _figures_file(tmp_path / "baseline.json", BASE | {"zip_bytes": float("nan")})
+    assert main(_compare_args(tmp_path, nan_base, good_head)) == 2
+    assert "figure zip_bytes is not numeric" in capsys.readouterr().err
+
+
+def test_a_non_numeric_figure_in_a_manual_baseline_fails_distinctly(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """The manual `--baseline` path validates too, instead of raising in the table/gate."""
+    monkeypatch.setattr(open_model_budget, "figures", lambda _root, **_kwargs: dict(BASE))
+    _budget_root(tmp_path)
+    baseline = _figures_file(tmp_path / "main.json", BASE | {"placed_triangles": "8186837"})
+    assert main(["--root", str(tmp_path), "--baseline", str(baseline), "--gate"]) == 2
+    err = capsys.readouterr().err
+    assert "baseline" in err
+    assert "figure placed_triangles is not numeric" in err
+
+
+def test_the_committed_baseline_records_its_provenance_and_still_loads() -> None:
+    """The bootstrap baseline names where its figures came from (#2656 review), while the
+    loader, which ignores extra keys, still accepts it as the trusted baseline."""
+    rules = ROOT / "data" / "open" / "rules"
+    data = json.loads((rules / "baseline.json").read_text(encoding="utf-8"))
+    provenance = data["_provenance"]
+    assert provenance["measured_on"]
+    assert provenance["platform"]
+    assert "neilsh/2656-docs-only-pr" in provenance["source"]
+    assert provenance["owner_confirmation"]
+    assert "measured locally on the #2656 branch" in (rules / "budget.toml").read_text(
+        encoding="utf-8"
+    )
+    loaded = open_model_budget._load_figures(rules / "baseline.json", "trusted baseline")
+    assert loaded["zip_bytes"] == data["zip_bytes"]
+    assert loaded["placed_triangles"] == data["placed_triangles"]
+
+
 def test_a_manual_run_without_a_baseline_still_passes_advisory(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:

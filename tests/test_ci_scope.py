@@ -85,6 +85,9 @@ def test_scope_runs_the_base_classifiers_copy_not_the_pull_requests() -> None:
     assert "out=$(python3 python/scripts/gate.py" not in scope
     # The data step precedes the trusted checkout, so .trusted-base is never a changed path.
     assert scope.index("Compute the changed paths as data") < scope.index("path: .trusted-base")
+    # A tracked .trusted-base from the head checkout is cleared before the trusted
+    # checkout, so nothing the pull request planted survives into the trusted tree.
+    assert scope.index("rm -rf .trusted-base") < scope.index("path: .trusted-base")
     assert scope.count("persist-credentials: false") == 2
 
 

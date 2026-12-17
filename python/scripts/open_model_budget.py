@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import subprocess
 import sys
 import tempfile
@@ -107,11 +108,28 @@ def table(base: Figures | None, head: Figures) -> str:
     return "\n".join(rows)
 
 
+def _check_numeric(data: Mapping[str, Any], label: str, path: Path) -> None:
+    """A :class:`BudgetError` naming any figure in *data* that is present but not a finite
+    number, so a non-numeric figure fails as an input error instead of raising in `growth`."""
+    for key in LABELS:
+        value = data.get(key)
+        if value is None:
+            continue
+        if (
+            isinstance(value, bool)
+            or not isinstance(value, (int, float))
+            or not math.isfinite(value)
+        ):
+            raise BudgetError(f"{label} {path}: figure {key} is not numeric: {value!r}")
+
+
 def _load_figures(path: Path, label: str) -> dict[str, Any]:
     """The figures JSON at *path*, or a :class:`BudgetError` naming *label*.
 
     *label* distinguishes the trusted baseline from the pull request's head figures in the
-    failure; both must be a JSON object carrying every gated figure.
+    failure; both must be a JSON object carrying every gated figure as a finite number.
+    Extra keys (a baseline's provenance) are ignored here and by the table, which reads
+    only `LABELS`.
     """
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -122,6 +140,7 @@ def _load_figures(path: Path, label: str) -> dict[str, Any]:
     for key in GATED.values():
         if data.get(key) is None:
             raise BudgetError(f"{label} {path}: gated figure {key} is missing")
+    _check_numeric(data, label, path)
     return data
 
 
@@ -138,6 +157,7 @@ def _manual_baseline(path: Path) -> dict[str, Any]:
     loaded = json.loads(path.read_text(encoding="utf-8"))
     if not isinstance(loaded, dict):
         raise BudgetError(f"baseline {path}: not a figures object")
+    _check_numeric(loaded, "baseline", path)
     return loaded
 
 

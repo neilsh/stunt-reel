@@ -1,7 +1,10 @@
 # The open-model budget's threshold and switches (docs/open-models/budget.md, #2510, #2656).
-# The trusted figures a pull request compares with live in baseline.json beside this file,
-# committed from main by an owner-approved bootstrap; the compare reads both from the base
-# checkout, so a pull request's edits here cannot change its own gating.
+# The trusted figures a pull request compares with live in baseline.json beside this file.
+# Its first figures were measured locally on the #2656 branch (baseline.json records the
+# provenance) and await maintainer confirmation; later updates are committed from main by
+# an owner-approved bootstrap from a measured artifact of main. The compare reads this file
+# and baseline.json from the base checkout, so a pull request's edits here cannot change
+# its own gating.
 
 # Percent a gated figure may grow over main's before the check fails.
 threshold_percent = 10

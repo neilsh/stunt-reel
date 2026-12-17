@@ -89,6 +89,11 @@ jobs:
         if: github.event_name == 'pull_request'
         # Measure only: no baseline and no gate, so no pull request code decides the verdict.
         run: mise run open-model-budget -- --save "$RUNNER_TEMP/head-figures.json"
+      - name: Clear any pull-request .trusted-base
+        if: github.event_name == 'pull_request'
+        # The measure step ran pull request code in this workspace; remove anything it left
+        # at .trusted-base so untracked content cannot survive into the trusted tree.
+        run: rm -rf .trusted-base
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: github.event_name == 'pull_request'
         with:

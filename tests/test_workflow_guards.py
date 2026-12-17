@@ -129,6 +129,10 @@ def test_open_model_budget_compares_with_the_base_copy_and_committed_baseline() 
     assert "--baseline" not in measure
     assert "ref: ${{ github.event.pull_request.base.sha }}" in budget
     assert "path: .trusted-base" in budget
+    # The measure step ran pull request code in this workspace, so any .trusted-base it
+    # left behind is removed before the trusted checkout fills that path.
+    assert budget.index("Measure the pull request") < budget.index("rm -rf .trusted-base")
+    assert budget.index("rm -rf .trusted-base") < budget.index("path: .trusted-base")
     compare = _step(budget, "Compare with main")
     assert "uv run --locked python scripts/open_model_budget.py --compare-head" in compare
     assert "--baseline data/open/rules/baseline.json" in compare

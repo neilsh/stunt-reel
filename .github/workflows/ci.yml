@@ -69,6 +69,10 @@ jobs:
           mkdir -p "$RUNNER_TEMP/scope"
           merge_base=$(git merge-base HEAD "origin/$BASE_REF")
           git diff --name-only --no-renames -z "$merge_base" | tr '\0' '\n' | LC_ALL=C sort -u | tr '\n' '\0' > "$RUNNER_TEMP/scope/changed.z"
+      - name: Clear any pull-request .trusted-base
+        # A pull request could carry a tracked .trusted-base; clear it so nothing from the
+        # head checkout survives into the trusted tree (#2656).
+        run: rm -rf .trusted-base
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           # The immutable base revision's classifier, never the pull request's copy (#2656).
