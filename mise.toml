@@ -625,8 +625,9 @@ description = "[session] Build or fetch the handbook's free PLAYONE kit zip in t
 run = "uv run python python/scripts/public_assets.py"
 
 [tasks.doctor]
-description = "[session] Check the environment without starting or fetching anything, one line per tool: dsh, blender, the lavapipe Vulkan ICD, uv and the data root's archives; --cloud makes dsh, the ICD and the archives required (mise run doctor -- [--cloud])"
-run = "uv run python python/scripts/doctor.py \"$@\""
+description = "[session] Check the environment without starting or fetching anything, one line per tool: dsh, blender, the lavapipe Vulkan ICD, uv, cargo (failing on Windows when its shared cache shim carries a Low integrity label) and the data root's archives; --cloud makes dsh, the ICD and the archives required (mise run doctor -- [--cloud])"
+# mise appends task arguments (`mise run doctor -- --cloud`); "$@" is literal under Windows cmd.
+run = "uv run python python/scripts/doctor.py"
 
 [tasks.cloud-session-start]
 description = "[session] The SessionStart hook: in a cloud session only, rerun the cloud setup, fetch the game archives, verify the cached folders' recorded per-file hashes, build the game trees and SUPERSET.ALL (ADR 0039)"

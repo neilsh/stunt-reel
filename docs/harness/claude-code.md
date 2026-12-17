@@ -18,7 +18,7 @@ Pass `path`, or `ls` the root.
 
 A branch another worktree holds is fixed as in [Fix a branch another worktree holds](../howto/fix-a-branch-another-worktree-holds.md).
 
-Not yet documented: its timeout behaviour, and its sandboxing beyond the integrity label ([a low-integrity virtualenv](../harness.md#a-low-integrity-virtualenv)).
+Not yet documented: its timeout behaviour, and its sandboxing beyond the integrity label ([Windows ACL and integrity labels](../windows-acl.md#a-low-integrity-checkout-or-shared-cache)).
 Fill that in from observation, not from vendor documentation — this page records what we have seen.
 
 ## Desktop app: Auto-fix and isolated subagents

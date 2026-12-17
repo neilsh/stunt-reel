@@ -65,6 +65,7 @@ Create it with any tool, under `.claude/worktrees/` or `.agents/worktrees/` insi
 - The first task that builds Rust runs the hidden `ensure` task first, which seeds an empty `target/` by block clone from another checkout on a ReFS volume ([ADR 0030](adr/0030-new-worktrees-seed-target-by-block-clone.md)) and sets `core.hooksPath`, `blame.ignoreRevsFile` and the `expected-pins` merge driver (`.githooks/merge-take-main.sh`, [ADR 0053](adr/0053-expected-scores-live-in-a-generated-file-per-class.md)) in the shared repository config.
   Concurrent tasks wait on one lock, so the gate seeds once.
 - `mise run init` does both now instead of at the first task, runs `uv sync`, and names any link an older `init` left in the checkout.
+- If `mise run init` or the first `uv run` fails building the editable project with `No usable temporary directory found`, the primary checkout's shared cache carries a Low integrity label; see [Windows ACL and integrity labels](windows-acl.md#a-low-integrity-checkout-or-shared-cache).
 
 ## Removing a worktree
 

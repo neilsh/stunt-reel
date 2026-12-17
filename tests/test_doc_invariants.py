@@ -844,9 +844,6 @@ def test_code_citation_walks_skip_dated_records(tmp_path: Path) -> None:
 
 
 _PARITY_LOG = "work/2026-10/parity-log/log.md"
-_SANDBOX_NOTE = (
-    "work/2026-11/windows-sandbox-integrity-label/windows-sandbox-integrity-label-2026-11-01.md"
-)
 
 #: Links from evergreen files to dated records that point at where work was tracked rather than cite a
 #: fact through it. This list may only shrink: a new link fails, and so does an entry that no
@@ -871,7 +868,6 @@ WORK_POINTERS: frozenset[tuple[str, str]] = frozenset(
         ),
         ("docs/ARCHITECTURE.md", "work/2026-10/architecture-deepening/overview.md"),
         ("docs/harness.md", "work/2026-10/retro-hardening/retro-hardening-2026-10-25.md"),
-        ("docs/harness.md", _SANDBOX_NOTE),
         ("research/makeone-exe/driving.md", "work/2026-10/make-all/spec.md"),
         ("research/parity/surveys/batch.md", "work/2026-10/batch-parity/plan.md"),
     }

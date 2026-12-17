@@ -15,6 +15,8 @@ Each worktree keeps uv's own `.venv`; on the cache's volume uv hardlinks the pac
 Worktrees an older `init` linked still hold a `.venv` junction into `<cache>/venvs/`; `reap` deletes a reaped worktree's environment there and `reap --prune` sweeps those whose checkout is gone.
 See [ADR 0013](adr/0013-worktrees-share-one-writable-tool-cache.md) and [ADR 0036](adr/0036-worktrees-reach-shared-state-by-configuration.md).
 
+On Windows, a Low integrity label on the primary checkout can break the shared cargo shim and uv's build cache; see [Windows ACL and integrity labels](windows-acl.md#a-low-integrity-checkout-or-shared-cache) for the symptoms, diagnosis and owner repair.
+
 ## Running individual commands
 
 For a one-off that no task covers, run the pinned tool through mise: `mise exec -- uv run ruff check python/foo.py`.
