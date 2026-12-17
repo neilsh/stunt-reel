@@ -38,10 +38,19 @@ dsh_smoke_state() {
         echo "dsh unavailable: cannot read the dsh pin from tools/dsh/package.json"
         return 0
     fi
+    # A held install lock means an install is still running (install_dsh).
+    if [ ! -e /usr/local/bin/dsh ]; then
+        if [ -e /opt/dsh.lock ] && ! flock -n /opt/dsh.lock true 2>/dev/null; then
+            echo "dsh unavailable: still installing (log: /tmp/dsh-setup.log); rerun CLAUDE_CODE_REMOTE=true mise run cloud-session-start, which waits for it"
+        else
+            echo "dsh unavailable: /usr/local/bin/dsh is missing or a broken link; the install failed (see /tmp/dsh-setup.log or /tmp/cloud-session-start.log)"
+        fi
+        return 0
+    fi
     local runnable_version
     runnable_version="$(env PATH=/usr/local/bin:/usr/bin:/bin dsh --version 2>/dev/null || true)"
     if [ -z "$runnable_version" ]; then
-        echo "dsh unavailable: dsh is installed but not runnable from /usr/local/bin (is node on PATH?)"
+        echo "dsh unavailable: /usr/local/bin/dsh exists but dsh --version fails on PATH=/usr/local/bin:/usr/bin:/bin"
         return 0
     fi
     if [ "$runnable_version" != "$pin" ]; then
@@ -276,33 +285,47 @@ install_dsh() {
         unavailable "cannot read the dsh pin from tools/dsh/package.json"
         return 0
     fi
-    # A rerun skips the install when the prefix already holds dsh at the manifest pin.
-    installed="$("$dsh_bin" --version 2>/dev/null || true)"
-    if [ -x "$dsh_bin" ] && [ "$installed" = "$dsh_pin" ]; then
-        :
-    elif ! { mkdir -p "$dsh_prefix" &&
-        cp tools/dsh/package.json tools/dsh/package-lock.json "$dsh_prefix/" &&
-        timeout 300 npm ci --prefix "$dsh_prefix" --ignore-scripts --no-fund --no-audit --loglevel=error; }; then
-        # A half-installed tree makes the retry fail: clear it and try once more.
-        rm -rf "$dsh_prefix/node_modules"
-        if ! { mkdir -p "$dsh_prefix" &&
-            cp tools/dsh/package.json tools/dsh/package-lock.json "$dsh_prefix/" &&
-            timeout 300 npm ci --prefix "$dsh_prefix" --ignore-scripts --no-fund --no-audit --loglevel=error; }; then
-            warn "npm ci for @deepseek-ai/dsh@$dsh_pin failed twice"
-            unavailable "npm ci failed twice"
+    # One install at a time: the setup script's background install and a thread's foreground
+    # cloud-session-start overlap when the thread starts before the background npm ci ends, and
+    # two npm ci runs in one prefix delete each other's tree (ENOTEMPTY, then neither has dsh,
+    # #2597). The later run waits on the lock, then finds the pin installed and skips. The lock
+    # is released before the smoke below, which reads a held lock as "still installing".
+    {
+        if ! flock -w 660 9; then
+            unavailable "timed out waiting for another dsh install (lock /opt/dsh.lock)"
             return 0
         fi
-    fi
-    if [ -x "$dsh_bin" ]; then
-        if [ -w /usr/local/bin ] && ln -sf "$dsh_bin" /usr/local/bin/dsh; then
+        # A rerun skips the install when the prefix already holds dsh at the manifest pin.
+        installed="$("$dsh_bin" --version 2>/dev/null || true)"
+        if [ -x "$dsh_bin" ] && [ "$installed" = "$dsh_pin" ]; then
             :
-        else
-            warn "/usr/local/bin is not writable; dsh stays at $dsh_bin"
+        elif ! { mkdir -p "$dsh_prefix" &&
+            cp tools/dsh/package.json tools/dsh/package-lock.json "$dsh_prefix/" &&
+            timeout 300 npm ci --prefix "$dsh_prefix" --ignore-scripts --no-fund --no-audit --loglevel=error; }; then
+            # A half-installed tree makes the retry fail: clear it and try once more.
+            rm -rf "$dsh_prefix/node_modules"
+            if ! { mkdir -p "$dsh_prefix" &&
+                cp tools/dsh/package.json tools/dsh/package-lock.json "$dsh_prefix/" &&
+                timeout 300 npm ci --prefix "$dsh_prefix" --ignore-scripts --no-fund --no-audit --loglevel=error; }; then
+                warn "npm ci for @deepseek-ai/dsh@$dsh_pin failed twice"
+                unavailable "npm ci failed twice"
+                return 0
+            fi
         fi
-    else
-        unavailable "dsh not found in $dsh_prefix/node_modules/.bin after install"
+        if [ -x "$dsh_bin" ]; then
+            if [ -w /usr/local/bin ] && ln -sf "$dsh_bin" /usr/local/bin/dsh; then
+                :
+            else
+                warn "/usr/local/bin is not writable; dsh stays at $dsh_bin"
+            fi
+        else
+            unavailable "dsh not found in $dsh_prefix/node_modules/.bin after install"
+            return 0
+        fi
+    } 9>/opt/dsh.lock || {
+        unavailable "cannot open the install lock /opt/dsh.lock"
         return 0
-    fi
+    }
 
     # Report from the same smoke check the hook's line uses (--dsh-smoke), so
     # the two can never disagree: ready only when every check passes.

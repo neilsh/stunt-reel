@@ -708,6 +708,24 @@ def test_the_cloud_dsh_install_skips_only_at_the_manifest_pin() -> None:
     )
 
 
+def test_overlapping_cloud_dsh_installs_take_turns() -> None:
+    """The background and foreground installs share a lock, so neither deletes the other's tree."""
+    block = _install_dsh_block()
+    locked = block[block.index("flock -w") : block.index("} 9>/opt/dsh.lock")]
+    assert "npm ci" in locked, "every npm ci must run under the install lock (#2597)"
+    assert 'rm -rf "$dsh_prefix/node_modules"' in locked, (
+        "the retry's tree clearing must run under the install lock (#2597)"
+    )
+    assert "ln -sf" in locked
+    # The smoke runs after the lock is released: it reads a held lock as "still installing".
+    assert block.index("} 9>/opt/dsh.lock") < block.index('dsh_smoke_state "$dsh_pin"')
+    smoke = _dsh_smoke_block()
+    assert "flock -n /opt/dsh.lock" in smoke, (
+        "the smoke must tell a running install from a failed one"
+    )
+    assert smoke.index("still installing") < smoke.index("dsh --version")
+
+
 def test_a_missing_cloud_dsh_is_visible_and_never_fails_the_session() -> None:
     """Ready comes from the one shared smoke check; every failure path says unavailable (#2597)."""
     block = _install_dsh_block()
