@@ -108,7 +108,7 @@ pub enum Kind {
     NotchedOffice,
     /// An office around three sides of a court, open to the east.
     CourtOffice,
-    /// The United Nations General Assembly complex: a block with an octagon drum rising from it, a low fan-shaped hall, and a wing.
+    /// The United Nations General Assembly complex: a block with a drum rising from it, a low fan-shaped hall, and a wing; the `half_drum` feature makes the drum half-round.
     Assembly,
     /// The Secretariat: a tall glazed slab, with a small plant cap centred on the top.
     Secretariat,
@@ -164,6 +164,8 @@ pub enum Feature {
     TwinTowers,
     /// A sign standing on the roof's front edge.
     RoofSign,
+    /// The assembly's drum is a half-round, not an octagon; other kinds ignore it.
+    HalfDrum,
 }
 
 /// What a kind-based row says.
@@ -348,7 +350,7 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Kiosk => block::kiosk(f, site, &mut r),
         Kind::NotchedOffice => block::notched_office(f, site, &mut r),
         Kind::CourtOffice => block::court_office(f, site, &mut r),
-        Kind::Assembly => block::assembly(f, site, &mut r),
+        Kind::Assembly => block::assembly(f, site, &mut r, p.features.contains(&Feature::HalfDrum)),
         Kind::Secretariat => block::secretariat(f, site, &mut r),
         Kind::Garage => variants::garage(f, site, &mut r),
         Kind::LeanTo => variants::lean_to(f, site, &mut r),
@@ -523,7 +525,7 @@ const fn rise(feature: Feature) -> f32 {
         Feature::Clock => 0.25,
         Feature::Statue => 0.2,
         Feature::Chimney | Feature::RoofSign => 0.15,
-        Feature::BladeSign | Feature::Marquee | Feature::ChequerRoof => 0.0,
+        Feature::BladeSign | Feature::Marquee | Feature::ChequerRoof | Feature::HalfDrum => 0.0,
     }
 }
 
@@ -1359,7 +1361,7 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 11] = [
+    const FEATURES: [Feature; 12] = [
         Feature::TwinTowers,
         Feature::RoofSign,
         Feature::Clock,
@@ -1371,6 +1373,7 @@ mod tests {
         Feature::BladeSign,
         Feature::Marquee,
         Feature::ChequerRoof,
+        Feature::HalfDrum,
     ];
 
     /// Feature sets: none, each alone, every pair, and some threes.
