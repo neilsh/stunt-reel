@@ -3,7 +3,7 @@
 A family is one `Recipe` in `crates/stunt-gen/src/recipes/`, drawing every prop id of one kind (a bridge, a fence, a boat), and its `[[recipe]]` rows in [`data/open/packs/stunt-gen.toml`](../../data/open/packs/stunt-gen.toml), one per id.
 This guide takes you from a family's ids to a merged pull request.
 The API is in [`crates/stunt-gen/README.md`](../../crates/stunt-gen/README.md) and the look rules are in [Open models](../open-models/README.md); this page is the order of work and what a plan must say.
-[`recipes/bridge.rs`](../../crates/stunt-gen/src/recipes/bridge.rs) is the worked example for a small family, and [`recipes/building/`](../../crates/stunt-gen/src/recipes/building/mod.rs) for a kind-based one.
+[`recipes/bin.rs`](../../crates/stunt-gen/src/recipes/bin.rs) is the worked example for a small family, [`recipes/bridge.rs`](../../crates/stunt-gen/src/recipes/bridge.rs) for a many-kind one, and [`recipes/building/`](../../crates/stunt-gen/src/recipes/building/mod.rs) for a kind-based one.
 
 ## 1. Where new geometry goes
 
