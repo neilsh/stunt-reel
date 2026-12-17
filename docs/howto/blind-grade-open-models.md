@@ -4,8 +4,8 @@ An open-model PR's implementer has a fresh Opus grader judge every row the PR dr
 The maker judging its own labelled sheet passed rows that the #2272 audit later graded wrong, and Sonnet graded by the label and failed that audit's calibration; the [`sheet-grader`](../../.claude/agents/sheet-grader.md) agent carries the audit's rubric, and its sheets label each row only by number.
 The [`reviewer`](../../.claude/agents/reviewer.md) blocks an open-model PR whose body has no `## Blind grades` section, but never grades sheets itself: it has read the diff, so it knows which generator drew each row.
 
-A family's three-row sample ([§ Three sample rows first](../open-models/README.md#three-sample-rows-first)) is not graded.
-Its PR body's `## Blind grades` section says `Blind grades: deferred — three-row sample, grading starts after Neil's go`, which the reviewer accepts only while the diff draws three rows and no go is recorded.
+A new family's three-row sample ([§ Three sample rows first](../open-models/README.md#three-sample-rows-first)) is not graded before Neil's go.
+Its PR body's `## Blind grades` section says `Blind grades: deferred — three-row sample, grading starts after Neil's go`, which the reviewer accepts only on a draft PR that draws three rows with no go recorded.
 Grading starts once Neil records his go.
 
 ## Steps
