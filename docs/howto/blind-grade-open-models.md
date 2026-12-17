@@ -21,9 +21,9 @@ The [`reviewer`](../../.claude/agents/reviewer.md) blocks an open-model PR whose
    Its brief names only the sheet paths, for example `Grade these sheets: /abs/path/build/scratch/blind/blind-01.png, /abs/path/build/scratch/blind/blind-02.png.`; never name the PR, the issue, the ids, the generators or what the rows were meant to be.
    A session started before `sheet-grader.md` existed cannot dispatch it by name: dispatch a general-purpose agent on Opus instead, its brief the agent file's body below the front matter, then the sheet paths, and name that round's grader `sheet-grader (general-purpose Opus)`.
    Round kinds (#2739): the final round, the last one at the PR's head, is always a fresh Opus `sheet-grader` over every id the diff changes.
-   An earlier round is optional triage: Haiku at `xhigh` effort (dispatch with `model: haiku` and effort `xhigh`, which overrides the agent file's `model: opus`) or dsh may grade it, named `sheet-grader (Haiku xhigh, non-final)` or `sheet-grader (dsh, non-final)`.
+   An earlier round is optional triage: Haiku at `xhigh` effort (dispatch with `model: haiku` and effort `xhigh`, which overrides the agent file's `model: opus`; the per-dispatch effort is untested, see [docs/harness.md](../harness.md)) or dsh may grade it, named `sheet-grader (Haiku xhigh, non-final)` or `sheet-grader (dsh, non-final)`.
    A Haiku or dsh `ok` never skips the final round, and a Haiku or dsh flag may be fixed or ignored.
-   For dsh, write a task file holding the agent file's body below its front matter, then the line `Open each sheet with your image reader. Grade these sheets: <absolute paths>`, and run `dsh headless --add-dir build/scratch/blind - < <task file> > <out file>` from the repo root (run `command -v dsh` first; the cloud setup installs it), then take the CSV block from its reply.
+   For dsh, write a task file holding the agent file's body below its front matter, then the line `Open each sheet with your image reader. Grade these sheets: <absolute paths>`, and run `dsh headless --add-dir "$PWD/build/scratch/blind" - < <task file> > <out file>` from the repo root (`--add-dir` takes an absolute path; run `command -v dsh` first, as the cloud setup installs it), then take the CSV block from its reply.
 3. Save each reply's CSV block as `build/scratch/blind/grades.csv` (append the rows of later graders under one header), then join it to the key:
 
    ```bash
@@ -67,6 +67,7 @@ The [`reviewer`](../../.claude/agents/reviewer.md) blocks an open-model PR whose
 
 The final round at the PR's head is graded by a fresh Opus: a waiver rests on that round's grades, and only that round satisfies the reviewer.
 Earlier rounds may be graded by Haiku at `xhigh` effort or by dsh (#2739).
-Both over-flag rows that Opus passes, though they catch most of the known-wrong rows (2026-12-12 calibration), so they triage and never gate.
+Both over-flag rows that Opus passes, though they catch most of the known-wrong rows in a one-off calibration whose sample sets are not kept in the repo, so they triage and never gate.
 Sonnet never grades sheets (#2272), because it graded by what a label said.
-Every grader is a fresh agent with only the `Read` tool, told to open only the sheet paths its brief names.
+Every Claude grader is a fresh agent with only the `Read` tool, told to open only the sheet paths its brief names.
+A dsh grader gets only its task file, which names the sheet paths.
