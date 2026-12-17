@@ -4,6 +4,7 @@ The skills speak in terms of canonical triage roles.
 This file maps those roles to the actual label strings used in this repo's issue tracker.
 Every name is prefixed — `status:`, `priority:`, `type:`, `env:`, `area:`, `model-tier:` or `model-context:` — and the canonical catalog (names, hex colors, descriptions) lives in [`python/scripts/labels.py`](../../python/scripts/labels.py).
 Run `mise run label-sync` (`-- --apply` to write) to synchronize GitHub repository labels with that catalog.
+Run `mise run label-audit` to report open issues whose labels drift from the invariants in this file and [issue-tracker.md](issue-tracker.md).
 
 Priority claims the warm urgency arc at high saturation (`#B60205` red, `#D93F0B` orange, `#DBAB09` amber) plus muted gray (`#6E7781`) for low intensity.
 Every other prefix carries one muted color in the cool band (`status:` steel blue `#4A7BB5`, `type:` muted violet `#7A63B5`, `env:` muted teal `#3B867C`, `area:` sage green `#4E8A5C`, `model-tier:` slate teal `#4C8A9E`, `model-context:` orchid `#8A5FA8`), so high visual urgency belongs exclusively to `priority:`.
@@ -15,7 +16,7 @@ Every other prefix carries one muted color in the cool band (`status:` steel blu
 | `needs-triage` | `status:needs-triage` | Not yet evaluated; the maintainer decides its state |
 | `needs-info` | `status:needs-info` | Waits on a fact only a person can supply |
 | _not in the template_ | `status:needs-plan` | Ready for a planner agent to investigate and post a tentative plan comment |
-| _not in the template_ | `status:plan-review` | Tentative plan comment posted; awaiting human approval or decision |
+| _not in the template_ | `status:plan-review` | Tentative plan comment posted; awaiting human approval or decision ([clearance workflow](plan-review-clearance.md)) |
 | `ready-for-agent` | `status:ready-for-agent` | Fully specified and unambiguous, ready for an AFK implementer |
 | `ready-for-human` | `status:ready-for-human` | Requires human implementation, credentials, or an unresearched design/visual judgment call |
 | _not in the template_ | `status:in-progress` | A session has claimed it; its claim comment names the branch or planner |
@@ -122,7 +123,7 @@ A model label says what capability an issue's implementation needs, never a mode
 | `model-context:wide` | The material will not fit a small context window |
 
 A planned issue other than a `type:tracking` parent carries exactly one `model-tier:` label, and `model-context:wide` is optional beside any tier.
-Exactly one is a convention no check enforces, so a writer swaps the tier (removes the old label, adds the new one) and never adds a second.
+`mise run label-audit` reports a second tier but not a missing one, so a writer swaps the tier (removes the old label, adds the new one) and never adds a second.
 Later `model-context:` values (such as `visual`, for work that reads frames) join when a routable model lacks the capability.
 
 Both prefixes are set only once a plan or an Agent Brief exists, so they stay unset when filing and on `status:needs-triage`, `status:needs-info` and `status:needs-plan` issues; a tier found on a `status:needs-plan` issue is ignored and the planner confirms or replaces it.

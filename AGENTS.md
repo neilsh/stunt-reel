@@ -9,9 +9,9 @@
 1. **Asset isolation**: **NEVER** commit proprietary assets, executables, or original binary disks.
    All tests run offline on synthetic fixtures in [`tests/fixtures/`](tests/fixtures/README.md).
    Exceptions: [`NOTICE.md`](NOTICE.md); [provenance](docs/open-models/provenance.md).
-2. **Quality gate**: Before finishing a task, **verify that `mise run check` passes** for what your branch touches; `-- --full` and Linux CI run everything ([ADR 0038](docs/adr/0038-the-local-gate-runs-what-a-change-touches.md)), except a docs-only PR runs the docs half ([ADR 0047](docs/adr/0047-ci-scopes-a-docs-only-pull-request.md)).
+2. **Quality gate**: Before finishing, **run `mise run check`** for what your branch touches; Linux CI and `-- --full` run everything ([ADR 0038](docs/adr/0038-the-local-gate-runs-what-a-change-touches.md)), except a docs-only PR runs the docs half ([ADR 0047](docs/adr/0047-ci-scopes-a-docs-only-pull-request.md)).
 3. **Architectural Invariants**: Code conforms to `[I1]`–`[I8]`, defined in [`docs/SPEC.md` § 2](docs/SPEC.md#2-system-architectural-invariants--guardrails).
-4. **Evergreen or dated**: a current fact goes in `research/` or `docs/` and is rewritten in place; a dated record goes in [`work/`](work/README.md) and is frozen once its work lands.
+4. **Evergreen or dated**: a current fact goes in `research/` or `docs/` (rewritten in place); a dated record goes in [`work/`](work/README.md) (frozen once its work lands).
    A new finding, ruled-out hypotheses included, lands in its note by [`research/README.md`](research/README.md), committed with the code that relies on it.
    Read [`recording-findings`](.agents/skills/recording-findings/SKILL.md) first.
 
@@ -39,9 +39,9 @@ Cite these; never restate them:
 | **How-to Guides** | `docs/howto/` | One task per file. |
 | **Issues & skill configuration** | [`docs/agents/`](docs/agents/) | GitHub Issues via `gh`, triage labels, domain docs, review threads. |
 | **Decisions (ADRs)** | [`docs/adr/`](docs/adr/) | Accepted design decisions. |
-| **Agents & Harnesses** | [`docs/harness.md`](docs/harness.md), [`docs/harness-setup.md`](docs/harness-setup.md) | Agent policy, harness notes, machine setup, data root. |
+| **Agents & Harnesses** | [`docs/harness.md`](docs/harness.md), [`docs/harness-setup.md`](docs/harness-setup.md) | Agent policy, harness notes, data root; Windows shells: [`powershell.md`](docs/harness/powershell.md). |
 
-Work with a spec, plan or two or more PRs gets a [work folder](work/README.md): run `mise run work -- new` before `superpowers:brainstorming` or `writing-plans` writes a file, and write in its folder.
+A spec, plan or two or more PRs gets a [work folder](work/README.md): run `mise run work -- new` before `superpowers:brainstorming` or `writing-plans` writes a file, and write there.
 New procedural open models go in [`crates/stunt-gen/`](crates/stunt-gen/README.md); `open_model_gen` is soft-frozen ([ADR 0072](docs/adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md), Legacy Deletion Pack-Compatibility Checklist).
 
 ---

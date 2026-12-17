@@ -61,6 +61,16 @@ Start a command that might hang in the background from the first call — a `git
 Commands run through Windows PowerShell 5.1 (`5.1.26100`), one fresh `pwsh -Command` per call: `$env:` assignments, functions, variables and `Push-Location` do not survive into the next call, so a setup step and the command that needs it belong in the same call.
 Its 5.1 pitfalls are in [Windows PowerShell 5.1](powershell.md), because every harness that shells out through it meets them.
 
+## T3 Code launches
+
+When another session launches a DeepSeek Harness thread in T3 Code, the T3 runtime mode and the DSH options are separate: T3's Full access runtime mode does not by itself change DSH's shell sandbox.
+DSH's `permission` (`read-only`, `workspace-write`, `danger-full-access`) and `reasoning_effort` come from `modelSelection.options`; a launch that supplies `modelSelection` without `options` lands in `workspace-write` with empty inherited options.
+Pass the options from `orchestrator_capabilities` when the session needs more than workspace writes, or omit `modelSelection` where the launcher permits it so the parent model and options inherit.
+A launched thread that needs T3 tools beyond the orchestration subset can call `$env:T3_ACP_MCP_CALL` from a shell: pipe the tool's JSON arguments to it, for example `'{}' | & $env:T3_ACP_MCP_CALL orchestrator_capabilities -`, with non-ASCII characters written as `\uXXXX` escapes.
+Do not dump `env`: it contains `T3_ACP_MCP_AUTHORIZATION` and writing it into session output persists a bearer token.
+Prefer the ACP helper over `t3 thread start`, whose userdata chmod fails under a workspace-write sandbox.
+Remote `git fetch` and temp-dir limits in harness shells on this host are in [`local-windows.md`](../../.agents/skills/working-in-an-environment/local-windows.md).
+
 ## Delegation
 
 A `subagent` is spawned with an id and reports back when it finishes; `send_message` addressed to that id failed with `active teammate "<id>" not found` (`TEAM_MEMBER_NOT_FOUND`), so nothing can be added to its instructions after it starts.
