@@ -826,6 +826,80 @@ pub(super) fn secretariat(f: Frame, site: &Site, r: &mut Streams) -> BuildingPar
     params(glass, ROAD, Some(DARK_BLUE), masses)
 }
 
+/// A turret: a small octagonal tower under a pointed roof, on a low plinth for some seeds.
+pub(super) fn turret(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    let wall = pick(&mut r.tone, &[SAND, WOOD, ROCK, WHITE]).darker(r.tone.range(0.0, 0.08));
+    let roof = pick(&mut r.tone, &[ROAD, ASPHALT, DARK_RED]);
+    let h = site.size[1];
+    let mut masses = Vec::new();
+    let base = if r.plan.chance(0.5) {
+        grid(&mut r.plan, 0.06, 0.12)
+    } else {
+        0.0
+    };
+    if base > 0.0 {
+        let mut plinth = mass(f, [0.0, 0.0, 1.0, 1.0], base);
+        plinth.plan = Plan::Octagon;
+        plinth.wall = Some(wall.darker(0.15));
+        plinth.storeys = Some(0);
+        masses.push(plinth);
+    }
+    let inset = if base > 0.0 { 0.1 } else { 0.0 };
+    let mut body = mass(f, [inset, inset, 1.0 - inset, 1.0 - inset], 1.0 - base);
+    body.y0 = base;
+    body.plan = Plan::Octagon;
+    body.roof = Roof::Cone;
+    body.pitch = Some(grid(&mut r.roof, 0.25, 0.4));
+    body.roof_colour = Some(roof);
+    body.storeys = Some(storeys(h * (1.0 - base) * 0.65).max(1));
+    masses.push(body);
+    params(wall, roof, Some(ASPHALT), masses)
+}
+
+/// A plant: a tall gantry frame, a round tank and low sheds on one lot.
+pub(super) fn plant(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
+    let steel = pick(&mut r.tone, &[ROAD, ROCK]).darker(r.tone.range(0.0, 0.1));
+    let tank_wall = pick(&mut r.tone, &[WHITE, SAND, ROCK]);
+    let shed_wall = pick(&mut r.tone, &[ROCK, SAND, DARK_RED]);
+    let mut masses = Vec::new();
+    // The gantry frame: a tall narrow block with a band of dark girders.
+    let w = grid(&mut r.plan, 0.2, 0.3);
+    let d = grid(&mut r.plan, 0.3, 0.45);
+    let mut frame = mass(f, [0.0, 0.0, w, d], 1.0);
+    frame.roof = Roof::Flat;
+    frame.storeys = Some(0);
+    frame.bands = Some(Bands {
+        colours: vec![steel, ASPHALT],
+        n: pick(&mut r.plan, &[6, 8, 10]),
+        across: Axis::Y,
+        check: false,
+        rows: 0,
+    });
+    masses.push(frame);
+    // The tank: a round drum beside it under a low dome.
+    let tw = grid(&mut r.plan, 0.3, 0.4);
+    let mut tank = mass(
+        f,
+        [w + 0.1, 0.0, w + 0.1 + tw, d],
+        grid(&mut r.plan, 0.35, 0.55),
+    );
+    tank.plan = Plan::Octagon;
+    tank.roof = Roof::Cone;
+    tank.pitch = Some(0.15);
+    tank.wall = Some(tank_wall);
+    tank.storeys = Some(0);
+    masses.push(tank);
+    // Low sheds along the front.
+    let shed_h = grid(&mut r.plan, 0.12, 0.22);
+    let mut shed = mass(f, [0.0, d + 0.1, 1.0, 1.0], shed_h);
+    shed.roof = pick(&mut r.roof, &[Roof::Flat, Roof::Gable]);
+    shed.wall = Some(shed_wall);
+    shed.storeys = Some(1);
+    shed.door = Some(ASPHALT);
+    masses.push(shed);
+    params(steel, ROAD, Some(ASPHALT), masses)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -866,6 +940,40 @@ mod tests {
                 let mut m = Model::new();
                 Building::build(&p, &site, &mut m);
                 assert!(m.tris() <= 2000, "{kind:?} seed {seed} within budget");
+            }
+        }
+    }
+
+    #[test]
+    fn turret_and_plant_design_valid_buildings_and_pyramid_top_caps_only_the_tallest_body() {
+        for size in [[12.0, 7.0, 9.0], [6.0, 14.0, 20.0]] {
+            for seed in 0..6 {
+                let site = Site {
+                    size,
+                    seed,
+                    budget: 2000,
+                };
+                for kind in [Kind::Turret, Kind::Plant, Kind::Tower] {
+                    let row = |features| KindParams {
+                        kind,
+                        front: None,
+                        style: None,
+                        features,
+                    };
+                    let plain = design(&row(Vec::new()), &site);
+                    check_up_to(&plain, DESIGN_MASSES)
+                        .unwrap_or_else(|e| panic!("{kind:?} {size:?} seed {seed}: {e}"));
+                    let capped = design(&row(vec![Feature::PyramidTop]), &site);
+                    check_up_to(&capped, DESIGN_MASSES)
+                        .unwrap_or_else(|e| panic!("{kind:?} cap {size:?} seed {seed}: {e}"));
+                    let cones = |d: &BuildingParams| {
+                        d.masses.iter().filter(|m| m.roof == Roof::Cone).count()
+                    };
+                    assert!(
+                        cones(&capped) <= cones(&plain) + 1,
+                        "{kind:?} seed {seed}: at most one more pointed roof"
+                    );
+                }
             }
         }
     }

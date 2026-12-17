@@ -117,6 +117,10 @@ pub enum Kind {
     Garage,
     /// A small lean-to on a pale pad (#2576).
     LeanTo,
+    /// A small octagonal tower under a pointed roof, on a low plinth sometimes (#2521).
+    Turret,
+    /// An industrial plant: a tall gantry frame, a round tank and low sheds (#2521).
+    Plant,
 }
 
 /// The architecture a row asks for: it sets the wall materials, roof forms and pitch.
@@ -171,6 +175,8 @@ pub enum Feature {
     Plaza,
     /// The assembly's drum is a half-round, not an octagon; other kinds ignore it.
     HalfDrum,
+    /// The tallest body ends in a low pyramid roof (#2521).
+    PyramidTop,
 }
 
 /// What a kind-based row says.
@@ -357,6 +363,8 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::CourtOffice => block::court_office(f, site, &mut r),
         Kind::Assembly => block::assembly(f, site, &mut r, p.features.contains(&Feature::HalfDrum)),
         Kind::Secretariat => block::secretariat(f, site, &mut r),
+        Kind::Turret => block::turret(f, site, &mut r),
+        Kind::Plant => block::plant(f, site, &mut r),
         Kind::Garage => variants::garage(f, site, &mut r),
         Kind::LeanTo => variants::lean_to(f, site, &mut r),
         Kind::Depot => block::depot(f, site, &mut r),
@@ -546,6 +554,7 @@ const fn rise(feature: Feature) -> f32 {
         | Feature::Marquee
         | Feature::ChequerRoof
         | Feature::HalfDrum
+        | Feature::PyramidTop
         | Feature::Lawn
         | Feature::Plaza => 0.0,
     }
@@ -576,6 +585,13 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
         None => return,
     };
     let [mu0, mv0, mu1, mv1] = main_uv;
+    if has(Feature::PyramidTop)
+        && let Some(m) = b.masses.get_mut(main)
+        && Roof::Cone.fits(m.plan)
+    {
+        m.roof = Roof::Cone;
+        m.pitch = Some(0.14);
+    }
     let mid = |a: f32, b: f32| snap(f32::midpoint(a, b), 0.0, 1.0);
     let wall = b.wall;
     let top_of = |x: Feature| (body + rise(x)).min(1.0);
@@ -1332,7 +1348,7 @@ mod tests {
         r#"{ kind = "castle", style = "classical", features = ["twin_towers", "clock"] }"#,
     ];
 
-    const KINDS: [Kind; 34] = [
+    const KINDS: [Kind; 36] = [
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
@@ -1365,6 +1381,8 @@ mod tests {
         Kind::CourtOffice,
         Kind::Assembly,
         Kind::Secretariat,
+        Kind::Turret,
+        Kind::Plant,
         Kind::Garage,
         Kind::LeanTo,
     ];
@@ -1383,7 +1401,7 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 14] = [
+    const FEATURES: [Feature; 15] = [
         Feature::Lawn,
         Feature::Plaza,
         Feature::TwinTowers,
@@ -1398,6 +1416,7 @@ mod tests {
         Feature::Marquee,
         Feature::ChequerRoof,
         Feature::HalfDrum,
+        Feature::PyramidTop,
     ];
 
     /// Feature sets: none, each alone, every pair, and some threes.
