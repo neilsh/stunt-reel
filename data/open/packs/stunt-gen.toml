@@ -1388,10 +1388,25 @@ seed = 1762
 params = { kind = "tower", style = "modern" }
 
 [[recipe]]
+id = 0x07D2                    # ruined stone wall bowing toward the front
+recipe = "wall"
+params = { kind = "ruin_line" }
+
+[[recipe]]
 id = 0x07E1                    # mauve wall standing on the diagonal, dark doorway
 recipe = "wall"
 seed = 2017
 params = { kind = "diagonal", front = "n" }
+
+[[recipe]]
+id = 0x401B                    # small stage with a painted mountain back wall and footlights
+recipe = "wall"
+params = { kind = "mural_stage" }
+
+[[recipe]]
+id = 0x403B                    # olive flat wall canvas on a back frame, pale front trim
+recipe = "wall"
+params = { kind = "flat", style = "olive" }
 
 [[recipe]]
 id = 0x06EF                    # low block (kind-based, #2565)
