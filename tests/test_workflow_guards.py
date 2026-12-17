@@ -4,9 +4,10 @@
 The R2 staging steps, the pace token, the `check-films` job and the project-sync PAT job
 therefore require `github.ref == 'refs/heads/main'`. For the R2 credentials that guard is
 defense-in-depth only: the `stage` job's `r2-staging` protected environment, restricted to
-the main branch in the repository settings, is the hard boundary, and the credential-free
-`build` job receives no R2 secrets on any run (#2596). The project-sync guard remains
-defense-in-depth only, so its protected environment is the hard boundary there too (#2612).
+the main branch in the repository settings, is the hard boundary, and `build` references
+no R2 secret; the repository-level copies stay until cutover step 4 (#2596).
+The project-sync guard remains defense-in-depth only, so its protected environment is
+the hard boundary there too (#2612).
 The workflows are read as text, like `tests/test_ci_scope.py`; no YAML parser is a dependency.
 """
 
