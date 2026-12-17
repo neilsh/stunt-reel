@@ -660,13 +660,22 @@ if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
 fi
 log=/tmp/cloud-session-start.log
 echo "== $(date -u +%FT%TZ) $(git rev-parse --short HEAD 2>/dev/null) ==" >>"$log"
-if { DSH_FOREGROUND=1 bash .claude/cloud-setup.sh --cloud &&
+start_rc=0
+{ DSH_FOREGROUND=1 bash .claude/cloud-setup.sh --cloud &&
      mise run cloud-assets -- fetch --replace-unmarked &&
      mise run cloud-assets -- verify --cache && mise run game-builds &&
-     mise run superset-all; } >>"$log" 2>&1; then
-  echo "cloud-session-start: tools, game archives, game builds and SUPERSET.ALL ready (log: $log)"
+     mise run superset-all; } >>"$log" 2>&1 || start_rc=$?
+# The same minimal-PATH check install_dsh smokes with, so a missing dsh is visible in the
+# session-start output and not only in the log; the session still starts either way.
+if dsh_version="$(env PATH=/usr/local/bin:/usr/bin:/bin dsh --version 2>/dev/null)"; then
+  dsh_state="[dsh-setup] dsh $dsh_version ready"
 else
-  echo "cloud-session-start FAILED: tools, game archives, game builds or SUPERSET.ALL may be missing; see $log and mise run cloud-assets -- status"
+  dsh_state="[dsh-setup] dsh unavailable: not runnable from /usr/local/bin"
+fi
+if [ "$start_rc" -eq 0 ]; then
+  echo "cloud-session-start: tools, game archives, game builds and SUPERSET.ALL ready; $dsh_state (log: $log)"
+else
+  echo "cloud-session-start FAILED: tools, game archives, game builds or SUPERSET.ALL may be missing; $dsh_state; see $log and mise run cloud-assets -- status"
 fi
 # The cloud setup installs kache for the Rust build (#814) and warms an unwarmed store (a snapshot that kept
 # a warmed store makes this rerun skip the build). Export it to the session's
