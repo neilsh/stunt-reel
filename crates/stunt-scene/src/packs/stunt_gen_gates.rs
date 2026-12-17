@@ -248,7 +248,7 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
     let pack = stunt_gen_pack();
     for (row, (prop, _, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
         let kind = row.params.get("kind").and_then(toml::Value::as_str);
-        if row.recipe != "bridge" || !matches!(kind, Some("footbridge") | Some("pier_bent")) {
+        if row.recipe != "bridge" || !matches!(kind, Some("footbridge" | "pier_bent")) {
             continue;
         }
         let mut seen: Vec<[u8; 3]> = Vec::new();

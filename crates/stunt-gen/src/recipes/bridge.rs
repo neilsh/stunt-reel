@@ -1433,8 +1433,7 @@ mod tests {
             );
             assert!(
                 b[0] >= min[0] && b[0] <= max[0] && b[2] >= min[2] && b[2] <= max[2],
-                "brace end {:?} is under the deck footprint",
-                b
+                "brace end {b:?} is under the deck footprint"
             );
         }
         let mesh = build_row(
@@ -1599,7 +1598,7 @@ mod tests {
             "peak {peak} over ends {low}, {high}"
         );
         assert!((low - high).abs() < 1e-4, "both ends at the same height");
-        assert!(PEAK_BOARD_Z.windows(2).all(|pair| pair[0] < pair[1]));
+        assert!(PEAK_BOARD_Z.is_sorted_by(|a, b| a < b));
     }
 
     #[test]
