@@ -23,6 +23,7 @@
 - **Result**: mise invoked `<primary>/.cache/cargo/bin/rustup.exe`, which reported `could not create temp file ...\.rustup\tmp\...: Access is denied` before cargo ran.
   Mise's rust install entry for this checkout resolved through `E:\packages\cargo\bin`.
   `mise run fmt-check-rust` passed with `CARGO_HOME` naming that outside cache.
+  It also passed with its per-task `CARGO_HOME` in effect — the shared cache, `vars.cargo_home` (`mise.toml:107`) — while the shared `bin` still carried the Low labels (observed on review worktree 895bd7c, 2026-12-17).
 - **Verdict**: adopted: doctor probes `rustup.exe` as well as `cargo.exe` in the shared `bin`, because mise runs the rustup shim on that path.
-  Ruled out: the per-task `CARGO_HOME` in `mise.toml` (ADR 0013) triggers the rustup shim on its own; the passing `fmt-check-rust` run had that per-task setting in effect and still used the outside cache.
+  Ruled out: the per-task `CARGO_HOME` in `mise.toml` (ADR 0013) triggers the rustup shim on its own — it is the shared cache via `vars.cargo_home`, and `mise run fmt-check-rust` exited 0 with it in effect while the shared `bin` carried the Low labels (observed on review worktree 895bd7c, 2026-12-17), and also exited 0 with `CARGO_HOME` naming an outside cache.
 - **Lives in**: [`Windows ACL and integrity labels`](../../../docs/windows-acl.md#a-low-integrity-checkout-or-shared-cache).

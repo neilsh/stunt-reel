@@ -10,7 +10,7 @@ Under Windows Mandatory Integrity Control, a new process gets the minimum of the
 
 ### Symptoms
 
-- `mise run lint-rust` fails opening `target/check/debug/.cargo-build-lock` with `Access is denied` (#2677, 2026-12-15).
+- `mise run lint-rust` fails opening `target/check/debug/.cargo-build-lock` with `Access is denied` (#2677).
   Observed: when mise starts with `CARGO_HOME` naming the shared cache (`<primary>/.cache/cargo`) in its own environment, mise runs `$CARGO_HOME/bin/rustup.exe`.
   `mise.toml` already warns that a rustup shim there would run at the tree's low integrity and fail to reach `RUSTUP_HOME`.
   A Low-labeled shim therefore runs at Low integrity and cannot open the lock or write under `RUSTUP_HOME`.
@@ -52,16 +52,5 @@ The machine's owner, from their own terminal with no Rust task or uv command run
 Sandboxes also leave DACL entries, such as a capability-SID write grant and an `Everyone:(CI)(DENY)(DC)` delete-child deny stamp; removing the integrity label does not touch them.
 Do not use `srt-win acl forget` or any uninstall without first confirming what it removes.
 
-### Evidence
-
-Observed on `local-windows`, 2026-12-16, during #2677 and #2685:
-
-- `icacls <primary>` showed `Mandatory Label\Low Mandatory Level:(OI)(CI)(NW)` on the primary checkout root, inherited by `.cache/cargo`, `.cache/cargo/bin`, `.cache/uv`, and `.cache/uv/builds-v0`; `.cache\cargo\bin\cargo.exe` and `.venv\Scripts\ruff.exe` showed `Mandatory Label\Low Mandatory Level:(I)(NW)`.
-- `mise run doctor` reported `missing cargo: <selected cargo> cannot use shared shim <primary>/.cache/cargo/bin/cargo.exe (Mandatory Label\Low Mandatory Level); repair: docs/windows-acl.md` and exited 1.
-  The `.cargo-build-lock` failure itself was reported in #2677 on 2026-12-15 and not re-run in this session.
-- A minimal PEP 517 backend under uv 0.13.1 and 0.13.9 reported `Mandatory Label\Low Mandatory Level` inside the isolated build and failed `tempfile.mkstemp()` and writes to its project directory; with `--no-build-isolation` it reported Medium and succeeded; with `UV_CACHE_DIR` on a Medium path the isolated backend reported Medium and succeeded.
-  `uv run python -m ruff check ...` failed to initialize `.ruff_cache` with `Access is denied`.
-
 _Source: [2026-12-16: cargo shim and uv isolated-build failures share the primary Low label](../work/2026-12/2677_low-integrity-cache/journal.md#2026-12-16-cargo-shim-and-uv-isolated-build-failures-share-the-primary-low-label)._
-_Source: [2026-12-17: mise runs the shared rustup shim from the shared cache](../work/2026-12/2677_low-integrity-cache/journal.md#2026-12-17-mise-runs-the-shared-rustup-shim-from-the-shared-cache)._
 _Source: [the 2026-11-01 low-integrity virtualenv research note](../work/2026-11/windows-sandbox-integrity-label/windows-sandbox-integrity-label-2026-11-01.md)._
