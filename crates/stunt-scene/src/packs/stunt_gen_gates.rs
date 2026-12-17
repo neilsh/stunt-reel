@@ -226,9 +226,9 @@ fn every_stunt_gen_colour_is_near_the_island_palette() {
     assert!(far.is_empty(), "{}", far.join("\n"));
 }
 
-/// Every swatch and new `arched_bridge` recipe colour is within the palette bar and snaps to a
-/// palette entry that stays in its own hue family after the island recolouring, avoiding the
-/// dark-brown and olive entries that snap blue.
+/// Every swatch and new `arched_bridge` and `pole` recipe colour is within the palette bar and
+/// snaps to a palette entry that stays in its own hue family after the island recolouring,
+/// avoiding the dark-brown and olive entries that snap blue.
 #[test]
 fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
     let blue = blue_snap_entries();
@@ -247,7 +247,7 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
     }
     let pack = stunt_gen_pack();
     for (row, (prop, _, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
-        if row.recipe != "arched_bridge" {
+        if !matches!(row.recipe.as_str(), "arched_bridge" | "pole") {
             continue;
         }
         let mut seen: Vec<[u8; 3]> = Vec::new();

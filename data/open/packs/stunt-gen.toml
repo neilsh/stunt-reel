@@ -1422,3 +1422,34 @@ id = 0x05D8                    # pinkish-tan arched two-leg trestle bent (pilot,
 recipe = "arched_bridge"
 yaw = 0
 params = { kind = "pier_bent" }
+
+
+[[recipe]]
+id = 0x3F3A                    # four-way traffic light on a green pole (#2341)
+recipe = "pole"
+yaw = 0
+params = { kind = "traffic_light" }
+
+[[recipe]]
+id = 0x3F3F                    # street lamp with a night-lit head (#2341)
+recipe = "pole"
+yaw = 0
+params = { kind = "street_lamp" }
+
+[[recipe]]
+id = 0x3F40                    # globe lamp on a dark pedestal (#2341)
+recipe = "pole"
+yaw = 0
+params = { kind = "globe_lamp" }
+
+[[recipe]]
+id = 0x3F44                    # utility pole with a transformer (#2341)
+recipe = "pole"
+yaw = 0
+params = { kind = "utility_pole", features = ["transformer"] }
+
+[[recipe]]
+id = 0x4091                    # crimson siren with wires (#2341)
+recipe = "pole"
+yaw = 0
+params = { kind = "siren", features = ["wires"] }
