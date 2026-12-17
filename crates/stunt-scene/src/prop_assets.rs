@@ -2421,12 +2421,12 @@ mod tests {
         }
         let want = [
             ("floor", 1),
-            ("generated", 1960),
-            ("kenney", 17),
+            ("generated", 1940),
+            ("kenney", 16),
             ("people", 23),
             ("picks", 10),
-            ("sand3d", 137),
-            ("stunt-gen", 237),
+            ("sand3d", 86),
+            ("stunt-gen", 309),
         ];
         assert_eq!(counts.into_iter().collect::<Vec<_>>(), want);
         assert_eq!(floor, [0x0101]);
