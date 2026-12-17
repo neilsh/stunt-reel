@@ -159,6 +159,7 @@ Set these once in T3's **Settings**, for an [unattended run](../.agents/skills/r
 2. **Worktrees → Cleanup**, with the stunt-reel project selected: **Custom**, removing a worktree after merging; T3 counts a squash merge into `main` while the worktree is still at the PR's last commit, and keeps one with an active session or uncommitted changes.
    T3 leaves every policy off until set ([T3 docs](https://github.com/pingdotgg/t3code/blob/main/docs/user/project-settings.md)), so merged worktrees stay on disk; **Delete now** runs the enabled rules at once.
 3. **Permission mode:** Full access as the default for new threads (T3's initial default), so a coordinator and the children that inherit its mode run without approval prompts.
+   For a DeepSeek Harness launch, this does not set the provider's shell sandbox: pass `permission` in `modelSelection.options` (see [`harness/deepseek.md`](harness/deepseek.md)).
 
 ## Toolchain drift
 
@@ -179,6 +180,7 @@ git worktree list
 ```
 
 A `mise WARN tracking config: Access is denied` line is expected in a sandbox that denies writes outside the workspace: the per-config tracking record is host state, and mise continues without it.
+A `mise ERROR Access is denied` while recording a new config under `trusted-configs` exits 1 instead (observed on a scratch config under `workspace-write`), so run mise probes only with the repository's own trusted config or outside the sandbox.
 
 ## Known gaps
 

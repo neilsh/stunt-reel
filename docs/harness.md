@@ -133,6 +133,13 @@ Observed on `local-windows`, 2026-11-22, with Claude as the thread's provider:
 * **Where it works:** A new thread's worktree goes under the T3 home's `worktrees` folder (`~/.t3/worktrees/<project>/<name>`) unless [`harness-setup.md` § T3 Code](harness-setup.md#t3-code) moves it, on a `t3/` branch; it reaches the data root by configuration like any worktree ([ADR 0036](adr/0036-worktrees-reach-shared-state-by-configuration.md)).
 * **Settings:** Host settings live in the T3 home (`~/.t3`) and cannot be committed; a `t3.json` at the repository root would ship worktree checkout options, and none exists.
 
+Observed on `local-windows`, 2026-12-16, launching five `dsh` sibling threads from an `opencode` thread:
+
+* **Sibling launch:** `t3_thread_launch` creates a top-level thread, not a parent-linked child; without `workspaceStrategy` it defaults to the project root checkout, not the caller's worktree, and it sends the launcher no completion notice.
+  Choose `workspaceStrategy` deliberately, confirm the runtime mode before launching, and reconcile siblings by reading them with `t3_thread_read`; a lower-mode thread's `t3_thread_send` to a higher-mode parent fails with `runtime_mode_escalation_denied`.
+* **Provider options:** the thread mode and a provider's options are separate: a DeepSeek Harness launch with `modelSelection` but no `options` gets `workspace-write` even on a Full access thread ([`harness/deepseek.md`](harness/deepseek.md)).
+* **Tool surface:** launched DeepSeek Harness threads may expose only `orchestrator_capabilities` and `delegate_task`; when `tool_search` returns `unknown tool`, use the `T3_ACP_MCP_CALL` fallback in [`harness/deepseek.md`](harness/deepseek.md), and avoid dumping `env` or calling `t3 thread start` under a workspace-write sandbox.
+
 ## Windows PowerShell 5.1
 
 Any harness that shells out through the host's Windows PowerShell 5.1 meets its pitfalls (no `utf8NoBOM`, BOM-less UTF-8 reads, `;` for `&&`, quoting, bodies and one-offs from a file); they are on their own page, [`harness/powershell.md`](harness/powershell.md).
