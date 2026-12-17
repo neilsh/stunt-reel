@@ -28,6 +28,10 @@ pytestmark = pytest.mark.docs
 ADMISSION = "docs/adr/0002-stunt-core-may-take-small-dependencies.md"
 #: A dev-only admission (ADR 0010), which can never admit a runtime dependency.
 DEV_ONLY = "docs/adr/0010-python-scripts-may-take-well-established-dependencies.md"
+#: A dev-only admission (ADR 0058), which can never admit a Rust runtime dependency.
+DEV_ONLY_RUST = (
+    "docs/adr/0058-stunt-reel-is-repo-internal-tooling-that-may-take-dev-dependencies.md"
+)
 
 #: The seeded baseline: keys the ledger carried when it landed, with no admitting
 #: record at the declaration site. Pinned here so a new dependency cannot take
@@ -245,6 +249,20 @@ def test_a_dev_only_admission_for_a_new_runtime_dependency_fails(tmp_path: Path)
     _ledger(
         tmp_path,
         [_entry("python", "pyproject.toml", "requests", "runtime", admission=DEV_ONLY)],
+    )
+
+    problems = _problems(tmp_path)
+
+    assert any("dev-group" in problem for problem in problems)
+
+
+def test_a_dev_only_admission_for_a_new_rust_runtime_dependency_fails(tmp_path: Path) -> None:
+    _workspace(tmp_path)
+    _write(tmp_path / DEV_ONLY_RUST, "# a dev-only admission\n")
+    _crate(tmp_path, '\n[dependencies]\nleftpad = "1"\n')
+    _ledger(
+        tmp_path,
+        [_entry("rust", "crates/aaa/Cargo.toml", "leftpad", "runtime", admission=DEV_ONLY_RUST)],
     )
 
     problems = _problems(tmp_path)

@@ -37,8 +37,8 @@ _RUST_CATEGORIES = {
 }
 _NPM_CATEGORIES = {"dependencies": "runtime", "devDependencies": "dev"}
 
-#: Admissions that admit a Python dependency in the dev group only, so they can
-#: never admit a ``[project]`` runtime dependency: ADR 0010 keeps the shipped
+#: Admissions that admit a dependency in a dev group only, so they can never
+#: admit a runtime dependency in any ecosystem: ADR 0010 keeps the shipped
 #: wheel free of runtime dependencies, and ADR 0058 amends it for the dev group
 #: only, recording that a runtime dependency needs its own record.
 DEV_ONLY_ADMISSIONS = frozenset(
@@ -355,11 +355,7 @@ def problems_for(root: Path, baseline_keys: frozenset[Key]) -> list[str]:
                     f"admission entry {format_key(key)} names admitting record "
                     f"{entry.admission!r}, which is not a file in this repository"
                 )
-            if (
-                entry.ecosystem == "python"
-                and entry.category == "runtime"
-                and entry.admission in DEV_ONLY_ADMISSIONS
-            ):
+            if entry.category == "runtime" and entry.admission in DEV_ONLY_ADMISSIONS:
                 problems.append(
                     f"admission entry {format_key(key)} is a runtime dependency admitted only as a "
                     f"dev-group dependency by {entry.admission}: name the record that admits it at runtime"
