@@ -6,11 +6,12 @@
 //! footbridge hangs separate boards on a sagging curve between four corner posts with two hand
 //! ropes. The remaining kinds are flat road and plank decks, sloping ramp decks, a peaked plank
 //! ramp, an approach ramp on a two-leg bent, a braced span, a trestle bent, a notched pier wall,
-//! a pier block, a stepped abutment with an arch opening and an arched pier portal. Kind is the
-//! only row parameter.
+//! a pier block, a stepped abutment with an arch opening, an arched pier portal, a humped
+//! footbridge and an arched two-leg trestle bent. Kind is the only row parameter.
 
 use serde::Deserialize;
 
+use super::bridge_arched;
 use crate::parts::cable::{cable, sag_curve};
 use crate::parts::curved_band::curved_band;
 use crate::parts::planks::{BOARD_TRIS, planks};
@@ -56,6 +57,10 @@ pub enum Kind {
     Abutment,
     /// A pinkish arched pier portal: two legs, an arch band and a cap.
     Portal,
+    /// A humped footbridge: one curved deck band grounded at both approaches.
+    Footbridge,
+    /// A two-leg trestle bent: a narrower arch band under a cap, legs, feet and end blocks.
+    PierBent,
 }
 
 /// What a bridge row says.
@@ -256,9 +261,10 @@ const PORTAL_ARCH_Z1: f32 = 0.84;
 
 impl Recipe for Bridge {
     const NAME: &'static str = "bridge";
-    /// The smallest budget `check_recipe` accepts for every kind (kept at 12: each kind's first
-    /// child is a single closed solid, so lower budgets would not add outline geometry).
-    const FLOOR: u32 = 12;
+    /// The smallest budget `check_recipe` accepts for every kind: the arched pier bent's
+    /// lowest-detail closed assembly needs 120; the other kinds' first child is a single closed
+    /// solid, so lower budgets would not add outline geometry.
+    const FLOOR: u32 = 120;
     const FIT: FitMode = FitMode::Stretch;
     type Params = Params;
 
@@ -282,6 +288,8 @@ impl Recipe for Bridge {
             Kind::PierBlock => pier_block(bounds, &mut budget, m),
             Kind::Abutment => abutment(bounds, site.detail(), &mut budget, m),
             Kind::Portal => portal(bounds, site.detail(), &mut budget, m),
+            Kind::Footbridge => bridge_arched::footbridge(bounds, site.detail(), &mut budget, m),
+            Kind::PierBent => bridge_arched::pier_bent(bounds, site.detail(), &mut budget, m),
         }
     }
 }
@@ -980,9 +988,16 @@ fn portal(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::bridge_arched::{
+        BENT, BENT_BAND_DEPTH, BENT_BAND_WIDTH, BENT_CAP_H, BENT_CROWN_OVERLAP, BENT_FOOT_H,
+        BENT_LEG_DEPTH, BENT_LEG_WIDTH, BENT_LEG_Z, FOOTBRIDGE, FOOTBRIDGE_DEPTH, bent_band,
+        bent_band_bounds, footbridge_band,
+    };
     use super::*;
+    use crate::solid::{cross, dot, facet};
     use crate::testing::{CheckOpts, RecipeCase, check_recipe};
     use std::collections::BTreeMap;
+    use stunt_core::world::OpenModelMesh;
 
     const TRUSS_DECK_ROW: &str = r#"{ kind = "truss_deck" }"#;
     const PILLAR_PAIR_ROW: &str = r#"{ kind = "pillar_pair" }"#;
@@ -998,8 +1013,10 @@ mod tests {
     const PIER_BLOCK_ROW: &str = r#"{ kind = "pier_block" }"#;
     const ABUTMENT_ROW: &str = r#"{ kind = "abutment" }"#;
     const PORTAL_ROW: &str = r#"{ kind = "portal" }"#;
+    const FOOTBRIDGE_ROW: &str = r#"{ kind = "footbridge" }"#;
+    const PIER_BENT_ROW: &str = r#"{ kind = "pier_bent" }"#;
 
-    const ALL_ROWS: [&str; 14] = [
+    const ALL_ROWS: [&str; 16] = [
         TRUSS_DECK_ROW,
         PILLAR_PAIR_ROW,
         ROPE_FOOTBRIDGE_ROW,
@@ -1014,6 +1031,8 @@ mod tests {
         PIER_BLOCK_ROW,
         ABUTMENT_ROW,
         PORTAL_ROW,
+        FOOTBRIDGE_ROW,
+        PIER_BENT_ROW,
     ];
 
     fn row(text: &str) -> toml::Value {
@@ -1039,6 +1058,78 @@ mod tests {
         }
     }
 
+    fn mesh_bounds(mesh: &OpenModelMesh) -> ([f32; 3], [f32; 3]) {
+        let mut lo = [f32::INFINITY; 3];
+        let mut hi = [f32::NEG_INFINITY; 3];
+        for (corners, _) in &mesh.triangles {
+            for p in corners {
+                for axis in 0..3 {
+                    lo[axis] = lo[axis].min(p[axis]);
+                    hi[axis] = hi[axis].max(p[axis]);
+                }
+            }
+        }
+        (lo, hi)
+    }
+
+    fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+        [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+    }
+
+    fn closed_and_outward(mesh: &OpenModelMesh) -> bool {
+        if mesh.triangles.is_empty() {
+            return false;
+        }
+        let bits = |p: [f32; 3]| p.map(|v| if v.abs() > 0.0 { v.to_bits() } else { 0 });
+        let mut edges = Vec::with_capacity(mesh.triangles.len() * 3);
+        let mut volume = 0.0f32;
+        for (corners, _) in &mesh.triangles {
+            let normal = facet(*corners);
+            assert!(dot(normal, normal) > 1e-12, "degenerate triangle");
+            let [a, b, c] = *corners;
+            volume += dot(a, cross(b, c)) / 6.0;
+            let v = corners.map(bits);
+            edges.extend([(v[0], v[1]), (v[1], v[2]), (v[2], v[0])]);
+        }
+        edges.sort_unstable();
+        let unique = edges.windows(2).all(|pair| pair.first() != pair.last());
+        unique
+            && edges
+                .iter()
+                .all(|&(a, b)| edges.binary_search(&(b, a)).is_ok())
+            && volume > 0.0
+    }
+
+    fn segment_hits(mesh: &OpenModelMesh, start: [f32; 3], end: [f32; 3]) -> bool {
+        let dir = sub(end, start);
+        for (corners, _) in &mesh.triangles {
+            let [a, b, c] = *corners;
+            let e1 = sub(b, a);
+            let e2 = sub(c, a);
+            let h = cross(dir, e2);
+            let det = dot(e1, h);
+            if det.abs() < 1e-9 {
+                continue;
+            }
+            let inv = 1.0 / det;
+            let s = sub(start, a);
+            let u = inv * dot(s, h);
+            if !(0.0..=1.0).contains(&u) {
+                continue;
+            }
+            let q = cross(s, e1);
+            let v = inv * dot(dir, q);
+            if v < 0.0 || u + v > 1.0 {
+                continue;
+            }
+            let t = inv * dot(e2, q);
+            if (0.0..=1.0).contains(&t) {
+                return true;
+            }
+        }
+        false
+    }
+
     /// One connected triangle component of a finished mesh.
     struct Component {
         lo: [f32; 3],
@@ -1055,7 +1146,7 @@ mod tests {
         }
     }
 
-    fn components(mesh: &stunt_core::world::OpenModelMesh) -> Vec<Component> {
+    fn components(mesh: &OpenModelMesh) -> Vec<Component> {
         fn find(parent: &mut [usize], mut i: usize) -> usize {
             while parent[i] != i {
                 parent[i] = parent[parent[i]];
@@ -1122,6 +1213,8 @@ mod tests {
             case("pier-block", PIER_BLOCK_ROW),
             case("abutment", ABUTMENT_ROW),
             case("portal", PORTAL_ROW),
+            case("footbridge", FOOTBRIDGE_ROW),
+            case("pier-bent", PIER_BENT_ROW),
         ];
         check_recipe::<Bridge>(
             &cases,
@@ -1142,6 +1235,8 @@ mod tests {
                 (60, 1),
                 (20, 2),
                 (12, 0),
+                (44, 1),
+                (174, 1),
             ],
             CheckOpts {
                 fit: Bridge::FIT,
@@ -1160,6 +1255,7 @@ mod tests {
             "{}",
             r#"{ kind = "arch" }"#,
             r#"{ kind = "truss_deck", bays = 4 }"#,
+            r#"{ kind = "footbridge", rise = 1.0 }"#,
         ] {
             let err = check_row(Bridge::NAME, row(bad)).expect_err(bad);
             assert!(err.to_string().contains(Bridge::NAME), "{bad}: {err}");
@@ -1504,5 +1600,267 @@ mod tests {
         );
         assert!((low - high).abs() < 1e-4, "both ends at the same height");
         assert!(PEAK_BOARD_Z.windows(2).all(|pair| pair[0] < pair[1]));
+    }
+
+    #[test]
+    fn folded_output_matches_the_pinned_arched_recipe_mesh() {
+        let cases = [
+            (
+                "footbridge",
+                FOOTBRIDGE_ROW,
+                [1.0, 2.0, 10.0],
+                2000,
+                100,
+                [-0.5, 0.0, -5.0],
+                [0.5, 2.0, 5.0],
+            ),
+            (
+                "footbridge",
+                FOOTBRIDGE_ROW,
+                [1.0, 2.0, 10.0],
+                150,
+                36,
+                [-0.5, 0.0, -5.0],
+                [0.5, 2.0, 5.0],
+            ),
+            (
+                "pier-bent",
+                PIER_BENT_ROW,
+                [3.0, 10.3, 12.0],
+                2000,
+                184,
+                [-1.5, 0.0, -6.0],
+                [1.5, 10.3, 6.0],
+            ),
+            (
+                "pier-bent",
+                PIER_BENT_ROW,
+                [3.0, 10.3, 12.0],
+                150,
+                120,
+                [-1.5, 0.0, -6.0],
+                [1.5, 10.3, 6.0],
+            ),
+        ];
+        let round = |v: [f32; 3]| v.map(|x| (x * 1e4).round() / 1e4);
+        for (label, text, size, budget, want_tris, want_lo, want_hi) in cases {
+            let mesh = build_row(Bridge::NAME, row(text), &site(size, budget))
+                .unwrap_or_else(|err| panic!("{label} budget {budget}: {err}"));
+            let (lo, hi) = mesh_bounds(&mesh);
+            let what = format!("{label} budget {budget}");
+            assert_eq!(mesh.triangles.len(), want_tris, "{what}: triangle count");
+            assert_eq!(round(lo), want_lo, "{what}: lower bounds");
+            assert_eq!(round(hi), want_hi, "{what}: upper bounds");
+        }
+    }
+
+    #[test]
+    fn footbridge_grounds_at_both_approaches_with_a_clear_underpass() {
+        let size = [1.0, 2.0, 10.0];
+        let mesh = build_row(Bridge::NAME, row(FOOTBRIDGE_ROW), &site(size, 440))
+            .expect("footbridge builds");
+        assert!(mesh.triangles.len() <= 440, "within budget");
+        assert!(mesh.keep_orientation, "kept orientation");
+        assert_eq!(mesh.yaw_quarters, 0, "yaw 0");
+        let (lo, hi) = mesh_bounds(&mesh);
+        for (axis, want_lo, want_hi) in [(0, -0.5, 0.5), (1, 0.0, 2.0), (2, -5.0, 5.0)] {
+            assert!(
+                (lo[axis] - want_lo).abs() < 1e-4 && (hi[axis] - want_hi).abs() < 1e-4,
+                "axis {axis}: {lo:?}..{hi:?}"
+            );
+        }
+        assert!(closed_and_outward(&mesh), "closed and outward");
+        let verts = || mesh.triangles.iter().flat_map(|(t, _)| t.iter().copied());
+        for end in [-5.0f32, 5.0] {
+            let foot_min = verts()
+                .filter(|p| (p[2] - end).abs() < 1e-3)
+                .map(|p| p[1])
+                .fold(f32::INFINITY, f32::min);
+            assert!(foot_min.abs() <= 1e-4, "approach at z {end}: {foot_min}");
+        }
+        let top_at = |z: f32| {
+            verts()
+                .filter(|p| (p[2] - z).abs() < 1e-3)
+                .map(|p| p[1])
+                .fold(f32::MIN, f32::max)
+        };
+        assert!(top_at(0.0) > top_at(4.9) + 0.5, "humped walking surface");
+        assert!(
+            !segment_hits(&mesh, [0.0, 0.02, 0.0], [0.0, 1.65, 0.0]),
+            "open under the crown"
+        );
+    }
+
+    #[test]
+    fn pier_bent_has_two_grounded_supports_a_connected_crown_and_open_between_legs() {
+        let size = [3.0, 10.3, 12.0];
+        let mesh =
+            build_row(Bridge::NAME, row(PIER_BENT_ROW), &site(size, 1740)).expect("bent builds");
+        assert!(mesh.triangles.len() <= 1740, "within budget");
+        assert!(mesh.keep_orientation, "kept orientation");
+        assert_eq!(mesh.yaw_quarters, 0, "yaw 0");
+        let (lo, hi) = mesh_bounds(&mesh);
+        for (axis, want_lo, want_hi) in [(0, -1.5, 1.5), (1, 0.0, 10.3), (2, -6.0, 6.0)] {
+            assert!(
+                (lo[axis] - want_lo).abs() < 1e-4 && (hi[axis] - want_hi).abs() < 1e-4,
+                "axis {axis}: {lo:?}..{hi:?}"
+            );
+        }
+        assert!(closed_and_outward(&mesh), "closed and outward");
+        let verts = || mesh.triangles.iter().flat_map(|(t, _)| t.iter().copied());
+        for (lo_z, hi_z) in [(-6.0f32, -2.5f32), (2.5, 6.0)] {
+            let support_min = verts()
+                .filter(|p| p[2] >= lo_z && p[2] <= hi_z)
+                .map(|p| p[1])
+                .fold(f32::INFINITY, f32::min);
+            assert!(
+                support_min.abs() <= 1e-4,
+                "support {lo_z}..{hi_z}: {support_min}"
+            );
+        }
+        let leg_inner = size[2] * (BENT_LEG_Z - BENT_LEG_DEPTH / 2.0);
+        assert!(
+            !segment_hits(&mesh, [0.0, 0.05, 0.0], [0.0, 8.45, 0.0]),
+            "open under the arch crown"
+        );
+        assert!(
+            !segment_hits(
+                &mesh,
+                [0.0, size[1] * BENT_FOOT_H + 0.2, -(leg_inner - 0.5)],
+                [0.0, size[1] * BENT_FOOT_H + 0.2, leg_inner - 0.5]
+            ),
+            "open between the legs"
+        );
+        let cap_base = size[1] * (1.0 - BENT_CAP_H);
+        let band_top = cap_base + size[1] * BENT_CROWN_OVERLAP;
+        let band_half_w = size[0] * BENT_BAND_WIDTH / 2.0;
+        let crown_contact = verts().any(|p| {
+            (p[0].abs() - band_half_w).abs() < 1e-3
+                && (p[1] - band_top).abs() < 1e-3
+                && p[2].abs() < 1e-3
+        });
+        assert!(crown_contact, "band crown reaches the cap at mid-span");
+        assert!(
+            band_top > cap_base,
+            "the arch crown overlaps the cap: {band_top} vs {cap_base}"
+        );
+        let foot_h = size[1] * BENT_FOOT_H;
+        let leg_offset = size[2] * BENT_LEG_Z;
+        for sign in [-1.0f32, 1.0] {
+            let leg_z = sign * leg_offset;
+            assert!(
+                verts().any(|p| {
+                    (p[1] - foot_h).abs() < 1e-4
+                        && (p[2] - leg_z).abs() < size[2] * BENT_LEG_DEPTH / 2.0
+                        && p[0].abs() <= size[0] * BENT_LEG_WIDTH / 2.0
+                }),
+                "leg {sign} meets its foot at y {foot_h}"
+            );
+            assert!(
+                verts().any(|p| {
+                    (p[1] - cap_base).abs() < 1e-4
+                        && (p[2] - leg_z).abs() < size[2] * BENT_LEG_DEPTH / 2.0
+                        && p[0].abs() <= size[0] * BENT_LEG_WIDTH / 2.0
+                }),
+                "leg {sign} meets the cap at y {cap_base}"
+            );
+        }
+    }
+
+    #[test]
+    fn both_kinds_use_the_curved_band_part() {
+        let bounds = Box3::from_size([4.0, 6.0, 4.0]).expect("a box");
+        let detail = Detail::from_budget(440);
+        let footbridge_band = footbridge_band(bounds, detail);
+        let footbridge_size = footbridge_band.bounds().expect("band").size();
+        let mut footbridge = Model::new();
+        Bridge::build(
+            &Params {
+                kind: Kind::Footbridge,
+            },
+            &site([4.0, 6.0, 4.0], 440),
+            &mut footbridge,
+        );
+        let direct = footbridge.finish_with([4.0, 6.0, 4.0], FitMode::Exact);
+        let shared = footbridge_band.finish_with([4.0, 6.0, 4.0], FitMode::Exact);
+        assert_eq!(
+            direct, shared,
+            "footbridge uses the shared curved_band helper"
+        );
+        let direct_band = curved_band(
+            bounds,
+            bounds.height() * (1.0 - FOOTBRIDGE_DEPTH),
+            bounds.height() * FOOTBRIDGE_DEPTH,
+            detail,
+            FOOTBRIDGE,
+        )
+        .finish_with([4.0, 6.0, 4.0], FitMode::Exact);
+        assert_eq!(
+            direct, direct_band,
+            "footbridge matches curved_band directly"
+        );
+
+        let bent_band = bent_band(bounds, detail);
+        let bent_size = bent_band.bounds().expect("band").size();
+        let mut bent = Model::new();
+        Bridge::build(
+            &Params {
+                kind: Kind::PierBent,
+            },
+            &site([4.0, 6.0, 4.0], 440),
+            &mut bent,
+        );
+        let total = bent.finish_with([4.0, 6.0, 4.0], FitMode::Exact);
+        let band = bent_band.finish_with([4.0, 6.0, 4.0], FitMode::Exact);
+        let direct_bent_box = bent_band_bounds(bounds);
+        let direct_bent_band = curved_band(
+            direct_bent_box,
+            direct_bent_box.height() - bounds.height() * BENT_BAND_DEPTH,
+            bounds.height() * BENT_BAND_DEPTH,
+            detail,
+            BENT,
+        )
+        .finish_with([4.0, 6.0, 4.0], FitMode::Exact);
+        assert_eq!(
+            band, direct_bent_band,
+            "bent arch matches curved_band directly"
+        );
+        assert_eq!(
+            total.triangles[..band.triangles.len()],
+            band.triangles[..],
+            "bent starts with the shared curved_band helper"
+        );
+        assert_eq!(
+            total.corner_colours[..band.triangles.len()],
+            band.corner_colours[..]
+        );
+        assert_eq!(
+            total.corner_normals[..band.triangles.len()],
+            band.corner_normals[..]
+        );
+        assert!(
+            (0..3).any(|axis| (bent_size[axis] - footbridge_size[axis]).abs() > 0.5),
+            "the two kinds give the helper distinct bounds: {footbridge_size:?} vs {bent_size:?}"
+        );
+    }
+
+    #[test]
+    fn lower_budgets_stay_closed_within_budget() {
+        for kind in [Kind::Footbridge, Kind::PierBent] {
+            for size in [[1.0, 2.0, 10.0], [3.0, 10.3, 12.0]] {
+                for budget in [Bridge::FLOOR, 200, 440, 1740, 2000] {
+                    let params = Params { kind };
+                    let site = site(size, budget);
+                    let mut m = Model::new();
+                    Bridge::build(&params, &site, &mut m);
+                    let mesh = m.finish_with(size, FitMode::Stretch);
+                    assert!(
+                        u32::try_from(mesh.triangles.len()).expect("fits") <= budget,
+                        "{kind:?} {size:?} budget {budget}"
+                    );
+                    assert!(closed_and_outward(&mesh), "{kind:?} {budget}");
+                }
+            }
+        }
     }
 }

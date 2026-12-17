@@ -1413,13 +1413,13 @@ params = { kind = "tower", style = "modern" }
 
 [[recipe]]
 id = 0x058A                    # olive-brown humped footbridge (pilot, #2637)
-recipe = "arched_bridge"
+recipe = "bridge"
 yaw = 0
 params = { kind = "footbridge" }
 
 [[recipe]]
 id = 0x05D8                    # pinkish-tan arched two-leg trestle bent (pilot, #2637)
-recipe = "arched_bridge"
+recipe = "bridge"
 yaw = 0
 params = { kind = "pier_bent" }
 

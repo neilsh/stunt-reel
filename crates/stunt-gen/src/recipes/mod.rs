@@ -1,8 +1,8 @@
 //! Built-in recipes by family.
 
-pub mod arched_bridge;
 pub mod bin;
 pub mod bridge;
+mod bridge_arched;
 pub mod building;
 pub mod channel;
 pub mod monument;

@@ -239,7 +239,6 @@ register_recipes!(
     crate::recipes::ramp::Ramp,
     crate::recipes::bin::Bin,
     crate::recipes::wall::Wall,
-    crate::recipes::arched_bridge::ArchedBridge,
     crate::recipes::bridge::Bridge,
 );
 
@@ -421,15 +420,7 @@ mod tests {
         assert_eq!(
             RECIPES,
             [
-                "tree",
-                "building",
-                "channel",
-                "monument",
-                "ramp",
-                "bin",
-                "wall",
-                "arched_bridge",
-                "bridge",
+                "tree", "building", "channel", "monument", "ramp", "bin", "wall", "bridge",
             ]
         );
     }
