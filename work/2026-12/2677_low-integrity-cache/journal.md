@@ -15,3 +15,14 @@
 - **Verdict**: both failures have one cause: the primary checkout's Low mandatory label is inherited by the shared caches, and Windows runs a Low-labeled executable at Low integrity, which cannot write Medium directories or the OS temporary directory.
   The #2685 hypothesis of a uv 0.13.1-only sandbox bug or a harness-shell interaction is ruled out: uv 0.13.9 behaved the same, and a fresh Medium cache restored Medium integrity and writes.
 - **Lives in**: [`Windows ACL and integrity labels`](../../../docs/windows-acl.md#a-low-integrity-checkout-or-shared-cache).
+
+## 2026-12-17: mise runs the shared rustup shim from the shared cache
+
+- **Question**: with `CARGO_HOME` naming the shared cache in mise's own environment, which shared `bin` executable does mise invoke, and does the per-task `CARGO_HOME` in `mise.toml` trigger that path on its own (#2677)?
+- **Method**: on `local-windows`, read-only runs with `CARGO_HOME` naming `<primary>/.cache/cargo` in mise's own environment (`mise exec -- cargo --version`), a read of mise's rust install entry for this checkout, and `mise run fmt-check-rust` with `CARGO_HOME` naming an outside cache while the shared `bin` still carried the Low label.
+- **Result**: mise invoked `<primary>/.cache/cargo/bin/rustup.exe`, which reported `could not create temp file ...\.rustup\tmp\...: Access is denied` before cargo ran.
+  Mise's rust install entry for this checkout resolved through `E:\packages\cargo\bin`.
+  `mise run fmt-check-rust` passed with `CARGO_HOME` naming that outside cache.
+- **Verdict**: adopted: doctor probes `rustup.exe` as well as `cargo.exe` in the shared `bin`, because mise runs the rustup shim on that path.
+  Ruled out: the per-task `CARGO_HOME` in `mise.toml` (ADR 0013) triggers the rustup shim on its own; the passing `fmt-check-rust` run had that per-task setting in effect and still used the outside cache.
+- **Lives in**: [`Windows ACL and integrity labels`](../../../docs/windows-acl.md#a-low-integrity-checkout-or-shared-cache).

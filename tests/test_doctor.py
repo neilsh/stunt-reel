@@ -149,6 +149,27 @@ def test_a_low_integrity_shared_cargo_shim_exits_1(
     ) in lines
 
 
+def test_a_low_integrity_shared_rustup_shim_exits_1(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    rustup = tmp_path / "cache" / "cargo" / "bin" / "rustup.exe"
+    rustup.parent.mkdir(parents=True)
+    rustup.write_text("", encoding="utf-8")
+    monkeypatch.setattr(doctor, "IS_WINDOWS", True)
+    monkeypatch.setattr(subprocess, "run", _fake_icacls(LOW_ICACLS))
+    monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(doctor, "find_icd", lambda: _icd(tmp_path))
+    _use_data_root(monkeypatch, _data_root(tmp_path))
+
+    assert doctor.main(["--cloud"]) == 1
+
+    lines = capsys.readouterr().out.splitlines()
+    assert (
+        f"missing cargo: /usr/bin/cargo cannot use shared shim {rustup} "
+        "(Mandatory Label\\Low Mandatory Level); repair: docs/windows-acl.md"
+    ) in lines
+
+
 def test_a_low_integrity_shared_cargo_shim_fails_without_cloud(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
