@@ -2,13 +2,16 @@
 """Check a checkout's tools and data, one line each, without starting or fetching anything.
 
 Prints ``ok <name>`` or ``missing <name>: <reason>`` for dsh, blender, the lavapipe Vulkan
-ICD, uv, and the data root's archives. ``uv`` is always required; ``--cloud`` also requires
-dsh, the ICD and the archives. Without ``--cloud`` blender and the archives are
-informational, and so is every other check but uv.
+ICD, uv, cargo and the data root's archives. ``uv`` is always required; ``cargo`` fails only
+on Windows when its selected executable cannot use the shared cargo cache's low-integrity
+``bin`` shim, in both plain and ``--cloud`` modes, and never fails when cargo is not on
+PATH. ``--cloud`` also requires dsh, the ICD and the archives. Without ``--cloud`` blender
+and the archives are informational, and so is every other check but uv.
 
 Usage: ``mise run doctor -- [--cloud]``
 
-Exit status: 0 when every required check passes, 1 when one is missing.
+Exit status: 0 when every required check passes, 1 when one is missing or the shared cargo
+shim carries a Low integrity label.
 """
 
 from __future__ import annotations
@@ -16,10 +19,14 @@ from __future__ import annotations
 import argparse
 import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
 from stunt_reel import dataroot
+
+#: Whether this host is Windows; a seam for tests.
+IS_WINDOWS = sys.platform == "win32"
 
 #: The directories where Mesa installs its Vulkan ICD manifests, most local last.
 ICD_DIRS = (
@@ -57,6 +64,50 @@ def check_icd() -> str | None:
     return f"no lvp_icd*.json under {directories}, and VK_ICD_FILENAMES names none"
 
 
+def low_mandatory_label(icacls_output: str) -> bool:
+    """Whether *icacls_output*, from ``icacls``, reports a Low mandatory label."""
+    return any(
+        "Mandatory Label\\Low Mandatory Level" in line for line in icacls_output.splitlines()
+    )
+
+
+def _shared_cargo_shim() -> Path | None:
+    """The shared cache's Windows cargo shim, or ``None`` when there is none to probe."""
+    if not IS_WINDOWS:
+        return None
+    shim = dataroot.cache_root() / "cargo" / "bin" / "cargo.exe"
+    return shim if shim.is_file() else None
+
+
+def _has_low_label(shim: Path) -> bool:
+    """Whether ``icacls`` reports a Low mandatory label on *shim*; an error or no label is not Low."""
+    try:
+        result = subprocess.run(  # noqa: S603 - fixed argv, icacls resolved from PATH
+            ["icacls", str(shim)],  # noqa: S607 - icacls from PATH
+            capture_output=True,
+            text=True,
+            errors="replace",
+            check=False,
+        )
+    except OSError:
+        return False
+    return result.returncode == 0 and low_mandatory_label(result.stdout)
+
+
+def check_cargo() -> tuple[bool, str]:
+    """Whether the cargo check fails, and its diagnostic line, naming the selected cargo."""
+    cargo = shutil.which("cargo")
+    if cargo is None:
+        return False, "missing cargo: cargo is not on PATH"
+    shim = _shared_cargo_shim()
+    if shim is not None and _has_low_label(shim):
+        return True, (
+            f"missing cargo: {cargo} cannot use shared shim {shim} "
+            "(Mandatory Label\\Low Mandatory Level); repair: docs/windows-acl.md"
+        )
+    return False, f"ok cargo: {cargo}"
+
+
 def check_archives() -> str | None:
     """Why the data root's archives are missing, or ``None`` when it exists and is not empty."""
     root = dataroot.data_root()
@@ -88,13 +139,22 @@ def main(argv: list[str] | None = None) -> int:
         ("blender", check_executable("blender")),
         ("vulkan-icd", check_icd()),
         ("uv", check_executable("uv")),
-        ("archives", check_archives()),
     ):
         if reason is None:
             print(f"ok {name}")
             continue
         print(f"missing {name}: {reason}")
         if name in required:
+            failed = True
+    cargo_failed, cargo_line = check_cargo()
+    print(cargo_line)
+    failed = failed or cargo_failed
+    archives_reason = check_archives()
+    if archives_reason is None:
+        print("ok archives")
+    else:
+        print(f"missing archives: {archives_reason}")
+        if "archives" in required:
             failed = True
     return 1 if failed else 0
 

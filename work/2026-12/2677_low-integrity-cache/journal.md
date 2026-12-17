@@ -1,0 +1,17 @@
+# Journal: low-integrity cargo shim and uv build cache
+
+## 2026-12-16: cargo shim and uv isolated-build failures share the primary Low label
+
+- **Question**: why does `mise run lint-rust` fail opening `target/check/debug/.cargo-build-lock` with `Access is denied` while direct cargo can work (#2677), and why does uv's isolated build backend fail to find a usable temporary directory (#2685)?
+- **Method**: on `a6841445`, read-only `icacls` of the primary checkout and the shared cache, a minimal PEP 517 project with uv 0.13.1 and 0.13.9 run isolated, with `--no-build-isolation`, and with `UV_CACHE_DIR` on a Medium path; inside the backend, `whoami /groups` and writes to `tempfile.mkstemp()`, the cwd and the wheel directory.
+  Then `mise run doctor` and `uv sync --locked --all-groups` with `UV_NO_BUILD_ISOLATION=1`, `hatchling==1.33.0` and `editables==0.6` installed in `.venv`.
+- **Result**: `icacls` showed `Mandatory Label\Low Mandatory Level:(OI)(CI)(NW)` on `E:\git\stunt-reel`, inherited by `.cache\cargo`, `.cache\cargo\bin`, `.cache\uv` and `.cache\uv\builds-v0`; `.cache\cargo\bin\cargo.exe` and `.venv\Scripts\ruff.exe` showed `Mandatory Label\Low Mandatory Level:(I)(NW)`.
+  `mise run doctor` reported `missing cargo: ... cannot use shared shim ... (Mandatory Label\Low Mandatory Level); repair: docs/windows-acl.md` and exited 1.
+  Under the isolated build, uv 0.13.1 and 0.13.9 ran the backend at `Mandatory Label\Low Mandatory Level`; `tempfile.mkstemp()` failed `FileNotFoundError: No usable temporary directory found`, the cwd write failed `PermissionError`, and only the wheel-directory write (also under `builds-v0`) succeeded.
+  With `--no-build-isolation` the backend reported `Mandatory Label\Medium Mandatory Level` and all three writes succeeded; with `UV_CACHE_DIR` on a Medium path the isolated backend reported Medium and succeeded.
+  `uv run python -m ruff check ...` failed to initialize `.ruff_cache` with `Access is denied`.
+  With `UV_NO_BUILD_ISOLATION=1` and the two build packages in `.venv`, `uv sync --locked --all-groups` succeeded, and a later `uv sync` removed the build-only packages.
+  The #2677 `.cargo-build-lock` failure itself was reported on 2026-12-15 and not re-run in this session; the shim's Low label and the doctor diagnostic were observed here.
+- **Verdict**: both failures have one cause: the primary checkout's Low mandatory label is inherited by the shared caches, and Windows runs a Low-labeled executable at Low integrity, which cannot write Medium directories or the OS temporary directory.
+  The #2685 hypothesis of a uv 0.13.1-only sandbox bug or a harness-shell interaction is ruled out: uv 0.13.9 behaved the same, and a fresh Medium cache restored Medium integrity and writes.
+- **Lives in**: [`Windows ACL and integrity labels`](../../../docs/windows-acl.md#a-low-integrity-checkout-or-shared-cache).

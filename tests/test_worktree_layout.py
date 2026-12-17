@@ -259,10 +259,11 @@ _BUILDS = ('"cargo"', "parity_pipeline", "ensure_binary", "resolve_all")
 
 def _tasks_that_build(config: dict[str, Any]) -> list[str]:
     """The tasks that run cargo, directly or through a script that does."""
+    # doctor.py only checks which("cargo"); it never runs cargo or builds anything.
     scripts = {
         path.name
         for path in SCRIPTS.glob("*.py")
-        if path.name != "worktree_init.py"
+        if path.name not in ("worktree_init.py", "doctor.py")
         and any(needle in path.read_text(encoding="utf-8") for needle in _BUILDS)
     }
     return [

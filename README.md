@@ -73,6 +73,7 @@ Headless rendering, video and glTF export, reference capture and the parity loop
 | [`docs/quality-gate.md`](docs/quality-gate.md) | The gate's steps and scope, its pre-commit hook and CI, the test kinds, and the GPU and Windows `PermissionError` notes |
 | [`docs/modern-look.md`](docs/modern-look.md), [`modern-look-finishes.md`](docs/modern-look-finishes.md), [`modern-look-particles.md`](docs/modern-look-particles.md) | How `--look modern` draws a film: geometry, light, fog and sky; shadows, finishes and surface detail; explosions and smoke |
 | [`docs/toolchain.md`](docs/toolchain.md) | Running pinned tools, shared caches and target seeding, Python dependency policy and Renovate |
+| [`docs/windows-acl.md`](docs/windows-acl.md) | Windows mandatory integrity labels and ACL failures on checkouts and shared caches, diagnosis and owner repair |
 | [`docs/SPEC.md`](docs/SPEC.md) | Goals, invariants `[I1]`–`[I8]`, evidentiary tiers, verification matrix |
 | [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md), [`architecture-python.md`](docs/architecture-python.md) | Module routing to specification anchors and research notes (Rust, then Python) |
 | [`research/formats/INDEX.md`](research/formats/INDEX.md) | Format catalog and Kaitai layouts |

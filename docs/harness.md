@@ -102,13 +102,7 @@ What it confines, asks and gives you on this host is on its own page, [`harness/
 
 What it confines, asks and gives you, and what ships in `.claude/settings.json`, is on its own page, [`harness/claude-code.md`](harness/claude-code.md), including the Desktop app's Auto-fix and isolated-subagent behaviour.
 
-### A low-integrity virtualenv
-
-Seen once (2026-11-01): every `mise run` Python task failed with a bare `PermissionError` (`WinError 5` on `mkdir`) while PowerShell wrote the same paths.
-The checkout root carried an inheritable `Mandatory Label\Low`, which `.venv` inherited; `icacls .venv` shows it.
-The machine's owner removes it with `icacls <checkout> /setintegritylevel (OI)(CI)M` and recreates `.venv`.
-Removing the label from the T3 worktree root is an owner action, never an agent's; it is expected to fix the sandbox-only `test-py` failures workers hit (28 failures and 10 errors, `NtCreateDirectoryObject` `0xC0000022`, on #1275 and #1282), untested, at the cost of a weaker sandbox.
-Evidence and sources: [the research note](../work/2026-11/windows-sandbox-integrity-label/windows-sandbox-integrity-label-2026-11-01.md).
+Windows Low-integrity labels and ACL failures on checkouts and the shared cache, including the 2026-11-01 low-integrity virtualenv, are in [Windows ACL and integrity labels](windows-acl.md#a-low-integrity-checkout-or-shared-cache).
 
 ## Antigravity
 

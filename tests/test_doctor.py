@@ -3,12 +3,45 @@
 from __future__ import annotations
 
 import shutil
+import subprocess
+lazy from collections.abc import Callable
 lazy from pathlib import Path
 
 import doctor
-lazy import pytest
+import pytest  # eager: the fixture decorator resolves it at import time (TID255)
 
 from stunt_reel import dataroot
+
+pytestmark = pytest.mark.windows
+
+LOW_ICACLS = """\
+E:\\primary\\.cache\\cargo\\bin\\cargo.exe S-1-5-21-1:(I)(M)
+                                             BUILTIN\\Users:(I)(RX)
+                                             Mandatory Label\\Low Mandatory Level:(I)(NW)
+
+Successfully processed 1 files; Failed processing 0 files
+"""
+
+MEDIUM_ICACLS = """\
+E:\\primary\\.cache\\cargo\\bin\\cargo.exe S-1-5-21-1:(I)(M)
+                                             BUILTIN\\Users:(I)(RX)
+                                             Mandatory Label\\Medium Mandatory Level:(I)(NW)
+
+Successfully processed 1 files; Failed processing 0 files
+"""
+
+UNLABELLED_ICACLS = """\
+E:\\primary\\.cache\\cargo\\bin\\cargo.exe S-1-5-21-1:(I)(M)
+                                             BUILTIN\\Users:(I)(RX)
+
+Successfully processed 1 files; Failed processing 0 files
+"""
+
+
+@pytest.fixture(autouse=True)
+def _isolated_cache(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """Point the shared cache lookup at an empty directory, so no host cargo shim is probed."""
+    monkeypatch.setattr(dataroot, "cache_root", lambda: tmp_path / "cache")
 
 
 def _data_root(tmp_path: Path) -> Path:
@@ -31,6 +64,32 @@ def _use_data_root(monkeypatch: pytest.MonkeyPatch, root: Path) -> None:
     """Point the doctor's data-root lookup at *root*."""
     monkeypatch.setenv(dataroot.DATA_ENV, str(root))
     dataroot.data_root.cache_clear()
+
+
+def _fake_icacls(
+    output: str, returncode: int = 0
+) -> Callable[..., subprocess.CompletedProcess[str]]:
+    """A ``subprocess.run`` stand-in that reports *output* for ``icacls``."""
+
+    def run(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        assert argv[0] == "icacls"
+        return subprocess.CompletedProcess(argv, returncode, output, "")
+
+    return run
+
+
+def _shared_shim(tmp_path: Path) -> Path:
+    """Create the shared cache's cargo shim file and return its path."""
+    shim = tmp_path / "cache" / "cargo" / "bin" / "cargo.exe"
+    shim.parent.mkdir(parents=True)
+    shim.write_text("", encoding="utf-8")
+    return shim
+
+
+def test_low_mandatory_label_parser() -> None:
+    assert doctor.low_mandatory_label(LOW_ICACLS)
+    assert not doctor.low_mandatory_label(MEDIUM_ICACLS)
+    assert not doctor.low_mandatory_label(UNLABELLED_ICACLS)
 
 
 def test_a_missing_required_dsh_exits_1(
@@ -66,8 +125,123 @@ def test_a_complete_cloud_environment_exits_0(
         "ok blender",
         "ok vulkan-icd",
         "ok uv",
+        "ok cargo: /usr/bin/cargo",
         "ok archives",
     ]
+
+
+def test_a_low_integrity_shared_cargo_shim_exits_1(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    shim = _shared_shim(tmp_path)
+    monkeypatch.setattr(doctor, "IS_WINDOWS", True)
+    monkeypatch.setattr(subprocess, "run", _fake_icacls(LOW_ICACLS))
+    monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(doctor, "find_icd", lambda: _icd(tmp_path))
+    _use_data_root(monkeypatch, _data_root(tmp_path))
+
+    assert doctor.main(["--cloud"]) == 1
+
+    lines = capsys.readouterr().out.splitlines()
+    assert (
+        f"missing cargo: /usr/bin/cargo cannot use shared shim {shim} "
+        "(Mandatory Label\\Low Mandatory Level); repair: docs/windows-acl.md"
+    ) in lines
+
+
+def test_a_low_integrity_shared_cargo_shim_fails_without_cloud(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _shared_shim(tmp_path)
+    monkeypatch.setattr(doctor, "IS_WINDOWS", True)
+    monkeypatch.setattr(subprocess, "run", _fake_icacls(LOW_ICACLS))
+    monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
+
+    assert doctor.main([]) == 1
+
+    assert any(line.startswith("missing cargo:") for line in capsys.readouterr().out.splitlines())
+
+
+def test_non_low_or_unreadable_shared_shim_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _shared_shim(tmp_path)
+    root = _data_root(tmp_path)
+    for output, returncode in (
+        (MEDIUM_ICACLS, 0),
+        (UNLABELLED_ICACLS, 0),
+        ("Access is denied.\n", 1),
+    ):
+        monkeypatch.setattr(doctor, "IS_WINDOWS", True)
+        monkeypatch.setattr(subprocess, "run", _fake_icacls(output, returncode=returncode))
+        monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
+        monkeypatch.setattr(doctor, "find_icd", lambda: _icd(tmp_path))
+        _use_data_root(monkeypatch, root)
+
+        assert doctor.main(["--cloud"]) == 0
+        assert "ok cargo: /usr/bin/cargo" in capsys.readouterr().out.splitlines()
+
+
+def test_an_unavailable_icacls_does_not_fail_cargo(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _shared_shim(tmp_path)
+
+    def missing_icacls(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        raise FileNotFoundError(argv[0])
+
+    monkeypatch.setattr(doctor, "IS_WINDOWS", True)
+    monkeypatch.setattr(subprocess, "run", missing_icacls)
+    monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(doctor, "find_icd", lambda: _icd(tmp_path))
+    _use_data_root(monkeypatch, _data_root(tmp_path))
+
+    assert doctor.main(["--cloud"]) == 0
+    assert "ok cargo: /usr/bin/cargo" in capsys.readouterr().out.splitlines()
+
+
+def test_a_missing_shared_cargo_shim_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(doctor, "IS_WINDOWS", True)
+    monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(doctor, "find_icd", lambda: _icd(tmp_path))
+    _use_data_root(monkeypatch, _data_root(tmp_path))
+
+    assert doctor.main(["--cloud"]) == 0
+
+    assert "ok cargo: /usr/bin/cargo" in capsys.readouterr().out.splitlines()
+
+
+def test_a_non_windows_host_does_not_probe_the_shared_shim(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _shared_shim(tmp_path)
+    monkeypatch.setattr(doctor, "IS_WINDOWS", False)
+    monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(doctor, "find_icd", lambda: _icd(tmp_path))
+    _use_data_root(monkeypatch, _data_root(tmp_path))
+
+    assert doctor.main(["--cloud"]) == 0
+
+    assert "ok cargo: /usr/bin/cargo" in capsys.readouterr().out.splitlines()
+
+
+def test_a_missing_cargo_is_informational_even_in_cloud(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(
+        shutil,
+        "which",
+        lambda name: None if name == "cargo" else f"/usr/bin/{name}",
+    )
+    monkeypatch.setattr(doctor, "find_icd", lambda: _icd(tmp_path))
+    _use_data_root(monkeypatch, _data_root(tmp_path))
+
+    assert doctor.main(["--cloud"]) == 0
+
+    lines = capsys.readouterr().out.splitlines()
+    assert "missing cargo: cargo is not on PATH" in lines
 
 
 def test_a_missing_icd_is_required_in_cloud(
@@ -99,4 +273,5 @@ def test_without_cloud_blender_and_archives_are_informational(
     lines = capsys.readouterr().out.splitlines()
     assert any(line.startswith("missing blender:") for line in lines)
     assert any(line.startswith("missing archives:") for line in lines)
+    assert "missing cargo: cargo is not on PATH" in lines
     assert "ok uv" in lines

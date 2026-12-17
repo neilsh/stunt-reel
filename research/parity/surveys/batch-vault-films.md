@@ -86,8 +86,8 @@ Three things stood in the way before any of them scored:
 
 * **A low-integrity virtualenv.**
   The checkout root carries a Windows `Mandatory Label\Low` that `.venv` inherits, so its Python could not write `build\`, the data root or the temp directory, and each stage failed with `PermissionError`.
-  Running with `UV_PROJECT_ENVIRONMENT` pointed at a venv under the unlabelled `.cache\` works around it ([`docs/harness.md`](../../../docs/harness.md)); the label is the machine owner's to remove.
-  Since [ADR 0036](../../../docs/adr/0036-worktrees-reach-shared-state-by-configuration.md) `.cache\` holds no environment and `.venv` is the checkout's own again, so removing the label is the fix ([`docs/harness.md` § A low-integrity virtualenv](../../../docs/harness.md#a-low-integrity-virtualenv)).
+  Running with `UV_PROJECT_ENVIRONMENT` pointed at a venv under the unlabelled `.cache\` works around it ([`docs/windows-acl.md`](../../../docs/windows-acl.md)); the label is the machine owner's to remove.
+  Since [ADR 0036](../../../docs/adr/0036-worktrees-reach-shared-state-by-configuration.md) `.cache\` holds no environment and `.venv` is the checkout's own again, so removing the label is the fix ([`docs/windows-acl.md` § A low-integrity checkout or shared cache](../../../docs/windows-acl.md#a-low-integrity-checkout-or-shared-cache)).
 * **A stale binary.**
   The batch renders and scores with `target\release\stuntreel.exe` and never rebuilds it, so an old binary rejected the current render schema (`frame_file must be a basename`, `render schema 1`).
   Rebuilt with `cargo build --release -p stunt-cli`.
