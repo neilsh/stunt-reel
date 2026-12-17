@@ -29,6 +29,39 @@ Nothing here is a fact about Stunt Island.
   An issue with an escalated Haiku attempt goes to `Opus` at `medium` or above on every later claim, whatever its tier says.
   `heavy` work gets no Haiku-first attempt, though its simple bounded steps may use `Haiku` subagents as above, because its hard part is the diagnosis, where a cheaper model's plausible wrong answer costs more than it saves.
 * **A PR body names its route** in one line ([`worker-brief.md`](../.agents/skills/running-unattended/worker-brief.md) step 6), `Route: built by <model> · <tier label or no tier> · escalated: no | from <model> (<reason>: <clause>) · refactor: none | small | reviewed`, where `<reason>` is `gate`, `unplanned`, `context` or `review` and `<clause>` says what was missing, an escalation repeats the reason the stopped attempt reported (for `review`, the clause is the review comment URL), and a model Neil named is written `(named)` after it, so rework can be counted per tier and per reason from merged PRs (`refactor:` records the higher-tier refactor commit below, `small` or second-`reviewed`, and is `none` when there was none): rework rate = (escalated PRs + PRs needing a fix or revert within 14 days of merge) / PRs merged, where the 14 days is this policy's choice of window.
+  `built by` names the primary substantive implementation model: the model whose substantive implementation forms the merged base of the PR.
+  The coordinator, committer, pusher or PR opener does not change it, so a worker-built PR committed by a coordinator still names the worker's model.
+  Bounded review fixes (defined below) do not change it.
+  A full rewrite supersedes the base: the rewriting model becomes primary, with the stopped attempt still recorded by `escalated:` where that rule applies.
+  If severable substantive contributions from several models survive, the base builder is primary and each later substantive contributor is an additional builder.
+  Additional substantive builders are distinct models whose substantive implementation (code, tests or substantive doc claims) survives in the merged diff, beyond bounded fixes.
+  Name each additional builder in plain prose in the PR body, as a separate sentence such as "Also substantively built by Ember (the parser tests).".
+  Never write a second `Route:` line for an additional builder, and never put an additional builder inside `built by`.
+  A discarded stopped attempt is not an additional builder; `escalated:` already records it.
+  Builder participation tallies each distinct substantive implementation model once per PR: the primary from `Route:` plus each prose additional builder.
+  Aggregate builder-participation totals can therefore exceed the number of PRs.
+  That tally does not change the rework-rate denominator (PRs merged, above) or the Haiku-first attempt tally below.
+  Review is *bounded* when it is clean with no findings, or a short confirmation under the Review bullet below (a fix confined to the body at an unchanged SHA, or a wording fix at the same or a new SHA).
+  Review is also bounded when its fixes are in-scope nits changing under about 30 lines with no behaviour, test-expectation, public-signature, CLI-flag or file-path change (the Review bullet's nit rule; the *small* criteria below).
+  Bounded review leaves `built by` unchanged, needs no separate credit, and does not by itself change `refactor:`.
+  Review is *material* when its findings bring fixes to code, tests or substantive doc claims beyond that bound, including a behaviour or test-expectation change.
+  Credit material review work to the reviewer's model in plain prose in the PR body, as a separate sentence such as "Material review by Opus: ...".
+  Set `refactor: small` or `reviewed` when a higher-tier refactor commit was actually applied (below); material review alone leaves `refactor:` as the refactor rule gives (`none` when no such commit ran).
+  If a fresh session on the reviewer's model itself authors a substantive fix or refactor commit, that model is also an additional substantive builder in prose, tallied once per PR.
+  A reviewer who reviewed but did not author the fixes gets material-review credit, not builder participation.
+  Model names are free-form text before the first `·` (the regex in `python/scripts/pr_lint.py` accepts any non-`·` text): write the actual model, with variant or effort where useful, as in existing bodies (`dsh deepseek-flash`, `Opus`).
+  Write `(named)` after the model when Neil named it (above; [`worker-brief.md`](../.agents/skills/running-unattended/worker-brief.md) step 6).
+  Do not write a role (`coordinator`, `worker`, `reviewer`) or a harness name by itself when the model is known.
+  `note attribution:` is informational: a missing Claude Code attribution footer prints `note attribution: ... not an attribution line` as a listed note, never a failure (`python/scripts/pr_lint.py`; `python/stunt_reel/pr_body.py`), and it is unrelated to a `Route:` failure, which does fail unless `--hand` is passed for Neil's own PR.
+  A normal template body produced by another harness therefore shows the note without failing.
+  Filled examples, each followed by its scenario caption:
+  `Route: built by Ember · model-tier:medium · escalated: no · refactor: none` — a worker built it; the coordinator may commit, push and open the PR without changing `built by`.
+  `Route: built by Opus · model-tier:heavy · escalated: no · refactor: none` — with a plain-prose body sentence such as "Also substantively built by Ember (the parser tests)." if a second model authored substantive implementation that survived.
+  `Route: built by dsh (deepseek-flash, high) (named) · model-tier:medium · escalated: no · refactor: none` — Neil named the model.
+  `Route: built by Opus · model-tier:medium · escalated: from Haiku (unplanned: the plan names no test for a yawed camera) · refactor: none` — a Haiku attempt stopped; the redo model is primary.
+  `Route: built by dsh · model-tier:medium · escalated: no · refactor: small` — a higher-tier small refactor commit was applied.
+  `Route: built by Opus · model-tier:heavy · escalated: from Haiku (context: it reached the context limit) · refactor: reviewed` — escalation plus a reviewed refactor commit.
+  `Route: built by dsh · no tier · escalated: no · refactor: none` — no tier label; a bounded review (clean, wording fixes, or under-bound nit fixes) changes nothing above, and a material review is credited in a prose sentence such as "Material review by Opus: ..." with `refactor: none` unchanged unless a refactor commit ran.
   Haiku-first on `medium` was a trial counted by attempts, with rework = (escalated attempts + Haiku-built PRs fixed or reverted within 14 days of merge) / attempts and a stop at over 30% after 10 attempts; it ended on 2026-12-01, when the retro's count of `Route:` lines on merged PRs #1173 to #1471 found 16 of 25 `medium` attempts escalated (7 of 10 at the tenth, #1409), against 1 of 12 on `light`.
   The bar was passed before anyone counted, because the rule named no one to count it, so the unattended run's Shutdown summary now tallies Haiku first attempts and escalations per tier ([`loop-and-bounds.md`](../.agents/skills/running-unattended/loop-and-bounds.md) Shutdown step 4).
   `light` stays Haiku-first, and a revert of a Haiku-built `light` PR for a fault its review should have caught moves that tier's first review from the `reviewer` agent to a `heavy` reviewer.

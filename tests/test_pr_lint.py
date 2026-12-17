@@ -434,6 +434,35 @@ def test_a_route_line_with_no_tier_passes() -> None:
     assert pr_lint.route_failures(line + "\n") == []
 
 
+#: Filled ``Route:`` examples from ``docs/harness.md``'s policy bullet.
+ROUTE_EXAMPLES = (
+    "Route: built by Ember · model-tier:medium · escalated: no · refactor: none",
+    "Route: built by Opus · model-tier:heavy · escalated: no · refactor: none",
+    (
+        "Route: built by dsh (deepseek-flash, high) (named) · model-tier:medium · "
+        "escalated: no · refactor: none"
+    ),
+    (
+        "Route: built by Opus · model-tier:medium · escalated: from Haiku "
+        "(unplanned: the plan names no test for a yawed camera) · refactor: none"
+    ),
+    "Route: built by dsh · model-tier:medium · escalated: no · refactor: small",
+    (
+        "Route: built by Opus · model-tier:heavy · escalated: from Haiku "
+        "(context: it reached the context limit) · refactor: reviewed"
+    ),
+    "Route: built by dsh · no tier · escalated: no · refactor: none",
+)
+
+
+@pytest.mark.parametrize("line", ROUTE_EXAMPLES)
+def test_the_harness_route_examples_pass_and_stay_in_the_policy(line: str) -> None:
+    """Each filled example in ``docs/harness.md`` passes the linter it documents."""
+    text = (REPO_ROOT / "docs" / "harness.md").read_text(encoding="utf-8")
+    assert line in text
+    assert pr_lint.route_failures(line + "\n") == []
+
+
 def test_a_prose_variant_route_line_fails() -> None:
     variant = "Route: built by dsh; no escalation; refactor none"
     found = pr_lint.route_failures(variant + "\n")
