@@ -99,6 +99,7 @@ Do not add an `area:` label for incidental updates to cross-cutting index or rou
 | --- | --- |
 | `area:core` | `crates/stunt-core/`: format decoders, VFS, SOD VM, FLM, world and scenery |
 | `area:render` | `crates/stunt-render/`, `stunt-gltf/`, `stunt-cli/`: shaders, GPU pipeline, playback, export, and `research/render-perf/` notes |
+| `area:stunt-gen` | `crates/stunt-gen/` and `data/open/packs/stunt-gen.toml`: new procedural open-model recipes, reusable parts and pack rows ([ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)) |
 | `area:parity` | `crates/stunt-score/`, `stunt-parity/`, `bench`, `tac`, parity scripts, and `research/parity/`-owned work |
 | `area:re` | `research/formats/`, `research/*-exe/`, `.ksy` schemas, and RE scripts (`re_tool`, `debug_x`, `pair_builds`) |
 | `area:agents` | `.agents/`, `.claude/agents/`, `docs/agents/`, `docs/harness*`: skills, agent policy, triage workflow |
@@ -106,6 +107,8 @@ Do not add an `area:` label for incidental updates to cross-cutting index or rou
 | `area:docs` | `docs/` (spec, architecture, ADRs, how-tos), `AGENTS.md`, and `GLOSSARY.md` |
 | `area:site` | `site/`: research site, Starlight, and guides |
 | `area:class-agreement` | A flag in the lavapipe-versus-GPU class agreement (#908), applied by [`parity_agreement.py`](../../python/scripts/parity_agreement.py) |
+
+The older off-catalog `area:open-models` label is retired in favor of `area:stunt-gen` and the existing subsystem areas: new procedural recipes and parts use `area:stunt-gen`, legacy `open_model_gen` in `crates/stunt-core/` stays `area:core`, `docs/open-models/` stays `area:docs`, and open-model audit scripts and workflow use `area:tooling` and `area:agents`.
 
 ## Model roles
 
