@@ -44,9 +44,9 @@ pub struct Params {
 }
 
 /// The scoreboard's green legs.
-const SCORE_LEG: Colour = Colour::rgb(0x4a, 0x6a, 0x4a);
+const SCORE_LEG: Colour = Colour::rgb(0x50, 0x6a, 0x5c);
 /// The scoreboard's dark green board.
-const SCORE_BOARD: Colour = Colour::rgb(0x2c, 0x4a, 0x34);
+const SCORE_BOARD: Colour = Colour::rgb(0x44, 0x60, 0x50);
 /// The scoreboard's white bars and grid.
 const SCORE_WHITE: Colour = Colour::rgb(0xf0, 0xf0, 0xf0);
 /// The pennants' grey masts.
@@ -54,13 +54,13 @@ const PENNANT_MAST: Colour = Colour::rgb(0x8c, 0x8c, 0x8c);
 /// The first mast's red pennant.
 const PENNANT_RED: Colour = Colour::rgb(0xd0, 0x30, 0x30);
 /// The second mast's blue pennant.
-const PENNANT_BLUE: Colour = Colour::rgb(0x30, 0x50, 0xc0);
+const PENNANT_BLUE: Colour = Colour::rgb(0x40, 0x60, 0xc0);
 /// The third mast's gold pennant.
-const PENNANT_GOLD: Colour = Colour::rgb(0xe0, 0xa0, 0x20);
+const PENNANT_GOLD: Colour = Colour::rgb(0xd8, 0xa0, 0x40);
 /// The notice board's grey legs.
 const NOTICE_LEG: Colour = Colour::rgb(0x8c, 0x8c, 0x8c);
 /// The notice board's dark blue frame.
-const NOTICE_FRAME: Colour = Colour::rgb(0x20, 0x30, 0x60);
+const NOTICE_FRAME: Colour = Colour::rgb(0x3c, 0x50, 0x78);
 /// The notice board's off-white panel.
 const NOTICE_PANEL: Colour = Colour::rgb(0xf4, 0xf4, 0xf0);
 /// The notice board's grey bars.
@@ -338,14 +338,14 @@ mod tests {
                 "scoreboard",
                 SCOREBOARD_ROW,
                 [8.3f32, 18.3, 1.46],
-                [0x2c, 0x4a, 0x34],
+                [0x44, 0x60, 0x50],
                 0.6f32,
             ),
             (
                 "notice",
                 NOTICE_ROW,
                 [7.8f32, 19.5, 2.9],
-                [0x20, 0x30, 0x60],
+                [0x3c, 0x50, 0x78],
                 0.75f32,
             ),
         ] {
