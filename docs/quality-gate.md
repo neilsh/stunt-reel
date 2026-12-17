@@ -5,6 +5,27 @@ Independent steps run as concurrent lanes — cargo steps that share a target di
 `mise run check-rust` and `mise run check-py` run the same step list for one language, and `mise run check-docs` runs only the documentation tests (`test-py-docs`, the modules marked `docs`).
 A failing run's last line says what to run next: `fix: mise run fix` when a format or `lint-py` step failed, and `re-run: mise run check-rust` / `check-py` / `check-docs` for the half that failed (a scoped run never names itself).
 
+## Gate duration and harness timeouts
+
+Three limits bind a long gate run, and they are not interchangeable.
+`STEP_TIMEOUT_S = 1800` in [gate.py](../python/scripts/gate.py) is the gate's per-step kill limit: a step past it is killed, and it is neither a whole-gate budget nor a harness limit.
+Several lanes still have to finish inside whatever outer deadline the harness imposes, so a step can pass its own limit and the run can still be killed by the harness.
+The figures below are dated examples from this host on 2026-12-15, as reported in [#2680](https://github.com/neilsh/stunt-reel/issues/2680) (no logs attached, and warm or cold cache status not established).
+A #2668 gate passed in 571 s with `test-rust` at 571 s, and a #2669 gate passed in 386 s with `test-rust` at 385 s.
+An earlier #2669 run was killed at 900 s with `test-rust` still running.
+Treat these as examples from one host on one date, not as expected durations.
+The CI-runner cold and warm figures below (10m40 against 4m19) are not local-Windows expectations either.
+Background timeout behaviour depends on the mechanism, and neither behaviour described here applies to every harness.
+A command started in the background with an explicit timeout is still terminated at that timeout: the 2026-12-15 attestation in #2680 is a background command SIGTERMed at an explicit 120 s.
+DeepSeek Harness (dsh) is a different mechanism: its `run_in_background` job carries no deadline ([Timeouts](harness/deepseek.md#timeouts)).
+For a capped synchronous call, run the scoped half for what the branch touches instead of the full gate: `mise run check-docs` for a docs change, `mise run check-py` for a Python change, `mise run check-rust` for a Rust change.
+A scoped run is the route intended for a 600 s-capped call, such as DeepSeek Harness's synchronous cap ([Timeouts](harness/deepseek.md#timeouts)).
+It is not a guarantee that a scoped run finishes under a cap: a cold or contended run can still exceed it.
+For a full `mise run check`, use the harness's documented long-running or background path where one is documented.
+Where no verified long-running path is documented for a harness, the scoped command is the default route.
+On local Windows, run one gate at a time, and set `STUNT_GPU_SHARDS=1`, under contention or GPU watchdog trouble.
+The documented default stays 3 shards ([GPU tests](#gpu-tests)), unchanged by that advice.
+
 A GPU test that finds no usable adapter writes `[test] Skipping ...` straight to stderr, past `cargo test`'s capture, and passes; the gate counts those lines and prints `[gate] NOTE <n> adapter-test skip(s)` before the verdict when it counts any (some tests need a software adapter and skip on a GPU-only machine too); [Render on lavapipe](howto/render-on-lavapipe.md) names the driver that runs them.
 
 `mise run check` runs only what the branch touches ([ADR 0038](adr/0038-the-local-gate-runs-what-a-change-touches.md)).

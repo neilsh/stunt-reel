@@ -82,7 +82,9 @@ Nothing here is a fact about Stunt Island.
   On Claude Code a background subagent was seen to wake its lead twice, once with its report and once with a task notification, and the second turn rereads the lead's whole context to do nothing: the 2026-12-01 retro ([cost readouts](https://github.com/neilsh/stunt-reel/issues/1480#issuecomment-7303116861)) estimated about $0.08 to $0.15 a wake at a 150K to 220K Opus context, or roughly 10 to 20% of a queue session that ran 50 subagents in the background.
   Background is for work the lead carries on beside, such as two independent subagents at once, at the cost of blocking the lead until a foreground one returns.
 * **A subagent leaves nothing running when it reports.**
-  It runs the gate in the foreground (on Claude Code, with a 600 s timeout) and stops any background job or monitor before its report: on #578 a Haiku implementer's leftover monitors woke it after its report, and it reported three more times.
+  It runs the gate in the foreground where the harness offers a verified long-running path, and stops any background job or monitor before its report: on #578 a Haiku implementer's leftover monitors woke it after its report, and it reported three more times.
+  The 600 s figure once written here for Claude Code is unverified as a maximum ([`harness/claude-code.md`](harness/claude-code.md)).
+  Where no verified long-running path is documented, it runs the scoped command for what the branch touches, or the harness's documented background mechanism, following [Gate duration and harness timeouts](quality-gate.md#gate-duration-and-harness-timeouts).
 * **Approvals the user need not give.**
   * A fresh subagent reviews each spec or plan and the author revises it before presenting it, so the user sees the revised version.
   * A [startable](agents/issue-tracker.md#conventions) issue labelled `status:ready-for-agent` goes straight to a plan, or to implementation when it needs none; brainstorming is for the rest.
