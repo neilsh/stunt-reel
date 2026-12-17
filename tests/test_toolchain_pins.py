@@ -656,6 +656,29 @@ def test_the_cloud_dsh_install_is_locked_and_script_free() -> None:
             assert str(entry.get("integrity", "")).startswith("sha512-"), (
                 f"the lockfile entry for {name} records no sha512 integrity"
             )
+    # Three dsh packages pin undici 8.11.2 exactly; the high-severity advisories
+    # against it are fixed only from 8.12.2, so the manifest overrides undici to
+    # a patched release and a regeneration must keep that override.
+    overrides = manifest.get("overrides")
+    assert isinstance(overrides, dict), (
+        "tools/dsh/package.json must carry an overrides object, for undici"
+    )
+    assert set(overrides) == {"undici"}, (
+        "tools/dsh/package.json must carry exactly one override, for undici"
+    )
+    undici_pin = str(overrides["undici"])
+    assert re.fullmatch(r"8\.\d+\.\d+", undici_pin), (
+        f"the undici override must be an exact 8.x version, not {undici_pin!r}"
+    )
+    assert tuple(map(int, undici_pin.split("."))) >= (8, 12, 2), (
+        "the undici override must stay at or above 8.12.2, the first release "
+        "outside the high-severity advisory ranges against 8.11.2"
+    )
+    for name, entry in packages.items():
+        if name.endswith("node_modules/undici"):
+            assert entry["version"] == undici_pin, (
+                f"the lockfile's undici entry at {name} must be the override version"
+            )
     block = _install_dsh_block()
     assert "npm ci" in block
     assert "--ignore-scripts" in block
