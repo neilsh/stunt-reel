@@ -81,10 +81,24 @@ jobs:
           persist-credentials: false
       - name: Classify the changed paths
         id: scope
+        env:
+          BASE_REF: ${{ github.base_ref }}
         # Only the two expected lines reach the output, in that order; anything else fails
         # this job, and a failed scope runs every job below.
+        # The data flags exist only from this change on (#2656), so a base revision predating
+        # them rejects them as unrecognized; ask the base copy's own help which interface it
+        # carries, and until a base carries the data flags fall back to its scope CLI, which
+        # reads this checkout's git and manifests itself while still classifying with base
+        # code. The fallback first adds .trusted-base/ to git's local exclude, so the trusted
+        # checkout's files are not untracked changed paths of this pull request.
         run: |
-          out=$(python3 .trusted-base/python/scripts/gate.py scope --changed-paths-file "$RUNNER_TEMP/scope/changed.z" --cargo-toml "$GITHUB_WORKSPACE/Cargo.toml" --mise-toml "$GITHUB_WORKSPACE/mise.toml")
+          help=$(python3 .trusted-base/python/scripts/gate.py scope --help)
+          if [[ "$help" == *"--changed-paths-file"* ]]; then
+            out=$(python3 .trusted-base/python/scripts/gate.py scope --changed-paths-file "$RUNNER_TEMP/scope/changed.z" --cargo-toml "$GITHUB_WORKSPACE/Cargo.toml" --mise-toml "$GITHUB_WORKSPACE/mise.toml")
+          else
+            printf '%s\n' '.trusted-base/' >> "$(git rev-parse --git-path info/exclude)"
+            out=$(python3 .trusted-base/python/scripts/gate.py scope --base "origin/$BASE_REF")
+          fi
           echo "$out"
           fail=0
           while IFS= read -r line; do

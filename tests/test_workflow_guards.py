@@ -134,9 +134,21 @@ def test_open_model_budget_compares_with_the_base_copy_and_committed_baseline() 
     assert budget.index("Measure the pull request") < budget.index("rm -rf .trusted-base")
     assert budget.index("rm -rf .trusted-base") < budget.index("path: .trusted-base")
     compare = _step(budget, "Compare with main")
-    assert "uv run --locked python scripts/open_model_budget.py --compare-head" in compare
+    # The script lives at python/scripts/ in the base checkout; the buggy `python scripts/`
+    # path was the Errno 2 failure at 90e9cc1, after mise setup.
+    assert "uv run --locked python python/scripts/open_model_budget.py --compare-head" in compare
+    assert "python scripts/open_model_budget.py" not in compare
     assert "--baseline data/open/rules/baseline.json" in compare
     assert "--require-baseline" in compare
+    # Bootstrap (#2656 at 90e9cc1): the base revision predates --compare-head, so the base
+    # copy's own help gates the invocation and its absence fails distinctly at exit 2,
+    # naming the trusted baseline, instead of an unrecognized-arguments error.
+    assert "uv run --locked python python/scripts/open_model_budget.py --help" in compare
+    assert compare.index("open_model_budget.py --help") < compare.index(
+        "open_model_budget.py --compare-head"
+    )
+    assert "trusted baseline data/open/rules/baseline.json: missing on the base revision" in compare
+    assert "exit 2" in compare
     assert "open-model-budget-main" not in budget, "no cache-keyed shared baseline"
     assert "Restore main's figures" not in budget
     assert "Save main's figures" not in budget

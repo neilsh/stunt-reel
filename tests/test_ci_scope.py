@@ -91,6 +91,27 @@ def test_scope_runs_the_base_classifiers_copy_not_the_pull_requests() -> None:
     assert scope.count("persist-credentials: false") == 2
 
 
+def test_scope_detects_the_base_interface_and_falls_back_before_the_data_flags() -> None:
+    """#2656 at 90e9cc1: the base revision's gate.py predates the data flags this change adds
+    and rejects them as unrecognized, so the job asks the base copy's own help which interface
+    it carries. Until a base carries `--changed-paths-file` it falls back to that copy's older
+    scope CLI (`--base`), which reads this checkout's git and manifests itself while still
+    classifying with base code; `.trusted-base/` is locally excluded first so the trusted
+    checkout's files are not untracked changed paths."""
+    scope = _job("scope")
+    assert "python3 .trusted-base/python/scripts/gate.py scope --help" in scope
+    assert '[[ "$help" == *"--changed-paths-file"* ]]' in scope
+    assert (
+        'out=$(python3 .trusted-base/python/scripts/gate.py scope --base "origin/$BASE_REF")'
+        in scope
+    )
+    assert "info/exclude" in scope
+    assert "'.trusted-base/'" in scope
+    # The detection runs the base copy, never this checkout's gate.py.
+    assert "out=$(python3 python/scripts/gate.py" not in scope
+    assert "help=$(python3 python/scripts/gate.py" not in scope
+
+
 def test_the_scope_job_runs_without_a_toolchain_install() -> None:
     """`scope` reads git and the classifier, so the runner's own python3 runs it (ADR 0047)."""
     scope = _job("scope")
