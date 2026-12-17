@@ -23,6 +23,7 @@ resolved, or three consecutive polls of a pull fail to read.
 from __future__ import annotations
 
 import argparse
+import math
 import os
 import sys
 import time
@@ -107,7 +108,7 @@ def format_line(number: int, pull: Pull) -> str:
 
 def _positive_float(text: str) -> float:
     value = float(text)
-    if value <= 0:
+    if not math.isfinite(value) or value <= 0:
         raise argparse.ArgumentTypeError(f"must be > 0, not {text}")
     return value
 

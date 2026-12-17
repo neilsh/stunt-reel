@@ -145,7 +145,7 @@ def test_a_head_change_resets_the_pr_and_discards_the_old_failure(
     assert code == 0
     assert f"#{9} {HEAD2[:7]}" in out
     assert out.splitlines()[-2].startswith(f"#9 {HEAD2[:7]}")
-    assert "Scope" not in out.splitlines()[-2] or " 0 failed" in out.splitlines()[-2]
+    assert " 0 failed" in out.splitlines()[-2]
     assert out.splitlines()[-1] == "PASS"
 
 
@@ -309,9 +309,18 @@ def test_the_sleep_sees_the_default_and_an_overridden_interval(
 
 
 @pytest.mark.parametrize(
-    "argv", [["9", "--interval", "0"], ["9", "--timeout", "0"], ["9", "--timeout", "-1"]]
+    "argv",
+    [
+        ["9", "--interval", "0"],
+        ["9", "--timeout", "0"],
+        ["9", "--timeout", "-1"],
+        ["9", "--interval", "nan"],
+        ["9", "--interval", "inf"],
+        ["9", "--timeout", "nan"],
+        ["9", "--timeout", "inf"],
+    ],
 )
-def test_non_positive_interval_or_timeout_is_rejected(argv: list[str]) -> None:
+def test_non_positive_or_nonfinite_interval_or_timeout_is_rejected(argv: list[str]) -> None:
     with pytest.raises(SystemExit) as exc:
         cli.main(argv, read=_Reader({9: [OK]}), now=_Clock().now, sleep=lambda _s: None)
     assert exc.value.code == 2
