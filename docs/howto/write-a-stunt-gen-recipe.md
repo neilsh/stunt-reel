@@ -61,7 +61,7 @@ params = { kind = "footbridge" }
   The older `tree` recipe predates this and takes `species`, `lobes` and colours instead.
   A row never gives a piece's size or place.
 - Colours, counts and boxes are chosen by eye from the prop sheet, never read from the game shape.
-  A value read off a game shape's faces or vertices (a face dump, a copied face colour, a fraction measured off faces) needs Neil's decision card and a line in `NOTICE.md` § Game-derived data before it merges ([provenance](../open-models/provenance.md), #2507).
+  A value read off a game shape's faces or vertices (a face dump, a copied face colour, a fraction measured off faces) needs Neil's recorded approval (asked on a decision card, linked in the PR body) and a line in `NOTICE.md` § Game-derived data before it merges ([provenance](../open-models/provenance.md), #2507).
 - Colours land in the island palette, which has no saturated yellow and snaps some dark browns blue ([colour](../open-models/README.md#colour)); check each on the sheet.
 
 ## 5. Write the recipe
@@ -69,12 +69,13 @@ params = { kind = "footbridge" }
 1. Add `crates/stunt-gen/src/recipes/<family>.rs` implementing `Recipe { NAME, FLOOR, FIT, Params, build, check }`, and add the module to [`recipes/mod.rs`](../../crates/stunt-gen/src/recipes/mod.rs).
 2. Add the type to the `register_recipes!` list in [`recipe.rs`](../../crates/stunt-gen/src/recipe.rs); it generates `RECIPES`, `build_row` and `check_row`.
 3. Write the recipe's tests with `testing::check_recipe`, one `RecipeCase { label, params, toml, flat }` per row ([`testing.rs`](../../crates/stunt-gen/src/testing.rs)), plus focused tests for what is unique to the family.
-4. Spend the triangle budget with `Model::try_add`; `stunt_gen::budget(tris, near)` takes a row's `tris` and `near` from `shapes.csv`.
+4. Spend the triangle budget with `Model::try_add`; a recipe reads its budget from `site.budget()`, which the loader computes with `stunt_gen::budget(tris, near)` from the row's `shapes.csv` `tris` and `near`; `check_recipe`'s `row_budgets` pairs are those `(tris, near)` values.
 
 ### Build in the final orientation
 
 Build the model in its box's orientation, at `yaw` 0 or 2, with a strict long axis.
-[`data/open/rules/square-meshes.toml`](../../data/open/rules/square-meshes.toml) may only shrink; a model whose horizontal sides tie (within 0.05% of the longer, in a box at least 1.5:1) must not be added to it ([orientation](../open-models/orientation.md)).
+[`data/open/rules/square-meshes.toml`](../../data/open/rules/square-meshes.toml) lists only generated-pack generators and may only shrink, and a recipe row is never listed there.
+A recipe mesh whose horizontal sides tie (within 0.05% of the longer, in a box at least 1.5:1) passes both axis gates, so its long axis is checked on the sheet alone: give it a strict long axis ([orientation](../open-models/orientation.md)).
 Check one id on the sheet before writing the others.
 
 ## 6. Reuse parts, add shared ones
@@ -90,7 +91,7 @@ Caller-driven `loft`, `revolve` and `sweep` are deferred to #2634: start balloon
 
 `stunt-gen` is first in `PackOrder::DEFAULT` (then `sand3d`, `people`, `picks`, `generated`, `kenney`; [`packs/mod.rs`](../../crates/stunt-scene/src/packs/mod.rs)), so a new `[[recipe]]` row wins without editing `data/open/props/`.
 Keep the `generated` row as the fallback until the legacy deletion in § 10.
-Every new `[[recipe]]` row, and every sand3d deletion, changes the per-pack counts in `the_default_order_resolves_each_committed_prop_to_its_pack` ([`prop_assets.rs`](../../crates/stunt-scene/src/prop_assets.rs)); update them in the same PR.
+Every row that changes which pack an id resolves to (a new `[[recipe]]` row, a sand3d deletion for an id stunt-gen does not already win) changes the per-pack counts in `the_default_order_resolves_each_committed_prop_to_its_pack` ([`prop_assets.rs`](../../crates/stunt-scene/src/prop_assets.rs)); update them in the same PR.
 A row you add or change under `data/open/props/` must sit in the file `group_of` ([`open_props.py`](../../python/stunt_reel/open_props.py)) names for it; `tests/test_open_props.py` fails otherwise.
 
 ## 8. Show three sample rows first
@@ -155,8 +156,8 @@ A line that does not apply says `none` and why; the reviewer sends back a plan w
 
 - **Recipe:** <new or existing recipe name>; kinds: <kind values this family adds or uses>.
 - **Boundary:** <stunt-gen recipe | open_model_gen rebinding only | open_model_gen narrow defect fix, with the other users checked>.
-- **Row contract:** <the params a row gives>; no sizes or places; every value chosen by eye, or <value> with Neil's card and its NOTICE.md line.
-- **Orientation:** built at yaw 0 or 2 with a strict long axis; no new `square-meshes.toml` line.
+- **Row contract:** <the params a row gives>; no sizes or places; every value chosen by eye, or <value> with Neil's recorded approval linked in the PR body and its NOTICE.md line.
+- **Orientation:** built at yaw 0 or 2 with a strict long axis, checked on the sheet.
 - **Sample ids:** <common id>, <mid id>, <unusual id>; drawn with `mise run open-compare -- --ids ...`; PR is a draft with `Blind grades: deferred` until Neil's go.
 - **Parts reused:** <existing parts>. **Parts added:** <new `src/parts/` items and which recipe also uses them, or none>; added by this PR or by issue #<n>.
 - **Tests:** `testing::check_recipe` with one `RecipeCase` per row, plus focused tests for what is unique to the family.
