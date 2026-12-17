@@ -228,23 +228,20 @@ description = "[site] Write the research site's Starlight content (site/src/cont
 run = "python python/scripts/site_prep.py"
 env = { PYTHONPATH = "{{config_root}}/python" }
 
+# Both tasks check the wasm-bindgen CLI on PATH against the Cargo.toml pin before invoking it
+# (python/stunt_reel/wasm_build.py, #2610); the player alone builds reproducibly.
 [tasks.wasm-plane]
-description = "[site] Build the web plane toy's WebAssembly (crates/stunt-plane-wasm) into site/src/wasm/plane; mise run site runs it first. Needs wasm-bindgen 0.2.129 on PATH: cargo install --locked wasm-bindgen-cli --version 0.2.129"
+description = "[site] Build the web plane toy's WebAssembly (crates/stunt-plane-wasm) into site/src/wasm/plane; mise run site runs it first. Needs wasm-bindgen on PATH at the version Cargo.toml pins, which the task checks"
 depends = ["ensure"]
-run = [
-  "cargo build --locked --release -p stunt-plane-wasm --target wasm32-unknown-unknown",
-  "wasm-bindgen --target web --out-dir site/src/wasm/plane {{config_root}}/target/wasm32-unknown-unknown/release/stunt_plane_wasm.wasm",
-]
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
+# `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
+run = "python {{config_root}}/python/scripts/wasm_build.py --root {{config_root}} --package stunt-plane-wasm --wasm stunt_plane_wasm.wasm --out-dir site/src/wasm/plane"
+env = { CARGO_HOME = "{{vars.cargo_home}}", PYTHONPATH = "{{config_root}}/python" }
 
 [tasks.wasm-player]
-description = "[site] Build the film player's WebAssembly (crates/stunt-player-wasm) into site/src/wasm/player; mise run site runs it first. Needs wasm-bindgen 0.2.129 on PATH, as wasm-plane does"
+description = "[site] Build the film player's WebAssembly (crates/stunt-player-wasm) into site/src/wasm/player; mise run site runs it first. Needs wasm-bindgen on PATH at the version Cargo.toml pins, which the task checks; builds reproducibly (SOURCE_DATE_EPOCH from HEAD, checkout paths remapped)"
 depends = ["ensure"]
-run = [
-  "cargo build --locked --release -p stunt-player-wasm --target wasm32-unknown-unknown",
-  "wasm-bindgen --target web --out-dir site/src/wasm/player {{config_root}}/target/wasm32-unknown-unknown/release/stunt_player_wasm.wasm",
-]
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
+run = "python {{config_root}}/python/scripts/wasm_build.py --root {{config_root}} --package stunt-player-wasm --wasm stunt_player_wasm.wasm --out-dir site/src/wasm/player --reproducible"
+env = { CARGO_HOME = "{{vars.cargo_home}}", PYTHONPATH = "{{config_root}}/python" }
 
 [tasks.open-assets]
 description = "[site] Build the film player's open-assets zips (the files the open-model fit reads, licence- and hash-checked, with CREDITS.md: a base zip, the posed people's own zip fetched only for a film naming one, and per-pack order zips fetched only when the visitor orders the packs otherwise) into site/public/open and their manifest open-assets.json beside them; mise run site runs it first"

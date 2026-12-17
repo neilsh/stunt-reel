@@ -1,0 +1,91 @@
+name: Wasm reproducibility
+
+# Opt-in only (#2610): a manual dispatch builds the film player twice, from two distinct
+# checkout paths with two distinct target directories on the same pinned toolchain, and
+# compares the shipped artifacts (post-bindgen wasm and glue, the generated open-assets
+# zips and their manifest) byte for byte. The first runs measure what the double build
+# costs; the routine cadence is chosen from that figure afterwards. The claim covers the
+# film player only — the plane toy is outside it. No step reads a credential, and the
+# inputs are the committed public sources, so the job proves nothing about a Pages deploy.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  # As in ci.yml: fail a job whose mise.lock lacks a tool instead of resolving it online (#2605).
+  MISE_LOCKED: "1"
+
+jobs:
+  double-build:
+    name: Player double build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      MISE_AUTO_INSTALL: "false"
+      MISE_USE_VERSIONS_HOST: "false"
+    steps:
+      # The same revision in two checkout roots, so a path leaking into the artifacts shows
+      # as a hash difference. Shallow is enough: the player build derives SOURCE_DATE_EPOCH
+      # from the HEAD commit alone.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repro-a
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: repro-b
+          persist-credentials: false
+      - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
+        with:
+          version: 2026.12.9
+          # Rust builds the player; Python runs the build and compare scripts. Nothing else
+          # the site needs (no bun, no SBOM tool) is used.
+          install_args: python rust
+      # wasm-bindgen's CLI, built from crates.io at the version Cargo.toml pins the crate to,
+      # as in pages.yml; tests/test_toolchain_pins.py holds both copies to that pin.
+      - name: Cache wasm-bindgen
+        id: wasm-bindgen
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.local/wasm-bindgen
+          key: ${{ runner.os }}-wasm-bindgen-0.2.129
+      - if: steps.wasm-bindgen.outputs.cache-hit != 'true'
+        working-directory: repro-a
+        run: mise exec -- cargo install --locked wasm-bindgen-cli --version 0.2.129 --root ~/.local/wasm-bindgen
+      - run: echo "$HOME/.local/wasm-bindgen/bin" >> "$GITHUB_PATH"
+      # Each build gets its own target directory outside its checkout, so neither build can
+      # reuse the other's intermediates; the paths differ, which is the point.
+      - name: Build the first copy
+        working-directory: repro-a
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/repro-target-a
+        run: |
+          mise run wasm-player
+          mise run open-assets
+      - name: Build the second copy
+        working-directory: repro-b
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/repro-target-b
+        run: |
+          mise run wasm-player
+          mise run open-assets
+      - name: Compare the shipped artifacts
+        working-directory: repro-a
+        run: |
+          PYTHONPATH=python mise exec -- python python/scripts/wasm_repro_check.py \
+            "$GITHUB_WORKSPACE/repro-a" "$GITHUB_WORKSPACE/repro-b" \
+            > "$RUNNER_TEMP/hashes.txt"
+          cat "$RUNNER_TEMP/hashes.txt"
+          cat "$RUNNER_TEMP/hashes.txt" >> "$GITHUB_STEP_SUMMARY"
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wasm-repro-hashes
+          path: ${{ runner.temp }}/hashes.txt
+          if-no-files-found: ignore

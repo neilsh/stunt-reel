@@ -211,6 +211,13 @@ path = "stunt_reel.site_checksums"
 layer = "tooling"
 depends_on = []
 
+# Tooling: wasm_build, the wasm tasks' wasm-bindgen pin check and the player build's
+# reproducible epoch and path remapping (#2610): standard library only.
+[[modules]]
+path = "stunt_reel.wasm_build"
+layer = "tooling"
+depends_on = []
+
 # Tooling: site_sbom, the Rust workspace's CycloneDX JSON SBOM written into the site (#2611):
 # runs cargo-sbom and cargo metadata; standard library only.
 [[modules]]
