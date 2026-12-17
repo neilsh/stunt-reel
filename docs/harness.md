@@ -83,7 +83,7 @@ Nothing here is a fact about Stunt Island.
   Background is for work the lead carries on beside, such as two independent subagents at once, at the cost of blocking the lead until a foreground one returns.
 * **A subagent leaves nothing running when it reports.**
   It runs the gate in the foreground where the harness offers a verified long-running path, and stops any background job or monitor before its report: on #578 a Haiku implementer's leftover monitors woke it after its report, and it reported three more times.
-  The 600 s figure once written here for Claude Code is unverified as a maximum ([`harness/claude-code.md`](harness/claude-code.md)).
+  The 600 s figure for Claude Code is unverified as a maximum ([`harness/claude-code.md`](harness/claude-code.md)).
   Where no verified long-running path is documented, it runs the scoped command for what the branch touches, or the harness's documented background mechanism, following [Gate duration and harness timeouts](quality-gate.md#gate-duration-and-harness-timeouts).
 * **Approvals the user need not give.**
   * A fresh subagent reviews each spec or plan and the author revises it before presenting it, so the user sees the revised version.
