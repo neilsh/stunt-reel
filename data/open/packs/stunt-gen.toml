@@ -1443,6 +1443,12 @@ yaw = 0
 params = { kind = "globe_lamp" }
 
 [[recipe]]
+id = 0x3F43                    # utility pole with two crossarms (#2341)
+recipe = "pole"
+yaw = 0
+params = { kind = "utility_pole" }
+
+[[recipe]]
 id = 0x3F44                    # utility pole with a transformer (#2341)
 recipe = "pole"
 yaw = 0

@@ -53,7 +53,7 @@ pub struct Params {
 }
 
 /// The traffic light's green pole, foot and backing plates.
-const POLE_GREEN: Colour = Colour::rgb(0x2c, 0x4a, 0x34);
+const POLE_GREEN: Colour = Colour::rgb(0x50, 0x6a, 0x5c);
 /// The traffic light's dark head and housings.
 const HEAD_DARK: Colour = Colour::rgb(0x1c, 0x1c, 0x1c);
 /// The traffic light's top red lamp.
@@ -83,9 +83,9 @@ const STREET_STEEL: Colour = Colour::rgb(0x8c, 0x90, 0x94);
 /// The street lamp's night-lit head.
 const STREET_HEAD: Colour = Colour::rgb(0xf0, 0xec, 0xd8);
 /// The utility pole's brown pole and step bolts.
-const UTILITY_WOOD: Colour = Colour::rgb(0x5a, 0x3a, 0x24);
+const UTILITY_WOOD: Colour = Colour::rgb(0x68, 0x40, 0x2c);
 /// The utility pole's brown crossarms.
-const UTILITY_ARM: Colour = Colour::rgb(0x6a, 0x4a, 0x30);
+const UTILITY_ARM: Colour = Colour::rgb(0x7a, 0x48, 0x34);
 /// The utility pole's pale insulators.
 const UTILITY_INSULATOR: Colour = Colour::rgb(0xe0, 0xe0, 0xd8);
 /// The utility pole's grey transformer.
@@ -271,7 +271,7 @@ fn globe_lamp(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) 
     let [width, height, length] = bounds.size();
     let min_half = width.min(length);
     let [cx, y0, cz] = at(bounds, [0.5, 0.0, 0.5]);
-    let base_half = 0.30 * min_half;
+    let base_half = 0.50 * min_half;
     add_box(
         m,
         budget,
@@ -283,7 +283,7 @@ fn globe_lamp(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) 
         ],
         GLOBE_DARK,
     );
-    let step_half = 0.20 * min_half;
+    let step_half = 0.32 * min_half;
     add_box(
         m,
         budget,
@@ -320,7 +320,7 @@ fn globe_lamp(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) 
         ],
         GLOBE_DARK,
     );
-    let radius = 0.35 * width;
+    let radius = 0.22 * width;
     let centre_y = at(bounds, [0.5, 0.93, 0.5])[1].min(bounds.max()[1] - radius);
     let centre = [cx, centre_y, cz];
     let Ok(globe_box) = Box3::try_new(
@@ -418,59 +418,59 @@ fn siren(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model, wires
     }
 }
 
-/// Builds the street lamp into `m`.
+/// Builds the street lamp into `m`: the pole stands at one corner and its arm runs diagonally to
+/// the opposite one, so the model fills the box it is stretched to.
 fn street_lamp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let [width, height, length] = bounds.size();
-    let min_half = width.min(length);
-    let [cx, y0, cz] = at(bounds, [0.5, 0.0, 0.5]);
-    let base_half = 0.30 * width;
+    let min_side = width.min(length);
+    let [px, y0, pz] = at(bounds, [0.1, 0.0, 0.1]);
+    let base_half = 0.08 * min_side;
     add_box(
         m,
         budget,
-        [cx - base_half, y0, cz - base_half],
+        [px - base_half, y0, pz - base_half],
         [
-            cx + base_half,
-            at(bounds, [0.5, 0.05, 0.5])[1],
-            cz + base_half,
+            px + base_half,
+            at(bounds, [0.1, 0.05, 0.1])[1],
+            pz + base_half,
         ],
         STREET_BASE,
     );
     add(
         m,
         budget,
-        post([cx, y0, cz], 0.95 * height, 0.05 * min_half, STREET_STEEL),
+        post([px, y0, pz], 0.95 * height, 0.03 * min_side, STREET_STEEL),
     );
-    let arm_start = at(bounds, [0.5, 0.93, 0.5]);
-    let arm_end = at(bounds, [0.9, 0.99, 0.5]);
+    let arm_start = at(bounds, [0.1, 0.93, 0.1]);
+    let arm_end = at(bounds, [0.9, 0.99, 0.9]);
     let mut arm = Model::new();
     arm.add(
-        Solid::beam(arm_start, arm_end, [0.0, 0.0, 1.0], 0.02 * height),
+        Solid::beam(arm_start, arm_end, [0.7, 0.0, -0.7], 0.015 * height),
         STREET_STEEL,
         Look::Flat,
     );
     add(m, budget, arm);
-    let head_x = at(bounds, [0.9, 0.0, 0.5])[0];
-    let head_half_x = 0.06 * width;
-    let head_half_z = 0.04 * width;
+    let [head_x, _, head_z] = at(bounds, [0.9, 0.0, 0.9]);
+    let head_half = 0.07 * min_side;
     let head_h = 0.04 * height;
     let head_y = at(bounds, [0.5, 0.985, 0.5])[1].min(bounds.max()[1] - head_h / 2.0);
     let Ok(head_box) = Box3::try_new(
         [
-            head_x - head_half_x,
+            head_x - head_half,
             head_y - head_h / 2.0,
-            cz - head_half_z,
+            head_z - head_half,
         ],
         [
-            head_x + head_half_x,
+            (head_x + head_half).min(bounds.max()[0]),
             head_y + head_h / 2.0,
-            cz + head_half_z,
+            (head_z + head_half).min(bounds.max()[2]),
         ],
     ) else {
         return;
     };
     let mut child = Model::new();
     child.add(Solid::box_(head_box), STREET_HEAD, Look::NightLit);
-    child.lamp([head_x, head_y, cz], LAMP_INDEX);
+    child.lamp([head_x, head_y, head_z], LAMP_INDEX);
     add(m, budget, child);
 }
 
@@ -479,7 +479,7 @@ fn utility_pole(bounds: Box3, budget: &mut Budget, m: &mut Model, transformer: b
     let [width, height, length] = bounds.size();
     let min_half = width.min(length);
     let [cx, y0, cz] = at(bounds, [0.5, 0.0, 0.5]);
-    let pole_half = 0.06 * min_half;
+    let pole_half = 0.18 * min_half;
     add(
         m,
         budget,
@@ -628,12 +628,13 @@ mod tests {
             case("traffic-light", TRAFFIC_LIGHT_ROW),
             case("street-lamp", STREET_LAMP_ROW),
             case("globe-lamp", GLOBE_LAMP_ROW),
-            case("utility-pole", UTILITY_POLE_TRANSFORMER_ROW),
+            case("utility-pole", UTILITY_POLE_ROW),
+            case("utility-pole-transformer", UTILITY_POLE_TRANSFORMER_ROW),
             case("siren", SIREN_WIRES_ROW),
         ];
         check_recipe::<Pole>(
             &cases,
-            &[(1803, 0), (102, 0), (80, 0), (68, 0), (76, 0)],
+            &[(1803, 0), (102, 0), (80, 0), (58, 0), (68, 0), (76, 0)],
             CheckOpts {
                 fit: Pole::FIT,
                 closed_solids: true,
@@ -751,7 +752,7 @@ mod tests {
         let size = [1.42, 4.5, 0.53];
         let mesh = build_row(Pole::NAME, row(UTILITY_POLE_ROW), &site(size, 680))
             .expect("utility pole builds");
-        let mut heights: Vec<u32> = corners_with(&mesh, [0x6a, 0x4a, 0x30])
+        let mut heights: Vec<u32> = corners_with(&mesh, [0x7a, 0x48, 0x34])
             .into_iter()
             .filter(|p| p[1] > 0.8 * size[1])
             .map(|p| (p[1] * 1000.0).round().to_bits())
