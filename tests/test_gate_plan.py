@@ -422,6 +422,23 @@ def test_docs_only(paths: list[str] | None, expected: bool) -> None:
     assert gate.docs_only(paths) is expected
 
 
+@pytest.mark.parametrize(
+    "policy_path",
+    [
+        ".github/workflows/ci.yml",
+        ".github/workflows/open-model-budget.yml",
+        "python/scripts/gate.py",
+        "python/scripts/open_model_budget.py",
+        "python/stunt_reel/changed_paths.py",
+        "data/open/rules/budget.toml",
+        "data/open/rules/baseline.json",
+    ],
+)
+def test_a_policy_path_never_is_docs_only(policy_path: str) -> None:
+    """#2656: a change to the scope or budget policy itself always runs the full gate."""
+    assert gate.docs_only(["a.md", policy_path]) is False
+
+
 def _msrv_root(tmp_path: Path, floor: str, pin: str) -> Path:
     """A checkout whose Cargo.toml floor and mise.toml rust pin are *floor* and *pin*."""
     (tmp_path / "Cargo.toml").write_text(
@@ -818,6 +835,74 @@ def test_scope_passes_an_explicit_base(
     assert _run_scope(monkeypatch, ["a.md"], "--base", "main", expected_base="main") == 0
 
     assert capsys.readouterr().out == "docs_only=true\nmsrv_differs=false\n"
+
+
+def _scope_data_files(
+    tmp_path: Path, paths: list[str], floor: str = "1.100", pin: str = "1.100.0"
+) -> list[str]:
+    """The data-mode scope flags (#2656) over *paths* and manifests naming *floor* / *pin*."""
+    changed = tmp_path / "changed.z"
+    changed.write_bytes(b"\0".join(p.encode() for p in paths) + (b"\0" if paths else b""))
+    head = tmp_path / "head"
+    head.mkdir(exist_ok=True)
+    root = _msrv_root(head, floor, pin)
+    return [
+        "--changed-paths-file",
+        str(changed),
+        "--cargo-toml",
+        str(root / "Cargo.toml"),
+        "--mise-toml",
+        str(root / "mise.toml"),
+    ]
+
+
+def test_scope_as_data_classifies_the_given_paths_without_git(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    """#2656: with data inputs the base classifier never asks git; unreadable data is not docs."""
+
+    def forbidden(_repo: Path, _base: str | None = None) -> list[str]:
+        raise AssertionError("data-mode scope read git")
+
+    monkeypatch.setattr(gate._changed(), "changed_paths", forbidden)
+    monkeypatch.setattr(
+        gate, "msrv_differs", lambda: (_ for _ in ()).throw(AssertionError("read manifests"))
+    )
+    assert gate.main(["scope", *_scope_data_files(tmp_path, ["a.md"])]) == 0
+    assert capsys.readouterr().out == "docs_only=true\nmsrv_differs=false\n"
+    assert gate.main(["scope", *_scope_data_files(tmp_path, ["a.md", "a.py"])]) == 0
+    assert capsys.readouterr().out == "docs_only=false\nmsrv_differs=false\n"
+    assert gate.main(["scope", *_scope_data_files(tmp_path, ["a.md"], pin="1.101.0")]) == 0
+    assert capsys.readouterr().out == "docs_only=true\nmsrv_differs=true\n"
+    absent = tmp_path / "absent.z"
+    assert (
+        gate.main(
+            [
+                "scope",
+                "--changed-paths-file",
+                str(absent),
+                "--cargo-toml",
+                str(tmp_path / "absent-cargo.toml"),
+                "--mise-toml",
+                str(tmp_path / "absent-mise.toml"),
+            ]
+        )
+        == 0
+    )
+    captured = capsys.readouterr()
+    assert captured.out == "docs_only=false\nmsrv_differs=true\n"
+    assert "changed paths unknown" in captured.err
+
+
+def test_scope_data_flags_are_recognised_before_the_half() -> None:
+    """#2656: the data flags take values, so scope detection skips past them to the half."""
+    argv = ["--changed-paths-file", "changed.z", "--cargo-toml", "Cargo.toml", "scope"]
+    assert gate._is_scope_argv(argv) is True
+    assert set(gate._SCOPE_VALUE_FLAGS) >= {
+        "--changed-paths-file",
+        "--cargo-toml",
+        "--mise-toml",
+    }
 
 
 def test_scope_counts_both_sides_of_a_rename(tmp_path: Path) -> None:

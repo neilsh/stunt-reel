@@ -7,6 +7,13 @@ figures, as ``--save`` wrote them, and the table then shows each change. ``--gat
 figure ``data/open/rules/budget.toml`` gates grows past its threshold, unless the body
 ``--body-file`` names waives it with a ``Waived: budget <name> (reason)`` line.
 
+CI splits measuring from comparing (#2656): the pull request's checkout measures and writes
+``--save`` figures, and the base revision's copy of this script reads those figures with
+``--compare-head``, the committed ``data/open/rules/baseline.json`` and its own rules and waiver
+handling, never measuring. ``--compare-head`` growth is advisory (the figures came from pull
+request code) and exits 0; ``--require-baseline`` makes a missing or invalid trusted baseline a
+distinct failure (exit 2) instead of the manual run's advisory pass.
+
 Exit status: 0 within budget or waived, 1 a gated figure grew past the threshold, 2 a build
 or input failed.
 
@@ -100,6 +107,40 @@ def table(base: Figures | None, head: Figures) -> str:
     return "\n".join(rows)
 
 
+def _load_figures(path: Path, label: str) -> dict[str, Any]:
+    """The figures JSON at *path*, or a :class:`BudgetError` naming *label*.
+
+    *label* distinguishes the trusted baseline from the pull request's head figures in the
+    failure; both must be a JSON object carrying every gated figure.
+    """
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as err:
+        raise BudgetError(f"{label} {path}: {err}") from err
+    if not isinstance(data, dict):
+        raise BudgetError(f"{label} {path}: not a figures object")
+    for key in GATED.values():
+        if data.get(key) is None:
+            raise BudgetError(f"{label} {path}: gated figure {key} is missing")
+    return data
+
+
+def _trusted_baseline(path: Path | None) -> dict[str, Any]:
+    """The trusted baseline *path*, or a distinct :class:`BudgetError` naming it (#2656)."""
+    if path is None or not path.is_file():
+        where = path if path is not None else "(no --baseline)"
+        raise BudgetError(f"trusted baseline {where}: missing; nothing compares with it")
+    return _load_figures(path, "trusted baseline")
+
+
+def _manual_baseline(path: Path) -> dict[str, Any]:
+    """The figures JSON at *path* for a manual run; a non-object is an input failure."""
+    loaded = json.loads(path.read_text(encoding="utf-8"))
+    if not isinstance(loaded, dict):
+        raise BudgetError(f"baseline {path}: not a figures object")
+    return loaded
+
+
 def _cell(value: float | None) -> str:
     if value is None:
         return ""
@@ -152,14 +193,29 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--gate", action="store_true", help="fail on growth past the budget")
     parser.add_argument("--body-file", type=Path, help="the PR body, for its waiver lines")
     parser.add_argument("--summary", type=Path, help="append the table here, as a job summary")
+    parser.add_argument(
+        "--compare-head",
+        type=Path,
+        help="head figures JSON to compare (base copy only; never measures, #2656)",
+    )
+    parser.add_argument(
+        "--require-baseline",
+        action="store_true",
+        help="a missing or invalid baseline fails distinctly instead of passing (PR compare)",
+    )
     args = parser.parse_args(argv)
     try:
-        head = figures(args.root, wasm=args.wasm)
-        base = None
-        if args.baseline and args.baseline.is_file():
-            base = json.loads(args.baseline.read_text(encoding="utf-8"))
         rules = tomllib.loads((args.root / RULES).read_text(encoding="utf-8"))
         body = args.body_file.read_text(encoding="utf-8") if args.body_file else ""
+        if args.compare_head is not None:
+            head: Figures = _load_figures(args.compare_head, "head figures")
+        else:
+            head = figures(args.root, wasm=args.wasm)
+        base: Figures | None = None
+        if args.require_baseline:
+            base = _trusted_baseline(args.baseline)
+        elif args.baseline and args.baseline.is_file():
+            base = _manual_baseline(args.baseline)
     except (BudgetError, OSError, json.JSONDecodeError, tomllib.TOMLDecodeError) as err:
         print(f"open-model-budget: {err}", file=sys.stderr)
         return 2
@@ -175,13 +231,19 @@ def main(argv: list[str] | None = None) -> int:
         failures = gate_failures(base, head, rules, waived)
         if waived:
             report.append(f"\nWaived by the PR body: {', '.join(sorted(waived))}.")
-    report += [f"\n**Over budget:** {line}" for line in failures]
+    advisory = args.compare_head is not None
+    label = (
+        "**Over budget (advisory; head figures from the pull request checkout):**"
+        if advisory
+        else "**Over budget:**"
+    )
+    report += [f"\n{label} {line}" for line in failures]
     text = "\n".join(report) + "\n"
     print(text, end="")
     if args.summary:
         with args.summary.open("a", encoding="utf-8") as summary:
             summary.write("## Open-model budget\n\n" + text)
-    return 1 if failures else 0
+    return 0 if advisory or not failures else 1
 
 
 if __name__ == "__main__":

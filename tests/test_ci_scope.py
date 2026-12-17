@@ -63,8 +63,11 @@ def test_scope_job_reads_the_pull_request_diff() -> None:
     assert _job_if(scope) == "github.event_name == 'pull_request'"
     for needle in (
         "fetch-depth: 0",
-        "python3 python/scripts/gate.py scope",
-        "origin/$BASE_REF",
+        'git merge-base HEAD "origin/$BASE_REF"',
+        "git diff --name-only --no-renames -z",
+        "--changed-paths-file",
+        "--cargo-toml",
+        "--mise-toml",
         "$GITHUB_OUTPUT",
         "docs_only: ${{ steps.scope.outputs.docs_only }}",
         "msrv_differs: ${{ steps.scope.outputs.msrv_differs }}",
@@ -72,12 +75,25 @@ def test_scope_job_reads_the_pull_request_diff() -> None:
         assert needle in scope, needle
 
 
+def test_scope_runs_the_base_classifiers_copy_not_the_pull_requests() -> None:
+    """#2656: the classifier is loaded from the immutable base revision, and the pull request
+    supplies only data (changed paths and manifests), never the code that classifies them."""
+    scope = _job("scope")
+    assert "ref: ${{ github.event.pull_request.base.sha }}" in scope
+    assert "path: .trusted-base" in scope
+    assert "python3 .trusted-base/python/scripts/gate.py scope" in scope
+    assert "out=$(python3 python/scripts/gate.py" not in scope
+    # The data step precedes the trusted checkout, so .trusted-base is never a changed path.
+    assert scope.index("Compute the changed paths as data") < scope.index("path: .trusted-base")
+    assert scope.count("persist-credentials: false") == 2
+
+
 def test_the_scope_job_runs_without_a_toolchain_install() -> None:
     """`scope` reads git and the classifier, so the runner's own python3 runs it (ADR 0047)."""
     scope = _job("scope")
     for absent in ("jdx/mise-action@", "install_args:", "MISE_AUTO_INSTALL", "mise exec"):
         assert absent not in scope, absent
-    assert "python3 python/scripts/gate.py scope" in scope
+    assert "python3 .trusted-base/python/scripts/gate.py scope" in scope
 
 
 def test_scope_accepts_only_its_two_lines_and_fails_the_job() -> None:

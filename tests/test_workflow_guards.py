@@ -24,6 +24,7 @@ PROJECT_SYNC = (REPO_ROOT / ".github" / "workflows" / "project-sync.yml").read_t
     encoding="utf-8"
 )
 CODEQL = (REPO_ROOT / ".github" / "workflows" / "codeql.yml").read_text(encoding="utf-8")
+BUDGET = (REPO_ROOT / ".github" / "workflows" / "open-model-budget.yml").read_text(encoding="utf-8")
 
 _MAIN = "github.ref == 'refs/heads/main'"
 
@@ -116,6 +117,25 @@ def test_codeql_analyze_job_keeps_its_upload_permissions() -> None:
         "contents: read",
     ):
         assert f"      {permission}\n" in analyze, permission
+
+
+def test_open_model_budget_compares_with_the_base_copy_and_committed_baseline() -> None:
+    """#2656: the pull request only measures; the base revision's script compares against the
+    committed trusted baseline, and no cache entry stands in for that baseline."""
+    budget = _job(BUDGET, "budget")
+    measure = _step(budget, "Measure the pull request")
+    assert 'mise run open-model-budget -- --save "$RUNNER_TEMP/head-figures.json"' in measure
+    assert "--gate" not in measure
+    assert "--baseline" not in measure
+    assert "ref: ${{ github.event.pull_request.base.sha }}" in budget
+    assert "path: .trusted-base" in budget
+    compare = _step(budget, "Compare with main")
+    assert "uv run --locked python scripts/open_model_budget.py --compare-head" in compare
+    assert "--baseline data/open/rules/baseline.json" in compare
+    assert "--require-baseline" in compare
+    assert "open-model-budget-main" not in budget, "no cache-keyed shared baseline"
+    assert "Restore main's figures" not in budget
+    assert "Save main's figures" not in budget
 
 
 def test_codeql_matrix_languages_build_mode_none() -> None:
