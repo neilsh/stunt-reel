@@ -571,3 +571,16 @@ The check ran in headless Chromium against `bun run preview` of a local `mise ru
 No library film was replayed offline (requirement 3's second half): films fetched through the library already sit in the film cache of #2415, which the worker does not touch, and this session had no hosted film scripts to stage.
 Not checked in a browser: the 404 deletion, which only `revalidateKit` in `sw.js` implements.
 
+## Live camera previews (#2276)
+
+`Player::set_previews` and `Player::clear_previews` in `crates/stunt-player-wasm/src/web.rs` pair the strip's canvases with `FilmTimeline::camera_slots()` in order and open one renderer inset per canvas.
+A count mismatch, or a call before a film loads, is an error to the page.
+Each frame draws one preview, round-robin over the slots, built with `FilmScene::frame_from` at that slot's `slot_camera`; a slot with no live object at the tick is skipped and the turn passes on.
+Closing the strip closes the insets, so a closed strip draws no previews.
+A film, look, quality or shapes rebuild closes the old renderer's insets before they are dropped, then reopens them on the new renderer from the stored canvases; the failed-load rollback reopens them on the restored renderer.
+A chosen film camera now also draws the main view from `frame_from` at its slot's camera, falling back to the film's frame while that slot holds no live object (decision 3).
+The page's transitional `PreviewPlayer` shim in `site/src/player/main.ts` is removed; the strip calls the real wasm methods, and the Previews button is enabled once the player opens.
+`browser-bench/drive.mjs` gains paired strip-closed and strip-open timings for CTRY and INTRO in classic and modern at standard quality, with a capture of the strip's first canvas per film and look.
+Not measured here: the frame-rate check on the owner's AMD laptop in Chrome, which stays with that run from the PR, including one open-model CTRY run once it is staged.
+A local bench run needs the kit zip staged under the built player page, which a plain `mise run site` build does not do.
+

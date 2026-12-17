@@ -110,25 +110,24 @@ async function webgpuProblem(): Promise<string | null> {
 }
 
 let player: Player;
-/** The camera previews (#2574) the wasm player grows later; absent until it does. */
-type PreviewPlayer = Player & {
-  set_previews?(canvases: HTMLCanvasElement[]): void;
-  clear_previews?(): void;
-};
 /** The camera preview strip, made on first use. */
 let strip: PreviewStrip | null = null;
 
 /** The strip, made once; its host calls the player only while the strip is open. */
 function previewStrip(): PreviewStrip {
   if (!strip) {
-    const previews = player as PreviewPlayer;
-    const supported = typeof previews.set_previews === "function";
     strip = createPreviewStrip({
       container: previewsStrip,
       host: {
         film_cameras: () => player.film_cameras(),
-        set_previews: supported ? (canvases) => previews.set_previews!(canvases) : () => {},
-        clear_previews: supported ? () => previews.clear_previews!() : () => {},
+        set_previews: (canvases) => {
+          try {
+            player.set_previews(canvases);
+          } catch (error) {
+            say(`Could not open the camera previews: ${error}`, true);
+          }
+        },
+        clear_previews: () => player.clear_previews(),
       },
       choose: (index) => {
         const name = player.film_cameras()[index];
@@ -1194,7 +1193,7 @@ async function main() {
   void load();
 
   for (const control of [filmSelect, lookSelect, qualitySelect, cameraSelect, speedSelect, playButton, soundButton, seek]) control.disabled = false;
-  if (typeof (player as PreviewPlayer).set_previews === "function") previewsButton.disabled = false;
+  previewsButton.disabled = false;
   if (typeof MediaRecorder !== "undefined" && typeof canvas.captureStream === "function") {
     recordButton.disabled = false;
     recordButton.addEventListener("click", () => (recorder ? stopRecording() : startRecording()));

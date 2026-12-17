@@ -24,11 +24,15 @@ await page.evaluateOnNewDocument(() => {
   const raf = window.requestAnimationFrame.bind(window);
   window.__f = [];
   window.__snap = null;
+  window.__snapStrip = null;
   window.requestAnimationFrame = (cb) => raf((t) => {
     const s = performance.now();
     cb(t);
     window.__f.push([t, performance.now() - s]);
-    if (window.__snap === "want") window.__snap = document.querySelector("canvas").toDataURL("image/png");
+    if (window.__snap === "want") {
+      window.__snap = document.querySelector("canvas").toDataURL("image/png");
+      window.__snapStrip = [...document.querySelectorAll("#previews-strip canvas")].map((c) => c.toDataURL("image/png"));
+    }
   });
 });
 
@@ -63,6 +67,17 @@ async function snap(name) {
   for (let i = 0; i < 100; i++, await sleep(100)) {
     const s = await page.evaluate(() => window.__snap);
     if (s && s !== "want") return fs.writeFileSync(path.join(outDir, `${name}.png`), Buffer.from(s.split(",")[1], "base64"));
+  }
+}
+async function snapStrip(name, index = 0) {
+  await page.evaluate(() => {
+    window.__snapStrip = null;
+    window.__snap = "want";
+  });
+  for (let i = 0; i < 100; i++, await sleep(100)) {
+    const strip = await page.evaluate(() => window.__snapStrip);
+    const s = strip?.[index];
+    if (s) return fs.writeFileSync(path.join(outDir, `${name}.png`), Buffer.from(s.split(",")[1], "base64"));
   }
 }
 const choose = (id, value) => page.evaluate((id, value) => {
@@ -113,6 +128,26 @@ if (/loaded in/.test(result.firstLoad)) {
       const next6s = await frames(6000);
       await snap(`quality-${film}-modern-${quality}`);
       result.quality[`${film} modern ${quality}`] = { status: loaded, first2s, next6s };
+    }
+  }
+  // The camera previews (#2276): paired strip-closed and strip-open timings for CTRY and
+  // INTRO in classic and modern at standard quality.
+  {
+    await choose("quality", "standard");
+    result.previews = {};
+    for (const film of ["CTRY", "INTRO"]) {
+      for (const look of ["classic", "modern"]) {
+        await choose("look", look);
+        await choose("film", `kit:${film}`);
+        await waitStatus(new RegExp(`${film}.*loaded in`));
+        const closed = await frames(6000);
+        await page.click("#previews");
+        await sleep(500);
+        const open = await frames(6000);
+        await snapStrip(`previews-${film}-${look}`);
+        await page.click("#previews");
+        result.previews[`${film} ${look}`] = { closed, open };
+      }
     }
   }
   await choose("quality", "standard");

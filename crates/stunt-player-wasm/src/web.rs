@@ -10,8 +10,8 @@ use stunt_player::camera::{CameraChoice, PlayerCamera, hero_position};
 use stunt_player::events::{FilmEvent, next_cut, previous_cut, scene_events, stepped};
 use stunt_player::inspect::Inspection;
 use stunt_player::sound::{CueCursor, SoundBank};
-use stunt_render::Renderer;
 use stunt_render::pick::PickedObject;
+use stunt_render::{InsetId, Renderer};
 use stunt_scene::clock::{FilmClock, TickRange};
 use wasm_bindgen::prelude::*;
 
@@ -87,6 +87,18 @@ pub struct Player {
     cues: Vec<f32>,
     /// The clock jumped or a film loaded since the page last asked: silence what plays.
     sound_stop: bool,
+    /// The preview strip's canvases and their insets, while the strip is open.
+    previews: Previews,
+}
+
+/// The preview canvases the page handed over, the film-camera slots they pair with, and each
+/// canvas's open inset on the current renderer; `next` is the slot the next frame draws.
+#[derive(Debug, Default)]
+struct Previews {
+    canvases: Vec<web_sys::HtmlCanvasElement>,
+    slots: Vec<u8>,
+    insets: Vec<InsetId>,
+    next: usize,
 }
 
 /// The debug inspector's state.
@@ -153,6 +165,7 @@ impl Player {
             cue_cursor: CueCursor::default(),
             cues: Vec::new(),
             sound_stop: false,
+            previews: Previews::default(),
         })
     }
 
@@ -349,7 +362,8 @@ impl Player {
                 f32::from(u8::from(cue.looped)),
             ]);
         }
-        let frame = scene.frame(self.clock.tick());
+        let tick = self.clock.tick();
+        let frame = scene.frame(tick);
         if frame.credits != self.credits {
             self.credits.clone_from(&frame.credits);
             self.credits_changed = true;
@@ -365,8 +379,36 @@ impl Player {
             .camera
             .authored_view(scene.timeline(), self.clock.tick(), frame.view);
         self.camera.update(seconds, view, hero);
-        if let Err(error) = renderer.draw(&frame, Some(self.camera.controller())) {
+        // A chosen film camera draws from its own eye, so its terrain order and actor
+        // distances follow it; an empty slot falls back to the film's frame.
+        let draw_frame = match self.camera.choice() {
+            CameraChoice::Slot(slot) => scene
+                .timeline()
+                .slot_camera(slot, tick)
+                .map_or_else(|| frame, |camera| scene.frame_from(tick, &camera)),
+            _ => frame,
+        };
+        if let Err(error) = renderer.draw(&draw_frame, Some(self.camera.controller())) {
             web_sys::console::error_1(&js_error(format!("draw: {error}")));
+        }
+        // One preview per frame, round-robin over the strip's cameras (#2276); a slot with
+        // no live object at this tick is skipped and the turn passes on.
+        if self.previews.insets.len() == self.previews.slots.len()
+            && !self.previews.insets.is_empty()
+        {
+            let index = self.previews.next % self.previews.insets.len();
+            self.previews.next = (index + 1) % self.previews.insets.len();
+            let pair = self
+                .previews
+                .slots
+                .get(index)
+                .zip(self.previews.insets.get(index));
+            if let Some((&slot, &id)) = pair
+                && let Some(camera) = scene.timeline().slot_camera(slot, tick)
+            {
+                let preview = scene.frame_from(tick, &camera);
+                renderer.draw_inset(id, &preview);
+            }
         }
     }
 
@@ -396,6 +438,43 @@ impl Player {
                 .map(|choice| choice.to_string())
                 .collect()
         })
+    }
+
+    /// Hands over the preview strip's canvases, one per film camera in [`Self::film_cameras`]
+    /// order, and opens an inset on each; an error while the counts disagree or no film is
+    /// loaded. Frames then draw one preview per frame while the strip stays open, and a
+    /// renderer rebuild (a film, look or quality change) reopens them on the new renderer.
+    pub fn set_previews(
+        &mut self,
+        canvases: Vec<web_sys::HtmlCanvasElement>,
+    ) -> Result<(), JsValue> {
+        if canvases.is_empty() {
+            self.clear_previews();
+            return Ok(());
+        }
+        let Some(scene) = self.scene.as_ref() else {
+            return Err(js_error("no film is loaded for the previews"));
+        };
+        let slots = scene.timeline().camera_slots();
+        if slots.len() != canvases.len() {
+            return Err(js_error(format!(
+                "{} preview canvases for {} film cameras",
+                canvases.len(),
+                slots.len()
+            )));
+        }
+        self.previews.canvases = canvases;
+        self.previews.slots.clone_from(&slots);
+        self.previews.next = 0;
+        self.reopen_previews()
+    }
+
+    /// Takes the preview canvases back: closes their insets, so frames draw no previews.
+    pub fn clear_previews(&mut self) {
+        if let Some(renderer) = self.renderer.as_mut() {
+            renderer.close_insets();
+        }
+        self.previews = Previews::default();
     }
 
     /// Whether the device has clip distances; without them the shaders take the variant
@@ -654,6 +733,11 @@ impl Player {
             }
         };
         // The canvas takes one surface at a time: drop the old renderer before opening the new.
+        // Its insets go with it; the stored canvases reopen on the new renderer below.
+        if let Some(renderer) = self.renderer.as_mut() {
+            renderer.close_insets();
+        }
+        self.previews.insets.clear();
         self.renderer = None;
         match self.open_renderer(&scene, look) {
             Ok(renderer) => {
@@ -674,6 +758,9 @@ impl Player {
                 self.credits_changed = true;
                 self.reseed_camera = true;
                 self.clear_pick();
+                if let Err(error) = self.reopen_previews() {
+                    web_sys::console::error_1(&error);
+                }
                 Ok(())
             }
             Err(error) => {
@@ -681,12 +768,62 @@ impl Player {
                 if let Some(old) = self.scene.as_ref() {
                     self.renderer = self.open_renderer(old, self.look).ok();
                 }
+                if let Err(error) = self.reopen_previews() {
+                    web_sys::console::error_1(&error);
+                }
                 if self.film.is_none() {
                     self.film = Some(film);
                 }
                 Err(error)
             }
         }
+    }
+
+    /// (Re)opens an inset on each stored preview canvas against the current renderer, paired
+    /// with the loaded film's camera slots. A film whose camera count differs from the stored
+    /// canvases (the strip refreshes them next) leaves no insets open; with no renderer or
+    /// film, nothing opens.
+    fn reopen_previews(&mut self) -> Result<(), JsValue> {
+        let Some(renderer) = self.renderer.as_mut() else {
+            self.previews.insets.clear();
+            return Ok(());
+        };
+        renderer.close_insets();
+        self.previews.insets.clear();
+        self.previews.next = 0;
+        if self.previews.canvases.is_empty() {
+            return Ok(());
+        }
+        let Some(scene) = self.scene.as_ref() else {
+            return Ok(());
+        };
+        let slots = scene.timeline().camera_slots();
+        if slots.len() != self.previews.canvases.len() {
+            self.previews.slots.clone_from(&slots);
+            return Ok(());
+        }
+        self.previews.slots.clone_from(&slots);
+        let mut insets = Vec::with_capacity(self.previews.canvases.len());
+        for canvas in &self.previews.canvases {
+            let surface = self
+                .instance
+                .create_surface(wgpu::SurfaceTarget::Canvas(canvas.clone()))
+                .map_err(js_error)?;
+            match renderer.open_inset(
+                surface,
+                &self.adapter,
+                canvas.width().max(1),
+                canvas.height().max(1),
+            ) {
+                Ok(id) => insets.push(id),
+                Err(error) => {
+                    renderer.close_insets();
+                    return Err(js_error(error));
+                }
+            }
+        }
+        self.previews.insets = insets;
+        Ok(())
     }
 
     fn open_renderer(&self, scene: &FilmScene, look: PlayerLook) -> Result<Renderer, JsValue> {
