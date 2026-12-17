@@ -65,6 +65,7 @@ MODEL_CONTEXT_WIDE = "model-context:wide"
 #: Primary subsystem(s) an item owns; multi-label allowed.
 AREA_CORE = "area:core"
 AREA_RENDER = "area:render"
+AREA_STUNT_GEN = "area:stunt-gen"
 AREA_PARITY = "area:parity"
 AREA_RE = "area:re"
 AREA_AGENTS = "area:agents"
@@ -211,6 +212,11 @@ CATALOG: tuple[LabelSpec, ...] = (
         AREA_CORE,
         AREA_COLOR,
         "crates/stunt-core/: format decoders, VFS, SOD VM, FLM, world and scenery",
+    ),
+    LabelSpec(
+        AREA_STUNT_GEN,
+        AREA_COLOR,
+        "crates/stunt-gen/ and data/open/packs/stunt-gen.toml: procedural recipes, parts and pack rows",
     ),
     LabelSpec(
         AREA_RENDER,
