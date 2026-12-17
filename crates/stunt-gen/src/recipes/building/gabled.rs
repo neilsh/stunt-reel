@@ -186,13 +186,6 @@ pub(super) fn house(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
             masses.push(wing);
         }
     }
-    if let Some(main) = masses.first_mut()
-        && r.sign.chance(0.6)
-    {
-        main.sign = Some(pick(&mut r.sign, &[DARK_WOOD, ASPHALT, GOLD]));
-        main.symbol = Some(Symbol::H);
-        main.sign_at = Some([0.64, 0.72, 0.9, 0.9]);
-    }
     let mut p = params(wall, roof, Some(windows), masses);
     p.storeys = storeys(h * 0.8).max(2);
     p
