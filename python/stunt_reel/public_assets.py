@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import hashlib
 import io
+import json
 import shutil
 import tomllib
 import zipfile
@@ -27,6 +28,7 @@ from stunt_reel.cloud_assets import (
     CurlRunner,
     _credentials,
     _curl,
+    _is_valid_acquired_on,
     _redacted,
     check_hashes,
     curl_config,
@@ -86,13 +88,21 @@ _ZIP_TIME = (1980, 1, 1, 0, 0, 0)
 
 @dataclass(frozen=True)
 class Pin:
-    """The kit's place in the public bucket and the bytes it must have."""
+    """The kit's place in the public bucket, the bytes it must have, and its provenance (#2609).
+
+    ``acquired_on`` is ``"unknown"`` when no acquisition date is documented, else ``YYYY-MM-DD``;
+    it is never a build, pack or upload date.
+    """
 
     bucket: str
     base_url: str
     key: str
     sha256: str
     bytes: int
+    schema_version: int
+    source: str
+    permission_basis: str
+    acquired_on: str
 
     @property
     def url(self) -> str:
@@ -101,17 +111,54 @@ class Pin:
 
 
 def read_pin(path: Path = MANIFEST_PATH) -> Pin:
-    """The pin in *path*; raises CloudAssetsError when a field is missing or mistyped."""
+    """The pin in *path*; raises CloudAssetsError when a field is missing or mistyped.
+
+    The provenance fields are required and validated (#2609): ``schema_version`` must be the
+    integer 1, ``source`` and ``permission_basis`` non-empty strings, ``acquired_on``
+    ``"unknown"`` or a valid ``YYYY-MM-DD`` date, and no unknown keys are accepted.
+    """
+    names = (
+        "bucket",
+        "base_url",
+        "key",
+        "sha256",
+        "bytes",
+        "schema_version",
+        "source",
+        "permission_basis",
+        "acquired_on",
+    )
     try:
         table = tomllib.loads(path.read_text(encoding="utf-8"))["playone-dist"]
-        fields = [table[name] for name in ("bucket", "base_url", "key", "sha256", "bytes")]
+        unknown = sorted(set(table) - set(names))
+        if unknown:
+            raise CloudAssetsError(f"{path}: [playone-dist] has unknown keys {', '.join(unknown)}")
+        fields = [table[name] for name in names]
     except (OSError, tomllib.TOMLDecodeError, KeyError, TypeError) as err:
         raise CloudAssetsError(f"cannot read the playone-dist pin in {path}: {err!r}") from err
-    bucket, base_url, key, sha256, size = fields
-    texts = (bucket, base_url, key, sha256)
-    if not isinstance(size, int) or not all(isinstance(v, str) for v in texts):
+    bucket, base_url, key, sha256, size, schema_version, source, basis, acquired_on = fields
+    texts = (bucket, base_url, key, sha256, source, basis)
+    if (
+        isinstance(size, bool)
+        or not isinstance(size, int)
+        or not all(isinstance(v, str) for v in texts)
+    ):
         raise CloudAssetsError(f"{path}: playone-dist has a field of the wrong type")
-    return Pin(bucket, base_url, key, sha256, size)
+    if (
+        isinstance(schema_version, bool)
+        or not isinstance(schema_version, int)
+        or schema_version != 1
+    ):
+        raise CloudAssetsError(f"{path}: [playone-dist] schema_version must be the integer 1")
+    if not source.strip() or not basis.strip():
+        raise CloudAssetsError(
+            f"{path}: [playone-dist] source and permission_basis must be non-empty"
+        )
+    if not _is_valid_acquired_on(acquired_on):
+        raise CloudAssetsError(
+            f'{path}: [playone-dist] acquired_on must be "unknown" or a YYYY-MM-DD date'
+        )
+    return Pin(bucket, base_url, key, sha256, size, schema_version, source, basis, acquired_on)
 
 
 def manifest_text(pin: Pin) -> str:
@@ -119,13 +166,19 @@ def manifest_text(pin: Pin) -> str:
     return (
         "# The handbook's free PLAYONE kit: uploaded to the private R2 bucket, served by the\n"
         "# project site under base_url (ADR 0067).\n"
-        "# `mise run public-assets -- build` rewrites the key, sha256 and bytes lines.\n"
+        "# `mise run public-assets -- build` rewrites the key, sha256 and bytes lines,\n"
+        "# preserving the provenance fields, which record the kit's source, its permission\n"
+        "# basis and when it was acquired (`acquired_on` is never a build or upload date).\n"
         "[playone-dist]\n"
         f'bucket = "{pin.bucket}"\n'
         f'base_url = "{pin.base_url}"\n'
         f'key = "{pin.key}"\n'
         f'sha256 = "{pin.sha256}"\n'
         f"bytes = {pin.bytes}\n"
+        f"schema_version = {pin.schema_version}\n"
+        f"source = {json.dumps(pin.source)}\n"
+        f"permission_basis = {json.dumps(pin.permission_basis)}\n"
+        f"acquired_on = {json.dumps(pin.acquired_on)}\n"
     )
 
 

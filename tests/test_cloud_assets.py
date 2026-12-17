@@ -30,6 +30,8 @@ from stunt_reel.cloud_assets import (
     CloudAssetsError,
     Manifest,
     MissingCredentials,
+    Provenance,
+    ProvenanceEntry,
     check_manifest_sources,
     check_references,
     curl_config,
@@ -135,6 +137,127 @@ def test_manifest_round_trips_through_its_text(tmp_path: Path) -> None:
     copy = tmp_path / "cloud-assets.toml"
     copy.write_text(manifest_text(manifest), encoding="utf-8")
     assert read_manifest(copy) == manifest
+
+
+def test_committed_manifest_carries_a_complete_provenance_record() -> None:
+    manifest = read_manifest()
+    assert "provenance" not in manifest.archives
+    provenance = manifest.provenance
+    assert provenance is not None
+    assert provenance.schema_version == 1
+    assert provenance.source.strip()
+    assert provenance.permission_basis.strip()
+    assert provenance.acquired_on == "unknown"
+    assert set(provenance.exceptions) <= set(manifest.archives)
+
+
+def _provenance_manifest(tmp_path: Path, provenance_text: str) -> Manifest:
+    path = tmp_path / "m.toml"
+    path.write_text(
+        f'bucket = "b"\nversion = "v2"\n{provenance_text}\n[x]\ninto = "x"\n', encoding="utf-8"
+    )
+    return read_manifest(path)
+
+
+_VALID_PROVENANCE = (
+    '[provenance]\nschema_version = 1\nsource = "src"\n'
+    'permission_basis = "basis"\nacquired_on = "unknown"\n'
+)
+
+
+def test_provenance_is_optional_in_a_synthetic_manifest(tmp_path: Path) -> None:
+    assert _provenance_manifest(tmp_path, "").provenance is None
+
+
+@pytest.mark.parametrize(
+    ("provenance_text", "match"),
+    [
+        (_VALID_PROVENANCE.replace('source = "src"\n', ""), "source"),
+        (_VALID_PROVENANCE.replace('permission_basis = "basis"\n', ""), "permission_basis"),
+        (_VALID_PROVENANCE.replace('acquired_on = "unknown"\n', ""), "acquired_on"),
+        (_VALID_PROVENANCE.replace("schema_version = 1", "schema_version = 2"), "schema_version"),
+        (_VALID_PROVENANCE.replace("schema_version = 1", 'schema_version = "1"'), "schema_version"),
+        (
+            _VALID_PROVENANCE.replace("schema_version = 1", "schema_version = true"),
+            "schema_version",
+        ),
+        (_VALID_PROVENANCE.replace('source = "src"', 'source = ""'), "source"),
+        (
+            _VALID_PROVENANCE.replace('permission_basis = "basis"', 'permission_basis = ""'),
+            "permission_basis",
+        ),
+        (
+            _VALID_PROVENANCE.replace('acquired_on = "unknown"', 'acquired_on = "2026-02-30"'),
+            "acquired_on",
+        ),
+        (
+            _VALID_PROVENANCE.replace('acquired_on = "unknown"', 'acquired_on = "2026/01/02"'),
+            "acquired_on",
+        ),
+        (_VALID_PROVENANCE + 'licence = "MIT"\n', "unknown keys"),
+        (
+            _VALID_PROVENANCE
+            + '[provenance.exceptions.no-such]\nsource = "s"\npermission_basis = "b"\nacquired_on = "unknown"\n',
+            "no archive",
+        ),
+        (
+            _VALID_PROVENANCE
+            + '[provenance.exceptions.x]\nsource = "s"\nacquired_on = "unknown"\n',
+            "permission_basis",
+        ),
+        (
+            _VALID_PROVENANCE
+            + '[provenance.exceptions.x]\nsource = "s"\npermission_basis = "b"\nacquired_on = "yesterday"\n',
+            "acquired_on",
+        ),
+        (
+            _VALID_PROVENANCE
+            + '[provenance.exceptions.x]\nsource = "s"\npermission_basis = "b"\nacquired_on = "unknown"\nextra = 1\n',
+            "unknown keys",
+        ),
+    ],
+)
+def test_read_manifest_rejects_an_incomplete_provenance_record(
+    tmp_path: Path, provenance_text: str, match: str
+) -> None:
+    with pytest.raises(CloudAssetsError, match=match):
+        _provenance_manifest(tmp_path, provenance_text)
+
+
+def test_provenance_exceptions_round_trip_sorted_by_archive(tmp_path: Path) -> None:
+    manifest = Manifest(
+        "b",
+        "v2",
+        {
+            "b": Archive("b", "b", ("**",), ()),
+            "a": Archive("a", "a", ("**",), ()),
+        },
+        Provenance(
+            1,
+            "src",
+            "basis",
+            "2026-01-02",
+            {
+                "b": ProvenanceEntry("sb", "bb", "unknown"),
+                "a": ProvenanceEntry("sa", "ba", "2025-12-31"),
+            },
+        ),
+    )
+    text = manifest_text(manifest)
+    assert text.index("[provenance.exceptions.a]") < text.index("[provenance.exceptions.b]")
+    path = tmp_path / "m.toml"
+    path.write_text(text, encoding="utf-8")
+    assert read_manifest(path) == manifest
+
+
+def test_pack_preserves_the_provenance_record(tmp_path: Path) -> None:
+    manifest = read_manifest()
+    packed = pack(manifest, "corpus-stuntisl", _data_root(tmp_path), tmp_path / "out")
+    updated = with_archive(manifest, packed)
+    assert updated.provenance == manifest.provenance
+    path = tmp_path / "m.toml"
+    path.write_text(manifest_text(updated), encoding="utf-8")
+    assert read_manifest(path).provenance == manifest.provenance
 
 
 def test_committed_manifest_names_the_spec_archives() -> None:
