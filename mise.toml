@@ -197,6 +197,10 @@ run = "uv run python python/scripts/project_sync.py --repo neilsh/stunt-reel --o
 description = "[work] Dry-run or apply the canonical GitHub issue labels from python/scripts/labels.py via REST (mise run label-sync [-- --apply])"
 run = "uv run python python/scripts/label_sync.py"
 
+[tasks.label-audit]
+description = "[work] Report open GitHub issues whose labels drift from the triage invariants in docs/agents/triage-labels.md (mise run label-audit [-- --strict] [--repo OWNER/NAME])"
+run = "uv run python python/scripts/label_audit.py"
+
 [tasks.now]
 description = "[session] The UTC time to the minute and the local day, for a stop time or a dated record; the same command in Bash and PowerShell"
 run = '''python -c "import datetime as d; print(d.datetime.now(d.UTC).isoformat(timespec='minutes'), 'local day', d.date.today())"'''
