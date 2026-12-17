@@ -3,9 +3,11 @@ name: Open-model budget
 # #2510 (docs/open-models/budget.md): the open-assets zip's bytes and the island's placed
 # triangles may grow at most data/open/rules/budget.toml's threshold over main's, unless the
 # pull request body waives the figure with a `Waived: budget <name> (reason)` line.
-# Main's figures are not committed: a push to main (or the weekly run that keeps the entry from
-# the cache's 7-day eviction) saves them to the Actions cache, and a pull request restores the
-# newest entry and compares, so no pull request edits a shared baseline.
+# #2656: measuring and comparing are split. A pull request's checkout only measures; the
+# comparison runs the base revision's copy of the budget script over the committed
+# data/open/rules/baseline.json, so a pull request editing the script, the rules or its
+# waivers cannot change its own verdict. Head figures come from pull request code, so growth
+# in a pull request compare is reported advisory; a missing or invalid trusted baseline fails.
 on:
   push:
     branches: [main]
@@ -75,15 +77,6 @@ jobs:
             ${{ runner.os }}-cargo-budget-v1-
       - name: Install Python environment
         run: uv sync --locked
-      - name: Restore main's figures
-        if: github.event_name == 'pull_request'
-        # The newest entry a main run saved; a miss leaves no baseline and the check passes.
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: ${{ env.FIGURES }}
-          key: open-model-budget-main-none
-          restore-keys: |
-            open-model-budget-main-
       - name: Read the pull request body
         if: github.event_name == 'pull_request'
         # Read now rather than from the event, so a rerun sees an edited body.
@@ -92,18 +85,53 @@ jobs:
           REPO: ${{ github.repository }}
           NUMBER: ${{ github.event.pull_request.number }}
         run: gh api "repos/$REPO/pulls/$NUMBER" --jq '.body // ""' > "$RUNNER_TEMP/body.md"
+      - name: Measure the pull request
+        if: github.event_name == 'pull_request'
+        # Measure only: no baseline and no gate, so no pull request code decides the verdict.
+        run: mise run open-model-budget -- --save "$RUNNER_TEMP/head-figures.json"
+      - name: Clear any pull-request .trusted-base
+        if: github.event_name == 'pull_request'
+        # The measure step ran pull request code in this workspace; remove anything it left
+        # at .trusted-base so untracked content cannot survive into the trusted tree.
+        run: rm -rf .trusted-base
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          # The immutable base revision's comparison policy (#2656), never the pull request's.
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .trusted-base
+          persist-credentials: false
+      - name: Install the base Python environment
+        if: github.event_name == 'pull_request'
+        working-directory: .trusted-base
+        run: uv sync --locked
       - name: Compare with main
         if: github.event_name == 'pull_request'
-        run: mise run open-model-budget -- --baseline "$FIGURES" --gate --body-file "$RUNNER_TEMP/body.md" --summary "$GITHUB_STEP_SUMMARY"
+        # The base copy reads the committed trusted baseline, its own rules and the base
+        # waiver handling; --compare-head never measures, and growth is advisory (exit 0)
+        # until a trusted collector exists, while a missing or invalid baseline fails.
+        # --compare-head exists only from this change on (#2656): a base revision predating
+        # it has neither compare mode nor the committed baseline it reads, so ask the base
+        # copy's own help first and fail distinctly (exit 2, naming the baseline) until a
+        # base carries compare mode, rather than invoking an interface it does not have.
+        working-directory: .trusted-base
+        run: |
+          help=$(uv run --locked python python/scripts/open_model_budget.py --help)
+          case "$help" in
+            *--compare-head*) ;;
+            *) echo "::error::open-model-budget: trusted baseline data/open/rules/baseline.json: missing on the base revision (it predates --compare-head); nothing compares with it"; exit 2 ;;
+          esac
+          uv run --locked python python/scripts/open_model_budget.py --compare-head "$RUNNER_TEMP/head-figures.json" --baseline data/open/rules/baseline.json --gate --require-baseline --body-file "$RUNNER_TEMP/body.md" --summary "$GITHUB_STEP_SUMMARY"
       - name: Measure main
         if: github.event_name != 'pull_request'
         run: mise run open-model-budget -- --save "$FIGURES" --summary "$GITHUB_STEP_SUMMARY"
-      - name: Save main's figures
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Keep main's figures
+        # For owner review toward the owner-approved bootstrap baseline; a run never commits.
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
+          name: open-model-budget-figures
           path: ${{ env.FIGURES }}
-          key: open-model-budget-main-${{ github.run_id }}-${{ github.run_attempt }}
       - name: Save the Cargo cache
         if: ${{ !cancelled() && github.ref == 'refs/heads/main' && steps.cargo-cache.outputs.cache-hit != 'true' }}
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

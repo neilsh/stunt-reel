@@ -38,7 +38,11 @@ commit that has landed since. ``--base`` names another ref. ``gate.py scope`` pr
 (also when git cannot give the paths), and ``msrv_differs=true`` when Cargo.toml's
 ``rust-version`` and mise.toml's rust pin name different major.minor versions, or when either
 manifest cannot be read or names no version (else ``false``), and exits 0; CI's ``scope`` job
-reads both ([`ci.yml`](../../.github/workflows/ci.yml)).
+reads both ([`ci.yml`](../../.github/workflows/ci.yml)). With ``--changed-paths-file`` (a
+NUL-separated list), ``--cargo-toml`` and ``--mise-toml`` it classifies those files as data
+instead of reading this checkout's git and manifests, so CI can run the base revision's copy of
+this script over the pull request's paths and manifests (#2656): a pull request never supplies
+the classifier, only the data it classifies.
 
 A Rust test that finds no usable adapter writes a ``[test] Skipping ...`` line straight to stderr,
 past ``cargo test``'s capture of a passing test's output; the gate counts those lines in
@@ -161,7 +165,16 @@ def uv_problem(pin: str, found: str | None, report: str, on_path: Sequence[str])
 
 
 _SCOPE_FLAGS = frozenset({"-h", "--help", "--full"})
-_SCOPE_VALUE_FLAGS = frozenset({"--base", "--tail", "--step-timeout"})
+_SCOPE_VALUE_FLAGS = frozenset(
+    {
+        "--base",
+        "--tail",
+        "--step-timeout",
+        "--changed-paths-file",
+        "--cargo-toml",
+        "--mise-toml",
+    }
+)
 
 
 def _is_scope_argv(argv: Sequence[str]) -> bool:
@@ -403,15 +416,15 @@ def _major_minor(version: object) -> tuple[int, int] | None:
     return (int(match.group(1)), int(match.group(2))) if match else None
 
 
-def msrv_differs(root: Path = Path()) -> bool:
-    """Whether Cargo.toml's ``rust-version`` differs from mise.toml's rust pin, by minor.
+def _msrv_differs_texts(cargo_text: str, mise_text: str) -> bool:
+    """Whether the manifest *texts* name different MSRV major.minor versions.
 
-    True when either manifest cannot be read or names no version, so a CI runner that cannot say
-    runs the ``msrv`` job instead of skipping it.
+    True when either cannot be parsed or names no version, so a runner that cannot say runs the
+    ``msrv`` job instead of skipping it.
     """
     try:
-        cargo = tomllib.loads((root / "Cargo.toml").read_text(encoding="utf-8"))
-        mise = tomllib.loads((root / "mise.toml").read_text(encoding="utf-8"))
+        cargo = tomllib.loads(cargo_text)
+        mise = tomllib.loads(mise_text)
         floor = cargo["workspace"]["package"]["rust-version"]
         pin = mise["tools"]["rust"]
     except _UNAVAILABLE:
@@ -421,6 +434,34 @@ def msrv_differs(root: Path = Path()) -> bool:
     if floor_version is None or pinned_version is None:
         return True
     return floor_version != pinned_version
+
+
+def msrv_differs(root: Path = Path()) -> bool:
+    """Whether Cargo.toml's ``rust-version`` differs from mise.toml's rust pin, by minor.
+
+    True when either manifest cannot be read or names no version.
+    """
+    try:
+        return _msrv_differs_texts(
+            (root / "Cargo.toml").read_text(encoding="utf-8"),
+            (root / "mise.toml").read_text(encoding="utf-8"),
+        )
+    except OSError:
+        return True
+
+
+def msrv_differs_from_files(cargo_path: Path, mise_path: Path) -> bool:
+    """Whether the manifests *cargo_path* and *mise_path* name different MSRV minors.
+
+    The texts are data read by the base revision's classifier (``scope --cargo-toml``), never
+    code run from them; unreadable files differ, so ``msrv`` runs.
+    """
+    try:
+        return _msrv_differs_texts(
+            cargo_path.read_text(encoding="utf-8"), mise_path.read_text(encoding="utf-8")
+        )
+    except OSError:
+        return True
 
 
 def ci_requested(env: Mapping[str, str]) -> bool:
@@ -659,18 +700,46 @@ def main(argv: Sequence[str] | None = None) -> int:
         default=STEP_TIMEOUT_S,
         help=f"seconds before a step is killed (default: {STEP_TIMEOUT_S:.0f})",
     )
+    parser.add_argument(
+        "--changed-paths-file",
+        type=Path,
+        help="NUL-separated changed paths to classify as data (scope only, #2656)",
+    )
+    parser.add_argument(
+        "--cargo-toml",
+        type=Path,
+        help="the Cargo.toml whose rust-version scope compares, read as data (scope only)",
+    )
+    parser.add_argument(
+        "--mise-toml",
+        type=Path,
+        help="the mise.toml whose rust pin scope compares, read as data (scope only)",
+    )
     args = parser.parse_args(argv)
 
     half = str(args.half)
     if half == "scope":
-        base = str(args.base) if args.base else _changed().default_base(Path.cwd())
         changed: list[str] | None = None
-        try:
-            changed = _changed().changed_paths(Path.cwd(), base)
-        except _changed().ChangedPathsError as err:
-            print(f"[gate] changed paths unknown: {err}", file=sys.stderr)
+        if args.changed_paths_file is not None:
+            try:
+                raw = args.changed_paths_file.read_bytes()
+                changed = [p for p in raw.decode("utf-8").split("\0") if p]
+            except (OSError, UnicodeDecodeError) as err:
+                print(f"[gate] changed paths unknown: {err}", file=sys.stderr)
+        else:
+            base = str(args.base) if args.base else _changed().default_base(Path.cwd())
+            try:
+                changed = _changed().changed_paths(Path.cwd(), base)
+            except _changed().ChangedPathsError as err:
+                print(f"[gate] changed paths unknown: {err}", file=sys.stderr)
+        if args.cargo_toml is not None or args.mise_toml is not None:
+            cargo = args.cargo_toml if args.cargo_toml is not None else Path("Cargo.toml")
+            mise = args.mise_toml if args.mise_toml is not None else Path("mise.toml")
+            differs = msrv_differs_from_files(cargo, mise)
+        else:
+            differs = msrv_differs()
         print(f"docs_only={'true' if docs_only(changed) else 'false'}")
-        print(f"msrv_differs={'true' if msrv_differs() else 'false'}")
+        print(f"msrv_differs={'true' if differs else 'false'}")
         return 0
     scope_lines: list[str] = []
     if half == "all":

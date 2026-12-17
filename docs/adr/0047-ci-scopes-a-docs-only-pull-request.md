@@ -9,6 +9,7 @@ runs the gate on every pull request" no longer holds for a docs-only pull reques
 docs half. ADR 0038's rules for `mise run check` are unchanged, a set `CI` included.
 Amended 2026-11-28 for [#1050](https://github.com/neilsh/stunt-reel/issues/1050): `scope` runs on the runner's `python3` with no toolchain install, and also prints `msrv_differs`, by which `msrv` skips while `Cargo.toml`'s `rust-version` and `mise.toml`'s rust pin agree (below).
 Amended 2026-12-14: `windows-smoke` runs on pushes to `main` and non-docs pull requests, and the full Windows gate runs only on manual runs ([`docs/quality-gate.md`](../quality-gate.md)).
+Amended 2026-12-17 for [#2656](https://github.com/neilsh/stunt-reel/issues/2656): the classifier is loaded from the immutable base revision and handed the changed paths and manifests as data, so a pull request cannot mark itself docs-only by editing the classifier it runs under.
 
 ## Context
 
@@ -35,7 +36,9 @@ filter never starts leaves its check pending, which blocks the merge.
   of its own.
   A second line, `msrv_differs=true` or `msrv_differs=false`, says whether `Cargo.toml`'s `rust-version` and `mise.toml`'s rust pin name different major.minor versions; a manifest it cannot read, or one that names no version, answers `true` (amended 2026-11-28).
 - **A `scope` job runs it on pull requests only**
-  ([`ci.yml`](../../.github/workflows/ci.yml)), against `origin/<base>`, with the runner's `python3`: no `mise-action` and no pinned Python install (amended 2026-11-28).
+  ([`ci.yml`](../../.github/workflows/ci.yml)), with the runner's `python3`: no `mise-action` and no pinned Python install (amended 2026-11-28).
+  Amended 2026-12-17 (#2656): the head checkout first writes the changed paths (diffed from the merge base with `origin/<base>`, NUL-separated) to a file, then a second checkout of `github.event.pull_request.base.sha` into `.trusted-base` supplies the classifier; the base copy runs as `gate.py scope --changed-paths-file … --cargo-toml … --mise-toml …` over the pull request's paths and manifests as data, so a pull request editing `gate.py` or `changed_paths.py` cannot obtain `docs_only=true` for a code change.
+  Any checkout, diff or classifier failure fails `scope` or yields `docs_only=false`, which runs the full gate.
   `gate.py` defers its `python_pin.guard` handoff and its `stunt_reel` loads, which use PEP 810 lazy imports, past `scope`, which needs git, the classifier and `tomllib` for the two manifests; `tests/test_python_pin.py` holds `gate.py` to Python 3.12's grammar, the stock `python3` of the `ubuntu-latest` image on 2026-11-28.
   Until 2026-11-28 the job installed mise's pinned Python, because `gate.py` loaded those modules first.
   Each output line must be one of the four, and the output must start with the `docs_only` line and carry the `msrv_differs` line after it, or the job fails.
@@ -80,7 +83,7 @@ filter never starts leaves its check pending, which blocks the merge.
   pull-request job, as before, but `msrv` while the pins agree (amended 2026-11-28).
 - While `Cargo.toml`'s `rust-version` and `mise.toml`'s rust pin agree, as `1.100` and `1.100.0` did on 2026-11-28, a pull request does not run the `msrv` job's `cargo +1.100 check --workspace --all-features --locked`.
   The gate's Rust half builds every feature with mise's toolchain instead, and a push to `main` or a manual run still runs the job.
-  A pull request that moves either pin apart runs it, since `scope` reads both from the pull request's checkout.
+  A pull request that moves either pin apart runs it, since `scope` reads both from the pull request's checkout (amended 2026-12-17: read as data by the base copy, so the pull request's manifests are compared but its classifier never runs).
 - A future `include_str!` or `include_bytes!` in `crates/` of a docs-category file outside it (a `.md` or `.ksy` file, a debugger plan or a work folder's data file, amended 2026-11-28)
   would escape the scope, since `classify` would call that path docs. `tests/test_gate_plan.py`
   finds only the reads written as `"../../` and `workspace_root().join("`; such an include would
@@ -112,3 +115,5 @@ filter never starts leaves its check pending, which blocks the merge.
 - `tests/test_ci_scope.py` pins the skip condition, the job names and the absence of path filters
   in `ci.yml`; `tests/test_gate_plan.py` covers `gate.py scope`.
   Since 2026-11-28 `test_ci_scope.py` also pins `scope`'s two outputs, its `python3` run without mise and the `msrv` skip, and `tests/test_python_pin.py` pins that `scope` skips the guard.
+  Since 2026-12-17 (#2656) `test_ci_scope.py` also pins the base-SHA trusted checkout, the base `gate.py` invocation and the data-only inputs, and `test_gate_plan.py` covers the data mode and the policy paths that never classify as docs-only.
+  A pull request that edits `.github/workflows/ci.yml` itself can still remove the trusted checkout, so the base mechanics stop classifier tampering only until independent approval for workflow and policy changes is enforced by a maintainer-owned ruleset (`CODEOWNERS` names the paths).

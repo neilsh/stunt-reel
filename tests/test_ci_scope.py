@@ -63,8 +63,11 @@ def test_scope_job_reads_the_pull_request_diff() -> None:
     assert _job_if(scope) == "github.event_name == 'pull_request'"
     for needle in (
         "fetch-depth: 0",
-        "python3 python/scripts/gate.py scope",
-        "origin/$BASE_REF",
+        'git merge-base HEAD "origin/$BASE_REF"',
+        "git diff --name-only --no-renames -z",
+        "--changed-paths-file",
+        "--cargo-toml",
+        "--mise-toml",
         "$GITHUB_OUTPUT",
         "docs_only: ${{ steps.scope.outputs.docs_only }}",
         "msrv_differs: ${{ steps.scope.outputs.msrv_differs }}",
@@ -72,12 +75,49 @@ def test_scope_job_reads_the_pull_request_diff() -> None:
         assert needle in scope, needle
 
 
+def test_scope_runs_the_base_classifiers_copy_not_the_pull_requests() -> None:
+    """#2656: the classifier is loaded from the immutable base revision, and the pull request
+    supplies only data (changed paths and manifests), never the code that classifies them."""
+    scope = _job("scope")
+    assert "ref: ${{ github.event.pull_request.base.sha }}" in scope
+    assert "path: .trusted-base" in scope
+    assert "python3 .trusted-base/python/scripts/gate.py scope" in scope
+    assert "out=$(python3 python/scripts/gate.py" not in scope
+    # The data step precedes the trusted checkout, so .trusted-base is never a changed path.
+    assert scope.index("Compute the changed paths as data") < scope.index("path: .trusted-base")
+    # A tracked .trusted-base from the head checkout is cleared before the trusted
+    # checkout, so nothing the pull request planted survives into the trusted tree.
+    assert scope.index("rm -rf .trusted-base") < scope.index("path: .trusted-base")
+    assert scope.count("persist-credentials: false") == 2
+
+
+def test_scope_detects_the_base_interface_and_falls_back_before_the_data_flags() -> None:
+    """#2656 at 90e9cc1: the base revision's gate.py predates the data flags this change adds
+    and rejects them as unrecognized, so the job asks the base copy's own help which interface
+    it carries. Until a base carries `--changed-paths-file` it falls back to that copy's older
+    scope CLI (`--base`), which reads this checkout's git and manifests itself while still
+    classifying with base code; `.trusted-base/` is locally excluded first so the trusted
+    checkout's files are not untracked changed paths."""
+    scope = _job("scope")
+    assert "python3 .trusted-base/python/scripts/gate.py scope --help" in scope
+    assert '[[ "$help" == *"--changed-paths-file"* ]]' in scope
+    assert (
+        'out=$(python3 .trusted-base/python/scripts/gate.py scope --base "origin/$BASE_REF")'
+        in scope
+    )
+    assert "info/exclude" in scope
+    assert "'.trusted-base/'" in scope
+    # The detection runs the base copy, never this checkout's gate.py.
+    assert "out=$(python3 python/scripts/gate.py" not in scope
+    assert "help=$(python3 python/scripts/gate.py" not in scope
+
+
 def test_the_scope_job_runs_without_a_toolchain_install() -> None:
     """`scope` reads git and the classifier, so the runner's own python3 runs it (ADR 0047)."""
     scope = _job("scope")
     for absent in ("jdx/mise-action@", "install_args:", "MISE_AUTO_INSTALL", "mise exec"):
         assert absent not in scope, absent
-    assert "python3 python/scripts/gate.py scope" in scope
+    assert "python3 .trusted-base/python/scripts/gate.py scope" in scope
 
 
 def test_scope_accepts_only_its_two_lines_and_fails_the_job() -> None:
