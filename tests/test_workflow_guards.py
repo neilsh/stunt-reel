@@ -6,6 +6,10 @@ therefore require `github.ref == 'refs/heads/main'`. This is defense-in-depth on
 that can edit a workflow could remove the guard, so the protected environment / deployment
 branch restriction is the hard boundary (#2596, #2612). The workflows are read as text, like
 `tests/test_ci_scope.py`; no YAML parser is a dependency.
+
+The CodeQL workflow is pinned the same way (#2601): a pull-request trigger to
+`main` alongside the weekly schedule (no `push` trigger), a top-level
+`contents: read` default, and the analyze job's own upload permissions.
 """
 
 from __future__ import annotations
@@ -19,6 +23,7 @@ PAGES = (REPO_ROOT / ".github" / "workflows" / "pages.yml").read_text(encoding="
 PROJECT_SYNC = (REPO_ROOT / ".github" / "workflows" / "project-sync.yml").read_text(
     encoding="utf-8"
 )
+CODEQL = (REPO_ROOT / ".github" / "workflows" / "codeql.yml").read_text(encoding="utf-8")
 
 _MAIN = "github.ref == 'refs/heads/main'"
 
@@ -81,3 +86,42 @@ def test_pages_check_films_job_runs_only_on_main() -> None:
     check = _job(PAGES, "check-films")
     assert _job_if(check) == _MAIN, "check-films's R2 job is guarded to main"
     assert "secrets.R2_ACCOUNT_ID" in check
+
+
+def _codeql_on_block() -> str:
+    """The top-level `on:` block of codeql.yml, up to the next top-level key."""
+    found = re.search(r"^on:\n(.*?)(?=^\w)", CODEQL, re.MULTILINE | re.DOTALL)
+    assert found is not None, "codeql.yml has an on: block"
+    return found.group(1)
+
+
+def test_codeql_runs_on_pull_requests_and_schedule_not_push() -> None:
+    on = _codeql_on_block()
+    assert "  pull_request:\n    branches: [main]\n" in on
+    assert "  schedule:\n    - cron: '20 19 * * 5'\n" in on
+    assert not re.search(r"^  push:", on, re.MULTILINE), "no push trigger (#2601)"
+
+
+def test_codeql_top_level_permissions_are_contents_read_only() -> None:
+    assert CODEQL.count("\npermissions:\n") == 1, "one top-level permissions block"
+    assert "\npermissions:\n  contents: read\n\njobs:\n" in CODEQL
+
+
+def test_codeql_analyze_job_keeps_its_upload_permissions() -> None:
+    analyze = _job(CODEQL, "analyze")
+    for permission in (
+        "security-events: write",
+        "packages: read",
+        "actions: read",
+        "contents: read",
+    ):
+        assert f"      {permission}\n" in analyze, permission
+
+
+def test_codeql_matrix_languages_build_mode_none() -> None:
+    analyze = _job(CODEQL, "analyze")
+    assert re.findall(r"- language: (\w+)\n\s+build-mode: none", analyze) == [
+        "actions",
+        "python",
+        "rust",
+    ]
