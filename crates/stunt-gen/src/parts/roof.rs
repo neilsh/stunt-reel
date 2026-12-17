@@ -1,8 +1,7 @@
 //! Roofs over a mass: flat, gable, hip, shed, cone and barrel.
 //!
-//! Each spans a footprint's rectangle (or octagon) from the eaves up to the roof's top. Pitched
-//! roofs are [`taper_sides`] boxes,
-//! their upright sides (a gable's ends, a shed's high wall) drawn in the wall's colour.
+//! Each spans a footprint's rectangle (or its octagon, fan or half-ellipse) from the eaves up to the roof's top.
+//! Pitched roofs are [`taper_sides`] boxes, their upright sides (a gable's ends, a shed's high wall) drawn in the wall's colour.
 
 #![expect(
     clippy::indexing_slicing,
@@ -44,12 +43,14 @@ pub enum Roof {
 }
 
 impl Roof {
-    /// Whether it may stand on `plan`: an octagon takes only a flat or cone roof, a fan only a flat one.
+    /// Whether it may stand on `plan`: an octagon or half-ellipse takes only a flat or cone roof, a fan only a flat one.
     #[must_use]
     pub const fn fits(self, plan: Plan) -> bool {
         matches!(
             (plan, self),
-            (Plan::Rect, _) | (Plan::Octagon, Self::Flat | Self::Cone) | (Plan::Fan, Self::Flat)
+            (Plan::Rect, _)
+                | (Plan::Octagon | Plan::Half, Self::Flat | Self::Cone)
+                | (Plan::Fan, Self::Flat)
         )
     }
 }
@@ -92,7 +93,7 @@ pub fn roof(
     let rect = [x0, z0, x1, z1];
     let (w, l) = (x1 - x0, z1 - z0);
     let mut model = Model::new();
-    if matches!(plan, Plan::Octagon | Plan::Fan) {
+    if matches!(plan, Plan::Octagon | Plan::Fan | Plan::Half) {
         let ring: Vec<[f32; 3]> = footprint(plan, rect)
             .iter()
             .map(|p| [p[0], y0, p[1]])
@@ -336,6 +337,30 @@ mod tests {
             z.iter().copied().fold(f32::MIN, f32::max) - z.iter().copied().fold(f32::MAX, f32::min)
         };
         assert!(span(0.0) < span(1.0), "narrow side at x0");
+    }
+
+    #[test]
+    fn a_half_cone_uses_the_arc_and_takes_no_other_roof() {
+        let rect = [0.0, 0.0, 1.0, 2.0];
+        let built = roof(
+            box3(rect, 3.0, 4.0),
+            Roof::Cone,
+            Plan::Half,
+            true,
+            Side::S,
+            Colour([90, 80, 70]),
+            Colour([200; 3]),
+            6,
+        );
+        assert_eq!(
+            built.model.tris(),
+            u32::try_from(crate::parts::wall::HALF_ARC + 1).unwrap(),
+            "one triangle per half-ellipse side"
+        );
+        assert!(built.top.is_none());
+        for kind in [Roof::Gable, Roof::Hip, Roof::Shed, Roof::Barrel] {
+            assert!(!kind.fits(Plan::Half), "{kind:?} does not fit a half");
+        }
     }
 
     #[test]

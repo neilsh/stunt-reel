@@ -1,0 +1,263 @@
+//! The ground features (#2520): the building stands on part of its box and a low lawn or
+//! paving fills the rest.
+//!
+//! [`apply`] runs last in the design, after the style and the other features: it picks, from
+//! its own `ground` stream, where on the box the building stands, moves every mass into that
+//! rectangle, lowers them onto a ground slab spanning the whole box and may lay a drive or a
+//! dirt patch on a lawn. A design without `lawn` or `plaza` is left as it was.
+
+use super::{ASPHALT, BuildingParams, DIRT, Frame, MASSES_MAX, Mass, ROAD, ROCK, grid, pick, snap};
+use crate::colour::Colour;
+use crate::parts::roof::Roof;
+use crate::rng::Rng;
+use crate::space::{Axis, Side};
+
+use super::Bands;
+
+/// The ground slab's height, as a share of the box's.
+const SLAB: f32 = 0.05;
+/// A drive or a dirt patch stands this much proud of the lawn, so the two never share a plane.
+const PROUD: f32 = 0.05;
+/// The grid step of a masses design.
+const STEP: f32 = 0.05;
+
+/// The grounds a row may ask for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum Ground {
+    /// Grass round the building.
+    Lawn,
+    /// Paving round the building.
+    Plaza,
+    /// Half grass, half paving.
+    Both,
+}
+
+/// Stands the building `b` on part of its box, on a ground of `ground`, drawn from `r`.
+///
+/// Does nothing when the design has no room for the slab under [`MASSES_MAX`].
+pub(super) fn apply(b: &mut BuildingParams, ground: Ground, f: Frame, r: &mut Rng) {
+    if b.masses.len() >= MASSES_MAX {
+        return;
+    }
+    let lot = place(f, r);
+    for m in &mut b.masses {
+        fit(m, lot);
+    }
+    let (top, paving) = (GRASS, pick(r, &[ROCK, ROAD]));
+    let mut slab = ground_mass([0.0, 0.0, 1.0, 1.0], SLAB, top);
+    match ground {
+        Ground::Lawn => {}
+        Ground::Plaza => {
+            slab.wall = Some(paving);
+            slab.roof_colour = Some(paving);
+        }
+        Ground::Both => {
+            // Paving on the front half, grass behind: the bands change along the depth.
+            let across = match f.front {
+                Side::S | Side::N => Axis::Z,
+                Side::E | Side::W => Axis::X,
+            };
+            let front_first = matches!(f.front, Side::S | Side::W);
+            slab.roof_bands = Some(Bands {
+                colours: if front_first {
+                    vec![paving, top]
+                } else {
+                    vec![top, paving]
+                },
+                n: 2,
+                across,
+                check: false,
+                rows: 0,
+            });
+        }
+    }
+    b.masses.insert(0, slab);
+    if ground == Ground::Lawn && b.masses.len() < MASSES_MAX {
+        let [u0, v0, u1, _] = f.uv(lot);
+        match pick(r, &[0, 1, 2]) {
+            // A drive from the building's front to the box's front edge.
+            0 if v0 >= 0.2 => {
+                let dw = snap((u1 - u0) * r.range(0.2, 0.35), STEP, 0.3);
+                let du = snap(
+                    u0 + (u1 - u0 - dw) * pick(r, &[0.0, 0.5, 1.0]),
+                    0.0,
+                    1.0 - dw,
+                );
+                b.masses.push(ground_mass(
+                    f.rect([du, 0.0, du + dw, v0]),
+                    SLAB + PROUD,
+                    pick(r, &[ROAD, ASPHALT]),
+                ));
+            }
+            // A dirt patch on the side away from the building, when that side has room.
+            1 => {
+                let pw = grid(r, 0.15, 0.25);
+                let (left, right) = (u0, 1.0 - u1);
+                let pu = if right >= left {
+                    snap(u1 + (right - pw) / 2.0, 0.0, 1.0 - pw)
+                } else {
+                    snap((left - pw) / 2.0, 0.0, 1.0 - pw)
+                };
+                let pv = grid(r, 0.1, 0.9 - pw);
+                if left.max(right) >= pw + 2.0 * STEP {
+                    b.masses.push(ground_mass(
+                        f.rect([pu, pv, pu + pw, pv + pw]),
+                        SLAB + PROUD,
+                        DIRT,
+                    ));
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+/// The lawn: the island's dark grass anchor, a touch darker so a lit lawn draws like the
+/// terrain round it in the modern look (#2520, Neil 2026-12-17).
+const GRASS: Colour = Colour::rgb(57, 116, 56);
+
+/// The plan rectangle the building stands in: a share of each side, at a corner, an edge or
+/// the middle, set back from the front more often than not.
+fn place(f: Frame, r: &mut Rng) -> [f32; 4] {
+    let su = grid(r, 0.3, 0.6);
+    let sv = grid(r, 0.3, 0.6);
+    let u0 = snap((1.0 - su) * pick(r, &[0.0, 0.5, 1.0]), 0.0, 1.0 - su);
+    let v0 = snap((1.0 - sv) * pick(r, &[0.5, 1.0, 1.0]), 0.0, 1.0 - sv);
+    f.rect([u0, v0, u0 + su, v0 + sv])
+}
+
+/// Moves `m` into `lot` and onto the slab, keeping every edge on the grid; a side at least two
+/// steps long keeps two, so a roof never shrinks to a single step (a hip there is degenerate).
+fn fit(m: &mut Mass, [x0, z0, x1, z1]: [f32; 4]) {
+    let span = |a: f32, b: f32, lo: f32, hi: f32| {
+        let least = if b - a >= 2.0 * STEP - 1e-4 {
+            2.0 * STEP
+        } else {
+            STEP
+        };
+        let mut s0 = snap(lo + a * (hi - lo), lo, hi - least);
+        let mut s1 = snap(lo + b * (hi - lo), lo + least, hi);
+        if s1 < s0 + least - 1e-4 {
+            s1 = snap(s0 + least, lo + least, hi);
+            s0 = snap(s1 - least, lo, hi - least);
+        }
+        (s0, s1)
+    };
+    let [a0, b0, a1, b1] = m.rect;
+    let (nx0, nx1) = span(a0, a1, x0, x1);
+    let (nz0, nz1) = span(b0, b1, z0, z1);
+    m.rect = [nx0, nz0, nx1, nz1];
+    let keep = 1.0 - SLAB;
+    m.y0 = snap(SLAB + m.y0 * keep, SLAB, 1.0 - STEP);
+    m.h = snap(m.h * keep, STEP, 1.0 - m.y0);
+}
+
+/// A flat ground mass over `rect`, `h` tall, all in `colour`, with no windows.
+fn ground_mass(rect: [f32; 4], h: f32, colour: Colour) -> Mass {
+    Mass {
+        rect,
+        h,
+        roof: Roof::Flat,
+        wall: Some(colour),
+        roof_colour: Some(colour),
+        storeys: Some(0),
+        ..Mass::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::super::{DESIGN_MASSES, Feature, Kind, KindParams, check_up_to, design};
+    use super::{BuildingParams, Frame, Ground, Mass, ROCK, apply};
+    use crate::recipe::Site;
+    use crate::rng::Rng;
+    use crate::space::Side;
+
+    fn site(seed: u32) -> Site {
+        Site {
+            size: [30.0, 8.0, 24.0],
+            seed,
+            budget: 2000,
+        }
+    }
+
+    fn row(kind: Kind, features: Vec<Feature>) -> KindParams {
+        KindParams {
+            kind,
+            front: None,
+            style: None,
+            features,
+        }
+    }
+
+    #[test]
+    fn a_lawn_spans_the_box_and_the_building_stands_on_it() {
+        for kind in [Kind::House, Kind::LowBlock, Kind::Cottages, Kind::Barn] {
+            for seed in 0..40 {
+                let d = design(&row(kind, vec![Feature::Lawn]), &site(seed));
+                check_up_to(&d, DESIGN_MASSES).unwrap();
+                let slab = &d.masses[0];
+                assert_eq!(slab.rect, [0.0, 0.0, 1.0, 1.0], "{kind:?} seed {seed}");
+                assert_eq!((slab.y0, slab.h), (0.0, 0.05));
+                for m in &d.masses[1..] {
+                    let proud = m.h <= 0.1 + 1e-4 && m.y0 == 0.0;
+                    assert!(
+                        proud || m.y0 >= 0.05 - 1e-4,
+                        "{kind:?} seed {seed}: a body below the lawn {m:?}"
+                    );
+                }
+                let bodies: Vec<_> = d.masses[1..].iter().filter(|m| m.y0 > 0.0).collect();
+                let area: f32 = bodies
+                    .iter()
+                    .map(|m| (m.rect[2] - m.rect[0]) * (m.rect[3] - m.rect[1]))
+                    .sum();
+                assert!(
+                    area < 0.7,
+                    "{kind:?} seed {seed}: the building fills the lot"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn lawn_and_plaza_give_two_ground_colours() {
+        for seed in 0..20 {
+            let d = design(
+                &row(Kind::House, vec![Feature::Lawn, Feature::Plaza]),
+                &site(seed),
+            );
+            let bands = d.masses[0]
+                .roof_bands
+                .as_ref()
+                .expect("half lawn, half paving");
+            assert_eq!(bands.n, 2);
+            assert_ne!(bands.colours[0], bands.colours[1]);
+        }
+    }
+
+    /// A design of `n` one-step masses in a row along x, filling the box.
+    fn masses(n: usize) -> BuildingParams {
+        let w = 1.0 / n as f32;
+        let ms = (0..n)
+            .map(|k| Mass {
+                rect: [k as f32 * w, 0.0, (k + 1) as f32 * w, 1.0],
+                h: 1.0,
+                ..Mass::default()
+            })
+            .collect();
+        BuildingParams::authored(ROCK, Side::S, ms)
+    }
+
+    #[test]
+    fn a_full_design_skips_the_ground() {
+        let frame = Frame { front: Side::S };
+        let mut full = masses(DESIGN_MASSES);
+        let before = full.clone();
+        apply(&mut full, Ground::Lawn, frame, &mut Rng::new(1, "ground"));
+        assert_eq!(full, before);
+        let mut room = masses(DESIGN_MASSES - 2);
+        apply(&mut room, Ground::Lawn, frame, &mut Rng::new(1, "ground"));
+        assert!((DESIGN_MASSES - 1..=DESIGN_MASSES).contains(&room.masses.len()));
+        assert_eq!(room.masses[0].rect, [0.0, 0.0, 1.0, 1.0]);
+    }
+}
