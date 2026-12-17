@@ -865,3 +865,51 @@ def test_the_kaitai_compiler_install_and_runtime_share_one_version() -> None:
         f"python/stunt_reel/kaitai.py requires the Kaitai compiler {compiler}, but mise.toml "
         f"pins {version}; update REQUIRED_KSC_VERSION and mise.toml together"
     )
+
+
+#: The double-build workflow that hashes two clean film-player builds (#2610).
+_REPRO = Path(".github") / "workflows" / "wasm-repro.yml"
+
+
+def _wasm_bindgen_pin() -> str:
+    """The exact `wasm-bindgen` version `Cargo.toml` pins in `[workspace.dependencies]`."""
+    requirement = _toml("Cargo.toml")["workspace"]["dependencies"]["wasm-bindgen"]
+    raw = str(requirement["version"] if isinstance(requirement, dict) else requirement)
+    return raw.lstrip("=")
+
+
+@pytest.mark.parametrize("workflow", [_PAGES, _REPRO])
+def test_the_workflows_install_and_cache_the_cargo_wasm_bindgen_pin(workflow: Path) -> None:
+    """The CLI the workflows build with must be the crate version Cargo.toml pins (#2610)."""
+    pin = _wasm_bindgen_pin()
+    assert re.fullmatch(r"\d+\.\d+\.\d+", pin), f"Cargo.toml's wasm-bindgen pin is {pin!r}"
+    text = _repo_text(workflow)
+    caches = re.findall(r"-wasm-bindgen-(\S+)", text)
+    assert caches, f"{workflow} has no wasm-bindgen cache key"
+    assert set(caches) == {pin}, (
+        f"{workflow} caches wasm-bindgen at {sorted(set(caches))}, but Cargo.toml pins {pin}; "
+        "update the cache key with the pin"
+    )
+    installs = re.findall(r"wasm-bindgen-cli --version (\S+)", text)
+    assert installs, f"{workflow} never installs wasm-bindgen-cli"
+    assert set(installs) == {pin}, (
+        f"{workflow} installs wasm-bindgen-cli {sorted(set(installs))}, but Cargo.toml pins "
+        f"{pin}; update the install with the pin"
+    )
+
+
+def test_the_wasm_tasks_check_the_cli_and_only_the_player_builds_reproducibly() -> None:
+    """Both wasm tasks share the pin check; `--reproducible` scopes the epoch/remap to the player."""
+    tasks = _toml("mise.toml")["tasks"]
+    plane, player = str(tasks["wasm-plane"]["run"]), str(tasks["wasm-player"]["run"])
+    for run in (plane, player):
+        assert "python/scripts/wasm_build.py" in run
+    assert "--reproducible" not in plane
+    assert "--reproducible" in player
+    script = _repo_text(Path("python") / "scripts" / "wasm_build.py")
+    assert '"--locked"' in script, "the wasm builds must stay locked"
+    pin = _wasm_bindgen_pin()
+    assert pin not in _repo_text(Path("mise.toml")), (
+        f"mise.toml must not restate the wasm-bindgen pin {pin}; Cargo.toml owns it and the "
+        "tasks read it there"
+    )
