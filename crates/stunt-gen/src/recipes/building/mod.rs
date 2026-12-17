@@ -11,6 +11,7 @@ use serde::Deserialize;
 mod block;
 mod facade;
 mod gabled;
+mod ground;
 mod masses;
 mod variants;
 
@@ -108,7 +109,7 @@ pub enum Kind {
     NotchedOffice,
     /// An office around three sides of a court, open to the east.
     CourtOffice,
-    /// The United Nations General Assembly complex: a block with an octagon drum rising from it, a low fan-shaped hall, and a wing.
+    /// The United Nations General Assembly complex: a block with a drum rising from it, a low fan-shaped hall, and a wing; the `half_drum` feature makes the drum half-round.
     Assembly,
     /// The Secretariat: a tall glazed slab, with a small plant cap centred on the top.
     Secretariat,
@@ -164,6 +165,12 @@ pub enum Feature {
     TwinTowers,
     /// A sign standing on the roof's front edge.
     RoofSign,
+    /// Grass round the building, which stands on part of its box (#2520).
+    Lawn,
+    /// Paving round the building, which stands on part of its box; with `lawn`, half of each.
+    Plaza,
+    /// The assembly's drum is a half-round, not an octagon; other kinds ignore it.
+    HalfDrum,
 }
 
 /// What a kind-based row says.
@@ -348,7 +355,7 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Kiosk => block::kiosk(f, site, &mut r),
         Kind::NotchedOffice => block::notched_office(f, site, &mut r),
         Kind::CourtOffice => block::court_office(f, site, &mut r),
-        Kind::Assembly => block::assembly(f, site, &mut r),
+        Kind::Assembly => block::assembly(f, site, &mut r, p.features.contains(&Feature::HalfDrum)),
         Kind::Secretariat => block::secretariat(f, site, &mut r),
         Kind::Garage => variants::garage(f, site, &mut r),
         Kind::LeanTo => variants::lean_to(f, site, &mut r),
@@ -365,6 +372,18 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         apply_style(&mut b, style, f, &mut Rng::new(site.seed, "style"));
     }
     apply_features(&mut b, &p.features, f, &mut Rng::new(site.seed, "feature"));
+    let ground = match (
+        p.features.contains(&Feature::Lawn),
+        p.features.contains(&Feature::Plaza),
+    ) {
+        (true, true) => Some(ground::Ground::Both),
+        (true, false) => Some(ground::Ground::Lawn),
+        (false, true) => Some(ground::Ground::Plaza),
+        (false, false) => None,
+    };
+    if let Some(g) = ground {
+        ground::apply(&mut b, g, f, &mut Rng::new(site.seed, "ground"));
+    }
     reach_top(&mut b);
     b
 }
@@ -523,7 +542,12 @@ const fn rise(feature: Feature) -> f32 {
         Feature::Clock => 0.25,
         Feature::Statue => 0.2,
         Feature::Chimney | Feature::RoofSign => 0.15,
-        Feature::BladeSign | Feature::Marquee | Feature::ChequerRoof => 0.0,
+        Feature::BladeSign
+        | Feature::Marquee
+        | Feature::ChequerRoof
+        | Feature::HalfDrum
+        | Feature::Lawn
+        | Feature::Plaza => 0.0,
     }
 }
 
@@ -1359,7 +1383,9 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 11] = [
+    const FEATURES: [Feature; 14] = [
+        Feature::Lawn,
+        Feature::Plaza,
         Feature::TwinTowers,
         Feature::RoofSign,
         Feature::Clock,
@@ -1371,6 +1397,7 @@ mod tests {
         Feature::BladeSign,
         Feature::Marquee,
         Feature::ChequerRoof,
+        Feature::HalfDrum,
     ];
 
     /// Feature sets: none, each alone, every pair, and some threes.
@@ -1402,6 +1429,48 @@ mod tests {
             case("theatre", ROWS[2]),
             case("castle", ROWS[3]),
         ];
+        check_recipe::<Building>(
+            &cases,
+            &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
+            CheckOpts {
+                fit: Building::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    /// Every distinct `params` of the house and lot rows (#2520).
+    const HOUSE_LOT_ROWS: [&str; 24] = [
+        r#"{ kind = "barn" }"#,
+        r#"{ kind = "barn", features = ["lawn"] }"#,
+        r#"{ kind = "cottages", features = ["lawn"] }"#,
+        r#"{ kind = "house" }"#,
+        r#"{ kind = "house", features = ["chimney"] }"#,
+        r#"{ kind = "house", features = ["lawn", "plaza"] }"#,
+        r#"{ kind = "house", features = ["lawn"] }"#,
+        r#"{ kind = "house", features = ["plaza"] }"#,
+        r#"{ kind = "house", style = "classical", features = ["chimney"] }"#,
+        r#"{ kind = "house", style = "modern" }"#,
+        r#"{ kind = "house", style = "rustic", features = ["lawn"] }"#,
+        r#"{ kind = "house", style = "victorian", features = ["chimney"] }"#,
+        r#"{ kind = "hut", style = "modern" }"#,
+        r#"{ kind = "kiosk" }"#,
+        r#"{ kind = "low_block" }"#,
+        r#"{ kind = "low_block", features = ["chequer_roof"] }"#,
+        r#"{ kind = "low_block", features = ["lawn", "tower"] }"#,
+        r#"{ kind = "low_block", features = ["lawn"] }"#,
+        r#"{ kind = "low_block", features = ["plaza"] }"#,
+        r#"{ kind = "low_block", style = "industrial" }"#,
+        r#"{ kind = "low_block", style = "industrial", features = ["lawn"] }"#,
+        r#"{ kind = "warehouse" }"#,
+        r#"{ kind = "warehouse", style = "industrial", features = ["roof_sign"] }"#,
+        r#"{ kind = "warehouse", style = "rustic", features = ["marquee"] }"#,
+    ];
+
+    #[test]
+    fn house_and_lot_rows_fill_their_box_within_budget_and_repeat() {
+        let cases: Vec<_> = HOUSE_LOT_ROWS.iter().map(|t| case(t, t)).collect();
         check_recipe::<Building>(
             &cases,
             &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
