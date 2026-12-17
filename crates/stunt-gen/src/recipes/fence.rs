@@ -1,0 +1,274 @@
+//! Fence structures (#2359): a barbed-wire wall panel between posts.
+//!
+//! The panel, coping, three posts, angled wire arms, three sagging strands and their barbs build
+//! from the box's fractions in the final box orientation: `x` is the long axis, `y` up and `z`
+//! across. Kind is the only row parameter.
+
+use serde::Deserialize;
+
+use crate::parts::cable::cable;
+use crate::parts::post::{post_row, spaced};
+use crate::prelude::*;
+
+/// The fence recipe.
+#[derive(Clone, Copy, Debug)]
+pub struct Fence;
+
+/// Which fence a row names.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// A barbed-wire wall panel between posts with three sagging strands.
+    BarbedWall,
+}
+
+/// What a fence row says.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Params {
+    /// Which fence it is.
+    pub kind: Kind,
+}
+
+/// The pale grey panel.
+const PANEL: Colour = Colour::rgb(140, 132, 120);
+/// The lighter coping stone.
+const COPING: Colour = Colour::rgb(180, 172, 156);
+/// The darker posts and wire arms.
+const POST: Colour = Colour::rgb(110, 106, 100);
+/// The wire strands and barbs.
+const WIRE: Colour = Colour::rgb(160, 160, 160);
+
+impl Recipe for Fence {
+    const NAME: &'static str = "fence";
+    /// The panel, coping, posts and arms alone.
+    const FLOOR: u32 = 120;
+    const FIT: FitMode = FitMode::Stretch;
+    type Params = Params;
+
+    fn build(p: &Params, site: &Site, m: &mut Model) {
+        let Ok(bounds) = site.box3() else {
+            return;
+        };
+        let mut budget = site.budget();
+        match p.kind {
+            Kind::BarbedWall => barbed_wall(bounds, site.detail(), &mut budget, m),
+        }
+    }
+}
+
+/// Builds the barbed-wire wall into `m`, spending from `budget` in piece order.
+fn barbed_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
+    let [width, height, depth] = bounds.size();
+    let y0 = bounds.min()[1];
+    let zc = 0.5f32.mul_add(depth, bounds.min()[2]);
+    let x = |f: f32| f.mul_add(width, bounds.min()[0]);
+    let y = |f: f32| f.mul_add(height, y0);
+    let z = |f: f32| f.mul_add(depth, bounds.min()[2]);
+
+    add_box(
+        m,
+        budget,
+        [x(0.02), y(0.0), z(0.35)],
+        [x(0.98), y(0.70), z(0.65)],
+        PANEL,
+    );
+    add_box(
+        m,
+        budget,
+        [x(0.01), y(0.70), z(0.30)],
+        [x(0.99), y(0.74), z(0.70)],
+        COPING,
+    );
+
+    let post_base_from = [x(0.02), y0, zc];
+    let post_base_to = [x(0.98), y0, zc];
+    add(
+        m,
+        budget,
+        post_row(
+            post_base_from,
+            post_base_to,
+            3,
+            0.82 * height,
+            0.06 * depth,
+            POST,
+        ),
+    );
+
+    let mut arms = Model::new();
+    for base in spaced(post_base_from, post_base_to, 3) {
+        arms.add(
+            Solid::beam(
+                [base[0], y(0.80), zc],
+                [base[0], y(0.92), z(0.25)],
+                [1.0, 0.0, 0.0],
+                0.01 * height,
+            ),
+            POST,
+            Look::Flat,
+        );
+    }
+    add(m, budget, arms);
+
+    let strands = [(0.84, 0.45), (0.88, 0.35), (0.92, 0.25)];
+    let sag = 0.01 * height;
+    let half = 0.004 * height;
+    let mut wires = Model::new();
+    for &(yf, zf) in &strands {
+        wires.push(cable(
+            [x(0.02), y(yf), z(zf)],
+            [x(0.98), y(yf), z(zf)],
+            sag,
+            half,
+            detail,
+            WIRE,
+        ));
+    }
+    add(m, budget, wires);
+
+    let tilt = 0.015 * height * std::f32::consts::FRAC_1_SQRT_2;
+    let barb_half = 0.003 * height;
+    for &(yf, zf) in &strands {
+        let mut barbs = Model::new();
+        for step in 0..12 {
+            let fx = 0.06 + 0.08 * step as f32;
+            let t = (fx - 0.02) / 0.96;
+            let px = x(fx);
+            let py = y(yf) - 4.0 * sag * t * (1.0 - t);
+            let pz = z(zf);
+            for (a, b) in [
+                ([px, py - tilt, pz - tilt], [px, py + tilt, pz + tilt]),
+                ([px, py - tilt, pz + tilt], [px, py + tilt, pz - tilt]),
+            ] {
+                barbs.add(
+                    Solid::beam(a, b, [1.0, 0.0, 0.0], barb_half),
+                    WIRE,
+                    Look::Flat,
+                );
+            }
+        }
+        add(m, budget, barbs);
+    }
+}
+
+/// Adds `child` to `m` when `budget` can pay for it.
+fn add(m: &mut Model, budget: &mut Budget, child: Model) {
+    m.try_add(budget, child);
+}
+
+/// Adds a closed flat-shaded box from `lo` to `hi` when `budget` can pay for it.
+fn add_box(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colour: Colour) {
+    let Ok(bounds) = Box3::try_new(lo, hi) else {
+        return;
+    };
+    let mut child = Model::new();
+    child.add(Solid::box_(bounds), colour, Look::Flat);
+    add(m, budget, child);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{CheckOpts, RecipeCase, check_recipe};
+    use stunt_core::world::OpenModelMesh;
+
+    const BARBED_WALL_ROW: &str = r#"{ kind = "barbed_wall" }"#;
+
+    fn row(text: &str) -> toml::Value {
+        let doc: toml::Value = toml::from_str(&format!("p = {text}")).expect("TOML row");
+        doc.get("p").cloned().expect("row value")
+    }
+
+    fn case(label: &'static str, text: &'static str) -> RecipeCase<'static, Params> {
+        let params: Params = row(text).try_into().expect("params");
+        RecipeCase {
+            label,
+            params,
+            toml: text,
+            flat: false,
+        }
+    }
+
+    fn site(size: [f32; 3], budget: u32) -> Site {
+        Site {
+            size,
+            seed: 0,
+            budget,
+        }
+    }
+
+    fn mesh_bounds(mesh: &OpenModelMesh) -> ([f32; 3], [f32; 3]) {
+        let mut lo = [f32::INFINITY; 3];
+        let mut hi = [f32::NEG_INFINITY; 3];
+        for (corners, _) in &mesh.triangles {
+            for p in corners {
+                for axis in 0..3 {
+                    lo[axis] = lo[axis].min(p[axis]);
+                    hi[axis] = hi[axis].max(p[axis]);
+                }
+            }
+        }
+        (lo, hi)
+    }
+
+    #[test]
+    fn rows_fill_their_boxes_with_closed_outward_solids() {
+        let cases = [case("barbed-wall", BARBED_WALL_ROW)];
+        check_recipe::<Fence>(
+            &cases,
+            &[(38, 0)],
+            CheckOpts {
+                fit: Fence::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn barbed_wall_panel_stands_under_its_wires() {
+        let size = [5.78, 2.5, 0.38];
+        let params: Params = row(BARBED_WALL_ROW).try_into().expect("params");
+        let mut m = Model::new();
+        Fence::build(&params, &site(size, 1740), &mut m);
+        let mesh = m.finish_with(size, FitMode::Exact);
+        let height = size[1];
+        let panel = PANEL.0;
+        let wire = WIRE.0;
+        for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+            for (p, colour) in corners.iter().zip(colours) {
+                if *colour == panel {
+                    assert!(
+                        p[1] <= 0.70 * height + 1e-4,
+                        "panel corner above its height: {p:?}",
+                    );
+                }
+            }
+        }
+        assert!(
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .any(|((corners, _), colours)| corners
+                    .iter()
+                    .zip(colours)
+                    .any(|(p, colour)| *colour == wire && p[1] >= 0.90 * height)),
+            "a wire corner stands above 0.9 of the box height"
+        );
+    }
+
+    #[test]
+    fn barbed_wall_is_x_long() {
+        let size = [5.78, 2.5, 0.38];
+        let mesh = build_row(Fence::NAME, row(BARBED_WALL_ROW), &site(size, 1740))
+            .expect("barbed wall builds");
+        let (lo, hi) = mesh_bounds(&mesh);
+        let x_span = hi[0] - lo[0];
+        let z_span = hi[2] - lo[2];
+        assert!(
+            x_span > 3.0 * z_span,
+            "x span {x_span} should be more than three times z span {z_span}"
+        );
+    }
+}

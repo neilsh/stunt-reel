@@ -240,6 +240,8 @@ register_recipes!(
     crate::recipes::bin::Bin,
     crate::recipes::wall::Wall,
     crate::recipes::arched_bridge::ArchedBridge,
+    crate::recipes::fence::Fence,
+    crate::recipes::playground::Playground,
 );
 
 /// A loader test fixture with one ordinary and one night-lit face, kept off release builds.
@@ -428,6 +430,8 @@ mod tests {
                 "bin",
                 "wall",
                 "arched_bridge",
+                "fence",
+                "playground",
             ]
         );
     }
