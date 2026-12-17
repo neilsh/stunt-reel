@@ -1832,7 +1832,7 @@ params = { kind = "plank_deck" }
 [[recipe]]
 id = 0x023F                    # thin sloping grey ramp deck
 recipe = "bridge"
-yaw = 0
+yaw = 2
 params = { kind = "ramp_deck" }
 
 [[recipe]]
