@@ -363,7 +363,17 @@ impl Player {
             ]);
         }
         let tick = self.clock.tick();
-        let frame = scene.frame(tick);
+        // A chosen film camera builds its frame from its own eye, so its terrain order and
+        // actor distances follow it; an empty slot falls back to the film's frame. The
+        // credits and the reseed view below come from this same frame: credits are the
+        // timeline's at the tick, and a slot choice reseeds from its own view either way.
+        let frame = match self.camera_choice {
+            CameraChoice::Slot(slot) => scene.timeline().slot_camera(slot, tick).map_or_else(
+                || scene.frame(tick),
+                |camera| scene.frame_from(tick, &camera),
+            ),
+            _ => scene.frame(tick),
+        };
         if frame.credits != self.credits {
             self.credits.clone_from(&frame.credits);
             self.credits_changed = true;
@@ -379,16 +389,7 @@ impl Player {
             .camera
             .authored_view(scene.timeline(), self.clock.tick(), frame.view);
         self.camera.update(seconds, view, hero);
-        // A chosen film camera draws from its own eye, so its terrain order and actor
-        // distances follow it; an empty slot falls back to the film's frame.
-        let draw_frame = match self.camera.choice() {
-            CameraChoice::Slot(slot) => scene
-                .timeline()
-                .slot_camera(slot, tick)
-                .map_or_else(|| frame, |camera| scene.frame_from(tick, &camera)),
-            _ => frame,
-        };
-        if let Err(error) = renderer.draw(&draw_frame, Some(self.camera.controller())) {
+        if let Err(error) = renderer.draw(&frame, Some(self.camera.controller())) {
             web_sys::console::error_1(&js_error(format!("draw: {error}")));
         }
         // One preview per frame, round-robin over the strip's cameras (#2276); a slot with

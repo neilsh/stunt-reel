@@ -580,7 +580,7 @@ Closing the strip closes the insets, so a closed strip draws no previews.
 A film, look, quality or shapes rebuild closes the old renderer's insets before they are dropped, then reopens them on the new renderer from the stored canvases; the failed-load rollback reopens them on the restored renderer.
 A chosen film camera now also draws the main view from `frame_from` at its slot's camera, falling back to the film's frame while that slot holds no live object (decision 3).
 The page's transitional `PreviewPlayer` shim in `site/src/player/main.ts` is removed; the strip calls the real wasm methods, and the Previews button is enabled once the player opens.
-`browser-bench/drive.mjs` gains paired strip-closed and strip-open timings for CTRY and INTRO in classic and modern at standard quality, with a capture of the strip's first canvas per film and look.
-Not measured here: the frame-rate check on the owner's AMD laptop in Chrome, which stays with that run from the PR, including one open-model CTRY run once it is staged.
+`browser-bench/drive.mjs` gains paired strip-closed and strip-open timings for CTRY and INTRO in classic and modern at standard quality, one open-model CTRY pair on the open shapes, and a capture of the strip's first canvas per film and look.
+Not measured here: the frame-rate check on the owner's AMD laptop in Chrome, which stays with that run from the PR; the bench block above is what that run executes.
 A local bench run needs the kit zip staged under the built player page, which a plain `mise run site` build does not do.
 

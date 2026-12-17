@@ -131,7 +131,7 @@ if (/loaded in/.test(result.firstLoad)) {
     }
   }
   // The camera previews (#2276): paired strip-closed and strip-open timings for CTRY and
-  // INTRO in classic and modern at standard quality.
+  // INTRO in classic and modern at standard quality, plus one open-model CTRY pair below.
   {
     await choose("quality", "standard");
     result.previews = {};
@@ -149,6 +149,20 @@ if (/loaded in/.test(result.firstLoad)) {
         result.previews[`${film} ${look}`] = { closed, open };
       }
     }
+    // One open-model run (#2276 plan item 4): CTRY on the open models, classic, the same
+    // closed/open pair. The shapes toggle reloads the film, so it comes after the kit loop.
+    await choose("shapes", "open");
+    await choose("look", "classic");
+    await choose("film", "kit:CTRY");
+    await waitStatus(/CTRY.*loaded in/);
+    const openClosed = await frames(6000);
+    await page.click("#previews");
+    await sleep(500);
+    const openOpen = await frames(6000);
+    await snapStrip("previews-CTRY-classic-open");
+    await page.click("#previews");
+    result.previews["CTRY classic open"] = { closed: openClosed, open: openOpen };
+    await choose("shapes", "own");
   }
   await choose("quality", "standard");
   await choose("film", "kit:CTRY");
