@@ -602,6 +602,166 @@ def test_the_cloud_setup_pins_blender_and_numpy_to_exact_versions_and_only_warns
         )
 
 
+def _install_dsh_block() -> str:
+    """The `install_dsh` function of `.claude/cloud-setup.sh` (#2597)."""
+    script = _repo_text(_CLOUD_SETUP)
+    [block] = re.findall(r"^install_dsh\(\) \{\n(.*?)^\}$", script, re.DOTALL | re.MULTILINE)
+    return str(block)
+
+
+def _dsh_smoke_block() -> str:
+    """The shared `dsh_smoke_state` function of `.claude/cloud-setup.sh` (#2597)."""
+    script = _repo_text(_CLOUD_SETUP)
+    [block] = re.findall(r"^dsh_smoke_state\(\) \{\n(.*?)^\}$", script, re.DOTALL | re.MULTILINE)
+    return str(block)
+
+
+def _dsh_manifest() -> dict[str, Any]:
+    """`tools/dsh/package.json`, the one home of the cloud dsh pin (#2597)."""
+    text = _repo_text(Path("tools") / "dsh" / "package.json")
+    raw: dict[str, Any] = json.loads(text)
+    return raw
+
+
+def _dsh_pin() -> str:
+    """The exact `@deepseek-ai/dsh` version the locked manifest pins."""
+    manifest = _dsh_manifest()
+    pin = str(manifest["dependencies"]["@deepseek-ai/dsh"])
+    assert pin, "tools/dsh/package.json must pin @deepseek-ai/dsh"
+    assert not pin.startswith(("^", "~", ">", "<", "*", "latest")), (
+        f"tools/dsh/package.json must pin @deepseek-ai/dsh exactly, not {pin!r}"
+    )
+    return pin
+
+
+def test_the_cloud_dsh_install_is_locked_and_script_free() -> None:
+    """`npm ci --ignore-scripts` from the committed lockfile replaces the floating global install."""
+    manifest = _dsh_manifest()
+    assert manifest["private"] is True, "tools/dsh/package.json is a private install project"
+    assert list(manifest["dependencies"]) == ["@deepseek-ai/dsh"]
+    pin = _dsh_pin()
+    lock_text = _repo_text(Path("tools") / "dsh" / "package-lock.json")
+    lock: dict[str, Any] = json.loads(lock_text)
+    packages: dict[str, Any] = lock["packages"]
+    assert packages[""]["dependencies"] == {"@deepseek-ai/dsh": pin}, (
+        "tools/dsh/package-lock.json must lock the manifest's dsh pin exactly"
+    )
+    locked = packages["node_modules/@deepseek-ai/dsh"]
+    assert locked["version"] == pin, "the lockfile's dsh entry must be the manifest pin"
+    assert str(locked["integrity"]).startswith("sha512-"), (
+        "the lockfile must record the dsh tarball's sha512 integrity"
+    )
+    for name, entry in packages.items():
+        if entry.get("resolved"):
+            assert str(entry.get("integrity", "")).startswith("sha512-"), (
+                f"the lockfile entry for {name} records no sha512 integrity"
+            )
+    # Three dsh packages pin undici 8.11.2 exactly; the high-severity advisories
+    # against it are fixed only from 8.12.2, so the manifest overrides undici to
+    # a patched release and a regeneration must keep that override.
+    overrides = manifest.get("overrides")
+    assert isinstance(overrides, dict), (
+        "tools/dsh/package.json must carry an overrides object, for undici"
+    )
+    assert set(overrides) == {"undici"}, (
+        "tools/dsh/package.json must carry exactly one override, for undici"
+    )
+    undici_pin = str(overrides["undici"])
+    assert re.fullmatch(r"8\.\d+\.\d+", undici_pin), (
+        f"the undici override must be an exact 8.x version, not {undici_pin!r}"
+    )
+    assert tuple(map(int, undici_pin.split("."))) >= (8, 12, 2), (
+        "the undici override must stay at or above 8.12.2, the first release "
+        "outside the high-severity advisory ranges against 8.11.2"
+    )
+    for name, entry in packages.items():
+        if name.endswith("node_modules/undici"):
+            assert entry["version"] == undici_pin, (
+                f"the lockfile's undici entry at {name} must be the override version"
+            )
+    block = _install_dsh_block()
+    assert "npm ci" in block
+    assert "--ignore-scripts" in block
+    assert '--prefix "$dsh_prefix"' in block
+    assert "local dsh_prefix=/opt/dsh" in block
+    assert 'ln -sf "$dsh_bin" /usr/local/bin/dsh' in block
+    assert "tools/dsh/package.json" in block
+    assert "tools/dsh/package-lock.json" in block
+    assert "npm install -g" not in block, "the floating global install must not return"
+    assert "DSH_VERSION" not in block, "the DSH_VERSION override is retired with the lockfile"
+    assert "latest" not in block, "the latest option is retired with the DSH_VERSION override"
+    assert pin not in block, "the pin lives only in tools/dsh/package.json, not in the setup script"
+
+
+def test_the_cloud_dsh_install_skips_only_at_the_manifest_pin() -> None:
+    """A rerun reuses the prefix only when its dsh reports the manifest pin."""
+    block = _install_dsh_block()
+    assert ".dependencies['@deepseek-ai/dsh']" in block, (
+        "install_dsh must read the pin from tools/dsh/package.json"
+    )
+    assert '[ -x "$dsh_bin" ] && [ "$installed" = "$dsh_pin" ]' in block
+    assert 'rm -rf "$dsh_prefix/node_modules"' in block, (
+        "the retry must clear a half-installed tree before installing again"
+    )
+    assert block.count("timeout 300 npm ci") == 2, (
+        "install_dsh must try npm ci, clear the tree, and retry once"
+    )
+
+
+def test_a_missing_cloud_dsh_is_visible_and_never_fails_the_session() -> None:
+    """Ready comes from the one shared smoke check; every failure path says unavailable (#2597)."""
+    block = _install_dsh_block()
+    assert "[dsh-setup] dsh unavailable:" in block
+    # The smoke lives in one function: the version, pin, lookup and headless
+    # checks, in that order, before the only ready line.
+    smoke = _dsh_smoke_block()
+    ready = 'echo "dsh $runnable_version ready"'
+    assert smoke.index("env PATH=/usr/local/bin:/usr/bin:/bin dsh --version") < smoke.index(
+        '$runnable_version" != "$pin"'
+    )
+    assert smoke.index('$runnable_version" != "$pin"') < smoke.index("command -v dsh"), (
+        "ready requires the runnable dsh to report the manifest pin"
+    )
+    assert smoke.index("command -v dsh") < smoke.index("dsh headless --help")
+    assert smoke.index("dsh headless --help") < smoke.index(ready)
+    assert smoke.count(' ready"') == 1, "the smoke must print ready from one place only"
+    assert "dsh unavailable:" in smoke
+    # install_dsh reports through that function and keeps no smoke of its own,
+    # so its line and the hook's can never disagree.
+    assert 'dsh_smoke_state "$dsh_pin"' in block
+    assert "dsh headless --help" not in block
+    assert "env PATH=/usr/local/bin:/usr/bin:/bin dsh --version" not in block
+    assert "return 0" in block
+    assert not re.search(r"^\s*exit\b", block, re.MULTILINE), (
+        "install_dsh must never fail the session that can work without dsh"
+    )
+    # The foreground hook surfaces the identical state in its printed line, in
+    # both branches, by running the setup's --dsh-smoke mode: it must not
+    # re-check dsh itself, weaker than the smoke, or invent a reason.
+    script = _repo_text(_CLOUD_SETUP)
+    assert 'echo "[dsh-setup] $(dsh_smoke_state)"' in script, (
+        "the --dsh-smoke mode must print the shared smoke's state"
+    )
+    task = str(_toml("mise.toml")["tasks"]["cloud-session-start"]["run"])
+    assert "bash .claude/cloud-setup.sh --dsh-smoke" in task
+    assert "dsh --version" not in task, (
+        "the hook must not weaker-check dsh with dsh --version alone"
+    )
+    assert "not runnable from /usr/local/bin" not in task, (
+        "the hook must not invent a generic unavailable reason"
+    )
+    assert task.count("$dsh_state") == 2, (
+        "both cloud-session-start branches must carry the dsh state"
+    )
+
+
+def test_the_background_dsh_install_still_announces_its_log() -> None:
+    """The detached path keeps its pending line and log verbatim (#2597)."""
+    script = _repo_text(_CLOUD_SETUP)
+    assert 'echo "[dsh-setup] installing dsh in the background; log: /tmp/dsh-setup.log"' in script
+    assert "(install_dsh </dev/null >>/tmp/dsh-setup.log 2>&1 &)" in script
+
+
 def _lavapipe_install_steps(workflow: Path) -> list[str]:
     """The `Install lavapipe (software Vulkan)` step blocks of *workflow*."""
     steps = re.findall(

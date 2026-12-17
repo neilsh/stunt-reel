@@ -102,7 +102,7 @@ Before the brief is written or dispatched, the Claude lead:
 5. Gives each step its own run, in parallel where steps are independent.
 6. Asks for a pinned equality test when the work changes how something is produced: old output fixed in a test makes review cheap (#2478).
 
-If `command -v dsh` fails, run `CLAUDE_CODE_REMOTE=true mise run cloud-session-start`; it clears an npm ENOTEMPTY and retries.
+If `command -v dsh` fails, run `CLAUDE_CODE_REMOTE=true mise run cloud-session-start`; it clears a half-installed `/opt/dsh` tree and retries the locked `npm ci` once.
 
 ## Measuring
 

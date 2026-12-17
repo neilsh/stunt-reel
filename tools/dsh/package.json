@@ -1,0 +1,11 @@
+{
+  "name": "dsh",
+  "private": true,
+  "description": "Locked dsh install for cloud sessions (see .claude/cloud-setup.sh install_dsh)",
+  "dependencies": {
+    "@deepseek-ai/dsh": "0.2.2-rc.5"
+  },
+  "overrides": {
+    "undici": "8.12.2"
+  }
+}

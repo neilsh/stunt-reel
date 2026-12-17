@@ -13,10 +13,55 @@ cd "$(dirname "$0")/.."
 # CLAUDE_CODE_REMOTE cannot tell, since the setup script runs before it is set, so the callers
 # say so with --cloud or --antigravity. Nothing detects a container.
 MODE="${1:-}"
-if { [ "$MODE" != --cloud ] && [ "$MODE" != --antigravity ]; } ||
-   [ "$(uname -sm)" != "Linux x86_64" ] || ! command -v dpkg >/dev/null; then
-    echo "cloud-setup: runs only as 'cloud-setup.sh --cloud|--antigravity', on Linux x86_64 with dpkg" >&2
-    exit 1
+# --dsh-smoke only reports the installed dsh's state, so it needs neither the
+# Linux/dpkg guard nor root; every other mode keeps them.
+if [ "$MODE" != --dsh-smoke ]; then
+    if { [ "$MODE" != --cloud ] && [ "$MODE" != --antigravity ]; } ||
+       [ "$(uname -sm)" != "Linux x86_64" ] || ! command -v dpkg >/dev/null; then
+        echo "cloud-setup: runs only as 'cloud-setup.sh --cloud|--antigravity|--dsh-smoke', on Linux x86_64 with dpkg" >&2
+        exit 1
+    fi
+fi
+
+# The one dsh smoke check, shared by install_dsh's report and the
+# cloud-session-start hook's printed line (via --dsh-smoke): it prints
+# `dsh <version> ready` only when every check passes on a minimal PATH,
+# otherwise `dsh unavailable: <reason>`, and always returns 0.
+# The pin defaults to tools/dsh/package.json's; install_dsh passes the pin it
+# already read rather than reading it twice.
+dsh_smoke_state() {
+    local pin="${1:-}"
+    if [ -z "$pin" ]; then
+        pin="$(node -p "require('./tools/dsh/package.json').dependencies['@deepseek-ai/dsh']" 2>/dev/null || true)"
+    fi
+    if [ -z "$pin" ]; then
+        echo "dsh unavailable: cannot read the dsh pin from tools/dsh/package.json"
+        return 0
+    fi
+    local runnable_version
+    runnable_version="$(env PATH=/usr/local/bin:/usr/bin:/bin dsh --version 2>/dev/null || true)"
+    if [ -z "$runnable_version" ]; then
+        echo "dsh unavailable: dsh is installed but not runnable from /usr/local/bin (is node on PATH?)"
+        return 0
+    fi
+    if [ "$runnable_version" != "$pin" ]; then
+        echo "dsh unavailable: dsh from /usr/local/bin reports $runnable_version, expected $pin"
+        return 0
+    fi
+    if ! command -v dsh >/dev/null 2>&1; then
+        echo "dsh unavailable: command -v dsh fails: a thread must run CLAUDE_CODE_REMOTE=true mise run cloud-session-start"
+        return 0
+    fi
+    if ! env PATH=/usr/local/bin:/usr/bin:/bin dsh headless --help >/dev/null 2>&1; then
+        echo "dsh unavailable: dsh headless --help fails from /usr/local/bin"
+        return 0
+    fi
+    echo "dsh $runnable_version ready"
+}
+
+if [ "$MODE" = --dsh-smoke ]; then
+    echo "[dsh-setup] $(dsh_smoke_state)"
+    exit 0
 fi
 
 # As CI does: install only the tools named below, not every tool mise.toml declares (the cargo
@@ -201,59 +246,67 @@ fi
 
 # Cloud sessions only: dsh, so the /delegate-to-deepseek skill can run headless workers. A failure
 # warns and returns, never exits. It runs last, so no later step depends on it.
-# By default it runs detached, logging to /tmp/dsh-setup.log: inline, its npm install (about 670
+# By default it runs detached, logging to /tmp/dsh-setup.log: inline, its npm ci (hundreds of
 # packages, a minute) left a project thread's setup output ended after apt with no [dsh-setup]
 # line and no dsh. DSH_FOREGROUND=1 (set by the cloud-session-start hook) runs it inline.
+# The install is locked: tools/dsh/package.json pins dsh exactly and its package-lock.json
+# records the integrity of every tarball in the tree, so `npm ci --ignore-scripts` into the
+# dedicated /opt/dsh prefix installs nothing unrecorded and runs no lifecycle script.
 install_dsh() {
-    local DSH_VERSION="${DSH_VERSION:-0.2.2-rc.5}"  # pinned so an upstream release cannot change a thread unannounced; bump deliberately
     warn() { echo "[dsh-setup] WARNING: $*" >&2; }
+    unavailable() { echo "[dsh-setup] dsh unavailable: $*"; }
     if [ -z "${HOME:-}" ]; then
-        warn "HOME is unset; skipping dsh"
+        unavailable "HOME is unset; skipping dsh"
         return 0
     fi
 
     # dsh needs Node >= 22.19
     if ! node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>22||(a===22&&b>=19)?0:1)' 2>/dev/null; then
-        warn "dsh needs Node >= 22.19, found $(node -v 2>/dev/null || echo none); skipping install"
+        unavailable "dsh needs Node >= 22.19, found $(node -v 2>/dev/null || echo none); skipping install"
         return 0
     fi
 
-    # npm's global bin folder isn't guaranteed to be on PATH for every shell, so link dsh into
-    # /usr/local/bin, which always is.
-    local npm_bin installed
-    npm_bin="$(npm prefix -g 2>/dev/null || true)/bin"
-    # A rerun skips the install when dsh is already there: at the pinned version, or any version
-    # for "latest" (so latest is not upgraded on a rerun; bump the pin or clear the install to move it).
-    installed="$("$npm_bin/dsh" --version 2>/dev/null || true)"
-    if [ -x "$npm_bin/dsh" ] && { [ "$DSH_VERSION" = latest ] || [ "$installed" = "$DSH_VERSION" ]; }; then
+    # /usr/local/bin is on every shell's PATH; the locked tree lives in /opt/dsh and its bin
+    # is linked there.
+    local dsh_prefix=/opt/dsh
+    local dsh_bin="$dsh_prefix/node_modules/.bin/dsh"
+    local dsh_pin installed
+    dsh_pin="$(node -p "require('./tools/dsh/package.json').dependencies['@deepseek-ai/dsh']" 2>/dev/null || true)"
+    if [ -z "$dsh_pin" ]; then
+        unavailable "cannot read the dsh pin from tools/dsh/package.json"
+        return 0
+    fi
+    # A rerun skips the install when the prefix already holds dsh at the manifest pin.
+    installed="$("$dsh_bin" --version 2>/dev/null || true)"
+    if [ -x "$dsh_bin" ] && [ "$installed" = "$dsh_pin" ]; then
         :
-    elif ! timeout 300 npm install -g "@deepseek-ai/dsh@${DSH_VERSION}" --no-fund --no-audit --loglevel=error; then
-        # A half-installed package makes the retry fail with ENOTEMPTY: clear it and try once more.
-        local npm_root
-        npm_root="$(npm root -g 2>/dev/null || true)"
-        [ -n "$npm_root" ] && rm -rf "$npm_root/@deepseek-ai/dsh"
-        if ! timeout 300 npm install -g "@deepseek-ai/dsh@${DSH_VERSION}" --no-fund --no-audit --loglevel=error; then
-            warn "npm install of @deepseek-ai/dsh@${DSH_VERSION} failed twice"
+    elif ! { mkdir -p "$dsh_prefix" &&
+        cp tools/dsh/package.json tools/dsh/package-lock.json "$dsh_prefix/" &&
+        timeout 300 npm ci --prefix "$dsh_prefix" --ignore-scripts --no-fund --no-audit --loglevel=error; }; then
+        # A half-installed tree makes the retry fail: clear it and try once more.
+        rm -rf "$dsh_prefix/node_modules"
+        if ! { mkdir -p "$dsh_prefix" &&
+            cp tools/dsh/package.json tools/dsh/package-lock.json "$dsh_prefix/" &&
+            timeout 300 npm ci --prefix "$dsh_prefix" --ignore-scripts --no-fund --no-audit --loglevel=error; }; then
+            warn "npm ci for @deepseek-ai/dsh@$dsh_pin failed twice"
+            unavailable "npm ci failed twice"
             return 0
         fi
     fi
-    if [ -x "$npm_bin/dsh" ]; then
-        if [ -w /usr/local/bin ] && ln -sf "$npm_bin/dsh" /usr/local/bin/dsh; then
+    if [ -x "$dsh_bin" ]; then
+        if [ -w /usr/local/bin ] && ln -sf "$dsh_bin" /usr/local/bin/dsh; then
             :
         else
-            warn "/usr/local/bin is not writable; dsh stays at $npm_bin/dsh"
+            warn "/usr/local/bin is not writable; dsh stays at $dsh_bin"
         fi
     else
-        warn "dsh not found in $npm_bin after install"
+        unavailable "dsh not found in $dsh_prefix/node_modules/.bin after install"
+        return 0
     fi
 
-    # Verify with a minimal PATH, the way a fresh shell would see it.
-    if ! env PATH=/usr/local/bin:/usr/bin:/bin dsh --version >/dev/null 2>&1; then
-        warn "dsh is installed but not runnable from /usr/local/bin (is node on PATH?)"
-    fi
-    command -v dsh >/dev/null 2>&1 || warn "command -v dsh fails: a thread must run CLAUDE_CODE_REMOTE=true mise run cloud-session-start"
-
-    echo "[dsh-setup] dsh $(dsh --version 2>/dev/null || echo '(not on PATH?)') ready"
+    # Report from the same smoke check the hook's line uses (--dsh-smoke), so
+    # the two can never disagree: ready only when every check passes.
+    echo "[dsh-setup] $(dsh_smoke_state "$dsh_pin")"
     return 0
 }
 case "$MODE" in
