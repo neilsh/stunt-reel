@@ -1,7 +1,7 @@
 //! Internal mass design for `building` and the named non-building recipes (#2519, #2576): up to
 //! four box masses with roofs, painted walls and a dressed front.
 //!
-//! Each mass is a rectangle or octagon on the floor plan with its own roof (flat, gable, hip, shed, cone or barrel), walls painted with window
+//! Each mass is a rectangle, octagon, fan or half-ellipse on the floor plan with its own roof (flat, gable, hip, shed, cone or barrel), walls painted with window
 //! strips or stripes, and on the front a door, a sign with lettering, an emblem or an awning.
 //!
 //! A design gives each mass's plan rectangle and height as box fractions on the 0.05 grid, read by
@@ -104,7 +104,7 @@ pub struct Mass {
     /// Where it starts above the floor, a share of the box's height.
     #[serde(default)]
     pub y0: f32,
-    /// A rectangle or an octagon in it.
+    /// A rectangle, octagon, fan or half-ellipse in it.
     #[serde(default)]
     pub plan: Plan,
     /// Its roof.
