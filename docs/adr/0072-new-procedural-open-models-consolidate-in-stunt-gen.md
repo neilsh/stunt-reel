@@ -5,6 +5,9 @@
 proposed 2026-12-14 alongside the [consolidation plan](../../work/2026-12/2627_stunt-gen-consolidation/plan.md).
 It amends [ADR 0069](0069-open-models-draw-from-an-ordered-list-of-shape-packs.md)'s static-only pack expectation by permitting v1 articulated moving joints (`MeshJoint`) and intrinsic exact-bounds placement for models built from `[[recipe]]` rows.
 
+Amended 2026-12-17 (Neil): the soft-freeze allowance for "bug fixes to existing legacy shapes" is narrowed to the rebinding and narrow-defect-fix rule in the first Decision bullet.
+This supersedes the #2514 D2 note that the other 20 audit-fix families (the "rest" issues in #2514's plan) are fixed in their existing Rust generators.
+
 ## Context
 
 Non-plane procedural open-model generators are split between the legacy unit-box string dispatcher in `crates/stunt-core/src/world/open_model_gen/` (22,602 lines across 31 files at `90848a8d`, plus sibling `open_model_vehicle.rs` and `open_model_person.rs`) and the pure recipe crate `crates/stunt-gen/` (8,149 lines across 23 files under `src/` at `90848a8d`) that backs `data/open/packs/stunt-gen.toml`.
@@ -15,7 +18,9 @@ At the same time, moving 22k lines of legacy `open_model_gen` code directly into
 
 * **Consolidate all new procedural models and parts in `stunt-gen`.**
   All new procedural open-model families, recipes, and reusable parts live in `crates/stunt-gen/` and ship as `[[recipe]]` rows in `data/open/packs/stunt-gen.toml`.
-  `crates/stunt-core/src/world/open_model_gen/` is soft-frozen: bug fixes to existing legacy shapes remain allowed, while no new generators or families are added there, enforced by review rather than a shrink-only CI gate.
+  `crates/stunt-core/src/world/open_model_gen/` (with `open_model_vehicle.rs` and `open_model_person.rs`) is soft-frozen, enforced by review rather than a shrink-only CI gate.
+  Any new or changed model shape for an open-model row, including a geometry fix to a shape a legacy generator already draws, is a `stunt-gen` recipe.
+  The legacy code keeps only two kinds of change: a data-only rebinding of a `data/open/props/` row to a generator name that already exists, and a narrow defect fix that leaves every other user of that generator unchanged.
 * **Keep legacy code out of `stunt-gen` and gate deletions on pack compatibility.**
   Legacy generators remain in `open_model_gen` until superseded by `stunt-gen.toml` recipes and deleted in family-sized slices after passing the [Legacy Deletion Pack-Compatibility Checklist](../../work/2026-12/2627_stunt-gen-consolidation/plan.md#legacy-deletion-pack-compatibility-checklist) across `generated`, `stunt-gen`, default, and affected alternate pack orders (including `split`, `dress`, odd `yaw`, and axis tie-gate allowlists).
 * **Follow a `sand3d`-inspired, idiomatic Rust value API with explicit non-goals.**
@@ -32,7 +37,7 @@ At the same time, moving 22k lines of legacy `open_model_gen` code directly into
 * **Move `open_model_gen` into a `stunt-gen::legacy` module immediately.**
   Removes generator code from `stunt-core`, but brings 22k lines of unit-box string-dispatched patterns into `crates/stunt-gen/`, hurting agent context efficiency and blurring idioms.
 * **Add a shrink-only CI check forbidding edits to `open_model_gen`.**
-  Prevents accidental additions mechanically, but blocks legitimate legacy parity/geometry fixes and creates friction when cleaning up shared legacy helpers.
+  Prevents accidental additions mechanically, but blocks the rebinding and narrow defect fixes the soft-freeze still allows and creates friction when cleaning up shared legacy helpers.
 
 ## Consequences
 

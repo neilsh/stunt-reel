@@ -15,8 +15,8 @@ Any new or changed model shape for an open-model row is a `stunt-gen` recipe, ne
   Check that with the generator's other rows before choosing it.
 
 A fix that redraws a shape (new pieces, new proportions, a new look) is a recipe, even when the old generator already draws that id.
-ADR 0072 allows bug fixes to existing legacy shapes in general; this page applies it more narrowly, as Neil decided on 2026-12-17 for the open-model needs-plan issues (project thread, not yet recorded in an ADR amendment).
-That decision supersedes the #2514 D2 note that the other audit-fix families are fixed in their existing Rust generators (the #2330-#2362 issues).
+[ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md) records this rule (Neil, 2026-12-17).
+That decision supersedes the #2514 D2 note that the other 20 audit-fix families (the "rest" issues in #2514's plan) are fixed in their existing Rust generators.
 
 ## 2. Use the current names
 

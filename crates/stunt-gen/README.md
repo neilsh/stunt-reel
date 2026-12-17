@@ -2,11 +2,11 @@
 
 Open models built at load time from a pack's `[[recipe]]` rows ([ADR 0069](../../docs/adr/0069-open-models-draw-from-an-ordered-list-of-shape-packs.md)).
 This crate is the consolidated home for new procedural open-model families and reusable parts ([ADR 0072](../../docs/adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)); it backs [`data/open/packs/stunt-gen.toml`](../../data/open/packs/stunt-gen.toml).
-The legacy string-dispatched generators in [`crates/stunt-core/src/world/open_model_gen/`](../stunt-core/src/world/open_model_gen/mod.rs) are soft-frozen: bug fixes to existing legacy shapes remain allowed, but no new generators or families go there.
+The legacy string-dispatched generators in [`crates/stunt-core/src/world/open_model_gen/`](../stunt-core/src/world/open_model_gen/mod.rs) are soft-frozen: only a data-only rebinding to an existing generator or a narrow defect fix that leaves its other users unchanged is allowed, and any other new or changed shape is a recipe here.
 
 ## Consolidation design principles (#2627)
 
-1. Consolidate all new procedural models and reusable parts under `stunt-gen`; soft-freeze `open_model_gen` (legacy bug fixes only) and delete legacy families only after running the Legacy Deletion Pack-Compatibility Checklist as `stunt-gen.toml` replaces them.
+1. Consolidate all new procedural models and reusable parts under `stunt-gen`; soft-freeze `open_model_gen` (rebinding and narrow defect fixes only) and delete legacy families only after running the Legacy Deletion Pack-Compatibility Checklist as `stunt-gen.toml` replaces them.
 2. Draw inspiration from [`sand3d`](https://github.com/Sandflow-ai/sand3d/blob/main/docs/api.md)'s API (`Profile`, `extrude`, `loft`, `revolve`, `sweep`, `at`, `grid`, `ring`, `mirror`, `joint`, `facets`) using analogous names without tying to Python/Blender patterns (no string-keyed scene graphs, implicit global state, or 3D boolean CSG).
 3. Follow idiomatic Rust and workspace best practices (value-oriented types, compile-time checked contracts, `unwrap_used`/`expect_used` `warn` lints promoted by Clippy `-D warnings`, metres + Y-up `[I1]`, degrees for user-facing angles).
 4. Optimize for agent ergonomics and token efficiency (`crates/stunt-gen/README.md` as a concise LLM-sized API reference, single `prelude`, checked `Box3` box splitting, single-source recipe macro, shared invariant test harness).
