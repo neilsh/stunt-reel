@@ -241,6 +241,7 @@ register_recipes!(
     crate::recipes::wall::Wall,
     crate::recipes::arched_bridge::ArchedBridge,
     crate::recipes::pole::Pole,
+    crate::recipes::signboard::Signboard,
 );
 
 /// A loader test fixture with one ordinary and one night-lit face, kept off release builds.
@@ -430,6 +431,7 @@ mod tests {
                 "wall",
                 "arched_bridge",
                 "pole",
+                "signboard",
             ]
         );
     }
