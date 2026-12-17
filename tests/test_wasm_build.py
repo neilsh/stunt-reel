@@ -96,6 +96,27 @@ def test_check_bindgen_cli_names_the_install_when_the_cli_is_missing() -> None:
     assert "cargo install --locked wasm-bindgen-cli --version 0.2.129" in str(raised.value)
 
 
+@pytest.mark.parametrize(
+    "done",
+    [
+        _completed("", code=1),
+        _completed("nonsense, no version here\n"),
+    ],
+    ids=["non-zero-exit", "unparseable-output"],
+)
+def test_check_bindgen_cli_names_no_version_when_the_cli_reports_none(
+    done: subprocess.CompletedProcess[str],
+) -> None:
+    def fake_run(command: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        del command, _kwargs
+        return done
+
+    with pytest.raises(WasmBuildError, match=r"pins 0.2.129.*reports no version") as raised:
+        check_bindgen_cli("0.2.129", run=fake_run)
+    assert "no version (unparseable --version output)" in str(raised.value)
+    assert "cargo install --locked wasm-bindgen-cli --version 0.2.129" in str(raised.value)
+
+
 def test_the_diagnostic_keeps_expected_found_and_install_together() -> None:
     text = bindgen_diagnostic("0.2.129", "0.2.100")
     assert "0.2.129" in text
