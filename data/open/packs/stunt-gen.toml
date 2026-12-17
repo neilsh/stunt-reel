@@ -1258,7 +1258,7 @@ params = { kind = "low_block", style = "art_deco" }
 id = 0x0704                    # assembly (kind-based, #2565)
 recipe = "building"
 seed = 1796
-params = { kind = "assembly", style = "modern", front = "n" }
+params = { kind = "assembly", style = "modern", front = "n", features = ["half_drum"] }
 yaw = 2
 
 [[recipe]]

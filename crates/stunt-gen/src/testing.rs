@@ -335,7 +335,7 @@ fn check_mesh(mesh: &OpenModelMesh, site: &Site, opts: CheckOpts, flat: bool, wh
     }
 }
 
-fn is_closed(mesh: &OpenModelMesh) -> bool {
+pub(crate) fn is_closed(mesh: &OpenModelMesh) -> bool {
     fn bits(point: [f32; 3]) -> [u32; 3] {
         point.map(|v| if v.abs() > 0.0 { v.to_bits() } else { 0 })
     }
