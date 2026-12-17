@@ -25,8 +25,9 @@ Use a pattern batch only after the maintainer approves the pattern once; a devia
   If dsh fails (rate limit, bad JSON), fall back to Haiku when the roster fits about 100K tokens, else Opus at medium.
 * *Grouping check*: before dispatching, the digest thread checks the proposal against labels and parent links: no cluster over five, no issue in two clusters, each cluster's `area:` set sensible, blockers and sub-issue parents kept together.
   It fixes the grouping itself and does not ask the maintainer about it.
-* *Per-cluster subagent*: one reviewer or planner subagent per cluster, at the highest `model-tier:` among its issues (`light` < `medium` < `heavy`, per [triage-labels.md Model roles](triage-labels.md#model-roles)), on a `wide` model if any issue has `model-context:wide`, so shared code and notes are read once.
+* *Per-cluster subagent*: one reviewer or planner subagent per cluster, at the highest `model-tier:` among its `status:plan-review` issues (`light` < `medium` < `heavy`, per [triage-labels.md Model roles](triage-labels.md#model-roles); `needs-plan` issues carry no tier, and a cluster with none routes as the tier its work fits), on a `wide` model if any issue has `model-context:wide`, so shared code and notes are read once.
   A model the maintainer names overrides this default.
+  A `light` cluster routes to dsh; a `medium` one to dsh only with a dsh-ready plan, else Opus at `medium` ([harness.md](../harness.md), model routing).
   Subagents run in the foreground, in parallel across clusters, and stay read-only until the maintainer approves a move; a `needs-plan` issue's plan comment is the one planner action carved out of that.
   Each issue still gets its own packet from [Per-issue verification](#per-issue-verification).
 * *Card*: one card per cluster with a recommended pick per issue.
