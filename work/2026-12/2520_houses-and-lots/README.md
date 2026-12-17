@@ -2,7 +2,7 @@
 title: "Open models: 72 houses and lots draw the wrong house or look"
 started: 2026-12-17
 issue: 2520
-outcome: ""
+outcome: "79 house and lot rows on the building recipe (74 ok, 5 waived), lawn and plaza ground features, 54 sand3d rows deleted"
 ---
 
 # Open models: 72 houses and lots draw the wrong house or look
@@ -11,8 +11,9 @@ The plan is the cluster plan on [#2520](https://github.com/neilsh/stunt-reel/iss
 
 ## Handoff
 
-- Three-sample draft: `0x0697` (`low_block` + `lawn`), `0x06B2` (`house` + `lawn`), `0x0675` (`hut` in the `modern` style, an octagon).
-  The other rows wait for Neil's go (#2740).
+- All of #2520 lands in PR 2759: the checklist ids after C1, the 11 C2 lots, `0x0725` and `0x0372`, plus the three other `house` rows that S1 redraws.
 - `lawn` and `plaza` (`recipes/building/ground.rs`) run last in the design, after the other features, so the chequer roof and rising features never land on the ground slab.
   This departs from the plan's "before the rising features".
-- `house` no longer carries the hospital `H` sign (S1); the existing `house` rows redraw.
+- The lawn is one grass colour, matched on rendered frames to the terrain beside it (Neil, 2026-12-17).
+- Wedge-roofed lots use `low_block` in the `industrial` style, since `lean_to` draws a small shed on a pale pad.
+- `house.toml` keeps `0x0676` (#2521) and the eight lot ground pieces moved to #2345.
