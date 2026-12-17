@@ -254,9 +254,9 @@ if [ "$MODE" = --antigravity ]; then
 fi
 
 # Cloud sessions only: dsh, so the /delegate-to-deepseek skill can run headless workers. A failure
-# warns and returns, never exits. It runs last, so no later step depends on it.
+# warns and returns, never exits. No later setup step depends on it.
 # By default it runs detached, logging to /tmp/dsh-setup.log: inline, its npm ci (hundreds of
-# packages, a minute) left a project thread's setup output ended after apt with no [dsh-setup]
+# packages, about half a minute) left a project thread's setup output ended after apt with no [dsh-setup]
 # line and no dsh. DSH_FOREGROUND=1 (set by the cloud-session-start hook) runs it inline.
 # The install is locked: tools/dsh/package.json pins dsh exactly and its package-lock.json
 # records the integrity of every tarball in the tree, so `npm ci --ignore-scripts` into the
@@ -288,11 +288,15 @@ install_dsh() {
     # One install at a time: the setup script's background install and a thread's foreground
     # cloud-session-start overlap when the thread starts before the background npm ci ends, and
     # two npm ci runs in one prefix delete each other's tree (ENOTEMPTY, then neither has dsh,
-    # #2597). The later run waits on the lock, then finds the pin installed and skips. The lock
-    # is released before the smoke below, which reads a held lock as "still installing".
+    # #2597). The later run waits on the lock, then installs only if the pin is still missing.
+    # The hook's run (DSH_FOREGROUND=1) waits 120 s at most, so its fetches still fit the hook's
+    # 600 s timeout; the smoke then reports "still installing". The lock is released before the
+    # smoke below, which reads a held lock that way.
+    local dsh_lock_wait=660
+    [ "${DSH_FOREGROUND:-}" = 1 ] && dsh_lock_wait=120
     {
-        if ! flock -w 660 9; then
-            unavailable "timed out waiting for another dsh install (lock /opt/dsh.lock)"
+        if ! flock -w "$dsh_lock_wait" 9; then
+            echo "[dsh-setup] $(dsh_smoke_state "$dsh_pin")"
             return 0
         fi
         # A rerun skips the install when the prefix already holds dsh at the manifest pin.

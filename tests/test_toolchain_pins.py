@@ -717,8 +717,21 @@ def test_overlapping_cloud_dsh_installs_take_turns() -> None:
         "the retry's tree clearing must run under the install lock (#2597)"
     )
     assert "ln -sf" in locked
-    # The smoke runs after the lock is released: it reads a held lock as "still installing".
-    assert block.index("} 9>/opt/dsh.lock") < block.index('dsh_smoke_state "$dsh_pin"')
+    # The hook's 600 s budget must still cover its fetches after a foreground wait.
+    wait = re.search(r'\[ "\$\{DSH_FOREGROUND:-\}" = 1 \] && dsh_lock_wait=(\d+)', block)
+    assert wait, "the hook's foreground install must wait a shorter time on the lock"
+    settings = json.loads(_repo_text(Path(".claude") / "settings.json"))
+    [hook_timeout] = [
+        hook["timeout"]
+        for entry in settings["hooks"]["SessionStart"]
+        for hook in entry["hooks"]
+        if hook["command"] == "mise run cloud-session-start"
+    ]
+    assert int(wait.group(1)) <= hook_timeout // 5, (
+        "the foreground lock wait must leave the hook's timeout for its fetches"
+    )
+    # The final smoke runs after the lock is released: it reads a held lock as "still installing".
+    assert block.index("} 9>/opt/dsh.lock") < block.rindex('dsh_smoke_state "$dsh_pin"')
     smoke = _dsh_smoke_block()
     assert "flock -n /opt/dsh.lock" in smoke, (
         "the smoke must tell a running install from a failed one"
