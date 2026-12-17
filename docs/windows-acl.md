@@ -20,7 +20,7 @@ Under Windows Mandatory Integrity Control, a new process gets the minimum of the
   uv creates the build environment's `python.exe` under `<primary>/.cache/uv/builds-v0`; a Low-labeled executable runs at Low integrity and cannot write the OS temp directory or checkout.
   A `.venv` script hardlinked out of the shared uv cache, such as `ruff.exe`, can similarly inherit the Low label and fail to write `.ruff_cache` or another Medium directory.
   `UV_NO_BUILD_ISOLATION=1` with `hatchling` and `editables` installed in `.venv` works around the build locally, but `uv sync` then removes those build-only packages.
-- A low-labeled `.venv` (seen 2026-11-01): every `mise run` Python task failed with a bare `PermissionError` (`WinError 5` on `mkdir`) while PowerShell wrote the same paths.
+- A low-labeled `.venv`: every `mise run` Python task failed with a bare `PermissionError` (`WinError 5` on `mkdir`) while PowerShell wrote the same paths.
   The checkout root carried an inheritable `Mandatory Label\Low`, which `.venv` inherited; `icacls .venv` shows it.
 
 ### Diagnosis

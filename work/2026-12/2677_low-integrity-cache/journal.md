@@ -19,7 +19,7 @@
 ## 2026-12-17: mise runs the shared rustup shim from the shared cache
 
 - **Question**: with `CARGO_HOME` naming the shared cache in mise's own environment, which shared `bin` executable does mise invoke, and does the per-task `CARGO_HOME` in `mise.toml` trigger that path on its own (#2677)?
-- **Method**: on `local-windows`, read-only runs with `CARGO_HOME` naming `<primary>/.cache/cargo` in mise's own environment (`mise exec -- cargo --version`), a read of mise's rust install entry for this checkout, and `mise run fmt-check-rust` with `CARGO_HOME` naming an outside cache while the shared `bin` still carried the Low label.
+- **Method**: on `local-windows`, read-only runs with `CARGO_HOME` naming `<primary>/.cache/cargo` in mise's own environment (`mise exec -- cargo --version`), a read of mise's rust install entry for this checkout, and `mise run fmt-check-rust` with `CARGO_HOME` naming an outside cache while the shared `bin` still carried the Low label, and `mise run fmt-check-rust` with the per-task `CARGO_HOME` (`vars.cargo_home`, the shared cache) in effect, on review worktree 895bd7c.
 - **Result**: mise invoked `<primary>/.cache/cargo/bin/rustup.exe`, which reported `could not create temp file ...\.rustup\tmp\...: Access is denied` before cargo ran.
   Mise's rust install entry for this checkout resolved through `E:\packages\cargo\bin`.
   `mise run fmt-check-rust` passed with `CARGO_HOME` naming that outside cache.
