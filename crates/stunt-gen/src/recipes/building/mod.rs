@@ -1436,6 +1436,48 @@ mod tests {
         );
     }
 
+    /// Every distinct `params` of the house and lot rows (#2520).
+    const HOUSE_LOT_ROWS: [&str; 24] = [
+        r#"{ kind = "barn" }"#,
+        r#"{ kind = "barn", features = ["lawn"] }"#,
+        r#"{ kind = "cottages", features = ["lawn"] }"#,
+        r#"{ kind = "house" }"#,
+        r#"{ kind = "house", features = ["chimney"] }"#,
+        r#"{ kind = "house", features = ["lawn", "plaza"] }"#,
+        r#"{ kind = "house", features = ["lawn"] }"#,
+        r#"{ kind = "house", features = ["plaza"] }"#,
+        r#"{ kind = "house", style = "classical", features = ["chimney"] }"#,
+        r#"{ kind = "house", style = "modern" }"#,
+        r#"{ kind = "house", style = "rustic", features = ["lawn"] }"#,
+        r#"{ kind = "house", style = "victorian", features = ["chimney"] }"#,
+        r#"{ kind = "hut", style = "modern" }"#,
+        r#"{ kind = "kiosk" }"#,
+        r#"{ kind = "low_block" }"#,
+        r#"{ kind = "low_block", features = ["chequer_roof"] }"#,
+        r#"{ kind = "low_block", features = ["lawn", "tower"] }"#,
+        r#"{ kind = "low_block", features = ["lawn"] }"#,
+        r#"{ kind = "low_block", features = ["plaza"] }"#,
+        r#"{ kind = "low_block", style = "industrial" }"#,
+        r#"{ kind = "low_block", style = "industrial", features = ["lawn"] }"#,
+        r#"{ kind = "warehouse" }"#,
+        r#"{ kind = "warehouse", style = "industrial", features = ["roof_sign"] }"#,
+        r#"{ kind = "warehouse", style = "rustic", features = ["marquee"] }"#,
+    ];
+
+    #[test]
+    fn house_and_lot_rows_fill_their_box_within_budget_and_repeat() {
+        let cases: Vec<_> = HOUSE_LOT_ROWS.iter().map(|t| case(t, t)).collect();
+        check_recipe::<Building>(
+            &cases,
+            &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
+            CheckOpts {
+                fit: Building::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
     #[test]
     fn every_kind_designs_a_valid_building_for_many_seeds_and_boxes() {
         for kind in KINDS {

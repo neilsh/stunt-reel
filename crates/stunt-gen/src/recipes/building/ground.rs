@@ -14,7 +14,7 @@ use crate::space::{Axis, Side};
 
 use super::Bands;
 
-/// The ground slab's height and a drive's or patch's height, as shares of the box's.
+/// The ground slab's height, as a share of the box's.
 const SLAB: f32 = 0.05;
 /// A drive or a dirt patch stands this much proud of the lawn, so the two never share a plane.
 const PROUD: f32 = 0.05;
@@ -126,15 +126,20 @@ fn place(f: Frame, r: &mut Rng) -> [f32; 4] {
     f.rect([u0, v0, u0 + su, v0 + sv])
 }
 
-/// Moves `m` into `lot` and onto the slab, keeping every edge on the grid and every side at
-/// least one step long.
+/// Moves `m` into `lot` and onto the slab, keeping every edge on the grid; a side at least two
+/// steps long keeps two, so a roof never shrinks to a single step (a hip there is degenerate).
 fn fit(m: &mut Mass, [x0, z0, x1, z1]: [f32; 4]) {
     let span = |a: f32, b: f32, lo: f32, hi: f32| {
-        let mut s0 = snap(lo + a * (hi - lo), lo, hi - STEP);
-        let mut s1 = snap(lo + b * (hi - lo), lo + STEP, hi);
-        if s1 <= s0 + 1e-4 {
-            s1 = snap(s0 + STEP, lo + STEP, hi);
-            s0 = snap(s1 - STEP, lo, hi - STEP);
+        let least = if b - a >= 2.0 * STEP - 1e-4 {
+            2.0 * STEP
+        } else {
+            STEP
+        };
+        let mut s0 = snap(lo + a * (hi - lo), lo, hi - least);
+        let mut s1 = snap(lo + b * (hi - lo), lo + least, hi);
+        if s1 < s0 + least - 1e-4 {
+            s1 = snap(s0 + least, lo + least, hi);
+            s0 = snap(s1 - least, lo, hi - least);
         }
         (s0, s1)
     };
@@ -163,7 +168,10 @@ fn ground_mass(rect: [f32; 4], h: f32, colour: Colour) -> Mass {
 #[cfg(test)]
 mod tests {
     use super::super::{DESIGN_MASSES, Feature, Kind, KindParams, check_up_to, design};
+    use super::{BuildingParams, Frame, Ground, Mass, ROCK, apply};
     use crate::recipe::Site;
+    use crate::rng::Rng;
+    use crate::space::Side;
 
     fn site(seed: u32) -> Site {
         Site {
@@ -227,21 +235,29 @@ mod tests {
         }
     }
 
+    /// A design of `n` one-step masses in a row along x, filling the box.
+    fn masses(n: usize) -> BuildingParams {
+        let w = 1.0 / n as f32;
+        let ms = (0..n)
+            .map(|k| Mass {
+                rect: [k as f32 * w, 0.0, (k + 1) as f32 * w, 1.0],
+                h: 1.0,
+                ..Mass::default()
+            })
+            .collect();
+        BuildingParams::authored(ROCK, Side::S, ms)
+    }
+
     #[test]
     fn a_full_design_skips_the_ground() {
-        let mut p = row(
-            Kind::TownHall,
-            vec![Feature::TwinTowers, Feature::Clock, Feature::Mast],
-        );
-        for seed in 0..40 {
-            let bare = design(&p, &site(seed));
-            p.features.push(Feature::Lawn);
-            let lawn = design(&p, &site(seed));
-            p.features.pop();
-            check_up_to(&lawn, DESIGN_MASSES).unwrap();
-            if bare.masses.len() >= DESIGN_MASSES {
-                assert_eq!(bare, lawn, "seed {seed}");
-            }
-        }
+        let frame = Frame { front: Side::S };
+        let mut full = masses(DESIGN_MASSES);
+        let before = full.clone();
+        apply(&mut full, Ground::Lawn, frame, &mut Rng::new(1, "ground"));
+        assert_eq!(full, before);
+        let mut room = masses(DESIGN_MASSES - 2);
+        apply(&mut room, Ground::Lawn, frame, &mut Rng::new(1, "ground"));
+        assert!((DESIGN_MASSES - 1..=DESIGN_MASSES).contains(&room.masses.len()));
+        assert_eq!(room.masses[0].rect, [0.0, 0.0, 1.0, 1.0]);
     }
 }
