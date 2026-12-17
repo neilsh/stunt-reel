@@ -1422,3 +1422,18 @@ id = 0x05D8                    # pinkish-tan arched two-leg trestle bent (pilot,
 recipe = "arched_bridge"
 yaw = 0
 params = { kind = "pier_bent" }
+
+[[recipe]]
+id = 0x023D                    # grey road deck between ochre lattice truss side panels
+recipe = "bridge"
+params = { kind = "truss_deck" }
+
+[[recipe]]
+id = 0x065F                    # pair of light-grey pillars standing on footing blocks
+recipe = "bridge"
+params = { kind = "pillar_pair" }
+
+[[recipe]]
+id = 0x406A                    # brown plank footbridge between four corner posts with hand ropes
+recipe = "bridge"
+params = { kind = "rope_footbridge" }

@@ -2,6 +2,7 @@
 
 pub mod arched_bridge;
 pub mod bin;
+pub mod bridge;
 pub mod building;
 pub mod channel;
 pub mod monument;

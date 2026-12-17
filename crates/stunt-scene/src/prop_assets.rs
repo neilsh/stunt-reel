@@ -2394,8 +2394,8 @@ mod tests {
         assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 42);
     }
 
-    /// Under the default order each committed prop draws from its pack: 1,960 `generated`,
-    /// 234 `stunt-gen` (134 trees, 98 block buildings, the Secretariat `0x072B` among them, #2565,
+    /// Under the default order each committed prop draws from its pack: 1,957 `generated`,
+    /// 237 `stunt-gen` (134 trees, 98 block buildings, the Secretariat `0x072B` among them, #2565,
     /// and the two #2637 arched bridges),
     /// 140 `sand3d` (`0x3F53`, the 21 cars, the 63 houses, the 45 towers and the 10 boats),
     /// 23 `people`, 10 `picks`, 17 `kenney` (of 261 it covers), and the floor for `0x0101` alone.
@@ -2421,12 +2421,12 @@ mod tests {
         }
         let want = [
             ("floor", 1),
-            ("generated", 1960),
+            ("generated", 1957),
             ("kenney", 17),
             ("people", 23),
             ("picks", 10),
             ("sand3d", 140),
-            ("stunt-gen", 234),
+            ("stunt-gen", 237),
         ];
         assert_eq!(counts.into_iter().collect::<Vec<_>>(), want);
         assert_eq!(floor, [0x0101]);
