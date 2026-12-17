@@ -50,11 +50,64 @@ def test_build_zip_names_a_missing_file(tmp_path: Path) -> None:
 
 
 def test_manifest_text_round_trips(tmp_path: Path) -> None:
-    pin = public_assets.Pin("b", "https://pub.example/", "v1/k.zip", "ab", 3)
+    pin = public_assets.Pin(
+        "b", "https://pub.example/", "v1/k.zip", "ab", 3, 1, "src", "basis", "unknown"
+    )
     path = tmp_path / "public-assets.toml"
     path.write_text(public_assets.manifest_text(pin), encoding="utf-8")
     assert public_assets.read_pin(path) == pin
     assert pin.url == "https://pub.example/v1/k.zip"
+
+
+def test_committed_pin_carries_a_complete_provenance_record() -> None:
+    pin = public_assets.read_pin()
+    assert pin.schema_version == 1
+    assert pin.source.strip()
+    assert pin.permission_basis.strip()
+    assert pin.acquired_on == "unknown"
+    assert public_assets.MANIFEST_PATH.read_text(encoding="utf-8") == public_assets.manifest_text(
+        pin
+    )
+
+
+def _pin_text(extra: str = "", *, replace: tuple[str, str] = ("", "")) -> str:
+    old, new = replace
+    return (
+        'bucket = "b"\nbase_url = "https://pub.example"\nkey = "v1/k.zip"\nsha256 = "ab"\n'
+        "bytes = 3\nschema_version = 1\n"
+        'source = "src"\npermission_basis = "basis"\nacquired_on = "unknown"\n'
+        f"{extra}"
+    ).replace(old, new)
+
+
+@pytest.mark.parametrize(
+    ("text", "match"),
+    [
+        (_pin_text(replace=('source = "src"\n', "")), "source"),
+        (_pin_text(replace=('permission_basis = "basis"\n', "")), "permission_basis"),
+        (_pin_text(replace=('acquired_on = "unknown"\n', "")), "acquired_on"),
+        (_pin_text(replace=("schema_version = 1", "schema_version = 2")), "schema_version"),
+        (_pin_text(replace=("schema_version = 1", 'schema_version = "1"')), "schema_version"),
+        (_pin_text(replace=('source = "src"', 'source = ""')), "non-empty"),
+        (_pin_text(replace=('permission_basis = "basis"', 'permission_basis = ""')), "non-empty"),
+        (
+            _pin_text(replace=('acquired_on = "unknown"', 'acquired_on = "2026-02-30"')),
+            "acquired_on",
+        ),
+        (
+            _pin_text(replace=('acquired_on = "unknown"', 'acquired_on = "12 Dec 2026"')),
+            "acquired_on",
+        ),
+        (_pin_text(extra='licence = "MIT"\n'), "unknown keys"),
+    ],
+)
+def test_read_pin_rejects_an_incomplete_provenance_record(
+    tmp_path: Path, text: str, match: str
+) -> None:
+    path = tmp_path / "public-assets.toml"
+    path.write_text(f"[playone-dist]\n{text}", encoding="utf-8")
+    with pytest.raises(CloudAssetsError, match=match):
+        public_assets.read_pin(path)
 
 
 def _pin_and_runner(
@@ -62,7 +115,7 @@ def _pin_and_runner(
 ) -> tuple[public_assets.Pin, list[str]]:
     pin = public_assets.Pin(
         "b", "https://pub.example", public_assets.key_for(data),
-        hashlib.sha256(data).hexdigest(), len(data),
+        hashlib.sha256(data).hexdigest(), len(data), 1, "src", "basis", "2026-01-02",
     )  # fmt: skip
     return pin, []
 
@@ -162,7 +215,9 @@ def test_download_reads_the_rest_api_with_only_an_account(tmp_path: Path) -> Non
 
 
 def test_download_keeps_the_key_pair_out_of_a_curl_error(tmp_path: Path) -> None:
-    pin = public_assets.Pin("b", "https://pub.example", "v1/k.zip", "ab", 3)
+    pin = public_assets.Pin(
+        "b", "https://pub.example", "v1/k.zip", "ab", 3, 1, "src", "basis", "unknown"
+    )
     env = {
         "R2_ACCOUNT_ID": "acct",
         "R2_ACCESS_KEY_ID": "keyid42",
