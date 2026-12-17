@@ -185,6 +185,10 @@ run = "uv run python python/scripts/pr_threads.py"
 description = "[work] Whether a pull request meets the unattended merge bar, one line per condition then PASS or FAIL: <reasons>: base, CI at the head, the clean review comment at the head, the Fixes/Part of line (naming --issue, when given), a failing `links` line listing each link target the cloud proxy rewrote into inline code, the body's attribution line (a note, never a failure), open threads and review-body findings, draft, and a failing `human paths` line naming each changed path under docs/adr/ or equal to crates/stunt-core/Cargo.toml or research/parity/references.toml (from REST pulls/<n>/files); the pin and date checks run in CI through pytest -m docs and before a push through mise run pr-lint; never arms or merges. Uses GraphQL, or in a cloud session REST (mise run merge-bar -- <number> [--issue N])"
 run = "uv run python python/scripts/merge_bar.py"
 
+[tasks.pr-wait]
+description = "[work] Wait for one or more pull requests' checks, printing only a line when a pull's summarized state changes plus a compact final summary and a PASS, FAIL or TIMEOUT result, instead of repeated full check tables; every observable check counts (an empty rollup is pending, never a pass), a merged pull is terminal and does not fail the wait, a closed-unmerged one does, and the head changing resets that pull; exit 0 when every pull passed or merged, 1 on a failed or closed pull or timeout, 2 when a pull is absent or three consecutive polls of one fail to read. Uses GraphQL, or in a cloud session REST (mise run pr-wait -- <number> [<number> ...] [--interval <seconds>] [--timeout <seconds>])"
+run = "uv run python python/scripts/pr_wait.py"
+
 [tasks.pr-lint]
 description = "[work] Fail a branch and its PR body on the defects reviewers check by hand, naming each: a changed research/parity/expected/<class>.toml whose crates pin is not git rev-parse HEAD:crates with crates/ clean, a YYYY-MM-DD added under work/, research/ or docs/ that is later than the local day or a journal heading before its issue folder started date, a body with no `Fixes`, `Closes` or `Part of #N` line, a body naming a local path (a Windows drive path, a UNC path, /Users/, /c/Users/ or \\Users\\) anywhere outside a URL, and a body with no prose `Route:` line whose model-tier, escalated (with its reason and clause), `(named)` mark and refactor values are the ones docs/harness.md gives, where `--hand` notes a route failure on Neil's own PR instead of failing it; a body whose last line is not a Claude Code attribution line only prints a `note attribution:` line, never a failure, and an evergreen doc the branch grows past its size budget or a changed research note whose summary: is over 200 characters only prints a `note budget:` line; CI runs the pin and date checks through pytest -m docs; reads the working tree, so run it in the implementer's checkout before a push (mise run pr-lint -- [--hand] <pr-body-file> [<base>])"
 run = "uv run python python/scripts/pr_lint.py"
@@ -224,23 +228,20 @@ description = "[site] Write the research site's Starlight content (site/src/cont
 run = "python python/scripts/site_prep.py"
 env = { PYTHONPATH = "{{config_root}}/python" }
 
+# Both tasks check the wasm-bindgen CLI on PATH against the Cargo.toml pin before invoking it
+# (python/stunt_reel/wasm_build.py, #2610); the player alone builds reproducibly.
 [tasks.wasm-plane]
-description = "[site] Build the web plane toy's WebAssembly (crates/stunt-plane-wasm) into site/src/wasm/plane; mise run site runs it first. Needs wasm-bindgen 0.2.129 on PATH: cargo install --locked wasm-bindgen-cli --version 0.2.129"
+description = "[site] Build the web plane toy's WebAssembly (crates/stunt-plane-wasm) into site/src/wasm/plane; mise run site runs it first. Needs wasm-bindgen on PATH at the version Cargo.toml pins, which the task checks"
 depends = ["ensure"]
-run = [
-  "cargo build --locked --release -p stunt-plane-wasm --target wasm32-unknown-unknown",
-  "wasm-bindgen --target web --out-dir site/src/wasm/plane {{config_root}}/target/wasm32-unknown-unknown/release/stunt_plane_wasm.wasm",
-]
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
+# `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
+run = "python {{config_root}}/python/scripts/wasm_build.py --root {{config_root}} --package stunt-plane-wasm --wasm stunt_plane_wasm.wasm --out-dir site/src/wasm/plane"
+env = { CARGO_HOME = "{{vars.cargo_home}}", PYTHONPATH = "{{config_root}}/python" }
 
 [tasks.wasm-player]
-description = "[site] Build the film player's WebAssembly (crates/stunt-player-wasm) into site/src/wasm/player; mise run site runs it first. Needs wasm-bindgen 0.2.129 on PATH, as wasm-plane does"
+description = "[site] Build the film player's WebAssembly (crates/stunt-player-wasm) into site/src/wasm/player; mise run site runs it first. Needs wasm-bindgen on PATH at the version Cargo.toml pins, which the task checks; builds reproducibly (SOURCE_DATE_EPOCH from HEAD, checkout paths remapped)"
 depends = ["ensure"]
-run = [
-  "cargo build --locked --release -p stunt-player-wasm --target wasm32-unknown-unknown",
-  "wasm-bindgen --target web --out-dir site/src/wasm/player {{config_root}}/target/wasm32-unknown-unknown/release/stunt_player_wasm.wasm",
-]
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
+run = "python {{config_root}}/python/scripts/wasm_build.py --root {{config_root}} --package stunt-player-wasm --wasm stunt_player_wasm.wasm --out-dir site/src/wasm/player --reproducible"
+env = { CARGO_HOME = "{{vars.cargo_home}}", PYTHONPATH = "{{config_root}}/python" }
 
 [tasks.open-assets]
 description = "[site] Build the film player's open-assets zips (the files the open-model fit reads, licence- and hash-checked, with CREDITS.md: a base zip, the posed people's own zip fetched only for a film naming one, and per-pack order zips fetched only when the visitor orders the packs otherwise) into site/public/open and their manifest open-assets.json beside them; mise run site runs it first"
@@ -660,13 +661,20 @@ if [ -n "${CLAUDE_ENV_FILE:-}" ]; then
 fi
 log=/tmp/cloud-session-start.log
 echo "== $(date -u +%FT%TZ) $(git rev-parse --short HEAD 2>/dev/null) ==" >>"$log"
-if { DSH_FOREGROUND=1 bash .claude/cloud-setup.sh --cloud &&
+start_rc=0
+{ DSH_FOREGROUND=1 bash .claude/cloud-setup.sh --cloud &&
      mise run cloud-assets -- fetch --replace-unmarked &&
      mise run cloud-assets -- verify --cache && mise run game-builds &&
-     mise run superset-all; } >>"$log" 2>&1; then
-  echo "cloud-session-start: tools, game archives, game builds and SUPERSET.ALL ready (log: $log)"
+     mise run superset-all; } >>"$log" 2>&1 || start_rc=$?
+# The identical smoke check install_dsh reports from, via the setup's
+# --dsh-smoke mode, so a missing or broken dsh is visible in the
+# session-start output with the same reason and not only in the log; the
+# session still starts either way.
+dsh_state="$(bash .claude/cloud-setup.sh --dsh-smoke 2>/dev/null || echo "[dsh-setup] dsh unavailable: cannot run .claude/cloud-setup.sh --dsh-smoke")"
+if [ "$start_rc" -eq 0 ]; then
+  echo "cloud-session-start: tools, game archives, game builds and SUPERSET.ALL ready; $dsh_state (log: $log)"
 else
-  echo "cloud-session-start FAILED: tools, game archives, game builds or SUPERSET.ALL may be missing; see $log and mise run cloud-assets -- status"
+  echo "cloud-session-start FAILED: tools, game archives, game builds or SUPERSET.ALL may be missing; $dsh_state; see $log and mise run cloud-assets -- status"
 fi
 # The cloud setup installs kache for the Rust build (#814) and warms an unwarmed store (a snapshot that kept
 # a warmed store makes this rerun skip the build). Export it to the session's
@@ -963,6 +971,12 @@ run = "uv run python python/scripts/verify_schemas_corpus.py"
 depends = ["ensure"]
 description = "[re] Census of corpus .SOD models that stop on unimplemented opcodes, joined to the films placing them (opt-in; corpus is gitignored; mise run sod-census -- [--format markdown])"
 run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- sod-census"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[tasks.shape-measure-box]
+description = "[re] Print stock shapes' bounds and lift only, nine CSV fields per id (mise run shape-measure-box -- --game DIR --ids IDS [--sidata DIR])"
+depends = ["ensure"]
+run = "cargo run --release --locked -p stunt-cli --bin stuntreel -- shape-boxes --box-only"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.test-corpus]

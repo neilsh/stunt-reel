@@ -1,9 +1,17 @@
 # Game data for cloud sessions, in the private R2 bucket (work/2026-11/cloud-assets/spec.md, ADR 0039).
-# `mise run cloud-assets -- pack` rewrites the key, sha256, bytes and references lines.
+# `mise run cloud-assets -- pack` rewrites the key, sha256, bytes and references lines,
+# preserving the [provenance] record, which records where the material was acquired from,
+# on what permission basis, and when (`acquired_on` is never a pack or upload date).
 # `on_demand = true` leaves an archive out of a command given no names (the session-start
 # fetch, verify, pack, upload): only naming it covers it (ADR 0039).
 bucket = "stunt-reel-internal-assets"
 version = "v2"
+
+[provenance]
+schema_version = 1
+source = "The local data-root folders each archive's into names (for example corpus/stuntisl, corpus/stisldem, corpus/patches, captures and builds/patched), packed into the private bucket; the bucket and keys are distribution metadata, not provenance"
+permission_basis = "No licence or public-distribution permission is documented for publication in this committed record for this private material; supporting records stay private and off-repo, and a per-archive exception is published where its source, documented permission wording and any known acquisition date are safe to disclose"
+acquired_on = "unknown"
 
 [corpus-stuntisl]
 into = "corpus/stuntisl"

@@ -50,6 +50,27 @@ The full Windows gate runs only on manual runs, so it is not a required check.
 A separate workflow, [`.github/workflows/pr-title.yml`](../.github/workflows/pr-title.yml), checks the pull request's title as a Conventional Commit (job `PR title`).
 Actions are pinned to commit SHAs with the release in a trailing comment, and Renovate bumps them ([Dependency updates](toolchain.md#dependency-updates)).
 
+## Gate duration and harness timeouts
+
+Three limits bind a long gate run, and they are not interchangeable.
+`STEP_TIMEOUT_S = 1800` in [gate.py](../python/scripts/gate.py) is the gate's per-step kill limit: a step past it is killed, and it is neither a whole-gate budget nor a harness limit.
+Several lanes still have to finish inside whatever outer deadline the harness imposes, so a step can pass its own limit and the run can still be killed by the harness.
+The figures below are dated examples from this host on 2026-12-15, as reported in [#2680](https://github.com/neilsh/stunt-reel/issues/2680) (no logs attached, and warm or cold cache status not established).
+A #2668 gate passed in 571 s with `test-rust` at 571 s, and a #2669 gate passed in 386 s with `test-rust` at 385 s.
+An earlier #2669 run was killed at 900 s with `test-rust` still running.
+Treat these as examples from one host on one date, not as expected durations.
+The CI-runner cold and warm figures above (10m40 against 4m19) are not local-Windows expectations either.
+Background timeout behaviour depends on the mechanism, and neither behaviour described here applies to every harness.
+A command started in the background with an explicit timeout is still terminated at that timeout: the 2026-12-15 attestation in #2680 is a background command SIGTERMed at an explicit 120 s.
+DeepSeek Harness (dsh) is a different mechanism: its `run_in_background` job carries no deadline ([Timeouts](harness/deepseek.md#timeouts)).
+For a capped synchronous call, run the scoped half for what the branch touches instead of the full gate: `mise run check-docs` for a docs change, `mise run check-py` for a Python change, `mise run check-rust` for a Rust change.
+A scoped run is the route intended for a 600 s-capped call, such as DeepSeek Harness's synchronous cap ([Timeouts](harness/deepseek.md#timeouts)).
+It is not a guarantee that a scoped run finishes under a cap: a cold or contended run can still exceed it.
+For a full `mise run check`, use the harness's documented long-running or background path where one is documented.
+Where no verified long-running path is documented for a harness, the scoped command is the default route.
+On local Windows, run one gate at a time, and set `STUNT_GPU_SHARDS=1`, under contention or GPU watchdog trouble.
+The documented default stays 3 shards ([GPU tests](#gpu-tests)), unchanged by that advice.
+
 ## Pages deploy
 
 The [Pages workflow](../.github/workflows/pages.yml) runs `mise run site-sbom` after `mise run site` to write the Rust workspace's merged CycloneDX JSON SBOM to `site/dist/sbom.cdx.json`, then `mise run site-checksums` after kit and film staging to write `site/dist/SHA256SUMS` covering every other file under `site/dist`.

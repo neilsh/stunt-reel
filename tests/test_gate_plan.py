@@ -356,6 +356,24 @@ def test_python_change_needs_no_docs_half() -> None:
     assert gate.scope_for(["a.py", "b.md"], full_flag=False, ci=False).halves == ("py",)
 
 
+def test_every_manifest_route_reaches_the_dependency_admission_guard() -> None:
+    """Each first-pass manifest route runs the docs-marked admission guard (#2616).
+
+    A Rust change runs the rust and docs halves, and the docs half runs
+    ``pytest -m docs``; a Python change runs the py half, which runs every
+    test; ``site/package.json`` is unclassified, so it runs the full gate.
+    """
+    rust = ("rust", "docs")
+    assert gate.scope_for(["Cargo.toml"], full_flag=False, ci=False).halves == rust
+    assert (
+        gate.scope_for(["crates/stunt-core/Cargo.toml"], full_flag=False, ci=False).halves == rust
+    )
+    assert gate.scope_for(["pyproject.toml"], full_flag=False, ci=False).halves == ("py",)
+    site = gate.scope_for(["site/package.json"], full_flag=False, ci=False)
+    assert site.full is True
+    assert site.halves == ("rust", "py")
+
+
 @pytest.mark.parametrize(
     ("paths", "full_flag", "ci", "error", "reason"),
     [

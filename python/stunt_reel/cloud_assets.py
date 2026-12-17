@@ -11,6 +11,7 @@ from __future__ import annotations
 import compression.zstd
 import contextlib
 import dataclasses
+import datetime as dt
 import hashlib
 import io
 import json
@@ -45,6 +46,8 @@ __all__ = [
     "CurlRunner",
     "Manifest",
     "MissingCredentials",
+    "Provenance",
+    "ProvenanceEntry",
     "archive_named",
     "check_hashes",
     "check_manifest_sources",
@@ -104,7 +107,9 @@ MANIFEST_PATH: Path = REPO_ROOT / "manifests" / "cloud-assets.toml"
 _HEADER = (
     "# Game data for cloud sessions, in the private R2 bucket "
     "(work/2026-11/cloud-assets/spec.md, ADR 0039).\n"
-    "# `mise run cloud-assets -- pack` rewrites the key, sha256, bytes and references lines.\n"
+    "# `mise run cloud-assets -- pack` rewrites the key, sha256, bytes and references lines,\n"
+    "# preserving the [provenance] record, which records where the material was acquired from,\n"
+    "# on what permission basis, and when (`acquired_on` is never a pack or upload date).\n"
     "# `on_demand = true` leaves an archive out of a command given no names (the session-start\n"
     "# fetch, verify, pack, upload): only naming it covers it (ADR 0039).\n"
 )
@@ -132,12 +137,42 @@ class Archive:
 
 
 @dataclass(frozen=True)
+class ProvenanceEntry:
+    """One provenance record: where material came from, its permission basis, and when acquired.
+
+    ``acquired_on`` is ``"unknown"`` when no acquisition date is documented, else ``YYYY-MM-DD``.
+    """
+
+    source: str
+    permission_basis: str
+    acquired_on: str
+
+
+@dataclass(frozen=True)
+class Provenance:
+    """The manifest's ``[provenance]`` record (#2609), independent of the storage ``version``.
+
+    The collection fields cover every archive; ``exceptions`` holds a complete per-archive
+    record for an archive whose source, permission wording and acquisition date are safe to
+    publish in this file.
+    """
+
+    schema_version: int
+    source: str
+    permission_basis: str
+    acquired_on: str
+    exceptions: Mapping[str, ProvenanceEntry] = field(default_factory=dict)
+
+
+@dataclass(frozen=True)
 class Manifest:
     """``manifests/cloud-assets.toml``: the bucket, the version prefix and the archives by name."""
 
     bucket: str
     version: str
     archives: Mapping[str, Archive]
+    #: The ``[provenance]`` record, or ``None`` in a synthetic manifest that carries none.
+    provenance: Provenance | None = None
 
 
 def _strings(path: Path, name: str, entry: dict[str, object], key: str) -> tuple[str, ...]:
@@ -180,6 +215,78 @@ def _archive(path: Path, name: str, entry: dict[str, object]) -> Archive:
     )
 
 
+def _is_valid_acquired_on(value: object) -> bool:
+    """Whether *value* is ``"unknown"`` or a valid ``YYYY-MM-DD`` calendar date."""
+    if value == "unknown":
+        return True
+    if not isinstance(value, str) or len(value) != 10 or value[4:5] != "-" or value[7:8] != "-":
+        return False
+    try:
+        parsed = dt.date.fromisoformat(value)
+    except ValueError:
+        return False
+    return parsed.isoformat() == value
+
+
+def _provenance_entry(path: Path, where: str, entry: object) -> ProvenanceEntry:
+    """*entry* at ``[where]`` as a complete ProvenanceEntry; unknown or missing fields fail."""
+    allowed = {"source", "permission_basis", "acquired_on"}
+    if not isinstance(entry, dict):
+        raise CloudAssetsError(f"{path}: [{where}] provenance is not a table")
+    unknown = sorted(set(entry) - allowed)
+    if unknown:
+        raise CloudAssetsError(
+            f"{path}: [{where}] provenance has unknown keys {', '.join(unknown)}"
+        )
+    source, basis, acquired_on = (
+        entry.get(name) for name in ("source", "permission_basis", "acquired_on")
+    )
+    if not isinstance(source, str) or not source.strip():
+        raise CloudAssetsError(f"{path}: [{where}] provenance source is missing or empty")
+    if not isinstance(basis, str) or not basis.strip():
+        raise CloudAssetsError(f"{path}: [{where}] provenance permission_basis is missing or empty")
+    if not isinstance(acquired_on, str) or not _is_valid_acquired_on(acquired_on):
+        raise CloudAssetsError(
+            f'{path}: [{where}] provenance acquired_on must be "unknown" or a YYYY-MM-DD date'
+        )
+    return ProvenanceEntry(source, basis, acquired_on)
+
+
+def _provenance(path: Path, entry: object, archives: Mapping[str, Archive]) -> Provenance:
+    """*entry*, the manifest's ``[provenance]`` table, as a Provenance against *archives*."""
+    allowed = {"schema_version", "source", "permission_basis", "acquired_on", "exceptions"}
+    if not isinstance(entry, dict):
+        raise CloudAssetsError(f"{path}: [provenance] is not a table")
+    unknown = sorted(set(entry) - allowed)
+    if unknown:
+        raise CloudAssetsError(f"{path}: [provenance] has unknown keys {', '.join(unknown)}")
+    schema_version = entry.get("schema_version")
+    if (
+        isinstance(schema_version, bool)
+        or not isinstance(schema_version, int)
+        or schema_version != 1
+    ):
+        raise CloudAssetsError(f"{path}: [provenance] schema_version must be the integer 1")
+    collection = _provenance_entry(
+        path,
+        "provenance",
+        {name: entry.get(name) for name in ("source", "permission_basis", "acquired_on")},
+    )
+    raw_exceptions = entry.get("exceptions", {})
+    if not isinstance(raw_exceptions, dict):
+        raise CloudAssetsError(f"{path}: [provenance.exceptions] is not a table")
+    exceptions = {}
+    for name, raw in raw_exceptions.items():
+        if name not in archives:
+            raise CloudAssetsError(
+                f"{path}: [provenance.exceptions.{name}] names no archive in the manifest"
+            )
+        exceptions[name] = _provenance_entry(path, f"provenance.exceptions.{name}", raw)
+    return Provenance(
+        1, collection.source, collection.permission_basis, collection.acquired_on, exceptions
+    )
+
+
 def read_manifest(path: Path = MANIFEST_PATH) -> Manifest:
     """The manifest at *path*.
 
@@ -196,9 +303,14 @@ def read_manifest(path: Path = MANIFEST_PATH) -> Manifest:
     archives = {
         name: _archive(path, name, entry)
         for name, entry in document.items()
-        if isinstance(entry, dict)
+        if isinstance(entry, dict) and name != "provenance"
     }
-    return Manifest(bucket, version, archives)
+    provenance = (
+        None
+        if "provenance" not in document
+        else _provenance(path, document["provenance"], archives)
+    )
+    return Manifest(bucket, version, archives, provenance)
 
 
 def _list(values: Sequence[str]) -> str:
@@ -210,6 +322,26 @@ def manifest_text(manifest: Manifest) -> str:
     """The whole file for *manifest*; :func:`read_manifest` reads it back unchanged."""
     lines = [_HEADER.rstrip("\n"), f"bucket = {json.dumps(manifest.bucket)}"]
     lines.append(f"version = {json.dumps(manifest.version)}")
+    if manifest.provenance is not None:
+        provenance = manifest.provenance
+        lines += [
+            "",
+            "[provenance]",
+            f"schema_version = {provenance.schema_version}",
+            f"source = {json.dumps(provenance.source)}",
+            f"permission_basis = {json.dumps(provenance.permission_basis)}",
+            f"acquired_on = {json.dumps(provenance.acquired_on)}",
+        ]
+        for name in sorted(provenance.exceptions):
+            entry = provenance.exceptions[name]
+            key = name if name.replace("-", "").replace("_", "").isalnum() else json.dumps(name)
+            lines += [
+                "",
+                f"[provenance.exceptions.{key}]",
+                f"source = {json.dumps(entry.source)}",
+                f"permission_basis = {json.dumps(entry.permission_basis)}",
+                f"acquired_on = {json.dumps(entry.acquired_on)}",
+            ]
     for archive in manifest.archives.values():
         lines += [
             "",

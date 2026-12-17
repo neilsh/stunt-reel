@@ -72,11 +72,17 @@ def low_mandatory_label(icacls_output: str) -> bool:
 
 
 def _shared_cargo_shim() -> Path | None:
-    """The shared cache's Windows cargo shim, or ``None`` when there is none to probe."""
+    """The first Low-labelled shim in the shared cache's bin, or ``None``."""
     if not IS_WINDOWS:
         return None
-    shim = dataroot.cache_root() / "cargo" / "bin" / "cargo.exe"
-    return shim if shim.is_file() else None
+    bin_dir = dataroot.cache_root() / "cargo" / "bin"
+    # Mise runs the shared cache's rustup.exe when CARGO_HOME names that cache
+    # in mise's own environment, so probe it as well as cargo.exe.
+    for name in ("cargo.exe", "rustup.exe"):
+        shim = bin_dir / name
+        if shim.is_file() and _has_low_label(shim):
+            return shim
+    return None
 
 
 def _has_low_label(shim: Path) -> bool:
@@ -100,7 +106,7 @@ def check_cargo() -> tuple[bool, str]:
     if cargo is None:
         return False, "missing cargo: cargo is not on PATH"
     shim = _shared_cargo_shim()
-    if shim is not None and _has_low_label(shim):
+    if shim is not None:
         return True, (
             f"missing cargo: {cargo} cannot use shared shim {shim} "
             "(Mandatory Label\\Low Mandatory Level); repair: docs/windows-acl.md"

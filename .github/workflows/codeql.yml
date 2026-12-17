@@ -12,8 +12,13 @@
 name: "CodeQL Advanced"
 
 on:
+  pull_request:
+    branches: [main]
   schedule:
     - cron: '20 19 * * 5'
+
+permissions:
+  contents: read
 
 jobs:
   analyze:
