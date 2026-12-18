@@ -1558,6 +1558,35 @@ mod tests {
         );
     }
 
+    /// Every distinct `params` of the tower block rows (#2521).
+    const TOWER_ROWS: [&str; 11] = [
+        r#"{ kind = "hotel", features = ["mast"] }"#,
+        r#"{ kind = "plant" }"#,
+        r#"{ kind = "tower", style = "art_deco", features = ["narrow_top", "spire"] }"#,
+        r#"{ kind = "tower", style = "classical", features = ["pyramid_top", "plaza"] }"#,
+        r#"{ kind = "tower", style = "modern" }"#,
+        r#"{ kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }"#,
+        r#"{ kind = "tower", style = "modern", features = ["narrow_top"] }"#,
+        r#"{ kind = "tower", style = "modern", features = ["pyramid_top"] }"#,
+        r#"{ kind = "town_hall", features = ["tower", "plaza"] }"#,
+        r#"{ kind = "turret" }"#,
+        r#"{ kind = "turret", features = ["lawn"] }"#,
+    ];
+
+    #[test]
+    fn tower_block_rows_fill_their_box_within_budget_and_repeat() {
+        let cases: Vec<_> = TOWER_ROWS.iter().map(|t| case(t, t)).collect();
+        check_recipe::<Building>(
+            &cases,
+            &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
+            CheckOpts {
+                fit: Building::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
     #[test]
     fn every_kind_designs_a_valid_building_for_many_seeds_and_boxes() {
         for kind in KINDS {

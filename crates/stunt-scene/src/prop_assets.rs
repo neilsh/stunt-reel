@@ -2394,10 +2394,10 @@ mod tests {
         assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 42);
     }
 
-    /// Under the default order each committed prop draws from its pack: 1,960 `generated`,
-    /// 234 `stunt-gen` (134 trees, 98 block buildings, the Secretariat `0x072B` among them, #2565,
-    /// and the two #2637 arched bridges),
-    /// 140 `sand3d` (`0x3F53`, the 21 cars, the 63 houses, the 45 towers and the 10 boats),
+    /// Under the default order each committed prop draws from its pack: 1,938 `generated`,
+    /// 347 `stunt-gen` (134 trees, the block buildings, houses, lots and tower blocks, the Secretariat
+    /// `0x072B` among them, #2565, #2520, #2521, and the two #2637 arched bridges),
+    /// 52 `sand3d` (`0x3F53`, the 21 cars, the remaining houses and towers and the 10 boats),
     /// 23 `people`, 9 `picks`, 15 `kenney` (of 261 it covers), and the floor for `0x0101` alone.
     #[test]
     fn the_default_order_resolves_each_committed_prop_to_its_pack() {

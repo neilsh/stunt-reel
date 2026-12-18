@@ -945,7 +945,7 @@ mod tests {
     }
 
     #[test]
-    fn turret_and_plant_design_valid_buildings_and_pyramid_top_caps_only_the_tallest_body() {
+    fn turret_and_plant_design_valid_buildings_and_pyramid_top_adds_at_most_one_pointed_roof() {
         for size in [[12.0, 7.0, 9.0], [6.0, 14.0, 20.0]] {
             for seed in 0..6 {
                 let site = Site {
@@ -973,6 +973,13 @@ mod tests {
                         cones(&capped) <= cones(&plain) + 1,
                         "{kind:?} seed {seed}: at most one more pointed roof"
                     );
+                    if kind == Kind::Tower {
+                        assert_eq!(
+                            cones(&capped),
+                            cones(&plain) + 1,
+                            "tower seed {seed}: one pointed roof is added"
+                        );
+                    }
                 }
             }
         }
