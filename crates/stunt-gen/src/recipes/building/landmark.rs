@@ -1,4 +1,5 @@
-//! Landmark building kinds (#2334): a domed hall, a mission and a pyramid tower.
+//! Landmark building kinds (#2334): a domed hall, a mission, a pyramid tower, a spired hall, a
+//! colonnade hall and a rotunda.
 //!
 //! Each kind designs its masses like any other kind; [`extras`] then adds the pieces the
 //! masses cannot draw (an arcade, a lattice base, slots) from the budget the masses leave.
@@ -12,7 +13,8 @@ use crate::recipe::{Budget, Site};
 use crate::solid::Solid;
 use crate::space::{Box3, Detail};
 
-use super::{BuildingParams, Frame, Kind, Roof, mass, params};
+use super::{Bands, BuildingParams, Frame, Kind, Roof, mass, params};
+use crate::space::Axis;
 
 /// The domed hall's walls: a pale wall warmed toward pink.
 const HALL_WALL: Colour = Colour::hex(0xd8_c4_bc);
@@ -113,6 +115,108 @@ pub(super) fn pyramid_tower(f: Frame) -> BuildingParams {
     tower.pitch = Some(TOWER_PITCH);
     tower.storeys = Some(0);
     params(swatch::WALL, swatch::WALL, None, vec![plaza, tower])
+}
+
+/// An olive-tan hall under a hipped roof with a low colonnaded front, and a side wing carrying a
+/// tall needle spire.
+pub(super) fn spired_hall(f: Frame) -> BuildingParams {
+    let wall = swatch::OCHRE;
+    let roof = swatch::FOLIAGE_OLIVE;
+    let mut hall = mass(f, [0.0, 0.2, 0.7, 1.0], 0.55);
+    hall.roof = Roof::Hip;
+    hall.pitch = Some(0.3);
+    hall.storeys = Some(1);
+    let mut porch = mass(f, [0.1, 0.0, 0.6, 0.2], 0.25);
+    porch.roof = Roof::Flat;
+    porch.storeys = Some(0);
+    porch.bands = Some(Bands {
+        colours: vec![wall.lighter(0.2), swatch::GLASS],
+        n: 11,
+        across: f.ridge(true),
+        check: false,
+        rows: 0,
+    });
+    let mut wing = mass(f, [0.7, 0.3, 1.0, 0.9], 0.45);
+    wing.roof = Roof::Flat;
+    wing.storeys = Some(1);
+    let mut spire = mass(f, [0.8, 0.45, 0.9, 0.75], 0.55);
+    spire.y0 = 0.45;
+    spire.roof = Roof::Cone;
+    spire.pitch = Some(0.95);
+    spire.storeys = Some(0);
+    params(
+        wall,
+        roof,
+        Some(swatch::GLASS),
+        vec![hall, porch, wing, spire],
+    )
+}
+
+/// A white mansion block with a blue-columned front portico and a lantern on its flat roof.
+pub(super) fn colonnade_hall(f: Frame) -> BuildingParams {
+    let mut block = mass(f, [0.0, 0.25, 1.0, 1.0], 0.75);
+    block.roof = Roof::Flat;
+    block.storeys = Some(2);
+    let mut portico = mass(f, [0.05, 0.0, 0.95, 0.25], 0.6);
+    portico.roof = Roof::Flat;
+    portico.storeys = Some(0);
+    portico.bands = Some(Bands {
+        colours: vec![swatch::WHITE, swatch::DARK_BLUE],
+        n: 13,
+        across: f.ridge(true),
+        check: false,
+        rows: 0,
+    });
+    let mut lantern = mass(f, [0.4, 0.45, 0.6, 0.75], 0.1);
+    lantern.y0 = 0.75;
+    lantern.roof = Roof::Flat;
+    lantern.storeys = Some(0);
+    params(
+        swatch::WHITE,
+        swatch::CONCRETE,
+        Some(swatch::DARK_BLUE),
+        vec![block, portico, lantern],
+    )
+}
+
+/// An octagonal brown kiosk on a wide plinth: a dark band, a low octagonal roof and a small
+/// cupola.
+pub(super) fn rotunda(f: Frame) -> BuildingParams {
+    let wall = swatch::ROOF_WOOD;
+    let mut plinth = mass(f, [0.0, 0.0, 1.0, 1.0], 0.2);
+    plinth.plan = Plan::Octagon;
+    plinth.roof = Roof::Flat;
+    plinth.wall = Some(swatch::DARK_WOOD);
+    plinth.storeys = Some(0);
+    let mut band = mass(f, [0.1, 0.1, 0.9, 0.9], 0.1);
+    band.y0 = 0.2;
+    band.plan = Plan::Octagon;
+    band.roof = Roof::Flat;
+    band.wall = Some(swatch::BLACK);
+    band.storeys = Some(0);
+    let mut body = mass(f, [0.1, 0.1, 0.9, 0.9], 0.35);
+    body.y0 = 0.3;
+    body.plan = Plan::Octagon;
+    body.roof = Roof::Flat;
+    body.storeys = Some(0);
+    let mut roof = mass(f, [0.05, 0.05, 0.95, 0.95], 0.2);
+    roof.y0 = 0.65;
+    roof.plan = Plan::Octagon;
+    roof.roof = Roof::Cone;
+    roof.pitch = Some(0.95);
+    roof.storeys = Some(0);
+    let mut cupola = mass(f, [0.4, 0.4, 0.6, 0.6], 0.2);
+    cupola.y0 = 0.8;
+    cupola.plan = Plan::Octagon;
+    cupola.roof = Roof::Cone;
+    cupola.pitch = Some(0.5);
+    cupola.storeys = Some(0);
+    params(
+        wall,
+        swatch::ROOF_BROWN,
+        None,
+        vec![plinth, band, body, roof, cupola],
+    )
 }
 
 /// Adds what kind `kind`'s masses cannot draw to `m`, spending what `site`'s budget has left

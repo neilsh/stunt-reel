@@ -2162,3 +2162,23 @@ params = { kind = "pyramid_tower" }
 id = 0x408B                    # mission (landmark, #2334)
 recipe = "building"
 params = { kind = "mission" }
+
+[[recipe]]
+id = 0x4009                    # rotunda kiosk (landmark, #2334)
+recipe = "building"
+params = { kind = "rotunda" }
+
+[[recipe]]
+id = 0x4015                    # castle on a lawn (landmark, #2334)
+recipe = "building"
+params = { kind = "castle", style = "classical", features = ["lawn"] }
+
+[[recipe]]
+id = 0x4055                    # spired hall (landmark, #2334)
+recipe = "building"
+params = { kind = "spired_hall" }
+
+[[recipe]]
+id = 0x408E                    # colonnade hall with a flag (landmark, #2334)
+recipe = "building"
+params = { kind = "colonnade_hall", front = "n", features = ["mast"] }

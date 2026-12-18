@@ -128,6 +128,12 @@ pub enum Kind {
     Mission,
     /// A slim four-sided tower tapering to a needle on an open lattice base and a plaza (#2334).
     PyramidTower,
+    /// An olive-tan hipped hall with a colonnaded front and a wing carrying a needle spire (#2334).
+    SpiredHall,
+    /// A white mansion with a blue-columned portico and a roof lantern (#2334).
+    ColonnadeHall,
+    /// An octagonal kiosk on a plinth with a dark band, a low roof and a cupola (#2334).
+    Rotunda,
 }
 
 /// The architecture a row asks for: it sets the wall materials, roof forms and pitch.
@@ -377,6 +383,9 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::DomedHall => landmark::domed_hall(f),
         Kind::Mission => landmark::mission(f),
         Kind::PyramidTower => landmark::pyramid_tower(f),
+        Kind::SpiredHall => landmark::spired_hall(f),
+        Kind::ColonnadeHall => landmark::colonnade_hall(f),
+        Kind::Rotunda => landmark::rotunda(f),
         Kind::Garage => variants::garage(f, site, &mut r),
         Kind::LeanTo => variants::lean_to(f, site, &mut r),
         Kind::Depot => block::depot(f, site, &mut r),
@@ -1540,6 +1549,12 @@ mod tests {
             case("domed-hall", r#"{ kind = "domed_hall" }"#),
             case("mission", r#"{ kind = "mission" }"#),
             case("pyramid-tower", r#"{ kind = "pyramid_tower" }"#),
+            case("spired-hall", r#"{ kind = "spired_hall" }"#),
+            case(
+                "colonnade-hall",
+                r#"{ kind = "colonnade_hall", features = ["mast"] }"#,
+            ),
+            case("rotunda", r#"{ kind = "rotunda" }"#),
         ];
         check_recipe::<Building>(
             &cases,
@@ -1554,7 +1569,14 @@ mod tests {
 
     #[test]
     fn landmark_kinds_design_valid_buildings() {
-        for kind in [Kind::DomedHall, Kind::Mission, Kind::PyramidTower] {
+        for kind in [
+            Kind::DomedHall,
+            Kind::Mission,
+            Kind::PyramidTower,
+            Kind::SpiredHall,
+            Kind::ColonnadeHall,
+            Kind::Rotunda,
+        ] {
             for size in [
                 [10.0, 3.0, 6.0],
                 [6.0, 3.0, 10.0],

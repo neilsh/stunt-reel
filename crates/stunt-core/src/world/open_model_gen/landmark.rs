@@ -8,7 +8,7 @@
 
 use super::geometry::{beam, hexahedron};
 use super::{
-    CREAM, GRASS, HANGAR_OLIVE, ISLAND_ROCK, OpenModelMesh, Paint, ROOF_DARK, ROOF_RED, STEEL_RED,
+    CREAM, GRASS, HANGAR_OLIVE, ISLAND_ROCK, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED,
     WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE, YOLK, area_squared, cuboid, tri,
 };
 
@@ -22,7 +22,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "landmark:arch" => arch(m),
         "landmark:arch:curve" => curved_arch(m),
         "landmark:skyscraper" => skyscraper(m),
-        "landmark:skyscraper:spire" => spire_skyscraper(m),
         "landmark:skyscraper:twin" => twin_skyscraper(m),
         "landmark:tower:clock" => clock_tower(m),
         "landmark:tower:round" => round_tower(m, 0.0),
@@ -31,13 +30,9 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "landmark:observatory" => observatory(m),
         "landmark:hall:dome" => dome_hall(m),
         "landmark:hall:columns" => column_hall(m),
-        "landmark:hall:tower" => tower_hall(m),
-        "landmark:hall:pool" => pool_hall(m),
-        "landmark:temple" => temple(m),
         "landmark:pagoda" => pagoda(m),
         "landmark:stadium" => stadium(m),
         "landmark:ring:5" => pentagon_ring(m),
-        "landmark:drum" => drum(m),
         "landmark:fountain" => fountain(m),
         "landmark:butte" => butte(m),
         "landmark:stones" => stones(m),
@@ -45,7 +40,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "landmark:statue" => statue(m),
         "landmark:figure:dog" => dog(m),
         "landmark:figure:sphinx" => sphinx(m),
-        "landmark:cafe" => cafe(m),
         "landmark:platform:oil" => oil_platform(m),
         "landmark:shells" => shells(m),
         _ => {
@@ -246,13 +240,6 @@ fn skyscraper(mesh: &mut OpenModelMesh) {
     cuboid(mesh, [0.46, 0.93, 0.46], [0.54, 1.0, 0.54], ROOF_DARK);
 }
 
-/// The spired skyscraper: a tapering shaft on a wide foot, ending in a needle.
-fn spire_skyscraper(mesh: &mut OpenModelMesh) {
-    cuboid(mesh, [0.0, 0.0, 0.0], [1.0, 0.06, 1.0], ROOF_DARK);
-    pyramid_frustum(mesh, [0.15, 0.06, 0.15], [0.85, 0.8, 0.85], 0.3, WALL_WHITE);
-    pyramid(mesh, [0.36, 0.8, 0.36], [0.64, 1.0, 0.64], WALL_WHITE);
-}
-
 /// The twin skyscraper: two separate square towers along `x`, each with a roof block.
 fn twin_skyscraper(mesh: &mut OpenModelMesh) {
     for (x0, x1, top) in [(0.0, 0.36, 0.97), (0.64, 1.0, 0.97)] {
@@ -404,31 +391,6 @@ fn column_hall(mesh: &mut OpenModelMesh) {
     cuboid(mesh, [0.0, 0.82, 0.0], [1.0, 1.0, 1.0], WALL_WHITE);
 }
 
-/// The hall with a tower: a long gabled hall and a tapered tower at one end.
-fn tower_hall(mesh: &mut OpenModelMesh) {
-    cuboid(mesh, [0.0, 0.0, 0.0], [0.7, 0.55, 1.0], WALL_GREY);
-    super::gable_roof(mesh, [0.0, 0.55, 0.0], [0.7, 0.75, 1.0], ROOF_DARK);
-    pyramid_frustum(mesh, [0.74, 0.0, 0.3], [1.0, 0.9, 0.7], 0.4, HANGAR_OLIVE);
-    pyramid(mesh, [0.84, 0.9, 0.47], [0.9, 1.0, 0.53], HANGAR_OLIVE);
-}
-
-/// The hall with a pool: a tall hall beside a low pool basin, a roof block and a mast.
-fn pool_hall(mesh: &mut OpenModelMesh) {
-    cuboid(mesh, [0.0, 0.0, 0.0], [0.62, 0.6, 1.0], WALL_GREY);
-    cuboid(mesh, [0.62, 0.0, 0.0], [1.0, 0.08, 1.0], WALL_WHITE);
-    cuboid(mesh, [0.66, 0.08, 0.1], [0.96, 0.1, 0.9], CREAM);
-    cuboid(mesh, [0.2, 0.6, 0.3], [0.42, 0.68, 0.7], WALL_WHITE);
-    cuboid(mesh, [0.3, 0.68, 0.48], [0.32, 1.0, 0.52], HANGAR_OLIVE);
-}
-
-/// The temple: three stepped tiers and a gabled shrine on top.
-fn temple(mesh: &mut OpenModelMesh) {
-    cuboid(mesh, [0.0, 0.0, 0.0], [1.0, 0.35, 1.0], WALL_TAN);
-    cuboid(mesh, [0.15, 0.35, 0.1], [0.85, 0.6, 0.9], WALL_TAN);
-    cuboid(mesh, [0.35, 0.6, 0.25], [0.65, 0.82, 0.75], WALL_TAN);
-    super::gable_roof(mesh, [0.35, 0.82, 0.25], [0.65, 1.0, 0.75], ROOF_RED);
-}
-
 /// The pagoda: a walled base and three shrinking tiers, each under a flared hipped roof.
 fn pagoda(mesh: &mut OpenModelMesh) {
     cuboid(mesh, [0.1, 0.0, 0.1], [0.9, 0.3, 0.9], WALL_BRICK);
@@ -488,31 +450,6 @@ fn pentagon_ring(mesh: &mut OpenModelMesh) {
         );
     }
     cuboid(mesh, [0.38, 0.0, 0.38], [0.62, 0.1, 0.62], GRASS);
-}
-
-/// The drum: an eight-sided crown on a wide brim.
-fn drum(mesh: &mut OpenModelMesh) {
-    let phase = core::f32::consts::PI / 8.0;
-    let r = 0.5 / phase.cos();
-    frustum(mesh, (0.5, 0.5), (r, r), (0.0, 0.2), 8, phase, ROOF_DARK);
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.36, 0.34),
-        (0.2, 0.55),
-        8,
-        phase,
-        WALL_BRICK,
-    );
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.34, 0.3),
-        (0.55, 1.0),
-        8,
-        phase,
-        WALL_BRICK,
-    );
 }
 
 /// The fountain: a round basin, a stem and a flared bowl under a block.
@@ -631,34 +568,6 @@ fn turned(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], paint: Paint) 
         [1.0 - min[2], max[1], max[0]],
         paint,
     );
-}
-
-/// The cafe: a low pavilion with a flat roof and striped awnings over a terrace.
-fn cafe(mesh: &mut OpenModelMesh) {
-    cuboid(mesh, [0.0, 0.0, 0.0], [1.0, 0.08, 1.0], WALL_GREY);
-    cuboid(mesh, [0.15, 0.08, 0.2], [0.85, 0.75, 0.8], WALL_WHITE);
-    cuboid(mesh, [0.1, 0.75, 0.15], [0.9, 0.85, 0.85], ROOF_RED);
-    for (x0, x1, paint) in [
-        (0.0, 0.33, ROOF_RED),
-        (0.33, 0.67, WALL_WHITE),
-        (0.67, 1.0, ROOF_RED),
-    ] {
-        hexahedron(
-            mesh,
-            |i, j, k| {
-                let x = if i { x1 } else { x0 };
-                let z = if k { 1.0 } else { 0.8 };
-                let y = match (j, k) {
-                    (false, _) => 0.55,
-                    (true, false) => 0.75,
-                    (true, true) => 0.6,
-                };
-                [x, if j { y } else { y - 0.05 }, z]
-            },
-            paint,
-        );
-    }
-    cuboid(mesh, [0.4, 0.85, 0.4], [0.6, 1.0, 0.6], WALL_WHITE);
 }
 
 /// The oil platform: four legs under a deck, with a derrick and a block of quarters on top.
