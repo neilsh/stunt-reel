@@ -69,6 +69,11 @@ seed = 663
 params = { species = "round", leaf = "#7c8920", bark = "#abbcab", trunk = 0.27, lobes = 12 }
 
 [[recipe]]
+id = 0x0298                    # round olive bush (#2341)
+recipe = "tree"
+params = { species = "round", leaf = "#7c8920", bark = "#584b30", trunk = 0.0, lobes = 1 }
+
+[[recipe]]
 id = 0x0299
 recipe = "tree"
 seed = 665
