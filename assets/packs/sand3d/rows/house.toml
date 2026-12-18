@@ -44,27 +44,12 @@ program = "templates/house.py"
 entry = "house"
 params = { seed = 1240, ground = "", pieces = [["block", 0, 1, 0, 1, 0, 0.89, "#807474"], ["block", 0, 1, 0, 1, 0.89, 0.97, "#642c0c"], ["block", 0, 1, 0, 1, 0.97, 1, "#a8a0a0"]] }
 
-# grey yard with white house, tower and shed, lawn strip
-[[row]]
-id = 0x0676
-program = "templates/house.py"
-entry = "house"
-params = { seed = 1654, ground = "#888080", pieces = [["bed", 0.13, 1, 0.75, 1, 0, 1, "#345c20"], ["block", 0, 0.5, 0, 0.5, 0, 0.5, "#e0dcdc"], ["gable_x", 0.13, 0.5, 0, 0.5, 0.5, 0.62, "#6c5c38"], ["block", 0, 0.13, 0, 0.5, 0.5, 0.62, "#e0dcdc"], ["block", 0, 0.13, 0, 0.5, 0.61, 0.62, "#645434"], ["block", 0, 0.13, 0.5, 0.63, 0, 0.5, "#e0dcdc"], ["gable_y", 0, 0.13, 0.5, 0.63, 0.5, 0.62, "#6c5c38"], ["block", 0, 0.13, 0.13, 0.38, 0.62, 0.88, "#e4e4e4"], ["hip", 0, 0.13, 0.13, 0.38, 0.88, 1, "#645434"], ["block", 0.63, 0.88, 0, 0.5, 0, 0.38, "#e0dcdc"], ["gable_y", 0.63, 0.88, 0, 0.5, 0.38, 0.5, "#6c5c38"]] }
-
-
-
-
-
-
-
-
 # diagonal olive hedge on a dark wall, with one round bush
 [[row]]
 id = 0x0780
 program = "templates/house.py"
 entry = "house"
 params = { seed = 1920, ground = "", pieces = [["plan", 0, 1, 0, 1, 0, 0.5, "#545030", [[0, 0], [0.03, 0], [1, 0.97], [1, 1], [0.97, 1], [0, 0.03]]], ["plan", 0, 1, 0, 1, 0.5, 1, "#607014", [[0, 0], [0.03, 0], [1, 0.97], [1, 1], [0.97, 1], [0, 0.03]]], ["round", 0.57, 0.68, 0.07, 0.18, 0.07, 0.93, "#708018"]] }
-
 
 # diagonal olive hedge on a dark wall
 [[row]]

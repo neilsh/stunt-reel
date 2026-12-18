@@ -226,7 +226,7 @@ fn every_stunt_gen_colour_is_near_the_island_palette() {
     assert!(far.is_empty(), "{}", far.join("\n"));
 }
 
-/// Every swatch and new `arched_bridge`, `pole` and `signboard` recipe colour is within the palette bar and
+/// Every swatch, `bridge` recipe `footbridge`/`pier_bent` colour and new `pole` and `signboard` recipe colour is within the palette bar and
 /// snaps to a palette entry that stays in its own hue family after the island recolouring,
 /// avoiding the dark-brown and olive entries that snap blue.
 #[test]
@@ -247,7 +247,9 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
     }
     let pack = stunt_gen_pack();
     for (row, (prop, _, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
-        if !matches!(row.recipe.as_str(), "arched_bridge" | "pole" | "signboard") {
+        let kind = row.params.get("kind").and_then(toml::Value::as_str);
+        let bridge = row.recipe == "bridge" && matches!(kind, Some("footbridge" | "pier_bent"));
+        if !bridge && !matches!(row.recipe.as_str(), "pole" | "signboard") {
             continue;
         }
         let mut seen: Vec<[u8; 3]> = Vec::new();
@@ -346,5 +348,158 @@ fn flat_pack_gates_check_lamps_and_exact_vertices() {
                 .any(|message| message.contains("vertex") && message.contains("non-finite")),
             "a NaN vertex coordinate on axis {axis} must fail"
         );
+    }
+}
+
+/// The palette entries the modern look draws as rippling water on a level prop face: the
+/// shader's `WATER_RAMP_FIRST..=WATER_RAMP_LAST` (`mode13h.wgsl:2102-2103`, `water_index`).
+const WATER_RAMP: std::ops::RangeInclusive<usize> = 136..=143;
+/// The least `|normal.y|` that makes a prop face level enough to draw as water: the shader's
+/// `WATER_LEVEL_COS` (`mode13h.wgsl:2097`).
+const WATER_LEVEL_COS: f32 = 0.95;
+/// Ids whose model has a level face in the water ramp on `main`; each is fixed by a #2767 step 3
+/// follow-up and removed here, and the gate fails when a listed id no longer offends.
+const KNOWN_LEVEL_WATER: &[u16] = &[
+    0x057A, 0x05A2, 0x069D, 0x06AB, 0x06EA, 0x06F7, 0x06FE, 0x0736, 0x4037, 0x4053,
+];
+
+/// The island-recoloured snap palette the loader snaps pack models against
+/// (`island_features.rs`): `data/open/palette.toml` applied to the mode 13h palette.
+fn island_snap() -> [(u8, u8, u8); 256] {
+    let path = workspace_root().join("data/open/palette.toml");
+    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    crate::island_features::parse_palette(&text)
+        .expect("data/open/palette.toml parses")
+        .expect("data/open/palette.toml defines anchors")
+        .apply(&MODE_13H_PALETTE)
+}
+
+/// The pack's models built as the loader builds them, snapped to the island palette and fitted
+/// to their boxes.
+fn stunt_gen_island_models() -> Vec<(PropOpenModel, OpenModelMesh)> {
+    let pack = stunt_gen_pack();
+    let props = read_props(&workspace_root().join("data/open")).expect("the open props read");
+    let budgets = budget_inputs();
+    let snap = island_snap();
+    pack.recipe
+        .iter()
+        .map(|row| {
+            let prop = props
+                .iter()
+                .find(|p| p.id == row.id)
+                .unwrap_or_else(|| panic!("no open prop for id {:#06X}", row.id));
+            let &(tris, near) = budgets
+                .get(&row.id)
+                .unwrap_or_else(|| panic!("no tris for prop {:#06X}", row.id));
+            let budget = stunt_gen::budget(tris, near);
+            let mesh = build_recipe(row, prop, budget, &snap, None)
+                .unwrap_or_else(|e| panic!("{e}"))
+                .fitted(prop.min, prop.max);
+            (prop.clone(), mesh)
+        })
+        .collect()
+}
+
+/// The `swatch::WATER` colour snaps into the water ramp, so the level-face gate's exception for
+/// it is the only way water reaches a level face.
+#[test]
+fn water_swatch_draws_as_water() {
+    let index = snap_index(
+        stunt_gen::colour::swatch::WATER.0.map(f32::from),
+        &island_snap(),
+    );
+    assert!(WATER_RAMP.contains(&index), "WATER snaps to entry {index}");
+}
+
+/// No level face of a stunt-gen model draws as rippling water in the modern look, unless every
+/// corner is `swatch::WATER`: a blue (or other) colour that snaps into the water ramp stays on
+/// walls and slopes only.
+#[test]
+fn no_level_stunt_gen_face_draws_as_water() {
+    let water = stunt_gen::colour::swatch::WATER.0;
+    let mut offending: Vec<u16> = Vec::new();
+    for (prop, mesh) in stunt_gen_island_models() {
+        let level_water = mesh.triangles.iter().enumerate().any(|(i, (tri, index))| {
+            let [a, b, c] = *tri;
+            let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+            let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+            let normal = [
+                u[1] * v[2] - u[2] * v[1],
+                u[2] * v[0] - u[0] * v[2],
+                u[0] * v[1] - u[1] * v[0],
+            ];
+            let length = normal.iter().map(|n| n * n).sum::<f32>().sqrt();
+            length > 0.0
+                && (normal[1] / length).abs() > WATER_LEVEL_COS
+                && WATER_RAMP.contains(&usize::from(*index))
+                && !mesh
+                    .corner_colours
+                    .get(i)
+                    .is_some_and(|corners| corners.iter().all(|c| *c == water))
+        });
+        if level_water {
+            offending.push(prop.id);
+        }
+    }
+    let unexpected: Vec<String> = offending
+        .iter()
+        .filter(|id| !KNOWN_LEVEL_WATER.contains(id))
+        .map(|id| format!("{id:#06X}"))
+        .collect();
+    let stale: Vec<String> = KNOWN_LEVEL_WATER
+        .iter()
+        .filter(|id| !offending.contains(id))
+        .map(|id| format!("{id:#06X}"))
+        .collect();
+    assert!(
+        unexpected.is_empty(),
+        "level faces draw as water in props {}",
+        unexpected.join(", ")
+    );
+    assert!(
+        stale.is_empty(),
+        "KNOWN_LEVEL_WATER lists props that no longer offend: {}",
+        stale.join(", ")
+    );
+}
+
+/// Swatches too grey to keep a hue (`OKLab` chroma up to `GREY_CHROMA`) draw as greys that differ
+/// only in lightness, so each distinct value must snap to its own entry.
+#[test]
+fn near_grey_swatches_draw_distinct_greys() {
+    let snap = island_snap();
+    let greys: Vec<(&str, stunt_gen::colour::Colour, usize)> = stunt_gen::colour::swatch::ALL
+        .iter()
+        .filter(|(_, c)| {
+            let [_, a, b] = stunt_core::island_palette::oklab(c.0.map(f32::from));
+            a.hypot(b) <= stunt_core::island_palette::GREY_CHROMA
+        })
+        .map(|&(name, c)| (name, c, snap_index(c.0.map(f32::from), &snap)))
+        .collect();
+    assert!(!greys.is_empty(), "no near-grey swatches");
+    let mut clashes: Vec<String> = Vec::new();
+    for (i, &(a, ca, ia)) in greys.iter().enumerate() {
+        for &(b, cb, ib) in &greys[i + 1..] {
+            if ca != cb && ia == ib {
+                clashes.push(format!("{a} and {b} both snap to entry {ia}"));
+            }
+        }
+    }
+    assert!(clashes.is_empty(), "{}", clashes.join("\n"));
+}
+
+/// Prints each stunt-gen row's id and a hash of its built model, to compare before and after a
+/// colour swap that must change no model:
+/// `cargo test -p stunt-scene --lib print_stunt_gen_pack_digests -- --ignored --nocapture`.
+#[test]
+#[ignore = "prints digests for a before/after comparison"]
+fn print_stunt_gen_pack_digests() {
+    for (prop, _, mesh) in stunt_gen_models() {
+        let hash = format!("{mesh:?}")
+            .bytes()
+            .fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+                (h ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3)
+            });
+        println!("{:#06X} {hash:016x}", prop.id);
     }
 }

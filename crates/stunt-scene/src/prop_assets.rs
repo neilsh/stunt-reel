@@ -2377,7 +2377,7 @@ mod tests {
         let packs = committed_packs();
         let ids = |name: &str| pack_ids(&packs.iter().find(|(n, _)| n == name).expect("pack").1);
         let (people, picks, kenney) = (ids("people"), ids("picks"), ids("kenney"));
-        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 10, 261));
+        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 9, 261));
         assert!(picks.is_disjoint(&kenney) && people.is_disjoint(&picks));
         assert!(people.is_disjoint(&kenney));
         let generator = |id: &u16| {
@@ -2394,9 +2394,10 @@ mod tests {
         assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 42);
     }
 
-    /// Under the default order each committed prop draws from its pack: 1,932 `generated`,
-    /// 317 `stunt-gen` (including the six #2341 pole and two #2341 signboard samples),
-    /// 86 `sand3d`, 23 `people`, 10 `picks`, 16 `kenney`, and the floor for `0x0101` alone.
+    /// Under the default order each committed prop draws from its pack: 1,909 `generated`,
+    /// 376 `stunt-gen` (trees, block buildings, tower blocks, the named recipes, the bridge family and the fence and playground of #2359, and the six #2341 pole and two #2341 signboard samples),
+    /// 52 `sand3d`, 23 `people`, 9 `picks`, 15 `kenney` (of 261 it covers), and the floor for
+    /// `0x0101` alone.
     #[test]
     fn the_default_order_resolves_each_committed_prop_to_its_pack() {
         let root = crate::test_support::workspace_root();
@@ -2419,12 +2420,12 @@ mod tests {
         }
         let want = [
             ("floor", 1),
-            ("generated", 1932),
-            ("kenney", 16),
+            ("generated", 1909),
+            ("kenney", 15),
             ("people", 23),
-            ("picks", 10),
-            ("sand3d", 86),
-            ("stunt-gen", 317),
+            ("picks", 9),
+            ("sand3d", 52),
+            ("stunt-gen", 376),
         ];
         assert_eq!(counts.into_iter().collect::<Vec<_>>(), want);
         assert_eq!(floor, [0x0101]);
@@ -2535,7 +2536,7 @@ mod tests {
                             file.pack.keep_orientation,
                             "stunt-gen pack keeps orientation"
                         );
-                        assert_eq!(row.recipe, "arched_bridge", "{id:#06X} {label}");
+                        assert_eq!(row.recipe, "bridge", "{id:#06X} {label}");
                         assert_eq!(row.yaw, 0, "{id:#06X} {label}");
                         assert!(row.seed.is_none(), "{id:#06X} {label}: default seed");
                         assert_eq!(
@@ -2639,7 +2640,7 @@ mod tests {
         }
     }
 
-    /// The ten #2576 named recipes resolve from `stunt-gen` in the default order, keep their
+    /// The #2576 named recipes still bound (0x07E1 left for the Stonehenge rows, #2769) resolve from `stunt-gen` in the default order, keep their
     /// generated fallbacks, and follow pack precedence in forward, reverse and alternate orders.
     #[test]
     fn migrated_recipe_rows_resolve_by_pack_order_and_keep_the_generated_fallback() {
@@ -2701,7 +2702,6 @@ mod tests {
                 360,
             ),
             (0x3F4C, "building:flat:tan", "bin", "trash_can", 16204, 500),
-            (0x07E1, "building:slab:d:t", "wall", "diagonal", 2017, 260),
         ];
         let kenney_covers = |id: u16| {
             packs_in_tables

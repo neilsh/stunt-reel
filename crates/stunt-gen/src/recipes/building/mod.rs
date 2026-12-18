@@ -117,6 +117,10 @@ pub enum Kind {
     Garage,
     /// A small lean-to on a pale pad (#2576).
     LeanTo,
+    /// A small octagonal tower under a pointed roof, on a low plinth sometimes (#2521).
+    Turret,
+    /// An industrial plant: a tall gantry frame, a round tank and low sheds (#2521).
+    Plant,
 }
 
 /// The architecture a row asks for: it sets the wall materials, roof forms and pitch.
@@ -171,6 +175,10 @@ pub enum Feature {
     Plaza,
     /// The assembly's drum is a half-round, not an octagon; other kinds ignore it.
     HalfDrum,
+    /// The tallest body ends in a low pyramid roof, set back from a wider shoulder (#2521).
+    PyramidTop,
+    /// The tallest body is set back to about half the footprint of a wider shoulder below it (#2521).
+    NarrowTop,
 }
 
 /// What a kind-based row says.
@@ -357,6 +365,8 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::CourtOffice => block::court_office(f, site, &mut r),
         Kind::Assembly => block::assembly(f, site, &mut r, p.features.contains(&Feature::HalfDrum)),
         Kind::Secretariat => block::secretariat(f, site, &mut r),
+        Kind::Turret => block::turret(f, site, &mut r),
+        Kind::Plant => block::plant(f, site, &mut r),
         Kind::Garage => variants::garage(f, site, &mut r),
         Kind::LeanTo => variants::lean_to(f, site, &mut r),
         Kind::Depot => block::depot(f, site, &mut r),
@@ -546,6 +556,8 @@ const fn rise(feature: Feature) -> f32 {
         | Feature::Marquee
         | Feature::ChequerRoof
         | Feature::HalfDrum
+        | Feature::PyramidTop
+        | Feature::NarrowTop
         | Feature::Lawn
         | Feature::Plaza => 0.0,
     }
@@ -563,6 +575,11 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
             m.h = snap(m.h * body, 0.05, 1.0 - m.y0);
         }
     }
+    if (has(Feature::NarrowTop) || has(Feature::PyramidTop))
+        && let Some(k) = tallest_body(b, f)
+    {
+        set_back_top(b, k, r);
+    }
     let Some(main) = tallest_body(b, f) else {
         return;
     };
@@ -576,6 +593,13 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
         None => return,
     };
     let [mu0, mv0, mu1, mv1] = main_uv;
+    if has(Feature::PyramidTop)
+        && let Some(m) = b.masses.get_mut(main)
+        && Roof::Cone.fits(m.plan)
+    {
+        m.roof = Roof::Cone;
+        m.pitch = Some(0.14);
+    }
     let mid = |a: f32, b: f32| snap(f32::midpoint(a, b), 0.0, 1.0);
     let wall = b.wall;
     let top_of = |x: Feature| (body + rise(x)).min(1.0);
@@ -809,6 +833,54 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
             rows: 0,
         });
     }
+}
+
+/// Sets the body `k` back to about half its footprint, centred, on a wider shoulder of its own
+/// footprint, so a tower's top is about as wide as a game tower's; a body that is narrow already,
+/// not a plain rectangle or short is left alone.
+fn set_back_top(b: &mut BuildingParams, k: usize, r: &mut Rng) {
+    let Some(m) = b.masses.get(k) else {
+        return;
+    };
+    let [x0, z0, x1, z1] = m.rect;
+    if m.plan != crate::parts::wall::Plan::Rect
+        || x1 - x0 < 0.5
+        || z1 - z0 < 0.5
+        || m.h < 0.5
+        || b.masses.len() >= MASSES_MAX
+    {
+        return;
+    }
+    let share = grid(r, 0.5, 0.6);
+    let nx0 = snap(x0 + (x1 - x0) * (1.0 - share) / 2.0, 0.0, 1.0);
+    let nx1 = snap(x1 - (x1 - x0) * (1.0 - share) / 2.0, 0.0, 1.0);
+    let nz0 = snap(z0 + (z1 - z0) * (1.0 - share) / 2.0, 0.0, 1.0);
+    let nz1 = snap(z1 - (z1 - z0) * (1.0 - share) / 2.0, 0.0, 1.0);
+    if nx1 - nx0 < 0.1 || nz1 - nz0 < 0.1 {
+        return;
+    }
+    let mut shoulder = m.clone();
+    let cut = snap(m.h * 0.3, 0.05, m.h - 0.1);
+    shoulder.h = cut;
+    shoulder.roof = Roof::Flat;
+    shoulder.pitch = None;
+    shoulder.wall = Some(m.wall.unwrap_or(b.wall).darker(0.08));
+    shoulder.storeys = m.storeys.map(|n| (n * 3).div_ceil(10).max(1));
+    shoulder.emblem = None;
+    shoulder.sign = None;
+    shoulder.symbol = None;
+    shoulder.text = None;
+    let Some(m) = b.masses.get_mut(k) else {
+        return;
+    };
+    m.rect = [nx0, nz0, nx1, nz1];
+    m.y0 += cut;
+    m.h -= cut;
+    m.door = None;
+    m.sign = None;
+    m.symbol = None;
+    m.storeys = m.storeys.map(|n| (n * 7).div_ceil(10).max(1));
+    b.masses.push(shoulder);
 }
 
 /// Adds `m` to `b` while it holds fewer than [`MASSES_MAX`] masses; a feature past the cap is
@@ -1332,7 +1404,7 @@ mod tests {
         r#"{ kind = "castle", style = "classical", features = ["twin_towers", "clock"] }"#,
     ];
 
-    const KINDS: [Kind; 34] = [
+    const KINDS: [Kind; 36] = [
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
@@ -1365,6 +1437,8 @@ mod tests {
         Kind::CourtOffice,
         Kind::Assembly,
         Kind::Secretariat,
+        Kind::Turret,
+        Kind::Plant,
         Kind::Garage,
         Kind::LeanTo,
     ];
@@ -1383,7 +1457,7 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 14] = [
+    const FEATURES: [Feature; 16] = [
         Feature::Lawn,
         Feature::Plaza,
         Feature::TwinTowers,
@@ -1398,6 +1472,8 @@ mod tests {
         Feature::Marquee,
         Feature::ChequerRoof,
         Feature::HalfDrum,
+        Feature::PyramidTop,
+        Feature::NarrowTop,
     ];
 
     /// Feature sets: none, each alone, every pair, and some threes.
@@ -1471,6 +1547,35 @@ mod tests {
     #[test]
     fn house_and_lot_rows_fill_their_box_within_budget_and_repeat() {
         let cases: Vec<_> = HOUSE_LOT_ROWS.iter().map(|t| case(t, t)).collect();
+        check_recipe::<Building>(
+            &cases,
+            &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
+            CheckOpts {
+                fit: Building::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    /// Every distinct `params` of the tower block rows (#2521).
+    const TOWER_ROWS: [&str; 11] = [
+        r#"{ kind = "hotel", style = "classical", features = ["mast"] }"#,
+        r#"{ kind = "plant" }"#,
+        r#"{ kind = "tower", style = "art_deco", features = ["narrow_top", "spire"] }"#,
+        r#"{ kind = "tower", style = "classical", features = ["pyramid_top", "plaza"] }"#,
+        r#"{ kind = "tower", style = "modern" }"#,
+        r#"{ kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }"#,
+        r#"{ kind = "tower", style = "modern", features = ["narrow_top"] }"#,
+        r#"{ kind = "tower", style = "modern", features = ["pyramid_top"] }"#,
+        r#"{ kind = "town_hall", features = ["tower", "plaza"] }"#,
+        r#"{ kind = "turret" }"#,
+        r#"{ kind = "turret", features = ["lawn"] }"#,
+    ];
+
+    #[test]
+    fn tower_block_rows_fill_their_box_within_budget_and_repeat() {
+        let cases: Vec<_> = TOWER_ROWS.iter().map(|t| case(t, t)).collect();
         check_recipe::<Building>(
             &cases,
             &[(20, 1), (100, 2000), (200, 1), (2500, 1)],

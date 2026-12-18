@@ -554,7 +554,6 @@ generator = "bridge:deck"
 [[prop]]
 id = 0x03D3
 solid = true
-generator = "bridge:pier"
 
 [[prop]]
 id = 0x03D8
@@ -794,14 +793,12 @@ generator = "bridge:piers"
 [[prop]]
 id = 0x0576
 solid = true
-generator = "bridge:pier"
 
 [[prop]]
 id = 0x0577
 min = [-8.0, 0.0, -4.0]
 max = [8.0, 31.9, 4.0]
 solid = true
-generator = "bridge:pier"
 
 [[prop]]
 id = 0x0578
@@ -909,7 +906,6 @@ id = 0x05E0
 min = [-1.5, 7.5, -2.0]
 max = [1.5, 10.3, 2.0]
 solid = true
-generator = "bridge:pier"
 
 [[prop]]
 id = 0x05E2
@@ -1049,12 +1045,10 @@ generator = "sign"
 [[prop]]
 id = 0x065F
 solid = true
-generator = "bridge:pier"
 
 [[prop]]
 id = 0x0661
 solid = true
-generator = "bridge:pier"
 
 [[prop]]
 id = 0x0664
@@ -1240,6 +1234,16 @@ yaw = 1
 
 [[prop]]
 id = 0x07DF
+solid = true
+generator = "stonehenge:trilithon"
+
+[[prop]]
+id = 0x07E0
+solid = true
+generator = "stonehenge:row"
+
+[[prop]]
+id = 0x07E1
 solid = true
 generator = "stonehenge:trilithon"
 

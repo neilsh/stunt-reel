@@ -873,7 +873,7 @@ generator = "building:flat:brick"
 id = 0x4094
 class = "building"
 solid = true
-generator = "wall:stone"
+generator = "scenery:block:olive"
 
 [[prop]]
 id = 0x4095

@@ -53,14 +53,14 @@ const SCORE_WHITE: Colour = Colour::rgb(0xf0, 0xf0, 0xf0);
 const PENNANT_MAST: Colour = Colour::rgb(0x8c, 0x8c, 0x8c);
 /// The first mast's red pennant.
 const PENNANT_RED: Colour = Colour::rgb(0xd0, 0x30, 0x30);
-/// The second mast's blue pennant.
-const PENNANT_BLUE: Colour = Colour::rgb(0x40, 0x60, 0xc0);
+/// The second mast's green pennant.
+const PENNANT_BLUE: Colour = Colour::rgb(0x38, 0x90, 0x48);
 /// The third mast's gold pennant.
 const PENNANT_GOLD: Colour = Colour::rgb(0xd8, 0xa0, 0x40);
 /// The notice board's grey legs.
 const NOTICE_LEG: Colour = Colour::rgb(0x8c, 0x8c, 0x8c);
-/// The notice board's dark blue frame.
-const NOTICE_FRAME: Colour = Colour::rgb(0x3c, 0x50, 0x78);
+/// The notice board's dark red frame.
+const NOTICE_FRAME: Colour = Colour::rgb(0x84, 0x30, 0x38);
 /// The notice board's off-white panel.
 const NOTICE_PANEL: Colour = Colour::rgb(0xf4, 0xf4, 0xf0);
 /// The notice board's grey bars.
@@ -345,7 +345,7 @@ mod tests {
                 "notice",
                 NOTICE_ROW,
                 [7.8f32, 19.5, 2.9],
-                [0x3c, 0x50, 0x78],
+                [0x84, 0x30, 0x38],
                 0.75f32,
             ),
         ] {

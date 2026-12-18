@@ -3,7 +3,7 @@
 A family is one `Recipe` in `crates/stunt-gen/src/recipes/`, drawing every prop id of one kind (a bridge, a fence, a boat), and its `[[recipe]]` rows in [`data/open/packs/stunt-gen.toml`](../../data/open/packs/stunt-gen.toml), one per id.
 This guide takes you from a family's ids to a merged pull request.
 The API is in [`crates/stunt-gen/README.md`](../../crates/stunt-gen/README.md) and the look rules are in [Open models](../open-models/README.md); this page is the order of work and what a plan must say.
-[`recipes/arched_bridge.rs`](../../crates/stunt-gen/src/recipes/arched_bridge.rs) is the worked example for a small family, and [`recipes/building/`](../../crates/stunt-gen/src/recipes/building/mod.rs) for a kind-based one.
+[`recipes/bin.rs`](../../crates/stunt-gen/src/recipes/bin.rs) is the worked example for a small family, [`recipes/bridge.rs`](../../crates/stunt-gen/src/recipes/bridge.rs) for a many-kind one, and [`recipes/building/`](../../crates/stunt-gen/src/recipes/building/mod.rs) for a kind-based one.
 
 ## 1. Where new geometry goes
 
@@ -52,7 +52,7 @@ A row names what the object is and the recipe decides how to build it.
 ```toml
 [[recipe]]
 id = 0x058A
-recipe = "arched_bridge"
+recipe = "bridge"
 params = { kind = "footbridge" }
 ```
 
@@ -63,6 +63,11 @@ params = { kind = "footbridge" }
 - Colours, counts and boxes are chosen by eye from the prop sheet, never read from the game shape.
   A value read off a game shape's faces or vertices (a face dump, a copied face colour, a fraction measured off faces) needs Neil's recorded approval (asked on a decision card, linked in the PR body) and a line in `NOTICE.md` § Game-derived data before it merges ([provenance](../open-models/provenance.md), #2507).
 - Colours land in the island palette, which has no saturated yellow and snaps some dark browns blue ([colour](../open-models/README.md#colour)); check each on the sheet.
+- Take role colours from [`swatch`](../../crates/stunt-gen/src/colour.rs).
+  A local constant is allowed only for a per-prop likeness colour or a colour no role names, with a comment saying why.
+  Vary with `swatch::X.darker(..)`/`.lighter(..)` or row values.
+  Add a role when a second recipe needs it.
+  Never put blue on a level face unless it is water: a level face below the eye in a water-ramp blue (entries 136-143) draws as rippling water in the modern look.
 
 ## 5. Write the recipe
 

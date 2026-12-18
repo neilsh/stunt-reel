@@ -344,5 +344,10 @@ case "$MODE" in
         echo "[dsh-setup] installing dsh in the background; log: /tmp/dsh-setup.log"
         (install_dsh </dev/null >>/tmp/dsh-setup.log 2>&1 &)
     fi
+    # opencode, for headless OpenCode Go runs (docs/harness/opencode.md): a locked install like
+    # dsh's, in its own script, always in the background, since nothing at session start needs it
+    # and its 200 MB download would eat the hook's timeout. A rerun at the pin costs nothing.
+    echo "[opencode-setup] installing opencode in the background; log: /tmp/opencode-setup.log"
+    (bash tools/opencode/setup.sh --install </dev/null >>/tmp/opencode-setup.log 2>&1 &)
     ;;
 esac
