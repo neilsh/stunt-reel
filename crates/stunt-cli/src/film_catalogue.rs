@@ -381,7 +381,7 @@ struct Facts {
 
 fn facts(bytes: &[u8], island: Option<&IslandTree>) -> Option<Facts> {
     let doc = FlmDocument::from_bytes(bytes).ok()?;
-    let timeline = FilmTimeline::from_bytes(bytes).ok()?;
+    let timeline = FilmTimeline::from_bytes(bytes).ok()?.within_limit().ok()?;
     let events = film_events(&timeline, |id| EXPLOSION_SHAPES.contains(&id));
     let count = |kind| events.iter().filter(|e| e.kind == kind).count();
     Some(Facts {

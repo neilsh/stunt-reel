@@ -259,10 +259,10 @@ fn scan_corpus(root: &Path, scenery_override: Option<(&Path, &[u8])>) -> Scan {
     }
 
     for path in films {
-        let timeline = match fs::read(path)
-            .map_err(|e| e.to_string())
-            .and_then(|data| FilmTimeline::from_bytes(&data).map_err(|e| e.to_string()))
-        {
+        let timeline = match fs::read(path).map_err(|e| e.to_string()).and_then(|data| {
+            let timeline = FilmTimeline::from_bytes(&data).map_err(|e| e.to_string())?;
+            timeline.within_limit().map_err(|e| e.to_string())
+        }) {
             Ok(timeline) => timeline,
             Err(e) => {
                 scan.errors.push(format!("{}: {e}", path.display()));

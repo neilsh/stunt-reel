@@ -13,7 +13,9 @@ use stunt_core::contracts::palette::PaletteControls;
 use stunt_core::contracts::{
     CameraTransform, NodeKind, SodModelIr, SodVertex, TrajectoryRecord, VisibilityCondition,
 };
-use stunt_core::flm::{FilmTimeline, SliceKeyframe, TIMELINE_TICK_SECONDS};
+use stunt_core::flm::{
+    FILM_RETAINED_BYTES_LIMIT, FilmTimeline, SliceKeyframe, TIMELINE_TICK_SECONDS,
+};
 use stunt_core::link::{LinkError, SHAPE_INDEX_LIMIT};
 use stunt_core::scene::{FilmScene, SceneError, SceneInputs, SceneReport, ShapeNames, ShapeSource};
 use stunt_core::sod::{AngleBank, DecodeMode, ShadeLight, decode_sod, decode_sod_painted};
@@ -180,12 +182,25 @@ impl std::error::Error for AssembleError {}
 ///
 /// # Errors
 ///
-/// A film that does not parse or has no slices, naming the file.
+/// A film that does not parse, hits [`FILM_RETAINED_BYTES_LIMIT`], or has no slices,
+/// naming the file.
 pub fn parse_film(file: &NamedBytes) -> Result<FilmTimeline, AssembleError> {
-    let timeline = FilmTimeline::from_bytes(&file.bytes).map_err(|e| AssembleError::Parse {
+    parse_film_within(file, FILM_RETAINED_BYTES_LIMIT)
+}
+
+/// Like [`parse_film`], with an injectable retained-state ceiling in bytes.
+///
+/// # Errors
+///
+/// A film that does not parse, hits the ceiling, or has no slices, naming the file.
+pub fn parse_film_within(file: &NamedBytes, limit: usize) -> Result<FilmTimeline, AssembleError> {
+    let parse_error = |e: stunt_core::flm::FlmError| AssembleError::Parse {
         name: file.name.clone(),
         error: e.to_string(),
-    })?;
+    };
+    let timeline = FilmTimeline::from_bytes_within(&file.bytes, limit)
+        .and_then(FilmTimeline::within_limit)
+        .map_err(parse_error)?;
     if timeline.slices().is_empty() {
         return Err(AssembleError::NoSlices {
             name: file.name.clone(),
@@ -494,4 +509,22 @@ fn create_default_aircraft_ir() -> SodModelIr {
         },
     );
     ir
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn parse_film_within_rejects_a_film_over_the_retained_limit() {
+        let file = NamedBytes {
+            name: "MINIMAL.FLM".to_owned(),
+            bytes: include_bytes!("../../../tests/fixtures/synthetic_minimal.flm").to_vec(),
+        };
+        assert!(matches!(
+            parse_film_within(&file, 1),
+            Err(AssembleError::Parse { name, .. }) if name == "MINIMAL.FLM"
+        ));
+        parse_film_within(&file, usize::MAX).unwrap();
+    }
 }
