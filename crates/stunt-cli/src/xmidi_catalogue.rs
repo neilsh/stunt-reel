@@ -55,7 +55,8 @@ impl Variant {
              computed.\n\n\
              Columns: bpm is 60,000,000 / tempo_us_per_quarter rounded to the nearest \
              integer; seconds is end_ticks / 120 rounded to one decimal; bars is \
-             seconds x BPM / 240 (4/4 at the song's own tempo, unrounded inputs) rounded \
+             end_ticks / 120 x BPM / 240 (4/4 at the song's own tempo, from the \
+             unrounded seconds and tempo) rounded \
              to two decimals; every rounding is half away from zero. corpus_archives \
              counts distinct --corpus .ALL archives holding the row's chunk id."
 )]
@@ -165,20 +166,27 @@ fn source_name(number: u8, variant: Variant) -> String {
     format!("MUSIC{number}.{}", variant.extension().to_ascii_uppercase())
 }
 
-/// The entry of `dir` named `name` ignoring ASCII case, when one is there.
+/// The entry of `dir` named `name` ignoring ASCII case, when one is there: the first in
+/// sorted name order, so entries differing only by case resolve deterministically.
 fn find_case_insensitive(dir: &Path, name: &str) -> Option<PathBuf> {
     let entries = fs::read_dir(dir).ok()?;
-    let mut found = None;
-    for entry in entries.flatten() {
-        if entry
-            .file_name()
-            .to_string_lossy()
-            .eq_ignore_ascii_case(name)
-        {
-            found = Some(entry.path());
-        }
-    }
-    found
+    let mut found: Vec<PathBuf> = entries
+        .flatten()
+        .filter(|entry| {
+            entry
+                .file_name()
+                .to_string_lossy()
+                .eq_ignore_ascii_case(name)
+        })
+        .map(|entry| entry.path())
+        .collect();
+    found.sort_by(|a, b| {
+        a.file_name()
+            .unwrap_or_default()
+            .cmp(b.file_name().unwrap_or_default())
+            .then_with(|| a.cmp(b))
+    });
+    found.into_iter().next()
 }
 
 /// The path of `MUSIC<number>.<EXT>` under `game`'s `RES` folder, matched ignoring case.
@@ -321,9 +329,11 @@ fn catalogue(
             if variant == Variant::Xma {
                 xma_names = Some(names.clone());
             }
-            let mut k = 1usize;
-            while let Some(region) = split.regions.get(k) {
-                let chunk_id = format!("0x{:02X}{:02X}", split.index, k.saturating_add(1));
+            for (k, region) in split.regions.iter().enumerate().skip(1) {
+                let low = u8::try_from(k.saturating_add(1))
+                    .map_err(|_| format!("{source}: song {k} has no chunk id"))?;
+                let id = u16::from_be_bytes([split.index, low]);
+                let chunk_id = format!("0x{id:04X}");
                 let song = read_song(region).map_err(|e| format!("{source} {chunk_id}: {e}"))?;
                 let name = if variant == Variant::Xmi {
                     xma_names
@@ -374,19 +384,9 @@ fn catalogue(
                     "no"
                 };
                 let archives = match corpus {
-                    Some(_) => {
-                        let id = u64::from(split.index)
-                            .checked_shl(8)
-                            .and_then(|high| {
-                                u64::try_from(k)
-                                    .ok()
-                                    .and_then(|k64| k64.checked_add(1))
-                                    .map(|low| high | low)
-                            })
-                            .and_then(|id| u16::try_from(id).ok());
-                        id.and_then(|id| counts.get(&id).copied())
-                            .map_or_else(|| "0".to_string(), |count| count.to_string())
-                    }
+                    Some(_) => counts
+                        .get(&id)
+                        .map_or_else(|| "0".to_string(), ToString::to_string),
                     None => String::new(),
                 };
                 let fields = [
@@ -412,10 +412,6 @@ fn catalogue(
                         .join(","),
                 );
                 csv.push('\n');
-                k = k.saturating_add(1);
-                if k == usize::MAX {
-                    break;
-                }
             }
         }
     }
@@ -644,6 +640,32 @@ mod tests {
         let (csv, _notes) = catalogue(&root, &[Variant::Xma], None).expect("catalogue");
         assert!(csv.contains("MUSIC1.XMA,Alpha"), "{csv}");
         assert!(csv.contains("MUSIC2.XMA,Only"), "{csv}");
+    }
+
+    #[test]
+    fn case_collision_takes_first_in_sorted_name_order() {
+        let t = TempTree::new();
+        let a = item(&EVENTS_A, None);
+        let first = res_file(0xC0, &[b"Music #1\0Alpha\0", &a]);
+        let second = res_file(0xC0, &[b"Music #1\0Beta\0", &a]);
+        let root = game(
+            &t,
+            &[
+                ("MUSIC1.XMA", &first),
+                ("music1.xma", &second),
+                ("MUSIC2.XMA", &res_file(0xC1, &[b"Music #2\0Only\0", &a])),
+            ],
+        );
+        let found = find_case_insensitive(&root.join("RES"), "music1.xma")
+            .expect("a match")
+            .file_name()
+            .expect("file name")
+            .to_string_lossy()
+            .into_owned();
+        assert_eq!(found, "MUSIC1.XMA");
+        let (csv, _notes) = catalogue(&root, &[Variant::Xma], None).expect("catalogue");
+        assert!(csv.contains("MUSIC1.XMA,Alpha"), "{csv}");
+        assert!(!csv.contains("Beta"), "{csv}");
     }
 
     #[test]
