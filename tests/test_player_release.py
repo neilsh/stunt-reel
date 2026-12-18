@@ -305,3 +305,39 @@ def test_script_main_exits_1_without_a_player_page(
     spec.loader.exec_module(module)
     assert module.main(["--dist", str(tmp_path)]) == 1
     assert "player-release:" in capsys.readouterr().err
+
+
+def test_collect_refuses_a_rooted_asset_url_in_a_chunk(tmp_path: Path) -> None:
+    dist = _dist(tmp_path)
+    _write(
+        dist / "_astro/player.abc.js",
+        "const wasm = new URL(`/stunt-reel/_astro/stunt_player_wasm_bg.abc.wasm`,``+import.meta.url);"
+        "const worker = new URL(`fit-worker.abc.js`,import.meta.url);",
+    )
+    with pytest.raises(ValueError, match="relative-URL build is off"):
+        collect(dist, BASE)
+
+
+def test_collect_refuses_a_relative_new_url_literal_whose_file_is_missing(tmp_path: Path) -> None:
+    dist = _dist(tmp_path)
+    (dist / "_astro/fit-worker.abc.js").write_text(
+        "const wasm = new URL(`gone.wasm`,self.location.href);", encoding="utf-8"
+    )
+    with pytest.raises(ValueError, match="missing file"):
+        collect(dist, BASE)
+
+
+def test_rewrite_leaves_unchanged_attributes_byte_identical() -> None:
+    page = '<body title="the game&#x27;s shapes" data-x=\'a"b\'><a href="/stunt-reel/">x</a></body>'
+    out = rewrite_player(page, base=BASE, site_url=SITE_URL, remote=REMOTE)
+    assert out == page.replace('href="/stunt-reel/"', f'href="{SITE_URL}"')
+
+
+def test_rewrite_refuses_a_base_rooted_string_the_attribute_pass_cannot_see() -> None:
+    with pytest.raises(ValueError, match="still holds"):
+        rewrite_player(
+            '<body><p>see "/stunt-reel/_astro/x.js"</p></body>',
+            base=BASE,
+            site_url=SITE_URL,
+            remote=REMOTE,
+        )

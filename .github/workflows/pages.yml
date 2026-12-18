@@ -47,6 +47,10 @@ on:
       - "python/scripts/site_checksums.py"
       - "python/stunt_reel/player_release.py"
       - "python/scripts/player_release.py"
+      # The licences and notice the release zip carries (#2428).
+      - "LICENSE-MIT"
+      - "LICENSE-APACHE"
+      - "NOTICE.md"
       - "python/stunt_reel/public_assets.py"
       - "python/stunt_reel/open_assets.py"
       - "python/scripts/open_assets.py"

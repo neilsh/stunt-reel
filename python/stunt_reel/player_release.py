@@ -61,7 +61,7 @@ _ATTR_RE = re.compile(
 
 #: A static import or re-export specifier, in minified or plain form.
 _STATIC_IMPORT_RE = re.compile(
-    r"""\b(?:import(?!\s*\()\s*(?:[^"'`]*?\bfrom\s*)?|export\s+[^"'`]*?\bfrom\s*)["'](?P<spec>\./[^"']+)["']"""
+    r"""\b(?:import(?!\s*\()\s*(?:[^"'`]*?\bfrom\s*)?|export\s*[^"'`]*?\bfrom\s*)["'](?P<spec>\./[^"']+)["']"""
 )
 
 #: A ``new URL(<literal>, import.meta.url|self.location.href)`` file literal.
@@ -102,7 +102,11 @@ def _attr_name(match: re.Match[str]) -> str:
 
 
 def _check_no_base(text: str, base: str, where: str) -> None:
-    """Raise if any attribute value in *text* still starts with *base*."""
+    """Raise if any attribute value in *text* still starts with *base*, or *base* still
+    opens a quoted string anywhere (which the attribute tokenizer might have missed)."""
+    for opener in ('"', "'", "&quot;"):
+        if f"{opener}{base}" in text:
+            raise ValueError(f"{where}: still holds {opener}{base}")
     for match in _ATTR_RE.finditer(text):
         if html.unescape(match.group("value")).startswith(base):
             raise ValueError(
@@ -192,12 +196,21 @@ def collect(dist: Path, base: str) -> dict[str, Path]:
             add(target)
         for match in _NEW_URL_RE.finditer(text):
             lit = match.group("lit")
-            if lit.startswith(("/", "http://", "https://", "data:")):
+            if lit.startswith(("http://", "https://", "data:")):
                 continue
+            if lit.startswith(f"{base}_astro/"):
+                raise ValueError(
+                    f"{source.name} bakes in the rooted URL {lit}: the relative-URL build is off"
+                )
             target = source.parent / lit
-            if target.is_file():
-                add(target)
+            if not target.is_file():
+                raise ValueError(f"{source.name} names a missing file: {lit}")
+            add(target)
     for name, source in members.items():
+        if name.endswith(".js") and f"{base}_astro/" in source.read_text(encoding="utf-8"):
+            raise ValueError(
+                f"{name} holds a rooted {base}_astro/ URL: the relative-URL build is off"
+            )
         if name.endswith(".css") and "url(" in source.read_text(encoding="utf-8"):
             raise ValueError(f"collected CSS holds a url( nothing rewrites: {name}")
     open_urls = _attr_values(texts["index.html"], "data-open-url")
@@ -252,6 +265,8 @@ def rewrite_player(html_text: str, *, base: str, site_url: str, remote: str) -> 
             new = "./credits/"
         elif value.startswith(base):
             new = f"{site_url}{value[len(base) :]}"
+        if new == value:
+            return match.group(0)
         return f"{match.group('prefix')}{match.group('quote')}{html.escape(new, quote=True) if name not in ('data-open-lazy', 'data-open-order') else new}{match.group('quote')}"
 
     text = _ATTR_RE.sub(replace, text)
@@ -278,6 +293,8 @@ def rewrite_credits(html_text: str, *, base: str, site_url: str) -> str:
             new = f"../{value[len(base) + 7 :]}"
         elif value.startswith(base):
             new = f"{site_url}{value[len(base) :]}"
+        if new == value:
+            return match.group(0)
         return f"{match.group('prefix')}{match.group('quote')}{html.escape(new, quote=True)}{match.group('quote')}"
 
     text = _ATTR_RE.sub(replace, html_text)
@@ -383,8 +400,9 @@ def readme_text(remote: str) -> str:
         "",
         "How to host this copy",
         "Unzip stunt-reel-player-<hash>.zip anywhere and serve the folder with any static file",
-        "server, at the root or under any subpath: for example, unzip it and run",
-        "`python -m http.server` in the folder, then open the address it prints.",
+        "server, at the root or under any subpath: for example, unzip it, run",
+        "`python -m http.server --bind 127.0.0.1` in the folder, and open http://localhost:8000/",
+        "(not the 0.0.0.0 address the server prints, which is not a secure context).",
         "Serve it over https or from localhost, which a WebGPU browser requires, and make",
         "sure the server sends `application/wasm` for .wasm files.",
         'A newer copy comes from https://neilsh.github.io/stunt-reel/player/ ("Host your own copy").',
@@ -462,12 +480,11 @@ def build(
     player_dir = dist / "player"
     temp = player_dir / ".stunt-reel-player.tmp.zip"
     try:
-        with zipfile.ZipFile(
-            temp, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9
-        ) as archive:
+        with zipfile.ZipFile(temp, "w", compression=zipfile.ZIP_DEFLATED) as archive:
             for name in sorted(contents):
                 info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
                 info.compress_type = zipfile.ZIP_DEFLATED
+                info.compress_level = 9
                 info.external_attr = 0o644 << 16
                 archive.writestr(info, _member_bytes(contents[name]))
         digest = hashlib.sha256(temp.read_bytes()).hexdigest()
