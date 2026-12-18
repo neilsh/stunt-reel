@@ -20,9 +20,10 @@ const MAX_ARCHIVE_SPRITE_PIXELS: usize = 1 << 24;
 /// Most bytes the vertices, indices and sprite frame ids of all shapes of one source may retain
 /// together: a resource guard, not a format limit.
 ///
-/// Every `stuntisl/RES` shape decoded together retains 70,735,636 bytes, so `1 << 30` is the
-/// smallest power of two with an 8x margin.
-const MAX_ARCHIVE_RETAINED_BYTES: usize = 1 << 30;
+/// Every `stuntisl/RES` shape decoded together through `decode_res_shapes` (the 21 files, no
+/// anchor table) retains 35,471,788 bytes, so `1 << 29` is the smallest power of two with an
+/// 8x margin.
+const MAX_ARCHIVE_RETAINED_BYTES: usize = 1 << 29;
 
 /// Where a scene's shapes come from.
 #[derive(Clone, Copy, Debug)]
