@@ -13,15 +13,11 @@ const WHEEL_RADIUS: f32 = 0.4;
 /// The windmill's sail hub, in front of the tower's `z = 0.25` face.
 const SAIL_HUB: [f32; 3] = [0.5, 0.52, 0.12];
 
-/// Where the draw bridge's two leaves meet, along `z`.
-const LEAF_GAP: (f32, f32) = (0.49, 0.51);
-
 /// The mesh for the infrastructure generator `name`, or `None` for another name.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     Some(match name {
         "ferris_wheel" => ferris_wheel(),
         "windmill" => windmill(),
-        "bridge:draw" => draw_bridge(),
         _ => return None,
     })
 }
@@ -135,19 +131,6 @@ fn windmill() -> OpenModelMesh {
     mesh
 }
 
-/// The draw bridge, lowered: two road leaves along `z` meeting at mid-span, each with rails
-/// along its `x` edges, in a unit box narrower along `x` so the span turns onto the box's long axis.
-fn draw_bridge() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    for (z0, z1) in [(0.0, LEAF_GAP.0), (LEAF_GAP.1, 1.0)] {
-        cuboid(&mut mesh, [0.02, 0.0, z0], [0.98, 0.6, z1], WALL_GREY);
-        for (x0, x1) in [(0.02, 0.07), (0.93, 0.98)] {
-            cuboid(&mut mesh, [x0, 0.6, z0], [x1, 1.0, z1], STEEL_RED);
-        }
-    }
-    mesh
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -193,14 +176,5 @@ mod tests {
             points.iter().any(|p| p[1] == 0.0),
             "the tower stands on the ground"
         );
-    }
-
-    #[test]
-    fn the_draw_bridge_leaves_meet_at_mid_span() {
-        let points = corners("bridge:draw");
-        let near: Vec<_> = points.iter().filter(|p| p[2] <= 0.5).collect();
-        let far: Vec<_> = points.iter().filter(|p| p[2] > 0.5).collect();
-        assert!(near.iter().any(|p| p[2] == 0.0) && far.iter().any(|p| p[2] >= 1.0));
-        assert!(near.iter().all(|p| p[2] <= LEAF_GAP.0) && far.iter().all(|p| p[2] >= LEAF_GAP.1));
     }
 }

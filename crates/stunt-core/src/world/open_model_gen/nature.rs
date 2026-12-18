@@ -68,7 +68,6 @@ pub(super) const SOLID: &[&str] = &[
     "bridge:hangers:up",
     "bridge:truss",
     "bridge:piers",
-    "bridge:pier",
     "ramp",
     "ramp:road",
     "hill:peak:sand",
@@ -251,7 +250,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "bridge:hangers:up" => bridge_hangers(true),
         "bridge:truss" => bridge_truss(),
         "bridge:piers" => bridge_piers(),
-        "bridge:pier" => bridge_pier(),
         "ramp" => ramp(false),
         "ramp:road" => ramp(true),
         "hill:peak:sand" => hill_peak(HILL_SAND),
@@ -968,14 +966,6 @@ fn bridge_piers() -> OpenModelMesh {
             STONE,
         );
     }
-    mesh
-}
-
-/// One pier: a column with a wider head.
-fn bridge_pier() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.2, 0.0, 0.2], [0.8, 0.9, 0.8], STONE);
-    cuboid(&mut mesh, [0.0, 0.9, 0.0], [1.0, 1.0, 1.0], STONE);
     mesh
 }
 
