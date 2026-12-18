@@ -22,6 +22,7 @@ __all__ = [
     "BASE_SUFFIX",
     "CURRENT_SUFFIX",
     "LEGACY_CAPTURE_LINK",
+    "PIN_FILE",
     "PROTECTED_SUFFIXES",
     "REFERENCES_FILE",
     "RENDER_ROOTS",
@@ -84,6 +85,8 @@ _BATCH = _PARITY / "batch"
 
 #: The committed file pinning each film's reference capture by digest (ADR 0029), relative to the checkout.
 REFERENCES_FILE = Path("research/parity/references.toml")
+#: The file fetch writes into each fetched folder naming the archive key it came from.
+PIN_FILE = ".cloud-assets-pin"
 #: The committed per-page rotor and propeller arm labels, keyed like :data:`REFERENCES_FILE`.
 ARM_LABELS_FILE = Path("research/parity/arm-labels.toml")
 #: The suffix of the latest render and report pair, ``<film>_current``.

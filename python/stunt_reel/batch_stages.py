@@ -21,10 +21,20 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from stunt_reel import capture_store, dataroot, parity_artifacts, parity_layout, references
+from stunt_reel import (
+    capture_store,
+    community_evidence,
+    dataroot,
+    expected_scores,
+    parity_artifacts,
+    parity_layout,
+    references,
+)
 from stunt_reel.batch_ledger import Record
+from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.parity_pipeline import (
     CommandError,
+    FilmJob,
     Run,
     current_job,
     render_film,
@@ -33,8 +43,10 @@ from stunt_reel.parity_pipeline import (
 
 if TYPE_CHECKING:
     from stunt_reel.batch_films import BatchFilm
+    from stunt_reel.community_evidence import EvidenceKeys
 
 __all__ = [
+    "COMMUNITY_EVIDENCE_FILE",
     "KNOWN_CAPTURE_STALLS",
     "KNOWN_STALL_MESSAGE",
     "MIN_CAPTURE_FRAMES",
@@ -51,6 +63,8 @@ _MAKE_ALL = Path("python/scripts/make_all.py")
 _CAPTURE = Path("python/scripts/capture_playone_reference.py")
 #: Sidecar in a render tree naming the capture digest its film ticks were taken from.
 RENDER_CAPTURE_FILE = "capture.sha256"
+#: The sidecar an evidence-mode score writes beside its ``report.json``.
+COMMUNITY_EVIDENCE_FILE = community_evidence.COMMUNITY_EVIDENCE_FILE
 #: Films the survey skips by default because their capture cannot succeed. Of the four DOSBox-X
 #: stalls (research/parity/surveys/batch.md), collage4-exit, collage4-exit2 and flmonly-count capture
 #: whole on dosbox-automation with either PLAYONE build; flmonly-bigman replays a tick apart
@@ -172,8 +186,13 @@ def _recorded_capture(render: Path) -> str | None:
     return text or None
 
 
-def run_render(film: BatchFilm, root: Path, run: Run, timeout: float) -> Record:
-    """Render the film over the captured ticks, using its capture and its archive."""
+def run_render(
+    film: BatchFilm, root: Path, run: Run, timeout: float, *, software_only: bool = False
+) -> Record:
+    """Render the film over the captured ticks, using its capture and its archive.
+
+    *software_only* renders on the software adapter even beside a GPU.
+    """
     started = time.perf_counter()
     try:
         with current_job(film, dataroot.data_root()) as job:
@@ -182,7 +201,10 @@ def run_render(film: BatchFilm, root: Path, run: Run, timeout: float) -> Record:
                     film, "render", "error", "no capture yet; run the capture stage", started
                 )
             render = root / parity_layout.batch_film_dir(film.slug) / "render"
-            render_film(job, render, run=run, timeout=timeout)
+            if software_only:
+                render_film(job, render, run=run, timeout=timeout, software_only=True)
+            else:
+                render_film(job, render, run=run, timeout=timeout)
             _write_render_capture(render, job.capture)
     except CommandError as exc:
         return _record(film, "render", "error", _exit_message(exc), started)
@@ -191,10 +213,21 @@ def run_render(film: BatchFilm, root: Path, run: Run, timeout: float) -> Record:
     return _record(film, "render", "ok", "", started)
 
 
-def run_score(film: BatchFilm, root: Path, run: Run, timeout: float) -> Record:
-    """Score the render against the capture it recorded; the record carries SSIM and IoU."""
+def run_score(
+    film: BatchFilm, root: Path, run: Run, timeout: float, *, evidence: EvidenceKeys | None = None
+) -> Record:
+    """Score the render against the capture it recorded; the record carries SSIM and IoU.
+
+    With *evidence*, the score is community evidence (#2624): every provenance check in
+    :func:`_evidence_problem` must pass before scoring, the score passes the clean
+    ``crates/`` tree, and a validated score writes ``report/community-evidence.json``.
+    Without it, scoring behaves as it always has.
+    """
     started = time.perf_counter()
     film_dir = root / parity_layout.batch_film_dir(film.slug)
+    sidecar = film_dir / "report" / COMMUNITY_EVIDENCE_FILE
+    if evidence is not None:
+        sidecar.unlink(missing_ok=True)
     try:
         with current_job(film, dataroot.data_root()) as job:
             if job is None:
@@ -214,12 +247,162 @@ def run_score(film: BatchFilm, root: Path, run: Run, timeout: float) -> Record:
                         f"{current[:12]} now); re-render before scoring",
                         started,
                     )
-            scored = score_film(job, render, film_dir / "report", run=run, timeout=timeout)
+            detail: dict[str, object] = {}
+            crates: str | None = None
+            if evidence is not None:
+                problem, detail, crates = _evidence_problem(film, job, render, evidence, recorded)
+                if problem is not None:
+                    return _record(film, "score", "error", problem, started)
+            if evidence is not None:
+                scored = score_film(
+                    job, render, film_dir / "report", run=run, timeout=timeout, crates=crates
+                )
+            else:
+                scored = score_film(job, render, film_dir / "report", run=run, timeout=timeout)
+            if evidence is not None:
+                detail["report_sha256"] = community_evidence.report_sha256(
+                    film_dir / "report" / "report.json"
+                )
+                try:
+                    community_evidence.write_evidence_sidecar(sidecar, detail)
+                except Exception as exc:  # noqa: BLE001 - recorded below, never raised
+                    sidecar.unlink(missing_ok=True)
+                    return _record(
+                        film,
+                        "score",
+                        "error",
+                        f"could not write the evidence sidecar: {_describe(exc)}",
+                        started,
+                    )
     except CommandError as exc:
         return _record(film, "score", "error", _exit_message(exc), started)
     except Exception as exc:  # noqa: BLE001 - a stage never raises; the failure is the record
         return _record(film, "score", "error", _describe(exc), started)
     return _record(film, "score", "ok", "", started, ssim=scored.score.ssim, iou=scored.score.iou)
+
+
+def _evidence_problem(
+    film: BatchFilm, job: FilmJob, render: Path, evidence: EvidenceKeys, recorded: str | None
+) -> tuple[str | None, dict[str, object], str | None]:
+    """Why *film*'s score cannot be community evidence, or ``(None, sidecar, crates)``.
+
+    The sidecar holds the full measured commit and crates tree, the installed package version
+    and adapter name, the pinned corpus and freeflight archive keys, the capture key and
+    content digest, the full ``.FLM`` and ``.ALL`` SHA-256, and (filled in by the caller) the
+    SHA-256 of the resulting ``report/report.json``.
+    """
+    prefix = "community evidence refused: "
+    if recorded is None:
+        return f"{prefix}the render records no capture digest ({RENDER_CAPTURE_FILE})", {}, None
+    capture_key = evidence.capture_keys.get(film.slug)
+    if not capture_key:
+        return f"{prefix}the manifest pins no captures-{film.slug} archive", {}, None
+    pin = job.root / parity_layout.capture_root() / film.slug / community_evidence.CAPTURE_PIN_FILE
+    try:
+        held = pin.read_text(encoding="utf-8").strip()
+    except OSError:
+        held = ""
+    if held != capture_key:
+        return (
+            f"{prefix}{pin} names {held or 'nothing'}, not the pinned key {capture_key}",
+            {},
+            None,
+        )
+    if not community_evidence.clean_pin_files(REPO_ROOT):
+        names = ", ".join(community_evidence.PIN_FILES)
+        return (
+            f"{prefix}{names} differ from HEAD; the pins must be read from the measured commit",
+            {},
+            None,
+        )
+    try:
+        pinned_package = community_evidence.pinned_mesa_package_version(
+            REPO_ROOT / ".claude" / "cloud-setup.sh"
+        )
+        adapter = community_evidence.pinned_lavapipe_adapter(REPO_ROOT)
+    except community_evidence.CommunityEvidenceError as err:
+        return f"{prefix}{err}", {}, None
+    installed = community_evidence.installed_mesa_package_version()
+    if installed is None:
+        return (
+            f"{prefix}the installed mesa-vulkan-drivers version cannot be read (unpinned)",
+            {},
+            None,
+        )
+    if installed != pinned_package:
+        return (
+            f"{prefix}mesa-vulkan-drivers {installed} is installed, not the pinned {pinned_package}",
+            {},
+            None,
+        )
+    crates = expected_scores.clean_crates_tree(REPO_ROOT)
+    if crates is None:
+        return (
+            f"{prefix}the crates/ tree is dirty or unknown; evidence needs a clean tree",
+            {},
+            None,
+        )
+    commit = community_evidence.measured_commit(REPO_ROOT)
+    if commit is None:
+        return f"{prefix}git cannot name HEAD", {}, None
+    try:
+        record = parity_artifacts.render.read_render(render / "render.json")
+        capture_film = parity_artifacts.read_capture(job.capture).film
+    except Exception as exc:  # noqa: BLE001 - refused below with the reason named
+        return f"{prefix}the render or capture record cannot be read: {_describe(exc)}", {}, None
+    if record.adapter is None:
+        return f"{prefix}the render records no adapter", {}, None
+    if record.adapter.adapter_class != "cpu" or record.adapter.name != adapter:
+        return (
+            (
+                f"{prefix}the render was drawn on {record.adapter.name} "
+                f"({record.adapter.adapter_class}), not the pinned lavapipe adapter {adapter}"
+            ),
+            {},
+            None,
+        )
+    siblings = community_evidence.sibling_all_paths(film.flm)
+    if len(siblings) != 1:
+        return (
+            f"{prefix}the film has {len(siblings)} sibling .ALL archive(s), not its one sibling .ALL",
+            {},
+            None,
+        )
+    all_sha256 = community_evidence.sibling_all_sha256(film.flm)
+    flm_values = {film.sha256, capture_film.flm_sha256, record.film.flm_sha256}
+    all_values = {all_sha256, capture_film.all_sha256, record.film.all_sha256}
+    if len(flm_values) != 1 or None in flm_values or "" in flm_values:
+        return (
+            (
+                f"{prefix}the .FLM identity disagrees across the corpus ({film.sha256}), the "
+                f"capture ({capture_film.flm_sha256}) and the render ({record.film.flm_sha256})"
+            ),
+            {},
+            None,
+        )
+    if len(all_values) != 1 or None in all_values or "" in all_values:
+        return (
+            (
+                f"{prefix}the .ALL identity disagrees across the sibling archive ({all_sha256}), "
+                f"the capture ({capture_film.all_sha256}) and the render ({record.film.all_sha256})"
+            ),
+            {},
+            None,
+        )
+    detail: dict[str, object] = {
+        "schema": 1,
+        "commit": commit,
+        "crates": crates,
+        "adapter": record.adapter.name,
+        "mesa_package_version": installed,
+        "corpus_key": evidence.corpus_key,
+        "freeflight_key": evidence.freeflight_key,
+        "capture_key": capture_key,
+        "capture_sha256": recorded,
+        "flm_sha256": flm_values.pop(),
+        "all_sha256": all_values.pop(),
+    }
+    return None, detail, crates
 
 
 def _execute(

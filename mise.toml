@@ -483,8 +483,14 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.batch-parity]
 depends = ["ensure"]
-description = "[parity] Batch parity survey: every distinct corpus film through archive, capture, render and score, resumable from a ledger (mise run batch-parity -- [--only SLUG,...] [--limit N] [--stages archive,capture,render,score] [--retry-errors] [--summary] [--skip SLUG,...] [--jobs N] [--max-renders N] [--min-free-gb GB] [--archive-timeout S] [--capture-timeout S] [--data-root DIR])"
+description = "[parity] Batch parity survey: every distinct corpus film through archive, capture, render and score, resumable from a ledger (mise run batch-parity -- [--only SLUG,...] [--limit N] [--stages archive,capture,render,score] [--retry-errors] [--summary] [--skip SLUG,...] [--jobs N] [--max-renders N] [--min-free-gb GB] [--archive-timeout S] [--capture-timeout S] [--data-root DIR] [--software-only] [--community-evidence])"
 run = "uv run python python/scripts/batch_parity.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[tasks.community-parity]
+depends = ["ensure"]
+description = "[parity] Community pixel parity inventory, candidate collector and advisory comparator (#2624): mise run community-parity -- --data-root DIR inventory|collect --out FILE|compare --baseline FILE --candidate FILE [--mode pixel|open-model] [--only SLUG,...]; compare flags |delta SSIM| >= 0.002 for manual review (advisory, not a CI gate)"
+run = "uv run python python/scripts/community_parity.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.verify-docs]
