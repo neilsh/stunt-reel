@@ -17,7 +17,7 @@ Nothing here is a fact about Stunt Island.
   * `light`, `wide` or not, goes first to Ember (`opencode-go/muse-ember-1.1`) through [opencode](harness/opencode.md) where it is available, else to dsh; with neither, `light` + `wide` goes to `Haiku` if the material fits in about 100K tokens, else `Opus` at `medium`.
   * `medium` goes first to DeepSeek Flash (`opencode-go/deepseek-v4.1-flash`) through opencode, else dsh, when its issue has a dsh-ready plan ([`loop-and-bounds.md`](../.agents/skills/running-unattended/loop-and-bounds.md#a-detailed-plan-before-dsh)), otherwise to `Opus` at `medium`, with no Haiku first attempt (the trial below ended).
   * Neither opencode nor dsh takes `heavy`: a tier outranks dsh-first.
-  * "dsh" in a brief, plan or rule below means this route: opencode Ember or Flash first, dsh `deepseek-flash` only where opencode is unavailable (Neil, 2026-12-18).
+  * "dsh" in a brief, plan or routing rule anywhere in the repository means this route: opencode Ember or Flash first, dsh `deepseek-flash` only where opencode is unavailable (Neil, 2026-12-18).
 
   An issue with no tier, or two, routes as the tier its work fits ([the label meanings](agents/triage-labels.md#model-roles)), so dsh takes it only where the spec is clear and the task needs no judgment over evidence (prefix-cache hit rate is not the test).
   Otherwise subagents use the session model (`inherit`) and the same provider's `light` model only for simple bounded work: surveys, mapping tables, mechanical edits, grading against a calibrated rubric, and browser UI; never escalate above the session model or switch provider families outside this routing.

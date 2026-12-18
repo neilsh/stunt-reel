@@ -47,5 +47,5 @@ The exit status is 1 after an `error` event, such as a refused connection (the 4
 
 ## Delegating
 
-Delegate as the `/delegate-to-deepseek` skill does, with the wrapper in place of `dsh headless` (`-m opencode-go/muse-ember-1.1` for `light` work, the default Flash otherwise; routing in [`harness.md`](../harness.md#policy-any-agent)): one spec per step with an exact file list, a worktree per task, `STATUS:` as the last line, and review before anything merges.
+Delegate as the `/delegate-to-deepseek` skill does, with the wrapper in place of `dsh headless` (`-m opencode-go/muse-ember-1.1 --variant medium` for `light` work, the default Flash otherwise; routing in [`harness.md`](../harness.md#policy-any-agent)): one spec per step with an exact file list, a worktree per task, `STATUS:` as the last line, and review before anything merges.
 Run it in the task's worktree with `timeout -k 10 900`, and save stdout as the task's events file.
