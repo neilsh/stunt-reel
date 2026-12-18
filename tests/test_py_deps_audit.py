@@ -236,6 +236,15 @@ def test_judge_moderate_and_low_do_not_fail() -> None:
     assert [line.split()[0] for line in lines[:2]] == ["report", "report"]
 
 
+def test_judge_high_plus_low_fails() -> None:
+    records = {"GHSA-high": _record("HIGH"), "GHSA-low": _record("LOW")}
+    code, lines = audit.judge(
+        1, _payload([_advisory("GHSA-high"), _advisory("GHSA-low")]), 43, [], records.get
+    )
+    assert code == 1
+    assert [line.split()[0] for line in lines[:2]] == ["FAIL", "report"]
+
+
 def test_judge_missing_own_record_exits_2() -> None:
     code, lines = audit.judge(1, _payload([_advisory("GHSA-gone")]), 43, [], _no_records)
     assert code == 2
@@ -253,7 +262,9 @@ def test_judge_fetch_error_exits_2() -> None:
 
 def test_judge_ignore_by_alias_and_by_id() -> None:
     row = audit.Ignore(
-        id="CVE-404", reason="r", issue="https://github.com/neilsh/stunt-reel/issues/1"
+        id="CVE-404",
+        reason="accepted-risk",
+        issue="https://github.com/neilsh/stunt-reel/issues/1",
     )
     records = {"PYSEC-none": _record(), "CVE-404": None}
     code, lines = audit.judge(
@@ -261,7 +272,7 @@ def test_judge_ignore_by_alias_and_by_id() -> None:
     )
     assert code == 0
     assert lines[0].startswith("ignored")
-    assert "r" in lines[0]
+    assert "reason: accepted-risk" in lines[0]
     assert row.issue in lines[0]
 
     row2 = audit.Ignore(
@@ -272,6 +283,20 @@ def test_judge_ignore_by_alias_and_by_id() -> None:
     )
     assert code == 0
     assert lines[0].startswith("ignored")
+
+
+def test_judge_ignore_by_display_id() -> None:
+    adv = _advisory("PYSEC-x")
+    adv["display_id"] = "GHSA-disp"
+    row = audit.Ignore(
+        id="GHSA-disp",
+        reason="accepted-risk",
+        issue="https://github.com/neilsh/stunt-reel/issues/1",
+    )
+    code, lines = audit.judge(1, _payload([adv]), 43, [row], {"PYSEC-x": _record("HIGH")}.get)
+    assert code == 0
+    assert lines[0].startswith("ignored")
+    assert "reason: accepted-risk" in lines[0]
 
 
 def test_judge_unused_ignore_warns_without_failing() -> None:
@@ -320,6 +345,13 @@ def test_judge_bad_runs_exit_2(returncode: int, stdout: str) -> None:
     assert code == 2, lines
 
 
+def test_judge_count_mismatch_names_both_counts() -> None:
+    code, lines = audit.judge(0, _payload([], audited=42), 43, [], _no_records)
+    assert code == 2
+    assert "42" in lines[0]
+    assert "43" in lines[0]
+
+
 def test_judge_exit_2_says_could_not_run() -> None:
     code, lines = audit.judge(2, "", 43, [], _no_records)
     assert code == 2
@@ -327,17 +359,30 @@ def test_judge_exit_2_says_could_not_run() -> None:
 
 
 @pytest.mark.parametrize(
-    "body",
+    ("body", "pattern"),
     [
-        'ignore = [{id = "GHSA-x", issue = "https://github.com/neilsh/stunt-reel/issues/1"}]\n',
-        'ignore = [{id = "", reason = "r", issue = "https://github.com/neilsh/stunt-reel/issues/1"}]\n',
-        'ignore = [{id = "GHSA-x", reason = "r", issue = "https://example.com/1"}]\n',
+        (
+            'ignore = [{id = "GHSA-x", issue = "https://github.com/neilsh/stunt-reel/issues/1"}]\n',
+            r"GHSA-x.*empty reason",
+        ),
+        (
+            'ignore = [{id = "", reason = "r", issue = "https://github.com/neilsh/stunt-reel/issues/1"}]\n',
+            r"\{'id': ''.*empty id",
+        ),
+        (
+            'ignore = [{id = "GHSA-x", reason = "r", issue = "https://example.com/1"}]\n',
+            r"GHSA-x.*bad issue",
+        ),
+        (
+            'ignore = [{id = "GHSA-x", reason = "r", issue = "https://github.com/neilsh/stunt-reel/issues/1\\n"}]\n',
+            r"GHSA-x.*bad issue",
+        ),
     ],
 )
-def test_ignores_rejects_a_malformed_row(tmp_path: Path, body: str) -> None:
+def test_ignores_rejects_a_malformed_row(tmp_path: Path, body: str, pattern: str) -> None:
     policy = tmp_path / "python-deps.toml"
     policy.write_text(f"[advisories]\n{body}", encoding="utf-8")
-    with pytest.raises(ValueError, match=r"GHSA-x|ignore"):
+    with pytest.raises(ValueError, match=pattern):
         audit.ignores(policy)
 
 

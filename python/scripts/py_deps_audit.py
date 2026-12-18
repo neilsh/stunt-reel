@@ -68,7 +68,7 @@ def ignores(policy: Path) -> list[Ignore]:
             raise ValueError(f"bad [advisories].ignore row {raw!r}: empty id")
         if not (isinstance(reason, str) and reason.strip()):
             raise ValueError(f"bad [advisories].ignore row {ident!r}: empty reason")
-        if not (isinstance(issue, str) and _ISSUE_RE.match(issue)):
+        if not (isinstance(issue, str) and _ISSUE_RE.fullmatch(issue)):
             raise ValueError(f"bad [advisories].ignore row {ident!r}: bad issue {issue!r}")
         rows.append(Ignore(id=ident, reason=reason, issue=issue))
     return rows

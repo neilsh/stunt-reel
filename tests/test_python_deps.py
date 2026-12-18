@@ -165,6 +165,66 @@ def test_a_malformed_ignore_row_fails_offline(tmp_path: Path) -> None:
     assert any("GHSA-x" in p for p in python_deps.problems(root))
 
 
+def _audit_accepts(policy: Path) -> bool:
+    try:
+        audit.ignores(policy)
+    except ValueError:
+        return False
+    return True
+
+
+def _deps_accepts(policy: Path) -> bool:
+    try:
+        python_deps._validate_ignores(policy)
+    except ValueError:
+        return False
+    return True
+
+
+@pytest.mark.parametrize(
+    ("body", "accepted"),
+    [
+        (
+            'ignore = [{id = "GHSA-x", reason = "r", issue = "https://github.com/neilsh/stunt-reel/issues/1"}]\n',
+            True,
+        ),
+        (
+            'ignore = [{id = "GHSA-x", issue = "https://github.com/neilsh/stunt-reel/issues/1"}]\n',
+            False,
+        ),
+        (
+            'ignore = [{id = "", reason = "r", issue = "https://github.com/neilsh/stunt-reel/issues/1"}]\n',
+            False,
+        ),
+        ('ignore = [{id = "GHSA-x", reason = "r", issue = "https://example.com/1"}]\n', False),
+        (
+            'ignore = [{id = "GHSA-x", reason = "r", issue = "https://github.com/neilsh/stunt-reel/issues/1\\n"}]\n',
+            False,
+        ),
+        ('ignore = ["GHSA-x"]\n', False),
+    ],
+)
+def test_the_two_ignore_validators_agree(tmp_path: Path, body: str, accepted: bool) -> None:
+    """ADR 0073: a change to either rule changes both files; this test ties the copies."""
+    policy = tmp_path / "python-deps.toml"
+    policy.write_text(f"[advisories]\n{body}", encoding="utf-8")
+    assert _audit_accepts(policy) == accepted
+    assert _deps_accepts(policy) == accepted
+
+
+def test_the_two_lock_readers_agree(tmp_path: Path) -> None:
+    lock = tmp_path / "uv.lock"
+    _write(
+        lock,
+        'version = 1\n\n[[package]]\nname = "ext"\nversion = "1.0"\nsource = { registry = "https://pypi.org/simple" }\n\n'
+        '[[package]]\nname = "local"\nversion = "0.1"\nsource = { editable = "." }\n\n'
+        '[[package]]\nname = "root"\nversion = "0.1"\nsource = { virtual = "." }\n',
+    )
+    assert python_deps._external_packages(lock) == audit.external_packages(lock)
+    live = ROOT / "uv.lock"
+    assert python_deps._external_packages(live) == audit.external_packages(live)
+
+
 def test_the_live_repository_census() -> None:
     assert python_deps.problems(ROOT) == []
     locked = set(audit.external_packages(ROOT / "uv.lock"))
