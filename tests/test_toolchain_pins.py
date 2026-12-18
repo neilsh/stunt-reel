@@ -953,16 +953,16 @@ def test_the_cloud_opencode_install_is_locked_and_script_free() -> None:
     """opencode installs one exactly pinned binary package from a committed lockfile, no scripts."""
     manifest: dict[str, Any] = json.loads(_repo_text(_OPENCODE / "package.json"))
     assert manifest["private"] is True, "tools/opencode/package.json is a private install project"
-    assert list(manifest["dependencies"]) == ["opencode-linux-x64"], (
-        "only the one platform binary: opencode-ai's optional dependencies fetch four builds"
+    assert list(manifest["dependencies"]) == ["@opencode/cli-linux-x64"], (
+        "only the one platform binary: @opencode/cli's optional dependencies list twelve builds"
     )
-    pin = str(manifest["dependencies"]["opencode-linux-x64"])
+    pin = str(manifest["dependencies"]["@opencode/cli-linux-x64"])
     assert re.fullmatch(r"\d+\.\d+\.\d+", pin), f"opencode must be pinned exactly, not {pin!r}"
     lock: dict[str, Any] = json.loads(_repo_text(_OPENCODE / "package-lock.json"))
     packages: dict[str, Any] = lock["packages"]
-    assert packages[""]["dependencies"] == {"opencode-linux-x64": pin}
-    assert set(packages) == {"", "node_modules/opencode-linux-x64"}
-    locked = packages["node_modules/opencode-linux-x64"]
+    assert packages[""]["dependencies"] == {"@opencode/cli-linux-x64": pin}
+    assert set(packages) == {"", "node_modules/@opencode/cli-linux-x64"}
+    locked = packages["node_modules/@opencode/cli-linux-x64"]
     assert locked["version"] == pin, "the lockfile's opencode entry must be the manifest pin"
     assert str(locked["integrity"]).startswith("sha512-")
     setup = _repo_text(_OPENCODE / "setup.sh")
@@ -970,7 +970,7 @@ def test_the_cloud_opencode_install_is_locked_and_script_free() -> None:
     assert "--ignore-scripts" in setup
     assert "flock -w" in setup, "installs must take the lock (#2597)"
     assert '} 9>"$LOCK"' in setup, "installs must take the lock (#2597)"
-    assert ".dependencies['opencode-linux-x64']" in setup, "the pin is read from package.json"
+    assert ".dependencies['@opencode/cli-linux-x64']" in setup, "the pin is read from package.json"
     assert pin not in setup, "the pin lives only in tools/opencode/package.json"
     assert "npm install" not in setup
 
@@ -992,7 +992,7 @@ def test_headless_opencode_runs_pinned_config_without_self_update() -> None:
         assert flag in wrapper
     # OPENCODE_CONFIG_CONTENT merges after a project opencode.json, OPENCODE_CONFIG before it.
     assert 'OPENCODE_CONFIG_CONTENT="$(cat "$here/headless.json")"' in wrapper
-    assert "opencode run --format json --auto" in wrapper
+    assert "opencode run --standalone --format json --auto" in wrapper
     config: dict[str, Any] = json.loads(_repo_text(_OPENCODE / "headless.json"))
     assert config["autoupdate"] is False
     assert config["share"] == "disabled"

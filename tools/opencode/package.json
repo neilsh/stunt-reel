@@ -3,6 +3,6 @@
   "private": true,
   "description": "Locked opencode install for cloud sessions (see tools/opencode/setup.sh)",
   "dependencies": {
-    "opencode-linux-x64": "1.19.6"
+    "@opencode/cli-linux-x64": "2.6.3"
   }
 }
