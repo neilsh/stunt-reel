@@ -2,13 +2,14 @@
 # Run one opencode turn headless in the current directory, JSON events on stdout:
 #   tools/opencode/headless [opencode run options] "<prompt>"   (or - to read the prompt from stdin)
 #   tools/opencode/headless -s <sessionID> "<follow-up>"        resume a session
-# It applies tools/opencode/headless.json (default model opencode-go/deepseek-v4.1-flash, and
-# opencode-go/muse-ember-1.1 registered since the pinned catalogue lacks it; no
+# It applies tools/opencode/headless.json (default model opencode-go/deepseek-v4.1-flash; no
 # web fetch or search, no sharing) as OPENCODE_CONFIG_CONTENT, which opencode merges after any
 # project opencode.json (OPENCODE_CONFIG merges before it), so its denials hold under --auto; it
 # auto-approves every permission
 # the config does not deny, and turns off self-update and the models.dev catalogue fetch: the
-# pinned binary carries its own catalogue. -m <provider/model> and --variant <effort> override.
+# pinned binary carries its own catalogue. -m <provider/model>[#<variant>] overrides the model,
+# e.g. -m opencode-go/muse-ember-1.1#medium. --standalone runs a private server for the turn
+# instead of opencode's shared background service.
 # In a cloud session the proxy injects the OpenCode Go key for opencode.ai
 # (observed, #2772), so a placeholder OPENCODE_API_KEY only
 # enables the opencode-go provider; elsewhere export the real key.
@@ -25,4 +26,4 @@ args=("$@")
 if [ "${#args[@]}" -gt 0 ] && [ "${args[-1]}" = - ]; then
     args[-1]="$(cat)"
 fi
-exec opencode run --format json --auto "${args[@]}" </dev/null
+exec opencode run --standalone --format json --auto "${args[@]}" </dev/null
