@@ -127,8 +127,8 @@ pub fn arcade(bounds: Box3, along: Axis, spec: Arcade, detail: Detail, colour: C
     if spec.sill > 0.0 {
         let [cx, _, cz] = bounds.center();
         // Pull the base's ends in a hair so its closed faces do not share edge endpoints with
-        // the wall's bottom faces, which `is_closed` counts as duplicate directed edges.
-        let inset = length * 1e-6;
+        // the wall's bottom faces, which `is_closed` counts as duplicate directed edges (scaled up far from the origin, where a hair is below `f32` resolution).
+        let inset = (length * 1e-6).max(a0.abs().max(a1.abs()) * 8.0 * f32::EPSILON);
         let (width, depth) = if along_x {
             (bounds.width() - 2.0 * inset, bounds.length())
         } else {
@@ -519,6 +519,28 @@ mod tests {
             0,
             "zero thickness is empty"
         );
+    }
+
+    #[test]
+    fn a_sill_wall_stays_closed_far_from_the_origin() {
+        let spec = Arcade {
+            openings: 3,
+            opening_share: 0.5,
+            spring: 0.55,
+            head: Head::Round,
+            sill: 0.1,
+        };
+        for (min, max) in [
+            ([1000.0, 0.0, 0.0], [1006.0, 3.0, 1.0]),
+            ([0.0, 0.0, 200.0], [1.0, 3.0, 202.0]),
+        ] {
+            let bounds = Box3::from_min_max(min, max).expect("a valid box");
+            for along in [Axis::X, Axis::Z] {
+                let model = arcade(bounds, along, spec, Detail::from_budget(2000), STONE);
+                assert!(model.tris() > 0);
+                assert_closed(&model);
+            }
+        }
     }
 
     #[test]
