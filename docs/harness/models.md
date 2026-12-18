@@ -28,6 +28,7 @@ T3's defaults differ (`Sonnet` `high`, `Opus` `medium`, `Luna` `medium`, `Sol` a
 * **Codex:** `Terra` sits between `Luna` and `Sol` for writing, vision, and computer use; `Astra` (272K default) stays off `wide`, and `model_context_window` lives in `config.toml`.
   OpenAI recommends starting `Luna` at `high`.
 * **OpenCode Go (Orca):** unattended runs use paid models only; `-free` variants are not used (they hit free limits on 2026-12-16).
+  A cloud session runs them headless through [`opencode.md`](opencode.md).
   `opencode-go/muse-ember-1.1` suits basic implementation and orchestration, `opencode-go/deepseek-v4.1-flash` bugfixing, debugging, basic planning and long-horizon work, and `opencode-go/claude-haiku-5-5#high` is the default reviewer in those runs when the Claude Code `Opus` reviewer agent is unavailable; the model choices are soft guidance, not hard rules.
   Neither builder is documented a tier below `Haiku`, so a Haiku review of either is same-tier and marks no alternative `apply` ([`harness.md`](../harness.md#policy-any-agent)).
 

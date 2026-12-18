@@ -2,7 +2,7 @@
 
 How a cloud session runs [opencode](https://github.com/anomalyco/opencode) without a terminal, on OpenCode Go models, the way the `/delegate-to-deepseek` skill runs dsh; which OpenCode Go model suits which work is in [`models.md`](models.md#notes).
 
-Observed in a cloud container on 2026-12-18 with opencode 1.19.6.
+Observed in a cloud container on 2026-12-18 with opencode 1.19.6, with `opencode.ai` still denied: the install, catalogue, config merge, flags and failure path are observed; what a completed turn does is unverified until `setup.sh --live` passes.
 
 ## Install and pin
 
@@ -18,7 +18,7 @@ To move the pin, change the version in `package.json` and run `npm install --pac
 ## Network and key
 
 opencode sends OpenCode Go requests to `opencode.ai` (`/inference/go/...`), so that host must be allowed in the cloud environment, with the OpenCode Go key saved for it as a network secret.
-The proxy then injects the key, and the wrapper sets a placeholder `OPENCODE_API_KEY` in a cloud session only to make the `opencode-go` provider appear.
+The proxy is meant to inject the key then (unverified), and the wrapper sets a placeholder `OPENCODE_API_KEY` in a cloud session only to make the `opencode-go` provider appear.
 Outside the cloud, export the real key, or sign in once with `opencode auth login`.
 
 The model catalogue comes from `models.dev`, which the cloud network denies; the wrapper sets `OPENCODE_DISABLE_MODELS_FETCH=1`, and the pinned binary's own catalogue already lists the `opencode-go/*` models (`opencode models opencode-go`).
@@ -34,12 +34,12 @@ tools/opencode/headless -m opencode-go/claude-haiku-5-5 --variant high "Review t
 tools/opencode/headless -s ses_... "Fix only: the failing test. Then finish with the STATUS line."
 ```
 
-It loads [`headless.json`](../../tools/opencode/headless.json) through `OPENCODE_CONFIG`, on top of any project config, so a local Orca setup is unaffected.
+It applies [`headless.json`](../../tools/opencode/headless.json) through `OPENCODE_CONFIG_CONTENT`, which opencode merges after a project `opencode.json` (`OPENCODE_CONFIG` merges before it, so a project config setting `webfetch: allow` would beat it under `--auto`), and it writes no file, so a local Orca setup is unaffected.
 That config sets the default model `opencode-go/deepseek-v4.1-flash`, no sharing, no self-update, and denies `webfetch` and `websearch`.
 `--auto` approves every other permission prompt, which `opencode run` otherwise leaves waiting.
 
-Every event carries `sessionID`; pass it to `-s` to resume, which keeps the provider's prompt cache.
-The exit status is 0 when the turn completed and 1 after an `error` event, such as a refused connection.
+Every event carries `sessionID`; pass it to `-s` to resume the session.
+The exit status is 1 after an `error` event, such as a refused connection; 0 for a completed turn is expected but unverified.
 
 `bash tools/opencode/setup.sh --live` is the end-to-end check: in a scratch repository a first turn writes `ok.txt` and a resumed turn appends to it, printing `live run ok resume=yes|no` or the last events on failure.
 

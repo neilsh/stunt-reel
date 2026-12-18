@@ -133,10 +133,6 @@ Nothing here is a fact about Stunt Island.
 
 What it confines, asks and gives you on this host is on its own page, [`harness/deepseek.md`](harness/deepseek.md).
 
-## opencode
-
-How a cloud session installs it and runs a turn headless on OpenCode Go is on its own page, [`harness/opencode.md`](harness/opencode.md).
-
 ## Claude Code
 
 What it confines, asks and gives you, and what ships in `.claude/settings.json`, is on its own page, [`harness/claude-code.md`](harness/claude-code.md), including the Desktop app's Auto-fix and isolated-subagent behaviour.
@@ -192,6 +188,6 @@ Give a harness its own `docs/harness/<tool>.md`, as DeepSeek Harness has, when i
 | Antigravity | [`.agents/environment.json`](../.agents/environment.json), [`.agents/skills/`](../.agents/skills/) plus `~/.gemini/antigravity` and cloud `/home/antigravity/env-setup.sh` | repo files yes, user files no |
 | Codex | `~/.codex/config.toml` on this host | no — host-local |
 | T3 Code | `~/.t3` on this host, plus the thread provider's own settings | no — host-local |
-| opencode (headless) | [`tools/opencode/headless.json`](../tools/opencode/headless.json) via `OPENCODE_CONFIG`, plus `~/.config/opencode` and `~/.local/share/opencode` | headless config yes, user files no |
+| opencode (headless) | [`tools/opencode/headless.json`](../tools/opencode/headless.json) via the wrapper ([`harness/opencode.md`](harness/opencode.md)), plus `~/.config/opencode` and `~/.local/share/opencode` | headless config yes, user files no |
 
 A checkout cannot ship the DeepSeek Harness policy, so [`harness/deepseek.md`](harness/deepseek.md) and this page are the repository's record of what it should be.

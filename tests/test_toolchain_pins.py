@@ -990,7 +990,8 @@ def test_headless_opencode_runs_pinned_config_without_self_update() -> None:
     wrapper = _repo_text(_OPENCODE / "headless")
     for flag in ("OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_MODELS_FETCH=1"):
         assert flag in wrapper
-    assert 'OPENCODE_CONFIG="$here/headless.json"' in wrapper
+    # OPENCODE_CONFIG_CONTENT merges after a project opencode.json, OPENCODE_CONFIG before it.
+    assert 'OPENCODE_CONFIG_CONTENT="$(cat "$here/headless.json")"' in wrapper
     assert "opencode run --format json --auto" in wrapper
     config: dict[str, Any] = json.loads(_repo_text(_OPENCODE / "headless.json"))
     assert config["autoupdate"] is False
