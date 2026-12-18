@@ -1238,6 +1238,16 @@ solid = true
 generator = "stonehenge:trilithon"
 
 [[prop]]
+id = 0x07E0
+solid = true
+generator = "stonehenge:row"
+
+[[prop]]
+id = 0x07E1
+solid = true
+generator = "stonehenge:trilithon"
+
+[[prop]]
 id = 0x07E2
 solid = true
 generator = "rock:grey"

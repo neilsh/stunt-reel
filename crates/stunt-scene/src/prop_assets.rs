@@ -2394,8 +2394,8 @@ mod tests {
         assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 42);
     }
 
-    /// Under the default order each committed prop draws from its pack: 1,916 `generated`,
-    /// 369 `stunt-gen` (trees, block buildings, tower blocks, the named recipes, the bridge family and the fence and playground of #2359),
+    /// Under the default order each committed prop draws from its pack: 1,917 `generated`,
+    /// 368 `stunt-gen` (trees, block buildings, tower blocks, the named recipes, the bridge family and the fence and playground of #2359),
     /// 52 `sand3d`, 23 `people`, 9 `picks`, 15 `kenney` (of 261 it covers), and the floor for
     /// `0x0101` alone.
     #[test]
@@ -2420,12 +2420,12 @@ mod tests {
         }
         let want = [
             ("floor", 1),
-            ("generated", 1916),
+            ("generated", 1917),
             ("kenney", 15),
             ("people", 23),
             ("picks", 9),
             ("sand3d", 52),
-            ("stunt-gen", 369),
+            ("stunt-gen", 368),
         ];
         assert_eq!(counts.into_iter().collect::<Vec<_>>(), want);
         assert_eq!(floor, [0x0101]);
@@ -2640,7 +2640,7 @@ mod tests {
         }
     }
 
-    /// The ten #2576 named recipes resolve from `stunt-gen` in the default order, keep their
+    /// The #2576 named recipes still bound (0x07E1 left for the Stonehenge rows, #2769) resolve from `stunt-gen` in the default order, keep their
     /// generated fallbacks, and follow pack precedence in forward, reverse and alternate orders.
     #[test]
     fn migrated_recipe_rows_resolve_by_pack_order_and_keep_the_generated_fallback() {
@@ -2702,7 +2702,6 @@ mod tests {
                 360,
             ),
             (0x3F4C, "building:flat:tan", "bin", "trash_can", 16204, 500),
-            (0x07E1, "building:slab:d:t", "wall", "diagonal", 2017, 260),
         ];
         let kenney_covers = |id: u16| {
             packs_in_tables
