@@ -67,6 +67,7 @@ from stunt_reel.class_agreement import (
 )
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.parity_artifacts import ArtifactError, RenderStore, read_report
+from stunt_reel.parity_pipeline import LAVAPIPE_DRIVER_COMMAND as _LAVAPIPE_DRIVER_COMMAND
 from stunt_reel.process_tree import stuntreel_running
 from stunt_reel.references import reference_films
 
@@ -75,6 +76,8 @@ if TYPE_CHECKING:
 
     from stunt_reel.parity_artifacts import Report
 
+#: The default command that prints the canonical lavapipe package's version.
+LAVAPIPE_DRIVER_COMMAND = _LAVAPIPE_DRIVER_COMMAND
 #: The GPU's pinned expected scores, which ``pin`` repins beside the agreement.
 GPU_FILE = AGREEMENT_FILE.parent / "gpu.toml"
 #: Where ``mise run parity`` leaves its renders and reports, relative to a checkout.
@@ -89,8 +92,6 @@ LABEL = labels.CLASS_AGREEMENT
 STANDING_TITLE = "Class agreement batch"
 #: The default command that renders every reference film on the canonical lavapipe.
 LAVAPIPE_COMMAND = "mise run parity -- --software-only"
-#: The default command that prints the canonical lavapipe package's version.
-LAVAPIPE_DRIVER_COMMAND = "dpkg-query -W -f ${Version} mesa-vulkan-drivers"
 #: The command that prints the GPU's driver version.
 GPU_DRIVER_COMMAND = ("nvidia-smi", "--query-gpu=driver_version", "--format=csv,noheader")
 #: A tick flag's issue title: its film and tick range.
