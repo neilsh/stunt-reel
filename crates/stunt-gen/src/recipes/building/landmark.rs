@@ -94,7 +94,7 @@ pub(super) fn mission(f: Frame) -> BuildingParams {
     )
 }
 
-/// The tower's base height and footprint, as box shares.
+/// The tower's base height, a share of the box's.
 const TOWER_BASE: f32 = 0.15;
 /// The tower's footprint, a share of the box each side.
 const TOWER_RECT: [f32; 4] = [0.3, 0.3, 0.7, 0.7];
@@ -256,8 +256,8 @@ fn mission_arcade(f: Frame, bounds: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add(budget, arcade(b, f.ridge(true), spec, detail, ADOBE));
 }
 
-/// The tower's open lattice base (four raking legs and a ring) and two dark slots high on its
-/// front and back faces.
+/// The tower's open lattice base (four raking legs and a ring), two dark slots high on its
+/// front and back faces, and cross-braced lattice tiers standing just proud of its four faces.
 fn tower_base(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let steel = TOWER_GREY.darker(0.25);
     let [w, _, l] = bounds.size();

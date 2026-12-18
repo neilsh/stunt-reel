@@ -1568,6 +1568,41 @@ mod tests {
     }
 
     #[test]
+    fn the_mission_keeps_its_tower_at_one_end_of_its_long_axis() {
+        for (size, long_x) in [([30.0, 10.0, 12.0], true), ([12.0, 10.0, 30.0], false)] {
+            for front in [None, Some(Side::N)] {
+                let p = KindParams {
+                    kind: Kind::Mission,
+                    front,
+                    style: None,
+                    features: Vec::new(),
+                };
+                let site = Site {
+                    size,
+                    seed: 0,
+                    budget: 2000,
+                };
+                let b = design(&p, &site);
+                let tower = b
+                    .masses
+                    .iter()
+                    .max_by(|a, c| (a.y0 + a.h).total_cmp(&(c.y0 + c.h)))
+                    .expect("the mission has masses");
+                let [x0, z0, x1, z1] = tower.rect;
+                let at = if long_x {
+                    f32::midpoint(x0, x1)
+                } else {
+                    f32::midpoint(z0, z1)
+                };
+                assert!(
+                    !(0.25..=0.75).contains(&at),
+                    "{size:?} {front:?}: tower centre at {at} along the long axis"
+                );
+            }
+        }
+    }
+
+    #[test]
     fn landmark_kinds_design_valid_buildings() {
         for kind in [
             Kind::DomedHall,
