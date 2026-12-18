@@ -96,10 +96,11 @@ fn add_arch(
     }
 }
 
-/// The Bulldog Cafe in `b`, facing `+z`, after the replica at the Idle Hour café: a round white
-/// bulldog with a big ten-sided head, square ringed eyes, a dark frowning jowl line and black
-/// nose over a white muzzle, tall pointed ears, a narrower wedge of a head, a pipe held at the left of the mouth, thick front legs
-/// either side of an arched green glazed doorway, and splayed paws with toes.
+/// The Bulldog Cafe in `b`, facing `+z`, after the replica at the Idle Hour café: a white bulldog
+/// whose back rises into a wedge of a head (wide cranium, narrower jaw) with tall pointed ears,
+/// square ringed eyes, a dark frowning jowl line and black nose over a white muzzle, a pipe held
+/// at the left of the mouth, thick front legs either side of an arched green glazed doorway, and
+/// splayed paws with toes.
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn bulldog_cafe(b: Box3, budget: &mut Budget, m: &mut Model) {
     let coat = swatch::WHITE;
