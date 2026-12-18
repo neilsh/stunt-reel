@@ -808,7 +808,7 @@ jobs:
       - uses: jdx/mise-action@6be3c7ed4c21d4f76b208d351d95aac273ebb76d # v5.2.4
         with:
           version: 2026.12.9
-          install_args: bun rust
+          install_args: bun rust python uv
       - uses: taiki-e/install-action@86f7a0ffb25f40114606501a311ebcfaf882ea32 # v2.88.0
         with:
           tool: cargo-deny@0.20.2
@@ -821,3 +821,6 @@ jobs:
         # a high or above advisory.
         working-directory: tools/glb-check
         run: npm audit --audit-level=high --package-lock-only
+      - name: Audit the Python dependencies
+        # #2599: every package in uv.lock, all groups and markers; fails on a high, critical, unrated or malicious advisory not ignored in python-deps.toml (ADR 0073).
+        run: mise run audit-py

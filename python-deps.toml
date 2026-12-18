@@ -1,0 +1,66 @@
+# Python licence and advisory policy for uv.lock (ADR 0073).
+#
+# One [package] entry per locked external package, keyed by name, judged
+# against the [licenses].allow list in deny.toml, which
+# python/scripts/python_deps.py reads directly. A lock change that adds or
+# bumps a package fails the licence check until its entry is added here
+# with the recorded expression and where it was read from
+# (License-Expression, License, classifier or licence-file). A per-package
+# [[exception]] (name, licences, approval issue URL) may allow a licence
+# its entry uses; there are none today.
+
+# Advisory ignores for python/scripts/py_deps_audit.py. Each row is
+# { id, reason, issue }: an ignore needs a reason and an issue; unrated
+# advisories land here after a person reads them.
+[advisories]
+ignore = []
+
+[package]
+ast-serialize = { version = "0.13.1", expression = "MIT", source = "License-Expression" }
+attrs = { version = "26.1.0", expression = "MIT", source = "License-Expression" }
+colorama = { version = "0.4.6", expression = "BSD-3-Clause", source = "licence-file" }
+coverage = { version = "7.18.0", expression = "Apache-2.0", source = "License" }
+execnet = { version = "2.1.2", expression = "MIT", source = "License-Expression" }
+fonttools = { version = "4.69.1", expression = "MIT", source = "License" }
+gitdb = { version = "4.0.12", expression = "BSD-3-Clause", source = "licence-file" }
+gitpython = { version = "3.2.1", expression = "BSD-3-Clause", source = "License" }
+iced-x86 = { version = "1.22.0", expression = "MIT", source = "License" }
+iniconfig = { version = "2.3.1", expression = "MIT", source = "License-Expression" }
+jsonschema = { version = "4.26.0", expression = "MIT", source = "License-Expression" }
+jsonschema-specifications = { version = "2025.9.1", expression = "MIT", source = "License-Expression" }
+kaitaistruct = { version = "0.11", expression = "MIT", source = "License" }
+librt = { version = "0.17.0", expression = "MIT", source = "License-Expression" }
+markdown-it-py = { version = "4.3.0", expression = "MIT", source = "classifier" }
+mdurl = { version = "0.1.2", expression = "MIT", source = "classifier" }
+mypy = { version = "2.4.1", expression = "MIT", source = "License-Expression" }
+mypy-extensions = { version = "1.2.0", expression = "MIT", source = "License-Expression" }
+networkx = { version = "3.7", expression = "BSD-3-Clause", source = "License-Expression" }
+numpy = { version = "2.5.5", expression = "BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0", source = "License-Expression" }
+packaging = { version = "26.4", expression = "Apache-2.0 OR BSD-2-Clause", source = "License-Expression" }
+pathspec = { version = "1.1.1", expression = "MPL-2.0", source = "classifier" }
+pillow = { version = "13.0.0", expression = "MIT-CMU", source = "License-Expression" }
+pluggy = { version = "1.7.0", expression = "MIT", source = "License" }
+prompt-toolkit = { version = "3.0.53", expression = "BSD-3-Clause", source = "licence-file" }
+psutil = { version = "7.2.2", expression = "BSD-3-Clause", source = "License" }
+pydot = { version = "4.0.1", expression = "MIT", source = "License-Expression" }
+pygments = { version = "2.21.0", expression = "BSD-2-Clause", source = "License-Expression" }
+pyparsing = { version = "3.3.3", expression = "MIT", source = "License-Expression" }
+pytest = { version = "9.1.1", expression = "MIT", source = "License-Expression" }
+pytest-cov = { version = "7.1.0", expression = "MIT", source = "License-Expression" }
+pytest-xdist = { version = "3.8.0", expression = "MIT", source = "License-Expression" }
+referencing = { version = "0.37.0", expression = "MIT", source = "License-Expression" }
+rich = { version = "15.0.0", expression = "MIT", source = "License" }
+rpds-py = { version = "2026.9.1", expression = "MIT", source = "License-Expression" }
+ruff = { version = "0.17.6", expression = "MIT", source = "License-Expression" }
+shapely = { version = "2.2.0", expression = "BSD-3-Clause", source = "License-Expression" }
+smmap = { version = "5.0.3", expression = "BSD-3-Clause", source = "License" }
+tach = { version = "0.35.3", expression = "MIT", source = "classifier" }
+tomli-w = { version = "1.2.0", expression = "MIT", source = "classifier" }
+types-jsonschema = { version = "4.26.0.20261006", expression = "Apache-2.0", source = "License-Expression" }
+typing-extensions = { version = "4.16.0", expression = "PSF-2.0", source = "License-Expression" }
+wcwidth = { version = "0.9.6", expression = "MIT", source = "classifier" }
+
+[[excluded]]
+requirement = "hatchling==1.33.0"
+expression = "MIT"
+reason = "build-time only, in an isolated build environment; outside the advisory audit, licence still recorded"

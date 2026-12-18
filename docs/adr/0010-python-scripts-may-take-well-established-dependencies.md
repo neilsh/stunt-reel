@@ -6,6 +6,8 @@ accepted
 
 superseded in part by [ADR 0058](0058-stunt-reel-is-repo-internal-tooling-that-may-take-dev-dependencies.md): `python/stunt_reel` may take dev-group dependencies as repo-internal tooling, for its `bench/` numpy and Pillow imports; the shipped wheel keeps none, and this record's two tiers stay the bar.
 
+superseded in part by [ADR 0073](0073-python-dependencies-are-audited-and-licence-checked.md): Python licences are checked by the test suite and advisories by CI; this record's two tiers stay the bar.
+
 ## Context
 
 The Python half is tooling. [`python/scripts/`](../../python/scripts/) drives the parity loop, captures
@@ -65,6 +67,7 @@ packages with the widest use.
 
 ## Consequences
 
-The bar is repeated in the development guide (`docs/development.md`), because a contributor meets it before
-this record. `cargo deny` still governs Rust only: the Python bar is checked in review against this
-ADR, not by CI. Giving `stunt_reel` a dependency would amend this ADR's first decision, not add to it.
+The bar is repeated in the development guide (`docs/development.md`), because a contributor meets it before this record.
+`cargo deny` governs Rust; [ADR 0073](0073-python-dependencies-are-audited-and-licence-checked.md) checks Python licences and advisories against `uv.lock`.
+The admission bar itself is still checked in review.
+Giving `stunt_reel` a dependency would amend this ADR's first decision, not add to it.
