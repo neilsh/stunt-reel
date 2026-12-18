@@ -18,7 +18,7 @@ Then copy in this checklist:
    Keep the turn open while a build, render or sweep runs, since a dsh worker whose turn ends mid-run stalls the item until the coordinator notices (a Claude worker is re-invoked when the run ends): wait inside the turn with a loop that polls for the process's exit, then read its log (in Claude Code, Monitor with an until-loop; the harness blocks a bare `sleep N`).
    Never poll for a log line, since a run that fails early may never print it: a worker waited 90 minutes on a failed WSL parity run on 2026-11-29.
 3. After moving, renaming or splitting a file, section or symbol, `rg` every old name (basename, path, symbol, cited section or item number) from the repository root, agent guidance in `.agents/` and `.claude/` included, and fix each mention in prose and comments, not only links.
-   Never rewrite files under `work/`: retarget only the links there, with `mise run move-docs` for doc moves.
+   Never rewrite files under `work/`: retarget only the links there, by hand for doc moves.
    A `git mv` commit never edits a moved file, so rename detection carries other branches' edits through a merge, but it also changes what the hooks need to pass: every link to an old path (retargeted ADR links included, per [`pr-and-filing.md`](pr-and-filing.md) step 5) and every module declaration outside the moved files, such as `main.rs`.
    A module a moved `mod.rs` declares moves with it in that commit.
 4. A fix to reviewed code adds a test for the case the previous version already handled, and reruns step 3's sweep, so the fix cannot open a new finding.
