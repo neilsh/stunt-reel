@@ -2395,8 +2395,8 @@ mod tests {
     }
 
     /// Under the default order each committed prop draws from its pack: 1,938 `generated`,
-    /// 311 `stunt-gen` (134 trees, 98 block buildings, the Secretariat `0x072B` among them, #2565,
-    /// the two #2637 arched bridges and 2 fence and playground rows, #2359),
+    /// 311 `stunt-gen` (the recipe rows: buildings, trees, channels, arched bridges, the fence and
+    /// playground of #2359 and the single bin, monument, ramp and wall rows),
     /// 86 `sand3d`,
     /// 23 `people`, 10 `picks`, 16 `kenney` (of 261 it covers), and the floor for `0x0101` alone.
     #[test]

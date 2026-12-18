@@ -1,6 +1,6 @@
 //! Fence structures (#2359): a barbed-wire wall panel between posts.
 //!
-//! The panel, coping, three posts, angled wire arms, three sagging strands and their barbs build
+//! The panel, coping, three posts, angled wire arms, three straight strands and the top strand's barbs build
 //! from the box's fractions in the final box orientation: `x` is the long axis, `y` up and `z`
 //! across. Kind is the only row parameter.
 
@@ -18,7 +18,7 @@ pub struct Fence;
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
-    /// A barbed-wire wall panel between posts with three sagging strands.
+    /// A barbed-wire wall panel between posts with three straight strands.
     BarbedWall,
 }
 
@@ -30,7 +30,7 @@ pub struct Params {
     pub kind: Kind,
 }
 
-/// The pale grey panel.
+/// The warm brown panel.
 const PANEL: Colour = Colour::rgb(150, 104, 80);
 /// The lighter coping stone.
 const COPING: Colour = Colour::rgb(196, 170, 140);
@@ -231,7 +231,7 @@ mod tests {
         let size = [5.78, 2.5, 0.38];
         let params: Params = row(BARBED_WALL_ROW).try_into().expect("params");
         let mut m = Model::new();
-        Fence::build(&params, &site(size, 1740), &mut m);
+        Fence::build(&params, &site(size, budget(38, 0)), &mut m);
         let mesh = m.finish_with(size, FitMode::Exact);
         let height = size[1];
         let panel = PANEL.0;
@@ -261,8 +261,12 @@ mod tests {
     #[test]
     fn barbed_wall_is_x_long() {
         let size = [5.78, 2.5, 0.38];
-        let mesh = build_row(Fence::NAME, row(BARBED_WALL_ROW), &site(size, 1740))
-            .expect("barbed wall builds");
+        let mesh = build_row(
+            Fence::NAME,
+            row(BARBED_WALL_ROW),
+            &site(size, budget(38, 0)),
+        )
+        .expect("barbed wall builds");
         let (lo, hi) = mesh_bounds(&mesh);
         let x_span = hi[0] - lo[0];
         let z_span = hi[2] - lo[2];
