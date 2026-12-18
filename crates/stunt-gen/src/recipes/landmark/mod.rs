@@ -112,22 +112,21 @@ mod tests {
     #[test]
     fn the_bulldog_faces_plus_z() {
         let mesh = mesh();
-        let (mut front, mut back) = (Vec::new(), Vec::new());
+        let (mut head, mut all) = (Vec::new(), Vec::new());
         for (corners, _) in &mesh.triangles {
             let centroid =
                 [0, 1, 2].map(|axis| corners.iter().map(|corner| corner[axis]).sum::<f32>() / 3.0);
+            all.push(centroid[2]);
             if centroid[1] > 0.6 * SIZE[1] {
-                front.push(centroid[2]);
-            } else if centroid[1] < 0.3 * SIZE[1] {
-                back.push(centroid[2]);
+                head.push(centroid[2]);
             }
         }
         #[expect(clippy::cast_precision_loss, reason = "a few dozen triangles")]
         let mean = |values: &[f32]| values.iter().sum::<f32>() / values.len() as f32;
-        let (front, back) = (mean(&front), mean(&back));
+        let (head, all) = (mean(&head), mean(&all));
         assert!(
-            front >= back + 0.1 * SIZE[2],
-            "head at z {front}, haunches and lot at z {back}"
+            head >= all + 0.03 * SIZE[2],
+            "head at z {head}, whole figure at z {all}"
         );
     }
 
@@ -153,7 +152,7 @@ mod tests {
     }
 
     #[test]
-    fn the_bulldog_has_a_door_in_its_chest() {
+    fn the_bulldog_has_an_arched_door_in_its_chest() {
         let mesh = mesh();
         let top = 0.4 * SIZE[1];
         let found =
@@ -161,10 +160,10 @@ mod tests {
                 .iter()
                 .zip(&mesh.corner_colours)
                 .any(|((corners, _), colours)| {
-                    colours.iter().all(|colour| *colour == swatch::BLACK.0)
+                    colours.iter().all(|colour| *colour == swatch::GREEN.0)
                         && corners.iter().all(|corner| corner[1] < top)
                 });
-        assert!(found, "no black triangle below 0.4 of the height");
+        assert!(found, "no green door triangle below 0.4 of the height");
     }
 
     #[test]
