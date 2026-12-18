@@ -25,14 +25,12 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS = REPO_ROOT / "python" / "scripts"
 
 #: Paths under ``python/``, so a later file of the same base name elsewhere is still scanned.
-#: The doc checker matches ``corpus/`` in the text of other pages, and move-docs skips the tracked
-#: ``corpus/`` files; neither reads a corpus file. formats_docs' catalog names the tracked
-#: ``corpus/README.md``, read against the checkout root, and provenance names ``corpus/siarchive``
-#: only as text it matches.
+#: The doc checker matches ``corpus/`` in the text of other pages but reads no corpus file.
+#: formats_docs' catalog names the tracked ``corpus/README.md``, read against the checkout root,
+#: and provenance names ``corpus/siarchive`` only as text it matches.
 _NOT_READERS = frozenset(
     {
         "scripts/verify_formats_docs.py",
-        "scripts/move_docs.py",
         "stunt_reel/formats_docs/catalog.py",
         "stunt_reel/formats_docs/provenance.py",
     }
