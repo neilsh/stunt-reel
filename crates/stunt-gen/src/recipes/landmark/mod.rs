@@ -18,7 +18,10 @@ pub struct Landmark;
 pub enum Kind {
     /// The Bulldog Cafe: a takeout café that opened in 1928 at 1153 West Washington Boulevard, Los
     /// Angeles, built as a seated bulldog (programmatic architecture), with a pipe in its jaws.
-    /// The placement of the door, the service window beside it and the colours are our choice.
+    /// The shape follows the replica now at the Idle Hour café, North Hollywood (Wikimedia Commons
+    /// `Idle bulldog.jpg`): an arched glazed doorway in the chest between splayed paws, dark brow
+    /// patches and drooping jowls, rose ears, and the pipe at the jaw.
+    /// The proportions fitted to the box, the colours and the lack of lettering are our choice.
     BulldogCafe,
 }
 
