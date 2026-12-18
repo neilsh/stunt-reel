@@ -1,5 +1,5 @@
-//! The wall recipe (#2576, #2348): a mauve diagonal wall, plus painted backdrops, flats and
-//! mural stages.
+//! The wall recipe (#2576, #2348, #2334): a mauve diagonal wall, painted backdrops, flats and
+//! mural stages, and ruins (a roofless house shell, an arched wall, a chimney, a broken L).
 //!
 //! `diagonal` keeps the authored masses design; the other kinds paint or stack simple boxes
 //! and prisms in the site box's fractions.
@@ -37,11 +37,11 @@ pub enum Kind {
     RuinArch,
     /// A brick chimney stack with a fireplace on a hearth beside a low broken wall.
     RuinChimney,
-    /// An L of broken wall stepping down from a high corner, with a fallen block.
+    /// An L of broken wall stepping down from a high corner, with fallen blocks.
     RuinWall,
 }
 
-/// A flat's canvas colour.
+/// A flat's canvas colour, or a ruin shell's wall colour.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Style {
@@ -74,7 +74,7 @@ pub struct Params {
     /// The side its doorway faces; `+z` when absent.
     #[serde(default)]
     pub front: Option<Side>,
-    /// The flat's canvas colour or the ruin shell's wall colour; required for `flat`, rejected for other kinds.
+    /// The flat's canvas colour or the ruin shell's wall colour; required for `flat`, optional for `ruin_shell`, rejected for other kinds.
     #[serde(default)]
     pub style: Option<Style>,
     /// Ground features; only `ruin_shell` takes `lawn`.
@@ -124,7 +124,7 @@ const ARCH_WALL: Colour = swatch::ROOF_WOOD;
 const RUBBLE: Colour = Colour::hex(0x7a_5a_48);
 /// The chimney stack and pot.
 const CHIMNEY: Colour = swatch::ROOF_WOOD;
-/// A darker course across the chimney stack.
+/// A lighter course across the chimney stack.
 const CHIMNEY_COURSE: Colour = Colour::hex(0x93_6f_55);
 /// The dark fireplace opening.
 const FIREPLACE: Colour = Colour::hex(0x2c_20_20);
@@ -574,7 +574,7 @@ fn turned_z_long(bounds: Box3, m: &mut Model, draw: impl FnOnce(Box3, &mut Model
     m.push(child.yaw_deg(90.0));
 }
 
-/// An L of rust-brown wall stepping down from the `-x -z` corner, with a fallen block.
+/// An L of rust-brown wall stepping down from the `-x -z` corner, with fallen blocks.
 fn ruin_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     // The long run along z at the `-x` side, then the short return along x at `-z`.
     let run = [1.0, 0.82, 0.6, 0.38];
