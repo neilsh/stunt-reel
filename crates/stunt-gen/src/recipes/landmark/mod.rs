@@ -18,7 +18,7 @@ pub struct Landmark;
 pub enum Kind {
     /// The Bulldog Cafe: a takeout café that opened in 1928 at 1153 West Washington Boulevard, Los
     /// Angeles, built as a seated bulldog (programmatic architecture), with a pipe in its jaws.
-    /// The placement of the door and the colours are our choice.
+    /// The placement of the door, the service window beside it and the colours are our choice.
     BulldogCafe,
 }
 
@@ -165,5 +165,21 @@ mod tests {
                         && corners.iter().all(|corner| corner[1] < top)
                 });
         assert!(found, "no black triangle below 0.4 of the height");
+    }
+
+    #[test]
+    fn the_bulldog_has_a_service_window_in_its_chest() {
+        let mesh = mesh();
+        let top = 0.4 * SIZE[1];
+        assert!(
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .any(|((corners, _), colours)| {
+                    colours.iter().all(|colour| *colour == swatch::GLASS.0)
+                        && corners.iter().all(|corner| corner[1] < top)
+                }),
+            "no glass triangle below 0.4 of the height"
+        );
     }
 }

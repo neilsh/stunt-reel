@@ -83,6 +83,14 @@ pub(super) fn bulldog_cafe(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
+        [0.64, 0.20, 0.82],
+        [0.74, 0.34, 0.832],
+        swatch::GLASS,
+    );
+    add_box(
+        m,
+        budget,
+        b,
         [0.30, 0.74, 0.92],
         [0.41, 0.82, 0.932],
         swatch::GLASS,
