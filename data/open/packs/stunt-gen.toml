@@ -2143,6 +2143,11 @@ yaw = 0
 params = { kind = "slide" }
 
 [[recipe]]
+id = 0x3F4A
+recipe = "bin"
+params = { kind = "drum" }
+
+[[recipe]]
 id = 0x4061                    # barbed-wire wall panel between posts (#2359)
 recipe = "fence"
 yaw = 0
