@@ -145,7 +145,7 @@ const LANTERN: Colour = Colour::rgb(0xf0, 0xd8, 0x90);
 const LAMP_INDEX: u8 = 218;
 
 /// A lighthouse at the share `at` (`x`, `z`) of `b`, rising from `y[0]` to `y[1]`, its tower
-/// `r` metres across at the foot, with a red band and a lit lantern; a full one adds a gallery
+/// `r` metres in radius at the foot, with a red band and a lit lantern; a full one adds a gallery
 /// under its lantern and a red cap over it, a `plain` one ends in a taller bare lantern.
 fn tower_light(
     b: Box3,
@@ -404,6 +404,7 @@ mod tests {
         assert!(lit.triangles.iter().any(|(_, paint)| *paint != 0));
         let dark = mesh(r#"{ kind = "moat_tower" }"#, [13.2, 19.2, 13.9], 1);
         assert!(dark.lamps.is_empty());
+        assert!(dark.triangles.iter().all(|(_, paint)| *paint == 0));
     }
 
     #[test]

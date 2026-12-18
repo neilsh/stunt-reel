@@ -2562,7 +2562,7 @@ mod tests {
             .collect()
     }
 
-    /// `people` holds the 23 posed crew (#2491) and `picks` the 10 other ids drawn over their
+    /// `people` holds the 23 posed crew (#2491) and `picks` the 7 other ids drawn over their
     /// generator (towers, tanks, hangars); `kenney` the 42 with no generator plus the 219
     /// building, lot, town-block and wall ids that went back to their generators (ADR 0069,
     /// #2401); no id is in two of them.
