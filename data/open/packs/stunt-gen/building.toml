@@ -969,6 +969,11 @@ seed = 16391
 params = { kind = "town_hall", front = "n", style = "victorian", features = ["clock", "chimney"] }
 
 [[recipe]]
+id = 0x4009                    # rotunda kiosk (landmark, #2334)
+recipe = "building"
+params = { kind = "rotunda" }
+
+[[recipe]]
 id = 0x400A                    # warehouse (kind-based, #2565)
 recipe = "building"
 seed = 16394
@@ -993,6 +998,11 @@ seed = 16404
 params = { kind = "garage", front = "n" }
 
 [[recipe]]
+id = 0x4015                    # castle on a lawn (landmark, #2334)
+recipe = "building"
+params = { kind = "castle", style = "classical", features = ["lawn"] }
+
+[[recipe]]
 id = 0x4018                    # house
 recipe = "building"
 params = { kind = "house" }
@@ -1002,6 +1012,11 @@ id = 0x401E                    # stepped art-deco tower (#2521)
 recipe = "building"
 seed = 5
 params = { kind = "tower", style = "art_deco", features = ["narrow_top", "spire"] }
+
+[[recipe]]
+id = 0x4026                    # domed hall (landmark, #2334)
+recipe = "building"
+params = { kind = "domed_hall" }
 
 [[recipe]]
 id = 0x4037                    # station (kind-based, #2565)
@@ -1079,6 +1094,11 @@ seed = 16467
 params = { kind = "cafe", features = ["mast"] }
 
 [[recipe]]
+id = 0x4055                    # spired hall (landmark, #2334)
+recipe = "building"
+params = { kind = "spired_hall" }
+
+[[recipe]]
 id = 0x4057                    # hotel with flagpole (#2521)
 recipe = "building"
 seed = 3
@@ -1137,10 +1157,25 @@ seed = 16522
 params = { kind = "depot" }
 
 [[recipe]]
+id = 0x4089                    # pyramid tower (landmark, #2334)
+recipe = "building"
+params = { kind = "pyramid_tower" }
+
+[[recipe]]
+id = 0x408B                    # mission (landmark, #2334)
+recipe = "building"
+params = { kind = "mission" }
+
+[[recipe]]
 id = 0x408C                    # barn (kind-based, #2565)
 recipe = "building"
 seed = 16524
 params = { kind = "barn" }
+
+[[recipe]]
+id = 0x408E                    # colonnade hall with a flag (landmark, #2334)
+recipe = "building"
+params = { kind = "colonnade_hall", front = "n", features = ["mast"] }
 
 [[recipe]]
 id = 0x4093                    # town hall (kind-based sample, #2559)

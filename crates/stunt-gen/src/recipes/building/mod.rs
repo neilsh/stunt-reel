@@ -12,6 +12,7 @@ mod block;
 mod facade;
 mod gabled;
 mod ground;
+mod landmark;
 mod masses;
 mod variants;
 
@@ -121,6 +122,18 @@ pub enum Kind {
     Turret,
     /// An industrial plant: a tall gantry frame, a round tank and low sheds (#2521).
     Plant,
+    /// A long low pale hall with a green window band and a blue dome on a red rim (#2334).
+    DomedHall,
+    /// An adobe mission: an arcaded range, a bell tower and a chapel with a small dome (#2334).
+    Mission,
+    /// A slim four-sided tower tapering to a needle on an open lattice base and a plaza (#2334).
+    PyramidTower,
+    /// An olive-tan hipped hall with a colonnaded front and a wing carrying a needle spire (#2334).
+    SpiredHall,
+    /// A white mansion with a blue-columned portico and a roof lantern (#2334).
+    ColonnadeHall,
+    /// An octagonal kiosk on a plinth with a dark band, a low roof and a cupola (#2334).
+    Rotunda,
 }
 
 /// The architecture a row asks for: it sets the wall materials, roof forms and pitch.
@@ -205,6 +218,7 @@ impl Recipe for Building {
 
     fn build(p: &KindParams, site: &Site, m: &mut Model) {
         masses::build(&design(p, site), site, m);
+        landmark::extras(p.kind, frame(p, site), site, m);
     }
 }
 
@@ -329,9 +343,8 @@ fn storeys(metres: f32) -> u8 {
 /// The building `p` names at `site`.
 #[must_use]
 pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
-    let [w, _, l] = site.size;
-    let front = p.front.unwrap_or(if w >= l { Side::S } else { Side::W });
-    let f = Frame { front };
+    let f = frame(p, site);
+    let front = f.front;
     let mut r = Streams {
         plan: Rng::new(site.seed, "plan"),
         roof: Rng::new(site.seed, "roof"),
@@ -367,6 +380,12 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Secretariat => block::secretariat(f, site, &mut r),
         Kind::Turret => block::turret(f, site, &mut r),
         Kind::Plant => block::plant(f, site, &mut r),
+        Kind::DomedHall => landmark::domed_hall(f),
+        Kind::Mission => landmark::mission(f),
+        Kind::PyramidTower => landmark::pyramid_tower(f),
+        Kind::SpiredHall => landmark::spired_hall(f),
+        Kind::ColonnadeHall => landmark::colonnade_hall(f),
+        Kind::Rotunda => landmark::rotunda(f),
         Kind::Garage => variants::garage(f, site, &mut r),
         Kind::LeanTo => variants::lean_to(f, site, &mut r),
         Kind::Depot => block::depot(f, site, &mut r),
@@ -396,6 +415,14 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
     }
     reach_top(&mut b);
     b
+}
+
+/// The frame of row `p` at `site`: its front, else the long side facing `-z` or `-x`.
+fn frame(p: &KindParams, site: &Site) -> Frame {
+    let [w, _, l] = site.size;
+    Frame {
+        front: p.front.unwrap_or(if w >= l { Side::S } else { Side::W }),
+    }
 }
 
 /// Stretches the tallest mass to the box's top, so the model fills it.
@@ -1514,6 +1541,98 @@ mod tests {
                 allow_empty: false,
             },
         );
+    }
+
+    #[test]
+    fn landmark_kinds_fill_their_box_within_budget_and_repeat() {
+        let cases = [
+            case("domed-hall", r#"{ kind = "domed_hall" }"#),
+            case("mission", r#"{ kind = "mission" }"#),
+            case("pyramid-tower", r#"{ kind = "pyramid_tower" }"#),
+            case("spired-hall", r#"{ kind = "spired_hall" }"#),
+            case(
+                "colonnade-hall",
+                r#"{ kind = "colonnade_hall", features = ["mast"] }"#,
+            ),
+            case("rotunda", r#"{ kind = "rotunda" }"#),
+        ];
+        check_recipe::<Building>(
+            &cases,
+            &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
+            CheckOpts {
+                fit: Building::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn the_mission_keeps_its_tower_at_one_end_of_its_long_axis() {
+        for (size, long_x) in [([30.0, 10.0, 12.0], true), ([12.0, 10.0, 30.0], false)] {
+            for front in [None, Some(Side::N)] {
+                let p = KindParams {
+                    kind: Kind::Mission,
+                    front,
+                    style: None,
+                    features: Vec::new(),
+                };
+                let site = Site {
+                    size,
+                    seed: 0,
+                    budget: 2000,
+                };
+                let b = design(&p, &site);
+                let tower = b
+                    .masses
+                    .iter()
+                    .max_by(|a, c| (a.y0 + a.h).total_cmp(&(c.y0 + c.h)))
+                    .expect("the mission has masses");
+                let [x0, z0, x1, z1] = tower.rect;
+                let at = if long_x {
+                    f32::midpoint(x0, x1)
+                } else {
+                    f32::midpoint(z0, z1)
+                };
+                assert!(
+                    !(0.25..=0.75).contains(&at),
+                    "{size:?} {front:?}: tower centre at {at} along the long axis"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn landmark_kinds_design_valid_buildings() {
+        for kind in [
+            Kind::DomedHall,
+            Kind::Mission,
+            Kind::PyramidTower,
+            Kind::SpiredHall,
+            Kind::ColonnadeHall,
+            Kind::Rotunda,
+        ] {
+            for size in [
+                [10.0, 3.0, 6.0],
+                [6.0, 3.0, 10.0],
+                [39.0, 15.0, 13.0],
+                [20.0, 50.0, 20.0],
+            ] {
+                let p = KindParams {
+                    kind,
+                    front: None,
+                    style: None,
+                    features: Vec::new(),
+                };
+                let site = Site {
+                    size,
+                    seed: 0,
+                    budget: 2000,
+                };
+                check_up_to(&design(&p, &site), DESIGN_MASSES)
+                    .unwrap_or_else(|e| panic!("{kind:?} {size:?}: {e}"));
+            }
+        }
     }
 
     /// Every distinct `params` of the house and lot rows (#2520).

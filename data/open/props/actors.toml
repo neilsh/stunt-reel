@@ -1000,7 +1000,6 @@ generator = "landmark:arch"
 [[prop]]
 id = 0x4009
 solid = true
-generator = "landmark:drum"
 
 [[prop]]
 id = 0x400B
@@ -1011,6 +1010,10 @@ generator = "landmark:tower:clock"
 id = 0x400E
 solid = true
 generator = "landmark:pagoda"
+
+[[prop]]
+id = 0x4015
+solid = true
 
 [[prop]]
 id = 0x4017
@@ -1055,7 +1058,6 @@ generator = "landmark:butte"
 [[prop]]
 id = 0x4026
 solid = true
-generator = "landmark:cafe"
 
 [[prop]]
 id = 0x4027
@@ -1124,7 +1126,6 @@ generator = "landmark:platform:oil"
 [[prop]]
 id = 0x4055
 solid = true
-generator = "landmark:hall:tower"
 
 [[prop]]
 id = 0x405B
@@ -1221,7 +1222,6 @@ generator = "landmark:hall:dome"
 [[prop]]
 id = 0x4089
 solid = true
-generator = "landmark:skyscraper:spire"
 
 [[prop]]
 id = 0x408A
@@ -1231,12 +1231,10 @@ generator = "landmark:skyscraper:twin"
 [[prop]]
 id = 0x408B
 solid = true
-generator = "landmark:temple"
 
 [[prop]]
 id = 0x408E
 solid = true
-generator = "landmark:hall:pool"
 
 [[prop]]
 id = 0x408F
