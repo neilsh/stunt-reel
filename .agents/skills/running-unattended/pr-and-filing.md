@@ -98,8 +98,8 @@ Part of the [`running-unattended`](SKILL.md) skill.
    If a merge or an arm is refused, post a merge decision card to Neil at once, naming the merge and its target, without routing it through the coordinator first.
    After arming, check the PR once, 30 minutes after its checks go green: if it is still open, re-run this bar and, when it still passes, merge it now at the reviewed head (cloud: the Merge now route in [`cloud.md`](../working-in-an-environment/cloud.md#github-rest-only)), since auto-merge has sat for hours with green CI (PRs 2175 and 2143).
    A stacked PR's base has no ruleset, so arming it would merge it into its parent without CI: arm it only once its parent has merged and GitHub has retargeted it to `main`.
-   After a merge, the thread may resolve once the merge commit's required checks pass.
-   Slower non-required checks (the coverage report, and `Windows smoke` unless required) may still be running.
+   After a merge, the thread may resolve once the checks the `main` ruleset requires have passed on the merge commit.
+   Slower non-required checks, such as the coverage report, may still be running.
    The thread still fixes anything its merge broke if it learns of it.
    A test that compares a drive-less absolute path such as `/f/A.FLM`, or branches on the platform, carries the `windows` marker, so the Windows smoke job runs it.
    `gh pr merge` uses GraphQL, which a cloud session's proxy refuses: there, arm, disarm or merge through the REST routes in [`cloud.md`](../working-in-an-environment/cloud.md#github-rest-only).

@@ -6,13 +6,14 @@ Every implementer brief, first task or review fix, is self-contained: a follow-u
 Give the issue or PR number, the branch and base and, for a fix, the review comment's URL.
 The coordinator reads no issue body, so the worker reads the issue or PR and its comments itself (the triage comment's Agent Brief or any `## Tentative plan` comment holds the files in scope and the acceptance criteria) and the brief does not restate them.
 State the stop as an absolute UTC time (`stop at 11:45 UTC`), never a duration; the worker runs `mise run now` (the same command in Bash and PowerShell) and quotes its output before deciding it is out of time.
+For render-based work, name the exact render command and a control check showing the change is visible (for example a flag that must change the frame) in the brief.
 Then copy in this checklist:
 
 1. Run `mkdir -p build/scratch` first, since a fresh worktree has no `build/` and a scratch file written there fails with "No such file or directory".
    A dsh worker reads [`docs/harness-setup.md` § DSH](../../../docs/harness-setup.md#dsh) first; in a cloud session (`CLAUDE_CODE_REMOTE=true`), every worker first reads [`cloud.md`](../working-in-an-environment/cloud.md).
 2. Iterate with `mise run fix`, `mise run test-py -- <file>`, `mise run check-py` (the gate's Python half: lint, types and tests) and `mise run check-rust` (its Rust half; run Rust checks through it), running the half each edit touches after that edit; after editing `research/` or `docs/`, run `mise run check-docs` before the full gate, which catches an evergreen page linking into `work/`; run the full `mise run check` once, before committing (the #1166 worker ran it 18 times, and 6 runs failed on clippy pedantic lints).
-   For render-based work, the brief names the exact render command and a control check showing the change is visible (for example a flag that must change the frame).
    A worker that gets identical output after an edit stops and checks its render path before trying another edit.
+   For render-based work, if the brief names no render command, ask before rendering.
    Read gate logs and large files in ranges.
    Keep the turn open while a build, render or sweep runs, since a dsh worker whose turn ends mid-run stalls the item until the coordinator notices (a Claude worker is re-invoked when the run ends): wait inside the turn with a loop that polls for the process's exit, then read its log (in Claude Code, Monitor with an until-loop; the harness blocks a bare `sleep N`).
    Never poll for a log line, since a run that fails early may never print it: a worker waited 90 minutes on a failed WSL parity run on 2026-11-29.
