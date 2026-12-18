@@ -227,7 +227,7 @@ fn every_stunt_gen_colour_is_near_the_island_palette() {
     assert!(far.is_empty(), "{}", far.join("\n"));
 }
 
-/// Every swatch and `bridge` recipe `footbridge`/`pier_bent` colour is within the palette bar and
+/// Every swatch, `bridge` recipe `footbridge`/`pier_bent` colour and `pole` and `signboard` recipe colour is within the palette bar and
 /// snaps to a palette entry that stays in its own hue family after the island recolouring,
 /// avoiding the dark-brown and olive entries that snap blue.
 #[test]
@@ -249,7 +249,8 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
     let pack = stunt_gen_pack();
     for (row, (prop, _, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
         let kind = row.params.get("kind").and_then(toml::Value::as_str);
-        if row.recipe != "bridge" || !matches!(kind, Some("footbridge" | "pier_bent")) {
+        let bridge = row.recipe == "bridge" && matches!(kind, Some("footbridge" | "pier_bent"));
+        if !bridge && !matches!(row.recipe.as_str(), "pole" | "signboard") {
             continue;
         }
         let mut seen: Vec<[u8; 3]> = Vec::new();

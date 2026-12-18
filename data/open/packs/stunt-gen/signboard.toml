@@ -1,0 +1,11 @@
+[[recipe]]
+id = 0x3F38                    # green scoreboard on two tall legs with pennants (#2341)
+recipe = "signboard"
+yaw = 0
+params = { kind = "scoreboard", features = ["pennants"] }
+
+[[recipe]]
+id = 0x3F3E                    # framed notice board on three tall legs (#2341)
+recipe = "signboard"
+yaw = 0
+params = { kind = "notice" }
