@@ -1,0 +1,202 @@
+//! Landmark building kinds (#2334): a domed hall, a mission and a pyramid tower.
+//!
+//! Each kind designs its masses like any other kind; [`extras`] then adds the pieces the
+//! masses cannot draw (an arcade, a lattice base, slots) from the budget the masses leave.
+
+use crate::colour::{Colour, swatch};
+use crate::model::{Look, Model};
+use crate::parts::arcade::{Arcade, Head, arcade};
+use crate::parts::cable::strut;
+use crate::parts::wall::Plan;
+use crate::recipe::{Budget, Site};
+use crate::solid::Solid;
+use crate::space::{Box3, Detail};
+
+use super::{BuildingParams, Frame, Kind, Roof, mass, params};
+
+/// The domed hall's walls: a pale wall warmed toward pink.
+const HALL_WALL: Colour = Colour::hex(0xd8_c4_bc);
+/// The mission's adobe.
+const ADOBE: Colour = swatch::DIRT;
+
+/// A long low pale hall with a green window band, an entrance pavilion at the front and a
+/// blue dome on a red rim behind it.
+pub(super) fn domed_hall(f: Frame) -> BuildingParams {
+    let band = swatch::GREEN.darker(0.25);
+    let mut hall = mass(f, [0.0, 0.25, 1.0, 1.0], 0.5);
+    hall.roof = Roof::Flat;
+    hall.storeys = Some(1);
+    let mut entrance = mass(f, [0.35, 0.0, 0.65, 0.25], 0.4);
+    entrance.roof = Roof::Flat;
+    entrance.storeys = Some(0);
+    entrance.door = Some(swatch::GLASS);
+    let mut rim = mass(f, [0.35, 0.25, 0.65, 0.65], 0.1);
+    rim.y0 = 0.5;
+    rim.plan = Plan::Octagon;
+    rim.roof = Roof::Flat;
+    rim.wall = Some(swatch::RED);
+    rim.storeys = Some(0);
+    let mut dome = mass(f, [0.4, 0.3, 0.6, 0.6], 0.4);
+    dome.y0 = 0.6;
+    dome.plan = Plan::Octagon;
+    dome.roof = Roof::Cone;
+    dome.pitch = Some(0.95);
+    dome.wall = Some(swatch::RED);
+    dome.roof_colour = Some(swatch::BLUE);
+    dome.storeys = Some(0);
+    params(
+        HALL_WALL,
+        HALL_WALL.darker(0.2),
+        Some(band),
+        vec![hall, entrance, rim, dome],
+    )
+}
+
+/// A tan adobe mission: a long range behind an arcade, a chapel at one end with a small dome,
+/// and a bell tower at its front corner.
+pub(super) fn mission(f: Frame) -> BuildingParams {
+    let mut range = mass(f, [0.0, 0.4, 0.7, 1.0], 0.4);
+    range.roof = Roof::Gable;
+    range.ridge = Some(f.ridge(true));
+    range.storeys = Some(1);
+    // The arcade's roof, on the arches that `extras` adds below it.
+    let mut porch = mass(f, [0.0, 0.1, 0.7, 0.4], 0.05);
+    porch.y0 = 0.3;
+    porch.roof = Roof::Flat;
+    porch.storeys = Some(0);
+    let mut chapel = mass(f, [0.7, 0.2, 1.0, 1.0], 0.55);
+    chapel.roof = Roof::Gable;
+    chapel.ridge = Some(f.ridge(false));
+    chapel.storeys = Some(0);
+    chapel.door = Some(swatch::DARK_WOOD);
+    let mut tower = mass(f, [0.8, 0.0, 0.95, 0.2], 0.7);
+    tower.roof = Roof::Flat;
+    tower.wall = Some(ADOBE.lighter(0.1));
+    tower.storeys = Some(0);
+    let mut belfry = mass(f, [0.8, 0.05, 0.95, 0.15], 0.3);
+    belfry.y0 = 0.7;
+    belfry.roof = Roof::Cone;
+    belfry.pitch = Some(0.4);
+    belfry.wall = Some(ADOBE.lighter(0.1));
+    belfry.storeys = Some(1);
+    let mut dome = mass(f, [0.8, 0.5, 0.9, 0.7], 0.2);
+    dome.y0 = 0.55;
+    dome.plan = Plan::Octagon;
+    dome.roof = Roof::Cone;
+    dome.pitch = Some(0.6);
+    dome.storeys = Some(0);
+    params(
+        ADOBE,
+        swatch::ROOF_BROWN,
+        Some(swatch::GLASS),
+        vec![range, porch, chapel, tower, belfry, dome],
+    )
+}
+
+/// The tower's base height and footprint, as box shares.
+const TOWER_BASE: f32 = 0.15;
+/// The tower's footprint, a share of the box each side.
+const TOWER_RECT: [f32; 4] = [0.3, 0.3, 0.7, 0.7];
+/// The tower's roof share of its height.
+const TOWER_PITCH: f32 = 0.95;
+
+/// A slim pale four-sided tower tapering to a needle, on an open lattice base on a plaza.
+pub(super) fn pyramid_tower(f: Frame) -> BuildingParams {
+    let mut plaza = mass(f, [0.0, 0.0, 1.0, 1.0], 0.05);
+    plaza.roof = Roof::Flat;
+    plaza.wall = Some(swatch::CONCRETE);
+    plaza.roof_colour = Some(swatch::CONCRETE);
+    plaza.storeys = Some(0);
+    let mut tower = mass(f, TOWER_RECT, 1.0 - TOWER_BASE);
+    tower.y0 = TOWER_BASE;
+    tower.roof = Roof::Cone;
+    tower.pitch = Some(TOWER_PITCH);
+    tower.storeys = Some(0);
+    params(swatch::WALL, swatch::WALL, None, vec![plaza, tower])
+}
+
+/// Adds what kind `kind`'s masses cannot draw to `m`, spending what `site`'s budget has left
+/// after them.
+pub(super) fn extras(kind: Kind, f: Frame, site: &Site, m: &mut Model) {
+    let Ok(bounds) = site.box3() else {
+        return;
+    };
+    let mut budget = Budget(site.budget.saturating_sub(m.tris()));
+    match kind {
+        Kind::Mission => mission_arcade(f, bounds, &mut budget, m),
+        Kind::PyramidTower => tower_base(bounds, &mut budget, m),
+        _ => {}
+    }
+}
+
+/// The box of the frame rectangle `uv` from height share `y0` to `y1`.
+fn region(f: Frame, bounds: Box3, uv: [f32; 4], y0: f32, y1: f32) -> Option<Box3> {
+    let [x0, z0, x1, z1] = f.rect(uv);
+    Box3::from_min_max(bounds.point_at([x0, y0, z0]), bounds.point_at([x1, y1, z1])).ok()
+}
+
+/// The mission's arcade along the front of its range, under the porch roof.
+fn mission_arcade(f: Frame, bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let Some(b) = region(f, bounds, [0.0, 0.1, 0.7, 0.15], 0.0, 0.3) else {
+        return;
+    };
+    let spec = Arcade {
+        openings: 6,
+        opening_share: 0.6,
+        spring: 0.55,
+        head: Head::Round,
+        sill: 0.0,
+    };
+    let detail = Detail::from_budget(budget.0);
+    m.try_add(budget, arcade(b, f.ridge(true), spec, detail, ADOBE));
+}
+
+/// The tower's open lattice base (four raking legs and a ring) and two dark slots high on its
+/// front and back faces.
+fn tower_base(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let steel = swatch::WALL.darker(0.2);
+    let [w, _, l] = bounds.size();
+    let half = 0.015 * w.min(l);
+    let [t0, s0, t1, s1] = TOWER_RECT;
+    let foot = |x: f32, z: f32| bounds.point_at([x, 0.05, z]);
+    let head = |x: f32, z: f32| bounds.point_at([x, TOWER_BASE, z]);
+    let mut legs = Model::new();
+    for (fx, tx) in [(0.22, t0), (0.78, t1)] {
+        for (fz, tz) in [(0.22, s0), (0.78, s1)] {
+            legs.push(strut(foot(fx, fz), head(tx, tz), half, steel));
+        }
+    }
+    m.try_add(budget, legs);
+    let ring_y = f32::midpoint(0.05, TOWER_BASE);
+    let at = |x: f32, z: f32| bounds.point_at([x, ring_y, z]);
+    let lo = 0.26;
+    let hi = 0.74;
+    let mut ring = Model::new();
+    for (a, b) in [
+        ((lo, lo), (hi, lo)),
+        ((hi, lo), (hi, hi)),
+        ((hi, hi), (lo, hi)),
+        ((lo, hi), (lo, lo)),
+    ] {
+        ring.push(strut(at(a.0, a.1), at(b.0, b.1), half, steel));
+    }
+    m.try_add(budget, ring);
+    // Slots on the `-z` and `+z` faces, where the pyramid's half-width at their height is
+    // `inset` short of the box centre.
+    let roof_from = TOWER_BASE + (1.0 - TOWER_BASE) * (1.0 - TOWER_PITCH);
+    let half_at = |y: f32| 0.2 * (1.0 - (y - roof_from) / (1.0 - roof_from));
+    let mut slots = Model::new();
+    for (y0, y1) in [(0.62, 0.66), (0.7, 0.74)] {
+        let hw = half_at(y0);
+        let d = 0.01;
+        for (z0, z1) in [(0.5 - hw - d, 0.5 - hw + d), (0.5 + hw - d, 0.5 + hw + d)] {
+            if let Ok(b) = Box3::from_min_max(
+                bounds.point_at([0.49, y0, z0]),
+                bounds.point_at([0.51, y1, z1]),
+            ) {
+                slots.add(Solid::box_(b), swatch::BLACK, Look::Flat);
+            }
+        }
+    }
+    m.try_add(budget, slots);
+}
