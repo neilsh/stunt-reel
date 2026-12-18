@@ -1,15 +1,5 @@
 [[recipe]]
-id = 0x4004                    # pink stone gateway with one pointed opening
-recipe = "monument"
-params = { kind = "pointed_arch" }
-
-[[recipe]]
 id = 0x400F                    # tank monument on a chequered tan bunker with a dark pit
 recipe = "monument"
 seed = 16399
 params = { kind = "tank" }
-
-[[recipe]]
-id = 0x4028                    # bronze ring sculpture on a plinth in a pool
-recipe = "monument"
-params = { kind = "ring_fountain" }
