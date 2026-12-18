@@ -97,10 +97,10 @@ fn add_arch(
 }
 
 /// The Bulldog Cafe in `b`, facing `+z`, after the replica at the Idle Hour café: a white bulldog
-/// whose back rises into a wedge of a head (wide cranium, narrower jaw) with tall pointed ears,
-/// square ringed eyes, a dark frowning jowl line and black nose over a white muzzle, a pipe held
-/// at the left of the mouth, thick front legs either side of an arched green glazed doorway, and
-/// splayed paws with toes.
+/// whose back rises into a wedge of a head (wide cranium, sloping brow, narrower jaw) with tall
+/// pointed ears, square ringed eyes, a dark frowning jowl line and black nose over a white
+/// muzzle, a pipe held at the left of the mouth, thick front legs either side of an arched green
+/// glazed doorway, and splayed paws with toes.
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn bulldog_cafe(b: Box3, budget: &mut Budget, m: &mut Model) {
     let coat = swatch::WHITE;
@@ -153,15 +153,33 @@ pub(super) fn bulldog_cafe(b: Box3, budget: &mut Budget, m: &mut Model) {
             [0.20, 0.59],
             [0.20, 0.77],
         ],
-        [0.54, 0.90],
+        [0.54, 0.84],
+        coat,
+    );
+    // The face: a wedge whose brow slopes forward into the snout.
+    add_side(
+        m,
+        budget,
+        b,
+        &[
+            [0.84, 0.70],
+            [0.84, 0.78],
+            [0.78, 0.88],
+            [0.74, 0.93],
+            [0.40, 0.93],
+            [0.28, 0.88],
+            [0.26, 0.80],
+            [0.30, 0.70],
+        ],
+        [0.26, 0.74],
         coat,
     );
     add_box(
         m,
         budget,
         b,
-        [0.36, 0.32, 0.90],
-        [0.64, 0.50, 0.96],
+        [0.36, 0.32, 0.92],
+        [0.64, 0.50, 0.975],
         coat.lighter(0.15),
     );
     add_front(
@@ -181,7 +199,7 @@ pub(super) fn bulldog_cafe(b: Box3, budget: &mut Budget, m: &mut Model) {
             [0.35, 0.41],
             [0.35, 0.32],
         ],
-        [0.96, 0.972],
+        [0.975, 0.985],
         swatch::GLASS,
     );
     add_front(
@@ -189,15 +207,15 @@ pub(super) fn bulldog_cafe(b: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         &[[0.41, 0.53], [0.59, 0.53], [0.55, 0.45], [0.45, 0.45]],
-        [0.972, 0.985],
+        [0.985, 0.997],
         swatch::BLACK,
     );
     for cx in [0.36f32, 0.64] {
         let nudge = 0.015 * (0.5 - cx).signum();
         for (half, z, colour) in [
-            ([0.095, 0.085], [0.90, 0.912], MASK),
-            ([0.062, 0.055], [0.912, 0.924], swatch::WHITE),
-            ([0.034, 0.03], [0.924, 0.936], swatch::BLACK),
+            ([0.095, 0.085], [0.94, 0.952], MASK),
+            ([0.062, 0.055], [0.952, 0.964], swatch::WHITE),
+            ([0.034, 0.03], [0.964, 0.976], swatch::BLACK),
         ] {
             let dx = if colour == swatch::BLACK { nudge } else { 0.0 };
             add_box(
@@ -288,8 +306,8 @@ pub(super) fn bulldog_cafe(b: Box3, budget: &mut Budget, m: &mut Model) {
             m,
             budget,
             b,
-            [cx, 0.68, 0.925],
-            [cx + 0.045, 0.715, 0.94],
+            [cx, 0.68, 0.965],
+            [cx + 0.045, 0.715, 0.98],
             swatch::WHITE,
         );
     }
