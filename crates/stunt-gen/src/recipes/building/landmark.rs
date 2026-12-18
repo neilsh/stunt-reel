@@ -14,7 +14,6 @@ use crate::solid::Solid;
 use crate::space::{Box3, Detail};
 
 use super::{Bands, BuildingParams, Frame, Kind, Roof, mass, params};
-use crate::space::Axis;
 
 /// The domed hall's walls: a pale wall warmed toward pink.
 const HALL_WALL: Colour = Colour::hex(0xd8_c4_bc);
@@ -101,8 +100,10 @@ const TOWER_BASE: f32 = 0.15;
 const TOWER_RECT: [f32; 4] = [0.3, 0.3, 0.7, 0.7];
 /// The tower's roof share of its height.
 const TOWER_PITCH: f32 = 0.95;
+/// The tower's steel grey; the lattice is a shade darker.
+const TOWER_GREY: Colour = Colour::hex(0xa0_98_98);
 
-/// A slim pale four-sided tower tapering to a needle, on an open lattice base on a plaza.
+/// A slim grey four-sided lattice tower tapering to a needle, on an open base on a plaza.
 pub(super) fn pyramid_tower(f: Frame) -> BuildingParams {
     let mut plaza = mass(f, [0.0, 0.0, 1.0, 1.0], 0.05);
     plaza.roof = Roof::Flat;
@@ -114,7 +115,7 @@ pub(super) fn pyramid_tower(f: Frame) -> BuildingParams {
     tower.roof = Roof::Cone;
     tower.pitch = Some(TOWER_PITCH);
     tower.storeys = Some(0);
-    params(swatch::WALL, swatch::WALL, None, vec![plaza, tower])
+    params(TOWER_GREY, TOWER_GREY, None, vec![plaza, tower])
 }
 
 /// An olive-tan hall under a hipped roof with a low colonnaded front, and a side wing carrying a
@@ -258,7 +259,7 @@ fn mission_arcade(f: Frame, bounds: Box3, budget: &mut Budget, m: &mut Model) {
 /// The tower's open lattice base (four raking legs and a ring) and two dark slots high on its
 /// front and back faces.
 fn tower_base(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    let steel = swatch::WALL.darker(0.2);
+    let steel = TOWER_GREY.darker(0.25);
     let [w, _, l] = bounds.size();
     let half = 0.015 * w.min(l);
     let [t0, s0, t1, s1] = TOWER_RECT;
@@ -303,4 +304,43 @@ fn tower_base(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         }
     }
     m.try_add(budget, slots);
+    // Cross-braced lattice standing just proud of each sloped face, tier by tier.
+    let tiers = [0.2, 0.34, 0.48, 0.62, 0.76, 0.88];
+    let proud = 0.006;
+    let on_face = |face: usize, s: f32, y: f32| {
+        let hw = half_at(y) + proud;
+        let along = 0.5 + s * hw;
+        let [x, z] = match face {
+            0 => [along, 0.5 - hw],
+            1 => [along, 0.5 + hw],
+            2 => [0.5 - hw, along],
+            _ => [0.5 + hw, along],
+        };
+        bounds.point_at([x, y, z])
+    };
+    let thin = 0.6 * half;
+    let mut lattice = Model::new();
+    for (&y0, &y1) in tiers.iter().zip(tiers.iter().skip(1)) {
+        for face in 0..4 {
+            lattice.push(strut(
+                on_face(face, -1.0, y0),
+                on_face(face, 1.0, y1),
+                thin,
+                steel,
+            ));
+            lattice.push(strut(
+                on_face(face, 1.0, y0),
+                on_face(face, -1.0, y1),
+                thin,
+                steel,
+            ));
+            lattice.push(strut(
+                on_face(face, -1.0, y1),
+                on_face(face, 1.0, y1),
+                thin,
+                steel,
+            ));
+        }
+    }
+    m.try_add(budget, lattice);
 }
