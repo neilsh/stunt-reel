@@ -4,8 +4,9 @@
 //!
 //! A table pack is `packs/<name>.toml` in the open-model folder, of `[[asset]]` and
 //! `[[composite]]` rows and `[[recipe]]` rows a built-in [`stunt_gen`] recipe builds
-//! ([`crate::prop_assets`]); the built-in [`GENERATED`] pack covers a prop whose row has a
-//! `generator`, `plane`, `sprite` or `flat`.
+//! ([`crate::prop_assets`]), or a `packs/<name>/` folder of recipe rows, one `<recipe>.toml` per
+//! recipe beside a `pack.toml` header (#2782); the built-in [`GENERATED`] pack
+//! covers a prop whose row has a `generator`, `plane`, `sprite` or `flat`.
 
 use std::fmt;
 use std::str::FromStr;
@@ -14,7 +15,7 @@ use stunt_core::world::PropOpenModel;
 
 use crate::LoadError;
 use crate::assets::OpenAssets;
-use crate::prop_assets::{AssetRow, PackFile, RecipeRow, parse_pack};
+use crate::prop_assets::{AssetRow, PackFile, RecipeRow, parse_pack, parse_pack_dir};
 
 /// The built-in pack: a prop's own generator mesh, plane model, sprite or flat quad.
 pub const GENERATED: &str = "generated";
@@ -142,13 +143,17 @@ impl Default for PackOrder {
     }
 }
 
-/// The packs the open-model folder `assets` names offers: [`GENERATED`], then each
-/// `packs/<name>.toml` table's name in name order.
+/// The packs the open-model folder `assets` names offers: [`GENERATED`], then each table pack's
+/// name in name order.
+///
+/// A table pack is each `packs/<name>.toml`, and each folder pack [`PackOrder::DEFAULT`] names,
+/// since a listing does not show folders.
 ///
 /// # Errors
-/// Listing the packs folder fails, or a table is named [`GENERATED`], the built-in pack.
+/// Listing or reading the packs folder fails, or a table is named [`GENERATED`], the built-in
+/// pack.
 pub fn pack_names(assets: &OpenAssets<'_>) -> Result<Vec<String>, LoadError> {
-    let mut names = vec![GENERATED.to_owned()];
+    let mut names = Vec::new();
     for path in assets.list(&assets.open_key(PACKS_DIR))? {
         let file = path.rsplit('/').next().unwrap_or_default();
         if let Some(name) = file.strip_suffix(".toml") {
@@ -161,7 +166,70 @@ pub fn pack_names(assets: &OpenAssets<'_>) -> Result<Vec<String>, LoadError> {
             names.push(name.to_owned());
         }
     }
+    for name in PackOrder::DEFAULT {
+        if name != GENERATED
+            && !names.iter().any(|n| n == name)
+            && assets.bytes(&header_key(assets, name))?.is_some()
+        {
+            names.push(name.to_owned());
+        }
+    }
+    names.sort();
+    names.insert(0, GENERATED.to_owned());
     Ok(names)
+}
+
+/// The key of folder pack `name`'s `pack.toml`.
+fn header_key(assets: &OpenAssets<'_>, name: &str) -> String {
+    assets.open_key(&format!("{PACKS_DIR}{name}/pack.toml"))
+}
+
+/// Table pack `name` from the open-model folder `assets` names, read and checked:
+/// `packs/<name>.toml`, or the folder `packs/<name>/` ([`parse_pack_dir`]); `None` when it has
+/// neither.
+///
+/// # Errors
+/// A file is unreadable or invalid, the pack is both a file and a folder, or its folder has
+/// `.toml` files but no `pack.toml`.
+pub(crate) fn read_pack(
+    assets: &OpenAssets<'_>,
+    name: &str,
+) -> Result<Option<PackFile>, LoadError> {
+    let key = assets.open_key(&format!("{PACKS_DIR}{name}.toml"));
+    let dir = assets.open_key(&format!("{PACKS_DIR}{name}/"));
+    let header = header_key(assets, name);
+    let shards: Vec<String> = assets
+        .list(&dir)?
+        .into_iter()
+        .filter(|p| {
+            p.rsplit_once('.')
+                .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("toml"))
+                && !p.eq_ignore_ascii_case(&header)
+        })
+        .collect();
+    match (assets.text(&key)?, assets.text(&header)?) {
+        (Some(_), Some(_)) => Err(LoadError::message(format!(
+            "{key} and {dir}: a pack is a file or a folder; keep one"
+        ))),
+        (Some(_), None) if !shards.is_empty() => Err(LoadError::message(format!(
+            "{key} and {dir}: a pack is a file or a folder; keep one"
+        ))),
+        (Some(text), None) => parse_pack(&text)
+            .map(Some)
+            .map_err(|e| LoadError::at(key, e)),
+        (None, Some(text)) => {
+            let mut texts = Vec::with_capacity(shards.len());
+            for path in shards {
+                let shard = assets.required_text(&path)?;
+                texts.push((path, shard));
+            }
+            parse_pack_dir((&header, &text), &texts).map(Some)
+        }
+        (None, None) if !shards.is_empty() => Err(LoadError::message(format!(
+            "{dir} has pack files but no pack.toml"
+        ))),
+        (None, None) => Ok(None),
+    }
 }
 
 /// One place a prop's model can come from, as an order lists it.
@@ -182,11 +250,10 @@ pub(crate) fn read_packs(
             packs.push(Pack::Generated);
             continue;
         }
-        let key = assets.open_key(&format!("{PACKS_DIR}{name}.toml"));
-        match assets.text(&key)? {
-            Some(text) => packs.push(Pack::Table {
+        match read_pack(assets, name)? {
+            Some(file) => packs.push(Pack::Table {
                 name: name.clone(),
-                file: parse_pack(&text).map_err(|e| LoadError::at(key.clone(), e))?,
+                file,
             }),
             None if order.strict => {
                 return Err(LoadError::message(format!(

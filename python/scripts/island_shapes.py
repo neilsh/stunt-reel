@@ -23,6 +23,7 @@ from pathlib import Path
 lazy from collections.abc import Iterable
 
 from stunt_reel import dataroot, scene_tree
+from stunt_reel.open_packs import pack_files, pack_names
 
 ROOT = Path(__file__).resolve().parents[2]
 SHAPES = ROOT / "data/open/shapes.csv"
@@ -68,7 +69,11 @@ def row_ids(root: Path) -> set[int]:
     files = [
         *sorted((root / "data/open/props").glob("*.toml")),
         root / "data/open/prop_assets.toml",
-        *sorted((root / "data/open/packs").glob("*.toml")),
+        *[
+            path
+            for name in pack_names(root / "data/open/packs")
+            for path in pack_files(root / "data/open/packs", name)
+        ],
     ]
     for path in files:
         text = path.read_text()

@@ -1,0 +1,5 @@
+[[recipe]]
+id = 0x06F9                    # ramp up to a low patchwork-topped block
+recipe = "ramp"
+seed = 1785
+params = { kind = "low_platform" }

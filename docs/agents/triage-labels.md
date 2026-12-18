@@ -100,7 +100,7 @@ Do not add an `area:` label for incidental updates to cross-cutting index or rou
 | --- | --- |
 | `area:core` | `crates/stunt-core/`: format decoders, VFS, SOD VM, FLM, world and scenery |
 | `area:render` | `crates/stunt-render/`, `stunt-gltf/`, `stunt-cli/`: shaders, GPU pipeline, playback, export, and `research/render-perf/` notes |
-| `area:stunt-gen` | `crates/stunt-gen/` and `data/open/packs/stunt-gen.toml`: new procedural open-model recipes, reusable parts and pack rows ([ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)) |
+| `area:stunt-gen` | `crates/stunt-gen/` and `data/open/packs/stunt-gen/`: new procedural open-model recipes, reusable parts and pack rows ([ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md)) |
 | `area:parity` | `crates/stunt-score/`, `stunt-parity/`, `bench`, `tac`, parity scripts, and `research/parity/`-owned work |
 | `area:re` | `research/formats/`, `research/*-exe/`, `.ksy` schemas, and RE scripts (`re_tool`, `debug_x`, `pair_builds`) |
 | `area:agents` | `.agents/`, `.claude/agents/`, `docs/agents/`, `docs/harness*`: skills, agent policy, triage workflow |
