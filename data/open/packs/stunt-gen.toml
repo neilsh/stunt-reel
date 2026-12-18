@@ -1806,7 +1806,7 @@ params = { kind = "kiosk" }
 id = 0x0626                    # stepped tower (#2521)
 recipe = "building"
 seed = 3
-params = { kind = "tower", style = "modern" }
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
 
 [[recipe]]
 id = 0x0632                    # tower with a pyramid top (#2521)

@@ -175,8 +175,10 @@ pub enum Feature {
     Plaza,
     /// The assembly's drum is a half-round, not an octagon; other kinds ignore it.
     HalfDrum,
-    /// The tallest body ends in a low pyramid roof (#2521).
+    /// The tallest body ends in a low pyramid roof, set back from a wider shoulder (#2521).
     PyramidTop,
+    /// The tallest body is set back to about half the footprint of a wider shoulder below it (#2521).
+    NarrowTop,
 }
 
 /// What a kind-based row says.
@@ -555,6 +557,7 @@ const fn rise(feature: Feature) -> f32 {
         | Feature::ChequerRoof
         | Feature::HalfDrum
         | Feature::PyramidTop
+        | Feature::NarrowTop
         | Feature::Lawn
         | Feature::Plaza => 0.0,
     }
@@ -571,6 +574,11 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
             m.y0 = snap(m.y0 * body, 0.0, 0.95);
             m.h = snap(m.h * body, 0.05, 1.0 - m.y0);
         }
+    }
+    if (has(Feature::NarrowTop) || has(Feature::PyramidTop))
+        && let Some(k) = tallest_body(b, f)
+    {
+        set_back_top(b, k, r);
     }
     let Some(main) = tallest_body(b, f) else {
         return;
@@ -825,6 +833,58 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
             rows: 0,
         });
     }
+}
+
+/// Sets the body `k` back to about half its footprint, centred, on a wider shoulder of its own
+/// footprint, so a tower's top is about as wide as a game tower's; a body that is narrow already,
+/// not a plain rectangle or short is left alone.
+fn set_back_top(b: &mut BuildingParams, k: usize, r: &mut Rng) {
+    let Some(m) = b.masses.get(k) else {
+        return;
+    };
+    let [x0, z0, x1, z1] = m.rect;
+    if m.plan != crate::parts::wall::Plan::Rect
+        || x1 - x0 < 0.5
+        || z1 - z0 < 0.5
+        || m.h < 0.5
+        || b.masses.len() >= MASSES_MAX
+    {
+        return;
+    }
+    let share = grid(r, 0.5, 0.6);
+    let nx0 = snap(x0 + (x1 - x0) * (1.0 - share) / 2.0, 0.0, 1.0);
+    let nx1 = snap(x1 - (x1 - x0) * (1.0 - share) / 2.0, 0.0, 1.0);
+    let nz0 = snap(z0 + (z1 - z0) * (1.0 - share) / 2.0, 0.0, 1.0);
+    let nz1 = snap(z1 - (z1 - z0) * (1.0 - share) / 2.0, 0.0, 1.0);
+    if nx1 - nx0 < 0.1 || nz1 - nz0 < 0.1 {
+        return;
+    }
+    let mut shoulder = m.clone();
+    let cut = snap(m.h * 0.3, 0.05, m.h - 0.1);
+    shoulder.h = cut;
+    shoulder.roof = Roof::Flat;
+    shoulder.pitch = None;
+    shoulder.wall = Some(m.wall.unwrap_or(b.wall).darker(0.08));
+    shoulder.storeys = m
+        .storeys
+        .map(|n| (f32::from(n) * 0.3).round().max(1.0) as u8);
+    shoulder.emblem = None;
+    shoulder.sign = None;
+    shoulder.symbol = None;
+    shoulder.text = None;
+    let Some(m) = b.masses.get_mut(k) else {
+        return;
+    };
+    m.rect = [nx0, nz0, nx1, nz1];
+    m.y0 += cut;
+    m.h -= cut;
+    m.door = None;
+    m.sign = None;
+    m.symbol = None;
+    m.storeys = m
+        .storeys
+        .map(|n| (f32::from(n) * 0.7).round().max(1.0) as u8);
+    b.masses.push(shoulder);
 }
 
 /// Adds `m` to `b` while it holds fewer than [`MASSES_MAX`] masses; a feature past the cap is
@@ -1401,7 +1461,7 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 15] = [
+    const FEATURES: [Feature; 16] = [
         Feature::Lawn,
         Feature::Plaza,
         Feature::TwinTowers,
@@ -1417,6 +1477,7 @@ mod tests {
         Feature::ChequerRoof,
         Feature::HalfDrum,
         Feature::PyramidTop,
+        Feature::NarrowTop,
     ];
 
     /// Feature sets: none, each alone, every pair, and some threes.
