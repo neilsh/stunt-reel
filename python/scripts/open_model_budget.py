@@ -10,7 +10,7 @@ figure ``data/open/rules/budget.toml`` gates grows past its threshold, unless th
 CI splits measuring from comparing (#2656): the pull request's checkout measures and writes
 ``--save`` figures, and the base revision's copy of this script reads those figures with
 ``--compare-head``, the committed ``data/open/rules/baseline.json`` and its own rules and waiver
-handling, never measuring. ``--compare-head`` growth past the threshold fails like ``--gate``
+handling, never measuring. With ``--gate``, ``--compare-head`` growth past the threshold fails
 (exit 1), saying the head figures were measured by the pull request's own code (#2749);
 ``--require-baseline`` makes a missing or invalid trusted baseline a
 distinct failure (exit 2) instead of the manual run's advisory pass.

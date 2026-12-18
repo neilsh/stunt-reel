@@ -1,5 +1,5 @@
 # #2656: the CI workflows and their policy files. These entries request the owner's review
-# of a change to them; no ruleset enforces that approval, an accepted risk (#2749).
+# of a change to them; no ruleset enforces that approval, an accepted risk (#2656).
 .github/workflows/ @neilsh
 python/scripts/gate.py @neilsh
 python/scripts/open_model_budget.py @neilsh
