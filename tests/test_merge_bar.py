@@ -691,3 +691,13 @@ def test_the_graphql_gh_finder_sees_a_pr_view_outside_graphql_pull() -> None:
     from test_gh_rest_only import graphql_calls  # noqa: PLC0415
 
     assert graphql_calls('def rest_pull():\n    _gh("pr", "view", "1")\n') == ["2: gh pr view"]
+
+
+@pytest.mark.parametrize(
+    ("value", "expected"), [("true", True), ("TRUE", True), ("false", False), ("", False)]
+)
+def test_is_claude_code_cloud_ignores_case(
+    monkeypatch: pytest.MonkeyPatch, value: str, expected: bool
+) -> None:
+    monkeypatch.setenv("CLAUDE_CODE_REMOTE", value)
+    assert merge_bar.is_claude_code_cloud() is expected

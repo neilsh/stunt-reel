@@ -28,7 +28,6 @@ def _isolated(verify: Callable[[Path], VerificationResult], repo_root: Path) -> 
         label = (verify.__doc__ or verify.__name__).splitlines()[0]
         return VerificationResult(
             category=label,
-            passed=False,
             errors=[f"{verify.__name__} raised {type(exc).__name__}: {exc}"],
             details=[],
         )

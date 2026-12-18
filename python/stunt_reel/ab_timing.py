@@ -44,7 +44,6 @@ __all__ = [
     "MAX_LOAD",
     "MODES",
     "PLANES",
-    "BusyError",
     "Cell",
     "CpuSample",
     "OtherLoad",
@@ -101,10 +100,6 @@ _BUSY = frozenset({"stuntreel", "cargo", "rustc"})
 _LOOP_LINE = re.compile(r"^\[stuntreel\] timing loop (\d+(?:\.\d+)?) ms\s*$", re.MULTILINE)
 #: Wall-clock seconds one render may take before its process tree is ended.
 RUN_TIMEOUT_S = 3600.0
-
-
-class BusyError(RuntimeError):
-    """A competing process runs; the message names it."""
 
 
 class RunError(RuntimeError):
