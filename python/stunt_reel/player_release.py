@@ -25,7 +25,9 @@ if TYPE_CHECKING:
     from pathlib import Path
 
 __all__ = [
+    "DEFAULT_BASE",
     "DEFAULT_REMOTE",
+    "DEFAULT_SITE_URL",
     "build",
     "check_alias",
     "check_content",
@@ -387,7 +389,7 @@ def check_pack_zips(members: Mapping[str, bytes | Path]) -> None:
             raise ValueError(f"{name} holds no CREDITS.md")
 
 
-def readme_text(remote: str) -> str:
+def readme_text(remote: str, site_url: str = DEFAULT_SITE_URL) -> str:
     """The ``README.txt`` every copy carries, as plain text."""
     remote = _with_slash(remote)
     lines = [
@@ -405,7 +407,7 @@ def readme_text(remote: str) -> str:
         "(not the 0.0.0.0 address the server prints, which is not a secure context).",
         "Serve it over https or from localhost, which a WebGPU browser requires, and make",
         "sure the server sends `application/wasm` for .wasm files.",
-        'A newer copy comes from https://neilsh.github.io/stunt-reel/player/ ("Host your own copy").',
+        f'A newer copy comes from {_with_slash(site_url)}player/ ("Host your own copy").',
         "",
         "What this copy fetches, and does not carry",
         "This copy carries no demo kit and no films. It fetches the demo kit, the film catalogue",
@@ -467,7 +469,7 @@ def build(
     contents["credits/index.html"] = rewrite_credits(
         credits_html, base=base, site_url=site_url
     ).encode("utf-8")
-    contents["README.txt"] = readme_text(remote).encode("utf-8")
+    contents["README.txt"] = readme_text(remote, site_url).encode("utf-8")
     for name in _ROOT_FILES:
         source = repo / name
         if not source.is_file():

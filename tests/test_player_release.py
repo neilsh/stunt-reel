@@ -23,6 +23,7 @@ from stunt_reel.player_release import (
     check_zip_members,
     collect,
     forbidden_hashes,
+    readme_text,
     rewrite_credits,
     rewrite_player,
 )
@@ -341,3 +342,9 @@ def test_rewrite_refuses_a_base_rooted_string_the_attribute_pass_cannot_see() ->
             site_url=SITE_URL,
             remote=REMOTE,
         )
+
+
+def test_readme_names_the_site_url_it_is_given() -> None:
+    text = readme_text(REMOTE, "https://mirror.example/player-site")
+    assert "https://mirror.example/player-site/player/" in text
+    assert "--bind 127.0.0.1" in text
