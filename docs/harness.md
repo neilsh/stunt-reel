@@ -188,5 +188,6 @@ Give a harness its own `docs/harness/<tool>.md`, as DeepSeek Harness has, when i
 | Antigravity | [`.agents/environment.json`](../.agents/environment.json), [`.agents/skills/`](../.agents/skills/) plus `~/.gemini/antigravity` and cloud `/home/antigravity/env-setup.sh` | repo files yes, user files no |
 | Codex | `~/.codex/config.toml` on this host | no — host-local |
 | T3 Code | `~/.t3` on this host, plus the thread provider's own settings | no — host-local |
+| opencode (headless) | [`tools/opencode/headless.json`](../tools/opencode/headless.json) via the wrapper ([`harness/opencode.md`](harness/opencode.md)), plus `~/.config/opencode` and `~/.local/share/opencode` | headless config yes, user files no |
 
 A checkout cannot ship the DeepSeek Harness policy, so [`harness/deepseek.md`](harness/deepseek.md) and this page are the repository's record of what it should be.

@@ -240,6 +240,8 @@ register_recipes!(
     crate::recipes::bin::Bin,
     crate::recipes::wall::Wall,
     crate::recipes::bridge::Bridge,
+    crate::recipes::fence::Fence,
+    crate::recipes::playground::Playground,
 );
 
 /// A loader test fixture with one ordinary and one night-lit face, kept off release builds.
@@ -420,7 +422,16 @@ mod tests {
         assert_eq!(
             RECIPES,
             [
-                "tree", "building", "channel", "monument", "ramp", "bin", "wall", "bridge",
+                "tree",
+                "building",
+                "channel",
+                "monument",
+                "ramp",
+                "bin",
+                "wall",
+                "bridge",
+                "fence",
+                "playground",
             ]
         );
     }

@@ -2141,3 +2141,15 @@ id = 0x05E0                    # pinkish arched pier portal with a cap
 recipe = "bridge"
 yaw = 0
 params = { kind = "portal" }
+
+[[recipe]]
+id = 0x3F3D                    # playground slide: ladder, platform, red chute (#2359)
+recipe = "playground"
+yaw = 0
+params = { kind = "slide" }
+
+[[recipe]]
+id = 0x4061                    # barbed-wire wall panel between posts (#2359)
+recipe = "fence"
+yaw = 0
+params = { kind = "barbed_wall" }
