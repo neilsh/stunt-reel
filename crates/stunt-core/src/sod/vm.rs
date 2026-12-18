@@ -73,6 +73,25 @@ const MAX_BRANCHES: usize = 4096;
 /// with an 8x margin; `sod_budget_corpus_test` checks no corpus model spends it. A looping
 /// stream otherwise emits geometry without bound.
 pub(super) const POLYGONS_PER_BYTE: usize = 16;
+/// Vertex units one walk may emit per stream byte before it is malformed, where a polygon of
+/// `n >= 3` vertices counts `n` and a line or dot counts 4 because tessellation draws it as a
+/// quad, so the IR holds at most one vertex and three indices per unit.
+/// The highest ratio counted among corpus models walked in Lenient and Census mode is 4.57
+/// (`MISCELLA.RES` `CLOUD #1`: 5,132 units from 1,122 bytes, over 2,473 models), so 64 is the
+/// smallest power of two with an 8x margin; `sod_budget_corpus_test` checks no corpus model
+/// spends it.
+pub(super) const VERTICES_PER_BYTE: usize = 64;
+/// Sprite frame ids `OP_ANIMATE` tables a walk may keep per stream byte before it is malformed.
+/// The highest ratio counted among corpus models walked in Lenient mode is 0.21 (`GAME.RES`
+/// `000A.BIN`: 12 frames from 58 bytes, over 2,473 models), so 2 is the smallest power of two
+/// with an 8x margin; Census keeps none and is not charged.
+/// `sod_budget_corpus_test` checks no corpus model spends it.
+pub(super) const SPRITE_FRAMES_PER_BYTE: usize = 2;
+// The vertex budget, not the polygon budget, ends a disc loop.
+const _: () = assert!(
+    VERTICES_PER_BYTE < POLYGONS_PER_BYTE * DISC_SEGMENTS,
+    "the vertex budget, not the polygon budget, ends a disc loop"
+);
 /// Set the active polygon fill palette index (`color: u16`, `0..=255`).
 pub const OP_COLOR: u16 = 0x0129;
 /// Batch-upload shading normal vectors (`count, ...triplets`).
@@ -386,7 +405,17 @@ pub(crate) fn block_polygon(
 /// (`0xD11D`); with 64, the free ends of `LOCATION`'s ground disc land within a pixel of the
 /// capture's, where 16 fell up to 3 px short
 /// (`research/playone-exe/sod-vm-perfdisk.md#op_perfdisk-and-the-disc`).
-const DISC_SEGMENTS: usize = 64;
+pub(super) const DISC_SEGMENTS: usize = 64;
+
+/// The vertex units `polygon` charges against [`VERTICES_PER_BYTE`]: its vertex count, or 4 for
+/// a line or dot, which tessellation turns into a quad.
+pub(super) fn vertex_units(polygon: &RawPolygon) -> usize {
+    if polygon.vertices.len() < 3 {
+        4
+    } else {
+        polygon.vertices.len()
+    }
+}
 
 /// Builds an `OP_PERFDISK` disc: `DISC_SEGMENTS` vertices on a circle of `radius` about
 /// `centre`, in the plane perpendicular to `normal`, emitted with both windings because
@@ -812,11 +841,19 @@ struct Vm<'a> {
     // The register program for the `REJ` faces' per-draw verdicts.
     tape: TapeRecorder,
     // Branches taken (SORT pushes, GOTO, GOSUB); every target lies ahead except a GOTO or
-    // GOSUB's, so this budget ends a malformed loop that emits no geometry (the polygon
-    // budget ends one that does).
+    // GOSUB's, so this budget ends a malformed loop that emits no geometry (the polygon,
+    // vertex and sprite-frame budgets end one that does).
     subs_run: usize,
     // Polygons the walk may hold: `POLYGONS_PER_BYTE` per byte of stream.
     polygon_budget: usize,
+    // Vertex units the walk may hold: `VERTICES_PER_BYTE` per byte of stream.
+    vertex_budget: usize,
+    // Vertex units the polygons kept so far charge.
+    vertices_held: usize,
+    // Sprite frames the walk may keep: `SPRITE_FRAMES_PER_BYTE` per byte of stream.
+    sprite_frame_budget: usize,
+    // Sprite frames the sprites kept so far hold.
+    sprite_frames_held: usize,
     flow: Flow,
 }
 
@@ -905,6 +942,10 @@ impl<'a> Vm<'a> {
             tape: TapeRecorder::default(),
             subs_run: 0usize,
             polygon_budget: data.len().saturating_mul(POLYGONS_PER_BYTE),
+            vertex_budget: data.len().saturating_mul(VERTICES_PER_BYTE),
+            vertices_held: 0usize,
+            sprite_frame_budget: data.len().saturating_mul(SPRITE_FRAMES_PER_BYTE),
+            sprite_frames_held: 0usize,
             flow: Flow::default(),
         })
     }
@@ -1012,9 +1053,25 @@ impl<'a> Vm<'a> {
                 polygon.flags |= VERTEX_FLAG_PRESHADED;
             }
         }
-        // One instruction emits at most 64 polygons (`OP_PERFDISK`), so the overshoot is bounded.
-        if self.polygons.len() > self.polygon_budget {
-            self.polygons.truncate(self.polygon_budget);
+        // One instruction adds at most 2 polygons (`OP_PERFDISK`, 128 vertices) or the
+        // vertices its own operand words name (`POLYZ`, `GVPOLY`), so the overshoot is bounded.
+        // Keep the longest prefix of its polygons that fits both budgets.
+        let (polygon_budget, vertex_budget) = (self.polygon_budget, self.vertex_budget);
+        let mut held = self.vertices_held;
+        let mut keep = first_new;
+        for polygon in self.polygons.iter().skip(first_new) {
+            let Some(next) = held.checked_add(vertex_units(polygon)) else {
+                break;
+            };
+            if keep >= polygon_budget || next > vertex_budget {
+                break;
+            }
+            held = next;
+            keep = keep.saturating_add(1);
+        }
+        self.vertices_held = held;
+        if keep < self.polygons.len() {
+            self.polygons.truncate(keep);
             self.flow.malformed = Some(SodStopReason::MalformedBranch);
         }
         Ok(())
@@ -1759,6 +1816,19 @@ impl<'a> Vm<'a> {
                 self.r.read_u16_le()?;
             }
         } else {
+            let reserved = self
+                .sprite_frames_held
+                .checked_add(usize::from(count))
+                .filter(|&held| held <= self.sprite_frame_budget);
+            let Some(held) = reserved else {
+                // Over budget: read past the table without keeping it, and stop.
+                for _ in 0..count {
+                    self.r.read_u16_le()?;
+                }
+                self.flow.malformed = Some(SodStopReason::MalformedBranch);
+                return Ok(());
+            };
+            self.sprite_frames_held = held;
             let frames = std::iter::repeat_with(|| self.r.read_u16_le())
                 .take(usize::from(count))
                 .collect::<Result<Vec<_>, _>>()?;

@@ -144,6 +144,18 @@ pub enum SodError {
         /// Human-readable description of the violated invariant.
         reason: String,
     },
+    /// The shapes already decoded from one source fill the retained-geometry ceiling, so
+    /// this chunk's shape is not kept.
+    ///
+    /// A resource guard, not a format limit: each shape's output is bounded per stream byte,
+    /// and this bounds the sum over a source's chunks.
+    #[error("archive retained-geometry limit: {retained} bytes kept, ceiling {limit} bytes")]
+    ArchiveRetainedLimit {
+        /// Bytes the shapes kept so far retain.
+        retained: usize,
+        /// Retained-geometry ceiling in bytes.
+        limit: usize,
+    },
 }
 
 impl From<crate::reader::Eof> for SodError {
