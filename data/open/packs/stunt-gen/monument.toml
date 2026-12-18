@@ -10,11 +10,6 @@ seed = 16399
 params = { kind = "tank" }
 
 [[recipe]]
-id = 0x4027                    # white sitting dog with dark ears
+id = 0x4028                    # bronze ring sculpture on a plinth in a pool
 recipe = "monument"
-params = { kind = "dog" }
-
-[[recipe]]
-id = 0x402C                    # grey-green moai head with a red topknot
-recipe = "monument"
-params = { kind = "moai" }
+params = { kind = "ring_fountain" }

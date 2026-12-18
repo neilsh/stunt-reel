@@ -1,10 +1,5 @@
-# Islets (#2335, recipes/islet.rs): a rock or island carrying a landmark, its outline drawn
-# from the row's seed.
-
-[[recipe]]
-id = 0x0212                    # long rocky prison island with a lighthouse
-recipe = "islet"
-params = { kind = "prison" }
+# Islets (#2335, recipes/islet.rs): a rock or island carrying a landmark; a rock's outline is
+# drawn from the row's seed.
 
 [[recipe]]
 id = 0x04F8                    # grey rocky outcrop with a white lighthouse
@@ -12,6 +7,11 @@ recipe = "islet"
 params = { kind = "lighthouse" }
 
 [[recipe]]
-id = 0x4025                    # brown fluted rock butte with a flat top
+id = 0x04F9                    # the same outcrop, a plain lighthouse with no gallery or cap
 recipe = "islet"
-params = { kind = "butte" }
+params = { kind = "lighthouse", features = ["plain"] }
+
+[[recipe]]
+id = 0x4016                    # square stone tower with a red roof on a moated island
+recipe = "islet"
+params = { kind = "moat_tower" }

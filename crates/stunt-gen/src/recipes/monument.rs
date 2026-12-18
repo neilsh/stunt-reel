@@ -5,16 +5,14 @@
 //! own orientation, faces toward `+z`, every piece placed by shares of the box and colours chosen
 //! by eye.
 
-use core::f32::consts::FRAC_PI_4;
-
 use serde::Deserialize;
 
 use crate::parts::arcade::{Arcade, Head, arcade};
-use crate::parts::post::post;
+use crate::parts::cable::strut;
 use crate::parts::roof::Roof;
 use crate::prelude::*;
 use crate::recipes::building::{Bands, BuildingParams, MASSES, Mass, build_masses, check_up_to};
-use crate::solid::{BottomCap, PrismSpec, SideShading, prism, taper_box, taper_sides};
+use crate::solid::taper_sides;
 
 /// The monument recipe.
 #[derive(Clone, Copy, Debug)]
@@ -26,12 +24,10 @@ pub struct Monument;
 pub enum Kind {
     /// A tank monument on a chequered base with a dark pit.
     Tank,
-    /// A white sitting dog with dark ears and a red collar on a low plinth, facing `+z`.
-    Dog,
     /// A pink stone gateway with one pointed opening through `z` under a green-topped roof slab.
     PointedArch,
-    /// A grey-green moai head and torso with its nose along `+z` and a red-brown topknot.
-    Moai,
+    /// An upright bronze ring on a plinth in a square pool of water.
+    RingFountain,
 }
 
 /// What a monument row says.
@@ -56,9 +52,8 @@ impl Recipe for Monument {
         let mut budget = site.budget();
         match p.kind {
             Kind::Tank => build_masses(&tank(), site, m),
-            Kind::Dog => dog(bounds, &mut budget, m),
             Kind::PointedArch => pointed_arch(bounds, site.detail(), &mut budget, m),
-            Kind::Moai => moai(bounds, &mut budget, m),
+            Kind::RingFountain => ring_fountain(bounds, &mut budget, m),
         }
     }
 
@@ -89,103 +84,6 @@ fn add_box(m: &mut Model, budget: &mut Budget, b: Box3, lo: [f32; 3], hi: [f32; 
     if let Some(piece) = part(b, lo, hi) {
         add(m, budget, Solid::box_(piece), c);
     }
-}
-
-/// A square pyramid, apex up, filling the shares `lo` to `hi` of `b`.
-fn pyramid(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Option<Solid> {
-    let spec = PrismSpec {
-        sides: 4,
-        top_radius: 0.0,
-        phase_radians: FRAC_PI_4,
-        side_shading: SideShading::Faceted,
-        bottom_cap: BottomCap::Capped,
-    };
-    part(b, lo, hi).map(|piece| prism(spec).fit_box(piece))
-}
-
-/// The dog's white coat.
-const DOG_WHITE: Colour = swatch::WHITE;
-/// The dog's muzzle, a shade off its coat so a test can find it.
-const DOG_MUZZLE: Colour = Colour::hex(0xf4_f4_f4);
-/// The dog's dark ears and eye patches.
-const DOG_DARK: Colour = Colour::hex(0x3c_34_34);
-
-/// A white dog sitting on a low grey plinth, facing `+z`: haunches, chest, forelegs, head and
-/// muzzle, a dark nose, dark pointed ears and eye patches, and a red collar.
-fn dog(b: Box3, budget: &mut Budget, m: &mut Model) {
-    add_box(
-        m,
-        budget,
-        b,
-        [0.1, 0.0, 0.05],
-        [0.9, 0.06, 0.95],
-        swatch::GREY,
-    );
-    if let Some(piece) = part(b, [0.18, 0.06, 0.08], [0.82, 0.42, 0.52]) {
-        let haunches = taper_box([0.15, 0.15, 0.15, 0.15], true).fit_box(piece);
-        add(m, budget, haunches, DOG_WHITE);
-    }
-    add_box(
-        m,
-        budget,
-        b,
-        [0.28, 0.30, 0.40],
-        [0.72, 0.70, 0.72],
-        DOG_WHITE,
-    );
-    let leg_half = 0.06 * b.width() / 2.0;
-    let leg_height = 0.36 * b.height();
-    for x in [0.36f32, 0.64] {
-        let base = b.point_at([x, 0.06, 0.80]);
-        m.try_add(budget, post(base, leg_height, leg_half, DOG_WHITE));
-    }
-    add_box(
-        m,
-        budget,
-        b,
-        [0.30, 0.66, 0.52],
-        [0.70, 0.92, 0.82],
-        DOG_WHITE,
-    );
-    add_box(
-        m,
-        budget,
-        b,
-        [0.40, 0.68, 0.82],
-        [0.60, 0.80, 0.98],
-        DOG_MUZZLE,
-    );
-    for x in [0.30f32, 0.62] {
-        if let Some(ear) = pyramid(b, [x, 0.92, 0.60], [x + 0.08, 1.0, 0.72]) {
-            add(m, budget, ear, DOG_DARK);
-        }
-    }
-    add_box(
-        m,
-        budget,
-        b,
-        [0.45, 0.76, 0.98],
-        [0.55, 0.81, 1.0],
-        DOG_DARK,
-    );
-    for x in [0.37f32, 0.56] {
-        add_box(
-            m,
-            budget,
-            b,
-            [x, 0.80, 0.82],
-            [x + 0.07, 0.86, 0.83],
-            DOG_DARK,
-        );
-    }
-    add_box(
-        m,
-        budget,
-        b,
-        [0.27, 0.62, 0.39],
-        [0.73, 0.66, 0.73],
-        swatch::DARK_RED,
-    );
 }
 
 /// The gateway's pink stone.
@@ -241,58 +139,68 @@ fn pointed_arch(b: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// The moai's grey-green stone.
-const MOAI_STONE: Colour = Colour::hex(0x7a_8a_68);
-/// The moai's darker brow band.
-const MOAI_BROW: Colour = Colour::hex(0x5c_6a_5a);
-/// The moai's red-brown topknot.
-const MOAI_TOPKNOT: Colour = Colour::hex(0x8c_4a_3a);
+/// The fountain pool's stone rim and plinth.
+const POOL_STONE: Colour = swatch::GREY;
+/// The ring sculpture's bronze.
+const BRONZE: Colour = swatch::DARK_WOOD;
 
-/// The moai's side outline as `[y, z]` shares of the box: back, crown, brow, nose, lips and
-/// chin, the nose reaching `+z`.
-const MOAI_OUTLINE: [[f32; 2]; 12] = [
-    [0.0, 0.15],
-    [0.0, 0.70],
-    [0.38, 0.70],
-    [0.42, 0.76],
-    [0.50, 0.80],
-    [0.62, 1.0],
-    [0.74, 0.86],
-    [0.82, 0.90],
-    [0.92, 0.80],
-    [0.92, 0.25],
-    [0.60, 0.20],
-    [0.40, 0.15],
-];
+/// The pool's water depth and rim height, shares of the box height.
+const POOL_WATER: f32 = 0.06;
+/// The pool rim's height, a share of the box height.
+const POOL_RIM: f32 = 0.1;
+/// The rim's thickness, a share of the box each way.
+const RIM: f32 = 0.05;
+/// The ring's centre height and radius, shares of the box height.
+const RING: (f32, f32) = (0.64, 0.28);
 
-/// A moai: a head and short torso extruded across `x` from its side outline, a dark band at the
-/// brow and a red-brown topknot.
-fn moai(b: Box3, budget: &mut Budget, m: &mut Model) {
-    let [lo, hi] = [b.min(), b.max()];
-    let points =
-        MOAI_OUTLINE.map(|[y, z]| [lo[1] + y * (hi[1] - lo[1]), lo[2] + z * (hi[2] - lo[2])]);
-    let [x0, x1] = [0.10f32, 0.90].map(|x| lo[0] + x * (hi[0] - lo[0]));
-    if let Ok(outline) = Profile::poly(&points)
-        && let Ok(body) = Solid::extrude(&outline, Axis::X, x0..x1, Caps::Both)
-    {
-        add(m, budget, body, MOAI_STONE);
+/// A square pool of water inside a low stone rim, a square plinth in its middle, and an upright
+/// eight-sided bronze ring standing on the plinth, its face toward `z`.
+fn ring_fountain(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let water = [RIM, 0.0, RIM];
+    add_box(
+        m,
+        budget,
+        b,
+        water,
+        [1.0 - RIM, POOL_WATER, 1.0 - RIM],
+        swatch::WATER,
+    );
+    for (lo, hi) in [
+        ([0.0, 0.0, 0.0], [1.0, POOL_RIM, RIM]),
+        ([0.0, 0.0, 1.0 - RIM], [1.0, POOL_RIM, 1.0]),
+        ([0.0, 0.0, RIM], [RIM, POOL_RIM, 1.0 - RIM]),
+        ([1.0 - RIM, 0.0, RIM], [1.0, POOL_RIM, 1.0 - RIM]),
+    ] {
+        add_box(m, budget, b, lo, hi, POOL_STONE);
     }
+    let foot = RING.0 - RING.1;
     add_box(
         m,
         budget,
         b,
-        [0.08, 0.80, 0.78],
-        [0.92, 0.84, 0.92],
-        MOAI_BROW,
+        [0.4, POOL_WATER, 0.4],
+        [0.6, foot + 0.03, 0.6],
+        POOL_STONE,
     );
-    add_box(
-        m,
-        budget,
-        b,
-        [0.20, 0.92, 0.30],
-        [0.80, 1.0, 0.75],
-        MOAI_TOPKNOT,
-    );
+    let [_, height, _] = b.size();
+    let centre = b.point_at([0.5, RING.0, 0.5]);
+    let radius = RING.1 * height;
+    let half = 0.075 * height;
+    let mut corners = Vec::with_capacity(9);
+    let mut angle = core::f32::consts::FRAC_PI_8;
+    for _ in 0..9 {
+        corners.push([
+            centre[0] + radius * angle.cos(),
+            centre[1] + radius * angle.sin(),
+            centre[2],
+        ]);
+        angle += core::f32::consts::FRAC_PI_4;
+    }
+    let mut ring = Model::new();
+    for (&from, &to) in corners.iter().zip(corners.iter().skip(1)) {
+        ring.push(strut(from, to, half, BRONZE));
+    }
+    m.try_add(budget, ring);
 }
 
 /// The chequered bunker base, dark pit, green turret and barrel.
@@ -359,13 +267,12 @@ mod tests {
     fn monument_fills_its_box_within_its_budget() {
         let cases = [
             recipe_case("tank", r#"{ kind = "tank" }"#),
-            recipe_case("dog", r#"{ kind = "dog" }"#),
             recipe_case("pointed_arch", r#"{ kind = "pointed_arch" }"#),
-            recipe_case("moai", r#"{ kind = "moai" }"#),
+            recipe_case("ring_fountain", r#"{ kind = "ring_fountain" }"#),
         ];
         check_recipe::<Monument>(
             &cases,
-            &[(348, 0), (20, 1), (2500, 1), (182, 0), (48, 0), (44, 0)],
+            &[(348, 0), (20, 1), (2500, 1), (48, 0), (128, 0)],
             CheckOpts {
                 fit: Monument::FIT,
                 closed_solids: false,
@@ -388,42 +295,6 @@ mod tests {
         };
         let params = crate::testing::toml_row(&format!(r#"{{ kind = "{kind}" }}"#));
         build_row("monument", params, &site).unwrap()
-    }
-
-    #[test]
-    fn the_dog_faces_plus_z() {
-        let m = mesh("dog", [3.9, 4.9, 7.8]);
-        let muzzle = DOG_MUZZLE.0;
-        let corners: Vec<f32> = m
-            .triangles
-            .iter()
-            .zip(&m.corner_colours)
-            .flat_map(|((tri, _), colours)| {
-                tri.iter()
-                    .zip(colours)
-                    .filter(|(_, c)| **c == muzzle)
-                    .map(|(p, _)| p[2])
-                    .collect::<Vec<_>>()
-            })
-            .collect();
-        assert!(!corners.is_empty(), "no muzzle drawn");
-        assert!(
-            corners.iter().all(|&z| z > 0.3 * 7.8),
-            "muzzle corners at {corners:?}"
-        );
-    }
-
-    #[test]
-    fn the_moai_nose_points_along_z() {
-        let size = [0.22, 1.22, 0.44];
-        let m = mesh("moai", size);
-        let front = m
-            .triangles
-            .iter()
-            .flat_map(|(tri, _)| tri.iter().copied())
-            .max_by(|a, b| a[2].total_cmp(&b[2]))
-            .unwrap();
-        assert!(front[1] > 0.55 * size[1], "foremost corner at {front:?}");
     }
 
     #[test]
