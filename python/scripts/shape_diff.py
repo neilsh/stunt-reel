@@ -29,6 +29,7 @@ from PIL import Image, ImageDraw
 
 from stunt_reel import parity_pipeline
 from stunt_reel.dataroot import REPO_ROOT
+from stunt_reel.images import load_rgb
 from stunt_reel.link import binary_locked, binary_path
 from stunt_reel.parity_cli import parse_var
 
@@ -103,12 +104,6 @@ def changed_shapes(manifests: list[dict[str, dict[str, object]]]) -> list[str]:
     ]
 
 
-def _load_rgb(png: Path) -> Image.Image:
-    """``png`` read into memory as RGB, its file closed."""
-    with Image.open(png) as image:
-        return image.convert("RGB")
-
-
 def draw_sheet(dirs: list[Path], labels: list[str], ids: list[str], out: Path) -> None:
     """Writes one row per id: each directory's ``<id>.png`` left to right, magenta between.
 
@@ -121,7 +116,7 @@ def draw_sheet(dirs: list[Path], labels: list[str], ids: list[str], out: Path) -
         panels = []
         for directory in dirs:
             png = directory / f"{shape_id}.png"
-            panels.append(_load_rgb(png) if png.is_file() else None)
+            panels.append(load_rgb(png) if png.is_file() else None)
         rows.append(panels)
     sizes = [next((p.size for p in row if p is not None), (1, 1)) for row in rows]
     width = max(w for w, _ in sizes) * len(dirs) + GAP * (len(dirs) - 1)

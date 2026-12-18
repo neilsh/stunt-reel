@@ -13,11 +13,13 @@ import struct
 import subprocess
 import sys
 import zlib
-from typing import TYPE_CHECKING, Any, NamedTuple, Protocol
+from typing import TYPE_CHECKING, NamedTuple
 
 if TYPE_CHECKING:
     from collections.abc import Callable
     from pathlib import Path
+
+    from stunt_reel.tac.automation import ScriptRunner
 
 __all__ = ["Evidence", "emulator_processes", "page_png", "save", "screen_script"]
 
@@ -56,10 +58,6 @@ class Evidence(NamedTuple):
     picture: Path | None
     processes: list[str]
     problems: list[str]
-
-
-class _Client(Protocol):
-    def run_script(self, text: str, *, timeout: float) -> dict[str, Any]: ...
 
 
 def screen_script() -> str:
@@ -133,7 +131,7 @@ def _write_new(directory: Path, stem: str, data: bytes) -> Path:
 
 
 def save(
-    client: _Client,
+    client: ScriptRunner,
     directory: Path,
     stem: str,
     *,

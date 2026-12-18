@@ -55,7 +55,6 @@ def verify_tier_vocabulary(repo_root: Path) -> VerificationResult:
     details.append(f"{tags_seen} tier tags across {len(files)} Markdown files use the shared enum")
     return VerificationResult(
         category="Evidentiary Tier Vocabulary",
-        passed=(len(errors) == 0),
         errors=errors,
         details=details,
     )

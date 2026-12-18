@@ -16,7 +16,6 @@ def verify_asset_isolation(repo_root: Path) -> VerificationResult:
     if not formats_dir.exists():
         return VerificationResult(
             category="Asset isolation",
-            passed=False,
             errors=[f"Directory does not exist: {formats_dir}"],
             details=[],
         )
@@ -51,7 +50,6 @@ def verify_asset_isolation(repo_root: Path) -> VerificationResult:
 
     return VerificationResult(
         category="Asset isolation",
-        passed=(len(errors) == 0),
         errors=errors,
         details=details,
     )

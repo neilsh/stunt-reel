@@ -16,6 +16,7 @@ if str(SCRIPTS_DIR) not in sys.path:
 import shape_diff  # noqa: E402
 
 from stunt_reel import parity_pipeline  # noqa: E402
+from stunt_reel.images import load_rgb  # noqa: E402
 
 
 def _shape(shape_id: str, hash_: str | None = None, error: str | None = None) -> dict[str, object]:
@@ -75,7 +76,7 @@ def test_the_sheet_has_a_row_per_changed_shape_and_a_panel_per_value(tmp_path: P
     _write_views(after, [_shape("0001", "a"), _shape("0002", error="stopped")], (0, 0, 255))
     sheet = tmp_path / "sheet.png"
     shape_diff.draw_sheet([before, after], ["A=0", "A=1"], ["0001", "0002"], sheet)
-    image = shape_diff._load_rgb(sheet)
+    image = load_rgb(sheet)
     head, gap = shape_diff.HEADER, shape_diff.GAP
     assert image.size == (4 * 2 + gap, head + 3 * 2 + gap)
     strip = {image.getpixel((x, y)) for x in range(image.width) for y in range(head)}
@@ -124,7 +125,7 @@ def test_main_runs_shape_views_per_value_and_draws_only_the_changes(
     assert lines[0] == "1 of 2 shapes changed: 7F02"
     sheet = tmp_path / shape_diff.DIFF_DIR / "sheet.png"
     assert lines[1] == str(sheet)
-    assert shape_diff._load_rgb(sheet).size == (4 * 2 + shape_diff.GAP, shape_diff.HEADER + 3)
+    assert load_rgb(sheet).size == (4 * 2 + shape_diff.GAP, shape_diff.HEADER + 3)
     assert lines[2] == "panels: DBG_FLIP=0 | DBG_FLIP=1"
 
 

@@ -27,7 +27,6 @@ def verify_file_presence(repo_root: Path) -> VerificationResult:
 
     return VerificationResult(
         category="File Presence",
-        passed=(len(errors) == 0),
         errors=errors,
         details=details,
     )
