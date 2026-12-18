@@ -29,8 +29,8 @@ pub struct Params {
     pub kind: Kind,
 }
 
-/// The blue steel ladder, legs and hand rails.
-const BLUE: Colour = Colour::rgb(48, 80, 160);
+/// The green steel ladder, legs and hand rails.
+const FRAME: Colour = Colour::rgb(52, 128, 84);
 /// The wooden platform.
 const WOOD: Colour = Colour::rgb(160, 112, 72);
 /// The red chute, lips and run-out.
@@ -68,7 +68,7 @@ fn slide(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             [x(fx), y0, z(0.06)],
             0.95 * height,
             0.06 * width,
-            BLUE,
+            FRAME,
         ));
     }
     add(m, budget, rails);
@@ -82,7 +82,7 @@ fn slide(bounds: Box3, budget: &mut Budget, m: &mut Model) {
                 [0.0, 0.0, 1.0],
                 0.03 * width,
             ),
-            BLUE,
+            FRAME,
             Look::Flat,
         );
     }
@@ -102,7 +102,7 @@ fn slide(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             [x(fx), y0, z(0.20)],
             0.70 * height,
             0.06 * width,
-            BLUE,
+            FRAME,
         ));
     }
     add(m, budget, legs);
@@ -112,13 +112,13 @@ fn slide(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         &mut rails,
         [x(0.08), y(0.88), z(0.04)],
         [x(0.12), y(0.92), z(0.22)],
-        BLUE,
+        FRAME,
     );
     push_box(
         &mut rails,
         [x(0.88), y(0.88), z(0.04)],
         [x(0.92), y(0.92), z(0.22)],
-        BLUE,
+        FRAME,
     );
     add(m, budget, rails);
 
@@ -160,7 +160,7 @@ fn slide(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             [x(fx), y0, z(0.96)],
             0.07 * height,
             0.04 * width,
-            BLUE,
+            FRAME,
         ));
     }
     add(m, budget, run_out);

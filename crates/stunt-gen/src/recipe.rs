@@ -239,7 +239,7 @@ register_recipes!(
     crate::recipes::ramp::Ramp,
     crate::recipes::bin::Bin,
     crate::recipes::wall::Wall,
-    crate::recipes::arched_bridge::ArchedBridge,
+    crate::recipes::bridge::Bridge,
     crate::recipes::fence::Fence,
     crate::recipes::playground::Playground,
 );
@@ -413,7 +413,7 @@ mod tests {
     #[test]
     fn an_unknown_recipe_names_the_known_ones() {
         let value: toml::Value = toml::from_str("x = 1").unwrap();
-        let err = check_row("bridge", value).unwrap_err();
+        let err = check_row("not_a_recipe", value).unwrap_err();
         assert!(err.to_string().contains("tree"), "{err}");
     }
 
@@ -429,7 +429,7 @@ mod tests {
                 "ramp",
                 "bin",
                 "wall",
-                "arched_bridge",
+                "bridge",
                 "fence",
                 "playground",
             ]

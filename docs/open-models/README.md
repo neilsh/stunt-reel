@@ -36,6 +36,11 @@ So a colour can land on another hue than the one drafted.
 - The modern look draws a pack model's own corner colours instead of a palette index, but still gives each the hue and chroma of its nearest anchor, so the same snaps apply ([modern look](../modern-look.md)).
 - Check every new colour on a prop sheet beside the game shape; a snap seen on a sheet but not yet tested goes on the family's issue, and joins this list with its test.
   The retro's other snaps (light olive to vivid green, grey-green, 64-67 and 102-108) have no test yet, so they are not rules here.
+- A recipe takes a role's colour from [`swatch`](../../crates/stunt-gen/src/colour.rs).
+  A local constant is allowed only for a per-prop likeness colour or a colour no role names, with a comment saying why.
+  Variety comes from `swatch::X.darker(..)` or `.lighter(..)`, or from row values.
+  Blue never goes on a level face unless it is water: a level face below the eye in a water-ramp blue (entries 136-143) draws as rippling water in the modern look.
+  Add a role when a second recipe needs it.
 
 ## Three sample rows first
 
