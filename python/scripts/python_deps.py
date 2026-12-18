@@ -12,53 +12,24 @@ is added here.
 from __future__ import annotations
 
 import re
+import sys
 import tomllib
 from pathlib import Path
 from typing import Any
 lazy from collections.abc import Callable
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from stunt_reel.lock_policy import ISSUE_URL_PREFIX, external_packages, ignores
+
 _SOURCES = frozenset({"License-Expression", "License", "classifier", "licence-file"})
 _TOKEN_RE = re.compile(r"\(|\)|[A-Za-z0-9][A-Za-z0-9.:+\-]*")
-_APPROVAL_PREFIX = "https://github.com/neilsh/stunt-reel/issues/"
 
 
 def allowed(deny_toml: Path) -> frozenset[str]:
     """The `[licenses].allow` identifiers in *deny_toml*."""
     data: dict[str, Any] = tomllib.loads(deny_toml.read_text(encoding="utf-8"))
     return frozenset(str(x) for x in (data.get("licenses") or {}).get("allow") or [])
-
-
-# `tests/test_module_layers.py` forbids a script importing another script, so the lock
-# reading and ignore validation mirror `py_deps_audit` here instead of importing it.
-def _external_packages(lock: Path) -> list[tuple[str, str]]:
-    """The `(name, version)` of each locked package that is not editable or virtual."""
-    data: dict[str, Any] = tomllib.loads(lock.read_text(encoding="utf-8"))
-    return [
-        (str(pkg["name"]), str(pkg["version"]))
-        for pkg in data.get("package", [])
-        if "editable" not in (pkg.get("source") or {})
-        and "virtual" not in (pkg.get("source") or {})
-    ]
-
-
-def _validate_ignores(policy: Path) -> None:
-    """Raise `ValueError` naming a malformed `[advisories].ignore` row of *policy*."""
-    data = tomllib.loads(policy.read_text(encoding="utf-8"))
-    for raw in (data.get("advisories") or {}).get("ignore") or []:
-        if not isinstance(raw, dict):
-            raise ValueError(f"bad [advisories].ignore row {raw!r}: not a table")  # noqa: TRY004
-        ident = raw.get("id")
-        reason = raw.get("reason")
-        issue = raw.get("issue")
-        if not (isinstance(ident, str) and ident.strip()):
-            raise ValueError(f"bad [advisories].ignore row {raw!r}: empty id")
-        if not (isinstance(reason, str) and reason.strip()):
-            raise ValueError(f"bad [advisories].ignore row {ident!r}: empty reason")
-        if not (
-            isinstance(issue, str)
-            and re.fullmatch(r"https://github\.com/neilsh/stunt-reel/issues/\d+", issue)
-        ):
-            raise ValueError(f"bad [advisories].ignore row {ident!r}: bad issue {issue!r}")
 
 
 def _tokens(expression: str) -> list[str]:
@@ -173,16 +144,18 @@ def problems(root: Path) -> list[str]:
     out: list[str] = []
     allow = allowed(root / "deny.toml")
     policy = _load(root / "python-deps.toml")
-    rows: list[dict[str, Any]] = policy.get("package") or []
+    rows: list[dict[str, Any]] = [
+        {"name": name, **entry} for name, entry in (policy.get("package") or {}).items()
+    ]
     exceptions: list[dict[str, Any]] = policy.get("exception") or []
     excluded: list[dict[str, Any]] = policy.get("excluded") or []
 
     try:
-        _validate_ignores(root / "python-deps.toml")
+        ignores(root / "python-deps.toml")
     except ValueError as error:
         out.append(str(error))
 
-    locked = _external_packages(root / "uv.lock")
+    locked = external_packages(root / "uv.lock")
     locked_set = set(locked)
     row_keys: list[tuple[str, str]] = []
     for row in rows:
@@ -211,7 +184,7 @@ def problems(root: Path) -> list[str]:
         approval = exc.get("approval")
         if not (isinstance(approval, str) and approval.strip()):
             out.append(f"{name}: [[exception]] has an empty approval")
-        elif not approval.startswith(_APPROVAL_PREFIX):
+        elif not approval.startswith(ISSUE_URL_PREFIX):
             out.append(f"{name}: [[exception]] approval {approval!r} is not an issue URL")
         pkg_row = by_name.get(name)
         if pkg_row is None:
@@ -276,7 +249,7 @@ def main() -> int:
         for problem in found:
             print(problem)
         return 1
-    locked = len(_external_packages(root / "uv.lock"))
+    locked = len(external_packages(root / "uv.lock"))
     excluded = len(_load(root / "python-deps.toml").get("excluded") or [])
     print(f"[py-licences] {locked} packages, {excluded} excluded, all allowed")
     return 0

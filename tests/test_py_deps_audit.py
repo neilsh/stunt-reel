@@ -23,6 +23,8 @@ sys.path.insert(0, str(ROOT / "python" / "scripts"))
 
 import py_deps_audit as audit  # noqa: E402
 
+from stunt_reel import lock_policy  # noqa: E402
+
 CVSS_98 = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
 CVSS_75 = "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
 CVSS_70 = "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:L/A:L"
@@ -221,32 +223,47 @@ def test_a_malicious_advisory_is_critical_without_a_fetch(adv: dict[str, Any]) -
     assert lines[0].startswith("FAIL")
 
 
+def _ignore(ident: str) -> lock_policy.Ignore:
+    return lock_policy.Ignore(
+        id=ident, reason="accepted-risk", issue="https://github.com/neilsh/stunt-reel/issues/1"
+    )
+
+
+def _judge(
+    advs: list[dict[str, Any]],
+    records: dict[str, Any],
+    rows: list[lock_policy.Ignore] | None = None,
+    rc: int = 1,
+    audited: int = 43,
+    statuses: list[dict[str, Any]] | None = None,
+) -> tuple[int, list[str]]:
+    return audit.judge(rc, _payload(advs, statuses, audited=audited), 43, rows or [], records.get)
+
+
 def test_judge_clean() -> None:
-    code, lines = audit.judge(0, _payload([]), 43, [], _no_records)
+    code, lines = _judge([], {}, rc=0)
     assert code == 0
     assert lines[-1] == "[audit-py] 43 packages: 0 failing, 0 reported, 0 ignored"
 
 
-def test_judge_moderate_and_low_do_not_fail() -> None:
-    records = {"GHSA-mod": _record("MODERATE"), "GHSA-low": _record("LOW")}
-    code, lines = audit.judge(
-        1, _payload([_advisory("GHSA-mod"), _advisory("GHSA-low")]), 43, [], records.get
-    )
-    assert code == 0
-    assert [line.split()[0] for line in lines[:2]] == ["report", "report"]
-
-
-def test_judge_high_plus_low_fails() -> None:
-    records = {"GHSA-high": _record("HIGH"), "GHSA-low": _record("LOW")}
-    code, lines = audit.judge(
-        1, _payload([_advisory("GHSA-high"), _advisory("GHSA-low")]), 43, [], records.get
-    )
-    assert code == 1
-    assert [line.split()[0] for line in lines[:2]] == ["FAIL", "report"]
+@pytest.mark.parametrize(
+    ("ids", "expected_code", "kinds"),
+    [
+        (["GHSA-mod", "GHSA-low"], 0, ["report", "report"]),
+        (["GHSA-high", "GHSA-low"], 1, ["FAIL", "report"]),
+    ],
+    ids=["moderate-and-low", "high-and-low"],
+)
+def test_judge_mixed_severities(ids: list[str], expected_code: int, kinds: list[str]) -> None:
+    labels = {"GHSA-mod": "MODERATE", "GHSA-high": "HIGH", "GHSA-low": "LOW"}
+    records = {ident: _record(labels[ident]) for ident in ids}
+    code, lines = _judge([_advisory(i) for i in ids], records)
+    assert code == expected_code
+    assert [line.split()[0] for line in lines[:2]] == kinds
 
 
 def test_judge_missing_own_record_exits_2() -> None:
-    code, lines = audit.judge(1, _payload([_advisory("GHSA-gone")]), 43, [], _no_records)
+    code, lines = _judge([_advisory("GHSA-gone")], {})
     assert code == 2
     assert "GHSA-gone" in lines[0]
 
@@ -261,25 +278,13 @@ def test_judge_fetch_error_exits_2() -> None:
 
 
 def test_judge_ignore_by_alias_and_by_id() -> None:
-    row = audit.Ignore(
-        id="CVE-404",
-        reason="accepted-risk",
-        issue="https://github.com/neilsh/stunt-reel/issues/1",
-    )
     records = {"PYSEC-none": _record(), "CVE-404": None}
-    code, lines = audit.judge(
-        1, _payload([_advisory("PYSEC-none", ["CVE-404"])]), 43, [row], records.get
-    )
+    code, lines = _judge([_advisory("PYSEC-none", ["CVE-404"])], records, [_ignore("CVE-404")])
     assert code == 0
     assert lines[0].startswith("ignored")
     assert "reason: accepted-risk" in lines[0]
-    assert row.issue in lines[0]
-
-    row2 = audit.Ignore(
-        id="GHSA-high", reason="r", issue="https://github.com/neilsh/stunt-reel/issues/1"
-    )
-    code, lines = audit.judge(
-        1, _payload([_advisory("GHSA-high")]), 43, [row2], {"GHSA-high": _record("HIGH")}.get
+    code, lines = _judge(
+        [_advisory("GHSA-high")], {"GHSA-high": _record("HIGH")}, [_ignore("GHSA-high")]
     )
     assert code == 0
     assert lines[0].startswith("ignored")
@@ -288,44 +293,26 @@ def test_judge_ignore_by_alias_and_by_id() -> None:
 def test_judge_ignore_by_display_id() -> None:
     adv = _advisory("PYSEC-x")
     adv["display_id"] = "GHSA-disp"
-    row = audit.Ignore(
-        id="GHSA-disp",
-        reason="accepted-risk",
-        issue="https://github.com/neilsh/stunt-reel/issues/1",
-    )
-    code, lines = audit.judge(1, _payload([adv]), 43, [row], {"PYSEC-x": _record("HIGH")}.get)
+    code, lines = _judge([adv], {"PYSEC-x": _record("HIGH")}, [_ignore("GHSA-disp")])
     assert code == 0
     assert lines[0].startswith("ignored")
     assert "reason: accepted-risk" in lines[0]
 
 
 def test_judge_unused_ignore_warns_without_failing() -> None:
-    row = audit.Ignore(
-        id="GHSA-absent", reason="r", issue="https://github.com/neilsh/stunt-reel/issues/1"
-    )
-    code, lines = audit.judge(0, _payload([]), 43, [row], _no_records)
+    code, lines = _judge([], {}, [_ignore("GHSA-absent")], rc=0)
     assert code == 0
     assert any(line.startswith("warning:") and "GHSA-absent" in line for line in lines)
 
 
 def test_judge_adverse_statuses() -> None:
-    code, lines = audit.judge(
-        0,
-        _payload([], [{"name": "fakepkg", "status": "quarantined", "reason": "r"}]),
-        43,
-        [],
-        _no_records,
-    )
+    quarantined = [{"name": "fakepkg", "status": "quarantined", "reason": "r"}]
+    code, lines = _judge([], {}, rc=0, statuses=quarantined)
     assert code == 1
     assert lines[0].startswith("FAIL")
     assert "fakepkg" in lines[0]
-    code, lines = audit.judge(
-        0,
-        _payload([], [{"name": "fakepkg", "status": "archived", "reason": "r"}]),
-        43,
-        [],
-        _no_records,
-    )
+    archived = [{"name": "fakepkg", "status": "archived", "reason": "r"}]
+    code, lines = _judge([], {}, rc=0, statuses=archived)
     assert code == 0
     assert lines[0].startswith("report")
 
@@ -346,7 +333,7 @@ def test_judge_bad_runs_exit_2(returncode: int, stdout: str) -> None:
 
 
 def test_judge_count_mismatch_names_both_counts() -> None:
-    code, lines = audit.judge(0, _payload([], audited=42), 43, [], _no_records)
+    code, lines = _judge([], {}, rc=0, audited=42)
     assert code == 2
     assert "42" in lines[0]
     assert "43" in lines[0]
@@ -358,34 +345,6 @@ def test_judge_exit_2_says_could_not_run() -> None:
     assert "could not run" in lines[0]
 
 
-@pytest.mark.parametrize(
-    ("body", "pattern"),
-    [
-        (
-            'ignore = [{id = "GHSA-x", issue = "https://github.com/neilsh/stunt-reel/issues/1"}]\n',
-            r"GHSA-x.*empty reason",
-        ),
-        (
-            'ignore = [{id = "", reason = "r", issue = "https://github.com/neilsh/stunt-reel/issues/1"}]\n',
-            r"\{'id': ''.*empty id",
-        ),
-        (
-            'ignore = [{id = "GHSA-x", reason = "r", issue = "https://example.com/1"}]\n',
-            r"GHSA-x.*bad issue",
-        ),
-        (
-            'ignore = [{id = "GHSA-x", reason = "r", issue = "https://github.com/neilsh/stunt-reel/issues/1\\n"}]\n',
-            r"GHSA-x.*bad issue",
-        ),
-    ],
-)
-def test_ignores_rejects_a_malformed_row(tmp_path: Path, body: str, pattern: str) -> None:
-    policy = tmp_path / "python-deps.toml"
-    policy.write_text(f"[advisories]\n{body}", encoding="utf-8")
-    with pytest.raises(ValueError, match=pattern):
-        audit.ignores(policy)
-
-
 def test_command() -> None:
     bare = audit.command(None)
     assert "audit-command,json-output" in bare
@@ -394,17 +353,6 @@ def test_command() -> None:
     with_service = audit.command("http://127.0.0.1:1")
     assert with_service[-2:] == ["--service-url", "http://127.0.0.1:1"]
     assert "--ignore" not in with_service
-
-
-def test_external_packages_drops_editable_and_virtual(tmp_path: Path) -> None:
-    lock = tmp_path / "uv.lock"
-    lock.write_text(
-        'version = 1\n\n[[package]]\nname = "ext"\nversion = "1.0"\nsource = { registry = "https://pypi.org/simple" }\n\n'
-        '[[package]]\nname = "local"\nversion = "0.1"\nsource = { editable = "." }\n\n'
-        '[[package]]\nname = "root"\nversion = "0.1"\nsource = { virtual = "." }\n',
-        encoding="utf-8",
-    )
-    assert audit.external_packages(lock) == [("ext", "1.0")]
 
 
 def test_the_live_ci_deny_job_and_mise_task_are_wired() -> None:

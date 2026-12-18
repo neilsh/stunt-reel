@@ -260,3 +260,10 @@ depends_on = ["stunt_reel.open_props"]
 path = "stunt_reel.bake_env"
 layer = "tooling"
 depends_on = []
+
+# Tooling: lock_policy, the uv.lock reading and advisory-ignore validation shared by the two
+# Python dependency scripts (#2599); standard library only.
+[[modules]]
+path = "stunt_reel.lock_policy"
+layer = "tooling"
+depends_on = []

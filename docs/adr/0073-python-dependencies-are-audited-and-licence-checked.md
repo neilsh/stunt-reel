@@ -36,7 +36,7 @@ The other three were numpy (`BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0`
 ## Decision
 
 * **(a) Licences are checked offline, against the Rust allow-list.**
-  [`python-deps.toml`](../../python-deps.toml) holds one `[[package]]` row per locked external package: name, version, SPDX expression, and where the expression was read (`License-Expression`, `License`, `classifier` or `licence-file`).
+  [`python-deps.toml`](../../python-deps.toml) holds one `[package]` entry per locked external package, keyed by name: version, SPDX expression, and where the expression was read (`License-Expression`, `License`, `classifier` or `licence-file`).
   [`python/scripts/python_deps.py`](../../python/scripts/python_deps.py) judges each expression (`AND`, `OR`, `WITH`, parentheses) against `deny.toml`'s `[licenses].allow`, read from that file rather than copied.
   D2 adds `0BSD`, `MIT-CMU` and `PSF-2.0` to that list, so every row passes on the list alone.
   A per-package `[[exception]]` (`name`, `licences`, `approval`) may allow a licence its row uses; there are none.
@@ -93,5 +93,5 @@ The other three were numpy (`BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0`
 * A uv bump that changes the preview JSON schema fails the audit with exit 2 until the wrapper is updated.
 * About 1.5% of advisories arrive unrated, by the 2026-12-18 export; each needs a person to read it and add an ignore row, or a fix.
 * A lock change must extend the census in the same change, or the test suite fails naming the package.
-* `python_deps.py` repeats the lock reading and ignore-row validation of `py_deps_audit.py` instead of importing them, because [`tests/test_module_layers.py`](../../tests/test_module_layers.py) forbids one script importing another outside the bare-interpreter libraries; a change to either rule changes both files.
+* `python_deps.py` and `py_deps_audit.py` share the lock reading and ignore-row validation in [`stunt_reel.lock_policy`](../../python/stunt_reel/lock_policy.py), so a change to either rule changes one file.
 * No scheduled run exists: an advisory published against an unchanged lock is reported only when a later run of the `deny` job meets it.
