@@ -1,9 +1,7 @@
 //! The models of the landmark kinds.
 
-use crate::prelude::*;
-use core::f32::consts::TAU;
-
 use crate::parts::cable::strut;
+use crate::prelude::*;
 use crate::solid::{Caps, taper_box};
 
 use super::{add, add_box, part};
@@ -98,19 +96,8 @@ fn add_arch(
     }
 }
 
-/// The corners of a `sides`-gon with half extents `r` about `c`, as `[x, y]` shares, turned half
-/// a step so its top and bottom edges are flat.
-fn polygon(c: [f32; 2], r: [f32; 2], sides: u8) -> Vec<[f32; 2]> {
-    (0..sides)
-        .map(|k| {
-            let angle = TAU * (f32::from(k) + 0.5) / f32::from(sides);
-            [c[0] + r[0] * angle.cos(), c[1] + r[1] * angle.sin()]
-        })
-        .collect()
-}
-
 /// The Bulldog Cafe in `b`, facing `+z`, after the replica at the Idle Hour café: a round white
-/// bulldog with a big ten-sided head, ringed round eyes, a dark frowning jowl line and black
+/// bulldog with a big ten-sided head, square ringed eyes, a dark frowning jowl line and black
 /// nose over a white muzzle, small ears, a pipe held at the left of the mouth, thick front legs
 /// either side of an arched green glazed doorway, and splayed paws with toes.
 /// Spends `budget` in the order below, so the last pieces drop first.
@@ -205,30 +192,22 @@ pub(super) fn bulldog_cafe(b: Box3, budget: &mut Budget, m: &mut Model) {
         swatch::BLACK,
     );
     for cx in [0.31f32, 0.69] {
-        add_front(
-            m,
-            budget,
-            b,
-            &polygon([cx, 0.71], [0.12, 0.10], 8),
-            [0.90, 0.912],
-            MASK,
-        );
-        add_front(
-            m,
-            budget,
-            b,
-            &polygon([cx, 0.71], [0.085, 0.07], 8),
-            [0.912, 0.924],
-            swatch::WHITE,
-        );
-        add_front(
-            m,
-            budget,
-            b,
-            &polygon([cx + 0.015 * (0.5 - cx).signum(), 0.71], [0.04, 0.035], 6),
-            [0.924, 0.936],
-            swatch::BLACK,
-        );
+        let nudge = 0.015 * (0.5 - cx).signum();
+        for (half, z, colour) in [
+            ([0.115, 0.095], [0.90, 0.912], MASK),
+            ([0.08, 0.065], [0.912, 0.924], swatch::WHITE),
+            ([0.04, 0.035], [0.924, 0.936], swatch::BLACK),
+        ] {
+            let dx = if colour == swatch::BLACK { nudge } else { 0.0 };
+            add_box(
+                m,
+                budget,
+                b,
+                [cx + dx - half[0], 0.71 - half[1], z[0]],
+                [cx + dx + half[0], 0.71 + half[1], z[1]],
+                colour,
+            );
+        }
     }
     for flip in [-1.0f32, 1.0] {
         let x = |dx: f32| 0.5 + flip * dx;
