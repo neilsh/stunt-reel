@@ -6,11 +6,14 @@ Every implementer brief, first task or review fix, is self-contained: a follow-u
 Give the issue or PR number, the branch and base and, for a fix, the review comment's URL.
 The coordinator reads no issue body, so the worker reads the issue or PR and its comments itself (the triage comment's Agent Brief or any `## Tentative plan` comment holds the files in scope and the acceptance criteria) and the brief does not restate them.
 State the stop as an absolute UTC time (`stop at 11:45 UTC`), never a duration; the worker runs `mise run now` (the same command in Bash and PowerShell) and quotes its output before deciding it is out of time.
+For render-based work, name the exact render command and a control check showing the change is visible (for example a flag that must change the frame) in the brief.
 Then copy in this checklist:
 
 1. Run `mkdir -p build/scratch` first, since a fresh worktree has no `build/` and a scratch file written there fails with "No such file or directory".
    A dsh worker reads [`docs/harness-setup.md` § DSH](../../../docs/harness-setup.md#dsh) first; in a cloud session (`CLAUDE_CODE_REMOTE=true`), every worker first reads [`cloud.md`](../working-in-an-environment/cloud.md).
 2. Iterate with `mise run fix`, `mise run test-py -- <file>`, `mise run check-py` (the gate's Python half: lint, types and tests) and `mise run check-rust` (its Rust half; run Rust checks through it), running the half each edit touches after that edit; after editing `research/` or `docs/`, run `mise run check-docs` before the full gate, which catches an evergreen page linking into `work/`; run the full `mise run check` once, before committing (the #1166 worker ran it 18 times, and 6 runs failed on clippy pedantic lints).
+   A worker that gets identical output after an edit stops and checks its render path before trying another edit.
+   For render-based work, if the brief names no render command, ask before rendering.
    Read gate logs and large files in ranges.
    Keep the turn open while a build, render or sweep runs, since a dsh worker whose turn ends mid-run stalls the item until the coordinator notices (a Claude worker is re-invoked when the run ends): wait inside the turn with a loop that polls for the process's exit, then read its log (in Claude Code, Monitor with an until-loop; the harness blocks a bare `sleep N`).
    Never poll for a log line, since a run that fails early may never print it: a worker waited 90 minutes on a failed WSL parity run on 2026-11-29.
@@ -36,6 +39,7 @@ Then copy in this checklist:
 8. Before reporting a test failure as pre-existing or sandbox-only, rerun those test ids on `origin/main` from the same shell and quote the result: on 2026-11-29 two dsh workers reported dozens of such failures in suites that then passed in full.
    Get an `origin/main` copy that writes nothing under your checkout's `.git`: `git clone -q --shared --no-checkout . build/scratch/main-copy`, then `git -C build/scratch/main-copy checkout -q --detach "$(git rev-parse origin/main)"`, then run `mise run test-py -- <ids>` from that copy; its first test run fills its own uv cache, which needs the network.
    Report in about 10 lines, because the coordinator keeps the report in its context: what changed, the gate's result, each acceptance item met or not, `Fixes` or `Part of`, whether the item needs an ADR, a human choice or another machine, and anything left undone.
+   A data or asset task's closeout names the store checked: repo pins, the R2 bucket (and how, e.g. a signed HEAD request per key), or the local data root.
    A Haiku builder that stops on the [`harness.md`](../../../docs/harness.md#policy-any-agent) conditions puts `stopped: <reason>: <clause>` in its report, naming what was missing.
    An Orca worker sends it with `orca orchestration send` ([`coordinator.md`](coordinator.md#orca-orchestration-flags), § DSH), a subagent or T3 Code child in its final reply.
    On a PR whose diff touches a rule 5 path (step 5), commit but do not push, for a first commit and for every later fix or merge: the coordinator pushes after the fresh review and opens the PR, so also write the PR body (step 6) to `build/scratch/<name>.md` and report the commit SHA, the PR title (the commit subject for a single commit, ending `(#N)`) and the body file's absolute path, since the coordinator opens the PR from another checkout ([`pr-and-filing.md`](pr-and-filing.md) step 1).
@@ -60,6 +64,8 @@ A `status:needs-plan` dispatch runs read-only on an available `heavy` model from
 1. Read the issue body and comments (the coordinator has already claimed it with `status:in-progress` and `Claimed by planner <id>.`).
 2. Investigate read-only with no branch, code edits or PR, and verify every `file:line` and figure against the checkout ("Cite what you read", [`issue-tracker.md`](../../../docs/agents/issue-tracker.md#conventions)).
 3. Write `build/scratch/plan-<N>.md` starting with `## Tentative plan`: files in scope, concrete approach, acceptance criteria, verification commands, recommended `area:`/`type:` updates, one `model-tier:` and any `model-context:` labels, and open decisions with recommendations.
+   A plan for render-based work names the exact render command and a control check showing the change is visible (for example a flag that must change the frame).
+   It also says to stop and check the render path before another edit when an edit yields identical output.
    A plan for an open-model issue cites the [open-models brief](../../../docs/open-models/README.md) and says how its rows meet it; a second family of a new modelling stack names the pilot's go, and a new family says it posts the three-row sample first and waits for Neil's go (§ Three sample rows first).
    Add or fix missing `area:`/`type:` labels if needed; never overwrite `priority:`.
    Apply the model labels when posting, swapping an existing `model-tier:` rather than adding a second.
