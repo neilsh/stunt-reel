@@ -229,6 +229,10 @@ class VerificationResult:
     """Diagnostic outcome of catalog verification checks."""
 
     category: str
-    passed: bool
     errors: list[str] = field(default_factory=list)
     details: list[str] = field(default_factory=list)
+
+    @property
+    def passed(self) -> bool:
+        """Whether the check recorded no errors."""
+        return not self.errors

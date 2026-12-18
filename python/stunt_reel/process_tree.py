@@ -28,7 +28,6 @@ __all__ = [
     "end",
     "kill_tree",
     "process_names",
-    "run",
     "run_status",
     "spawn",
     "stuntreel_running",
@@ -135,18 +134,6 @@ def wait_status(
         end(proc, reap)
         raise
     return proc.returncode, output or "", False
-
-
-def run(
-    argv: Sequence[str],
-    timeout: float | None,
-    *,
-    cwd: Path | None = None,
-    env: Mapping[str, str] | None = None,
-) -> tuple[int, str]:
-    """Run *argv* to completion or *timeout*; returns ``(exit code, combined output)``."""
-    code, output, _timed_out = run_status(argv, timeout, cwd=cwd, env=env)
-    return code, output
 
 
 def run_status(

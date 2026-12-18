@@ -9,7 +9,7 @@
 # admission = "baseline"; the seeded baseline set is pinned in
 # tests/test_dependency_admissions.py, so a new dependency cannot take the
 # baseline exemption. Licence checking stays with deny.toml for Rust and
-# with issue #2599 for Python. mise.toml tool pins and the tools/* npm
+# with python-deps.toml (ADR 0073) for Python. mise.toml tool pins and the tools/* npm
 # projects are outside this first pass.
 
 [[admission]]

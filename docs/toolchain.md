@@ -35,6 +35,7 @@ CI keeps the never-panics guarantee with the fixed-seed tests in `crates/stunt-c
 
 The Python half runs on the standard library unless a dependency earns its place.
 [ADR 0010](adr/0010-python-scripts-may-take-well-established-dependencies.md) holds the bar: wheels on every CI platform, typed, an acceptable licence, and a release within about two years, with the admitting ADR stating the job the dependency does and why the standard library cannot.
+Each locked package's licence is recorded in [`python-deps.toml`](../python-deps.toml) and checked against `deny.toml`'s allow-list by the test suite, and CI's `deny` job audits the lock for advisories ([ADR 0073](adr/0073-python-dependencies-are-audited-and-licence-checked.md)).
 The shipped `stunt_reel` wheel stays dependency-free; a tooling-only dependency belongs in the dev group, where `python/scripts/` can import it. pydantic, pydantic-settings and Typer were considered for the parity scripts and refused in that ADR.
 `jsonschema` and its typeshed stubs `types-jsonschema` are in the dev group for the parity conformance tests, admitted by [ADR 0048](adr/0048-the-python-parity-adapter-is-checked-against-a-generated-schema.md); `tomli-w` is there for the figures file `mise run sweep -- --record` writes, admitted by [ADR 0049](adr/0049-a-sweeps-figures-file-is-written-with-tomli-w.md); `tach` checks the package's module layers in `mise run check-layers`, admitted by [ADR 0050](adr/0050-the-python-packages-module-layers-are-checked-by-tach.md), which also keeps its `pyyaml` dependency out of the lock.
 

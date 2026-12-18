@@ -8,7 +8,8 @@ A failing run's last line says what to run next: `fix: mise run fix` when a form
 A GPU test that finds no usable adapter writes `[test] Skipping ...` straight to stderr, past `cargo test`'s capture, and passes; the gate counts those lines and prints `[gate] NOTE <n> adapter-test skip(s)` before the verdict when it counts any (some tests need a software adapter and skip on a GPU-only machine too); [Render on lavapipe](howto/render-on-lavapipe.md) names the driver that runs them.
 
 `mise run check` runs only what the branch touches ([ADR 0038](adr/0038-the-local-gate-runs-what-a-change-touches.md)).
-It reads the paths changed since the merge base with `origin/main` (with `main` when there is no `origin/main`), untracked files included, and sorts each one: `tests/fixtures/**` is other; `crates/**`, `Cargo.toml`, `Cargo.lock`, `deny.toml`, `rustfmt.toml`, `clippy.toml` and `research/parity/measurement/report-fields.md` (a Rust test reads it) are Rust; `*.py`, `pyproject.toml`, `uv.lock`, `tach.toml`, `prek.toml`, `research/parity/**/*.toml` and the non-`.md`/`.ksy` data under `research/parity/{error-examples,expected,readouts}/` are Python; `*.md`, `*.ksy`, `tools/dosbox-x/plans/**/*.toml` and a work folder's data files (`.avi`, `.csv`, `.diff`, `.json`, `.mkv`, `.mp4`, `.patch`, `.png`, `.toml`, `.txt`, `.webm`, `.xz`, except a `Cargo.toml`) are docs; anything else is other.
+It reads the paths changed since the merge base with `origin/main` (with `main` when there is no `origin/main`), untracked files included.
+The gate sorts each changed path into Rust, Python, docs or other: [ADR 0038](adr/0038-the-local-gate-runs-what-a-change-touches.md) gives the reasons and [`gate.py`'s `classify`](../python/scripts/gate.py) the exact rules.
 Rust paths run the Rust half, Python paths the Python half, and a run without the Python half adds the docs half.
 It runs the full gate, and prints why, on `mise run check -- --full`, when `CI` is set, for any other path, when nothing changed, and when git cannot say (neither `origin/main` nor `main`); `-- --base <ref>` counts from another branch.
 The gate prints its scope and the paths behind it first.
@@ -33,6 +34,7 @@ Routine CI therefore loses Windows-native Rust compile, link and runtime coverag
 `workflow_dispatch` runs every job a push to `main` runs, with the full `check-windows` in place of the smoke suite, on any branch: `gate.py all --full`, so every Rust and Python step — format, lint, module layers, typecheck, rustdoc, both test suites in parallel, the no-default-features matrix and the wasm32 check — with the Kaitai compiler and prek required; GPU tests skip without a driver.
 Run `workflow_dispatch` on the branch before merging a change that touches Windows toolchains, linking or platform behaviour.
 A separate job checks the declared MSRV (`1.100`), with a Cargo cache keyed on the lockfile and that toolchain, skipping on pull requests when `Cargo.toml`'s `rust-version` and `mise.toml`'s rust pin name the same major.minor; the `deny` job enforces the Rust dependency policy with `cargo deny`, and audits the research site's Bun dependencies and the glTF validator's npm dependencies, failing on any advisory at high severity or above.
+It also audits `uv.lock` with `mise run audit-py` ([ADR 0073](adr/0073-python-dependencies-are-audited-and-licence-checked.md)).
 A `dependency-review` job compares the dependency graphs of a pull request's base and head on every pull request (docs-only included) and fails on high-severity advisories.
 A `coverage` job on Ubuntu, on pushes to `main` and manual runs but never on a pull request ([issue #1776](https://github.com/neilsh/stunt-reel/issues/1776)), runs the Rust tests under coverage in three parallel parts (`mise run cov-rust-part` with `STUNT_GPU_PART` 0/2, 1/2 and 2/2: the workspace tests, then half the `gpu` tests each; [issue #1967](https://github.com/neilsh/stunt-reel/issues/1967)) and `cov-py` in the first, with lavapipe and `STUNT_REQUIRE_GPU=1`.
 A `coverage-report` job sums the parts' lcov tracefiles (`mise run cov-merge`), appends a Rust table with a row per crate and a Python table with a row per package to the job summary and keeps the lcov, XML and JSON files as an artifact ([issue #860](https://github.com/neilsh/stunt-reel/issues/860)).
@@ -74,7 +76,7 @@ The documented default stays 3 shards ([GPU tests](#gpu-tests)), unchanged by th
 
 ## Pages deploy
 
-The [Pages workflow](../.github/workflows/pages.yml) runs `mise run site-sbom` after `mise run site` to write the Rust workspace's merged CycloneDX JSON SBOM to `site/dist/sbom.cdx.json`, then `mise run site-checksums` after kit and film staging to write `site/dist/SHA256SUMS` covering every other file under `site/dist`.
+The [Pages workflow](../.github/workflows/pages.yml) runs `mise run player-release` after `mise run site` for the player zip, then `mise run site-sbom` to write the Rust CycloneDX SBOM `site/dist/sbom.cdx.json`, and `mise run site-checksums` after staging kit and films to write `site/dist/SHA256SUMS` covering the rest.
 On `main` pushes and `main` workflow dispatches it attests both files with `actions/attest-build-provenance`; pull requests skip the attestation.
 Verify the attestation with `gh attestation verify SHA256SUMS -R neilsh/stunt-reel` (or name `sbom.cdx.json` in place of `SHA256SUMS`).
 

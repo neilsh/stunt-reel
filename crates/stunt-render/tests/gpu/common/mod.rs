@@ -250,10 +250,7 @@ pub(crate) fn gpu_or_skip(scene: &FilmScene) -> Option<TestRenderer> {
 pub(crate) fn gpu_or_skip_with(scene: &FilmScene, size: PageSize) -> Option<TestRenderer> {
     gpu_or_skip_offscreen(
         scene,
-        Offscreen {
-            size,
-            ..Offscreen::default()
-        },
+        Offscreen::new(size.width, size.height),
         RenderOptions::default(),
     )
 }

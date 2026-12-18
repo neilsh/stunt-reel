@@ -51,7 +51,6 @@ __all__ = [
     "env_target",
     "is_link",
     "is_placeholder",
-    "link_points_at",
     "orphan_envs",
     "primary_checkout",
     "read_data_file",
@@ -403,14 +402,6 @@ def is_link(path: Path) -> bool:
 def is_placeholder(path: Path) -> bool:
     """True when git kept the directory alive with a ``.gitkeep`` and no data."""
     return all(entry.name == ".gitkeep" for entry in path.iterdir())
-
-
-def link_points_at(path: Path, target: Path) -> bool:
-    """True when *path* is a link that resolves to *target*."""
-    try:
-        return Path(os.path.realpath(path)) == target
-    except OSError:
-        return False
 
 
 #: Environment variable that carries the path into ``cmd``; see :func:`_shell_rmdir`.

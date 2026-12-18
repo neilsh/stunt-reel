@@ -10,6 +10,7 @@ import { FpsMeter, formatFps } from "./fps";
 import { effectiveOrder, FitGeneration, orderZipsToFetch, zipsToFetch, type LazyZip, type OrderZip } from "./lazy-packs";
 import { isDefaultPacks, movePack, readPacks, serializePacks, setKept, type PackSetting } from "./packs";
 import { createPreviewStrip, type PreviewStrip } from "./previews";
+import { libraryBase } from "./remote";
 import { filmId, holdFilm, ownLabel, sortOwnFiles, type Held, type OwnFile, type OwnFilm } from "./own/files";
 import { chosenFiles, droppedFiles } from "./own/pick";
 
@@ -978,7 +979,10 @@ async function startLibrary() {
     const response = await fetch(document.body.dataset.catalogueUrl!);
     if (!response.ok) throw new Error(`${response.status}`);
     const catalogue = readCatalogue(await response.json());
-    const base = new URL(import.meta.env.BASE_URL.replace(/\/?$/, "/"), location.href).href;
+    // A release copy's data-remote-base points the library at our site, which serves the kit,
+    // the catalogue and the films; on our site it is empty and the page's own base serves them.
+    const pageBase = new URL(import.meta.env.BASE_URL.replace(/\/?$/, "/"), location.href).href;
+    const base = libraryBase(document.body.dataset.remoteBase, pageBase);
     const caches = (globalThis as { caches?: CachesLike }).caches;
     const cache = new FilmCache(caches ?? noCaches, base);
     library = new Library({ catalogue, cache, base, play: playFromLibrary, playOwn: playOwnFromLibrary, say });
@@ -1313,6 +1317,8 @@ document.addEventListener("keydown", (event) => {
  * those of earlier deploys. Needs a secure context; without one the player works online only.
  */
 async function enableOffline() {
+  // A release copy has no service worker: it carries no kit or films to cache (#2428).
+  if (document.body.dataset.remoteBase) return;
   if (!("serviceWorker" in navigator)) return;
   const base = import.meta.env.BASE_URL.replace(/\/?$/, "/");
   try {

@@ -41,6 +41,7 @@ paths = [
     "stunt_reel.flm_walk",
     "stunt_reel.git_env",
     "stunt_reel.hashing",
+    "stunt_reel.images",
     "stunt_reel.link",
     "stunt_reel.parity_artifacts",
     "stunt_reel.parity_layout",
@@ -219,6 +220,13 @@ path = "stunt_reel.site_checksums"
 layer = "tooling"
 depends_on = []
 
+# Tooling: player_release, the downloadable player zip the Pages build publishes beside the
+# player (#2428): standard library only.
+[[modules]]
+path = "stunt_reel.player_release"
+layer = "tooling"
+depends_on = []
+
 # Tooling: wasm_build, the wasm tasks' wasm-bindgen pin check and the player build's
 # reproducible epoch and path remapping (#2610): standard library only.
 [[modules]]
@@ -258,5 +266,12 @@ depends_on = ["stunt_reel.open_props"]
 # documented sand3d bake setup (#2606); standard library only.
 [[modules]]
 path = "stunt_reel.bake_env"
+layer = "tooling"
+depends_on = []
+
+# Tooling: lock_policy, the uv.lock reading and advisory-ignore validation shared by the two
+# Python dependency scripts (#2599); standard library only.
+[[modules]]
+path = "stunt_reel.lock_policy"
 layer = "tooling"
 depends_on = []

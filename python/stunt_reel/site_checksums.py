@@ -7,36 +7,25 @@ per file sorted by relative path so the manifest is deterministic.
 
 from __future__ import annotations
 
-import hashlib
 from typing import TYPE_CHECKING
+
+from stunt_reel.hashing import file_sha256
 
 if TYPE_CHECKING:
     from collections.abc import Iterable
     from pathlib import Path
 
-__all__ = ["MANIFEST_NAME", "manifest_entries", "manifest_text", "sha256_file", "write_manifest"]
+__all__ = ["MANIFEST_NAME", "manifest_entries", "manifest_text", "write_manifest"]
 
 #: The manifest's name at the site root; it never covers itself.
 MANIFEST_NAME = "SHA256SUMS"
-
-#: Bytes read per chunk when hashing; large site assets are streamed.
-_CHUNK = 1 << 20
-
-
-def sha256_file(path: Path) -> str:
-    """The lowercase hex SHA-256 of *path*'s bytes."""
-    digest = hashlib.sha256()
-    with path.open("rb") as stream:
-        while chunk := stream.read(_CHUNK):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def manifest_entries(root: Path) -> list[tuple[str, str]]:
     """Each file under *root* except the manifest itself as (relative posix path, sha256), sorted."""
     resolved = root.resolve()
     entries = [
-        (path.relative_to(resolved).as_posix(), sha256_file(path))
+        (path.relative_to(resolved).as_posix(), file_sha256(path))
         for path in resolved.rglob("*")
         if path.is_file()
     ]

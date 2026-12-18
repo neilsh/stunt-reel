@@ -25,20 +25,15 @@ that issue, not just any. Exit status: ``0`` for ``PASS``, ``1`` for
 from __future__ import annotations
 
 import argparse
-import os
 import sys
 from typing import TYPE_CHECKING
 
 from stunt_reel import pr_threads
-from stunt_reel.merge_bar import evaluate, graphql_pull, pull_files, rest_pull
+from stunt_reel.merge_bar import evaluate, graphql_pull, is_claude_code_cloud, pull_files, rest_pull
 from stunt_reel.pr_body import attribution_failures
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Sequence
-
-
-def _is_cloud() -> bool:
-    return os.environ.get("CLAUDE_CODE_REMOTE") == "true"
 
 
 def main(
@@ -64,7 +59,11 @@ def main(
         # REST, not `gh repo view`, which goes through GraphQL.
         repo = pr_threads._gh("api", "repos/{owner}/{repo}")["full_name"]
         owner, name = repo.split("/", 1)
-        pull = rest_pull(owner, name, args.number) if _is_cloud() else graphql_pull(args.number)
+        pull = (
+            rest_pull(owner, name, args.number)
+            if is_claude_code_cloud()
+            else graphql_pull(args.number)
+        )
         if pull:
             pull.files = pull_files(owner, name, args.number)
         nodes = pr_threads.read_threads(owner, name, args.number) if pull else None

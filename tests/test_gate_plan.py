@@ -185,6 +185,7 @@ def test_cargo_steps_share_a_lane_exactly_when_they_share_a_target_dir() -> None
         ("clippy.toml", "rust"),
         ("python/scripts/gate.py", "python"),
         ("uv.lock", "python"),
+        ("python-deps.toml", "python"),
         ("pyproject.toml", "python"),
         ("tach.toml", "python"),
         ("prek.toml", "python"),

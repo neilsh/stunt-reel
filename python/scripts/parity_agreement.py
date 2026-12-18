@@ -50,6 +50,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import labels
+from gh_api import GhError, gh_json
 
 from stunt_reel.class_agreement import (
     AGREEMENT_FILE,
@@ -124,24 +125,9 @@ def _output(argv: Sequence[str], cwd: Path) -> str | None:
     return text if done.returncode == 0 and text else None
 
 
-class GhError(RuntimeError):
-    """``gh`` failed or returned something other than JSON."""
-
-
 def _gh(*args: str) -> Any:
     """``gh api <args>``'s stdout parsed as JSON, run in the primary checkout."""
-    exe = shutil.which("gh")
-    if exe is None:
-        raise GhError("gh not found on PATH")
-    done = subprocess.run(  # noqa: S603 - gh with fixed arguments
-        [exe, "api", *args], cwd=REPO_ROOT, capture_output=True, text=True, check=False, timeout=60
-    )
-    if done.returncode != 0:
-        raise GhError(done.stderr.strip() or f"gh api exited {done.returncode}")
-    try:
-        return json.loads(done.stdout or "null")
-    except json.JSONDecodeError as err:
-        raise GhError(f"gh api returned no JSON: {err}") from err
+    return gh_json("api", *args, cwd=REPO_ROOT)
 
 
 def _commits(tree: str, repo: Path) -> list[str] | None:

@@ -37,6 +37,7 @@ from PIL import Image, ImageDraw
 
 from stunt_reel import batch_films, dataroot, open_props, parity_pipeline, public_assets
 from stunt_reel.dataroot import REPO_ROOT
+from stunt_reel.images import load_rgb
 from stunt_reel.link import binary_locked, binary_path
 
 #: The catalog schema that first records each film's path and each shape's peak page.
@@ -184,11 +185,6 @@ def label(shape: int, pick: Pick) -> str:
     return f"0x{shape:04X}  {pick.film.name} tick {pick.tick}  pixels {pick.pixels}{cut}"
 
 
-def _load_rgb(png: Path) -> Image.Image:
-    with Image.open(png) as image:
-        return image.convert("RGB")
-
-
 def draw_group_sheet(
     rows: list[tuple[Path, Path, tuple[int, int, int, int], str]], out: Path
 ) -> None:
@@ -197,7 +193,7 @@ def draw_group_sheet(
     The box is inclusive panel bounds, drawn on both panels; the label sits in a black strip over
     the row. Creates ``out``'s parent.
     """
-    loaded = [(_load_rgb(game), _load_rgb(opened), box, text) for game, opened, box, text in rows]
+    loaded = [(load_rgb(game), load_rgb(opened), box, text) for game, opened, box, text in rows]
     panel_w = max(max(g.width, o.width) for g, o, _, _ in loaded)
     panel_h = max(max(g.height, o.height) for g, o, _, _ in loaded)
     width = 2 * panel_w + GAP

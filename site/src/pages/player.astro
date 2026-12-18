@@ -37,6 +37,8 @@ try {
 }
 // The film library's catalogue (#2415), named by its content; films/[file].json.ts writes it.
 const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
+// The release zip's builder (python/stunt_reel/player_release.py) rewrites this page for a copy
+// hosted anywhere: data-remote-base and the hidden release link below are its hooks.
 ---
 <!doctype html>
 <html lang="en">
@@ -134,7 +136,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       footer p { margin: 2px 0; }
     </style>
   </head>
-  <body data-kit-url={kitUrl} data-kit-sha256={kitSha256} data-catalogue-url={catalogueUrl} data-open-url={openUrl} data-open-sha256={openSha256} data-open-lazy={openLazy} data-open-order={openOrder} data-open-packs={openPacks}>
+  <body data-kit-url={kitUrl} data-kit-sha256={kitSha256} data-catalogue-url={catalogueUrl} data-open-url={openUrl} data-open-sha256={openSha256} data-open-lazy={openLazy} data-open-order={openOrder} data-open-packs={openPacks} data-remote-base="">
     <main id="player">
     <header>
       <h1>Stunt Reel film player</h1>
@@ -266,7 +268,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
         The open models are fitted in the background as the page opens, which takes a few seconds.</p>
       <p>Pre-alpha: parts of the rendering differ from the original.
         An independent fan project, not affiliated with, authorised by, or endorsed by The Walt Disney Company or The Assembly Line; the demo's files are theirs, hosted on the strength of its handbook's statement that the player and its files may be copied freely (<a href="https://github.com/neilsh/stunt-reel/blob/main/NOTICE.md">NOTICE.md</a>).</p>
-      <p><a href={base}>Stunt Reel research</a> · <a href="https://github.com/neilsh/stunt-reel">GitHub</a></p>
+      <p><a href={base}>Stunt Reel research</a> · <a href="https://github.com/neilsh/stunt-reel">GitHub</a><span data-player-release hidden> · <a>Host your own copy</a></span></p>
     </footer>
     <script>
       import "../player/main.ts";

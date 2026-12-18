@@ -70,7 +70,6 @@ def verify_provenance_and_attribution(repo_root: Path) -> VerificationResult:
 
     return VerificationResult(
         category="Provenance & Attribution",
-        passed=(len(errors) == 0),
         errors=errors,
         details=details,
     )

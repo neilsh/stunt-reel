@@ -584,3 +584,22 @@ The page's transitional `PreviewPlayer` shim in `site/src/player/main.ts` is rem
 Not measured here: the frame-rate check on the owner's AMD laptop in Chrome, which stays with that run from the PR; the bench block above is what that run executes.
 A local bench run needs the kit zip staged under the built player page, which a plain `mise run site` build does not do.
 
+## Release zip (#2428)
+
+`mise run player-release` (`python/stunt_reel/player_release.py`) packs the built player into `site/dist/player/stunt-reel-player-<sha256[:16]>.zip`: the two player pages, the `_astro/` files they need (the static-import closure and the relative `new URL` literals for the wasm and the fit worker; the lazy mermaid chunks a dynamic import names are left out), the three open zips, `LICENSE-MIT`, `LICENSE-APACHE`, `NOTICE.md` and a `README.txt`.
+No `sw.js`, no kit and no films are in it.
+The zip's pages are rewritten relative (`_astro/`, `./credits/`, `../_astro/`, `../`), links to pages the copy does not hold go absolute on our site, and everything else is byte-identical.
+That works at any path because `vite.experimental.renderBuiltUrl` returns relative URLs for JS chunks, so the wasm and the worker load by `new URL(<file>, import.meta.url)` from their own chunk.
+A copy's body carries `data-remote-base` (empty on our site), and `libraryBase` in `site/src/player/remote.ts` points the film library at it, so a copy fetches the demo kit, the film catalogue and the films from `https://neilsh.github.io/stunt-reel/` and a takedown there reaches every copy.
+`enableOffline` returns before registering when the remote base is set, so a copy has no service worker and no offline mode.
+The catalogue fetch uses the stable `films/catalogue.json` alias the build now emits beside the hashed file; our page keeps the hashed name, so the service worker's cache-first pattern is unchanged.
+Before anything is written the builder checks every member's hash (and a `.gz` member's gunzipped hash) against the kit pin and the raw `.FLM` hashes in `data/films/catalogue.csv`, checks the catalogue alias matches the hashed file, and checks each open zip is valid and holds a `CREDITS.md`.
+The zip is deterministic (sorted names, a fixed 1980 timestamp), named by its own sha256, and replaces older zips; the deployed page's hidden "Host your own copy" link is then unhidden and pointed at it, and a second run gives the same zip.
+The Pages workflow builds it after `mise run site` and before the SBOM, kit and film staging and `SHA256SUMS`, so the link points at a zip in the same deploy.
+GitHub Pages sends `access-control-allow-origin: *` for the kit, the catalogue and the films (checked 2026-12-18 from the cloud), which is what a copy's cross-origin fetches need at that remote base.
+Any other remote base must send CORS headers for those fetches, which `README.txt` in the zip says along with how to host the copy.
+Checked in headless Chromium (lavapipe WebGPU, 2026-12-18): the unzipped copy, served with `python -m http.server` at `/` and at `/copy/` (the server sends `application/wasm`), plays CTRY from the kit and a library film (`?film=`), with no failed request or console error, no service worker registered, and the wasm, the fit worker and all three open zips loaded from the copy's own folder.
+The kit, `films/catalogue.json` and the film script came from a second local server standing in for our site (the live kit file, CORS `*`), with the copy's `data-remote-base` sed-pointed at it.
+Our own page, served by that second server at `/stunt-reel/player/`, still registers its service worker, fetches the hashed catalogue and links the release zip.
+Not checked: Firefox and Safari, a copy served over https from a real host, or a remote base other than GitHub Pages.
+

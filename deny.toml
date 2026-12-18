@@ -12,6 +12,7 @@ yanked = "deny"
 # https://github.com/harfbuzz/ttf-parser/issues/217 (RUSTSEC-2026-0192).
 ignore = ["RUSTSEC-2026-0192"]
 
+# python/scripts/python_deps.py reads this list for Python too (ADR 0073).
 [licenses]
 version = 2
 allow = [
@@ -26,6 +27,9 @@ allow = [
     "MPL-2.0",
     "CC0-1.0",
     "Unlicense",
+    "0BSD",
+    "MIT-CMU",
+    "PSF-2.0",
 ]
 confidence-threshold = 0.93
 

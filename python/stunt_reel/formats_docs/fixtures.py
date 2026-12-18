@@ -379,7 +379,6 @@ def verify_synthetic_fixtures_consistency(repo_root: Path) -> VerificationResult
 
     return VerificationResult(
         category="Synthetic Fixture Consistency",
-        passed=(len(errors) == 0),
         errors=errors,
         details=details,
     )

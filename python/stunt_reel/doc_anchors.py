@@ -28,12 +28,6 @@ class Anchor:
         """The bracketed form used in citations."""
         return f"[{self.id}]"
 
-    @property
-    def slug(self) -> str:
-        """GitHub-style fragment for linking to the home heading."""
-        cleaned = re.sub(r"[^\w\s-]", "", self.heading.strip().lower())
-        return cleaned.replace(" ", "-")
-
 
 SPEC = "docs/SPEC.md"
 MEMORY_MAP_RUNTIME = "research/playone-exe/memory-map-runtime.md"

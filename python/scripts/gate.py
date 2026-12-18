@@ -280,7 +280,9 @@ _FULL = ("rust", "py")
 #: Files cargo's tools read, not either test half: rustfmt and clippy configs, plus the manifest.
 _RUST_FILES = frozenset({"Cargo.toml", "Cargo.lock", "deny.toml", "rustfmt.toml", "clippy.toml"})
 #: Files Python's tests read: the packaging configs and prek, whose hooks' tests are Python.
-_PYTHON_FILES = frozenset({"pyproject.toml", "uv.lock", "tach.toml", "prek.toml"})
+_PYTHON_FILES = frozenset(
+    {"pyproject.toml", "uv.lock", "python-deps.toml", "tach.toml", "prek.toml"}
+)
 # Documents a Rust test reads from outside crates/ (report_doc.rs checks the parity report's
 # field tables). tests/test_gate_plan.py finds every such read, so this set cannot fall behind.
 _RUST_READS = frozenset({"research/parity/measurement/report-fields.md"})

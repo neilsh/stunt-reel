@@ -6,7 +6,7 @@ research/playone-exe/dosbox-x-legacy.md.
 
 from __future__ import annotations
 
-__all__ = ["EmulatorUnavailable", "GuestTimeout"]
+__all__ = ["EmulatorUnavailable", "GuestTimeout", "LaunchFailed"]
 
 
 class EmulatorUnavailable(RuntimeError):  # noqa: N818 - the agreed interface name
