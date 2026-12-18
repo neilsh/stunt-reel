@@ -45,6 +45,8 @@ on:
       - "python/scripts/site_sbom.py"
       - "python/stunt_reel/site_checksums.py"
       - "python/scripts/site_checksums.py"
+      - "python/stunt_reel/player_release.py"
+      - "python/scripts/player_release.py"
       - "python/stunt_reel/public_assets.py"
       - "python/stunt_reel/open_assets.py"
       - "python/scripts/open_assets.py"
@@ -142,6 +144,11 @@ jobs:
           # ~56 API calls take about 75 s, so PR builds skip them and say pace is unavailable.
           # A non-main `workflow_dispatch` runs branch code, so only `main` gets the token.
           SITE_PACE_TOKEN: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.token || '' }}
+      # The downloadable player release zip (#2428), packed from the built site after
+      # mise run site and before the SBOM, kit and film staging and SHA256SUMS, so the
+      # deployed player page's "Host your own copy" link points at a zip in the same deploy.
+      - name: Build the player release zip
+        run: mise run player-release
       # One merged CycloneDX JSON SBOM of the Rust workspace (crates and their dependency
       # trees), written into the site root after mise run site has built it (#2611).
       - name: Generate the Rust SBOM
