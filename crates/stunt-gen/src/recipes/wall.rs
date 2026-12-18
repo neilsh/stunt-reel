@@ -1,5 +1,5 @@
-//! The wall recipe (#2576, #2348): a mauve diagonal wall, plus painted backdrops, flats,
-//! mural stages and ruined wall runs.
+//! The wall recipe (#2576, #2348): a mauve diagonal wall, plus painted backdrops, flats and
+//! mural stages.
 //!
 //! `diagonal` keeps the authored masses design; the other kinds paint or stack simple boxes
 //! and prisms in the site box's fractions.
@@ -12,7 +12,7 @@ use crate::prelude::*;
 use crate::recipes::building::{
     BuildingParams, MASSES, MASSES_FLOOR, Mass, build_masses, check_up_to,
 };
-use crate::solid::{BottomCap, PrismSpec, SideShading, ball, prism, taper_box};
+use crate::solid::{BottomCap, PrismSpec, SideShading, prism, taper_box};
 
 /// The wall recipe.
 #[derive(Clone, Copy, Debug)]
@@ -30,10 +30,6 @@ pub enum Kind {
     Flat,
     /// A small stage with a floor, painted back wall, wing flats and footlights.
     MuralStage,
-    /// Six ruined wall runs bowing toward the front.
-    RuinLine,
-    /// Standing ruin pieces, fallen slabs and rubble.
-    RuinScatter,
 }
 
 /// A flat's canvas colour.
@@ -61,7 +57,7 @@ pub struct Params {
 }
 
 /// The mountain picture's sky.
-const SKY: Colour = Colour::hex(0x50_a8_f0);
+const SKY: Colour = Colour::hex(0x88_b8_e0);
 /// The mountain picture's foothill band.
 const BAND: Colour = Colour::hex(0x5a_80_40);
 /// The mountain picture's peaks.
@@ -84,10 +80,6 @@ const MURAL_WALL: Colour = Colour::hex(0x84_5c_40);
 const WING: Colour = Colour::hex(0xa8_80_58);
 /// The mural stage's footlights.
 const LAMP: Colour = Colour::hex(0xd8_b0_40);
-/// The ruined stonework.
-const RUIN: Colour = Colour::hex(0x8a_6a_58);
-/// The rubble lumps.
-const RUBBLE: Colour = Colour::hex(0xa0_88_70);
 
 /// One painted layer's thickness, in metres.
 const SCENE_THICKNESS: f32 = 0.005;
@@ -113,51 +105,6 @@ const WINGS: [[f32; 2]; 2] = [[0.04, 0.10], [0.90, 0.96]];
 const FOOTLIGHTS: [f32; 4] = [0.2, 0.4, 0.6, 0.8];
 /// A footlight's width, as a fraction of the box width.
 const FOOTLIGHT_WIDTH: f32 = 0.04;
-/// The ruin line's run x centres.
-const RUN_X: [f32; 6] = [0.08, 0.25, 0.42, 0.58, 0.75, 0.92];
-/// The ruin line's per-run box height pairs.
-const RUN_HEIGHTS: [[f32; 2]; 6] = [
-    [1.0, 0.7],
-    [0.85, 0.5],
-    [0.6, 0.9],
-    [0.95, 0.65],
-    [0.7, 0.4],
-    [0.8, 0.55],
-];
-/// A ruin line run's length, as a fraction of the box width.
-const RUN_LENGTH: f32 = 0.12;
-/// A ruin line run's depth, as a fraction of the box depth.
-const RUN_DEPTH: f32 = 0.08;
-/// The ruin scatter's standing piece x centres.
-const STAND_X: [f32; 6] = [0.05, 0.18, 0.33, 0.52, 0.70, 0.90];
-/// The ruin scatter's standing piece z centres.
-const STAND_Z: [f32; 6] = [0.2, 0.7, 0.4, 0.8, 0.3, 0.6];
-/// The ruin scatter's standing piece yaw angles in degrees.
-const STAND_YAW: [f32; 6] = [0.0, 35.0, 80.0, 120.0, 15.0, 60.0];
-/// The ruin scatter's standing piece lengths, as fractions of the box width.
-const STAND_LENGTH: [f32; 6] = [0.06, 0.08, 0.10, 0.12, 0.11, 0.09];
-/// The ruin scatter's standing piece heights, as fractions of the box height.
-const STAND_HEIGHT: [f32; 6] = [0.8, 0.55, 1.0, 0.4, 0.7, 0.9];
-/// A standing ruin piece's depth, as a fraction of the box depth.
-const STAND_DEPTH: f32 = 0.08;
-/// The fallen slabs' x centres.
-const SLAB_X: [f32; 2] = [0.40, 0.62];
-/// The fallen slabs' z centres.
-const SLAB_Z: [f32; 2] = [0.5, 0.15];
-/// A fallen slab's length, as a fraction of the box width.
-const SLAB_LENGTH: f32 = 0.12;
-/// A fallen slab's depth, as a fraction of the box depth.
-const SLAB_DEPTH: f32 = 0.08;
-/// A fallen slab's height, as a fraction of the box height.
-const SLAB_HEIGHT: f32 = 0.08;
-/// The rubble lumps' x centres.
-const RUBBLE_X: [f32; 3] = [0.25, 0.58, 0.80];
-/// The rubble lumps' z centres.
-const RUBBLE_Z: [f32; 3] = [0.45, 0.6, 0.35];
-/// A rubble lump's width, as a fraction of the box width and depth.
-const RUBBLE_WIDTH: f32 = 0.05;
-/// A rubble lump's height, as a fraction of the box height.
-const RUBBLE_HEIGHT: f32 = 0.05;
 
 impl Recipe for Wall {
     const NAME: &'static str = "wall";
@@ -177,8 +124,6 @@ impl Recipe for Wall {
             Kind::Backdrop => backdrop(bounds, &mut budget, m),
             Kind::Flat => flat(bounds, p.style.unwrap_or(Style::Olive), &mut budget, m),
             Kind::MuralStage => mural_stage(bounds, &mut budget, m),
-            Kind::RuinLine => ruin_line(bounds, &mut budget, m),
-            Kind::RuinScatter => ruin_scatter(bounds, site, &mut budget, m),
             Kind::Diagonal => {}
         }
         // Below one box's triangles, keep a recognisable ten-triangle box so the model still
@@ -188,7 +133,7 @@ impl Recipe for Wall {
                 m,
                 &mut budget,
                 taper_box([0.0; 4], false).fit_box(bounds),
-                RUIN,
+                FRAME,
             );
         }
     }
@@ -207,7 +152,7 @@ impl Recipe for Wall {
                 }
                 Ok(())
             }
-            Kind::Backdrop | Kind::MuralStage | Kind::RuinLine | Kind::RuinScatter => {
+            Kind::Backdrop | Kind::MuralStage => {
                 if p.style.is_some() {
                     return Err(RecipeError::invalid("style is only for flat"));
                 }
@@ -221,7 +166,7 @@ impl Recipe for Wall {
 fn design(p: Params) -> BuildingParams {
     match p.kind {
         Kind::Diagonal => diagonal(p.front.unwrap_or(Side::N)),
-        Kind::Backdrop | Kind::Flat | Kind::MuralStage | Kind::RuinLine | Kind::RuinScatter => {
+        Kind::Backdrop | Kind::Flat | Kind::MuralStage => {
             unreachable!("only diagonal has a masses design")
         }
     }
@@ -451,84 +396,6 @@ fn mural_stage(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
-/// Builds six ruined wall runs bowing toward the front.
-fn ruin_line(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    let [width, height, depth] = bounds.size();
-    let length = RUN_LENGTH * width;
-    let deep = RUN_DEPTH * depth;
-    let half = length / 4.0;
-    let half_deep = deep / 2.0;
-    for (&cx, heights) in RUN_X.iter().zip(RUN_HEIGHTS) {
-        let bow = 0.15 + 0.6 * (PI * cx).sin();
-        let slope = 0.6 * PI * (PI * cx).cos() * depth / width;
-        let yaw = -slope.atan().to_degrees();
-        let centre = bounds.point_at([cx, 0.0, bow]);
-        let [h0, h1] = heights;
-        for (offset, h) in [(-half, h0), (half, h1)] {
-            let Ok(local) = Box3::from_min_max(
-                [offset - half, 0.0, -half_deep],
-                [offset + half, h * height, half_deep],
-            ) else {
-                continue;
-            };
-            let solid = Solid::box_(local)
-                .yaw_deg(yaw)
-                .translate([centre[0], 0.0, centre[2]]);
-            add_solid(m, budget, solid, RUIN);
-        }
-    }
-}
-
-/// Builds standing ruin pieces, fallen slabs and rubble.
-fn ruin_scatter(bounds: Box3, site: &Site, budget: &mut Budget, m: &mut Model) {
-    let [width, height, depth] = bounds.size();
-    for ((((&x, &z), &yaw), &len), &h) in STAND_X
-        .iter()
-        .zip(&STAND_Z)
-        .zip(&STAND_YAW)
-        .zip(&STAND_LENGTH)
-        .zip(&STAND_HEIGHT)
-    {
-        let half_len = len * width / 2.0;
-        let half_deep = 0.5 * STAND_DEPTH * depth;
-        let Ok(local) = Box3::from_min_max(
-            [-half_len, 0.0, -half_deep],
-            [half_len, h * height, half_deep],
-        ) else {
-            continue;
-        };
-        let centre = bounds.point_at([x, 0.0, z]);
-        let solid = Solid::box_(local)
-            .yaw_deg(yaw)
-            .translate([centre[0], 0.0, centre[2]]);
-        add_solid(m, budget, solid, RUIN);
-    }
-    let half_len = SLAB_LENGTH / 2.0;
-    let half_deep = SLAB_DEPTH / 2.0;
-    for (&x, z) in SLAB_X.iter().zip(SLAB_Z) {
-        add_box(
-            m,
-            budget,
-            bounds,
-            [x - half_len, 0.0, z - half_deep],
-            [x + half_len, SLAB_HEIGHT, z + half_deep],
-            RUIN,
-        );
-    }
-    let mut rng = site.rng("rubble");
-    let half = RUBBLE_WIDTH / 2.0;
-    for (&x, z) in RUBBLE_X.iter().zip(RUBBLE_Z) {
-        let solid = ball(BallTier::Ring).lumpy(&mut rng, 0.2);
-        let Ok(region) = Box3::from_min_max(
-            bounds.point_at([x - half, 0.0, z - half]),
-            bounds.point_at([x + half, RUBBLE_HEIGHT, z + half]),
-        ) else {
-            continue;
-        };
-        add_solid(m, budget, solid.fit_box(region), RUBBLE);
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -544,8 +411,6 @@ mod tests {
             recipe_case("flat-olive", r#"{ kind = "flat", style = "olive" }"#),
             recipe_case("flat-brick", r#"{ kind = "flat", style = "brick" }"#),
             recipe_case("mural-stage", r#"{ kind = "mural_stage" }"#),
-            recipe_case("ruin-line", r#"{ kind = "ruin_line" }"#),
-            recipe_case("ruin-scatter", r#"{ kind = "ruin_scatter" }"#),
         ];
         check_recipe::<Wall>(
             &cases,
@@ -557,8 +422,6 @@ mod tests {
                 (30, 1),
                 (4, 0),
                 (123, 0),
-                (24, 0),
-                (16, 0),
             ],
             CheckOpts {
                 fit: Wall::FIT,
@@ -615,8 +478,6 @@ mod tests {
             r#"{ kind = "diagonal", front = "n" }"#,
             r#"{ kind = "backdrop" }"#,
             r#"{ kind = "mural_stage" }"#,
-            r#"{ kind = "ruin_line" }"#,
-            r#"{ kind = "ruin_scatter" }"#,
         ] {
             check_row("wall", row(good)).unwrap_or_else(|err| panic!("{good}: {err}"));
         }
@@ -625,8 +486,6 @@ mod tests {
             r#"{ kind = "diagonal", style = "olive" }"#,
             r#"{ kind = "backdrop", style = "brick" }"#,
             r#"{ kind = "mural_stage", style = "olive" }"#,
-            r#"{ kind = "ruin_line", style = "brick" }"#,
-            r#"{ kind = "ruin_scatter", style = "olive" }"#,
             r#"{ kind = "flat", style = "tan" }"#,
         ] {
             let err = check_row("wall", row(bad)).expect_err(bad);
@@ -706,42 +565,11 @@ mod tests {
     }
 
     #[test]
-    fn the_ruin_line_bows_in_its_middle() {
-        let size = [16.0, 6.0, 4.0];
-        let params = Params {
-            kind: Kind::RuinLine,
-            front: None,
-            style: None,
-        };
-        let mesh = mesh(params, &site(size));
-        let width = size[0];
-        let depth = size[2];
-        let mut middle_high = false;
-        let mut front_low = false;
-        for (corners, _) in &mesh.triangles {
-            for p in corners {
-                let x = (p[0] + width / 2.0) / width;
-                let z = z_fraction(p[2], depth);
-                if (0.4..=0.6).contains(&x) && z >= 0.6 - 1e-4 {
-                    middle_high = true;
-                }
-                if x < 0.05 && z >= 0.6 - 1e-4 {
-                    front_low = true;
-                }
-            }
-        }
-        assert!(middle_high, "some corner in 0.4..0.6 reaches z >= 0.6");
-        assert!(!front_low, "no corner before x 0.05 reaches z >= 0.6");
-    }
-
-    #[test]
     fn each_new_kind_is_x_long() {
         let cases = [
             (Kind::Backdrop, None),
             (Kind::Flat, Some(Style::Olive)),
             (Kind::MuralStage, None),
-            (Kind::RuinLine, None),
-            (Kind::RuinScatter, None),
         ];
         let site = site([16.0, 6.0, 4.0]);
         for (kind, style) in cases {

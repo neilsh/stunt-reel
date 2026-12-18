@@ -1393,16 +1393,6 @@ recipe = "wall"
 params = { kind = "backdrop" }
 
 [[recipe]]
-id = 0x07D2                    # ruined stone wall bowing toward the front
-recipe = "wall"
-params = { kind = "ruin_line" }
-
-[[recipe]]
-id = 0x07E0                    # scattered broken wall pieces, fallen slabs and rubble
-recipe = "wall"
-params = { kind = "ruin_scatter" }
-
-[[recipe]]
 id = 0x07E1                    # mauve wall standing on the diagonal, dark doorway
 recipe = "wall"
 seed = 2017
