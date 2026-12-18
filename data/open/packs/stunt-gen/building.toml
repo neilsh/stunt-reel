@@ -1,0 +1,1155 @@
+# Buildings (#2519, #2559): drafted by eye from the prop sheet; nothing is read from game faces or
+# sand3d piece lists. A `building` row names only a kind, a style and notable features, chosen by
+# eye, and the recipe designs the building. The #2576 named recipes replace the former masses
+# rows: garage and lean-to are kinds on `building`; the channel, monument, ramp, bin and wall
+# recipes own their authored geometry.
+
+# Buildings off film (#2519, second PR): drafted by eye from the prop sheet, as above; rows name
+# kinds or the #2576 named recipes.
+
+# Houses and lots (#2520): drafted by eye from the prop sheet; `lawn` and `plaza` stand the
+# building on part of its lot.
+
+[[recipe]]
+id = 0x0209                    # warehouse (kind-based sample, #2559)
+recipe = "building"
+seed = 521
+params = { kind = "warehouse", front = "w", style = "industrial" }
+
+[[recipe]]
+id = 0x020A                    # warehouse (kind-based sample, #2559)
+recipe = "building"
+seed = 522
+params = { kind = "warehouse", front = "n", style = "industrial" }
+
+[[recipe]]
+id = 0x02C7                    # compound (kind-based, #2565)
+recipe = "building"
+seed = 711
+params = { kind = "compound" }
+
+[[recipe]]
+id = 0x02D4                    # tower (kind-based, #2565)
+recipe = "building"
+seed = 724
+params = { kind = "tower", style = "modern" }
+
+[[recipe]]
+id = 0x0357                    # house
+recipe = "building"
+params = { kind = "house" }
+
+[[recipe]]
+id = 0x0358                    # house
+recipe = "building"
+params = { kind = "house" }
+
+[[recipe]]
+id = 0x035A                    # store (kind-based, #2565)
+recipe = "building"
+seed = 858
+params = { kind = "store", style = "modern", features = ["mast", "blade_sign"] }
+
+[[recipe]]
+id = 0x0372                    # house on a lawn (#2520)
+recipe = "building"
+seed = 882
+params = { kind = "house", style = "rustic", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0380                    # pad (kind-based, #2565)
+recipe = "building"
+seed = 896
+params = { kind = "pad", style = "rustic" }
+
+[[recipe]]
+id = 0x0381                    # pad (kind-based, #2565)
+recipe = "building"
+seed = 897
+params = { kind = "pad", style = "rustic" }
+
+[[recipe]]
+id = 0x0387                    # house on paving
+recipe = "building"
+params = { kind = "house", features = ["plaza"] }
+
+[[recipe]]
+id = 0x03CA                    # house (kind-based, #2565)
+recipe = "building"
+seed = 970
+params = { kind = "house", style = "victorian", features = ["chimney"] }
+
+[[recipe]]
+id = 0x03CD                    # gas station (kind-based, #2565)
+recipe = "building"
+seed = 975
+params = { kind = "station", style = "modern", features = ["marquee", "blade_sign"] }
+
+[[recipe]]
+id = 0x03DD                    # octagonal turret (#2521)
+recipe = "building"
+seed = 1
+params = { kind = "turret" }
+
+[[recipe]]
+id = 0x03F0                    # castle (kind-based, #2565)
+recipe = "building"
+seed = 1008
+params = { kind = "castle" }
+
+[[recipe]]
+id = 0x03F7                    # pier (kind-based, #2565)
+recipe = "building"
+seed = 1015
+params = { kind = "pier" }
+
+[[recipe]]
+id = 0x03F9                    # cottages (kind-based, #2565)
+recipe = "building"
+seed = 1017
+params = { kind = "cottages", style = "victorian" }
+
+[[recipe]]
+id = 0x03FD                    # stilt huts (kind-based, #2565)
+recipe = "building"
+seed = 1021
+params = { kind = "stilt_huts" }
+
+[[recipe]]
+id = 0x0409                    # tower (kind-based, #2565)
+recipe = "building"
+seed = 1033
+params = { kind = "tower", style = "art_deco" }
+
+[[recipe]]
+id = 0x040A                    # tower (kind-based, #2565)
+recipe = "building"
+seed = 1034
+params = { kind = "tower", style = "modern" }
+
+[[recipe]]
+id = 0x040E                    # hotel (kind-based sample, #2559)
+recipe = "building"
+seed = 1038
+params = { kind = "hotel", front = "w", style = "victorian" }
+
+[[recipe]]
+id = 0x040F                    # hut (kind-based, #2565)
+recipe = "building"
+seed = 1039
+params = { kind = "hut" }
+
+[[recipe]]
+id = 0x050A                    # house (kind-based, #2565)
+recipe = "building"
+seed = 1290
+params = { kind = "house", style = "classical", features = ["chimney"] }
+
+[[recipe]]
+id = 0x057A                    # cafe (kind-based, #2565)
+recipe = "building"
+seed = 1402
+params = { kind = "cafe" }
+
+[[recipe]]
+id = 0x05A2                    # warehouse
+recipe = "building"
+params = { kind = "warehouse" }
+
+[[recipe]]
+id = 0x0601                    # house with a chimney
+recipe = "building"
+params = { kind = "house", features = ["chimney"] }
+
+[[recipe]]
+id = 0x0603                    # low block (kind-based, #2565)
+recipe = "building"
+seed = 1539
+params = { kind = "low_block", style = "industrial" }
+
+[[recipe]]
+id = 0x0605                    # low block (kind-based, #2565)
+recipe = "building"
+seed = 1541
+params = { kind = "low_block", style = "industrial" }
+
+[[recipe]]
+id = 0x0606                    # town hall (kind-based, #2565)
+recipe = "building"
+seed = 1549
+params = { kind = "town_hall", style = "classical" }
+
+[[recipe]]
+id = 0x060E                    # stepped tower (#2521)
+recipe = "building"
+seed = 5
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x060F                    # tower on a base (#2521)
+recipe = "building"
+seed = 1
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0610                    # tower on a plaza (#2521)
+recipe = "building"
+seed = 1
+params = { kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }
+
+[[recipe]]
+id = 0x0612                    # skyscraper on a base (#2521)
+recipe = "building"
+seed = 26
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0613                    # tower on a plaza (#2521)
+recipe = "building"
+seed = 2
+params = { kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }
+
+[[recipe]]
+id = 0x0615                    # skyscraper on a low base (#2521)
+recipe = "building"
+seed = 22
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0616                    # tower on a base (#2521)
+recipe = "building"
+seed = 29
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0618                    # tall slab (#2521)
+recipe = "building"
+seed = 9
+params = { kind = "tower", style = "modern" }
+
+[[recipe]]
+id = 0x0619                    # tall slab (#2521)
+recipe = "building"
+seed = 15
+params = { kind = "tower", style = "modern" }
+
+[[recipe]]
+id = 0x061B                    # tall slab (#2521)
+recipe = "building"
+seed = 4
+params = { kind = "tower", style = "modern" }
+
+[[recipe]]
+id = 0x061C                    # tall slab (#2521)
+recipe = "building"
+seed = 11
+params = { kind = "tower", style = "modern" }
+
+[[recipe]]
+id = 0x061E                    # needle tower (#2521)
+recipe = "building"
+seed = 30
+params = { kind = "tower", style = "art_deco", features = ["narrow_top", "spire"] }
+
+[[recipe]]
+id = 0x061F                    # needle tower (#2521)
+recipe = "building"
+seed = 31
+params = { kind = "tower", style = "art_deco", features = ["narrow_top", "spire"] }
+
+[[recipe]]
+id = 0x0621                    # tower on a plaza (#2521)
+recipe = "building"
+seed = 6
+params = { kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }
+
+[[recipe]]
+id = 0x0623                    # tower on a base (#2521)
+recipe = "building"
+seed = 2
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0624                    # tower on a plaza (#2521)
+recipe = "building"
+seed = 10
+params = { kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }
+
+[[recipe]]
+id = 0x0626                    # stepped tower (#2521)
+recipe = "building"
+seed = 3
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0627                    # tower on a plaza (#2521)
+recipe = "building"
+seed = 12
+params = { kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }
+
+[[recipe]]
+id = 0x0629                    # tower on a base (#2521)
+recipe = "building"
+seed = 12
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x062A                    # tower on a plaza (#2521)
+recipe = "building"
+seed = 22
+params = { kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }
+
+[[recipe]]
+id = 0x062C                    # tower (kind-based, #2565)
+recipe = "building"
+seed = 1580
+params = { kind = "tower", style = "art_deco" }
+
+[[recipe]]
+id = 0x062D                    # tower on a plaza (#2521)
+recipe = "building"
+seed = 26
+params = { kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }
+
+[[recipe]]
+id = 0x062F                    # tower on a base (#2521)
+recipe = "building"
+seed = 6
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0630                    # tower slab on a base (#2521)
+recipe = "building"
+seed = 34
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0632                    # tower with a pyramid top (#2521)
+recipe = "building"
+params = { kind = "tower", style = "modern", features = ["pyramid_top"] }
+
+[[recipe]]
+id = 0x0633                    # tower with a pyramid top (#2521)
+recipe = "building"
+seed = 2
+params = { kind = "tower", style = "classical", features = ["pyramid_top", "plaza"] }
+
+[[recipe]]
+id = 0x0635                    # tower with a side wing (#2521)
+recipe = "building"
+seed = 28
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0636                    # stepped tower (#2521)
+recipe = "building"
+seed = 7
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0638                    # tower on a wide base (#2521)
+recipe = "building"
+seed = 10
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0639                    # tower on a plaza (#2521)
+recipe = "building"
+seed = 28
+params = { kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }
+
+[[recipe]]
+id = 0x063F                    # soundstage (kind-based, #2565)
+recipe = "building"
+seed = 1599
+params = { kind = "soundstage" }
+
+[[recipe]]
+id = 0x0640                    # soundstage (kind-based, #2565)
+recipe = "building"
+seed = 1600
+params = { kind = "soundstage" }
+
+[[recipe]]
+id = 0x0665                    # long barn filling its lot
+recipe = "building"
+params = { kind = "barn" }
+
+[[recipe]]
+id = 0x0666                    # long low barn filling its lot
+recipe = "building"
+params = { kind = "barn" }
+
+[[recipe]]
+id = 0x0673                    # low building with a tower on a lawn
+recipe = "building"
+params = { kind = "low_block", features = ["lawn", "tower"] }
+
+[[recipe]]
+id = 0x0675                    # low octagonal building with a window band
+recipe = "building"
+seed = 1
+params = { kind = "hut", style = "modern" }
+
+[[recipe]]
+id = 0x0676                    # towered hall on a paved lot (#2521)
+recipe = "building"
+seed = 1
+params = { kind = "town_hall", features = ["tower", "plaza"] }
+
+[[recipe]]
+id = 0x0677                    # low building on a lawn
+recipe = "building"
+params = { kind = "low_block", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0678                    # house on a lawn (C2)
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0679                    # house on a lawn
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x067A                    # low building on a lawn
+recipe = "building"
+params = { kind = "low_block", features = ["lawn"] }
+
+[[recipe]]
+id = 0x067B                    # house on a lawn
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x067C                    # house on a lawn (C2)
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x067E                    # gabled shed on a lot
+recipe = "building"
+params = { kind = "barn", features = ["lawn"] }
+
+[[recipe]]
+id = 0x067F                    # low building on a lawn
+recipe = "building"
+params = { kind = "low_block", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0680                    # shed-roofed low building on a lawn
+recipe = "building"
+params = { kind = "low_block", style = "industrial", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0681                    # house on a lawn (C2)
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0682                    # plain low block
+recipe = "building"
+params = { kind = "low_block" }
+
+[[recipe]]
+id = 0x0684                    # low slab in a lot corner
+recipe = "building"
+params = { kind = "low_block", features = ["plaza"] }
+
+[[recipe]]
+id = 0x0685                    # houses on a lawn
+recipe = "building"
+params = { kind = "cottages", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0686                    # low building on a lawn
+recipe = "building"
+params = { kind = "low_block", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0687                    # house on a lawn (C2)
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0688                    # shed-roofed low building on a lawn
+recipe = "building"
+params = { kind = "low_block", style = "industrial", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0689                    # house on a lawn
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x068A                    # house on a lawn (C2)
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x068B                    # house on a lawn (C2)
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x068D                    # plain low block
+recipe = "building"
+params = { kind = "low_block" }
+
+[[recipe]]
+id = 0x068E                    # dark shed on a lot
+recipe = "building"
+params = { kind = "barn", features = ["lawn"] }
+
+[[recipe]]
+id = 0x068F                    # house on a lawn
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0690                    # house on a lawn
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0691                    # small house on a grass strip
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0693                    # house on a lawn
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0694                    # low building on a lawn
+recipe = "building"
+params = { kind = "low_block", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0695                    # house on a lawn
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0696                    # shed-roofed slab and low box
+recipe = "building"
+params = { kind = "low_block", style = "industrial" }
+
+[[recipe]]
+id = 0x0697                    # lawn with one L-shaped low building
+recipe = "building"
+params = { kind = "low_block", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0698                    # shed-roofed low building on a lawn
+recipe = "building"
+params = { kind = "low_block", style = "industrial", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0699                    # house on a lawn (C2)
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x069A                    # shed-roofed low building on a lawn
+recipe = "building"
+params = { kind = "low_block", style = "industrial", features = ["lawn"] }
+
+[[recipe]]
+id = 0x069B                    # house on a paved lot
+recipe = "building"
+params = { kind = "house", features = ["plaza"] }
+
+[[recipe]]
+id = 0x069C                    # small lean-to with a brown sloped roof on a pale pad
+recipe = "building"
+seed = 1692
+params = { kind = "lean_to" }
+
+[[recipe]]
+id = 0x069D                    # low building with a patterned roof
+recipe = "building"
+params = { kind = "low_block", features = ["chequer_roof"] }
+
+[[recipe]]
+id = 0x069E                    # low building on a lawn (C2)
+recipe = "building"
+params = { kind = "low_block", features = ["lawn"] }
+
+[[recipe]]
+id = 0x069F                    # low building on a lawn
+recipe = "building"
+params = { kind = "low_block", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06A0                    # shed-roofed low building on a lawn
+recipe = "building"
+params = { kind = "low_block", style = "industrial", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06A1                    # house on a lawn
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06A2                    # low building on a lawn
+recipe = "building"
+params = { kind = "low_block", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06A3                    # plain low block
+recipe = "building"
+params = { kind = "low_block" }
+
+[[recipe]]
+id = 0x06A5                    # house on a lawn
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06A6                    # low building on a lawn
+recipe = "building"
+params = { kind = "low_block", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06A8                    # house on a lawn (C2)
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06A9                    # shed-roofed low building on a lawn
+recipe = "building"
+params = { kind = "low_block", style = "industrial", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06AA                    # houses on a lawn
+recipe = "building"
+params = { kind = "cottages", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06AB                    # houses on a lawn
+recipe = "building"
+params = { kind = "cottages", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06AC                    # house on a lawn
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06AD                    # shed-roofed low building on a lawn
+recipe = "building"
+params = { kind = "low_block", style = "industrial", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06AE                    # barn on a lawn
+recipe = "building"
+params = { kind = "barn", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06AF                    # low building on a lawn
+recipe = "building"
+params = { kind = "low_block", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06B0                    # low building on a lawn
+recipe = "building"
+params = { kind = "low_block", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06B1                    # low building on a lawn (C2)
+recipe = "building"
+params = { kind = "low_block", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06B2                    # small house with a drive on a lawn
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06B3                    # low building on a lawn
+recipe = "building"
+params = { kind = "low_block", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06B4                    # house on a lawn
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06B5                    # house on a lawn
+recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06B8                    # tower with a pyramid top on a lawn (#2521)
+recipe = "building"
+seed = 3
+params = { kind = "turret", features = ["lawn"] }
+
+[[recipe]]
+id = 0x06BA                    # paved square with a low block
+recipe = "building"
+params = { kind = "low_block", features = ["plaza"] }
+
+[[recipe]]
+id = 0x06BB                    # office (kind-based, #2565)
+recipe = "building"
+seed = 1723
+params = { kind = "office", style = "modern", features = ["roof_sign"] }
+
+[[recipe]]
+id = 0x06BC                    # office (kind-based, #2565)
+recipe = "building"
+seed = 1724
+params = { kind = "office", style = "art_deco", features = ["spire"] }
+
+[[recipe]]
+id = 0x06BD                    # office (kind-based, #2565)
+recipe = "building"
+seed = 1725
+params = { kind = "office", style = "modern" }
+
+[[recipe]]
+id = 0x06C0                    # low block (kind-based, #2565)
+recipe = "building"
+seed = 1728
+params = { kind = "low_block", style = "art_deco" }
+
+[[recipe]]
+id = 0x06C1                    # office (kind-based, #2565)
+recipe = "building"
+seed = 1729
+params = { kind = "office", style = "classical" }
+
+[[recipe]]
+id = 0x06C2                    # factory (kind-based, #2565)
+recipe = "building"
+seed = 1730
+params = { kind = "factory", style = "industrial" }
+
+[[recipe]]
+id = 0x06C3                    # cottages (kind-based, #2565)
+recipe = "building"
+seed = 1731
+params = { kind = "cottages", style = "rustic" }
+
+[[recipe]]
+id = 0x06C4                    # pad (kind-based, #2565)
+recipe = "building"
+seed = 1732
+params = { kind = "pad", style = "modern", features = ["mast"] }
+
+[[recipe]]
+id = 0x06C5                    # court office (kind-based, #2565)
+recipe = "building"
+seed = 1733
+params = { kind = "court_office", front = "e", style = "victorian" }
+
+[[recipe]]
+id = 0x06C6                    # notched office (kind-based, #2565)
+recipe = "building"
+seed = 1734
+params = { kind = "notched_office", style = "modern" }
+
+[[recipe]]
+id = 0x06CB                    # tower on a base (#2521)
+recipe = "building"
+seed = 17
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x06CC                    # tower on a base (#2521)
+recipe = "building"
+seed = 2
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x06D2                    # industrial plant (#2521)
+recipe = "building"
+params = { kind = "plant" }
+
+[[recipe]]
+id = 0x06DE                    # house on half lawn, half paving
+recipe = "building"
+params = { kind = "house", features = ["lawn", "plaza"] }
+
+[[recipe]]
+id = 0x06DF                    # house on half lawn, half paving
+recipe = "building"
+params = { kind = "house", features = ["lawn", "plaza"] }
+
+[[recipe]]
+id = 0x06E0                    # store (kind-based, #2565)
+recipe = "building"
+seed = 1760
+params = { kind = "store", style = "modern", features = ["blade_sign", "chimney"] }
+
+[[recipe]]
+id = 0x06E1                    # low block (kind-based sample, #2559)
+recipe = "building"
+seed = 1761
+params = { kind = "low_block", style = "modern" }
+
+[[recipe]]
+id = 0x06E2                    # tower (kind-based, #2565)
+recipe = "building"
+seed = 1762
+params = { kind = "tower", style = "modern" }
+
+[[recipe]]
+id = 0x06E3                    # fast food (kind-based, #2565)
+recipe = "building"
+seed = 1763
+params = { kind = "fast_food", style = "modern", features = ["roof_sign"] }
+
+[[recipe]]
+id = 0x06E4                    # fast food (kind-based, #2565)
+recipe = "building"
+seed = 1764
+params = { kind = "fast_food", style = "modern", features = ["roof_sign"] }
+
+[[recipe]]
+id = 0x06E5                    # big box (kind-based, #2565)
+recipe = "building"
+seed = 1765
+params = { kind = "big_box", style = "modern", features = ["roof_sign"] }
+
+[[recipe]]
+id = 0x06E6                    # low block (kind-based, #2565)
+recipe = "building"
+seed = 1766
+params = { kind = "low_block", style = "modern", features = ["roof_sign"] }
+
+[[recipe]]
+id = 0x06EA                    # compound (kind-based, #2565)
+recipe = "building"
+seed = 1770
+params = { kind = "compound" }
+
+[[recipe]]
+id = 0x06ED                    # big box (kind-based, #2565)
+recipe = "building"
+seed = 1773
+params = { kind = "big_box", style = "modern" }
+
+[[recipe]]
+id = 0x06EE                    # house (kind-based, #2565)
+recipe = "building"
+seed = 1774
+params = { kind = "house", style = "modern" }
+
+[[recipe]]
+id = 0x06EF                    # low block (kind-based, #2565)
+recipe = "building"
+seed = 1775
+params = { kind = "low_block", style = "modern" }
+
+[[recipe]]
+id = 0x06F2                    # low block (kind-based sample, #2559)
+recipe = "building"
+seed = 1778
+params = { kind = "low_block", style = "modern" }
+
+[[recipe]]
+id = 0x06F3                    # low block (kind-based, #2565)
+recipe = "building"
+seed = 1779
+params = { kind = "low_block", style = "modern", features = ["chequer_roof", "mast"] }
+
+[[recipe]]
+id = 0x06F4                    # warehouse (kind-based, #2565)
+recipe = "building"
+seed = 1780
+params = { kind = "warehouse", front = "n", style = "industrial" }
+
+[[recipe]]
+id = 0x06F6                    # store (kind-based sample, #2559)
+recipe = "building"
+seed = 1782
+params = { kind = "store", front = "w", style = "modern" }
+
+[[recipe]]
+id = 0x06F7                    # store (kind-based sample, #2559)
+recipe = "building"
+seed = 1783
+params = { kind = "store", front = "w", style = "modern" }
+
+[[recipe]]
+id = 0x06F8                    # warehouse (kind-based, #2565)
+recipe = "building"
+seed = 1784
+params = { kind = "warehouse", style = "industrial" }
+
+[[recipe]]
+id = 0x06FA                    # cottages (kind-based, #2565)
+recipe = "building"
+seed = 1786
+params = { kind = "cottages", style = "rustic", features = ["chimney"] }
+
+[[recipe]]
+id = 0x06FB                    # compound (kind-based, #2565)
+recipe = "building"
+seed = 1787
+params = { kind = "compound" }
+
+[[recipe]]
+id = 0x06FC                    # low block (kind-based sample, #2559)
+recipe = "building"
+seed = 1788
+params = { kind = "low_block", style = "modern" }
+
+[[recipe]]
+id = 0x06FE                    # compound (kind-based, #2565)
+recipe = "building"
+seed = 1790
+params = { kind = "compound" }
+
+[[recipe]]
+id = 0x06FF                    # compound (kind-based, #2565)
+recipe = "building"
+seed = 1791
+params = { kind = "compound" }
+
+[[recipe]]
+id = 0x0703                    # assembly (kind-based, #2565)
+recipe = "building"
+seed = 1795
+params = { kind = "assembly", style = "modern" }
+yaw = 2
+
+[[recipe]]
+id = 0x0704                    # assembly (kind-based, #2565)
+recipe = "building"
+seed = 1796
+params = { kind = "assembly", style = "modern", front = "n", features = ["half_drum"] }
+yaw = 2
+
+[[recipe]]
+id = 0x0725                    # dark flat canopy on posts (C2)
+recipe = "building"
+params = { kind = "kiosk" }
+
+[[recipe]]
+id = 0x072B                    # secretariat (kind-based, #2565)
+recipe = "building"
+seed = 1800
+params = { kind = "secretariat", style = "modern" }
+
+[[recipe]]
+id = 0x072C                    # tower with an annex (#2521)
+recipe = "building"
+seed = 4
+params = { kind = "tower", style = "modern" }
+
+[[recipe]]
+id = 0x0736                    # theatre (kind-based sample, #2559)
+recipe = "building"
+seed = 1846
+params = { kind = "theatre", front = "s", style = "modern", features = ["chequer_roof"] }
+
+[[recipe]]
+id = 0x0751                    # low block (kind-based, #2565)
+recipe = "building"
+seed = 1873
+params = { kind = "low_block", style = "modern" }
+
+[[recipe]]
+id = 0x075B                    # kiosk (kind-based, #2565)
+recipe = "building"
+seed = 1883
+params = { kind = "kiosk" }
+
+[[recipe]]
+id = 0x4007                    # town hall (kind-based sample, #2559)
+recipe = "building"
+seed = 16391
+params = { kind = "town_hall", front = "n", style = "victorian", features = ["clock", "chimney"] }
+
+[[recipe]]
+id = 0x400A                    # warehouse (kind-based, #2565)
+recipe = "building"
+seed = 16394
+params = { kind = "warehouse", style = "industrial", features = ["chimney"] }
+
+[[recipe]]
+id = 0x400C                    # theatre (kind-based sample, #2559)
+recipe = "building"
+seed = 16396
+params = { kind = "theatre", front = "n", style = "art_deco", features = ["blade_sign", "marquee", "mast"] }
+
+[[recipe]]
+id = 0x4010                    # town hall (kind-based sample, #2559)
+recipe = "building"
+seed = 16400
+params = { kind = "town_hall", front = "n", style = "classical", features = ["statue"] }
+
+[[recipe]]
+id = 0x4014                    # olive garage with doorways beside a maroon slab, red V sign
+recipe = "building"
+seed = 16404
+params = { kind = "garage", front = "n" }
+
+[[recipe]]
+id = 0x4018                    # house
+recipe = "building"
+params = { kind = "house" }
+
+[[recipe]]
+id = 0x401E                    # stepped art-deco tower (#2521)
+recipe = "building"
+seed = 5
+params = { kind = "tower", style = "art_deco", features = ["narrow_top", "spire"] }
+
+[[recipe]]
+id = 0x4037                    # station (kind-based, #2565)
+recipe = "building"
+seed = 16440
+params = { kind = "station", front = "s", style = "modern", features = ["marquee"] }
+
+[[recipe]]
+id = 0x4038                    # warehouse (kind-based sample, #2559)
+recipe = "building"
+seed = 16440
+params = { kind = "warehouse", front = "n", style = "industrial" }
+
+[[recipe]]
+id = 0x403E                    # hospital (kind-based, #2565)
+recipe = "building"
+seed = 16446
+params = { kind = "hospital", style = "modern", features = ["mast"] }
+
+[[recipe]]
+id = 0x403F                    # hotel (kind-based sample, #2559)
+recipe = "building"
+seed = 16447
+params = { kind = "hotel", front = "n", style = "victorian" }
+
+[[recipe]]
+id = 0x4040                    # house
+recipe = "building"
+params = { kind = "house" }
+
+[[recipe]]
+id = 0x4041                    # town hall (kind-based, #2565)
+recipe = "building"
+seed = 16449
+params = { kind = "town_hall", style = "art_deco" }
+
+[[recipe]]
+id = 0x4042                    # hut (kind-based, #2565)
+recipe = "building"
+seed = 16450
+params = { kind = "hut" }
+
+[[recipe]]
+id = 0x4047                    # two-storey manor with a chimney
+recipe = "building"
+params = { kind = "house", style = "classical", features = ["chimney"] }
+
+[[recipe]]
+id = 0x404A                    # timber warehouse with an awning
+recipe = "building"
+params = { kind = "warehouse", style = "rustic", features = ["marquee"] }
+
+[[recipe]]
+id = 0x404B                    # store (kind-based sample, #2559)
+recipe = "building"
+seed = 16459
+params = { kind = "store", front = "w", style = "western", features = ["roof_sign"] }
+
+[[recipe]]
+id = 0x404C                    # shopfront (kind-based, #2565)
+recipe = "building"
+seed = 16460
+params = { kind = "shopfront", style = "western", features = ["marquee", "blade_sign"] }
+
+[[recipe]]
+id = 0x4052                    # shopfront (kind-based, #2565)
+recipe = "building"
+seed = 16466
+params = { kind = "shopfront", style = "western" }
+
+[[recipe]]
+id = 0x4053                    # cafe (kind-based, #2565)
+recipe = "building"
+seed = 16467
+params = { kind = "cafe", features = ["mast"] }
+
+[[recipe]]
+id = 0x4057                    # hotel with flagpole (#2521)
+recipe = "building"
+seed = 3
+params = { kind = "hotel", style = "classical", features = ["mast"] }
+
+[[recipe]]
+id = 0x4058                    # theatre (kind-based sample, #2559)
+recipe = "building"
+seed = 16472
+params = { kind = "theatre", front = "n", style = "art_deco", features = ["twin_towers", "mast"] }
+
+[[recipe]]
+id = 0x405D                    # police station (kind-based, #2565)
+recipe = "building"
+seed = 16477
+params = { kind = "police_station", style = "modern" }
+
+[[recipe]]
+id = 0x4068                    # hotel (kind-based sample, #2559)
+recipe = "building"
+seed = 16488
+params = { kind = "hotel", front = "n", style = "art_deco" }
+
+[[recipe]]
+id = 0x4072                    # Old West bar (shopfront) (kind-based, #2565)
+recipe = "building"
+seed = 16498
+params = { kind = "shopfront", style = "western", features = ["marquee"] }
+
+[[recipe]]
+id = 0x4073                    # hut (kind-based, #2565)
+recipe = "building"
+seed = 16499
+params = { kind = "hut" }
+
+[[recipe]]
+id = 0x4075                    # warehouse
+recipe = "building"
+params = { kind = "warehouse" }
+
+[[recipe]]
+id = 0x4076                    # arched warehouse with a big sign
+recipe = "building"
+params = { kind = "warehouse", style = "industrial", features = ["roof_sign"] }
+
+[[recipe]]
+id = 0x4085                    # station (kind-based, #2565)
+recipe = "building"
+seed = 16518
+params = { kind = "station", style = "modern", features = ["tower"] }
+
+[[recipe]]
+id = 0x4087                    # depot (kind-based, #2565)
+recipe = "building"
+seed = 16522
+params = { kind = "depot" }
+
+[[recipe]]
+id = 0x408C                    # barn (kind-based, #2565)
+recipe = "building"
+seed = 16524
+params = { kind = "barn" }
+
+[[recipe]]
+id = 0x4093                    # town hall (kind-based sample, #2559)
+recipe = "building"
+seed = 16531
+params = { kind = "town_hall", front = "n", style = "victorian", features = ["clock", "chimney"] }
+
+[[recipe]]
+id = 0x4097                    # low block (kind-based, #2565)
+recipe = "building"
+seed = 16535
+params = { kind = "low_block", style = "modern" }

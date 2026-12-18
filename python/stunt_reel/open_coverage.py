@@ -73,7 +73,7 @@ def read_coverage(open_dir: Path) -> dict[int, str]:
     and ``[[recipe]]`` rows, ADR 0069) and ``skip.toml``.
     """
     props = [row for _, row in open_props.read_rows(open_dir)]
-    packs = sorted((open_dir / "packs").glob("*.toml"))
+    packs = sorted((open_dir / "packs").rglob("*.toml"))
     assets = [
         *_table(open_dir / "prop_assets.toml", "asset"),
         *(row for path in packs for row in _table(path, "asset")),

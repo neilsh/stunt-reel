@@ -445,6 +445,23 @@ mod tests {
     }
 
     #[test]
+    fn the_fit_reads_the_stunt_gen_folder() {
+        let files = fitted_files(&workspace_root(), &PackOrder::default()).unwrap();
+        assert!(
+            files.contains(&"data/open/packs/stunt-gen/pack.toml".to_owned()),
+            "{files:?}"
+        );
+        assert!(
+            files.contains(&"data/open/packs/stunt-gen/tree.toml".to_owned()),
+            "{files:?}"
+        );
+        assert!(
+            !files.contains(&"data/open/packs/stunt-gen.toml".to_owned()),
+            "{files:?}"
+        );
+    }
+
+    #[test]
     fn placed_triangles_multiply_each_mesh_by_its_near_placements() {
         let mut models = fit(&recording(&workspace_root()), &PackOrder::default()).unwrap();
         let mut a = models

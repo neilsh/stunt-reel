@@ -291,3 +291,37 @@ def test_skipped_ids_have_no_prop_row() -> None:
 def test_skipped_ids_are_sorted() -> None:
     ids = _skipped_ids()
     assert ids == sorted(ids)
+
+
+def test_pack_files_reads_a_file_or_a_folder_header_first(tmp_path: Path) -> None:
+    folder = tmp_path / "sg"
+    folder.mkdir()
+    (folder / "pack.toml").write_text("[pack]\n", encoding="utf-8")
+    (folder / "tree.toml").write_text("", encoding="utf-8")
+    (folder / "bin.toml").write_text("", encoding="utf-8")
+    (tmp_path / "k.toml").write_text("", encoding="utf-8")
+
+    assert open_props.pack_files(tmp_path, "sg") == [
+        folder / "pack.toml",
+        folder / "bin.toml",
+        folder / "tree.toml",
+    ]
+    assert open_props.pack_files(tmp_path, "k") == [tmp_path / "k.toml"]
+    assert open_props.pack_files(tmp_path, "absent") == []
+
+
+def test_pack_files_refuses_both_forms(tmp_path: Path) -> None:
+    (tmp_path / "sg.toml").write_text("", encoding="utf-8")
+    (tmp_path / "sg").mkdir()
+
+    with pytest.raises(ValueError, match=r"both sg\.toml and sg/"):
+        open_props.pack_files(tmp_path, "sg")
+
+
+def test_pack_names_lists_files_and_folders(tmp_path: Path) -> None:
+    (tmp_path / "k.toml").write_text("", encoding="utf-8")
+    (tmp_path / "sg").mkdir()
+    (tmp_path / "sg" / "pack.toml").write_text("[pack]\n", encoding="utf-8")
+    (tmp_path / "x").mkdir()
+
+    assert open_props.pack_names(tmp_path) == ["k", "sg"]

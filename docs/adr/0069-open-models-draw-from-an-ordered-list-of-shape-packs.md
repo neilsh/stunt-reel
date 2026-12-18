@@ -29,7 +29,7 @@ A solid box also hides a gap: it reads as a model.
 ## Decision
 
 * **A pack is one source of models for prop ids, and it covers an id when it has a model for it.**
-  A table pack is one file, `data/open/packs/<name>.toml`, of `[[asset]]` rows in today's row form (`id` or `ids`, `models`, `yaw`, `split`, `lots`, `tint`, `texture`, and its own `[[composite]]` rows); it covers each id a row names.
+  A table pack is one file, `data/open/packs/<name>.toml`, or (amended for #2782) a folder `data/open/packs/<name>/` of a `pack.toml` holding the `[pack]` header and one `<recipe>.toml` of `[[recipe]]` rows per recipe, of `[[asset]]` rows in today's row form (`id` or `ids`, `models`, `yaw`, `split`, `lots`, `tint`, `texture`, and its own `[[composite]]` rows); it covers each id a row names.
   The `generated` pack is built in: it covers an id whose props row has a `generator`, a `plane`, `sprite` or `flat`, and it draws them as today, the `[letters]` glyphs included.
   A pack can be narrow, covering one family.
 * **The packs form an ordered list, and the first pack covering an id draws it.**
@@ -53,7 +53,7 @@ A solid box also hides a gap: it reads as a model.
   `stuntreel --packs stunt-gen,sand3d,people,picks,generated,kenney` and a reorderable list in the web player's settings, saved in the browser, both go through `stunt_scene`'s pack order (its default, its parse and the names of the packs a source holds); a name with no table is an error naming the known packs, and a pack left out of the list draws nothing.
 * **A table pack may also hold `[[recipe]]` rows** (amended for #2449): each names one prop `id`, a built-in `recipe` of the `stunt-gen` crate, an optional `seed` (the id by default), a `yaw` of 0 or 2 and the `params` saying what the model is.
   The loader builds the model at load time at the prop's true box size within the `shapes.csv` triangle budget (`stunt_gen::budget`; 200 for an id `shapes.csv` gives no `tris`), snaps and recolours its colours as a baked model's, and covers the id as an `[[asset]]` row would; an id named by two rows of one pack is an error.
-  The `stunt-gen` pack ([`data/open/packs/stunt-gen.toml`](../../data/open/packs/stunt-gen.toml)) holds only recipe rows and joined the default order first after the owner's go (#2449, #2507).
+  The `stunt-gen` pack ([`data/open/packs/stunt-gen/`](../../data/open/packs/stunt-gen/pack.toml), one file per recipe since #2782) holds only recipe rows and joined the default order first after the owner's go (#2449, #2507).
 * **A pack may declare its models pre-oriented**, with `[pack] keep_orientation = true` in its table: the loader then turns them by a row's `yaw` alone, never a quarter to line a model's longer axis up with its box's, a turn that exists for one Kenney or generated model shared by boxes running either way.
   `sand3d` declares it: each of its models is built in its own prop's box ([#2406](https://github.com/neilsh/stunt-reel/issues/2406), D1).
 * **Pack models are standard glTF** (Q1f): node hierarchy, smooth corner normals, real sphere meshes, thin geometry for lines.

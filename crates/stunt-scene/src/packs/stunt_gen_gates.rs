@@ -1,11 +1,12 @@
-//! Gates on the committed stunt-gen pack (`data/open/packs/stunt-gen.toml`, #2449): each row's model as
+//! Gates on the committed stunt-gen pack (`data/open/packs/stunt-gen/`, #2449): each row's model as
 //! the loader builds it fills its prop's box at stretch one, stands on the ground, keeps within
 //! its `shapes.csv` triangle budget and near the island palette, and builds the same twice; the
 //! sand3d pack's gates ([`super::sand3d_gates`]) mirrored for recipes.
 
 use super::sand3d_gates::{PALETTE_BAR, budget_inputs, extent};
-use crate::prop_assets::{PackFile, build_recipe, parse_pack, snap_distance, snap_index};
-use crate::test_support::{read_props, workspace_root};
+use super::{Pack, read_packs};
+use crate::prop_assets::{PackFile, build_recipe, snap_distance, snap_index};
+use crate::test_support::{read_props, repo_assets, repo_source, workspace_root};
 use stunt_core::contracts::MODE_13H_PALETTE;
 use stunt_core::world::{OpenModelMesh, PropOpenModel};
 
@@ -48,9 +49,14 @@ fn flat_lamp_failures(prop: &PropOpenModel, mesh: &OpenModelMesh) -> Vec<String>
 }
 
 fn stunt_gen_pack() -> PackFile {
-    let path = workspace_root().join("data/open/packs/stunt-gen.toml");
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    parse_pack(&text).expect("the stunt-gen pack parses")
+    let source = repo_source();
+    let assets = repo_assets(&source);
+    let order = "stunt-gen".parse().expect("parses");
+    let mut packs = read_packs(&assets, &order).expect("the stunt-gen pack reads");
+    match packs.pop() {
+        Some(Pack::Table { file, .. }) => file,
+        _ => panic!("the stunt-gen pack has no table"),
+    }
 }
 
 /// Each recipe row's prop, budget and model as the loader builds it, unrecoloured.

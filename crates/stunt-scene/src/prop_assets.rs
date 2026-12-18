@@ -35,11 +35,14 @@ struct AssetsFile {
     letters: Option<LettersRow>,
 }
 
-/// A table pack, `packs/<name>.toml`: id rows of models, the composites they name, and id rows
-/// a built-in recipe builds (ADR 0069, #2449).
+/// A table pack, `packs/<name>.toml` or a folder `packs/<name>/` ([`parse_pack_dir`]): id rows
+/// of models, the composites they name, and id rows a built-in recipe builds (ADR 0069, #2449).
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PackFile {
+    /// Whether the pack is a folder of row files, so a row's errors name its `<recipe>.toml`.
+    #[serde(skip)]
+    pub(crate) sharded: bool,
     #[serde(default)]
     pub(crate) pack: PackHeader,
     #[serde(default)]
@@ -85,6 +88,68 @@ pub(crate) fn parse_pack(text: &str) -> Result<PackFile, LoadError> {
     check_composites(&file.composite, &file.asset)?;
     check_pack_rows(&file.asset)?;
     check_recipe_rows(&file.recipe, &file.asset)?;
+    Ok(file)
+}
+
+/// A folder pack's row file, `packs/<name>/<recipe>.toml`: only `[[recipe]]` rows.
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+struct RowFile {
+    #[serde(default)]
+    recipe: Vec<RecipeRow>,
+}
+
+/// Parses and checks a folder pack: `header` is its `pack.toml` (at `header_key`), `files`
+/// each other `.toml` file's key and text in name order.
+///
+/// # Errors
+/// As [`parse_pack`]; and `pack.toml` holding rows, a row file holding anything but
+/// `[[recipe]]` rows, a row whose `recipe` is not its file's stem, ids out of order in a
+/// file, or an id in two files.
+pub(crate) fn parse_pack_dir(
+    header_key: &str,
+    header: &str,
+    files: &[(String, String)],
+) -> Result<PackFile, LoadError> {
+    let mut file = parse_pack(header).map_err(|e| LoadError::at(header_key, e))?;
+    if !file.asset.is_empty() || !file.composite.is_empty() || !file.recipe.is_empty() {
+        return Err(LoadError::at(
+            header_key,
+            LoadError::message("pack.toml holds only [pack]; rows go in <recipe>.toml beside it"),
+        ));
+    }
+    let mut home: HashMap<u16, String> = HashMap::new();
+    for (key, text) in files {
+        let name = key.rsplit('/').next().unwrap_or(key.as_str());
+        let stem = name.strip_suffix(".toml").unwrap_or(name);
+        let at = |e: LoadError| LoadError::at(key.clone(), e);
+        let rows: RowFile = toml::from_str(text).map_err(|e| at(LoadError::from(e)))?;
+        if let Some(row) = rows.recipe.iter().find(|r| r.recipe != stem) {
+            return Err(at(LoadError::message(format!(
+                "recipe row {:#06X}: recipe must be {stem:?}, found {:?}",
+                row.id, row.recipe
+            ))));
+        }
+        if let Some((a, b)) = rows.recipe.windows(2).find_map(|pair| match pair {
+            [a, b] if a.id >= b.id => Some((a.id, b.id)),
+            _ => None,
+        }) {
+            return Err(at(LoadError::message(format!(
+                "ids out of order: {a:#06x} before {b:#06x}"
+            ))));
+        }
+        check_recipe_rows(&rows.recipe, &[]).map_err(at)?;
+        for row in &rows.recipe {
+            if let Some(other) = home.insert(row.id, name.to_owned()) {
+                return Err(at(LoadError::message(format!(
+                    "prop {:#06x} is in both {other} and {name}",
+                    row.id
+                ))));
+            }
+        }
+        file.recipe.extend(rows.recipe);
+    }
+    file.sharded = true;
     Ok(file)
 }
 
@@ -649,8 +714,13 @@ pub fn apply_prop_assets(
                     None => budgets.insert(shape_budgets(assets)?),
                 };
                 let (tris, near) = budgets.get(&p.id).copied().unwrap_or((0, 0));
+                let key = if pack.sharded {
+                    format!("packs/{name}/{}.toml", row.recipe)
+                } else {
+                    format!("packs/{name}.toml")
+                };
                 let mut mesh = build_recipe(row, p, stunt_gen::budget(tris, near), snap, island)
-                    .map_err(|e| LoadError::at(format!("packs/{name}.toml"), e))?;
+                    .map_err(|e| LoadError::at(key, e))?;
                 mesh.keep_orientation = pack.pack.keep_orientation;
                 p.mesh = Some(mesh);
                 p.plane = None;
@@ -1575,24 +1645,18 @@ mod tests {
 
     /// Each committed table pack under `data/open/packs/`, by name, in name order.
     fn committed_packs() -> Vec<(String, PackFile)> {
-        let root = crate::test_support::workspace_root();
-        let mut paths: Vec<_> = std::fs::read_dir(root.join("data/open/packs"))
-            .expect("packs folder")
-            .map(|e| e.expect("entry").path())
-            .filter(|p| p.extension().is_some_and(|e| e == "toml"))
-            .collect();
-        paths.sort();
-        paths
-            .iter()
-            .map(|path| {
-                let text = std::fs::read_to_string(path).expect("pack reads");
-                let name = path
-                    .file_stem()
-                    .expect("stem")
-                    .to_string_lossy()
-                    .into_owned();
-                let file = parse_pack(&text).unwrap_or_else(|e| panic!("{name}: {e}"));
-                (name, file)
+        let source = crate::test_support::repo_source();
+        let assets = crate::test_support::repo_assets(&source);
+        let mut names = crate::packs::pack_names(&assets).expect("pack names");
+        names.retain(|n| n != crate::packs::GENERATED);
+        names.sort();
+        let order = names.join(",").parse::<PackOrder>().expect("order parses");
+        read_packs(&assets, &order)
+            .expect("committed packs read")
+            .into_iter()
+            .filter_map(|pack| match pack {
+                crate::packs::Pack::Table { name, file } => Some((name, file)),
+                crate::packs::Pack::Generated => None,
             })
             .collect()
     }
@@ -2356,6 +2420,42 @@ mod tests {
         for (a, want) in [4.0, 9.0, 3.0].into_iter().enumerate() {
             assert!((hi[a] - lo[a] - want).abs() < 1e-3, "axis {a}");
         }
+    }
+
+    #[test]
+    fn a_folder_pack_builds_the_same_model_as_one_file() {
+        let shapes = "id,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,tris,near\n\
+            0x0001,0,0,0,4,9,3,,,6,2000\n";
+        let table = format!("[pack]\nkeep_orientation = true\n\n{TREE_ROW}yaw = 2\n");
+        let one = mem_source(
+            &[
+                ("open/packs/stunt-gen.toml", &table),
+                ("open/shapes.csv", shapes),
+            ],
+            &[],
+        );
+        let folder = mem_source(
+            &[
+                (
+                    "open/packs/stunt-gen/pack.toml",
+                    "[pack]\nkeep_orientation = true\n",
+                ),
+                (
+                    "open/packs/stunt-gen/tree.toml",
+                    &format!("{TREE_ROW}yaw = 2\n"),
+                ),
+                ("open/shapes.csv", shapes),
+            ],
+            &[],
+        );
+        let prop = || {
+            let mut tree = car(1, None);
+            tree.max = [4.0, 9.0, 3.0];
+            tree
+        };
+        let a = applied(&one, "stunt-gen", vec![prop()]).expect("applies");
+        let b = applied(&folder, "stunt-gen", vec![prop()]).expect("applies");
+        assert_eq!(format!("{:?}", a[0].mesh), format!("{:?}", b[0].mesh));
     }
 
     /// The ids of a pack table's rows.

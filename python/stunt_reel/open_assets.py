@@ -20,6 +20,8 @@ from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
 
+from stunt_reel import open_props
+
 if TYPE_CHECKING:
     from collections.abc import Iterable, Mapping, Sequence
 
@@ -256,17 +258,21 @@ def build(root: Path, files: Sequence[str], prefix: str = "open-assets") -> Open
 
 
 def pack_ids(root: Path, pack: str) -> list[int]:
-    """The prop ids the ``data/open/packs/<pack>.toml`` table's rows map, sorted."""
-    path = root / "data/open/packs" / f"{pack}.toml"
-    try:
-        table = tomllib.loads(path.read_text(encoding="utf-8"))
-    except (OSError, tomllib.TOMLDecodeError) as err:
-        raise OpenAssetsError(f"{path}: unreadable pack table ({err})") from err
+    """The prop ids pack *pack*'s table rows map, sorted."""
+    packs_dir = root / "data/open/packs"
+    files = open_props.pack_files(packs_dir, pack)
+    if not files:
+        raise OpenAssetsError(f"{packs_dir / pack}: no pack table")
     ids = set()
-    for kind in ("asset", "recipe"):
-        for row in table.get(kind, []):
-            ids.update([row["id"]] if "id" in row else [])
-            ids.update(row.get("ids", []))
+    for path in files:
+        try:
+            table = tomllib.loads(path.read_text(encoding="utf-8"))
+        except (OSError, tomllib.TOMLDecodeError) as err:
+            raise OpenAssetsError(f"{path}: unreadable pack table ({err})") from err
+        for kind in ("asset", "recipe"):
+            for row in table.get(kind, []):
+                ids.update([row["id"]] if "id" in row else [])
+                ids.update(row.get("ids", []))
     return sorted(ids)
 
 
@@ -284,8 +290,8 @@ class Split:
 
 
 def table_packs(root: Path) -> list[str]:
-    """The packs with a ``data/open/packs/<name>.toml`` table below *root*, sorted."""
-    return sorted(p.stem for p in (root / "data/open/packs").glob("*.toml"))
+    """The table packs below *root* (open_props.pack_names), sorted."""
+    return open_props.pack_names(root / "data/open/packs")
 
 
 def split(
@@ -309,7 +315,12 @@ def split(
     default_set = set(default)
     film = {pack: sorted(default_set - set(files)) for pack, files in without.items()}
     film_all = {f for files in film.values() for f in files}
-    tables = {f"data/open/packs/{pack}.toml" for pack in table_packs(root) if pack not in without}
+    tables = {
+        p.relative_to(root).as_posix()
+        for pack in table_packs(root)
+        if pack not in without
+        for p in open_props.pack_files(root / "data/open/packs", pack)
+    }
     base = sorted((default_set | set(generated) | tables) - film_all)
     held = set(base) | film_all
     order = {}

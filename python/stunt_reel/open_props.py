@@ -4,6 +4,8 @@ Each ``<group>.toml`` file opens with ``group = "<group>"`` and holds its ``[[pr
 ascending id order.
 ``group_of`` is the rule for where an id lives; ``tests/test_open_props.py`` holds every
 committed row to it.
+``pack_files`` and ``pack_names`` find the ``data/open/packs/`` table files, a pack being one
+file or a folder.
 """
 
 import csv
@@ -211,3 +213,35 @@ def read_rows(open_dir: Path) -> list[tuple[Path, dict[str, Any]]]:
                 seen[ident] = path
             rows.append((path, row))
     return rows
+
+
+#: A folder pack's header file, beside its ``<recipe>.toml`` row files.
+PACK_HEADER = "pack.toml"
+
+
+def pack_files(packs_dir: Path, name: str) -> list[Path]:
+    """Pack *name*'s table files under *packs_dir*: ``<name>.toml``, or ``<name>/pack.toml``
+    then the folder's other ``*.toml`` files in name order; empty when it has neither.
+
+    Raises ValueError when it has both.
+    """
+    single = packs_dir / f"{name}.toml"
+    folder = packs_dir / name
+    if single.is_file() and folder.is_dir():
+        raise ValueError(f"{packs_dir}: both {name}.toml and {name}/; keep one")
+    if single.is_file():
+        return [single]
+    header = folder / PACK_HEADER
+    if header.is_file():
+        rest = sorted(p for p in folder.glob("*.toml") if p.name != PACK_HEADER)
+        return [header, *rest]
+    return []
+
+
+def pack_names(packs_dir: Path) -> list[str]:
+    """The table packs under *packs_dir*, sorted: each ``<name>.toml`` and each ``<name>/``
+    holding ``pack.toml``."""
+    return sorted(
+        {p.stem for p in packs_dir.glob("*.toml")}
+        | {p.parent.name for p in packs_dir.glob(f"*/{PACK_HEADER}")}
+    )

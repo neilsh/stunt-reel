@@ -68,7 +68,7 @@ def row_ids(root: Path) -> set[int]:
     files = [
         *sorted((root / "data/open/props").glob("*.toml")),
         root / "data/open/prop_assets.toml",
-        *sorted((root / "data/open/packs").glob("*.toml")),
+        *sorted((root / "data/open/packs").rglob("*.toml")),
     ]
     for path in files:
         text = path.read_text()

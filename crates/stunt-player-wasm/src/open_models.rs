@@ -50,8 +50,8 @@ pub fn fit_open_models<Z: AsRef<[u8]>>(
     load_open_models(&assets(&source), order)
 }
 
-/// The packs the open-assets zips `zips` offer: `generated`, then each
-/// `data/open/packs/<name>.toml` table in name order.
+/// The packs the open-assets zips `zips` offer: `generated`, then each table pack in name
+/// order, as [`stunt_scene::packs::pack_names`] finds them.
 ///
 /// # Errors
 /// [`LoadError`] naming the file when a zip or a table in it cannot be read, including

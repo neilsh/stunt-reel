@@ -238,6 +238,39 @@ def _kenney_lists(root: Path) -> Split:
     return split(root, full, {"people": default}, generated, only)
 
 
+def test_the_base_holds_every_file_of_a_folder_pack(tmp_path: Path) -> None:
+    _tabled(tmp_path, ["picks"])
+    folder = tmp_path / "data/open/packs/stunt-gen"
+    folder.mkdir()
+    (folder / "pack.toml").write_text("[pack]\nkeep_orientation = true\n", encoding="utf-8")
+    (folder / "tree.toml").write_text("", encoding="utf-8")
+    p = "data/open/packs/"
+    parts = split(
+        tmp_path,
+        ["data/open/features.toml", f"{p}picks.toml"],
+        {},
+        ["data/open/features.toml"],
+        {},
+    )
+    assert f"{p}stunt-gen/pack.toml" in parts.base
+    assert f"{p}stunt-gen/tree.toml" in parts.base
+
+
+def test_pack_ids_reads_a_folder_packs_rows(tmp_path: Path) -> None:
+    from stunt_reel.open_assets import pack_ids  # noqa: PLC0415
+
+    folder = tmp_path / "data/open/packs/stunt-gen"
+    folder.mkdir(parents=True)
+    (folder / "pack.toml").write_text("[pack]\nkeep_orientation = true\n", encoding="utf-8")
+    (folder / "tree.toml").write_text(
+        '[[recipe]]\nid = 3\nrecipe = "tree"\nparams = {}\n', encoding="utf-8"
+    )
+    (folder / "bin.toml").write_text(
+        '[[recipe]]\nid = 1\nrecipe = "bin"\nparams = {}\n', encoding="utf-8"
+    )
+    assert pack_ids(tmp_path, "stunt-gen") == [1, 3]
+
+
 def test_the_split_gives_a_film_pack_what_only_it_reads(tmp_path: Path) -> None:
     parts = _kenney_lists(tmp_path)
     assert parts.film == {"people": ["data/open/packs/people.toml", "m/person.glb"]}

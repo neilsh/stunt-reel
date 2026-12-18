@@ -161,7 +161,10 @@ def _fixture(tmp_path: Path) -> tuple[Path, Path, Path]:
     (packs / "picks.toml").write_text(PICKS_TOML, encoding="utf-8")
     (packs / "kenney.toml").write_text(KENNEY_TOML, encoding="utf-8")
     (packs / "sand3d.toml").write_text("", encoding="utf-8")
-    (packs / "stunt-gen.toml").write_text("", encoding="utf-8")
+    (packs / "stunt-gen").mkdir()
+    (packs / "stunt-gen" / "pack.toml").write_text(
+        "[pack]\nkeep_orientation = true\n", encoding="utf-8"
+    )
     (packs / "people.toml").write_text("", encoding="utf-8")
     (tmp_path / "props.toml").write_text(PROPS_TOML, encoding="utf-8")
     props = tmp_path
@@ -229,9 +232,9 @@ def test_read_packs_keeps_the_order_and_gives_generated_no_rows(tmp_path: Path) 
 
 
 def test_read_assets_labels_recipe_rows_by_their_recipe(tmp_path: Path) -> None:
-    path = tmp_path / "stunt-gen.toml"
+    path = tmp_path / "tree.toml"
     path.write_text(
-        "[pack]\nkeep_orientation = true\n\n[[recipe]]\nid = 0x021E\n"
+        "[[recipe]]\nid = 0x021E\n"
         'recipe = "tree"\nparams = { species = "round", leaf = "#647718" }\n',
         encoding="utf-8",
     )
@@ -239,6 +242,21 @@ def test_read_assets_labels_recipe_rows_by_their_recipe(tmp_path: Path) -> None:
     rows = prop_sheet.read_assets(path)
 
     assert [(row.prop_id, row.models) for row in rows] == [(0x021E, ("recipe:tree",))]
+
+
+def test_read_packs_reads_a_folder_pack(tmp_path: Path) -> None:
+    folder = tmp_path / "stunt-gen"
+    folder.mkdir()
+    (folder / "pack.toml").write_text("[pack]\nkeep_orientation = true\n", encoding="utf-8")
+    (folder / "tree.toml").write_text(
+        '[[recipe]]\nid = 0x021E\nrecipe = "tree"\n'
+        'params = { species = "round", leaf = "#647718" }\n',
+        encoding="utf-8",
+    )
+
+    packs = prop_sheet.read_packs(tmp_path, ["stunt-gen"])
+
+    assert [(row.prop_id, row.models) for row in packs[0][1]] == [(0x021E, ("recipe:tree",))]
 
 
 def test_read_packs_rejects_a_missing_table(tmp_path: Path) -> None:

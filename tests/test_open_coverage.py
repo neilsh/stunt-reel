@@ -51,7 +51,11 @@ def test_a_dress_row_does_not_map_its_id() -> None:
 def test_a_pack_recipe_row_maps_its_id(tmp_path: Path) -> None:
     (tmp_path / "packs").mkdir()
     (tmp_path / "props.toml").write_text('[[prop]]\nid = 9\nclass = "other"\n', encoding="utf-8")
-    (tmp_path / "packs" / "stunt-gen.toml").write_text(
+    (tmp_path / "packs" / "stunt-gen").mkdir()
+    (tmp_path / "packs" / "stunt-gen" / "pack.toml").write_text(
+        "[pack]\nkeep_orientation = true\n", encoding="utf-8"
+    )
+    (tmp_path / "packs" / "stunt-gen" / "tree.toml").write_text(
         '[[recipe]]\nid = 9\nrecipe = "tree"\nparams = { species = "round" }\n',
         encoding="utf-8",
     )

@@ -2,7 +2,8 @@
 //! [`PackOrder`] that covers a prop's id draws it, and a prop no pack covers draws a wireframe of
 //! its box.
 //!
-//! A table pack is `packs/<name>.toml` in the open-model folder, of `[[asset]]` and
+//! A table pack is `packs/<name>.toml` in the open-model folder, or a folder `packs/<name>/`
+//! of a `pack.toml` header and one `<recipe>.toml` of rows per recipe, of `[[asset]]` and
 //! `[[composite]]` rows and `[[recipe]]` rows a built-in [`stunt_gen`] recipe builds
 //! ([`crate::prop_assets`]); the built-in [`GENERATED`] pack covers a prop whose row has a
 //! `generator`, `plane`, `sprite` or `flat`.
@@ -14,13 +15,16 @@ use stunt_core::world::PropOpenModel;
 
 use crate::LoadError;
 use crate::assets::OpenAssets;
-use crate::prop_assets::{AssetRow, PackFile, RecipeRow, parse_pack};
+use crate::prop_assets::{AssetRow, PackFile, RecipeRow, parse_pack, parse_pack_dir};
 
 /// The built-in pack: a prop's own generator mesh, plane model, sprite or flat quad.
 pub const GENERATED: &str = "generated";
 
 /// The folder of table packs in the open-model folder.
 const PACKS_DIR: &str = "packs/";
+
+/// A folder pack's header file, beside its `<recipe>.toml` row files.
+const PACK_HEADER: &str = "pack.toml";
 
 /// Why a [`PackOrder`] could not be parsed.
 #[derive(Debug, Clone, PartialEq, Eq, thiserror::Error)]
@@ -142,13 +146,17 @@ impl Default for PackOrder {
     }
 }
 
-/// The packs the open-model folder `assets` names offers: [`GENERATED`], then each
-/// `packs/<name>.toml` table's name in name order.
+/// The packs the open-model folder `assets` names offers: [`GENERATED`], then in name order each
+/// `packs/<name>.toml` table and each [`PackOrder::DEFAULT`] name with a `packs/<name>/pack.toml`
+/// folder.
+///
+/// A source lists files, not folders, so a folder pack under another name is not listed, though an
+/// order naming it reads it.
 ///
 /// # Errors
 /// Listing the packs folder fails, or a table is named [`GENERATED`], the built-in pack.
 pub fn pack_names(assets: &OpenAssets<'_>) -> Result<Vec<String>, LoadError> {
-    let mut names = vec![GENERATED.to_owned()];
+    let mut tables: Vec<String> = Vec::new();
     for path in assets.list(&assets.open_key(PACKS_DIR))? {
         let file = path.rsplit('/').next().unwrap_or_default();
         if let Some(name) = file.strip_suffix(".toml") {
@@ -158,9 +166,21 @@ pub fn pack_names(assets: &OpenAssets<'_>) -> Result<Vec<String>, LoadError> {
                     LoadError::message(format!("{GENERATED} is the built-in pack")),
                 ));
             }
-            names.push(name.to_owned());
+            tables.push(name.to_owned());
         }
     }
+    for name in PackOrder::DEFAULT {
+        if name == GENERATED || tables.iter().any(|t| t == name) {
+            continue;
+        }
+        let key = assets.open_key(&format!("{PACKS_DIR}{name}/{PACK_HEADER}"));
+        if assets.bytes(&key)?.is_some() {
+            tables.push(name.to_owned());
+        }
+    }
+    tables.sort();
+    let mut names = vec![GENERATED.to_owned()];
+    names.extend(tables);
     Ok(names)
 }
 
@@ -171,7 +191,8 @@ pub(crate) enum Pack {
 }
 
 /// The packs `order` names, each table read and checked from the open-model folder `assets`
-/// names; a strict order's name with no table is an error naming the known packs.
+/// names; a strict order's name with no table is an error naming the known packs; a name with
+/// both a file and a folder is an error.
 pub(crate) fn read_packs(
     assets: &OpenAssets<'_>,
     order: &PackOrder,
@@ -183,21 +204,54 @@ pub(crate) fn read_packs(
             continue;
         }
         let key = assets.open_key(&format!("{PACKS_DIR}{name}.toml"));
-        match assets.text(&key)? {
-            Some(text) => packs.push(Pack::Table {
-                name: name.clone(),
-                file: parse_pack(&text).map_err(|e| LoadError::at(key.clone(), e))?,
-            }),
-            None if order.strict => {
+        let dir = assets.open_key(&format!("{PACKS_DIR}{name}/"));
+        let listed = assets.list(&dir)?;
+        let file = match (assets.text(&key)?, listed.is_empty()) {
+            (Some(_), false) => {
+                return Err(LoadError::message(format!(
+                    "{}: both {name}.toml and {name}/; keep one",
+                    assets.open_key(PACKS_DIR)
+                )));
+            }
+            (Some(text), true) => parse_pack(&text).map_err(|e| LoadError::at(key.clone(), e))?,
+            (None, false) => read_pack_dir(assets, &dir, &listed)?,
+            (None, true) if order.strict => {
                 return Err(LoadError::message(format!(
                     "no pack named {name}; the packs are {}",
                     pack_names(assets)?.join(", ")
                 )));
             }
-            None => {}
-        }
+            (None, true) => continue,
+        };
+        packs.push(Pack::Table {
+            name: name.clone(),
+            file,
+        });
     }
     Ok(packs)
+}
+
+/// Reads a folder pack under `dir`: its `pack.toml` header and each other `.toml` file `listed`.
+#[expect(
+    clippy::case_sensitive_file_extension_comparisons,
+    reason = "pack file names are our own lower-case `<recipe>.toml` keys, and `parse_pack_dir` strips the suffix the same way"
+)]
+fn read_pack_dir(
+    assets: &OpenAssets<'_>,
+    dir: &str,
+    listed: &[String],
+) -> Result<PackFile, LoadError> {
+    let header_key = format!("{dir}{PACK_HEADER}");
+    let header = assets.required_text(&header_key)?;
+    let mut files = Vec::new();
+    for path in listed {
+        let name = path.rsplit('/').next().unwrap_or(path.as_str());
+        if name == PACK_HEADER || !name.ends_with(".toml") {
+            continue;
+        }
+        files.push((path.clone(), assets.required_text(path)?));
+    }
+    parse_pack_dir(&header_key, &header, &files)
 }
 
 /// What draws a prop: the pack that resolves it, or the wireframe floor.
@@ -417,5 +471,140 @@ mod tests {
             .expect("the default skips sand3d and kenney");
         assert_eq!(lenient.len(), 2, "picks and generated");
         assert_eq!(pack_names(&assets).expect("lists"), ["generated", "picks"]);
+    }
+
+    fn mem(files: &[(&str, &str)]) -> MemSource {
+        files
+            .iter()
+            .map(|(k, v)| ((*k).to_owned(), v.as_bytes().to_vec()))
+            .collect()
+    }
+
+    fn mem_assets(source: &MemSource) -> OpenAssets<'_> {
+        OpenAssets {
+            source,
+            open: "o/".into(),
+            packs: "p/".into(),
+        }
+    }
+
+    fn tree_row(id: u16) -> String {
+        format!(
+            "[[recipe]]\nid = {id}\nrecipe = \"tree\"\nparams = {{ species = \"round\", leaf = \"#647718\" }}\n"
+        )
+    }
+
+    fn bin_row(id: u16) -> String {
+        format!(
+            "[[recipe]]\nid = {id}\nrecipe = \"bin\"\nparams = {{ kind = \"trash_can\", front = \"n\" }}\n"
+        )
+    }
+
+    #[test]
+    fn a_folder_pack_reads_its_header_then_each_row_file() {
+        let header = "[pack]\nkeep_orientation = true\n";
+        let tree = format!("{}{}", tree_row(1), tree_row(3));
+        let bin = bin_row(2);
+        let source = mem(&[
+            ("o/packs/sg/pack.toml", header),
+            ("o/packs/sg/tree.toml", &tree),
+            ("o/packs/sg/bin.toml", &bin),
+        ]);
+        let assets = mem_assets(&source);
+        let order = "sg".parse().expect("parses");
+        let packs = read_packs(&assets, &order).expect("reads");
+        let [Pack::Table { name, file }] = packs.as_slice() else {
+            panic!("one table pack");
+        };
+        assert_eq!(name, "sg");
+        assert!(file.pack.keep_orientation);
+        assert!(file.sharded);
+        let mut ids: Vec<u16> = file.recipe.iter().map(|r| r.id).collect();
+        ids.sort_unstable();
+        assert_eq!(ids, [1, 2, 3]);
+    }
+
+    #[test]
+    fn a_folder_pack_rejects_misplaced_rows() {
+        let header = "[pack]\nkeep_orientation = true\n";
+        let tree1 = tree_row(1);
+        let cases: Vec<(Vec<(&str, String)>, &str)> = vec![
+            (
+                vec![
+                    ("o/packs/sg.toml", String::new()),
+                    ("o/packs/sg/pack.toml", header.to_owned()),
+                ],
+                "both sg.toml and sg/",
+            ),
+            (
+                vec![
+                    ("o/packs/sg/pack.toml", header.to_owned()),
+                    ("o/packs/sg/bin.toml", tree1.clone()),
+                ],
+                "recipe must be \"bin\"",
+            ),
+            (
+                vec![
+                    ("o/packs/sg/pack.toml", header.to_owned()),
+                    (
+                        "o/packs/sg/tree.toml",
+                        format!("{}{}", tree_row(3), tree_row(1)),
+                    ),
+                ],
+                "ids out of order",
+            ),
+            (
+                vec![
+                    ("o/packs/sg/pack.toml", header.to_owned()),
+                    ("o/packs/sg/bin.toml", bin_row(1)),
+                    ("o/packs/sg/tree.toml", tree1.clone()),
+                ],
+                "is in both",
+            ),
+            (
+                vec![
+                    (
+                        "o/packs/sg/pack.toml",
+                        format!("[pack]\nkeep_orientation = true\n\n{tree1}"),
+                    ),
+                    ("o/packs/sg/tree.toml", tree1.clone()),
+                ],
+                "pack.toml holds only",
+            ),
+            (
+                vec![
+                    ("o/packs/sg/pack.toml", header.to_owned()),
+                    ("o/packs/sg/tree.toml", format!("[pack]\n\n{tree1}")),
+                ],
+                "sg/tree.toml",
+            ),
+            (vec![("o/packs/sg/tree.toml", tree1)], "pack.toml"),
+        ];
+        for (files, want) in cases {
+            let source: MemSource = files
+                .iter()
+                .map(|(k, v)| ((*k).to_owned(), v.as_bytes().to_vec()))
+                .collect();
+            let assets = mem_assets(&source);
+            let order = "sg".parse().expect("parses");
+            let Err(error) = read_packs(&assets, &order) else {
+                panic!("{files:?} must be rejected");
+            };
+            assert!(error.to_string().contains(want), "{error} lacks {want:?}");
+        }
+    }
+
+    #[test]
+    fn pack_names_lists_a_default_folder_pack() {
+        let source = mem(&[
+            ("o/packs/picks.toml", ""),
+            ("o/packs/stunt-gen/pack.toml", "[pack]\n"),
+            ("o/packs/zz/pack.toml", "[pack]\n"),
+        ]);
+        let assets = mem_assets(&source);
+        assert_eq!(
+            pack_names(&assets).expect("lists"),
+            ["generated", "picks", "stunt-gen"]
+        );
     }
 }
