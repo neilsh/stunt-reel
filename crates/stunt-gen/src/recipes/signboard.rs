@@ -54,7 +54,7 @@ const PENNANT_MAST: Colour = Colour::rgb(0x8c, 0x8c, 0x8c);
 /// The first mast's red pennant.
 const PENNANT_RED: Colour = Colour::rgb(0xd0, 0x30, 0x30);
 /// The second mast's green pennant.
-const PENNANT_BLUE: Colour = Colour::rgb(0x38, 0x90, 0x48);
+const PENNANT_GREEN: Colour = Colour::rgb(0x38, 0x90, 0x48);
 /// The third mast's gold pennant.
 const PENNANT_GOLD: Colour = Colour::rgb(0xd8, 0xa0, 0x40);
 /// The notice board's grey legs.
@@ -193,7 +193,7 @@ fn scoreboard(bounds: Box3, budget: &mut Budget, m: &mut Model, pennants: bool) 
         }
         for (x, colour) in [
             (0.25f32, PENNANT_RED),
-            (0.5, PENNANT_BLUE),
+            (0.5, PENNANT_GREEN),
             (0.75, PENNANT_GOLD),
         ] {
             let Ok(pennant_box) = Box3::try_new(

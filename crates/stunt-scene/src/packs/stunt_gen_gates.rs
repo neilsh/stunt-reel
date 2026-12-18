@@ -226,7 +226,7 @@ fn every_stunt_gen_colour_is_near_the_island_palette() {
     assert!(far.is_empty(), "{}", far.join("\n"));
 }
 
-/// Every swatch, `bridge` recipe `footbridge`/`pier_bent` colour and new `pole` and `signboard` recipe colour is within the palette bar and
+/// Every swatch, `bridge` recipe `footbridge`/`pier_bent` colour and `pole` and `signboard` recipe colour is within the palette bar and
 /// snaps to a palette entry that stays in its own hue family after the island recolouring,
 /// avoiding the dark-brown and olive entries that snap blue.
 #[test]

@@ -1,8 +1,8 @@
 //! Pole props (#2341): a four-way traffic light, a signal head, a lantern lamp, a rocket, a globe
 //! lamp, a windmill, a street lamp and a utility pole.
 //!
-//! Each kind builds from simple closed boxes and the shared [`post`] part in the
-//! final box orientation; `features` add the utility pole's transformer, the traffic light's
+//! Each kind builds in the final box orientation from closed boxes, the shared [`post`] part and,
+//! where a kind needs them, a ball, a pyramid, a beam and [`cable`]s; `features` add the utility pole's transformer, the traffic light's
 //! flared foot and the rocket's guy lines.
 
 use serde::Deserialize;
