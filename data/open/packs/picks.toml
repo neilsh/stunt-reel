@@ -1,4 +1,4 @@
-# The `picks` shape pack (ADR 0069, #2401): the 10 ids whose model draws ahead of their generator under
+# The `picks` shape pack (ADR 0069, #2401): the 7 ids whose model draws ahead of their generator under
 # the default order `stunt-gen, sand3d, people, picks, generated, kenney`: the towers, the tanks and the hangars
 # the #2394 sheets showed better than the generator. Each `[[asset]]` row maps a prop `id`, or several
 # `ids`, to models under assets/packs/ (several models pick one by the prop's id); `yaw` adds quarter
@@ -11,16 +11,6 @@
 # by this table's rows only. A pack table has no `class`, `dress`, `look`, `scatter`, `size` or
 # `avoid` rows: those stay in ../prop_assets.toml.
 
-# Composite models (#2207): named placements, each fitted into its box in metres.
-
-[[composite]]
-name = "lighthouse-rock"
-placements = [
-  { model = "kenney/Nature Kit/Models/GLTF format/rock_largeC.glb", min = [0, 0, 0], max = [14, 3.6, 12] },
-  { model = "kenney/City Kit - Commercial/Models/GLB format/low-detail-building-a.glb", min = [5.35, 3.4, 4.35], max = [6.65, 7.6, 5.65] },
-  { model = "kenney/Racing Kit/Models/GLTF format/pitsOfficeRoof.glb", min = [4.8, 7.6, 3.9], max = [7.2, 9.2, 6.3] },
-]
-
 # house on stilts
 
 [[asset]]
@@ -32,12 +22,6 @@ models = ["elbolilloduro/stilt-shed/stilt-shed.glb"]
 [[asset]]
 id = 0x407E
 models = ["kenney/City Kit - Industrial/Models/GLB format/water-tower.glb"]
-
-# The lighthouse (issue #2207): a composite of Kenney pieces.
-
-[[asset]]
-ids = [0x04F8, 0x04F9]
-models = ["composite:lighthouse-rock"]
 
 # Sheds (issue #2207): City Kit Industrial sheds where the original is a shed with a door or an arched barn;
 # 0x046F, 0x05C5, 0x05C6, 0x060A, 0x0692, 0x0745, 0x4067 and 0x4069 draw the hangar:truss generator.

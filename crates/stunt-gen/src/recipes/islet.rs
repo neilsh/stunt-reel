@@ -1,0 +1,445 @@
+//! Islets (#2335): a rock or island carrying a landmark.
+//!
+//! Each kind builds in the box's own orientation from closed solids: a grey rocky outcrop (two
+//! irregular rock tiers whose outline is drawn from the seed) under a lit lighthouse, or a
+//! square stone tower on a grass island ringed by a moat.
+
+use core::f32::consts::{FRAC_PI_4, TAU};
+
+use serde::Deserialize;
+
+use crate::parts::post::post;
+use crate::prelude::*;
+use crate::solid::{BottomCap, PrismSpec, SideShading, prism, tube};
+
+/// The islet recipe.
+#[derive(Clone, Copy, Debug)]
+pub struct Islet;
+
+/// Which islet a row names.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// A grey rocky outcrop with a white lighthouse, a red band and a lit lantern.
+    Lighthouse,
+    /// A square grey tower with a red roof and a pennant on a grass island ringed by a moat.
+    MoatTower,
+}
+
+/// A feature some islet kinds add.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Feature {
+    /// A lighthouse with no gallery or cap, ending in a bare lantern.
+    Plain,
+}
+
+/// What an islet row says.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Params {
+    /// Which islet it is.
+    pub kind: Kind,
+    /// The extra features its kind draws.
+    #[serde(default)]
+    pub features: Vec<Feature>,
+}
+
+impl Recipe for Islet {
+    const NAME: &'static str = "islet";
+    /// The smallest real budget (`stunt_gen::budget` never gives less): the rock tiers and the
+    /// main landmark fit within it.
+    const FLOOR: u32 = 200;
+    type Params = Params;
+
+    fn build(p: &Params, site: &Site, m: &mut Model) {
+        let Ok(bounds) = site.box3() else {
+            return;
+        };
+        let mut budget = site.budget();
+        let plain = p.features.contains(&Feature::Plain);
+        match p.kind {
+            Kind::Lighthouse => {
+                lighthouse(bounds, plain, &mut site.rng("outline"), &mut budget, m);
+            }
+            Kind::MoatTower => moat_tower(bounds, &mut budget, m),
+        }
+    }
+
+    fn check(p: &Params) -> Result<(), RecipeError> {
+        if p.features.contains(&Feature::Plain) && p.kind != Kind::Lighthouse {
+            return Err(RecipeError::invalid("plain is only for a lighthouse"));
+        }
+        Ok(())
+    }
+}
+
+/// The sides of a rock tier's outline.
+const ROCK_SIDES: usize = 14;
+
+/// One rock tier as shares of `b`: an irregular frustum about `centre` (`x`, `z`) with half
+/// extents `half` at its foot, from `y[0]` to `y[1]`, its top `top` times its foot, each corner's
+/// reach drawn from `rng` between 0.8 and 1 of `half`. Open underneath.
+fn rock(b: Box3, centre: [f32; 2], half: [f32; 2], y: [f32; 2], top: f32, rng: &mut Rng) -> Solid {
+    let mut reach = [1.0f32; ROCK_SIDES];
+    for r in &mut reach {
+        *r = rng.range(0.8, 1.0);
+    }
+    let unit = tube(
+        &[([0.0, y[0], 0.0], 1.0), ([0.0, y[1], 0.0], top)],
+        ROCK_SIDES,
+        0.0,
+    );
+    let step = TAU / 14.0;
+    unit.map(|[x, yy, z]| {
+        let angle = z.atan2(x).rem_euclid(TAU);
+        let mut best = (f32::INFINITY, 1.0);
+        let mut corner = 0.0f32;
+        for &r in &reach {
+            let gap = (angle - corner).abs().min(TAU - (angle - corner).abs());
+            if gap < best.0 {
+                best = (gap, r);
+            }
+            corner += step;
+        }
+        b.point_at([
+            centre[0] + x * half[0] * best.1,
+            yy,
+            centre[1] + z * half[1] * best.1,
+        ])
+    })
+}
+
+/// Adds `solid` in `colour`, flat-shaded, to `m` when `budget` can pay for it.
+fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
+    let mut child = Model::new();
+    child.add(solid, colour, Look::Flat);
+    m.try_add(budget, child);
+}
+
+/// Adds a closed box over the shares `lo` to `hi` of `b` when `budget` can pay for it.
+fn add_box(m: &mut Model, budget: &mut Budget, b: Box3, lo: [f32; 3], hi: [f32; 3], c: Colour) {
+    if let Ok(piece) = Box3::try_new(b.point_at(lo), b.point_at(hi)) {
+        add(m, budget, Solid::box_(piece), c);
+    }
+}
+
+/// An upright `sides`-sided prism (apex up when `top` is zero) of foot radius `r` metres and top
+/// radius `top` times `r`, standing at the share `at` (`x`, `z`) of `b` from `y[0]` to `y[1]`.
+fn upright(b: Box3, at: [f32; 2], y: [f32; 2], r: f32, top: f32, sides: usize) -> Solid {
+    let spec = PrismSpec {
+        sides,
+        top_radius: top,
+        phase_radians: FRAC_PI_4,
+        side_shading: SideShading::Faceted,
+        bottom_cap: BottomCap::Capped,
+    };
+    let foot = b.point_at([at[0], y[0], at[1]]);
+    let height = (y[1] - y[0]) * b.height();
+    prism(spec).scale([r, height, r]).translate(foot)
+}
+
+/// A lit lantern's warm glass.
+const LANTERN: Colour = Colour::rgb(0xf0, 0xd8, 0x90);
+/// The palette entry a lantern's lamp glows in.
+const LAMP_INDEX: u8 = 218;
+
+/// A lighthouse at the share `at` (`x`, `z`) of `b`, rising from `y[0]` to `y[1]`, its tower
+/// `r` metres in radius at the foot, with a red band and a lit lantern; a full one adds a gallery
+/// under its lantern and a red cap over it, a `plain` one ends in a taller bare lantern.
+fn tower_light(
+    b: Box3,
+    at: [f32; 2],
+    y: [f32; 2],
+    r: f32,
+    plain: bool,
+    budget: &mut Budget,
+    m: &mut Model,
+) {
+    let span = y[1] - y[0];
+    let [foot, shaft, lamp] = [y[0], y[0] + 0.72 * span, y[0] + 0.86 * span];
+    add(
+        m,
+        budget,
+        upright(b, at, [foot, shaft], r, 0.75, 8),
+        swatch::WHITE,
+    );
+    let band = [foot + 0.45 * span, foot + 0.53 * span];
+    add(
+        m,
+        budget,
+        upright(b, at, band, 0.9 * r * 1.04, 0.97, 8),
+        swatch::RED,
+    );
+    let lantern_y = if plain {
+        [shaft, y[1]]
+    } else {
+        let deck = shaft + 0.03 * span;
+        add(
+            m,
+            budget,
+            upright(b, at, [shaft, deck], 1.2 * r, 1.0, 8),
+            swatch::BLACK,
+        );
+        [deck, lamp]
+    };
+    let mut lantern = Model::new();
+    lantern.add(
+        upright(b, at, lantern_y, 0.6 * r, 1.0, 8),
+        LANTERN,
+        Look::NightLit,
+    );
+    let centre = b.point_at([at[0], f32::midpoint(lantern_y[0], lantern_y[1]), at[1]]);
+    lantern.lamp(centre, LAMP_INDEX);
+    m.try_add(budget, lantern);
+    if !plain {
+        add(
+            m,
+            budget,
+            upright(b, at, [lamp, y[1]], 0.8 * r, 0.0, 8),
+            swatch::RED,
+        );
+    }
+}
+
+/// The lighthouse rock's grey stone.
+const OUTCROP_ROCK: Colour = Colour::hex(0x8a_84_80);
+/// The lighthouse rock's upper tier, a shade darker.
+const OUTCROP_TOP: Colour = Colour::hex(0x7a_74_70);
+
+/// A grey two-tier rocky outcrop built x-long with a white lighthouse standing on it; a `plain`
+/// one has no gallery or cap.
+fn lighthouse(b: Box3, plain: bool, rng: &mut Rng, budget: &mut Budget, m: &mut Model) {
+    add(
+        m,
+        budget,
+        rock(b, [0.5, 0.5], [0.5, 0.5], [0.0, 0.3], 0.8, rng),
+        OUTCROP_ROCK,
+    );
+    add(
+        m,
+        budget,
+        rock(b, [0.47, 0.55], [0.36, 0.34], [0.28, 0.42], 0.85, rng),
+        OUTCROP_TOP,
+    );
+    let r = 0.07 * b.width().min(b.length());
+    tower_light(b, [0.45, 0.58], [0.3, 1.0], r, plain, budget, m);
+}
+
+/// The moat tower's stone.
+const TOWER_STONE: Colour = swatch::CONCRETE;
+
+/// The tower's footprint as shares of the box: `[x0, z0, x1, z1]`.
+const TOWER: [f32; 4] = [0.35, 0.34, 0.65, 0.66];
+/// The tower's wall top and roof apex heights, shares of the box height.
+const TOWER_Y: (f32, f32) = (0.8, 0.94);
+
+/// A blue moat ring round a grass island, a square grey tower with a darker parapet, arrow
+/// slits on every face, a dark door toward `+z` with a plank bridge over the moat, a red pyramid
+/// roof and a green pennant.
+fn moat_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let reach = 0.5 * b.width().min(b.length());
+    add(
+        m,
+        budget,
+        upright(b, [0.5, 0.5], [0.0, 0.01], reach, 1.0, 16),
+        swatch::WATER,
+    );
+    add(
+        m,
+        budget,
+        upright(b, [0.5, 0.5], [0.0, 0.025], 0.72 * reach, 1.0, 16),
+        swatch::GRASS,
+    );
+    let [x0, z0, x1, z1] = TOWER;
+    let (wall_top, apex) = TOWER_Y;
+    add_box(
+        m,
+        budget,
+        b,
+        [x0, 0.02, z0],
+        [x1, wall_top, z1],
+        TOWER_STONE,
+    );
+    let lip = 0.02;
+    add_box(
+        m,
+        budget,
+        b,
+        [x0 - lip, wall_top - 0.06, z0 - lip],
+        [x1 + lip, wall_top, z1 + lip],
+        TOWER_STONE.darker(0.2),
+    );
+    if let Ok(piece) = Box3::try_new(b.point_at([x0, wall_top, z0]), b.point_at([x1, apex, z1])) {
+        add(m, budget, square_pyramid().fit_box(piece), swatch::RED);
+    }
+    add_box(
+        m,
+        budget,
+        b,
+        [0.46, 0.02, z1],
+        [0.54, 0.16, z1 + 0.006],
+        swatch::DARK_WOOD,
+    );
+    add_box(
+        m,
+        budget,
+        b,
+        [0.45, 0.02, z1],
+        [0.55, 0.035, 0.97],
+        swatch::WOOD,
+    );
+    for y in [0.4f32, 0.58] {
+        let (y0, y1) = (y, y + 0.08);
+        add_box(
+            m,
+            budget,
+            b,
+            [0.49, y0, z0 - 0.006],
+            [0.51, y1, z0],
+            swatch::BLACK,
+        );
+        add_box(
+            m,
+            budget,
+            b,
+            [0.49, y0, z1],
+            [0.51, y1, z1 + 0.006],
+            swatch::BLACK,
+        );
+        add_box(
+            m,
+            budget,
+            b,
+            [x0 - 0.006, y0, 0.49],
+            [x0, y1, 0.51],
+            swatch::BLACK,
+        );
+        add_box(
+            m,
+            budget,
+            b,
+            [x1, y0, 0.49],
+            [x1 + 0.006, y1, 0.51],
+            swatch::BLACK,
+        );
+    }
+    let mast = b.point_at([0.5, apex - 0.02, 0.5]);
+    let mast_top = b.point_at([0.5, 1.0, 0.5])[1];
+    let half = 0.006 * b.width();
+    m.try_add(budget, post(mast, mast_top - mast[1], half, swatch::GREY));
+    add_box(
+        m,
+        budget,
+        b,
+        [0.505, 0.955, 0.497],
+        [0.6, 0.995, 0.503],
+        swatch::GREEN,
+    );
+}
+
+/// A unit square pyramid, apex up, its base square to the axes.
+fn square_pyramid() -> Solid {
+    prism(PrismSpec {
+        sides: 4,
+        top_radius: 0.0,
+        phase_radians: FRAC_PI_4,
+        side_shading: SideShading::Faceted,
+        bottom_cap: BottomCap::Capped,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{CheckOpts, check_recipe, recipe_case, toml_row};
+
+    #[test]
+    fn islet_fills_its_box_within_its_budget() {
+        let cases = [
+            recipe_case("lighthouse", r#"{ kind = "lighthouse" }"#),
+            recipe_case("plain", r#"{ kind = "lighthouse", features = ["plain"] }"#),
+            recipe_case("moat_tower", r#"{ kind = "moat_tower" }"#),
+        ];
+        check_recipe::<Islet>(
+            &cases,
+            &[(85, 1), (43, 0), (106, 0)],
+            CheckOpts {
+                fit: Islet::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    /// The mesh of the row `params` in a `size` box with `seed` at a full budget.
+    fn mesh(params: &str, size: [f32; 3], seed: u32) -> stunt_core::world::OpenModelMesh {
+        let site = Site {
+            size,
+            seed,
+            budget: 2000,
+        };
+        build_row("islet", toml_row(params), &site).unwrap()
+    }
+
+    /// The height of the highest corner painted `colour`.
+    fn top_of(m: &stunt_core::world::OpenModelMesh, colour: Colour) -> f32 {
+        m.triangles
+            .iter()
+            .zip(&m.corner_colours)
+            .flat_map(|((tri, _), colours)| tri.iter().zip(colours))
+            .filter(|(_, c)| **c == colour.0)
+            .map(|(p, _)| p[1])
+            .fold(f32::NEG_INFINITY, f32::max)
+    }
+
+    const LIGHTHOUSE: &str = r#"{ kind = "lighthouse" }"#;
+    const PLAIN: &str = r#"{ kind = "lighthouse", features = ["plain"] }"#;
+    const ROCK: [f32; 3] = [14.0, 9.25, 12.0];
+
+    #[test]
+    fn the_lighthouse_is_lit_and_the_moat_tower_is_not() {
+        let lit = mesh(LIGHTHOUSE, ROCK, 1);
+        assert_eq!(lit.lamps.len(), 1);
+        assert!(lit.triangles.iter().any(|(_, paint)| *paint != 0));
+        let dark = mesh(r#"{ kind = "moat_tower" }"#, [13.2, 19.2, 13.9], 1);
+        assert!(dark.lamps.is_empty());
+        assert!(dark.triangles.iter().all(|(_, paint)| *paint == 0));
+    }
+
+    #[test]
+    fn plain_has_no_gallery_or_cap() {
+        let full = mesh(LIGHTHOUSE, ROCK, 1);
+        let plain = mesh(PLAIN, ROCK, 1);
+        assert!(
+            top_of(&full, swatch::BLACK) > 0.0,
+            "full lighthouse has no gallery"
+        );
+        assert!(
+            top_of(&plain, swatch::BLACK).is_infinite(),
+            "plain lighthouse has a gallery"
+        );
+        assert!(
+            top_of(&full, swatch::RED) > 0.95 * ROCK[1],
+            "full lighthouse has no cap"
+        );
+        assert!(
+            top_of(&plain, swatch::RED) < 0.8 * ROCK[1],
+            "plain lighthouse has a cap"
+        );
+    }
+
+    #[test]
+    fn plain_is_only_for_lighthouses() {
+        let row = toml_row(r#"{ kind = "moat_tower", features = ["plain"] }"#);
+        assert!(check_row("islet", row).is_err());
+    }
+
+    #[test]
+    fn rock_outlines_differ_by_seed() {
+        assert_ne!(
+            mesh(LIGHTHOUSE, ROCK, 0x04F8),
+            mesh(LIGHTHOUSE, ROCK, 0x04F9)
+        );
+    }
+}
