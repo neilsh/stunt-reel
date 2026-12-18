@@ -2,22 +2,29 @@
 
 Usage::
 
-    mise exec -- uv run python/scripts/shard_stunt_gen.py
+    mise exec -- uv run python/scripts/shard_stunt_gen.py [--base REF]
 
-Reads ``data/open/packs/stunt-gen.toml`` when it exists and merges its ``[[recipe]]`` rows into
+Reads ``data/open/packs/stunt-gen.toml`` and writes its ``[[recipe]]`` rows into
 ``data/open/packs/stunt-gen/<recipe>.toml``, each file ascending by id, then deletes the old file.
 The old file's header comment and ``[pack]`` table go to ``stunt-gen/pack.toml`` when that does
 not exist yet.
 A comment block directly above a row moves with the row; one set off by blank lines between rows
 is a section note and goes to the head of the next row's shard.
+
 A branch that still carries the old file runs this once after merging ``main`` (keep the branch's
-``stunt-gen.toml`` when the merge stops on its deletion): a row already in a shard with the same
-values is skipped, and one with other values is refused.
+``stunt-gen.toml`` when the merge stops on its deletion).
+The script then applies only the branch's own changes, compared with the old file at the fork
+point (``--base``, by default the merge-base of ``HEAD`` and ``origin/main``): a row the branch
+added or edited goes to its shard, a row it deleted leaves its shard, and a row it left untouched
+stays as ``main`` has it.
+A row both sides changed is refused.
 """
 
 from __future__ import annotations
 
+import argparse
 import re
+import subprocess
 import sys
 import tomllib
 from dataclasses import dataclass
@@ -102,8 +109,41 @@ def _write_shard(path: Path, head: str, rows: list[Row]) -> None:
     path.write_text(f"{head}\n{body}\n" if head else f"{body}\n", encoding="utf-8")
 
 
+def _values(row: Row) -> dict[str, object]:
+    return tomllib.loads(row.text)
+
+
+def _git(*args: str) -> subprocess.CompletedProcess[str]:
+    return subprocess.run(  # noqa: S603 - fixed git arguments
+        ["git", *args],  # noqa: S607 - git from PATH
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def _base_rows(base: str) -> dict[int, Row] | None:
+    """The old file's rows at git ref *base*, by id; ``None`` when it has no such file."""
+    shown = _git("show", f"{base}:{OLD.relative_to(REPO_ROOT).as_posix()}")
+    if shown.returncode != 0:
+        return None
+    return {row.id: row for row in (_row(n, t, OLD) for n, t in _split(shown.stdout)[1])}
+
+
+def _merge_base() -> str | None:
+    found = _git("merge-base", "HEAD", "origin/main")
+    return found.stdout.strip() or None
+
+
 def main() -> int:
     """Shard ``stunt-gen.toml``; 0 when there is nothing to do or the rows moved."""
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--base",
+        help="the git ref the branch forked from (default: merge-base of HEAD and origin/main)",
+    )
+    args = parser.parse_args()
     if not OLD.exists():
         print(f"{OLD.relative_to(REPO_ROOT)} is gone; nothing to shard")
         return 0
@@ -118,27 +158,60 @@ def main() -> int:
         if path.name != HEADER:
             shards[path.stem] = _read_shard(path)
     seen = {row.id: row for _, held in shards.values() for row in held}
-    moved = 0
+    base_ref = args.base or _merge_base()
+    base = _base_rows(base_ref) if base_ref and seen else None
+    if seen and base is None:
+        raise SystemExit(
+            "the shards exist but the fork point's stunt-gen.toml is unknown; pass --base"
+        )
+    base = base or {}
+    added = changed = removed = 0
+
+    def drop(row_id: int) -> None:
+        for _, held in shards.values():
+            held[:] = [r for r in held if r.id != row_id]
+        del seen[row_id]
+
     for row in rows:
-        if row.id in seen:
-            if tomllib.loads(seen[row.id].text) == tomllib.loads(row.text):
-                continue
-            raise SystemExit(
-                f"id {row.id:#06X} is already in stunt-gen/{seen[row.id].recipe}.toml with other values"
-            )
+        old = base.get(row.id)
+        if old is not None and _values(old) == _values(row):
+            continue  # untouched on the branch: main's shard row stands, edited or deleted
+        mine = seen.get(row.id)
+        if mine is not None and _values(mine) != _values(row):
+            if old is None or _values(mine) != _values(old):
+                raise SystemExit(
+                    f"id {row.id:#06X}: the branch and stunt-gen/{mine.recipe}.toml both changed it"
+                )
+            drop(row.id)
+            changed += 1
+        elif mine is not None:
+            continue
+        else:
+            added += 1
         seen[row.id] = row
-        moved += 1
         shard_head, held = shards.setdefault(row.recipe, ("", []))
         if row.note and row.note not in shard_head:
             shard_head = f"{shard_head}\n{row.note}\n" if shard_head else f"{row.note}\n"
             shards[row.recipe] = (shard_head, held)
         held.append(row)
+    kept = {row.id for row in rows}
+    for row_id, old in base.items():
+        mine = seen.get(row_id)
+        if row_id not in kept and mine is not None:
+            if _values(mine) != _values(old):
+                raise SystemExit(
+                    f"id {row_id:#06X}: the branch deleted it and stunt-gen/{mine.recipe}.toml changed it"
+                )
+            drop(row_id)
+            removed += 1
     for name, (shard_head, held) in sorted(shards.items()):
-        _write_shard(SHARDS / f"{name}.toml", shard_head, held)
+        if held or shard_head:
+            _write_shard(SHARDS / f"{name}.toml", shard_head, held)
+        else:
+            (SHARDS / f"{name}.toml").unlink(missing_ok=True)
     OLD.unlink()
-    print(
-        f"moved {moved} new rows of {len(rows)} into {len(shards)} shards under {SHARDS.relative_to(REPO_ROOT)}"
-    )
+    where = SHARDS.relative_to(REPO_ROOT)
+    print(f"{added} added, {changed} changed, {removed} removed under {where}")
     return 0
 
 

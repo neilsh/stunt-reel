@@ -18,8 +18,9 @@ def pack_files(packs_dir: Path, name: str) -> list[Path]:
     """
     file_pack = packs_dir / f"{name}.toml"
     pack_toml = packs_dir / name / "pack.toml"
-    if file_pack.is_file() and pack_toml.is_file():
-        raise ValueError(f"pack {name!r} exists as both {file_pack} and {pack_toml}")
+    folder = packs_dir / name
+    if file_pack.is_file() and any(folder.glob("*.toml")):
+        raise ValueError(f"pack {name!r} exists as both {file_pack} and {folder}/")
     if pack_toml.is_file():
         others = sorted(
             (p for p in (packs_dir / name).glob("*.toml") if p.name != "pack.toml"),

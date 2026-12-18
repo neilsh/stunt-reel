@@ -2496,6 +2496,18 @@ mod tests {
         );
         let err = crate::packs::read_pack(&mem_assets(&source), "stunt-gen").err();
         assert!(err.is_some_and(|e| e.to_string().contains("keep one")));
+        let source = mem_source(
+            &[
+                ("open/packs/stunt-gen.toml", TREE_ROW),
+                ("open/packs/stunt-gen/tree.toml", TREE_ROW),
+            ],
+            &[],
+        );
+        let err = crate::packs::read_pack(&mem_assets(&source), "stunt-gen").err();
+        assert!(
+            err.is_some_and(|e| e.to_string().contains("keep one")),
+            "file and shards"
+        );
     }
 
     /// A recipe row's model fills its prop's box within the `shapes.csv` budget, keeps its

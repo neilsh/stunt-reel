@@ -46,7 +46,16 @@ def test_both_forms_raise_naming_both_paths(tmp_path: Path) -> None:
     with pytest.raises(ValueError, match="exists as both") as err:
         open_packs.pack_files(tmp_path, "stunt-gen")
     assert str(tmp_path / "stunt-gen.toml") in str(err.value)
-    assert str(pack / "pack.toml") in str(err.value)
+    assert str(pack) in str(err.value)
+
+
+def test_a_file_beside_header_less_shards_raises(tmp_path: Path) -> None:
+    (tmp_path / "stunt-gen.toml").write_text("", encoding="utf-8")
+    (tmp_path / "stunt-gen").mkdir()
+    (tmp_path / "stunt-gen" / "tree.toml").write_text("", encoding="utf-8")
+
+    with pytest.raises(ValueError, match="exists as both"):
+        open_packs.pack_files(tmp_path, "stunt-gen")
 
 
 def test_a_missing_pack_has_no_files(tmp_path: Path) -> None:

@@ -9,6 +9,7 @@ It touches open-model drawing only: the `.ALL` path, the only one pixel parity s
 Amended 2026-12-11 for [#2449](https://github.com/neilsh/stunt-reel/issues/2449): a table pack may also hold `[[template]]` rows a built-in template builds at load time (the owner's decision 3 on the issue's plan).
 Amended 2026-12-14 for [#2627](https://github.com/neilsh/stunt-reel/issues/2627) by [ADR 0072](0072-new-procedural-open-models-consolidate-in-stunt-gen.md) (proposed): models built from `[[template]]` rows may use intrinsic exact-bounds placement (`OpenModelMesh::exact_bounds`) and v1 `Joint` (`MeshPart`) moving parts.
 Amended 2026-12-15 for [#2657](https://github.com/neilsh/stunt-reel/issues/2657): the `parts` pack, its `[[template]]` rows and `Template` builders are renamed `stunt-gen`, `[[recipe]]` and `Recipe`, and `MeshPart` becomes `MeshJoint`.
+Amended 2026-12-18 for [#2782](https://github.com/neilsh/stunt-reel/issues/2782): a table pack may also be a folder, `data/open/packs/<name>/`, of a `pack.toml` header and one `<recipe>.toml` of `[[recipe]]` rows per recipe; the `stunt-gen` pack is one, and the pack names list a folder pack when the default order names it.
 
 ## Context
 

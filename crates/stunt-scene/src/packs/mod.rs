@@ -211,6 +211,9 @@ pub(crate) fn read_pack(
         (Some(_), Some(_)) => Err(LoadError::message(format!(
             "{key} and {dir}: a pack is a file or a folder; keep one"
         ))),
+        (Some(_), None) if !shards.is_empty() => Err(LoadError::message(format!(
+            "{key} and {dir}: a pack is a file or a folder; keep one"
+        ))),
         (Some(text), None) => parse_pack(&text)
             .map(Some)
             .map_err(|e| LoadError::at(key, e)),
