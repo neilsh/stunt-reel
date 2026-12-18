@@ -2377,7 +2377,7 @@ mod tests {
         let packs = committed_packs();
         let ids = |name: &str| pack_ids(&packs.iter().find(|(n, _)| n == name).expect("pack").1);
         let (people, picks, kenney) = (ids("people"), ids("picks"), ids("kenney"));
-        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 10, 261));
+        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 9, 261));
         assert!(picks.is_disjoint(&kenney) && people.is_disjoint(&picks));
         assert!(people.is_disjoint(&kenney));
         let generator = |id: &u16| {
@@ -2398,7 +2398,7 @@ mod tests {
     /// 234 `stunt-gen` (134 trees, 98 block buildings, the Secretariat `0x072B` among them, #2565,
     /// and the two #2637 arched bridges),
     /// 140 `sand3d` (`0x3F53`, the 21 cars, the 63 houses, the 45 towers and the 10 boats),
-    /// 23 `people`, 10 `picks`, 17 `kenney` (of 261 it covers), and the floor for `0x0101` alone.
+    /// 23 `people`, 9 `picks`, 15 `kenney` (of 261 it covers), and the floor for `0x0101` alone.
     #[test]
     fn the_default_order_resolves_each_committed_prop_to_its_pack() {
         let root = crate::test_support::workspace_root();
@@ -2421,12 +2421,12 @@ mod tests {
         }
         let want = [
             ("floor", 1),
-            ("generated", 1940),
+            ("generated", 1938),
             ("kenney", 15),
             ("people", 23),
-            ("picks", 10),
-            ("sand3d", 84),
-            ("stunt-gen", 312),
+            ("picks", 9),
+            ("sand3d", 52),
+            ("stunt-gen", 347),
         ];
         assert_eq!(counts.into_iter().collect::<Vec<_>>(), want);
         assert_eq!(floor, [0x0101]);

@@ -865,9 +865,7 @@ fn set_back_top(b: &mut BuildingParams, k: usize, r: &mut Rng) {
     shoulder.roof = Roof::Flat;
     shoulder.pitch = None;
     shoulder.wall = Some(m.wall.unwrap_or(b.wall).darker(0.08));
-    shoulder.storeys = m
-        .storeys
-        .map(|n| (f32::from(n) * 0.3).round().max(1.0) as u8);
+    shoulder.storeys = m.storeys.map(|n| (n * 3).div_ceil(10).max(1));
     shoulder.emblem = None;
     shoulder.sign = None;
     shoulder.symbol = None;
@@ -881,9 +879,7 @@ fn set_back_top(b: &mut BuildingParams, k: usize, r: &mut Rng) {
     m.door = None;
     m.sign = None;
     m.symbol = None;
-    m.storeys = m
-        .storeys
-        .map(|n| (f32::from(n) * 0.7).round().max(1.0) as u8);
+    m.storeys = m.storeys.map(|n| (n * 7).div_ceil(10).max(1));
     b.masses.push(shoulder);
 }
 

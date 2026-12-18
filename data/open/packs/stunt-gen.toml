@@ -1817,3 +1817,213 @@ params = { kind = "tower", style = "modern", features = ["pyramid_top"] }
 id = 0x06D2                    # industrial plant (#2521)
 recipe = "building"
 params = { kind = "plant" }
+
+[[recipe]]
+id = 0x060F                    # tower on a base (#2521)
+recipe = "building"
+seed = 1
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0623                    # tower on a base (#2521)
+recipe = "building"
+seed = 2
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x062F                    # tower on a base (#2521)
+recipe = "building"
+seed = 6
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0638                    # tower on a wide base (#2521)
+recipe = "building"
+seed = 10
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0629                    # tower on a base (#2521)
+recipe = "building"
+seed = 12
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0615                    # skyscraper on a low base (#2521)
+recipe = "building"
+seed = 22
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0612                    # skyscraper on a base (#2521)
+recipe = "building"
+seed = 26
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0635                    # tower with a side wing (#2521)
+recipe = "building"
+seed = 28
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0616                    # tower on a base (#2521)
+recipe = "building"
+seed = 29
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0630                    # tower slab on a base (#2521)
+recipe = "building"
+seed = 34
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x072C                    # tower with an annex (#2521)
+recipe = "building"
+seed = 27
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x06CB                    # tower on a base (#2521)
+recipe = "building"
+seed = 17
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x06CC                    # tower on a base (#2521)
+recipe = "building"
+seed = 2
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x060E                    # stepped tower (#2521)
+recipe = "building"
+seed = 5
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0636                    # stepped tower (#2521)
+recipe = "building"
+seed = 7
+params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+
+[[recipe]]
+id = 0x0610                    # tower on a plaza (#2521)
+recipe = "building"
+seed = 1
+params = { kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }
+
+[[recipe]]
+id = 0x0613                    # tower on a plaza (#2521)
+recipe = "building"
+seed = 2
+params = { kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }
+
+[[recipe]]
+id = 0x0621                    # tower on a plaza (#2521)
+recipe = "building"
+seed = 6
+params = { kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }
+
+[[recipe]]
+id = 0x0624                    # tower on a plaza (#2521)
+recipe = "building"
+seed = 10
+params = { kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }
+
+[[recipe]]
+id = 0x0627                    # tower on a plaza (#2521)
+recipe = "building"
+seed = 12
+params = { kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }
+
+[[recipe]]
+id = 0x062A                    # tower on a plaza (#2521)
+recipe = "building"
+seed = 22
+params = { kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }
+
+[[recipe]]
+id = 0x062D                    # tower on a plaza (#2521)
+recipe = "building"
+seed = 26
+params = { kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }
+
+[[recipe]]
+id = 0x0639                    # tower on a plaza (#2521)
+recipe = "building"
+seed = 28
+params = { kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }
+
+[[recipe]]
+id = 0x061B                    # tall slab (#2521)
+recipe = "building"
+seed = 4
+params = { kind = "tower", style = "modern" }
+
+[[recipe]]
+id = 0x0618                    # tall slab (#2521)
+recipe = "building"
+seed = 9
+params = { kind = "tower", style = "modern" }
+
+[[recipe]]
+id = 0x061C                    # tall slab (#2521)
+recipe = "building"
+seed = 11
+params = { kind = "tower", style = "modern" }
+
+[[recipe]]
+id = 0x0619                    # tall slab (#2521)
+recipe = "building"
+seed = 15
+params = { kind = "tower", style = "modern" }
+
+[[recipe]]
+id = 0x061E                    # needle tower (#2521)
+recipe = "building"
+seed = 30
+params = { kind = "tower", style = "art_deco", features = ["narrow_top", "spire"] }
+
+[[recipe]]
+id = 0x061F                    # needle tower (#2521)
+recipe = "building"
+seed = 31
+params = { kind = "tower", style = "art_deco", features = ["narrow_top", "spire"] }
+
+[[recipe]]
+id = 0x0633                    # tower with a pyramid top (#2521)
+recipe = "building"
+seed = 10
+params = { kind = "tower", style = "modern", features = ["pyramid_top"] }
+
+[[recipe]]
+id = 0x06B8                    # tower with a pyramid top on a lawn (#2521)
+recipe = "building"
+seed = 12
+params = { kind = "tower", style = "modern", features = ["pyramid_top", "lawn"] }
+
+[[recipe]]
+id = 0x0676                    # towered hall on a paved lot (#2521)
+recipe = "building"
+seed = 1
+params = { kind = "town_hall", features = ["tower", "plaza"] }
+
+[[recipe]]
+id = 0x4057                    # hotel with flagpole (#2521)
+recipe = "building"
+seed = 3
+params = { kind = "hotel", features = ["mast"] }
+
+[[recipe]]
+id = 0x03DD                    # octagonal turret (#2521)
+recipe = "building"
+seed = 1
+params = { kind = "turret" }
+
+[[recipe]]
+id = 0x401E                    # stepped art-deco tower (#2521)
+recipe = "building"
+seed = 5
+params = { kind = "tower", style = "art_deco", features = ["narrow_top"] }
