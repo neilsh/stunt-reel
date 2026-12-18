@@ -368,7 +368,7 @@ fn windmill(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         );
     }
     let blade_z = f32::midpoint(z_of(0.20), z_of(0.26));
-    let blade_half = [0.0, 0.02 * height, 0.04 * length];
+    let blade_half = [0.0, 0.006 * height, 0.015 * length];
     for (inner, blade_end, tip_start, outer) in
         [(0.46f32, 0.07f32, 0.05f32, 0.0f32), (0.54, 0.93, 0.95, 1.0)]
     {
