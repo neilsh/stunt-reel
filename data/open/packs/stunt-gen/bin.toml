@@ -1,0 +1,10 @@
+[[recipe]]
+id = 0x3F4A
+recipe = "bin"
+params = { kind = "drum" }
+
+[[recipe]]
+id = 0x3F4C                    # octagonal tan trash can, dark lid, sign
+recipe = "bin"
+seed = 16204
+params = { kind = "trash_can", front = "n" }

@@ -16,6 +16,7 @@ mod contracts_trajectory_test;
 mod contracts_vfs_test;
 mod fixtures_test;
 mod flm_axes_test;
+mod flm_budget_corpus_test;
 mod flm_camera_test;
 mod flm_codec_test;
 mod flm_fuzz;

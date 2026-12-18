@@ -1,0 +1,5 @@
+[[recipe]]
+id = 0x4061                    # barbed-wire wall panel between posts (#2359)
+recipe = "fence"
+yaw = 0
+params = { kind = "barbed_wall" }

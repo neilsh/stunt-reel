@@ -1,6 +1,6 @@
 # Write a stunt-gen recipe family
 
-A family is one `Recipe` in `crates/stunt-gen/src/recipes/`, drawing every prop id of one kind (a bridge, a fence, a boat), and its `[[recipe]]` rows in [`data/open/packs/stunt-gen.toml`](../../data/open/packs/stunt-gen.toml), one per id.
+A family is one `Recipe` in `crates/stunt-gen/src/recipes/`, drawing every prop id of one kind (a bridge, a fence, a boat), and its `[[recipe]]` rows in its own file [`data/open/packs/stunt-gen/<recipe>.toml`](../../data/open/packs/stunt-gen/), one per id, ascending by id.
 This guide takes you from a family's ids to a merged pull request.
 The API is in [`crates/stunt-gen/README.md`](../../crates/stunt-gen/README.md) and the look rules are in [Open models](../open-models/README.md); this page is the order of work and what a plan must say.
 [`recipes/bin.rs`](../../crates/stunt-gen/src/recipes/bin.rs) is the worked example for a small family, [`recipes/bridge.rs`](../../crates/stunt-gen/src/recipes/bridge.rs) for a many-kind one, and [`recipes/building/`](../../crates/stunt-gen/src/recipes/building/mod.rs) for a kind-based one.
@@ -23,7 +23,7 @@ That decision supersedes the #2514 D2 note that the other 20 audit-fix families 
 | Use | Not the old |
 |---|---|
 | `[[recipe]]` rows, `recipe = "..."` | `[[template]]`, `template = "..."` |
-| `data/open/packs/stunt-gen.toml`, the `stunt-gen` pack | `parts.toml`, the `parts` pack |
+| `data/open/packs/stunt-gen/<recipe>.toml`, the `stunt-gen` pack | `parts.toml`, the `parts` pack; the one-file `stunt-gen.toml` |
 | `register_recipes!`, `Recipe`, `src/recipes/` | `register_templates!`, `Template`, `src/templates/` |
 | `crates/stunt-scene/src/packs/stunt_gen_gates.rs` | `parts_gates` |
 | the kind-only `building` recipe | `building_kind` and the masses form |
@@ -96,8 +96,22 @@ Caller-driven `loft`, `revolve` and `sweep` are deferred to #2634: start balloon
 
 `stunt-gen` is first in `PackOrder::DEFAULT` (then `sand3d`, `people`, `picks`, `generated`, `kenney`; [`packs/mod.rs`](../../crates/stunt-scene/src/packs/mod.rs)), so a new `[[recipe]]` row wins without editing `data/open/props/`.
 Keep the `generated` row as the fallback until the legacy deletion in § 10.
-Every row that changes which pack an id resolves to (a new `[[recipe]]` row, a sand3d deletion for an id stunt-gen does not already win) changes the per-pack counts in `the_default_order_resolves_each_committed_prop_to_its_pack` ([`prop_assets.rs`](../../crates/stunt-scene/src/prop_assets.rs)); update them in the same PR.
+The per-pack counts are derived, not pinned (#2781): `cargo test -p stunt-scene --lib print_default_order_pack_counts -- --ignored --nocapture` prints them for the PR body.
 A row you add or change under `data/open/props/` must sit in the file `group_of` ([`open_props.py`](../../python/stunt_reel/open_props.py)) names for it; `tests/test_open_props.py` fails otherwise.
+
+### Files a family PR touches
+
+A family PR's rows and code sit in files of its own, so parallel family PRs meet only in the two name-ordered lists below and in the `data/open/props/` group files whose rows they retire (#2780):
+
+- its recipe module, `crates/stunt-gen/src/recipes/<name>.rs` or `<name>/`;
+- its row file, `data/open/packs/stunt-gen/<name>.toml`: only `[[recipe]]` rows whose `recipe` is `<name>`, ascending by id, with the family's notes in the file's header comment rather than a new bullet in `data/open/props/README.md`;
+- the `data/open/props/` rows it retires.
+
+It also adds one line each to `register_recipes!` (`recipe.rs`) and `recipes/mod.rs`, which stay one entry per line in name order.
+A change to a shared part, gate or the loader lands first in its own small PR.
+The loader refuses a row in another recipe's file, ids out of order, and an id in two files (`parse_pack_dir` in [`prop_assets.rs`](../../crates/stunt-scene/src/prop_assets.rs)).
+A branch made before #2782 that still edits `data/open/packs/stunt-gen.toml` crosses over once: `git merge origin/main`, then, since git may merge the old file's rows into a shard by rename detection, take main's shards and the branch's old file (`git checkout MERGE_HEAD -- data/open/packs/stunt-gen/` and `git checkout HEAD -- data/open/packs/stunt-gen.toml`) and run `mise exec -- uv run python/scripts/shard_stunt_gen.py`.
+The script applies only the branch's own row changes since its fork point (added, edited and deleted rows) and refuses a row both sides changed or one main deleted that the branch edited.
 
 ## 8. Show three sample rows first
 
@@ -137,7 +151,7 @@ Report load and bytes in the PR body; [budget](../open-models/budget.md) says wh
 
 Delete a legacy generator only in the family-sized PR that replaces its last consumer, after this checklist for the affected ids and pack orders:
 
-- [ ] Author the replacement `[[recipe]]` rows in `data/open/packs/stunt-gen.toml` in final box orientation (`yaw` 0 or 2), never relying on odd legacy `yaw` values.
+- [ ] Author the replacement `[[recipe]]` rows in `data/open/packs/stunt-gen/<recipe>.toml` in final box orientation (`yaw` 0 or 2), never relying on odd legacy `yaw` values.
 - [ ] Verify `dress` and `split` behaviour both when `stunt-gen` wins and when `generated` wins, including scene shapes that stand on a mesh face.
 - [ ] Verify the default order, `stunt-gen` alone, `generated` alone and every affected alternate order (`kenney` before `generated` where `split` rows are involved).
 - [ ] Run the pack gates (`stunt_gen_gates`, `axis_gates`), the open-model shape tests and the affected `data/open/props/*.toml` and `data/open/rules/*.toml` checks.
@@ -166,7 +180,7 @@ A line that does not apply says `none` and why; the reviewer sends back a plan w
 - **Sample ids:** <common id>, <mid id>, <unusual id>; drawn with `mise run open-compare -- --ids ...`; PR is a draft with `Blind grades: deferred` until Neil's go.
 - **Parts reused:** <existing parts>. **Parts added:** <new `src/parts/` items and which recipe also uses them, or none>; added by this PR or by issue #<n>.
 - **Tests:** `testing::check_recipe` with one `RecipeCase` per row, plus focused tests for what is unique to the family.
-- **Binding:** <pack order effect; `data/open/props/` rows touched and their `group_of` file; `generated` row kept as fallback; per-pack counts in `prop_assets.rs` updated>.
+- **Binding:** <pack order effect; `data/open/props/` rows touched and their `group_of` file; `generated` row kept as fallback; per-pack counts from `print_default_order_pack_counts` in the PR body>.
 - **Legacy retired:** <generator names, dispatcher entries, tie lines and `GENERATORS` entries removed, with the checklist of § 10 run, or none>.
 - **sand3d deleted:** <rows, GLBs, `HASHES`, `CREDITS.md`, `NOTICE.md` lines, `tests/test_sand3d_parts.py` coupling, or none; counts updated>.
 - **Grade:** final round fresh Opus `sheet-grader` over every changed id; earlier rounds <Haiku xhigh | dsh | none>.

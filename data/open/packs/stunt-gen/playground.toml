@@ -1,0 +1,5 @@
+[[recipe]]
+id = 0x3F3D                    # playground slide: ladder, platform, red chute (#2359)
+recipe = "playground"
+yaw = 0
+params = { kind = "slide" }

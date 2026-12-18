@@ -1,10 +1,10 @@
-//! Gates on the committed stunt-gen pack (`data/open/packs/stunt-gen.toml`, #2449): each row's model as
+//! Gates on the committed stunt-gen pack (`data/open/packs/stunt-gen/`, #2449): each row's model as
 //! the loader builds it fills its prop's box at stretch one, stands on the ground, keeps within
 //! its `shapes.csv` triangle budget and near the island palette, and builds the same twice; the
 //! sand3d pack's gates ([`super::sand3d_gates`]) mirrored for recipes.
 
 use super::sand3d_gates::{PALETTE_BAR, budget_inputs, extent};
-use crate::prop_assets::{PackFile, build_recipe, parse_pack, snap_distance, snap_index};
+use crate::prop_assets::{PackFile, build_recipe, snap_distance, snap_index};
 use crate::test_support::{read_props, workspace_root};
 use stunt_core::contracts::MODE_13H_PALETTE;
 use stunt_core::world::{OpenModelMesh, PropOpenModel};
@@ -48,9 +48,10 @@ fn flat_lamp_failures(prop: &PropOpenModel, mesh: &OpenModelMesh) -> Vec<String>
 }
 
 fn stunt_gen_pack() -> PackFile {
-    let path = workspace_root().join("data/open/packs/stunt-gen.toml");
-    let text = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
-    parse_pack(&text).expect("the stunt-gen pack parses")
+    let source = crate::test_support::repo_source();
+    super::read_pack(&crate::test_support::repo_assets(&source), "stunt-gen")
+        .expect("the stunt-gen pack parses")
+        .expect("the stunt-gen pack is committed")
 }
 
 /// Each recipe row's prop, budget and model as the loader builds it, unrecoloured.
@@ -226,7 +227,7 @@ fn every_stunt_gen_colour_is_near_the_island_palette() {
     assert!(far.is_empty(), "{}", far.join("\n"));
 }
 
-/// Every swatch and `bridge` recipe `footbridge`/`pier_bent` colour is within the palette bar and
+/// Every swatch, `bridge` recipe `footbridge`/`pier_bent` colour and `pole` and `signboard` recipe colour is within the palette bar and
 /// snaps to a palette entry that stays in its own hue family after the island recolouring,
 /// avoiding the dark-brown and olive entries that snap blue.
 #[test]
@@ -248,7 +249,8 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
     let pack = stunt_gen_pack();
     for (row, (prop, _, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
         let kind = row.params.get("kind").and_then(toml::Value::as_str);
-        if row.recipe != "bridge" || !matches!(kind, Some("footbridge" | "pier_bent")) {
+        let bridge = row.recipe == "bridge" && matches!(kind, Some("footbridge" | "pier_bent"));
+        if !bridge && !matches!(row.recipe.as_str(), "pole" | "signboard") {
             continue;
         }
         let mut seen: Vec<[u8; 3]> = Vec::new();

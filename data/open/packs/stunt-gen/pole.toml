@@ -1,0 +1,59 @@
+[[recipe]]
+id = 0x3E1D                    # small rocket with crossed fins and three guy lines (#2341)
+recipe = "pole"
+yaw = 0
+params = { kind = "rocket", features = ["guys"] }
+
+[[recipe]]
+id = 0x3F3A                    # four-way traffic light on a green pole (#2341)
+recipe = "pole"
+yaw = 0
+params = { kind = "traffic_light" }
+
+[[recipe]]
+id = 0x3F3B                    # four-way traffic light on a flared green foot (#2341)
+recipe = "pole"
+yaw = 0
+params = { kind = "traffic_light", features = ["flared_foot"] }
+
+[[recipe]]
+id = 0x3F3C                    # single signal head with three lamps on all four sides (#2341)
+recipe = "pole"
+yaw = 0
+params = { kind = "signal_head" }
+
+[[recipe]]
+id = 0x3F3F                    # street lamp with a night-lit head (#2341)
+recipe = "pole"
+yaw = 0
+params = { kind = "street_lamp" }
+
+[[recipe]]
+id = 0x3F40                    # globe lamp on a dark pedestal (#2341)
+recipe = "pole"
+yaw = 0
+params = { kind = "globe_lamp" }
+
+[[recipe]]
+id = 0x3F41                    # lit lantern on a dark post with a crossbar (#2341)
+recipe = "pole"
+yaw = 0
+params = { kind = "lantern_lamp" }
+
+[[recipe]]
+id = 0x3F43                    # utility pole with two crossarms (#2341)
+recipe = "pole"
+yaw = 0
+params = { kind = "utility_pole" }
+
+[[recipe]]
+id = 0x3F44                    # utility pole with a transformer (#2341)
+recipe = "pole"
+yaw = 0
+params = { kind = "utility_pole", features = ["transformer"] }
+
+[[recipe]]
+id = 0x4091                    # windmill with two red-tipped blades (#2341)
+recipe = "pole"
+yaw = 0
+params = { kind = "windmill" }

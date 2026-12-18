@@ -1,4 +1,4 @@
-//! Generators for the landmark family of issue #2050: large one-off structures and ruins, each
+//! Generators for the landmark family of issue #2050: large one-off structures, each
 //! a clean-room mesh named by its form and authored in a unit box standing on `y = 0`.
 
 #![expect(
@@ -42,13 +42,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "landmark:figure:sphinx" => sphinx(m),
         "landmark:platform:oil" => oil_platform(m),
         "landmark:shells" => shells(m),
-        _ => {
-            let seed = name.strip_prefix("landmark:ruin:")?.parse::<u32>().ok()?;
-            if seed > 6 {
-                return None;
-            }
-            ruin(m, seed);
-        }
+        _ => return None,
     }
     Some(mesh)
 }
@@ -604,58 +598,6 @@ fn shells(mesh: &mut OpenModelMesh) {
     }
 }
 
-/// A seeded ruin: a ring of broken walls whose sections stand at uneven heights with gaps, at
-/// least one corner standing full height, on a dark floor.
-fn ruin(mesh: &mut OpenModelMesh, seed: u32) {
-    const THICK: f32 = 0.12;
-    const SECTIONS: u8 = 4;
-    let paint = if seed.is_multiple_of(2) {
-        WALL_GREY
-    } else {
-        WALL_TAN
-    };
-    let roll = |wall: u32, section: u32| -> f32 {
-        let mut h = seed
-            .wrapping_mul(0x9E37_79B9)
-            .wrapping_add(wall.wrapping_mul(0x85EB_CA6B))
-            .wrapping_add(section.wrapping_mul(0xC2B2_AE35));
-        h ^= h >> 15;
-        h = h.wrapping_mul(0x2C1B_3C6D);
-        h ^= h >> 12;
-        #[expect(clippy::cast_precision_loss, reason = "a 16-bit roll")]
-        let unit = (h & 0xFFFF) as f32 / 65535.0;
-        unit
-    };
-    cuboid(mesh, [0.0, 0.0, 0.0], [1.0, 0.03, 1.0], ROOF_DARK);
-    for wall in 0..4u32 {
-        for section in 0..SECTIONS {
-            let r = roll(wall, u32::from(section));
-            let corner = section == 0 && wall == 0;
-            if !corner && r < 0.2 {
-                continue;
-            }
-            let height = if corner { 1.0 } else { 0.3 + 0.7 * r };
-            let a = f32::from(section) / f32::from(SECTIONS);
-            let b = f32::from(section + 1) / f32::from(SECTIONS);
-            let (min, max) = match wall {
-                0 => ([a, 0.03, 0.0], [b, height, THICK]),
-                1 => ([a, 0.03, 1.0 - THICK], [b, height, 1.0]),
-                2 => (
-                    [0.0, 0.03, a.max(THICK)],
-                    [THICK, height, b.min(1.0 - THICK)],
-                ),
-                _ => (
-                    [1.0 - THICK, 0.03, a.max(THICK)],
-                    [1.0, height, b.min(1.0 - THICK)],
-                ),
-            };
-            if max[2] > min[2] {
-                cuboid(mesh, min, max, paint);
-            }
-        }
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -761,8 +703,7 @@ mod tests {
     }
 
     #[test]
-    fn an_unknown_ruin_seed_has_no_mesh() {
-        assert!(mesh("landmark:ruin:7").is_none());
+    fn an_unknown_name_has_no_mesh() {
         assert!(mesh("landmark:nothing").is_none());
     }
 }

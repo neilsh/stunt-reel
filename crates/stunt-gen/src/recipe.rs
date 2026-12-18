@@ -231,17 +231,20 @@ macro_rules! register_recipes {
     };
 }
 
+// One recipe per line, in name order (#2780).
 register_recipes!(
-    crate::recipes::tree::Tree,
+    crate::recipes::bin::Bin,
+    crate::recipes::bridge::Bridge,
     crate::recipes::building::Building,
     crate::recipes::channel::Channel,
-    crate::recipes::monument::Monument,
-    crate::recipes::ramp::Ramp,
-    crate::recipes::bin::Bin,
-    crate::recipes::wall::Wall,
-    crate::recipes::bridge::Bridge,
     crate::recipes::fence::Fence,
+    crate::recipes::monument::Monument,
     crate::recipes::playground::Playground,
+    crate::recipes::pole::Pole,
+    crate::recipes::ramp::Ramp,
+    crate::recipes::signboard::Signboard,
+    crate::recipes::tree::Tree,
+    crate::recipes::wall::Wall,
 );
 
 /// A loader test fixture with one ordinary and one night-lit face, kept off release builds.
@@ -422,16 +425,18 @@ mod tests {
         assert_eq!(
             RECIPES,
             [
-                "tree",
+                "bin",
+                "bridge",
                 "building",
                 "channel",
-                "monument",
-                "ramp",
-                "bin",
-                "wall",
-                "bridge",
                 "fence",
+                "monument",
                 "playground",
+                "pole",
+                "ramp",
+                "signboard",
+                "tree",
+                "wall",
             ]
         );
     }
@@ -460,7 +465,8 @@ mod tests {
                 "{err}"
             );
             assert!(
-                err.to_string().contains("the recipes are tree, building"),
+                err.to_string()
+                    .contains("the recipes are bin, bridge, building"),
                 "{err}"
             );
         }

@@ -17,12 +17,12 @@ At the same time, moving 22k lines of legacy `open_model_gen` code directly into
 ## Decision
 
 * **Consolidate all new procedural models and parts in `stunt-gen`.**
-  All new procedural open-model families, recipes, and reusable parts live in `crates/stunt-gen/` and ship as `[[recipe]]` rows in `data/open/packs/stunt-gen.toml`.
+  All new procedural open-model families, recipes, and reusable parts live in `crates/stunt-gen/` and ship as `[[recipe]]` rows in the `stunt-gen` pack, `data/open/packs/stunt-gen/<recipe>.toml` (one file per recipe since #2782).
   `crates/stunt-core/src/world/open_model_gen/` (with `open_model_vehicle.rs` and `open_model_person.rs`) is soft-frozen, enforced by review rather than a shrink-only CI gate.
   Any new or changed model shape for an open-model row, including a geometry fix to a shape a legacy generator already draws, is a `stunt-gen` recipe.
   The legacy code keeps only two kinds of change: a data-only rebinding of a `data/open/props/` row to a generator name that already exists, and a narrow defect fix that leaves every other user of that generator unchanged.
 * **Keep legacy code out of `stunt-gen` and gate deletions on pack compatibility.**
-  Legacy generators remain in `open_model_gen` until superseded by `stunt-gen.toml` recipes and deleted in family-sized slices after passing the [Legacy Deletion Pack-Compatibility Checklist](../../work/2026-12/2627_stunt-gen-consolidation/plan.md#legacy-deletion-pack-compatibility-checklist) across `generated`, `stunt-gen`, default, and affected alternate pack orders (including `split`, `dress`, odd `yaw`, and axis tie-gate allowlists).
+  Legacy generators remain in `open_model_gen` until superseded by `stunt-gen` pack recipes and deleted in family-sized slices after passing the [Legacy Deletion Pack-Compatibility Checklist](../../work/2026-12/2627_stunt-gen-consolidation/plan.md#legacy-deletion-pack-compatibility-checklist) across `generated`, `stunt-gen`, default, and affected alternate pack orders (including `split`, `dress`, odd `yaw`, and axis tie-gate allowlists).
 * **Follow a `sand3d`-inspired, idiomatic Rust value API with explicit non-goals.**
   `stunt-gen` adopts a `sand3d`-inspired composable vocabulary (`Profile`, `extrude`, `mirror`, `joint`, `facets`/generation-time `Detail`) paired with Rust value types and structural builders (`Box3`, `Frame`, `Layout`, `beam`, `sloped_slab`), using plain Rust structs, enums, inherent methods, a single `Budget` ledger, `[I1]` metres/`y`-up coordinates, and degree-based rotation APIs.
   String-keyed scene graphs, implicit global/thread-local `facets` state, post-process mesh decimation, and 3D boolean CSG (`hole`, `pocket`, `fillet`) are excluded by design; reusable clean parts take precedence over bit-identical output matching legacy generators or earlier baseline digests.
@@ -42,5 +42,5 @@ At the same time, moving 22k lines of legacy `open_model_gen` code directly into
 ## Consequences
 
 * `crates/stunt-gen/` stays small, idiomatic, and self-documented in `crates/stunt-gen/README.md` while growing into the primary long-term procedural prop-model crate (with aircraft planes remaining under `generated` per ADR 0069 until a separate decision).
-* Flat ground tiles (`Canvas`), night-lit control towers, and single-joint vehicles/windmills/buildings can migrate into `stunt-gen.toml` without dropping runtime capabilities.
+* Flat ground tiles (`Canvas`), night-lit control towers, and single-joint vehicles/windmills/buildings can migrate into the `stunt-gen` pack without dropping runtime capabilities.
 * Contributors and coding agents follow a single written boundary enforced in review and linked from `AGENTS.md`, `docs/ARCHITECTURE.md`, and `docs/open-models/README.md`.
