@@ -32,5 +32,6 @@ pub mod sprite;
 mod test_support;
 pub mod vfs;
 pub mod world;
+pub mod xmidi;
 
 pub use reader::{ByteReader, Eof};

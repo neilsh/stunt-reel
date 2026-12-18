@@ -215,3 +215,4 @@ pub(crate) fn res_file(index: u8, items: &[&[u8]]) -> Vec<u8> {
 
 pub(crate) mod props;
 pub(crate) mod rng;
+pub(crate) mod xmidi;
