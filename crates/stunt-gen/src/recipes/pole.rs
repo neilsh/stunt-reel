@@ -253,10 +253,10 @@ fn traffic_light(bounds: Box3, budget: &mut Budget, m: &mut Model, flared: bool)
         HEAD_DARK,
     );
     for sign in [-1.0f32, 1.0] {
-        traffic_light_face(bounds, budget, m, true, sign, head_y0, head_y1, 0.20);
+        traffic_light_face(bounds, budget, m, true, sign, (head_y0, head_y1), 0.20);
     }
     for sign in [-1.0f32, 1.0] {
-        traffic_light_face(bounds, budget, m, false, sign, head_y0, head_y1, 0.20);
+        traffic_light_face(bounds, budget, m, false, sign, (head_y0, head_y1), 0.20);
     }
 }
 
@@ -270,10 +270,10 @@ fn signal_head(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         HEAD_DARK,
     );
     for sign in [-1.0f32, 1.0] {
-        traffic_light_face(bounds, budget, m, true, sign, 0.0, 1.0, 0.25);
+        traffic_light_face(bounds, budget, m, true, sign, (0.0, 1.0), 0.25);
     }
     for sign in [-1.0f32, 1.0] {
-        traffic_light_face(bounds, budget, m, false, sign, 0.0, 1.0, 0.25);
+        traffic_light_face(bounds, budget, m, false, sign, (0.0, 1.0), 0.25);
     }
 }
 
@@ -440,8 +440,7 @@ fn traffic_light_face(
     m: &mut Model,
     along_x: bool,
     sign: f32,
-    y0: f32,
-    y1: f32,
+    (y0, y1): (f32, f32),
     core: f32,
 ) {
     let face = 0.5 + sign * core;
