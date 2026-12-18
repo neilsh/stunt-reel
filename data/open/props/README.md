@@ -74,6 +74,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
   The broken-wall ids `0x07D2` and `0x07E0` and the diagonal wall `0x07E1` are Stonehenge liths and moved to #2769.
   `0x03C4` is a deck on legs and moved to the bridges cluster (#2330).
 - Landmark fixes (issue #2334): `0x3F4A` draws the `bin` recipe's `drum` kind (a red drum with two pale hoops; the game's emblem left out), and `0x0410`, an olive square pyramid, is the data-only rebind `landmark:pyramid`.
+- Ruins (issue #2334, `recipes/wall.rs`), picked by eye from pictures of the shapes: `0x406E`/`0x406F` (on a lawn), `0x4070` (`dark`) and `0x4071` (`brown`) draw `wall` `ruin_shell` (a roofless gabled shell with window holes, built along the box's long axis), `0x406C` `ruin_arch` (a round-headed doorway; the game's is square), `0x406D` `ruin_wall` and `0x406B` `ruin_chimney`; this retired `landmark:ruin:0`-`6`.
 
 ## Keys
 

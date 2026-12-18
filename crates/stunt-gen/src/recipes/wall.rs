@@ -37,6 +37,8 @@ pub enum Kind {
     RuinArch,
     /// A brick chimney stack with a fireplace on a hearth beside a low broken wall.
     RuinChimney,
+    /// An L of broken wall stepping down from a high corner, with a fallen block.
+    RuinWall,
 }
 
 /// A flat's canvas colour.
@@ -174,15 +176,16 @@ impl Recipe for Wall {
             Kind::Backdrop => backdrop(bounds, &mut budget, m),
             Kind::Flat => flat(bounds, p.style.unwrap_or(Style::Olive), &mut budget, m),
             Kind::MuralStage => mural_stage(bounds, &mut budget, m),
-            Kind::RuinShell => ruin_shell(
-                bounds,
-                p.style.unwrap_or(Style::Grey),
-                p.features.contains(&Feature::Lawn),
-                &mut budget,
-                m,
-            ),
+            Kind::RuinShell => {
+                let style = p.style.unwrap_or(Style::Grey);
+                let lawn = p.features.contains(&Feature::Lawn);
+                turned_z_long(bounds, m, |b, child| {
+                    ruin_shell(b, style, lawn, &mut budget, child);
+                });
+            }
             Kind::RuinArch => ruin_arch(bounds, site.detail(), &mut budget, m),
             Kind::RuinChimney => ruin_chimney(bounds, &mut budget, m),
+            Kind::RuinWall => ruin_wall(bounds, &mut budget, m),
             Kind::Diagonal => {}
         }
         // Below one box's triangles, keep a recognisable ten-triangle box so the model still
@@ -218,7 +221,8 @@ impl Recipe for Wall {
             | Kind::Backdrop
             | Kind::MuralStage
             | Kind::RuinArch
-            | Kind::RuinChimney => {
+            | Kind::RuinChimney
+            | Kind::RuinWall => {
                 if p.style.is_some() {
                     return Err(RecipeError::invalid(
                         "style is only for flat and ruin_shell",
@@ -248,7 +252,8 @@ fn design(p: &Params) -> BuildingParams {
         | Kind::MuralStage
         | Kind::RuinShell
         | Kind::RuinArch
-        | Kind::RuinChimney => {
+        | Kind::RuinChimney
+        | Kind::RuinWall => {
             unreachable!("only diagonal has a masses design")
         }
     }
@@ -550,6 +555,68 @@ fn ruin_shell(bounds: Box3, style: Style, lawn: bool, budget: &mut Budget, m: &m
     let [_, y1, _] = bounds.point_at([0.0, 0.40, 0.0]);
     let [_, _, z] = bounds.point_at([0.0, 0.0, 0.88]);
     add_box_m(m, budget, [x0, y0, z], [x1, y1, z + 0.005], HOLE);
+}
+
+/// Builds `draw` z-long: straight into `m` when `bounds` is no longer in x than in z, else into
+/// the box turned a quarter and then turned back about `+y`, so the design's long axis follows
+/// the box's.
+fn turned_z_long(bounds: Box3, m: &mut Model, draw: impl FnOnce(Box3, &mut Model)) {
+    let [w, h, l] = bounds.size();
+    if w <= l {
+        draw(bounds, m);
+        return;
+    }
+    let Ok(turned) = Box3::from_size([l, h, w]) else {
+        return;
+    };
+    let mut child = Model::new();
+    draw(turned, &mut child);
+    m.push(child.yaw_deg(90.0));
+}
+
+/// An L of rust-brown wall stepping down from the `-x -z` corner, with a fallen block.
+fn ruin_wall(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    // The long run along z at the `-x` side, then the short return along x at `-z`.
+    let run = [1.0, 0.82, 0.6, 0.38];
+    for (k, &top) in run.iter().enumerate() {
+        let z0 = k as f32 * 0.25;
+        add_box(
+            m,
+            budget,
+            bounds,
+            [0.0, 0.0, z0],
+            [0.14, top, z0 + 0.25],
+            ARCH_WALL,
+        );
+    }
+    let ret = [0.9, 0.68, 0.45];
+    for (k, &top) in ret.iter().enumerate() {
+        let x0 = 0.14 + k as f32 * 0.2;
+        add_box(
+            m,
+            budget,
+            bounds,
+            [x0, 0.0, 0.0],
+            [x0 + 0.2, top, 0.14],
+            ARCH_WALL,
+        );
+    }
+    add_box(
+        m,
+        budget,
+        bounds,
+        [0.5, 0.0, 0.5],
+        [0.72, 0.1, 0.66],
+        RUBBLE,
+    );
+    add_box(
+        m,
+        budget,
+        bounds,
+        [0.3, 0.0, 0.75],
+        [0.42, 0.06, 0.88],
+        RUBBLE,
+    );
 }
 
 /// Extrudes the (x, y) fraction outline `points` between z fractions `za` and `zb`.
@@ -907,6 +974,11 @@ mod tests {
             ),
             recipe_case("ruin-arch", r#"{ kind = "ruin_arch" }"#),
             recipe_case("ruin-chimney", r#"{ kind = "ruin_chimney" }"#),
+            recipe_case("ruin-wall", r#"{ kind = "ruin_wall" }"#),
+            recipe_case(
+                "ruin-shell-brown",
+                r#"{ kind = "ruin_shell", style = "brown" }"#,
+            ),
         ];
         check_recipe::<Wall>(
             &cases,
@@ -916,6 +988,40 @@ mod tests {
                 closed_solids: false,
                 allow_empty: false,
             },
+        );
+    }
+
+    #[test]
+    fn an_x_long_shell_turns_its_gables_to_the_x_ends() {
+        let size = [10.0, 4.0, 6.0];
+        let site = Site {
+            size,
+            seed: 0,
+            budget: 2500,
+        };
+        let mut m = Model::new();
+        Wall::build(
+            &Params {
+                kind: Kind::RuinShell,
+                front: None,
+                style: None,
+                features: Vec::new(),
+            },
+            &site,
+            &mut m,
+        );
+        let mesh = m.finish_with(size, Wall::FIT);
+        let apex = mesh
+            .triangles
+            .iter()
+            .flat_map(|(corners, _)| corners.iter())
+            .fold(
+                [0.0f32; 3],
+                |best, p| if p[1] > best[1] { *p } else { best },
+            );
+        assert!(
+            apex[0].abs() > 0.25 * size[0],
+            "the gable apex {apex:?} stands at an x end"
         );
     }
 

@@ -2167,3 +2167,23 @@ params = { kind = "ruin_arch" }
 id = 0x406F                    # ruined house shell on a lawn (#2334)
 recipe = "wall"
 params = { kind = "ruin_shell", features = ["lawn"] }
+
+[[recipe]]
+id = 0x406D                    # broken L-shaped ruin wall (#2334)
+recipe = "wall"
+params = { kind = "ruin_wall" }
+
+[[recipe]]
+id = 0x406E                    # grey ruined house shell on a lawn (#2334)
+recipe = "wall"
+params = { kind = "ruin_shell", features = ["lawn"] }
+
+[[recipe]]
+id = 0x4070                    # dark brown ruined house shell (#2334)
+recipe = "wall"
+params = { kind = "ruin_shell", style = "dark" }
+
+[[recipe]]
+id = 0x4071                    # grey-brown ruined house shell (#2334)
+recipe = "wall"
+params = { kind = "ruin_shell", style = "brown" }
