@@ -13,7 +13,7 @@ The cloud setup starts it in the background (log `/tmp/opencode-setup.log`), and
 `bash tools/opencode/setup.sh --smoke` prints that state on demand: `opencode <version> ready`, `still installing`, or why it is unavailable.
 
 It skips the `@opencode/cli` wrapper package (opencode 2.x; `opencode-ai` stays at 1.x): its postinstall picks a platform build (AVX2, baseline or musl) and copies it into place, and its optional dependencies list twelve builds, the Linux x64 one about 270 MB.
-Both are published by GitHub Actions (npm trusted publishing) under the same maintainer, `thdxr`, with `anomalyco/opencode` as their repository.
+Both it and `opencode-ai` are published by GitHub Actions (npm trusted publishing) under the same maintainer, `thdxr`; the `@opencode/cli` packages also name `anomalyco/opencode` as their repository and carry its provenance.
 The pinned build needs an AVX2 CPU; the smoke says so when it lacks one.
 To move the pin, change the version in `package.json` and run `npm install --package-lock-only --ignore-scripts` in `tools/opencode/`.
 
@@ -25,7 +25,7 @@ A key corrected during a session applied to the next request there (a 401 run, t
 The wrapper sets a placeholder `OPENCODE_API_KEY` in a cloud session only to make the `opencode-go` provider appear.
 Outside the cloud, export the real key, or sign in once with `opencode auth login`.
 
-The model catalogue comes from `models.dev`, which the cloud network denies; the wrapper sets `OPENCODE_DISABLE_MODELS_FETCH=1`, and the pinned binary's own catalogue already lists the `opencode-go/*` models (`opencode models opencode-go`, with `OPENCODE_API_KEY` set).
+The model catalogue comes from `models.dev`, which the cloud network denies; the wrapper sets `OPENCODE_DISABLE_MODELS_FETCH=1`, and the pinned binary's own catalogue already lists the `opencode-go/*` models (`opencode models`, with `OPENCODE_API_KEY` set; 2.x takes no provider argument).
 
 ## Running a turn
 
