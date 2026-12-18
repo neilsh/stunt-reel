@@ -61,11 +61,11 @@ pub struct Params {
 }
 
 /// The mountain picture's sky.
-const SKY: Colour = Colour::hex(0xa0_c8_e8);
+const SKY: Colour = Colour::hex(0x50_a8_f0);
 /// The mountain picture's foothill band.
 const BAND: Colour = Colour::hex(0x5a_80_40);
 /// The mountain picture's peaks.
-const PEAK: Colour = Colour::hex(0x68_78_a0);
+const PEAK: Colour = Colour::hex(0x9c_74_4c);
 /// The mountain picture's snow caps.
 const CAP: Colour = Colour::hex(0xf4_f4_f4);
 /// The dark timber frame.
