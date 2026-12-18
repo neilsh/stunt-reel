@@ -16,7 +16,7 @@ use crate::contracts::{
     ActorTransform, BankVariables, CameraTransform, PaletteControls, ShapeExtent, SodModelIr,
 };
 use crate::credits::CreditLines;
-use crate::flm::{FilmTimeline, FlmError};
+use crate::flm::{FILM_RETAINED_BYTES_LIMIT, FilmTimeline, FlmError};
 use crate::font::PFont;
 use crate::link::LinkError;
 use crate::sod::{AngleBank, ShadeLight, faces_view};
@@ -777,10 +777,25 @@ impl FilmScene {
     /// [`SceneReport`], not fatal. Anchors, map and scenery are optional.
     ///
     /// # Errors
-    /// Returns [`SceneError::Film`] if `inputs.film` fails [`FilmTimeline::from_bytes`], and
-    /// otherwise the errors of [`Self::load_with_timeline`].
+    /// Returns [`SceneError::Film`] if `inputs.film` fails [`FilmTimeline::from_bytes`] or
+    /// hits the retained-state ceiling, and otherwise the errors of
+    /// [`Self::load_with_timeline`].
     pub fn load(inputs: &SceneInputs<'_>) -> Result<(Self, SceneReport), SceneError> {
-        let timeline = FilmTimeline::from_bytes(inputs.film).map_err(SceneError::Film)?;
+        Self::load_within(inputs, FILM_RETAINED_BYTES_LIMIT)
+    }
+
+    /// Like [`Self::load`], with an injectable retained-state ceiling in bytes.
+    ///
+    /// # Errors
+    /// Returns [`SceneError::Film`] if `inputs.film` fails to parse or hits the ceiling.
+    pub(crate) fn load_within(
+        inputs: &SceneInputs<'_>,
+        limit: usize,
+    ) -> Result<(Self, SceneReport), SceneError> {
+        let timeline = FilmTimeline::from_bytes_within(inputs.film, limit)
+            .map_err(SceneError::Film)?
+            .within_limit()
+            .map_err(SceneError::Film)?;
         Self::load_with_timeline(timeline, inputs)
     }
 
@@ -2531,5 +2546,27 @@ mod tests {
             .map(|d| d.world_matrix[12])
             .collect();
         assert_eq!(drawn, [4.0, 7.0]);
+    }
+
+    #[test]
+    fn load_within_rejects_a_film_over_the_retained_limit() {
+        let film = include_bytes!("../../../../tests/fixtures/synthetic_minimal.flm");
+        let inputs = SceneInputs {
+            film,
+            shapes: None,
+            anchors: None,
+            map: None,
+            scenery: None,
+            scenery_detail: 1,
+            paint_actors: false,
+            open_models: None,
+            open_model_props: None,
+            open_model_scenery: &[],
+            open_hills: &[],
+        };
+        assert!(matches!(
+            FilmScene::load_within(&inputs, 1),
+            Err(SceneError::Film(FlmError::RetainedStateLimit { .. }))
+        ));
     }
 }

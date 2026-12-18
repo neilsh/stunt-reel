@@ -5,7 +5,7 @@ use std::fmt;
 use std::str::FromStr;
 use stunt_core::contracts::palette::MODE_13H_PALETTE;
 use stunt_core::credits::{ClipRect, CreditLines, draw_credits};
-use stunt_core::flm::FilmTimeline;
+use stunt_core::flm::{FILM_RETAINED_BYTES_LIMIT, FilmTimeline};
 use stunt_core::font::PFont;
 use stunt_core::island::PlayerIsland;
 use stunt_core::island_palette::IslandPalette;
@@ -16,7 +16,7 @@ use stunt_core::vfs::{ResRegions, res_regions};
 use stunt_core::world::{PropOpenModel, SceneryTree};
 use stunt_render::{Explosions, Look, ModernEffects, RenderOptions, Smoke};
 use stunt_scene::assemble::{
-    AssemblyLog, Island, NamedBytes, SceneFiles, ShapeFiles, assemble, parse_film,
+    AssemblyLog, Island, NamedBytes, SceneFiles, ShapeFiles, assemble, parse_film_within,
 };
 use stunt_scene::island_features::OpenModels;
 use stunt_scene::{AssetSource as _, MemSource};
@@ -30,6 +30,7 @@ pub struct Kit {
     source: MemSource,
     island: PlayerIsland,
     font: PFont,
+    film_limit: usize,
 }
 
 /// Why the kit or a film could not be loaded.
@@ -236,6 +237,7 @@ impl Kit {
             source,
             island,
             font,
+            film_limit: FILM_RETAINED_BYTES_LIMIT,
         })
     }
 
@@ -296,7 +298,10 @@ impl Kit {
         let film_error = |error: &dyn fmt::Display| PlayerError::Film(error.to_string());
         let scene = match shapes {
             FilmShapes::Archive(all) => {
-                let timeline = FilmTimeline::from_bytes(flm).map_err(|e| film_error(&e))?;
+                let timeline = FilmTimeline::from_bytes_within(flm, self.film_limit)
+                    .map_err(|e| film_error(&e))?
+                    .within_limit()
+                    .map_err(|e| film_error(&e))?;
                 let inputs = self.inputs(look, ShapeSource::Archive(all), None);
                 let (scene, _report) =
                     FilmScene::load_with_timeline(timeline, &inputs).map_err(|e| film_error(&e))?;
@@ -304,7 +309,10 @@ impl Kit {
             }
             FilmShapes::Game { game, models } => {
                 let regions = game.regions()?;
-                let timeline = FilmTimeline::from_bytes(flm).map_err(|e| film_error(&e))?;
+                let timeline = FilmTimeline::from_bytes_within(flm, self.film_limit)
+                    .map_err(|e| film_error(&e))?
+                    .within_limit()
+                    .map_err(|e| film_error(&e))?;
                 // The open models stand in for the actor shapes the files lack, a custom
                 // shape with no `.ALL` among them as a 1 m box; the island draws the game's.
                 let in_film: HashSet<u16> = timeline
@@ -322,10 +330,13 @@ impl Kit {
                     .with_shape_names(ShapeNames::from_regions(&regions))
             }
             FilmShapes::Open(models) => {
-                let timeline = parse_film(&NamedBytes {
-                    name: "the film".to_owned(),
-                    bytes: flm.to_vec(),
-                })
+                let timeline = parse_film_within(
+                    &NamedBytes {
+                        name: "the film".to_owned(),
+                        bytes: flm.to_vec(),
+                    },
+                    self.film_limit,
+                )
                 .map_err(|e| film_error(&e))?;
                 let files = SceneFiles {
                     timeline,
@@ -414,7 +425,15 @@ impl FilmShapes<'_> {
 /// # Errors
 /// [`PlayerError::Film`] when `flm` is not a film script.
 pub fn actor_shapes(flm: &[u8]) -> Result<Vec<u16>, PlayerError> {
-    let timeline = FilmTimeline::from_bytes(flm).map_err(|e| PlayerError::Film(e.to_string()))?;
+    actor_shapes_within(flm, FILM_RETAINED_BYTES_LIMIT)
+}
+
+/// Like [`actor_shapes`], with an injectable retained-state ceiling in bytes.
+fn actor_shapes_within(flm: &[u8], limit: usize) -> Result<Vec<u16>, PlayerError> {
+    let timeline = FilmTimeline::from_bytes_within(flm, limit)
+        .map_err(|e| PlayerError::Film(e.to_string()))?
+        .within_limit()
+        .map_err(|e| PlayerError::Film(e.to_string()))?;
     let ids: BTreeSet<u16> = timeline
         .slices()
         .iter()
@@ -751,6 +770,7 @@ mod tests {
                 "../../../tests/fixtures/synthetic_pfont.bin"
             ))
             .unwrap(),
+            film_limit: FILM_RETAINED_BYTES_LIMIT,
         }
     }
 
@@ -1006,6 +1026,33 @@ mod tests {
             )
             .unwrap_err();
         assert!(matches!(error, PlayerError::Film(_)), "{error}");
+    }
+
+    #[test]
+    fn over_limit_films_are_refused_in_every_shapes_mode() {
+        let mut kit = bare_kit();
+        kit.film_limit = 1;
+        let models = bare_open_models();
+        let mut game = GameFiles::default();
+        game.add("SHAPES.RES", res_file(0x00, &[MINIMAL_SOD]))
+            .unwrap();
+        for shapes in [
+            FilmShapes::Archive(MINIMAL_ALL),
+            FilmShapes::Game {
+                game: &game,
+                models: &models,
+            },
+            FilmShapes::Open(&models),
+        ] {
+            assert!(matches!(
+                kit.scene(MINIMAL_FLM, shapes, PlayerLook::Classic),
+                Err(PlayerError::Film(_))
+            ));
+        }
+        assert!(matches!(
+            actor_shapes_within(TIMELINE_FLM, 1),
+            Err(PlayerError::Film(_))
+        ));
     }
 
     #[test]

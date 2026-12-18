@@ -19,6 +19,20 @@ pub const TIMELINE_TICK_SECONDS: f32 = 0.02;
 /// Slots a film can view through as its numbered cameras: the handbook's cameras 1 to 8.
 pub const FILM_CAMERA_SLOTS: u8 = 8;
 
+/// Ceiling on the logical bytes a parsed film retains, in every caller.
+///
+/// A resource guard, not a format limit: a 2-byte `CREATE` that activates a slot with
+/// no shape, position or rotation lets a tiny film fan 64 actors and 8 cameras out over
+/// every 4-byte slice, retaining kilobytes per slice. The count is logical bytes (the
+/// `size_of` layouts and heap lengths the player accounts), so `Vec` growth can
+/// transiently allocate more, and `size_of` is per target: a wasm32 build counts its
+/// own smaller layouts against the same ceiling.
+///
+/// Calibrated against the corpus: the largest accounted total over 407 distinct corpus
+/// films was 15,405,087 bytes (`siarchive/Films/MultiFLM/PittJet/PITTJET1.FLM`), so this
+/// ceiling at 128 MiB is the smallest power of two leaving it at least an 8x margin.
+pub const FILM_RETAINED_BYTES_LIMIT: usize = 128 * 1024 * 1024;
+
 /// One slice's cameras: its view slot and the camera each live slot below
 /// [`FILM_CAMERA_SLOTS`] gives, in slot order.
 #[derive(Debug, Clone, PartialEq, Default)]
@@ -58,6 +72,8 @@ pub struct FilmTimeline {
     credits: Vec<CreditsChange>,
     /// One entry per slice when the timeline came from a film; empty otherwise.
     cameras: Vec<SliceCameras>,
+    /// Logical retained bytes the player accounted, when built from a film.
+    retained_bytes: usize,
 }
 
 impl FilmTimeline {
@@ -75,6 +91,7 @@ impl FilmTimeline {
             stop_reason: None,
             credits: Vec::new(),
             cameras: Vec::new(),
+            retained_bytes: 0,
         }
     }
 
@@ -100,23 +117,60 @@ impl FilmTimeline {
         self
     }
 
+    /// Record the logical retained bytes the player accounted.
+    #[must_use]
+    pub(crate) fn with_retained_bytes(mut self, retained_bytes: usize) -> Self {
+        self.retained_bytes = retained_bytes;
+        self
+    }
+
+    /// The logical retained bytes the player accounted for this timeline.
+    #[doc(hidden)]
+    #[must_use]
+    pub fn retained_bytes(&self) -> usize {
+        self.retained_bytes
+    }
+
+    /// Keep this timeline only when it did not stop on the retained-state ceiling.
+    ///
+    /// # Errors
+    /// Returns [`FlmError::RetainedStateLimit`] when that is the stop reason, and
+    /// `Ok(self)` otherwise, including for every other stop reason.
+    pub fn within_limit(self) -> Result<Self, FlmError> {
+        match self.stop_reason {
+            Some(reason @ FlmError::RetainedStateLimit { .. }) => Err(reason),
+            _ => Ok(self),
+        }
+    }
+
     /// Parse and evaluate a `.FLM` buffer into a sampled timeline.
     ///
     /// Only an unreadable film header is an error. A slice that fails to decode stops the walk:
-    /// the slices before it are kept and [`Self::stop_reason`] reports why.
+    /// the slices before it are kept and [`Self::stop_reason`] reports why, as does a slice
+    /// that would take the retained state past [`FILM_RETAINED_BYTES_LIMIT`].
     ///
     /// # Errors
     /// Returns [`FlmError::UnexpectedEof`] if `data` is shorter than the 4-byte signature, and
     /// [`FlmError::InvalidSignature`] if it does not begin with `b"FILM"`.
     pub fn from_bytes(data: &[u8]) -> Result<Self, FlmError> {
-        let mut player = super::player::FlmPlayer::new(data)?;
+        Self::from_bytes_within(data, FILM_RETAINED_BYTES_LIMIT)
+    }
+
+    /// Like [`Self::from_bytes`], with an injectable retained-state ceiling in bytes.
+    ///
+    /// # Errors
+    /// Returns [`FlmError::UnexpectedEof`] if `data` is shorter than the 4-byte signature, and
+    /// [`FlmError::InvalidSignature`] if it does not begin with `b"FILM"`.
+    pub fn from_bytes_within(data: &[u8], limit: usize) -> Result<Self, FlmError> {
+        let mut player = super::player::FlmPlayer::new_within(data, limit)?;
         let mut slices = Vec::new();
         while let Some(slice) = player.step_slice() {
             slices.push(slice);
         }
         let timeline = Self::new(slices, player.warnings().to_vec())
             .with_credits(player.take_credits())
-            .with_cameras(player.take_cameras());
+            .with_cameras(player.take_cameras())
+            .with_retained_bytes(player.retained_bytes());
         Ok(match player.take_last_error() {
             Some(reason) => timeline.with_stop_reason(reason),
             None => timeline,

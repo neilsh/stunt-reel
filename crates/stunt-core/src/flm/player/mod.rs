@@ -234,11 +234,21 @@ pub(crate) struct FlmPlayer<'a> {
     credits: Vec<CreditsChange>,
     /// Each evaluated slice's view slot and camera slots, in film order.
     cameras: Vec<SliceCameras>,
+    /// Retained-state ceiling in logical bytes.
+    limit: usize,
+    /// Logical retained bytes committed so far.
+    retained: usize,
 }
 
 impl<'a> FlmPlayer<'a> {
-    /// Initialize a new film player from a byte buffer, verifying the `FILM` signature.
+    /// Initialize a new film player with no retained-state ceiling.
+    #[cfg(test)]
     pub(crate) fn new(data: &'a [u8]) -> Result<Self, FlmError> {
+        Self::new_within(data, usize::MAX)
+    }
+
+    /// Initialize a new film player from a byte buffer, verifying the `FILM` signature.
+    pub(crate) fn new_within(data: &'a [u8], limit: usize) -> Result<Self, FlmError> {
         let &sig = data.first_chunk::<4>().ok_or(FlmError::UnexpectedEof {
             expected: 4,
             actual: data.len(),
@@ -263,7 +273,15 @@ impl<'a> FlmPlayer<'a> {
             default_camera_target: [0.0, 0.0, 0.0],
             credits: Vec::new(),
             cameras: Vec::new(),
+            limit,
+            retained: 0,
         })
+    }
+
+    /// Logical retained bytes committed so far.
+    #[inline]
+    pub(crate) fn retained_bytes(&self) -> usize {
+        self.retained
     }
 
     /// Decode and evaluate the next authored slice.
@@ -277,6 +295,7 @@ impl<'a> FlmPlayer<'a> {
             return None;
         }
 
+        let warnings_len = self.warnings.len();
         let decoded = match self.decode_slice() {
             Ok(Some(decoded)) => decoded,
             Ok(None) => return None,
@@ -291,14 +310,32 @@ impl<'a> FlmPlayer<'a> {
             sound_cues,
             credits,
         } = decoded;
-        self.credits.extend(credits);
         let tick = self.current_tick;
-        let record = self.evaluate_slice(sound_cues);
-        Some(SliceKeyframe {
+        let (record, cameras) = self.evaluate_slice(sound_cues);
+        let keyframe = SliceKeyframe {
             record,
             tick,
             tick_duration,
-        })
+        };
+        let new_warnings = self.warnings.get(warnings_len..).unwrap_or(&[]);
+        match staged_cost(&keyframe, &cameras, &credits, new_warnings)
+            .and_then(|cost| self.retained.checked_add(cost))
+        {
+            Some(total) if total <= self.limit => {
+                self.retained = total;
+                self.cameras.push(cameras);
+                self.credits.extend(credits);
+                Some(keyframe)
+            }
+            _ => {
+                self.warnings.truncate(warnings_len);
+                self.last_error = Some(FlmError::RetainedStateLimit {
+                    slices: self.cameras.len(),
+                    limit: self.limit,
+                });
+                None
+            }
+        }
     }
 
     /// Non-fatal inconsistencies encountered while decoding the film stream.
@@ -576,8 +613,8 @@ impl<'a> FlmPlayer<'a> {
         })
     }
 
-    /// Evaluate the player's current slot and variable state into a record.
-    fn evaluate_slice(&mut self, sound_cues: Vec<AudioCue>) -> TrajectoryRecord {
+    /// Evaluate the player's current slot and variable state into a record and its cameras.
+    fn evaluate_slice(&mut self, sound_cues: Vec<AudioCue>) -> (TrajectoryRecord, SliceCameras) {
         // Camera evaluation
         let view_idx = self.view_obj as usize;
         let cut = detect_camera_cut(self.view_obj, self.last_view_obj);
@@ -596,12 +633,12 @@ impl<'a> FlmPlayer<'a> {
                     view_bam: None,
                 })
         };
-        self.cameras.push(SliceCameras {
+        let cameras = SliceCameras {
             view_obj: self.view_obj,
             slots: (0..FILM_CAMERA_SLOTS)
                 .filter_map(|slot| Some((slot, self.slot_camera(usize::from(slot))?)))
                 .collect(),
-        });
+        };
 
         // Every active slot, and the view slot only for its shadow: PLAYONE's scene walk
         // skips the view slot's actor draw (image `0x1E26`) but still queues the shadow of a
@@ -655,21 +692,24 @@ impl<'a> FlmPlayer<'a> {
             });
         }
 
-        TrajectoryRecord {
-            tick: self.current_tick,
-            camera,
-            actors,
-            audio_cues: sound_cues,
-            palette: PaletteControls {
-                sky: self.variables[VAR_SKY],
-                brightness: self.variables[VAR_BRIGHTNESS],
-                saturation: self.variables[VAR_SATURATION],
+        (
+            TrajectoryRecord {
+                tick: self.current_tick,
+                camera,
+                actors,
+                audio_cues: sound_cues,
+                palette: PaletteControls {
+                    sky: self.variables[VAR_SKY],
+                    brightness: self.variables[VAR_BRIGHTNESS],
+                    saturation: self.variables[VAR_SATURATION],
+                },
+                bank: BankVariables {
+                    var10: self.variables[VAR_BANK_PHASE],
+                    var12: self.variables[VAR_BANK_TILT],
+                },
             },
-            bank: BankVariables {
-                var10: self.variables[VAR_BANK_PHASE],
-                var12: self.variables[VAR_BANK_TILT],
-            },
-        }
+            cameras,
+        )
     }
 
     /// True if there are remaining bytes to decode.
@@ -697,6 +737,55 @@ impl<'a> FlmPlayer<'a> {
     fn read_cstring(&mut self) -> Result<Vec<u8>, FlmError> {
         Ok(self.reader.read_cstring()?)
     }
+}
+
+/// Logical retained bytes of one staged slice; `None` on overflow, which counts as over any limit.
+fn staged_cost(
+    keyframe: &SliceKeyframe,
+    cameras: &SliceCameras,
+    credits: &[CreditsChange],
+    warnings: &[String],
+) -> Option<usize> {
+    fn add(total: &mut usize, amount: usize) -> Option<()> {
+        *total = total.checked_add(amount)?;
+        Some(())
+    }
+    fn add_each(total: &mut usize, count: usize, each: usize) -> Option<()> {
+        add(total, count.checked_mul(each)?)
+    }
+    let record = &keyframe.record;
+    let mut total = 0usize;
+    add(&mut total, size_of::<SliceKeyframe>())?;
+    add(&mut total, size_of::<SliceCameras>())?;
+    add_each(
+        &mut total,
+        cameras.slots.len(),
+        size_of::<(u8, CameraTransform)>(),
+    )?;
+    for actor in &record.actors {
+        add(&mut total, size_of::<ActorTransform>())?;
+        add(&mut total, actor.model_name.len())?;
+        add_each(
+            &mut total,
+            actor.joint_angles_bam.len(),
+            size_of::<(u16, u16)>(),
+        )?;
+    }
+    for cue in &record.audio_cues {
+        add(&mut total, size_of::<AudioCue>())?;
+        add(&mut total, cue.sample_name.len())?;
+    }
+    for change in credits {
+        add(&mut total, size_of::<CreditsChange>())?;
+        if let Some(lines) = &change.lines {
+            add(&mut total, lines.first.len())?;
+            add(&mut total, lines.second.len())?;
+        }
+    }
+    for warning in warnings {
+        add(&mut total, warning.len())?;
+    }
+    Some(total)
 }
 
 #[cfg(test)]

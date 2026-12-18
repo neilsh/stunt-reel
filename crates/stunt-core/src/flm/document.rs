@@ -265,6 +265,9 @@ impl FlmDocument {
     ///
     /// A back-pointer that disagrees with the previous slice's length is kept as written and
     /// reported in [`Self::warnings`]; slice 0's is kept without a check (`flm.md` § 2.1).
+    /// Its retained state is linear in the input length: at most one `Op` per opcode byte,
+    /// and one `Slice` plus at most one warning per 4 bytes, so it needs no retained-state
+    /// ceiling.
     ///
     /// # Errors
     /// [`FlmError::InvalidSignature`] without the `FILM` magic, [`FlmError::InvalidOpcode`] for an

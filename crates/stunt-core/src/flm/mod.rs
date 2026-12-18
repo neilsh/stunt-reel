@@ -27,7 +27,8 @@ pub use player::{
 };
 pub(crate) use player::{dos_to_i1_actor_quat, dos_to_i1_position};
 pub use timeline::{
-    FILM_CAMERA_SLOTS, FilmTimeline, SliceKeyframe, TIMELINE_HZ, TIMELINE_TICK_SECONDS,
+    FILM_CAMERA_SLOTS, FILM_RETAINED_BYTES_LIMIT, FilmTimeline, SliceKeyframe, TIMELINE_HZ,
+    TIMELINE_TICK_SECONDS,
 };
 
 /// Camera-space viewing axis that the film's view-slot rotation maps into world space.
@@ -128,6 +129,18 @@ pub enum FlmError {
         /// What does not fit.
         #[source]
         defect: FlmOpError,
+    },
+    /// Retained timeline state reached the resource ceiling before the epilogue.
+    ///
+    /// This is a resource guard, not a format limit: a small film can retain far more
+    /// than its own bytes (64 cheaply activated slots fanned out over every slice), so
+    /// the walk stops here and keeps only the slices that fit.
+    #[error("retained film state limit: {slices} slices kept, ceiling {limit} bytes")]
+    RetainedStateLimit {
+        /// Keyframes kept before the stop.
+        slices: usize,
+        /// Retained-state ceiling in bytes.
+        limit: usize,
     },
     /// Unrecognized or invalid opcode in the slice stream.
     #[error("invalid FLM opcode 0x{opcode:02X} at byte offset 0x{offset:04X}")]
