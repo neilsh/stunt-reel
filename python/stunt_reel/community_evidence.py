@@ -21,7 +21,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from stunt_reel import references
+from stunt_reel import parity_layout, references
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.hashing import file_sha256
 from stunt_reel.parity_pipeline import LAVAPIPE_DRIVER_COMMAND
@@ -47,7 +47,7 @@ __all__ = [
 ]
 
 #: The pin file fetch writes into each fetched folder (``cloud_assets.PIN_FILE``).
-CAPTURE_PIN_FILE = ".cloud-assets-pin"
+CAPTURE_PIN_FILE = parity_layout.PIN_FILE
 #: The sidecar an evidence-mode score writes beside its ``report.json``.
 COMMUNITY_EVIDENCE_FILE = "community-evidence.json"
 #: The pin files evidence mode and ``collect`` refuse a run over when they differ from HEAD.

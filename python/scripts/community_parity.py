@@ -112,9 +112,10 @@ def inventory(
     The population is every ``captures-<slug>`` entry with ``into == "captures/<slug>"`` and a
     key and SHA-256; the aggregate ``captures`` entry and every ``captures-video-*`` entry are
     out. A film is in the pixel lane exactly when it has a sibling ``.ALL``
-    (``BatchFilm.has_sibling_all``); every other matched film is open-model. A missing or
-    ambiguous match is a blocked row, never inferred from a base filename, a collection name,
-    the existence of a frame archive, the old ledger or the blank ``alls`` column.
+    (``BatchFilm.has_sibling_all``); every other matched film is open-model. A missing match
+    is a blocked row, never inferred from a base filename, a collection name, the existence
+    of a frame archive, the old ledger or the blank ``alls`` column. ``discover`` gives a
+    colliding slug a hash suffix, so a slug here matches at most one film.
     """
     population = []
     for name in sorted(manifest.archives):
@@ -129,12 +130,7 @@ def inventory(
     for _slug, archive in population:
         key_counts[archive.key or ""] = key_counts.get(archive.key or "", 0) + 1
     films = discover(corpus) if corpus.is_dir() else []
-    by_slug: dict[str, BatchFilm] = {}
-    ambiguous: set[str] = set()
-    for discovered in films:
-        if discovered.slug in by_slug:
-            ambiguous.add(discovered.slug)
-        by_slug.setdefault(discovered.slug, discovered)
+    by_slug = {film.slug: film for film in films}
     rows: list[InventoryRow] = []
     blocked: list[BlockedRow] = []
     films_by_slug: dict[str, BatchFilm] = {}
@@ -144,9 +140,8 @@ def inventory(
             blocked.append(BlockedRow(slug, f"duplicate capture identity (key {key})", key))
             continue
         film = by_slug.get(slug)
-        if film is None or slug in ambiguous:
-            reason = "ambiguous corpus match" if film is not None else "no corpus film"
-            blocked.append(BlockedRow(slug, reason, key))
+        if film is None:
+            blocked.append(BlockedRow(slug, "no corpus film", key))
             continue
         mode = "pixel" if film.has_sibling_all else "open-model"
         rows.append(InventoryRow(slug, film.sha256, mode, key))
@@ -341,6 +336,13 @@ def _collect_row(
 ) -> tuple[dict[str, object], tuple[str, ...]]:
     """One pixel film's scores-file row and measured tuple, or raise _CollectError."""
     slug = row.slug
+    latest_render = batch_ledger.latest(list(records), slug, "render")
+    if latest_render is None:
+        raise _CollectError("no render ledger record")
+    if latest_render.status != "ok":
+        raise _CollectError(
+            f"latest render record is {latest_render.status} ({latest_render.message})"
+        )
     latest = batch_ledger.latest(list(records), slug, "score")
     if latest is None:
         raise _CollectError("no score ledger record")

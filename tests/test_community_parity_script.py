@@ -129,6 +129,26 @@ def test_inventory_blocked_missing_and_duplicate_identity(tmp_path: Path) -> Non
     }
 
 
+def test_inventory_missing_film_is_a_blocked_row(tmp_path: Path) -> None:
+    corpus = tmp_path / "corpus"
+    _film_file(corpus, "ALPHA", "ONE", b"one", sibling=True)
+    manifest = _manifest(
+        {
+            "captures-alpha-one": _archive("captures-alpha-one", "captures/alpha-one", key="k1"),
+            "captures-ghost": _archive("captures-ghost", "captures/ghost", key="k-ghost"),
+        }
+    )
+    rows, blocked, _films = community_parity.inventory(manifest, corpus)
+    assert [row.slug for row in rows] == ["alpha-one"]
+    assert [(row.slug, row.reason, row.capture_key) for row in blocked] == [
+        ("ghost", "no corpus film", "k-ghost")
+    ]
+    assert community_parity._inventory_lines(rows, blocked) == [
+        f"alpha-one,{hashlib.sha256(b'one').hexdigest()},pixel,k1",
+        "ghost,blocked,blocked,k-ghost",
+    ]
+
+
 def test_inventory_sorted_output_from_shuffled_manifest_and_unknown_only(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -365,6 +385,7 @@ def test_evidence_refusals(evidence_setup: _EvidenceSetup) -> None:
         "dirty-crates",
         "dirty-pins",
         "wrong-all",
+        "wrong-flm",
         "no-sibling",
     ],
 )
@@ -420,10 +441,37 @@ def test_evidence_refusal_variants(
     elif mutate == "wrong-all":
         (setup.film.flm.parent / "TEST.ALL").write_bytes(b"changed")
         # The capture digest changes with the meta only; the sibling hash now disagrees.
+    elif mutate == "wrong-flm":
+        write_store(
+            render_dir,
+            [7, 9],
+            film=FilmId(
+                flm_sha256="9" * 64,
+                all_sha256=file_sha256(setup.film.flm.parent / "TEST.ALL"),
+            ),
+            adapter=RenderAdapter(name=ADAPTER, adapter_class="cpu"),
+        )
+        (render_dir / batch_stages.RENDER_CAPTURE_FILE).write_text(
+            references.capture_digest(setup.capture_dir) + "\n"
+        )
     elif mutate == "no-sibling":
         (setup.film.flm.parent / "TEST.ALL").unlink()
+    fragments = {
+        "wrong-digest": "capture changed since the render",
+        "no-digest": "records no capture digest",
+        "no-adapter": "records no adapter",
+        "gpu-adapter": "not the pinned lavapipe adapter",
+        "wrong-adapter": "not the pinned lavapipe adapter",
+        "wrong-package": "is installed, not the pinned",
+        "dirty-crates": "crates/ tree is dirty",
+        "dirty-pins": "differ from HEAD",
+        "wrong-all": ".ALL identity disagrees",
+        "wrong-flm": ".FLM identity disagrees",
+        "no-sibling": "not its one sibling .ALL",
+    }
     record = _run_score(setup)
     assert record.status == "error", mutate
+    assert fragments[mutate] in record.message, mutate
     assert setup.score_kwargs == [], mutate
     assert not _sidecar_path(setup).exists(), mutate
 
@@ -540,6 +588,7 @@ def _report_bytes(
     mean_ssim: float | None = 0.9,
     mean_iou: float | None = 0.8,
     omit_scored: bool = False,
+    omit_means: bool = False,
 ) -> bytes:
     per_frame: list[dict[str, object]] = []
     for ordinal, tick, scored in frames:
@@ -563,6 +612,9 @@ def _report_bytes(
         "excluded_frames": len(per_frame) - scored_count,
         "per_frame": per_frame,
     }
+    if omit_means:
+        document.pop("mean_ssim_scored", None)
+        document.pop("mean_iou_scored", None)
     return json.dumps(document).encode()
 
 
@@ -624,15 +676,25 @@ def collect_setup(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> _CollectSe
     for slug in slugs:
         batch_ledger.append(
             ledger,
+            batch_ledger.Record(slug, "render", "ok", "", 1.0, "2026-01-01T00:00:00+00:00"),
+        )
+        batch_ledger.append(
+            ledger,
             batch_ledger.Record(slug, "score", "ok", "", 1.0, "2026-01-01T00:00:00+00:00"),
         )
     monkeypatch.setattr(community_evidence, "clean_pin_files", lambda _repo=None, _run=None: True)
     return _CollectSetup(data, repo, _manifest(archives), slugs)
 
 
-def _collect(setup: _CollectSetup, out: Path, *, only: tuple[str, ...] = ()) -> int:
+def _collect(
+    setup: _CollectSetup,
+    out: Path,
+    *,
+    only: tuple[str, ...] = (),
+    manifest: cloud_assets.Manifest | None = None,
+) -> int:
     return community_parity.collect(
-        setup.data_root, out, only=only, manifest=setup.manifest, repo=setup.repo
+        setup.data_root, out, only=only, manifest=manifest or setup.manifest, repo=setup.repo
     )
 
 
@@ -641,7 +703,14 @@ def test_collect_writes_a_sorted_deterministic_candidate(
 ) -> None:
     out1, out2 = tmp_path / "c1.toml", tmp_path / "c2.toml"
     assert _collect(collect_setup, out1) == 0
-    assert _collect(collect_setup, out2) == 0
+    # Shuffled inputs: manifest entries and ledger lines in reverse order, same bytes out.
+    shuffled = _manifest(dict(reversed(list(collect_setup.manifest.archives.items()))))
+    ledger = collect_setup.data_root / parity_layout.batch_root() / "ledger.jsonl"
+    ledger.write_text(
+        "".join(line + "\n" for line in reversed(ledger.read_text(encoding="utf-8").splitlines())),
+        encoding="utf-8",
+    )
+    assert _collect(collect_setup, out2, manifest=shuffled) == 0
     text1, text2 = out1.read_text(encoding="utf-8"), out2.read_text(encoding="utf-8")
     assert text1 == text2
     assert "\r" not in text1
@@ -691,30 +760,79 @@ def test_collect_refuses_stale_digest_mixed_and_partial_rows(
     assert "commit" in capsys.readouterr().err
 
 
-@pytest.mark.parametrize("kind", ["missing-scored", "partial", "all-faded"])
+@pytest.mark.parametrize(
+    ("kind", "fragment"),
+    [
+        ("missing-scored", "no scored flag"),
+        ("missing-fields", "scored means must be present"),
+        ("partial", "unmatched"),
+        ("all-faded", "no finite scored SSIM"),
+        ("no-advancing", "advancing ticks"),
+        ("wrong-adapter", "sidecar adapter"),
+        ("wrong-package", "mesa-vulkan-drivers"),
+        ("stale-render", "latest render record is error"),
+        ("dirty-pins", "differ from HEAD"),
+    ],
+)
 def test_collect_refuses_bad_reports(
-    collect_setup: _CollectSetup, tmp_path: Path, kind: str
+    collect_setup: _CollectSetup,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    kind: str,
+    fragment: str,
 ) -> None:
     slug = collect_setup.slugs[0]
     report_dir = collect_setup.data_root / parity_layout.batch_film_dir(slug) / "report"
-    if kind == "missing-scored":
-        report_bytes = _report_bytes(
-            [(1, 7, True), (2, 9, True)], omit_scored=True, scored_frames=0
-        )
-    elif kind == "partial":
-        report_bytes = _report_bytes([(1, 7, True), (2, 9, True)], unmatched=1)
-    else:
-        report_bytes = _report_bytes([(1, 7, False), (2, 9, False)], mean_ssim=None, mean_iou=None)
-    (report_dir / "report.json").write_bytes(report_bytes)
     sidecar_path = report_dir / "community-evidence.json"
     sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
-    sidecar["report_sha256"] = hashlib.sha256(report_bytes).hexdigest()
+    report_bytes: bytes | None = None
+    if kind == "missing-scored":
+        # One scored frame and correct counts, so only the missing flag can refuse it.
+        report_bytes = _report_bytes([(1, 7, True), (2, 9, None)])
+    elif kind == "missing-fields":
+        report_bytes = _report_bytes([(1, 7, True), (2, 9, True)], omit_means=True)
+    elif kind == "partial":
+        report_bytes = _report_bytes([(1, 7, True), (2, 9, True)], unmatched=1)
+    elif kind == "no-advancing":
+        report_bytes = _report_bytes([(1, 7, True), (2, 7, True)])
+    elif kind == "all-faded":
+        report_bytes = _report_bytes([(1, 7, False), (2, 9, False)], mean_ssim=None, mean_iou=None)
+    elif kind == "wrong-adapter":
+        sidecar["adapter"] = "some other adapter"
+    elif kind == "wrong-package":
+        sidecar["mesa_package_version"] = "0.0"
+    elif kind == "stale-render":
+        batch_ledger.append(
+            collect_setup.data_root / parity_layout.batch_root() / "ledger.jsonl",
+            batch_ledger.Record(slug, "render", "error", "boom", 1.0, "2026-01-02T00:00:00+00:00"),
+        )
+    elif kind == "dirty-pins":
+        monkeypatch.setattr(
+            community_evidence, "clean_pin_files", lambda _repo=None, _run=None: False
+        )
+    if report_bytes is not None:
+        (report_dir / "report.json").write_bytes(report_bytes)
+        sidecar["report_sha256"] = hashlib.sha256(report_bytes).hexdigest()
     sidecar_path.write_text(json.dumps(sidecar), encoding="utf-8")
-    assert _collect(collect_setup, tmp_path / "c.toml") == 1
+    assert _collect(collect_setup, tmp_path / "c.toml") == 1, kind
+    err = capsys.readouterr().err
+    assert fragment in err, kind
+    if kind != "dirty-pins":
+        assert f"{slug}: " in err, kind
 
 
-def test_collect_refuses_the_baseline_path(collect_setup: _CollectSetup) -> None:
-    assert _collect(collect_setup, community_parity.BASELINE_PATH) == 1
+def test_collect_refuses_the_baseline_path(
+    collect_setup: _CollectSetup,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    baseline = tmp_path / "research" / "parity" / "community" / "scores.toml"
+    monkeypatch.setattr(community_parity, "BASELINE_PATH", baseline)
+    assert _collect(collect_setup, baseline) == 1
+    assert "refusing to write the checked-in baseline" in capsys.readouterr().err
+    assert not baseline.exists()
 
 
 # --- Compare ---------------------------------------------------------------------
@@ -763,6 +881,7 @@ def test_compare_flags_drift_and_reports_add_remove(tmp_path: Path) -> None:
         baseline,
         _measured(),
         [
+            _film_row("boundary-film", mean_ssim_scored=0.002),
             _film_row("exact-film"),
             _film_row("gone-film"),
             _film_row("iou-film"),
@@ -774,6 +893,7 @@ def test_compare_flags_drift_and_reports_add_remove(tmp_path: Path) -> None:
         candidate,
         _measured(commit="1" * 40),
         [
+            _film_row("boundary-film", mean_ssim_scored=0.004),
             _film_row("exact-film", mean_ssim_scored=0.902),
             _film_row("iou-film", mean_iou_scored=0.7),
             _film_row("new-film"),
@@ -800,6 +920,8 @@ def test_compare_flags_drift_and_reports_add_remove(tmp_path: Path) -> None:
     cand = community_parity.read_scores(candidate)
     lines = community_parity.compare_text(base, cand)
     by_slug = {line.split()[0]: line for line in lines[3:]}
+    # 0.002 -> 0.004 differs by exactly the trigger float, so >= flags and > would not.
+    assert "flagged for manual review" in by_slug["boundary-film"]
     assert "flagged for manual review" in by_slug["exact-film"]
     assert "flagged for manual review" in by_slug["regress-film"]
     assert "flagged" not in by_slug["quiet-film"]
