@@ -1,12 +1,11 @@
-//! Pole props (#2341): a four-way traffic light, a globe lamp, a siren, a street lamp and a
+//! Pole props (#2341): a four-way traffic light, a globe lamp, a windmill, a street lamp and a
 //! utility pole.
 //!
-//! Each kind builds from simple closed boxes and the shared [`post`] and [`cable`] parts in the
-//! final box orientation; `features` add the siren's wires or the utility pole's transformer.
+//! Each kind builds from simple closed boxes and the shared [`post`] part in the
+//! final box orientation; `features` add the utility pole's transformer.
 
 use serde::Deserialize;
 
-use crate::parts::cable::cable;
 use crate::parts::post::post;
 use crate::prelude::*;
 use crate::solid::ball;
@@ -23,8 +22,8 @@ pub enum Kind {
     TrafficLight,
     /// A globe lamp on a dark pedestal.
     GlobeLamp,
-    /// A siren drum with two horns and optional wires.
-    Siren,
+    /// A windmill: a thin tower, a nacelle with a spinner and two red-tipped blades.
+    Windmill,
     /// A street lamp with an arm and a night-lit head.
     StreetLamp,
     /// A utility pole with two crossarms and an optional transformer.
@@ -35,8 +34,6 @@ pub enum Kind {
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Feature {
-    /// Two wires from the siren pole to the box ends.
-    Wires,
     /// A grey transformer drum hung on the utility pole's `-z` side.
     Transformer,
 }
@@ -66,16 +63,16 @@ const LAMP_GREEN: Colour = Colour::rgb(0x30, 0xa0, 0x40);
 const GLOBE_DARK: Colour = Colour::rgb(0x20, 0x20, 0x20);
 /// The globe lamp's pale globe.
 const GLOBE_PALE: Colour = Colour::rgb(0xf4, 0xec, 0xd8);
-/// The siren's grey pole.
-const SIREN_POLE: Colour = Colour::rgb(0x8c, 0x90, 0x90);
-/// The siren's crimson drum.
-const SIREN_DRUM: Colour = Colour::rgb(0xb0, 0x20, 0x30);
-/// The siren's grey horns.
-const SIREN_HORN: Colour = Colour::rgb(0x9a, 0xa0, 0xa0);
-/// The siren's dark wires.
-const SIREN_WIRE: Colour = Colour::rgb(0x40, 0x40, 0x40);
-/// The siren's pale insulators.
-const SIREN_INSULATOR: Colour = Colour::rgb(0xe0, 0xe0, 0xe0);
+/// The windmill's grey tower.
+const WINDMILL_TOWER: Colour = Colour::rgb(0x8c, 0x90, 0x90);
+/// The windmill's grey nacelle.
+const WINDMILL_NACELLE: Colour = Colour::rgb(0x9a, 0xa0, 0xa0);
+/// The windmill's red spinner.
+const WINDMILL_SPINNER: Colour = Colour::rgb(0xb0, 0x20, 0x30);
+/// The windmill's pale blades.
+const WINDMILL_BLADE: Colour = Colour::rgb(0xf0, 0xf0, 0xf0);
+/// The windmill's red blade tips.
+const WINDMILL_TIP: Colour = Colour::rgb(0xd0, 0x20, 0x20);
 /// The street lamp's dark base.
 const STREET_BASE: Colour = Colour::rgb(0x5a, 0x5a, 0x5a);
 /// The street lamp's steel pole and arm.
@@ -105,21 +102,17 @@ impl Recipe for Pole {
             return;
         };
         let mut budget = site.budget();
-        let wires = p.features.contains(&Feature::Wires);
         let transformer = p.features.contains(&Feature::Transformer);
         match p.kind {
             Kind::TrafficLight => traffic_light(bounds, &mut budget, m),
             Kind::GlobeLamp => globe_lamp(bounds, site.detail(), &mut budget, m),
-            Kind::Siren => siren(bounds, site.detail(), &mut budget, m, wires),
+            Kind::Windmill => windmill(bounds, &mut budget, m),
             Kind::StreetLamp => street_lamp(bounds, &mut budget, m),
             Kind::UtilityPole => utility_pole(bounds, &mut budget, m, transformer),
         }
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
-        if p.features.contains(&Feature::Wires) && p.kind != Kind::Siren {
-            return Err(RecipeError::invalid("wires are only for a siren pole"));
-        }
         if p.features.contains(&Feature::Transformer) && p.kind != Kind::UtilityPole {
             return Err(RecipeError::invalid(
                 "a transformer is only for a utility pole",
@@ -339,82 +332,62 @@ fn globe_lamp(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) 
     add(m, budget, child);
 }
 
-/// Builds the siren into `m`, with its wires when `wires`.
-fn siren(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model, wires: bool) {
+/// Builds the windmill into `m`: a thin tower, a nacelle with a red spinner and two horizontal
+/// blades with red tips.
+fn windmill(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let [_, height, length] = bounds.size();
     let [cx, _, _] = at(bounds, [0.5, 0.0, 0.5]);
-    let pole_half = 0.03 * length;
+    let z_of = |f: f32| at(bounds, [0.5, 0.0, f])[2];
+    let x_of = |f: f32| at(bounds, [f, 0.0, 0.5])[0];
     add(
         m,
         budget,
         post(
             at(bounds, [0.5, 0.0, 0.45]),
-            0.82 * height,
-            pole_half,
-            SIREN_POLE,
+            0.84 * height,
+            0.03 * length,
+            WINDMILL_TOWER,
         ),
     );
-    let drum_side = 0.10 * height;
-    let drum_y = at(bounds, [0.5, 0.88, 0.5])[1];
-    let drum_z0 = at(bounds, [0.5, 0.0, 0.35])[2];
-    let drum_z1 = at(bounds, [0.5, 0.0, 0.55])[2];
+    let hub_y = at(bounds, [0.5, 0.89, 0.5])[1];
+    let nacelle = 0.05 * height;
     add_centred_box(
         m,
         budget,
-        [cx, drum_y, f32::midpoint(drum_z0, drum_z1)],
-        [drum_side / 2.0, drum_side / 2.0, (drum_z1 - drum_z0) / 2.0],
-        SIREN_DRUM,
+        [cx, hub_y, f32::midpoint(z_of(0.30), z_of(0.60))],
+        [nacelle, nacelle, (z_of(0.60) - z_of(0.30)) / 2.0],
+        WINDMILL_NACELLE,
     );
-    let narrow = 0.10 * height;
-    let wide = 0.18 * height;
-    for (inner_f, mid_f, mouth_f) in [(0.351f32, 0.25f32, 0.15f32), (0.549, 0.65, 0.75)] {
-        let inner_z = at(bounds, [0.5, 0.0, inner_f])[2];
-        let mid_z = at(bounds, [0.5, 0.0, mid_f])[2];
-        let mouth_z = at(bounds, [0.5, 0.0, mouth_f])[2];
+    for (near, far, half) in [(0.22f32, 0.31f32, 0.04f32), (0.14, 0.23, 0.02)] {
         add_centred_box(
             m,
             budget,
-            [cx, drum_y, f32::midpoint(mid_z, inner_z)],
-            [narrow / 2.0, narrow / 2.0, (inner_z - mid_z).abs() / 2.0],
-            SIREN_HORN,
-        );
-        add_centred_box(
-            m,
-            budget,
-            [cx, drum_y, f32::midpoint(mid_z, mouth_z)],
-            [wide / 2.0, wide / 2.0, (mouth_z - mid_z).abs() / 2.0],
-            SIREN_HORN,
+            [cx, hub_y, f32::midpoint(z_of(near), z_of(far))],
+            [half * height, half * height, (z_of(far) - z_of(near)) / 2.0],
+            WINDMILL_SPINNER,
         );
     }
-    if wires {
-        let start = at(bounds, [0.5, 0.86, 0.45]);
-        let left = at(bounds, [0.0, 0.86, 0.45]);
-        let right = at(bounds, [1.0, 0.86, 0.45]);
-        let sag = 0.02 * height;
-        let half = (0.004 * height).max(0.01);
-        add(m, budget, cable(start, left, sag, half, detail, SIREN_WIRE));
-        add(
+    let blade_z = f32::midpoint(z_of(0.20), z_of(0.26));
+    let blade_half = [0.0, 0.02 * height, 0.04 * length];
+    for (inner, blade_end, tip_start, outer) in
+        [(0.46f32, 0.07f32, 0.05f32, 0.0f32), (0.54, 0.93, 0.95, 1.0)]
+    {
+        let [cut_a, cut_b] = [x_of(inner), x_of(blade_end)];
+        add_centred_box(
             m,
             budget,
-            cable(start, right, sag, half, detail, SIREN_WIRE),
+            [f32::midpoint(cut_a, cut_b), hub_y, blade_z],
+            [(cut_a - cut_b).abs() / 2.0, blade_half[1], blade_half[2]],
+            WINDMILL_BLADE,
         );
-        let half_side = 0.01 * height;
-        let clamp_axis = |value: f32, lo: f32, hi: f32| {
-            if hi - lo > 2.0 * half_side {
-                value.clamp(lo + half_side, hi - half_side)
-            } else {
-                f32::midpoint(lo, hi)
-            }
-        };
-        for end_fraction in [0.0f32, 1.0] {
-            let end = at(bounds, [end_fraction, 0.86, 0.45]);
-            let centre = [
-                clamp_axis(end[0], bounds.min()[0], bounds.max()[0]),
-                clamp_axis(end[1], bounds.min()[1], bounds.max()[1]),
-                clamp_axis(end[2], bounds.min()[2], bounds.max()[2]),
-            ];
-            add_centred_box(m, budget, centre, [half_side; 3], SIREN_INSULATOR);
-        }
+        let [tip_a, tip_b] = [x_of(tip_start), x_of(outer)];
+        add_centred_box(
+            m,
+            budget,
+            [f32::midpoint(tip_a, tip_b), hub_y, blade_z],
+            [(tip_a - tip_b).abs() / 2.0, blade_half[1], blade_half[2]],
+            WINDMILL_TIP,
+        );
     }
 }
 
@@ -570,8 +543,7 @@ mod tests {
     const UTILITY_POLE_ROW: &str = r#"{ kind = "utility_pole" }"#;
     const UTILITY_POLE_TRANSFORMER_ROW: &str =
         r#"{ kind = "utility_pole", features = ["transformer"] }"#;
-    const SIREN_ROW: &str = r#"{ kind = "siren" }"#;
-    const SIREN_WIRES_ROW: &str = r#"{ kind = "siren", features = ["wires"] }"#;
+    const WINDMILL_ROW: &str = r#"{ kind = "windmill" }"#;
 
     fn row(text: &str) -> toml::Value {
         let doc: toml::Value = toml::from_str(&format!("p = {text}")).expect("TOML row");
@@ -630,7 +602,7 @@ mod tests {
             case("globe-lamp", GLOBE_LAMP_ROW),
             case("utility-pole", UTILITY_POLE_ROW),
             case("utility-pole-transformer", UTILITY_POLE_TRANSFORMER_ROW),
-            case("siren", SIREN_WIRES_ROW),
+            case("windmill", WINDMILL_ROW),
         ];
         check_recipe::<Pole>(
             &cases,
@@ -646,8 +618,7 @@ mod tests {
     #[test]
     fn a_feature_its_kind_does_not_draw_is_rejected() {
         for bad in [
-            r#"{ kind = "traffic_light", features = ["wires"] }"#,
-            r#"{ kind = "siren", features = ["transformer"] }"#,
+            r#"{ kind = "windmill", features = ["transformer"] }"#,
             "{}",
             r#"{ kind = "street_lamp", rise = 1.0 }"#,
         ] {
@@ -704,25 +675,19 @@ mod tests {
     }
 
     #[test]
-    fn the_siren_wires_reach_both_ends() {
+    fn the_windmill_blades_reach_both_ends_with_red_tips() {
         let size = [3.32, 3.02, 1.13];
-        let with = build_row(Pole::NAME, row(SIREN_WIRES_ROW), &site(size, 760))
-            .expect("siren with wires builds");
-        let (lo, hi) = mesh_bounds(&with);
-        let wire = corners_with(&with, [0x40, 0x40, 0x40]);
+        let mesh =
+            build_row(Pole::NAME, row(WINDMILL_ROW), &site(size, 760)).expect("windmill builds");
+        let (lo, hi) = mesh_bounds(&mesh);
+        let tips = corners_with(&mesh, [0xd0, 0x20, 0x20]);
         assert!(
-            wire.iter().any(|p| p[0] <= lo[0] + 0.02 * size[0]),
-            "wire reaches -x end: {wire:?}"
+            tips.iter().any(|p| p[0] <= lo[0] + 0.02 * size[0]),
+            "tip at -x end: {tips:?}"
         );
         assert!(
-            wire.iter().any(|p| p[0] >= hi[0] - 0.02 * size[0]),
-            "wire reaches +x end: {wire:?}"
-        );
-        let without =
-            build_row(Pole::NAME, row(SIREN_ROW), &site(size, 760)).expect("plain siren builds");
-        assert!(
-            corners_with(&without, [0x40, 0x40, 0x40]).is_empty(),
-            "a siren without wires has no wire geometry"
+            tips.iter().any(|p| p[0] >= hi[0] - 0.02 * size[0]),
+            "tip at +x end: {tips:?}"
         );
     }
 
@@ -771,8 +736,7 @@ mod tests {
         for (label, text) in [
             ("traffic-light", TRAFFIC_LIGHT_ROW),
             ("globe-lamp", GLOBE_LAMP_ROW),
-            ("siren", SIREN_ROW),
-            ("siren-wires", SIREN_WIRES_ROW),
+            ("windmill", WINDMILL_ROW),
             ("street-lamp", STREET_LAMP_ROW),
             ("utility-pole", UTILITY_POLE_ROW),
             ("utility-transformer", UTILITY_POLE_TRANSFORMER_ROW),

@@ -1455,10 +1455,10 @@ yaw = 0
 params = { kind = "utility_pole", features = ["transformer"] }
 
 [[recipe]]
-id = 0x4091                    # crimson siren with wires (#2341)
+id = 0x4091                    # windmill with two red-tipped blades (#2341)
 recipe = "pole"
 yaw = 0
-params = { kind = "siren", features = ["wires"] }
+params = { kind = "windmill" }
 
 [[recipe]]
 id = 0x3F38                    # green scoreboard on two tall legs with pennants (#2341)
