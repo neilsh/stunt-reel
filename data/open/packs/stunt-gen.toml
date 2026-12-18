@@ -1881,8 +1881,8 @@ params = { kind = "tower", style = "modern", features = ["narrow_top"] }
 [[recipe]]
 id = 0x072C                    # tower with an annex (#2521)
 recipe = "building"
-seed = 27
-params = { kind = "tower", style = "modern", features = ["narrow_top"] }
+seed = 4
+params = { kind = "tower", style = "modern" }
 
 [[recipe]]
 id = 0x06CB                    # tower on a base (#2521)
@@ -1995,14 +1995,14 @@ params = { kind = "tower", style = "art_deco", features = ["narrow_top", "spire"
 [[recipe]]
 id = 0x0633                    # tower with a pyramid top (#2521)
 recipe = "building"
-seed = 10
-params = { kind = "tower", style = "modern", features = ["pyramid_top"] }
+seed = 2
+params = { kind = "tower", style = "classical", features = ["pyramid_top", "plaza"] }
 
 [[recipe]]
 id = 0x06B8                    # tower with a pyramid top on a lawn (#2521)
 recipe = "building"
-seed = 12
-params = { kind = "tower", style = "modern", features = ["pyramid_top", "lawn"] }
+seed = 3
+params = { kind = "turret", features = ["lawn"] }
 
 [[recipe]]
 id = 0x0676                    # towered hall on a paved lot (#2521)
@@ -2026,4 +2026,4 @@ params = { kind = "turret" }
 id = 0x401E                    # stepped art-deco tower (#2521)
 recipe = "building"
 seed = 5
-params = { kind = "tower", style = "art_deco", features = ["narrow_top"] }
+params = { kind = "tower", style = "art_deco", features = ["narrow_top", "spire"] }
