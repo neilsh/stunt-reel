@@ -87,11 +87,11 @@ def _no_measure(*_args: object, **_kwargs: object) -> dict[str, float | None]:
     raise AssertionError("compare mode measured")
 
 
-def test_compare_mode_never_measures_and_reports_growth_as_advisory(
+def test_compare_mode_never_measures_and_fails_on_growth_measured_by_the_pr(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
 ) -> None:
-    """#2656: --compare-head reads head figures as data, applies the base rules, and exits 0
-    on growth because the figures came from pull request code."""
+    """#2749: --compare-head reads head figures as data, applies the base rules, and fails on
+    growth past the threshold, saying the head figures came from the pull request's own code."""
     monkeypatch.setattr(open_model_budget, "figures", _no_measure)
     root = _budget_root(tmp_path)
     baseline = _figures_file(tmp_path / "baseline.json", BASE)
@@ -109,9 +109,10 @@ def test_compare_mode_never_measures_and_reports_growth_as_advisory(
         ]
     )
     out = capsys.readouterr().out
-    assert code == 0
-    assert "advisory" in out
+    assert code == 1
+    assert "measured by the pull request's own code" in out
     assert "placed island triangles grew" in out
+    assert "advisory" not in out
 
 
 def test_compare_mode_applies_base_rules_even_when_head_rules_differ(
@@ -151,6 +152,22 @@ def _compare_args(tmp_path: Path, baseline: Path, head: Path) -> list[str]:
         "--gate",
         "--require-baseline",
     ]
+
+
+def test_compare_mode_growth_passes_with_its_waiver_line(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], tmp_path: Path
+) -> None:
+    monkeypatch.setattr(open_model_budget, "figures", _no_measure)
+    _budget_root(tmp_path)
+    baseline = _figures_file(tmp_path / "baseline.json", BASE)
+    head = _figures_file(tmp_path / "head.json", BASE | {"placed_triangles": 200})
+    body = tmp_path / "body.md"
+    body.write_text("Waived: budget triangles (the new trees are the point)\n", encoding="utf-8")
+    code = main([*_compare_args(tmp_path, baseline, head), "--body-file", str(body)])
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "Waived by the PR body: triangles." in out
+    assert "Over budget" not in out
 
 
 def test_require_baseline_fails_distinctly_when_the_baseline_is_missing(

@@ -10,6 +10,7 @@ docs half. ADR 0038's rules for `mise run check` are unchanged, a set `CI` inclu
 Amended 2026-11-28 for [#1050](https://github.com/neilsh/stunt-reel/issues/1050): `scope` runs on the runner's `python3` with no toolchain install, and also prints `msrv_differs`, by which `msrv` skips while `Cargo.toml`'s `rust-version` and `mise.toml`'s rust pin agree (below).
 Amended 2026-12-14: `windows-smoke` runs on pushes to `main` and non-docs pull requests, and the full Windows gate runs only on manual runs ([`docs/quality-gate.md`](../quality-gate.md)).
 Amended 2026-12-17 for [#2656](https://github.com/neilsh/stunt-reel/issues/2656): the classifier is loaded from the immutable base revision and handed the changed paths and manifests as data, so a pull request cannot mark itself docs-only by editing the classifier it runs under.
+Amended 2026-12-18 for [#2749](https://github.com/neilsh/stunt-reel/issues/2749): no ruleset enforces approval of a change to `ci.yml`; a pull request removing the trusted checkout is an accepted risk (below).
 
 ## Context
 
@@ -116,4 +117,5 @@ filter never starts leaves its check pending, which blocks the merge.
   in `ci.yml`; `tests/test_gate_plan.py` covers `gate.py scope`.
   Since 2026-11-28 `test_ci_scope.py` also pins `scope`'s two outputs, its `python3` run without mise and the `msrv` skip, and `tests/test_python_pin.py` pins that `scope` skips the guard.
   Since 2026-12-17 (#2656) `test_ci_scope.py` also pins the base-SHA trusted checkout, the base `gate.py` invocation and the data-only inputs, and `test_gate_plan.py` covers the data mode and the policy paths that never classify as docs-only.
-  A pull request that edits `.github/workflows/ci.yml` itself can still remove the trusted checkout, so the base mechanics stop classifier tampering only until independent approval for workflow and policy changes is enforced by a maintainer-owned ruleset (`CODEOWNERS` names the paths).
+  A pull request that edits `.github/workflows/ci.yml` itself can still remove the trusted checkout; no ruleset enforces independent approval of workflow and policy changes, and that gap is an accepted risk (#2656, 2026-12-17).
+  `CODEOWNERS` lists those paths and requests the owner's review.

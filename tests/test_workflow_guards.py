@@ -140,15 +140,11 @@ def test_open_model_budget_compares_with_the_base_copy_and_committed_baseline() 
     assert "python scripts/open_model_budget.py" not in compare
     assert "--baseline data/open/rules/baseline.json" in compare
     assert "--require-baseline" in compare
-    # Bootstrap (#2656 at 90e9cc1): the base revision predates --compare-head, so the base
-    # copy's own help gates the invocation and its absence fails distinctly at exit 2,
-    # naming the trusted baseline, instead of an unrecognized-arguments error.
-    assert "uv run --locked python python/scripts/open_model_budget.py --help" in compare
-    assert compare.index("open_model_budget.py --help") < compare.index(
-        "open_model_budget.py --compare-head"
-    )
-    assert "trusted baseline data/open/rules/baseline.json: missing on the base revision" in compare
-    assert "exit 2" in compare
+    assert '--body-file "$RUNNER_TEMP/body.md"' in compare
+    # #2749: the base carries --compare-head, so no interface probe or bootstrap exit remains.
+    assert "--help" not in compare
+    assert "predates" not in compare
+    assert "::error::" not in compare  # the probe's own exit-2 message
     assert "open-model-budget-main" not in budget, "no cache-keyed shared baseline"
     assert "Restore main's figures" not in budget
     assert "Save main's figures" not in budget
