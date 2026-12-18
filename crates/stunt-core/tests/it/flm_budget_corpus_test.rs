@@ -78,12 +78,12 @@ fn test_no_corpus_film_spends_the_retained_state_ceiling() {
         "no .FLM films under {}: the community-films shard is missing",
         community.display()
     );
-    println!("{} distinct corpus films", films.len());
-
     let mut measured: Vec<(usize, String)> = Vec::new();
     let mut over: Vec<String> = Vec::new();
+    let mut skipped = 0usize;
     for (data, name) in &films {
         let Ok(unbounded) = FilmTimeline::from_bytes_within(data, usize::MAX) else {
+            skipped += 1;
             continue;
         };
         measured.push((unbounded.retained_bytes(), name.clone()));
@@ -95,6 +95,10 @@ fn test_no_corpus_film_spends_the_retained_state_ceiling() {
         ) {
             over.push(format!("{name} ({} bytes)", unbounded.retained_bytes()));
         }
+    }
+    println!("{} distinct corpus films walked", measured.len());
+    if skipped > 0 {
+        println!("{skipped} distinct corpus films skipped (header did not parse)");
     }
     measured.sort_by(|a, b| b.cmp(a));
     for (retained, name) in measured.iter().take(5) {

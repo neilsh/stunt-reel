@@ -793,8 +793,7 @@ impl FilmScene {
         limit: usize,
     ) -> Result<(Self, SceneReport), SceneError> {
         let timeline = FilmTimeline::from_bytes_within(inputs.film, limit)
-            .map_err(SceneError::Film)?
-            .within_limit()
+            .and_then(FilmTimeline::within_limit)
             .map_err(SceneError::Film)?;
         Self::load_with_timeline(timeline, inputs)
     }

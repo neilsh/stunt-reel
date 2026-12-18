@@ -182,7 +182,8 @@ impl std::error::Error for AssembleError {}
 ///
 /// # Errors
 ///
-/// A film that does not parse or has no slices, naming the file.
+/// A film that does not parse, hits [`FILM_RETAINED_BYTES_LIMIT`], or has no slices,
+/// naming the file.
 pub fn parse_film(file: &NamedBytes) -> Result<FilmTimeline, AssembleError> {
     parse_film_within(file, FILM_RETAINED_BYTES_LIMIT)
 }
@@ -198,8 +199,7 @@ pub fn parse_film_within(file: &NamedBytes, limit: usize) -> Result<FilmTimeline
         error: e.to_string(),
     };
     let timeline = FilmTimeline::from_bytes_within(&file.bytes, limit)
-        .map_err(parse_error)?
-        .within_limit()
+        .and_then(FilmTimeline::within_limit)
         .map_err(parse_error)?;
     if timeline.slices().is_empty() {
         return Err(AssembleError::NoSlices {

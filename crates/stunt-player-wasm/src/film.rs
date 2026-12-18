@@ -287,7 +287,8 @@ impl Kit {
     /// assets, and the font the diagnostic labels draw with.
     ///
     /// # Errors
-    /// [`PlayerError::Film`] when the film or its archive is unreadable;
+    /// [`PlayerError::Film`] when the film or its archive is unreadable or the film hits
+    /// [`FILM_RETAINED_BYTES_LIMIT`];
     /// [`PlayerError::Game`] when a game file is.
     pub fn scene(
         &self,
@@ -299,8 +300,7 @@ impl Kit {
         let scene = match shapes {
             FilmShapes::Archive(all) => {
                 let timeline = FilmTimeline::from_bytes_within(flm, self.film_limit)
-                    .map_err(|e| film_error(&e))?
-                    .within_limit()
+                    .and_then(FilmTimeline::within_limit)
                     .map_err(|e| film_error(&e))?;
                 let inputs = self.inputs(look, ShapeSource::Archive(all), None);
                 let (scene, _report) =
@@ -310,8 +310,7 @@ impl Kit {
             FilmShapes::Game { game, models } => {
                 let regions = game.regions()?;
                 let timeline = FilmTimeline::from_bytes_within(flm, self.film_limit)
-                    .map_err(|e| film_error(&e))?
-                    .within_limit()
+                    .and_then(FilmTimeline::within_limit)
                     .map_err(|e| film_error(&e))?;
                 // The open models stand in for the actor shapes the files lack, a custom
                 // shape with no `.ALL` among them as a 1 m box; the island draws the game's.
@@ -423,7 +422,8 @@ impl FilmShapes<'_> {
 /// the page fetches a lazy pack's zip (#2491) only for a film that names one of its ids.
 ///
 /// # Errors
-/// [`PlayerError::Film`] when `flm` is not a film script.
+/// [`PlayerError::Film`] when `flm` is not a film script or hits
+/// [`FILM_RETAINED_BYTES_LIMIT`].
 pub fn actor_shapes(flm: &[u8]) -> Result<Vec<u16>, PlayerError> {
     actor_shapes_within(flm, FILM_RETAINED_BYTES_LIMIT)
 }
@@ -431,8 +431,7 @@ pub fn actor_shapes(flm: &[u8]) -> Result<Vec<u16>, PlayerError> {
 /// Like [`actor_shapes`], with an injectable retained-state ceiling in bytes.
 fn actor_shapes_within(flm: &[u8], limit: usize) -> Result<Vec<u16>, PlayerError> {
     let timeline = FilmTimeline::from_bytes_within(flm, limit)
-        .map_err(|e| PlayerError::Film(e.to_string()))?
-        .within_limit()
+        .and_then(FilmTimeline::within_limit)
         .map_err(|e| PlayerError::Film(e.to_string()))?;
     let ids: BTreeSet<u16> = timeline
         .slices()
@@ -1046,12 +1045,12 @@ mod tests {
         ] {
             assert!(matches!(
                 kit.scene(MINIMAL_FLM, shapes, PlayerLook::Classic),
-                Err(PlayerError::Film(_))
+                Err(PlayerError::Film(message)) if message.contains("retained film state limit")
             ));
         }
         assert!(matches!(
             actor_shapes_within(TIMELINE_FLM, 1),
-            Err(PlayerError::Film(_))
+            Err(PlayerError::Film(message)) if message.contains("retained film state limit")
         ));
     }
 

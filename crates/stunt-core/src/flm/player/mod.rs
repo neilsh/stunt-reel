@@ -286,7 +286,8 @@ impl<'a> FlmPlayer<'a> {
 
     /// Decode and evaluate the next authored slice.
     ///
-    /// Returns `None` at the film's epilogue or once a decode error has been latched;
+    /// Returns `None` at the film's epilogue or once a decode error or the retained-state
+    /// ceiling has been latched;
     /// [`Self::take_last_error`] then reports why the walk stopped. The returned
     /// keyframe's record and audio cues carry the cumulative 50 Hz tick at which the
     /// slice is reached.
