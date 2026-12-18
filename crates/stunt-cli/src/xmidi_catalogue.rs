@@ -166,27 +166,34 @@ fn source_name(number: u8, variant: Variant) -> String {
     format!("MUSIC{number}.{}", variant.extension().to_ascii_uppercase())
 }
 
-/// The entry of `dir` named `name` ignoring ASCII case, when one is there: the first in
-/// sorted name order, so entries differing only by case resolve deterministically.
+/// The first of `names` equal to `name` ignoring ASCII case, in sorted order, so names
+/// differing only by case resolve deterministically whatever order they were listed in.
+fn first_case_insensitive<'a>(names: &[&'a str], name: &str) -> Option<&'a str> {
+    names
+        .iter()
+        .copied()
+        .filter(|candidate| candidate.eq_ignore_ascii_case(name))
+        .min()
+}
+
+/// The entry of `dir` named `name` ignoring ASCII case, when one is there.
 fn find_case_insensitive(dir: &Path, name: &str) -> Option<PathBuf> {
     let entries = fs::read_dir(dir).ok()?;
-    let mut found: Vec<PathBuf> = entries
+    let found: Vec<(String, PathBuf)> = entries
         .flatten()
-        .filter(|entry| {
-            entry
-                .file_name()
-                .to_string_lossy()
-                .eq_ignore_ascii_case(name)
+        .map(|entry| {
+            (
+                entry.file_name().to_string_lossy().into_owned(),
+                entry.path(),
+            )
         })
-        .map(|entry| entry.path())
         .collect();
-    found.sort_by(|a, b| {
-        a.file_name()
-            .unwrap_or_default()
-            .cmp(b.file_name().unwrap_or_default())
-            .then_with(|| a.cmp(b))
-    });
-    found.into_iter().next()
+    let names: Vec<&str> = found.iter().map(|(name, _)| name.as_str()).collect();
+    let chosen = first_case_insensitive(&names, name)?.to_string();
+    found
+        .into_iter()
+        .find(|(entry_name, _)| *entry_name == chosen)
+        .map(|(_, path)| path)
 }
 
 /// The path of `MUSIC<number>.<EXT>` under `game`'s `RES` folder, matched ignoring case.
@@ -644,28 +651,18 @@ mod tests {
 
     #[test]
     fn case_collision_takes_first_in_sorted_name_order() {
-        let t = TempTree::new();
-        let a = item(&EVENTS_A, None);
-        let first = res_file(0xC0, &[b"Music #1\0Alpha\0", &a]);
-        let second = res_file(0xC0, &[b"Music #1\0Beta\0", &a]);
-        let root = game(
-            &t,
-            &[
-                ("MUSIC1.XMA", &first),
-                ("music1.xma", &second),
-                ("MUSIC2.XMA", &res_file(0xC1, &[b"Music #2\0Only\0", &a])),
-            ],
+        // Pure over names, so it needs no case-sensitive filesystem: several entries may
+        // differ only by case in the list, in any order.
+        let names = ["music1.xma", "MUSIC2.XMA", "Music1.Xma", "MUSIC1.XMA"];
+        assert_eq!(
+            first_case_insensitive(&names, "music1.xma"),
+            Some("MUSIC1.XMA")
         );
-        let found = find_case_insensitive(&root.join("RES"), "music1.xma")
-            .expect("a match")
-            .file_name()
-            .expect("file name")
-            .to_string_lossy()
-            .into_owned();
-        assert_eq!(found, "MUSIC1.XMA");
-        let (csv, _notes) = catalogue(&root, &[Variant::Xma], None).expect("catalogue");
-        assert!(csv.contains("MUSIC1.XMA,Alpha"), "{csv}");
-        assert!(!csv.contains("Beta"), "{csv}");
+        assert_eq!(
+            first_case_insensitive(&names, "music2.xma"),
+            Some("MUSIC2.XMA")
+        );
+        assert_eq!(first_case_insensitive(&names, "music3.xma"), None);
     }
 
     #[test]
