@@ -63,6 +63,11 @@ params = { kind = "footbridge" }
 - Colours, counts and boxes are chosen by eye from the prop sheet, never read from the game shape.
   A value read off a game shape's faces or vertices (a face dump, a copied face colour, a fraction measured off faces) needs Neil's recorded approval (asked on a decision card, linked in the PR body) and a line in `NOTICE.md` § Game-derived data before it merges ([provenance](../open-models/provenance.md), #2507).
 - Colours land in the island palette, which has no saturated yellow and snaps some dark browns blue ([colour](../open-models/README.md#colour)); check each on the sheet.
+- Take role colours from [`swatch`](../../crates/stunt-gen/src/colour.rs).
+  A local constant is allowed only for a per-prop likeness colour or a colour no role names, with a comment saying why.
+  Vary with `swatch::X.darker(..)`/`.lighter(..)` or row values.
+  Add a role when a second recipe needs it.
+  Never put blue on a level face unless it is water: a level face below the eye in a water-ramp blue (entries 136-143) draws as rippling water in the modern look.
 
 ## 5. Write the recipe
 
