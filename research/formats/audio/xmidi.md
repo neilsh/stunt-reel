@@ -25,7 +25,7 @@ A synthetic song is built in [`test_audio_schemas.py`](../../../tests/test_audio
 The byte layout is [`xmidi.ksy`](xmidi.ksy):
 
 1. `FORM` of type `XDIR`, holding `INFO`: a song count, 1 in every item.
-The reader requires a count of 1 and one `FORM XMID`, which every item has, and refuses other counts.
+   The reader requires a count of 1 and one `FORM XMID`, which every item has, and refuses other counts.
 2. `CAT ` of type `XMID`, holding one `FORM` of type `XMID` per song, which holds:
    - `TIMB`: the timbres the song uses, a count then (patch, bank) byte pairs; banks 0 and 127 occur.
      One `.XMP` song has no `TIMB`.

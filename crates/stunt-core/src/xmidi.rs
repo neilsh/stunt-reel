@@ -253,38 +253,18 @@ fn read_chunk(item: &[u8], pos: usize, end: usize) -> Result<Chunk, XmidiError> 
             available,
         });
     }
-    let id_end = pos.checked_add(4).ok_or(XmidiError::ChunkOverrun {
-        offset: pos,
-        len: 8,
-        available,
-    })?;
-    let len_end = pos.checked_add(8).ok_or(XmidiError::ChunkOverrun {
-        offset: pos,
-        len: 8,
-        available,
-    })?;
-    let id_bytes = item.get(pos..id_end).ok_or(XmidiError::ChunkOverrun {
-        offset: pos,
-        len: 8,
-        available,
-    })?;
-    let len_bytes = item.get(id_end..len_end).ok_or(XmidiError::ChunkOverrun {
-        offset: pos,
-        len: 8,
-        available,
-    })?;
-    let id: [u8; 4] = id_bytes.try_into().map_err(|_| XmidiError::ChunkOverrun {
-        offset: pos,
-        len: 8,
-        available,
-    })?;
-    let len_array: [u8; 4] = len_bytes.try_into().map_err(|_| XmidiError::ChunkOverrun {
-        offset: pos,
-        len: 8,
-        available,
-    })?;
-    let len = u32::from_be_bytes(len_array);
-    let body_start = len_end;
+    // The guard above puts 8 header bytes in `item[pos..end]`, so this cannot miss.
+    let Some(header) = item.get(pos..end).and_then(<[u8]>::first_chunk::<8>) else {
+        return Err(XmidiError::ChunkOverrun {
+            offset: pos,
+            len: 8,
+            available,
+        });
+    };
+    let &[b0, b1, b2, b3, b4, b5, b6, b7] = header;
+    let id = [b0, b1, b2, b3];
+    let len = u32::from_be_bytes([b4, b5, b6, b7]);
+    let body_start = pos.saturating_add(8);
     let body_available = end.saturating_sub(body_start);
     let len_usize = usize::try_from(len).map_err(|_| XmidiError::ChunkOverrun {
         offset: pos,
@@ -298,13 +278,8 @@ fn read_chunk(item: &[u8], pos: usize, end: usize) -> Result<Chunk, XmidiError> 
             available: body_available,
         });
     }
-    let body_end = body_start
-        .checked_add(len_usize)
-        .ok_or(XmidiError::ChunkOverrun {
-            offset: pos,
-            len,
-            available: body_available,
-        })?;
+    // `len_usize <= body_available`, so this sum cannot saturate.
+    let body_end = body_start.saturating_add(len_usize);
     let next = if len % 2 == 1 && body_end < end {
         body_end.saturating_add(1)
     } else {
@@ -330,28 +305,19 @@ fn expect_id(item: &[u8], pos: usize, end: usize, expected: [u8; 4]) -> Result<(
             available,
         });
     }
-    let id_end = pos.checked_add(4).ok_or(XmidiError::ChunkOverrun {
-        offset: pos,
-        len: 4,
-        available,
-    })?;
-    let found_bytes = item.get(pos..id_end).ok_or(XmidiError::ChunkOverrun {
-        offset: pos,
-        len: 4,
-        available,
-    })?;
-    let found: [u8; 4] = found_bytes
-        .try_into()
-        .map_err(|_| XmidiError::ChunkOverrun {
+    // The guard above puts 4 id bytes in `item[pos..end]`, so this cannot miss.
+    let Some(found) = item.get(pos..end).and_then(<[u8]>::first_chunk::<4>) else {
+        return Err(XmidiError::ChunkOverrun {
             offset: pos,
             len: 4,
             available,
-        })?;
-    if found != expected {
+        });
+    };
+    if *found != expected {
         return Err(XmidiError::BadChunk {
             offset: pos,
             expected,
-            found,
+            found: *found,
         });
     }
     Ok(())
@@ -551,10 +517,7 @@ pub fn read_song(item: &[u8]) -> Result<XmidiSong, XmidiError> {
                 len: chunk.len,
             })?;
             let mut parsed = Vec::with_capacity(count_usize);
-            for pair in pairs.as_chunks::<2>().0 {
-                let mut bytes = pair.iter();
-                let patch = bytes.next().copied().unwrap_or(0);
-                let bank = bytes.next().copied().unwrap_or(0);
+            for &[patch, bank] in pairs.as_chunks::<2>().0 {
                 parsed.push(Timbre { patch, bank });
             }
             timbres = Some(parsed);
@@ -627,6 +590,24 @@ fn take(
     Ok((bytes, next))
 }
 
+/// Consumes `N` bytes at `pos` for the event at `status_offset`, returning them as a
+/// fixed-size array and the following position.
+fn take_array<const N: usize>(
+    item: &[u8],
+    pos: usize,
+    end: usize,
+    status_offset: usize,
+) -> Result<(&[u8; N], usize), XmidiError> {
+    let bytes = item
+        .get(pos..end)
+        .and_then(<[u8]>::first_chunk::<N>)
+        .ok_or(XmidiError::Truncated {
+            offset: status_offset,
+        })?;
+    // The `first_chunk` above puts `pos + N` within `end`, so this cannot saturate.
+    Ok((bytes, pos.saturating_add(N)))
+}
+
 /// The events in `item[start..end]`, stopping at the `0x2F` end meta event.
 fn read_events(item: &[u8], start: usize, end: usize) -> Result<Events, XmidiError> {
     let mut events = Events::default();
@@ -660,8 +641,7 @@ fn read_events(item: &[u8], start: usize, end: usize) -> Result<Events, XmidiErr
             continue;
         }
         if byte == 0xFF {
-            let (kind_bytes, after_kind) = take(item, pos, 1, end, status_offset)?;
-            let kind = kind_bytes.first().copied().unwrap_or(0);
+            let (&[kind], after_kind) = take_array::<1>(item, pos, end, status_offset)?;
             let (size, after_size) = read_vlq(item, after_kind, end, status_offset)?;
             let size_usize = usize::try_from(size).map_err(|_| XmidiError::Truncated {
                 offset: status_offset,
@@ -685,10 +665,7 @@ fn read_events(item: &[u8], start: usize, end: usize) -> Result<Events, XmidiErr
         }
         match byte & 0xF0 {
             0x90 => {
-                let (bytes, after) = take(item, pos, 2, end, status_offset)?;
-                let mut iter = bytes.iter();
-                let key = iter.next().copied().unwrap_or(0);
-                let velocity = iter.next().copied().unwrap_or(0);
+                let (&[key, velocity], after) = take_array::<2>(item, pos, end, status_offset)?;
                 let (duration, after_duration) = read_vlq(item, after, end, status_offset)?;
                 tick.checked_add(duration).ok_or(XmidiError::TickOverflow {
                     offset: status_offset,
@@ -703,10 +680,7 @@ fn read_events(item: &[u8], start: usize, end: usize) -> Result<Events, XmidiErr
                 pos = after_duration;
             }
             0xB0 => {
-                let (bytes, after) = take(item, pos, 2, end, status_offset)?;
-                let mut iter = bytes.iter();
-                let controller = iter.next().copied().unwrap_or(0);
-                let value = iter.next().copied().unwrap_or(0);
+                let (&[controller, value], after) = take_array::<2>(item, pos, end, status_offset)?;
                 events.controllers.push(ControllerChange {
                     tick,
                     channel,
@@ -716,8 +690,7 @@ fn read_events(item: &[u8], start: usize, end: usize) -> Result<Events, XmidiErr
                 pos = after;
             }
             0xC0 => {
-                let (bytes, after) = take(item, pos, 1, end, status_offset)?;
-                let program = bytes.first().copied().unwrap_or(0);
+                let (&[program], after) = take_array::<1>(item, pos, end, status_offset)?;
                 events.programs.push(ProgramChange {
                     tick,
                     channel,
@@ -726,11 +699,11 @@ fn read_events(item: &[u8], start: usize, end: usize) -> Result<Events, XmidiErr
                 pos = after;
             }
             0x80 | 0xA0 | 0xE0 => {
-                let (_, after) = take(item, pos, 2, end, status_offset)?;
+                let (_, after) = take_array::<2>(item, pos, end, status_offset)?;
                 pos = after;
             }
             0xD0 => {
-                let (_, after) = take(item, pos, 1, end, status_offset)?;
+                let (_, after) = take_array::<1>(item, pos, end, status_offset)?;
                 pos = after;
             }
             _ => {
