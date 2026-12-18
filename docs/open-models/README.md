@@ -59,7 +59,7 @@ Its pull request reports a go/no-go on blind grades, load time (native and wasm,
 The second family waits for Neil's recorded go on the issue.
 
 A new family under a stack that already has its go is not a new stack: the `stunt-gen` ports under #2514 follow that issue's order, and each still takes the sample step in § Three sample rows first.
-New procedural families and reusable parts belong in [`crates/stunt-gen/`](../../crates/stunt-gen/README.md) and ship as `[[recipe]]` rows in [`data/open/packs/stunt-gen.toml`](../../data/open/packs/stunt-gen.toml); the legacy `open_model_gen` generators are soft-frozen per [ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md).
+New procedural families and reusable parts belong in [`crates/stunt-gen/`](../../crates/stunt-gen/README.md) and ship as `[[recipe]]` rows in [`data/open/packs/stunt-gen/`](../../data/open/packs/stunt-gen/); the legacy `open_model_gen` generators are soft-frozen per [ADR 0072](../adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md).
 
 ## Evidence
 

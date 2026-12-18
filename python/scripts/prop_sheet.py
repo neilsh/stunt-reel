@@ -4,7 +4,7 @@ Usage::
 
     uv run python python/scripts/prop_sheet.py --out build/scratch/prop-sheet/sheet.png
 
-``data/open/packs/<name>.toml`` maps a prop id to a model under ``assets/packs/``; the built-in
+``data/open/packs/<name>`` maps a prop id to a model under ``assets/packs/``; the built-in
 ``generated`` pack covers a prop whose row sets ``generator``, ``plane``, ``sprite`` or ``flat``;
 ``data/open/props/`` lists the props. The packs are tried in ``--packs`` order, first covering
 pack wins (default ``stunt-gen,sand3d,people,picks,generated,kenney``), and a prop no pack covers draws a wireframe of its box, labelled ``box``.
@@ -32,6 +32,7 @@ from PIL import Image, ImageDraw
 from stunt_reel import open_props, parity_pipeline
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.link import binary_locked, binary_path
+from stunt_reel.open_packs import pack_files
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
@@ -228,10 +229,11 @@ def read_packs(packs_dir: Path, order: Sequence[str]) -> list[tuple[str, list[As
         if name == GENERATED:
             packs.append((GENERATED, []))
             continue
-        path = packs_dir / f"{name}.toml"
-        if not path.is_file():
+        files = pack_files(packs_dir, name)
+        if not files:
+            path = packs_dir / f"{name}.toml"
             raise ValueError(f"no shape pack {name!r}: {path} is missing")
-        packs.append((name, read_assets(path)))
+        packs.append((name, [row for path in files for row in read_assets(path)]))
     return packs
 
 

@@ -1,0 +1,55 @@
+[[recipe]]
+id = 0x07B7                    # painted sky-and-mountains backdrop on a timber back frame
+recipe = "wall"
+params = { kind = "backdrop" }
+
+[[recipe]]
+id = 0x401B                    # small stage with a painted mountain back wall and footlights
+recipe = "wall"
+params = { kind = "mural_stage" }
+
+[[recipe]]
+id = 0x403B                    # olive flat wall canvas on a back frame, pale front trim
+recipe = "wall"
+params = { kind = "flat", style = "olive" }
+
+[[recipe]]
+id = 0x403C                    # brick flat wall canvas, facing 0x403B
+recipe = "wall"
+yaw = 2
+params = { kind = "flat", style = "brick" }
+
+[[recipe]]
+id = 0x406B                    # brick chimney ruin (#2334)
+recipe = "wall"
+params = { kind = "ruin_chimney" }
+
+[[recipe]]
+id = 0x406C                    # ruined arch wall (#2334)
+recipe = "wall"
+params = { kind = "ruin_arch" }
+
+[[recipe]]
+id = 0x406D                    # broken L-shaped ruin wall (#2334)
+recipe = "wall"
+params = { kind = "ruin_wall" }
+
+[[recipe]]
+id = 0x406E                    # grey ruined house shell on a lawn (#2334)
+recipe = "wall"
+params = { kind = "ruin_shell", features = ["lawn"] }
+
+[[recipe]]
+id = 0x406F                    # ruined house shell on a lawn (#2334)
+recipe = "wall"
+params = { kind = "ruin_shell", features = ["lawn"] }
+
+[[recipe]]
+id = 0x4070                    # dark brown ruined house shell (#2334)
+recipe = "wall"
+params = { kind = "ruin_shell", style = "dark" }
+
+[[recipe]]
+id = 0x4071                    # grey-brown ruined house shell (#2334)
+recipe = "wall"
+params = { kind = "ruin_shell", style = "brown" }

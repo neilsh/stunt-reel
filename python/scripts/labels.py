@@ -216,7 +216,7 @@ CATALOG: tuple[LabelSpec, ...] = (
     LabelSpec(
         AREA_STUNT_GEN,
         AREA_COLOR,
-        "crates/stunt-gen/ and data/open/packs/stunt-gen.toml: procedural recipes, parts and pack rows",
+        "crates/stunt-gen/ and data/open/packs/stunt-gen/: procedural recipes, parts and pack rows",
     ),
     LabelSpec(
         AREA_RENDER,

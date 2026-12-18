@@ -4,7 +4,7 @@
 //! defect fix that leaves its other users unchanged is allowed; add no new generators, families or
 //! changed shapes here.
 //! All new procedural generators and reusable parts go in `crates/stunt-gen/`
-//! (`data/open/packs/stunt-gen.toml`) per `docs/adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md`.
+//! (`data/open/packs/stunt-gen/`) per `docs/adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md`.
 //! Legacy families may be deleted only after running the Legacy Deletion Pack-Compatibility
 //! Checklist across default, `stunt-gen`, `generated`, and affected alternate pack orders.
 
