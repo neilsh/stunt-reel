@@ -2,7 +2,7 @@
 
 How a cloud session runs [opencode](https://github.com/anomalyco/opencode) without a terminal, on OpenCode Go models, the way the `/delegate-to-deepseek` skill runs dsh; which OpenCode Go model suits which work is in [`models.md`](models.md#notes).
 
-Observed in a cloud container on 2026-12-18 with opencode 1.19.6, with `opencode.ai` still denied: the install, catalogue, config merge, flags and failure path are observed; what a completed turn does is unverified until `setup.sh --live` passes.
+Observed in a cloud container on 2026-12-18 with opencode 1.19.6: the install, catalogue, config merge and flags with `opencode.ai` still denied, then with it allowed and the key saved, completed turns, the 401 failure and `setup.sh --live` (`live run ok resume=yes`).
 
 ## Install and pin
 
@@ -18,10 +18,12 @@ To move the pin, change the version in `package.json` and run `npm install --pac
 ## Network and key
 
 opencode sends OpenCode Go requests to `opencode.ai` (`/inference/go/...`), so that host must be allowed in the cloud environment, with the OpenCode Go key saved for it as a network secret.
-The proxy is meant to inject the key then (unverified), and the wrapper sets a placeholder `OPENCODE_API_KEY` in a cloud session only to make the `opencode-go` provider appear.
+The proxy injects the saved key on both the DeepSeek route (`/inference/go/openai/v1/chat/completions`) and the Anthropic-style Claude route (`/inference/go/anthropic/v1/messages`, answered `claude-haiku-5-5` to a direct request), so one secret entry suffices (the inference docs name `Authorization: Bearer`; the injected header itself is not visible from the container), and an invalid key fails as HTTP 401 `Invalid credential` with an `x-proxy-error: upstream auth failed` header.
+A key corrected during a session applied to the next request there (a 401 run, then a passing run in the same container), so no new session was needed.
+The wrapper sets a placeholder `OPENCODE_API_KEY` in a cloud session only to make the `opencode-go` provider appear.
 Outside the cloud, export the real key, or sign in once with `opencode auth login`.
 
-The model catalogue comes from `models.dev`, which the cloud network denies; the wrapper sets `OPENCODE_DISABLE_MODELS_FETCH=1`, and the pinned binary's own catalogue already lists the `opencode-go/*` models (`opencode models opencode-go`).
+The model catalogue comes from `models.dev`, which the cloud network denies; the wrapper sets `OPENCODE_DISABLE_MODELS_FETCH=1`, and the pinned binary's own catalogue already lists the `opencode-go/*` models (`opencode models opencode-go`, with `OPENCODE_API_KEY` set).
 
 ## Running a turn
 
@@ -39,7 +41,7 @@ That config sets the default model `opencode-go/deepseek-v4.1-flash`, no sharing
 `--auto` approves every other permission prompt, which `opencode run` otherwise leaves waiting.
 
 Every event carries `sessionID`; pass it to `-s` to resume the session.
-The exit status is 1 after an `error` event, such as a refused connection; 0 for a completed turn is expected but unverified.
+The exit status is 1 after an `error` event, such as a refused connection (the 401 run's status was not recorded); 0 for a completed turn is observed with `opencode-go/deepseek-v4.1-flash` and `opencode-go/claude-haiku-5-5`.
 
 `bash tools/opencode/setup.sh --live` is the end-to-end check: in a scratch repository a first turn writes `ok.txt` and a resumed turn appends to it, printing `live run ok resume=yes|no` or the last events on failure.
 
