@@ -150,6 +150,14 @@ That the 128-byte sizes come from a transfer or archiver that pads a file to 128
 The suite's `EXPECTED_TRUNCATIONS` names `SR71FLM.FLM`, and `verify_schemas_corpus.py` pins its walk failure.
 _Source: [five films are padded after their epilogue and SR71FLM is truncated](../../work/2026-11/1276_adversarial-unparseable/journal.md#2026-11-29-five-films-are-padded-after-their-epilogue-and-sr71flm-is-truncated)._
 
+### 2.4 Retained-State Ceiling
+
+`[Bounded Observation]`: over 407 distinct corpus films walked (deduplicated by content across the `corpus-community-films`, `corpus-stuntisl` and `corpus-stisldem` shards), the largest accounted retained total is 15,405,087 bytes, for `siarchive/Films/MultiFLM/PittJet/PITTJET1.FLM`.
+It was measured by the corpus-gated `flm_budget_corpus_test` walking each parseable film with an unbounded ceiling and reading `retained_bytes()`.
+The next largest are `UNKNOWN.FLM` at 15,398,834 bytes and `ID5.FLM` at 14,229,857 bytes.
+`FILM_RETAINED_BYTES_LIMIT` is 128 MiB, the smallest power of two leaving the largest corpus film at least an 8x margin (8.7x at that figure).
+_Source: [retained-state calibration output on #2654](https://github.com/neilsh/stunt-reel/issues/2654#issuecomment-7833584007); no journal._
+
 ---
 
 ## 3. Data Structures & Opcode Table

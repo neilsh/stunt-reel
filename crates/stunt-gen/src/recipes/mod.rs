@@ -8,6 +8,8 @@ pub mod channel;
 pub mod fence;
 pub mod monument;
 pub mod playground;
+pub mod pole;
 pub mod ramp;
+pub mod signboard;
 pub mod tree;
 pub mod wall;

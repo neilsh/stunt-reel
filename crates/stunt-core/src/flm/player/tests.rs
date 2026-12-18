@@ -292,7 +292,7 @@ fn the_view_slot_is_listed_only_when_its_shadow_is_queued() {
             shape_id,
             ..SlotState::default()
         };
-        let record = player.evaluate_slice(Vec::new());
+        let record = player.evaluate_slice(Vec::new()).0;
         let view: Vec<_> = record.actors.iter().filter(|a| a.view).collect();
         assert_eq!(record.actors.len(), 1 + view.len());
         view.first().map(|a| (a.shape_id, a.casts_shadow))
@@ -333,6 +333,111 @@ fn a_camera_moving_far_in_one_slice_interpolates_and_does_not_cut() {
     assert!((mid.eye[0].abs() - 50.0).abs() < 1e-3, "eye {:?}", mid.eye);
 }
 
+/// A film whose first slice activates all 64 slots with 2-byte `0x19` creates, then
+/// `slices - 1` empty 4-byte slices follow. Every slice evaluates the same actors and
+/// cameras, so every slice costs the same accounted bytes.
+fn activated_film(slices: usize) -> Vec<u8> {
+    let mut film = Vec::from(&b"FILM"[..]);
+    let mut body = Vec::new();
+    for slot in 0..64u8 {
+        body.push(slot);
+        body.push(SIF_EXISTS | SIF_MOVES | SIF_ROTATES);
+    }
+    body.push(0xFF);
+    let mut first_len = u16::try_from(body.len().checked_add(3).unwrap()).unwrap();
+    push_slice_with_duration(&mut film, 0, 1, &body);
+    for _ in 1..slices {
+        push_slice_with_duration(&mut film, first_len, 1, &[0xFF]);
+        first_len = 4;
+    }
+    film
+}
+
+#[test]
+fn retained_bytes_is_the_sum_of_the_per_slice_costs() {
+    let one = FilmTimeline::from_bytes_within(&activated_film(1), usize::MAX).unwrap();
+    assert!(one.stop_reason().is_none());
+    let five = FilmTimeline::from_bytes_within(&activated_film(5), usize::MAX).unwrap();
+    assert_eq!(five.slices().len(), 5);
+    assert_eq!(five.retained_bytes(), 5 * one.retained_bytes());
+    five.within_limit().unwrap();
+}
+
+#[test]
+fn the_retained_limit_keeps_exactly_the_slices_that_fit() {
+    let limit = FilmTimeline::from_bytes_within(&activated_film(3), usize::MAX)
+        .unwrap()
+        .retained_bytes();
+    let film = activated_film(6);
+
+    let timeline = FilmTimeline::from_bytes_within(&film, limit).unwrap();
+    assert_eq!(timeline.slices().len(), 3);
+    assert_eq!(
+        timeline.stop_reason(),
+        Some(&FlmError::RetainedStateLimit { slices: 3, limit })
+    );
+    timeline.within_limit().unwrap_err();
+
+    let short = FilmTimeline::from_bytes_within(&film, limit - 1).unwrap();
+    assert_eq!(short.slices().len(), 2);
+    assert_eq!(
+        short.stop_reason(),
+        Some(&FlmError::RetainedStateLimit {
+            slices: 2,
+            limit: limit - 1
+        })
+    );
+
+    // The staged cameras stay aligned with the kept slices.
+    let mut player = FlmPlayer::new_within(&film, limit).unwrap();
+    let mut kept = 0;
+    while player.step_slice().is_some() {
+        kept += 1;
+    }
+    assert_eq!(kept, 3);
+    assert_eq!(player.take_cameras().len(), kept);
+}
+
+#[test]
+fn a_limit_stop_drops_the_overflowing_slices_credits_and_warning() {
+    let mut first_only = Vec::from(&b"FILM"[..]);
+    push_slice_with_duration(&mut first_only, 0, 0, &[0xFF]);
+    let limit = FilmTimeline::from_bytes_within(&first_only, usize::MAX)
+        .unwrap()
+        .retained_bytes();
+
+    let mut film = Vec::from(&b"FILM"[..]);
+    push_slice_with_duration(&mut film, 0, 0, &[0xFF]);
+    // Wrong back-pointer (a warning) and a credits set in the slice that overflows.
+    let mut body = vec![0x99];
+    body.extend_from_slice(b"LOST\0\0");
+    body.push(0xFF);
+    push_slice_with_duration(&mut film, 999, 1, &body);
+
+    let timeline = FilmTimeline::from_bytes_within(&film, limit).unwrap();
+    assert_eq!(timeline.slices().len(), 1);
+    assert!(timeline.credits_changes().is_empty());
+    assert!(timeline.warnings().is_empty());
+    assert_eq!(
+        timeline.stop_reason(),
+        Some(&FlmError::RetainedStateLimit { slices: 1, limit })
+    );
+}
+
+#[test]
+fn within_limit_passes_a_malformed_slice_stop() {
+    let mut film = Vec::from(&b"FILM"[..]);
+    push_slice_with_duration(&mut film, 0, 0, &[0xFF]);
+    push_slice_with_duration(&mut film, 4, 1, &[0xFE, 0xFF]);
+    let timeline = FilmTimeline::from_bytes_within(&film, usize::MAX).unwrap();
+    assert_eq!(timeline.slices().len(), 1);
+    assert!(matches!(
+        timeline.stop_reason(),
+        Some(FlmError::InvalidOpcode { .. })
+    ));
+    timeline.within_limit().unwrap();
+}
+
 /// The view builds from its angle words with their low 4 bits cleared, as `PLAYONE`'s
 /// 12-bit table lookup reads them: words differing only there give one camera.
 #[test]
@@ -346,7 +451,7 @@ fn the_view_ignores_the_low_four_bits_of_its_angle_words() {
             rot_bam,
             ..SlotState::default()
         };
-        player.evaluate_slice(Vec::new()).camera
+        player.evaluate_slice(Vec::new()).0.camera
     };
     let raw = camera([0x000F, 0xF51E, 0x123F]);
     let masked = camera([0x0000, 0xF510, 0x1230]);

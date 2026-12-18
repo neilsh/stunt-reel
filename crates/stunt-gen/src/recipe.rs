@@ -242,6 +242,8 @@ register_recipes!(
     crate::recipes::bridge::Bridge,
     crate::recipes::fence::Fence,
     crate::recipes::playground::Playground,
+    crate::recipes::pole::Pole,
+    crate::recipes::signboard::Signboard,
 );
 
 /// A loader test fixture with one ordinary and one night-lit face, kept off release builds.
@@ -432,6 +434,8 @@ mod tests {
                 "bridge",
                 "fence",
                 "playground",
+                "pole",
+                "signboard",
             ]
         );
     }
