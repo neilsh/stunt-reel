@@ -1,5 +1,20 @@
 [[recipe]]
+id = 0x4004                    # pink stone gateway with one pointed opening
+recipe = "monument"
+params = { kind = "pointed_arch" }
+
+[[recipe]]
 id = 0x400F                    # tank monument on a chequered tan bunker with a dark pit
 recipe = "monument"
 seed = 16399
 params = { kind = "tank" }
+
+[[recipe]]
+id = 0x4027                    # white sitting dog with dark ears
+recipe = "monument"
+params = { kind = "dog" }
+
+[[recipe]]
+id = 0x402C                    # grey-green moai head with a red topknot
+recipe = "monument"
+params = { kind = "moai" }
