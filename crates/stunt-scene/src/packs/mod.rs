@@ -2,10 +2,12 @@
 //! [`PackOrder`] that covers a prop's id draws it, and a prop no pack covers draws a wireframe of
 //! its box.
 //!
-//! A table pack is `packs/<name>.toml` in the open-model folder, or a folder `packs/<name>/`
-//! of a `pack.toml` header and one `<recipe>.toml` of rows per recipe, of `[[asset]]` and
+//! A table pack is `packs/<name>.toml` in the open-model folder, of `[[asset]]` and
 //! `[[composite]]` rows and `[[recipe]]` rows a built-in [`stunt_gen`] recipe builds
-//! ([`crate::prop_assets`]); the built-in [`GENERATED`] pack covers a prop whose row has a
+//! ([`crate::prop_assets`]).
+//! A table pack may instead be a folder `packs/<name>/`: its `pack.toml` holds the `[pack]`
+//! header and no rows, and each `<recipe>.toml` beside it holds only `[[recipe]]` rows.
+//! The built-in [`GENERATED`] pack covers a prop whose row has a
 //! `generator`, `plane`, `sprite` or `flat`.
 
 use std::fmt;

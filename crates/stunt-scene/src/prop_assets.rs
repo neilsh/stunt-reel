@@ -35,8 +35,9 @@ struct AssetsFile {
     letters: Option<LettersRow>,
 }
 
-/// A table pack, `packs/<name>.toml` or a folder `packs/<name>/` ([`parse_pack_dir`]): id rows
-/// of models, the composites they name, and id rows a built-in recipe builds (ADR 0069, #2449).
+/// A table pack, `packs/<name>.toml`: id rows of models, the composites they name, and id rows
+/// a built-in recipe builds (ADR 0069, #2449); or a folder `packs/<name>/` ([`parse_pack_dir`]),
+/// whose `pack.toml` holds only `[pack]` and whose `<recipe>.toml` files hold only recipe rows.
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct PackFile {
@@ -2456,6 +2457,31 @@ mod tests {
         let a = applied(&one, "stunt-gen", vec![prop()]).expect("applies");
         let b = applied(&folder, "stunt-gen", vec![prop()]).expect("applies");
         assert_eq!(format!("{:?}", a[0].mesh), format!("{:?}", b[0].mesh));
+    }
+
+    #[test]
+    fn a_folder_pack_recipe_build_error_names_its_row_file() {
+        let shapes = "id,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,tris,near\n\
+            0x0001,0,0,0,4,9,3,,,6,2000\n";
+        let folder = mem_source(
+            &[
+                (
+                    "open/packs/stunt-gen/pack.toml",
+                    "[pack]\nkeep_orientation = true\n",
+                ),
+                ("open/packs/stunt-gen/tree.toml", TREE_ROW),
+                ("open/shapes.csv", shapes),
+            ],
+            &[],
+        );
+        let mut tree = car(1, None);
+        tree.max = [4.0, 0.0, 3.0];
+        let err = applied(&folder, "stunt-gen", vec![tree])
+            .expect_err("a zero-height non-flat box cannot build");
+        assert!(
+            err.to_string().contains("packs/stunt-gen/tree.toml"),
+            "{err}"
+        );
     }
 
     /// The ids of a pack table's rows.

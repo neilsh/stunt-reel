@@ -3,6 +3,7 @@
 lazy from pathlib import Path
 
 import shard_stunt_gen
+lazy import pytest
 
 HEADER = "# The pack.\n\n# Orientation note.\n[pack]\nkeep_orientation = true\n"
 
@@ -60,6 +61,25 @@ def test_a_merge_run_adds_new_rows_and_skips_equal_ones(tmp_path: Path) -> None:
     tree = (packs / "stunt-gen" / "tree.toml").read_text(encoding="utf-8")
     for prop in ("0x0001", "0x0003", "0x0004"):
         assert tree.count(prop) == 1
+    assert not old.exists()
+
+
+def test_a_merge_run_counts_folder_rows_the_branch_does_not_have(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    packs, old = _old_file(tmp_path, _body(ROW1, BIN2))
+    assert shard_stunt_gen.main(["--root", str(tmp_path)]) == 0
+    capsys.readouterr()
+
+    old.write_text(_body(ROW1), encoding="utf-8")
+    assert shard_stunt_gen.main(["--root", str(tmp_path)]) == 0
+
+    out = capsys.readouterr().out
+    assert (
+        "1 rows in the folder are not in the branch's file; "
+        "delete any your branch retired by hand" in out
+    )
+    assert (packs / "stunt-gen" / "bin.toml").is_file()
     assert not old.exists()
 
 

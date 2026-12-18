@@ -29,7 +29,8 @@ A solid box also hides a gap: it reads as a model.
 ## Decision
 
 * **A pack is one source of models for prop ids, and it covers an id when it has a model for it.**
-  A table pack is one file, `data/open/packs/<name>.toml`, or (amended for #2782) a folder `data/open/packs/<name>/` of a `pack.toml` holding the `[pack]` header and one `<recipe>.toml` of `[[recipe]]` rows per recipe, of `[[asset]]` rows in today's row form (`id` or `ids`, `models`, `yaw`, `split`, `lots`, `tint`, `texture`, and its own `[[composite]]` rows); it covers each id a row names.
+  A table pack is one file, `data/open/packs/<name>.toml`, of `[[asset]]` rows in today's row form (`id` or `ids`, `models`, `yaw`, `split`, `lots`, `tint`, `texture`, and its own `[[composite]]` rows); it covers each id a row names.
+  A table pack may instead be a folder, `data/open/packs/<name>/` (amended for #2782): its `pack.toml` holds the `[pack]` header and no rows, and each `<recipe>.toml` beside it holds only `[[recipe]]` rows whose `recipe` is the file's name; the loader rejects `[[asset]]` and `[[composite]]` rows anywhere in a folder pack.
   The `generated` pack is built in: it covers an id whose props row has a `generator`, a `plane`, `sprite` or `flat`, and it draws them as today, the `[letters]` glyphs included.
   A pack can be narrow, covering one family.
 * **The packs form an ordered list, and the first pack covering an id draws it.**

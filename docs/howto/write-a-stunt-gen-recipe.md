@@ -101,11 +101,11 @@ A row you add or change under `data/open/props/` must sit in the file `group_of`
 
 ### Files a family PR touches
 
-A family PR touches only its own files: its recipe module (`crates/stunt-gen/src/recipes/<family>.rs` or `<family>/`), its row file `data/open/packs/stunt-gen/<family>.toml`, its notes, and the `data/open/props/` rows it retires, plus one line each in `recipes/mod.rs` and `register_recipes!`.
+A family PR touches only its own files: its recipe module (`crates/stunt-gen/src/recipes/<family>.rs` or `<family>/`), its row file `data/open/packs/stunt-gen/<family>.toml`, its notes, and the `data/open/props/` rows it retires, plus one line each in `recipes/mod.rs`, `register_recipes!` and `the_recipes_are_pinned` (the pinned `RECIPES` list in `recipe.rs`).
 A row file holds only `[[recipe]]` rows whose `recipe` is the file's name, ids ascending, one blank line between rows.
 The loader rejects a row file holding anything but those rows.
 The family's notes go in a comment at the head of its row file, not as a new bullet in [`data/open/props/README.md`](../../data/open/props/README.md).
-`register_recipes!` ([`recipe.rs`](../../crates/stunt-gen/src/recipe.rs)) and [`recipes/mod.rs`](../../crates/stunt-gen/src/recipes/mod.rs) stay one entry per line in name order, so two families' lines meet only when their names are adjacent.
+`register_recipes!` and `the_recipes_are_pinned` ([`recipe.rs`](../../crates/stunt-gen/src/recipe.rs)) and [`recipes/mod.rs`](../../crates/stunt-gen/src/recipes/mod.rs) stay one entry per line in name order, so two families' lines meet only when their names are adjacent.
 A change to a shared part, a gate or the loader lands first in its own small PR, which the family PRs then build on.
 A branch that still carries `data/open/packs/stunt-gen.toml` crosses in one step: `git merge origin/main`; when it stops on the deleted file, `git checkout HEAD -- data/open/packs/stunt-gen.toml`, run `mise exec -- uv run python/scripts/shard_stunt_gen.py` (it merges the branch's rows into the row files, refuses a row that differs from main's, and deletes the old file), then `git add data/open/packs/` and commit the merge.
 

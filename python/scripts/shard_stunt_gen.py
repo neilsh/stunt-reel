@@ -175,6 +175,7 @@ def main(argv: list[str] | None = None) -> int:
                         shard.rows[payload.id] = payload
                         home[payload.id] = path.stem
                 shards[path.stem] = shard
+        missing = len(set(home) - {row.id for row in old_rows}) if merging else 0
 
         conflicts: list[tuple[int, str]] = []
         for row in old_rows:
@@ -213,6 +214,11 @@ def main(argv: list[str] | None = None) -> int:
             body = "\n\n".join([*shard.header_blocks, *texts]) + "\n"
             (pack_dir / f"{recipe}.toml").write_text(body, encoding="utf-8", newline="\n")
             print(f"{recipe}.toml: {len(texts)} rows (+{shard.added})")
+        if missing:
+            print(
+                f"{missing} rows in the folder are not in the branch's file; "
+                "delete any your branch retired by hand"
+            )
         old.unlink()
     except RefusalError as e:
         print(f"shard_stunt_gen: {e}", file=sys.stderr)
