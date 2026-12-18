@@ -15,6 +15,7 @@ Routing, review and the gate are the [harness policy](../harness.md#policy-any-a
 ## Concurrency
 
 Three or four Claude threads run at once when their `area:` labels are disjoint, plus more when the extra work runs on dsh or Haiku.
+An unattended run gives each `area:` its own thread: the thread works that area's ready issues one after another in priority order, and different areas run in parallel within this cap.
 dsh tasks may run in parallel with each other where their files do not overlap.
 
 ## Device threads

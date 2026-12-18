@@ -40,6 +40,7 @@ A "stop after N PRs" limit counts armed PRs: start no new item once N are armed.
 
 ## Implementing an issue and bounding rounds
 
+In a Claude Project each `area:` has its own thread, which works that area's items one after another ([`claude-projects.md`](../../../docs/harness/claude-projects.md#concurrency)).
 Run about two writers at once only when their `area:` label sets are non-empty and disjoint ([`triage-labels.md`](../../../docs/agents/triage-labels.md#area-roles)), each writer in its own worktree (an unlabeled issue does not pair with another writer, while a read-only planner has no file conflict with a writer on another issue); never pair a `type:perf` item running `mise run ab` with another concurrent Rust-building worker on local-windows, and never run or merge two repinning `type:fidelity` PRs at once; if one depends on the other, start the dependent item after its parent merges, or stack it and arm it after the parent merges ([`pr-and-filing.md`](pr-and-filing.md) step 5).
 A Claude implementer ends when its PR opens, or earlier if its context passes about 150k tokens; a fresh worker starts from the PR and the review comment to make the fixes. dsh workers may keep their session.
 Brief every implementer from [`worker-brief.md`](worker-brief.md), and read its report, not its diff.
