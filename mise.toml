@@ -451,6 +451,13 @@ description = "[re] Write data/films/catalogue.csv, one row per distinct communi
 run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- film-catalogue --out data/films/catalogue.csv"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.xmidi-catalogue]
+# The corpus comes from run_with_corpus.py in STUNT_CORPUS, as for film-catalogue.
+depends = ["ensure"]
+description = "[re] Print the song catalogue CSV of a game folder's MUSIC1 and MUSIC2 XMIDI songs (event-derived columns and the files' song names; key, key_r never) (mise run xmidi-catalogue -- [--game DIR] [--variants xma,xmm,xmi,xmp] [--corpus DIR] [--out CSV])"
+run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- xmidi-catalogue"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.film-sweep]
 depends = ["ensure"]
 description = "[parity] Load every stock-only community film in data/films/catalogue.csv on open models, draw its middle tick, write data/films/loads.csv and contact sheets under build/scratch/film-sweep/ (mise run film-sweep -- [--jobs N] [--timeout S] [--only ID,..] [--no-build] [--out-dir DIR])"

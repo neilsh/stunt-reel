@@ -50,6 +50,7 @@ mod test_support;
 mod timing_report;
 mod window;
 mod workers;
+mod xmidi_catalogue;
 
 use std::env;
 use std::process::ExitCode;
@@ -90,6 +91,7 @@ fn dispatch(subcommand: Option<&str>, args: impl Iterator<Item = String>) -> Opt
         Some("parity") => report(parity::run(args)),
         Some("sod-census") => report(sod_census::run(args)),
         Some("film-catalogue") => report(film_catalogue::run(args)),
+        Some("xmidi-catalogue") => report(xmidi_catalogue::run(args)),
         Some("film-shapes") => report(film_shapes::run(args)),
         Some("film-slots") => report(film_slots::run(args)),
         Some("set") => report(set_cmd::run(args)),
