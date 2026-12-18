@@ -2444,6 +2444,219 @@ fn test_loop_free_sphere_stream_decodes_within_the_polygon_budget() {
         .expect("a stream that ends in RETURN is not malformed");
 }
 
+/// A stream looping around one `OP_PERFDISK` disc (and, with `with_triangle`, one
+/// three-vertex `OP_POLYZ`), reached by a backward `OP_GOTO` to `body`.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "test helper: the branch offset is a small stream distance"
+)]
+fn disc_loop_stream(with_triangle: bool) -> Vec<u8> {
+    let mut bytes = make_sod_header(100, 0, 0, 0);
+    bytes.extend_from_slice(&OP_VECTORS.to_le_bytes());
+    bytes.extend_from_slice(&2u16.to_le_bytes());
+    bytes.extend_from_slice(&12u16.to_le_bytes());
+    for coordinate in [-10i16, -20, 30, -10, -20, 10] {
+        bytes.extend_from_slice(&coordinate.to_le_bytes());
+    }
+    bytes.extend_from_slice(&OP_COLOR.to_le_bytes());
+    bytes.extend_from_slice(&45u16.to_le_bytes());
+    let body = bytes.len();
+    bytes.extend_from_slice(&OP_PERFDISK.to_le_bytes());
+    bytes.extend_from_slice(&12u16.to_le_bytes()); // centre register 1
+    bytes.extend_from_slice(&40u16.to_le_bytes()); // radius
+    bytes.extend_from_slice(&24u16.to_le_bytes()); // axis register 2
+    if with_triangle {
+        bytes.extend_from_slice(&OP_POLYZ.to_le_bytes());
+        bytes.extend_from_slice(&3u16.to_le_bytes());
+        for register in [0u16, 12, 24] {
+            bytes.extend_from_slice(&register.to_le_bytes());
+        }
+    }
+    bytes.extend_from_slice(&crate::sod::vm::OP_GOTO.to_le_bytes());
+    let rel = -i16::try_from(bytes.len() - body).expect("a small stream fits a branch offset");
+    bytes.extend_from_slice(&rel.to_le_bytes());
+    bytes
+}
+
+#[test]
+fn test_vertex_budget_stops_a_disc_loop_in_every_mode() {
+    use crate::sod::vm::{
+        DISC_SEGMENTS, POLYGONS_PER_BYTE, Policy, VERTICES_PER_BYTE, run_vm, vertex_units,
+    };
+    let data = disc_loop_stream(false);
+    let budget = data.len() * VERTICES_PER_BYTE;
+    let per_disc = 2 * DISC_SEGMENTS;
+
+    let strict = decode_sod(&data, "DISCLOOP", None, DecodeMode::Strict);
+    assert!(
+        matches!(
+            strict,
+            Err(SodError::MalformedOpcode {
+                opcode: OP_PERFDISK,
+                ..
+            })
+        ),
+        "strict fails on the vertex budget, got {strict:?}"
+    );
+    for policy in [Policy::Lenient, Policy::Census] {
+        let run = run_vm(
+            &data,
+            policy,
+            None,
+            ShadeLight::default(),
+            AngleBank::REST,
+            None,
+        )
+        .expect("lenient and census keep the geometry so far");
+        assert_eq!(
+            run.stop.map(|stop| stop.reason),
+            Some(SodStopReason::MalformedBranch),
+            "{policy:?} stops on the budget"
+        );
+        assert_eq!(
+            run.polygons.len(),
+            2 * (budget / per_disc),
+            "{policy:?} keeps whole discs up to the vertex budget"
+        );
+        let held: usize = run.polygons.iter().map(vertex_units).sum();
+        assert_eq!(
+            held,
+            (budget / per_disc) * per_disc,
+            "{policy:?} charges exactly the kept units, landing on the budget"
+        );
+        assert!(
+            run.polygons.len() < data.len() * POLYGONS_PER_BYTE,
+            "{policy:?} stopped on the vertex budget, before the polygon budget"
+        );
+    }
+}
+
+#[test]
+fn test_vertex_budget_keeps_the_longest_prefix_that_fits() {
+    use crate::sod::vm::{DISC_SEGMENTS, Policy, VERTICES_PER_BYTE, run_vm, vertex_units};
+    let data = disc_loop_stream(true);
+    let budget = data.len() * VERTICES_PER_BYTE;
+    let mut kept = 0usize;
+    let mut held = 0usize;
+    'simulate: loop {
+        for unit in [DISC_SEGMENTS, DISC_SEGMENTS, 3] {
+            if held + unit > budget {
+                break 'simulate;
+            }
+            held += unit;
+            kept += 1;
+        }
+    }
+    let run = run_vm(
+        &data,
+        Policy::Lenient,
+        None,
+        ShadeLight::default(),
+        AngleBank::REST,
+        None,
+    )
+    .expect("lenient keeps the geometry so far");
+    assert_eq!(
+        run.stop.map(|stop| stop.reason),
+        Some(SodStopReason::MalformedBranch),
+        "lenient stops on the vertex budget"
+    );
+    assert_eq!(run.polygons.len(), kept, "keeps the longest fitting prefix");
+    let charged: usize = run.polygons.iter().map(vertex_units).sum();
+    assert_eq!(
+        charged, held,
+        "the running count equals the recount over the kept prefix"
+    );
+}
+
+/// A stream looping around one `OP_ANIMATE` of `count` frame ids, reached by a backward
+/// `OP_GOTO` to `body`.
+#[expect(
+    clippy::arithmetic_side_effects,
+    reason = "test helper: the branch offset is a small stream distance and the frame ids are small"
+)]
+fn animate_loop_stream(count: u16) -> Vec<u8> {
+    use crate::sod::OP_ANIMATE;
+    let mut bytes = make_sod_header(100, 0, 0, 0);
+    let body = bytes.len();
+    bytes.extend_from_slice(&OP_ANIMATE.to_le_bytes());
+    bytes.extend_from_slice(&0u16.to_le_bytes());
+    bytes.extend_from_slice(&8u16.to_le_bytes());
+    bytes.extend_from_slice(&0x16u16.to_le_bytes());
+    bytes.extend_from_slice(&count.to_le_bytes());
+    for i in 0..count {
+        bytes.extend_from_slice(&(0x1F00 + i).to_le_bytes());
+    }
+    bytes.extend_from_slice(&crate::sod::vm::OP_GOTO.to_le_bytes());
+    let rel = -i16::try_from(bytes.len() - body).expect("a small stream fits a branch offset");
+    bytes.extend_from_slice(&rel.to_le_bytes());
+    bytes
+}
+
+#[test]
+fn test_sprite_budget_stops_an_animate_loop() {
+    use crate::sod::OP_ANIMATE;
+    use crate::sod::vm::{Policy, SPRITE_FRAMES_PER_BYTE, run_vm};
+    let count = 48u16;
+    let data = animate_loop_stream(count);
+    let budget = data.len() * SPRITE_FRAMES_PER_BYTE;
+
+    let strict = decode_sod(&data, "ANIMATELOOP", None, DecodeMode::Strict);
+    assert!(
+        matches!(
+            strict,
+            Err(SodError::MalformedOpcode {
+                opcode: OP_ANIMATE,
+                ..
+            })
+        ),
+        "strict fails on the sprite-frame budget, got {strict:?}"
+    );
+    let run = run_vm(
+        &data,
+        Policy::Lenient,
+        None,
+        ShadeLight::default(),
+        AngleBank::REST,
+        None,
+    )
+    .expect("lenient keeps the sprites so far");
+    assert_eq!(
+        run.stop.map(|stop| stop.reason),
+        Some(SodStopReason::MalformedBranch),
+        "lenient stops on the sprite-frame budget"
+    );
+    assert_eq!(
+        run.sprites.len(),
+        budget / usize::from(count),
+        "lenient keeps whole tables up to the frame budget"
+    );
+    assert!(
+        run.sprites
+            .iter()
+            .all(|sprite| sprite.frames.len() == usize::from(count)),
+        "every kept sprite holds its whole table"
+    );
+    let held: usize = run.sprites.iter().map(|sprite| sprite.frames.len()).sum();
+    assert_eq!(held, budget, "the frames kept land exactly on the budget");
+
+    let census = run_vm(
+        &data,
+        Policy::Census,
+        None,
+        ShadeLight::default(),
+        AngleBank::REST,
+        None,
+    )
+    .expect("census keeps no sprites");
+    assert_eq!(
+        census.stop.map(|stop| stop.reason),
+        Some(SodStopReason::MalformedBranch),
+        "census stops on the branch budget"
+    );
+    assert!(census.sprites.is_empty(), "census keeps no sprites");
+}
+
 /// The walk's `OP_SORT` records, `(start, mid, end)` in polygons, of `bytes`.
 fn sort_records(bytes: &[u8]) -> Vec<(usize, Option<usize>, Option<usize>)> {
     run_vm(

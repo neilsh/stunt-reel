@@ -1,9 +1,9 @@
 //! Shape loading: a film's `.ALL` archive or the game's `RES` files into decoded models.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use crate::anchor::AnchorPoint;
-use crate::contracts::SodModelIr;
+use crate::contracts::{SodModelIr, SodVertex};
 use crate::link::{LinkError, shape_chunks};
 use crate::sod::{
     AngleBank, DecodeMode, ShadeLight, SodError, SodStopReason, decode_sod_lit, decode_sod_painted,
@@ -16,6 +16,13 @@ use crate::vfs::{ResRegions, VfsError};
 /// guard for untrusted archives so many small blank span grids cannot multiply into gigabytes.
 /// Frames past the cap are left absent, as for a missing chunk.
 const MAX_ARCHIVE_SPRITE_PIXELS: usize = 1 << 24;
+
+/// Most bytes the vertices, indices and sprite frame ids of all shapes of one source may retain
+/// together: a resource guard, not a format limit.
+///
+/// Every `stuntisl/RES` shape decoded together retains 70,735,636 bytes, so `1 << 30` is the
+/// smallest power of two with an 8x margin.
+const MAX_ARCHIVE_RETAINED_BYTES: usize = 1 << 30;
 
 /// Where a scene's shapes come from.
 #[derive(Clone, Copy, Debug)]
@@ -236,14 +243,12 @@ fn sprite_images<'a>(
 ) -> HashMap<u16, SpriteImage> {
     let mut images = HashMap::new();
     let mut pixels = 0usize;
-    let mut ids: Vec<u16> = shapes
+    let ids: BTreeSet<u16> = shapes
         .values()
         .flat_map(|shape| &shape.sprites)
         .flat_map(|sprite| &sprite.frames)
         .copied()
         .collect();
-    ids.sort_unstable();
-    ids.dedup();
     for id in ids {
         let Some(image) = payload(id).and_then(SpriteImage::parse) else {
             continue;
@@ -260,6 +265,18 @@ fn sprite_images<'a>(
     images
 }
 
+/// The bytes `ir`'s vertices, indices and sprite frame ids occupy.
+fn retained_ir_bytes(ir: &SodModelIr) -> usize {
+    let vertices = ir.vertices.len().saturating_mul(size_of::<SodVertex>());
+    let indices = ir.indices.len().saturating_mul(size_of::<u32>());
+    let frames = ir
+        .sprites
+        .iter()
+        .map(|sprite| sprite.frames.len().saturating_mul(size_of::<u16>()))
+        .fold(0usize, usize::saturating_add);
+    vertices.saturating_add(indices).saturating_add(frames)
+}
+
 /// Decodes `(shape id, chunk name, payload)` chunks leniently, keeping failures as skipped;
 /// a shape whose id `painted` picks is decoded painted ([`decode_sod_painted`]).
 fn decode_chunks<'a>(
@@ -268,8 +285,20 @@ fn decode_chunks<'a>(
     light: ShadeLight,
     painted: impl Fn(u16) -> bool,
 ) -> ArchiveShapes {
+    decode_chunks_within(chunks, anchors, light, painted, MAX_ARCHIVE_RETAINED_BYTES)
+}
+
+/// [`decode_chunks`], keeping only the shapes that fit within `limit` retained bytes together.
+fn decode_chunks_within<'a>(
+    chunks: impl Iterator<Item = (u16, String, &'a [u8])>,
+    anchors: &[AnchorPoint],
+    light: ShadeLight,
+    painted: impl Fn(u16) -> bool,
+    limit: usize,
+) -> ArchiveShapes {
     let anchor_slice = (!anchors.is_empty()).then_some(anchors);
     let mut out = ArchiveShapes::default();
+    let mut retained = 0usize;
     for (shape_id, name, data) in chunks {
         let paint = painted(shape_id);
         let decode_sod_lit = |data: &[u8], name: &str, anchors, mode, light| {
@@ -288,6 +317,21 @@ fn decode_chunks<'a>(
         });
         if taps && anchor_slice.is_some() {
             decoded = decode_sod_lit(data, &name, anchor_slice, DecodeMode::Lenient, light);
+        }
+        if let Ok(ir) = &decoded {
+            let Some(total) = retained
+                .checked_add(retained_ir_bytes(ir))
+                .filter(|&total| total <= limit)
+            else {
+                out.skipped.push(SkippedChunk {
+                    name,
+                    error: SodError::ArchiveRetainedLimit { retained, limit },
+                });
+                continue;
+            };
+            retained = total;
+        }
+        if taps && anchor_slice.is_some() {
             out.anchored.insert(shape_id, data.to_vec());
         } else if !taps && decoded.is_ok() {
             out.streams.insert(shape_id, (name.clone(), data.to_vec()));
@@ -399,6 +443,48 @@ mod sprite_image_tests {
         assert!(
             !images.contains_key(&17),
             "the over-budget image is skipped"
+        );
+    }
+
+    #[test]
+    fn decode_chunks_keeps_shapes_within_the_retained_limit() {
+        let one_shape = decode_chunks_within(
+            [(1, "MODEL_0001.SOD".to_string(), MINIMAL_SOD)].into_iter(),
+            &[],
+            ShadeLight::default(),
+            |_| false,
+            usize::MAX,
+        );
+        let one = retained_ir_bytes(&one_shape.shapes[&1]);
+        assert!(one > 0, "the minimal shape retains geometry");
+        let chunks = [
+            (1, "MODEL_0001.SOD"),
+            (2, "MODEL_0002.SOD"),
+            (3, "MODEL_0003.SOD"),
+        ]
+        .into_iter()
+        .map(|(id, name)| (id, name.to_string(), MINIMAL_SOD));
+        let decoded = decode_chunks_within(chunks, &[], ShadeLight::default(), |_| false, 2 * one);
+        let kept: HashSet<u16> = decoded.shapes.keys().copied().collect();
+        assert_eq!(kept, HashSet::from([1, 2]), "the earlier shapes are kept");
+        assert_eq!(
+            decoded.skipped,
+            vec![SkippedChunk {
+                name: "MODEL_0003.SOD".to_string(),
+                error: SodError::ArchiveRetainedLimit {
+                    retained: 2 * one,
+                    limit: 2 * one,
+                },
+            }],
+            "the later chunk is skipped at the retained limit"
+        );
+        assert!(
+            !decoded.streams.contains_key(&3),
+            "the capped chunk keeps no stream"
+        );
+        assert!(
+            !decoded.anchored.contains_key(&3),
+            "the capped chunk keeps no anchor"
         );
     }
 }

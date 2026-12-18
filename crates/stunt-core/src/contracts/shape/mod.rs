@@ -357,7 +357,7 @@ pub enum SodStopReason {
     /// `OP_TAP` was reached without a usable anchor table.
     MissingAnchors,
     /// A branch (`GOTO`, `GOSUB`, `BVGT`) targets outside the stream, or the walk exceeded
-    /// its branch budget or its polygon budget.
+    /// its branch, polygon, vertex or sprite-frame budget.
     MalformedBranch,
     /// A polygon opcode (`POLYZ`, `GVPOLY`) with fewer than two vertices.
     MalformedPolygon,
