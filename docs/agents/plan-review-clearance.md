@@ -20,11 +20,11 @@ Use a pattern batch only after the maintainer approves the pattern once; a devia
 
 ## Daily digest
 * *Cadence*: once a day, a digest thread started by the coordinator from a scheduled trigger at a fixed morning time in the maintainer's time zone builds the roster from the live tracker (`status:plan-review` issues, plus `status:needs-plan` issues as titles and labels only) and posts one card per cluster in the project chat via the coordinator.
-* *Clustering*: the `model-tier:light` + `model-context:wide` role in [`models.md`](../harness/models.md) (today dsh `deepseek-flash`) reads each `status:plan-review` issue's body and comments, and each `status:needs-plan` issue's title, labels and parent link only, and proposes clusters of at most five related issues (shared code path, note, parent tracker or `area:`).
+* *Clustering*: the `model-tier:light` + `model-context:wide` role in [`models.md`](../harness/models.md) (today `opencode-go/muse-ember-1.1` through opencode, dsh `deepseek-flash` as fallback) reads each `status:plan-review` issue's body and comments, and each `status:needs-plan` issue's title, labels and parent link only, and proposes clusters of at most five related issues (shared code path, note, parent tracker or `area:`).
   The "partition by workload" rule above still applies, so a repetitive family is one cluster.
   Bodies and comments of `needs-plan` issues stay out of the input: with them the full roster ran about 1 MB (about 250K tokens), past the point where Haiku's price steps up (see [`models.md`](../harness/models.md)), and clustering needs only titles, labels and parent links.
-  Check `command -v dsh` first.
-  If dsh is unavailable or fails (rate limit, bad JSON), fall back to Haiku when the clustering input fits about 100K tokens, else Opus at medium, and say which ran in the digest's report.
+  Check `bash tools/opencode/setup.sh --smoke`, then `command -v dsh`.
+  If both are unavailable or fail (rate limit, bad JSON), fall back to Haiku when the clustering input fits about 100K tokens, else Opus at medium, and say which ran in the digest's report.
   A thread without dsh may run `CLAUDE_CODE_REMOTE=true mise run cloud-session-start` once; if that prints `dsh unavailable`, do not retry (the install is tracked in [#2597](https://github.com/neilsh/stunt-reel/issues/2597)).
 * *Grouping check*: before dispatching, the digest thread checks the proposal against labels and parent links: no cluster over five, no issue in two clusters, each cluster's `area:` set sensible, blockers and sub-issue parents kept together.
   It fixes the grouping itself and does not ask the maintainer about it.

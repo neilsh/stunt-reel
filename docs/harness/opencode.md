@@ -37,7 +37,7 @@ tools/opencode/headless -s ses_... "Fix only: the failing test. Then finish with
 ```
 
 It applies [`headless.json`](../../tools/opencode/headless.json) through `OPENCODE_CONFIG_CONTENT`, which opencode merges after a project `opencode.json` (`OPENCODE_CONFIG` merges before it, so a project config setting `webfetch: allow` would beat it under `--auto`), and it writes no file, so a local Orca setup is unaffected.
-That config sets the default model `opencode-go/deepseek-v4.1-flash`, no sharing, no self-update, and denies `webfetch` and `websearch`.
+That config sets the default model `opencode-go/deepseek-v4.1-flash`, registers `opencode-go/muse-ember-1.1` (the `light` builder, missing from the pinned catalogue; one-word and file-writing turns completed 2026-12-18, `--variant high` too), no sharing, no self-update, and denies `webfetch` and `websearch`.
 `--auto` approves every other permission prompt, which `opencode run` otherwise leaves waiting.
 
 Every event carries `sessionID`; pass it to `-s` to resume the session.
@@ -47,5 +47,5 @@ The exit status is 1 after an `error` event, such as a refused connection (the 4
 
 ## Delegating
 
-Delegate as the `/delegate-to-deepseek` skill does, with the wrapper in place of `dsh headless`: one spec per step with an exact file list, a worktree per task, `STATUS:` as the last line, and review before anything merges.
+Delegate as the `/delegate-to-deepseek` skill does, with the wrapper in place of `dsh headless` (`-m opencode-go/muse-ember-1.1` for `light` work, the default Flash otherwise; routing in [`harness.md`](../harness.md#policy-any-agent)): one spec per step with an exact file list, a worktree per task, `STATUS:` as the last line, and review before anything merges.
 Run it in the task's worktree with `timeout -k 10 900`, and save stdout as the task's events file.
