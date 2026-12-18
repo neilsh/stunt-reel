@@ -671,10 +671,11 @@ start_rc=0
 # session-start output with the same reason and not only in the log; the
 # session still starts either way.
 dsh_state="$(bash .claude/cloud-setup.sh --dsh-smoke 2>/dev/null || echo "[dsh-setup] dsh unavailable: cannot run .claude/cloud-setup.sh --dsh-smoke")"
+opencode_state="$(bash tools/opencode/setup.sh --smoke 2>/dev/null || echo "[opencode-setup] opencode unavailable: cannot run tools/opencode/setup.sh --smoke")"
 if [ "$start_rc" -eq 0 ]; then
-  echo "cloud-session-start: tools, game archives, game builds and SUPERSET.ALL ready; $dsh_state (log: $log)"
+  echo "cloud-session-start: tools, game archives, game builds and SUPERSET.ALL ready; $dsh_state; $opencode_state (log: $log)"
 else
-  echo "cloud-session-start FAILED: tools, game archives, game builds or SUPERSET.ALL may be missing; $dsh_state; see $log and mise run cloud-assets -- status"
+  echo "cloud-session-start FAILED: tools, game archives, game builds or SUPERSET.ALL may be missing; $dsh_state; $opencode_state; see $log and mise run cloud-assets -- status"
 fi
 # The cloud setup installs kache for the Rust build (#814) and warms an unwarmed store (a snapshot that kept
 # a warmed store makes this rerun skip the build). Export it to the session's

@@ -944,3 +944,57 @@ def test_the_wasm_tasks_check_the_cli_and_only_the_player_builds_reproducibly() 
         f"mise.toml must not restate the wasm-bindgen pin {pin}; Cargo.toml owns it and the "
         "tasks read it there"
     )
+
+
+_OPENCODE = Path("tools") / "opencode"
+
+
+def test_the_cloud_opencode_install_is_locked_and_script_free() -> None:
+    """opencode installs one exactly pinned binary package from a committed lockfile, no scripts."""
+    manifest: dict[str, Any] = json.loads(_repo_text(_OPENCODE / "package.json"))
+    assert manifest["private"] is True, "tools/opencode/package.json is a private install project"
+    assert list(manifest["dependencies"]) == ["opencode-linux-x64"], (
+        "only the one platform binary: opencode-ai's optional dependencies fetch four builds"
+    )
+    pin = str(manifest["dependencies"]["opencode-linux-x64"])
+    assert re.fullmatch(r"\d+\.\d+\.\d+", pin), f"opencode must be pinned exactly, not {pin!r}"
+    lock: dict[str, Any] = json.loads(_repo_text(_OPENCODE / "package-lock.json"))
+    packages: dict[str, Any] = lock["packages"]
+    assert packages[""]["dependencies"] == {"opencode-linux-x64": pin}
+    assert set(packages) == {"", "node_modules/opencode-linux-x64"}
+    locked = packages["node_modules/opencode-linux-x64"]
+    assert locked["version"] == pin, "the lockfile's opencode entry must be the manifest pin"
+    assert str(locked["integrity"]).startswith("sha512-")
+    setup = _repo_text(_OPENCODE / "setup.sh")
+    assert "npm ci --prefix" in setup
+    assert "--ignore-scripts" in setup
+    assert "flock -w" in setup, "installs must take the lock (#2597)"
+    assert '} 9>"$LOCK"' in setup, "installs must take the lock (#2597)"
+    assert ".dependencies['opencode-linux-x64']" in setup, "the pin is read from package.json"
+    assert pin not in setup, "the pin lives only in tools/opencode/package.json"
+    assert "npm install" not in setup
+
+
+def test_the_cloud_setup_installs_opencode_in_the_background() -> None:
+    """The setup starts opencode's install detached, so its download never holds up a session."""
+    script = _repo_text(_CLOUD_SETUP)
+    assert (
+        "(bash tools/opencode/setup.sh --install </dev/null >>/tmp/opencode-setup.log 2>&1 &)"
+        in (script)
+    )
+    assert "OPENCODE_FOREGROUND" not in script
+
+
+def test_headless_opencode_runs_pinned_config_without_self_update() -> None:
+    """The wrapper loads the committed config and turns off self-update and the catalogue fetch."""
+    wrapper = _repo_text(_OPENCODE / "headless")
+    for flag in ("OPENCODE_DISABLE_AUTOUPDATE=1", "OPENCODE_DISABLE_MODELS_FETCH=1"):
+        assert flag in wrapper
+    assert 'OPENCODE_CONFIG="$here/headless.json"' in wrapper
+    assert "opencode run --format json --auto" in wrapper
+    config: dict[str, Any] = json.loads(_repo_text(_OPENCODE / "headless.json"))
+    assert config["autoupdate"] is False
+    assert config["share"] == "disabled"
+    assert str(config["model"]).startswith("opencode-go/"), "headless runs use paid OpenCode Go"
+    assert not str(config["model"]).endswith("-free"), "-free models are not used (models.md)"
+    assert config["permission"]["webfetch"] == "deny"
