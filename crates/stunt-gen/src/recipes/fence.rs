@@ -31,13 +31,13 @@ pub struct Params {
 }
 
 /// The pale grey panel.
-const PANEL: Colour = Colour::rgb(140, 132, 120);
+const PANEL: Colour = Colour::rgb(150, 104, 80);
 /// The lighter coping stone.
-const COPING: Colour = Colour::rgb(180, 172, 156);
+const COPING: Colour = Colour::rgb(196, 170, 140);
 /// The darker posts and wire arms.
-const POST: Colour = Colour::rgb(110, 106, 100);
+const POST: Colour = Colour::rgb(78, 66, 60);
 /// The wire strands and barbs.
-const WIRE: Colour = Colour::rgb(160, 160, 160);
+const WIRE: Colour = Colour::rgb(52, 58, 70);
 
 impl Recipe for Fence {
     const NAME: &'static str = "fence";
@@ -90,7 +90,7 @@ fn barbed_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model)
             post_base_from,
             post_base_to,
             3,
-            0.82 * height,
+            0.97 * height,
             0.06 * depth,
             POST,
         ),
@@ -101,7 +101,7 @@ fn barbed_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model)
         arms.add(
             Solid::beam(
                 [base[0], y(0.80), zc],
-                [base[0], y(0.92), z(0.25)],
+                [base[0], y(0.95), z(0.25)],
                 [1.0, 0.0, 0.0],
                 0.01 * height,
             ),
@@ -111,9 +111,9 @@ fn barbed_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model)
     }
     add(m, budget, arms);
 
-    let strands = [(0.84, 0.45), (0.88, 0.35), (0.92, 0.25)];
-    let sag = 0.01 * height;
-    let half = 0.004 * height;
+    let strands = [(0.85, 0.45), (0.90, 0.35), (0.95, 0.25)];
+    let sag = 0.0f32;
+    let half = 0.008 * height;
     let mut wires = Model::new();
     for &(yf, zf) in &strands {
         wires.push(cable(
@@ -128,11 +128,11 @@ fn barbed_wall(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model)
     add(m, budget, wires);
 
     let tilt = 0.015 * height * std::f32::consts::FRAC_1_SQRT_2;
-    let barb_half = 0.003 * height;
-    for &(yf, zf) in &strands {
+    let barb_half = 0.005 * height;
+    for &(yf, zf) in &strands[2..] {
         let mut barbs = Model::new();
-        for step in 0..12 {
-            let fx = 0.06 + 0.08 * step as f32;
+        for step in 0..8u8 {
+            let fx = 0.06 + 0.88 * f32::from(step) / 7.0;
             let t = (fx - 0.02) / 0.96;
             let px = x(fx);
             let py = y(yf) - 4.0 * sag * t * (1.0 - t);
