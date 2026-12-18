@@ -87,7 +87,7 @@ const LAMP: Colour = Colour::hex(0xd8_b0_40);
 /// The ruined stonework.
 const RUIN: Colour = Colour::hex(0x8a_6a_58);
 /// The rubble lumps.
-const RUBBLE: Colour = Colour::hex(0x8c_8c_88);
+const RUBBLE: Colour = Colour::hex(0xa0_88_70);
 
 /// One painted layer's thickness, in metres.
 const SCENE_THICKNESS: f32 = 0.005;
