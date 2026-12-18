@@ -2394,8 +2394,8 @@ mod tests {
         assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 42);
     }
 
-    /// Under the default order each committed prop draws from its pack: 1,924 `generated`,
-    /// 325 `stunt-gen` (trees, block buildings, the named recipes and the bridge family),
+    /// Under the default order each committed prop draws from its pack: 1,920 `generated`,
+    /// 329 `stunt-gen` (trees, block buildings, the named recipes and the bridge family),
     /// 86 `sand3d`, 23 `people`, 10 `picks`, 16 `kenney` (of 261 it covers), and the floor for
     /// `0x0101` alone.
     #[test]
@@ -2420,12 +2420,12 @@ mod tests {
         }
         let want = [
             ("floor", 1),
-            ("generated", 1924),
+            ("generated", 1920),
             ("kenney", 16),
             ("people", 23),
             ("picks", 10),
             ("sand3d", 86),
-            ("stunt-gen", 325),
+            ("stunt-gen", 329),
         ];
         assert_eq!(counts.into_iter().collect::<Vec<_>>(), want);
         assert_eq!(floor, [0x0101]);
