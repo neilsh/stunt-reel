@@ -38,7 +38,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "landmark:stones" => stones(m),
         "landmark:head" => head(m),
         "landmark:statue" => statue(m),
-        "landmark:figure:dog" => dog(m),
         "landmark:figure:sphinx" => sphinx(m),
         "landmark:platform:oil" => oil_platform(m),
         "landmark:shells" => shells(m),
@@ -531,20 +530,8 @@ fn statue(mesh: &mut OpenModelMesh) {
     cuboid(mesh, [0.62, 0.97, 0.47], [0.69, 1.0, 0.53], YOLK);
 }
 
-/// The sitting dog: haunches, chest, head and ears, facing `+z` before [`turned`] lays it
-/// along `x`, so a box long in `z` turns it back.
-fn dog(mesh: &mut OpenModelMesh) {
-    turned(mesh, [0.1, 0.0, 0.0], [0.9, 0.4, 0.55], WALL_WHITE);
-    turned(mesh, [0.2, 0.0, 0.55], [0.8, 0.65, 0.8], WALL_WHITE);
-    turned(mesh, [0.25, 0.6, 0.55], [0.75, 0.9, 1.0], WALL_WHITE);
-    turned(mesh, [0.25, 0.9, 0.6], [0.38, 1.0, 0.72], WALL_WHITE);
-    turned(mesh, [0.62, 0.9, 0.6], [0.75, 1.0, 0.72], WALL_WHITE);
-    turned(mesh, [0.0, 0.0, 0.1], [0.1, 0.25, 0.5], WALL_WHITE);
-    turned(mesh, [0.9, 0.0, 0.1], [1.0, 0.25, 0.5], WALL_WHITE);
-}
-
 /// The sphinx: a long lying body with forepaws reaching `+z` and a raised head, laid along `x`
-/// by [`turned`] like the dog.
+/// by [`turned`].
 fn sphinx(mesh: &mut OpenModelMesh) {
     turned(mesh, [0.15, 0.0, 0.0], [0.85, 0.45, 0.65], WALL_TAN);
     turned(mesh, [0.0, 0.0, 0.62], [0.32, 0.2, 1.0], WALL_TAN);
@@ -648,25 +635,24 @@ mod tests {
 
     #[test]
     fn the_figures_lie_along_x() {
-        // Their heads sit off-centre along their length, so a head far from 0.5 in x shows the
+        // Its head sits off-centre along its length, so a head far from 0.5 in x shows the
         // figure was laid along x, which the fitting turns into a box long in z.
-        for name in ["landmark:figure:dog", "landmark:figure:sphinx"] {
-            let head: Vec<[f32; 3]> = mesh(name)
-                .expect("figure")
-                .triangles
-                .iter()
-                .flat_map(|(t, _)| t.iter().copied())
-                .filter(|c| c[1] > 0.9)
-                .collect();
-            #[expect(clippy::cast_precision_loss, reason = "a few dozen corners")]
-            let n = head.len() as f32;
-            let x = head.iter().map(|c| c[0]).sum::<f32>() / n;
-            let z = head.iter().map(|c| c[2]).sum::<f32>() / n;
-            assert!(
-                (x - 0.5).abs() > (z - 0.5).abs(),
-                "{name}: head at x {x}, z {z}"
-            );
-        }
+        let name = "landmark:figure:sphinx";
+        let head: Vec<[f32; 3]> = mesh(name)
+            .expect("figure")
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter().copied())
+            .filter(|c| c[1] > 0.9)
+            .collect();
+        #[expect(clippy::cast_precision_loss, reason = "a few dozen corners")]
+        let n = head.len() as f32;
+        let x = head.iter().map(|c| c[0]).sum::<f32>() / n;
+        let z = head.iter().map(|c| c[2]).sum::<f32>() / n;
+        assert!(
+            (x - 0.5).abs() > (z - 0.5).abs(),
+            "{name}: head at x {x}, z {z}"
+        );
     }
 
     #[test]

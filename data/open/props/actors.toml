@@ -1062,7 +1062,6 @@ solid = true
 [[prop]]
 id = 0x4027
 solid = true
-generator = "landmark:figure:dog"
 
 [[prop]]
 id = 0x4028

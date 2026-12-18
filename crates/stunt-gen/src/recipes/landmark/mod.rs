@@ -1,0 +1,169 @@
+//! Landmarks (#2802): one kind per real place.
+//!
+//! Each kind builds in the box's own orientation from closed solids placed by shares of the box.
+
+mod figures;
+
+use serde::Deserialize;
+
+use crate::prelude::*;
+
+/// The landmark recipe.
+#[derive(Clone, Copy, Debug)]
+pub struct Landmark;
+
+/// Which landmark a row names.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// The Bulldog Cafe: a takeout café that opened in 1928 at 1153 West Washington Boulevard, Los
+    /// Angeles, built as a seated bulldog (programmatic architecture), with a pipe in its jaws.
+    /// The placement of the door and the colours are our choice.
+    BulldogCafe,
+}
+
+/// What a landmark row says.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Params {
+    /// Which landmark it is.
+    pub kind: Kind,
+}
+
+impl Recipe for Landmark {
+    const NAME: &'static str = "landmark";
+    const FLOOR: u32 = 200;
+    type Params = Params;
+
+    fn build(p: &Params, site: &Site, m: &mut Model) {
+        let Ok(bounds) = site.box3() else {
+            return;
+        };
+        let mut budget = site.budget();
+        match p.kind {
+            Kind::BulldogCafe => figures::bulldog_cafe(bounds, &mut budget, m),
+        }
+    }
+
+    fn check(_p: &Params) -> Result<(), RecipeError> {
+        Ok(())
+    }
+}
+
+/// The box spanning the shares `lo`..`hi` of `b` when it has volume.
+pub(super) fn part(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Option<Box3> {
+    let piece = Box3::try_new(b.point_at(lo), b.point_at(hi)).ok()?;
+    (piece.size().iter().all(|&extent| extent > 0.0)).then_some(piece)
+}
+
+/// Adds `solid` in `colour`, flat-shaded, to `m` when `budget` can pay for it.
+pub(super) fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
+    let mut child = Model::new();
+    child.add(solid, colour, Look::Flat);
+    m.try_add(budget, child);
+}
+
+/// Adds a closed box over the shares `lo` to `hi` of `b` when `budget` can pay for it.
+pub(super) fn add_box(
+    m: &mut Model,
+    budget: &mut Budget,
+    b: Box3,
+    lo: [f32; 3],
+    hi: [f32; 3],
+    colour: Colour,
+) {
+    if let Some(piece) = part(b, lo, hi) {
+        add(m, budget, Solid::box_(piece), colour);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{CheckOpts, check_recipe, recipe_case, toml_row};
+
+    const PARAMS: &str = r#"{ kind = "bulldog_cafe" }"#;
+    const SIZE: [f32; 3] = [3.9, 4.88, 7.81];
+
+    #[test]
+    fn landmark_fills_its_box_within_its_budget() {
+        let cases = [recipe_case("bulldog_cafe", PARAMS)];
+        check_recipe::<Landmark>(
+            &cases,
+            &[(182, 0)],
+            CheckOpts {
+                fit: Landmark::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    /// The mesh of the bulldog café row in the `SIZE` box at seed 1 and a full budget.
+    fn mesh() -> stunt_core::world::OpenModelMesh {
+        let site = Site {
+            size: SIZE,
+            seed: 1,
+            budget: 2000,
+        };
+        build_row("landmark", toml_row(PARAMS), &site).unwrap()
+    }
+
+    #[test]
+    fn the_bulldog_faces_plus_z() {
+        let mesh = mesh();
+        let (mut front, mut back) = (Vec::new(), Vec::new());
+        for (corners, _) in &mesh.triangles {
+            let centroid =
+                [0, 1, 2].map(|axis| corners.iter().map(|corner| corner[axis]).sum::<f32>() / 3.0);
+            if centroid[1] > 0.6 * SIZE[1] {
+                front.push(centroid[2]);
+            } else if centroid[1] < 0.3 * SIZE[1] {
+                back.push(centroid[2]);
+            }
+        }
+        #[expect(clippy::cast_precision_loss, reason = "a few dozen triangles")]
+        let mean = |values: &[f32]| values.iter().sum::<f32>() / values.len() as f32;
+        let (front, back) = (mean(&front), mean(&back));
+        assert!(
+            front >= back + 0.1 * SIZE[2],
+            "head at z {front}, haunches and lot at z {back}"
+        );
+    }
+
+    #[test]
+    fn the_bulldog_has_a_pipe_in_its_jaw() {
+        let mesh = mesh();
+        let face = SIZE[2] / 2.0;
+        let found =
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .any(|((corners, _), colours)| {
+                    colours.iter().all(|colour| *colour == swatch::WOOD.0)
+                        && corners.iter().any(|corner| {
+                            (corner[2] - face).abs() <= 1e-3
+                                && (0.55 * SIZE[1]..=0.80 * SIZE[1]).contains(&corner[1])
+                        })
+                });
+        assert!(
+            found,
+            "no wood corner on the +z face in the jaw's height band"
+        );
+    }
+
+    #[test]
+    fn the_bulldog_has_a_door_in_its_chest() {
+        let mesh = mesh();
+        let top = 0.4 * SIZE[1];
+        let found =
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .any(|((corners, _), colours)| {
+                    colours.iter().all(|colour| *colour == swatch::BLACK.0)
+                        && corners.iter().all(|corner| corner[1] < top)
+                });
+        assert!(found, "no black triangle below 0.4 of the height");
+    }
+}
