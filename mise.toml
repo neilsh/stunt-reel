@@ -264,6 +264,12 @@ description = "[site] Write the Rust workspace's merged CycloneDX 1.6 JSON SBOM 
 run = "python python/scripts/site_sbom.py"
 env = { PYTHONPATH = "{{config_root}}/python" }
 
+[tasks.player-release]
+description = "[site] Write the player release zip (site/dist/player/stunt-reel-player-<sha256[:16]>.zip) from the built site, rewritten to run from any static host and fetch the kit, catalogue and films from the remote base, and link the deployed player page at it (mise run player-release); the Pages workflow calls it after mise run site and before mise run site-checksums (#2428)"
+# `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
+run = "python python/scripts/player_release.py"
+env = { PYTHONPATH = "{{config_root}}/python" }
+
 [tasks.site-checksums]
 description = "[site] Write site/dist/SHA256SUMS covering every other file under site/dist in sha256sum format (mise run site-checksums -- [DIR]); the Pages workflow calls it after staging kit and films (#2611)"
 # `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.

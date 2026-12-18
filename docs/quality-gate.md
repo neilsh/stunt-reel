@@ -74,7 +74,7 @@ The documented default stays 3 shards ([GPU tests](#gpu-tests)), unchanged by th
 
 ## Pages deploy
 
-The [Pages workflow](../.github/workflows/pages.yml) runs `mise run site-sbom` after `mise run site` to write the Rust workspace's merged CycloneDX JSON SBOM to `site/dist/sbom.cdx.json`, then `mise run site-checksums` after kit and film staging to write `site/dist/SHA256SUMS` covering every other file under `site/dist`.
+The [Pages workflow](../.github/workflows/pages.yml) runs `mise run player-release` after `mise run site` for the player zip, then `mise run site-sbom` to write the Rust CycloneDX SBOM `site/dist/sbom.cdx.json`, and `mise run site-checksums` after staging kit and films to write `site/dist/SHA256SUMS` covering the rest.
 On `main` pushes and `main` workflow dispatches it attests both files with `actions/attest-build-provenance`; pull requests skip the attestation.
 Verify the attestation with `gh attestation verify SHA256SUMS -R neilsh/stunt-reel` (or name `sbom.cdx.json` in place of `SHA256SUMS`).
 
