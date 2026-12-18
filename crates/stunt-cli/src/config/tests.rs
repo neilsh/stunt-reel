@@ -775,3 +775,8 @@ fn a_malformed_pack_order_fails_at_parse() {
         assert!(err.to_string().contains("--packs"), "{err}");
     }
 }
+
+#[test]
+fn after_help_lists_xmidi_catalogue() {
+    assert!(after_help().contains("stuntreel xmidi-catalogue"));
+}
