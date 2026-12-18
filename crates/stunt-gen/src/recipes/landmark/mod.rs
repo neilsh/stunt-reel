@@ -115,21 +115,23 @@ mod tests {
     #[test]
     fn the_bulldog_faces_plus_z() {
         let mesh = mesh();
-        let (mut head, mut all) = (Vec::new(), Vec::new());
-        for (corners, _) in &mesh.triangles {
-            let centroid =
-                [0, 1, 2].map(|axis| corners.iter().map(|corner| corner[axis]).sum::<f32>() / 3.0);
-            all.push(centroid[2]);
-            if centroid[1] > 0.6 * SIZE[1] {
-                head.push(centroid[2]);
-            }
-        }
-        #[expect(clippy::cast_precision_loss, reason = "a few dozen triangles")]
-        let mean = |values: &[f32]| values.iter().sum::<f32>() / values.len() as f32;
-        let (head, all) = (mean(&head), mean(&all));
+        let head: Vec<f32> = mesh
+            .triangles
+            .iter()
+            .map(|(corners, _)| {
+                let centroid = [0, 1, 2]
+                    .map(|axis| corners.iter().map(|corner| corner[axis]).sum::<f32>() / 3.0);
+                (centroid[1], centroid[2])
+            })
+            .filter(|(y, _)| *y > 0.6 * SIZE[1])
+            .map(|(_, z)| z)
+            .collect();
+        #[expect(clippy::cast_precision_loss, reason = "a few hundred triangles")]
+        let mean = head.iter().sum::<f32>() / head.len() as f32;
+        // The mesh is centred on `z = 0`: a head toward `+z` sits a quarter length ahead.
         assert!(
-            head >= all + 0.03 * SIZE[2],
-            "head at z {head}, whole figure at z {all}"
+            mean >= 0.25 * SIZE[2],
+            "head triangles average z {mean} in a {SIZE:?} box"
         );
     }
 

@@ -1,12 +1,18 @@
 //! The models of the landmark kinds.
 
 use crate::prelude::*;
+use core::f32::consts::TAU;
+
+use crate::parts::cable::strut;
 use crate::solid::{Caps, taper_box};
 
 use super::{add, add_box, part};
 
-/// The bulldog's dark brown mask: brow patches, ears and jowls.
+/// The bulldog's dark brown eye rings.
 const MASK: Colour = swatch::ROOF_WOOD;
+
+/// The bulldog's cream coat, as the replica's paint: a likeness colour no role names.
+const CREAM: Colour = Colour::hex(0xea_e0_bc);
 
 /// Adds a flat-topped taper box over the shares `lo`..`hi` of `b`, its top edges pulled in by
 /// `insets` (`-x`, `+x`, `-z`, `+z`), when `budget` can pay.
@@ -95,52 +101,160 @@ fn add_arch(
     }
 }
 
-/// The Bulldog Cafe in `b`, facing `+z`, spending `budget` in the order below (the last pieces
-/// drop first): a body whose back slopes down to the haunches, chest with sloped shoulders and
-/// an arched green doorway, a head with a sloping brow, dark brow patches, jowls and rose ears,
-/// splayed paws and a pipe at the jaw.
+/// The corners of a `sides`-gon with half extents `r` about `c`, as `[x, y]` shares, turned half
+/// a step so its top and bottom edges are flat.
+fn polygon(c: [f32; 2], r: [f32; 2], sides: u8) -> Vec<[f32; 2]> {
+    (0..sides)
+        .map(|k| {
+            let angle = TAU * (f32::from(k) + 0.5) / f32::from(sides);
+            [c[0] + r[0] * angle.cos(), c[1] + r[1] * angle.sin()]
+        })
+        .collect()
+}
+
+/// The Bulldog Cafe in `b`, facing `+z`, after the replica at the Idle Hour café: a round cream
+/// bulldog with a big ten-sided head, ringed round eyes, a dark frowning jowl line and black
+/// nose over a cream muzzle, small ears, a pipe held at the left of the mouth, thick front legs
+/// either side of an arched green glazed doorway, and splayed paws with toes.
+/// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn bulldog_cafe(b: Box3, budget: &mut Budget, m: &mut Model) {
-    let coat = swatch::WALL;
+    let coat = CREAM;
     add_side(
         m,
         budget,
         b,
         &[
             [0.03, 0.0],
-            [0.03, 0.82],
-            [0.72, 0.82],
-            [0.74, 0.64],
-            [0.56, 0.36],
-            [0.50, 0.16],
-            [0.30, 0.0],
+            [0.03, 0.84],
+            [0.56, 0.84],
+            [0.56, 0.62],
+            [0.42, 0.36],
+            [0.38, 0.18],
+            [0.22, 0.0],
         ],
-        [0.18, 0.82],
+        [0.20, 0.80],
         coat,
     );
-    add_taper(
+    add_front(
         m,
         budget,
         b,
-        [0.12, 0.03, 0.52],
-        [0.88, 0.74, 0.84],
-        [0.16, 0.16, 0.0, 0.0],
+        &[
+            [0.10, 0.03],
+            [0.10, 0.30],
+            [0.16, 0.50],
+            [0.28, 0.62],
+            [0.72, 0.62],
+            [0.84, 0.50],
+            [0.90, 0.30],
+            [0.90, 0.03],
+        ],
+        [0.52, 0.84],
         coat,
     );
-    add_taper(
+    add_front(
         m,
         budget,
         b,
-        [0.16, 0.50, 0.60],
-        [0.84, 0.92, 0.92],
-        [0.10, 0.10, 0.10, 0.24],
+        &[
+            [0.30, 0.95],
+            [0.70, 0.95],
+            [0.86, 0.84],
+            [0.92, 0.66],
+            [0.84, 0.46],
+            [0.66, 0.34],
+            [0.34, 0.34],
+            [0.16, 0.46],
+            [0.08, 0.66],
+            [0.14, 0.84],
+        ],
+        [0.54, 0.90],
         coat,
     );
+    add_box(
+        m,
+        budget,
+        b,
+        [0.34, 0.38, 0.90],
+        [0.66, 0.58, 0.96],
+        coat.lighter(0.15),
+    );
+    add_front(
+        m,
+        budget,
+        b,
+        &[
+            [0.25, 0.36],
+            [0.24, 0.52],
+            [0.36, 0.60],
+            [0.64, 0.60],
+            [0.76, 0.52],
+            [0.75, 0.36],
+            [0.66, 0.38],
+            [0.66, 0.48],
+            [0.50, 0.52],
+            [0.34, 0.48],
+            [0.34, 0.38],
+        ],
+        [0.96, 0.972],
+        swatch::GLASS,
+    );
+    add_front(
+        m,
+        budget,
+        b,
+        &[[0.41, 0.61], [0.59, 0.61], [0.55, 0.52], [0.45, 0.52]],
+        [0.972, 0.985],
+        swatch::BLACK,
+    );
+    for cx in [0.31f32, 0.69] {
+        add_front(
+            m,
+            budget,
+            b,
+            &polygon([cx, 0.71], [0.12, 0.10], 8),
+            [0.90, 0.912],
+            MASK,
+        );
+        add_front(
+            m,
+            budget,
+            b,
+            &polygon([cx, 0.71], [0.085, 0.07], 8),
+            [0.912, 0.924],
+            swatch::WHITE,
+        );
+        add_front(
+            m,
+            budget,
+            b,
+            &polygon([cx + 0.015 * (0.5 - cx).signum(), 0.71], [0.04, 0.035], 6),
+            [0.924, 0.936],
+            swatch::BLACK,
+        );
+    }
+    for flip in [-1.0f32, 1.0] {
+        let x = |dx: f32| 0.5 + flip * dx;
+        add_front(
+            m,
+            budget,
+            b,
+            &[
+                [x(0.34), 0.92],
+                [x(0.40), 0.99],
+                [x(0.28), 0.99],
+                [x(0.22), 0.88],
+            ],
+            [0.62, 0.74],
+            coat.darker(0.12),
+        );
+    }
     add_arch(
         m,
         budget,
         b,
         [0.5, 0.03],
-        [0.26, 0.36],
+        [0.32, 0.31],
         [0.84, 0.855],
         swatch::GREEN,
     );
@@ -149,103 +263,54 @@ pub(super) fn bulldog_cafe(b: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         [0.5, 0.05],
-        [0.16, 0.22],
+        [0.22, 0.24],
         [0.855, 0.866],
         swatch::GLASS,
     );
+    for (lo, hi) in [(0.14, 0.30), (0.70, 0.86)] {
+        add_box(m, budget, b, [lo, 0.03, 0.76], [hi, 0.34, 0.86], coat);
+        add_taper(
+            m,
+            budget,
+            b,
+            [lo - 0.02, 0.03, 0.86],
+            [hi + 0.02, 0.13, 1.0],
+            [0.12, 0.12, 0.0, 0.40],
+            coat,
+        );
+    }
     add_taper(
         m,
         budget,
         b,
-        [0.26, 0.46, 0.84],
-        [0.74, 0.70, 0.97],
-        [0.20, 0.20, 0.0, 0.30],
-        MASK,
+        [0.05, 0.62, 0.88],
+        [0.19, 0.86, 1.0],
+        [0.10, 0.10, 0.0, 0.0],
+        swatch::WOOD,
     );
-    for (cx, flip) in [(0.34f32, 1.0f32), (0.66, -1.0)] {
-        add_front(
+    let (from, to) = (
+        b.point_at([0.12, 0.64, 0.95]),
+        b.point_at([0.30, 0.50, 0.95]),
+    );
+    m.try_add(budget, strut(from, to, 0.04 * b.width(), swatch::WOOD));
+    for x in [0.21f32, 0.30, 0.67, 0.76] {
+        add_box(
             m,
             budget,
             b,
-            &[
-                [cx - 0.10, 0.80],
-                [cx - 0.01 * flip, 0.88],
-                [cx + 0.10, 0.80],
-                [cx + 0.02 * flip, 0.71],
-            ],
-            [0.9, 0.915],
-            MASK,
+            [x, 0.125, 0.90],
+            [x + 0.012, 0.135, 1.0],
+            coat.darker(0.25),
         );
     }
-    for cx in [0.34f32, 0.66] {
-        add_front(
+    for cx in [0.29f32, 0.67] {
+        add_box(
             m,
             budget,
             b,
-            &[[cx - 0.05, 0.80], [cx, 0.84], [cx + 0.05, 0.80], [cx, 0.76]],
-            [0.915, 0.93],
+            [cx, 0.76, 0.925],
+            [cx + 0.045, 0.80, 0.94],
             swatch::WHITE,
         );
     }
-    add_taper(
-        m,
-        budget,
-        b,
-        [0.14, 0.84, 0.62],
-        [0.28, 0.98, 0.78],
-        [0.0, 0.6, 0.2, 0.2],
-        MASK,
-    );
-    add_taper(
-        m,
-        budget,
-        b,
-        [0.72, 0.84, 0.62],
-        [0.86, 0.98, 0.78],
-        [0.6, 0.0, 0.2, 0.2],
-        MASK,
-    );
-    add_taper(
-        m,
-        budget,
-        b,
-        [0.18, 0.03, 0.80],
-        [0.40, 0.12, 0.98],
-        [0.15, 0.15, 0.0, 0.45],
-        coat,
-    );
-    add_taper(
-        m,
-        budget,
-        b,
-        [0.60, 0.03, 0.80],
-        [0.82, 0.12, 0.98],
-        [0.15, 0.15, 0.0, 0.45],
-        coat,
-    );
-    add_box(
-        m,
-        budget,
-        b,
-        [0.60, 0.58, 0.90],
-        [0.68, 0.63, 1.0],
-        swatch::WOOD,
-    );
-    add_taper(
-        m,
-        budget,
-        b,
-        [0.58, 0.63, 0.93],
-        [0.70, 0.78, 1.0],
-        [0.12, 0.12, 0.12, 0.12],
-        swatch::WOOD,
-    );
-    add_box(
-        m,
-        budget,
-        b,
-        [0.44, 0.66, 0.96],
-        [0.56, 0.72, 0.972],
-        swatch::BLACK,
-    );
 }
