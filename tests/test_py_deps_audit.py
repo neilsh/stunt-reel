@@ -279,24 +279,28 @@ def test_judge_fetch_error_exits_2() -> None:
 
 def test_judge_ignore_by_alias_and_by_id() -> None:
     records = {"PYSEC-none": _record(), "CVE-404": None}
-    code, lines = _judge([_advisory("PYSEC-none", ["CVE-404"])], records, [_ignore("CVE-404")])
+    row = _ignore("CVE-404")
+    code, lines = _judge([_advisory("PYSEC-none", ["CVE-404"])], records, [row])
     assert code == 0
     assert lines[0].startswith("ignored")
     assert "reason: accepted-risk" in lines[0]
-    code, lines = _judge(
-        [_advisory("GHSA-high")], {"GHSA-high": _record("HIGH")}, [_ignore("GHSA-high")]
-    )
+    assert row.issue in lines[0]
+    row = _ignore("GHSA-high")
+    code, lines = _judge([_advisory("GHSA-high")], {"GHSA-high": _record("HIGH")}, [row])
     assert code == 0
     assert lines[0].startswith("ignored")
+    assert row.issue in lines[0]
 
 
 def test_judge_ignore_by_display_id() -> None:
     adv = _advisory("PYSEC-x")
     adv["display_id"] = "GHSA-disp"
-    code, lines = _judge([adv], {"PYSEC-x": _record("HIGH")}, [_ignore("GHSA-disp")])
+    row = _ignore("GHSA-disp")
+    code, lines = _judge([adv], {"PYSEC-x": _record("HIGH")}, [row])
     assert code == 0
     assert lines[0].startswith("ignored")
     assert "reason: accepted-risk" in lines[0]
+    assert row.issue in lines[0]
 
 
 def test_judge_unused_ignore_warns_without_failing() -> None:

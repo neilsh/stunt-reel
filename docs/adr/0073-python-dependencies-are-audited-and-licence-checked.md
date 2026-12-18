@@ -93,5 +93,6 @@ The other three were numpy (`BSD-3-Clause AND 0BSD AND MIT AND Zlib AND CC0-1.0`
 * A uv bump that changes the preview JSON schema fails the audit with exit 2 until the wrapper is updated.
 * About 1.5% of advisories arrive unrated, by the 2026-12-18 export; each needs a person to read it and add an ignore row, or a fix.
 * A lock change must extend the census in the same change, or the test suite fails naming the package.
+* The census is keyed by package name, so a lock holding one package at two versions cannot be recorded; the checker would need a list form then.
 * `python_deps.py` and `py_deps_audit.py` share the lock reading and ignore-row validation in [`stunt_reel.lock_policy`](../../python/stunt_reel/lock_policy.py), so a change to either rule changes one file.
 * No scheduled run exists: an advisory published against an unchanged lock is reported only when a later run of the `deny` job meets it.

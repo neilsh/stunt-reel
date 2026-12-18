@@ -144,9 +144,12 @@ def problems(root: Path) -> list[str]:
     out: list[str] = []
     allow = allowed(root / "deny.toml")
     policy = _load(root / "python-deps.toml")
-    rows: list[dict[str, Any]] = [
-        {"name": name, **entry} for name, entry in (policy.get("package") or {}).items()
-    ]
+    rows: list[dict[str, Any]] = []
+    for entry_name, entry in (policy.get("package") or {}).items():
+        if not isinstance(entry, dict):
+            out.append(f"{entry_name}: [package] entry is not a table")
+            continue
+        rows.append({"name": entry_name, **entry})
     exceptions: list[dict[str, Any]] = policy.get("exception") or []
     excluded: list[dict[str, Any]] = policy.get("excluded") or []
 
@@ -165,12 +168,12 @@ def problems(root: Path) -> list[str]:
     row_set = set(row_keys)
     for name, version in locked:
         if (name, version) not in row_set:
-            out.append(f"{name} {version}: no [[package]] row in python-deps.toml")
+            out.append(f"{name} {version}: add a [package] entry in python-deps.toml")
     for row in rows:
         name = str(row.get("name") or "?")
         version = str(row.get("version") or "?")
         if (name, version) not in locked_set:
-            out.append(f"{name} {version}: [[package]] row has no locked match (stale)")
+            out.append(f"{name} {version}: [package] entry has no locked match (stale)")
 
     by_name: dict[str, dict[str, Any]] = {}
     for row in rows:
@@ -188,7 +191,7 @@ def problems(root: Path) -> list[str]:
             out.append(f"{name}: [[exception]] approval {approval!r} is not an issue URL")
         pkg_row = by_name.get(name)
         if pkg_row is None:
-            out.append(f"{name}: [[exception]] names a package with no [[package]] row")
+            out.append(f"{name}: [[exception]] names a package with no [package] entry")
         else:
             try:
                 used = set(_identifiers(str(pkg_row.get("expression") or "")))

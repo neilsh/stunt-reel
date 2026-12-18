@@ -101,6 +101,12 @@ def test_a_stale_row_fails(tmp_path: Path) -> None:
     assert any("ghost" in p and "stale" in p for p in problems)
 
 
+def test_a_non_table_package_entry_fails(tmp_path: Path) -> None:
+    entry = 'pkg = { version = "1.0", expression = "MIT", source = "License" }'
+    problems = _problems(tmp_path, ("python-deps.toml", entry, 'pkg = "1.0"'))
+    assert any("pkg" in p and "not a table" in p for p in problems)
+
+
 def test_a_version_mismatch_fails(tmp_path: Path) -> None:
     problems = _problems(tmp_path, ("python-deps.toml", 'version = "1.0"', 'version = "2.0"'))
     assert any("pkg" in p for p in problems)
