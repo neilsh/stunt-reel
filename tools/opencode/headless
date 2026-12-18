@@ -2,7 +2,8 @@
 # Run one opencode turn headless in the current directory, JSON events on stdout:
 #   tools/opencode/headless [opencode run options] "<prompt>"   (or - to read the prompt from stdin)
 #   tools/opencode/headless -s <sessionID> "<follow-up>"        resume a session
-# It applies tools/opencode/headless.json (default model opencode-go/deepseek-v4.1-flash, no
+# It applies tools/opencode/headless.json (default model opencode-go/deepseek-v4.1-flash, and
+# opencode-go/muse-ember-1.1 registered since the pinned catalogue lacks it; no
 # web fetch or search, no sharing) as OPENCODE_CONFIG_CONTENT, which opencode merges after any
 # project opencode.json (OPENCODE_CONFIG merges before it), so its denials hold under --auto; it
 # auto-approves every permission

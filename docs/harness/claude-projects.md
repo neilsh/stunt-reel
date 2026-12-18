@@ -27,8 +27,8 @@ Estimate a long device run's time and cost from its run ledger, not from one sam
 
 The [routing policy](../harness.md#policy-any-agent) applies, with these project defaults:
 
-* `light` work goes to dsh, or to a Haiku thread or subagent for lookups, sweeps, filing and mechanical edits.
-* `medium` work goes to dsh when its issue holds a [detailed plan](../../.agents/skills/running-unattended/loop-and-bounds.md#a-detailed-plan-before-dsh) (an `## Implementer brief (dsh-ready)` comment is one), otherwise to `Opus` at `medium`.
+* `light` work goes to Ember through opencode (dsh where opencode is unavailable), or to a Haiku thread or subagent for lookups, sweeps, filing and mechanical edits.
+* `medium` work goes to DeepSeek Flash through opencode (dsh where it is unavailable) when its issue holds a [detailed plan](../../.agents/skills/running-unattended/loop-and-bounds.md#a-detailed-plan-before-dsh) (an `## Implementer brief (dsh-ready)` comment is one), otherwise to `Opus` at `medium`.
 * Plans are written by `Opus`, or by `Fable` when the owner names it.
 
 ## Pull requests
