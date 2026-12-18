@@ -166,6 +166,11 @@ solid = true
 generator = "hedge"
 
 [[prop]]
+id = 0x0410
+solid = true
+generator = "landmark:pyramid"
+
+[[prop]]
 id = 0x0451
 generator = "ground:slab:stone"
 
@@ -969,6 +974,10 @@ pass_through = true
 generator = "swing:set"
 
 [[prop]]
+id = 0x3F4A
+solid = true
+
+[[prop]]
 id = 0x3F4B
 solid = true
 generator = "bin:trash"
@@ -1193,18 +1202,8 @@ solid = true
 generator = "landmark:arch:curve"
 
 [[prop]]
-id = 0x407B
-solid = true
-generator = "landmark:stones"
-
-[[prop]]
 id = 0x407C
 solid = true
-
-[[prop]]
-id = 0x407D
-solid = true
-generator = "landmark:stones"
 
 [[prop]]
 id = 0x4080

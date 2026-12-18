@@ -162,7 +162,6 @@ pub const GENERATORS: &[&str] = &[
     "landmark:drum",
     "landmark:fountain",
     "landmark:butte",
-    "landmark:stones",
     "landmark:head",
     "landmark:statue",
     "landmark:figure:dog",

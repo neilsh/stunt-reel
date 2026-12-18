@@ -40,7 +40,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "landmark:drum" => drum(m),
         "landmark:fountain" => fountain(m),
         "landmark:butte" => butte(m),
-        "landmark:stones" => stones(m),
         "landmark:head" => head(m),
         "landmark:statue" => statue(m),
         "landmark:figure:dog" => dog(m),
@@ -560,13 +559,6 @@ fn butte(mesh: &mut OpenModelMesh) {
         phase,
         ROOF_DARK,
     );
-}
-
-/// The standing stones: three upright slabs along `x`.
-fn stones(mesh: &mut OpenModelMesh) {
-    for (x0, x1, top) in [(0.0, 0.28, 0.85), (0.36, 0.64, 1.0), (0.72, 1.0, 0.75)] {
-        cuboid(mesh, [x0, 0.0, 0.0], [x1, top, 1.0], ISLAND_ROCK);
-    }
 }
 
 /// The carved head: a tall block head with a jutting brow and nose on a short neck.

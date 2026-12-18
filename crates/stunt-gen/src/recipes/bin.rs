@@ -1,7 +1,8 @@
-//! The bin recipe (#2576): an octagonal bin with a dark flat lid and a crate sign.
+//! The bin recipe (#2576): an octagonal bin with a dark flat lid and a crate sign, and a red
+//! drum with two pale hoops.
 //!
-//! It reuses the masses design's existing signage helper and preserves the authored proportions
-//! and colours.
+//! The trash can reuses the masses design's existing signage helper and preserves the authored
+//! proportions and colours.
 
 use serde::Deserialize;
 
@@ -11,6 +12,7 @@ use crate::prelude::*;
 use crate::recipes::building::{
     BuildingParams, MASSES, MASSES_FLOOR, Mass, build_masses, check_up_to,
 };
+use crate::solid::{BottomCap, PrismSpec, SideShading, prism, taper_box};
 
 /// The bin recipe.
 #[derive(Clone, Copy, Debug)]
@@ -22,6 +24,8 @@ pub struct Bin;
 pub enum Kind {
     /// A small octagonal tan bin with a dark lid and a crate sign.
     TrashCan,
+    /// A red drum with two pale hoops.
+    Drum,
 }
 
 /// What a bin row says.
@@ -41,18 +45,112 @@ impl Recipe for Bin {
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
-        build_masses(&design(*p), site, m);
+        match p.kind {
+            Kind::TrashCan => build_masses(&design(p.front.unwrap_or(Side::N)), site, m),
+            Kind::Drum => drum(site, m),
+        }
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
-        check_up_to(&design(*p), MASSES).map_err(RecipeError::from)
+        match p.kind {
+            Kind::TrashCan => {
+                check_up_to(&design(p.front.unwrap_or(Side::N)), MASSES).map_err(RecipeError::from)
+            }
+            Kind::Drum => Ok(()),
+        }
     }
 }
 
-/// The design of `p`.
-fn design(p: Params) -> BuildingParams {
-    match p.kind {
-        Kind::TrashCan => trash_can(p.front.unwrap_or(Side::N)),
+/// The design of a trash can facing `front`.
+fn design(front: Side) -> BuildingParams {
+    trash_can(front)
+}
+
+/// A red drum with two pale hoops.
+fn drum(site: &Site, m: &mut Model) {
+    let Ok(bounds) = site.box3() else {
+        return;
+    };
+    let mut budget = site.budget();
+    let centre = bounds.center();
+    let size = bounds.size();
+    let low = bounds.min()[1];
+    let height = size[1];
+    let half_width = 0.5 * size[0];
+    let half_depth = 0.5 * size[2];
+    let bands = [
+        (0.00, 0.18, swatch::RED),
+        (0.18, 0.24, swatch::WALL),
+        (0.24, 0.76, swatch::RED),
+        (0.76, 0.82, swatch::WALL),
+        (0.82, 0.98, swatch::RED),
+    ];
+    for (index, &(y0, y1, colour)) in bands.iter().enumerate() {
+        let Ok(band) = Box3::from_min_max(
+            [
+                centre[0] - half_width,
+                low + y0 * height,
+                centre[2] - half_depth,
+            ],
+            [
+                centre[0] + half_width,
+                low + y1 * height,
+                centre[2] + half_depth,
+            ],
+        ) else {
+            continue;
+        };
+        let solid = prism(PrismSpec {
+            sides: 12,
+            top_radius: 1.0,
+            phase_radians: std::f32::consts::PI / 12.0,
+            side_shading: SideShading::Faceted,
+            bottom_cap: if index == 0 {
+                BottomCap::Capped
+            } else {
+                BottomCap::Open
+            },
+        })
+        .fit_box(band);
+        let mut child = Model::new();
+        child.add(solid, colour, Look::Flat);
+        m.try_add(&mut budget, child);
+    }
+    let Ok(lid_box) = Box3::from_min_max(
+        [
+            centre[0] - 0.92 * half_width,
+            low + 0.98 * height,
+            centre[2] - 0.92 * half_depth,
+        ],
+        [
+            centre[0] + 0.92 * half_width,
+            low + 1.00 * height,
+            centre[2] + 0.92 * half_depth,
+        ],
+    ) else {
+        return;
+    };
+    let lid = prism(PrismSpec {
+        sides: 12,
+        top_radius: 1.0,
+        phase_radians: std::f32::consts::PI / 12.0,
+        side_shading: SideShading::Faceted,
+        bottom_cap: BottomCap::Open,
+    })
+    .fit_box(lid_box);
+    let mut child = Model::new();
+    child.add(lid, swatch::DARK_RED, Look::Flat);
+    m.try_add(&mut budget, child);
+    // Below one prism's triangles, keep a recognisable ten-triangle box so the model still
+    // fills its box at the floor.
+    if m.bounds().is_none() {
+        let mut child = Model::new();
+        child.add(
+            taper_box([0.0; 4], false).fit_box(bounds),
+            swatch::RED,
+            Look::Flat,
+        );
+        m.try_add(&mut budget, child);
     }
 }
 
@@ -79,6 +177,7 @@ fn trash_can(front: Side) -> BuildingParams {
 mod tests {
     use super::*;
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use stunt_core::world::OpenModelMesh;
 
     #[test]
     fn bin_fills_its_box_within_its_budget() {
@@ -98,14 +197,64 @@ mod tests {
     }
 
     #[test]
+    fn drum_fills_its_box_within_its_budget() {
+        let cases = [recipe_case("drum", r#"{ kind = "drum" }"#)];
+        check_recipe::<Bin>(
+            &cases,
+            &[(210, 0), (2500, 1)],
+            CheckOpts {
+                fit: Bin::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    fn drum_mesh(size: [f32; 3]) -> OpenModelMesh {
+        let site = Site {
+            size,
+            seed: 0,
+            budget: 2500,
+        };
+        let mut m = Model::new();
+        Bin::build(
+            &Params {
+                kind: Kind::Drum,
+                front: None,
+            },
+            &site,
+            &mut m,
+        );
+        m.finish_with(size, Bin::FIT)
+    }
+
+    #[test]
+    fn the_drum_has_two_hoops() {
+        let size = [2.0, 2.0, 2.0];
+        let mesh = drum_mesh(size);
+        let wall = swatch::WALL.0;
+        let mut hoops = [0usize; 2];
+        for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+            for (p, colour) in corners.iter().zip(colours) {
+                if *colour != wall {
+                    continue;
+                }
+                let f = p[1] / size[1];
+                if (0.18 - 1e-4..=0.24 + 1e-4).contains(&f) {
+                    hoops[0] += 1;
+                } else if (0.76 - 1e-4..=0.82 + 1e-4).contains(&f) {
+                    hoops[1] += 1;
+                } else {
+                    panic!("wall-painted vertex at y fraction {f} outside the two hoops");
+                }
+            }
+        }
+        assert!(hoops[0] > 0, "the lower hoop is painted");
+        assert!(hoops[1] > 0, "the upper hoop is painted");
+    }
+
+    #[test]
     fn bin_design_validates_under_the_masses_cap() {
-        check_up_to(
-            &design(Params {
-                kind: Kind::TrashCan,
-                front: Some(Side::N),
-            }),
-            MASSES,
-        )
-        .unwrap();
+        check_up_to(&design(Side::N), MASSES).unwrap();
     }
 }
