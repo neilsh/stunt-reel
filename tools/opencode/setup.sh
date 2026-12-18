@@ -95,7 +95,7 @@ install() {
 # A live run against OpenCode Go in a scratch repository: a first turn writes ok.txt, and a
 # resumed turn appends to it. Unlike --smoke it calls the model, so it needs opencode.ai
 # reachable and a key (the cloud proxy's, or OPENCODE_API_KEY), and its exit status says
-# whether both turns worked.
+# whether the first turn worked; the printed resume=yes|no says whether the resume did.
 live() {
     local d sid headless
     headless="$PWD/tools/opencode/headless"
