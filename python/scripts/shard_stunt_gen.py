@@ -11,13 +11,15 @@ not exist yet.
 A comment block directly above a row moves with the row; one set off by blank lines between rows
 is a section note and goes to the head of the next row's shard.
 
-A branch that still carries the old file runs this once after merging ``main`` (keep the branch's
-``stunt-gen.toml`` when the merge stops on its deletion).
+A branch that still carries the old file runs this once while merging ``main``, before committing
+the merge: git may fold the old file's rows into a shard by rename detection, so first take
+``main``'s shards and the branch's old file (``git checkout MERGE_HEAD -- data/open/packs/stunt-gen/``
+and ``git checkout HEAD -- data/open/packs/stunt-gen.toml``).
 The script then applies only the branch's own changes, compared with the old file at the fork
 point (``--base``, by default the merge-base of ``HEAD`` and ``origin/main``): a row the branch
 added or edited goes to its shard, a row it deleted leaves its shard, and a row it left untouched
 stays as ``main`` has it.
-A row both sides changed is refused.
+A row both sides changed, or one the branch edited and ``main`` deleted, is refused.
 """
 
 from __future__ import annotations
@@ -186,6 +188,8 @@ def main() -> int:
             changed += 1
         elif mine is not None:
             continue
+        elif old is not None:
+            raise SystemExit(f"id {row.id:#06X}: the branch edited it and main deleted it")
         else:
             added += 1
         seen[row.id] = row

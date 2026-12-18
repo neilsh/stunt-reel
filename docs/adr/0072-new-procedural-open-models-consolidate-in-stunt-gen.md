@@ -17,7 +17,7 @@ At the same time, moving 22k lines of legacy `open_model_gen` code directly into
 ## Decision
 
 * **Consolidate all new procedural models and parts in `stunt-gen`.**
-  All new procedural open-model families, recipes, and reusable parts live in `crates/stunt-gen/` and ship as `[[recipe]]` rows in the `stunt-gen` pack, `data/open/packs/stunt-gen/<recipe>.toml` (one file per recipe since #2782).
+  All new procedural open-model families, recipes, and reusable parts live in `crates/stunt-gen/` and ship as `[[recipe]]` rows in `data/open/packs/stunt-gen.toml`.
   `crates/stunt-core/src/world/open_model_gen/` (with `open_model_vehicle.rs` and `open_model_person.rs`) is soft-frozen, enforced by review rather than a shrink-only CI gate.
   Any new or changed model shape for an open-model row, including a geometry fix to a shape a legacy generator already draws, is a `stunt-gen` recipe.
   The legacy code keeps only two kinds of change: a data-only rebinding of a `data/open/props/` row to a generator name that already exists, and a narrow defect fix that leaves every other user of that generator unchanged.

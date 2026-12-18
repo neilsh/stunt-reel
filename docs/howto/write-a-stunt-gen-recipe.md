@@ -101,7 +101,7 @@ A row you add or change under `data/open/props/` must sit in the file `group_of`
 
 ### Files a family PR touches
 
-A family PR's rows and code sit in files of its own, so parallel family PRs meet only in the two name-ordered lists below (#2780):
+A family PR's rows and code sit in files of its own, so parallel family PRs meet only in the two name-ordered lists below and in the `data/open/props/` group files whose rows they retire (#2780):
 
 - its recipe module, `crates/stunt-gen/src/recipes/<name>.rs` or `<name>/`;
 - its row file, `data/open/packs/stunt-gen/<name>.toml`: only `[[recipe]]` rows whose `recipe` is `<name>`, ascending by id, with the family's notes in the file's header comment rather than a new bullet in `data/open/props/README.md`;
@@ -111,7 +111,7 @@ It also adds one line each to `register_recipes!` (`recipe.rs`) and `recipes/mod
 A change to a shared part, gate or the loader lands first in its own small PR.
 The loader refuses a row in another recipe's file, ids out of order, and an id in two files (`parse_pack_dir` in [`prop_assets.rs`](../../crates/stunt-scene/src/prop_assets.rs)).
 A branch made before #2782 that still edits `data/open/packs/stunt-gen.toml` crosses over once: `git merge origin/main`, then, since git may merge the old file's rows into a shard by rename detection, take main's shards and the branch's old file (`git checkout MERGE_HEAD -- data/open/packs/stunt-gen/` and `git checkout HEAD -- data/open/packs/stunt-gen.toml`) and run `mise exec -- uv run python/scripts/shard_stunt_gen.py`.
-The script applies only the branch's own row changes since its fork point (added, edited and deleted rows) and refuses a row both sides changed.
+The script applies only the branch's own row changes since its fork point (added, edited and deleted rows) and refuses a row both sides changed or one main deleted that the branch edited.
 
 ## 8. Show three sample rows first
 
