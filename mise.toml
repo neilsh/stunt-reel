@@ -871,6 +871,14 @@ description = "[gate] Check dependency advisories, licenses, and sources"
 run = "cargo deny check"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.audit-py]
+description = "[gate] Audit uv.lock against OSV advisories, failing on high or critical (online; CI's deny job runs it)"
+run = "python python/scripts/py_deps_audit.py"
+
+[tasks.py-licences]
+description = "[gate] Check every uv.lock package's licence against deny.toml and python-deps.toml (offline; the test suite runs it too)"
+run = "python python/scripts/python_deps.py"
+
 [tasks.doc]
 depends = ["ensure"]
 description = "[gate] Build rustdoc with warnings denied"

@@ -10,8 +10,8 @@ First pass: Rust workspace declarations (including target-specific ones, with
 workspace inheritance charged to the consuming crate), the Python ``[project]``
 dependencies and dependency groups in ``pyproject.toml``, and ``site/package.json``.
 ``mise.toml`` tool pins and the ``tools/*`` npm projects are out of scope.
-Licence checking stays with cargo-deny (Rust) and issue #2599 (Python); this
-module checks admission only.
+Licence checking stays with cargo-deny (Rust) and python-deps.toml (ADR 0073)
+for Python; this module checks admission only.
 """
 
 from __future__ import annotations
