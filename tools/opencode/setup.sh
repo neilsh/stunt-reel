@@ -6,11 +6,11 @@
 #   setup.sh --live     run two real headless turns (see live below)
 # --install and --smoke each print one `[opencode-setup] ...` line, `opencode <version> ready`
 # only when every smoke check passes, and always exit 0: no later setup step depends on opencode.
-# The install is locked: package.json pins the opencode-linux-x64 binary package exactly and
-# package-lock.json records its tarball's integrity, so `npm ci --ignore-scripts` installs
-# nothing unrecorded and runs no lifecycle script. It skips the opencode-ai wrapper package,
-# whose postinstall only copies a platform binary into place, and whose optional dependencies
-# would fetch four 200 MB builds; the one pinned build needs an AVX2 CPU.
+# The install is locked: package.json pins the @opencode/cli-linux-x64 binary package exactly
+# and package-lock.json records its tarball's integrity, so `npm ci --ignore-scripts` installs
+# nothing unrecorded and runs no lifecycle script. It skips the @opencode/cli wrapper package,
+# whose postinstall picks a platform build (AVX2, baseline or musl) and copies it into place,
+# and whose optional dependencies list twelve builds; the one pinned build needs an AVX2 CPU.
 set -uo pipefail
 cd "$(dirname "$0")/../.."
 
@@ -19,15 +19,18 @@ PREFIX=/opt/opencode
 LOCK=/opt/opencode.lock
 LINK=/usr/local/bin/opencode
 
-BIN="$PREFIX/node_modules/opencode-linux-x64/bin/opencode"
+BIN="$PREFIX/node_modules/@opencode/cli-linux-x64/bin/opencode"
 
-pin() { node -p "require('./tools/opencode/package.json').dependencies['opencode-linux-x64']" 2>/dev/null; }
+pin() { node -p "require('./tools/opencode/package.json').dependencies['@opencode/cli-linux-x64']" 2>/dev/null; }
+
+# `opencode --version` prints `opencode vX.Y.Z`; this keeps the bare version.
+bare_version() { local v; v="$("$@" --version 2>/dev/null)" || true; v="${v##* }"; echo "${v#v}"; }
 
 smoke_state() {
     local want="${1:-}" version
     [ -n "$want" ] || want="$(pin)"
     if [ -z "$want" ]; then
-        echo "opencode unavailable: cannot read the opencode-linux-x64 pin from tools/opencode/package.json"
+        echo "opencode unavailable: cannot read the @opencode/cli-linux-x64 pin from tools/opencode/package.json"
         return 0
     fi
     if [ ! -e "$LINK" ]; then
@@ -38,10 +41,10 @@ smoke_state() {
         fi
         return 0
     fi
-    version="$(env PATH=/usr/local/bin:/usr/bin:/bin OPENCODE_DISABLE_AUTOUPDATE=1 opencode --version 2>/dev/null || true)"
+    version="$(bare_version env PATH=/usr/local/bin:/usr/bin:/bin OPENCODE_DISABLE_AUTOUPDATE=1 opencode)"
     if [ "$version" != "$want" ]; then
         if ! grep -qw avx2 /proc/cpuinfo 2>/dev/null; then
-            echo "opencode unavailable: this CPU lacks AVX2, which the pinned opencode-linux-x64 build needs"
+            echo "opencode unavailable: this CPU lacks AVX2, which the pinned @opencode/cli-linux-x64 build needs"
             return 0
         fi
         echo "opencode unavailable: opencode from /usr/local/bin reports '${version}', expected $want"
@@ -67,7 +70,7 @@ install() {
             echo "[opencode-setup] $(smoke_state "$want")"
             return 0
         fi
-        if [ -x "$BIN" ] && [ "$("$BIN" --version 2>/dev/null)" = "$want" ]; then
+        if [ -x "$BIN" ] && [ "$(bare_version "$BIN")" = "$want" ]; then
             :
         else
             local try

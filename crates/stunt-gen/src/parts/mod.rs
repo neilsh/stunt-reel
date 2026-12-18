@@ -5,6 +5,7 @@
 //! [`roof::RoofModel`]). A part enters here when a recipe uses it, or when a decided plan names the
 //! recipes that will (the structural parts, #2755).
 
+pub mod arcade;
 pub mod bands;
 pub mod cable;
 pub mod curved_band;

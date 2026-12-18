@@ -72,6 +72,12 @@ pub fn cable(
     model
 }
 
+/// A straight square member of half-width `half` from `a` to `b`: 12 triangles, one solid.
+#[must_use]
+pub fn strut(a: [f32; 3], b: [f32; 3], half: f32, colour: Colour) -> Model {
+    cable(a, b, 0.0, half, Detail::from_budget(0), colour)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -116,6 +122,36 @@ mod tests {
             b.min()[0] >= -0.05 - 1e-5 && b.max()[0] <= 0.05 + 1e-5,
             "{b:?}"
         );
+    }
+
+    #[test]
+    fn a_strut_is_one_straight_member() {
+        let a = [1.0, 2.0, 3.0];
+        let b = [5.0, 2.0, 1.0];
+        let half = 0.05;
+        let model = strut(a, b, half, DARK);
+        assert_eq!(model.tris(), 12, "a strut is one beam");
+        assert_closed(&model);
+        let bounds = model.bounds().expect("a strut");
+        for (axis, ((&lo, &hi), (&start, &end))) in bounds
+            .min()
+            .iter()
+            .zip(bounds.max().iter())
+            .zip(a.iter().zip(b.iter()))
+            .enumerate()
+        {
+            assert!(
+                lo <= start && start <= hi,
+                "axis {axis}: {start} in {lo}..={hi}"
+            );
+            assert!(lo <= end && end <= hi, "axis {axis}: {end} in {lo}..={hi}");
+            let want_lo = start.min(end) - half - 1e-5;
+            let want_hi = start.max(end) + half + 1e-5;
+            assert!(lo >= want_lo && hi <= want_hi, "axis {axis}: {lo}..={hi}");
+        }
+        let p = [1.0, 2.0, 3.0];
+        assert_eq!(strut(p, p, half, DARK).tris(), 0, "zero length is empty");
+        assert_eq!(strut(a, b, 0.0, DARK).tris(), 0, "zero half is empty");
     }
 
     #[test]
