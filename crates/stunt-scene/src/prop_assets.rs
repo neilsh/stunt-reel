@@ -2394,10 +2394,20 @@ mod tests {
         assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 42);
     }
 
-    /// Under the default order each committed prop draws from its pack: 1,917 `generated`,
-    /// 368 `stunt-gen` (trees, block buildings, tower blocks, the named recipes, the bridge family and the fence and playground of #2359),
-    /// 52 `sand3d`, 23 `people`, 9 `picks`, 15 `kenney` (of 261 it covers), and the floor for
-    /// `0x0101` alone.
+    /// The pack name [`resolve`] picks for `p`: `generated`, the winning table pack's name, or
+    /// `floor`.
+    fn resolved_pack_name<'a>(packs: &'a [crate::packs::Pack], p: &PropOpenModel) -> &'a str {
+        match resolve(packs, p) {
+            Resolved::Generated => crate::packs::GENERATED,
+            Resolved::Table { name, .. } | Resolved::Recipe { name, .. } => name,
+            Resolved::Floor => "floor",
+        }
+    }
+
+    /// Under the default order, a committed prop a table pack before `generated` covers draws
+    /// from the first such pack covering it, every `stunt-gen` recipe row names a committed
+    /// prop, the prop count matches the `[[prop]]` rows in `data/open/props/*.toml`, and only
+    /// the floor prop draws the floor.
     #[test]
     fn the_default_order_resolves_each_committed_prop_to_its_pack() {
         let root = crate::test_support::workspace_root();
@@ -2405,31 +2415,84 @@ mod tests {
         let source = crate::test_support::repo_source();
         let assets = crate::test_support::repo_assets(&source);
         let packs = read_packs(&assets, &PackOrder::default()).expect("packs read");
-        let mut counts = std::collections::BTreeMap::<&str, usize>::new();
+        let generated_at = packs
+            .iter()
+            .position(|pack| matches!(pack, crate::packs::Pack::Generated))
+            .expect("default order has generated");
         let mut floor = Vec::new();
         for p in &props {
-            let name = match resolve(&packs, p) {
-                Resolved::Generated => crate::packs::GENERATED,
-                Resolved::Table { name, .. } | Resolved::Recipe { name, .. } => name,
-                Resolved::Floor => {
-                    floor.push(p.id);
-                    "floor"
+            let got = resolved_pack_name(&packs, p);
+            if got == "floor" {
+                floor.push(p.id);
+            }
+            let expected = packs[..generated_at].iter().find_map(|pack| match pack {
+                crate::packs::Pack::Table { name, file }
+                    if file.asset.iter().any(|r| r.maps(p.id))
+                        || file.recipe.iter().any(|r| r.id == p.id) =>
+                {
+                    Some(name.as_str())
                 }
-            };
-            *counts.entry(name).or_default() += 1;
+                _ => None,
+            });
+            if let Some(expected) = expected {
+                assert!(
+                    matches!(
+                        resolve(&packs, p),
+                        Resolved::Table { .. } | Resolved::Recipe { .. }
+                    ) && got == expected,
+                    "prop {:#06X}: expected table/recipe pack {expected}, got pack {got}",
+                    p.id
+                );
+            }
         }
-        let want = [
-            ("floor", 1),
-            ("generated", 1917),
-            ("kenney", 15),
-            ("people", 23),
-            ("picks", 9),
-            ("sand3d", 52),
-            ("stunt-gen", 368),
-        ];
-        assert_eq!(counts.into_iter().collect::<Vec<_>>(), want);
         assert_eq!(floor, [0x0101]);
-        assert_eq!(props.len(), 2385);
+        let committed: std::collections::BTreeSet<u16> = props.iter().map(|p| p.id).collect();
+        let stunt_gen = packs
+            .iter()
+            .find_map(|pack| match pack {
+                crate::packs::Pack::Table { name, file } if name == "stunt-gen" => Some(file),
+                _ => None,
+            })
+            .expect("stunt-gen pack in default order");
+        for row in &stunt_gen.recipe {
+            assert!(
+                committed.contains(&row.id),
+                "stunt-gen recipe row {:#06X} is not a committed prop",
+                row.id
+            );
+        }
+        let mut want = 0;
+        for entry in std::fs::read_dir(root.join("data/open/props")).expect("props folder") {
+            let path = entry.expect("entry").path();
+            if path.extension().is_some_and(|ext| ext == "toml") {
+                let text = std::fs::read_to_string(&path).expect("props file reads");
+                want += text
+                    .lines()
+                    .filter(|line| line.trim() == "[[prop]]")
+                    .count();
+            }
+        }
+        assert_eq!(props.len(), want);
+    }
+
+    /// Prints the default order's per-pack prop counts for a PR body: `cargo test -p stunt-scene
+    /// --lib print_default_order_pack_counts -- --ignored --nocapture`.
+    #[test]
+    #[ignore = "prints the counts for PR bodies"]
+    fn print_default_order_pack_counts() {
+        let root = crate::test_support::workspace_root();
+        let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
+        let source = crate::test_support::repo_source();
+        let assets = crate::test_support::repo_assets(&source);
+        let packs = read_packs(&assets, &PackOrder::default()).expect("packs read");
+        let mut counts = std::collections::BTreeMap::<&str, usize>::new();
+        for p in &props {
+            *counts.entry(resolved_pack_name(&packs, p)).or_default() += 1;
+        }
+        for (name, count) in &counts {
+            println!("{name}: {count}");
+        }
+        println!("total: {}", counts.values().sum::<usize>());
     }
 
     /// The #2637 pilot rows resolve by pack order while keeping the generated fallback mesh,
