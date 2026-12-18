@@ -317,3 +317,157 @@ pub(super) fn bulldog_cafe(b: Box3, budget: &mut Budget, m: &mut Model) {
         );
     }
 }
+
+/// Adds a fluted, tapering column over the shares `y` of the height of `b`: a `lobes`-toothed star
+/// whose valleys sit at `depth` of its radius, scaled from the share `scale[0]` of the box's
+/// half-extents at the bottom to `scale[1]` at the top, when `budget` can pay.
+fn add_fluted(
+    m: &mut Model,
+    budget: &mut Budget,
+    b: Box3,
+    y: [f32; 2],
+    scale: [f32; 2],
+    (lobes, depth): (usize, f32),
+    colour: Colour,
+) {
+    let [cx, _, cz] = b.point_at([0.5, 0.0, 0.5]);
+    let (rx, rz) = (0.5 * b.width(), 0.5 * b.length());
+    let points: Vec<[f32; 2]> = (0..2 * lobes)
+        .map(|k| {
+            let angle = std::f32::consts::PI * k as f32 / lobes as f32;
+            let r = if k % 2 == 0 { 1.0 } else { depth };
+            [cx + rx * r * angle.cos(), cz + rz * r * angle.sin()]
+        })
+        .collect();
+    let (y0, y1) = (
+        b.point_at([0.0, y[0], 0.0])[1],
+        b.point_at([0.0, y[1], 0.0])[1],
+    );
+    if let Ok(profile) = Profile::poly(&points)
+        && let Ok(solid) = Solid::extrude(&profile, Axis::Y, y0..y1, Caps::Both)
+    {
+        let tapered = solid.map(|[x, py, z]| {
+            let t = (py - y0) / (y1 - y0);
+            let k = scale[0] + (scale[1] - scale[0]) * t;
+            [cx + (x - cx) * k, py, cz + (z - cz) * k]
+        });
+        add(m, budget, tapered, colour);
+    }
+}
+
+/// Devils Tower in `b`: the Wyoming laccolith, a tapering mass of near-vertical fluted
+/// columns standing on a skirt of fallen boulders, its top flat and grassy.
+/// Spends `budget` in the order below, so the last pieces drop first.
+pub(super) fn devils_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
+    add_fluted(
+        m,
+        budget,
+        b,
+        [0.0, 0.96],
+        [0.88, 0.64],
+        (16, 0.9),
+        swatch::ROCK,
+    );
+    add_fluted(
+        m,
+        budget,
+        b,
+        [0.0, 0.30],
+        [1.0, 0.70],
+        (12, 0.97),
+        swatch::ROCK.darker(0.2),
+    );
+    add_fluted(
+        m,
+        budget,
+        b,
+        [0.96, 1.0],
+        [0.62, 0.60],
+        (16, 0.9),
+        swatch::GRASS,
+    );
+    add_fluted(
+        m,
+        budget,
+        b,
+        [0.10, 0.80],
+        [0.90, 0.69],
+        (8, 0.93),
+        swatch::ROCK.lighter(0.12),
+    );
+}
+
+/// A moai in `b`, facing `+z`: one of the Easter Island statues, a tall head of volcanic tuff on a
+/// torso block, with a heavy brow over deep eye sockets, a long straight nose, thin lips, a
+/// jutting chin, long ears and slim arms bent to the belly.
+/// Spends `budget` in the order below, so the last pieces drop first.
+pub(super) fn moai(b: Box3, budget: &mut Budget, m: &mut Model) {
+    let tuff = swatch::ROCK;
+    add_side(
+        m,
+        budget,
+        b,
+        &[
+            [0.40, 0.28],
+            [1.00, 0.34],
+            [1.00, 0.64],
+            [0.86, 0.78],
+            [0.78, 0.74],
+            [0.60, 0.94],
+            [0.55, 0.80],
+            [0.50, 0.84],
+            [0.47, 0.78],
+            [0.42, 0.88],
+            [0.40, 0.62],
+        ],
+        [0.14, 0.86],
+        tuff,
+    );
+    add_taper(
+        m,
+        budget,
+        b,
+        [0.04, 0.0, 0.12],
+        [0.96, 0.44, 0.88],
+        [0.06, 0.06, 0.06, 0.06],
+        tuff.darker(0.1),
+    );
+    for cx in [0.30f32, 0.70] {
+        add_box(
+            m,
+            budget,
+            b,
+            [cx - 0.09, 0.745, 0.70],
+            [cx + 0.09, 0.80, 0.78],
+            tuff.darker(0.45),
+        );
+    }
+    for (lo, hi) in [(0.07, 0.15), (0.85, 0.93)] {
+        add_box(
+            m,
+            budget,
+            b,
+            [lo, 0.50, 0.40],
+            [hi, 0.80, 0.52],
+            tuff.darker(0.1),
+        );
+    }
+    for (lo, hi) in [(0.10, 0.22), (0.78, 0.90)] {
+        add_box(
+            m,
+            budget,
+            b,
+            [lo, 0.08, 0.83],
+            [hi, 0.34, 0.90],
+            tuff.lighter(0.1),
+        );
+    }
+    add_box(
+        m,
+        budget,
+        b,
+        [0.30, 0.18, 0.86],
+        [0.70, 0.25, 0.93],
+        tuff.lighter(0.1),
+    );
+}

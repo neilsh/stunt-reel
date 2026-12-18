@@ -23,6 +23,12 @@ pub enum Kind {
     /// patches and drooping jowls, rose ears, and the pipe at the jaw.
     /// The proportions fitted to the box, the colours and the lack of lettering are our choice.
     BulldogCafe,
+    /// Devils Tower, the laccolith in Wyoming: a flat-topped mass of fluted near-vertical
+    /// columns that tapers a little toward the top, on a skirt of fallen boulders.
+    DevilsTower,
+    /// A moai, one of the Easter Island statues: a tall head of volcanic tuff with a heavy brow, a
+    /// long nose, thin lips and a jutting chin on a torso block, arms bent to the belly.
+    Moai,
 }
 
 /// What a landmark row says.
@@ -45,6 +51,8 @@ impl Recipe for Landmark {
         let mut budget = site.budget();
         match p.kind {
             Kind::BulldogCafe => figures::bulldog_cafe(bounds, &mut budget, m),
+            Kind::DevilsTower => figures::devils_tower(bounds, &mut budget, m),
+            Kind::Moai => figures::moai(bounds, &mut budget, m),
         }
     }
 
@@ -86,14 +94,22 @@ mod tests {
     use crate::testing::{CheckOpts, check_recipe, recipe_case, toml_row};
 
     const PARAMS: &str = r#"{ kind = "bulldog_cafe" }"#;
+    const TOWER: &str = r#"{ kind = "devils_tower" }"#;
+    const MOAI: &str = r#"{ kind = "moai" }"#;
     const SIZE: [f32; 3] = [3.9, 4.88, 7.81];
+    const TOWER_SIZE: [f32; 3] = [96.7, 93.8, 85.9];
+    const MOAI_SIZE: [f32; 3] = [0.22, 1.22, 0.44];
 
     #[test]
     fn landmark_fills_its_box_within_its_budget() {
-        let cases = [recipe_case("bulldog_cafe", PARAMS)];
+        let cases = [
+            recipe_case("bulldog_cafe", PARAMS),
+            recipe_case("devils_tower", TOWER),
+            recipe_case("moai", MOAI),
+        ];
         check_recipe::<Landmark>(
             &cases,
-            &[(182, 0)],
+            &[(182, 0), (56, 0), (44, 0)],
             CheckOpts {
                 fit: Landmark::FIT,
                 closed_solids: false,
@@ -184,6 +200,54 @@ mod tests {
                         && corners.iter().all(|corner| corner[1] < top)
                 }),
             "no glass triangle below 0.4 of the height"
+        );
+    }
+
+    /// The widest reach from the axis of the triangles' corners whose height is in `lo..hi` of `h`.
+    fn reach(mesh: &stunt_core::world::OpenModelMesh, h: f32, lo: f32, hi: f32) -> f32 {
+        mesh.triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter())
+            .filter(|c| (lo * h..hi * h).contains(&c[1]))
+            .map(|c| c[0].hypot(c[2]))
+            .fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn devils_tower_tapers_and_stands_on_a_wider_skirt() {
+        let site = Site {
+            size: TOWER_SIZE,
+            seed: 1,
+            budget: 560,
+        };
+        let mesh = build_row("landmark", toml_row(TOWER), &site).unwrap();
+        let h = TOWER_SIZE[1];
+        let foot = reach(&mesh, h, 0.0, 0.05);
+        let top = reach(&mesh, h, 0.95, 1.01);
+        assert!(top < 0.7 * foot, "top {top} against foot {foot}");
+        let waist = reach(&mesh, h, 0.45, 0.55);
+        assert!(waist < 0.9 * foot, "waist {waist} against foot {foot}");
+    }
+
+    #[test]
+    fn the_moai_nose_juts_from_the_middle_of_its_face() {
+        let site = Site {
+            size: MOAI_SIZE,
+            seed: 1,
+            budget: 440,
+        };
+        let mesh = build_row("landmark", toml_row(MOAI), &site).unwrap();
+        let h = MOAI_SIZE[1];
+        let tip = mesh
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter())
+            .max_by(|a, b| a[2].total_cmp(&b[2]))
+            .unwrap();
+        assert!(
+            (0.5 * h..0.7 * h).contains(&tip[1]),
+            "front-most corner at height {} of {h}",
+            tip[1]
         );
     }
 }

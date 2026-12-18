@@ -152,7 +152,6 @@ names = [
     "landmark:arch",
     "landmark:arch:curve",
     "landmark:figure:sphinx",
-    "landmark:head",
     "landmark:pagoda",
     "landmark:skyscraper:twin",
     "landmark:stadium",

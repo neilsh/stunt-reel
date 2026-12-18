@@ -34,9 +34,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "landmark:stadium" => stadium(m),
         "landmark:ring:5" => pentagon_ring(m),
         "landmark:fountain" => fountain(m),
-        "landmark:butte" => butte(m),
         "landmark:stones" => stones(m),
-        "landmark:head" => head(m),
         "landmark:statue" => statue(m),
         "landmark:figure:sphinx" => sphinx(m),
         "landmark:platform:oil" => oil_platform(m),
@@ -468,43 +466,11 @@ fn fountain(mesh: &mut OpenModelMesh) {
     cuboid(mesh, [0.3, 0.62, 0.3], [0.7, 1.0, 0.7], WALL_TAN);
 }
 
-/// The butte: a steep rock mesa with a darker crater floor on top.
-fn butte(mesh: &mut OpenModelMesh) {
-    let phase = core::f32::consts::PI / 8.0;
-    let r = 0.5 / phase.cos();
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (r, 0.3),
-        (0.0, 0.96),
-        8,
-        phase,
-        ISLAND_ROCK,
-    );
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.24, 0.2),
-        (0.96, 1.0),
-        8,
-        phase,
-        ROOF_DARK,
-    );
-}
-
 /// The standing stones: three upright slabs along `x`.
 fn stones(mesh: &mut OpenModelMesh) {
     for (x0, x1, top) in [(0.0, 0.28, 0.85), (0.36, 0.64, 1.0), (0.72, 1.0, 0.75)] {
         cuboid(mesh, [x0, 0.0, 0.0], [x1, top, 1.0], ISLAND_ROCK);
     }
-}
-
-/// The carved head: a tall block head with a jutting brow and nose on a short neck.
-fn head(mesh: &mut OpenModelMesh) {
-    cuboid(mesh, [0.1, 0.0, 0.1], [0.9, 0.2, 0.7], ISLAND_ROCK);
-    cuboid(mesh, [0.0, 0.2, 0.0], [1.0, 0.9, 0.7], ISLAND_ROCK);
-    cuboid(mesh, [0.05, 0.9, 0.05], [0.95, 1.0, 0.65], ISLAND_ROCK);
-    cuboid(mesh, [0.35, 0.45, 0.7], [0.65, 0.75, 1.0], ISLAND_ROCK);
 }
 
 /// The statue: a stepped pedestal, a robed figure and a raised arm.
