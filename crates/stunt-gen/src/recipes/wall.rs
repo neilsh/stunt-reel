@@ -8,6 +8,7 @@ use core::f32::consts::PI;
 
 use serde::Deserialize;
 
+use crate::parts::arcade::{Arcade, Head, arcade};
 use crate::prelude::*;
 use crate::recipes::building::{
     BuildingParams, MASSES, MASSES_FLOOR, Mass, build_masses, check_up_to,
@@ -30,6 +31,12 @@ pub enum Kind {
     Flat,
     /// A small stage with a floor, painted back wall, wing flats and footlights.
     MuralStage,
+    /// A roofless gabled house shell with window holes and a floor.
+    RuinShell,
+    /// A ruined wall with a round-headed doorway and a stepped return.
+    RuinArch,
+    /// A brick chimney stack with a fireplace on a hearth beside a low broken wall.
+    RuinChimney,
 }
 
 /// A flat's canvas colour.
@@ -40,10 +47,24 @@ pub enum Style {
     Olive,
     /// A brick-red canvas.
     Brick,
+    /// Grey stone ruin walls.
+    Grey,
+    /// Grey-brown ruin walls.
+    Brown,
+    /// Dark brown ruin walls.
+    Dark,
+}
+
+/// A ground feature a wall row may ask for.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Feature {
+    /// A green lawn under the whole box.
+    Lawn,
 }
 
 /// What a wall row says.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Params {
     /// Which wall it is.
@@ -51,9 +72,12 @@ pub struct Params {
     /// The side its doorway faces; `+z` when absent.
     #[serde(default)]
     pub front: Option<Side>,
-    /// The flat's canvas colour; required for `flat`, rejected for every other kind.
+    /// The flat's canvas colour or the ruin shell's wall colour; required for `flat`, rejected for other kinds.
     #[serde(default)]
     pub style: Option<Style>,
+    /// Ground features; only `ruin_shell` takes `lawn`.
+    #[serde(default)]
+    pub features: Vec<Feature>,
 }
 
 /// The mountain picture's sky.
@@ -80,6 +104,32 @@ const MURAL_WALL: Colour = Colour::hex(0x84_5c_40);
 const WING: Colour = Colour::hex(0xa8_80_58);
 /// The mural stage's footlights.
 const LAMP: Colour = Colour::hex(0xd8_b0_40);
+/// Grey stone ruin walls.
+const RUIN_GREY: Colour = Colour::hex(0xa0_98_98);
+/// Grey-brown ruin walls.
+const RUIN_BROWN: Colour = Colour::hex(0x6a_5a_5a);
+/// Dark brown ruin walls.
+const RUIN_DARK: Colour = Colour::hex(0x3c_34_34);
+/// The ruin shell's floor.
+const RUIN_FLOOR: Colour = swatch::ROOF_WOOD;
+/// Dark window and door holes in ruin walls.
+const HOLE: Colour = swatch::BLACK;
+/// The lawn under a ruin shell.
+const LAWN: Colour = swatch::GRASS;
+/// The ruined arch wall's stone.
+const ARCH_WALL: Colour = swatch::ROOF_WOOD;
+/// Loose rubble at the foot of the ruined arch.
+const RUBBLE: Colour = Colour::hex(0x7a_5a_48);
+/// The chimney stack and pot.
+const CHIMNEY: Colour = swatch::ROOF_WOOD;
+/// A darker course across the chimney stack.
+const CHIMNEY_COURSE: Colour = Colour::hex(0x93_6f_55);
+/// The dark fireplace opening.
+const FIREPLACE: Colour = Colour::hex(0x2c_20_20);
+/// The hearth slab under the chimney.
+const HEARTH: Colour = Colour::hex(0x93_6f_55);
+/// The low broken wall beside the chimney.
+const LOW_WALL: Colour = Colour::hex(0x8a_6a_58);
 
 /// One painted layer's thickness, in metres.
 const SCENE_THICKNESS: f32 = 0.005;
@@ -113,7 +163,7 @@ impl Recipe for Wall {
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
         if p.kind == Kind::Diagonal {
-            build_masses(&design(*p), site, m);
+            build_masses(&design(p), site, m);
             return;
         }
         let Ok(bounds) = site.box3() else {
@@ -124,6 +174,15 @@ impl Recipe for Wall {
             Kind::Backdrop => backdrop(bounds, &mut budget, m),
             Kind::Flat => flat(bounds, p.style.unwrap_or(Style::Olive), &mut budget, m),
             Kind::MuralStage => mural_stage(bounds, &mut budget, m),
+            Kind::RuinShell => ruin_shell(
+                bounds,
+                p.style.unwrap_or(Style::Grey),
+                p.features.contains(&Feature::Lawn),
+                &mut budget,
+                m,
+            ),
+            Kind::RuinArch => ruin_arch(bounds, site.detail(), &mut budget, m),
+            Kind::RuinChimney => ruin_chimney(bounds, &mut budget, m),
             Kind::Diagonal => {}
         }
         // Below one box's triangles, keep a recognisable ten-triangle box so the model still
@@ -140,33 +199,56 @@ impl Recipe for Wall {
 
     fn check(p: &Params) -> Result<(), RecipeError> {
         match p.kind {
-            Kind::Diagonal => {
+            Kind::Flat => match p.style {
+                Some(Style::Olive | Style::Brick) => {}
+                None => return Err(RecipeError::invalid("flat needs a style")),
+                Some(_) => {
+                    return Err(RecipeError::invalid("flat style must be olive or brick"));
+                }
+            },
+            Kind::RuinShell => match p.style {
+                None | Some(Style::Grey | Style::Brown | Style::Dark) => {}
+                Some(_) => {
+                    return Err(RecipeError::invalid(
+                        "ruin_shell style must be grey, brown or dark",
+                    ));
+                }
+            },
+            Kind::Diagonal
+            | Kind::Backdrop
+            | Kind::MuralStage
+            | Kind::RuinArch
+            | Kind::RuinChimney => {
                 if p.style.is_some() {
-                    return Err(RecipeError::invalid("style is only for flat"));
+                    return Err(RecipeError::invalid(
+                        "style is only for flat and ruin_shell",
+                    ));
                 }
-                check_up_to(&design(*p), MASSES).map_err(RecipeError::from)
             }
-            Kind::Flat => {
-                if p.style.is_none() {
-                    return Err(RecipeError::invalid("flat needs a style"));
-                }
-                Ok(())
-            }
-            Kind::Backdrop | Kind::MuralStage => {
-                if p.style.is_some() {
-                    return Err(RecipeError::invalid("style is only for flat"));
-                }
-                Ok(())
-            }
+        }
+        if !p.features.is_empty()
+            && (p.kind != Kind::RuinShell || !p.features.iter().all(|f| matches!(f, Feature::Lawn)))
+        {
+            return Err(RecipeError::invalid("features are only for ruin_shell"));
+        }
+        if p.kind == Kind::Diagonal {
+            check_up_to(&design(p), MASSES).map_err(RecipeError::from)
+        } else {
+            Ok(())
         }
     }
 }
 
 /// The design of `p`.
-fn design(p: Params) -> BuildingParams {
+fn design(p: &Params) -> BuildingParams {
     match p.kind {
         Kind::Diagonal => diagonal(p.front.unwrap_or(Side::N)),
-        Kind::Backdrop | Kind::Flat | Kind::MuralStage => {
+        Kind::Backdrop
+        | Kind::Flat
+        | Kind::MuralStage
+        | Kind::RuinShell
+        | Kind::RuinArch
+        | Kind::RuinChimney => {
             unreachable!("only diagonal has a masses design")
         }
     }
@@ -320,7 +402,7 @@ fn backdrop(bounds: Box3, budget: &mut Budget, m: &mut Model) {
 /// Builds a flat canvas with its frame, back toggle and front trim.
 fn flat(bounds: Box3, style: Style, budget: &mut Budget, m: &mut Model) {
     let canvas = match style {
-        Style::Olive => OLIVE,
+        Style::Olive | Style::Grey | Style::Brown | Style::Dark => OLIVE,
         Style::Brick => BRICK,
     };
     add_box(
@@ -396,6 +478,224 @@ fn mural_stage(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
 }
 
+/// Builds a roofless gabled house shell with a floor, window and door holes, and an optional lawn.
+fn ruin_shell(bounds: Box3, style: Style, lawn: bool, budget: &mut Budget, m: &mut Model) {
+    let wall = match style {
+        Style::Brown => RUIN_BROWN,
+        Style::Dark => RUIN_DARK,
+        Style::Olive | Style::Brick | Style::Grey => RUIN_GREY,
+    };
+    let base = if lawn {
+        add_box(m, budget, bounds, [0.0, 0.0, 0.0], [1.0, 0.02, 1.0], LAWN);
+        0.02
+    } else {
+        0.0
+    };
+    add_box(
+        m,
+        budget,
+        bounds,
+        [0.20, base, 0.12],
+        [0.80, base + 0.02, 0.88],
+        RUIN_FLOOR,
+    );
+    let sides = [[0.20, 0.24], [0.76, 0.80]];
+    let tops = [0.62, 0.50, 0.58];
+    let z0 = 0.12;
+    let z1 = 0.88;
+    let segment = (z1 - z0) / 3.0;
+    for &[x0, x1] in &sides {
+        for (k, &top) in tops.iter().enumerate() {
+            let a = z0 + k as f32 * segment;
+            let b = if k == 2 { z1 } else { a + segment };
+            add_box(m, budget, bounds, [x0, base, a], [x1, top, b], wall);
+        }
+    }
+    let front = [
+        [0.20, base],
+        [0.80, base],
+        [0.80, 0.62],
+        [0.50, 0.95],
+        [0.20, 0.62],
+    ];
+    add_gable(m, budget, bounds, &front, 0.84, 0.88, wall);
+    let back = [
+        [0.20, base],
+        [0.80, base],
+        [0.80, 0.62],
+        [0.68, 0.74],
+        [0.32, 0.74],
+        [0.20, 0.62],
+    ];
+    add_gable(m, budget, bounds, &back, 0.12, 0.16, wall);
+    let windows = [[0.30, 0.40], [0.60, 0.70]];
+    for (side, face) in [(-1.0f32, 0.20f32), (1.0, 0.80)] {
+        let [x, _, _] = bounds.point_at([face, 0.0, 0.0]);
+        let (x0, x1) = if side < 0.0 {
+            (x - 0.005, x)
+        } else {
+            (x, x + 0.005)
+        };
+        let [_, y0, _] = bounds.point_at([0.0, 0.30, 0.0]);
+        let [_, y1, _] = bounds.point_at([0.0, 0.45, 0.0]);
+        for &[za, zb] in &windows {
+            let [_, _, z0] = bounds.point_at([0.0, 0.0, za]);
+            let [_, _, z1] = bounds.point_at([0.0, 0.0, zb]);
+            add_box_m(m, budget, [x0, y0, z0], [x1, y1, z1], HOLE);
+        }
+    }
+    let [x0, _, _] = bounds.point_at([0.44, 0.0, 0.0]);
+    let [x1, _, _] = bounds.point_at([0.56, 0.0, 0.0]);
+    let [_, y0, _] = bounds.point_at([0.0, base, 0.0]);
+    let [_, y1, _] = bounds.point_at([0.0, 0.40, 0.0]);
+    let [_, _, z] = bounds.point_at([0.0, 0.0, 0.88]);
+    add_box_m(m, budget, [x0, y0, z], [x1, y1, z + 0.005], HOLE);
+}
+
+/// Extrudes the (x, y) fraction outline `points` between z fractions `za` and `zb`.
+fn add_gable(
+    m: &mut Model,
+    budget: &mut Budget,
+    bounds: Box3,
+    points: &[[f32; 2]],
+    za: f32,
+    zb: f32,
+    colour: Colour,
+) {
+    let outline: Vec<[f32; 2]> = points
+        .iter()
+        .map(|&[fx, fy]| {
+            let [x, y, _] = bounds.point_at([fx, fy, 0.0]);
+            [x, y]
+        })
+        .collect();
+    let Ok(profile) = Profile::poly(&outline) else {
+        return;
+    };
+    let [_, _, start] = bounds.point_at([0.0, 0.0, za]);
+    let [_, _, end] = bounds.point_at([0.0, 0.0, zb]);
+    if let Ok(solid) = Solid::extrude(&profile, Axis::Z, start..end, Caps::Both) {
+        add_solid(m, budget, solid, colour);
+    }
+}
+
+/// Builds a ruined arch wall with a round-headed doorway, a stepped return and rubble.
+fn ruin_arch(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
+    let Ok(sub) = Box3::from_min_max(
+        bounds.point_at([0.10, 0.0, 0.0]),
+        bounds.point_at([0.35, 1.0, 1.0]),
+    ) else {
+        return;
+    };
+    let spec = Arcade {
+        openings: 1,
+        opening_share: 0.55,
+        spring: 0.70,
+        head: Head::Round,
+        sill: 0.0,
+    };
+    let wall = arcade(sub, Axis::Z, spec, detail, ARCH_WALL);
+    m.try_add(budget, wall);
+    add_box(
+        m,
+        budget,
+        bounds,
+        [0.35, 0.0, 0.0],
+        [0.65, 0.55, 0.18],
+        ARCH_WALL,
+    );
+    add_box(
+        m,
+        budget,
+        bounds,
+        [0.65, 0.0, 0.0],
+        [0.95, 0.35, 0.18],
+        ARCH_WALL,
+    );
+    let rubble = [[0.55, 0.45], [0.70, 0.70], [0.45, 0.85]];
+    for &[cx, cz] in &rubble {
+        add_box(
+            m,
+            budget,
+            bounds,
+            [cx - 0.05, 0.0, cz - 0.05],
+            [cx + 0.05, 0.06, cz + 0.05],
+            RUBBLE,
+        );
+    }
+}
+
+/// Builds a brick chimney stack on a hearth beside a low broken wall.
+fn ruin_chimney(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    add_box(
+        m,
+        budget,
+        bounds,
+        [0.62, 0.0, 0.30],
+        [0.80, 0.96, 0.70],
+        CHIMNEY,
+    );
+    add_box(
+        m,
+        budget,
+        bounds,
+        [0.55, 0.0, 0.25],
+        [0.88, 0.12, 0.75],
+        HEARTH,
+    );
+    add_box(
+        m,
+        budget,
+        bounds,
+        [0.66, 0.96, 0.40],
+        [0.76, 1.0, 0.60],
+        CHIMNEY,
+    );
+    let low_wall = [(0.05, 0.25, 0.18), (0.25, 0.42, 0.10), (0.42, 0.62, 0.14)];
+    for &(x0, x1, top) in &low_wall {
+        add_box(
+            m,
+            budget,
+            bounds,
+            [x0, 0.0, 0.40],
+            [x1, top, 0.55],
+            LOW_WALL,
+        );
+    }
+    let stack_x0 = 0.62;
+    let stack_x1 = 0.80;
+    let fx0 = stack_x0 + 0.20 * (stack_x1 - stack_x0);
+    let fx1 = stack_x0 + 0.80 * (stack_x1 - stack_x0);
+    let [x0, _, _] = bounds.point_at([fx0, 0.0, 0.0]);
+    let [x1, _, _] = bounds.point_at([fx1, 0.0, 0.0]);
+    let [_, y0, _] = bounds.point_at([0.0, 0.12, 0.0]);
+    let [_, y1, _] = bounds.point_at([0.0, 0.30, 0.0]);
+    let [_, _, z] = bounds.point_at([0.0, 0.0, 0.70]);
+    add_box_m(m, budget, [x0, y0, z], [x1, y1, z + 0.005], FIREPLACE);
+    let [sx0, _, _] = bounds.point_at([stack_x0, 0.0, 0.0]);
+    let [sx1, _, _] = bounds.point_at([stack_x1, 0.0, 0.0]);
+    let [_, _, zneg] = bounds.point_at([0.0, 0.0, 0.30]);
+    let [_, _, zpos] = bounds.point_at([0.0, 0.0, 0.70]);
+    let course = 0.02 * bounds.height();
+    for y in [0.24f32, 0.36, 0.48, 0.60, 0.72, 0.84] {
+        let [_, ya, _] = bounds.point_at([0.0, y, 0.0]);
+        add_box_m(
+            m,
+            budget,
+            [sx0, ya, zneg - 0.005],
+            [sx1, ya + course, zneg],
+            CHIMNEY_COURSE,
+        );
+        add_box_m(
+            m,
+            budget,
+            [sx0, ya, zpos],
+            [sx1, ya + course, zpos + 0.005],
+            CHIMNEY_COURSE,
+        );
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -434,10 +734,11 @@ mod tests {
     #[test]
     fn wall_design_validates_under_the_masses_cap() {
         check_up_to(
-            &design(Params {
+            &design(&Params {
                 kind: Kind::Diagonal,
                 front: Some(Side::N),
                 style: None,
+                features: Vec::new(),
             }),
             MASSES,
         )
@@ -463,9 +764,9 @@ mod tests {
     }
 
     /// The mesh of `params` built directly into its box.
-    fn mesh(params: Params, site: &Site) -> OpenModelMesh {
+    fn mesh(params: &Params, site: &Site) -> OpenModelMesh {
         let mut m = Model::new();
-        Wall::build(&params, site, &mut m);
+        Wall::build(params, site, &mut m);
         m.finish_with(site.size, Wall::FIT)
     }
 
@@ -520,8 +821,9 @@ mod tests {
             kind: Kind::Backdrop,
             front: None,
             style: None,
+            features: Vec::new(),
         };
-        let mesh = mesh(params, &site(size));
+        let mesh = mesh(&params, &site(size));
         let depth = size[2];
         for colour in [SKY, PEAK, BAND] {
             let zs = colour_z(&mesh, colour);
@@ -546,8 +848,9 @@ mod tests {
             kind: Kind::MuralStage,
             front: None,
             style: None,
+            features: Vec::new(),
         };
-        let mesh = mesh(params, &site(size));
+        let mesh = mesh(&params, &site(size));
         let height = size[1];
         let depth = size[2];
         let mut tall = 0;
@@ -577,6 +880,7 @@ mod tests {
                 kind,
                 front: None,
                 style,
+                features: Vec::new(),
             };
             let mut m = Model::new();
             Wall::build(&params, &site, &mut m);
@@ -588,5 +892,175 @@ mod tests {
                 bounds.length()
             );
         }
+    }
+
+    #[test]
+    fn ruins_fill_their_box_within_budget() {
+        let cases = [
+            recipe_case(
+                "ruin-shell-lawn",
+                r#"{ kind = "ruin_shell", features = ["lawn"] }"#,
+            ),
+            recipe_case(
+                "ruin-shell-dark",
+                r#"{ kind = "ruin_shell", style = "dark" }"#,
+            ),
+            recipe_case("ruin-arch", r#"{ kind = "ruin_arch" }"#),
+            recipe_case("ruin-chimney", r#"{ kind = "ruin_chimney" }"#),
+        ];
+        check_recipe::<Wall>(
+            &cases,
+            &[(137, 0), (50, 0), (88, 0), (2500, 1)],
+            CheckOpts {
+                fit: Wall::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn ruin_params_are_checked() {
+        for bad in [
+            r#"{ kind = "ruin_arch", features = ["lawn"] }"#,
+            r#"{ kind = "flat", style = "dark" }"#,
+            r#"{ kind = "ruin_shell", style = "olive" }"#,
+        ] {
+            let err = check_row("wall", row(bad)).expect_err(bad);
+            assert!(err.to_string().contains("wall"), "{bad}: {err}");
+        }
+    }
+
+    /// The mesh of `params` built directly into its box, unstretched.
+    fn exact_mesh(params: &Params, site: &Site) -> OpenModelMesh {
+        let mut m = Model::new();
+        Wall::build(params, site, &mut m);
+        m.finish_with(site.size, FitMode::Exact)
+    }
+
+    /// The fraction of `p[axis]` across `bounds`.
+    fn fraction(p: [f32; 3], bounds: Box3, axis: usize) -> f32 {
+        (p[axis] - bounds.min()[axis]) / (bounds.max()[axis] - bounds.min()[axis])
+    }
+
+    #[test]
+    fn the_shell_has_no_roof() {
+        let size = [6.0, 4.0, 10.0];
+        let params = Params {
+            kind: Kind::RuinShell,
+            front: None,
+            style: None,
+            features: Vec::new(),
+        };
+        let site = site(size);
+        let mesh = exact_mesh(&params, &site);
+        let bounds = Box3::from_size(size).expect("a valid box");
+        for &(corners, _) in &mesh.triangles {
+            let normal = crate::solid::facet(corners);
+            let length = dot3(normal, normal).sqrt();
+            if length <= 0.0 || (normal[1] / length).abs() <= 0.9 {
+                continue;
+            }
+            let covered = corners.iter().all(|&p| {
+                let [fx, fy, fz] = [0, 1, 2].map(|axis| fraction(p, bounds, axis));
+                (0.25 - 1e-4..=0.75 + 1e-4).contains(&fx)
+                    && (0.2 - 1e-4..=0.8 + 1e-4).contains(&fz)
+                    && fy > 0.1
+            });
+            assert!(!covered, "roof triangle {corners:?}");
+        }
+    }
+
+    fn dot3(a: [f32; 3], b: [f32; 3]) -> f32 {
+        a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+    }
+
+    fn sub3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+        [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
+    }
+
+    fn cross3(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
+        [
+            a[1] * b[2] - a[2] * b[1],
+            a[2] * b[0] - a[0] * b[2],
+            a[0] * b[1] - a[1] * b[0],
+        ]
+    }
+
+    fn ray_triangle(origin: [f32; 3], dir: [f32; 3], triangle: [[f32; 3]; 3]) -> Option<f32> {
+        let [a, b, c] = triangle;
+        let e1 = sub3(b, a);
+        let e2 = sub3(c, a);
+        let p = cross3(dir, e2);
+        let det = dot3(e1, p);
+        if det.abs() <= 1e-7 {
+            return None;
+        }
+        let inv = 1.0 / det;
+        let tvec = sub3(origin, a);
+        let u = dot3(tvec, p) * inv;
+        if !(0.0..=1.0).contains(&u) {
+            return None;
+        }
+        let q = cross3(tvec, e1);
+        let v = dot3(dir, q) * inv;
+        if v < 0.0 || u + v > 1.0 {
+            return None;
+        }
+        let t = dot3(e2, q) * inv;
+        (t > 1e-6).then_some(t)
+    }
+
+    #[test]
+    fn the_arch_doorway_is_open() {
+        let size = [4.0, 6.0, 10.0];
+        let params = Params {
+            kind: Kind::RuinArch,
+            front: None,
+            style: None,
+            features: Vec::new(),
+        };
+        let site = site(size);
+        let mesh = exact_mesh(&params, &site);
+        let bounds = Box3::from_size(size).expect("a valid box");
+        let origin = [
+            bounds.min()[0] - 1.0,
+            bounds.min()[1] + 0.3 * size[1],
+            bounds.min()[2] + 0.5 * size[2],
+        ];
+        for &(corners, _) in &mesh.triangles {
+            assert!(
+                ray_triangle(origin, [1.0, 0.0, 0.0], corners).is_none(),
+                "triangle {corners:?} blocks the arch doorway"
+            );
+        }
+    }
+
+    #[test]
+    fn the_chimney_is_the_tallest_part() {
+        let size = [10.0, 6.0, 4.0];
+        let params = Params {
+            kind: Kind::RuinChimney,
+            front: None,
+            style: None,
+            features: Vec::new(),
+        };
+        let site = site(size);
+        let mesh = exact_mesh(&params, &site);
+        let bounds = Box3::from_size(size).expect("a valid box");
+        let mut tall = 0;
+        for &(corners, _) in &mesh.triangles {
+            for p in corners {
+                if p[1] > 0.5 * size[1] {
+                    tall += 1;
+                    let fx = fraction(p, bounds, 0);
+                    assert!(
+                        (0.62 - 1e-3..=0.80 + 1e-3).contains(&fx),
+                        "tall vertex {p:?} at x fraction {fx}"
+                    );
+                }
+            }
+        }
+        assert!(tall > 0, "the chimney rises above half the box height");
     }
 }

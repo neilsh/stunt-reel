@@ -2152,3 +2152,18 @@ id = 0x4061                    # barbed-wire wall panel between posts (#2359)
 recipe = "fence"
 yaw = 0
 params = { kind = "barbed_wall" }
+
+[[recipe]]
+id = 0x406B                    # brick chimney ruin (#2334)
+recipe = "wall"
+params = { kind = "ruin_chimney" }
+
+[[recipe]]
+id = 0x406C                    # ruined arch wall (#2334)
+recipe = "wall"
+params = { kind = "ruin_arch" }
+
+[[recipe]]
+id = 0x406F                    # ruined house shell on a lawn (#2334)
+recipe = "wall"
+params = { kind = "ruin_shell", features = ["lawn"] }

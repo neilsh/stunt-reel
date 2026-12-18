@@ -1159,12 +1159,10 @@ generator = "hangar:truss:grey"
 [[prop]]
 id = 0x406B
 solid = true
-generator = "landmark:ruin:0"
 
 [[prop]]
 id = 0x406C
 solid = true
-generator = "landmark:ruin:1"
 
 [[prop]]
 id = 0x406D
@@ -1179,7 +1177,6 @@ generator = "landmark:ruin:3"
 [[prop]]
 id = 0x406F
 solid = true
-generator = "landmark:ruin:4"
 
 [[prop]]
 id = 0x4070
