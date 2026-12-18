@@ -7,7 +7,6 @@
 //! names why the film is held.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
-use std::fmt::Write as _;
 use std::fs;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
@@ -16,7 +15,6 @@ use clap::{CommandFactory as _, Parser};
 use flate2::Compression;
 use flate2::write::GzEncoder;
 use serde::Deserialize;
-use sha2::{Digest as _, Sha256};
 use stunt_core::flm::{FilmTimeline, FlmDocument};
 use stunt_core::island::PlayerIsland;
 use stunt_core::scene::film_prop_count;
@@ -342,15 +340,6 @@ fn read(path: &Path) -> Result<Vec<u8>, String> {
     fs::read(path).map_err(|e| format!("read {}: {e}", path.display()))
 }
 
-fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .fold(String::with_capacity(64), |mut hex, byte| {
-            let _ = write!(hex, "{byte:02x}");
-            hex
-        })
-}
-
 /// A hash's first 16 hex digits, the catalogue's id.
 fn short(hash: &str) -> &str {
     hash.get(..16).unwrap_or(hash)
@@ -433,7 +422,7 @@ pub(crate) fn catalogue(films: &[FilmFile], inputs: &Inputs) -> String {
     let mut by_hash: BTreeMap<String, Vec<&FilmFile>> = BTreeMap::new();
     for film in films {
         by_hash
-            .entry(sha256_hex(&film.bytes))
+            .entry(stunt_score::sha256(&film.bytes))
             .or_default()
             .push(film);
     }
@@ -459,7 +448,7 @@ fn row(sha256: &str, files: &[&FilmFile], inputs: &Inputs) -> String {
     let names: Vec<&str> = files.iter().map(|f| f.name.as_str()).collect();
     let alls: Vec<String> = (files.iter())
         .filter_map(|f| f.all.as_ref())
-        .map(|(name, all)| format!("{name}:{}:{}", short(&sha256_hex(all)), all.len()))
+        .map(|(name, all)| format!("{name}:{}:{}", short(&stunt_score::sha256(all)), all.len()))
         .collect();
     let facts = facts(bytes, inputs.island.as_ref());
     let (stock, custom): (Vec<u16>, Vec<u16>) = (facts.iter())
@@ -659,7 +648,7 @@ mod tests {
     #[test]
     fn only_a_community_stock_film_that_loaded_is_hosted() {
         let bytes = film_bytes(&[0x0201]);
-        let id = short(&sha256_hex(&bytes)).to_string();
+        let id = short(&stunt_score::sha256(&bytes)).to_string();
         let mut inputs = inputs();
         let films = [file("F/A.FLM", &bytes, None)];
         let hosting = |inputs: &Inputs| rows(&catalogue(&films, inputs))[0]["hosting"].to_string();
@@ -670,7 +659,7 @@ mod tests {
         assert_eq!(hosting(&inputs), "hosted");
         inputs
             .sources
-            .insert(sha256_hex(&bytes), "disney".to_string());
+            .insert(stunt_score::sha256(&bytes), "disney".to_string());
         assert_eq!(hosting(&inputs), "held:disney");
     }
 

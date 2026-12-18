@@ -12,7 +12,7 @@
 //! - `[I5]` base meshes of every draw precede the decal meshes of every draw.
 //! - `[I6]` offscreen pages are 320x240 unless the caller asks otherwise; the parity look keeps a
 //!   4:3 letterbox inside a page or window, while the viewer looks fill one wider than 4:3 with a
-//!   view widened to match (Hor+, `Offscreen::widescreen`).
+//!   view widened to match (Hor+, `widescreen`).
 //! - `[I7]` stays untouched: nothing here decodes or reads files.
 //!
 //! No public signature names a GPU handle type. The surface constructor bounds its window with
@@ -121,6 +121,10 @@ impl Default for PageSize {
 /// An offscreen destination: the page size, the frame the 3D scene is drawn into and how many
 /// of the frame's rows it fills.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[expect(
+    clippy::partial_pub_fields,
+    reason = "`widescreen` is set only by the renderer from the look, never by a caller"
+)]
 pub struct Offscreen {
     /// Fixed page size; `Renderer::resize` is a no-op offscreen.
     pub size: PageSize,
@@ -132,9 +136,9 @@ pub struct Offscreen {
     pub edge_to_edge: bool,
     /// Draws a page wider than 4:3 edge to edge with a view widened to match (Hor+); a 16:10 page
     /// stays the Mode 13h raster that a 4:3 display stretches ([`Offscreen::frame`]).
-    /// [`Renderer::offscreen`] sets it from the look, on for the viewer looks and off for the
-    /// Mode 13h look, whatever the caller passed.
-    pub widescreen: bool,
+    /// The renderer sets it from the look (on for the viewer looks, off for Mode 13h); a caller
+    /// cannot.
+    pub(crate) widescreen: bool,
 }
 
 impl Offscreen {
@@ -161,7 +165,7 @@ impl Offscreen {
     /// The rectangle the scene is drawn into, `[x, y, width, height]` in page pixels: the whole
     /// page when [`Offscreen::edge_to_edge`], 4:3, or 16:10 like the 320x200 Mode 13h raster
     /// (which a 4:3 display stretches by 1.2 per `[I6]`), or wider than 4:3 when
-    /// [`Offscreen::widescreen`]; else the largest centred 4:3 rectangle, the rest left at the
+    /// `widescreen`; else the largest centred 4:3 rectangle, the rest left at the
     /// clear colour.
     #[must_use]
     pub fn frame(&self) -> [u32; 4] {
@@ -176,7 +180,7 @@ impl Offscreen {
     }
 
     /// How many times wider than the 4:3 view the [`frame`](Self::frame) shows the world (Hor+):
-    /// above 1 only for a [`widescreen`](Self::widescreen) frame wider than 4:3 that is not a
+    /// above 1 only for a `widescreen` frame wider than 4:3 that is not a
     /// 16:10 page, and exactly 1 otherwise.
     #[must_use]
     pub fn widening(&self) -> f32 {

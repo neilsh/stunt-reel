@@ -17,7 +17,6 @@ use std::path::{Path, PathBuf};
 use clap::{CommandFactory as _, Parser, Subcommand};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
-use sha2::{Digest as _, Sha256};
 use stunt_core::anchor::AnchorPoint;
 use stunt_core::scene::{ArchiveShapes, decode_res_shapes};
 use stunt_core::set::{SetEvent, SetFile, SetProp, ThenSlot};
@@ -294,7 +293,7 @@ fn export_glb_cmd(
         "stuntreel_set": {
             "header": &doc.header,
             "events": &doc.events,
-            "sha256": sha256_hex(&bytes),
+            "sha256": stunt_score::sha256(&bytes),
         }
     });
     let mut props = Vec::with_capacity(set.props().len());
@@ -357,16 +356,6 @@ fn read_res_shapes(dir: &Path, anchors: &[AnchorPoint]) -> Result<ArchiveShapes,
         })
         .collect::<Result<Vec<_>, _>>()?;
     decode_res_shapes(&regions, anchors, ShadeLight::default()).map_err(|e| e.to_string())
-}
-
-/// Lowercase hex SHA-256 of `bytes`.
-fn sha256_hex(bytes: &[u8]) -> String {
-    Sha256::digest(bytes)
-        .iter()
-        .fold(String::with_capacity(64), |mut out, byte| {
-            let _ = write!(out, "{byte:02x}");
-            out
-        })
 }
 
 /// Writes `input`'s JSON document to `out`, or to stdout.
