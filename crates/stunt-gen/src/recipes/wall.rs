@@ -355,7 +355,7 @@ fn flat(bounds: Box3, style: Style, budget: &mut Budget, m: &mut Model) {
     add_box(m, budget, bounds, [0.0, 0.02, 0.6], [1.0, 0.08, 1.0], TRIM);
 }
 
-/// Builds a small mural stage, its z = 0 side being the front.
+/// Builds a small mural stage: the painted wall at z = 0, the open front, lip and footlights at z = 1.
 fn mural_stage(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     add_box(m, budget, bounds, [0.0, 0.0, 0.0], [1.0, 0.30, 1.0], STAGE);
     add_box(

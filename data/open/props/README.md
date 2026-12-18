@@ -68,6 +68,10 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 - Tunnel walls, blocks and portals (issue #2344, `tunnels.rs`), from pictures of the shapes: `0x07CC`, `0x07CE`, `0x07DA` and `0x07DE` draw `tunnel:wall:slate:1`, `0x07D3` `tunnel:wall:slate:3:bent`, `0x0641` and `0x0642` `tunnel:block` (a stepped block with a deep dark mouth, closed at the back), `0x0643` `tunnel:booth` (a small booth with a sloped roof and a small dark mouth high on its front), `0x05F4` `tunnel:wing`, `0x4088` `tunnel:portal:arched` (its bore open along z) and `0x03D1`/`0x03D2` `bridge:overpass`.
 - Billboards and roadside signs redrawn after the open-model audit (issue #2339, `billboards.rs`): colours and layouts picked by eye from pictures of the shapes, no geometry taken from them.
   `billboard:<face>:<legs>:<count>[:<glyph>-<colour>]` boards (0x064E, 0x0652, 0x0653, 0x3D09, 0x3D0A; coarse lettering and aeroplane glyphs), `blade:<body>:<trim>[:wedge]` blade signs (0x3D3D-0x3D40, 0x3D40 the tapered `wedge`), and `prop:` one-offs: `callbox:post` (0x02B9), `signpost:round` (0x02BA), `bar-sign` (0x3D06), `hung-sign:board` and `hung-sign:banner` (0x3D12, 0x3D14), `rx` (0x3D1A), `board:toxic` (0x3D5A, skull and crossbones), `pavilion` (0x3F36), `satellite:upright` (0x3F52) and `drive-in` (0x402A).
+- Wall flats, stages and backdrops (issue #2348, `recipes/wall.rs`), colours and layouts picked by eye from pictures of the shapes: `0x403B`/`0x403C` draw `wall` `flat` (olive and brick canvases on a timber frame; `0x403C` takes `yaw = 2` so the pair's backs face apart), `0x401B` `mural_stage` and `0x07B7` `backdrop`;
+  `0x4094` is the data-only rebind `scenery:block:olive`.
+  The broken-wall ids `0x07D2` and `0x07E0` and the diagonal wall `0x07E1` are Stonehenge liths and moved to #2769.
+  `0x03C4` is a deck on legs and moved to the bridges cluster (#2330).
 
 ## Keys
 
@@ -98,4 +102,3 @@ The loader refuses an id in two files, a file whose `group` is not its name, and
 A file stays under 24 KiB; past that it splits by kind into `<group>-<kind>.toml`, with `group_of` taught the split: `actors` keeps its `building:`, `dock:`, `flat:`, `ramp:`, `rock:` and `scenery:` rows in `actors-building.toml`, `actors-dock.toml`, `actors-flat.toml`, `actors-ramp.toml`, `actors-rock.toml` and `actors-scenery.toml`.
 
 Look rows from #2289: 0x3F02-0x3F06 (towels), 0x3F09-0x3F0B (boulders) and 0x3F15 (hedge) were set from the game's shape pictures, colours and layout only, no geometry.
-- Wall flats, stages and backdrops (issue #2348, `recipes/wall.rs`), colours and layouts picked by eye from pictures of the shapes: `0x403B`/`0x403C` draw `wall` `flat` (olive and brick canvases on a timber frame; `0x403C` takes `yaw = 2` so the pair's backs face apart), `0x401B` `mural_stage` and `0x07B7` `backdrop`; `0x4094` is the data-only rebind `scenery:block:olive`. The broken-wall ids `0x07D2` and `0x07E0` and the diagonal wall `0x07E1` are Stonehenge liths and moved to #2769; `0x03C4` is a deck on legs and moved to the bridges cluster (#2330).
