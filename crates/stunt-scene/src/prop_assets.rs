@@ -2377,7 +2377,7 @@ mod tests {
         let packs = committed_packs();
         let ids = |name: &str| pack_ids(&packs.iter().find(|(n, _)| n == name).expect("pack").1);
         let (people, picks, kenney) = (ids("people"), ids("picks"), ids("kenney"));
-        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 10, 261));
+        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 9, 261));
         assert!(picks.is_disjoint(&kenney) && people.is_disjoint(&picks));
         assert!(people.is_disjoint(&kenney));
         let generator = |id: &u16| {
@@ -2394,9 +2394,9 @@ mod tests {
         assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 42);
     }
 
-    /// Under the default order each committed prop draws from its pack: 1,918 `generated`,
-    /// 331 `stunt-gen` (trees, block buildings, the named recipes, the bridge family and the fence and playground of #2359),
-    /// 86 `sand3d`, 23 `people`, 10 `picks`, 16 `kenney` (of 261 it covers), and the floor for
+    /// Under the default order each committed prop draws from its pack: 1,916 `generated`,
+    /// 369 `stunt-gen` (trees, block buildings, tower blocks, the named recipes, the bridge family and the fence and playground of #2359),
+    /// 52 `sand3d`, 23 `people`, 9 `picks`, 15 `kenney` (of 261 it covers), and the floor for
     /// `0x0101` alone.
     #[test]
     fn the_default_order_resolves_each_committed_prop_to_its_pack() {
@@ -2420,12 +2420,12 @@ mod tests {
         }
         let want = [
             ("floor", 1),
-            ("generated", 1918),
-            ("kenney", 16),
+            ("generated", 1916),
+            ("kenney", 15),
             ("people", 23),
-            ("picks", 10),
-            ("sand3d", 86),
-            ("stunt-gen", 331),
+            ("picks", 9),
+            ("sand3d", 52),
+            ("stunt-gen", 369),
         ];
         assert_eq!(counts.into_iter().collect::<Vec<_>>(), want);
         assert_eq!(floor, [0x0101]);

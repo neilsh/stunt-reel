@@ -21,18 +21,6 @@ placements = [
   { model = "kenney/Racing Kit/Models/GLTF format/pitsOfficeRoof.glb", min = [4.8, 7.6, 3.9], max = [7.2, 9.2, 6.3] },
 ]
 
-[[composite]]
-name = "civic-tower"
-placements = [
-  { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [0, 0, 6.5], max = [8, 3, 11] },
-  { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [15.3, 0, 6.5], max = [23.3, 3, 11] },
-  { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [8.5, 0, 0], max = [14.8, 3, 5.3] },
-  { model = "kenney/City Kit - Industrial/Models/GLB format/building-p.glb", min = [8.5, 0, 12.2], max = [14.8, 3, 17.5] },
-  { model = "kenney/Modular Buildings/Models/GLB format/building-sample-tower-d.glb", min = [9, 3, 6.5], max = [14.3, 17, 11] },
-  { model = "kenney/Modular Buildings/Models/GLB format/building-sample-tower-c.glb", min = [9.8, 17, 7.1], max = [13.5, 28, 10.4] },
-  { model = "kenney/Castle Kit/Models/GLB format/tower-square-top-roof-high.glb", min = [9.4, 28, 6.7], max = [13.9, 36, 10.8] },
-]
-
 # house on stilts
 
 [[asset]]
@@ -45,15 +33,11 @@ models = ["elbolilloduro/stilt-shed/stilt-shed.glb"]
 id = 0x407E
 models = ["kenney/City Kit - Industrial/Models/GLB format/water-tower.glb"]
 
-# The lighthouse and civic tower (issue #2207): composites of Kenney pieces.
+# The lighthouse (issue #2207): a composite of Kenney pieces.
 
 [[asset]]
 ids = [0x04F8, 0x04F9]
 models = ["composite:lighthouse-rock"]
-
-[[asset]]
-id = 0x401E
-models = ["composite:civic-tower"]
 
 # Sheds (issue #2207): City Kit Industrial sheds where the original is a shed with a door or an arched barn;
 # 0x046F, 0x05C5, 0x05C6, 0x060A, 0x0692, 0x0745, 0x4067 and 0x4069 draw the hangar:truss generator.
