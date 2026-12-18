@@ -39,3 +39,5 @@ mod vfs_fuzz;
 mod vfs_props;
 mod vfs_spec;
 mod world_test;
+mod xmidi_corpus_test;
+mod xmidi_spec;

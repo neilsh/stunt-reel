@@ -15,7 +15,8 @@ The 29 songs themselves are catalogued in [`music-tracks.md`](music-tracks.md) a
 - **Where it ships:** `MUSIC1.*` (res index `0xC0`, 15 songs) and `MUSIC2.*` (`0xC1`, 14 songs) in `RES\`, and copied into films' `.ALL` archives.
 
 **Governing invariants:** [`[I7]`](../../../docs/SPEC.md#i7-asset-isolation--small-pure-rust-core-dependencies) (the songs are game data; no song, MIDI conversion or rendering is committed).
-**Code:** none reads it yet; a synthetic song is built in [`test_audio_schemas.py`](../../../tests/test_audio_schemas.py).
+**Code:** [`xmidi.rs`](../../../crates/stunt-core/src/xmidi.rs) reads a song's timbres, notes, program and controller changes and meta events (`read_song`), and parses and drops note-off, aftertouch, channel pressure, pitch bend and system exclusive.
+A synthetic song is built in [`test_audio_schemas.py`](../../../tests/test_audio_schemas.py).
 
 ---
 
@@ -24,6 +25,7 @@ The 29 songs themselves are catalogued in [`music-tracks.md`](music-tracks.md) a
 The byte layout is [`xmidi.ksy`](xmidi.ksy):
 
 1. `FORM` of type `XDIR`, holding `INFO`: a song count, 1 in every item.
+   The reader requires a count of 1 and one `FORM XMID`, which every item has, and refuses other counts.
 2. `CAT ` of type `XMID`, holding one `FORM` of type `XMID` per song, which holds:
    - `TIMB`: the timbres the song uses, a count then (patch, bank) byte pairs; banks 0 and 127 occur.
      One `.XMP` song has no `TIMB`.
