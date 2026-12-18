@@ -6,8 +6,10 @@ name: Open-model budget
 # #2656: measuring and comparing are split. A pull request's checkout only measures; the
 # comparison runs the base revision's copy of the budget script over the committed
 # data/open/rules/baseline.json, so a pull request editing the script, the rules or its
-# waivers cannot change its own verdict. Head figures come from pull request code, so growth
-# in a pull request compare is reported advisory; a missing or invalid trusted baseline fails.
+# waivers cannot change its own verdict. Head figures come from pull request code, which
+# could fake them, but such a pull request could also edit this workflow: an accepted risk
+# (#2656). Growth past the threshold fails, saying the head figures were measured by the
+# pull request's own code (#2749); a missing or invalid trusted baseline fails distinctly.
 on:
   push:
     branches: [main]
@@ -108,20 +110,11 @@ jobs:
       - name: Compare with main
         if: github.event_name == 'pull_request'
         # The base copy reads the committed trusted baseline, its own rules and the base
-        # waiver handling; --compare-head never measures, and growth is advisory (exit 0)
-        # until a trusted collector exists, while a missing or invalid baseline fails.
-        # --compare-head exists only from this change on (#2656): a base revision predating
-        # it has neither compare mode nor the committed baseline it reads, so ask the base
-        # copy's own help first and fail distinctly (exit 2, naming the baseline) until a
-        # base carries compare mode, rather than invoking an interface it does not have.
+        # waiver handling, and never measures. Growth past the threshold fails (exit 1),
+        # saying the head figures were measured by the pull request's own code (#2749); a
+        # missing or invalid trusted baseline fails distinctly (exit 2), naming it.
         working-directory: .trusted-base
-        run: |
-          help=$(uv run --locked python python/scripts/open_model_budget.py --help)
-          case "$help" in
-            *--compare-head*) ;;
-            *) echo "::error::open-model-budget: trusted baseline data/open/rules/baseline.json: missing on the base revision (it predates --compare-head); nothing compares with it"; exit 2 ;;
-          esac
-          uv run --locked python python/scripts/open_model_budget.py --compare-head "$RUNNER_TEMP/head-figures.json" --baseline data/open/rules/baseline.json --gate --require-baseline --body-file "$RUNNER_TEMP/body.md" --summary "$GITHUB_STEP_SUMMARY"
+        run: uv run --locked python python/scripts/open_model_budget.py --compare-head "$RUNNER_TEMP/head-figures.json" --baseline data/open/rules/baseline.json --gate --require-baseline --body-file "$RUNNER_TEMP/body.md" --summary "$GITHUB_STEP_SUMMARY"
       - name: Measure main
         if: github.event_name != 'pull_request'
         run: mise run open-model-budget -- --save "$FIGURES" --summary "$GITHUB_STEP_SUMMARY"

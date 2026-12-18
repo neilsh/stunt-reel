@@ -10,8 +10,9 @@ figure ``data/open/rules/budget.toml`` gates grows past its threshold, unless th
 CI splits measuring from comparing (#2656): the pull request's checkout measures and writes
 ``--save`` figures, and the base revision's copy of this script reads those figures with
 ``--compare-head``, the committed ``data/open/rules/baseline.json`` and its own rules and waiver
-handling, never measuring. ``--compare-head`` growth is advisory (the figures came from pull
-request code) and exits 0; ``--require-baseline`` makes a missing or invalid trusted baseline a
+handling, never measuring. ``--compare-head`` growth past the threshold fails like ``--gate``
+(exit 1), saying the head figures were measured by the pull request's own code (#2749);
+``--require-baseline`` makes a missing or invalid trusted baseline a
 distinct failure (exit 2) instead of the manual run's advisory pass.
 
 Exit status: 0 within budget or waived, 1 a gated figure grew past the threshold, 2 a build
@@ -251,10 +252,9 @@ def main(argv: list[str] | None = None) -> int:
         failures = gate_failures(base, head, rules, waived)
         if waived:
             report.append(f"\nWaived by the PR body: {', '.join(sorted(waived))}.")
-    advisory = args.compare_head is not None
     label = (
-        "**Over budget (advisory; head figures from the pull request checkout):**"
-        if advisory
+        "**Over budget (head figures measured by the pull request's own code):**"
+        if args.compare_head is not None
         else "**Over budget:**"
     )
     report += [f"\n{label} {line}" for line in failures]
@@ -263,7 +263,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.summary:
         with args.summary.open("a", encoding="utf-8") as summary:
             summary.write("## Open-model budget\n\n" + text)
-    return 0 if advisory or not failures else 1
+    return 1 if failures else 0
 
 
 if __name__ == "__main__":

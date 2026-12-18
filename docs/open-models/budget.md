@@ -29,8 +29,9 @@ What the fit costs today, natively and as wasm, is in [Open-model load time § 1
 ## The check
 
 The `Open-model budget` workflow ([`open-model-budget.yml`](../../.github/workflows/open-model-budget.yml)) runs on a pull request that touches the open-model data, packs, the crates that fit them or `Cargo.lock`.
-A pull request measures its own figures, and the base revision's copy of the budget script compares them with the committed [`data/open/rules/baseline.json`](../../data/open/rules/baseline.json) under the base rules and waiver handling (#2656), so a pull request editing the script, the rules or the workflow cannot change its own verdict.
-Because the head figures come from pull request code, growth in that compare is reported as advisory and does not fail the check; a missing or invalid trusted baseline fails distinctly.
+A pull request measures its own figures, and the base revision's copy of the budget script compares them with the committed [`data/open/rules/baseline.json`](../../data/open/rules/baseline.json) under the base rules and waiver handling (#2656), so a pull request editing the script or the rules cannot change its own verdict.
+Growth past the threshold in that compare fails the check unless waived, and its message says the head figures were measured by the pull request's own code; a missing or invalid trusted baseline fails distinctly (exit 2), naming the baseline.
+A pull request could fake its own figures, but one that could do so could also edit the workflow; that risk is accepted (#2656).
 A manual run still compares locally: `mise run open-model-budget -- --baseline <main's figures> --gate` fails when a figure [`data/open/rules/budget.toml`](../../data/open/rules/budget.toml) switches on grows past its `threshold_percent` (10) over main's, and writes the table to the job summary.
 With no main figures to compare with, a manual run prints the figures and passes.
 Push and weekly runs measure main and keep the figures as a workflow artifact for the owner-approved bootstrap of the committed baseline; a run never commits.
