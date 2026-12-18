@@ -98,28 +98,68 @@ impl<'de> Deserialize<'de> for Colour {
     }
 }
 
-/// Named island-safe colours ported from sand3d `style.py`, plus matched ground and water tones.
+/// Named role colours for recipes: ground, materials, greys, paint and plants; a recipe takes a role's colour from here.
 pub mod swatch {
     use super::Colour;
 
+    /// Lit level lawn matching the modern-look terrain (#2520).
+    pub const GRASS: Colour = Colour::rgb(57, 116, 56);
+    /// Bare earth ground.
+    pub const DIRT: Colour = Colour::rgb(210, 180, 130);
+    /// Grey rock ground.
+    pub const ROCK: Colour = Colour::rgb(150, 160, 180);
+    /// Paved road ground.
+    pub const ROAD: Colour = Colour::rgb(110, 118, 140);
+    /// Alias of GREY.
+    pub const CONCRETE: Colour = GREY;
+    /// Warm pale sand.
+    pub const SAND: Colour = Colour::hex(0xe6_d4_a0);
+    /// Dark asphalt road.
+    pub const ASPHALT: Colour = Colour::hex(0x51_55_66);
+    /// Blue-green water.
+    pub const WATER: Colour = Colour::hex(0x3c_6e_a0);
+
+    /// Warm wood.
+    pub const WOOD: Colour = Colour::rgb(170, 130, 95);
+    /// Dark stained wood.
+    pub const DARK_WOOD: Colour = Colour::rgb(130, 95, 70);
+    /// Warm brick red.
+    pub const BRICK: Colour = Colour::hex(0xa8_50_3c);
+    /// Dark brown roof.
+    pub const ROOF_BROWN: Colour = Colour::hex(0x7a_3a_1e);
+    /// Brown timber roof.
+    pub const ROOF_WOOD: Colour = Colour::hex(0x7a_5a_3c);
+    /// Pale wall render.
+    pub const WALL: Colour = Colour::hex(0xd8_d2_c4);
     /// Dark glass.
     pub const GLASS: Colour = Colour::hex(0x3a_3d_42);
     /// Black rubber.
     pub const TYRE: Colour = Colour::hex(0x1e_1a_1a);
     /// Light grey metal.
     pub const CHROME: Colour = Colour::hex(0xaa_aa_aa);
-    /// A pale lamp or trim.
-    pub const LIGHT: Colour = Colour::hex(0xe6_e6_e6);
-    /// White.
-    pub const WHITE: Colour = Colour::hex(0xf2_f2_f2);
+
+    /// White paint and trim.
+    pub const WHITE: Colour = Colour::rgb(230, 235, 240);
     /// Black.
     pub const BLACK: Colour = Colour::hex(0x22_22_22);
     /// Mid grey.
     pub const GREY: Colour = Colour::hex(0x99_99_99);
+
     /// Red paint.
-    pub const RED: Colour = Colour::hex(0xc0_20_20);
+    pub const RED: Colour = Colour::rgb(200, 80, 75);
+    /// Dark red paint.
+    pub const DARK_RED: Colour = Colour::rgb(150, 60, 60);
+    /// Green paint, not ground; use GRASS for lawn.
+    pub const GREEN: Colour = Colour::rgb(72, 150, 70);
+    /// Gold paint and trim.
+    pub const GOLD: Colour = Colour::rgb(236, 200, 124);
     /// Muted yellow-ochre.
     pub const OCHRE: Colour = Colour::hex(0xb8_9a_62);
+    /// Walls and windows only; a level face in blue draws as water.
+    pub const BLUE: Colour = Colour::rgb(90, 160, 220);
+    /// Dark blue walls and windows only; a level face in blue draws as water.
+    pub const DARK_BLUE: Colour = Colour::rgb(60, 110, 180);
+
     /// Dark bark.
     pub const TRUNK: Colour = Colour::hex(0x4f_40_37);
     /// Leaf green.
@@ -128,46 +168,40 @@ pub mod swatch {
     pub const FOLIAGE_DARK: Colour = Colour::hex(0x4f_6a_52);
     /// Olive leaf green.
     pub const FOLIAGE_OLIVE: Colour = Colour::hex(0x5a_6a_3a);
-    /// Dark brown roof.
-    pub const ROOF_BROWN: Colour = Colour::hex(0x7a_3a_1e);
-    /// Brown timber roof.
-    pub const ROOF_WOOD: Colour = Colour::hex(0x7a_5a_3c);
-    /// Pale wall render.
-    pub const WALL: Colour = Colour::hex(0xd8_d2_c4);
-    /// Concrete grey.
-    pub const CONCRETE: Colour = Colour::hex(0x99_99_99);
-    /// Dark asphalt road.
-    pub const ASPHALT: Colour = Colour::hex(0x51_55_66);
-    /// Blue-green water.
-    pub const WATER: Colour = Colour::hex(0x3c_6e_a0);
-    /// Warm pale sand.
-    pub const SAND: Colour = Colour::hex(0xe6_d4_a0);
-    /// Warm brick red.
-    pub const BRICK: Colour = Colour::hex(0xa8_50_3c);
 
     /// Every named swatch, for gates that measure them against the island palette.
     pub const ALL: &[(&str, Colour)] = &[
+        ("grass", GRASS),
+        ("dirt", DIRT),
+        ("rock", ROCK),
+        ("road", ROAD),
+        ("concrete", CONCRETE),
+        ("sand", SAND),
+        ("asphalt", ASPHALT),
+        ("water", WATER),
+        ("wood", WOOD),
+        ("dark_wood", DARK_WOOD),
+        ("brick", BRICK),
+        ("roof_brown", ROOF_BROWN),
+        ("roof_wood", ROOF_WOOD),
+        ("wall", WALL),
         ("glass", GLASS),
         ("tyre", TYRE),
         ("chrome", CHROME),
-        ("light", LIGHT),
         ("white", WHITE),
         ("black", BLACK),
         ("grey", GREY),
         ("red", RED),
+        ("dark_red", DARK_RED),
+        ("green", GREEN),
+        ("gold", GOLD),
         ("ochre", OCHRE),
+        ("blue", BLUE),
+        ("dark_blue", DARK_BLUE),
         ("trunk", TRUNK),
         ("foliage", FOLIAGE),
         ("foliage_dark", FOLIAGE_DARK),
         ("foliage_olive", FOLIAGE_OLIVE),
-        ("roof_brown", ROOF_BROWN),
-        ("roof_wood", ROOF_WOOD),
-        ("wall", WALL),
-        ("concrete", CONCRETE),
-        ("asphalt", ASPHALT),
-        ("water", WATER),
-        ("sand", SAND),
-        ("brick", BRICK),
     ];
 }
 
@@ -223,5 +257,21 @@ mod tests {
         assert!(Colour([30, 30, 40]).contrast().is_light());
         assert!(!Colour([128, 128, 128]).contrast().is_light());
         assert!(Colour([127, 127, 127]).contrast().is_light());
+    }
+
+    #[test]
+    fn swatch_all_names_are_unique_snake_case_and_cover_values() {
+        use std::collections::HashSet;
+
+        let mut seen = HashSet::new();
+        for &(name, _) in swatch::ALL {
+            assert!(
+                name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'),
+                "{name:?} is not lowercase snake_case"
+            );
+            assert!(seen.insert(name), "{name:?} is listed twice");
+        }
+        assert_eq!(swatch::ALL.len(), 31);
+        assert_eq!(swatch::CONCRETE, swatch::GREY);
     }
 }
