@@ -1560,7 +1560,7 @@ mod tests {
 
     /// Every distinct `params` of the tower block rows (#2521).
     const TOWER_ROWS: [&str; 11] = [
-        r#"{ kind = "hotel", features = ["mast"] }"#,
+        r#"{ kind = "hotel", style = "classical", features = ["mast"] }"#,
         r#"{ kind = "plant" }"#,
         r#"{ kind = "tower", style = "art_deco", features = ["narrow_top", "spire"] }"#,
         r#"{ kind = "tower", style = "classical", features = ["pyramid_top", "plaza"] }"#,

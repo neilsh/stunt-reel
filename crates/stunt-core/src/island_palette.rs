@@ -9,8 +9,8 @@
 /// the sky gradient and the interface's.
 pub const ISLAND_PALETTE_ENTRIES: usize = 200;
 
-/// Chroma below which an entry counts as grey and takes [`GREY_CAST`] instead of an anchor's hue.
-const GREY_CHROMA: f32 = 0.025;
+/// Chroma below which an entry counts as grey and takes `GREY_CAST` instead of an anchor's hue.
+pub const GREY_CHROMA: f32 = 0.025;
 
 /// The cool blue-grey `[a, b]` near-greys take, after the anchors' rock and asphalt.
 const GREY_CAST: [f32; 2] = [-0.006, -0.025];
