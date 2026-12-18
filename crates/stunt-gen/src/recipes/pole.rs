@@ -1,14 +1,16 @@
-//! Pole props (#2341): a four-way traffic light, a globe lamp, a windmill, a street lamp and a
-//! utility pole.
+//! Pole props (#2341): a four-way traffic light, a signal head, a lantern lamp, a rocket, a globe
+//! lamp, a windmill, a street lamp and a utility pole.
 //!
 //! Each kind builds from simple closed boxes and the shared [`post`] part in the
-//! final box orientation; `features` add the utility pole's transformer.
+//! final box orientation; `features` add the utility pole's transformer, the traffic light's
+//! flared foot and the rocket's guy lines.
 
 use serde::Deserialize;
 
+use crate::parts::cable::cable;
 use crate::parts::post::post;
 use crate::prelude::*;
-use crate::solid::ball;
+use crate::solid::{BottomCap, PrismSpec, SideShading, ball, prism};
 
 /// The pole recipe.
 #[derive(Clone, Copy, Debug)]
@@ -20,6 +22,12 @@ pub struct Pole;
 pub enum Kind {
     /// A four-way traffic light on a green pole.
     TrafficLight,
+    /// A single signal head filling its box.
+    SignalHead,
+    /// A lit lantern on a dark pedestal with a crossbar.
+    LanternLamp,
+    /// A small rocket with crossed fins and optional guy lines.
+    Rocket,
     /// A globe lamp on a dark pedestal.
     GlobeLamp,
     /// A windmill: a thin tower, a nacelle with a spinner and two red-tipped blades.
@@ -36,6 +44,10 @@ pub enum Kind {
 pub enum Feature {
     /// A grey transformer drum hung on the utility pole's `-z` side.
     Transformer,
+    /// A three-step flared foot on the traffic light.
+    FlaredFoot,
+    /// Three guy lines anchoring the rocket to the ground.
+    Guys,
 }
 
 /// What a pole row says.
@@ -87,6 +99,18 @@ const UTILITY_ARM: Colour = Colour::rgb(0x7a, 0x48, 0x34);
 const UTILITY_INSULATOR: Colour = Colour::rgb(0xe0, 0xe0, 0xd8);
 /// The utility pole's grey transformer.
 const UTILITY_TRANSFORMER: Colour = Colour::rgb(0x8c, 0x90, 0x94);
+/// The lantern lamp's dark base, pole, crossbar and cap.
+const LANTERN_DARK: Colour = Colour::rgb(0x3c, 0x4c, 0x44);
+/// The lantern lamp's night-lit glow.
+const LANTERN_GLOW: Colour = Colour::rgb(0xf0, 0xd8, 0x90);
+/// The rocket's pale body.
+const ROCKET_BODY: Colour = Colour::rgb(0xe8, 0xe8, 0xe8);
+/// The rocket's red nose cone.
+const ROCKET_NOSE: Colour = Colour::rgb(0xc0, 0x20, 0x20);
+/// The rocket's dark crossed fins.
+const ROCKET_FIN: Colour = Colour::rgb(0x20, 0x20, 0x20);
+/// The rocket's grey guy lines.
+const ROCKET_GUY: Colour = Colour::rgb(0x40, 0x40, 0x40);
 
 /// The night-lit palette index shared by the globe and street lamp heads.
 const LAMP_INDEX: u8 = 218;
@@ -103,8 +127,13 @@ impl Recipe for Pole {
         };
         let mut budget = site.budget();
         let transformer = p.features.contains(&Feature::Transformer);
+        let flared = p.features.contains(&Feature::FlaredFoot);
+        let guys = p.features.contains(&Feature::Guys);
         match p.kind {
-            Kind::TrafficLight => traffic_light(bounds, &mut budget, m),
+            Kind::TrafficLight => traffic_light(bounds, &mut budget, m, flared),
+            Kind::SignalHead => signal_head(bounds, &mut budget, m),
+            Kind::LanternLamp => lantern_lamp(bounds, &mut budget, m),
+            Kind::Rocket => rocket(bounds, site.detail(), &mut budget, m, guys),
             Kind::GlobeLamp => globe_lamp(bounds, site.detail(), &mut budget, m),
             Kind::Windmill => windmill(bounds, &mut budget, m),
             Kind::StreetLamp => street_lamp(bounds, &mut budget, m),
@@ -117,6 +146,14 @@ impl Recipe for Pole {
             return Err(RecipeError::invalid(
                 "a transformer is only for a utility pole",
             ));
+        }
+        if p.features.contains(&Feature::FlaredFoot) && p.kind != Kind::TrafficLight {
+            return Err(RecipeError::invalid(
+                "a flared foot is only for a traffic light",
+            ));
+        }
+        if p.features.contains(&Feature::Guys) && p.kind != Kind::Rocket {
+            return Err(RecipeError::invalid("guy lines are only for a rocket"));
         }
         Ok(())
     }
@@ -170,20 +207,37 @@ fn add_centred_box(
     );
 }
 
-/// Builds the four-way traffic light into `m`.
-fn traffic_light(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+/// Builds the four-way traffic light into `m`, with its three-step flared foot when `flared`.
+fn traffic_light(bounds: Box3, budget: &mut Budget, m: &mut Model, flared: bool) {
     let [width, height, length] = bounds.size();
     let min_half = width.min(length);
     let [cx, y0, cz] = at(bounds, [0.5, 0.0, 0.5]);
-    let foot_half = 0.30 * min_half;
-    let foot_top = at(bounds, [0.5, 0.03, 0.5])[1];
-    add_box(
-        m,
-        budget,
-        [cx - foot_half, y0, cz - foot_half],
-        [cx + foot_half, foot_top, cz + foot_half],
-        POLE_GREEN,
-    );
+    if flared {
+        for (half_share, y_lo, y_hi) in [
+            (0.45f32, 0.0f32, 0.045f32),
+            (0.30, 0.04, 0.085),
+            (0.18, 0.08, 0.125),
+        ] {
+            let half = half_share * min_half;
+            add_box(
+                m,
+                budget,
+                [cx - half, at(bounds, [0.5, y_lo, 0.5])[1], cz - half],
+                [cx + half, at(bounds, [0.5, y_hi, 0.5])[1], cz + half],
+                POLE_GREEN,
+            );
+        }
+    } else {
+        let foot_half = 0.30 * min_half;
+        let foot_top = at(bounds, [0.5, 0.03, 0.5])[1];
+        add_box(
+            m,
+            budget,
+            [cx - foot_half, y0, cz - foot_half],
+            [cx + foot_half, foot_top, cz + foot_half],
+            POLE_GREEN,
+        );
+    }
     add(
         m,
         budget,
@@ -199,14 +253,187 @@ fn traffic_light(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         HEAD_DARK,
     );
     for sign in [-1.0f32, 1.0] {
-        traffic_light_face(bounds, budget, m, true, sign, head_y0, head_y1);
+        traffic_light_face(bounds, budget, m, true, sign, head_y0, head_y1, 0.20);
     }
     for sign in [-1.0f32, 1.0] {
-        traffic_light_face(bounds, budget, m, false, sign, head_y0, head_y1);
+        traffic_light_face(bounds, budget, m, false, sign, head_y0, head_y1, 0.20);
+    }
+}
+
+/// Builds the single signal head into `m`, filling its box with four lamp faces.
+fn signal_head(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    add_box(
+        m,
+        budget,
+        at(bounds, [0.25, 0.0, 0.25]),
+        at(bounds, [0.75, 1.0, 0.75]),
+        HEAD_DARK,
+    );
+    for sign in [-1.0f32, 1.0] {
+        traffic_light_face(bounds, budget, m, true, sign, 0.0, 1.0, 0.25);
+    }
+    for sign in [-1.0f32, 1.0] {
+        traffic_light_face(bounds, budget, m, false, sign, 0.0, 1.0, 0.25);
+    }
+}
+
+/// Builds the lantern lamp into `m`: a stepped base, post, crossbar, lit lantern and pyramid cap.
+fn lantern_lamp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let [width, height, length] = bounds.size();
+    let min_side = width.min(length);
+    let [cx, y0, cz] = at(bounds, [0.5, 0.0, 0.5]);
+    let base_half = 0.30 * min_side;
+    let base_top = at(bounds, [0.5, 0.04, 0.5])[1];
+    add_box(
+        m,
+        budget,
+        [cx - base_half, y0, cz - base_half],
+        [cx + base_half, base_top, cz + base_half],
+        LANTERN_DARK,
+    );
+    let step_half = 0.20 * min_side;
+    let step_top = at(bounds, [0.5, 0.08, 0.5])[1];
+    add_box(
+        m,
+        budget,
+        [cx - step_half, base_top, cz - step_half],
+        [cx + step_half, step_top, cz + step_half],
+        LANTERN_DARK,
+    );
+    add(
+        m,
+        budget,
+        post([cx, y0, cz], 0.80 * height, 0.06 * min_side, LANTERN_DARK),
+    );
+    let bar_half = 0.03 * min_side;
+    let bar_lo = at(bounds, [0.25, 0.78, 0.5]);
+    let bar_hi = at(bounds, [0.75, 0.80, 0.5]);
+    add_box(
+        m,
+        budget,
+        [bar_lo[0], bar_lo[1], cz - bar_half],
+        [bar_hi[0], bar_hi[1], cz + bar_half],
+        LANTERN_DARK,
+    );
+    let mut lantern = Model::new();
+    for (half_share, y_lo, y_hi) in [
+        (0.10f32, 0.82f32, 0.875f32),
+        (0.14, 0.87, 0.925),
+        (0.18, 0.92, 0.935),
+    ] {
+        let half = half_share * min_side;
+        let lo = [cx - half, at(bounds, [0.5, y_lo, 0.5])[1], cz - half];
+        let hi = [cx + half, at(bounds, [0.5, y_hi, 0.5])[1], cz + half];
+        if let Ok(glow_box) = Box3::try_new(lo, hi) {
+            lantern.add(Solid::box_(glow_box), LANTERN_GLOW, Look::NightLit);
+        }
+    }
+    let centre = at(bounds, [0.5, f32::midpoint(0.82, 0.93), 0.5]);
+    lantern.lamp(centre, LAMP_INDEX);
+    add(m, budget, lantern);
+    let cap_half = 0.18 * min_side;
+    let cap_top = at(bounds, [0.5, 1.0, 0.5])[1];
+    if let Ok(cap_box) = Box3::try_new(
+        [
+            cx - cap_half,
+            at(bounds, [0.5, 0.93, 0.5])[1],
+            cz - cap_half,
+        ],
+        [cx + cap_half, cap_top, cz + cap_half],
+    ) {
+        let mut child = Model::new();
+        child.add(
+            prism(PrismSpec {
+                sides: 4,
+                top_radius: 0.0,
+                phase_radians: std::f32::consts::FRAC_PI_4,
+                side_shading: SideShading::Faceted,
+                bottom_cap: BottomCap::Capped,
+            })
+            .fit_box(cap_box),
+            LANTERN_DARK,
+            Look::Flat,
+        );
+        add(m, budget, child);
+    }
+}
+
+/// Builds the rocket into `m`, adding its three guy lines when `guys`.
+fn rocket(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model, guys: bool) {
+    let [width, height, length] = bounds.size();
+    let min_side = width.min(length);
+    let [cx, _, cz] = at(bounds, [0.5, 0.5, 0.5]);
+    let body_half = 0.25 * min_side;
+    let body_y0 = at(bounds, [0.5, 0.06, 0.5])[1];
+    let body_y1 = at(bounds, [0.5, 0.80, 0.5])[1];
+    let body_top = at(bounds, [0.5, 0.805, 0.5])[1];
+    add_box(
+        m,
+        budget,
+        [cx - body_half, body_y0, cz - body_half],
+        [cx + body_half, body_top, cz + body_half],
+        ROCKET_BODY,
+    );
+    let nose_top = at(bounds, [0.5, 1.0, 0.5])[1];
+    if let Ok(nose_box) = Box3::try_new(
+        [cx - body_half, body_y1, cz - body_half],
+        [cx + body_half, nose_top, cz + body_half],
+    ) {
+        let mut child = Model::new();
+        child.add(
+            prism(PrismSpec {
+                sides: 4,
+                top_radius: 0.0,
+                phase_radians: std::f32::consts::FRAC_PI_4,
+                side_shading: SideShading::Faceted,
+                bottom_cap: BottomCap::Capped,
+            })
+            .fit_box(nose_box),
+            ROCKET_NOSE,
+            Look::Flat,
+        );
+        add(m, budget, child);
+    }
+    let fin_half = 0.01 * min_side;
+    let fin_y0 = at(bounds, [0.5, 0.06, 0.5])[1];
+    let fin_y1 = at(bounds, [0.5, 0.25, 0.5])[1];
+    add_box(
+        m,
+        budget,
+        [bounds.min()[0], fin_y0, cz - fin_half],
+        [bounds.max()[0], fin_y1, cz + fin_half],
+        ROCKET_FIN,
+    );
+    let short_y0 = at(bounds, [0.5, 0.08, 0.5])[1];
+    let short_y1 = at(bounds, [0.5, 0.23, 0.5])[1];
+    add_box(
+        m,
+        budget,
+        [cx - fin_half, short_y0, bounds.min()[2]],
+        [cx + fin_half, short_y1, bounds.max()[2]],
+        ROCKET_FIN,
+    );
+    if guys {
+        let start = at(bounds, [0.5, 0.7, 0.5]);
+        let half = (0.01 * height).max(0.002);
+        for ground in [
+            at(bounds, [0.0, 0.0, 0.5]),
+            at(bounds, [1.0, 0.0, 0.2]),
+            at(bounds, [1.0, 0.0, 0.8]),
+        ] {
+            add(
+                m,
+                budget,
+                cable(start, ground, 0.0, half, detail, ROCKET_GUY),
+            );
+        }
     }
 }
 
 /// Builds one housing, backing plate and three lamps on a traffic light's face.
+///
+/// `core` is the face's half extent from the box middle; the housing stands `0.12` proud of it
+/// unless capped by the box edge.
 fn traffic_light_face(
     bounds: Box3,
     budget: &mut Budget,
@@ -215,9 +442,11 @@ fn traffic_light_face(
     sign: f32,
     y0: f32,
     y1: f32,
+    core: f32,
 ) {
-    let face = if sign > 0.0 { 0.7 } else { 0.3 };
-    let outer = face + sign * 0.12;
+    let face = 0.5 + sign * core;
+    let depth = 0.12f32.min(0.5 - core);
+    let outer = face + sign * depth;
     let plate_outer = outer + sign * 0.02;
     let lamp_outer = plate_outer + sign * 0.02;
     let interval = |a: f32, b: f32| (a.min(b), a.max(b));
@@ -544,6 +773,11 @@ mod tests {
     const UTILITY_POLE_TRANSFORMER_ROW: &str =
         r#"{ kind = "utility_pole", features = ["transformer"] }"#;
     const WINDMILL_ROW: &str = r#"{ kind = "windmill" }"#;
+    const TRAFFIC_LIGHT_FLARED_ROW: &str =
+        r#"{ kind = "traffic_light", features = ["flared_foot"] }"#;
+    const SIGNAL_HEAD_ROW: &str = r#"{ kind = "signal_head" }"#;
+    const LANTERN_LAMP_ROW: &str = r#"{ kind = "lantern_lamp" }"#;
+    const ROCKET_ROW: &str = r#"{ kind = "rocket", features = ["guys"] }"#;
 
     fn row(text: &str) -> toml::Value {
         let doc: toml::Value = toml::from_str(&format!("p = {text}")).expect("TOML row");
@@ -603,10 +837,25 @@ mod tests {
             case("utility-pole", UTILITY_POLE_ROW),
             case("utility-pole-transformer", UTILITY_POLE_TRANSFORMER_ROW),
             case("windmill", WINDMILL_ROW),
+            case("traffic-light-flared", TRAFFIC_LIGHT_FLARED_ROW),
+            case("signal-head", SIGNAL_HEAD_ROW),
+            case("lantern-lamp", LANTERN_LAMP_ROW),
+            case("rocket", ROCKET_ROW),
         ];
         check_recipe::<Pole>(
             &cases,
-            &[(1803, 0), (102, 0), (80, 0), (58, 0), (68, 0), (76, 0)],
+            &[
+                (1803, 0),
+                (102, 0),
+                (80, 0),
+                (58, 0),
+                (68, 0),
+                (76, 0),
+                (1811, 0),
+                (1787, 0),
+                (140, 0),
+                (14, 0),
+            ],
             CheckOpts {
                 fit: Pole::FIT,
                 closed_solids: true,
@@ -619,6 +868,8 @@ mod tests {
     fn a_feature_its_kind_does_not_draw_is_rejected() {
         for bad in [
             r#"{ kind = "windmill", features = ["transformer"] }"#,
+            r#"{ kind = "globe_lamp", features = ["flared_foot"] }"#,
+            r#"{ kind = "traffic_light", features = ["guys"] }"#,
             "{}",
             r#"{ kind = "street_lamp", rise = 1.0 }"#,
         ] {
@@ -731,6 +982,133 @@ mod tests {
     }
 
     #[test]
+    fn the_flared_foot_is_wider_than_the_plain_one() {
+        let size = [0.3, 1.5, 0.3];
+        let width = size[0];
+        let height = size[1];
+        let green = [0x50, 0x6a, 0x5c];
+        let with = build_row(Pole::NAME, row(TRAFFIC_LIGHT_FLARED_ROW), &site(size, 1803))
+            .expect("flared traffic light builds");
+        let plain = build_row(Pole::NAME, row(TRAFFIC_LIGHT_ROW), &site(size, 1803))
+            .expect("plain traffic light builds");
+        let (with_lo, with_hi) = mesh_bounds(&with);
+        let (plain_lo, plain_hi) = mesh_bounds(&plain);
+        let with_green = corners_with(&with, green);
+        let plain_green = corners_with(&plain, green);
+        let at_edge = |p: &[f32; 3], lo: [f32; 3], hi: [f32; 3]| {
+            (p[0] - lo[0]).abs() <= 0.02 * width || (hi[0] - p[0]).abs() <= 0.02 * width
+        };
+        assert!(
+            with_green
+                .iter()
+                .any(|p| p[1] < 0.15 * height && at_edge(p, with_lo, with_hi)),
+            "a flared foot corner at the box edge below 0.15 height: {with_green:?}"
+        );
+        assert!(
+            !plain_green
+                .iter()
+                .any(|p| p[1] < 0.15 * height && at_edge(p, plain_lo, plain_hi)),
+            "a plain traffic light has no green corner at the box edge below 0.15 height: \
+             {plain_green:?}"
+        );
+        let wide = |corners: &[[f32; 3]]| {
+            corners
+                .iter()
+                .filter(|p| p[1] < 0.15 * height && p[0].abs() >= 0.40 * width)
+                .count()
+        };
+        assert!(
+            wide(&with_green) >= wide(&plain_green),
+            "the flared foot is at least as wide as the plain one"
+        );
+        assert!(
+            with_green
+                .iter()
+                .any(|p| p[1] < 0.15 * height && p[0].abs() >= 0.44 * width),
+            "a flared foot corner reaches 0.44 of the width: {with_green:?}"
+        );
+    }
+
+    #[test]
+    fn the_signal_head_fills_its_box() {
+        let size = [0.3, 0.3, 0.3];
+        let mesh = build_row(Pole::NAME, row(SIGNAL_HEAD_ROW), &site(size, 1803))
+            .expect("signal head builds");
+        let (lo, hi) = mesh_bounds(&mesh);
+        for axis in 0..3 {
+            let want_lo = if axis == 1 { 0.0 } else { -size[axis] / 2.0 };
+            let want_hi = if axis == 1 { size[1] } else { size[axis] / 2.0 };
+            assert!(
+                (lo[axis] - want_lo).abs() <= 1e-3,
+                "signal head axis {axis} low {} vs {want_lo}",
+                lo[axis]
+            );
+            assert!(
+                (hi[axis] - want_hi).abs() <= 1e-3,
+                "signal head axis {axis} high {} vs {want_hi}",
+                hi[axis]
+            );
+        }
+        let red = corners_with(&mesh, [0xd0, 0x20, 0x20]);
+        assert!(!red.is_empty(), "red lamp corners");
+        assert!(
+            red.iter().any(|p| p[0] < lo[0] + 0.15 * size[0]),
+            "-x head red lamp: {red:?}"
+        );
+        assert!(
+            red.iter().any(|p| p[0] > hi[0] - 0.15 * size[0]),
+            "+x head red lamp: {red:?}"
+        );
+        assert!(
+            red.iter().any(|p| p[2] < lo[2] + 0.15 * size[2]),
+            "-z head red lamp: {red:?}"
+        );
+        assert!(
+            red.iter().any(|p| p[2] > hi[2] - 0.15 * size[2]),
+            "+z head red lamp: {red:?}"
+        );
+    }
+
+    #[test]
+    fn the_lantern_is_lit() {
+        let mesh = build_row(
+            Pole::NAME,
+            row(LANTERN_LAMP_ROW),
+            &site([0.3, 1.59, 0.3], 1400),
+        )
+        .expect("lantern lamp builds");
+        assert!(
+            mesh.triangles
+                .iter()
+                .any(|(_, paint)| is_night_face(*paint)),
+            "a night-lit lantern face"
+        );
+        assert!(
+            mesh.lamps.iter().any(|&(_, index)| index == 218),
+            "lamp palette index 218"
+        );
+    }
+
+    #[test]
+    fn the_rocket_guys_reach_the_ground() {
+        let size = [0.22, 0.40, 0.13];
+        let height = size[1];
+        let with = build_row(Pole::NAME, row(ROCKET_ROW), &site(size, 400))
+            .expect("rocket with guys builds");
+        let guy = corners_with(&with, [0x40, 0x40, 0x40]);
+        assert!(
+            guy.iter().any(|p| p[1] <= 0.01 * height),
+            "a guy line reaches the ground: {guy:?}"
+        );
+        let without = build_row(Pole::NAME, row(r#"{ kind = "rocket" }"#), &site(size, 400))
+            .expect("plain rocket builds");
+        assert!(
+            corners_with(&without, [0x40, 0x40, 0x40]).is_empty(),
+            "a rocket without guys has no guy lines"
+        );
+    }
+
+    #[test]
     fn a_tiny_budget_still_builds_within_budget() {
         let size = [1.0, 3.0, 1.0];
         for (label, text) in [
@@ -740,6 +1118,10 @@ mod tests {
             ("street-lamp", STREET_LAMP_ROW),
             ("utility-pole", UTILITY_POLE_ROW),
             ("utility-transformer", UTILITY_POLE_TRANSFORMER_ROW),
+            ("traffic-light-flared", TRAFFIC_LIGHT_FLARED_ROW),
+            ("signal-head", SIGNAL_HEAD_ROW),
+            ("lantern-lamp", LANTERN_LAMP_ROW),
+            ("rocket", ROCKET_ROW),
         ] {
             let mesh = build_row(Pole::NAME, row(text), &site(size, 16))
                 .unwrap_or_else(|err| panic!("{label}: {err}"));
