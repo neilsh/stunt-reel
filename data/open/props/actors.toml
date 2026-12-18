@@ -1202,8 +1202,18 @@ solid = true
 generator = "landmark:arch:curve"
 
 [[prop]]
+id = 0x407B
+solid = true
+generator = "landmark:stones"
+
+[[prop]]
 id = 0x407C
 solid = true
+
+[[prop]]
+id = 0x407D
+solid = true
+generator = "landmark:stones"
 
 [[prop]]
 id = 0x4080
