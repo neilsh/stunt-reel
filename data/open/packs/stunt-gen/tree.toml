@@ -1,0 +1,807 @@
+# Trees (#2449): drafted by work/2026-12/2449_rust-parts-spike/draft_rows.py from the sand3d tree
+# rows #2507 deleted: species and lobes are a kind and a count; leaf, bark, pot and trunk came from
+# the game trees' faces, which NOTICE.md § Game-derived data lists with the owner's approval.
+
+[[recipe]]
+id = 0x021E
+recipe = "tree"
+seed = 542
+params = { species = "round", leaf = "#69781c", bark = "#839383", trunk = 0.2, lobes = 12 }
+
+[[recipe]]
+id = 0x021F
+recipe = "tree"
+seed = 543
+params = { species = "round", leaf = "#69781c", bark = "#839383", trunk = 0.2, lobes = 4 }
+
+[[recipe]]
+id = 0x0220
+recipe = "tree"
+seed = 544
+params = { species = "round", leaf = "#546814", bark = "#839383", trunk = 0.33, lobes = 1 }
+
+[[recipe]]
+id = 0x0221
+recipe = "tree"
+seed = 545
+params = { species = "round", leaf = "#69781c", bark = "#839383", trunk = 0.23, lobes = 12 }
+
+[[recipe]]
+id = 0x0222
+recipe = "tree"
+seed = 546
+params = { species = "round", leaf = "#69781c", bark = "#839383", trunk = 0.25, lobes = 4 }
+
+[[recipe]]
+id = 0x0223
+recipe = "tree"
+seed = 547
+params = { species = "round", leaf = "#546814", bark = "#839383", trunk = 0.43, lobes = 1 }
+
+[[recipe]]
+id = 0x0224
+recipe = "tree"
+seed = 548
+params = { species = "round", leaf = "#69781c", bark = "#839383", trunk = 0.2, lobes = 12 }
+
+[[recipe]]
+id = 0x0225
+recipe = "tree"
+seed = 549
+params = { species = "round", leaf = "#69781c", bark = "#839383", trunk = 0.16, lobes = 4 }
+
+[[recipe]]
+id = 0x0226
+recipe = "tree"
+seed = 550
+params = { species = "round", leaf = "#546814", bark = "#839383", trunk = 0.23, lobes = 1 }
+
+[[recipe]]
+id = 0x0297
+recipe = "tree"
+seed = 663
+params = { species = "round", leaf = "#7c8920", bark = "#abbcab", trunk = 0.27, lobes = 12 }
+
+[[recipe]]
+id = 0x0299
+recipe = "tree"
+seed = 665
+params = { species = "round", leaf = "#69781c", bark = "#abbcab", trunk = 0.21, lobes = 1 }
+
+[[recipe]]
+id = 0x029A
+recipe = "tree"
+seed = 666
+params = { species = "round", leaf = "#7c8920", bark = "#abbcab", trunk = 0.27, lobes = 12 }
+
+[[recipe]]
+id = 0x029B
+recipe = "tree"
+seed = 667
+params = { species = "round", leaf = "#71811c", bark = "#abbcab", trunk = 0.22, lobes = 3 }
+
+[[recipe]]
+id = 0x029C
+recipe = "tree"
+seed = 668
+params = { species = "round", leaf = "#69781c", bark = "#abbcab", trunk = 0.21, lobes = 1 }
+
+[[recipe]]
+id = 0x029D
+recipe = "tree"
+seed = 669
+params = { species = "round", leaf = "#7c8920", bark = "#abbcab", trunk = 0.27, lobes = 12 }
+
+[[recipe]]
+id = 0x029E
+recipe = "tree"
+seed = 670
+params = { species = "round", leaf = "#71811c", bark = "#abbcab", trunk = 0.22, lobes = 3 }
+
+[[recipe]]
+id = 0x029F
+recipe = "tree"
+seed = 671
+params = { species = "round", leaf = "#69781c", bark = "#abbcab", trunk = 0.21, lobes = 1 }
+
+[[recipe]]
+id = 0x035E
+recipe = "tree"
+seed = 862
+params = { species = "round", leaf = "#445810", bark = "#4b482c", trunk = 0.1, lobes = 12 }
+
+[[recipe]]
+id = 0x035F
+recipe = "tree"
+seed = 863
+params = { species = "round", leaf = "#4b6014", bark = "#4b482c", trunk = 0.1, lobes = 6 }
+
+[[recipe]]
+id = 0x0360
+recipe = "tree"
+seed = 864
+params = { species = "round", leaf = "#445810", bark = "#4b482c", trunk = 0.12, lobes = 1 }
+
+[[recipe]]
+id = 0x0361
+recipe = "tree"
+seed = 865
+params = { species = "round", leaf = "#647718", bark = "#4b482c", trunk = 0.13, lobes = 12 }
+
+[[recipe]]
+id = 0x0362
+recipe = "tree"
+seed = 866
+params = { species = "round", leaf = "#708018", bark = "#4b482c", trunk = 0.14, lobes = 6 }
+
+[[recipe]]
+id = 0x0363
+recipe = "tree"
+seed = 867
+params = { species = "round", leaf = "#647718", bark = "#4b482c", trunk = 0.15, lobes = 1 }
+
+[[recipe]]
+id = 0x0364
+recipe = "tree"
+seed = 868
+params = { species = "clump", leaf = "#4b6014", bark = "#4b482c", lobes = 6 }
+
+[[recipe]]
+id = 0x0365
+recipe = "tree"
+seed = 869
+params = { species = "round", leaf = "#607014", bark = "#4b482c", trunk = 0.05, lobes = 6 }
+
+[[recipe]]
+id = 0x0366
+recipe = "tree"
+seed = 870
+params = { species = "round", leaf = "#546814", trunk = 0, lobes = 1 }
+
+[[recipe]]
+id = 0x03A1
+recipe = "tree"
+seed = 929
+params = { species = "pine", leaf = "#445810", bark = "#645434", trunk = 0.25, lobes = 4 }
+
+[[recipe]]
+id = 0x03A2
+recipe = "tree"
+seed = 930
+params = { species = "pine", leaf = "#384b0c", bark = "#645434", trunk = 0.25, lobes = 1 }
+
+[[recipe]]
+id = 0x03A5
+recipe = "tree"
+seed = 933
+params = { species = "pine", leaf = "#546814", bark = "#837048", trunk = 0.25, lobes = 4 }
+
+[[recipe]]
+id = 0x03A6
+recipe = "tree"
+seed = 934
+params = { species = "pine", leaf = "#4b6014", bark = "#837048", trunk = 0.25, lobes = 1 }
+
+[[recipe]]
+id = 0x03A9
+recipe = "tree"
+seed = 937
+params = { species = "pine", leaf = "#445810", bark = "#584b30", trunk = 0.25, lobes = 4 }
+
+[[recipe]]
+id = 0x03AA
+recipe = "tree"
+seed = 938
+params = { species = "pine", leaf = "#3c5010", bark = "#584b30", trunk = 0.25, lobes = 1 }
+
+[[recipe]]
+id = 0x03AD
+recipe = "tree"
+seed = 941
+params = { species = "pine", leaf = "#647718", bark = "#776840", trunk = 0.25, lobes = 4 }
+
+[[recipe]]
+id = 0x03AE
+recipe = "tree"
+seed = 942
+params = { species = "pine", leaf = "#607014", bark = "#776840", trunk = 0.25, lobes = 1 }
+
+[[recipe]]
+id = 0x03B1
+recipe = "tree"
+seed = 945
+params = { species = "pine", leaf = "#546814", bark = "#837048", trunk = 0.25, lobes = 3 }
+
+[[recipe]]
+id = 0x03B2
+recipe = "tree"
+seed = 946
+params = { species = "pine", leaf = "#4b6014", bark = "#837048", trunk = 0.25, lobes = 1 }
+
+[[recipe]]
+id = 0x04AE
+recipe = "tree"
+seed = 1198
+params = { species = "round", leaf = "#69781c", bark = "#584b30", trunk = 0.33, lobes = 12 }
+
+[[recipe]]
+id = 0x04AF
+recipe = "tree"
+seed = 1199
+params = { species = "round", leaf = "#69781c", bark = "#776840", trunk = 0.42, lobes = 4 }
+
+[[recipe]]
+id = 0x04B0
+recipe = "tree"
+seed = 1200
+params = { species = "round", leaf = "#647718", bark = "#776840", trunk = 0.42, lobes = 1 }
+
+[[recipe]]
+id = 0x04B1
+recipe = "tree"
+seed = 1201
+params = { species = "round", leaf = "#647718", bark = "#584b30", trunk = 0.33, lobes = 12 }
+
+[[recipe]]
+id = 0x04B2
+recipe = "tree"
+seed = 1202
+params = { species = "round", leaf = "#647718", bark = "#776840", trunk = 0.42, lobes = 4 }
+
+[[recipe]]
+id = 0x04B3
+recipe = "tree"
+seed = 1203
+params = { species = "round", leaf = "#546814", bark = "#776840", trunk = 0.42, lobes = 1 }
+
+[[recipe]]
+id = 0x04B4
+recipe = "tree"
+seed = 1204
+params = { species = "round", leaf = "#607014", bark = "#584b30", trunk = 0.33, lobes = 12 }
+
+[[recipe]]
+id = 0x04B5
+recipe = "tree"
+seed = 1205
+params = { species = "round", leaf = "#607014", bark = "#776840", trunk = 0.42, lobes = 4 }
+
+[[recipe]]
+id = 0x04B6
+recipe = "tree"
+seed = 1206
+params = { species = "round", leaf = "#4b6014", bark = "#776840", trunk = 0.42, lobes = 1 }
+
+[[recipe]]
+id = 0x0501
+recipe = "tree"
+seed = 1281
+params = { species = "round", leaf = "#384b0c", bark = "#807c4b", trunk = 0.07, lobes = 12 }
+
+[[recipe]]
+id = 0x0502
+recipe = "tree"
+seed = 1282
+params = { species = "round", leaf = "#445810", bark = "#807c4b", trunk = 0.09, lobes = 5 }
+
+[[recipe]]
+id = 0x0503
+recipe = "tree"
+seed = 1283
+params = { species = "round", leaf = "#3c5010", bark = "#807c4b", trunk = 0.27, lobes = 1 }
+
+[[recipe]]
+id = 0x0504
+recipe = "tree"
+seed = 1284
+params = { species = "round", leaf = "#546814", bark = "#807c4b", trunk = 0.05, lobes = 12 }
+
+[[recipe]]
+id = 0x0505
+recipe = "tree"
+seed = 1285
+params = { species = "round", leaf = "#647718", bark = "#807c4b", trunk = 0.05, lobes = 5 }
+
+[[recipe]]
+id = 0x0506
+recipe = "tree"
+seed = 1286
+params = { species = "round", leaf = "#607014", bark = "#807c4b", trunk = 0.15, lobes = 1 }
+
+[[recipe]]
+id = 0x0507
+recipe = "tree"
+seed = 1287
+params = { species = "round", leaf = "#445810", bark = "#807c4b", trunk = 0.09, lobes = 12 }
+
+[[recipe]]
+id = 0x0508
+recipe = "tree"
+seed = 1288
+params = { species = "round", leaf = "#546814", bark = "#807c4b", trunk = 0.11, lobes = 5 }
+
+[[recipe]]
+id = 0x0509
+recipe = "tree"
+seed = 1289
+params = { species = "round", leaf = "#4b6014", bark = "#807c4b", trunk = 0.28, lobes = 1 }
+
+[[recipe]]
+id = 0x050B
+recipe = "tree"
+seed = 1291
+params = { species = "round", leaf = "#445810", bark = "#776840", trunk = 0.29, lobes = 12 }
+
+[[recipe]]
+id = 0x050C
+recipe = "tree"
+seed = 1292
+params = { species = "round", leaf = "#3c5010", bark = "#776840", trunk = 0.32, lobes = 5 }
+
+[[recipe]]
+id = 0x050D
+recipe = "tree"
+seed = 1293
+params = { species = "round", leaf = "#384b0c", bark = "#776840", trunk = 0.14, lobes = 1 }
+
+[[recipe]]
+id = 0x050E
+recipe = "tree"
+seed = 1294
+params = { species = "round", leaf = "#445810", bark = "#776840", trunk = 0.32, lobes = 12 }
+
+[[recipe]]
+id = 0x050F
+recipe = "tree"
+seed = 1295
+params = { species = "round", leaf = "#3c5010", bark = "#776840", trunk = 0.38, lobes = 5 }
+
+[[recipe]]
+id = 0x0510
+recipe = "tree"
+seed = 1296
+params = { species = "round", leaf = "#384b0c", bark = "#776840", trunk = 0.25, lobes = 1 }
+
+[[recipe]]
+id = 0x0511
+recipe = "tree"
+seed = 1297
+params = { species = "round", leaf = "#445810", bark = "#776840", trunk = 0.34, lobes = 12 }
+
+[[recipe]]
+id = 0x0512
+recipe = "tree"
+seed = 1298
+params = { species = "round", leaf = "#3c5010", bark = "#776840", trunk = 0.41, lobes = 5 }
+
+[[recipe]]
+id = 0x0513
+recipe = "tree"
+seed = 1299
+params = { species = "round", leaf = "#384b0c", bark = "#776840", trunk = 0.34, lobes = 1 }
+
+[[recipe]]
+id = 0x0595
+recipe = "tree"
+seed = 1429
+params = { species = "palm", leaf = "#647718", bark = "#3c3420", trunk = 0.85, lobes = 10 }
+
+[[recipe]]
+id = 0x0596
+recipe = "tree"
+seed = 1430
+params = { species = "round", leaf = "#607014", bark = "#584b30", trunk = 0.25, lobes = 12 }
+
+[[recipe]]
+id = 0x0597
+recipe = "tree"
+seed = 1431
+params = { species = "round", leaf = "#647718", bark = "#776840", trunk = 0.35, lobes = 4 }
+
+[[recipe]]
+id = 0x0598
+recipe = "tree"
+seed = 1432
+params = { species = "round", leaf = "#445810", bark = "#776840", trunk = 0.24, lobes = 1 }
+
+[[recipe]]
+id = 0x0599
+recipe = "tree"
+seed = 1433
+params = { species = "round", leaf = "#546814", bark = "#584b30", trunk = 0.25, lobes = 12 }
+
+[[recipe]]
+id = 0x059A
+recipe = "tree"
+seed = 1434
+params = { species = "round", leaf = "#546814", bark = "#776840", trunk = 0.42, lobes = 4 }
+
+[[recipe]]
+id = 0x059B
+recipe = "tree"
+seed = 1435
+params = { species = "round", leaf = "#445810", bark = "#776840", trunk = 0.42, lobes = 1 }
+
+[[recipe]]
+id = 0x059C
+recipe = "tree"
+seed = 1436
+params = { species = "round", leaf = "#4b6014", bark = "#584b30", trunk = 0.25, lobes = 12 }
+
+[[recipe]]
+id = 0x059D
+recipe = "tree"
+seed = 1437
+params = { species = "round", leaf = "#546814", bark = "#776840", trunk = 0.4, lobes = 4 }
+
+[[recipe]]
+id = 0x059E
+recipe = "tree"
+seed = 1438
+params = { species = "round", leaf = "#445810", bark = "#776840", trunk = 0.42, lobes = 1 }
+
+[[recipe]]
+id = 0x0752
+recipe = "tree"
+seed = 1874
+params = { species = "round", leaf = "#4b6014", bark = "#4b482c", trunk = 0.1, lobes = 12 }
+
+[[recipe]]
+id = 0x0753
+recipe = "tree"
+seed = 1875
+params = { species = "round", leaf = "#445810", bark = "#4b482c", trunk = 0.07, lobes = 5 }
+
+[[recipe]]
+id = 0x0755
+recipe = "tree"
+seed = 1877
+params = { species = "round", leaf = "#4b6014", bark = "#4b482c", trunk = 0.19, lobes = 12 }
+
+[[recipe]]
+id = 0x0756
+recipe = "tree"
+seed = 1878
+params = { species = "round", leaf = "#445810", bark = "#4b482c", trunk = 0.22, lobes = 5 }
+
+[[recipe]]
+id = 0x0757
+recipe = "tree"
+seed = 1879
+params = { species = "round", leaf = "#384b0c", bark = "#4b482c", trunk = 0.21, lobes = 1 }
+
+[[recipe]]
+id = 0x0758
+recipe = "tree"
+seed = 1880
+params = { species = "round", leaf = "#4b6014", bark = "#4b482c", trunk = 0.23, lobes = 12 }
+
+[[recipe]]
+id = 0x0759
+recipe = "tree"
+seed = 1881
+params = { species = "round", leaf = "#445810", bark = "#4b482c", trunk = 0.3, lobes = 5 }
+
+[[recipe]]
+id = 0x075A
+recipe = "tree"
+seed = 1882
+params = { species = "round", leaf = "#384b0c", bark = "#4b482c", trunk = 0.34, lobes = 1 }
+
+[[recipe]]
+id = 0x075C
+recipe = "tree"
+seed = 1884
+params = { species = "clump", leaf = "#445810", lobes = 3 }
+
+[[recipe]]
+id = 0x075D
+recipe = "tree"
+seed = 1885
+params = { species = "clump", leaf = "#445810", lobes = 3 }
+
+[[recipe]]
+id = 0x075E
+recipe = "tree"
+seed = 1886
+params = { species = "clump", leaf = "#4b6014", lobes = 4 }
+
+[[recipe]]
+id = 0x075F
+recipe = "tree"
+seed = 1887
+params = { species = "clump", leaf = "#546814", lobes = 3 }
+
+[[recipe]]
+id = 0x0760
+recipe = "tree"
+seed = 1888
+params = { species = "clump", leaf = "#708018", lobes = 5 }
+
+[[recipe]]
+id = 0x0761
+recipe = "tree"
+seed = 1889
+params = { species = "clump", leaf = "#69781c", lobes = 3 }
+
+[[recipe]]
+id = 0x0762
+recipe = "tree"
+seed = 1890
+params = { species = "clump", leaf = "#3c5010", lobes = 3 }
+
+[[recipe]]
+id = 0x0763
+recipe = "tree"
+seed = 1891
+params = { species = "clump", leaf = "#4b6014", lobes = 4 }
+
+[[recipe]]
+id = 0x0764
+recipe = "tree"
+seed = 1892
+params = { species = "clump", leaf = "#546814", lobes = 5 }
+
+[[recipe]]
+id = 0x0765
+recipe = "tree"
+seed = 1893
+params = { species = "clump", leaf = "#647718", lobes = 2 }
+
+[[recipe]]
+id = 0x0766
+recipe = "tree"
+seed = 1894
+params = { species = "clump", leaf = "#708018", lobes = 4 }
+
+[[recipe]]
+id = 0x0767
+recipe = "tree"
+seed = 1895
+params = { species = "clump", leaf = "#647718", lobes = 3 }
+
+[[recipe]]
+id = 0x0768
+recipe = "tree"
+seed = 1896
+params = { species = "clump", leaf = "#6d7f19", lobes = 4 }
+
+[[recipe]]
+id = 0x0769
+recipe = "tree"
+seed = 1897
+params = { species = "clump", leaf = "#69781c", lobes = 4 }
+
+[[recipe]]
+id = 0x076A
+recipe = "tree"
+seed = 1898
+params = { species = "clump", leaf = "#546814", lobes = 2 }
+
+[[recipe]]
+id = 0x076B
+recipe = "tree"
+seed = 1899
+params = { species = "clump", leaf = "#4b6014", lobes = 4 }
+
+[[recipe]]
+id = 0x076C
+recipe = "tree"
+seed = 1900
+params = { species = "clump", leaf = "#647718", lobes = 4 }
+
+[[recipe]]
+id = 0x076D
+recipe = "tree"
+seed = 1901
+params = { species = "clump", leaf = "#647718", lobes = 4 }
+
+[[recipe]]
+id = 0x076E
+recipe = "tree"
+seed = 1902
+params = { species = "clump", leaf = "#708018", lobes = 3 }
+
+[[recipe]]
+id = 0x076F
+recipe = "tree"
+seed = 1903
+params = { species = "clump", leaf = "#546814", lobes = 2 }
+
+[[recipe]]
+id = 0x07A6
+recipe = "tree"
+seed = 1958
+params = { species = "round", leaf = "#546814", trunk = 0, lobes = 1 }
+
+[[recipe]]
+id = 0x07A7
+recipe = "tree"
+seed = 1959
+params = { species = "round", leaf = "#647718", trunk = 0, lobes = 1 }
+
+[[recipe]]
+id = 0x3B13
+recipe = "tree"
+seed = 15123
+params = { species = "palm", leaf = "#3c6824", bark = "#837048", trunk = 0.85, lobes = 10 }
+
+[[recipe]]
+id = 0x3B17
+recipe = "tree"
+seed = 15127
+params = { species = "pine", leaf = "#345c20", pot = "#5c5834", bark = "#545030", trunk = 0.33, lobes = 1 }
+
+[[recipe]]
+id = 0x3B28
+recipe = "tree"
+seed = 15144
+params = { species = "round", leaf = "#69781c", bark = "#839383", trunk = 0.2, lobes = 12 }
+
+[[recipe]]
+id = 0x3B29
+recipe = "tree"
+seed = 15145
+params = { species = "round", leaf = "#69781c", bark = "#839383", trunk = 0.23, lobes = 12 }
+
+[[recipe]]
+id = 0x3B2A
+recipe = "tree"
+seed = 15146
+params = { species = "round", leaf = "#69781c", bark = "#839383", trunk = 0.2, lobes = 12 }
+
+[[recipe]]
+id = 0x3B2B
+recipe = "tree"
+seed = 15147
+params = { species = "round", leaf = "#7c8920", bark = "#abbcab", trunk = 0.27, lobes = 12 }
+
+[[recipe]]
+id = 0x3B2C
+recipe = "tree"
+seed = 15148
+params = { species = "round", leaf = "#7c8920", bark = "#abbcab", trunk = 0.27, lobes = 12 }
+
+[[recipe]]
+id = 0x3B2D
+recipe = "tree"
+seed = 15149
+params = { species = "round", leaf = "#7c8920", bark = "#abbcab", trunk = 0.27, lobes = 12 }
+
+[[recipe]]
+id = 0x3B2E
+recipe = "tree"
+seed = 15150
+params = { species = "round", leaf = "#4b6014", bark = "#605c38", trunk = 0.1, lobes = 12 }
+
+[[recipe]]
+id = 0x3B2F
+recipe = "tree"
+seed = 15151
+params = { species = "round", leaf = "#708018", bark = "#605c38", trunk = 0.13, lobes = 12 }
+
+[[recipe]]
+id = 0x3B30
+recipe = "tree"
+seed = 15152
+params = { species = "round", leaf = "#546814", bark = "#605c38", trunk = 0.06, lobes = 12 }
+
+[[recipe]]
+id = 0x3B31
+recipe = "tree"
+seed = 15153
+params = { species = "pine", leaf = "#445810", bark = "#645434", trunk = 0.25, lobes = 4 }
+
+[[recipe]]
+id = 0x3B32
+recipe = "tree"
+seed = 15154
+params = { species = "pine", leaf = "#546814", bark = "#837048", trunk = 0.25, lobes = 4 }
+
+[[recipe]]
+id = 0x3B33
+recipe = "tree"
+seed = 15155
+params = { species = "pine", leaf = "#445810", bark = "#584b30", trunk = 0.25, lobes = 4 }
+
+[[recipe]]
+id = 0x3B34
+recipe = "tree"
+seed = 15156
+params = { species = "pine", leaf = "#647718", bark = "#776840", trunk = 0.25, lobes = 4 }
+
+[[recipe]]
+id = 0x3B35
+recipe = "tree"
+seed = 15157
+params = { species = "pine", leaf = "#546814", bark = "#837048", trunk = 0.25, lobes = 3 }
+
+[[recipe]]
+id = 0x3B36
+recipe = "tree"
+seed = 15158
+params = { species = "poplar", leaf = "#69781c", bark = "#584b30", trunk = 0.33, lobes = 6 }
+
+[[recipe]]
+id = 0x3B37
+recipe = "tree"
+seed = 15159
+params = { species = "poplar", leaf = "#647718", bark = "#584b30", trunk = 0.33, lobes = 6 }
+
+[[recipe]]
+id = 0x3B38
+recipe = "tree"
+seed = 15160
+params = { species = "poplar", leaf = "#607014", bark = "#584b30", trunk = 0.33, lobes = 6 }
+
+[[recipe]]
+id = 0x3B39
+recipe = "tree"
+seed = 15161
+params = { species = "round", leaf = "#445810", bark = "#747044", trunk = 0.07, lobes = 12 }
+
+[[recipe]]
+id = 0x3B3A
+recipe = "tree"
+seed = 15162
+params = { species = "round", leaf = "#647718", bark = "#747044", trunk = 0.05, lobes = 12 }
+
+[[recipe]]
+id = 0x3B3B
+recipe = "tree"
+seed = 15163
+params = { species = "round", leaf = "#546814", bark = "#747044", trunk = 0.09, lobes = 12 }
+
+[[recipe]]
+id = 0x3B3C
+recipe = "tree"
+seed = 15164
+params = { species = "round", leaf = "#445810", bark = "#776840", trunk = 0.29, lobes = 12 }
+
+[[recipe]]
+id = 0x3B3D
+recipe = "tree"
+seed = 15165
+params = { species = "round", leaf = "#445810", bark = "#776840", trunk = 0.32, lobes = 12 }
+
+[[recipe]]
+id = 0x3B3E
+recipe = "tree"
+seed = 15166
+params = { species = "round", leaf = "#445810", bark = "#776840", trunk = 0.34, lobes = 12 }
+
+[[recipe]]
+id = 0x3B3F
+recipe = "tree"
+seed = 15167
+params = { species = "round", leaf = "#607014", bark = "#584b30", trunk = 0.25, lobes = 12 }
+
+[[recipe]]
+id = 0x3B40
+recipe = "tree"
+seed = 15168
+params = { species = "round", leaf = "#546814", bark = "#584b30", trunk = 0.25, lobes = 12 }
+
+[[recipe]]
+id = 0x3B41
+recipe = "tree"
+seed = 15169
+params = { species = "round", leaf = "#4b6014", bark = "#584b30", trunk = 0.25, lobes = 12 }
+
+[[recipe]]
+id = 0x3B42
+recipe = "tree"
+seed = 15170
+params = { species = "round", leaf = "#4b6014", bark = "#4b482c", trunk = 0.1, lobes = 12 }
+
+[[recipe]]
+id = 0x3B43
+recipe = "tree"
+seed = 15171
+params = { species = "round", leaf = "#4b6014", bark = "#4b482c", trunk = 0.19, lobes = 12 }
+
+[[recipe]]
+id = 0x3B44
+recipe = "tree"
+seed = 15172
+params = { species = "round", leaf = "#4b6014", bark = "#4b482c", trunk = 0.23, lobes = 12 }

@@ -191,9 +191,16 @@ path = "stunt_reel.public_assets"
 layer = "tooling"
 depends_on = ["stunt_reel.cloud_assets"]
 
-# Tooling: open_assets, the web player's open-assets zip (#2136): standard library only.
+# Tooling: open_assets, the web player's open-assets zip (#2136): stdlib plus open_packs.
 [[modules]]
 path = "stunt_reel.open_assets"
+layer = "tooling"
+depends_on = ["stunt_reel.open_packs"]
+
+# Tooling: open_packs, the data/open/packs/ tables, each a file or a folder (#2782): standard
+# library only.
+[[modules]]
+path = "stunt_reel.open_packs"
 layer = "tooling"
 depends_on = []
 
@@ -233,11 +240,11 @@ layer = "tooling"
 depends_on = []
 
 # Tooling: open_coverage, which stock ids the open-model data draws as a model, a box or nothing
-# (#2252); stdlib plus open_props.
+# (#2252); stdlib plus open_props and open_packs.
 [[modules]]
 path = "stunt_reel.open_coverage"
 layer = "tooling"
-depends_on = ["stunt_reel.open_props"]
+depends_on = ["stunt_reel.open_packs", "stunt_reel.open_props"]
 
 # Tooling: sand3d_pack, the sand3d shape pack's rules (ADR 0069): the triangle budget, program
 # hash, box, GLB checks and credits; stdlib plus open_props (the props' boxes).

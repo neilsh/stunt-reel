@@ -1,0 +1,5 @@
+[[recipe]]
+id = 0x400F                    # tank monument on a chequered tan bunker with a dark pit
+recipe = "monument"
+seed = 16399
+params = { kind = "tank" }
