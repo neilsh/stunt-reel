@@ -8,7 +8,7 @@
 //! ramp, an approach ramp on a two-leg bent, a braced span, a trestle bent, a notched pier wall,
 //! a pier block, a stepped abutment with an arch opening, an arched pier portal, a humped
 //! footbridge and an arched two-leg trestle bent. The newer kinds add post, pier and trestle
-//! ramps and a bowstring deck. Kind is the only row parameter.
+//! ramps, a bowstring deck and a cable span. Kind is the only row parameter.
 
 use serde::Deserialize;
 
@@ -71,6 +71,8 @@ pub enum Kind {
     TrestleRamp,
     /// A long level deck on four corner legs under an arched bowstring truss on one side.
     Bowstring,
+    /// A long level deck under a symmetric tied arch rib on one side, like the half-arch span.
+    CableSpan,
 }
 
 /// What a bridge row says.
@@ -295,6 +297,23 @@ const BOWSTRING_TRUSS_P_T: [[f32; 2]; 6] = [
     [0.98, 0.36],
 ];
 const BOWSTRING_MEMBER_HALF: f32 = 0.02;
+
+const CABLE_SPAN_DECK_Q: [f32; 2] = [0.20, 0.80];
+const CABLE_SPAN_DECK_T: [f32; 2] = [0.0, 0.10];
+const CABLE_SPAN_RIB_Q: f32 = 0.90;
+/// The arch rib's `(p, t)` points, rising from both deck ends to a crown.
+const CABLE_SPAN_RIB_P_T: [[f32; 2]; 7] = [
+    [0.01, 0.10],
+    [0.13, 0.46],
+    [0.29, 0.80],
+    [0.50, 0.97],
+    [0.71, 0.80],
+    [0.87, 0.46],
+    [0.99, 0.10],
+];
+const CABLE_SPAN_MEMBER_HALF: f32 = 0.025;
+/// The hangers between the rib and the deck stand at these `p` shares.
+const CABLE_SPAN_HANGER_P: [f32; 4] = [0.21, 0.39, 0.61, 0.79];
 /// The bowstring truss's paint: blue fails the level-water gate on its level faces, so grey.
 const BOWSTRING_TRUSS: Colour = swatch::GREY;
 
@@ -346,6 +365,7 @@ impl Recipe for Bridge {
             Kind::PierRamp => pier_ramp(bounds, &mut budget, m),
             Kind::TrestleRamp => trestle_ramp(bounds, &mut budget, m),
             Kind::Bowstring => bowstring(bounds, &mut budget, m),
+            Kind::CableSpan => cable_span(bounds, &mut budget, m),
         }
     }
 }
@@ -1332,6 +1352,58 @@ fn bowstring(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add(budget, truss);
 }
 
+/// Builds the cable span: a level deck under a symmetric arch rib with hangers.
+fn cable_span(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    if !add_e(
+        m,
+        budget,
+        bounds,
+        [0.0, 1.0],
+        CABLE_SPAN_DECK_Q,
+        CABLE_SPAN_DECK_T,
+        DECK,
+    ) {
+        return;
+    }
+    let z = frame_z(bounds, CABLE_SPAN_RIB_Q);
+    let half = bounds.length() * CABLE_SPAN_MEMBER_HALF;
+    let across = [0.0, 0.0, 1.0];
+    let mut rib = Model::new();
+    for pair in CABLE_SPAN_RIB_P_T.windows(2) {
+        let [a, b] = pair else {
+            continue;
+        };
+        let a = [frame_x(bounds, a[0]), frame_y(bounds, a[1]), z];
+        let b = [frame_x(bounds, b[0]), frame_y(bounds, b[1]), z];
+        rib.add(Solid::beam(a, b, across, half), BOWSTRING_TRUSS, Look::Flat);
+    }
+    for p in CABLE_SPAN_HANGER_P {
+        let t = rib_height(p);
+        let top = [frame_x(bounds, p), frame_y(bounds, t), z];
+        let bottom = [frame_x(bounds, p), frame_y(bounds, CABLE_SPAN_DECK_T[1]), z];
+        rib.add(
+            Solid::beam(top, bottom, across, half),
+            BOWSTRING_TRUSS,
+            Look::Flat,
+        );
+    }
+    m.try_add(budget, rib);
+}
+
+/// The height share of the cable span's rib at the `p` share along it.
+fn rib_height(p: f32) -> f32 {
+    for pair in CABLE_SPAN_RIB_P_T.windows(2) {
+        let [a, b] = pair else {
+            continue;
+        };
+        if p >= a[0] && p <= b[0] {
+            let span = b[0] - a[0];
+            return a[1] + (b[1] - a[1]) * (p - a[0]) / span;
+        }
+    }
+    CABLE_SPAN_DECK_T[1]
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::bridge_arched::{
@@ -1365,8 +1437,9 @@ mod tests {
     const PIER_RAMP_ROW: &str = r#"{ kind = "pier_ramp" }"#;
     const TRESTLE_RAMP_ROW: &str = r#"{ kind = "trestle_ramp" }"#;
     const BOWSTRING_ROW: &str = r#"{ kind = "bowstring" }"#;
+    const CABLE_SPAN_ROW: &str = r#"{ kind = "cable_span" }"#;
 
-    const ALL_ROWS: [&str; 20] = [
+    const ALL_ROWS: [&str; 21] = [
         TRUSS_DECK_ROW,
         PILLAR_PAIR_ROW,
         ROPE_FOOTBRIDGE_ROW,
@@ -1387,6 +1460,7 @@ mod tests {
         PIER_RAMP_ROW,
         TRESTLE_RAMP_ROW,
         BOWSTRING_ROW,
+        CABLE_SPAN_ROW,
     ];
 
     fn row(text: &str) -> toml::Value {
@@ -1573,6 +1647,7 @@ mod tests {
             case("pier-ramp", PIER_RAMP_ROW),
             case("trestle-ramp", TRESTLE_RAMP_ROW),
             case("bowstring", BOWSTRING_ROW),
+            case("cable-span", CABLE_SPAN_ROW),
         ];
         check_recipe::<Bridge>(
             &cases,

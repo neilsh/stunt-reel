@@ -38,7 +38,12 @@ pub struct Params {
 const BALL_PLINTH_FOOT_P: [f32; 2] = [0.12, 0.88];
 const BALL_PLINTH_FOOT_Q: [f32; 2] = [0.12, 0.88];
 const BALL_PLINTH_TOP_T: f32 = 0.70;
-const BALL_PLINTH_INSET: f32 = 0.02;
+const BALL_PLINTH_INSET: f32 = 0.08;
+/// The darker stepped base under the pillar: its `p`/`q` shares and height share.
+const BALL_PLINTH_STEP: [f32; 2] = [0.04, 0.96];
+const BALL_PLINTH_STEP_T: f32 = 0.08;
+/// The collar's side count: hexagonal rather than the pyramid's four.
+const BALL_PLINTH_CAP_SIDES: usize = 6;
 const BALL_PLINTH_CAP_T: [f32; 2] = [0.70, 0.82];
 const BALL_PLINTH_CAP_RADIUS: f32 = 0.50;
 const BALL_PLINTH_BALL_T: [f32; 2] = [0.80, 1.0];
@@ -108,7 +113,7 @@ fn ball_plinth(site: &Site, m: &mut Model) {
     let cap_y0 = y_at(BALL_PLINTH_CAP_T[0]);
     let cap_y1 = y_at(BALL_PLINTH_CAP_T[1]);
     let cap = prism(PrismSpec {
-        sides: 4,
+        sides: BALL_PLINTH_CAP_SIDES,
         top_radius: 0.0,
         phase_radians: 0.0,
         side_shading: SideShading::Faceted,
@@ -135,6 +140,26 @@ fn ball_plinth(site: &Site, m: &mut Model) {
     let mut child = Model::new();
     child.add(sphere, swatch::GREY, Look::Flat);
     m.try_add(&mut budget, child);
+
+    // A darker stepped base spreads under the pillar; it is last so a short budget drops it first.
+    let step_a = x_at(BALL_PLINTH_STEP[0]);
+    let step_b = x_at(BALL_PLINTH_STEP[1]);
+    if let Ok(step) = Box3::try_new(
+        [step_a.min(step_b), y_at(0.0), z_at(BALL_PLINTH_STEP[0])],
+        [
+            step_a.max(step_b),
+            y_at(BALL_PLINTH_STEP_T),
+            z_at(BALL_PLINTH_STEP[1]),
+        ],
+    ) {
+        let mut child = Model::new();
+        child.add(
+            taper_box([0.0; 4], true).fit_box(step),
+            swatch::GREY.darker(0.25),
+            Look::Flat,
+        );
+        m.try_add(&mut budget, child);
+    }
 }
 
 /// The chequered bunker base, dark pit, green turret and barrel.
