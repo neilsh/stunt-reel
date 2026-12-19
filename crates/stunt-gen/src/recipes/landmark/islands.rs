@@ -18,13 +18,25 @@ const ROOF: Colour = Colour::hex(0x8e_8a_82);
 /// The water tower's weathered brown steel.
 const RUST: Colour = swatch::ROOF_WOOD;
 
-/// The waterline, the cliff tops, the scrub slopes' tops, the crest and the south summit, as
-/// shares of the box height.
-const WATER: f32 = 0.45;
-const CLIFF_TOP: f32 = 0.55;
-const SLOPE_TOP: f32 = 0.60;
-const CREST: f32 = 0.62;
-const KNOLL: f32 = 0.66;
+/// Heights as shares of the box, which stands on the waterline: the cliff tops, the scrub
+/// slopes' tops, the north plateau, the crest the cell house stands on and the south summit.
+const CLIFF_TOP: f32 = 0.10;
+const SLOPE_TOP: f32 = 0.22;
+const PLATEAU: f32 = 0.30;
+const CREST: f32 = 0.40;
+const SUMMIT: f32 = 0.61;
+
+/// The crest the cell house stands on, `[x, z]` shares.
+const CREST_OUTLINE: [[f32; 2]; 8] = [
+    [0.20, 0.30],
+    [0.28, 0.22],
+    [0.56, 0.22],
+    [0.64, 0.30],
+    [0.64, 0.72],
+    [0.58, 0.80],
+    [0.28, 0.80],
+    [0.20, 0.72],
+];
 
 /// The island's outline as shares of the box, `[x, z]` in order: a long hump, rounded at both
 /// ends, bulging toward `+x` where the dock lies.
@@ -50,7 +62,7 @@ const OUTLINE: [[f32; 2]; 19] = [
     [0.28, 0.03],
 ];
 
-/// Adds the polygon `points` (`[x, z]` shares of `b`), scaled about the box centre by
+/// Adds the polygon `points` (`[x, z]` shares of `b`), scaled about its own centre by
 /// `scale[0]` at the share `y[0]` of the height and by `scale[1]` at `y[1]`, as a closed solid
 /// when `budget` can pay.
 fn add_tier(
@@ -62,7 +74,19 @@ fn add_tier(
     scale: [f32; 2],
     colour: Colour,
 ) {
-    let [cx, y0, cz] = b.point_at([0.5, y[0], 0.5]);
+    let (lo, hi) = points
+        .iter()
+        .fold(([f32::MAX; 2], [f32::MIN; 2]), |(lo, hi), p| {
+            (
+                [lo[0].min(p[0]), lo[1].min(p[1])],
+                [hi[0].max(p[0]), hi[1].max(p[1])],
+            )
+        });
+    let [cx, y0, cz] = b.point_at([
+        f32::midpoint(lo[0], hi[0]),
+        y[0],
+        f32::midpoint(lo[1], hi[1]),
+    ]);
     let y1 = b.point_at([0.0, y[1], 0.0])[1];
     let outline: Vec<[f32; 2]> = points
         .iter()
@@ -161,56 +185,56 @@ pub(super) fn alcatraz(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
         .step_by(if far { 2 } else { 1 })
         .copied()
         .collect();
-    // The rock: a footing that shelves out under the waterline, steep cliffs, then scrub slopes.
-    let footing = SCRUB;
+    // The rock: sheer cliffs from the waterline, scrub slopes, the north plateau, the crest the
+    // cell house stands on, and the south summit under the light.
+    let scrub = SCRUB;
     let crest = Colour::hex(0x8c_86_70);
-    add_tier(m, budget, b, &outline, [0.0, WATER], [0.55, 1.0], footing);
-    add_tier(
-        m,
-        budget,
-        b,
-        &outline,
-        [WATER, CLIFF_TOP],
-        [1.0, 0.93],
-        CLIFF,
-    );
+    add_tier(m, budget, b, &outline, [0.0, CLIFF_TOP], [1.0, 0.97], CLIFF);
     add_tier(
         m,
         budget,
         b,
         &outline,
         [CLIFF_TOP, SLOPE_TOP],
-        [0.93, 0.80],
-        SCRUB,
+        [0.97, 0.84],
+        scrub,
     );
     add_tier(
         m,
         budget,
         b,
         &outline,
-        [SLOPE_TOP, CREST],
-        [0.78, 0.74],
+        [SLOPE_TOP, PLATEAU],
+        [0.80, 0.74],
         crest,
     );
-    // The south summit under the light.
-    let knoll = ellipse([0.42, 0.86], [0.17, 0.10], 10);
-    add_tier(m, budget, b, &knoll, [CREST, KNOLL], [0.5, 0.5], SCRUB);
-    lighthouse(b, [0.42, 0.86], KNOLL, budget, m);
+    add_tier(
+        m,
+        budget,
+        b,
+        &CREST_OUTLINE,
+        [PLATEAU, CREST],
+        [1.0, 0.92],
+        crest,
+    );
+    let knoll = ellipse([0.42, 0.90], [0.19, 0.085], 10);
+    add_tier(m, budget, b, &knoll, [SLOPE_TOP, SUMMIT], [1.0, 0.4], scrub);
+    lighthouse(b, [0.42, 0.90], SUMMIT, budget, m);
     // The cell house: a long three-storey block under a shallow grey skylight roof.
     add_box(
         m,
         budget,
         b,
         [0.32, CREST, 0.26],
-        [0.58, CREST + 0.11, 0.66],
+        [0.58, CREST + 0.14, 0.66],
         CONCRETE,
     );
     add_box(
         m,
         budget,
         b,
-        [0.36, CREST + 0.11, 0.28],
-        [0.54, CREST + 0.125, 0.64],
+        [0.36, CREST + 0.14, 0.28],
+        [0.54, CREST + 0.155, 0.64],
         ROOF,
     );
     if far {
@@ -222,25 +246,25 @@ pub(super) fn alcatraz(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         [0.30, CREST, 0.66],
-        [0.60, CREST + 0.06, 0.76],
+        [0.60, CREST + 0.08, 0.76],
         CONCRETE,
     );
     add_box(
         m,
         budget,
         b,
-        [0.12, CREST, 0.62],
+        [0.20, CREST, 0.64],
         [0.32, CREST + 0.01, 0.78],
         crest.lighter(0.1),
     );
-    // The water tower at the north end: a tank on four thin legs.
-    for [x, z] in [[0.47, 0.15], [0.53, 0.15], [0.47, 0.19], [0.53, 0.19]] {
+    // The water tower on the north plateau: a tank on four thin legs.
+    for [x, z] in [[0.47, 0.13], [0.53, 0.13], [0.47, 0.17], [0.53, 0.17]] {
         add_box(
             m,
             budget,
             b,
-            [x - 0.005, CREST, z - 0.005],
-            [x + 0.005, CREST + 0.12, z + 0.005],
+            [x - 0.005, PLATEAU, z - 0.005],
+            [x + 0.005, PLATEAU + 0.13, z + 0.005],
             RUST,
         );
     }
@@ -249,15 +273,15 @@ pub(super) fn alcatraz(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
         budget,
         upright(
             b,
-            [0.50, 0.17],
-            [CREST + 0.12, CREST + 0.19],
+            [0.50, 0.15],
+            [PLATEAU + 0.13, PLATEAU + 0.20],
             0.028 * b.width(),
             1.0,
             8,
         ),
         RUST,
     );
-    // The power house and its chimney, north-west.
+    // The power house and its chimney on the north-west shore.
     add_box(
         m,
         budget,
@@ -272,7 +296,7 @@ pub(super) fn alcatraz(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
         upright(
             b,
             [0.24, 0.12],
-            [SLOPE_TOP + 0.09, 0.78],
+            [SLOPE_TOP + 0.09, 0.46],
             0.008 * b.width(),
             0.8,
             6,
@@ -284,52 +308,53 @@ pub(super) fn alcatraz(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [0.12, SLOPE_TOP, 0.30],
-        [0.27, SLOPE_TOP + 0.07, 0.56],
+        [0.14, CLIFF_TOP, 0.30],
+        [0.30, CLIFF_TOP + 0.20, 0.56],
         CONCRETE,
     );
-    // The dock, the apartment block above it and the roofless Warden's house on the slope.
+    // The dock at the waterline, the apartment block above it and the roofless Warden's house
+    // on the slope.
     add_box(
         m,
         budget,
         b,
-        [0.82, WATER - 0.01, 0.70],
-        [1.00, WATER + 0.02, 0.88],
+        [0.82, 0.0, 0.70],
+        [1.00, 0.02, 0.88],
         crest.lighter(0.2),
     );
     add_box(
         m,
         budget,
         b,
-        [0.72, WATER + 0.02, 0.74],
-        [0.90, SLOPE_TOP, 0.88],
+        [0.76, 0.02, 0.74],
+        [0.94, 0.22, 0.88],
         CONCRETE,
     );
     add_box(
         m,
         budget,
         b,
-        [0.60, SLOPE_TOP - 0.02, 0.70],
-        [0.70, SLOPE_TOP + 0.04, 0.78],
+        [0.68, PLATEAU, 0.68],
+        [0.76, PLATEAU + 0.06, 0.76],
         CONCRETE,
     );
     add_box(
         m,
         budget,
         b,
-        [0.62, SLOPE_TOP + 0.04, 0.72],
-        [0.68, SLOPE_TOP + 0.045, 0.76],
+        [0.70, PLATEAU + 0.06, 0.70],
+        [0.74, PLATEAU + 0.065, 0.74],
         swatch::GLASS,
     );
     // The parade-ground gardens: three green terraces climbing the south-east slope.
-    for (k, x) in [0.74f32, 0.67, 0.60].into_iter().enumerate() {
-        let rise = 0.006 * (k + 1) as f32;
+    for (k, x) in [0.74f32, 0.70, 0.66].into_iter().enumerate() {
+        let rise = 0.03 * (k + 1) as f32;
         add_box(
             m,
             budget,
             b,
-            [x, CREST - 0.005, 0.50],
-            [x + 0.07, CREST + rise, 0.62],
+            [x, PLATEAU - 0.02, 0.46],
+            [x + 0.08, PLATEAU + rise, 0.60],
             swatch::GRASS,
         );
     }
