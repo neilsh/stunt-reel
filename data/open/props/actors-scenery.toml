@@ -133,11 +133,6 @@ solid = true
 generator = "scenery:ramp:slant:z"
 
 [[prop]]
-id = 0x03F8
-solid = true
-generator = "scenery:complex:0"
-
-[[prop]]
 id = 0x03FA
 solid = true
 generator = "scenery:complex:1"

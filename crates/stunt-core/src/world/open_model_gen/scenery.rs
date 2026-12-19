@@ -122,7 +122,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "scenery:statue:gold" => gold_statue(m),
         "scenery:blocks:scattered" => scattered_blocks(m),
         "scenery:fountain:tiers" => tiered_fountain(m),
-        "scenery:complex:0" => complex_0(m),
         "scenery:complex:1" => {
             // Its box is long in `z`, so the fitting gives the mesh a quarter turn; a quarter
             // turn the other way first keeps the sheet's layout.
@@ -426,14 +425,6 @@ fn tiered_fountain(mesh: &mut OpenModelMesh) {
         WALL_GREY,
     );
     frustum(mesh, (0.5, 0.5), (0.05, 0.0), (0.79, 1.0), 6, 0.0, YOLK);
-}
-
-/// Low complex 0: a tall dark block at one end of an olive ramp, a pale hall and an olive apron.
-fn complex_0(mesh: &mut OpenModelMesh) {
-    block(mesh, [0.75, 0.0], [1.0, 0.37], 1.0, ROOF_DARK);
-    ramp(mesh, [0.0, 0.0], [0.75, 0.37], (0.05, 0.6), HANGAR_OLIVE);
-    block(mesh, [0.0, 0.5], [0.25, 1.0], 0.8, WALL_GREY);
-    ramp(mesh, [0.25, 0.37], [0.4, 1.0], (0.05, 0.05), HANGAR_OLIVE);
 }
 
 /// Low complex 1: stepped dark and pale blocks with olive ramps between them.

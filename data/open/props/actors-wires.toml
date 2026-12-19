@@ -67,10 +67,6 @@ id = 0x05D0
 generator = "wires"
 
 [[prop]]
-id = 0x05F8
-generator = "wires"
-
-[[prop]]
 id = 0x0648
 generator = "wires"
 

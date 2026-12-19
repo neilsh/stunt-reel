@@ -244,6 +244,10 @@ solid = true
 generator = "hedge"
 
 [[prop]]
+id = 0x03F8
+solid = true
+
+[[prop]]
 id = 0x0410
 solid = true
 generator = "landmark:pyramid"
@@ -305,6 +309,10 @@ generator = "ground:slab:olive"
 id = 0x05C9
 solid = true
 generator = "hedge"
+
+[[prop]]
+id = 0x05F8
+solid = true
 
 [[prop]]
 id = 0x0607
