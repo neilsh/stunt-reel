@@ -90,27 +90,11 @@ fn pyramid_half(y: f32) -> f32 {
 pub(super) fn transamerica_pyramid(b: Box3, budget: &mut Budget, m: &mut Model) {
     let white = swatch::WHITE;
     let (base, top) = (0.06, 0.70);
-    // The body in six bands, alternating a shade.
-    for k in 0..6u8 {
-        let (y0, y1) = (
-            base + (top - base) * f32::from(k) / 6.0,
-            base + (top - base) * f32::from(k + 1) / 6.0,
-        );
-        let (h0, h1) = (pyramid_half(y0), pyramid_half(y1));
-        if let Some(piece) = part(b, [0.5 - h0, y0, 0.5 - h0], [0.5 + h0, y1, 0.5 + h0]) {
-            let inset = (h0 - h1) / (2.0 * h0);
-            let colour = if k % 2 == 0 {
-                white
-            } else {
-                white.darker(0.06)
-            };
-            add(
-                m,
-                budget,
-                taper_box([inset; 4], k == 0).fit_box(piece),
-                colour,
-            );
-        }
+    // The body: one smooth taper from the lot to the crown.
+    let (h0, h1) = (pyramid_half(base), pyramid_half(top));
+    if let Some(piece) = part(b, [0.5 - h0, base, 0.5 - h0], [0.5 + h0, top, 0.5 + h0]) {
+        let inset = (h0 - h1) / (2.0 * h0);
+        add(m, budget, taper_box([inset; 4], true).fit_box(piece), white);
     }
     // The wings on the east and west faces, from the 29th floor up past the roof line.
     let outer = 0.5 + pyramid_half(0.40) + 0.01;

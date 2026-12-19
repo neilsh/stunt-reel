@@ -4,7 +4,6 @@
 use crate::parts::bands::{Patch, paint, stripes};
 use crate::parts::cable::strut;
 use crate::prelude::*;
-use crate::solid::taper_box;
 
 use super::{add, add_box, part, upright};
 
@@ -304,56 +303,38 @@ pub(super) fn eiffel_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
     );
 }
 
-/// Los Angeles City Hall in `b`: the 28-storey Art Deco civic tower of 1928, a wide
-/// white-cream podium with red tile roofs, a square tower with corner piers that steps in twice,
-/// a colonnade and a stepped pyramid roof carrying the beacon.
+/// Los Angeles City Hall in `b`: the 28-storey Art Deco civic tower of 1928, a broad terraced
+/// white podium, a square tower with fine vertical piers that steps in twice, a colonnade
+/// stage, a stepped pyramid roof and the beacon on top.
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn city_hall(b: Box3, budget: &mut Budget, m: &mut Model) {
     let wall = swatch::WHITE;
     let pier = wall.darker(0.10);
-    let tiles = swatch::ROOF_BROWN;
-    // The podium: a wide wing across `x` and a deep wing across `z` meeting at the tower.
-    let wings = [
-        ([0.0, 0.14], [0.0, 1.0], [0.27, 0.62]),
-        ([0.0, 0.135], [0.27, 0.73], [0.0, 1.0]),
-    ];
-    for (y, x, z) in wings {
-        let Some(wing) = part(b, [x[0], y[0], z[0]], [x[1], y[1], z[1]]) else {
-            continue;
-        };
-        for face in [BoxFace::N, BoxFace::S, BoxFace::E, BoxFace::W] {
-            m.try_add(
-                budget,
-                paint(
-                    &wing.face_frame(face),
-                    wall,
-                    &stripes(&[pier, wall], 10, false),
-                ),
-            );
-        }
-        m.try_add(budget, paint(&wing.face_frame(BoxFace::Top), tiles, &[]));
-    }
-    let tiers: [(Tier, u8); 3] = [
-        (([0.14, 0.50], [0.30, 0.70], [0.28, 0.72]), 9),
-        (([0.50, 0.72], [0.35, 0.65], [0.34, 0.66]), 7),
-        (([0.72, 0.80], [0.38, 0.62], [0.38, 0.62]), 4),
+    let tiers: [(Tier, u8); 5] = [
+        (([0.0, 0.14], [0.0, 1.0], [0.0, 1.0]), 14),
+        (([0.14, 0.24], [0.10, 0.90], [0.14, 0.86]), 12),
+        (([0.24, 0.55], [0.30, 0.70], [0.28, 0.72]), 8),
+        (([0.55, 0.74], [0.35, 0.65], [0.34, 0.66]), 6),
+        (([0.74, 0.80], [0.39, 0.61], [0.38, 0.62]), 0),
     ];
     for (tier, n) in tiers {
         tier_box(m, budget, b, tier, wall, pier, n);
     }
-    // The stepped pyramid roof and the beacon.
-    if let Some(piece) = part(b, [0.38, 0.80, 0.38], [0.62, 0.93, 0.62]) {
-        add(
+    // The stepped pyramid roof, three steps, and the beacon.
+    for (y0, y1, reach) in [(0.80, 0.84, 0.10), (0.84, 0.88, 0.07), (0.88, 0.92, 0.04)] {
+        add_box(
             m,
             budget,
-            taper_box([0.42; 4], false).fit_box(piece),
-            swatch::FOLIAGE_OLIVE,
+            b,
+            [0.5 - reach, y0, 0.5 - reach],
+            [0.5 + reach, y1, 0.5 + reach],
+            wall.darker(0.20),
         );
     }
     add(
         m,
         budget,
-        upright(b, [0.5, 0.5], [0.93, 1.0], 0.05 * b.width(), 0.3, 8),
+        upright(b, [0.5, 0.5], [0.92, 1.0], 0.05 * b.width(), 0.3, 8),
         swatch::GOLD,
     );
 }
