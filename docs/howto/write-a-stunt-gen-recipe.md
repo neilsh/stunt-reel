@@ -85,9 +85,9 @@ Check one id on the sheet before writing the others.
 
 ### Delegate the code
 
-Once each kind's pieces are chosen, write them as a table of solids, box shares and colours, one row per piece in budget order, and hand the code, rows and tests to Ember through [opencode](../harness/opencode.md#delegating).
-When the brief also retires an `open_model_gen` generator, list every touched crate's `cargo clippy -p <crate> --all-targets` in its checks: in #2802 Ember passed the ones listed and left a `stunt-core` lint.
-In a 2026-12-19 trial, Ember, Flash and an Opus subagent each rebuilt three merged `building` kinds from such a table with meshes identical to the merged code at 12 test sites (triangle counts, colours and corners to 0.001), and #2802's Ember and Flash builds drew pixel-identical sheets.
+Once each kind's pieces are chosen, write them as a table of solids, box shares and colours, one row per piece in budget order, and hand the code, rows and tests to the `light` model through [opencode](../harness/opencode.md#delegating) ([models](../harness/models.md)).
+When the brief also retires an `open_model_gen` generator, list every touched crate's `cargo clippy -p <crate> --all-targets` in its checks: in #2802 a delegate ran the listed ones and left a `stunt-core` lint ([models](../harness/models.md#notes)).
+The trial behind this is in [models](../harness/models.md#notes).
 The table, the pictures, the grade and the review stay with the lead.
 
 ## 6. Reuse parts, add shared ones
