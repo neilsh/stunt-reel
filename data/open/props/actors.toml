@@ -1053,7 +1053,6 @@ generator = "barn:open"
 [[prop]]
 id = 0x4025
 solid = true
-generator = "landmark:butte"
 
 [[prop]]
 id = 0x4026
@@ -1062,7 +1061,6 @@ solid = true
 [[prop]]
 id = 0x4027
 solid = true
-generator = "landmark:figure:dog"
 
 [[prop]]
 id = 0x4028
@@ -1076,7 +1074,6 @@ solid = true
 [[prop]]
 id = 0x402C
 solid = true
-generator = "landmark:head"
 
 [[prop]]
 id = 0x402E

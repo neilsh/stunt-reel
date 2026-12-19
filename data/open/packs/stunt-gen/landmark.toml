@@ -1,0 +1,17 @@
+# Landmarks (#2802, recipes/landmark/): one kind per real place, each built in its box's own
+# orientation from closed solids.
+
+[[recipe]]
+id = 0x4025                    # Devils Tower
+recipe = "landmark"
+params = { kind = "devils_tower" }
+
+[[recipe]]
+id = 0x4027                    # bulldog-shaped café
+recipe = "landmark"
+params = { kind = "bulldog_cafe" }
+
+[[recipe]]
+id = 0x402C                    # moai
+recipe = "landmark"
+params = { kind = "moai" }

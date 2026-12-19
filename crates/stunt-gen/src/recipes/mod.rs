@@ -7,6 +7,7 @@ pub mod building;
 pub mod channel;
 pub mod fence;
 pub mod islet;
+pub mod landmark;
 pub mod monument;
 pub mod playground;
 pub mod pole;
