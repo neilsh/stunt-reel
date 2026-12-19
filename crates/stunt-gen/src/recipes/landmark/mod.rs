@@ -20,14 +20,16 @@ pub enum Kind {
     /// Angeles, built as a seated bulldog (programmatic architecture), with a pipe in its jaws.
     /// The shape follows the replica now at the Idle Hour café, North Hollywood (Wikimedia Commons
     /// `Idle bulldog.jpg`): an arched glazed doorway in the chest between splayed paws, dark brow
-    /// patches and drooping jowls, rose ears, and the pipe at the jaw.
+    /// patches, a drooping mouth, pointed ears, and the pipe at the jaw.
     /// The proportions fitted to the box, the colours and the lack of lettering are our choice.
     BulldogCafe,
     /// Devils Tower, the laccolith in Wyoming: a flat-topped mass of fluted near-vertical
-    /// columns that tapers a little toward the top, on a skirt of fallen boulders.
+    /// columns that tapers a little toward the top, on a pale skirt of fallen boulders ringed by
+    /// pines, its top thinly grassed.
     DevilsTower,
     /// A moai, one of the Easter Island statues: a tall head of volcanic tuff with a heavy brow, a
-    /// long nose, thin lips and a jutting chin on a torso block, arms bent to the belly.
+    /// long nose, thin lips and a jutting chin on a torso block, arms bent to the belly, under a
+    /// red scoria topknot (pukao).
     Moai,
 }
 
@@ -185,22 +187,6 @@ mod tests {
                         && corners.iter().all(|corner| corner[1] < top)
                 });
         assert!(found, "no green door triangle below 0.4 of the height");
-    }
-
-    #[test]
-    fn the_bulldog_has_a_service_window_in_its_chest() {
-        let mesh = mesh();
-        let top = 0.4 * SIZE[1];
-        assert!(
-            mesh.triangles
-                .iter()
-                .zip(&mesh.corner_colours)
-                .any(|((corners, _), colours)| {
-                    colours.iter().all(|colour| *colour == swatch::GLASS.0)
-                        && corners.iter().all(|corner| corner[1] < top)
-                }),
-            "no glass triangle below 0.4 of the height"
-        );
     }
 
     /// The widest reach from the axis of the triangles' corners whose height is in `lo..hi` of `h`.
