@@ -1,4 +1,4 @@
-//! `stuntreel shape-views`: orthographic top, side and front views of an archive's shapes.
+//! `stuntreel shape-views`: orthographic top, side, front, back and iso views of an archive's shapes.
 //!
 //! Every `MODEL_%04X.SOD` shape (or those `--shapes` names) is decoded as
 //! `export-gltf --shape` decodes it, then drawn alone at the origin through
@@ -7,7 +7,9 @@
 //!
 //! - top looks down −y with the nose (+z) up the page;
 //! - side looks from −x with the nose to the right;
-//! - front looks from +z.
+//! - front looks from +z;
+//! - back looks from −z, so a sign's far face reads the right way round;
+//! - iso looks from (+x, +y, +z), a three-quarter view that shows depth the others hide.
 //!
 //! The output directory gets one `<ID>.png` per shape, its views side by side with a strip
 //! under each naming the shape's hex id and the view, and `manifest.json`, which records
@@ -38,7 +40,7 @@ use crate::scene::read_anchor_table;
 #[derive(Debug, Parser)]
 #[command(
     bin_name = "stuntreel shape-views",
-    about = "Draw orthographic top, side and front views of an archive's shapes"
+    about = "Draw orthographic top, side, front, back and iso views of an archive's shapes"
 )]
 struct Options {
     /// Archive holding the MODEL_%04X.SOD shapes
@@ -91,6 +93,10 @@ enum View {
     Side,
     /// Looks from +z.
     Front,
+    /// Looks from −z.
+    Back,
+    /// Looks from (+x, +y, +z), the eye on the shape's near, right, upper corner.
+    Iso,
 }
 
 /// Tilt of the top view's eye toward −z, in radians: the renderer's look-at keeps world +y
@@ -112,6 +118,8 @@ impl View {
             Self::Top => Vec3::new(0.0, 1.0, -TOP_TILT).normalize(),
             Self::Side => Vec3::NEG_X,
             Self::Front => Vec3::Z,
+            Self::Back => Vec3::NEG_Z,
+            Self::Iso => Vec3::ONE.normalize(),
         }
     }
 
@@ -120,7 +128,8 @@ impl View {
         match self {
             Self::Top => [0, 2],
             Self::Side => [2, 1],
-            Self::Front => [0, 1],
+            Self::Front | Self::Back => [0, 1],
+            Self::Iso => unreachable!("the iso view frames its projected corners"),
         }
     }
 
@@ -129,7 +138,26 @@ impl View {
             Self::Top => "top",
             Self::Side => "side",
             Self::Front => "front",
+            Self::Back => "back",
+            Self::Iso => "iso",
         }
+    }
+
+    /// Half the larger screen extent of a box of `size` seen from this view.
+    fn half_extent(self, size: Vec3) -> f32 {
+        let half = if self == Self::Iso {
+            // The box's corners project to a hexagon, so each screen axis spans the sum of the
+            // box's sizes weighted by that axis' components.
+            let forward = -self.eye_direction();
+            let right = forward.cross(Vec3::Y).normalize();
+            let up = right.cross(forward);
+            let span = |axis: Vec3| axis.abs().dot(size);
+            span(right).max(span(up)) / 2.0
+        } else {
+            let [across, up] = self.screen_axes();
+            size[across].max(size[up]) / 2.0
+        };
+        half.max(0.05)
     }
 
     /// An orthographic camera on a square tile framed to `extent`, looking along this view.
@@ -138,8 +166,7 @@ impl View {
         let max = Vec3::from_array(extent.max);
         let centre = (min + max) / 2.0;
         let size = max - min;
-        let [across, up] = self.screen_axes();
-        let half_height = (size[across].max(size[up]) / 2.0).max(0.05) * FRAME_MARGIN;
+        let half_height = self.half_extent(size) * FRAME_MARGIN;
         let radius = (size.length() / 2.0).max(0.05);
         let distance = radius * EYE_DISTANCE_RADII;
         let eye = centre + self.eye_direction() * distance;
@@ -600,6 +627,7 @@ fn glyph(ch: char) -> u16 {
         'E' => [0b111, 0b100, 0b110, 0b100, 0b111],
         'F' => [0b111, 0b100, 0b110, 0b100, 0b100],
         'I' => [0b111, 0b010, 0b010, 0b010, 0b111],
+        'K' => [0b101, 0b101, 0b110, 0b101, 0b101],
         'N' => [0b101, 0b111, 0b111, 0b101, 0b101],
         'O' => [0b010, 0b101, 0b101, 0b101, 0b010],
         'P' => [0b110, 0b101, 0b110, 0b100, 0b100],
