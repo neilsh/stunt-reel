@@ -360,8 +360,8 @@ fn add_fluted(
 }
 
 /// Devils Tower in `b`: the Wyoming laccolith, a tapering mass of near-vertical fluted
-/// columns standing on a skirt of fallen boulders, its flat top thinly covered in dry yellow-green
-/// grass.
+/// columns standing on a pale skirt of fallen boulders ringed by dark pines, its flat top thinly
+/// covered in dry yellow-green grass.
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn devils_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
     add_fluted(
@@ -380,7 +380,7 @@ pub(super) fn devils_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.0, 0.30],
         [1.0, 0.70],
         (12, 0.97),
-        swatch::ROCK.darker(0.2),
+        swatch::ROCK.lighter(0.18),
     );
     add_fluted(
         m,
@@ -400,11 +400,20 @@ pub(super) fn devils_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
         (8, 0.93),
         swatch::ROCK.lighter(0.12),
     );
+    // A low apron of dark pines round the foot.
+    let [cx, y0, cz] = b.point_at([0.5, 0.0, 0.5]);
+    let (rx, rz) = (0.46 * b.width(), 0.46 * b.length());
+    for k in 0..12 {
+        let angle = std::f32::consts::TAU * (k as f32 + 0.5) / 12.0;
+        let pine = Solid::cone(0.045 * b.width(), 0.0, 0.14 * b.height(), 5);
+        let at = [cx + rx * angle.cos(), y0, cz + rz * angle.sin()];
+        add(m, budget, pine.translate(at), swatch::GRASS);
+    }
 }
 
 /// A moai in `b`, facing `+z`: one of the Easter Island statues, a tall head of volcanic tuff on a
 /// torso block, with a heavy brow over deep eye sockets, a long straight nose, thin lips, a
-/// jutting chin, long ears and slim arms bent to the belly.
+/// jutting chin, long ears, slim arms bent to the belly and a red scoria topknot (pukao).
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn moai(b: Box3, budget: &mut Budget, m: &mut Model) {
     let tuff = swatch::ROCK;
@@ -414,8 +423,8 @@ pub(super) fn moai(b: Box3, budget: &mut Budget, m: &mut Model) {
         b,
         &[
             [0.40, 0.28],
-            [1.00, 0.34],
-            [1.00, 0.64],
+            [0.92, 0.34],
+            [0.92, 0.64],
             [0.86, 0.78],
             [0.78, 0.74],
             [0.60, 0.94],
@@ -474,5 +483,14 @@ pub(super) fn moai(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.30, 0.18, 0.86],
         [0.70, 0.25, 0.93],
         tuff.lighter(0.1),
+    );
+    // The red scoria topknot.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.20, 0.92, 0.30],
+        [0.80, 1.0, 0.66],
+        swatch::DARK_RED,
     );
 }
