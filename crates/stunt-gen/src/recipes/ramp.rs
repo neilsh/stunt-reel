@@ -1,17 +1,19 @@
 //! The ramp recipe (#2576, #2336): a low patchwork-topped block with a ramp up its side and a low
 //! pad, and the pieces of a highway built on grass banks.
 //!
-//! A highway piece is a road with edge lines and a dashed centre on a two-facet grass bank
-//! ([`crate::parts::ramp`]), built straight along local `+z` and then warped onto its route in
-//! plan, so each end is cut along the box face it meets and adjoining pieces line up:
-//! `straight` rises along a box axis, `skew` rises across the box on a slant, and `overpass`
-//! crosses the box level over a railed deck with an open gap beneath.
+//! A highway piece is a road with edge lines and a dashed centre painted flush into it, on a
+//! two-facet grass bank ([`crate::parts::ramp`]), built straight along local `+z` and then warped
+//! onto its route in plan.
+//! Each row names where its road crosses the box faces, read off the original in 48ths of a
+//! face, so the road meets the next piece's road where the game's does: `straight` rises from
+//! one face to the opposite one, sheared when its two crossings sit at different places, and
+//! `overpass` crosses the box level over a deck with an open corridor beneath it.
 //! `low_platform` keeps its filled-embankment masses design.
 
 use serde::Deserialize;
 
 use crate::parts::railing::{Railing, railing};
-use crate::parts::ramp::{Bank, Flanks, Marks, Station, bank, road, road_marks};
+use crate::parts::ramp::{Bank, Flanks, Station, bank, road};
 use crate::parts::roof::Roof;
 use crate::prelude::*;
 use crate::recipes::building::{Bands, BuildingParams, MASSES, Mass, build_masses, check_up_to};
@@ -26,55 +28,24 @@ pub struct Ramp;
 pub enum Kind {
     /// A ramp up to a low patchwork-topped block beside a low pad.
     LowPlatform,
-    /// A road rising along a box axis on a grass bank, toward `front`.
+    /// A road on a grass bank rising from its first crossing to its second, on the opposite face.
     Straight,
-    /// A road rising on a slant across the box on a grass bank, from one end face to the
-    /// `front` one, toward the `style` corner there.
-    Skew,
-    /// A level road on grass banks over a railed deck with a gap beneath, leaving by `front`.
+    /// A level road on grass banks over a deck with an open corridor beneath, between crossings
+    /// on any two faces.
     Overpass,
-}
-
-/// The diagonal a `skew` or `overpass` road follows: the two box corners it runs between.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
-#[serde(rename_all = "snake_case")]
-pub enum Style {
-    /// Between the `+x+z` and `-x-z` corners.
-    NeSw,
-    /// Between the `-x+z` and `+x-z` corners.
-    NwSe,
-}
-
-impl Style {
-    /// The plan direction `(x, z)` from the box centre to the style's corner on `side`'s half.
-    fn corner(self, side: Side) -> [f32; 2] {
-        let c = match self {
-            Self::NeSw => [1.0, 1.0],
-            Self::NwSe => [-1.0, 1.0],
-        };
-        let d = side.dir();
-        if d[0].mul_add(c[0], d[2] * c[1]) < 0.0 {
-            [-c[0], -c[1]]
-        } else {
-            c
-        }
-    }
 }
 
 /// Extras of a ramp.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Feature {
-    /// Guard rails on the kerbs along the upper part (`straight`).
+    /// Guard rails along the road's edges, standing up to the box's top: along the upper part
+    /// of a `straight` ramp, over the deck of an `overpass`.
     Rails,
     /// A concrete wall in place of the grass flanks, with a grass verge beside it (`straight`).
     Walled,
-    /// The low end starts at half height: the upper piece of a two-piece ramp (`straight`,
-    /// `skew`).
+    /// The low end starts at half height: the upper piece of a two-piece ramp (`straight`).
     Raised,
-    /// The road comes in through the side face at the far corner and turns toward `front`
-    /// (`overpass`).
-    Turn,
 }
 
 impl Feature {
@@ -83,9 +54,60 @@ impl Feature {
         matches!(
             (self, kind),
             (Self::Rails | Self::Walled | Self::Raised, Kind::Straight)
-                | (Self::Raised, Kind::Skew)
-                | (Self::Turn, Kind::Overpass)
+                | (Self::Rails, Kind::Overpass)
         )
+    }
+}
+
+/// A span along a box face or across the box, written `<letter><from>-<to>` with `from` and `to`
+/// in 48ths of the box, counted from its `-x` or `-z` end.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(try_from = "String")]
+pub struct Span {
+    /// For a road crossing, the face it crosses (`n`, `e`, `s` or `w`); for an overpass's
+    /// corridor, the axis it runs along (`x` or `z`).
+    letter: char,
+    /// The span's two ends in 48ths, the first the lower.
+    at: [u8; 2],
+}
+
+impl TryFrom<String> for Span {
+    type Error = String;
+
+    fn try_from(text: String) -> Result<Self, String> {
+        let bad = || format!("{text:?} is not a letter then <from>-<to> in 48ths, from < to <= 48");
+        let mut chars = text.chars();
+        let letter = chars
+            .next()
+            .filter(|c| "neswxz".contains(*c))
+            .ok_or_else(bad)?;
+        let (from, to) = chars.as_str().split_once('-').ok_or_else(bad)?;
+        let at = [from, to].map(|n| n.parse::<u8>().ok());
+        match at {
+            [Some(from), Some(to)] if from < to && to <= 48 => Ok(Self {
+                letter,
+                at: [from, to],
+            }),
+            _ => Err(bad()),
+        }
+    }
+}
+
+impl Span {
+    /// The face a road crossing lies on.
+    const fn face(self) -> Option<Side> {
+        match self.letter {
+            'n' => Some(Side::N),
+            'e' => Some(Side::E),
+            's' => Some(Side::S),
+            'w' => Some(Side::W),
+            _ => None,
+        }
+    }
+
+    /// The span's ends as distances from the box's middle along an axis `extent` metres long.
+    fn along(self, extent: f32) -> [f32; 2] {
+        self.at.map(|k| (f32::from(k) / 48.0 - 0.5) * extent)
     }
 }
 
@@ -95,13 +117,14 @@ impl Feature {
 pub struct Params {
     /// Which ramp it is.
     pub kind: Kind,
-    /// The side a ramp rises toward, or an overpass road leaves by; `n` for a ramp and `s` for
-    /// an overpass when absent.
+    /// Where the road crosses the box faces, first its low or entry end, then its high or exit
+    /// end: `straight` and `overpass` rows name both, read off the original.
     #[serde(default)]
-    pub front: Option<Side>,
-    /// The diagonal of a `skew` or `overpass`.
+    pub road: Vec<Span>,
+    /// The axis an overpass's open corridor runs along and where it lies across the box, as `x`
+    /// or `z` then its span.
     #[serde(default)]
-    pub style: Option<Style>,
+    pub under: Option<Span>,
     /// Extras, each on the kinds [`Feature`] names.
     #[serde(default)]
     pub features: Vec<Feature>,
@@ -116,24 +139,58 @@ impl Params {
 impl Recipe for Ramp {
     const NAME: &'static str = "ramp";
     const FLOOR: u32 = 200;
+    /// Kept in metres, so each road end stays where its row puts it on the face.
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
         match p.kind {
             Kind::LowPlatform => build_masses(&low_platform(), site, m),
-            Kind::Straight | Kind::Skew => ramp(p, site, m),
+            Kind::Straight => ramp(p, site, m),
             Kind::Overpass => overpass(p, site, m),
         }
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
-        let diagonal = matches!(p.kind, Kind::Skew | Kind::Overpass);
-        if diagonal != p.style.is_some() {
-            return Err(RecipeError::invalid(if diagonal {
-                "a skew or overpass ramp needs a style"
-            } else {
-                "style is only for a skew or overpass ramp"
-            }));
+        let faces: Vec<Option<Side>> = p.road.iter().map(|s| s.face()).collect();
+        let refuse = |why: &str| Err(RecipeError::invalid(why.to_owned()));
+        match p.kind {
+            Kind::LowPlatform => {
+                if !p.road.is_empty() || p.under.is_some() || !p.features.is_empty() {
+                    return refuse("a low_platform ramp takes no road, under or features");
+                }
+                return check_up_to(&low_platform(), MASSES).map_err(RecipeError::from);
+            }
+            Kind::Straight | Kind::Overpass => {}
+        }
+        let [Some(a), Some(b)] = faces.as_slice() else {
+            return refuse("road needs two crossings, each a face n, e, s or w then <from>-<to>");
+        };
+        let opposite = a
+            .dir()
+            .iter()
+            .zip(b.dir())
+            .all(|(u, v)| (u + v).abs() < 1e-6);
+        if p.kind == Kind::Straight {
+            if !opposite {
+                return refuse("a straight ramp's crossings lie on opposite faces");
+            }
+            if p.under.is_some() {
+                return refuse("under is only for an overpass");
+            }
+        } else {
+            if a == b {
+                return refuse("an overpass's crossings lie on two faces");
+            }
+            if !matches!(
+                p.under,
+                Some(Span {
+                    letter: 'x' | 'z',
+                    ..
+                })
+            ) {
+                return refuse("an overpass needs under, x or z then <from>-<to>");
+            }
         }
         if let Some(f) = p.features.iter().find(|f| !f.fits(p.kind)) {
             return Err(RecipeError::invalid(format!(
@@ -141,55 +198,50 @@ impl Recipe for Ramp {
                 p.kind
             )));
         }
-        match p.kind {
-            Kind::LowPlatform => check_up_to(&low_platform(), MASSES).map_err(RecipeError::from),
-            _ => Ok(()),
-        }
+        Ok(())
     }
 }
 
-/// Grass.
+/// The bank's colour.
 const BANK: Colour = swatch::GRASS;
-/// The road surface.
+/// The road's colour.
 const ROAD: Colour = swatch::ROAD;
-/// Kerbs, walls and decks.
+/// The walls', deck's and abutments' colour.
 const KERB: Colour = swatch::CONCRETE;
-/// The edge lines.
+/// The edge lines' colour.
 const EDGE: Colour = swatch::WHITE;
-/// The centre dashes: white as the edge lines, since gold dashes read as planks up close.
+/// The centre dashes' colour.
 const DASH: Colour = swatch::WHITE;
-/// Guard rails and parapets.
+/// The guard rails' colour.
 const RAIL: Colour = swatch::CHROME;
 
-/// The share of the box height a ramp's bank reaches at its high end; the road's thickness
-/// takes it to the top.
-const TOP: f32 = 0.96;
-/// The same with guard rails on top.
-const TOP_RAILED: f32 = 0.81;
-/// The share of the box height a `raised` ramp starts at.
+/// How far guard rails stand above the road, metres: the originals' boxes reach this far above
+/// a railed road (0x0417's 3.38 m box over its 3 m road).
+const RAIL_RISE: f32 = 0.38;
+/// The share of the box height a raised ramp's road starts at.
 const RAISED: f32 = 0.5;
-/// The share of the box height an overpass's banks reach.
-const LEVEL: f32 = 0.78;
+/// The share of the box height an overpass deck's underside stands at.
+const DECK_UNDER: f32 = 0.76;
 
-/// A road on a bank's cross-section, from the bank's foot half-width at the high end.
+/// A road's cross-section on its bank, in local metres across the road.
 #[derive(Clone, Copy, Debug)]
 struct Section {
-    /// The bank's foot half-width, metres.
+    /// The paved half-width, to the edge lines' outer edges.
+    half: f32,
+    /// The bank's foot half-width where its top is highest.
     foot: f32,
 }
 
 impl Section {
+    /// A road `half` wide either side, its bank reaching three times as far at its highest.
+    const fn of(half: f32) -> Self {
+        Self {
+            half,
+            foot: 3.0 * half,
+        }
+    }
     const fn half_top(self) -> f32 {
-        0.52 * self.foot
-    }
-    const fn road(self) -> f32 {
-        0.40 * self.foot
-    }
-    const fn kerb_at(self) -> f32 {
-        0.45 * self.foot
-    }
-    const fn kerb_half(self) -> f32 {
-        0.05 * self.foot
+        1.04 * self.half
     }
 
     /// The bank's cross-section, its flanks reaching the foot at a top `top` metres high.
@@ -204,17 +256,9 @@ impl Section {
         }
     }
 
-    /// The marks of a road `length` metres long.
-    fn marks(self, length: f32, proud: f32) -> Marks {
-        Marks {
-            edge: EDGE,
-            centre: DASH,
-            inset: 0.04 * self.foot,
-            width: 0.024 * self.foot,
-            dash: 0.08 * length,
-            gap: 0.06 * length,
-            proud,
-        }
+    /// The width of an edge line or a centre dash.
+    const fn mark_width(self) -> f32 {
+        0.096 * self.half
     }
 }
 
@@ -227,8 +271,6 @@ struct Heights {
     lip: f32,
     /// A road's or kerb's thickness.
     thick: f32,
-    /// How far a mark stands above the road: a centimetre, so it reads as paint up close.
-    proud: f32,
 }
 
 impl Heights {
@@ -236,50 +278,64 @@ impl Heights {
         Self {
             h,
             lip: (0.02 * h).max(0.02),
-            thick: (0.04 * h).max(0.05),
-            proud: 0.01,
+            thick: (0.04 * h).max(0.05).min(0.2 * h),
         }
     }
 }
 
-/// The plan frame of a piece along one box axis: `a` runs from the face opposite `front` (0)
-/// to the `front` face (1), and `left` is the left hand looking toward `front`, as
-/// [`Flanks::Left`] names it.
+/// How far below the box's top a row's road runs: room for its rails, if any.
+fn rise(p: &Params) -> f32 {
+    if p.has(Feature::Rails) {
+        RAIL_RISE
+    } else {
+        0.0
+    }
+}
+
+/// One end of a road on a box face, in plan.
 #[derive(Clone, Copy, Debug)]
-struct Axial {
-    dir: [f32; 2],
-    left: [f32; 2],
-    /// The box's length along `a`.
-    length: f32,
-    /// The box's width across it.
-    width: f32,
+struct End {
+    /// The crossing's middle.
+    at: [f32; 2],
+    /// Half the crossing's length along the face.
+    half: f32,
+    /// The face's direction, from the crossing's lower end to its higher.
+    along: [f32; 2],
+    /// The direction into the box, square to the face.
+    inward: [f32; 2],
 }
 
-impl Axial {
-    fn new(front: Side, size: [f32; 3]) -> Self {
-        let d = front.dir();
-        let dir = [d[0], d[2]];
+impl End {
+    /// Where `span` crosses its face of a box `size` (w, h, l) about the floor's middle.
+    fn of(span: Span, size: [f32; 3]) -> Option<Self> {
+        let d = span.face()?.dir();
+        let (normal, along, extent, out) = if d[0] == 0.0 {
+            ([0.0, d[2]], [1.0f32, 0.0], size[0], 0.5 * size[2])
+        } else {
+            ([d[0], 0.0], [0.0f32, 1.0], size[2], 0.5 * size[0])
+        };
+        let [a, b] = span.along(extent);
+        let mid = f32::midpoint(a, b);
+        Some(Self {
+            at: [
+                along[0].mul_add(mid, normal[0] * out),
+                along[1].mul_add(mid, normal[1] * out),
+            ],
+            half: 0.5 * (b - a),
+            along,
+            inward: [-normal[0], -normal[1]],
+        })
+    }
+
+    /// The end's cut for a road `half` wide either side, leaving along `dir`: along the face,
+    /// pointing to the road's left, scaled so the road's edges land on the crossing's ends.
+    fn across(self, dir: [f32; 2], half: f32) -> [f32; 2] {
         let left = [dir[1], -dir[0]];
-        Self {
-            dir,
-            left,
-            length: dir[0].abs().mul_add(size[0], dir[1].abs() * size[2]),
-            width: left[0].abs().mul_add(size[0], left[1].abs() * size[2]),
-        }
-    }
-
-    /// The plan point `a` along and `side` metres to the left of the centreline.
-    fn at(self, a: f32, side: f32) -> [f32; 2] {
-        let along = (a - 0.5) * self.length;
-        [
-            self.dir[0].mul_add(along, self.left[0] * side),
-            self.dir[1].mul_add(along, self.left[1] * side),
-        ]
-    }
-
-    /// How far toward the left a plan direction points.
-    fn leftward(self, v: [f32; 2]) -> f32 {
-        self.left[0].mul_add(v[0], self.left[1] * v[1])
+        let sign = self.along[0]
+            .mul_add(left[0], self.along[1] * left[1])
+            .signum();
+        let k = sign * self.half / half;
+        [self.along[0] * k, self.along[1] * k]
     }
 }
 
@@ -290,6 +346,62 @@ struct Waypoint {
     at: [f32; 2],
     across: [f32; 2],
     top: f32,
+}
+
+/// The waypoints of a road from `entry` to `exit`, `half` wide either side, with `lead` metres
+/// square to each face whose crossing is square (no longer than the road is wide) before it
+/// turns toward the other end; each end cut along its face, each bend mitred.
+fn waypoints(entry: End, exit: End, half: f32, lead: f32, tops: [f32; 2]) -> Vec<Waypoint> {
+    let square = |e: End| e.half <= 1.05 * half;
+    let step = |e: End| {
+        [
+            e.inward[0].mul_add(lead, e.at[0]),
+            e.inward[1].mul_add(lead, e.at[1]),
+        ]
+    };
+    let mut ats = vec![entry.at];
+    if lead > 0.0 && square(entry) {
+        ats.push(step(entry));
+    }
+    if lead > 0.0 && square(exit) {
+        ats.push(step(exit));
+    }
+    ats.push(exit.at);
+    let n = ats.len();
+    let length: f32 = ats
+        .windows(2)
+        .map(|w| match w {
+            [a, b] => (b[0] - a[0]).hypot(b[1] - a[1]),
+            _ => 0.0,
+        })
+        .sum();
+    let mut run = 0.0;
+    let mut points: Vec<Waypoint> = Vec::with_capacity(n);
+    for &at in &ats {
+        if let Some(prev) = points.last() {
+            run += (at[0] - prev.at[0]).hypot(at[1] - prev.at[1]);
+        }
+        let f = if length > 0.0 { run / length } else { 0.0 };
+        points.push(Waypoint {
+            at,
+            across: [0.0, 0.0],
+            top: (tops[1] - tops[0]).mul_add(f, tops[0]),
+        });
+    }
+    mitre(&mut points);
+    let dir = |a: [f32; 2], b: [f32; 2]| {
+        let len = (b[0] - a[0]).hypot(b[1] - a[1]).max(1e-6);
+        [(b[0] - a[0]) / len, (b[1] - a[1]) / len]
+    };
+    if let (Some(&a), Some(&b), Some(first)) = (ats.first(), ats.get(1), points.first_mut()) {
+        first.across = entry.across(dir(a, b), half);
+    }
+    if let (Some(&a), Some(&b), Some(last)) =
+        (ats.get(n.saturating_sub(2)), ats.last(), points.last_mut())
+    {
+        last.across = exit.across(dir(a, b), half);
+    }
+    points
 }
 
 /// A road's route in plan, and the same route laid straight along local `+z` for the parts to
@@ -362,8 +474,11 @@ impl Route {
         }
     }
 
-    /// `local`, built along local `+z` with its left on `+x`, laid onto the route in plan.
-    fn lay(&self, local: Model) -> Model {
+    /// `local`, built along local `+z` with its left on `+x`, laid onto the route in plan and
+    /// held inside the box `size`: a bank reaching past a face is pressed flat against it, and
+    /// with `keep` against that wall too.
+    fn lay(&self, local: Model, size: [f32; 3], keep: Option<Wall>) -> Model {
+        let (hw, hl) = (0.5 * size[0], 0.5 * size[2]);
         local.warp(|p| {
             let (i, t) = self.locate(p[2]);
             let (Some(a), Some(b)) = (self.points.get(i), self.points.get(i + 1)) else {
@@ -377,106 +492,183 @@ impl Route {
             };
             let at = lerp(a.at, b.at);
             let n = lerp(a.across, b.across);
-            [n[0].mul_add(p[0], at[0]), p[1], n[1].mul_add(p[0], at[1])]
+            let mut plan = [n[0].mul_add(p[0], at[0]), n[1].mul_add(p[0], at[1])];
+            if let Some(wall) = keep {
+                plan = wall.hold(plan);
+            }
+            [plan[0].clamp(-hw, hw), p[1], plan[1].clamp(-hl, hl)]
         })
     }
 }
 
-/// A road with kerbs and marks on a grass bank along `route`, built locally, spending `budget`.
-fn highway(route: &Route, section: Section, t: Heights, budget: &mut Budget) -> Model {
-    let end = route.length();
-    let mut local = Model::new();
-    let spec = section.bank(
-        route.points.iter().map(|w| w.top).fold(0.0, f32::max),
-        t.lip,
-        Flanks::Both,
-    );
-    let raised = |side: f32| route.stations(side, 0.0, end, 0.0, None);
-    local.try_add(budget, bank(&raised(0.0), spec, BANK));
-    local.try_add(budget, road(&raised(0.0), section.road(), t.thick, ROAD));
-    for side in [-section.kerb_at(), section.kerb_at()] {
-        local.try_add(
-            budget,
-            road(&raised(side), section.kerb_half(), t.thick, KERB),
-        );
+/// One wall of a corridor in plan and the side of it a bank must stay on.
+#[derive(Clone, Copy, Debug)]
+struct Wall {
+    /// The wall's normal, along a box axis.
+    normal: [f32; 2],
+    /// The wall's distance along `normal` from the box's middle.
+    at: f32,
+    /// `1` to keep points beyond the wall along `normal`, `-1` to keep them short of it.
+    side: f32,
+}
+
+impl Wall {
+    /// `plan`, moved square to the wall onto it when it lies on the wrong side.
+    fn hold(self, plan: [f32; 2]) -> [f32; 2] {
+        let c = self.normal[0].mul_add(plan[0], self.normal[1] * plan[1]);
+        let past = (self.at - c) * self.side;
+        if past > 0.0 {
+            let d = self.at - c;
+            [
+                self.normal[0].mul_add(d, plan[0]),
+                self.normal[1].mul_add(d, plan[1]),
+            ]
+        } else {
+            plan
+        }
     }
-    let marks = road_marks(
-        &route.stations(0.0, 0.0, end, t.thick, None),
-        section.road(),
-        section.marks(end, t.proud),
-        budget.left(),
+}
+
+/// The road from local `from` to `to` along `route`, its lines painted flush into its top: the
+/// slab is laid as side-by-side strips of one thickness, a white edge line along each side and a
+/// lane inside it, with its centre strip left for [`centre_line`]. Short of budget, a plain slab.
+fn paved_road(
+    route: &Route,
+    from: f32,
+    to: f32,
+    section: Section,
+    t: Heights,
+    budget: &mut Budget,
+) -> Model {
+    let mut out = Model::new();
+    let (half, w) = (section.half, section.mark_width());
+    let path = |side: f32| route.stations(side, from, to, 0.0, None);
+    let mut lanes = Model::new();
+    for sign in [-1.0, 1.0] {
+        lanes.push(road(&path(sign * (half - 0.5 * w)), 0.5 * w, t.thick, EDGE));
+        lanes.push(road(
+            &path(sign * 0.5 * (half - 0.5 * w)),
+            0.5 * (half - 1.5 * w),
+            t.thick,
+            ROAD,
+        ));
+    }
+    if !out.try_add(budget, lanes) {
+        out.try_add(budget, road(&path(0.0), half, t.thick, ROAD));
+    }
+    out
+}
+
+/// The centre strip of a [`paved_road`]: seven white dashes and road-coloured gaps between
+/// them, fewer and longer when the budget is short, else one road-coloured strip.
+fn centre_line(
+    route: &Route,
+    from: f32,
+    to: f32,
+    section: Section,
+    t: Heights,
+    budget: &mut Budget,
+) -> Model {
+    let mut out = Model::new();
+    let half = 0.5 * section.mark_width();
+    let strip = |a: f32, b: f32, colour: Colour| {
+        road(&route.stations(0.0, a, b, 0.0, None), half, t.thick, colour)
+    };
+    for dashes in [7u8, 3, 1] {
+        // A dash takes four sevenths of its period, the gap after it the rest; the last dash
+        // ends at `to`.
+        let period = (to - from) / (f32::from(dashes) - 3.0 / 7.0);
+        let dash = 4.0 / 7.0 * period;
+        let mut centre = Model::new();
+        for k in 0..dashes {
+            let at = f32::from(k).mul_add(period, from);
+            centre.push(strip(at, at + dash, DASH));
+            if k + 1 < dashes {
+                centre.push(strip(at + dash, at + period, ROAD));
+            }
+        }
+        if out.try_add(budget, centre) {
+            return out;
+        }
+    }
+    out.try_add(budget, strip(from, to, ROAD));
+    out
+}
+
+/// A painted road on a bank along `route`, built locally, spending `budget` on the bank, the
+/// paving and then the centre line: a grass bank, or
+/// with `walled` a straight-sided concrete one.
+fn highway(
+    route: &Route,
+    section: Section,
+    t: Heights,
+    walled: bool,
+    budget: &mut Budget,
+) -> Model {
+    let end = route.length();
+    let top = route.points.iter().map(|w| w.top).fold(0.0, f32::max);
+    let (spec, colour) = if walled {
+        let spec = Bank {
+            flanks: Flanks::None,
+            ..section.bank(top, t.lip, Flanks::None)
+        };
+        (spec, KERB)
+    } else {
+        (section.bank(top, t.lip, Flanks::Both), BANK)
+    };
+    let mut local = Model::new();
+    local.try_add(
+        budget,
+        bank(&route.stations(0.0, 0.0, end, 0.0, None), spec, colour),
     );
-    local.try_add(budget, marks);
+    local.push(paved_road(route, 0.0, end, section, t, budget));
+    local.push(centre_line(route, 0.0, end, section, t, budget));
     local
 }
 
-/// A `straight` or `skew` ramp: a road on a grass bank rising toward `front`.
+/// The two ends of a row's road, entry then exit.
+fn ends(p: &Params, size: [f32; 3]) -> Option<[End; 2]> {
+    match p.road.as_slice() {
+        [a, b] => Some([End::of(*a, size)?, End::of(*b, size)?]),
+        _ => None,
+    }
+}
+
+/// A `straight` ramp: a road on a grass bank rising from its entry crossing to its exit one on
+/// the opposite face, sheared when the two lie at different places along their faces.
 fn ramp(p: &Params, site: &Site, m: &mut Model) {
-    let front = p.front.unwrap_or(Side::N);
+    let Some([entry, exit]) = ends(p, site.size) else {
+        return;
+    };
     let t = Heights::of(site.size[1]);
-    let frame = Axial::new(front, site.size);
-    let width = frame.width;
-    let high = t.h
-        * if p.has(Feature::Rails) {
-            TOP_RAILED
-        } else {
-            TOP
-        };
+    let high = t.h - t.thick - rise(p);
     let low = if p.has(Feature::Raised) {
-        t.h * RAISED
+        t.h.mul_add(RAISED, -t.thick)
     } else {
-        t.lip
+        0.0
     };
+    let half = entry.half.min(exit.half);
+    let section = Section::of(half);
+    let route = Route::new(waypoints(entry, exit, half, 0.0, [low, high]));
     let mut budget = site.budget();
-    // A skew road's centre runs from beside the far corner to beside the `front` corner, its
-    // ends cut along the end faces; a straight one stays on the box's centreline.
-    let (section, shift) = match p.style {
-        Some(style) => {
-            let section = Section { foot: 0.28 * width };
-            let low_reach = section.half_top() + (section.foot - section.half_top()) * low / high;
-            let toward = frame.leftward(style.corner(front)).signum();
-            (
-                section,
-                [
-                    -toward * (0.5 * width - low_reach),
-                    toward * (0.5 * width - section.foot),
-                ],
-            )
-        }
-        None => (Section { foot: 0.5 * width }, [0.0, 0.0]),
-    };
-    let route = Route::new(vec![
-        Waypoint {
-            at: frame.at(0.0, shift[0]),
-            across: frame.left,
-            top: low,
-        },
-        Waypoint {
-            at: frame.at(1.0, shift[1]),
-            across: frame.left,
-            top: high,
-        },
-    ]);
-    let mut local = if p.has(Feature::Walled) {
-        walled(&route, section, t, &mut budget)
-    } else {
-        highway(&route, section, t, &mut budget)
-    };
-    if p.has(Feature::Walled) {
-        let end = route.length();
+    let walled = p.has(Feature::Walled);
+    let mut local = highway(&route, section, t, walled, &mut budget);
+    let end = route.length();
+    if walled {
+        // A grass verge against the wall's left side over the low part.
         let verge = [
             Station {
-                at: [0.33 * width, 0.0],
-                top: low,
+                at: [1.6 * half, 0.0],
+                top: low.max(t.lip),
             },
             Station {
-                at: [0.33 * width, 0.35 * end],
+                at: [1.6 * half, 0.35 * end],
                 top: 0.18f32.mul_add(t.h, low),
             },
         ];
         let spec = Bank {
-            half_top: 0.06 * width,
-            run: 0.06 * width / (0.18 * t.h),
+            half_top: 0.3 * half,
+            run: 0.3 * half / (0.18 * t.h),
             knee: 0.0,
             knee_run: 0.0,
             flanks: Flanks::Left,
@@ -485,41 +677,13 @@ fn ramp(p: &Params, site: &Site, m: &mut Model) {
         local.try_add(&mut budget, bank(&verge, spec, BANK));
     }
     if p.has(Feature::Rails) {
-        let end = route.length();
-        for side in [-section.kerb_at(), section.kerb_at()] {
+        for side in [-0.9 * half, 0.9 * half] {
             let points = [0.45, 1.0].map(|a| [side, route.top_at(a * end) + t.thick, a * end]);
-            let rail = railing(Path::new(&points), Railing::new(0.15 * t.h), RAIL);
+            let rail = railing(Path::new(&points), Railing::new(RAIL_RISE), RAIL);
             local.try_add(&mut budget, rail);
         }
     }
-    m.push(route.lay(local));
-}
-
-/// A road with kerbs and marks between concrete walls, its bank standing straight-sided.
-fn walled(route: &Route, section: Section, t: Heights, budget: &mut Budget) -> Model {
-    let end = route.length();
-    let mut local = Model::new();
-    let spec = Bank {
-        flanks: Flanks::None,
-        ..section.bank(t.h, t.lip, Flanks::None)
-    };
-    let tops = |side: f32| route.stations(side, 0.0, end, 0.0, None);
-    local.try_add(budget, bank(&tops(0.0), spec, KERB));
-    local.try_add(budget, road(&tops(0.0), section.road(), t.thick, ROAD));
-    for side in [-section.kerb_at(), section.kerb_at()] {
-        local.try_add(
-            budget,
-            road(&tops(side), section.kerb_half(), t.thick, KERB),
-        );
-    }
-    let marks = road_marks(
-        &route.stations(0.0, 0.0, end, t.thick, None),
-        section.road(),
-        section.marks(end, t.proud),
-        budget.left(),
-    );
-    local.try_add(budget, marks);
-    local
+    m.push(route.lay(local, site.size, None));
 }
 
 /// Sets each inner waypoint's cut to the mitre of the segments meeting there, scaled so the
@@ -547,107 +711,160 @@ fn mitre(points: &mut [Waypoint]) {
     }
 }
 
-/// A level road on two grass banks and a railed deck over an open gap, leaving by `front`:
-/// it comes in through the opposite face, or with `turn` through the side face at the far
-/// `style` corner, and runs on a slant toward the `front` corner before straightening out.
-fn overpass(p: &Params, site: &Site, m: &mut Model) {
-    let Some(style) = p.style else { return };
-    let front = p.front.unwrap_or(Side::S);
-    let t = Heights::of(site.size[1]);
-    let frame = Axial::new(front, site.size);
-    let short = frame.length.min(frame.width);
-    let section = Section { foot: 0.28 * short };
-    let level = LEVEL * t.h;
-    let toward = frame.leftward(style.corner(front)).signum();
-    let reach = section.foot;
-    let tail = toward * (0.5 * frame.width - reach) * 0.6;
-    let along = frame.left;
-    let mut points = Vec::new();
-    if p.has(Feature::Turn) {
-        // In through the side face, heading across the box, its cut along that face.
-        let a = (reach / frame.length + 0.02).max(0.3);
-        let across = [-toward * frame.dir[0], -toward * frame.dir[1]];
-        for side in [-0.5 * frame.width, -(0.5 * frame.width - 0.8 * reach)] {
-            points.push(Waypoint {
-                at: frame.at(a, toward * side),
-                across,
-                top: level,
-            });
+/// A straight corridor in plan, open from one box face to the other: the band of points whose
+/// distance along `normal` lies within `half` of `centre`.
+#[derive(Clone, Copy, Debug)]
+struct Corridor {
+    run: [f32; 2],
+    normal: [f32; 2],
+    centre: f32,
+    half: f32,
+}
+
+impl Corridor {
+    /// `points` with a waypoint added where the centreline first crosses each of the corridor's
+    /// two walls, each cut along the wall; and those two waypoints' indices, in route order.
+    fn cut(self, points: &[Waypoint]) -> (Vec<Waypoint>, Option<[usize; 2]>) {
+        let coord = |p: [f32; 2]| self.normal[0].mul_add(p[0], self.normal[1] * p[1]);
+        let mut out = Vec::with_capacity(points.len() + 2);
+        let mut walls = Vec::new();
+        for pair in points.windows(2) {
+            let [a, b] = pair else { continue };
+            out.push(*a);
+            let (ca, cb) = (coord(a.at), coord(b.at));
+            let mut hits: Vec<f32> = [self.centre - self.half, self.centre + self.half]
+                .into_iter()
+                .filter(|&w| (ca - w) * (cb - w) < 0.0)
+                .map(|w| (w - ca) / (cb - ca))
+                .collect();
+            hits.sort_by(f32::total_cmp);
+            let (dx, dz) = (b.at[0] - a.at[0], b.at[1] - a.at[1]);
+            let len = dx.hypot(dz).max(1e-6);
+            let left = [dz / len, -dx / len];
+            let dot = self.run[0].mul_add(left[0], self.run[1] * left[1]);
+            if dot.abs() < 0.2 {
+                continue;
+            }
+            for f in hits {
+                if walls.len() < 2 {
+                    walls.push(out.len());
+                    out.push(Waypoint {
+                        at: [(dx).mul_add(f, a.at[0]), dz.mul_add(f, a.at[1])],
+                        across: [self.run[0] / dot, self.run[1] / dot],
+                        top: (b.top - a.top).mul_add(f, a.top),
+                    });
+                }
+            }
         }
+        if let Some(last) = points.last() {
+            out.push(*last);
+        }
+        let walls = match walls.as_slice() {
+            [g0, g1] => Some([*g0, *g1]),
+            _ => None,
+        };
+        (out, walls)
+    }
+}
+
+/// A level road on two grass banks and a deck over an open corridor, between its two
+/// crossings: in square to a face whose crossing is square, a bend, then on toward the other.
+/// The corridor runs straight through the box where the row's `under` puts it, so a road
+/// beneath lines up with the pieces beside it.
+fn overpass(p: &Params, site: &Site, m: &mut Model) {
+    let (Some([entry, exit]), Some(under)) = (ends(p, site.size), p.under) else {
+        return;
+    };
+    let t = Heights::of(site.size[1]);
+    let level = t.h - t.thick - rise(p);
+    let half = entry.half.min(exit.half);
+    let section = Section::of(half);
+    let points = waypoints(entry, exit, half, 1.75 * half, [level, level]);
+    let (run, normal, extent) = if under.letter == 'x' {
+        ([1.0, 0.0], [0.0, 1.0], site.size[2])
     } else {
-        points.push(Waypoint {
-            at: frame.at(0.0, -toward * (0.5 * frame.width - reach)),
-            across: along,
-            top: level,
-        });
-    }
-    for a in [0.72, 1.0] {
-        points.push(Waypoint {
-            at: frame.at(a, tail),
-            across: along,
-            top: level,
-        });
-    }
-    if p.has(Feature::Turn) {
-        mitre(&mut points);
-    }
+        ([0.0, 1.0], [1.0, 0.0], site.size[0])
+    };
+    let [a, b] = under.along(extent);
+    let corridor = Corridor {
+        run,
+        normal,
+        centre: f32::midpoint(a, b),
+        half: 0.5 * (b - a),
+    };
+    let (points, walls) = corridor.cut(&points);
     let route = Route::new(points);
     let end = route.length();
-    // The gap sits in the middle of the slanted run.
-    let slant = route.s.len().saturating_sub(3);
-    let (s0, s1) = (
-        route.s.get(slant).copied().unwrap_or(0.0),
-        route.s.get(slant + 1).copied().unwrap_or(end),
-    );
-    let mid = f32::midpoint(s0, s1);
-    let half_gap = 0.12 * end;
-    let (g0, g1) = (mid - half_gap, mid + half_gap);
-    let mut budget = site.budget();
-    let mut local = Model::new();
     let thin = 0.02 * end;
+    let (g0, g1) = match walls.map(|w| w.map(|i| route.s.get(i).copied())) {
+        Some([Some(g0), Some(g1)]) => (g0, g1),
+        _ => (0.38 * end, 0.62 * end),
+    };
+    let mut budget = site.budget();
     let spec = section.bank(level, t.lip, Flanks::Both);
-    local.try_add(
-        &mut budget,
-        bank(&route.stations(0.0, 0.0, g0, 0.0, None), spec, BANK),
-    );
-    local.try_add(
-        &mut budget,
-        bank(&route.stations(0.0, g1, end, 0.0, None), spec, BANK),
-    );
-    // Each bank's face onto the gap is a concrete abutment slice of the bank's own section.
-    for (from, to) in [(g0, g0 + thin), (g1 - thin, g1)] {
-        local.try_add(
+    // Each bank, with its concrete abutment slice facing the gap, stays on its own side of the
+    // corridor.
+    let wall = |at: [f32; 2]| {
+        let side = (corridor.normal[0].mul_add(at[0], corridor.normal[1] * at[1])
+            - corridor.centre)
+            .signum();
+        Wall {
+            normal: corridor.normal,
+            at: side.mul_add(corridor.half, corridor.centre),
+            side,
+        }
+    };
+    for (from, to, abut, at) in [
+        (0.0, g0 - thin, g0, entry.at),
+        (g1 + thin, end, g1, exit.at),
+    ] {
+        let mut side = Model::new();
+        side.try_add(
             &mut budget,
-            bank(&route.stations(0.0, from, to, 0.0, None), spec, KERB),
+            bank(&route.stations(0.0, from, to, 0.0, None), spec, BANK),
         );
+        let (a, b) = if abut < from {
+            (abut, from)
+        } else {
+            (to, abut)
+        };
+        side.try_add(
+            &mut budget,
+            bank(&route.stations(0.0, a, b, 0.0, None), spec, KERB),
+        );
+        let keep = walls.is_some().then(|| wall(at));
+        m.push(route.lay(side, site.size, keep));
     }
-    let full = |side: f32, lift: f32| route.stations(side, 0.0, end, lift, None);
+    let mut local = paved_road(&route, 0.0, end, section, t, &mut budget);
+    let under_deck = t.h * DECK_UNDER;
+    let deck = route.stations(0.0, g0 - thin, g1 + thin, 0.0, Some(under_deck));
     local.try_add(
         &mut budget,
-        road(&full(0.0, 0.0), section.road(), t.thick, ROAD),
+        road(&deck, section.half_top(), level - under_deck, KERB),
     );
-    let deck = route.stations(0.0, g0 - thin, g1 + thin, 0.0, Some(level - 0.08 * t.h));
-    local.try_add(
-        &mut budget,
-        road(&deck, 1.1 * section.road(), 0.08 * t.h, KERB),
-    );
-    let marks = road_marks(
-        &full(0.0, t.thick),
-        section.road(),
-        section.marks(end, t.proud),
-        budget.left(),
-    );
-    local.try_add(&mut budget, marks);
-    for side in [-section.road(), section.road()] {
-        let points: Vec<[f32; 3]> = route
-            .stations(side, g0 - 2.0 * thin, g1 + 2.0 * thin, t.thick, None)
-            .iter()
-            .map(|s| [s.at[0], s.top, s.at[1]])
-            .collect();
-        let rail = railing(Path::new(&points), Railing::new(0.18 * t.h), RAIL);
-        local.try_add(&mut budget, rail);
+    if p.has(Feature::Rails) {
+        let spec = Railing {
+            post_spacing: 4.0,
+            rails: 1,
+            ..Railing::new(RAIL_RISE)
+        };
+        for side in [-1.0, 1.0] {
+            let points: Vec<[f32; 3]> = route
+                .stations(
+                    side * (half - spec.post_half),
+                    g0 - 2.0 * thin,
+                    g1 + 2.0 * thin,
+                    t.thick,
+                    None,
+                )
+                .iter()
+                .map(|s| [s.at[0], s.top, s.at[1]])
+                .collect();
+            local.try_add(&mut budget, railing(Path::new(&points), spec, RAIL));
+        }
     }
-    m.push(route.lay(local));
+    local.push(centre_line(&route, 0.0, end, section, t, &mut budget));
+    m.push(route.lay(local, site.size, None));
 }
 
 /// A low pad, the sloped ramp mass and the patchwork-topped platform block.
@@ -697,34 +914,31 @@ mod tests {
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
-    const CASES: [(&str, &str); 9] = [
+    /// The sample rows' params and their game boxes (w, h, l).
+    const STRAIGHT: &str =
+        r#"{ kind = "straight", road = ["e24-40", "w16-32"], features = ["raised"] }"#;
+    const SHEARED: &str = r#"{ kind = "straight", road = ["s0-16", "n21-37"] }"#;
+    const TURN: &str = r#"{ kind = "overpass", road = ["e21-34", "s0-18"], under = "z26-36", features = ["rails"] }"#;
+    const THROUGH: &str = r#"{ kind = "overpass", road = ["e30-48", "s14-27"], under = "x12-22" }"#;
+
+    const CASES: [(&str, &str); 8] = [
         ("low-platform", r#"{ kind = "low_platform" }"#),
-        ("straight-w", r#"{ kind = "straight", front = "w" }"#),
         (
-            "straight-raised",
-            r#"{ kind = "straight", front = "w", features = ["raised"] }"#,
+            "straight",
+            r#"{ kind = "straight", road = ["s16-32", "n16-32"] }"#,
         ),
+        ("straight-raised", STRAIGHT),
         (
             "straight-rails",
-            r#"{ kind = "straight", front = "n", features = ["rails"] }"#,
+            r#"{ kind = "straight", road = ["s16-32", "n18-34"], features = ["rails"] }"#,
         ),
         (
             "straight-walled",
-            r#"{ kind = "straight", front = "s", features = ["walled", "rails"] }"#,
+            r#"{ kind = "straight", road = ["n16-32", "s16-32"], features = ["walled", "rails"] }"#,
         ),
-        (
-            "skew-ne-sw",
-            r#"{ kind = "skew", front = "n", style = "ne_sw" }"#,
-        ),
-        (
-            "skew-nw-se-raised",
-            r#"{ kind = "skew", front = "s", style = "nw_se", features = ["raised"] }"#,
-        ),
-        ("overpass", r#"{ kind = "overpass", style = "ne_sw" }"#),
-        (
-            "overpass-turn",
-            r#"{ kind = "overpass", front = "s", style = "ne_sw", features = ["turn"] }"#,
-        ),
+        ("sheared", SHEARED),
+        ("overpass-turn", TURN),
+        ("overpass-through", THROUGH),
     ];
 
     fn mesh(text: &'static str, size: [f32; 3], budget: u32) -> OpenModelMesh {
@@ -739,22 +953,24 @@ mod tests {
         m.finish_with(size, Ramp::FIT)
     }
 
-    /// The mean height of the corners painted `colour` whose plan point satisfies `keep`.
-    fn mean_height(
-        mesh: &OpenModelMesh,
-        colour: Colour,
-        keep: impl Fn(f32, f32) -> bool,
-    ) -> Option<f32> {
-        let (mut sum, mut n) = (0.0, 0);
-        for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
-            for (p, c) in corners.iter().zip(colours) {
-                if *c == colour.0 && keep(p[0], p[2]) {
-                    sum += p[1];
-                    n += 1;
-                }
-            }
-        }
-        (n > 0).then(|| sum / n as f32)
+    fn corners_of(mesh: &OpenModelMesh, colours: &[Colour]) -> Vec<[f32; 3]> {
+        mesh.triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .flat_map(|((corners, _), cs)| corners.iter().zip(cs))
+            .filter(|(_, c)| colours.iter().any(|k| **c == k.0))
+            .map(|(p, _)| *p)
+            .collect()
+    }
+
+    /// The mean height of the road corners whose plan point satisfies `keep`.
+    fn mean_height(mesh: &OpenModelMesh, keep: impl Fn(f32, f32) -> bool) -> Option<f32> {
+        let tops: Vec<f32> = corners_of(mesh, &[ROAD])
+            .into_iter()
+            .filter(|p| keep(p[0], p[2]))
+            .map(|p| p[1])
+            .collect();
+        (!tops.is_empty()).then(|| tops.iter().sum::<f32>() / tops.len() as f32)
     }
 
     #[test]
@@ -777,180 +993,166 @@ mod tests {
     }
 
     #[test]
-    fn each_ramp_rises_toward_its_front() {
-        // (front, row text, size): the road's mean height in the front third beats the back third.
-        let rows: [(Side, &'static str, [f32; 3]); 6] = [
-            (
-                Side::W,
-                r#"{ kind = "straight", front = "w" }"#,
-                [16.0, 3.0, 12.0],
-            ),
-            (
-                Side::N,
-                r#"{ kind = "straight", front = "n" }"#,
-                [10.0, 1.5, 16.0],
-            ),
-            (
-                Side::E,
-                r#"{ kind = "straight", front = "e" }"#,
-                [16.0, 3.0, 12.0],
-            ),
-            (
-                Side::S,
-                r#"{ kind = "straight", front = "s" }"#,
-                [10.0, 1.5, 16.0],
-            ),
-            (
-                Side::N,
-                r#"{ kind = "skew", front = "n", style = "ne_sw" }"#,
-                [18.0, 3.0, 12.0],
-            ),
-            (
-                Side::S,
-                r#"{ kind = "skew", front = "s", style = "nw_se" }"#,
-                [12.0, 3.0, 18.0],
-            ),
-        ];
-        for (front, text, size) in rows {
-            let mesh = mesh(text, size, 420);
-            let d = front.dir();
-            let along = |x: f32, z: f32| d[0] * x + d[2] * z;
-            let half = 0.5 * d[0].abs().mul_add(size[0], d[2].abs() * size[2]);
-            let ahead = mean_height(&mesh, swatch::ROAD, |x, z| along(x, z) > half / 3.0).unwrap();
-            let behind =
-                mean_height(&mesh, swatch::ROAD, |x, z| along(x, z) < -half / 3.0).unwrap();
-            assert!(
-                ahead - behind >= 0.3 * size[1],
-                "{text}: road rises only {} of {}",
-                ahead - behind,
-                size[1]
-            );
+    fn spans_read_a_letter_and_48ths() {
+        let span = Span::try_from("e24-40".to_owned()).unwrap();
+        assert_eq!(span.face(), Some(Side::E));
+        let [a, b] = span.along(12.0);
+        assert!(a.abs() < 1e-5 && (b - 4.0).abs() < 1e-5, "{a}..{b}");
+        for bad in ["e40-24", "e0-49", "e24", "24-40", "e2a-40", ""] {
+            assert!(Span::try_from(bad.to_owned()).is_err(), "{bad} is refused");
         }
     }
 
     #[test]
-    fn a_skew_road_slants_toward_its_style_corner() {
-        // Front n: the road's high (north) end lies toward the style's north corner in x.
-        for (style, sign) in [("ne_sw", 1.0), ("nw_se", -1.0)] {
-            let text: &'static str = Box::leak(
-                format!(r#"{{ kind = "skew", front = "n", style = "{style}" }}"#).into_boxed_str(),
-            );
-            let size = [18.0, 1.5, 12.0];
-            let mesh = mesh(text, size, 420);
-            let x_north = mean_x(&mesh, swatch::ROAD, |z| z > 4.0).unwrap();
-            let x_south = mean_x(&mesh, swatch::ROAD, |z| z < -4.0).unwrap();
-            assert!(
-                (x_north - x_south) * sign > 0.25 * size[0],
-                "{style}: the road shifts only {} m",
-                x_north - x_south
-            );
+    fn each_road_meets_its_crossings_at_their_heights() {
+        // (row, box, entry and exit crossings as (face, from, to) in metres along the face from
+        // its middle, and the road's surface height there): the originals' measures.
+        type Crossings = [(Side, f32, f32, f32); 2];
+        let rows: [(&'static str, [f32; 3], Crossings); 4] = [
+            (
+                STRAIGHT,
+                [16.0, 3.0, 12.0],
+                [(Side::E, 0.0, 4.0, 1.5), (Side::W, -2.0, 2.0, 3.0)],
+            ),
+            (
+                SHEARED,
+                [18.0, 1.5, 12.0],
+                [(Side::S, -9.0, -3.0, 0.0), (Side::N, -1.0, 5.0, 1.5)],
+            ),
+            (
+                TURN,
+                [16.0, 3.38, 14.0],
+                [(Side::E, -1.0, 3.0, 3.0), (Side::S, -8.0, -2.0, 3.0)],
+            ),
+            (
+                THROUGH,
+                [14.0, 3.0, 16.0],
+                [(Side::E, 2.0, 8.0, 3.0), (Side::S, -3.0, 1.0, 3.0)],
+            ),
+        ];
+        for (text, size, crossings) in rows {
+            let mesh = mesh(text, size, 2000);
+            let paved = corners_of(&mesh, &[ROAD, EDGE, KERB]);
+            for (face, from, to, height) in crossings {
+                let d = face.dir();
+                let (axis, across, out) = if d[0] == 0.0 {
+                    (2, 0, d[2] * 0.5 * size[2])
+                } else {
+                    (0, 2, d[0] * 0.5 * size[0])
+                };
+                let tol = 0.015 * size[across];
+                let on: Vec<[f32; 3]> = paved
+                    .iter()
+                    .copied()
+                    .filter(|p| (p[axis] - out).abs() < 1e-3 && p[1] > height - 0.3)
+                    .collect();
+                let lo = on.iter().map(|p| p[across]).fold(f32::MAX, f32::min);
+                let hi = on.iter().map(|p| p[across]).fold(f32::MIN, f32::max);
+                let top = on.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
+                assert!(
+                    (lo - from).abs() <= tol && (hi - to).abs() <= tol,
+                    "{text} {face:?}: crosses {lo}..{hi}, the original {from}..{to}"
+                );
+                assert!(
+                    (top - height).abs() <= 0.04 * size[1] + 1e-3,
+                    "{text} {face:?}: surface at {top}, the original {height}"
+                );
+            }
         }
     }
 
     #[test]
     fn a_raised_ramp_starts_at_half_height() {
         let size = [16.0, 3.0, 12.0];
-        let mesh = mesh(
-            r#"{ kind = "straight", front = "w", features = ["raised"] }"#,
-            size,
-            420,
-        );
-        // The low end is at +x for a west-facing ramp.
-        let low = mean_height(&mesh, swatch::ROAD, |x, _| x > 0.45 * size[0]).unwrap();
+        let mesh = mesh(STRAIGHT, size, 420);
+        // The low end is at +x.
+        let low = mean_height(&mesh, |x, _| x > 0.45 * size[0]).unwrap();
         assert!(
             low > 0.45 * size[1],
             "the raised road starts at {low} m of {}",
             size[1]
         );
-    }
-
-    /// The mean `x` of the corners painted `colour` whose `z` satisfies `keep`.
-    fn mean_x(mesh: &OpenModelMesh, colour: Colour, keep: impl Fn(f32) -> bool) -> Option<f32> {
-        let (mut sum, mut n) = (0.0, 0);
-        for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
-            for (p, c) in corners.iter().zip(colours) {
-                if *c == colour.0 && keep(p[2]) {
-                    sum += p[0];
-                    n += 1;
-                }
-            }
-        }
-        (n > 0).then(|| sum / n as f32)
+        let high = mean_height(&mesh, |x, _| x < -0.45 * size[0]).unwrap();
+        assert!(high > low + 0.3 * size[1], "it rises to {high} m");
     }
 
     #[test]
-    fn an_overpass_has_a_gap_under_its_deck() {
-        for text in [
-            r#"{ kind = "overpass", style = "ne_sw" }"#,
-            r#"{ kind = "overpass", style = "ne_sw", features = ["turn"] }"#,
+    fn an_overpass_leaves_its_corridor_open() {
+        for (text, size, axis, from, to) in [
+            (TURN, [16.0, 3.38, 14.0], 0, 2.0 / 3.0, 4.0),
+            (THROUGH, [14.0, 3.0, 16.0], 2, -4.0, -2.0 / 3.0),
         ] {
-            let size = [16.0, 3.4, 14.0];
             let mesh = mesh(text, size, 440);
-            let concrete: Vec<[f32; 3]> = corners_of(&mesh, swatch::CONCRETE);
-            let grass: Vec<[f32; 3]> = corners_of(&mesh, swatch::GRASS);
-            let road: Vec<[f32; 3]> = corners_of(&mesh, swatch::ROAD);
-            assert!(!concrete.is_empty() && !grass.is_empty(), "{text}: draws");
+            let inside = |p: &[f32; 3]| p[axis] > from + 1e-3 && p[axis] < to - 1e-3;
+            let grass = corners_of(&mesh, &[BANK]);
+            assert!(!grass.is_empty(), "{text}: draws its banks");
             assert!(
-                road.iter().all(|p| p[1] >= 0.78 * size[1]),
-                "{text}: the road stays level and high"
+                !grass.iter().any(inside),
+                "{text}: a bank stands in the corridor"
             );
-            // Under the deck, between the abutments, no grass corner stands: the deck's middle
-            // is the concrete corners' centre in plan, and no grass corner lies near it.
-            let n = concrete.len() as f32;
-            let mid = concrete
+            let over = mesh
+                .triangles
                 .iter()
-                .fold([0.0, 0.0], |acc, p| [acc[0] + p[0] / n, acc[1] + p[2] / n]);
-            let near = grass
-                .iter()
-                .any(|p| (p[0] - mid[0]).hypot(p[2] - mid[1]) < 0.06 * 14.0);
-            assert!(!near, "{text}: bank stands under the deck's middle");
+                .zip(&mesh.corner_colours)
+                .filter(|(_, cs)| cs[0] == ROAD.0)
+                .any(|((corners, _), _)| {
+                    let mid = corners.iter().fold([0.0; 3], |acc, p| {
+                        [
+                            acc[0] + p[0] / 3.0,
+                            acc[1] + p[1] / 3.0,
+                            acc[2] + p[2] / 3.0,
+                        ]
+                    });
+                    inside(&mid)
+                });
+            assert!(over, "{text}: the road crosses over it");
+            let lowest = corners_of(&mesh, &[KERB])
+                .into_iter()
+                .filter(inside)
+                .map(|p| p[1])
+                .fold(f32::MAX, f32::min);
+            assert!(
+                (lowest - DECK_UNDER * size[1]).abs() < 1e-3,
+                "{text}: the deck's underside is at {lowest}"
+            );
         }
-    }
-
-    fn corners_of(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
-        mesh.triangles
-            .iter()
-            .zip(&mesh.corner_colours)
-            .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
-            .filter(|(_, c)| **c == colour.0)
-            .map(|(p, _)| *p)
-            .collect()
     }
 
     #[test]
-    fn marks_stand_proud_of_a_level_road() {
-        // The overpass's road is level, so the marks' lowest corner must clear its top.
-        let mesh = mesh(
-            r#"{ kind = "overpass", style = "ne_sw" }"#,
-            [14.0, 3.4, 14.0],
-            440,
-        );
-        let mut road_top = f32::MIN;
-        let mut mark_foot = f32::MAX;
-        for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
-            for (p, c) in corners.iter().zip(colours) {
-                if *c == swatch::ROAD.0 {
-                    road_top = road_top.max(p[1]);
-                } else if *c == swatch::WHITE.0 {
-                    mark_foot = mark_foot.min(p[1]);
-                }
-            }
+    fn stripes_are_flush_with_the_road() {
+        // The overpass's road is level: every stripe corner lies within the road's own heights.
+        let mesh = mesh(TURN, [16.0, 3.38, 14.0], 440);
+        let road = corners_of(&mesh, &[ROAD]);
+        let white = corners_of(&mesh, &[EDGE]);
+        assert!(!white.is_empty(), "the overpass draws stripes");
+        let top = road.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
+        let low = road.iter().map(|p| p[1]).fold(f32::MAX, f32::min);
+        for p in &white {
+            assert!(
+                (low - 1e-4..=top + 1e-4).contains(&p[1]),
+                "a stripe corner at {} is off the road ({low}..{top})",
+                p[1]
+            );
         }
-        assert!(mark_foot < f32::MAX, "the overpass draws road marks");
         assert!(
-            mark_foot > road_top,
-            "marks at {mark_foot} not above road at {road_top}"
+            white.iter().any(|p| (p[1] - top).abs() < 1e-4),
+            "stripes reach the road's top"
         );
     }
 
     #[test]
-    fn features_and_style_only_where_drawn() {
+    fn rows_that_do_not_fit_their_kind_are_refused() {
         for text in [
-            r#"{ kind = "straight", style = "ne_sw" }"#,
-            r#"{ kind = "skew", front = "n", style = "ne_sw", features = ["rails"] }"#,
-            r#"{ kind = "skew", front = "n" }"#,
-            r#"{ kind = "straight", features = ["turn"] }"#,
-            r#"{ kind = "overpass", style = "ne_sw", features = ["raised"] }"#,
+            r#"{ kind = "straight", road = ["e0-16"] }"#,
+            r#"{ kind = "straight", road = ["e0-16", "n0-16"] }"#,
+            r#"{ kind = "straight", road = ["e0-16", "w0-16"], under = "x0-8" }"#,
+            r#"{ kind = "overpass", road = ["e0-16", "s0-16"] }"#,
+            r#"{ kind = "overpass", road = ["e0-16", "e20-36"], under = "x0-8" }"#,
+            r#"{ kind = "overpass", road = ["e0-16", "s0-16"], under = "q0-8" }"#,
+            r#"{ kind = "overpass", road = ["e0-16", "s0-16"], under = "x0-8", features = ["raised"] }"#,
+            r#"{ kind = "overpass", road = ["e0-16", "s0-16"], under = "x0-8", features = ["walled"] }"#,
+            r#"{ kind = "low_platform", road = ["e0-16", "w0-16"] }"#,
+            r#"{ kind = "straight", road = ["q0-16", "w0-16"] }"#,
         ] {
             let value: toml::Value = toml::from_str(&format!("params = {text}")).unwrap();
             let params = value.get("params").cloned().unwrap();

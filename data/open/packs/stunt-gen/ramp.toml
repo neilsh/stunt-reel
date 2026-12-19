@@ -1,17 +1,20 @@
+# Road crossings (`road`, entry then exit) and an overpass's corridor (`under`) are read off the
+# originals' faces in 48ths of the box, so each road meets the next piece's where the game's does.
+
 [[recipe]]
 id = 0x0417                    # highway overpass: in from the east, over a gap, out south
 recipe = "ramp"
-params = { kind = "overpass", front = "s", style = "ne_sw", features = ["turn"] }
+params = { kind = "overpass", road = ["e21-34", "s0-18"], under = "z26-36", features = ["rails"] }
 
 [[recipe]]
 id = 0x041A                    # road rising on a slant on a grass bank
 recipe = "ramp"
-params = { kind = "skew", front = "n", style = "ne_sw" }
+params = { kind = "straight", road = ["s0-16", "n21-37"] }
 
 [[recipe]]
 id = 0x0429                    # upper piece of a road rising on a grass bank
 recipe = "ramp"
-params = { kind = "straight", front = "w", features = ["raised"] }
+params = { kind = "straight", road = ["e24-40", "w16-32"], features = ["raised"] }
 
 [[recipe]]
 id = 0x06F9                    # ramp up to a low patchwork-topped block
