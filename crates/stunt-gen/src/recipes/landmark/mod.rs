@@ -498,7 +498,7 @@ mod tests {
     fn the_pyramid_has_wings_on_two_faces_and_a_spire_on_top() {
         let mesh = built(PYRAMID, PYRAMID_SIZE, 1440);
         let h = PYRAMID_SIZE[1];
-        let band = corners_between(&mesh, h, 0.79, 0.81);
+        let band = corners_between(&mesh, h, 0.72, 0.74);
         let reach = |axis: usize| band.iter().map(|c| c[axis].abs()).fold(0.0, f32::max);
         assert!(
             reach(0) > 1.2 * reach(2),

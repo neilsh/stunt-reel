@@ -78,7 +78,7 @@ pub(super) fn world_trade_center(b: Box3, budget: &mut Budget, m: &mut Model) {
 
 /// The face-to-face half width of the pyramid body at the height share `y`, in shares of the box.
 fn pyramid_half(y: f32) -> f32 {
-    0.40 - 0.23 * (y - 0.07) / 0.71
+    0.27 - 0.16 * (y - 0.06) / 0.64
 }
 
 /// The Transamerica Pyramid in `b`: the 260 m (853 ft) white four-sided pyramid of San Francisco
@@ -89,7 +89,7 @@ fn pyramid_half(y: f32) -> f32 {
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn transamerica_pyramid(b: Box3, budget: &mut Budget, m: &mut Model) {
     let white = swatch::WHITE;
-    let (base, top) = (0.07, 0.78);
+    let (base, top) = (0.06, 0.70);
     // The body in six bands, alternating a shade.
     for k in 0..6u8 {
         let (y0, y1) = (
@@ -99,7 +99,11 @@ pub(super) fn transamerica_pyramid(b: Box3, budget: &mut Budget, m: &mut Model) 
         let (h0, h1) = (pyramid_half(y0), pyramid_half(y1));
         if let Some(piece) = part(b, [0.5 - h0, y0, 0.5 - h0], [0.5 + h0, y1, 0.5 + h0]) {
             let inset = (h0 - h1) / (2.0 * h0);
-            let colour = if k % 2 == 0 { white } else { white.darker(0.1) };
+            let colour = if k % 2 == 0 {
+                white
+            } else {
+                white.darker(0.06)
+            };
             add(
                 m,
                 budget,
@@ -109,36 +113,29 @@ pub(super) fn transamerica_pyramid(b: Box3, budget: &mut Budget, m: &mut Model) 
         }
     }
     // The wings on the east and west faces, from the 29th floor up past the roof line.
-    let outer = 0.5 + pyramid_half(0.47) + 0.01;
+    let outer = 0.5 + pyramid_half(0.40) + 0.01;
     add_box(
         m,
         budget,
         b,
-        [0.55, 0.47, 0.41],
-        [outer, 0.80, 0.59],
+        [0.54, 0.40, 0.43],
+        [outer, 0.73, 0.57],
         white.lighter(0.1),
     );
     add_box(
         m,
         budget,
         b,
-        [1.0 - outer, 0.47, 0.41],
-        [0.45, 0.80, 0.59],
+        [1.0 - outer, 0.40, 0.43],
+        [0.46, 0.73, 0.57],
         white.lighter(0.1),
     );
     // The crown and the spire.
-    add_box(
-        m,
-        budget,
-        b,
-        [0.405, top, 0.405],
-        [0.595, 0.83, 0.595],
-        white,
-    );
+    add_box(m, budget, b, [0.44, top, 0.44], [0.56, 0.74, 0.56], white);
     add(
         m,
         budget,
-        upright(b, [0.5, 0.5], [0.83, 1.0], 0.04 * b.width(), 0.0, 4),
+        upright(b, [0.5, 0.5], [0.74, 1.0], 0.035 * b.width(), 0.0, 4),
         white.darker(0.05),
     );
     // The ground plaza, so the foot reads as standing on a lot.
@@ -152,8 +149,8 @@ pub(super) fn transamerica_pyramid(b: Box3, budget: &mut Budget, m: &mut Model) 
     );
     // The A-shaped trusses under each face.
     let half = 0.012 * b.width();
-    for (alongx, edge) in [(true, 0.90), (true, 0.10), (false, 0.90), (false, 0.10)] {
-        for (a, c) in [(0.14, 0.40), (0.60, 0.86)] {
+    for (alongx, edge) in [(true, 0.77), (true, 0.23), (false, 0.77), (false, 0.23)] {
+        for (a, c) in [(0.26, 0.48), (0.52, 0.74)] {
             let mid = f32::midpoint(a, c);
             let at = |s: f32, y: f32| {
                 if alongx {
