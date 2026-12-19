@@ -481,7 +481,7 @@ mod tests {
     }
 
     #[test]
-    fn the_gateway_arch_is_as_wide_as_tall_and_open_underneath() {
+    fn the_arch_is_as_wide_as_it_is_tall_and_open_underneath() {
         let mesh = mesh_of(ARCH, ARCH_SIZE, 710);
         let [w, h, _] = ARCH_SIZE;
         let reach = |lo: f32, hi: f32| {
