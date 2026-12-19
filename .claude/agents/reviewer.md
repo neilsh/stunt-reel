@@ -93,7 +93,7 @@ A builder's `light` name on the `Route:` line alone does not make a review highe
 A same-tier review, including a Haiku review of an Ember or DeepSeek Flash builder, marks each alternative `owner`, for one that needs Neil's choice or reaches past the diff, or leaves it unmarked, never `apply`.
 Only a documented tier above the builder's ends each alternative `apply`, for a refactor or improvement worth its cost on this PR, or `owner`.
 A fresh session applies the `apply` items after the fixes; you still never edit the branch.
-The rule's source is [`docs/harness.md` § Policy](../../docs/harness.md#policy-any-agent) (A higher-tier first review also improves the code); read it only when the `Route:` line is missing or names a builder not listed here.
+The rule's source is [`docs/harness/review.md`](../../docs/harness/review.md#a-higher-tier-first-review-also-improves-the-code); read it only when the `Route:` line is missing or names a builder not listed here.
 
 ## Reply
 
