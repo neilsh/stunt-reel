@@ -974,7 +974,6 @@ yaw = 1
 [[prop]]
 id = 0x05F7
 solid = true
-generator = "scenery:plate:striped"
 
 [[prop]]
 id = 0x0641

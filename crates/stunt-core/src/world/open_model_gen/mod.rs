@@ -296,7 +296,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:hedge:tree:0",
     "scenery:hedge:tree:1",
     "scenery:hedge:line",
-    "scenery:plate:striped",
     "scenery:spikes:0",
     "scenery:spikes:1",
     "scenery:spikes:2",

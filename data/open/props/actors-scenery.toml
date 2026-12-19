@@ -403,6 +403,18 @@ solid = true
 generator = "scenery:rail:outline"
 
 [[prop]]
+id = 0x0780
+solid = true
+generator = "scenery:hedge:tree:0"
+yaw = 3
+
+[[prop]]
+id = 0x0784
+solid = true
+generator = "scenery:hedge:line"
+yaw = 1
+
+[[prop]]
 id = 0x0788
 solid = true
 generator = "scenery:hedge:tree:0"

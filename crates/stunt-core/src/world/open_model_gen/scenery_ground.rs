@@ -42,13 +42,6 @@ const CAMO_GREEN: Paint = Paint {
     bright: 8,
 };
 
-/// Pale grey sign plate: the grey ramp's light levels.
-const PLATE: Paint = Paint {
-    base: 32,
-    dim: 16,
-    bright: 20,
-};
-
 /// Sand: the tan ramp.
 const SAND: Paint = WALL_TAN;
 
@@ -1174,16 +1167,6 @@ const TABLE: &[(&str, &[Piece])] = &[
             1.0,
             LEAF,
         )],
-    ),
-    (
-        "scenery:plate:striped",
-        &[
-            Slab(rect!(0.06, 0.0, 1.0, 1.0), 0.0, 0.94, 1.0, PLATE),
-            Slab(rect!(0.0, 0.4, 0.19, 0.6), 0.9, 1.0, 1.0, WALL_BRICK),
-            Slab(rect!(0.24, 0.4, 0.41, 0.6), 0.94, 1.0, 1.0, WALL_TAN),
-            Slab(rect!(0.47, 0.4, 0.66, 0.6), 0.94, 1.0, 1.0, BLUE),
-            Slab(rect!(0.70, 0.4, 0.89, 0.6), 0.94, 1.0, 1.0, WALL_TAN),
-        ],
     ),
 ];
 
