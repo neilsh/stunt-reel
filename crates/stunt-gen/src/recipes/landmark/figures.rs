@@ -6,6 +6,10 @@ use crate::solid::{Caps, taper_box};
 
 use super::{add, add_box, part};
 
+/// The thin dry grass on top of Devils Tower: an olive khaki, since lighter yellow-greens snap to
+/// sand or to the island's bright grass green.
+const DRY_GRASS: Colour = Colour::hex(0x70_70_3c);
+
 /// The bulldog's dark brown eye rings.
 const MASK: Colour = swatch::ROOF_WOOD;
 
@@ -356,7 +360,7 @@ fn add_fluted(
 }
 
 /// Devils Tower in `b`: the Wyoming laccolith, a tapering mass of near-vertical fluted
-/// columns standing on a skirt of fallen boulders, its flat top thinly covered in dry yellow
+/// columns standing on a skirt of fallen boulders, its flat top thinly covered in dry yellow-green
 /// grass.
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn devils_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
@@ -385,7 +389,7 @@ pub(super) fn devils_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.96, 1.0],
         [0.62, 0.60],
         (16, 0.9),
-        swatch::OCHRE,
+        DRY_GRASS,
     );
     add_fluted(
         m,
