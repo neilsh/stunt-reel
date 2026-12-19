@@ -45,8 +45,8 @@ impl Recipe for FlatTile {
         let mut c = Canvas::blank(bounds);
         match p.kind {
             Kind::PondField => {
-                // Shares of the box's x and z, as the prop sheet shows a mesh half-turned: the
-                // tip is the box's (0, 1) corner, which the sheet draws top right like the game's.
+                // Shares of the box's x and z. The prop sheet draws the mesh turned, so the tip
+                // at the box's (0, 1) corner shows top right, like the game's.
                 let egg = [
                     (0.0, 1.0),
                     (0.06, 0.78),
