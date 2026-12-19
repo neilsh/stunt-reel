@@ -1,9 +1,9 @@
-//! The stadium recipe (#2346): a bowl, a ballfield and a stand.
+//! The stadium recipe (#2346): a bowl, a ballfield, a stand and a flat footprint.
 //!
 //! Each kind builds at yaw 0 in the box as given; `front` turns the kind's own plan
 //! (`n` is `+z`, `s` `-z`, `e` `+x`, `w` `-x`). Shares are of the box: `x` across,
 //! `z` along, `y` up. Paint is drawn as thin closed slabs just above its ground so
-//! every solid stays closed and wound outward.
+//! every solid stays closed and wound outward; the footprint is a flat [`Canvas`].
 
 use core::f32::consts::{FRAC_1_SQRT_2, PI, TAU};
 
@@ -28,6 +28,8 @@ pub enum Kind {
     Ballfield,
     /// A single straight stand facing its field.
     Stand,
+    /// A flat plan of the bowl's rings, floor and pitch.
+    Footprint,
 }
 
 /// A stadium row's paint style.
@@ -37,7 +39,8 @@ pub enum Style {
     /// Blue seats and pale walls.
     #[default]
     Blue,
-    /// Brick-red seats (`swatch::BRICK` where blue takes the seat colour).
+    /// Rust-brown seats (`swatch::DARK_WOOD`, which the island recolour keeps brown, where blue takes
+    /// the seat colour; `swatch::BRICK` draws bright red there).
     Rust,
 }
 
@@ -90,9 +93,10 @@ const SEAT_BLUE: Colour = Colour::hex(0x78_7d_a0);
 /// face, so a stadium wall would read as an office block; this snaps to entry 151.
 const WALL_STONE: Colour = Colour::hex(0xd0_c0_b0);
 
-/// Aisles, canopies, posts and masts: a warm grey that snaps to entry 149, outside the
-/// grey ramp's window rule (`swatch::CHROME` and `swatch::CONCRETE` snap to 50 and 47).
-const CONCRETE_WARM: Colour = Colour::hex(0xb8_a8_98);
+/// Aisles, canopies, posts and masts: a blue-grey that snaps to entry 158, outside the grey
+/// ramp's window rule (`swatch::CHROME` and `swatch::CONCRETE` snap to 50 and 47); the island
+/// recolour keeps it a cool grey beside the stone walls.
+const CONCRETE_COOL: Colour = Colour::hex(0xa8_ac_c0);
 
 /// The palette index a floodlight lamp glows in.
 const LAMP_INDEX: u8 = 218;
@@ -124,17 +128,17 @@ fn roles(style: Style) -> Roles {
         Style::Blue => Roles {
             seat: SEAT_BLUE,
             wall: WALL_STONE,
-            concrete: CONCRETE_WARM,
+            concrete: CONCRETE_COOL,
             field: swatch::GRASS,
             dirt: swatch::DIRT,
             line: swatch::WHITE,
             gold: swatch::GOLD,
-            rim: swatch::BRICK,
+            rim: swatch::DARK_WOOD,
         },
         Style::Rust => Roles {
-            seat: swatch::BRICK,
+            seat: swatch::DARK_WOOD,
             wall: WALL_STONE,
-            concrete: CONCRETE_WARM,
+            concrete: CONCRETE_COOL,
             field: swatch::GRASS,
             dirt: swatch::DIRT,
             line: swatch::WHITE,
@@ -161,6 +165,7 @@ impl Recipe for Stadium {
             Kind::Bowl => bowl(p, bounds, front, painted, &mut budget, m),
             Kind::Ballfield => ballfield(p, bounds, front, painted, &mut budget, m),
             Kind::Stand => stand(bounds, front, painted, &mut budget, m),
+            Kind::Footprint => footprint(p, bounds, painted, &mut budget, m),
         }
     }
 
@@ -168,11 +173,12 @@ impl Recipe for Stadium {
         let allowed: &[Feature] = match p.kind {
             Kind::Bowl | Kind::Stand => &[],
             Kind::Ballfield => &[Feature::Floodlights],
+            Kind::Footprint => &[Feature::Bare, Feature::Rim, Feature::Pitch],
         };
         for feature in &p.features {
             let drawn = match p.kind {
                 Kind::Bowl => true,
-                Kind::Ballfield => allowed.contains(feature),
+                Kind::Ballfield | Kind::Footprint => allowed.contains(feature),
                 Kind::Stand => false,
             };
             if !drawn {
@@ -660,13 +666,13 @@ fn bowl(p: &Params, bounds: Box3, front: Side, painted: Roles, budget: &mut Budg
                 0.0,
                 centre[1] + 0.95 * radii[1] * sin,
             ];
-            child.push(post(base, height, half, CONCRETE_WARM));
+            child.push(post(base, height, half, CONCRETE_COOL));
             let hw = 0.02 * w;
             let hl = 0.02 * l;
             child.push(box_model(
                 [base[0] - hw, 0.85 * height, base[2] - hl],
                 [base[0] + hw, height, base[2] + hl],
-                CONCRETE_WARM,
+                CONCRETE_COOL,
             ));
             child.lamp([base[0], 0.93 * height, base[2]], LAMP_INDEX);
         }
@@ -1069,7 +1075,7 @@ fn ballfield(
     let half_post = 0.005 * w.min(l);
     let mut masts = Model::new();
     for &[x, z] in &mast_points {
-        masts.push(post([x, 0.0, z], height, half_post, CONCRETE_WARM));
+        masts.push(post([x, 0.0, z], height, half_post, CONCRETE_COOL));
     }
     add(m, budget, masts);
 
@@ -1080,12 +1086,92 @@ fn ballfield(
             heads.push(box_model(
                 [x - 0.02 * w, 0.86 * height, z - 0.02 * l],
                 [x + 0.02 * w, 0.99 * height, z + 0.02 * l],
-                CONCRETE_WARM,
+                CONCRETE_COOL,
             ));
             heads.lamp([x, 0.93 * height, z], LAMP_INDEX);
         }
         add(m, budget, heads);
     }
+}
+
+/// The flat footprint's ring facet count.
+const FOOTPRINT_SIDES: usize = 12;
+
+/// A 12-gon disk of radius share `r`, scaled to the box's half extents.
+fn footprint_disk(bounds: Box3, r: f32) -> Option<Profile> {
+    let [w, _h, l] = bounds.size();
+    Profile::ngon(r, FOOTPRINT_SIDES, 0.0)
+        .ok()
+        .map(|profile| profile.scale([w / 2.0, l / 2.0]))
+}
+
+/// Adds the annulus between radius shares `r_inner` and `r_outer` as disjoint convex sector
+/// quads, each on its own canvas so no sector splits another.
+fn paint_annulus(bounds: Box3, r_inner: f32, r_outer: f32, colour: Colour, child: &mut Model) {
+    let (Some(inner), Some(outer)) = (
+        footprint_disk(bounds, r_inner),
+        footprint_disk(bounds, r_outer),
+    ) else {
+        return;
+    };
+    let (inner_points, outer_points) = (inner.points(), outer.points());
+    let n = inner_points.len().min(outer_points.len());
+    for k in 0..n {
+        let next = (k + 1) % n;
+        let (Some(&i0), Some(&i1), Some(&o1), Some(&o0)) = (
+            inner_points.get(k),
+            inner_points.get(next),
+            outer_points.get(next),
+            outer_points.get(k),
+        ) else {
+            continue;
+        };
+        let mut canvas = Canvas::blank(bounds);
+        canvas.paint_convex(&[o0, o1, i1, i0], colour);
+        child.push(canvas.into_model());
+    }
+}
+
+/// Builds the flat footprint plan into `m`, spending from `budget`.
+fn footprint(p: &Params, bounds: Box3, painted: Roles, budget: &mut Budget, m: &mut Model) {
+    let [w, _h, l] = bounds.size();
+    let [min_x, _y, min_z] = bounds.min();
+    let rim = has(&p.features, Feature::Rim);
+    let pitch = has(&p.features, Feature::Pitch);
+    let bare = has(&p.features, Feature::Bare);
+    let ring = if rim { 0.88 } else { 1.0 };
+    let mut child = Model::new();
+    if rim {
+        paint_annulus(bounds, ring, 1.0, painted.rim, &mut child);
+    }
+    paint_annulus(bounds, 0.60 * ring, ring, painted.seat, &mut child);
+    let floor_colour = if bare || (pitch && p.style == Style::Rust) {
+        painted.dirt
+    } else {
+        painted.field
+    };
+    let mut canvas = Canvas::blank(bounds);
+    if let Some(floor) = footprint_disk(bounds, 0.60 * ring) {
+        canvas.paint_profile(&floor, floor_colour);
+    }
+    if pitch {
+        let x0 = min_x + 0.36 * w;
+        let x1 = min_x + 0.64 * w;
+        let z0 = min_z + 0.30 * l;
+        let z1 = min_z + 0.70 * l;
+        let rect = [[x0, z0], [x1, z0], [x1, z1], [x0, z1]];
+        canvas.paint_convex(&rect, painted.field);
+        let outline = [[x0, z0], [x1, z0], [x1, z1], [x0, z1], [x0, z0]];
+        let path = Path::new(&outline);
+        canvas.strip(
+            &path,
+            (-0.005, 0.005),
+            (0.0, path.total_length()),
+            painted.line,
+        );
+    }
+    child.push(canvas.into_model());
+    m.try_add(budget, child);
 }
 
 /// The stand deck's top height share at depth share `c`.
@@ -1249,7 +1335,7 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use crate::testing::{CheckOpts, RecipeCase, check_recipe, recipe_case};
     use std::collections::HashSet;
     use stunt_core::world::OpenModelMesh;
 
@@ -1259,20 +1345,81 @@ mod tests {
     const BOWL_ROW: &str = r#"{ kind = "bowl", style = "blue", front = "s", features = ["gate", "goalposts", "diamond", "floodlights"] }"#;
     /// The stand row of the sample.
     const STAND_ROW: &str = r#"{ kind = "stand", style = "blue", front = "w" }"#;
+    /// The ballfield row with floodlights.
+    const BALLFIELD_FLOODLIGHTS_ROW: &str =
+        r#"{ kind = "ballfield", style = "blue", front = "n", features = ["floodlights"] }"#;
+    /// The bowl row with a gate.
+    const BOWL_GATE_ROW: &str =
+        r#"{ kind = "bowl", style = "blue", front = "s", features = ["gate"] }"#;
+    /// The bowl row with a rim.
+    const BOWL_RIM_ROW: &str = r#"{ kind = "bowl", style = "blue", features = ["rim"] }"#;
+    /// The stand row facing east.
+    const STAND_EAST_ROW: &str = r#"{ kind = "stand", style = "blue", front = "e" }"#;
+    /// The stand row facing south.
+    const STAND_SOUTH_ROW: &str = r#"{ kind = "stand", style = "blue", front = "s" }"#;
+    /// The rust bowl row with a pitch.
+    const BOWL_RUST_PITCH_ROW: &str = r#"{ kind = "bowl", style = "rust", features = ["pitch"] }"#;
+    /// The blue bare footprint row.
+    const FOOTPRINT_BARE_ROW: &str =
+        r#"{ kind = "footprint", style = "blue", features = ["bare"] }"#;
+    /// The rust footprint row with a rim and a pitch.
+    const FOOTPRINT_RIM_PITCH_ROW: &str =
+        r#"{ kind = "footprint", style = "rust", features = ["rim", "pitch"] }"#;
 
     #[test]
     fn stadium_fills_its_box_within_its_budget() {
         let cases = [
+            recipe_case("ballfield-0265", BALLFIELD_FLOODLIGHTS_ROW),
             recipe_case("ballfield-0266", BALLFIELD_ROW),
             recipe_case("bowl-0269", BOWL_ROW),
+            recipe_case("bowl-026A", BOWL_GATE_ROW),
+            recipe_case("bowl-026B", BOWL_RIM_ROW),
+            recipe_case("stand-026C", STAND_ROW),
             recipe_case("stand-026D", STAND_ROW),
+            recipe_case("stand-026E", STAND_EAST_ROW),
+            recipe_case("stand-026F", STAND_ROW),
+            recipe_case("stand-0270", STAND_SOUTH_ROW),
+            recipe_case("stand-0271", STAND_SOUTH_ROW),
+            recipe_case("bowl-0376", BOWL_RUST_PITCH_ROW),
         ];
         check_recipe::<Stadium>(
             &cases,
-            &[(177, 0), (82, 0), (16, 0)],
+            &[
+                (351, 1),
+                (177, 0),
+                (82, 0),
+                (42, 0),
+                (18, 0),
+                (42, 1),
+                (16, 0),
+                (42, 1),
+                (16, 0),
+                (42, 1),
+                (16, 0),
+                (26, 0),
+            ],
             CheckOpts {
                 fit: Stadium::FIT,
                 closed_solids: true,
+                allow_empty: false,
+            },
+        );
+        let flat_cases = [
+            RecipeCase {
+                flat: true,
+                ..recipe_case("footprint-021D", FOOTPRINT_BARE_ROW)
+            },
+            RecipeCase {
+                flat: true,
+                ..recipe_case("footprint-0377", FOOTPRINT_RIM_PITCH_ROW)
+            },
+        ];
+        check_recipe::<Stadium>(
+            &flat_cases,
+            &[(12, 0), (14, 0)],
+            CheckOpts {
+                fit: Stadium::FIT,
+                closed_solids: false,
                 allow_empty: false,
             },
         );
@@ -1503,7 +1650,7 @@ mod tests {
                 };
                 for p in corners {
                     let dist = 1.0 - front_fraction(*p, size, front);
-                    if colours.contains(&CONCRETE_WARM.0) && dist <= 0.06 + 1e-4 {
+                    if colours.contains(&CONCRETE_COOL.0) && dist <= 0.06 + 1e-4 {
                         gate_found = true;
                     }
                     assert!(
@@ -1553,6 +1700,8 @@ mod tests {
             r#"{ kind = "ballfield", features = ["rim"] }"#,
             r#"{ kind = "stand", features = ["floodlights"] }"#,
             r#"{ kind = "stand", features = ["pitch"] }"#,
+            r#"{ kind = "footprint", features = ["gate"] }"#,
+            r#"{ kind = "footprint", features = ["floodlights"] }"#,
         ] {
             let value: toml::Value = toml::from_str::<toml::Value>(&format!("p = {bad}"))
                 .expect("TOML row")
@@ -1570,6 +1719,9 @@ mod tests {
             r#"{ kind = "ballfield", features = ["floodlights"] }"#,
             r#"{ kind = "bowl", features = ["rim", "pitch"] }"#,
             r#"{ kind = "bowl", style = "rust" }"#,
+            FOOTPRINT_BARE_ROW,
+            FOOTPRINT_RIM_PITCH_ROW,
+            r#"{ kind = "footprint", features = ["rim"] }"#,
         ] {
             let value: toml::Value = toml::from_str::<toml::Value>(&format!("p = {good}"))
                 .expect("TOML row")

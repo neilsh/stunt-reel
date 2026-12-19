@@ -1,4 +1,18 @@
-# Stadium rows (#2346): a ballfield, a bowl and a stand, sampled first.
+# Stadium rows (#2346): flat plans, bowls, a ballfield and stands.
+
+# bare blue flat plan
+[[recipe]]
+id = 0x021D
+recipe = "stadium"
+yaw = 0
+params = { kind = "footprint", style = "blue", features = ["bare"] }
+
+# ballfield with corner seats and floodlights, home plate to the north
+[[recipe]]
+id = 0x0265
+recipe = "stadium"
+yaw = 0
+params = { kind = "ballfield", style = "blue", front = "n", features = ["floodlights"] }
 
 # ballfield with corner seats, home plate to the north
 [[recipe]]
@@ -14,9 +28,72 @@ recipe = "stadium"
 yaw = 0
 params = { kind = "bowl", style = "blue", front = "s", features = ["gate", "goalposts", "diamond", "floodlights"] }
 
+# bowl with a gate
+[[recipe]]
+id = 0x026A
+recipe = "stadium"
+yaw = 0
+params = { kind = "bowl", style = "blue", front = "s", features = ["gate"] }
+
+# bowl with a rim
+[[recipe]]
+id = 0x026B
+recipe = "stadium"
+yaw = 0
+params = { kind = "bowl", style = "blue", features = ["rim"] }
+
+# stand facing west to its field
+[[recipe]]
+id = 0x026C
+recipe = "stadium"
+yaw = 0
+params = { kind = "stand", style = "blue", front = "w" }
+
 # stand facing west to its field
 [[recipe]]
 id = 0x026D
 recipe = "stadium"
 yaw = 0
 params = { kind = "stand", style = "blue", front = "w" }
+
+# stand facing east to its field
+[[recipe]]
+id = 0x026E
+recipe = "stadium"
+yaw = 0
+params = { kind = "stand", style = "blue", front = "e" }
+
+# stand facing west to its field
+[[recipe]]
+id = 0x026F
+recipe = "stadium"
+yaw = 0
+params = { kind = "stand", style = "blue", front = "w" }
+
+# stand facing north to its field
+[[recipe]]
+id = 0x0270
+recipe = "stadium"
+yaw = 0
+params = { kind = "stand", style = "blue", front = "n" }
+
+# stand facing north to its field
+[[recipe]]
+id = 0x0271
+recipe = "stadium"
+yaw = 0
+params = { kind = "stand", style = "blue", front = "n" }
+
+# rust bowl with a pitch
+[[recipe]]
+id = 0x0376
+recipe = "stadium"
+yaw = 0
+params = { kind = "bowl", style = "rust", features = ["pitch"] }
+
+# rust flat plan with a rim and a pitch
+[[recipe]]
+id = 0x0377
+recipe = "stadium"
+yaw = 0
+params = { kind = "footprint", style = "rust", features = ["rim", "pitch"] }
