@@ -3,14 +3,6 @@
 group = "hills"
 
 [[prop]]
-id = 0x020F
-generator = "hill:mesa:lighthouse:z"
-
-[[prop]]
-id = 0x0210
-generator = "hill:mesa:lighthouse:z"
-
-[[prop]]
 id = 0x0213
 min = [-174.0, -0.1, -186.0]
 max = [192.0, 299.9, 180.0]

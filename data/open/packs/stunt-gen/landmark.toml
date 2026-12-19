@@ -17,6 +17,12 @@ recipe = "landmark"
 params = { kind = "alcatraz" }
 
 [[recipe]]
+id = 0x4003                    # Alcatraz, the big film copy, turned half round
+recipe = "landmark"
+yaw = 2
+params = { kind = "alcatraz" }
+
+[[recipe]]
 id = 0x4025                    # Devils Tower
 recipe = "landmark"
 params = { kind = "devils_tower" }

@@ -135,10 +135,19 @@ mod tests {
             recipe_case("alcatraz", ALCATRAZ),
             recipe_case("alcatraz_far", FAR),
             recipe_case("alcatraz_far_thin", FAR),
+            recipe_case("alcatraz_big", ALCATRAZ),
         ];
         check_recipe::<Landmark>(
             &cases,
-            &[(182, 0), (56, 0), (44, 0), (274, 1), (89, 0), (36, 0)],
+            &[
+                (182, 0),
+                (56, 0),
+                (44, 0),
+                (274, 1),
+                (89, 0),
+                (36, 0),
+                (274, 0),
+            ],
             CheckOpts {
                 fit: Landmark::FIT,
                 closed_solids: false,

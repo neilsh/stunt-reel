@@ -251,42 +251,6 @@ macro_rules! octagon {
     };
 }
 
-/// The mesa with a lighthouse of 0x020F and 0x0210: a flat-topped block, a paved pad beside it
-/// and a white tower with a red lamp on its top.
-const MESA_LIGHTHOUSE: &[Piece] = &[
-    Slab(rect!(0.22, 0.0, 1.0, 0.73), 0.0, 0.45, 0.75, BROWN),
-    Slab(
-        &[
-            [0.0, 0.1],
-            [0.22, 0.1],
-            [0.22, 0.8],
-            [0.7, 0.8],
-            [0.7, 1.0],
-            [0.3, 1.0],
-            [0.12, 0.8],
-            [0.0, 0.45],
-        ],
-        0.0,
-        FLAT,
-        1.0,
-        PAD,
-    ),
-    Slab(
-        rect!(0.57, 0.19, 0.63, 0.25),
-        0.45,
-        0.92,
-        0.7,
-        super::WALL_WHITE,
-    ),
-    Slab(
-        rect!(0.58, 0.2, 0.62, 0.24),
-        0.92,
-        1.0,
-        0.3,
-        super::STEEL_RED,
-    ),
-];
-
 /// The olive wedge beside a road of 0x0446: high against its right edge, falling to a tip on the
 /// left, with the road along its foot.
 const WEDGE_ROAD: &[Piece] = &[
@@ -675,7 +639,6 @@ const TABLE: &[(&str, &[Piece])] = &[
             Slab(rect!(0.12, 0.88, 0.88, 1.0), 0.0, FLAT, 1.0, PAD),
         ],
     ),
-    ("hill:mesa:lighthouse", MESA_LIGHTHOUSE),
     ("hill:wedge:olive:road", WEDGE_ROAD),
     (
         "hill:wedge:olive:road:2",
