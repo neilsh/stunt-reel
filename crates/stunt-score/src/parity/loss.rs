@@ -33,7 +33,7 @@ pub(super) fn loss_class(layer: u16, reference_filled: bool) -> u8 {
         (LAYER_NONE, true) => 1,
         (LAYER_OCEAN, true) => 2,
         (LAYER_TERRAIN, true) => 3,
-        (LAYER_PROP, true) => 4,
+        (LAYER_PROP, true) => PROPS_CLASS,
         (_, true) => 5,
         (LAYER_OCEAN, false) => 6,
         (LAYER_TERRAIN, false) => 7,

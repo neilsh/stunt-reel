@@ -172,7 +172,7 @@ def side_argv(
             argv.append(f"--open-models={open_dir}")
         if packs is not None:
             argv += ["--packs", packs]
-    elif not batch_films._has_sibling_all(film):
+    elif not batch_films.has_sibling_all(film):
         argv += ["--game", str(corpus / GAME)]
     argv += ["--headless", *LOOK, *PAGE, "--player", str(kit / "PLAYONE.EXE")]
     argv += ["--at-ticks", ",".join(str(t) for t in sorted(set(ticks))), "--out-dir", str(out_dir)]

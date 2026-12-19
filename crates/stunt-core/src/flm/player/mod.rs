@@ -8,7 +8,7 @@
 //! second object.
 
 use super::interpolate::{
-    angle12, bam_to_radians, detect_camera_cut, focal_to_fov_y, quat_from_euler, rotate_quat,
+    angle12, bam_to_radians, detect_camera_cut, quat_from_euler, rotate_quat,
 };
 use super::timeline::{FILM_CAMERA_SLOTS, SliceCameras, SliceKeyframe};
 use super::{CAMERA_FORWARD, CAMERA_LOOKAHEAD_METERS, FlmError};
@@ -228,7 +228,6 @@ pub(crate) struct FlmPlayer<'a> {
     view_obj: u8,
     last_view_obj: Option<u8>,
     last_error: Option<FlmError>,
-    focal_distance: f32,
     default_camera_target: [f32; 3],
     /// Every `0x99` set and `0x98` clear so far, in film order.
     credits: Vec<CreditsChange>,
@@ -269,7 +268,6 @@ impl<'a> FlmPlayer<'a> {
             view_obj: 0,
             last_view_obj: None,
             last_error: None,
-            focal_distance: 0.0,
             default_camera_target: [0.0, 0.0, 0.0],
             credits: Vec::new(),
             cameras: Vec::new(),
@@ -587,15 +585,6 @@ impl<'a> FlmPlayer<'a> {
             .ok_or(FlmError::InvalidOpcode { opcode: c, offset })
     }
 
-    /// The vertical field of view every camera shares.
-    fn fov_degrees(&self) -> f32 {
-        if self.focal_distance > 0.0 {
-            focal_to_fov_y(self.focal_distance)
-        } else {
-            PLAYONE_FOV_Y_DEGREES
-        }
-    }
-
     /// The camera live slot `idx` gives when the film views through it, with no cut flag.
     fn slot_camera(&self, idx: usize) -> Option<CameraTransform> {
         let slot = self.slots.get(idx).filter(|slot| slot.active)?;
@@ -604,7 +593,7 @@ impl<'a> FlmPlayer<'a> {
         Some(CameraTransform {
             eye,
             target,
-            fov_degrees: self.fov_degrees(),
+            fov_degrees: PLAYONE_FOV_Y_DEGREES,
             roll_radians,
             cut_from_previous: false,
             // Each camera's zoom word is the film variable of its view index (image `0x11FC`
@@ -627,7 +616,7 @@ impl<'a> FlmPlayer<'a> {
                 .unwrap_or_else(|| CameraTransform {
                     eye: [0.0, 10.0, 50.0],
                     target: self.default_camera_target,
-                    fov_degrees: self.fov_degrees(),
+                    fov_degrees: PLAYONE_FOV_Y_DEGREES,
                     roll_radians: 0.0,
                     cut_from_previous: false,
                     lens: self.variables.get(view_idx).copied().unwrap_or(0),
@@ -655,7 +644,7 @@ impl<'a> FlmPlayer<'a> {
             }
 
             let model_name = slot.model_name.clone().unwrap_or_else(|| {
-                if slot.shape_id == 1 || idx == 1 {
+                if slot.shape_id == 1 {
                     "FOKKER".to_string()
                 } else {
                     format!("ACTOR_{actor_id}")

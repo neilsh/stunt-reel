@@ -29,6 +29,8 @@
 //! the front of a decal triangle whose plane holds it, found among all the model's decal
 //! slices, since one slice can hold decals in several planes (#1323).
 
+use std::collections::HashSet;
+
 use serde_json::{Value, json};
 use stunt_core::contracts::{
     NodeId, NodeKind, ShapeMesh, SodModelIr, SodNode, SodVertex, VERTEX_FLAG_DISC,
@@ -74,7 +76,8 @@ pub fn export_shape(model: &SodModelIr) -> Result<Vec<u8>, GltfError> {
 /// A model without vertices yields no meshes (its nodes can still be instantiated).
 ///
 /// # Errors
-/// [`GltfError::InvalidNodeReference`] if a mesh names a node that is not in the arena.
+/// - [`GltfError::InvalidNodeReference`] if a mesh names a node that is not in the arena.
+/// - [`GltfError::TooLarge`] if expanding spheres or blocks overflows `u32` vertex indices.
 pub(crate) fn add_shape_assets(
     builder: &mut GlbBuilder,
     model: &SodModelIr,
@@ -88,10 +91,10 @@ pub(crate) fn add_shape_assets(
         .meshes()
         .map(|mesh| {
             let (triangles, lines, points) = split_lines(mesh.indices, &model.vertices);
-            let (triangles, expanded) = expand_spheres(triangles, &model.vertices, &mut spheres);
-            (triangles, lines, points, expanded)
+            let (triangles, expanded) = expand_spheres(triangles, &model.vertices, &mut spheres)?;
+            Ok((triangles, lines, points, expanded))
         })
-        .collect();
+        .collect::<Result<Vec<_>, GltfError>>()?;
     let vertex_count = model.vertices.len().saturating_add(spheres.len());
     let mut lifted = lifted_positions(model);
     lifted.extend(spheres.iter().map(|v| v.position));
@@ -501,17 +504,17 @@ fn expand_spheres(
     triangles: Vec<u32>,
     vertices: &[SodVertex],
     spheres: &mut Vec<SodVertex>,
-) -> (Vec<u32>, bool) {
+) -> Result<(Vec<u32>, bool), GltfError> {
     let corner = |i: u32| {
         vertices
             .get(i as usize)
             .filter(|v| is_sphere_corner(v.flags))
     };
     if !triangles.iter().any(|&i| corner(i).is_some()) {
-        return (triangles, false);
+        return Ok((triangles, false));
     }
     let mut out = Vec::with_capacity(triangles.len());
-    let mut seen: Vec<u32> = Vec::new();
+    let mut seen: HashSet<u32> = HashSet::new();
     for tri in triangles.chunks(3) {
         let Some(v) = tri.iter().find_map(|&i| corner(i)) else {
             out.extend_from_slice(tri);
@@ -521,13 +524,21 @@ fn expand_spheres(
         if tri.iter().any(|i| seen.contains(i)) {
             continue;
         }
-        seen.extend_from_slice(tri);
+        seen.extend(tri.iter().copied());
         let [x, y, z] = v.normal;
         let radius = (x * x + y * y + z * z).sqrt() / 3f32.sqrt();
         let [px, py, pz] = v.position;
         let [cx, cy, cz] = [px + x, py + y, pz + z];
-        let base = u32::try_from(vertices.len() + spheres.len()).unwrap_or(u32::MAX);
+        let base_len = vertices
+            .len()
+            .checked_add(spheres.len())
+            .ok_or(GltfError::TooLarge)?;
+        let base = u32::try_from(base_len).map_err(|_| GltfError::TooLarge)?;
         if is_block_corner(v.flags) {
+            base_len
+                .checked_add(CUBE_CORNERS.len())
+                .and_then(|n| u32::try_from(n).ok())
+                .ok_or(GltfError::TooLarge)?;
             let unit = 1.0 / 3f32.sqrt();
             spheres.extend(CUBE_CORNERS.map(|[ux, uy, uz]| SodVertex {
                 position: [cx + radius * ux, cy + radius * uy, cz + radius * uz],
@@ -544,6 +555,10 @@ fn expand_spheres(
             );
             continue;
         }
+        base_len
+            .checked_add(ICOSAHEDRON.len())
+            .and_then(|n| u32::try_from(n).ok())
+            .ok_or(GltfError::TooLarge)?;
         spheres.extend(ICOSAHEDRON.map(|[ux, uy, uz]| SodVertex {
             position: [cx + radius * ux, cy + radius * uy, cz + radius * uz],
             normal: [ux, uy, uz],
@@ -552,7 +567,7 @@ fn expand_spheres(
         }));
         out.extend(ICOSAHEDRON_FACES.iter().flatten().map(|&i| base + i));
     }
-    (out, true)
+    Ok((out, true))
 }
 
 /// Emits one glTF node per model node (an instance of the shared assets); returns the glTF

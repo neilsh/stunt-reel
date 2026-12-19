@@ -28,7 +28,6 @@ Tests drive a whole run through the ``launch`` seam, which returns a
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 import sys
@@ -324,8 +323,8 @@ def _film_id(film: Path, archive: Path | None) -> FilmId:
     return FilmId(
         name=film.name,
         flm_bytes=film.stat().st_size,
-        flm_sha256=hashlib.sha256(film.read_bytes()).hexdigest(),
-        all_sha256=hashlib.sha256(archive.read_bytes()).hexdigest() if archive else None,
+        flm_sha256=file_sha256(film),
+        all_sha256=file_sha256(archive) if archive else None,
     )
 
 

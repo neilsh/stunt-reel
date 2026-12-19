@@ -834,6 +834,16 @@ def test_run_matrix_isolates_a_failing_pair(tmp_path: Path) -> None:
     assert "exploded" in str(failure.error)
 
 
+def test_run_matrix_propagates_key_error(tmp_path: Path) -> None:
+    root = reference_tree(tmp_path, [7])
+
+    def work(_job: parity_pipeline.FilmJob, _variant: str) -> parity_pipeline.FilmScore:
+        raise KeyError("missing_key")
+
+    with pytest.raises(KeyError, match="missing_key"):
+        parity_pipeline.run_matrix(["ctry"], root, ["v0"], work, jobs=1)
+
+
 def test_run_matrix_fails_a_film_without_a_reference_in_every_variant(tmp_path: Path) -> None:
     root = reference_tree(tmp_path, [7])
     called: list[str] = []

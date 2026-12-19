@@ -1759,6 +1759,23 @@ fn test_trace_keeps_the_steps_before_a_decode_error() {
 }
 
 #[test]
+fn test_trace_records_the_instruction_that_stopped_the_walk() {
+    use crate::sod::{ShadeLight, trace_sod};
+    // An unknown opcode stops lenient/census runs via `flow.stop`.
+    let unknown = 0x0002u16;
+    let mut bytes = sort_prelude();
+    push_words(&mut bytes, &[OP_COLOR, 5, unknown]);
+
+    let trace = trace_sod(&bytes, None, ShadeLight::default());
+    assert_eq!(
+        trace.stop.map(|stop| (stop.opcode, stop.reason)),
+        Some((unknown, SodStopReason::UnknownOpcode))
+    );
+    let opcodes: Vec<u16> = trace.steps.iter().map(|s| s.opcode).collect();
+    assert_eq!(opcodes, vec![OP_VECTORS, OP_COLOR, unknown]);
+}
+
+#[test]
 fn test_every_opcode_the_vm_names_has_a_mnemonic() {
     use crate::sod::opcode_mnemonic;
     assert_eq!(opcode_mnemonic(OP_POLYZ), Some("POLYZ"));

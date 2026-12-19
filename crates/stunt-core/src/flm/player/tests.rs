@@ -459,3 +459,16 @@ fn the_view_ignores_the_low_four_bits_of_its_angle_words() {
     assert_eq!(raw.roll_radians, 0.0);
     assert_ne!(camera([0x000F, 0xF520, 0x123F]).target, raw.target);
 }
+
+#[test]
+fn slot_one_with_another_shape_is_not_named_fokker() {
+    let mut player = FlmPlayer::new(b"FILM").unwrap();
+    player.slots[1] = SlotState {
+        active: true,
+        type_flags: SIF_EXISTS | SIF_DRAW,
+        shape_id: 2,
+        ..SlotState::default()
+    };
+    let (record, _) = player.evaluate_slice(Vec::new());
+    assert_eq!(record.actors[0].model_name, "ACTOR_1");
+}
