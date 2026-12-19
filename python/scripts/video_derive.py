@@ -161,7 +161,7 @@ def resolve_dir(args: argparse.Namespace, root: Path) -> Path:
         directory: Path = args.dir
         return directory
     if not args.film:
-        raise SystemExit("video-derive: name a film or --dir")
+        raise ValueError("name a film or --dir")
     pointer = references.read_reference(root, args.film)
     return root / parity_layout.video_path(pointer.slug)
 

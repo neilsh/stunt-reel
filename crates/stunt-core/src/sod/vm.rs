@@ -138,8 +138,6 @@ pub const OP_BVGT: u16 = 0x02FD;
 pub const OP_GOTO: u16 = 0x019E;
 /// Call by a signed byte offset from the operand word; `RETURN` resumes after it.
 pub const OP_GOSUB: u16 = 0x01A7;
-/// Alias for [`OP_RETURN`]: ends the display list (no operands).
-pub const OP_END: u16 = 0x0195;
 /// Facing test (`first_flag, count, count * (reg_a, reg_b, reg_c)`): face `i` sets flag
 /// `first_flag + i` when `(a - b) x (c - b)` points at the eye (`PLAYONE` `0x9567`).
 pub const OP_REJ: u16 = 0x01B9;
@@ -989,10 +987,6 @@ impl<'a> Vm<'a> {
             self.flow = Flow::default();
 
             self.execute(op_offset, opcode)?;
-            if let Some(stop) = self.flow.stop.take() {
-                return Ok(self.into_run(Some(stop)));
-            }
-
             let jump = self.flow.jump;
             if let Some(steps) = trace.as_deref_mut() {
                 steps.push(TraceStep::new(
@@ -1002,6 +996,9 @@ impl<'a> Vm<'a> {
                     self.r.pos(),
                     jump,
                 ));
+            }
+            if let Some(stop) = self.flow.stop.take() {
+                return Ok(self.into_run(Some(stop)));
             }
             if let Some(target) = jump {
                 self.r.set_pos(target);
