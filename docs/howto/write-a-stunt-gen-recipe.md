@@ -50,9 +50,9 @@ Prop-sheet and `shape-views` pictures are for looking at, not measuring.
 Run these checks first; in the 2026-12-19 review of the uncertain game shapes, several were settled by one of them.
 
 1. Neighbours:
-   for a shape no film draws or whose kind is unclear, put the ids `id-3` to `id+3` on one sheet beside it.
+   for a shape no film draws or whose kind is unclear, put the ids `id-2` to `id+2` on one sheet beside it.
    `mise run prop-sheet -- --ids <ids>` draws only ids that have a `data/open/props/` row and drops the rest without an error, so check its "N props" count; for an id with no row use `stuntreel shape-views --archive <SUPERSET.ALL> --shapes <first>..=<last> --out <dir>` ([inspect a shape](inspect-a-shape.md)).
-   Near and far level-of-detail twins can sit on nearby ids, up to three apart, such as `0x05BB` beside `0x05B9`, `0x046E` beside `0x046D` or `0x0246` beside `0x0249`.
+   Near and far level-of-detail twins can sit on nearby ids, one or two apart, such as `0x05BB` beside `0x05B9`, `0x046E` beside `0x046D` or `0x03F8` beside `0x03F7`.
    A twin usually takes its neighbour's recipe row and kind.
 2. Both faces of a flat sign or board:
    look at `front` (from `+z`) and at `back` (from `-z`), because lettering can be on the face the default views never show, as on the ferry sign `0x0390`, whose words are on `-z`.
@@ -219,7 +219,7 @@ A line that does not apply says `none` and why; the reviewer sends back a plan w
 
 - **Boundary:** Neil, 2026-12-17, in the project thread; ADR 0072 is the freeze.
 - **Names:** #2657 (the rename), #2638 (the recipes folder), #2576 (kind-only `building`).
-- **Neighbour, back-face, `iso` and film checks:** the 2026-12-19 planning of the eight `area:stunt-gen` issues #2273, #2332, #2333, #2345, #2354, #2355, #2361 and #2362 with Neil: many uncertain 0-film shapes were far-LOD twins of a nearby id (#2345's decisions), and `0x3F37` and `0x4036` were confirmed on a three-quarter view (#2362 and #2361's decisions).
+- **Neighbour, back-face, `iso` and film checks:** the 2026-12-19 planning of the eight `area:stunt-gen` issues #2273, #2332, #2333, #2345, #2354, #2355, #2361 and #2362 with Neil: many uncertain 0-film shapes were far-LOD twins of a nearby id (#2345's decisions), and `0x3F37` was confirmed on a three-quarter view (#2362's decisions) and `0x4036` on 3D views (#2361's).
 - **Sample rows and row contract:** #2740, #2559, #2507.
 - **Grading:** #2509 and #2739.
 - **Budget:** #2510.
