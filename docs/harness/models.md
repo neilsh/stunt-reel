@@ -2,7 +2,7 @@
 
 Maps vendor models and starting effort levels to `model-tier:` ([`triage-labels.md`](../agents/triage-labels.md#model-roles)) and `model-context:wide`; routing policy is in [`harness.md`](../harness.md#policy-any-agent).
 Verified 2026-11-28 against vendor docs and this host's T3 catalog (the opencode row on 2026-12-18 against the OpenCode Go model list and live runs); refresh on model changes or quarterly, mapping by vendor tier and usable context window, not version number.
-A refresh that changes a tier's model lists marks, in its PR, each `harness.md` bullet whose evidence names a model as retain or retest, and a running trial whose builder changed restarts its count.
+A refresh that changes a tier's model lists marks, in its PR, each `harness.md` bullet or § Notes trial whose evidence names a model as retain or retest, and a running trial whose builder changed restarts its count.
 
 | Harness (effort knob) | `light` | `medium` | `heavy` | `wide` (usable window) |
 | --- | --- | --- | --- | --- |
@@ -35,5 +35,8 @@ T3's defaults differ (`Sonnet` `high`, `Opus` `medium`, `Luna` `medium`, `Sol` a
   A cloud session runs them headless through [`opencode.md`](opencode.md).
   `opencode-go/muse-ember-1.1` suits basic implementation and orchestration, `opencode-go/deepseek-v4.1-flash` bugfixing, debugging, basic planning and long-horizon work, and `opencode-go/claude-haiku-5-5#high` is the default reviewer in those runs when the Claude Code `Opus` reviewer agent is unavailable; the model choices are soft guidance, not hard rules.
   Neither builder is documented a tier below `Haiku`, so a Haiku review of either is same-tier and marks no alternative `apply` ([`harness.md`](../harness.md#policy-any-agent)).
+  A 2026-12-19 trial backs the generator routes in [the recipe how-to](../howto/write-a-stunt-gen-recipe.md#delegate-the-code) and [`opencode.md`](opencode.md#delegating): from a piece table, Ember, Flash and an Opus subagent each rebuilt three merged `building` kinds with meshes identical to the merged code at 12 test sites (triangle counts, colours and corners to 0.001); on a pre-review commit with three clippy failures, Ember and Flash each turned the gate green with the branch's own lint fixes (one rewritten equivalently) and the stale link its review found later; Ember's cold-cache session, with its re-runs, took 28 minutes.
+  As a blind-sheet grader, on 39 rows against a fresh Opus, Ember flagged 21 of the 31 rows Opus graded `ok`, so opencode's `light` model never grades sheets; Flash caught all 8 rows Opus flagged and over-flagged 6, mostly `too-close`, in 12 minutes.
+  In #2802 Ember passed the clippy runs its brief listed and left a `stunt-core` lint, and its and Flash's builds drew pixel-identical sheets.
 
 Sources: [Claude models](https://platform.claude.com/docs/en/models/overview) and [pricing](https://platform.claude.com/docs/en/about-claude/pricing), [Antigravity](https://antigravity.google/docs/models), [DeepSeek](https://api-docs.deepseek.com/quick_start/pricing), [Codex](https://learn.chatgpt.com/docs/models).

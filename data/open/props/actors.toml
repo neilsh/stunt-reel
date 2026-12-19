@@ -38,6 +38,12 @@ max = [0.6, 0.2, 0.5]
 generator = "fried_egg"
 
 [[prop]]
+id = 0x020F
+
+[[prop]]
+id = 0x0210
+
+[[prop]]
 id = 0x0261
 solid = true
 generator = "sphere"
@@ -990,7 +996,6 @@ generator = "trough"
 [[prop]]
 id = 0x4003
 solid = true
-generator = "landmark:alcatraz"
 
 [[prop]]
 id = 0x4004

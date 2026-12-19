@@ -571,7 +571,7 @@ mod tests {
     fn each_landmark_stands_on_the_ground_and_fills_its_footprint() {
         for &name in super::super::GENERATORS
             .iter()
-            .filter(|name| name.starts_with("landmark:") && **name != "landmark:alcatraz")
+            .filter(|name| name.starts_with("landmark:"))
         {
             let mesh = mesh(name).expect("a landmark name has a mesh");
             let (lo, hi) = bounds(&mesh);
@@ -592,7 +592,7 @@ mod tests {
         // The fitting turns a mesh whose `z` is longer; landmarks are authored long in `x`.
         for &name in super::super::GENERATORS
             .iter()
-            .filter(|n| n.starts_with("landmark:") && **n != "landmark:alcatraz")
+            .filter(|n| n.starts_with("landmark:"))
         {
             let (lo, hi) = bounds(&mesh(name).expect("landmark"));
             assert!(hi[0] - lo[0] >= hi[2] - lo[2], "{name} is longer in z");
