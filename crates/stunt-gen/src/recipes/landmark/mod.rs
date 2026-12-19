@@ -4,10 +4,14 @@
 
 mod figures;
 mod islands;
+mod towers;
+
+use core::f32::consts::{FRAC_PI_4, TAU};
 
 use serde::Deserialize;
 
 use crate::prelude::*;
+use crate::solid::{BottomCap, PrismSpec, SideShading, prism};
 
 /// The landmark recipe.
 #[derive(Clone, Copy, Debug)]
@@ -35,6 +39,15 @@ pub enum Kind {
     /// Alcatraz, the island prison in San Francisco Bay: a long steep-cliffed rock carrying the
     /// cell house along its crest, the lighthouse on the south summit and the dock and outbuildings.
     Alcatraz,
+    /// The World Trade Center: the two Twin Towers of lower Manhattan, silver pinstriped
+    /// squares with flat roofs on one plaza, the north tower alone carrying an antenna.
+    WorldTradeCenter,
+    /// The Transamerica Pyramid, San Francisco: a slender white four-sided pyramid with two
+    /// vertical wings high on opposite faces and a spire, on an exoskeleton of A-shaped trusses.
+    TransamericaPyramid,
+    /// Coit Tower, San Francisco: a fluted cream concrete column with an open arched loggia at
+    /// the top, on Telegraph Hill.
+    CoitTower,
 }
 
 /// A feature some landmark kinds add.
@@ -43,6 +56,8 @@ pub enum Kind {
 pub enum Feature {
     /// Alcatraz seen from afar: the rock, the cell house and the lighthouse only.
     Far,
+    /// Coit Tower on Telegraph Hill, a tan-and-green hill with trees.
+    Hill,
 }
 
 /// What a landmark row says.
@@ -70,6 +85,11 @@ impl Recipe for Landmark {
             Kind::BulldogCafe => figures::bulldog_cafe(bounds, &mut budget, m),
             Kind::DevilsTower => figures::devils_tower(bounds, &mut budget, m),
             Kind::Moai => figures::moai(bounds, &mut budget, m),
+            Kind::WorldTradeCenter => towers::world_trade_center(bounds, &mut budget, m),
+            Kind::TransamericaPyramid => towers::transamerica_pyramid(bounds, &mut budget, m),
+            Kind::CoitTower => {
+                towers::coit_tower(bounds, p.features.contains(&Feature::Hill), &mut budget, m);
+            }
             Kind::Alcatraz => {
                 islands::alcatraz(bounds, p.features.contains(&Feature::Far), &mut budget, m);
             }
@@ -79,6 +99,9 @@ impl Recipe for Landmark {
     fn check(p: &Params) -> Result<(), RecipeError> {
         if p.features.contains(&Feature::Far) && p.kind != Kind::Alcatraz {
             return Err(RecipeError::invalid("far is only for Alcatraz"));
+        }
+        if p.features.contains(&Feature::Hill) && p.kind != Kind::CoitTower {
+            return Err(RecipeError::invalid("hill is only for Coit Tower"));
         }
         Ok(())
     }
@@ -111,6 +134,76 @@ pub(super) fn add_box(
     }
 }
 
+/// Adds the polygon `points` (`[x, z]` shares of `b`), scaled about its own centre by
+/// `scale[0]` at the share `y[0]` of the height and by `scale[1]` at `y[1]`, as a closed solid
+/// when `budget` can pay.
+pub(super) fn add_tier(
+    m: &mut Model,
+    budget: &mut Budget,
+    b: Box3,
+    points: &[[f32; 2]],
+    y: [f32; 2],
+    scale: [f32; 2],
+    colour: Colour,
+) {
+    let (lo, hi) = points
+        .iter()
+        .fold(([f32::MAX; 2], [f32::MIN; 2]), |(lo, hi), p| {
+            (
+                [lo[0].min(p[0]), lo[1].min(p[1])],
+                [hi[0].max(p[0]), hi[1].max(p[1])],
+            )
+        });
+    let [cx, y0, cz] = b.point_at([
+        f32::midpoint(lo[0], hi[0]),
+        y[0],
+        f32::midpoint(lo[1], hi[1]),
+    ]);
+    let y1 = b.point_at([0.0, y[1], 0.0])[1];
+    let outline: Vec<[f32; 2]> = points
+        .iter()
+        .map(|&[x, z]| {
+            let p = b.point_at([x, 0.0, z]);
+            [p[0], p[2]]
+        })
+        .collect();
+    if let Ok(profile) = Profile::poly(&outline)
+        && let Ok(solid) = Solid::extrude(&profile, Axis::Y, y0..y1, Caps::Both)
+    {
+        let tapered = solid.map(|[x, py, z]| {
+            let t = (py - y0) / (y1 - y0);
+            let k = scale[0] + (scale[1] - scale[0]) * t;
+            [cx + (x - cx) * k, py, cz + (z - cz) * k]
+        });
+        add(m, budget, tapered, colour);
+    }
+}
+
+/// An ellipse of `sides` corners about the share `at` (`x`, `z`) with half extents `half`.
+pub(super) fn ellipse(at: [f32; 2], half: [f32; 2], sides: usize) -> Vec<[f32; 2]> {
+    (0..sides)
+        .map(|k| {
+            let a = TAU * k as f32 / sides as f32;
+            [at[0] + half[0] * a.cos(), at[1] + half[1] * a.sin()]
+        })
+        .collect()
+}
+
+/// An upright `sides`-sided prism at the share `at` (`x`, `z`) of `b`, from the height share
+/// `y[0]` to `y[1]`, `r` metres in radius at its foot and `top` times that at its head.
+pub(super) fn upright(b: Box3, at: [f32; 2], y: [f32; 2], r: f32, top: f32, sides: usize) -> Solid {
+    let spec = PrismSpec {
+        sides,
+        top_radius: top,
+        phase_radians: FRAC_PI_4,
+        side_shading: SideShading::Faceted,
+        bottom_cap: BottomCap::Capped,
+    };
+    let foot = b.point_at([at[0], y[0], at[1]]);
+    let height = (y[1] - y[0]) * b.height();
+    prism(spec).scale([r, height, r]).translate(foot)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -122,6 +215,12 @@ mod tests {
     const ALCATRAZ: &str = r#"{ kind = "alcatraz" }"#;
     const FAR: &str = r#"{ kind = "alcatraz", features = ["far"] }"#;
     const ALCATRAZ_SIZE: [f32; 3] = [43.3, 16.87, 88.7];
+    const WTC: &str = r#"{ kind = "world_trade_center" }"#;
+    const WTC_SIZE: [f32; 3] = [46.9, 139.2, 15.6];
+    const PYRAMID: &str = r#"{ kind = "transamerica_pyramid" }"#;
+    const PYRAMID_SIZE: [f32; 3] = [20.2, 49.8, 20.2];
+    const COIT: &str = r#"{ kind = "coit_tower", features = ["hill"] }"#;
+    const COIT_SIZE: [f32; 3] = [33.0, 33.7, 26.9];
     const SIZE: [f32; 3] = [3.9, 4.88, 7.81];
     const TOWER_SIZE: [f32; 3] = [96.7, 93.8, 85.9];
     const MOAI_SIZE: [f32; 3] = [0.22, 1.22, 0.44];
@@ -136,6 +235,9 @@ mod tests {
             recipe_case("alcatraz_far", FAR),
             recipe_case("alcatraz_far_thin", FAR),
             recipe_case("alcatraz_big", ALCATRAZ),
+            recipe_case("world_trade_center", WTC),
+            recipe_case("transamerica_pyramid", PYRAMID),
+            recipe_case("coit_tower", COIT),
         ];
         check_recipe::<Landmark>(
             &cases,
@@ -312,5 +414,84 @@ mod tests {
         };
         assert!(brown(&full), "the full island has no water tower");
         assert!(!brown(&far), "the far island draws the water tower");
+    }
+
+    /// The mesh of `row` in a box of `size` at seed 1 within `budget` triangles.
+    fn built(row: &str, size: [f32; 3], budget: u32) -> stunt_core::world::OpenModelMesh {
+        let site = Site {
+            size,
+            seed: 1,
+            budget,
+        };
+        build_row("landmark", toml_row(row), &site).unwrap()
+    }
+
+    /// The triangles' corners whose height is in `lo..hi` of `h`.
+    fn corners_between(
+        mesh: &stunt_core::world::OpenModelMesh,
+        h: f32,
+        lo: f32,
+        hi: f32,
+    ) -> Vec<[f32; 3]> {
+        mesh.triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter().copied())
+            .filter(|c| (lo * h..hi * h).contains(&c[1]))
+            .collect()
+    }
+
+    #[test]
+    fn the_wtc_antenna_is_on_one_tower() {
+        let mesh = built(WTC, WTC_SIZE, 660);
+        let top = corners_between(&mesh, WTC_SIZE[1], 0.92, 1.01);
+        assert!(!top.is_empty(), "no antenna");
+        assert!(
+            top.iter().all(|c| c[0] > 0.0),
+            "an antenna corner on the -x tower"
+        );
+        let wide = corners_between(&mesh, WTC_SIZE[1], 0.85, 0.87);
+        assert!(
+            wide.iter().any(|c| c[0] < -0.3 * WTC_SIZE[0])
+                && wide.iter().any(|c| c[0] > 0.3 * WTC_SIZE[0])
+        );
+    }
+
+    #[test]
+    fn the_pyramid_has_wings_on_two_faces_and_a_spire_on_top() {
+        let mesh = built(PYRAMID, PYRAMID_SIZE, 1440);
+        let h = PYRAMID_SIZE[1];
+        let band = corners_between(&mesh, h, 0.79, 0.81);
+        let reach = |axis: usize| band.iter().map(|c| c[axis].abs()).fold(0.0, f32::max);
+        assert!(
+            reach(0) > 1.2 * reach(2),
+            "wings: x reach {} z reach {}",
+            reach(0),
+            reach(2)
+        );
+        let tip = corners_between(&mesh, h, 0.97, 1.01);
+        assert!(
+            tip.iter().all(|c| c[0].abs() < 0.05 * PYRAMID_SIZE[0]),
+            "the spire is off centre"
+        );
+    }
+
+    #[test]
+    fn coit_tower_is_a_column_on_a_wider_hill() {
+        let mesh = built(COIT, COIT_SIZE, 1540);
+        let h = COIT_SIZE[1];
+        let reach = |lo: f32, hi: f32| {
+            corners_between(&mesh, h, lo, hi)
+                .iter()
+                .map(|c| c[0].hypot(c[2]))
+                .fold(0.0, f32::max)
+        };
+        assert!(
+            reach(0.0, 0.05) > 2.5 * reach(0.75, 0.81),
+            "the hill is not wider than the column"
+        );
+        assert!(
+            reach(0.95, 1.01) < reach(0.75, 0.81),
+            "the cupola is not narrower than the shaft"
+        );
     }
 }

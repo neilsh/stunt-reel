@@ -1157,11 +1157,6 @@ seed = 16522
 params = { kind = "depot" }
 
 [[recipe]]
-id = 0x4089                    # pyramid tower (landmark, #2334)
-recipe = "building"
-params = { kind = "pyramid_tower" }
-
-[[recipe]]
 id = 0x408B                    # mission (landmark, #2334)
 recipe = "building"
 params = { kind = "mission" }

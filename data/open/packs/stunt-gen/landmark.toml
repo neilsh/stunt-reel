@@ -23,6 +23,11 @@ yaw = 2
 params = { kind = "alcatraz" }
 
 [[recipe]]
+id = 0x4021                    # Coit Tower on Telegraph Hill
+recipe = "landmark"
+params = { kind = "coit_tower", features = ["hill"] }
+
+[[recipe]]
 id = 0x4025                    # Devils Tower
 recipe = "landmark"
 params = { kind = "devils_tower" }
@@ -36,3 +41,13 @@ params = { kind = "bulldog_cafe" }
 id = 0x402C                    # moai
 recipe = "landmark"
 params = { kind = "moai" }
+
+[[recipe]]
+id = 0x4089                    # Transamerica Pyramid
+recipe = "landmark"
+params = { kind = "transamerica_pyramid" }
+
+[[recipe]]
+id = 0x408A                    # World Trade Center
+recipe = "landmark"
+params = { kind = "world_trade_center" }
