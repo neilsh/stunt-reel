@@ -1,5 +1,7 @@
 //! The tank monument (#2576): a chequered tan base with a dark pit and an authored tank
 //! silhouette, preserving the proportions and colours drafted by eye for its row.
+//!
+//! The ball plinth is a square grey plinth, an olive pyramid cap and a slate ball.
 
 use serde::Deserialize;
 
@@ -8,6 +10,7 @@ use crate::prelude::*;
 use crate::recipes::building::{
     Bands, BuildingParams, MASSES, MASSES_FLOOR, Mass, build_masses, check_up_to,
 };
+use crate::solid::{BallTier, BottomCap, PrismSpec, SideShading, ball, prism, taper_box};
 
 /// The monument recipe.
 #[derive(Clone, Copy, Debug)]
@@ -19,6 +22,8 @@ pub struct Monument;
 pub enum Kind {
     /// A tank monument on a chequered base with a dark pit.
     Tank,
+    /// A square grey plinth with an olive pyramid cap and a slate ball.
+    BallPlinth,
 }
 
 /// What a monument row says.
@@ -29,25 +34,107 @@ pub struct Params {
     pub kind: Kind,
 }
 
+/// The ball plinth's foot rectangle, plinth top, cap, and ball shares.
+const BALL_PLINTH_FOOT_P: [f32; 2] = [0.12, 0.88];
+const BALL_PLINTH_FOOT_Q: [f32; 2] = [0.12, 0.88];
+const BALL_PLINTH_TOP_T: f32 = 0.70;
+const BALL_PLINTH_INSET: f32 = 0.02;
+const BALL_PLINTH_CAP_T: [f32; 2] = [0.70, 0.82];
+const BALL_PLINTH_CAP_RADIUS: f32 = 0.50;
+const BALL_PLINTH_BALL_T: [f32; 2] = [0.80, 1.0];
+const BALL_PLINTH_BALL_P_RADIUS: f32 = 0.30;
+const BALL_PLINTH_BALL_Q_RADIUS: f32 = 0.45;
+
 impl Recipe for Monument {
     const NAME: &'static str = "monument";
     const FLOOR: u32 = MASSES_FLOOR;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
-        build_masses(&design(p.kind), site, m);
+        match p.kind {
+            Kind::Tank => build_masses(&design(), site, m),
+            Kind::BallPlinth => ball_plinth(site, m),
+        }
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
-        check_up_to(&design(p.kind), MASSES).map_err(RecipeError::from)
+        match p.kind {
+            Kind::Tank => check_up_to(&design(), MASSES).map_err(RecipeError::from),
+            Kind::BallPlinth => Ok(()),
+        }
     }
 }
 
-/// The design of `kind`.
-fn design(kind: Kind) -> BuildingParams {
-    match kind {
-        Kind::Tank => tank(),
+/// The tank design.
+fn design() -> BuildingParams {
+    tank()
+}
+
+/// Builds the ball plinth directly from its three closed solids, spending in table order.
+fn ball_plinth(site: &Site, m: &mut Model) {
+    let Ok(bounds) = site.box3() else {
+        return;
+    };
+    let mut budget = site.budget();
+    let [width, height, length] = bounds.size();
+    let min = bounds.min();
+    let centre = bounds.center();
+    let x_at = |p: f32| bounds.max()[0] - width * p;
+    let z_at = |q: f32| min[2] + length * q;
+    let y_at = |t: f32| min[1] + height * t;
+
+    let xa = x_at(BALL_PLINTH_FOOT_P[0]);
+    let xb = x_at(BALL_PLINTH_FOOT_P[1]);
+    let (x0, x1) = (xa.min(xb), xa.max(xb));
+    let (z0, z1) = (z_at(BALL_PLINTH_FOOT_Q[0]), z_at(BALL_PLINTH_FOOT_Q[1]));
+    if let Ok(foot) = Box3::try_new([x0, y_at(0.0), z0], [x1, y_at(BALL_PLINTH_TOP_T), z1])
+        && foot.width() > 0.0
+        && foot.height() > 0.0
+        && foot.length() > 0.0
+    {
+        let short = foot.width().min(foot.length());
+        let ix = BALL_PLINTH_INSET * short / foot.width();
+        let iz = BALL_PLINTH_INSET * short / foot.length();
+        let mut child = Model::new();
+        child.add(
+            taper_box([ix, ix, iz, iz], true).fit_box(foot),
+            swatch::GREY,
+            Look::Flat,
+        );
+        m.try_add(&mut budget, child);
     }
+
+    let radius = BALL_PLINTH_CAP_RADIUS * width.min(length);
+    let cap_y0 = y_at(BALL_PLINTH_CAP_T[0]);
+    let cap_y1 = y_at(BALL_PLINTH_CAP_T[1]);
+    let cap = prism(PrismSpec {
+        sides: 4,
+        top_radius: 0.0,
+        phase_radians: 0.0,
+        side_shading: SideShading::Faceted,
+        bottom_cap: BottomCap::Capped,
+    })
+    .scale([radius, cap_y1 - cap_y0, radius])
+    .translate([centre[0], cap_y0, centre[2]]);
+    let mut child = Model::new();
+    child.add(cap, swatch::FOLIAGE_OLIVE, Look::Flat);
+    m.try_add(&mut budget, child);
+
+    let ball_y0 = y_at(BALL_PLINTH_BALL_T[0]);
+    let ball_y1 = y_at(BALL_PLINTH_BALL_T[1]);
+    let radii = [
+        BALL_PLINTH_BALL_P_RADIUS * width,
+        (ball_y1 - ball_y0) / 2.0,
+        BALL_PLINTH_BALL_Q_RADIUS * length,
+    ];
+    let sphere = ball(BallTier::Ico).scale(radii).translate([
+        centre[0],
+        f32::midpoint(ball_y0, ball_y1),
+        centre[2],
+    ]);
+    let mut child = Model::new();
+    child.add(sphere, swatch::ROCK, Look::Flat);
+    m.try_add(&mut budget, child);
 }
 
 /// The chequered bunker base, dark pit, green turret and barrel.
@@ -112,10 +199,13 @@ mod tests {
 
     #[test]
     fn monument_fills_its_box_within_its_budget() {
-        let cases = [recipe_case("tank", r#"{ kind = "tank" }"#)];
+        let cases = [
+            recipe_case("tank", r#"{ kind = "tank" }"#),
+            recipe_case("ball-plinth", r#"{ kind = "ball_plinth" }"#),
+        ];
         check_recipe::<Monument>(
             &cases,
-            &[(348, 0), (20, 1), (2500, 1)],
+            &[(348, 0), (20, 1), (2500, 1), (14, 0)],
             CheckOpts {
                 fit: Monument::FIT,
                 closed_solids: false,
@@ -126,6 +216,6 @@ mod tests {
 
     #[test]
     fn monument_design_validates_under_the_masses_cap() {
-        check_up_to(&design(Kind::Tank), MASSES).unwrap();
+        check_up_to(&design(), MASSES).unwrap();
     }
 }

@@ -7,7 +7,8 @@
 //! ropes. The remaining kinds are flat road and plank decks, sloping ramp decks, a peaked plank
 //! ramp, an approach ramp on a two-leg bent, a braced span, a trestle bent, a notched pier wall,
 //! a pier block, a stepped abutment with an arch opening, an arched pier portal, a humped
-//! footbridge and an arched two-leg trestle bent. Kind is the only row parameter.
+//! footbridge and an arched two-leg trestle bent. The newer kinds add post, pier and trestle
+//! ramps and a bowstring deck. Kind is the only row parameter.
 
 use serde::Deserialize;
 
@@ -20,6 +21,7 @@ use crate::parts::railing::{Railing, railing};
 use crate::parts::ramp::ramp;
 use crate::parts::truss::{Pattern, truss};
 use crate::prelude::*;
+use crate::solid::taper_box;
 
 /// The bridge recipe.
 #[derive(Clone, Copy, Debug)]
@@ -61,6 +63,14 @@ pub enum Kind {
     Footbridge,
     /// A two-leg trestle bent: a narrower arch band under a cap, legs, feet and end blocks.
     PierBent,
+    /// A grey ramp to full height on four pairs of posts.
+    PostRamp,
+    /// A grey ramp to half height over two olive walls, each carrying a portal frame.
+    PierRamp,
+    /// A narrower grey ramp to 0.60 of the height through two A-frame trestles.
+    TrestleRamp,
+    /// A long level deck on four corner legs under an arched bowstring truss on one side.
+    Bowstring,
 }
 
 /// What a bridge row says.
@@ -246,6 +256,47 @@ const ABUT_STEP_Z1: [f32; 3] = [1.0, 0.90, 0.80];
 const ABUT_STEP_TOPS: [f32; 3] = [0.56, 0.78, 1.0];
 const ABUT_STEP_BOTTOM: f32 = 0.34;
 
+/// The four newer kinds' ramp, post and truss shares.
+const POST_RAMP_DECK_T: f32 = 1.0;
+const POST_RAMP_POSTS_P: [f32; 2] = [0.06, 0.94];
+const POST_RAMP_POSTS_Q: [f32; 4] = [0.25, 0.50, 0.75, 0.98];
+const POST_RAMP_POST_HALF: f32 = 0.03;
+
+const PIER_RAMP_DECK_T: f32 = 0.50;
+const PIER_RAMP_WALL_P: [f32; 2] = [0.05, 0.95];
+const PIER_RAMP_WALL_Q: [f32; 2] = [0.30, 0.75];
+const PIER_RAMP_WALL_HALF_Q: f32 = 0.01;
+const PIER_RAMP_PORTAL_P: [f32; 2] = [0.02, 0.98];
+const PIER_RAMP_PORTAL_T: [f32; 2] = [0.66, 1.0];
+const PIER_RAMP_POST_HALF: f32 = 0.03;
+const PIER_RAMP_CAP_HALF: f32 = 0.02;
+
+const TRESTLE_RAMP_DECK_T: f32 = 0.60;
+const TRESTLE_RAMP_DECK_WIDTH: f32 = 0.50;
+const TRESTLE_RAMP_Q: [f32; 2] = [0.30, 0.75];
+const TRESTLE_RAMP_LEG_P: [f32; 2] = [0.02, 0.98];
+const TRESTLE_RAMP_APEX_P: f32 = 0.5;
+const TRESTLE_RAMP_APEX_RISE: f32 = 0.40;
+const TRESTLE_RAMP_BEAM_HALF: f32 = 0.02;
+
+const BOWSTRING_DECK_Q: [f32; 2] = [0.10, 0.90];
+const BOWSTRING_DECK_T: [f32; 2] = [0.12, 0.18];
+const BOWSTRING_LEG_P: [f32; 2] = [0.02, 0.98];
+const BOWSTRING_LEG_Q: [f32; 2] = [0.12, 0.88];
+const BOWSTRING_LEG_HALF: f32 = 0.02;
+const BOWSTRING_TRUSS_Q: f32 = 0.92;
+const BOWSTRING_TRUSS_P_T: [[f32; 2]; 6] = [
+    [0.02, 0.18],
+    [0.16, 0.66],
+    [0.36, 1.0],
+    [0.64, 1.0],
+    [0.84, 0.66],
+    [0.98, 0.18],
+];
+const BOWSTRING_MEMBER_HALF: f32 = 0.02;
+/// The bowstring truss's paint: blue fails the level-water gate on its level faces, so grey.
+const BOWSTRING_TRUSS: Colour = swatch::GREY;
+
 /// Portal legs, cap and arch extents, as shares of the box.
 const PORTAL_LEG_X0: f32 = 0.12;
 const PORTAL_LEG_X1: f32 = 0.88;
@@ -290,6 +341,10 @@ impl Recipe for Bridge {
             Kind::Portal => portal(bounds, site.detail(), &mut budget, m),
             Kind::Footbridge => bridge_arched::footbridge(bounds, site.detail(), &mut budget, m),
             Kind::PierBent => bridge_arched::pier_bent(bounds, site.detail(), &mut budget, m),
+            Kind::PostRamp => post_ramp(bounds, &mut budget, m),
+            Kind::PierRamp => pier_ramp(bounds, &mut budget, m),
+            Kind::TrestleRamp => trestle_ramp(bounds, &mut budget, m),
+            Kind::Bowstring => bowstring(bounds, &mut budget, m),
         }
     }
 }
@@ -309,6 +364,92 @@ fn sub_box(bounds: Box3, x: [f32; 2], y: [f32; 2], z: [f32; 2]) -> ([f32; 3], [f
     let lo = bounds.point_at([x[0], y[0], z[0]]);
     let hi = bounds.point_at([x[1], y[1], z[1]]);
     (lo, hi)
+}
+
+/// The `x` coordinate of top-view share `p` inside `bounds` (`p = 0` is `+x`).
+fn frame_x(bounds: Box3, p: f32) -> f32 {
+    bounds.max()[0] - bounds.width() * p
+}
+
+/// The `z` coordinate of top-view share `q` inside `bounds`.
+fn frame_z(bounds: Box3, q: f32) -> f32 {
+    bounds.min()[2] + bounds.length() * q
+}
+
+/// The `y` coordinate of height share `t` inside `bounds`.
+fn frame_y(bounds: Box3, t: f32) -> f32 {
+    bounds.min()[1] + bounds.height() * t
+}
+
+/// Adds a flat-topped **E** piece over the top-view shares `p` and `q`, from height share
+/// `t[0]` to `t[1]`.
+fn add_e(
+    m: &mut Model,
+    budget: &mut Budget,
+    bounds: Box3,
+    p: [f32; 2],
+    q: [f32; 2],
+    t: [f32; 2],
+    colour: Colour,
+) -> bool {
+    let xa = frame_x(bounds, p[0]);
+    let xb = frame_x(bounds, p[1]);
+    let (x0, x1) = (xa.min(xb), xa.max(xb));
+    let (z0, z1) = (frame_z(bounds, q[0]), frame_z(bounds, q[1]));
+    let (y0, y1) = (frame_y(bounds, t[0]), frame_y(bounds, t[1]));
+    let Ok(foot) = Box3::try_new([x0, y0, z0], [x1, y1, z1]) else {
+        return false;
+    };
+    if foot.width() <= 0.0 || foot.height() <= 0.0 || foot.length() <= 0.0 {
+        return false;
+    }
+    let mut child = Model::new();
+    child.add(taper_box([0.0; 4], true).fit_box(foot), colour, Look::Flat);
+    m.try_add(budget, child)
+}
+
+/// The underside height of a `ramp` rising `rise_t` of the box height from ground at `q = 0`
+/// to `q = 1`, at `q`, in metres above the floor.
+fn ramp_underside(height: f32, rise_t: f32, q: f32) -> f32 {
+    let rise = height * rise_t;
+    if rise <= RAMP_PART_THICK {
+        0.0
+    } else {
+        (rise - RAMP_PART_THICK) * q
+    }
+}
+
+/// The top height of that ramp at `q`, in metres above the floor.
+fn ramp_top_at(height: f32, rise_t: f32, q: f32) -> f32 {
+    let rise = height * rise_t;
+    if rise <= RAMP_PART_THICK {
+        rise
+    } else {
+        RAMP_PART_THICK + (rise - RAMP_PART_THICK) * q
+    }
+}
+
+/// Adds a ramp deck stretching from `q = 0` at the floor to `q = 1` at `t_deck`, its width
+/// `width_share` of the box width.
+fn add_ramp_deck(
+    m: &mut Model,
+    budget: &mut Budget,
+    bounds: Box3,
+    width_share: f32,
+    t_deck: f32,
+    colour: Colour,
+) -> bool {
+    let from = [
+        frame_x(bounds, 0.5),
+        frame_y(bounds, 0.0),
+        frame_z(bounds, 0.0),
+    ];
+    let to = [
+        frame_x(bounds, 0.5),
+        frame_y(bounds, t_deck),
+        frame_z(bounds, 1.0),
+    ];
+    m.try_add(budget, ramp(from, to, bounds.width() * width_share, colour))
 }
 
 /// Builds the truss deck: slab, the two side truss panels, then the optional lane strip.
@@ -986,6 +1127,204 @@ fn portal(bounds: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
     }
 }
 
+/// Builds the post ramp: the full-width ramp deck, then four pairs of posts under it.
+fn post_ramp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    if !add_ramp_deck(m, budget, bounds, 1.0, POST_RAMP_DECK_T, DECK) {
+        return;
+    }
+    let [width, height, _] = bounds.size();
+    let half = width * POST_RAMP_POST_HALF;
+    let base_y = bounds.min()[1];
+    for q in POST_RAMP_POSTS_Q {
+        let post_height = ramp_underside(height, POST_RAMP_DECK_T, q);
+        if post_height <= 0.0 {
+            continue;
+        }
+        let z = frame_z(bounds, q);
+        let mut pair = Model::new();
+        for p in POST_RAMP_POSTS_P {
+            pair.push(post(
+                [frame_x(bounds, p), base_y, z],
+                post_height,
+                half,
+                PILLAR,
+            ));
+        }
+        m.try_add(budget, pair);
+    }
+}
+
+/// Builds the pier ramp: the ramp deck, two olive pier walls under it, then portal frames.
+fn pier_ramp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    if !add_ramp_deck(m, budget, bounds, 1.0, PIER_RAMP_DECK_T, DECK) {
+        return;
+    }
+    let [width, height, _] = bounds.size();
+    let base_y = bounds.min()[1];
+    for q in PIER_RAMP_WALL_Q {
+        let under_t = ramp_underside(height, PIER_RAMP_DECK_T, q) / height;
+        add_e(
+            m,
+            budget,
+            bounds,
+            PIER_RAMP_WALL_P,
+            [q - PIER_RAMP_WALL_HALF_Q, q + PIER_RAMP_WALL_HALF_Q],
+            [0.0, under_t],
+            swatch::FOLIAGE_OLIVE,
+        );
+    }
+    let post_half = width * PIER_RAMP_POST_HALF;
+    let cap_half = width * PIER_RAMP_CAP_HALF;
+    for (&q, &top_t) in PIER_RAMP_WALL_Q.iter().zip(PIER_RAMP_PORTAL_T.iter()) {
+        let z = frame_z(bounds, q);
+        let deck_top = base_y + ramp_top_at(height, PIER_RAMP_DECK_T, q);
+        let top_y = frame_y(bounds, top_t);
+        let post_height = top_y - deck_top;
+        if post_height <= 0.0 {
+            continue;
+        }
+        let mut portal = Model::new();
+        for p in PIER_RAMP_PORTAL_P {
+            portal.push(post(
+                [frame_x(bounds, p), deck_top, z],
+                post_height,
+                post_half,
+                PILLAR,
+            ));
+        }
+        let a = [frame_x(bounds, PIER_RAMP_PORTAL_P[0]), top_y, z];
+        let b = [frame_x(bounds, PIER_RAMP_PORTAL_P[1]), top_y, z];
+        portal.add(
+            Solid::beam(a, b, [0.0, 0.0, 1.0], cap_half),
+            PILLAR,
+            Look::Flat,
+        );
+        m.try_add(budget, portal);
+    }
+}
+
+/// Builds the trestle ramp: the narrower ramp deck, then an A-frame trestle at each `q`.
+fn trestle_ramp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    if !add_ramp_deck(
+        m,
+        budget,
+        bounds,
+        TRESTLE_RAMP_DECK_WIDTH,
+        TRESTLE_RAMP_DECK_T,
+        DECK,
+    ) {
+        return;
+    }
+    let [width, height, _] = bounds.size();
+    let base_y = bounds.min()[1];
+    let beam_half = width * TRESTLE_RAMP_BEAM_HALF;
+    for (index, q) in TRESTLE_RAMP_Q.into_iter().enumerate() {
+        let z = frame_z(bounds, q);
+        let deck_y = base_y + ramp_top_at(height, TRESTLE_RAMP_DECK_T, q);
+        let deck_t = ramp_top_at(height, TRESTLE_RAMP_DECK_T, q) / height;
+        // The far trestle reaches the top of the box; the near one stands 0.40 above the deck.
+        let apex_t = if index + 1 == TRESTLE_RAMP_Q.len() {
+            1.0
+        } else {
+            deck_t + TRESTLE_RAMP_APEX_RISE
+        };
+        let apex_y = frame_y(bounds, apex_t);
+        let apex = [frame_x(bounds, TRESTLE_RAMP_APEX_P), apex_y, z];
+        let ground_left = [frame_x(bounds, TRESTLE_RAMP_LEG_P[0]), base_y, z];
+        let ground_right = [frame_x(bounds, TRESTLE_RAMP_LEG_P[1]), base_y, z];
+        let mut trestle = Model::new();
+        for base in [ground_left, ground_right] {
+            trestle.add(
+                Solid::beam(base, apex, [0.0, 0.0, 1.0], beam_half),
+                PILLAR,
+                Look::Flat,
+            );
+        }
+        let rise = apex_y - base_y;
+        let tie_share = if rise > 0.0 {
+            (deck_y - base_y) / rise
+        } else {
+            0.5
+        };
+        let tie_left = [
+            ground_left[0] + (apex[0] - ground_left[0]) * tie_share,
+            deck_y,
+            z,
+        ];
+        let tie_right = [
+            ground_right[0] + (apex[0] - ground_right[0]) * tie_share,
+            deck_y,
+            z,
+        ];
+        trestle.add(
+            Solid::beam(tie_left, tie_right, [0.0, 0.0, 1.0], beam_half),
+            PILLAR,
+            Look::Flat,
+        );
+        m.try_add(budget, trestle);
+    }
+}
+
+/// Builds the bowstring: the level deck on four corner legs, then its bowstring truss.
+fn bowstring(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    if !add_e(
+        m,
+        budget,
+        bounds,
+        [0.0, 1.0],
+        BOWSTRING_DECK_Q,
+        BOWSTRING_DECK_T,
+        DECK,
+    ) {
+        return;
+    }
+    let height = bounds.height();
+    let length = bounds.length();
+    let base_y = bounds.min()[1];
+    let leg_half = length * BOWSTRING_LEG_HALF;
+    let leg_height = height * BOWSTRING_DECK_T[0];
+    let mut legs = Model::new();
+    for p in BOWSTRING_LEG_P {
+        for q in BOWSTRING_LEG_Q {
+            legs.push(post(
+                [frame_x(bounds, p), base_y, frame_z(bounds, q)],
+                leg_height,
+                leg_half,
+                PILLAR,
+            ));
+        }
+    }
+    if !m.try_add(budget, legs) {
+        return;
+    }
+    let z = frame_z(bounds, BOWSTRING_TRUSS_Q);
+    let deck_top_t = BOWSTRING_DECK_T[1];
+    let half = length * BOWSTRING_MEMBER_HALF;
+    let across = [0.0, 0.0, 1.0];
+    let mut truss = Model::new();
+    for pair in BOWSTRING_TRUSS_P_T.windows(2) {
+        let [a, b] = pair else {
+            continue;
+        };
+        let a = [frame_x(bounds, a[0]), frame_y(bounds, a[1]), z];
+        let b = [frame_x(bounds, b[0]), frame_y(bounds, b[1]), z];
+        truss.add(Solid::beam(a, b, across, half), BOWSTRING_TRUSS, Look::Flat);
+    }
+    for &[p, t] in BOWSTRING_TRUSS_P_T
+        .get(1..BOWSTRING_TRUSS_P_T.len() - 1)
+        .unwrap_or_default()
+    {
+        let top = [frame_x(bounds, p), frame_y(bounds, t), z];
+        let bottom = [frame_x(bounds, p), frame_y(bounds, deck_top_t), z];
+        truss.add(
+            Solid::beam(top, bottom, across, half),
+            BOWSTRING_TRUSS,
+            Look::Flat,
+        );
+    }
+    m.try_add(budget, truss);
+}
+
 #[cfg(test)]
 mod tests {
     use super::super::bridge_arched::{
@@ -1015,8 +1354,12 @@ mod tests {
     const PORTAL_ROW: &str = r#"{ kind = "portal" }"#;
     const FOOTBRIDGE_ROW: &str = r#"{ kind = "footbridge" }"#;
     const PIER_BENT_ROW: &str = r#"{ kind = "pier_bent" }"#;
+    const POST_RAMP_ROW: &str = r#"{ kind = "post_ramp" }"#;
+    const PIER_RAMP_ROW: &str = r#"{ kind = "pier_ramp" }"#;
+    const TRESTLE_RAMP_ROW: &str = r#"{ kind = "trestle_ramp" }"#;
+    const BOWSTRING_ROW: &str = r#"{ kind = "bowstring" }"#;
 
-    const ALL_ROWS: [&str; 16] = [
+    const ALL_ROWS: [&str; 20] = [
         TRUSS_DECK_ROW,
         PILLAR_PAIR_ROW,
         ROPE_FOOTBRIDGE_ROW,
@@ -1033,6 +1376,10 @@ mod tests {
         PORTAL_ROW,
         FOOTBRIDGE_ROW,
         PIER_BENT_ROW,
+        POST_RAMP_ROW,
+        PIER_RAMP_ROW,
+        TRESTLE_RAMP_ROW,
+        BOWSTRING_ROW,
     ];
 
     fn row(text: &str) -> toml::Value {
@@ -1215,6 +1562,10 @@ mod tests {
             case("portal", PORTAL_ROW),
             case("footbridge", FOOTBRIDGE_ROW),
             case("pier-bent", PIER_BENT_ROW),
+            case("post-ramp", POST_RAMP_ROW),
+            case("pier-ramp", PIER_RAMP_ROW),
+            case("trestle-ramp", TRESTLE_RAMP_ROW),
+            case("bowstring", BOWSTRING_ROW),
         ];
         check_recipe::<Bridge>(
             &cases,
@@ -1237,6 +1588,10 @@ mod tests {
                 (12, 0),
                 (44, 1),
                 (174, 1),
+                (36, 0),
+                (12, 0),
+                (12, 0),
+                (20, 0),
             ],
             CheckOpts {
                 fit: Bridge::FIT,
@@ -1599,6 +1954,109 @@ mod tests {
         );
         assert!((low - high).abs() < 1e-4, "both ends at the same height");
         assert!(PEAK_BOARD_Z.is_sorted_by(|a, b| a < b));
+    }
+
+    #[test]
+    fn ramps_rise_along_their_length() {
+        for (label, text, size) in [
+            ("post-ramp", POST_RAMP_ROW, [8.0f32, 8.0, 120.0]),
+            ("pier-ramp", PIER_RAMP_ROW, [8.0, 16.0, 132.0]),
+            ("trestle-ramp", TRESTLE_RAMP_ROW, [16.0, 16.0, 144.0]),
+        ] {
+            let mesh = build_row(Bridge::NAME, row(text), &site(size, 2000))
+                .unwrap_or_else(|err| panic!("{label}: {err}"));
+            let deck_colour = DECK.0;
+            let mut points = Vec::new();
+            for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
+                if mesh.corner_colours.get(index) == Some(&[deck_colour; 3]) {
+                    points.extend_from_slice(corners);
+                }
+            }
+            assert!(!points.is_empty(), "{label}: deck present");
+            let max_y = points.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
+            let min_y = points.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
+            let min_z = -size[2] / 2.0;
+            let max_z = size[2] / 2.0;
+            let tol = size[2] * 1e-3;
+            let top_z_min = points
+                .iter()
+                .filter(|p| (p[1] - max_y).abs() <= 1e-3)
+                .map(|p| p[2])
+                .fold(f32::INFINITY, f32::min);
+            let low_z_max = points
+                .iter()
+                .filter(|p| (p[1] - min_y).abs() <= 1e-3)
+                .map(|p| p[2])
+                .fold(f32::MIN, f32::max);
+            assert!(
+                top_z_min >= min_z + 0.9 * size[2] - tol,
+                "{label}: highest deck corner at z {top_z_min} is outside the last tenth of {min_z}..{max_z}"
+            );
+            assert!(
+                low_z_max <= min_z + 0.1 * size[2] + tol,
+                "{label}: lowest deck corner at z {low_z_max} is outside the first tenth of {min_z}..{max_z}"
+            );
+        }
+    }
+
+    #[test]
+    fn bowstring_arches() {
+        let size = [64.0f32, 12.0, 8.0];
+        let mesh = build_row(Bridge::NAME, row(BOWSTRING_ROW), &site(size, 200))
+            .expect("bowstring builds");
+        assert!(mesh.triangles.len() <= 200, "within its budget");
+        let truss_colour = BOWSTRING_TRUSS.0;
+        let deck_colour = DECK.0;
+        let half_width = size[0] / 2.0;
+        let mut truss = Vec::new();
+        let mut deck = Vec::new();
+        for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
+            let Some(colours) = mesh.corner_colours.get(index) else {
+                continue;
+            };
+            if colours.iter().all(|c| *c == truss_colour) {
+                truss.extend_from_slice(corners);
+            }
+            if colours.iter().all(|c| *c == deck_colour) {
+                deck.extend_from_slice(corners);
+            }
+        }
+        assert!(!truss.is_empty(), "truss present");
+        assert!(!deck.is_empty(), "deck present");
+        let p_share = |p: [f32; 3]| (half_width - p[0]) / size[0];
+        let max_y = truss.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
+        for p in truss.iter().filter(|p| (p[1] - max_y).abs() <= 1e-3) {
+            let share = p_share(*p);
+            assert!(
+                (0.3..=0.7).contains(&share),
+                "truss highest corner at p {share} is outside 0.3..=0.7"
+            );
+        }
+        let min_y = truss.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
+        let low: Vec<f32> = truss
+            .iter()
+            .filter(|p| (p[1] - min_y).abs() <= 1e-3)
+            .map(|p| p_share(*p))
+            .collect();
+        assert!(
+            low.iter().any(|p| *p < 0.1) && low.iter().any(|p| *p > 0.9),
+            "truss lowest corners are at the deck ends: {low:?}"
+        );
+        assert!(
+            truss
+                .iter()
+                .filter(|p| (0.1..=0.9).contains(&p_share(**p)))
+                .all(|p| (p[1] - min_y).abs() > 1e-3),
+            "no truss corner between the ends sits as low as the chord ends"
+        );
+        let deck_max_y = deck.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
+        let deck_min_y = deck.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
+        assert!(deck_max_y > deck_min_y, "deck has thickness");
+        assert!(
+            deck.iter()
+                .all(|p| (p[1] - deck_max_y).abs() <= 1e-3 || (p[1] - deck_min_y).abs() <= 1e-3),
+            "deck is a level slab"
+        );
     }
 
     #[test]

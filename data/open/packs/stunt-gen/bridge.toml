@@ -5,6 +5,12 @@ yaw = 0
 params = { kind = "approach" }
 
 [[recipe]]
+id = 0x0239                    # full-width grey ramp deck on four pairs of posts
+recipe = "bridge"
+yaw = 0
+params = { kind = "post_ramp" }
+
+[[recipe]]
 id = 0x023C                    # flat grey road deck with a light centre stripe and thin edge rails
 recipe = "bridge"
 yaw = 0
@@ -14,6 +20,12 @@ params = { kind = "road_deck" }
 id = 0x023D                    # grey road deck between ochre lattice truss side panels
 recipe = "bridge"
 params = { kind = "truss_deck" }
+
+[[recipe]]
+id = 0x023E                    # grey ramp deck to half height over two olive pier walls with portals
+recipe = "bridge"
+yaw = 0
+params = { kind = "pier_ramp" }
 
 [[recipe]]
 id = 0x023F                    # thin sloping grey ramp deck
@@ -26,6 +38,18 @@ id = 0x0240                    # thin sloping grey ramp deck
 recipe = "bridge"
 yaw = 0
 params = { kind = "ramp_deck" }
+
+[[recipe]]
+id = 0x0246                    # narrower grey ramp deck through two A-frame trestles
+recipe = "bridge"
+yaw = 0
+params = { kind = "trestle_ramp" }
+
+[[recipe]]
+id = 0x024F                    # long level grey deck on four corner legs under a bowstring truss
+recipe = "bridge"
+yaw = 0
+params = { kind = "bowstring" }
 
 [[recipe]]
 id = 0x03D3                    # thin pink-brown wall panel with notched top and road on top
