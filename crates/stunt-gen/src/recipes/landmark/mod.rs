@@ -5,6 +5,7 @@
 mod figures;
 mod islands;
 mod monuments;
+mod structures;
 
 use serde::Deserialize;
 
@@ -49,6 +50,21 @@ pub enum Kind {
     /// Alcatraz, the island prison in San Francisco Bay: a long steep-cliffed rock carrying the
     /// cell house along its crest, the lighthouse on the south summit and the dock and outbuildings.
     Alcatraz,
+    /// The Gateway Arch in St. Louis, Missouri: a 192 m weighted-catenary arch of stainless steel,
+    /// an equilateral triangle in section that tapers from 16.5 m a side at the foot to 5.2 m at
+    /// the top, with its legs set 192 m apart along the Mississippi's bank.
+    GatewayArch,
+    /// The Arc de Triomphe on the Place Charles de Gaulle, Paris: a 50 m limestone arch, 45 m wide
+    /// and 22 m deep, with a 29 m great arch open toward the Champs-Élysées and a 19 m arch
+    /// through each pier at right angles, under a frieze, a cornice and an attic of 30 shields.
+    ArcDeTriomphe,
+    /// One of the three great pyramids of Giza, limestone steps where the casing has gone: Khufu's
+    /// (plain, 139 m), Khafre's (`cap`, the smooth casing kept at the top) or Menkaure's (`granite`,
+    /// the smooth dark granite casing kept at the foot, the smallest).
+    GizaPyramid,
+    /// Randy's Donuts in Inglewood, California (1952): a drive-in donut shop under a giant donut
+    /// about 9 m across standing on its roof, a cream building with a glazed front and an awning.
+    RandysDonuts,
 }
 
 /// A feature some landmark kinds add.
@@ -57,6 +73,10 @@ pub enum Kind {
 pub enum Feature {
     /// Alcatraz seen from afar: the rock, the cell house and the lighthouse only.
     Far,
+    /// A Giza pyramid with its smooth limestone casing kept at the top (Khafre's).
+    Cap,
+    /// A Giza pyramid with its smooth granite casing kept at the foot (Menkaure's).
+    Granite,
 }
 
 /// What a landmark row says.
@@ -90,12 +110,29 @@ impl Recipe for Landmark {
             Kind::Alcatraz => {
                 islands::alcatraz(bounds, p.features.contains(&Feature::Far), &mut budget, m);
             }
+            Kind::GatewayArch => structures::gateway_arch(bounds, &mut budget, m),
+            Kind::ArcDeTriomphe => structures::arc_de_triomphe(bounds, &mut budget, m),
+            Kind::GizaPyramid => structures::giza_pyramid(
+                bounds,
+                p.features.contains(&Feature::Cap),
+                p.features.contains(&Feature::Granite),
+                &mut budget,
+                m,
+            ),
+            Kind::RandysDonuts => structures::randys_donuts(bounds, &mut budget, m),
         }
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
         if p.features.contains(&Feature::Far) && p.kind != Kind::Alcatraz {
             return Err(RecipeError::invalid("far is only for Alcatraz"));
+        }
+        let casing = [Feature::Cap, Feature::Granite];
+        if p.features.iter().any(|f| casing.contains(f)) && p.kind != Kind::GizaPyramid {
+            return Err(RecipeError::invalid("cap and granite are only for Giza"));
+        }
+        if p.features.contains(&Feature::Cap) && p.features.contains(&Feature::Granite) {
+            return Err(RecipeError::invalid("a pyramid keeps one casing"));
         }
         Ok(())
     }
@@ -142,6 +179,16 @@ mod tests {
     const LIBERTY_SIZE: [f32; 3] = [9.98, 40.84, 12.93];
     const SPHINX_SIZE: [f32; 3] = [19.54, 17.09, 35.16];
     const CASTILLO_SIZE: [f32; 3] = [14.64, 9.76, 14.64];
+    const ARCH: &str = r#"{ kind = "gateway_arch" }"#;
+    const ARC: &str = r#"{ kind = "arc_de_triomphe" }"#;
+    const KHUFU: &str = r#"{ kind = "giza_pyramid" }"#;
+    const KHAFRE: &str = r#"{ kind = "giza_pyramid", features = ["cap"] }"#;
+    const MENKAURE: &str = r#"{ kind = "giza_pyramid", features = ["granite"] }"#;
+    const RANDYS: &str = r#"{ kind = "randys_donuts" }"#;
+    const ARCH_SIZE: [f32; 3] = [29.2, 28.29, 3.9];
+    const ARC_SIZE: [f32; 3] = [9.7, 10.31, 4.85];
+    const KHUFU_SIZE: [f32; 3] = [62.5, 37.5, 62.5];
+    const RANDYS_SIZE: [f32; 3] = [2.92, 2.44, 2.92];
     const ALCATRAZ: &str = r#"{ kind = "alcatraz" }"#;
     const FAR: &str = r#"{ kind = "alcatraz", features = ["far"] }"#;
     const ALCATRAZ_SIZE: [f32; 3] = [43.3, 16.87, 88.7];
@@ -158,6 +205,12 @@ mod tests {
             recipe_case("statue_of_liberty", LIBERTY),
             recipe_case("great_sphinx", SPHINX),
             recipe_case("el_castillo", CASTILLO),
+            recipe_case("gateway_arch", ARCH),
+            recipe_case("arc_de_triomphe", ARC),
+            recipe_case("khufu", KHUFU),
+            recipe_case("khafre", KHAFRE),
+            recipe_case("menkaure", MENKAURE),
+            recipe_case("randys_donuts", RANDYS),
             recipe_case("alcatraz", ALCATRAZ),
             recipe_case("alcatraz_far", FAR),
             recipe_case("alcatraz_far_thin", FAR),
@@ -172,6 +225,12 @@ mod tests {
                 (261, 0),
                 (104, 0),
                 (138, 0),
+                (71, 0),
+                (48, 0),
+                (4, 0),
+                (4, 0),
+                (4, 0),
+                (128, 0),
                 (274, 1),
                 (89, 0),
                 (36, 0),
@@ -419,6 +478,101 @@ mod tests {
                     && t.iter().all(|c| (0.8 * h..0.9 * h).contains(&c[1]))
             });
         assert!(door, "no dark doorway between 0.8 and 0.9 of the height");
+    }
+
+    #[test]
+    fn the_gateway_arch_is_as_wide_as_tall_and_open_underneath() {
+        let mesh = mesh_of(ARCH, ARCH_SIZE, 710);
+        let [w, h, _] = ARCH_SIZE;
+        let reach = |lo: f32, hi: f32| {
+            corners(&mesh)
+                .filter(|c| (lo * h..hi * h).contains(&c[1]))
+                .map(|c| c[0].abs())
+                .fold(0.0, f32::max)
+        };
+        assert!(
+            reach(0.0, 0.05) > 0.45 * w,
+            "foot reach {}",
+            reach(0.0, 0.05)
+        );
+        // Between the legs, at mid height, nothing stands within a fifth of the axis.
+        let middle = corners(&mesh).any(|c| c[0].abs() < 0.2 * w && c[1] < 0.5 * h);
+        assert!(!middle, "something stands between the legs");
+        let crown = corners(&mesh).map(|c| c[1]).fold(0.0, f32::max);
+        assert!(crown > 0.97 * h, "crown at {crown} of {h}");
+    }
+
+    #[test]
+    fn the_arc_de_triomphe_has_a_great_arch_through_z_and_lower_arches_through_x() {
+        let mesh = mesh_of(ARC, ARC_SIZE, 480);
+        let [w, h, l] = ARC_SIZE;
+        // Down the axis through the middle of the box no corner stands low and near the axis in x.
+        let blocked =
+            corners(&mesh).any(|c| c[0].abs() < 0.1 * w && (0.02 * h..0.4 * h).contains(&c[1]));
+        assert!(!blocked, "the great arch is blocked");
+        // The lower arch runs through each pier along x, so its passage holds no corner.
+        let plugged = corners(&mesh).any(|c| {
+            (0.2 * w..0.45 * w).contains(&c[0].abs())
+                && c[2].abs() < 0.15 * l
+                && (0.03 * h..0.25 * h).contains(&c[1])
+        });
+        assert!(!plugged, "a lower arch is plugged");
+    }
+
+    #[test]
+    fn the_giza_pyramids_differ_by_their_casing() {
+        let h = KHUFU_SIZE[1];
+        let by_colour = |row: &str| {
+            let mesh = mesh_of(row, KHUFU_SIZE, 200);
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .map(|((t, _), colours)| {
+                    let y = t.iter().map(|c| c[1]).sum::<f32>() / 3.0;
+                    (y, colours[0])
+                })
+                .collect::<Vec<_>>()
+        };
+        let khufu = by_colour(KHUFU);
+        let first = khufu[0].1;
+        assert!(
+            khufu.iter().all(|(_, c)| *c == first),
+            "Khufu's is one stone"
+        );
+        let khafre = by_colour(KHAFRE);
+        assert!(
+            khafre.iter().any(|(y, c)| *y > 0.8 * h && *c != first),
+            "Khafre keeps a smooth cap"
+        );
+        let menkaure = by_colour(MENKAURE);
+        assert!(
+            menkaure.iter().any(|(y, c)| *y < 0.15 * h && *c != first),
+            "Menkaure keeps a dark foot"
+        );
+    }
+
+    #[test]
+    fn randys_donut_stands_on_the_roof() {
+        let mesh = mesh_of(RANDYS, RANDYS_SIZE, 1280);
+        let [w, h, l] = RANDYS_SIZE;
+        // The donut's tan corners all lie above the building and span a ring in x.
+        let wood = |mesh: &stunt_core::world::OpenModelMesh| {
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .filter(|(_, colours)| colours.iter().all(|c| *c == swatch::WOOD.0))
+                .flat_map(|((t, _), _)| t.iter().copied())
+                .collect::<Vec<_>>()
+        };
+        let ring = wood(&mesh);
+        assert!(!ring.is_empty(), "no donut");
+        assert!(ring.iter().all(|c| c[1] > 0.4 * h), "donut below the roof");
+        let (lo, hi) = ring.iter().fold((f32::MAX, f32::MIN), |(lo, hi), c| {
+            (lo.min(c[0]), hi.max(c[0]))
+        });
+        assert!(hi - lo > 0.35 * w, "donut {lo}..{hi} of {w}");
+        let depth = ring.iter().map(|c| c[2].abs()).fold(0.0, f32::max);
+        assert!(depth < 0.1 * l, "donut deep {depth} of {l}");
     }
 
     #[test]

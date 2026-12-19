@@ -1000,7 +1000,6 @@ solid = true
 [[prop]]
 id = 0x4004
 solid = true
-generator = "landmark:arch"
 
 [[prop]]
 id = 0x4009
@@ -1070,7 +1069,6 @@ solid = true
 [[prop]]
 id = 0x4028
 solid = true
-generator = "landmark:fountain"
 
 [[prop]]
 id = 0x4029
@@ -1098,12 +1096,10 @@ generator = "arch"
 [[prop]]
 id = 0x4043
 solid = true
-generator = "landmark:statue"
 
 [[prop]]
 id = 0x4049
 solid = true
-generator = "landmark:pyramid:stepped"
 
 [[prop]]
 id = 0x404D
@@ -1142,17 +1138,14 @@ generator = "landmark:ring:5"
 [[prop]]
 id = 0x4063
 solid = true
-generator = "landmark:pyramid"
 
 [[prop]]
 id = 0x4064
 solid = true
-generator = "landmark:pyramid"
 
 [[prop]]
 id = 0x4065
 solid = true
-generator = "landmark:pyramid"
 
 [[prop]]
 id = 0x4067
@@ -1190,12 +1183,10 @@ solid = true
 [[prop]]
 id = 0x4077
 solid = true
-generator = "landmark:figure:sphinx"
 
 [[prop]]
 id = 0x4078
 solid = true
-generator = "landmark:arch:curve"
 
 [[prop]]
 id = 0x407B

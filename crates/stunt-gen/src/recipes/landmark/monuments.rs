@@ -27,14 +27,14 @@ const LIMESTONE: Colour = Colour::hex(0xc4_ac_78);
 
 /// The shares of `b` for a square footprint `half` of the box width either side of its middle:
 /// `[x0, x1, z0, z1]`, so the plan stays square when the box is not.
-fn square(b: Box3, half: f32) -> [f32; 4] {
+pub(super) fn square(b: Box3, half: f32) -> [f32; 4] {
     let half_z = half * b.width() / b.length();
     [0.5 - half, 0.5 + half, 0.5 - half_z, 0.5 + half_z]
 }
 
 /// Adds a flat-topped taper box on the square footprint `half` at the height shares `y`, its top
 /// edges pulled in so its top footprint is `top_half`, when `budget` can pay.
-fn add_tier(
+pub(super) fn add_tier(
     m: &mut Model,
     budget: &mut Budget,
     b: Box3,
