@@ -23,6 +23,31 @@ yaw = 2
 params = { kind = "alcatraz" }
 
 [[recipe]]
+id = 0x400B                    # Big Ben
+recipe = "landmark"
+params = { kind = "big_ben" }
+
+[[recipe]]
+id = 0x4019                    # Chrysler Building
+recipe = "landmark"
+params = { kind = "chrysler_building" }
+
+[[recipe]]
+id = 0x401E                    # Los Angeles City Hall
+recipe = "landmark"
+params = { kind = "la_city_hall" }
+
+[[recipe]]
+id = 0x4020                    # Coit Tower, the tower alone
+recipe = "landmark"
+params = { kind = "coit_tower" }
+
+[[recipe]]
+id = 0x4021                    # Coit Tower on Telegraph Hill
+recipe = "landmark"
+params = { kind = "coit_tower", features = ["hill"] }
+
+[[recipe]]
 id = 0x4025                    # Devils Tower
 recipe = "landmark"
 params = { kind = "devils_tower" }
@@ -36,3 +61,23 @@ params = { kind = "bulldog_cafe" }
 id = 0x402C                    # moai
 recipe = "landmark"
 params = { kind = "moai" }
+
+[[recipe]]
+id = 0x402D                    # Eiffel Tower
+recipe = "landmark"
+params = { kind = "eiffel_tower" }
+
+[[recipe]]
+id = 0x402E                    # Empire State Building
+recipe = "landmark"
+params = { kind = "empire_state" }
+
+[[recipe]]
+id = 0x4089                    # Transamerica Pyramid
+recipe = "landmark"
+params = { kind = "transamerica_pyramid" }
+
+[[recipe]]
+id = 0x408A                    # World Trade Center
+recipe = "landmark"
+params = { kind = "world_trade_center" }

@@ -21,11 +21,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "landmark:pyramid:stepped" => stepped_pyramid(m),
         "landmark:arch" => arch(m),
         "landmark:arch:curve" => curved_arch(m),
-        "landmark:skyscraper" => skyscraper(m),
-        "landmark:skyscraper:twin" => twin_skyscraper(m),
-        "landmark:tower:clock" => clock_tower(m),
-        "landmark:tower:round" => round_tower(m, 0.0),
-        "landmark:tower:mound" => mound_tower(m),
         "landmark:tower:dome" => dome_tower(m),
         "landmark:observatory" => observatory(m),
         "landmark:hall:dome" => dome_hall(m),
@@ -211,122 +206,6 @@ fn curved_arch(mesh: &mut OpenModelMesh) {
     // Foot plates pin the footprint to the full `x` width, so the fitting never turns the arch.
     cuboid(mesh, [0.0, 0.0, 0.0], [0.1, 0.02, 1.0], WALL_GREY);
     cuboid(mesh, [0.9, 0.0, 0.0], [1.0, 0.02, 1.0], WALL_GREY);
-}
-
-/// The setback skyscraper: four shrinking tiers and a mast.
-fn skyscraper(mesh: &mut OpenModelMesh) {
-    for (inset, low, high) in [
-        (0.0, 0.0, 0.55),
-        (0.1, 0.55, 0.75),
-        (0.2, 0.75, 0.87),
-        (0.3, 0.87, 0.93),
-    ] {
-        cuboid(
-            mesh,
-            [inset, low, inset],
-            [1.0 - inset, high, 1.0 - inset],
-            WALL_GREY,
-        );
-    }
-    cuboid(mesh, [0.46, 0.93, 0.46], [0.54, 1.0, 0.54], ROOF_DARK);
-}
-
-/// The twin skyscraper: two separate square towers along `x`, each with a roof block.
-fn twin_skyscraper(mesh: &mut OpenModelMesh) {
-    for (x0, x1, top) in [(0.0, 0.36, 0.97), (0.64, 1.0, 0.97)] {
-        cuboid(mesh, [x0, 0.0, 0.0], [x1, top, 1.0], ROOF_DARK);
-        cuboid(mesh, [x0 + 0.1, top, 0.3], [x1 - 0.1, 1.0, 0.7], WALL_GREY);
-    }
-}
-
-/// The clock tower: a shaft, a wider clock stage and a pointed roof.
-fn clock_tower(mesh: &mut OpenModelMesh) {
-    cuboid(mesh, [0.1, 0.0, 0.1], [0.9, 0.62, 0.9], WALL_TAN);
-    cuboid(mesh, [0.0, 0.62, 0.0], [1.0, 0.76, 1.0], WALL_TAN);
-    for (min, max) in [
-        ([0.25, 0.64, -0.0], [0.75, 0.74, 0.02]),
-        ([0.25, 0.64, 0.98], [0.75, 0.74, 1.0]),
-        ([0.0, 0.64, 0.25], [0.02, 0.74, 0.75]),
-        ([0.98, 0.64, 0.25], [1.0, 0.74, 0.75]),
-    ] {
-        cuboid(mesh, min, max, WALL_WHITE);
-    }
-    cuboid(mesh, [0.12, 0.76, 0.12], [0.88, 0.82, 0.88], WALL_TAN);
-    pyramid(mesh, [0.12, 0.82, 0.12], [0.88, 1.0, 0.88], ROOF_DARK);
-}
-
-/// The round tower: a tapering drum with a wider gallery and lantern, on a plinth of `plinth`.
-fn round_tower(mesh: &mut OpenModelMesh, plinth: f32) {
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.42, 0.3),
-        (plinth, 0.86),
-        12,
-        0.0,
-        WALL_WHITE,
-    );
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.4, 0.4),
-        (0.86, 0.9),
-        12,
-        0.0,
-        WALL_GREY,
-    );
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.22, 0.2),
-        (0.9, 1.0),
-        12,
-        0.0,
-        WALL_WHITE,
-    );
-    if plinth <= 0.0 {
-        frustum(
-            mesh,
-            (0.5, 0.5),
-            (0.5, 0.5),
-            (0.0, 0.02),
-            12,
-            0.0,
-            WALL_GREY,
-        );
-    }
-}
-
-/// The mound tower: a round tower on a broad rock mound.
-fn mound_tower(mesh: &mut OpenModelMesh) {
-    pyramid_frustum(mesh, [0.0, 0.0, 0.0], [1.0, 0.22, 1.0], 0.25, ISLAND_ROCK);
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.12, 0.09),
-        (0.22, 0.9),
-        12,
-        0.0,
-        WALL_WHITE,
-    );
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.13, 0.13),
-        (0.9, 0.94),
-        12,
-        0.0,
-        WALL_GREY,
-    );
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.07, 0.06),
-        (0.94, 1.0),
-        12,
-        0.0,
-        WALL_WHITE,
-    );
 }
 
 /// The domed tower: a round drum under a tall dome.
@@ -619,17 +498,6 @@ mod tests {
             (x - 0.5).abs() > (z - 0.5).abs(),
             "{name}: head at x {x}, z {z}"
         );
-    }
-
-    #[test]
-    fn the_twin_skyscraper_has_two_separate_towers() {
-        let mesh = mesh("landmark:skyscraper:twin").expect("twin");
-        let in_gap = mesh
-            .triangles
-            .iter()
-            .flat_map(|(t, _)| t.iter())
-            .any(|c| (0.37..0.63).contains(&c[0]) && c[1] > 0.0);
-        assert!(!in_gap, "nothing stands between the towers");
     }
 
     #[test]

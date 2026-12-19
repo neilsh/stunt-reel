@@ -1009,7 +1009,6 @@ solid = true
 [[prop]]
 id = 0x400B
 solid = true
-generator = "landmark:tower:clock"
 
 [[prop]]
 id = 0x400E
@@ -1028,17 +1027,14 @@ generator = "church"
 [[prop]]
 id = 0x4019
 solid = true
-generator = "landmark:skyscraper"
 
 [[prop]]
 id = 0x4020
 solid = true
-generator = "landmark:tower:round"
 
 [[prop]]
 id = 0x4021
 solid = true
-generator = "landmark:tower:mound"
 
 [[prop]]
 id = 0x4022
@@ -1081,9 +1077,12 @@ id = 0x402C
 solid = true
 
 [[prop]]
+id = 0x402D
+solid = true
+
+[[prop]]
 id = 0x402E
 solid = true
-generator = "landmark:skyscraper"
 
 [[prop]]
 id = 0x4031
@@ -1228,7 +1227,6 @@ solid = true
 [[prop]]
 id = 0x408A
 solid = true
-generator = "landmark:skyscraper:twin"
 
 [[prop]]
 id = 0x408B

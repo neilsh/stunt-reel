@@ -126,8 +126,6 @@ pub enum Kind {
     DomedHall,
     /// An adobe mission: an arcaded range, a bell tower and a chapel with a small dome (#2334).
     Mission,
-    /// A slim four-sided tower tapering to a needle on an open lattice base and a plaza (#2334).
-    PyramidTower,
     /// An olive-tan hipped hall with a colonnaded front and a wing carrying a needle spire (#2334).
     SpiredHall,
     /// A white mansion with a blue-columned portico and a roof lantern (#2334).
@@ -382,7 +380,6 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Plant => block::plant(f, site, &mut r),
         Kind::DomedHall => landmark::domed_hall(f),
         Kind::Mission => landmark::mission(f),
-        Kind::PyramidTower => landmark::pyramid_tower(f),
         Kind::SpiredHall => landmark::spired_hall(f),
         Kind::ColonnadeHall => landmark::colonnade_hall(f),
         Kind::Rotunda => landmark::rotunda(f),
@@ -1548,7 +1545,6 @@ mod tests {
         let cases = [
             case("domed-hall", r#"{ kind = "domed_hall" }"#),
             case("mission", r#"{ kind = "mission" }"#),
-            case("pyramid-tower", r#"{ kind = "pyramid_tower" }"#),
             case("spired-hall", r#"{ kind = "spired_hall" }"#),
             case(
                 "colonnade-hall",
@@ -1607,7 +1603,6 @@ mod tests {
         for kind in [
             Kind::DomedHall,
             Kind::Mission,
-            Kind::PyramidTower,
             Kind::SpiredHall,
             Kind::ColonnadeHall,
             Kind::Rotunda,

@@ -33,13 +33,7 @@ const PLANK: Paint = Paint {
 
 /// The generator names this module knows.
 #[cfg(test)]
-const NAMES: &[&str] = &[
-    "crane:tower",
-    "mast:radio",
-    "tower:eiffel",
-    "swing:set",
-    "seesaw",
-];
+const NAMES: &[&str] = &["crane:tower", "mast:radio", "swing:set", "seesaw"];
 
 /// The mesh for the tower generator `name`, or `None` for another name.
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
@@ -50,7 +44,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
             mirror_x(&mut mesh);
         }
         "mast:radio" => mast(&mut mesh),
-        "tower:eiffel" => eiffel(&mut mesh),
         "swing:set" => swing_set(&mut mesh),
         "seesaw" => seesaw(&mut mesh),
         _ => return None,
@@ -188,48 +181,6 @@ fn mast(m: &mut OpenModelMesh) {
     cuboid(m, [0.47, 0.9, 0.47], [0.53, 1.0, 0.53], BEACON);
 }
 
-/// The Eiffel-type tower: four legs flaring out over their feet, a platform where the arches meet, a
-/// narrower second stage with a platform, a slim shaft and a spire.
-fn eiffel(m: &mut OpenModelMesh) {
-    // (height, half-width of the leg centres) along the curve of one leg.
-    let profile = [
-        (0.0, 0.4),
-        (0.07, 0.36),
-        (0.14, 0.32),
-        (0.21, 0.28),
-        (0.34, 0.2),
-        (0.48, 0.13),
-        (0.62, 0.095),
-        (0.8, 0.06),
-    ];
-    let signs = [(-1.0, -1.0), (1.0, -1.0), (1.0, 1.0), (-1.0, 1.0)];
-    for (&a, &b) in profile.iter().zip(profile.iter().skip(1)) {
-        let side = 0.16 - 0.14 * a.0;
-        for (sx, sz) in signs {
-            bar(
-                m,
-                [0.5 + sx * a.1, a.0, 0.5 + sz * a.1],
-                [0.5 + sx * b.1, b.0, 0.5 + sz * b.1],
-                side,
-                WALL_GREY,
-            );
-        }
-    }
-    // The platforms, then the shaft and spire above the second stage.
-    for (y, half, thick) in [(0.21, 0.34, 0.03), (0.48, 0.19, 0.025), (0.8, 0.1, 0.02)] {
-        cuboid(
-            m,
-            [0.5 - half, y - thick / 2.0, 0.5 - half],
-            [0.5 + half, y + thick / 2.0, 0.5 + half],
-            WALL_GREY,
-        );
-    }
-    bar(m, [0.5, 0.485, 0.5], [0.5, 0.62, 0.5], 0.16, WALL_GREY);
-    bar(m, [0.5, 0.62, 0.5], [0.5, 0.79, 0.5], 0.12, WALL_GREY);
-    bar(m, [0.5, 0.81, 0.5], [0.5, 0.9, 0.5], 0.05, WALL_GREY);
-    bar(m, [0.5, 0.9, 0.5], [0.5, 1.0, 0.5], 0.025, WALL_GREY);
-}
-
 /// The swing set: an A-frame of tan legs at each end of x, a top bar between them, and three dark seats on thin
 /// hangers, as the game's 0x3F42 shows.
 fn swing_set(m: &mut OpenModelMesh) {
@@ -330,19 +281,6 @@ mod tests {
             max - min
         };
         assert!(width_at(-0.01, 0.1) > 1.5 * width_at(0.7, 0.8));
-    }
-
-    #[test]
-    fn the_eiffel_tower_is_wider_at_its_feet_than_at_the_second_stage() {
-        let span = |lo: f32, hi: f32| {
-            let xs: Vec<f32> = corners("tower:eiffel")
-                .iter()
-                .filter(|c| c[1] > lo && c[1] < hi)
-                .map(|c| c[0])
-                .collect();
-            xs.iter().copied().fold(0.0, f32::max) - xs.iter().copied().fold(1.0, f32::min)
-        };
-        assert!(span(-0.01, 0.1) > 2.0 * span(0.5, 0.6));
     }
 
     #[test]
