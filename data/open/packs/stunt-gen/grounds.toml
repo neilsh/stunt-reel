@@ -8,7 +8,31 @@ yaw = 0
 params = { kind = "berm" }
 
 [[recipe]]
+id = 0x0463                    # far twin of 0x0462 (same seed)
+recipe = "grounds"
+yaw = 0
+params = { kind = "berm" }
+
+[[recipe]]
+id = 0x0469                    # long round-backed field between two hedge rows with furrows
+recipe = "grounds"
+yaw = 0
+params = { kind = "field_round" }
+
+[[recipe]]
+id = 0x046A                    # far twin of 0x0469 (same seed)
+recipe = "grounds"
+yaw = 0
+params = { kind = "field_round" }
+
+[[recipe]]
 id = 0x046B                    # round flat-topped mound inside a square hedge
+recipe = "grounds"
+yaw = 0
+params = { kind = "mound_round" }
+
+[[recipe]]
+id = 0x046C                    # far twin of 0x046B (same seed)
 recipe = "grounds"
 yaw = 0
 params = { kind = "mound_round" }
@@ -18,3 +42,21 @@ id = 0x046D                    # U-shaped earth bunker with a trench and two gun
 recipe = "grounds"
 yaw = 0
 params = { kind = "bunker" }
+
+[[recipe]]
+id = 0x046E                    # far twin of 0x046D (same seed)
+recipe = "grounds"
+yaw = 0
+params = { kind = "bunker" }
+
+[[recipe]]
+id = 0x04D7                    # raised concrete deck ringed by a kerb with bay lines
+recipe = "grounds"
+yaw = 0
+params = { kind = "paved_deck" }
+
+[[recipe]]
+id = 0x04D8                    # far twin of 0x04D7 (same seed)
+recipe = "grounds"
+yaw = 0
+params = { kind = "paved_deck" }

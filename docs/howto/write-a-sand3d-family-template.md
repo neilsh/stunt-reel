@@ -27,8 +27,8 @@ Look at the right half of each sheet cell (the game shape) and write one line pe
 Those lines become your styles and parameters.
 Draft every row by kind and box: name what the object is, pick its pieces' kinds and place them by eye in fractions of the box, and choose each colour by eye from the sheet.
 Never measure a value off the game shape's faces or vertices (an `export-gltf` face dump, a face colour copied, a fraction read off faces): see [Open models § Provenance](../open-models/provenance.md).
-When the ids share no handful of styles (the house lots: lawns, yards, hedges, barns, slabs; the tower lots: plazas, wedge towers, gravestones, tents), copy `house` or `tower` instead: each row lists its pieces, and the template draws each kind of piece into its box (`tower` also shares out the budget its other pieces leave among its shafts' windows).
-The committed house, tower and boat rows were drafted from face dumps before this rule, which NOTICE.md records; do not copy that method.
+When the ids share no handful of styles (the tower lots: plazas, wedge towers, gravestones, tents), copy `tower` instead: each row lists its pieces, and the template draws each kind of piece into its box (`tower` also shares out the budget its other pieces leave among its shafts' windows).
+The committed tower and boat rows were drafted from face dumps before this rule, which NOTICE.md records; do not copy that method.
 
 ## 3. Pick a reference template
 
@@ -37,11 +37,10 @@ Copy the structure of the template nearest yours:
 | Template | Shows how to |
 |---|---|
 | `car` | build styles as tables of side-view outlines; wheels; optional extras (stripe, camouflage, emblem, roof items) |
-| `house` | lay a varied family out as a list of pieces per row (a kind and a box in fractions), when no handful of styles covers its shapes; roofs, outlines (`plan`, `side_x`, `side_y`) |
 | `tower` | add kinds of piece of your own (`tower`, a windowed shaft with a lobby and roof kit; `tower_plan`, a shaped shaft banded with windows) to the shared lot pieces, and share what the row's other pieces leave of the budget among them, spending it on detail in a fixed order |
 | `boat` | draw a family of a few kinds as a table of pieces per kind (each a box in fractions and a colour role), so a row names its kind and colours; a lofted hull in bands of colour, deckhouses, sails, spars |
 
-The head function is the table of contents ([guidelines](https://github.com/Sandflow-ai/sand3d/blob/main/docs/guidelines.md) §1): it asserts its enum params, cuts the box, calls one function per sub-assembly and returns an `s3d.assembly` (`car` turns it with `s3d.transform`, since its styles face +Y); `house`, `tower` and `boat` instead loop over pieces (the row's, or its kind's), drawing each into its box.
+The head function is the table of contents ([guidelines](https://github.com/Sandflow-ai/sand3d/blob/main/docs/guidelines.md) §1): it asserts its enum params, cuts the box, calls one function per sub-assembly and returns an `s3d.assembly` (`car` turns it with `s3d.transform`, since its styles face +Y); `tower` and `boat` instead loop over pieces (the row's, or its kind's), drawing each into its box.
 Keep a template short: a style is a row of numbers in a table, not a new branch of code; `car.py`, with nine styles and four optional extras, runs to about 330 lines.
 
 ## 4. The parts library
@@ -95,7 +94,7 @@ For natural forms read [trees-vegetation](https://github.com/Sandflow-ai/sand3d/
 
 ## 8. Parameters a picture decides
 
-Each look parameter is an enum (`Literal[...]`) or a colour, with a default, and the head function asserts each enum; a pieces template such as `house` takes a list of pieces instead, each a kind, its box fractions and a colour, and asserts each kind and fraction.
+Each look parameter is an enum (`Literal[...]`) or a colour, with a default, and the head function asserts each enum; a pieces template such as `tower` takes a list of pieces instead, each a kind, its box fractions and a colour, and asserts each kind and fraction.
 The docstring lists every parameter with what in the game shape's picture decides it; that docstring and the sheet are all whoever fills the rows reads.
 Prefer an enum over a number: "style van" is easy to read off a picture, "cabin 0.62" is not.
 

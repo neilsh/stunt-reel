@@ -8,7 +8,7 @@ use serde::Deserialize;
 
 use crate::parts::post::post;
 use crate::prelude::*;
-use crate::solid::{BottomCap, PrismSpec, SideShading, prism, taper_box};
+use crate::solid::{BallTier, BottomCap, PrismSpec, SideShading, ball, prism, taper_box};
 
 /// The grounds recipe.
 #[derive(Clone, Copy, Debug)]
@@ -24,6 +24,10 @@ pub enum Kind {
     Berm,
     /// A U-shaped earth bunker with a trench along its top and two pits.
     Bunker,
+    /// A long round-backed field between two hedge rows with furrows along its top.
+    FieldRound,
+    /// A raised concrete deck ringed by a brown kerb with five bay lines across it.
+    PavedDeck,
 }
 
 /// What a grounds row says.
@@ -49,6 +53,8 @@ impl Recipe for Grounds {
             Kind::MoundRound => mound_round(bounds, &mut budget, m),
             Kind::Berm => berm(bounds, &mut budget, m),
             Kind::Bunker => bunker(bounds, &mut budget, m),
+            Kind::FieldRound => field(bounds, &mut budget, m, &FIELD_ROUND),
+            Kind::PavedDeck => paved_deck(bounds, &mut budget, m),
         }
     }
 }
@@ -152,6 +158,32 @@ fn at(b: Box3, p: f32, q: f32, t: f32) -> [f32; 3] {
     b.point_at([1.0 - p, t, q])
 }
 
+/// Adds the `x` piece: the `(q, t)` `outline` extruded along `x` over the `p` shares, when it
+/// is a simple polygon and `budget` can pay.
+fn x(
+    m: &mut Model,
+    budget: &mut Budget,
+    b: Box3,
+    p: [f32; 2],
+    outline: &[[f32; 2]],
+    colour: Colour,
+) {
+    let points: Vec<[f32; 2]> = outline
+        .iter()
+        .map(|&[q, t]| {
+            let point = b.point_at([0.0, t, q]);
+            [point[1], point[2]]
+        })
+        .collect();
+    let start = b.point_at([1.0 - p[1], 0.0, 0.0])[0];
+    let end = b.point_at([1.0 - p[0], 0.0, 0.0])[0];
+    if let Ok(profile) = Profile::poly(&points)
+        && let Ok(solid) = Solid::extrude(&profile, Axis::X, start..end, Caps::Both)
+    {
+        add(m, budget, solid, colour);
+    }
+}
+
 /// Adds `solid` in `colour`, flat-shaded, to `m` when `budget` can pay.
 fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
     let mut child = Model::new();
@@ -208,19 +240,47 @@ fn mound(m: &mut Model, budget: &mut Budget, b: Box3, piece: Mound) {
 
 /// A round flat-topped grassy mound inside a square hedge with a gate gap and a path.
 fn mound_round(b: Box3, budget: &mut Budget, m: &mut Model) {
+    hedged_mound(b, budget, m, 10, 0.36, 0.0);
+}
+
+/// A `sides`-sided two-tier mound inside the square hedge frame, with a ramp path up its front,
+/// hedge peaks at the frame corners and a tree on its plateau.
+fn hedged_mound(b: Box3, budget: &mut Budget, m: &mut Model, sides: usize, r_top: f32, phase: f32) {
+    let tier = |r: f32, r_top: f32, t: [f32; 2], colour: Colour| Mound {
+        centre: [0.5, 0.5],
+        sides,
+        r,
+        r_top,
+        t,
+        phase,
+        colour,
+    };
     mound(
         m,
         budget,
         b,
-        Mound {
-            centre: [0.5, 0.5],
-            sides: 10,
-            r: 0.40,
-            r_top: 0.36,
-            t: [0.0, 1.0],
-            phase: 0.0,
-            colour: swatch::OLIVE_DRAB,
-        },
+        tier(0.40, r_top, [0.0, 0.50], swatch::OLIVE_DRAB),
+    );
+    mound(
+        m,
+        budget,
+        b,
+        tier(0.27, 0.22, [0.50, 0.72], swatch::OLIVE_DRAB.darker(0.12)),
+    );
+    // A ramp path climbs the front of the lower tier to the plateau.
+    x(
+        m,
+        budget,
+        b,
+        [0.45, 0.55],
+        &[
+            [0.0, 0.0],
+            [0.0, 0.02],
+            [0.17, 0.50],
+            [0.30, 0.52],
+            [0.30, 0.0],
+        ],
+        swatch::DIRT,
     );
     let near = Sides::new(Sides::Q0);
     let far = Sides::new(Sides::Q1);
@@ -237,15 +297,80 @@ fn mound_round(b: Box3, budget: &mut Budget, m: &mut Model) {
             m,
             budget,
             b,
-            Piece::new(p, q, 0.45, swatch::FOLIAGE_DARK).hedge(sides),
+            Piece::new(p, q, 0.40, swatch::FOLIAGE_DARK).hedge(sides),
+        );
+    }
+    // Pyramid hedge peaks stand at the four frame corners.
+    for (cp, cq) in [(0.06, 0.06), (0.94, 0.06), (0.06, 0.94), (0.94, 0.94)] {
+        mound(
+            m,
+            budget,
+            b,
+            Mound {
+                centre: [cp, cq],
+                sides: 4,
+                r: 0.08,
+                r_top: 0.02,
+                t: [0.0, 0.62],
+                phase: 0.0,
+                colour: swatch::FOLIAGE,
+            },
+        );
+    }
+    // A round tree crowns the plateau.
+    if let Some(crown) = span(b, [0.40, 0.60], [0.40, 0.60], [0.70, 1.0]) {
+        add(
+            m,
+            budget,
+            ball(BallTier::Ico).fit_box(crown),
+            swatch::FOLIAGE,
+        );
+    }
+}
+
+/// The `(q, t)` profile of the round-backed field.
+const FIELD_ROUND: [[f32; 2]; 8] = [
+    [0.25, 0.0],
+    [0.27, 0.45],
+    [0.33, 0.80],
+    [0.42, 1.0],
+    [0.58, 1.0],
+    [0.67, 0.80],
+    [0.73, 0.45],
+    [0.75, 0.0],
+];
+
+/// A long field with the `(q, t)` `outline` between two hedge rows, with a gate gap and furrows.
+fn field(b: Box3, budget: &mut Budget, m: &mut Model, outline: &[[f32; 2]]) {
+    x(m, budget, b, [0.12, 0.88], outline, swatch::OLIVE_DRAB);
+    for p in [[0.02, 0.44], [0.56, 0.98]] {
+        e(
+            m,
+            budget,
+            b,
+            Piece::new(p, [0.86, 0.94], 0.45, swatch::FOLIAGE_DARK).hedge(Sides::ALL),
         );
     }
     e(
         m,
         budget,
         b,
-        Piece::new([0.46, 0.54], [0.0, 0.12], 0.02, swatch::DIRT),
+        Piece::new([0.02, 0.98], [0.06, 0.14], 0.45, swatch::FOLIAGE).hedge(Sides::ALL),
     );
+    for centre in [0.40, 0.50, 0.60] {
+        e(
+            m,
+            budget,
+            b,
+            Piece::new(
+                [0.14, 0.86],
+                [centre - 0.0075, centre + 0.0075],
+                1.0,
+                swatch::DIRT,
+            )
+            .between([1.0, 1.02]),
+        );
+    }
 }
 
 /// An L-shaped earth berm with a sandbagged post at its corner and a radio mast.
@@ -284,52 +409,104 @@ fn berm(b: Box3, budget: &mut Budget, m: &mut Model) {
     m.try_add(budget, post(base, height, 0.01 * b.width(), swatch::GREY));
 }
 
-/// A U-shaped earth bunker with a trench along its top and two gun pits.
+/// A U-shaped earth bunker: a flat-topped back wall and two legs with chamfered outer edges
+/// round a recessed dirt yard, with a trench and two low turrets along the wall top.
 fn bunker(b: Box3, budget: &mut Budget, m: &mut Model) {
-    e(
+    // The back wall is flat-topped with a battered back and a short slope into the yard.
+    x(
         m,
         budget,
         b,
-        Piece::new([0.0, 1.0], [0.45, 1.0], 0.75, swatch::OLIVE_DRAB).inset(0.05, Sides::ALL),
+        [0.0, 1.0],
+        &[[0.42, 0.0], [0.50, 0.62], [0.90, 0.62], [1.0, 0.0]],
+        swatch::OLIVE_DRAB,
     );
+    // Each leg is a flat-topped block with its open end and outer sides chamfered.
     let leg = Sides::new(Sides::P0 | Sides::P1 | Sides::Q0);
-    for p in [[0.0, 0.25], [0.75, 1.0]] {
+    for p in [[0.0, 0.26], [0.74, 1.0]] {
         e(
             m,
             budget,
             b,
-            Piece::new(p, [0.0, 0.48], 0.75, swatch::OLIVE_DRAB).inset(0.05, leg),
+            Piece::new(p, [0.0, 0.50], 0.62, swatch::OLIVE_DRAB).inset(0.12, leg),
         );
     }
+    // The dirt yard between the legs.
     e(
         m,
         budget,
         b,
-        Piece::new([0.15, 0.85], [0.60, 0.66], 0.75, swatch::DIRT.darker(0.3))
-            .between([0.75, 0.77]),
+        Piece::new([0.26, 0.74], [0.04, 0.48], 0.04, swatch::DIRT.darker(0.3)),
     );
-    for centre in [[0.47, 0.55], [0.88, 0.28]] {
+    // A dark trench strip runs along the wall top, with two low hexagonal gun turrets in it.
+    e(
+        m,
+        budget,
+        b,
+        Piece::new(
+            [0.10, 0.90],
+            [0.70, 0.76],
+            0.62,
+            swatch::OLIVE_DRAB.darker(0.3),
+        )
+        .between([0.62, 0.635]),
+    );
+    for centre in [[0.30, 0.73], [0.70, 0.73]] {
         mound(
             m,
             budget,
             b,
             Mound {
                 centre,
-                sides: 8,
-                r: 0.045,
-                r_top: 0.03,
-                t: [0.75, 1.0],
+                sides: 6,
+                r: 0.07,
+                r_top: 0.05,
+                t: [0.62, 0.90],
                 phase: 0.0,
                 colour: swatch::OLIVE_DRAB.darker(0.2),
             },
         );
     }
+}
+
+/// A raised concrete deck ringed by a brown kerb with five white bay lines across it.
+fn paved_deck(b: Box3, budget: &mut Budget, m: &mut Model) {
     e(
         m,
         budget,
         b,
-        Piece::new([0.42, 0.58], [0.44, 0.45], 0.45, swatch::DIRT.darker(0.3)),
+        Piece::new([0.0, 1.0], [0.0, 1.0], 0.88, swatch::CONCRETE).inset(0.01, Sides::ALL),
     );
+    for p in [[0.0, 0.03], [0.97, 1.0]] {
+        e(
+            m,
+            budget,
+            b,
+            Piece::new(p, [0.0, 1.0], 1.0, swatch::ROOF_BROWN).between([0.88, 1.0]),
+        );
+    }
+    for q in [[0.0, 0.03], [0.97, 1.0]] {
+        e(
+            m,
+            budget,
+            b,
+            Piece::new([0.0, 1.0], q, 1.0, swatch::ROOF_BROWN).between([0.88, 1.0]),
+        );
+    }
+    for centre in [0.2, 0.35, 0.5, 0.65, 0.8] {
+        e(
+            m,
+            budget,
+            b,
+            Piece::new(
+                [centre - 0.005, centre + 0.005],
+                [0.20, 0.80],
+                0.885,
+                swatch::WHITE,
+            )
+            .between([0.88, 0.885]),
+        );
+    }
 }
 
 #[cfg(test)]
@@ -338,10 +515,12 @@ mod tests {
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
-    const ROWS: [&str; 3] = [
+    const ROWS: [&str; 5] = [
         r#"{ kind = "mound_round" }"#,
         r#"{ kind = "berm" }"#,
         r#"{ kind = "bunker" }"#,
+        r#"{ kind = "field_round" }"#,
+        r#"{ kind = "paved_deck" }"#,
     ];
 
     fn site(size: [f32; 3], budget: u32) -> Site {
@@ -372,10 +551,12 @@ mod tests {
             recipe_case("mound-round", ROWS[0]),
             recipe_case("berm", ROWS[1]),
             recipe_case("bunker", ROWS[2]),
+            recipe_case("field-round", ROWS[3]),
+            recipe_case("paved-deck", ROWS[4]),
         ];
         check_recipe::<Grounds>(
             &cases,
-            &[(33, 1), (54, 2), (76, 1), (330, 5), (540, 8), (760, 5)],
+            &[(58, 4), (22, 0), (26, 0), (34, 4), (19, 0), (34, 0)],
             CheckOpts {
                 fit: Grounds::FIT,
                 closed_solids: false,
@@ -451,5 +632,65 @@ mod tests {
             }
         }
         assert!(seen_high, "the bunker rises above 0.1 H");
+    }
+
+    #[test]
+    fn paved_deck_is_a_raised_plate() {
+        let size = [32.0, 4.0, 32.0];
+        let mesh = mesh(Kind::PavedDeck, size, 1000);
+        let concrete = swatch::CONCRETE.0;
+        let roof = swatch::ROOF_BROWN.0;
+        let mut concrete_top = 0.0f32;
+        let mut roof_top = 0.0f32;
+        for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+            for (corner, colour) in corners.iter().zip(colours) {
+                if *colour == concrete {
+                    concrete_top = concrete_top.max(corner[1] / size[1]);
+                }
+                if *colour == roof {
+                    roof_top = roof_top.max(corner[1] / size[1]);
+                }
+            }
+        }
+        assert!(
+            concrete_top > 0.0 && (concrete_top - 0.88).abs() <= 0.02,
+            "the concrete deck reaches t {concrete_top}, not the plate top 0.88"
+        );
+        assert!(
+            (roof_top - 1.0).abs() <= 1e-3,
+            "the brown kerb reaches t {roof_top}, not the box top"
+        );
+    }
+
+    #[test]
+    fn field_back_is_round() {
+        let size = [16.0, 2.0, 8.0];
+        let earth = swatch::OLIVE_DRAB.0;
+        for kind in [Kind::FieldRound] {
+            let mesh = mesh(kind, size, 1000);
+            let mut top = f32::NEG_INFINITY;
+            for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+                for (corner, colour) in corners.iter().zip(colours) {
+                    if *colour == earth {
+                        top = top.max(corner[1]);
+                    }
+                }
+            }
+            let mut seen = false;
+            for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+                for (corner, colour) in corners.iter().zip(colours) {
+                    if *colour != earth || corner[1] < top - 1e-3 {
+                        continue;
+                    }
+                    seen = true;
+                    let (p, q) = shares(*corner, size);
+                    assert!(
+                        (0.1..=0.9).contains(&p) && (0.3..=0.7).contains(&q),
+                        "{kind:?} field top corner at p {p}, q {q} lies outside its back",
+                    );
+                }
+            }
+            assert!(seen, "{kind:?} field has a top");
+        }
     }
 }

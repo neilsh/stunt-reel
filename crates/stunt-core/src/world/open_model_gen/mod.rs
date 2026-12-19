@@ -308,7 +308,6 @@ pub const GENERATORS: &[&str] = &[
     "scenery:hills:crossroads:2",
     "scenery:roads:sparse",
     "scenery:roads:sparse:2",
-    "scenery:slab:ell",
     "scenery:patches:scrub",
     "scenery:roundabout",
     "scenery:roundabout:wide",
