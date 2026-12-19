@@ -48,6 +48,10 @@ fn views_are_parsed_in_order() {
         options(&["--archive", "a", "--out", "o", "--views", "front,top"]).views,
         [View::Front, View::Top]
     );
+    assert_eq!(
+        options(&["--archive", "a", "--out", "o", "--views", "back,iso"]).views,
+        [View::Back, View::Iso]
+    );
 }
 
 /// Where `point` lands in normalized device coordinates (x right, y up).
@@ -91,6 +95,40 @@ fn each_view_puts_the_nose_where_the_issue_says() {
         (0.0..=1.0).contains(&tip.z),
         "front: the nose is inside the depth range"
     );
+}
+
+#[test]
+fn back_looks_from_minus_z_and_iso_frames_every_corner() {
+    let extent = ShapeExtent {
+        min: [-2.0, -1.0, -4.0],
+        max: [2.0, 1.0, 4.0],
+        radius: 4.6,
+    };
+    let back = View::Back.camera(&extent);
+    let right = on_screen(&back, Vec3::new(2.0, 0.0, 0.0));
+    assert!(
+        right.x < 0.0 && right.x > -1.0,
+        "back: +x to the left, {right}"
+    );
+    let up = on_screen(&back, Vec3::new(0.0, 1.0, 0.0));
+    assert!(up.y > 0.0, "back: +y up the page, {up}");
+
+    let iso = View::Iso.camera(&extent);
+    let centre = on_screen(&iso, Vec3::ZERO);
+    assert!(centre.x.abs() < 1e-3 && centre.y.abs() < 1e-3, "{centre}");
+    assert!(on_screen(&iso, Vec3::Y).y > 0.0, "iso: +y up the page");
+    assert!(on_screen(&iso, Vec3::X).x > 0.0, "iso: +x to the right");
+    for corner in [-1.0f32, 1.0].into_iter().flat_map(|x| {
+        [-1.0f32, 1.0]
+            .into_iter()
+            .flat_map(move |y| [-1.0f32, 1.0].map(move |z| Vec3::new(2.0 * x, y, 4.0 * z)))
+    }) {
+        let p = on_screen(&iso, corner);
+        assert!(
+            p.x.abs() < 1.0 && p.y.abs() < 1.0 && (0.0..=1.0).contains(&p.z),
+            "iso: corner {corner} lands inside the tile at {p}"
+        );
+    }
 }
 
 #[test]
@@ -345,6 +383,57 @@ fn each_view_of_a_synthetic_body_puts_its_nose_and_fin_where_the_issue_says() {
             .any(|(x, y)| image.get_pixel(x, y).0 == [255, 255, 255, 255]);
         assert!(labelled, "view {column} is labelled");
     }
+}
+
+#[test]
+fn back_sees_the_tail_with_the_pod_on_the_left_and_iso_fits_the_body_in_its_tile() {
+    const TILE: u32 = 96;
+    let out = temp_dir("back_iso");
+    fs::create_dir_all(&out).expect("create out");
+    let shapes = BTreeMap::from([(0x7F00, finned_body())]);
+    let views = [View::Front, View::Back, View::Iso];
+    let entries = gpu_or_skip(|| draw_shapes(shapes, &BTreeMap::new(), None, &views, TILE, &out));
+    let image = image::open(out.join("7F00.png"));
+    drop(fs::remove_dir_all(&out));
+    if entries.is_none() {
+        return;
+    }
+    let image = image.expect("7F00.png written").to_rgba8();
+    let view = |column: u32| -> Vec<image::Rgba<u8>> {
+        (0..TILE)
+            .flat_map(|y| (0..TILE).map(move |x| (column * TILE + x, y)))
+            .map(|(x, y)| *image.get_pixel(x, y))
+            .collect()
+    };
+    let (front, back, iso) = (view(0), view(1), view(2));
+    let background = front[0];
+    let tile = TILE as usize;
+    let centre = tile / 2 * tile + tile / 2;
+
+    // Facing -z the tail hides the nose, and the +x pod shows on the left of it.
+    assert_ne!(back[centre], front[centre], "back: the tail, not the nose");
+    let tail = footprint(&back, TILE, back[centre]);
+    let pod_left_of_tail = back
+        .iter()
+        .enumerate()
+        .any(|(i, pixel)| *pixel != background && (i % tile) + 2 < tail[0] as usize);
+    assert!(pod_left_of_tail, "back: +x on the left, {tail:?}");
+
+    // The three-quarter view shows the tops and the +x faces together, inside the tile.
+    let mut colours: Vec<_> = iso.iter().filter(|p| **p != background).collect();
+    colours.sort_by_key(|p| p.0);
+    colours.dedup();
+    assert!(colours.len() >= 3, "iso: {} colours", colours.len());
+    let on_edge = |i: usize| {
+        let (x, y) = (i % tile, i / tile);
+        x == 0 || y == 0 || x == tile - 1 || y == tile - 1
+    };
+    assert!(
+        !iso.iter()
+            .enumerate()
+            .any(|(i, p)| *p != background && on_edge(i)),
+        "iso: the body fits its tile"
+    );
 }
 
 #[test]
