@@ -7,7 +7,7 @@ use crate::prelude::*;
 use crate::solid::{Caps, tube};
 
 use super::figures::{add_front, add_side, add_taper};
-use super::{add, add_box};
+use super::{add, add_box, part};
 
 /// Liberty's weathered copper.
 const COPPER: Colour = Colour::hex(0x58_a0_70);
@@ -85,23 +85,7 @@ fn add_star(
     }
 }
 
-/// Adds the beam `from`..`to` (shares of `b`), `half` of the box width thick, when `budget` can
-/// pay.
-fn add_beam(
-    m: &mut Model,
-    budget: &mut Budget,
-    b: Box3,
-    (from, to): ([f32; 3], [f32; 3]),
-    half: f32,
-    colour: Colour,
-) {
-    m.try_add(
-        budget,
-        strut(b.point_at(from), b.point_at(to), half * b.width(), colour),
-    );
-}
-
-/// The Statue of Liberty in `b`, facing `+z`, after the real monument on Liberty Island: an
+/// The Statue of Liberty in `b`, facing `-x` like the game's statue, after the real monument on Liberty Island: an
 /// eleven-pointed granite star (Fort Wood) under a stepped foundation and a tall granite
 /// pedestal with a loggia and cornice, carrying the 46 m copper-green robed Liberty, her right
 /// arm raised with the gold torch, a tablet on her left arm, and a diadem of seven rays.
@@ -109,6 +93,8 @@ fn add_beam(
 pub(super) fn statue_of_liberty(b: Box3, budget: &mut Budget, m: &mut Model) {
     // Her right arm, which holds the torch, is on this side of `x`, as seen from the front.
     const TORCH_SIDE: f32 = 1.0;
+    // The way she faces along `x`: `-1` for `-x`, as the game's statue does.
+    const FACE: f32 = -1.0;
     let [cx, _, cz] = b.point_at([0.5, 0.0, 0.5]);
     let (w, h) = (b.width(), b.height());
     let at = |x: f32, y: f32, z: f32| b.point_at([x, y, z]);
@@ -167,20 +153,42 @@ pub(super) fn statue_of_liberty(b: Box3, budget: &mut Budget, m: &mut Model) {
         (11, 0.80, 0.92),
         swatch::GRASS,
     );
+    // Everything below is drawn facing `+z`, then turned a quarter about the pedestal's axis so
+    // she faces along `x` like the game's statue (`FACE` is the way: `-1` faces `-x`).
+    let turn = |p: [f32; 3]| [cx + FACE * (p[2] - cz), p[1], cz - FACE * (p[0] - cx)];
+    let solid = |m: &mut Model, budget: &mut Budget, s: Solid, colour: Colour| {
+        add(m, budget, s.map(turn), colour);
+    };
+    let boxed = |m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colour: Colour| {
+        if let Some(piece) = part(b, lo, hi) {
+            solid(m, budget, Solid::box_(piece), colour);
+        }
+    };
+    let beam = |m: &mut Model,
+                budget: &mut Budget,
+                from: [f32; 3],
+                to: [f32; 3],
+                half: f32,
+                colour: Colour| {
+        let (a, z) = (
+            turn(at(from[0], from[1], from[2])),
+            turn(at(to[0], to[1], to[2])),
+        );
+        m.try_add(budget, strut(a, z, half * w, colour));
+    };
+    // The door and steps at the foot of the pedestal, on the side she faces.
     let [x0, x1, _, z1] = square(b, 0.05);
     let (door, steps) = (GRANITE.darker(0.55), GRANITE.lighter(0.1));
-    add_box(
+    boxed(
         m,
         budget,
-        b,
         [x0, 0.118, z1 + 0.09],
         [x1, 0.200, z1 + 0.105],
         door,
     );
-    add_box(
+    boxed(
         m,
         budget,
-        b,
         [x0 - 0.03, 0.105, z1 + 0.10],
         [x1 + 0.03, 0.125, z1 + 0.16],
         steps,
@@ -202,44 +210,41 @@ pub(super) fn statue_of_liberty(b: Box3, budget: &mut Budget, m: &mut Model) {
         10,
         0.3,
     );
-    add(m, budget, robe, COPPER);
+    solid(m, budget, robe, COPPER);
     // The leading foot, stepping forward under the hem.
-    add_box(
+    boxed(
         m,
         budget,
-        b,
         [0.36, 0.463, 0.58],
         [0.52, 0.495, 0.80],
         COPPER.darker(0.1),
     );
     // Neck, head and the diadem.
-    let neck = Solid::cylinder(0.08 * w, 0.03 * h, 8).at(at(0.5, 0.795, 0.5));
-    add(m, budget, neck, COPPER);
-    let head = Solid::cylinder(0.125 * w, 0.055 * h, 8).at(at(0.5, 0.815, 0.5));
-    add(m, budget, head, COPPER.lighter(0.08));
-    let diadem = Solid::cylinder(0.14 * w, 0.014 * h, 8).at(at(0.5, 0.850, 0.5));
-    add(m, budget, diadem, COPPER.darker(0.12));
+    let upright =
+        |r: f32, height: f32, y: f32| Solid::cylinder(r * w, height * h, 8).at(at(0.5, y, 0.5));
+    add(m, budget, upright(0.08, 0.03, 0.795), COPPER);
+    add(
+        m,
+        budget,
+        upright(0.125, 0.055, 0.815),
+        COPPER.lighter(0.08),
+    );
+    add(m, budget, upright(0.14, 0.014, 0.850), COPPER.darker(0.12));
     // Seven rays fanned across the front of the diadem, each a thin beam.
     for k in 0..7 {
         let angle = (-66.0 + 22.0 * k as f32).to_radians();
         let (s, c) = (angle.sin(), angle.cos());
         let base = [0.5 + 0.12 * s, 0.862 + 0.002 * c, 0.5];
         let tip = [0.5 + 0.31 * s, 0.862 + 0.058 * c, 0.5];
-        add_beam(m, budget, b, (base, tip), 0.012, COPPER.lighter(0.15));
+        beam(m, budget, base, tip, 0.012, COPPER.lighter(0.15));
     }
     // The raised arm, the torch's gallery and the gold flame with its lamp.
     let hand = [side(0.30), 0.93, 0.52];
-    add_beam(
-        m,
-        budget,
-        b,
-        ([side(0.20), 0.775, 0.5], hand),
-        0.055,
-        COPPER,
-    );
-    let gallery = Solid::cylinder(0.10 * w, 0.012 * h, 8).at(at(hand[0], hand[1], hand[2]));
+    beam(m, budget, [side(0.20), 0.775, 0.5], hand, 0.055, COPPER);
+    let grip = turn(at(hand[0], hand[1], hand[2]));
+    let gallery = Solid::cylinder(0.10 * w, 0.012 * h, 8).at(grip);
     add(m, budget, gallery, COPPER.darker(0.15));
-    let tip = at(hand[0], 0.942, hand[2]);
+    let tip = turn(at(hand[0], 0.942, hand[2]));
     let mut flame = Model::new();
     flame.add(
         Solid::cone(0.07 * w, 0.0, 0.06 * h, 6).at(tip),
@@ -252,9 +257,15 @@ pub(super) fn statue_of_liberty(b: Box3, budget: &mut Budget, m: &mut Model) {
     let tablet = Solid::cuboid(0.16 * w, 0.078 * h, 0.022 * b.length())
         .rotate_deg(Axis::X, -12.0)
         .at(at(side(-0.22), 0.665, 0.60));
-    add(m, budget, tablet, COPPER.lighter(0.06));
-    let forearm = ([side(-0.19), 0.77, 0.5], [side(-0.22), 0.70, 0.58]);
-    add_beam(m, budget, b, forearm, 0.045, COPPER);
+    solid(m, budget, tablet, COPPER.lighter(0.06));
+    beam(
+        m,
+        budget,
+        [side(-0.19), 0.77, 0.5],
+        [side(-0.22), 0.70, 0.58],
+        0.045,
+        COPPER,
+    );
 }
 
 /// The Great Sphinx of Giza in `b`, facing `+z`, after the real monument carved from the Giza

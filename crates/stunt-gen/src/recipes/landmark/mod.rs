@@ -279,16 +279,17 @@ mod tests {
     }
 
     #[test]
-    fn liberty_raises_the_torch_above_the_crown() {
+    fn liberty_faces_along_x_and_raises_the_torch_above_the_crown() {
         let mesh = mesh_of(LIBERTY, LIBERTY_SIZE, 2610);
-        let [w, h, _] = LIBERTY_SIZE;
+        let [w, h, l] = LIBERTY_SIZE;
         let top = corners(&mesh).max_by(|a, b| a[1].total_cmp(&b[1])).unwrap();
+        // Facing along `x`, her torch arm reaches out along `z`.
         assert!(
-            top[0].abs() > 0.15 * w,
-            "torch tip {top:?} is not off the axis"
+            top[2].abs() > 0.15 * l && top[0].abs() < 0.1 * w,
+            "torch tip {top:?} is not off the axis along z"
         );
         let crown = corners(&mesh)
-            .filter(|c| c[0].abs() < 0.1 * w)
+            .filter(|c| c[2].abs() < 0.1 * l)
             .map(|c| c[1])
             .fold(0.0, f32::max);
         assert!(
