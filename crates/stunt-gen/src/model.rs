@@ -417,6 +417,23 @@ impl Model {
         self.apply(Frame::mirror(axis))
     }
 
+    /// The model with every vertex and lamp moved by `f`, such as a shear or a bend in plan.
+    ///
+    /// Faces keep their winding, so `f` must not reflect. Joints and a canopy's direction are
+    /// not moved: debug builds assert the model has no joints.
+    #[must_use]
+    pub(crate) fn warp(mut self, f: impl Fn([f32; 3]) -> [f32; 3]) -> Self {
+        debug_assert!(self.joints.is_empty(), "warp on a jointed model");
+        for shaded in &mut self.solids {
+            let solid = core::mem::take(&mut shaded.solid);
+            shaded.solid = solid.map(&f);
+        }
+        for lamp in &mut self.lamps {
+            lamp.0 = f(lamp.0);
+        }
+        self
+    }
+
     /// The model with a mirrored copy of itself appended.
     #[must_use]
     pub fn mirror_and_merge(mut self, axis: Axis) -> Self {
@@ -935,6 +952,21 @@ mod tests {
         for n in mesh.corner_normals.iter().flatten() {
             assert!((dot(*n, *n) - 1.0).abs() < 1e-4, "unit normal {n:?}");
         }
+    }
+
+    #[test]
+    fn warp_moves_every_vertex_and_lamp_and_keeps_winding() {
+        let mut m = one_solid(Look::Flat);
+        m.lamp([0.0, 1.0, 2.0], 0);
+        let shear = |p: [f32; 3]| [p[0] + 0.5 * p[2], p[1], p[2]];
+        let warped = m.clone().warp(shear);
+        assert_eq!(warped.tris(), m.tris(), "same triangles");
+        let (before, after) = (&m.solids[0].solid, &warped.solids[0].solid);
+        for (a, b) in before.verts.iter().zip(&after.verts) {
+            assert_near(*b, shear(*a));
+        }
+        assert_eq!(before.faces, after.faces, "winding kept");
+        assert_near(warped.lamps[0].0, [1.0, 1.0, 2.0]);
     }
 
     #[test]

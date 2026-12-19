@@ -1,17 +1,17 @@
 [[recipe]]
-id = 0x0417                    # highway overpass: level road over a railed deck, gap beneath
+id = 0x0417                    # highway overpass: in from the east, over a gap, out south
 recipe = "ramp"
-params = { kind = "overpass", style = "ne_sw" }
+params = { kind = "overpass", front = "s", style = "ne_sw", features = ["turn"] }
 
 [[recipe]]
-id = 0x041A                    # road rising on a grass bank along a diagonal
+id = 0x041A                    # road rising on a slant on a grass bank
 recipe = "ramp"
 params = { kind = "skew", front = "n", style = "ne_sw" }
 
 [[recipe]]
-id = 0x0429                    # road rising on a grass bank along the box
+id = 0x0429                    # upper piece of a road rising on a grass bank
 recipe = "ramp"
-params = { kind = "straight", front = "w" }
+params = { kind = "straight", front = "w", features = ["raised"] }
 
 [[recipe]]
 id = 0x06F9                    # ramp up to a low patchwork-topped block
