@@ -1,4 +1,4 @@
-//! Generators for the stadium family of issue #2116: octagonal halls and bowls, stand sections
+//! Generators for the stadium family of issue #2116: octagonal halls and bowls, a seating slab
 //! and a marked field, each a clean-room mesh authored in a unit box standing on `y = 0`.
 
 #![expect(
@@ -53,25 +53,14 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     match name {
         "stadium:hall" => hall(m, true),
         "stadium:hall:plain" => hall(m, false),
-        "stadium:bowl:blue:brown" => bowl(m, SEATS_BLUE, Floor::Plain(BROWN), false),
-        "stadium:bowl:blue:green" => bowl(m, SEATS_BLUE, Floor::Plain(GRASS), false),
-        "stadium:bowl:blue:green:rim" => bowl(m, SEATS_BLUE, Floor::Plain(GRASS), true),
-        "stadium:bowl:brown:pitch" => bowl(m, BROWN, Floor::Pitch, false),
+        "stadium:bowl:blue:green" => bowl(m, SEATS_BLUE, GRASS),
         "stadium:seats" => seats(m),
-        "stadium:stand" => stand(m),
         "stadium:terrace" => terrace(m, 0.0),
         "stadium:terrace:end" => terrace(m, 0.25),
         "stadium:field" => field(m),
         _ => return None,
     }
     Some(mesh)
-}
-
-/// A bowl's floor: one paint, or a brown floor round a grey-green pitch long in `x`.
-#[derive(Clone, Copy)]
-enum Floor {
-    Plain(Paint),
-    Pitch,
 }
 
 /// Corner `corner` of the octagon about the box centre whose flats touch radius `0.5 * scale`.
@@ -119,26 +108,10 @@ fn hall(mesh: &mut OpenModelMesh, windows: bool) {
     ring(mesh, (0.0, 1.0), (0.88, 1.0, 1.0), MAROON);
 }
 
-/// The octagonal bowl: a wall at the box edge, seating sloping down to the floor and, when
-/// `rim`, a brown band round the floor.
-fn bowl(mesh: &mut OpenModelMesh, seats: Paint, floor: Floor, rim: bool) {
+/// The octagonal bowl: a wall at the box edge, seating sloping down to the floor.
+fn bowl(mesh: &mut OpenModelMesh, seats: Paint, floor: Paint) {
     ring(mesh, (0.6, 1.0), (0.0, 0.04, 1.0), seats);
-    let (floor_paint, pitch) = match floor {
-        Floor::Plain(paint) => (paint, false),
-        Floor::Pitch => (BROWN, true),
-    };
-    if rim {
-        ring(mesh, (0.52, 0.6), (0.0, 0.04, 0.04), BROWN);
-    }
-    ring(
-        mesh,
-        (0.0, if rim { 0.52 } else { 0.6 }),
-        (0.0, 0.03, 0.03),
-        floor_paint,
-    );
-    if pitch {
-        cuboid(mesh, [0.3, 0.03, 0.4], [0.7, 0.045, 0.6], GREY_GREEN);
-    }
+    ring(mesh, (0.0, 0.6), (0.0, 0.03, 0.03), floor);
 }
 
 /// The seating slab: a blue wedge high at `z = 0` sloping down to `z = 1`, a brown back wall.
@@ -156,32 +129,6 @@ fn seats(mesh: &mut OpenModelMesh) {
         SEATS_BLUE,
     );
     cuboid(mesh, [0.0, 0.0, 0.0], [1.0, 1.0, 0.04], BROWN);
-}
-
-/// The stand section: a trapezoid, its long back along `z = 0` and short front at `z = 1`,
-/// blue seating sloping from the brown back wall down to the front.
-fn stand(mesh: &mut OpenModelMesh) {
-    let (front_in, back_wall) = (0.25, 0.08);
-    hexahedron(
-        mesh,
-        |i, j, k| {
-            let x = match (i, k) {
-                (false, false) => 0.0,
-                (true, false) => 1.0,
-                (false, true) => front_in,
-                (true, true) => 1.0 - front_in,
-            };
-            let z = if k { 1.0 } else { back_wall };
-            let y = match (j, k) {
-                (false, _) => 0.0,
-                (true, false) => 0.92,
-                (true, true) => 0.1,
-            };
-            [x, y, z]
-        },
-        SEATS_BLUE,
-    );
-    cuboid(mesh, [0.0, 0.0, 0.0], [1.0, 1.0, back_wall], BROWN);
 }
 
 /// A terraced stand: four rust and brown tiers stepping down from a tan-rimmed brown back wall

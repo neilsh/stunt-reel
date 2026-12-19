@@ -354,7 +354,6 @@ names = [
     "ship:stern:thin:z",
     "stadium:field",
     "stadium:seats",
-    "stadium:stand",
     "stadium:terrace",
     "stadium:terrace:end",
     "tile:fairway",

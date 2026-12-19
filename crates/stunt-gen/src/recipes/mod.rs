@@ -14,5 +14,6 @@ pub mod playground;
 pub mod pole;
 pub mod ramp;
 pub mod signboard;
+pub mod stadium;
 pub mod tree;
 pub mod wall;
