@@ -1,0 +1,17 @@
+[[recipe]]
+id = 0x0227                    # six white threshold stripes (#2354)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "threshold" }
+
+[[recipe]]
+id = 0x02AA                    # grass field with a sand-rimmed pond and asphalt track (#2354)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "pond_field" }
+
+[[recipe]]
+id = 0x05F6                    # two white centre dashes (#2354)
+recipe = "flat_tile"
+yaw = 0
+params = { kind = "centre_dashes" }
