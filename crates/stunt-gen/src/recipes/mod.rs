@@ -6,6 +6,7 @@ mod bridge_arched;
 pub mod building;
 pub mod channel;
 pub mod fence;
+pub mod grounds;
 pub mod islet;
 pub mod landmark;
 pub mod monument;

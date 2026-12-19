@@ -1,0 +1,20 @@
+# Grounds (#2345, recipes/grounds.rs): earthworks and their landscaping, built from shares of
+# the prop box in its own orientation.
+
+[[recipe]]
+id = 0x0462                    # L-shaped earth berm with a sandbagged post and a radio mast
+recipe = "grounds"
+yaw = 0
+params = { kind = "berm" }
+
+[[recipe]]
+id = 0x046B                    # round flat-topped mound inside a square hedge
+recipe = "grounds"
+yaw = 0
+params = { kind = "mound_round" }
+
+[[recipe]]
+id = 0x046D                    # U-shaped earth bunker with a trench and two gun pits
+recipe = "grounds"
+yaw = 0
+params = { kind = "bunker" }
