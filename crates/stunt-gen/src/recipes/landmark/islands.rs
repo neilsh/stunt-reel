@@ -1,11 +1,8 @@
 //! The island landmarks: Alcatraz.
 
-use core::f32::consts::{FRAC_PI_4, TAU};
-
 use crate::prelude::*;
-use crate::solid::{BottomCap, PrismSpec, SideShading, prism};
 
-use super::{add, add_box};
+use super::{add, add_box, add_tier, ellipse, upright};
 
 /// Alcatraz's cliffs: a sun-bleached tan sandstone.
 const CLIFF: Colour = Colour::hex(0xa8_a0_88);
@@ -61,76 +58,6 @@ const OUTLINE: [[f32; 2]; 19] = [
     [0.16, 0.10],
     [0.28, 0.03],
 ];
-
-/// Adds the polygon `points` (`[x, z]` shares of `b`), scaled about its own centre by
-/// `scale[0]` at the share `y[0]` of the height and by `scale[1]` at `y[1]`, as a closed solid
-/// when `budget` can pay.
-fn add_tier(
-    m: &mut Model,
-    budget: &mut Budget,
-    b: Box3,
-    points: &[[f32; 2]],
-    y: [f32; 2],
-    scale: [f32; 2],
-    colour: Colour,
-) {
-    let (lo, hi) = points
-        .iter()
-        .fold(([f32::MAX; 2], [f32::MIN; 2]), |(lo, hi), p| {
-            (
-                [lo[0].min(p[0]), lo[1].min(p[1])],
-                [hi[0].max(p[0]), hi[1].max(p[1])],
-            )
-        });
-    let [cx, y0, cz] = b.point_at([
-        f32::midpoint(lo[0], hi[0]),
-        y[0],
-        f32::midpoint(lo[1], hi[1]),
-    ]);
-    let y1 = b.point_at([0.0, y[1], 0.0])[1];
-    let outline: Vec<[f32; 2]> = points
-        .iter()
-        .map(|&[x, z]| {
-            let p = b.point_at([x, 0.0, z]);
-            [p[0], p[2]]
-        })
-        .collect();
-    if let Ok(profile) = Profile::poly(&outline)
-        && let Ok(solid) = Solid::extrude(&profile, Axis::Y, y0..y1, Caps::Both)
-    {
-        let tapered = solid.map(|[x, py, z]| {
-            let t = (py - y0) / (y1 - y0);
-            let k = scale[0] + (scale[1] - scale[0]) * t;
-            [cx + (x - cx) * k, py, cz + (z - cz) * k]
-        });
-        add(m, budget, tapered, colour);
-    }
-}
-
-/// An ellipse of `sides` corners about the share `at` (`x`, `z`) with half extents `half`.
-fn ellipse(at: [f32; 2], half: [f32; 2], sides: usize) -> Vec<[f32; 2]> {
-    (0..sides)
-        .map(|k| {
-            let a = TAU * k as f32 / sides as f32;
-            [at[0] + half[0] * a.cos(), at[1] + half[1] * a.sin()]
-        })
-        .collect()
-}
-
-/// An upright `sides`-sided prism at the share `at` (`x`, `z`) of `b`, from the height share
-/// `y[0]` to `y[1]`, `r` metres in radius at its foot and `top` times that at its head.
-fn upright(b: Box3, at: [f32; 2], y: [f32; 2], r: f32, top: f32, sides: usize) -> Solid {
-    let spec = PrismSpec {
-        sides,
-        top_radius: top,
-        phase_radians: FRAC_PI_4,
-        side_shading: SideShading::Faceted,
-        bottom_cap: BottomCap::Capped,
-    };
-    let foot = b.point_at([at[0], y[0], at[1]]);
-    let height = (y[1] - y[0]) * b.height();
-    prism(spec).scale([r, height, r]).translate(foot)
-}
 
 /// The Alcatraz light: a stout white concrete tower on the island's high point, a black gallery
 /// under a lit lantern and a dark red cap.

@@ -1008,12 +1008,6 @@ recipe = "building"
 params = { kind = "house" }
 
 [[recipe]]
-id = 0x401E                    # stepped art-deco tower (#2521)
-recipe = "building"
-seed = 5
-params = { kind = "tower", style = "art_deco", features = ["narrow_top", "spire"] }
-
-[[recipe]]
 id = 0x4026                    # domed hall (landmark, #2334)
 recipe = "building"
 params = { kind = "domed_hall" }
@@ -1155,11 +1149,6 @@ id = 0x4087                    # depot (kind-based, #2565)
 recipe = "building"
 seed = 16522
 params = { kind = "depot" }
-
-[[recipe]]
-id = 0x4089                    # pyramid tower (landmark, #2334)
-recipe = "building"
-params = { kind = "pyramid_tower" }
 
 [[recipe]]
 id = 0x408B                    # mission (landmark, #2334)
