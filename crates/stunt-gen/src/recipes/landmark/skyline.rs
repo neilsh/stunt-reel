@@ -107,10 +107,10 @@ pub(super) fn chrysler_building(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
     // The crown: terraced rings of steel, each a step narrower than the one below.
     let w = b.width();
-    for k in 0..6u8 {
+    for k in 0..7u8 {
         let kf = f32::from(k);
-        let (y0, y1) = (0.76 + 0.026 * kf, 0.76 + 0.026 * (kf + 1.0));
-        let r = w * (0.34 - 0.035 * kf);
+        let (y0, y1) = (0.76 + 0.0223 * kf, 0.76 + 0.0223 * (kf + 1.0));
+        let r = w * (0.34 - 0.03 * kf);
         let colour = if k % 2 == 0 { steel } else { steel.darker(0.2) };
         add(
             m,
@@ -125,14 +125,14 @@ pub(super) fn chrysler_building(b: Box3, budget: &mut Budget, m: &mut Model) {
         upright(b, [0.5, 0.5], [0.916, 1.0], 0.03 * w, 0.0, 4),
         steel,
     );
-    // The eagle gargoyles at the four corners of the first setback.
-    for (x, z) in [(0.0, 0.0), (0.92, 0.0), (0.0, 0.92), (0.92, 0.92)] {
+    // The eagle gargoyles on the corners of the first setback's upper floors, seated on its walls.
+    for (x, z) in [(0.05, 0.05), (0.89, 0.05), (0.05, 0.89), (0.89, 0.89)] {
         add_box(
             m,
             budget,
             b,
-            [x + 0.01, 0.58, z + 0.01],
-            [x + 0.07, 0.63, z + 0.07],
+            [x, 0.58, z],
+            [x + 0.06, 0.63, z + 0.06],
             steel.darker(0.3),
         );
     }
@@ -140,7 +140,7 @@ pub(super) fn chrysler_building(b: Box3, budget: &mut Budget, m: &mut Model) {
 
 /// Big Ben in `b`: the clock tower of the Palace of Westminster, London (1859), a square shaft
 /// of honey stone with a plinth, a clock stage with a white dial on each face, a belfry with
-/// tall openings, and a slate pyramid roof with a gilt finial.
+/// tall openings and corner pinnacles, and a cast-iron-tiled pyramid roof with a gilt finial.
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn big_ben(b: Box3, budget: &mut Budget, m: &mut Model) {
     let stone = swatch::OCHRE.lighter(0.12);
@@ -190,8 +190,17 @@ pub(super) fn big_ben(b: Box3, budget: &mut Budget, m: &mut Model) {
             paint(&belfry.face_frame(BoxFace::Top), stone.darker(0.2), &[]),
         );
     }
+    // A small pinnacle on each corner of the belfry.
+    for (x, z) in [(0.08, 0.08), (0.92, 0.08), (0.08, 0.92), (0.92, 0.92)] {
+        add(
+            m,
+            budget,
+            upright(b, [x, z], [0.79, 0.86], 0.11 * b.width(), 0.0, 4),
+            stone.darker(0.1),
+        );
+    }
     // The pyramid roof and its gilt finial.
-    let slate = swatch::GREY.darker(0.4);
+    let slate = swatch::GREY.darker(0.4); // the tiled roof's dark grey
     add(
         m,
         budget,
@@ -307,7 +316,7 @@ pub(super) fn eiffel_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
 /// podium of four low wings round the tower, a slim square tower with fine vertical piers that
 /// steps in twice, a colonnade stage, a stepped pyramid roof and the beacon on top.
 /// Spends `budget` in the order below, so the last pieces drop first.
-pub(super) fn city_hall(b: Box3, budget: &mut Budget, m: &mut Model) {
+pub(super) fn la_city_hall(b: Box3, budget: &mut Budget, m: &mut Model) {
     let wall = swatch::WHITE;
     let pier = wall.darker(0.10);
     // The podium: a wing across `x` and a deeper one across `z`, meeting under the tower.

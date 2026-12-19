@@ -619,6 +619,7 @@ generator = "building:flat:brick"
 id = 0x401E
 class = "building"
 solid = true
+generator = "tower:castle"
 
 [[prop]]
 id = 0x401F

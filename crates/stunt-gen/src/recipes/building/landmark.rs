@@ -1,5 +1,5 @@
-//! Landmark building kinds (#2334): a domed hall, a mission, a pyramid tower, a spired hall, a
-//! colonnade hall and a rotunda.
+//! Landmark building kinds (#2334): a domed hall, a mission, a spired hall, a colonnade hall
+//! and a rotunda.
 //!
 //! Each kind designs its masses like any other kind; [`extras`] then adds the pieces the
 //! masses cannot draw (an arcade) from the budget the masses leave.

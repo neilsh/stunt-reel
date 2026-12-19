@@ -82,10 +82,9 @@ fn pyramid_half(y: f32) -> f32 {
 }
 
 /// The Transamerica Pyramid in `b`: the 260 m (853 ft) white four-sided pyramid of San Francisco
-/// (1972), 53 m square at its foot and tapering to 22 m, with a thin spire; two vertical wings (an
-/// elevator shaft and a stair and smoke tower) rise from the 29th floor on its east and west
-/// faces; the first five storeys stand on an exoskeleton of A-shaped trusses. Window lines show
-/// as slightly darker bands.
+/// (1972), tapering to a thin spire; two vertical wings (an elevator shaft on the east and a
+/// stair and smoke tower on the west) rise high on its faces; its base stands on A-shaped
+/// trusses.
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn transamerica_pyramid(b: Box3, budget: &mut Budget, m: &mut Model) {
     let white = swatch::WHITE;
@@ -96,7 +95,7 @@ pub(super) fn transamerica_pyramid(b: Box3, budget: &mut Budget, m: &mut Model) 
         let inset = (h0 - h1) / (2.0 * h0);
         add(m, budget, taper_box([inset; 4], true).fit_box(piece), white);
     }
-    // The wings on the east and west faces, from the 29th floor up past the roof line.
+    // The wings on the east and west faces, up past the roof line.
     let outer = 0.5 + pyramid_half(0.40) + 0.01;
     add_box(
         m,

@@ -63,7 +63,7 @@ pub enum Kind {
     EiffelTower,
     /// Los Angeles City Hall: a wide white podium under a stepped tower with a pyramid roof and a
     /// beacon.
-    CityHall,
+    LaCityHall,
 }
 
 /// A feature some landmark kinds add.
@@ -110,7 +110,7 @@ impl Recipe for Landmark {
             Kind::ChryslerBuilding => skyline::chrysler_building(bounds, &mut budget, m),
             Kind::BigBen => skyline::big_ben(bounds, &mut budget, m),
             Kind::EiffelTower => skyline::eiffel_tower(bounds, &mut budget, m),
-            Kind::CityHall => skyline::city_hall(bounds, &mut budget, m),
+            Kind::LaCityHall => skyline::la_city_hall(bounds, &mut budget, m),
             Kind::Alcatraz => {
                 islands::alcatraz(bounds, p.features.contains(&Feature::Far), &mut budget, m);
             }
@@ -250,7 +250,7 @@ mod tests {
     const BEN_SIZE: [f32; 3] = [2.4, 12.84, 2.4];
     const EIFFEL: &str = r#"{ kind = "eiffel_tower" }"#;
     const EIFFEL_SIZE: [f32; 3] = [31.2, 64.5, 31.2];
-    const HALL: &str = r#"{ kind = "city_hall" }"#;
+    const HALL: &str = r#"{ kind = "la_city_hall" }"#;
     const HALL_SIZE: [f32; 3] = [23.3, 36.05, 17.5];
     const COIT_BARE: &str = r#"{ kind = "coit_tower" }"#;
     const SIZE: [f32; 3] = [3.9, 4.88, 7.81];
@@ -275,7 +275,7 @@ mod tests {
             recipe_case("chrysler_building", CHRYSLER),
             recipe_case("big_ben", BEN),
             recipe_case("eiffel_tower", EIFFEL),
-            recipe_case("city_hall", HALL),
+            recipe_case("la_city_hall", HALL),
         ];
         check_recipe::<Landmark>(
             &cases,

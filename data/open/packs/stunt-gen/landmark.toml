@@ -35,7 +35,7 @@ params = { kind = "chrysler_building" }
 [[recipe]]
 id = 0x401E                    # Los Angeles City Hall
 recipe = "landmark"
-params = { kind = "city_hall" }
+params = { kind = "la_city_hall" }
 
 [[recipe]]
 id = 0x4020                    # Coit Tower, the tower alone
