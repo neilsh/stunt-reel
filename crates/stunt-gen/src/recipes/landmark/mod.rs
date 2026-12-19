@@ -3,6 +3,7 @@
 //! Each kind builds in the box's own orientation from closed solids placed by shares of the box.
 
 mod figures;
+mod islands;
 
 use serde::Deserialize;
 
@@ -31,14 +32,28 @@ pub enum Kind {
     /// long nose, thin lips and a jutting chin on a torso block, arms bent to the belly, under a
     /// red scoria topknot (pukao).
     Moai,
+    /// Alcatraz, the island prison in San Francisco Bay: a long steep-cliffed rock carrying the
+    /// cell house along its crest, the lighthouse on the south summit and the dock and outbuildings.
+    Alcatraz,
+}
+
+/// A feature some landmark kinds add.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Feature {
+    /// Alcatraz seen from afar: the rock, the cell house and the lighthouse only.
+    Far,
 }
 
 /// What a landmark row says.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Params {
     /// Which landmark it is.
     pub kind: Kind,
+    /// The extra features its kind draws.
+    #[serde(default)]
+    pub features: Vec<Feature>,
 }
 
 impl Recipe for Landmark {
@@ -55,10 +70,16 @@ impl Recipe for Landmark {
             Kind::BulldogCafe => figures::bulldog_cafe(bounds, &mut budget, m),
             Kind::DevilsTower => figures::devils_tower(bounds, &mut budget, m),
             Kind::Moai => figures::moai(bounds, &mut budget, m),
+            Kind::Alcatraz => {
+                islands::alcatraz(bounds, p.features.contains(&Feature::Far), &mut budget, m);
+            }
         }
     }
 
-    fn check(_p: &Params) -> Result<(), RecipeError> {
+    fn check(p: &Params) -> Result<(), RecipeError> {
+        if p.features.contains(&Feature::Far) && p.kind != Kind::Alcatraz {
+            return Err(RecipeError::invalid("far is only for Alcatraz"));
+        }
         Ok(())
     }
 }
@@ -98,6 +119,9 @@ mod tests {
     const PARAMS: &str = r#"{ kind = "bulldog_cafe" }"#;
     const TOWER: &str = r#"{ kind = "devils_tower" }"#;
     const MOAI: &str = r#"{ kind = "moai" }"#;
+    const ALCATRAZ: &str = r#"{ kind = "alcatraz" }"#;
+    const FAR: &str = r#"{ kind = "alcatraz", features = ["far"] }"#;
+    const ALCATRAZ_SIZE: [f32; 3] = [43.3, 16.87, 88.7];
     const SIZE: [f32; 3] = [3.9, 4.88, 7.81];
     const TOWER_SIZE: [f32; 3] = [96.7, 93.8, 85.9];
     const MOAI_SIZE: [f32; 3] = [0.22, 1.22, 0.44];
@@ -108,10 +132,22 @@ mod tests {
             recipe_case("bulldog_cafe", PARAMS),
             recipe_case("devils_tower", TOWER),
             recipe_case("moai", MOAI),
+            recipe_case("alcatraz", ALCATRAZ),
+            recipe_case("alcatraz_far", FAR),
+            recipe_case("alcatraz_far_thin", FAR),
+            recipe_case("alcatraz_big", ALCATRAZ),
         ];
         check_recipe::<Landmark>(
             &cases,
-            &[(182, 0), (56, 0), (44, 0)],
+            &[
+                (182, 0),
+                (56, 0),
+                (44, 0),
+                (274, 1),
+                (89, 0),
+                (36, 0),
+                (274, 0),
+            ],
             CheckOpts {
                 fit: Landmark::FIT,
                 closed_solids: false,
@@ -235,5 +271,46 @@ mod tests {
             "front-most corner at height {} of {h}",
             tip[1]
         );
+    }
+
+    /// The mesh of an Alcatraz row in the `ALCATRAZ_SIZE` box at seed 1 and `budget`.
+    fn alcatraz(row: &str, budget: u32) -> stunt_core::world::OpenModelMesh {
+        let site = Site {
+            size: ALCATRAZ_SIZE,
+            seed: 1,
+            budget,
+        };
+        build_row("landmark", toml_row(row), &site).unwrap()
+    }
+
+    #[test]
+    fn the_alcatraz_lighthouse_is_the_highest_point_at_the_south_end() {
+        let mesh = alcatraz(ALCATRAZ, 2000);
+        let top = mesh
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter())
+            .max_by(|a, b| a[1].total_cmp(&b[1]))
+            .unwrap();
+        // Centred on the box, the light stands at the `+z` end.
+        assert!(
+            top[2] > 0.1 * ALCATRAZ_SIZE[2],
+            "highest point z {}",
+            top[2]
+        );
+    }
+
+    #[test]
+    fn alcatraz_far_has_no_outbuildings() {
+        let full = alcatraz(ALCATRAZ, 2000);
+        let far = alcatraz(FAR, 2000);
+        assert!(far.triangles.len() < full.triangles.len() / 2);
+        let brown = |mesh: &stunt_core::world::OpenModelMesh| {
+            mesh.corner_colours
+                .iter()
+                .any(|colours| colours.iter().all(|c| *c == swatch::ROOF_WOOD.0))
+        };
+        assert!(brown(&full), "the full island has no water tower");
+        assert!(!brown(&far), "the far island draws the water tower");
     }
 }
