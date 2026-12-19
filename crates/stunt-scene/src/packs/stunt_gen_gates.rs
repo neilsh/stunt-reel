@@ -233,15 +233,17 @@ fn every_stunt_gen_colour_is_near_the_island_palette() {
 #[test]
 fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
     let blue = blue_snap_entries();
+    let snap = island_snap();
     let mut far: Vec<String> = Vec::new();
     let mut snapped_blue: Vec<String> = Vec::new();
     for &(name, colour) in stunt_gen::colour::swatch::ALL {
         let rgb = colour.0.map(f32::from);
+        // `PALETTE_BAR` is calibrated against the raw Mode 13h palette (`sand3d_gates.rs`).
         let distance = snap_distance(rgb, &MODE_13H_PALETTE);
         if distance > PALETTE_BAR {
             far.push(format!("swatch {name} is {distance} from the palette"));
         }
-        let index = snap_index(rgb, &MODE_13H_PALETTE);
+        let index = snap_index(rgb, &snap);
         if blue.contains(&index) {
             snapped_blue.push(format!("swatch {name} snaps to blue-snap entry {index}"));
         }
@@ -259,7 +261,7 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
                 continue;
             }
             seen.push(*corner);
-            let index = snap_index(corner.map(f32::from), &MODE_13H_PALETTE);
+            let index = snap_index(corner.map(f32::from), &snap);
             if blue.contains(&index) {
                 snapped_blue.push(format!(
                     "prop {:#06X} colour #{:02x}{:02x}{:02x} snaps to blue-snap entry {index}",
@@ -487,6 +489,58 @@ fn near_grey_swatches_draw_distinct_greys() {
         }
     }
     assert!(clashes.is_empty(), "{}", clashes.join("\n"));
+}
+
+/// `TRUNK`, `FOLIAGE`, `FOLIAGE_DARK` and `FOLIAGE_OLIVE` snap under the island palette to
+/// distinct entries outside [`blue_snap_entries`], each staying in its swatch's hue family.
+#[test]
+fn trunk_and_foliage_swatches_snap_distinct_in_hue_family() {
+    let snap = island_snap();
+    let blue = blue_snap_entries();
+    let swatches = [
+        ("TRUNK", stunt_gen::colour::swatch::TRUNK, true),
+        ("FOLIAGE", stunt_gen::colour::swatch::FOLIAGE, false),
+        (
+            "FOLIAGE_DARK",
+            stunt_gen::colour::swatch::FOLIAGE_DARK,
+            false,
+        ),
+        (
+            "FOLIAGE_OLIVE",
+            stunt_gen::colour::swatch::FOLIAGE_OLIVE,
+            false,
+        ),
+    ];
+    let mut snapped: Vec<(&str, usize, (u8, u8, u8))> = Vec::new();
+    let mut failures: Vec<String> = Vec::new();
+    for (name, colour, is_brown) in swatches {
+        let index = snap_index(colour.0.map(f32::from), &snap);
+        let (r, g, b) = snap[index];
+        if blue.contains(&index) {
+            failures.push(format!(
+                "{name} snaps to blue-snap entry {index} ({r},{g},{b})"
+            ));
+        }
+        let in_family = if is_brown {
+            r > g && g >= b
+        } else {
+            g > r && g > b
+        };
+        if !in_family {
+            failures.push(format!(
+                "{name} snaps to entry {index} ({r},{g},{b}), outside its hue family"
+            ));
+        }
+        snapped.push((name, index, (r, g, b)));
+    }
+    for (i, &(a, ia, _)) in snapped.iter().enumerate() {
+        for &(b, ib, _) in &snapped[i + 1..] {
+            if ia == ib {
+                failures.push(format!("{a} and {b} both snap to entry {ia}"));
+            }
+        }
+    }
+    assert!(failures.is_empty(), "{}", failures.join("\n"));
 }
 
 /// Prints each stunt-gen row's id and a hash of its built model, to compare before and after a

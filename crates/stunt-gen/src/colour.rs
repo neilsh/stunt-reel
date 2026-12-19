@@ -161,13 +161,13 @@ pub mod swatch {
     pub const DARK_BLUE: Colour = Colour::rgb(60, 110, 180);
 
     /// Dark bark.
-    pub const TRUNK: Colour = Colour::hex(0x4f_40_37);
+    pub const TRUNK: Colour = Colour::hex(0x52_44_20);
     /// Leaf green.
     pub const FOLIAGE: Colour = Colour::hex(0x4c_6a_1e);
     /// Dark leaf green.
-    pub const FOLIAGE_DARK: Colour = Colour::hex(0x4f_6a_52);
+    pub const FOLIAGE_DARK: Colour = Colour::hex(0x3c_5a_18);
     /// Olive leaf green.
-    pub const FOLIAGE_OLIVE: Colour = Colour::hex(0x5a_6a_3a);
+    pub const FOLIAGE_OLIVE: Colour = Colour::rgb(84, 115, 50);
 
     /// Every named swatch, for gates that measure them against the island palette.
     pub const ALL: &[(&str, Colour)] = &[
