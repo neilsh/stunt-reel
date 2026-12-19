@@ -285,7 +285,7 @@ pub(super) fn giza_pyramid(b: Box3, cap: bool, granite: bool, budget: &mut Budge
 
 /// Randy's Donuts in `b`, the 1952 drive-in in Inglewood, California: a low cream building with a
 /// glazed front under a sloped awning and a brown roof edge, on an asphalt lot, carrying on its
-/// roof the giant donut (about 9 m across) standing on edge, facing the road at `+z`.
+/// roof the giant donut (32 ft, about 10 m, across) standing on edge, facing the road at `+z`.
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn randys_donuts(b: Box3, budget: &mut Budget, m: &mut Model) {
     add_box(m, budget, b, [0.0; 3], [1.0, 0.02, 1.0], swatch::ASPHALT);

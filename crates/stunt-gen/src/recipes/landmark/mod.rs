@@ -68,7 +68,7 @@ pub enum Kind {
     /// the smooth dark granite casing kept at the foot, the smallest).
     GizaPyramid,
     /// Randy's Donuts in Inglewood, California (1952): a drive-in donut shop under a giant donut
-    /// about 9 m across standing on its roof, a cream building with a glazed front and an awning.
+    /// about 10 m (32 ft) across standing on its roof, a cream building with a glazed front and an awning.
     RandysDonuts,
     /// The World Trade Center: the two Twin Towers of lower Manhattan, silver pinstriped
     /// squares with flat roofs on one plaza, the north tower alone carrying an antenna.
