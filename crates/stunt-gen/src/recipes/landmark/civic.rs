@@ -284,7 +284,7 @@ pub(super) fn la_coliseum(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         strip(
-            &loop_at(b, [0.35, 0.45], 0.42),
+            &loop_at(b, [0.35, 0.45], 0.32),
             &loop_at(b, [0.27, 0.41], 0.10),
         ),
         SEAT,
@@ -293,8 +293,8 @@ pub(super) fn la_coliseum(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         strip(
-            &loop_at(b, [0.36, 0.455], 0.42),
-            &loop_at(b, [0.35, 0.45], 0.42),
+            &loop_at(b, [0.36, 0.455], 0.32),
+            &loop_at(b, [0.35, 0.45], 0.32),
         ),
         WALL,
     );
@@ -302,8 +302,8 @@ pub(super) fn la_coliseum(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         strip(
-            &loop_at(b, [0.46, 0.495], 0.80),
-            &loop_at(b, [0.36, 0.455], 0.42),
+            &loop_at(b, [0.46, 0.495], 0.62),
+            &loop_at(b, [0.36, 0.455], 0.32),
         ),
         SEAT.darker(0.1),
     );
@@ -311,7 +311,7 @@ pub(super) fn la_coliseum(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         strip(
-            &loop_at(b, [0.50, 0.50], 0.80),
+            &loop_at(b, [0.50, 0.50], 0.62),
             &loop_at(b, [0.50, 0.50], 0.0),
         ),
         WALL,
@@ -320,13 +320,13 @@ pub(super) fn la_coliseum(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         strip(
-            &loop_at(b, [0.50, 0.50], 0.80),
-            &loop_at(b, [0.46, 0.495], 0.80),
+            &loop_at(b, [0.50, 0.50], 0.62),
+            &loop_at(b, [0.46, 0.495], 0.62),
         ),
         WALL.lighter(0.1),
     );
     // The peristyle at the `-z` end: an arcaded wall carrying the torch tower.
-    if let Some(piece) = part(b, [0.28, 0.0, 0.0], [0.72, 0.62, 0.05]) {
+    if let Some(piece) = part(b, [0.26, 0.0, 0.0], [0.74, 0.90, 0.05]) {
         let detail = Detail::from_budget(budget.0);
         m.try_add(
             budget,
@@ -345,18 +345,29 @@ pub(super) fn la_coliseum(b: Box3, budget: &mut Budget, m: &mut Model) {
             ),
         );
     }
+    // The end pylons of the colonnade, standing clear above the rim.
+    for (x0, x1) in [(0.23, 0.27), (0.73, 0.77)] {
+        add_box(
+            m,
+            budget,
+            b,
+            [x0, 0.0, 0.0],
+            [x1, 0.96, 0.06],
+            WALL.lighter(0.15),
+        );
+    }
     add_box(
         m,
         budget,
         b,
-        [0.47, 0.62, 0.0],
-        [0.53, 0.78, 0.05],
+        [0.46, 0.90, 0.0],
+        [0.54, 0.96, 0.05],
         WALL.lighter(0.08),
     );
     add(
         m,
         budget,
-        upright(b, [0.5, 0.025], [0.78, 0.88], 1.0, 0.0, 6),
+        upright(b, [0.5, 0.025], [0.96, 1.0], 0.8, 0.0, 6),
         swatch::GOLD,
     );
 }
