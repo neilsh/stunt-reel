@@ -97,7 +97,7 @@ pub enum Kind {
     /// Los Angeles City Hall: a wide white podium under a stepped tower with a pyramid roof and a
     /// beacon.
     LaCityHall,
-    /// The United Nations Secretariat, New York (completed 1952): a 154 m, 39-storey slab whose
+    /// The United Nations Secretariat, New York (completed 1950): a 154 m, 39-storey slab whose
     /// broad east and west faces are a blue-green glass curtain wall and whose narrow ends are
     /// blank white Vermont marble, with dark louvred grille bands at the mechanical floors and a
     /// rooftop penthouse.
@@ -113,9 +113,9 @@ pub enum Kind {
     /// mouths, and a smaller third group of shells at the front beside them, all on a broad
     /// granite podium with a wide flight of steps.
     SydneyOperaHouse,
-    /// The Pentagon, Arlington, Virginia (completed 1943, George Bergstrom): the world's largest
-    /// low-rise office building, five concentric pentagonal rings (A to E) of five storeys with
-    /// light courts between them, joined by ten radial corridors, round a pentagonal courtyard
+    /// The Pentagon, Arlington, Virginia (completed 1943, George Bergstrom): one of the world's
+    /// largest office buildings, five concentric pentagonal rings (A to E) of five storeys with
+    /// light courts between them, joined by radial corridors, round a pentagonal courtyard
     /// with a small central plaza; Indiana limestone walls under flat slate-grey roofs.
     Pentagon,
     /// The Taj Mahal, Agra (1632-1653, built for Shah Jahan): a white marble mausoleum on a
@@ -138,13 +138,13 @@ pub enum Kind {
     UnionStation,
     /// The White House, Washington (built 1792-1800, James Hoban): a two-storey sandstone
     /// mansion painted white on a raised basement, its long front of tall windows under a
-    /// balustraded roof, the north portico of six Ionic columns under a triangular pediment,
+    /// balustraded roof, the north portico of four Ionic columns across under a triangular pediment,
     /// the curved south portico, and the lower East and West Wings, on lawns.
     WhiteHouse,
     /// The Los Angeles Memorial Coliseum (opened 1923, John and Donald Parkinson; the Olympic
     /// stadium of 1932 and 1984): a huge elliptical bowl of tiered concrete seating sunk into
-    /// the ground round an oval running track and grass field, its outer wall of arched bays,
-    /// and at the east end the peristyle, a colonnade of round arches carrying the Olympic
+    /// the ground round an oval running track and grass field, its outer wall, and at the
+    /// east end the peristyle, a colonnade of round arches carrying the Olympic
     /// torch.
     LaColiseum,
     /// The Parthenon, Athens (447-432 BC, Iktinos and Kallikrates): a Doric temple of Pentelic
@@ -1310,7 +1310,7 @@ mod tests {
     }
 
     #[test]
-    fn the_white_house_has_six_columns_under_a_pediment_on_the_front() {
+    fn the_white_house_has_four_columns_under_a_pediment_on_the_front() {
         let mesh = built(WHITE_HOUSE, WHITE_HOUSE_SIZE, 1560);
         let [w, h, d] = WHITE_HOUSE_SIZE;
         // The mesh is centred on its box, so the portico columns at share 0.80 sit at
@@ -1322,7 +1322,7 @@ mod tests {
             .collect();
         assert_eq!(
             clusters(&mut xs, 0.02 * w),
-            6,
+            4,
             "front column x values fall into wrong clusters: {xs:?}"
         );
         let pediment = mesh

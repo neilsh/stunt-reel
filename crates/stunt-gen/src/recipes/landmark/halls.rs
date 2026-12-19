@@ -22,7 +22,7 @@ const GLASS_BLUE: Colour = Colour::hex(0x4a_5e_72);
 
 /// The United Nations Secretariat in `b`: a 154 m, 39-storey slab whose broad east and west
 /// faces are a blue-green glass curtain wall and whose narrow ends are blank white Vermont
-/// marble, with dark louvred grille bands at the mechanical floors and a rooftop penthouse.
+/// marble, with dark louvred grille bands across two of the mechanical floors and a rooftop penthouse.
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn un_secretariat(b: Box3, budget: &mut Budget, m: &mut Model) {
     add_box(

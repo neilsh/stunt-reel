@@ -54,7 +54,7 @@ fn closed_loop(b: Box3, points: &[[f32; 2]], y: f32) -> Vec<[f32; 3]> {
 }
 
 /// The Pentagon in `b`: five concentric pentagonal rings (A to E) of five storeys with light
-/// courts between them, joined by ten radial corridors, round a pentagonal courtyard with a
+/// courts between them, joined by radial corridors, round a pentagonal courtyard with a
 /// small central plaza; Indiana limestone walls under flat slate-grey roofs.
 pub(super) fn pentagon(b: Box3, budget: &mut Budget, m: &mut Model) {
     add_tier(

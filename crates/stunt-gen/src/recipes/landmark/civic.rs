@@ -133,8 +133,8 @@ pub(super) fn union_station(b: Box3, budget: &mut Budget, m: &mut Model) {
 }
 
 /// The White House, Washington (`b` is x-long, its north portico on `+z`): a two-storey
-/// sandstone mansion painted white on a raised basement under a balustraded roof, the north
-/// portico of six Ionic columns under a triangular pediment, the curved south portico, and
+/// sandstone mansion painted white on a raised basement under a parapet roof, the north
+/// portico of four Ionic columns across under a triangular pediment, the curved south portico, and
 /// the lower East and West Wings, on lawns.
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn white_house(b: Box3, budget: &mut Budget, m: &mut Model) {
@@ -187,8 +187,8 @@ pub(super) fn white_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.80, 0.61, 0.70],
         white.darker(0.12),
     );
-    // The north portico: six columns under an entablature and a triangular pediment.
-    for x in [0.36, 0.416, 0.472, 0.528, 0.584, 0.64] {
+    // The north portico: four columns across under an entablature and a triangular pediment.
+    for x in [0.37, 0.457, 0.543, 0.63] {
         add(
             m,
             budget,
@@ -260,7 +260,7 @@ fn loop_at(b: Box3, half: [f32; 2], y: f32) -> Vec<[f32; 3]> {
 
 /// The Los Angeles Memorial Coliseum (`b` is z-long, the peristyle at the `-z` end): a huge
 /// elliptical bowl of tiered concrete seating round an oval running track and grass field,
-/// its outer wall of arched bays, and at the east end the peristyle, a colonnade of round
+/// its outer wall, and at the east end the peristyle, a colonnade of round
 /// arches carrying the Olympic torch.
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn la_coliseum(b: Box3, budget: &mut Budget, m: &mut Model) {
