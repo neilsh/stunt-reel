@@ -45,6 +45,26 @@ Look at the game shape on each sheet and write one line per group of ids: what i
 Those lines become your recipe's `kind` values.
 Prop-sheet and `shape-views` pictures are for looking at, not measuring.
 
+### Before you call a shape uncertain or ask Neil
+
+Run these checks first; in the 2026-12-19 review of the uncertain game shapes, several were settled by one of them.
+
+1. Neighbours:
+   for a shape no film draws or whose kind is unclear, put the ids `id-3` to `id+3` on one sheet beside it.
+   `mise run prop-sheet -- --ids <ids>` draws only ids that have a `data/open/props/` row and drops the rest without an error, so check its "N props" count; for an id with no row use `stuntreel shape-views --archive <SUPERSET.ALL> --shapes <first>..=<last> --out <dir>` ([inspect a shape](inspect-a-shape.md)).
+   Near and far level-of-detail twins can sit on nearby ids, up to three apart, such as `0x05BB` beside `0x05B9`, `0x046E` beside `0x046D` or `0x0246` beside `0x0249`.
+   A twin usually takes its neighbour's recipe row and kind.
+2. Both faces of a flat sign or board:
+   look at `front` (from `+z`) and at `back` (from `-z`), because lettering can be on the face the default views never show, as on the ferry sign `0x0390`, whose words are on `-z`.
+   The blind grade's `same-lettering` verdict, defined in [Likeness](../open-models/README.md#likeness), is the risk.
+3. An `iso` view of a 3D prop:
+   add `iso` (from `+x, +y, +z`) before asking, because orthographic views can hide structure that a three-quarter view shows, such as the bucket and shovel of the sandbox `0x3F37` or the crossbar and rope of the gallows `0x4036`.
+4. Films:
+   look for the id in the `shapes` column of [`data/films/catalogue.csv`](../../data/films/catalogue.csv) and show a frame with the question (`mise run open-compare`, § 8), checking the row's `hosting` column before linking a film.
+   `open-compare` prints "not on screen in catalogued films" for a shape no film draws.
+
+`--views` defaults to `top,side,front`; the `back` and `iso` views of items 2 and 3 are not in `shape-views` yet, which accepts only `top`, `side` and `front`.
+
 ## 4. Write the row contract
 
 A row names what the object is and the recipe decides how to build it.
@@ -199,6 +219,7 @@ A line that does not apply says `none` and why; the reviewer sends back a plan w
 
 - **Boundary:** Neil, 2026-12-17, in the project thread; ADR 0072 is the freeze.
 - **Names:** #2657 (the rename), #2638 (the recipes folder), #2576 (kind-only `building`).
+- **Neighbour, back-face, `iso` and film checks:** the 2026-12-19 planning of the eight `area:stunt-gen` issues #2273, #2332, #2333, #2345, #2354, #2355, #2361 and #2362 with Neil: many uncertain 0-film shapes were far-LOD twins of a nearby id (#2345's decisions), and `0x3F37` and `0x4036` were confirmed on a three-quarter view (#2362 and #2361's decisions).
 - **Sample rows and row contract:** #2740, #2559, #2507.
 - **Grading:** #2509 and #2739.
 - **Budget:** #2510.
