@@ -1,4 +1,19 @@
 [[recipe]]
+id = 0x0417                    # highway overpass: level road over a railed deck, gap beneath
+recipe = "ramp"
+params = { kind = "overpass", style = "ne_sw" }
+
+[[recipe]]
+id = 0x041A                    # road rising on a grass bank along a diagonal
+recipe = "ramp"
+params = { kind = "skew", front = "n", style = "ne_sw" }
+
+[[recipe]]
+id = 0x0429                    # road rising on a grass bank along the box
+recipe = "ramp"
+params = { kind = "straight", front = "w" }
+
+[[recipe]]
 id = 0x06F9                    # ramp up to a low patchwork-topped block
 recipe = "ramp"
 seed = 1785
