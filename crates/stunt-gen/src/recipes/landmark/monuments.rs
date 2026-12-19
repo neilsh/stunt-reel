@@ -291,13 +291,32 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.46, 0.12],
         [0.50, 0.30],
         [0.50, 0.50],
-        [0.52, 0.66],
-        [0.07, 0.66],
+        [0.52, 0.62],
+        [0.36, 0.67],
+        [0.07, 0.72],
     ];
     add_side(m, budget, b, &body, [0.24, 0.76], rock);
+    // The flanks slope out toward the ground, as the lion's sides do.
+    add_taper(
+        m,
+        budget,
+        b,
+        [0.20, 0.07, 0.04],
+        [0.80, 0.50, 0.64],
+        [0.12, 0.12, 0.0, 0.0],
+        rock.darker(0.05),
+    );
     // The forepaws, stretched out in front with a gap between them, and their toes.
     for (lo, hi) in [(0.27, 0.40), (0.60, 0.73)] {
-        add_box(m, budget, b, [lo, 0.07, 0.60], [hi, 0.20, 1.0], rock);
+        add_taper(
+            m,
+            budget,
+            b,
+            [lo, 0.07, 0.60],
+            [hi, 0.20, 1.0],
+            [0.1, 0.1, 0.0, 0.45],
+            rock,
+        );
         add_box(
             m,
             budget,
@@ -308,23 +327,32 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
         );
     }
     // The curled tail along the right haunch.
-    add_box(
+    add_taper(
         m,
         budget,
         b,
         [0.74, 0.07, 0.04],
         [0.80, 0.30, 0.30],
+        [0.3, 0.0, 0.0, 0.5],
         rock.lighter(0.06),
     );
     // The neck, and the back of the headdress falling behind it.
-    add_box(m, budget, b, [0.38, 0.48, 0.52], [0.62, 0.66, 0.70], rock);
+    add_taper(
+        m,
+        budget,
+        b,
+        [0.38, 0.48, 0.52],
+        [0.62, 0.66, 0.70],
+        [0.1, 0.1, 0.0, 0.0],
+        rock,
+    );
     add_taper(
         m,
         budget,
         b,
         [0.34, 0.56, 0.44],
         [0.66, 0.84, 0.56],
-        [0.0, 0.0, 0.0, 0.0],
+        [0.1, 0.1, 0.5, 0.0],
         rock.darker(0.08),
     );
     // The face: broad brow and cheeks over a narrower jaw, a blunt stub where the nose was
@@ -412,10 +440,11 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.53, 0.622, 0.752],
         skin,
     );
-    // The weathered strata of the body, bands of harder and softer layers along both flanks.
+    // The weathered strata of the body, bands of harder and softer layers following the flanks.
     for k in 0..4 {
         let y = 0.14 + 0.09 * k as f32;
-        for (lo, hi) in [(0.232, 0.24), (0.76, 0.768)] {
+        let edge = (0.20 + 0.072 * (y - 0.07) / 0.43).min(0.24);
+        for (lo, hi) in [(edge - 0.004, edge + 0.012), (0.988 - edge, 1.004 - edge)] {
             add_box(
                 m,
                 budget,
@@ -426,25 +455,37 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
             );
         }
     }
-    // The nemes' wings, flaring out behind the face and ridged in horizontal folds.
-    for (lo, hi, ridge) in [(0.29, 0.35, 0.285), (0.65, 0.71, 0.705)] {
+    // The nemes' wings, flaring out behind the face with their outer edges sloping and ridged in
+    // horizontal folds.
+    for (lo, hi, left) in [(0.29, 0.35, true), (0.65, 0.71, false)] {
+        let insets = if left {
+            [0.5, 0.0, 0.1, 0.1]
+        } else {
+            [0.0, 0.5, 0.1, 0.1]
+        };
         add_taper(
             m,
             budget,
             b,
             [lo, 0.62, 0.50],
             [hi, 0.90, 0.68],
-            [0.0, 0.0, 0.1, 0.1],
+            insets,
             rock,
         );
         for k in 0..5 {
             let y = 0.65 + 0.05 * k as f32;
+            let slide = 0.03 * (y - 0.62) / 0.28;
+            let (x0, x1) = if left {
+                (lo + slide - 0.004, lo + slide + 0.01)
+            } else {
+                (hi - slide - 0.01, hi - slide + 0.004)
+            };
             add_box(
                 m,
                 budget,
                 b,
-                [ridge, y, 0.52],
-                [ridge + 0.01, y + 0.018, 0.66],
+                [x0, y, 0.52],
+                [x1, y + 0.018, 0.66],
                 rock.darker(0.2),
             );
         }
@@ -457,28 +498,30 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
         b,
         [0.33, 0.82, 0.46],
         [0.67, 1.0, 0.76],
-        [0.1, 0.1, 0.0, 0.0],
+        [0.2, 0.2, 0.15, 0.2],
         rock,
     );
     for k in 0..5 {
         let y = 0.835 + 0.032 * k as f32;
-        let half = 0.17 - 0.034 * (y - 0.82) / 0.18 - 0.012;
+        let half = 0.17 - 0.068 * (y - 0.82) / 0.18 - 0.012;
+        let front = 0.76 - 0.2 * 0.30 * (y - 0.82) / 0.18;
         add_box(
             m,
             budget,
             b,
-            [0.5 - half, y, 0.755],
-            [0.5 + half, y + 0.012, 0.766],
+            [0.5 - half, y, front - 0.004],
+            [0.5 + half, y + 0.012, front + 0.007],
             rock.darker(0.2),
         );
     }
     for (lo, hi) in [(0.33, 0.41), (0.59, 0.67)] {
-        add_box(
+        add_taper(
             m,
             budget,
             b,
             [lo, 0.52, 0.66],
             [hi, 0.84, 0.74],
+            [0.2, 0.2, 0.0, 0.0],
             rock.lighter(0.1),
         );
         for x in [lo + 0.02, lo + 0.05] {
