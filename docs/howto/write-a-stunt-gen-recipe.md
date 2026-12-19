@@ -86,7 +86,7 @@ Check one id on the sheet before writing the others.
 ### Delegate the code
 
 Once each kind's pieces are chosen, write them as a table of solids, box shares and colours, one row per piece in budget order, and hand the code, rows and tests to the `light` model through [opencode](../harness/opencode.md#delegating) ([models](../harness/models.md)).
-When the brief also retires an `open_model_gen` generator, list every touched crate's `cargo clippy -p <crate> --all-targets` in its checks: in #2802 the `light` model ran the listed ones and left a `stunt-core` lint.
+When the brief also retires an `open_model_gen` generator, list every touched crate's `cargo clippy -p <crate> --all-targets` in its checks: in #2802 a delegate ran the listed ones and left a `stunt-core` lint ([models](../harness/models.md#notes)).
 The trial behind this is in [models](../harness/models.md#notes).
 The table, the pictures, the grade and the review stay with the lead.
 
