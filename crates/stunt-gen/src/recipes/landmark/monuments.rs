@@ -313,37 +313,61 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
         b,
         [0.34, 0.56, 0.44],
         [0.66, 0.84, 0.56],
-        [0.0, 0.0, 0.0, 0.3],
+        [0.0, 0.0, 0.0, 0.0],
         rock.darker(0.08),
     );
-    // The face, with the nose long gone, eyes and mouth in shadow.
+    // The face: broad brow and cheeks over a narrower jaw, a blunt stub where the nose was
+    // broken off, a brow ridge shading the eyes, full lips and a chin.
+    let skin = rock.lighter(0.05);
+    let shade = rock.darker(0.55);
+    add_box(m, budget, b, [0.42, 0.72, 0.58], [0.58, 0.84, 0.74], skin);
+    add_taper(
+        m,
+        budget,
+        b,
+        [0.43, 0.62, 0.60],
+        [0.57, 0.72, 0.74],
+        [0.08, 0.08, 0.0, 0.0],
+        skin,
+    );
     add_box(
         m,
         budget,
         b,
-        [0.41, 0.62, 0.58],
-        [0.59, 0.84, 0.74],
-        rock.lighter(0.05),
+        [0.48, 0.68, 0.74],
+        [0.52, 0.76, 0.765],
+        skin.darker(0.08),
     );
-    for (lo, hi) in [(0.43, 0.48), (0.52, 0.57)] {
-        add_box(
-            m,
-            budget,
-            b,
-            [lo, 0.74, 0.735],
-            [hi, 0.765, 0.75],
-            rock.darker(0.55),
-        );
+    add_box(
+        m,
+        budget,
+        b,
+        [0.43, 0.775, 0.735],
+        [0.57, 0.795, 0.75],
+        rock.lighter(0.12),
+    );
+    for (lo, hi) in [(0.435, 0.475), (0.525, 0.565)] {
+        add_box(m, budget, b, [lo, 0.753, 0.74], [hi, 0.773, 0.746], shade);
     }
     add_box(
         m,
         budget,
         b,
-        [0.46, 0.64, 0.735],
-        [0.54, 0.655, 0.75],
-        rock.darker(0.5),
+        [0.455, 0.645, 0.74],
+        [0.545, 0.665, 0.752],
+        rock.lighter(0.14),
     );
-    // The nemes: the broad striped cloth over the crown, and the two lappets down the chest.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.455, 0.665, 0.745],
+        [0.545, 0.672, 0.752],
+        shade,
+    );
+    add_box(m, budget, b, [0.47, 0.62, 0.74], [0.53, 0.645, 0.75], skin);
+    // The nemes: the cloth over the crown with its stripes following its slope, and the two
+    // lappets falling either side of the face onto the chest.
     add_taper(
         m,
         budget,
@@ -353,14 +377,15 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.1, 0.1, 0.0, 0.0],
         rock,
     );
-    for k in 0..4 {
-        let y = 0.84 + 0.04 * k as f32;
+    for k in 0..5 {
+        let y = 0.835 + 0.032 * k as f32;
+        let half = 0.17 - 0.034 * (y - 0.82) / 0.18 - 0.012;
         add_box(
             m,
             budget,
             b,
-            [0.345, y, 0.465],
-            [0.655, y + 0.015, 0.755],
+            [0.5 - half, y, 0.755],
+            [0.5 + half, y + 0.012, 0.766],
             rock.darker(0.2),
         );
     }
@@ -373,14 +398,13 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
             [hi, 0.84, 0.74],
             rock.lighter(0.1),
         );
-        for k in 0..3 {
-            let y = 0.55 + 0.08 * k as f32;
+        for x in [lo + 0.02, lo + 0.05] {
             add_box(
                 m,
                 budget,
                 b,
-                [lo - 0.005, y, 0.665],
-                [hi + 0.005, y + 0.02, 0.745],
+                [x, 0.52, 0.74],
+                [x + 0.012, 0.82, 0.748],
                 rock.darker(0.2),
             );
         }
