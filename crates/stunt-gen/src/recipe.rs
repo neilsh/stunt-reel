@@ -238,6 +238,8 @@ register_recipes!(
     crate::recipes::building::Building,
     crate::recipes::channel::Channel,
     crate::recipes::fence::Fence,
+    crate::recipes::flat_tile::FlatTile,
+    crate::recipes::grounds::Grounds,
     crate::recipes::islet::Islet,
     crate::recipes::landmark::Landmark,
     crate::recipes::monument::Monument,
@@ -245,6 +247,7 @@ register_recipes!(
     crate::recipes::pole::Pole,
     crate::recipes::ramp::Ramp,
     crate::recipes::signboard::Signboard,
+    crate::recipes::stadium::Stadium,
     crate::recipes::tree::Tree,
     crate::recipes::wall::Wall,
 );
@@ -432,6 +435,8 @@ mod tests {
                 "building",
                 "channel",
                 "fence",
+                "flat_tile",
+                "grounds",
                 "islet",
                 "landmark",
                 "monument",
@@ -439,6 +444,7 @@ mod tests {
                 "pole",
                 "ramp",
                 "signboard",
+                "stadium",
                 "tree",
                 "wall",
             ]

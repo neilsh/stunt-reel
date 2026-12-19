@@ -3,8 +3,10 @@
 group = "ground-fill"
 
 [[prop]]
+id = 0x0227
+
+[[prop]]
 id = 0x02AA
-generator = "flat:plan:field@p0,0/29,7/34,17/40,25/42,43/38,48/33,48/24,42/12,19:water@p25,25/27,19/29,21/33,16/36,15/40,25/42,36/42,42/38,42/32,39/30,30:grey@p41,25/48,30/46,31/42,31"
 
 [[prop]]
 id = 0x0325
@@ -172,6 +174,9 @@ generator = "flat:fill:dark"
 [[prop]]
 id = 0x05C3
 generator = "flat:fill:moss"
+
+[[prop]]
+id = 0x05F6
 
 [[prop]]
 id = 0x0609

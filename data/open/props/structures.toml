@@ -23,10 +23,6 @@ solid = true
 generator = "stadium:hall:plain"
 
 [[prop]]
-id = 0x021D
-generator = "stadium:bowl:blue:brown"
-
-[[prop]]
 id = 0x022A
 min = [1.9, 7.9, -16.0]
 max = [2.0, 16.0, 16.0]
@@ -151,12 +147,6 @@ generator = "fence:rail"
 [[prop]]
 id = 0x0265
 solid = true
-generator = "stadium:bowl:blue:green:rim"
-
-[[prop]]
-id = 0x0266
-solid = true
-generator = "stadium:bowl:blue:green:rim"
 
 [[prop]]
 id = 0x0267
@@ -164,50 +154,16 @@ solid = true
 generator = "stadium:seats"
 
 [[prop]]
-id = 0x0269
-solid = true
-generator = "stadium:bowl:blue:green"
-
-[[prop]]
-id = 0x026A
-solid = true
-generator = "stadium:bowl:blue:green"
-
-[[prop]]
-id = 0x026B
-solid = true
-generator = "stadium:bowl:blue:green:rim"
-
-[[prop]]
 id = 0x026C
 solid = true
-generator = "stadium:stand"
-
-[[prop]]
-id = 0x026D
-solid = true
-generator = "stadium:stand"
 
 [[prop]]
 id = 0x026E
 solid = true
-generator = "stadium:stand"
-yaw = 2
-
-[[prop]]
-id = 0x026F
-solid = true
-generator = "stadium:stand"
 
 [[prop]]
 id = 0x0270
 solid = true
-generator = "stadium:stand"
-
-[[prop]]
-id = 0x0271
-solid = true
-generator = "stadium:stand"
 
 [[prop]]
 id = 0x02A7
@@ -425,15 +381,6 @@ min = [-20.0, 0.0, -8.0]
 max = [20.0, 9.0, 8.0]
 solid = true
 generator = "bridge:piers"
-
-[[prop]]
-id = 0x0376
-solid = true
-generator = "stadium:bowl:brown:pitch"
-
-[[prop]]
-id = 0x0377
-generator = "stadium:bowl:brown:pitch"
 
 [[prop]]
 id = 0x0378
