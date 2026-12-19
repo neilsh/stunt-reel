@@ -146,11 +146,15 @@ generator = "vehicle:box_car:grey"
 
 [[prop]]
 id = 0x416A
+min = [-0.37, 0.0, -1.83]
+max = [0.37, 1.22, 1.83]
 class = "train"
 generator = "vehicle:box_car:brown"
 
 [[prop]]
 id = 0x416B
+min = [-0.37, 0.0, -1.83]
+max = [0.37, 1.22, 1.83]
 class = "train"
 generator = "vehicle:box_car:grey"
 
@@ -161,5 +165,7 @@ generator = "vehicle:box_car:black"
 
 [[prop]]
 id = 0x416D
+min = [-0.37, 0.0, -1.83]
+max = [0.37, 1.22, 1.83]
 class = "train"
 generator = "vehicle:tank_car:grey"
