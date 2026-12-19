@@ -8,8 +8,8 @@
 
 use super::geometry::hexahedron;
 use super::{
-    CREAM, GRASS, HANGAR_OLIVE, ISLAND_ROCK, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED,
-    WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE, area_squared, cuboid, tri,
+    CREAM, GRASS, ISLAND_ROCK, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED, WALL_BRICK, WALL_GREY,
+    WALL_TAN, WALL_WHITE, area_squared, cuboid, tri,
 };
 
 /// The mesh for the landmark generator `name`, or `None` for another name.
@@ -20,14 +20,9 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "landmark:pyramid" => smooth_pyramid(m),
         "landmark:tower:dome" => dome_tower(m),
         "landmark:observatory" => observatory(m),
-        "landmark:hall:dome" => dome_hall(m),
-        "landmark:hall:columns" => column_hall(m),
         "landmark:pagoda" => pagoda(m),
-        "landmark:stadium" => stadium(m),
-        "landmark:ring:5" => pentagon_ring(m),
         "landmark:stones" => stones(m),
         "landmark:platform:oil" => oil_platform(m),
-        "landmark:shells" => shells(m),
         _ => return None,
     }
     Some(mesh)
@@ -150,47 +145,6 @@ fn observatory(mesh: &mut OpenModelMesh) {
     dome(mesh, (0.5, 0.5), 0.4, 0.45, 0.55, WALL_WHITE);
 }
 
-/// The domed hall: a square hall under a central dome, a slender tower at each corner.
-fn dome_hall(mesh: &mut OpenModelMesh) {
-    cuboid(mesh, [0.12, 0.0, 0.12], [0.88, 0.45, 0.88], WALL_WHITE);
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.26, 0.26),
-        (0.45, 0.55),
-        12,
-        0.0,
-        WALL_WHITE,
-    );
-    dome(mesh, (0.5, 0.5), 0.26, 0.55, 0.37, WALL_WHITE);
-    cuboid(mesh, [0.48, 0.92, 0.48], [0.52, 1.0, 0.52], HANGAR_OLIVE);
-    for (x, z) in [(0.05, 0.06), (0.95, 0.06), (0.05, 0.94), (0.95, 0.94)] {
-        frustum(mesh, (x, z), (0.05, 0.05), (0.0, 0.7), 8, 0.0, WALL_WHITE);
-        frustum(mesh, (x, z), (0.05, 0.0), (0.7, 0.82), 8, 0.0, WALL_WHITE);
-    }
-}
-
-/// The column hall: a plinth, a row of columns on each side and a flat roof slab.
-fn column_hall(mesh: &mut OpenModelMesh) {
-    cuboid(mesh, [0.0, 0.0, 0.0], [1.0, 0.12, 1.0], WALL_GREY);
-    cuboid(mesh, [0.2, 0.12, 0.2], [0.8, 0.82, 0.8], WALL_GREY);
-    for k in 0..6u8 {
-        let x = 0.08 + 0.168 * f32::from(k);
-        for z in [0.08, 0.92] {
-            frustum(
-                mesh,
-                (x, z),
-                (0.045, 0.045),
-                (0.12, 0.82),
-                8,
-                0.0,
-                WALL_WHITE,
-            );
-        }
-    }
-    cuboid(mesh, [0.0, 0.82, 0.0], [1.0, 1.0, 1.0], WALL_WHITE);
-}
-
 /// The pagoda: a walled base and three shrinking tiers, each under a flared hipped roof.
 fn pagoda(mesh: &mut OpenModelMesh) {
     cuboid(mesh, [0.1, 0.0, 0.1], [0.9, 0.3, 0.9], WALL_BRICK);
@@ -199,57 +153,6 @@ fn pagoda(mesh: &mut OpenModelMesh) {
     pyramid_frustum(mesh, [0.12, 0.62, 0.12], [0.88, 0.74, 0.88], 0.3, GRASS);
     cuboid(mesh, [0.35, 0.74, 0.35], [0.65, 0.84, 0.65], GRASS);
     pyramid(mesh, [0.22, 0.84, 0.22], [0.78, 1.0, 0.78], GRASS);
-}
-
-/// The stadium: an oval ring of raked stands around an open pitch.
-fn stadium(mesh: &mut OpenModelMesh) {
-    const SEGMENTS: usize = 16;
-    #[expect(clippy::cast_precision_loss, reason = "segment is at most 16")]
-    let at = |segment: usize, inner: bool| -> [f32; 2] {
-        let angle = core::f32::consts::TAU * segment as f32 / SEGMENTS as f32;
-        let (sin, cos) = angle.sin_cos();
-        let scale = if inner { 0.62 } else { 1.0 };
-        [0.5 + 0.5 * scale * cos, 0.5 + 0.5 * scale * sin]
-    };
-    for segment in 0..SEGMENTS {
-        let next = segment + 1;
-        hexahedron(
-            mesh,
-            |i, j, k| {
-                let [x, z] = at(if k { segment } else { next }, !i);
-                let y = match (j, i) {
-                    (false, _) => 0.0,
-                    (true, false) => 0.35,
-                    (true, true) => 1.0,
-                };
-                [x, y, z]
-            },
-            WALL_GREY,
-        );
-    }
-    cuboid(mesh, [0.25, 0.0, 0.25], [0.75, 0.02, 0.75], GRASS);
-}
-
-/// The pentagonal ring: five low trapezoid blocks around an open court.
-fn pentagon_ring(mesh: &mut OpenModelMesh) {
-    let at = |corner: usize, inner: bool| -> [f32; 2] {
-        #[expect(clippy::cast_precision_loss, reason = "corner is at most 5")]
-        let angle = -core::f32::consts::FRAC_PI_2 + core::f32::consts::TAU * corner as f32 / 5.0;
-        let (sin, cos) = angle.sin_cos();
-        let radius = if inner { 0.3 } else { 0.5 };
-        [0.5 + radius * cos, 0.5 + radius * sin]
-    };
-    for corner in 0..5 {
-        hexahedron(
-            mesh,
-            |i, j, k| {
-                let [x, z] = at(if k { corner } else { corner + 1 }, !i);
-                [x, if j { 1.0 } else { 0.0 }, z]
-            },
-            WALL_GREY,
-        );
-    }
-    cuboid(mesh, [0.38, 0.0, 0.38], [0.62, 0.1, 0.62], GRASS);
 }
 
 /// The standing stones: three upright slabs along `x`.
@@ -270,27 +173,6 @@ fn oil_platform(mesh: &mut OpenModelMesh) {
     cuboid(mesh, [0.05, 0.52, 0.1], [0.4, 0.68, 0.55], WALL_WHITE);
     pyramid_frustum(mesh, [0.55, 0.52, 0.35], [0.85, 0.96, 0.65], 0.4, STEEL_RED);
     cuboid(mesh, [0.69, 0.96, 0.49], [0.71, 1.0, 0.51], STEEL_RED);
-}
-
-/// The shells: two tilted pointed shells in a row along `x`, opening toward `+z`.
-fn shells(mesh: &mut OpenModelMesh) {
-    cuboid(mesh, [0.0, 0.0, 0.0], [1.0, 0.1, 1.0], WALL_GREY);
-    for (x0, x1, top) in [(0.02, 0.49, 1.0), (0.51, 0.98, 0.9)] {
-        hexahedron(
-            mesh,
-            |i, j, k| {
-                let x = if i { x1 } else { x0 };
-                let (y, z) = match (j, k) {
-                    (false, false) => (0.1, 0.1),
-                    (false, true) => (0.1, 0.9),
-                    (true, false) => (top, 0.2),
-                    (true, true) => (0.1 + (top - 0.1) * 0.3, 0.98),
-                };
-                [x, y, z]
-            },
-            WALL_WHITE,
-        );
-    }
 }
 
 #[cfg(test)]
@@ -339,17 +221,6 @@ mod tests {
             let (lo, hi) = bounds(&mesh(name).expect("landmark"));
             assert!(hi[0] - lo[0] >= hi[2] - lo[2], "{name} is longer in z");
         }
-    }
-
-    #[test]
-    fn a_stadium_is_open_in_the_middle() {
-        let mesh = mesh("landmark:stadium").expect("stadium");
-        let high_middle = mesh
-            .triangles
-            .iter()
-            .flat_map(|(t, _)| t.iter())
-            .any(|c| (0.3..0.7).contains(&c[0]) && (0.3..0.7).contains(&c[2]) && c[1] > 0.05);
-        assert!(!high_middle, "the pitch is open to the sky");
     }
 
     #[test]

@@ -1038,7 +1038,6 @@ solid = true
 [[prop]]
 id = 0x4022
 solid = true
-generator = "landmark:stadium"
 
 [[prop]]
 id = 0x4023
@@ -1127,12 +1126,10 @@ solid = true
 [[prop]]
 id = 0x405B
 solid = true
-generator = "landmark:hall:columns"
 
 [[prop]]
 id = 0x405C
 solid = true
-generator = "landmark:ring:5"
 
 [[prop]]
 id = 0x4063
@@ -1207,12 +1204,10 @@ generator = "landmark:stones"
 [[prop]]
 id = 0x4080
 solid = true
-generator = "landmark:shells"
 
 [[prop]]
 id = 0x4081
 solid = true
-generator = "landmark:hall:dome"
 
 [[prop]]
 id = 0x4089
