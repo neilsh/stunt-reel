@@ -103,6 +103,8 @@ One task per file in [`docs/howto/`](howto/):
 - [Catalog the stock shapes](howto/catalog-the-stock-shapes.md): names, polygon kinds, colour families and screen coverage in the vault films
 - [Validate the format catalog against the corpus](howto/validate-formats-against-the-corpus.md)
 - [Run the GPU tests](howto/run-the-gpu-tests.md) under the per-test hang deadline
+- [Run the gate under a harness deadline](howto/run-the-gate-under-a-harness-deadline.md): the scoped half for a capped call
+- [Verify a site release](howto/verify-a-site-release.md): check the Pages attestation of `SHA256SUMS` or the SBOM
 - [Set up the cloud environment](howto/set-up-the-cloud-environment.md): the R2 read token, the setup script and rotating the token
 - [Publish cloud archives](howto/publish-cloud-archives.md): pack and upload the pinned game archives
 - [Take down a hosted film](howto/take-down-a-hosted-film.md): hold a community film script off the site
