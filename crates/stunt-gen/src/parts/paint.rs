@@ -40,11 +40,11 @@ pub enum Paint {
     Sage,
     /// Leaf green.
     Green,
-    /// Sky blue.
+    /// Sky blue; a level face in blue draws as water, so keep it off roofs and decks.
     Blue,
     /// Blue-grey slate.
     Slate,
-    /// Dark navy blue.
+    /// Dark navy blue; a level face in blue draws as water, so keep it off roofs and decks.
     Navy,
     /// Bluish dark grey.
     NavyGrey,
@@ -106,6 +106,7 @@ impl Paint {
             Self::Navy => swatch::DARK_BLUE.darker(0.3),
             Self::NavyGrey => swatch::NAVY_GREY,
             Self::Desert => swatch::DESERT,
+            // No swatch role is purple, so mauve mixes two.
             Self::Mauve => mix(swatch::RED, swatch::BLUE),
         }
     }

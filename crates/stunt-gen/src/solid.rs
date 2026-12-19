@@ -1347,8 +1347,8 @@ pub fn strip(left: &[[f32; 3]], right: &[[f32; 3]]) -> Solid {
 
 /// A closed faceted `sides`-gon bar of radius `r` from `a` to `b`, both ends capped.
 ///
-/// `sides` below 3 is read as 3. `a == b`, a non-positive or non-finite radius, or a non-finite
-/// end gives an empty solid.
+/// `sides` below 3 is read as 3. Ends closer than `1e-6` metres, a non-positive or non-finite
+/// radius, or a non-finite end gives an empty solid.
 #[must_use]
 pub fn rod(a: [f32; 3], b: [f32; 3], r: f32, sides: usize) -> Solid {
     let delta = sub(b, a);

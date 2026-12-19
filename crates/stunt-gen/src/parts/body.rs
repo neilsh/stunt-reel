@@ -7,6 +7,8 @@ use crate::solid::{Caps, SideShading, Solid, facing, taper_sides};
 use crate::space::{Box3, BoxFace, FaceFrame, Frame, Side};
 
 /// One cross-section of a lofted vehicle body, as shares of its box.
+///
+/// All three widths zero make a stem from `y0` to `y1`, or a pole when `y0 == y1` (a nose).
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Section {
     /// Length share: 0 is the tail (`b.min().z`), 1 the nose (`b.max().z`).
