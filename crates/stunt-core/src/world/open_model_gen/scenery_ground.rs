@@ -316,20 +316,6 @@ const TABLE: &[(&str, &[Piece])] = &[
         ],
     ),
     (
-        "scenery:slab:ell",
-        &[
-            Slab(rect!(0.0, 0.0, 1.0, 0.25), 0.0, 1.0, 1.0, HANGAR_OLIVE),
-            Slab(rect!(0.0, 0.25, 0.25, 1.0), 0.0, 1.0, 1.0, HANGAR_OLIVE),
-            Slab(
-                &[[0.25, 0.25], [0.5, 0.25], [0.25, 0.45]],
-                0.0,
-                1.0,
-                1.0,
-                HANGAR_OLIVE,
-            ),
-        ],
-    ),
-    (
         "scenery:patches:scrub",
         &[
             Slab(

@@ -208,11 +208,6 @@ solid = true
 generator = "scenery:roads:sparse:2"
 
 [[prop]]
-id = 0x0463
-solid = true
-generator = "scenery:slab:ell"
-
-[[prop]]
 id = 0x0464
 solid = true
 generator = "scenery:rubble:olive:t"
