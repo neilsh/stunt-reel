@@ -245,6 +245,7 @@ register_recipes!(
     crate::recipes::pole::Pole,
     crate::recipes::ramp::Ramp,
     crate::recipes::signboard::Signboard,
+    crate::recipes::stadium::Stadium,
     crate::recipes::tree::Tree,
     crate::recipes::wall::Wall,
 );
@@ -439,6 +440,7 @@ mod tests {
                 "pole",
                 "ramp",
                 "signboard",
+                "stadium",
                 "tree",
                 "wall",
             ]

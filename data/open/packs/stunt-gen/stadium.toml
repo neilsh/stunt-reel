@@ -1,0 +1,22 @@
+# Stadium rows (#2346): a ballfield, a bowl and a stand, sampled first.
+
+# ballfield with corner seats, home plate to the north
+[[recipe]]
+id = 0x0266
+recipe = "stadium"
+yaw = 0
+params = { kind = "ballfield", style = "blue", front = "n" }
+
+# bowl with a gate, goalposts, a diamond and floodlights
+[[recipe]]
+id = 0x0269
+recipe = "stadium"
+yaw = 0
+params = { kind = "bowl", style = "blue", front = "s", features = ["gate", "goalposts", "diamond", "floodlights"] }
+
+# stand facing west to its field
+[[recipe]]
+id = 0x026D
+recipe = "stadium"
+yaw = 0
+params = { kind = "stand", style = "blue", front = "w" }
