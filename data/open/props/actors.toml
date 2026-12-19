@@ -420,16 +420,6 @@ solid = true
 generator = "sphere"
 
 [[prop]]
-id = 0x0780
-solid = true
-generator = "lot:house"
-
-[[prop]]
-id = 0x0784
-solid = true
-generator = "lot:house"
-
-[[prop]]
 id = 0x079B
 solid = true
 generator = "hedge"

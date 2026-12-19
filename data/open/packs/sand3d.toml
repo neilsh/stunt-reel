@@ -30,14 +30,6 @@ id = 0x04D8
 models = ["sand3d/glb/04d8.glb"]
 
 [[asset]]
-id = 0x0780
-models = ["sand3d/glb/0780.glb"]
-
-[[asset]]
-id = 0x0784
-models = ["sand3d/glb/0784.glb"]
-
-[[asset]]
 id = 0x07E3
 models = ["sand3d/glb/07e3.glb"]
 
