@@ -80,6 +80,8 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 - Ruins (issue #2334, `recipes/wall.rs`), picked by eye from pictures of the shapes: `0x406E`/`0x406F` (on a lawn), `0x4070` (`dark`) and `0x4071` (`brown`) draw `wall` `ruin_shell` (a roofless gabled shell with window holes, built along the box's long axis), `0x406C` `ruin_arch` (a round-headed doorway; the game's is square), `0x406D` `ruin_wall` and `0x406B` `ruin_chimney`; this retired `landmark:ruin:0`-`6`.
 - Landmark buildings (issue #2334, `recipes/building/landmark.rs`), picked by eye from pictures of the shapes: `0x4026` draws `building` `domed_hall` (its dome walls red, as a blue level face would draw as water), `0x408B` `mission`, `0x4009` `rotunda`, `0x4055` `spired_hall`, `0x408E` `colonnade_hall` (front `n`, with a mast) and `0x4015` `castle` (style `classical`, on a lawn); the `landmark:cafe`, `temple`, `hall:tower`, `hall:pool`, `skyscraper:spire` and `drum` generators they replaced had no other user and are deleted.
 - Islets (issue #2335, `recipes/islet.rs`), picked by eye from pictures of the shapes: `0x04F8` draws `islet` `lighthouse` (a red-and-white lit lighthouse on a grey rock outcrop), `0x04F9` the same with `plain` (no gallery or cap) and `0x4016` `moat_tower` (a square stone tower on a grass island ringed by water, with a plank bridge); the `picks` pack's `lighthouse-rock` composite they replaced is deleted.
+- Flat ground tiles (issue #2354): 0x02AA, 0x0227 and 0x05F6 are drawn by the `flat_tile` stunt-gen recipe (rows in `data/open/packs/stunt-gen/flat_tile.toml`).
+  0x02AA keeps only the side touches its tile neighbours rely on (a corner, a stretch of one side and a point on another).
 
 ## Keys
 
