@@ -60,7 +60,7 @@ pub enum Feature {
     Rim,
     /// A rectangular pitch painted on the field.
     Pitch,
-    /// No extra dressing; the plain kind.
+    /// A footprint's plain dirt floor, with no pitch or rim dressing.
     Bare,
 }
 
@@ -101,7 +101,7 @@ const CONCRETE_COOL: Colour = Colour::hex(0xa8_ac_c0);
 /// The palette index a floodlight lamp glows in.
 const LAMP_INDEX: u8 = 218;
 
-/// The paint roles one style gives a kind, taken from [`swatch`] plus [`SEAT_BLUE`].
+/// The paint roles one style gives a kind, taken from [`swatch`] plus the local [`SEAT_BLUE`], [`WALL_STONE`] and [`CONCRETE_COOL`].
 #[derive(Clone, Copy, Debug)]
 struct Roles {
     /// Seat banks, stand decks and corner seats.
@@ -171,22 +171,33 @@ impl Recipe for Stadium {
 
     fn check(p: &Params) -> Result<(), RecipeError> {
         let allowed: &[Feature] = match p.kind {
-            Kind::Bowl | Kind::Stand => &[],
+            Kind::Bowl => &[
+                Feature::Gate,
+                Feature::Goalposts,
+                Feature::Diamond,
+                Feature::Floodlights,
+                Feature::Rim,
+                Feature::Pitch,
+            ],
             Kind::Ballfield => &[Feature::Floodlights],
             Kind::Footprint => &[Feature::Bare, Feature::Rim, Feature::Pitch],
+            Kind::Stand => &[],
         };
         for feature in &p.features {
-            let drawn = match p.kind {
-                Kind::Bowl => true,
-                Kind::Ballfield | Kind::Footprint => allowed.contains(feature),
-                Kind::Stand => false,
-            };
-            if !drawn {
+            if !allowed.contains(feature) {
                 return Err(RecipeError::invalid(format!(
                     "{:?} does not draw {:?}",
                     p.kind, feature
                 )));
             }
+        }
+        if p.kind == Kind::Bowl
+            && has(&p.features, Feature::Pitch)
+            && has(&p.features, Feature::Diamond)
+        {
+            return Err(RecipeError::invalid(
+                "a bowl paints a pitch or a diamond, not both",
+            ));
         }
         Ok(())
     }
@@ -1367,8 +1378,8 @@ mod tests {
     const BOWL_RIM_ROW: &str = r#"{ kind = "bowl", style = "blue", features = ["rim"] }"#;
     /// The stand row facing east.
     const STAND_EAST_ROW: &str = r#"{ kind = "stand", style = "blue", front = "e" }"#;
-    /// The stand row facing south.
-    const STAND_SOUTH_ROW: &str = r#"{ kind = "stand", style = "blue", front = "s" }"#;
+    /// The stand row facing north.
+    const STAND_NORTH_ROW: &str = r#"{ kind = "stand", style = "blue", front = "n" }"#;
     /// The rust bowl row with a pitch.
     const BOWL_RUST_PITCH_ROW: &str = r#"{ kind = "bowl", style = "rust", features = ["pitch"] }"#;
     /// The blue bare footprint row.
@@ -1390,8 +1401,8 @@ mod tests {
             recipe_case("stand-026D", STAND_ROW),
             recipe_case("stand-026E", STAND_EAST_ROW),
             recipe_case("stand-026F", STAND_ROW),
-            recipe_case("stand-0270", STAND_SOUTH_ROW),
-            recipe_case("stand-0271", STAND_SOUTH_ROW),
+            recipe_case("stand-0270", STAND_NORTH_ROW),
+            recipe_case("stand-0271", STAND_NORTH_ROW),
             recipe_case("bowl-0376", BOWL_RUST_PITCH_ROW),
         ];
         check_recipe::<Stadium>(
@@ -1714,6 +1725,8 @@ mod tests {
             r#"{ kind = "stand", features = ["pitch"] }"#,
             r#"{ kind = "footprint", features = ["gate"] }"#,
             r#"{ kind = "footprint", features = ["floodlights"] }"#,
+            r#"{ kind = "bowl", features = ["bare"] }"#,
+            r#"{ kind = "bowl", features = ["pitch", "diamond"] }"#,
         ] {
             let value: toml::Value = toml::from_str::<toml::Value>(&format!("p = {bad}"))
                 .expect("TOML row")
