@@ -78,7 +78,7 @@ pub(super) fn world_trade_center(b: Box3, budget: &mut Budget, m: &mut Model) {
 
 /// The face-to-face half width of the pyramid body at the height share `y`, in shares of the box.
 fn pyramid_half(y: f32) -> f32 {
-    0.27 - 0.16 * (y - 0.06) / 0.64
+    0.24 - 0.14 * (y - 0.06) / 0.64
 }
 
 /// The Transamerica Pyramid in `b`: the 260 m (853 ft) white four-sided pyramid of San Francisco
@@ -132,9 +132,9 @@ pub(super) fn transamerica_pyramid(b: Box3, budget: &mut Budget, m: &mut Model) 
         swatch::CONCRETE.lighter(0.2),
     );
     // The A-shaped trusses under each face.
-    let half = 0.012 * b.width();
-    for (alongx, edge) in [(true, 0.77), (true, 0.23), (false, 0.77), (false, 0.23)] {
-        for (a, c) in [(0.26, 0.48), (0.52, 0.74)] {
+    let half = 0.02 * b.width();
+    for (alongx, edge) in [(true, 0.74), (true, 0.26), (false, 0.74), (false, 0.26)] {
+        for (a, c) in [(0.28, 0.49), (0.51, 0.72)] {
             let mid = f32::midpoint(a, c);
             let at = |s: f32, y: f32| {
                 if alongx {
@@ -144,7 +144,10 @@ pub(super) fn transamerica_pyramid(b: Box3, budget: &mut Budget, m: &mut Model) 
                 }
             };
             for end in [a, c] {
-                m.try_add(budget, strut(at(end, 0.01), at(mid, 0.09), half, white));
+                m.try_add(
+                    budget,
+                    strut(at(end, 0.01), at(mid, 0.13), half, white.darker(0.22)),
+                );
             }
         }
     }
