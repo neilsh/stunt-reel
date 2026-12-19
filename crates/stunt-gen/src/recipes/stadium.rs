@@ -60,7 +60,7 @@ pub enum Feature {
     Rim,
     /// A rectangular pitch painted on the field.
     Pitch,
-    /// A footprint's plain dirt floor, with no pitch or rim dressing.
+    /// A footprint floor in dirt instead of field green.
     Bare,
 }
 
