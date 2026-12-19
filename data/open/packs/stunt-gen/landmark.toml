@@ -63,6 +63,11 @@ recipe = "landmark"
 params = { kind = "coit_tower", features = ["hill"] }
 
 [[recipe]]
+id = 0x4022                    # Los Angeles Memorial Coliseum
+recipe = "landmark"
+params = { kind = "la_coliseum" }
+
+[[recipe]]
 id = 0x4025                    # Devils Tower
 recipe = "landmark"
 params = { kind = "devils_tower" }
@@ -88,9 +93,29 @@ recipe = "landmark"
 params = { kind = "empire_state" }
 
 [[recipe]]
+id = 0x405B                    # Parthenon
+recipe = "landmark"
+params = { kind = "parthenon" }
+
+[[recipe]]
+id = 0x405C                    # Pentagon
+recipe = "landmark"
+params = { kind = "pentagon" }
+
+[[recipe]]
 id = 0x4080                    # Sydney Opera House
 recipe = "landmark"
 params = { kind = "sydney_opera_house" }
+
+[[recipe]]
+id = 0x4081                    # Taj Mahal
+recipe = "landmark"
+params = { kind = "taj_mahal" }
+
+[[recipe]]
+id = 0x4086                    # Tower Bridge
+recipe = "landmark"
+params = { kind = "tower_bridge" }
 
 [[recipe]]
 id = 0x4089                    # Transamerica Pyramid
@@ -101,3 +126,13 @@ params = { kind = "transamerica_pyramid" }
 id = 0x408A                    # World Trade Center
 recipe = "landmark"
 params = { kind = "world_trade_center" }
+
+[[recipe]]
+id = 0x408B                    # Union Station, Los Angeles
+recipe = "landmark"
+params = { kind = "union_station" }
+
+[[recipe]]
+id = 0x408E                    # White House
+recipe = "landmark"
+params = { kind = "white_house" }
