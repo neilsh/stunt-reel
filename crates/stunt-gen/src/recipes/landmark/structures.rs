@@ -278,7 +278,7 @@ pub(super) fn giza_pyramid(b: Box3, cap: bool, granite: bool, budget: &mut Budge
             b,
             [level(last), 1.0],
             (slope(last), slope(COURSES)),
-            swatch::WALL,
+            swatch::SAND,
         );
     }
 }
