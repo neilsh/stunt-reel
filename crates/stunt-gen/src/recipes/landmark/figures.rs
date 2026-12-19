@@ -356,7 +356,8 @@ fn add_fluted(
 }
 
 /// Devils Tower in `b`: the Wyoming laccolith, a tapering mass of near-vertical fluted
-/// columns standing on a skirt of fallen boulders, its top flat and grassy.
+/// columns standing on a skirt of fallen boulders, its flat top thinly covered in dry yellow
+/// grass.
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn devils_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
     add_fluted(
@@ -384,7 +385,7 @@ pub(super) fn devils_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
         [0.96, 1.0],
         [0.62, 0.60],
         (16, 0.9),
-        swatch::GRASS,
+        swatch::OCHRE,
     );
     add_fluted(
         m,
