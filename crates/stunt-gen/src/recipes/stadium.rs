@@ -493,13 +493,13 @@ fn paint_strip(
 }
 
 /// The four corners of the diamond with home corner at `home` (share space), centre
-/// `centre` and half-diagonal `half`: home, across+, back, across-.
+/// `centre` and half-diagonal `half`: home, across+, far, across-. The far corner is
+/// home mirrored through the centre, so home may lie on either side of it.
 fn diamond_corners(home: [f32; 2], centre: [f32; 2], half: f32) -> [[f32; 2]; 4] {
-    // `home` sits `half` ahead of the centre along the front axis.
     [
         home,
         [centre[0] + half, centre[1]],
-        [centre[0], centre[1] - half],
+        [2.0 * centre[0] - home[0], 2.0 * centre[1] - home[1]],
         [centre[0] - half, centre[1]],
     ]
 }
@@ -736,15 +736,16 @@ fn bowl_paint(
         outline(plan, rect, top + 0.003, height, painted.line, budget, m);
     } else if has(&p.features, Feature::Diamond) {
         let half = 0.22 * FRAC_1_SQRT_2;
-        let home = [0.5, 0.78];
-        let centre = [0.5, 0.78 - half];
+        // Home plate sits at the back, away from the gate on the `front` side.
+        let home = [0.5, 0.22];
+        let centre = [0.5, 0.22 + half];
         let outer = diamond_corners(home, centre, half);
         add(
             m,
             budget,
             paint_slab(plan, &outer, base, top, height, painted.dirt),
         );
-        let inner = diamond_corners([0.5, centre[1] + half * 0.68], centre, half * 0.68);
+        let inner = diamond_corners([0.5, centre[1] - half * 0.68], centre, half * 0.68);
         add(
             m,
             budget,
@@ -1505,6 +1506,33 @@ mod tests {
             assert!(
                 gate_found,
                 "{front:?}: no concrete gate corner at the front"
+            );
+        }
+    }
+
+    #[test]
+    fn a_bowl_diamond_puts_home_plate_away_from_the_gate() {
+        for front in [Side::N, Side::S, Side::E, Side::W] {
+            let size = [64.0, 10.0, 64.0];
+            let mut params = plain(Kind::Bowl, front);
+            params.features = vec![Feature::Gate, Feature::Diamond];
+            let mesh = exact_mesh(&params, &site(size, 820));
+            // The dirt corner farthest from the box centre along `front` is the home corner.
+            let home = mesh
+                .triangles
+                .iter()
+                .enumerate()
+                .filter(|(index, _)| {
+                    mesh.corner_colours
+                        .get(*index)
+                        .is_some_and(|colours| colours.contains(&swatch::DIRT.0))
+                })
+                .flat_map(|(_, (corners, _))| corners.iter().copied())
+                .map(|p| front_fraction(p, size, front))
+                .max_by(|a, b| (a - 0.5).abs().total_cmp(&(b - 0.5).abs()));
+            assert!(
+                home.is_some_and(|share| share < 0.5),
+                "{front:?}: the diamond's home corner lies at share {home:?} along the front"
             );
         }
     }
