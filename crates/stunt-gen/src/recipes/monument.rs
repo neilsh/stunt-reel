@@ -117,7 +117,7 @@ fn ball_plinth(site: &Site, m: &mut Model) {
     .scale([radius, cap_y1 - cap_y0, radius])
     .translate([centre[0], cap_y0, centre[2]]);
     let mut child = Model::new();
-    child.add(cap, swatch::FOLIAGE_OLIVE, Look::Flat);
+    child.add(cap, swatch::OLIVE_DRAB, Look::Flat);
     m.try_add(&mut budget, child);
 
     let ball_y0 = y_at(BALL_PLINTH_BALL_T[0]);
@@ -127,13 +127,13 @@ fn ball_plinth(site: &Site, m: &mut Model) {
         (ball_y1 - ball_y0) / 2.0,
         BALL_PLINTH_BALL_Q_RADIUS * length,
     ];
-    let sphere = ball(BallTier::Ico).scale(radii).translate([
+    let sphere = ball(BallTier::Fine).scale(radii).translate([
         centre[0],
         f32::midpoint(ball_y0, ball_y1),
         centre[2],
     ]);
     let mut child = Model::new();
-    child.add(sphere, swatch::ROCK, Look::Flat);
+    child.add(sphere, swatch::GREY, Look::Flat);
     m.try_add(&mut budget, child);
 }
 

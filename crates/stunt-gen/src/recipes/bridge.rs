@@ -275,23 +275,24 @@ const TRESTLE_RAMP_DECK_T: f32 = 0.60;
 const TRESTLE_RAMP_DECK_WIDTH: f32 = 0.50;
 const TRESTLE_RAMP_Q: [f32; 2] = [0.30, 0.75];
 const TRESTLE_RAMP_LEG_P: [f32; 2] = [0.02, 0.98];
-const TRESTLE_RAMP_APEX_P: f32 = 0.5;
+/// The trestle's flat top spans these `p` shares (a truncated A-frame).
+const TRESTLE_RAMP_TOP_P: [f32; 2] = [0.42, 0.58];
 const TRESTLE_RAMP_APEX_RISE: f32 = 0.40;
 const TRESTLE_RAMP_BEAM_HALF: f32 = 0.02;
 
 const BOWSTRING_DECK_Q: [f32; 2] = [0.10, 0.90];
-const BOWSTRING_DECK_T: [f32; 2] = [0.12, 0.18];
+const BOWSTRING_DECK_T: [f32; 2] = [0.30, 0.36];
 const BOWSTRING_LEG_P: [f32; 2] = [0.02, 0.98];
 const BOWSTRING_LEG_Q: [f32; 2] = [0.12, 0.88];
 const BOWSTRING_LEG_HALF: f32 = 0.02;
 const BOWSTRING_TRUSS_Q: f32 = 0.92;
 const BOWSTRING_TRUSS_P_T: [[f32; 2]; 6] = [
-    [0.02, 0.18],
-    [0.16, 0.66],
+    [0.02, 0.36],
+    [0.16, 0.74],
     [0.36, 1.0],
     [0.64, 1.0],
-    [0.84, 0.66],
-    [0.98, 0.18],
+    [0.84, 0.74],
+    [0.98, 0.36],
 ];
 const BOWSTRING_MEMBER_HALF: f32 = 0.02;
 /// The bowstring truss's paint: blue fails the level-water gate on its level faces, so grey.
@@ -1170,7 +1171,7 @@ fn pier_ramp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             PIER_RAMP_WALL_P,
             [q - PIER_RAMP_WALL_HALF_Q, q + PIER_RAMP_WALL_HALF_Q],
             [0.0, under_t],
-            swatch::FOLIAGE_OLIVE,
+            swatch::OLIVE_DRAB,
         );
     }
     let post_half = width * PIER_RAMP_POST_HALF;
@@ -1229,17 +1230,23 @@ fn trestle_ramp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             deck_t + TRESTLE_RAMP_APEX_RISE
         };
         let apex_y = frame_y(bounds, apex_t);
-        let apex = [frame_x(bounds, TRESTLE_RAMP_APEX_P), apex_y, z];
+        let apex_left = [frame_x(bounds, TRESTLE_RAMP_TOP_P[0]), apex_y, z];
+        let apex_right = [frame_x(bounds, TRESTLE_RAMP_TOP_P[1]), apex_y, z];
         let ground_left = [frame_x(bounds, TRESTLE_RAMP_LEG_P[0]), base_y, z];
         let ground_right = [frame_x(bounds, TRESTLE_RAMP_LEG_P[1]), base_y, z];
         let mut trestle = Model::new();
-        for base in [ground_left, ground_right] {
+        for (base, apex) in [(ground_left, apex_left), (ground_right, apex_right)] {
             trestle.add(
                 Solid::beam(base, apex, [0.0, 0.0, 1.0], beam_half),
                 PILLAR,
                 Look::Flat,
             );
         }
+        trestle.add(
+            Solid::beam(apex_left, apex_right, [0.0, 0.0, 1.0], beam_half),
+            PILLAR,
+            Look::Flat,
+        );
         let rise = apex_y - base_y;
         let tie_share = if rise > 0.0 {
             (deck_y - base_y) / rise
@@ -1247,12 +1254,12 @@ fn trestle_ramp(bounds: Box3, budget: &mut Budget, m: &mut Model) {
             0.5
         };
         let tie_left = [
-            ground_left[0] + (apex[0] - ground_left[0]) * tie_share,
+            ground_left[0] + (apex_left[0] - ground_left[0]) * tie_share,
             deck_y,
             z,
         ];
         let tie_right = [
-            ground_right[0] + (apex[0] - ground_right[0]) * tie_share,
+            ground_right[0] + (apex_right[0] - ground_right[0]) * tie_share,
             deck_y,
             z,
         ];
