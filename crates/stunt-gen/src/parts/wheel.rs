@@ -1,0 +1,295 @@
+//! Vehicle wheels, axles, rail bogies and tank track runs.
+
+use crate::colour::Colour;
+use crate::model::{Look, Model};
+use crate::profile::Profile;
+use crate::solid::{self, Caps, Solid};
+use crate::space::{Axis, Box3, Detail, Side};
+
+/// A faceted vehicle wheel.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Wheel {
+    /// Tyre radius in metres.
+    pub radius: f32,
+    /// Tyre width along `x` in metres.
+    pub width: f32,
+    /// Polygon side count.
+    pub sides: usize,
+    /// Hub radius as a share of [`Self::radius`].
+    pub hub: f32,
+}
+
+impl Wheel {
+    /// A wheel for `detail`: 6 sides at the lowest tier, else `detail.facets` (8 or 12).
+    #[must_use]
+    pub fn for_detail(radius: f32, width: f32, hub: f32, detail: Detail) -> Self {
+        let sides = if detail.facets == 4 { 6 } else { detail.facets };
+        Self {
+            radius,
+            width,
+            sides,
+            hub,
+        }
+    }
+
+    /// The distance from the centre down to the lowest corner of the faceted rim.
+    #[must_use]
+    pub fn drop(&self) -> f32 {
+        let reach = (0..self.sides)
+            .map(|k| (std::f32::consts::TAU * k as f32 / self.sides as f32).sin())
+            .fold(0.0, f32::max);
+        self.radius * reach
+    }
+}
+
+/// The fixed hub thickness as a share of tyre radius.
+const HUB_LENGTH: f32 = 0.03;
+
+/// A wheel at `centre`, its tyre along `x` and its hub disc proud of `outer` (`N` and `S` read
+/// as `E`).
+///
+/// A non-positive or non-finite radius, width or hub, or a non-finite centre, gives an empty
+/// model.
+#[must_use]
+pub fn wheel(centre: [f32; 3], w: Wheel, outer: Side, tyre: Colour, hub: Colour) -> Model {
+    let mut model = Model::new();
+    if !centre.iter().all(|v| v.is_finite())
+        || ![w.radius, w.width, w.hub]
+            .iter()
+            .all(|v| v.is_finite() && *v > 0.0)
+    {
+        return model;
+    }
+    let [x, y, z] = centre;
+    let bar = solid::rod(
+        [x - w.width / 2.0, y, z],
+        [x + w.width / 2.0, y, z],
+        w.radius,
+        w.sides,
+    );
+    model.add(bar, tyre, Look::Flat);
+    let west = matches!(outer, Side::W);
+    let face = if west {
+        x - w.width / 2.0
+    } else {
+        x + w.width / 2.0
+    };
+    let out = if west { -1.0 } else { 1.0 };
+    let cap = solid::rod(
+        [face, y, z],
+        [face + out * HUB_LENGTH * w.radius, y, z],
+        w.radius * w.hub,
+        w.sides,
+    );
+    model.add(cap, hub, Look::Flat);
+    model
+}
+
+/// Two wheels across `b` at length share `z`, with their hubs on the outer faces and a thin
+/// axle between their centres.
+#[must_use]
+pub fn axle(b: Box3, z: f32, w: Wheel, tyre: Colour, hub: Colour) -> Model {
+    let mut model = Model::new();
+    let y = b.min()[1] + w.drop();
+    let z = b.min()[2] + z * b.length();
+    let inset = w.width / 2.0 + HUB_LENGTH * w.radius;
+    let left = [b.min()[0] + inset, y, z];
+    let right = [b.max()[0] - inset, y, z];
+    model.push(wheel(left, w, Side::W, tyre, hub));
+    model.push(wheel(right, w, Side::E, tyre, hub));
+    model.add(solid::rod(left, right, 0.15 * w.radius, 4), hub, Look::Flat);
+    model
+}
+
+/// A rail bogie in `b`: a frame slab between the wheels and two axles at length shares 0.25 and
+/// 0.75.
+#[must_use]
+pub fn bogie(b: Box3, w: Wheel, frame: Colour, tyre: Colour, hub: Colour) -> Model {
+    let mut model = Model::new();
+    let x0 = b.min()[0] + w.width;
+    let x1 = b.max()[0] - w.width;
+    let bottom = b.min()[1] + w.radius;
+    let top = (bottom + 0.4 * w.radius).min(b.max()[1]);
+    if let Ok(slab) = Box3::from_min_max([x0, bottom, b.min()[2]], [x1, top, b.max()[2]]) {
+        model.add(Solid::box_(slab), frame, Look::Flat);
+    }
+    model.push(axle(b, 0.25, w, tyre, hub));
+    model.push(axle(b, 0.75, w, tyre, hub));
+    model
+}
+
+/// A tank track run in `b`: the extruded side profile in `belt` colour and `road_wheels` discs
+/// standing proud of its `outer` face (`N` and `S` read as `E`) in `wheel` colour.
+///
+/// The belt stops short of `outer` by the discs' proud depth, so the discs end on the box edge
+/// and no two faces share a plane.
+#[must_use]
+pub fn track_run(b: Box3, road_wheels: u8, outer: Side, belt: Colour, wheel: Colour) -> Model {
+    let mut model = Model::new();
+    let proud = (0.02 * b.width()).min(0.04);
+    let (x0, x1, outer_x, inward) = if matches!(outer, Side::W) {
+        (b.min()[0] + proud, b.max()[0], b.min()[0], 1.0)
+    } else {
+        (b.min()[0], b.max()[0] - proud, b.max()[0], -1.0)
+    };
+    let outline = [
+        (0.10f32, 0.00f32),
+        (0.90, 0.00),
+        (1.00, 0.35),
+        (1.00, 1.00),
+        (0.00, 1.00),
+        (0.00, 0.35),
+    ]
+    .map(|(zs, ys)| [b.min()[1] + ys * b.height(), b.min()[2] + zs * b.length()]);
+    if let Ok(profile) = Profile::poly(&outline)
+        && let Ok(solid) = Solid::extrude(&profile, Axis::X, x0..x1, Caps::Both)
+    {
+        model.add(solid, belt, Look::Flat);
+    }
+    let count = usize::from(road_wheels);
+    if count > 0 {
+        let embed = (0.05 * b.width()).min(0.1);
+        let radius = 0.3 * b.height();
+        let y = b.min()[1] + 0.4 * b.height();
+        for k in 0..count {
+            let t = if count == 1 {
+                0.5
+            } else {
+                0.22 + 0.56 * k as f32 / (count - 1) as f32
+            };
+            let z = b.min()[2] + t * b.length();
+            let disc = solid::rod(
+                [outer_x + inward * (proud + embed), y, z],
+                [outer_x, y, z],
+                radius,
+                8,
+            );
+            model.add(disc, wheel, Look::Flat);
+        }
+    }
+    model
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::model::FitMode;
+    use crate::parts::assert_closed;
+
+    const TYRE: Colour = Colour([30, 26, 26]);
+    const HUB: Colour = Colour([170, 170, 170]);
+    const FRAME: Colour = Colour([80, 84, 98]);
+
+    fn test_box() -> Box3 {
+        Box3::from_size([4.0, 2.0, 6.0]).expect("a valid box")
+    }
+
+    fn test_wheel() -> Wheel {
+        Wheel {
+            radius: 0.4,
+            width: 0.25,
+            sides: 8,
+            hub: 0.4,
+        }
+    }
+
+    fn assert_inside(model: &Model, b: Box3) {
+        let mesh = model.clone().finish_with([1.0; 3], FitMode::Exact);
+        for (corners, _) in &mesh.triangles {
+            for p in corners {
+                for (axis, ((&v, &lo), &hi)) in
+                    p.iter().zip(b.min().iter()).zip(b.max().iter()).enumerate()
+                {
+                    assert!(
+                        v >= lo - 1e-4 && v <= hi + 1e-4,
+                        "vertex {p:?} outside box on axis {axis}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn axle_and_bogie_stand_on_the_floor_inside_the_box() {
+        let b = test_box();
+        let w = test_wheel();
+        for (label, model) in [
+            ("axle", axle(b, 0.3, w, TYRE, HUB)),
+            ("bogie", bogie(b, w, FRAME, TYRE, HUB)),
+        ] {
+            let low = model.bounds().expect("wheels have bounds").min()[1];
+            assert!(low.abs() < 0.001, "{label} lowest y {low}");
+            assert_inside(&model, b);
+        }
+    }
+
+    #[test]
+    fn wheels_are_closed_and_reject_bad_parameters() {
+        let w = test_wheel();
+        let model = wheel([0.0, 1.0, 0.0], w, Side::E, TYRE, HUB);
+        assert_closed(&model);
+        let west = wheel([0.0, 1.0, 0.0], w, Side::W, TYRE, HUB);
+        assert_closed(&west);
+        for bad in [
+            Wheel { radius: 0.0, ..w },
+            Wheel {
+                radius: f32::NAN,
+                ..w
+            },
+            Wheel { width: 0.0, ..w },
+            Wheel {
+                width: f32::INFINITY,
+                ..w
+            },
+            Wheel { hub: 0.0, ..w },
+            Wheel { hub: -1.0, ..w },
+        ] {
+            assert_eq!(
+                wheel([0.0, 1.0, 0.0], bad, Side::E, TYRE, HUB).tris(),
+                0,
+                "{bad:?}"
+            );
+        }
+        assert_eq!(wheel([f32::NAN, 1.0, 0.0], w, Side::E, TYRE, HUB).tris(), 0);
+    }
+
+    #[test]
+    fn track_run_is_closed_inside_the_box_and_road_wheels_add_faces() {
+        let b = test_box();
+        let bare = track_run(b, 0, Side::E, TYRE, HUB);
+        assert_closed(&bare);
+        assert_inside(&bare, b);
+        let wheeled = track_run(b, 4, Side::E, TYRE, HUB);
+        assert_closed(&wheeled);
+        assert_inside(&wheeled, b);
+        assert!(wheeled.tris() > bare.tris(), "road wheels add discs");
+        let west = track_run(b, 3, Side::W, TYRE, HUB);
+        assert_closed(&west);
+        assert_inside(&west, b);
+    }
+
+    #[test]
+    fn wheel_drop_follows_the_rim_and_detail_sets_sides() {
+        let r = 2.0;
+        for sides in [8, 12] {
+            let w = Wheel {
+                radius: r,
+                width: 0.3,
+                sides,
+                hub: 0.4,
+            };
+            assert!((w.drop() - r).abs() < 1e-5, "{sides} sides");
+        }
+        let six = Wheel {
+            radius: r,
+            width: 0.3,
+            sides: 6,
+            hub: 0.4,
+        };
+        assert!((six.drop() - r * (std::f32::consts::PI / 6.0).cos()).abs() < 1e-5);
+        for (budget, sides) in [(100, 6), (500, 8), (2000, 12)] {
+            let w = Wheel::for_detail(1.0, 0.2, 0.4, Detail::from_budget(budget));
+            assert_eq!(w.sides, sides, "budget {budget}");
+        }
+    }
+}

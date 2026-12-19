@@ -274,6 +274,57 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
     assert!(snapped_blue.is_empty(), "{}", snapped_blue.join("\n"));
 }
 
+/// Every vehicle `Paint` colour is inside the palette bar, avoids the blue-snap entries unless
+/// it is a blue paint, and the 22 paints snap to at least 18 distinct island entries.
+#[test]
+fn every_vehicle_paint_is_inside_the_palette_bar_and_covers_island_entries() {
+    use stunt_gen::parts::paint::Paint;
+
+    let blue = blue_snap_entries();
+    let snap = island_snap();
+    let mut far: Vec<String> = Vec::new();
+    let mut snapped_blue: Vec<String> = Vec::new();
+    let mut snapped: Vec<(&str, usize)> = Vec::new();
+    for paint in Paint::ALL {
+        let name = paint.name();
+        let rgb = paint.colour().0.map(f32::from);
+        // `PALETTE_BAR` is calibrated against the raw Mode 13h palette (`sand3d_gates.rs`).
+        let distance = snap_distance(rgb, &MODE_13H_PALETTE);
+        if distance > PALETTE_BAR {
+            far.push(format!("paint {name} is {distance} from the palette"));
+        }
+        let index = snap_index(rgb, &snap);
+        let blue_allowed = matches!(
+            paint,
+            Paint::Blue | Paint::Slate | Paint::Navy | Paint::NavyGrey
+        );
+        if blue.contains(&index) && !blue_allowed {
+            snapped_blue.push(format!("paint {name} snaps to blue-snap entry {index}"));
+        }
+        snapped.push((name, index));
+    }
+    assert!(far.is_empty(), "{}", far.join("\n"));
+    assert!(snapped_blue.is_empty(), "{}", snapped_blue.join("\n"));
+    let mut colliding: Vec<String> = Vec::new();
+    for (i, &(a, ia)) in snapped.iter().enumerate() {
+        for &(b, ib) in &snapped[i + 1..] {
+            if ia == ib {
+                colliding.push(format!("{a} and {b} both snap to entry {ia}"));
+            }
+        }
+    }
+    let distinct: Vec<usize> = snapped.iter().map(|&(_, i)| i).collect();
+    let distinct_count = distinct
+        .iter()
+        .collect::<std::collections::HashSet<_>>()
+        .len();
+    assert!(
+        distinct_count >= 18,
+        "the paints snap to {distinct_count} distinct island entries, under 18: {}",
+        colliding.join(", ")
+    );
+}
+
 /// The pack's models hold at most 1.6 million triangles together, as the sand3d pack's must.
 #[test]
 fn the_stunt_gen_pack_holds_at_most_1_6m_triangles() {

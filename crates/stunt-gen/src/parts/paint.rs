@@ -1,0 +1,213 @@
+//! Vehicle paint colours from the shared swatch roles.
+
+use serde::Deserialize;
+
+use crate::colour::{Colour, swatch};
+
+/// A named vehicle paint colour.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum Paint {
+    /// Bright white.
+    White,
+    /// Mid grey.
+    Grey,
+    /// Light metallic silver.
+    Silver,
+    /// Near-black.
+    Black,
+    /// Red.
+    Red,
+    /// Dark red.
+    DarkRed,
+    /// Deep maroon.
+    Maroon,
+    /// Light pink-red.
+    Pink,
+    /// Warm tan.
+    Tan,
+    /// Dull khaki.
+    Khaki,
+    /// Muted yellow-ochre, standing for every yellow.
+    Ochre,
+    /// Dark brown.
+    Brown,
+    /// Warm wood brown.
+    Wood,
+    /// Olive drab.
+    Olive,
+    /// Pale sage green.
+    Sage,
+    /// Leaf green.
+    Green,
+    /// Sky blue.
+    Blue,
+    /// Blue-grey slate.
+    Slate,
+    /// Dark navy blue.
+    Navy,
+    /// Bluish dark grey.
+    NavyGrey,
+    /// Pale warm desert tan.
+    Desert,
+    /// Muted purple-mauve.
+    Mauve,
+}
+
+impl Paint {
+    /// Every paint, in enum order.
+    pub const ALL: [Self; 22] = [
+        Self::White,
+        Self::Grey,
+        Self::Silver,
+        Self::Black,
+        Self::Red,
+        Self::DarkRed,
+        Self::Maroon,
+        Self::Pink,
+        Self::Tan,
+        Self::Khaki,
+        Self::Ochre,
+        Self::Brown,
+        Self::Wood,
+        Self::Olive,
+        Self::Sage,
+        Self::Green,
+        Self::Blue,
+        Self::Slate,
+        Self::Navy,
+        Self::NavyGrey,
+        Self::Desert,
+        Self::Mauve,
+    ];
+
+    /// The paint's swatch colour.
+    #[must_use]
+    pub fn colour(self) -> Colour {
+        match self {
+            Self::White => swatch::WHITE,
+            Self::Grey => swatch::GREY,
+            Self::Silver => swatch::CHROME.lighter(0.28),
+            Self::Black => swatch::BLACK,
+            Self::Red => swatch::RED,
+            Self::DarkRed => swatch::DARK_RED,
+            Self::Maroon => swatch::DARK_RED.darker(0.4),
+            Self::Pink => swatch::RED.lighter(0.5),
+            Self::Tan => swatch::DIRT,
+            Self::Khaki => swatch::SAND.darker(0.4),
+            Self::Ochre => swatch::OCHRE,
+            Self::Brown => swatch::ROOF_BROWN,
+            Self::Wood => swatch::WOOD,
+            Self::Olive => swatch::OLIVE_DRAB,
+            Self::Sage => swatch::FOLIAGE_OLIVE.lighter(0.08),
+            Self::Green => swatch::GREEN,
+            Self::Blue => swatch::BLUE,
+            Self::Slate => swatch::ROCK.darker(0.3),
+            Self::Navy => swatch::DARK_BLUE.darker(0.3),
+            Self::NavyGrey => swatch::NAVY_GREY,
+            Self::Desert => swatch::DESERT,
+            Self::Mauve => mix(swatch::RED, swatch::BLUE),
+        }
+    }
+
+    /// The paint's `snake_case` name.
+    #[must_use]
+    pub const fn name(self) -> &'static str {
+        match self {
+            Self::White => "white",
+            Self::Grey => "grey",
+            Self::Silver => "silver",
+            Self::Black => "black",
+            Self::Red => "red",
+            Self::DarkRed => "dark_red",
+            Self::Maroon => "maroon",
+            Self::Pink => "pink",
+            Self::Tan => "tan",
+            Self::Khaki => "khaki",
+            Self::Ochre => "ochre",
+            Self::Brown => "brown",
+            Self::Wood => "wood",
+            Self::Olive => "olive",
+            Self::Sage => "sage",
+            Self::Green => "green",
+            Self::Blue => "blue",
+            Self::Slate => "slate",
+            Self::Navy => "navy",
+            Self::NavyGrey => "navy_grey",
+            Self::Desert => "desert",
+            Self::Mauve => "mauve",
+        }
+    }
+}
+
+/// The channelwise midpoint of two colours.
+fn mix(a: Colour, b: Colour) -> Colour {
+    let mut out = a.0;
+    for (slot, other) in out.iter_mut().zip(b.0) {
+        *slot = slot.midpoint(other);
+    }
+    Colour(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[derive(Deserialize)]
+    struct Row {
+        x: Paint,
+    }
+
+    #[test]
+    fn paint_names_match_serde_and_are_unique_snake_case() {
+        let mut names = HashSet::new();
+        for paint in Paint::ALL {
+            let name = paint.name();
+            let text = format!("x = \"{name}\"");
+            let row: Row = toml::from_str(&text).expect("a paint name parses");
+            assert_eq!(row.x, paint, "{name}");
+            assert!(
+                name.bytes().all(|b| b.is_ascii_lowercase() || b == b'_'),
+                "{name:?} is not lowercase snake_case"
+            );
+            assert!(names.insert(name), "{name:?} is listed twice");
+        }
+        assert_eq!(names.len(), 22);
+    }
+
+    #[test]
+    fn paint_all_covers_every_variant_and_every_colour_is_distinct() {
+        let variants = [
+            Paint::White,
+            Paint::Grey,
+            Paint::Silver,
+            Paint::Black,
+            Paint::Red,
+            Paint::DarkRed,
+            Paint::Maroon,
+            Paint::Pink,
+            Paint::Tan,
+            Paint::Khaki,
+            Paint::Ochre,
+            Paint::Brown,
+            Paint::Wood,
+            Paint::Olive,
+            Paint::Sage,
+            Paint::Green,
+            Paint::Blue,
+            Paint::Slate,
+            Paint::Navy,
+            Paint::NavyGrey,
+            Paint::Desert,
+            Paint::Mauve,
+        ];
+        assert_eq!(Paint::ALL.len(), 22);
+        assert_eq!(variants.len(), 22);
+        for paint in variants {
+            assert!(Paint::ALL.contains(&paint), "{paint:?}");
+        }
+        let colours: HashSet<Colour> = Paint::ALL.iter().map(|paint| paint.colour()).collect();
+        assert_eq!(colours.len(), 22, "every paint colour is distinct");
+    }
+}
