@@ -412,3 +412,21 @@ fn a_cut_holds_the_first_records_view_words() {
         a.camera.view_bam
     );
 }
+
+#[test]
+fn actor_model_name_switches_at_half_alpha() {
+    let mut act_a = actor(1, [0.0; 3]);
+    act_a.model_name = "FIRST".to_string();
+    let mut act_b = actor(1, [0.0; 3]);
+    act_b.model_name = "SECOND".to_string();
+    let a = record(0, [0.0; 3], false, vec![act_a]);
+    let b = record(1, [0.0; 3], false, vec![act_b]);
+    assert_eq!(
+        interpolate_trajectory(&a, &b, 0.49).actors[0].model_name,
+        "FIRST"
+    );
+    assert_eq!(
+        interpolate_trajectory(&a, &b, 0.5).actors[0].model_name,
+        "SECOND"
+    );
+}

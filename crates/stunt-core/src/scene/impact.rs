@@ -11,7 +11,7 @@
 use std::collections::{BTreeMap, HashMap};
 
 use crate::contracts::ActorTransform;
-use crate::flm::FilmTimeline;
+use crate::flm::{FilmTimeline, TIMELINE_HZ};
 
 /// The most an impacting slot's lowest corner stands above the ground, in metres.
 pub const IMPACT_NEAR_METRES: f32 = 1.5;
@@ -30,9 +30,6 @@ pub const IMPACT_REST_TICKS: u32 = 50;
 
 /// How long an impact's dust lasts, in ticks.
 pub const IMPACT_LIFE_TICKS: u32 = 150;
-
-/// Film ticks a second (`[I4]`).
-const TICKS_PER_SECOND: f32 = 50.0;
 
 /// One ground impact.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -112,8 +109,8 @@ impl Impacts {
                     let (a, ..) = before.get(&slot)?;
                     let (c, ..) = after.get(&slot)?;
                     let (lowest, radius) = body.filter(|&(_, r)| r > 0.0)?;
-                    let v0 = scale(sub(p, *a), TICKS_PER_SECOND);
-                    let v1 = scale(sub(*c, p), TICKS_PER_SECOND);
+                    let v0 = scale(sub(p, *a), TIMELINE_HZ);
+                    let v1 = scale(sub(*c, p), TIMELINE_HZ);
                     let moved = -v0[1] >= IMPACT_FALL_MPS
                         && -v1[1] <= -0.5 * v0[1]
                         && length(sub(v1, v0)) >= IMPACT_CHANGE_MPS

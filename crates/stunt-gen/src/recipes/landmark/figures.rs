@@ -15,7 +15,7 @@ const MASK: Colour = swatch::ROOF_WOOD;
 
 /// Adds a flat-topped taper box over the shares `lo`..`hi` of `b`, its top edges pulled in by
 /// `insets` (`-x`, `+x`, `-z`, `+z`), when `budget` can pay.
-fn add_taper(
+pub(super) fn add_taper(
     m: &mut Model,
     budget: &mut Budget,
     b: Box3,
@@ -31,7 +31,7 @@ fn add_taper(
 
 /// Adds the silhouette `outline` (`[y, z]` shares of `b`, in order) extruded across the shares
 /// `x` of the box width, when it is a simple polygon and `budget` can pay.
-fn add_side(
+pub(super) fn add_side(
     m: &mut Model,
     budget: &mut Budget,
     b: Box3,
@@ -56,7 +56,7 @@ fn add_side(
 
 /// Adds the front-facing polygon `outline` (`[x, y]` shares of `b`, in order) as a slab from
 /// the `z` share `z[0]` to `z[1]`, when it is a simple polygon and `budget` can pay.
-fn add_front(
+pub(super) fn add_front(
     m: &mut Model,
     budget: &mut Budget,
     b: Box3,
@@ -81,7 +81,7 @@ fn add_front(
 
 /// Adds an arched slab `w` by `h` shares of the box width and height, standing at the share
 /// `at` (`x`, `y`) of `b`, from the `z` share `z[0]` to `z[1]`, when `budget` can pay.
-fn add_arch(
+pub(super) fn add_arch(
     m: &mut Model,
     budget: &mut Budget,
     b: Box3,

@@ -159,15 +159,21 @@ pub mod swatch {
     pub const BLUE: Colour = Colour::rgb(90, 160, 220);
     /// Dark blue walls and windows only; a level face in blue draws as water.
     pub const DARK_BLUE: Colour = Colour::rgb(60, 110, 180);
+    /// Olive-brown-green vehicle paint.
+    pub const OLIVE_DRAB: Colour = Colour::hex(0x6b_70_40);
+    /// Pale warm desert tan vehicle paint.
+    pub const DESERT: Colour = Colour::hex(0xc9_b4_8a);
+    /// Bluish dark grey vehicle paint.
+    pub const NAVY_GREY: Colour = Colour::hex(0x50_58_62);
 
     /// Dark bark.
-    pub const TRUNK: Colour = Colour::hex(0x4f_40_37);
+    pub const TRUNK: Colour = Colour::hex(0x52_44_20);
     /// Leaf green.
     pub const FOLIAGE: Colour = Colour::hex(0x4c_6a_1e);
     /// Dark leaf green.
-    pub const FOLIAGE_DARK: Colour = Colour::hex(0x4f_6a_52);
+    pub const FOLIAGE_DARK: Colour = Colour::hex(0x3c_5a_18);
     /// Olive leaf green.
-    pub const FOLIAGE_OLIVE: Colour = Colour::hex(0x5a_6a_3a);
+    pub const FOLIAGE_OLIVE: Colour = Colour::rgb(84, 115, 50);
 
     /// Every named swatch, for gates that measure them against the island palette.
     pub const ALL: &[(&str, Colour)] = &[
@@ -198,6 +204,9 @@ pub mod swatch {
         ("ochre", OCHRE),
         ("blue", BLUE),
         ("dark_blue", DARK_BLUE),
+        ("olive_drab", OLIVE_DRAB),
+        ("desert", DESERT),
+        ("navy_grey", NAVY_GREY),
         ("trunk", TRUNK),
         ("foliage", FOLIAGE),
         ("foliage_dark", FOLIAGE_DARK),
@@ -271,7 +280,7 @@ mod tests {
             );
             assert!(seen.insert(name), "{name:?} is listed twice");
         }
-        assert_eq!(swatch::ALL.len(), 31);
+        assert_eq!(swatch::ALL.len(), 34);
         assert_eq!(swatch::CONCRETE, swatch::GREY);
     }
 }

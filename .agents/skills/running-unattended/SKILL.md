@@ -21,7 +21,7 @@ Orca, T3, dsh, Antigravity, Codex, PowerShell and disk checks are `local-windows
   A `model-tier:medium` issue routed to dsh first gets a [detailed plan](loop-and-bounds.md#a-detailed-plan-before-dsh) the coordinator checks.
 - **About two at once:** pair two writers only when their `area:` sets are non-empty and disjoint ([`loop-and-bounds.md`](loop-and-bounds.md#implementing-an-issue-and-bounding-rounds)), each writer in its own worktree; a read-only planner has no file conflict with a writer on another issue, and a dependent item waits for or stacks on its parent.
   Never use `/swarm`.
-- **Reviews:** one first review per PR from [`reviewer`](../../../.claude/agents/reviewer.md) (`Opus` at `medium`), plus Antigravity `Hydrogen` on ADR/research PRs when quota allows; retro Hydrogen re-reviews last; one-reviewer rule provisional ([`harness.md`](../../../docs/harness.md#policy-any-agent)).
+- **Reviews:** one first review per PR from [`reviewer`](../../../.claude/agents/reviewer.md) (`Opus` at `medium`), plus Antigravity `Hydrogen` on ADR/research PRs when quota allows; retro Hydrogen re-reviews last; one-reviewer rule provisional ([`harness/review.md`](../../../docs/harness/review.md#review)).
   First reviews check changed doc items and PR-body claims; re-reviews only the delta; body/wording fixes needing comment get short confirmation, no new worktree or `.venv`; same-tier reviews mark no `apply` ([`pr-and-filing.md`](pr-and-filing.md) step 2).
 - **Cloud:** subagents for planning, reviews and edits, at most about two Rust builds at once ([`cloud-sessions.md`](../../../docs/cloud-sessions.md#container-limits)); child sessions (`create_session`) for builds and renders, briefed per [`worker-brief.md`](worker-brief.md#child-session-brief).
   Give each writer `isolation: "worktree"`; if that fails, run one at a time.
@@ -37,7 +37,7 @@ Copy this checklist to your task list:
 - [ ] 1. Check clock cutoff; on local-windows, also free disk space with reap/clean (loop-and-bounds.md)
 - [ ] 2. Refresh the queue with mise run queue, and append transitions to run-state.md (loop-and-bounds.md, coordinator.md)
 - [ ] 3. Claim up to two disjoint-area items (implementers in worktrees, planners read-only), cap at 3 hypothesis rounds, ship any clean slice, file blocked pieces as status:needs-triage (loop-and-bounds.md)
-- [ ] 4. Review PRs at HEAD (reviewer by default; first review per harness.md; re-review to Antigravity when quota allows, else reviewer), triage CI and threads, arm squash auto-merge (pr-and-filing.md)
+- [ ] 4. Review PRs at HEAD (reviewer by default; first review per harness/review.md; re-review to Antigravity when quota allows, else reviewer), triage CI and threads, arm squash auto-merge (pr-and-filing.md)
 - [ ] 5. File out-of-scope or split issues via build/scratch/*.md and --body-file (pr-and-filing.md)
 - [ ] 6. At empty queue, deadline, or (local-windows) < 5 GB free, run Shutdown and print the report (loop-and-bounds.md)
 ```

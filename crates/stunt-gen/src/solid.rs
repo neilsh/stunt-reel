@@ -8,7 +8,7 @@
 //! are intentionally single-sided or missing a cap.
 //!
 //! 3D boolean CSG (`hole`, `pocket`, `fillet`) is an explicit non-goal of this kernel.
-//! `Solid::loft`, `Solid::revolve` and `Solid::sweep` are deferred to #2634.
+//! `Solid::loft` joins caller-given rings; `Solid::revolve` and `Solid::sweep` are deferred to #2634.
 
 #![expect(
     clippy::indexing_slicing,
@@ -488,6 +488,99 @@ impl Solid {
         Ok(Self { verts, faces })
     }
 
+    /// The loft joining `rings` in order by sides, capped and shaded as asked.
+    ///
+    /// Every ring must have the same corner count of at least three, corresponding by index.
+    /// A ring collapsed to one point (a pole) or to one segment (a stem) joins without
+    /// degenerate triangles and is never capped. Caps fan from corner 0, whose ring must be
+    /// planar and convex. Winding is outward whatever the point order or ring order.
+    ///
+    /// # Errors
+    /// [`LoftError::TooFewRings`] when `rings` has fewer than two rings,
+    /// [`LoftError::RingSizesDiffer`] when ring lengths differ, [`LoftError::TooFewPoints`] when
+    /// a ring has fewer than three corners, or [`LoftError::NonFinite`] when a corner is not
+    /// finite.
+    pub fn loft(
+        rings: &[Vec<[f32; 3]>],
+        caps: Caps,
+        shading: SideShading,
+    ) -> Result<Self, LoftError> {
+        if rings.len() < 2 {
+            return Err(LoftError::TooFewRings);
+        }
+        let Some(first) = rings.first() else {
+            return Err(LoftError::TooFewRings);
+        };
+        let n = first.len();
+        if rings.iter().any(|ring| ring.len() != n) {
+            return Err(LoftError::RingSizesDiffer);
+        }
+        if n < 3 {
+            return Err(LoftError::TooFewPoints);
+        }
+        if rings
+            .iter()
+            .flat_map(|ring| ring.iter())
+            .any(|p| p.iter().any(|v| !v.is_finite()))
+        {
+            return Err(LoftError::NonFinite);
+        }
+        let mut verts = Vec::with_capacity(rings.len().saturating_mul(n));
+        for ring in rings {
+            verts.extend(ring.iter().copied());
+        }
+        let smooth_side = shading == SideShading::Smooth;
+        let mut faces = Vec::new();
+        for band in 0..rings.len().saturating_sub(1) {
+            let a_base = ix(band.saturating_mul(n));
+            let b_base = ix(band.saturating_add(1).saturating_mul(n));
+            for k in 0..n {
+                let k1 = (k + 1) % n;
+                let a_k = a_base + ix(k);
+                let a_k1 = a_base + ix(k1);
+                let b_k = b_base + ix(k);
+                let b_k1 = b_base + ix(k1);
+                push_loft_face(&verts, &mut faces, [a_k, a_k1, b_k1], smooth_side);
+                push_loft_face(&verts, &mut faces, [a_k, b_k1, b_k], smooth_side);
+            }
+        }
+        let cap_start = matches!(caps, Caps::Start | Caps::Both)
+            && rings
+                .first()
+                .is_some_and(|ring| !ring_is_pole(ring) && !ring_is_stem(ring));
+        let cap_end = matches!(caps, Caps::End | Caps::Both)
+            && rings
+                .last()
+                .is_some_and(|ring| !ring_is_pole(ring) && !ring_is_stem(ring));
+        if cap_start {
+            add_loft_cap(&verts, &mut faces, 0, n, true);
+        }
+        if cap_end {
+            add_loft_cap(&verts, &mut faces, rings.len().saturating_sub(1), n, false);
+        }
+        let flip = if matches!(caps, Caps::Both) {
+            signed_volume(&verts, &faces) < 0.0
+        } else if let Some(ring) = rings
+            .iter()
+            .find(|ring| !ring_is_pole(ring) && !ring_is_stem(ring))
+        {
+            let normal = newell_normal(ring);
+            let Some(last) = rings.last() else {
+                return Ok(Self { verts, faces });
+            };
+            let travel = sub(centroid(last), centroid(first));
+            dot(normal, travel) < 0.0
+        } else {
+            false
+        };
+        if flip {
+            for face in &mut faces {
+                face.v.swap(1, 2);
+            }
+        }
+        Ok(Self { verts, faces })
+    }
+
     /// A closed square beam of half-width `half` from `a` to `b`, its sides square to `across`.
     #[must_use]
     pub fn beam(a: [f32; 3], b: [f32; 3], across: [f32; 3], half: f32) -> Self {
@@ -648,6 +741,126 @@ fn axis_right_handed(axis: Axis) -> bool {
 fn area_squared(triangle: [[f32; 3]; 3]) -> f32 {
     let n = facet(triangle);
     dot(n, n)
+}
+
+/// Pushes the triangle `ids` unless it has no area.
+fn push_loft_face(verts: &[[f32; 3]], faces: &mut Vec<Face>, ids: [u32; 3], smooth: bool) {
+    let at = |i: u32| {
+        verts
+            .get(usize::try_from(i).unwrap_or(usize::MAX))
+            .copied()
+            .unwrap_or_default()
+    };
+    let triangle = ids.map(at);
+    if area_squared(triangle) < 1e-12 {
+        return;
+    }
+    faces.push(Face { v: ids, smooth });
+}
+
+/// Adds the fan cap of ring `ring` (at base index `ring * n`) from its corner 0.
+fn add_loft_cap(verts: &[[f32; 3]], faces: &mut Vec<Face>, ring: usize, n: usize, reverse: bool) {
+    let base = ix(ring.saturating_mul(n));
+    for k in 1..n.saturating_sub(1) {
+        let k1 = k + 1;
+        let ids = if reverse {
+            [base, base + ix(k1), base + ix(k)]
+        } else {
+            [base, base + ix(k), base + ix(k1)]
+        };
+        push_loft_face(verts, faces, ids, false);
+    }
+}
+
+/// The squared distance from `p` to the segment from `a` to `b`.
+fn segment_distance_squared(p: [f32; 3], a: [f32; 3], b: [f32; 3]) -> f32 {
+    let ab = sub(b, a);
+    let length = dot(ab, ab);
+    let t = if length > 0.0 {
+        (dot(sub(p, a), ab) / length).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    let closest = [a[0] + ab[0] * t, a[1] + ab[1] * t, a[2] + ab[2] * t];
+    let d = sub(p, closest);
+    dot(d, d)
+}
+
+/// Whether every corner of `ring` lies within `1e-6` of its first corner.
+fn ring_is_pole(ring: &[[f32; 3]]) -> bool {
+    let Some(&p) = ring.first() else {
+        return true;
+    };
+    ring.iter().all(|&q| {
+        let d = sub(q, p);
+        dot(d, d) <= 1e-12
+    })
+}
+
+/// Whether every corner of `ring` lies within `1e-6` of one segment; a pole is not a stem.
+fn ring_is_stem(ring: &[[f32; 3]]) -> bool {
+    if ring_is_pole(ring) {
+        return false;
+    }
+    let mut a = [0.0; 3];
+    let mut b = [0.0; 3];
+    let mut widest = -1.0;
+    for &p in ring {
+        for &q in ring {
+            let d = sub(p, q);
+            let dist2 = dot(d, d);
+            if dist2 > widest {
+                widest = dist2;
+                a = p;
+                b = q;
+            }
+        }
+    }
+    ring.iter()
+        .all(|&p| segment_distance_squared(p, a, b) <= 1e-12)
+}
+
+/// The signed volume over `faces` for `verts`.
+fn signed_volume(verts: &[[f32; 3]], faces: &[Face]) -> f32 {
+    faces
+        .iter()
+        .map(|face| {
+            let at = |i: u32| {
+                verts
+                    .get(usize::try_from(i).unwrap_or(usize::MAX))
+                    .copied()
+                    .unwrap_or_default()
+            };
+            let [a, b, c] = face.v.map(at);
+            dot(a, cross(b, c)) / 6.0
+        })
+        .sum()
+}
+
+/// The polygon normal of `ring` by Newell's method.
+fn newell_normal(ring: &[[f32; 3]]) -> [f32; 3] {
+    let mut normal = [0.0; 3];
+    for (i, &a) in ring.iter().enumerate() {
+        let Some(&b) = ring.get((i + 1) % ring.len()) else {
+            continue;
+        };
+        normal[0] += (a[1] - b[1]) * (a[2] + b[2]);
+        normal[1] += (a[2] - b[2]) * (a[0] + b[0]);
+        normal[2] += (a[0] - b[0]) * (a[1] + b[1]);
+    }
+    normal
+}
+
+/// The mean of `ring`'s corners.
+fn centroid(ring: &[[f32; 3]]) -> [f32; 3] {
+    let mut sum = [0.0; 3];
+    for p in ring {
+        for (slot, value) in sum.iter_mut().zip(p) {
+            *slot += *value;
+        }
+    }
+    let n = ring.len().max(1) as f32;
+    sum.map(|c| c / n)
 }
 
 /// The closed hexahedron whose corner `corner(x_high, y_high, z_high)` sits where a cuboid's
@@ -926,6 +1139,32 @@ impl std::fmt::Display for ExtrudeError {
 
 impl std::error::Error for ExtrudeError {}
 
+/// Why a [`Solid::loft`] could not be built.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum LoftError {
+    /// Fewer than two rings were given.
+    TooFewRings,
+    /// The rings do not all have the same corner count.
+    RingSizesDiffer,
+    /// A ring has fewer than three corners.
+    TooFewPoints,
+    /// A corner coordinate is NaN or infinite.
+    NonFinite,
+}
+
+impl std::fmt::Display for LoftError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::TooFewRings => write!(f, "a loft needs at least two rings"),
+            Self::RingSizesDiffer => write!(f, "loft rings have different corner counts"),
+            Self::TooFewPoints => write!(f, "a loft ring needs at least three corners"),
+            Self::NonFinite => write!(f, "loft corner coordinates must be finite"),
+        }
+    }
+}
+
+impl std::error::Error for LoftError {}
+
 /// The horizontal axis a [`Solid::sloped_slab`]'s span runs along.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SlopeAxis {
@@ -1104,6 +1343,42 @@ pub fn strip(left: &[[f32; 3]], right: &[[f32; 3]]) -> Solid {
         }
     }
     Solid { verts, faces }
+}
+
+/// A closed faceted `sides`-gon bar of radius `r` from `a` to `b`, both ends capped.
+///
+/// `sides` below 3 is read as 3. Ends closer than `1e-6` metres, a non-positive or non-finite
+/// radius, or a non-finite end gives an empty solid.
+#[must_use]
+pub fn rod(a: [f32; 3], b: [f32; 3], r: f32, sides: usize) -> Solid {
+    let delta = sub(b, a);
+    let finite = a.iter().chain(b.iter()).all(|v| v.is_finite()) && r.is_finite();
+    if !finite || dot(delta, delta) < 1e-12 || r <= 0.0 {
+        return Solid::default();
+    }
+    let w = unit(delta);
+    let up = if dot(w, [0.0, 1.0, 0.0]).abs() > 1.0f32.to_radians().cos() {
+        [1.0, 0.0, 0.0]
+    } else {
+        [0.0, 1.0, 0.0]
+    };
+    let u = unit(cross(w, up));
+    let v = cross(w, u);
+    let n = sides.max(3);
+    let ring = |centre: [f32; 3]| -> Vec<[f32; 3]> {
+        (0..n)
+            .map(|k| {
+                let t = std::f32::consts::TAU * k as f32 / n as f32;
+                let (sin, cos) = t.sin_cos();
+                [
+                    centre[0] + r * (cos * u[0] + sin * v[0]),
+                    centre[1] + r * (cos * u[1] + sin * v[1]),
+                    centre[2] + r * (cos * u[2] + sin * v[2]),
+                ]
+            })
+            .collect()
+    };
+    Solid::loft(&[ring(a), ring(b)], Caps::Both, SideShading::Faceted).unwrap_or_default()
 }
 
 /// The sides of a [`taper_box`], each its own solid so a caller can colour them apart.
@@ -1658,5 +1933,209 @@ mod tests {
         let empty = Solid::default().bounds_box();
         assert_eq!(empty.min(), [0.0; 3], "empty solid box");
         assert_eq!(empty.max(), [0.0; 3], "empty solid box");
+    }
+
+    fn assert_model_closed(solid: &Solid) {
+        let mut model = crate::model::Model::new();
+        model.add(solid.clone(), [100, 120, 140], crate::model::Look::Flat);
+        crate::parts::assert_closed(&model);
+    }
+
+    fn square_ring(z: f32) -> Vec<[f32; 3]> {
+        vec![[-1.0, 0.0, z], [1.0, 0.0, z], [1.0, 2.0, z], [-1.0, 2.0, z]]
+    }
+
+    fn hex_ring(z: f32) -> Vec<[f32; 3]> {
+        (0..6)
+            .map(|k| {
+                let t = std::f32::consts::TAU * k as f32 / 6.0;
+                [t.cos(), 1.0 + t.sin(), z]
+            })
+            .collect()
+    }
+
+    fn finite_normals(solid: &Solid) -> bool {
+        solid.faces.iter().all(|face| {
+            let n = unit(facet(solid.corners(*face)));
+            n.iter().all(|v| v.is_finite())
+        })
+    }
+
+    #[test]
+    fn a_capped_box_loft_is_closed_outward_in_any_ring_order() {
+        let base = vec![square_ring(0.0), square_ring(4.0)];
+        let reversed_points: Vec<Vec<[f32; 3]>> = base
+            .iter()
+            .map(|ring| ring.iter().rev().copied().collect())
+            .collect();
+        let mut reversed_rings = base.clone();
+        reversed_rings.reverse();
+        for (label, input) in [
+            ("given", base),
+            ("reversed points", reversed_points),
+            ("reversed rings", reversed_rings),
+        ] {
+            let solid = Solid::loft(&input, Caps::Both, SideShading::Faceted).expect("a box loft");
+            assert!(closed(&solid), "{label} is closed");
+            assert_model_closed(&solid);
+            let signed = volume(&solid);
+            assert!(signed > 0.0, "{label} is outward: {signed}");
+            assert!((signed - 16.0).abs() < 1e-4, "{label} volume {signed}");
+        }
+    }
+
+    #[test]
+    fn pole_and_stem_ended_lofts_are_closed_and_outward() {
+        let pole = vec![[0.0, 1.0, 2.0]; 6];
+        let pole_loft = Solid::loft(&[hex_ring(0.0), pole], Caps::Start, SideShading::Faceted)
+            .expect("a pole-ended loft");
+        assert_model_closed(&pole_loft);
+        assert!(volume(&pole_loft) > 0.0, "pole end is outward");
+        assert!(finite_normals(&pole_loft), "pole normals are finite");
+
+        let q = [-0.5, 1.0, 2.0];
+        let p = [0.5, 1.0, 2.0];
+        let stem = vec![q, q, q, p, p, p];
+        let stem_loft = Solid::loft(&[hex_ring(0.0), stem], Caps::Start, SideShading::Faceted)
+            .expect("a stem-ended loft");
+        assert_model_closed(&stem_loft);
+        assert!(volume(&stem_loft) > 0.0, "stem end is outward");
+        assert!(finite_normals(&stem_loft), "stem normals are finite");
+    }
+
+    #[test]
+    fn an_open_loft_winds_outward_in_any_ring_order() {
+        let base = vec![square_ring(0.0), square_ring(4.0)];
+        let reversed_points: Vec<Vec<[f32; 3]>> = base
+            .iter()
+            .map(|ring| ring.iter().rev().copied().collect())
+            .collect();
+        let mut reversed_rings = base.clone();
+        reversed_rings.reverse();
+        for (label, input) in [
+            ("given", base),
+            ("reversed points", reversed_points),
+            ("reversed rings", reversed_rings),
+        ] {
+            for caps in [Caps::Neither, Caps::Start, Caps::End] {
+                let solid = Solid::loft(&input, caps, SideShading::Faceted).expect("a tube loft");
+                for face in &solid.faces {
+                    let c = solid.corners(*face);
+                    let at = |a: usize| (c[0][a] + c[1][a] + c[2][a]) / 3.0;
+                    let n = facet(c);
+                    // The square's axis is x = 0, y = 1; sides must face away from it.
+                    let side = n[2].abs() < 1e-6;
+                    if side {
+                        assert!(
+                            n[0] * at(0) + n[1] * (at(1) - 1.0) > 0.0,
+                            "{label} {caps:?}: a side faces inward"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn loft_shading_sets_sides_but_never_caps() {
+        let rings = vec![square_ring(0.0), square_ring(4.0)];
+        let faceted = Solid::loft(&rings, Caps::Both, SideShading::Faceted).expect("faceted loft");
+        assert!(
+            faceted.faces.iter().all(|face| !face.smooth),
+            "faceted sides and caps are flat"
+        );
+        let smooth = Solid::loft(&rings, Caps::Both, SideShading::Smooth).expect("smooth loft");
+        assert_eq!(
+            smooth.faces.iter().filter(|face| face.smooth).count(),
+            8,
+            "two quads per side"
+        );
+        assert!(
+            smooth.faces.iter().rev().take(4).all(|face| !face.smooth),
+            "both fan caps stay flat"
+        );
+    }
+
+    #[test]
+    fn loft_rejects_bad_rings() {
+        let square = square_ring(0.0);
+        assert_eq!(
+            Solid::loft(&[], Caps::Both, SideShading::Faceted),
+            Err(LoftError::TooFewRings)
+        );
+        assert_eq!(
+            Solid::loft(
+                std::slice::from_ref(&square),
+                Caps::Both,
+                SideShading::Faceted
+            ),
+            Err(LoftError::TooFewRings)
+        );
+        let short = vec![[0.0, 0.0, 1.0], [1.0, 0.0, 1.0], [0.0, 1.0, 1.0]];
+        assert_eq!(
+            Solid::loft(&[square.clone(), short], Caps::Both, SideShading::Faceted),
+            Err(LoftError::RingSizesDiffer)
+        );
+        let two = vec![[0.0, 0.0, 0.0], [1.0, 0.0, 0.0]];
+        let two1 = vec![[0.0, 0.0, 1.0], [1.0, 0.0, 1.0]];
+        assert_eq!(
+            Solid::loft(&[two, two1], Caps::Both, SideShading::Faceted),
+            Err(LoftError::TooFewPoints)
+        );
+        let mut bad = square.clone();
+        bad[1][0] = f32::NAN;
+        let mut bad_ring = square;
+        bad_ring[2][1] = f32::INFINITY;
+        assert_eq!(
+            Solid::loft(&[square_ring(1.0), bad], Caps::Both, SideShading::Faceted),
+            Err(LoftError::NonFinite)
+        );
+        assert_eq!(
+            Solid::loft(
+                &[square_ring(1.0), bad_ring],
+                Caps::Both,
+                SideShading::Faceted
+            ),
+            Err(LoftError::NonFinite)
+        );
+    }
+
+    #[test]
+    fn rods_are_closed_outward_and_stay_within_their_radius() {
+        for (a, b, r, sides) in [
+            ([0.0, 0.0, 0.0], [3.0, 4.0, 5.0], 0.25, 7),
+            ([0.0, 0.0, 0.0], [0.0, 5.0, 0.0], 0.3, 8),
+        ] {
+            let bar = rod(a, b, r, sides);
+            assert!(closed(&bar), "rod is closed");
+            assert_model_closed(&bar);
+            assert!(volume(&bar) > 0.0, "rod is outward");
+            let (lo, hi) = bar.bounds();
+            for ((&low, &high), (&start, &end)) in
+                lo.iter().zip(hi.iter()).zip(a.iter().zip(b.iter()))
+            {
+                assert!(low >= start.min(end) - r - 1e-4);
+                assert!(high <= start.max(end) + r + 1e-4);
+            }
+            for point in &bar.verts {
+                let distance = segment_distance_squared(*point, a, b).sqrt();
+                assert!(distance <= r + 1e-4, "vertex {point:?} is {distance} out");
+            }
+        }
+        assert!(closed(&rod([0.0; 3], [1.0, 2.0, 3.0], 0.2, 1)));
+    }
+
+    #[test]
+    fn rods_read_short_sides_as_three_and_reject_empty_inputs() {
+        let a = [0.0, 0.0, 0.0];
+        let b = [2.0, 0.0, 0.0];
+        assert_eq!(rod(a, b, 0.3, 2).tris(), rod(a, b, 0.3, 3).tris());
+        assert_eq!(rod(a, a, 0.3, 6), Solid::default());
+        assert_eq!(rod(a, [5e-7, 0.0, 0.0], 0.3, 6), Solid::default());
+        assert_eq!(rod(a, b, 0.0, 6), Solid::default());
+        assert_eq!(rod(a, b, -0.1, 6), Solid::default());
+        assert_eq!(rod(a, [f32::NAN, 0.0, 0.0], 0.3, 6), Solid::default());
+        assert_eq!(rod(a, [f32::INFINITY, 0.0, 0.0], 0.3, 6), Solid::default());
+        assert_eq!(rod(a, b, f32::NAN, 6), Solid::default());
     }
 }

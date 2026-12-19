@@ -746,7 +746,7 @@ def run_films(
 type Attempt = FilmScore | FilmFailure
 
 #: The errors a pair may raise that become a :class:`FilmFailure` rather than end the run.
-_PAIR_ERRORS = (RuntimeError, ValueError, OSError, KeyError)
+_PAIR_ERRORS = (RuntimeError, ValueError, OSError)
 
 #: Seconds the calling thread waits between checks, so Ctrl+C reaches it on Windows too.
 _WAIT_SECONDS = 0.5

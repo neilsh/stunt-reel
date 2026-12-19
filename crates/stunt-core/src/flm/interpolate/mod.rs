@@ -32,6 +32,7 @@ pub(crate) const fn angle12(word: u16) -> u16 {
 /// camera-rig mock and no film sets `focal_dist`; films use
 /// [`PLAYONE_FOV_Y_DEGREES`](crate::contracts::trajectory::PLAYONE_FOV_Y_DEGREES), measured
 /// on square raster pixels.
+#[cfg(test)]
 pub(crate) fn focal_to_fov_y(focal_dist: f32) -> f32 {
     if focal_dist <= 0.0 {
         return 45.0;
@@ -332,7 +333,11 @@ pub(crate) fn interpolate_trajectory(
 
             actors.push(ActorTransform {
                 actor_id: act_a.actor_id,
-                model_name: act_a.model_name.clone(),
+                model_name: if eff_alpha < 0.5 {
+                    act_a.model_name.clone()
+                } else {
+                    act_b.model_name.clone()
+                },
                 shape_id: if eff_alpha < 0.5 {
                     act_a.shape_id
                 } else {

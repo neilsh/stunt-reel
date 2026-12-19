@@ -19,7 +19,7 @@ Pass `path`, or `ls` the root.
 A branch another worktree holds is fixed as in [Fix a branch another worktree holds](../howto/fix-a-branch-another-worktree-holds.md).
 
 Not yet documented: its timeout behaviour, and its sandboxing beyond the integrity label ([Windows ACL and integrity labels](../windows-acl.md#a-low-integrity-checkout-or-shared-cache)).
-The 600 s figure in [`docs/harness.md`](../harness.md) is unverified until observed, and timeout guidance for the gate is in [Gate duration and harness timeouts](../quality-gate.md#gate-duration-and-harness-timeouts).
+The 600 s figure in [`docs/harness.md`](../harness.md) is unverified until observed, and timeout guidance for the gate is in [Run the gate under a harness deadline](../howto/run-the-gate-under-a-harness-deadline.md).
 Fill that in from observation, not from vendor documentation — this page records what we have seen.
 
 ## Desktop app: Auto-fix and isolated subagents
