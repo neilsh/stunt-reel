@@ -3,6 +3,7 @@
 //! Each kind builds in the box's own orientation from closed solids placed by shares of the box.
 
 mod figures;
+mod monuments;
 
 use serde::Deserialize;
 
@@ -31,6 +32,19 @@ pub enum Kind {
     /// long nose, thin lips and a jutting chin on a torso block, arms bent to the belly, under a
     /// red scoria topknot (pukao).
     Moai,
+    /// The Statue of Liberty on Liberty Island, New York Harbor: an eleven-pointed granite star
+    /// (Fort Wood) under a stepped foundation and a 27 m granite pedestal, carrying the 46 m
+    /// copper-green robed figure with the torch raised in her right hand, the tablet on her left
+    /// arm and a diadem of seven rays.
+    StatueOfLiberty,
+    /// The Great Sphinx of Giza, carved from the plateau's limestone: a 73 m recumbent lion with a
+    /// human head in the nemes headdress, the forepaws stretched out in front, in a sunken
+    /// sandy enclosure.
+    GreatSphinx,
+    /// El Castillo, the Temple of Kukulcán at Chichén Itzá: a 30 m stepped limestone pyramid of
+    /// nine tiers with a staircase up the middle of each of its four sides (the north one flanked
+    /// by serpent balustrades) and a square temple on top.
+    ElCastillo,
 }
 
 /// What a landmark row says.
@@ -55,6 +69,9 @@ impl Recipe for Landmark {
             Kind::BulldogCafe => figures::bulldog_cafe(bounds, &mut budget, m),
             Kind::DevilsTower => figures::devils_tower(bounds, &mut budget, m),
             Kind::Moai => figures::moai(bounds, &mut budget, m),
+            Kind::StatueOfLiberty => monuments::statue_of_liberty(bounds, &mut budget, m),
+            Kind::GreatSphinx => monuments::great_sphinx(bounds, &mut budget, m),
+            Kind::ElCastillo => monuments::el_castillo(bounds, &mut budget, m),
         }
     }
 
@@ -98,6 +115,12 @@ mod tests {
     const PARAMS: &str = r#"{ kind = "bulldog_cafe" }"#;
     const TOWER: &str = r#"{ kind = "devils_tower" }"#;
     const MOAI: &str = r#"{ kind = "moai" }"#;
+    const LIBERTY: &str = r#"{ kind = "statue_of_liberty" }"#;
+    const SPHINX: &str = r#"{ kind = "great_sphinx" }"#;
+    const CASTILLO: &str = r#"{ kind = "el_castillo" }"#;
+    const LIBERTY_SIZE: [f32; 3] = [9.98, 40.84, 12.93];
+    const SPHINX_SIZE: [f32; 3] = [19.54, 17.09, 35.16];
+    const CASTILLO_SIZE: [f32; 3] = [14.64, 9.76, 14.64];
     const SIZE: [f32; 3] = [3.9, 4.88, 7.81];
     const TOWER_SIZE: [f32; 3] = [96.7, 93.8, 85.9];
     const MOAI_SIZE: [f32; 3] = [0.22, 1.22, 0.44];
@@ -108,10 +131,13 @@ mod tests {
             recipe_case("bulldog_cafe", PARAMS),
             recipe_case("devils_tower", TOWER),
             recipe_case("moai", MOAI),
+            recipe_case("statue_of_liberty", LIBERTY),
+            recipe_case("great_sphinx", SPHINX),
+            recipe_case("el_castillo", CASTILLO),
         ];
         check_recipe::<Landmark>(
             &cases,
-            &[(182, 0), (56, 0), (44, 0)],
+            &[(182, 0), (56, 0), (44, 0), (261, 0), (104, 0), (138, 0)],
             CheckOpts {
                 fit: Landmark::FIT,
                 closed_solids: false,
@@ -235,5 +261,113 @@ mod tests {
             "front-most corner at height {} of {h}",
             tip[1]
         );
+    }
+
+    /// The mesh of `row` in a box of `size` at seed 1 and a full budget.
+    fn mesh_of(row: &str, size: [f32; 3], budget: u32) -> stunt_core::world::OpenModelMesh {
+        let site = Site {
+            size,
+            seed: 1,
+            budget,
+        };
+        build_row("landmark", toml_row(row), &site).unwrap()
+    }
+
+    /// Every corner of `mesh`.
+    fn corners(mesh: &stunt_core::world::OpenModelMesh) -> impl Iterator<Item = [f32; 3]> + '_ {
+        mesh.triangles.iter().flat_map(|(t, _)| t.iter().copied())
+    }
+
+    #[test]
+    fn liberty_raises_the_torch_above_the_crown() {
+        let mesh = mesh_of(LIBERTY, LIBERTY_SIZE, 2610);
+        let [w, h, _] = LIBERTY_SIZE;
+        let top = corners(&mesh).max_by(|a, b| a[1].total_cmp(&b[1])).unwrap();
+        assert!(
+            top[0].abs() > 0.15 * w,
+            "torch tip {top:?} is not off the axis"
+        );
+        let crown = corners(&mesh)
+            .filter(|c| c[0].abs() < 0.1 * w)
+            .map(|c| c[1])
+            .fold(0.0, f32::max);
+        assert!(
+            top[1] > crown + 0.08 * h,
+            "torch {} over crown {crown}",
+            top[1]
+        );
+    }
+
+    #[test]
+    fn liberty_stands_on_a_star_wider_than_her_pedestal() {
+        let mesh = mesh_of(LIBERTY, LIBERTY_SIZE, 2610);
+        let [w, h, _] = LIBERTY_SIZE;
+        let reach = |lo: f32, hi: f32| {
+            corners(&mesh)
+                .filter(|c| (lo * h..hi * h).contains(&c[1]))
+                .map(|c| c[0].abs())
+                .fold(0.0, f32::max)
+        };
+        assert!(
+            reach(0.0, 0.03) > 0.45 * w,
+            "star reach {}",
+            reach(0.0, 0.03)
+        );
+        assert!(
+            reach(0.2, 0.3) < 0.36 * w,
+            "pedestal reach {}",
+            reach(0.2, 0.3)
+        );
+    }
+
+    #[test]
+    fn the_sphinx_faces_plus_z_with_forepaws_stretched_out() {
+        let mesh = mesh_of(SPHINX, SPHINX_SIZE, 1040);
+        let [_, h, l] = SPHINX_SIZE;
+        let head: Vec<f32> = corners(&mesh)
+            .filter(|c| c[1] > 0.8 * h)
+            .map(|c| c[2])
+            .collect();
+        #[expect(clippy::cast_precision_loss, reason = "a few hundred corners")]
+        let mean = head.iter().sum::<f32>() / head.len() as f32;
+        assert!(mean > 0.02 * l, "head averages z {mean} of a {l} m box");
+        let front = corners(&mesh).max_by(|a, b| a[2].total_cmp(&b[2])).unwrap();
+        assert!(
+            front[1] < 0.25 * h,
+            "front-most corner at height {} of {h}",
+            front[1]
+        );
+    }
+
+    #[test]
+    fn el_castillo_steps_in_nine_tiers_with_a_dark_temple_door() {
+        let mesh = mesh_of(CASTILLO, CASTILLO_SIZE, 1380);
+        let [w, h, _] = CASTILLO_SIZE;
+        let reach = |lo: f32, hi: f32| {
+            corners(&mesh)
+                .filter(|c| (lo * h..hi * h).contains(&c[1]))
+                .map(|c| c[0].abs())
+                .fold(0.0, f32::max)
+        };
+        assert!(reach(0.0, 0.05) > 0.49 * w);
+        assert!(
+            reach(0.45, 0.5) < 0.36 * w,
+            "mid reach {}",
+            reach(0.45, 0.5)
+        );
+        assert!(
+            reach(0.85, 0.95) < 0.2 * w,
+            "temple reach {}",
+            reach(0.85, 0.95)
+        );
+        let door = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .any(|((t, _), colours)| {
+                colours.iter().all(|c| c.iter().all(|&v| v < 100))
+                    && t.iter().all(|c| (0.8 * h..0.9 * h).contains(&c[1]))
+            });
+        assert!(door, "no dark doorway between 0.8 and 0.9 of the height");
     }
 }

@@ -15,3 +15,18 @@ params = { kind = "bulldog_cafe" }
 id = 0x402C                    # moai
 recipe = "landmark"
 params = { kind = "moai" }
+
+[[recipe]]
+id = 0x4043                    # Statue of Liberty
+recipe = "landmark"
+params = { kind = "statue_of_liberty" }
+
+[[recipe]]
+id = 0x4049                    # El Castillo, Chichén Itzá
+recipe = "landmark"
+params = { kind = "el_castillo" }
+
+[[recipe]]
+id = 0x4077                    # Great Sphinx
+recipe = "landmark"
+params = { kind = "great_sphinx" }
