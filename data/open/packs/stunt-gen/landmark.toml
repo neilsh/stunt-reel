@@ -17,6 +17,23 @@ recipe = "landmark"
 params = { kind = "alcatraz" }
 
 [[recipe]]
+id = 0x0703                    # United Nations General Assembly, turned half round
+recipe = "landmark"
+yaw = 2
+params = { kind = "un_general_assembly" }
+
+[[recipe]]
+id = 0x0704                    # United Nations General Assembly, turned half round
+recipe = "landmark"
+yaw = 2
+params = { kind = "un_general_assembly" }
+
+[[recipe]]
+id = 0x072B                    # United Nations Secretariat
+recipe = "landmark"
+params = { kind = "un_secretariat" }
+
+[[recipe]]
 id = 0x4003                    # Alcatraz, the big film copy, turned half round
 recipe = "landmark"
 yaw = 2
@@ -71,6 +88,11 @@ params = { kind = "eiffel_tower" }
 id = 0x402E                    # Empire State Building
 recipe = "landmark"
 params = { kind = "empire_state" }
+
+[[recipe]]
+id = 0x4080                    # Sydney Opera House
+recipe = "landmark"
+params = { kind = "sydney_opera_house" }
 
 [[recipe]]
 id = 0x4089                    # Transamerica Pyramid

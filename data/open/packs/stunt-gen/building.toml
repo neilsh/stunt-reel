@@ -914,29 +914,9 @@ seed = 1791
 params = { kind = "compound" }
 
 [[recipe]]
-id = 0x0703                    # assembly (kind-based, #2565)
-recipe = "building"
-seed = 1795
-params = { kind = "assembly", style = "modern" }
-yaw = 2
-
-[[recipe]]
-id = 0x0704                    # assembly (kind-based, #2565)
-recipe = "building"
-seed = 1796
-params = { kind = "assembly", style = "modern", front = "n", features = ["half_drum"] }
-yaw = 2
-
-[[recipe]]
 id = 0x0725                    # dark flat canopy on posts (C2)
 recipe = "building"
 params = { kind = "kiosk" }
-
-[[recipe]]
-id = 0x072B                    # secretariat (kind-based, #2565)
-recipe = "building"
-seed = 1800
-params = { kind = "secretariat", style = "modern" }
 
 [[recipe]]
 id = 0x072C                    # tower with an annex (#2521)

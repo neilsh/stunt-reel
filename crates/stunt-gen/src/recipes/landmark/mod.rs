@@ -3,6 +3,7 @@
 //! Each kind builds in the box's own orientation from closed solids placed by shares of the box.
 
 mod figures;
+mod halls;
 mod islands;
 mod skyline;
 mod towers;
@@ -64,6 +65,22 @@ pub enum Kind {
     /// Los Angeles City Hall: a wide white podium under a stepped tower with a pyramid roof and a
     /// beacon.
     LaCityHall,
+    /// The United Nations Secretariat, New York (completed 1952): a 154 m, 39-storey slab whose
+    /// broad east and west faces are a blue-green glass curtain wall and whose narrow ends are
+    /// blank white Vermont marble, with dark louvred grille bands at the mechanical floors and a
+    /// rooftop penthouse.
+    UnSecretariat,
+    /// The United Nations General Assembly building, New York (1952, Wallace Harrison and Max
+    /// Abramovitz): a long low white-marble hall on a trapezoid plan wide at its glass entrance
+    /// front and narrowing toward the rear, its long walls curving in, under a flat roof carrying
+    /// one shallow dome over the Assembly Hall, on the plaza by the East River.
+    UnGeneralAssembly,
+    /// The Sydney Opera House, Bennelong Point (opened 1973, Jørn Utzon): two main halls side by
+    /// side, each a nest of tall white tiled shells (the highest about 67 m) leaning toward the
+    /// harbour front with a smaller set of shells facing back, glass walls closing their open
+    /// mouths, and a smaller third group of shells at the front beside them, all on a broad
+    /// granite podium with a wide flight of steps.
+    SydneyOperaHouse,
 }
 
 /// A feature some landmark kinds add.
@@ -111,6 +128,9 @@ impl Recipe for Landmark {
             Kind::BigBen => skyline::big_ben(bounds, &mut budget, m),
             Kind::EiffelTower => skyline::eiffel_tower(bounds, &mut budget, m),
             Kind::LaCityHall => skyline::la_city_hall(bounds, &mut budget, m),
+            Kind::UnSecretariat => halls::un_secretariat(bounds, &mut budget, m),
+            Kind::UnGeneralAssembly => halls::un_general_assembly(bounds, &mut budget, m),
+            Kind::SydneyOperaHouse => halls::sydney_opera_house(bounds, &mut budget, m),
             Kind::Alcatraz => {
                 islands::alcatraz(bounds, p.features.contains(&Feature::Far), &mut budget, m);
             }
@@ -253,6 +273,12 @@ mod tests {
     const HALL: &str = r#"{ kind = "la_city_hall" }"#;
     const HALL_SIZE: [f32; 3] = [23.3, 36.05, 17.5];
     const COIT_BARE: &str = r#"{ kind = "coit_tower" }"#;
+    const SECRETARIAT: &str = r#"{ kind = "un_secretariat" }"#;
+    const SECRETARIAT_SIZE: [f32; 3] = [32.0, 48.4, 8.0];
+    const ASSEMBLY: &str = r#"{ kind = "un_general_assembly" }"#;
+    const ASSEMBLY_SIZE: [f32; 3] = [32.0, 7.5, 16.0];
+    const OPERA: &str = r#"{ kind = "sydney_opera_house" }"#;
+    const OPERA_SIZE: [f32; 3] = [14.64, 9.77, 14.64];
     const SIZE: [f32; 3] = [3.9, 4.88, 7.81];
     const TOWER_SIZE: [f32; 3] = [96.7, 93.8, 85.9];
     const MOAI_SIZE: [f32; 3] = [0.22, 1.22, 0.44];
@@ -276,6 +302,9 @@ mod tests {
             recipe_case("big_ben", BEN),
             recipe_case("eiffel_tower", EIFFEL),
             recipe_case("la_city_hall", HALL),
+            recipe_case("un_secretariat", SECRETARIAT),
+            recipe_case("un_general_assembly", ASSEMBLY),
+            recipe_case("sydney_opera_house", OPERA),
         ];
         check_recipe::<Landmark>(
             &cases,
@@ -287,6 +316,10 @@ mod tests {
                 (89, 0),
                 (36, 0),
                 (274, 0),
+                (54, 2),
+                (41, 2),
+                (146, 0),
+                (32, 1),
             ],
             CheckOpts {
                 fit: Landmark::FIT,
@@ -581,6 +614,114 @@ mod tests {
         assert!(
             foot > 1.15 * shaft && foot < 1.7 * shaft,
             "foot {foot} shaft {shaft}"
+        );
+    }
+
+    #[test]
+    fn the_secretariat_has_glass_broad_faces_and_stone_ends() {
+        let mesh = built(SECRETARIAT, SECRETARIAT_SIZE, 540);
+        let half_w = 0.5 * SECRETARIAT_SIZE[0];
+        let depth = SECRETARIAT_SIZE[2];
+        let marble = swatch::WHITE.0;
+        let glass = [Colour::hex(0x5f_9e_a0).0, Colour::hex(0x3c_6c_70).0];
+        let stone_end =
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .any(|((corners, _), colours)| {
+                    colours.iter().all(|colour| *colour == marble)
+                        && corners.iter().all(|c| c[0].abs() >= 0.995 * half_w)
+                });
+        assert!(stone_end, "no blank marble end face");
+        let glass_at_end =
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .any(|((corners, _), colours)| {
+                    colours.iter().any(|colour| glass.contains(colour))
+                        && corners.iter().all(|c| c[0].abs() >= 0.99 * half_w)
+                });
+        assert!(!glass_at_end, "glass reaches an end face");
+        let broad_glass =
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .any(|((corners, _), colours)| {
+                    colours.iter().all(|colour| *colour == glass[0])
+                        && corners.iter().all(|c| c[2].abs() >= 0.45 * depth)
+                });
+        assert!(broad_glass, "no recessed glass on a broad face");
+    }
+
+    #[test]
+    fn the_assembly_narrows_from_its_front_and_carries_one_dome() {
+        let mesh = built(ASSEMBLY, ASSEMBLY_SIZE, 1460);
+        let [w, h, d] = ASSEMBLY_SIZE;
+        // Above the plaza top, so the plaza slab itself does not widen both ends.
+        let band = corners_between(&mesh, h, 0.1, 0.5);
+        let extent = |front: bool| {
+            let mut zs = band
+                .iter()
+                .filter(|c| {
+                    if front {
+                        c[0] < -0.4 * w
+                    } else {
+                        c[0] > 0.4 * w
+                    }
+                })
+                .map(|c| c[2]);
+            let lo = zs.next().unwrap_or(0.0);
+            let hi = zs.fold(lo, f32::max);
+            let lo = band
+                .iter()
+                .filter(|c| {
+                    if front {
+                        c[0] < -0.4 * w
+                    } else {
+                        c[0] > 0.4 * w
+                    }
+                })
+                .map(|c| c[2])
+                .fold(hi, f32::min);
+            hi - lo
+        };
+        assert!(
+            extent(true) > extent(false),
+            "front extent {} rear extent {}",
+            extent(true),
+            extent(false)
+        );
+        let top = mesh
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter())
+            .max_by(|a, b| a[1].total_cmp(&b[1]))
+            .unwrap();
+        assert!(
+            top[0].abs() < 0.35 * w && top[2].abs() < 0.15 * d && top[0] < 0.0,
+            "highest corner {top:?} is not the front-side dome"
+        );
+    }
+
+    #[test]
+    fn the_opera_shells_rise_in_the_rear_and_fall_toward_the_front() {
+        let mesh = built(OPERA, OPERA_SIZE, 320);
+        let [_, h, d] = OPERA_SIZE;
+        let top = mesh
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter())
+            .max_by(|a, b| a[1].total_cmp(&b[1]))
+            .unwrap();
+        assert!(
+            top[2] < 0.0,
+            "highest corner {top:?} is not in the rear half"
+        );
+        let high = corners_between(&mesh, h, 0.8, 1.01);
+        assert!(!high.is_empty(), "no corner above 0.8 of the height");
+        assert!(
+            high.iter().all(|c| c[2] < -0.15 * d),
+            "a high corner stands toward the front: {high:?}"
         );
     }
 }
