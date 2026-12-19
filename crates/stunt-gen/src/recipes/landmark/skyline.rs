@@ -150,7 +150,7 @@ pub(super) fn big_ben(b: Box3, budget: &mut Budget, m: &mut Model) {
         Patch::new([0.42, 0.50, 0.58, 0.88], slit),
     ];
     let faces = [BoxFace::N, BoxFace::S, BoxFace::E, BoxFace::W];
-    if let Some(plinth) = part(b, [0.0, 0.0, 0.0], [1.0, 0.12, 1.0]) {
+    if let Some(plinth) = part(b, [0.0, 0.0, 0.0], [1.0, 0.10, 1.0]) {
         for face in faces {
             m.try_add(
                 budget,
@@ -158,7 +158,7 @@ pub(super) fn big_ben(b: Box3, budget: &mut Budget, m: &mut Model) {
             );
         }
     }
-    if let Some(shaft) = part(b, [0.04, 0.12, 0.04], [0.96, 0.62, 0.96]) {
+    if let Some(shaft) = part(b, [0.04, 0.10, 0.04], [0.96, 0.55, 0.96]) {
         for face in faces {
             m.try_add(budget, paint(&shaft.face_frame(face), stone, &slits));
         }
@@ -170,7 +170,7 @@ pub(super) fn big_ben(b: Box3, budget: &mut Budget, m: &mut Model) {
         Patch::new([0.48, 0.50, 0.52, 0.78], swatch::GLASS),
         Patch::new([0.50, 0.46, 0.74, 0.54], swatch::GLASS),
     ];
-    if let Some(stage) = part(b, [0.0, 0.62, 0.0], [1.0, 0.79, 1.0]) {
+    if let Some(stage) = part(b, [0.0, 0.55, 0.0], [1.0, 0.72, 1.0]) {
         for face in faces {
             m.try_add(budget, paint(&stage.face_frame(face), stone, &dial));
         }
@@ -181,7 +181,7 @@ pub(super) fn big_ben(b: Box3, budget: &mut Budget, m: &mut Model) {
     }
     // The belfry: tall dark openings between corner piers.
     let openings = [Patch::new([0.22, 0.12, 0.78, 0.82], slit)];
-    if let Some(belfry) = part(b, [0.06, 0.79, 0.06], [0.94, 0.87, 0.94]) {
+    if let Some(belfry) = part(b, [0.06, 0.72, 0.06], [0.94, 0.79, 0.94]) {
         for face in faces {
             m.try_add(budget, paint(&belfry.face_frame(face), stone, &openings));
         }
@@ -195,13 +195,13 @@ pub(super) fn big_ben(b: Box3, budget: &mut Budget, m: &mut Model) {
     add(
         m,
         budget,
-        upright(b, [0.5, 0.5], [0.87, 0.97], 0.64 * b.width(), 0.0, 4),
+        upright(b, [0.5, 0.5], [0.79, 0.975], 0.62 * b.width(), 0.0, 4),
         slate,
     );
     add(
         m,
         budget,
-        upright(b, [0.5, 0.5], [0.96, 1.0], 0.06 * b.width(), 0.0, 4),
+        upright(b, [0.5, 0.5], [0.965, 1.0], 0.05 * b.width(), 0.0, 4),
         swatch::GOLD,
     );
 }
@@ -303,38 +303,45 @@ pub(super) fn eiffel_tower(b: Box3, budget: &mut Budget, m: &mut Model) {
     );
 }
 
-/// Los Angeles City Hall in `b`: the 28-storey Art Deco civic tower of 1928, a broad terraced
-/// white podium, a square tower with fine vertical piers that steps in twice, a colonnade
-/// stage, a stepped pyramid roof and the beacon on top.
+/// Los Angeles City Hall in `b`: the 28-storey Art Deco civic tower of 1928, a broad white
+/// podium of four low wings round the tower, a slim square tower with fine vertical piers that
+/// steps in twice, a colonnade stage, a stepped pyramid roof and the beacon on top.
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn city_hall(b: Box3, budget: &mut Budget, m: &mut Model) {
     let wall = swatch::WHITE;
     let pier = wall.darker(0.10);
-    let tiers: [(Tier, u8); 5] = [
-        (([0.0, 0.14], [0.0, 1.0], [0.0, 1.0]), 14),
-        (([0.14, 0.24], [0.10, 0.90], [0.14, 0.86]), 12),
-        (([0.24, 0.55], [0.30, 0.70], [0.28, 0.72]), 8),
-        (([0.55, 0.74], [0.35, 0.65], [0.34, 0.66]), 6),
-        (([0.74, 0.80], [0.39, 0.61], [0.38, 0.62]), 0),
+    // The podium: a wing across `x` and a deeper one across `z`, meeting under the tower.
+    let wings: [(Tier, u8); 2] = [
+        (([0.0, 0.15], [0.0, 1.0], [0.26, 0.74]), 14),
+        (([0.0, 0.14], [0.26, 0.74], [0.0, 1.0]), 12),
+    ];
+    for (tier, n) in wings {
+        tier_box(m, budget, b, tier, wall, pier, n);
+    }
+    let tiers: [(Tier, u8); 4] = [
+        (([0.15, 0.52], [0.32, 0.68], [0.30, 0.70]), 8),
+        (([0.52, 0.72], [0.37, 0.63], [0.36, 0.64]), 6),
+        (([0.72, 0.78], [0.40, 0.60], [0.39, 0.61]), 0),
+        (([0.78, 0.82], [0.37, 0.63], [0.37, 0.63]), 0),
     ];
     for (tier, n) in tiers {
         tier_box(m, budget, b, tier, wall, pier, n);
     }
     // The stepped pyramid roof, three steps, and the beacon.
-    for (y0, y1, reach) in [(0.80, 0.84, 0.10), (0.84, 0.88, 0.07), (0.88, 0.92, 0.04)] {
+    for (y0, y1, reach) in [(0.82, 0.86, 0.11), (0.86, 0.90, 0.08), (0.90, 0.94, 0.05)] {
         add_box(
             m,
             budget,
             b,
             [0.5 - reach, y0, 0.5 - reach],
             [0.5 + reach, y1, 0.5 + reach],
-            wall.darker(0.20),
+            wall.darker(0.22),
         );
     }
     add(
         m,
         budget,
-        upright(b, [0.5, 0.5], [0.92, 1.0], 0.05 * b.width(), 0.3, 8),
+        upright(b, [0.5, 0.5], [0.94, 1.0], 0.04 * b.width(), 0.3, 8),
         swatch::GOLD,
     );
 }
