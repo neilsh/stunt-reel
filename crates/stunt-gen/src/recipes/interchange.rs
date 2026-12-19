@@ -41,20 +41,24 @@ pub struct Params {
 /// there as a share of the box height.
 type Point = (f32, f32, f32);
 
-/// The slip road's climb: `P0` low at the far corner, up to the `P3`/`P4` plateau the
-/// bridge spans between, then down `P5` to `P7`.
-const P0: Point = (0.90, 0.95, 0.03);
-const P1: Point = (0.76, 0.93, 0.25);
-const P2: Point = (0.62, 0.87, 0.50);
+/// The slip road's climb: low at the open end `P0`, up to the `P3`/`P4` plateau the
+/// bridge spans between, then down `P5` and `P6` to the open end `P7`.
+///
+/// The open ends line up with the game shape's, placed by eye from its prop sheet (the
+/// roads meeting other pieces' roads there): the slip road enters across `x` share
+/// 0.805 and leaves on the `z` share 0.30 line, with the branch and the local road.
+const P0: Point = (0.805, 0.895, 0.03);
+const P1: Point = (0.70, 0.895, 0.25);
+const P2: Point = (0.59, 0.86, 0.50);
 const P3: Point = (0.48, 0.78, 0.75);
 const P4: Point = (0.36, 0.66, 0.75);
-const P5: Point = (0.24, 0.50, 0.50);
-const P6: Point = (0.14, 0.32, 0.25);
-const P7: Point = (0.07, 0.12, 0.03);
-/// The branch peeling away from `P4`.
-const B1: Point = (0.28, 0.44, 0.50);
-const B2: Point = (0.26, 0.20, 0.25);
-const B3: Point = (0.26, 0.02, 0.03);
+const P5: Point = (0.28, 0.52, 0.50);
+const P6: Point = (0.207, 0.40, 0.25);
+const P7: Point = (0.207, 0.30, 0.03);
+/// The branch peeling away from `P4` to its own open end on the same line.
+const B1: Point = (0.36, 0.50, 0.50);
+const B2: Point = (0.305, 0.40, 0.25);
+const B3: Point = (0.305, 0.30, 0.03);
 
 /// The slip road's stations, `P0` through `P7`.
 const SLIP: [Point; 8] = [P0, P1, P2, P3, P4, P5, P6, P7];
@@ -68,6 +72,8 @@ const ROAD_LIFT: f32 = 0.05;
 const ROAD_THICK: f32 = 0.05;
 /// The flat edge and local roads' thickness, as a share of the height.
 const FLAT_THICK: f32 = 0.01;
+/// The local road's `x` share: straight along `z` under the bridge span.
+const LOCAL_X: f32 = 0.43;
 /// The plateau bank top, as a share of the height: what the bank `run` is sized on.
 const PLATEAU: f32 = 0.75;
 
@@ -197,7 +203,7 @@ fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
 
     // The slip road's underside sits on the bank tops, so its surface is the bank top
     // plus the lift; the marks take that surface.
-    let slip_half = 0.035 * s;
+    let slip_half = 0.04 * s;
     let slip_under: Vec<Station> = SLIP.iter().map(|&p| frame.station(p, p.2)).collect();
     let slip_surface: Vec<Station> = SLIP
         .iter()
@@ -214,43 +220,37 @@ fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
         budget,
         road(&branch_under, slip_half, ROAD_THICK * h, swatch::ROAD),
     );
-    // 6-8. The flat roads on the ground: along `+z`, along `-x`, and the local road
-    // passing under the bridge span.
-    let flat_half = 0.03 * s;
+    // 6-8. The flat roads on the ground, each ending square: the highway along `+z`
+    // (jogging in from the `+x` edge) into the local road, the highway along `-x`
+    // (jogging to the corner), and the local road passing under the bridge span down to
+    // the `z` share 0.30 line where the slip road and branch also end.
+    let highway_half = 0.02 * s;
     let flat_thick = FLAT_THICK * h;
-    m.try_add(
+    let flat = |points: &[(f32, f32)], half: f32, m: &mut Model, budget: &mut Budget| {
+        let path: Vec<Station> = points
+            .iter()
+            .map(|&(x, z)| frame.flat_station(x, z))
+            .collect();
+        m.try_add(budget, road(&path, half, flat_thick, swatch::ROAD));
+    };
+    flat(
+        &[
+            (1.0, 0.935),
+            (0.95, 0.935),
+            (0.915, 0.975),
+            (LOCAL_X, 0.975),
+        ],
+        highway_half,
+        m,
         budget,
-        road(
-            &[
-                frame.flat_station(1.0, 0.97),
-                frame.flat_station(0.40, 0.97),
-            ],
-            flat_half,
-            flat_thick,
-            swatch::ROAD,
-        ),
     );
-    m.try_add(
+    flat(
+        &[(0.05, 0.935), (0.05, 0.10), (0.01, 0.02)],
+        highway_half,
+        m,
         budget,
-        road(
-            &[
-                frame.flat_station(0.04, 0.95),
-                frame.flat_station(0.04, 0.0),
-            ],
-            flat_half,
-            flat_thick,
-            swatch::ROAD,
-        ),
     );
-    m.try_add(
-        budget,
-        road(
-            &[frame.flat_station(0.32, 1.0), frame.flat_station(0.66, 0.0)],
-            flat_half,
-            flat_thick,
-            swatch::ROAD,
-        ),
-    );
+    flat(&[(LOCAL_X, 0.975), (LOCAL_X, 0.30)], 0.037 * s, m, budget);
 
     // 9. Parapets on both edges of the bridge span `P3` to `P4`, standing on the road
     // surface (0.80 H) so their tops reach the box top (1.0 H): the tallest piece.
@@ -428,7 +428,7 @@ mod tests {
     }
 
     /// The sorted plan shares of the distinct corners of `mesh` in its box of `size`,
-    /// rounded to 1e-3. Distinct, because a reflected slab picks the other diagonal,
+    /// rounded to 1e-3 (compared within one step). Distinct, because a reflected slab picks the other diagonal,
     /// which changes how often a corner repeats without moving any corner.
     #[expect(
         clippy::cast_possible_truncation,
@@ -462,7 +462,11 @@ mod tests {
             .iter()
             .zip(expected.iter())
             .enumerate()
-            .filter_map(|(i, (g, e))| (g != e).then_some(format!("{i}: got {g:?} want {e:?}")))
+            .filter_map(|(i, (g, e))| {
+                // A share on a rounding boundary may land one step either side.
+                ((g.0 - e.0).abs() > 1 || (g.1 - e.1).abs() > 1)
+                    .then_some(format!("{i}: got {g:?} want {e:?}"))
+            })
             .take(10)
             .collect();
         assert!(
@@ -476,11 +480,9 @@ mod tests {
 
     #[test]
     fn the_full_edge_road_runs_along_plus_z_in_both_boxes() {
-        // The brief's statement reads a triangle's corners against z share 1; the road
-        // is half 0.03 S wide centred at 0.97, so its far edge corner sits 0.06 from
-        // share 1 and the triangle's centre is the reading that holds in both boxes.
-        // In the z-long box the full road along `+z` is the design's `-x` edge road,
-        // reflected.
+        // The road along `+z` is centred near share 0.975, so a triangle's centre is the
+        // reading that holds in both boxes. In the z-long box the full road along `+z`
+        // is the design's `-x` highway, reflected.
         for size in [X_LONG, Z_LONG] {
             let mesh = exact_mesh(size, 2000);
             let h = size[1];
@@ -505,11 +507,42 @@ mod tests {
                         .fold(f32::MAX, f32::min);
                 let centre_z = corners.iter().map(|p| fraction(*p, size, 2)).sum::<f32>()
                     / corners.len() as f32;
-                if span_x >= 0.55 && (1.0 - centre_z).abs() <= 0.05 {
+                if span_x >= 0.45 && (1.0 - centre_z).abs() <= 0.05 {
                     found = true;
                 }
             }
             assert!(found, "no full edge road along +z in {size:?}");
+        }
+    }
+
+    #[test]
+    fn the_roads_end_square_on_one_line_to_meet_their_neighbours() {
+        // The slip road, the branch and the local road all end on the `z` share 0.30
+        // line, each with its end edge square to the line and centred where the game
+        // shape's open end is, so the pieces beside it connect.
+        let size = X_LONG;
+        let mesh = exact_mesh(size, 2000);
+        let mut ends: Vec<f32> = Vec::new();
+        for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
+            let Some(colours) = mesh.corner_colours.get(index) else {
+                continue;
+            };
+            if !colours.contains(&swatch::ROAD.0) {
+                continue;
+            }
+            for p in corners {
+                if (fraction(*p, size, 2) - 0.30).abs() < 0.004 && p[1] / size[1] < 0.12 {
+                    ends.push(fraction(*p, size, 0));
+                }
+            }
+        }
+        for centre in [0.207, 0.305, LOCAL_X] {
+            let lo = ends.iter().copied().filter(|x| (x - centre).abs() < 0.06);
+            let (min, max) = lo.fold((f32::MAX, f32::MIN), |(a, b), x| (a.min(x), b.max(x)));
+            assert!(
+                max - min > 0.03 && (min.midpoint(max) - centre).abs() < 0.008,
+                "the road ending near x share {centre} spans {min}..{max}"
+            );
         }
     }
 }
