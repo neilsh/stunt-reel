@@ -53,3 +53,8 @@ The exit status is 1 after an `error` event, such as a refused connection (the 4
 
 Delegate as the `/delegate-to-deepseek` skill does, with the wrapper in place of `dsh headless` (`-m opencode-go/muse-ember-1.1#medium` for `light` work, the default Flash otherwise; routing in [`harness.md`](../harness.md#policy-any-agent)): one spec per step with an exact file list, a worktree per task, `STATUS:` as the last line, and review before anything merges.
 Run it in the task's worktree with `timeout -k 10 900`, and save stdout as the task's events file.
+
+A gate run delegates the same way, so the lead reads a report instead of the log: the brief says to run `mise run check`, fix only lint, format, link and test-code failures that keep behaviour, re-run the failed step, and report one `PASS`/`FAIL` line per step and one line per fix.
+Give it `timeout -k 10 2700`: Ember's cold-cache session, with its re-runs, took 28 minutes.
+Run one gate at a time on a 16 GB container, where two concurrent full gates ran out of memory on 2026-12-18.
+In a 2026-12-19 trial on a pre-review commit with three clippy failures, Ember and Flash each came back green, fixing the same three lints as the branch's own fix commit (one by a different, equivalent rewrite) and the stale link its review found later.

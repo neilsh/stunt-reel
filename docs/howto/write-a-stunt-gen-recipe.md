@@ -83,6 +83,13 @@ Build the model in its box's orientation, at `yaw` 0 or 2, with a strict long ax
 A recipe mesh whose horizontal sides tie (within 0.05% of the longer, in a box at least 1.5:1) passes both axis gates, so its long axis is checked on the sheet alone: give it a strict long axis ([orientation](../open-models/orientation.md)).
 Check one id on the sheet before writing the others.
 
+### Delegate the code
+
+Once each kind's pieces are chosen, write them as a table of solids, box shares and colours, one row per piece in budget order, and hand the code, rows and tests to Ember through [opencode](../harness/opencode.md#delegating).
+When the brief also retires an `open_model_gen` generator, list every touched crate's `cargo clippy -p <crate> --all-targets` in its checks: in #2802 Ember passed the ones listed and left a `stunt-core` lint.
+In a 2026-12-19 trial, Ember, Flash and an Opus subagent each rebuilt three merged `building` kinds from such a table with meshes identical to the merged code at 12 test sites (triangle counts, colours and corners to 0.001), and #2802's Ember and Flash builds drew pixel-identical sheets.
+The table, the pictures, the grade and the review stay with the lead.
+
 ## 6. Reuse parts, add shared ones
 
 Reuse what `crates/stunt-gen/` already holds before writing geometry in the recipe: `Profile`, `Box3`, `Frame`, `Layout`, `Path`, `Canvas`, `Joint`, `Look::NightLit`, the `solid::{ball, prism, tube, strip, taper_box}` constructors, and the parts under `src/parts/` (`bands`, `front`, `roof`, `wall`, `ramp`, `stilts`, `tiers`, `sawtooth`, `symbol`, `text`, `curved_band`, and the structural `post`, `planks`, `railing`, `truss`, `cable` and `arcade`).
