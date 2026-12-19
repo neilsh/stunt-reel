@@ -50,6 +50,30 @@ max = [30.0, 0.0, 30.0]
 flat = true
 
 [[prop]]
+id = 0x0234
+solid = true
+
+[[prop]]
+id = 0x0239
+solid = true
+
+[[prop]]
+id = 0x023E
+solid = true
+
+[[prop]]
+id = 0x0246
+solid = true
+
+[[prop]]
+id = 0x024F
+solid = true
+
+[[prop]]
+id = 0x0251
+solid = true
+
+[[prop]]
 id = 0x0261
 solid = true
 generator = "sphere"
@@ -194,6 +218,10 @@ yaw = 1
 id = 0x0358
 solid = true
 generator = "lot:house:2"
+
+[[prop]]
+id = 0x035C
+solid = true
 
 [[prop]]
 id = 0x0376

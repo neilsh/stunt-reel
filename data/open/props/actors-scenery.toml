@@ -18,39 +18,9 @@ solid = true
 generator = "scenery:strip:maroon"
 
 [[prop]]
-id = 0x0234
-solid = true
-generator = "scenery:rail:posts:z"
-
-[[prop]]
-id = 0x0239
-solid = true
-generator = "scenery:rail:posts:z"
-
-[[prop]]
-id = 0x023E
-solid = true
-generator = "scenery:rail:posts:z"
-
-[[prop]]
-id = 0x0246
-solid = true
-generator = "scenery:rail:posts:z"
-
-[[prop]]
-id = 0x024F
-solid = true
-generator = "scenery:deck:stripe"
-
-[[prop]]
 id = 0x0250
 solid = true
 generator = "scenery:bridge:ramps"
-
-[[prop]]
-id = 0x0251
-solid = true
-generator = "scenery:wires:span"
 
 [[prop]]
 id = 0x0268
@@ -116,11 +86,6 @@ generator = "scenery:lot:lights"
 id = 0x0355
 solid = true
 generator = "scenery:slab:slant"
-
-[[prop]]
-id = 0x035C
-solid = true
-generator = "scenery:tank:stack"
 
 [[prop]]
 id = 0x035D
