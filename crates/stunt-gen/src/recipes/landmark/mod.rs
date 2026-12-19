@@ -2,7 +2,10 @@
 //!
 //! Each kind builds in the box's own orientation from closed solids placed by shares of the box.
 
+mod civic;
+mod complexes;
 mod figures;
+mod halls;
 mod islands;
 mod monuments;
 mod skyline;
@@ -94,6 +97,61 @@ pub enum Kind {
     /// Los Angeles City Hall: a wide white podium under a stepped tower with a pyramid roof and a
     /// beacon.
     LaCityHall,
+    /// The United Nations Secretariat, New York (completed 1950): a 154 m, 39-storey slab whose
+    /// broad east and west faces are a blue-green glass curtain wall and whose narrow ends are
+    /// blank white Vermont marble, with dark louvred grille bands at the mechanical floors and a
+    /// rooftop penthouse.
+    UnSecretariat,
+    /// The United Nations General Assembly building, New York (1952, Wallace Harrison and Max
+    /// Abramovitz): a long low white-marble hall on a trapezoid plan wide at its glass entrance
+    /// front and narrowing toward the rear, its long walls curving in, under a flat roof carrying
+    /// one shallow dome over the Assembly Hall, on the plaza by the East River.
+    UnGeneralAssembly,
+    /// The Sydney Opera House, Bennelong Point (opened 1973, Jørn Utzon): two main halls side by
+    /// side, each a nest of tall white tiled shells (the highest about 67 m) leaning toward the
+    /// harbour front with a smaller set of shells facing back, glass walls closing their open
+    /// mouths, and a smaller third group of shells at the front beside them, all on a broad
+    /// granite podium with a wide flight of steps.
+    SydneyOperaHouse,
+    /// The Pentagon, Arlington, Virginia (completed 1943, George Bergstrom): one of the world's
+    /// largest office buildings, five concentric pentagonal rings (A to E) of five storeys with
+    /// light courts between them, joined by radial corridors, round a pentagonal courtyard
+    /// with a small central plaza; Indiana limestone walls under flat slate-grey roofs.
+    Pentagon,
+    /// The Taj Mahal, Agra (1632-1653, built for Shah Jahan): a white marble mausoleum on a
+    /// square plinth, its square body with chamfered corners carrying a bulbous central dome on
+    /// a drum between four small domed chhatris, a tall pointed arch (iwan) in the middle of
+    /// each face, and a slender minaret at each plinth corner; the red sandstone mosque and its
+    /// twin, the jawab, flank the platform.
+    TajMahal,
+    /// Tower Bridge, London (opened 1894, Horace Jones and John Wolfe Barry): two Gothic
+    /// Revival towers about 65 m high, clad in granite and Portland stone with a turret at each
+    /// corner and a steep slate roof, joined at the top by high-level walkways, the bascule
+    /// roadway passing between them and a suspension side span running out from each tower to
+    /// the shore; the ironwork is painted blue and white.
+    TowerBridge,
+    /// Union Station, Los Angeles (opened 1939, John and Donald Parkinson): the last of the
+    /// great American railway terminals, in Mission Revival and Streamline Moderne with
+    /// Spanish Colonial touches: long low halls of cream stucco under red clay-tile roofs, a
+    /// tall clock tower at one end, a taller waiting room in the middle and an arcaded
+    /// loggia of round arches along the patio front.
+    UnionStation,
+    /// The White House, Washington (built 1792-1800, James Hoban): a two-storey sandstone
+    /// mansion painted white on a raised basement, its long front of tall windows under a
+    /// balustraded roof, the north portico of four Ionic columns across under a triangular pediment,
+    /// the curved south portico, and the lower East and West Wings, on lawns.
+    WhiteHouse,
+    /// The Los Angeles Memorial Coliseum (opened 1923, John and Donald Parkinson; the Olympic
+    /// stadium of 1932 and 1984): a huge elliptical bowl of tiered concrete seating sunk into
+    /// the ground round an oval running track and grass field, its outer wall, and at the
+    /// east end the peristyle, a colonnade of round arches carrying the Olympic
+    /// torch.
+    LaColiseum,
+    /// The Parthenon, Athens (447-432 BC, Iktinos and Kallikrates): a Doric temple of Pentelic
+    /// marble on a three-step base, a peristyle of 8 columns across each end and 17 along
+    /// each side round the inner cella, under a low-pitched gabled roof with a triangular
+    /// pediment at each end.
+    Parthenon,
 }
 
 /// A feature some landmark kinds add.
@@ -148,6 +206,16 @@ impl Recipe for Landmark {
             Kind::BigBen => skyline::big_ben(bounds, &mut budget, m),
             Kind::EiffelTower => skyline::eiffel_tower(bounds, &mut budget, m),
             Kind::LaCityHall => skyline::la_city_hall(bounds, &mut budget, m),
+            Kind::UnSecretariat => halls::un_secretariat(bounds, &mut budget, m),
+            Kind::UnGeneralAssembly => halls::un_general_assembly(bounds, &mut budget, m),
+            Kind::SydneyOperaHouse => halls::sydney_opera_house(bounds, &mut budget, m),
+            Kind::Pentagon => complexes::pentagon(bounds, &mut budget, m),
+            Kind::TajMahal => complexes::taj_mahal(bounds, &mut budget, m),
+            Kind::TowerBridge => complexes::tower_bridge(bounds, &mut budget, m),
+            Kind::UnionStation => civic::union_station(bounds, &mut budget, m),
+            Kind::WhiteHouse => civic::white_house(bounds, &mut budget, m),
+            Kind::LaColiseum => civic::la_coliseum(bounds, &mut budget, m),
+            Kind::Parthenon => civic::parthenon(bounds, &mut budget, m),
             Kind::Alcatraz => {
                 islands::alcatraz(bounds, p.features.contains(&Feature::Far), &mut budget, m);
             }
@@ -323,6 +391,26 @@ mod tests {
     const HALL: &str = r#"{ kind = "la_city_hall" }"#;
     const HALL_SIZE: [f32; 3] = [23.3, 36.05, 17.5];
     const COIT_BARE: &str = r#"{ kind = "coit_tower" }"#;
+    const SECRETARIAT: &str = r#"{ kind = "un_secretariat" }"#;
+    const SECRETARIAT_SIZE: [f32; 3] = [32.0, 48.4, 8.0];
+    const ASSEMBLY: &str = r#"{ kind = "un_general_assembly" }"#;
+    const ASSEMBLY_SIZE: [f32; 3] = [32.0, 7.5, 16.0];
+    const OPERA: &str = r#"{ kind = "sydney_opera_house" }"#;
+    const OPERA_SIZE: [f32; 3] = [14.64, 9.77, 14.64];
+    const PENTAGON: &str = r#"{ kind = "pentagon" }"#;
+    const PENTAGON_SIZE: [f32; 3] = [48.0, 4.0, 48.0];
+    const TAJ: &str = r#"{ kind = "taj_mahal" }"#;
+    const TAJ_SIZE: [f32; 3] = [14.64, 10.7, 8.78];
+    const TOWER_BRIDGE: &str = r#"{ kind = "tower_bridge" }"#;
+    const TOWER_BRIDGE_SIZE: [f32; 3] = [3.0, 8.0, 18.0];
+    const UNION_STATION: &str = r#"{ kind = "union_station" }"#;
+    const UNION_STATION_SIZE: [f32; 3] = [39.06, 14.65, 13.42];
+    const WHITE_HOUSE: &str = r#"{ kind = "white_house" }"#;
+    const WHITE_HOUSE_SIZE: [f32; 3] = [1.84, 0.98, 0.86];
+    const LA_COLISEUM: &str = r#"{ kind = "la_coliseum" }"#;
+    const LA_COLISEUM_SIZE: [f32; 3] = [82.04, 21.48, 156.24];
+    const PARTHENON: &str = r#"{ kind = "parthenon" }"#;
+    const PARTHENON_SIZE: [f32; 3] = [4.88, 3.9, 4.88];
     const SIZE: [f32; 3] = [3.9, 4.88, 7.81];
     const TOWER_SIZE: [f32; 3] = [96.7, 93.8, 85.9];
     const MOAI_SIZE: [f32; 3] = [0.22, 1.22, 0.44];
@@ -355,6 +443,16 @@ mod tests {
             recipe_case("big_ben", BEN),
             recipe_case("eiffel_tower", EIFFEL),
             recipe_case("la_city_hall", HALL),
+            recipe_case("un_secretariat", SECRETARIAT),
+            recipe_case("un_general_assembly", ASSEMBLY),
+            recipe_case("sydney_opera_house", OPERA),
+            recipe_case("pentagon", PENTAGON),
+            recipe_case("taj_mahal", TAJ),
+            recipe_case("tower_bridge", TOWER_BRIDGE),
+            recipe_case("union_station", UNION_STATION),
+            recipe_case("white_house", WHITE_HOUSE),
+            recipe_case("la_coliseum", LA_COLISEUM),
+            recipe_case("parthenon", PARTHENON),
         ];
         check_recipe::<Landmark>(
             &cases,
@@ -375,6 +473,17 @@ mod tests {
                 (89, 0),
                 (36, 0),
                 (274, 0),
+                (54, 2),
+                (41, 2),
+                (146, 0),
+                (32, 0),
+                (53, 0),
+                (101, 0),
+                (267, 0),
+                (168, 0),
+                (156, 0),
+                (195, 0),
+                (130, 0),
             ],
             CheckOpts {
                 fit: Landmark::FIT,
@@ -873,6 +982,402 @@ mod tests {
         assert!(
             foot > 1.15 * shaft && foot < 1.7 * shaft,
             "foot {foot} shaft {shaft}"
+        );
+    }
+
+    #[test]
+    fn the_secretariat_has_glass_broad_faces_and_stone_ends() {
+        let mesh = built(SECRETARIAT, SECRETARIAT_SIZE, 540);
+        let half_w = 0.5 * SECRETARIAT_SIZE[0];
+        let depth = SECRETARIAT_SIZE[2];
+        let marble = swatch::WHITE.0;
+        let glass = [Colour::hex(0x5f_9e_a0).0, Colour::hex(0x3c_6c_70).0];
+        let stone_end =
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .any(|((corners, _), colours)| {
+                    colours.iter().all(|colour| *colour == marble)
+                        && corners.iter().all(|c| c[0].abs() >= 0.995 * half_w)
+                });
+        assert!(stone_end, "no blank marble end face");
+        let glass_at_end =
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .any(|((corners, _), colours)| {
+                    colours.iter().any(|colour| glass.contains(colour))
+                        && corners.iter().all(|c| c[0].abs() >= 0.99 * half_w)
+                });
+        assert!(!glass_at_end, "glass reaches an end face");
+        let broad_glass =
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .any(|((corners, _), colours)| {
+                    colours.iter().all(|colour| *colour == glass[0])
+                        && corners.iter().all(|c| c[2].abs() >= 0.45 * depth)
+                });
+        assert!(broad_glass, "no recessed glass on a broad face");
+    }
+
+    #[test]
+    fn the_assembly_narrows_from_its_front_and_carries_one_dome() {
+        let mesh = built(ASSEMBLY, ASSEMBLY_SIZE, 1460);
+        let [w, h, d] = ASSEMBLY_SIZE;
+        // Above the plaza top, so the plaza slab itself does not widen both ends.
+        let band = corners_between(&mesh, h, 0.1, 0.5);
+        let extent = |front: bool| {
+            let mut zs = band
+                .iter()
+                .filter(|c| {
+                    if front {
+                        c[0] < -0.4 * w
+                    } else {
+                        c[0] > 0.4 * w
+                    }
+                })
+                .map(|c| c[2]);
+            let lo = zs.next().unwrap_or(0.0);
+            let hi = zs.fold(lo, f32::max);
+            let lo = band
+                .iter()
+                .filter(|c| {
+                    if front {
+                        c[0] < -0.4 * w
+                    } else {
+                        c[0] > 0.4 * w
+                    }
+                })
+                .map(|c| c[2])
+                .fold(hi, f32::min);
+            hi - lo
+        };
+        assert!(
+            extent(true) > extent(false),
+            "front extent {} rear extent {}",
+            extent(true),
+            extent(false)
+        );
+        let top = mesh
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter())
+            .max_by(|a, b| a[1].total_cmp(&b[1]))
+            .unwrap();
+        assert!(
+            top[0].abs() < 0.35 * w && top[2].abs() < 0.15 * d && top[0] < 0.0,
+            "highest corner {top:?} is not the front-side dome"
+        );
+    }
+
+    #[test]
+    fn the_opera_shells_rise_in_the_rear_and_fall_toward_the_front() {
+        let mesh = built(OPERA, OPERA_SIZE, 320);
+        let [_, h, d] = OPERA_SIZE;
+        let top = mesh
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter())
+            .max_by(|a, b| a[1].total_cmp(&b[1]))
+            .unwrap();
+        assert!(
+            top[2] < 0.0,
+            "highest corner {top:?} is not in the rear half"
+        );
+        let high = corners_between(&mesh, h, 0.8, 1.01);
+        assert!(!high.is_empty(), "no corner above 0.8 of the height");
+        assert!(
+            high.iter().all(|c| c[2] < -0.15 * d),
+            "a high corner stands toward the front: {high:?}"
+        );
+    }
+
+    #[test]
+    fn the_pentagon_has_five_rings_and_an_open_courtyard() {
+        let mesh = built(PENTAGON, PENTAGON_SIZE, 530);
+        let [w, h, _] = PENTAGON_SIZE;
+        // The pentagon centroid in world `x` (its `z` is centred).
+        let centre_x = (0.4472 - 0.5) * w;
+        let radius = |c: &[f32; 3]| (c[0] - centre_x).hypot(c[2]);
+        let high: Vec<[f32; 3]> = mesh
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter().copied())
+            .filter(|c| c[1] > 0.5 * h)
+            .collect();
+        let farthest = high.iter().map(&radius).fold(0.0, f32::max);
+        let nearest = high.iter().map(&radius).fold(f32::MAX, f32::min);
+        assert!(
+            nearest >= 0.28 * farthest,
+            "nearest high corner {nearest} against farthest {farthest}: no open courtyard"
+        );
+        let limestone = Colour::hex(0xb8_ac_94);
+        let wall_colours = [limestone.0, limestone.darker(0.14).0];
+        let mut radii: Vec<f32> = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .flat_map(|((t, _), colours)| {
+                t.iter()
+                    .zip(colours.iter())
+                    .filter(|(c, colour)| c[1] > 0.5 * h && wall_colours.contains(colour))
+                    .map(|(c, _)| radius(c))
+                    .collect::<Vec<f32>>()
+            })
+            .collect();
+        radii.sort_by(f32::total_cmp);
+        let tolerance = 0.015 * farthest;
+        // A new cluster starts past a gap over the tolerance.
+        let mut clusters = 0u32;
+        let mut previous: Option<f32> = None;
+        for &r in &radii {
+            if previous.is_none_or(|p| r - p > tolerance) {
+                clusters += 1;
+            }
+            previous = Some(r);
+        }
+        assert!(
+            clusters >= 8,
+            "limestone wall radii fall into {clusters} clusters, not five rings"
+        );
+    }
+
+    #[test]
+    fn the_taj_mahal_has_a_dome_four_minarets_and_flanking_halls() {
+        let mesh = built(TAJ, TAJ_SIZE, 1010);
+        let [w, h, d] = TAJ_SIZE;
+        let top = mesh
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter())
+            .max_by(|a, b| a[1].total_cmp(&b[1]))
+            .unwrap();
+        assert!(
+            top[0].abs() < 0.05 * w && top[2].abs() < 0.05 * d,
+            "highest corner {top:?} is not the central dome"
+        );
+        // A minaret shaft spans the height band at 0.4H in each plinth-corner quadrant.
+        for sx in [-1.0f32, 1.0] {
+            for sz in [-1.0f32, 1.0] {
+                let found = mesh.triangles.iter().any(|(t, _)| {
+                    let spans = t.iter().map(|c| c[1]).fold(f32::MAX, f32::min) < 0.4 * h
+                        && t.iter().map(|c| c[1]).fold(0.0, f32::max) > 0.4 * h;
+                    spans
+                        && t.iter()
+                            .any(|c| sx * c[0] > 0.27 * w && sz * c[2] > 0.4 * d && c[1] > 0.35 * h)
+                });
+                assert!(found, "no minaret in quadrant ({sx}, {sz}) at 0.4H");
+            }
+        }
+        let sandstone = Colour::hex(0xa0_50_3c).0;
+        for sx in [-1.0f32, 1.0] {
+            let hall = mesh
+                .triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .any(|((t, _), colours)| {
+                    colours.iter().all(|colour| *colour == sandstone)
+                        && t.iter().any(|c| sx * c[0] > 0.45 * w)
+                });
+            assert!(
+                hall,
+                "no sandstone flanking hall on side {sx} at the platform ends"
+            );
+        }
+    }
+
+    #[test]
+    fn tower_bridge_has_two_towers_with_the_road_between_them() {
+        let mesh = built(TOWER_BRIDGE, TOWER_BRIDGE_SIZE, 2000);
+        let [w, h, l] = TOWER_BRIDGE_SIZE;
+        let high = corners_between(&mesh, h, 0.8, 1.01);
+        assert!(!high.is_empty(), "no corner above 0.8 of the height");
+        assert!(
+            high.iter().all(|c| c[2].abs() >= 0.15 * l),
+            "a high corner between the towers: {high:?}"
+        );
+        let stone = Colour::hex(0xa4_9c_8c).0;
+        let leg = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .any(|((t, _), colours)| {
+                colours.iter().all(|colour| *colour == stone)
+                    && t.iter().all(|c| c[1] < 0.45 * h && c[0].abs() < 0.2 * w)
+            });
+        assert!(
+            !leg,
+            "a stone leg triangle crosses the roadway below the walkways"
+        );
+        let iron_blue = Colour::hex(0x4a_72_b0).0;
+        let walkway = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .any(|((t, _), colours)| {
+                colours.contains(&iron_blue)
+                    && t.iter()
+                        .any(|c| c[2].abs() < 0.2 * l && (0.55 * h..0.75 * h).contains(&c[1]))
+            });
+        assert!(
+            walkway,
+            "no blue girder corner between the towers at walkway height"
+        );
+    }
+
+    /// The top corners of the triangles spanning height share `share` of `h`: for a column,
+    /// its head ring, which sits clear of the neighbouring columns.
+    fn spanning_tops(mesh: &stunt_core::world::OpenModelMesh, h: f32, share: f32) -> Vec<[f32; 3]> {
+        let y = share * h;
+        mesh.triangles
+            .iter()
+            .flat_map(|(t, _)| {
+                let lo = t.iter().map(|c| c[1]).fold(f32::MAX, f32::min);
+                let hi = t.iter().map(|c| c[1]).fold(f32::MIN, f32::max);
+                if lo < y && hi > y {
+                    t.iter().copied().filter(|c| c[1] > y).collect::<Vec<_>>()
+                } else {
+                    Vec::new()
+                }
+            })
+            .collect()
+    }
+
+    /// The top corners of the triangles spanning height share `share` of `h` whose centroid
+    /// lies beyond `threshold` on `axis`: whole columns past a line, not a slice of them.
+    fn spanning_tops_beyond(
+        mesh: &stunt_core::world::OpenModelMesh,
+        h: f32,
+        share: f32,
+        axis: usize,
+        threshold: f32,
+    ) -> Vec<[f32; 3]> {
+        let y = share * h;
+        mesh.triangles
+            .iter()
+            .flat_map(|(t, _)| {
+                let lo = t.iter().map(|c| c[1]).fold(f32::MAX, f32::min);
+                let hi = t.iter().map(|c| c[1]).fold(f32::MIN, f32::max);
+                let centroid = t.iter().map(|c| c[axis]).sum::<f32>() / 3.0;
+                if lo < y && hi > y && centroid > threshold {
+                    t.iter().copied().filter(|c| c[1] > y).collect::<Vec<_>>()
+                } else {
+                    Vec::new()
+                }
+            })
+            .collect()
+    }
+
+    /// How many clusters the sorted `values` fall into, a new one starting past a gap over
+    /// `tolerance` from the previous value.
+    fn clusters(values: &mut [f32], tolerance: f32) -> usize {
+        values.sort_by(f32::total_cmp);
+        let mut count = 0usize;
+        let mut previous: Option<f32> = None;
+        for &value in values.iter() {
+            if previous.is_none_or(|p| value - p > tolerance) {
+                count += 1;
+            }
+            previous = Some(value);
+        }
+        count
+    }
+
+    #[test]
+    fn the_clock_tower_is_the_tallest_and_stands_at_the_plus_x_end() {
+        let mesh = built(UNION_STATION, UNION_STATION_SIZE, 1680);
+        let [w, h, _] = UNION_STATION_SIZE;
+        let top = mesh
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter())
+            .max_by(|a, b| a[1].total_cmp(&b[1]))
+            .unwrap();
+        assert!(
+            top[0] > 0.3 * w,
+            "highest corner {top:?} is not toward the +x end"
+        );
+        let waiting_room = mesh
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter())
+            .any(|c| c[1] > 0.5 * h && c[0] < 0.0);
+        assert!(
+            waiting_room,
+            "no corner above 0.5H toward -x for the waiting room's roof"
+        );
+    }
+
+    #[test]
+    fn the_white_house_has_four_columns_under_a_pediment_on_the_front() {
+        let mesh = built(WHITE_HOUSE, WHITE_HOUSE_SIZE, 1560);
+        let [w, h, d] = WHITE_HOUSE_SIZE;
+        // The mesh is centred on its box, so the portico columns at share 0.80 sit at
+        // 0.30 * D; 0.25 * D keeps them and leaves the main block's front wall behind.
+        let mut xs: Vec<f32> = spanning_tops(&mesh, h, 0.3)
+            .iter()
+            .filter(|c| c[2] > 0.25 * d)
+            .map(|c| c[0])
+            .collect();
+        assert_eq!(
+            clusters(&mut xs, 0.02 * w),
+            4,
+            "front column x values fall into wrong clusters: {xs:?}"
+        );
+        let pediment = mesh
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter())
+            .any(|c| c[1] > 0.6 * h && c[2] > 0.1 * d);
+        assert!(pediment, "no pediment corner above 0.6H on the front");
+    }
+
+    #[test]
+    fn the_coliseum_is_an_open_bowl_with_the_peristyle_at_one_end() {
+        let mesh = built(LA_COLISEUM, LA_COLISEUM_SIZE, 1950);
+        let [w, h, l] = LA_COLISEUM_SIZE;
+        let radius =
+            |c: &[f32; 3]| ((c[0] / (0.5 * w)).powi(2) + (c[2] / (0.5 * l)).powi(2)).sqrt();
+        let inner = mesh
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter())
+            .any(|c| c[1] > 0.3 * h && radius(c) < 0.30);
+        assert!(!inner, "a corner above 0.3H stands over the open field");
+        let top = mesh
+            .triangles
+            .iter()
+            .flat_map(|(t, _)| t.iter())
+            .max_by(|a, b| a[1].total_cmp(&b[1]))
+            .unwrap();
+        assert!(
+            top[2] < -0.4 * l,
+            "highest corner {top:?} is not at the peristyle end"
+        );
+    }
+
+    #[test]
+    fn the_parthenon_has_eight_columns_across_each_end_and_seventeen_along_each_side() {
+        let mesh = built(PARTHENON, PARTHENON_SIZE, 1300);
+        let [w, h, d] = PARTHENON_SIZE;
+        let mut xs: Vec<f32> = spanning_tops_beyond(&mesh, h, 0.4, 2, 0.4 * d)
+            .iter()
+            .map(|c| c[0])
+            .collect();
+        assert_eq!(
+            clusters(&mut xs, 0.02 * w),
+            8,
+            "end column x values fall into wrong clusters: {xs:?}"
+        );
+        let mut zs: Vec<f32> = spanning_tops_beyond(&mesh, h, 0.4, 0, 0.4 * w)
+            .iter()
+            .map(|c| c[2])
+            .collect();
+        assert_eq!(
+            clusters(&mut zs, 0.01 * d),
+            17,
+            "side column z values fall into wrong clusters: {zs:?}"
         );
     }
 }

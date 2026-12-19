@@ -17,6 +17,21 @@ recipe = "landmark"
 params = { kind = "alcatraz" }
 
 [[recipe]]
+id = 0x0703                    # United Nations General Assembly
+recipe = "landmark"
+params = { kind = "un_general_assembly" }
+
+[[recipe]]
+id = 0x0704                    # United Nations General Assembly
+recipe = "landmark"
+params = { kind = "un_general_assembly" }
+
+[[recipe]]
+id = 0x072B                    # United Nations Secretariat
+recipe = "landmark"
+params = { kind = "un_secretariat" }
+
+[[recipe]]
 id = 0x4003                    # Alcatraz, the big film copy, turned half round
 recipe = "landmark"
 yaw = 2
@@ -51,6 +66,11 @@ params = { kind = "coit_tower" }
 id = 0x4021                    # Coit Tower on Telegraph Hill
 recipe = "landmark"
 params = { kind = "coit_tower", features = ["hill"] }
+
+[[recipe]]
+id = 0x4022                    # Los Angeles Memorial Coliseum
+recipe = "landmark"
+params = { kind = "la_coliseum" }
 
 [[recipe]]
 id = 0x4025                    # Devils Tower
@@ -93,6 +113,16 @@ recipe = "landmark"
 params = { kind = "el_castillo" }
 
 [[recipe]]
+id = 0x405B                    # Parthenon
+recipe = "landmark"
+params = { kind = "parthenon" }
+
+[[recipe]]
+id = 0x405C                    # Pentagon
+recipe = "landmark"
+params = { kind = "pentagon" }
+
+[[recipe]]
 id = 0x4063                    # Menkaure's pyramid, Giza
 recipe = "landmark"
 params = { kind = "giza_pyramid", features = ["granite"] }
@@ -118,6 +148,21 @@ recipe = "landmark"
 params = { kind = "gateway_arch" }
 
 [[recipe]]
+id = 0x4080                    # Sydney Opera House
+recipe = "landmark"
+params = { kind = "sydney_opera_house" }
+
+[[recipe]]
+id = 0x4081                    # Taj Mahal
+recipe = "landmark"
+params = { kind = "taj_mahal" }
+
+[[recipe]]
+id = 0x4086                    # Tower Bridge
+recipe = "landmark"
+params = { kind = "tower_bridge" }
+
+[[recipe]]
 id = 0x4089                    # Transamerica Pyramid
 recipe = "landmark"
 params = { kind = "transamerica_pyramid" }
@@ -126,3 +171,13 @@ params = { kind = "transamerica_pyramid" }
 id = 0x408A                    # World Trade Center
 recipe = "landmark"
 params = { kind = "world_trade_center" }
+
+[[recipe]]
+id = 0x408B                    # Union Station, Los Angeles
+recipe = "landmark"
+params = { kind = "union_station" }
+
+[[recipe]]
+id = 0x408E                    # White House
+recipe = "landmark"
+params = { kind = "white_house" }
