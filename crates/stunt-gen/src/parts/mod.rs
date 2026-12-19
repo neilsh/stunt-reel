@@ -7,9 +7,11 @@
 
 pub mod arcade;
 pub mod bands;
+pub mod body;
 pub mod cable;
 pub mod curved_band;
 pub mod front;
+pub mod paint;
 pub mod planks;
 pub mod post;
 pub mod railing;
@@ -22,6 +24,7 @@ pub mod text;
 pub mod tiers;
 pub mod truss;
 pub mod wall;
+pub mod wheel;
 
 /// Asserts that every triangle edge of `model` meets exactly one reversed partner.
 #[cfg(test)]
