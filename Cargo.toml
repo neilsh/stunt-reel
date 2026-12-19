@@ -240,10 +240,17 @@ opt-level = 3
 # 128 -> 492 s after #2206) and 5 s at opt-level 2. It now lives in stunt-scene (#2226), so all
 # three crates opt in: their own code is the hot path, and rebuilding it optimised costs far
 # less than that test did.
+# stunt-gen joins them for the same reason: its building sweep
+# `every_kind_designs_a_valid_building_for_many_seeds_and_boxes` took 186 s unoptimised and held
+# the warm gate at 317 s on 4 vCPU; at opt-level 2 the crate's tests take 13 s and the gate 189 s,
+# while a one-line edit still rebuilds in about 4 s.
 [profile.dev.package.stunt-core]
 opt-level = 2
 
 [profile.dev.package.stunt-cli]
+opt-level = 2
+
+[profile.dev.package.stunt-gen]
 opt-level = 2
 
 [profile.dev.package.stunt-scene]

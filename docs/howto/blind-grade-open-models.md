@@ -27,7 +27,9 @@ Grading starts once Neil records his go.
    Round kinds (#2739): the final round, the last one at the PR's head, is always a fresh Opus `sheet-grader` over every id the diff changes.
    An earlier round is optional triage: Haiku at `xhigh` effort (dispatch with `model: haiku` and effort `xhigh`, which overrides the agent file's `model: opus`; the per-dispatch effort is untested, see [docs/harness.md](../harness.md)) or dsh may grade it, named `sheet-grader (Haiku xhigh, non-final)` or `sheet-grader (dsh, non-final)`.
    A Haiku or dsh `ok` never skips the final round, and a Haiku or dsh flag may be fixed or ignored.
+   Here dsh means the `medium` model of opencode or dsh, never opencode's `light` model ([models](../harness/models.md#notes)).
    For dsh, write a task file holding the agent file's body below its front matter, then the line `Open each sheet with your image reader. Grade these sheets: <absolute paths>`, and run `dsh headless --add-dir "$PWD/build/scratch/blind" - < <task file> > <out file>` from the repo root (`--add-dir` takes an absolute path; run `command -v dsh` first, as the cloud setup installs it), then take the CSV block from its reply.
+   Through opencode, copy the sheets alone into a scratch directory (`build/scratch/blind` also holds the key), name them there in the same task file, and run `<repo>/tools/opencode/headless - < <task file> > <events file>` from that directory (its default model is the `medium` one); it opens each PNG with its read tool, and the CSV block is in the last `text` event of the JSON events.
 3. Save each reply's CSV block as `build/scratch/blind/grades.csv` (append the rows of later graders under one header), then join it to the key:
 
    ```bash
