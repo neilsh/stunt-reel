@@ -63,7 +63,10 @@ Run these checks first; in the 2026-12-19 review of the uncertain game shapes, s
    look for the id in the `shapes` column of [`data/films/catalogue.csv`](../../data/films/catalogue.csv) and show a frame with the question (`mise run open-compare`, § 8), checking the row's `hosting` column before linking a film.
    `open-compare` prints "not on screen in catalogued films" for a shape no film draws.
 
-`--views` defaults to `top,side,front`; the `back` and `iso` views of items 2 and 3 are not in `shape-views` yet, which accepts only `top`, `side` and `front`.
+`--views` defaults to `top,side,front`.
+`back` (from `-z`) and `iso` (from `+x, +y, +z`) are available now, so items 2 and 3 can use them.
+`stuntreel shape-views --archive <SUPERSET.ALL> --shapes <ids> --out <dir> --views front,back,iso` draws them.
+`mise run prop-sheet -- --ids <ids> --views front,back,iso` draws them for each prop beside its original shape.
 
 ## 4. Write the row contract
 
