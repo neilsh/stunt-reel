@@ -379,6 +379,7 @@ fn road_solids(path: &[Station], half: f32, thick: f32) -> Vec<Solid> {
 /// Its underside is on the stations' tops and its top `thick` above them, `half` either side of the centreline.
 /// A zero-length segment is skipped.
 /// A segment costs 12 triangles.
+/// A bank raises its top to its `lip`, so a caller whose tops can fall below the lip passes this path with them raised too.
 #[must_use]
 pub fn road(path: &[Station], half: f32, thick: f32, colour: Colour) -> Model {
     let mut model = Model::new();
@@ -412,13 +413,22 @@ fn marks_solids(
     }
     let mut dashes = Vec::new();
     let period = marks.dash + marks.gap;
-    if marks.dash > 0.0 && marks.gap >= 0.0 && period.is_finite() && period > 0.0 {
+    if marks.dash > 0.0
+        && marks.width > 0.0
+        && marks.gap >= 0.0
+        && period.is_finite()
+        && period > 0.0
+    {
         let dash_half = marks.width / 2.0;
         'path: for seg in &segs {
             // The first dash starting at or after this segment's start; a dash that runs past
             // its segment's end stops there.
             let mut k = (seg.start / period).ceil();
             loop {
+                // Past 2^24 dashes a step of one no longer moves `k`.
+                if k + 1.0 <= k {
+                    break 'path;
+                }
                 let t = k * period - seg.start;
                 if t >= seg.len {
                     break;
@@ -804,8 +814,8 @@ mod tests {
 
     #[test]
     fn a_bank_foot_spreads_with_height() {
-        for flanks in ALL_FLANKS {
-            let bank_spec = spec(flanks, 0.0);
+        for (flanks, knee) in ALL_FLANKS.into_iter().flat_map(|f| [(f, 0.0), (f, 0.45)]) {
+            let bank_spec = spec(flanks, knee);
             let solids = bank_solids(&run_x(), &bank_spec);
             let [left, right] = flanks.slopes();
             for st in run_x() {
@@ -827,20 +837,52 @@ mod tests {
 
     #[test]
     fn a_knee_breaks_each_flank() {
-        let solids = bank_solids(&run_x(), &spec(Flanks::Both, 0.45));
-        for st in run_x() {
-            let top = st.top.max(0.5);
-            let mut knees: Vec<[f32; 3]> = at_x(&solids, st.at[0])
-                .into_iter()
-                .filter(|p| near(p[1], 0.45 * top))
-                .collect();
-            // A station between two segments is a corner of both.
-            knees.dedup_by(|a, b| near(a[2], b[2]));
-            knees.sort_by(|a, b| a[2].total_cmp(&b[2]));
-            knees.dedup_by(|a, b| near(a[2], b[2]));
-            assert_eq!(knees.len(), 2, "one knee a side at {:?}", st.at);
-            for p in knees {
-                assert!(near(p[2].abs(), 4.0 + 0.2 * 1.5 * top), "{p:?}");
+        for flanks in ALL_FLANKS {
+            let solids = bank_solids(&run_x(), &spec(flanks, 0.45));
+            let sloping = flanks.slopes().into_iter().filter(|s| *s).count();
+            for st in run_x() {
+                let top = st.top.max(0.5);
+                let mut knees: Vec<f32> = at_x(&solids, st.at[0])
+                    .into_iter()
+                    .filter(|p| near(p[1], 0.45 * top))
+                    .map(|p| p[2])
+                    .collect();
+                // A station between two segments is a corner of both.
+                knees.sort_by(f32::total_cmp);
+                knees.dedup_by(|a, b| near(*a, *b));
+                assert_eq!(knees.len(), sloping, "{flanks:?} at {:?}", st.at);
+                for z in knees {
+                    assert!(near(z.abs(), 4.0 + 0.2 * 1.5 * top), "{flanks:?} {z}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_bent_bank_is_closed_and_fills_its_cross_section() {
+        let bend = [
+            station(0.0, 0.0, 4.0),
+            station(6.0, 8.0, 4.0),
+            station(6.0, 20.0, 4.0),
+        ];
+        let lengths = [10.0, 12.0];
+        for flanks in ALL_FLANKS {
+            let bank_spec = spec(flanks, 0.45);
+            let (ring, _) = profile(&bank_spec, 4.0);
+            let area = ring
+                .iter()
+                .zip(ring.iter().cycle().skip(1))
+                .map(|(a, b)| a[0] * b[1] - b[0] * a[1])
+                .sum::<f32>()
+                .abs()
+                / 2.0;
+            for (i, len) in lengths.into_iter().enumerate() {
+                let one = bank_solids(&bend[i..=i + 1], &bank_spec);
+                assert!(
+                    (volume(&one) - area * len).abs() < 1e-2,
+                    "{flanks:?} segment {i}"
+                );
+                crate::parts::assert_closed(&bank(&bend[i..=i + 1], bank_spec, GRASS));
             }
         }
     }
@@ -949,6 +991,23 @@ mod tests {
             assert_eq!(model.tris(), 0, "max {max}");
             assert!(model.bounds().is_none(), "max {max}");
         }
+    }
+
+    #[test]
+    fn degenerate_dashes_end() {
+        let path = [
+            station(0.0, 0.0, 1.0),
+            station(20.0, 0.0, 1.0),
+            station(40.0, 0.0, 1.0),
+        ];
+        let tiny = Marks {
+            width: 0.0,
+            dash: 1e-6,
+            gap: 0.0,
+            ..marks()
+        };
+        let (_, dashes) = marks_solids(&path, 3.0, &tiny, u32::MAX);
+        assert!(dashes.is_empty());
     }
 
     #[test]
