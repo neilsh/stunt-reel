@@ -264,10 +264,22 @@ fn berm(b: Box3, budget: &mut Budget, m: &mut Model) {
         b,
         Piece::new([0.0, 0.30], [0.0, 0.70], 0.45, swatch::OLIVE_DRAB).inset(0.06, leg),
     );
-    let post_box = Piece::new([0.08, 0.38], [0.64, 0.94], 0.85, swatch::OCHRE);
+    // The sandbagged post stands inside the corner square of the two arms, in earth colour with
+    // a thin ochre course of sandbags.
+    let post_box = Piece::new(
+        [0.05, 0.27],
+        [0.72, 0.94],
+        0.85,
+        swatch::OLIVE_DRAB.darker(0.15),
+    );
     e(m, budget, b, post_box.inset(0.03, Sides::ALL));
-    e(m, budget, b, post_box.between([0.62, 0.66]));
-    let base = at(b, 0.34, 0.90, 0.85);
+    e(
+        m,
+        budget,
+        b,
+        Piece::new([0.05, 0.27], [0.72, 0.94], 0.85, swatch::OCHRE).between([0.62, 0.66]),
+    );
+    let base = at(b, 0.16, 0.83, 0.85);
     let height = (1.0 - 0.85) * b.height();
     m.try_add(budget, post(base, height, 0.01 * b.width(), swatch::GREY));
 }
@@ -304,11 +316,11 @@ fn bunker(b: Box3, budget: &mut Budget, m: &mut Model) {
             Mound {
                 centre,
                 sides: 8,
-                r: 0.06,
-                r_top: 0.04,
+                r: 0.045,
+                r_top: 0.03,
                 t: [0.75, 1.0],
                 phase: 0.0,
-                colour: swatch::OCHRE,
+                colour: swatch::OLIVE_DRAB.darker(0.2),
             },
         );
     }
