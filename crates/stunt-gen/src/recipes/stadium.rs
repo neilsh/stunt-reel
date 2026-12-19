@@ -116,8 +116,8 @@ struct Roles {
     dirt: Colour,
     /// Field lines.
     line: Colour,
-    /// Goalposts.
-    gold: Colour,
+    /// Goalposts: a dark red that rises above the wall.
+    goal: Colour,
     /// The bowl rim's colour.
     rim: Colour,
 }
@@ -132,8 +132,8 @@ fn roles(style: Style) -> Roles {
             field: swatch::GRASS,
             dirt: swatch::DIRT,
             line: swatch::WHITE,
-            gold: swatch::GOLD,
-            rim: swatch::DARK_WOOD,
+            goal: swatch::DARK_RED,
+            rim: WALL_STONE,
         },
         Style::Rust => Roles {
             seat: swatch::DARK_WOOD,
@@ -142,7 +142,7 @@ fn roles(style: Style) -> Roles {
             field: swatch::GRASS,
             dirt: swatch::DIRT,
             line: swatch::WHITE,
-            gold: swatch::GOLD,
+            goal: swatch::DARK_RED,
             rim: WALL_STONE,
         },
     }
@@ -541,6 +541,12 @@ fn bowl(p: &Params, bounds: Box3, front: Side, painted: Roles, budget: &mut Budg
     let [cx, _y, cz] = bounds.center();
     let gate = has(&p.features, Feature::Gate);
     let rim = has(&p.features, Feature::Rim);
+    // Goalposts stand above the wall, so with them the seats and wall stop at 0.7 of the box.
+    let hs = if has(&p.features, Feature::Goalposts) {
+        0.7
+    } else {
+        1.0
+    };
     // With a gate, pieces 1-4 sit in the box less a 0.06 strip on the front side.
     let mut radii = [w / 2.0, l / 2.0];
     let mut centre = [cx, cz];
@@ -572,12 +578,17 @@ fn bowl(p: &Params, bounds: Box3, front: Side, painted: Roles, budget: &mut Budg
     let seat_section = if rim {
         [(0.4928, 0.0), (0.792, 0.0), (0.792, 0.315), (0.4928, 0.021)]
     } else {
-        [(0.56, 0.0), (0.899, 0.0), (0.899, 0.90), (0.56, 0.06)]
+        [
+            (0.56, 0.0),
+            (0.899, 0.0),
+            (0.899, 0.90 * hs),
+            (0.56, 0.06 * hs),
+        ]
     };
     let slope = if rim {
         ((0.4928, 0.021), (0.792, 0.315))
     } else {
-        ((0.56, 0.06), (0.899, 0.90))
+        ((0.56, 0.06 * hs), (0.899, 0.90 * hs))
     };
     add(
         m,
@@ -592,7 +603,7 @@ fn bowl(p: &Params, bounds: Box3, front: Side, painted: Roles, budget: &mut Budg
             solid_model(ring(ellipse, height, &section, n), painted.rim),
         );
     } else {
-        let section = [(0.90, 0.0), (1.0, 0.0), (1.0, 1.0), (0.90, 1.0)];
+        let section = [(0.90, 0.0), (1.0, 0.0), (1.0, hs), (0.90, hs)];
         add(
             m,
             budget,
@@ -809,7 +820,8 @@ fn outline(
     }
 }
 
-/// Goalposts at each field end (the `front` axis, `r` 0.50), in gold.
+/// Goalposts at each field end (the `front` axis, `r` 0.50), in dark red, rising to the
+/// top of the box above the bowl's lowered wall.
 fn goalposts(
     ellipse: Ellipse,
     plan: Plan,
@@ -819,7 +831,7 @@ fn goalposts(
     m: &mut Model,
 ) {
     let half_gap = 0.06 * plan.across_radius();
-    let half_post = 0.003 * plan.across_span;
+    let half_post = 0.008 * plan.across_span;
     for sign in [1.0f32, -1.0] {
         let end = [
             ellipse.centre[0] + sign * 0.50 * plan.along_radius() * plan.along_dir[0],
@@ -839,14 +851,14 @@ fn goalposts(
                 post_at(-half_gap),
                 post_at(half_gap),
                 2,
-                0.53 * height,
+                0.98 * height,
                 half_post,
-                painted.gold,
+                painted.goal,
             ),
         );
-        let bar_a = [post_at(-half_gap)[0], 0.20 * height, post_at(-half_gap)[2]];
-        let bar_b = [post_at(half_gap)[0], 0.20 * height, post_at(half_gap)[2]];
-        add(m, budget, strut(bar_a, bar_b, half_post, painted.gold));
+        let bar_a = [post_at(-half_gap)[0], 0.33 * height, post_at(-half_gap)[2]];
+        let bar_b = [post_at(half_gap)[0], 0.33 * height, post_at(half_gap)[2]];
+        add(m, budget, strut(bar_a, bar_b, half_post, painted.goal));
     }
 }
 

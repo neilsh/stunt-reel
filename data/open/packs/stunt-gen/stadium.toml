@@ -35,7 +35,7 @@ recipe = "stadium"
 yaw = 0
 params = { kind = "bowl", style = "blue", front = "s", features = ["gate"] }
 
-# bowl with a rim
+# bowl with a pale rim
 [[recipe]]
 id = 0x026B
 recipe = "stadium"
