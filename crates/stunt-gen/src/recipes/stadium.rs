@@ -82,8 +82,17 @@ pub struct Params {
 /// water ramp (palette 136-143), into which `swatch::DARK_BLUE` and the deeper
 /// mauve-blue `0x6c70a8` both fall (entries 141 and 142); every closed seat solid
 /// has a level underside, so a water-ramp seat would fail the level gate. This
-/// greyer mauve-blue snaps to entry 162.
+/// greyer mauve-blue snaps to entry 155.
 const SEAT_BLUE: Colour = Colour::hex(0x78_7d_a0);
+
+/// Walls: a pale warm stone. `swatch::WALL` and `swatch::CONCRETE` snap into the grey ramp
+/// (entries 57 and 47), where the modern look paints a window grid on every tall vertical
+/// face, so a stadium wall would read as an office block; this snaps to entry 151.
+const WALL_STONE: Colour = Colour::hex(0xd0_c0_b0);
+
+/// Aisles, canopies, posts and masts: a warm grey that snaps to entry 149, outside the
+/// grey ramp's window rule (`swatch::CHROME` and `swatch::CONCRETE` snap to 50 and 47).
+const CONCRETE_WARM: Colour = Colour::hex(0xb8_a8_98);
 
 /// The palette index a floodlight lamp glows in.
 const LAMP_INDEX: u8 = 218;
@@ -114,8 +123,8 @@ fn roles(style: Style) -> Roles {
     match style {
         Style::Blue => Roles {
             seat: SEAT_BLUE,
-            wall: swatch::WALL,
-            concrete: swatch::CONCRETE,
+            wall: WALL_STONE,
+            concrete: CONCRETE_WARM,
             field: swatch::GRASS,
             dirt: swatch::DIRT,
             line: swatch::WHITE,
@@ -124,13 +133,13 @@ fn roles(style: Style) -> Roles {
         },
         Style::Rust => Roles {
             seat: swatch::BRICK,
-            wall: swatch::WALL,
-            concrete: swatch::CONCRETE,
+            wall: WALL_STONE,
+            concrete: CONCRETE_WARM,
             field: swatch::GRASS,
             dirt: swatch::DIRT,
             line: swatch::WHITE,
             gold: swatch::GOLD,
-            rim: swatch::WALL,
+            rim: WALL_STONE,
         },
     }
 }
@@ -651,13 +660,13 @@ fn bowl(p: &Params, bounds: Box3, front: Side, painted: Roles, budget: &mut Budg
                 0.0,
                 centre[1] + 0.95 * radii[1] * sin,
             ];
-            child.push(post(base, height, half, swatch::CHROME));
+            child.push(post(base, height, half, CONCRETE_WARM));
             let hw = 0.02 * w;
             let hl = 0.02 * l;
             child.push(box_model(
                 [base[0] - hw, 0.85 * height, base[2] - hl],
                 [base[0] + hw, height, base[2] + hl],
-                swatch::CHROME,
+                CONCRETE_WARM,
             ));
             child.lamp([base[0], 0.93 * height, base[2]], LAMP_INDEX);
         }
@@ -1060,7 +1069,7 @@ fn ballfield(
     let half_post = 0.005 * w.min(l);
     let mut masts = Model::new();
     for &[x, z] in &mast_points {
-        masts.push(post([x, 0.0, z], height, half_post, swatch::CHROME));
+        masts.push(post([x, 0.0, z], height, half_post, CONCRETE_WARM));
     }
     add(m, budget, masts);
 
@@ -1071,7 +1080,7 @@ fn ballfield(
             heads.push(box_model(
                 [x - 0.02 * w, 0.86 * height, z - 0.02 * l],
                 [x + 0.02 * w, 0.99 * height, z + 0.02 * l],
-                swatch::CHROME,
+                CONCRETE_WARM,
             ));
             heads.lamp([x, 0.93 * height, z], LAMP_INDEX);
         }
@@ -1494,7 +1503,7 @@ mod tests {
                 };
                 for p in corners {
                     let dist = 1.0 - front_fraction(*p, size, front);
-                    if colours.contains(&swatch::CONCRETE.0) && dist <= 0.06 + 1e-4 {
+                    if colours.contains(&CONCRETE_WARM.0) && dist <= 0.06 + 1e-4 {
                         gate_found = true;
                     }
                     assert!(
