@@ -83,7 +83,7 @@ const PLAN: [[f32; 2]; 10] = [
 /// The United Nations General Assembly building in `b`, built with its wide glass front at
 /// `-x`: a long low white-marble hall on a trapezoid plan wide at its glass entrance front and
 /// narrowing toward the rear, its long walls curving in, under a flat roof carrying one shallow
-/// dome over the Assembly Hall, on the plaza; the rows' yaw turns it to its game orientation.
+/// dome over the Assembly Hall, on the plaza.
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn un_general_assembly(b: Box3, budget: &mut Budget, m: &mut Model) {
     add_box(

@@ -17,15 +17,13 @@ recipe = "landmark"
 params = { kind = "alcatraz" }
 
 [[recipe]]
-id = 0x0703                    # United Nations General Assembly, turned half round
+id = 0x0703                    # United Nations General Assembly
 recipe = "landmark"
-yaw = 2
 params = { kind = "un_general_assembly" }
 
 [[recipe]]
-id = 0x0704                    # United Nations General Assembly, turned half round
+id = 0x0704                    # United Nations General Assembly
 recipe = "landmark"
-yaw = 2
 params = { kind = "un_general_assembly" }
 
 [[recipe]]
