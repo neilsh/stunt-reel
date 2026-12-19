@@ -221,7 +221,11 @@ fn fluted(
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn coit_tower(b: Box3, hill: bool, budget: &mut Budget, m: &mut Model) {
     let cream = swatch::WALL;
-    let r = 0.11 * b.width();
+    let r = if hill { 0.11 } else { 0.46 } * b.width();
+    // The shaft's radius at its head, as a share of its foot: a bare tower flares more.
+    let scale = if hill { 0.93 } else { 0.72 };
+    // The loggia and cap are sized by the head's radius, in units of `r` as the hill version had it.
+    let rl = r * scale / 0.93;
     let (foot, shaft_top) = if hill { (0.20, 0.80) } else { (0.0, 0.80) };
     let centre = [0.5, 0.5];
     fluted(
@@ -230,23 +234,23 @@ pub(super) fn coit_tower(b: Box3, hill: bool, budget: &mut Budget, m: &mut Model
         b,
         (centre, r),
         [foot, shaft_top],
-        (0.93, 12, 0.93),
+        (scale, 12, 0.93),
         cream,
     );
     // The loggia: a dark core between eight piers.
     add(
         m,
         budget,
-        upright(b, centre, [shaft_top, 0.90], 0.85 * r, 1.0, 12),
+        upright(b, centre, [shaft_top, 0.90], 0.85 * rl, 1.0, 12),
         swatch::GLASS,
     );
     for k in 0..8u8 {
         let a = TAU * f32::from(k) / 8.0 + FRAC_PI_4 / 2.0;
         let (px, pz) = (
-            0.5 + 0.93 * r * a.cos() / b.width(),
-            0.5 + 0.93 * r * a.sin() / b.length(),
+            0.5 + 0.93 * rl * a.cos() / b.width(),
+            0.5 + 0.93 * rl * a.sin() / b.length(),
         );
-        let (hx, hz) = (0.06 * r / b.width(), 0.06 * r / b.length());
+        let (hx, hz) = (0.06 * rl / b.width(), 0.06 * rl / b.length());
         add_box(
             m,
             budget,
@@ -259,19 +263,19 @@ pub(super) fn coit_tower(b: Box3, hill: bool, budget: &mut Budget, m: &mut Model
     add(
         m,
         budget,
-        upright(b, centre, [0.90, 0.93], 1.1 * r, 1.0, 12),
+        upright(b, centre, [0.90, 0.93], 1.1 * rl, 1.0, 12),
         cream,
     );
     add(
         m,
         budget,
-        upright(b, centre, [0.93, 0.985], 0.5 * r, 0.9, 8),
+        upright(b, centre, [0.93, 0.985], 0.5 * rl, 0.9, 8),
         cream,
     );
     add(
         m,
         budget,
-        upright(b, centre, [0.985, 1.0], 0.3 * r, 0.0, 8),
+        upright(b, centre, [0.985, 1.0], 0.3 * rl, 0.0, 8),
         cream.darker(0.1),
     );
     if hill {

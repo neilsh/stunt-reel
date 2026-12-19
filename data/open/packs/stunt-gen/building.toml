@@ -1008,12 +1008,6 @@ recipe = "building"
 params = { kind = "house" }
 
 [[recipe]]
-id = 0x401E                    # stepped art-deco tower (#2521)
-recipe = "building"
-seed = 5
-params = { kind = "tower", style = "art_deco", features = ["narrow_top", "spire"] }
-
-[[recipe]]
 id = 0x4026                    # domed hall (landmark, #2334)
 recipe = "building"
 params = { kind = "domed_hall" }

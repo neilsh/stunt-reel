@@ -2,15 +2,13 @@
 //! colonnade hall and a rotunda.
 //!
 //! Each kind designs its masses like any other kind; [`extras`] then adds the pieces the
-//! masses cannot draw (an arcade, a lattice base, slots) from the budget the masses leave.
+//! masses cannot draw (an arcade) from the budget the masses leave.
 
 use crate::colour::{Colour, swatch};
-use crate::model::{Look, Model};
+use crate::model::Model;
 use crate::parts::arcade::{Arcade, Head, arcade};
-use crate::parts::cable::strut;
 use crate::parts::wall::Plan;
 use crate::recipe::{Budget, Site};
-use crate::solid::Solid;
 use crate::space::{Box3, Detail};
 
 use super::{Bands, BuildingParams, Frame, Kind, Roof, mass, params};
@@ -92,30 +90,6 @@ pub(super) fn mission(f: Frame) -> BuildingParams {
         Some(swatch::GLASS),
         vec![range, porch, chapel, tower, belfry, dome],
     )
-}
-
-/// The tower's base height, a share of the box's.
-const TOWER_BASE: f32 = 0.15;
-/// The tower's footprint, a share of the box each side.
-const TOWER_RECT: [f32; 4] = [0.3, 0.3, 0.7, 0.7];
-/// The tower's roof share of its height.
-const TOWER_PITCH: f32 = 0.95;
-/// The tower's steel grey; the lattice is a shade darker.
-const TOWER_GREY: Colour = Colour::hex(0xa0_98_98);
-
-/// A slim grey four-sided lattice tower tapering to a needle, on an open base on a plaza.
-pub(super) fn pyramid_tower(f: Frame) -> BuildingParams {
-    let mut plaza = mass(f, [0.0, 0.0, 1.0, 1.0], 0.05);
-    plaza.roof = Roof::Flat;
-    plaza.wall = Some(swatch::CONCRETE);
-    plaza.roof_colour = Some(swatch::CONCRETE);
-    plaza.storeys = Some(0);
-    let mut tower = mass(f, TOWER_RECT, 1.0 - TOWER_BASE);
-    tower.y0 = TOWER_BASE;
-    tower.roof = Roof::Cone;
-    tower.pitch = Some(TOWER_PITCH);
-    tower.storeys = Some(0);
-    params(TOWER_GREY, TOWER_GREY, None, vec![plaza, tower])
 }
 
 /// An olive-tan hall under a hipped roof with a low colonnaded front, and a side wing carrying a
@@ -227,10 +201,8 @@ pub(super) fn extras(kind: Kind, f: Frame, site: &Site, m: &mut Model) {
         return;
     };
     let mut budget = Budget(site.budget.saturating_sub(m.tris()));
-    match kind {
-        Kind::Mission => mission_arcade(f, bounds, &mut budget, m),
-        Kind::PyramidTower => tower_base(bounds, &mut budget, m),
-        _ => {}
+    if kind == Kind::Mission {
+        mission_arcade(f, bounds, &mut budget, m);
     }
 }
 
@@ -254,93 +226,4 @@ fn mission_arcade(f: Frame, bounds: Box3, budget: &mut Budget, m: &mut Model) {
     };
     let detail = Detail::from_budget(budget.0);
     m.try_add(budget, arcade(b, f.ridge(true), spec, detail, ADOBE));
-}
-
-/// The tower's open lattice base (four raking legs and a ring), two dark slots high on its
-/// front and back faces, and cross-braced lattice tiers standing just proud of its four faces.
-fn tower_base(bounds: Box3, budget: &mut Budget, m: &mut Model) {
-    let steel = TOWER_GREY.darker(0.25);
-    let [w, _, l] = bounds.size();
-    let half = 0.015 * w.min(l);
-    let [t0, s0, t1, s1] = TOWER_RECT;
-    let foot = |x: f32, z: f32| bounds.point_at([x, 0.05, z]);
-    let head = |x: f32, z: f32| bounds.point_at([x, TOWER_BASE, z]);
-    let mut legs = Model::new();
-    for (fx, tx) in [(0.22, t0), (0.78, t1)] {
-        for (fz, tz) in [(0.22, s0), (0.78, s1)] {
-            legs.push(strut(foot(fx, fz), head(tx, tz), half, steel));
-        }
-    }
-    m.try_add(budget, legs);
-    let ring_y = f32::midpoint(0.05, TOWER_BASE);
-    let at = |x: f32, z: f32| bounds.point_at([x, ring_y, z]);
-    let lo = 0.26;
-    let hi = 0.74;
-    let mut ring = Model::new();
-    for (a, b) in [
-        ((lo, lo), (hi, lo)),
-        ((hi, lo), (hi, hi)),
-        ((hi, hi), (lo, hi)),
-        ((lo, hi), (lo, lo)),
-    ] {
-        ring.push(strut(at(a.0, a.1), at(b.0, b.1), half, steel));
-    }
-    m.try_add(budget, ring);
-    // Slots on the `-z` and `+z` faces, where the pyramid's half-width at their height is
-    // `inset` short of the box centre.
-    let roof_from = TOWER_BASE + (1.0 - TOWER_BASE) * (1.0 - TOWER_PITCH);
-    let half_at = |y: f32| 0.2 * (1.0 - (y - roof_from) / (1.0 - roof_from));
-    let mut slots = Model::new();
-    for (y0, y1) in [(0.62, 0.66), (0.7, 0.74)] {
-        let hw = half_at(y0);
-        let d = 0.01;
-        for (z0, z1) in [(0.5 - hw - d, 0.5 - hw + d), (0.5 + hw - d, 0.5 + hw + d)] {
-            if let Ok(b) = Box3::from_min_max(
-                bounds.point_at([0.49, y0, z0]),
-                bounds.point_at([0.51, y1, z1]),
-            ) {
-                slots.add(Solid::box_(b), swatch::BLACK, Look::Flat);
-            }
-        }
-    }
-    m.try_add(budget, slots);
-    // Cross-braced lattice standing just proud of each sloped face, tier by tier.
-    let tiers = [0.2, 0.34, 0.48, 0.62, 0.76, 0.88];
-    let proud = 0.006;
-    let on_face = |face: usize, s: f32, y: f32| {
-        let hw = half_at(y) + proud;
-        let along = 0.5 + s * hw;
-        let [x, z] = match face {
-            0 => [along, 0.5 - hw],
-            1 => [along, 0.5 + hw],
-            2 => [0.5 - hw, along],
-            _ => [0.5 + hw, along],
-        };
-        bounds.point_at([x, y, z])
-    };
-    let thin = 0.6 * half;
-    let mut lattice = Model::new();
-    for (&y0, &y1) in tiers.iter().zip(tiers.iter().skip(1)) {
-        for face in 0..4 {
-            lattice.push(strut(
-                on_face(face, -1.0, y0),
-                on_face(face, 1.0, y1),
-                thin,
-                steel,
-            ));
-            lattice.push(strut(
-                on_face(face, 1.0, y0),
-                on_face(face, -1.0, y1),
-                thin,
-                steel,
-            ));
-            lattice.push(strut(
-                on_face(face, -1.0, y1),
-                on_face(face, 1.0, y1),
-                thin,
-                steel,
-            ));
-        }
-    }
-    m.try_add(budget, lattice);
 }

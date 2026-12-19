@@ -4,6 +4,7 @@
 
 mod figures;
 mod islands;
+mod skyline;
 mod towers;
 
 use core::f32::consts::{FRAC_PI_4, TAU};
@@ -48,6 +49,21 @@ pub enum Kind {
     /// Coit Tower, San Francisco: a fluted cream concrete column with an open arched loggia at
     /// the top, on Telegraph Hill.
     CoitTower,
+    /// The Empire State Building, New York: a stepped limestone Art Deco tower with a lantern,
+    /// a mooring mast and an antenna.
+    EmpireState,
+    /// The Chrysler Building, New York: a pale brick shaft with setbacks under a stainless-steel
+    /// crown of terraced arches and a needle spire.
+    ChryslerBuilding,
+    /// Big Ben, the clock tower of the Palace of Westminster, London: a honey-stone shaft, a
+    /// clock stage, a belfry and a pyramid roof.
+    BigBen,
+    /// The Eiffel Tower, Paris: four curved lattice legs joined by arches and platforms, rising
+    /// to one slender spire.
+    EiffelTower,
+    /// Los Angeles City Hall: a wide white podium under a stepped tower with a pyramid roof and a
+    /// beacon.
+    CityHall,
 }
 
 /// A feature some landmark kinds add.
@@ -90,6 +106,11 @@ impl Recipe for Landmark {
             Kind::CoitTower => {
                 towers::coit_tower(bounds, p.features.contains(&Feature::Hill), &mut budget, m);
             }
+            Kind::EmpireState => skyline::empire_state(bounds, &mut budget, m),
+            Kind::ChryslerBuilding => skyline::chrysler_building(bounds, &mut budget, m),
+            Kind::BigBen => skyline::big_ben(bounds, &mut budget, m),
+            Kind::EiffelTower => skyline::eiffel_tower(bounds, &mut budget, m),
+            Kind::CityHall => skyline::city_hall(bounds, &mut budget, m),
             Kind::Alcatraz => {
                 islands::alcatraz(bounds, p.features.contains(&Feature::Far), &mut budget, m);
             }
@@ -221,6 +242,17 @@ mod tests {
     const PYRAMID_SIZE: [f32; 3] = [20.2, 49.8, 20.2];
     const COIT: &str = r#"{ kind = "coit_tower", features = ["hill"] }"#;
     const COIT_SIZE: [f32; 3] = [33.0, 33.7, 26.9];
+    const EMPIRE: &str = r#"{ kind = "empire_state" }"#;
+    const EMPIRE_SIZE: [f32; 3] = [27.6, 119.3, 22.1];
+    const CHRYSLER: &str = r#"{ kind = "chrysler_building" }"#;
+    const CHRYSLER_SIZE: [f32; 3] = [14.1, 103.0, 14.1];
+    const BEN: &str = r#"{ kind = "big_ben" }"#;
+    const BEN_SIZE: [f32; 3] = [2.4, 12.84, 2.4];
+    const EIFFEL: &str = r#"{ kind = "eiffel_tower" }"#;
+    const EIFFEL_SIZE: [f32; 3] = [31.2, 64.5, 31.2];
+    const HALL: &str = r#"{ kind = "city_hall" }"#;
+    const HALL_SIZE: [f32; 3] = [23.3, 36.05, 17.5];
+    const COIT_BARE: &str = r#"{ kind = "coit_tower" }"#;
     const SIZE: [f32; 3] = [3.9, 4.88, 7.81];
     const TOWER_SIZE: [f32; 3] = [96.7, 93.8, 85.9];
     const MOAI_SIZE: [f32; 3] = [0.22, 1.22, 0.44];
@@ -238,6 +270,12 @@ mod tests {
             recipe_case("world_trade_center", WTC),
             recipe_case("transamerica_pyramid", PYRAMID),
             recipe_case("coit_tower", COIT),
+            recipe_case("coit_tower_bare", COIT_BARE),
+            recipe_case("empire_state", EMPIRE),
+            recipe_case("chrysler_building", CHRYSLER),
+            recipe_case("big_ben", BEN),
+            recipe_case("eiffel_tower", EIFFEL),
+            recipe_case("city_hall", HALL),
         ];
         check_recipe::<Landmark>(
             &cases,
@@ -492,6 +530,57 @@ mod tests {
         assert!(
             reach(0.95, 1.01) < reach(0.75, 0.81),
             "the cupola is not narrower than the shaft"
+        );
+    }
+
+    /// The farthest `c[axis]` from the axis among corners in the height band `lo..hi` of `size`.
+    fn span(mesh: &stunt_core::world::OpenModelMesh, size: [f32; 3], lo: f32, hi: f32) -> f32 {
+        corners_between(mesh, size[1], lo, hi)
+            .iter()
+            .map(|c| c[0].abs().max(c[2].abs()))
+            .fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn the_stepped_towers_narrow_toward_their_crowns() {
+        for (row, size, budget, low, high) in [
+            (EMPIRE, EMPIRE_SIZE, 2000, 0.3, 0.9),
+            (CHRYSLER, CHRYSLER_SIZE, 2000, 0.3, 0.9),
+            (HALL, HALL_SIZE, 2000, 0.3, 0.9),
+            (BEN, BEN_SIZE, 2000, 0.3, 0.95),
+        ] {
+            let mesh = built(row, size, budget);
+            let (foot, head) = (span(&mesh, size, 0.0, 0.05), span(&mesh, size, high, 1.01));
+            assert!(foot > 1.8 * head, "{row}: foot {foot} head {head}");
+            assert!(
+                span(&mesh, size, low, low + 0.05) < foot,
+                "{row}: the shaft is as wide as the foot"
+            );
+        }
+    }
+
+    #[test]
+    fn the_eiffel_tower_stands_on_four_splayed_legs() {
+        let mesh = built(EIFFEL, EIFFEL_SIZE, 1160);
+        let (foot, mid) = (
+            span(&mesh, EIFFEL_SIZE, 0.0, 0.05),
+            span(&mesh, EIFFEL_SIZE, 0.5, 0.6),
+        );
+        assert!(foot > 4.0 * mid, "foot {foot} mid {mid}");
+        let centre = corners_between(&mesh, EIFFEL_SIZE[1], 0.0, 0.03)
+            .iter()
+            .any(|c| c[0].abs() < 0.2 * EIFFEL_SIZE[0] && c[2].abs() < 0.2 * EIFFEL_SIZE[2]);
+        assert!(!centre, "the ground between the legs is open");
+    }
+
+    #[test]
+    fn the_bare_coit_tower_has_no_hill() {
+        let mesh = built(COIT_BARE, [7.32, 27.8, 7.32], 1200);
+        let foot = span(&mesh, [7.32, 27.8, 7.32], 0.0, 0.05);
+        let shaft = span(&mesh, [7.32, 27.8, 7.32], 0.75, 0.81);
+        assert!(
+            foot > 1.15 * shaft && foot < 1.7 * shaft,
+            "foot {foot} shaft {shaft}"
         );
     }
 }
