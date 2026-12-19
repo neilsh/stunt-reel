@@ -10,7 +10,7 @@ OPEN = ROOT / "data" / "open"
 AXES = ("x", "y", "z")
 # props/ boxes were rounded outward by hand, up to 0.2 m.
 SLACK = 0.21
-# Hand boxes kept after shapes.csv gained their measured rows (#2837), until #2523 and #2524 replace the rows.
+# Hand boxes kept after shapes.csv gained their measured rows (#2837), until #2523 replaces the rows.
 HAND_BOXES = {0x411E, 0x411F, 0x416A, 0x416D}
 
 
