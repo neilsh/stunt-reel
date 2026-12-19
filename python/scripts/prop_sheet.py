@@ -525,7 +525,11 @@ def add_shared_args(parser: argparse.ArgumentParser, *, tile: int = DEFAULT_TILE
         default=None,
         help="comma-separated hex prop ids to keep, e.g. 0x7F08,0x3E12",
     )
-    parser.add_argument("--views", default=DEFAULT_VIEWS, help="views to draw, left to right")
+    parser.add_argument(
+        "--views",
+        default=DEFAULT_VIEWS,
+        help="views to draw, left to right: top, side, front, back (from -z) and iso (3/4 from +x,+y,+z)",
+    )
     parser.add_argument(
         "--tile", type=int, default=tile, help="edge of one square view tile, in pixels"
     )
