@@ -6,10 +6,10 @@
     reason = "segment and step counters stay below 20, far from usize or u8 overflow"
 )]
 
-use super::geometry::{beam, hexahedron};
+use super::geometry::hexahedron;
 use super::{
     CREAM, GRASS, HANGAR_OLIVE, ISLAND_ROCK, OpenModelMesh, Paint, ROOF_DARK, STEEL_RED,
-    WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE, YOLK, area_squared, cuboid, tri,
+    WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE, area_squared, cuboid, tri,
 };
 
 /// The mesh for the landmark generator `name`, or `None` for another name.
@@ -18,9 +18,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     let m = &mut mesh;
     match name {
         "landmark:pyramid" => smooth_pyramid(m),
-        "landmark:pyramid:stepped" => stepped_pyramid(m),
-        "landmark:arch" => arch(m),
-        "landmark:arch:curve" => curved_arch(m),
         "landmark:tower:dome" => dome_tower(m),
         "landmark:observatory" => observatory(m),
         "landmark:hall:dome" => dome_hall(m),
@@ -28,10 +25,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "landmark:pagoda" => pagoda(m),
         "landmark:stadium" => stadium(m),
         "landmark:ring:5" => pentagon_ring(m),
-        "landmark:fountain" => fountain(m),
         "landmark:stones" => stones(m),
-        "landmark:statue" => statue(m),
-        "landmark:figure:sphinx" => sphinx(m),
         "landmark:platform:oil" => oil_platform(m),
         "landmark:shells" => shells(m),
         _ => return None,
@@ -142,70 +136,6 @@ fn dome(
 fn smooth_pyramid(mesh: &mut OpenModelMesh) {
     pyramid_frustum(mesh, [0.0; 3], [1.0, 0.92, 1.0], 0.46, WALL_TAN);
     pyramid(mesh, [0.46, 0.92, 0.46], [0.54, 1.0, 0.54], CREAM);
-}
-
-/// The stepped pyramid: six shrinking tiers under a shrine block.
-fn stepped_pyramid(mesh: &mut OpenModelMesh) {
-    for tier in 0..6u8 {
-        let t = f32::from(tier);
-        let inset = 0.06 * t;
-        cuboid(
-            mesh,
-            [inset, 0.13 * t, inset],
-            [1.0 - inset, 0.13 * (t + 1.0), 1.0 - inset],
-            WALL_TAN,
-        );
-    }
-    cuboid(mesh, [0.38, 0.78, 0.38], [0.62, 1.0, 0.62], WALL_BRICK);
-}
-
-/// The block arch: two piers and a lintel spanning `x`, open along `z`.
-fn arch(mesh: &mut OpenModelMesh) {
-    cuboid(mesh, [0.0, 0.0, 0.0], [0.24, 0.78, 1.0], WALL_WHITE);
-    cuboid(mesh, [0.76, 0.0, 0.0], [1.0, 0.78, 1.0], WALL_WHITE);
-    cuboid(mesh, [0.0, 0.78, 0.0], [1.0, 1.0, 1.0], WALL_WHITE);
-}
-
-/// The curved arch: a tapering steel curve in the `x`-`y` plane from foot to foot.
-fn curved_arch(mesh: &mut OpenModelMesh) {
-    const STEPS: usize = 16;
-    #[expect(clippy::cast_precision_loss, reason = "step is at most 16")]
-    let at = |step: usize| -> ([f32; 2], f32, f32) {
-        let t = step as f32 / STEPS as f32;
-        let angle = core::f32::consts::PI * (t - 0.5);
-        let width = 0.07 - 0.04 * angle.cos();
-        let depth = 0.5 - 0.25 * angle.cos();
-        let x = 0.5 + (0.5 - width) * angle.sin();
-        let y = (1.0 - width) * angle.cos().max(0.0).powf(0.7);
-        ([x, y], width, depth)
-    };
-    let normal = |step: usize| -> [f32; 2] {
-        let (before, _, _) = at(step.saturating_sub(1));
-        let (after, _, _) = at((step + 1).min(STEPS));
-        let (dx, dy) = (after[0] - before[0], after[1] - before[1]);
-        let length = (dx * dx + dy * dy).sqrt().max(f32::EPSILON);
-        [-dy / length, dx / length]
-    };
-    for step in 0..STEPS {
-        let ends = [(at(step), normal(step)), (at(step + 1), normal(step + 1))];
-        hexahedron(
-            mesh,
-            |i, j, k| {
-                let (([x, y], width, depth), [nx, ny]) = if i { ends[1] } else { ends[0] };
-                let s = if j { width } else { -width };
-                let z = if k { 0.5 + depth } else { 0.5 - depth };
-                [
-                    (x + s * nx).clamp(0.0, 1.0),
-                    (y + s * ny).clamp(0.0, 1.0),
-                    z,
-                ]
-            },
-            WALL_GREY,
-        );
-    }
-    // Foot plates pin the footprint to the full `x` width, so the fitting never turns the arch.
-    cuboid(mesh, [0.0, 0.0, 0.0], [0.1, 0.02, 1.0], WALL_GREY);
-    cuboid(mesh, [0.9, 0.0, 0.0], [1.0, 0.02, 1.0], WALL_GREY);
 }
 
 /// The domed tower: a round drum under a tall dome.
@@ -322,78 +252,11 @@ fn pentagon_ring(mesh: &mut OpenModelMesh) {
     cuboid(mesh, [0.38, 0.0, 0.38], [0.62, 0.1, 0.62], GRASS);
 }
 
-/// The fountain: a round basin, a stem and a flared bowl under a block.
-fn fountain(mesh: &mut OpenModelMesh) {
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.5, 0.5),
-        (0.0, 0.22),
-        12,
-        0.0,
-        WALL_GREY,
-    );
-    frustum(
-        mesh,
-        (0.5, 0.5),
-        (0.1, 0.48),
-        (0.22, 0.62),
-        12,
-        0.0,
-        ROOF_DARK,
-    );
-    cuboid(mesh, [0.3, 0.62, 0.3], [0.7, 1.0, 0.7], WALL_TAN);
-}
-
 /// The standing stones: three upright slabs along `x`.
 fn stones(mesh: &mut OpenModelMesh) {
     for (x0, x1, top) in [(0.0, 0.28, 0.85), (0.36, 0.64, 1.0), (0.72, 1.0, 0.75)] {
         cuboid(mesh, [x0, 0.0, 0.0], [x1, top, 1.0], ISLAND_ROCK);
     }
-}
-
-/// The statue: a stepped pedestal, a robed figure and a raised arm.
-fn statue(mesh: &mut OpenModelMesh) {
-    cuboid(mesh, [0.0, 0.0, 0.0], [1.0, 0.12, 1.0], WALL_GREY);
-    pyramid_frustum(
-        mesh,
-        [0.15, 0.12, 0.15],
-        [0.85, 0.42, 0.85],
-        0.15,
-        WALL_GREY,
-    );
-    frustum(mesh, (0.5, 0.5), (0.2, 0.13), (0.42, 0.82), 10, 0.0, GRASS);
-    frustum(mesh, (0.5, 0.5), (0.07, 0.07), (0.82, 0.9), 8, 0.0, GRASS);
-    beam(
-        mesh,
-        [0.6, 0.78, 0.5],
-        [0.66, 0.97, 0.5],
-        [0.0, 0.0, 1.0],
-        0.035,
-        GRASS,
-    );
-    cuboid(mesh, [0.62, 0.97, 0.47], [0.69, 1.0, 0.53], YOLK);
-}
-
-/// The sphinx: a long lying body with forepaws reaching `+z` and a raised head, laid along `x`
-/// by [`turned`].
-fn sphinx(mesh: &mut OpenModelMesh) {
-    turned(mesh, [0.15, 0.0, 0.0], [0.85, 0.45, 0.65], WALL_TAN);
-    turned(mesh, [0.0, 0.0, 0.62], [0.32, 0.2, 1.0], WALL_TAN);
-    turned(mesh, [0.68, 0.0, 0.62], [1.0, 0.2, 1.0], WALL_TAN);
-    turned(mesh, [0.25, 0.0, 0.55], [0.75, 0.7, 0.8], WALL_TAN);
-    turned(mesh, [0.3, 0.7, 0.58], [0.7, 1.0, 0.85], WALL_TAN);
-}
-
-/// Appends the box `min..max` turned a quarter about `+y` so its `+z` faces `-x`: a figure
-/// authored long in `z` comes out long in `x`, which the fitting turns along a box's long axis.
-fn turned(mesh: &mut OpenModelMesh, min: [f32; 3], max: [f32; 3], paint: Paint) {
-    cuboid(
-        mesh,
-        [1.0 - max[2], min[1], min[0]],
-        [1.0 - min[2], max[1], max[0]],
-        paint,
-    );
 }
 
 /// The oil platform: four legs under a deck, with a derrick and a block of quarters on top.
@@ -476,28 +339,6 @@ mod tests {
             let (lo, hi) = bounds(&mesh(name).expect("landmark"));
             assert!(hi[0] - lo[0] >= hi[2] - lo[2], "{name} is longer in z");
         }
-    }
-
-    #[test]
-    fn the_figures_lie_along_x() {
-        // Its head sits off-centre along its length, so a head far from 0.5 in x shows the
-        // figure was laid along x, which the fitting turns into a box long in z.
-        let name = "landmark:figure:sphinx";
-        let head: Vec<[f32; 3]> = mesh(name)
-            .expect("figure")
-            .triangles
-            .iter()
-            .flat_map(|(t, _)| t.iter().copied())
-            .filter(|c| c[1] > 0.9)
-            .collect();
-        #[expect(clippy::cast_precision_loss, reason = "a few dozen corners")]
-        let n = head.len() as f32;
-        let x = head.iter().map(|c| c[0]).sum::<f32>() / n;
-        let z = head.iter().map(|c| c[2]).sum::<f32>() / n;
-        assert!(
-            (x - 0.5).abs() > (z - 0.5).abs(),
-            "{name}: head at x {x}, z {z}"
-        );
     }
 
     #[test]

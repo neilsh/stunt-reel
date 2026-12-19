@@ -23,6 +23,11 @@ yaw = 2
 params = { kind = "alcatraz" }
 
 [[recipe]]
+id = 0x4004                    # Arc de Triomphe
+recipe = "landmark"
+params = { kind = "arc_de_triomphe" }
+
+[[recipe]]
 id = 0x400B                    # Big Ben
 recipe = "landmark"
 params = { kind = "big_ben" }
@@ -58,6 +63,11 @@ recipe = "landmark"
 params = { kind = "bulldog_cafe" }
 
 [[recipe]]
+id = 0x4028                    # Randy's Donuts
+recipe = "landmark"
+params = { kind = "randys_donuts" }
+
+[[recipe]]
 id = 0x402C                    # moai
 recipe = "landmark"
 params = { kind = "moai" }
@@ -71,6 +81,41 @@ params = { kind = "eiffel_tower" }
 id = 0x402E                    # Empire State Building
 recipe = "landmark"
 params = { kind = "empire_state" }
+
+[[recipe]]
+id = 0x4043                    # Statue of Liberty
+recipe = "landmark"
+params = { kind = "statue_of_liberty" }
+
+[[recipe]]
+id = 0x4049                    # El Castillo, Chichén Itzá
+recipe = "landmark"
+params = { kind = "el_castillo" }
+
+[[recipe]]
+id = 0x4063                    # Menkaure's pyramid, Giza
+recipe = "landmark"
+params = { kind = "giza_pyramid", features = ["granite"] }
+
+[[recipe]]
+id = 0x4064                    # Khafre's pyramid, Giza
+recipe = "landmark"
+params = { kind = "giza_pyramid", features = ["cap"] }
+
+[[recipe]]
+id = 0x4065                    # Khufu's Great Pyramid, Giza
+recipe = "landmark"
+params = { kind = "giza_pyramid" }
+
+[[recipe]]
+id = 0x4077                    # Great Sphinx
+recipe = "landmark"
+params = { kind = "great_sphinx" }
+
+[[recipe]]
+id = 0x4078                    # Gateway Arch, St. Louis
+recipe = "landmark"
+params = { kind = "gateway_arch" }
 
 [[recipe]]
 id = 0x4089                    # Transamerica Pyramid

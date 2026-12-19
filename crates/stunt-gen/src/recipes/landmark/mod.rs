@@ -4,7 +4,9 @@
 
 mod figures;
 mod islands;
+mod monuments;
 mod skyline;
+mod structures;
 mod towers;
 
 use core::f32::consts::{FRAC_PI_4, TAU};
@@ -37,9 +39,37 @@ pub enum Kind {
     /// long nose, thin lips and a jutting chin on a torso block, arms bent to the belly, under a
     /// red scoria topknot (pukao).
     Moai,
+    /// The Statue of Liberty on Liberty Island, New York Harbor: an eleven-pointed granite star
+    /// (Fort Wood) under a stepped foundation and a 27 m granite pedestal, carrying the 46 m
+    /// copper-green robed figure with the torch raised in her right hand, the tablet on her left
+    /// arm and a diadem of seven rays.
+    StatueOfLiberty,
+    /// The Great Sphinx of Giza, carved from the plateau's limestone: a 73 m recumbent lion with a
+    /// human head in the nemes headdress, the forepaws stretched out in front, in a sunken
+    /// sandy enclosure.
+    GreatSphinx,
+    /// El Castillo, the Temple of Kukulcán at Chichén Itzá: a 30 m stepped limestone pyramid of
+    /// nine tiers with a staircase up the middle of each of its four sides (the north one flanked
+    /// by serpent balustrades) and a square temple on top.
+    ElCastillo,
     /// Alcatraz, the island prison in San Francisco Bay: a long steep-cliffed rock carrying the
     /// cell house along its crest, the lighthouse on the south summit and the dock and outbuildings.
     Alcatraz,
+    /// The Gateway Arch in St. Louis, Missouri: a 192 m weighted-catenary arch of stainless steel,
+    /// an equilateral triangle in section that tapers from 16.5 m a side at the foot to 5.2 m at
+    /// the top, with its legs set 192 m apart along the Mississippi's bank.
+    GatewayArch,
+    /// The Arc de Triomphe on the Place Charles de Gaulle, Paris: a 50 m limestone arch, 45 m wide
+    /// and 22 m deep, with a 29 m great arch open toward the Champs-Élysées and a 19 m arch
+    /// through each pier at right angles, under a frieze, a cornice and an attic of 30 shields.
+    ArcDeTriomphe,
+    /// One of the three great pyramids of Giza, limestone steps where the casing has gone: Khufu's
+    /// (plain, 139 m), Khafre's (`cap`, the smooth casing kept at the top) or Menkaure's (`granite`,
+    /// the smooth dark granite casing kept at the foot, the smallest).
+    GizaPyramid,
+    /// Randy's Donuts in Inglewood, California (1952): a drive-in donut shop under a giant donut
+    /// about 10 m (32 ft) across standing on its roof, a cream building with a glazed front and an awning.
+    RandysDonuts,
     /// The World Trade Center: the two Twin Towers of lower Manhattan, silver pinstriped
     /// squares with flat roofs on one plaza, the north tower alone carrying an antenna.
     WorldTradeCenter,
@@ -72,6 +102,10 @@ pub enum Kind {
 pub enum Feature {
     /// Alcatraz seen from afar: the rock, the cell house and the lighthouse only.
     Far,
+    /// A Giza pyramid with its smooth limestone casing kept at the top (Khafre's).
+    Cap,
+    /// A Giza pyramid with its smooth granite casing kept at the foot (Menkaure's).
+    Granite,
     /// Coit Tower on Telegraph Hill, a tan-and-green hill with trees.
     Hill,
 }
@@ -101,6 +135,9 @@ impl Recipe for Landmark {
             Kind::BulldogCafe => figures::bulldog_cafe(bounds, &mut budget, m),
             Kind::DevilsTower => figures::devils_tower(bounds, &mut budget, m),
             Kind::Moai => figures::moai(bounds, &mut budget, m),
+            Kind::StatueOfLiberty => monuments::statue_of_liberty(bounds, &mut budget, m),
+            Kind::GreatSphinx => monuments::great_sphinx(bounds, &mut budget, m),
+            Kind::ElCastillo => monuments::el_castillo(bounds, &mut budget, m),
             Kind::WorldTradeCenter => towers::world_trade_center(bounds, &mut budget, m),
             Kind::TransamericaPyramid => towers::transamerica_pyramid(bounds, &mut budget, m),
             Kind::CoitTower => {
@@ -114,12 +151,29 @@ impl Recipe for Landmark {
             Kind::Alcatraz => {
                 islands::alcatraz(bounds, p.features.contains(&Feature::Far), &mut budget, m);
             }
+            Kind::GatewayArch => structures::gateway_arch(bounds, &mut budget, m),
+            Kind::ArcDeTriomphe => structures::arc_de_triomphe(bounds, &mut budget, m),
+            Kind::GizaPyramid => structures::giza_pyramid(
+                bounds,
+                p.features.contains(&Feature::Cap),
+                p.features.contains(&Feature::Granite),
+                &mut budget,
+                m,
+            ),
+            Kind::RandysDonuts => structures::randys_donuts(bounds, &mut budget, m),
         }
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
         if p.features.contains(&Feature::Far) && p.kind != Kind::Alcatraz {
             return Err(RecipeError::invalid("far is only for Alcatraz"));
+        }
+        let casing = [Feature::Cap, Feature::Granite];
+        if p.features.iter().any(|f| casing.contains(f)) && p.kind != Kind::GizaPyramid {
+            return Err(RecipeError::invalid("cap and granite are only for Giza"));
+        }
+        if p.features.contains(&Feature::Cap) && p.features.contains(&Feature::Granite) {
+            return Err(RecipeError::invalid("a pyramid keeps one casing"));
         }
         if p.features.contains(&Feature::Hill) && p.kind != Kind::CoitTower {
             return Err(RecipeError::invalid("hill is only for Coit Tower"));
@@ -233,6 +287,22 @@ mod tests {
     const PARAMS: &str = r#"{ kind = "bulldog_cafe" }"#;
     const TOWER: &str = r#"{ kind = "devils_tower" }"#;
     const MOAI: &str = r#"{ kind = "moai" }"#;
+    const LIBERTY: &str = r#"{ kind = "statue_of_liberty" }"#;
+    const SPHINX: &str = r#"{ kind = "great_sphinx" }"#;
+    const CASTILLO: &str = r#"{ kind = "el_castillo" }"#;
+    const LIBERTY_SIZE: [f32; 3] = [9.98, 40.84, 12.93];
+    const SPHINX_SIZE: [f32; 3] = [19.54, 17.09, 35.16];
+    const CASTILLO_SIZE: [f32; 3] = [14.64, 9.76, 14.64];
+    const ARCH: &str = r#"{ kind = "gateway_arch" }"#;
+    const ARC: &str = r#"{ kind = "arc_de_triomphe" }"#;
+    const KHUFU: &str = r#"{ kind = "giza_pyramid" }"#;
+    const KHAFRE: &str = r#"{ kind = "giza_pyramid", features = ["cap"] }"#;
+    const MENKAURE: &str = r#"{ kind = "giza_pyramid", features = ["granite"] }"#;
+    const RANDYS: &str = r#"{ kind = "randys_donuts" }"#;
+    const ARCH_SIZE: [f32; 3] = [29.2, 28.29, 3.9];
+    const ARC_SIZE: [f32; 3] = [9.7, 10.31, 4.85];
+    const KHUFU_SIZE: [f32; 3] = [62.5, 37.5, 62.5];
+    const RANDYS_SIZE: [f32; 3] = [2.92, 2.44, 2.92];
     const ALCATRAZ: &str = r#"{ kind = "alcatraz" }"#;
     const FAR: &str = r#"{ kind = "alcatraz", features = ["far"] }"#;
     const ALCATRAZ_SIZE: [f32; 3] = [43.3, 16.87, 88.7];
@@ -263,6 +333,15 @@ mod tests {
             recipe_case("bulldog_cafe", PARAMS),
             recipe_case("devils_tower", TOWER),
             recipe_case("moai", MOAI),
+            recipe_case("statue_of_liberty", LIBERTY),
+            recipe_case("great_sphinx", SPHINX),
+            recipe_case("el_castillo", CASTILLO),
+            recipe_case("gateway_arch", ARCH),
+            recipe_case("arc_de_triomphe", ARC),
+            recipe_case("khufu", KHUFU),
+            recipe_case("khafre", KHAFRE),
+            recipe_case("menkaure", MENKAURE),
+            recipe_case("randys_donuts", RANDYS),
             recipe_case("alcatraz", ALCATRAZ),
             recipe_case("alcatraz_far", FAR),
             recipe_case("alcatraz_far_thin", FAR),
@@ -283,6 +362,15 @@ mod tests {
                 (182, 0),
                 (56, 0),
                 (44, 0),
+                (261, 0),
+                (104, 0),
+                (138, 0),
+                (71, 0),
+                (48, 0),
+                (4, 0),
+                (4, 0),
+                (4, 0),
+                (128, 0),
                 (274, 1),
                 (89, 0),
                 (36, 0),
@@ -413,6 +501,16 @@ mod tests {
         );
     }
 
+    /// The mesh of `row` in a box of `size` at seed 1 and a full budget.
+    fn mesh_of(row: &str, size: [f32; 3], budget: u32) -> stunt_core::world::OpenModelMesh {
+        let site = Site {
+            size,
+            seed: 1,
+            budget,
+        };
+        build_row("landmark", toml_row(row), &site).unwrap()
+    }
+
     /// The mesh of an Alcatraz row in the `ALCATRAZ_SIZE` box at seed 1 and `budget`.
     fn alcatraz(row: &str, budget: u32) -> stunt_core::world::OpenModelMesh {
         let site = Site {
@@ -421,6 +519,200 @@ mod tests {
             budget,
         };
         build_row("landmark", toml_row(row), &site).unwrap()
+    }
+
+    /// Every corner of `mesh`.
+    fn corners(mesh: &stunt_core::world::OpenModelMesh) -> impl Iterator<Item = [f32; 3]> + '_ {
+        mesh.triangles.iter().flat_map(|(t, _)| t.iter().copied())
+    }
+
+    #[test]
+    fn liberty_faces_along_x_and_raises_the_torch_above_the_crown() {
+        let mesh = mesh_of(LIBERTY, LIBERTY_SIZE, 2610);
+        let [w, h, l] = LIBERTY_SIZE;
+        let top = corners(&mesh).max_by(|a, b| a[1].total_cmp(&b[1])).unwrap();
+        // Facing along `x`, her torch arm reaches out along `z`.
+        assert!(
+            top[2] > 0.15 * l && top[0].abs() < 0.1 * w,
+            "torch tip {top:?} is not off the axis along z"
+        );
+        let crown = corners(&mesh)
+            .filter(|c| c[2].abs() < 0.1 * l)
+            .map(|c| c[1])
+            .fold(0.0, f32::max);
+        assert!(
+            top[1] > crown + 0.08 * h,
+            "torch {} over crown {crown}",
+            top[1]
+        );
+    }
+
+    #[test]
+    fn liberty_stands_on_a_star_wider_than_her_pedestal() {
+        let mesh = mesh_of(LIBERTY, LIBERTY_SIZE, 2610);
+        let [w, h, _] = LIBERTY_SIZE;
+        let reach = |lo: f32, hi: f32| {
+            corners(&mesh)
+                .filter(|c| (lo * h..hi * h).contains(&c[1]))
+                .map(|c| c[0].abs())
+                .fold(0.0, f32::max)
+        };
+        assert!(
+            reach(0.0, 0.03) > 0.45 * w,
+            "star reach {}",
+            reach(0.0, 0.03)
+        );
+        assert!(
+            reach(0.2, 0.3) < 0.36 * w,
+            "pedestal reach {}",
+            reach(0.2, 0.3)
+        );
+    }
+
+    #[test]
+    fn the_sphinx_faces_plus_z_with_forepaws_stretched_out() {
+        let mesh = mesh_of(SPHINX, SPHINX_SIZE, 1040);
+        let [_, h, l] = SPHINX_SIZE;
+        let head: Vec<f32> = corners(&mesh)
+            .filter(|c| c[1] > 0.8 * h)
+            .map(|c| c[2])
+            .collect();
+        #[expect(clippy::cast_precision_loss, reason = "a few hundred corners")]
+        let mean = head.iter().sum::<f32>() / head.len() as f32;
+        assert!(mean > 0.02 * l, "head averages z {mean} of a {l} m box");
+        let front = corners(&mesh).max_by(|a, b| a[2].total_cmp(&b[2])).unwrap();
+        assert!(
+            front[1] < 0.25 * h,
+            "front-most corner at height {} of {h}",
+            front[1]
+        );
+    }
+
+    #[test]
+    fn el_castillo_steps_in_nine_tiers_with_a_dark_temple_door() {
+        let mesh = mesh_of(CASTILLO, CASTILLO_SIZE, 1380);
+        let [w, h, _] = CASTILLO_SIZE;
+        let reach = |lo: f32, hi: f32| {
+            corners(&mesh)
+                .filter(|c| (lo * h..hi * h).contains(&c[1]))
+                .map(|c| c[0].abs())
+                .fold(0.0, f32::max)
+        };
+        assert!(reach(0.0, 0.05) > 0.49 * w);
+        assert!(
+            reach(0.45, 0.5) < 0.36 * w,
+            "mid reach {}",
+            reach(0.45, 0.5)
+        );
+        assert!(
+            reach(0.85, 0.95) < 0.2 * w,
+            "temple reach {}",
+            reach(0.85, 0.95)
+        );
+        let door = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .any(|((t, _), colours)| {
+                colours.iter().all(|c| c.iter().all(|&v| v < 100))
+                    && t.iter().all(|c| (0.8 * h..0.9 * h).contains(&c[1]))
+            });
+        assert!(door, "no dark doorway between 0.8 and 0.9 of the height");
+    }
+
+    #[test]
+    fn the_arch_is_as_wide_as_it_is_tall_and_open_underneath() {
+        let mesh = mesh_of(ARCH, ARCH_SIZE, 710);
+        let [w, h, _] = ARCH_SIZE;
+        let reach = |lo: f32, hi: f32| {
+            corners(&mesh)
+                .filter(|c| (lo * h..hi * h).contains(&c[1]))
+                .map(|c| c[0].abs())
+                .fold(0.0, f32::max)
+        };
+        assert!(
+            reach(0.0, 0.05) > 0.45 * w,
+            "foot reach {}",
+            reach(0.0, 0.05)
+        );
+        // Between the legs, at mid height, nothing stands within a fifth of the axis.
+        let middle = corners(&mesh).any(|c| c[0].abs() < 0.2 * w && c[1] < 0.5 * h);
+        assert!(!middle, "something stands between the legs");
+        let crown = corners(&mesh).map(|c| c[1]).fold(0.0, f32::max);
+        assert!(crown > 0.97 * h, "crown at {crown} of {h}");
+    }
+
+    #[test]
+    fn the_arc_de_triomphe_has_a_great_arch_through_z_and_lower_arches_through_x() {
+        let mesh = mesh_of(ARC, ARC_SIZE, 480);
+        let [w, h, l] = ARC_SIZE;
+        // Down the axis through the middle of the box no corner stands low and near the axis in x.
+        let blocked =
+            corners(&mesh).any(|c| c[0].abs() < 0.1 * w && (0.02 * h..0.4 * h).contains(&c[1]));
+        assert!(!blocked, "the great arch is blocked");
+        // The lower arch runs through each pier along x, so its passage holds no corner.
+        let plugged = corners(&mesh).any(|c| {
+            (0.2 * w..0.45 * w).contains(&c[0].abs())
+                && c[2].abs() < 0.15 * l
+                && (0.03 * h..0.25 * h).contains(&c[1])
+        });
+        assert!(!plugged, "a lower arch is plugged");
+    }
+
+    #[test]
+    fn the_giza_pyramids_differ_by_their_casing() {
+        let h = KHUFU_SIZE[1];
+        let by_colour = |row: &str| {
+            let mesh = mesh_of(row, KHUFU_SIZE, 200);
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .map(|((t, _), colours)| {
+                    let y = t.iter().map(|c| c[1]).sum::<f32>() / 3.0;
+                    (y, colours[0])
+                })
+                .collect::<Vec<_>>()
+        };
+        let khufu = by_colour(KHUFU);
+        let first = khufu[0].1;
+        assert!(
+            khufu.iter().all(|(_, c)| *c == first),
+            "Khufu's is one stone"
+        );
+        let khafre = by_colour(KHAFRE);
+        assert!(
+            khafre.iter().any(|(y, c)| *y > 0.8 * h && *c != first),
+            "Khafre keeps a smooth cap"
+        );
+        let menkaure = by_colour(MENKAURE);
+        assert!(
+            menkaure.iter().any(|(y, c)| *y < 0.15 * h && *c != first),
+            "Menkaure keeps a dark foot"
+        );
+    }
+
+    #[test]
+    fn randys_donut_stands_on_the_roof() {
+        let mesh = mesh_of(RANDYS, RANDYS_SIZE, 1280);
+        let [w, h, l] = RANDYS_SIZE;
+        // The donut's tan corners all lie above the building and span a ring in x.
+        let wood = |mesh: &stunt_core::world::OpenModelMesh| {
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .filter(|(_, colours)| colours.iter().all(|c| *c == swatch::WOOD.0))
+                .flat_map(|((t, _), _)| t.iter().copied())
+                .collect::<Vec<_>>()
+        };
+        let ring = wood(&mesh);
+        assert!(!ring.is_empty(), "no donut");
+        assert!(ring.iter().all(|c| c[1] > 0.4 * h), "donut below the roof");
+        let (lo, hi) = ring.iter().fold((f32::MAX, f32::MIN), |(lo, hi), c| {
+            (lo.min(c[0]), hi.max(c[0]))
+        });
+        assert!(hi - lo > 0.35 * w, "donut {lo}..{hi} of {w}");
+        let depth = ring.iter().map(|c| c[2].abs()).fold(0.0, f32::max);
+        assert!(depth < 0.1 * l, "donut deep {depth} of {l}");
     }
 
     #[test]
