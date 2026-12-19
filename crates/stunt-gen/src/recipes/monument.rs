@@ -1,7 +1,8 @@
 //! The tank monument (#2576): a chequered tan base with a dark pit and an authored tank
 //! silhouette, preserving the proportions and colours drafted by eye for its row.
 //!
-//! The ball plinth is a square grey plinth, an olive pyramid cap and a slate ball.
+//! The ball plinth is a tapered grey pillar on a darker stepped base, an olive hexagonal collar
+//! and a grey egg finial.
 
 use serde::Deserialize;
 
@@ -22,7 +23,7 @@ pub struct Monument;
 pub enum Kind {
     /// A tank monument on a chequered base with a dark pit.
     Tank,
-    /// A square grey plinth with an olive pyramid cap and a slate ball.
+    /// A tapered grey pillar on a stepped base, an olive hexagonal collar and a grey egg finial.
     BallPlinth,
 }
 
@@ -75,7 +76,7 @@ fn design() -> BuildingParams {
     tank()
 }
 
-/// Builds the ball plinth directly from its three closed solids, spending in table order.
+/// Builds the ball plinth directly from its four closed solids, spending in table order.
 fn ball_plinth(site: &Site, m: &mut Model) {
     let Ok(bounds) = site.box3() else {
         return;

@@ -1,5 +1,5 @@
 [[recipe]]
-id = 0x035C                    # square grey plinth with an olive pyramid cap and a slate ball
+id = 0x035C                    # tapered grey pillar on a stepped base, olive hexagonal collar and grey egg finial
 recipe = "monument"
 yaw = 0
 params = { kind = "ball_plinth" }

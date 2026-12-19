@@ -258,7 +258,7 @@ const ABUT_STEP_Z1: [f32; 3] = [1.0, 0.90, 0.80];
 const ABUT_STEP_TOPS: [f32; 3] = [0.56, 0.78, 1.0];
 const ABUT_STEP_BOTTOM: f32 = 0.34;
 
-/// The four newer kinds' ramp, post and truss shares.
+/// The five newer kinds' ramp, post, truss and rib shares.
 const POST_RAMP_DECK_T: f32 = 1.0;
 const POST_RAMP_POSTS_P: [f32; 2] = [0.06, 0.94];
 const POST_RAMP_POSTS_Q: [f32; 4] = [0.25, 0.50, 0.75, 0.98];
