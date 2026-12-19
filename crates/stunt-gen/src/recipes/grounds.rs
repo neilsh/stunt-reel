@@ -1,4 +1,4 @@
-//! The grounds recipe: earthworks and their landscaping (#2345, sample rows).
+//! The grounds recipe: earthworks and their landscaping (#2345).
 //!
 //! Each kind builds in its box's own orientation from shares of the top view (`x = 1 - p`,
 //! `z = q`) and of the height (`t`), spending its triangle budget in the order its pieces are
@@ -556,7 +556,17 @@ mod tests {
         ];
         check_recipe::<Grounds>(
             &cases,
-            &[(58, 4), (22, 0), (26, 0), (34, 4), (19, 0), (34, 0)],
+            &[
+                (58, 4),
+                (22, 0),
+                (26, 0),
+                (34, 4),
+                (19, 0),
+                (34, 0),
+                (54, 8),
+                (33, 5),
+                (76, 5),
+            ],
             CheckOpts {
                 fit: Grounds::FIT,
                 closed_solids: false,

@@ -8,8 +8,9 @@ yaw = 0
 params = { kind = "berm" }
 
 [[recipe]]
-id = 0x0463                    # far twin of 0x0462 (same seed)
+id = 0x0463                    # far twin of 0x0462 (its partner's seed)
 recipe = "grounds"
+seed = 1122
 yaw = 0
 params = { kind = "berm" }
 
@@ -20,8 +21,9 @@ yaw = 0
 params = { kind = "field_round" }
 
 [[recipe]]
-id = 0x046A                    # far twin of 0x0469 (same seed)
+id = 0x046A                    # far twin of 0x0469 (its partner's seed)
 recipe = "grounds"
+seed = 1129
 yaw = 0
 params = { kind = "field_round" }
 
@@ -32,8 +34,9 @@ yaw = 0
 params = { kind = "mound_round" }
 
 [[recipe]]
-id = 0x046C                    # far twin of 0x046B (same seed)
+id = 0x046C                    # far twin of 0x046B (its partner's seed)
 recipe = "grounds"
+seed = 1131
 yaw = 0
 params = { kind = "mound_round" }
 
@@ -44,8 +47,9 @@ yaw = 0
 params = { kind = "bunker" }
 
 [[recipe]]
-id = 0x046E                    # far twin of 0x046D (same seed)
+id = 0x046E                    # far twin of 0x046D (its partner's seed)
 recipe = "grounds"
+seed = 1133
 yaw = 0
 params = { kind = "bunker" }
 
@@ -56,7 +60,8 @@ yaw = 0
 params = { kind = "paved_deck" }
 
 [[recipe]]
-id = 0x04D8                    # far twin of 0x04D7 (same seed)
+id = 0x04D8                    # far twin of 0x04D7 (its partner's seed)
 recipe = "grounds"
+seed = 1239
 yaw = 0
 params = { kind = "paved_deck" }

@@ -1,6 +1,6 @@
 # Write a sand3d family template
 
-A family is one template, `assets/packs/sand3d/templates/<family>.py`, drawing every prop id of one kind (cars, houses, towers), and one rows file, `assets/packs/sand3d/rows/<family>.toml`, naming each id and its parameters.
+A family is one template, `assets/packs/sand3d/templates/<family>.py`, drawing every prop id of one kind (cars, towers, boats), and one rows file, `assets/packs/sand3d/rows/<family>.toml`, naming each id and its parameters.
 This guide takes you from a family's ids to a merged pull request; [Bake the sand3d pack](bake-the-sand3d-pack.md) covers the bake itself, and [`templates/car.py`](../../assets/packs/sand3d/templates/car.py) is the worked example.
 
 ## 1. What you are making

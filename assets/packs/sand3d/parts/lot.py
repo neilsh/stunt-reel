@@ -1,6 +1,6 @@
 """Pieces of a lot: each a kind and a box in fractions of the prop's box, drawn into that box.
 
-The house and tower templates list each row's pieces (docs/howto/write-a-sand3d-family-template.md
+The tower and boat templates list each row's pieces (docs/howto/write-a-sand3d-family-template.md
 §8); this module cuts a piece's box and draws the kinds they share.
 """
 
