@@ -320,52 +320,87 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
     // broken off, a brow ridge shading the eyes, full lips and a chin.
     let skin = rock.lighter(0.05);
     let shade = rock.darker(0.55);
-    add_box(m, budget, b, [0.42, 0.72, 0.58], [0.58, 0.84, 0.74], skin);
+    add_box(m, budget, b, [0.41, 0.70, 0.58], [0.59, 0.84, 0.74], skin);
     add_taper(
         m,
         budget,
         b,
-        [0.43, 0.62, 0.60],
-        [0.57, 0.72, 0.74],
+        [0.42, 0.60, 0.60],
+        [0.58, 0.70, 0.74],
         [0.08, 0.08, 0.0, 0.0],
         skin,
     );
+    // The brow ridge over deep eye sockets, the cheeks, and the blunt stub of the nose.
     add_box(
         m,
         budget,
         b,
-        [0.48, 0.68, 0.74],
-        [0.52, 0.76, 0.765],
-        skin.darker(0.08),
+        [0.42, 0.785, 0.735],
+        [0.58, 0.812, 0.756],
+        rock.lighter(0.14),
     );
-    add_box(
-        m,
-        budget,
-        b,
-        [0.43, 0.775, 0.735],
-        [0.57, 0.795, 0.75],
-        rock.lighter(0.12),
-    );
-    for (lo, hi) in [(0.435, 0.475), (0.525, 0.565)] {
-        add_box(m, budget, b, [lo, 0.753, 0.74], [hi, 0.773, 0.746], shade);
+    for (lo, hi) in [(0.44, 0.478), (0.522, 0.56)] {
+        add_box(m, budget, b, [lo, 0.752, 0.738], [hi, 0.775, 0.748], shade);
+    }
+    for (lo, hi) in [(0.42, 0.465), (0.535, 0.58)] {
+        add_box(
+            m,
+            budget,
+            b,
+            [lo, 0.685, 0.738],
+            [hi, 0.73, 0.752],
+            skin.lighter(0.08),
+        );
     }
     add_box(
         m,
         budget,
         b,
-        [0.455, 0.645, 0.74],
-        [0.545, 0.665, 0.752],
-        rock.lighter(0.14),
+        [0.478, 0.67, 0.738],
+        [0.522, 0.77, 0.776],
+        skin.darker(0.06),
     );
     add_box(
         m,
         budget,
         b,
-        [0.455, 0.665, 0.745],
-        [0.545, 0.672, 0.752],
+        [0.478, 0.662, 0.738],
+        [0.522, 0.676, 0.772],
         shade,
     );
-    add_box(m, budget, b, [0.47, 0.62, 0.74], [0.53, 0.645, 0.75], skin);
+    // The full lips with the dark line of the mouth between them, and the chin.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.455, 0.648, 0.738],
+        [0.545, 0.662, 0.758],
+        rock.lighter(0.16),
+    );
+    add_box(
+        m,
+        budget,
+        b,
+        [0.455, 0.639, 0.738],
+        [0.545, 0.648, 0.752],
+        shade,
+    );
+    add_box(
+        m,
+        budget,
+        b,
+        [0.46, 0.622, 0.738],
+        [0.54, 0.639, 0.758],
+        rock.lighter(0.12),
+    );
+    add_box(
+        m,
+        budget,
+        b,
+        [0.47, 0.60, 0.738],
+        [0.53, 0.622, 0.752],
+        skin,
+    );
     // The nemes: the cloth over the crown with its stripes following its slope, and the two
     // lappets falling either side of the face onto the chest.
     add_taper(
