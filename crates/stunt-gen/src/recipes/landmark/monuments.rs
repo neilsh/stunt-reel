@@ -91,7 +91,8 @@ fn add_star(
 /// arm raised with the gold torch, a tablet on her left arm, and a diadem of seven rays.
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn statue_of_liberty(b: Box3, budget: &mut Budget, m: &mut Model) {
-    // Her right arm, which holds the torch, is on this side of `x`, as seen from the front.
+    // The torch arm's side of the figure, set to match the game's statue: in the film frame (LIBERTY.FLM
+    // tick 852) the torch stands on the same side as ours, whichever hand the world frame calls it.
     const TORCH_SIDE: f32 = 1.0;
     // The way she faces along `x`: `-1` for `-x`, as the game's statue does.
     const FACE: f32 = -1.0;
@@ -326,7 +327,7 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
             rock.lighter(0.1),
         );
     }
-    // The curled tail along the right haunch.
+    // The curled tail along one haunch.
     add_taper(
         m,
         budget,

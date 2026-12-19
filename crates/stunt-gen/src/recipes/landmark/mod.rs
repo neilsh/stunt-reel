@@ -533,7 +533,7 @@ mod tests {
         let top = corners(&mesh).max_by(|a, b| a[1].total_cmp(&b[1])).unwrap();
         // Facing along `x`, her torch arm reaches out along `z`.
         assert!(
-            top[2].abs() > 0.15 * l && top[0].abs() < 0.1 * w,
+            top[2] > 0.15 * l && top[0].abs() < 0.1 * w,
             "torch tip {top:?} is not off the axis along z"
         );
         let crown = corners(&mesh)

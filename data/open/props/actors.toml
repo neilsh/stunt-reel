@@ -1137,14 +1137,17 @@ generator = "landmark:ring:5"
 [[prop]]
 id = 0x4063
 solid = true
+generator = "landmark:pyramid"
 
 [[prop]]
 id = 0x4064
 solid = true
+generator = "landmark:pyramid"
 
 [[prop]]
 id = 0x4065
 solid = true
+generator = "landmark:pyramid"
 
 [[prop]]
 id = 0x4067
