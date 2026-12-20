@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from typing import TYPE_CHECKING
 
 from stunt_reel.dataroot import (
@@ -19,6 +20,7 @@ from stunt_reel.dataroot import (
     REPO_ROOT,
     VENV_DIRNAME,
     SharedDataError,
+    cache_root,
     convert_layout,
     corpus_root,
     data_root,
@@ -26,7 +28,11 @@ from stunt_reel.dataroot import (
     is_placeholder,
     require_corpus,
 )
+from stunt_reel.integrity_label import has_low_label
 from stunt_reel.worktree_ensure import _ensure
+
+#: Whether this host is Windows; a seam for tests.
+IS_WINDOWS = sys.platform == "win32"
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -58,6 +64,19 @@ def _uv_sync() -> int:
     )
     if result.returncode != 0:
         print(f"  ! uv sync failed (exit {result.returncode})")
+        if IS_WINDOWS:
+            primary = cache_root().parent
+            for path in (
+                primary,
+                primary / CACHE_DIRNAME / "uv",
+                REPO_ROOT / VENV_DIRNAME,
+            ):
+                if path.exists() and has_low_label(path):
+                    print(
+                        f"  ! {path} carries Mandatory Label\\Low Mandatory Level; "
+                        "see docs/windows-acl.md (owner repair)"
+                    )
+                    break
     return int(result.returncode)
 
 
