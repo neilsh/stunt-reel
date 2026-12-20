@@ -2,7 +2,7 @@
 
 Usage::
 
-    uv run python python/scripts/prop_sheet.py --out build/scratch/prop-sheet/sheet.png
+    uv run python python/scripts/prop_sheet.py [--sidata DIR] --out build/scratch/prop-sheet/sheet.png
 
 ``data/open/packs/<name>`` maps a prop id to a model under ``assets/packs/``; the built-in
 ``generated`` pack covers a prop whose row sets ``generator``, ``plane``, ``sprite`` or ``flat``;
@@ -311,10 +311,12 @@ def views_argv(
     packs: Sequence[str] | None = None,
     views: str = DEFAULT_VIEWS,
     tile: int | None = DEFAULT_TILE,
+    sidata: Path | None = None,
 ) -> list[str]:
     """The ``stuntreel shape-views`` command line for one set of shape ids.
 
     ``packs``, the pack order, goes to the open-model run only.
+    ``sidata``, when set, goes to both runs so shapes needing ``ANCHORPT.DAT`` draw.
     """
     argv = [
         str(binary_path()),
@@ -334,6 +336,8 @@ def views_argv(
             argv += ["--packs", ",".join(packs)]
     if tile is not None:
         argv += ["--tile", str(tile)]
+    if sidata is not None:
+        argv += ["--sidata", str(sidata)]
     return argv
 
 
@@ -346,6 +350,7 @@ def render_views(
     packs: Sequence[str] | None = None,
     views: str = DEFAULT_VIEWS,
     tile: int | None = DEFAULT_TILE,
+    sidata: Path | None = None,
 ) -> dict[int, Path | None]:
     """Runs shape-views once for every cell's shape, returning each one's PNG when drawn."""
     what = "stand-in models" if open_models else "original shapes"
@@ -358,6 +363,7 @@ def render_views(
             packs=packs,
             views=views,
             tile=tile,
+            sidata=sidata,
         )
     )
     if code != 0:
@@ -377,6 +383,7 @@ def render_cells(
     packs: Sequence[str] | None = None,
     views: str = DEFAULT_VIEWS,
     tile: int | None = DEFAULT_TILE,
+    sidata: Path | None = None,
 ) -> list[RenderedCell]:
     """Runs shape-views for the stand-ins and the originals, pairing each cell's two PNGs."""
     standin = render_views(
@@ -387,9 +394,16 @@ def render_cells(
         packs=packs,
         views=views,
         tile=tile,
+        sidata=sidata,
     )
     original = render_views(
-        cells, archive, work / "original", open_models=False, views=views, tile=tile
+        cells,
+        archive,
+        work / "original",
+        open_models=False,
+        views=views,
+        tile=tile,
+        sidata=sidata,
     )
     return [RenderedCell(cell, standin[cell.prop_id], original[cell.prop_id]) for cell in cells]
 
@@ -533,6 +547,12 @@ def add_shared_args(parser: argparse.ArgumentParser, *, tile: int = DEFAULT_TILE
     parser.add_argument(
         "--tile", type=int, default=tile, help="edge of one square view tile, in pixels"
     )
+    parser.add_argument(
+        "--sidata",
+        type=Path,
+        default=None,
+        help="directory searched first for ANCHORPT.DAT, passed to shape-views (a SIDATA folder)",
+    )
 
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
@@ -587,7 +607,13 @@ def main(argv: list[str] | None = None) -> int:
     work.mkdir(parents=True)
     try:
         rendered = render_cells(
-            cells, args.archive, work, packs=args.packs, views=args.views, tile=args.tile
+            cells,
+            args.archive,
+            work,
+            packs=args.packs,
+            views=args.views,
+            tile=args.tile,
+            sidata=args.sidata,
         )
     except RenderError as err:
         print(f"prop_sheet: {err}", file=sys.stderr)

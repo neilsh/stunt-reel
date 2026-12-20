@@ -2,6 +2,11 @@
 # orientation from closed solids.
 
 [[recipe]]
+id = 0x020E                    # Alcatraz, far twin of 0x020F
+recipe = "landmark"
+params = { kind = "alcatraz", features = ["far"] }
+
+[[recipe]]
 id = 0x020F                    # Alcatraz, rock, cell house and lighthouse
 recipe = "landmark"
 params = { kind = "alcatraz", features = ["far"] }

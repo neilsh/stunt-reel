@@ -2,7 +2,7 @@
 
 Usage::
 
-    uv run python python/scripts/blind_sheet.py draw --group vehicles-air --rows 10
+    uv run python python/scripts/blind_sheet.py draw [--sidata DIR] --group vehicles-air --rows 10
     uv run python python/scripts/blind_sheet.py join build/scratch/blind/key.csv grades.csv
 
 ``draw`` renders the selected props as ``prop_sheet`` does, then shuffles their rows and labels
@@ -336,6 +336,7 @@ def _draw(args: argparse.Namespace) -> int:
                 packs=args.packs,
                 views=args.views,
                 tile=args.tile,
+                sidata=args.sidata,
             )
         except prop_sheet.RenderError as err:
             print(f"blind_sheet: {err}", file=sys.stderr)
