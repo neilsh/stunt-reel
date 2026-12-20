@@ -2,10 +2,50 @@
 
 use super::{
     ASPHALT, Awning, Axis, BLUE, Bands, BuildingParams, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT,
-    Frame, GOLD, GREEN, ORANGE, RED, ROAD, ROCK, Roof, SAND, Site, Streams, Symbol, WHITE, WOOD,
-    grid, mass, params, pick, snap, storeys,
+    Emblem, Frame, GOLD, GREEN, ORANGE, RED, ROAD, ROCK, Roof, SAND, Site, Streams, Symbol, WHITE,
+    WOOD, grid, mass, params, pick, snap, storeys,
 };
+use crate::colour::Colour;
+use crate::parts::front::Shape;
 use crate::parts::wall::Plan;
+
+/// A stone church with a pitched nave, two low aisles and a decorated entrance.
+pub(super) fn church(f: Frame, r: &mut Streams) -> BuildingParams {
+    let (wall, roof) = pick(
+        &mut r.tone,
+        &[
+            (ROCK, DARK_BLUE.darker(0.25)),
+            (Colour::rgb(173, 156, 138), ASPHALT),
+            (WHITE.darker(0.18), ROAD.darker(0.22)),
+        ],
+    );
+    let mut nave = mass(f, [0.15, 0.0, 0.85, 1.0], 1.0);
+    nave.roof = Roof::Gable;
+    nave.ridge = Some(f.ridge(false));
+    nave.pitch = Some(grid(&mut r.roof, 0.25, 0.4));
+    nave.door = Some(DARK_WOOD);
+    nave.door_at = Some([0.38, 0.62, 0.42]);
+    nave.emblem = Some(Emblem {
+        shape: Shape::Diamond,
+        colour: GOLD,
+        at: [0.5, 0.74],
+        size: 0.17,
+    });
+    let aisle_depth = grid(&mut r.plan, 0.7, 0.9);
+    let aisle_height = grid(&mut r.plan, 0.5, 0.65);
+    let mut masses = vec![nave];
+    for (u0, u1) in [(0.0, 0.15), (0.85, 1.0)] {
+        let mut aisle = mass(f, [u0, 0.2, u1, aisle_depth], aisle_height);
+        aisle.roof = Roof::Hip;
+        aisle.ridge = Some(f.ridge(false));
+        aisle.pitch = Some(0.22);
+        aisle.wall = Some(wall.darker(0.09));
+        masses.push(aisle);
+    }
+    let mut church = params(wall, roof, Some(ASPHALT), masses);
+    church.storeys = 1;
+    church
+}
 
 /// A shopfront: a false front before a low body, two units, or one striped wall.
 pub(super) fn shopfront(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {

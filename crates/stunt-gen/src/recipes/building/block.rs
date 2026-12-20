@@ -156,6 +156,132 @@ pub(super) fn tower(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     p
 }
 
+/// A city block: four to seven abutting masses tiling the whole box, stepped from one
+/// mid-rise peak through a secondary mass to low neighbours (#2522). Quiet masonry walls in
+/// dark grey roofs; the secondary mass alone carries a warm accent and the peak a single
+/// restrained glazing band, so no view reads as one striped office volume.
+pub(super) fn city_block(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    let wall = pick(&mut r.tone, &[SAND, ROCK, DIRT, ROAD]).darker(r.tone.range(0.0, 0.05));
+    let windows = pick(&mut r.tone, &[ASPHALT, ROAD.darker(0.3)]);
+    let accent = pick(
+        &mut r.tone,
+        &[
+            ORANGE.darker(0.18),
+            DARK_RED.darker(0.1),
+            WOOD.darker(0.1),
+            SAND.darker(0.25),
+        ],
+    );
+    // Fixed layouts, cut straight across at seeded positions: 0: two columns split front to
+    // back; 1: three columns likewise; 2: a front strip of two before a back strip of three;
+    // 3: three columns as 1, its middle front cell split along the frontage. Each layout's
+    // heights are a fixed stepped pattern (one peak, one secondary, the rest low), rotated
+    // by a seeded offset; the pattern's length is the layout's mass count.
+    let variant = pick(&mut r.plan, &[0, 1, 1, 2, 3]);
+    let mut uvs: Vec<[f32; 4]> = Vec::new();
+    let heights: &[f32] = match variant {
+        0 => {
+            let c = grid(&mut r.plan, 0.4, 0.6);
+            for (u0, u1) in [(0.0, c), (c, 1.0)] {
+                let d = grid(&mut r.plan, 0.4, 0.6);
+                uvs.push([u0, 0.0, u1, d]);
+                uvs.push([u0, d, u1, 1.0]);
+            }
+            &[1.0, 0.35, 0.7, 0.25]
+        }
+        1 => {
+            let c1 = grid(&mut r.plan, 0.28, 0.38);
+            let c2 = grid(&mut r.plan, c1 + 0.28, 0.72);
+            for (u0, u1) in [(0.0, c1), (c1, c2), (c2, 1.0)] {
+                let d = grid(&mut r.plan, 0.4, 0.6);
+                uvs.push([u0, 0.0, u1, d]);
+                uvs.push([u0, d, u1, 1.0]);
+            }
+            &[1.0, 0.3, 0.68, 0.42, 0.25, 0.48]
+        }
+        2 => {
+            let v = grid(&mut r.plan, 0.45, 0.55);
+            let c = grid(&mut r.plan, 0.4, 0.6);
+            uvs.push([0.0, 0.0, c, v]);
+            uvs.push([c, 0.0, 1.0, v]);
+            let c1 = grid(&mut r.plan, 0.28, 0.38);
+            let c2 = grid(&mut r.plan, c1 + 0.28, 0.72);
+            uvs.push([0.0, v, c1, 1.0]);
+            uvs.push([c1, v, c2, 1.0]);
+            uvs.push([c2, v, 1.0, 1.0]);
+            &[0.35, 1.0, 0.68, 0.25, 0.45]
+        }
+        _ => {
+            let c1 = grid(&mut r.plan, 0.28, 0.38);
+            let c2 = grid(&mut r.plan, c1 + 0.28, 0.72);
+            let d0 = grid(&mut r.plan, 0.4, 0.6);
+            uvs.push([0.0, 0.0, c1, d0]);
+            uvs.push([0.0, d0, c1, 1.0]);
+            let d1 = grid(&mut r.plan, 0.4, 0.6);
+            let m = snap(
+                f32::midpoint(c1, c2) + r.plan.range(-0.05, 0.05),
+                c1 + 0.15,
+                c2 - 0.15,
+            );
+            uvs.push([c1, 0.0, m, d1]);
+            uvs.push([m, 0.0, c2, d1]);
+            uvs.push([c1, d1, c2, 1.0]);
+            let d2 = grid(&mut r.plan, 0.4, 0.6);
+            uvs.push([c2, 0.0, 1.0, d2]);
+            uvs.push([c2, d2, 1.0, 1.0]);
+            &[1.0, 0.28, 0.42, 0.7, 0.25, 0.48, 0.33]
+        }
+    };
+    let offset = pick(&mut r.plan, &[0usize, 1, 2, 3, 4, 5, 6]);
+    let mut masses = Vec::new();
+    for (&uv, &tier) in uvs.iter().zip(heights.iter().cycle().skip(offset)) {
+        // One peak, a secondary near half its height, and low neighbours at about a fifth to a
+        // third, as the game's blocks show: a tower among low rows, not a mid-rise cluster.
+        let h = if tier >= 1.0 {
+            1.0
+        } else if tier >= 0.6 {
+            snap(tier * 0.72 + r.plan.range(-0.03, 0.03), 0.4, 0.55)
+        } else {
+            snap(tier * 0.6 + r.plan.range(-0.03, 0.03), 0.15, 0.32)
+        };
+        let m_wall = if (0.6..1.0).contains(&tier) {
+            accent
+        } else {
+            wall.darker(r.tone.range(0.0, 0.1))
+        };
+        let mut m = mass(f, uv, h);
+        m.wall = Some(m_wall);
+        m.roof = if r.roof.chance(0.2) {
+            Roof::Hip
+        } else {
+            Roof::Flat
+        };
+        // Dark greys only, varied a little per mass so the divisions read from above.
+        m.roof_colour = Some(pick(
+            &mut r.tone,
+            &[ASPHALT, ASPHALT.darker(0.15), ROAD.darker(0.22)],
+        ));
+        m.storeys = Some(storeys(site.size[1] * h).clamp(1, 5));
+        if tier >= 1.0 {
+            // One horizontal glazing stripe on the peak: wall over and under a dark band.
+            m.bands = Some(Bands {
+                colours: vec![m_wall, m_wall, windows, m_wall, m_wall],
+                n: 5,
+                across: Axis::Y,
+                check: false,
+                rows: 0,
+            });
+        }
+        if uv[1] == 0.0 {
+            m.door = Some(m_wall.darker(0.45));
+        }
+        masses.push(m);
+    }
+    let mut p = params(wall, ASPHALT, Some(windows), masses);
+    p.storeys = storeys(site.size[1]).clamp(2, 5);
+    p
+}
+
 /// A compound: a paved lot with two or three separate blocks in a row or staggered.
 pub(super) fn compound(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     const PAIRS: [(Colour, Colour); 5] = [
@@ -905,6 +1031,127 @@ mod tests {
                             "tower seed {seed}: one pointed roof is added"
                         );
                     }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn city_block_tiles_its_box_with_a_stepped_skyline_and_one_banded_peak() {
+        use crate::space::Side;
+        for size in [[12.0, 9.0, 12.0], [12.0, 7.0, 9.0], [6.0, 14.0, 20.0]] {
+            for front in [None, Some(Side::E), Some(Side::N)] {
+                for seed in 0..12 {
+                    let p = KindParams {
+                        kind: Kind::CityBlock,
+                        front,
+                        style: None,
+                        features: Vec::new(),
+                    };
+                    let site = Site {
+                        size,
+                        seed,
+                        budget: 2000,
+                    };
+                    let d = design(&p, &site);
+                    let what = format!("{size:?} {front:?} seed {seed}");
+                    check_up_to(&d, DESIGN_MASSES).unwrap_or_else(|e| panic!("{what}: {e}"));
+                    assert!(
+                        (4..=7).contains(&d.masses.len()),
+                        "{what}: {} masses",
+                        d.masses.len()
+                    );
+                    // The masses tile the box: full extent on both ground axes, no gap or overlap.
+                    let area: f32 = d
+                        .masses
+                        .iter()
+                        .map(|m| (m.rect[2] - m.rect[0]) * (m.rect[3] - m.rect[1]))
+                        .sum();
+                    assert!((area - 1.0).abs() < 1e-3, "{what}: tiled area {area}");
+                    for (lo, hi) in [(0, 2), (1, 3)] {
+                        let lo_v = d.masses.iter().map(|m| m.rect[lo]).fold(f32::MAX, f32::min);
+                        let hi_v = d.masses.iter().map(|m| m.rect[hi]).fold(f32::MIN, f32::max);
+                        assert!(
+                            lo_v.abs() < 1e-4 && (hi_v - 1.0).abs() < 1e-4,
+                            "{what}: axis {lo} spans {lo_v}..{hi_v}"
+                        );
+                    }
+                    // Every mass abuts a neighbour along a shared edge segment.
+                    for (i, a) in d.masses.iter().enumerate() {
+                        let abuts = d.masses.iter().enumerate().any(|(j, b)| {
+                            if j == i {
+                                return false;
+                            }
+                            let side_by_side = (a.rect[2] - b.rect[0]).abs() < 1e-4
+                                || (b.rect[2] - a.rect[0]).abs() < 1e-4;
+                            let z_overlap =
+                                a.rect[1].max(b.rect[1]) < a.rect[3].min(b.rect[3]) - 1e-4;
+                            let front_to_back = (a.rect[3] - b.rect[1]).abs() < 1e-4
+                                || (b.rect[3] - a.rect[1]).abs() < 1e-4;
+                            let x_overlap =
+                                a.rect[0].max(b.rect[0]) < a.rect[2].min(b.rect[2]) - 1e-4;
+                            (side_by_side && z_overlap) || (front_to_back && x_overlap)
+                        });
+                        assert!(abuts, "{what}: mass {i} abuts a neighbour");
+                    }
+                    // A stepped skyline: one peak, one secondary, the rest low masses.
+                    let mut hs: Vec<f32> = d.masses.iter().map(|m| m.h).collect();
+                    hs.sort_by(f32::total_cmp);
+                    assert!(
+                        (hs.last().copied().unwrap_or(0.0) - 1.0).abs() < 1e-4,
+                        "{what}: tallest reaches the top"
+                    );
+                    let second = hs.iter().rev().nth(1).copied().unwrap_or(0.0);
+                    assert!(
+                        (0.4..=0.55).contains(&second),
+                        "{what}: secondary mass {second}"
+                    );
+                    for &h in hs.iter().take(hs.len() - 2) {
+                        assert!((0.15..=0.32).contains(&h), "{what}: low mass height {h}");
+                    }
+                    let mut distinct: Vec<u32> = hs.iter().map(|h| h.to_bits()).collect();
+                    distinct.dedup();
+                    assert!(
+                        distinct.len() >= 3,
+                        "{what}: {} distinct heights",
+                        distinct.len()
+                    );
+                    let tallest = d
+                        .masses
+                        .iter()
+                        .max_by(|a, b| a.h.total_cmp(&b.h))
+                        .expect("a mass");
+                    let t_area =
+                        (tallest.rect[2] - tallest.rect[0]) * (tallest.rect[3] - tallest.rect[1]);
+                    assert!(t_area >= 0.05, "{what}: tallest mass area {t_area}");
+                    // Only the peak is banded, and no wall, band or roof is blue or striped
+                    // white: dark grey roofs, a quiet wall palette.
+                    let banded: Vec<_> = d.masses.iter().filter(|m| m.bands.is_some()).collect();
+                    assert_eq!(banded.len(), 1, "{what}: one banded mass");
+                    assert!(
+                        (banded.first().expect("one banded mass").h - 1.0).abs() < 1e-4,
+                        "{what}: the peak carries the band"
+                    );
+                    for m in &d.masses {
+                        assert_ne!(m.wall, Some(BLUE), "{what}: blue wall");
+                        assert_ne!(m.wall, Some(DARK_BLUE), "{what}: blue wall");
+                        assert_ne!(m.roof_colour, Some(BLUE), "{what}: blue roof");
+                        assert_ne!(m.roof_colour, Some(DARK_BLUE), "{what}: blue roof");
+                        assert!(m.roof_colour.is_some(), "{what}: grey roof set per mass");
+                        if let Some(b) = &m.bands {
+                            assert!(
+                                !b.colours.contains(&WHITE)
+                                    && !b.colours.contains(&BLUE)
+                                    && !b.colours.contains(&DARK_BLUE),
+                                "{what}: no white/blue stripes"
+                            );
+                        }
+                    }
+                    // Deterministic, and within budget as a built model.
+                    assert_eq!(design(&p, &site), d, "{what}: repeats");
+                    let mut model = Model::new();
+                    Building::build(&p, &site, &mut model);
+                    assert!(model.tris() <= 2000, "{what}: within budget");
                 }
             }
         }

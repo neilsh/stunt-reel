@@ -66,6 +66,8 @@ pub enum Kind {
     Office,
     /// A tower: a tall stepped or slab block, often on a base.
     Tower,
+    /// A compact city block: four to seven adjoining masses of varied heights split at staggered depths (#2522).
+    CityBlock,
     /// A compound: several separate blocks on a shared lot.
     Compound,
     /// A pad: a flat apron, slab or platform with a low block or shed on it.
@@ -76,6 +78,10 @@ pub enum Kind {
     Hospital,
     /// A barn: a tall roofed shed with a big door, round or gabled.
     Barn,
+    /// A wide aircraft shed with a large end door.
+    Hangar,
+    /// A gabled nave with lower aisles and an entrance bay or bell tower.
+    Church,
     /// A house: one or two gabled volumes with a porch.
     House,
     /// A row of small gabled cottages.
@@ -170,6 +176,8 @@ pub enum Feature {
     ChequerRoof,
     /// Two towers, at the front corners.
     TwinTowers,
+    /// Two spired bell towers at the entrance.
+    TwinSpires,
     /// A sign standing on the roof's front edge.
     RoofSign,
     /// Grass round the building, which stands on part of its box (#2520).
@@ -347,11 +355,14 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::LowBlock => low_block(f, site, &mut r),
         Kind::Office => block::office(f, site, &mut r),
         Kind::Tower => block::tower(f, site, &mut r),
+        Kind::CityBlock => block::city_block(f, site, &mut r),
         Kind::Compound => block::compound(f, site, &mut r),
         Kind::Pad => block::pad(f, site, &mut r),
         Kind::Station => block::station(f, site, &mut r),
         Kind::Hospital => block::hospital(f, site, &mut r),
         Kind::Barn => gabled::barn(f, site, &mut r),
+        Kind::Hangar => gabled::hangar(f, &mut r),
+        Kind::Church => facade::church(f, &mut r),
         Kind::House => gabled::house(f, site, &mut r),
         Kind::Cottages => gabled::cottages(f, site, &mut r),
         Kind::Hut => gabled::hut(f, site, &mut r),
@@ -557,6 +568,7 @@ fn tallest_body(b: &BuildingParams, f: Frame) -> Option<usize> {
 const fn rise(feature: Feature) -> f32 {
     match feature {
         Feature::Tower | Feature::TwinTowers | Feature::Spire => 0.35,
+        Feature::TwinSpires => 0.5,
         Feature::Mast => 0.3,
         Feature::Clock => 0.25,
         Feature::Statue => 0.2,
@@ -611,13 +623,32 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
     let mid = |a: f32, b: f32| snap(f32::midpoint(a, b), 0.0, 1.0);
     let wall = b.wall;
     let top_of = |x: Feature| (body + rise(x)).min(1.0);
+    if has(Feature::TwinSpires) {
+        let width = snap((mu1 - mu0) * 0.28, 0.1, 0.25);
+        let depth = snap((mv1 - mv0) * 0.22, 0.1, 0.3);
+        let mut towers = Vec::new();
+        for u0 in [mu0 - width, mu1] {
+            let u0 = u0.clamp(0.0, 1.0 - width);
+            let mut tower = mass(f, [u0, mv0, u0 + width, mv0 + depth], 1.0);
+            tower.plan = crate::parts::wall::Plan::Octagon;
+            tower.roof = Roof::Cone;
+            tower.pitch = Some(0.34);
+            tower.wall = Some(wall.darker(0.12));
+            tower.roof_colour = Some(ASPHALT);
+            tower.storeys = Some(0);
+            tower.door = Some(ASPHALT);
+            tower.door_at = Some([0.33, 0.67, 0.35]);
+            towers.push(tower);
+        }
+        add_all(b, towers);
+    }
     // A tower at the front, on the main body's middle or a corner.
     let mut tower_top = None;
-    let twin = has(Feature::TwinTowers);
+    let twin = has(Feature::TwinTowers) && !has(Feature::TwinSpires);
     let mut towers = Vec::new();
     for at in if twin {
         vec![0.0, 1.0]
-    } else if has(Feature::Tower) {
+    } else if has(Feature::Tower) && !has(Feature::TwinSpires) {
         vec![pick(r, &[0.5, 0.0, 1.0])]
     } else {
         Vec::new()
@@ -664,7 +695,7 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
     if !add_all(b, towers) {
         tower_top = None;
     }
-    if has(Feature::Spire) {
+    if has(Feature::Spire) && !has(Feature::TwinSpires) {
         let (rect, y0) = tower_top.unwrap_or_else(|| {
             let sw = snap((mu1 - mu0) * 0.2, 0.1, 0.3);
             let u0 = snap(mid(mu0, mu1) - sw / 2.0, 0.0, 1.0 - sw);
@@ -689,7 +720,7 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
         s.h = snap(s.h, 0.05, 1.0 - y0);
         add(b, s);
     }
-    if has(Feature::Clock) && !has(Feature::Tower) && !twin {
+    if has(Feature::Clock) && !has(Feature::Tower) && !twin && !has(Feature::TwinSpires) {
         // A clock turret rising from the roof's front.
         let cw = snap((mu1 - mu0) * 0.2, 0.1, 0.25);
         let u0 = snap(mid(mu0, mu1) - cw / 2.0, 0.0, 1.0 - cw);
@@ -1412,7 +1443,7 @@ mod tests {
         r#"{ kind = "castle", style = "classical", features = ["twin_towers", "clock"] }"#,
     ];
 
-    const KINDS: [Kind; 34] = [
+    const KINDS: [Kind; 37] = [
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
@@ -1421,11 +1452,14 @@ mod tests {
         Kind::LowBlock,
         Kind::Office,
         Kind::Tower,
+        Kind::CityBlock,
         Kind::Compound,
         Kind::Pad,
         Kind::Station,
         Kind::Hospital,
         Kind::Barn,
+        Kind::Hangar,
+        Kind::Church,
         Kind::House,
         Kind::Cottages,
         Kind::Shopfront,
@@ -1463,10 +1497,11 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 15] = [
+    const FEATURES: [Feature; 16] = [
         Feature::Lawn,
         Feature::Plaza,
         Feature::TwinTowers,
+        Feature::TwinSpires,
         Feature::RoofSign,
         Feature::Clock,
         Feature::Tower,
@@ -1519,6 +1554,51 @@ mod tests {
                 allow_empty: false,
             },
         );
+    }
+
+    #[test]
+    fn building_port_samples_fill_their_box_within_budget_and_repeat() {
+        let cases = [
+            case("city block", r#"{ kind = "city_block" }"#),
+            case("hangar", r#"{ kind = "hangar", front = "e" }"#),
+            case(
+                "church with twin spires",
+                r#"{ kind = "church", front = "s", features = ["twin_spires"] }"#,
+            ),
+        ];
+        check_recipe::<Building>(
+            &cases,
+            &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
+            CheckOpts {
+                fit: Building::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn twin_spires_flank_the_church_entrance() {
+        let site = Site {
+            size: [18.0, 27.0, 31.0],
+            seed: 31,
+            budget: 400,
+        };
+        let p: KindParams = row(r#"{ kind = "church", features = ["twin_spires"] }"#)
+            .try_into()
+            .unwrap();
+        let d = design(&p, &site);
+        let frame = Frame { front: d.front };
+        let nave = frame.uv(d.masses[0].rect);
+        let towers: Vec<_> = d.masses.iter().filter(|m| m.roof == Roof::Cone).collect();
+        assert_eq!(towers.len(), 2);
+        let left = frame.uv(towers[0].rect);
+        let right = frame.uv(towers[1].rect);
+        assert!(left[0] < nave[0] && right[2] > nave[2]);
+        for tower in towers {
+            assert!(tower.h > d.masses[0].h);
+            assert!(tower.pitch.is_some_and(|p| p > 0.3));
+        }
     }
 
     #[test]

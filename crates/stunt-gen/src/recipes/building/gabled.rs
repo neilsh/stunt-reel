@@ -20,6 +20,29 @@ const COTTAGE_SCHEMES: [(usize, Colour); 6] = [
     (5, ASPHALT),
 ];
 
+/// A shallow aircraft hangar with a large sliding door under the roof's end.
+pub(super) fn hangar(f: Frame, r: &mut Streams) -> BuildingParams {
+    let (wall, roof, door) = pick(
+        &mut r.tone,
+        &[
+            (ROCK, Colour::rgb(154, 136, 136), DARK_BLUE),
+            (
+                Colour::rgb(165, 151, 133),
+                Colour::rgb(140, 124, 126),
+                ASPHALT,
+            ),
+            (ROAD, Colour::rgb(148, 132, 132), ASPHALT),
+        ],
+    );
+    let mut shed = mass(f, [0.0, 0.0, 1.0, 1.0], 1.0);
+    shed.roof = pick(&mut r.roof, &[Roof::Barrel, Roof::Barrel, Roof::Gable]);
+    shed.pitch = Some(grid(&mut r.roof, 0.22, 0.32));
+    shed.ridge = Some(f.ridge(false));
+    shed.door = Some(door);
+    shed.door_at = Some([0.14, 0.84, 0.88]);
+    params(wall, roof, None, vec![shed])
+}
+
 /// The side `u`'s end faces: `u = 0` or `u = 1` along the frame's front.
 const fn u_side(f: Frame, at_one: bool) -> Side {
     match (f.front, at_one) {

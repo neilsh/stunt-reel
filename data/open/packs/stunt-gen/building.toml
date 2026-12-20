@@ -29,6 +29,12 @@ seed = 711
 params = { kind = "compound" }
 
 [[recipe]]
+id = 0x02CF                    # city block sample (#2522)
+recipe = "building"
+seed = 35
+params = { kind = "city_block" }
+
+[[recipe]]
 id = 0x02D4                    # tower (kind-based, #2565)
 recipe = "building"
 seed = 724
@@ -937,6 +943,12 @@ seed = 1846
 params = { kind = "theatre", front = "s", style = "modern", features = ["chequer_roof"] }
 
 [[recipe]]
+id = 0x0745                    # shallow-roof hangar sample (#2522)
+recipe = "building"
+seed = 20
+params = { kind = "hangar", front = "e" }
+
+[[recipe]]
 id = 0x0751                    # low block (kind-based, #2565)
 recipe = "building"
 seed = 1873
@@ -987,6 +999,12 @@ params = { kind = "garage", front = "n" }
 id = 0x4015                    # castle on a lawn (landmark, #2334)
 recipe = "building"
 params = { kind = "castle", style = "classical", features = ["lawn"] }
+
+[[recipe]]
+id = 0x4017                    # twin-spired church sample (#2522)
+recipe = "building"
+seed = 31
+params = { kind = "church", front = "s", features = ["twin_spires"] }
 
 [[recipe]]
 id = 0x4018                    # house
