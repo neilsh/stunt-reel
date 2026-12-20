@@ -193,9 +193,12 @@ fn mitred_road(path: &[Station], half: f32, thick: f32, colour: Colour) -> Model
             if next > 0.0 {
                 let cos = ((d[0] * n[0] + d[1] * n[1]) / (len * next)).clamp(-1.0, 1.0);
                 let reach = half * cos.acos().sin();
+                // The run past the bend falls with the steeper of the two slopes and never
+                // climbs, so it stays under the next slab and its marks.
+                let slope = ((b.top - a.top) / len).min((c.top - b.top) / next).min(0.0);
                 end = Station {
                     at: [b.at[0] + d[0] / len * reach, b.at[1] + d[1] / len * reach],
-                    top: b.top + (b.top - a.top) / len * reach,
+                    top: b.top + slope * reach,
                 };
             }
         }
@@ -608,8 +611,18 @@ mod tests {
 
     #[test]
     fn the_bridge_keeps_its_rail_on_both_sides_at_every_row_budget() {
+        // The shipped rows' budgets (0x0454 and 0x045C at 44 game tris, 0x0455 at 35),
+        // and one with room for the full railing, whose two edges must match.
         let slip_half = 0.04 * 60.0;
-        for (size, budget) in [(X_LONG, 440), (X_LONG, 350), (Z_LONG, 440), (Z_LONG, 350)] {
+        let (wide, tight) = (budget(44, 0), budget(35, 0));
+        for (size, budget) in [
+            (X_LONG, wide),
+            (X_LONG, tight),
+            (Z_LONG, wide),
+            (Z_LONG, tight),
+            (X_LONG, 2000),
+            (Z_LONG, 2000),
+        ] {
             let mesh = exact_mesh(size, budget);
             let top = highest(&mesh, swatch::CONCRETE, size[1])
                 .unwrap_or_else(|| panic!("no parapet at budget {budget} in {size:?}"));
@@ -620,20 +633,24 @@ mod tests {
             let (a, b) = (plan_of(size, P3), plan_of(size, P4));
             let d = [b[0] - a[0], b[1] - a[1]];
             let len = d[0].hypot(d[1]);
-            let (mut left, mut right) = (false, false);
+            let (mut left, mut right) = (0u32, 0u32);
             for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
                 if !painted(&mesh, index, swatch::CONCRETE) {
                     continue;
                 }
-                for p in corners {
-                    let side = (d[0] * (p[2] - a[1]) - d[1] * (p[0] - a[0])) / len;
-                    left |= side > 0.5 * slip_half;
-                    right |= side < -0.5 * slip_half;
+                let centre = corners
+                    .iter()
+                    .fold([0.0f32; 2], |s, p| [s[0] + p[0] / 3.0, s[1] + p[2] / 3.0]);
+                let side = (d[0] * (centre[1] - a[1]) - d[1] * (centre[0] - a[0])) / len;
+                if side > 0.5 * slip_half {
+                    left += 1;
+                } else if side < -0.5 * slip_half {
+                    right += 1;
                 }
             }
             assert!(
-                left && right,
-                "a bridge edge has no rail at budget {budget} in {size:?}"
+                left > 0 && left == right,
+                "bridge edges carry {left} and {right} parapet tris at budget {budget} in {size:?}"
             );
         }
     }
@@ -645,11 +662,19 @@ mod tests {
             let mesh = exact_mesh(size, 2000);
             let path: Vec<[f32; 2]> = SLIP.iter().map(|&p| plan_of(size, p)).collect();
             let mut marked = false;
-            let mut volume = 0.0f32;
+            // The signed volume of each paint's solids: an inward-wound piece shows as a
+            // negative or shrunken total for its paint.
+            let paints = [swatch::GRASS, swatch::ROAD, swatch::CONCRETE, swatch::WHITE];
+            let mut volume = [0.0f32; 4];
             for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
                 let [a, b, c] = *corners;
-                volume += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
+                let v = a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
                     + a[2] * (b[0] * c[1] - b[1] * c[0]);
+                for (paint, total) in paints.iter().zip(volume.iter_mut()) {
+                    if painted(&mesh, index, *paint) {
+                        *total += v;
+                    }
+                }
                 if !painted(&mesh, index, swatch::WHITE) {
                     continue;
                 }
@@ -669,7 +694,10 @@ mod tests {
                 }
             }
             assert!(marked, "no marks in {size:?}");
-            assert!(volume > 0.0, "the mesh winds inward in {size:?}: {volume}");
+            assert!(
+                volume.iter().all(|&v| v > 0.0),
+                "a paint's solids wind inward in {size:?}: {volume:?}"
+            );
         }
     }
 
@@ -715,34 +743,49 @@ mod tests {
 
     #[test]
     fn no_bank_covers_the_local_road() {
-        // Along the local road's whole length no grass surface rises over its paving.
-        let h = X_LONG[1];
-        let mesh = exact_mesh(X_LONG, 2000);
-        for step in 31..97u16 {
-            let z = f32::from(step) / 100.0;
-            let at = plan_of(X_LONG, (LOCAL_X, z, 0.0));
-            let height = surface_height(&mesh, swatch::GRASS, at) / h;
-            assert!(
-                height <= 0.04,
-                "grass {height} H over the local road at z share {z}"
-            );
+        // Along the local road's whole length and across its paving (half width 0.03 S,
+        // 1.8 m; sampled to 0.0165 of the 102 m long side, 1.68 m), no grass surface rises
+        // above the paving. A bank's toe meets the paving's edge near z share
+        // 0.63, a few millimetres above it in the last few centimetres.
+        for size in [X_LONG, Z_LONG] {
+            let h = size[1];
+            let mesh = exact_mesh(size, budget(35, 0));
+            for step in 31..97u16 {
+                let z = f32::from(step) / 100.0;
+                for off in -5..=5i16 {
+                    let across = f32::from(off) * 0.0033;
+                    let at = plan_of(size, (LOCAL_X + across, z, 0.0));
+                    let height = surface_height(&mesh, swatch::GRASS, at) / h;
+                    assert!(
+                        height <= FLAT_THICK + 1e-4,
+                        "grass {height} H over the local road at z share {z}, x share \
+                         {across} off its centre, in {size:?}"
+                    );
+                }
+            }
         }
     }
 
     #[test]
     fn the_slip_road_has_no_gap_at_its_bends() {
-        // Round each interior station, every point inside the road's width is paved.
-        let size = X_LONG;
-        let mesh = exact_mesh(size, 2000);
-        for (i, &point) in SLIP.iter().enumerate().take(SLIP.len() - 1).skip(1) {
-            let centre = plan_of(size, point);
-            for degrees in 0..360u16 {
-                let angle = f32::from(degrees).to_radians();
-                let at = [centre[0] + 2.0 * angle.cos(), centre[1] + 2.0 * angle.sin()];
-                assert!(
-                    surface(&mesh, swatch::ROAD, at).is_some(),
-                    "a gap in the slip road at station {i}, {degrees} degrees round it"
-                );
+        // Round each interior station of the slip road and the branch, every point 2 m
+        // out (inside the 2.4 m half width) is paved, in both boxes at the tight budget.
+        for size in [X_LONG, Z_LONG] {
+            let mesh = exact_mesh(size, budget(35, 0));
+            for path in [&SLIP[..], &BRANCH[..]] {
+                for (i, &point) in path.iter().enumerate().take(path.len() - 1).skip(1) {
+                    let centre = plan_of(size, point);
+                    for quarter in 0..1440u16 {
+                        let angle = (f32::from(quarter) / 4.0).to_radians();
+                        let at = [centre[0] + 2.0 * angle.cos(), centre[1] + 2.0 * angle.sin()];
+                        assert!(
+                            surface(&mesh, swatch::ROAD, at).is_some(),
+                            "a gap at station {i} of {point:?}'s road, {} degrees round it, \
+                             in {size:?}",
+                            f32::from(quarter) / 4.0
+                        );
+                    }
+                }
             }
         }
     }
