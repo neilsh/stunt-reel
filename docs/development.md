@@ -107,6 +107,7 @@ One task per file in [`docs/howto/`](howto/):
 - [Verify a site release](howto/verify-a-site-release.md): check the Pages attestation of `SHA256SUMS` or the SBOM
 - [Set up the cloud environment](howto/set-up-the-cloud-environment.md): the R2 read token, the setup script and rotating the token
 - [Publish cloud archives](howto/publish-cloud-archives.md): pack and upload the pinned game archives
+- [Fetch a cloud archive](howto/fetch-a-cloud-archive.md): fetch an on-demand archive and check what a session holds
 - [Take down a hosted film](howto/take-down-a-hosted-film.md): hold a community film script off the site
 - [Build Mesa in a cloud session](howto/build-mesa-in-a-cloud-session.md)
 - [Render on lavapipe beside a GPU](howto/render-on-lavapipe.md): name the mesa-dist-win ICD and pass `--software-only`

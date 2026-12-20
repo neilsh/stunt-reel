@@ -1,8 +1,8 @@
 # Cloud sessions
 
 A Claude Code cloud session has no data root.
-Its SessionStart hook fetches five archives from the private R2 bucket `stunt-reel-internal-assets`, each pinned by key and sha256 in [`manifests/cloud-assets.toml`](../manifests/cloud-assets.toml) ([ADR 0039](adr/0039-cloud-sessions-fetch-pinned-game-archives.md)).
-Making the token, the setup script's bootstrap and rotating the token are in [Set up the cloud environment](howto/set-up-the-cloud-environment.md); packing and uploading archives is in [Publish cloud archives](howto/publish-cloud-archives.md).
+Its SessionStart hook fetches seven archives from the private R2 bucket `stunt-reel-internal-assets`, each pinned by key and sha256 in [`manifests/cloud-assets.toml`](../manifests/cloud-assets.toml) ([ADR 0039](adr/0039-cloud-sessions-fetch-pinned-game-archives.md)).
+Making the token, the setup script's bootstrap and rotating the token are in [Set up the cloud environment](howto/set-up-the-cloud-environment.md); packing and uploading archives is in [Publish cloud archives](howto/publish-cloud-archives.md); fetching an on-demand archive and checking what a session holds is in [Fetch a cloud archive](howto/fetch-a-cloud-archive.md).
 
 ## The cloud environment
 
@@ -67,28 +67,12 @@ For a folder whose pin file names the pinned key, fetch skips it when every file
 A missing file, a hash mismatch, a legacy pin without a hash record, or a pin naming another key makes fetch replace the folder from a fresh download and write fresh records, so a session takes a newer pin at its next start or resume.
 The hash record and pin file stay out of packed archives, as the pin file already did.
 It never touches a folder without a pin file, such as the primary machine's corpus, unless given `--replace-unmarked`, which the SessionStart hook alone passes ([ADR 0042](adr/0042-fetch-replaces-a-folder-it-wrote-when-the-pin-changes.md)).
-An archive marked `on_demand = true` in the manifest is left out of a bare `fetch` and `verify`, so the hook skips it ([ADR 0039](adr/0039-cloud-sessions-fetch-pinned-game-archives.md#amendment-2026-11-27-on-demand-archives)).
-The video captures are such archives, one per film: fetch one with `mise run cloud-assets -- fetch captures-video-<film>` (for example `captures-video-ctry`), which unpacks `capture.avi` and `meta.json` (and `stream.mkv` and `stream.json`) into `captures-video/<slug>/` of the data root (`captures-video/vault-ctry/` for `captures-video-ctry`).
-The primary machine's patched install is another: `mise run cloud-assets -- fetch corpus-patched-retail` unpacks its `builds/patched` into `builds/patched/` of the data root.
-No task reads that folder ([harness setup](harness-setup.md)).
-The community sets, `BOMBING.SET` among them, are a third: `mise run cloud-assets -- fetch corpus-community-sets` unpacks them into `corpus/siarchive/Misc/Sets/`.
-The community films are a fourth: `mise run cloud-assets -- fetch corpus-community-films` unpacks the `.FLM` files under `corpus/siarchive/Films/` into that folder; `corpus-community-films-all` holds them and the `.ALL` archives, and is an alternative, not an addition: fetching either replaces the folder whole.
-A batch survey (`mise run batch-parity`) wants `corpus-community-films-all`: its `archive` stage skips a film with a same-stem `.ALL` beside it, and with `.FLM` files alone it asks `make-all` for the 102 films with custom shapes, which it refuses ([`driving.md`](../research/makeone-exe/driving.md) § 11).
-A community film's frame capture from that survey is one archive per film too: `mise run cloud-assets -- fetch captures-<slug>` (for example `captures-twars2-p`) unpacks its `frames/`, and its `archives/` when `make-all` built the film's `.ALL`, into `captures/<slug>/`; `captures-video-<slug>` holds a video for the few films recorded.
+An archive marked `on_demand = true` in the manifest is left out of a bare `fetch` and `verify`, so the hook skips it ([ADR 0039](adr/0039-cloud-sessions-fetch-pinned-game-archives.md#amendment-2026-11-27-on-demand-archives)): the video captures, the patched install, the community sets and films, and the per-film captures, each fetched by name as [Fetch a cloud archive](howto/fetch-a-cloud-archive.md) says.
 The `captures/<slug>/` folders sit inside `captures/`, which the `captures` archive owns; a fetch that replaces `captures/` for a new pin keeps every folder below it that holds its own pin file ([ADR 0042](adr/0042-fetch-replaces-a-folder-it-wrote-when-the-pin-changes.md)).
-An archive name may be a pattern: `mise run cloud-assets -- fetch 'captures-*'` fetches every per-film capture and video, the reference films' videos included, and `'captures-flmonly-*'` one family's captures.
-An archive with no pin stops `fetch` with `has no pin`.
-`mise run cloud-assets -- status` shows each pin and what its folder holds, reading nothing remote.
-From `fetch`, exit 2 means `R2_ACCOUNT_ID`, or one half of the key pair, is unset, and a 403 means the key pair or the network secret cannot read the bucket.
 
 Fetch re-hashes the files it recorded before skipping a folder, so a resumed container catches a tampered or incomplete cache.
 Re-hashing and `verify --cache` never contact R2; a folder that fails the check is downloaded again, which needs the R2 credentials and the network.
-`mise run cloud-assets -- verify [ARCHIVE...]` downloads each pinned archive (all when none is named) into a fresh temporary directory, signed as `fetch` signs it, checks its sha256 and that it unpacks, prints one line per archive (`verified`, or the failing step and its error) and deletes the directory.
-It never reads or writes the data root, and exits 1 if any archive fails, 2 if the R2 variables are unset.
-Use it to check a new or resumed cloud environment.
-`mise run cloud-assets -- verify --cache [ARCHIVE...]` instead checks the data-root folders against their pins and recorded per-file hashes without downloading, needing no credentials or network, and never modifying the data root.
-It selects archives as `fetch` does (named ones, or every archive not marked `on_demand`), prints one line per archive (`verified`, or `FAILED` naming the absent folder, the invalid pin or record, or the missing or mismatched file) and exits 1 if any selected archive is absent or fails, including a folder without a pin, a legacy pin without per-file hash records, or an unpinned archive.
-The SessionStart hook runs it after `fetch --replace-unmarked` and before `game-builds`.
+`verify` checks pinned archives in R2 and `verify --cache` the data root's folders against their records; the hook runs `verify --cache` after `fetch --replace-unmarked` and before `game-builds` ([Fetch a cloud archive](howto/fetch-a-cloud-archive.md#check-what-a-session-holds)).
 
 ## Running the emulator
 
