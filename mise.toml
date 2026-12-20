@@ -645,7 +645,7 @@ description = "[session] Build or fetch the handbook's free PLAYONE kit zip in t
 run = "uv run python python/scripts/public_assets.py"
 
 [tasks.doctor]
-description = "[session] Check the environment without starting or fetching anything, one line per tool: dsh, blender, the lavapipe Vulkan ICD, uv, cargo (failing on Windows when its shared cache shim carries a Low integrity label) and the data root's archives; --cloud makes dsh, the ICD and the archives required (mise run doctor -- [--cloud])"
+description = "[session] Check the environment without starting or fetching anything, one line per tool: dsh, blender, the lavapipe Vulkan ICD, uv, cargo (failing on Windows when its shared cache shim carries a Low integrity label), checkout (failing on Windows when the primary checkout root, its .cache/uv or this checkout's .venv carries a Low integrity label) and the data root's archives; --cloud makes dsh, the ICD and the archives required (mise run doctor -- [--cloud])"
 # mise appends task arguments (`mise run doctor -- --cloud`); "$@" is literal under Windows cmd.
 run = "uv run python python/scripts/doctor.py"
 
