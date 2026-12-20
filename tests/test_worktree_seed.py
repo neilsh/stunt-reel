@@ -40,7 +40,7 @@ def _no_merge_driver(monkeypatch: pytest.MonkeyPatch) -> None:
 
 @pytest.fixture(autouse=True)
 def _no_label_probe(monkeypatch: pytest.MonkeyPatch) -> None:
-    """Keeps ``ensure`` from reading this host's integrity labels, so a Low one cannot fail a test."""
+    """Keeps ``ensure`` from reading this host's integrity labels, so a Low one cannot add a warning line."""
     monkeypatch.setattr(worktree_ensure, "IS_WINDOWS", False)
 
 
@@ -641,17 +641,25 @@ def test_ensure_survives_an_unreadable_probe_path(
     assert capsys.readouterr().out == ""
 
 
+@pytest.mark.parametrize("failure", ["missing", "timeout", "exit_error"])
 def test_ensure_is_quiet_when_icacls_cannot_run(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    failure: str,
 ) -> None:
     real_probe = integrity_label.has_low_label
     _label_probe(monkeypatch, tmp_path, low=set())
     monkeypatch.setattr(integrity_label, "has_low_label", real_probe)
 
-    def missing_icacls(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
-        raise FileNotFoundError(argv[0])
+    def failed_icacls(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        if failure == "missing":
+            raise FileNotFoundError(argv[0])
+        if failure == "timeout":
+            raise subprocess.TimeoutExpired(argv, timeout=10)
+        return subprocess.CompletedProcess(argv, 1, "Access is denied.\n", "")
 
-    monkeypatch.setattr(subprocess, "run", missing_icacls)
+    monkeypatch.setattr(subprocess, "run", failed_icacls)
 
     assert worktree_ensure._ensure() == 0
 
