@@ -388,6 +388,25 @@ def test_an_icacls_error_on_the_checkout_passes(
     assert "ok checkout" in capsys.readouterr().out.splitlines()
 
 
+def test_an_icacls_timeout_on_the_checkout_passes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _checkout_paths(tmp_path)
+
+    def stalled(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        raise subprocess.TimeoutExpired(argv, timeout=10)
+
+    monkeypatch.setattr(doctor, "IS_WINDOWS", True)
+    monkeypatch.setattr(subprocess, "run", stalled)
+    monkeypatch.setattr(shutil, "which", lambda name: f"/usr/bin/{name}")
+    monkeypatch.setattr(doctor, "find_icd", lambda: _icd(tmp_path))
+    _use_data_root(monkeypatch, _data_root(tmp_path))
+
+    assert doctor.main(["--cloud"]) == 0
+
+    assert "ok checkout" in capsys.readouterr().out.splitlines()
+
+
 def test_a_non_windows_host_does_not_probe_the_checkout(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:

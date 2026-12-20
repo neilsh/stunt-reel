@@ -9,6 +9,9 @@ from __future__ import annotations
 import subprocess
 lazy from pathlib import Path
 
+#: Seconds to wait for ``icacls`` before treating the label as unknown.
+ICACLS_TIMEOUT = 10
+
 
 def low_mandatory_label(icacls_output: str) -> bool:
     """Whether *icacls_output*, from ``icacls``, reports a Low mandatory label."""
@@ -18,7 +21,7 @@ def low_mandatory_label(icacls_output: str) -> bool:
 
 
 def has_low_label(path: Path) -> bool:
-    """Whether ``icacls`` reports a Low mandatory label on *path*; an error or no label is not Low."""
+    """Whether ``icacls`` reports a Low mandatory label on *path*; an error, timeout or no label is not Low."""
     try:
         result = subprocess.run(  # noqa: S603 - fixed argv, icacls resolved from PATH
             ["icacls", str(path)],  # noqa: S607 - icacls from PATH
@@ -26,7 +29,8 @@ def has_low_label(path: Path) -> bool:
             text=True,
             errors="replace",
             check=False,
+            timeout=ICACLS_TIMEOUT,
         )
-    except OSError:
+    except OSError, subprocess.TimeoutExpired:
         return False
     return result.returncode == 0 and low_mandatory_label(result.stdout)

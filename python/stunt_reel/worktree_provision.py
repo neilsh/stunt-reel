@@ -65,18 +65,22 @@ def _uv_sync() -> int:
     if result.returncode != 0:
         print(f"  ! uv sync failed (exit {result.returncode})")
         if IS_WINDOWS:
-            primary = cache_root().parent
-            for path in (
-                primary,
-                primary / CACHE_DIRNAME / "uv",
-                REPO_ROOT / VENV_DIRNAME,
-            ):
-                if path.exists() and has_low_label(path):
-                    print(
-                        f"  ! {path} carries Mandatory Label\\Low Mandatory Level; "
-                        "see docs/windows-acl.md (owner repair)"
-                    )
-                    break
+            try:
+                primary = cache_root().parent
+                for path in (
+                    primary,
+                    primary / CACHE_DIRNAME / "uv",
+                    REPO_ROOT / VENV_DIRNAME,
+                ):
+                    if path.exists() and has_low_label(path):
+                        print(
+                            f"  ! {path} carries Mandatory Label\\Low Mandatory Level; "
+                            "see docs/windows-acl.md (owner repair)"
+                        )
+                        break
+            except OSError, ValueError:
+                # An unreadable .git file or path must not mask uv sync's exit code.
+                pass
     return int(result.returncode)
 
 
