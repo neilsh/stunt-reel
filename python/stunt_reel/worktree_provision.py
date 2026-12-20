@@ -65,7 +65,11 @@ def _uv_sync() -> int:
     if result.returncode != 0:
         print(f"  ! uv sync failed (exit {result.returncode})")
         if IS_WINDOWS:
-            low = first_low_label(checkout_label_paths(cache_root().parent, REPO_ROOT))
+            try:
+                low = first_low_label(checkout_label_paths(cache_root().parent, REPO_ROOT))
+            except OSError, ValueError:
+                # An unreadable .git file or path must not mask uv sync's exit code.
+                low = None
             if low is not None:
                 print(f"  ! {low_label_message(low)}")
     return int(result.returncode)

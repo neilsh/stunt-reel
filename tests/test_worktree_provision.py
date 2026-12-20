@@ -116,6 +116,24 @@ def test_a_successful_sync_never_probes(
     assert "uv sync failed" not in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("error", [PermissionError("denied"), ValueError("bad .git")])
+def test_a_failed_sync_keeps_its_exit_code_when_cache_root_fails(
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    error: Exception,
+) -> None:
+    _sync(monkeypatch, tmp_path, low=set())
+
+    def boom() -> Path:
+        raise error
+
+    monkeypatch.setattr(worktree_provision, "cache_root", boom)
+
+    assert worktree_provision._uv_sync() == 1
+    assert "  ! uv sync failed (exit 1)" in capsys.readouterr().out.splitlines()
+
+
 def test_a_failed_sync_off_windows_never_probes(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Path,
