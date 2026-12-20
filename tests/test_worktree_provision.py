@@ -8,7 +8,7 @@ lazy from pathlib import Path
 
 import pytest
 
-from stunt_reel import worktree_provision
+from stunt_reel import integrity_label, worktree_provision
 
 pytestmark = pytest.mark.windows
 
@@ -45,7 +45,7 @@ def _sync(
         probed.append(path)
         return path in low
 
-    monkeypatch.setattr(worktree_provision, "has_low_label", probe)
+    monkeypatch.setattr(integrity_label, "has_low_label", probe)
     return worktree_provision._uv_sync(), probed, primary, uv_cache, venv
 
 

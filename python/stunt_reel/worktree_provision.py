@@ -28,7 +28,7 @@ from stunt_reel.dataroot import (
     is_placeholder,
     require_corpus,
 )
-from stunt_reel.integrity_label import has_low_label
+from stunt_reel.integrity_label import checkout_label_paths, first_low_label, low_label_message
 from stunt_reel.worktree_ensure import _ensure
 
 #: Whether this host is Windows; a seam for tests.
@@ -66,21 +66,12 @@ def _uv_sync() -> int:
         print(f"  ! uv sync failed (exit {result.returncode})")
         if IS_WINDOWS:
             try:
-                primary = cache_root().parent
-                for path in (
-                    primary,
-                    primary / CACHE_DIRNAME / "uv",
-                    REPO_ROOT / VENV_DIRNAME,
-                ):
-                    if path.exists() and has_low_label(path):
-                        print(
-                            f"  ! {path} carries Mandatory Label\\Low Mandatory Level; "
-                            "see docs/windows-acl.md (owner repair)"
-                        )
-                        break
+                low = first_low_label(checkout_label_paths(cache_root().parent, REPO_ROOT))
             except OSError, ValueError:
                 # An unreadable .git file or path must not mask uv sync's exit code.
-                pass
+                low = None
+            if low is not None:
+                print(f"  ! {low_label_message(low)}")
     return int(result.returncode)
 
 

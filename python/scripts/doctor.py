@@ -25,7 +25,11 @@ import sys
 from pathlib import Path
 
 from stunt_reel import dataroot
-from stunt_reel.integrity_label import has_low_label
+from stunt_reel.integrity_label import (
+    checkout_label_paths,
+    first_low_label,
+    shared_shim_paths,
+)
 from stunt_reel.integrity_label import low_mandatory_label as low_mandatory_label  # noqa: PLC0414 - re-exported for tests
 
 #: Whether this host is Windows; a seam for tests.
@@ -71,14 +75,7 @@ def _shared_cargo_shim() -> Path | None:
     """The first Low-labelled shim in the shared cache's bin, or ``None``."""
     if not IS_WINDOWS:
         return None
-    bin_dir = dataroot.cache_root() / "cargo" / "bin"
-    # Mise runs the shared cache's rustup.exe when CARGO_HOME names that cache
-    # in mise's own environment, so probe it as well as cargo.exe.
-    for name in ("cargo.exe", "rustup.exe"):
-        shim = bin_dir / name
-        if shim.is_file() and has_low_label(shim):
-            return shim
-    return None
+    return first_low_label(shared_shim_paths(dataroot.cache_root()))
 
 
 def check_cargo() -> tuple[bool, str]:
@@ -95,26 +92,18 @@ def check_cargo() -> tuple[bool, str]:
     return False, f"ok cargo: {cargo}"
 
 
-def _checkout_paths() -> tuple[Path, ...]:
-    """The checkout paths a Low label breaks ``uv sync`` through, in probe order."""
-    primary = dataroot.cache_root().parent
-    return (
-        primary,
-        primary / dataroot.CACHE_DIRNAME / "uv",
-        Path(dataroot.REPO_ROOT) / dataroot.VENV_DIRNAME,
-    )
-
-
 def check_checkout() -> tuple[bool, str]:
     """Whether the checkout check fails, and its diagnostic line."""
     if not IS_WINDOWS:
         return False, "ok checkout"
-    for path in _checkout_paths():
-        if path.exists() and has_low_label(path):
-            return True, (
-                f"missing checkout: {path} carries "
-                "Mandatory Label\\Low Mandatory Level; repair: docs/windows-acl.md"
-            )
+    path = first_low_label(
+        checkout_label_paths(dataroot.cache_root().parent, Path(dataroot.REPO_ROOT))
+    )
+    if path is not None:
+        return True, (
+            f"missing checkout: {path} carries "
+            "Mandatory Label\\Low Mandatory Level; repair: docs/windows-acl.md"
+        )
     return False, "ok checkout"
 
 
