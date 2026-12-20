@@ -89,7 +89,7 @@ class LazySource:
 
 
 def captures(source: LazySource, *, noise: int) -> dict[int, CapturePlanes]:
-    """Captures of the source at every 10th tick; *noise* seeds a per-tick speckle patch."""
+    """Captures of the source at every 14th tick; *noise* seeds a per-tick speckle patch."""
     frames: dict[int, CapturePlanes] = {}
     for tick in CAPTURE_TICKS:
         idx = source.idx(tick)

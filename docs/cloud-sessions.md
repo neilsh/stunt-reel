@@ -1,7 +1,7 @@
 # Cloud sessions
 
 A Claude Code cloud session has no data root.
-Its SessionStart hook fetches five archives from the private R2 bucket `stunt-reel-internal-assets`, each pinned by key and sha256 in [`manifests/cloud-assets.toml`](../manifests/cloud-assets.toml) ([ADR 0039](adr/0039-cloud-sessions-fetch-pinned-game-archives.md)).
+Its SessionStart hook fetches the seven archives that are not `on_demand` from the private R2 bucket `stunt-reel-internal-assets`, each pinned by key and sha256 in [`manifests/cloud-assets.toml`](../manifests/cloud-assets.toml) ([ADR 0039](adr/0039-cloud-sessions-fetch-pinned-game-archives.md)).
 Making the token, the setup script's bootstrap and rotating the token are in [Set up the cloud environment](howto/set-up-the-cloud-environment.md); packing and uploading archives is in [Publish cloud archives](howto/publish-cloud-archives.md).
 
 ## The cloud environment
@@ -96,7 +96,7 @@ A cloud session runs dosbox-automation, so `capture-ref` and `make-all` work the
 Its output is working output only: a cloud capture or archive is never promoted to a parity reference.
 `capture-video` also runs there: CTRY recorded in about 47 s and INTRO in about 97 s, and CTRY captures made three at a time (beside an INTRO run) wrote the same file as one made alone _Source: [capture-video in a cloud thread](../work/2026-12/distill-cloud-sessions/journal.md#2026-12-10-capture-video-in-a-cloud-thread)._
 Against the pinned CTRY capture `reference-check` read median 99.97% pixel-equal rows; no Legion capture was compared byte for byte.
-`probe-light` launches the emulator through the same code but is untested in a cloud session.
+`python/scripts/probe_playone_light.py` launches the emulator through the same code but is untested in a cloud session.
 
 - **Pin.**
   `mise.toml` pins the release's `linux-x86_64` tarball through mise's `http` backend, by URL and checksum, beside the Windows zip's `github` pin, because the proxy passes GitHub release downloads but answers the releases API, which the `github` backend calls, with 403 _Source: [the emulator checks](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-the-mount-policy-refuses-root)._

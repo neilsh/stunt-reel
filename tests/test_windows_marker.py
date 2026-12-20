@@ -49,8 +49,8 @@ _JVM_SUITES = {
 #: marked test still imports the module, so an entry cannot outlive its coverage.
 _COVERED_ELSEWHERE = {
     "stunt_reel.dataroot": (
-        "create_link and remove_link branch on os.name; test_dataroot, test_worktree_reap and "
-        "test_worktree_seed run them on Windows, while the other suites read only REPO_ROOT, "
+        "create_link and remove_link branch on os.name; test_worktree_clean, test_worktree_reap "
+        "and test_worktree_seed run them on Windows, while the other suites read only REPO_ROOT, "
         "data_root() and corpus_root()"
     ),
     "stunt_reel.link": (

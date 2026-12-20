@@ -26,7 +26,8 @@ pub struct Texture {
 ///
 /// # Errors
 /// Names `key` when the file is absent, does not parse, or references a buffer or image that
-/// is absent, a `data:` or other scheme URI, or an image that does not decode.
+/// is absent, a URI with a scheme other than `data:`, a `data:` URI whose base64 is bad, or an image
+/// that does not decode.
 pub fn import(assets: &OpenAssets<'_>, key: &str) -> Result<Import, LoadError> {
     let at = |error: LoadError| LoadError::at(key.to_owned(), error);
     let bytes = assets.bytes(key)?.ok_or_else(|| {

@@ -60,7 +60,7 @@ __all__ = [
     "video_root",
 ]
 
-#: The two roots every other location derives from; the only literals the layout spells.
+#: The two checkout roots the build-output and scratch locations below derive from.
 _PARITY = Path("build/parity")
 _SCRATCH = Path("build/scratch")
 
@@ -214,7 +214,7 @@ def report_dir(film: str, suffix: str = "") -> Path:
 def manual_report_dir(film: str) -> Path:
     """A hand-run report of *film*, named for the film rather than the managed baseline.
 
-    ``docs/development.md`` writes this directory with a direct ``stuntreel parity --output``;
+    ``docs/howto/score-a-render-change.md`` writes this directory with a direct ``stuntreel parity --output``;
     ``mise run parity`` writes the ``_current`` baseline that :func:`report_dir` names.
     """
     return _REPORT / _film_name(film)

@@ -127,7 +127,7 @@ def _write(path: Path, text: str) -> None:
 
 
 def _workspace(tmp_path: Path) -> Path:
-    """A minimal first-pass repository: one Rust crate, Python and site manifests."""
+    """A minimal first-pass repository: two Rust crates, Python and site manifests."""
     _write(
         tmp_path / "Cargo.toml",
         '[workspace]\nresolver = "3"\nmembers = ["crates/*"]\n\n[workspace.dependencies]\n',

@@ -517,7 +517,7 @@ def _pass_timeout(timeout: float, frames: int) -> float:
 
 
 def _check_window(clock: Mapping[int, int], window: Window, own: Trace, dumped: int | None) -> int:
-    """Raise unless the window pass's clock agrees with the clock pass within MAX_SKEW_TICKS.
+    """Raise unless the window pass's clock agrees with the clock pass within MAX_WINDOW_SKEW_TICKS.
 
     The last frame the window read (its dump, or its last frame) is compared with the clock pass
     interpolated between the samples on either side of it; returns the skew in whole ticks.

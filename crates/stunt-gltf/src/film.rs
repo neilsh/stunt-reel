@@ -432,7 +432,8 @@ impl Writer {
         self.samplers.len() - 1
     }
 
-    /// Adds a thinned `LINEAR` channel animating `path` of `node` over `values`.
+    /// Adds a thinned `LINEAR` channel animating `path` of `node` over `values`, or none when they are
+    /// constant (the node's own value holds it).
     fn linear<const N: usize>(
         &mut self,
         node: usize,

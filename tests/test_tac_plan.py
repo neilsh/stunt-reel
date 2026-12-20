@@ -458,7 +458,7 @@ def test_the_palette_scales_six_bit_levels_like_the_video_dac() -> None:
 
     rgb = plan.palette_rgb(palette6)
 
-    assert rgb[0] == (0, 125, 255)  # round(31 * 255 / 63) is 125.48
+    assert rgb[0] == (0, 125, 255)  # 31 * 255 / 63 is 125.48, rounded to 125
     assert len(rgb) == 256
 
 

@@ -652,7 +652,7 @@ run = "uv run python python/scripts/doctor.py"
 [tasks.cloud-session-start]
 description = "[session] The SessionStart hook: in a cloud session only, rerun the cloud setup, fetch the game archives, verify the cached folders' recorded per-file hashes, build the game trees and SUPERSET.ALL (ADR 0039)"
 hide = true
-# The hook runs on every session start; outside a cloud session it does nothing, so a local
+# The hook runs at session startup and resume; outside a cloud session it does nothing, so a local
 # machine never reaches the cloud setup's apt or mise install. It reruns .claude/cloud-setup.sh
 # because the setup script's cache outlives a pin change; work already done costs nothing. It
 # fetches here, not in the setup script, because the environment's R2_* and STUNT_DATA_ROOT are
