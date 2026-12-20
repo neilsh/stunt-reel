@@ -247,8 +247,9 @@ const RAIL: Colour = swatch::CHROME;
 const RAIL_RISE: f32 = 0.38;
 /// The share of the box height a raised ramp's road starts at.
 const RAISED: f32 = 0.5;
-/// The share of the box height an overpass deck's underside stands at.
-const DECK_UNDER: f32 = 0.76;
+/// The share of the box height an overpass deck's underside stands at (0x0417's deck underside,
+/// 2.625 m in its 3.38 m box).
+const DECK_UNDER: f32 = 0.78;
 /// The square box `check` lays an overpass's route in, a metre per 48th.
 const NOMINAL: [f32; 3] = [48.0, 3.0, 48.0];
 
