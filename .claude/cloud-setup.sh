@@ -269,9 +269,9 @@ install_dsh() {
         return 0
     fi
 
-    # dsh needs Node >= 22.19
-    if ! node -e 'const [a,b]=process.versions.node.split(".").map(Number); process.exit(a>22||(a===22&&b>=19)?0:1)' 2>/dev/null; then
-        unavailable "dsh needs Node >= 22.19, found $(node -v 2>/dev/null || echo none); skipping install"
+    # the pinned dsh needs Node ^24.22.3 || >=26.13.1 (its package.json engines)
+    if ! node -e 'const [a,b,c]=process.versions.node.split(".").map(Number); process.exit(a>26||(a===26&&(b>13||(b===13&&c>=1)))||(a===24&&(b>22||(b===22&&c>=3)))?0:1)' 2>/dev/null; then
+        unavailable "dsh needs Node ^24.22.3 or >=26.13.1, found $(node -v 2>/dev/null || echo none); skipping install"
         return 0
     fi
 

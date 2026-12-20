@@ -656,29 +656,39 @@ def test_the_cloud_dsh_install_is_locked_and_script_free() -> None:
             assert str(entry.get("integrity", "")).startswith("sha512-"), (
                 f"the lockfile entry for {name} records no sha512 integrity"
             )
-    # Three dsh packages pin undici 8.11.2 exactly; the high-severity advisories
-    # against it are fixed only from 8.12.2, so the manifest overrides undici to
-    # a patched release and a regeneration must keep that override.
+    # dsh packages pin vulnerable transitive releases exactly (undici 8.11.2,
+    # libreoffice-kit's fflate 0.8.2, the MCP SDK 2.2.0, tar 7), so the manifest
+    # overrides each to a patched release, and a regeneration must keep every
+    # override and leave no lockfile copy at another version.
     overrides = manifest.get("overrides")
-    assert isinstance(overrides, dict), (
-        "tools/dsh/package.json must carry an overrides object, for undici"
+    assert isinstance(overrides, dict), "tools/dsh/package.json must carry an overrides object"
+    floors = {
+        "undici": (8, 12, 2),  # first release outside the high advisories against 8.11.2
+        "fflate": (0, 8, 3),  # first release outside the advisory against 0.8.2
+        "tar": (8, 1, 10),  # the node-tar 8 line, past every advisory against 7.x
+        "@modelcontextprotocol/server": (2, 6, 0),  # past GHSA-jm63-cq47-j5jp and two more
+        "@modelcontextprotocol/client": (2, 6, 0),  # past GHSA-6prh-2h8m-c8cw
+    }
+    assert set(overrides) == set(floors), (
+        f"tools/dsh/package.json must override exactly {sorted(floors)}, not {sorted(overrides)}"
     )
-    assert set(overrides) == {"undici"}, (
-        "tools/dsh/package.json must carry exactly one override, for undici"
-    )
-    undici_pin = str(overrides["undici"])
-    assert re.fullmatch(r"8\.\d+\.\d+", undici_pin), (
-        f"the undici override must be an exact 8.x version, not {undici_pin!r}"
-    )
-    assert tuple(map(int, undici_pin.split("."))) >= (8, 12, 2), (
-        "the undici override must stay at or above 8.12.2, the first release "
-        "outside the high-severity advisory ranges against 8.11.2"
-    )
-    for name, entry in packages.items():
-        if name.endswith("node_modules/undici"):
-            assert entry["version"] == undici_pin, (
-                f"the lockfile's undici entry at {name} must be the override version"
-            )
+    for dep, floor in floors.items():
+        override = str(overrides[dep])
+        assert re.fullmatch(r"\d+\.\d+\.\d+", override), (
+            f"the {dep} override must be an exact version, not {override!r}"
+        )
+        assert tuple(map(int, override.split("."))) >= floor, (
+            f"the {dep} override must stay at or above {'.'.join(map(str, floor))}"
+        )
+        copies = {
+            name: entry["version"]
+            for name, entry in packages.items()
+            if name == f"node_modules/{dep}" or name.endswith(f"/node_modules/{dep}")
+        }
+        assert copies, f"the lockfile must hold {dep}"
+        assert set(copies.values()) == {override}, (
+            f"every lockfile {dep} entry must be the override version {override}: {copies}"
+        )
     block = _install_dsh_block()
     assert "npm ci" in block
     assert "--ignore-scripts" in block
