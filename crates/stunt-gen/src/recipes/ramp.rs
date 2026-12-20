@@ -105,6 +105,18 @@ impl Span {
         }
     }
 
+    /// Where a road crossing's middle lies along box axis `axis` (`x` or `z`), in 48ths from
+    /// that axis's negative end: at the span's middle on a face along `axis`, else at 0 or 48.
+    fn middle_along(self, axis: char) -> f32 {
+        let d = self.face().map_or([0.0; 3], Side::dir);
+        let out = if axis == 'x' { d[0] } else { d[2] };
+        if out == 0.0 {
+            f32::midpoint(f32::from(self.at[0]), f32::from(self.at[1]))
+        } else {
+            24.0f32.mul_add(out, 24.0)
+        }
+    }
+
     /// The span's ends as distances from the box's middle along an axis `extent` metres long.
     fn along(self, extent: f32) -> [f32; 2] {
         self.at.map(|k| (f32::from(k) / 48.0 - 0.5) * extent)
@@ -182,14 +194,24 @@ impl Recipe for Ramp {
             if a == b {
                 return refuse("an overpass's crossings lie on two faces");
             }
-            if !matches!(
-                p.under,
-                Some(Span {
-                    letter: 'x' | 'z',
-                    ..
-                })
-            ) {
+            let Some(
+                under @ Span {
+                    letter: 'x' | 'z', ..
+                },
+            ) = p.under
+            else {
                 return refuse("an overpass needs under, x or z then <from>-<to>");
+            };
+            // The road must cross both corridor walls: its ends' middles lie either side of
+            // the corridor, across the axis it runs along.
+            let across = if under.letter == 'x' { 'z' } else { 'x' };
+            let side = |r: &Span| {
+                let c = r.middle_along(across);
+                i8::from(c > f32::from(under.at[1])) - i8::from(c < f32::from(under.at[0]))
+            };
+            let sides: Vec<i8> = p.road.iter().map(side).collect();
+            if !matches!(sides.as_slice(), [-1, 1] | [1, -1]) {
+                return refuse("an overpass's road ends lie either side of its corridor");
             }
         }
         if let Some(f) = p.features.iter().find(|f| !f.fits(p.kind)) {
@@ -529,82 +551,150 @@ impl Wall {
     }
 }
 
-/// The road from local `from` to `to` along `route`, its lines painted flush into its top: the
-/// slab is laid as side-by-side strips of one thickness, a white edge line along each side and a
-/// lane inside it, with its centre strip left for [`centre_line`]. Short of budget, a plain slab.
-fn paved_road(
-    route: &Route,
-    from: f32,
-    to: f32,
-    section: Section,
-    t: Heights,
-    budget: &mut Budget,
-) -> Model {
-    let mut out = Model::new();
-    let (half, w) = (section.half, section.mark_width());
-    let path = |side: f32| route.stations(side, from, to, 0.0, None);
-    let mut lanes = Model::new();
-    for sign in [-1.0, 1.0] {
-        lanes.push(road(&path(sign * (half - 0.5 * w)), 0.5 * w, t.thick, EDGE));
-        lanes.push(road(
-            &path(sign * 0.5 * (half - 0.5 * w)),
-            0.5 * (half - 1.5 * w),
-            t.thick,
-            ROAD,
-        ));
-    }
-    if !out.try_add(budget, lanes) {
-        out.try_add(budget, road(&path(0.0), half, t.thick, ROAD));
-    }
-    out
+/// A road from local `from` to `to` along `route`, its lines painted flush into its top: the
+/// slab is laid as side-by-side strips of one thickness.
+struct Paving {
+    /// The white edge lines; or the whole road as one plain slab when the budget is short.
+    edges: Model,
+    /// The road between the edge lines, plain until [`Paving::dash`] paints its centre.
+    middle: Model,
 }
 
-/// The centre strip of a [`paved_road`]: seven white dashes and road-coloured gaps between
-/// them, fewer and longer when the budget is short, else one road-coloured strip.
-fn centre_line(
-    route: &Route,
-    from: f32,
-    to: f32,
-    section: Section,
-    t: Heights,
-    budget: &mut Budget,
-) -> Model {
-    let mut out = Model::new();
-    let half = 0.5 * section.mark_width();
-    let strip = |a: f32, b: f32, colour: Colour| {
-        road(&route.stations(0.0, a, b, 0.0, None), half, t.thick, colour)
-    };
-    for dashes in [7u8, 3, 1] {
-        // A dash takes four sevenths of its period, the gap after it the rest; the last dash
-        // ends at `to`.
-        let period = (to - from) / (f32::from(dashes) - 3.0 / 7.0);
-        let dash = 4.0 / 7.0 * period;
-        let mut centre = Model::new();
-        for k in 0..dashes {
-            let at = f32::from(k).mul_add(period, from);
-            centre.push(strip(at, at + dash, DASH));
-            if k + 1 < dashes {
-                centre.push(strip(at + dash, at + period, ROAD));
-            }
+impl Paving {
+    /// The paving, spent from `budget` whole, plain between its edge lines.
+    fn lay(
+        route: &Route,
+        from: f32,
+        to: f32,
+        section: Section,
+        t: Heights,
+        budget: &mut Budget,
+    ) -> Self {
+        let (half, w) = (section.half, section.mark_width());
+        let path = |side: f32| route.stations(side, from, to, 0.0, None);
+        let mut edges = Model::new();
+        for sign in [-1.0, 1.0] {
+            edges.push(road(&path(sign * (half - 0.5 * w)), 0.5 * w, t.thick, EDGE));
         }
-        if out.try_add(budget, centre) {
+        let middle = road(&path(0.0), half - w, t.thick, ROAD);
+        if budget.spend(edges.tris() + middle.tris()) {
+            return Self { edges, middle };
+        }
+        let mut plain = Model::new();
+        plain.try_add(budget, road(&path(0.0), half, t.thick, ROAD));
+        Self {
+            edges: plain,
+            middle: Model::new(),
+        }
+    }
+
+    /// The paving with its middle laid as two lanes and a centre strip of seven white dashes
+    /// and road-coloured gaps, fewer and longer when `budget`, with the plain middle's
+    /// triangles given back, cannot pay for seven; the plain middle when it cannot pay for one.
+    fn dash(
+        self,
+        route: &Route,
+        from: f32,
+        to: f32,
+        section: Section,
+        t: Heights,
+        budget: &mut Budget,
+    ) -> Model {
+        let mut out = self.edges;
+        if self.middle.tris() == 0 {
             return out;
         }
+        let (half, w) = (section.half, section.mark_width());
+        let strip = |side: f32, a: f32, b: f32, width: f32, colour: Colour| {
+            road(
+                &route.stations(side, a, b, 0.0, None),
+                width,
+                t.thick,
+                colour,
+            )
+        };
+        let mut lanes = Model::new();
+        for sign in [-1.0, 1.0] {
+            lanes.push(strip(
+                sign * 0.5 * (half - 0.5 * w),
+                from,
+                to,
+                0.5 * (half - 1.5 * w),
+                ROAD,
+            ));
+        }
+        for dashes in [7u8, 3, 1] {
+            // A dash takes four sevenths of its period, the gap after it the rest; the last dash
+            // ends at `to`.
+            let period = (to - from) / (f32::from(dashes) - 3.0 / 7.0);
+            let dash = 4.0 / 7.0 * period;
+            let mut middle = lanes.clone();
+            for k in 0..dashes {
+                let at = f32::from(k).mul_add(period, from);
+                middle.push(strip(0.0, at, at + dash, 0.5 * w, DASH));
+                if k + 1 < dashes {
+                    middle.push(strip(0.0, at + dash, at + period, 0.5 * w, ROAD));
+                }
+            }
+            let mut spare = Budget(budget.left() + self.middle.tris());
+            if out.try_add(&mut spare, middle) {
+                *budget = spare;
+                return out;
+            }
+        }
+        out.push(self.middle);
+        out
     }
-    out.try_add(budget, strip(from, to, ROAD));
+}
+
+/// A pair of guard rails, one along each side of the road over `path`'s local `(side, top,
+/// along)` points mirrored across the centreline: railings with posts while `budget` pays for
+/// them, else thin solid parapets; none when it pays for neither.
+fn rails(points: &[[f32; 3]], spacing: f32, budget: &mut Budget) -> Model {
+    let spec = Railing {
+        post_spacing: spacing,
+        rails: 1,
+        ..Railing::new(RAIL_RISE)
+    };
+    let side = |sign: f32, inset: f32| -> Vec<[f32; 3]> {
+        points
+            .iter()
+            .map(|p| [sign * (p[0] - inset), p[1], p[2]])
+            .collect()
+    };
+    let mut out = Model::new();
+    let mut railings = Model::new();
+    for sign in [-1.0, 1.0] {
+        railings.push(railing(Path::new(&side(sign, spec.post_half)), spec, RAIL));
+    }
+    if out.try_add(budget, railings) {
+        return out;
+    }
+    let mut parapets = Model::new();
+    for sign in [-1.0, 1.0] {
+        let path: Vec<Station> = side(sign, spec.rail_half)
+            .iter()
+            .map(|p| Station {
+                at: [p[0], p[2]],
+                top: p[1],
+            })
+            .collect();
+        parapets.push(road(&path, spec.rail_half, RAIL_RISE, RAIL));
+    }
+    out.try_add(budget, parapets);
     out
 }
 
-/// A painted road on a bank along `route`, built locally, spending `budget` on the bank, the
-/// paving and then the centre line: a grass bank, or
-/// with `walled` a straight-sided concrete one.
+/// A bank along `route` and the paving on it, built locally, spending `budget` on the bank and
+/// then the paving with a plain centre: a grass bank, or with `walled` a straight-sided
+/// concrete one.
 fn highway(
     route: &Route,
     section: Section,
     t: Heights,
     walled: bool,
     budget: &mut Budget,
-) -> Model {
+) -> (Model, Paving) {
     let end = route.length();
     let top = route.points.iter().map(|w| w.top).fold(0.0, f32::max);
     let (spec, colour) = if walled {
@@ -621,9 +711,8 @@ fn highway(
         budget,
         bank(&route.stations(0.0, 0.0, end, 0.0, None), spec, colour),
     );
-    local.push(paved_road(route, 0.0, end, section, t, budget));
-    local.push(centre_line(route, 0.0, end, section, t, budget));
-    local
+    let paving = Paving::lay(route, 0.0, end, section, t, budget);
+    (local, paving)
 }
 
 /// The two ends of a row's road, entry then exit.
@@ -652,7 +741,7 @@ fn ramp(p: &Params, site: &Site, m: &mut Model) {
     let route = Route::new(waypoints(entry, exit, half, 0.0, [low, high]));
     let mut budget = site.budget();
     let walled = p.has(Feature::Walled);
-    let mut local = highway(&route, section, t, walled, &mut budget);
+    let (mut local, paving) = highway(&route, section, t, walled, &mut budget);
     let end = route.length();
     if walled {
         // A grass verge against the wall's left side over the low part.
@@ -677,12 +766,14 @@ fn ramp(p: &Params, site: &Site, m: &mut Model) {
         local.try_add(&mut budget, bank(&verge, spec, BANK));
     }
     if p.has(Feature::Rails) {
-        for side in [-0.9 * half, 0.9 * half] {
-            let points = [0.45, 1.0].map(|a| [side, route.top_at(a * end) + t.thick, a * end]);
-            let rail = railing(Path::new(&points), Railing::new(RAIL_RISE), RAIL);
-            local.try_add(&mut budget, rail);
-        }
+        let points = [0.45, 1.0].map(|a| [half, route.top_at(a * end) + t.thick, a * end]);
+        local.push(rails(
+            &points,
+            Railing::new(RAIL_RISE).post_spacing,
+            &mut budget,
+        ));
     }
+    local.push(paving.dash(&route, 0.0, end, section, t, &mut budget));
     m.push(route.lay(local, site.size, None));
 }
 
@@ -796,9 +887,9 @@ fn overpass(p: &Params, site: &Site, m: &mut Model) {
     let route = Route::new(points);
     let end = route.length();
     let thin = 0.02 * end;
-    let (g0, g1) = match walls.map(|w| w.map(|i| route.s.get(i).copied())) {
-        Some([Some(g0), Some(g1)]) => (g0, g1),
-        _ => (0.38 * end, 0.62 * end),
+    // `check` refuses a corridor whose walls the road does not cross.
+    let Some([Some(g0), Some(g1)]) = walls.map(|w| w.map(|i| route.s.get(i).copied())) else {
+        return;
     };
     let mut budget = site.budget();
     let spec = section.bank(level, t.lip, Flanks::Both);
@@ -832,10 +923,10 @@ fn overpass(p: &Params, site: &Site, m: &mut Model) {
             &mut budget,
             bank(&route.stations(0.0, a, b, 0.0, None), spec, KERB),
         );
-        let keep = walls.is_some().then(|| wall(at));
-        m.push(route.lay(side, site.size, keep));
+        m.push(route.lay(side, site.size, Some(wall(at))));
     }
-    let mut local = paved_road(&route, 0.0, end, section, t, &mut budget);
+    let paving = Paving::lay(&route, 0.0, end, section, t, &mut budget);
+    let mut local = Model::new();
     let under_deck = t.h * DECK_UNDER;
     let deck = route.stations(0.0, g0 - thin, g1 + thin, 0.0, Some(under_deck));
     local.try_add(
@@ -843,27 +934,14 @@ fn overpass(p: &Params, site: &Site, m: &mut Model) {
         road(&deck, section.half_top(), level - under_deck, KERB),
     );
     if p.has(Feature::Rails) {
-        let spec = Railing {
-            post_spacing: 4.0,
-            rails: 1,
-            ..Railing::new(RAIL_RISE)
-        };
-        for side in [-1.0, 1.0] {
-            let points: Vec<[f32; 3]> = route
-                .stations(
-                    side * (half - spec.post_half),
-                    g0 - 2.0 * thin,
-                    g1 + 2.0 * thin,
-                    t.thick,
-                    None,
-                )
-                .iter()
-                .map(|s| [s.at[0], s.top, s.at[1]])
-                .collect();
-            local.try_add(&mut budget, railing(Path::new(&points), spec, RAIL));
-        }
+        let points: Vec<[f32; 3]> = route
+            .stations(half, g0 - 2.0 * thin, g1 + 2.0 * thin, t.thick, None)
+            .iter()
+            .map(|s| [s.at[0], s.top, s.at[1]])
+            .collect();
+        local.push(rails(&points, 4.0, &mut budget));
     }
-    local.push(centre_line(&route, 0.0, end, section, t, &mut budget));
+    local.push(paving.dash(&route, 0.0, end, section, t, &mut budget));
     m.push(route.lay(local, site.size, None));
 }
 
@@ -1032,7 +1110,7 @@ mod tests {
         ];
         for (text, size, crossings) in rows {
             let mesh = mesh(text, size, 2000);
-            let paved = corners_of(&mesh, &[ROAD, EDGE, KERB]);
+            let paved = corners_of(&mesh, &[ROAD, EDGE, DASH]);
             for (face, from, to, height) in crossings {
                 let d = face.dir();
                 let (axis, across, out) = if d[0] == 0.0 {
@@ -1044,8 +1122,9 @@ mod tests {
                 let on: Vec<[f32; 3]> = paved
                     .iter()
                     .copied()
-                    .filter(|p| (p[axis] - out).abs() < 1e-3 && p[1] > height - 0.3)
+                    .filter(|p| (p[axis] - out).abs() < 1e-3)
                     .collect();
+                assert!(!on.is_empty(), "{text} {face:?}: no paving on the face");
                 let lo = on.iter().map(|p| p[across]).fold(f32::MAX, f32::min);
                 let hi = on.iter().map(|p| p[across]).fold(f32::MIN, f32::max);
                 let top = on.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
@@ -1153,6 +1232,8 @@ mod tests {
             r#"{ kind = "overpass", road = ["e0-16", "s0-16"], under = "x0-8", features = ["walled"] }"#,
             r#"{ kind = "low_platform", road = ["e0-16", "w0-16"] }"#,
             r#"{ kind = "straight", road = ["q0-16", "w0-16"] }"#,
+            r#"{ kind = "overpass", road = ["e21-34", "s0-18"], under = "z0-20" }"#,
+            r#"{ kind = "overpass", road = ["e21-34", "s0-18"], under = "x0-48" }"#,
         ] {
             let value: toml::Value = toml::from_str(&format!("params = {text}")).unwrap();
             let params = value.get("params").cloned().unwrap();
@@ -1161,5 +1242,143 @@ mod tests {
                 "{text} should be refused"
             );
         }
+    }
+
+    /// The road's centreline in plan, as the build lays it.
+    fn centreline(text: &'static str, size: [f32; 3]) -> Vec<[f32; 2]> {
+        let p: Params = crate::testing::toml_row(text).try_into().unwrap();
+        let [entry, exit] = ends(&p, size).unwrap();
+        let half = entry.half.min(exit.half);
+        let lead = if p.kind == Kind::Overpass {
+            1.75 * half
+        } else {
+            0.0
+        };
+        waypoints(entry, exit, half, lead, [0.0, 0.0])
+            .iter()
+            .map(|w| w.at)
+            .collect()
+    }
+
+    /// How far `q` lies to the left of the nearest segment of `line`, signed.
+    fn side_of(line: &[[f32; 2]], q: [f32; 2]) -> f32 {
+        let mut best = (f32::MAX, 0.0);
+        for w in line.windows(2) {
+            let &[a, b] = w else { continue };
+            let (dx, dz) = (b[0] - a[0], b[1] - a[1]);
+            let len2 = dx.mul_add(dx, dz * dz).max(1e-9);
+            let t = (((q[0] - a[0]) * dx + (q[1] - a[1]) * dz) / len2).clamp(0.0, 1.0);
+            let near = [dx.mul_add(t, a[0]), dz.mul_add(t, a[1])];
+            let d = (q[0] - near[0]).hypot(q[1] - near[1]);
+            if d < best.0 {
+                // Left of the direction of travel is `[dz, -dx]`.
+                let left = (q[0] - a[0]) * dz - (q[1] - a[1]) * dx;
+                best = (d, d * left.signum());
+            }
+        }
+        best.1
+    }
+
+    /// Whether a triangle in one of `colours`, facing up, covers plan point `q`.
+    fn covered(mesh: &OpenModelMesh, colours: &[Colour], q: [f32; 2]) -> bool {
+        mesh.triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .filter(|(_, cs)| colours.iter().any(|k| cs[0] == k.0))
+            .any(|((c, _), _)| {
+                let [a, b, d] = c.map(|p| [p[0], p[2]]);
+                let cross = |u: [f32; 2], v: [f32; 2], w: [f32; 2]| {
+                    (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0])
+                };
+                let area = cross(a, b, d);
+                if area.abs() < 1e-6 {
+                    return false;
+                }
+                let s = [cross(a, b, q), cross(b, d, q), cross(d, a, q)];
+                s.iter().all(|&x| x * area >= -1e-6)
+            })
+    }
+
+    #[test]
+    fn the_sample_rows_pave_their_whole_road_at_their_budgets() {
+        // (row, box, the shapes.csv tris and near the loader budgets from).
+        for (text, size, tris, near) in [
+            (STRAIGHT, [16.0, 3.0, 12.0], 42, 2),
+            (SHEARED, [18.0, 1.5, 12.0], 24, 2),
+            (TURN, [16.0, 3.38, 14.0], 44, 2),
+        ] {
+            let mesh = mesh(text, size, budget(tris, near));
+            let line = centreline(text, size);
+            for w in line.windows(2) {
+                for k in 1..10 {
+                    let t = k as f32 / 10.0;
+                    let q = [
+                        (w[1][0] - w[0][0]).mul_add(t, w[0][0]),
+                        (w[1][1] - w[0][1]).mul_add(t, w[0][1]),
+                    ];
+                    assert!(
+                        covered(&mesh, &[ROAD, DASH], q),
+                        "{text}: the road's centre is bare at {q:?}"
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn rails_stand_in_pairs_under_the_box_top() {
+        for (text, size, budget) in [
+            (TURN, [16.0, 3.38, 14.0], budget(44, 2)),
+            (
+                r#"{ kind = "straight", road = ["s16-32", "n16-32"], features = ["rails"] }"#,
+                [32.0, 4.0, 56.0],
+                budget(8, 1),
+            ),
+            (
+                r#"{ kind = "straight", road = ["s8-40", "n8-40"], features = ["walled", "rails"] }"#,
+                [8.0, 8.0, 48.0],
+                budget(9, 1),
+            ),
+        ] {
+            let mesh = mesh(text, size, budget);
+            let line = centreline(text, size);
+            let rails = corners_of(&mesh, &[RAIL]);
+            assert!(!rails.is_empty(), "{text}: draws its rails");
+            let left = rails
+                .iter()
+                .filter(|p| side_of(&line, [p[0], p[2]]) > 0.0)
+                .count();
+            assert!(
+                left > 0 && left < rails.len(),
+                "{text}: rails on one side only"
+            );
+            let top = rails.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
+            assert!(
+                (top - size[1]).abs() < 0.02 * size[1],
+                "{text}: rails reach {top}, the box top is {}",
+                size[1]
+            );
+        }
+    }
+
+    #[test]
+    fn a_walled_ramp_stands_between_concrete_walls_beside_a_verge() {
+        let text = r#"{ kind = "straight", road = ["s8-40", "n8-40"], features = ["walled"] }"#;
+        let size = [8.0, 8.0, 48.0];
+        let mesh = mesh(text, size, budget(9, 1));
+        let wall = corners_of(&mesh, &[KERB]);
+        let high = wall.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
+        assert!(high > 0.9 * size[1], "the wall reaches {high}");
+        // Straight-sided: the wall's corners stand at two distances across the road, the
+        // paving's half-width and no farther.
+        let half = 0.5 * 32.0 / 48.0 * size[0];
+        assert!(
+            wall.iter().all(|p| p[0].abs() <= 1.04 * half + 1e-3),
+            "the wall slopes out past the paving"
+        );
+        assert!(
+            corners_of(&mesh, &[BANK]).iter().any(|p| p[1] > 0.0),
+            "a grass verge stands beside it"
+        );
     }
 }
