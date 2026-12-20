@@ -18,7 +18,7 @@ pub struct Options {
     pub test: PathBuf,
     /// Directory for `report.json` and the contact sheets.
     pub output: PathBuf,
-    /// Frames whose measured palette fade level is below this are reported but not scored.
+    /// Frames whose authored brightness (var 14) is below this are reported but not scored.
     pub min_fade_level: f32,
     /// Score a render that read another archive than the capture played, marking the report.
     pub waive_archive_conflict: bool,

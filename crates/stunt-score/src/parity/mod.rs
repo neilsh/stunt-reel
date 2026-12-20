@@ -232,8 +232,8 @@ struct FrameRow {
 /// the render was drawn on.
 ///
 /// `scores` must not be empty: the means over every matched frame divide by its length.
-/// The `*_scored` means cover only the frames that reached the fade floor and are `None`
-/// when no frame did.
+/// The `*_scored` means cover only the frames that reached the fade floor and have an SSIM
+/// window, and are `None` when no frame did.
 fn build_report(
     reference_frames: usize,
     scores: &[FrameRow],
