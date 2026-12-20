@@ -381,10 +381,11 @@ mod tests {
             recipe_case("slip-quadrant-0454", SLIP_ROW),
             recipe_case("slip-quadrant-0455", SLIP_ROW),
             recipe_case("slip-quadrant-045C", SLIP_ROW),
+            recipe_case("slip-quadrant-045D", SLIP_ROW),
         ];
         check_recipe::<Interchange>(
             &cases,
-            &[(44, 0), (35, 0), (44, 0)],
+            &[(44, 0), (35, 0), (44, 0), (35, 0)],
             CheckOpts {
                 fit: Interchange::FIT,
                 closed_solids: true,
@@ -611,7 +612,7 @@ mod tests {
 
     #[test]
     fn the_bridge_keeps_its_rail_on_both_sides_at_every_row_budget() {
-        // The shipped rows' budgets (0x0454 and 0x045C at 44 game tris, 0x0455 at 35),
+        // The shipped rows' budgets (0x0454 and 0x045C at 44 game tris, 0x0455 and 0x045D at 35),
         // and one with room for the full railing, whose two edges must match.
         let slip_half = 0.04 * 60.0;
         let (wide, tight) = (budget(44, 0), budget(35, 0));

@@ -20,3 +20,10 @@ id = 0x045C
 recipe = "interchange"
 yaw = 0
 params = { kind = "slip_quadrant" }
+
+# z-long slip quadrant, the tighter-budget twin
+[[recipe]]
+id = 0x045D
+recipe = "interchange"
+yaw = 0
+params = { kind = "slip_quadrant" }
