@@ -38,6 +38,9 @@ max = [0.6, 0.2, 0.5]
 generator = "fried_egg"
 
 [[prop]]
+id = 0x020E
+
+[[prop]]
 id = 0x020F
 
 [[prop]]

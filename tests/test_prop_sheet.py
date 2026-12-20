@@ -345,6 +345,32 @@ def test_views_argv_passes_the_pack_order_only_for_the_stand_in(
     assert "--packs" not in default
 
 
+def test_views_argv_passes_sidata_to_both_runs_only_when_set(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(prop_sheet, "binary_path", lambda: Path("/opt/stuntreel"))
+    archive = Path("SUPERSET.ALL")
+    sidata = Path("SIDATA")
+    standin = prop_sheet.views_argv(
+        archive, [0x1100], Path("out/stand-in"), open_models=True, sidata=sidata
+    )
+    original = prop_sheet.views_argv(
+        archive, [0x1100], Path("out/original"), open_models=False, sidata=sidata
+    )
+    default_standin = prop_sheet.views_argv(
+        archive, [0x1100], Path("out/stand-in"), open_models=True
+    )
+    default_original = prop_sheet.views_argv(
+        archive, [0x1100], Path("out/original"), open_models=False
+    )
+
+    for argv in (standin, original):
+        at = argv.index("--sidata")
+        assert argv[at : at + 2] == ["--sidata", str(sidata)]
+    assert "--sidata" not in default_standin
+    assert "--sidata" not in default_original
+
+
 def test_main_writes_the_sheet_without_invoking_a_renderer(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
@@ -360,8 +386,9 @@ def test_main_writes_the_sheet_without_invoking_a_renderer(
         views: str,
         tile: int | None,
         packs: list[str] | None = None,
+        sidata: Path | None = None,
     ) -> list[prop_sheet.RenderedCell]:
-        del archive, work, packs, views, tile
+        del archive, work, packs, views, tile, sidata
         rendered = []
         for cell in cells:
             calls.append(cell.hex_id)
