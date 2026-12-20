@@ -84,6 +84,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 - Islets (issue #2335, `recipes/islet.rs`), picked by eye from pictures of the shapes: `0x04F8` draws `islet` `lighthouse` (a red-and-white lit lighthouse on a grey rock outcrop), `0x04F9` the same with `plain` (no gallery or cap) and `0x4016` `moat_tower` (a square stone tower on a grass island ringed by water, with a plank bridge); the `picks` pack's `lighthouse-rock` composite they replaced is deleted.
 - Flat ground tiles (issue #2354): 0x02AA, 0x0227 and 0x05F6 are drawn by the `flat_tile` stunt-gen recipe (rows in `data/open/packs/stunt-gen/flat_tile.toml`).
   0x02AA keeps only the side touches its tile neighbours rely on (a corner, a stretch of one side and a point on another).
+- Last scenery residual (issue #2094): 22 rows reuse existing generators, each picked by eye from `shape-views` pictures of the shape and its neighbours, no geometry taken from it: the far Alcatraz 0x020E draws the `alcatraz` landmark recipe, the road embankments (0x025A-0x025E, 0x0415-0x0441) the `ramp:road` generator, 0x0367 `hill:ridge:brown`, 0x047B `hill:crag:brown:flat:z`, 0x03CC and 0x065C `building:flat:brick` and 0x07D0 `scenery:blocks:pair`; 0x03F4, 0x0729, 0x0797, 0x065E and 0x031A are in `data/open/skip.toml` (no model, or specks only). The 14 hill panels 0x0202-0x0208 and 0x0402-0x0408 are drawn from `data/open/hills.toml`, not from rows here.
 
 ## Keys
 
