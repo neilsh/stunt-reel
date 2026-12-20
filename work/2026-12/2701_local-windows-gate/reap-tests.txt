@@ -1,0 +1,5 @@
+[Tach] 144 tests in 213 files unaffected by changes. Skip with: pytest --tach
+[Tach] To disable: pytest -p no:tach (https://docs.gauge.sh/usage/commands#using-the-pytest-plugin-directly)
+........................................................................ [ 50%]
+........................................................................ [100%]
+144 passed in 100.44s (0:01:40)
