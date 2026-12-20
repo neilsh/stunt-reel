@@ -7,9 +7,11 @@
 //! points (in the conceptual x-long frame) before any piece is built, so winding stays
 //! right and rails and road offsets are built after the mapping.
 //!
-//! Piece order for the budget (`try_add` drops later pieces first): banks and roads
-//! (the outline), then the parapets, then the marks. Between the two plateau stations
-//! the slip road has no bank under it: that span is a bridge over the local road.
+//! Piece order for the budget (`try_add` drops later pieces first): banks and the slip
+//! and branch roads (the outline), then the bridge parapets (the fullest railing that
+//! still leaves room for the flat roads), then the flat roads, then the marks, which
+//! the shipped rows' budgets leave no room for. Between the two plateau stations the
+//! slip road has no bank under it: that span is a bridge over the local road.
 
 use serde::Deserialize;
 
@@ -56,7 +58,7 @@ const P5: Point = (0.28, 0.52, 0.50);
 const P6: Point = (0.207, 0.40, 0.25);
 const P7: Point = (0.207, 0.30, 0.03);
 /// The branch peeling away from `P4` to its own open end on the same line.
-const B1: Point = (0.36, 0.50, 0.50);
+const B1: Point = (0.33, 0.50, 0.50);
 const B2: Point = (0.305, 0.40, 0.25);
 const B3: Point = (0.305, 0.30, 0.03);
 
@@ -169,16 +171,49 @@ impl Recipe for Interchange {
     }
 }
 
+/// A road on `path`, one slab per segment like [`road`], each slab running a little past
+/// its end along its own direction so the wedge a bend opens on its outside is covered.
+///
+/// A slab reaches `half * sin(turn)` past the bend, which lies inside the next slab on
+/// the inner side and overhangs its outer edge by a few centimetres. A segment still
+/// costs 12 triangles.
+fn mitred_road(path: &[Station], half: f32, thick: f32, colour: Colour) -> Model {
+    let mut model = Model::new();
+    for (i, pair) in path.windows(2).enumerate() {
+        let [a, b] = pair else { continue };
+        let d = [b.at[0] - a.at[0], b.at[1] - a.at[1]];
+        let len = d[0].hypot(d[1]);
+        if len <= 0.0 {
+            continue;
+        }
+        let mut end = *b;
+        if let Some(c) = path.get(i + 2) {
+            let n = [c.at[0] - b.at[0], c.at[1] - b.at[1]];
+            let next = n[0].hypot(n[1]);
+            if next > 0.0 {
+                let cos = ((d[0] * n[0] + d[1] * n[1]) / (len * next)).clamp(-1.0, 1.0);
+                let reach = half * cos.acos().sin();
+                end = Station {
+                    at: [b.at[0] + d[0] / len * reach, b.at[1] + d[1] / len * reach],
+                    top: b.top + (b.top - a.top) / len * reach,
+                };
+            }
+        }
+        model.push(road(&[*a, end], half, thick, colour));
+    }
+    model
+}
+
 /// Builds the slip quadrant into `m`, spending from `budget` in piece order: the banks
-/// and roads first, then the parapets, then the marks.
+/// and the slip and branch roads, then the parapets, then the flat roads, then the marks.
 fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
     let s = frame.short;
     let h = frame.height;
-    // The bank: a 0.05 S half top, its foot spreading 0.10 S beyond the top at the
+    // The bank: a 0.05 S half top, its foot spreading 0.07 S beyond the top at the
     // plateau height, both flanks sloping with no knee.
     let spec = Bank {
         half_top: 0.05 * s,
-        run: 0.10 * s / (PLATEAU * h),
+        run: 0.07 * s / (PLATEAU * h),
         knee: 0.0,
         knee_run: 0.0,
         flanks: Flanks::Both,
@@ -195,10 +230,16 @@ fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
         budget,
         bank(&frame.bank_stations(&SLIP[4..]), spec, swatch::GRASS),
     );
-    // 3. The branch bank, peeling away from `P4`.
+    // 3. The branch bank, peeling away from `P4`: narrower than the slip bank, so its
+    // flank stays clear of the local road beside it.
+    let narrow = Bank {
+        half_top: 0.045 * s,
+        run: 0.05 * s / (PLATEAU * h),
+        ..spec
+    };
     m.try_add(
         budget,
-        bank(&frame.bank_stations(&BRANCH), spec, swatch::GRASS),
+        bank(&frame.bank_stations(&BRANCH), narrow, swatch::GRASS),
     );
 
     // The slip road's underside sits on the bank tops, so its surface is the bank top
@@ -212,51 +253,48 @@ fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
     // 4. The slip road, `P0` through `P7`.
     m.try_add(
         budget,
-        road(&slip_under, slip_half, ROAD_THICK * h, swatch::ROAD),
+        mitred_road(&slip_under, slip_half, ROAD_THICK * h, swatch::ROAD),
     );
     // 5. The branch road, from `P4`.
     let branch_under: Vec<Station> = BRANCH.iter().map(|&p| frame.station(p, p.2)).collect();
     m.try_add(
         budget,
-        road(&branch_under, slip_half, ROAD_THICK * h, swatch::ROAD),
+        mitred_road(&branch_under, slip_half, ROAD_THICK * h, swatch::ROAD),
     );
     // 6-8. The flat roads on the ground, each ending square: the highway along `+z`
     // (jogging in from the `+x` edge) into the local road, the highway along `-x`
     // (jogging to the corner), and the local road passing under the bridge span down to
-    // the `z` share 0.30 line where the slip road and branch also end.
+    // the `z` share 0.30 line where the slip road and branch also end. They are built
+    // here but added after the parapets, which reserve their cost first.
     let highway_half = 0.02 * s;
     let flat_thick = FLAT_THICK * h;
-    let flat = |points: &[(f32, f32)], half: f32, m: &mut Model, budget: &mut Budget| {
+    let flat = |points: &[(f32, f32)], half: f32| {
         let path: Vec<Station> = points
             .iter()
             .map(|&(x, z)| frame.flat_station(x, z))
             .collect();
-        m.try_add(budget, road(&path, half, flat_thick, swatch::ROAD));
+        mitred_road(&path, half, flat_thick, swatch::ROAD)
     };
-    flat(
-        &[
-            (1.0, 0.935),
-            (0.95, 0.935),
-            (0.915, 0.975),
-            (LOCAL_X, 0.975),
-        ],
-        highway_half,
-        m,
-        budget,
-    );
-    flat(
-        &[(0.05, 0.935), (0.05, 0.10), (0.01, 0.02)],
-        highway_half,
-        m,
-        budget,
-    );
-    flat(&[(LOCAL_X, 0.975), (LOCAL_X, 0.30)], 0.037 * s, m, budget);
+    let flats = [
+        flat(
+            &[
+                (1.0, 0.935),
+                (0.95, 0.935),
+                (0.915, 0.975),
+                (LOCAL_X, 0.975),
+            ],
+            highway_half,
+        ),
+        flat(&[(0.05, 0.935), (0.05, 0.10), (0.01, 0.02)], highway_half),
+        flat(&[(LOCAL_X, 0.975), (LOCAL_X, 0.30)], 0.03 * s),
+    ];
+    let flats_cost: u32 = flats.iter().map(Model::tris).sum();
 
     // 9. Parapets on both edges of the bridge span `P3` to `P4`, standing on the road
-    // surface (0.80 H) so their tops reach the box top (1.0 H): the tallest piece.
-    // The full railing (posts a third of the span apart, two rails) is tried first; a
-    // row too tight for it gets corner posts and one rail, so the bridge keeps a rail
-    // and the stretch fit keeps its tallest piece.
+    // surface (0.80 H) so their tops reach the box top (1.0 H): the tallest piece, which
+    // the stretch fit needs. The fullest railing that fits is chosen, leaving the flat
+    // roads' cost: posts a third of the span apart with two rails, else corner posts
+    // with one rail, else corner posts alone. Both edges are budgeted together.
     let (a, b) = (frame.plan(P3.0, P3.1), frame.plan(P4.0, P4.1));
     let d = [b[0] - a[0], b[1] - a[1]];
     let len = d[0].hypot(d[1]);
@@ -281,8 +319,9 @@ fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
             }
             model
         };
+        // A spacing a hair over a third of the span, so both edges round to three gaps.
         let full = Railing {
-            post_spacing: len / 3.0,
+            post_spacing: len * 0.34,
             ..Railing::new(0.20 * h)
         };
         let light = Railing {
@@ -290,9 +329,17 @@ fn slip_quadrant(frame: &Frame, budget: &mut Budget, m: &mut Model) {
             rails: 1,
             ..Railing::new(0.20 * h)
         };
-        if !m.try_add(budget, parapets(full)) {
-            m.try_add(budget, parapets(light));
+        let posts = Railing { rails: 0, ..light };
+        for spec in [full, light, posts] {
+            let model = parapets(spec);
+            if model.tris() + flats_cost <= budget.left() {
+                m.try_add(budget, model);
+                break;
+            }
         }
+    }
+    for flat in flats {
+        m.try_add(budget, flat);
     }
 
     // 10. The slip road's marks, with whatever budget is left: edge lines and centre
@@ -543,6 +590,160 @@ mod tests {
                 max - min > 0.03 && (min.midpoint(max) - centre).abs() < 0.008,
                 "the road ending near x share {centre} spans {min}..{max}"
             );
+        }
+    }
+
+    /// The plan position `[x, z]` (box-centred metres) of design `point` at `size`.
+    fn plan_of(size: [f32; 3], point: Point) -> [f32; 2] {
+        let site = site(size, 2000);
+        Frame::of(&site).expect("a real box").plan(point.0, point.1)
+    }
+
+    /// Whether `colour` paints any corner of triangle `index`.
+    fn painted(mesh: &OpenModelMesh, index: usize, colour: Colour) -> bool {
+        mesh.corner_colours
+            .get(index)
+            .is_some_and(|colours| colours.contains(&colour.0))
+    }
+
+    #[test]
+    fn the_bridge_keeps_its_rail_on_both_sides_at_every_row_budget() {
+        let slip_half = 0.04 * 60.0;
+        for (size, budget) in [(X_LONG, 440), (X_LONG, 350), (Z_LONG, 440), (Z_LONG, 350)] {
+            let mesh = exact_mesh(size, budget);
+            let top = highest(&mesh, swatch::CONCRETE, size[1])
+                .unwrap_or_else(|| panic!("no parapet at budget {budget} in {size:?}"));
+            assert!(
+                top >= 0.97,
+                "parapet top {top} H at budget {budget} in {size:?}"
+            );
+            let (a, b) = (plan_of(size, P3), plan_of(size, P4));
+            let d = [b[0] - a[0], b[1] - a[1]];
+            let len = d[0].hypot(d[1]);
+            let (mut left, mut right) = (false, false);
+            for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
+                if !painted(&mesh, index, swatch::CONCRETE) {
+                    continue;
+                }
+                for p in corners {
+                    let side = (d[0] * (p[2] - a[1]) - d[1] * (p[0] - a[0])) / len;
+                    left |= side > 0.5 * slip_half;
+                    right |= side < -0.5 * slip_half;
+                }
+            }
+            assert!(
+                left && right,
+                "a bridge edge has no rail at budget {budget} in {size:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn marks_lie_on_the_slip_road_and_every_solid_winds_outward() {
+        let slip_half = 0.04 * 60.0;
+        for size in [X_LONG, Z_LONG] {
+            let mesh = exact_mesh(size, 2000);
+            let path: Vec<[f32; 2]> = SLIP.iter().map(|&p| plan_of(size, p)).collect();
+            let mut marked = false;
+            let mut volume = 0.0f32;
+            for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
+                let [a, b, c] = *corners;
+                volume += a[0] * (b[1] * c[2] - b[2] * c[1]) - a[1] * (b[0] * c[2] - b[2] * c[0])
+                    + a[2] * (b[0] * c[1] - b[1] * c[0]);
+                if !painted(&mesh, index, swatch::WHITE) {
+                    continue;
+                }
+                marked = true;
+                for p in corners {
+                    let near = path
+                        .windows(2)
+                        .filter_map(|w| match w {
+                            [a, b] => Some(distance_to_segment([p[0], p[2]], *a, *b)),
+                            _ => None,
+                        })
+                        .fold(f32::MAX, f32::min);
+                    assert!(
+                        near <= slip_half,
+                        "mark corner {p:?} is {near} m off the slip road"
+                    );
+                }
+            }
+            assert!(marked, "no marks in {size:?}");
+            assert!(volume > 0.0, "the mesh winds inward in {size:?}: {volume}");
+        }
+    }
+
+    /// The distance in plan from `p` to the segment `a`-`b`.
+    fn distance_to_segment(p: [f32; 2], a: [f32; 2], b: [f32; 2]) -> f32 {
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let len2 = d[0] * d[0] + d[1] * d[1];
+        let t = if len2 > 0.0 {
+            (((p[0] - a[0]) * d[0] + (p[1] - a[1]) * d[1]) / len2).clamp(0.0, 1.0)
+        } else {
+            0.0
+        };
+        (p[0] - (a[0] + d[0] * t)).hypot(p[1] - (a[1] + d[1] * t))
+    }
+
+    /// The height of the highest `colour` surface over plan point `at`, or zero.
+    fn surface_height(mesh: &OpenModelMesh, colour: Colour, at: [f32; 2]) -> f32 {
+        surface(mesh, colour, at).unwrap_or(0.0)
+    }
+
+    /// The height of the highest `colour` surface over plan point `at`, if any covers it.
+    fn surface(mesh: &OpenModelMesh, colour: Colour, at: [f32; 2]) -> Option<f32> {
+        let mut best: Option<f32> = None;
+        for (index, (corners, _)) in mesh.triangles.iter().enumerate() {
+            if !painted(mesh, index, colour) {
+                continue;
+            }
+            let [a, b, c] = *corners;
+            let det = (b[2] - c[2]) * (a[0] - c[0]) + (c[0] - b[0]) * (a[2] - c[2]);
+            if det.abs() < 1e-6 {
+                continue;
+            }
+            let l1 = ((b[2] - c[2]) * (at[0] - c[0]) + (c[0] - b[0]) * (at[1] - c[2])) / det;
+            let l2 = ((c[2] - a[2]) * (at[0] - c[0]) + (a[0] - c[0]) * (at[1] - c[2])) / det;
+            let l3 = 1.0 - l1 - l2;
+            if l1 >= 0.0 && l2 >= 0.0 && l3 >= 0.0 {
+                let y = l1 * a[1] + l2 * b[1] + l3 * c[1];
+                best = Some(best.map_or(y, |b| b.max(y)));
+            }
+        }
+        best
+    }
+
+    #[test]
+    fn no_bank_covers_the_local_road() {
+        // Along the local road's whole length no grass surface rises over its paving.
+        let h = X_LONG[1];
+        let mesh = exact_mesh(X_LONG, 2000);
+        for step in 31..97u16 {
+            let z = f32::from(step) / 100.0;
+            let at = plan_of(X_LONG, (LOCAL_X, z, 0.0));
+            let height = surface_height(&mesh, swatch::GRASS, at) / h;
+            assert!(
+                height <= 0.04,
+                "grass {height} H over the local road at z share {z}"
+            );
+        }
+    }
+
+    #[test]
+    fn the_slip_road_has_no_gap_at_its_bends() {
+        // Round each interior station, every point inside the road's width is paved.
+        let size = X_LONG;
+        let mesh = exact_mesh(size, 2000);
+        for (i, &point) in SLIP.iter().enumerate().take(SLIP.len() - 1).skip(1) {
+            let centre = plan_of(size, point);
+            for degrees in 0..360u16 {
+                let angle = f32::from(degrees).to_radians();
+                let at = [centre[0] + 2.0 * angle.cos(), centre[1] + 2.0 * angle.sin()];
+                assert!(
+                    surface(&mesh, swatch::ROAD, at).is_some(),
+                    "a gap in the slip road at station {i}, {degrees} degrees round it"
+                );
+            }
         }
     }
 }
