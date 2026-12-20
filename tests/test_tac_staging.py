@@ -142,7 +142,7 @@ def test_stage_play_finds_the_engine_files_when_the_film_is_outside_a_game_tree(
 def test_stage_lives_under_the_data_root_with_conf_and_mount_together(
     staged_repo: StagedRepo,
 ) -> None:
-    """dosbox-automation refuses a mount under the checkout, so conf and mount share a stage."""
+    """dosbox-automation refuses a mount far from its conf, so conf and mount share a stage."""
     staged = staging.stage_film(staged_repo.film)
 
     assert staged.mount.name == "mount"

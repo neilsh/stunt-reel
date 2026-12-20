@@ -41,7 +41,7 @@ pub struct FrameReport {
     /// Fade level the film authored at this tick, when a sidecar was present.
     #[serde(default)]
     pub authored_fade_level: Option<f32>,
-    /// Whether the frame reached the fade floor.
+    /// Whether the frame reached the fade floor and has at least one SSIM window.
     #[serde(default)]
     pub scored: Option<bool>,
 }

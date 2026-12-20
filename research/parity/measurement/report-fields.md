@@ -35,7 +35,7 @@ The structs are `Report` and `FrameReport` in [`crates/stunt-parity/src/report.r
 | `mean_index_agreement_scored` | number or null | Mean of `index_agreement` over scored frames (each over its frame's non-overlay pixels). |
 | `mean_loss_by_class_scored` | object or null | Mean SSIM loss per layer class over scored frames; keys are the classes below. |
 | `mean_loss_by_shape_scored` | object or null | The `props` entry of `mean_loss_by_class_scored` split by prop shape: each key is a prop's `shape_id` ([Shape](../../../GLOSSARY.md)), each value the mean over scored frames of the share of each SSIM window's loss that falls on that shape's pixels; a key `unattributed` holds props pixels that carry no shape. The values sum to `mean_loss_by_class_scored.props` within 1e-6. Null when the render's `render.json` lists no `shapes.zst` (one the Python writer wrote; a file it does not list is not read) or no frame is scored; absent in older reports, which read as null. |
-| `scored_frames` | number | Frames whose `scored` is true: authored fade at or above the floor, or no authored fade. |
+| `scored_frames` | number | Frames whose `scored` is true: authored fade at or above the floor, or no authored fade, and at least one SSIM window survives. |
 | `excluded_frames` | number | Matched frames whose authored fade is below the floor or that have no SSIM window (reported, not scored). `frames` = `scored_frames` + `excluded_frames`. |
 | `credits_missing_frames` | number, optional | Matched frames whose render record says the film shows credits but whose render drew no credits pixel (no `PFONT.BIN`, or a drawing fault); their captured ink is still scored. At most `frames`; absent in older reports (read as 0). |
 | `adapter` | object or null, optional | The adapter the render was drawn on, from `render.json`: `name` as its driver reports it and `class` `hardware` or `cpu`. Null when the render does not record one; absent in older reports. |
@@ -59,7 +59,7 @@ The structs are `Report` and `FrameReport` in [`crates/stunt-parity/src/report.r
 | `loss_by_class` | object or null | This frame's SSIM loss split by layer class; keys are the classes below. |
 | `fade_level` | number or null | Fade level measured from the captured palette (about 1.0 when unfaded). |
 | `authored_fade_level` | number or null | Fade level the film authored at this tick, when the render recorded it. |
-| `scored` | bool or null | True when `authored_fade_level` reaches `min_fade_level`, or when it is null (no authored entry); the measured `fade_level` is only a cross-check (ADR 0005). Scored frames count in the `*_scored` means. |
+| `scored` | bool or null | True when `authored_fade_level` reaches `min_fade_level`, or when it is null (no authored entry), and at least one SSIM window survives; the measured `fade_level` is only a cross-check (ADR 0005). Scored frames count in the `*_scored` means. |
 <!-- /fields -->
 
 **`i6_gate`** of `report.json`:

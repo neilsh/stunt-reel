@@ -274,7 +274,7 @@
           "minimum": 0
         },
         "scored": {
-          "description": "Whether the frame reached the fade floor.",
+          "description": "Whether the frame reached the fade floor and has at least one SSIM window.",
           "type": [
             "boolean",
             "null"
