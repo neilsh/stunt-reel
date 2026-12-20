@@ -10,6 +10,7 @@ from __future__ import annotations
 import os
 import shutil
 import subprocess
+import sys
 from typing import TYPE_CHECKING
 
 from stunt_reel.dataroot import (
@@ -19,6 +20,7 @@ from stunt_reel.dataroot import (
     REPO_ROOT,
     VENV_DIRNAME,
     SharedDataError,
+    cache_root,
     convert_layout,
     corpus_root,
     data_root,
@@ -26,7 +28,11 @@ from stunt_reel.dataroot import (
     is_placeholder,
     require_corpus,
 )
+from stunt_reel.integrity_label import checkout_label_paths, first_low_label, low_label_message
 from stunt_reel.worktree_ensure import _ensure
+
+#: Whether this host is Windows; a seam for tests.
+IS_WINDOWS = sys.platform == "win32"
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -58,6 +64,14 @@ def _uv_sync() -> int:
     )
     if result.returncode != 0:
         print(f"  ! uv sync failed (exit {result.returncode})")
+        if IS_WINDOWS:
+            try:
+                low = first_low_label(checkout_label_paths(cache_root().parent, REPO_ROOT))
+            except OSError, ValueError:
+                # An unreadable .git file or path must not mask uv sync's exit code.
+                low = None
+            if low is not None:
+                print(f"  ! {low_label_message(low)}")
     return int(result.returncode)
 
 

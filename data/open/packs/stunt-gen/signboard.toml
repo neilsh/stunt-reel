@@ -1,4 +1,16 @@
 [[recipe]]
+id = 0x05F7                    # dark scoreboard on two legs with pennant masts, twin of 0x3F38 (#2345)
+recipe = "signboard"
+yaw = 0
+params = { kind = "scoreboard", features = ["pennants"] }
+
+[[recipe]]
+id = 0x05F8                    # far twin of 0x05F7 (#2345)
+recipe = "signboard"
+yaw = 0
+params = { kind = "scoreboard", features = ["pennants"] }
+
+[[recipe]]
 id = 0x3F38                    # green scoreboard on two tall legs with pennants (#2341)
 recipe = "signboard"
 yaw = 0

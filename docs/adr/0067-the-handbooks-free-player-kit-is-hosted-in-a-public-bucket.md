@@ -35,7 +35,7 @@ Once a loader reads the island from the image, the kit's files (the player's ima
   Fetching it needs no credentials: a plain HTTPS download from the site, checked against the pin, unpacked into `<data root>/playone-dist/`; a cloud session, which cannot reach the site, reads the private bucket with its own credentials instead.
   Taking the kit down is a site deploy without it and deleting its object, with no git history to rewrite; this departs from ADR 0039's rule that objects are never deleted, for this object only.
 * **The real island when the kit is present.**
-  `stuntreel` reads the island from the kit's `PLAYONE.EXE` when it finds `<data root>/playone-dist/`, or the image or zip `--player` names; without the kit, or with `--open-models`, it uses the clean-room island and props.
+  `stuntreel` reads the island from the kit's `PLAYONE.EXE` when it finds `<data root>/playone-dist/`, or the `PLAYONE.EXE` that `--player` names; without the kit, or with `--open-models`, it uses the clean-room island and props.
 * **Tests stay synthetic.**
   No test reads the kit; tests of the image reader use a synthetic tree and anchor fixture.
 

@@ -44,6 +44,36 @@ id = 0x020F
 id = 0x0210
 
 [[prop]]
+id = 0x021D
+min = [-30.0, 0.0, -30.0]
+max = [30.0, 0.0, 30.0]
+flat = true
+
+[[prop]]
+id = 0x0234
+solid = true
+
+[[prop]]
+id = 0x0239
+solid = true
+
+[[prop]]
+id = 0x023E
+solid = true
+
+[[prop]]
+id = 0x0246
+solid = true
+
+[[prop]]
+id = 0x024F
+solid = true
+
+[[prop]]
+id = 0x0251
+solid = true
+
+[[prop]]
 id = 0x0261
 solid = true
 generator = "sphere"
@@ -52,6 +82,34 @@ generator = "sphere"
 id = 0x0263
 solid = true
 generator = "barn:open"
+
+[[prop]]
+id = 0x0266
+solid = true
+
+[[prop]]
+id = 0x0269
+solid = true
+
+[[prop]]
+id = 0x026A
+solid = true
+
+[[prop]]
+id = 0x026B
+solid = true
+
+[[prop]]
+id = 0x026D
+solid = true
+
+[[prop]]
+id = 0x026F
+solid = true
+
+[[prop]]
+id = 0x0271
+solid = true
 
 [[prop]]
 id = 0x0290
@@ -162,6 +220,20 @@ solid = true
 generator = "lot:house:2"
 
 [[prop]]
+id = 0x035C
+solid = true
+
+[[prop]]
+id = 0x0376
+solid = true
+
+[[prop]]
+id = 0x0377
+min = [-64.0, 0.0, -80.0]
+max = [64.0, 0.0, 80.0]
+flat = true
+
+[[prop]]
 id = 0x03F3
 solid = true
 generator = "hedge"
@@ -170,6 +242,10 @@ generator = "hedge"
 id = 0x03F6
 solid = true
 generator = "hedge"
+
+[[prop]]
+id = 0x03F8
+solid = true
 
 [[prop]]
 id = 0x0410
@@ -183,6 +259,10 @@ generator = "ground:slab:stone"
 [[prop]]
 id = 0x0453
 generator = "ground:slab:stone"
+
+[[prop]]
+id = 0x0463
+solid = true
 
 [[prop]]
 id = 0x046A
@@ -229,6 +309,10 @@ generator = "ground:slab:olive"
 id = 0x05C9
 solid = true
 generator = "hedge"
+
+[[prop]]
+id = 0x05F8
+solid = true
 
 [[prop]]
 id = 0x0607
@@ -418,16 +502,6 @@ generator = "lot:house"
 id = 0x0754
 solid = true
 generator = "sphere"
-
-[[prop]]
-id = 0x0780
-solid = true
-generator = "lot:house"
-
-[[prop]]
-id = 0x0784
-solid = true
-generator = "lot:house"
 
 [[prop]]
 id = 0x079B
@@ -1038,7 +1112,6 @@ solid = true
 [[prop]]
 id = 0x4022
 solid = true
-generator = "landmark:stadium"
 
 [[prop]]
 id = 0x4023
@@ -1127,12 +1200,10 @@ solid = true
 [[prop]]
 id = 0x405B
 solid = true
-generator = "landmark:hall:columns"
 
 [[prop]]
 id = 0x405C
 solid = true
-generator = "landmark:ring:5"
 
 [[prop]]
 id = 0x4063
@@ -1207,12 +1278,10 @@ generator = "landmark:stones"
 [[prop]]
 id = 0x4080
 solid = true
-generator = "landmark:shells"
 
 [[prop]]
 id = 0x4081
 solid = true
-generator = "landmark:hall:dome"
 
 [[prop]]
 id = 0x4089

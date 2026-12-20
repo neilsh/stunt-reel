@@ -39,7 +39,7 @@ https://github.com/user-attachments/assets/247e58bd-f4c1-44cb-9f64-92ccfcba8f1f
 | Native renderer (`stuntreel`) | Plays the demo films `CTRY.FLM` and `INTRO.FLM` at 50 Hz with a free camera. Terrain colours, some actor placement and level of detail do not yet match the original. |
 | glTF export | Shapes and single film frames. |
 | Parity loop | Scores rendered frames against frames captured from the original player, by the method in [`research/parity/measurement/method.md`](research/parity/measurement/method.md). |
-| Platforms | The build and test gate runs on Linux, macOS and Windows. Capture and parity need Windows, dosbox-automation and your own copy of the demo. |
+| Platforms | The build and test gate runs on Linux, macOS and Windows. Capture needs dosbox-automation (Windows locally, Linux in a cloud session) and your own copy of the demo; parity also needs a capture. |
 | Not planned | The interactive flight simulator and authoring tools (`STUNT.EXE`); audio output is deferred. See [`docs/SPEC.md`](docs/SPEC.md#21-explicit-scope-boundaries--non-goals). |
 
 ---
@@ -95,7 +95,7 @@ This is an unofficial, non-commercial research and preservation project: it is n
 
 The game's executables and data files are not part of this repository.
 `corpus/` is gitignored and every test runs offline against synthetic fixtures; you must supply your own lawfully obtained copy of any retail files.
-Two small game-derived tables are committed as documented exceptions because the renderer needs them for format fidelity — the 256-entry master palette (768 bytes) and an 18-entry SOD scale table — as are three small data files for a clean-room open-model island (`data/open/`); all are credited and described in [`NOTICE.md`](NOTICE.md).
+Two small game-derived tables are committed as documented exceptions because the renderer needs them for format fidelity — the 256-entry master palette (768 bytes) and an 18-entry SOD scale table — as are the small data files for a clean-room open-model island (`data/open/`); all are credited and described in [`NOTICE.md`](NOTICE.md).
 Quoted manual text and cited community research remain under their original terms.
 
 See [`NOTICE.md`](NOTICE.md) for provenance and third-party credits, and [License](#license) for the licence split.

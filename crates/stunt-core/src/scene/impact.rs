@@ -202,7 +202,7 @@ pub struct ImpactDraw {
     pub source: super::DrawSource,
     /// The impact.
     pub impact: Impact,
-    /// Ticks since it hit, 0 to [`IMPACT_LIFE_TICKS`].
+    /// Ticks since it hit, from 0 up to but not including [`IMPACT_LIFE_TICKS`].
     pub age: f32,
     /// The ground round it.
     pub ground: super::BlastGround,

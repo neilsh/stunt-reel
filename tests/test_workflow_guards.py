@@ -14,6 +14,7 @@ The CodeQL workflow is pinned the same way (#2601): a pull-request trigger to
 
 from __future__ import annotations
 
+import ast
 import re
 from pathlib import Path
 
@@ -63,6 +64,21 @@ def test_project_sync_secret_job_runs_only_on_main() -> None:
     sync = _job(PROJECT_SYNC, "sync")
     assert _job_if(sync) == _MAIN, "project-sync's secret job is guarded to main"
     assert "GH_TOKEN: ${{ secrets.PROJECT_TOKEN }}" in sync
+
+
+def test_project_sync_scripts_parse_on_the_runners_python3() -> None:
+    """The sync job runs its checked-out scripts with ubuntu-latest's stock ``python3``.
+
+    No setup step puts Python 3.15 first, so the stock interpreter (3.12) must parse them.
+    ``lazy from`` is PEP 810 syntax from 3.15, and ``ast.parse(feature_version=(3, 12))`` does
+    not reject it, so the text is also checked for it (#2866).
+    """
+    scripts = re.findall(r"^\s+(python/scripts/\S+\.py)$", PROJECT_SYNC, re.MULTILINE)
+    assert "python/scripts/gh_api.py" in scripts
+    for script in scripts:
+        source = (REPO_ROOT / script).read_text(encoding="utf-8")
+        assert re.search(r"^\s*lazy\s+(from|import)\b", source, re.MULTILINE) is None, script
+        ast.parse(source, filename=script, feature_version=(3, 12))
 
 
 def test_pages_r2_staging_steps_run_only_on_main() -> None:

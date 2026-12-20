@@ -110,10 +110,6 @@ pub enum Kind {
     NotchedOffice,
     /// An office around three sides of a court, open to the east.
     CourtOffice,
-    /// The United Nations General Assembly complex: a block with a drum rising from it, a low fan-shaped hall, and a wing; the `half_drum` feature makes the drum half-round.
-    Assembly,
-    /// The Secretariat: a tall glazed slab, with a small plant cap centred on the top.
-    Secretariat,
     /// A garage beside a low slab and a red sign plate (#2576).
     Garage,
     /// A small lean-to on a pale pad (#2576).
@@ -124,12 +120,8 @@ pub enum Kind {
     Plant,
     /// A long low pale hall with a green window band and a blue dome on a red rim (#2334).
     DomedHall,
-    /// An adobe mission: an arcaded range, a bell tower and a chapel with a small dome (#2334).
-    Mission,
     /// An olive-tan hipped hall with a colonnaded front and a wing carrying a needle spire (#2334).
     SpiredHall,
-    /// A white mansion with a blue-columned portico and a roof lantern (#2334).
-    ColonnadeHall,
     /// An octagonal kiosk on a plinth with a dark band, a low roof and a cupola (#2334).
     Rotunda,
 }
@@ -184,8 +176,6 @@ pub enum Feature {
     Lawn,
     /// Paving round the building, which stands on part of its box; with `lawn`, half of each.
     Plaza,
-    /// The assembly's drum is a half-round, not an octagon; other kinds ignore it.
-    HalfDrum,
     /// The tallest body ends in a low pyramid roof, set back from a wider shoulder (#2521).
     PyramidTop,
     /// The tallest body is set back to about half the footprint of a wider shoulder below it (#2521).
@@ -216,7 +206,6 @@ impl Recipe for Building {
 
     fn build(p: &KindParams, site: &Site, m: &mut Model) {
         masses::build(&design(p, site), site, m);
-        landmark::extras(p.kind, frame(p, site), site, m);
     }
 }
 
@@ -374,14 +363,10 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Kiosk => block::kiosk(f, site, &mut r),
         Kind::NotchedOffice => block::notched_office(f, site, &mut r),
         Kind::CourtOffice => block::court_office(f, site, &mut r),
-        Kind::Assembly => block::assembly(f, site, &mut r, p.features.contains(&Feature::HalfDrum)),
-        Kind::Secretariat => block::secretariat(f, site, &mut r),
         Kind::Turret => block::turret(f, site, &mut r),
         Kind::Plant => block::plant(f, site, &mut r),
         Kind::DomedHall => landmark::domed_hall(f),
-        Kind::Mission => landmark::mission(f),
         Kind::SpiredHall => landmark::spired_hall(f),
-        Kind::ColonnadeHall => landmark::colonnade_hall(f),
         Kind::Rotunda => landmark::rotunda(f),
         Kind::Garage => variants::garage(f, site, &mut r),
         Kind::LeanTo => variants::lean_to(f, site, &mut r),
@@ -579,7 +564,6 @@ const fn rise(feature: Feature) -> f32 {
         Feature::BladeSign
         | Feature::Marquee
         | Feature::ChequerRoof
-        | Feature::HalfDrum
         | Feature::PyramidTop
         | Feature::NarrowTop
         | Feature::Lawn
@@ -1428,7 +1412,7 @@ mod tests {
         r#"{ kind = "castle", style = "classical", features = ["twin_towers", "clock"] }"#,
     ];
 
-    const KINDS: [Kind; 36] = [
+    const KINDS: [Kind; 34] = [
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
@@ -1459,8 +1443,6 @@ mod tests {
         Kind::Pier,
         Kind::NotchedOffice,
         Kind::CourtOffice,
-        Kind::Assembly,
-        Kind::Secretariat,
         Kind::Turret,
         Kind::Plant,
         Kind::Garage,
@@ -1481,7 +1463,7 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 16] = [
+    const FEATURES: [Feature; 15] = [
         Feature::Lawn,
         Feature::Plaza,
         Feature::TwinTowers,
@@ -1495,7 +1477,6 @@ mod tests {
         Feature::BladeSign,
         Feature::Marquee,
         Feature::ChequerRoof,
-        Feature::HalfDrum,
         Feature::PyramidTop,
         Feature::NarrowTop,
     ];
@@ -1544,12 +1525,7 @@ mod tests {
     fn landmark_kinds_fill_their_box_within_budget_and_repeat() {
         let cases = [
             case("domed-hall", r#"{ kind = "domed_hall" }"#),
-            case("mission", r#"{ kind = "mission" }"#),
             case("spired-hall", r#"{ kind = "spired_hall" }"#),
-            case(
-                "colonnade-hall",
-                r#"{ kind = "colonnade_hall", features = ["mast"] }"#,
-            ),
             case("rotunda", r#"{ kind = "rotunda" }"#),
         ];
         check_recipe::<Building>(
@@ -1564,49 +1540,8 @@ mod tests {
     }
 
     #[test]
-    fn the_mission_keeps_its_tower_at_one_end_of_its_long_axis() {
-        for (size, long_x) in [([30.0, 10.0, 12.0], true), ([12.0, 10.0, 30.0], false)] {
-            for front in [None, Some(Side::N)] {
-                let p = KindParams {
-                    kind: Kind::Mission,
-                    front,
-                    style: None,
-                    features: Vec::new(),
-                };
-                let site = Site {
-                    size,
-                    seed: 0,
-                    budget: 2000,
-                };
-                let b = design(&p, &site);
-                let tower = b
-                    .masses
-                    .iter()
-                    .max_by(|a, c| (a.y0 + a.h).total_cmp(&(c.y0 + c.h)))
-                    .expect("the mission has masses");
-                let [x0, z0, x1, z1] = tower.rect;
-                let at = if long_x {
-                    f32::midpoint(x0, x1)
-                } else {
-                    f32::midpoint(z0, z1)
-                };
-                assert!(
-                    !(0.25..=0.75).contains(&at),
-                    "{size:?} {front:?}: tower centre at {at} along the long axis"
-                );
-            }
-        }
-    }
-
-    #[test]
     fn landmark_kinds_design_valid_buildings() {
-        for kind in [
-            Kind::DomedHall,
-            Kind::Mission,
-            Kind::SpiredHall,
-            Kind::ColonnadeHall,
-            Kind::Rotunda,
-        ] {
+        for kind in [Kind::DomedHall, Kind::SpiredHall, Kind::Rotunda] {
             for size in [
                 [10.0, 3.0, 6.0],
                 [6.0, 3.0, 10.0],

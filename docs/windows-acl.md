@@ -28,7 +28,11 @@ Under Windows Mandatory Integrity Control, a new process gets the minimum of the
 `icacls <path>` shows `Mandatory Label\Low Mandatory Level` on a labeled file or directory.
 `whoami /groups` shows the current process token's mandatory label.
 `mise run doctor` reads the shared `bin` shims' labels with `icacls` (`cargo.exe`, then `rustup.exe`) and, on a parsed Low label, reports `missing cargo: <selected cargo> cannot use shared shim <primary>/.cache/cargo/bin/cargo.exe (Mandatory Label\Low Mandatory Level); repair: docs/windows-acl.md` and exits 1 in both plain and `--cloud` modes.
-Absent cargo, an absent shared shim, a non-Windows host, or an `icacls` error does not fail the cargo check.
+It also probes the primary checkout root, `<primary>/.cache/uv` and this checkout's `.venv`, in that order, and on the first Low label reports `missing checkout: <path> carries Mandatory Label\Low Mandatory Level; repair: docs/windows-acl.md` and exits 1 in both modes.
+Absent cargo, an absent shared shim or checkout path, a non-Windows host, or an `icacls` error does not fail either check.
+`mise run ensure`, which the Rust-building tasks and some other `mise.toml` tasks depend on, probes the same paths on Windows (the checkout paths, then the shims) and prints `! <path> carries Mandatory Label\Low Mandatory Level; see docs/windows-acl.md (owner repair)` for the first Low one.
+The label check changes no label or file, and `ensure` still exits 0 so the warning does not stop the task.
+It probes only those paths, not `<primary>/.claude` or `target/`, and a worktree made under a directory with an inheritable Low label inherits it, so check `icacls` on the worktree's parent if a fresh worktree's `uv sync` fails.
 
 ### What an agent may do
 

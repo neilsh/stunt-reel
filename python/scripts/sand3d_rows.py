@@ -29,7 +29,6 @@ OPEN = REPO_ROOT / "data/open"
 #: followed by ":", belongs to the family.
 FAMILIES: dict[str, tuple[str, ...]] = {
     "car": ("vehicle:sports", "vehicle:van", "vehicle:pickup", "vehicle:limo", "vehicle:sedan"),
-    "house": ("lot:house",),
     "tower": ("building:tower",),
     "boat": ("boat", "vehicle:sailboat", "vehicle:rowboat", "vehicle:tugboat", "vehicle:riverboat"),
 }

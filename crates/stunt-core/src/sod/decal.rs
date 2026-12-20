@@ -458,7 +458,7 @@ impl BoundsIndex {
 ///
 /// Criteria, on each polygon's [`front_normal`]:
 /// 1. Parallel unit normals: `dot(n_a, n_b) >= 1.0 - normal_tol`
-/// 2. Identical plane distance: `|dot(n_a, v_a0) - dot(n_b, v_b0)| < plane_tol`
+/// 2. Identical plane distance: `|dot(n_a, v_a0) - dot(n_b, v_b0)| <= plane_tol`
 /// 3. Spatial bounding box overlap within `plane_tol`.
 #[cfg(test)]
 #[must_use]

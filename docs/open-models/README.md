@@ -18,6 +18,8 @@ Per-family detail stays in the family's issue or work folder, not here.
 
 A model is the same kind of object as the game shape, keeps its general dimensions and fits the same basic description, but it need not match the shape exactly.
 A little different or more detailed is preferred: spend spare triangles on detail the game leaves out, rather than on copying its faces.
+Avoid blocky models: an organic or curved subject (an animal, a rounded prop) does not take a plain box silhouette when its triangle budget allows more.
+Other objects that are not boxy buildings prefer facets and angles (tapers, wedges, chamfers, angled planes) to stacked axis-aligned boxes.
 Grade kind and silhouette, not sameness, with the #2272 rubric (two notes added by the #2559 sample): `wrong-look` is a clear miss in outline, colour family or pattern, or a missing notable detail of the game shape; a different colour, layout or roof is not one when the kind reads the same.
 The blind grade adds `too-close`: ours reads as a copy (same masses, roofs and colours on the same parts) and `same-lettering` (the game's own words on a sign), each of which fails the row; only Neil's recorded answer waives `too-close`, while `same-lettering` takes a written reason (#2559).
 
@@ -66,6 +68,7 @@ New procedural families and reusable parts belong in [`crates/stunt-gen/`](../..
 Each rule above and where it was decided or proved:
 
 - **Likeness:** Neil, 2026-12-11, for the sand3d families (the tower family's [PR 2440](https://github.com/neilsh/stunt-reel/pull/2440) applies it); the #2272 audit graded 947 of 2,071 rows wrong (818 `wrong-look`, 129 `wrong-kind`; generator retro R1, #2506). _Source: [#2272 audit](../../work/2026-12/2272_open-model-audit/README.md)._
+- **Avoid blocky models:** Neil, 2026-12-19: the horse `0x3B10` should be less blocky and we should avoid making objects blocky in general ([#2361 decisions](https://github.com/neilsh/stunt-reel/issues/2361#issuecomment-7874110024)); he also said, in the project thread that day, that he prefers facets and angles to boxy blocks.
 - **Colour:** `the_darkest_browns_snap_blue_on_the_island`; the anchors and who picked each are in `palette.toml`'s header.
 - **One family first:** generator retro R3 (#2508, Neil 2026-12-12); the example is the `stunt-gen` tree spike [#2449](https://github.com/neilsh/stunt-reel/issues/2449) and its [go](https://github.com/neilsh/stunt-reel/issues/2449#issuecomment-7644227284); the counter-example is sand3d, five templates in one day, then paused (#2508).
 - **Three sample rows:** retro 2026-12-17 item 3 (Neil chose "sample three rows first"), [#2740](https://github.com/neilsh/stunt-reel/issues/2740); the counter-example is PRs 2546 and 2549, 99 block-building rows merged before Neil saw their sheets, redone in #2559.

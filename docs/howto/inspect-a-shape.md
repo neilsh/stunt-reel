@@ -11,6 +11,7 @@ cargo run -p stunt-cli -- sod-trace --archive "<data root>/corpus/stisldem/VAULT
 ## Draw its views
 
 Draw orthographic top, side and front views of an archive's shapes, one `<ID>.png` each, with `manifest.json` recording each shape's geometry hash.
+`--views` also takes `back`, which looks from −z (a sign's far face, lettering included), and `iso`, a three-quarter view from (+x, +y, +z) that shows a prop's depth; `mise run prop-sheet -- --ids 0x0390 --views front,back` passes them through.
 `SUPERSET.ALL` is built by `mise run superset-all`, which needs the full game in the corpus:
 
 ```powershell

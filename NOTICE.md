@@ -37,7 +37,7 @@ The repository commits the films' hashes and facts about them (`data/films/`), n
 
 ## Game-derived data
 
-Two small tables are committed because the renderer needs them for format fidelity, and six small data files so the stock films can play without the game's island and shapes.
+Two small tables are committed because the renderer needs them for format fidelity, and the small data files listed below so the stock films can play without the game's island and shapes.
 The tables, the first five data files and the values the last three entries list, read from game shapes' faces into open-model rows under the [provenance rule](docs/open-models/provenance.md), are game-derived and are not relicensed by this project:
 
 - `MODE_13H_PALETTE` (768 bytes: 256 RGB triples), the Stunt Island master palette (240 scene entries + 16 UI entries).
@@ -57,7 +57,7 @@ The tables, the first five data files and the values the last three entries list
 - `data/open/hills.toml` (#1928), one row per `OP_TAP` hill shape (14): the indices into PLAYONE's anchor table that the shape's `OP_TAP` loads and the palette index of its first face, both read with `stuntreel sod-trace`; the owner confirmed these (2026-12-07). It holds no coordinates, faces or bytes of a game file; the sheets drawn from those anchors are ours (`world::OpenHill`), and the anchors themselves come from the user's own kit `PLAYONE.EXE` at run time.
 - `data/open/planes.toml` (#1884) is ours: for each plane shape reference, the real aircraft we judged it depicts and our own part parameters (wing count, sweep, engines, paint ramps and so on) as shares of that shape's `props/` box or of its open model fuselage and wings (#1905), chosen by eye from renders of the shapes; no vertex, face or colour in it was read from a game file, and no tool extracts them.
   A row replaces the shape's `prop` or `jet` preset, so a shape the census calls `jet` may still draw with a propeller.
-- `data/open/palette.toml` (#1949) is ours: 18 anchor colours picked by hand in the style of the Kenney packs, which the open-model island recolours the scene palette entries toward; no colour in it was read from a game file.
+- `data/open/palette.toml` (#1949) is ours: 22 anchor colours picked by hand in the style of the Kenney packs, which the open-model island recolours the scene palette entries toward; no colour in it was read from a game file.
 - `data/films/catalogue.csv`, `sources.toml` and `loads.csv` (#2413) are facts about the community and retail film files, like the archive manifests below: each film's sha256, sizes, file and folder names, its length and event counts, and the stock shape ids it binds, read by `stuntreel film-catalogue` from the user's own corpus; `sources.toml` quotes a few words of some films' credits as the evidence for sorting them, and `loads.csv` is our own sweep's result.
   They hold no film bytes, and no creator names.
 - `data/open/packs/stunt-gen/tree.toml` (#2449), the 134 tree rows, drafted by the spike's `draft_rows.py` from sand3d tree rows measured off the game shapes' faces, which #2507 deleted.
@@ -67,7 +67,7 @@ The tables, the first five data files and the values the last three entries list
   Each `rise`, how far a piece's box reaches above its road's high end (room for its rails or posts), was read off the same faces in centimetres, and each dirt ramp's `front`, the side it rises toward, off its slope.
   Four values in `crates/stunt-gen/src/recipes/ramp.rs` come from game faces: `DECK_UNDER`, 0.78, the share of 0x0417's box height its deck's underside stands at; `DECK_DEPTH`, 0.06, the share of 0x0460's box height its deck and road take; `KICK`, 2/3, the share of 0x036C's run its slope takes before its flat top; and `EARTH`, a dark brown between the two dirt ramps' earth colours.
   The owner approved keeping these values (2026-12-20); the rows hold no vertices or faces, and their game-read values are face and axis letters, sides, spans in 48ths of a box side and heights in centimetres.
-- `assets/packs/sand3d/rows/house.toml`, `tower.toml` and `boat.toml` (#2406): the house and tower rows' pieces, each a kind of piece, a box in fractions of the prop's box and a colour, were drafted from dumps of the game shapes' faces (`stuntreel export-gltf`, each face's extent and colour as box fractions) and then corrected by eye on the sheets; the boat rows' colours were read from the game shapes' faces, and the boat template's per-kind piece tables were drafted beside per-mesh dumps of the same kind.
+- `assets/packs/sand3d/rows/tower.toml` and `boat.toml` (#2406): the tower rows' pieces, each a kind of piece, a box in fractions of the prop's box and a colour, were drafted from dumps of the game shapes' faces (`stuntreel export-gltf`, each face's extent and colour as box fractions) and then corrected by eye on the sheets; the boat rows' colours were read from the game shapes' faces, and the boat template's per-kind piece tables were drafted beside per-mesh dumps of the same kind.
   The owner approved listing them here (2026-12-12); each family's port to `stunt-gen` (#2514) redrafts its rows by kind and box.
   The `car` rows' styles and colours were chosen by eye from the sheets. _Source: [#2507 provenance check](work/2026-12/2507_open-model-provenance/README.md#provenance-check)._
 

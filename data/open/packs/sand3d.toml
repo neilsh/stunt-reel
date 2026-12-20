@@ -6,38 +6,6 @@
 keep_orientation = true
 
 [[asset]]
-id = 0x0469
-models = ["sand3d/glb/0469.glb"]
-
-[[asset]]
-id = 0x046A
-models = ["sand3d/glb/046a.glb"]
-
-[[asset]]
-id = 0x046B
-models = ["sand3d/glb/046b.glb"]
-
-[[asset]]
-id = 0x046C
-models = ["sand3d/glb/046c.glb"]
-
-[[asset]]
-id = 0x04D7
-models = ["sand3d/glb/04d7.glb"]
-
-[[asset]]
-id = 0x04D8
-models = ["sand3d/glb/04d8.glb"]
-
-[[asset]]
-id = 0x0780
-models = ["sand3d/glb/0780.glb"]
-
-[[asset]]
-id = 0x0784
-models = ["sand3d/glb/0784.glb"]
-
-[[asset]]
 id = 0x07E3
 models = ["sand3d/glb/07e3.glb"]
 

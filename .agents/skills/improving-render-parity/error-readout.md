@@ -11,7 +11,7 @@ The categories are `research/parity/error-categories.toml`.
 Each one's `look` names the panel a grader reads first for it, and the brief lists the categories under those panels (close-up, overlay, index map, then capture and render), so changing a `look` changes the categories digest and starts a new readout series (#1462).
 
 ```
-- [ ] 1. Render the film on lavapipe (`mise run parity -- --films <film> --software-only`, or `mise run batch-parity -- --only <film>` for a batch film run from WSL, since batch-parity has no software-only flag; [`render-on-lavapipe.md`](../../../docs/howto/render-on-lavapipe.md)); a GPU render is not the baseline's class, and `errors-make` and `errors-score` read this render, failing with "has no render.json" when it is missing
+- [ ] 1. Render the film on lavapipe (`mise run parity -- --films <film> --software-only`, or `mise run batch-parity -- --only <film> --software-only` for a batch film run from WSL; [`render-on-lavapipe.md`](../../../docs/howto/render-on-lavapipe.md)); a GPU render is not the baseline's class, and `errors-make` and `errors-score` read this render, failing with "has no render.json" when it is missing
 - [ ] 2. mise run parity-bench -- errors-make --film <film>   (12 sheets, brief.md and brief-2.md)
 - [ ] 3. Dispatch two `light`-model subagents at once (`Haiku` on Claude Code, `Gemini 4 Hydrogen` on Antigravity), one per brief; each one's whole prompt: "Read build/parity/bench/<film>/errors/<brief>: it is your whole instruction"
 - [ ] 4. mise run parity-bench -- errors-disputes --film <film>
