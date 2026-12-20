@@ -333,7 +333,7 @@ The **authored fade level** is the same ratio taken from the film's own brightne
 _Avoid_: brightness, exposure
 
 **Sky band**: One of the palette indices 224 to 238, and `0xD0` below the last, that `PLAYONE.EXE`'s sky drawer paints the sky with, each band bounded by straight screen lines parallel to the horizon.
-Every captured pixel in 227 to 238 is sky; shapes paint 224 to 226 and `0xD0` too, so those count as sky only by position, and the scorer counts `0xD0` as geometry.
+Every captured pixel in 227 to 238 is sky; shapes paint 224 to 226 and `0xD0` too, so those count as sky only by position (a `0xD0` run is sky only with counted sky directly above it).
 _Avoid_: sky index, clear colour (the render's framebuffer clear)
 
 **Scored frame**: A captured frame that enters a mean: matched to a render at its render tick, not excluded by the fade floor or the UI overlay.

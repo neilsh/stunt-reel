@@ -275,7 +275,7 @@ No corpus model in [`sod-opcode-coverage.md` § 3](sod-opcode-coverage.md#3-cens
 | Opcode | § 1 / § 2.5 says | si-tools reads | Source |
 | :--- | :--- | :--- | :--- |
 | `BLOKADD` (`0x0051`), `BLOKNEG` (`0x005A`) | `src, dst, count` | `count, dest/12, src/12` | `siobj_lib.cpp:900-939` |
-| `SHADES` (`0x0156`) | `count, ...triplets` | Two leading words (the first discarded, the second is the count), then 3 words per entry | `siobj_lib.cpp:1235-1244` |
+| `SHADES` (`0x0156`) | `first, count, ...triplets` (`first` is the start slot) | The same two leading words, but the first is discarded, then 3 words per entry | `siobj_lib.cpp:1235-1244` |
 
 `PERFDISK` and `SORTON`, which the corpus reaches, are settled by their handlers: its `PERFDISK` operand reading holds (row 30), its `SORTON` one does not (Ruled out).
 

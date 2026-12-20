@@ -304,7 +304,7 @@ const fn lot_hash(a: u32, b: u32) -> u32 {
 }
 
 /// Fills every whole block of `grid` with `district.lots` squared buildings, kept a street's
-/// half width plus 2 m from each street's centre line (more where `district.width` narrows it), each a model and height picked by the
+/// half width plus 3 m from each street's centre line (more where `district.width` narrows it), each a model and height picked by the
 /// lot's hash and facing the nearer street along `z`. Only an unrotated grid is filled.
 #[expect(
     clippy::cast_precision_loss,

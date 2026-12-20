@@ -15,7 +15,7 @@ Subcommands::
 
 ``run`` writes ``bench.json`` into ``--out`` and prints one row per metric: whether it passes,
 its sigma, and the drop each fault causes in sigma, then a line of the ``ssim`` recapture noise;
-``--films`` prints method.md's § 2.2.1 noise table instead. ``plant`` copies a render tree and writes the
+``--films`` prints metric-bench.md's § 2.2.1 noise table instead. ``plant`` copies a render tree and writes the
 faults over the ticks named, so a render with known errors can be scored by the real scorer.
 ``errors-make`` writes the error readout's sheets, ``ids.txt``, ``brief.md`` and ``run.json``
 into ``build/parity/bench/<film>/errors``; a Haiku subagent reads the brief and writes
@@ -96,7 +96,7 @@ def _print_rows(document: dict[str, Any]) -> None:
         print(f"{name:<16} {verdict}  sigma {shown}  " + " ".join(cells))
 
 
-#: method.md § 2.2.1's table header, Greek sigma included.
+#: metric-bench.md § 2.2.1's table header, Greek sigma included.
 NOISE_HEADER = (
     r"| Film | Paired | Identical pages | σ (`ssim`) | Median \|Δ\| | p95 | Largest \|Δ\| |"  # noqa: RUF001
     "\n|---|---|---|---|---|---|---|"
@@ -117,7 +117,7 @@ def noise_line(noise: dict[str, Any]) -> str:
 
 
 def noise_row(slug: str, noise: dict[str, Any]) -> str:
-    """One row of method.md's § 2.2.1 recapture-noise table."""
+    """One row of metric-bench.md's § 2.2.1 recapture-noise table."""
     cells = [
         f"`{slug}`",
         str(noise["paired"]),
@@ -148,7 +148,7 @@ def run(args: argparse.Namespace) -> int:
     """Run the metric bench, write ``bench.json``, and print the results.
 
     ``--film`` prints each metric's row and the noise line; ``--films`` benches each film
-    against its default recapture and prints method.md's § 2.2.1 table.
+    against its default recapture and prints metric-bench.md's § 2.2.1 table.
     """
     root = dataroot.data_root_flag(args.data_root)
     if args.film is not None:

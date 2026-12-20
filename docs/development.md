@@ -10,7 +10,7 @@ The project overview is in the [README](../README.md); contributor and agent rul
 - **[uv](https://docs.astral.sh/uv/)** (installed by `mise`, which pins the exact version; `required-version` in [`pyproject.toml`](../pyproject.toml) refuses a standalone uv older than that pin) and **Python ≥ 3.15** (mise installs the pinned interpreter; under `mise`, `[tool.uv] python-preference` keeps uv on it instead of downloading a newer one the floor allows)
 - **[ffmpeg](https://ffmpeg.org/)** on `PATH` (for `--video` export, `composite-video`, `video-derive` and `stream-encode`)
 - **[dosbox-automation](https://github.com/dosbox-automation/dosbox-automation) `0.85.1`** (a DOSBox Staging fork with a REST and Lua API; Windows x64 portable zip, or a Linux tarball in a cloud session; installed by `mise`)
-- **Java 21 (Temurin)** and **Kaitai Struct Compiler `0.11`** (managed via `mise`; needed for the `.ksy` checks: the schema contract test the gate runs, and the corpus checks)
+- **Java 21 (Temurin)** and **Kaitai Struct Compiler `0.11`** (managed via `mise`; needed for the `.ksy` checks: the gate's schema-compiling tests and the corpus checks)
 
 ---
 
@@ -29,7 +29,7 @@ It also points git's `core.hooksPath` at the committed [`.githooks/`](../.githoo
 
 > [!NOTE]
 > The quality gate (`mise run check`) runs on Linux, macOS and Windows.
-> Capture, parity and corpus workflows need dosbox-automation (Windows locally, Linux in a cloud session) and a local corpus; elsewhere you can still build, test and render from synthetic fixtures.
+> Capture and corpus workflows need dosbox-automation (Windows locally, Linux in a cloud session) and a local corpus, and parity needs a capture; elsewhere you can still build, test and render from synthetic fixtures.
 
 ### 2. dosbox-automation
 

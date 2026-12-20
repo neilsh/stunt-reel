@@ -11,7 +11,7 @@
 //! counts, `tris, near`.
 //!
 //! `--check` compares each measured row with the table's, failing for an id the table lacks and
-//! for any value past the tolerance; `--append` adds rows for ids the table lacks and leaves every existing byte as it
+//! for any field that differs (a value past the tolerance included); `--append` adds rows for ids the table lacks and leaves every existing byte as it
 //! was; otherwise the rows are printed. `--box-only` instead prints each row's first nine
 //! fields (id, res and the box values) without computing a colour family or triangle count,
 //! and never reads the table.
