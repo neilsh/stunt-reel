@@ -213,8 +213,9 @@ impl Recipe for Ramp {
             if !matches!(sides.as_slice(), [-1, 1] | [1, -1]) {
                 return refuse("an overpass's road ends lie either side of its corridor");
             }
-            // `Corridor::cut` skips a wall the road meets at a shallow angle; checked in a
-            // square box, as the rows' boxes are near square.
+            // `Corridor::cut` skips a wall the road meets at a shallow angle. `check` has no
+            // box, so this lays the route in a square nominal one; a row's own box can still
+            // differ, and `overpass` then draws nothing.
             if overpass_route(p, NOMINAL, 0.0).is_none() {
                 return refuse("an overpass's road crosses both corridor walls at a usable angle");
             }
@@ -873,7 +874,8 @@ impl Corridor {
 fn overpass(p: &Params, site: &Site, m: &mut Model) {
     let t = Heights::of(site.size[1]);
     let level = t.h - t.thick - rise(p);
-    // `check` refuses a row whose road does not cross both corridor walls.
+    // `check` refuses a row whose road does not cross both corridor walls in a square box; at
+    // this box a shallow crossing can still leave no route, and the piece draws nothing.
     let (Some([entry, exit]), Some((route, corridor, [g0, g1]))) =
         (ends(p, site.size), overpass_route(p, site.size, level))
     else {
