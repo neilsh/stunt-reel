@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from stunt_reel import dataroot, worktree_ensure, worktree_provision, worktree_reap
+from stunt_reel import dataroot, integrity_label, worktree_ensure, worktree_provision, worktree_reap
 from stunt_reel.dataroot import cache_root
 from stunt_reel.target_seed import SeedOutcome
 from stunt_reel.worktree_git import Line
@@ -36,6 +36,12 @@ pytestmark = pytest.mark.windows
 def _no_merge_driver(monkeypatch: pytest.MonkeyPatch) -> None:
     """Keeps ``ensure`` from registering the merge driver in whatever checkout a test names."""
     monkeypatch.setattr(worktree_ensure, "ensure_merge_driver", lambda _repo: [])
+
+
+@pytest.fixture(autouse=True)
+def _no_label_probe(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Keeps ``ensure`` from reading this host's integrity labels, so a Low one cannot fail a test."""
+    monkeypatch.setattr(worktree_ensure, "IS_WINDOWS", False)
 
 
 def _text(lines: list[Line]) -> str:
@@ -500,3 +506,153 @@ def test_ensure_checks_again_after_a_hooks_failure(
     worktree_ensure._ensure()
     worktree_ensure._ensure()
     assert len(calls) == 2
+
+
+def _label_probe(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, *, low: set[Path], windows: bool = True
+) -> tuple[dict[str, Path], list[Path]]:
+    """Stand in a primary checkout, its shared cache and this checkout; return the probe paths."""
+    checkout = tmp_path / "checkout"
+    primary = tmp_path / "primary"
+    paths = {
+        "root": primary,
+        "uv_cache": primary / ".cache" / "uv",
+        "venv": checkout / ".venv",
+        "cargo": primary / ".cache" / "cargo" / "bin" / "cargo.exe",
+        "rustup": primary / ".cache" / "cargo" / "bin" / "rustup.exe",
+    }
+    (checkout / "target" / "debug").mkdir(parents=True)
+    for name, path in paths.items():
+        if name in ("cargo", "rustup"):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text("", encoding="utf-8")
+        else:
+            path.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(worktree_ensure, "IS_WINDOWS", windows)
+    monkeypatch.setattr(worktree_ensure, "REPO_ROOT", checkout)
+    monkeypatch.setattr(worktree_ensure, "cache_root", lambda: primary / ".cache")
+    monkeypatch.setattr(worktree_ensure, "ensure_hooks_path", lambda _repo: [])
+    probed: list[Path] = []
+
+    def probe(path: Path) -> bool:
+        probed.append(path)
+        return path in low
+
+    monkeypatch.setattr(integrity_label, "has_low_label", probe)
+    return paths, probed
+
+
+@pytest.mark.parametrize("low_name", ["root", "uv_cache", "venv", "cargo", "rustup"])
+def test_ensure_warns_about_a_low_labelled_path_and_still_succeeds(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    low_name: str,
+) -> None:
+    paths, _probed = _label_probe(monkeypatch, tmp_path, low=set())
+    monkeypatch.setattr(integrity_label, "has_low_label", lambda path: path == paths[low_name])
+
+    assert worktree_ensure._ensure() == 0
+
+    expected = (
+        f"  ! {paths[low_name]} carries Mandatory Label\\Low Mandatory Level; "
+        "see docs/windows-acl.md (owner repair)"
+    )
+    assert capsys.readouterr().out.splitlines() == [expected]
+
+
+def test_ensure_probes_the_checkout_before_the_shims(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths, probed = _label_probe(monkeypatch, tmp_path, low=set())
+
+    worktree_ensure._ensure()
+
+    assert probed == [
+        paths["root"],
+        paths["uv_cache"],
+        paths["venv"],
+        paths["cargo"],
+        paths["rustup"],
+    ]
+
+
+def test_ensure_is_quiet_when_no_probed_path_is_low(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _label_probe(monkeypatch, tmp_path, low=set())
+
+    assert worktree_ensure._ensure() == 0
+
+    assert capsys.readouterr().out == ""
+
+
+def test_ensure_skips_a_path_that_does_not_exist(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths, probed = _label_probe(monkeypatch, tmp_path, low=set())
+    paths["venv"].rmdir()
+
+    worktree_ensure._ensure()
+
+    assert paths["venv"] not in probed
+
+
+def test_ensure_probes_nothing_off_windows(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _paths, probed = _label_probe(monkeypatch, tmp_path, low=set(), windows=False)
+
+    assert worktree_ensure._ensure() == 0
+
+    assert probed == []
+    assert capsys.readouterr().out == ""
+
+
+def test_ensure_reports_only_the_first_low_path(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    paths, _probed = _label_probe(monkeypatch, tmp_path, low=set())
+    monkeypatch.setattr(integrity_label, "has_low_label", lambda _path: True)
+
+    assert worktree_ensure._ensure() == 0
+
+    out = capsys.readouterr().out
+    assert out.count("carries Mandatory Label") == 1
+    assert str(paths["root"]) in out
+
+
+@pytest.mark.parametrize("error", [PermissionError("denied"), ValueError("bad .git")])
+def test_ensure_survives_an_unreadable_probe_path(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+    error: Exception,
+) -> None:
+    _label_probe(monkeypatch, tmp_path, low=set())
+
+    def boom() -> Path:
+        raise error
+
+    monkeypatch.setattr(worktree_ensure, "cache_root", boom)
+
+    assert worktree_ensure._ensure() == 0
+
+    assert capsys.readouterr().out == ""
+
+
+def test_ensure_is_quiet_when_icacls_cannot_run(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    real_probe = integrity_label.has_low_label
+    _label_probe(monkeypatch, tmp_path, low=set())
+    monkeypatch.setattr(integrity_label, "has_low_label", real_probe)
+
+    def missing_icacls(argv: list[str], **_kwargs: object) -> subprocess.CompletedProcess[str]:
+        raise FileNotFoundError(argv[0])
+
+    monkeypatch.setattr(subprocess, "run", missing_icacls)
+
+    assert worktree_ensure._ensure() == 0
+
+    assert capsys.readouterr().out == ""

@@ -30,6 +30,9 @@ Under Windows Mandatory Integrity Control, a new process gets the minimum of the
 `mise run doctor` reads the shared `bin` shims' labels with `icacls` (`cargo.exe`, then `rustup.exe`) and, on a parsed Low label, reports `missing cargo: <selected cargo> cannot use shared shim <primary>/.cache/cargo/bin/cargo.exe (Mandatory Label\Low Mandatory Level); repair: docs/windows-acl.md` and exits 1 in both plain and `--cloud` modes.
 It also probes the primary checkout root, `<primary>/.cache/uv` and this checkout's `.venv`, in that order, and on the first Low label reports `missing checkout: <path> carries Mandatory Label\Low Mandatory Level; repair: docs/windows-acl.md` and exits 1 in both modes.
 Absent cargo, an absent shared shim or checkout path, a non-Windows host, or an `icacls` error does not fail either check.
+`mise run ensure`, which most tasks run first, probes the same paths on Windows (the checkout paths, then the shims) and prints `! <path> carries Mandatory Label\Low Mandatory Level; see docs/windows-acl.md (owner repair)` for the first Low one.
+It still exits 0, so a task is never stopped by the warning, and it changes nothing.
+It probes only those paths, not `<primary>/.claude` or `target/`, and a worktree made under a Low-labelled directory inherits the label, so check `icacls` on the worktree's parent if a fresh worktree's `uv sync` fails.
 
 ### What an agent may do
 
