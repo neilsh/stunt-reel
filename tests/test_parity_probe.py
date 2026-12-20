@@ -32,7 +32,7 @@ from stunt_reel import parity_probe as probes  # noqa: E402
 from stunt_reel.dataroot import REPO_ROOT  # noqa: E402
 from stunt_reel.parity_artifacts import LAYER_PROP, FilmId, Geometry, StoredFrame  # noqa: E402
 
-#: The bands the probe once hardcoded for every film, now `ctry`'s `background` row field.
+#: The bands the probe once hardcoded for every film; `ctry`'s committed `background` row refines them.
 CTRY_BANDS = ((192, 199), (228, 238), (161, 165))
 CTRY_BANDS_TOML = "[[192, 199], [228, 238], [161, 165]]"
 

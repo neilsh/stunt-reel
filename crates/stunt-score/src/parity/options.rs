@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-/// The default `--min-fade-level`: frames whose measured fade level is below it are reported
+/// The default `--min-fade-level`: frames whose authored brightness (var 14) is below it are reported
 /// but left out of the scored means.
 pub const DEFAULT_MIN_FADE_LEVEL: f32 = 0.25;
 
@@ -18,7 +18,7 @@ pub struct Options {
     pub test: PathBuf,
     /// Directory for `report.json` and the contact sheets.
     pub output: PathBuf,
-    /// Frames whose measured palette fade level is below this are reported but not scored.
+    /// Frames whose authored brightness (var 14) is below this are reported but not scored.
     pub min_fade_level: f32,
     /// Score a render that read another archive than the capture played, marking the report.
     pub waive_archive_conflict: bool,

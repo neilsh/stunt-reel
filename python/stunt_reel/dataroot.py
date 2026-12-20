@@ -240,7 +240,7 @@ def corpus_of(root: Path) -> Path:
 
 
 def resolve_data_path(path: Path, root: Path | None = None) -> Path:
-    """*path* read against the data root when it is a relative ``corpus/``, ``captures/`` or ``captures-video/`` path.
+    """*path* read against the data root when it is a relative ``corpus/``, ``captures/``, ``captures-video/`` or ``builds/`` path.
 
     *root* is that data root, the configured one by default; its corpus is :func:`corpus_of`'s.
 

@@ -42,7 +42,7 @@ __all__ = [
 
 #: At most this many target-frame pictures per targeted film.
 MAX_PER_FILM = 5
-#: Chosen ticks lie at least this far apart, in film ticks, while there are frames to choose.
+#: The spacing first tried between chosen ticks, in film ticks; :data:`MIN_SPACING` when too few are chosen.
 SPACING = 50
 #: The spacing is halved to this when too few are chosen, and never goes below it.
 MIN_SPACING = 25

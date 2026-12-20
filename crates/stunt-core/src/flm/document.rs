@@ -21,7 +21,7 @@ const MAGIC: &[u8; 4] = b"FILM";
 const SLICE_END: u8 = 0xFF;
 /// The `tick_duration` byte that marks the epilogue (`flm.md` § 2.2 rule 2).
 const EPILOGUE_MARKER: u8 = 0xFF;
-/// Durations from here up read as the end-of-film marker in `PLAYONE.EXE` (`flm.md` § 2.2).
+/// Durations above this read as the end-of-film marker in `PLAYONE.EXE` (`flm.md` § 2.2).
 const MAX_TICK_DURATION: u8 = 0x7F;
 
 /// One `create` (`0x00`-`0x3F`): binds a slot's flags and, when it exists, its static pose.

@@ -104,6 +104,12 @@ seed = 1015
 params = { kind = "pier" }
 
 [[recipe]]
+id = 0x03F8                    # far twin of 0x03F7: two sheds on a flat yard (#2345)
+recipe = "building"
+seed = 1015
+params = { kind = "pier" }
+
+[[recipe]]
 id = 0x03F9                    # cottages (kind-based, #2565)
 recipe = "building"
 seed = 1017

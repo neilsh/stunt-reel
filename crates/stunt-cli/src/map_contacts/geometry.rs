@@ -20,7 +20,7 @@ pub(crate) const GROUND_RUN_MIN_M: f32 = 20.0;
 pub(crate) const FRAMED_MIN_PX: f32 = 32.0;
 /// The largest pixel size a framed target is given.
 pub(crate) const FRAMED_MAX_PX: f32 = 320.0;
-/// Half the diagonal of the 320x200 page; a target whose centre falls farther out is not framed.
+/// Half the diagonal of the 320x200 page; a target whose near edge falls farther out is not framed.
 pub(crate) const FRAME_HALF_DIAGONAL_PX: f32 = 189.0;
 /// A placement whose vertical size is under this is flat.
 pub(crate) const FLAT_M: f32 = 0.05;
@@ -141,7 +141,7 @@ pub(crate) fn gap(a: Aabb, b: Aabb) -> f32 {
 pub(crate) enum Kind {
     /// Within [`NEAR_M`] of the extent box.
     Near,
-    /// Inside the extent box, clear of every solid.
+    /// Within [`TOUCH_M`] of the extent box, clear of every solid.
     Box,
     /// Within [`TOUCH_M`] of a solid.
     Solid,

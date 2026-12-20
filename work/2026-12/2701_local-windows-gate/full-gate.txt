@@ -1,0 +1,15 @@
+[gate] scope: full (--full)
+[gate] fmt-check-py       ok   (   1s)
+[gate] lint-py            ok   (   1s)
+[gate] check-layers       ok   (   2s)
+[gate] fmt-check-rust     ok   (   8s)
+[gate] lint-rust          ok   (  36s)
+[gate] check-rust-matrix  ok   (  45s)
+[gate] typecheck          ok   (  56s)
+[gate] doc                ok   (  31s)
+[gate] check-wasm         ok   (  68s)
+[gate] test-py            ok   ( 265s)
+[gate] test-rust          ok   ( 370s)
+[gate] NOTE 7 adapter-test skip(s): no usable adapter here, so those tests did not run and CI's lavapipe may fail what passes; to run them see docs/howto/render-on-lavapipe.md
+[gate] PASS 11/11 steps in 370s; log: target\check.log
+exit=0 elapsed=371s

@@ -70,7 +70,8 @@ pub const DEFAULT_PAGE_WIDTH: u32 = 320;
 /// Default offscreen page height in pixels (4:3 aspect correction of 320x200).
 pub const DEFAULT_PAGE_HEIGHT: u32 = 240;
 
-/// Default palette index the target is cleared with: daytime horizon sky blue.
+/// Default palette index the target is cleared with: 180, an olive green in the Mode 13h palette (the sky
+/// gradient is entries 224-238).
 pub const DEFAULT_CLEAR_PALETTE_INDEX: u8 = 180;
 
 /// Colour format of the offscreen readback target.

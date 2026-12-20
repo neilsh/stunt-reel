@@ -235,13 +235,15 @@ const CAR_ROAD_RUN_ON: f32 = 30.0;
 /// A road strip along each car actor's ground track (as `Rail`s of [`CAR_ROAD_WIDTH`]), from
 /// its positions at most [`CAR_ROAD_MAX_Y`] high, thinned to [`CAR_ROAD_STEP`]; a track breaks
 /// where the car leaves the ground.
+/// Roads that close earlier come first, in time order; those still open at the end follow
+/// in actor-id order, so the result is the same on every run.
 fn car_roads(timeline: &FilmTimeline, props: &[PropOpenModel]) -> Vec<Rail> {
     let is_car = |id: u16| {
         props
             .iter()
             .any(|p| p.id == id && p.class == PropClass::Car)
     };
-    let mut open: HashMap<u32, Vec<[f32; 2]>> = HashMap::new();
+    let mut open: BTreeMap<u32, Vec<[f32; 2]>> = BTreeMap::new();
     let mut roads = Vec::new();
     for slice in timeline.slices() {
         for actor in &slice.record.actors {
@@ -2545,6 +2547,89 @@ mod tests {
             .map(|d| d.world_matrix[12])
             .collect();
         assert_eq!(drawn, [4.0, 7.0]);
+    }
+
+    /// Still-open car roads come out in actor-id order on every run, after any road that
+    /// closed earlier in time (#2848). Eight trailing cars, listed in descending actor-id
+    /// order in each slice, make the old `HashMap` drain match this order by chance about
+    /// once in 40,000 runs.
+    #[test]
+    fn car_roads_return_still_open_tracks_in_actor_id_order() {
+        use crate::contracts::{ActorTransform, TrajectoryRecord};
+        use crate::flm::SliceKeyframe;
+
+        let props = [PropOpenModel {
+            id: 1,
+            min: [0.0; 3],
+            max: [0.0; 3],
+            class: PropClass::Car,
+            solid: false,
+            pass_through: false,
+            flat: false,
+            sprite: false,
+            plane: None,
+            mesh: None,
+            dressing: None,
+            scatter: None,
+            colour: None,
+        }];
+        // Actor id encoded in the lane's x range, so each road names its car.
+        let lane = |actor_id: u32| actor_id as f32 * 100.0;
+        let actor = |actor_id: u32, x: f32, y: f32| ActorTransform {
+            actor_id,
+            model_name: String::new(),
+            shape_id: 1,
+            rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            position_meters: [x, y, 0.0],
+            state_mask: 0,
+            casts_shadow: false,
+            view: false,
+            joint_angles_bam: Vec::new(),
+        };
+        // Descending actor ids in each slice; the early car (id 100) rises above
+        // `CAR_ROAD_MAX_Y` in the last slice, closing its road in time order.
+        let trailing: Vec<u32> = (0..8).rev().collect();
+        let slice = |tick: u32, step: usize, early_y: f32| SliceKeyframe {
+            record: TrajectoryRecord {
+                tick,
+                camera: CameraTransform::default(),
+                actors: std::iter::once(actor(100, lane(100) + step as f32 * 10.0, early_y))
+                    .chain(
+                        trailing
+                            .iter()
+                            .map(|&id| actor(id, lane(id) + step as f32 * 10.0, 0.0)),
+                    )
+                    .collect(),
+                audio_cues: Vec::new(),
+                palette: PaletteControls::default(),
+                bank: BankVariables::default(),
+            },
+            tick,
+            tick_duration: 10,
+        };
+        let timeline = FilmTimeline::new(
+            vec![slice(0, 0, 0.0), slice(10, 1, 0.0), slice(20, 2, 10.0)],
+            Vec::new(),
+        );
+
+        let roads = car_roads(&timeline, &props);
+        // The closed road first, then the still-open roads in ascending actor-id order;
+        // each road runs on 30 m before its first kept point.
+        let mut expected: Vec<f32> = vec![lane(100) - CAR_ROAD_RUN_ON];
+        expected.extend((0..8).map(|id| lane(id) - CAR_ROAD_RUN_ON));
+        let starts: Vec<f32> = roads.iter().map(|road| road.points[0][0]).collect();
+        assert_eq!(starts.len(), expected.len(), "one road per car: {starts:?}");
+        for (start, want) in starts.iter().zip(&expected) {
+            assert!(
+                (start - want).abs() < 1e-6,
+                "road start {start}, want {want}"
+            );
+        }
+        assert_eq!(
+            car_roads(&timeline, &props),
+            roads,
+            "the same order every run"
+        );
     }
 
     #[test]

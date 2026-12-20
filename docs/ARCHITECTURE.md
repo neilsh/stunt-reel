@@ -102,13 +102,14 @@ Each seam's contract type is named in the table's first five rows.
 ## Decoding Engine and Independent Oracle
 
 `crates/stunt-core` is the only hand-written decoder for `.RES`/`.ALL`/`.SOD`/`.FLM`, the Mode 13h palette, and decal resolution; `stunt-render`, `stunt-gltf` and `stunt-cli` consume its output.
-The Python package does not decode game formats.
+The Python package is not the engine's decoder: it reads game formats only for tooling and capture (`flm_walk.py`, `res_archive.py`, `all_archive.py`), while `crates/stunt-core` decodes them for the engine.
 
-A decoded shape owns its provenance and its geometry: `stunt_core::sod::decode_sod` is the single entry point in strict, lenient or census mode, it attaches a `DecodeRecord` (header, first blocking opcode, census step-overs, first `OP_RETURN`) to the shape, and it enforces the shape invariants consumers rely on.
+A decoded shape owns its provenance and its geometry: `stunt_core::sod::decode_sod` is the single entry point in strict, lenient or census mode, it attaches a `DecodeRecord` (header, first blocking opcode, census step-overs, last `OP_RETURN`) to the shape, and it enforces the shape invariants consumers rely on.
 The world builder, renderer and glTF exporter therefore read `meshes()` and `extent()` instead of re-validating ranges or re-measuring bounds; authored shapes carry no decode record.
 
-The one sanctioned second decoder is deliberate: the Kaitai `.ksy` schemas under `research/formats/` and `python/stunt_reel/flm_walk.py` are written from the format description, not from the Rust code, and `python/scripts/verify_*.py` compare them against the corpus.
-A disagreement there is evidence about the format, so these stay independent of the Rust parsers.
+The one sanctioned second decoder is deliberate: the Kaitai `.ksy` schemas under `research/formats/` are written from the format description, not from the Rust code, and `python/scripts/verify_*.py` compare them against the corpus.
+A disagreement there is evidence about the format, so the schemas stay independent of the Rust parsers.
+`python/stunt_reel/flm_walk.py`, which supplies the slice masks the schemas cannot carry, follows `FlmPlayer::decode_slice`, so it checks the schemas, not the Rust parser.
 
 ## Direction and History
 

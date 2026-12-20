@@ -5,7 +5,7 @@
 # origin, shift, both matrices and the projection centre.
 # From bomb-hero-projection.toml (#1537), with #1566's actor-word probe.
 # Run: --build patch3 --film <dir holding BALLOON.FLM beside its pinned BALLOON.ALL>, armed at
-# 604 and stopped at 640 as written. Offsets are unpatched except where patched_at is given.
+# 604 and stopped at 650 as written. Offsets are unpatched except where patched_at is given.
 [run]
 stop_tick = 650
 

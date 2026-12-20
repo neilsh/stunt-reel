@@ -50,6 +50,30 @@ max = [30.0, 0.0, 30.0]
 flat = true
 
 [[prop]]
+id = 0x0234
+solid = true
+
+[[prop]]
+id = 0x0239
+solid = true
+
+[[prop]]
+id = 0x023E
+solid = true
+
+[[prop]]
+id = 0x0246
+solid = true
+
+[[prop]]
+id = 0x024F
+solid = true
+
+[[prop]]
+id = 0x0251
+solid = true
+
+[[prop]]
 id = 0x0261
 solid = true
 generator = "sphere"
@@ -196,6 +220,10 @@ solid = true
 generator = "lot:house:2"
 
 [[prop]]
+id = 0x035C
+solid = true
+
+[[prop]]
 id = 0x0376
 solid = true
 
@@ -216,6 +244,10 @@ solid = true
 generator = "hedge"
 
 [[prop]]
+id = 0x03F8
+solid = true
+
+[[prop]]
 id = 0x0410
 solid = true
 generator = "landmark:pyramid"
@@ -227,6 +259,10 @@ generator = "ground:slab:stone"
 [[prop]]
 id = 0x0453
 generator = "ground:slab:stone"
+
+[[prop]]
+id = 0x0463
+solid = true
 
 [[prop]]
 id = 0x046A
@@ -273,6 +309,10 @@ generator = "ground:slab:olive"
 id = 0x05C9
 solid = true
 generator = "hedge"
+
+[[prop]]
+id = 0x05F8
+solid = true
 
 [[prop]]
 id = 0x0607

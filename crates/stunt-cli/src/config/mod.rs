@@ -126,8 +126,8 @@ struct Options {
     /// Offscreen only: draw the scene into the top N rows (PLAYONE uses 185 of 200)
     #[arg(long, value_name = "N")]
     viewport_rows: Option<u32>,
-    /// Mode 13h palette index used to clear the framebuffer (default: 233 with an archive or
-    /// --game, else 180)
+    /// Mode 13h palette index used to clear the framebuffer (default: 233 with an archive,
+    /// --game or the kit island, else 180)
     #[arg(long, value_name = "I")]
     clear_index: Option<u8>,
     /// Render on the software adapter (lavapipe), even when a GPU is available
