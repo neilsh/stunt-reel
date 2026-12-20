@@ -213,6 +213,11 @@ impl Recipe for Ramp {
             if !matches!(sides.as_slice(), [-1, 1] | [1, -1]) {
                 return refuse("an overpass's road ends lie either side of its corridor");
             }
+            // `Corridor::cut` skips a wall the road meets at a shallow angle; checked in a
+            // square box, as the rows' boxes are near square.
+            if overpass_route(p, NOMINAL, 0.0).is_none() {
+                return refuse("an overpass's road crosses both corridor walls at a usable angle");
+            }
         }
         if let Some(f) = p.features.iter().find(|f| !f.fits(p.kind)) {
             return Err(RecipeError::invalid(format!(
@@ -244,6 +249,8 @@ const RAIL_RISE: f32 = 0.38;
 const RAISED: f32 = 0.5;
 /// The share of the box height an overpass deck's underside stands at.
 const DECK_UNDER: f32 = 0.76;
+/// The square box `check` lays an overpass's route in, a metre per 48th.
+const NOMINAL: [f32; 3] = [48.0, 3.0, 48.0];
 
 /// A road's cross-section on its bank, in local metres across the road.
 #[derive(Clone, Copy, Debug)]
@@ -863,34 +870,18 @@ impl Corridor {
 /// The corridor runs straight through the box where the row's `under` puts it, so a road
 /// beneath lines up with the pieces beside it.
 fn overpass(p: &Params, site: &Site, m: &mut Model) {
-    let (Some([entry, exit]), Some(under)) = (ends(p, site.size), p.under) else {
-        return;
-    };
     let t = Heights::of(site.size[1]);
     let level = t.h - t.thick - rise(p);
-    let half = entry.half.min(exit.half);
-    let section = Section::of(half);
-    let points = waypoints(entry, exit, half, 1.75 * half, [level, level]);
-    let (run, normal, extent) = if under.letter == 'x' {
-        ([1.0, 0.0], [0.0, 1.0], site.size[2])
-    } else {
-        ([0.0, 1.0], [1.0, 0.0], site.size[0])
-    };
-    let [a, b] = under.along(extent);
-    let corridor = Corridor {
-        run,
-        normal,
-        centre: f32::midpoint(a, b),
-        half: 0.5 * (b - a),
-    };
-    let (points, walls) = corridor.cut(&points);
-    let route = Route::new(points);
-    let end = route.length();
-    let thin = 0.02 * end;
-    // `check` refuses a corridor whose walls the road does not cross.
-    let Some([Some(g0), Some(g1)]) = walls.map(|w| w.map(|i| route.s.get(i).copied())) else {
+    // `check` refuses a row whose road does not cross both corridor walls.
+    let (Some([entry, exit]), Some((route, corridor, [g0, g1]))) =
+        (ends(p, site.size), overpass_route(p, site.size, level))
+    else {
         return;
     };
+    let half = entry.half.min(exit.half);
+    let section = Section::of(half);
+    let end = route.length();
+    let thin = 0.02 * end;
     let mut budget = site.budget();
     let spec = section.bank(level, t.lip, Flanks::Both);
     // Each bank, with its concrete abutment slice facing the gap, stays on its own side of the
@@ -943,6 +934,30 @@ fn overpass(p: &Params, site: &Site, m: &mut Model) {
     }
     local.push(paving.dash(&route, 0.0, end, section, t, &mut budget));
     m.push(route.lay(local, site.size, None));
+}
+
+/// An overpass row's level route at `level` in a box `size` (w, h, l), its corridor, and where
+/// along the route it crosses the corridor's two walls; `None` when it does not cross both.
+fn overpass_route(p: &Params, size: [f32; 3], level: f32) -> Option<(Route, Corridor, [f32; 2])> {
+    let ([entry, exit], under) = (ends(p, size)?, p.under?);
+    let half = entry.half.min(exit.half);
+    let points = waypoints(entry, exit, half, 1.75 * half, [level, level]);
+    let (run, normal, extent) = if under.letter == 'x' {
+        ([1.0, 0.0], [0.0, 1.0], size[2])
+    } else {
+        ([0.0, 1.0], [1.0, 0.0], size[0])
+    };
+    let [a, b] = under.along(extent);
+    let corridor = Corridor {
+        run,
+        normal,
+        centre: f32::midpoint(a, b),
+        half: 0.5 * (b - a),
+    };
+    let (points, walls) = corridor.cut(&points);
+    let route = Route::new(points);
+    let [g0, g1] = walls?.map(|i| route.s.get(i).copied());
+    Some((route, corridor, [g0?, g1?]))
 }
 
 /// A low pad, the sloped ramp mass and the patchwork-topped platform block.
@@ -1136,6 +1151,13 @@ mod tests {
                     (top - height).abs() <= 0.04 * size[1] + 1e-3,
                     "{text} {face:?}: surface at {top}, the original {height}"
                 );
+                // Every paving corner on the face is the road's own slab there, at either end.
+                let floor = height - Heights::of(size[1]).thick - 0.04 * size[1] - 1e-3;
+                let bottom = on.iter().map(|p| p[1]).fold(f32::MAX, f32::min);
+                assert!(
+                    bottom >= floor,
+                    "{text} {face:?}: paving reaches down to {bottom} on the face"
+                );
             }
         }
     }
@@ -1147,7 +1169,7 @@ mod tests {
         // The low end is at +x.
         let low = mean_height(&mesh, |x, _| x > 0.45 * size[0]).unwrap();
         assert!(
-            low > 0.45 * size[1],
+            low > 0.45 * size[1] && low < 0.55 * size[1],
             "the raised road starts at {low} m of {}",
             size[1]
         );
@@ -1234,6 +1256,15 @@ mod tests {
             r#"{ kind = "straight", road = ["q0-16", "w0-16"] }"#,
             r#"{ kind = "overpass", road = ["e21-34", "s0-18"], under = "z0-20" }"#,
             r#"{ kind = "overpass", road = ["e21-34", "s0-18"], under = "x0-48" }"#,
+            r#"{ kind = "overpass", road = ["e21-34", "s30-40"], under = "z0-20" }"#,
+            // Ends either side, but the road meets the walls too shallow to cut them.
+            r#"{ kind = "overpass", road = ["e20-21", "w26-27"], under = "x22-25" }"#,
+            r#"{ kind = "straight", road = ["x0-16", "z0-16"] }"#,
+            r#"{ kind = "straight", road = ["s0-16", "s20-30", "n0-16"] }"#,
+            r#"{ kind = "overpass", road = ["e0-16", "s20-30", "w0-16"], under = "x30-40" }"#,
+            r#"{ kind = "straight", road = [] }"#,
+            r#"{ kind = "straight" }"#,
+            r#"{ kind = "low_platform", under = "x0-8" }"#,
         ] {
             let value: toml::Value = toml::from_str(&format!("params = {text}")).unwrap();
             let params = value.get("params").cloned().unwrap();
@@ -1358,7 +1389,51 @@ mod tests {
                 "{text}: rails reach {top}, the box top is {}",
                 size[1]
             );
+            // They stand on the road, whose top runs `RAIL_RISE` under the box's at the high end.
+            let foot = rails.iter().map(|p| p[1]).fold(f32::MAX, f32::min);
+            assert!(
+                foot >= 0.0 && foot <= size[1] - RAIL_RISE + 1e-3,
+                "{text}: rails stand from {foot}"
+            );
         }
+    }
+
+    /// The colour and mean height of the highest triangle facing up over plan point `q`.
+    fn top_over(mesh: &OpenModelMesh, q: [f32; 2]) -> Option<([u8; 3], f32)> {
+        let cross = |u: [f32; 2], v: [f32; 2], w: [f32; 2]| {
+            (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0])
+        };
+        mesh.triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .filter(|((c, _), _)| {
+                let [a, b, d] = c.map(|p| [p[0], p[2]]);
+                let area = cross(a, b, d);
+                area.abs() > 1e-6
+                    && [cross(a, b, q), cross(b, d, q), cross(d, a, q)]
+                        .iter()
+                        .all(|&x| x * area >= -1e-6)
+            })
+            .map(|((c, _), cs)| (cs[0], (c[0][1] + c[1][1] + c[2][1]) / 3.0))
+            .max_by(|x, y| x.1.total_cmp(&y.1))
+    }
+
+    #[test]
+    fn the_shipped_overpass_shows_paving_at_its_centre_at_its_budget() {
+        // 0x0417 at its catalog box and shipped budget: just inside its east crossing
+        // (e21-34 of 14 m, z -0.875..2.917) the road's centre is paved at the road's top.
+        let size = [16.0, 3.38, 14.0];
+        let mesh = mesh(TURN, size, 440);
+        let (colour, y) = top_over(&mesh, [7.5, 1.02]).expect("the road's centre is covered");
+        assert!(
+            colour == ROAD.0 || colour == DASH.0,
+            "the road's centre shows {colour:?}"
+        );
+        let surface = size[1] - RAIL_RISE;
+        assert!(
+            (y - surface).abs() < 0.02,
+            "the road's centre is at {y}, its top at {surface}"
+        );
     }
 
     #[test]
@@ -1377,8 +1452,30 @@ mod tests {
             "the wall slopes out past the paving"
         );
         assert!(
-            corners_of(&mesh, &[BANK]).iter().any(|p| p[1] > 0.0),
-            "a grass verge stands beside it"
+            wall.iter().any(|p| p[1].abs() < 1e-3),
+            "the wall stands on the ground"
         );
+        // The only grass is the low verge, on the road's left over its low part.
+        let grass = corners_of(&mesh, &[BANK]);
+        let verge = grass.iter().map(|p| p[1]).fold(f32::MIN, f32::max);
+        let t = Heights::of(size[1]);
+        assert!(
+            verge > 0.0 && verge <= 0.18f32.mul_add(t.h, t.lip) + 1e-3,
+            "the grass reaches {verge}"
+        );
+        let line = centreline(text, size);
+        assert!(
+            grass.iter().all(|p| side_of(&line, [p[0], p[2]]) >= -1e-3),
+            "grass stands right of the road"
+        );
+    }
+
+    #[test]
+    fn the_sample_rows_pass_check() {
+        for text in [STRAIGHT, SHEARED, TURN, THROUGH] {
+            let value: toml::Value = toml::from_str(&format!("params = {text}")).unwrap();
+            let params = value.get("params").cloned().unwrap();
+            assert!(check_row(Ramp::NAME, params).is_ok(), "{text} passes");
+        }
     }
 }
