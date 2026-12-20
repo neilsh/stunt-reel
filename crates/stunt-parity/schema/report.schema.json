@@ -44,7 +44,7 @@
       "minimum": 0
     },
     "excluded_frames": {
-      "description": "Matched frames below the fade floor.",
+      "description": "Matched frames left out of the scored means: below the fade floor or with no SSIM window.",
       "type": "integer",
       "format": "uint",
       "default": 0,
@@ -186,7 +186,7 @@
       "minItems": 2
     },
     "unmatched": {
-      "description": "Captured frames with no render on the other side.",
+      "description": "Captured frames left unmatched: a frame or palette file is missing, or the render holds no planes at their tick.",
       "type": "integer",
       "format": "uint",
       "default": 0,

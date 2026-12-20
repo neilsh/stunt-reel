@@ -215,7 +215,7 @@ layer = "tooling"
 depends_on = []
 
 # Tooling: site_checksums, the SHA256SUMS manifest the Pages build publishes beside the site
-# (#2611): standard library only.
+# (#2611): standard library and the shared `stunt_reel.hashing` helper.
 [[modules]]
 path = "stunt_reel.site_checksums"
 layer = "tooling"
@@ -229,7 +229,7 @@ layer = "tooling"
 depends_on = []
 
 # Tooling: wasm_build, the wasm tasks' wasm-bindgen pin check and the player build's
-# reproducible epoch and path remapping (#2610): standard library only.
+# reproducible epoch and path remapping (#2610): standard library and the shared `stunt_reel.hashing` helper.
 [[modules]]
 path = "stunt_reel.wasm_build"
 layer = "tooling"

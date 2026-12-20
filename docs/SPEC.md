@@ -39,7 +39,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md); open 
 * **No Authoring GUI Systems & Timeline Scrubbing:** The Set Designer, Prop Placement, Sound Stage and Editing Room 16-bit DOS interfaces are excluded.
   In Milestone 2, immediate-mode GUI chrome and timeline scrubbing are deferred; playback launches by CLI argument with basic keyboard controls (Space=Pause/Resume, Esc=Quit).
 * **No CPU Software Rasterizer:** Mode 13h span filling, Sutherland-Hodgman CPU clipping and Painter's Algorithm / BSP sorting give way to GPU rasterization and depth buffering (reversed, infinite depth in `Depth24Plus`, [ADR 0054](adr/0054-depth-is-reversed-and-infinite.md)).
-  Inside a shape mostly of spheres, depth follows the display list instead of geometry ([ADR 0056](adr/0056-sphere-shapes-are-drawn-in-list-order.md)).
+  Inside a shape where at least a tenth of the display-list places are spheres, depth follows the display list instead of geometry ([ADR 0056](adr/0056-sphere-shapes-are-drawn-in-list-order.md)).
   In the parity look with a perspective camera, inside an actor's shape that ADR 0056 does not rank, the CPU orders the triangles: display-list order, each `OP_SORT`'s branches in the order its facing flag picks; the depth buffer still orders the actor against everything else ([ADR 0066](adr/0066-actor-shapes-are-painted-in-list-order-in-the-parity-look.md)).
   Inside a per-frame shape's Gouraud polygon, the fragment stage replays `PLAYONE`'s edge walk instead of interpolating a triangle ([ADR 0062](adr/0062-per-frame-gouraud-polygons-are-filled-by-playones-edge-walk.md)).
   The Mode 13h look's world draw (its ground, base and decal lists) is cut at the eye plane and `PLAYONE`'s four side planes on the CPU (Sutherland-Hodgman against those planes) before its vertices are snapped, and the GPU clips the rest ([ADR 0063](adr/0063-the-ground-is-cut-at-the-eye-plane-before-it-is-snapped.md)).
@@ -105,7 +105,7 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md); open 
 #### [I2] Flat Arena Allocation (No Recursive Pointers)
 
   * Scene graphs and `.SOD` subobject hierarchies are stored in flat contiguous vectors (`Vec<SodNode>`) indexed by integer handles (`NodeId(pub u32)`).
-  * Reference-counted pointers (`Rc<RefCell<T>>`, `Arc<Mutex<T>>`), raw pointers and self-referential lifetimes (`&'a SodNode`) are prohibited in `stunt-core`.
+  * Reference-counted pointers (`Rc<RefCell<T>>`, `Arc<Mutex<T>>`), dereferenced raw pointers and self-referential lifetimes (`&'a SodNode`) are prohibited in `stunt-core`; a pointer used only as an identity key is not.
 
 #### [I3] Authentic VGA Mode 13h Palette Indexing & Flat Shading
 
@@ -181,4 +181,4 @@ Which code path is governed by which seam, anchor and note: [`ARCHITECTURE.md`](
 | **`G04`** | Synthetic `.FLM`, cut-aware `[I4]` & oracle trajectory | Seam 2, `[I1]`, `[I4]` | `cargo test -p stunt-core --all-features --test it -- flm_spec:: flm_fuzz::` | $\text{RMSE}_{\text{pos}} \le 0.01\text{ m}$ vs. `oracle_intro_trajectory.json`, `compute_position_rmse` sampling `FilmTimeline` at each oracle tick (50 Hz) of `build_synthetic_intro_flm` (test support); $\alpha = 0$ on cuts | **Yes** |
 | **`G05`** | glTF export structure on synthetic fixtures; the Python exporter and its SSIM gate gave way to `crates/stunt-gltf` (`[I6]`) | Seam 3, `[I5]` | `cargo test -p stunt-gltf` | Exported `.glb` parses back with matching accessor bounds, decal offset and camera orientation | **Yes** |
 | **`G07`** | Captured-vs-rendered parity loop | Seams 2 and 4, `[I3]`, `[I5]`, `[I6]` | `mise run capture-ref`, then render the film headless and score it with `stuntreel parity` ([Score a render change](howto/score-a-render-change.md)) | `report.json` carries `mean_ssim`, `min_ssim`, `mean_iou`, `sky_indices` for every sampled frame, and `i6_gate` (`initial` at $\text{mean\_ssim\_scored} \ge 0.88$, `sign_off` at $\ge 0.90$; the exit code is unchanged) | Local Corpus |
-| **`G08`** | Headless interval capture & video export | Seams 2 and 4, `[I4]`, `[I6]`, `[I7]` | `cargo test -p stunt-render export` | A headless render of synthetic fixtures gives the exact interval frame count, valid PNG magic and dimensions; video export gives a valid container with ffmpeg, else an informative error | **Yes** |
+| **`G08`** | Headless interval capture & video export | Seams 2 and 4, `[I4]`, `[I6]`, `[I7]` | `cargo test -p stunt-render` | A headless render of synthetic fixtures gives the exact interval frame count and page dimensions; video export gives a valid container with ffmpeg, else an informative error | **Yes** |

@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-/// The default `--min-fade-level`: frames whose measured fade level is below it are reported
+/// The default `--min-fade-level`: frames whose authored brightness (var 14) is below it are reported
 /// but left out of the scored means.
 pub const DEFAULT_MIN_FADE_LEVEL: f32 = 0.25;
 

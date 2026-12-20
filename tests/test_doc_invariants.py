@@ -176,7 +176,7 @@ def _pre_commit_mode() -> bool:
 
 
 def _changed_work_notes(root: Path) -> set[str] | None:
-    """The dated work notes the branch changes over its base, as repo-relative POSIX paths."""
+    """The work folders under work/<month>/ that the branch changes, as repo-relative POSIX paths."""
     try:
         changed = changed_paths(root, default_base(root))
     except OSError, subprocess.CalledProcessError, ChangedPathsError:

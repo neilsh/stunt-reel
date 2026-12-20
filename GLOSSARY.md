@@ -137,7 +137,7 @@ _Avoid_: glTF parity, Phase 1 export
 Partiality is the shape's own provenance, not a parallel report list.
 _Avoid_: corrupt model, truncated SOD
 
-**Decode record**: The provenance a shape's decode attaches to it: the stream's 10-byte `.SOD` header, the first blocking opcode (`stop`), the opcodes a census decode stepped over, and the byte offset of its first `OP_RETURN`.
+**Decode record**: The provenance a shape's decode attaches to it: the stream's 10-byte `.SOD` header, the first blocking opcode (`stop`), the opcodes a census decode stepped over, and the byte offset of the last `OP_RETURN` that ran.
 Authored shapes - the world IR and the synthetic aircraft - carry no record.
 _Avoid_: decode metadata, parse result
 
@@ -333,7 +333,7 @@ The **authored fade level** is the same ratio taken from the film's own brightne
 _Avoid_: brightness, exposure
 
 **Sky band**: One of the palette indices 224 to 238, and `0xD0` below the last, that `PLAYONE.EXE`'s sky drawer paints the sky with, each band bounded by straight screen lines parallel to the horizon.
-Every captured pixel in 227 to 238 is sky; shapes paint 224 to 226 too, so those count as sky only by position, and the scorer counts `0xD0` as geometry.
+Every captured pixel in 227 to 238 is sky; shapes paint 224 to 226 and `0xD0` too, so those count as sky only by position, and the scorer counts `0xD0` as geometry.
 _Avoid_: sky index, clear colour (the render's framebuffer clear)
 
 **Scored frame**: A captured frame that enters a mean: matched to a render at its render tick, not excluded by the fade floor or the UI overlay.

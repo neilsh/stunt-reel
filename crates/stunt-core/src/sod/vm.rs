@@ -94,7 +94,7 @@ const _: () = assert!(
 );
 /// Set the active polygon fill palette index (`color: u16`, `0..=255`).
 pub const OP_COLOR: u16 = 0x0129;
-/// Batch-upload shading normal vectors (`count, ...triplets`).
+/// Batch-upload shading normal vectors (`first, count, ...triplets`).
 pub const OP_SHADES: u16 = 0x0156;
 /// Colour a following polygon from a front-facing lighting ramp (`normal, ramp base`).
 pub const OP_SHADE1: u16 = 0x0144;
@@ -102,7 +102,7 @@ pub const OP_SHADE1: u16 = 0x0144;
 pub const OP_SHADE2: u16 = 0x014D;
 /// Back-facing 16-level ramp (`normal, ramp base`).
 pub const OP_SHADE216: u16 = 0x02C7;
-/// Emit a normal-lit shaded polygon (`count, regs..., normal, shades...`).
+/// Emit a normal-lit shaded polygon (`count, regs..., (ramp << 8) | count, shades...`).
 pub const OP_GVPOLY: u16 = 0x0168;
 /// Run the next section while facing flag `flag` is set (`flag, size`; `PLAYONE` `0x9BCC`).
 pub const OP_IFVIS: u16 = 0x017A;
@@ -155,7 +155,7 @@ pub const OP_BZLT: u16 = 0x0318;
 pub const OP_TAP: u16 = 0x022E;
 /// Sample a 16-level directional lighting ramp (`normal_reg, ramp`); no geometry.
 pub const OP_SHADE16: u16 = 0x02B5;
-/// Emit a 16-level shaded polygon (`count, regs..., normal, shades...`).
+/// Emit a 16-level shaded polygon (`count, regs..., (ramp << 8) | count, shades...`).
 pub const OP_GVPOLY16: u16 = 0x02BE;
 /// Draw a single point at `regs[reg_off / 12]` (`reg_off: u16`).
 pub const OP_DOT: u16 = 0x02D0;
@@ -686,7 +686,7 @@ pub struct RotAudit {
     pub rot_uses: Vec<RotUse>,
     /// First blocking opcode the walk stopped on, if any.
     pub stop: Option<SodStop>,
-    /// Byte offset of the first `OP_RETURN`, or `None` if none ran.
+    /// Byte offset of the last `OP_RETURN`, or `None` if none ran.
     pub returned_at: Option<usize>,
 }
 
@@ -708,7 +708,7 @@ pub(crate) struct VmRun {
     pub stop: Option<SodStop>,
     /// Blocking opcodes a census run stepped over, in stream order.
     pub stepped_over: Vec<SodStop>,
-    /// Byte offset of the first `OP_RETURN`; `None` when the stream ended without one.
+    /// Byte offset of the last `OP_RETURN` that ran; `None` when the stream ended without one.
     pub returned_at: Option<usize>,
     /// Images `OP_ANIMATE` drew before the stream ended, in stream order.
     pub sprites: Vec<ShapeSprite>,

@@ -314,7 +314,7 @@ const LIGHT_ENTRY_FIRST: usize = 213;
 ///
 /// Raw `u16` values of film variables 13, 14 and 15, sampled per frame with the same
 /// linear interpolation as `PLAYONE` (`CS:0x136F`). [`Self::default`] is the unfaded day
-/// palette, also used for films that never set the variables.
+/// palette, not what a film that never sets the variables gets: the player starts all 16 at 0 (black).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct PaletteControls {

@@ -14,7 +14,7 @@ import resize_smoke as script  # noqa: E402
 
 
 def _synthetic(path: Path, size: tuple[int, int]) -> None:
-    """A gradient RGBA PNG of *size*, with a half-transparent band."""
+    """A gradient RGBA PNG of *size*, with a transparent band."""
     image = Image.new("RGBA", size)
     for x in range(size[0]):
         for y in range(size[1]):

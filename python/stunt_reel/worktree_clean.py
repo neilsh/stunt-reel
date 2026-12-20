@@ -46,7 +46,7 @@ def _size(path: Path) -> int:
 
 
 def _tree_footprint(path: Path) -> tuple[int, int]:
-    """Bytes and file count under *path*, following no links."""
+    """Bytes and file count under *path*, following no symlinks (a Windows junction is followed)."""
     total = 0
     files = 0
     stack = [path]

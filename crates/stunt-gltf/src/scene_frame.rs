@@ -35,7 +35,7 @@ const VERTICAL_SIN2: f32 = 1e-6;
 /// The glTF scene holds, in order: a perspective camera node, a `WORLD` node at identity when the
 /// frame draws the world, one `view_facing_{index}_shape_{shape_id}` node per
 /// [`stunt_core::scene::ActorDraw`] in `frame.view_facing` under a `VIEW_FACING` root, and one
-/// `actor_{index}_shape_{shape_id}` node per draw in `frame.actors` (`matrix` = world matrix;
+/// `actor_{index}_shape_{shape_id}` node per draw in `frame.actors` that is not shadow-only (`index` is its position in `frame.actors`; `matrix` = world matrix;
 /// `state_mask`, `distance`, `shape_id` in `extras`). A view-facing prop is exported wherever
 /// the frame draws it: a `.glb` has no fixed view, so it is not frustum-culled.
 ///

@@ -112,7 +112,7 @@ pub enum SodError {
         /// Byte offset of the opcode within the model payload.
         offset: usize,
     },
-    /// A polygon was malformed (e.g. fewer than 3 vertices or corrupted structure).
+    /// A polygon was malformed (e.g. fewer than 2 vertices or corrupted structure).
     #[error("malformed polygon: {reason}")]
     MalformedPolygon {
         /// Human-readable description of the malformed polygon.

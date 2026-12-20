@@ -10,8 +10,8 @@
 //! Columns by position: `id, res`, the seven box values, `family, category`, three film-use
 //! counts, `tris, near`.
 //!
-//! `--check` compares the measured rows of ids already in the table and fails past the
-//! tolerance; `--append` adds rows for ids the table lacks and leaves every existing byte as it
+//! `--check` compares each measured row with the table's, failing for an id the table lacks and
+//! for any value past the tolerance; `--append` adds rows for ids the table lacks and leaves every existing byte as it
 //! was; otherwise the rows are printed. `--box-only` instead prints each row's first nine
 //! fields (id, res and the box values) without computing a colour family or triangle count,
 //! and never reads the table.

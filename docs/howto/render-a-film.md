@@ -119,7 +119,7 @@ cargo run -p stunt-cli -- --headless "<data root>/corpus/stisldem/VAULT/CTRY.FLM
     --sidata "<data root>/corpus/siarchive/Developer/FreeFlight/SIDATA" --out-dir build/parity/ours/ctry_sparse
 ```
 
-`--tick-range A..=B` takes 0-based, inclusive 50 Hz ticks, `0..=1342` by default (the old `--frames A..B` is now an error; it rendered ticks A-1 through B-2); `--frame-step <N>` renders every Nth tick into the render store, keyed by 0-based tick.
+`--tick-range A..=B` takes 0-based, inclusive 50 Hz ticks, the film's last tick by default, `0..=1342` for CTRY (the old `--frames A..B` is now an error; it rendered ticks A-1 through B-2); `--frame-step <N>` renders every Nth tick into the render store, keyed by 0-based tick.
 `--sample-count <N>` writes `sample_0001.png`… (1-based sample index) instead; those are not parity inputs.
 A render for scoring, and the store's files, are [Score a render change, § 4](score-a-render-change.md#4-render-by-hand).
 

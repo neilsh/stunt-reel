@@ -1,6 +1,6 @@
 """Offline tests for the stream checks of the video capture: pages, replay, pairing and the CLI.
 
-The streams are synthetic: each test encodes a log of seeded palette indices with
+The streams are synthetic: a test that needs one encodes a log of seeded palette indices with
 ``stunt_reel.tac.stream.encode_stream``, so ffmpeg is needed wherever a test encodes or decodes one.
 """
 

@@ -6,7 +6,7 @@ accepted; implemented
 
 ## Context
 
-`[I6]` in [`AGENTS.md`](../../AGENTS.md) sets two visual parity thresholds on SSIM: 0.88 for initial acceptance and 0.90 for sign-off. Parity work is iterative. Most candidate changes land below the thresholds for a long time, and the sweep tools score many candidates in a row.
+`[I6]` in [`docs/SPEC.md`](../SPEC.md) sets two visual parity thresholds on SSIM: 0.88 for initial acceptance and 0.90 for sign-off. Parity work is iterative. Most candidate changes land below the thresholds for a long time, and the sweep tools score many candidates in a row.
 
 The thresholds were previously spread across render tests and the spec. They belong to the parity report, which already computes the mean SSIM the gate reads.
 

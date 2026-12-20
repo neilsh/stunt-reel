@@ -55,7 +55,7 @@ pub struct Report {
     /// Matched frames.
     #[serde(default)]
     pub frames: usize,
-    /// Captured frames with no render on the other side.
+    /// Captured frames left unmatched: a frame or palette file is missing, or the render holds no planes at their tick.
     #[serde(default)]
     pub unmatched: usize,
     /// Inclusive palette-index range of the capture's sky.
@@ -97,7 +97,7 @@ pub struct Report {
     /// Scored frames.
     #[serde(default)]
     pub scored_frames: usize,
-    /// Matched frames below the fade floor.
+    /// Matched frames left out of the scored means: below the fade floor or with no SSIM window.
     #[serde(default)]
     pub excluded_frames: usize,
     /// Matched frames whose render record expects credits but whose render drew none

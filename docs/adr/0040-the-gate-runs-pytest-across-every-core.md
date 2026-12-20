@@ -77,8 +77,7 @@ instead of three (6 s to 2 s), since each refused loopback connect on Windows re
   fixture plus worker startup. Speeding up either alone gains a few seconds.
 - CI's `quality` jobs run the gate's halves, so the Python job runs xdist on the runner's cores;
   the `coverage` job sets the same `PYTEST_ADDOPTS` before `mise run cov-py`, so the tests it measures run on the
-  gate's schedule too. `check-windows` is a mise `depends` chain that never goes through gate.py and
-  stays serial.
+  gate's schedule too. `check-windows` runs `gate.py all --full`, so its `test-py` step runs xdist too.
 - Tests run in a nondeterministic order across processes. A test may not share a fixed path,
   port or working directory with another, and one that reads pytest's session layout must allow
   for a worker's `<run root>/popen-gw<N>` temporary root, as

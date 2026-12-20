@@ -611,7 +611,7 @@ else:
 
 
 def captured_ticks(job: FilmJob) -> int:
-    """How many frames the job's capture holds, which is how many ticks its render draws."""
+    """How many frames the job's capture holds; its render draws the whole tick range covering them."""
     return len(read_capture(job.capture).frames)
 
 

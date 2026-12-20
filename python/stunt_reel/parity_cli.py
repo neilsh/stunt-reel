@@ -51,8 +51,8 @@ class ParityOptions:
     jobs: int | None
 
 
-#: The most pairs run at once by default: about 3x one job's throughput on an 8-core machine with
-#: an RTX 4070, at about 300 MiB of RAM and 200 MiB of VRAM per job (research/parity/measurement/method.md).
+#: The most pairs run at once by default: about 4x one job's throughput on a 16-thread machine with
+#: an RTX 4070, at about 300 MiB of RAM and 200 MiB of VRAM per job (research/parity/measurement/evidence-limits.md).
 DEFAULT_JOBS = 8
 
 

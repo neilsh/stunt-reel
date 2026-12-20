@@ -37,7 +37,7 @@ The repository commits the films' hashes and facts about them (`data/films/`), n
 
 ## Game-derived data
 
-Two small tables are committed because the renderer needs them for format fidelity, and six small data files so the stock films can play without the game's island and shapes.
+Two small tables are committed because the renderer needs them for format fidelity, and the small data files listed below so the stock films can play without the game's island and shapes.
 The tables, the first five data files and the values the last two entries list, read from game shapes' faces into open-model rows under the [provenance rule](docs/open-models/provenance.md), are game-derived and are not relicensed by this project:
 
 - `MODE_13H_PALETTE` (768 bytes: 256 RGB triples), the Stunt Island master palette (240 scene entries + 16 UI entries).
@@ -57,7 +57,7 @@ The tables, the first five data files and the values the last two entries list, 
 - `data/open/hills.toml` (#1928), one row per `OP_TAP` hill shape (14): the indices into PLAYONE's anchor table that the shape's `OP_TAP` loads and the palette index of its first face, both read with `stuntreel sod-trace`; the owner confirmed these (2026-12-07). It holds no coordinates, faces or bytes of a game file; the sheets drawn from those anchors are ours (`world::OpenHill`), and the anchors themselves come from the user's own kit `PLAYONE.EXE` at run time.
 - `data/open/planes.toml` (#1884) is ours: for each plane shape reference, the real aircraft we judged it depicts and our own part parameters (wing count, sweep, engines, paint ramps and so on) as shares of that shape's `props/` box or of its open model fuselage and wings (#1905), chosen by eye from renders of the shapes; no vertex, face or colour in it was read from a game file, and no tool extracts them.
   A row replaces the shape's `prop` or `jet` preset, so a shape the census calls `jet` may still draw with a propeller.
-- `data/open/palette.toml` (#1949) is ours: 18 anchor colours picked by hand in the style of the Kenney packs, which the open-model island recolours the scene palette entries toward; no colour in it was read from a game file.
+- `data/open/palette.toml` (#1949) is ours: 22 anchor colours picked by hand in the style of the Kenney packs, which the open-model island recolours the scene palette entries toward; no colour in it was read from a game file.
 - `data/films/catalogue.csv`, `sources.toml` and `loads.csv` (#2413) are facts about the community and retail film files, like the archive manifests below: each film's sha256, sizes, file and folder names, its length and event counts, and the stock shape ids it binds, read by `stuntreel film-catalogue` from the user's own corpus; `sources.toml` quotes a few words of some films' credits as the evidence for sorting them, and `loads.csv` is our own sweep's result.
   They hold no film bytes, and no creator names.
 - `data/open/packs/stunt-gen/tree.toml` (#2449), the 134 tree rows, drafted by the spike's `draft_rows.py` from sand3d tree rows measured off the game shapes' faces, which #2507 deleted.
