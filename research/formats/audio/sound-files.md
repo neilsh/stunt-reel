@@ -29,7 +29,7 @@ Several files share a res index, one per sound setting, so a film's `.ALL` holds
 The music files' settings are `[Established]` from `MAKEONE.EXE`'s device table (the device names `[Supported Inference]`), which pairs each music device with its driver and file pattern and names no `.xmi` ([`sound.md` § 1](../../playone-exe/sound.md#1-the-devices)); the `.SMP` and `.ZCR` settings are `[Supported Inference]`: the player's digital sound devices name `res\*.smp` and its PC Speaker sound device `res\*.zcr`, through the same no-op pattern routine.
 How the XMIDI copies of a song differ is in [`xmidi.md` § 3.4](xmidi.md#34-the-four-copies).
 Patch #3 changes `COMMNSND.SMP`, `SNDFX2.SMP`, `MUSIC1.ESS` and `MUSIC2.ESS` ([`linking.md`](../../makeone-exe/linking.md#open-questions), open question 4).
-The users' own sound banks (`Usersnd`, [`GLOSSARY.md`](../../../GLOSSARY.md)) are added with `ADDSNDS.EXE`; their files were not read.
+The users' own sound banks (`Usersnd`, [`GLOSSARY.md`](../../../GLOSSARY.md)) are added with `ADDSNDS.EXE`; their files were not read, but 3,798 type-2 corpus chunk groups sit on `0xC8__`-`0xCC__`, five res indices that fit five banks `[Supported Inference]` ([`sound-effects.md`](sound-effects.md#chunks-no-item-matches)).
 
 _Source: [the sound files in RES](../../../work/2026-12/2581_audio-docs/journal.md#2026-12-12-the-sound-files-in-res)._
 
@@ -38,11 +38,12 @@ _Source: [the sound files in RES](../../../work/2026-12/2581_audio-docs/journal.
 `[Bounded Observation]`, the corpus archives.
 
 - **Music copies:** in the 264 distinct `.ALL` archives under `corpus/`, 120 hold music; of their music chunks that match a shipped item, 210 are `.ESS` copies, 142 `.XMA`, 20 `.XMM` and 18 `.XMP`, and none is `.XMI`.
-  102 match no item of the patched build.
+  102 match no item of the patched build: they are type-1 chunks on song ids ([`sound-effects.md`](sound-effects.md#chunks-no-item-matches)).
   Which songs films use: [`music-tracks.md`](music-tracks.md).
+- **Effects and dialogue:** [`sound-effects.md`](sound-effects.md) and [`sound-dialogue.md`](sound-dialogue.md) list every item, its length and which films cue it.
 - **Common sounds:** `MAKEONE` copied `COMMNSND.SMP` 300 times and `COMMNSND.ZCR` 31 times ([`linking.md` § 5](../../makeone-exe/linking.md#5-the-sound-setting)).
 - **Types across the corpus:** 7,579 chunks of type 2, 244 of type 1, 192 of type 0, 180 of type 3 and 31 of type 4 in the 276 corpus archives.
-  Type 1 occurs in no file of the patched `RES\`, so those chunks come from add-on sounds or other releases.
+  Type 1 occurs in no file of the patched `RES\`; it is how the unpatched build stores 40 effect items, which Patch #3 re-encoded as type 2 ([`sound-effects.md`](sound-effects.md#chunks-no-item-matches)).
 - **The demo's films are silent through the mixer:** `CTRY.ALL`, `INTRO.ALL` and `SCENE01.ALL` hold only type-4 sound chunks besides their music.
   `CTRY.ALL` (`9de1bc1e`) holds `0xC302` and `0xC31E` as the 1-byte stub and `0xC319` as 1,839 bytes, all type 4, where `MAKEONE` writes `0xC302` as 16,978 bytes, `0xC319` as 17,005 and `0xC31E` as 12; it keeps its music chunk `0xC010` (Country, 3,561 bytes) whole and lacks `MAKEONE`'s `0xC56A`.
 - **Captures** replace every chunk in `0xC000`-`0xCFFF` with one byte ([ADR 0043](../../../docs/adr/0043-captures-play-with-the-archives-sound-samples-stubbed.md), [capture note](../../playone-exe/capture-dosbox-automation.md) § 4.4).
@@ -56,5 +57,5 @@ _Source: [which films use which song](../../../work/2026-12/2581_audio-docs/jour
 
 ## Open questions
 
-1. Where the 102 unmatched music chunks come from: other releases' `MUSIC*.ESS`, or add-on music?
-2. What the `Usersnd` bank files hold, and whether their items are sound chunks.
+1. Whether the 102 type-1 chunks on song ids are the original release's `MUSIC*.ESS` (the effects' pattern says so; the unpatched `RES\` has no `.ESS` to compare).
+2. What the `Usersnd` bank files hold: the corpus chunks on `0xC8__`-`0xCC__` are type 2, but no bank file was read.
