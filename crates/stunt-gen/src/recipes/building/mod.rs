@@ -393,7 +393,13 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
     if let Some(style) = p.style {
         apply_style(&mut b, style, f, &mut Rng::new(site.seed, "style"));
     }
-    apply_features(&mut b, &p.features, f, &mut Rng::new(site.seed, "feature"));
+    apply_features(
+        &mut b,
+        p.kind,
+        &p.features,
+        f,
+        &mut Rng::new(site.seed, "feature"),
+    );
     let ground = match (
         p.features.contains(&Feature::Lawn),
         p.features.contains(&Feature::Plaza),
@@ -585,7 +591,7 @@ const fn rise(feature: Feature) -> f32 {
 
 /// Adds `features` to `b`: the bodies come down to leave room for what rises above them.
 #[expect(clippy::too_many_lines, reason = "one arm per feature")]
-fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mut Rng) {
+fn apply_features(b: &mut BuildingParams, kind: Kind, features: &[Feature], f: Frame, r: &mut Rng) {
     let has = |x: Feature| features.contains(&x);
     let lift = features.iter().map(|x| rise(*x)).fold(0.0, f32::max);
     let body = snap(1.0 - lift, 0.4, 1.0);
@@ -629,6 +635,12 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
         let room = mu0.min(1.0 - mu1);
         let width = if room >= 0.1 { width.min(room) } else { width };
         let depth = snap((mv1 - mv0) * 0.22, 0.1, 0.3);
+        let roof_colour = b
+            .masses
+            .get(main)
+            .and_then(|m| m.roof_colour)
+            .or(b.roof_colour)
+            .unwrap_or(ASPHALT);
         let mut towers = Vec::new();
         for u0 in [mu0 - width, mu1] {
             let u0 = u0.clamp(0.0, 1.0 - width);
@@ -637,7 +649,7 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
             tower.roof = Roof::Cone;
             tower.pitch = Some(0.34);
             tower.wall = Some(wall.darker(0.12));
-            tower.roof_colour = Some(ASPHALT);
+            tower.roof_colour = Some(roof_colour);
             tower.storeys = Some(0);
             tower.door = Some(ASPHALT);
             tower.door_at = Some([0.33, 0.67, 0.35]);
@@ -660,6 +672,25 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
         let u0 = snap(mu0 + (mu1 - mu0 - tw) * at, 0.0, 1.0 - tw);
         let depth = snap((mv1 - mv0) * r.range(0.25, 0.4), 0.1, 0.4);
         let spire = has(Feature::Spire);
+        // A city block's peak is already a narrow cell, so the generic tower on it (a
+        // fifth to a third of that cell) reads as a chimney (#2522, 0x02CE). There alone,
+        // the tower takes most of the peak cell, centred on it, so it reads as a
+        // flat-topped tower over the block's low masses; every other kind keeps the
+        // generic tower above. The generic draws still happen, keeping the feature
+        // stream's later picks where they were.
+        let block_tower = kind == Kind::CityBlock && has(Feature::Tower) && !twin && !spire;
+        let (tw, u0, depth, v0) = if block_tower {
+            let tw = snap((mu1 - mu0) * 0.8, 0.1, 0.4);
+            let depth = snap((mv1 - mv0) * 0.8, 0.1, 0.4);
+            (
+                tw,
+                snap(mu0 + (mu1 - mu0 - tw) / 2.0, 0.0, 1.0 - tw),
+                depth,
+                snap(mv0 + (mv1 - mv0 - depth) / 2.0, 0.0, 1.0 - depth),
+            )
+        } else {
+            (tw, u0, depth, mv0)
+        };
         let top = if spire {
             snap(body + 0.2, 0.5, 0.9)
         } else if twin {
@@ -667,13 +698,25 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
         } else {
             top_of(Feature::Tower)
         };
-        let mut t = mass(f, [u0, mv0, u0 + tw, mv0 + depth], top);
+        let mut t = mass(f, [u0, v0, u0 + tw, v0 + depth], top);
         t.wall = Some(wall.darker(0.1));
         t.roof = if spire || twin {
             Roof::Flat
         } else {
             pick(r, &[Roof::Hip, Roof::Cone, Roof::Flat])
         };
+        if block_tower {
+            // Dark against the peak's own wall, with a flat top darker than the peak's
+            // roof, so the tower reads from above as well as from the side.
+            let (peak_wall, peak_roof) = b
+                .masses
+                .get(main)
+                .map_or((wall, None), |m| (m.wall.unwrap_or(wall), m.roof_colour));
+            t.wall = Some(peak_wall.darker(0.3));
+            t.roof = Roof::Flat;
+            t.pitch = None;
+            t.roof_colour = Some(peak_roof.or(b.roof_colour).unwrap_or(ASPHALT).darker(0.25));
+        }
         t.storeys = Some(0);
         if has(Feature::Clock) {
             t.emblem = Some(Emblem {
@@ -907,7 +950,7 @@ fn set_back_top(b: &mut BuildingParams, k: usize, r: &mut Rng) {
     shoulder.roof = Roof::Flat;
     shoulder.pitch = None;
     shoulder.wall = Some(m.wall.unwrap_or(b.wall).darker(0.08));
-    shoulder.storeys = m.storeys.map(|n| (n * 3).div_ceil(10).max(1));
+    shoulder.storeys = m.storeys.map(|n| (n * 3).div_ceil(10));
     shoulder.emblem = None;
     shoulder.sign = None;
     shoulder.symbol = None;
@@ -921,7 +964,7 @@ fn set_back_top(b: &mut BuildingParams, k: usize, r: &mut Rng) {
     m.door = None;
     m.sign = None;
     m.symbol = None;
-    m.storeys = m.storeys.map(|n| (n * 7).div_ceil(10).max(1));
+    m.storeys = m.storeys.map(|n| (n * 7).div_ceil(10));
     b.masses.push(shoulder);
 }
 
@@ -1599,9 +1642,16 @@ mod tests {
         let right = frame.uv(towers[1].rect);
         assert!(left[0] < nave[0] && right[2] > nave[2]);
         assert!(left[2] <= nave[0] + 1e-4 && right[0] >= nave[2] - 1e-4);
+        let church_roof = d.masses[0].roof_colour.or(d.roof_colour).unwrap_or(ASPHALT);
         for tower in towers {
             assert!(tower.h > d.masses[0].h);
             assert!(tower.pitch.is_some_and(|p| p > 0.3));
+            assert_eq!(tower.storeys, Some(0), "twin-spire towers are windowless");
+            assert_eq!(
+                tower.roof_colour,
+                Some(church_roof),
+                "twin-spire cones inherit the church roof colour"
+            );
         }
     }
 

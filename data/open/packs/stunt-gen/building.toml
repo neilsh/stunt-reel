@@ -32,7 +32,7 @@ params = { kind = "compound" }
 id = 0x02CF                    # city block sample (#2522)
 recipe = "building"
 seed = 35
-params = { kind = "city_block" }
+params = { kind = "city_block", front = "s" }
 
 [[recipe]]
 id = 0x02D4                    # tower (kind-based, #2565)

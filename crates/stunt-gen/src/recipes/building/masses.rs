@@ -374,7 +374,8 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
         let front = facing(&faces, p.front);
         let storeys = mass.storeys.unwrap_or(p.storeys);
         let win = mass.windows.or(p.windows);
-        let storeys = if win.is_some() && storeys == 0 {
+        // An explicit 0 means no windows; only the row's 0 defaults to one.
+        let storeys = if mass.storeys.is_none() && win.is_some() && storeys == 0 {
             1
         } else {
             storeys
@@ -815,6 +816,41 @@ mod tests {
         let top = model.bounds().expect("the mass has geometry").max()[1];
         assert_eq!(top.to_bits(), (p.masses[0].h * site.size[1]).to_bits());
         assert!(top > site.size[1]);
+    }
+
+    /// An explicit mass `storeys = 0` draws no windows; an omitted mass storeys with a row
+    /// `storeys` of 0 still defaults to one storey of windows.
+    #[test]
+    fn explicit_zero_storeys_suppress_windows_but_row_zero_defaults_to_one() {
+        let site = Site {
+            size: [10.0; 3],
+            seed: 0,
+            budget: 2000,
+        };
+        let detail = BuildingDetail {
+            panes: true,
+            windows: true,
+            text: true,
+            crenel: true,
+        };
+        let draws_windows = |text: &str| -> bool {
+            let p: BuildingParams = toml::Value::try_into(toml_row(text)).unwrap();
+            let ink = p.windows.expect("the row gives a window colour");
+            let mesh = design(&p, &site, detail).finish_with(site.size, FitMode::Exact);
+            mesh.corner_colours.iter().any(|c| c.contains(&ink.0))
+        };
+        assert!(
+            !draws_windows(
+                r##"{ wall = "#808080", windows = "#102030", storeys = 2, masses = [ { box = [0, 0, 1, 1], h = 1, storeys = 0 } ] }"##
+            ),
+            "an explicit mass storeys of 0 draws no windows"
+        );
+        assert!(
+            draws_windows(
+                r##"{ wall = "#808080", windows = "#102030", storeys = 0, masses = [ { box = [0, 0, 1, 1], h = 1 } ] }"##
+            ),
+            "an omitted mass storeys with a row storeys of 0 defaults to one"
+        );
     }
 
     #[test]
