@@ -45,6 +45,8 @@ mod shape_catalog;
 mod shape_views;
 mod sod_census;
 mod sod_trace;
+mod sound_catalogue;
+mod sound_pages;
 #[cfg(test)]
 mod test_support;
 mod timing_report;
@@ -92,6 +94,7 @@ fn dispatch(subcommand: Option<&str>, args: impl Iterator<Item = String>) -> Opt
         Some("sod-census") => report(sod_census::run(args)),
         Some("film-catalogue") => report(film_catalogue::run(args)),
         Some("xmidi-catalogue") => report(xmidi_catalogue::run(args)),
+        Some("sound-catalogue") => report(sound_catalogue::run(args)),
         Some("film-shapes") => report(film_shapes::run(args)),
         Some("film-slots") => report(film_slots::run(args)),
         Some("set") => report(set_cmd::run(args)),

@@ -6,8 +6,8 @@
 //! survives becomes a [`Target`]: its extent box, its collision solids, and the code-8 top boxes
 //! an actor can stand on. Every film then samples its own timeline with no renderer; each tick's
 //! subjects are the camera eye and every drawable actor's extent box through its world matrix.
-//! `contacts.json` and four CSVs go to `--out`, and `recall.csv` with `--open-models`. The files hold ids, positions, sizes and
-//! counts, never a shape name, vertex or polygon, so they stay in the data root (`NOTICE.md`).
+//! `contacts.json` and four CSVs go to `--out`, `recall.csv` with `--open-models` and `open-model-score.csv` with
+//! `--score-open-models`. The files hold ids, positions, sizes and counts, never a shape name, vertex or polygon, so they stay in the data root (`NOTICE.md`).
 
 mod agreement;
 mod geometry;

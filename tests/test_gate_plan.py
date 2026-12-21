@@ -454,7 +454,7 @@ def test_docs_only(paths: list[str] | None, expected: bool) -> None:
     ],
 )
 def test_a_policy_path_never_is_docs_only(policy_path: str) -> None:
-    """#2656: a change to the scope or budget policy itself always runs the full gate."""
+    """#2656: a change to the scope or budget policy itself is never docs-only."""
     assert gate.docs_only(["a.md", policy_path]) is False
 
 

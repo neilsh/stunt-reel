@@ -31,6 +31,30 @@ import worktree_init  # noqa: E402
 
 pytestmark = pytest.mark.windows
 
+
+@pytest.fixture(autouse=True)
+def _orca_base_relative_to_basetemp(
+    monkeypatch: pytest.MonkeyPatch, tmp_path_factory: pytest.TempPathFactory
+) -> None:
+    """Judge Orca bases from a path's parts below pytest's basetemp, when it is under it.
+
+    The basetemp lives inside this checkout, and an Orca checkout itself sits under an
+    ``orca/workspaces`` folder, so a fixture path there would otherwise count as an Orca
+    workspace base however the test built it. A path outside the basetemp is judged as
+    given, unresolved, as the direct-call cases require.
+    """
+    original = worktree_reap._in_orca_base
+    basetemp = tmp_path_factory.getbasetemp().resolve()
+
+    def relative(path: Path) -> bool:
+        resolved = path.resolve()
+        if resolved.is_relative_to(basetemp):
+            return original(Path(*resolved.relative_to(basetemp).parts))
+        return original(path)
+
+    monkeypatch.setattr(worktree_reap, "_in_orca_base", relative)
+
+
 PORCELAIN = """\
 worktree D:/git/example
 HEAD 1111111111111111111111111111111111111111

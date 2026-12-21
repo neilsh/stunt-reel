@@ -16,6 +16,7 @@ from ``stunt_reel.parity_artifacts``:
 - ``store``: the plane files beside ``render.json``;
 - ``capture``: a capture's ``meta.json`` and palette files;
 - ``video``: a video capture's ``meta.json``;
+- ``video_derived``: a video capture's ``derived.json``;
 - ``report``: ``report.json``.
 
 The capture writer emits the port's document first and then merges the harness's

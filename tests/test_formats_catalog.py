@@ -132,14 +132,14 @@ def _forgotten_compiler_version() -> Iterator[None]:
 
 
 def test_formats_catalog_file_presence() -> None:
-    """Verify that all 19 documentation catalog files exist and are non-empty."""
+    """Verify that all 20 documentation catalog files exist and are non-empty."""
     result = verify_file_presence(REPO_ROOT)
     assert result.passed, f"File presence check failed: {result.errors}"
-    assert len(result.details) == 19
+    assert len(result.details) == 20
 
 
 def test_formats_catalog_schema_conformance() -> None:
-    """Verify that all format specs, concept guides, and index conform to 5-section schemas."""
+    """Verify that format specs and concept guides conform to 5-section schemas, the index to 4."""
     result = verify_schema_conformance(REPO_ROOT)
     assert result.passed, f"Schema conformance check failed: {result.errors}"
 
@@ -165,7 +165,7 @@ def test_formats_catalog_provenance_attribution() -> None:
 
 
 def test_formats_catalog_asset_isolation() -> None:
-    """Verify that research/formats/ contains zero binary files and only valid UTF-8 markdown [I7]."""
+    """Verify that research/formats/ holds only UTF-8 text of an allowed suffix [I7]."""
     result = verify_asset_isolation(REPO_ROOT)
     assert result.passed, f"Asset-isolation check failed: {result.errors}"
 

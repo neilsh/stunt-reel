@@ -258,7 +258,8 @@ def test_a_non_ascii_letter_before_a_drive_path_is_a_path() -> None:
 @pytest.mark.parametrize(
     "body",
     [
-        # A URL: a scheme of two or more letters before ``://``, or file: or mailto:.
+        # A URL: a scheme (a letter, then one or more letters, digits, ``+`` or ``-``) before
+        # ``://``, or file: or mailto:.
         "https://x/C:/y",
         "See https://example.com/C:/Users/neil.",
         "See <https://example.com/C:/Users/neil>.",

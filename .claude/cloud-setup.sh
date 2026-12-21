@@ -84,8 +84,8 @@ need_root() {
 
 # To move the pin, set MISE_VERSION and take the sha256 of mise-v<version>-linux-x64.tar.gz
 # from that release's SHASUMS256.txt.
-MISE_VERSION=2026.12.9
-MISE_SHA256=3112ee794a9dcd23749df068b95acae96f4fb8380a0469f47aa7b2adcf8fac25
+MISE_VERSION=2026.12.11
+MISE_SHA256=d3e04d6c7681f02447d917a2a008b323c0d4aaee9997d2549e49820bd05d229f
 # The canonical lavapipe, an Ubuntu 24.04 package, its LLVM and the Vulkan loader
 # (research/parity/lavapipe/lavapipe.md section 6); ci.yml and pages.yml pin the same versions.
 # Install fails once Ubuntu supersedes them; moving them moves every lavapipe pixel, so repin

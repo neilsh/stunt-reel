@@ -33,6 +33,7 @@ REQUIRED_DOCS: list[str] = [
     "research/formats/auxiliary/pfont.md",
     "research/formats/audio/sound-chunk.md",
     "research/formats/audio/xmidi.md",
+    "research/formats/audio/music-driver.md",
 ]
 
 FORMAT_SPECS: list[str] = [
@@ -50,6 +51,7 @@ FORMAT_SPECS: list[str] = [
     "research/formats/auxiliary/pfont.md",
     "research/formats/audio/sound-chunk.md",
     "research/formats/audio/xmidi.md",
+    "research/formats/audio/music-driver.md",
 ]
 
 # Reference documents split out of a format specification. They are not held to the
@@ -137,7 +139,9 @@ KEY_COMMUNITY_AUTHORS: list[str] = [
     "Dave Palmowski",
 ]
 
-ALLOWED_TEXT_SUFFIXES: frozenset[str] = frozenset({".md", ".ksy"})
+#: Text a format note may carry: Markdown, Kaitai YAML, and the CSV and TOML tables a page is
+#: generated from (the sound catalogue's ``sounds.csv`` and ``sound-labels.toml``).
+ALLOWED_TEXT_SUFFIXES: frozenset[str] = frozenset({".md", ".ksy", ".csv", ".toml"})
 
 LINK_SCAN_FILES: list[str] = [
     "README.md",

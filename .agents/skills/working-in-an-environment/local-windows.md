@@ -11,7 +11,9 @@ Work labelled `env:local-only` ([`triage-labels.md`](../../../docs/agents/triage
 - **Shell:** Windows PowerShell 5.1 under every harness: its quoting, encoding and chaining rules are in [`harness/powershell.md`](../../../docs/harness/powershell.md).
 - **Remote fetch:** `git fetch` in harness shells can fail with `schannel: AcquireCredentialsHandle failed: SEC_E_NO_CREDENTIALS`, and concurrent fetches in the shared primary checkout can also fail with `error: cannot open '.git/FETCH_HEAD': Permission denied`.
   Compare local `origin/main` with the live SHA from `gh api repos/{owner}/{repo}/commits/main --jq .sha` instead, or repair the host's HTTPS credentials.
-- **Python one-offs:** until #2685 is fixed, `mise exec -- uv run` can fail building the editable project because the isolated backend finds no writable temp directory; run scratch analysis with plain `python` on a script written to `build/scratch/<name>.py` (or use the workaround in #2685).
+- **Python one-offs:** an editable-build failure with no usable temporary directory was traced to a Low integrity label on the primary checkout or the shared cache.
+  See [`docs/windows-acl.md`](../../../docs/windows-acl.md#a-low-integrity-checkout-or-shared-cache) for the diagnosis and the owner repair.
+  Until the owner has repaired it, run scratch analysis with plain `python` on a script written to `build/scratch/<name>.py`.
 - **Disk:** checkouts, worktrees and the data root share one drive; check its free space with `(Get-PSDrive <letter>).Free / 1GB` and tidy with `mise run reap` ([`managing-worktrees`](../managing-worktrees/SKILL.md)).
   A device thread that finishes its work runs `mise run reap -- --yes` from the primary checkout once its terminals are closed, so its worktrees do not pile up.
   Leftovers from runs that did not finish are caught by no scheduled reap: #2199 asked for a weekly one, and it closed without one.
