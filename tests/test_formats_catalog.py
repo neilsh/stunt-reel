@@ -165,7 +165,7 @@ def test_formats_catalog_provenance_attribution() -> None:
 
 
 def test_formats_catalog_asset_isolation() -> None:
-    """Verify that research/formats/ has no binary files, only UTF-8 Markdown or Kaitai YAML [I7]."""
+    """Verify that research/formats/ holds only UTF-8 text of an allowed suffix [I7]."""
     result = verify_asset_isolation(REPO_ROOT)
     assert result.passed, f"Asset-isolation check failed: {result.errors}"
 
