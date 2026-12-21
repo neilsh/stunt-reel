@@ -1,0 +1,16 @@
+# Vehicles (#2523): rows say what the vehicle is (kind, paint, trim, features); the recipe decides the rest.
+
+[[recipe]]
+id = 0x4139                    # blue pickup on huge wheels, red flashes
+recipe = "vehicle"
+params = { kind = "monster_truck", paint = "blue", trim = "red", features = ["light_bar"] }
+
+[[recipe]]
+id = 0x4143                    # police car: white body, black roof and doors, light bar
+recipe = "vehicle"
+params = { kind = "sedan", paint = "white", trim = "black", features = ["light_bar"] }
+
+[[recipe]]
+id = 0x4150                    # grey tow truck, rear boom and hook
+recipe = "vehicle"
+params = { kind = "tow_truck", paint = "grey", trim = "green" }

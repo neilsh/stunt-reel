@@ -250,6 +250,7 @@ register_recipes!(
     crate::recipes::signboard::Signboard,
     crate::recipes::stadium::Stadium,
     crate::recipes::tree::Tree,
+    crate::recipes::vehicle::Vehicle,
     crate::recipes::wall::Wall,
 );
 
@@ -448,6 +449,7 @@ mod tests {
                 "signboard",
                 "stadium",
                 "tree",
+                "vehicle",
                 "wall",
             ]
         );
