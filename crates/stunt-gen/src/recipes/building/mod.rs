@@ -625,6 +625,9 @@ fn apply_features(b: &mut BuildingParams, features: &[Feature], f: Frame, r: &mu
     let top_of = |x: Feature| (body + rise(x)).min(1.0);
     if has(Feature::TwinSpires) {
         let width = snap((mu1 - mu0) * 0.28, 0.1, 0.25);
+        // Clear of the body when it is inset from the box, so the towers do not overlap it.
+        let room = mu0.min(1.0 - mu1);
+        let width = if room >= 0.1 { width.min(room) } else { width };
         let depth = snap((mv1 - mv0) * 0.22, 0.1, 0.3);
         let mut towers = Vec::new();
         for u0 in [mu0 - width, mu1] {
@@ -1595,6 +1598,7 @@ mod tests {
         let left = frame.uv(towers[0].rect);
         let right = frame.uv(towers[1].rect);
         assert!(left[0] < nave[0] && right[2] > nave[2]);
+        assert!(left[2] <= nave[0] + 1e-4 && right[0] >= nave[2] - 1e-4);
         for tower in towers {
             assert!(tower.h > d.masses[0].h);
             assert!(tower.pitch.is_some_and(|p| p > 0.3));

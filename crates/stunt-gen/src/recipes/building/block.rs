@@ -240,7 +240,7 @@ pub(super) fn city_block(f: Frame, site: &Site, r: &mut Streams) -> BuildingPara
         let h = if tier >= 1.0 {
             1.0
         } else if tier >= 0.6 {
-            snap(tier * 0.72 + r.plan.range(-0.03, 0.03), 0.4, 0.55)
+            snap(tier * 0.62 + r.plan.range(-0.03, 0.03), 0.35, 0.5)
         } else {
             snap(tier * 0.6 + r.plan.range(-0.03, 0.03), 0.15, 0.32)
         };
@@ -251,11 +251,7 @@ pub(super) fn city_block(f: Frame, site: &Site, r: &mut Streams) -> BuildingPara
         };
         let mut m = mass(f, uv, h);
         m.wall = Some(m_wall);
-        m.roof = if r.roof.chance(0.2) {
-            Roof::Hip
-        } else {
-            Roof::Flat
-        };
+        m.roof = Roof::Flat;
         // Dark greys only, varied a little per mass so the divisions read from above.
         m.roof_colour = Some(pick(
             &mut r.tone,
@@ -1103,7 +1099,7 @@ mod tests {
                     );
                     let second = hs.iter().rev().nth(1).copied().unwrap_or(0.0);
                     assert!(
-                        (0.4..=0.55).contains(&second),
+                        (0.35..=0.5).contains(&second),
                         "{what}: secondary mass {second}"
                     );
                     for &h in hs.iter().take(hs.len() - 2) {
