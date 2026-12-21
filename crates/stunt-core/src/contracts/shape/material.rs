@@ -1,0 +1,299 @@
+//! Emissive materials of open-model faces, and the table a [`SodVertex`]'s surface slot names.
+
+use super::{SodModelIr, SodVertex};
+
+/// When an [`EmissiveMaterial`] glows.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
+pub enum Activation {
+    /// By the frame's night share: not at all by day, fading in at dusk.
+    #[default]
+    NightGated,
+    /// Day and night.
+    Always,
+}
+
+/// The windows the modern look may draw on a face.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
+pub enum WindowMode {
+    /// None.
+    #[default]
+    None,
+    /// A procedural grid of window panes over the face.
+    Grid,
+    /// The whole face is one pane.
+    Glass,
+}
+
+/// What a face adds to its lit colour in the modern look; no other look reads it (`[I3]`).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct EmissiveMaterial {
+    /// The light's colour, linear RGB, as glTF's `emissiveFactor`.
+    pub colour: [f32; 3],
+    /// What [`Self::colour`] is multiplied by.
+    pub strength: f32,
+    /// When it glows.
+    pub activation: Activation,
+    /// The windows drawn on the face. Carried to the shader, which draws none by it yet (#2857).
+    pub window: WindowMode,
+}
+
+impl EmissiveMaterial {
+    /// A face that glows in the sRGB colour `rgb` at night and is unchanged by day.
+    #[must_use]
+    pub fn night(rgb: [u8; 3]) -> Self {
+        Self {
+            colour: rgb.map(srgb_to_linear),
+            strength: 1.0,
+            ..Self::default()
+        }
+    }
+}
+
+/// The sRGB byte `v` as linear light in `0..=1`.
+fn srgb_to_linear(v: u8) -> f32 {
+    let c = f32::from(v) / 255.0;
+    if c <= 0.040_45 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+/// The slots every [`MaterialTable`] starts with: slot 0, a face with no material, then an
+/// unlit window grid and an unlit pane.
+const BUILT_IN: [EmissiveMaterial; 3] = {
+    let plain = EmissiveMaterial {
+        colour: [0.0; 3],
+        strength: 0.0,
+        activation: Activation::NightGated,
+        window: WindowMode::None,
+    };
+    [
+        plain,
+        EmissiveMaterial {
+            window: WindowMode::Grid,
+            ..plain
+        },
+        EmissiveMaterial {
+            window: WindowMode::Glass,
+            ..plain
+        },
+    ]
+};
+
+/// How many slots a [`MaterialTable`] has: a slot is a non-negative `i8`
+/// ([`SodVertex::surface`]).
+pub const MATERIAL_SLOTS: usize = 128;
+
+/// The distinct materials a mesh's, a shape's or a scene's faces name by slot.
+///
+/// The first three slots are the same in every table: 0 no material, 1 [`WindowMode::Grid`]
+/// and 2 [`WindowMode::Glass`], both unlit. The rest are added by [`Self::intern`].
+#[derive(Clone, Debug, Default, PartialEq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+pub struct MaterialTable(Vec<EmissiveMaterial>);
+
+impl MaterialTable {
+    /// Whether it holds no material past the built-in slots.
+    #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.0.is_empty()
+    }
+
+    /// Every slot's material, from slot 0, at most [`MATERIAL_SLOTS`].
+    pub fn slots(&self) -> impl Iterator<Item = &EmissiveMaterial> {
+        BUILT_IN.iter().chain(&self.0).take(MATERIAL_SLOTS)
+    }
+
+    /// The slot of `material`, added when the table lacks it; `None` when the table is full.
+    pub fn intern(&mut self, material: EmissiveMaterial) -> Option<u8> {
+        if let Some(slot) = self.slots().position(|m| *m == material) {
+            return u8::try_from(slot).ok();
+        }
+        let slot = BUILT_IN.len().saturating_add(self.0.len());
+        if slot >= MATERIAL_SLOTS {
+            return None;
+        }
+        self.0.push(material);
+        u8::try_from(slot).ok()
+    }
+
+    /// Adds `other`'s materials, and maps its slots to this table's.
+    pub fn absorb(&mut self, other: &Self) -> SlotMap {
+        SlotMap(other.slots().map(|m| self.intern(*m)).collect())
+    }
+
+    /// Moves `ir`'s own materials into this table and renumbers its vertices to match, leaving
+    /// [`SodModelIr::materials`] empty; returns how many did not fit, whose faces lose them. A
+    /// second call changes nothing.
+    pub fn adopt(&mut self, ir: &mut SodModelIr) -> usize {
+        if ir.materials.is_empty() {
+            return 0;
+        }
+        let map = self.absorb(&core::mem::take(&mut ir.materials));
+        for v in &mut ir.vertices {
+            v.set_surface(map.slot(v.surface()));
+        }
+        map.dropped()
+    }
+}
+
+/// One [`MaterialTable`]'s slots in another ([`MaterialTable::absorb`]).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SlotMap(Vec<Option<u8>>);
+
+impl SlotMap {
+    /// Where `slot` went; 0, no material, when the other table was full or never had it.
+    #[must_use]
+    pub fn slot(&self, slot: u8) -> u8 {
+        self.0
+            .get(usize::from(slot))
+            .copied()
+            .flatten()
+            .unwrap_or(0)
+    }
+
+    /// How many materials did not fit.
+    #[must_use]
+    pub fn dropped(&self) -> usize {
+        self.0.iter().filter(|s| s.is_none()).count()
+    }
+}
+
+impl SodVertex {
+    /// The slot of the vertex's face in the [`MaterialTable`] of its shape, or of its scene once
+    /// [`MaterialTable::adopt`]ed; 0 for none.
+    #[must_use]
+    pub fn surface(&self) -> u8 {
+        u8::try_from(self.smooth_normal[3]).unwrap_or(0)
+    }
+
+    /// Sets [`Self::surface`]; a slot past [`MATERIAL_SLOTS`] sets none.
+    pub fn set_surface(&mut self, slot: u8) {
+        self.smooth_normal[3] = i8::try_from(slot).unwrap_or(0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn lit(n: u8) -> EmissiveMaterial {
+        EmissiveMaterial::night([n, 200, 0])
+    }
+
+    fn vertex(smooth_normal: [i8; 4]) -> SodVertex {
+        SodVertex {
+            position: [0.0; 3],
+            normal: [0.0, 1.0, 0.0],
+            palette_index: 7,
+            flags: 0,
+            scenery_class: 0,
+            decal_tie: 0,
+            list_rank: 0,
+            floor_bias: 0.0,
+            true_colour: [0; 4],
+            smooth_normal,
+        }
+    }
+
+    /// A shape of one vertex per slot in `slots`, naming `materials`.
+    fn shape(materials: &[EmissiveMaterial], slots: &[u8]) -> SodModelIr {
+        let mut ir = SodModelIr::new("shape");
+        for m in materials {
+            ir.materials.intern(*m).expect("room in the table");
+        }
+        for &slot in slots {
+            let mut v = vertex([1, 2, 3, 0]);
+            v.set_surface(slot);
+            ir.vertices.push(v);
+        }
+        ir
+    }
+
+    fn surfaces(ir: &SodModelIr) -> Vec<u8> {
+        ir.vertices.iter().map(SodVertex::surface).collect()
+    }
+
+    #[test]
+    fn a_surface_slot_is_kept_beside_the_normal() {
+        let mut v = vertex([1, -2, 3, 0]);
+        assert_eq!(v.surface(), 0, "no material until one is set");
+        for (set, want) in [(3, 3), (127, 127), (128, 0), (255, 0)] {
+            v.set_surface(set);
+            assert_eq!(v.surface(), want, "set to {set}");
+            assert_eq!(v.smooth_normal[..3], [1, -2, 3], "set to {set}");
+        }
+    }
+
+    #[test]
+    fn a_table_starts_with_the_unlit_slots_and_keeps_one_of_each_material() {
+        let mut table = MaterialTable::default();
+        assert!(table.is_empty());
+        let windows: Vec<_> = table.slots().map(|m| (m.window, m.strength)).collect();
+        assert_eq!(
+            windows,
+            [
+                (WindowMode::None, 0.0),
+                (WindowMode::Grid, 0.0),
+                (WindowMode::Glass, 0.0)
+            ]
+        );
+        assert_eq!(table.intern(lit(1)), Some(3));
+        assert_eq!(table.intern(lit(2)), Some(4));
+        assert_eq!(table.intern(lit(1)), Some(3), "the same material again");
+        assert_eq!(table.slots().count(), 5);
+    }
+
+    #[test]
+    fn a_full_table_takes_no_more_materials() {
+        let mut table = MaterialTable::default();
+        for n in 0..125 {
+            assert_eq!(table.intern(lit(n)), Some(n + 3));
+        }
+        assert_eq!(table.intern(lit(200)), None);
+        assert_eq!(table.intern(lit(7)), Some(10), "one it has still resolves");
+        assert_eq!(table.slots().count(), MATERIAL_SLOTS);
+
+        let mut ir = shape(&[lit(7), lit(200)], &[3, 4]);
+        assert_eq!(table.adopt(&mut ir), 1, "one material did not fit");
+        assert_eq!(surfaces(&ir), [10, 0], "whose faces lose it");
+    }
+
+    #[test]
+    fn adopting_shapes_renumbers_their_faces_once() {
+        let mut table = MaterialTable::default();
+        let mut first = shape(&[lit(1), lit(2)], &[0, 1, 3, 4]);
+        let mut second = shape(&[lit(3), lit(2)], &[2, 3, 4]);
+        assert_eq!(table.adopt(&mut first), 0);
+        assert_eq!(table.adopt(&mut second), 0);
+        assert_eq!(surfaces(&first), [0, 1, 3, 4]);
+        assert_eq!(surfaces(&second), [2, 5, 4], "lit(2) is shared");
+        assert!(second.materials.is_empty());
+        assert_eq!(table.adopt(&mut second), 0);
+        assert_eq!(
+            surfaces(&second),
+            [2, 5, 4],
+            "a second call changes nothing"
+        );
+        assert!(
+            second
+                .vertices
+                .iter()
+                .all(|v| v.smooth_normal[..3] == [1, 2, 3])
+        );
+    }
+
+    #[test]
+    fn a_night_material_is_linear() {
+        let EmissiveMaterial { colour, .. } = EmissiveMaterial::night([0, 255, 128]);
+        assert_eq!(colour[0], 0.0);
+        assert!((colour[1] - 1.0).abs() < 1e-6);
+        assert!((colour[2] - 0.2158).abs() < 1e-3, "{}", colour[2]);
+    }
+}

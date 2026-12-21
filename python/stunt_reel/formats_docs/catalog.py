@@ -139,7 +139,9 @@ KEY_COMMUNITY_AUTHORS: list[str] = [
     "Dave Palmowski",
 ]
 
-ALLOWED_TEXT_SUFFIXES: frozenset[str] = frozenset({".md", ".ksy"})
+#: Text a format note may carry: Markdown, Kaitai YAML, and the CSV and TOML tables a page is
+#: generated from (the sound catalogue's ``sounds.csv`` and ``sound-labels.toml``).
+ALLOWED_TEXT_SUFFIXES: frozenset[str] = frozenset({".md", ".ksy", ".csv", ".toml"})
 
 LINK_SCAN_FILES: list[str] = [
     "README.md",
