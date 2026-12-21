@@ -68,7 +68,7 @@ None of these is game data; each is ours, documented where it is defined:
 
 - **The six scenery archives as island sectors.** The readings "Sector 1: Airfield & Coast" to "Sector 6: Offshore Islands" that [`res.md` § 3.3](res.md#33-master-resource-index-enumeration-table) gave before this note have no source: `SITools/ResMaker/indices.txt`, which that table cites, lists file names only.
   On a 4,096-unit grid over the scene tree's x and z (17 occupied cells), the archives' busiest cells overlap: cell (0, 0) holds 5,721 `SCENERY2` and 6,742 `SCENERY4` placements of its 12,957, and each archive's busiest cell holds 31 % to 51 % of its near placements, the rest lying over 9 to 14 more cells, some holding only a few.
-  `SCENERY6.RES` alone has cells nearly to itself: 98.8 % of its placements lie in two adjacent cells where other archives place 34 of 31,053, and 30,974 of those 31,019 placements are shapes our `category` calls trees; whether that ground is offshore was not checked.
+  `SCENERY6.RES` differs in how much of it sits in one place: 98.8 % of its placements lie in two adjacent cells, where other archives place 34 of 31,053, and 30,974 of those 31,019 placements are shapes our `category` calls trees; whether that ground is offshore was not checked.
   Our categories mix too: each archive holds 6 to 12 of the thirteen kinds.
   `[Bounded Observation]`, one scene tree and our model-assigned categories.
   _Source: [the archive title strings and the scenery archives' spread](../../work/2026-12/2902_shape-groups/journal.md#2026-12-21-archive-title-strings-and-where-each-scenery-archive-is-placed)._
