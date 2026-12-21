@@ -2,7 +2,8 @@
 //! three tall legs.
 //!
 //! Each kind builds from closed flat-shaded boxes and [`post`] legs in the final box orientation;
-//! the scoreboard's `pennants` feature adds three masts with flags above the board.
+//! the scoreboard's `pennants` feature adds three masts with flags above the board, and its `lit`
+//! feature makes the board and its bars and grid glow at night.
 
 use serde::Deserialize;
 use stunt_core::contracts::EmissiveMaterial;
