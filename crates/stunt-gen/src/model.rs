@@ -11,7 +11,7 @@ use core::ops::Range;
 use stunt_core::world::{MeshJoint, NIGHT_FACE_ENTRIES, OpenModelMesh};
 
 use crate::recipe::Budget;
-use crate::solid::{Solid, bounds, dot, facet, unit};
+use crate::solid::{Face, Solid, bounds, dot, facet, unit};
 use crate::space::{Axis, Box3, Frame};
 
 /// The ellipsoid a crown fills: its leaf normals lean away from its middle, so a crown of many
@@ -57,6 +57,10 @@ pub enum Look {
     /// un-recoloured corners.
     NightLit,
 }
+
+/// The least `|normal.y|` of a level face: the modern look's `WATER_LEVEL_COS`
+/// (`mode13h.wgsl`), above which a face in a water-ramp blue draws as water.
+pub const LEVEL_COS: f32 = 0.95;
 
 /// How much of a canopy leaf's normal is the canopy's, the rest its own.
 const CANOPY_LEAN: f32 = 0.65;
@@ -411,10 +415,91 @@ impl Model {
         self
     }
 
+    /// The model with every level face of the solids painted `from` repainted `to`.
+    ///
+    /// A face is level when `|normal.y|` is at least [`LEVEL_COS`], the cut the modern look uses
+    /// to draw a level face in a water-ramp blue as water. A solid holding level and other faces
+    /// is split in two over the same vertices; the solid count and joint ranges follow.
+    /// Smooth normals are computed per solid, so a `Look::Smooth` or `Look::Canopy` solid stops
+    /// blending across the cut; use it on `Look::Flat` solids.
+    #[must_use]
+    pub fn recolour_level(mut self, from: impl Into<[u8; 3]>, to: impl Into<[u8; 3]>) -> Self {
+        let (from, to) = (from.into(), to.into());
+        let old = core::mem::take(&mut self.solids);
+        let mut starts = Vec::with_capacity(old.len() + 1);
+        for shaded in old {
+            starts.push(self.solids.len());
+            let level = |face: &Face| {
+                let normal = unit(facet(shaded.solid.corners(*face)));
+                normal[1].abs() >= LEVEL_COS
+            };
+            let (flat, rest): (Vec<Face>, Vec<Face>) = if shaded.rgb == from {
+                shaded.solid.faces.iter().copied().partition(level)
+            } else {
+                (Vec::new(), Vec::new())
+            };
+            if flat.is_empty() {
+                self.solids.push(shaded);
+                continue;
+            }
+            let ShadedSolid { solid, look, .. } = shaded;
+            if !rest.is_empty() {
+                self.solids.push(ShadedSolid {
+                    solid: Solid {
+                        verts: solid.verts.clone(),
+                        faces: rest,
+                    },
+                    rgb: from,
+                    look,
+                });
+            }
+            self.solids.push(ShadedSolid {
+                solid: Solid {
+                    verts: solid.verts,
+                    faces: flat,
+                },
+                rgb: to,
+                look,
+            });
+        }
+        starts.push(self.solids.len());
+        for span in &mut self.joints {
+            span.solid_range = starts[span.solid_range.start]..starts[span.solid_range.end];
+        }
+        self
+    }
+
     /// The model mirrored across the plane through the origin normal to `axis`.
     #[must_use]
     pub fn mirror(self, axis: Axis) -> Self {
         self.apply(Frame::mirror(axis))
+    }
+
+    /// The model with every vertex and lamp moved by `f`, such as a shear or a bend in plan.
+    ///
+    /// Faces keep their winding, so `f` must not reflect; a face `f` collapses to no area is
+    /// dropped. Joints and a canopy's direction are not moved: debug builds assert the model
+    /// has no joints.
+    #[must_use]
+    pub(crate) fn warp(mut self, f: impl Fn([f32; 3]) -> [f32; 3]) -> Self {
+        debug_assert!(self.joints.is_empty(), "warp on a jointed model");
+        for shaded in &mut self.solids {
+            let mut solid = core::mem::take(&mut shaded.solid).map(&f);
+            let faces = core::mem::take(&mut solid.faces);
+            solid.faces = faces
+                .into_iter()
+                .filter(|face| {
+                    let n = facet(solid.corners(*face));
+                    dot(n, n) > 1e-12
+                })
+                .collect();
+            shaded.solid = solid;
+        }
+        self.solids.retain(|shaded| !shaded.solid.faces.is_empty());
+        for lamp in &mut self.lamps {
+            lamp.0 = f(lamp.0);
+        }
+        self
     }
 
     /// The model with a mirrored copy of itself appended.
@@ -938,6 +1023,31 @@ mod tests {
     }
 
     #[test]
+    fn warp_moves_every_vertex_and_lamp_and_keeps_winding() {
+        let mut m = one_solid(Look::Flat);
+        m.lamp([0.0, 1.0, 2.0], 0);
+        let shear = |p: [f32; 3]| [p[0] + 0.5 * p[2], p[1], p[2]];
+        let warped = m.clone().warp(shear);
+        assert_eq!(warped.tris(), m.tris(), "same triangles");
+        let (before, after) = (&m.solids[0].solid, &warped.solids[0].solid);
+        for (a, b) in before.verts.iter().zip(&after.verts) {
+            assert_near(*b, shear(*a));
+        }
+        assert_eq!(before.faces, after.faces, "winding kept");
+        assert_near(warped.lamps[0].0, [1.0, 1.0, 2.0]);
+        let flat = m.warp(|p| [p[0], 0.0, p[2]]);
+        let (_, hi) = flat.solids[0].solid.bounds();
+        assert!(hi[1] == 0.0, "flattened");
+        assert!(
+            flat.solids[0].solid.faces.iter().all(|face| {
+                let n = facet(flat.solids[0].solid.corners(*face));
+                dot(n, n) > 1e-12
+            }),
+            "faces collapsed to no area are dropped"
+        );
+    }
+
+    #[test]
     fn a_canopy_only_darkens() {
         let c = Canopy::new([0.0; 3], [1.0; 3]);
         for p in [
@@ -1293,6 +1403,73 @@ mod tests {
         let mut budget = Budget(2);
         assert!(m.try_add(&mut budget, jointed));
         assert_eq!(m.joints[0].solid_range, 2..3, "rebased by push");
+    }
+
+    #[test]
+    fn recolour_level_repaints_only_level_faces_of_the_named_colour() {
+        let blue = [90, 160, 220];
+        let grey = [100, 100, 100];
+        let slate = [105, 112, 126];
+        let mut m = Model::new();
+        m.add(Solid::cuboid(2.0, 1.0, 2.0), blue, Look::Flat);
+        m.add(
+            Solid::cuboid(1.0, 1.0, 1.0).translate([4.0, 0.0, 0.0]),
+            grey,
+            Look::Flat,
+        );
+        let tris = m.tris();
+        let out = m.recolour_level(blue, slate);
+        assert_eq!(out.tris(), tris, "no face is lost or added");
+        let mesh = out.finish_with([10.0; 3], FitMode::Exact);
+        let mut level = 0;
+        let mut side = 0;
+        for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+            let normal = unit(facet(*corners));
+            let colour = colours[0];
+            if colour == grey {
+                continue;
+            }
+            if normal[1].abs() >= LEVEL_COS {
+                assert_eq!(colour, slate, "a level face is repainted");
+                level += 1;
+            } else {
+                assert_eq!(colour, blue, "a wall keeps its colour");
+                side += 1;
+            }
+        }
+        assert_eq!(
+            (level, side),
+            (4, 8),
+            "top and bottom repainted, four walls kept"
+        );
+    }
+
+    #[test]
+    fn recolour_level_keeps_joint_ranges_on_the_same_solids() {
+        let blue = [90, 160, 220];
+        let mut m = Model::new();
+        m.add(Solid::cuboid(1.0, 1.0, 1.0), blue, Look::Flat);
+        let mut child = Model::new();
+        child.add(
+            Solid::cuboid(1.0, 1.0, 1.0).translate([3.0, 0.0, 0.0]),
+            blue,
+            Look::Flat,
+        );
+        child.add(tri(), [1, 2, 3], Look::Flat);
+        let joint = Joint {
+            pivot: [3.0, 0.0, 0.0],
+            axis: [0.0, 1.0, 0.0],
+            operand: 1,
+        };
+        m.add_joint(joint, child).unwrap();
+        assert_eq!(m.joints[0].solid_range, 1..3);
+        let out = m.recolour_level(blue, [105, 112, 126]);
+        assert_eq!(out.solids.len(), 5, "both blue cubes split in two");
+        assert_eq!(
+            out.joints[0].solid_range,
+            2..5,
+            "the span covers the child's solids"
+        );
     }
 
     #[test]

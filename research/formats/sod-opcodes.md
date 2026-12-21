@@ -55,7 +55,7 @@ No `.SOD` stream the census walks reaches an opcode above `0x0333`, and the patc
 | **35** | `0x013B` | 315 | `OP_MISTY` | `...` | Distance fog / atmospheric haze attenuation |
 | **36** | `0x0144` | 324 | `OP_SHADE1` | `normal_reg: u16, ramp: u16` | Front-facing directional lighting ramp |
 | **37** | `0x014D` | 333 | `OP_SHADE2` | `normal_reg: u16, ramp: u16` | Back-facing directional lighting ramp |
-| **38** | `0x0156` | 342 | `OP_SHADES` | `count: u16, ...triplets` | Lighting normals: each writes the shade word `s = -clamp((N . L) >> 16, +-0x3FFF)` (`0x9481`) that `SHADE*` and `GVPOLY*` read, with the world light `L` in the raw model frame (`[Supported Inference]`, [`sod-vm.md`][shade]; `L` in [`light.md`](../playone-exe/light.md)); `siobj.cpp` discards them |
+| **38** | `0x0156` | 342 | `OP_SHADES` | `first: u16, count: u16, ...triplets` | Lighting normals: each writes the shade word `s = -clamp((N . L) >> 16, +-0x3FFF)` (`0x9481`) that `SHADE*` and `GVPOLY*` read, with the world light `L` in the raw model frame (`[Supported Inference]`, [`sod-vm.md`][shade]; `L` in [`light.md`](../playone-exe/light.md)); `siobj.cpp` discards them |
 | **39** | `0x015F` | 351 | `OP_GOURAUD` | `...` | Smooth Gouraud-shaded polygon |
 | **40** | `0x0168` | 360 | `OP_SHADEPOLY`| `count: u16, regs..., (ramp << 8) \| count: u16, shades...` | Normal-lit shaded polygon (`OP_GVPOLY`) |
 | **41** | `0x0171` | 369 | `OP_AIRBRUSH` | `...` | Dithered / airbrushed soft shadow polygon |
@@ -275,7 +275,7 @@ No corpus model in [`sod-opcode-coverage.md` § 3](sod-opcode-coverage.md#3-cens
 | Opcode | § 1 / § 2.5 says | si-tools reads | Source |
 | :--- | :--- | :--- | :--- |
 | `BLOKADD` (`0x0051`), `BLOKNEG` (`0x005A`) | `src, dst, count` | `count, dest/12, src/12` | `siobj_lib.cpp:900-939` |
-| `SHADES` (`0x0156`) | `count, ...triplets` | Two leading words (the first discarded, the second is the count), then 3 words per entry | `siobj_lib.cpp:1235-1244` |
+| `SHADES` (`0x0156`) | `first, count, ...triplets` (`first` is the start slot) | The same two leading words, but the first is discarded, then 3 words per entry | `siobj_lib.cpp:1235-1244` |
 
 `PERFDISK` and `SORTON`, which the corpus reaches, are settled by their handlers: its `PERFDISK` operand reading holds (row 30), its `SORTON` one does not (Ruled out).
 

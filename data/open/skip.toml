@@ -1,6 +1,8 @@
 # Shape ids that draw nothing visible in the game, so no open model is needed (issue #2122).
 # Not a prop file: the loader reads only data/open/props/*.toml. Each id was checked from its picture (kind "blank").
 # 0x079E and 0x07A0 (#2167) show only an edge-on line in the side view and nothing from above, so they are skipped too.
+# #2094: 0x065E and 0x031A show only specks.
+# #2094 (Neil, 2026-12-20): 0x03F4, 0x0729 and 0x0797 have no MODEL_ chunk in the stock and FreeFlight archives, so the game has nothing to draw for them.
 ids = [
   0x020C,
   0x0215,
@@ -12,6 +14,7 @@ ids = [
   0x0258,
   0x02E7,
   0x0311,
+  0x031A,
   0x033C,
   0x036E,
   0x03A3,
@@ -29,6 +32,7 @@ ids = [
   0x03DF,
   0x03E2,
   0x03EF,
+  0x03F4,
   0x040C,
   0x040D,
   0x0518,
@@ -67,12 +71,15 @@ ids = [
   0x064D,
   0x0651,
   0x0656,
+  0x065E,
   0x06D0,
   0x06D4,
   0x06D6,
   0x06D8,
   0x06DD,
+  0x0729,
   0x0778,
+  0x0797,
   0x0798,
   0x0799,
   0x079A,

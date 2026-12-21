@@ -260,7 +260,7 @@ pub enum ScnStopReason {
     /// A pointer led back to a node the walk was still inside, so following it would never
     /// end (a list that contains itself, or a chain that loops).
     Cycle,
-    /// The walk visited more nodes than `SCN_NODE_BUDGET` allows without repeating an
+    /// The walk visited more nodes than `SCN_VISITS_PER_WORD` per tree word allows without repeating an
     /// ancestor, such as a heavily shared tree that fans out exponentially.
     Budget,
     /// Subtrees nested deeper than `SCN_MAX_DEPTH`.

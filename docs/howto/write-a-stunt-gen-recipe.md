@@ -119,7 +119,7 @@ Reuse what `crates/stunt-gen/` already holds before writing geometry in the reci
 Read the README's [module table](../../crates/stunt-gen/README.md#current-public-surface-cratesstunt-gensrc) at the current head; it is the list.
 
 A shape that two or more recipes use goes in `src/parts/`, in the first port that needs it.
-A part that is not on main yet (wheel, body, hull, lot, open shell) is added by the family's PR or by the shared-parts issue it names; the plan says which.
+A part that is not on main yet (hull, lot, open shell) is added by the family's PR or by the shared-parts issue it names; the plan says which.
 Caller-driven `loft`, `revolve` and `sweep` are deferred to #2634: start balloons, hulls and domes from `ball`, `extrude` and `Profile`.
 
 ## 7. Bind the rows

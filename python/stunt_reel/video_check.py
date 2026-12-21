@@ -141,7 +141,7 @@ class PageMatch:
 
     ordinal: int
     emu_frame: int
-    #: Offset from ``emu_frame - capture_start_frame - 1`` of the best frame, ties to the smallest.
+    #: Offset from ``emu_frame - capture_start_frame - 1`` of the best frame, ties to the offset nearest zero, then the earlier frame.
     offset: int
     #: Fraction of the compared pixels that are equal in RGB at that offset.
     equal: float
@@ -759,7 +759,7 @@ class StreamPageMatch:
 
     ordinal: int
     emu_frame: int
-    #: Offset from the page's ``emu_frame`` of the matched picture, ties to the smallest.
+    #: Offset from the page's ``emu_frame`` of the matched picture, ties to the offset nearest zero, then the earlier frame.
     offset: int
     #: Number of differing palette indices over the compared rows at that offset.
     differing_pixels: int

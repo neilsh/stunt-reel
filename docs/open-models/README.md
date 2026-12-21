@@ -43,6 +43,7 @@ So a colour can land on another hue than the one drafted.
   Variety comes from `swatch::X.darker(..)` or `.lighter(..)`, or from row values.
   Blue never goes on a level face unless it is water: a level face below the eye in a water-ramp blue (entries 136-143) draws as rippling water in the modern look.
   Add a role when a second recipe needs it.
+  A solid that must be blue on its walls repaints its level faces with `Model::recolour_level(from, to)` ([`model.rs`](../../crates/stunt-gen/src/model.rs)), which splits level faces off at the same `0.95` cut the shader uses.
 
 ## Three sample rows first
 

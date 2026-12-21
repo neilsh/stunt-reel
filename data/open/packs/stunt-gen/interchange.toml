@@ -1,0 +1,29 @@
+# Interchange rows (#2337): slip roads climbing grass banks to railed bridges over local roads.
+
+# x-long slip quadrant: the slip road climbs to a railed bridge over the local road
+[[recipe]]
+id = 0x0454
+recipe = "interchange"
+yaw = 0
+params = { kind = "slip_quadrant" }
+
+# x-long slip quadrant, the tighter-budget twin
+[[recipe]]
+id = 0x0455
+recipe = "interchange"
+yaw = 0
+params = { kind = "slip_quadrant" }
+
+# z-long slip quadrant: the x-long design reflected across the box's anti-diagonal
+[[recipe]]
+id = 0x045C
+recipe = "interchange"
+yaw = 0
+params = { kind = "slip_quadrant" }
+
+# z-long slip quadrant, the tighter-budget twin
+[[recipe]]
+id = 0x045D
+recipe = "interchange"
+yaw = 0
+params = { kind = "slip_quadrant" }

@@ -32,14 +32,14 @@ checksum = "sha256:0f20ce6674d4f2dbcc8c5d59fdf99f7ba45f8c3b367e0f5781cbfa30a1c78
 url = "https://github.com/oven-sh/bun/releases/download/bun-v1.4.4/bun-windows-x64-baseline.zip"
 
 [[tools."cargo:cargo-deny"]]
-version = "0.20.2"
+version = "0.22.3"
 backend = "cargo:cargo-deny"
-specifiers = ["0.20.2"]
+specifiers = ["0.22.3"]
 
 [[tools."cargo:cargo-llvm-cov"]]
-version = "0.9.1"
+version = "0.9.4"
 backend = "cargo:cargo-llvm-cov"
-specifiers = ["0.9.1"]
+specifiers = ["0.9.4"]
 
 [[tools."cargo:cargo-sbom"]]
 version = "0.10.0"

@@ -1,9 +1,9 @@
 //! The render store: the one place a render's plane files are encoded and decoded (ADR 0027).
 //!
 //! A render directory holds `frames.zst` (one palette-index byte per pixel), `layers.zst` (one
-//! little-endian u16 layer per pixel) and `palettes.zst` (768-byte palettes). Each plane file is
-//! a run of independent zstd frames, one per film second, holding that second's ticks back to
-//! back; `render.json`, written last, is their table of contents. `preview/sec_NNNN.png` shows
+//! little-endian u16 layer per pixel) and `palettes.zst` (768-byte palettes). `palettes.zst` is one
+//! zstd frame; each other file is a run of independent zstd frames, one per film second, holding
+//! that second's ticks back to back; `render.json`, written last, is their table of contents. `preview/sec_NNNN.png` shows
 //! each second's first tick for people. The Python mirror is `RenderStore` in
 //! `python/stunt_reel/parity_artifacts/`.
 //!

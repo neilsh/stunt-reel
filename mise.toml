@@ -20,10 +20,10 @@ python = "3.15.2"
 uv = "0.13.1"
 
 # Supply-chain auditing for Cargo manifests (advisories, licenses, sources)
-"cargo:cargo-deny" = "0.20.2"
+"cargo:cargo-deny" = "0.22.3"
 
 # Test coverage of the Rust workspace (`mise run cov-rust`, the CI `coverage` job); not part of `check`.
-"cargo:cargo-llvm-cov" = "0.9.1"
+"cargo:cargo-llvm-cov" = "0.9.4"
 
 # One merged CycloneDX JSON SBOM of the Rust workspace, published with the site (#2611).
 "cargo:cargo-sbom" = "0.10.0"
@@ -460,6 +460,13 @@ description = "[re] Print the song catalogue CSV of a game folder's MUSIC1 and M
 run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- xmidi-catalogue"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.sound-catalogue]
+# The corpus comes from run_with_corpus.py in STUNT_CORPUS; --game defaults to builds/patched beside it.
+depends = ["ensure"]
+description = "[re] Print a table of the effect and dialogue samples of a game folder's RES: sounds (names, types, lengths, levels), usage (films' 0x9C cues, needs --corpus) or other (corpus chunks no shipped item matches, needs --corpus); --wav-dir writes local WAV previews; --pages rewrites the research pages' tables from research/formats/audio/sounds.csv and sound-labels.toml (mise run sound-catalogue -- [--game DIR] [--corpus DIR] [--table sounds|usage|other] [--out CSV] [--wav-dir DIR] [--only IDS] | --pages)"
+run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- sound-catalogue"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.film-sweep]
 depends = ["ensure"]
 description = "[parity] Load every stock-only community film in data/films/catalogue.csv on open models, draw its middle tick, write data/films/loads.csv and contact sheets under build/scratch/film-sweep/ (mise run film-sweep -- [--jobs N] [--timeout S] [--only ID,..] [--no-build] [--out-dir DIR])"
@@ -480,13 +487,13 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.prop-sheet]
 depends = ["ensure"]
-description = "[re] Draw one labelled contact sheet of every open-model prop beside its original shape (mise run prop-sheet -- [--group G,..] [--ids 0x..,..] [--out PNG] [--archive X.ALL] [--packs P,..] [--views top,side,front] [--tile PX] [--no-build]; the archive defaults to SUPERSET.ALL)"
+description = "[re] Draw one labelled contact sheet of every open-model prop beside its original shape (mise run prop-sheet -- [--group G,..] [--ids 0x..,..] [--out PNG] [--archive X.ALL] [--sidata DIR] [--packs P,..] [--views top,side,front] [--tile PX] [--no-build]; the archive defaults to SUPERSET.ALL)"
 run = "uv run python python/scripts/prop_sheet.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.blind-sheet]
 depends = ["ensure"]
-description = "[re] Draw blind open-model sheets (rows shuffled, labelled only by row number), a key and id-labelled copies for people under labelled/, or join a grader's row,verdict,game,ours CSV back to prop ids (mise run blind-sheet -- draw (--ids 0x..,.. | --group G,..) [--rows 10] [--tile 160] [--seed N] [--out-dir DIR] [--no-build] | join <key.csv> <grades.csv> [--all])"
+description = "[re] Draw blind open-model sheets (rows shuffled, labelled only by row number), a key and id-labelled copies for people under labelled/, or join a grader's row,verdict,game,ours CSV back to prop ids (mise run blind-sheet -- draw (--ids 0x..,.. | --group G,..) [--rows 10] [--tile 160] [--sidata DIR] [--seed N] [--out-dir DIR] [--no-build] | join <key.csv> <grades.csv> [--all])"
 run = "uv run python python/scripts/blind_sheet.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
@@ -652,7 +659,7 @@ run = "uv run python python/scripts/doctor.py"
 [tasks.cloud-session-start]
 description = "[session] The SessionStart hook: in a cloud session only, rerun the cloud setup, fetch the game archives, verify the cached folders' recorded per-file hashes, build the game trees and SUPERSET.ALL (ADR 0039)"
 hide = true
-# The hook runs on every session start; outside a cloud session it does nothing, so a local
+# The hook runs at session startup and resume; outside a cloud session it does nothing, so a local
 # machine never reaches the cloud setup's apt or mise install. It reruns .claude/cloud-setup.sh
 # because the setup script's cache outlives a pin change; work already done costs nothing. It
 # fetches here, not in the setup script, because the environment's R2_* and STUNT_DATA_ROOT are

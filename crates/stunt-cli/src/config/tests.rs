@@ -780,3 +780,8 @@ fn a_malformed_pack_order_fails_at_parse() {
 fn after_help_lists_xmidi_catalogue() {
     assert!(after_help().contains("stuntreel xmidi-catalogue"));
 }
+
+#[test]
+fn after_help_lists_sound_catalogue() {
+    assert!(after_help().contains("stuntreel sound-catalogue"));
+}

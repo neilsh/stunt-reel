@@ -413,7 +413,7 @@ pub struct DecodeRecord {
     /// Blocking opcodes a census decode stepped over, in stream order: the first is the
     /// blocking opcode and the rest were masked behind it.
     pub stepped_over: Vec<SodStop>,
-    /// Byte offset of the first `OP_RETURN`; `None` when the stream ended without one.
+    /// Byte offset of the last `OP_RETURN` that ran; `None` when the stream ended without one.
     pub returned_at: Option<usize>,
     /// The angle-bank operands the walk's `OP_ROTX`, `OP_ROTY`, `OP_ROTZ` and `OP_BVGT` read,
     /// ascending and without repeats; empty for a shape with no articulated parts. A draw
@@ -566,7 +566,7 @@ pub struct RankSphere {
     pub vertices: std::ops::Range<u32>,
     /// The centre of the ranked vertices' bounding box, in the model's frame.
     pub centre: [f32; 3],
-    /// The distance from `centre` to the farthest ranked vertex, at least 1 mm.
+    /// The distance from `centre` to the farthest point the ranked vertices cover (an `OP_SPHERE` corner stands for its whole sphere), at least 1 mm.
     pub radius: f32,
 }
 

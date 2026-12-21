@@ -1,4 +1,4 @@
-"""``init`` and ``mise run seed`` print one line about seeding target/, and never fail on it."""
+"""``init`` and ``mise run seed`` print a line about seeding target/; only ``seed`` fails on it."""
 
 from __future__ import annotations
 
@@ -454,7 +454,7 @@ def test_seed_reports_a_lock_that_cannot_be_taken(
 def test_ensure_checks_the_hooks_path_once_per_target(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """A no-op ensure costs a few stats: git runs again only after target/ goes (ADR 0036)."""
+    """A no-op ensure costs a few stats: git reruns after target/ goes or on a report run (ADR 0036)."""
     (tmp_path / "target" / "debug").mkdir(parents=True)
     monkeypatch.setattr(worktree_ensure, "REPO_ROOT", tmp_path)
     calls: list[Path] = []

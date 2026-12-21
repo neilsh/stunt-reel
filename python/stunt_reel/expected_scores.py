@@ -163,7 +163,7 @@ def read_render_tree(render: Path) -> str | None:
     """The tree :func:`write_render_tree` recorded in *render*; ``None`` if absent or unreadable.
 
     A tree is a whole git object name: 40 lowercase hex digits, or 64 for a SHA-256 repository,
-    as :class:`stunt_reel.references.Reference` accepts one.
+    as :class:`stunt_reel.references.Expected` accepts one.
     """
     try:
         text = (render / RENDER_TREE_FILE).read_text(encoding="ascii").strip()

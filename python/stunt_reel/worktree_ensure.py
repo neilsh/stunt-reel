@@ -215,7 +215,7 @@ def _hooks(target: Path, *, report: bool) -> list[Line]:
         return [Line("!", f"hooks: {err}", news=True)]
     if not any(line.news and line.mark == "!" for line in hooks):
         stamp.touch()
-    # Only a hooks path this call set, or failed to set, is news; the rest is init's report.
+    # Only a git setting this call set, or failed to set, is news; the rest is init's report.
     return hooks if report or any(line.news for line in hooks) else []
 
 

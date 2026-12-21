@@ -22,7 +22,7 @@ use crate::contracts::palette::PaletteControls;
 pub struct CameraTransform {
     /// Camera world position in meters `[x, y, z]` per `[I1]`.
     pub eye: [f32; 3],
-    /// Look-at point in meters `[x, y, z]`; `eye - target` is the view direction.
+    /// Look-at point in meters `[x, y, z]`; `target - eye` is the view direction.
     pub target: [f32; 3],
     /// Vertical field of view in degrees.
     pub fov_degrees: f32,
