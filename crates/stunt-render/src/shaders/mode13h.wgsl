@@ -209,8 +209,8 @@ struct VertexInput {
     // `SodVertex::true_colour`: an open model's sRGB corner colour that the modern look draws in
     // place of the palette index; alpha 0 for none.
     @location(8) true_colour: vec4<f32>,
-    // `SodVertex::smooth_normal`: the corner normal the modern look lights `true_colour` by; zero
-    // to light by the facet.
+    // `SodVertex::smooth_normal`: `xyz` the corner normal the modern look lights `true_colour` by,
+    // zero to light by the facet; `w` the face's material slot over 127 (`with_material`).
     @location(9) smooth_normal: vec4<f32>,
 };
 
@@ -1336,7 +1336,7 @@ fn vs_terrain(in: VertexInput) -> TerrainVertexOutput {
     var out: TerrainVertexOutput;
     out.clip_position = v.clip_position;
     out.palette_index = v.palette_index;
-    out.light_level = v.light_level;
+    out.light_level = with_material(v.light_level, in);
     out.layer = v.layer;
     out.shade = v.shade;
     out.shade_w = v.shade_w;
@@ -1625,6 +1625,30 @@ struct ModernUniform {
 @group(0) @binding(3) var sun_sampler: sampler_comparison;
 @group(0) @binding(4) var<uniform> sun_cascade: mat4x4<f32>;
 
+// The scene's face materials (camera.rs `gpu_materials`, contracts/shape/material.rs
+// `MaterialTable`), a face naming its own by slot (`with_material`): `light.rgb` the linear light
+// it adds, strength included; `mode.x` 1 when it glows by day too, `mode.y` the windows drawn on
+// it, 0 none, 1 a grid and 2 a pane (none is drawn by it yet, #2857).
+struct FaceMaterial {
+    light: vec4<f32>,
+    mode: vec4<f32>,
+};
+@group(0) @binding(5) var<uniform> face_materials: array<FaceMaterial, 128>;
+
+// Where a modern draw's `light_level` holds its face's material slot: above the palette row, which
+// every reader masks off. A varying of its own would pass the device's limit once the outline
+// stages' clip distances are counted.
+const MATERIAL_SHIFT: u32 = 8u;
+
+// `light_level` with the material slot of the vertex `in`, in the modern look alone; a shadow
+// keeps none.
+fn with_material(light_level: u32, in: VertexInput) -> u32 {
+    if (modern.raster.z == 0.0 || model.layer.y != 0u) {
+        return light_level;
+    }
+    return light_level | (u32(round(max(in.smooth_normal.w, 0.0) * 127.0)) << MATERIAL_SHIFT);
+}
+
 // SodVertex::flags bit 7 (contracts/shape/mod.rs VERTEX_FLAG_PRESHADED): the palette index
 // already carries the light, so Lambert would light it twice.
 const FLAG_PRESHADED: u32 = 0x80u;
@@ -1735,7 +1759,7 @@ fn modern_vertex(in: VertexInput) -> ModernVertexOutput {
     var out: ModernVertexOutput;
     out.clip_position = v.clip_position;
     out.palette_index = v.palette_index;
-    out.light_level = v.light_level;
+    out.light_level = with_material(v.light_level, in);
     out.layer = v.layer;
     out.shade = v.shade;
     out.shade_w = v.shade_w;
@@ -2744,6 +2768,32 @@ fn modern_night_light(colour: vec3<f32>, in: ModernVertexOutput) -> vec3<f32> {
     return mix(colour, modern_emissive(light, NIGHT_LIGHT_EMISSIVE), k);
 }
 
+// `c`, sRGB, as linear light.
+fn srgb_to_linear(c: vec3<f32>) -> vec3<f32> {
+    return select(pow((c + 0.055) / 1.055, vec3<f32>(2.4)), c / 12.92, c <= vec3<f32>(0.04045));
+}
+
+// `c`, linear light in `0..1`, as sRGB.
+fn linear_to_srgb(c: vec3<f32>) -> vec3<f32> {
+    return select(1.055 * pow(c, vec3<f32>(1.0 / 2.4)) - 0.055, c * 12.92, c <= vec3<f32>(0.0031308));
+}
+
+// `colour` with the light of the fragment `in`'s own material (#2500), added as linear light and
+// capped at white: all of it for one that always glows, else the frame's night share
+// (`modern.fill.w`). With none to add the colour is returned as it came.
+fn modern_glow(colour: vec3<f32>, in: ModernVertexOutput) -> vec3<f32> {
+    let slot = in.light_level >> MATERIAL_SHIFT;
+    if (slot == 0u) {
+        return colour;
+    }
+    let material = face_materials[slot];
+    let light = material.light.rgb * max(modern.fill.w, material.mode.x);
+    if (all(light <= vec3<f32>(0.0))) {
+        return colour;
+    }
+    return linear_to_srgb(min(srgb_to_linear(colour) + light, vec3<f32>(1.0)));
+}
+
 // The highlight on an actor's Gouraud polygon (#1476): Blinn-Phong against the sun about the
 // polygon's interpolated authored normal (`gloss`), for the grey/white ramp (palette 32-63) and the
 // slate grey/steel group (144-159) only, by the provoking vertex's index. Each family takes a
@@ -2978,6 +3028,8 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         base = modern_windows(base, in, surface, fw, 1.0 - amount);
         base = modern_detail(base, in, surface, fw, 1.0 - amount);
     }
+    // After the windows, so a glowing face shines through the panes drawn on it.
+    base = modern_glow(base, in);
     let fog = modern_palette(FOG_INDEX);
     let rim = block_rim_fog(in.disc, in.palette_index);
     return vec4<f32>(modern_finish(mix(modern_atmosphere(base, surface), fog, rim), in.clip_position.xy), 1.0);

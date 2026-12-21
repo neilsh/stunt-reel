@@ -5,6 +5,7 @@
 //! the scoreboard's `pennants` feature adds three masts with flags above the board.
 
 use serde::Deserialize;
+use stunt_core::contracts::EmissiveMaterial;
 
 use crate::parts::post::post;
 use crate::prelude::*;
@@ -30,6 +31,9 @@ pub enum Kind {
 pub enum Feature {
     /// Three masts with coloured pennants above the scoreboard.
     Pennants,
+    /// The scoreboard's board glows green at night in the modern look, and its bars and grid warm
+    /// white.
+    Lit,
 }
 
 /// What a signboard row says.
@@ -47,6 +51,10 @@ pub struct Params {
 const SCORE_LEG: Colour = Colour::rgb(0x50, 0x6a, 0x5c);
 /// The scoreboard's dark green board.
 const SCORE_BOARD: Colour = Colour::rgb(0x44, 0x60, 0x50);
+/// The light a lit scoreboard's board adds at night, dim enough that its bars stand out.
+const SCORE_GLOW: [u8; 3] = [0x10, 0x50, 0x2c];
+/// The light a lit scoreboard's bars and grid add at night.
+const FIGURE_GLOW: [u8; 3] = [0xd0, 0xc0, 0x80];
 /// The scoreboard's white bars and grid.
 const SCORE_WHITE: Colour = Colour::rgb(0xf0, 0xf0, 0xf0);
 /// The pennants' grey masts.
@@ -77,16 +85,17 @@ impl Recipe for Signboard {
             return;
         };
         let mut budget = site.budget();
-        let pennants = p.features.contains(&Feature::Pennants);
         match p.kind {
-            Kind::Scoreboard => scoreboard(bounds, &mut budget, m, pennants),
+            Kind::Scoreboard => scoreboard(bounds, &mut budget, m, &p.features),
             Kind::Notice => notice(bounds, &mut budget, m),
         }
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
-        if p.features.contains(&Feature::Pennants) && p.kind != Kind::Scoreboard {
-            return Err(RecipeError::invalid("pennants are only for a scoreboard"));
+        if !p.features.is_empty() && p.kind != Kind::Scoreboard {
+            return Err(RecipeError::invalid(
+                "pennants and lit are only for a scoreboard",
+            ));
         }
         Ok(())
     }
@@ -104,6 +113,17 @@ fn add(m: &mut Model, budget: &mut Budget, child: Model) {
 
 /// Adds a closed flat-shaded box from `lo` to `hi` when it has volume and `budget` can pay for it.
 fn add_box(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colour: Colour) {
+    add_box_as(m, budget, [lo, hi], colour, Look::Flat);
+}
+
+/// [`add_box`] from `lo` to `hi` in `look`.
+fn add_box_as(
+    m: &mut Model,
+    budget: &mut Budget,
+    [lo, hi]: [[f32; 3]; 2],
+    colour: Colour,
+    look: Look,
+) {
     let Ok(bounds) = Box3::try_new(lo, hi) else {
         return;
     };
@@ -111,7 +131,7 @@ fn add_box(m: &mut Model, budget: &mut Budget, lo: [f32; 3], hi: [f32; 3], colou
         return;
     }
     let mut child = Model::new();
-    child.add(Solid::box_(bounds), colour, Look::Flat);
+    child.add(Solid::box_(bounds), colour, look);
     add(m, budget, child);
 }
 
@@ -134,8 +154,8 @@ fn add_slab(
     );
 }
 
-/// Builds the scoreboard into `m`, with its pennants when `pennants`.
-fn scoreboard(bounds: Box3, budget: &mut Budget, m: &mut Model, pennants: bool) {
+/// Builds the scoreboard into `m` with its `features`.
+fn scoreboard(bounds: Box3, budget: &mut Budget, m: &mut Model, features: &[Feature]) {
     let [width, height, _] = bounds.size();
     for x in [0.3f32, 0.7] {
         add(
@@ -149,39 +169,44 @@ fn scoreboard(bounds: Box3, budget: &mut Budget, m: &mut Model, pennants: bool) 
             ),
         );
     }
-    add_box(
+    let look = |glow| {
+        if features.contains(&Feature::Lit) {
+            Look::Emissive(EmissiveMaterial::night(glow))
+        } else {
+            Look::Flat
+        }
+    };
+    add_box_as(
         m,
         budget,
-        at(bounds, [0.12, 0.62, 0.35]),
-        at(bounds, [0.88, 0.86, 0.65]),
+        [
+            at(bounds, [0.12, 0.62, 0.35]),
+            at(bounds, [0.88, 0.86, 0.65]),
+        ],
         SCORE_BOARD,
+        look(SCORE_GLOW),
     );
-    let slab_z = [0.64f32, 0.665];
-    for y in [0.80f32, 0.74, 0.68] {
-        add_slab(
-            bounds,
-            budget,
+    let mut figure = |x: [f32; 2], y: [f32; 2]| {
+        add_box_as(
             m,
-            [0.20, 0.60],
-            [y, y + 0.03],
-            slab_z,
+            budget,
+            [
+                at(bounds, [x[0], y[0], 0.64]),
+                at(bounds, [x[1], y[1], 0.665]),
+            ],
             SCORE_WHITE,
+            look(FIGURE_GLOW),
         );
+    };
+    for y in [0.80f32, 0.74, 0.68] {
+        figure([0.20, 0.60], [y, y + 0.03]);
     }
     for x in [0.66f32, 0.76] {
         for y in [0.80f32, 0.74, 0.68] {
-            add_slab(
-                bounds,
-                budget,
-                m,
-                [x, x + 0.04],
-                [y, y + 0.02],
-                slab_z,
-                SCORE_WHITE,
-            );
+            figure([x, x + 0.04], [y, y + 0.02]);
         }
     }
-    if pennants {
+    if features.contains(&Feature::Pennants) {
         for x in [0.25f32, 0.5, 0.75] {
             let base = at(bounds, [x, 0.86, 0.5]);
             let top = at(bounds, [x, 0.98, 0.5]);
@@ -323,6 +348,7 @@ mod tests {
     fn a_feature_its_kind_does_not_draw_is_rejected() {
         for bad in [
             r#"{ kind = "notice", features = ["pennants"] }"#,
+            r#"{ kind = "notice", features = ["lit"] }"#,
             "{}",
             r#"{ kind = "notice", rise = 1.0 }"#,
         ] {
@@ -382,6 +408,40 @@ mod tests {
         assert!(
             corners_with(&without, [0xd0, 0x30, 0x30]).is_empty(),
             "a scoreboard without pennants has no pennant geometry"
+        );
+    }
+
+    /// `lit` makes the board and its figures, and nothing else, glow at night, and changes no
+    /// colour or corner.
+    #[test]
+    fn a_lit_scoreboard_glows_only_on_its_board_and_figures() {
+        let size = [8.3, 18.3, 1.46];
+        let build = |text| build_row(Signboard::NAME, row(text), &site(size, 3000)).expect(text);
+        let plain = build(SCOREBOARD_ROW);
+        let lit = build(r#"{ kind = "scoreboard", features = ["pennants", "lit"] }"#);
+        assert_eq!(lit.triangles, plain.triangles);
+        assert_eq!(lit.corner_colours, plain.corner_colours);
+        assert!(plain.materials.is_empty());
+        let mut glowing = [0, 0];
+        for (index, colours) in lit.corner_colours.iter().enumerate() {
+            let want = match colours[0] {
+                [0x44, 0x60, 0x50] => {
+                    glowing[0] += 1;
+                    EmissiveMaterial::night(SCORE_GLOW)
+                }
+                [0xf0, 0xf0, 0xf0] => {
+                    glowing[1] += 1;
+                    EmissiveMaterial::night(FIGURE_GLOW)
+                }
+                _ => EmissiveMaterial::default(),
+            };
+            let slot = usize::from(lit.material_slot(index));
+            assert_eq!(lit.materials.slots().nth(slot), Some(&want), "{index}");
+        }
+        assert_eq!(
+            glowing,
+            [12, 9 * 12],
+            "a board and nine figures, six sides each"
         );
     }
 }

@@ -389,9 +389,10 @@ mod tests {
     fn with_tower(mut ir: SodModelIr, peak_x: f32) -> SodModelIr {
         let start = arena_index(ir.vertices.len());
         let mut peak = ir.vertices[0];
-        // Corner colours and normals the bake leaves out of the world, so a shared mesh must too.
+        // Corner colours and normals the bake leaves out of the world, so a shared mesh must too,
+        // and a material slot both keep.
         peak.true_colour = [10, 20, 30, 255];
-        peak.smooth_normal = [0, 127, 0, 0];
+        peak.smooth_normal = [0, 127, 0, 5];
         for (k, position) in [[-1.0, 0.5, 0.0], [1.0, 0.5, 0.0], [peak_x, 6.0, 0.0]]
             .into_iter()
             .enumerate()
