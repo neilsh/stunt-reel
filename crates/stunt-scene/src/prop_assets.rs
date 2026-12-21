@@ -2899,10 +2899,9 @@ mod tests {
         }
     }
 
-    /// The #2576 named recipes still bound (0x07E1 left for the Stonehenge rows, #2769) resolve from `stunt-gen` in the default order, keep their
-    /// generated fallbacks, and follow pack precedence in forward, reverse and alternate orders.
+    /// The #2576 named recipes and #2525 vessels follow pack precedence in forward and reverse orders.
     #[test]
-    fn migrated_recipe_rows_resolve_by_pack_order_and_keep_the_generated_fallback() {
+    fn migrated_recipe_rows_resolve_by_pack_order_and_keep_available_fallbacks() {
         let root = crate::test_support::workspace_root();
         let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
         let source = crate::test_support::repo_source();
@@ -2962,22 +2961,64 @@ mod tests {
             ),
             (0x3F4C, "building:flat:tan", "bin", "trash_can", 16204, 500),
             (
-                0x3E26,
+                0x3E04,
+                "vehicle:carrier:grey",
+                "vessel",
+                "carrier",
+                15876,
+                670,
+            ),
+            (
+                0x3E19,
                 "vehicle:submarine:olive",
+                "vessel",
+                "submarine",
+                15897,
+                2000,
+            ),
+            (
+                0x3E25,
+                "vehicle:warship:grey",
+                "vessel",
+                "warship",
+                15909,
+                480,
+            ),
+            (
+                0x3E26,
+                "vehicle:warship:grey",
                 "vessel",
                 "gunboat",
                 15974,
                 2000,
             ),
-            (0x4132, "boat", "vessel", "junk", 16754, 690),
             (
-                0x413B,
-                "vehicle:liner:white",
+                0x3E50,
+                "vehicle:carrier:grey",
                 "vessel",
-                "speedboat",
-                16763,
-                950,
+                "carrier",
+                15952,
+                760,
             ),
+            (0x4132, "", "vessel", "junk", 16754, 690),
+            (0x413B, "", "vessel", "liner", 16763, 950),
+            (0x413C, "", "vessel", "tanker", 16764, 880),
+            (0x413E, "", "vessel", "riverboat", 16766, 2000),
+            (
+                0x4141,
+                "vehicle:tall_ship:brown",
+                "vessel",
+                "brigantine",
+                16769,
+                1370,
+            ),
+            (0x414C, "", "vessel", "rowboat", 16780, 680),
+            (0x414D, "", "vessel", "sailboat", 16781, 520),
+            (0x414E, "", "vessel", "sailboat", 16782, 500),
+            (0x4153, "", "vessel", "sailboat", 16787, 500),
+            (0x4154, "", "vessel", "speedboat", 16788, 610),
+            (0x415F, "", "vessel", "tugboat", 16799, 1780),
+            (0x4162, "", "vessel", "patrol_boat", 16802, 2000),
         ];
         let table_covers = |pack_name: &str, id: u16| {
             packs_in_tables
@@ -3026,7 +3067,7 @@ mod tests {
             assert_eq!(
                 prop.mesh,
                 generator_mesh(generator),
-                "{id:#06X} keeps its {generator} generated fallback"
+                "{id:#06X} has the expected generated fallback"
             );
             assert!(
                 features.asset.iter().all(|row| !row.maps(id)),
@@ -3052,12 +3093,27 @@ mod tests {
                             "stunt-gen"
                         }
                     }
-                    "generated" | "generated,stunt-gen" => "generated",
+                    "generated" => {
+                        if prop.mesh.is_some() {
+                            "generated"
+                        } else {
+                            "floor"
+                        }
+                    }
+                    "generated,stunt-gen" => {
+                        if prop.mesh.is_some() {
+                            "generated"
+                        } else {
+                            "stunt-gen"
+                        }
+                    }
                     "kenney,generated,stunt-gen" | "reverse-default" => {
                         if kenney {
                             "kenney"
-                        } else {
+                        } else if prop.mesh.is_some() {
                             "generated"
+                        } else {
+                            "stunt-gen"
                         }
                     }
                     "alternate" => {
@@ -3065,8 +3121,10 @@ mod tests {
                             "kenney"
                         } else if sand3d {
                             "sand3d"
-                        } else {
+                        } else if prop.mesh.is_some() {
                             "generated"
+                        } else {
+                            "stunt-gen"
                         }
                     }
                     other => panic!("unexpected order label {other}"),
@@ -3131,7 +3189,7 @@ mod tests {
                         );
                         name
                     }
-                    Resolved::Floor => panic!("{id:#06X} {label}: unexpected floor"),
+                    Resolved::Floor => "floor",
                 };
                 assert_eq!(winner, want, "{id:#06X} {label}");
                 assert!(
@@ -3164,6 +3222,11 @@ mod tests {
                         loaded_mesh,
                         prop.mesh.as_ref().expect("generated mesh"),
                         "{id:#06X} {label}: apply_prop_assets kept fallback mesh"
+                    ),
+                    "floor" => assert_eq!(
+                        loaded_mesh,
+                        &generator_mesh("wireframe").expect("floor wireframe"),
+                        "{id:#06X} {label}: apply_prop_assets drew the floor wireframe"
                     ),
                     _ => {}
                 }

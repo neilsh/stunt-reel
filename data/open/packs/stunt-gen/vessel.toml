@@ -1,19 +1,119 @@
-# Each row names a vessel kind, its hull paint and its trim colour, by eye; sizes come from the site.
-
+# One row per shape, sorted by id.
+# 0x3E04: carrier with a raised flight deck and offset bridge island.
 [[recipe]]
-id = 0x3E26                    # grey-green amphibious gunboat
+id = 0x3E04
+recipe = "vessel"
+seed = 15876
+params = { kind = "carrier", paint = "mauve" }
+
+# 0x3E19: surfaced submarine with a narrow conning tower.
+[[recipe]]
+id = 0x3E19
+recipe = "vessel"
+seed = 15897
+params = { kind = "submarine", paint = "navy_grey" }
+
+# 0x3E25: frigate with a low bridge, forward gun and aft helipad.
+[[recipe]]
+id = 0x3E25
+recipe = "vessel"
+seed = 15909
+params = { kind = "warship", paint = "navy_grey", features = ["helideck"] }
+
+# 0x3E26: grey-green gunboat with rails and a central bridge.
+[[recipe]]
+id = 0x3E26
 recipe = "vessel"
 seed = 15974
 params = { kind = "gunboat", paint = "navy_grey", trim = "green", features = ["rails"] }
 
+# 0x3E50: carrier with a port-side bridge island and blue band.
 [[recipe]]
-id = 0x4132                    # dark junk, raised ends, two blue battened sails
+id = 0x3E50
+recipe = "vessel"
+seed = 15952
+params = { kind = "carrier", paint = "navy_grey", trim = "blue", features = ["port_island"] }
+
+# 0x4132: two-masted junk with battened sails.
+[[recipe]]
+id = 0x4132
 recipe = "vessel"
 seed = 16754
 params = { kind = "junk", paint = "olive", trim = "tan", features = ["sails"] }
 
+# 0x413B: white passenger liner with low decks and a short red funnel.
 [[recipe]]
-id = 0x413B                    # white speedboat, red bow and cabin
+id = 0x413B
 recipe = "vessel"
 seed = 16763
-params = { kind = "speedboat", paint = "white", trim = "red" }
+params = { kind = "liner", paint = "white", trim = "red" }
+
+# 0x413C: long red tanker with deck piping and an aft wheelhouse.
+[[recipe]]
+id = 0x413C
+recipe = "vessel"
+seed = 16764
+params = { kind = "tanker", paint = "dark_red", trim = "white", front = "e" }
+
+# 0x413E: white passenger riverboat with a gabled cabin.
+[[recipe]]
+id = 0x413E
+recipe = "vessel"
+seed = 16766
+params = { kind = "riverboat", paint = "white", trim = "navy_grey" }
+
+# 0x4141: olive two-mast brigantine with square sails, a gaff mainsail, jib and bowsprit.
+[[recipe]]
+id = 0x4141
+recipe = "vessel"
+seed = 16769
+params = { kind = "brigantine", paint = "olive" }
+
+# 0x414C: open olive rowboat with two oars.
+[[recipe]]
+id = 0x414C
+recipe = "vessel"
+seed = 16780
+params = { kind = "rowboat", paint = "olive", features = ["oars"] }
+
+# 0x414D: red-hulled sailboat with one triangular sail.
+[[recipe]]
+id = 0x414D
+recipe = "vessel"
+seed = 16781
+params = { kind = "sailboat", paint = "red", trim = "tan" }
+
+# 0x414E: grey sailboat with one triangular sail.
+[[recipe]]
+id = 0x414E
+recipe = "vessel"
+seed = 16782
+params = { kind = "sailboat", paint = "grey" }
+
+# 0x4153: blue ketch with two triangular sails.
+[[recipe]]
+id = 0x4153
+recipe = "vessel"
+seed = 16787
+params = { kind = "sailboat", paint = "blue", features = ["ketch"] }
+
+# 0x4154: dark red cabin speedboat.
+[[recipe]]
+id = 0x4154
+recipe = "vessel"
+seed = 16788
+params = { kind = "speedboat", paint = "dark_red" }
+
+# 0x415F: olive tugboat with a red-and-blue funnel.
+[[recipe]]
+id = 0x415F
+recipe = "vessel"
+seed = 16799
+params = { kind = "tugboat", paint = "olive", trim = "red" }
+
+# 0x4162: green-trimmed patrol boat with bow and stern guns.
+[[recipe]]
+id = 0x4162
+recipe = "vessel"
+seed = 16802
+params = { kind = "patrol_boat", paint = "navy_grey", trim = "green", features = ["guns"] }

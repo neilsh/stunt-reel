@@ -31,4 +31,4 @@ The [reviewer](../../.claude/agents/reviewer.md) reads the pull request body and
 ## Evidence
 
 - The rule: generator retro R2 (#2507), accepted by Neil on 2026-12-12; the sand3d tree rows measured off faces were deleted under it (PR 2526).
-- What the check of the existing families found (the `stunt-gen/` tree values and the sand3d house, tower and boat rows, now listed in `NOTICE.md` (the house rows are deleted)). _Source: [#2507 provenance check](../../work/2026-12/2507_open-model-provenance/README.md#provenance-check)._
+- What the check of the existing families found: the `stunt-gen/` tree values and the sand3d house, tower and boat rows. The house and boat rows have since been deleted; the tower values remain listed in `NOTICE.md`. _Source: [#2507 provenance check](../../work/2026-12/2507_open-model-provenance/README.md#provenance-check)._

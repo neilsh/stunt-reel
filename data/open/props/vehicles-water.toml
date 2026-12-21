@@ -203,12 +203,12 @@ generator = "vehicle:submarine:olive"
 [[prop]]
 id = 0x3E25
 class = "boat"
-generator = "vehicle:submarine:olive"
+generator = "vehicle:warship:grey"
 
 [[prop]]
 id = 0x3E26
 class = "boat"
-generator = "vehicle:submarine:olive"
+generator = "vehicle:warship:grey"
 
 [[prop]]
 id = 0x3E3C
@@ -253,7 +253,7 @@ generator = "vehicle:warship:grey"
 [[prop]]
 id = 0x3E50
 class = "boat"
-generator = "vehicle:warship:grey"
+generator = "vehicle:carrier:grey"
 
 [[prop]]
 id = 0x3E53
@@ -290,19 +290,20 @@ class = "boat"
 generator = "vehicle:tall_ship:brown"
 
 [[prop]]
+id = 0x4132
+class = "boat"
+
+[[prop]]
 id = 0x413B
 class = "boat"
-generator = "vehicle:liner:white"
 
 [[prop]]
 id = 0x413C
 class = "boat"
-generator = "vehicle:tanker_ship:black"
 
 [[prop]]
 id = 0x413E
 class = "boat"
-generator = "vehicle:riverboat:white"
 
 [[prop]]
 id = 0x4141
@@ -312,36 +313,29 @@ generator = "vehicle:tall_ship:brown"
 [[prop]]
 id = 0x414C
 class = "boat"
-generator = "vehicle:rowboat:brown"
 
 [[prop]]
 id = 0x414D
 class = "boat"
-generator = "vehicle:sailboat:white"
 
 [[prop]]
 id = 0x414E
 class = "boat"
-generator = "vehicle:sailboat:white"
 
 [[prop]]
 id = 0x4153
 class = "boat"
-generator = "vehicle:sailboat:white"
 
 [[prop]]
 id = 0x4154
 class = "boat"
-generator = "boat"
 
 [[prop]]
 id = 0x415F
 min = [-1.2, 0.0, -3.0]
 max = [1.2, 2.1, 3.0]
 class = "boat"
-generator = "vehicle:tugboat:brown"
 
 [[prop]]
 id = 0x4162
 class = "boat"
-generator = "boat"

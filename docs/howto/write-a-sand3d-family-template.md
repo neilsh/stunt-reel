@@ -28,7 +28,8 @@ Those lines become your styles and parameters.
 Draft every row by kind and box: name what the object is, pick its pieces' kinds and place them by eye in fractions of the box, and choose each colour by eye from the sheet.
 Never measure a value off the game shape's faces or vertices (an `export-gltf` face dump, a face colour copied, a fraction read off faces): see [Open models § Provenance](../open-models/provenance.md).
 When the ids share no handful of styles (the tower lots: plazas, wedge towers, gravestones, tents), copy `tower` instead: each row lists its pieces, and the template draws each kind of piece into its box (`tower` also shares out the budget its other pieces leave among its shafts' windows).
-The committed tower and boat rows were drafted from face dumps before this rule, which NOTICE.md records; do not copy that method.
+The committed tower rows' earlier face-dump provenance is recorded in NOTICE.md.
+The old boat rows were drafted from face dumps before this rule, but have since been removed; do not copy that method.
 
 ## 3. Pick a reference template
 

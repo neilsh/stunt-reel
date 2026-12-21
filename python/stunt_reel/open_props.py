@@ -14,7 +14,6 @@ lazy from pathlib import Path
 #: Every group file, with what it holds.
 GROUPS: dict[str, str] = {
     "actors-billboard": "the actors' billboard rows, split out when actors outgrew 24 KiB",
-    "actors-boat": "the actors' boat rows, split out when actors outgrew 24 KiB",
     "actors-bridge": "the actors' bridge rows, split out when actors outgrew 24 KiB",
     "actors-fence": "the actors' fence rows, split out when actors outgrew 24 KiB",
     "actors-flag": "the actors' flag rows, split out when actors outgrew 24 KiB",
