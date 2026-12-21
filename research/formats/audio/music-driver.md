@@ -15,9 +15,9 @@ The three `DRIVER*.BIN` files are Miles Design AIL music drivers: code that play
 | `DRIVER2.BIN` | 7,898 | `IBM PC or compatible internal speaker` | 3, and 5 under the PC Speaker sound device |
 | `DRIVER3.BIN` | 14,693 | `Ad Lib(R) Music Synthesizer Card` | 1 |
 
-- **Magic bytes:** none fixed; bytes 2-10 are `Copyright` in all three, which the AIL routines check before registering a driver.
+- **Magic bytes:** none fixed; bytes 2-10 are `Copyright` in all three, of which the AIL routines check `Copy` before registering a driver.
 - **Byte order:** little-endian words.
-- **Where it ships:** the game root beside `PLAYONE.EXE`; the demo `corpus/stuntisl/` and the patched retail tree hold byte-identical copies.
+- **Where it ships:** the game root beside `PLAYONE.EXE`; the full game `corpus/stuntisl/`, the demo `corpus/stisldem/` and the patched retail tree hold byte-identical copies.
   The files are code: no driver byte is committed ([`[I7]`](../../../docs/SPEC.md#i7-asset-isolation--small-pure-rust-core-dependencies)).
 
 `[Established]` for this note, read statically in both builds' `PLAYONE.EXE` and in the three files.
@@ -50,7 +50,7 @@ The record is found through function `0x64`, which returns `CS:` its offset; its
 | `+0x14` | `i16` | Service rate in Hz; `-1` would ask for no timer | 120 | 120 | 120 |
 | `+0x16` | `u16` | Display size | 20 | 0 | 0 |
 
-The field names of `+0x02`, `+0x04` and `+0x16` follow the Miles AIL convention, `[Supported Inference]`: the player reads only `+0x00`, `+0x08..+0x14`.
+The field names of `+0x02`, `+0x04`, `+0x08` and `+0x16` follow the Miles AIL convention, `[Supported Inference]`: the AIL routines read `+0x00` and `+0x14`, the player `+0x0C..+0x12`, and function `0x64` writes `+0x0A`.
 
 ---
 
@@ -70,14 +70,14 @@ The ones `PLAYONE.EXE` reaches, with the use read from its calls and, where mark
 | `0x96` | none | Size of a song's state table, in bytes |
 | `0x97` | far pointer to the song's XMIDI, sequence number 0, far pointer to the state table, a null far pointer | Registers a song; returns its sequence handle |
 | `0x98` | sequence | Releases the handle |
-| `0x99`, `0x9A` | none; a far pointer and size | Size of the timbre cache in bytes, then where it is (AdLib only) |
-| `0x9C` | bank, patch, far pointer | Installs a timbre (AdLib only, from `VDATA.BIN`) |
+| `0x99`, `0x9A` | none; a far pointer and size | Size of the timbre cache in bytes, then where it is (the player calls them for `DRIVER3` only) |
+| `0x9C` | bank, patch, far pointer | Installs a timbre (`DRIVER3` only, from `VDATA.BIN`) |
 | `0xAA` | sequence | Starts the song from its beginning, stopping it first if it plays (read in `DRIVER3`) |
 | `0xAB` | sequence | Stops the song |
 | `0xAE` | sequence | The song's state: 1 while it plays, 2 once its end event has passed (read in `DRIVER3`) |
 | `0xB1` | sequence, percent, milliseconds | Relative volume, reached over that many milliseconds; 0 sets it at once (read in `DRIVER3`) |
 
-The roles of `0x98`, `0x99`, `0x9A`, `0x9C` and `0xAB` are `[Supported Inference]`, from the arguments the player passes and what it does with the results; the rest is read in the code named.
+The roles of `0x65`, `0x66`, `0x96`, `0x98`, `0x99`, `0x9A`, `0x9C` and `0xAB` are `[Supported Inference]`, from the arguments the player passes and what it does with the results; `0x64`, `0x67`, `0xAA`, `0xAE` and `0xB1` are read in the driver code.
 
 ### 3.2 Stepping a Song
 

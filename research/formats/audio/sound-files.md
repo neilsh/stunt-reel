@@ -26,7 +26,7 @@ Several files share a res index, one per sound setting, so a film's `.ALL` holds
 | `SNDFX2.SMP` | `0xC5` | 105 | 103 `02`, 2 one-byte stubs | `Sound Effects #2` (`Jet Fly-By #2`, `Jet Takeoff #2` ...) | Digital |
 | `DIALOG.RES` | `0xBF` | 110 | `02` | Spoken lines; item 0 holds each line's text | Digital |
 
-The music files' settings are `[Established]` from `MAKEONE.EXE`'s device table, which pairs each music device with its driver and file pattern and names no `.xmi` ([`sound.md` § 1](../../playone-exe/sound.md#1-the-devices)); the `.SMP` and `.ZCR` settings are `[Supported Inference]`: the player's digital sound devices name `res\*.smp` and its PC Speaker sound device `res\*.zcr`, through the same no-op pattern routine.
+The music files' settings are `[Established]` from `MAKEONE.EXE`'s device table (the device names `[Supported Inference]`), which pairs each music device with its driver and file pattern and names no `.xmi` ([`sound.md` § 1](../../playone-exe/sound.md#1-the-devices)); the `.SMP` and `.ZCR` settings are `[Supported Inference]`: the player's digital sound devices name `res\*.smp` and its PC Speaker sound device `res\*.zcr`, through the same no-op pattern routine.
 How the XMIDI copies of a song differ is in [`xmidi.md` § 3.4](xmidi.md#34-the-four-copies).
 Patch #3 changes `COMMNSND.SMP`, `SNDFX2.SMP`, `MUSIC1.ESS` and `MUSIC2.ESS` ([`linking.md`](../../makeone-exe/linking.md#open-questions), open question 4).
 The users' own sound banks (`Usersnd`, [`GLOSSARY.md`](../../../GLOSSARY.md)) are added with `ADDSNDS.EXE`; their files were not read.

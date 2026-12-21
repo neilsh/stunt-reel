@@ -67,7 +67,7 @@ _Source: [the DRIVER files and the AIL calls](../../../work/2026-12/2897_music-d
 
 - **Meta events:** each song has one tempo (`0x51`), one time signature (`0x58`, 4/4 in all 29), one key signature (`0x59`), port events (`0x21`) and the end (`0x2F`); no song changes tempo or meter.
 - **Controllers:** 1 (modulation), 7 (volume; none in `.XMI`) and 64 (sustain).
-  None of XMIDI's own controllers 110-120 occurs, so no song carries loop markers (116, 117), which the drivers would honour: a song loops only when its cue asks the player to restart it ([`sound.md` § 4.2](../../playone-exe/sound.md#42-a-songs-life)).
+  None of XMIDI's own controllers 110-120 occurs, so no song carries loop markers (116, 117), which the drivers' controller handler tests for: a song loops only when its cue asks the player to restart it ([`sound.md` § 4.2](../../playone-exe/sound.md#42-a-songs-life)).
 - **Channels:** drums are in channel index 9 (MIDI channel 10), as in General MIDI.
 
 `[Established]`, every item read.

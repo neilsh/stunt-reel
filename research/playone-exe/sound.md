@@ -6,7 +6,7 @@ sidebar_label: "Sound playback"
 
 How the player turns a `.FLM` `sound` cue ([`flm.md` § 3.6](../formats/flm.md#36-audio-cue-event-dispatch)) into sound.
 What the chunks hold is in [`sound-chunk.md`](../formats/audio/sound-chunk.md) and [`xmidi.md`](../formats/audio/xmidi.md), the driver files in [`music-driver.md`](../formats/audio/music-driver.md); the offsets are in [`memory-map.md`](memory-map.md#1-dgroup-memory-reference-table) and [`memory-map-main.md`](memory-map-main.md).
-Static reading of both builds' load images (unpatched `corpus/stuntisl/PLAYONE.EXE` and the patched build), `[Established]` unless marked; the two builds behave alike except where § 1 says.
+Static reading of both builds' load images (unpatched `corpus/stuntisl/PLAYONE.EXE` and the patched build), `[Established]` unless marked; the two builds differ where § 1, § 2 and § 4.2 say.
 
 _Source: [the 0x9C handler, the cue's start and the mixer](../../work/2026-12/2247_web-player-sound/journal.md#2026-12-11-the-0x9c-handler-the-cues-start-and-the-mixer), [how the player picks its devices](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-how-the-player-picks-its-devices)._
 
@@ -25,11 +25,11 @@ It sets up the music device first, then the sound device:
 
 | Value | Sound device | What the player does | Music device | What the player does |
 |---|---|---|---|---|
-| 0 | Roland MT-32/LAPC-1 | Nothing (no entry) | Roland MT-32/LAPC-1 | Loads `DRIVER1.BIN` |
-| 1 | Sound Blaster | Mixer, port and IRQ | AdLib/Sound Blaster | Loads `DRIVER3.BIN` and the timbres of `VDATA.BIN` |
-| 2 | AdLib | Nothing (no entry) | Tandy 3-Voice | Nothing (no entry) |
-| 3 | The Sound Source | Mixer, port | PC Speaker | Loads `DRIVER2.BIN` |
-| 4 | Tandy 3-Voice | Nothing (no entry) | No Music | No driver; its own 50 Hz INT 8 handler |
+| 0 | Roland MT-32/LAPC-1 | No handler (word 0, open question 3) | Roland MT-32/LAPC-1 | Loads `DRIVER1.BIN` |
+| 1 | Sound Blaster | Mixer, port and IRQ; with music device 1, the mixer's gains quartered | AdLib/Sound Blaster | Loads `DRIVER3.BIN` and the timbres of `VDATA.BIN` |
+| 2 | AdLib | No handler (word 0) | Tandy 3-Voice | No handler (word 0) |
+| 3 | The Sound Source | Mixer, port (Patch #3: port and IRQ) | PC Speaker | Loads `DRIVER2.BIN` |
+| 4 | Tandy 3-Voice | No handler (word 0) | No Music | No driver; its own 50 Hz INT 8 handler |
 | 5 | Tandy Sound (DAC) | Mixer (unpatched build only) | Use Sound Device | `DRIVER2.BIN` under sound device 7; else no driver |
 | 6 | PS/1 Audio Card | Mixer (unpatched build only) | | |
 | 7 | PC Speaker | The PC-speaker path, its own INT 8 handler | | |
@@ -42,7 +42,10 @@ Each music setting also names a music file (`res\*.xmm`, `.xma`, `.xmp`, `.ess` 
 **The gates.**
 `byte DS:0x0718` (any sound) is byte 8 of `GAME.VAR`, loaded at start-up with the file's 28 bytes and written back by `0x45B9`; no player code changes it, and it is `0xFF` in both trees' `GAME.VAR`.
 The type gates are set once, at start-up: `DS:0x0C8C` by every sound device that starts the mixer, `0x0C8D` by every music setting that loads a driver, `0x0C8E` by the PC-speaker sound device; each starts at 0.
-So under Use Sound Device with a digital card the player drops a film's XMIDI songs and plays its `.ESS` copies through the mixer, and under No Music it plays no song.
+So under Use Sound Device with a digital card, or No Music, the player drops a film's XMIDI songs; a film whose `.ALL` holds `.ESS` copies (type 2) plays them through the mixer under any music device, whenever the sound device started the mixer.
+
+**The quartered gains.**
+When the sound device and the music device are both 1 (Sound Blaster with AdLib music, the shipped `GAME.CFG`), the sound set-up rescales the mixer's four volume tables (`0x1DEA:0x2087`, 1,024 bytes) about their centre to a quarter, so each gain of § 3 is a quarter as large: `0x4E51..0x4E75`, patched `0x5023..0x5047`.
 
 _Source: [how the player picks its devices](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-how-the-player-picks-its-devices)._
 
@@ -50,9 +53,10 @@ _Source: [how the player picks its devices](../../work/2026-12/2897_music-driver
 
 1. **The cue** (`0x9C`, handler `0x3DAC`) stores its chunk id and flag byte in one of two cue slots, picked by flag bit `0x10`; nothing is stored while `byte DS:0x2274` is `0xFF`.
    A later cue on the same slot in the same frame replaces the earlier one.
-2. **The frame's start** (`0x0EFD..0x0F30`) takes each slot's id and, when the film speed word `DS:0x475E` is `0x100` (normal speed), calls `0x4E99`.
+2. **The frame's start** (`0x0EFD..0x0F30`) takes each slot's id and, when the film speed word `[bx + 0x14]` is `0x100` (normal speed), calls `0x4E99`; its one caller, `0x4A35`, passes `bx = 0x4888`, the film, so the word is `DS:0x489C`.
+   _Source: [the speed word the cue start tests](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-review-corrections)._
    So no sound starts while the film is paused, fast or reversed.
-3. **`0x4E99`** returns at once unless `byte DS:0x0718` is set, stops whatever the cue's slot plays, loads the chunk, and dispatches on its type byte through the table at `DS:0x0BFE`, each type gated by its flag (§ 1: `0x0C8C` for types 0-2, `0x0C8D` for 3, `0x0C8E` for 4 and up).
+3. **`0x4E99`** returns at once unless `byte DS:0x0718` is set (Patch #3 then calls the mixer at `0x1CD5:0x0B67` with `AX = 0x100`, not followed), stops whatever the cue's slot plays, loads the chunk, and dispatches on its type byte through the table at `DS:0x0BFE`, each type gated by its flag (§ 1: `0x0C8C` for types 0-2, `0x0C8D` for 3, `0x0C8E` for 4 and up).
 
 | Type | Path |
 |---|---|
@@ -67,7 +71,7 @@ _Source: [how the player picks its devices](../../work/2026-12/2897_music-driver
 - **Channels:** two voices, mixed into one 8-bit mono output (Sound Blaster DSP command `0x14`); flag bit `0x10` picks the voice, not a side.
   A cue writes its voice's block directly, so it replaces whatever that voice was playing, a looping sample included.
 - **Loop:** flag bit `0x80` sets the voice's loop flag; at the end of the sample it restarts from its start.
-- **Volume:** flag bits `0x0C` pick one of four 256-byte tables (`cs:0x2087 + 256 * (3 - volume)`), gains 0.22, 0.36, 0.6 and 1.0.
+- **Volume:** flag bits `0x0C` pick one of four 256-byte tables (`cs:0x2087 + 256 * (3 - volume)`), gains 0.22, 0.36, 0.6 and 1.0, or a quarter of those under Sound Blaster with AdLib music (§ 1).
 - **Rate:** one rate for every sample, the DSP time constant: `0xB8`, 13,889 Hz, in the unpatched build; `0xB9`, 14,085 Hz, in Patch #3's; no resampling.
   Mode 0 plays one byte per output sample; mode 5 decodes one output sample per 4-bit code.
 - **Queued samples:** each voice has a second block for a queued next sample, copied over the live one at its end; a film cue never queues one.
@@ -94,15 +98,17 @@ _Source: [how the player picks its devices](../../work/2026-12/2897_music-driver
 - **The loop:** the per-pass poll `0x5057` asks the driver for the song's state; once the song is no longer playing, a cue whose flag bit `0x80` was set has it started again from its beginning at the same volume, and otherwise the slot is freed.
   `[Bounded Observation]`: 186 of the corpus films' 1,198 music cues set the bit.
 - **Stops:** a song stops at the next cue on its slot, whatever that cue's type (the stop comes before the chunk is loaded or gated), and at any later music cue.
-  A later music cue on the other slot leaves the first slot marked as playing music, so a cue on that slot then stops the new song.
-- **Film speed:** every transport routine that stores the film speed word `DS:0x489C` stops both slots first, the song included (a store of `0x100` over `0x100` excepted), and the per-frame call stops them on every frame while the speed is 0; a resumed film starts no song until its next music cue.
+  A later music cue on the other slot leaves the first slot marked as playing music, so a cue on that slot then stops the new song; the second slot then polls the released handle `0xFFFF`, for which `DRIVER3` answers `0xFFFF` (bit 0 set), so it stays busy until its next cue or a stop of both slots.
+- **Film speed:** every transport routine that stores the film speed word `DS:0x489C` stops both slots first, the song included (a store of `0x100` over `0x100` excepted), and in the unpatched build the per-frame call also stops them on every frame while the speed is 0 (Patch #3 dropped that test); a resumed film starts no song until its next music cue.
+  The film load, its start-up and the 50 Hz handler (reverse reaching clock 0) also store the speed, without stopping the slots.
   The stored speeds are 0, `0x100`, `0x300`, `0xFF00` and `0xFD00`, besides the one-tick steps: `[Supported Inference]` that these are stop, play, fast forward, reverse and fast reverse.
 
-_Source: [a song's start, end, loop and stop](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-a-songs-start-end-loop-and-stop), [the music cues in the corpus films](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-the-music-cues-in-the-corpus-films)._
+_Source: [a song's start, end, loop and stop](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-a-songs-start-end-loop-and-stop), [review corrections](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-review-corrections), [the music cues in the corpus films](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-the-music-cues-in-the-corpus-films)._
 
 ### 4.3 Timing
 
 The AIL routines run each driver's service function at the rate its description record asks, 120 Hz in all three drivers, beside the player's 50 Hz handler.
+`[Supported Inference]`, the AIL timer interrupt not read: the PIT then runs at the fastest rate asked, 120 Hz, and each timer keeps its own period, so the player's handler runs 50 times a second on average but on 120 Hz ticks, where under No Music its own INT 8 handler runs at an even 50 Hz.
 Each call advances every playing song by one XMIDI interval while its relative tempo is 100, which the player never changes: an interval is 1/120 s, whatever the song's tempo event says.
 
 _Source: [the DRIVER files and the AIL calls](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-the-driver-files-and-the-ail-calls)._

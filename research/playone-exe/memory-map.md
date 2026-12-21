@@ -52,16 +52,16 @@ Tier names come from the list `EVIDENTIARY_TIERS` in [`python/stunt_reel/formats
 | `0x0AAB` | `[Established]` | Buffer (128B) | Destination buffer for selected film path | |
 | `0x0BD6` | `[Established]` | `u16` | Segment of the loaded `.ALL` directory (count, ids, offsets) ([`film-load.md`](film-load.md) § 1) | |
 | `0x0BD8` | `[Established]` | `u16` | End of the chunk-id index; the cache nodes start here ([`film-load.md`](film-load.md) § 2) | |
-| `0x0BDA..0x0BDF` | `[Established]` | `u16[2]`, `u8[2]` | Each cue slot's playing chunk and its type, cleared when the slot stops ([`sound.md` § 2](sound.md#2-from-cue-to-start)) | |
+| `0x0BDA..0x0BDF` | `[Established]` | `u16[2]`, `u8[2]` | Each cue slot's playing chunk, cleared when the slot stops, and its type ([`sound.md` § 2](sound.md#2-from-cue-to-start)) | |
 | `0x0BE0`, `0x0BF2` | `[Established]` | `u16[9]`, `u16[6]` | Set-up routines by sound device and by music device (`GAME.CFG`), word 0 where a device has none ([`sound.md` § 1](sound.md#1-the-devices)) | |
 | `0x0C08`, `0x0C12` | `[Established]` | `u16[5]` × 2 | Stop and poll routines by sound type; type 3's are `0x502D` and `0x50C8` ([`sound.md` § 4.2](sound.md#42-a-songs-life)) | |
 | `0x0C10` | `[Hypothesis]` | Struct (32B) | Active camera rig descriptor; layout comes from the offline mock, not from `PLAYONE.EXE` (see [§ 2](memory-map-runtime.md#2-runtime-dynamic-capture-anchors)) | `# [MEM-CAMERA-RIG]` |
-| `0x0C1C`, `0x0C1E`, `0x0C20` | `[Established]` | `u16` × 3 | Music driver handle, the playing song's sequence handle (`0xFFFF` for none), segment of the song state table ([`sound.md` § 4](sound.md#4-music)) | |
+| `0x0C1C`, `0x0C1E`, `0x0C20` | `[Established]` | `u16` × 3 | Music driver handle, the last song's sequence handle (`0xFFFF` once stopped by the player), segment of the song state table ([`sound.md` § 4](sound.md#4-music)) | |
 | `0x0C22..0x0C8B` | `[Established]` | Strings (null-term) | `driver1.bin`, `driver2.bin`, `driver3.bin`, `vdata.bin`, `res\*.xmp`, `.xma`, `.xmm`, `.ess`, `.smp`, `.zcr`; the `[Hypothesis]` rows `0x0C10` and `0x0C50` fall on these tables and strings ([`sound.md` § 1](sound.md#1-the-devices)) | |
 | `0x0C50` | `[Hypothesis]` | Far Pointer (32b) | Heap pointer to dynamic actor channel table; offset comes from the offline mock (see [§ 2](memory-map-runtime.md#2-runtime-dynamic-capture-anchors)) | `# [MEM-ACTOR-TABLE]` |
 | `0x0C5E` | `[Bounded Observation]` | Code Offset | Post-`0x03DA` retrace breakpoint target. **Static identity conflicts with the entry point — needs live re-verification** (see [§ 2](memory-map-runtime.md#2-runtime-dynamic-capture-anchors)) | `# [MEM-VSYNC-03DA]` |
 | `0x0C60` | `[Superseded]` | — | Retired historic tick-counter label; no code references `DGROUP:0x0C60` (see `0x4896`) | |
-| `0x0C8C`, `0x0C8D`, `0x0C8E` | `[Established]` | `u8` × 3 | Sound-type gates, 0 until a sound device starts the mixer, a music driver loads, or the PC Speaker sound device is set up ([`sound.md` § 1](sound.md#1-the-devices)) | |
+| `0x0C8C`, `0x0C8D`, `0x0C8E` | `[Established]` | `u8` × 3 | Sound-type gates, 0 until a sound device starts the mixer, the music driver loader starts, or the PC Speaker sound device is set up ([`sound.md` § 1](sound.md#1-the-devices)) | |
 | `0x0C8F`, `0x0C90` | `[Established]` | `u8` × 2 | Busy cue-slot mask; the playing song's cue flags, whose bit 7 restarts it at its end ([`sound.md` § 4.2](sound.md#42-a-songs-life)) | |
 | `0x0D7A` | `[Established]` | `u16` | Main loop's per-frame call (`0x54B8`); `0x49F9`, the film step, once a film is loaded ([`film-load.md`](film-load.md) § 4) | |
 | `0x2263` | `[Established]` | `u8` | Active display mode flag (`GAME.CFG` byte 0) | |
