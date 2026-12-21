@@ -1,0 +1,20 @@
+ACTORS.RES    idx=0x3B items=68 regions=68 named=True title='Mammals and Plants' nstr=68
+ANIMS.RES     idx=0x81 items=6 regions=6 named=False title='-' nstr=0
+FASTSPR.RES   idx=0x1F items=88 regions=88 named=False title='-' nstr=0
+GAME.RES      idx=0x01 items=17 regions=17 named=False title='-' nstr=0
+LETTERS.RES   idx=0x3C items=180 regions=180 named=True title='Letters and Numbers' nstr=180
+MARKERS.RES   idx=0x3D items=98 regions=98 named=True title='Markers and Signs' nstr=98
+MILITARY.RES  idx=0x3E items=87 regions=87 named=True title='Military Equipment' nstr=87
+MISCELLA.RES  idx=0x3F items=83 regions=83 named=True title='Miscellaneous' nstr=83
+PLANES.RES    idx=0x7F items=111 regions=111 named=True title='Planes' nstr=56
+PRODTOOL.RES  idx=0x3A items=164 regions=164 named=True title='Production Tools' nstr=164
+SCENERY1.RES  idx=0x02 items=254 regions=254 named=False title='-' nstr=0
+SCENERY2.RES  idx=0x03 items=254 regions=254 named=False title='-' nstr=0
+SCENERY3.RES  idx=0x04 items=250 regions=250 named=False title='-' nstr=0
+SCENERY4.RES  idx=0x05 items=252 regions=252 named=False title='-' nstr=0
+SCENERY5.RES  idx=0x06 items=255 regions=255 named=False title='-' nstr=0
+SCENERY6.RES  idx=0x07 items=239 regions=239 named=False title='-' nstr=0
+SCENES.RES    idx=0x90 items=33 regions=33 named=False title='-' nstr=0
+SPRITES.RES   idx=0x80 items=85 regions=85 named=False title='-' nstr=0
+STRUCTUR.RES  idx=0x40 items=153 regions=153 named=True title='Structures' nstr=153
+VEHICLES.RES  idx=0x41 items=116 regions=116 named=True title='Vehicles' nstr=116
