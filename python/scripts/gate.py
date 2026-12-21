@@ -284,8 +284,17 @@ _PYTHON_FILES = frozenset(
     {"pyproject.toml", "uv.lock", "python-deps.toml", "tach.toml", "prek.toml"}
 )
 # Documents a Rust test reads from outside crates/ (report_doc.rs checks the parity report's
-# field tables). tests/test_gate_plan.py finds every such read, so this set cannot fall behind.
-_RUST_READS = frozenset({"research/parity/measurement/report-fields.md"})
+# field tables, sound_pages.rs the sound catalogue's). tests/test_gate_plan.py finds every such
+# read, so this set cannot fall behind.
+_RUST_READS = frozenset(
+    {
+        "research/parity/measurement/report-fields.md",
+        "research/formats/audio/sound-effects.md",
+        "research/formats/audio/sound-dialogue.md",
+        "research/formats/audio/sounds.csv",
+        "research/formats/audio/sound-labels.toml",
+    }
+)
 #: The parity data files Python's tests read. ``python``, not ``docs``: test_references,
 #: test_expected_file and test_parity_figures carry no ``docs`` marker, so the docs half would
 #: skip them, while ``test-py`` runs every test.
