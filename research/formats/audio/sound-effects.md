@@ -10,9 +10,11 @@ The 110 spoken lines of `DIALOG.RES` are in [`sound-dialogue.md`](sound-dialogue
 A film cues an effect with a `0x9C` event whose operand is the chunk id ([`flm.md` § 3.6](../flm.md#36-audio-cue-event-dispatch)).
 `[Established]` for ids, names, types, lengths and counts; the patched retail build's `RES\`, every non-stub item decoded, and the corpus walked as the work journal records (`_Source:` at the end of each section).
 
-`mise run sound-catalogue` regenerates the rows from a game folder: `-- --table sounds|usage|other`, `--corpus DIR` for the film columns, and `--wav-dir DIR --only 0xC41A,...` to write 8-bit WAV previews for listening (refused under the current directory, the repository root under `mise run`, outside `build/`; no audio is committed).
-Name, length, peak, loudness, copies and cue counts are computed from the data.
-A fresh run on the patched `RES\` and the corpus agrees with every row below.
+The tables are written from two files beside this page, so edit those, never the tables: a test fails when a table differs from them.
+[`sounds.csv`](sounds.csv) is generated: one row per effect and dialogue item with its name, type, bytes, hash, length, levels and corpus cues, written by `mise run sound-catalogue -- --corpus DIR --out research/formats/audio/sounds.csv` from a game folder (`--table usage|other` prints the per-film and unmatched-chunk tables instead, and `--wav-dir DIR --only 0xC41A,...` writes 8-bit WAV previews for listening, refused under the current directory, the repository root under `mise run`, outside `build/`; no audio is committed).
+[`sound-labels.toml`](sound-labels.toml) is edited by hand: each effect's category, waveform note, `†` mark and by-ear check.
+`mise run sound-catalogue -- --pages` then rewrites the tables of this page and [`sound-dialogue.md`](sound-dialogue.md) from the two, reading no game files.
+Name, length, peak, loudness, copies and cue counts are computed from the data; the committed `sounds.csv` is a run on the patched `RES\` and the corpus.
 
 ## Reading the tables
 
@@ -26,7 +28,7 @@ A fresh run on the patched `RES\` and the corpus agrees with every row below.
   *Shape* compares the mean envelope of the first, middle and last thirds (decaying, rising, swell-fade, steady, uneven).
   *Band* is the spectral centroid (low under 500 Hz, low-mid under 1.2 kHz, mid under 2.2 kHz, else bright), *noisy* a spectral flatness above 0.3, *tone* a periodic pitch of 70-900 Hz with autocorrelation 0.5 or more, and *bursts* the envelope peaks of a gun sound.
   Every such note is a guess at what the sound is like: an agent cannot listen.
-- **Basis:** a row's name and figures are data; a row whose last cell has a waveform description is `[Hypothesis]` there, and `= 0xBF..` quotes the game's own dialogue text.
+- **Basis:** a row's name and figures are data; a row whose last cell has a waveform description is `[Hypothesis]` there unless its note carries `(heard)`, which marks a note someone has listened to and confirmed (`(heard: unsure)` if still in doubt); `= 0x....` names an item with the same bytes, and `= 0xBF..` quotes the game's own dialogue text.
 
 Features come from `features.py`, written by an opencode Ember session from a brief and reread here (the script and brief are in the work folder).
 Neil can confirm the uncertain ones by ear from WAV previews (issue #2907 tracks it).
@@ -34,6 +36,8 @@ Neil can confirm the uncertain ones by ear from WAV previews (issue #2907 tracks
 ## Catalogue
 
 ### Common sounds
+
+<!-- sound-catalogue COMMNSND.SMP -->
 
 | Id | Name | Sec | Category | Films / cues | Waveform note [Hypothesis] |
 |---|---|---|---|---|---|
@@ -70,7 +74,11 @@ Neil can confirm the uncertain ones by ear from WAV previews (issue #2907 tracks
 | `0xC320` | Audience | 3.64 | crowd | 18 / 20 (1 loop) | decaying, bright, noisy |
 | `0xC321` | Clapping | 2.31 | crowd | 24 / 44 (9 loop) | steady, bright |
 
+<!-- /sound-catalogue -->
+
 ### Sound Effects #1
+
+<!-- sound-catalogue SNDFX1.SMP -->
 
 | Id | Name | Sec | Category | Films / cues | Waveform note [Hypothesis] |
 |---|---|---|---|---|---|
@@ -144,7 +152,11 @@ Neil can confirm the uncertain ones by ear from WAV previews (issue #2907 tracks
 | `0xC44B` | Heartbeat | 0.41 | sound effect | 26 / 54 (31 loop) | decaying, low |
 | `0xC44C` | Insect #1 | 2.62 | animal | 6 / 8 (6 loop) | steady, bright, noisy |
 
+<!-- /sound-catalogue -->
+
 ### Sound Effects #2
+
+<!-- sound-catalogue SNDFX2.SMP -->
 
 | Id | Name | Sec | Category | Films / cues | Waveform note [Hypothesis] |
 |---|---|---|---|---|---|
@@ -252,6 +264,8 @@ Neil can confirm the uncertain ones by ear from WAV previews (issue #2907 tracks
 | `0xC568` | Falling Man † | 0.69 | sound effect | 51 / 94 (2 loop) | decaying, bright, tone ~772 Hz |
 | `0xC569` | Ricochet † | 0.35 | sound effect | 15 / 55 (1 loop) | decaying, bright |
 | `0xC56A` | Grunt & Groan † | 0.30 | sound effect | 38 / 71 (1 loop) | decaying, mid |
+
+<!-- /sound-catalogue -->
 
 ## Shared recordings
 

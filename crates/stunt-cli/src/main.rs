@@ -46,6 +46,7 @@ mod shape_views;
 mod sod_census;
 mod sod_trace;
 mod sound_catalogue;
+mod sound_pages;
 #[cfg(test)]
 mod test_support;
 mod timing_report;

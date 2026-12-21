@@ -6,7 +6,10 @@
 //! duration and level figures), `usage` (per film and chunk id, from the films' `0x9C`
 //! cues) and `other` (corpus archive chunks in the sound id range that match no shipped
 //! item). `--wav-dir` also writes a WAV preview of each decodable sample, for listening
-//! locally; it refuses a folder under the current directory (the repository root under `mise run`) unless it is under `build/`. Nothing generated is committed.
+//! locally; it refuses a folder under the current directory (the repository root under `mise run`) unless it is under `build/`. No audio is committed.
+//!
+//! `--pages` needs no game: it rewrites the catalogue tables of the two research pages from the
+//! committed `sounds.csv` and `sound-labels.toml` (`crate::sound_pages`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -40,7 +43,7 @@ const ID_LOW: u16 = 0xBF00;
 const ID_HIGH: u16 = 0xCFFF;
 
 /// Header of the `sounds` table.
-const SOUNDS_HEADER: &str = "chunk_id,file,res_index,item,name,type,bytes,sha256_8,stub,samples,seconds,peak_pct,rms_db,dc,edge_jump,films,cues,loop_cues";
+pub(crate) const SOUNDS_HEADER: &str = "chunk_id,file,res_index,item,name,type,bytes,sha256_8,stub,samples,seconds,peak_pct,rms_db,dc,edge_jump,films,cues,loop_cues";
 /// Header of the `usage` table.
 const USAGE_HEADER: &str = "film,chunk_id,file,name,cues,loop_cues,in_archive";
 /// Header of the `other` table.
@@ -99,6 +102,11 @@ struct Args {
     /// With `--wav-dir`, only these chunk ids (comma list, `0xC302`); default every sample
     #[arg(long, value_name = "IDS", requires = "wav_dir")]
     only: Option<String>,
+    /// Read no game: rewrite the tables of `research/formats/audio/sound-effects.md` and
+    /// `sound-dialogue.md` from `sounds.csv` and `sound-labels.toml` beside them (run from the
+    /// repository root)
+    #[arg(long, conflicts_with_all = ["game", "corpus", "table", "out", "wav_dir"])]
+    pages: bool,
 }
 
 /// Help text for `stuntreel sound-catalogue`, also listed under the main `--help`.
@@ -684,6 +692,18 @@ fn write_wavs(
 pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> {
     let argv = std::iter::once("stuntreel sound-catalogue".to_string()).chain(args);
     let args = Args::try_parse_from(argv).unwrap_or_else(|e| e.exit());
+    if args.pages {
+        let changed = crate::sound_pages::write(Path::new(crate::sound_pages::PAGES_DIR))?;
+        eprintln!(
+            "sound-catalogue: {}",
+            if changed.is_empty() {
+                "pages already up to date".to_string()
+            } else {
+                format!("rewrote {}", changed.join(", "))
+            }
+        );
+        return Ok(());
+    }
     let game = match args.game {
         Some(dir) => dir,
         None => std::env::var_os("STUNT_CORPUS")

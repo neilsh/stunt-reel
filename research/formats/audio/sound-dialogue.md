@@ -8,7 +8,7 @@ sidebar_label: "Dialogue lines"
 Item 0 is the text of every line, NUL-separated and without a title; item `n` is the recording of line `n`, a type-2 sound chunk ([`sound-chunk.md`](sound-chunk.md)) with chunk id `0xBF00 + n + 1`.
 The seconds are decoded samples at 13,889 Hz.
 The text and the lengths are game data, `[Established]`; the grouping and its reading are from the text, `[Supported Inference]`, and what triggers each line is `[Hypothesis]`, unread in `STUNT.EXE`.
-`mise run sound-catalogue` regenerates the rows (the catalogue of the other effects is [`sound-effects.md`](sound-effects.md)); its figures are in the work journal cited at the end.
+The table is written from [`sounds.csv`](sounds.csv) by `mise run sound-catalogue -- --pages`, as [`sound-effects.md`](sound-effects.md) describes; its figures are in the work journal cited at the end.
 
 ## What the lines are
 
@@ -36,6 +36,8 @@ Twelve of the lines (`0xBF4D`-`0xBF58`) are byte-identical to `COMMNSND.SMP` ite
 Of the rest, no corpus film cues any: 0 `0x9C` cues name a `0xBF` id in the 406 distinct films read.
 
 ## Catalogue
+
+<!-- sound-catalogue DIALOG.RES -->
 
 | Id | Line | Sec |
 |---|---|---|
@@ -149,6 +151,8 @@ Of the rest, no corpus film cues any: 0 `0x9C` cues name a `0xBF` id in the 406 
 | `0xBF6D` | Just a bruised ego. | 0.88 |
 | `0xBF6E` | Get back out there and bring me some REAL wounds next time. | 1.82 |
 | `0xBF6F` | Kootchie Koo. | 0.38 |
+
+<!-- /sound-catalogue -->
 
 ## Ruled out
 
