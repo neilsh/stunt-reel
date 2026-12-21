@@ -111,7 +111,7 @@ The AIL routines run each driver's service function at the rate its description 
 The AIL timer interrupt (`0x20F6:0x0412`) runs the PIT at the fastest rate asked, 120 Hz, adds the tick's period to each timer's accumulator and calls a timer when its own period is reached, so the player's handler runs 50 times a second on average but on 120 Hz ticks, where under No Music its own INT 8 handler runs at an even 50 Hz.
 Each call advances every playing song by one XMIDI interval while its relative tempo is 100, which the player never changes: an interval is 1/120 s, whatever the song's tempo event says.
 
-_Source: [the DRIVER files and the AIL calls](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-the-driver-files-and-the-ail-calls)._
+_Source: [the DRIVER files and the AIL calls](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-the-driver-files-and-the-ail-calls), [review corrections](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-review-corrections)._
 
 ## 5. PC Speaker
 
