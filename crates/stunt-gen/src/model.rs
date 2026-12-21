@@ -420,6 +420,8 @@ impl Model {
     /// A face is level when `|normal.y|` is at least [`LEVEL_COS`], the cut the modern look uses
     /// to draw a level face in a water-ramp blue as water. A solid holding level and other faces
     /// is split in two over the same vertices; the solid count and joint ranges follow.
+    /// Smooth normals are computed per solid, so a `Look::Smooth` or `Look::Canopy` solid stops
+    /// blending across the cut; use it on `Look::Flat` solids.
     #[must_use]
     pub fn recolour_level(mut self, from: impl Into<[u8; 3]>, to: impl Into<[u8; 3]>) -> Self {
         let (from, to) = (from.into(), to.into());
