@@ -18,7 +18,7 @@ A greeting and the line after it fit grammatically, so a game that joins them wo
 
 | Ids | Lines | Seconds | What the text is |
 |---|---|---|---|
-| `0xBF02`-`0xBF04` | 3 | 5.8 | Remarks on a crash or a fan call, some starting lowercase |
+| `0xBF02`-`0xBF04` | 3 | 5.8 | Remarks on a crash or a fan call, one starting lowercase |
 | `0xBF05`-`0xBF15` | 17 | 10.6 | Openers `Hey <nickname>,` |
 | `0xBF16`-`0xBF1E` | 9 | 24.6 | Message bodies: rival taunts, fan praise, a phone prank, a union warning |
 | `0xBF1F`-`0xBF2F` | 17 | 10.9 | Openers `O.K. <nickname>,` |
@@ -26,7 +26,7 @@ A greeting and the line after it fit grammatically, so a game that joins them wo
 | `0xBF3B` | 1 | 0.3 | Hospital report opener `You have` |
 | `0xBF3C`-`0xBF45` | 10 | 7.7 | Hospital report injuries, comma endings |
 | `0xBF46`-`0xBF4B` | 6 | 5.4 | Hospital report last items, `and ...` |
-| `0xBF4C` | 1 | 1.6 | Hospital closing line |
+| `0xBF4C` | 1 | 1.5 | Hospital closing line |
 | `0xBF4D`-`0xBF58` | 12 | 15.7 | Director and pilot lines (the same recordings as COMMNSND `0xC308`-`0xC313`) |
 | `0xBF59` | 1 | 1.1 | Location-scouting prompt |
 | `0xBF5A`-`0xBF6B` | 18 | 13.6 | Contest winner: the announcement, then one nickname each |

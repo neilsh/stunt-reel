@@ -10,7 +10,7 @@ The 110 spoken lines of `DIALOG.RES` are in [`sound-dialogue.md`](sound-dialogue
 A film cues an effect with a `0x9C` event whose operand is the chunk id ([`flm.md` § 3.6](../flm.md#36-audio-cue-event-dispatch)).
 `[Established]` for ids, names, types, lengths and counts; the patched retail build's `RES\`, every non-stub item decoded, and the corpus walked as the work journal records (`_Source:` at the end of each section).
 
-`mise run sound-catalogue` regenerates the rows from a game folder: `-- --table sounds|usage|other`, `--corpus DIR` for the film columns, and `--wav-dir DIR --only 0xC41A,...` to write 8-bit WAV previews for listening (refused inside the repository outside `build/`; no audio is committed).
+`mise run sound-catalogue` regenerates the rows from a game folder: `-- --table sounds|usage|other`, `--corpus DIR` for the film columns, and `--wav-dir DIR --only 0xC41A,...` to write 8-bit WAV previews for listening (refused under the current directory, the repository root under `mise run`, outside `build/`; no audio is committed).
 Name, length, peak, loudness, copies and cue counts are computed from the data.
 A fresh run on the patched `RES\` and the corpus agrees with every row below.
 
@@ -19,7 +19,7 @@ A fresh run on the patched `RES\` and the corpus agrees with every row below.
 - **Id and Name:** the chunk id and the name from item 0 of the file.
   A name ending `...` is only the first words of a spoken line; `†` marks an item the unpatched build holds as type 1 (see [Banked chunks](#chunks-no-item-matches)).
 - **Sec:** decoded samples / 13,889, to 0.01 s.
-- **Films / cues:** distinct corpus films that cue the id, and their `0x9C` events for it, `(n loop)` counting those with `arg1` bit `0x80`, which loops the sample (the mixer reads no other bit, Q-FLM-02).
+- **Films / cues:** distinct corpus films that cue the id, and their `0x9C` events for it, `(n loop)` counting those with `arg1` bit `0x80`, which loops the sample (the mixer also reads `0x10` for the channel and `0x0C` for the gain, Q-FLM-02).
   406 distinct films were read (400 cue something, 258 carry their own `.ALL`).
 - **Category:** from the name alone, `[Supported Inference]`.
 - **Waveform note [Hypothesis]:** read from the decoded wave by script, not heard.
@@ -29,7 +29,7 @@ A fresh run on the patched `RES\` and the corpus agrees with every row below.
 - **Basis:** a row's name and figures are data; a row whose last cell has a waveform description is `[Hypothesis]` there, and `= 0xBF..` quotes the game's own dialogue text.
 
 Features come from `features.py`, written by an opencode Ember session from a brief and reread here (the script and brief are in the work folder).
-Neil can confirm the uncertain ones by ear from WAV previews in a follow-up.
+Neil can confirm the uncertain ones by ear from WAV previews (issue #2907 tracks it).
 
 ## Catalogue
 
@@ -267,7 +267,7 @@ Neil can confirm the uncertain ones by ear from WAV previews in a follow-up.
 `[Bounded Observation]`, the 406 distinct corpus films.
 
 - **Cue counts by class:** `COMMNSND.SMP` ids 4,855 cues in 322 films (3,253 looping), `SNDFX1`/`SNDFX2` ids 9,300 in 321 (2,198 looping) of 170 distinct ids, user-bank ids 5,595 in 186 (436 looping) of 1,180 ids, songs 1,195 in 228 of 29 ids; no `0xBF` id.
-- **Loops:** `0xC302`-`0xC307` (the six starred props, jet and hang glider) carry 2,936 cues, 2,913 of them looping, in 226 films, so films hold them while a plane flies; `[Hypothesis]` that the star marks aircraft engines.
+- **Loops:** `0xC302`-`0xC307` (the six starred props, jet and hang glider) carry 2,936 cues, 2,913 of them looping, in 226 films, so films use them as continuous engine loops; `[Hypothesis]` that the star marks aircraft engines held while a plane flies.
   51 effect ids are cued with the loop bit at least half the time, among them `0xC31B` M.Gun Blast, Jet Idle, Taxiing Jet #1, Train, Wind and Blizzard.
 - **Silence is cued in more films than any other sound:** `0xC31E` in 178 films, 870 cues, and `0xC52C` in 59 films, 302 cues; a cue replaces what its mixer channel plays, so a Silence cue ends a sound, `[Supported Inference]` from the cue rule ([`flm.md` § 3.6](../flm.md#36-audio-cue-event-dispatch)).
 - **Never cued:** one non-stub effect, `0xC532` Train #7; 120 items in all (with the 9 stubs and 110 dialogue lines) have no cue.
@@ -281,7 +281,7 @@ _Source: [the effect and dialogue catalogue](../../../work/2026-12/2899_sound-ef
 
 `[Bounded Observation]`: the 264 distinct `.ALL` archives under `corpus/` (by SHA-256), every chunk in `0xBF00`-`0xCFFF` that is not byte-equal to an item of any sound or music file of the patched `RES\`, grouped by id and bytes (3,860 groups; `--table other` lists them with their archives).
 
-**User banks.** 3,798 type-2 groups sit in `0xC8__`-`0xCC__`, the five res indices of the five `Usersnd` banks `ADDSNDS.EXE` fills (`USERSND1`-`USERSND5`, up to 253 sounds each, [`GLOSSARY.md`](../../../GLOSSARY.md)); that fits ids and counts, `[Supported Inference]`, since no bank file was available.
+**User banks.** 3,798 type-2 groups sit in `0xC8__`-`0xCC__`, the five res indices of the five `Usersnd` banks `ADDSNDS.EXE` fills (`USERSND1`-`USERSND5`, strings of the unpacked `ADDSNDS.EXE`; up to 253 sounds each, [`GLOSSARY.md`](../../../GLOSSARY.md)); that fits ids and counts, `[Supported Inference]`, since no bank file was available.
 
 | Ids | Groups | Distinct ids | Chunks in archives | Bytes |
 |---|---|---|---|---|
@@ -318,7 +318,7 @@ _Source: [the effect and dialogue catalogue](../../../work/2026-12/2899_sound-ef
 
 ## Open questions
 
-1. What the sounds are like to a listener: every category and waveform note above is from a name or a script, not an ear; Neil can confirm them from WAV previews.
+1. What the sounds are like to a listener: every category and waveform note above is from a name or a script, not an ear; Neil can confirm them from WAV previews (#2907).
 2. How the type-1 form encodes a sound (#2898), now checkable against 31 type-2 pairs.
 3. What a film means by a Silence cue with the loop bit (132 of `0xC31E`'s 870 cues loop).
 4. What the user-bank sounds are: the 1,180 ids and their sizes are listed, their names are in no file read.

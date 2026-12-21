@@ -6,7 +6,7 @@
 //! duration and level figures), `usage` (per film and chunk id, from the films' `0x9C`
 //! cues) and `other` (corpus archive chunks in the sound id range that match no shipped
 //! item). `--wav-dir` also writes a WAV preview of each decodable sample, for listening
-//! locally; it refuses a folder the repository could commit. Nothing generated is committed.
+//! locally; it refuses a folder under the current directory (the repository root under `mise run`) unless it is under `build/`. Nothing generated is committed.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs;
@@ -44,7 +44,7 @@ const SOUNDS_HEADER: &str = "chunk_id,file,res_index,item,name,type,bytes,sha256
 /// Header of the `usage` table.
 const USAGE_HEADER: &str = "film,chunk_id,file,name,cues,loop_cues,in_archive";
 /// Header of the `other` table.
-const OTHER_HEADER: &str = "chunk_id,type,bytes,sha256_8,kind,archives,first_archives";
+const OTHER_HEADER: &str = "chunk_id,type,bytes,sha256_8,kind,archives,archive_paths";
 
 /// Which table to write.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
@@ -93,7 +93,7 @@ struct Args {
     #[arg(long, value_name = "CSV")]
     out: Option<PathBuf>,
     /// Also write `<chunk id>.wav` (8-bit mono) for each decodable sample into this folder,
-    /// for listening; refused inside the repository unless under `build/`
+    /// for listening; refused under the current directory (the repository root under `mise run`) unless under `build/`
     #[arg(long, value_name = "DIR")]
     wav_dir: Option<PathBuf>,
     /// With `--wav-dir`, only these chunk ids (comma list, `0xC302`); default every sample
@@ -583,7 +583,7 @@ fn other_table(
     }
     let mut csv = format!("{OTHER_HEADER}\n");
     for ((id, kind, len, hash8), group) in &groups {
-        let first: Vec<&str> = group.archives.iter().take(3).map(String::as_str).collect();
+        let paths: Vec<&str> = group.archives.iter().map(String::as_str).collect();
         let fields = [
             hex_id(*id),
             format!("0x{kind:02X}"),
@@ -596,7 +596,7 @@ fn other_table(
             }
             .to_string(),
             group.archives.len().to_string(),
-            first.join(";"),
+            paths.join(";"),
         ];
         push_row(&mut csv, &fields);
     }
@@ -630,7 +630,7 @@ fn refuse_committable(dir: &Path, root: &Path) -> Result<(), String> {
     let root = std::path::absolute(root).map_err(|e| format!("{}: {e}", root.display()))?;
     if dir.starts_with(&root) && !dir.starts_with(root.join("build")) {
         return Err(format!(
-            "--wav-dir {} is inside the repository; use a folder under build/ or outside it",
+            "--wav-dir {} is under the current directory; use a folder under build/ or outside it",
             dir.display()
         ));
     }
@@ -920,7 +920,7 @@ mod tests {
         // A folder outside the repository passes; the repository root itself does not.
         refuse_committable(&t.0, &root).expect("temp dir is outside");
         let err = refuse_committable(&root, &root).expect_err("root refused");
-        assert!(err.contains("inside the repository"), "{err}");
+        assert!(err.contains("under the current directory"), "{err}");
     }
 
     #[test]
