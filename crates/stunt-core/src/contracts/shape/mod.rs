@@ -9,9 +9,11 @@
 use std::fmt;
 
 mod collision;
+mod material;
 mod register_tape;
 
 pub use collision::*;
+pub use material::*;
 pub use register_tape::*;
 
 /// Scenery class of an ocean vertex, stored in `SodVertex::scenery_class`.
@@ -139,7 +141,8 @@ pub struct SodVertex {
     /// only `Look::Modern` reads it, so a scored look still draws the palette index (`[I3]`).
     pub true_colour: [u8; 4],
     /// The smooth normal the modern look lights a [`Self::true_colour`] vertex by, as signed
-    /// 8-bit `[x, y, z, 0]` over 127; all zero to light by the facet.
+    /// 8-bit `[x, y, z]` over 127, all zero to light by the facet; then the slot of the face's
+    /// material in a [`MaterialTable`], `0..=127` ([`Self::surface`]).
     pub smooth_normal: [i8; 4],
 }
 
@@ -528,6 +531,9 @@ pub struct SodModelIr {
     /// How the renderer paints the shape in display-list order: `Some` for a shape decoded
     /// painted (`crate::sod::decode_sod_painted`), `None` for one drawn by depth.
     pub paint: Option<ListPaint>,
+    /// The materials its vertices' [`SodVertex::surface`] slots name; empty for a decoded shape,
+    /// and for one whose slots a scene's table holds ([`MaterialTable::adopt`]).
+    pub materials: MaterialTable,
     /// Provenance of the decode that produced this shape; `None` for authored shapes.
     decode: Option<DecodeRecord>,
 }
@@ -615,6 +621,7 @@ impl SodModelIr {
             gouraud: Vec::new(),
             register_tape: RegisterTape::default(),
             paint: None,
+            materials: MaterialTable::default(),
             decode: None,
         }
     }

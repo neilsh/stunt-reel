@@ -70,6 +70,7 @@ pub fn decode_open_models(bytes: &[u8]) -> Result<OpenModels, postcard::Error> {
 mod tests {
     use super::*;
     use crate::test_support::{default_dir, read_open_models};
+    use stunt_core::contracts::EmissiveMaterial;
     use stunt_core::world::MeshJoint;
 
     /// The committed open models decode equal to the fitted ones, and encode the same twice.
@@ -101,9 +102,9 @@ mod tests {
         decode_open_models(&[0xff; 4]).unwrap_err();
     }
 
-    /// Exact placement and joints survive a same-build Postcard round trip.
+    /// Exact placement, joints and materials survive a same-build Postcard round trip.
     #[test]
-    fn exact_bounds_and_joints_roundtrip_through_the_handoff() {
+    fn exact_bounds_joints_and_materials_roundtrip_through_the_handoff() {
         let mut models = read_open_models(&default_dir()).expect("committed open models");
         let mesh = models
             .props
@@ -118,6 +119,7 @@ mod tests {
             axis: [0.0, 1.0, 0.0],
             operand: 0x14,
         }];
+        assert!(mesh.set_material(0, EmissiveMaterial::night([10, 20, 200])));
         let bytes = encode_open_models(&models).expect("encodes");
         let decoded = decode_open_models(&bytes).expect("decodes");
         assert_eq!(decoded, models);
@@ -128,5 +130,10 @@ mod tests {
             .find(|m| m.exact_bounds)
             .expect("exact_bounds survives");
         assert_eq!(carried.joints.len(), 1);
+        assert_eq!(carried.material_slot(0), 3);
+        assert_eq!(
+            carried.materials.slots().nth(3),
+            Some(&EmissiveMaterial::night([10, 20, 200]))
+        );
     }
 }

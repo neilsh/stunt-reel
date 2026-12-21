@@ -13,7 +13,8 @@ use super::labels::ShapeNames;
 use crate::anchor::parse_anchor_table;
 use crate::contracts::trajectory::DEFAULT_CAMERA_LENS;
 use crate::contracts::{
-    ActorTransform, BankVariables, CameraTransform, PaletteControls, ShapeExtent, SodModelIr,
+    ActorTransform, BankVariables, CameraTransform, MaterialTable, PaletteControls, ShapeExtent,
+    SodModelIr,
 };
 use crate::credits::CreditLines;
 use crate::flm::{FILM_RETAINED_BYTES_LIMIT, FilmTimeline, FlmError};
@@ -135,6 +136,9 @@ pub struct SceneReport {
     pub world: Option<WorldStats>,
     /// Placed `OP_TAP` shapes the world drew partly or not at all ([`World::tap_failures`]).
     pub tap_failures: Vec<TapFailure>,
+    /// Open-model materials past the scene's [`MATERIAL_SLOTS`](crate::contracts::MATERIAL_SLOTS),
+    /// whose faces do not glow.
+    pub materials_dropped: usize,
 }
 
 /// Highest a car, train or plane open-model box's floor may ride above the flat open-model ground and still be
@@ -202,6 +206,19 @@ fn fill_open_model_shapes(
             slot.insert(shape);
         }
     }
+}
+
+/// Moves every shape's materials into `table` in id order, so a scene numbers them the same way
+/// on every load; returns how many did not fit.
+fn adopt_materials(table: &mut MaterialTable, shapes: &mut HashMap<u16, SodModelIr>) -> usize {
+    let mut lit: Vec<(u16, &mut SodModelIr)> = shapes
+        .iter_mut()
+        .filter(|(_, ir)| !ir.materials.is_empty())
+        .map(|(id, ir)| (*id, ir))
+        .collect();
+    lit.sort_unstable_by_key(|(id, _)| *id);
+    lit.into_iter()
+        .fold(0, |n, (_, ir)| n.saturating_add(table.adopt(ir)))
 }
 
 /// Most stretches [`fill_open_model_shapes`] makes to ground one model.
@@ -502,6 +519,8 @@ pub struct FilmScene {
     /// The open-model island's palette, applied over every frame's film palette; `None` keeps
     /// the game's.
     island_palette: Option<IslandPalette>,
+    /// The materials every shape's and the world's [`SodVertex::surface`](crate::contracts::SodVertex::surface) slots name.
+    materials: MaterialTable,
     /// The actors' shape streams, to decode again under each actor's light.
     relit: RelitShapes,
     /// Wall-clock time [`Self::load_with_timeline`] spent building the world, the scenery walk
@@ -561,9 +580,14 @@ impl FilmScene {
     #[must_use]
     pub fn new(
         timeline: FilmTimeline,
-        shapes: HashMap<u16, SodModelIr>,
-        world: Option<World>,
+        mut shapes: HashMap<u16, SodModelIr>,
+        mut world: Option<World>,
     ) -> Self {
+        let mut materials = MaterialTable::default();
+        adopt_materials(&mut materials, &mut shapes);
+        if let Some(world) = &mut world {
+            materials.adopt(&mut world.ir);
+        }
         let mut scene = Self {
             timeline,
             shapes,
@@ -575,6 +599,7 @@ impl FilmScene {
             placed_extents: HashMap::new(),
             images: HashMap::new(),
             island_palette: None,
+            materials,
             relit: RelitShapes::default(),
             world_build: Duration::ZERO,
             blasts: false,
@@ -688,6 +713,12 @@ impl FilmScene {
     pub fn with_island_palette(mut self, palette: IslandPalette) -> Self {
         self.island_palette = Some(palette);
         self
+    }
+
+    /// The materials the scene's vertices name by [`SodVertex::surface`](crate::contracts::SodVertex::surface).
+    #[must_use]
+    pub const fn materials(&self) -> &MaterialTable {
+        &self.materials
     }
 
     /// The open-model island's palette, when the scene draws in one.
@@ -916,6 +947,9 @@ impl FilmScene {
             }
             fill_open_model_shapes(&mut decoded.shapes, &actor_shapes, props, &poses);
         }
+        // Before the world is built, which copies the shapes' slots.
+        let mut materials = MaterialTable::default();
+        let mut materials_dropped = adopt_materials(&mut materials, &mut decoded.shapes);
         let world_started = Instant::now();
         let world = if let Some(features) = inputs.open_models {
             // Lots stay clear of every point the film's cameras and actors pass through, so no
@@ -935,7 +969,9 @@ impl FilmScene {
                 &timeline,
                 inputs.open_model_props.unwrap_or_default(),
             ));
-            Some(build_open_model_world(&features, &clear))
+            let mut world = build_open_model_world(&features, &clear);
+            materials_dropped = materials_dropped.saturating_add(materials.adopt(&mut world.ir));
+            Some(world)
         } else {
             build_world_placed(
                 &WorldInputs {
@@ -967,19 +1003,19 @@ impl FilmScene {
                 scenery_stop: w.scenery_stop,
             }),
             tap_failures: world.as_ref().map_or_default(|w| w.tap_failures.clone()),
+            materials_dropped,
         };
         let mut streams = decoded.streams;
         streams.retain(|id, _| actor_shapes.contains(id));
         let relit = RelitShapes::new(streams, light)
             .with_paint(inputs.paint_actors)
             .with_posable(decoded.shapes.iter().map(|(&id, shape)| (id, shape)));
-        Ok((
-            Self::new(timeline, decoded.shapes, world)
-                .with_images(decoded.images)
-                .with_relit_shapes(relit)
-                .with_world_build(world_build),
-            report,
-        ))
+        let mut scene = Self::new(timeline, decoded.shapes, world)
+            .with_images(decoded.images)
+            .with_relit_shapes(relit)
+            .with_world_build(world_build);
+        scene.materials = materials;
+        Ok((scene, report))
     }
 
     /// The film timeline (use `cues_between` for audio).
@@ -1703,6 +1739,49 @@ mod tests {
         let low = lowest_point(&shape, &[pitched]);
         assert!(low.abs() < 1e-5, "the tail reaches the ground: {low}");
         assert_eq!(lowest_point(&shape, &[]), f32::INFINITY);
+    }
+
+    /// A scene numbers its shapes' materials in id order, whatever order its map holds them in,
+    /// then its world's, and leaves no shape a table of its own (#2500).
+    #[test]
+    fn a_scene_numbers_its_materials_by_shape_id_then_the_world() {
+        use crate::contracts::EmissiveMaterial;
+        let glow = |r: u8| EmissiveMaterial::night([r, 0, 0]);
+        let shape = |r: u8| {
+            let mut ir = SodModelIr::new("LIT");
+            let mut v = crate::contracts::SodVertex {
+                position: [0.0; 3],
+                normal: [0.0, 1.0, 0.0],
+                palette_index: r,
+                flags: 0,
+                scenery_class: 0,
+                decal_tie: 0,
+                list_rank: 0,
+                floor_bias: 0.0,
+                true_colour: [0; 4],
+                smooth_normal: [0; 4],
+            };
+            v.set_surface(ir.materials.intern(glow(r)).expect("room"));
+            ir.vertices.push(v);
+            ir
+        };
+        let ids: [u8; 6] = [9, 4, 30, 1, 17, 12];
+        let mut shapes: HashMap<u16, SodModelIr> =
+            ids.iter().map(|&id| (u16::from(id), shape(id))).collect();
+        let mut table = MaterialTable::default();
+        assert_eq!(adopt_materials(&mut table, &mut shapes), 0);
+        let mut world = shape(99);
+        assert_eq!(table.adopt(&mut world), 0);
+        let order: Vec<_> = table.slots().skip(3).copied().collect();
+        assert_eq!(order, [1, 4, 9, 12, 17, 30, 99].map(glow));
+        for ir in shapes.values().chain([&world]) {
+            let v = &ir.vertices[0];
+            assert!(ir.materials.is_empty());
+            assert_eq!(
+                table.slots().nth(usize::from(v.surface())),
+                Some(&glow(v.palette_index))
+            );
+        }
     }
 
     /// A scene whose one shadowed actor, extent 2 m, stands at `y = 6.5` and `z = 5` and at

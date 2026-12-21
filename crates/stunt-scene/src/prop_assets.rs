@@ -15,6 +15,7 @@ use std::collections::HashMap;
 use std::rc::Rc;
 #[cfg(test)]
 use stunt_core::contracts::MODE_13H_PALETTE;
+use stunt_core::contracts::{Activation, EmissiveMaterial};
 use stunt_core::island_palette::{IslandPalette, oklab};
 use stunt_core::world::{
     District, IslandFeatures, OpenModelMesh, PropOpenModel, RoadKit, Scatter, building_masses,
@@ -365,6 +366,34 @@ pub(crate) struct AssetRow {
     /// such as a kit's `Models/Textures/variation-a.png`.
     #[serde(default)]
     texture: Option<String>,
+    /// The materials of the model that glow, by name; every other one draws as before.
+    #[serde(default)]
+    emissive: Vec<EmissiveRow>,
+}
+
+/// A material of a row's `.glb` that glows in the modern look, in its glTF `emissiveFactor`
+/// unless `colour` is given.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq, Hash)]
+#[serde(deny_unknown_fields)]
+pub(crate) struct EmissiveRow {
+    /// The material's name in the file.
+    pub(crate) material: String,
+    /// The sRGB colour it glows in; needed when the file gives it no `emissiveFactor`.
+    #[serde(default)]
+    pub(crate) colour: Option<[u8; 3]>,
+    #[serde(default)]
+    pub(crate) activation: Activation,
+}
+
+/// What a row changes about the `.glb` it draws.
+#[derive(Clone, Copy, Default)]
+struct GlbPaint<'a> {
+    /// Multiplies the base colour.
+    tint: Option<[u8; 3]>,
+    /// The pack key of the image drawn in place of every base-colour texture.
+    texture: Option<&'a str>,
+    /// The materials that glow.
+    emissive: &'a [EmissiveRow],
 }
 
 impl AssetRow {
@@ -448,6 +477,11 @@ fn check_pack_rows(rows: &[AssetRow]) -> Result<(), LoadError> {
         if !row.split && row.lots.is_some() {
             return Err(LoadError::message("lots needs split = true"));
         }
+        if !row.emissive.is_empty() && row.models.iter().any(|m| m.starts_with(COMPOSITE_PREFIX)) {
+            return Err(LoadError::message(
+                "emissive names a model file's materials, not a composite's",
+            ));
+        }
     }
     Ok(())
 }
@@ -522,10 +556,11 @@ fn pick_scatter_row<'a>(file: &'a AssetsFile, p: &PropOpenModel) -> Option<&'a A
 /// and texture.
 type CompositeKey = (String, String, u8, Option<[u8; 3]>, Option<String>);
 
-/// A decoded model file by its path, tint and texture: yaw only marks the finished mesh.
-type DecodeKey = (String, Option<[u8; 3]>, Option<String>);
+/// A decoded model file by its path, tint, texture and glowing materials: yaw only marks the
+/// finished mesh.
+type DecodeKey = (String, Option<[u8; 3]>, Option<String>, Vec<EmissiveRow>);
 
-/// Loads models from `assets/packs/`, each file decoded once per tint and texture, snapped to
+/// Loads models from `assets/packs/`, each file decoded once per [`DecodeKey`], snapped to
 /// `snap` and recoloured to `island`.
 struct Loader<'a, 's> {
     assets: &'a OpenAssets<'s>,
@@ -538,18 +573,20 @@ struct Loader<'a, 's> {
 
 impl Loader<'_, '_> {
     /// The model file `model` turned `yaw` quarters, its colours times `tint`, drawn with
-    /// `texture` in place of its own.
+    /// `texture` in place of its own and its `emissive` materials glowing.
     fn file(
         &mut self,
         model: &str,
         yaw: u8,
         tint: Option<[u8; 3]>,
         texture: Option<&String>,
+        emissive: &[EmissiveRow],
     ) -> Result<OpenModelMesh, LoadError> {
         let key = (
             self.assets.pack_key(model),
             tint,
             texture.map(|t| self.assets.pack_key(t)),
+            emissive.to_vec(),
         );
         let mut m = if let Some(m) = self.decoded.get(&key) {
             m.clone()
@@ -560,8 +597,11 @@ impl Loader<'_, '_> {
                 &key.0,
                 self.snap,
                 self.island,
-                tint,
-                key.2.as_deref(),
+                GlbPaint {
+                    tint,
+                    texture: key.2.as_deref(),
+                    emissive,
+                },
             )?;
             self.decoded.insert(key, m.clone());
             m
@@ -580,7 +620,13 @@ impl Loader<'_, '_> {
         scope: &str,
     ) -> Result<OpenModelMesh, LoadError> {
         let Some(name) = model.strip_prefix(COMPOSITE_PREFIX) else {
-            return self.file(model, row.yaw, row.tint, row.texture.as_ref());
+            return self.file(
+                model,
+                row.yaw,
+                row.tint,
+                row.texture.as_ref(),
+                &row.emissive,
+            );
         };
         let key = (
             scope.to_owned(),
@@ -605,6 +651,7 @@ impl Loader<'_, '_> {
                     placement.yaw,
                     row.tint,
                     row.texture.as_ref(),
+                    &[],
                 )
             },
             snap,
@@ -675,7 +722,7 @@ pub fn apply_prop_assets(
                 {
                     let path = format!("{}/{}", row.dir, letter_file(token));
                     if assets.bytes(&assets.pack_key(&path))?.is_some() {
-                        p.mesh = Some(loader.file(&path, mesh.yaw_quarters, None, None)?);
+                        p.mesh = Some(loader.file(&path, mesh.yaw_quarters, None, None, &[])?);
                     }
                 }
             }
@@ -769,7 +816,7 @@ pub fn apply_prop_assets(
             let models = row
                 .models
                 .iter()
-                .map(|model| loader.file(model, 0, row.tint, row.texture.as_ref()))
+                .map(|model| loader.file(model, 0, row.tint, row.texture.as_ref(), &row.emissive))
                 .collect::<Result<Vec<_>, _>>()?;
             p.scatter = Some(Scatter {
                 models,
@@ -791,7 +838,7 @@ pub fn apply_prop_assets(
         let models = std::iter::once(None)
             .chain(row.textures.iter().map(Some))
             .flat_map(|t| row.models.iter().map(move |m| (m, t)))
-            .map(|(m, t)| loader.file(m, 0, row.tint, t))
+            .map(|(m, t)| loader.file(m, 0, row.tint, t, &[]))
             .collect::<Result<_, _>>()?;
         *slot = Some(District {
             models,
@@ -804,7 +851,7 @@ pub fn apply_prop_assets(
         .roads
         .as_ref()
         .map(|r| {
-            let mut load = |m: &String| loader.file(m, 0, None, None).map(pave_kerbs);
+            let mut load = |m: &String| loader.file(m, 0, None, None, &[]).map(pave_kerbs);
             Ok::<_, LoadError>(RoadKit {
                 straight: load(&r.straight)?,
                 bend: load(&r.bend)?,
@@ -1042,7 +1089,7 @@ fn lot_grid(
     choice.0
 }
 
-/// The listed triangles of each mesh in `parts` as one mesh; corner colours and normals are kept
+/// The listed triangles of each mesh in `parts` as one mesh with their materials; corner colours and normals are kept
 /// when any part has them, a part without them taking its palette colour and its facet normal.
 /// Jointed inputs are rejected rather than silently stripped of their joints.
 fn merge(
@@ -1056,6 +1103,7 @@ fn merge(
     let normals = parts.iter().any(|(m, _)| !m.corner_normals.is_empty());
     let mut out = OpenModelMesh::default();
     for (mesh, keep) in parts {
+        let slots = out.materials.absorb(&mesh.materials);
         let mut smooth = mesh.smooth.iter().peekable();
         for &index in keep {
             let Some(&(tri, paint)) = mesh.triangles.get(index) else {
@@ -1081,6 +1129,11 @@ fn merge(
                 let face = facet_normal(tri);
                 out.corner_normals
                     .push(mesh.corner_normals.get(index).copied().unwrap_or([face; 3]));
+            }
+            let slot = slots.slot(mesh.material_slot(index));
+            if slot != 0 {
+                out.material_of.resize(out.triangles.len(), 0);
+                out.material_of.push(slot);
             }
             out.triangles.push((tri, paint));
         }
@@ -1384,8 +1437,11 @@ pub(crate) fn load_glb(
         path,
         snap,
         island,
-        tint,
-        texture,
+        GlbPaint {
+            tint,
+            texture,
+            emissive: &[],
+        },
     )
 }
 
@@ -1432,18 +1488,67 @@ impl ImageCache {
     }
 }
 
-/// [`load_glb`], reusing `images`' decoded imports and swap textures across calls.
+/// The material each of `rows` gives `doc`'s own, by its index in `doc`.
+///
+/// # Errors
+/// A row names a material `doc` lacks, or one with no `emissiveFactor` and gives no `colour`.
+fn emissive_materials(
+    doc: &gltf::Document,
+    rows: &[EmissiveRow],
+) -> Result<HashMap<usize, EmissiveMaterial>, LoadError> {
+    let mut out = HashMap::new();
+    for row in rows {
+        let name = &row.material;
+        let mut found = false;
+        for material in doc.materials().filter(|m| m.name() == Some(name.as_str())) {
+            let lit = match (row.colour, material.emissive_factor()) {
+                (Some(rgb), _) => EmissiveMaterial::night(rgb),
+                (None, factor) if factor.iter().any(|c| *c > 0.0) => EmissiveMaterial {
+                    colour: factor,
+                    strength: 1.0,
+                    ..EmissiveMaterial::default()
+                },
+                _ => {
+                    return Err(LoadError::message(format!(
+                        "material {name:?} has no emissiveFactor; give its emissive row a colour"
+                    )));
+                }
+            };
+            found = true;
+            if let Some(index) = material.index() {
+                out.insert(
+                    index,
+                    EmissiveMaterial {
+                        activation: row.activation,
+                        ..lit
+                    },
+                );
+            }
+        }
+        if !found {
+            return Err(LoadError::message(format!("no material named {name:?}")));
+        }
+    }
+    Ok(out)
+}
+
+/// [`load_glb`], reusing `images`' decoded imports and swap textures across calls, with
+/// `paint`'s changes.
 fn load_glb_cached(
     images: &mut ImageCache,
     assets: &OpenAssets<'_>,
     path: &str,
     snap: &[(u8, u8, u8); 256],
     island: Option<&IslandPalette>,
-    tint: Option<[u8; 3]>,
-    texture: Option<&str>,
+    GlbPaint {
+        tint,
+        texture,
+        emissive,
+    }: GlbPaint<'_>,
 ) -> Result<OpenModelMesh, LoadError> {
     let import = images.import(assets, path)?;
     let (doc, buffers, pack_images) = (&import.0, &import.1, &import.2);
+    let glowing = emissive_materials(doc, emissive).map_err(|e| LoadError::at(path, e))?;
     let swap = texture.map(|t| images.swap(assets, t)).transpose()?;
     let mut mesh = OpenModelMesh::default();
     // A model's texels repeat a few colours, so each is recoloured once.
@@ -1481,6 +1586,8 @@ fn load_glb_cached(
                 })
                 .collect()
             });
+            let glow = prim.material().index().and_then(|i| glowing.get(&i));
+            let first = mesh.triangles.len();
             let pbr = prim.material().pbr_metallic_roughness();
             let factor = pbr.base_color_factor();
             let texture = pbr.base_color_texture().and_then(|t| {
@@ -1562,6 +1669,11 @@ fn load_glb_cached(
                 }
                 mesh.triangles
                     .push(([a, b, c], nearest_index_in(rgb, snap, 0, SNAP_ENTRIES)));
+            }
+            if let Some(&glow) = glow {
+                for index in first..mesh.triangles.len() {
+                    mesh.set_material(index, glow);
+                }
             }
         }
     }
@@ -3327,9 +3439,175 @@ mod tests {
                 "[[composite]]\nname = \"a\"\nplacements = [{part}]\n\
                  [[asset]]\nid = 1\ndress = true\nlook = \"modern\"\nscatter = 3\nmodels = [\"composite:a\"]\n"
             ),
+            format!(
+                "[[composite]]\nname = \"a\"\nplacements = [{part}]\n\
+                 [[asset]]\nid = 1\nmodels = [\"composite:a\"]\nemissive = [{{ material = \"m\" }}]\n"
+            ),
         ] {
             assert!(check(&bad).is_err(), "{bad}");
         }
+    }
+
+    /// A `.glb` of two triangles: one in material `lit`, whose `emissiveFactor` is a deep blue,
+    /// and one in `plain`, which has none.
+    fn two_material_glb() -> Vec<u8> {
+        let corners: [[f32; 3]; 3] = [[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 1.0]];
+        let bin: Vec<u8> = corners
+            .iter()
+            .flatten()
+            .flat_map(|c| c.to_le_bytes())
+            .collect();
+        let mut json = r#"{"asset":{"version":"2.0"},"scene":0,"scenes":[{"nodes":[0]}],
+            "nodes":[{"mesh":0}],"buffers":[{"byteLength":36}],
+            "bufferViews":[{"buffer":0,"byteLength":36}],
+            "accessors":[{"bufferView":0,"componentType":5126,"count":3,"type":"VEC3",
+                "min":[0,0,0],"max":[1,1,1]}],
+            "materials":[{"name":"plain"},{"name":"lit","emissiveFactor":[0,0.25,0.5]}],
+            "meshes":[{"primitives":[{"attributes":{"POSITION":0},"material":1},
+                {"attributes":{"POSITION":0},"material":0}]}]}"#
+            .to_owned();
+        while !json.len().is_multiple_of(4) {
+            json.push(' ');
+        }
+        let word = |n: usize| u32::try_from(n).expect("small").to_le_bytes();
+        let mut glb = b"glTF".to_vec();
+        glb.extend(word(2));
+        glb.extend(word(12 + 8 + json.len() + 8 + bin.len()));
+        glb.extend(word(json.len()));
+        glb.extend(b"JSON");
+        glb.extend(json.as_bytes());
+        glb.extend(word(bin.len()));
+        glb.extend(b"BIN\0");
+        glb.extend(bin);
+        glb
+    }
+
+    /// The synthetic [`two_material_glb`] with `emissive` rows, as a pack row's TOML gives them.
+    fn load_emissive(emissive: &str) -> Result<OpenModelMesh, LoadError> {
+        let pack = parse_pack(&format!(
+            "[[asset]]\nid = 1\nmodels = [\"m.glb\"]\nemissive = {emissive}\n"
+        ))?;
+        let source = crate::MemSource::from_iter([("m.glb".to_owned(), two_material_glb())]);
+        load_glb_cached(
+            &mut ImageCache::default(),
+            &OpenAssets {
+                source: &source,
+                open: "".into(),
+                packs: "".into(),
+            },
+            "m.glb",
+            &MODE_13H_PALETTE,
+            None,
+            GlbPaint {
+                emissive: &pack.asset[0].emissive,
+                ..GlbPaint::default()
+            },
+        )
+    }
+
+    /// Each triangle's material, in the mesh's order.
+    fn materials_of(mesh: &OpenModelMesh) -> Vec<EmissiveMaterial> {
+        (0..mesh.triangles.len())
+            .map(|i| {
+                let slot = usize::from(mesh.material_slot(i));
+                *mesh
+                    .materials
+                    .slots()
+                    .nth(slot)
+                    .expect("the slot is in the table")
+            })
+            .collect()
+    }
+
+    /// Only a material a row names glows, in the file's own factor or the row's colour (#2500).
+    #[test]
+    fn an_emissive_row_lights_the_material_it_names() {
+        let plain = EmissiveMaterial::default();
+        let factor = EmissiveMaterial {
+            colour: [0.0, 0.25, 0.5],
+            strength: 1.0,
+            ..plain
+        };
+        for (rows, want) in [
+            ("[]", [plain; 2]),
+            ("[{ material = \"lit\" }]", [factor, plain]),
+            (
+                "[{ material = \"lit\", activation = \"always\" }]",
+                [
+                    EmissiveMaterial {
+                        activation: Activation::Always,
+                        ..factor
+                    },
+                    plain,
+                ],
+            ),
+            (
+                "[{ material = \"plain\", colour = [255, 0, 40] }]",
+                [plain, EmissiveMaterial::night([255, 0, 40])],
+            ),
+        ] {
+            let mesh = load_emissive(rows).expect(rows);
+            assert_eq!(materials_of(&mesh), want, "{rows}");
+        }
+        assert_eq!(
+            load_emissive("[]").expect("loads").triangles,
+            load_emissive("[{ material = \"lit\" }]")
+                .expect("loads")
+                .triangles,
+            "a glowing face keeps its day colour"
+        );
+    }
+
+    #[test]
+    fn an_emissive_row_that_cannot_glow_is_an_error() {
+        for (rows, want) in [
+            ("[{ material = \"glass\" }]", "no material named \"glass\""),
+            ("[{ material = \"plain\" }]", "no emissiveFactor"),
+        ] {
+            let err = load_emissive(rows).expect_err(rows).to_string();
+            assert!(err.contains(want) && err.contains("m.glb"), "{rows}: {err}");
+        }
+    }
+
+    /// A file drawn both plain and glowing decodes for each: the cache does not mix them.
+    #[test]
+    fn a_kit_window_glows_only_for_the_row_that_asks() {
+        let root = crate::test_support::workspace_root();
+        let source = crate::test_support::DirSource::new(&root);
+        let assets = OpenAssets {
+            source: &source,
+            open: "data/open/".into(),
+            packs: "assets/packs/".into(),
+        };
+        let mut loader = Loader {
+            assets: &assets,
+            snap: &MODE_13H_PALETTE,
+            island: None,
+            decoded: HashMap::new(),
+            composed: HashMap::new(),
+            images: ImageCache::default(),
+        };
+        let row = [EmissiveRow {
+            material: "windows".to_owned(),
+            colour: Some([255, 200, 120]),
+            activation: Activation::default(),
+        }];
+        let model = "kenney/Retro Urban Kit/Models/GLB format/wall-a-flat-window.glb";
+        let mut load = |rows| loader.file(model, 0, None, None, rows).expect("loads");
+        let (before, lit, after) = (load(&[]), load(&row), load(&[]));
+        assert!(before.materials.is_empty());
+        assert_eq!(before, after);
+        assert_eq!(lit.triangles, before.triangles);
+        assert_eq!(lit.corner_colours, before.corner_colours);
+        let glowing = materials_of(&lit)
+            .iter()
+            .filter(|m| **m == EmissiveMaterial::night([255, 200, 120]))
+            .count();
+        assert!(
+            (1..lit.triangles.len()).contains(&glowing),
+            "{glowing} of {} triangles glow",
+            lit.triangles.len()
+        );
     }
 
     /// Two placements placed side by side give one mesh over the union of their boxes.
@@ -3836,6 +4114,52 @@ mod tests {
                 "yaw {yaw}: the lamp's four triangles stay off the ground plane"
             );
         }
+    }
+
+    #[test]
+    fn merge_keeps_each_triangles_material() {
+        let glow = |r| EmissiveMaterial::night([r, 0, 0]);
+        let tri = [[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
+        let part = |first: u8, r: u8| {
+            let mut mesh = OpenModelMesh {
+                triangles: (first..first + 3).map(|c| (tri, c)).collect(),
+                ..OpenModelMesh::default()
+            };
+            assert!(mesh.set_material(1, glow(r)));
+            mesh
+        };
+        let merged = merge(
+            &[(part(10, 1), vec![0, 1]), (part(20, 2), vec![2, 1, 0])],
+            &MODE_13H_PALETTE,
+        )
+        .expect("merges");
+        let lit: Vec<_> = merged
+            .triangles
+            .iter()
+            .enumerate()
+            .map(|(i, &(_, c))| {
+                let slot = usize::from(merged.material_slot(i));
+                (
+                    c,
+                    merged
+                        .materials
+                        .slots()
+                        .nth(slot)
+                        .copied()
+                        .filter(|_| slot != 0),
+                )
+            })
+            .collect();
+        assert_eq!(
+            lit,
+            [
+                (10, None),
+                (11, Some(glow(1))),
+                (22, None),
+                (21, Some(glow(2))),
+                (20, None)
+            ]
+        );
     }
 
     #[test]

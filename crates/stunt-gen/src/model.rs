@@ -8,6 +8,7 @@
 
 use core::ops::Range;
 
+use stunt_core::contracts::EmissiveMaterial;
 use stunt_core::world::{MeshJoint, NIGHT_FACE_ENTRIES, OpenModelMesh};
 
 use crate::recipe::Budget;
@@ -56,6 +57,8 @@ pub enum Look {
     /// Night-lit faces in palette index [`NIGHT_FACE_ENTRIES`]`[0]` (`213`), with facet normals and
     /// un-recoloured corners.
     NightLit,
+    /// As [`Self::Flat`], and the modern look adds the material's light to the faces.
+    Emissive(EmissiveMaterial),
 }
 
 /// The least `|normal.y|` of a level face: the modern look's `WATER_LEVEL_COS`
@@ -852,7 +855,7 @@ fn emit(solid: &Solid, rgb: [u8; 3], look: Look, mesh: &mut OpenModelMesh) {
         let flat = unit(facet(corners));
         let (paint, normals) = match look {
             Look::NightLit => (NIGHT_FACE_ENTRIES[0], [flat; 3]),
-            Look::Flat | Look::FlatShaded(_) => (0, [flat; 3]),
+            Look::Flat | Look::FlatShaded(_) | Look::Emissive(_) => (0, [flat; 3]),
             Look::Smooth => (0, vertex_normals),
             Look::Canopy(c) => {
                 let mut n = [[0.0; 3]; 3];
@@ -877,9 +880,12 @@ fn emit(solid: &Solid, rgb: [u8; 3], look: Look, mesh: &mut OpenModelMesh) {
         };
         let colours = match look {
             Look::Canopy(c) | Look::FlatShaded(c) => corners.map(|p| shaded(rgb, p, c)),
-            Look::Flat | Look::Smooth | Look::NightLit => [rgb; 3],
+            Look::Flat | Look::Smooth | Look::NightLit | Look::Emissive(_) => [rgb; 3],
         };
         emit_face(mesh, corners, paint, colours, normals);
+        if let Look::Emissive(material) = look {
+            mesh.set_material(mesh.triangles.len().saturating_sub(1), material);
+        }
     }
 }
 

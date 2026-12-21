@@ -4,8 +4,8 @@ use std::collections::HashMap;
 
 use crate::contracts::shape::GouraudPolygon;
 use crate::contracts::{
-    JointTurn, NodeKind, SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN, ShapeExtent, SodModelIr,
-    SodVertex, VisibilityCondition, arena_index,
+    EmissiveMaterial, JointTurn, MaterialTable, NodeKind, SCENERY_OCEAN, SCENERY_PROP,
+    SCENERY_TERRAIN, ShapeExtent, SodModelIr, SodVertex, VisibilityCondition, arena_index,
 };
 
 use super::mesh::{FLAGS_UNSHADED, IDENTITY_MATRIX, UP, WORLD_EXTENT, push_mesh_node};
@@ -1028,6 +1028,13 @@ pub struct OpenModelMesh {
     /// swaps its local `x` and `z` extents.
     #[cfg_attr(feature = "serde", serde(default))]
     pub exact_bounds: bool,
+    /// The materials [`Self::material_of`] names.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub materials: MaterialTable,
+    /// Each triangle's slot in [`Self::materials`], in [`Self::triangles`]' order; a triangle past
+    /// its end has none.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub material_of: Vec<u8>,
 }
 
 /// A [`OpenModelMesh`] triangle drawn as a Gouraud polygon too, its corners lit by their own
@@ -1310,6 +1317,7 @@ fn push_scatter(ir: &mut SodModelIr, id: u16, scatter: &Scatter, frame: core::op
                 (-x).mul_add(sin, z * cos) + az,
             ]
         };
+        let slots = ir.materials.absorb(&model.materials);
         for (index, (t, colour)) in model.triangles.iter().enumerate() {
             let [a, c, b] = t.map(place);
             let normal = triangle_normal(a, c, b);
@@ -1325,6 +1333,9 @@ fn push_scatter(ir: &mut SodModelIr, id: u16, scatter: &Scatter, frame: core::op
                 for (v, [r, g, b]) in pushed.iter_mut().zip([r0, r2, r1]) {
                     v.true_colour = [r, g, b, 255];
                 }
+            }
+            for v in ir.vertices.get_mut(start..).into_iter().flatten() {
+                v.set_surface(slots.slot(model.material_slot(index)));
             }
             let first = arena_index(start);
             ir.indices.extend([first, first + 1, first + 2]);
@@ -1439,6 +1450,8 @@ fn push_dressing(
             .map(|n| n.map(face_normal))
             .collect(),
         lamps: dress.lamps.iter().map(|&(at, c)| (face(at), c)).collect(),
+        materials: dress.materials.clone(),
+        material_of: dress.material_of.clone(),
         ..OpenModelMesh::default()
     };
     let vertex_offset = arena_index(ir.vertices.len());
@@ -1706,6 +1719,25 @@ fn emitted_normal(n: [f32; 3], turns: u8, scale: [f32; 3]) -> [f32; 3] {
 }
 
 impl OpenModelMesh {
+    /// The slot of triangle `index` in [`Self::materials`], 0 for none.
+    #[must_use]
+    pub fn material_slot(&self, index: usize) -> u8 {
+        self.material_of.get(index).copied().unwrap_or(0)
+    }
+
+    /// Gives triangle `index` `material`; returns false, leaving it with none, when
+    /// [`Self::materials`] is full.
+    pub fn set_material(&mut self, index: usize, material: EmissiveMaterial) -> bool {
+        let slot = self.materials.intern(material);
+        if self.material_of.len() <= index {
+            self.material_of.resize(index.saturating_add(1), 0);
+        }
+        if let Some(of) = self.material_of.get_mut(index) {
+            *of = slot.unwrap_or(0);
+        }
+        slot.is_some()
+    }
+
     /// The quarter turns [`Self::fitted`] applies to this mesh in the box from `min` to `max`.
     #[must_use]
     pub fn fit_turns(&self, min: [f32; 3], max: [f32; 3]) -> u8 {
@@ -1772,6 +1804,8 @@ impl OpenModelMesh {
                 })
                 .collect(),
             exact_bounds: false,
+            materials: self.materials.clone(),
+            material_of: self.material_of.clone(),
         }
     }
 }
@@ -1806,6 +1840,7 @@ fn push_framed_mesh(
             (z - lo[2]).mul_add(sz, p.min[2]),
         ]
     };
+    let slots = ir.materials.absorb(&mesh.materials);
     let mut smooth = mesh.smooth.iter().peekable();
     for (index, (tri, colour)) in mesh.triangles.iter().enumerate() {
         let [a, c, b] = tri.map(place);
@@ -1829,6 +1864,9 @@ fn push_framed_mesh(
                     let [x, y, z] = emitted_normal(n, turns, [sx, sy, sz]).map(snorm8);
                     v.smooth_normal = [x, y, z, 0];
                 }
+            }
+            for v in pushed {
+                v.set_surface(slots.slot(mesh.material_slot(index)));
             }
         }
         let fan = arena_index(ir.indices.len());
@@ -3479,6 +3517,103 @@ mod tests {
             [11.0, 5.0, -3.0],
             1.0,
         );
+    }
+
+    /// A prop drawing `mesh` in the box from the origin to `max`.
+    fn material_prop(mesh: OpenModelMesh, max: [f32; 3]) -> PropOpenModel {
+        PropOpenModel {
+            mesh: Some(mesh),
+            colour: None,
+            id: 0x05F1,
+            min: [0.0; 3],
+            max,
+            class: PropClass::Building,
+            solid: true,
+            pass_through: false,
+            flat: false,
+            sprite: false,
+            plane: None,
+            dressing: None,
+            scatter: None,
+        }
+    }
+
+    /// Two upward-facing slopes, the first in palette `colour` with no material, the second in `colour + 1`
+    /// glowing in `glow`.
+    fn half_lit(colour: u8, glow: EmissiveMaterial) -> OpenModelMesh {
+        let mut mesh = OpenModelMesh {
+            triangles: vec![
+                ([[0.0, 0.0, 0.0], [0.0, 1.0, 1.0], [1.0, 0.0, 0.0]], colour),
+                (
+                    [[1.0, 1.0, 1.0], [1.0, 0.0, 1.0], [0.0, 1.0, 0.0]],
+                    colour.saturating_add(1),
+                ),
+            ],
+            ..OpenModelMesh::default()
+        };
+        assert!(mesh.set_material(1, glow));
+        mesh
+    }
+
+    /// A fitted mesh, its dressing and its scatter each keep their glowing triangles' materials
+    /// in the shape, and their plain ones keep none (#2500).
+    #[test]
+    fn every_placing_path_keeps_each_triangles_material() {
+        let [red, green, blue] =
+            [[200, 0, 0], [0, 200, 0], [0, 0, 200]].map(EmissiveMaterial::night);
+        let shape = open_model_shape(&PropOpenModel {
+            dressing: Some(half_lit(20, green)),
+            scatter: Some(Scatter {
+                models: vec![half_lit(30, blue)],
+                count: 40,
+                size: [0.1, 0.2],
+                avoid: Vec::new(),
+            }),
+            ..material_prop(
+                half_lit(10, red).fitted([0.0; 3], [4.0, 6.0, 5.0]),
+                [4.0, 6.0, 5.0],
+            )
+        });
+        for (palette, want) in [
+            (10, EmissiveMaterial::default()),
+            (11, red),
+            (20, EmissiveMaterial::default()),
+            (21, green),
+            (30, EmissiveMaterial::default()),
+            (31, blue),
+        ] {
+            let mut drawn = 0;
+            for v in shape.vertices.iter().filter(|v| v.palette_index == palette) {
+                let slot = usize::from(v.surface());
+                assert_eq!(shape.materials.slots().nth(slot), Some(&want), "{palette}");
+                drawn += 1;
+            }
+            assert!(drawn > 0, "nothing in palette {palette}");
+        }
+    }
+
+    /// A mesh's materials survive JSON, and a mesh saved before they existed loads with none.
+    #[cfg(feature = "serde")]
+    #[test]
+    fn materials_roundtrip_and_default_to_none() {
+        let mesh = half_lit(
+            7,
+            EmissiveMaterial {
+                activation: crate::contracts::Activation::Always,
+                window: crate::contracts::WindowMode::Glass,
+                ..EmissiveMaterial::night([1, 2, 3])
+            },
+        );
+        let json = serde_json::to_string(&mesh).expect("serialize");
+        let back: OpenModelMesh = serde_json::from_str(&json).expect("deserialize");
+        assert_eq!(back, mesh);
+        let mut value = serde_json::to_value(&mesh).expect("to value");
+        let fields = value.as_object_mut().expect("object");
+        fields.remove("materials").expect("written");
+        fields.remove("material_of").expect("written");
+        let legacy: OpenModelMesh = serde_json::from_value(value).expect("legacy loads");
+        assert!(legacy.materials.is_empty());
+        assert_eq!([0, 1].map(|i| legacy.material_slot(i)), [0, 0]);
     }
 
     /// A mesh's lamps survive JSON, and a mesh saved before they existed loads with none.
