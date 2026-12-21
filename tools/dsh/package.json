@@ -10,6 +10,6 @@
     "@modelcontextprotocol/server": "2.6.0",
     "fflate": "0.8.4",
     "tar": "8.1.10",
-    "undici": "8.12.2"
+    "undici": "8.12.4"
   }
 }

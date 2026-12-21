@@ -656,10 +656,10 @@ def test_the_cloud_dsh_install_is_locked_and_script_free() -> None:
             assert str(entry.get("integrity", "")).startswith("sha512-"), (
                 f"the lockfile entry for {name} records no sha512 integrity"
             )
-    # dsh packages pin vulnerable transitive releases exactly (undici 8.11.2,
-    # libreoffice-kit's fflate 0.8.2, the MCP SDK 2.2.0, tar 7), so the manifest
-    # overrides each to a patched release, and a regeneration must keep every
-    # override and leave no lockfile copy at another version.
+    # rc.4 pins undici at 8.12.4, fflate at 0.8.2 and both MCP packages at
+    # 2.2.0. Its tar range (^7.5.22) admits vulnerable releases. A regeneration
+    # must keep every override, avoid lockfile copies at another version and
+    # never downgrade an exact request.
     overrides = manifest.get("overrides")
     assert isinstance(overrides, dict), "tools/dsh/package.json must carry an overrides object"
     floors = {
@@ -689,6 +689,15 @@ def test_the_cloud_dsh_install_is_locked_and_script_free() -> None:
         assert set(copies.values()) == {override}, (
             f"every lockfile {dep} entry must be the override version {override}: {copies}"
         )
+        for package_name, entry in packages.items():
+            requested = entry.get("dependencies", {}).get(dep)
+            if isinstance(requested, str) and re.fullmatch(r"\d+\.\d+\.\d+", requested):
+                assert tuple(map(int, override.split("."))) >= tuple(
+                    map(int, requested.split("."))
+                ), (
+                    f"the {dep} override {override} must not downgrade "
+                    f"{package_name}'s exact request {requested}"
+                )
     block = _install_dsh_block()
     assert "npm ci" in block
     assert "--ignore-scripts" in block
