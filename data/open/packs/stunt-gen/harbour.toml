@@ -1,0 +1,19 @@
+# Harbours (#2358, recipes/harbour.rs): a rubble breakwater, stone piers and a flat jetty tile.
+
+[[recipe]]
+id = 0x0351                    # rubble breakwater beside a quay and basin
+recipe = "harbour"
+yaw = 0
+params = { kind = "breakwater" }
+
+[[recipe]]
+id = 0x0353                    # quay and basin between two stepped stone piers
+recipe = "harbour"
+yaw = 0
+params = { kind = "stone_piers" }
+
+[[recipe]]
+id = 0x03E7                    # flat water tile with a timber jetty
+recipe = "harbour"
+yaw = 0
+params = { kind = "jetty_tile" }

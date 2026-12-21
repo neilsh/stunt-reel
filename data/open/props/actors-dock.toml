@@ -28,4 +28,7 @@ generator = "dock:harbour:blocks"
 
 [[prop]]
 id = 0x03E7
+min = [-80.0, 0.0, -80.0]
+max = [80.0, 0.0, 80.0]
+flat = true
 generator = "dock:pier:flat"
