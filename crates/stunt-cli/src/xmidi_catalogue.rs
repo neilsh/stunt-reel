@@ -139,13 +139,13 @@ fn parse_variants(list: &str) -> Result<Vec<Variant>, String> {
 }
 
 /// `round(n, d)`: `n / d` rounded half away from zero, for `n >= 0` and `d > 0`.
-fn round_half(n: u64, d: u64) -> u64 {
+pub(crate) fn round_half(n: u64, d: u64) -> u64 {
     // (2n + d) / (2d); callers keep n far below u64::MAX / 2.
     (2 * n + d) / (2 * d)
 }
 
 /// Refuses `out` when it lies inside `root`'s `work/` folder (frozen records).
-fn refuse_under_work(out: &Path, root: &Path) -> Result<(), String> {
+pub(crate) fn refuse_under_work(out: &Path, root: &Path) -> Result<(), String> {
     let parent = match out.parent() {
         Some(parent) if !parent.as_os_str().is_empty() => parent.to_path_buf(),
         _ => PathBuf::from("."),
@@ -177,7 +177,7 @@ fn first_case_insensitive<'a>(names: &[&'a str], name: &str) -> Option<&'a str> 
 }
 
 /// The entry of `dir` named `name` ignoring ASCII case, when one is there.
-fn find_case_insensitive(dir: &Path, name: &str) -> Option<PathBuf> {
+pub(crate) fn find_case_insensitive(dir: &Path, name: &str) -> Option<PathBuf> {
     let entries = fs::read_dir(dir).ok()?;
     let found: Vec<(String, PathBuf)> = entries
         .flatten()
@@ -213,7 +213,7 @@ fn music_file(game: &Path, number: u8, variant: Variant) -> Result<PathBuf, Stri
 
 /// The song names in a music file's region 0: NUL-separated, Latin-1, trailing empty
 /// pieces (trailing NULs) dropped.
-fn name_list(region: Option<&[u8]>) -> Vec<String> {
+pub(crate) fn name_list(region: Option<&[u8]>) -> Vec<String> {
     let Some(region) = region else {
         return Vec::new();
     };
@@ -228,7 +228,7 @@ fn name_list(region: Option<&[u8]>) -> Vec<String> {
 }
 
 /// `field` quoted when it holds a comma, quote or newline.
-fn csv_field(field: &str) -> String {
+pub(crate) fn csv_field(field: &str) -> String {
     if field.contains([',', '"', '\n']) {
         format!("\"{}\"", field.replace('"', "\"\""))
     } else {
@@ -238,7 +238,7 @@ fn csv_field(field: &str) -> String {
 
 /// Every `.ALL` file under `root` (any case), entries taken in name order and symlinked
 /// directories not followed.
-fn collect_all_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
+pub(crate) fn collect_all_files(dir: &Path, out: &mut Vec<PathBuf>) -> Result<(), String> {
     let read = fs::read_dir(dir).map_err(|e| format!("read {}: {e}", dir.display()))?;
     let mut paths: Vec<PathBuf> = Vec::new();
     for entry in read {

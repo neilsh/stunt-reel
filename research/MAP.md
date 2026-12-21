@@ -20,6 +20,8 @@
 - [`formats/audio/music-driver.md`](formats/audio/music-driver.md): `DRIVER1.BIN` (MT-32), `DRIVER2.BIN` (PC speaker), `DRIVER3.BIN` (AdLib): Miles AIL music drivers; the function table, the description record (120 Hz service), the functions the player calls.
 - [`formats/audio/music-tracks.md`](formats/audio/music-tracks.md): The 29 songs of MUSIC1 and MUSIC2: chunk id, length, tempo, bars, channels, notes, best-fit key and how many corpus films carry each; 8 min 17 s in all.
 - [`formats/audio/sound-chunk.md`](formats/audio/sound-chunk.md): A sound item, in `RES\` or a `.ALL`: one type byte (0 raw PCM, 1 banked, 2 4-bit delta PCM, 3 XMIDI music, 4 PC speaker), then its data; the type-2 delta code.
+- [`formats/audio/sound-dialogue.md`](formats/audio/sound-dialogue.md): The 110 spoken lines of DIALOG.RES: chunk id, text, length (117 s in all), how the lines group into greetings, messages, hospital reports and director calls, and that no corpus film cues one.
+- [`formats/audio/sound-effects.md`](formats/audio/sound-effects.md): The 212 effect items of COMMNSND, SNDFX1 and SNDFX2: chunk id, name, length (287 s in all), category, cues by corpus film, shared recordings, and the corpus chunks no shipped item matches.
 - [`formats/audio/sound-files.md`](formats/audio/sound-files.md): Every RES\ file that holds sound or music: res index, item count, item types, the sound setting it serves; which copies films carry; type counts across the corpus archives.
 - [`formats/audio/xmidi.md`](formats/audio/xmidi.md): Type-3 sound items are Miles XMIDI: FORM XDIR, CAT XMID, TIMB and EVNT; intervals of 1/120 s, note-ons with lengths, one tempo, no loop markers; how .XMA, .XMM, .XMI and .XMP differ.
 
