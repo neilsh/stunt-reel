@@ -11,6 +11,7 @@ pub mod grounds;
 pub mod interchange;
 pub mod islet;
 pub mod landmark;
+pub mod military;
 pub mod monument;
 pub mod playground;
 pub mod pole;
