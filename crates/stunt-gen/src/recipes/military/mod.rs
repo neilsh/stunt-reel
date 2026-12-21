@@ -61,13 +61,17 @@ pub struct Params {
     pub features: Vec<Feature>,
 }
 
-/// A vertical side face to blotch: its `x` plane in metres, the way it faces, its `z` and `y`
-/// spans in metres, and its grid of cells.
+/// A flat face to blotch: a vertical side face on the plane `x = plane` facing `outward`
+/// (`+1` or `-1`), or, with `up`, a level face on the plane `y = plane` facing up.
+///
+/// `along` is its `z` span in metres and `span` its `y` span (a side face) or `x` span (a
+/// level face); `cols` by `rows` is its grid of cells, `cols` along `along`.
 struct Panel {
-    face_x: f32,
+    plane: f32,
     outward: f32,
-    z: [f32; 2],
-    y: [f32; 2],
+    up: bool,
+    along: [f32; 2],
+    span: [f32; 2],
     cols: usize,
     rows: usize,
 }
@@ -97,49 +101,84 @@ fn has(p: &Params, feature: Feature) -> bool {
     p.features.contains(&feature)
 }
 
-/// The camouflage slabs of `panels`, one per kept grid cell.
+/// The camouflage patches of `panels`, one triangle per kept grid cell.
 ///
-/// Each slab sits inside its own cell (55-90% of it, jittered within it), so no two slabs of
-/// a panel overlap.
-/// A slab sinks `thick` metres into the face and stands proud of it by `proud` metres, so no
-/// face of a slab shares a plane with the face it blotches.
+/// Each patch is a triangular plate inside its own cell, one cell edge as its base and its
+/// apex anywhere on the opposite side, so no two patches of a panel overlap and none is a
+/// box: the blotches read as the angular splinters a desert scheme is painted in.
+/// A patch sinks `thick` metres into the face and stands proud of it by `proud` metres, so no
+/// face of a patch shares a plane with the face it blotches.
 /// Colours alternate between a darker shade of the paint and olive drab by cell.
 fn camo_slabs(panels: &[Panel], paint: Colour, rng: &mut Rng, thick: f32, proud: f32) -> Vec<Slab> {
     let mut out = Vec::new();
     for (panel_index, panel) in panels.iter().enumerate() {
-        let cell_z = (panel.z[1] - panel.z[0]) / panel.cols.max(1) as f32;
-        let cell_y = (panel.y[1] - panel.y[0]) / panel.rows.max(1) as f32;
+        let cell_z = (panel.along[1] - panel.along[0]) / panel.cols.max(1) as f32;
+        let cell_y = (panel.span[1] - panel.span[0]) / panel.rows.max(1) as f32;
         if cell_z <= 0.0 || cell_y <= 0.0 {
             continue;
         }
         for row in 0..panel.rows.max(1) {
             for col in 0..panel.cols.max(1) {
-                if rng.chance(0.2) {
+                if rng.chance(0.1) {
                     continue;
                 }
-                let slab_z = cell_z * rng.range(0.55, 0.90);
-                let slab_y = cell_y * rng.range(0.55, 0.90);
-                let z0 = panel.z[0] + col as f32 * cell_z + rng.range(0.0, cell_z - slab_z);
-                let y0 = panel.y[0] + row as f32 * cell_y + rng.range(0.0, cell_y - slab_y);
-                let (x0, x1) = if panel.outward > 0.0 {
-                    (panel.face_x - thick, panel.face_x + proud)
-                } else {
-                    (panel.face_x - proud, panel.face_x + thick)
+                // The cell, shrunk a little so neighbours never touch.
+                let (cz0, cy0) = (
+                    panel.along[0] + col as f32 * cell_z + 0.02 * cell_z,
+                    panel.span[0] + row as f32 * cell_y + 0.02 * cell_y,
+                );
+                let (cz1, cy1) = (cz0 + 0.96 * cell_z, cy0 + 0.96 * cell_y);
+                // The base along one of the four edges (its ends pulled in at random), the
+                // apex on the opposite edge, as (y, z) points.
+                let near = rng.range(0.0, 0.2);
+                let far = rng.range(0.8, 1.0);
+                let apex = rng.range(0.1, 0.9);
+                let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
+                let edge = 2 * usize::from(rng.chance(0.5)) + usize::from(rng.chance(0.5));
+                let points = match edge {
+                    0 => [
+                        [cy0, lerp(cz0, cz1, near)],
+                        [cy0, lerp(cz0, cz1, far)],
+                        [cy1, lerp(cz0, cz1, apex)],
+                    ],
+                    1 => [
+                        [cy1, lerp(cz0, cz1, near)],
+                        [cy1, lerp(cz0, cz1, far)],
+                        [cy0, lerp(cz0, cz1, apex)],
+                    ],
+                    2 => [
+                        [lerp(cy0, cy1, near), cz0],
+                        [lerp(cy0, cy1, far), cz0],
+                        [lerp(cy0, cy1, apex), cz1],
+                    ],
+                    _ => [
+                        [lerp(cy0, cy1, near), cz1],
+                        [lerp(cy0, cy1, far), cz1],
+                        [lerp(cy0, cy1, apex), cz0],
+                    ],
                 };
-                let Ok(slab_box) = Box3::try_new([x0, y0, z0], [x1, y0 + slab_y, z0 + slab_z])
-                else {
+                let (d0, d1) = if panel.outward > 0.0 {
+                    (panel.plane - thick, panel.plane + proud)
+                } else {
+                    (panel.plane - proud, panel.plane + thick)
+                };
+                let axis = if panel.up { Axis::Y } else { Axis::X };
+                let Ok(profile) = Profile::poly(&points) else {
+                    continue;
+                };
+                let Ok(plate) = Solid::extrude(&profile, axis, d0..d1, Caps::Both) else {
                     continue;
                 };
                 let ink = if (col + row + panel_index) % 2 == 0 {
-                    paint.darker(0.25)
+                    paint.darker(0.35)
                 } else {
                     swatch::OLIVE_DRAB
                 };
                 let mut model = Model::new();
-                model.add(Solid::box_(slab_box), ink, Look::Flat);
+                model.add(plate, ink, Look::Flat);
                 out.push(Slab {
                     panel: panel_index,
-                    rect: [z0, y0, z0 + slab_z, y0 + slab_y],
+                    rect: [cz0, cy0, cz1, cy1],
                     model,
                 });
             }
@@ -344,21 +383,23 @@ mod tests {
     }
 
     #[test]
-    fn camo_slabs_do_not_overlap_and_add_triangles() {
+    fn camo_patches_do_not_overlap_and_add_triangles() {
         let panels = [
             Panel {
-                face_x: 0.43,
+                plane: 0.43,
                 outward: 1.0,
-                z: [0.0, 1.8],
-                y: [0.3, 0.9],
+                up: false,
+                along: [0.0, 1.8],
+                span: [0.3, 0.9],
                 cols: 3,
                 rows: 2,
             },
             Panel {
-                face_x: -0.43,
+                plane: -0.43,
                 outward: -1.0,
-                z: [0.0, 1.8],
-                y: [0.3, 0.9],
+                up: false,
+                along: [0.0, 1.8],
+                span: [0.3, 0.9],
                 cols: 3,
                 rows: 2,
             },
@@ -367,8 +408,8 @@ mod tests {
         let slabs = camo_slabs(&panels, swatch::DESERT, &mut rng, 0.013, 0.004);
         assert!(!slabs.is_empty(), "camo drew no slabs");
         assert!(
-            slabs.iter().all(|s| s.model.tris() == 12),
-            "every slab is a 12-triangle box"
+            slabs.iter().all(|s| s.model.tris() == 8),
+            "every patch is an 8-triangle triangular plate"
         );
         for (i, a) in slabs.iter().enumerate() {
             for b in slabs.iter().skip(i + 1) {

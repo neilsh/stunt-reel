@@ -67,40 +67,29 @@ fn at(b: Box3, axis: usize, s: f32) -> f32 {
 pub(super) fn humvee(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, _) = colours(p);
     // 1. The body, lofted through three hexagon sections (at, y0, belt, y1, bottom, shoulder, top).
+    // Angular: a chamfered tail, tumblehome sides, a hood sloping to a raked nose.
+    let section = |at, y0, belt, y1, bottom, shoulder, top| Section {
+        at,
+        y0,
+        belt,
+        y1,
+        bottom,
+        shoulder,
+        top,
+    };
     let sections = [
-        Section {
-            at: 0.0,
-            y0: 0.22,
-            belt: 0.50,
-            y1: 0.56,
-            bottom: 0.96,
-            shoulder: 1.0,
-            top: 0.94,
-        },
-        Section {
-            at: 0.80,
-            y0: 0.22,
-            belt: 0.52,
-            y1: 0.58,
-            bottom: 0.96,
-            shoulder: 1.0,
-            top: 0.94,
-        },
-        Section {
-            at: 1.0,
-            y0: 0.26,
-            belt: 0.44,
-            y1: 0.50,
-            bottom: 0.92,
-            shoulder: 0.94,
-            top: 0.90,
-        },
+        section(0.0, 0.26, 0.46, 0.58, 0.88, 0.98, 0.80),
+        section(0.10, 0.22, 0.50, 0.60, 0.96, 1.0, 0.84),
+        section(0.58, 0.22, 0.50, 0.60, 0.96, 1.0, 0.84),
+        section(0.80, 0.22, 0.50, 0.57, 0.96, 1.0, 0.86),
+        section(0.93, 0.26, 0.46, 0.52, 0.90, 0.96, 0.82),
+        section(1.0, 0.32, 0.44, 0.48, 0.76, 0.84, 0.68),
     ];
     m.try_add(budget, body::body(b, &sections, paint));
 
     // 2. The cabin: taper sides all round except the raked +z screen, which bands paint.
     if let Some(cabin) = share_box(b, [0.06, 0.56, 0.28], [0.94, 0.84, 0.74]) {
-        let sides = taper_sides([0.06, 0.06, 0.04, 0.18], true);
+        let sides = taper_sides([0.10, 0.10, 0.14, 0.22], true);
         for (index, side) in sides.iter().enumerate() {
             if index != 3 {
                 add(m, budget, in_box(side.clone(), cabin), paint);
@@ -111,7 +100,7 @@ pub(super) fn humvee(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
         let screen = FaceFrame {
             o: [x0, y0, z1],
             u: [w, 0.0, 0.0],
-            v: [0.0, h, -0.18 * l],
+            v: [0.0, h, -0.22 * l],
         };
         m.try_add(
             budget,
@@ -124,8 +113,8 @@ pub(super) fn humvee(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
         // Side windows: small proud glass boxes on the cabin's slanted sides, in a blue-grey rather
         // than the screen's blue, since a level blue face (the boxes' tops) draws as water.
         for glass in [
-            share_box(b, [0.908, 0.66, 0.36], [0.926, 0.76, 0.66]),
-            share_box(b, [0.074, 0.66, 0.36], [0.092, 0.76, 0.66]),
+            share_box(b, [0.88, 0.62, 0.34], [0.905, 0.78, 0.66]),
+            share_box(b, [0.095, 0.62, 0.34], [0.12, 0.78, 0.66]),
         ]
         .into_iter()
         .flatten()
@@ -145,24 +134,32 @@ pub(super) fn humvee(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
 
     // 4. Camouflage on the body sides between the wheels and on the cabin sides.
     if has(p, Feature::Camo) {
-        let thick = 0.015 * b.width();
+        let thick = 0.04 * b.width();
         let proud = 0.005 * b.width();
         let mut panels = Vec::new();
         for side in [1.0f32, -1.0] {
             panels.push(Panel {
-                face_x: at(b, 0, 0.5 + side * 0.49),
+                plane: at(b, 0, 0.5 + side * 0.49),
                 outward: side,
-                z: [at(b, 2, 0.32), at(b, 2, 0.66)],
-                y: [at(b, 1, 0.27), at(b, 1, 0.48)],
+                up: false,
+                along: [at(b, 2, 0.28), at(b, 2, 0.72)],
+                span: [at(b, 1, 0.26), at(b, 1, 0.54)],
                 cols: 3,
                 rows: 2,
             });
+        }
+        // The cabin roof and the rear deck behind the cabin, both level.
+        for (y, x, z) in [
+            (0.84, [0.24, 0.76], [0.37, 0.61]),
+            (0.60, [0.22, 0.78], [0.13, 0.26]),
+        ] {
             panels.push(Panel {
-                face_x: at(b, 0, 0.5 + side * 0.4315),
-                outward: side,
-                z: [at(b, 2, 0.32), at(b, 2, 0.70)],
-                y: [at(b, 1, 0.58), at(b, 1, 0.80)],
-                cols: 3,
+                plane: at(b, 1, y),
+                outward: 1.0,
+                up: true,
+                along: [at(b, 2, z[0]), at(b, 2, z[1])],
+                span: [at(b, 0, x[0]), at(b, 0, x[1])],
+                cols: 2,
                 rows: 2,
             });
         }
@@ -294,18 +291,20 @@ pub(super) fn tank_hull(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
         let proud = 0.005 * b.width();
         let panels = [
             Panel {
-                face_x: at(b, 0, 0.5 + 0.2904),
+                plane: at(b, 0, 0.5 + 0.2904),
                 outward: 1.0,
-                z: [at(b, 2, 0.15), at(b, 2, 0.75)],
-                y: [at(b, 1, 0.60), at(b, 1, 0.72)],
+                up: false,
+                along: [at(b, 2, 0.15), at(b, 2, 0.75)],
+                span: [at(b, 1, 0.60), at(b, 1, 0.72)],
                 cols: 3,
                 rows: 1,
             },
             Panel {
-                face_x: at(b, 0, 0.5 - 0.2904),
+                plane: at(b, 0, 0.5 - 0.2904),
                 outward: -1.0,
-                z: [at(b, 2, 0.15), at(b, 2, 0.75)],
-                y: [at(b, 1, 0.60), at(b, 1, 0.72)],
+                up: false,
+                along: [at(b, 2, 0.15), at(b, 2, 0.75)],
+                span: [at(b, 1, 0.60), at(b, 1, 0.72)],
                 cols: 3,
                 rows: 1,
             },
@@ -421,18 +420,20 @@ pub(super) fn launcher_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budg
         let mut rng = site.rng("camo");
         let cab_panels = [
             Panel {
-                face_x: at(b, 0, 0.96),
+                plane: at(b, 0, 0.96),
                 outward: 1.0,
-                z: [at(b, 2, 0.82), at(b, 2, 0.94)],
-                y: [at(b, 1, 0.13), at(b, 1, 0.25)],
+                up: false,
+                along: [at(b, 2, 0.82), at(b, 2, 0.94)],
+                span: [at(b, 1, 0.13), at(b, 1, 0.25)],
                 cols: 3,
                 rows: 2,
             },
             Panel {
-                face_x: at(b, 0, 0.04),
+                plane: at(b, 0, 0.04),
                 outward: -1.0,
-                z: [at(b, 2, 0.82), at(b, 2, 0.94)],
-                y: [at(b, 1, 0.13), at(b, 1, 0.25)],
+                up: false,
+                along: [at(b, 2, 0.82), at(b, 2, 0.94)],
+                span: [at(b, 1, 0.13), at(b, 1, 0.25)],
                 cols: 3,
                 rows: 2,
             },
@@ -442,18 +443,20 @@ pub(super) fn launcher_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budg
         }
         let rack_panels = [
             Panel {
-                face_x: rx1,
+                plane: rx1,
                 outward: 1.0,
-                z: [0.08 * rack_len, 0.92 * rack_len],
-                y: [0.15 * rack_thick, 0.85 * rack_thick],
+                up: false,
+                along: [0.08 * rack_len, 0.92 * rack_len],
+                span: [0.15 * rack_thick, 0.85 * rack_thick],
                 cols: 3,
                 rows: 2,
             },
             Panel {
-                face_x: rx0,
+                plane: rx0,
                 outward: -1.0,
-                z: [0.08 * rack_len, 0.92 * rack_len],
-                y: [0.15 * rack_thick, 0.85 * rack_thick],
+                up: false,
+                along: [0.08 * rack_len, 0.92 * rack_len],
+                span: [0.15 * rack_thick, 0.85 * rack_thick],
                 cols: 3,
                 rows: 2,
             },
