@@ -100,10 +100,10 @@ The engine distinguishes two primary `.RES` operational profiles based on the Re
 
 #### 1. Prop Resource Archives (`res_index > 0x0F` / `idBase > 0x0F00`)
 
-`SCENES.RES` (`0x90`) is the exception: it carries no name table (§ 3.7).
+`SCENES.RES` (`0x90`) is an exception: it carries no name table (§ 3.7), nor do `FASTSPR.RES`, `SPRITES.RES` and `ANIMS.RES` (§ 3.3).
 - **Containers:** `ACTORS.RES` (`0x3B`), `LETTERS.RES` (`0x3C`), `MARKERS.RES` (`0x3D`), `MILITARY.RES` (`0x3E`), `MISCELLA.RES` (`0x3F`), `STRUCTUR.RES` (`0x40`), `VEHICLES.RES` (`0x41`), `PLANES.RES` (`0x7F`).
 - **Name Slice (`data[ofs[0]..ofs[1]]`):** Contains a packed list of null-terminated (`0x00`) ASCII strings.
-- **String 0 (Category Title):** The human-readable group name displayed at the top of the Set Designer menu (e.g., `"Mammals and Plants"`, `"Military Equipment"`, `"Vehicles and Vessels"`, `"Aeroplanes"`).
+- **String 0 (Category Title):** The human-readable group name displayed at the top of the Set Designer menu (e.g., `"Mammals and Plants"`, `"Military Equipment"`, `"Vehicles"`, `"Planes"`; every title is in [`shape-groups.md` § 2.1](shape-groups.md#21-the-archive-in-the-ids-high-byte)).
 - **Strings $1 \dots N_{\text{items}}$:** The human-readable catalog names for each individual 3D prop (e.g., `"Bad Guy"`, `"Boom Mike"`, `"Fokker Dr.I"`, `"Control Tower"`, `"Cactus #1"`).
 - **Which string names which region:** string $N$ names region $N$, where the regions are the slices between consecutive offsets and the name table is region 0, so shape id `(res_index << 8) | item` is region `item - 1` and is named by string `item - 1`.
   On the unpatched retail `RES` files each named prop archive has one more string than payloads (the regions after the table), which is what string $N$ naming region $N$ predicts: `ACTORS.RES` has 68 regions, 67 payloads and 68 strings, `STRUCTUR.RES` 153, 152 and 153, `LETTERS.RES` 180, 179 and 180, `MARKERS.RES` 98, 97 and 98, `MILITARY.RES` 87, 86 and 87, `MISCELLA.RES` 83, 82 and 83, `PRODTOOL.RES` 164, 163 and 164, `VEHICLES.RES` 116, 115 and 116.
@@ -155,28 +155,30 @@ The catalog of `.RES` indices, recovered from `SITools/ResMaker/indices.txt` and
 The last column follows the § 3.1 rule; for `GAME.RES` it is `[Bounded Observation]`: region 0 of the retail and Patch #3 copies begins with the SOD magic `0x000C`, not a name.
 `SCENES.RES` is the exception to that rule: its region 0 is 4 bytes (`1a 00 de 00`), not a name table (§ 3.7).
 _Source: [GAME.RES has no name table](../../work/2026-11/472_research-contradictions/journal.md#2026-11-13-gameres-has-no-name-table)._
+The last column's titles for the nine shape archives, and the absence of a name table in `FASTSPR.RES`, `SPRITES.RES` and `ANIMS.RES`, are `[Bounded Observation]` on the retail `RES\` (all three have an index above `0x0F`, so they break § 3.1's rule); `indices.txt` itself gives file names only, so the *Contents* column has no source in it.
+_Source: [archive title strings](../../work/2026-12/2902_shape-groups/journal.md#2026-12-21-archive-title-strings-and-where-each-scenery-archive-is-placed)._
 
 | Index (Dec) | Index (Hex) | Archive Filename | Contents & Engine Role | String Table Present? |
 | :---: | :---: | :--- | :--- | :---: |
 | **1** | `0x01` | `GAME.RES` | Core UI dialog strings, fonts, menus, and system bitmaps (per `indices.txt`, unchecked; its item `0x0D` is a shape) | No (`ofs[0]` direct to SOD) |
-| **2** | `0x02` | `SCENERY1.RES` | Island terrain scenery models (Sector 1: Airfield & Coast) | No (`ofs[0]` direct to SOD) |
-| **3** | `0x03` | `SCENERY2.RES` | Island terrain scenery models (Sector 2: Mountain Range) | No (`ofs[0]` direct to SOD) |
-| **4** | `0x04` | `SCENERY3.RES` | Island terrain scenery models (Sector 3: City & Downtown) | No (`ofs[0]` direct to SOD) |
-| **5** | `0x05` | `SCENERY4.RES` | Island terrain scenery models (Sector 4: Canyons & Desert) | No (`ofs[0]` direct to SOD) |
-| **6** | `0x06` | `SCENERY5.RES` | Island terrain scenery models (Sector 5: Farmland & Hills) | No (`ofs[0]` direct to SOD) |
-| **7** | `0x07` | `SCENERY6.RES` | Island terrain scenery models (Sector 6: Offshore Islands) | No (`ofs[0]` direct to SOD) |
-| **31** | `0x1F` | `FASTSPR.RES` | Software rasterizer fast 2D sprites and blit masks | Yes |
-| **58** | `0x3A` | `PRODTOOL.RES` | Production tools: film slates, camera tripods, light stands | Yes |
+| **2** | `0x02` | `SCENERY1.RES` | Island scenery models; the sector reading once here has no source ([`shape-groups.md`](shape-groups.md#ruled-out)) | No (`ofs[0]` direct to SOD) |
+| **3** | `0x03` | `SCENERY2.RES` | Island scenery models; the sector reading once here has no source ([`shape-groups.md`](shape-groups.md#ruled-out)) | No (`ofs[0]` direct to SOD) |
+| **4** | `0x04` | `SCENERY3.RES` | Island scenery models; the sector reading once here has no source ([`shape-groups.md`](shape-groups.md#ruled-out)) | No (`ofs[0]` direct to SOD) |
+| **5** | `0x05` | `SCENERY4.RES` | Island scenery models; the sector reading once here has no source ([`shape-groups.md`](shape-groups.md#ruled-out)) | No (`ofs[0]` direct to SOD) |
+| **6** | `0x06` | `SCENERY5.RES` | Island scenery models; the sector reading once here has no source ([`shape-groups.md`](shape-groups.md#ruled-out)) | No (`ofs[0]` direct to SOD) |
+| **7** | `0x07` | `SCENERY6.RES` | Island scenery models; the sector reading once here has no source ([`shape-groups.md`](shape-groups.md#ruled-out)) | No (`ofs[0]` direct to SOD) |
+| **31** | `0x1F` | `FASTSPR.RES` | Software rasterizer fast 2D sprites and blit masks | No |
+| **58** | `0x3A` | `PRODTOOL.RES` | Production tools: film slates, camera tripods, light stands | Yes (`"Production Tools"`) |
 | **59** | `0x3B` | `ACTORS.RES` | Animated character props: humans, animals, trees, plants | Yes (`"Mammals and Plants"`) |
-| **60** | `0x3C` | `LETTERS.RES` | 3D alphabet characters, digits, and roadside signage | Yes |
-| **61** | `0x3D` | `MARKERS.RES` | Runway pylons, target markers, navigation buoys, cones | Yes |
-| **62** | `0x3E` | `MILITARY.RES` | Military equipment: tanks, artillery, missiles, radar | Yes |
-| **63** | `0x3F` | `MISCELLA.RES` | Clutter props: barrels, furniture, crates, ladders, tools | Yes |
-| **64** | `0x40` | `STRUCTUR.RES` | Architecture: hangars, bridges, skyscrapers, warehouses | Yes |
-| **65** | `0x41` | `VEHICLES.RES` | Vehicles: cars, trucks, trains, speedboats, ground tugs | Yes |
-| **127** | `0x7F` | `PLANES.RES` | Primary flyable aircraft models (Curtiss Jenny, F-86, etc.) | Yes |
-| **128** | `0x80` | `SPRITES.RES` | Particle effects: explosions, bullet hits, fire, smoke | Yes |
-| **129** | `0x81` | `ANIMS.RES` | Pre-rendered cinematics and UI transition animations | Yes |
+| **60** | `0x3C` | `LETTERS.RES` | 3D alphabet characters, digits, and roadside signage | Yes (`"Letters and Numbers"`) |
+| **61** | `0x3D` | `MARKERS.RES` | Runway pylons, target markers, navigation buoys, cones | Yes (`"Markers and Signs"`) |
+| **62** | `0x3E` | `MILITARY.RES` | Military equipment: tanks, artillery, missiles, radar | Yes (`"Military Equipment"`) |
+| **63** | `0x3F` | `MISCELLA.RES` | Clutter props: barrels, furniture, crates, ladders, tools | Yes (`"Miscellaneous"`) |
+| **64** | `0x40` | `STRUCTUR.RES` | Architecture: hangars, bridges, skyscrapers, warehouses | Yes (`"Structures"`) |
+| **65** | `0x41` | `VEHICLES.RES` | Vehicles: cars, trucks, trains, speedboats, ground tugs | Yes (`"Vehicles"`) |
+| **127** | `0x7F` | `PLANES.RES` | Primary flyable aircraft models (Curtiss Jenny, F-86, etc.) | Yes (`"Planes"`) |
+| **128** | `0x80` | `SPRITES.RES` | Particle effects: explosions, bullet hits, fire, smoke | No |
+| **129** | `0x81` | `ANIMS.RES` | Pre-rendered cinematics and UI transition animations | No |
 | **144** | `0x90` | `SCENES.RES` | The 32 contest scenes: briefing text and a `.SET` each (§ 3.7) | No |
 | **191** | `0xBF` | `DIALOG.RES` | Sound stage dialogue audio clips (8-bit PCM) | Yes |
 

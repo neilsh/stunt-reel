@@ -132,10 +132,10 @@ def _forgotten_compiler_version() -> Iterator[None]:
 
 
 def test_formats_catalog_file_presence() -> None:
-    """Verify that all 19 documentation catalog files exist and are non-empty."""
+    """Verify that all 20 documentation catalog files exist and are non-empty."""
     result = verify_file_presence(REPO_ROOT)
     assert result.passed, f"File presence check failed: {result.errors}"
-    assert len(result.details) == 19
+    assert len(result.details) == 20
 
 
 def test_formats_catalog_schema_conformance() -> None:
