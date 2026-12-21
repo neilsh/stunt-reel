@@ -24,7 +24,7 @@ params = { kind = "warship", paint = "navy_grey", features = ["helideck"] }
 [[recipe]]
 id = 0x3E26
 recipe = "vessel"
-seed = 15974
+seed = 15910
 params = { kind = "gunboat", paint = "navy_grey", trim = "green", features = ["rails"] }
 
 # 0x3E50: carrier with a port-side bridge island and blue band.

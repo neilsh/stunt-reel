@@ -14,7 +14,8 @@ Such values include:
 - a face or vertex colour copied into a row;
 - a piece's corners or a part's size measured off the faces.
 
-A kind-based family's row contract is `kind`, `seed` and optionally `front`, `style` and `features`: names chosen by eye, never a part's place or size ([#2559](https://github.com/neilsh/stunt-reel/issues/2559)).
+A kind-based family selects its style with `kind` and keeps `seed` as a row field.
+It may add family-specific parameters such as `front`, `style`, `features`, `paint` and `trim`; their names and values are chosen by eye, never by a part's place or size ([#2559](https://github.com/neilsh/stunt-reel/issues/2559)).
 A blind-grade `too-close` verdict (a copy of the game shape's masses, roofs and colours) or `same-lettering` verdict (its words) fails a row; `too-close` is waived only by Neil's recorded answer, `same-lettering` by a written reason.
 
 Draft a row instead by kind and box: name what the object is, pick its pieces' kinds, place them by eye in fractions of the box, and choose each colour by eye from the prop sheet.

@@ -2989,7 +2989,7 @@ mod tests {
                 "vehicle:warship:grey",
                 "vessel",
                 "gunboat",
-                15974,
+                15910,
                 2000,
             ),
             (
