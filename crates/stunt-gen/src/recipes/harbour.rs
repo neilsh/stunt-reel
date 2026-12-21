@@ -1,10 +1,10 @@
-//! Harbour props (#2358): a rubble breakwater beside a quay and basin, a quay between two
-//! stepped stone piers, and a flat timber jetty tile on water.
+//! Harbour props (#2358): a rubble breakwater beside a quay and basin, drawn with less detail
+//! on a smaller budget, and a flat timber jetty tile on water.
 
 use serde::Deserialize;
 
 use crate::prelude::*;
-use crate::solid::taper_sides;
+use crate::solid::{Caps, SideShading, dot, facet, taper_sides};
 
 /// The harbour recipe.
 #[derive(Clone, Copy, Debug)]
@@ -16,8 +16,6 @@ pub struct Harbour;
 pub enum Kind {
     /// A low faceted rubble breakwater beside a quay, with jetties and a harbour light.
     Breakwater,
-    /// A quay and basin between two stepped stone piers.
-    StonePiers,
     /// A flat water tile with a timber jetty and head.
     JettyTile,
 }
@@ -32,7 +30,7 @@ pub struct Params {
 
 impl Recipe for Harbour {
     const NAME: &'static str = "harbour";
-    const FLOOR: u32 = 240;
+    const FLOOR: u32 = 108;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -42,7 +40,6 @@ impl Recipe for Harbour {
         let mut budget = site.budget();
         match p.kind {
             Kind::Breakwater => breakwater(bounds, &mut budget, m),
-            Kind::StonePiers => stone_piers(bounds, &mut budget, m),
             Kind::JettyTile => jetty_tile(bounds, &mut budget, m),
         }
     }
@@ -148,83 +145,141 @@ fn add_mound(
     m.try_add(budget, child);
 }
 
-/// The rubble breakwater: basin, quay, bollards, jetties, a harbour light and rubble mounds.
+/// The breakwater arm's stations from the basin to its tip: authored `(u, v)`, half width as a
+/// share of the box's shorter side, height as a share of the box's height, and how far the crest
+/// sits off the centre line as a share of the half width.
+const ARM: [([f32; 2], f32, f32, f32); 5] = [
+    ([0.39, 0.50], 0.125, 0.19, 0.20),
+    ([0.37, 0.64], 0.085, 0.28, -0.30),
+    ([0.41, 0.76], 0.095, 0.17, 0.25),
+    ([0.37, 0.88], 0.055, 0.24, -0.15),
+    ([0.385, 0.99], 0.030, 0.10, 0.0),
+];
+
+/// The rubble heap across the basin's mouth, in [`ARM`]'s terms.
+const HEAP: [([f32; 2], f32, f32, f32); 3] = [
+    ([0.68, 0.31], 0.045, 0.11, 0.0),
+    ([0.82, 0.19], 0.135, 0.24, -0.25),
+    ([0.95, 0.06], 0.045, 0.13, 0.2),
+];
+
+/// One faceted rubble ridge lofted through `stations`, each facet its own shade of rock and a
+/// few upper ones mossed.
+fn add_ridge<const N: usize>(
+    m: &mut Model,
+    budget: &mut Budget,
+    b: Box3,
+    stations: &[([f32; 2], f32, f32, f32); N],
+) {
+    let size = b.size();
+    let scale = size[0].min(size[2]);
+    let centres = stations.map(|(at, ..)| pt(b, at[0], at[1]));
+    let rings: Vec<Vec<[f32; 3]>> = stations
+        .iter()
+        .zip(centres)
+        .enumerate()
+        .map(|(k, (&(_, half_width, height, crest), [x, z]))| {
+            let at = |i: usize| centres.get(i).copied().unwrap_or([x, z]);
+            let [px, pz] = at(k.saturating_sub(1));
+            let [nx, nz] = at(k + 1);
+            let length = (nx - px).hypot(nz - pz);
+            let across = [(nz - pz) / length, (px - nx) / length];
+            let w = half_width * scale;
+            let h = height * b.height();
+            [
+                (-1.0, 0.0),
+                (-0.65, 0.6),
+                (crest, 1.0),
+                (0.6, 0.5),
+                (1.0, 0.0),
+            ]
+            .map(|(s, t)| [x + across[0] * s * w, t * h, z + across[1] * s * w])
+            .to_vec()
+        })
+        .collect();
+    let Ok(ridge) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) else {
+        return;
+    };
+    let shades = [
+        swatch::ROCK,
+        swatch::ROCK.darker(0.12),
+        swatch::ROCK.lighter(0.08),
+        swatch::ROCK.darker(0.22),
+    ];
+    let mut child = Model::new();
+    for (index, &face) in ridge.faces.iter().enumerate() {
+        let normal = facet(ridge.corners(face));
+        let up = normal[1] / dot(normal, normal).sqrt().max(f32::EPSILON);
+        let colour = if up > 0.5 && (index * 7) % 11 < 2 {
+            swatch::OLIVE_DRAB
+        } else {
+            shades
+                .iter()
+                .copied()
+                .cycle()
+                .nth(index)
+                .unwrap_or(swatch::ROCK)
+        };
+        let solid = Solid {
+            verts: ridge.verts.clone(),
+            faces: vec![face],
+        };
+        child.add(solid, colour, Look::Flat);
+    }
+    m.try_add(budget, child);
+}
+
+/// The rubble breakwater: basin, quay, rubble and harbour light, then jetties, bollards and
+/// boulders while the budget lasts, so a far stand-in's smaller budget sheds the last of them.
 fn breakwater(b: Box3, budget: &mut Budget, m: &mut Model) {
-    let boxes: [([f32; 3], [f32; 3], Colour); 10] = [
-        ([0.28, 0.0, 0.0], [0.78, 0.04, 0.52], swatch::WATER),
-        ([0.0, 0.0, 0.0], [0.28, 0.26, 0.52], swatch::GREY),
-        ([0.24, 0.26, 0.045], [0.27, 0.32, 0.075], swatch::NAVY_GREY),
-        ([0.24, 0.26, 0.245], [0.27, 0.32, 0.275], swatch::NAVY_GREY),
-        ([0.24, 0.26, 0.445], [0.27, 0.32, 0.475], swatch::NAVY_GREY),
+    add_box(
+        m,
+        budget,
+        b,
+        [0.28, 0.0, 0.0],
+        [0.78, 0.04, 0.52],
+        swatch::WATER,
+    );
+    add_box(
+        m,
+        budget,
+        b,
+        [0.0, 0.0, 0.0],
+        [0.28, 0.26, 0.52],
+        swatch::GREY,
+    );
+    add_ridge(m, budget, b, &ARM);
+    add_ridge(m, budget, b, &HEAP);
+    // The light's top (0.62) is the tallest point; the rubble stays under half of it.
+    add_box(
+        m,
+        budget,
+        b,
+        [0.385, 0.0, 0.945],
+        [0.415, 0.62, 0.975],
+        swatch::RED,
+    );
+    let details: [([f32; 3], [f32; 3], Colour); 7] = [
         ([0.28, 0.20, 0.14], [0.44, 0.23, 0.19], swatch::WOOD),
         ([0.415, 0.04, 0.15], [0.435, 0.20, 0.18], swatch::DARK_WOOD),
         ([0.28, 0.20, 0.33], [0.44, 0.23, 0.38], swatch::WOOD),
         ([0.415, 0.04, 0.34], [0.435, 0.20, 0.37], swatch::DARK_WOOD),
-        ([0.385, 0.20, 0.945], [0.415, 0.62, 0.975], swatch::RED),
+        ([0.24, 0.26, 0.045], [0.27, 0.32, 0.075], swatch::NAVY_GREY),
+        ([0.24, 0.26, 0.245], [0.27, 0.32, 0.275], swatch::NAVY_GREY),
+        ([0.24, 0.26, 0.445], [0.27, 0.32, 0.475], swatch::NAVY_GREY),
     ];
-    for (lo, hi, colour) in boxes {
+    for (lo, hi, colour) in details {
         add_box(m, budget, b, lo, hi, colour);
     }
-    // The light's top (0.62) is the tallest point; every mound stays under half of it.
-    let mounds: [([f32; 2], [f32; 2], f32, f32); 9] = [
-        ([0.39, 0.50], [0.40, 0.70], 0.10, 0.22),
-        ([0.40, 0.70], [0.37, 0.86], 0.08, 0.26),
-        ([0.37, 0.86], [0.36, 0.98], 0.05, 0.20),
-        ([0.70, 0.30], [0.84, 0.16], 0.09, 0.22),
-        ([0.84, 0.16], [0.94, 0.06], 0.06, 0.18),
-        ([0.30, 0.62], [0.33, 0.66], 0.035, 0.12),
-        ([0.27, 0.74], [0.31, 0.78], 0.04, 0.14),
-        ([0.47, 0.80], [0.49, 0.85], 0.03, 0.11),
+    let boulders: [([f32; 2], [f32; 2], f32, f32); 4] = [
+        ([0.29, 0.60], [0.32, 0.64], 0.035, 0.12),
+        ([0.28, 0.77], [0.32, 0.81], 0.04, 0.14),
+        ([0.46, 0.83], [0.48, 0.88], 0.03, 0.11),
         ([0.66, 0.24], [0.70, 0.20], 0.035, 0.11),
     ];
-    for (a, end, half_width, height) in mounds {
+    for (a, end, half_width, height) in boulders {
         add_mound(m, budget, b, a, end, half_width, height);
     }
-}
-
-/// One stepped stone pier: four stacked courses over `lo..hi` in authored `(u, v)`, the
-/// footprint inset by each course's share on all four sides, from height share `y0` to `y1`.
-fn stone_pier(
-    m: &mut Model,
-    budget: &mut Budget,
-    b: Box3,
-    lo: [f32; 2],
-    hi: [f32; 2],
-    y0: f32,
-    y1: f32,
-) {
-    let h = y1 - y0;
-    let courses: [(f32, f32, f32, Colour); 4] = [
-        (0.00, 0.30, 0.00, swatch::OLIVE_DRAB),
-        (0.30, 0.65, 0.015, swatch::ROCK.darker(0.1)),
-        (0.65, 0.93, 0.03, swatch::ROCK),
-        (0.93, 1.00, 0.03, swatch::ROCK.lighter(0.15)),
-    ];
-    for (course_lo, course_hi, inset, colour) in courses {
-        add_box(
-            m,
-            budget,
-            b,
-            [lo[0] + inset, y0 + course_lo * h, lo[1] + inset],
-            [hi[0] - inset, y0 + course_hi * h, hi[1] - inset],
-            colour,
-        );
-    }
-}
-
-/// The quay and basin between two stepped stone piers.
-fn stone_piers(b: Box3, budget: &mut Budget, m: &mut Model) {
-    let boxes: [([f32; 3], [f32; 3], Colour); 4] = [
-        ([0.0, 0.0, 0.0], [0.27, 0.5, 0.5], swatch::GREY),
-        ([0.27, 0.0, 0.0], [0.72, 0.35, 0.5], swatch::WATER),
-        ([0.23, 0.5, 0.105], [0.26, 0.57, 0.135], swatch::NAVY_GREY),
-        ([0.23, 0.5, 0.365], [0.26, 0.57, 0.395], swatch::NAVY_GREY),
-    ];
-    for (lo, hi, colour) in boxes {
-        add_box(m, budget, b, lo, hi, colour);
-    }
-    stone_pier(m, budget, b, [0.12, 0.5], [0.43, 1.0], 0.0, 0.9);
-    stone_pier(m, budget, b, [0.7, 0.0], [1.0, 0.55], 0.0, 1.0);
 }
 
 /// The flat jetty tile: water with a timber jetty quad and head painted over it, one layer at
@@ -250,10 +305,15 @@ mod tests {
 
     /// The model of `kind` in `size` before it is settled into its box.
     fn model(kind: Kind, size: [f32; 3]) -> Model {
+        model_within(kind, size, 2000)
+    }
+
+    /// The model of `kind` in `size` at `budget`.
+    fn model_within(kind: Kind, size: [f32; 3], budget: u32) -> Model {
         let site = Site {
             size,
             seed: 0,
-            budget: 2000,
+            budget,
         };
         let mut m = Model::new();
         Harbour::build(&Params { kind }, &site, &mut m);
@@ -274,27 +334,17 @@ mod tests {
 
     #[test]
     fn harbour_closed_kinds_fill_their_boxes_within_their_budgets() {
-        let cases = [
-            RecipeCase {
-                label: "breakwater",
-                params: Params {
-                    kind: Kind::Breakwater,
-                },
-                toml: r#"{ kind = "breakwater" }"#,
-                flat: false,
+        let cases = [RecipeCase {
+            label: "breakwater",
+            params: Params {
+                kind: Kind::Breakwater,
             },
-            RecipeCase {
-                label: "stone-piers",
-                params: Params {
-                    kind: Kind::StonePiers,
-                },
-                toml: r#"{ kind = "stone_piers" }"#,
-                flat: false,
-            },
-        ];
+            toml: r#"{ kind = "breakwater" }"#,
+            flat: false,
+        }];
         check_recipe::<Harbour>(
             &cases,
-            &[(59, 0), (36, 0)],
+            &[(59, 0), (36, 0), (15, 0)],
             CheckOpts {
                 fit: Harbour::FIT,
                 closed_solids: true,
@@ -329,11 +379,11 @@ mod tests {
         let size = [75.0, 20.0, 80.0];
         let built = mesh(Kind::Breakwater, size);
         for (index, (tri, _)) in built.triangles.iter().enumerate() {
-            if painted(&built, index, swatch::ROCK) || painted(&built, index, swatch::OLIVE_DRAB) {
+            if !painted(&built, index, swatch::RED) {
                 for p in tri {
                     assert!(
                         p[1] < 10.5,
-                        "rubble mound corner {p:?} reaches {} m, over half the 20 m box height",
+                        "corner {p:?} reaches {} m, over half the 20 m box height",
                         p[1]
                     );
                 }
@@ -404,51 +454,23 @@ mod tests {
     }
 
     #[test]
-    fn stone_piers_are_x_long_with_nested_courses() {
-        let size = [76.7, 28.4, 64.2];
-        let built = model(Kind::StonePiers, size);
-        let bounds = built.bounds().expect("stone piers bounds");
-        let span = bounds.size();
-        assert!(
-            span[0] > span[2],
-            "stone piers are strictly x-long before settling: {span:?}"
-        );
-        let finished = built.finish_with(size, Harbour::FIT);
-        for (index, (tri, _)) in finished.triangles.iter().enumerate() {
-            if painted(&finished, index, swatch::GREY) {
-                for p in tri {
-                    assert!(p[0] > 0.0, "quay corner {p:?} is not at mesh +x");
-                }
-            }
-        }
-        // Each course's footprint bounds sit inside the course below it (the coping shares
-        // the third course's inset, so it may tie it).
-        let footprint = |colour: Colour| {
-            let mut lo = [f32::INFINITY, f32::INFINITY];
-            let mut hi = [f32::NEG_INFINITY, f32::NEG_INFINITY];
-            for (index, (tri, _)) in finished.triangles.iter().enumerate() {
-                if painted(&finished, index, colour) {
-                    for p in tri {
-                        lo[0] = lo[0].min(p[0]);
-                        lo[1] = lo[1].min(p[2]);
-                        hi[0] = hi[0].max(p[0]);
-                        hi[1] = hi[1].max(p[2]);
-                    }
-                }
-            }
-            (lo, hi)
-        };
-        let courses = [
-            footprint(swatch::OLIVE_DRAB),
-            footprint(swatch::ROCK.darker(0.1)),
-            footprint(swatch::ROCK),
-            footprint(swatch::ROCK.lighter(0.15)),
-        ];
-        for (lower, upper) in courses.iter().zip(courses.iter().skip(1)) {
-            let ((llo, lhi), (ulo, uhi)) = (*lower, *upper);
+    fn a_far_budget_keeps_the_harbour_and_sheds_only_boulders() {
+        let size = [75.0, 20.0, 80.0];
+        let near = model_within(Kind::Breakwater, size, 360);
+        let far = model_within(Kind::Breakwater, size, 200);
+        assert_eq!(near.tris(), 240);
+        assert_eq!(far.tris(), 192);
+        let far = far.finish_with(size, Harbour::FIT);
+        for colour in [
+            swatch::WATER,
+            swatch::GREY,
+            swatch::ROCK,
+            swatch::RED,
+            swatch::WOOD,
+        ] {
             assert!(
-                ulo[0] >= llo[0] && ulo[1] >= llo[1] && uhi[0] <= lhi[0] && uhi[1] <= lhi[1],
-                "course {upper:?} is not nested inside {lower:?}"
+                (0..far.triangles.len()).any(|index| painted(&far, index, colour)),
+                "the far stand-in lost {colour:?}"
             );
         }
     }

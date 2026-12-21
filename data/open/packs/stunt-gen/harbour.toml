@@ -1,4 +1,6 @@
-# Harbours (#2358, recipes/harbour.rs): a rubble breakwater, stone piers and a flat jetty tile.
+# Harbours (#2358, recipes/harbour.rs): a rubble breakwater and a flat jetty tile.
+# 0x0353 is the far stand-in of 0x0352, itself that of 0x0351: the same kind, whose smaller
+# triangle budget sheds detail.
 
 [[recipe]]
 id = 0x0351                    # rubble breakwater beside a quay and basin
@@ -7,10 +9,10 @@ yaw = 0
 params = { kind = "breakwater" }
 
 [[recipe]]
-id = 0x0353                    # quay and basin between two stepped stone piers
+id = 0x0353                    # far stand-in of the breakwater, in 0x0351's box
 recipe = "harbour"
 yaw = 0
-params = { kind = "stone_piers" }
+params = { kind = "breakwater" }
 
 [[recipe]]
 id = 0x03E7                    # flat water tile with a timber jetty

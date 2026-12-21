@@ -24,6 +24,8 @@ generator = "dock:harbour"
 
 [[prop]]
 id = 0x0353
+min = [-35.0, 0.0, -40.0]
+max = [40.0, 20.0, 40.0]
 generator = "dock:harbour:blocks"
 
 [[prop]]
