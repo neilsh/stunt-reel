@@ -20,7 +20,7 @@ pub struct Vessel;
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
-    /// A small planing boat with a raked windscreen and cabin top.
+    /// A low planing boat with a raked windscreen and open cockpit.
     Speedboat,
     /// A grey-green gunboat with a stepped bridge, funnels, turrets and a mast.
     Gunboat,
@@ -28,19 +28,19 @@ pub enum Kind {
     Junk,
     /// A small open boat with thwarts and oars.
     Rowboat,
-    /// A small sailing boat with one or two masts.
+    /// A small V-hulled sailboat with a mainsail and optional jib or ketch rig.
     Sailboat,
     /// A two-mast sailing ship with square sails forward and a gaff mainsail aft.
     Brigantine,
     /// A compact working boat with a high cabin and funnel.
     Tugboat,
-    /// A passenger riverboat with several decks.
+    /// A passenger riverboat with broad, flat-roofed decks.
     Riverboat,
-    /// A long passenger liner with low stepped decks and a short funnel.
+    /// A cruise ship with stepped passenger decks and a short funnel.
     Liner,
     /// A long cargo ship with a low open deck and aft house.
     Tanker,
-    /// A frigate with a raised bridge and helideck.
+    /// A frigate with a low bridge, forward gun, mast and marked helideck.
     Warship,
     /// A low patrol craft with fore and aft guns.
     PatrolBoat,
@@ -62,6 +62,8 @@ pub enum Feature {
     Oars,
     /// A second mast and sail on a sailboat.
     Ketch,
+    /// A small foresail ahead of a sailboat's mast.
+    Jib,
     /// A marked landing pad on a warship.
     Helideck,
     /// An aircraft-carrier island on the port side.
@@ -127,7 +129,7 @@ mod tests {
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
-    fn cases() -> [(&'static str, &'static str, Colour); 17] {
+    fn cases() -> [(&'static str, &'static str, Colour); 18] {
         [
             (
                 "carrier",
@@ -178,6 +180,11 @@ mod tests {
                 "rowboat",
                 r#"{ kind = "rowboat", paint = "olive", features = ["oars"] }"#,
                 Paint::Olive.colour(),
+            ),
+            (
+                "sailboat jib",
+                r#"{ kind = "sailboat", paint = "red", trim = "tan", features = ["jib"] }"#,
+                Paint::Red.colour(),
             ),
             (
                 "sailboat single",

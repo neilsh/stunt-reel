@@ -25,10 +25,17 @@ The visual corrections followed Neil's direction: 0x3E25 is a frigate rather tha
 All 17 procedural models and recipe rows are in the current PR diff.
 The generated review sheets are local scratch artifacts, not PR files: `build/scratch/vessel-exact/ids.png` and `build/scratch/vessel-exact/ids-views.png`.
 The fixed five-film stills are in `build/scratch/vessel-stills/`.
-The all-film open-model score is still running.
-The final blind grade must use the final PR head and an Opus grader, per the render-parity evidence rule.
+The final all-film open-model score did not finish: a first attempt was stopped early, and a second wrote no aggregate after loading 487 of the 529 films in about 2h18m.
+Neither issue #2525's plan nor the recipe how-to lists it as a requirement.
+The seven final review PNGs (the exact-ID sheet, orthographic sheet and five film stills) were attached to the project thread.
+The final Opus blind grade is B−: all 17 rows read as the right vessel type, with no design blocker.
+Its highest-priority finding (the speedboat read too much like a ferry) led to removing its bow rails, sharpening its wedge bow and changing the windscreen to the project blue swatch.
+The 0x413B passenger ship was simplified to one low passenger deck with a single glazing band after Sol confirmed that a compact cruise ship is a plausible interpretation.
 
-The full local quality gate passed 11/11 steps after syncing with `main`.
-The local budget measured 1,420,812 archive bytes, 8,263,033 placed triangles, 386.3 ms native fit, 360.4 ms wasm fit and 154,337,280 bytes of wasm heap.
-The local budget command had no main figures to compare, so these are measurements rather than a gate verdict.
-The PR remains draft until the score and blind-grade evidence are complete.
+The scoped Rust test passed: 360 tests, 2 ignored, and 4 doc tests.
+`mise run wasm-player` and `mise run open-model-budget -- --wasm` passed after rebuilding the local WASM player.
+The final local budget measured 1,420,872 archive bytes, 8,263,033 placed triangles, 402 ms native fit, 393.5 ms WASM fit and 154,337,280 bytes of WASM heap.
+The budget command had no main figures to compare, so these are measurements rather than a gate verdict.
+The full `mise run check` passed all Rust steps, including the GPU shard run (seven adapter-dependent tests skipped), but failed four Windows Python tests: `tasklist` timed out, a Prek check timed out, and two worktree-layout tests found the untrusted local `mise.local.toml` in this T3 checkout.
+The final full-gate run had 5,133 Python tests pass and 5 skip.
+The PR remains draft while a clean local Python gate and per-id `ok` or `Waived:` grades remain open.

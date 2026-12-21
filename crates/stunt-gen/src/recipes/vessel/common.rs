@@ -152,34 +152,6 @@ pub(super) fn painted_box(b: Box3, bounds: [f32; 6], base: Colour, patches: &[Pa
     model
 }
 
-/// A double-sided quad sail in the `x` plane.
-#[must_use]
-#[expect(
-    clippy::too_many_arguments,
-    reason = "the four sail corners are the caller's contract"
-)]
-pub(super) fn sail(
-    b: Box3,
-    x: f32,
-    z_aft_bottom: f32,
-    z_fore_bottom: f32,
-    z_aft_top: f32,
-    z_fore_top: f32,
-    y_bottom: f32,
-    y_top: f32,
-    colour: Colour,
-) -> Model {
-    let quad = [
-        at(b, x, y_bottom, z_aft_bottom),
-        at(b, x, y_bottom, z_fore_bottom),
-        at(b, x, y_top, z_fore_top),
-        at(b, x, y_top, z_aft_top),
-    ];
-    let mut solid = facing(&quad, [1.0, 0.0, 0.0]);
-    solid.append(facing(&quad, [-1.0, 0.0, 0.0]));
-    single(solid, colour)
-}
-
 /// A double-sided triangular sail in the `x` plane.
 #[must_use]
 pub(super) fn triangle_sail(b: Box3, x: f32, corners: [[f32; 2]; 3], colour: Colour) -> Model {
@@ -226,41 +198,11 @@ pub(super) fn transverse_sail(
     single(solid, colour)
 }
 
-/// Five thin horizontal battens across a sail.
-#[must_use]
-pub(super) fn battens(
-    b: Box3,
-    z_aft_bottom: f32,
-    z_fore_bottom: f32,
-    z_aft_top: f32,
-    z_fore_top: f32,
-    y_bottom: f32,
-    y_top: f32,
-) -> Model {
-    let mut model = Model::new();
-    for k in 0u8..5 {
-        let t = f32::from(k + 1) / 6.0;
-        let y = y_bottom + t * (y_top - y_bottom);
-        let za = z_aft_bottom + t * (z_aft_top - z_aft_bottom);
-        let zf = z_fore_bottom + t * (z_fore_top - z_fore_bottom);
-        model.push(box_piece(
-            b,
-            0.485,
-            0.515,
-            y - 0.008,
-            y + 0.008,
-            za,
-            zf,
-            swatch::DARK_WOOD,
-        ));
-    }
-    model
-}
-
-/// A two-sided flat pad with a smaller colour block at its centre.
+/// A two-sided flat pad with a coloured border and dark centre.
 #[must_use]
 pub(super) fn marked_pad(b: Box3, colour: Colour, mark: Colour) -> Model {
     let mut pad = box_piece(b, 0.22, 0.78, 0.20, 0.23, 0.12, 0.30, colour);
-    pad.push(box_piece(b, 0.42, 0.58, 0.23, 0.25, 0.19, 0.23, mark));
+    pad.push(box_piece(b, 0.25, 0.75, 0.23, 0.25, 0.15, 0.27, mark));
+    pad.push(box_piece(b, 0.30, 0.70, 0.25, 0.27, 0.18, 0.24, colour));
     pad
 }

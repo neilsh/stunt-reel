@@ -54,12 +54,11 @@ pub(super) fn gunboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
             paint.darker(0.2),
         ),
     );
-    let mast = [
-        (at(b, 0.5, 0.42, 0.56), at(b, 0.5, 1.0, 0.56)),
-        (at(b, 0.18, 0.84, 0.56), at(b, 0.82, 0.84, 0.56)),
-        (at(b, 0.5, 0.84, 0.44), at(b, 0.5, 0.84, 0.68)),
-    ];
-    built.try_add(budget, rods_piece(&mast, 0.012 * b.width(), swatch::WHITE));
+    let mast = [(at(b, 0.5, 0.42, 0.56), at(b, 0.5, 0.64, 0.56))];
+    built.try_add(
+        budget,
+        rods_piece(&mast, 0.009 * b.width(), swatch::NAVY_GREY.darker(0.12)),
+    );
     let gun_radius = 0.02 * b.width();
     let mut turrets = taper_piece(
         b,
@@ -104,7 +103,7 @@ pub(super) fn gunboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
     }
     built.try_add(budget, portholes(b, bridge_colour));
     let mut lamp = Model::new();
-    lamp.lamp(at(b, 0.5, 1.0, 0.56), 218);
+    lamp.lamp(at(b, 0.5, 0.66, 0.56), 218);
     built.try_add(budget, lamp);
 }
 
@@ -131,14 +130,14 @@ fn portholes(b: Box3, base: Colour) -> Model {
     model
 }
 
-/// A frigate with low bridge, mast, fore gun and aft helideck marking.
+/// A frigate with a stepped bridge, mast, fore gun and aft helideck marking.
 pub(super) fn warship(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) {
     let paint = p.paint.colour();
     let hull = [
-        sec(0.0, 0.0, 0.10, 0.18, 0.52, 0.96, 0.98),
-        sec(0.56, 0.0, 0.10, 0.18, 0.52, 1.0, 1.0),
-        sec(0.88, 0.02, 0.12, 0.22, 0.22, 0.74, 0.78),
-        sec(1.0, 0.12, 0.20, 0.28, 0.0, 0.0, 0.0),
+        sec(0.0, 0.08, 0.16, 0.28, 0.18, 0.66, 0.82),
+        sec(0.56, 0.03, 0.13, 0.27, 0.16, 0.78, 1.0),
+        sec(0.88, 0.04, 0.15, 0.29, 0.12, 0.68, 0.82),
+        sec(1.0, 0.12, 0.20, 0.30, 0.0, 0.0, 0.0),
     ];
     built.try_add(budget, body::body(b, &hull, paint));
     built.try_add(
@@ -151,12 +150,12 @@ pub(super) fn warship(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
             b,
             0.27,
             0.73,
-            0.20,
-            0.48,
+            0.27,
+            0.42,
             0.45,
             0.72,
-            [0.12, 0.12, 0.1, 0.1],
-            swatch::WHITE.darker(0.08),
+            [0.22, 0.22, 0.18, 0.18],
+            swatch::GREY,
         ),
     );
     built.try_add(
@@ -165,19 +164,19 @@ pub(super) fn warship(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
             b,
             0.36,
             0.64,
+            0.42,
             0.48,
-            0.64,
             0.49,
             0.67,
-            [0.1, 0.1, 0.1, 0.1],
-            swatch::WHITE,
+            [0.1, 0.1, 0.12, 0.12],
+            swatch::GREY,
         ),
     );
-    let mast = [
-        (at(b, 0.5, 0.61, 0.58), at(b, 0.5, 0.98, 0.58)),
-        (at(b, 0.22, 0.85, 0.58), at(b, 0.78, 0.85, 0.58)),
-    ];
-    built.try_add(budget, rods_piece(&mast, 0.012 * b.width(), swatch::WHITE));
+    let mast = [(at(b, 0.5, 0.48, 0.58), at(b, 0.5, 0.74, 0.58))];
+    built.try_add(
+        budget,
+        rods_piece(&mast, 0.009 * b.width(), swatch::GREY.darker(0.12)),
+    );
     let gun = taper_piece(
         b,
         0.35,
@@ -198,10 +197,7 @@ pub(super) fn warship(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
     guns.push(gun_barrel);
     built.try_add(budget, guns);
     if has(p, Feature::Helideck) {
-        built.try_add(
-            budget,
-            marked_pad(b, swatch::GREY.darker(0.08), Paint::Pink.colour()),
-        );
+        built.try_add(budget, marked_pad(b, swatch::BLACK, Paint::Pink.colour()));
     }
 }
 
@@ -232,9 +228,9 @@ pub(super) fn patrol_boat(p: &Params, b: Box3, budget: &mut Budget, built: &mut 
         budget,
         painted_box(
             b,
-            [0.28, 0.72, 0.22, 0.50, 0.43, 0.68],
-            swatch::WHITE.darker(0.08),
-            &[Patch::new([0.08, 0.42, 0.92, 0.72], swatch::BLACK)],
+            [0.30, 0.70, 0.22, 0.40, 0.43, 0.68],
+            swatch::NAVY_GREY.lighter(0.06),
+            &[Patch::new([0.08, 0.40, 0.92, 0.72], swatch::BLACK)],
         ),
     );
     if has(p, Feature::Guns) {
@@ -244,7 +240,7 @@ pub(super) fn patrol_boat(p: &Params, b: Box3, budget: &mut Budget, built: &mut 
                 0.37,
                 0.63,
                 0.22,
-                0.30,
+                0.35,
                 0.77,
                 0.90,
                 [0.2, 0.2, 0.2, 0.2],
@@ -255,7 +251,7 @@ pub(super) fn patrol_boat(p: &Params, b: Box3, budget: &mut Budget, built: &mut 
                 0.37,
                 0.63,
                 0.22,
-                0.30,
+                0.35,
                 0.10,
                 0.23,
                 [0.2, 0.2, 0.2, 0.2],
@@ -268,11 +264,11 @@ pub(super) fn patrol_boat(p: &Params, b: Box3, budget: &mut Budget, built: &mut 
             model
         });
         let barrels = [
-            (at(b, 0.5, 0.27, 0.88), at(b, 0.5, 0.27, 0.98)),
-            (at(b, 0.5, 0.27, 0.12), at(b, 0.5, 0.27, 0.02)),
+            (at(b, 0.5, 0.32, 0.88), at(b, 0.5, 0.32, 0.99)),
+            (at(b, 0.5, 0.32, 0.12), at(b, 0.5, 0.32, 0.01)),
         ];
         let mut guns = mounts;
-        guns.push(rods_piece(&barrels, 0.012 * b.width(), swatch::BLACK));
+        guns.push(rods_piece(&barrels, 0.018 * b.width(), swatch::BLACK));
         built.try_add(budget, guns);
     }
 }
@@ -338,27 +334,30 @@ pub(super) fn carrier(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
     let island_band = p.trim.map_or(swatch::BLACK, Paint::colour);
     let island_patches = [Patch::new([0.0, 0.32, 1.0, 0.43], island_band)];
     let (island_x0, island_x1) = if port_island {
-        (0.12, 0.32)
+        (0.10, 0.40)
     } else {
-        (0.68, 0.88)
+        (0.60, 0.90)
     };
     let island_x = f32::midpoint(island_x0, island_x1);
     built.try_add(
         budget,
         painted_box(
             b,
-            [island_x0, island_x1, 0.44, 0.70, 0.48, 0.69],
+            [island_x0, island_x1, 0.44, 0.78, 0.48, 0.69],
             island_colour,
             &island_patches,
         ),
     );
-    let mast = [
-        (at(b, island_x, 0.70, 0.56), at(b, island_x, 0.94, 0.56)),
-        (
-            at(b, island_x - 0.08, 0.84, 0.56),
-            at(b, island_x + 0.08, 0.84, 0.56),
+    built.try_add(
+        budget,
+        painted_box(
+            b,
+            [island_x0 + 0.04, island_x1 - 0.04, 0.78, 0.85, 0.52, 0.66],
+            island_colour,
+            &[Patch::new([0.0, 0.26, 1.0, 0.40], island_band)],
         ),
-    ];
+    );
+    let mast = [(at(b, island_x, 0.85, 0.56), at(b, island_x, 0.96, 0.56))];
     built.try_add(budget, rods_piece(&mast, 0.008 * b.width(), swatch::BLACK));
     let marks = [
         box_piece(b, 0.16, 0.18, 0.44, 0.45, 0.20, 0.80, swatch::WHITE),

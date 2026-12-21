@@ -13,7 +13,7 @@ recipe = "vessel"
 seed = 15897
 params = { kind = "submarine", paint = "navy_grey" }
 
-# 0x3E25: frigate with a low bridge, forward gun and aft helipad.
+# 0x3E25: frigate with a stepped bridge, forward gun, mast and aft helideck.
 [[recipe]]
 id = 0x3E25
 recipe = "vessel"
@@ -41,21 +41,21 @@ recipe = "vessel"
 seed = 16754
 params = { kind = "junk", paint = "olive", trim = "tan", features = ["sails"] }
 
-# 0x413B: white passenger liner with low decks and a short red funnel.
+# 0x413B: compact white cruise ship with a low passenger deck and tapered dark red funnel.
 [[recipe]]
 id = 0x413B
 recipe = "vessel"
 seed = 16763
-params = { kind = "liner", paint = "white", trim = "red" }
+params = { kind = "liner", paint = "white", trim = "dark_red" }
 
-# 0x413C: long red tanker with deck piping and an aft wheelhouse.
+# 0x413C: long red tanker with deck piping and a low aft wheelhouse.
 [[recipe]]
 id = 0x413C
 recipe = "vessel"
 seed = 16764
 params = { kind = "tanker", paint = "dark_red", trim = "white", front = "e" }
 
-# 0x413E: white passenger riverboat with a gabled cabin.
+# 0x413E: white passenger riverboat with broad flat-roofed decks and a navy stripe.
 [[recipe]]
 id = 0x413E
 recipe = "vessel"
@@ -76,12 +76,12 @@ recipe = "vessel"
 seed = 16780
 params = { kind = "rowboat", paint = "olive", features = ["oars"] }
 
-# 0x414D: red-hulled sailboat with one triangular sail.
+# 0x414D: red-hulled sailboat with a mainsail and jib.
 [[recipe]]
 id = 0x414D
 recipe = "vessel"
 seed = 16781
-params = { kind = "sailboat", paint = "red", trim = "tan" }
+params = { kind = "sailboat", paint = "red", trim = "tan", features = ["jib"] }
 
 # 0x414E: grey sailboat with one triangular sail.
 [[recipe]]
@@ -97,7 +97,7 @@ recipe = "vessel"
 seed = 16787
 params = { kind = "sailboat", paint = "blue", features = ["ketch"] }
 
-# 0x4154: dark red cabin speedboat.
+# 0x4154: dark red low-profile powerboat with an open cockpit.
 [[recipe]]
 id = 0x4154
 recipe = "vessel"
