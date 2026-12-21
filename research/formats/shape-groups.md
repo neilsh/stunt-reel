@@ -40,7 +40,7 @@ A shape id is `(res_index << 8) | item`, so the high byte names the archive and 
 The nine prop archives carry a name table and the scenery archives and `GAME.RES` do not; the title is the table's string 0, and string `N` names item `N + 1` ([`res.md` § 3.1](res.md#1-prop-resource-archives-res_index--0x0f--idbase--0x0f00)).
 `PLANES.RES` names only its first 55 items; the rest are cockpit scripts.
 The scenery items' only names are the community SODParse headers' (`fields13`, `knyn1`, `tcourt1`, ...), a developer naming habit rather than game data ([`stock-shapes.md` § 3](stock-shapes.md#3-the-top-40)).
-_Source: [the archive title strings and the scenery archives' spread](../../work/2026-12/shape-groups/journal.md#2026-12-21-archive-title-strings-and-where-each-scenery-archive-is-placed)._
+_Source: [the archive title strings and the scenery archives' spread](../../work/2026-12/2902_shape-groups/journal.md#2026-12-21-archive-title-strings-and-where-each-scenery-archive-is-placed)._
 
 ### 2.2 No field in the shape, the set or the film
 
@@ -67,11 +67,11 @@ None of these is game data; each is ours, documented where it is defined:
 ## Ruled out
 
 - **The six scenery archives as island sectors.** The readings "Sector 1: Airfield & Coast" to "Sector 6: Offshore Islands" that [`res.md` § 3.3](res.md#33-master-resource-index-enumeration-table) gave before this note have no source: `SITools/ResMaker/indices.txt`, which that table cites, lists file names only.
-  On a 4,096-unit grid over the scene tree's x and z (17 occupied cells), no archive but `SCENERY6.RES` keeps to one part of the island: each of the other five has 31 % to 51 % of its near placements in its busiest cell and the rest over 10 to 14 more cells, some holding only a few, and the busy cells are shared (cell (0, 0) holds 5,721 `SCENERY2` and 6,742 `SCENERY4` placements of its 12,957).
-  `SCENERY6.RES` is the exception, 98.8 % of its placements in two adjacent cells, and 30,974 of the 31,019 placements there are shapes our `category` calls trees; whether that ground is offshore was not checked.
+  On a 4,096-unit grid over the scene tree's x and z (17 occupied cells), the archives' busiest cells overlap: cell (0, 0) holds 5,721 `SCENERY2` and 6,742 `SCENERY4` placements of its 12,957, and each archive's busiest cell holds 31 % to 51 % of its near placements, the rest lying over 9 to 14 more cells, some holding only a few.
+  `SCENERY6.RES` alone has cells nearly to itself: 98.8 % of its placements lie in two adjacent cells where other archives place 34 of 31,053, and 30,974 of those 31,019 placements are shapes our `category` calls trees; whether that ground is offshore was not checked.
   Our categories mix too: each archive holds 6 to 12 of the thirteen kinds.
   `[Bounded Observation]`, one scene tree and our model-assigned categories.
-  _Source: [the archive title strings and the scenery archives' spread](../../work/2026-12/shape-groups/journal.md#2026-12-21-archive-title-strings-and-where-each-scenery-archive-is-placed)._
+  _Source: [the archive title strings and the scenery archives' spread](../../work/2026-12/2902_shape-groups/journal.md#2026-12-21-archive-title-strings-and-where-each-scenery-archive-is-placed)._
 
 ## Open questions
 

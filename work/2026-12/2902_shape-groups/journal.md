@@ -26,11 +26,11 @@
 - `indices.txt` lists the slot number and file name of each archive (`2:  SCENERY1.RES` ...) and nothing else, so no sector names.
 - 68,001 near placements over 17 occupied cells.
   Near placements and cells per archive: `SCENERY1` 1,354 in 15, `SCENERY2` 11,695 in 12, `SCENERY3` 211 in 13, `SCENERY4` 17,891 in 13, `SCENERY5` 5,446 in 11, `SCENERY6` 31,404 in 10.
-  Busiest-cell share per archive: 0.31, 0.49, 0.35, 0.38, 0.51 and 0.99 for `SCENERY1` to `SCENERY6`; cell (0, 0) holds 12,957 placements, 5,721 from `SCENERY2` and 6,742 from `SCENERY4`.
-  `SCENERY6` has 31,019 of its 31,404 (98.8 %) in cells (-1, -2) and (0, -2), over 50 ids; 30,974 of those are ids our `category` calls `tree`, led by `0x076E`, `0x0767` and `0x075C` (1,757, 1,568 and 1,564).
+  Busiest-cell share per archive: 0.31, 0.49, 0.35, 0.38, 0.51 and 0.50 for `SCENERY1` to `SCENERY6`; cell (0, 0) holds 12,957 placements, 5,721 from `SCENERY2` and 6,742 from `SCENERY4`.
+  `SCENERY6` has 31,019 of its 31,404 (98.8 %) in cells (-1, -2) and (0, -2), whose 31,053 placements include 34 from other archives (`SCENERY1` 7, `SCENERY3` 24, `SCENERY4` 3), over 50 ids; 30,974 of those are ids our `category` calls `tree`, led by `0x076E`, `0x0767` and `0x075C` (1,757, 1,568 and 1,564).
 - Categorised ids and distinct categories per archive: `SCENERY1` 101 in 9, `SCENERY2` 118 in 12, `SCENERY3` 116 in 7, `SCENERY4` 99 in 10, `SCENERY5` 116 in 6, `SCENERY6` 111 in 7.
 
-**Verdict**: adopted: the archive and its title are the game's only shape grouping; the scenery-sector labels are rejected, having no source and, for five archives, no more than 51 % of placements in their busiest cell with the rest over 10 to 14 more cells, the busy cells shared between archives.
+**Verdict**: adopted: the archive and its title are the only shape grouping found in the game's files; the scenery-sector labels are rejected, having no source and, each archive's busiest cell holding 31 % to 51 % of its placements and the busy cells shared between archives, except `SCENERY6`'s two cells, where other archives place 34 of 31,053.
 Whether `SCENERY6`'s two cells are offshore was not checked.
 
 **Lives in**: [`research/formats/shape-groups.md`](../../../research/formats/shape-groups.md); the corrected table in [`research/formats/res.md`](../../../research/formats/res.md) § 3.3.

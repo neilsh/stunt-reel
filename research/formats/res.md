@@ -156,7 +156,7 @@ The last column follows the § 3.1 rule; for `GAME.RES` it is `[Bounded Observat
 `SCENES.RES` is the exception to that rule: its region 0 is 4 bytes (`1a 00 de 00`), not a name table (§ 3.7).
 _Source: [GAME.RES has no name table](../../work/2026-11/472_research-contradictions/journal.md#2026-11-13-gameres-has-no-name-table)._
 The last column's titles for the nine shape archives, and the absence of a name table in `FASTSPR.RES`, `SPRITES.RES` and `ANIMS.RES`, are `[Bounded Observation]` on the retail `RES\` (all three have an index above `0x0F`, so they break § 3.1's rule); `indices.txt` itself gives file names only, so the *Contents* column has no source in it.
-_Source: [archive title strings](../../work/2026-12/shape-groups/journal.md#2026-12-21-archive-title-strings-and-where-each-scenery-archive-is-placed)._
+_Source: [archive title strings](../../work/2026-12/2902_shape-groups/journal.md#2026-12-21-archive-title-strings-and-where-each-scenery-archive-is-placed)._
 
 | Index (Dec) | Index (Hex) | Archive Filename | Contents & Engine Role | String Table Present? |
 | :---: | :---: | :--- | :--- | :---: |

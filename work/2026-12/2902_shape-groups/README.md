@@ -1,7 +1,8 @@
 ---
 title: "How the original game groups its shapes"
 started: 2026-12-21
-outcome: "research/formats/shape-groups.md records the game's only shape groupings (archive and title string) and rules out the scenery-sector reading; res.md § 3.3 corrected."
+issue: 2902
+outcome: "research/formats/shape-groups.md records the shape groupings found in the game's files (archive and title string) and rules out the scenery-sector reading; res.md § 3.3 corrected."
 ---
 # How the original game groups its shapes
 
