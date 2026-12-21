@@ -75,6 +75,7 @@ flowchart TD
 | [`sod-opcodes.md`](sod-opcodes.md) | Authoritative `.SOD` opcode table |
 | [`sod-opcode-coverage.md`](sod-opcode-coverage.md) | Corpus coverage queue for `.SOD` opcodes |
 | [`stock-shapes.md`](stock-shapes.md) | Which stock shapes fill the vault films' screens: coverage ranking, polygon kinds, colour families |
+| [`shape-groups.md`](shape-groups.md) | How the game groups shapes: archive id ranges and title strings, no type field; which categories are ours |
 | [`audio/sound-files.md`](audio/sound-files.md) | Every `RES\` sound and music file, its res index, item types and sound setting |
 | [`audio/music-tracks.md`](audio/music-tracks.md) | The 29 songs: chunk id, length, tempo, bars, key, corpus use |
 | [`audio/music-analysis.md`](audio/music-analysis.md) | Each song's chords, form, instruments and a reading of its mood |

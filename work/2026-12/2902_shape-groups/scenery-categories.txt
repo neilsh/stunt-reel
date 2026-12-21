@@ -1,0 +1,6 @@
+SCENERY1 101 9 bridge 34; flat piece 18; town block 16; hill 12; stadium and stand 6; tree 6; building 5; sign and small prop 3; fence and wall 1
+SCENERY2 118 12 flat piece 26; fence and wall 15; water and dock 12; building 12; hill 11; vehicle 9; sign and small prop 8; tree 8; stadium and stand 6; tower and mast 5; bridge 5; tunnel 1
+SCENERY3 116 7 flat piece 41; hill 37; bridge 16; building 15; tree 4; tower and mast 2; sign and small prop 1
+SCENERY4 99 10 flat piece 31; water and dock 18; tree 11; building 8; bridge 8; hill 7; tower and mast 6; sign and small prop 5; tunnel 4; vehicle 1
+SCENERY5 116 6 building 86; flat piece 12; sign and small prop 6; tower and mast 5; hill 4; bridge 3
+SCENERY6 111 7 tree 39; sign and small prop 33; flat piece 28; building 8; tower and mast 1; fence and wall 1; vehicle 1
