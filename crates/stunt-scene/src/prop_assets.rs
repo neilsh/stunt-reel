@@ -2961,11 +2961,28 @@ mod tests {
                 360,
             ),
             (0x3F4C, "building:flat:tan", "bin", "trash_can", 16204, 500),
+            (
+                0x3E26,
+                "vehicle:submarine:olive",
+                "vessel",
+                "gunboat",
+                15974,
+                2000,
+            ),
+            (0x4132, "boat", "vessel", "junk", 16754, 690),
+            (
+                0x413B,
+                "vehicle:liner:white",
+                "vessel",
+                "speedboat",
+                16763,
+                950,
+            ),
         ];
-        let kenney_covers = |id: u16| {
+        let table_covers = |pack_name: &str, id: u16| {
             packs_in_tables
                 .iter()
-                .find(|(name, _)| name == "kenney")
+                .find(|(name, _)| name == pack_name)
                 .is_some_and(|(_, pack)| pack.asset.iter().any(|row| row.maps(id)))
         };
         let orders = [
@@ -3024,23 +3041,36 @@ mod tests {
             let mut recipe_mesh: Option<OpenModelMesh> = None;
             for (label, order) in &orders {
                 let packs = read_packs(&assets, order).expect("packs read");
-                let kenney = kenney_covers(id);
-                let want =
-                    match *label {
-                        "default" | "stunt-gen" | "stunt-gen,generated" => "stunt-gen",
-                        "kenney,stunt-gen,generated" => {
-                            if kenney {
-                                "kenney"
-                            } else {
-                                "stunt-gen"
-                            }
+                let kenney = table_covers("kenney", id);
+                let sand3d = table_covers("sand3d", id);
+                let want = match *label {
+                    "default" | "stunt-gen" | "stunt-gen,generated" => "stunt-gen",
+                    "kenney,stunt-gen,generated" => {
+                        if kenney {
+                            "kenney"
+                        } else {
+                            "stunt-gen"
                         }
-                        "generated" | "generated,stunt-gen" => "generated",
-                        "kenney,generated,stunt-gen" | "reverse-default" | "alternate" => {
-                            if kenney { "kenney" } else { "generated" }
+                    }
+                    "generated" | "generated,stunt-gen" => "generated",
+                    "kenney,generated,stunt-gen" | "reverse-default" => {
+                        if kenney {
+                            "kenney"
+                        } else {
+                            "generated"
                         }
-                        other => panic!("unexpected order label {other}"),
-                    };
+                    }
+                    "alternate" => {
+                        if kenney {
+                            "kenney"
+                        } else if sand3d {
+                            "sand3d"
+                        } else {
+                            "generated"
+                        }
+                    }
+                    other => panic!("unexpected order label {other}"),
+                };
                 let winner = match resolve(&packs, prop) {
                     Resolved::Recipe { name, file, row } => {
                         assert_eq!(name, "stunt-gen", "{id:#06X} {label}");
@@ -3095,8 +3125,11 @@ mod tests {
                         "generated"
                     }
                     Resolved::Table { name, .. } => {
-                        assert_eq!(name, "kenney", "{id:#06X} {label}");
-                        "kenney"
+                        assert!(
+                            matches!(name, "kenney" | "sand3d"),
+                            "{id:#06X} {label}: table pack {name}"
+                        );
+                        name
                     }
                     Resolved::Floor => panic!("{id:#06X} {label}: unexpected floor"),
                 };

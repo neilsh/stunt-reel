@@ -1,0 +1,19 @@
+# Each row names a vessel kind, its hull paint and its trim colour, by eye; sizes come from the site.
+
+[[recipe]]
+id = 0x3E26                    # grey-green amphibious gunboat
+recipe = "vessel"
+seed = 15974
+params = { kind = "gunboat", paint = "navy_grey", trim = "green", features = ["rails"] }
+
+[[recipe]]
+id = 0x4132                    # dark junk, raised ends, two blue battened sails
+recipe = "vessel"
+seed = 16754
+params = { kind = "junk", paint = "olive", trim = "tan", features = ["sails"] }
+
+[[recipe]]
+id = 0x413B                    # white speedboat, red bow and cabin
+recipe = "vessel"
+seed = 16763
+params = { kind = "speedboat", paint = "white", trim = "red" }
