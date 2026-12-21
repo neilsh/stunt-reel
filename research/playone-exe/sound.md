@@ -1,32 +1,68 @@
 ---
-summary: "How PLAYONE.EXE plays a film's `sound` cue: two cue slots, starts only at normal speed, dispatch on the chunk's type to the mixer, music driver or PC speaker; mixer rate, channels, gains, loop."
+summary: "How PLAYONE.EXE plays a film's `sound` cue: GAME.CFG's devices and gates, two cue slots, the mixer; the music driver plays one song once, loops it on the cue's bit, stops it on a speed change."
 sidebar_label: "Sound playback"
 ---
 # `PLAYONE.EXE`: Sound Playback
 
 How the player turns a `.FLM` `sound` cue ([`flm.md` § 3.6](../formats/flm.md#36-audio-cue-event-dispatch)) into sound.
-What the chunks hold is in [`sound-chunk.md`](../formats/audio/sound-chunk.md) and [`xmidi.md`](../formats/audio/xmidi.md); the offsets are in [`memory-map-main.md`](memory-map-main.md).
-Static reading of both builds' load images (unpatched `corpus/stuntisl/PLAYONE.EXE` and the patched build), `[Established]` unless marked.
+What the chunks hold is in [`sound-chunk.md`](../formats/audio/sound-chunk.md) and [`xmidi.md`](../formats/audio/xmidi.md), the driver files in [`music-driver.md`](../formats/audio/music-driver.md); the offsets are in [`memory-map.md`](memory-map.md#1-dgroup-memory-reference-table) and [`memory-map-main.md`](memory-map-main.md).
+Static reading of both builds' load images (unpatched `corpus/stuntisl/PLAYONE.EXE` and the patched build), `[Established]` unless marked; the two builds behave alike except where § 1 says.
 
-_Source: [the 0x9C handler, the cue's start and the mixer](../../work/2026-12/2247_web-player-sound/journal.md#2026-12-11-the-0x9c-handler-the-cues-start-and-the-mixer)._
+_Source: [the 0x9C handler, the cue's start and the mixer](../../work/2026-12/2247_web-player-sound/journal.md#2026-12-11-the-0x9c-handler-the-cues-start-and-the-mixer), [how the player picks its devices](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-how-the-player-picks-its-devices)._
 
-## 1. From Cue to Start
+## 1. The Devices
+
+At start-up the player reads `GAME.CFG`, which `INSTALL.EXE` writes:
+
+| Byte | Into | Meaning |
+|---|---|---|
+| 0 | `DS:0x2263` | Display mode |
+| 1 | `0x2264` | Sound device |
+| 2-5 | `0x2266`, `0x2268` | Present only when the sound device is 3 or less: port and IRQ words (`0x0220`, 7 in the shipped files) |
+| last | `0x2265` | Music device |
+
+It sets up the music device first, then the sound device:
+
+| Value | Sound device | What the player does | Music device | What the player does |
+|---|---|---|---|---|
+| 0 | Roland MT-32/LAPC-1 | Nothing (no entry) | Roland MT-32/LAPC-1 | Loads `DRIVER1.BIN` |
+| 1 | Sound Blaster | Mixer, port and IRQ | AdLib/Sound Blaster | Loads `DRIVER3.BIN` and the timbres of `VDATA.BIN` |
+| 2 | AdLib | Nothing (no entry) | Tandy 3-Voice | Nothing (no entry) |
+| 3 | The Sound Source | Mixer, port | PC Speaker | Loads `DRIVER2.BIN` |
+| 4 | Tandy 3-Voice | Nothing (no entry) | No Music | No driver; its own 50 Hz INT 8 handler |
+| 5 | Tandy Sound (DAC) | Mixer (unpatched build only) | Use Sound Device | `DRIVER2.BIN` under sound device 7; else no driver |
+| 6 | PS/1 Audio Card | Mixer (unpatched build only) | | |
+| 7 | PC Speaker | The PC-speaker path, its own INT 8 handler | | |
+| 8 | No Sound | Nothing | | |
+
+The names are `[Supported Inference]`: `INSTALL.EXE`'s two menus in order, which match the three shipped `GAME.CFG` files and `INSTALL`'s defaults ([`patch3.md` § 1.1](patch3.md#11-gamecfg)).
+Each music setting also names a music file (`res\*.xmm`, `.xma`, `.xmp`, `.ess` for Use Sound Device with a digital sound device), but the player's file-pattern routine `0x4C0D` is a bare `clc; ret`: the songs come from the film's `.ALL`.
+`MAKEONE.EXE` has the same table and does open those files, so a film's music copy follows the music device `MAKEONE` ran under ([`sound-files.md`](../formats/audio/sound-files.md)).
+
+**The gates.**
+`byte DS:0x0718` (any sound) is byte 8 of `GAME.VAR`, loaded at start-up with the file's 28 bytes and written back by `0x45B9`; no player code changes it, and it is `0xFF` in both trees' `GAME.VAR`.
+The type gates are set once, at start-up: `DS:0x0C8C` by every sound device that starts the mixer, `0x0C8D` by every music setting that loads a driver, `0x0C8E` by the PC-speaker sound device; each starts at 0.
+So under Use Sound Device with a digital card the player drops a film's XMIDI songs and plays its `.ESS` copies through the mixer, and under No Music it plays no song.
+
+_Source: [how the player picks its devices](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-how-the-player-picks-its-devices)._
+
+## 2. From Cue to Start
 
 1. **The cue** (`0x9C`, handler `0x3DAC`) stores its chunk id and flag byte in one of two cue slots, picked by flag bit `0x10`; nothing is stored while `byte DS:0x2274` is `0xFF`.
    A later cue on the same slot in the same frame replaces the earlier one.
 2. **The frame's start** (`0x0EFD..0x0F30`) takes each slot's id and, when the film speed word `DS:0x475E` is `0x100` (normal speed), calls `0x4E99`.
    So no sound starts while the film is paused, fast or reversed.
-3. **`0x4E99`** returns at once unless `byte DS:0x718` is set, loads the chunk, and dispatches on its type byte through the table at `DS:0x0BFE`, each type also gated by a flag (`DS:0x0C8C` for types 0-2, `0x0C8D` for 3, `0x0C8E` for 4 and up; their writers were not traced).
+3. **`0x4E99`** returns at once unless `byte DS:0x0718` is set, stops whatever the cue's slot plays, loads the chunk, and dispatches on its type byte through the table at `DS:0x0BFE`, each type gated by its flag (§ 1: `0x0C8C` for types 0-2, `0x0C8D` for 3, `0x0C8E` for 4 and up).
 
 | Type | Path |
 |---|---|
 | 0 | Mixer mode 0, length `len - 1` |
 | 1 | Mixer mode 1, length 0 (its own table gives the lengths) |
 | 2 | Mixer mode 5, length `len - 1` |
-| 3 | The music driver at segment `0x20F6`, with the cue's volume bits |
+| 3 | The music driver (§ 4), with the cue's flag byte |
 | 4 | Stored at `cs:0x53A6..0x53AE` for the PC-speaker path |
 
-## 2. The Mixer
+## 3. The Mixer
 
 - **Channels:** two voices, mixed into one 8-bit mono output (Sound Blaster DSP command `0x14`); flag bit `0x10` picks the voice, not a side.
   A cue writes its voice's block directly, so it replaces whatever that voice was playing, a looping sample included.
@@ -36,18 +72,53 @@ _Source: [the 0x9C handler, the cue's start and the mixer](../../work/2026-12/22
   Mode 0 plays one byte per output sample; mode 5 decodes one output sample per 4-bit code.
 - **Queued samples:** each voice has a second block for a queued next sample, copied over the live one at its end; a film cue never queues one.
 
-## 3. Music and PC Speaker
+## 4. Music
 
-Type-3 music goes to a separate driver, which plays XMIDI through the configured card; which `DRIVER*.BIN` it loads, and how it ends or loops a song, were not read (`[Unknown]`).
-Type-4 data waits at `cs:0x53A6` for the PC-speaker path, not followed further.
-A film's archive holds the copies of the sound setting `MAKEONE` ran under ([`sound-files.md`](../formats/audio/sound-files.md)), so a film archived for one setting can play without music under another, as the community's `Films/Playing_Films.txt` notes ([`linking.md` § 5](../makeone-exe/linking.md#5-the-sound-setting)).
+Type-3 songs play through a Miles AIL music driver: the AIL routines linked into the player at segment `0x20F6` (patched `0x1DC7`) and one of the three driver files, whose layout and entry points are in [`music-driver.md`](../formats/audio/music-driver.md).
+
+### 4.1 Loading the Driver
+
+For a music device with a driver, `0x51D2` sets `0x0C8D`, starts the AIL timer service with the player's own 50 Hz handler `0x43A5`, reads the driver file whole, registers it, and initialises it with the port, IRQ, DMA and DRQ defaults of its description record; the driver's handle is `DS:0x0C1C` and its state table segment `0x0C20`.
+For the AdLib driver, `0x527B` then installs timbres from `VDATA.BIN`: every bank-0 timbre and the rhythm bank's (bank 127) patches 35-75, no other bank's.
+The MT-32 and PC-speaker drivers get no timbres from the player.
+
+_Source: [how the player picks its devices](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-how-the-player-picks-its-devices), [the DRIVER files and the AIL calls](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-the-driver-files-and-the-ail-calls)._
+
+### 4.2 A Song's Life
+
+- **One song at a time.** The player holds one sequence handle (`DS:0x0C1E`); a type-3 cue first stops and releases any song playing, from either slot, then registers the chunk's XMIDI (`ES:3`) as sequence 0, starts it and sets its volume.
+- **Volume:** the driver's relative volume is `((flags & 0x0F) + 1) * 100 >> 4` percent, applied at once; unlike the mixer, it reads the flag byte's low two bits too.
+  `[Bounded Observation]` for the corpus films: no music cue sets those bits, so their four volume settings give 6, 31, 56 and 81 percent (1,057 of 1,198 music cues use 81).
+- **The end:** at the song's end event (`0x2F`) the driver silences it and marks it done; nothing in the driver restarts it, and no song carries the XMIDI loop controllers ([`xmidi.md` § 3.3](../formats/audio/xmidi.md#33-what-the-songs-use)).
+  So a song plays once and stops at its end.
+- **The loop:** the per-pass poll `0x5057` asks the driver for the song's state; once the song is no longer playing, a cue whose flag bit `0x80` was set has it started again from its beginning at the same volume, and otherwise the slot is freed.
+  `[Bounded Observation]`: 186 of the corpus films' 1,198 music cues set the bit.
+- **Stops:** a song stops at the next cue on its slot, whatever that cue's type (the stop comes before the chunk is loaded or gated), and at any later music cue.
+  A later music cue on the other slot leaves the first slot marked as playing music, so a cue on that slot then stops the new song.
+- **Film speed:** every transport routine that stores the film speed word `DS:0x489C` stops both slots first, the song included (a store of `0x100` over `0x100` excepted), and the per-frame call stops them on every frame while the speed is 0; a resumed film starts no song until its next music cue.
+  The stored speeds are 0, `0x100`, `0x300`, `0xFF00` and `0xFD00`, besides the one-tick steps: `[Supported Inference]` that these are stop, play, fast forward, reverse and fast reverse.
+
+_Source: [a song's start, end, loop and stop](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-a-songs-start-end-loop-and-stop), [the music cues in the corpus films](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-the-music-cues-in-the-corpus-films)._
+
+### 4.3 Timing
+
+The AIL routines run each driver's service function at the rate its description record asks, 120 Hz in all three drivers, beside the player's 50 Hz handler.
+Each call advances every playing song by one XMIDI interval while its relative tempo is 100, which the player never changes: an interval is 1/120 s, whatever the song's tempo event says.
+
+_Source: [the DRIVER files and the AIL calls](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-the-driver-files-and-the-ail-calls)._
+
+## 5. PC Speaker
+
+Type-4 data waits at `cs:0x53A6` for the PC-speaker path, which the PC Speaker sound device (7) sets up with its own INT 8 handler at `0x5325`; not followed further.
 
 ## Ruled out
 
 - **A stereo pan from bit `0x10`:** the output is mono; the bit picks a voice ([the mixer](../../work/2026-12/2247_web-player-sound/journal.md#2026-12-11-the-0x9c-handler-the-cues-start-and-the-mixer)).
+- **The player reading `.XMI`:** no setting of `PLAYONE.EXE` or `MAKEONE.EXE` names it, and the one music device without an entry is Tandy 3-Voice ([how the player picks its devices](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-how-the-player-picks-its-devices)).
+- **The player looping a song by itself:** the driver ends a song for good and the player restarts one only for a cue with bit `0x80` ([a song's start, end, loop and stop](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-a-songs-start-end-loop-and-stop)).
 
 ## Open questions
 
-1. Which `DRIVER*.BIN` the music driver loads for each `GAME.CFG` setting, and which music file it reads.
-2. Who sets the flags `DS:0x0718` and `DS:0x0C8C..0x0C8E`.
-3. Whether a song loops, stops at its end, or stops at the next cue (Q-XMI-04 in [`xmidi.md`](../formats/audio/xmidi.md#4-open-questions--analysis-backlog)).
+1. What the PC-speaker path (types 4 at `cs:0x53A6`, handler `0x5325`) plays; #2898.
+2. Which program writes `GAME.VAR`'s byte 8, the sound switch (`STUNT.EXE` loads the same file).
+3. What `INSTALL.EXE` writes for a sound device with no entry (MT-32, AdLib, Tandy 3-Voice): a call through such an entry would land at image 0.

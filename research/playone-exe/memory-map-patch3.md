@@ -30,18 +30,23 @@ The **Evidence** column says how each patched offset was found.
 | `0x056C` | `0x05E8` | 1 disp (`jmp [bx+0x56C]` at `0x213D`, `jmp [bx+0x5E8]` at patched `0x2250`, in the paired `SP_1NODE` handlers; [`lod.md`](lod.md) section 1.2) | Scene-walker dispatch table entered by a near `SP_1NODE` | |
 | `0x05AC`, `0x05B5`, `0x05BE`, `0x05CA`, `0x05D4`, `0x05DB` | `0x0628`, `0x0631`, `0x063A`, `0x0646`, `0x0650`, `0x0657` | 1, 1, 1, 1, 2, 1 imm; bytes for each | `game.cfg`, `game.var`, `install.exe`, `pfont.bin`, `pilots`, `res\*.res` | |
 | `0x065D`, `0x069B` | `0x06D9`, `0x0717` | 1 imm each; bytes | Memory and disk-space messages | |
+| `0x0710`, `0x0718` | `0x078C`, `0x0794` | 1 imm (`mov cx` before the `game.var` load, patched `0x0ECC`), 1 ref (the sound gate, patched `0x506B`) | `GAME.VAR` bytes and its sound switch | |
 | `0x09DE`, `0x09EA` | `0x0A62`, `0x0A6E` | 1 imm, 2 imm; bytes | Sky colour pairs; blended zenith and horizon | `# [MEM-PALETTE]` |
 | `0x09F0`, `0x09F6` | `0x0A74`, `0x0A7A` | 1 imm each; the 6 bytes of each entry match | Day and night colours of entries 213–214 | `# [MEM-PALETTE]` |
 | `0x0A58`, `0x0A62` | `0x0ADC`, `0x0AE6` | 2 imm each; bytes | `VAULT\*.*`, `LOAD FILM` | |
 | `0x0AAB` | `0x0B1E` | 2 imm | Selected film path buffer | |
+| `0x0BE0`, `0x0BF2`, `0x0BFE`, `0x0C08`, `0x0C12` | `0x0C54`, `0x0C66`, `0x0C72`, `0x0C7C`, `0x0C86` | 1, 1, 1, 2, 2 disp (`call [bx+…]`, `jmp [bx+…]`); checked by diffing the music paths' listings, whose instructions differ only in operands; _Source: [the patched build](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-the-patched-build)_ | Sound- and music-device set-up tables; sound-type start, stop and poll tables | |
 | `0x0C10` | `0x0D22` | 2 imm: `mov di, 0x0C10` before `jmp 0x5404` pairs with `mov di, 0x0D22` before `jmp 0x55FB`. No memory operand names it, and its neighbours moved `+0x74`, not `+0x112` | The address the code passes; that it holds a camera rig stays `[Hypothesis]` ([§ 2](memory-map-runtime.md#2-runtime-dynamic-capture-anchors)) | `# [MEM-CAMERA-RIG]` |
+| `0x0C1C`, `0x0C1E`, `0x0C20` | `0x0C90`, `0x0C92`, `0x0C94` | refs in the paired music start, stop and poll; checked by diffing the music paths' listings, whose instructions differ only in operands; _Source: [the patched build](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-the-patched-build)_ | Music driver handle, sequence handle, state-table segment | |
 | `0x0C50` | `0x0CC4` | 1 imm; bytes | Actor-table far pointer, `[Hypothesis]` ([§ 2](memory-map-runtime.md#2-runtime-dynamic-capture-anchors)) | `# [MEM-ACTOR-TABLE]` |
 | `0x0CA0` | `0x0D14`, `[Hypothesis]` | bracketed; the bytes differ | Local stage block, `[Hypothesis]` ([§ 2](memory-map-runtime.md#2-runtime-dynamic-capture-anchors)) | `# [MEM-ACTOR-TABLE]` |
 | `0x0C60` | unmapped | No instruction names it in either build, so nothing pairs it | Retired label | |
+| `0x0C8C`, `0x0C8D`, `0x0C8E`, `0x0C90` | `0x0D00`, `0x0D01`, `0x0D02`, `0x0D04` | refs in the paired gates and music paths; checked by diffing the music paths' listings, whose instructions differ only in operands; _Source: [the patched build](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-the-patched-build)_ | Sound-type gates; the playing song's cue flags | |
 | `0x10A4` | `0x0E26` | 1 imm (`mov si, 0x10A4` before the copy to `0x2240`); its 17 near pointers are the 17 paired driver entries (`0x7B70` → `0x6E77`, …) | Graphics driver vector source | `# [MEM-PALETTE]` |
 | `0x2240` | `0x1BC6` | 1 ref; bytes | Driver vector table | `# [MEM-PALETTE]` |
 | `0x225A` | `0x1BE0` | 12 refs | Text driver slot | |
-| `0x2263`, `0x2264`, `0x2265` | `0x1BE9`, `0x1BEA`, `0x1BEB` | 11, 4, 3 refs | Display mode, sound driver mode, audio channel flags | |
+| `0x2263`, `0x2264`, `0x2265` | `0x1BE9`, `0x1BEA`, `0x1BEB` | 11, 4, 3 refs | Display mode, sound device, music device | |
+| `0x2266`, `0x2268` | `0x1BEC`, `0x1BEE` | the paired `GAME.CFG` reader (patched `0x0DEC`) | Sound card port and IRQ | |
 | `0x2272` | `0x1BF8` | 20 refs | Playback-active flag | `# [MEM-FLM-TICK]` |
 | `0x2275` | `0x1BFB` | 2 refs | Video-mode flag | `# [MEM-PALETTE]` |
 | `0x227A`, `0x227B`, `0x227C`, `0x227D` | `0x1C00`, `0x1C01`, `0x1C02`, `0x1C03` | 9, 3, 3, 2 refs | Screen-faded flag, cached palette inputs | `# [MEM-PALETTE]` |
@@ -101,6 +106,7 @@ Each patched address is an aligned instruction of a paired function unless the r
 | `0x3D54`, `0x3D7F` | `0x3E67`, `0x3E92` | `var_set` and `view_obj` handlers | `# [MEM-PALETTE]` |
 | `0x42F5` | `0x4428` | Film recorder | `# [MEM-PALETTE]` |
 | `0x4A29`, `0x4A32`, `0x4A35` | `0x4B68`, `0x4B71`, `0x4B74` | Frame loop: lens scale, `view_obj` load, render-step call | `# [MEM-PALETTE]` |
+| `0x4C0D`, `0x4E43`, `0x4E78`, `0x4E99`, `0x4F51`, `0x502D`, `0x50C8`, `0x51D2`, `0x527B` | `0x4DDF`, `0x5015`, `0x504A`, `0x506B`, `0x5142`, `0x5224`, `0x52CA`, `0x53C9`, `0x5472` | Sound set-up, start and the music paths ([`sound.md`](sound.md)); checked by diffing the music paths' listings, whose instructions differ only in operands; _Source: [the patched build](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-the-patched-build)_ | |
 | `0x6E1B` | unmapped | The alternate video-mode path. Its function, `0x6DCB`, is one of the 12 unpatched display-driver functions with no patched counterpart; the patch dropped Tandy and CGA graphics | `# [MEM-PALETTE]` |
 | `0x737B` | `0x65A1` | `int 10h` mode `0x13` | `# [MEM-PALETTE]` |
 | `0x7B70` | `0x6E77` | VGA DAC upload | `# [MEM-PALETTE]` |
@@ -114,6 +120,7 @@ Each patched address is an aligned instruction of a paired function unless the r
 | `0xAD88`, `0xAE66` (notebook `0x3E58`, `0x3F36`) | `0x9F93`, `0xA071` | `OP_TAP` handler, `OP_HUGETAP` entry | `# [MEM-SOD-VM]` |
 | `0xB85D` (notebook `0x492D`) | `0xAA68` | Anchor-cache invalidation | `# [MEM-SOD-ANCHOR-TABLE]` |
 | `0x1DEA:0x05B1` (image `0x1E451`) | `0x1CD5:0x0B67` (image `0x1D8B7`), by its one paired far call, from `0x104B` (unpatched call site `0x0F3A`) | PCM mixer var-11 setter. The mixer segment was rewritten (2 of its 30 functions pair): the patched setter takes var 11 in `AX` and a channel in `BX` and stores it at `+0x12` of that channel's record in segment `0x1F57`, so `cs:[0x49]` and `cs:[0xD7]` have no patched counterpart | `# [MEM-PALETTE]` |
+| `0x20F6:0x03FA`, `0x20F6:0x0CB0..0x0D70` | `0x1DC7:0x03FC`, `0x1DC7:0x0CB2..0x0D72`: each stub 2 bytes later, with the same function number | AIL dispatcher and stubs ([`music-driver.md`](../formats/audio/music-driver.md)) | |
 
 The relocation rule of [§ 1](memory-map.md#1-dgroup-memory-reference-table) (`image + 0x8240` in the DOSBox-X session) adds the load paragraph times 16, which depends on the emulator, not the build.
 Its VM `CS:IP` term is the VM segment's image offset: `0x7540` (paragraph `0x0754`) on the patched build.

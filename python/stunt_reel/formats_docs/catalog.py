@@ -33,6 +33,7 @@ REQUIRED_DOCS: list[str] = [
     "research/formats/auxiliary/pfont.md",
     "research/formats/audio/sound-chunk.md",
     "research/formats/audio/xmidi.md",
+    "research/formats/audio/music-driver.md",
 ]
 
 FORMAT_SPECS: list[str] = [
@@ -50,6 +51,7 @@ FORMAT_SPECS: list[str] = [
     "research/formats/auxiliary/pfont.md",
     "research/formats/audio/sound-chunk.md",
     "research/formats/audio/xmidi.md",
+    "research/formats/audio/music-driver.md",
 ]
 
 # Reference documents split out of a format specification. They are not held to the

@@ -12,13 +12,13 @@ Several files share a res index, one per sound setting, so a film's `.ALL` holds
 
 `[Established]` for the patched retail build's `RES\`, every item read.
 
-| File | Res index | Items | Item types | Holds | Setting (inferred) |
+| File | Res index | Items | Item types | Holds | Setting |
 |---|---|---|---|---|---|
-| `MUSIC1.XMA` | `0xC0` | 15 | `03` | Songs: Action #1-#3, Bump #1-#8, Chase #1-#3, Country ([`music-tracks.md`](music-tracks.md)) | AdLib |
-| `MUSIC1.XMM` | `0xC0` | 15 | `03` | The same songs | Roland MT-32 |
-| `MUSIC1.XMI` | `0xC0` | 15 | `03` | The same songs; its name list has no title | Unknown |
-| `MUSIC1.XMP` | `0xC0` | 15 | `03` | The same songs, one line each | PC speaker |
-| `MUSIC1.ESS` | `0xC0` | 15 | `02` | The same songs as digital audio, 19-104 KB each (`MUSIC2.ESS`: 59-138 KB) | Digital |
+| `MUSIC1.XMA` | `0xC0` | 15 | `03` | Songs: Action #1-#3, Bump #1-#8, Chase #1-#3, Country ([`music-tracks.md`](music-tracks.md)) | AdLib/Sound Blaster music |
+| `MUSIC1.XMM` | `0xC0` | 15 | `03` | The same songs | Roland MT-32 music |
+| `MUSIC1.XMI` | `0xC0` | 15 | `03` | The same songs; its name list has no title | None |
+| `MUSIC1.XMP` | `0xC0` | 15 | `03` | The same songs, one line each | PC Speaker music, or Use Sound Device with the PC Speaker sound device |
+| `MUSIC1.ESS` | `0xC0` | 15 | `02` | The same songs as digital audio, 19-104 KB each (`MUSIC2.ESS`: 59-138 KB) | Use Sound Device with a digital sound device |
 | `MUSIC2.XMA`, `.XMM`, `.XMI`, `.XMP`, `.ESS` | `0xC1` | 14 | as `MUSIC1` | Generic #1-#5, Heroic #1-#2, Humor #1-#2, Leave, Suspense #1-#2, Theme, Win | as `MUSIC1` |
 | `COMMNSND.SMP` | `0xC3` | 32 | 6 `00`, 26 `02` | Common sounds named in item 0 (`*Prop`, `*Piston Prop 2`, `*Dual Prop` ...) | Digital |
 | `COMMNSND.ZCR` | `0xC3` | 32 | `04` | The same names, bracketed; 28 items are the 1-byte stub | PC speaker |
@@ -26,7 +26,7 @@ Several files share a res index, one per sound setting, so a film's `.ALL` holds
 | `SNDFX2.SMP` | `0xC5` | 105 | 103 `02`, 2 one-byte stubs | `Sound Effects #2` (`Jet Fly-By #2`, `Jet Takeoff #2` ...) | Digital |
 | `DIALOG.RES` | `0xBF` | 110 | `02` | Spoken lines; item 0 holds each line's text | Digital |
 
-The settings follow from the driver files beside the game (`DRIVER1.BIN` names a Roland MT-32 or LAPC-1, `DRIVER2.BIN` the PC speaker, `DRIVER3.BIN` the AdLib card) and from the extensions' last letters; `[Supported Inference]`.
+The music files' settings are `[Established]` from `MAKEONE.EXE`'s device table, which pairs each music device with its driver and file pattern and names no `.xmi` ([`sound.md` § 1](../../playone-exe/sound.md#1-the-devices)); the `.SMP` and `.ZCR` settings are `[Supported Inference]`: the player's digital sound devices name `res\*.smp` and its PC Speaker sound device `res\*.zcr`, through the same no-op pattern routine.
 How the XMIDI copies of a song differ is in [`xmidi.md` § 3.4](xmidi.md#34-the-four-copies).
 Patch #3 changes `COMMNSND.SMP`, `SNDFX2.SMP`, `MUSIC1.ESS` and `MUSIC2.ESS` ([`linking.md`](../../makeone-exe/linking.md#open-questions), open question 4).
 The users' own sound banks (`Usersnd`, [`GLOSSARY.md`](../../../GLOSSARY.md)) are added with `ADDSNDS.EXE`; their files were not read.
@@ -51,10 +51,10 @@ _Source: [which films use which song](../../../work/2026-12/2581_audio-docs/jour
 
 ## Ruled out
 
+- **A setting that reads `.XMI`:** neither `PLAYONE.EXE` nor `MAKEONE.EXE` names it ([how the player picks its devices](../../../work/2026-12/2897_music-driver/journal.md#2026-12-21-how-the-player-picks-its-devices)).
 - **The `.ESS` music as XMIDI:** its items are type-2 digital audio, not MIDI ([the sound files in RES](../../../work/2026-12/2581_audio-docs/journal.md#2026-12-12-the-sound-files-in-res)).
 
 ## Open questions
 
-1. Which sound setting reads `.XMI`, which no film carries?
-2. Where the 102 unmatched music chunks come from: other releases' `MUSIC*.ESS`, or add-on music?
-3. What the `Usersnd` bank files hold, and whether their items are sound chunks.
+1. Where the 102 unmatched music chunks come from: other releases' `MUSIC*.ESS`, or add-on music?
+2. What the `Usersnd` bank files hold, and whether their items are sound chunks.

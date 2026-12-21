@@ -58,33 +58,33 @@ In 57 of the 116 items one `00` byte follows the end event inside `EVNT`, making
 ### 3.2 Timing
 
 An interval tick is 1/120 s, whatever the tempo; the tempo event (`0x51`) only records the tempo the song was written at.
-`[Supported Inference]`: read this way, 20 of the 29 songs end within 0.05 bar of a whole bar at their own tempo, against 4 when a tick is a 60th of a quarter note, and the songs' lengths track their `.ESS` copies' more closely (coefficient of variation 7% against 21%).
-It is the Miles AIL convention; `PLAYONE.EXE`'s music driver was not disassembled.
+`[Established]`: each of the three music drivers asks for a 120 Hz service call and advances a song one interval per call at the relative tempo 100, which the player never changes ([`music-driver.md` § 3.2](music-driver.md#32-stepping-a-song)).
+It agrees with the songs: read this way, 20 of the 29 songs end within 0.05 bar of a whole bar at their own tempo, against 4 when a tick is a 60th of a quarter note, and the songs' lengths track their `.ESS` copies' more closely (coefficient of variation 7% against 21%).
 
-_Source: [song length, and why intervals are 1/120 s](../../../work/2026-12/2581_audio-docs/journal.md#2026-12-12-song-length-and-why-intervals-are-1120-s)._
+_Source: [the DRIVER files and the AIL calls](../../../work/2026-12/2897_music-driver/journal.md#2026-12-21-the-driver-files-and-the-ail-calls), [song length, and why intervals are 1/120 s](../../../work/2026-12/2581_audio-docs/journal.md#2026-12-12-song-length-and-why-intervals-are-1120-s)._
 
 ### 3.3 What the Songs Use
 
 - **Meta events:** each song has one tempo (`0x51`), one time signature (`0x58`, 4/4 in all 29), one key signature (`0x59`), port events (`0x21`) and the end (`0x2F`); no song changes tempo or meter.
 - **Controllers:** 1 (modulation), 7 (volume; none in `.XMI`) and 64 (sustain).
-  None of XMIDI's own controllers 110-120 occurs, so no song carries loop markers (116, 117): looping, if any, is the player's.
+  None of XMIDI's own controllers 110-120 occurs, so no song carries loop markers (116, 117), which the drivers would honour: a song loops only when its cue asks the player to restart it ([`sound.md` § 4.2](../../playone-exe/sound.md#42-a-songs-life)).
 - **Channels:** drums are in channel index 9 (MIDI channel 10), as in General MIDI.
 
 `[Established]`, every item read.
 
 ### 3.4 The Four Copies
 
-| File | Sound setting (inferred) | Notes against `.XMA` | Programs |
+| File | Music device | Notes against `.XMA` | Programs |
 |---|---|---|---|
-| `.XMA` | AdLib (`DRIVER3.BIN`) | The reference | AdLib bank numbers |
+| `.XMA` | AdLib/Sound Blaster (`DRIVER3.BIN`) | The reference | AdLib bank numbers |
 | `.XMM` | Roland MT-32 (`DRIVER1.BIN`) | Identical in 24 songs; differs in Bump #5, Bump #8, Chase #1, Humor #1, Theme | General MIDI-like numbers |
-| `.XMI` | Unknown | Same as `.XMM` in 27 songs; differs in Humor #1 and Theme | Same as `.XMM` in 28 songs |
-| `.XMP` | PC speaker (`DRIVER2.BIN`) | One channel; its notes a subset of `.XMA`'s in 21 songs | At most one program change |
+| `.XMI` | None | Same as `.XMM` in 27 songs; differs in Humor #1 and Theme | Same as `.XMM` in 28 songs |
+| `.XMP` | PC speaker (`DRIVER2.BIN`), or Use Sound Device with the PC-speaker sound device | One channel; its notes a subset of `.XMA`'s in 21 songs | At most one program change |
 
 Theme's `.XMA` is another version: written at 82 BPM and 3,690 ticks long, where the other three copies are 122 BPM and 3,968 ticks.
-`[Established]` for the differences; the settings are `[Supported Inference]` from the driver names and the `M`/`A`/`P` letters.
+`[Established]` for the differences, and for the devices from `MAKEONE.EXE`'s device table, which pairs each driver with its music file and names no `.xmi` ([`sound.md` § 1](../../playone-exe/sound.md#1-the-devices)); the device names are `[Supported Inference]`.
 
-_Source: [the XMIDI songs](../../../work/2026-12/2581_audio-docs/journal.md#2026-12-12-the-xmidi-songs), [the sound files in RES](../../../work/2026-12/2581_audio-docs/journal.md#2026-12-12-the-sound-files-in-res)._
+_Source: [the XMIDI songs](../../../work/2026-12/2581_audio-docs/journal.md#2026-12-12-the-xmidi-songs), [the sound files in RES](../../../work/2026-12/2581_audio-docs/journal.md#2026-12-12-the-sound-files-in-res), [how the player picks its devices](../../../work/2026-12/2897_music-driver/journal.md#2026-12-21-how-the-player-picks-its-devices)._
 
 ---
 
@@ -92,10 +92,7 @@ _Source: [the XMIDI songs](../../../work/2026-12/2581_audio-docs/journal.md#2026
 
 | ID | Topic | Current evidence | Tier | Handling |
 | :--- | :--- | :--- | :---: | :--- |
-| **Q-XMI-01** | The 120 Hz tick | Bar fit and the `.ESS` lengths (§ 3.2); the driver at segment `0x20F6` not read. | `[Supported Inference]` | Play intervals at 120 per second. |
-| **Q-XMI-02** | What the `.XMM` program numbers mean | If `.XMM` targets the MT-32, its program numbers are MT-32 timbres, not General MIDI; [`music-analysis.md`](music-analysis.md) names them as General MIDI for convenience. | `[Hypothesis]` | Treat instrument names as a guide. |
-| **Q-XMI-03** | Which setting reads `.XMI` | No corpus archive holds an `.XMI` copy ([`sound-files.md`](sound-files.md)). | `[Bounded Observation]` | None needed to play films. |
-| **Q-XMI-04** | Whether the player loops a song | No loop markers; the music driver's end-of-song path not read. | `[Unknown]` | Play once. |
+| **Q-XMI-02** | What the `.XMM` program numbers mean | `.XMM` is the MT-32 copy and the player installs no timbres for that card ([`sound.md` § 4.1](../../playone-exe/sound.md#41-loading-the-driver)), so its program numbers are likely MT-32 timbres, not General MIDI; [`music-analysis.md`](music-analysis.md) names them as General MIDI for convenience. | `[Hypothesis]` | Treat instrument names as a guide. |
 
 ---
 
