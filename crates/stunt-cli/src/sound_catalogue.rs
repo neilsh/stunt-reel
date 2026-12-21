@@ -1021,6 +1021,33 @@ mod tests {
     }
 
     #[test]
+    fn other_lists_every_archive_of_a_group() {
+        let t = TempTree::new();
+        let shipped = read_shipped(&game(&t)).expect("read");
+        // The archives share the 0xC303 bytes but differ by a song chunk, so none is a duplicate.
+        let shared = raw(12);
+        for n in 0..4u8 {
+            let song = [0x03, n];
+            let all = stunt_core::vfs::write_all(&[
+                (0xC303, shared.as_slice()),
+                (0xC0FF, song.as_slice()),
+            ])
+            .expect("archive");
+            t.file(&format!("corpus/d{n}/x.all"), &all);
+        }
+        let mut skipped = Vec::new();
+        let csv = other_table(&shipped, &t.0.join("corpus"), &mut skipped).expect("other");
+        let line = csv
+            .lines()
+            .find(|l| l.starts_with("0xC303,"))
+            .expect("0xC303 group");
+        assert!(line.contains(",bytes-differ,4,"), "{line}");
+        for n in 0..4 {
+            assert!(line.contains(&format!("d{n}/x.all")), "{line}");
+        }
+    }
+
+    #[test]
     fn tables_need_a_corpus_and_two_runs_agree() {
         let t = TempTree::new();
         let root = game(&t);
