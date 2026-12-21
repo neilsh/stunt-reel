@@ -24,18 +24,20 @@ pub(super) fn church(f: Frame, r: &mut Streams) -> BuildingParams {
     nave.ridge = Some(f.ridge(false));
     nave.pitch = Some(grid(&mut r.roof, 0.25, 0.4));
     nave.door = Some(DARK_WOOD);
-    nave.door_at = Some([0.38, 0.62, 0.42]);
+    // The door's head stays below the window band's sill (0.38 of the wall), and the
+    // diamond sits in the plain strip above the band's head (0.78), under the gable.
+    nave.door_at = Some([0.35, 0.65, 0.35]);
     nave.emblem = Some(Emblem {
         shape: Shape::Diamond,
         colour: GOLD,
-        at: [0.5, 0.74],
-        size: 0.17,
+        at: [0.5, 0.88],
+        size: 0.14,
     });
-    let aisle_depth = grid(&mut r.plan, 0.7, 0.9);
     let aisle_height = grid(&mut r.plan, 0.5, 0.65);
     let mut masses = vec![nave];
     for (u0, u1) in [(0.0, 0.15), (0.85, 1.0)] {
-        let mut aisle = mass(f, [u0, 0.2, u1, aisle_depth], aisle_height);
+        // Aisles run to the back wall, so the rear elevation has no cut-off notch.
+        let mut aisle = mass(f, [u0, 0.2, u1, 1.0], aisle_height);
         aisle.roof = Roof::Hip;
         aisle.ridge = Some(f.ridge(false));
         aisle.pitch = Some(0.22);
