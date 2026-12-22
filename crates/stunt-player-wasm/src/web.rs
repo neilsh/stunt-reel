@@ -4,12 +4,15 @@
     reason = "every error goes to JavaScript as a message string"
 )]
 
+use stunt_audio::music::{Action, MUSIC_GAIN, Playback, SongNow, Songs, render_order};
+use stunt_audio::sound::SoundBank;
 use stunt_core::flm::TIMELINE_HZ;
+use stunt_core::gtl::TimbreBank;
 use stunt_core::scene::FilmScene;
+use stunt_core::xmidi::read_song;
 use stunt_player::camera::{CameraChoice, PlayerCamera, hero_position};
 use stunt_player::events::{FilmEvent, next_cut, previous_cut, scene_events, stepped};
 use stunt_player::inspect::Inspection;
-use stunt_player::sound::{CueCursor, SoundBank};
 use stunt_render::pick::PickedObject;
 use stunt_render::{InsetId, Renderer};
 use stunt_scene::clock::{FilmClock, TickRange};
@@ -82,11 +85,12 @@ pub struct Player {
     inspector: Inspector,
     /// The loaded film's own samples.
     sounds: SoundBank,
-    cue_cursor: CueCursor,
-    /// The cues frames started since the page last took them, flat (see [`Self::take_cues`]).
-    cues: Vec<f32>,
-    /// The clock jumped or a film loaded since the page last asked: silence what plays.
-    sound_stop: bool,
+    /// The loaded film's own songs.
+    songs: Songs,
+    /// Goes up each time a load brings other songs, so the page drops those it rendered.
+    song_set: u32,
+    /// Which cues and song the clock has reached, and what the page has yet to do for them.
+    playback: Playback,
     /// The preview strip's canvases and their insets, while the strip is open.
     previews: Previews,
 }
@@ -162,9 +166,9 @@ impl Player {
             size,
             inspector: Inspector::Off,
             sounds: SoundBank::default(),
-            cue_cursor: CueCursor::default(),
-            cues: Vec::new(),
-            sound_stop: false,
+            songs: Songs::default(),
+            song_set: 0,
+            playback: Playback::default(),
             previews: Previews::default(),
         })
     }
@@ -349,19 +353,8 @@ impl Player {
             reason = "the clock's tick is a film tick, never negative"
         )]
         let whole_tick = self.clock.tick().floor() as u32;
-        let (cues, wrapped) = self.cue_cursor.advance(scene.timeline(), whole_tick);
-        if wrapped {
-            self.cues.clear();
-            self.sound_stop = true;
-        }
-        for cue in cues {
-            self.cues.extend([
-                f32::from(cue.sample_id),
-                f32::from(cue.channel),
-                cue.volume,
-                f32::from(u8::from(cue.looped)),
-            ]);
-        }
+        self.playback
+            .frame(scene.timeline(), &self.songs, whole_tick);
         let tick = self.clock.tick();
         // A chosen film camera builds its frame from its own eye, so its terrain order and
         // actor distances follow it; an empty slot falls back to the film's frame. The
@@ -595,17 +588,113 @@ impl Player {
         self.stop_sound();
     }
 
-    /// The sound cues frames started since the last call, four numbers each: the sample's
-    /// chunk id (for [`Self::sound_samples`]), the mixer channel (0 or 1; a cue replaces what
-    /// plays on its channel), the gain (0 to 1) and 1 when it loops until replaced, else 0.
-    pub fn take_cues(&mut self) -> Vec<f32> {
-        std::mem::take(&mut self.cues)
+    /// What the sound voices must do since the last call, six numbers each, in order:
+    /// `[0, slot]` stops slot 0's or 1's sample; `[1, id, slot, gain, looped]` plays sample
+    /// `id` on a slot (see [`Self::sound_samples`]); `[2]` stops the song; and
+    /// `[3, id, percent, looped, offset, length]` plays a song (see [`Self::song_now`]).
+    pub fn take_sound_actions(&mut self) -> Vec<f32> {
+        let mut out = Vec::new();
+        for action in self.playback.take_actions() {
+            let mut six = [0.0; 6];
+            match action {
+                Action::StopSample { slot } => six[1] = f32::from(slot),
+                Action::StartSample {
+                    id,
+                    slot,
+                    gain,
+                    looped,
+                } => {
+                    six = [
+                        1.0,
+                        f32::from(id),
+                        f32::from(slot),
+                        gain,
+                        f32::from(u8::from(looped)),
+                        0.0,
+                    ];
+                }
+                Action::StopSong => six[0] = 2.0,
+                Action::StartSong(song) => {
+                    six[0] = 3.0;
+                    six[1..].copy_from_slice(&song_numbers(song));
+                }
+            }
+            out.extend(six);
+        }
+        out
     }
 
     /// True once after the clock jumps, wraps to the film's start or a film loads: every
-    /// sound playing should stop.
+    /// sound playing should stop, before [`Self::take_sound_actions`] is carried out.
     pub fn take_sound_stop(&mut self) -> bool {
-        std::mem::take(&mut self.sound_stop)
+        self.playback.take_stop()
+    }
+
+    /// Queues the song that should be sounding, from its offset: for sound turned on mid-film,
+    /// and a frame longer than the film clock was advanced by.
+    pub fn resume_sound(&mut self) {
+        if let Some(scene) = self.scene.as_ref() {
+            self.playback.resume(scene.timeline(), &self.songs);
+        }
+    }
+
+    /// The song that should be sounding at the last frame, as `[id, percent, looped, offset,
+    /// length]`: its offset and length in seconds of song, a looped one starting again at the
+    /// length. Empty when none should.
+    #[must_use]
+    pub fn song_now(&self) -> Vec<f32> {
+        self.playback
+            .song_now()
+            .map_or_else(Vec::new, |song| song_numbers(song).to_vec())
+    }
+
+    /// The loaded film's songs to render, `[id, percent]` each: the one sounding at the clock
+    /// first, then the rest in film order from there.
+    #[must_use]
+    pub fn song_order(&self) -> Vec<u32> {
+        let Some(scene) = self.scene.as_ref() else {
+            return Vec::new();
+        };
+        #[expect(
+            clippy::cast_possible_truncation,
+            clippy::cast_sign_loss,
+            reason = "the clock's tick is a film tick, never negative"
+        )]
+        let now = self.clock.tick().floor() as u32;
+        render_order(scene.timeline(), &self.songs, now)
+            .into_iter()
+            .flat_map(|(id, percent)| [u32::from(id), percent])
+            .collect()
+    }
+
+    /// Changes when a load brings other songs, whose renders replace the ones held.
+    #[must_use]
+    pub fn song_set(&self) -> u32 {
+        self.song_set
+    }
+
+    /// The chunk of the playable song `id`, for [`render_film_song`]; empty for an unknown one.
+    #[must_use]
+    pub fn song_bytes(&self, id: u16) -> Vec<u8> {
+        self.songs.chunk(id).map_or_else(Vec::new, <[u8]>::to_vec)
+    }
+
+    /// The kit's timbre bank, for [`render_film_song`]; empty when it holds none.
+    #[must_use]
+    pub fn timbre_bytes(&self) -> Vec<u8> {
+        self.kit.timbres().map_or_else(Vec::new, <[u8]>::to_vec)
+    }
+
+    /// Whether the loaded film has a song that can play.
+    #[must_use]
+    pub fn has_songs(&self) -> bool {
+        !self.songs.is_empty()
+    }
+
+    /// The gain a rendered song plays at, beside the samples at their cue gains.
+    #[must_use]
+    pub fn music_gain() -> f32 {
+        MUSIC_GAIN
     }
 
     /// The chunk ids of the loaded film's playable samples, ascending.
@@ -632,14 +721,16 @@ impl Player {
         stunt_core::sound::SAMPLE_RATE_HZ
     }
 
-    /// `[playable, total]`: how many of the loaded film's sound cues have a sample in its
-    /// archive, and how many cues it has.
+    /// `[playable, total]`: how many of the loaded film's sound cues have a sample or a song
+    /// that can play, and how many cues it has.
     #[must_use]
     pub fn sound_cue_counts(&self) -> Vec<u32> {
-        let (playable, total) = self
-            .scene
-            .as_ref()
-            .map_or((0, 0), |scene| self.sounds.playable(scene.timeline()));
+        let (playable, total) = self.scene.as_ref().map_or((0, 0), |scene| {
+            let timeline = scene.timeline();
+            let cues = timeline.cues_between(0, timeline.total_ticks().saturating_add(1));
+            let (samples, total) = self.sounds.playable(timeline);
+            (samples + self.songs.playable(&cues), total)
+        });
         [playable, total]
             .into_iter()
             .map(|count| u32::try_from(count).unwrap_or(u32::MAX))
@@ -709,12 +800,10 @@ impl Player {
         true
     }
 
-    /// Drops the cues not yet taken and asks the page to silence what plays; the next frame
-    /// starts cues from where the clock is then.
+    /// Drops the actions not yet taken and asks the page to silence what plays; the next
+    /// frame resumes from where the clock is then.
     fn stop_sound(&mut self) {
-        self.cue_cursor.reset();
-        self.cues.clear();
-        self.sound_stop = true;
+        self.playback.reset();
     }
 
     /// Plays `film` in `look` from its start. On failure the previous film keeps playing and
@@ -749,6 +838,13 @@ impl Player {
                     .all
                     .as_deref()
                     .map_or_else(SoundBank::default, SoundBank::from_all);
+                let songs = film.all.as_deref().map_or_else(Songs::default, |all| {
+                    Songs::from_all(all, self.kit.timbres().is_some())
+                });
+                if songs != self.songs {
+                    self.song_set = self.song_set.wrapping_add(1);
+                    self.songs = songs;
+                }
                 self.stop_sound();
                 self.scene = Some(scene);
                 self.renderer = Some(renderer);
@@ -846,6 +942,31 @@ impl Player {
         renderer.set_picking(scene, self.inspector != Inspector::Off);
         Ok(renderer)
     }
+}
+
+/// A song as the page takes it: `[id, percent, looped, offset, length]`.
+fn song_numbers(song: SongNow) -> [f32; 5] {
+    #[expect(clippy::cast_precision_loss, reason = "a percent")]
+    let percent = song.volume_percent as f32;
+    [
+        f32::from(song.id),
+        percent,
+        f32::from(u8::from(song.looped)),
+        song.offset,
+        song.length,
+    ]
+}
+
+/// Renders the song chunk `song` on the timbre bank `bank` as mono PCM at `rate_hz`, at
+/// `volume_percent` of its own volume, for the page's song worker; empty when either does not
+/// read.
+#[wasm_bindgen]
+#[must_use]
+pub fn render_film_song(song: &[u8], bank: &[u8], volume_percent: u32, rate_hz: u32) -> Vec<f32> {
+    let (Ok(song), Ok(bank)) = (read_song(song), TimbreBank::parse(bank)) else {
+        return Vec::new();
+    };
+    stunt_audio::render_song(&song, &bank, volume_percent, rate_hz)
 }
 
 /// Open models the worker fitted, held until [`FittedModels::encode`] encodes them for the page.

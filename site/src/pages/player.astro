@@ -258,9 +258,10 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
         A film's own custom shape with no <code>.ALL</code> to draw it from shows as a plain box.
         Shapes switches between whichever of these a film can take.
         The island comes from the free <em>Stunt Island</em> demo's <code>PLAYONE.EXE</code>, which the page downloads.</p>
-      <p>Sound: press Sound to hear a film's own sound effects, from its <code>.ALL</code> archive, at the film's cue times; pitch follows the playback speed, where the original plays sound only at normal speed.
-        The demo's CTRY and INTRO films play silent, since their archives keep no digital samples; drop a film built with digital sound to hear one.
-        Music is not played.</p>
+      <p>Sound: press Sound to hear a film's own sound effects and music, from its <code>.ALL</code> archive, at the film's cue times; speed and pitch follow the playback speed, where the original plays sound only at normal speed.
+        A seek starts the song that would be playing where it would be.
+        The music is our version of the game's AdLib driver on an emulated chip.
+        The demo's CTRY and INTRO films have music and no effects, since their archives keep no digital samples; drop a film built with digital sound to hear effects.</p>
       <p><strong>Browsers:</strong> needs WebGPU; tested in desktop Chrome, and other Chromium browsers such as Edge should work.
         Where WebGPU lacks the <code>clip-distances</code> feature, as Firefox 162 did on a Windows laptop tested, the player switches to a shader variant that does without it, so Firefox on Windows should run it (not yet checked there) (<a href="https://github.com/neilsh/stunt-reel/issues/2136">#2136</a>); <code>?noclip</code> in the address forces that variant.
         On Linux Firefox ran it on a software GPU, with <code>dom.webgpu.enabled</code> and <code>gfx.webgpu.ignore-blocklist</code> set in <code>about:config</code>.

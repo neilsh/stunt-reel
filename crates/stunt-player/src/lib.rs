@@ -6,4 +6,3 @@
 pub mod camera;
 pub mod events;
 pub mod inspect;
-pub mod sound;
