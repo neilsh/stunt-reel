@@ -53,7 +53,9 @@ SCRATCH = REPO_ROOT / "build" / "scratch" / "modern-bench"
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--out", type=dataroot.data_path_arg, help="folder to write into")
     parser.add_argument("--films", default="", help="comma-separated references.toml rows")
     parser.add_argument("--variants", default="", help="comma-separated variant names")

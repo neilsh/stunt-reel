@@ -122,7 +122,9 @@ def check_archives() -> str | None:
 
 def main(argv: list[str] | None = None) -> int:
     """Print one line per check and return 1 when a required one is missing."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
         "--cloud",
         action="store_true",

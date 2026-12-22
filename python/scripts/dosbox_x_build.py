@@ -6,6 +6,8 @@ and installs `src/dosbox-x` at `<cache>/dosbox-x/<version>/dosbox-x`, where
 `stunt_reel.dbx.boot.dosbox_x_exe` finds it. It skips the build when that binary is there and
 its stamp names the pinned commit. Upstream publishes no Linux binary to pin by checksum, so
 the tag's commit is the pin. Exits 0 when the binary is in place, 1 when a step failed.
+
+A build takes about 6 minutes on 4 CPUs.
 """
 
 from __future__ import annotations
@@ -71,7 +73,9 @@ def build(out: Path) -> None:
 
 def main(argv: list[str] | None = None) -> int:
     """Build unless current; see the module docstring for the exit codes."""
-    parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--force", action="store_true", help="rebuild even when current")
     args = parser.parse_args(sys.argv[1:] if argv is None else argv)
     if platform.system() != "Linux":

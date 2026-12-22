@@ -25,7 +25,9 @@ if TYPE_CHECKING:
 
 
 def main(argv: Sequence[str] | None = None, root: Path | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("film", help="film slug, e.g. vault-ctry")
     parser.add_argument("run", type=dataroot.data_path_arg, help="the finished capture directory")
     args = parser.parse_args(argv)

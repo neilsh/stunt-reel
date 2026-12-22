@@ -145,6 +145,7 @@ pub(super) fn white_house(b: Box3, budget: &mut Budget, m: &mut Model) {
         [1.0, 0.05, 1.0],
         swatch::GRASS,
     );
+    m.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
     if let Some(piece) = part(b, [0.20, 0.05, 0.30], [0.80, 0.58, 0.70]) {
         let panes = windows(swatch::GLASS.lighter(0.15), 3, 9, 0.06);
         for face in [BoxFace::N, BoxFace::S] {
@@ -258,6 +259,7 @@ pub(super) fn la_coliseum(b: Box3, budget: &mut Budget, m: &mut Model) {
         [1.0, 1.0],
         swatch::GRASS,
     );
+    m.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
     let track = |half: [f32; 2]| loop_at(b, half, 0.10);
     add(
         m,
@@ -265,6 +267,7 @@ pub(super) fn la_coliseum(b: Box3, budget: &mut Budget, m: &mut Model) {
         strip(&track([0.27, 0.41]), &track([0.22, 0.36])),
         TRACK,
     );
+    m.ground(GroundKind::Sand, |c| c == TRACK.0);
     add(
         m,
         budget,

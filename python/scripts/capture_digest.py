@@ -135,7 +135,9 @@ def report(
 
 
 def main(argv: Sequence[str] | None = None, root: Path | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("film", nargs="?", help="film slug, e.g. vault-ctry")
     parser.add_argument(
         "--dir", type=dataroot.data_path_arg, help="a capture directory instead of a film slug"

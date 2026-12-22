@@ -71,7 +71,9 @@ def branch_violations(repo: Path, base: str | None = None) -> list[FrozenViolati
 
 
 def main(argv: Sequence[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
         "--branch",
         action="store_true",
