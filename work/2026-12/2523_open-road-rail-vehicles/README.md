@@ -25,8 +25,7 @@ It also graded `0x4158`, which this follow-up does not change, `wrong-look` for 
 
 PR C's rounds, on the 27 rail and special ids:
 
-`final34-blind-grades.csv` (seed from `final34-blind-key.csv`, fresh Opus `sheet-grader`, 2026-12-22) is the last blind round of PR C, on the designs after Neil's sheet comments: 27 `ok`.
-One change came after its draw: the level faces of the motorcycle's jeans and the wagon's navy flags take slate, so they do not draw as water.
-`final31` to `final33` (27 `ok` each) graded earlier designs.
+`final35-blind-grades.csv` (seed from `final35-blind-key.csv`, fresh Opus `sheet-grader`, 2026-12-22) is the last blind round of PR C, drawn at `f1e766e6`: 27 `ok`.
+`final31` to `final34` (27 `ok` each) graded earlier designs.
 The grader varies between rounds: rows it passed in one round it has graded `too-close` or `wrong-look` in the next with the same design (the journal lists them).
 The three earlier PR C rounds are not saved: round 1 had four `too-close` rows (the saucers), round 2 three `wrong-look` rows and one `too-close`, round 3 three `too-close`; each was fixed by changing the saucer's airframe (twelve sides, blade fins, an antenna, a pilot on a collar, rim lights), not its colours.
