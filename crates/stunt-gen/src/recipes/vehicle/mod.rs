@@ -538,7 +538,7 @@ mod tests {
             ),
             recipe_case(
                 "police-sedan",
-                r#"{ kind = "sedan", paint = "white", trim = "navy_grey", features = ["light_bar"] }"#,
+                r#"{ kind = "sedan", paint = "white", trim = "black", features = ["cruiser", "light_bar"] }"#,
             ),
             recipe_case(
                 "tow-truck",
@@ -581,7 +581,7 @@ mod tests {
             recipe_case("military-van", r#"{ kind = "van", paint = "olive" }"#),
             recipe_case(
                 "swat-van",
-                r#"{ kind = "van", paint = "white", trim = "blue", features = ["light_bar"] }"#,
+                r#"{ kind = "van", paint = "white", trim = "black", features = ["light_bar"] }"#,
             ),
             recipe_case(
                 "tan-pickup-light-bar",
@@ -648,10 +648,7 @@ mod tests {
                 "lowboy-truck",
                 r#"{ kind = "truck", paint = "olive", features = ["lowboy"] }"#,
             ),
-            recipe_case(
-                "ambulance-truck",
-                r#"{ kind = "truck", paint = "olive", features = ["box", "mark"] }"#,
-            ),
+            recipe_case("plain-van", r#"{ kind = "van", paint = "white" }"#),
             recipe_case(
                 "postal-van",
                 r#"{ kind = "van", paint = "white", trim = "blue", features = ["stripes", "postal_emblem"] }"#,
@@ -773,24 +770,75 @@ mod tests {
         assert!(red_tail > 0, "red tail lamps at -x");
     }
 
+    /// Every kind, built as one of its rows, stands on the floor, and each wheeled kind's tyres
+    /// reach it; the tracked dozer has no tyres.
     #[test]
     fn every_wheel_touches_the_ground() {
-        for params in [
-            row_params(Kind::Sedan, Paint::Grey, None, Vec::new()),
-            row_params(Kind::TowTruck, Paint::Grey, Some(Paint::Green), Vec::new()),
+        let rows = [
+            row_params(
+                Kind::Sedan,
+                Paint::White,
+                Some(Paint::Black),
+                vec![Feature::Cruiser, Feature::LightBar],
+            ),
+            row_params(Kind::Wagon, Paint::Sage, None, Vec::new()),
+            row_params(Kind::Limo, Paint::Black, None, Vec::new()),
+            row_params(Kind::Sports, Paint::Red, None, Vec::new()),
+            row_params(Kind::Supercar, Paint::Tan, None, Vec::new()),
+            row_params(Kind::Van, Paint::White, None, Vec::new()),
+            row_params(
+                Kind::StepVan,
+                Paint::White,
+                Some(Paint::Red),
+                vec![Feature::RoofMark],
+            ),
+            row_params(
+                Kind::Motorhome,
+                Paint::White,
+                Some(Paint::Maroon),
+                vec![Feature::Stripes],
+            ),
+            row_params(Kind::Jeep, Paint::Olive, None, Vec::new()),
+            row_params(
+                Kind::FoodTruck,
+                Paint::White,
+                Some(Paint::Black),
+                vec![Feature::Open],
+            ),
+            row_params(
+                Kind::Pickup,
+                Paint::Tan,
+                None,
+                vec![Feature::LightBar, Feature::Jib],
+            ),
+            row_params(
+                Kind::Bus,
+                Paint::Yellow,
+                Some(Paint::Black),
+                vec![Feature::Stripes],
+            ),
             row_params(
                 Kind::Truck,
                 Paint::Tan,
                 None,
                 vec![Feature::Box, Feature::SlopedRoof],
             ),
+            row_params(Kind::Truck, Paint::Olive, None, vec![Feature::Flatbed]),
+            row_params(Kind::Truck, Paint::Olive, None, vec![Feature::Lowboy]),
+            row_params(Kind::Semi, Paint::Red, Some(Paint::Tan), Vec::new()),
+            row_params(Kind::TowTruck, Paint::Grey, Some(Paint::Green), Vec::new()),
             row_params(
                 Kind::MonsterTruck,
                 Paint::Blue,
                 Some(Paint::Red),
                 vec![Feature::LightBar],
             ),
-        ] {
+            row_params(Kind::Tractor, Paint::Red, None, Vec::new()),
+            row_params(Kind::Combine, Paint::Olive, Some(Paint::Grey), Vec::new()),
+            row_params(Kind::Backhoe, Paint::Ochre, None, Vec::new()),
+            row_params(Kind::Dozer, Paint::Tan, Some(Paint::Grey), Vec::new()),
+        ];
+        for params in rows {
             let mesh = mesh_for(&params, [2.0, 1.5, 4.5], 2000);
             let mut lowest = f32::INFINITY;
             let mut tyre_at_floor = false;
@@ -804,7 +852,7 @@ mod tests {
             }
             assert!(lowest.abs() < 1e-4, "{:?} lowest y {lowest}", params.kind);
             assert!(
-                tyre_at_floor,
+                tyre_at_floor || params.kind == Kind::Dozer,
                 "{:?} has tyre vertices on the floor",
                 params.kind
             );

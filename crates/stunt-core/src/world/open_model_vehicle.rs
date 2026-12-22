@@ -1319,13 +1319,13 @@ mod tests {
     #[test]
     fn a_bad_name_has_no_mesh() {
         for name in [
-            "vehicle:sedan",
-            "vehicle:sedan:grey",
-            "vehicle:limo:grey",
-            "vehicle:sedan:pink",
+            "vehicle:sports",
+            "vehicle:sports:pink",
             "vehicle:hovertank:grey",
-            "vehicle:sedan:grey:x",
-            "car:sedan:grey",
+            "vehicle:sports:grey:x",
+            // A kind the stunt-gen vehicle recipe replaced is retired.
+            "vehicle:sedan:grey",
+            "car:sports:grey",
         ] {
             assert!(vehicle_mesh(name).is_none(), "{name}");
         }
