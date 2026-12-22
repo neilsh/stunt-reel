@@ -997,7 +997,7 @@ mod tests {
                 budget: 2000,
             };
             let d = design(&p, &site);
-            let [block, bay, wing] = &d.masses[..] else {
+            let [block, bay, wing] = &*d.masses else {
                 panic!("seed {seed}: expected a block, a bay and a wing");
             };
             assert_eq!(block.symbol, Some(Symbol::Star), "seed {seed}");
@@ -1021,7 +1021,7 @@ mod tests {
                 budget: 2000,
             };
             let d = design(&p, &site);
-            let [left, middle, right] = &d.masses[..] else {
+            let [left, middle, right] = &*d.masses else {
                 panic!("seed {seed}: expected three units");
             };
             assert!(

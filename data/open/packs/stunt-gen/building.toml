@@ -506,7 +506,7 @@ params = { kind = "barn", front = "n" }
 [[recipe]]
 id = 0x0640                    # soundstage (kind-based, #2565)
 recipe = "building"
-seed = 1611
+seed = 1614
 params = { kind = "soundstage" }
 
 [[recipe]]
