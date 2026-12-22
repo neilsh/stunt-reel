@@ -1,4 +1,4 @@
-"""The superset-all command: which files it takes, the archive it predicts, the build it runs."""
+"""The film:archive superset command: which files it takes, the archive it predicts, the build it runs."""
 
 from __future__ import annotations
 

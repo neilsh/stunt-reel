@@ -119,7 +119,7 @@ Film lengths are the authored totals from `mise run flm-events`.
   It wrote `COUNT.ALL` within a minute but neither build left graphics mode in 15 minutes.
   The patched build never returned on `EXIT` or `EXIT2` (4 runs, the archive complete and unchanged for 60 s); the unpatched one returned on `EXIT` (27 s) and on one of two `EXIT2` runs (29 s).
   Both returned on `BIGMAN` (476 s, 514 s).
-  `make-all` waits for text mode, so before the hang policy it reported these as timeouts and discarded a good archive ([`../makeone-exe/driving.md`](../makeone-exe/driving.md) item 6).
+  `film:archive make` waits for text mode, so before the hang policy it reported these as timeouts and discarded a good archive ([`../makeone-exe/driving.md`](../makeone-exe/driving.md) item 6).
 
 * **Two retail films play only on the unpatched build with their shipped archive.**
   `[Bounded Observation]`, 2026-11-01.
@@ -278,7 +278,7 @@ Patch #3's film-sound dispatch also has no type-1 path: the entry is a bare `ret
 3. Which films, if any, play on one `PLAYONE` build only when given the archive that build's `MAKEONE` writes?
    Generating both archives for the films whose resources the patch replaced (sprites, the two sound banks) would test SI Central's claim directly.
 4. What `MAKEONE` waits for when it stays in graphics mode after writing the archive (`COUNT`, `EXIT` patched).
-   A screen read at that point would show whether it is a prompt; `make-all` now accepts an archive unchanged for 60 s after the timeout (a MAKEONE hang) and records `returned_to_dos: false`, so the cause no longer blocks it. ([#76](https://github.com/neilsh/stunt-reel/issues/76))
+   A screen read at that point would show whether it is a prompt; `film:archive make` now accepts an archive unchanged for 60 s after the timeout (a MAKEONE hang) and records `returned_to_dos: false`, so the cause no longer blocks it. ([#76](https://github.com/neilsh/stunt-reel/issues/76))
 5. Does the Easy/Hard flight model change how a film plays back?
    `SINEW.TXT` describes it as a flying change; whether `PLAYONE` replays recorded positions (no effect) or re-simulates (an effect) decides whether film choice by build is about physics or about something else.
 6. The batch survey ran the patched build for every `siarchive/Films/NewPLAY/` film, whose folder ships Patch #3's `PLAYONE.EXE`, except the films in a hand-kept list, `UNPATCHED_CAPTURES` (`vault-intro`, `vault-tod`), which it captured with `--game-root builds/unpatched`; the capture lifecycle ([`capture_run.py`](../../python/stunt_reel/capture_run.py)) now defaults every film to `builds/patch3`, follows the film's `references.toml` row, and retries a stall on `builds/unpatched` ([`capture-dosbox-automation.md`](capture-dosbox-automation.md) § 4.7).

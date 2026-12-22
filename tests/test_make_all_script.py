@@ -1,4 +1,4 @@
-"""The make-all command: ids, refusals, validation and what gets published."""
+"""The film:archive make command: ids, refusals, validation and what gets published."""
 
 from __future__ import annotations
 
@@ -334,7 +334,7 @@ def _stored_meta(slug: str = "vault-ctry") -> ArchiveMeta:
 
 
 def _publish(script: Any, monkeypatch: pytest.MonkeyPatch, film: Path, game_root: Path) -> Path:
-    """Runs make-all once with the fixture's no-op extract; returns the stored archive."""
+    """Runs film:archive make once with the fixture's no-op extract; returns the stored archive."""
     launch, _state = makeone_launcher(text_after=1, archive=ARCHIVE)
     assert script.run(_args(script, monkeypatch, film, game_root), launch) == 0
     (directory,) = _archives()

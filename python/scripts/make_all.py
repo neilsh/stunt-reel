@@ -304,7 +304,7 @@ def run(
 
 
 def main(argv: list[str] | None = None, prog: str | None = None) -> int:
-    """Run one make-all and terminate the emulator."""
+    """Run one film:archive make and terminate the emulator."""
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
     args = parse_args(argv, prog)
     if dataroot.require_corpus_or_report("mise run film:archive -- make") is None:

@@ -1,4 +1,4 @@
-"""The pad-all command: chunks added from another archive, inert padding, ids and refusals."""
+"""The film:archive pad command: chunks added from another archive, inert padding, ids and refusals."""
 
 from __future__ import annotations
 
