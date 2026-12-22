@@ -1,0 +1,19 @@
+# Power lines and suspension cables (#2353), the `line` recipe.
+# Three sample rows: `0x02ED` a bridge's main cable span, `0x05AD` a power-line span and `0x05AE`
+# the pole that ends a line. Colours, pieces and places were picked by eye from prop-sheet
+# pictures of the shapes; no geometry taken from them.
+
+[[recipe]]
+id = 0x02ED                    # suspension cable span with two hangers
+recipe = "line"
+params = { kind = "suspension_cable" }
+
+[[recipe]]
+id = 0x05AD                    # power-line span from an A-frame pole
+recipe = "line"
+params = { kind = "power_span" }
+
+[[recipe]]
+id = 0x05AE                    # guyed end pole
+recipe = "line"
+params = { kind = "end_pole" }
