@@ -7,14 +7,6 @@ targets = [
 [advisories]
 version = 2
 yanked = "deny"
-# ttf-parser is reachable only through winit 0.30's Wayland decorations (sctk-adwaita)
-# and has no safe upgrade; tracked upstream at
-# https://github.com/harfbuzz/ttf-parser/issues/217 (RUSTSEC-2026-0192).
-# Last checked 2026-12-22: ttf-parser 0.25.1 is still locked and the advisory lists no patched
-# version; re-check by 2027-03-22. cargo-deny 0.22.3 reports this unmaintained transitive crate
-# with `unmaintained` set to "all" or "transitive", not at the default used here, so for now the
-# entry matches nothing and a run warns advisory-not-detected.
-ignore = ["RUSTSEC-2026-0192"]
 
 # python/scripts/python_deps.py reads this list for Python too (ADR 0073).
 [licenses]
