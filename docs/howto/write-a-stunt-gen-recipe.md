@@ -90,7 +90,7 @@ params = { kind = "footbridge" }
   A local constant is allowed only for a per-prop likeness colour or a colour no role names, with a comment saying why.
   Vary with `swatch::X.darker(..)`/`.lighter(..)` or row values.
   Add a role when a second recipe needs it.
-  Never put blue on a level face unless it is water: a level face below the eye in a water-ramp blue (entries 136-143) draws as rippling water in the modern look.
+  A level face below the eye in a water-ramp blue (entries 136-143) draws as rippling water in the modern look, so mark it with `Model::ground`: `GroundKind::Water` for water, `GroundKind::Plain` for paint ([ground](../open-models/README.md#ground)).
 
 ## 5. Write the recipe
 
