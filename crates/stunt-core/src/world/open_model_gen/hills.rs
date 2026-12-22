@@ -165,8 +165,8 @@ const STONE: Paint = Paint {
 /// A snow cap: the white signs' ramp.
 const CAP: Paint = Paint {
     base: 48,
-    dim: 12,
-    bright: 15,
+    dim: 8,
+    bright: 11,
 };
 
 /// Brown mountain rock: the brown ramp's light levels (its dark levels read olive).
