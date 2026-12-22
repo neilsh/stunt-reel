@@ -14,7 +14,7 @@ The export holds only this repository's open models, never game shapes.
    ```
 
    Several ids stand side by side in the order given.
-   The export refuses the weapon models it knows, such as tanks, guns, missiles and warships.
+   The export refuses the weapon models it knows, such as tanks, guns, missiles, rockets, warships and combat aircraft.
 2. In a Claude session, ask it to create a 3D Builds artifact and publish that folder's `project/` files into it.
 3. Open the artifact, then spin, measure, or select a spot and comment.
 

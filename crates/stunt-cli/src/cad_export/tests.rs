@@ -158,7 +158,7 @@ fn committed_open_models_export_closed_meshes() {
         .palette
         .as_ref()
         .map_or(MODE_13H_PALETTE, |p| p.apply(&MODE_13H_PALETTE));
-    for id in [0x0351, 0x03E7, 0x021C, 0x05C5, 0x3D10, 0x7F02] {
+    for id in [0x0351, 0x03E7, 0x021C, 0x05C5, 0x3D10, 0x7F11] {
         let prop = open.lookup(id, Role::Actor).expect("a prop");
         let meshes = colour_meshes(solid_triangles(&open_model_shape(&prop), &palette));
         assert!(!meshes.is_empty(), "{id:04X}");
@@ -184,8 +184,12 @@ fn a_plate_closes_over_an_edge_three_faces_share() {
 #[test]
 fn a_weapon_model_is_refused() {
     let out = std::env::temp_dir().join(format!("cad-export-weapon-{}", std::process::id()));
-    // A bomb, a ship's bow section, a gun-pit bunker and a tank monument.
-    for id in ["0x3E07", "0x032F", "0x046D", "0x400F"] {
+    // A bomb, a ship's bow section, two gun-pit bunkers, a tank monument, two rockets, a car
+    // with a roof gun and two combat aircraft.
+    for id in [
+        "0x3E07", "0x032F", "0x046D", "0x046E", "0x400F", "0x05AB", "0x3E1D", "0x3E13", "0x7F02",
+        "0x7F0F",
+    ] {
         let args = ["--ids", id, "--out", out.to_str().unwrap()].map(String::from);
         let error = run(args).unwrap_err();
         assert!(error.contains("weapon"), "{id}: {error}");
