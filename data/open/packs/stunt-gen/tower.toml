@@ -2,7 +2,7 @@
 # Fallback `generated` rows stay in `data/open/props/` until the legacy generators are retired.
 
 [[recipe]]
-id = 0x0578                    # offshore platform: deck on legs, derrick, hut, helideck
+id = 0x0578                    # offshore platform: deck on legs, derrick, hut, helipad, flag
 recipe = "tower"
 yaw = 0
 params = { kind = "oil_rig" }

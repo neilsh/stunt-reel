@@ -78,7 +78,7 @@ pub enum Kind {
     PylonFrame,
     /// An olive tower wall pierced high up, with buttresses on both faces.
     TowerWall,
-    /// A grey stone viaduct section along `z`: two piers, an arch and two half arches.
+    /// A grey viaduct section along `z`: a thin deck on many posts and splayed braces.
     Viaduct,
 }
 
@@ -396,7 +396,7 @@ impl Recipe for Bridge {
                 m,
             ),
             Kind::TowerWall => bridge_towers::tower_wall(bounds, site.detail(), &mut budget, m),
-            Kind::Viaduct => bridge_towers::viaduct(bounds, site.detail(), &mut budget, m),
+            Kind::Viaduct => bridge_towers::viaduct(bounds, &mut budget, m),
         }
     }
 
@@ -2490,12 +2490,12 @@ mod tests {
     }
 
     #[test]
-    fn the_viaduct_arch_is_open_between_solid_piers() {
+    fn the_viaduct_is_open_between_its_posts() {
         let size = [4.0, 6.9, 17.2];
         let mesh = built(VIADUCT_ROW, size);
         let across = |z: f32| segment_hits(&mesh, [-3.0, 2.0, z], [3.0, 2.0, z]);
-        assert!(!across(0.0), "the middle arch is blocked");
-        assert!(across(-4.6) && across(4.6), "a pier is missing");
+        assert!(!across(0.0), "the middle span is blocked");
+        assert!(across(-6.0) && across(6.0), "a long post is missing");
     }
 
     #[test]

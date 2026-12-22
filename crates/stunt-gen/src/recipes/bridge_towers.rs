@@ -2,10 +2,7 @@
 //!
 //! All three build in the final box orientation: the A-frame pylon and the tower wall are long in
 //! `x` with their faces across `z`, so a road passes through them along `z`, and the viaduct
-//! section runs along `z` with half arches at its ends, so sections placed end to end join into
-//! whole arches.
-
-use core::f32::consts::{FRAC_PI_2, PI};
+//! section runs along `z`, a deck on thin posts and splayed braces along both edges.
 
 use crate::parts::arcade::{Arcade, Head, arcade};
 use crate::parts::cable::strut;
@@ -21,10 +18,10 @@ const OLIVE_STONE: Colour = Colour::hex(0x6a_6a_3a);
 const OLIVE_BASE: Colour = Colour::hex(0x5e_5e_34);
 /// The tower wall's dark cap band.
 const OLIVE_CAP: Colour = Colour::hex(0x4a_4a_2a);
-/// The viaduct's warm grey stone.
-const STONE: Colour = Colour::hex(0x9c_94_90);
-/// The viaduct's darker plinths and coping.
-const STONE_DARK: Colour = Colour::hex(0x7e_76_74);
+/// The viaduct's dark grey posts and braces.
+const STRUT_GREY: Colour = Colour::hex(0x6a_60_5e);
+/// The viaduct's darker deck.
+const DECK_GREY: Colour = Colour::hex(0x56_50_50);
 
 /// Adds `solid` in `colour`, flat-shaded, to `m` when `budget` can pay for it.
 fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
@@ -132,77 +129,43 @@ pub(super) fn tower_wall(b: Box3, detail: Detail, budget: &mut Budget, m: &mut M
     }
 }
 
-/// The points of an elliptic arc about `centre` (`z`, `y` shares) with radii `radii`, from angle
-/// `from` to angle `to` in `chords` steps.
-fn arc(centre: [f32; 2], radii: [f32; 2], from: f32, to: f32, chords: u16) -> Vec<[f32; 2]> {
-    (0..=chords)
-        .map(|k| {
-            let a = from + (to - from) * f32::from(k) / f32::from(chords);
-            [
-                centre[0] + radii[0] * a.cos(),
-                centre[1] + radii[1] * a.sin(),
-            ]
-        })
-        .collect()
-}
-
-/// A viaduct section: a deck on two piers with an elliptic arch between them and a half arch
-/// beyond each, parapets along both sides.
-pub(super) fn viaduct(b: Box3, detail: Detail, budget: &mut Budget, m: &mut Model) {
-    const DECK_Y: f32 = 0.84;
-    const SPRING: f32 = 0.34;
-    const PIERS: [[f32; 2]; 2] = [[0.17, 0.29], [0.71, 0.83]];
-    let chords = u16::try_from((detail.facets / 2).max(2)).unwrap_or(2);
-    let [[a0, a1], [c0, c1]] = PIERS;
-    // The side elevation as (z, y) shares: under the deck, the left half arch, a pier, the
-    // middle arch, a pier and the right half arch.
-    let mut outline = vec![[0.0, DECK_Y]];
-    outline.extend(arc([0.0, SPRING], [a0, 0.36], FRAC_PI_2, 0.0, chords));
-    outline.extend([[a0, 0.0], [a1, 0.0]]);
-    outline.extend(arc(
-        [f32::midpoint(a1, c0), SPRING],
-        [(c0 - a1) * 0.5, 0.42],
-        PI,
-        0.0,
-        chords * 2,
-    ));
-    outline.extend([[c0, 0.0], [c1, 0.0]]);
-    outline.extend(arc([1.0, SPRING], [1.0 - c1, 0.36], PI, FRAC_PI_2, chords));
-    outline.push([1.0, DECK_Y]);
-
-    let points: Vec<[f32; 2]> = outline
-        .iter()
-        .map(|&[z, y]| {
-            let p = b.point_at([0.0, y, z]);
-            [p[1], p[2]]
-        })
-        .collect();
-    let span = b.point_at([0.08, 0.0, 0.0])[0]..b.point_at([0.92, 0.0, 0.0])[0];
-    if let Ok(profile) = Profile::poly(&points)
-        && let Ok(body) = Solid::extrude(&profile, Axis::X, span, Caps::Both)
-    {
-        add(m, budget, body, STONE);
+/// A viaduct section: a thin deck on posts of uneven depth along both edges, with a brace
+/// splayed from each end of a middle strut down to the foot of the longest post on its side.
+pub(super) fn viaduct(b: Box3, budget: &mut Budget, m: &mut Model) {
+    const DECK_Y: f32 = 0.91;
+    const STRUT_Y: f32 = 0.74;
+    // The posts of one half as (z share, foot height share), longest first.
+    const POSTS: [[f32; 2]; 4] = [[0.15, 0.0], [0.26, 0.24], [0.025, 0.46], [0.37, 0.58]];
+    // Half the width of a post along the deck and across it.
+    const HALF: [f32; 2] = [0.020, 0.028];
+    add_box(m, budget, b, [0.0, DECK_Y, 0.0], [1.0, 1.0, 1.0], DECK_GREY);
+    let width = b.width();
+    for [z, foot] in POSTS {
+        for z in [z, 1.0 - z] {
+            for x in [HALF[1], 1.0 - HALF[1]] {
+                add_box(
+                    m,
+                    budget,
+                    b,
+                    [x - HALF[1], foot, z - HALF[0]],
+                    [x + HALF[1], DECK_Y, z + HALF[0]],
+                    STRUT_GREY,
+                );
+            }
+        }
     }
-    add_box(
-        m,
-        budget,
-        b,
-        [0.0, DECK_Y, 0.0],
-        [1.0, 0.91, 1.0],
-        STONE_DARK,
-    );
-    // Pulled in a hair from the deck's edges, so the closed boxes share no edge.
-    for [x0, x1] in [[0.004, 0.07], [0.93, 0.996]] {
-        add_box(m, budget, b, [x0, 0.91, 0.002], [x1, 1.0, 0.998], STONE);
-    }
-    for [z0, z1] in PIERS {
-        add_box(
-            m,
-            budget,
-            b,
-            [0.02, 0.0, z0 - 0.012],
-            [0.98, 0.07, z1 + 0.012],
-            STONE_DARK,
-        );
+    for x in [0.04, 0.96] {
+        let mut member = |from: [f32; 2], to: [f32; 2]| {
+            let piece = strut(
+                b.point_at([x, from[1], from[0]]),
+                b.point_at([x, to[1], to[0]]),
+                width * 0.04,
+                STRUT_GREY,
+            );
+            m.try_add(budget, piece);
+        };
+        member([0.40, STRUT_Y], [0.19, 0.03]);
+        member([0.60, STRUT_Y], [0.81, 0.03]);
+        member([0.40, STRUT_Y], [0.60, STRUT_Y]);
     }
 }

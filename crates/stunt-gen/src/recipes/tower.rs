@@ -1,9 +1,9 @@
 //! Structural towers (#2338): a tank or a rig on legs.
 //!
 //! Each kind builds in the box's own orientation: the water tank is an open-topped blue shell
-//! under a conical roof on four splayed legs, and the oil rig is a deck on braced legs carrying
-//! a lattice derrick toward `+x`, a hut, a helideck and a flare boom. Kind is the only row
-//! parameter.
+//! under a conical roof on four splayed legs, and the oil rig is a grey deck on thin legs
+//! carrying a lattice derrick toward `+x`, a hut toward `-z`, and a red helipad and a flag
+//! toward `-x` and `+z`. Kind is the only row parameter.
 
 use core::f32::consts::{FRAC_PI_8, TAU};
 
@@ -27,7 +27,7 @@ pub struct Tower;
 pub enum Kind {
     /// A blue water tank under a conical roof on four splayed, ring-braced legs.
     WaterTank,
-    /// An offshore platform: a deck on braced legs with a derrick, hut, helideck and flare boom.
+    /// An offshore platform: a deck on thin legs with a derrick, hut, helipad and flag.
     OilRig,
 }
 
@@ -45,14 +45,16 @@ pub struct Params {
 const TANK: Colour = Colour::hex(0x2a_8a_d8);
 /// The tank's conical roof, a slate that does not draw as water.
 const TANK_ROOF: Colour = Colour::hex(0x6e_72_78);
-/// The legs, braces and flare boom.
+/// The legs, braces and flag pole of both kinds.
 const STEEL: Colour = Colour::hex(0x8a_8a_8a);
-/// The rig's brown deck.
-const DECK: Colour = Colour::hex(0x6a_50_48);
+/// The rig's grey deck.
+const DECK: Colour = Colour::hex(0x6e_64_60);
 /// The rig's light derrick.
 const DERRICK: Colour = Colour::hex(0xc8_c8_c8);
-/// The rig's helideck.
-const HELIDECK: Colour = Colour::hex(0x3a_5a_3a);
+/// The hut's tan walls.
+const HUT: Colour = Colour::hex(0xaa_82_5f);
+/// The hut's dull brown roof.
+const HUT_ROOF: Colour = Colour::hex(0x56_50_50);
 
 impl Recipe for Tower {
     const NAME: &'static str = "tower";
@@ -196,9 +198,9 @@ fn water_tank(b: Box3, budget: &mut Budget, m: &mut Model) {
     );
 }
 
-/// The oil rig: legs and deck, then derrick, hut, helideck, flare boom and braces.
+/// The oil rig: legs and deck, then derrick, hut, helipad and flag.
 fn oil_rig(b: Box3, budget: &mut Budget, m: &mut Model) {
-    const DECK_Y: [f32; 2] = [0.38, 0.51];
+    const DECK_Y: [f32; 2] = [0.31, 0.46];
     let width = b.width();
     for z in [0.15, 0.85] {
         let row = post_row(
@@ -206,7 +208,7 @@ fn oil_rig(b: Box3, budget: &mut Budget, m: &mut Model) {
             b.point_at([0.85, 0.0, z]),
             3,
             b.height() * DECK_Y[0],
-            width * 0.016,
+            width * 0.010,
             STEEL,
         );
         m.try_add(budget, row);
@@ -230,80 +232,75 @@ fn oil_rig(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [0.12, DECK_Y[1], 0.66],
-        [0.29, 0.63, 0.88],
-        swatch::WALL,
+        [0.25, DECK_Y[1], 0.04],
+        [0.37, 0.57, 0.23],
+        HUT,
     );
     if let Ok(top) = Box3::try_new(
-        b.point_at([0.11, 0.63, 0.65]),
-        b.point_at([0.30, 0.70, 0.89]),
+        b.point_at([0.24, 0.57, 0.03]),
+        b.point_at([0.38, 0.66, 0.24]),
     ) {
         let gable = roof(
             top,
             Roof::Gable,
             Plan::Rect,
-            true,
+            false,
             Side::S,
-            swatch::DARK_RED,
-            swatch::WALL,
+            HUT_ROOF,
+            HUT,
             8,
         );
         m.try_add(budget, gable.model);
     }
-    helideck(b, DECK_Y[1], budget, m);
+    helipad(b, DECK_Y[1], budget, m);
     member(
         m,
         budget,
         b,
-        [0.95, 0.48, 0.20],
-        [0.995, 0.70, 0.06],
-        width * 0.007,
+        [0.13, DECK_Y[1], 0.96],
+        [0.13, DECK_Y[1] + 0.075, 0.96],
+        width * 0.0012,
         STEEL,
     );
-    add_box(
-        m,
-        budget,
-        b,
-        [0.98, 0.69, 0.04],
-        [1.0, 0.75, 0.08],
-        swatch::RED,
-    );
-    // Cross braces on the two long sides, from each foot to the next leg's head.
-    for z in [0.15, 0.85] {
-        for [from, to] in [[0.15, 0.50], [0.85, 0.50]] {
-            member(
-                m,
-                budget,
-                b,
-                [from, 0.02, z],
-                [to, DECK_Y[0], z],
-                width * 0.006,
-                STEEL,
-            );
-        }
-    }
+    // A two-sided triangular pennant, pointing inward.
+    let pennant = [
+        b.point_at([0.13, DECK_Y[1] + 0.075, 0.96]),
+        b.point_at([0.13, DECK_Y[1] + 0.035, 0.96]),
+        b.point_at([0.13, DECK_Y[1] + 0.055, 0.90]),
+    ];
+    let mut flag = facing(&pennant, [1.0, 0.0, 0.0]);
+    flag.append(facing(&pennant, [-1.0, 0.0, 0.0]));
+    add(m, budget, flag, swatch::DARK_RED);
 }
 
-/// The helideck toward `-x` and `-z`: a green pad with a plain white ring.
-fn helideck(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
-    const CENTRE: [f32; 2] = [0.23, 0.28];
+/// The helipad toward `-x`, long in `z`: a red pad, with a white ring and `H` at its `+z` end.
+fn helipad(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
+    const CENTRE: [f32; 2] = [0.13, 0.74];
     add_box(
         m,
         budget,
         b,
-        [0.09, deck, 0.08],
-        [0.37, deck + 0.015, 0.48],
-        HELIDECK,
+        [0.06, deck, 0.50],
+        [0.20, deck + 0.004, 0.88],
+        swatch::DARK_RED,
     );
-    let [width, _, length] = b.size();
-    let radius = 0.14 * length;
-    let top = b.point_at([CENTRE[0], deck + 0.022, CENTRE[1]]);
+    let width = b.width();
+    let radius = 0.062 * width;
+    let top = b.point_at([CENTRE[0], deck + 0.006, CENTRE[1]]);
+    let at = |dx: f32, dz: f32| [top[0] + dx * radius, top[1], top[2] + dz * radius];
     let corners: [[f32; 3]; 8] = core::array::from_fn(|k| {
         let a = FRAC_PI_8 + TAU * k as f32 / 8.0;
-        [top[0] + radius * a.cos(), top[1], top[2] + radius * a.sin()]
+        at(a.cos(), a.sin())
     });
-    for (&from, &to) in corners.iter().zip(corners.iter().cycle().skip(1)) {
-        m.try_add(budget, strut(from, to, width * 0.005, swatch::WHITE));
+    let ring = corners.iter().zip(corners.iter().cycle().skip(1));
+    // The two legs of the `H` run along `x`, its bar along `z`.
+    let letter = [
+        (at(-0.5, -0.35), at(0.5, -0.35)),
+        (at(-0.5, 0.35), at(0.5, 0.35)),
+        (at(0.0, -0.35), at(0.0, 0.35)),
+    ];
+    for (from, to) in ring.map(|(&from, &to)| (from, to)).chain(letter) {
+        m.try_add(budget, strut(from, to, width * 0.0012, swatch::WHITE));
     }
 }
 
@@ -358,6 +355,17 @@ mod tests {
             tank.iter().all(|p| p[1] > 3.5),
             "the tank reaches the ground"
         );
+    }
+
+    #[test]
+    fn the_helipad_is_clear_of_the_hut() {
+        let size = [30.0, 18.0, 20.0];
+        let hut = corners(Kind::OilRig, size, HUT);
+        let pad = corners(Kind::OilRig, size, swatch::DARK_RED);
+        assert!(!hut.is_empty() && !pad.is_empty());
+        assert!(hut.iter().all(|p| p[2] < 0.0), "the hut is not toward -z");
+        assert!(pad.iter().all(|p| p[2] >= 0.0), "the pad is not toward +z");
+        assert!(pad.iter().all(|p| p[0] < 0.0), "the pad is not toward -x");
     }
 
     #[test]

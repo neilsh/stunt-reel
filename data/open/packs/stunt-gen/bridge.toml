@@ -153,7 +153,7 @@ recipe = "bridge"
 params = { kind = "rope_footbridge" }
 
 [[recipe]]
-id = 0x407F                    # grey stone viaduct section (#2338 sample)
+id = 0x407F                    # grey viaduct section on thin posts and braces (#2338 sample)
 recipe = "bridge"
 yaw = 0
 params = { kind = "viaduct" }
