@@ -98,7 +98,8 @@ Film lengths are the authored totals from `mise run flm-events`.
 * **An archive is tied to its `MAKEONE` build when the film uses a replaced resource.**
   `BIGMAN.ALL` from the patched `MAKEONE` is 1,429,089 bytes (`45976640…`) against the unpatched 1,425,743 (`8581068d…`, equal to the stored DOSBox-X archive).
   The patched `PLAYONE` crashes dosbox-automation on the unpatched archive (the process exits with no shutdown log) and plays the patched one.
-  The archive bundles the resources the film uses, and the patch replaced `SPRITES.RES` and two sound banks; that this is the cause is untested.
+  The archive bundles the resources the film uses, and the patch replaced `SPRITES.RES` and two sound banks.
+  A candidate cause is a type-1 sound item, which Patch #3 cannot play ([`sound.md` § 2](sound.md#2-from-cue-to-start)): `BIGMAN.FLM` first cues `0xC31F`, type 1 in the unpatched `RES\`, at tick 6,473, `[Hypothesis]`; the item was not looked for in that archive, and no run removed it.
   `COUNT` (`785090c5…`, 3,312 bytes) and `EXIT`/`EXIT2` (`ea401728…`, 11,004 bytes; the two films get the same archive) come out byte-identical from both `MAKEONE` builds.
 * **`BIGMAN` replays differently from boot to boot on both builds.**
   Two trace passes run side by side diverge by one tick from film tick 484 (unpatched) and 633 (patched), so a dump pass cannot land on the frames its trace picked.
@@ -124,6 +125,7 @@ Film lengths are the authored totals from `mise run flm-events`.
   `[Bounded Observation]`, 2026-11-01.
   `siarchive/Films/NewPLAY/` ships the patched `PLAYONE.EXE`, which the batch survey runs for every film in that folder.
   With the folder's own `TOD.ALL` and `INTRO.ALL` it stalls (`TOD.FLM`'s clock falls to 0 near tick 200; `INTRO.FLM` holds its title card); the unpatched build plays both archives, and the patched build plays the demo's `INTRO.ALL` and a patched-`MAKEONE` `TOD.ALL` ([`capture-dosbox-automation.md` § 4.7](capture-dosbox-automation.md#47-the-instruction-budget-and-three-retail-archives)).
+  Both shipped archives hold a type-1 item, which Patch #3 cannot play ([`sound.md` § 2](sound.md#2-from-cue-to-start)): `TOD.FLM` cues its one at tick 201, where it stalls (`[Supported Inference]` as the cause); `INTRO.FLM` cues its one at tick 750, and whether its title card is held there is unread (`[Hypothesis]`).
 
 SI Central's advice that some older films play only on the unpatched `PLAYONE` and most newer ones need the patched build is not borne out by these four.
 Its likeliest mechanism is the one `BIGMAN` shows: a `.ALL` built by one `MAKEONE` played on the other `PLAYONE`.
@@ -247,6 +249,7 @@ Two of the mixer segment's 30 functions pair, consistent with the patch's EMS so
 The one far call from the main program into the mixer that pairs is the var-11 setter call at `0x0F3A` → `0x104B`.
 Unpatched, it loads `DX` from the film variable (`[bx + 0x94]`, `0x7E + 2 × 11`), sets `AX = 1` and calls `0x1DEA:0x05B1`, which stores `DX` in `cs:[0x49]` ([`memory-map-main.md`](memory-map-main.md#-mem-palette) `[MEM-PALETTE]`).
 Patched, it loads `AX` from the same variable, sets `BX = 0` and calls `0x1CD5:0x0B67`, which stores `AX` at `+0x12` of the record that `0x1F57:[0x11B6 + 2 × BX]` points to: a per-channel record replaces the code-segment field.
+Patch #3's film-sound dispatch also has no type-1 path: the entry is a bare `ret`, `[Established]` ([`sound.md` § 2](sound.md#2-from-cue-to-start)).
 
 ---
 
