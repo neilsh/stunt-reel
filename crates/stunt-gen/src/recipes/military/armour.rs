@@ -579,20 +579,20 @@ pub(super) fn launcher_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budg
         for z in [0.08, 0.24] {
             m.try_add(budget, wheel::axle(b, z, wheel, swatch::TYRE, swatch::GREY));
         }
-        // The rocket rack lies on the trailer, hinged near its middle and tilted up toward the
-        // tail, its free end a block of rocket cells.
-        let pivot = b.point_at([0.5, 0.24, 0.64]);
+        // The rocket rack lies on the trailer, hinged at its tail end and tilted up toward the
+        // cab, its free end a block of rocket cells facing forward.
+        let pivot = b.point_at([0.5, 0.24, 0.34]);
         let rack_len = 0.36 * b.length();
         let rack_thick = 0.12 * b.height();
         let (rx0, rx1) = (at(b, 0, 0.20), at(b, 0, 0.80));
-        let hinge = Frame::rotate_deg(Axis::X, 9.0).then(Frame::translate(pivot));
-        let Some(rack_box) = Box3::try_new([rx0, 0.0, -rack_len], [rx1, rack_thick, 0.0]).ok()
+        let hinge = Frame::rotate_deg(Axis::X, -9.0).then(Frame::translate(pivot));
+        let Some(rack_box) = Box3::try_new([rx0, 0.0, 0.0], [rx1, rack_thick, rack_len]).ok()
         else {
             return;
         };
         let mut rack = Model::new();
         for (index, side) in taper_sides([0.0; 4], true).iter().enumerate() {
-            if index != 2 {
+            if index != 3 {
                 rack.add(
                     in_box(side.clone(), rack_box),
                     swatch::GREY.darker(0.20),
@@ -602,8 +602,8 @@ pub(super) fn launcher_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budg
         }
         m.try_add(budget, rack.apply(hinge));
         let end = FaceFrame {
-            o: [rx1, 0.0, -rack_len],
-            u: [-(rx1 - rx0), 0.0, 0.0],
+            o: [rx0, 0.0, rack_len],
+            u: [rx1 - rx0, 0.0, 0.0],
             v: [0.0, rack_thick, 0.0],
         };
         let cells = bands::paint(
@@ -614,7 +614,7 @@ pub(super) fn launcher_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budg
         m.try_add(budget, cells.apply(hinge));
         // The rockets' backs show as stripes along the rack's top.
         let top = FaceFrame {
-            o: [rx0, rack_thick, -rack_len],
+            o: [rx0, rack_thick, 0.0],
             u: [0.0, 0.0, rack_len],
             v: [rx1 - rx0, 0.0, 0.0],
         };
@@ -630,7 +630,7 @@ pub(super) fn launcher_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budg
                 budget,
                 site,
                 b,
-                [[x, 0.22, 0.46], [x, 0.30, 0.64]],
+                [[x, 0.22, 0.52], [x, 0.30, 0.66]],
                 0.02 * b.width(),
                 swatch::CHROME,
             );
@@ -824,8 +824,8 @@ pub(super) fn armoured_car(p: &Params, site: &Site, b: Box3, budget: &mut Budget
             budget,
             site,
             b,
-            [[0.5, 0.78, 0.10], [0.5, 0.78, 0.84]],
-            0.055 * b.width(),
+            [[0.5, 0.80, 0.10], [0.5, 0.80, 0.84]],
+            0.10 * b.width(),
             paint.darker(0.25),
         );
         let nose = Solid::cone(
