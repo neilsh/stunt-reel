@@ -368,7 +368,9 @@ fn lower_shell(cx: &Cx, sections: &[Section]) -> Vec<Model> {
 fn slice_sections(sections: &[Section], from: f32, to: f32) -> Vec<Section> {
     let cut = |at: f32| {
         sections.windows(2).find_map(|w| {
-            let (a, b) = (w[0], w[1]);
+            let &[a, b] = w else {
+                return None;
+            };
             (a.at <= at && at <= b.at).then(|| {
                 let t = (at - a.at) / (b.at - a.at).max(f32::EPSILON);
                 let mix = |x: f32, y: f32| x + t * (y - x);
