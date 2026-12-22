@@ -420,9 +420,9 @@ pub(super) fn cage_wagon(cx: &Cx) -> Vec<Model> {
 
 /// A twelve-sided saucer disc with a dome, standing on its lower disc; no wheels.
 ///
-/// With `fins` the hull narrows to the middle of the box so the fins and spike reach its edge.
+/// With `fins` the hull narrows to the middle of the box so the fins and antenna sit in the box.
 pub(super) fn saucer(cx: &Cx) -> Vec<Model> {
-    let octagon = |top_radius: f32| PrismSpec {
+    let dodecagon = |top_radius: f32| PrismSpec {
         sides: 12,
         top_radius,
         phase_radians: std::f32::consts::PI / 12.0,
@@ -441,14 +441,14 @@ pub(super) fn saucer(cx: &Cx) -> Vec<Model> {
     let sz = |t: f32| lerp(hz, t);
     let mut disc = Model::new();
     disc.add(
-        prism(octagon(0.85)).fit_box(cx.at(hx, [0.0, 0.14], hz)),
+        prism(dodecagon(0.85)).fit_box(cx.at(hx, [0.0, 0.14], hz)),
         shade(cx.paint, 0.25),
         Look::Flat,
     );
     let mut pieces = vec![disc];
     let mut hull = Model::new();
     hull.add(
-        prism(octagon(0.70)).fit_box(cx.at(
+        prism(dodecagon(0.70)).fit_box(cx.at(
             [sx(0.10), sx(0.90)],
             [0.14, 0.30],
             [sz(0.10), sz(0.90)],
@@ -533,17 +533,18 @@ pub(super) fn saucer(cx: &Cx) -> Vec<Model> {
         }
     }
     if finned {
-        for x in [[0.0, 0.05], [0.95, 1.0]] {
-            for z in [[0.18, 0.40], [0.58, 0.80]] {
-                pieces.push(tapered_piece(
-                    cx,
-                    x,
-                    [0.04, 0.40],
-                    z,
-                    [0.0, 0.0, 0.5, 0.0],
-                    cx.trim,
-                ));
-            }
+        for (x, insets) in [
+            ([0.0, 0.20], [0.0, 0.92, 0.65, 0.0]),
+            ([0.80, 1.0], [0.92, 0.0, 0.65, 0.0]),
+        ] {
+            pieces.push(tapered_piece(
+                cx,
+                x,
+                [0.04, 0.66],
+                [0.28, 0.84],
+                insets,
+                cx.trim,
+            ));
         }
         pieces.push(tapered_piece(
             cx,

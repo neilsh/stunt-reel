@@ -83,7 +83,7 @@ pub enum Kind {
     Cart,
     /// A circus cage wagon with barred sides and a canopy.
     CageWagon,
-    /// An octagonal flying saucer standing on its lower disc.
+    /// A twelve-sided flying saucer standing on its lower disc.
     Saucer,
 }
 
@@ -184,8 +184,10 @@ pub enum Feature {
     Lights,
     /// An alien pilot inside a saucer's dome.
     Pilot,
-    /// Swept side fins and a rear spike on a saucer.
+    /// Slanted side fins and an upright antenna on a saucer.
     Fins,
+    /// A tall trim band and a silver skirt on a locomotive; without it, a low stripe.
+    Skirt,
 }
 
 /// What a vehicle row says.
@@ -360,12 +362,6 @@ pub(super) fn lamps_at(cx: &Cx, y: [f32; 2], tail_edge: f32) -> Model {
     model
 }
 
-/// The colour a level face takes instead of `paint`, when `paint` would draw unmarked level
-/// faces as water in the modern look: slate, the nearest colour the island palette holds that is not
-/// a water blue.
-///
-/// Only the row's paint and trim are covered; a recipe that darkens or lightens a paint
-/// repaints the variant itself, and the water gate catches one that forgets.
 /// A shaded variant of `paint` for exposed tops: slate for blue/navy paints, whose darker
 /// variants snap into the water ramp on level faces, else `paint` darkened by `factor`.
 pub(super) fn shade(paint: Colour, factor: f32) -> Colour {
@@ -376,6 +372,12 @@ pub(super) fn shade(paint: Colour, factor: f32) -> Colour {
     }
 }
 
+/// The colour a level face takes instead of `paint`, when `paint` would draw unmarked level
+/// faces as water in the modern look: slate, the nearest colour the island palette holds that is not
+/// a water blue.
+///
+/// Only the row's paint and trim are covered; a recipe that darkens or lightens a paint
+/// repaints the variant itself, and the water gate catches one that forgets.
 fn level_paint(paint: Paint) -> Option<Colour> {
     match paint {
         Paint::Blue | Paint::Navy => Some(Paint::Slate.colour()),
@@ -502,9 +504,9 @@ impl Recipe for Vehicle {
             | Kind::Combine
             | Kind::Backhoe
             | Kind::Coach
-            | Kind::Locomotive
             | Kind::Cart
             | Kind::CageWagon => &[],
+            Kind::Locomotive => &[Feature::Skirt],
             Kind::BoxCar => &[Feature::Ribs, Feature::Door, Feature::Dome],
             Kind::Caboose => &[Feature::Stack],
             Kind::Dragster => &[Feature::Wing],
@@ -758,7 +760,7 @@ mod tests {
             recipe_case("navy-coach", r#"{ kind = "coach", paint = "navy" }"#),
             recipe_case(
                 "navy-diesel",
-                r#"{ kind = "locomotive", paint = "navy", trim = "red" }"#,
+                r#"{ kind = "locomotive", paint = "navy", trim = "red", features = ["skirt"] }"#,
             ),
             recipe_case("slate-box-car", r#"{ kind = "box_car", paint = "slate" }"#),
             recipe_case("khaki-box-car", r#"{ kind = "box_car", paint = "khaki" }"#),
@@ -830,15 +832,7 @@ mod tests {
             ),
             recipe_case(
                 "pilot-saucer",
-                r#"{ kind = "saucer", paint = "brown", trim = "blue", features = ["pilot", "fins"] }"#,
-            ),
-            recipe_case(
-                "pilot-saucer-b",
-                r#"{ kind = "saucer", paint = "brown", trim = "blue", features = ["pilot", "fins"] }"#,
-            ),
-            recipe_case(
-                "pilot-saucer-c",
-                r#"{ kind = "saucer", paint = "brown", trim = "blue", features = ["pilot", "fins"] }"#,
+                r#"{ kind = "saucer", paint = "brown", trim = "blue", front = "n", features = ["pilot", "fins"] }"#,
             ),
         ];
         check_recipe::<Vehicle>(
@@ -1011,7 +1005,12 @@ mod tests {
             row_params(Kind::Combine, Paint::Olive, Some(Paint::Grey), Vec::new()),
             row_params(Kind::Backhoe, Paint::Ochre, None, Vec::new()),
             row_params(Kind::Dozer, Paint::Tan, Some(Paint::Grey), Vec::new()),
-            row_params(Kind::Locomotive, Paint::Navy, Some(Paint::Red), Vec::new()),
+            row_params(
+                Kind::Locomotive,
+                Paint::Navy,
+                Some(Paint::Red),
+                vec![Feature::Skirt],
+            ),
             row_params(Kind::Coach, Paint::Navy, None, Vec::new()),
             row_params(
                 Kind::BoxCar,
@@ -1257,6 +1256,27 @@ mod tests {
             rear_top > front_top,
             "rear tyre top {rear_top} over front {front_top}"
         );
+    }
+
+    #[test]
+    fn a_box_car_has_two_bogies() {
+        let mesh = mesh_for(
+            &row_params(Kind::BoxCar, Paint::Olive, None, Vec::new()),
+            [1.5, 2.0, 6.0],
+            2000,
+        );
+        let mut zs: Vec<f32> = colour_points(&mesh, swatch::TYRE)
+            .iter()
+            .map(|p| p[2])
+            .collect();
+        zs.sort_by(f32::total_cmp);
+        assert!(!zs.is_empty(), "the car has tyres");
+        // Mesh z is centred: a bogie sits at each end, and none under the middle third.
+        assert!(zs.iter().all(|z| z.abs() > 1.0), "tyres only at the ends");
+        assert!(zs.first().is_some_and(|z| *z < -1.0), "a front bogie");
+        assert!(zs.last().is_some_and(|z| *z > 1.0), "a rear bogie");
+        let gap = zs.windows(2).map(|w| w[1] - w[0]).fold(0.0f32, f32::max);
+        assert!(gap > 2.0, "the two bogies are apart by {gap}");
     }
 
     #[test]

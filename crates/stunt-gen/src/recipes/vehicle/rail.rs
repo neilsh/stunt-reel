@@ -2,7 +2,6 @@
 
 use super::{Cx, Feature, box_piece, night_box_piece, rod_piece, shade, tapered_piece};
 use crate::parts::body::{Section, body};
-use crate::parts::paint::Paint;
 use crate::parts::wheel::{axle, bogie};
 use crate::prelude::*;
 use crate::solid::ball;
@@ -220,12 +219,13 @@ pub(super) fn locomotive(cx: &Cx) -> Vec<Model> {
         }
     }
     if cx.has_trim {
-        let ochre = cx.trim == Paint::Ochre.colour();
-        let y = if ochre { [0.26, 0.32] } else { [0.36, 0.44] };
-        for x in [[0.116, 0.125], [0.875, 0.884]] {
-            pieces.push(box_piece(cx, x, y, [0.03, 0.97], cx.trim));
+        let skirt = cx.has(Feature::Skirt);
+        let y = if skirt { [0.36, 0.44] } else { [0.26, 0.32] };
+        // The band lies on the straight hull (to z .78), half in it so it is proud of the side.
+        for x in [[0.100, 0.118], [0.882, 0.900]] {
+            pieces.push(box_piece(cx, x, y, [0.03, 0.78], cx.trim));
         }
-        if !ochre {
+        if skirt {
             let silver = swatch::CHROME.lighter(0.2);
             for x in [[0.12, 0.16], [0.84, 0.88]] {
                 pieces.push(box_piece(cx, x, [0.16, 0.30], [0.05, 0.75], silver));

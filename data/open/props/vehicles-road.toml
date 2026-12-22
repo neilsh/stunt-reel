@@ -138,7 +138,6 @@ generator = "vehicle:wagon:olive"
 [[prop]]
 id = 0x4131
 class = "car"
-generator = "vehicle:sports:red"
 
 [[prop]]
 id = 0x4133
@@ -189,7 +188,6 @@ class = "car"
 [[prop]]
 id = 0x4144
 class = "car"
-generator = "vehicle:sports:red"
 
 [[prop]]
 id = 0x4145
@@ -245,7 +243,6 @@ id = 0x4155
 min = [-0.3, 0.0, -0.6]
 max = [0.3, 0.3, 0.5]
 class = "car"
-generator = "vehicle:sports:tan"
 
 [[prop]]
 id = 0x4156
@@ -261,7 +258,6 @@ id = 0x4158
 min = [-0.4, 0.0, -0.8]
 max = [0.4, 0.5, 0.9]
 class = "car"
-generator = "vehicle:sports:grey"
 
 [[prop]]
 id = 0x4159

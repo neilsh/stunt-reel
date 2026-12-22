@@ -2,7 +2,7 @@
 //! cars, trucks, trains, ships, tanks, missiles and the like, each built from boxes, lathed
 //! bodies and lofted hulls in a unit box, nose toward `+z`, `y` up.
 //!
-//! A row names one as `vehicle:<kind>:<colour>`, such as `vehicle:sports:red`; the open-model fit
+//! A row names one as `vehicle:<kind>:<colour>`, such as `vehicle:box_truck:red`; the open-model fit
 //! stretches it to the shape's measured box.
 
 use super::open_model::{OpenModelMesh, SmoothTriangle};
@@ -11,7 +11,6 @@ use super::open_model_plane::{DARK, Paint};
 
 /// The vehicle kinds a `vehicle:<kind>:<colour>` row may name.
 pub const VEHICLE_KINDS: &[&str] = &[
-    "sports",
     "box_truck",
     "tanker_truck",
     "dump_truck",
@@ -158,7 +157,6 @@ pub(super) fn vehicle_mesh(name: &str) -> Option<OpenModelMesh> {
     let mut m = OpenModelMesh::default();
     let mesh = &mut m;
     match kind {
-        "sports" => car(mesh, p, 0.45, (0.30, 0.60)),
         "box_truck" => truck(mesh, p, Load::Box),
         "tanker_truck" => truck(mesh, p, Load::Tank),
         "dump_truck" => truck(mesh, p, Load::Bin),
@@ -304,40 +302,6 @@ fn shell(
         0.45,
         p,
     );
-}
-
-/// The car: round wheels, a rounded body of height `body_top`, a glasshouse from `cab.0` to
-/// `cab.1` with sloped screens, and a roof.
-fn car(mesh: &mut OpenModelMesh, p: Paint, body_top: f32, (z0, z1): (f32, f32)) {
-    axle(mesh, 0.18, 0.3);
-    axle(mesh, 0.82, 0.3);
-    shell(mesh, (0.0, 1.0), (0.14, body_top), 0.44, 0.04, p);
-    rounded_loft(
-        mesh,
-        &[
-            (z0, 0.39, body_top - 0.03, body_top),
-            (z0 + 0.06, 0.38, body_top - 0.03, 0.9),
-            (z1 - 0.07, 0.38, body_top - 0.03, 0.9),
-            (z1, 0.39, body_top - 0.03, body_top),
-        ],
-        0.3,
-        GLASS,
-    );
-    rbox(
-        mesh,
-        [0.13, 0.88, z0 + 0.06],
-        [0.87, 1.0, z1 - 0.07],
-        0.6,
-        p,
-    );
-    for x in [0.06, 0.92] {
-        cuboid(
-            mesh,
-            [x, body_top - 0.12, 0.985],
-            [x + 0.02, body_top - 0.05, 1.0],
-            WHITE,
-        );
-    }
 }
 
 /// Appends a rounded truck cab from `z0` to the front, with a windscreen and side windows.
@@ -1201,13 +1165,14 @@ mod tests {
     #[test]
     fn a_bad_name_has_no_mesh() {
         for name in [
-            "vehicle:sports",
-            "vehicle:sports:pink",
+            "vehicle:box_truck",
+            "vehicle:box_truck:pink",
             "vehicle:hovertank:grey",
-            "vehicle:sports:grey:x",
-            // A kind the stunt-gen vehicle recipe replaced is retired.
+            "vehicle:box_truck:grey:x",
+            // Kinds the stunt-gen vehicle recipe replaced are retired.
             "vehicle:sedan:grey",
-            "car:sports:grey",
+            "vehicle:sports:grey",
+            "car:box_truck:grey",
         ] {
             assert!(vehicle_mesh(name).is_none(), "{name}");
         }

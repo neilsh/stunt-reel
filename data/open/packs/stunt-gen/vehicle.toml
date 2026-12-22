@@ -42,7 +42,7 @@ params = { kind = "coach", paint = "navy" }
 [[recipe]]
 id = 0x4103                    # navy diesel, red band, silver skirt, sloped cab
 recipe = "vehicle"
-params = { kind = "locomotive", paint = "navy", trim = "red" }
+params = { kind = "locomotive", paint = "navy", trim = "red", features = ["skirt"] }
 
 [[recipe]]
 id = 0x4104                    # white step van, three red roof dashes
@@ -295,7 +295,7 @@ recipe = "vehicle"
 params = { kind = "tractor", paint = "red" }
 
 [[recipe]]
-id = 0x4160                    # grey octagonal saucer, yellow lights
+id = 0x4160                    # grey twelve-sided saucer, yellow rim and top lights
 recipe = "vehicle"
 params = { kind = "saucer", paint = "grey", features = ["lights"] }
 
@@ -330,16 +330,16 @@ recipe = "vehicle"
 params = { kind = "motorcycle", paint = "black", features = ["rider"] }
 
 [[recipe]]
-id = 0x4172                    # brown saucer, alien pilot, blue fins, red spike
+id = 0x4172                    # brown saucer, alien pilot, blue fins, red antenna
 recipe = "vehicle"
 params = { kind = "saucer", paint = "brown", trim = "blue", front = "n", features = ["pilot", "fins"] }
 
 [[recipe]]
-id = 0x4173                    # brown saucer, alien pilot, blue fins, red spike
+id = 0x4173                    # brown saucer, alien pilot, blue fins, red antenna
 recipe = "vehicle"
 params = { kind = "saucer", paint = "brown", trim = "blue", front = "n", features = ["pilot", "fins"] }
 
 [[recipe]]
-id = 0x4174                    # brown saucer, alien pilot, blue fins, red spike
+id = 0x4174                    # brown saucer, alien pilot, blue fins, red antenna
 recipe = "vehicle"
 params = { kind = "saucer", paint = "brown", trim = "blue", front = "n", features = ["pilot", "fins"] }
