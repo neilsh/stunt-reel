@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rewrite one committed shape table, one subcommand per tool.
+"""Rewrite a committed shape table, one subcommand per tool.
 
 ``created`` rewrites the ``films_create`` column of ``shapes.csv`` (``films_create.py``), ``far``
 the far stand-in table (``far_shapes.py``) and ``island`` the island placement census
