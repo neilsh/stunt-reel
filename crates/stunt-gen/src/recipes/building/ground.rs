@@ -128,7 +128,15 @@ fn place(f: Frame, r: &mut Rng) -> [f32; 4] {
 
 /// Moves `m` into `lot` and onto the slab, keeping every edge on the grid; a side at least two
 /// steps long keeps two, so a roof never shrinks to a single step (a hip there is degenerate).
-fn fit(m: &mut Mass, [x0, z0, x1, z1]: [f32; 4]) {
+fn fit(m: &mut Mass, lot: [f32; 4]) {
+    fit_plan(m, lot);
+    let keep = 1.0 - SLAB;
+    m.y0 = snap(SLAB + m.y0 * keep, SLAB, 1.0 - STEP);
+    m.h = snap(m.h * keep, STEP, 1.0 - m.y0);
+}
+
+/// Moves `m`'s plan into `lot` as [`fit`] does, leaving its heights alone.
+pub(super) fn fit_plan(m: &mut Mass, [x0, z0, x1, z1]: [f32; 4]) {
     let span = |a: f32, b: f32, lo: f32, hi: f32| {
         let least = if b - a >= 2.0 * STEP - 1e-4 {
             2.0 * STEP
@@ -147,9 +155,6 @@ fn fit(m: &mut Mass, [x0, z0, x1, z1]: [f32; 4]) {
     let (nx0, nx1) = span(a0, a1, x0, x1);
     let (nz0, nz1) = span(b0, b1, z0, z1);
     m.rect = [nx0, nz0, nx1, nz1];
-    let keep = 1.0 - SLAB;
-    m.y0 = snap(SLAB + m.y0 * keep, SLAB, 1.0 - STEP);
-    m.h = snap(m.h * keep, STEP, 1.0 - m.y0);
 }
 
 /// A flat ground mass over `rect`, `h` tall, all in `colour`, with no windows.

@@ -82,11 +82,6 @@ solid = true
 generator = "sphere"
 
 [[prop]]
-id = 0x0263
-solid = true
-generator = "barn:open"
-
-[[prop]]
 id = 0x0266
 solid = true
 
@@ -1113,11 +1108,6 @@ id = 0x4015
 solid = true
 
 [[prop]]
-id = 0x4017
-solid = true
-generator = "church"
-
-[[prop]]
 id = 0x4019
 solid = true
 
@@ -1136,12 +1126,12 @@ solid = true
 [[prop]]
 id = 0x4023
 solid = true
-generator = "barn:open"
+generator = "hangar:truss:olive"
 
 [[prop]]
 id = 0x4024
 solid = true
-generator = "barn:open"
+generator = "hangar:truss:olive"
 
 [[prop]]
 id = 0x4025

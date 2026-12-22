@@ -278,7 +278,7 @@ fn letter_tokens(assets: &OpenAssets<'_>) -> Result<HashMap<u16, String>, LoadEr
         .iter()
         .filter(|p| p.rsplit_once('.').is_some_and(|(_, ext)| ext == "toml"))
     {
-        let Ok(Some(text)) = assets.text(path) else {
+        let Some(text) = assets.text(path)? else {
             continue;
         };
         let value: toml::Table =
@@ -579,7 +579,7 @@ impl Loader<'_, '_> {
         model: &str,
         yaw: u8,
         tint: Option<[u8; 3]>,
-        texture: Option<&String>,
+        texture: Option<&str>,
         emissive: &[EmissiveRow],
     ) -> Result<OpenModelMesh, LoadError> {
         let key = (
@@ -624,7 +624,7 @@ impl Loader<'_, '_> {
                 model,
                 row.yaw,
                 row.tint,
-                row.texture.as_ref(),
+                row.texture.as_deref(),
                 &row.emissive,
             );
         };
@@ -650,7 +650,7 @@ impl Loader<'_, '_> {
                     &placement.model,
                     placement.yaw,
                     row.tint,
-                    row.texture.as_ref(),
+                    row.texture.as_deref(),
                     &[],
                 )
             },
@@ -675,8 +675,8 @@ impl Loader<'_, '_> {
 /// ([`IslandPalette::recolour`]).
 ///
 /// # Errors
-/// A pack named in `order` is missing, unreadable or invalid, or a readable
-/// `prop_assets.toml` is invalid.
+/// A pack named in `order` is missing, unreadable or invalid, or `prop_assets.toml`, or a
+/// props file read for its `[letters]`, is unreadable or invalid.
 /// Fitting a model or loading an asset it uses may also fail.
 pub fn apply_prop_assets(
     props: &mut [PropOpenModel],
@@ -688,14 +688,14 @@ pub fn apply_prop_assets(
 ) -> Result<(), LoadError> {
     let packs = read_packs(assets, order)?;
     let mapping = assets.open_key("prop_assets.toml");
-    let file = match assets.text(&mapping) {
-        Ok(Some(text)) => {
+    let file = match assets.text(&mapping)? {
+        Some(text) => {
             let file: AssetsFile =
                 toml::from_str(&text).map_err(|e| LoadError::at(mapping.clone(), e))?;
             check_feature_rows(&file).map_err(|e| LoadError::at(mapping.clone(), e))?;
             Some(file)
         }
-        _ => None,
+        None => None,
     };
     let mut loader = Loader {
         assets,
@@ -816,7 +816,7 @@ pub fn apply_prop_assets(
             let models = row
                 .models
                 .iter()
-                .map(|model| loader.file(model, 0, row.tint, row.texture.as_ref(), &row.emissive))
+                .map(|model| loader.file(model, 0, row.tint, row.texture.as_deref(), &row.emissive))
                 .collect::<Result<Vec<_>, _>>()?;
             p.scatter = Some(Scatter {
                 models,
@@ -836,7 +836,7 @@ pub fn apply_prop_assets(
             .get_mut(row.grid)
             .ok_or_else(|| LoadError::message(format!("{mapping}: no grid {}", row.grid)))?;
         let models = std::iter::once(None)
-            .chain(row.textures.iter().map(Some))
+            .chain(row.textures.iter().map(|t| Some(t.as_str())))
             .flat_map(|t| row.models.iter().map(move |m| (m, t)))
             .map(|(m, t)| loader.file(m, 0, row.tint, t, &[]))
             .collect::<Result<_, _>>()?;
@@ -851,7 +851,7 @@ pub fn apply_prop_assets(
         .roads
         .as_ref()
         .map(|r| {
-            let mut load = |m: &String| loader.file(m, 0, None, None, &[]).map(pave_kerbs);
+            let mut load = |m: &str| loader.file(m, 0, None, None, &[]).map(pave_kerbs);
             Ok::<_, LoadError>(RoadKit {
                 straight: load(&r.straight)?,
                 bend: load(&r.bend)?,

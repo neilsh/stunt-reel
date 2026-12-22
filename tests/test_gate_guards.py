@@ -278,7 +278,7 @@ def test_a_uv_problem_stops_the_gate_before_any_step(
 ) -> None:
     ran: list[str] = []
 
-    def step(_mise: str, task: str, _timeout: float) -> tuple[int, str, float]:
+    def step(_mise: str, task: str, _timeout: float, _extra: object) -> tuple[int, str, float]:
         ran.append(task)
         return 0, "", 0.0
 
@@ -298,7 +298,7 @@ def test_the_rust_half_needs_no_uv(monkeypatch: pytest.MonkeyPatch, tmp_path: Pa
     monkeypatch.setattr(gate, "LOG_PATH", tmp_path / "check.log")
     monkeypatch.setattr(gate, "_mise", lambda: "mise")
     monkeypatch.setattr(gate, "_check_uv", no_uv_check)
-    monkeypatch.setattr(gate, "_step", lambda _m, _t, _s: (0, "", 0.0))
+    monkeypatch.setattr(gate, "_step", lambda _m, _t, _s, _e: (0, "", 0.0))
     assert gate.main(["rust"]) == 0
 
 
@@ -330,7 +330,7 @@ def test_a_cancelled_lane_starts_no_further_step(
 ) -> None:
     ran: list[str] = []
 
-    def step(_mise: str, task: str, _timeout: float) -> tuple[int, str, float]:
+    def step(_mise: str, task: str, _timeout: float, _extra: object) -> tuple[int, str, float]:
         ran.append(task)
         return 0, "", 0.0
 

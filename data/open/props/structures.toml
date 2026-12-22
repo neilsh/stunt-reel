@@ -783,7 +783,7 @@ generator = "transformer"
 [[prop]]
 id = 0x05AA
 solid = true
-generator = "church"
+generator = "hangar:truss:olive"
 
 [[prop]]
 id = 0x05B3

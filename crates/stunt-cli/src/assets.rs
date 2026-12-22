@@ -288,13 +288,13 @@ mod tests {
     }
 
     #[test]
-    fn an_unreadable_mapping_or_props_table_is_skipped_as_before() {
+    fn an_unreadable_mapping_or_props_table_is_an_error() {
         let features = crate::island_features::read_island_features(
             &crate::test_support::workspace_root().join("data/open/features.toml"),
         )
         .expect("features");
-        for mapping in [&[0xFF, 0xFE][..], b"[letters]\ndir = \"x\"\n"] {
-            let source = memory(&[("o/prop_assets.toml", mapping), ("o/props/a.toml", &[0xFF])]);
+        let apply = |files: &[(&str, &[u8])]| {
+            let source = memory(files);
             let assets = OpenAssets {
                 source: &source,
                 open: "o/".into(),
@@ -308,7 +308,20 @@ mod tests {
                 &stunt_core::contracts::MODE_13H_PALETTE,
                 None,
             )
-            .expect("a table that is not text is skipped");
-        }
+        };
+        let letters: &[u8] = b"[letters]\ndir = \"x\"\n";
+
+        let mapping = apply(&[("o/prop_assets.toml", &[0xFF, 0xFE])]).unwrap_err();
+        assert!(
+            mapping.to_string().contains("o/prop_assets.toml"),
+            "{mapping}"
+        );
+        let props =
+            apply(&[("o/prop_assets.toml", letters), ("o/props/a.toml", &[0xFF])]).unwrap_err();
+        assert!(props.to_string().contains("o/props/a.toml"), "{props}");
+
+        apply(&[("o/props/a.toml", &[0xFF])]).expect("no mapping file, so no props are read");
+        apply(&[("o/prop_assets.toml", letters), ("o/props/a.toml", b"")])
+            .expect("an absent props.toml is skipped");
     }
 }

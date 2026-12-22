@@ -255,6 +255,15 @@ def test_an_order_zip_holds_what_a_pack_reads_beyond_the_base(tmp_path: Path) ->
     assert parts.order == {"kenney": ["m/wall.glb"]}
 
 
+def test_a_file_two_orders_read_is_in_the_base(tmp_path: Path) -> None:
+    _tabled(tmp_path, ["kenney", "picks"])
+    both = ["data/open/features.toml", "m/shared.glb"]
+    only = {"kenney": [*both, "m/wall.glb"], "picks": [*both, "m/pick.glb"]}
+    parts = split(tmp_path, [], {}, ["data/open/features.toml"], only)
+    assert "m/shared.glb" in parts.base
+    assert parts.order == {"kenney": ["m/wall.glb"], "picks": ["m/pick.glb"]}
+
+
 def test_no_file_is_in_two_zips(tmp_path: Path) -> None:
     parts = _kenney_lists(tmp_path)
     zips = [parts.base, *parts.film.values(), *parts.order.values()]

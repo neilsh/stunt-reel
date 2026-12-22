@@ -107,6 +107,9 @@ Each patched address is an aligned instruction of a paired function unless the r
 | `0x42F5` | `0x4428` | Film recorder | `# [MEM-PALETTE]` |
 | `0x4A29`, `0x4A32`, `0x4A35` | `0x4B68`, `0x4B71`, `0x4B74` | Frame loop: lens scale, `view_obj` load, render-step call | `# [MEM-PALETTE]` |
 | `0x4C0D`, `0x4E43`, `0x4E78`, `0x4E99`, `0x4F51`, `0x502D`, `0x50C8`, `0x51D2`, `0x527B` | `0x4DDF`, `0x5015`, `0x504A`, `0x506B`, `0x5142`, `0x5224`, `0x52CA`, `0x53C9`, `0x5472` | Sound set-up, start and the music paths ([`sound.md`](sound.md)); checked by diffing the music paths' listings, paired instruction by instruction; _Source: [the patched build](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-the-patched-build)_ | |
+| `0x5325` | `0x551C` | PC-speaker INT 8 handler, the same instructions with operands moved ([`sound.md` § 5](sound.md#5-pc-speaker)); _Source: [type 4](../../work/2026-12/2898_sound-chunk-types/journal.md#2026-12-22-type-4-is-a-list-of-speaker-edge-times)._ | |
+| `cs:0x4E41`, `cs:0x53A6..0x53AE` | `cs:0x5013`, `cs:0x559D..0x55A5` | The idle timer count and the stored PC-speaker sound, from the paired handler and cue start; _Source: [type 4](../../work/2026-12/2898_sound-chunk-types/journal.md#2026-12-22-type-4-is-a-list-of-speaker-edge-times)._ | |
+| `0x1EF1E..0x1FBA3` (mixer mode 1) | none | Type-1 block player and level tables: the patched sound-type table gives type 1 a `ret` (`0x50F3`), and the patched image holds none of the three tables; _Source: [no type-1 player](../../work/2026-12/2898_sound-chunk-types/journal.md#2026-12-22-patch-3-has-no-type-1-player)._ | |
 | `0x6E1B` | unmapped | The alternate video-mode path. Its function, `0x6DCB`, is one of the 12 unpatched display-driver functions with no patched counterpart; the patch dropped Tandy and CGA graphics | `# [MEM-PALETTE]` |
 | `0x737B` | `0x65A1` | `int 10h` mode `0x13` | `# [MEM-PALETTE]` |
 | `0x7B70` | `0x6E77` | VGA DAC upload | `# [MEM-PALETTE]` |
