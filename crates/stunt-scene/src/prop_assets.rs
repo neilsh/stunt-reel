@@ -2898,7 +2898,7 @@ mod tests {
     }
 
     /// `people` holds the 23 posed crew (#2491) and `picks` the 6 other ids drawn over their
-    /// generator (towers, tanks, hangars); `kenney` the 42 with no generator plus the 219
+    /// generator (towers, tanks, hangars); `kenney` the 41 with no generator plus the 217
     /// building, lot, town-block and wall ids that went back to their generators (ADR 0069,
     /// #2401); no id is in two of them.
     #[test]
@@ -2908,7 +2908,7 @@ mod tests {
         let packs = committed_packs();
         let ids = |name: &str| pack_ids(&packs.iter().find(|(n, _)| n == name).expect("pack").1);
         let (people, picks, kenney) = (ids("people"), ids("picks"), ids("kenney"));
-        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 259));
+        assert_eq!((people.len(), picks.len(), kenney.len()), (23, 6, 258));
         assert!(picks.is_disjoint(&kenney) && people.is_disjoint(&picks));
         assert!(people.is_disjoint(&kenney));
         let generator = |id: &u16| {
@@ -2922,7 +2922,7 @@ mod tests {
             people.iter().chain(&picks).all(generator),
             "each people and picks id has a generator"
         );
-        assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 42);
+        assert_eq!(kenney.iter().filter(|id| !generator(id)).count(), 41);
     }
 
     /// The pack name [`resolve`] picks for `p`: `generated`, the winning table pack's name, or
