@@ -22,6 +22,7 @@ from typing import Any
 
 import pytest
 
+from stunt_reel import mise_tasks
 from stunt_reel.changed_paths import ChangedPathsError, changed_paths, default_base
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -106,7 +107,7 @@ def test_a_step_in_neither_half_names_no_rerun() -> None:
 
 
 def test_scoped_tasks_are_the_mise_tasks_that_run_each_half() -> None:
-    tasks = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    tasks = mise_tasks.load()
     for half, scoped in gate.SCOPED_TASKS.items():
         assert tasks[scoped]["run"] == f"python python/scripts/gate.py {half}"
 
@@ -120,7 +121,7 @@ def test_fixable_steps_are_gate_steps_and_get_the_fix_hint() -> None:
 
 
 def test_fix_task_applies_what_the_fixable_steps_check() -> None:
-    tasks = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    tasks = mise_tasks.load()
     assert tasks[gate.FIX_TASK]["description"]
     commands = " | ".join(
         c if isinstance(c, str) else c.get("task", "") for c in tasks[gate.FIX_TASK]["run"]
@@ -156,7 +157,7 @@ def test_failure_tail_header_carries_fix_hint_only_for_fixable_failures(
 
 def test_cargo_steps_share_a_lane_exactly_when_they_share_a_target_dir() -> None:
     """Cargo locks a target directory for a whole build: one lane per directory (ADR 0016)."""
-    tasks = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    tasks = mise_tasks.load()
     # `cargo fmt` and `cargo deny` build nothing, so they hold no target directory.
     target_dirs = {
         step: tasks[step].get("env", {}).get("CARGO_TARGET_DIR", "{{config_root}}/target")

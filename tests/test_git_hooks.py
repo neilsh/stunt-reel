@@ -11,13 +11,12 @@ from __future__ import annotations
 
 import shutil
 import subprocess
-import tomllib
 from pathlib import Path
 
 import pytest
 
 from git_helpers import run_git
-from stunt_reel import worktree_git
+from stunt_reel import mise_tasks, worktree_git
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
@@ -88,11 +87,6 @@ def test_the_repo_fixture_raises_when_init_fails(
     assert config.read_text(encoding="utf-8") == before
 
 
-def _mise_tasks() -> set[str]:
-    with (REPO_ROOT / "mise.toml").open("rb") as handle:
-        return set(tomllib.load(handle)["tasks"])
-
-
 def _commands(hook: Path) -> list[str]:
     """The hook's lines that are neither comments nor blank."""
     lines = hook.read_text(encoding="utf-8").splitlines()
@@ -105,13 +99,13 @@ def test_the_pre_commit_hook_only_dispatches_the_mise_task() -> None:
     assert not [line for line in commands if "ruff" in line or "pytest" in line], (
         "the hook restates a check; put it in prek.toml (ADR 0026: no second copy)"
     )
-    assert "pre-commit" in _mise_tasks()
+    assert "pre-commit" in set(mise_tasks.load())
 
 
 def test_the_commit_msg_hook_only_dispatches_the_mise_task() -> None:
     commands = _commands(REPO_ROOT / ".githooks" / "commit-msg")
     assert commands[-1] == 'exec mise run commit-msg-check -- "$1"'
-    assert "commit-msg-check" in _mise_tasks()
+    assert "commit-msg-check" in set(mise_tasks.load())
 
 
 @needs_git
