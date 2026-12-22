@@ -26,8 +26,8 @@ use crate::vfs::VfsError;
 use crate::world::{
     Bake, GroundPlane, IslandFeatures, OpenHill, Placements, ProbeActor, PropClass, PropOpenModel,
     Rail, SceneryTree, ScnStop, SlotEntry, TapFailure, World, WorldInputs, WorldMesh,
-    build_open_model_world, build_world_placed, drop_town_roads, generator_mesh, open_model_lamps,
-    open_model_shape, place_props_among, scenery_shape_ids,
+    build_open_model_world, build_world_placed, drop_town_roads, generator_mesh, open_model_shape,
+    place_props_among, scenery_shape_ids,
 };
 
 use super::bank::{PREVIOUS_FRAME_TICKS, RotorArm, angle_bank};
@@ -527,7 +527,6 @@ struct BuiltFrom<'a> {
     /// Every decoded shape, before [`FilmScene::drawn_only`] cuts them.
     shapes: &'a HashMap<u16, SodModelIr>,
     anchored: HashMap<u16, Vec<u8>>,
-    lamps: HashMap<u16, Vec<([f32; 3], u8)>>,
     light: ShadeLight,
     cameras: Vec<CameraTransform>,
 }
@@ -920,7 +919,6 @@ impl FilmScene {
                     HashMap::new()
                 },
                 anchored: built.anchored,
-                lamps: built.lamps,
                 open_hills: inputs.open_hills.to_vec(),
                 light: built.light,
                 cameras: if windowed { built.cameras } else { Vec::new() },
@@ -1001,8 +999,6 @@ impl FilmScene {
             None => ArchiveShapes::default(),
         };
 
-        // Each open-model scenery shape's lamps, from the row that supplied the shape.
-        let mut lamps: HashMap<u16, Vec<([f32; 3], u8)>> = HashMap::new();
         if inputs.shapes.is_none()
             && let Some(scenery) = inputs.scenery
         {
@@ -1012,10 +1008,10 @@ impl FilmScene {
                 .iter()
                 .filter(|p| placed.contains(&p.id))
             {
-                if let Entry::Vacant(slot) = decoded.shapes.entry(prop.id) {
-                    slot.insert(open_model_shape(prop));
-                    lamps.insert(prop.id, open_model_lamps(prop));
-                }
+                decoded
+                    .shapes
+                    .entry(prop.id)
+                    .or_insert_with(|| open_model_shape(prop));
             }
             // A hill is placed only if it has a shared model; the world draws each placement
             // from the anchors instead (`world::OpenHill`).
@@ -1077,7 +1073,6 @@ impl FilmScene {
                 &decoded.shapes,
                 Bake::Shared,
                 placements,
-                &lamps,
             )
         };
         let world_build = if reused {
@@ -1090,7 +1085,6 @@ impl FilmScene {
             anchors,
             shapes: &decoded.shapes,
             anchored: decoded.anchored,
-            lamps,
             light,
             cameras,
         });
