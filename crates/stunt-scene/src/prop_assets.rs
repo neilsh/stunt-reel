@@ -20,6 +20,7 @@ use stunt_core::world::{
     District, IslandFeatures, OpenModelMesh, PropOpenModel, RoadKit, Scatter, building_masses,
     generator_mesh,
 };
+use stunt_gen::colour::swatch;
 
 /// `prop_assets.toml`: island features and the `dress` rows beside a prop's own model.
 #[derive(Deserialize)]
@@ -1074,8 +1075,14 @@ fn ramp_around(index: u8, snap: &[(u8, u8, u8); 256]) -> [u8; 2] {
     [low, high]
 }
 
-/// Snaps `mesh`'s triangles to `snap` and recolours its corner colours to `island`, leaving
-/// night-lit faces and their corner colours untouched.
+/// The palette entry of [`swatch::SIGNAL_ORANGE`], an effect colour at or above
+/// [`SNAP_ENTRIES`].
+const SIGNAL_ORANGE_ENTRY: u8 = 202;
+
+/// Snaps `mesh`'s triangles to `snap` and recolours its corner colours to `island`.
+///
+/// Night-lit faces stay as they are. A face wholly in [`swatch::SIGNAL_ORANGE`] takes
+/// `SIGNAL_ORANGE_ENTRY` and keeps its corner colours.
 fn snap_recipe_mesh(
     mut mesh: OpenModelMesh,
     yaw: u8,
@@ -1092,6 +1099,10 @@ fn snap_recipe_mesh(
     {
         let shaded = smooth.next_if(|s| s.triangle == triangle);
         if stunt_core::world::is_night_face(*index) {
+            continue;
+        }
+        if colours.iter().all(|c| *c == swatch::SIGNAL_ORANGE.0) {
+            *index = SIGNAL_ORANGE_ENTRY;
             continue;
         }
         let mean = colours
@@ -1509,10 +1520,20 @@ fn snap_cost(lab: [f32; 4], rgb_lab: [f32; 4]) -> f32 {
     CHROMA_LOSS_WEIGHT.mul_add(loss * loss, d[0] * d[0] + d[1] * d[1] + d[2] * d[2])
 }
 
+/// Whether `rgb` (0-255 sRGB) is [`swatch::SIGNAL_ORANGE`].
+#[cfg(test)]
+fn is_signal_orange(rgb: [f32; 3]) -> bool {
+    rgb.map(f32::to_bits) == swatch::SIGNAL_ORANGE.0.map(|c| f32::from(c).to_bits())
+}
+
 /// How far `rgb` (0-255 sRGB) lies from the palette entry a model snaps it to: the square root
-/// of the least [`snap_cost`] over the entries below [`SNAP_ENTRIES`].
+/// of the least [`snap_cost`] over the entries below [`SNAP_ENTRIES`]; `0` for
+/// [`swatch::SIGNAL_ORANGE`], which has an entry of its own.
 #[cfg(test)]
 pub(crate) fn snap_distance(rgb: [f32; 3], palette: &[(u8, u8, u8); 256]) -> f32 {
+    if is_signal_orange(rgb) {
+        return 0.0;
+    }
     let rgb_lab = lab_chroma(rgb);
     palette[..SNAP_ENTRIES]
         .iter()
@@ -1529,6 +1550,9 @@ pub(crate) fn snap_distance(rgb: [f32; 3], palette: &[(u8, u8, u8); 256]) -> f32
 /// The index among the entries a model snaps to that is nearest `rgb` (0-255 sRGB).
 #[cfg(test)]
 pub(crate) fn snap_index(rgb: [f32; 3], palette: &[(u8, u8, u8); 256]) -> usize {
+    if is_signal_orange(rgb) {
+        return usize::from(SIGNAL_ORANGE_ENTRY);
+    }
     let rgb_lab = lab_chroma(rgb);
     palette[..SNAP_ENTRIES]
         .iter()
@@ -2889,6 +2913,36 @@ mod tests {
         }
     }
 
+    #[test]
+    fn signal_orange_alone_reaches_an_effect_entry() {
+        use stunt_gen::colour::swatch;
+        let mut mesh = OpenModelMesh::default();
+        for &(_, colour) in swatch::ALL {
+            mesh.triangles.push(([[0.0; 3]; 3], 0));
+            mesh.corner_colours.push([colour.0; 3]);
+        }
+        let island = crate::island_features::parse_palette("anchors = [[96, 178, 80]]")
+            .expect("parses")
+            .expect("has anchors");
+        let snap = island.apply(&MODE_13H_PALETTE);
+        let after = snap_recipe_mesh(mesh, 0, &snap, Some(&island));
+        for (&(name, colour), ((_, index), corners)) in swatch::ALL
+            .iter()
+            .zip(after.triangles.iter().zip(&after.corner_colours))
+        {
+            if colour == swatch::SIGNAL_ORANGE {
+                assert_eq!(*index, SIGNAL_ORANGE_ENTRY, "{name}");
+                assert_eq!(*corners, [colour.0; 3], "{name} keeps its colour");
+            } else {
+                assert!(usize::from(*index) < SNAP_ENTRIES, "{name} took {index}");
+            }
+        }
+        assert_eq!(
+            MODE_13H_PALETTE[usize::from(SIGNAL_ORANGE_ENTRY)],
+            swatch::SIGNAL_ORANGE.0.into()
+        );
+    }
+
     /// The ids of a pack table's rows.
     fn pack_ids(pack: &PackFile) -> std::collections::BTreeSet<u16> {
         pack.asset
@@ -2937,8 +2991,8 @@ mod tests {
 
     /// Under the default order, a committed prop a table pack before `generated` covers draws
     /// from the first such pack covering it, every `stunt-gen` recipe row names a committed
-    /// prop, the prop count matches the `[[prop]]` rows in `data/open/props/*.toml`, and only
-    /// the floor prop draws the floor.
+    /// prop, the prop count matches the `[[prop]]` rows in `data/open/props/*.toml`, and no
+    /// prop draws the floor.
     #[test]
     fn the_default_order_resolves_each_committed_prop_to_its_pack() {
         let root = crate::test_support::workspace_root();
@@ -2976,7 +3030,7 @@ mod tests {
                 );
             }
         }
-        assert_eq!(floor, [0x0101]);
+        assert_eq!(floor, Vec::<u16>::new());
         let committed: std::collections::BTreeSet<u16> = props.iter().map(|p| p.id).collect();
         let stunt_gen = packs
             .iter()

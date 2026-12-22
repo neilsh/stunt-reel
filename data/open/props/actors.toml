@@ -4,8 +4,6 @@ group = "actors"
 
 [[prop]]
 id = 0x0101
-min = [0.0, 0.0, 0.0]
-max = [0.2, 0.2, 0.7]
 
 [[prop]]
 id = 0x0105
