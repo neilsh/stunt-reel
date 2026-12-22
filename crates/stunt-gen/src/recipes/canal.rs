@@ -173,6 +173,8 @@ fn banks(b: Shares, stations: &[(f32, Section)]) -> Model {
             ]
         }));
     }
+    // Only here: the deck and the legs share the apron's grey.
+    model.ground(GroundKind::Tarmac, |c| c == APRON.0);
     model
 }
 
@@ -392,7 +394,10 @@ impl Recipe for Canal {
                 piles(b, stations, &[1.0 / 6.0, 0.5, 5.0 / 6.0]),
             );
         }
-        m.ground(GroundKind::Water, |c| c == swatch::WATER.0);
+        m.ground_swatches()
+            .ground(GroundKind::Grass, |c| c == VERGE_GRASS.0)
+            .ground(GroundKind::Sand, |c| c == EARTH.0)
+            .ground(GroundKind::Water, |c| c == swatch::WATER.0);
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {

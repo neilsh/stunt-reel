@@ -166,17 +166,22 @@ fn ground_mass(rect: [f32; 4], h: f32, colour: Colour) -> Mass {
         wall: Some(colour),
         roof_colour: Some(colour),
         storeys: Some(0),
+        open_ground: true,
         ..Mass::default()
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use super::super::{DESIGN_MASSES, Feature, Kind, KindParams, check_up_to, design};
-    use super::{BuildingParams, Frame, Ground, Mass, ROCK, apply};
+    use super::super::{
+        DARK_RED, DESIGN_MASSES, Feature, GREEN, Kind, KindParams, SAND, check_up_to, design,
+    };
+    use super::{ASPHALT, BuildingParams, Frame, Ground, Mass, ROAD, ROCK, apply, ground_mass};
+    use crate::model::{FitMode, Model};
     use crate::recipe::Site;
     use crate::rng::Rng;
     use crate::space::Side;
+    use stunt_core::contracts::GroundKind;
 
     fn site(seed: u32) -> Site {
         Site {
@@ -251,6 +256,50 @@ mod tests {
             })
             .collect();
         BuildingParams::authored(ROCK, Side::S, ms)
+    }
+
+    #[test]
+    fn a_roof_is_unmarked_and_the_lot_is_marked_by_its_colour() {
+        for (colour, want) in [
+            (ROAD, GroundKind::Tarmac),
+            (ASPHALT, GroundKind::Tarmac),
+            (ROCK, GroundKind::Tarmac),
+            (DARK_RED, GroundKind::Tarmac),
+            (GREEN, GroundKind::Grass),
+            (SAND, GroundKind::Sand),
+        ] {
+            let house = Mass {
+                rect: [0.2, 0.2, 0.6, 0.6],
+                y0: 0.05,
+                h: 0.5,
+                roof_colour: Some(colour),
+                ..Mass::default()
+            };
+            let lot = ground_mass([0.0, 0.0, 1.0, 1.0], 0.05, colour);
+            let p = BuildingParams::authored(ROCK, Side::S, vec![lot, house]);
+            let site = site(1);
+            let mut m = Model::new();
+            crate::recipes::building::masses::build(&p, &site, &mut m);
+            let mesh = m.finish_with(site.size, FitMode::Stretch);
+            let slots: Vec<GroundKind> = mesh.materials.slots().map(|s| s.ground).collect();
+            let (mut lot_tops, mut roofs) = (0, 0);
+            for (i, (tri, _)) in mesh.triangles.iter().enumerate() {
+                let height = tri[0][1];
+                let level = tri.iter().all(|v| (v[1] - height).abs() < 1e-3);
+                if !level || mesh.corner_colours[i][0] != colour.0 {
+                    continue;
+                }
+                let kind = slots[usize::from(mesh.material_slot(i))];
+                if height < 1.0 {
+                    assert_eq!(kind, want, "the lot at {height}");
+                    lot_tops += 1;
+                } else {
+                    assert_eq!(kind, GroundKind::ByColour, "the roof at {height}");
+                    roofs += 1;
+                }
+            }
+            assert!(lot_tops > 0 && roofs > 0, "{lot_tops} lot, {roofs} roof");
+        }
     }
 
     #[test]

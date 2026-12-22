@@ -443,6 +443,7 @@ pub(super) fn cafe(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
             patio.wall = Some(patio_colour);
             patio.roof_colour = Some(patio_colour);
             patio.storeys = Some(0);
+            patio.open_ground = true;
             masses.push(patio);
             let n = pick(&mut r.plan, &[1u8, 2, 3]);
             let uw = grid(&mut r.plan, 0.1, 0.15);
