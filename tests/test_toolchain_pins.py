@@ -8,10 +8,9 @@ version appears as a pin (`mise.toml`), a floor (`requires-python`), two targets
 it may not, and targets that follow the pin (mypy's equals it; ruff's may trail it by one minor
 until the apply-ruff PR); this is what makes the split enforceable instead of aspirational.
 
-The CI workflow and the cloud setup repeat pins from `mise.toml` and `Cargo.toml` (the two
-cargo tools, the MSRV job, lavapipe and LLVM), and the Kaitai compiler's version appears in
-three files. Renovate updates `mise.toml` and `Cargo.toml` but not a hand-written `tool:`
-string, so each copy is asserted equal to the file that owns it.
+CI reads the cargo tool and wasm-bindgen versions from `mise.toml` and `Cargo.toml`. What it
+still repeats (the MSRV job, the mise release, lavapipe and LLVM, the uv floor, the Kaitai
+compiler's three files) is asserted equal to the file that owns it.
 """
 
 from __future__ import annotations
@@ -187,6 +186,16 @@ def test_every_renovate_rule_states_its_reason() -> None:
     assert rules, "the config groups nothing, which is the behaviour the docs reject"
     for rule in rules:
         assert rule.get("description"), f"a packageRules entry states no reason: {rule}"
+
+
+def test_renovate_moves_the_uv_floor_with_the_mise_pin() -> None:
+    """A uv bump that leaves `required-version` behind fails the floor test below."""
+    [manager] = _renovate_config()["customManagers"]
+    [pattern] = manager["matchStrings"]
+    python_pattern = pattern.replace("(?<", "(?P<")
+    pyproject = (REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    [current] = re.findall(python_pattern, pyproject)
+    assert current == _pin(_mise_tools()["uv"])
 
 
 def test_nothing_auto_merges() -> None:
@@ -368,9 +377,7 @@ def test_the_actionlint_pin_locks_linux_and_windows_downloads() -> None:
         assert locked["checksum"].startswith("sha256:")
 
 
-#: Pins the CI workflow and the cloud setup repeat from another file. Renovate moves the
-#: mise and Cargo declarations but cannot see a `tool:` string or an apt `package=version`,
-#: so each copy has to be checked against the declaration that owns it.
+#: The workflow and setup files whose pins are checked below.
 _CI = Path(".github") / "workflows" / "ci.yml"
 _PAGES = Path(".github") / "workflows" / "pages.yml"
 _CLOUD_SETUP = Path(".claude") / "cloud-setup.sh"
@@ -380,25 +387,26 @@ def _repo_text(relative: Path) -> str:
     return (REPO_ROOT / relative).read_text(encoding="utf-8")
 
 
-def _ci_install_action_pin(tool: str) -> str:
-    """The version ci.yml's `taiki-e/install-action` step installs for *tool*."""
-    versions = re.findall(
-        rf"^\s*tool:\s*{re.escape(tool)}@(\S+)\s*$", _repo_text(_CI), re.MULTILINE
-    )
-    assert versions, f"ci.yml has no `tool: {tool}@...` line; the install-action step is gone"
-    distinct = sorted(set(versions))
-    assert len(distinct) == 1, f"ci.yml pins {tool} at more than one version: {distinct}"
-    return str(distinct[0])
-
-
 @pytest.mark.parametrize("tool", ["cargo-deny", "cargo-llvm-cov"])
-def test_the_ci_cargo_tool_installs_the_mise_pin(tool: str) -> None:
-    """taiki-e/install-action downloads a binary, so mise.toml's pin is not what CI runs."""
-    pin = _pin(_mise_tools()[f"cargo:{tool}"])
-    ci = _ci_install_action_pin(tool)
-    assert ci == pin, (
-        f"mise.toml pins {tool} {pin}, but ci.yml installs {tool}@{ci}; update mise.toml and "
-        "the `tool:` line in ci.yml together, then regenerate mise.lock"
+def test_the_ci_cargo_tool_reads_the_mise_pin(tool: str) -> None:
+    """CI hands taiki-e/install-action the version mise.toml pins, never its own copy.
+
+    The action's whole `tool:` string comes from the step, since Renovate reads
+    `name@${{` as a version.
+    """
+    ci = _repo_text(_CI)
+    assert not re.search(rf"\btool:.*\b{tool}@", ci), f"ci.yml spells out a {tool} version"
+    reads = re.findall(
+        rf"^\s*id: {tool}\n\s*run: \|\n"
+        rf"\s*version=\$\(mise config get -f mise\.toml 'tools\.cargo:{tool}'\)\n"
+        rf'\s*echo "tool={tool}@\$version" >> "\$GITHUB_OUTPUT"$',
+        ci,
+        re.MULTILINE,
+    )
+    uses = re.findall(rf"^\s*tool: \$\{{\{{ steps\.{tool}\.outputs\.tool \}}\}}$", ci, re.MULTILINE)
+    assert uses, f"ci.yml no longer installs {tool} with taiki-e/install-action"
+    assert len(reads) == len(uses), (
+        f"each ci.yml job installing {tool} needs a step `id: {tool}` that reads mise.toml"
     )
 
 
@@ -505,8 +513,10 @@ def test_every_mise_action_use_pins_the_cloud_setup_mise_version() -> None:
             found += 1
             assert version == expected, (
                 f"{path} uses {_MISE_ACTION} with version {version!r}, but "
-                f".claude/cloud-setup.sh sets MISE_VERSION={expected}; pin the action's "
-                "`with.version` to the same release"
+                f".claude/cloud-setup.sh sets MISE_VERSION={expected}. The two move together "
+                "and Renovate moves only the workflows: by hand, set MISE_VERSION in "
+                ".claude/cloud-setup.sh to the workflows' version and MISE_SHA256 to the "
+                "mise-v<version>-linux-x64.tar.gz line of that release's SHASUMS256.txt"
             )
     assert found, f"no workflow uses {_MISE_ACTION}; this test no longer checks the pins"
 
@@ -912,20 +922,15 @@ def _wasm_bindgen_pin() -> str:
 @pytest.mark.parametrize("workflow", [_PAGES, _REPRO])
 def test_the_workflows_install_and_cache_the_cargo_wasm_bindgen_pin(workflow: Path) -> None:
     """The CLI the workflows build with must be the crate version Cargo.toml pins (#2610)."""
-    pin = _wasm_bindgen_pin()
-    assert re.fullmatch(r"\d+\.\d+\.\d+", pin), f"Cargo.toml's wasm-bindgen pin is {pin!r}"
     text = _repo_text(workflow)
-    caches = re.findall(r"-wasm-bindgen-(\S+)", text)
-    assert caches, f"{workflow} has no wasm-bindgen cache key"
-    assert set(caches) == {pin}, (
-        f"{workflow} caches wasm-bindgen at {sorted(set(caches))}, but Cargo.toml pins {pin}; "
-        "update the cache key with the pin"
-    )
+    output = "${{ steps.wasm-bindgen-pin.outputs.version }}"
+    assert "mise config get -f Cargo.toml workspace.dependencies.wasm-bindgen" in text
+    assert 'echo "version=${version#=}" >> "$GITHUB_OUTPUT"' in text
+    assert re.findall(r"-wasm-bindgen-(\$\{\{[^}]*\}\}|\S+)", text) == [output]
+    assert f"WASM_BINDGEN_VERSION: {output}" in text
     installs = re.findall(r"wasm-bindgen-cli --version (\S+)", text)
-    assert installs, f"{workflow} never installs wasm-bindgen-cli"
-    assert set(installs) == {pin}, (
-        f"{workflow} installs wasm-bindgen-cli {sorted(set(installs))}, but Cargo.toml pins "
-        f"{pin}; update the install with the pin"
+    assert installs == ['"$WASM_BINDGEN_VERSION"'], (
+        f"{workflow} installs wasm-bindgen-cli {installs}; take the version from Cargo.toml"
     )
 
 

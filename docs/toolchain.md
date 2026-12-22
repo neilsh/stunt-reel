@@ -22,7 +22,7 @@ On Windows, a Low integrity label on the primary checkout can break the shared c
 For a one-off that no task covers, run the pinned tool through mise: `mise exec -- uv run ruff check python/foo.py`.
 `mise exec` puts the versions [`mise.toml`](../mise.toml) pins on `PATH`; a bare `uv` can be a different version.
 `[tool.uv] required-version` in [`pyproject.toml`](../pyproject.toml) is a floor at the pin, not an exact match: an older uv refuses to run, a newer one runs.
-It cannot be exact because Renovate's `pep621` manager runs its own, newer uv and stops with `tool_version_not_supported` when the project names a different version; raise the floor whenever `mise.toml` raises the pin.
+It cannot be exact because Renovate's `pep621` manager runs its own, newer uv and stops with `tool_version_not_supported` when the project names a different version; raise the floor whenever `mise.toml` raises the pin (Renovate's [custom manager](#dependency-updates) does so in its own bumps).
 
 ## Nightly for fuzzing
 
@@ -55,7 +55,12 @@ The rules that matter operationally:
   Every bot PR runs the full gate like any other.
 - **Groups split by what a failure implicates.**
   Patch and minor crate bumps share a PR; majors get their own, because a red `msrv` or `deny` should name one crate rather than hide behind a green action bump.
-  Actions, Python dev dependencies and the mise pins have their own groups.
+  Actions, Python dev dependencies, the mise pins and the mise release itself have their own groups.
+- **Copies that follow a pin.**
+  CI reads the `cargo-deny` and `cargo-llvm-cov` versions from `mise.toml` and wasm-bindgen's from `Cargo.toml`, and a custom manager moves `[tool.uv] required-version` with the uv pin.
+- **A mise release needs a hand edit.**
+  Renovate moves the workflows' `jdx/mise-action` `version` but not `MISE_VERSION` and `MISE_SHA256` in [`.claude/cloud-setup.sh`](../.claude/cloud-setup.sh), and the gate fails naming both until they are set.
+  No custom manager moves them: its sha256 lookup has not been tried, and a version moved without its sha256 would pass the gate and fail the cloud setup.
 - **New releases wait three days** (`minimumReleaseAge`), and lock files refresh monthly (`lockFileMaintenance`): a yanked crate or a transitive advisory has no upgrade for `vulnerabilityAlerts` to propose, so the lock file needs a refresh that is not a version bump.
 - **Two pins are frozen.**
   `kaitai_struct_compiler` carries a `sha256` of its release zip and the dosbox-automation entry names an `asset_pattern` and a `checksum`; for those a version bump alone installs nothing, and no gate run on any platform would catch it.
