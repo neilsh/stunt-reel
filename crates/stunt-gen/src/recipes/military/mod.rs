@@ -1,11 +1,13 @@
-//! Ground vehicles and guns in the military catalog (#2524), built with their nose on `+z` in
-//! the box's own orientation.
+//! Ground vehicles, guns, ordnance and installations in the military catalog (#2524), built with
+//! their nose on `+z` in the box's own orientation.
 //!
 //! A row names the kind, its paint and trim, the side its front faces and its features.
 //! The recipe decides every size and place inside the box.
 //! Pieces are spent in table order, so a short budget drops the later pieces first.
 
 mod armour;
+mod ordnance;
+mod sites;
 
 use serde::Deserialize;
 
@@ -50,6 +52,12 @@ pub enum Kind {
     CatapultBase,
     /// A medieval catapult's throwing arm with a basket at the nose and a counterweight at the tail.
     CatapultArm,
+    /// A free-fall bomb with tail fins, a tail ring and a nose tip in the trim colour.
+    Bomb,
+    /// A winged missile with a nose cone in the trim colour.
+    CruiseMissile,
+    /// A tilted dish on a pedestal.
+    RadarDish,
 }
 
 /// What a military row adds to its kind.
@@ -292,6 +300,11 @@ impl Recipe for Military {
             Kind::CatapultArm => {
                 armour::catapult_arm(p, site, local_box, &mut budget, &mut local);
             }
+            Kind::Bomb => ordnance::bomb(p, site, local_box, &mut budget, &mut local),
+            Kind::CruiseMissile => {
+                ordnance::cruise_missile(p, site, local_box, &mut budget, &mut local);
+            }
+            Kind::RadarDish => sites::radar_dish(p, site, local_box, &mut budget, &mut local),
         }
         m.place(&local, frame);
     }
@@ -323,6 +336,9 @@ impl Recipe for Military {
                         Kind::EmplacedGun => "emplaced_gun",
                         Kind::CatapultBase => "catapult_base",
                         Kind::CatapultArm => "catapult_arm",
+                        Kind::Bomb => "bomb",
+                        Kind::CruiseMissile => "cruise_missile",
+                        Kind::RadarDish => "radar_dish",
                     }
                 )));
             }
@@ -384,6 +400,13 @@ mod tests {
     /// The 0x3E0D catapult arm row.
     const CATAPULT_ARM_ROW: &str =
         r#"{ kind = "catapult_arm", paint = "olive", trim = "black", front = "w" }"#;
+
+    /// The 0x3E07 bomb row.
+    const BOMB_ROW: &str = r#"{ kind = "bomb", paint = "grey", trim = "red" }"#;
+    /// The 0x3E2D cruise missile row.
+    const CRUISE_ROW: &str = r#"{ kind = "cruise_missile", paint = "olive", trim = "red" }"#;
+    /// The 0x3E46 radar dish row.
+    const DISH_ROW: &str = r#"{ kind = "radar_dish", paint = "grey" }"#;
 
     /// Params of a row with `kind`, no trim or front, and `features`.
     fn row(kind: Kind, features: &[Feature]) -> Params {
@@ -491,6 +514,9 @@ mod tests {
                 "launcher-truck-416E",
                 r#"{ kind = "launcher_truck", paint = "olive", features = ["trailer_rail"] }"#,
             ),
+            recipe_case::<Params>("bomb-3E07", BOMB_ROW),
+            recipe_case::<Params>("cruise-missile-3E2D", CRUISE_ROW),
+            recipe_case::<Params>("radar-dish-3E46", DISH_ROW),
         ];
         check_recipe::<Military>(
             &cases,
@@ -518,6 +544,9 @@ mod tests {
                 (914, 0),
                 (3340, 0),
                 (2778, 0),
+                (74, 0),
+                (74, 0),
+                (554, 0),
             ],
             CheckOpts {
                 fit: Military::FIT,
@@ -543,6 +572,47 @@ mod tests {
             "humvee's lowest corner is at {}",
             lo[1]
         );
+    }
+
+    #[test]
+    fn a_bomb_is_round_in_section_and_points_plus_z() {
+        let mut params = row(Kind::Bomb, &[]);
+        params.paint = Paint::Grey;
+        params.trim = Some(Paint::Red);
+        let mesh = mesh_of(&params, [0.48, 0.48, 1.7], 740, FitMode::Stretch);
+        let (lo, hi) = extents(&mesh);
+        assert!(((hi[0] - lo[0]) - (hi[1] - lo[1])).abs() <= 1e-3);
+        let red = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .filter(|(_, colours)| colours.iter().all(|colour| *colour == swatch::RED.0))
+            .flat_map(|((corners, _), _)| corners.iter());
+        assert!(red.clone().count() > 0, "the bomb has a red nose tip");
+        assert!(red.clone().all(|p| p[2] > 0.0), "the tip is at the nose");
+    }
+
+    #[test]
+    fn the_dish_faces_plus_z_and_up() {
+        let params = Params {
+            kind: Kind::RadarDish,
+            paint: Paint::Grey,
+            trim: None,
+            front: None,
+            features: Vec::new(),
+        };
+        let mesh = mesh_of(&params, [6.84, 9.5, 7.13], 2000, FitMode::Stretch);
+        let face = Paint::Grey.colour().lighter(0.15).0;
+        let mut sum = [0.0f32; 3];
+        for ((corners, _), colours) in mesh.triangles.iter().zip(&mesh.corner_colours) {
+            if colours.iter().all(|colour| *colour == face) {
+                let normal = crate::solid::facet(*corners);
+                for axis in 0..3 {
+                    sum[axis] += normal[axis];
+                }
+            }
+        }
+        assert!(sum[1] > 0.0 && sum[2] > 0.0, "the face looks along {sum:?}");
     }
 
     #[test]

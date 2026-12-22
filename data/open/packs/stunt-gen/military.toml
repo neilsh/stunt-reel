@@ -18,6 +18,12 @@ id = 0x3E05
 recipe = "military"
 params = { kind = "towed_gun", paint = "tan", features = ["shield"] }
 
+# Grey free-fall bomb with tail fins, a tail ring and a red nose tip.
+[[recipe]]
+id = 0x3E07
+recipe = "military"
+params = { kind = "bomb", paint = "grey", trim = "red" }
+
 # Black old cannon with solid dark wheels and a tan wooden trail.
 [[recipe]]
 id = 0x3E0B
@@ -90,6 +96,12 @@ id = 0x3E2A
 recipe = "military"
 params = { kind = "tank_hull", paint = "brown", trim = "olive" }
 
+# Olive swept-wing cruise missile with a red nose.
+[[recipe]]
+id = 0x3E2D
+recipe = "military"
+params = { kind = "cruise_missile", paint = "olive", trim = "red" }
+
 # Olive launcher truck carrying two missiles on cradles.
 [[recipe]]
 id = 0x3E32
@@ -125,6 +137,12 @@ params = { kind = "apc", paint = "brown" }
 id = 0x3E40
 recipe = "military"
 params = { kind = "apc", paint = "desert", features = ["turret"] }
+
+# Grey radar dish tilted on a dark pedestal.
+[[recipe]]
+id = 0x3E46
+recipe = "military"
+params = { kind = "radar_dish", paint = "grey" }
 
 # Stationary fortress gun: a mauve-brown base plate with a crew booth, grey barrel raised toward the nose.
 [[recipe]]
