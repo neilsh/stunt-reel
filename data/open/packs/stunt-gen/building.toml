@@ -498,10 +498,10 @@ seed = 226
 params = { kind = "barn", front = "e" }
 
 [[recipe]]
-id = 0x063F                    # soundstage (kind-based, #2565)
+id = 0x063F                    # tall yellow shed, far version of 0x063C (#2918)
 recipe = "building"
-seed = 1600
-params = { kind = "soundstage" }
+seed = 257
+params = { kind = "barn", front = "n" }
 
 [[recipe]]
 id = 0x0640                    # soundstage (kind-based, #2565)
@@ -933,10 +933,10 @@ seed = 1733
 params = { kind = "court_office", front = "e", style = "victorian" }
 
 [[recipe]]
-id = 0x06C6                    # notched office (kind-based, #2565)
+id = 0x06C6                    # court office, far version of 0x06C5 (#2918)
 recipe = "building"
-seed = 1740
-params = { kind = "notched_office", style = "modern" }
+seed = 1733
+params = { kind = "court_office", front = "e", style = "victorian" }
 
 [[recipe]]
 id = 0x06CB                    # tower on a base (#2521)
@@ -1351,7 +1351,7 @@ params = { kind = "theatre", front = "n", style = "art_deco", features = ["twin_
 id = 0x405D                    # police station (kind-based, #2565)
 recipe = "building"
 seed = 16477
-params = { kind = "office", style = "modern" }
+params = { kind = "police_station", front = "n", style = "modern" }
 
 [[recipe]]
 id = 0x4066                    # Quonset hangar (#2522)

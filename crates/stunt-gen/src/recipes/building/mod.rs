@@ -121,7 +121,7 @@ pub enum Kind {
     Kiosk,
     /// A soundstage: a tall plain box shed with a big door on one end.
     Soundstage,
-    /// A two-storey police station: a block with one quadrant of its lot left empty.
+    /// A police station: a badged two-storey block, an engine bay beside it and a low glazed wing behind.
     PoliceStation,
     /// A single-storey factory: a sawtooth hall with a loading canopy, or a low block with a tapered wing at each end.
     Factory,

@@ -625,31 +625,47 @@ pub(super) fn soundstage(f: Frame, _site: &Site, r: &mut Streams) -> BuildingPar
     p
 }
 
-/// A police station: two storeys in an L, leaving the front-left quadrant empty.
+/// A police station: a two-storey block under a blue sign band with a white star, an engine bay
+/// with a wide door beside it, and a low glazed wing behind.
 pub(super) fn police_station(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     let (wall, roof) = pick(
         &mut r.tone,
         &[
+            (WHITE.darker(0.12), ASPHALT),
             (ROCK, ROAD),
-            (ROAD, ASPHALT),
-            (BLUE, ROAD),
-            (DARK_BLUE, ASPHALT),
-            (ROCK, DARK_BLUE),
-            (BLUE, ASPHALT),
+            (SAND.darker(0.12), DARK_BLUE),
         ],
     );
-    let wall = wall.darker(r.tone.range(0.0, 0.08));
-    let windows = pick(&mut r.tone, &[ASPHALT, DARK_BLUE]);
     let levels = storeys(site.size[1]);
-    let mut right = mass(f, [0.5, 0.0, 1.0, 1.0], 1.0);
-    right.roof = Roof::Flat;
-    right.storeys = Some(levels);
-    right.door = Some(wall.darker(0.5));
-    right.door_at = Some([0.35, 0.65, 0.6]);
-    let mut back_left = mass(f, [0.0, 0.5, 0.5, 1.0], 1.0);
-    back_left.roof = Roof::Flat;
-    back_left.storeys = Some(levels);
-    let mut p = params(wall, roof, Some(windows), vec![right, back_left]);
+    let left = r.plan.chance(0.5);
+    // The rectangle over `u0..u1` from the glazed wing's end, whichever that is.
+    let span = |u0: f32, v0: f32, u1: f32, v1: f32| {
+        if left {
+            [u0, v0, u1, v1]
+        } else {
+            [1.0 - u1, v0, 1.0 - u0, v1]
+        }
+    };
+    let split = grid(&mut r.plan, 0.6, 0.7);
+    let mut block = mass(f, span(0.0, 0.0, split, 0.55), 1.0);
+    block.storeys = Some(levels);
+    block.door = Some(DARK_BLUE.darker(0.3));
+    block.door_at = Some([0.38, 0.62, 0.4]);
+    block.sign = Some(DARK_BLUE);
+    block.sign_at = Some([0.1, 0.66, 0.9, 0.93]);
+    block.symbol = Some(Symbol::Star);
+    block.ink = Some(WHITE);
+    let mut bay = mass(f, span(split, 0.1, 1.0, 0.55), grid(&mut r.plan, 0.5, 0.6));
+    bay.storeys = Some(0);
+    bay.blank = true;
+    bay.door = Some(DARK_WOOD);
+    bay.door_at = Some([0.12, 0.88, 0.75]);
+    bay.roof_colour = Some(DARK_BLUE);
+    let mut wing = mass(f, span(0.0, 0.55, split, 1.0), grid(&mut r.plan, 0.45, 0.5));
+    wing.storeys = Some(1);
+    wing.windows = Some(BLUE.lighter(0.35));
+    wing.wall = Some(wall.darker(0.1));
+    let mut p = params(wall, roof, Some(ASPHALT), vec![block, bay, wing]);
     p.storeys = levels;
     p
 }
@@ -925,6 +941,30 @@ mod tests {
             ),
         ];
         assert_eq!(got, want);
+    }
+
+    #[test]
+    fn police_station_badges_its_block_and_keeps_the_wing_low() {
+        for seed in 0..8 {
+            let p = KindParams {
+                kind: Kind::PoliceStation,
+                front: None,
+                style: None,
+                features: Vec::new(),
+            };
+            let site = Site {
+                size: [6.0, 4.5, 6.0],
+                seed,
+                budget: 2000,
+            };
+            let d = design(&p, &site);
+            let [block, bay, wing] = &d.masses[..] else {
+                panic!("seed {seed}: expected a block, a bay and a wing");
+            };
+            assert_eq!(block.symbol, Some(Symbol::Star), "seed {seed}");
+            assert!(block.door.is_some() && bay.door.is_some(), "seed {seed}");
+            assert!(bay.h < block.h && wing.h < block.h, "seed {seed}");
+        }
     }
 
     #[test]
