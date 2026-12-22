@@ -340,7 +340,7 @@ def _builds_to_try(job: Job, slug: str) -> list[game_builds.BuildName]:
     """The builds to try, in order, for the executable *job* runs.
 
     The film's row names one build. With no row the default is patch3, and, only when the run
-    is the default one (no ``--game-root``, no ``--out``), the unpatched build is the fallback.
+    is the default one (no ``--game``, no ``--out``), the unpatched build is the fallback.
     """
     found = references.read_builds(dataroot.REPO_ROOT, slug)
     field = "makeone" if job.kind == "archive" else "playone"
@@ -520,7 +520,7 @@ def _taken(kind: Kind, out: Path) -> bool:
 
 
 def _run_play(attempt: Attempt, film: Path, build: game_builds.BuildName, plan_: Plan) -> str:
-    """Stage the film on the engine of *build* (or ``--game-root``), check it, run the plan."""
+    """Stage the film on the engine of *build* (or ``--game``), check it, run the plan."""
     job = attempt.job
     if attempt.archive is None:
         raise LookupError("a frame or video run plays an archive")
@@ -554,7 +554,7 @@ def _run_archive(attempt: Attempt, build: game_builds.BuildName, plan_: Plan) ->
     game_root = _resolve(job.game_root) if job.game_root is not None else build_root(build)
     exe = game_root / "MAKEONE.EXE"
     if not exe.is_file():
-        raise Refused(f"{exe} not found; run mise run game-builds or pass --game-root")
+        raise Refused(f"{exe} not found; run mise run game-builds or pass --game")
     references.require_builds(
         dataroot.REPO_ROOT,
         attempt.slug,

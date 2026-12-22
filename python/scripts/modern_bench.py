@@ -13,7 +13,7 @@ variant in rotating order after ``--warmup`` untimed rounds. Writes ``<out>/figu
 run's loop time and the median ms/frame per film and variant) and ``<out>/table.md``, refusing
 to overwrite either. Like ``mise run ab`` it refuses to start while a ``stuntreel``, ``cargo`` or
 ``rustc`` runs and waits before each timed run until the machine is at most ``--max-load`` busy;
-``--force`` skips both. A failed render is run once more, and ``figures.json`` lists it under
+``--allow-busy`` skips both. A failed render is run once more, and ``figures.json`` lists it under
 ``retries``. With ``--baseline`` a cell whose ms/frame rose past ``--margin`` over the
 baseline's is a regression. Build the release binary first. Exit 0, 1 on a failed run or a
 regression, 2 on a refusal or bad arguments.
@@ -31,7 +31,15 @@ import subprocess
 import sys
 from typing import TYPE_CHECKING
 
-from stunt_reel import ab_timing, all_archive, dataroot, modern_bench, process_tree, references
+from stunt_reel import (
+    ab_timing,
+    all_archive,
+    cli_args,
+    dataroot,
+    modern_bench,
+    process_tree,
+    references,
+)
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.link import binary_path
 from stunt_reel.parity_artifacts import read_capture
@@ -53,7 +61,14 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--warmup", type=int, default=1, help="untimed rounds first")
     parser.add_argument("--adapter", choices=("lavapipe", "gpu"), default="lavapipe")
     parser.add_argument("--max-load", type=float, default=ab_timing.MAX_LOAD)
-    parser.add_argument("--force", action="store_true", help="skip the quiet-machine checks")
+    cli_args.add_renamed(
+        parser,
+        "--allow-busy",
+        old="--force",
+        dest="force",
+        action="store_true",
+        help="skip the quiet-machine checks",
+    )
     parser.add_argument("--baseline", type=dataroot.data_path_arg, help="figures to compare to")
     parser.add_argument("--margin", type=float, default=modern_bench.DEFAULT_MARGIN)
     parser.add_argument("--compare", type=dataroot.data_path_arg, help="figures to check only")
