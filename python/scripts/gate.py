@@ -223,7 +223,15 @@ STEP_TIMEOUT_S = 1800.0
 # (check, fmt-check, lint, test) must never appear here or the gate recurses. A step added here
 # needs a STEP_LANES entry, and _lane_plan refuses to run without one.
 STEPS: dict[str, list[str]] = {
-    "rust": ["fmt-check-rust", "lint-rust", "test-rust", "doc", "check-rust-matrix", "check-wasm"],
+    "rust": [
+        "fmt-check-rust",
+        "deny",
+        "lint-rust",
+        "test-rust",
+        "doc",
+        "check-rust-matrix",
+        "check-wasm",
+    ],
     "py": ["fmt-check-py", "lint-py", "check-layers", "typecheck", "test-py"],
     "docs": ["test-py-docs"],
 }
@@ -235,6 +243,7 @@ STEPS: dict[str, list[str]] = {
 # target/check and so one lane; check-rust-matrix alone builds target/matrix and owns its lane.
 STEP_LANES: dict[str, str] = {
     "fmt-check-rust": "rust-fmt",
+    "deny": "rust-deny",
     "lint-rust": "rust-lint",
     "test-rust": "rust-build",
     "doc": "rust-lint",

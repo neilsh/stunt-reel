@@ -19,9 +19,6 @@ rust = { version = "1.100.1", profile = "minimal", components = "llvm-tools,rust
 python = "3.15.3"
 uv = "0.14.0"
 
-# Supply-chain auditing for Cargo manifests (advisories, licenses, sources)
-"cargo:cargo-deny" = "0.22.3"
-
 # Test coverage of the Rust workspace (`mise run cov-rust`, the CI `coverage` job); not part of `check`.
 "cargo:cargo-llvm-cov" = "0.9.4"
 
@@ -87,6 +84,14 @@ matching_regex = '^actionlint_[0-9.]+_(linux|windows)_amd64\.(tar\.gz|zip)$'
 version = "8.30.1"
 os = ["linux", "windows"]
 matching_regex = '^gitleaks_[0-9.]+_(linux|windows)_x64\.(tar\.gz|zip)$'
+
+# Supply-chain policy for the Cargo workspaces (`mise run deny`, a gate step): advisories,
+# licences, duplicate versions and sources. The release's prebuilt binary, not the `cargo:`
+# backend, which compiles it from source (#2615). The regex keeps the two archives mise.lock pins.
+[tools."github:EmbarkStudios/cargo-deny"]
+version = "0.22.3"
+os = ["linux", "windows"]
+matching_regex = '^cargo-deny-[0-9.]+-x86_64-(unknown-linux-musl|pc-windows-msvc)\.tar\.gz$'
 
 [env]
 # One shared, writable tool cache per primary checkout, named by absolute path from every
@@ -498,6 +503,12 @@ description = "[re] Draw one labelled contact sheet of every open-model prop bes
 run = "uv run python python/scripts/prop_sheet.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.shape-atlas]
+depends = ["ensure"]
+description = "[re] Write a local HTML atlas of stock shapes, one page and card each: game original beside open-model lanes, game-vs-ours film frames and the notes on the id, into <data root>/catalog/atlas/ (mise run shape-atlas -- (--ids 0x..,.. | --group G,.. | --all) [--packs P,..] [--films N] [--catalog DIR] [--out DIR] [--redraw] [--ref REF ..] [--pr N ..] [--no-build]); --ref and --pr build and run that commit's code"
+run = "uv run python python/scripts/shape_atlas.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.blind-sheet]
 depends = ["ensure"]
 description = "[re] Draw blind open-model sheets (rows shuffled, labelled only by row number), a key and id-labelled copies for people under labelled/, or join a grader's row,verdict,game,ours CSV back to prop ids (mise run blind-sheet -- draw (--ids 0x..,.. | --group G,..) [--rows 10] [--tile 160] [--sidata DIR] [--seed N] [--out-dir DIR] [--no-build] | join <key.csv> <grades.csv> [--all])"
@@ -579,6 +590,10 @@ run = "uv run python python/scripts/scene_ground.py"
 [tasks.island-shapes]
 description = "[re] Census of every shape id the island scene tree places, joined with the film-shapes census (mise run island-shapes -- [--scn SCENERY.scn] [--out CSV] [--update-near])"
 run = "uv run python python/scripts/island_shapes.py"
+
+[tasks.films-create]
+description = "[re] Rewrite shapes.csv's films_create column from data/films/catalogue.csv (mise run films-create -- [--check])"
+run = "uv run python python/scripts/films_create.py"
 
 [tasks.far-shapes]
 description = "[re] Table of far stand-in shapes and the finer shapes they replace, with the open-model rules (mise run far-shapes -- [--exe PLAYONE.EXE] [--out CSV])"
@@ -903,8 +918,20 @@ description = "[gate] Run all test suites (Rust & Python)"
 depends = ["test-rust", "test-py"]
 
 [tasks.deny]
-description = "[gate] Check dependency advisories, licenses, and sources"
-run = "cargo deny check"
+description = "[gate] Check advisories, licences, duplicate versions and sources of the root and fuzz graphs against deny.toml; fetches the RustSec database, so it needs the network"
+# Both graphs are read locked. --locked, --manifest-path and --config are cargo-deny's global
+# options, so they go before `check`. fuzz_lock.py runs first on the fuzz graph, since cargo's own
+# stale-lockfile error does not name the task that fixes it.
+run = [
+  "cargo deny --locked check",
+  "python python/scripts/fuzz_lock.py --check",
+  "cargo deny --locked --manifest-path fuzz/Cargo.toml --config deny.toml check",
+]
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[tasks.fuzz-lock]
+description = "[coverage] Rewrite fuzz/Cargo.lock from the root Cargo.lock; run it when stunt-core's dependencies change and commit the result"
+run = "python python/scripts/fuzz_lock.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.audit-py]

@@ -5,9 +5,12 @@
     reason = "a test asserts by panicking, its helpers too"
 )]
 
+use stunt_audio::mixer::Command;
 use stunt_audio::music::{
     Action, Deck, Playback, SongNow, Songs, music_volume_percent, render_order, resume,
 };
+use stunt_audio::session::Session;
+use stunt_audio::sound::SoundBank;
 use stunt_core::contracts::palette::PaletteControls;
 use stunt_core::contracts::trajectory::{
     AudioCue, BankVariables, CameraTransform, TrajectoryRecord,
@@ -436,4 +439,182 @@ fn sound_turned_on_mid_film_starts_the_song_at_its_offset() {
     };
     assert_eq!(id, LONGEST);
     assert!((offset - 2.0).abs() < f32::EPSILON);
+}
+
+/// A session of the test archive whose clock loops back to `first_tick`.
+fn session(first_tick: u32) -> Session {
+    let mut session = Session::new(SoundBank::from_all(&archive()), songs(), first_tick);
+    session.set_song_rate(100);
+    session
+}
+
+/// The commands in a short form.
+fn told(commands: &[Command]) -> Vec<String> {
+    commands
+        .iter()
+        .map(|command| match command {
+            Command::StartSample { slot, .. } => format!("+{slot}"),
+            Command::StopSample { slot } => format!("-{slot}"),
+            Command::StartSong { offset, looped, .. } => format!("+song at {offset} {looped}"),
+            Command::StopSong => "-song".to_owned(),
+            Command::StopAll => "-all".to_owned(),
+            Command::Pause(paused) => format!("pause {paused}"),
+            Command::Limit(limit) => format!("limit {limit}"),
+        })
+        .collect()
+}
+
+/// Renders the song the session asks for next as one of `samples` samples; its id and what
+/// follows.
+fn render_next(session: &mut Session, film: &FilmTimeline, samples: usize) -> (u16, Vec<String>) {
+    let request = session.next_song(film).unwrap();
+    let commands = session.rendered(request.id, request.volume_percent, vec![0.1; samples]);
+    (request.id, told(&commands))
+}
+
+#[test]
+fn sound_on_mid_film_starts_the_song_once_it_is_rendered() {
+    let film = film(&[cue(0, 0, SHORT), looped(100, 1, LONGEST), cue(400, 0, LONG)]);
+    let mut session = session(0);
+    assert!(
+        session.next_song(&film).is_none(),
+        "nothing before sound on"
+    );
+    // Tick 200 is 2 s into the looped song of 4 s; it is not rendered yet.
+    assert_eq!(
+        told(&session.start(&film, 200)),
+        ["limit true", "-all", "-song"]
+    );
+    let first = session.next_song(&film).unwrap();
+    assert_eq!(first.id, LONGEST);
+    assert!(session.next_song(&film).is_none(), "one at a time");
+    assert_eq!(
+        told(&session.rendered(first.id, first.volume_percent, vec![0.1; 500])),
+        ["+song at 2 true"]
+    );
+    // The rest arrive while one plays, and are only kept: film order, round to the start.
+    assert_eq!(render_next(&mut session, &film, 10), (LONG, vec![]));
+    assert_eq!(render_next(&mut session, &film, 10), (SHORT, vec![]));
+    assert!(session.next_song(&film).is_none());
+    // The next cue's song is rendered, so it starts with it.
+    session.frame(&film, 201, false);
+    assert_eq!(
+        told(&session.frame(&film, 401, false)),
+        ["-song", "-0", "+song at 0 false"]
+    );
+}
+
+#[test]
+fn a_song_arriving_after_its_time_does_not_start() {
+    let film = film(&[cue(10, 0, SHORT), cue(500, 0, SAMPLE)]);
+    let mut session = session(0);
+    session.start(&film, 0);
+    let request = session.next_song(&film).unwrap();
+    // The song is 1 s: it is over by tick 100.
+    session.frame(&film, 100, false);
+    assert!(
+        session
+            .rendered(request.id, request.volume_percent, vec![0.1; 100])
+            .is_empty()
+    );
+    assert_eq!(told(&session.frame(&film, 501, false)), ["+0"]);
+}
+
+#[test]
+fn a_song_that_renders_to_nothing_stays_silent_and_is_not_asked_again() {
+    let film = film(&[cue(0, 0, LONG)]);
+    let mut session = session(0);
+    session.start(&film, 1);
+    assert_eq!(render_next(&mut session, &film, 0), (LONG, vec![]));
+    assert!(session.next_song(&film).is_none());
+}
+
+#[test]
+fn another_output_rate_renders_the_songs_again() {
+    let film = film(&[cue(0, 0, LONG)]);
+    let mut session = session(0);
+    session.start(&film, 1);
+    render_next(&mut session, &film, 10);
+    assert!(!session.set_song_rate(100));
+    assert!(session.set_song_rate(200));
+    assert_eq!(session.next_song(&film).unwrap().id, LONG);
+}
+
+#[test]
+fn samples_start_at_their_cues_and_a_missing_one_leaves_its_slot() {
+    let film = film(&[cue(10, 1, SAMPLE), cue(20, 1, MISSING)]);
+    let mut session = session(0);
+    assert_eq!(
+        told(&session.start(&film, 0)),
+        ["limit true", "-all", "-song"]
+    );
+    assert_eq!(told(&session.frame(&film, 11, false)), ["+1"]);
+    assert!(session.frame(&film, 21, false).is_empty());
+}
+
+#[test]
+fn wrapping_stops_every_voice_before_the_cues_from_the_start() {
+    let film = film(&[cue(10, 0, SAMPLE), cue(600, 1, SAMPLE)]);
+    let mut session = session(0);
+    session.start(&film, 500);
+    assert_eq!(told(&session.frame(&film, 20, false)), ["-all", "+0"]);
+}
+
+#[test]
+fn a_wrap_to_a_tick_range_past_a_cue_resumes_instead_of_replaying() {
+    // The range starts at tick 300: the sample cued at 10 is not started again, and the
+    // looped song cued at 0 is resumed.
+    let film = film(&[looped(0, 0, LONG), cue(10, 1, SAMPLE), cue(600, 1, SAMPLE)]);
+    let mut session = session(300);
+    session.start(&film, 300);
+    render_next(&mut session, &film, 300);
+    session.frame(&film, 700, false);
+    // Tick 310 is 6.2 s after the cue, 0.2 s into the fourth pass of the 2 s song.
+    assert_eq!(
+        told(&session.frame(&film, 310, false)),
+        ["-all", "+song at 0.2 true"]
+    );
+    assert_eq!(told(&session.frame(&film, 601, false)), ["+1"]);
+}
+
+#[test]
+fn a_long_frame_starts_the_song_again_where_the_film_is() {
+    let film = film(&[cue(0, 0, LONGEST)]);
+    let mut session = session(0);
+    session.start(&film, 1);
+    render_next(&mut session, &film, 400);
+    assert!(session.frame(&film, 5, false).is_empty());
+    assert_eq!(told(&session.frame(&film, 100, true)), ["+song at 2 false"]);
+}
+
+#[test]
+fn sound_off_stops_every_voice_and_on_again_resumes() {
+    let film = film(&[cue(0, 0, LONGEST)]);
+    let mut session = session(0);
+    session.start(&film, 1);
+    render_next(&mut session, &film, 400);
+    assert_eq!(told(&session.stop()), ["-all"]);
+    assert_eq!(
+        told(&session.start(&film, 150)),
+        ["limit true", "-all", "+song at 3 false"]
+    );
+}
+
+#[test]
+fn a_film_with_no_playable_song_is_not_limited() {
+    let film = film(&[cue(10, 0, SAMPLE), cue(20, 0, LONG)]);
+    // No timbre bank: the song cue counts as unplayable and is silent.
+    let mut session = Session::new(
+        SoundBank::from_all(&archive()),
+        Songs::from_all(&archive(), false),
+        0,
+    );
+    session.set_song_rate(100);
+    assert_eq!(session.cue_counts(&film), (1, 2));
+    assert_eq!(
+        told(&session.start(&film, 0)),
+        ["limit false", "-all", "-song"]
+    );
+    assert_eq!(told(&session.frame(&film, 30, false)), ["+0", "-0"]);
+    assert!(session.next_song(&film).is_none());
 }

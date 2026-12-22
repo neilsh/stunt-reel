@@ -7,8 +7,6 @@
 //! ordinal or file names takes the capture-order defaults. Every adapter crosses
 //! this one document; the defaults live here rather than in either reader.
 
-use std::fmt;
-
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize, ser::SerializeSeq as _};
 
@@ -261,19 +259,12 @@ struct FrameDocument<Text = String> {
 }
 
 /// A legacy frame has no film clock, so parity cannot pair it with a render.
-#[derive(Debug)]
+#[derive(Debug, thiserror::Error)]
+#[error("frame {ordinal} has no film_tick")]
 struct MissingFilmTick {
     /// Capture ordinal of the untagged frame.
     ordinal: u32,
 }
-
-impl fmt::Display for MissingFilmTick {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "frame {} has no film_tick", self.ordinal)
-    }
-}
-
-impl std::error::Error for MissingFilmTick {}
 
 fn default_width() -> u32 {
     DEFAULT_WIDTH

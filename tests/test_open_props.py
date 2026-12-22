@@ -101,6 +101,8 @@ BOX_EXCEPTIONS = {
     0x0107: "sprite, no shapes.csv box",
     0x010E: "tiny actor sized by hand",
     0x010F: "tiny actor sized by hand",
+    0x0293: "drawn in its far stand-in 0x0304's box, the thin band its deck shows in (#2353)",
+    0x0294: "drawn in its far stand-in 0x0305's box, the thin band its deck shows in (#2353)",
     0x0353: "far stand-in of 0x0351, drawn in its box so it does not jump at the swap (#2358)",
     0x3D2D: "tiny actor sized by hand",
     0x4115: "no shapes.csv box; sized like tall ship 0x4114",

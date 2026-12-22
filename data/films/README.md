@@ -13,7 +13,12 @@ _Source: [`plan-film-picker.md`](../../work/2026-12/2129_web-player/plan-film-pi
 
 The site build turns these files into the library's catalogue, `films/catalogue-<hash>.json` (`site/src/player/library/source.ts`): the kit films, the hosted ones `held.toml` does not hold, and the custom-shape and load-failing community films, listed but not playable.
 
-Rerun `mise run film-catalogue` after the corpus, `sources.toml`, `loads.csv`, `data/open/shapes.csv` or the open-model audit's verdicts change.
+Rerun `mise run film-catalogue` after the corpus, `sources.toml`, `loads.csv`, `titles.csv`, `creators.csv`, `data/open/shapes.csv`, the open-model audit's verdicts, the kit's `PLAYONE.EXE` or the scenery walk change.
+The command needs the playone-dist kit in the data root for the `props` count (`mise run public-assets -- fetch`), or `--player <PLAYONE.EXE>`.
+
+Then run `mise run films-create`, which rewrites `data/open/shapes.csv`'s `films_create` column, the count the web player's `?debug` inspector shows (#2280); a test fails while the column and `catalogue.csv` disagree.
+The count is taken over every catalogue row, hosted or not (407 today); a film whose shapes could not be read (one today) adds nothing.
+`shapes` lists only ids that `shapes.csv` held when the catalogue was written, so a newly added id's count reads 0, and is stale, until `film-catalogue` has run again.
 
 ## Catalogue columns
 
@@ -27,6 +32,7 @@ Rerun `mise run film-catalogue` after the corpus, `sources.toml`, `loads.csv`, `
 | `names` | Every path it has under `siarchive/Films/`, `;`-separated |
 | `alls` | Each same-stem `.ALL` beside a name, as `path:<first 16 hex of its sha256>:<bytes>` |
 | `ticks`, `cuts`, `explosions`, `titles` | Its 50 Hz length and seek-bar event counts (`stunt_player::events`), explosions being stock shapes `0x0105` to `0x010C` (`EXPLOSION_SHAPES`) |
+| `props` | How many props the scenery walk places along the film's camera path through the demo kit island's tree (`PLAYONE.EXE`'s) at scenery detail 1, the classic look's, with every shape the tree names counted (`stunt_core::scene::film_prop_count`); taken before the sub-pixel cull, so at least the static props a load at that detail places; blank when the film does not read or has no slices |
 | `shapes` | The stock shape ids its `create` ops bind (those in `data/open/shapes.csv`), space-separated |
 | `custom` | How many other (custom) shape ids it binds |
 | `wrong_kind` | Its stock ids the open-model audit (#2272) graded `wrong-kind`, as graded on 2026-12-10 |

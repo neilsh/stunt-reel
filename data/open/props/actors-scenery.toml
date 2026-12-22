@@ -434,3 +434,8 @@ generator = "scenery:rubble:grey:2:z"
 id = 0x07EA
 solid = true
 generator = "scenery:rubble:grey:3:z"
+
+[[prop]]
+id = 0x3F4F
+solid = true
+generator = "scenery:fountain:tiers"

@@ -1,6 +1,6 @@
 //! A film's sound: the samples its own `.ALL` carries, and which cues a frame starts (#2247).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use stunt_core::contracts::trajectory::AudioCue;
 use stunt_core::flm::FilmTimeline;
@@ -21,8 +21,13 @@ impl SoundBank {
     /// unreadable or holds none, since a silent film still plays.
     #[must_use]
     pub fn from_all(all: &[u8]) -> Self {
-        let samples = all_chunks(all)
-            .unwrap_or_default()
+        Self::from_chunks(all_chunks(all).unwrap_or_default())
+    }
+
+    /// Every sound chunk of `chunks`, `(cue id, chunk)`, that decodes.
+    #[must_use]
+    pub fn from_chunks<'a>(chunks: impl IntoIterator<Item = (u16, &'a [u8])>) -> Self {
+        let samples = chunks
             .into_iter()
             .filter(|(id, _)| SOUND_CHUNKS.contains(id))
             .filter_map(|(id, payload)| decode_sample(payload).map(|sample| (id, sample)))
@@ -53,6 +58,16 @@ impl SoundBank {
     }
 }
 
+/// The samples of `sample` in -1 to 1.
+#[must_use]
+pub fn pcm(sample: &PcmSample) -> Vec<f32> {
+    sample
+        .samples
+        .iter()
+        .map(|&byte| (f32::from(byte) - 128.0) / 128.0)
+        .collect()
+}
+
 /// The sound chunk of cue id `id` in the game's `RES` files: res index `id >> 8`, item
 /// `(id & 0xFF) - 1` of the first file with that index
 /// ([`sound-files.md`](../../../research/formats/audio/sound-files.md)).
@@ -67,6 +82,23 @@ pub fn res_sound<'a>(files: &[ResRegions<'a>], id: u16) -> Option<&'a [u8]> {
         .get(region)
         .copied()
         .filter(|chunk| region != 0 && !chunk.is_empty())
+}
+
+/// What a film with no `.ALL` plays from the game's sound files `files`: each cue id of
+/// `timeline` they hold ([`res_sound`]), once, ascending, with its chunk.
+#[must_use]
+pub fn cued_res_sounds<'a>(
+    files: &[ResRegions<'a>],
+    timeline: &FilmTimeline,
+) -> Vec<(u16, &'a [u8])> {
+    let cued: BTreeSet<u16> = timeline
+        .cues_between(0, timeline.total_ticks().saturating_add(1))
+        .iter()
+        .map(|cue| cue.sample_id)
+        .collect();
+    cued.into_iter()
+        .filter_map(|id| res_sound(files, id).map(|chunk| (id, chunk)))
+        .collect()
 }
 
 /// Which cues each frame starts: those the clock passed playing forward since the last frame.
@@ -226,6 +258,23 @@ mod tests {
         assert_eq!(bank.get(0xC56A).expect("raw").samples, [0x80, 0x81]);
         assert_eq!(bank.playable(&film()), (1, 2));
         assert_eq!(SoundBank::from_all(b"junk"), SoundBank::default());
+    }
+
+    #[test]
+    fn a_film_cues_each_sound_it_finds_once() {
+        let files = [
+            ResRegions {
+                index: 0xC4,
+                regions: vec![&b"names"[..], b"two"],
+            },
+            ResRegions {
+                index: 0xC3,
+                regions: vec![&b"names"[..], b"other"],
+            },
+        ];
+        // `film` cues 0xC41F and 0xC302: only the second is in the files.
+        assert_eq!(cued_res_sounds(&files, &film()), [(0xC302, &b"other"[..])]);
+        assert!(cued_res_sounds(&[], &film()).is_empty());
     }
 
     #[test]

@@ -26,27 +26,17 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from stunt_reel.changed_paths import ChangedPathsError, changed_paths, default_base
+from stunt_reel.git_env import git_stdout
 from stunt_reel.work_items import FrozenViolation, frozen_violations
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
 
-def _git(repo: Path, *args: str) -> str:
-    """``git *args``' stdout in *repo*; raises CalledProcessError or OSError."""
-    return subprocess.run(  # noqa: S603 - fixed git arguments
-        ["git", *args],  # noqa: S607 - git from PATH, as every task
-        cwd=repo,
-        capture_output=True,
-        check=True,
-        encoding="utf-8",
-    ).stdout
-
-
 def _merge_base(repo: Path, base: str | None = None) -> str | None:
     """The merge base of ``HEAD`` and *base* (default: the gate's), or ``None`` if one is absent."""
     try:
-        return _git(repo, "merge-base", "HEAD", base or default_base(repo)).strip()
+        return git_stdout(repo, "merge-base", "HEAD", base or default_base(repo)).strip()
     except subprocess.CalledProcessError:
         return None
 
@@ -58,10 +48,10 @@ def staged_violations(repo: Path) -> list[FrozenViolation]:
     base holds (``HEAD`` when no base resolves), so a branch may rewrite an outcome it wrote.
     """
     try:
-        _git(repo, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
+        git_stdout(repo, "rev-parse", "--verify", "--quiet", "HEAD^{commit}")
     except subprocess.CalledProcessError:
         return []
-    output = _git(repo, "diff", "--cached", "--name-only", "--no-renames", "-z", "HEAD")
+    output = git_stdout(repo, "diff", "--cached", "--name-only", "--no-renames", "-z", "HEAD")
     paths = [path for path in output.split("\0") if path]
     return frozen_violations(_merge_base(repo) or "HEAD", paths, staged=True, repo=repo)
 
@@ -90,7 +80,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--base", help="with --branch, the ref to count from (default: the gate's)")
     args = parser.parse_args(argv)
     try:
-        repo = Path(_git(Path.cwd(), "rev-parse", "--show-toplevel").strip())
+        repo = Path(git_stdout(Path.cwd(), "rev-parse", "--show-toplevel").strip())
         violations = branch_violations(repo, args.base) if args.branch else staged_violations(repo)
     except (OSError, subprocess.CalledProcessError, ChangedPathsError) as error:
         print(f"check-work-frozen: git failed: {error}", file=sys.stderr)

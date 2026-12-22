@@ -77,6 +77,16 @@ yaw = 0
 params = { kind = "cable_span" }
 
 [[recipe]]
+id = 0x0293                    # thin flat bridge deck strip with maroon edges
+recipe = "bridge"
+params = { kind = "strip" }
+
+[[recipe]]
+id = 0x0294                    # thin flat bridge deck strip with maroon edges
+recipe = "bridge"
+params = { kind = "strip" }
+
+[[recipe]]
 id = 0x03D3                    # thin pink-brown wall panel with notched top and road on top
 recipe = "bridge"
 yaw = 0

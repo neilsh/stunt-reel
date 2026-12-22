@@ -2919,6 +2919,42 @@ fn sprite_light(at: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
     return sum;
 }
 
+// How many lamp lights `LampLights` holds (`LAMP_LIGHTS_MAX` in `lamp_light.rs`).
+const LAMP_LIGHTS: u32 = 16u;
+
+// The frame's lamp lights (#2489): light `i`'s eye-relative position and reach at `2i`, its
+// colour times its gain at `2i + 1`; a reach of 0 ends the list.
+struct LampLights {
+    lights: array<vec4<f32>, 32>,
+};
+@group(0) @binding(6) var<uniform> lamps: LampLights;
+
+// The light the world's open-model lamps (`--lamp-lights`) cast on the eye-relative point `at`
+// of a facet whose unit normal toward the eye is `n`, to be multiplied by the facet's unlit
+// colour: as `sprite_light`, times the night share (`modern.fill.w`) and the lamps' boost. No
+// shadow or occlusion, so the light passes through walls. Zero for a zero `n` and with no lamp.
+fn lamp_light(at: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
+    var sum = vec3<f32>(0.0);
+    if (dot(n, n) == 0.0) {
+        return sum;
+    }
+    for (var i = 0u; i < LAMP_LIGHTS; i = i + 1u) {
+        let place = lamps.lights[2u * i];
+        if (place.w <= 0.0) {
+            break;
+        }
+        let toward = place.xyz - at;
+        let d = length(toward);
+        let r = min(d / place.w, 1.0);
+        let falloff = (1.0 - r * r) * (1.0 - r * r);
+        if (falloff > 0.0 && d > 0.0) {
+            let lambert = max(dot(n, toward / d), 0.0);
+            sum = sum + lamps.lights[2u * i + 1u].rgb * lambert * falloff;
+        }
+    }
+    return sum * modern.fill.w * modern_lamp_boost();
+}
+
 // The colour of a fragment under the sun, the sky fill and the fog. Lighting is in RGB, not a
 // palette row: the base is the palette colour at full brightness, the blend of the two entries
 // either side of the fractional index `s`, so a Gouraud ramp is smooth where the parity look
@@ -2935,9 +2971,10 @@ fn sprite_light(at: vec3<f32>, n: vec3<f32>) -> vec3<f32> {
 // cast shadow, about their facet; a line with no facet never does. Distance, measured to the point the pixel
 // shows on the facet's plane (`modern_surface_point`), not the interpolated `eye_pos`, then mixes
 // the horizon sky in (`modern.fog.y` is past `modern.fog.x`, camera.rs `ModernUniform`), and
-// `modern_finish` ends it. Besides the highlights, the light past the cap is the explosions' (`sprite_light`), times
-// the unlit colour, about the lit normal or, on a pre-shaded polygon, about its facet turned toward
-// the eye; the sum is capped at white with the highlight. A shadow and a line with no facet take none.
+// `modern_finish` ends it. Besides the highlights, the light past the cap is the explosions' (`sprite_light`) and
+// the opted-in lamps' (`lamp_light`), times the unlit colour, about the lit normal or, on a pre-shaded polygon,
+// about its facet turned toward the eye; the sum is capped at white with the highlight. A shadow and a line with
+// no facet take none.
 fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     // Derivatives first, before any branch: they need uniform control flow.
     let surface = modern_surface_point(in);
@@ -2956,8 +2993,8 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
         base = in.true_colour.rgb;
     }
     let unlit = base;
-    // The normal the explosions light: the lit normal, or a pre-shaded facet's turned toward the
-    // eye; zero for a shadow and a line with no facet.
+    // The normal the explosions and lamps light: the lit normal, or a pre-shaded facet's turned
+    // toward the eye; zero for a shadow and a line with no facet.
     var exploded = vec3<f32>(0.0);
     var shadowed = 0.0;
     var n = modern_light_normal(in);
@@ -3019,7 +3056,7 @@ fn modern_colour(in: ModernVertexOutput, s: f32) -> vec4<f32> {
     }
     // Past the sun's cap, so a fireball lights a wall beyond its palette colour (capped at white
     // below).
-    base = base + unlit * sprite_light(surface, exploded);
+    base = base + unlit * (sprite_light(surface, exploded) + lamp_light(surface, exploded));
     var specular = modern_specular(in);
     if (disc.shine > 0.0 && dot(n, modern.sun.xyz) > 0.0) {
         let half_way = normalize(modern.sun.xyz - normalize(in.eye_pos));
