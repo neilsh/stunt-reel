@@ -1,7 +1,72 @@
 # The Stonehenge liths (#2769), the `stonehenge` recipe: weathered sarsen stones. Kinds, lies,
-# colours and proportions were picked by eye from prop-sheet pictures of the shapes; no geometry
-# taken from them. A far row carries its near row's params and seed, so the stones match when the
-# view swaps.
+# layouts, colours and proportions were picked by eye from prop-sheet pictures of the shapes; no
+# geometry taken from them. A far row carries its near row's params and seed, so the stones match
+# when the view swaps.
+
+[[recipe]]
+id = 0x07C7                    # ring stretch bowing east
+recipe = "stonehenge"
+params = { kind = "arc", layout = "bow_east" }
+
+[[recipe]]
+id = 0x07C8                    # thick slab north-west to south-east, far version of 0x07C9
+recipe = "stonehenge"
+seed = 0x07C9
+params = { kind = "upright", lie = "nw_se" }
+
+[[recipe]]
+id = 0x07C9                    # thick slab north-west to south-east
+recipe = "stonehenge"
+params = { kind = "upright", lie = "nw_se" }
+
+[[recipe]]
+id = 0x07CA                    # steep thick slab, north-west to south-east, far version of 0x07CB
+recipe = "stonehenge"
+seed = 0x07CB
+params = { kind = "upright", lie = "nw_se" }
+
+[[recipe]]
+id = 0x07CB                    # steep thick slab, north-west to south-east
+recipe = "stonehenge"
+params = { kind = "upright", lie = "nw_se" }
+
+[[recipe]]
+id = 0x07CC                    # trilithon north to south, far version of 0x07CD
+recipe = "stonehenge"
+seed = 0x07CD
+params = { kind = "trilithon", lie = "z" }
+
+[[recipe]]
+id = 0x07CD                    # trilithon north to south
+recipe = "stonehenge"
+params = { kind = "trilithon", lie = "z" }
+
+[[recipe]]
+id = 0x07CE                    # steep trilithon, north end east of the south end, far version of 0x07CF
+recipe = "stonehenge"
+seed = 0x07CF
+params = { kind = "trilithon", lie = "sw_ne" }
+
+[[recipe]]
+id = 0x07CF                    # steep trilithon, north end east of the south end
+recipe = "stonehenge"
+params = { kind = "trilithon", lie = "sw_ne" }
+
+[[recipe]]
+id = 0x07D0                    # long fallen slab and a small stone to its south-west, far version of 0x07D1
+recipe = "stonehenge"
+seed = 0x07D1
+params = { kind = "fallen", lie = "nw_se" }
+
+[[recipe]]
+id = 0x07D1                    # long fallen slab and a small stone to its south-west
+recipe = "stonehenge"
+params = { kind = "fallen", lie = "nw_se" }
+
+[[recipe]]
+id = 0x07D2                    # ring stretch bowing north
+recipe = "stonehenge"
+params = { kind = "arc", layout = "bow_north" }
 
 [[recipe]]
 id = 0x07D3                    # bent lintel run and lone stone, far version of 0x07D4
@@ -13,6 +78,22 @@ params = { kind = "lintel_run", lie = "x" }
 id = 0x07D4                    # bent lintel run and lone stone
 recipe = "stonehenge"
 params = { kind = "lintel_run", lie = "x" }
+
+[[recipe]]
+id = 0x07D5                    # wide slab south-west to north-east, far version of 0x07D6
+recipe = "stonehenge"
+seed = 0x07D6
+params = { kind = "upright", lie = "sw_ne" }
+
+[[recipe]]
+id = 0x07D6                    # wide slab south-west to north-east
+recipe = "stonehenge"
+params = { kind = "upright", lie = "sw_ne" }
+
+[[recipe]]
+id = 0x07D7                    # inner stones, standing at both ends
+recipe = "stonehenge"
+params = { kind = "arc", layout = "flanks" }
 
 [[recipe]]
 id = 0x07D8                    # pair of pointed stones, far version of 0x07D9
@@ -37,6 +118,55 @@ recipe = "stonehenge"
 params = { kind = "trilithon", lie = "sw_ne" }
 
 [[recipe]]
+id = 0x07DC                    # fallen slab north-east, small stone south-west, far version of 0x07DD
+recipe = "stonehenge"
+seed = 0x07DD
+params = { kind = "fallen", lie = "x" }
+
+[[recipe]]
+id = 0x07DD                    # fallen slab north-east, small stone south-west
+recipe = "stonehenge"
+params = { kind = "fallen", lie = "x" }
+
+[[recipe]]
+id = 0x07DE                    # trilithon north to south, far version of 0x07DF
+recipe = "stonehenge"
+seed = 0x07DF
+params = { kind = "trilithon", lie = "z" }
+
+[[recipe]]
+id = 0x07DF                    # trilithon north to south
+recipe = "stonehenge"
+params = { kind = "trilithon", lie = "z" }
+
+[[recipe]]
+id = 0x07E0                    # broken ring stretch along the south
+recipe = "stonehenge"
+params = { kind = "arc", layout = "broken_south" }
+
+[[recipe]]
+id = 0x07E1                    # trilithon corner to corner, far version of 0x07E2
+recipe = "stonehenge"
+seed = 0x07E2
+params = { kind = "trilithon", lie = "sw_ne" }
+
+[[recipe]]
+id = 0x07E2                    # trilithon corner to corner
+recipe = "stonehenge"
+params = { kind = "trilithon", lie = "sw_ne" }
+
+[[recipe]]
+id = 0x07E3                    # trilithon west to east, far version of 0x07E4
+recipe = "stonehenge"
+seed = 0x07E4
+params = { kind = "trilithon", lie = "x" }
+
+[[recipe]]
+id = 0x07E4                    # trilithon west to east
+recipe = "stonehenge"
+params = { kind = "trilithon", lie = "x" }
+
+[[recipe]]
 id = 0x07E5                    # tapered standing stone, far version of 0x07E6
 recipe = "stonehenge"
 seed = 0x07E6
@@ -46,3 +176,62 @@ params = { kind = "upright", style = "tapered" }
 id = 0x07E6                    # tapered standing stone
 recipe = "stonehenge"
 params = { kind = "upright", style = "tapered" }
+
+[[recipe]]
+id = 0x07E7                    # standing stone north-west, fallen slabs east and south-west, far version of 0x07E8
+recipe = "stonehenge"
+seed = 0x07E8
+params = { kind = "fallen", lie = "nw_se", features = ["standing"] }
+
+[[recipe]]
+id = 0x07E8                    # standing stone north-west, fallen slabs east and south-west
+recipe = "stonehenge"
+params = { kind = "fallen", lie = "nw_se", features = ["standing"] }
+
+[[recipe]]
+id = 0x07E9                    # inner stones, a mostly fallen north-south string
+recipe = "stonehenge"
+params = { kind = "arc", layout = "fallen" }
+
+[[recipe]]
+id = 0x07EA                    # small stone west, fallen block north-east, standing stone south, far version of 0x07EB
+recipe = "stonehenge"
+seed = 0x07EB
+params = { kind = "fallen", features = ["standing"] }
+
+[[recipe]]
+id = 0x07EB                    # small stone west, fallen block north-east, standing stone south
+recipe = "stonehenge"
+params = { kind = "fallen", features = ["standing"] }
+
+[[recipe]]
+id = 0x07EC                    # slab north to south, wider at the south, far version of 0x07ED
+recipe = "stonehenge"
+seed = 0x07ED
+params = { kind = "upright", lie = "z" }
+
+[[recipe]]
+id = 0x07ED                    # slab north to south, wider at the south
+recipe = "stonehenge"
+params = { kind = "upright", lie = "z" }
+
+[[recipe]]
+id = 0x07EE                    # two fallen slabs, north-east and south-west, far version of 0x07EF
+recipe = "stonehenge"
+seed = 0x07EF
+params = { kind = "fallen", lie = "sw_ne" }
+
+[[recipe]]
+id = 0x07EF                    # two fallen slabs, north-east and south-west
+recipe = "stonehenge"
+params = { kind = "fallen", lie = "sw_ne" }
+
+[[recipe]]
+id = 0x407B                    # small trilithon
+recipe = "stonehenge"
+params = { kind = "trilithon", lie = "x" }
+
+[[recipe]]
+id = 0x407D                    # small straight row of stones
+recipe = "stonehenge"
+params = { kind = "lintel_run", lie = "x", layout = "straight" }

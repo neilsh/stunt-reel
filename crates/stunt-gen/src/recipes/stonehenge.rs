@@ -1,5 +1,5 @@
-//! The Stonehenge recipe (#2769): rough sarsen stones as a tapered standing stone, a
-//! trilithon, a bent run of uprights under lintels, or a pair of pointed stones.
+//! The Stonehenge recipe (#2769): rough sarsen stones as a standing stone, a trilithon, a run
+//! of uprights under lintels, a far stretch of the ring, fallen stones, or a pointed pair.
 //!
 //! The groups are authored on the top view with north up: `+z` is north and `-x` is east.
 
@@ -16,7 +16,7 @@ pub struct Stonehenge;
 /// stone (`ROCK` is blue); these sit just above the chroma (0.025) under which a grey draws
 /// blue on the island, so they take the palette's warm stone grey.
 const STONE: [Colour; 3] = [
-    Colour::hex(0x7d_6a_64),
+    Colour::hex(0x007d_6a64),
     Colour::hex(0x77_63_61),
     Colour::hex(0x6f_5d_56),
 ];
@@ -39,8 +39,12 @@ pub enum Kind {
     /// Two uprights under one lintel.
     Trilithon,
     /// Three uprights under two lintels, bending south at the east end, and a lone stone off
-    /// the west end.
+    /// the west end; [`Layout::Straight`] is a straight run with no lone stone.
     LintelRun,
+    /// A stretch of the ring seen from afar, picked by [`Layout`].
+    Arc,
+    /// Two or three fallen stones, picked by `lie` and [`Feature::Standing`].
+    Fallen,
     /// A pointed stone at each end of the box, with open ground between.
     Pointed,
 }
@@ -49,8 +53,36 @@ pub enum Kind {
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Style {
+    /// One thick slab running as `lie` says.
+    Slab,
     /// Narrowing to a blunt top that sits south-east of the foot's middle.
     Tapered,
+}
+
+/// Which group a row draws when its other words do not tell.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Layout {
+    /// An arc bowing east, running north to south.
+    BowEast,
+    /// An arc bowing north, running west to east.
+    BowNorth,
+    /// Broken stones along the south side.
+    BrokenSouth,
+    /// A standing pair at each end, fallen stones between.
+    Flanks,
+    /// A north to south string, mostly fallen.
+    Fallen,
+    /// A straight lintel run.
+    Straight,
+}
+
+/// An extra piece a row adds.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Feature {
+    /// One of the fallen group's stones still stands.
+    Standing,
 }
 
 /// The way a stone or group runs on the top view.
@@ -68,17 +100,23 @@ pub enum Lie {
 }
 
 /// What a stonehenge row says.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Params {
     /// Which group of stones it is.
     pub kind: Kind,
-    /// The way it runs; an upright has none.
+    /// The way it runs; a tapered upright, an arc and a standing group with no run have none.
     #[serde(default)]
     pub lie: Option<Lie>,
-    /// An upright's form.
+    /// An upright's form; [`Style::Slab`] if unsaid.
     #[serde(default)]
     pub style: Option<Style>,
+    /// An arc's stretch, or a straight lintel run.
+    #[serde(default)]
+    pub layout: Option<Layout>,
+    /// A fallen group's extras.
+    #[serde(default)]
+    pub features: Vec<Feature>,
     /// The sides of each pointed stone, 3 to 8.
     #[serde(default)]
     pub sides: Option<u8>,
@@ -93,11 +131,27 @@ impl Recipe for Stonehenge {
         let [w, h, l] = site.size;
         let plan = Plan { w, l };
         let mut budget = site.budget();
-        for rough in [true, false] {
+        // An arc drops its lintels before it draws nothing.
+        for (rough, capped) in [(true, true), (false, true), (false, false)] {
             let stones = match p.kind {
-                Kind::Upright => upright(site, plan, h, rough),
+                Kind::Upright => match p.style {
+                    Some(Style::Tapered) => tapered(site, plan, h, rough),
+                    _ => slab(p.lie.unwrap_or(Lie::Z), site, plan, h, rough),
+                },
                 Kind::Trilithon => trilithon(p.lie.unwrap_or(Lie::X), site, plan, h, rough),
+                Kind::LintelRun if p.layout == Some(Layout::Straight) => {
+                    straight_run(site, plan, h, rough)
+                }
                 Kind::LintelRun => lintel_run(site, plan, h, rough),
+                Kind::Arc => arc(
+                    p.layout.unwrap_or(Layout::BowEast),
+                    site,
+                    plan,
+                    h,
+                    rough,
+                    capped,
+                ),
+                Kind::Fallen => fallen(p, site, plan, h, rough),
                 Kind::Pointed => pointed(p.sides.unwrap_or(5), site, plan, h, rough),
             };
             if m.try_add(&mut budget, stones) {
@@ -107,18 +161,40 @@ impl Recipe for Stonehenge {
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
+        let standing = !p.features.is_empty();
         let lie_ok = match p.kind {
-            Kind::Upright => p.lie.is_none(),
+            Kind::Upright if p.style == Some(Style::Tapered) => p.lie.is_none(),
+            Kind::Upright => matches!(p.lie, Some(Lie::Z | Lie::NwSe | Lie::SwNe)),
             Kind::Trilithon => p.lie.is_some(),
             Kind::LintelRun | Kind::Pointed => p.lie == Some(Lie::X),
+            Kind::Arc => p.lie.is_none(),
+            Kind::Fallen => matches!(
+                (p.lie, standing),
+                (Some(Lie::NwSe), _) | (Some(Lie::X | Lie::SwNe), false) | (None, true)
+            ),
         };
         if !lie_ok {
             return Err(RecipeError::invalid(
-                "an upright takes no lie, a trilithon needs one, a lintel_run and pointed lie x",
+                "a slab lies z, nw_se or sw_ne; a tapered upright and an arc take no lie; a \
+                 trilithon needs one; a lintel_run and pointed lie x; fallen lies nw_se, x, \
+                 sw_ne, or none with standing",
             ));
         }
-        if p.style.is_some() != (p.kind == Kind::Upright) {
+        if p.style.is_some() && p.kind != Kind::Upright {
             return Err(RecipeError::invalid("style goes with upright only"));
+        }
+        let layout_ok = match p.kind {
+            Kind::Arc => p.layout.is_some_and(|l| l != Layout::Straight),
+            Kind::LintelRun => matches!(p.layout, None | Some(Layout::Straight)),
+            _ => p.layout.is_none(),
+        };
+        if !layout_ok {
+            return Err(RecipeError::invalid(
+                "an arc names its layout; a lintel_run may say straight; nothing else has one",
+            ));
+        }
+        if standing && p.kind != Kind::Fallen {
+            return Err(RecipeError::invalid("standing goes with fallen only"));
         }
         if p.sides.is_some() != (p.kind == Kind::Pointed)
             || p.sides.is_some_and(|n| !(3..=8).contains(&n))
@@ -297,7 +373,343 @@ fn weather(m: &mut Model, solid: &Solid, tones: [Colour; 3], rng: &mut Rng) {
     }
 }
 
-fn upright(site: &Site, plan: Plan, h: f32, rough: bool) -> Model {
+/// A stone of `outline`, `height` tall, its top `top` of its foot, seeded by `name`.
+fn block(
+    site: &Site,
+    name: &str,
+    outline: &[[f32; 2]],
+    height: f32,
+    top: f32,
+    rough: bool,
+) -> Model {
+    let mut rng = site.rng(name);
+    let taper = Taper {
+        top: top + rng.range(-0.04, 0.04),
+        about: mean(outline),
+        lean: [0.0; 2],
+        level: false,
+    };
+    let outline = if rough {
+        weathered(outline, &mut rng)
+    } else {
+        outline.to_vec()
+    };
+    let solid = stone(&outline, height, taper, &mut rng, rough);
+    let mut m = Model::new();
+    weather(&mut m, &solid, STONE, &mut rng);
+    m
+}
+
+/// One thick slab. A box much longer than wide takes a steep `nw_se`.
+fn slab(lie: Lie, site: &Site, plan: Plan, h: f32, rough: bool) -> Model {
+    let steep = plan.l > 1.3 * plan.w;
+    let shares: &[[f32; 2]] = match lie {
+        Lie::NwSe if steep => &[[0.0, 0.07], [0.55, 0.0], [1.0, 0.93], [0.45, 1.0]],
+        Lie::NwSe => &[[0.0, 0.36], [0.38, 0.0], [1.0, 0.80], [0.62, 1.0]],
+        Lie::SwNe => &[
+            [0.0, 0.30],
+            [0.80, 0.0],
+            [1.0, 0.06],
+            [1.0, 0.62],
+            [0.20, 0.95],
+            [0.0, 1.0],
+        ],
+        // North to south, wider at the south end.
+        Lie::X | Lie::Z => &[[0.16, 0.0], [0.68, 0.02], [1.0, 1.0], [0.04, 0.97]],
+    };
+    let outline: Vec<_> = shares.iter().map(|&[u, v]| plan.at(u, v)).collect();
+    let top = if steep { 0.78 } else { 0.90 };
+    block(site, "slab", &outline, h, top, rough)
+}
+
+/// A fallen stone: its top view as box shares, its height as a box share and its top as a
+/// share of its foot.
+type Lying = (&'static [[f32; 2]], f32, f32);
+
+fn fallen(p: &Params, site: &Site, plan: Plan, h: f32, rough: bool) -> Model {
+    let stones: &[Lying] = match (p.lie, p.features.contains(&Feature::Standing)) {
+        // A long slab north-west to south-east, a small square stone to its south-west.
+        (Some(Lie::NwSe), false) => &[
+            (
+                &[
+                    [0.0, 0.09],
+                    [0.22, 0.0],
+                    [1.0, 0.44],
+                    [0.80, 0.57],
+                    [0.36, 0.36],
+                ],
+                1.0,
+                0.88,
+            ),
+            (
+                &[[0.0, 0.87], [0.22, 0.74], [0.44, 0.87], [0.22, 1.0]],
+                0.6,
+                0.80,
+            ),
+        ],
+        // A standing stone north-west, a long slab east, a low slab south-west.
+        (Some(Lie::NwSe), true) => &[
+            (
+                &[[0.0, 0.24], [0.23, 0.0], [0.46, 0.24], [0.23, 0.49]],
+                1.0,
+                0.80,
+            ),
+            (
+                &[
+                    [0.62, 0.40],
+                    [0.76, 0.20],
+                    [1.0, 0.20],
+                    [1.0, 0.74],
+                    [0.80, 0.85],
+                    [0.62, 0.83],
+                ],
+                0.34,
+                0.86,
+            ),
+            (
+                &[[0.10, 0.73], [0.38, 0.70], [0.50, 1.0], [0.22, 1.0]],
+                0.24,
+                0.80,
+            ),
+        ],
+        // A long slab north-east, a small upright lump south-west.
+        (Some(Lie::X), _) => &[
+            (
+                &[
+                    [0.59, 0.02],
+                    [0.95, 0.0],
+                    [1.0, 0.11],
+                    [0.97, 0.21],
+                    [0.60, 0.19],
+                ],
+                0.6,
+                0.84,
+            ),
+            (
+                &[[0.0, 0.79], [0.09, 0.78], [0.11, 1.0], [0.01, 0.99]],
+                1.0,
+                0.55,
+            ),
+        ],
+        // Two slabs, one north-east and one south-west.
+        (Some(Lie::SwNe), _) => &[
+            (
+                &[
+                    [0.33, 0.46],
+                    [0.76, 0.0],
+                    [1.0, 0.09],
+                    [0.98, 0.40],
+                    [0.86, 0.54],
+                    [0.50, 0.61],
+                ],
+                1.0,
+                0.88,
+            ),
+            (
+                &[
+                    [0.0, 0.85],
+                    [0.23, 0.60],
+                    [0.46, 0.68],
+                    [0.55, 0.88],
+                    [0.43, 1.0],
+                ],
+                0.85,
+                0.84,
+            ),
+        ],
+        // A small stone west, a big low block north-east, a standing stone south.
+        _ => &[
+            (
+                &[
+                    [0.0, 0.20],
+                    [0.15, 0.12],
+                    [0.30, 0.16],
+                    [0.29, 0.25],
+                    [0.15, 0.28],
+                ],
+                0.25,
+                0.80,
+            ),
+            (
+                &[
+                    [0.46, 0.14],
+                    [0.62, 0.0],
+                    [0.93, 0.0],
+                    [1.0, 0.19],
+                    [0.93, 0.36],
+                    [0.46, 0.36],
+                ],
+                0.50,
+                0.86,
+            ),
+            (
+                &[[0.40, 0.68], [0.66, 0.69], [0.58, 1.0], [0.34, 0.98]],
+                1.0,
+                0.55,
+            ),
+        ],
+    };
+    let mut m = Model::new();
+    for (k, &(shares, tall, top)) in stones.iter().enumerate() {
+        let outline: Vec<_> = shares.iter().map(|&[u, v]| plan.at(u, v)).collect();
+        let name = ["first", "second", "third"];
+        let name = name.get(k).copied().unwrap_or("more");
+        m.push(block(site, name, &outline, h * tall, top, rough));
+    }
+    m
+}
+
+/// One piece of a far stretch of the ring, between two top-view points.
+#[derive(Clone, Copy, Debug)]
+enum Piece {
+    /// One standing stone as long as the piece.
+    Standing([f32; 2], [f32; 2]),
+    /// An upright at each end under a lintel.
+    Pair([f32; 2], [f32; 2]),
+    /// A fallen stone, its width as a share of the box height.
+    Down([f32; 2], [f32; 2], f32),
+}
+
+fn arc(layout: Layout, site: &Site, plan: Plan, h: f32, rough: bool, capped: bool) -> Model {
+    use Piece::{Down, Pair, Standing};
+    let pieces: &[Piece] = match layout {
+        Layout::BowEast | Layout::Straight => &[
+            Standing([0.10, 0.0], [0.48, 0.07]),
+            Standing([0.68, 0.12], [0.90, 0.19]),
+            Pair([0.98, 0.28], [0.98, 0.49]),
+            Pair([0.85, 0.55], [0.55, 0.69]),
+            Down([0.27, 0.78], [0.76, 0.88], 0.34),
+            Down([0.06, 0.98], [0.16, 0.985], 0.34),
+        ],
+        Layout::BowNorth => &[
+            Standing([0.0, 1.0], [0.07, 0.75]),
+            Standing([0.14, 0.62], [0.24, 0.33]),
+            Pair([0.36, 0.08], [0.53, 0.0]),
+            Pair([0.54, 0.01], [0.69, 0.25]),
+            Standing([0.71, 0.29], [0.84, 0.48]),
+            Standing([0.87, 0.51], [1.0, 0.59]),
+        ],
+        Layout::BrokenSouth => &[
+            Standing([0.0, 0.0], [0.09, 0.22]),
+            Down([0.26, 0.04], [0.26, 0.46], 0.30),
+            Down([0.06, 0.66], [0.06, 0.85], 0.30),
+            Pair([0.43, 1.0], [0.68, 1.0]),
+            Pair([0.81, 0.87], [1.0, 0.23]),
+        ],
+        Layout::Flanks => &[
+            Down([0.23, 0.07], [0.31, 0.07], 0.48),
+            Down([0.60, 0.07], [0.68, 0.07], 0.48),
+            Down([0.42, 0.82], [0.42, 1.0], 0.34),
+            Down([0.72, 0.87], [0.87, 0.87], 0.30),
+            Pair([0.0, 0.56], [0.0, 1.0]),
+            Pair([1.0, 0.47], [0.95, 0.91]),
+        ],
+        Layout::Fallen => &[
+            Down([0.19, 0.075], [0.55, 0.075], 0.34),
+            Down([0.66, 0.05], [1.0, 0.05], 0.66),
+            Standing([0.66, 0.19], [0.60, 0.28]),
+            Pair([0.58, 0.39], [0.58, 0.54]),
+            Down([0.83, 0.70], [0.30, 0.88], 0.62),
+            Down([0.19, 0.93], [0.06, 0.97], 0.55),
+        ],
+    };
+    // The thickness of a standing stone.
+    let thick = 0.28 * h;
+    let under = h * (1.0 - LINTEL);
+    let mut m = Model::new();
+    for (k, &piece) in pieces.iter().enumerate() {
+        let ([Pair(a, b) | Standing(a, b) | Down(a, b, _)], mut rng) =
+            ([piece], site.rng(&format!("piece {k}")));
+        let (a, b) = (plan.at(a[0], a[1]), plan.at(b[0], b[1]));
+        let d = [b[0] - a[0], b[1] - a[1]];
+        let length = d[0].hypot(d[1]).max(f32::EPSILON);
+        let way = [d[0] / length, d[1] / length];
+        let name = format!("stone {k}");
+        match piece {
+            Standing(..) => {
+                let tall = h * rng.range(0.86, 1.0);
+                let foot = rect(mix2(a, b, 0.5), way, length, thick);
+                m.push(block(site, &name, &foot, tall, 0.84, rough));
+            }
+            Down(_, _, width) => {
+                let foot = rect(mix2(a, b, 0.5), way, length, width * h);
+                let tall = h * rng.range(0.16, 0.26);
+                m.push(block(site, &name, &foot, tall, 0.80, rough));
+            }
+            Pair(..) => {
+                let share = 0.32;
+                for (end, t) in [(a, share / 2.0), (b, 1.0 - share / 2.0)] {
+                    let foot = rect(mix2(a, b, t), way, share * length, thick);
+                    let mut rng = site.rng(&format!("{name} {t}"));
+                    let outline = if rough {
+                        weathered(&foot, &mut rng)
+                    } else {
+                        foot.to_vec()
+                    };
+                    let taper = Taper {
+                        top: rng.range(0.82, 0.90),
+                        about: end,
+                        lean: [0.0; 2],
+                        level: true,
+                    };
+                    let solid = stone(&outline, under, taper, &mut rng, rough);
+                    weather(&mut m, &solid, STONE, &mut rng);
+                }
+                if capped {
+                    let side = [-way[1] * 0.42 * thick, way[0] * 0.42 * thick];
+                    let station = |p: [f32; 2]| {
+                        [
+                            [p[0] + side[0], p[1] + side[1]],
+                            [p[0] - side[0], p[1] - side[1]],
+                        ]
+                    };
+                    let solid = lintel(&[station(a), station(b)], under, h, &mut rng, rough);
+                    weather(&mut m, &solid, CAP, &mut rng);
+                }
+            }
+        }
+    }
+    m
+}
+
+fn straight_run(site: &Site, plan: Plan, h: f32, rough: bool) -> Model {
+    let under = h * (1.0 - LINTEL);
+    let mut m = Model::new();
+    for (name, from, to) in [
+        ("west", 0.0, 0.16),
+        ("middle", 0.42, 0.58),
+        ("east", 0.84, 1.0),
+    ] {
+        let mut rng = site.rng(name);
+        let foot = [
+            plan.at(from, 0.0),
+            plan.at(to, 0.0),
+            plan.at(to, 1.0),
+            plan.at(from, 1.0),
+        ];
+        let outline = if rough {
+            weathered(&foot, &mut rng)
+        } else {
+            foot.to_vec()
+        };
+        let taper = Taper {
+            top: rng.range(0.82, 0.90),
+            about: mean(&foot),
+            lean: [0.0; 2],
+            level: true,
+        };
+        let solid = stone(&outline, under, taper, &mut rng, rough);
+        weather(&mut m, &solid, STONE, &mut rng);
+    }
+    let mut rng = site.rng("lintel");
+    let station = |u: f32| [plan.at(u, 0.08), plan.at(u, 0.92)];
+    let stations = [station(0.01), station(rng.range(0.44, 0.56)), station(0.99)];
+    let solid = lintel(&stations, under, h, &mut rng, rough);
+    weather(&mut m, &solid, CAP, &mut rng);
+    m
+}
+
+fn tapered(site: &Site, plan: Plan, h: f32, rough: bool) -> Model {
     let mut rng = site.rng("upright");
     let foot = [
         plan.at(0.0, 0.0),
@@ -330,8 +742,26 @@ fn trilithon(lie: Lie, site: &Site, plan: Plan, h: f32, rough: bool) -> Model {
         Lie::X | Lie::Z => 0.5,
         Lie::NwSe | Lie::SwNe => 0.27,
     };
+    // A box wider than long (or nearly square) runs a diagonal from corner to corner.
+    let corner = matches!(lie, Lie::NwSe | Lie::SwNe) && plan.l <= 1.2 * plan.w;
     // The two long edges' plan points a share `t` along the run, at `share` of the width.
     let edges = |t: f32, share: f32| {
+        if corner {
+            // `t` runs from the south end.
+            let (south, north) = if lie == Lie::SwNe {
+                (plan.at(0.10, 0.84), plan.at(0.90, 0.16))
+            } else {
+                (plan.at(0.90, 0.84), plan.at(0.10, 0.16))
+            };
+            let d = [north[0] - south[0], north[1] - south[1]];
+            let k = 0.18 * plan.l * share / d[0].hypot(d[1]).max(f32::EPSILON);
+            let c = mix2(south, north, t);
+            let side = [-d[1] * k, d[0] * k];
+            return [
+                [c[0] + side[0], c[1] + side[1]],
+                [c[0] - side[0], c[1] - side[1]],
+            ];
+        }
         let (a, b) = (0.5 - half * share, 0.5 + half * share);
         let slant = (t - 0.5) * (1.0 - 2.0 * half);
         match lie {
@@ -511,10 +941,102 @@ mod tests {
     /// The family's rows, as the pack ships them.
     const ROWS: &str = include_str!("../../../../data/open/packs/stunt-gen/stonehenge.toml");
 
+    const ARC_BOW_EAST: &str = r#"{ kind = "arc", layout = "bow_east" }"#;
+    const SLAB_NW_SE: &str = r#"{ kind = "upright", lie = "nw_se" }"#;
+    const TRILITHON_Z: &str = r#"{ kind = "trilithon", lie = "z" }"#;
+    const TRILITHON_SW_NE: &str = r#"{ kind = "trilithon", lie = "sw_ne" }"#;
+    const FALLEN_NW_SE: &str = r#"{ kind = "fallen", lie = "nw_se" }"#;
+    const ARC_BOW_NORTH: &str = r#"{ kind = "arc", layout = "bow_north" }"#;
     const LINTEL_RUN: &str = r#"{ kind = "lintel_run", lie = "x" }"#;
+    const SLAB_SW_NE: &str = r#"{ kind = "upright", lie = "sw_ne" }"#;
+    const ARC_FLANKS: &str = r#"{ kind = "arc", layout = "flanks" }"#;
     const POINTED: &str = r#"{ kind = "pointed", lie = "x", sides = 5 }"#;
-    const TRILITHON: &str = r#"{ kind = "trilithon", lie = "sw_ne" }"#;
-    const UPRIGHT: &str = r#"{ kind = "upright", style = "tapered" }"#;
+    const FALLEN_X: &str = r#"{ kind = "fallen", lie = "x" }"#;
+    const ARC_BROKEN_SOUTH: &str = r#"{ kind = "arc", layout = "broken_south" }"#;
+    const TRILITHON_X: &str = r#"{ kind = "trilithon", lie = "x" }"#;
+    const TAPERED: &str = r#"{ kind = "upright", style = "tapered" }"#;
+    const FALLEN_NW_SE_STANDING: &str =
+        r#"{ kind = "fallen", lie = "nw_se", features = ["standing"] }"#;
+    const ARC_FALLEN: &str = r#"{ kind = "arc", layout = "fallen" }"#;
+    const FALLEN_STANDING: &str = r#"{ kind = "fallen", features = ["standing"] }"#;
+    const SLAB_Z: &str = r#"{ kind = "upright", lie = "z" }"#;
+    const FALLEN_SW_NE: &str = r#"{ kind = "fallen", lie = "sw_ne" }"#;
+    const LINTEL_RUN_STRAIGHT: &str = r#"{ kind = "lintel_run", lie = "x", layout = "straight" }"#;
+
+    /// The island census: each prop's box and triangle counts.
+    const SHAPES: &str = include_str!("../../../../data/open/shapes.csv");
+    /// Which far shape stands in for which.
+    const FAR: &str = include_str!("../../../../data/open/far-shapes.csv");
+
+    /// A row of the pack, with its box and budget.
+    struct Row {
+        id: u32,
+        params: toml::Value,
+        kind: String,
+        lie: String,
+        site: Site,
+    }
+
+    fn rows() -> Vec<Row> {
+        let doc: toml::Value = toml::from_str(ROWS).unwrap();
+        let rows = doc["recipe"].as_array().unwrap();
+        rows.iter()
+            .map(|r| {
+                let id = u32::try_from(r["id"].as_integer().unwrap()).unwrap();
+                let seed = r
+                    .get("seed")
+                    .map_or(id, |s| u32::try_from(s.as_integer().unwrap()).unwrap());
+                let key = format!("0x{id:04X},");
+                let line = SHAPES.lines().find(|l| l.starts_with(&key)).unwrap();
+                let cells: Vec<&str> = line.split(',').collect();
+                let num = |k: usize| cells[k].parse::<f32>().unwrap();
+                let count = |k: usize| cells[k].parse::<u32>().unwrap();
+                let params = r["params"].clone();
+                let word = |k: &str| {
+                    params
+                        .get(k)
+                        .and_then(|v| v.as_str())
+                        .unwrap_or("")
+                        .to_owned()
+                };
+                Row {
+                    id,
+                    kind: word("kind"),
+                    lie: word("lie"),
+                    site: Site {
+                        size: [num(5) - num(2), num(6) - num(3), num(7) - num(4)],
+                        seed,
+                        budget: budget(count(cells.len() - 2), count(cells.len() - 1)),
+                    },
+                    params,
+                }
+            })
+            .collect()
+    }
+
+    fn row(id: u32) -> Row {
+        rows().into_iter().find(|r| r.id == id).unwrap()
+    }
+
+    fn built(row: &Row) -> OpenModelMesh {
+        build_row(Stonehenge::NAME, row.params.clone(), &row.site).unwrap()
+    }
+
+    /// The corners of each separate piece, joined where triangles share a corner.
+    fn pieces(points: &[[f32; 3]]) -> Vec<Vec<[f32; 3]>> {
+        let near = |a: &[f32; 3], b: &[f32; 3]| (0..3).all(|k| (a[k] - b[k]).abs() < 1e-4);
+        let mut out: Vec<Vec<[f32; 3]>> = Vec::new();
+        for tri in points.chunks(3) {
+            let (joined, mut rest): (Vec<_>, Vec<_>) = out
+                .into_iter()
+                .partition(|g| g.iter().any(|p| tri.iter().any(|q| near(p, q))));
+            let mut piece: Vec<[f32; 3]> = joined.into_iter().flatten().collect();
+            piece.extend_from_slice(tri);
+            rest.push(piece);
+            out = rest;
+        }
+        out
+    }
 
     fn mesh(toml: &str, size: [f32; 3], seed: u32, budget: u32) -> OpenModelMesh {
         let site = Site { size, seed, budget };
@@ -546,28 +1068,59 @@ mod tests {
 
     #[test]
     fn stonehenge_fills_its_boxes_within_its_budgets() {
-        let cases = [
-            recipe_case("07D3", LINTEL_RUN),
-            recipe_case("07D4", LINTEL_RUN),
-            recipe_case("07D8", POINTED),
-            recipe_case("07D9", POINTED),
-            recipe_case("07DA", TRILITHON),
-            recipe_case("07DB", TRILITHON),
-            recipe_case("07E5", UPRIGHT),
-            recipe_case("07E6", UPRIGHT),
+        let table = [
+            ("07C7", ARC_BOW_EAST, 20, 0),
+            ("07C8", SLAB_NW_SE, 10, 0),
+            ("07C9", SLAB_NW_SE, 20, 1),
+            ("07CA", SLAB_NW_SE, 10, 0),
+            ("07CB", SLAB_NW_SE, 16, 1),
+            ("07CC", TRILITHON_Z, 30, 0),
+            ("07CD", TRILITHON_Z, 65, 1),
+            ("07CE", TRILITHON_SW_NE, 34, 0),
+            ("07CF", TRILITHON_SW_NE, 69, 1),
+            ("07D0", FALLEN_NW_SE, 12, 0),
+            ("07D1", FALLEN_NW_SE, 28, 1),
+            ("07D2", ARC_BOW_NORTH, 24, 0),
+            ("07D3", LINTEL_RUN, 65, 0),
+            ("07D4", LINTEL_RUN, 110, 1),
+            ("07D5", SLAB_SW_NE, 10, 0),
+            ("07D6", SLAB_SW_NE, 20, 1),
+            ("07D7", ARC_FLANKS, 16, 0),
+            ("07D8", POINTED, 8, 0),
+            ("07D9", POINTED, 23, 1),
+            ("07DA", TRILITHON_SW_NE, 30, 0),
+            ("07DB", TRILITHON_SW_NE, 67, 1),
+            ("07DC", FALLEN_X, 18, 0),
+            ("07DD", FALLEN_X, 19, 1),
+            ("07DE", TRILITHON_Z, 30, 0),
+            ("07DF", TRILITHON_Z, 65, 1),
+            ("07E0", ARC_BROKEN_SOUTH, 16, 0),
+            ("07E1", TRILITHON_SW_NE, 26, 0),
+            ("07E2", TRILITHON_SW_NE, 69, 1),
+            ("07E3", TRILITHON_X, 26, 0),
+            ("07E4", TRILITHON_X, 66, 1),
+            ("07E5", TAPERED, 10, 0),
+            ("07E6", TAPERED, 14, 1),
+            ("07E7", FALLEN_NW_SE_STANDING, 23, 0),
+            ("07E8", FALLEN_NW_SE_STANDING, 44, 1),
+            ("07E9", ARC_FALLEN, 16, 0),
+            ("07EA", FALLEN_STANDING, 17, 0),
+            ("07EB", FALLEN_STANDING, 43, 1),
+            ("07EC", SLAB_Z, 10, 0),
+            ("07ED", SLAB_Z, 16, 1),
+            ("07EE", FALLEN_SW_NE, 19, 0),
+            ("07EF", FALLEN_SW_NE, 29, 1),
+            ("407B", TRILITHON_X, 38, 0),
+            ("407D", LINTEL_RUN_STRAIGHT, 50, 0),
         ];
+        let cases: Vec<_> = table
+            .iter()
+            .map(|&(label, toml, ..)| recipe_case(label, toml))
+            .collect();
+        let budgets: Vec<_> = table.iter().map(|&(.., t, n)| (t, n)).collect();
         check_recipe::<Stonehenge>(
             &cases,
-            &[
-                (65, 0),
-                (110, 1),
-                (8, 0),
-                (23, 1),
-                (30, 0),
-                (67, 1),
-                (10, 0),
-                (14, 1),
-            ],
+            &budgets,
             CheckOpts {
                 fit: Stonehenge::FIT,
                 closed_solids: false,
@@ -578,33 +1131,54 @@ mod tests {
 
     #[test]
     fn a_far_row_matches_its_near_partner() {
-        let doc: toml::Value = toml::from_str(ROWS).unwrap();
-        let rows = doc["recipe"].as_array().unwrap();
-        let row = |id: i64| {
-            rows.iter()
-                .find(|r| r["id"].as_integer() == Some(id))
-                .unwrap()
+        let rows = rows();
+        let find = |id: &str| {
+            let id = u32::from_str_radix(id.trim_start_matches("0x"), 16).unwrap();
+            rows.iter().find(|r| r.id == id)
         };
-        for (far, near, far_tris, near_tris) in [
-            (0x07D3, 0x07D4, (65, 0), (110, 1)),
-            (0x07D8, 0x07D9, (8, 0), (23, 1)),
-            (0x07DA, 0x07DB, (30, 0), (67, 1)),
-            (0x07E5, 0x07E6, (10, 0), (14, 1)),
-        ] {
-            assert_eq!(row(far)["params"], row(near)["params"], "{far:#06X}");
-            let seed = |id: i64| row(id).get("seed").map_or(id, |s| s.as_integer().unwrap());
-            assert_eq!(seed(far), seed(near), "{far:#06X}");
-            let params = toml::to_string(&row(far)["params"]).unwrap();
-            let params: toml::Value = toml::from_str(&params).unwrap();
-            let at = |(tris, near_count): (u32, u32)| {
-                let site = Site {
-                    size: [8.0, 3.0, 2.0],
-                    seed: u32::try_from(seed(far)).unwrap(),
-                    budget: budget(tris, near_count),
-                };
-                build_row(Stonehenge::NAME, params.clone(), &site).unwrap()
+        let mut pairs = 0;
+        for line in FAR.lines() {
+            let cells: Vec<&str> = line.split(',').collect();
+            let [far, "one", near, _] = cells[..] else {
+                continue;
             };
-            assert_eq!(at(far_tris), at(near_tris), "{far:#06X}");
+            let (Some(far), Some(near)) = (find(far), find(near)) else {
+                continue;
+            };
+            assert_eq!(far.params, near.params, "{:#06X}", far.id);
+            assert_eq!(far.site.seed, near.site.seed, "{:#06X}", far.id);
+            pairs += 1;
+        }
+        assert_eq!(pairs, 18);
+    }
+
+    #[test]
+    fn rows_of_different_seeds_differ() {
+        let rows = rows();
+        let site = |seed| Site {
+            size: [4.0, 3.0, 4.0],
+            seed,
+            budget: 2000,
+        };
+        let mesh =
+            |r: &Row| build_row(Stonehenge::NAME, r.params.clone(), &site(r.site.seed)).unwrap();
+        let meshes: Vec<_> = rows.iter().map(|r| (r.id, r.site.seed, mesh(r))).collect();
+        for (k, (id, seed, a)) in meshes.iter().enumerate() {
+            for (other, _, b) in meshes[k + 1..].iter().filter(|(_, s, _)| s != seed) {
+                assert!(a != b, "{id:#06X} looks like {other:#06X}");
+            }
+        }
+    }
+
+    #[test]
+    fn every_stone_rests_on_the_ground_and_every_lintel_off_it() {
+        for r in rows() {
+            let (lintels, stones) = split(&built(&r));
+            for piece in pieces(&stones) {
+                let low = least(piece.iter().map(|p| p[1]));
+                assert!(low.abs() < 1e-3, "{:#06X}: a stone at {low}", r.id);
+            }
+            assert!(lintels.iter().all(|p| p[1] > 0.5), "{:#06X}", r.id);
         }
     }
 
@@ -613,10 +1187,22 @@ mod tests {
         for bad in [
             r#"{ kind = "trilithon", lie = "x", style = "tapered" }"#,
             r#"{ kind = "upright" }"#,
-            r#"{ kind = "upright", style = "tapered", lie = "x" }"#,
+            r#"{ kind = "upright", lie = "x" }"#,
+            r#"{ kind = "upright", style = "tapered", lie = "z" }"#,
             r#"{ kind = "upright", style = "tapered", sides = 5 }"#,
+            r#"{ kind = "upright", lie = "z", features = ["standing"] }"#,
+            r#"{ kind = "upright", lie = "z", layout = "straight" }"#,
             r#"{ kind = "trilithon" }"#,
+            r#"{ kind = "trilithon", lie = "x", features = ["standing"] }"#,
             r#"{ kind = "lintel_run", lie = "z" }"#,
+            r#"{ kind = "lintel_run", lie = "x", layout = "flanks" }"#,
+            r#"{ kind = "arc" }"#,
+            r#"{ kind = "arc", layout = "straight" }"#,
+            r#"{ kind = "arc", layout = "flanks", lie = "x" }"#,
+            r#"{ kind = "arc", layout = "flanks", features = ["standing"] }"#,
+            r#"{ kind = "fallen" }"#,
+            r#"{ kind = "fallen", lie = "z" }"#,
+            r#"{ kind = "fallen", lie = "x", features = ["standing"] }"#,
             r#"{ kind = "pointed", lie = "x" }"#,
             r#"{ kind = "pointed", lie = "x", sides = 2 }"#,
         ] {
@@ -624,16 +1210,24 @@ mod tests {
         }
     }
 
+    /// The correlation of `x` with `z`: positive runs north-west to south-east, since north is
+    /// `+z` and east is `-x`.
+    fn slant(points: &[[f32; 3]]) -> f32 {
+        let n = points.len() as f32;
+        let mean = |k: usize| points.iter().map(|p| p[k]).sum::<f32>() / n;
+        let (x, z) = (mean(0), mean(2));
+        let sum = |f: &dyn Fn(&[f32; 3]) -> f32| points.iter().map(f).sum::<f32>();
+        let both = sum(&|p| (p[0] - x) * (p[2] - z));
+        both / (sum(&|p| (p[0] - x).powi(2)) * sum(&|p| (p[2] - z).powi(2))).sqrt()
+    }
+
     #[test]
     fn lie_sets_the_long_axis_in_plan() {
         let size = [6.0, 4.0, 6.0];
-        // North is `+z` and east is `-x`: the signs of `x * z` tell the two diagonals apart.
         for (lie, check) in [("sw_ne", -1.0), ("nw_se", 1.0)] {
             let toml = format!(r#"{{ kind = "trilithon", lie = "{lie}" }}"#);
             let (_, stones) = split(&mesh(&toml, size, 0, 600));
-            let product: f32 =
-                stones.iter().map(|p| p[0] * p[2]).sum::<f32>() / stones.len() as f32;
-            assert!(product * check > 1.0, "{lie}: {product}");
+            assert!(slant(&stones) * check > 0.5, "{lie}");
         }
         for (lie, along, across) in [("x", 0, 2), ("z", 2, 0)] {
             let toml = format!(r#"{{ kind = "trilithon", lie = "{lie}" }}"#);
@@ -642,13 +1236,124 @@ mod tests {
             assert!(stones.iter().all(|p| p[along].abs() > 0.5), "{lie}");
             assert!(stones.iter().any(|p| p[across].abs() < 2.0), "{lie}");
         }
+        let mut diagonals = 0;
+        for r in rows() {
+            // The standing group is a cluster, not a run.
+            if r.kind == "fallen" && r.params.get("features").is_some() {
+                continue;
+            }
+            let check = match r.lie.as_str() {
+                "nw_se" => 1.0,
+                "sw_ne" => -1.0,
+                _ => continue,
+            };
+            let (_, mut stones) = split(&built(&r));
+            // A fallen group runs as its longest stone does.
+            if r.kind == "fallen" {
+                let long = |g: &Vec<[f32; 3]>| {
+                    let span =
+                        |k: usize| most(g.iter().map(|p| p[k])) - least(g.iter().map(|p| p[k]));
+                    span(0).hypot(span(2))
+                };
+                let all = pieces(&stones).into_iter();
+                stones = all.max_by(|a, b| long(a).total_cmp(&long(b))).unwrap();
+            }
+            let got = slant(&stones) * check;
+            assert!(got > 0.25, "{:#06X}: {got}", r.id);
+            diagonals += 1;
+        }
+        assert_eq!(diagonals, 16);
+    }
+
+    #[test]
+    fn a_wide_box_runs_its_trilithon_corner_to_corner() {
+        for id in [0x07E1, 0x07E2] {
+            let r = row(id);
+            let (_, stones) = split(&built(&r));
+            let got = -slant(&stones);
+            assert!(got > 0.75, "{id:#06X}: {got}");
+        }
+    }
+
+    #[test]
+    fn every_trilithon_lintel_rests_on_two_uprights() {
+        for r in rows().iter().filter(|r| r.kind == "trilithon") {
+            let (lintel, stones) = split(&built(r));
+            let underside = least(lintel.iter().map(|p| p[1]));
+            let uprights = pieces(&stones);
+            assert_eq!(uprights.len(), 2, "{:#06X}", r.id);
+            for upright in uprights {
+                let top = most(upright.iter().map(|p| p[1]));
+                assert!((underside - top).abs() < 1e-3, "{:#06X}", r.id);
+                for axis in [0, 2] {
+                    let head: Vec<f32> = upright
+                        .iter()
+                        .filter(|p| p[1] > top - 1e-3)
+                        .map(|p| p[axis])
+                        .collect();
+                    let middle = head.iter().sum::<f32>() / head.len() as f32;
+                    assert!(
+                        middle >= least(lintel.iter().map(|p| p[axis]))
+                            && middle <= most(lintel.iter().map(|p| p[axis])),
+                        "{:#06X}: an upright stands clear of the lintel",
+                        r.id
+                    );
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn a_standing_group_has_one_tall_stone_where_the_top_view_puts_it() {
+        // West is `+x` and north `+z`: north-west in one row, south in the other.
+        for (id, x, z) in [(0x07E8, 1.0, 1.0), (0x07EB, 0.0, -1.0)] {
+            let r = row(id);
+            let (_, stones) = split(&built(&r));
+            let tall: Vec<_> = pieces(&stones)
+                .into_iter()
+                .filter(|g| most(g.iter().map(|p| p[1])) > 0.8 * r.site.size[1])
+                .collect();
+            assert_eq!(tall.len(), 1, "{id:#06X}");
+            let mean = |k: usize| tall[0].iter().map(|p| p[k]).sum::<f32>() / tall[0].len() as f32;
+            assert!(z * mean(2) > 1.0, "{id:#06X}: z {}", mean(2));
+            assert!(x == 0.0 || x * mean(0) > 1.0, "{id:#06X}: x {}", mean(0));
+        }
+    }
+
+    #[test]
+    fn a_far_stretch_mixes_standing_and_fallen_stones() {
+        for r in rows().iter().filter(|r| r.kind == "arc") {
+            let (_, stones) = split(&built(r));
+            let tops: Vec<f32> = pieces(&stones)
+                .iter()
+                .map(|g| most(g.iter().map(|p| p[1])) / r.site.size[1])
+                .collect();
+            assert!(tops.len() >= 5, "{:#06X}: {}", r.id, tops.len());
+            assert!(
+                tops.iter().filter(|&&t| t > 0.75).count() >= 3,
+                "{:#06X}",
+                r.id
+            );
+            // The bow north stands whole.
+            if r.id != 0x07D2 {
+                assert!(tops.iter().any(|&t| t < 0.4), "{:#06X}", r.id);
+            }
+        }
+    }
+
+    #[test]
+    fn a_straight_run_is_three_uprights_under_one_lintel() {
+        let r = row(0x407D);
+        let (lintel, stones) = split(&built(&r));
+        assert_eq!(pieces(&stones).len(), 3);
+        assert_eq!(pieces(&lintel).len(), 1);
     }
 
     #[test]
     fn a_trilithon_lintel_rests_on_both_uprights() {
         let size = [2.88, 4.36, 6.0];
         for (seed, budget) in [(0, 670), (0x07DB, 300), (9, 88)] {
-            let (lintel, stones) = split(&mesh(TRILITHON, size, seed, budget));
+            let (lintel, stones) = split(&mesh(TRILITHON_SW_NE, size, seed, budget));
             let underside = least(lintel.iter().map(|p| p[1]));
             let top = most(stones.iter().map(|p| p[1]));
             assert!((underside - top).abs() < 1e-4, "{underside} on {top}");
@@ -704,7 +1409,7 @@ mod tests {
 
     #[test]
     fn the_tapered_stone_tops_out_south_east() {
-        let mesh = mesh(UPRIGHT, [2.0, 4.0, 2.0], 0x07E6, 200);
+        let mesh = mesh(TAPERED, [2.0, 4.0, 2.0], 0x07E6, 200);
         let top: Vec<[f32; 3]> = mesh
             .triangles
             .iter()
