@@ -36,9 +36,9 @@ def add_renamed(
     return action
 
 
-def _is_path(text: str) -> bool:
-    """Whether *text* names a file rather than a reference film."""
-    return os.sep in text or "/" in text or text.lower().endswith(".flm") or Path(text).is_file()
+def _spells_path(text: str) -> bool:
+    """Whether *text* is written as a path, which no reference film's name is."""
+    return os.sep in text or "/" in text or text.lower().endswith(".flm")
 
 
 def _reference_names() -> tuple[str, ...]:
@@ -99,11 +99,12 @@ def film_arg(text: str) -> Film:
 
     A name wins over a file of the same name. A value that is neither exits 2, listing the names.
     """
-    if not _is_path(text):
+    if not _spells_path(text):
         names = _reference_names()
-        if text.lower() not in names:
+        if text.lower() in names:
+            return Film(reference=text.lower())
+        if not Path(text).is_file():
             raise _unknown(text, names)
-        return Film(reference=text.lower())
     return Film(path=dataroot.resolve_data_path(Path(text)))
 
 
@@ -118,11 +119,12 @@ def film_path_arg(text: str) -> Path:
 def reference_name_arg(text: str) -> str:
     """``argparse`` ``type=`` for a ``--film`` that needs the reference capture: a name only."""
     names = _reference_names()
-    if _is_path(text):
+    spells = _spells_path(text)
+    if not spells and text.lower() in names:
+        return text.lower()
+    if spells or Path(text).is_file():
         raise argparse.ArgumentTypeError(
             f"{text!r} is a path, and this needs a reference film's capture: give one of "
             f"{', '.join(names)}"
         )
-    if text.lower() not in names:
-        raise _unknown(text, names)
-    return text.lower()
+    raise _unknown(text, names)

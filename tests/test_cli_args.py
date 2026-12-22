@@ -126,6 +126,21 @@ def _rows(root: Path, *names: str) -> None:
     )
 
 
+@pytest.mark.usefixtures("data_root")
+def test_a_films_name_wins_over_a_file_of_that_name_in_the_working_directory() -> None:
+    Path("ctry").write_bytes(b"")
+    assert cli_args.film_arg("ctry") == cli_args.Film(reference="ctry")
+    assert cli_args.reference_name_arg("ctry") == "ctry"
+
+
+@pytest.mark.usefixtures("data_root")
+def test_a_file_that_is_no_films_name_is_a_path() -> None:
+    Path("other").write_bytes(b"")
+    assert cli_args.film_arg("other") == cli_args.Film(path=Path("other"))
+    with pytest.raises(argparse.ArgumentTypeError, match="is a path"):
+        cli_args.reference_name_arg("other")
+
+
 @pytest.fixture
 def data_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     """A data root whose ``references.toml`` pins ``ctry`` and ``intro``, with ``ctry``'s film."""
