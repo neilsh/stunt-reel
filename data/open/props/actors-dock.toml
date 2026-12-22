@@ -9,7 +9,3 @@ generator = "dock:basin"
 [[prop]]
 id = 0x0327
 generator = "dock:basin"
-
-[[prop]]
-id = 0x034C
-generator = "dock:pier"
