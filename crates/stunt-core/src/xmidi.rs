@@ -59,6 +59,56 @@ pub struct ControllerChange {
     pub value: u8,
 }
 
+/// A pitch bend (`0xEn`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct PitchBend {
+    /// Tick at 120 Hz.
+    pub tick: u32,
+    /// Status low nibble, `0..=15`.
+    pub channel: u8,
+    /// The 14-bit wheel value from the two data bytes' low 7 bits; `8192` is centre.
+    pub value: u16,
+}
+
+/// Which list the next event of a song comes from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum EventKind {
+    /// [`XmidiSong::notes`].
+    Note,
+    /// [`XmidiSong::programs`].
+    Program,
+    /// [`XmidiSong::controllers`].
+    Controller,
+    /// [`XmidiSong::pitch_bends`].
+    PitchBend,
+}
+
+/// One channel event of a song.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Event {
+    /// A note-on with its duration.
+    Note(Note),
+    /// A program change.
+    Program(ProgramChange),
+    /// A controller change.
+    Controller(ControllerChange),
+    /// A pitch bend.
+    PitchBend(PitchBend),
+}
+
+impl Event {
+    /// The tick the event happens on.
+    #[must_use]
+    pub fn tick(&self) -> u32 {
+        match self {
+            Self::Note(e) => e.tick,
+            Self::Program(e) => e.tick,
+            Self::Controller(e) => e.tick,
+            Self::PitchBend(e) => e.tick,
+        }
+    }
+}
+
 /// A meta event (`0xFF`) other than the end (`0x2F`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct MetaEvent {
@@ -81,6 +131,11 @@ pub struct XmidiSong {
     pub programs: Vec<ProgramChange>,
     /// Controller changes (`0xBn`), in stream order.
     pub controllers: Vec<ControllerChange>,
+    /// Pitch bends (`0xEn`), in stream order.
+    pub pitch_bends: Vec<PitchBend>,
+    /// The kind of each note, program change, controller change and pitch bend, in stream
+    /// order, which [`Self::events`] merges the lists by.
+    pub order: Vec<EventKind>,
     /// Meta events (`0xFF`) other than the end (`0x2F`), in stream order.
     pub meta: Vec<MetaEvent>,
     /// Tick of the end event: the song's length, silent tail included.
@@ -88,6 +143,20 @@ pub struct XmidiSong {
 }
 
 impl XmidiSong {
+    /// The notes, program changes, controller changes and pitch bends in stream order.
+    pub fn events(&self) -> impl Iterator<Item = Event> + '_ {
+        let mut notes = self.notes.iter().copied();
+        let mut programs = self.programs.iter().copied();
+        let mut controllers = self.controllers.iter().copied();
+        let mut bends = self.pitch_bends.iter().copied();
+        self.order.iter().filter_map(move |kind| match kind {
+            EventKind::Note => notes.next().map(Event::Note),
+            EventKind::Program => programs.next().map(Event::Program),
+            EventKind::Controller => controllers.next().map(Event::Controller),
+            EventKind::PitchBend => bends.next().map(Event::PitchBend),
+        })
+    }
+
     /// Microseconds a quarter note from the first tempo event (`0x51`), if it has 3 data bytes.
     #[must_use]
     pub fn tempo_us_per_quarter(&self) -> Option<u32> {
@@ -237,6 +306,10 @@ struct Events {
     programs: Vec<ProgramChange>,
     /// Controller changes, in stream order.
     controllers: Vec<ControllerChange>,
+    /// Pitch bends, in stream order.
+    pitch_bends: Vec<PitchBend>,
+    /// The kind of each of the four lists' events, in stream order.
+    order: Vec<EventKind>,
     /// Meta events other than the end, in stream order.
     meta: Vec<MetaEvent>,
     /// Tick of the end event.
@@ -539,6 +612,8 @@ pub fn read_song(item: &[u8]) -> Result<XmidiSong, XmidiError> {
         notes: events.notes,
         programs: events.programs,
         controllers: events.controllers,
+        pitch_bends: events.pitch_bends,
+        order: events.order,
         meta: events.meta,
         end_tick: events.end_tick,
     })
@@ -677,6 +752,7 @@ fn read_events(item: &[u8], start: usize, end: usize) -> Result<Events, XmidiErr
                     key,
                     velocity,
                 });
+                events.order.push(EventKind::Note);
                 pos = after_duration;
             }
             0xB0 => {
@@ -687,6 +763,7 @@ fn read_events(item: &[u8], start: usize, end: usize) -> Result<Events, XmidiErr
                     controller,
                     value,
                 });
+                events.order.push(EventKind::Controller);
                 pos = after;
             }
             0xC0 => {
@@ -696,9 +773,20 @@ fn read_events(item: &[u8], start: usize, end: usize) -> Result<Events, XmidiErr
                     channel,
                     program,
                 });
+                events.order.push(EventKind::Program);
                 pos = after;
             }
-            0x80 | 0xA0 | 0xE0 => {
+            0xE0 => {
+                let (&[low, high], after) = take_array::<2>(item, pos, end, status_offset)?;
+                events.pitch_bends.push(PitchBend {
+                    tick,
+                    channel,
+                    value: u16::from(low & 0x7F) | (u16::from(high & 0x7F) << 7),
+                });
+                events.order.push(EventKind::PitchBend);
+                pos = after;
+            }
+            0x80 | 0xA0 => {
                 let (_, after) = take_array::<2>(item, pos, end, status_offset)?;
                 pos = after;
             }

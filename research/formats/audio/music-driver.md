@@ -1,5 +1,5 @@
 ---
-summary: "`DRIVER1.BIN` (MT-32), `DRIVER2.BIN` (PC speaker), `DRIVER3.BIN` (AdLib): Miles AIL music drivers; the function table, the description record (120 Hz service), the functions the player calls."
+summary: "`DRIVER1-3.BIN`: the Miles AIL music drivers, their function table, description record and 120 Hz service, and how `DRIVER3` voices a note on the OPL2."
 sidebar_label: "Music driver files"
 ---
 # Specification: Music Driver Files (`DRIVER*.BIN`)
@@ -23,7 +23,8 @@ The three `DRIVER*.BIN` files are Miles Design AIL music drivers: code that play
 `[Established]` for this note, read statically in both builds' `PLAYONE.EXE` and in the three files.
 _Source: [the DRIVER files and the AIL calls](../../../work/2026-12/2897_music-driver/journal.md#2026-12-21-the-driver-files-and-the-ail-calls)._
 
-**Code:** none in this repository reads these files; the layout is given here, not in a `.ksy`.
+**Code:** no code in this repository reads these files; the layout is given here, not in a `.ksy`.
+[`stunt-audio`](../../../crates/stunt-audio/src/lib.rs) is our own version of `DRIVER3`'s voicing (§ 3.3), [ADR 0074](../../../docs/adr/0074-the-music-synth-is-our-driver-on-oplon.md).
 
 ---
 
@@ -85,6 +86,27 @@ On each service call a playing song adds its relative tempo (100 at the start, n
 So at 120 calls a second an interval is 1/120 s.
 At the end event (`0x2F`) the driver silences the song and sets its state to 2; it never restarts it.
 
+### 3.3 Voicing a Note (`DRIVER3`)
+
+What `DRIVER3` writes to the OPL2 (YM3812) for a song, from the timbres of [`VDATA.BIN`](timbre-bank.md).
+`[Established]`: read in the driver code, and `stunt-audio`, written from that reading, makes the same register writes, in the same order and interval, for every `.XMA`, `.XMP` and `.XMM` song.
+
+| Matter | Rule |
+|---|---|
+| Start-up (`0x66`) | Writes `0x01`-`0xF5`: waveform select on, timers masked, every operator silent, `0xBD` = `0xC0` (deep tremolo and vibrato, no rhythm mode). Channels start at volume 127, expression 127, no bend, with programs 68, 48, 95, 78, 41, 3, 110, 122 on indices 1-8 |
+| Channels | A note sounds only on channel indices 1-9 (MIDI 2-10); index 9 is drums, each key a timbre of bank 127 at that timbre's note |
+| Notes | 16 note entries over 9 voices; a key without an installed timbre is dropped; velocity `v` becomes 82 + 3 x (`v` >> 3) |
+| Voices | The first free voice after the last one given out; with none free, a note's priority falls with the voices its channel holds, and a waiting note takes the voice of the lowest-priority sounding one if its own is not lower (controller 112 raises a channel's priority) |
+| Level | Volume x expression x velocity scales the carrier's attenuation, and the modulator's in an additive timbre |
+| Relative volume (`0xB1`) | Scales each controller 7 value the song sends by the percent, at most 127, and resends it when set; a channel that sends none stays at 127 |
+| Pitch | The wheel moves a note up to 12 semitones either way, in steps of 1/16 semitone; F-numbers come from a 192-entry table |
+| Sustain | Controller 64 at 64 or more holds note-offs until it drops |
+| Write order | `0x20`, `0x40`, `0x60`, `0x80` for modulator then carrier, `0xE0` carrier then modulator, `0xC0`, `0xA0`, `0xB0` |
+
+The shipped songs use controllers 1, 7 and 64 only, no melodic timbre has a transpose, and no song fills the 16 note entries, so controllers 10, 11, 112, 114, 121 and 123, the transpose and a full note table rest on the code reading alone.
+
+_Source: [how DRIVER3 voices a note](../../../work/2026-12/2919_music-synth/journal.md#2026-12-21-how-driver3-voices-a-note), [our register writes against DRIVER3's](../../../work/2026-12/2919_music-synth/journal.md#2026-12-21-our-register-writes-against-driver3s)._
+
 ---
 
 ## 4. Open Questions & Analysis Backlog
@@ -92,8 +114,6 @@ At the end event (`0x2F`) the driver silences the song and sets its state to 2; 
 | ID | Topic | Current evidence | Tier | Handling |
 | :--- | :--- | :--- | :---: | :--- |
 | **Q-DRV-01** | The functions the player never calls (`0x68`, `0x9B`, `0x9D`-`0x9F`, `0xAD`, `0xAF`, `0xB0`, `0xB2`-`0xC2`) | Not read; the Miles AIL convention gives them tempo, controller and timbre-query roles. | `[Hypothesis]` | None needed to play films. |
-| **Q-DRV-02** | How `DRIVER3` voices a note from an installed timbre | The timbre bank is `VDATA.BIN` ([#2894](https://github.com/neilsh/stunt-reel/issues/2894)); the voice allocation was not read. | `[Unknown]` | A synthesiser's own OPL2 voicing. |
-| **Q-DRV-03** | How the relative volume scales a note | Function `0xB1` stores the percent; where the service loop applies it was not traced. | `[Unknown]` | Scale note velocity or channel volume by the percent. |
 
 ---
 
@@ -106,3 +126,4 @@ At the end event (`0x2F`) the driver silences the song and sets its state to 2; 
 ## Ruled out
 
 - **A driver for `.XMI`:** no music device's entry names `.xmi`, and the one device without an entry is Tandy 3-Voice ([how the player picks its devices](../../../work/2026-12/2897_music-driver/journal.md#2026-12-21-how-the-player-picks-its-devices)).
+- **Another synth or chip emulator for our player:** a SoundFont synth, an MT-32 emulator, the LGPL and GPL OPL cores and `opl-audio` were set aside for our own driver on `oplon` ([choosing the synth](../../../work/2026-12/2919_music-synth/journal.md#2026-12-21-choosing-the-synth)).
