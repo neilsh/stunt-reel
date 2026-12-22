@@ -23,7 +23,7 @@ PART_ENV = "STUNT_GPU_PART"  # test_rust.py validates it
 TARGET_DIR = Path("target") / "llvm-cov-target"
 OUT_DIR = Path("target") / "coverage"
 LLVM_COV = [shutil.which("cargo") or "cargo", "llvm-cov", "--locked"]
-# As in mise.toml's cov-rust: drop integration test files and registry sources.
+# As in the cov-rust task: drop integration test files and registry sources.
 IGNORE = "crates.[a-z-]+.tests.|.registry.src."
 
 

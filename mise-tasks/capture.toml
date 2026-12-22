@@ -1,0 +1,33 @@
+[play]
+description = "[capture] Play a film in PLAYONE.EXE on dosbox-automation (mise run play -- --film corpus/stisldem/VAULT/INTRO.FLM)"
+run = "uv run python python/scripts/play.py"
+
+[capture-ref]
+# This and capture-video and film:archive make build the release binary that `stuntreel link` needs to
+# rebuild a film's .ALL.
+depends = ["ensure"]
+description = "[capture] Capture PLAYONE.EXE Mode 13h frames for visual parity into captures/<film>/frames/ (default CTRY; mise run capture-ref -- --film corpus/stisldem/VAULT/INTRO.FLM)"
+run = "uv run python python/scripts/capture_playone_reference.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[capture-video]
+description = "[capture] Record a film as one AVI with its tick and palette log into captures-video/<film>/ (mise run capture-video -- --film corpus/stisldem/VAULT/CTRY.FLM)"
+depends = ["ensure"]
+run = "uv run python python/scripts/capture_video.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[stream-encode]
+description = "[capture] Encode a capture-video --stream directory's stream.log into a lossless stream.mkv and stream.json beside it, removing the log with --delete-log (mise run stream-encode -- <dir> [--delete-log])"
+run = "uv run python python/scripts/stream_encode.py"
+
+[video-derive]
+description = "[capture] Derive a video capture's render_tick and palette_step columns into derived.json beside its meta.json (local only), check it against the pinned frames, compare two recordings, test the pairing rule on run-end frames, derive a pinned capture's previous-frame slot words, or read bank word 0x12 at its pages (mise run video-derive -- derive ctry | reference-check ctry | replay A B | pairing --dir D [--render STORE] [--stream | --drop-held] | whole --dir D [--rows 0,184] | prev-words ctry [--out DIR | --replace] | bank-words ctry --dir D [--table FILE] [--out DIR | --replace])"
+run = "uv run python python/scripts/video_derive.py"
+
+["capture:pin"]
+description = "[capture] A capture's references.toml pin: print its content hash and the entry that would promote it, or swap a finished --out capture into the store (mise run capture:pin -- digest|swap ...; --help after each lists its arguments)"
+run = "uv run python python/scripts/capture_pin.py"
+
+[capture-compare]
+description = "[capture] Compare two frame captures of one film page by page, paired by film_tick, or by render tick with --pair render: identical pages, differing pixels, equal palettes (mise run capture-compare -- <capture A> <capture B> [--shift N] [--pair tag|render])"
+run = "uv run python python/scripts/capture_compare.py"

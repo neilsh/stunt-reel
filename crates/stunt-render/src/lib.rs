@@ -54,5 +54,6 @@ pub use renderer::{
     MODE13H_WIDTH, ModernEffects, Offscreen, PageSink, PageSize, RenderError, RenderOptions,
     RenderedPage, Renderer, SinkError, Smoke, SparkBlend, Sparks, SunPreset, UploadTimes,
 };
+pub use scene_renderer::PlannedWorld;
 pub use stream_buffers::StreamBytes;
 pub use video::{FfmpegVideoWriter, VideoExportError};

@@ -4,7 +4,7 @@ Unpacks ``PLAYONE.EXE``, walks its embedded scene tree and writes one row per fa
 its id, relation to the finer shapes, the distinct finer shape ids and its placement count.
 Game-derived functional data (``NOTICE.md``): ids and counts only.
 
-Usage: mise run far-shapes -- [--exe PLAYONE.EXE] [--out CSV]
+Usage: mise run shape:tables -- far [--exe PLAYONE.EXE] [--out CSV]
 """
 
 from __future__ import annotations

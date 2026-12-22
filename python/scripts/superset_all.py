@@ -22,7 +22,7 @@ linker (ADR 0032) stays the one writer. The manifest is written beside the archi
 item numbers and hashes of game files, no game bytes, but stays in ``target/``, which is
 uncommitted.
 
-Usage: ``mise run superset-all -- [--game corpus/stuntisl] [--with-palettes] [-o target/linked/superset/SUPERSET.ALL]``
+Usage: ``mise run film:archive -- superset [--game corpus/stuntisl] [--with-palettes] [-o target/linked/superset/SUPERSET.ALL]``
 """
 
 from __future__ import annotations

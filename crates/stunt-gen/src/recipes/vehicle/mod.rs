@@ -308,8 +308,8 @@ pub(super) fn lamps_at(cx: &Cx, y: [f32; 2], tail_edge: f32) -> Model {
     model
 }
 
-/// The colour a level face takes instead of `paint`, when `paint` would draw level faces as
-/// water in the modern look: slate, the nearest colour the island palette holds that is not
+/// The colour a level face takes instead of `paint`, when `paint` would draw unmarked level
+/// faces as water in the modern look: slate, the nearest colour the island palette holds that is not
 /// a water blue.
 ///
 /// Only the row's paint and trim are covered; a recipe that darkens or lightens a paint

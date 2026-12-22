@@ -1,6 +1,6 @@
 """List the `GVPOLY` polygons in a `mise run debug-x` JSONL, by object and ramp base.
 
-`mise run gvpoly-stream -- <jsonl> [--handlers 0x995C,0x9A24] [--json out.json]` decodes the
+`mise run exe:scene -- polygons <jsonl> [--handlers 0x995C,0x9A24] [--json out.json]` decodes the
 `mem:ES:SI:40` capture of every hit whose `cs_ip_image` is a `GVPOLY` handler. The defaults are
 the unpatched build's handler offsets; for a patched run, pass that build's offsets to
 `--handlers`.

@@ -17,7 +17,9 @@ use stunt_core::flm::{
     FILM_RETAINED_BYTES_LIMIT, FilmTimeline, SliceKeyframe, TIMELINE_TICK_SECONDS,
 };
 use stunt_core::link::{LinkError, SHAPE_INDEX_LIMIT};
-use stunt_core::scene::{FilmScene, SceneError, SceneInputs, SceneReport, ShapeNames, ShapeSource};
+use stunt_core::scene::{
+    DetailSource, FilmScene, SceneError, SceneInputs, SceneReport, ShapeNames, ShapeSource,
+};
 use stunt_core::sod::{AngleBank, DecodeMode, ShadeLight, decode_sod, decode_sod_painted};
 use stunt_core::vfs::{ResRegions, res_regions};
 use stunt_core::world::{SceneryTree, scenery_shape_ids};
@@ -93,6 +95,8 @@ pub struct SceneFiles<'a> {
     pub scenery_detail: u8,
     /// Whether actors draw painted.
     pub paint_actors: bool,
+    /// Keeps a [`DetailSource`] for window worlds up to this scenery detail level.
+    pub source_detail: Option<u8>,
 }
 
 /// What assembly reports as it goes, in the order it happens.
@@ -113,6 +117,9 @@ pub struct Assembled {
     pub scene: FilmScene,
     /// How long the world took to build.
     pub world_build: Duration,
+    /// What builds the film's window worlds; `None` without a source detail or for a single
+    /// model.
+    pub detail: Option<DetailSource>,
 }
 
 /// Why a scene could not be assembled; its text is the CLI's message.
@@ -226,6 +233,7 @@ pub fn assemble(
         kit,
         scenery_detail,
         paint_actors,
+        source_detail,
     } = files;
     if let ShapeFiles::Single(loose) = &shapes {
         let model = decode_loose_model(loose.as_ref(), paint_actors)?;
@@ -233,6 +241,7 @@ pub fn assemble(
         return Ok(Assembled {
             scene: FilmScene::with_single_model(timeline, model),
             world_build: Duration::ZERO,
+            detail: None,
         });
     }
     let kit = open_models.filter(|_| kit && matches!(shapes, ShapeFiles::None));
@@ -295,8 +304,13 @@ pub fn assemble(
         open_hills: kit.map_or(&[], |o| o.hills.as_slice()),
     };
 
-    let (scene, report) = FilmScene::load_with_timeline(timeline, &inputs)
-        .map_err(|e| describe(&shapes, e, &regions))?;
+    let (scene, report, detail) = match source_detail {
+        Some(detail) => FilmScene::load_with_detail_source(timeline, &inputs, detail, None)
+            .map(|(scene, report, source)| (scene, report, Some(source))),
+        None => FilmScene::load_with_timeline(timeline, &inputs)
+            .map(|(scene, report)| (scene, report, None)),
+    }
+    .map_err(|e| describe(&shapes, e, &regions))?;
     // Without shape files no image chunk is read, so the open models' explosion and smoke
     // shapes draw the pack's cels.
     let scene = match (&shapes, open_models) {
@@ -325,7 +339,11 @@ pub fn assemble(
         ShapeFiles::Res { .. } => scene.with_shape_names(ShapeNames::from_regions(&regions)),
         _ => scene,
     };
-    Ok(Assembled { scene, world_build })
+    Ok(Assembled {
+        scene,
+        world_build,
+        detail,
+    })
 }
 
 /// Splits each `RES` file (none otherwise), refusing a file that does not split and a set
@@ -514,6 +532,34 @@ fn create_default_aircraft_ir() -> SodModelIr {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A log that says nothing.
+    struct Quiet;
+
+    impl AssemblyLog for Quiet {
+        fn single_model(&mut self, _: &str, _: &FilmTimeline) {}
+        fn res_shapes(&mut self, _: usize, _: &str) {}
+        fn loaded(&mut self, _: &FilmScene, _: &SceneReport, _: Option<&str>) {}
+    }
+
+    #[test]
+    fn a_source_detail_keeps_the_detail_source() {
+        let kept = |source_detail| {
+            let files = SceneFiles {
+                timeline: synthetic_orbit(Some(2)),
+                shapes: ShapeFiles::None,
+                island: Island::default(),
+                open_models: None,
+                kit: false,
+                scenery_detail: 1,
+                paint_actors: false,
+                source_detail,
+            };
+            assemble(files, &mut Quiet).unwrap().detail.is_some()
+        };
+        assert!(kept(Some(32)));
+        assert!(!kept(None));
+    }
 
     #[test]
     fn parse_film_within_rejects_a_film_over_the_retained_limit() {

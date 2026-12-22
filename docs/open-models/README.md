@@ -44,9 +44,8 @@ So a colour can land on another hue than the one drafted.
 - A recipe takes a role's colour from [`swatch`](../../crates/stunt-gen/src/colour.rs).
   A local constant is allowed only for a per-prop likeness colour or a colour no role names, with a comment saying why.
   Variety comes from `swatch::X.darker(..)` or `.lighter(..)`, or from row values.
-  Blue never goes on a level face unless it is water: a level face below the eye in a water-ramp blue (entries 136-143) draws as rippling water in the modern look.
+  A level face below the eye in a water-ramp blue (entries 136-143) draws as rippling water in the modern look unless its recipe names another ground for it ([ground](#ground)).
   Add a role when a second recipe needs it.
-  A solid that must be blue on its walls repaints its level faces with `Model::recolour_level(from, to)` ([`model.rs`](../../crates/stunt-gen/src/model.rs)), which splits level faces off at the same `0.95` cut the shader uses.
 
 A face may also glow at night in a colour of its own, in the modern look alone ([modern look](../modern-look.md#time-of-day)); its day colour is still the one above, and the light's colour snaps to nothing.
 A `stunt-gen` recipe gives it with `Look::Emissive`; a pack's `[[asset]]` row names the materials of its `.glb` that glow, each in the file's `emissiveFactor` or the row's own sRGB `colour`:
@@ -57,9 +56,16 @@ emissive = [{ material = "windows", colour = [230, 160, 70] }]
 
 - `activation = "always"` makes it glow by day too.
 - A row that names a material the file lacks, or one with neither factor nor `colour`, fails to load; an `emissiveTexture` is ignored.
-- A scene holds 125 distinct glowing materials; `stuntreel` warns when they do not all fit, and the faces of the rest do not glow.
+- A scene holds 120 distinct glowing materials, one glow on two kinds of [ground](#ground) counting as two; `stuntreel` warns when they do not all fit, and the faces of the rest do not glow.
 
 A face has the modern look's windows only when it asks ([windows](../modern-look-finishes.md#building-windows)); a `stunt-gen` recipe asks with `Look::Windows`, and a palette entry brings none.
+
+## Ground
+
+The modern look draws a level face of a scenery prop (`abs(normal.y) > 0.95`) by its colour ([ground materials](../modern-look-finishes.md#ground-materials)) unless its material names a kind: plain, grass, sand, tarmac or water.
+A `stunt-gen` recipe names one with `Model::ground(kind, matches_colour)` ([`model.rs`](../../crates/stunt-gen/src/model.rs)), which marks every solid added so far whose colour matches, on its faces with `|normal.y|` above 0.1; the kind shows only on the level ones.
+Water is `GroundKind::Water` on faces painted `swatch::WATER`, and a blue paint on a roof or awning is `GroundKind::Plain`; the building recipe marks its own blue paints.
+A test fails a level face that would draw as water unmarked (`no_level_stunt_gen_face_draws_as_water_unmarked` in [`stunt_gen_gates.rs`](../../crates/stunt-scene/src/packs/stunt_gen_gates.rs)).
 
 ## Three sample rows first
 

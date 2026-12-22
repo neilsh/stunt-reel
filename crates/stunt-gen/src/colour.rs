@@ -157,9 +157,9 @@ pub mod swatch {
     pub const YELLOW: Colour = Colour::rgb(254, 217, 99);
     /// Muted yellow-ochre.
     pub const OCHRE: Colour = Colour::hex(0xb8_9a_62);
-    /// Walls and windows only; a level face in blue draws as water.
+    /// A level face in this blue draws as water unless marked ([`crate::model::Model::ground`]).
     pub const BLUE: Colour = Colour::rgb(90, 160, 220);
-    /// Dark blue walls and windows only; a level face in blue draws as water.
+    /// A level face in this blue draws as water unless marked ([`crate::model::Model::ground`]).
     pub const DARK_BLUE: Colour = Colour::rgb(60, 110, 180);
     /// Olive-brown-green vehicle paint.
     pub const OLIVE_DRAB: Colour = Colour::hex(0x6b_70_40);

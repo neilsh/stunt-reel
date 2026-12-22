@@ -1,0 +1,31 @@
+# Canal rows (#2330): a cut channel along z between grass shelves, and the same cut under a road.
+
+# the channel under a road, long in z: the far stand-in for 0x0573 to 0x0575
+[[recipe]]
+id = 0x034D
+recipe = "canal"
+params = { kind = "crossing" }
+
+# the channel under a road, its water widening into a pool towards -z
+[[recipe]]
+id = 0x036D
+recipe = "canal"
+params = { kind = "pool_crossing" }
+
+# the channel under a road on two pairs of splayed legs
+[[recipe]]
+id = 0x0573
+recipe = "canal"
+params = { kind = "crossing" }
+
+# the open channel
+[[recipe]]
+id = 0x0574
+recipe = "canal"
+params = { kind = "cut" }
+
+# the open channel
+[[recipe]]
+id = 0x0575
+recipe = "canal"
+params = { kind = "cut" }

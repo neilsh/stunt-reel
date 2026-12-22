@@ -35,12 +35,12 @@ generator = "bridge:cable:fall"
 [[prop]]
 id = 0x0231
 solid = true
-generator = "bridge:cable:fall"
+generator = "bridge:cable"
 
 [[prop]]
 id = 0x0232
 solid = true
-generator = "bridge:cable:fall"
+generator = "bridge:cable"
 
 [[prop]]
 id = 0x023C
@@ -74,6 +74,7 @@ generator = "bridge:hangers"
 id = 0x0273
 solid = true
 generator = "bridge:hangers"
+yaw = 2
 
 [[prop]]
 id = 0x0274
@@ -84,6 +85,7 @@ generator = "bridge:hangers"
 id = 0x0275
 solid = true
 generator = "bridge:hangers"
+yaw = 2
 
 [[prop]]
 id = 0x0276
@@ -111,6 +113,7 @@ generator = "bridge:hangers"
 id = 0x027A
 solid = true
 generator = "bridge:hangers"
+yaw = 2
 
 [[prop]]
 id = 0x027B
@@ -121,6 +124,7 @@ generator = "bridge:hangers"
 id = 0x027C
 solid = true
 generator = "bridge:hangers"
+yaw = 2
 
 [[prop]]
 id = 0x027D
@@ -131,6 +135,7 @@ generator = "bridge:hangers"
 id = 0x027E
 solid = true
 generator = "bridge:hangers"
+yaw = 2
 
 [[prop]]
 id = 0x027F
@@ -141,6 +146,7 @@ generator = "bridge:hangers"
 id = 0x0280
 solid = true
 generator = "bridge:hangers"
+yaw = 2
 
 [[prop]]
 id = 0x0281
@@ -175,6 +181,7 @@ generator = "bridge:hangers"
 id = 0x02E9
 solid = true
 generator = "bridge:hangers"
+yaw = 2
 
 [[prop]]
 id = 0x02EA
@@ -185,6 +192,7 @@ generator = "bridge:hangers"
 id = 0x02EB
 solid = true
 generator = "bridge:hangers"
+yaw = 2
 
 [[prop]]
 id = 0x02EC
@@ -232,6 +240,7 @@ generator = "bridge:hangers"
 id = 0x02F4
 solid = true
 generator = "bridge:hangers"
+yaw = 2
 
 [[prop]]
 id = 0x02F5
@@ -242,6 +251,7 @@ generator = "bridge:hangers"
 id = 0x02F6
 solid = true
 generator = "bridge:hangers"
+yaw = 2
 
 [[prop]]
 id = 0x02F7
@@ -282,11 +292,6 @@ generator = "bridge:deck"
 id = 0x058B
 solid = true
 generator = "bridge:deck"
-
-[[prop]]
-id = 0x05D9
-solid = true
-generator = "bridge:piers"
 
 [[prop]]
 id = 0x4034

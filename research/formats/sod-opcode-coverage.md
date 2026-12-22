@@ -47,7 +47,7 @@ The handlers added on 2026-11-01 are community readings (FreeFlight `siobj.cpp`,
 
 ### 2.1 The side-view census: shapes that do not decode whole
 
-`[Bounded Observation]`: seven items of `SUPERSET.ALL` (`mise run superset-all`) exported a fragment or no geometry from `stuntreel export-gltf` when the census was taken; since #393 (`0x7F24`, `0x7F34`) and #392 (`0x07C6`) draw whole models, four remain with no `export-gltf` mesh geometry (`0x010D` and `0x3A80` emit sprites only, which `export-gltf` skips; `0x3C01` and `0x7F4B` are not shapes).
+`[Bounded Observation]`: seven items of `SUPERSET.ALL` (`mise run film:archive -- superset`) exported a fragment or no geometry from `stuntreel export-gltf` when the census was taken; since #393 (`0x7F24`, `0x7F34`) and #392 (`0x07C6`) draw whole models, four remain with no `export-gltf` mesh geometry (`0x010D` and `0x3A80` emit sprites only, which `export-gltf` skips; `0x3C01` and `0x7F4B` are not shapes).
 `stuntreel sod-trace --archive SUPERSET.ALL --shape 0xNNNN` prints each walk.
 Film counts are from the 2026-11-01 census (§ 3) and, for shapes it does not list, from a one-off print over the 22 films of one machine's corpus, so they are lower bounds.
 

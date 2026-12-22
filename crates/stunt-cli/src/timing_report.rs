@@ -102,7 +102,7 @@ impl TimingReport {
 }
 
 /// `1234.567 ms`: milliseconds to the microsecond.
-fn ms(time: Duration) -> String {
+pub(crate) fn ms(time: Duration) -> String {
     format!("{}.{:03} ms", time.as_millis(), time.subsec_micros() % 1000)
 }
 

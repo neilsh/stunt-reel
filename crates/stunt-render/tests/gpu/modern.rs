@@ -11,14 +11,14 @@
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
 
 use crate::common;
-use crate::draw_order::{film_looking_at, film_with_sky, push_mesh, vertex};
+use crate::draw_order::{film_looking_at, film_with_sky, push_mesh, terrain_world, tile, vertex};
 use crate::scene_renderer::world_of;
 
 use std::collections::HashMap;
 
 use stunt_core::contracts::{
-    ActorTransform, EmissiveMaterial, MaterialTable, NodeKind, PaletteControls, SCENERY_OCEAN,
-    SCENERY_PROP, SCENERY_TERRAIN, SodModelIr, SodVertex, VERTEX_FLAG_PRESHADED,
+    ActorTransform, EmissiveMaterial, GroundKind, MaterialTable, NodeKind, PaletteControls,
+    SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN, SodModelIr, SodVertex, VERTEX_FLAG_PRESHADED,
     VisibilityCondition, WindowMode,
 };
 use stunt_core::island_palette::IslandPalette;
@@ -2720,5 +2720,210 @@ fn the_modern_look_draws_a_true_colour_and_the_parity_look_its_index() {
         assert!(g > 2 * r.max(b), "{:?} is not green", [r, g, b]);
         assert_ne!(centre(&modern), centre(&green));
         common::assert_planes_match_off_edges(&parity, &green);
+    });
+}
+
+/// Which path draws a level prop face: the world's standing geometry, or the terrain pipeline
+/// that paints a face lying flat on the ground.
+#[derive(Clone, Copy, Debug)]
+enum LevelFace {
+    Standing,
+    Flat,
+}
+
+const LEVEL_FACES: [LevelFace; 2] = [LevelFace::Standing, LevelFace::Flat];
+
+/// A level 80 m scenery prop face in palette `index` naming material `slot`, seen from above.
+fn level_face(path: LevelFace, index: u8, slot: u8) -> FilmScene {
+    let mut ir = match path {
+        LevelFace::Standing => flat_world(
+            [[-40.0, -40.0], [40.0, -40.0], [40.0, 40.0], [-40.0, 40.0]],
+            index,
+            SCENERY_PROP,
+        ),
+        LevelFace::Flat => tile(40.0, 0.0),
+    };
+    for v in &mut ir.vertices {
+        v.palette_index = index;
+        v.set_surface(slot);
+    }
+    let world = match path {
+        LevelFace::Standing => world_of(ir),
+        LevelFace::Flat => terrain_world(ir),
+    };
+    FilmScene::new(
+        film_looking_at([0.0, 30.0, 30.0], [0.0, 0.0, 0.0], Vec::new(), 0x002D),
+        HashMap::new(),
+        Some(world),
+    )
+}
+
+/// The built-in slot of an unlit face of ground `kind`.
+fn ground_slot(kind: GroundKind) -> u8 {
+    MaterialTable::default()
+        .intern(EmissiveMaterial {
+            ground: kind,
+            ..EmissiveMaterial::default()
+        })
+        .expect("a built-in slot")
+}
+
+/// An index of the water ramp `water_index` reads below the sky's entries.
+const RAMP_BLUE: u8 = 139;
+
+/// The page of a [`level_face`] with `effects` at `tick`.
+fn level_page(
+    path: LevelFace,
+    index: u8,
+    slot: u8,
+    effects: ModernEffects,
+    tick: f32,
+) -> Option<RenderedPage> {
+    shoot_scene_at(&level_face(path, index, slot), Look::Modern, effects, tick)
+}
+
+/// The prop pixels of `page`.
+fn prop_pixels(page: &RenderedPage) -> Vec<usize> {
+    let pixels: Vec<usize> = (0..page.layers().len())
+        .filter(|&n| page.layers()[n] == u32::from(SCENERY_PROP))
+        .collect();
+    assert!(pixels.len() > 5_000, "{} prop pixels", pixels.len());
+    pixels
+}
+
+/// How many prop pixels of `a` differ in `b`.
+fn prop_changed(a: &RenderedPage, b: &RenderedPage) -> usize {
+    let width = a.width() as usize;
+    prop_pixels(a)
+        .into_iter()
+        .filter(|&n| pixel(a, n % width, n / width) != pixel(b, n % width, n / width))
+        .count()
+}
+
+#[test]
+fn a_face_marked_water_ripples_whatever_its_colour() {
+    common::gpu_test(|| {
+        for path in LEVEL_FACES {
+            let water = ground_slot(GroundKind::Water);
+            let grey = grey_index();
+            let (Some(first), Some(later), Some(bare), Some(bare_later)) = (
+                level_page(path, grey, water, DETAIL, 0.0),
+                level_page(path, grey, water, DETAIL, 10.0),
+                level_page(path, grey, 0, DETAIL, 0.0),
+                level_page(path, grey, 0, DETAIL, 10.0),
+            ) else {
+                return;
+            };
+            let moved = prop_changed(&first, &later);
+            assert!(moved > 1_000, "{path:?}: only {moved} pixels moved");
+            assert_eq!(
+                prop_changed(&bare, &bare_later),
+                0,
+                "{path:?}: unmarked grey moved"
+            );
+        }
+    });
+}
+
+#[test]
+fn a_blue_face_marked_plain_is_still_and_bare() {
+    common::gpu_test(|| {
+        for path in LEVEL_FACES {
+            let plain = ground_slot(GroundKind::Plain);
+            let (Some(first), Some(later), Some(off), Some(water), Some(water_later)) = (
+                level_page(path, RAMP_BLUE, plain, DETAIL, 0.0),
+                level_page(path, RAMP_BLUE, plain, DETAIL, 10.0),
+                level_page(path, RAMP_BLUE, plain, ModernEffects::default(), 0.0),
+                level_page(path, RAMP_BLUE, 0, DETAIL, 0.0),
+                level_page(path, RAMP_BLUE, 0, DETAIL, 10.0),
+            ) else {
+                return;
+            };
+            assert!(
+                prop_changed(&water, &water_later) > 1_000,
+                "{path:?}: unmarked, it is water"
+            );
+            assert_eq!(prop_changed(&first, &later), 0, "{path:?}: plain moved");
+            assert_eq!(prop_changed(&first, &off), 0, "{path:?}: plain took detail");
+        }
+    });
+}
+
+/// What surface detail multiplies each prop pixel's brightness by.
+fn detail_factors(path: LevelFace, index: u8, slot: u8) -> Option<Vec<f64>> {
+    let off = level_page(path, index, slot, ModernEffects::default(), 0.0)?;
+    let on = level_page(path, index, slot, DETAIL, 0.0)?;
+    let width = off.width() as usize;
+    let luma = |page: &RenderedPage, n: usize| {
+        let [r, g, b] = pixel(page, n % width, n / width).map(f64::from);
+        0.299 * r + 0.587 * g + 0.114 * b
+    };
+    Some(
+        prop_pixels(&off)
+            .into_iter()
+            .map(|n| luma(&on, n) / luma(&off, n))
+            .collect(),
+    )
+}
+
+#[test]
+fn a_marked_ground_family_takes_that_familys_pattern_whatever_the_colour() {
+    common::gpu_test(|| {
+        let blue = index_where(|r, g, b| b > r + 40 && b >= g);
+        let warm = index_where(|r, g, b| r >= g && g >= b && r - b > r * 2 / 5);
+        for path in LEVEL_FACES {
+            for (kind, family) in [
+                (GroundKind::Grass, green_index()),
+                (GroundKind::Sand, warm),
+                (GroundKind::Tarmac, grey_index()),
+            ] {
+                let (Some(marked), Some(own)) = (
+                    detail_factors(path, blue, ground_slot(kind)),
+                    detail_factors(path, family, 0),
+                ) else {
+                    return;
+                };
+                assert_eq!(marked.len(), own.len(), "the same face");
+                let count = own.len() as f64;
+                let apart: f64 = marked
+                    .iter()
+                    .zip(&own)
+                    .map(|(a, b)| (a - b).abs())
+                    .sum::<f64>()
+                    / count;
+                let pattern: f64 = own.iter().map(|f| (f - 1.0).abs()).sum::<f64>() / count;
+                assert!(
+                    apart < pattern / 2.0 && apart < 0.01,
+                    "{path:?} {kind:?}: factors {apart} apart, a pattern of {pattern}"
+                );
+            }
+        }
+    });
+}
+
+#[test]
+fn a_material_of_no_ground_kind_draws_a_level_face_as_none_does() {
+    common::gpu_test(|| {
+        // A window grid: built in, of ground kind by-colour, and drawn on no level face.
+        let grid = MaterialTable::default()
+            .intern(EmissiveMaterial {
+                window: WindowMode::Grid,
+                ..EmissiveMaterial::default()
+            })
+            .expect("a built-in slot");
+        for path in LEVEL_FACES {
+            for index in [RAMP_BLUE, green_index()] {
+                let (Some(bare), Some(named)) = (
+                    level_page(path, index, 0, DETAIL, 10.0),
+                    level_page(path, index, grid, DETAIL, 10.0),
+                ) else {
+                    return;
+                };
+                assert!(
+                    bare.rgba() == named.rgba(),
+                    "{path:?} index {index} differs"
+                );
+            }
+        }
     });
 }

@@ -1,4 +1,4 @@
-"""``mise run capture-digest``: the hash a promotion pins, and the entry to paste."""
+"""``mise run capture:pin -- digest``: the hash a promotion pins, and the entry to paste."""
 
 from __future__ import annotations
 
