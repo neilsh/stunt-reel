@@ -175,8 +175,8 @@ pub struct Mass {
     /// Drawn in the mass's box in place of its walls and roof; set by designs, never by a row.
     #[serde(skip)]
     pub trim: Option<Trim>,
-    /// Open ground (a lawn, plaza, drive, dirt patch or paved lot) whose flat faces are marked as what
-    /// they are painted; set by designs, never by a row.
+    /// Open ground (a lawn, plaza, drive, dirt patch, patio or paved lot): green, sand and dirt
+    /// colours are marked as grass and sand, and any other colour as paving; set by designs, never by a row.
     #[serde(skip)]
     pub open_ground: bool,
 }
@@ -365,7 +365,10 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
                 ..p.clone()
             };
             let mut ground = design(&alone, site, d);
-            ground.ground_swatches();
+            ground
+                .ground(GroundKind::Tarmac, |_| true)
+                .ground(GroundKind::Grass, |c| c == swatch::GREEN.0)
+                .ground_swatches();
             out.push(ground);
             continue;
         }

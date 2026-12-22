@@ -65,7 +65,8 @@ A face has the modern look's windows only when it asks ([windows](../modern-look
 The modern look draws a level face of a scenery prop (`abs(normal.y) > 0.95`) by its colour ([ground materials](../modern-look-finishes.md#ground-materials)) unless its material names a kind: plain, grass, sand, tarmac or water.
 A `stunt-gen` recipe names one with `Model::ground(kind, matches_colour)` ([`model.rs`](../../crates/stunt-gen/src/model.rs)), which marks every solid added so far whose colour matches, on its faces with `|normal.y|` above 0.1; the kind shows only on the level ones.
 Water is `GroundKind::Water` on faces painted `swatch::WATER`, and a blue paint on a roof or awning is `GroundKind::Plain`; the building recipe marks its own blue paints.
-A face a recipe means as ground is marked too: grass as `Grass`, sand or dirt as `Sand`, and a road or paving as `Tarmac`.
+A face a recipe means as ground is marked too: grass as `Grass`, sand, dirt or clay as `Sand`, and a road or paving as `Tarmac`.
+The building recipe marks a mass with `open_ground` (a lawn, plaza, patio or lot) by its colour: green as `Grass`, `SAND` and `DIRT` as `Sand`, any other as `Tarmac`.
 `Model::ground_swatches` marks `swatch::GRASS`, `SAND`, `DIRT`, `ROAD` and `ASPHALT`, so call it only where every face in those colours is ground, since `DIRT` is also a vehicle paint.
 A grey is marked only where the recipe calls the face paving, and a roof, wall, boat deck or hull is never marked.
 A test fails a level face that would draw as water unmarked (`no_level_stunt_gen_face_draws_as_water_unmarked` in [`stunt_gen_gates.rs`](../../crates/stunt-scene/src/packs/stunt_gen_gates.rs)).

@@ -173,7 +173,9 @@ fn ground_mass(rect: [f32; 4], h: f32, colour: Colour) -> Mass {
 
 #[cfg(test)]
 mod tests {
-    use super::super::{DESIGN_MASSES, Feature, Kind, KindParams, check_up_to, design};
+    use super::super::{
+        DARK_RED, DESIGN_MASSES, Feature, GREEN, Kind, KindParams, SAND, check_up_to, design,
+    };
     use super::{ASPHALT, BuildingParams, Frame, Ground, Mass, ROAD, ROCK, apply, ground_mass};
     use crate::model::{FitMode, Model};
     use crate::recipe::Site;
@@ -257,8 +259,15 @@ mod tests {
     }
 
     #[test]
-    fn a_road_or_asphalt_roof_is_unmarked_and_the_lot_is_marked() {
-        for colour in [ROAD, ASPHALT] {
+    fn a_roof_is_unmarked_and_the_lot_is_marked_by_its_colour() {
+        for (colour, want) in [
+            (ROAD, GroundKind::Tarmac),
+            (ASPHALT, GroundKind::Tarmac),
+            (ROCK, GroundKind::Tarmac),
+            (DARK_RED, GroundKind::Tarmac),
+            (GREEN, GroundKind::Grass),
+            (SAND, GroundKind::Sand),
+        ] {
             let house = Mass {
                 rect: [0.2, 0.2, 0.6, 0.6],
                 y0: 0.05,
@@ -282,7 +291,7 @@ mod tests {
                 }
                 let kind = slots[usize::from(mesh.material_slot(i))];
                 if height < 1.0 {
-                    assert_eq!(kind, GroundKind::Tarmac, "the lot at {height}");
+                    assert_eq!(kind, want, "the lot at {height}");
                     lot_tops += 1;
                 } else {
                     assert_eq!(kind, GroundKind::ByColour, "the roof at {height}");

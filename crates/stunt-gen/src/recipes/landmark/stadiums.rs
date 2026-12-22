@@ -455,7 +455,8 @@ pub(super) fn dodger_stadium(b: Box3, budget: &mut Budget, m: &mut Model) {
         );
     }
     // The outfield and the diamond.
-    m.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
+    m.ground(GroundKind::Grass, |c| c == swatch::GRASS.0)
+        .ground(GroundKind::Sand, |c| c == CLAY.0);
 }
 
 /// The Rose Bowl (`b` as given, the field along `z`, the south end at `+z` and the west side
