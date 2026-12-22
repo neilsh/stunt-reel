@@ -6,9 +6,9 @@ wheel, ``python pose_people.py ARGS``. Usually run through ``mise run bake-peopl
 ARGS: ``<poses.toml> <out-dir> [--ids 0x3B02,..] [--fit]``.
 
 Each ``[[person]]`` row of the poses file names a rig, a pose, a prop and colours; the script
-poses the rig, adds the prop modelled here (parented to a hand or head bone), sets every material
-to a ``data/open/palette.toml`` colour, applies the armature and writes ``<out>/<id>.glb`` with no
-skin and no animation. It prints each id's guard ratio against its ``data/open/shapes.csv`` box.
+poses the rig, adds the prop modelled here (parented to a hand, head or hip bone), sets every
+material to a ``data/open/palette.toml`` colour, applies the armature and writes ``<out>/<id>.glb``
+with no skin and no animation. It prints each id's guard ratio against its ``data/open/shapes.csv`` box.
 ``--fit`` instead grid-searches each row's ``fit`` ranges, prints the best values and writes
 nothing.
 
