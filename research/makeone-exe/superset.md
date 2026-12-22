@@ -15,7 +15,7 @@ What the linker puts in a film's own archive is in [`linking.md`](linking.md).
 Our renderer takes nothing from a `.ALL` but its shapes ([`scene/shapes.rs`](../../crates/stunt-core/src/scene/shapes.rs) `decode_archive_shapes`).
 It builds the palette from film variables, and it reads the scenery, anchors and font from loose files.
 So the item selection of [`linking.md`](linking.md) section 4 matters to `PLAYONE`, not to us.
-[`superset_all.py`](../../python/scripts/superset_all.py) (`mise run superset-all`) builds one archive holding every item of every `RES\` file with `res_index` below `0x80`: 17 files, 2,669 chunks, 4,193,452 bytes, about 1.28 MB with zstd -19.
+[`superset_all.py`](../../python/scripts/superset_all.py) (`mise run film:archive -- superset`) builds one archive holding every item of every `RES\` file with `res_index` below `0x80`: 17 files, 2,669 chunks, 4,193,452 bytes, about 1.28 MB with zstd -19.
 Both demo archives are subsets of it: `stuntreel link extract` of `CTRY.ALL` and `INTRO.ALL` against `corpus/stuntisl` succeeds.
 
 We rendered each film with its demo archive and again with the superset, then scored both against the reference captures:

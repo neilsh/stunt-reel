@@ -1,6 +1,6 @@
 """What a timed-out MAKEONE run leaves behind: a picture of the guest screen and the emulators.
 
-A ``make-all`` that passes its timeout kills the guest, and the log alone cannot say whether
+A ``film:archive make`` that passes its timeout kills the guest, and the log alone cannot say whether
 MAKEONE hung, waits at a prompt, runs slowly or shares the machine with other emulators
 (``research/makeone-exe/driving.md`` item 6). :func:`save` records both before the kill. It never
 raises: evidence is best effort and must not change the run's outcome.

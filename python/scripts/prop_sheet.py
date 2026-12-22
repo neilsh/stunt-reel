@@ -37,7 +37,7 @@ from stunt_reel.open_packs import pack_files
 if TYPE_CHECKING:
     from collections.abc import Sequence
 
-#: The archive of every stock shape that ``mise run superset-all`` writes.
+#: The archive of every stock shape that ``mise run film:archive -- superset`` writes.
 SUPERSET = Path("target") / "linked" / "superset" / "SUPERSET.ALL"
 #: The default pack order (ADR 0069): stunt-gen, sand3d, people and picks, the built-in generated pack, then kenney.
 DEFAULT_PACKS = ("stunt-gen", "sand3d", "people", "picks", "generated", "kenney")
@@ -596,7 +596,10 @@ def prepare(args: argparse.Namespace, prog: str = "prop_sheet") -> list[Cell] | 
         print(f"{prog}: no props", file=sys.stderr)
         return 1
     if not args.archive.is_file():
-        print(f"{prog}: no archive {args.archive} (run mise run superset-all)", file=sys.stderr)
+        print(
+            f"{prog}: no archive {args.archive} (run mise run film:archive -- superset)",
+            file=sys.stderr,
+        )
         return 2
     if not args.no_build:
         if binary_locked(binary_path()):

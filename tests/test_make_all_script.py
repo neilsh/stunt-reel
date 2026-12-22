@@ -457,7 +457,7 @@ def test_manifest_only_without_a_stored_archive_exits_2(
     extract = FakeExtract()
     args = _args(script, monkeypatch, staged_repo.film, game_root, "--manifest-only")
     assert script.run(args, None, extract) == 2
-    assert "mise run make-all -- --film" in capsys.readouterr().err
+    assert "mise run film:archive -- make --film" in capsys.readouterr().err
     assert extract.calls == []
 
 

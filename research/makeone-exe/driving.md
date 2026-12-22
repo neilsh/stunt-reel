@@ -82,7 +82,7 @@ The unpatched `PLAYONE` refused an archive under another stem than the film's (s
 
 A stale `dosbox-x.exe` from an earlier killed run holds the control port; kill it first.
 
-## 7. Through `mise run make-all`
+## 7. Through `mise run film:archive -- make`
 
 `[Bounded Observation]`, 2026-10-29, the committed command rather than the spike scripts.
 The dialog settle that `PLAYONE` uses (five identical dumps after at least three changes) fired on `MAKEONE`'s screens with 4 distinct indices, so no fixed delay is needed before the keys.

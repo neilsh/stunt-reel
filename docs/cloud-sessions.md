@@ -41,7 +41,7 @@ A session built lavapipe from Mesa's source, allowed per issue: [Build Mesa in a
 ## The SessionStart hook
 
 The repo's SessionStart hook (`.claude/settings.json`) runs `mise run cloud-session-start` on every session start and resume.
-Outside a cloud session (`CLAUDE_CODE_REMOTE` unset) it does nothing; in one it runs the cloud setup again, then `mise run cloud-assets -- fetch --replace-unmarked`, `mise run cloud-assets -- verify --cache`, `mise run game-builds` and `mise run superset-all`, with the environment variables set.
+Outside a cloud session (`CLAUDE_CODE_REMOTE` unset) it does nothing; in one it runs the cloud setup again, then `mise run cloud-assets -- fetch --replace-unmarked`, `mise run cloud-assets -- verify --cache`, `mise run game-builds` and `mise run film:archive -- superset`, with the environment variables set.
 `game-builds` makes `builds/unpatched` and `builds/patch3` from `corpus/stuntisl` and `corpus/patches`, the builds the reference rows name.
 The unpatched tree lacks the music files the corpus archive leaves out, and the Patch 3 tree lacks its six `.XMI`/`.XMM`/`.XMP` files; otherwise each has a full-corpus build's file list, and Patch 3's five replaced files are byte-identical to it _Source: [the builds' file lists](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-08-the-cloud-builds-file-lists)._
 The setup script's install stamp outlives a pin change, so the rerun is what brings a new pin; work already done costs nothing, while a new kache pin clears the old store and its `.warmed` marker, so the warm runs on that rerun and counts against the hook's 600 s budget ([The Rust build cache](cloud-rust-build-cache.md)).
@@ -76,7 +76,7 @@ Re-hashing and `verify --cache` never contact R2; a folder that fails the check 
 
 ## Running the emulator
 
-A cloud session runs dosbox-automation, so `capture-ref` and `make-all` work there (#293), and on CTRY `make-all` wrote the pinned `CTRY.ALL` byte for byte and `capture-ref`'s first 40 frames matched the pinned capture's tick and palette files _Source: [CTRY through dosbox-automation](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-ctry-through-dosbox-automation)._
+A cloud session runs dosbox-automation, so `capture-ref` and `film:archive make` work there (#293), and on CTRY `film:archive make` wrote the pinned `CTRY.ALL` byte for byte and `capture-ref`'s first 40 frames matched the pinned capture's tick and palette files _Source: [CTRY through dosbox-automation](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-ctry-through-dosbox-automation)._
 Its output is working output only: a cloud capture or archive is never promoted to a parity reference.
 `capture-video` also runs there: CTRY recorded in about 47 s and INTRO in about 97 s, and CTRY captures made three at a time (beside an INTRO run) wrote the same file as one made alone _Source: [capture-video in a cloud thread](../work/2026-12/distill-cloud-sessions/journal.md#2026-12-10-capture-video-in-a-cloud-thread)._
 Against the pinned CTRY capture `reference-check` read median 99.97% pixel-equal rows; no Legion capture was compared byte for byte.
@@ -89,7 +89,7 @@ Against the pinned CTRY capture `reference-check` read median 99.97% pixel-equal
   On Linux with neither `DISPLAY` nor `WAYLAND_DISPLAY` set, the launcher sets `SDL_VIDEODRIVER=offscreen` and `SDL_AUDIODRIVER=dummy` unless they are already set (`headless_env` in `python/stunt_reel/tac/automation.py`), which booted PLAYONE and MAKEONE to Mode 13h with no Xvfb _Source: [the mount policy refuses /root](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-the-mount-policy-refuses-root)._
 - **The data root must lie outside `/root`.**
   dosbox-automation's mount policy refuses a mount under `/root` as a system path, and `mount_allowed_bases`, tried in the `-conf` file's `[webserver]` and `[dosbox]` sections, did not lift it _Source: [the mount policy refuses /root](../work/2026-12/distill-cloud-sessions/journal.md#2026-11-18-the-mount-policy-refuses-root)._
-  Staging refuses a stage under `/root` before it copies anything (`mount_refusal` in `python/stunt_reel/tac/staging.py`), so `capture-ref` and `make-all` fail at once with an error that names the mount policy and `STUNT_DATA_ROOT`; `/root` is the only refused base observed.
+  Staging refuses a stage under `/root` before it copies anything (`mount_refusal` in `python/stunt_reel/tac/staging.py`), so `capture-ref` and `film:archive make` fail at once with an error that names the mount policy and `STUNT_DATA_ROOT`; `/root` is the only refused base observed.
   So the environment's `STUNT_DATA_ROOT` names a path such as `/home/user/stunt-reel.data`.
 - **Music files.**
   The corpus archive leaves out `RES/MUSIC?.ESS`, `.XMI`, `.XMM` and `.XMP` and holds `MUSIC1.XMA` and `MUSIC2.XMA` (`manifests/cloud-assets.toml`); the Patch 3 tree also holds `MUSIC1.ESS` and `MUSIC2.ESS`.

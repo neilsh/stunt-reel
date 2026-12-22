@@ -40,7 +40,7 @@ mise run prop-sheet -- --ids <ids> --out build/scratch/F-today.png
 mise run open-compare -- --ids <ids> --out-dir build/scratch/F-frames
 ```
 
-Both need `SUPERSET.ALL` (`mise run superset-all`), and `open-compare` also needs the shape catalog under the data root (`mise run shape-catalog -- --films all`).
+Both need `SUPERSET.ALL` (`mise run film:archive -- superset`), and `open-compare` also needs the shape catalog under the data root (`mise run shape-catalog -- --films all`).
 Look at the game shape on each sheet and write one line per group of ids: what it is, its outline, its colours and the markings a person would name it by.
 Those lines become your recipe's `kind` values.
 Prop-sheet and `shape-views` pictures are for looking at, not measuring.
