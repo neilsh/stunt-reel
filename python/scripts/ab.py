@@ -23,7 +23,7 @@ adapter, the share of all CPUs other processes used during the run) and
 It refuses to start, and stops before a timed run, while a ``stuntreel``, ``cargo`` or ``rustc``
 process runs. Before each timed run it waits, up to 10 minutes, until the machine is at most
 ``--max-load`` busy (default 10% of all logical CPUs) over 2 seconds, and it stops after a timed
-run during which other processes used more than that; warm-up runs are not checked. ``--force``
+run during which other processes used more than that; warm-up runs are not checked. ``--allow-busy``
 skips all three checks.
 Build the binaries first: this runs them as they are. Exit 0 on success, 1 on a failed run, 2 on
 a refusal or bad arguments.
@@ -36,7 +36,7 @@ import shutil
 import sys
 from typing import TYPE_CHECKING
 
-from stunt_reel import ab_timing, dataroot, process_tree
+from stunt_reel import ab_timing, cli_args, dataroot, process_tree
 from stunt_reel.link import binary_path
 from stunt_reel.parity_pipeline import SIDATA
 
@@ -64,7 +64,9 @@ def _variant(text: str) -> ab_timing.Variant:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--out", type=dataroot.data_path_arg, help="the work folder to write into")
     parser.add_argument("--name", default="timing", help="file stem of the CSV and summary")
     parser.add_argument(
@@ -84,10 +86,14 @@ def _parser() -> argparse.ArgumentParser:
         "--warmup", type=int, default=1, help="untimed rounds of every variant before each cell"
     )
     parser.add_argument(
-        "--film", type=dataroot.data_path_arg, help="default: Patch #3 LOCATION.FLM"
+        "--film",
+        type=cli_args.film_arg,
+        help="a .FLM or a reference film's name (default: Patch #3 LOCATION.FLM)",
     )
     parser.add_argument(
-        "--all", type=dataroot.data_path_arg, help="default: LOCATION's capture .ALL"
+        "--all",
+        type=dataroot.data_path_arg,
+        help="default: a named film's capture .ALL, else LOCATION's",
     )
     parser.add_argument(
         "--icd", type=dataroot.data_path_arg, help=f"default: <data root>/{DEFAULT_ICD}"
@@ -99,8 +105,11 @@ def _parser() -> argparse.ArgumentParser:
         default=ab_timing.MAX_LOAD,
         help="largest share of all CPUs other processes may use before and during a run",
     )
-    parser.add_argument(
-        "--force",
+    cli_args.add_renamed(
+        parser,
+        "--allow-busy",
+        old="--force",
+        dest="force",
         action="store_true",
         help="time while another stuntreel, cargo or rustc runs, or the machine is busy",
     )
@@ -108,6 +117,22 @@ def _parser() -> argparse.ArgumentParser:
         "--summarize", type=dataroot.data_path_arg, metavar="CSV", help="print a CSV's summary"
     )
     return parser
+
+
+def _inputs(args: argparse.Namespace, root: Path) -> dict[str, Path]:
+    """The film, archive and icd of the run: given ones, else the film's own or LOCATION's."""
+    film, archive = args.film, args.all
+    if film is None:
+        flm = root / "builds" / "patch3" / "VAULT" / "LOCATION.FLM"
+    else:
+        flm = film.flm(root)
+        if archive is None and film.reference is not None:
+            archive = film.stored_archive(root)
+    return {
+        "film": flm,
+        "archive": archive or root / "captures" / "vault-location" / "archives" / "LOCATION.ALL",
+        "icd": args.icd or root / DEFAULT_ICD,
+    }
 
 
 def _refusals(
@@ -152,7 +177,7 @@ def _refusals(
 
 
 def _busy_message(found: list[str]) -> str:
-    return f"{', '.join(found)} running: a timing needs a quiet machine (wait, or --force)"
+    return f"{', '.join(found)} running: a timing needs a quiet machine (wait, or --allow-busy)"
 
 
 def run(args: argparse.Namespace, root: Path) -> int:
@@ -163,11 +188,11 @@ def run(args: argparse.Namespace, root: Path) -> int:
         for adapter in adapters
         for span in args.span or [DEFAULT_SPAN]
     ]
-    inputs = {
-        "film": args.film or root / "builds" / "patch3" / "VAULT" / "LOCATION.FLM",
-        "archive": args.all or root / "captures" / "vault-location" / "archives" / "LOCATION.ALL",
-        "icd": args.icd or root / DEFAULT_ICD,
-    }
+    try:
+        inputs = _inputs(args, root)
+    except cli_args.FilmError as err:
+        print(f"ab: {err}", file=sys.stderr)
+        return 2
     problems = _refusals(args, cells, inputs, root)
     if not args.force and (found := ab_timing.busy_processes(process_tree.process_names())):
         problems.append(_busy_message(found))
@@ -226,7 +251,7 @@ def run(args: argparse.Namespace, root: Path) -> int:
                 ):
                     print(
                         f"ab: stopped before {where}: the machine stayed {load:.0%} busy, "
-                        f"over --max-load {args.max_load:.0%} (wait, or --force)",
+                        f"over --max-load {args.max_load:.0%} (wait, or --allow-busy)",
                         file=sys.stderr,
                     )
                     return 2
@@ -258,7 +283,7 @@ def run(args: argparse.Namespace, root: Path) -> int:
                     print(
                         f"ab: stopped after {where}: other processes used {t.other_load:.0%} of "
                         f"the CPUs during it, over --max-load {args.max_load:.0%}; its row is in "
-                        f"{csv_path} (start again on a quiet machine, or --force)",
+                        f"{csv_path} (start again on a quiet machine, or --allow-busy)",
                         file=sys.stderr,
                     )
                     return 2

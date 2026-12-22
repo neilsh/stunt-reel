@@ -16,7 +16,7 @@ if TYPE_CHECKING:
     from collections.abc import Mapping
 
 #: The settings of a task a ``[tasks]`` table would hold, as ``mise tasks ls --json`` names them.
-_KEYS = ("description", "depends", "hide", "quiet", "run", "env")
+_KEYS = ("description", "tags", "depends", "hide", "quiet", "run", "env")
 
 
 def _table(task: Mapping[str, Any]) -> dict[str, Any]:

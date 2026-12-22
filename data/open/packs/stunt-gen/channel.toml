@@ -1,22 +1,4 @@
 [[recipe]]
-id = 0x0383                    # pink stepped block, brown sloped tops dipping to a channel
-recipe = "channel"
-seed = 899
-params = { kind = "stepped" }
-
-[[recipe]]
-id = 0x0384                    # tiered brown grandstand pit, pale rim
-recipe = "channel"
-seed = 900
-params = { kind = "pit" }
-
-[[recipe]]
-id = 0x0385                    # brown V trough with flat bottom, pink sides
-recipe = "channel"
-seed = 901
-params = { kind = "trough" }
-
-[[recipe]]
 id = 0x0386                    # brown ditch, grass channel down the middle
 recipe = "channel"
 seed = 902

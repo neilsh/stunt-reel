@@ -53,18 +53,17 @@ use stunt_core::contracts::{
     VERTEX_FLAG_PRESHADED, VisibilityCondition,
 };
 use stunt_core::scene::{
-    ActiveOverride, FilmScene, GateView, OverrideTarget, RelitShapes, SceneFrame, SpriteDraw,
+    ActiveOverride, FilmScene, OverrideTarget, RelitShapes, SceneFrame, SpriteDraw,
 };
 use stunt_core::sod::{AngleBank, ShadeLight};
 use stunt_core::sprite::SpriteImage;
-use stunt_core::world::{ArenaSpan, MeshSpans, PlacementRecords, World, WorldLamps, WorldMesh};
+use stunt_core::world::{ArenaSpan, MeshSpans, PlacementRecords, World, WorldMesh};
 
 use crate::camera::{
     CameraController, CameraGpuResources, Projection, eye_relative_matrix, terrain_ranks,
 };
 use crate::gouraud::{GpuCorner, outlined_shape};
 use crate::labels::Candidate;
-use crate::lamp_light::{LampLights, lamp_lights};
 use crate::mesh::{GpuMeshSlice, GpuModel, NodeBounds, TaggedSlices, WorldSlices, frustum_keeps};
 use crate::outline::Outlined;
 use crate::paint::PaintRun;
@@ -197,13 +196,6 @@ impl PlannedWorld {
     }
 }
 
-/// The lamps of `scene`'s world that light their surroundings when at most `cap` light a
-/// frame: `None` for a `cap` of 0 and a world with no lamp.
-fn lit_lamps(scene: &FilmScene, cap: usize) -> Option<WorldLamps> {
-    let lamps = &scene.world()?.placements.lamps;
-    (cap > 0 && !lamps.lamps.is_empty()).then(|| lamps.clone())
-}
-
 /// Which uploaded model a prepared draw uses.
 #[derive(Clone, Copy, Debug)]
 enum Target {
@@ -298,48 +290,51 @@ impl WorldPlacements {
         }
     }
 
+    /// The record `node` was made for alone.
+    fn record_of(&self, node: NodeId) -> Option<usize> {
+        let record = self.owner.get(node.0 as usize).copied().flatten()?;
+        Some(record as usize)
+    }
+
+    /// Whether the walk kept any of each placement record's geometry, in record order: a slice of
+    /// a node made for it, or its run of a base or decal batch that is drawn.
+    fn drawn(&self, ground: &[(NodeId, GpuMeshSlice)], tagged: &TaggedSlices) -> Vec<bool> {
+        let batched = |slices: &[(NodeId, GpuMeshSlice)], batch: Option<(NodeId, ArenaSpan)>| {
+            batch.is_some_and(|(id, _)| slices.iter().any(|&(node, _)| node == id))
+        };
+        let base = batched(&tagged.base, self.base);
+        let decal = batched(&tagged.decals, self.decal);
+        let mut drawn: Vec<bool> = self
+            .spans
+            .iter()
+            .map(|spans| {
+                spans.is_some_and(|s| base && !s.base.is_empty() || decal && !s.decal.is_empty())
+            })
+            .collect();
+        for &(node, _) in ground.iter().chain(&tagged.base).chain(&tagged.decals) {
+            if let Some(slot) = self.record_of(node).and_then(|r| drawn.get_mut(r)) {
+                *slot = true;
+            }
+        }
+        drawn
+    }
+
     /// Takes `record`'s ground slices out of `ground`, and says where among those left the walk
     /// paints its flat faces: in their place, or, when it had none, before the first later
-    /// record's. `None` when the walk keeps none of the record's geometry: no ground slice, no
-    /// slice of a node made for it and no run of the base or decal batch that `tagged` draws.
-    fn take_ground(
-        &self,
-        record: usize,
-        ground: &mut Vec<(NodeId, GpuMeshSlice)>,
-        tagged: &TaggedSlices,
-    ) -> Option<usize> {
-        let owner = |node: NodeId| {
-            let owner = self.owner.get(node.0 as usize).copied().flatten()?;
-            Some(owner as usize)
-        };
-        let owns = |node: NodeId| owner(node) == Some(record);
-        let before = ground.len();
+    /// record's.
+    fn take_ground(&self, record: usize, ground: &mut Vec<(NodeId, GpuMeshSlice)>) -> usize {
+        let owns = |node: NodeId| self.record_of(node) == Some(record);
         let at = ground
             .iter()
             .position(|&(node, _)| owns(node))
             .or_else(|| {
                 ground
                     .iter()
-                    .position(|&(node, _)| owner(node).is_some_and(|r| r > record))
+                    .position(|&(node, _)| self.record_of(node).is_some_and(|r| r > record))
             })
-            .unwrap_or(before);
+            .unwrap_or(ground.len());
         ground.retain(|&(node, _)| !owns(node));
-        let spans = self.spans.get(record).copied().flatten();
-        let batched = |slices: &[(NodeId, GpuMeshSlice)],
-                       batch: Option<(NodeId, ArenaSpan)>,
-                       span: Option<ArenaSpan>| {
-            span.is_some_and(|s| !s.is_empty())
-                && batch.is_some_and(|(id, _)| slices.iter().any(|&(node, _)| node == id))
-        };
-        let shown = ground.len() < before
-            || tagged
-                .base
-                .iter()
-                .chain(&tagged.decals)
-                .any(|&(node, _)| owns(node))
-            || batched(&tagged.base, self.base, spans.map(|s| s.base))
-            || batched(&tagged.decals, self.decal, spans.map(|s| s.decal));
-        shown.then_some(at)
+        at
     }
 
     /// The world draw's base or decal slices (`decals`), each with its node, less the props
@@ -839,12 +834,6 @@ pub(crate) struct SceneRenderer {
     /// The open-model island's recolouring, which the modern look's sprite and smoke light
     /// reads the film palette through, as the palette LUT does.
     island: Option<IslandPalette>,
-    /// The world's lamps when they light their surroundings ([`ModernEffects::lamp_lights`]):
-    /// the modern look on a scene that has some.
-    lamps: Option<WorldLamps>,
-    /// How many of [`Self::lamps`] light a frame at most; 0 when the option is off or the look
-    /// is not the modern one.
-    lamp_cap: usize,
     /// The scene's shape override, its spare shape among [`Self::shapes`].
     overridden: Option<ActiveOverride>,
     /// Where among the world's ground slices a prop's replacement paints its flat faces; past
@@ -968,11 +957,6 @@ impl SceneRenderer {
         } else {
             Duration::ZERO
         };
-        let lamp_cap = if pipelines.lamp_glow.is_some() {
-            usize::from(effects.lamp_lights)
-        } else {
-            0
-        };
         Self {
             shapes,
             images,
@@ -995,8 +979,6 @@ impl SceneRenderer {
             candidates: Vec::new(),
             paint: PaintIndices::default(),
             island: scene.island_palette().cloned(),
-            lamps: lit_lamps(scene, lamp_cap),
-            lamp_cap,
             overridden: scene.active_override(),
             stand_in_at: 0,
             upload_times: UploadTimes {
@@ -1029,7 +1011,6 @@ impl SceneRenderer {
             placements,
         } = next;
         let placements = std::mem::replace(&mut self.placements, placements);
-        self.lamps = lit_lamps(scene, self.lamp_cap);
         let previous = if let Some(world) = &mut self.world {
             world.reported = false;
             Some(PlannedWorld {
@@ -1086,12 +1067,6 @@ impl SceneRenderer {
             Some(o) if o.drawn == shape_id => o.shape,
             _ => shape_id,
         }
-    }
-
-    /// Whether the world's lamps light their surroundings ([`ModernEffects::lamp_lights`]), in
-    /// place of their ground pools.
-    pub(crate) fn lights_lamps(&self) -> bool {
-        self.lamps.is_some()
     }
 
     /// Starts collecting each frame's label candidates from `scene`, the scene this was opened
@@ -1231,21 +1206,6 @@ impl SceneRenderer {
             lens: frame.lens,
             ..CameraTransform::default()
         };
-        // Written even with no lamp, so a swapped-out world's lights do not stay.
-        if self.lamp_cap > 0 {
-            let lights = match &self.lamps {
-                Some(lamps) if frame.world => lamp_lights(
-                    lamps,
-                    &GateView::new(&lod_view),
-                    &palette,
-                    eye,
-                    camera_resources.night_share(),
-                    self.lamp_cap,
-                ),
-                _ => LampLights::default(),
-            };
-            camera_resources.upload_lamps(queue, &lights);
-        }
         let rotation_proj = Mat4::from_cols_array(&camera_uniform.rotation_proj);
 
         self.prepared.clear();
@@ -1269,6 +1229,8 @@ impl SceneRenderer {
             _ => None,
         });
         self.stand_in_at = usize::MAX;
+        // The records the walk keeps, worked out only for the labels' list or a swapped placement.
+        let mut drawn = Vec::new();
         if frame.world
             && let Some(StreamedWorld { model: world, .. }) = &self.world
         {
@@ -1284,11 +1246,15 @@ impl SceneRenderer {
                 camera_resources.look() == Look::Modern,
             );
             let mut ground = ground;
+            if (candidates && self.labels.is_some()) || hidden.is_some() {
+                // Before a swapped record's slices leave the draw, so it still counts as drawn.
+                drawn = self.placements.drawn(&ground, &tagged);
+            }
             if let Some((_, record)) = hidden
-                && let Some(at) = self.placements.take_ground(record, &mut ground, &tagged)
+                && drawn.get(record) == Some(&true)
             {
                 hidden_shown = true;
-                self.stand_in_at = at;
+                self.stand_in_at = self.placements.take_ground(record, &mut ground);
             }
             let TaggedSlices { base, decals } = tagged;
             let uniform = self.uniforms.push(&ModelUniform::new(world_matrix, 0));
@@ -1540,7 +1506,10 @@ impl SceneRenderer {
             && frame.world
             && let Some(labels) = &self.labels
         {
-            for (index, &(shape, position, _)) in labels.placements.iter().enumerate() {
+            for (index, &(shape, position, record)) in labels.placements.iter().enumerate() {
+                if drawn.get(record) != Some(&true) {
+                    continue;
+                }
                 let matrix = Mat4::from_translation(Vec3::from_array(position));
                 self.candidates.extend(labels.candidate(
                     shape,
@@ -2859,42 +2828,53 @@ mod tests {
         assert_eq!(steps, [vec![], vec![run(12, 18)]]);
     }
 
-    /// The third prop's ground node is taken out and counts as shown; with its gate closed the
-    /// walk gives no slice of it, and it does not.
+    fn slices(nodes: &[u32]) -> Vec<(NodeId, GpuMeshSlice)> {
+        nodes.iter().map(|&n| (NodeId(n), run(0, 3))).collect()
+    }
+
+    /// A batched prop is drawn while its batch is, and any prop while a node made for it is.
     #[test]
-    fn a_hidden_prop_is_shown_only_while_the_walk_keeps_a_slice_of_it() {
+    fn a_prop_is_drawn_while_the_walk_keeps_a_slice_of_it() {
         let mut world = three_props();
+        let drawn = |world: &WorldPlacements, ground: &[u32], base: &[u32], decals: &[u32]| {
+            let tagged = TaggedSlices {
+                base: slices(base),
+                decals: slices(decals),
+            };
+            world.drawn(&slices(ground), &tagged)
+        };
+        // Record 3 has no spans.
+        assert_eq!(drawn(&world, &[], &[0], &[]), [true, true, true, false]);
         // Record 2 has no span in the batch here: its own node alone holds it.
         if let Some(Some(spans)) = world.spans.get_mut(2) {
             spans.base = ArenaSpan::default();
         }
-        let tagged = |nodes: &[u32]| TaggedSlices {
-            base: nodes.iter().map(|&n| (NodeId(n), run(0, 3))).collect(),
-            decals: Vec::new(),
-        };
+        assert_eq!(drawn(&world, &[], &[0], &[]), [true, true, false, false]);
+        assert_eq!(drawn(&world, &[5], &[0], &[]), [true, true, true, false]);
+        assert_eq!(drawn(&world, &[], &[0, 5], &[]), [true, true, true, false]);
+        assert_eq!(drawn(&world, &[], &[5], &[]), [false, false, true, false]);
+        // A decal batch likewise.
+        world.decal = Some((NodeId(1), span(0, 6)));
+        if let Some(Some(spans)) = world.spans.get_mut(0) {
+            spans.base = ArenaSpan::default();
+            spans.decal = span(0, 6);
+        }
+        assert_eq!(drawn(&world, &[], &[], &[1]), [true, false, false, false]);
+        assert_eq!(drawn(&world, &[], &[], &[]), [false; 4]);
+    }
+
+    /// A hidden prop's ground slices are taken out, and its replacement paints in their place.
+    #[test]
+    fn a_hidden_props_ground_slices_leave_their_place() {
+        let world = three_props();
         let mut ground = vec![(NodeId(5), run(40, 43)), (NodeId(3), run(43, 46))];
-        assert_eq!(world.take_ground(2, &mut ground, &tagged(&[0])), Some(0));
+        assert_eq!(world.take_ground(2, &mut ground), 0);
         assert_eq!(ground, [(NodeId(3), run(43, 46))]);
-        assert_eq!(
-            world.take_ground(2, &mut Vec::new(), &tagged(&[0, 5])),
-            Some(0)
-        );
-        assert_eq!(
-            world.take_ground(2, &mut Vec::new(), &tagged(&[0])),
-            None,
-            "gate closed"
-        );
-        // A prop in the batch shows while the batch is drawn. With no ground slice of its own
-        // it paints under the later prop's and over the rest.
+        assert_eq!(world.take_ground(2, &mut Vec::new()), 0);
+        // With no ground slice of its own it paints under the later prop's and over the rest.
         let mut ground = vec![(NodeId(3), run(43, 46)), (NodeId(5), run(40, 43))];
-        assert_eq!(world.take_ground(1, &mut ground, &tagged(&[0])), Some(1));
+        assert_eq!(world.take_ground(1, &mut ground), 1);
         assert_eq!(ground.len(), 2);
-        assert_eq!(world.take_ground(1, &mut Vec::new(), &tagged(&[5])), None);
-        assert_eq!(
-            world.take_ground(3, &mut Vec::new(), &tagged(&[0])),
-            None,
-            "culled"
-        );
     }
 
     #[test]

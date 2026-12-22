@@ -28,7 +28,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     """Write the site content under ``--root`` as *argv* asks; the exit status."""
     parser = argparse.ArgumentParser(
         prog="mise run site-prep --",
-        description="Write the research site's content from site/published.toml.",
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
     )
     parser.add_argument(
         "--root", type=Path, default=REPO_ROOT, help="the repository root (default: this one)"

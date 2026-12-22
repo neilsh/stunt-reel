@@ -33,6 +33,7 @@ from PIL import Image
 from stunt_reel import (
     all_archive,
     batch_films,
+    cli_args,
     dataroot,
     parity_layout,
     parity_pipeline,
@@ -79,9 +80,14 @@ FONT_FILES = (
 
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments; ``views`` becomes a list of known view names."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument(
-        "--film", default="ctry", help="the research/parity/references.toml row (default ctry)"
+        "--film",
+        type=cli_args.reference_name_arg,
+        default="ctry",
+        help="the research/parity/references.toml row (default ctry)",
     )
     parser.add_argument(
         "--views",

@@ -118,7 +118,9 @@ def parse_targets(specs: list[str], track: str | None, films: list[str]) -> list
 
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("baseline", type=Path, nargs="?", help="the baseline's report dir")
     parser.add_argument("candidate", type=Path, nargs="?", help="the candidate's report dir")
     parser.add_argument("--target", action="append", default=[], metavar="FILM:LO-HI")

@@ -312,7 +312,9 @@ def judge(
 
 def main(argv: list[str] | None = None) -> int:
     """Run `uv audit` over the lock at the repo root, rate its advisories, and report."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--service-url", default=None)
     args = parser.parse_args(argv)
     root = Path(__file__).resolve().parents[2]

@@ -90,7 +90,9 @@ def discard(worktree: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("rev", help="revision to build (commit, tag or branch)")
     parser.add_argument("out", type=Path, help="destination path for the built binary")
     parser.add_argument(

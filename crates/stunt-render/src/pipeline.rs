@@ -188,7 +188,28 @@ pub(crate) struct LampGlowPipeline {
     pub(crate) layout: wgpu::BindGroupLayout,
     /// The zeroed corner at binding 0.
     pub(crate) no_corner: wgpu::Buffer,
+    /// The summed light pool, which takes [`Self::pool`]'s place; `None` without
+    /// [`ModernEffects::lamp_lights`].
+    pub(crate) light: Option<LampLightPipelines>,
 }
+
+/// The summed light pool (`--lamp-lights`, #2489, `renderer::lamps`).
+#[derive(Debug)]
+pub(crate) struct LampLightPipelines {
+    /// `vs_modern_lamp_light` and `fs_modern_lamp_light` into a [`LAMP_LIGHT_FORMAT`] light
+    /// image, screened (`One`, `OneMinusSrc`); same layout as the glow.
+    pub(crate) patch: wgpu::RenderPipeline,
+    /// `fs_lamp_multiply` (`lamp_light.wgsl`), blended over the scene as `scene * (1 + out)`.
+    pub(crate) multiply: wgpu::RenderPipeline,
+    /// `fs_lamp_veil`, screened over the scene.
+    pub(crate) veil: wgpu::RenderPipeline,
+    /// `@group(0)` of `lamp_light.wgsl`: binding 0 the light image.
+    pub(crate) image_layout: wgpu::BindGroupLayout,
+}
+
+/// Format of the summed light pool's light image: a normalised one, which screening never takes
+/// past full.
+pub(crate) const LAMP_LIGHT_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8Unorm;
 
 /// The modern look's `OP_ANIMATE` sprites (#1697): each one textured quad sampling its cel from
 /// the scene's sprite atlas (`crate::sprite_atlas`), feathered at the silhouette, smoothly
@@ -896,6 +917,7 @@ impl RenderPipelines {
                         [camera_layout, palette_layout, &model_bind_group_layout],
                         color_format,
                         model_primitive,
+                        effects.lamp_lights,
                     )
                 })
             });
@@ -960,6 +982,7 @@ fn lamp_glow_pipeline(
     groups: [&wgpu::BindGroupLayout; 3],
     color_format: wgpu::TextureFormat,
     primitive: wgpu::PrimitiveState,
+    lamp_lights: bool,
 ) -> LampGlowPipeline {
     let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
         label: Some("stunt_lamp_glow_layout"),
@@ -999,22 +1022,7 @@ fn lamp_glow_pipeline(
         multiview_mask: None,
         cache: None,
     });
-    let screen = [Some(wgpu::ColorTargetState {
-        format: color_format,
-        blend: Some(wgpu::BlendState {
-            color: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::One,
-                dst_factor: wgpu::BlendFactor::OneMinusSrc,
-                operation: wgpu::BlendOperation::Add,
-            },
-            alpha: wgpu::BlendComponent {
-                src_factor: wgpu::BlendFactor::Zero,
-                dst_factor: wgpu::BlendFactor::One,
-                operation: wgpu::BlendOperation::Add,
-            },
-        }),
-        write_mask: wgpu::ColorWrites::ALL,
-    })];
+    let screen = [Some(screen_target(color_format))];
     let pool = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some("stunt_modern_lamp_pool_pipeline"),
         layout: Some(&pipeline_layout),
@@ -1032,11 +1040,131 @@ fn lamp_glow_pipeline(
         usage: wgpu::BufferUsages::STORAGE,
         mapped_at_creation: false,
     });
+    let light = lamp_lights.then(|| {
+        lamp_light_pipelines(
+            device,
+            shader,
+            &pipeline_layout,
+            buffers,
+            color_format,
+            primitive,
+        )
+    });
     LampGlowPipeline {
         pipeline,
         pool,
         layout,
         no_corner,
+        light,
+    }
+}
+
+/// A `format` target blended as `src_factor * src + dst_factor * dst`, its alpha kept.
+fn blend_target(
+    format: wgpu::TextureFormat,
+    src_factor: wgpu::BlendFactor,
+    dst_factor: wgpu::BlendFactor,
+) -> wgpu::ColorTargetState {
+    wgpu::ColorTargetState {
+        format,
+        blend: Some(wgpu::BlendState {
+            color: wgpu::BlendComponent {
+                src_factor,
+                dst_factor,
+                operation: wgpu::BlendOperation::Add,
+            },
+            alpha: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::Zero,
+                dst_factor: wgpu::BlendFactor::One,
+                operation: wgpu::BlendOperation::Add,
+            },
+        }),
+        write_mask: wgpu::ColorWrites::ALL,
+    }
+}
+
+/// [`blend_target`] screening the fragment over the target.
+fn screen_target(format: wgpu::TextureFormat) -> wgpu::ColorTargetState {
+    blend_target(
+        format,
+        wgpu::BlendFactor::One,
+        wgpu::BlendFactor::OneMinusSrc,
+    )
+}
+
+/// [`LampLightPipelines`] whose patches take the glow's `patch_layout`, onto a `color_format`
+/// scene.
+fn lamp_light_pipelines(
+    device: &wgpu::Device,
+    shader: &wgpu::ShaderModule,
+    patch_layout: &wgpu::PipelineLayout,
+    buffers: &[Option<wgpu::VertexBufferLayout<'_>>],
+    color_format: wgpu::TextureFormat,
+    primitive: wgpu::PrimitiveState,
+) -> LampLightPipelines {
+    let image_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+        label: Some("stunt_lamp_light_image_layout"),
+        entries: &[wgpu::BindGroupLayoutEntry {
+            binding: 0,
+            visibility: wgpu::ShaderStages::FRAGMENT,
+            ty: wgpu::BindingType::Texture {
+                sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                view_dimension: wgpu::TextureViewDimension::D2,
+                multisampled: false,
+            },
+            count: None,
+        }],
+    });
+    let apply_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+        label: Some("stunt_lamp_light_apply_layout"),
+        bind_group_layouts: &[Some(&image_layout)],
+        immediate_size: 0,
+    });
+    let apply_shader = device.create_shader_module(wgpu::include_wgsl!("shaders/lamp_light.wgsl"));
+    let pipeline = |label, layout, vertex, fragment, primitive| {
+        device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some(label),
+            layout: Some(layout),
+            vertex,
+            fragment: Some(fragment),
+            primitive,
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        })
+    };
+    let image = [Some(screen_target(LAMP_LIGHT_FORMAT))];
+    let times = [Some(blend_target(
+        color_format,
+        wgpu::BlendFactor::Dst,
+        wgpu::BlendFactor::One,
+    ))];
+    let screen = [Some(screen_target(color_format))];
+    let apply = |label, entry, targets| {
+        pipeline(
+            label,
+            &apply_layout,
+            vertex_state(&apply_shader, "vs_lamp_apply", &[]),
+            fragment_state(&apply_shader, entry, targets),
+            primitive_state(wgpu::PrimitiveTopology::TriangleList),
+        )
+    };
+    LampLightPipelines {
+        patch: pipeline(
+            "stunt_modern_lamp_light_pipeline",
+            patch_layout,
+            vertex_state(shader, "vs_modern_lamp_light", buffers),
+            fragment_state(shader, "fs_modern_lamp_light", &image),
+            primitive,
+        ),
+        multiply: apply(
+            "stunt_lamp_light_multiply_pipeline",
+            "fs_lamp_multiply",
+            &times,
+        ),
+        veil: apply("stunt_lamp_light_veil_pipeline", "fs_lamp_veil", &screen),
+        image_layout,
     }
 }
 

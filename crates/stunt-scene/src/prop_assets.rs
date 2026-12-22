@@ -2898,7 +2898,7 @@ mod tests {
     }
 
     /// `people` holds the 23 posed crew (#2491) and `picks` the 6 other ids drawn over their
-    /// generator (towers, tanks, hangars); `kenney` the 42 with no generator plus the 219
+    /// generator (towers, tanks, hangars); `kenney` the 42 with no generator plus the 217
     /// building, lot, town-block and wall ids that went back to their generators (ADR 0069,
     /// #2401); no id is in two of them.
     #[test]
@@ -3286,17 +3286,24 @@ mod tests {
             (
                 0x0383,
                 "building:gable:brick",
-                "channel",
-                "stepped",
+                "stadium",
+                "end_stand",
                 899,
                 200,
             ),
-            (0x0384, "building:gable:brick", "channel", "pit", 900, 580),
+            (
+                0x0384,
+                "building:gable:brick",
+                "stadium",
+                "end_stand",
+                900,
+                580,
+            ),
             (
                 0x0385,
                 "building:gable:brick",
-                "channel",
-                "trough",
+                "stadium",
+                "end_stand",
                 901,
                 200,
             ),
@@ -3487,7 +3494,9 @@ mod tests {
                             "stunt-gen pack keeps orientation"
                         );
                         assert_eq!(row.recipe, recipe, "{id:#06X} {label}");
-                        assert_eq!(row.seed, Some(seed), "{id:#06X} {label}");
+                        // A stadium row draws nothing from a seed, so it names none (#2689).
+                        let want_seed = (recipe != "stadium").then_some(seed);
+                        assert_eq!(row.seed, want_seed, "{id:#06X} {label}");
                         assert_eq!(row.yaw, 0, "{id:#06X} {label}");
                         assert_eq!(
                             row.params.get("kind").and_then(toml::Value::as_str),

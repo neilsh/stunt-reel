@@ -1,11 +1,14 @@
 #!/usr/bin/env python3
 """Bake the posed people with Blender, then refresh their lines in the Quaternius HASHES.tsv.
 
-Usage: ``mise run bake-people -- [--only 0x3B02,..] [--fit]``. Runs
+Usage: ``mise run bake-people -- [--ids 0x3B02,..] [--fit]``. Runs
 ``tools/bake-people/pose_people.py`` under ``$BAKE_PYTHON`` (a Python with the bpy 5.3.1 wheel)
 or else ``blender -b``; ``--fit`` only prints pose values and writes nothing.
 
 Exit status: the bake's; 2 when neither ``$BAKE_PYTHON`` nor ``blender`` is found.
+
+The people go to ``assets/packs/quaternius/posed/<id>.glb``, posed from the Modular rigs by
+``data/open/person_poses.toml``.
 """
 
 from __future__ import annotations
@@ -47,6 +50,9 @@ def refresh_hashes(hashes: Path, packs: Path) -> None:
 
 
 def main(argv: list[str]) -> int:
+    if "-h" in argv or "--help" in argv:
+        print(__doc__)
+        return 0
     cmd = command(argv)
     if cmd is None:
         print("bake-people: set BAKE_PYTHON to a python with bpy 5.3.1, or put blender on PATH")

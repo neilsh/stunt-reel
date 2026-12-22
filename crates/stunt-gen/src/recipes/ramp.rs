@@ -193,6 +193,8 @@ impl Recipe for Ramp {
             Kind::Merge => merge(p, site, m),
             Kind::DirtBank | Kind::DirtKicker => dirt(p, site, m),
         }
+        m.ground_swatches()
+            .ground(GroundKind::Sand, |c| c == EARTH.0);
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
