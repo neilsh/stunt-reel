@@ -3,10 +3,9 @@
 # sound-effects.md; a test fails if a page's tables differ, so edit here, not in the tables.
 #
 # Per chunk id:
-# - category: one of `categories`, from the name alone ([Supported Inference]).
-# - note: what it sounds like; the script-made words (shape, band, noisy, tone, bursts; see
-#   sound-effects.md "Reading the tables") are [Hypothesis] until heard. Leave it out where a
-#   DIALOG.RES line has the same bytes: the page quotes that line instead.
+# - category: one of `categories`, from the name or corrected by ear ([Supported Inference]).
+# - note: what it sounds like, [Hypothesis] until heard. Leave it out where a DIALOG.RES line
+#   has the same bytes: the page quotes that line instead.
 # - unpatched_type_1: the unpatched build holds the item as a type-1 chunk (`†` on the page).
 # - heard: "confirmed" once someone has listened and the category and note are right (fix them
 #   first), "unsure" if listened to and still in doubt (#2907); it needs a `note`.

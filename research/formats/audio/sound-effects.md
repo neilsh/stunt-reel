@@ -24,14 +24,12 @@ Name, length, peak, loudness, copies and cue counts are computed from the data; 
 - **Films / cues:** distinct corpus films that cue the id, and their `0x9C` events for it, `(n loop)` counting those with `arg1` bit `0x80`, which loops the sample (the mixer also reads `0x10` for the channel and `0x0C` for the gain, Q-FLM-02).
   406 distinct films were read (400 cue something, 258 carry their own `.ALL`).
 - **Category:** from the name, or corrected by ear, `[Supported Inference]`.
-- **Waveform note [Hypothesis]:** read from the decoded wave by script, or written from listening where the note carries `(heard)`.
-  *Shape* compares the mean envelope of the first, middle and last thirds (decaying, rising, swell-fade, steady, uneven).
-  *Band* is the spectral centroid (low under 500 Hz, low-mid under 1.2 kHz, mid under 2.2 kHz, else bright), *noisy* a spectral flatness above 0.3, *tone* a periodic pitch of 70-900 Hz with autocorrelation 0.5 or more, and *bursts* the envelope peaks of a gun sound.
-  Every such note is a guess at what the sound is like, made without listening.
-- **Basis:** a row's name and figures are data; a row whose last cell has a waveform description is `[Hypothesis]` there unless its note carries `(heard)`, which marks a note someone has listened to and confirmed (`(heard: unsure)` if still in doubt); `= 0x....` names an item with the same bytes, and `= 0xBF..` quotes the game's own dialogue text.
+- **Waveform note [Hypothesis]:** what the sound is like; the column's tag does not apply to a note carrying `(heard)`.
+- **Basis:** a row's name and figures are data; `(heard)` marks a note someone has listened to and confirmed (`(heard: unsure)` if still in doubt); `= 0x....` names an item with the same bytes, and `= 0xBF..` quotes the game's own dialogue text.
 
-Features come from `features.py`, written by an opencode Ember session from a brief and reread here (the script and brief are in the work folder).
-Issue #2907 tracks the by-ear checks, made from WAV previews.
+The `(heard)` notes were checked from WAV previews (#2907), most of them drafted first by an audio model and then approved or corrected by ear.
+
+_Source: [the effect rows checked by ear](../../../work/2026-12/2907_sound-labels-by-ear/journal.md#2026-12-22-the-effect-rows-checked-by-ear); for the times of later blasts in `0xC409`, `0xC43F` and `0xC441`, [later blasts inside three explosions](../../../work/2026-12/2907_sound-labels-by-ear/journal.md#2026-12-22-later-blasts-inside-three-explosions)._
 
 ## Catalogue
 
@@ -281,7 +279,7 @@ Issue #2907 tracks the by-ear checks, made from WAV previews.
 `[Bounded Observation]`, the 406 distinct corpus films.
 
 - **Cue counts by class:** `COMMNSND.SMP` ids 4,855 cues in 322 films (3,253 looping), `SNDFX1`/`SNDFX2` ids 9,300 in 321 (2,198 looping) of 170 distinct ids, user-bank ids 5,595 in 186 (436 looping) of 1,180 ids, songs 1,195 in 228 of 29 ids; no `0xBF` id.
-- **Loops:** `0xC302`-`0xC307` (the six starred props, jet and hang glider) carry 2,936 cues, 2,913 of them looping, in 226 films, so films use them as continuous engine loops.
+- **Loops:** `0xC302`-`0xC307` (the six starred props, jet and hang glider) carry 2,936 cues, 2,913 of them looping, in 226 films, so films use them as continuous loops.
   They are the engine ids `STUNT.EXE`'s cockpit scripts name, cued while a plane flies ([`sound-triggers.md` § 2](sound-triggers.md#2-the-trigger-table)) `[Established]`; that the star in the name marks this is `[Hypothesis]`.
   51 effect ids are cued with the loop bit at least half the time, among them `0xC31B` M.Gun Blast, Jet Idle, Taxiing Jet #1, Train, Wind and Blizzard.
 - **Silence is cued in more films than any other sound:** `0xC31E` in 178 films, 870 cues, and `0xC52C` in 59 films, 302 cues; a cue replaces what its mixer channel plays, so a Silence cue ends a sound, `[Supported Inference]` from the cue rule ([`flm.md` § 3.6](../flm.md#36-audio-cue-event-dispatch)).
@@ -329,8 +327,13 @@ _Source: [the effect and dialogue catalogue](../../../work/2026-12/2899_sound-ef
 
 - **Type-1 chunks as add-on sounds or another release's recordings** ([`sound-files.md`](sound-files.md) opened that) for the effect ids: 31 of the 40 items the unpatched build holds as type 1 equal corpus chunks, so those chunks are the shipped game's own originals.
   _Source: [the effect and dialogue catalogue](../../../work/2026-12/2899_sound-effects-catalogue/journal.md#2026-12-21-the-effect-and-dialogue-catalogue)._
+- **Gemini Helium's agreement with a sample name as a by-ear check:** given three wrong names, it described all three sounds as the wrong name.
+  _Source: [the effect rows checked by ear](../../../work/2026-12/2907_sound-labels-by-ear/journal.md#2026-12-22-the-effect-rows-checked-by-ear)._
+- **A misread item behind Truck Explode (`0xC446`) sounding like a rising whine:** the three builds hold the same bytes, which decode to their end marker as a pitch rising from 158 to 302 Hz; the decoder's rules were not tested by this.
+  _Source: [Truck Explode is a rising whine](../../../work/2026-12/2907_sound-labels-by-ear/journal.md#2026-12-22-truck-explode-is-a-rising-whine)._
 
 ## Open questions
 
 1. What a film means by a Silence cue with the loop bit (132 of `0xC31E`'s 870 cues loop).
 2. What the user-bank sounds are: the 1,180 ids and their sizes are listed, their names are in no file read.
+3. Why `0xC446` is named Truck Explode when it holds a rising whine.
