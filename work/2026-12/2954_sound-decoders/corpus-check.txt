@@ -1,0 +1,9 @@
+# extract.py (throwaway)
+not read BRIEFING.ALL final offset is 367223, expected the file size 364544
+{'archives': 275, 'type1': 244, 'type4': 31} distinct 76
+# compare: stunt_core::sound::decode_sample against the #2898 walk
+type4 "C31B_9c68e8a0_3" bytes=143 samples=3759 ms=270.6
+type4 "C31C_90c69c72_1" bytes=123 samples=1149 ms=82.7
+type4 "C319_7e447f73_5" bytes=1839 samples=21366 ms=1538.3
+type4 "C31D_52ade36b_1" bytes=209 samples=1538 ms=110.7
+type1 distinct 57 (chunks 244) equal reference 57; with patched item 244, same sample count 244; type4 decoded 10 stubs 21; bad []
