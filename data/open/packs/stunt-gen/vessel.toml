@@ -20,12 +20,12 @@ recipe = "vessel"
 seed = 15909
 params = { kind = "warship", paint = "navy_grey", features = ["helideck"] }
 
-# 0x3E26: grey-green gunboat with rails and a central bridge.
+# 0x3E26: grey-green gunboat with rails and a low dark bridge.
 [[recipe]]
 id = 0x3E26
 recipe = "vessel"
 seed = 15910
-params = { kind = "gunboat", paint = "navy_grey", trim = "green", features = ["rails"] }
+params = { kind = "gunboat", paint = "sage", trim = "grey", features = ["rails"] }
 
 # 0x3E50: carrier with a port-side bridge island and blue band.
 [[recipe]]
@@ -55,7 +55,7 @@ recipe = "vessel"
 seed = 16764
 params = { kind = "tanker", paint = "dark_red", trim = "white", front = "e" }
 
-# 0x413E: white passenger riverboat with broad flat-roofed decks and a navy stripe.
+# 0x413E: white sternwheel riverboat with broad flat-roofed decks, a navy stripe and twin funnels.
 [[recipe]]
 id = 0x413E
 recipe = "vessel"
@@ -76,12 +76,12 @@ recipe = "vessel"
 seed = 16780
 params = { kind = "rowboat", paint = "olive", features = ["oars"] }
 
-# 0x414D: red-hulled sailboat with a mainsail and jib.
+# 0x414D: red-hulled gaff-rigged sailboat with a jib and bowsprit.
 [[recipe]]
 id = 0x414D
 recipe = "vessel"
 seed = 16781
-params = { kind = "sailboat", paint = "red", trim = "tan", features = ["jib"] }
+params = { kind = "sailboat", paint = "red", trim = "tan", features = ["jib", "gaff"] }
 
 # 0x414E: grey sailboat with one triangular sail.
 [[recipe]]

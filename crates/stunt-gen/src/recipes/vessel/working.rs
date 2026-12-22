@@ -62,12 +62,12 @@ pub(super) fn tugboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
     );
 }
 
-/// A passenger riverboat with white decks, a navy stripe and a stepped flat-roof cabin.
+/// A sternwheel riverboat with white decks, a navy stripe, stepped cabins and twin tall funnels.
 pub(super) fn riverboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) {
     let paint = p.paint.colour();
     let hull = [
-        sec(0.0, 0.02, 0.14, 0.28, 0.50, 0.92, 0.92),
-        sec(0.20, 0.0, 0.10, 0.22, 0.84, 1.0, 1.0),
+        sec(0.10, 0.02, 0.14, 0.28, 0.50, 0.92, 0.92),
+        sec(0.24, 0.0, 0.10, 0.22, 0.84, 1.0, 1.0),
         sec(0.82, 0.0, 0.10, 0.22, 0.84, 1.0, 1.0),
         sec(1.0, 0.06, 0.16, 0.30, 0.0, 0.0, 0.0),
     ];
@@ -75,7 +75,7 @@ pub(super) fn riverboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mo
     let trim = trim_colour(p, swatch::NAVY_GREY);
     built.try_add(
         budget,
-        box_piece(b, 0.12, 0.88, 0.22, 0.25, 0.08, 0.82, trim),
+        box_piece(b, 0.12, 0.88, 0.22, 0.25, 0.14, 0.82, trim),
     );
     built.try_add(
         budget,
@@ -114,14 +114,39 @@ pub(super) fn riverboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mo
             &windows,
         ),
     );
-    let stacks = [
-        (at(b, 0.39, 0.81, 0.55), at(b, 0.39, 0.90, 0.55)),
-        (at(b, 0.61, 0.81, 0.55), at(b, 0.61, 0.90, 0.55)),
-    ];
+    let stacks = [0.34, 0.66].map(|x| (at(b, x, 0.50, 0.77), at(b, x, 0.95, 0.77)));
     built.try_add(
         budget,
-        rods_piece(&stacks, 0.035 * b.width(), swatch::BLACK),
+        rods_piece(&stacks, 0.045 * b.width(), swatch::BLACK),
     );
+    let crowns = [0.34, 0.66].map(|x| (at(b, x, 0.95, 0.77), at(b, x, 1.0, 0.77)));
+    built.try_add(
+        budget,
+        rods_piece(&crowns, 0.07 * b.width(), swatch::DARK_RED),
+    );
+    built.try_add(budget, paddle_wheel(b));
+}
+
+/// An eight-bladed stern wheel on an east-west axle, in the box's after tenth.
+fn paddle_wheel(b: Box3) -> Model {
+    let (centre_y, centre_z, reach_y, reach_z) = (0.17, 0.07, 0.17, 0.065);
+    let mut spokes = Vec::new();
+    let mut blades = Model::new();
+    for step in 0u8..8 {
+        let angle = f32::from(step) * std::f32::consts::FRAC_PI_4;
+        let (sin, cos) = angle.sin_cos();
+        let (y, z) = (centre_y + reach_y * sin, centre_z + reach_z * cos);
+        for x in [0.22, 0.78] {
+            spokes.push((at(b, x, centre_y, centre_z), at(b, x, y, z)));
+        }
+        blades.push(rods_piece(
+            &[(at(b, 0.14, y, z), at(b, 0.86, y, z))],
+            0.022 * b.width(),
+            swatch::RED,
+        ));
+    }
+    blades.push(rods_piece(&spokes, 0.012 * b.width(), swatch::DARK_WOOD));
+    blades
 }
 
 /// A compact white cruise ship with a low passenger deck and tapered red funnel.

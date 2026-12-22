@@ -5,14 +5,14 @@ use super::common::{
     trim_colour,
 };
 use super::{Feature, Params};
-use crate::parts::bands::{self, Patch};
+use crate::parts::bands::Patch;
 use crate::parts::body;
 use crate::parts::paint::Paint;
 use crate::parts::railing::{self, Railing};
 use crate::parts::tiers;
 use crate::prelude::*;
 
-/// A grey-green gunboat with bridge, funnel, mast, two turrets, rails and portholes.
+/// A grey-green gunboat with a low bridge, funnel, mast, two turrets and rails.
 pub(super) fn gunboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) {
     let paint = p.paint.colour();
     let hull = [
@@ -35,8 +35,8 @@ pub(super) fn gunboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
             trim_colour(p, paint).darker(0.2),
         ),
     );
-    let bridge_colour = swatch::WHITE.darker(0.1);
-    let bridge = share_box(b, 0.25, 0.75, 0.17, 0.42, 0.42, 0.66).map_or_else(Model::new, |s| {
+    let bridge_colour = swatch::NAVY_GREY;
+    let bridge = share_box(b, 0.32, 0.68, 0.17, 0.38, 0.46, 0.62).map_or_else(Model::new, |s| {
         tiers::tiers(s, Side::N, 3, None, bridge_colour)
     });
     built.try_add(budget, bridge);
@@ -54,7 +54,7 @@ pub(super) fn gunboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
             paint.darker(0.2),
         ),
     );
-    let mast = [(at(b, 0.5, 0.42, 0.56), at(b, 0.5, 0.64, 0.56))];
+    let mast = [(at(b, 0.5, 0.38, 0.54), at(b, 0.5, 0.72, 0.54))];
     built.try_add(
         budget,
         rods_piece(&mast, 0.009 * b.width(), swatch::NAVY_GREY.darker(0.12)),
@@ -97,37 +97,13 @@ pub(super) fn gunboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
         let left = [at(b, 0.06, 0.17, 0.05), at(b, 0.06, 0.17, 0.85)];
         let right = [at(b, 0.94, 0.17, 0.05), at(b, 0.94, 0.17, 0.85)];
         let spec = Railing::new(0.12 * b.height());
-        let mut rails = railing::railing(Path::new(&left), spec, swatch::WHITE);
-        rails.push(railing::railing(Path::new(&right), spec, swatch::WHITE));
+        let mut rails = railing::railing(Path::new(&left), spec, swatch::GREY);
+        rails.push(railing::railing(Path::new(&right), spec, swatch::GREY));
         built.try_add(budget, rails);
     }
-    built.try_add(budget, portholes(b, bridge_colour));
     let mut lamp = Model::new();
-    lamp.lamp(at(b, 0.5, 0.66, 0.56), 218);
+    lamp.lamp(at(b, 0.5, 0.74, 0.54), 218);
     built.try_add(budget, lamp);
-}
-
-/// Portholes in one row on each long side of the bridge.
-#[must_use]
-fn portholes(b: Box3, base: Colour) -> Model {
-    let y0 = at(b, 0.5, 0.17, 0.5)[1];
-    let y1 = at(b, 0.5, 0.42, 0.5)[1];
-    let z0 = at(b, 0.5, 0.5, 0.42)[2];
-    let z1 = at(b, 0.5, 0.5, 0.66)[2];
-    let east = FaceFrame {
-        o: [at(b, 0.752, 0.17, 0.66)[0], y0, z1],
-        u: [0.0, 0.0, z0 - z1],
-        v: [0.0, y1 - y0, 0.0],
-    };
-    let west = FaceFrame {
-        o: [at(b, 0.248, 0.17, 0.42)[0], y0, z0],
-        u: [0.0, 0.0, z1 - z0],
-        v: [0.0, y1 - y0, 0.0],
-    };
-    let patches = bands::windows(swatch::BLACK, 1, 5, 0.08);
-    let mut model = bands::paint(&east, base, &patches);
-    model.push(bands::paint(&west, base, &patches));
-    model
 }
 
 /// A frigate with a stepped bridge, mast, fore gun and aft helideck marking.

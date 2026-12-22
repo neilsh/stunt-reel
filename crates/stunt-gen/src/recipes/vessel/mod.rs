@@ -22,7 +22,7 @@ pub struct Vessel;
 pub enum Kind {
     /// A low planing boat with a raked windscreen and open cockpit.
     Speedboat,
-    /// A grey-green gunboat with a stepped bridge, funnels, turrets and a mast.
+    /// A grey-green gunboat with a low stepped bridge, funnel, gun turrets and a mast.
     Gunboat,
     /// A dark junk with raised ends and battened lug sails.
     Junk,
@@ -64,6 +64,8 @@ pub enum Feature {
     Ketch,
     /// A small foresail ahead of a sailboat's mast.
     Jib,
+    /// A four-cornered mainsail on a gaff and boom, with a bowsprit, on a sailboat.
+    Gaff,
     /// A marked landing pad on a warship.
     Helideck,
     /// An aircraft-carrier island on the port side.
@@ -148,8 +150,8 @@ mod tests {
             ),
             (
                 "gunboat",
-                r#"{ kind = "gunboat", paint = "navy_grey", trim = "green", features = ["rails"] }"#,
-                Paint::NavyGrey.colour(),
+                r#"{ kind = "gunboat", paint = "sage", trim = "grey", features = ["rails"] }"#,
+                Paint::Sage.colour(),
             ),
             (
                 "carrier band",
@@ -182,8 +184,8 @@ mod tests {
                 Paint::Olive.colour(),
             ),
             (
-                "sailboat jib",
-                r#"{ kind = "sailboat", paint = "red", trim = "tan", features = ["jib"] }"#,
+                "sailboat gaff",
+                r#"{ kind = "sailboat", paint = "red", trim = "tan", features = ["jib", "gaff"] }"#,
                 Paint::Red.colour(),
             ),
             (

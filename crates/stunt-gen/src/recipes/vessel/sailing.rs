@@ -130,12 +130,14 @@ fn junk_sail(
 /// A small V-hulled sailboat with a mainsail, optional jib and optional ketch rig.
 pub(super) fn sailboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) {
     let paint = p.paint.colour();
+    // A gaff rig's bowsprit takes the last of the box, so its hull stops short.
+    let bow = if has(p, Feature::Gaff) { 0.90 } else { 1.0 };
     let hull = if has(p, Feature::Jib) {
         [
             sec(0.0, 0.04, 0.12, 0.18, 0.12, 0.32, 0.34),
             sec(0.28, 0.0, 0.08, 0.13, 0.18, 0.82, 0.84),
             sec(0.78, 0.0, 0.08, 0.13, 0.18, 0.82, 0.84),
-            sec(1.0, 0.03, 0.12, 0.17, 0.0, 0.0, 0.0),
+            sec(bow, 0.03, 0.12, 0.17, 0.0, 0.0, 0.0),
         ]
     } else {
         [
@@ -186,11 +188,24 @@ pub(super) fn sailboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mod
             swatch::DARK_WOOD,
         ));
         let aft = (z - 0.32).max(0.06);
-        sails.push(triangle_sail(
-            b,
-            0.505,
-            [[0.28, aft], [height, z], [0.28, z]],
-            swatch::WHITE,
+        if has(p, Feature::Gaff) {
+            let (sail, spars) = gaff_sail(b, z, aft);
+            sails.push(sail);
+            masts.push(spars);
+        } else {
+            sails.push(triangle_sail(
+                b,
+                0.505,
+                [[0.28, aft], [height, z], [0.28, z]],
+                swatch::WHITE,
+            ));
+        }
+    }
+    if has(p, Feature::Gaff) {
+        masts.push(rods_piece(
+            &[(at(b, 0.5, 0.15, 0.84), at(b, 0.5, 0.23, 1.0))],
+            0.012 * b.width(),
+            swatch::DARK_WOOD,
         ));
     }
     if has(p, Feature::Jib) {
@@ -203,6 +218,22 @@ pub(super) fn sailboat(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mod
     }
     built.try_add(budget, masts);
     built.try_add(budget, sails);
+}
+
+/// A four-cornered sail abaft the mast at `z`, reaching `aft`, with its boom and gaff.
+fn gaff_sail(b: Box3, z: f32, aft: f32) -> (Model, Model) {
+    let (tack, clew) = ([0.28, z], [0.28, aft]);
+    let (peak, throat) = ([0.80, aft + 0.08], [0.66, z]);
+    let corners = [tack, clew, peak, throat].map(|[y, z]| at(b, 0.505, y, z));
+    let mut solid = facing(&corners, [1.0, 0.0, 0.0]);
+    solid.append(facing(&corners, [-1.0, 0.0, 0.0]));
+    let spars = rods_piece(
+        &[[tack, clew], [throat, peak]]
+            .map(|[[y0, z0], [y1, z1]]| (at(b, 0.5, y0, z0), at(b, 0.5, y1, z1))),
+        0.010 * b.width(),
+        swatch::DARK_WOOD,
+    );
+    (single(solid, swatch::WHITE), spars)
 }
 
 /// A brigantine with square-rigged foremast, gaff mainsail, jib and bowsprit.

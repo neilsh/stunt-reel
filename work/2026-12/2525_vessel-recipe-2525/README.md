@@ -2,7 +2,7 @@
 title: "vessel-recipe-2525"
 started: 2026-12-21
 issue: 2525
-outcome: ""
+outcome: "The 17 vessel shapes draw from one `vessel` recipe; the final Opus blind grade passed all 17."
 ---
 
 # Vessel recipe
@@ -18,24 +18,20 @@ Each row's `seed` field repeats its shape id, but the recipe does not use the se
 The generated models are deterministic from their parameters and box size.
 No face or vertex dumps, coordinates or colours were read from game geometry.
 
-The visual corrections followed Neil's direction: 0x3E25 is a frigate rather than a submarine; the carrier flight deck matches the game asset's height; 0x4141 is a two-mast brigantine with corrected sail shapes; and 0x413B is a passenger liner.
+The visual corrections followed Neil's direction: 0x3E25 is a frigate rather than a submarine; the carrier flight deck matches the game asset's height; 0x4141 is a two-mast brigantine with corrected sail shapes; and 0x413B is a compact passenger ship.
 
-## Current handoff
+## Grading
 
-All 17 procedural models and recipe rows are in the current PR diff.
-The generated review sheets are local scratch artifacts, not PR files: `build/scratch/vessel-exact/ids.png` and `build/scratch/vessel-exact/ids-views.png`.
-The fixed five-film stills are in `build/scratch/vessel-stills/`.
-The final all-film open-model score did not finish: a first attempt was stopped early, and a second wrote no aggregate after loading 487 of the 529 films in about 2h18m.
-Neither issue #2525's plan nor the recipe how-to lists it as a requirement.
-The seven final review PNGs (the exact-ID sheet, orthographic sheet and five film stills) were attached to the project thread.
-The final Opus blind grade is B−: all 17 rows read as the right vessel type, with no design blocker.
-Its highest-priority finding (the speedboat read too much like a ferry) led to removing its bow rails, sharpening its wedge bow and changing the windscreen to the project blue swatch.
-The 0x413B passenger ship was simplified to one low passenger deck with a single glazing band after Sol confirmed that a compact cruise ship is a plausible interpretation.
+Blind sheets (`mise run blind-sheet -- draw --tile 160`) over all 17 ids, each round a fresh Opus `sheet-grader`:
 
-The scoped Rust test passed: 360 tests, 2 ignored, and 4 doc tests.
-`mise run wasm-player` and `mise run open-model-budget -- --wasm` passed after rebuilding the local WASM player.
-The final local budget measured 1,420,872 archive bytes, 8,263,033 placed triangles, 402 ms native fit, 393.5 ms WASM fit and 154,337,280 bytes of WASM heap.
-The budget command had no main figures to compare, so these are measurements rather than a gate verdict.
-The full `mise run check` passed all Rust steps, including the GPU shard run (seven adapter-dependent tests skipped), but failed four Windows Python tests: `tasklist` timed out, a Prek check timed out, and two worktree-layout tests found the untrusted local `mise.local.toml` in this T3 checkout.
-The final full-gate run had 5,133 Python tests pass and 5 skip.
-The PR remains draft while a clean local Python gate and per-id `ok` or `Waived:` grades remain open.
+- Round 1 (at `f319fbe` merged with `main`): 15 ok, 0x413E `wrong-look` (no paddlewheel), 0x414D `too-close`.
+- 0x413E gained a stern wheel and twin tall funnels; 0x414D became gaff-rigged with a bowsprit.
+- Round 2: 16 ok, 0x3E26 `wrong-look` (read as a ferry).
+- 0x3E26 gained a grey-green hull and a lower, darker bridge without portholes.
+- Round 3: 17 ok.
+
+## Result
+
+The full `mise run check` passed 11 of 11 steps in a cloud container on 2026-12-22, including the Python tests that had failed on Windows.
+An all-corpus `open-model-score` run did not finish on Windows (487 of 529 films loaded in about 2h18m), and neither the plan nor the recipe how-to asks for it.
+CI's open-model budget at `f319fbe` reported the base zip 16.9% smaller, placed island triangles 0.9% higher and native fit 6.3% faster than the `main` baseline.
