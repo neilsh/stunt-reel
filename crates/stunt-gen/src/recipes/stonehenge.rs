@@ -13,18 +13,18 @@ use crate::solid::{SideShading, facet, unit};
 pub struct Stonehenge;
 
 /// Weathered sarsen, lit to shaded, for the standing stones. No swatch role is a warm grey
-/// stone (`ROCK` is blue), and a pink-grey under chroma 0.025 draws blue-grey on the island, so
-/// these sit just warm enough to draw grey-brown.
+/// stone (`ROCK` is blue); these sit just above the chroma (0.025) under which a grey draws
+/// blue on the island, so they take the palette's warm stone grey.
 const STONE: [Colour; 3] = [
-    Colour::hex(0x86_6a65),
-    Colour::hex(0x78_5e59),
-    Colour::hex(0x70_554f),
+    Colour::hex(0x7d_6a_64),
+    Colour::hex(0x77_63_61),
+    Colour::hex(0x6f_5d_56),
 ];
 /// The darker sarsen of the lintels.
 const CAP: [Colour; 3] = [
-    Colour::hex(0x75_5c57),
-    Colour::hex(0x6e_544e),
-    Colour::hex(0x68_524d),
+    Colour::hex(0x78_64_62),
+    Colour::hex(0x70_63_56),
+    Colour::hex(0x6a_57_53),
 ];
 
 /// The share of the box height a lintel takes.
