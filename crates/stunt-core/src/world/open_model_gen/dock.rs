@@ -1,14 +1,7 @@
-//! Generators for the docks and piers of issue #2118, each in a unit box: quays and piers
+//! Generators for the docks of issue #2118, each in a unit box: quays
 //! round blue water, drawn from the game shapes' top views.
 
-use super::{HANGAR_OLIVE, OpenModelMesh, Paint, WALL_GREY, cuboid, quad};
-
-/// Pier planks: the tan ramp.
-const PLANK: Paint = Paint {
-    base: 64,
-    dim: 4,
-    bright: 14,
-};
+use super::{OpenModelMesh, Paint, WALL_GREY, cuboid, quad};
 
 /// Open water: the blue ramp, unshaded like the ground's water.
 const WATER: Paint = Paint {
@@ -32,7 +25,6 @@ pub(super) const FLAT: &[&str] = &["dock:basin:flat"];
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     Some(match name {
         "dock:basin" => basin(),
-        "dock:pier" => pier(),
         "dock:basin:flat" => mirror_x(basin_flat()),
         _ => return None,
     })
@@ -57,15 +49,6 @@ fn basin() -> OpenModelMesh {
     cuboid(&mut mesh, [fi, 0.0, i], [fo, 0.8, fi], WALL_GREY);
     // A bollard on one corner, as the game's side view shows.
     cuboid(&mut mesh, [o, 0.8, o], [o + 0.02, 1.0, o + 0.02], WALL_GREY);
-    mesh
-}
-
-/// A plank pier along `x`: a timber deck with olive edges either side.
-fn pier() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    cuboid(&mut mesh, [0.0, 0.0, 0.0], [1.0, 1.0, 0.25], HANGAR_OLIVE);
-    cuboid(&mut mesh, [0.0, 0.0, 0.25], [1.0, 1.0, 0.75], PLANK);
-    cuboid(&mut mesh, [0.0, 0.0, 0.75], [1.0, 1.0, 1.0], HANGAR_OLIVE);
     mesh
 }
 
