@@ -70,7 +70,7 @@ types:
         doc: The sound ends after this block.
       - id: arg
         type: b4
-        doc: The runs' coding (0, 3, 4 or 5); for `silence`, the high bits of its length.
+        doc: Low 3 bits, the runs' coding (0, 3, 4 or 5); for `silence`, all 4 are the high bits of its length.
       - id: body
         type:
           switch-on: op

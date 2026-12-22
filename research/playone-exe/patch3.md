@@ -125,7 +125,7 @@ Film lengths are the authored totals from `mise run flm-events`.
   `[Bounded Observation]`, 2026-11-01.
   `siarchive/Films/NewPLAY/` ships the patched `PLAYONE.EXE`, which the batch survey runs for every film in that folder.
   With the folder's own `TOD.ALL` and `INTRO.ALL` it stalls (`TOD.FLM`'s clock falls to 0 near tick 200; `INTRO.FLM` holds its title card); the unpatched build plays both archives, and the patched build plays the demo's `INTRO.ALL` and a patched-`MAKEONE` `TOD.ALL` ([`capture-dosbox-automation.md` § 4.7](capture-dosbox-automation.md#47-the-instruction-budget-and-three-retail-archives)).
-  Both shipped archives hold a type-1 item, which Patch #3 cannot play ([`sound.md` § 2](sound.md#2-from-cue-to-start)): `TOD.FLM` cues its one at tick 201, where it stalls (`[Supported Inference]` as the cause); `INTRO.FLM` cues its one at tick 750, and whether its title card is held there is unread (`[Hypothesis]`).
+  Both shipped archives hold a type-1 item, which Patch #3 cannot play ([`sound.md` § 2](sound.md#2-from-cue-to-start)): `TOD.FLM` cues its one at tick 201, and it stalls near tick 200 (`[Supported Inference]` as the cause); `INTRO.FLM` cues its one at tick 750, and whether its title card is held there is unread (`[Hypothesis]`).
 
 SI Central's advice that some older films play only on the unpatched `PLAYONE` and most newer ones need the patched build is not borne out by these four.
 Its likeliest mechanism is the one `BIGMAN` shows: a `.ALL` built by one `MAKEONE` played on the other `PLAYONE`.

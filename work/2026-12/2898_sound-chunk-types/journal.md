@@ -79,7 +79,8 @@ The observations these meet are recorded already: Patch #3 stalls `TOD.FLM` "nea
 Those runs predate the capture's sound stub ([ADR 0043](../../../docs/adr/0043-captures-play-with-the-archives-sound-samples-stubbed.md), 2026-11-09), so the chunks were in the played archives.
 
 **Verdict.** The table entry and the stack use are `[Established]`.
-That this is what stalls or crashes those films is `[Supported Inference]`: the tick matches on `TOD.FLM`; no run was made with the chunk removed, and `BIGMAN`'s unpatched archive was not checked for the item.
+That this is what stalls `TOD.FLM` is `[Supported Inference]`: the tick matches; no run was made with the chunk removed.
+That it is what stalls `INTRO.FLM` or crashes `BIGMAN.FLM` is `[Hypothesis]`: `BIGMAN`'s unpatched archive was not checked for the item.
 
 **Lives in:** [`sound.md` § 2](../../../research/playone-exe/sound.md#2-from-cue-to-start).
 
