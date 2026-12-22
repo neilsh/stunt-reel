@@ -2,7 +2,7 @@
 title: "Open models: 30 hangars, churches and barns draw the wrong building or look"
 started: 2026-12-19
 issue: 2522
-outcome: ""
+outcome: "Landed in PR 2874: all 31 checklist ids and 0x4074 draw from `building` recipe rows with five far versions, `church` and `barn:open` are deleted, and the final blind grade passed 34 of 37 with three waivers"
 ---
 
 # Open models: 30 hangars, churches and barns draw the wrong building or look
@@ -96,7 +96,7 @@ No other row's mesh changed.
 
 ### Redrawn after the second blind grade
 
-The second blind grade flagged `0x4024`, `0x4032` and `0x4069` as `too-close` and `0x059F` as `wrong-look`; each has another design, not yet graded again:
+The second blind grade flagged `0x4024`, `0x4032` and `0x4069` as `too-close` and `0x059F` as `wrong-look`; each has another design:
 
 - `0x4024` (`open_shed`): its gable covers part of the width, with a cupola on the ridge, a window in the closed long wall and a lean-to on pale posts along the other side.
   The seed picks between this form and the ridge vent `0x4023` keeps, so the row's seed changed from 5 to 11.
@@ -108,10 +108,13 @@ The second blind grade flagged `0x4024`, `0x4032` and `0x4069` as `too-close` an
 The railing, the porch and the arched windows are drawn by `trim.rs` too.
 No other row's mesh changed.
 
-## Still to do
+## Retirement and final grade
 
-- Step 5: retire `church` and `barn:open` with the table above, and delete the `0x4074` sand3d row and model.
-- Step 6: a fresh Opus blind grade over every changed id, the redrawn rows included, film frames, the budget gate and the full gate.
+`church` and `barn:open` are gone from `open_model_gen`, with the ten rows rebound by the table above and the `0x4074` sand3d row and model deleted.
+
+The third grade flagged `0x059F` as `too-close`, which only Neil could waive, so its roof, turret and door changed before the fourth.
+The fourth round, a fresh Opus `sheet-grader` over all 37 changed ids, graded 34 `ok`.
+The three waivers and their reasons are in the PR body.
 
 ## Earlier checks
 
