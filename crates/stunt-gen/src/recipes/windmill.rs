@@ -33,8 +33,6 @@ pub struct Params {
 const TOWER_Z: f32 = -0.08;
 /// The sail hub's height.
 const HUB: f32 = 0.62;
-/// How far each sail stock rises or falls from level, in degrees.
-const SAIL_ANGLE: f32 = 30.0;
 /// The lattice's width beside its stock, as a share of the box's height.
 const LATTICE_WIDTH: f32 = 0.12;
 /// Where each rung of a lattice crosses its stock, as shares of the stock.
@@ -46,6 +44,8 @@ impl Recipe for Windmill {
     const NAME: &'static str = "windmill";
     /// The base, the tower, the cap and the four lattices.
     const FLOOR: u32 = 450;
+    /// Stretching to the box would widen the model and skew the sails off right angles.
+    const FIT: FitMode = FitMode::Exact;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -135,11 +135,13 @@ fn tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     }
     m.try_add(budget, roof);
 
-    // The sails: two stocks crossing at the hub, each arm carrying an open lattice on the side it
-    // turns away from. The arms' length fills the box's width and the height above the hub.
-    let (sin, cos) = SAIL_ANGLE.to_radians().sin_cos();
+    // The sails: two stocks crossing at right angles at the hub, each arm carrying an open lattice
+    // on the side it turns away from. The lattices' corners reach the top of the box, or its sides
+    // where it is narrow.
+    let lean = std::f32::consts::FRAC_1_SQRT_2;
     let width = LATTICE_WIDTH * size[1];
-    let length = (0.5 * size[0] - width * sin) / cos;
+    let rail = 0.009 * size[1];
+    let length = ((1.0 - HUB) * size[1]).min(0.5 * size[0]) / lean - width - rail;
     let hub_y = HUB * size[1];
     let z = 0.455 * size[2];
     let bar = |a: [f32; 2], b: [f32; 2], half: f32, colour: Colour| {
@@ -152,7 +154,8 @@ fn tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         model
     };
     let mut sails = Model::new();
-    for [dx, dy] in [[cos, sin], [-cos, sin], [-cos, -sin], [cos, -sin]] {
+    for [x, y] in [[1.0, 1.0], [-1.0, 1.0], [-1.0, -1.0], [1.0, -1.0]] {
+        let [dx, dy] = [x * lean, y * lean];
         let point = |along: f32, across: f32| {
             [
                 dx * along * length - dy * across * width,
@@ -168,7 +171,7 @@ fn tower(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         sails.push(bar(
             point(RUNGS[0], 1.0),
             point(1.0, 1.0),
-            0.009 * size[1],
+            rail,
             swatch::RED,
         ));
         for along in RUNGS {
@@ -317,7 +320,36 @@ mod tests {
             let values = mesh.triangles.iter().flat_map(|(c, _)| c.map(|p| p[axis]));
             values.clone().fold(f32::MIN, f32::max) - values.fold(f32::MAX, f32::min)
         };
-        assert!(spread(0) > 2.5 * spread(2), "not long along x");
+        assert!(spread(0) > 2.0 * spread(2), "not long along x");
+    }
+
+    #[test]
+    fn adjacent_sails_cross_at_right_angles_with_equal_arms() {
+        let stocks = painted(&mesh(), swatch::DARK_RED);
+        // The four stocks mirror each other about the hub, so their mean corner is the hub.
+        let hub = [0, 1].map(|a| stocks.iter().map(|p| p[a]).sum::<f32>() / stocks.len() as f32);
+        let arms: Vec<[f32; 2]> = [[1.0, 1.0], [-1.0, 1.0], [-1.0, -1.0], [1.0, -1.0]]
+            .iter()
+            .map(|quadrant: &[f32; 2]| {
+                let corners: Vec<[f32; 2]> = stocks
+                    .iter()
+                    .map(|p| [p[0] - hub[0], p[1] - hub[1]])
+                    .filter(|p| p[0] * quadrant[0] > 0.0 && p[1] * quadrant[1] > 0.0)
+                    .collect();
+                let reach = corners.iter().map(|p| p[0].hypot(p[1])).fold(0.0, f32::max);
+                let tip: Vec<&[f32; 2]> = corners
+                    .iter()
+                    .filter(|p| p[0].hypot(p[1]) > 0.9 * reach)
+                    .collect();
+                [0, 1].map(|a| tip.iter().map(|p| p[a]).sum::<f32>() / tip.len() as f32)
+            })
+            .collect();
+        for (a, b) in arms.iter().zip(arms.iter().cycle().skip(1)) {
+            let (long, next) = (a[0].hypot(a[1]), b[0].hypot(b[1]));
+            let cos = (a[0] * b[0] + a[1] * b[1]) / (long * next);
+            assert!(cos.abs() < 0.01, "{a:?} and {b:?} cross at cosine {cos}");
+            assert!((long - next).abs() < 0.01, "arms of {long} m and {next} m");
+        }
     }
 
     #[test]
