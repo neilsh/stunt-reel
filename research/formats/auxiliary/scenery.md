@@ -79,6 +79,10 @@ In the retail `SCENERY.scn`, the word after the terminator is one of that list's
 As a claim about PLAYONE, which walker matches the game is open: its `SP_LIST` handler (image `0x1FD0`, [`lod.md`](../../playone-exe/lod.md) section 1.1) has not been read.
 _Source: [2026-12-01: continuation after an SP_LIST terminator re-walks a child](../../../work/2026-11/1318_sp-list-terminator/journal.md#2026-12-01-continuation-after-an-sp_list-terminator-re-walks-a-child)._
 
+The tree in the kit's `PLAYONE.EXE` names 856 stand-in shapes: 584 replace one finer shape, 40 copies of one shape, 211 several shapes, 16 different things at different nodes and 5 nothing (`[Bounded Observation]`, one executable).
+[`data/open/far-shapes.csv`](../../../data/open/far-shapes.csv) lists them.
+_Source: [2026-12-22: which shape each far stand-in replaces](../../../work/2026-12/2918_far-twins/journal.md#2026-12-22-which-shape-each-far-stand-in-replaces)._
+
 ### 3.2 Fast Approximate Distance Algorithm
 
 FreeFlight culls `SP_1NODE` and `SP_GROUND` with an integer distance that avoids square roots and overestimates by at most $\frac{9}{8}$ plus one bit:

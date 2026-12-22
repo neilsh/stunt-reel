@@ -567,6 +567,10 @@ run = "uv run python python/scripts/scene_ground.py"
 description = "[re] Census of every shape id the island scene tree places, joined with the film-shapes census (mise run island-shapes -- [--scn SCENERY.scn] [--out CSV] [--update-near])"
 run = "uv run python python/scripts/island_shapes.py"
 
+[tasks.far-shapes]
+description = "[re] Table of far stand-in shapes and the finer shapes they replace, with the open-model rules (mise run far-shapes -- [--exe PLAYONE.EXE] [--out CSV])"
+run = "uv run python python/scripts/far_shapes.py"
+
 [tasks.scene-patches]
 description = "[re] For each MAP.BIN patch with no polygon in PLAYONE's scene tree, check SCENERY.scn, byte scans, OP_TAP operands and the polygons under it (mise run scene-patches -- build/re/playone.img <MAP.BIN> --scn <SCENERY.scn> --scan <dir>)"
 run = "uv run python python/scripts/scene_patches.py"
