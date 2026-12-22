@@ -30,7 +30,6 @@
 0x02B8 = 2918
 0x02C7 = 2819
 0x02D4 = 2918
-0x02ED = 2353
 0x02F0 = 2918
 0x02F2 = 2918
 0x0303 = 2918
@@ -108,8 +107,6 @@
 0x058B = 2918
 0x05A5 = 2949
 0x05A9 = 2918
-0x05AD = 2353
-0x05AF = 2353
 0x05C4 = 2918
 0x05C9 = 2918
 0x05CE = 2918
@@ -175,6 +172,9 @@
 0x0250 = "scenery:bridge reads right beside the game's shape for the bridge, ramp shapes it replaces (#2918)"
 0x0293 = "bridge:strip reads right beside the game's shape, a thin flat strip, unlike the deep bridge:deck of the 0x03D8 it replaces (#2353)"
 0x0294 = "bridge:strip reads right beside the game's shape, a thin flat strip, unlike the deep bridge:deck of the 0x03D9 it replaces (#2353)"
+0x02EC = "line reads right beside the game's shape, a sloped cable with four sparse hangers, where the near 0x0276 draws its denser bridge:hangers (#2353)"
+0x02ED = "line reads right beside the game's shape, a sloped cable with four sparse hangers, where the near 0x0277 draws its denser bridge:hangers (#2353)"
+0x02EE = "line reads right beside the game's shape, a sloped cable with four sparse hangers, where the near 0x0278 draws its denser bridge:hangers (#2353)"
 0x02F9 = "flat reads right beside the game's shape for the building, hangar, town_block shapes it replaces (#2918)"
 0x02FA = "scenery:park reads right beside the game's shape for the building, fence, flat, scenery:lawn shapes it replaces (#2918)"
 0x02FE = "flat reads right beside the game's shape for the building shapes it replaces (#2918)"
@@ -224,6 +224,8 @@
 0x057C = "scenery:lawn reads right beside the game's shape for the building, flat, tree shapes it replaces (#2918)"
 0x0586 = "scenery:lawn reads right beside the game's shape for the flat shapes it replaces (#2918)"
 0x05A3 = "scenery:block reads right beside the game's shape for the building shapes it replaces (one drawn by a kenney model) (#2918)"
+0x05AD = "the game's far shape is one A-frame pole and its cable, which line's power_span draws; the near 0x05B8 it replaces is a lattice pylon (#2353)"
+0x05AF = "the game's far shape is the end pole alone, which line's end_pole draws; the near 0x05AD adds the cable to the next pole (#2353)"
 0x05D2 = "scenery:line reads right beside the game's shape for the scenery:strip shapes it replaces (#2918)"
 0x05D4 = "scenery:line reads right beside the game's shape for the scenery:strip shapes it replaces (#2918)"
 0x065D = "scenery:posts reads right beside the game's shape for the sign shape it replaces (#2918)"

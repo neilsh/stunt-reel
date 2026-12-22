@@ -20,7 +20,7 @@ pub struct Line;
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "snake_case")]
 pub enum Kind {
-    /// One span of a suspension bridge's sloping main cable, with two hangers.
+    /// One span of a suspension bridge's sloping main cable, with four hangers.
     SuspensionCable,
     /// A timber A-frame pole and the two cables it carries to the next pole.
     PowerSpan,
@@ -55,8 +55,9 @@ const ANCHOR: Colour = swatch::GREY;
 
 /// The suspension cable's height at its low end, as a share of the box: about half way up.
 const LOW_END: f32 = 0.52;
-/// The two hangers' places along the span from the low end.
-const HANGERS: [f32; 2] = [0.35, 0.7];
+/// The four hangers' places along the span from the low end: every quarter, the last at the high
+/// end, so chained spans keep one spacing.
+const HANGERS: [f32; 4] = [0.25, 0.5, 0.75, 1.0];
 
 impl Recipe for Line {
     const NAME: &'static str = "line";
@@ -117,11 +118,14 @@ fn suspension_cable(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     for t in HANGERS {
         let [x, y, z] = bounds.point_at([0.5, rise(t), t]);
         let half = [0.012 * height, 0.018 * height, 0.012 * length];
+        // The end clamp stops at the box, so the stretch fit does not pull the cable short of the
+        // next span.
+        let [_, top, end] = bounds.max();
         add_box(
             m,
             budget,
             [x - half[0], y - half[1], z - half[2]],
-            [x + half[0], y + half[1], z + half[2]],
+            [x + half[0], (y + half[1]).min(top), (z + half[2]).min(end)],
             CLAMP,
         );
     }
@@ -281,9 +285,9 @@ mod tests {
         );
     }
 
-    /// Two hangers, each running from the floor up to the cable, and the cable rises toward `+z`.
+    /// Four hangers, each running from the floor up to the cable, and the cable rises toward `+z`.
     #[test]
-    fn the_cable_rises_and_two_hangers_reach_it() {
+    fn the_cable_rises_and_four_hangers_reach_it() {
         let size = [0.75, 58.75, 64.0];
         let mesh = build(CABLE_ROW, size);
         let cable = corners(&mesh, BRIDGE_CABLE);
@@ -296,7 +300,7 @@ mod tests {
         };
         assert!(height_at(32.0) > height_at(-32.0) + 0.3 * size[1]);
         let hangers = corners(&mesh, HANGER);
-        assert_eq!(hangers.len(), 2 * 12 * 3, "two straight hangers");
+        assert_eq!(hangers.len(), 4 * 12 * 3, "four straight hangers");
         for t in HANGERS {
             let z = (t - 0.5) * size[2];
             let near: Vec<_> = hangers.iter().filter(|c| (c[2] - z).abs() < 2.0).collect();
