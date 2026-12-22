@@ -20,7 +20,8 @@ run = "uv run python python/scripts/pr_lint.py"
 
 [pr-sections]
 depends = ["ensure"]
-description = "[work] Print a PR body's generated sections from the branch as it stands, for an open-model branch: per-pack counts, the budget table and the latest blind round's join, then what still needs a `Waived:` line, writing no reason itself; run after the last code change, and before --wasm run mise run wasm-player (mise run pr-sections -- [--body F] [--baseline main.json] [--wasm] [--blind-dir DIR])"
+description = "Print an open-model PR body's generated sections and what still needs a `Waived:` line"
+tags = ["work"]
 run = "uv run python python/scripts/pr_sections.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
