@@ -30,7 +30,7 @@ pub enum Kind {
     Dumper,
     /// A windowed passenger rail coach.
     Coach,
-    /// One missile raised on a four-footed launcher.
+    /// An empty raised launch rail on a four-footed mount.
     StaticLauncher,
     /// A flat-hulled tank with a wedge bow.
     WedgeTank,
@@ -762,45 +762,40 @@ impl Draft {
             [0.12, 0.06],
             tan,
         );
-        // The launch rail and its missile, raised toward the nose.
-        let p = |t: f32, up: f32| [0.5, 0.40 + 0.46 * t + up, 0.24 + 0.52 * t];
-        self.rod(p(0.0, 0.0), p(0.86, 0.0), 0.035, 6, tan.darker(0.35));
-        for x in [0.38, 0.62] {
-            self.rod([x, 0.38, 0.62], p(0.62, 0.0), 0.018, 6, tan.darker(0.35));
-        }
+        // The empty launch rail, raised toward the nose: a pale bed between two guide rails.
+        let p = |t: f32, x: f32, up: f32| [x, 0.40 + 0.52 * t + up, 0.24 + 0.54 * t];
         let pale = swatch::WHITE.darker(0.08);
-        self.rod(p(0.02, 0.07), p(0.86, 0.07), 0.055, 10, pale);
-        let (a, b) = (
-            self.b.point_at(p(0.86, 0.07)),
-            self.b.point_at(p(1.02, 0.07)),
-        );
-        self.cone(a, b, 0.055, 10, swatch::RED);
-        for (dx, dy) in [(0.12, 0.0), (-0.12, 0.0), (0.0, 0.16)] {
-            let (root0, root1) = (p(0.03, 0.07), p(0.24, 0.07));
-            let tip = [root0[0] + dx, root0[1] + dy, root0[2]];
-            self.fin([root0, root1, tip], pale.darker(0.25));
-        }
-    }
-
-    /// A cone from the centre `a` of its base to its point `b`, in metres.
-    fn cone(&mut self, a: [f32; 3], b: [f32; 3], radius: f32, sides: usize, colour: Colour) {
-        let d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-        // Only noses that point along the length are asked for, so `x` is always square to them.
-        let n = crate::solid::unit(crate::solid::cross(d, [1.0, 0.0, 0.0]));
-        let base: Vec<[f32; 3]> = (0..sides)
-            .map(|k| {
-                let t = std::f32::consts::TAU * k as f32 / sides as f32;
-                let (s, c) = t.sin_cos();
+        let dark = tan.darker(0.4);
+        let bar = |t: [f32; 2], x: [f32; 2], up: [f32; 2]| {
+            let end = |t: f32| {
                 [
-                    a[0] + radius * c,
-                    a[1] + radius * s * n[1],
-                    a[2] + radius * s * n[2],
+                    p(t, x[0], up[0]),
+                    p(t, x[1], up[0]),
+                    p(t, x[1], up[1]),
+                    p(t, x[0], up[1]),
                 ]
-            })
-            .collect();
-        if let Ok(solid) = Solid::loft(&[base, vec![b; sides]], Caps::Both, SideShading::Faceted) {
-            self.solid(solid, colour);
+                .map(|q| self.b.point_at(q))
+                .to_vec()
+            };
+            Solid::loft(&[end(t[0]), end(t[1])], Caps::Both, SideShading::Faceted)
+        };
+        let parts = [
+            (bar([0.0, 1.0], [0.42, 0.58], [0.0, 0.03]), pale),
+            (bar([0.0, 1.0], [0.40, 0.435], [-0.02, 0.075]), dark),
+            (bar([0.0, 1.0], [0.565, 0.60], [-0.02, 0.075]), dark),
+            (bar([0.0, 0.05], [0.40, 0.60], [0.02, 0.12]), dark),
+            (bar([0.40, 0.45], [0.38, 0.62], [-0.05, -0.005]), dark),
+        ];
+        for (part, ink) in parts {
+            if let Ok(solid) = part {
+                self.solid(solid, ink);
+            }
         }
+        for x in [0.36, 0.64] {
+            let top = if x < 0.5 { 0.42 } else { 0.58 };
+            self.rod([x, 0.38, 0.66], p(0.66, top, -0.01), 0.022, 8, dark);
+        }
+        self.rod(p(0.0, 0.34, 0.0), p(0.0, 0.66, 0.0), 0.04, 8, dark);
     }
 
     /// A thin two-sided triangle between share points.
