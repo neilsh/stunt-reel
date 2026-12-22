@@ -10,7 +10,7 @@ The figures per song (length, tempo, key, use) are in [`music-tracks.md`](music-
 **How to read it.**
 Chords are one per bar of 4/4 at the song's tempo, the triad, seventh, sus4 or diminished chord nearest the bar's pitch classes weighted by sounding time; the bass is the bar's lowest note.
 Form gives bars the same letter when their notes per channel are nearly the same (cosine 0.93 or more); performances are not quantised, so few bars repeat exactly.
-Instruments are the `.XMM` program numbers read as General MIDI names, which is likely the wrong table: the numbers are in MT-32 order ([`xmidi.md` § 3.5](xmidi.md#35-program-numbers)), so take no instrument name or palette remark here at its word.
+Instruments are the `.XMM` program numbers read as General MIDI names, which is likely the wrong table: the numbers appear to be in MT-32 order ([`xmidi.md` § 3.5](xmidi.md#35-program-numbers)), so take no instrument name or palette remark here at its word.
 These are `[Supported Inference]`.
 The **Reading** of each song, its feel and the scenes it suits, is `[Hypothesis]`: no one has listened to a rendering yet.
 A bar list ends with `-` where the song's last bar is silent.

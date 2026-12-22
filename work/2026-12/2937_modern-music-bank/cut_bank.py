@@ -4,7 +4,8 @@ Usage: cut_bank.py --sf2 FluidR3_GM.sf2 --game GAMEDIR [--films DIR] --out BANK.
 
 GAMEDIR holds `RES/MUSIC1.XMA` and `MUSIC2.XMA`; `--films` adds the song copies in every `.ALL`
 under DIR (`.XMM` and `.XMP` among them). The output's presets are numbered by the songs' program
-numbers, which are in Roland MT-32 order, not General MIDI; `MT32_TO_GM` chooses the instrument.
+numbers, read as Roland MT-32 preset numbers, not General MIDI; `MT32_TO_GM` chooses the
+instrument.
 Prints the presets, drum keys, size and SHA-256. The bank is never committed.
 """
 
@@ -44,8 +45,9 @@ MT32_TO_GM = (
     32, 32, 33, 34, 36, 37, 35, 35,
     # 72: flutes 1-2, piccolos 1-2, recorder, pan pipes, saxes 1-2
     73, 73, 72, 72, 74, 75, 64, 65,
-    # 80: saxes 3-4, clarinets 1-2, oboe, english horn, bassoon, harmonica
-    66, 67, 71, 71, 68, 69, 70, 22,
+    # 80: saxes 3-4, clarinets 1-2, oboe, english horn, bassoon, harmonica.
+    # Sax 4 takes the soprano: FluidR3's baritone stops at key 72 and the songs reach 86.
+    66, 64, 71, 71, 68, 69, 70, 22,
     # 88: trumpets 1-2, trombones 1-2, french horns 1-2, tuba, brass section 1
     56, 59, 57, 57, 60, 60, 58, 61,
     # 96: brass section 2, vibraphones 1-2, synth mallet, wind bell, glockenspiel, tube bell,
