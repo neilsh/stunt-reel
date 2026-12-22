@@ -62,12 +62,12 @@ recipe = "vessel"
 seed = 16766
 params = { kind = "riverboat", paint = "white", trim = "navy_grey" }
 
-# 0x4141: olive two-mast brigantine with square sails, a gaff mainsail, jib and bowsprit.
+# 0x4141: wooden two-mast brigantine with a gunport strake, a red sterncastle and pennants.
 [[recipe]]
 id = 0x4141
 recipe = "vessel"
 seed = 16769
-params = { kind = "brigantine", paint = "olive" }
+params = { kind = "brigantine", paint = "wood", trim = "dark_red" }
 
 # 0x414C: open olive rowboat with two oars.
 [[recipe]]

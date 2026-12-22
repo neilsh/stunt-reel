@@ -30,6 +30,9 @@ Blind sheets (`mise run blind-sheet -- draw --tile 160`) over all 17 ids, each r
 - 0x3E26 gained a grey-green hull and a lower, darker bridge without portholes.
 - Round 3: 17 ok.
 - Round 4, after the PR review fixes below (at `27a3fa2`): 17 ok.
+- Round 5, after a test-only change: 16 ok, 0x4141 `too-close`, though it drew as in rounds 1 to 4.
+- Neil asked to vary the brigantine and set full sail; 0x4141 gained a wooden hull with gunports, a red sterncastle, pennants and more canvas.
+- Round 6: 17 ok.
 - Neil's go on the rows is recorded on [#2525](https://github.com/neilsh/stunt-reel/issues/2525#issuecomment-7932047690).
 
 ## Result

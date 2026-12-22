@@ -1,10 +1,11 @@
 //! Junk, sailboat and brigantine builders.
 
 use super::common::{
-    at, box_piece, has, rods_piece, sec, single, taper_piece, transverse_sail, triangle_sail,
-    trim_colour,
+    at, box_piece, has, painted_box, rods_piece, sec, single, taper_piece, transverse_sail,
+    triangle_sail, trim_colour,
 };
 use super::{Feature, Params};
+use crate::parts::bands::Patch;
 use crate::parts::body;
 use crate::prelude::*;
 use crate::solid::facing;
@@ -236,7 +237,8 @@ fn gaff_sail(b: Box3, z: f32, aft: f32) -> (Model, Model) {
     (single(solid, swatch::WHITE), spars)
 }
 
-/// A brigantine with square-rigged foremast, gaff mainsail, jib and bowsprit.
+/// A brigantine under full sail: four bellied square sails forward, a gaff mainsail and topsail
+/// aft, staysails and two jibs, with a gunport strake, glazed sterncastle and masthead pennants.
 pub(super) fn brigantine(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) {
     let paint = p.paint.colour();
     let hull = [
@@ -258,10 +260,9 @@ pub(super) fn brigantine(p: &Params, b: Box3, budget: &mut Budget, built: &mut M
         budget,
         box_piece(b, 0.39, 0.61, 0.16, 0.19, 0.86, 0.92, swatch::DIRT),
     );
-    built.try_add(
-        budget,
-        box_piece(b, 0.34, 0.66, 0.19, 0.23, 0.03, 0.23, swatch::DIRT),
-    );
+    let trim = trim_colour(p, swatch::DARK_RED);
+    built.try_add(budget, sterncastle(b, trim));
+    built.try_add(budget, gunport_strake(b));
     let bowsprit = rods_piece(
         &[(at(b, 0.5, 0.20, 0.78), at(b, 0.5, 0.25, 1.0))],
         0.012 * b.width(),
@@ -272,7 +273,7 @@ pub(super) fn brigantine(p: &Params, b: Box3, budget: &mut Budget, built: &mut M
     let mut sails = Model::new();
     let main_z = 0.31;
     let fore_z = 0.64;
-    for (z, top) in [(main_z, 0.90), (fore_z, 0.96)] {
+    for (z, top) in [(main_z, 0.96), (fore_z, 0.96)] {
         spars.push(rods_piece(
             &[(at(b, 0.5, 0.18, z), at(b, 0.5, top, z))],
             0.012 * b.width(),
@@ -280,9 +281,10 @@ pub(super) fn brigantine(p: &Params, b: Box3, budget: &mut Budget, built: &mut M
         ));
     }
     let tiers = [
-        (0.34, 0.50, 0.27, 0.22, 0.008, 0.012),
-        (0.50, 0.71, 0.44, 0.40, 0.012, 0.020),
-        (0.71, 0.84, 0.25, 0.20, 0.008, 0.012),
+        (0.30, 0.50, 0.42, 0.37, 0.025, 0.035),
+        (0.51, 0.70, 0.46, 0.38, 0.025, 0.055),
+        (0.71, 0.83, 0.34, 0.26, 0.015, 0.040),
+        (0.86, 0.93, 0.22, 0.16, 0.010, 0.025),
     ];
     for (bottom, top, bottom_width, top_width, notch, billow) in tiers {
         sails.push(transverse_sail(
@@ -323,13 +325,93 @@ pub(super) fn brigantine(p: &Params, b: Box3, budget: &mut Budget, built: &mut M
         0.009 * b.width(),
         swatch::DARK_WOOD,
     ));
-    // The jib reaches from high on the foremast to the bowsprit tip and its foot.
+    // The gaff topsail fills the mainmast above the gaff.
     sails.push(triangle_sail(
         b,
         0.505,
-        [[0.84, fore_z], [0.24, 0.98], [0.23, 0.82]],
+        [[0.68, main_z], [0.76, 0.13], [0.90, main_z]],
         swatch::WHITE,
     ));
+    // Two jibs run down to the bowsprit, a hair apart so they never share a plane.
+    for (x, corners) in [
+        (0.495, [[0.76, fore_z], [0.24, 0.93], [0.23, 0.76]]),
+        (0.515, [[0.92, fore_z], [0.26, 1.0], [0.40, 0.84]]),
+    ] {
+        sails.push(triangle_sail(b, x, corners, swatch::WHITE));
+    }
+    // Staysails fill the gap between the masts.
+    for corners in [
+        [[0.60, fore_z - 0.01], [0.24, 0.58], [0.30, 0.36]],
+        [[0.84, fore_z - 0.01], [0.62, 0.60], [0.70, 0.34]],
+    ] {
+        sails.push(triangle_sail(b, 0.49, corners, swatch::WHITE));
+    }
     built.try_add(budget, spars);
     built.try_add(budget, sails);
+    built.try_add(
+        budget,
+        box_piece(b, 0.43, 0.57, 0.835, 0.855, 0.61, 0.67, swatch::WOOD),
+    );
+    let mut pennants = triangle_sail(
+        b,
+        0.5,
+        [[0.99, main_z], [0.96, main_z - 0.13], [0.93, main_z]],
+        trim,
+    );
+    pennants.push(triangle_sail(
+        b,
+        0.5,
+        [[1.0, fore_z], [0.97, fore_z - 0.13], [0.94, fore_z]],
+        trim,
+    ));
+    built.try_add(budget, pennants);
+}
+
+/// The raised stern cabin, glazed on every side under a plank roof.
+fn sterncastle(b: Box3, colour: Colour) -> Model {
+    let windows = [Patch::new([0.12, 0.40, 0.88, 0.72], swatch::GLASS)];
+    let mut castle = painted_box(b, [0.31, 0.69, 0.19, 0.30, 0.03, 0.23], colour, &windows);
+    castle.push(box_piece(
+        b,
+        0.29,
+        0.71,
+        0.30,
+        0.32,
+        0.02,
+        0.24,
+        swatch::DIRT,
+    ));
+    castle
+}
+
+/// A cream strake down each side of the hull, with a row of dark gunports.
+fn gunport_strake(b: Box3) -> Model {
+    let mut model = Model::new();
+    for (x0, x1) in [(0.285, 0.305), (0.695, 0.715)] {
+        model.push(box_piece(
+            b,
+            x0,
+            x1,
+            0.09,
+            0.13,
+            0.18,
+            0.78,
+            swatch::WHITE.darker(0.1),
+        ));
+    }
+    for z in [0.26, 0.38, 0.50, 0.62, 0.70] {
+        for (x0, x1) in [(0.275, 0.30), (0.70, 0.725)] {
+            model.push(box_piece(
+                b,
+                x0,
+                x1,
+                0.095,
+                0.125,
+                z,
+                z + 0.035,
+                swatch::BLACK,
+            ));
+        }
+    }
+    model
 }

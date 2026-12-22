@@ -175,8 +175,8 @@ mod tests {
             ),
             (
                 "brigantine",
-                r#"{ kind = "brigantine", paint = "olive" }"#,
-                Paint::Olive.colour(),
+                r#"{ kind = "brigantine", paint = "wood", trim = "dark_red" }"#,
+                Paint::Wood.colour(),
             ),
             (
                 "rowboat",
