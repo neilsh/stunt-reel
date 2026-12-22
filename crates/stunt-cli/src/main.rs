@@ -25,6 +25,7 @@
 //!   widen a wider page's view (Hor+).
 
 mod assets;
+mod cad_export;
 mod config;
 mod export;
 mod film_catalogue;
@@ -107,6 +108,7 @@ fn dispatch(subcommand: Option<&str>, args: impl Iterator<Item = String>) -> Opt
         Some("shape-boxes") => report(shape_boxes::run(args)),
         Some("shape-catalog") => report(shape_catalog::run(args)),
         Some("export-gltf") => report(export::run(args)),
+        Some("cad-export") => report(cad_export::run(args)),
         _ => return None,
     };
     Some(code)

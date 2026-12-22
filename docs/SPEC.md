@@ -88,7 +88,8 @@ Each phase's scope and status: [`phased-delivery.md`](phased-delivery.md).
     World decal outlines are a line list, which wgpu cannot bias, so they compare `GreaterEqual` unbiased and can lose pixels to a base in their plane.
     An actor's ground shadow goes through this pass, flattened 1 mm above the ground.
     With a perspective camera, the parity look paints an actor's decals at their list place in its draw, through the same biased pipeline, so the bias settles only ties with other objects ([ADR 0066][adr0066]); the Modern and Diagnostic looks keep this pass.
-  * *glTF 2.0 export:* core glTF 2.0 has no depth bias or draw order, so `stunt-gltf` alone moves decal vertices $\epsilon = 0.001\text{ m}$ toward their front normal: $\mathbf{v}' = \mathbf{v} + 0.001\hat{\mathbf{n}}$.
+  * *glTF 2.0 export:* core glTF 2.0 has no depth bias or draw order, so `stunt-gltf` moves decal vertices $\epsilon = 0.001\text{ m}$ toward their front normal: $\mathbf{v}' = \mathbf{v} + 0.001\hat{\mathbf{n}}$.
+    `cad-export` uses 0.2% of the largest extent.
   * *Flat ground (`wgpu` Engine):* the ocean quad below the ground plane `y = base_y`, the `MAP.BIN` patches flat on it and the prop triangles within 0.1 m of it draw outside the depth-bias pass, first and in walk order (which follows `PLAYONE`'s painter order only in part), each slice replacing what is under it while writing depth ([ADR 0045](adr/0045-flat-ground-is-painted-in-walk-order.md)).
 
 #### [I6] Visual Parity Acceptance Thresholds & VGA 1:1.2 Aspect Ratio Correction
