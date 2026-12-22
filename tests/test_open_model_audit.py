@@ -330,14 +330,34 @@ def test_a_recipe_another_recipe_imports_selects_both(repo: Repo, tmp_path: Path
 
 
 @pytest.mark.parametrize(
-    "use",
-    ["use crate::recipes::building::Mass;", "use crate::{building, colour::Colour};"],
-    ids=["path", "reexport"],
+    ("file", "use"),
+    [
+        ("parts/roof.rs", "use crate::recipes::building::Mass;"),
+        ("parts/roof.rs", "use crate::{building, colour::Colour};"),
+        ("solid.rs", "use super::building::Mass;"),
+        ("solid.rs", "use super::{building};"),
+        ("parts/mod.rs", "use super::building::Mass;"),
+        ("parts/roof.rs", "use super::super::building::Mass;"),
+        ("parts/roof.rs", "use crate::{\n    // one; two\n    building,\n};"),
+        ("parts/roof.rs", "use crate::*;\nuse building::Mass;"),
+        ("parts/roof.rs", "use crate::recipes as shapes;"),
+    ],
+    ids=[
+        "path",
+        "reexport",
+        "root-super",
+        "root-super-group",
+        "folder-super",
+        "super-super",
+        "comment-in-group",
+        "glob",
+        "renamed",
+    ],
 )
 def test_a_recipe_a_shared_file_imports_counts_as_shared_code(
-    repo: Repo, tmp_path: Path, use: str
+    repo: Repo, tmp_path: Path, file: str, use: str
 ) -> None:
-    repo.commit({f"{SRC}/parts/roof.rs": f"{use}\n"})
+    repo.commit({f"{SRC}/{file}": f"{use}\n"})
     manifest = select(repo, {f"{SRC}/recipes/building/mod.rs": "// building 2\n"}, tmp_path)
     assert selected(manifest) == {
         0x1100: ["shared"],

@@ -274,11 +274,25 @@ def load_snapshot(rev: str, into: Path) -> Snapshot:
 
 
 def _named(text: str, roots: str, modules: set[str]) -> set[str]:
-    """The ``modules`` that ``text`` names by a path from one of ``roots``."""
+    """The ``modules`` that ``text`` names by a path from one of ``roots``, or bare beside a glob
+    of one; all of them when it renames ``crate`` or ``recipes``."""
+    # A ``;`` in a comment ends no ``use`` group.
+    text = re.sub(r"//[^\n]*", lambda comment: comment[0].replace(";", ""), text)
+    group = r"\{(?:[^;]*?(?<![:\w]))?"
+    renamed = rf"\b(?:crate|recipes)(?:::{group}self)?\s+as\s+\w+\s*[;,}}]"
+    if re.search(renamed, text):
+        return set(modules)
+    globbed = re.search(rf"\b(?:{roots})::(?:{group})?\*", text)
     return {
         module
         for module in modules
-        if re.search(rf"\b(?:{roots})::(?:{module}\b|\{{[^;]*?(?<![:\w]){module}\b)", text)
+        if re.search(rf"\b(?:{roots})::(?:{group})?{module}\b", text)
+        # Bare, a name ``text`` declares with ``mod`` is its own submodule.
+        or (
+            globbed
+            and re.search(rf"(?<![:\w]){module}::", text)
+            and not re.search(rf"\bmod\s+{module}\b", text)
+        )
     }
 
 
@@ -286,7 +300,8 @@ def _recipe_imports(rev: str) -> tuple[dict[str, set[str]], set[str]]:
     """Each module of ``rev``'s recipes folder with the sibling modules it names, and the modules
     that stunt-gen files outside them name, :data:`REGISTRIES` aside."""
     texts: dict[str, str] = {}
-    outside: list[str] = []
+    borrowed: set[str] = set()
+    outside: list[tuple[str, str]] = []
     for path in _paths("ls-tree", "-r", "-z", "--name-only", rev, "--", STUNT_GEN_SRC):
         if path in REGISTRIES:
             continue
@@ -294,7 +309,7 @@ def _recipe_imports(rev: str) -> tuple[dict[str, set[str]], set[str]]:
         module = path[len(RECIPES) :].split("/")[0].removesuffix(".rs") if inside else "mod"
         text = _git("show", f"{rev}:{path}")
         if module == "mod":
-            outside.append(text)
+            outside.append((path, text))
         else:
             texts[module] = texts.get(module, "") + text
     modules = set(texts)
@@ -302,8 +317,11 @@ def _recipe_imports(rev: str) -> tuple[dict[str, set[str]], set[str]]:
         module: _named(text, "crate|recipes|super", modules - {module})
         for module, text in texts.items()
     }
-    # ``super::`` outside the recipes folder names no recipe.
-    return imports, _named("\n".join(outside), "crate|recipes", modules)
+    for path, text in outside:
+        # ``super`` is the crate root in a top-level module; deeper, ``super::super`` reaches it.
+        top = "/" not in path.removeprefix(STUNT_GEN_SRC).removesuffix("/mod.rs")
+        borrowed |= _named(text, f"crate|recipes|{'super' if top else 'super::super'}", modules)
+    return imports, borrowed
 
 
 def read_edits(changed: list[str], rev: str, recipes: set[str]) -> Edits:
