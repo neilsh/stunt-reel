@@ -203,7 +203,7 @@ def test_finer_walk_handles_gleaf_posxz_ground_and_planes() -> None:
             0x20: _posxz(2, 3, 0x30),
             0x30: _ground(0x40, 0x50),
             0x40: _leaf(0x0701),
-            0x50: _two(0x60, 0x70),
+            0x50: [6, 0x60, 0x70, 0],  # SP_XPLANE
             0x60: _leaf(0x0702),
             0x70: _leaf(0x0703),
         }
