@@ -641,7 +641,7 @@ def require_builds(
         raise ReferenceCaptureError(
             f"the MAKEONE build of the {slug} archive cannot be determined, but the row [{name}] "
             f"of {parity_layout.REFERENCES_FILE.as_posix()} names {named.makeone}; "
-            "make the archive with make-all, or restore its manifest"
+            "make the archive with film:archive make, or restore its manifest"
         )
     for field, used in (("playone", playone), ("makeone", makeone)):
         wanted = getattr(named, field)

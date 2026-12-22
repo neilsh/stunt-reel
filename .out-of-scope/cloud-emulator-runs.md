@@ -1,6 +1,6 @@
 # DOSBox-X in a cloud session
 
-A cloud session runs dosbox-automation, so `capture-ref` and `make-all` work there ([`docs/cloud-sessions.md` § Running the emulator](../docs/cloud-sessions.md#running-the-emulator)).
+A cloud session runs dosbox-automation, so `capture-ref` and `film:archive make` work there ([`docs/cloud-sessions.md` § Running the emulator](../docs/cloud-sessions.md#running-the-emulator)).
 DOSBox-X (`debug-x`) does not: its pinned `dosbox-x-v2026.10.01` release ships no Linux binary, so Linux would need a source build with the debugger link.
 `play` stays local because a person watches it.
 

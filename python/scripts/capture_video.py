@@ -37,7 +37,7 @@ def parse_args() -> argparse.Namespace:
         type=data_path_arg,
         default=dataroot.DEFAULT_FILM,
         help=(
-            "the film's .FLM file; its .ALL is the sibling or one stored by make-all (a film "
+            "the film's .FLM file; its .ALL is the sibling or one stored by film:archive make (a film "
             "with neither is refused); it is staged alone into "
             f"<data root>/{parity_layout.stage_root().as_posix()}/<name>-<session>/ "
             f"(default %(default)s)"

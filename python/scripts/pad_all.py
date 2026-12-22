@@ -15,7 +15,7 @@ Chunks are written in ascending id order, as every shipped archive is (``linking
 Prints the SHA-256 of OWN and OUT, how many chunks and bytes were added, and the bytes `PLAYONE`'s
 id index takes for OUT (``research/playone-exe/film-load.md`` section 2). OUT must not exist.
 
-Usage: ``mise run pad-all -- OWN.ALL -o OUT.ALL (--add-from SOURCE.ALL | --inert COUNT BYTES)
+Usage: ``mise run film:archive -- pad OWN.ALL -o OUT.ALL (--add-from SOURCE.ALL | --inert COUNT BYTES)
 [--first-id 0xF001] [--fill 0x00]``
 """
 
@@ -114,9 +114,9 @@ def _refuse(message: str) -> int:
     return 2
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     """Write the padded archive; 0 when written, 2 when refused."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
     parser.add_argument("own", type=Path, metavar="OWN.ALL", help="the film's own archive")
     parser.add_argument("-o", "--output", type=Path, required=True, help="archive to write")
     arm = parser.add_mutually_exclusive_group(required=True)

@@ -27,7 +27,7 @@ Method: [`method.md`](../measurement/method.md); score history: journal entries,
   FreeFlight `sifilm.cpp` assigns `rot_bam[0]` and `[1]` to X and Z, the reverse of ours, but CTRY's -14 and +2 degrees stay near level under either reading.
   **The shape data.**
   `0x7F37` decodes with the wheels at the top of its `[I1]` box (y up to 0.64 m), the rudder at 0.12 to 0.27 m and the wing tips drooping.
-  A side-view census of the 55 stock `0x7Fxx` shapes in the superset (`mise run superset-all`; nose at +z in every one) finds 14 inverted, with the fin, canopy, gondola or gear on the wrong side: biplanes `0x7F19`, `0x7F2A`, `0x7F36`, `0x7F37`, `0x7F38`, jets and transports `0x7F02`, `0x7F0F`, `0x7F10`, `0x7F20`, `0x7F23`, `0x7F27`, `0x7F30`, `0x7F35`, and the blimp `0x7F22` with its gondola on top.
+  A side-view census of the 55 stock `0x7Fxx` shapes in the superset (`mise run film:archive -- superset`; nose at +z in every one) finds 14 inverted, with the fin, canopy, gondola or gear on the wrong side: biplanes `0x7F19`, `0x7F2A`, `0x7F36`, `0x7F37`, `0x7F38`, jets and transports `0x7F02`, `0x7F0F`, `0x7F10`, `0x7F20`, `0x7F23`, `0x7F27`, `0x7F30`, `0x7F35`, and the blimp `0x7F22` with its gondola on top.
   `0x7F18` and `0x7F21` are unclear.
   Upright: `0x7F0A`, `0x7F0D`, `0x7F11`, `0x7F17`, `0x7F1E`, `0x7F1F`, `0x7F26`, `0x7F2B`, `0x7F2C`, and every shape whose display list opens with `OP_IPG` (2,153 stock shapes).
   All the inverted ones open with `OP_VECTORS` (297 shapes), but so do upright jets, flags, vehicles and buildings, so the first opcode does not decide it.

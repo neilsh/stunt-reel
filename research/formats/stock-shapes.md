@@ -22,7 +22,7 @@ _Source: [2026-12-01: the first catalog of the ten vault films](../../work/2026-
 
 ## 2. Method
 
-- **Shapes**: every `RES` item an archive would name `MODEL_%04X.SOD` (the set `mise run superset-all` links), with its file, region number (`#N`, item minus one, as [`res.md`](res.md) numbers regions) and, for prop files, its name string.
+- **Shapes**: every `RES` item an archive would name `MODEL_%04X.SOD` (the set `mise run film:archive -- superset` links), with its file, region number (`#N`, item minus one, as [`res.md`](res.md) numbers regions) and, for prop files, its name string.
 - **Kinds**: the polygon instructions of one lenient walk of the shape, as `stuntreel sod-trace` prints it: flat `POLYZ`, Gouraud `GVPOLY` and `GVPOLY16`, the five `SHADE` forms, `SPHERE`, `PERFDISK`, `BLOCK`, and `ZLINETO` with `DOT`.
   A subroutine run twice counts twice, and a branch not taken counts nothing.
 - **Colour families**: every triangle of the decoded shape, every level of detail and state included, counted by its first vertex's palette index in the eleven families of § 3.1, its 32-level composite ramps kept whole; a family under 5 % is left out.

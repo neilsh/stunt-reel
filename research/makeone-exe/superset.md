@@ -15,7 +15,7 @@ What the linker puts in a film's own archive is in [`linking.md`](linking.md).
 Our renderer takes nothing from a `.ALL` but its shapes ([`scene/shapes.rs`](../../crates/stunt-core/src/scene/shapes.rs) `decode_archive_shapes`).
 It builds the palette from film variables, and it reads the scenery, anchors and font from loose files.
 So the item selection of [`linking.md`](linking.md) section 4 matters to `PLAYONE`, not to us.
-[`superset_all.py`](../../python/scripts/superset_all.py) (`mise run superset-all`) builds one archive holding every item of every `RES\` file with `res_index` below `0x80`: 17 files, 2,669 chunks, 4,193,452 bytes, about 1.28 MB with zstd -19.
+[`superset_all.py`](../../python/scripts/superset_all.py) (`mise run film:archive -- superset`) builds one archive holding every item of every `RES\` file with `res_index` below `0x80`: 17 files, 2,669 chunks, 4,193,452 bytes, about 1.28 MB with zstd -19.
 Both demo archives are subsets of it: `stuntreel link extract` of `CTRY.ALL` and `INTRO.ALL` against `corpus/stuntisl` succeeds.
 
 We rendered each film with its demo archive and again with the superset, then scored both against the reference captures:
@@ -82,7 +82,7 @@ _Source: [2026-12-02: where `--game`'s extra start-up goes, and decoding only pl
 `[Bounded Observation]`, `CTRY.FLM` and `TOD.FLM` (`corpus/stuntisl/VAULT`), run 2026-11-09 at `4f5f8e59`.
 
 `PLAYONE.EXE` played the superset in place of each film's own `make-all` archive, every archive with its sound chunks stubbed ([ADR 0043](../../docs/adr/0043-captures-play-with-the-archives-sound-samples-stubbed.md)) so that replays repeat.
-`superset-all --with-palettes` adds the two palette items of [`linking.md`](linking.md) section 1, `0x801E` and `0x8042` from `SPRITES.RES` (index 128), which the superset otherwise leaves out with every file of `res_index` `0x80` or more.
+`film:archive superset --with-palettes` adds the two palette items of [`linking.md`](linking.md) section 1, `0x801E` and `0x8042` from `SPRITES.RES` (index 128), which the superset otherwise leaves out with every file of `res_index` `0x80` or more.
 Without them the ground drew in purple and green (TOD, 2026-11-07); with them every paired page's palette is byte-equal to the own archive's.
 
 Some pages still differ.
