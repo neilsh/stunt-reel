@@ -282,7 +282,8 @@ The owner raised [`NOTICE.md`](../../NOTICE.md#illustrative-comparison-images-an
 
 The `lint-secrets` hook runs gitleaks, with its default rules and [`.gitleaks.toml`](../../.gitleaks.toml), over the working tree on every commit.
 prek sets unstaged edits aside, so a tracked file shows its staged content, and an untracked file outside the skipped paths is scanned too, so a secret in one also fails the commit.
-It reads no git history, and `gitleaks dir` does not read `.gitignore`, so the config repeats the ignored paths; [`tests/test_secret_scan.py`](../../tests/test_secret_scan.py) fails a config that skips a tracked file or misses an ignored directory of the root `.gitignore`.
+It reads no git history, and `gitleaks dir` does not read `.gitignore`, so the config skips the ignored directories and some of the ignored files (an ignored file it does not name is scanned); [`tests/test_secret_scan.py`](../../tests/test_secret_scan.py) fails a config that skips a tracked file or misses an ignored directory of the root `.gitignore`.
+It allows each false positive by one file and one text.
 The default rules carry their own path allowlist, which skips images, `.bin` fixtures and `package-lock.json` files among others, and gitleaks follows no symlink.
 `detect-private-key` stays.
 

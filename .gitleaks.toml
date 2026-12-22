@@ -1,14 +1,15 @@
 # gitleaks' config for `mise run lint-secrets`: its default rules over the working tree (#2614).
-# `gitleaks dir` does not read .gitignore, so the paths below repeat the ignored ones; a path is
-# relative to the repository root. A name that a tracked directory also uses is anchored to the
-# root (tests/fixtures holds a `capture/`). tests/test_secret_scan.py fails a tracked file these
-# paths skip, and a .gitignore directory they miss.
+# `gitleaks dir` does not read .gitignore, so the paths below cover the ignored directories and
+# some of the ignored files; a path is relative to the repository root. A name that a tracked
+# directory also uses is anchored to the root (tests/fixtures holds a `capture/`).
+# tests/test_secret_scan.py fails a tracked file these paths skip, and a directory of the root
+# .gitignore they miss.
 
 [extend]
 useDefault = true
 
 [[allowlists]]
-description = "Git's own directory and the paths .gitignore leaves out"
+description = "Git's own directory, ignored directories and some ignored files"
 paths = [
   '''^\.git(/|$)''',
   # Build outputs, environments and tool caches, at any depth.
@@ -21,26 +22,35 @@ paths = [
   '''^\.claude/(worktrees(/|$)|settings\.local\.json$)''',
   '''^\.agents/(worktrees|teamwork)(/|$)''',
   '''(^|/)\.?mise\.local\.toml$''',
-  # The corpus (all but corpus/*.md), captures, logs and executables.
+  # The corpus's subdirectories and extensionless files, captures, logs and executables.
   '''^corpus/[^/]+/''',
   '''^corpus/[^/.]+$''',
   '''^(capture|captures|captures-video)(/|$)''',
   '''\.(log|exe)$''',
 ]
 
-# The default rules' false positives in the tree: a package checksum, a test's keyword arguments
-# and a `DBG_*` setting a dated record quotes. Each needs its file and its text.
+# The default rules' false positives in the tree. gitleaks pairs every path of an allowlist with
+# every regex in it, so each gets its own block: that file, and a line holding that text.
 [[allowlists]]
+description = "The lavapipe package's checksum"
 condition = "AND"
 targetRules = ["generic-api-key"]
-paths = [
-  '''^\.claude/cloud-setup\.sh$''',
-  '''^tests/test_parity_agreement\.py$''',
-  '''^work/2026-12/1751_actor-painter-adoption/plan\.md$''',
-]
+paths = ['''^\.claude/cloud-setup\.sh$''']
 regexTarget = "line"
-regexes = [
-  '''LAVAPIPE_DEB_SHA256=[0-9a-f]{64}''',
-  '''flips=self\.lavapipe_flips, ticks=self\.lavapipe_ticks''',
-  '''`DBG_ACTOR_PAINT=0`''',
-]
+regexes = ['''LAVAPIPE_DEB_SHA256=[0-9a-f]{64}''']
+
+[[allowlists]]
+description = "A test's keyword arguments"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^tests/test_parity_agreement\.py$''']
+regexTarget = "line"
+regexes = ['''flips=self\.lavapipe_flips, ticks=self\.lavapipe_ticks''']
+
+[[allowlists]]
+description = "A `DBG_*` setting a dated record quotes"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''^work/2026-12/1751_actor-painter-adoption/plan\.md$''']
+regexTarget = "line"
+regexes = ['''`DBG_ACTOR_PAINT=0`''']
