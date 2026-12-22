@@ -68,8 +68,8 @@ The rules that matter operationally:
   Dependabot's alerts stay on and Renovate raises the fix PRs from them; Dependabot's own version and security updates are off, so one bot writes lock files and one raises advisories.
 
 Three conventions keep the pins honest.
-A **pin** is what gets installed ([`mise.toml`](../mise.toml) `[tools]`, [`rust-toolchain.toml`](../rust-toolchain.toml)), and only a pin may move automatically.
-A **floor** is the minimum the project claims (`rust-version = "1.100"`, `requires-python = ">=3.15"`), and moving one is a deliberate act after `msrv` proves it.
+A **pin** is what gets installed ([`mise.toml`](../mise.toml) `[tools]`, [`rust-toolchain.toml`](../rust-toolchain.toml)), and only a pin, or the uv floor that follows one, may move automatically.
+A **floor** is the minimum the project claims (`rust-version = "1.100"`, `requires-python = ">=3.15"`), and moving one is a deliberate act after `msrv` proves it (the uv floor, which follows its pin, excepted).
 A **target** is what ruff and mypy assume, which Renovate cannot see, so a pin moves only when its targets move with it (mypy's target equals the pin; ruff's may trail it by one minor between an upgrade PR and its apply-ruff PR).
 The **interpreter** the gate runs on is the pin's minor: `python-preference` keeps uv on the Python mise puts on PATH, and only a `uv` run outside `mise` against a different PATH interpreter drifts from it.
 [`tests/test_toolchain_pins.py`](../tests/test_toolchain_pins.py) fails the gate if a pin, a floor, a target and the running interpreter drift apart — and that test is what lets the compiler stay declared in two files at all: `rust-toolchain.toml` resolves (rustup reports the active toolchain overridden by it) while `mise.toml` installs, so the two are one Renovate group and the test proves them equal.

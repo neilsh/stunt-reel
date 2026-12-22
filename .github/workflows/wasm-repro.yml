@@ -51,7 +51,7 @@ jobs:
           # the site needs (no bun, no SBOM tool) is used.
           install_args: python rust
       # wasm-bindgen's CLI, built from crates.io at the version Cargo.toml pins the crate to,
-      # as in pages.yml; tests/test_toolchain_pins.py holds both copies to that pin.
+      # as in pages.yml; tests/test_toolchain_pins.py checks that both read it from there.
       - name: Read the wasm-bindgen pin from Cargo.toml
         id: wasm-bindgen-pin
         working-directory: repro-a

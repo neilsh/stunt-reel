@@ -8,9 +8,9 @@ version appears as a pin (`mise.toml`), a floor (`requires-python`), two targets
 it may not, and targets that follow the pin (mypy's equals it; ruff's may trail it by one minor
 until the apply-ruff PR); this is what makes the split enforceable instead of aspirational.
 
-CI reads the cargo tool and wasm-bindgen versions from `mise.toml` and `Cargo.toml`. What it
-still repeats (the MSRV job, the mise release, lavapipe and LLVM, the uv floor, the Kaitai
-compiler's three files) is asserted equal to the file that owns it.
+CI reads the cargo tool and wasm-bindgen versions from `mise.toml` and `Cargo.toml`. The copies
+that remain (the MSRV job, the mise release, lavapipe and LLVM, the uv floor, the Kaitai
+compiler's three files) are asserted equal to the file that owns them.
 """
 
 from __future__ import annotations
