@@ -2,7 +2,7 @@
 //! spikes, rock scatters, lawns, road lines, camo patches, hedge walls and a striped plate, each a table of pieces laid out as the top-view sheet
 //! shows the original (see [`super::scenery::turn`]).
 
-use super::scenery::{BLUE, LAWN, PERIWINKLE, SAGE, SLAB, line, turn};
+use super::scenery::{BLUE, LAWN, SAGE, SLAB, line, turn};
 use super::{
     HANGAR_OLIVE, OpenModelMesh, Paint, ROOF_DARK, WALL_BRICK, WALL_GREY, WALL_TAN, WALL_WHITE, tri,
 };
@@ -156,14 +156,6 @@ const TABLE: &[(&str, &[Piece])] = &[
         ],
     ),
     (
-        "scenery:wedge:slate",
-        &[
-            Slab(rect!(0.0, 0.0, 1.0, 0.34), 0.0, 1.0, 1.0, PERIWINKLE),
-            Slab(rect!(0.0, 0.34, 1.0, 0.67), 0.0, 0.66, 1.0, PERIWINKLE),
-            Slab(rect!(0.0, 0.67, 1.0, 1.0), 0.0, 0.33, 1.0, PERIWINKLE),
-        ],
-    ),
-    (
         "scenery:spikes:0",
         &[
             Spike([0.15, 0.2], 0.12, 1.0, 0.05, SCRUB),
@@ -254,26 +246,6 @@ const TABLE: &[(&str, &[Piece])] = &[
             ),
             Line(&[[0.04, 0.02], [0.67, 0.02]], 0.01, ROOF_DARK),
             Line(&[[0.35, 0.98], [0.98, 0.98]], 0.01, ROOF_DARK),
-        ],
-    ),
-    (
-        "scenery:hills:crossroads",
-        &[
-            Slab(rect!(0.02, 0.0, 0.98, 0.45), 0.0, 1.0, 0.3, LEAF),
-            Slab(rect!(0.02, 0.55, 0.98, 1.0), 0.0, 1.0, 0.3, LEAF),
-            Line(&[[0.5, 0.0], [0.5, 1.0]], 0.02, ROAD),
-            Line(&[[0.0, 0.47], [1.0, 0.47]], 0.012, ROAD),
-            Line(&[[0.0, 0.53], [1.0, 0.53]], 0.012, ROAD),
-        ],
-    ),
-    (
-        "scenery:hills:crossroads:2",
-        &[
-            Slab(rect!(0.02, 0.0, 0.8, 0.45), 0.0, 1.0, 0.3, LEAF),
-            Slab(rect!(0.15, 0.55, 0.95, 1.0), 0.0, 1.0, 0.3, LEAF),
-            Line(&[[0.5, 0.0], [0.5, 1.0]], 0.02, ROAD),
-            Line(&[[0.0, 0.47], [1.0, 0.47]], 0.012, ROAD),
-            Line(&[[0.0, 0.52], [1.0, 0.48]], 0.012, ROAD),
         ],
     ),
     (

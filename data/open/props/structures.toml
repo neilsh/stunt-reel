@@ -154,6 +154,11 @@ solid = true
 generator = "stadium:seats"
 
 [[prop]]
+id = 0x0268
+solid = true
+generator = "stadium:seats"
+
+[[prop]]
 id = 0x026C
 solid = true
 

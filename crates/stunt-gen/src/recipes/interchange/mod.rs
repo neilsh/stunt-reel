@@ -1,8 +1,9 @@
-//! The interchange recipe: slip quadrants and diagonal hill fragments.
+//! The interchange recipe: slip quadrants, diagonal hill fragments and a whole crossing.
 //!
 //! The slip quadrant (#2337) is a slip road climbing a grass bank to a railed bridge over a
 //! local road, with a branch bank peeling away and flat edge roads on the ground. The
-//! diagonal fragments (#2330, in `diagonal`) are two hills joined across a gap.
+//! diagonal fragments (#2330, in `diagonal`) are two hills joined across a gap. The crossing
+//! (#2345, in `crossing`) is the whole interchange seen as one piece.
 //!
 //! Every value is chosen by eye from the prop's box shape; nothing is read from the game
 //! faces. In the slip quadrant, the short side `S` of the box sets every width in metres.
@@ -15,7 +16,7 @@
 //! railing that still leaves room for the flat roads), then the flat roads, then the marks,
 //! which the shipped rows' budgets leave no room for. Between the two plateau stations the
 //! slip road has no bank under it: that span is a bridge over the local road. The diagonal
-//! kinds' order is `diagonal::draw`'s.
+//! kinds' order is `diagonal::draw`'s, and the crossing's `crossing::draw`'s.
 
 use serde::Deserialize;
 
@@ -23,6 +24,7 @@ use crate::parts::railing::{Railing, railing};
 use crate::parts::ramp::{Bank, Flanks, Marks, Station, bank, road, road_marks};
 use crate::prelude::*;
 
+mod crossing;
 mod diagonal;
 
 /// The interchange recipe.
@@ -41,6 +43,8 @@ pub enum Kind {
     TrussRoad,
     /// The two hills joined only by a thin cable.
     Cable,
+    /// Two hills either side of a gap, a road bridging it and four slip roads leaving it.
+    Crossing,
 }
 
 /// What an interchange row says.
@@ -176,6 +180,7 @@ impl Recipe for Interchange {
             Kind::Road | Kind::TrussRoad | Kind::Cable => {
                 diagonal::draw(p.kind, &frame, &mut budget, m);
             }
+            Kind::Crossing => crossing::draw(&frame, &mut budget, m),
         }
         // Not `ground_swatches`: the cable kind's cable is `ASPHALT`.
         m.ground(GroundKind::Grass, |c| {
@@ -186,7 +191,9 @@ impl Recipe for Interchange {
 
     fn check(p: &Params) -> Result<(), RecipeError> {
         match p.kind {
-            Kind::SlipQuadrant | Kind::Road | Kind::TrussRoad | Kind::Cable => Ok(()),
+            Kind::SlipQuadrant | Kind::Road | Kind::TrussRoad | Kind::Cable | Kind::Crossing => {
+                Ok(())
+            }
         }
     }
 }
