@@ -17,7 +17,11 @@ placements = [
   { model = "kenney/Retro Urban Kit/Models/GLB format/wall-a-detail-painted.glb", min = [1.95, 0, 1.325], max = [2.3, 1.6, 2.3] },
 ]
 
-# A vehicle with no generator.
+# Two vehicles with no generator.
+[[asset]]
+id = 0x4142
+models = ["kenney/Car Kit/Models/GLB format/police.glb"]
+
 [[asset]]
 id = 0x4111
 models = ["kenney/Car Kit/Models/GLB format/delivery.glb"]
