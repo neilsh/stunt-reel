@@ -1,7 +1,14 @@
-//! Hot-air balloons (#2355): a shaded envelope in one of six patterns of our own, over a mouth
+//! Hot-air balloons (#2355): a shaded envelope in one of eight patterns of our own, over a mouth
 //! collar, four ropes, a burner and a wicker basket.
 //!
 //! The envelope's outline, the patterns and the order of their colours are our own, chosen by eye.
+
+// On the module, as the lint fires inside serde's derive. `Rainbow {}` keeps its braces because a
+// unit variant of a tagged enum accepts unknown keys.
+#![expect(
+    clippy::empty_enums,
+    reason = "serde's derive for the field-less `Rainbow {}`"
+)]
 
 use std::f32::consts::{PI, TAU};
 
@@ -32,6 +39,14 @@ pub enum Paint {
     Red,
     /// School-bus yellow.
     Yellow,
+    /// Orange.
+    Orange,
+    /// Leaf green.
+    Green,
+    /// Royal blue.
+    Blue,
+    /// Violet.
+    Violet,
 }
 
 /// What a balloon row says: its pattern and the colour of each of the pattern's roles.
@@ -86,6 +101,16 @@ pub enum Params {
         /// The dots.
         second: Paint,
     },
+    /// Twelve upright gores in two colours by turns.
+    Stripes {
+        /// The front gore and every other one from it.
+        first: Paint,
+        /// The gores between those.
+        second: Paint,
+    },
+    /// Twelve upright gores running red, orange, yellow, green, blue and violet from left to
+    /// right, twice round.
+    Rainbow {},
 }
 
 /// Coral pink: no swatch is pink; the island palette draws it as a pink-leaning red.
@@ -94,6 +119,10 @@ const PINK: Colour = Colour::rgb(236, 96, 130);
 const MAROON: Colour = Colour::rgb(124, 34, 52);
 /// Tan: the fabric's warm tan, between the wood and dirt swatches.
 const TAN: Colour = Colour::rgb(196, 160, 104);
+/// Orange: no swatch is orange.
+const ORANGE: Colour = Colour::rgb(240, 140, 50);
+/// Violet: no swatch is violet; deep enough to take the island palette's one violet entry.
+const VIOLET: Colour = Colour::rgb(96, 60, 138);
 
 /// The envelope's profile from crown to mouth, each a radius as a share of the half width and a
 /// height as a share of the box.
@@ -125,6 +154,10 @@ impl Paint {
             Self::Tan => TAN,
             Self::Red => swatch::RED,
             Self::Yellow => swatch::YELLOW,
+            Self::Orange => ORANGE,
+            Self::Green => swatch::GREEN,
+            Self::Blue => swatch::DARK_BLUE,
+            Self::Violet => VIOLET,
         }
     }
 }
@@ -158,7 +191,9 @@ impl Params {
     /// The pattern's columns around and rows from crown to mouth.
     const fn grid(self) -> (u32, u32) {
         match self {
-            Self::Swirl { .. } | Self::Chevron { .. } => (24, 14),
+            Self::Swirl { .. } | Self::Chevron { .. } | Self::Stripes { .. } | Self::Rainbow {} => {
+                (24, 14)
+            }
             Self::Harlequin { .. } => (24, 16),
             Self::Sunburst { .. } | Self::Waves { .. } => (32, 14),
             Self::Dots { .. } => (30, 17),
@@ -247,6 +282,16 @@ impl Params {
                 1 => first,
                 _ => second,
             },
+            Self::Stripes { first, second } => turn(whole(x / 2.0), first, second),
+            // Gores count up from right to left as seen from the front, so count back from red.
+            Self::Rainbow {} => match (-1 - whole(x / 2.0)).rem_euclid(6) {
+                0 => Paint::Red,
+                1 => Paint::Orange,
+                2 => Paint::Yellow,
+                3 => Paint::Green,
+                4 => Paint::Blue,
+                _ => Paint::Violet,
+            },
             Self::Dots { first, second } => {
                 let (x, y) = dot_offset(x, y);
                 if x.abs() < 2.0 && y.abs() < 2.0 && x.abs() + y.abs() < 3.0 {
@@ -303,9 +348,11 @@ impl Recipe for Balloon {
 
     fn check(p: &Params) -> Result<(), RecipeError> {
         let (first, second, trim) = match *p {
+            Params::Rainbow {} => return Ok(()),
             Params::Swirl { first, second }
             | Params::Harlequin { first, second }
-            | Params::Dots { first, second } => (first, second, None),
+            | Params::Dots { first, second }
+            | Params::Stripes { first, second } => (first, second, None),
             Params::Chevron {
                 first,
                 second,
@@ -420,6 +467,8 @@ fn envelope(p: Params, bounds: Box3, (columns, rows): (u32, u32)) -> Model {
     }
     let mut model = Model::new();
     model.add_painted(solid, colours, Look::Gouraud);
+    // Fabric: without the mark, a level blue face at the crown would draw as water (#2935).
+    model.ground(GroundKind::Plain, |_| true);
     model
 }
 
@@ -491,10 +540,11 @@ fn burner(bounds: Box3) -> Model {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::solid::{dot, facet};
+    use crate::model::UPRIGHT_COS;
+    use crate::solid::{dot, facet, unit};
     use crate::testing::{CheckOpts, check_recipe, recipe_case, toml_row};
 
-    const ROWS: [(&str, &str); 6] = [
+    const ROWS: [(&str, &str); 8] = [
         (
             "swirl",
             r#"{ kind = "swirl", first = "olive", second = "pink" }"#,
@@ -519,6 +569,11 @@ mod tests {
             "dots",
             r#"{ kind = "dots", first = "red", second = "white" }"#,
         ),
+        (
+            "stripes",
+            r#"{ kind = "stripes", first = "red", second = "white" }"#,
+        ),
+        ("rainbow", r#"{ kind = "rainbow" }"#),
     ];
 
     fn mesh(row: &str, budget: u32) -> stunt_core::world::OpenModelMesh {
@@ -557,7 +612,11 @@ mod tests {
                 .filter_map(|s| mesh.corner_colours.get(s.triangle))
                 .map(|corners| corners[0])
                 .collect();
-            let want = if row.contains("trim") { 3 } else { 2 };
+            let want = match label {
+                "rainbow" => 6,
+                _ if row.contains("trim") => 3,
+                _ => 2,
+            };
             assert_eq!(painted.len(), want, "{label}");
             for s in &mesh.smooth {
                 let (corners, _) = mesh.triangles[s.triangle];
@@ -567,6 +626,47 @@ mod tests {
                 assert!(out > 0.0 || normal[1] > 0.0, "{label}: inward face");
             }
         }
+    }
+
+    #[test]
+    fn stripes_stand_upright_in_twelve_gores_of_the_rows_colours_in_order() {
+        use Paint::{Blue, Green, Orange, Red, Violet, White, Yellow};
+        for (row, order) in [
+            (ROWS[6].1, [Red, White].repeat(6)),
+            (
+                ROWS[7].1,
+                [Violet, Blue, Green, Yellow, Orange, Red].repeat(2),
+            ),
+        ] {
+            // Both the fine envelope and the coarse one.
+            for budget in [1680, 200] {
+                let mesh = mesh(row, budget);
+                for s in &mesh.smooth {
+                    let (corners, _) = mesh.triangles[s.triangle];
+                    let [x, z] = [0, 2].map(|a| corners.iter().map(|p| p[a]).sum::<f32>());
+                    let turns = (z.atan2(x) / TAU).rem_euclid(1.0);
+                    let gore = whole(turns * 12.0).rem_euclid(12);
+                    let want = order[usize::try_from(gore).unwrap()].colour().0;
+                    assert_eq!(mesh.corner_colours[s.triangle], [want; 3], "{row} {gore}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn no_face_of_the_envelope_draws_a_ground_pattern_or_water() {
+        let mesh = mesh(ROWS[7].1, 1680);
+        let grounds: Vec<GroundKind> = mesh.materials.slots().map(|m| m.ground).collect();
+        let mut level = 0;
+        for s in &mesh.smooth {
+            if unit(facet(mesh.triangles[s.triangle].0))[1].abs() <= UPRIGHT_COS {
+                continue;
+            }
+            level += 1;
+            let slot = usize::from(mesh.material_slot(s.triangle));
+            assert_eq!(grounds[slot], GroundKind::Plain, "face {}", s.triangle);
+        }
+        assert!(level > 0);
     }
 
     #[test]
@@ -585,6 +685,8 @@ mod tests {
             r#"{ kind = "waves", first = "white", second = "olive" }"#,
             r#"{ kind = "chevron", first = "white", second = "olive", trim = "olive" }"#,
             r#"{ kind = "checks", first = "white", second = "olive" }"#,
+            r#"{ kind = "stripes", first = "red", second = "red" }"#,
+            r#"{ kind = "rainbow", first = "red" }"#,
         ] {
             assert!(check_row(Balloon::NAME, toml_row(row)).is_err(), "{row}");
         }
