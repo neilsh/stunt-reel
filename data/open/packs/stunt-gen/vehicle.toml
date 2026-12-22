@@ -25,12 +25,12 @@ recipe = "vehicle"
 params = { kind = "truck", paint = "olive", features = ["lowboy"] }
 
 [[recipe]]
-id = 0x401C                    # circus cage wagon: red bands, open black bars, canopy roof
+id = 0x401C                    # circus cage wagon: red frame, bars all round, silver carvings, spoked wheels
 recipe = "vehicle"
 params = { kind = "cage_wagon", paint = "red", trim = "white" }
 
 [[recipe]]
-id = 0x4046                    # wooden platform cart with a push handle at its tail
+id = 0x4046                    # wooden platform cart, steel rim, upright handle at its tail
 recipe = "vehicle"
 params = { kind = "cart", paint = "wood" }
 
@@ -295,7 +295,7 @@ recipe = "vehicle"
 params = { kind = "tractor", paint = "red" }
 
 [[recipe]]
-id = 0x4160                    # grey twelve-sided saucer, yellow rim and top lights
+id = 0x4160                    # grey twelve-sided saucer, portholes, yellow rim and top lights
 recipe = "vehicle"
 params = { kind = "saucer", paint = "grey", features = ["lights"] }
 
@@ -315,19 +315,19 @@ recipe = "vehicle"
 params = { kind = "coach", paint = "grey", trim = "tan" }
 
 [[recipe]]
-id = 0x416B                    # dark olive box car
+id = 0x416B                    # dark olive ribbed box car
 recipe = "vehicle"
-params = { kind = "box_car", paint = "olive" }
+params = { kind = "box_car", paint = "olive", features = ["ribs"] }
 
 [[recipe]]
 id = 0x416D                    # the 0x416B box car, roof doors open over a missile
 recipe = "vehicle"
-params = { kind = "box_car", paint = "olive", features = ["missile"] }
+params = { kind = "box_car", paint = "olive", features = ["ribs", "missile"] }
 
 [[recipe]]
-id = 0x4170                    # chopper with a rider
+id = 0x4170                    # red cruiser motorcycle with a helmeted rider
 recipe = "vehicle"
-params = { kind = "motorcycle", paint = "black", features = ["rider"] }
+params = { kind = "motorcycle", paint = "red", features = ["rider"] }
 
 [[recipe]]
 id = 0x4172                    # brown saucer, alien pilot, blue tip fins, twin red guns

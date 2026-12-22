@@ -1,11 +1,11 @@
 //! Special kinds of the vehicle recipe: racers, a motorcycle and cart, a circus wagon and a saucer.
 
-use super::{Cx, Feature, box_piece, rod_piece, shade, tapered_piece};
+use super::{Cx, Feature, box_piece, night_box_piece, rod_piece, shade, tapered_piece};
 use crate::parts::body::{Section, body};
 use crate::parts::paint::Paint;
-use crate::parts::wheel::{axle, wheel};
+use crate::parts::wheel::{Wheel, axle, wheel};
 use crate::prelude::*;
-use crate::solid::{BottomCap, PrismSpec, SideShading, ball, prism};
+use crate::solid::{BottomCap, Caps, PrismSpec, SideShading, Solid, ball, prism, rod};
 use crate::space::Side;
 
 /// A ball piece fitted to the share ranges.
@@ -281,224 +281,560 @@ pub(super) fn formula(cx: &Cx) -> Vec<Model> {
     pieces
 }
 
-/// A low chopper motorcycle, optionally ridden.
+/// A cruiser motorcycle: fat rear tyre, raked chrome forks, a V-twin, a teardrop tank and pipes.
+///
+/// `Rider` seats a helmeted rider in a leather jacket and jeans.
 pub(super) fn motorcycle(cx: &Cx) -> Vec<Model> {
     let [x_lo, y_min, z_lo] = cx.b.min();
-    let [_w, _h, length] = cx.b.size();
-    let wheel_spec = cx.wheel(0.20, 0.06, 0.40);
-    let centre_y = y_min + wheel_spec.drop();
+    let [width, _, length] = cx.b.size();
     let centre_x = f32::midpoint(x_lo, cx.b.max()[0]);
-    let wheel_at = |z_share: f32| {
-        wheel(
-            [centre_x, centre_y, z_lo + z_share * length],
-            wheel_spec,
-            Side::E,
-            swatch::TYRE,
+    let mut pieces = Vec::new();
+    for (z_share, tyre_width) in [(0.155, 0.24), (0.85, 0.13)] {
+        let spec = cx.wheel(0.22, tyre_width, 0.55);
+        let centre = [centre_x, y_min + spec.drop(), z_lo + z_share * length];
+        pieces.push(wheel(centre, spec, Side::E, swatch::TYRE, swatch::CHROME));
+        // The wheel shows both sides, so the far one gets its hub disc too.
+        let mut hub = Model::new();
+        let face = centre_x - tyre_width * width / 2.0;
+        hub.add(
+            rod(
+                [face, centre[1], centre[2]],
+                [face - 0.03 * spec.radius, centre[1], centre[2]],
+                spec.hub * spec.radius,
+                spec.sides,
+            ),
             swatch::CHROME,
-        )
+            Look::Flat,
+        );
+        pieces.push(hub);
+    }
+    let tube = |a: [f32; 3], b: [f32; 3], radius: f32, colour: Colour| {
+        rod_piece(cx, a, b, radius * width, 6, colour)
     };
-    let mut pieces = vec![wheel_at(0.15), wheel_at(0.85)];
-    pieces.push(rod_piece(
-        cx,
-        [0.50, 0.20, 0.15],
-        [0.50, 0.30, 0.50],
-        0.015 * cx.b.width(),
-        6,
+    // Frame.
+    pieces.push(tube(
+        [0.5, 0.58, 0.69],
+        [0.5, 0.40, 0.34],
+        0.035,
         swatch::BLACK,
     ));
-    pieces.push(rod_piece(
-        cx,
-        [0.50, 0.30, 0.50],
-        [0.50, 0.62, 0.70],
-        0.015 * cx.b.width(),
-        6,
+    pieces.push(tube(
+        [0.5, 0.40, 0.34],
+        [0.5, 0.23, 0.155],
+        0.035,
         swatch::BLACK,
     ));
+    pieces.push(tube(
+        [0.5, 0.56, 0.69],
+        [0.5, 0.15, 0.62],
+        0.035,
+        swatch::BLACK,
+    ));
+    pieces.push(tube(
+        [0.5, 0.15, 0.62],
+        [0.5, 0.23, 0.155],
+        0.035,
+        swatch::BLACK,
+    ));
+    // Engine block, the two chrome cylinders of the V and a pipe down each side.
     pieces.push(box_piece(
         cx,
-        [0.44, 0.56],
-        [0.20, 0.40],
-        [0.40, 0.60],
+        [0.36, 0.64],
+        [0.15, 0.32],
+        [0.40, 0.62],
+        swatch::NAVY_GREY,
+    ));
+    for z in [[0.41, 0.49], [0.53, 0.61]] {
+        pieces.push(tapered_piece(
+            cx,
+            [0.37, 0.63],
+            [0.30, 0.43],
+            z,
+            [0.2, 0.2, 0.1, 0.1],
+            swatch::CHROME,
+        ));
+    }
+    for x in [0.30, 0.70] {
+        pieces.push(tube(
+            [x, 0.24, 0.60],
+            [x, 0.17, 0.44],
+            0.045,
+            swatch::CHROME,
+        ));
+        pieces.push(tube(
+            [x, 0.17, 0.44],
+            [x, 0.21, 0.03],
+            0.060,
+            swatch::CHROME,
+        ));
+        pieces.push(tube(
+            [0.5, 0.20, 0.68],
+            [x, 0.20, 0.70],
+            0.025,
+            swatch::CHROME,
+        ));
+    }
+    // Forks, handlebar, grips and headlight.
+    for x in [0.39, 0.61] {
+        pieces.push(tube(
+            [x, 0.22, 0.85],
+            [x, 0.66, 0.68],
+            0.035,
+            swatch::CHROME,
+        ));
+        pieces.push(tube(
+            [x, 0.66, 0.68],
+            [x, 0.70, 0.66],
+            0.025,
+            swatch::CHROME,
+        ));
+    }
+    pieces.push(tube(
+        [0.20, 0.70, 0.66],
+        [0.80, 0.70, 0.66],
+        0.025,
+        swatch::CHROME,
+    ));
+    for x in [[0.14, 0.26], [0.74, 0.86]] {
+        pieces.push(box_piece(
+            cx,
+            x,
+            [0.68, 0.72],
+            [0.645, 0.675],
+            swatch::BLACK,
+        ));
+    }
+    pieces.push(ball_piece(
+        cx,
+        [0.39, 0.61],
+        [0.54, 0.65],
+        [0.70, 0.80],
+        swatch::CHROME,
+    ));
+    pieces.push(night_box_piece(
+        cx,
+        [0.45, 0.55],
+        [0.57, 0.62],
+        [0.795, 0.808],
+        swatch::WHITE,
+    ));
+    // Tank, seat and the two mudguards.
+    let ring = |at: f32, y0: f32, y1: f32, half: f32| Section {
+        at,
+        y0,
+        belt: f32::midpoint(y0, y1),
+        y1,
+        bottom: half * 0.6,
+        shoulder: half,
+        top: half * 0.5,
+    };
+    pieces.push(body(
+        cx.at([0.32, 0.68], [0.38, 0.60], [0.46, 0.70]),
+        &[
+            ring(0.0, 0.05, 0.45, 0.4),
+            ring(0.6, 0.0, 1.0, 1.0),
+            ring(1.0, 0.35, 0.85, 0.5),
+        ],
+        cx.paint,
+    ));
+    pieces.push(body(
+        cx.at([0.36, 0.64], [0.36, 0.48], [0.22, 0.48]),
+        &[
+            ring(0.0, 0.55, 1.0, 0.6),
+            ring(0.35, 0.20, 0.65, 1.0),
+            ring(1.0, 0.10, 0.60, 0.5),
+        ],
         swatch::BLACK,
     ));
-    pieces.push(tapered_piece(
-        cx,
-        [0.38, 0.62],
-        [0.40, 0.52],
-        [0.50, 0.68],
-        [0.2, 0.2, 0.2, 0.2],
+    pieces.push(body(
+        cx.at([0.34, 0.66], [0.32, 0.52], [0.01, 0.30]),
+        &[
+            ring(0.0, 0.0, 0.35, 0.7),
+            ring(0.45, 0.70, 1.0, 1.0),
+            ring(1.0, 0.40, 0.70, 0.8),
+        ],
+        cx.paint,
+    ));
+    pieces.push(body(
+        cx.at([0.40, 0.60], [0.34, 0.52], [0.73, 0.97]),
+        &[
+            ring(0.0, 0.35, 0.65, 0.8),
+            ring(0.5, 0.75, 1.0, 1.0),
+            ring(1.0, 0.0, 0.25, 0.7),
+        ],
         cx.paint,
     ));
     pieces.push(box_piece(
         cx,
-        [0.42, 0.58],
-        [0.42, 0.46],
-        [0.28, 0.48],
-        swatch::BLACK,
-    ));
-    for x in [0.44, 0.56] {
-        pieces.push(rod_piece(
-            cx,
-            [x, 0.20, 0.85],
-            [x, 0.70, 0.72],
-            0.010 * cx.b.width(),
-            6,
-            swatch::CHROME,
-        ));
-    }
-    pieces.push(rod_piece(
-        cx,
-        [0.30, 0.72, 0.72],
-        [0.70, 0.72, 0.72],
-        0.010 * cx.b.width(),
-        6,
-        swatch::BLACK,
-    ));
-    pieces.push(box_piece(
-        cx,
-        [0.47, 0.53],
-        [0.38, 0.44],
-        [0.24, 0.28],
+        [0.44, 0.56],
+        [0.36, 0.41],
+        [0.0, 0.02],
         swatch::RED,
     ));
     if cx.has(Feature::Rider) {
-        pieces.push(body(
-            cx.at([0.40, 0.60], [0.46, 0.72], [0.32, 0.52]),
-            &[
-                Section {
-                    at: 0.0,
-                    y0: 0.10,
-                    belt: 0.45,
-                    y1: 0.80,
-                    bottom: 0.5,
-                    shoulder: 0.5,
-                    top: 0.5,
-                },
-                Section {
-                    at: 1.0,
-                    y0: 0.55,
-                    belt: 0.80,
-                    y1: 1.0,
-                    bottom: 0.5,
-                    shoulder: 0.5,
-                    top: 0.5,
-                },
-            ],
-            Paint::Olive.colour(),
+        let jacket = Paint::Brown.colour();
+        let jeans = Paint::Navy.colour();
+        // A block from the `[x0, x1, z0, z1]` shares at the foot to those at the head.
+        let block = |y: [f32; 2], foot: [f32; 4], head: [f32; 4], colour: Colour| {
+            let ring = |level: f32, [x0, x1, z0, z1]: [f32; 4]| {
+                [[x0, z0], [x1, z0], [x1, z1], [x0, z1]]
+                    .map(|[x, z]| cx.pt(x, level, z))
+                    .to_vec()
+            };
+            let mut model = Model::new();
+            if let Ok(solid) = Solid::loft(
+                &[ring(y[0], foot), ring(y[1], head)],
+                Caps::Both,
+                SideShading::Faceted,
+            ) {
+                model.add(solid, colour, Look::Flat);
+            }
+            model
+        };
+        // Hips, then a torso widening to the shoulders.
+        pieces.push(block(
+            [0.44, 0.53],
+            [0.30, 0.70, 0.31, 0.45],
+            [0.30, 0.70, 0.32, 0.45],
+            jeans,
         ));
-        pieces.push(ball_piece(
-            cx,
-            [0.43, 0.57],
-            [0.72, 0.86],
-            [0.45, 0.59],
-            Paint::Tan.colour(),
+        pieces.push(block(
+            [0.52, 0.77],
+            [0.28, 0.72, 0.32, 0.45],
+            [0.19, 0.81, 0.39, 0.50],
+            jacket,
         ));
-        for x in [0.42, 0.58] {
-            let bar_x = if x < 0.5 { 0.32 } else { 0.68 };
-            pieces.push(rod_piece(
+        for (hip, knee, foot) in [(0.36, 0.23, 0.22), (0.64, 0.77, 0.78)] {
+            pieces.push(tube([hip, 0.49, 0.39], [knee, 0.47, 0.58], 0.085, jeans));
+            pieces.push(tube([knee, 0.47, 0.58], [foot, 0.23, 0.69], 0.070, jeans));
+            pieces.push(box_piece(
                 cx,
-                [x, 0.68, 0.50],
-                [bar_x, 0.72, 0.72],
-                0.012 * cx.b.width(),
-                6,
-                Paint::Olive.colour(),
-            ));
-            let peg_x = if x < 0.5 { 0.38 } else { 0.62 };
-            pieces.push(rod_piece(
-                cx,
-                [x, 0.50, 0.35],
-                [peg_x, 0.32, 0.50],
-                0.012 * cx.b.width(),
-                6,
-                Paint::Olive.colour(),
+                [foot - 0.07, foot + 0.07],
+                [0.18, 0.24],
+                [0.66, 0.75],
+                swatch::BLACK,
             ));
         }
+        for (shoulder, elbow, grip) in [(0.24, 0.16, 0.20), (0.76, 0.84, 0.80)] {
+            pieces.push(tube(
+                [shoulder, 0.73, 0.44],
+                [elbow, 0.63, 0.54],
+                0.075,
+                jacket,
+            ));
+            pieces.push(tube(
+                [elbow, 0.63, 0.54],
+                [grip, 0.70, 0.645],
+                0.060,
+                jacket,
+            ));
+            pieces.push(ball_piece(
+                cx,
+                [grip - 0.06, grip + 0.06],
+                [0.675, 0.73],
+                [0.635, 0.69],
+                swatch::BLACK,
+            ));
+        }
+        // Face, then a helmet in the bike's paint with a dark visor.
+        pieces.push(ball_piece(
+            cx,
+            [0.37, 0.63],
+            [0.77, 0.91],
+            [0.42, 0.54],
+            Paint::Tan.colour(),
+        ));
+        pieces.push(block(
+            [0.86, 0.93],
+            [0.33, 0.67, 0.39, 0.555],
+            [0.33, 0.67, 0.39, 0.555],
+            cx.paint,
+        ));
+        pieces.push(block(
+            [0.93, 1.0],
+            [0.33, 0.67, 0.39, 0.555],
+            [0.41, 0.59, 0.43, 0.52],
+            cx.paint,
+        ));
+        pieces.push(box_piece(
+            cx,
+            [0.37, 0.63],
+            [0.84, 0.875],
+            [0.54, 0.562],
+            swatch::BLACK,
+        ));
     }
     pieces
 }
 
 /// A platform cart: a thin deck on four small wheels, with a push handle at its tail.
 pub(super) fn cart(cx: &Cx) -> Vec<Model> {
-    let mut pieces = vec![
-        box_piece(
-            cx,
-            [0.10, 0.90],
-            [0.10, 0.15],
-            [0.03, 0.98],
-            shade(cx.paint, 0.20),
-        ),
-        box_piece(cx, [0.10, 0.90], [0.15, 0.19], [0.03, 0.98], cx.paint),
-    ];
-    let wheel_spec = cx.wheel(0.07, 0.06, 0.40);
-    for z in [0.14, 0.86] {
-        pieces.push(axle(cx.b, z, wheel_spec, swatch::TYRE, swatch::BLACK));
+    let steel = Paint::Grey.colour();
+    let mut pieces = vec![box_piece(
+        cx,
+        [0.12, 0.88],
+        [0.16, 0.20],
+        [0.05, 0.96],
+        cx.paint,
+    )];
+    // A steel rim round the plank deck, and the seams between its planks.
+    for x in [[0.08, 0.13], [0.87, 0.92]] {
+        pieces.push(box_piece(cx, x, [0.13, 0.22], [0.03, 0.98], steel));
     }
-    let radius = 0.018 * cx.b.width();
-    let grip = Paint::Grey.colour();
+    for z in [[0.03, 0.06], [0.95, 0.98]] {
+        pieces.push(box_piece(cx, [0.13, 0.87], [0.13, 0.22], z, steel));
+    }
+    for x in [0.31, 0.50, 0.69] {
+        pieces.push(box_piece(
+            cx,
+            [x - 0.008, x + 0.008],
+            [0.20, 0.205],
+            [0.06, 0.95],
+            shade(cx.paint, 0.20),
+        ));
+    }
+    let wheel_spec = cx.wheel(0.065, 0.07, 0.45);
+    for z in [0.14, 0.86] {
+        pieces.push(axle(cx.b, z, wheel_spec, swatch::TYRE, swatch::CHROME));
+        for x in [[0.02, 0.05], [0.95, 0.98]] {
+            pieces.push(box_piece(
+                cx,
+                x,
+                [0.06, 0.13],
+                [z - 0.015, z + 0.015],
+                steel,
+            ));
+        }
+    }
+    // The upright hoop handle at the tail, with a middle brace and a black grip.
+    let radius = 0.022 * cx.b.width();
     for x in [0.16, 0.84] {
         pieces.push(rod_piece(
             cx,
-            [x, 0.19, 0.07],
-            [x, 0.97, 0.02],
+            [x, 0.20, 0.07],
+            [x, 0.95, 0.07],
             radius,
             6,
-            grip,
+            steel,
+        ));
+    }
+    for y in [0.60, 0.95] {
+        pieces.push(rod_piece(
+            cx,
+            [0.16, y, 0.07],
+            [0.84, y, 0.07],
+            radius,
+            6,
+            steel,
         ));
     }
     pieces.push(rod_piece(
         cx,
-        [0.16, 0.97, 0.02],
-        [0.84, 0.97, 0.02],
-        radius,
+        [0.28, 0.95, 0.07],
+        [0.72, 0.95, 0.07],
+        1.8 * radius,
         6,
-        grip,
+        swatch::BLACK,
     ));
     pieces
 }
 
-/// A circus cage wagon: red bands and a peaked canopy, open between its black bars.
+/// A carved circus wagon: a see-through cage barred on all four sides, figures at its corners,
+/// scrollwork and flags on the roof, and spoked wheels, small in front and large behind.
 pub(super) fn cage_wagon(cx: &Cx) -> Vec<Model> {
+    let silver = Paint::Silver.colour();
     let mut pieces = vec![
-        box_piece(cx, [0.08, 0.92], [0.10, 0.18], [0.06, 0.94], swatch::BLACK),
-        box_piece(cx, [0.08, 0.92], [0.18, 0.34], [0.06, 0.94], cx.paint),
-        box_piece(cx, [0.08, 0.92], [0.74, 0.84], [0.06, 0.94], cx.paint),
+        box_piece(cx, [0.10, 0.90], [0.36, 0.44], [0.05, 0.95], cx.paint),
+        box_piece(cx, [0.10, 0.90], [0.83, 0.88], [0.05, 0.95], cx.paint),
     ];
-    let wheel_spec = cx.wheel(0.16, 0.10, 0.42);
-    for z in [0.18, 0.82] {
-        pieces.push(axle(
-            cx.b,
-            z,
-            wheel_spec,
-            swatch::TYRE,
-            Paint::Sage.colour(),
+    // Corner posts, then thin bars along both sides and across both ends.
+    for x in [[0.10, 0.15], [0.85, 0.90]] {
+        for z in [[0.05, 0.08], [0.92, 0.95]] {
+            pieces.push(box_piece(cx, x, [0.44, 0.83], z, cx.paint));
+        }
+    }
+    for i in 0..13u8 {
+        let z = 0.12 + f32::from(i) * (0.76 / 12.0);
+        for x in [[0.11, 0.13], [0.87, 0.89]] {
+            pieces.push(box_piece(
+                cx,
+                x,
+                [0.44, 0.83],
+                [z - 0.006, z + 0.006],
+                swatch::BLACK,
+            ));
+        }
+    }
+    for x in [0.26, 0.38, 0.50, 0.62, 0.74] {
+        for z in [[0.06, 0.07], [0.93, 0.94]] {
+            pieces.push(box_piece(
+                cx,
+                [x - 0.012, x + 0.012],
+                [0.44, 0.83],
+                z,
+                swatch::BLACK,
+            ));
+        }
+    }
+    for x in [[0.11, 0.13], [0.87, 0.89]] {
+        pieces.push(box_piece(cx, x, [0.60, 0.615], [0.08, 0.92], swatch::BLACK));
+    }
+    for (z, radius) in [(0.19, 0.21), (0.80, 0.155)] {
+        pieces.extend(spoked_wheels(cx, z, radius));
+    }
+    // A figure standing at each corner: plinth, robe, shoulders and head.
+    for x in [[0.0, 0.11], [0.89, 1.0]] {
+        for z in [[0.0, 0.09], [0.91, 1.0]] {
+            pieces.push(box_piece(cx, x, [0.37, 0.43], z, silver));
+            let inner = [x[0] + 0.015, x[1] - 0.015];
+            pieces.push(tapered_piece(
+                cx,
+                inner,
+                [0.43, 0.72],
+                [z[0] + 0.01, z[1] - 0.01],
+                [0.2, 0.2, 0.15, 0.15],
+                silver,
+            ));
+            pieces.push(ball_piece(
+                cx,
+                [x[0] + 0.025, x[1] - 0.025],
+                [0.71, 0.82],
+                [z[0] + 0.022, z[1] - 0.022],
+                silver,
+            ));
+        }
+    }
+    // Scrollwork along each roof edge with a lying beast in the middle.
+    for x in [[0.09, 0.15], [0.85, 0.91]] {
+        pieces.push(box_piece(cx, x, [0.88, 0.91], [0.06, 0.94], silver));
+        for z in [0.13, 0.27, 0.73, 0.87] {
+            pieces.push(tapered_piece(
+                cx,
+                x,
+                [0.91, 0.945],
+                [z - 0.06, z + 0.06],
+                [0.0, 0.0, 0.35, 0.35],
+                silver,
+            ));
+        }
+        pieces.push(tapered_piece(
+            cx,
+            x,
+            [0.91, 0.935],
+            [0.34, 0.66],
+            [0.0, 0.0, 0.2, 0.2],
+            silver,
+        ));
+        pieces.push(ball_piece(cx, x, [0.925, 0.975], [0.41, 0.57], silver));
+        pieces.push(ball_piece(cx, x, [0.945, 0.995], [0.54, 0.61], silver));
+    }
+    for (x, z) in [(0.12, 0.03), (0.88, 0.03), (0.12, 0.97), (0.88, 0.97)] {
+        pieces.push(rod_piece(
+            cx,
+            [x, 0.88, z],
+            [x, 1.0, z],
+            0.006 * cx.b.height(),
+            4,
+            silver,
+        ));
+        let flag = if (z < 0.5) == (x < 0.5) {
+            swatch::RED
+        } else {
+            Paint::Navy.colour()
+        };
+        let fly = if z < 0.5 {
+            [z, z + 0.07]
+        } else {
+            [z - 0.07, z]
+        };
+        pieces.push(box_piece(
+            cx,
+            [x - 0.008, x + 0.008],
+            [0.94, 0.995],
+            fly,
+            flag,
         ));
     }
-    for i in 0..9 {
-        let z = 0.06 + i as f32 * 0.10625;
-        for x in [[0.08, 0.11], [0.89, 0.92]] {
-            pieces.push(box_piece(cx, x, [0.34, 0.74], [z, z + 0.03], swatch::BLACK));
-        }
-    }
-    for x in [0.35, 0.62] {
-        for z in [[0.06, 0.08], [0.92, 0.94]] {
-            pieces.push(box_piece(cx, [x, x + 0.03], [0.34, 0.74], z, swatch::BLACK));
-        }
-    }
-    pieces.push(tapered_piece(
-        cx,
-        [0.08, 0.92],
-        [0.84, 0.98],
-        [0.06, 0.94],
-        [0.5, 0.5, 0.0, 0.0],
-        cx.paint,
-    ));
+    // Front bolster, draw pole and the carved drop under the floor.
     pieces.push(box_piece(
         cx,
-        [0.46, 0.54],
-        [0.87, 0.95],
-        [0.935, 0.945],
+        [0.20, 0.80],
+        [0.22, 0.36],
+        [0.74, 0.86],
         cx.trim,
     ));
+    pieces.push(rod_piece(
+        cx,
+        [0.50, 0.20, 0.84],
+        [0.50, 0.08, 1.0],
+        0.012 * cx.b.height(),
+        4,
+        cx.trim,
+    ));
+    for x in [[0.10, 0.12], [0.88, 0.90]] {
+        pieces.push(tapered_piece(
+            cx,
+            x,
+            [0.33, 0.36],
+            [0.40, 0.58],
+            [0.0, 0.0, 0.0, 0.0],
+            silver,
+        ));
+    }
+    pieces
+}
+
+/// A pair of spoked wagon wheels at length share `z`, `radius` a share of the box height: a pale
+/// rim round a yellow face with red spokes and hub, shod in black.
+fn spoked_wheels(cx: &Cx, z: f32, radius: f32) -> Vec<Model> {
+    let [width, height, _] = cx.b.size();
+    let r = radius * height;
+    let mut pieces = Vec::new();
+    for (x, outer, out) in [(0.07, Side::W, -1.0), (0.93, Side::E, 1.0)] {
+        let spec = Wheel {
+            radius: r,
+            width: 0.08 * width,
+            sides: 12,
+            hub: 0.90,
+        };
+        let centre = cx.pt(x, radius, z);
+        pieces.push(wheel(centre, spec, outer, swatch::TYRE, cx.trim));
+        // Each layer stands a little further out than the one under it.
+        let rim = centre[0] + out * (0.04 * width + 0.03 * r);
+        let disc = |from: f32, depth: f32, reach: f32, sides: usize, colour: Colour| {
+            let mut model = Model::new();
+            model.add(
+                rod(
+                    [from, centre[1], centre[2]],
+                    [from + out * depth * r, centre[1], centre[2]],
+                    reach * r,
+                    sides,
+                ),
+                colour,
+                Look::Flat,
+            );
+            model
+        };
+        pieces.push(disc(rim, 0.03, 0.74, 12, Paint::Yellow.colour()));
+        let face = rim + out * 0.06 * r;
+        for k in 0..6u8 {
+            let a = f32::from(k) * std::f32::consts::FRAC_PI_6;
+            let (dy, dz) = (0.82 * r * a.sin(), 0.82 * r * a.cos());
+            let mut spoke = Model::new();
+            spoke.add(
+                rod(
+                    [face, centre[1] - dy, centre[2] - dz],
+                    [face, centre[1] + dy, centre[2] + dz],
+                    0.035 * r,
+                    4,
+                ),
+                swatch::RED,
+                Look::Flat,
+            );
+            pieces.push(spoke);
+        }
+        pieces.push(disc(face, 0.08, 0.18, 8, swatch::DARK_RED));
+    }
     pieces
 }
 
@@ -613,6 +949,18 @@ pub(super) fn saucer(cx: &Cx) -> Vec<Model> {
         let yellow = Paint::Yellow.colour();
         let (bx, bz) = blob(1.1);
         pieces.push(ball_piece(cx, bx, [0.46, 0.60], bz, yellow));
+        // Dark portholes round the hull, between the rim lights.
+        for k in 0..8u8 {
+            let a = (f32::from(k) + 0.5) * std::f32::consts::FRAC_PI_4;
+            let (x, z) = (0.5 + 0.34 * a.cos(), 0.5 + 0.34 * a.sin());
+            pieces.push(ball_piece(
+                cx,
+                [x - 0.035, x + 0.035],
+                [0.18, 0.28],
+                [z - 0.035, z + 0.035],
+                swatch::GLASS,
+            ));
+        }
         for k in 0..8u8 {
             let a = f32::from(k) * std::f32::consts::FRAC_PI_4;
             let (x, z) = (0.5 + 0.43 * a.cos(), 0.5 + 0.43 * a.sin());

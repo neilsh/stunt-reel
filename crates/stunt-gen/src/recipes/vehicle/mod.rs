@@ -77,7 +77,7 @@ pub enum Kind {
     Dragster,
     /// An open-wheel formula car.
     Formula,
-    /// A chopper motorcycle.
+    /// A cruiser motorcycle.
     Motorcycle,
     /// A platform cart with a push handle at its tail.
     Cart,
@@ -1357,10 +1357,10 @@ mod tests {
                 s.iter().all(|v| *v > 1e-6) || s.iter().all(|v| *v < -1e-6)
             })
         };
-        // Mesh z is centred on the 4.5 long box, stretched from the pieces' shares .06-.945:
-        // the first gap is centred near -1.90 and the second bar near -1.63.
-        assert!(!covered(-1.90, 0.81), "the gap between bars is open");
-        assert!(covered(-1.63, 0.81), "a bar stands beside the gap");
+        // Mesh z is centred on the 4.5 long box: the first gap between side bars is at share
+        // .152 and the bar after it at .183, and share .72 of the height is mid-cage.
+        assert!(!covered(-1.567, 1.08), "the gap between bars is open");
+        assert!(covered(-1.425, 1.08), "a bar stands beside the gap");
     }
 
     #[test]
