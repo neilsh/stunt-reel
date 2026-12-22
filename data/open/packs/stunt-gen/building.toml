@@ -176,6 +176,12 @@ seed = 1290
 params = { kind = "house", style = "classical", features = ["chimney"] }
 
 [[recipe]]
+id = 0x0514                    # far twin of 0x0515 (#2522)
+recipe = "building"
+seed = 9
+params = { kind = "church", front = "s", features = ["tower"] }
+
+[[recipe]]
 id = 0x0515                    # chapel with a belfry (#2522)
 recipe = "building"
 seed = 9
@@ -199,7 +205,19 @@ recipe = "building"
 params = { kind = "warehouse" }
 
 [[recipe]]
+id = 0x05A6                    # far twin of 0x059F (#2522)
+recipe = "building"
+seed = 8
+params = { kind = "barn", front = "n" }
+
+[[recipe]]
 id = 0x05AA                    # gas station (#2522)
+recipe = "building"
+seed = 15
+params = { kind = "station", front = "s" }
+
+[[recipe]]
+id = 0x05AB                    # far twin of 0x05AA (#2522)
 recipe = "building"
 seed = 15
 params = { kind = "station", front = "s" }
@@ -246,7 +264,19 @@ seed = 193
 params = { kind = "barn", front = "e" }
 
 [[recipe]]
+id = 0x060B                    # far twin of 0x060A (#2522)
+recipe = "building"
+seed = 193
+params = { kind = "barn", front = "e" }
+
+[[recipe]]
 id = 0x060C                    # tall brown shed (#2522)
+recipe = "building"
+seed = 215
+params = { kind = "barn", front = "e" }
+
+[[recipe]]
+id = 0x060D                    # far twin of 0x060C (#2522)
 recipe = "building"
 seed = 215
 params = { kind = "barn", front = "e" }
