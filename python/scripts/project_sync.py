@@ -7,9 +7,14 @@ it is open, and sets Status from :func:`derive_status` and Priority from :func:`
 (clearing Priority when no ``priority:`` label is set). The ``project-sync`` workflow runs it on
 issue events, daily and on demand.
 
-Usage: ``mise run project-sync -- <issue number>...`` or ``-- --all`` (every open issue, plus
-every unarchived project item from this repo). Needs ``gh`` authenticated with ``project``
-scope. Exit status: ``0`` on success, ``2`` when ``gh`` fails.
+Usage::
+
+    mise exec -- uv run python python/scripts/project_sync.py \
+        --repo neilsh/stunt-reel --owner neilsh --project 1 <issue number>...
+
+``--all`` in place of the numbers takes every open issue, plus every unarchived project item
+from this repo. Needs ``gh`` authenticated with ``project`` scope. Exit status: ``0`` on
+success, ``2`` when ``gh`` fails.
 """
 
 from __future__ import annotations
