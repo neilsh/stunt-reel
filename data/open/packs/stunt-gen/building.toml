@@ -23,10 +23,28 @@ seed = 522
 params = { kind = "warehouse", front = "n", style = "industrial" }
 
 [[recipe]]
+id = 0x0262                    # round-roofed barn (#2522)
+recipe = "building"
+seed = 168
+params = { kind = "barn", front = "w" }
+
+[[recipe]]
+id = 0x0263                    # far twin of 0x0262 (#2522)
+recipe = "building"
+seed = 168
+params = { kind = "barn", front = "w" }
+
+[[recipe]]
 id = 0x02C7                    # compound (kind-based, #2565)
 recipe = "building"
 seed = 711
 params = { kind = "compound" }
+
+[[recipe]]
+id = 0x02CE                    # far twin of 0x02CF with a dark tower (#2522)
+recipe = "building"
+seed = 35
+params = { kind = "city_block", front = "s", features = ["tower"] }
 
 [[recipe]]
 id = 0x02CF                    # city block sample (#2522)
@@ -158,10 +176,22 @@ seed = 1290
 params = { kind = "house", style = "classical", features = ["chimney"] }
 
 [[recipe]]
+id = 0x0515                    # chapel with a belfry (#2522)
+recipe = "building"
+seed = 9
+params = { kind = "church", front = "s", features = ["tower"] }
+
+[[recipe]]
 id = 0x057A                    # cafe (kind-based, #2565)
 recipe = "building"
 seed = 1402
 params = { kind = "cafe" }
+
+[[recipe]]
+id = 0x059F                    # barn with a lean-to (#2522)
+recipe = "building"
+seed = 8
+params = { kind = "barn", front = "n" }
 
 [[recipe]]
 id = 0x05A2                    # warehouse
@@ -169,15 +199,33 @@ recipe = "building"
 params = { kind = "warehouse" }
 
 [[recipe]]
+id = 0x05AA                    # gas station (#2522)
+recipe = "building"
+seed = 15
+params = { kind = "station", front = "s" }
+
+[[recipe]]
 id = 0x0601                    # house with a chimney
 recipe = "building"
 params = { kind = "house", features = ["chimney"] }
+
+[[recipe]]
+id = 0x0602                    # red gabled barn (#2522)
+recipe = "building"
+seed = 62
+params = { kind = "barn", front = "e" }
 
 [[recipe]]
 id = 0x0603                    # low block (kind-based, #2565)
 recipe = "building"
 seed = 1539
 params = { kind = "low_block", style = "industrial" }
+
+[[recipe]]
+id = 0x0604                    # long low gabled barn (#2522)
+recipe = "building"
+seed = 36
+params = { kind = "barn", front = "e" }
 
 [[recipe]]
 id = 0x0605                    # low block (kind-based, #2565)
@@ -190,6 +238,18 @@ id = 0x0606                    # town hall (kind-based, #2565)
 recipe = "building"
 seed = 1549
 params = { kind = "town_hall", style = "classical" }
+
+[[recipe]]
+id = 0x060A                    # red round-roofed barn (#2522)
+recipe = "building"
+seed = 193
+params = { kind = "barn", front = "e" }
+
+[[recipe]]
+id = 0x060C                    # tall brown shed (#2522)
+recipe = "building"
+seed = 215
+params = { kind = "barn", front = "e" }
 
 [[recipe]]
 id = 0x060E                    # stepped tower (#2521)
@@ -371,6 +431,18 @@ seed = 28
 params = { kind = "tower", style = "modern", features = ["narrow_top", "plaza"] }
 
 [[recipe]]
+id = 0x063C                    # tall yellow shed (#2522)
+recipe = "building"
+seed = 257
+params = { kind = "barn", front = "n" }
+
+[[recipe]]
+id = 0x063E                    # tall brown shed (#2522)
+recipe = "building"
+seed = 226
+params = { kind = "barn", front = "e" }
+
+[[recipe]]
 id = 0x063F                    # soundstage (kind-based, #2565)
 recipe = "building"
 seed = 1599
@@ -527,6 +599,12 @@ params = { kind = "house", features = ["lawn"] }
 [[recipe]]
 id = 0x0691                    # small house on a grass strip
 recipe = "building"
+params = { kind = "house", features = ["lawn"] }
+
+[[recipe]]
+id = 0x0692                    # far twin of 0x0691 (#2522)
+recipe = "building"
+seed = 1681
 params = { kind = "house", features = ["lawn"] }
 
 [[recipe]]
@@ -961,6 +1039,12 @@ seed = 1883
 params = { kind = "kiosk" }
 
 [[recipe]]
+id = 0x4002                    # wide shallow hangar (#2522)
+recipe = "building"
+seed = 26
+params = { kind = "hangar", front = "s" }
+
+[[recipe]]
 id = 0x4007                    # town hall (kind-based sample, #2559)
 recipe = "building"
 seed = 16391
@@ -1012,9 +1096,45 @@ recipe = "building"
 params = { kind = "house" }
 
 [[recipe]]
+id = 0x401A                    # stone church (#2522)
+recipe = "building"
+seed = 6
+params = { kind = "church", front = "s" }
+
+[[recipe]]
+id = 0x401F                    # brown shed with an upright sign (#2522)
+recipe = "building"
+seed = 224
+params = { kind = "barn", front = "n", features = ["blade_sign"] }
+
+[[recipe]]
+id = 0x4023                    # open shed on posts (#2522)
+recipe = "building"
+seed = 23
+params = { kind = "open_shed", front = "n" }
+
+[[recipe]]
+id = 0x4024                    # red open shed on posts (#2522)
+recipe = "building"
+seed = 16
+params = { kind = "open_shed", front = "n" }
+
+[[recipe]]
 id = 0x4026                    # domed hall (landmark, #2334)
 recipe = "building"
 params = { kind = "domed_hall" }
+
+[[recipe]]
+id = 0x402F                    # barn with a lower shed at one end (#2522)
+recipe = "building"
+seed = 24
+params = { kind = "barn", front = "s" }
+
+[[recipe]]
+id = 0x4032                    # red barn and a silo (#2522)
+recipe = "building"
+seed = 85
+params = { kind = "barn", front = "e", features = ["silo"] }
 
 [[recipe]]
 id = 0x4037                    # station (kind-based, #2565)
@@ -1027,6 +1147,12 @@ id = 0x4038                    # warehouse (kind-based sample, #2559)
 recipe = "building"
 seed = 16440
 params = { kind = "warehouse", front = "n", style = "industrial" }
+
+[[recipe]]
+id = 0x403A                    # arched hangar with side windows (#2522)
+recipe = "building"
+seed = 38
+params = { kind = "hangar", front = "n" }
 
 [[recipe]]
 id = 0x403E                    # hospital (kind-based, #2565)
@@ -1063,6 +1189,12 @@ recipe = "building"
 params = { kind = "house", style = "classical", features = ["chimney"] }
 
 [[recipe]]
+id = 0x4048                    # chapel with a belfry (#2522)
+recipe = "building"
+seed = 31
+params = { kind = "church", front = "n", features = ["tower"] }
+
+[[recipe]]
 id = 0x404A                    # timber warehouse with an awning
 recipe = "building"
 params = { kind = "warehouse", style = "rustic", features = ["marquee"] }
@@ -1078,6 +1210,12 @@ id = 0x404C                    # shopfront (kind-based, #2565)
 recipe = "building"
 seed = 16460
 params = { kind = "shopfront", style = "western", features = ["marquee", "blade_sign"] }
+
+[[recipe]]
+id = 0x4051                    # white church with a steeple (#2522)
+recipe = "building"
+seed = 7
+params = { kind = "church", front = "n", features = ["spire"] }
 
 [[recipe]]
 id = 0x4052                    # shopfront (kind-based, #2565)
@@ -1115,10 +1253,28 @@ seed = 16477
 params = { kind = "police_station", style = "modern" }
 
 [[recipe]]
+id = 0x4066                    # Quonset hangar (#2522)
+recipe = "building"
+seed = 2
+params = { kind = "hangar", front = "n" }
+
+[[recipe]]
+id = 0x4067                    # Quonset hangar (#2522)
+recipe = "building"
+seed = 14
+params = { kind = "hangar", front = "n" }
+
+[[recipe]]
 id = 0x4068                    # hotel (kind-based sample, #2559)
 recipe = "building"
 seed = 16488
 params = { kind = "hotel", front = "n", style = "art_deco" }
+
+[[recipe]]
+id = 0x4069                    # octagonal pavilion (#2522)
+recipe = "building"
+seed = 33
+params = { kind = "pavilion", front = "s" }
 
 [[recipe]]
 id = 0x4072                    # Old West bar (shopfront) (kind-based, #2565)
@@ -1133,6 +1289,12 @@ seed = 16499
 params = { kind = "hut" }
 
 [[recipe]]
+id = 0x4074                    # silo (#2522)
+recipe = "building"
+seed = 16
+params = { kind = "silo", front = "s" }
+
+[[recipe]]
 id = 0x4075                    # warehouse
 recipe = "building"
 params = { kind = "warehouse" }
@@ -1141,6 +1303,18 @@ params = { kind = "warehouse" }
 id = 0x4076                    # arched warehouse with a big sign
 recipe = "building"
 params = { kind = "warehouse", style = "industrial", features = ["roof_sign"] }
+
+[[recipe]]
+id = 0x4082                    # small gabled hangar (#2522)
+recipe = "building"
+seed = 37
+params = { kind = "hangar", front = "n" }
+
+[[recipe]]
+id = 0x4084                    # small gabled barn (#2522)
+recipe = "building"
+seed = 153
+params = { kind = "barn", front = "n" }
 
 [[recipe]]
 id = 0x4085                    # station (kind-based, #2565)
