@@ -17,7 +17,9 @@ use stunt_core::flm::{
     FilmTimeline, FlmError, SIF_DRAW, SIF_EXISTS, SIF_MOVES, SIF_ROTATES, SIF_SHADOW,
 };
 use stunt_core::link::LinkError;
-use stunt_core::scene::{FilmScene, SceneError, SceneInputs, ShapeSource, SpriteDraw, angle_bank};
+use stunt_core::scene::{
+    FilmScene, SceneError, SceneInputs, ShapeSource, SpriteDraw, angle_bank, detail_windows,
+};
 use stunt_core::sod::{DecodeMode, EPSILON_DISPLACEMENT, OP_TAP, decode_sod};
 use stunt_core::vfs::{res_regions, write_all};
 use stunt_core::world::ScnStopReason;
@@ -676,6 +678,28 @@ fn a_placed_open_model_s_lamps_stand_in_the_world() {
     assert_eq!(scene.world().expect("a world").placements.lamps, lamps);
     let scene = scene.drawn_only();
     assert_eq!(scene.world().expect("a world").placements.lamps, lamps);
+
+    let inputs = SceneInputs {
+        scenery: Some(tree.as_slice().into()),
+        open_model_scenery: &models,
+        ..scene_inputs(&film)
+    };
+    let timeline = FilmTimeline::from_bytes(&film).expect("film");
+    let windows = detail_windows(&timeline, 1);
+    let (_, _, source) =
+        FilmScene::load_with_detail_source(timeline, &inputs, 1, None).expect("load");
+    let built = source
+        .build(
+            tree.as_slice().into(),
+            None,
+            windows.first().expect("a window"),
+            1,
+        )
+        .expect("the window's world");
+    assert_eq!(
+        built.world.placements.lamps, lamps,
+        "a detail window keeps them"
+    );
 
     let all = archive(&[(0x0102, &fixture("synthetic_minimal.sod"))]);
     let from_archive = load(Some(ShapeSource::Archive(&all)));

@@ -12,7 +12,7 @@ The error readouts of the seven Patch #3 references are in [`reference-readouts.
 ## 4. Error readout of the retail vault films
 
 `[Bounded Observation]`, 2026-11-01, render at `ea99618`.
-The ten films in the retail game's `VAULT` folder went through the survey (`--only`, slugs by content: `HIGHWAY.FLM` is `vault-highways`, `PLANES.FLM` is `vault-splanes`), then through the error readout ([`error-grading.md`](../measurement/error-grading.md)): each kept render, `mise run parity-bench -- errors-make --film <slug> --batch`, one Haiku grader per two films, `errors-score --batch`, and the table from `errors-table --films <slugs>`.
+The ten films in the retail game's `VAULT` folder went through the survey (`--films`, slugs by content: `HIGHWAY.FLM` is `vault-highways`, `PLANES.FLM` is `vault-splanes`), then through the error readout ([`error-grading.md`](../measurement/error-grading.md)): each kept render, `mise run parity-bench -- errors-make --film <slug> --batch`, one Haiku grader per two films, `errors-score --batch`, and the table from `errors-table --films <slugs>`.
 Twelve frames per film over its whole length; the table lists the categories graded 2 or more on at least 3 of the 12 (the readout's noise is up to 3 frames per category, so 3 is a lead and 4 or more a finding).
 
 | Film | Ticks | Graded | Categories graded 2+ (frames) | `other` notes | SSIM (scored frames) |
@@ -43,7 +43,7 @@ The error readout was rerun on 2026-11-16 for all seven pinned Patch #3 referenc
 ## 5. Retail vault films on the render store
 
 `[Bounded Observation]`, 2026-11-01, commit `f0e4300` (PR #44, render store, [ADR 0027](../../../docs/adr/0027-renders-store-planes-in-per-second-zstd-chunks.md)).
-The ten `VAULT` films went through all four stages in a fresh worktree whose ledger was empty (`mise run batch-parity -- --only <ten> --stages archive,capture,render,score --retry-errors --jobs 4`, default `--max-renders`).
+The ten `VAULT` films went through all four stages in a fresh worktree whose ledger was empty (`mise run batch-parity -- --films <ten> --stages archive,capture,render,score --retry-errors --jobs 4`, default `--max-renders`).
 The ledger skips stages whose latest record is ok and `batch_parity.py` has no force flag, so a rerun in a worktree with old records would reuse them; this run needed none of that.
 Scoring only: no error readout.
 Every capture below is a new directory from this run.
@@ -81,7 +81,7 @@ SSIM, IoU and index agreement are the scored-frame means from `report.json`; arc
 ## 6. The suspects on the stride plan
 
 `[Bounded Observation]`, 2026-11-01, uncommitted work on `eb62a1f`.
-`egalloc-egallo10` was rescored on its existing capture; `collage4-elbarto`, `flmonly-act5`, `flmonly-act1`, `flmonly-cllction` and `collage3-col3-2` were captured afresh on the current harness (`--only <five> --retry-errors --jobs 3`).
+`egalloc-egallo10` was rescored on its existing capture; `collage4-elbarto`, `flmonly-act5`, `flmonly-act1`, `flmonly-cllction` and `collage3-col3-2` were captured afresh on the current harness (`--films <five> --retry-errors --jobs 3`).
 Three things stood in the way before any of them scored:
 
 * **A low-integrity virtualenv.**
@@ -95,7 +95,7 @@ Three things stood in the way before any of them scored:
   Four of the five are longer than the roughly 7,800 ticks one dense trace script can follow (a length census put 40% of the corpus past it).
   Capture now samples the clock in one pass and reads short windows in later passes ([`capture-dosbox-automation.md`](../../playone-exe/capture-dosbox-automation.md) § 4.8).
   On the Patch #3 build `TOD.FLM` and `INTRO.FLM` stall, from `siarchive/Films/NewPLAY/`, while the unpatched build or a `make-all` archive plays both.
-  `--game-root builds/unpatched` captured them (`vault-tod/frames/001`, `vault-intro/frames/006`).
+  `--game builds/unpatched` captured them (`vault-tod/frames/001`, `vault-intro/frames/006`).
   `LOCATION.FLM` plays but, at 8,266 ticks, was too long for one trace script; on the clock and window passes it captures.
 
 | Film | Frames | Scored | `film_tick` | SSIM | IoU | Index agreement | Capture s |

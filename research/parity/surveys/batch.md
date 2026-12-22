@@ -13,13 +13,13 @@ The plan is [`work/2026-10/batch-parity/plan.md`](../../../work/2026-10/batch-pa
 
 ```
 mise run batch-parity                       # resumable: finished stages are skipped
-mise run batch-parity -- --only SLUG,...    # named films
+mise run batch-parity -- --films SLUG,...    # named films
 mise run batch-parity -- --limit N          # the first N films by slug
 mise run batch-parity -- --retry-errors     # rerun stages whose latest record is an error
 mise run batch-parity -- --jobs N            # N films at once (default 1)
-mise run batch-parity -- --force render     # rerun render and every later stage
+mise run batch-parity -- --rerun render     # rerun render and every later stage
 mise run batch-parity -- --summary          # counts, failing films, lowest and highest SSIM
-mise run batch-parity -- --summary --only SLUG,...  # one report row per film
+mise run batch-parity -- --summary --films SLUG,...  # one report row per film
 ```
 
 Each distinct film (579 `.FLM` files, 529 after de-duplication by sha256, [`batch_films.py`](../../../python/stunt_reel/batch_films.py)) goes through four stages ([`batch_parity.py`](../../../python/scripts/batch_parity.py), [`batch_stages.py`](../../../python/stunt_reel/batch_stages.py)): `archive` (`MAKEONE` through `make_all`; skipped when a sibling `.ALL` exists, 260 films), `capture` (`capture_playone_reference`), `render` (`stuntreel --headless`) and `score` (`stuntreel parity`).
@@ -31,7 +31,7 @@ The append-only ledger is `build/parity/batch/ledger.jsonl` ([`batch_ledger.py`]
 Per film, `build/parity/batch/<slug>/report/` holds `report.json` and the contact sheets, copied to `frames/`, and the render is kept: since the render store ([ADR 0027](../../../docs/adr/0027-renders-store-planes-in-per-second-zstd-chunks.md)) one is a few megabytes, where per-tick files ran to 2 to 5 GB per film and were deleted after scoring.
 With `--jobs N` each worker runs one film's stages in order; ledger appends and progress lines share one lock, `--max-renders M` (default 2) caps simultaneous renders, and a render waits, polling every 30 s, while less than `--min-free-gb` (default 8) is free under the batch root.
 A run that renders or scores first builds the release binary (`--no-build` skips it), and every progress line also goes to `build/parity/batch/batch.log` in UTF-8.
-`--force STAGE` reruns that stage and every later one whatever the ledger says; a forced render or score first removes its old output, while a forced capture or archive only adds a new run; a later stage the run does not reach (left out of `--stages`, or after a forced stage that failed) is recorded as a `stale` error and its output removed, so a resume reruns it ([ADR 0022](../../../docs/adr/0022-captures-are-add-only-beside-a-read-only-corpus.md)).
+`--rerun STAGE` reruns that stage and every later one whatever the ledger says; a forced render or score first removes its old output, while a forced capture or archive only adds a new run; a later stage the run does not reach (left out of `--stages`, or after a forced stage that failed) is recorded as a `stale` error and its output removed, so a resume reruns it ([ADR 0022](../../../docs/adr/0022-captures-are-add-only-beside-a-read-only-corpus.md)).
 Nothing here touches `references.toml`: the survey scores whatever capture it makes and pins nothing.
 
 Since 2026-11-03 the `render` and `score` stages are the film parity operation of [`parity_pipeline.py`](../../../python/stunt_reel/parity_pipeline.py), the same code the single-film loop (`mise run parity`) runs, so the survey now also runs `check_render`.
@@ -57,7 +57,7 @@ By latest record per film and stage: archive 47 ok and 40 skipped (sibling `.ALL
   Each stall costs about 207 s.
   These were DOSBox-X debugger stalls (no trap hit).
   Re-run on dosbox-automation with both `PLAYONE` builds ([`../playone-exe/patch3.md`](../../playone-exe/patch3.md) § 3), `collage4-exit`, `collage4-exit2` and `flmonly-count` capture whole (`COUNT` is only 92 ticks long).
-  The driver's default skip list (`KNOWN_CAPTURE_STALLS`) is now `flmonly-bigman`, which replays a tick apart from boot to boot so a dump pass disagrees with its trace (`--skip` adds slugs, `--only` or `--retry-errors` runs them); `vault-location` left it once the stride plan made it capturable ([section 6](batch-vault-films.md#6-the-suspects-on-the-stride-plan)).
+  The driver's default skip list (`KNOWN_CAPTURE_STALLS`) is now `flmonly-bigman`, which replays a tick apart from boot to boot so a dump pass disagrees with its trace (`--skip` adds slugs, `--films` or `--retry-errors` runs them); `vault-location` left it once the stride plan made it capturable ([section 6](batch-vault-films.md#6-the-suspects-on-the-stride-plan)).
 * **Archive timeouts** (`exit 124`, 900 s) hit films of 323 KB or more under the original `cycles = 8000` conf; `MAKEONE` plays in real time, so these were long films, not hangs.
   Under `core = dynamic` and `cycles = max` they were retried and none remains an error ([`../makeone-exe/driving.md`](../../makeone-exe/driving.md) § 8).
 * **Orphaned emulators.**

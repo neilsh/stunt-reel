@@ -25,9 +25,9 @@ export BAKE_PYTHON=$PWD/build/bpy-venv/bin/python
 
 ```bash
 mise run bake-sand3d                        # every stale row
-mise run bake-sand3d -- --only 0x3F53       # one row or several, comma-separated
+mise run bake-sand3d -- --ids 0x3F53       # one row or several, comma-separated
 mise run bake-sand3d -- --family car        # rows whose program is templates/car.py
-mise run bake-sand3d -- --force             # rebake rows whose program hash is unchanged
+mise run bake-sand3d -- --rerun             # rebake rows whose program hash is unchanged
 mise run bake-sand3d -- --verify            # bake the picked rows into build/scratch, print same or DIFFERS per row
 mise run bake-sand3d -- --credits           # only rewrite assets/packs/CREDITS.md's block
 ```

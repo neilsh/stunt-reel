@@ -28,6 +28,7 @@ mod ground_split_test;
 mod gtl_spec;
 mod link_spec;
 mod parsers_fuzz;
+mod scene_detail_test;
 mod scene_test;
 mod set_codec_test;
 mod sod_budget_corpus_test;

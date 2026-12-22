@@ -1,0 +1,44 @@
+{
+ "mode": "clip",
+ "film": "ACCIDENT",
+ "commit": "2e34d1e",
+ "chromium": "159.0.8154.112",
+ "adapter": {
+  "vendor": "google",
+  "architecture": "swiftshader",
+  "device": "",
+  "description": "",
+  "isFallbackAdapter": true
+ },
+ "controlPixels": 0,
+ "install": {
+  "buildMs": 2600,
+  "planMs": 313,
+  "installMs": 1,
+  "impactsMs": 115,
+  "bytes": 85076183,
+  "props": 76345
+ },
+ "pixels": [
+  [
+   6691,
+   15864
+  ],
+  [
+   6731,
+   13607
+  ],
+  [
+   6771,
+   11701
+  ],
+  [
+   6811,
+   10176
+  ],
+  [
+   6851,
+   3680
+  ]
+ ]
+}

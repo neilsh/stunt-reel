@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Bake the posed people with Blender, then refresh their lines in the Quaternius HASHES.tsv.
 
-Usage: ``mise run bake-people -- [--only 0x3B02,..] [--fit]``. Runs
+Usage: ``mise run bake-people -- [--ids 0x3B02,..] [--fit]``. Runs
 ``tools/bake-people/pose_people.py`` under ``$BAKE_PYTHON`` (a Python with the bpy 5.3.1 wheel)
 or else ``blender -b``; ``--fit`` only prints pose values and writes nothing.
 

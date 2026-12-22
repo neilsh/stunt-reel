@@ -5,9 +5,12 @@ from __future__ import annotations
 import argparse
 import re
 import sys
-import tomllib
-from pathlib import Path
-from typing import cast
+from typing import TYPE_CHECKING
+
+from stunt_reel import mise_tasks
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 GROUPS: tuple[str, ...] = (
     "gate",
@@ -37,16 +40,7 @@ GROUP_TITLES: dict[str, str] = {
     "re": "Reverse engineering",
 }
 
-DEFAULT_FILE = Path(__file__).resolve().parents[2] / "mise.toml"
-
 _TAG = re.compile(r"^\[([a-z]+)\] (.*)$")
-
-
-def load_tasks(path: Path) -> dict[str, dict[str, object]]:
-    """The ``tasks`` table of the mise.toml file at *path*."""
-    with path.open("rb") as handle:
-        data = tomllib.load(handle)
-    return cast("dict[str, dict[str, object]]", data["tasks"])
 
 
 def group_of(description: str) -> tuple[str, str] | None:
@@ -63,7 +57,7 @@ def first_clause(text: str, limit: int = 80) -> str:
     return text[:limit].rsplit(" ", 1)[0].rstrip(",:") + " …"
 
 
-def render(tasks: dict[str, dict[str, object]], group: str | None, hidden: bool) -> str:
+def render(tasks: Mapping[str, Mapping[str, object]], group: str | None, hidden: bool) -> str:
     """The grouped task list, filtered to *group* and hiding ``hide = true`` unless *hidden*."""
     blocks: list[str] = []
     for name in GROUPS:
@@ -89,15 +83,17 @@ def render(tasks: dict[str, dict[str, object]], group: str | None, hidden: bool)
     return "\n\n".join(blocks)
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(
+    argv: list[str] | None = None, tasks: Mapping[str, Mapping[str, object]] | None = None
+) -> int:
     """Print the grouped tasks, or report each task whose description has no valid tag."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--group", choices=GROUPS)
     parser.add_argument("--hidden", action="store_true")
-    parser.add_argument("--file", type=Path, default=DEFAULT_FILE)
     args = parser.parse_args(argv)
 
-    tasks = load_tasks(args.file)
+    if tasks is None:
+        tasks = mise_tasks.load()
     untagged = 0
     for name in sorted(tasks):
         description = tasks[name].get("description")

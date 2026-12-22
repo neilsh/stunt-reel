@@ -50,6 +50,20 @@ On the RTX 4070 Laptop GPU loop, the one machine #1227 measured, a rise in `writ
 The upload phases are CPU time in the upload calls: the device may finish copying afterwards, and that time falls in `loop`.
 A `--workers N` run passes the flag to its child renders (`args` in [`workers.rs`](../../crates/stunt-cli/src/workers.rs)), and each child prints its own lines.
 
+### Window worlds
+
+With `--detail-window <MIN_TICKS>` (`--look modern` only) each tick is drawn from the world of its detail window: whole shots, merged until they span at least `MIN_TICKS` ticks, built and swapped in when the render reaches them.
+The scene's own world is then built at `PLAYONE`'s level of detail and never drawn, so `world_build` is that build.
+`--report-timing` also prints, as the render runs, one line before the first window and one for each window installed:
+
+```text
+[stuntreel] detail windows 32 of at least 500 ticks, longest shot 1472 ticks, source 50521016 B
+[stuntreel] detail window 6 ticks 3697..4301 props 132434 unbaked 98998 build 4904.143 ms plan 1143.588 ms install 25.503 ms impacts 111.879 ms 419769931 B
+```
+
+`source` is the bytes the load retained to build windows from.
+On a window's line, `props` and `unbaked` count its world's placed props and un-baked nodes, `build` is the world build, `plan` planning it for the stream, `install` swapping it into the scene and the renderer (new shapes uploaded), `impacts` computing the film's ground impacts again, which a swap drops, and the last figure the bytes of the planned world.
+
 ## 3. Time variants against each other
 
 `mise run ab` ([`ab.py`](../../python/scripts/ab.py), [`ab_timing.py`](../../python/stunt_reel/ab_timing.py)) runs `--report-timing` renders of two or more variants in interleaved rounds, so a timing issue's gate names its rounds and order rather than restating a runner.
@@ -77,7 +91,7 @@ mise run ab -- --out work/2026-11/<issue>_<slug> --name two-builds     --variant
   During each timed run it samples every 0.25 s the CPU time of the machine and of the render, and records the rest, the share other processes used, as the row's `other_load`; a run over `--max-load` is kept in the CSV and the timing stops after it.
   Warm-up runs pass none of these checks.
   Other processes' load slows a lavapipe loop: on Span B, 8 spinning processes on the 16-thread laptop raised the median `19.3%`, and one run at `10.3%` other load ran `16.3%` slower than the slowest of the four quiet runs before it (`[Bounded Observation]`, `#1018`, [the timing-noise note](../../research/render-perf/lavapipe-timing-noise.md#1-one-binary-against-itself-on-span-b-1004-1018)).
-  `--force` skips all three checks.
+  `--allow-busy` skips all three checks.
 * **Output.**
   `<out>/<name>.csv` has one row per run: the cell, round, position in the round, variant, loop and wall ms (the loop from `--report-timing`, the wall from the runner's stopwatch), the `frames`, `layers`, `palettes` and `shapes` hashes, the adapter's name and class, and `other_load`.
   `<out>/<name>-summary.md` has, per cell, each variant's loop median, minimum, range, change against the baseline's median, "faster in N of M" rounds (a strictly smaller loop in the same round), the wall median, the largest `other_load` of its runs, and whether its stores match the baseline's.

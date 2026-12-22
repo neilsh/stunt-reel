@@ -443,7 +443,7 @@ def test_manifest_only_for_an_archive_of_an_unknown_makeone_asks_for_a_game_root
 
     assert script.run(script.parse_args(), None, extract) == 2
 
-    assert "pass --game-root" in capsys.readouterr().err
+    assert "pass --game " in capsys.readouterr().err
     assert extract.calls == []
 
 

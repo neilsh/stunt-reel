@@ -1,0 +1,81 @@
+[sweep]
+depends = ["ensure"]
+description = "[parity] Candidate sweep: render and score DBG_* variants on every reference film, judged against the first value's variant (mise run sweep -- --var DBG_X=0,1 [--record WORK_FOLDER --topic WORDS [--track evidence|heuristic [--target film:lo-hi ... [--images DIR [--crop x0,y0,x1,y1]]]]] [--films ctry] [--probe iou] [--keep-best] [--jobs N] [--no-build] [--reuse DIR] [--retime N])"
+run = "uv run python python/scripts/parity_sweep.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[judge]
+description = "[parity] Judge a candidate's parity reports against a baseline's by the adoption rule, printing the sweep's table and winner line, or judge a sweep's recorded figures again and compare its winner line (mise run judge -- <baseline report dir> <candidate report dir> [--target film:lo-hi ...] [--track evidence|heuristic] [--data-root DIR] | --recheck <work folder>/sweeps/<topic>.toml)"
+run = "uv run python python/scripts/parity_judge.py"
+
+[parity]
+depends = ["ensure"]
+description = "[parity] Parity baseline: render every reference film with the current binary and print the headline scores (mise run parity -- [--films ctry,intro] [--jobs N] [--workers N] [--no-build] [--no-render] [--reuse DIR] [--retime N] [--software-only])"
+run = "uv run python python/scripts/parity_run.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[status-stills]
+depends = ["ensure"]
+description = "[parity] Redraw the site status page's parity stills, research/parity/status/<film>.png (capture beside our lavapipe render), and their dates in stills.toml; needs a data root and a clean crates/, so never CI (mise run status-stills -- [--films ctry,intro])"
+run = "uv run python python/scripts/status_stills.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[parity-repin]
+description = "[parity] Regenerate research/parity/expected/<class>.toml from every reference film's current parity report, measured on this clean crates/ tree; the class defaults to the reports' adapter class; writes nothing and says why otherwise (mise run parity-repin -- [--class gpu|lavapipe])"
+run = "uv run python python/scripts/parity_repin.py"
+
+[agreement]
+depends = ["ensure"]
+description = "[parity] Class agreement between lavapipe and the GPU (#908): measure two render roots, pin the last measurement with the gpu repin, or run the unattended batch (mise run agreement -- measure --gpu ROOT --lavapipe ROOT | pin [--accept REASON] | batch [--if-due] [--post] [--lavapipe-command CMD] [--lavapipe-driver-command CMD])"
+run = "uv run python python/scripts/parity_agreement.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[parity-bench]
+description = "[parity] Parity metric bench: plant faults, score metrics against recapture noise (mise run parity-bench -- run --film ctry --recapture DIR [--render DIR] | run --films ctry,land (recapture-noise table) | plant --render DIR --out DIR --fault shift_x:4@500-599 | errors-make --film ctry [--calibrate] [--batch] | errors-disputes --film ctry | errors-score --film ctry [--against FILE] [--batch] | errors-example --film ctry --tick T --category ID | errors-table --films vault-ctry,vault-land)"
+run = "uv run python python/scripts/parity_bench.py"
+
+[parity-residue]
+description = "[parity] Count the index-plane pixels two render-store trees differ on, film by film (mise run parity-residue -- <render root A> <render root B> [--films f1,f2] [--ticks t1,t2]), or compare one tree across machines by per-tick hash (<render root A> --write-hashes FILE | --against-hashes FILE); exits 1 when a film's tick sets differ or a film is missing from a root"
+run = "uv run python python/scripts/parity_residue.py"
+
+[parity-probe]
+depends = ["ensure"]
+description = "[parity] Diagnostic probes on one capture/render pair (mise run parity-probe -- crop|shift|iou|retime|index|register|edges ... ; index prints where one palette index lies in the capture and in our render; register asks whether a tick offset or a page shift lands our backdrop on the capture's; edges says which way and how far each layer's mismatched edges sit, per side of the view centre; summary prints the scores a journal entry quotes)"
+run = "uv run python python/scripts/parity_probe.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[frame]
+depends = ["ensure"]
+description = "[parity] Render film ticks in one process per look and write each beside its reference capture frame (mise run frame -- --film (intro | PATH [--open-models]) --ticks 48,92,1009 [--look mode13h|modern|both] [--crop x0,y0,x1,y1] [--scale N] [--no-build] [--software-only] [--var DBG_X=0,1] [-- <modern-look flags>]; --var draws one panel per value after the capture)"
+run = "uv run python python/scripts/parity_frame.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[scene-compare]
+depends = ["ensure"]
+description = "[re] Render one film tick once per named variant plus the game frame, and draw the labelled panels side by side (mise run scene-compare -- <FILM.FLM> <TICK> --variant NAME[:ENV=VAL[,ENV=VAL...]] [--variant ...] [--no-game] [--no-build] [--out PNG] [-- <extra stuntreel args>])"
+run = "uv run python python/scripts/scene_compare.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[batch-parity]
+depends = ["ensure"]
+description = "[parity] Batch parity survey: every distinct corpus film through archive, capture, render and score, resumable from a ledger (mise run batch-parity -- [--films SLUG,...] [--limit N] [--stages archive,capture,render,score] [--retry-errors] [--summary] [--skip SLUG,...] [--jobs N] [--max-renders N] [--min-free-gb GB] [--archive-timeout S] [--capture-timeout S] [--data-root DIR] [--software-only] [--community-evidence])"
+run = "uv run python python/scripts/batch_parity.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[community-parity]
+depends = ["ensure"]
+description = "[parity] Community pixel parity inventory, candidate collector and advisory comparator (#2624): mise run community-parity -- --data-root DIR inventory|collect --out FILE|compare --baseline FILE --candidate FILE [--mode pixel|open-model] [--films SLUG,...]; compare flags |delta SSIM| >= 0.002 for manual review (advisory, not a CI gate)"
+run = "uv run python python/scripts/community_parity.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[composite-video]
+description = "[parity] Compose one labelled video of a reference film's capture and renders, panels in a grid (mise run composite-video -- --out ctry.mp4 [--film ctry] [--views capture,diagnostic,mode13h,modern] [--columns N] [--scale N] [--sharp] [--modern-extras LIST] [--software-only] [--as-seen|--held [--video-dir DIR]])"
+depends = ["ensure"]
+run = "uv run python python/scripts/composite_video.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[readme-showcase]
+description = "[parity] Regenerate the README showcase video from the current renderer: five 2x2 clips, stitched, two-pass encoded under the 5 MB cap (mise run readme-showcase -- [--out PATH] [--bitrate-kbps N] [--reuse]); needs cloud-assets fetch captures-video-<film>"
+depends = ["ensure"]
+run = "uv run python python/scripts/readme_showcase.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }

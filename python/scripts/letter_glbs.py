@@ -245,7 +245,15 @@ def main() -> None:
     """Parses arguments, sets up bpy and the font, then builds or checks the pack."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--only", default="", help="comma-separated tokens, e.g. A,g,arrow_up")
-    parser.add_argument("--check", action="store_true", help="only check the pack's total size")
+    size = parser.add_argument(
+        "--check-size",
+        "--check",
+        dest="check",
+        action="store_true",
+        help="only check the pack's total size",
+    )
+    # --help shows only the new spelling. No stunt_reel.cli_args here: --in-bpy runs without it.
+    size.option_strings = ["--check-size"]
     parser.add_argument("--in-bpy", action="store_true", help=argparse.SUPPRESS)
     args = parser.parse_args()
     only = [t for t in args.only.split(",") if t]

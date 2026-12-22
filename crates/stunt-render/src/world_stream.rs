@@ -91,6 +91,29 @@ impl StreamSource {
         }
     }
 
+    /// The bytes of the geometry, runs and un-baked props held.
+    pub(crate) fn bytes(&self) -> usize {
+        let terrain = self.terrain.iter().map(|run| size_of_val(&*run.across));
+        let meshes =
+            self.unbaked.meshes.iter().map(|mesh| {
+                size_of_val(&*mesh.vertices).saturating_add(size_of_val(&*mesh.indices))
+            });
+        terrain
+            .chain(meshes)
+            .chain([
+                size_of_val(&*self.vertices),
+                size_of_val(&*self.indices),
+                size_of_val(&*self.edges),
+                size_of_val(&*self.prop_runs),
+                size_of_val(&*self.terrain),
+                size_of_val(&*self.rank_spheres),
+                size_of_val(&*self.unbaked.meshes),
+                size_of_val(&*self.unbaked.nodes),
+                self.unbaked_slices.bytes(),
+            ])
+            .fold(0, usize::saturating_add)
+    }
+
     /// The borrowed form [`WorldStream::restage`] reads.
     pub(crate) fn source(&self) -> WorldSource<'_> {
         WorldSource {
