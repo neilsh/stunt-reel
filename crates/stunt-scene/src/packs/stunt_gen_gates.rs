@@ -491,6 +491,59 @@ fn no_level_stunt_gen_face_draws_as_water_unmarked() {
     assert!(marked > 0, "no face is marked water");
 }
 
+/// The ground kinds each recipe's rows carry between them (#2936); a recipe with no line marks
+/// no grass, sand or tarmac.
+const GROUND_BY_RECIPE: &[(&str, &[GroundKind])] = {
+    use GroundKind::{Grass, Sand, Tarmac};
+    &[
+        ("building", &[Grass, Sand, Tarmac]),
+        ("canal", &[Grass, Sand, Tarmac]),
+        ("flat_tile", &[Grass, Sand, Tarmac]),
+        ("grounds", &[Sand, Tarmac]),
+        ("interchange", &[Grass, Tarmac]),
+        ("islet", &[Grass]),
+        ("landmark", &[Grass, Sand, Tarmac]),
+        ("ramp", &[Grass, Sand, Tarmac]),
+        ("stadium", &[Grass, Sand]),
+        ("wall", &[Grass]),
+    ]
+};
+
+#[test]
+fn each_recipe_marks_the_ground_it_paints_and_no_other_recipe_marks_any() {
+    let mut found: std::collections::BTreeMap<String, Vec<GroundKind>> =
+        std::collections::BTreeMap::default();
+    let asphalt = stunt_gen::colour::swatch::ASPHALT.0;
+    for (row, (prop, _, mesh)) in stunt_gen_pack().recipe.iter().zip(stunt_gen_models()) {
+        let slots: Vec<GroundKind> = mesh.materials.slots().map(|m| m.ground).collect();
+        for i in 0..mesh.triangles.len() {
+            let kind = slots[usize::from(mesh.material_slot(i))];
+            if matches!(
+                kind,
+                GroundKind::Grass | GroundKind::Sand | GroundKind::Tarmac
+            ) {
+                // The cable interchange's slung cable is painted asphalt.
+                assert!(
+                    prop.id != 0x044F || mesh.corner_colours.get(i).is_none_or(|c| c[0] != asphalt),
+                    "0x044F: the cable is marked"
+                );
+                let kinds = found.entry(row.recipe.clone()).or_default();
+                if !kinds.contains(&kind) {
+                    kinds.push(kind);
+                }
+            }
+        }
+    }
+    for kinds in found.values_mut() {
+        kinds.sort_by_key(|&k| k as u8);
+    }
+    let want = GROUND_BY_RECIPE
+        .iter()
+        .map(|&(recipe, kinds)| (recipe.to_owned(), kinds.to_vec()))
+        .collect();
+    assert_eq!(found, want);
+}
+
 /// Windows are opt-in (#2857): only the `building` recipe marks faces for them, and only upright
 /// ones, which are all the modern look draws them on.
 #[test]

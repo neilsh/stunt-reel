@@ -99,7 +99,8 @@ impl Recipe for FlatTile {
             }
         }
         m.push(c.into_model());
-        m.ground(GroundKind::Water, |c| c == swatch::WATER.0);
+        m.ground_swatches()
+            .ground(GroundKind::Water, |c| c == swatch::WATER.0);
     }
 }
 

@@ -454,6 +454,8 @@ pub(super) fn dodger_stadium(b: Box3, budget: &mut Budget, m: &mut Model) {
             CHALK,
         );
     }
+    // The outfield and the diamond.
+    m.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
 }
 
 /// The Rose Bowl (`b` as given, the field along `z`, the south end at `+z` and the west side
@@ -497,6 +499,7 @@ fn rose_bowl_along_x(b: Box3, budget: &mut Budget, m: &mut Model) {
         [1.0, 1.0],
         swatch::GRASS,
     );
+    m.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
     add(m, budget, ring(front, middle), ROSE[0]);
     add(m, budget, ring(walk, rim), ROSE[1]);
     add(m, budget, ring(rim, edge), STUCCO.darker(0.12));

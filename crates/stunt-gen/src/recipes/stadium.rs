@@ -170,6 +170,7 @@ impl Recipe for Stadium {
             Kind::Footprint => footprint(p, bounds, painted, &mut budget, m),
             Kind::LightTower => light_tower(p, bounds, front, &mut budget, m),
         }
+        m.ground_swatches();
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {

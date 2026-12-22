@@ -285,4 +285,5 @@ pub(super) fn alcatraz(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
             swatch::GRASS,
         );
     }
+    m.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
 }

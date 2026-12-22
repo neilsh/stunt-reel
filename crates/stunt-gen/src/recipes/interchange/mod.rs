@@ -177,6 +177,11 @@ impl Recipe for Interchange {
                 diagonal::draw(p.kind, &frame, &mut budget, m);
             }
         }
+        // Not `ground_swatches`: the cable kind's cable is `ASPHALT`.
+        m.ground(GroundKind::Grass, |c| {
+            c == swatch::GRASS.0 || diagonal::GREENS.iter().any(|g| c == g.0)
+        })
+        .ground(GroundKind::Tarmac, |c| c == swatch::ROAD.0);
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
