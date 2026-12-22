@@ -12,6 +12,7 @@ import shutil
 import statistics
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,16 +35,22 @@ def primary_checkout() -> Path:
 
 
 def build(primary: Path) -> Path:
-    """Build the release binary of this checkout and return its path."""
-    env = dict(os.environ, CARGO_HOME=str(primary / ".cache" / "cargo"))
-    env.pop("CARGO_TARGET_DIR", None)
+    """Build the release binary of this checkout and return its path.
+
+    The target directory is in the OS temp directory: a build script run from inside a
+    checkout labelled Low integrity cannot write temp files (``docs/windows-acl.md``).
+    """
+    target = Path(tempfile.gettempdir()) / "stunt-reel-pilot-2263-target"
+    env = dict(
+        os.environ, CARGO_HOME=str(primary / ".cache" / "cargo"), CARGO_TARGET_DIR=str(target)
+    )
     subprocess.run(  # noqa: S603 - fixed arguments
         [CARGO, "build", "--release", "--locked", "-p", "stunt-cli", "--bin", "stuntreel"],
         cwd=ROOT,
         env=env,
         check=True,
     )
-    return ROOT / "target" / "release" / ("stuntreel.exe" if os.name == "nt" else "stuntreel")
+    return target / "release" / ("stuntreel.exe" if os.name == "nt" else "stuntreel")
 
 
 def run(
