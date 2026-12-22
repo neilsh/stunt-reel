@@ -300,9 +300,9 @@ impl Recipe for Military {
             Kind::CatapultArm => {
                 armour::catapult_arm(p, site, local_box, &mut budget, &mut local);
             }
-            Kind::Bomb => ordnance::bomb(p, site, local_box, &mut budget, &mut local),
+            Kind::Bomb => ordnance::bomb(p, local_box, &mut budget, &mut local),
             Kind::CruiseMissile => {
-                ordnance::cruise_missile(p, site, local_box, &mut budget, &mut local);
+                ordnance::cruise_missile(p, local_box, &mut budget, &mut local);
             }
             Kind::RadarDish => sites::radar_dish(p, site, local_box, &mut budget, &mut local),
         }
@@ -590,6 +590,25 @@ mod tests {
             .flat_map(|((corners, _), _)| corners.iter());
         assert!(red.clone().count() > 0, "the bomb has a red nose tip");
         assert!(red.clone().all(|p| p[2] > 0.0), "the tip is at the nose");
+    }
+
+    #[test]
+    fn round_ordnance_is_gouraud_shaded_and_its_fins_are_not() {
+        let mut params = row(Kind::Bomb, &[]);
+        params.paint = Paint::Grey;
+        let mesh = mesh_of(&params, [0.48, 0.48, 1.7], 740, FitMode::Stretch);
+        assert!(!mesh.smooth.is_empty(), "the body shades smoothly");
+        for s in &mesh.smooth {
+            let colours = mesh.corner_colours.get(s.triangle);
+            assert!(
+                colours.is_some_and(|c| c[0] != swatch::BLACK.0),
+                "a fin is flat"
+            );
+            for n in s.normals {
+                let length = n.iter().map(|part| part * part).sum::<f32>().sqrt();
+                assert!((length - 1.0).abs() < 1e-3, "normal {n:?}");
+            }
+        }
     }
 
     #[test]

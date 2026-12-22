@@ -9,6 +9,9 @@ use crate::solid::{Caps, SideShading, Solid};
 use super::armour::{add, add_box, at, share_box};
 use super::{Params, colours};
 
+/// The corners round a bomb's or missile's body, enough for its Gouraud shading to read round.
+const ROUND_SIDES: usize = 12;
+
 /// The half-widths of a body of revolution about the box's long axis: its centre `(x, y)` and
 /// the radii that a ring of radius share 1 reaches in `x` and `y`.
 #[derive(Clone, Copy)]
@@ -32,14 +35,23 @@ fn ring(axle: Axle, z: f32, share: f32, sides: usize) -> Vec<[f32; 3]> {
         .collect()
 }
 
-/// `solid` with a second copy of every face wound the other way, so both sides draw.
+/// `solid` with a second copy of it wound the other way, so both sides draw.
+///
+/// The copy has vertices of its own, so the two sides' smooth normals do not cancel.
 fn both_sides(mut solid: Solid) -> Solid {
-    let mut back = solid.faces.clone();
-    for face in &mut back {
+    let mut back = solid.clone();
+    for face in &mut back.faces {
         face.v.swap(1, 2);
     }
-    solid.faces.append(&mut back);
+    solid.append(back);
     solid
+}
+
+/// Adds the round `solid` in `colour`, Gouraud-shading its smooth faces, when `budget` can pay.
+pub(super) fn add_round(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
+    let mut child = Model::new();
+    child.add(solid, colour, Look::Gouraud);
+    m.try_add(budget, child);
 }
 
 /// The loft of `stations` (length share, radius share) about `axle`, ends capped.
@@ -48,7 +60,7 @@ fn spindle(b: Box3, axle: Axle, stations: &[[f32; 2]], sides: usize) -> Option<S
         .iter()
         .map(|&[z, share]| ring(axle, at(b, 2, z), share, sides))
         .collect();
-    Solid::loft(&rings, Caps::Both, SideShading::Faceted).ok()
+    Solid::loft(&rings, Caps::Both, SideShading::Smooth).ok()
 }
 
 /// A flat fin of `points` (`[across, length]` in metres), `thick` metres thick about `level`:
@@ -67,9 +79,9 @@ fn fin(points: &[[f32; 2]], up: bool, level: f32, thick: f32) -> Option<Solid> {
 
 /// The free-fall bomb: a swelling body, four tail fins in a cross, a dark tail ring and a
 /// painted nose tip, with an ochre band at the shoulder.
-pub(super) fn bomb(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+pub(super) fn bomb(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, trim) = colours(p);
-    let sides = site.detail().facets.max(6);
+    let sides = ROUND_SIDES;
     let [cx, cy, _] = b.point_at([0.5, 0.5, 0.0]);
     let [w, h, l] = b.size();
     let axle = Axle {
@@ -87,7 +99,7 @@ pub(super) fn bomb(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mu
         [0.93, 0.30],
     ];
     if let Some(body) = spindle(b, axle, &stations, sides) {
-        add(m, budget, body, paint);
+        add_round(m, budget, body, paint);
     }
 
     // 2. The four tail fins, a + cross reaching the ring.
@@ -116,8 +128,8 @@ pub(super) fn bomb(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mu
         ring(axle, at(b, 2, 0.01), 0.97, sides),
         ring(axle, at(b, 2, 0.11), 0.97, sides),
     ];
-    if let Ok(band) = Solid::loft(&rings, Caps::Neither, SideShading::Faceted) {
-        add(m, budget, both_sides(band), swatch::BLACK.lighter(0.12));
+    if let Ok(band) = Solid::loft(&rings, Caps::Neither, SideShading::Smooth) {
+        add_round(m, budget, both_sides(band), swatch::BLACK.lighter(0.12));
     }
 
     // 4. An ochre filling band round the shoulder.
@@ -125,13 +137,13 @@ pub(super) fn bomb(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mu
         ring(axle, at(b, 2, 0.70), 0.915, sides),
         ring(axle, at(b, 2, 0.735), 0.885, sides),
     ];
-    if let Ok(band) = Solid::loft(&shoulder, Caps::Neither, SideShading::Faceted) {
-        add(m, budget, both_sides(band), swatch::OCHRE);
+    if let Ok(band) = Solid::loft(&shoulder, Caps::Neither, SideShading::Smooth) {
+        add_round(m, budget, both_sides(band), swatch::OCHRE);
     }
 
     // 5. The nose tip and the fuze on it.
     if let Some(tip) = spindle(b, axle, &[[0.93, 0.30], [0.99, 0.10]], sides) {
-        add(m, budget, tip, trim);
+        add_round(m, budget, tip, trim);
     }
     if let Some(fuze) = spindle(b, axle, &[[0.99 - 0.02 * w / l, 0.06], [1.0, 0.04]], sides) {
         add(m, budget, fuze, swatch::BLACK);
@@ -140,9 +152,9 @@ pub(super) fn bomb(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mu
 
 /// The cruise missile: a slim fuselage with a painted nose cone, swept wings, canards, three
 /// tail fins, an air intake under the belly and a glowing exhaust.
-pub(super) fn cruise_missile(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+pub(super) fn cruise_missile(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, trim) = colours(p);
-    let sides = site.detail().facets.max(6);
+    let sides = ROUND_SIDES;
     let [cx, cy, _] = b.point_at([0.5, 0.42, 0.0]);
     let [w, h, _] = b.size();
     let radius = 0.31 * h;
@@ -154,10 +166,10 @@ pub(super) fn cruise_missile(p: &Params, site: &Site, b: Box3, budget: &mut Budg
 
     // 1-2. The fuselage and the nose cone.
     if let Some(body) = spindle(b, axle, &[[0.0, 0.74], [0.09, 1.0], [0.83, 1.0]], sides) {
-        add(m, budget, body, paint);
+        add_round(m, budget, body, paint);
     }
     if let Some(nose) = spindle(b, axle, &[[0.83, 1.0], [0.93, 0.62], [1.0, 0.0]], sides) {
-        add(m, budget, nose, trim);
+        add_round(m, budget, nose, trim);
     }
 
     // 3. The swept wings, tips at the box's sides.
@@ -219,8 +231,8 @@ pub(super) fn cruise_missile(p: &Params, site: &Site, b: Box3, budget: &mut Budg
         ring(axle, z(0.795), 1.03, sides),
         ring(axle, z(0.825), 1.03, sides),
     ];
-    if let Ok(band) = Solid::loft(&collar, Caps::Neither, SideShading::Faceted) {
-        add(m, budget, both_sides(band), swatch::BLACK.lighter(0.12));
+    if let Ok(band) = Solid::loft(&collar, Caps::Neither, SideShading::Smooth) {
+        add_round(m, budget, both_sides(band), swatch::BLACK.lighter(0.12));
     }
 
     // 6. The intake under the belly.
@@ -230,7 +242,7 @@ pub(super) fn cruise_missile(p: &Params, site: &Site, b: Box3, budget: &mut Budg
 
     // 7. The exhaust nozzle at the tail.
     if let Some(nozzle) = spindle(b, axle, &[[-0.035, 0.66], [0.01, 0.50]], sides) {
-        add(m, budget, nozzle, swatch::BLACK);
+        add_round(m, budget, nozzle, swatch::BLACK);
     }
     // The glow inside it.
     if let Some(glow) = spindle(b, axle, &[[-0.04, 0.34], [-0.03, 0.34]], sides) {

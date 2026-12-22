@@ -7,6 +7,7 @@ use crate::prelude::*;
 use crate::solid::{self, Caps, SideShading, Solid};
 
 use super::armour::{add, at, share_box};
+use super::ordnance::add_round;
 use super::{Params, colours};
 
 /// The corners of the dish shell's rings.
@@ -61,7 +62,7 @@ impl Dish {
                     .collect()
             })
             .collect();
-        let whole = Solid::loft(&rings, Caps::Both, SideShading::Faceted).ok()?;
+        let whole = Solid::loft(&rings, Caps::Both, SideShading::Smooth).ok()?;
         let face_corners = u32::try_from(FACE_RINGS * DISH_SIDES).ok()?;
         let (face, back): (Vec<_>, Vec<_>) = whole
             .faces
@@ -118,8 +119,8 @@ pub(super) fn radar_dish(p: &Params, site: &Site, b: Box3, budget: &mut Budget, 
 
     // 4. The dish, its face lighter than its back.
     if let Some([face, back]) = dish.shell() {
-        add(m, budget, face, paint.lighter(0.15));
-        add(m, budget, back, paint);
+        add_round(m, budget, face, paint.lighter(0.15));
+        add_round(m, budget, back, paint);
     }
 
     // 5. The feed: a mast on the axis with a horn on its end.
