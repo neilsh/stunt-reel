@@ -615,3 +615,19 @@ Not checked: Firefox and Safari, a copy served over https from a real host, or a
   Not run: the page in a browser, since the container has no `wasm-bindgen`.
 - **Verdict**: adopted; the native and `bun` tests pass, and the Chrome/WebGPU pass is left to a person.
 - **Lives in**: [`data/films/README.md`](../../../data/films/README.md) and [`NOTICE.md`](../../../NOTICE.md) for the count; the code for the rest.
+
+## 2026-12-22: swapping the picked occurrence between game and open model (#2280)
+
+- **Question**: can the `?debug` inspector draw the one picked occurrence in the other version of its shape, and restore it, leaving every other occurrence, the clock and the camera alone?
+- **Method**: PR 2 of the [implementation plan](https://github.com/neilsh/stunt-reel/issues/2280#issuecomment-7949742720).
+  The scene draws the other version under a spare shape id, so the renderer's upload, relight and pose need no change.
+  A placement leaves the world's draw by the cut that already moves props after a sprite, and one extra draw stands in for it.
+  The page's own build was driven in headless Chromium with WebGPU on lavapipe, on `CTRY` with its `.ALL`: pick, swap, revert, comparing canvas pixels.
+- **Result**: the plan's "flat faces draw as decals" was wrong.
+  The world paints flat ground in walk order with no depth test, so a decal drawn afterwards covered a flat strip lying on a swapped field.
+  The replacement's flat faces are instead painted in the ground walk, where the original's were.
+  In Chromium, one field placement and one actor swapped in both directions; each revert left 0 differing pixels, the tick and pause state were unchanged, the page made no request and logged no error.
+  `CTRY` refused `OP_TAP` shapes, and on open models one shape its `.ALL` lacks.
+  Limits left: the replacement's flat faces have no outline run, as no shape draw has; a sprite the walk places draws over a replaced placement in front of it; the replacement draws only while the walk keeps some slice of the original, so a larger one can vanish at the screen's edge; a ground-snapped decal's replacement is not snapped; the lamps and collision of the original stay; an inset's lamp glow skips the replacement, as it does every shape.
+- **Verdict**: adopted; library scripts and a game folder were not tried in a browser, and the Chrome/WebGPU pass is left to a person.
+- **Lives in**: `crates/stunt-core/src/scene/shape_override.rs`, `crates/stunt-render/src/scene_renderer.rs`, `crates/stunt-player-wasm/src/alternate.rs`.

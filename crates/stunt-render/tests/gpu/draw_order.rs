@@ -458,12 +458,12 @@ fn a_zlineto_line_wins_over_the_facet_it_lies_on_near_and_far() {
 
 // ---- A tile lying on the terrain --------------------------------------------------------------
 
-const TERRAIN: u8 = 200;
-const TILE: u8 = 170;
+pub(crate) const TERRAIN: u8 = 200;
+pub(crate) const TILE: u8 = 170;
 const TILE_SHAPE: u16 = 0x0105;
 
 /// A square tile of half-width `half` whose vertices all stand `lift` metres over the ground.
-fn tile(half: f32, lift: f32) -> SodModelIr {
+pub(crate) fn tile(half: f32, lift: f32) -> SodModelIr {
     let at = |x: f32, z: f32| vertex([x, lift, z], [0.0, 1.0, 0.0], TILE, SCENERY_PROP);
     let mut ir = SodModelIr::new("TILE");
     // Clockwise from above: far-left, far-right, near-right, near-left.
@@ -493,7 +493,7 @@ fn map_record(color: u8, verts: &[u16]) -> Vec<u8> {
 
 /// A level 3 km square of terrain under a tile of half-width `0.05 d` at the origin whose
 /// vertices stand `lift` metres off the ground, seen from `d` metres at 45 degrees.
-fn tile_on_terrain(d: f32, lift: f32) -> FilmScene {
+pub(crate) fn tile_on_terrain(d: f32, lift: f32) -> FilmScene {
     let anchor = |x: i16, z: i16| AnchorPoint { x, y: 0, z };
     let anchors = [
         anchor(-1500, -1500),

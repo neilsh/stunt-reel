@@ -81,6 +81,7 @@ pub use scenery::{
 pub(crate) use scenery::{Placements, place_props_among};
 pub use slot_order::SlotEntry;
 pub use tap_props::{TapFailure, TapFailureReason};
+pub(crate) use terrain::lies_on_ground_plane;
 pub use terrain::{GroundPlane, TerrainRun, TerrainSurface};
 pub use unbaked::{SharedMesh, UnbakedNode, UnbakedProps, placed_position};
 

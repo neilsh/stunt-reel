@@ -303,7 +303,7 @@ pub(super) fn on_ground_plane(mut ys: impl Iterator<Item = f32>) -> bool {
 /// [`GROUND_LIE_TOLERANCE`] of the ground plane, so the ground pass paints the face in walk
 /// order rather than letting depth rounding settle it against ground painted earlier. Why:
 /// `research/playone-exe/world-scene-ground-pass.md` section 6.8.
-pub(super) fn lies_on_ground_plane(mut ys: impl Iterator<Item = f32>) -> bool {
+pub(crate) fn lies_on_ground_plane(mut ys: impl Iterator<Item = f32>) -> bool {
     ys.all(|y| y.abs() <= GROUND_LIE_TOLERANCE)
 }
 

@@ -1441,6 +1441,21 @@ impl Renderer {
         }
     }
 
+    /// Draws the override `scene`, the scene this was opened on, holds now
+    /// ([`FilmScene::set_override`]), from the next frame.
+    pub fn set_override(&mut self, scene: &FilmScene) {
+        self.scene_pass
+            .set_override(&self.device, &self.queue, scene);
+    }
+
+    /// The index into the world's placement records of the placement
+    /// [`PickedObject::Placement`] `index` names; `None` while neither picking nor labels are
+    /// on.
+    #[must_use]
+    pub fn placement_record(&self, index: usize) -> Option<usize> {
+        self.scene_pass.placement_record(index)
+    }
+
     /// The object drawn under the point (`x`, `y`) of the last frame, in the pixels of a canvas
     /// `width` x `height` showing the destination (CSS pixels for a page's canvas); `None`
     /// over nothing, or while neither picking ([`Self::set_picking`]) nor labels are on.
