@@ -595,16 +595,23 @@ hide = true
 run = "uv run python python/scripts/exe_scene.py ground"
 
 [tasks.island-shapes]
-description = "[re] Census of every shape id the island scene tree places, joined with the film-shapes census (mise run island-shapes -- [--scn SCENERY.scn] [--out CSV] [--update-near])"
-run = "uv run python python/scripts/island_shapes.py"
+description = "[re] Old name of `shape:tables -- island`"
+hide = true
+run = "uv run python python/scripts/shape_tables.py island"
+
+[tasks."shape:tables"]
+description = "[re] Rewrite a committed shape table: shapes.csv's films_create column, the far stand-in shapes or the island's placement census (mise run shape:tables -- created|far|island ...; --help after each lists its arguments)"
+run = "uv run python python/scripts/shape_tables.py"
 
 [tasks.films-create]
-description = "[re] Rewrite shapes.csv's films_create column from data/films/catalogue.csv (mise run films-create -- [--check])"
-run = "uv run python python/scripts/films_create.py"
+description = "[re] Old name of `shape:tables -- created`"
+hide = true
+run = "uv run python python/scripts/shape_tables.py created"
 
 [tasks.far-shapes]
-description = "[re] Table of far stand-in shapes and the finer shapes they replace, with the open-model rules (mise run far-shapes -- [--exe PLAYONE.EXE] [--out CSV])"
-run = "uv run python python/scripts/far_shapes.py"
+description = "[re] Old name of `shape:tables -- far`"
+hide = true
+run = "uv run python python/scripts/shape_tables.py far"
 
 [tasks.scene-patches]
 description = "[re] Old name of `exe:scene -- patches`"

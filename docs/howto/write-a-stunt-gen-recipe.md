@@ -52,7 +52,7 @@ Run these checks first; in the 2026-12-19 review of the uncertain game shapes, s
 1. Neighbours:
    for a shape no film draws or whose kind is unclear, put the ids `id-2` to `id+2` on one sheet beside it.
    `mise run prop-sheet -- --ids <ids>` draws only ids that have a `data/open/props/` row and drops the rest without an error, so check its "N props" count; for an id with no row use `stuntreel shape-views --archive <SUPERSET.ALL> --shapes <first>..=<last> --out <dir>` ([inspect a shape](inspect-a-shape.md)).
-   [`data/open/far-shapes.csv`](../../data/open/far-shapes.csv) says which shape replaces which: a `far` id is drawn from a distance in place of its `finer` ids (`mise run far-shapes`, #2918).
+   [`data/open/far-shapes.csv`](../../data/open/far-shapes.csv) says which shape replaces which: a `far` id is drawn from a distance in place of its `finer` ids (`mise run shape:tables -- far`, #2918).
    Find your ids in both columns.
 2. Both faces of a flat sign or board:
    look at `front` (from `+z`) and at `back` (from `-z`), because lettering can be on the face the default views never show, as on the ferry sign `0x0390`, whose words are on `-z`.
