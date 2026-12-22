@@ -8,6 +8,7 @@ use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{IslandFeatures, OpenHill, PropOpenModel};
 
 use crate::island_features::{OpenModels, ShapeRow};
+use crate::provenance::Origin;
 
 /// [`OpenModels`] as it is written, its cels sorted by image id so equal models give equal bytes.
 #[derive(Serialize)]
@@ -18,6 +19,7 @@ struct WireRef<'a> {
     hills: &'a [OpenHill],
     cels: Vec<(u16, &'a SpriteImage)>,
     palette: Option<&'a IslandPalette>,
+    origins: &'a [(u16, Origin)],
 }
 
 /// [`WireRef`] as it is read back; the fields must stay in step with it.
@@ -29,6 +31,7 @@ struct Wire {
     hills: Vec<OpenHill>,
     cels: Vec<(u16, SpriteImage)>,
     palette: Option<IslandPalette>,
+    origins: Vec<(u16, Origin)>,
 }
 
 /// `models` as `postcard` bytes for [`decode_open_models`].
@@ -46,6 +49,7 @@ pub fn encode_open_models(models: &OpenModels) -> Result<Vec<u8>, postcard::Erro
         hills: &models.hills,
         cels,
         palette: models.palette.as_ref(),
+        origins: &models.origins,
     };
     postcard::to_allocvec(&wire)
 }
@@ -63,6 +67,7 @@ pub fn decode_open_models(bytes: &[u8]) -> Result<OpenModels, postcard::Error> {
         hills: wire.hills,
         cels: wire.cels.into_iter().collect(),
         palette: wire.palette,
+        origins: wire.origins,
     })
 }
 
@@ -84,6 +89,14 @@ mod tests {
                 .iter()
                 .any(|p| p.mesh.as_ref().is_some_and(|m| m.keep_orientation)),
             "a kept-orientation mesh rides the handoff"
+        );
+        assert!(!fitted.origins.is_empty(), "origins ride the handoff");
+        assert!(
+            fitted
+                .shapes
+                .iter()
+                .any(|r| r.films_create.is_some_and(|n| n > 0)),
+            "a film count rides the handoff"
         );
         let bytes = encode_open_models(&fitted).expect("encodes");
         assert!(

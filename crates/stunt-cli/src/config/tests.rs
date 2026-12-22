@@ -413,6 +413,7 @@ fn test_the_modern_finishes_are_on_by_default_and_each_no_flag_turns_one_off() {
         antialias: true,
         bloom: true,
         sun_shadows: false,
+        lamp_lights: 0,
         clouds: false,
         smoke: Smoke::Billboards,
         explosions: Explosions::TexturedFacets,
@@ -532,6 +533,33 @@ fn test_smoke_draws_billboards_in_the_modern_look_unless_it_asks_otherwise() {
         assert_eq!(smoke(&["--look", "modern", "--smoke", name, "x.FLM"]), mode);
     }
     assert_eq!(smoke(&["x.FLM"]), Smoke::Cels);
+}
+
+#[test]
+fn test_lamp_lights_is_off_by_default_and_takes_a_cap_of_1_to_16() {
+    let cap = |args: &[&str]| {
+        parse(args)
+            .expect("parses")
+            .render_options()
+            .effects
+            .lamp_lights
+    };
+    assert_eq!(cap(&["--look", "modern", "x.FLM"]), 0);
+    assert_eq!(cap(&["--look", "modern", "--lamp-lights", "x.FLM"]), 8);
+    assert_eq!(cap(&["--look", "modern", "--lamp-lights=16", "x.FLM"]), 16);
+    assert_eq!(cap(&["--look", "modern", "--lamp-lights=1", "x.FLM"]), 1);
+    for bad in ["--lamp-lights=0", "--lamp-lights=17"] {
+        parse(&["--look", "modern", bad, "x.FLM"]).expect_err(bad);
+    }
+    // With no `=` the film is not taken for the cap.
+    let film = parse(&["--look", "modern", "--lamp-lights", "x.FLM"]).expect("parses");
+    assert_eq!(film.flm_path.as_deref(), Some(Path::new("x.FLM")));
+    let error = parse(&["--lamp-lights", "x.FLM"]).expect_err("without --look modern");
+    let message = error.to_string();
+    assert!(
+        message.contains("--lamp-lights") && message.contains("--look modern"),
+        "{message}"
+    );
 }
 
 #[test]
@@ -777,6 +805,11 @@ fn a_malformed_pack_order_fails_at_parse() {
 }
 
 #[test]
+fn after_help_lists_the_window_s_sound_key() {
+    assert!(after_help().contains("M       Sound on / off (off at start)"));
+}
+
+#[test]
 fn after_help_lists_xmidi_catalogue() {
     assert!(after_help().contains("stuntreel xmidi-catalogue"));
 }
@@ -784,4 +817,9 @@ fn after_help_lists_xmidi_catalogue() {
 #[test]
 fn after_help_lists_sound_catalogue() {
     assert!(after_help().contains("stuntreel sound-catalogue"));
+}
+
+#[test]
+fn after_help_lists_palette_nearest() {
+    assert!(after_help().contains("stuntreel palette-nearest"));
 }

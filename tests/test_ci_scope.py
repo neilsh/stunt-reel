@@ -13,6 +13,8 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+import pytest
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 CI = (REPO_ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
@@ -169,6 +171,29 @@ def test_lint_workflows_job_installs_actionlint_and_runs_the_task() -> None:
     mise = _step(job, "jdx/mise-action@")
     assert re.search(r"^          install_args: github:rhysd/actionlint$", mise, re.MULTILINE)
     assert "run: mise run lint-workflows" in job
+
+
+def test_lint_secrets_job_runs_on_docs_only_pull_requests_too() -> None:
+    """Issue #2614: the secret scan has no skip condition, and installs gitleaks alone."""
+    job = _job("lint-secrets")
+    assert re.search(r"^    name: Secret scan$", job, re.MULTILINE), "display name"
+    assert not _job_if(job), "it runs on every event"
+    assert not re.search(r"^    needs:", job, re.MULTILINE), "no docs-only scope dependency"
+    assert re.search(r"^    permissions:\n      contents: read$", job, re.MULTILINE), "perms"
+    assert re.search(r'^      MISE_AUTO_INSTALL: "false"$', job, re.MULTILINE), "no auto install"
+    mise = _step(job, "jdx/mise-action@")
+    assert re.search(r"^          install_args: github:gitleaks/gitleaks$", mise, re.MULTILINE)
+    assert "run: mise run lint-secrets" in job
+
+
+@pytest.mark.parametrize("name", ["quality", "windows", "deny"])
+def test_every_job_running_the_deny_task_installs_cargo_deny(name: str) -> None:
+    """Issue #2615: `deny` is a gate step, and these jobs set MISE_AUTO_INSTALL=false."""
+    job = _job(name)
+    [args] = re.findall(r"^          install_args: (.+)$", job, re.MULTILINE)
+    # The docs-only branch of quality's expression runs no Rust step.
+    full = args.split("||")[-1]
+    assert "github:EmbarkStudios/cargo-deny" in full
 
 
 def test_the_full_windows_gate_runs_only_on_manual_runs() -> None:

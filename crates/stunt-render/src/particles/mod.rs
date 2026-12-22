@@ -15,6 +15,8 @@
 //! first meets either. Viewer-only, like the rest of the modern look: never scored or stored
 //! (`docs/SPEC.md` `[I3]`).
 
+use std::marker::PhantomData;
+
 use glam::Vec3;
 use stunt_core::island_palette::IslandPalette;
 use stunt_core::scene::{
@@ -25,7 +27,9 @@ use crate::pipeline::ParticlePipelines;
 use crate::renderer::{Explosions, Smoke, Sparks};
 
 mod dust;
-use crate::sprite_light::{SPRITE_LIGHT_GAIN, SPRITE_LIGHT_REACH, SPRITE_LIGHTS, SpriteLights};
+use crate::sprite_light::{
+    RankedLight, SPRITE_LIGHT_GAIN, SPRITE_LIGHT_REACH, SpriteLights, pack_lights,
+};
 
 impl Explosions {
     /// Whether the spheres use the faceted mesh.
@@ -228,9 +232,7 @@ fn march(solids: &[BlastSolid], radius: f32, path: impl Fn(f32) -> Vec3) -> Vec3
                 let near = radius.min(s.distance(from.to_array()) * NEARER);
                 nearing(s, from, to, near)
             })
-            .fold(None, |least: Option<f32>, t| {
-                Some(least.map_or(t, |l| l.min(t)))
-            });
+            .reduce(f32::min);
         if let Some(t) = hit {
             return from + (to - from) * t;
         }
@@ -537,13 +539,21 @@ fn smoothstep(lo: f32, hi: f32, x: f32) -> f32 {
     t * t * (3.0 - 2.0 * t)
 }
 
+/// One puff's place on a [`Column`]'s path.
+#[derive(Clone, Copy)]
+struct ColumnPoint {
+    /// The puff's centre, lifted.
+    centre: Vec3,
+    /// The puff's half side.
+    half: f32,
+    /// The distance along the line from the foot.
+    along: f32,
+}
+
 /// A smoke column's path: the line through its puffs' centres from the foot, lifted so the
 /// foot stands a [`LIFT`] of its puff's side above the ground under it.
 struct Column {
-    /// The centres, lifted, and each one's half side.
-    points: Vec<(Vec3, f32)>,
-    /// Each point's distance along the line from the foot.
-    lengths: Vec<f32>,
+    points: Vec<ColumnPoint>,
     /// Two unit axes at right angles to the line's direction from the foot to its top.
     across: (Vec3, Vec3),
 }
@@ -559,28 +569,40 @@ impl Column {
         let floor = LIFT * first.size;
         let height = up.dot(foot) - plane.offset;
         let lift = up * (floor - height).max(0.0);
-        let mut points: Vec<(Vec3, f32)> = smoke
+        let mut along = 0.0;
+        let mut last = Vec3::from_array(first.centre) + lift;
+        let mut points: Vec<ColumnPoint> = smoke
             .puffs
             .iter()
-            .map(|p| (Vec3::from_array(p.centre) + lift, 0.5 * p.size))
+            .map(|p| {
+                let centre = Vec3::from_array(p.centre) + lift;
+                along += centre.distance(last);
+                last = centre;
+                ColumnPoint {
+                    centre,
+                    half: 0.5 * p.size,
+                    along,
+                }
+            })
             .collect();
-        let mut lengths = Vec::with_capacity(points.len());
-        let mut along = 0.0;
-        let mut last = points.first().map_or(foot, |p| p.0);
-        for (p, _) in &points {
-            along += p.distance(last);
-            last = *p;
-            lengths.push(along);
-        }
         if along <= 1e-4 {
             let half = 0.5 * first.size;
-            points = vec![(foot + lift, half), (foot + lift + up * first.size, half)];
-            lengths = vec![0.0, first.size];
+            points = vec![
+                ColumnPoint {
+                    centre: foot + lift,
+                    half,
+                    along: 0.0,
+                },
+                ColumnPoint {
+                    centre: foot + lift + up * first.size,
+                    half,
+                    along: first.size,
+                },
+            ];
         }
-        let rise = (points.last()?.0 - points.first()?.0).normalize_or(up);
+        let rise = (points.last()?.centre - points.first()?.centre).normalize_or(up);
         Some(Self {
             points,
-            lengths,
             across: basis(rise),
         })
     }
@@ -588,28 +610,25 @@ impl Column {
     /// The point `share` (0 to 1) of the way along the line, and the half side there, each the
     /// line between its two nearest puffs'.
     fn at(&self, share: f32) -> (Vec3, f32) {
-        let total = self.lengths.last().copied().unwrap_or(0.0);
+        let total = self.points.last().map_or(0.0, |p| p.along);
         let along = share.clamp(0.0, 1.0) * total;
         let next = self
-            .lengths
+            .points
             .iter()
-            .position(|&l| l >= along)
-            .unwrap_or_else(|| self.lengths.len().saturating_sub(1));
-        let (Some(&(b, hb)), Some(&lb)) = (self.points.get(next), self.lengths.get(next)) else {
+            .position(|p| p.along >= along)
+            .unwrap_or_else(|| self.points.len().saturating_sub(1));
+        let Some(&b) = self.points.get(next) else {
             return (Vec3::ZERO, 0.0);
         };
-        let Some(prev) = next.checked_sub(1) else {
-            return (b, hb);
+        let Some(&a) = next.checked_sub(1).and_then(|prev| self.points.get(prev)) else {
+            return (b.centre, b.half);
         };
-        let (Some(&(a, ha)), Some(&la)) = (self.points.get(prev), self.lengths.get(prev)) else {
-            return (b, hb);
-        };
-        let t = if lb > la {
-            (along - la) / (lb - la)
+        let t = if b.along > a.along {
+            (along - a.along) / (b.along - a.along)
         } else {
             1.0
         };
-        (a.lerp(b, t), ha + (hb - ha) * t)
+        (a.centre.lerp(b.centre, t), a.half + (b.half - a.half) * t)
     }
 }
 
@@ -641,7 +660,7 @@ pub(crate) fn fire_ramp(h: f32) -> [f32; 3] {
 /// distance from `eye` kept, as `sprite_lights` keeps them.
 #[must_use]
 pub(crate) fn particle_lights(blasts: &[(f32, &Particles)], eye: Vec3) -> SpriteLights {
-    let mut lit: Vec<(f32, Vec3, f32, [f32; 3])> = blasts
+    let lit = blasts
         .iter()
         .filter_map(|&(size, particles)| {
             let reach = REACH * size;
@@ -662,48 +681,36 @@ pub(crate) fn particle_lights(blasts: &[(f32, &Particles)], eye: Vec3) -> Sprite
             let luma = (0.299 * colour[0] + 0.587 * colour[1] + 0.114 * colour[2]).max(1e-4);
             let strength = SPRITE_LIGHT_GAIN * share;
             let at = at / weight - eye;
-            let rank = strength / at.length().max(1.0);
-            Some((
-                rank,
+            Some(RankedLight {
+                rank: strength / at.length().max(1.0),
                 at,
-                SPRITE_LIGHT_REACH * size,
-                colour.map(|c| c / luma * strength),
-            ))
+                reach: SPRITE_LIGHT_REACH * size,
+                colour: colour.map(|c| c / luma * strength),
+            })
         })
         .collect();
-    lit.sort_by(|a, b| b.0.total_cmp(&a.0));
-    let mut lights = [[0.0; 4]; 2 * SPRITE_LIGHTS];
-    for ([place, colour], (_, at, reach, [r, g, b])) in
-        lights.as_chunks_mut::<2>().0.iter_mut().zip(lit)
-    {
-        *place = [at.x, at.y, at.z, reach];
-        *colour = [r, g, b, 0.0];
-    }
-    lights
+    pack_lights(lit)
 }
 
 /// The lights of `a` and `b` together, the strongest for their distance from the eye kept, a tie
 /// to `a`'s.
 #[must_use]
 pub(crate) fn merge_lights(a: &SpriteLights, b: &SpriteLights) -> SpriteLights {
-    let mut all: Vec<(f32, [[f32; 4]; 2])> = [a, b]
+    let all = [a, b]
         .into_iter()
         .flat_map(|lights| lights.as_chunks::<2>().0.iter().copied())
         .filter(|[place, _]| place[3] > 0.0)
-        .map(|[place, colour]| {
-            let distance = Vec3::new(place[0], place[1], place[2]).length().max(1.0);
-            (
-                (colour[0] + colour[1] + colour[2]) / distance,
-                [place, colour],
-            )
+        .map(|[[x, y, z, reach], [r, g, b, _]]| {
+            let at = Vec3::new(x, y, z);
+            RankedLight {
+                rank: (r + g + b) / at.length().max(1.0),
+                at,
+                reach,
+                colour: [r, g, b],
+            }
         })
         .collect();
-    all.sort_by(|x, y| y.0.total_cmp(&x.0));
-    let mut lights = [[0.0; 4]; 2 * SPRITE_LIGHTS];
-    for (slot, (_, light)) in lights.as_chunks_mut::<2>().0.iter_mut().zip(all) {
-        *slot = light;
-    }
-    lights
+    pack_lights(all)
 }
 
 /// One mesh vertex of the unit sphere: its position and normal.
@@ -859,6 +866,33 @@ impl GrowBuffer {
     }
 }
 
+/// A [`GrowBuffer`] of `T`s and how many of them the last write held.
+#[derive(Debug)]
+struct InstanceBuffer<T> {
+    buf: GrowBuffer,
+    count: u32,
+    items: PhantomData<T>,
+}
+
+impl<T> Default for InstanceBuffer<T> {
+    fn default() -> Self {
+        Self {
+            buf: GrowBuffer::default(),
+            count: 0,
+            items: PhantomData,
+        }
+    }
+}
+
+impl<T: bytemuck::Pod> InstanceBuffer<T> {
+    /// Uploads `items`; past `u32::MAX` of them the count is 0, so nothing is drawn.
+    fn write(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, label: &str, items: &[T]) {
+        self.buf
+            .write(device, queue, label, bytemuck::cast_slice(items));
+        self.count = u32::try_from(items.len()).unwrap_or(0);
+    }
+}
+
 /// The palette grey smoke takes: the entry outside the sky's with the least chroma and a luma
 /// nearest 0.45 under the day palette, and that luma.
 fn smoke_grey(day: &[(u8, u8, u8); 256]) -> (u8, f32) {
@@ -887,20 +921,15 @@ pub(crate) struct ParticleGpu {
     spark_style: Sparks,
     /// Whether ground impacts and explosions on the ground raise dust.
     dust: bool,
-    mesh: GrowBuffer,
-    mesh_count: u32,
-    spheres: GrowBuffer,
-    sphere_count: u32,
-    sparks: GrowBuffer,
-    spark_count: u32,
+    mesh: InstanceBuffer<SphereVertex>,
+    spheres: InstanceBuffer<SphereInstance>,
+    sparks: InstanceBuffer<SparkInstance>,
     smoke_index: u8,
     day_luma: f32,
     /// [`Smoke::Billboards`]' discs, farthest first.
-    smoke_cards: GrowBuffer,
-    smoke_card_count: u32,
+    smoke_cards: InstanceBuffer<SphereInstance>,
     /// The spinning rotors' blended triangles (`crate::rotors`).
-    rotors: GrowBuffer,
-    rotor_count: u32,
+    rotors: InstanceBuffer<RotorVertex>,
 }
 
 /// What a smoke disc's opacity is scaled by ([`Smoke::Billboards`]), before its rim and its noise.
@@ -919,14 +948,8 @@ impl ParticleGpu {
         dust: bool,
         island: Option<&IslandPalette>,
     ) -> Self {
-        let vertices = mode.mesh();
-        let mut mesh = GrowBuffer::default();
-        mesh.write(
-            device,
-            queue,
-            "stunt_particle_sphere_mesh",
-            bytemuck::cast_slice(&vertices),
-        );
+        let mut mesh = InstanceBuffer::default();
+        mesh.write(device, queue, "stunt_particle_sphere_mesh", &mode.mesh());
         let day = stunt_core::contracts::PaletteControls::default().film_palette();
         let day = island.map_or(day, |i| i.apply(&day));
         let (smoke_index, day_luma) = smoke_grey(&day);
@@ -936,17 +959,12 @@ impl ParticleGpu {
             spark_style,
             dust,
             mesh,
-            mesh_count: u32::try_from(vertices.len()).unwrap_or(0),
-            spheres: GrowBuffer::default(),
-            sphere_count: 0,
-            sparks: GrowBuffer::default(),
-            spark_count: 0,
+            spheres: InstanceBuffer::default(),
+            sparks: InstanceBuffer::default(),
             smoke_index,
             day_luma,
-            smoke_cards: GrowBuffer::default(),
-            smoke_card_count: 0,
-            rotors: GrowBuffer::default(),
-            rotor_count: 0,
+            smoke_cards: InstanceBuffer::default(),
+            rotors: InstanceBuffer::default(),
         }
     }
 
@@ -1064,13 +1082,8 @@ impl ParticleGpu {
             .collect();
         cards.sort_by(|a, b| b.0.total_cmp(&a.0));
         let cards: Vec<SphereInstance> = cards.into_iter().map(|(_, card)| card).collect();
-        self.smoke_cards.write(
-            device,
-            queue,
-            "stunt_particle_smoke_cards",
-            bytemuck::cast_slice(&cards),
-        );
-        self.smoke_card_count = u32::try_from(cards.len()).unwrap_or(0);
+        self.smoke_cards
+            .write(device, queue, "stunt_particle_smoke_cards", &cards);
         let sparks: Vec<SparkInstance> = made
             .iter()
             .flat_map(|(_, _, p)| &p.sparks)
@@ -1082,20 +1095,10 @@ impl ParticleGpu {
                 }
             })
             .collect();
-        self.spheres.write(
-            device,
-            queue,
-            "stunt_particle_spheres",
-            bytemuck::cast_slice(&spheres),
-        );
-        self.sphere_count = u32::try_from(spheres.len()).unwrap_or(0);
-        self.sparks.write(
-            device,
-            queue,
-            "stunt_particle_sparks",
-            bytemuck::cast_slice(&sparks),
-        );
-        self.spark_count = u32::try_from(sparks.len()).unwrap_or(0);
+        self.spheres
+            .write(device, queue, "stunt_particle_spheres", &spheres);
+        self.sparks
+            .write(device, queue, "stunt_particle_sparks", &sparks);
         let lit: Vec<(f32, &Particles)> = made.iter().map(|(_, size, p)| (*size, p)).collect();
         particle_lights(&lit, eye)
     }
@@ -1107,13 +1110,13 @@ impl ParticleGpu {
         rpass: &mut wgpu::RenderPass<'_>,
         pipelines: &ParticlePipelines,
     ) {
-        if let (Some(mesh), Some(spheres)) = (&self.mesh.buffer, &self.spheres.buffer)
-            && self.sphere_count > 0
+        if let (Some(mesh), Some(spheres)) = (&self.mesh.buf.buffer, &self.spheres.buf.buffer)
+            && self.spheres.count > 0
         {
             rpass.set_pipeline(&pipelines.spheres);
             rpass.set_vertex_buffer(0, mesh.slice(..));
             rpass.set_vertex_buffer(1, spheres.slice(..));
-            rpass.draw(0..self.mesh_count, 0..self.sphere_count);
+            rpass.draw(0..self.mesh.count, 0..self.spheres.count);
         }
     }
 
@@ -1124,13 +1127,13 @@ impl ParticleGpu {
         rpass: &mut wgpu::RenderPass<'_>,
         pipelines: &ParticlePipelines,
     ) {
-        if let Some(cards) = &self.smoke_cards.buffer
+        if let Some(cards) = &self.smoke_cards.buf.buffer
             && let Some(pipeline) = &pipelines.smoke_cards
-            && self.smoke_card_count > 0
+            && self.smoke_cards.count > 0
         {
             rpass.set_pipeline(pipeline);
             rpass.set_vertex_buffer(0, cards.slice(..));
-            rpass.draw(0..4, 0..self.smoke_card_count);
+            rpass.draw(0..4, 0..self.smoke_cards.count);
         }
     }
 
@@ -1141,13 +1144,8 @@ impl ParticleGpu {
         queue: &wgpu::Queue,
         corners: &[RotorVertex],
     ) {
-        self.rotors.write(
-            device,
-            queue,
-            "stunt_particle_rotors",
-            bytemuck::cast_slice(corners),
-        );
-        self.rotor_count = u32::try_from(corners.len()).unwrap_or(0);
+        self.rotors
+            .write(device, queue, "stunt_particle_rotors", corners);
     }
 
     /// Encodes the frame's rotor triangles; the pass has the camera and palette groups bound.
@@ -1156,12 +1154,12 @@ impl ParticleGpu {
         rpass: &mut wgpu::RenderPass<'_>,
         pipelines: &ParticlePipelines,
     ) {
-        if let Some(rotors) = &self.rotors.buffer
-            && self.rotor_count > 0
+        if let Some(rotors) = &self.rotors.buf.buffer
+            && self.rotors.count > 0
         {
             rpass.set_pipeline(&pipelines.rotors);
             rpass.set_vertex_buffer(0, rotors.slice(..));
-            rpass.draw(0..self.rotor_count, 0..1);
+            rpass.draw(0..self.rotors.count, 0..1);
         }
     }
 
@@ -1178,13 +1176,13 @@ impl ParticleGpu {
         rpass: &mut wgpu::RenderPass<'_>,
         pipelines: &ParticlePipelines,
     ) {
-        if let Some(sparks) = &self.sparks.buffer
-            && self.spark_count > 0
+        if let Some(sparks) = &self.sparks.buf.buffer
+            && self.sparks.count > 0
         {
             rpass.set_vertex_buffer(0, sparks.slice(..));
             for pipeline in &pipelines.sparks {
                 rpass.set_pipeline(pipeline);
-                rpass.draw(0..4, 0..self.spark_count);
+                rpass.draw(0..4, 0..self.sparks.count);
             }
         }
     }

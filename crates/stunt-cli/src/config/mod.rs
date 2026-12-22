@@ -165,6 +165,18 @@ struct Options {
     /// actors), in place of the actors' flat shadows
     #[arg(long)]
     sun_shadows: bool,
+    /// With --look modern: at night, up to N (1 to 16; 8 when none is given) of the lamps on
+    /// the scenery's open models light the surfaces near them, nothing blocking the light; a
+    /// film with such lamps then draws no ground pool, and by day nothing changes
+    #[arg(
+        long,
+        value_name = "N",
+        num_args = 0..=1,
+        require_equals = true,
+        default_missing_value = "8",
+        value_parser = clap::value_parser!(u8).range(1..=16)
+    )]
+    lamp_lights: Option<u8>,
     /// With --look modern: how SMOKE.BIN's smoke columns are drawn: cels (the film's flat
     /// smoke images), particles (a stream of lit smoke spheres, kept out of solids) or
     /// billboards (the stream as soft discs blended over the scene; the default)
@@ -383,7 +395,7 @@ pub(crate) struct CliConfig {
     pub look: Look,
     /// The finish `--look modern` adds (grade, vignette, detail, bloom and antialiasing unless
     /// `--no-grade`, `--no-vignette`, `--no-detail`, `--no-bloom` or `--no-antialias`, `--sun-shadows`,
-    /// `--clouds`, particle explosions unless `--explosions cels`, and particle smoke unless
+    /// `--lamp-lights`, `--clouds`, particle explosions unless `--explosions cels`, and particle smoke unless
     /// `--smoke cels`);
     /// all off for any other look.
     pub effects: ModernEffects,
@@ -480,6 +492,7 @@ impl CliConfig {
             no_antialias,
             no_bloom,
             sun_shadows,
+            lamp_lights,
             smoke,
             explosions,
             sparks,
@@ -649,6 +662,7 @@ impl CliConfig {
             ("--no-antialias", no_antialias),
             ("--no-bloom", no_bloom),
             ("--sun-shadows", sun_shadows),
+            ("--lamp-lights", lamp_lights.is_some()),
             ("--smoke", smoke.is_some()),
             ("--explosions", explosions.is_some()),
             ("--sparks", sparks.is_some()),
@@ -721,6 +735,7 @@ impl CliConfig {
                 antialias: look == LookArg::Modern && !no_antialias,
                 bloom: look == LookArg::Modern && !no_bloom,
                 sun_shadows,
+                lamp_lights: lamp_lights.unwrap_or(0),
                 clouds,
                 smoke: match look {
                     LookArg::Modern => smoke.map_or(Smoke::Billboards, Into::into),
@@ -909,9 +924,10 @@ fn parse_fps(text: &str) -> Result<f32, String> {
 fn after_help() -> String {
     let indent = |usage: &str| format!("  {}", usage.replace('\n', "\n  "));
     format!(
-        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
+        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
          Interactive Keyboard Controls:\n  \
          Space   Pause / Resume timeline playback\n  \
+         M       Sound on / off (off at start)\n  \
          C       Toggle between Authored Camera and Free-Cam\n  \
          W / S   Free-Cam: Move Forward / Backward\n  \
          A / D   Free-Cam: Strafe Left / Right\n  \
@@ -922,6 +938,7 @@ fn after_help() -> String {
         indent(&crate::cad_export::usage()),
         indent(&shape_views::usage()),
         indent(&crate::shape_boxes::usage()),
+        indent(&crate::palette_nearest::usage()),
         indent(&shape_catalog::usage()),
         indent(&map_contacts::usage()),
         indent(&sod_census::usage()),

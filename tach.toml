@@ -116,8 +116,8 @@ depends_on = [
     "stunt_reel.site_status",
 ]
 
-# Tooling: worktree. Provisioning, seeding, cleaning, reviewing and reaping worktrees, and the uv
-# their tasks need.
+# Tooling: worktree. Provisioning, seeding, cleaning, reviewing and reaping worktrees, building
+# another commit in one, and the uv their tasks need.
 [[modules]]
 paths = [
     "stunt_reel.target_seed",
@@ -128,6 +128,7 @@ paths = [
     "stunt_reel.worktree_provision",
     "stunt_reel.worktree_reap",
     "stunt_reel.worktree_review",
+    "stunt_reel.worktree_version",
 ]
 layer = "tooling"
 depends_on = ["stunt_reel.target_seed", "stunt_reel.uv", "stunt_reel.worktree_*"]

@@ -41,8 +41,8 @@ use stunt_core::sod::EPSILON_DISPLACEMENT;
 
 use crate::GltfError;
 use crate::glb::{
-    AccessorSpec, COMPONENT_FLOAT, COMPONENT_UNSIGNED_INT, GlbBuilder, TARGET_ARRAY_BUFFER,
-    TARGET_ELEMENT_ARRAY_BUFFER, num_array, object,
+    AccessorKind, AccessorSpec, COMPONENT_FLOAT, COMPONENT_UNSIGNED_INT, GlbBuilder,
+    TARGET_ARRAY_BUFFER, TARGET_ELEMENT_ARRAY_BUFFER, num_array, object,
 };
 
 /// glTF mesh index for each node of a model, `None` for nodes that draw nothing.
@@ -90,9 +90,15 @@ pub(crate) fn add_shape_assets(
     let lists: Vec<MeshLists> = model
         .meshes()
         .map(|mesh| {
-            let (triangles, lines, points) = split_lines(mesh.indices, &model.vertices);
-            let (triangles, expanded) = expand_spheres(triangles, &model.vertices, &mut spheres)?;
-            Ok((triangles, lines, points, expanded))
+            let split = split_lines(mesh.indices, &model.vertices);
+            let (triangles, expanded) =
+                expand_spheres(split.triangles, &model.vertices, &mut spheres)?;
+            Ok(MeshLists {
+                triangles,
+                lines: split.lines,
+                points: split.points,
+                expanded,
+            })
         })
         .collect::<Result<Vec<_>, GltfError>>()?;
     let vertex_count = model.vertices.len().saturating_add(spheres.len());
@@ -129,7 +135,7 @@ pub(crate) fn add_shape_assets(
         }
     }
 
-    let vec_accessor = |builder: &mut GlbBuilder, data: &[u8], kind: &str, bounds| {
+    let vec_accessor = |builder: &mut GlbBuilder, data: &[u8], kind: AccessorKind, bounds| {
         let view = builder.add_view(data, Some(TARGET_ARRAY_BUFFER));
         builder.add_accessor(&AccessorSpec {
             view,
@@ -143,16 +149,22 @@ pub(crate) fn add_shape_assets(
     let position = vec_accessor(
         builder,
         &positions,
-        "VEC3",
+        AccessorKind::Vec3,
         Some((lo.to_vec(), hi.to_vec())),
     );
-    let normal = vec_accessor(builder, &normals, "VEC3", None);
-    let color = vec_accessor(builder, &colors, "VEC4", None);
+    let normal = vec_accessor(builder, &normals, AccessorKind::Vec3, None);
+    let color = vec_accessor(builder, &colors, AccessorKind::Vec4, None);
 
     let index_bytes: Vec<u8> = model.indices.iter().flat_map(|i| i.to_le_bytes()).collect();
     let index_view = builder.add_view(&index_bytes, Some(TARGET_ELEMENT_ARRAY_BUFFER));
 
-    for (mesh, (triangles, lines, points, expanded)) in model.meshes().zip(&lists) {
+    for (mesh, mesh_lists) in model.meshes().zip(&lists) {
+        let MeshLists {
+            triangles,
+            lines,
+            points,
+            expanded,
+        } = mesh_lists;
         if mesh.indices.is_empty() {
             continue;
         }
@@ -164,7 +176,7 @@ pub(crate) fn add_shape_assets(
                 byte_offset: mesh.index_offset as usize * 4,
                 component_type: COMPONENT_UNSIGNED_INT,
                 count: mesh.indices.len(),
-                kind: "SCALAR",
+                kind: AccessorKind::Scalar,
                 bounds: None,
             });
             primitives.push(json!({ "attributes": attributes, "indices": indices, "material": 0 }));
@@ -184,7 +196,7 @@ pub(crate) fn add_shape_assets(
                     byte_offset: 0,
                     component_type: COMPONENT_UNSIGNED_INT,
                     count: list.len(),
-                    kind: "SCALAR",
+                    kind: AccessorKind::Scalar,
                     bounds: None,
                 });
                 primitives.push(json!({
@@ -249,27 +261,16 @@ fn exported_normals(model: &SodModelIr) -> Vec<[f32; 3]> {
         {
             continue;
         }
-        let [Some(a), Some(b), Some(c)] = tri.map(|i| model.vertex(i).map(|v| v.position)) else {
+        let Some(n) = unit_front(tri, &model.vertices) else {
             continue;
         };
-        let (u, w) = (sub(b, a), sub(c, a));
-        // Front = -(u x w) = w x u.
-        let n = [
-            w[1] * u[2] - w[2] * u[1],
-            w[2] * u[0] - w[0] * u[2],
-            w[0] * u[1] - w[1] * u[0],
-        ];
-        let len = (n[0] * n[0] + n[1] * n[1] + n[2] * n[2]).sqrt();
-        if len < 1e-12 {
-            continue;
-        }
         for &i in tri {
             let i = i as usize;
             if let (Some(normal), Some(seen)) = (out.get_mut(i), done.get_mut(i))
                 && !*seen
             {
                 *seen = true;
-                *normal = n.map(|c| c / len);
+                *normal = n;
             }
         }
     }
@@ -289,17 +290,17 @@ fn lifted_positions(model: &SodModelIr) -> Vec<[f32; 3]> {
     let mut decals: Vec<([u32; 3], [f32; 3])> = Vec::new();
     let mut lines: Vec<u32> = Vec::new();
     for mesh in model.meshes().filter(ShapeMesh::is_decal) {
-        let (triangles, mesh_lines, mesh_points) = split_lines(mesh.indices, &model.vertices);
-        for tri in triangles.as_chunks::<3>().0 {
+        let split = split_lines(mesh.indices, &model.vertices);
+        for tri in split.triangles.as_chunks::<3>().0 {
             let Some(n) = unit_front(tri, &model.vertices) else {
                 continue;
             };
             lift(&mut out, &mut done, tri, n);
             decals.push((*tri, n));
         }
-        lines.extend(mesh_lines);
+        lines.extend(split.lines);
         // A dot is a segment from its point to itself, so it is lifted like a line endpoint.
-        lines.extend(mesh_points.iter().flat_map(|&p| [p, p]));
+        lines.extend(split.points.iter().flat_map(|&p| [p, p]));
     }
     let position = |i: u32| model.vertex(i).map(|v| v.position);
     for seg in lines.as_chunks::<2>().0 {
@@ -382,9 +383,21 @@ fn sub(a: [f32; 3], b: [f32; 3]) -> [f32; 3] {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 
-/// One mesh's split: its triangle indices, its `LINES` indices, its `POINTS` indices, and
-/// whether its spheres were expanded.
-type MeshLists = (Vec<u32>, Vec<u32>, Vec<u32>, bool);
+/// A slice's indices by the primitive that draws them.
+struct SplitIndices {
+    triangles: Vec<u32>,
+    lines: Vec<u32>,
+    points: Vec<u32>,
+}
+
+/// One mesh's [`SplitIndices`] once its spheres and blocks are expanded.
+struct MeshLists {
+    triangles: Vec<u32>,
+    lines: Vec<u32>,
+    points: Vec<u32>,
+    /// Whether a sphere or block was expanded, so `triangles` is no longer the mesh's slice.
+    expanded: bool,
+}
 
 /// Splits a slice's triangle indices into the triangles that are not line quads, one
 /// `LINES` segment per line quad and one `POINTS` index per dot. A line quad's segment runs
@@ -392,7 +405,7 @@ type MeshLists = (Vec<u32>, Vec<u32>, Vec<u32>, bool);
 /// (`VERTEX_FLAG_LINE*`); a quad whose start corner has a zero `normal` is a dot (`OP_DOT`),
 /// which the shader also tests by that normal, and lists its start corner. A segment or dot
 /// welded into several triangles is listed once.
-fn split_lines(indices: &[u32], vertices: &[SodVertex]) -> (Vec<u32>, Vec<u32>, Vec<u32>) {
+fn split_lines(indices: &[u32], vertices: &[SodVertex]) -> SplitIndices {
     const MASK: u8 = VERTEX_FLAG_LINE | VERTEX_FLAG_LINE_END | VERTEX_FLAG_LINE_SIDE;
     let flags = |i: u32| vertices.get(i as usize).map_or(0, |v| v.flags);
     // A dot's corners differ only by `b - a` of one point, so their normal is exactly zero; a
@@ -424,7 +437,11 @@ fn split_lines(indices: &[u32], vertices: &[SodVertex]) -> (Vec<u32>, Vec<u32>, 
             }
         }
     }
-    (triangles, lines, points)
+    SplitIndices {
+        triangles,
+        lines,
+        points,
+    }
 }
 
 /// The unit icosahedron's corners, scaled by `1 / sqrt(1 + phi^2)` from `(0, ±1, ±phi)` and

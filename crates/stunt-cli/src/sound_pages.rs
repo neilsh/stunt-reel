@@ -96,8 +96,9 @@ struct Row {
     loops: u64,
 }
 
-/// Splits one CSV line written by `csv_field` (quotes doubled inside quoted fields).
-fn split_line(line: &str) -> Result<Vec<String>, String> {
+/// Splits one CSV line into its fields, quoted as `csv_field` writes them (quotes doubled
+/// inside quoted fields); an unclosed quote is an error.
+pub(crate) fn split_line(line: &str) -> Result<Vec<String>, String> {
     let mut fields = Vec::new();
     let mut field = String::new();
     let mut chars = line.chars().peekable();

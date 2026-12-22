@@ -444,7 +444,6 @@ fn prop_doc(prop: &SetProp) -> PropDoc {
     let position = prop.position();
     let behavior_flags = prop.behavior_flags();
     let placement_flags = prop.placement_flags();
-    let display_flags = prop.as_bytes().get(0x34).copied().unwrap_or(0);
     PropDoc {
         slot: prop.slot(),
         position_x: position[0],
@@ -452,7 +451,7 @@ fn prop_doc(prop: &SetProp) -> PropDoc {
         position_z: position[2],
         behavior_flags,
         placement_flags,
-        display_flags,
+        display_flags: prop.display_flags(),
         object_model_id: prop.object_model_id(),
         roll: prop.roll(),
         pitch: prop.pitch(),
@@ -470,7 +469,7 @@ fn prop_doc(prop: &SetProp) -> PropDoc {
         explode: behavior_flags & 0b10_0000 != 0,
         shadow: placement_flags & 0b100 != 0,
         placed: placement_flags & 0b1 != 0,
-        locked: display_flags & 0x80 != 0,
+        locked: prop.locked(),
     }
 }
 
@@ -884,11 +883,7 @@ fn apply_prop(prop: &mut SetProp, start: &PropDoc, want: &PropDoc) {
         prop.set_acceleration(want.acceleration);
     }
     if want.display_flags != start.display_flags {
-        let mut bytes = *prop.as_bytes();
-        if let Some(byte) = bytes.get_mut(0x34) {
-            *byte = want.display_flags;
-        }
-        *prop = SetProp::from_raw(bytes);
+        prop.set_display_flags(want.display_flags);
     }
     if want.hidden != start.hidden {
         prop.set_hidden(want.hidden);
@@ -942,15 +937,7 @@ fn apply_prop(prop: &mut SetProp, start: &PropDoc, want: &PropDoc) {
         });
     }
     if want.locked != start.locked {
-        let mut bytes = *prop.as_bytes();
-        if let Some(byte) = bytes.get_mut(0x34) {
-            if want.locked {
-                *byte |= 0x80;
-            } else {
-                *byte &= !0x80;
-            }
-        }
-        *prop = SetProp::from_raw(bytes);
+        prop.set_locked(want.locked);
     }
 }
 

@@ -176,6 +176,18 @@ impl PaletteLut {
         )
     }
 
+    /// Palette entry `index` as an opaque clear colour (`[I3]`).
+    #[must_use]
+    pub(crate) fn clear_color(&self, index: u8) -> wgpu::Color {
+        let (r, g, b) = self.rgb_float(index);
+        wgpu::Color {
+            r: f64::from(r),
+            g: f64::from(g),
+            b: f64::from(b),
+            a: 1.0,
+        }
+    }
+
     fn upload(
         &mut self,
         queue: &wgpu::Queue,
