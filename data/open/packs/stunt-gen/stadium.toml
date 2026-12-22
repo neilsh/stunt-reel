@@ -1,4 +1,5 @@
-# Stadium rows (#2346): flat plans, bowls, a ballfield, stands and floodlight towers (#2948).
+# Stadium rows (#2346): flat plans, bowls, a ballfield, stands, floodlight towers (#2948) and the football
+# stadium's side and end stands with their far versions, 0x0378-0x0385 (#2689).
 
 # bare blue flat plan
 [[recipe]]
@@ -97,6 +98,76 @@ id = 0x0377
 recipe = "stadium"
 yaw = 0
 params = { kind = "footprint", style = "rust", features = ["rim", "pitch"] }
+
+# football stadium, side stand 0x0378 with its press gallery (#2689)
+[[recipe]]
+id = 0x0378
+recipe = "stadium"
+yaw = 0
+params = { kind = "side_stand", style = "rust", front = "e", features = ["press_box", "doorway"] }
+
+# football stadium, side stand 0x0379 with its press gallery
+[[recipe]]
+id = 0x0379
+recipe = "stadium"
+yaw = 0
+params = { kind = "side_stand", style = "rust", front = "w", features = ["press_box"] }
+
+# football stadium, north end stand: low back, press box
+[[recipe]]
+id = 0x037A
+recipe = "stadium"
+yaw = 0
+params = { kind = "end_stand", style = "rust", front = "s", features = ["low_back", "press_box", "doorway"] }
+
+# football stadium, south end stand
+[[recipe]]
+id = 0x037B
+recipe = "stadium"
+yaw = 0
+params = { kind = "end_stand", style = "rust", front = "n", features = ["doorway"] }
+
+# far version of 0x0378
+[[recipe]]
+id = 0x0380
+recipe = "stadium"
+yaw = 0
+params = { kind = "side_stand", style = "rust", front = "e", features = ["doorway"] }
+
+# far version of 0x0379
+[[recipe]]
+id = 0x0381
+recipe = "stadium"
+yaw = 0
+params = { kind = "side_stand", style = "rust", front = "w" }
+
+# far version of 0x037A
+[[recipe]]
+id = 0x0382
+recipe = "stadium"
+yaw = 0
+params = { kind = "end_stand", style = "rust", front = "s", features = ["low_back"] }
+
+# far version of 0x0382
+[[recipe]]
+id = 0x0383
+recipe = "stadium"
+yaw = 0
+params = { kind = "end_stand", style = "rust", front = "s", features = ["low_back"] }
+
+# far version of 0x037B
+[[recipe]]
+id = 0x0384
+recipe = "stadium"
+yaw = 0
+params = { kind = "end_stand", style = "rust", front = "n", features = ["doorway"] }
+
+# far version of 0x0384
+[[recipe]]
+id = 0x0385
+recipe = "stadium"
+yaw = 0
+params = { kind = "end_stand", style = "rust", front = "n" }
 
 # floodlight tower, lamps to the south
 [[recipe]]
