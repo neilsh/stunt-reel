@@ -39,6 +39,7 @@ import struct
 import sys
 import tempfile
 import textwrap
+import tomllib
 from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -527,6 +528,16 @@ def read_catalogue(directory: Path, ids: set[int]) -> tuple[dict[int, Sighting],
             bad += 1
     note = f"{bad} of {len(paths)} shape catalogues unreadable or too old" if bad else ""
     return seen, note, bad < len(paths)
+
+
+def catalogue_commit(directory: Path) -> str:
+    """A note naming the commit the catalogue's ``provenance.toml`` says built it, or ``""``."""
+    try:
+        record = tomllib.loads((directory / "provenance.toml").read_text(encoding="utf-8"))
+        commit = str(record["built_from_commit"])
+    except OSError, ValueError, KeyError:
+        return ""
+    return f"shape catalogue built at commit {commit[:12]}" if commit else ""
 
 
 def _add_catalogue(catalog: dict[str, Any], ids: set[int], seen: dict[int, Sighting]) -> None:
@@ -1303,7 +1314,9 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     items, issue_note = issue_listing(out)
     named = mentions(items, ids)
-    notes = [note for note in (catalogue_note, issue_note, frame_note, *sources.notes) if note]
+    built = catalogue_commit(catalog)
+    found = (catalogue_note, built, issue_note, frame_note, *sources.notes)
+    notes = [note for note in found if note]
     for version in versions:
         if error := broken.get(version.checkout.slug):
             lines = error.strip().splitlines()
