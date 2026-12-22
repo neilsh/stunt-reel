@@ -92,6 +92,9 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
   `0x021C` keeps its own until its near row is redrawn.
 - Bridge spans (issue #2353), picked by eye from pictures of the shapes: the deck spans `0x0293` and `0x0294` are solid (they drew `wires`) and the stunt-gen pack draws them as `bridge` `strip`, a thin flat grey-brown deck with maroon edges, over their `bridge:deck` rows, in a `min`/`max` box that is their far stand-ins' (`0x0304`, `0x0305`), so the strip floats where the game's deck shows (`0x0292` and the near rows `0x03D8` and `0x03D9` keep `bridge:deck`); `0x0276` and `0x0278` take `yaw = 2`, as their near rows `0x02BB` and `0x02BD` have, so their cable slopes the game's way; `0x02EC` and `0x02EE`, the far versions of those two, name the same `bridge:hangers` with `yaw = 2` instead of `bridge:hangers:up` (the same mesh).
   `0x0304` and `0x0305` stay `wires`: the game's own far shape there is two bare lines (`../rules/far-twins.toml`).
+- Cable span slopes (issue #3004), each compared by eye with a side view of its shape: the red bridge's `0x0273`, `0x0275`, `0x027A`, `0x027C`, `0x027E` and `0x0280` and the far spans `0x02E9`, `0x02EB`, `0x02F4` and `0x02F6` take `yaw = 2`, as the rows they stand beside (`0x02B5`, `0x02B7`, `0x02BF`, `0x02C1`, `0x02C3`, `0x02C5`) already had; on the grey bridge, `0x0231` and `0x0232` draw `bridge:cable` (they drew `bridge:cable:fall`), as their near row `0x0233` does.
+- Line props and the road-sign gantry (issue #2353), colours, pieces and places picked by eye from pictures of the shapes, no geometry taken from them.
+  The `stunt-gen` pack draws them over their `generated` rows as `line` `suspension_cable` (the cable spans `0x02EC`-`0x02EE`, each with four light hangers, `0x02EC` and `0x02EE` at `yaw = 2`), `power_span` (`0x05AD`) and `end_pole` (the guyed poles `0x05AE` and `0x05AF`), and as `signboard` `gantry` (`0x4034`, `0x4035`).
 
 ## Keys
 

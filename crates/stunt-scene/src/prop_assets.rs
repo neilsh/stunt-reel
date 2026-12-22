@@ -1013,6 +1013,67 @@ pub(crate) fn build_recipe(
     Ok(snap_recipe_mesh(mesh, row.yaw, snap, island))
 }
 
+/// How far, in palette entries, a Gouraud ramp reaches each side of its face's own entry.
+const RAMP_REACH: u8 = 5;
+
+/// The widest ramp a Gouraud face snapped to palette `index` can shade along, among the entries
+/// of nearly that colour: a palette holds some colours twice, once alone and once inside a ramp.
+fn gouraud_ramp(index: u8, snap: &[(u8, u8, u8); 256]) -> [u8; 2] {
+    let own = snap.get(usize::from(index)).copied().unwrap_or_default();
+    let close = |i: &u8| {
+        let other = snap.get(usize::from(*i)).copied().unwrap_or_default();
+        [(own.0, other.0), (own.1, other.1), (own.2, other.2)]
+            .iter()
+            .all(|&(a, b)| a.abs_diff(b) <= RAMP_TWIN)
+    };
+    (0..=u8::MAX)
+        .take(SNAP_ENTRIES)
+        .filter(close)
+        .map(|i| ramp_around(i, snap))
+        .max_by_key(|&[low, high]| high - low)
+        .unwrap_or([index; 2])
+}
+
+/// The most a channel may differ for two palette entries to count as one colour.
+const RAMP_TWIN: u8 = 8;
+
+/// The ends of the ramp a Gouraud face snapped to palette `index` shades along.
+///
+/// The ramp grows from `index` over neighbouring entries of `snap` while each is a darker (below)
+/// or lighter (above) shade of the face's own colour: a palette's groups are not all even ramps.
+fn ramp_around(index: u8, snap: &[(u8, u8, u8); 256]) -> [u8; 2] {
+    let colour = |i: u8| {
+        let (r, g, b) = snap.get(usize::from(i)).copied().unwrap_or_default();
+        [f32::from(r), f32::from(g), f32::from(b)]
+    };
+    let luma = |[r, g, b]: [f32; 3]| 0.299 * r + 0.587 * g + 0.114 * b;
+    let hue = |c: [f32; 3]| c.map(|v| v / (c[0] + c[1] + c[2]).max(1.0));
+    let own = colour(index);
+    let shade = |i: u8| {
+        let ratio = luma(colour(i)) / luma(own).max(1.0);
+        let drift = hue(colour(i)).into_iter().zip(hue(own));
+        (0.7..=1.35).contains(&ratio) && drift.map(|(a, b)| (a - b).abs()).all(|d| d <= 0.04)
+    };
+    let mut low = index;
+    while let Some(next) = low.checked_sub(1)
+        && index - next <= RAMP_REACH
+        && shade(next)
+        && luma(colour(next)) <= luma(colour(low))
+    {
+        low = next;
+    }
+    let mut high = index;
+    while let Some(next) = high.checked_add(1)
+        && usize::from(next) < SNAP_ENTRIES
+        && next - index <= RAMP_REACH
+        && shade(next)
+        && luma(colour(next)) >= luma(colour(high))
+    {
+        high = next;
+    }
+    [low, high]
+}
+
 /// Snaps `mesh`'s triangles to `snap` and recolours its corner colours to `island`, leaving
 /// night-lit faces and their corner colours untouched.
 fn snap_recipe_mesh(
@@ -1022,7 +1083,14 @@ fn snap_recipe_mesh(
     island: Option<&IslandPalette>,
 ) -> OpenModelMesh {
     let mut recoloured = HashMap::new();
-    for ((_, index), colours) in mesh.triangles.iter_mut().zip(&mut mesh.corner_colours) {
+    let mut smooth = mesh.smooth.iter_mut().peekable();
+    for (triangle, ((_, index), colours)) in mesh
+        .triangles
+        .iter_mut()
+        .zip(&mut mesh.corner_colours)
+        .enumerate()
+    {
+        let shaded = smooth.next_if(|s| s.triangle == triangle);
         if stunt_core::world::is_night_face(*index) {
             continue;
         }
@@ -1036,6 +1104,9 @@ fn snap_recipe_mesh(
                 ]
             });
         *index = nearest_index_in(mean, snap, 0, SNAP_ENTRIES);
+        if let Some(shaded) = shaded {
+            shaded.ramp = gouraud_ramp(*index, snap);
+        }
         if let Some(island) = island {
             for c in colours.iter_mut() {
                 let (r, g, b) = *recoloured
@@ -2177,6 +2248,22 @@ mod tests {
             assert_eq!(mesh.corner_colours.len(), mesh.triangles.len(), "{model}");
             assert_eq!(mesh.corner_normals.len(), mesh.triangles.len(), "{model}");
         }
+    }
+
+    #[test]
+    fn a_gouraud_ramp_stops_where_the_palette_stops_being_a_shade() {
+        let mut snap = [(0, 0, 0); 256];
+        for (i, v) in [(10, 80), (11, 90), (12, 100), (13, 110), (14, 120)] {
+            snap[i] = (v, v, v / 2);
+        }
+        // Too light at 15, and another hue below 10.
+        snap[15] = (216, 198, 146);
+        snap[9] = (40, 40, 120);
+        assert_eq!(ramp_around(12, &snap), [10, 14]);
+        assert_eq!(ramp_around(10, &snap), [10, 12]);
+        // A lone copy of 12's colour takes 12's ramp.
+        snap[100] = snap[12];
+        assert_eq!(gouraud_ramp(100, &snap), [10, 14]);
     }
 
     /// The modern look's corner colours keep the texture's own colours, unsnapped (#1950): a
