@@ -1,4 +1,4 @@
-# Stadium rows (#2346): flat plans, bowls, a ballfield and stands.
+# Stadium rows (#2346): flat plans, bowls, a ballfield, stands and floodlight towers (#2948).
 
 # bare blue flat plan
 [[recipe]]
@@ -97,3 +97,45 @@ id = 0x0377
 recipe = "stadium"
 yaw = 0
 params = { kind = "footprint", style = "rust", features = ["rim", "pitch"] }
+
+# floodlight tower, lamps to the south
+[[recipe]]
+id = 0x064E
+recipe = "stadium"
+yaw = 0
+params = { kind = "light_tower", front = "s" }
+
+# floodlight tower, lamps to the north
+[[recipe]]
+id = 0x0650
+recipe = "stadium"
+yaw = 0
+params = { kind = "light_tower", front = "n" }
+
+# far version of 0x0650
+[[recipe]]
+id = 0x0651
+recipe = "stadium"
+yaw = 0
+params = { kind = "light_tower", front = "n" }
+
+# floodlight tower, lamps to the east
+[[recipe]]
+id = 0x0652
+recipe = "stadium"
+yaw = 0
+params = { kind = "light_tower", front = "e" }
+
+# far version of 0x0652
+[[recipe]]
+id = 0x0653
+recipe = "stadium"
+yaw = 0
+params = { kind = "light_tower", front = "e" }
+
+# far version of 0x064E
+[[recipe]]
+id = 0x0656
+recipe = "stadium"
+yaw = 0
+params = { kind = "light_tower", front = "s" }

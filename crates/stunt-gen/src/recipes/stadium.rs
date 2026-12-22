@@ -1,4 +1,5 @@
-//! The stadium recipe (#2346): a bowl, a ballfield, a stand and a flat footprint.
+//! The stadium recipe (#2346): a bowl, a ballfield, a stand, a flat footprint and a
+//! floodlight tower (#2948).
 //!
 //! Each kind builds at yaw 0 in the box as given; `front` turns the kind's own plan
 //! (`n` is `+z`, `s` `-z`, `e` `+x`, `w` `-x`). Shares are of the box: `x` across,
@@ -30,6 +31,8 @@ pub enum Kind {
     Stand,
     /// A flat plan of the bowl's rings, floor and pitch.
     Footprint,
+    /// A floodlight tower on three posts, its lamps facing `front`.
+    LightTower,
 }
 
 /// A stadium row's paint style.
@@ -94,6 +97,9 @@ const WALL_STONE: Colour = Colour::hex(0xd0_c0_b0);
 /// Aisles, canopies, posts and masts: a blue-grey that snaps to entry 158; the island recolour
 /// keeps it a cool grey beside the stone walls.
 const CONCRETE_COOL: Colour = Colour::hex(0xa8_ac_c0);
+
+/// A floodlight tower's steelwork: a dark maroon chosen by eye.
+const TOWER_MAROON: Colour = Colour::hex(0x7a_20_30);
 
 /// The palette index a floodlight lamp glows in.
 const LAMP_INDEX: u8 = 218;
@@ -163,6 +169,7 @@ impl Recipe for Stadium {
             Kind::Ballfield => ballfield(p, bounds, front, painted, &mut budget, m),
             Kind::Stand => stand(bounds, front, painted, &mut budget, m),
             Kind::Footprint => footprint(p, bounds, painted, &mut budget, m),
+            Kind::LightTower => light_tower(bounds, front, painted, &mut budget, m),
         }
     }
 
@@ -178,7 +185,7 @@ impl Recipe for Stadium {
             ],
             Kind::Ballfield => &[Feature::Floodlights],
             Kind::Footprint => &[Feature::Bare, Feature::Rim, Feature::Pitch],
-            Kind::Stand => &[],
+            Kind::Stand | Kind::LightTower => &[],
         };
         for feature in &p.features {
             if !allowed.contains(feature) {
@@ -915,6 +922,75 @@ fn bowl_aisles(
     child
 }
 
+/// Builds the floodlight tower into `m`: posts, braces, gantry, lamp panel, then the
+/// lamp heads, spending from `budget` in that order.
+fn light_tower(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut Model) {
+    let [_, height, _] = bounds.size();
+    let plan = Plan::of_box(bounds, front);
+    let across = plan.across_span;
+    let half = 0.028 * across;
+    let posts = [0.18, 0.5, 0.82].map(|ac| plan.point(ac, 0.45, 0.0, height));
+    for base in posts {
+        add(m, budget, post(base, 0.74 * height, half, TOWER_MAROON));
+    }
+    for h in [0.26, 0.5] {
+        add(
+            m,
+            budget,
+            strut(
+                plan.point(0.18, 0.45, h, height),
+                plan.point(0.82, 0.45, h, height),
+                0.6 * half,
+                TOWER_MAROON,
+            ),
+        );
+    }
+    // The gantry the crew stands on, under the lamps and the full depth of the box.
+    add(
+        m,
+        budget,
+        plan_box(
+            plan,
+            (0.0, 1.0),
+            (0.0, 1.0),
+            (0.73, 0.748),
+            height,
+            painted.concrete,
+        ),
+    );
+    add(
+        m,
+        budget,
+        plan_box(
+            plan,
+            (0.0, 1.0),
+            (0.3, 0.58),
+            (0.748, 1.0),
+            height,
+            TOWER_MAROON,
+        ),
+    );
+    // Two rows of five lamp heads proud of the panel's front face.
+    for (low, high) in [(0.772, 0.866), (0.884, 0.978)] {
+        for k in 0..5 {
+            let left = 0.045 + 0.182 * k as f32;
+            let mut head = plan_box(
+                plan,
+                (left, left + 0.182 - 0.028),
+                (0.58, 0.86),
+                (low, high),
+                height,
+                swatch::WHITE,
+            );
+            head.lamp(
+                plan.point(left + 0.077, 0.9, f32::midpoint(low, high), height),
+                LAMP_INDEX,
+            );
+            add(m, budget, head);
+        }
+    }
+}
+
 /// Builds the ballfield into `m`, spending from `budget` in piece order.
 fn ballfield(
     p: &Params,
@@ -1386,6 +1462,9 @@ mod tests {
     const FOOTPRINT_RIM_PITCH_ROW: &str =
         r#"{ kind = "footprint", style = "rust", features = ["rim", "pitch"] }"#;
 
+    /// A floodlight tower with its lamps to the north.
+    const LIGHT_TOWER_ROW: &str = r#"{ kind = "light_tower", front = "n" }"#;
+
     #[test]
     fn stadium_fills_its_box_within_its_budget() {
         let cases = [
@@ -1401,6 +1480,7 @@ mod tests {
             recipe_case("stand-0270", STAND_NORTH_ROW),
             recipe_case("stand-0271", STAND_NORTH_ROW),
             recipe_case("bowl-0376", BOWL_RUST_PITCH_ROW),
+            recipe_case("light-tower-0650", LIGHT_TOWER_ROW),
         ];
         check_recipe::<Stadium>(
             &cases,
@@ -1417,6 +1497,7 @@ mod tests {
                 (42, 1),
                 (16, 0),
                 (26, 0),
+                (56, 1),
             ],
             CheckOpts {
                 fit: Stadium::FIT,

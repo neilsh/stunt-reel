@@ -88,7 +88,7 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 - Far versions (issue #2931): 50 far rows that each replace one near shape (`../far-shapes.csv`) and drew another legacy generator take their near row's `generator` and `yaw`; the far rows still unlike what they replace are listed in `../rules/far-twins.toml`.
   `0x030D` adds `yaw = 1`, because its box is square where its near row's is long in z.
   `0x0214`, `0x03FC`, `0x05A5` and `0x05F4` keep their own generators, which are nearer their originals than their near rows' are.
-  `0x021C`, `0x0374` and `0x0653` keep theirs until their near rows are redrawn.
+  `0x021C` keeps its own until its near row is redrawn.
 
 ## Keys
 

@@ -1,5 +1,6 @@
 //! Flat ground tiles (#2354): a grass field with a sand-rimmed pond and asphalt track, a
-//! six-stripe threshold and two centre dashes, painted in layers with [`Canvas`].
+//! six-stripe threshold, two centre dashes and farmland with a farmstead (#2948),
+//! painted in layers with [`Canvas`].
 
 use serde::Deserialize;
 
@@ -19,6 +20,8 @@ pub enum Kind {
     Threshold,
     /// Two white centre dashes.
     CentreDashes,
+    /// A patchwork of fields with a farmstead near the middle.
+    Farmland,
 }
 
 /// What a flat tile row says.
@@ -89,6 +92,7 @@ impl Recipe for FlatTile {
                     c.paint_rect(at(bounds, 0.0, v0), at(bounds, 1.0, v1), swatch::WHITE);
                 }
             }
+            Kind::Farmland => farmland(bounds, m),
             Kind::CentreDashes => {
                 c.paint_rect(at(bounds, 0.0, 0.0), at(bounds, 0.375, 1.0), swatch::WHITE);
                 c.paint_rect(at(bounds, 0.625, 0.0), at(bounds, 1.0, 1.0), swatch::WHITE);
@@ -96,6 +100,89 @@ impl Recipe for FlatTile {
         }
         m.push(c.into_model());
     }
+}
+
+/// A farmland patch as `[left, top, right, bottom]` in fourteenths of the box.
+type Plot = [u8; 4];
+
+/// The green pasture.
+const PASTURE: [Plot; 14] = [
+    [6, 0, 8, 2],
+    [5, 2, 9, 5],
+    [12, 3, 14, 5],
+    [4, 5, 6, 6],
+    [7, 5, 8, 6],
+    [9, 5, 14, 6],
+    [0, 6, 2, 8],
+    [4, 6, 6, 7],
+    [9, 6, 12, 7],
+    [4, 7, 7, 9],
+    [8, 8, 12, 10],
+    [2, 9, 7, 12],
+    [8, 10, 13, 13],
+    [2, 12, 5, 14],
+];
+
+/// The ripe fields.
+const WHEAT: [Plot; 12] = [
+    [3, 1, 6, 2],
+    [8, 1, 11, 2],
+    [10, 2, 12, 5],
+    [2, 3, 5, 5],
+    [0, 5, 4, 6],
+    [6, 5, 7, 6],
+    [2, 6, 4, 8],
+    [6, 6, 9, 7],
+    [7, 7, 9, 8],
+    [7, 8, 8, 12],
+    [1, 8, 4, 9],
+    [6, 12, 8, 13],
+];
+
+/// The darker stubble fields.
+const STUBBLE: [Plot; 3] = [[2, 2, 5, 3], [9, 2, 10, 5], [12, 6, 13, 7]];
+
+/// Adds the patchwork and, in the one cell the plots leave out, the farmstead.
+///
+/// The plots never overlap, so each gets a canvas of its own: one shared canvas would cut
+/// every earlier plot along each later plot's edges.
+fn farmland(bounds: Box3, m: &mut Model) {
+    let share = |u: u8| f32::from(u) / 14.0;
+    for (plots, colour) in [
+        (&PASTURE[..], swatch::FOLIAGE_DARK),
+        (&WHEAT[..], swatch::GOLD),
+        (&STUBBLE[..], swatch::OCHRE),
+    ] {
+        for &[left, top, right, bottom] in plots {
+            let mut c = Canvas::blank(bounds);
+            c.paint_rect(
+                at(bounds, share(left), share(top)),
+                at(bounds, share(right), share(bottom)),
+                colour,
+            );
+            m.push(c.into_model());
+        }
+    }
+    // The farm's cell: the yard with its lane, then roofs (barn, house and two sheds).
+    let mut c = Canvas::blank(bounds);
+    for (left, top, right, bottom, colour) in [
+        (share(8), share(5), share(9), share(6), swatch::FOLIAGE_DARK),
+        (
+            0.577,
+            0.362,
+            0.637,
+            0.424,
+            swatch::FOLIAGE_DARK.darker(0.25),
+        ),
+        (0.580, 0.390, 0.634, 0.401, swatch::DIRT),
+        (0.582, 0.368, 0.608, 0.386, swatch::DARK_RED),
+        (0.615, 0.370, 0.631, 0.386, swatch::WHITE),
+        (0.581, 0.406, 0.597, 0.418, swatch::GREY),
+        (0.615, 0.406, 0.631, 0.416, swatch::GREY),
+    ] {
+        c.paint_rect(at(bounds, left, top), at(bounds, right, bottom), colour);
+    }
+    m.push(c.into_model());
 }
 
 /// The XZ point at box share `(u, v)` of `bounds`.
@@ -183,6 +270,14 @@ mod tests {
     fn flat_tile_fills_its_box_within_its_budget() {
         let cases = [
             RecipeCase {
+                label: "farmland",
+                params: Params {
+                    kind: Kind::Farmland,
+                },
+                toml: r#"{ kind = "farmland" }"#,
+                flat: true,
+            },
+            RecipeCase {
                 label: "pond-field",
                 params: Params {
                     kind: Kind::PondField,
@@ -209,7 +304,7 @@ mod tests {
         ];
         check_recipe::<FlatTile>(
             &cases,
-            &[(25, 1), (8, 1), (4, 7)],
+            &[(57, 0), (25, 1), (8, 1), (4, 7)],
             CheckOpts {
                 fit: FitMode::Exact,
                 closed_solids: false,
