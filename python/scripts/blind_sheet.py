@@ -26,6 +26,7 @@ from typing import Any, Protocol
 
 from PIL import Image
 
+from stunt_reel import cli_args
 from stunt_reel.dataroot import REPO_ROOT
 
 #: The sibling script whose drawing and rendering this one reuses.
@@ -271,8 +272,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--rows", type=int, default=DEFAULT_ROWS, help="rows drawn on one sheet (default: 10)"
     )
     draw.add_argument("--seed", type=int, default=None, help="shuffle seed (default: random)")
-    draw.add_argument(
-        "--out-dir",
+    cli_args.add_renamed(
+        draw,
+        "--out",
+        old="--out-dir",
+        dest="out_dir",
         type=Path,
         default=None,
         help="folder for the sheets, key.csv and labelled/ (default: build/scratch/blind)",

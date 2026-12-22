@@ -1,8 +1,8 @@
 """Community pixel parity: the offline inventory, candidate collector and advisory comparator (#2624).
 
 Usage:
-    mise run community-parity -- --data-root <root> inventory [--mode pixel|open-model] [--only SLUG,...]
-    mise run community-parity -- --data-root <root> collect --out <candidate.toml> [--only SLUG,...]
+    mise run community-parity -- --data-root <root> inventory [--mode pixel|open-model] [--films SLUG,...]
+    mise run community-parity -- --data-root <root> collect --out <candidate.toml> [--films SLUG,...]
     mise run community-parity -- --data-root <root> compare --baseline <scores.toml> --candidate <candidate.toml>
 
 ``--data-root`` names both the corpus and captures root and the existing batch-output root.
@@ -31,6 +31,7 @@ from typing import TYPE_CHECKING
 
 from stunt_reel import (
     batch_ledger,
+    cli_args,
     cloud_assets,
     community_evidence,
     parity_layout,
@@ -548,10 +549,18 @@ def parse_args(argv: Sequence[str] | None = None) -> argparse.Namespace:
     commands = parser.add_subparsers(dest="command", required=True)
     inv = commands.add_parser("inventory", help="list the matched population by lane")
     inv.add_argument("--mode", choices=("pixel", "open-model"), default=None)
-    inv.add_argument("--only", default=None, help="comma list of slugs; default: all")
+    cli_args.add_renamed(
+        inv, "--films", old="--only", dest="only", help="comma list of slugs; default: all"
+    )
     col = commands.add_parser("collect", help="write a candidate scores file from pixel rows")
     col.add_argument("--out", type=Path, required=True, help="the candidate TOML to write")
-    col.add_argument("--only", default=None, help="comma list of slugs; default: all pixel rows")
+    cli_args.add_renamed(
+        col,
+        "--films",
+        old="--only",
+        dest="only",
+        help="comma list of slugs; default: all pixel rows",
+    )
     comp = commands.add_parser("compare", help="advisory comparison of a baseline and a candidate")
     comp.add_argument("--baseline", type=Path, required=True)
     comp.add_argument("--candidate", type=Path, required=True)

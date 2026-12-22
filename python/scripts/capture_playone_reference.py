@@ -23,7 +23,7 @@ import sys
 from pathlib import Path
 from typing import Any
 
-from stunt_reel import capture_run, dataroot, parity_layout
+from stunt_reel import capture_run, cli_args, dataroot, parity_layout
 from stunt_reel.dataroot import data_path_arg
 from stunt_reel.tac import automation
 from stunt_reel.tac.framebuffer import FILM_STRIDE_TICKS, capture
@@ -37,10 +37,10 @@ def parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument(
         "--film",
-        type=data_path_arg,
+        type=cli_args.film_path_arg,
         default=dataroot.DEFAULT_FILM,
         help=(
-            "the film's .FLM file; its .ALL is the sibling or one stored by film:archive make (a film "
+            "the film's .FLM file, or a reference film's name; its .ALL is the sibling or one stored by film:archive make (a film "
             "with neither is refused); it is staged alone into "
             f"<data root>/{parity_layout.stage_root().as_posix()}/<name>-<session>/ so the dialog "
             f"needs one prefix key (default %(default)s)"
@@ -70,8 +70,11 @@ def parse_args() -> argparse.Namespace:
             "with --out (default: refuse, and name --out)"
         ),
     )
-    parser.add_argument(
-        "--game-root",
+    cli_args.add_renamed(
+        parser,
+        "--game",
+        old="--game-root",
+        dest="game_root",
         type=data_path_arg,
         default=None,
         help=(

@@ -81,6 +81,7 @@ paths = [
     "stunt_reel.batch_stages",
     "stunt_reel.bench",
     "stunt_reel.class_agreement",
+    "stunt_reel.cli_args",
     "stunt_reel.community_evidence",
     "stunt_reel.expected_scores",
     "stunt_reel.matched_frames",

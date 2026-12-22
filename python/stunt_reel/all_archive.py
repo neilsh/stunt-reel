@@ -277,7 +277,7 @@ def _from_manifest(
         raise ArchiveError(
             f"manifest {manifest} names the game tree {game}, outside the checkout, which "
             f"exists only on the machine that wrote it; record it against a tree here with: "
-            f"mise run film:archive -- make --film {flm} --game-root <tree>"
+            f"mise run film:archive -- make --film {flm} --game <tree>"
         )
     # A corpus/, captures/ or builds/ tree is the data root's (ADR 0036); any other relative
     # tree is the checkout's.

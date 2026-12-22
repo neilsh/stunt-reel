@@ -1,5 +1,5 @@
-//! The stadium recipe (#2346): a bowl, a ballfield, a stand, a flat footprint and a
-//! floodlight tower (#2948).
+//! The stadium recipe (#2346): a bowl, a ballfield, a stand, a flat footprint, a
+//! floodlight tower (#2948) and the football stadium's side and end stands (#2689).
 //!
 //! Each kind builds at yaw 0 in the box as given; `front` turns the kind's own plan
 //! (`n` is `+z`, `s` `-z`, `e` `+x`, `w` `-x`). Shares are of the box: `x` across,
@@ -33,6 +33,10 @@ pub enum Kind {
     Footprint,
     /// A floodlight tower on a tapered pole, its lamps facing `front`.
     LightTower,
+    /// Tiered seats rising from the `front` side to a back wall, rectangular in plan.
+    SideStand,
+    /// Tiered seats in three banks, widest on the `front` side, inside a pale wall.
+    EndStand,
 }
 
 /// A stadium row's paint style.
@@ -67,6 +71,16 @@ pub enum Feature {
     Bare,
     /// Two struts bracing a light tower's pole.
     Supports,
+    /// A side stand's glazed press gallery, or an end stand's press box.
+    PressBox,
+    /// Two masts on an end stand's press box, to the top of the box, its wings stopping below
+    /// them.
+    Masts,
+    /// Dark openings: a door in a side stand's outer back wall; gates in an end stand's, or,
+    /// where its back is low, a player tunnel in a pale wall facing the field.
+    Doorway,
+    /// An end stand's back bank at half the wings' height, round a strip of field.
+    LowBack,
 }
 
 /// What a stadium row says.
@@ -108,6 +122,8 @@ const LAMP_INDEX: u8 = 218;
 struct Roles {
     /// Seat banks, stand decks and corner seats.
     seat: Colour,
+    /// The other shade where a stand's tiers alternate.
+    seat_alt: Colour,
     /// Outer walls, stand back and end walls.
     wall: Colour,
     /// Aisles, canopy and posts, gate blocks and dugouts.
@@ -129,6 +145,7 @@ fn roles(style: Style) -> Roles {
     match style {
         Style::Blue => Roles {
             seat: SEAT_BLUE,
+            seat_alt: SEAT_BLUE.lighter(0.15),
             wall: WALL_STONE,
             concrete: CONCRETE_COOL,
             field: swatch::GRASS,
@@ -139,6 +156,7 @@ fn roles(style: Style) -> Roles {
         },
         Style::Rust => Roles {
             seat: swatch::DARK_WOOD,
+            seat_alt: swatch::DARK_WOOD.darker(0.18),
             wall: WALL_STONE,
             concrete: CONCRETE_COOL,
             field: swatch::GRASS,
@@ -169,6 +187,8 @@ impl Recipe for Stadium {
             Kind::Stand => stand(bounds, front, painted, &mut budget, m),
             Kind::Footprint => footprint(p, bounds, painted, &mut budget, m),
             Kind::LightTower => light_tower(p, bounds, front, &mut budget, m),
+            Kind::SideStand => side_stand(p, bounds, front, painted, &mut budget, m),
+            Kind::EndStand => end_stand(p, bounds, front, painted, &mut budget, m),
         }
         m.ground_swatches();
     }
@@ -187,6 +207,13 @@ impl Recipe for Stadium {
             Kind::Footprint => &[Feature::Bare, Feature::Rim, Feature::Pitch],
             Kind::Stand => &[],
             Kind::LightTower => &[Feature::Supports],
+            Kind::SideStand => &[Feature::PressBox, Feature::Doorway],
+            Kind::EndStand => &[
+                Feature::PressBox,
+                Feature::Masts,
+                Feature::LowBack,
+                Feature::Doorway,
+            ],
         };
         for feature in &p.features {
             if !allowed.contains(feature) {
@@ -203,6 +230,9 @@ impl Recipe for Stadium {
             return Err(RecipeError::invalid(
                 "a bowl paints a pitch or a diamond, not both",
             ));
+        }
+        if has(&p.features, Feature::Masts) && !has(&p.features, Feature::PressBox) {
+            return Err(RecipeError::invalid("masts stand on a press box"));
         }
         Ok(())
     }
@@ -1440,6 +1470,566 @@ fn stand(bounds: Box3, front: Side, painted: Roles, budget: &mut Budget, m: &mut
     add(m, budget, aisles);
 }
 
+/// Gives each of a stand's pieces its own hair off the top and bottom, so that no two share
+/// an edge and every piece stays a closed solid of its own.
+#[derive(Debug, Default)]
+struct Hairs(u16);
+
+impl Hairs {
+    /// The height shares `h` drawn in by the next hair.
+    fn trim(&mut self, h: (f32, f32)) -> (f32, f32) {
+        self.0 += 1;
+        let hair = f32::from(self.0) * 2e-5;
+        (h.0 + hair, h.1 - hair)
+    }
+}
+
+/// A side stand's tier top heights as shares of the box, field side first.
+const SIDE_TIERS: [f32; 4] = [0.22, 0.47, 0.72, 0.97];
+
+/// A side stand's tier depth, as a share of the depth from the field edge.
+const SIDE_TREAD: f32 = 0.225;
+
+/// Builds the side stand into `m`. Depth runs from the `front` (field) edge (0) to the
+/// back wall's outer face (1).
+fn side_stand(
+    p: &Params,
+    bounds: Box3,
+    front: Side,
+    painted: Roles,
+    budget: &mut Budget,
+    m: &mut Model,
+) {
+    let [_, height, _] = bounds.size();
+    let plan = Plan::of_box(bounds, front);
+    let mut hairs = Hairs::default();
+    let mut block = |across: (f32, f32), depth: (f32, f32), h: (f32, f32), colour: Colour| {
+        let along = (1.0 - depth.1, 1.0 - depth.0);
+        plan_box(plan, across, along, hairs.trim(h), height, colour)
+    };
+    let gallery = has(&p.features, Feature::PressBox);
+    let full = [(0.0, 1.0)];
+    let split = [(0.0, 0.25), (0.75, 1.0)];
+    let top_tier = 3u8;
+    let treads = (0u8..).zip(SIDE_TIERS);
+
+    // 1. The seat tiers; a press gallery takes the top tier's middle half.
+    let mut tiers = Model::new();
+    for (k, top) in treads.clone() {
+        let from = f32::from(k) * SIDE_TREAD;
+        let depth = (from, from + SIDE_TREAD);
+        let shade = if k % 2 == 0 {
+            painted.seat
+        } else {
+            painted.seat_alt
+        };
+        let spans: &[(f32, f32)] = if gallery && k == top_tier {
+            &split
+        } else {
+            &full
+        };
+        for &across in spans {
+            tiers.push(block(across, depth, (0.0, top), shade));
+        }
+    }
+    add(m, budget, tiers);
+
+    // 2. The back wall, and the dark doorway proud of its outer face.
+    let doorway = has(&p.features, Feature::Doorway);
+    let outer = if doorway { 0.99 } else { 1.0 };
+    add(
+        m,
+        budget,
+        block((0.0, 1.0), (0.90, outer), (0.0, 1.0), painted.wall),
+    );
+    if doorway {
+        add(
+            m,
+            budget,
+            block((0.462, 0.538), (outer, 1.0), (0.0, 0.36), swatch::BLACK),
+        );
+    }
+
+    // 3. The press gallery.
+    if gallery {
+        press_booth(plan, painted, height, budget, m);
+    }
+
+    // 4. A pale walkway along the front of each tier behind the first.
+    for (k, top) in treads.skip(1) {
+        let from = f32::from(k) * SIDE_TREAD;
+        let spans: &[(f32, f32)] = if gallery && k == top_tier {
+            &split
+        } else {
+            &full
+        };
+        let mut walkway = Model::new();
+        for &across in spans {
+            walkway.push(block(
+                across,
+                (from, from + 0.045),
+                (top - 0.015, top + 0.008),
+                painted.wall,
+            ));
+        }
+        add(m, budget, walkway);
+    }
+
+    // 5. Two aisles from the field side up to the top tier's walkway.
+    let mut aisles = Model::new();
+    for across in [0.15, 0.85] {
+        for (k, top) in (0..top_tier).zip(SIDE_TIERS) {
+            let from = f32::from(k) * SIDE_TREAD;
+            aisles.push(block(
+                (across - 0.009, across + 0.009),
+                (from, from + SIDE_TREAD),
+                (top - 0.015, top + 0.004),
+                painted.concrete,
+            ));
+        }
+    }
+    add(m, budget, aisles);
+}
+
+/// The press boxes' glass: a blue-grey outside the water ramp.
+const STAND_GLASS: Colour = Colour::hex(0x60_66_88);
+
+/// The press gallery's roof: a weathered-copper green.
+const BOOTH_ROOF: Colour = Colour::hex(0x3c_70_50);
+
+/// A closed slab between two `across` shares whose `top` and `bottom` each run from a front
+/// to a back `(depth, height share)`, so its faces can rake and slope.
+fn raked(
+    plan: Plan,
+    across: (f32, f32),
+    top: [(f32, f32); 2],
+    bottom: [(f32, f32); 2],
+    height: f32,
+    colour: Colour,
+) -> Model {
+    let ring = |[front, back]: [(f32, f32); 2]| {
+        let at = |a: f32, (depth, h): (f32, f32)| plan.point(a, 1.0 - depth, h, height);
+        [
+            at(across.0, front),
+            at(across.1, front),
+            at(across.1, back),
+            at(across.0, back),
+        ]
+    };
+    solid_model(hexa(ring(top), ring(bottom)), colour)
+}
+
+/// The side stand's press gallery: a booth jutting over the seats in front of the back
+/// wall, its raked windows and mullions under an overhanging roof that rises to the field.
+fn press_booth(plan: Plan, painted: Roles, height: f32, budget: &mut Budget, m: &mut Model) {
+    // Hairs of its own, past any the stand's other pieces take.
+    let mut hairs = Hairs(64);
+    let mut slab =
+        |across: (f32, f32), top: [(f32, f32); 2], bottom: [(f32, f32); 2], colour: Colour| {
+            let (low, high) = hairs.trim((0.0, 1.0));
+            let top = top.map(|(depth, h)| (depth, h - (1.0 - high)));
+            let bottom = bottom.map(|(depth, h)| (depth, h + low));
+            raked(plan, across, top, bottom, height, colour)
+        };
+    let middle = (0.25, 0.75);
+    // The roof's underside height share at `depth`.
+    let eaves = |depth: f32| 0.95 - 0.025 * (depth - 0.57) / 0.33;
+
+    let body = slab(
+        middle,
+        [(0.645, 0.78), (0.90, 0.78)],
+        [(0.645, 0.0), (0.90, 0.0)],
+        painted.wall,
+    );
+    add(m, budget, body);
+    let glass = slab(
+        middle,
+        [(0.62, eaves(0.62)), (0.90, eaves(0.90))],
+        [(0.645, 0.78), (0.90, 0.78)],
+        STAND_GLASS,
+    );
+    add(m, budget, glass.recolour_level(STAND_GLASS, painted.wall));
+    let roof = slab(
+        (0.23, 0.77),
+        [(0.57, 1.0), (0.90, 0.975)],
+        [(0.57, eaves(0.57)), (0.90, eaves(0.90))],
+        BOOTH_ROOF,
+    );
+    add(m, budget, roof);
+    let mut mullions = Model::new();
+    for across in [0.255, 0.35, 0.45, 0.55, 0.65, 0.745] {
+        mullions.push(slab(
+            (across - 0.005, across + 0.005),
+            [(0.605, eaves(0.605)), (0.62, eaves(0.62))],
+            [(0.63, 0.78), (0.645, 0.78)],
+            painted.wall,
+        ));
+    }
+    add(m, budget, mullions);
+}
+
+/// One joint of an end stand's banks: `(across, depth)` shares on the field edge and on
+/// the outer wall.
+#[derive(Clone, Copy, Debug)]
+struct EndJoint {
+    inner: [f32; 2],
+    outer: [f32; 2],
+}
+
+impl EndJoint {
+    /// The `(across, depth)` point at share `f` from the field edge to the wall.
+    fn at(self, f: f32) -> [f32; 2] {
+        lerp2(self.inner, self.outer, f)
+    }
+
+    /// The joint at share `t` of the way to `next`.
+    fn toward(self, next: Self, t: f32) -> Self {
+        Self {
+            inner: lerp2(self.inner, next.inner, t),
+            outer: lerp2(self.outer, next.outer, t),
+        }
+    }
+}
+
+/// The point at share `t` from `a` to `b`.
+fn lerp2(a: [f32; 2], b: [f32; 2], t: f32) -> [f32; 2] {
+    [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t]
+}
+
+/// One straight bank of an end stand, its heights scaled by `rise`; a notch has no aisles.
+#[derive(Clone, Copy, Debug)]
+struct Bank {
+    from: EndJoint,
+    to: EndJoint,
+    rise: f32,
+    aisles: &'static [f32],
+}
+
+/// The end stand's field edge and outer wall: left front, left back, right back, right front.
+const END_JOINTS: [EndJoint; 4] = [
+    EndJoint {
+        inner: [0.28, 0.0],
+        outer: [0.0, 0.0],
+    },
+    EndJoint {
+        inner: [0.40, 0.30],
+        outer: [0.36, 1.0],
+    },
+    EndJoint {
+        inner: [0.60, 0.30],
+        outer: [0.64, 1.0],
+    },
+    EndJoint {
+        inner: [0.72, 0.0],
+        outer: [1.0, 0.0],
+    },
+];
+
+/// The share of a bank's depth where its outer wall starts.
+const END_WALL: f32 = 0.86;
+
+/// The banks of an end stand whose wings rise to `wing` of the box.
+fn end_banks(low_back: bool, wing: f32) -> Vec<Bank> {
+    let [d, c, b, a] = END_JOINTS;
+    let bank = |from, to, rise, aisles| Bank {
+        from,
+        to,
+        rise,
+        aisles,
+    };
+    if low_back {
+        let (e, f) = (d.toward(c, 0.72), a.toward(b, 0.72));
+        vec![
+            bank(d, e, wing, &[0.5]),
+            bank(e, c, 0.3 * wing, &[]),
+            bank(c, b, 0.5 * wing, &[0.25, 0.75]),
+            bank(b, f, 0.3 * wing, &[]),
+            bank(f, a, wing, &[0.5]),
+        ]
+    } else {
+        vec![
+            bank(d, c, wing, &[0.5]),
+            bank(c, b, wing, &[0.25, 0.75]),
+            bank(b, a, wing, &[0.5]),
+        ]
+    }
+}
+
+/// A closed block over the plan's `(across, depth)` quad `corners`, between height shares `h`.
+fn end_block(
+    plan: Plan,
+    corners: [[f32; 2]; 4],
+    h: (f32, f32),
+    height: f32,
+    colour: Colour,
+) -> Model {
+    let top = corners.map(|[across, depth]| plan.point(across, 1.0 - depth, h.1, height));
+    let bottom = top.map(|p| [p[0], h.0 * height, p[2]]);
+    solid_model(hexa(top, bottom), colour)
+}
+
+/// The quad of `bank` between depth shares `f` of its own depth.
+fn bank_quad(bank: Bank, f: (f32, f32)) -> [[f32; 2]; 4] {
+    [
+        bank.from.at(f.0),
+        bank.to.at(f.0),
+        bank.to.at(f.1),
+        bank.from.at(f.1),
+    ]
+}
+
+/// Builds the end stand into `m`: three banks of seats wrapped from one front corner round
+/// to the other, the wall outside them, and the field-side floor between them.
+fn end_stand(
+    p: &Params,
+    bounds: Box3,
+    front: Side,
+    painted: Roles,
+    budget: &mut Budget,
+    m: &mut Model,
+) {
+    let [_, height, _] = bounds.size();
+    let plan = Plan::of_box(bounds, front);
+    let low_back = has(&p.features, Feature::LowBack);
+    let press = has(&p.features, Feature::PressBox);
+    let masts = has(&p.features, Feature::Masts);
+    // Masts reach the top of the box, so the wings stop below it.
+    let wing = if masts { 0.94 } else { 1.0 };
+    let banks = end_banks(low_back, wing);
+    // Three rows of seats behind the floor where the budget covers them and the wall, else two.
+    let pieces = |rows: usize| 12 * (banks.len() * (rows + 1) + 1);
+    let rows: u8 = if pieces(3) <= budget.left() as usize {
+        3
+    } else {
+        2
+    };
+    let tread = END_WALL / f32::from(rows);
+    let floor = 0.08;
+    let top = |row: u8| floor + (0.97 - floor) * f32::from(row) / f32::from(rows);
+    let mut hairs = Hairs::default();
+
+    // 1. The floor inside the banks: the field where the back is low, else the lowest seats.
+    let [d, c, b, a] = END_JOINTS;
+    let (floor_h, floor_colour) = if low_back {
+        (0.04, painted.field)
+    } else {
+        (floor, painted.seat_alt)
+    };
+    add(
+        m,
+        budget,
+        end_block(
+            plan,
+            [d.inner, c.inner, b.inner, a.inner],
+            hairs.trim((0.0, floor_h)),
+            height,
+            floor_colour,
+        ),
+    );
+
+    // 2. The rows of seats, then the wall.
+    for row in 0..rows {
+        let shade = if row % 2 == 0 {
+            painted.seat
+        } else {
+            painted.seat_alt
+        };
+        let from = f32::from(row) * tread;
+        let mut seats = Model::new();
+        for &bank in &banks {
+            let quad = bank_quad(bank, (from, from + tread));
+            let h = hairs.trim((0.0, top(row + 1) * bank.rise));
+            seats.push(end_block(plan, quad, h, height, shade));
+        }
+        add(m, budget, seats);
+    }
+    let mut wall = Model::new();
+    for &bank in &banks {
+        let quad = bank_quad(bank, (END_WALL, 1.0));
+        wall.push(end_block(
+            plan,
+            quad,
+            hairs.trim((0.0, bank.rise)),
+            height,
+            painted.wall,
+        ));
+    }
+    add(m, budget, wall);
+    if has(&p.features, Feature::Doorway)
+        && let Some(&back) = banks.get(banks.len() / 2)
+    {
+        let mouth = top(1) * back.rise;
+        add(
+            m,
+            budget,
+            end_doors(
+                plan,
+                back,
+                low_back,
+                mouth,
+                painted.wall,
+                height,
+                &mut hairs,
+            ),
+        );
+    }
+
+    // 3. The press box on the back wall, and any masts.
+    if press {
+        let on = if low_back { 0.5 * wing } else { wing - 0.3 };
+        press_box(plan, on, painted, height, &mut hairs, budget, m);
+        if masts {
+            press_masts(plan, on, painted, height, budget, m);
+        }
+    }
+
+    // 4. A pale walkway along the front of each row, the outermost first.
+    for row in (0..rows).rev() {
+        let from = f32::from(row) * tread;
+        let mut walkway = Model::new();
+        for &bank in &banks {
+            let quad = bank_quad(bank, (from, from + 0.05));
+            let h = top(row + 1) * bank.rise;
+            walkway.push(end_block(
+                plan,
+                quad,
+                hairs.trim((h - 0.015, h + 0.008)),
+                height,
+                painted.wall,
+            ));
+        }
+        add(m, budget, walkway);
+    }
+
+    // 5. Aisles across the rows.
+    let mut aisles = Model::new();
+    for &bank in &banks {
+        for &share in bank.aisles {
+            let ends = [share - 0.018, share + 0.018].map(|t| bank.from.toward(bank.to, t));
+            for row in 0..rows {
+                let from = f32::from(row) * tread;
+                let quad = [
+                    ends[0].at(from),
+                    ends[1].at(from),
+                    ends[1].at(from + tread),
+                    ends[0].at(from + tread),
+                ];
+                let h = top(row + 1) * bank.rise;
+                let h = hairs.trim((h - 0.015, h + 0.004));
+                aisles.push(end_block(plan, quad, h, height, painted.concrete));
+            }
+        }
+    }
+    add(m, budget, aisles);
+}
+
+/// The dark openings of an end stand's `back` bank, `mouth` the height share of its first
+/// row: a tunnel through a `wall`-coloured facing on the field side where the back is low,
+/// else three gates in the outer wall.
+fn end_doors(
+    plan: Plan,
+    back: Bank,
+    low_back: bool,
+    mouth: f32,
+    wall: Colour,
+    height: f32,
+    hairs: &mut Hairs,
+) -> Model {
+    let mut doors = Model::new();
+    let mut panel = |across: (f32, f32), f: (f32, f32), h: (f32, f32), colour: Colour| {
+        let ends = [across.0, across.1].map(|t| back.from.toward(back.to, t));
+        let quad = [
+            ends[0].at(f.0),
+            ends[1].at(f.0),
+            ends[1].at(f.1),
+            ends[0].at(f.1),
+        ];
+        doors.push(end_block(plan, quad, hairs.trim(h), height, colour));
+    };
+    if low_back {
+        panel((0.0, 1.0), (-0.006, 0.0), (0.0, mouth), wall);
+        panel(
+            (0.38, 0.62),
+            (-0.012, -0.006),
+            (0.0, 0.85 * mouth),
+            swatch::BLACK,
+        );
+    } else {
+        for share in [0.36, 0.5, 0.64] {
+            let across = (share - 0.045, share + 0.045);
+            panel(across, (1.0, 1.008), (0.0, 0.28), swatch::BLACK);
+        }
+    }
+    doors
+}
+
+/// The end stand's press box standing at height share `on` at the back: pale body, glass
+/// and roof.
+fn press_box(
+    plan: Plan,
+    on: f32,
+    painted: Roles,
+    height: f32,
+    hairs: &mut Hairs,
+    budget: &mut Budget,
+    m: &mut Model,
+) {
+    let mut block = |across: (f32, f32), depth: (f32, f32), h: (f32, f32), colour: Colour| {
+        plan_box(
+            plan,
+            across,
+            (1.0 - depth.1, 1.0 - depth.0),
+            hairs.trim(h),
+            height,
+            colour,
+        )
+    };
+    let mut body = block(
+        (0.39, 0.61),
+        (0.84, 1.0),
+        (on - 0.05, on + 0.08),
+        painted.wall,
+    );
+    let glass = block(
+        (0.39, 0.61),
+        (0.84, 1.0),
+        (on + 0.08, on + 0.18),
+        STAND_GLASS,
+    );
+    body.push(glass.recolour_level(STAND_GLASS, painted.wall));
+    body.push(block(
+        (0.38, 0.62),
+        (0.82, 1.0),
+        (on + 0.18, on + 0.22),
+        painted.concrete.darker(0.35),
+    ));
+    add(m, budget, body);
+}
+
+/// The two masts from the roof of the press box standing at height share `on` to the top of
+/// the box.
+fn press_masts(
+    plan: Plan,
+    on: f32,
+    painted: Roles,
+    height: f32,
+    budget: &mut Budget,
+    m: &mut Model,
+) {
+    let mut masts = Model::new();
+    for across in [0.44, 0.56] {
+        let foot = plan.point(across, 0.09, on + 0.22, height);
+        let tall = (1.0 - on - 0.22) * height;
+        masts.push(post(
+            foot,
+            tall,
+            0.0013 * plan.across_span,
+            painted.concrete,
+        ));
+    }
+    add(m, budget, masts);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1480,6 +2070,226 @@ mod tests {
     const LIGHT_TOWER_SUPPORTS_ROW: &str =
         r#"{ kind = "light_tower", front = "n", features = ["supports"] }"#;
 
+    /// The football stadium's side stands (#2689).
+    const SIDE_PRESS_DOORWAY_ROW: &str = r#"{ kind = "side_stand", style = "rust", front = "e", features = ["press_box", "doorway"] }"#;
+    const SIDE_PRESS_ROW: &str =
+        r#"{ kind = "side_stand", style = "rust", front = "w", features = ["press_box"] }"#;
+    const SIDE_DOORWAY_ROW: &str =
+        r#"{ kind = "side_stand", style = "rust", front = "e", features = ["doorway"] }"#;
+    const SIDE_ROW: &str = r#"{ kind = "side_stand", style = "rust", front = "w" }"#;
+    /// Its end stands.
+    const END_LOW_PRESS_ROW: &str = r#"{ kind = "end_stand", style = "rust", front = "s", features = ["low_back", "press_box", "masts", "doorway"] }"#;
+    const END_LOW_PRESS_FAR_ROW: &str = r#"{ kind = "end_stand", style = "rust", front = "s", features = ["low_back", "press_box"] }"#;
+    const END_LOW_ROW: &str =
+        r#"{ kind = "end_stand", style = "rust", front = "s", features = ["low_back"] }"#;
+    const END_ROW: &str = r#"{ kind = "end_stand", style = "rust", front = "n" }"#;
+    const END_GATES_ROW: &str =
+        r#"{ kind = "end_stand", style = "rust", front = "n", features = ["doorway"] }"#;
+
+    /// The `(front fraction, across fraction, height share)` of every corner of `mesh`.
+    fn shares(mesh: &OpenModelMesh, size: [f32; 3], front: Side) -> Vec<[f32; 3]> {
+        let across = match front {
+            Side::N | Side::S => 0,
+            Side::E | Side::W => 2,
+        };
+        mesh.triangles
+            .iter()
+            .flat_map(|(corners, _)| corners)
+            .map(|&p| {
+                [
+                    front_fraction(p, size, front),
+                    fraction(p, size, across),
+                    p[1] / size[1],
+                ]
+            })
+            .collect()
+    }
+
+    /// An end stand of `features` fronting `front`, built unstretched at its game size.
+    fn end_shares(front: Side, features: &[Feature], budget: u32) -> Vec<[f32; 3]> {
+        let size = [128.0, 15.0, 26.0];
+        let mut params = plain(Kind::EndStand, front);
+        params.style = Style::Rust;
+        params.features = features.to_vec();
+        shares(&exact_mesh(&params, &site(size, budget)), size, front)
+    }
+
+    /// The highest height share among the corners `keep` takes.
+    fn highest(corners: &[[f32; 3]], keep: impl Fn(&[f32; 3]) -> bool) -> f32 {
+        corners
+            .iter()
+            .filter(|c| keep(c))
+            .map(|c| c[2])
+            .fold(0.0, f32::max)
+    }
+
+    #[test]
+    fn an_end_stand_is_widest_on_its_front_and_rises_away_from_it() {
+        for front in [Side::N, Side::S] {
+            for budget in [200, 700] {
+                let corners = end_shares(front, &[], budget);
+                let span = |near: f32| {
+                    let at: Vec<f32> = corners
+                        .iter()
+                        .filter(|c| (c[0] - near).abs() < 1e-3)
+                        .map(|c| c[1])
+                        .collect();
+                    at.iter().copied().fold(f32::MIN, f32::max)
+                        - at.iter().copied().fold(f32::MAX, f32::min)
+                };
+                assert!(span(1.0) > 0.99, "{front:?}: front width {}", span(1.0));
+                assert!(span(0.0) < 0.4, "{front:?}: back width {}", span(0.0));
+                let field = highest(&corners, |c| c[0] > 0.75 && (c[1] - 0.5).abs() < 0.15);
+                let back = highest(&corners, |c| c[0] < 0.2);
+                assert!(field < 0.6, "{front:?}: field-side middle at {field}");
+                assert!((back - 1.0).abs() < 1e-3, "{front:?}: back at {back}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_low_back_leaves_the_wings_higher_than_the_back() {
+        for budget in [200, 950] {
+            let corners = end_shares(Side::S, &[Feature::LowBack], budget);
+            let wings = highest(&corners, |c| (c[1] - 0.5).abs() > 0.3);
+            let back = highest(&corners, |c| c[0] < 0.15 && (c[1] - 0.5).abs() < 0.15);
+            assert!((wings - 1.0).abs() < 1e-3, "wings at {wings}");
+            assert!((back - 0.5).abs() < 1e-2, "back at {back}");
+        }
+        // A press box alone leaves the wings at the top of the box.
+        let corners = end_shares(Side::S, &[Feature::LowBack, Feature::PressBox], 950);
+        let wings = highest(&corners, |c| (c[1] - 0.5).abs() > 0.3);
+        assert!((wings - 1.0).abs() < 1e-3, "wings at {wings}");
+        // With masts the wings stop short of them, and they reach the top.
+        let features = [Feature::LowBack, Feature::PressBox, Feature::Masts];
+        let corners = end_shares(Side::S, &features, 950);
+        let wings = highest(&corners, |c| (c[1] - 0.5).abs() > 0.3);
+        let middle = highest(&corners, |c| c[0] < 0.15 && (c[1] - 0.5).abs() < 0.15);
+        assert!((wings - 0.94).abs() < 1e-3, "wings at {wings}");
+        assert!((middle - 1.0).abs() < 1e-3, "masts at {middle}");
+    }
+
+    /// The stands meet, and the near end switches to its far rows, at one rim height.
+    #[test]
+    fn every_stand_row_has_its_rim_level_in_metres() {
+        let pack: toml::Value = toml::from_str(include_str!(
+            "../../../../data/open/packs/stunt-gen/stadium.toml"
+        ))
+        .unwrap();
+        let shapes = include_str!("../../../../data/open/shapes.csv");
+        let rows = pack.get("recipe").and_then(toml::Value::as_array).unwrap();
+        let mut seen = 0;
+        for row in rows {
+            let params: Params = row.get("params").cloned().unwrap().try_into().unwrap();
+            if !matches!(params.kind, Kind::SideStand | Kind::EndStand) {
+                continue;
+            }
+            let id = row.get("id").and_then(toml::Value::as_integer).unwrap();
+            let key = format!("0x{id:04X},");
+            let line = shapes.lines().find(|l| l.starts_with(&key)).unwrap();
+            let cells: Vec<&str> = line.split(',').collect();
+            let num = |i: usize| cells.get(i).and_then(|c| c.parse::<f32>().ok()).unwrap();
+            let size = [num(5) - num(2), num(6) - num(3), num(7) - num(4)];
+            let tris = cells.get(15).and_then(|c| c.parse().ok()).unwrap();
+            let near = cells.get(16).and_then(|c| c.parse().ok()).unwrap();
+            let front = params.front.unwrap();
+            let mesh = exact_mesh(&params, &site(size, budget(tris, near)));
+            let rim = highest(&shares(&mesh, size, front), |c| (c[1] - 0.5).abs() > 0.3);
+            let metres = rim * size[1];
+            assert!((metres - 15.0).abs() < 0.05, "{key} rim at {metres} m");
+            seen += 1;
+        }
+        assert_eq!(seen, 10);
+    }
+
+    #[test]
+    fn a_press_gallery_juts_over_the_seats_under_its_own_roof() {
+        let size = [48.0, 15.0, 81.0];
+        let params = Params {
+            features: vec![Feature::PressBox],
+            ..plain(Kind::SideStand, Side::E)
+        };
+        let mesh = exact_mesh(&params, &site(size, 300));
+        let roof: Vec<[f32; 3]> = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .filter(|(_, colours)| colours.contains(&BOOTH_ROOF.0))
+            .flat_map(|((corners, _), _)| corners.iter().copied())
+            .collect();
+        // Forward of the top tier's front, which stands at depth share 0.675.
+        let depth = |p: &[f32; 3]| 1.0 - front_fraction(*p, size, Side::E);
+        assert!(roof.iter().any(|p| depth(p) < 0.6), "{roof:?}");
+        // The whole stand fits the smaller of the two rows' budgets, aisles and all.
+        assert_eq!(mesh.triangles.len(), 300);
+    }
+
+    #[test]
+    fn a_side_stand_fills_its_front_corners_and_backs_onto_a_wall() {
+        for front in [Side::E, Side::W] {
+            let size = [48.0, 15.0, 81.0];
+            let mesh = exact_mesh(&plain(Kind::SideStand, front), &site(size, 200));
+            let corners = shares(&mesh, size, front);
+            for across in [0.0, 1.0] {
+                assert!(
+                    corners
+                        .iter()
+                        .any(|c| (c[0] - 1.0).abs() < 1e-3 && (c[1] - across).abs() < 1e-3),
+                    "{front:?}: no front corner at across {across}"
+                );
+            }
+            let field = highest(&corners, |c| c[0] > 0.9);
+            let back = highest(&corners, |c| c[0] < 0.05);
+            assert!(field < 0.3, "{front:?}: field side at {field}");
+            assert!((back - 1.0).abs() < 1e-3, "{front:?}: back wall at {back}");
+        }
+    }
+
+    #[test]
+    fn an_end_stand_opens_its_gates_outward_and_its_tunnel_to_the_field() {
+        let size = [128.0, 15.0, 26.0];
+        let openings = |features: &[Feature]| {
+            let mut params = plain(Kind::EndStand, Side::S);
+            params.features = features.to_vec();
+            let mesh = exact_mesh(&params, &site(size, 950));
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .filter(|(_, colours)| colours.contains(&swatch::BLACK.0))
+                .flat_map(|((corners, _), _)| corners)
+                .map(|&p| front_fraction(p, size, Side::S))
+                .collect::<Vec<_>>()
+        };
+        assert!(openings(&[]).is_empty(), "no doorway, no opening");
+        let gates = openings(&[Feature::Doorway]);
+        assert!(
+            !gates.is_empty() && gates.iter().all(|f| *f < 0.02),
+            "{gates:?}"
+        );
+        let tunnel = openings(&[Feature::Doorway, Feature::LowBack]);
+        assert!(
+            !tunnel.is_empty() && tunnel.iter().all(|f| (0.6..0.8).contains(f)),
+            "{tunnel:?}"
+        );
+    }
+
+    #[test]
+    fn a_stand_names_only_its_own_features() {
+        for (kind, refused) in [
+            (Kind::SideStand, Feature::LowBack),
+            (Kind::EndStand, Feature::Supports),
+            (Kind::Bowl, Feature::PressBox),
+            (Kind::SideStand, Feature::Masts),
+        ] {
+            let mut params = plain(kind, Side::S);
+            params.features = vec![refused];
+            assert!(Stadium::check(&params).is_err(), "{kind:?} {refused:?}");
+        }
+        let mut params = plain(Kind::EndStand, Side::S);
+        params.features = vec![Feature::Masts];
+        assert!(Stadium::check(&params).is_err(), "masts with no press box");
+    }
+
     #[test]
     fn stadium_fills_its_box_within_its_budget() {
         let cases = [
@@ -1497,6 +2307,16 @@ mod tests {
             recipe_case("bowl-0376", BOWL_RUST_PITCH_ROW),
             recipe_case("light-tower-0650", LIGHT_TOWER_ROW),
             recipe_case("light-tower-064E", LIGHT_TOWER_SUPPORTS_ROW),
+            recipe_case("side-stand-0378", SIDE_PRESS_DOORWAY_ROW),
+            recipe_case("side-stand-0379", SIDE_PRESS_ROW),
+            recipe_case("side-stand-0380", SIDE_DOORWAY_ROW),
+            recipe_case("side-stand-0381", SIDE_ROW),
+            recipe_case("end-stand-037A", END_LOW_PRESS_ROW),
+            recipe_case("end-stand-037B", END_GATES_ROW),
+            recipe_case("end-stand-0382", END_LOW_PRESS_FAR_ROW),
+            recipe_case("end-stand-0383", END_LOW_ROW),
+            recipe_case("end-stand-0384", END_GATES_ROW),
+            recipe_case("end-stand-0385", END_ROW),
         ];
         check_recipe::<Stadium>(
             &cases,
@@ -1515,6 +2335,16 @@ mod tests {
                 (26, 0),
                 (56, 1),
                 (56, 2),
+                (36, 1),
+                (30, 1),
+                (16, 0),
+                (14, 0),
+                (95, 1),
+                (70, 1),
+                (71, 0),
+                (18, 0),
+                (58, 0),
+                (10, 0),
             ],
             CheckOpts {
                 fit: Stadium::FIT,

@@ -144,8 +144,6 @@ pub const GENERATORS: &[&str] = &[
     "stadium:hall",
     "stadium:hall:plain",
     "stadium:seats",
-    "stadium:terrace",
-    "stadium:terrace:end",
     "stadium:field",
     "stonehenge:trilithon",
     "stonehenge:row",
