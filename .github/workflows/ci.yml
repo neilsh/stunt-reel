@@ -518,9 +518,14 @@ jobs:
           # from the prebuilt binary below, as cargo-deny does in `deny`, not from mise's
           # source build.
           install_args: rust python uv java github:kaitai-io/kaitai_struct_compiler prek
+      - name: Read the cargo-llvm-cov pin from mise.toml
+        id: cargo-llvm-cov
+        run: |
+          version=$(mise config get -f mise.toml 'tools.cargo:cargo-llvm-cov')
+          echo "tool=cargo-llvm-cov@$version" >> "$GITHUB_OUTPUT"
       - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
-          tool: cargo-llvm-cov@0.9.4
+          tool: ${{ steps.cargo-llvm-cov.outputs.tool }}
       - name: Restore the Cargo cache
         id: cargo-cache
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -809,9 +814,14 @@ jobs:
         with:
           version: 2026.12.11
           install_args: bun rust python uv
+      - name: Read the cargo-deny pin from mise.toml
+        id: cargo-deny
+        run: |
+          version=$(mise config get -f mise.toml 'tools.cargo:cargo-deny')
+          echo "tool=cargo-deny@$version" >> "$GITHUB_OUTPUT"
       - uses: taiki-e/install-action@501bf3595e5fdb7b77ce4ef5d2296dfecfe6602c # v2.91.3
         with:
-          tool: cargo-deny@0.22.3
+          tool: ${{ steps.cargo-deny.outputs.tool }}
       - run: mise run deny
       - name: Audit the research site's JavaScript dependencies
         # #2600: bun.lock from a fresh checkout; fail the job on a high or above advisory.

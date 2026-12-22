@@ -22,7 +22,7 @@ On Windows, a Low integrity label on the primary checkout can break the shared c
 For a one-off that no task covers, run the pinned tool through mise: `mise exec -- uv run ruff check python/foo.py`.
 `mise exec` puts the versions [`mise.toml`](../mise.toml) pins on `PATH`; a bare `uv` can be a different version.
 `[tool.uv] required-version` in [`pyproject.toml`](../pyproject.toml) is a floor at the pin, not an exact match: an older uv refuses to run, a newer one runs.
-It cannot be exact because Renovate's `pep621` manager runs its own, newer uv and stops with `tool_version_not_supported` when the project names a different version; raise the floor whenever `mise.toml` raises the pin.
+It cannot be exact because Renovate's `pep621` manager runs its own, newer uv and stops with `tool_version_not_supported` when the project names a different version; raise the floor whenever `mise.toml` raises the pin (Renovate's [custom manager](#dependency-updates) does so in its own bumps).
 
 ## Nightly for fuzzing
 
@@ -55,7 +55,12 @@ The rules that matter operationally:
   Every bot PR runs the full gate like any other.
 - **Groups split by what a failure implicates.**
   Patch and minor crate bumps share a PR; majors get their own, because a red `msrv` or `deny` should name one crate rather than hide behind a green action bump.
-  Actions, Python dev dependencies and the mise pins have their own groups.
+  Actions, Python dev dependencies, the mise pins and the mise release itself have their own groups.
+- **Copies that follow a pin.**
+  CI reads the `cargo-deny` and `cargo-llvm-cov` versions from `mise.toml` and wasm-bindgen's from `Cargo.toml`, and a custom manager moves `[tool.uv] required-version` with the uv pin.
+- **A mise release needs a hand edit.**
+  Renovate moves the workflows' `jdx/mise-action` `version` but not `MISE_VERSION` and `MISE_SHA256` in [`.claude/cloud-setup.sh`](../.claude/cloud-setup.sh), and the gate fails naming both until they are set.
+  No custom manager moves them: its sha256 lookup has not been tried, and a version moved without its sha256 would pass the gate and fail the cloud setup.
 - **New releases wait three days** (`minimumReleaseAge`), and lock files refresh monthly (`lockFileMaintenance`): a yanked crate or a transitive advisory has no upgrade for `vulnerabilityAlerts` to propose, so the lock file needs a refresh that is not a version bump.
 - **Two pins are frozen.**
   `kaitai_struct_compiler` carries a `sha256` of its release zip and the dosbox-automation entry names an `asset_pattern` and a `checksum`; for those a version bump alone installs nothing, and no gate run on any platform would catch it.
@@ -63,8 +68,8 @@ The rules that matter operationally:
   Dependabot's alerts stay on and Renovate raises the fix PRs from them; Dependabot's own version and security updates are off, so one bot writes lock files and one raises advisories.
 
 Three conventions keep the pins honest.
-A **pin** is what gets installed ([`mise.toml`](../mise.toml) `[tools]`, [`rust-toolchain.toml`](../rust-toolchain.toml)), and only a pin may move automatically.
-A **floor** is the minimum the project claims (`rust-version = "1.100"`, `requires-python = ">=3.15"`), and moving one is a deliberate act after `msrv` proves it.
+A **pin** is what gets installed ([`mise.toml`](../mise.toml) `[tools]`, [`rust-toolchain.toml`](../rust-toolchain.toml)), and only a pin, or the uv floor that follows one, may move automatically.
+A **floor** is the minimum the project claims (`rust-version = "1.100"`, `requires-python = ">=3.15"`), and moving one is a deliberate act after `msrv` proves it (the uv floor, which follows its pin, excepted).
 A **target** is what ruff and mypy assume, which Renovate cannot see, so a pin moves only when its targets move with it (mypy's target equals the pin; ruff's may trail it by one minor between an upgrade PR and its apply-ruff PR).
 The **interpreter** the gate runs on is the pin's minor: `python-preference` keeps uv on the Python mise puts on PATH, and only a `uv` run outside `mise` against a different PATH interpreter drifts from it.
 [`tests/test_toolchain_pins.py`](../tests/test_toolchain_pins.py) fails the gate if a pin, a floor, a target and the running interpreter drift apart — and that test is what lets the compiler stay declared in two files at all: `rust-toolchain.toml` resolves (rustup reports the active toolchain overridden by it) while `mise.toml` installs, so the two are one Renovate group and the test proves them equal.
