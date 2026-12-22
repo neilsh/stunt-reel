@@ -52,7 +52,7 @@ Its inputs are the 276 `.ALL` archives under `corpus/` (264 distinct by SHA-256;
   On effect ids (`0xC3__`, `0xC5__`) the correlation is 0.9906-0.9988 and the largest difference 41 levels; on song ids (`0xC0__`, `0xC1__`) 0.9957-0.9992 and 19. No pair is byte-equal.
 - Blocks over the 66 groups: 110 op 2 coding 3, 39 op 2 coding 4, 12 silences, 3 stretches (coding 3), 66 ends (op 7).
   No op 0, 4, 5 or 6 and no coding 0 or 5 run occurs.
-- Song ids: 26 ids, 106 chunks in the 276 archives, 102 in the 264 distinct ones (the figure [`sound-effects.md`](../../../research/formats/audio/sound-effects.md#chunks-no-item-matches) counts).
+- Song ids: 26 ids, 106 chunks in the 276 archives, 102 in the 264 distinct ones (the figure [`sound-files.md`](../../../research/formats/audio/sound-files.md#chunks-no-item-matches) counts).
 
 **Verdict.** Adopted. The layout is `[Established]` from the code; ops 4-6 and codings 0 and 5 are read in the code only, as no chunk holds one.
 The song-id chunks are the original release's `MUSIC1.ESS`/`MUSIC2.ESS` recordings, `[Supported Inference]`: same id, same length, nearly the same waveform, and the original `.ESS` files are not held.
