@@ -197,8 +197,8 @@ impl OpenModels {
 /// Parses `shapes.csv` (header `id,res,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,...`).
 ///
 /// # Errors
-/// A required column is absent, or a row's id, bounds, lift, `tris` or `near` number does
-/// not parse, or its box's `min` exceeds its `max`.
+/// A required column is absent, a row ends before one, a row's id, bounds, lift, `tris` or
+/// `near` number does not parse, or its box's `min` exceeds its `max`.
 pub fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, LoadError> {
     let mut lines = text.lines();
     let header: Vec<&str> = lines.next().unwrap_or_default().split(',').collect();
@@ -213,6 +213,10 @@ pub fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, LoadError> {
     let max_at = [column("max_x")?, column("max_y")?, column("max_z")?];
     let lift_at = column("lift")?;
     let family_at = column("family")?;
+    let required = [id_at, lift_at, family_at]
+        .into_iter()
+        .chain(min_at)
+        .chain(max_at);
     // Later columns (P3a, #2404): a file without them reads as no triangles and no placements.
     let tris_at = column("tris").ok();
     let near_at = column("near").ok();
@@ -223,6 +227,10 @@ pub fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, LoadError> {
             let fields: Vec<&str> = line.split(',').collect();
             let field = |at: usize| fields.get(at).copied().unwrap_or_default().trim();
             let at = || format!("row {}", n + 2);
+            let cut = required.clone().filter(|&c| c >= fields.len()).min();
+            if let Some(name) = cut.and_then(|c| header.get(c)) {
+                return Err(LoadError::message(format!("{}: no {name} field", at())));
+            }
             let id = u16::from_str_radix(field(id_at).trim_start_matches("0x"), 16)
                 .map_err(|e| LoadError::at(format!("{}: id", at()), e))?;
             let number = |at_: usize| {
@@ -954,6 +962,28 @@ mod tests {
             both.to_string().contains("both props/ and props.toml"),
             "{both}"
         );
+    }
+
+    #[test]
+    fn a_shapes_row_cut_before_a_required_column_is_an_error() {
+        let header = "id,res,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,tris,near\n";
+        for (row, column) in [
+            ("0x0101", "min_x"),
+            ("0x0101,GAME,-1,0,-2,1,0", "max_z"),
+            ("0x0101,GAME,-1,0,-2,1,0,2", "lift"),
+            ("0x0101,GAME,-1,0,-2,1,0,2,0", "family"),
+        ] {
+            let error = parse_shapes(&format!("{header}{row}\n")).unwrap_err();
+            assert_eq!(
+                error.to_string(),
+                format!("row 2: no {column} field"),
+                "{row}"
+            );
+        }
+        for row in ["0x0101,GAME,,,,,,,,", "0x0101,GAME,-1,0,-2,1,0,2,0,gray"] {
+            let shapes = parse_shapes(&format!("{header}{row}\n")).expect(row);
+            assert_eq!((shapes[0].tris, shapes[0].near), (None, 0), "{row}");
+        }
     }
 
     #[test]
