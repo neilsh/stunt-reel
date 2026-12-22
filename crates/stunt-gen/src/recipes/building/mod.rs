@@ -1739,6 +1739,7 @@ mod tests {
             );
             assert!(belfry.pitch.is_some_and(|p| p > 0.3));
             assert_eq!(belfry.storeys, Some(0), "the belfry stage is windowless");
+            assert!(shaft.blank && belfry.blank, "the towers draw no windows");
             assert_eq!(
                 belfry.roof_colour,
                 Some(church_roof),

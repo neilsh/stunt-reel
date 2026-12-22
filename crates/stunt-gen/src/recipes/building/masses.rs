@@ -128,7 +128,7 @@ pub struct Mass {
     /// Its window colour; the row's when absent.
     #[serde(default)]
     pub windows: Option<Colour>,
-    /// Its storeys of windows; the row's when absent, 0 for none.
+    /// Its storeys of windows; the row's when absent, one when there are windows and this is 0.
     #[serde(default)]
     pub storeys: Option<u8>,
     /// Paint on its walls in place of windows.

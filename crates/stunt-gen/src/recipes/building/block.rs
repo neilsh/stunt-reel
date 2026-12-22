@@ -1189,6 +1189,7 @@ mod tests {
             .collect();
         assert_eq!(towers.len(), 1, "exactly one windowless tower mass");
         let tower = towers.first().expect("one tower mass");
+        assert!(tower.blank, "the city-block tower draws no windows");
         assert!(
             (tower.y0 + tower.h - 1.0).abs() < 1e-4,
             "the tower reaches the top: {}",
