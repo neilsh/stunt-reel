@@ -27,7 +27,7 @@ import sys
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from stunt_reel import ab_timing, dataroot, icount, subcommands
+from stunt_reel import ab_timing, cli_args, dataroot, icount, subcommands
 from stunt_reel.link import binary_path
 from stunt_reel.parity_pipeline import SIDATA
 
@@ -74,14 +74,34 @@ def _parser() -> argparse.ArgumentParser:
     parser.add_argument("--repeats", type=int, default=3, help="counted runs of each variant")
     parser.add_argument("--top", type=int, default=10, help="functions listed per variant")
     parser.add_argument(
-        "--film", type=dataroot.data_path_arg, help="default: Patch #3 LOCATION.FLM"
+        "--film",
+        type=cli_args.film_arg,
+        help="a .FLM or a reference film's name (default: Patch #3 LOCATION.FLM)",
     )
     parser.add_argument(
-        "--all", type=dataroot.data_path_arg, help="default: LOCATION's capture .ALL"
+        "--all",
+        type=dataroot.data_path_arg,
+        help="default: a named film's capture .ALL, else LOCATION's",
     )
     parser.add_argument("--icd", type=dataroot.data_path_arg, help=f"default: {DEFAULT_ICD}")
     parser.add_argument("--data-root", type=dataroot.data_path_arg)
     return parser
+
+
+def _inputs(args: argparse.Namespace, root: Path) -> dict[str, Path]:
+    """The film, archive and icd of the run: given ones, else the film's own or LOCATION's."""
+    film, archive = args.film, args.all
+    if film is None:
+        flm = root / "builds" / "patch3" / "VAULT" / "LOCATION.FLM"
+    else:
+        flm = film.flm(root)
+        if archive is None and film.reference is not None:
+            archive = film.stored_archive(root)
+    return {
+        "film": flm,
+        "archive": archive or root / "captures" / "vault-location" / "archives" / "LOCATION.ALL",
+        "icd": args.icd or root / DEFAULT_ICD,
+    }
 
 
 def _refusals(args: argparse.Namespace, inputs: dict[str, Path], root: Path) -> list[str]:
@@ -117,11 +137,11 @@ def _refusals(args: argparse.Namespace, inputs: dict[str, Path], root: Path) -> 
 
 def run(args: argparse.Namespace, root: Path, runner: icount.Runner | None = None) -> int:
     """The counting run *args* name; returns the exit code."""
-    inputs = {
-        "film": args.film or root / "builds" / "patch3" / "VAULT" / "LOCATION.FLM",
-        "archive": args.all or root / "captures" / "vault-location" / "archives" / "LOCATION.ALL",
-        "icd": args.icd or root / DEFAULT_ICD,
-    }
+    try:
+        inputs = _inputs(args, root)
+    except cli_args.FilmError as err:
+        print(f"icount: {err}", file=sys.stderr)
+        return 2
     problems = _refusals(args, inputs, root)
     if problems:
         print("\n".join(f"icount: {p}" for p in problems), file=sys.stderr)
