@@ -32,15 +32,15 @@ The capture tools refuse a build the film's row does not name, and an archive th
 ```
 - [ ] 1. mise run parity -- --films <film> --no-build   (scores the current reference before the row changes)
 - [ ] 2. In references.toml, set the row's makeone and playone to the new build (drop reason if it no longer applies)
-- [ ] 3. mise run make-all -- --film corpus/stuntisl/VAULT/<FILM>.FLM --game-root <data root>/builds/<build>
-- [ ] 4. Set the row's all_sha256 to the one make-all wrote in manifests/all/<film slug>.toml
+- [ ] 3. mise run film:archive -- make --film corpus/stuntisl/VAULT/<FILM>.FLM --game-root <data root>/builds/<build>
+- [ ] 4. Set the row's all_sha256 to the one film:archive make wrote in manifests/all/<film slug>.toml
 - [ ] 5. mise run capture-ref -- --film corpus/stuntisl/VAULT/<FILM>.FLM --game-root <data root>/builds/<build> --out <data root>/bench/<film slug>/recapture
 - [ ] 6. Score it as a candidate: the checklist above from step 2, then re-measure the expected tables
 ```
 
 Step 1 scores the pinned capture while the row still names its archive; step 5 captures beside the store because the row still pins the capture the default run would replace, and the checklist's step 2 copies that capture before step 3 swaps the new one in.
 `--replace` would capture in place and lose the pinned capture instead.
-If the move is rejected, also revert steps 2 and 4's row edits and rerun step 3's `make-all` on the old build before publishing the pinned copy back.
+If the move is rejected, also revert steps 2 and 4's row edits and rerun step 3's `film:archive make` on the old build before publishing the pinned copy back.
 The rerun is not guaranteed to reproduce the pinned archive: `git diff --exit-code manifests/all/<film slug>.toml` must then show no change, since the manifest carries `all_sha256`; if it does, `git restore` the manifest and say so in the journal.
 
 `CTRY` and `INTRO` are rebuilt from `corpus/stuntisl/VAULT`, whose films are byte-identical to the demo's and have no sibling `.ALL`.

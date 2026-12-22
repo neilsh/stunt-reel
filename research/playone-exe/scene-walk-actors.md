@@ -78,7 +78,7 @@ The explosion is slot 11 (shape `0x0107`, [`sod-animate.md`](sod-animate.md)), a
 | Explosion, slot 11 at `(−3192.7, −1.9, 2489.4)` | `0x7BE0` | its centre is on the far side of `0x7BBE`, but its extent crosses that plane and four others on its path, so with no bucket it goes to each one's eye's side; it reaches `0x7BE0` with the larger depth (22.5 m against 10.4 m) and is drawn before the object |
 | Foreground hill, shape `0x0262` at `(−3180, 0, 2488)` | `0x7BE0` | drawn after the explosion |
 
-`mise run scene-walk -- corpus/stisldem/VAULT/CTRY.FLM --tick 871 --slot 11` reproduces this replay: it samples the film with `stuntreel film-slots`, reads the extent from the shapes' headers and walks the image's tree with `scene_tree.walk_slot`, which splits the entry as § 2's handlers do.
+`mise run exe:scene -- walk corpus/stisldem/VAULT/CTRY.FLM --tick 871 --slot 11` reproduces this replay: it samples the film with `stuntreel film-slots`, reads the extent from the shapes' headers and walks the image's tree with `scene_tree.walk_slot`, which splits the entry as § 2's handlers do.
 It reports leaf `0x7BE0`, the five cutting planes above, each sent to the eye's side, and the five `SP_1NODE` nodes on the path, taken as near.
 It also reports five slope nodes (`0x0622`, `0x062C`, `0x5126`, `0x75DE`, `0x75E8`, each split by the slot's centre) and five plane nodes whose planes the extent clears (`0x77C4`, `0x77E4`, `0x7A4C`, `0x7A54`, `0x7BAE`).
 Without `--slot` it prints each slot's DOS-axes position, shape and extent, and the eye and look target.
@@ -126,7 +126,7 @@ _Source: [the collision-code census](../../work/2026-11/721_ctry-871-replay/jour
 The explosion is slot 15 (shape `0x0105`) and the dark vehicle drawn beside it is slot 12 (shape `0x4150`), named by their place in the picture.
 Their entries, and those of the triplane `0x7F04` (slot 10) and the second `0x4150` (slot 13), take one path to leaf `0x5FD8`: five slopes split by the centre and nine planes their extents clear, none cutting them.
 So they share that leaf's pending list, and the entry sort `0x1B8C` orders them by the depth word, the larger first (§ 2); no plane decides.
-`mise run scene-walk -- corpus/stisldem/VAULT/INTRO.FLM --tick 1398 --slot 15` (and `--slot 12`, `10`, `13`) reproduces it, with view depths 56.6 m for the vehicle, 55.8 m for the explosion, 53.4 m for the triplane and 52.9 m for slot 13, so the sort draws the vehicle, then the explosion, then the other two: the explosion over the vehicle, as the capture shows.
+`mise run exe:scene -- walk corpus/stisldem/VAULT/INTRO.FLM --tick 1398 --slot 15` (and `--slot 12`, `10`, `13`) reproduces it, with view depths 56.6 m for the vehicle, 55.8 m for the explosion, 53.4 m for the triplane and 52.9 m for slot 13, so the sort draws the vehicle, then the explosion, then the other two: the explosion over the vehicle, as the capture shows.
 
 The depth word is the slot's own position: the actor queue `0x1A90` subtracts the eye `0x2A68` from the slot's `+4..+0xE` (`0x1A91..0x1AB7`), normalises the difference (`0x31CF`) and turns it by the view matrix `0x80C0` (`0x1AC4`), leaving the depth in `DI`, which the cull `0x1B0C` only shifts to align scales (`0x1B1D`).
 No header word but `[es:4]`, `[es:8]` and `[es:9]` is read between them, so the shape's ground offset, which the renderer takes out of an actor's model matrix ([`projection.rs`](../../crates/stunt-core/src/scene/projection.rs) `lifted`), does not move the point the sort compares.
@@ -139,7 +139,7 @@ _Source: [actors and placed sprites by their slots' depth](../../work/2026-11/81
 ## Ruled out
 
 * **The actor queue inserts into a `DGROUP:0x2346` head** (the lead of [`sod-animate.md` § Open questions](sod-animate.md#open-questions)): it pushes onto `0x4F00`; an entry reaches a head only at the `SP_LEAF` its probe recorded (§ 1, § 3) ([the static read](../../work/2026-11/680_actor-buckets/journal.md#2026-11-18-where-the-actor-queues-entries-go-read-statically)).
-* **A world prop painted over a 3D actor at `TRAINTNL` 1189 because the renderer depth-tests actors against props** ([#1691](https://github.com/neilsh/stunt-reel/issues/1691)): `mise run scene-walk` draws the tunnel portal `0x05F2` three steps before the biplane, and no actor fragment on that frame loses the depth test to a world prop; the portal shows only where our biplane draws no fragment, so walking actors against props would not change those pixels ([journal](../../work/2026-12/1691_traintnl-prop-over-plane/journal.md#2026-12-03-the-prop-shows-where-our-plane-draws-nothing-not-over-a-nearer-fragment)).
+* **A world prop painted over a 3D actor at `TRAINTNL` 1189 because the renderer depth-tests actors against props** ([#1691](https://github.com/neilsh/stunt-reel/issues/1691)): `mise run exe:scene -- walk` draws the tunnel portal `0x05F2` three steps before the biplane, and no actor fragment on that frame loses the depth test to a world prop; the portal shows only where our biplane draws no fragment, so walking actors against props would not change those pixels ([journal](../../work/2026-12/1691_traintnl-prop-over-plane/journal.md#2026-12-03-the-prop-shows-where-our-plane-draws-nothing-not-over-a-nearer-fragment)).
 
 ## Open questions
 

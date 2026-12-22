@@ -41,7 +41,7 @@ java = "temurin-21"
 "github:kaitai-io/kaitai_struct_compiler" = { version = "0.11", asset_pattern = "kaitai-struct-compiler-0.11.zip", strip_components = 1, bin_path = "bin", checksum = "sha256:ff89389d9dc9e770d78a24af328763cb1f8e7b31ce7766c9edf10669a060f2a2" }
 
 # dosbox-automation (DOSBox Staging fork with a REST/Lua automation API): the emulator behind
-# capture-ref, make-all and play. Windows portable zip, pinned by checksum.
+# capture-ref, film:archive make and play. Windows portable zip, pinned by checksum.
 [tools."github:dosbox-automation/dosbox-automation"]
 version = "0.85.1"
 os = ["windows"]
@@ -326,7 +326,7 @@ run = "uv run python python/scripts/build_at.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.capture-ref]
-# This and capture-video and make-all build the release binary that `stuntreel link` needs to
+# This and capture-video and film:archive make build the release binary that `stuntreel link` needs to
 # rebuild a film's .ALL.
 depends = ["ensure"]
 description = "[capture] Capture PLAYONE.EXE Mode 13h frames for visual parity into captures/<film>/frames/ (default CTRY; mise run capture-ref -- --film corpus/stisldem/VAULT/INTRO.FLM)"
@@ -355,10 +355,17 @@ run = "uv run python python/scripts/capture_swap.py"
 description = "[capture] Print a capture's content hash and the references.toml entry that would promote it (mise run capture-digest -- vault-ctry)"
 run = "uv run python python/scripts/capture_digest.py"
 
-[tasks.make-all]
-description = "[capture] Generate a film's .ALL with MAKEONE.EXE on dosbox-automation into captures/<film>/archives/, or --out DIR (mise run make-all -- --film corpus/stuntisl/VAULT/BALLOON.FLM [--game-root builds/unpatched] [--out DIR])"
+[tasks."film:archive"]
 depends = ["ensure"]
-run = "uv run python python/scripts/make_all.py"
+description = "[capture] A film's .ALL: make it with MAKEONE.EXE, pad it, stub its sound samples, or build the superset of every stock shape (mise run film:archive -- make|pad|superset|stub-sounds ...; --help after each lists its arguments)"
+run = "uv run python python/scripts/film_archive.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[tasks.make-all]
+description = "[capture] Old name of `film:archive -- make`"
+hide = true
+depends = ["ensure"]
+run = "uv run python python/scripts/film_archive.py make"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.game-builds]
@@ -564,8 +571,9 @@ description = "[session] Build the pinned DOSBox-X with its debugger for Linux i
 run = "uv run python python/scripts/dosbox_x_build.py"
 
 [tasks.gvpoly-stream]
-description = "[re] List the GVPOLY polygons in a debug-x JSONL by object and ramp base (mise run gvpoly-stream -- <jsonl> [--handlers 0x995C,0x9A24] [--json out.json])"
-run = "uv run python python/scripts/gvpoly_stream.py"
+description = "[re] Old name of `exe:scene -- polygons`"
+hide = true
+run = "uv run python python/scripts/exe_scene.py polygons"
 
 [tasks.pair-builds]
 description = "[re] Pair two builds' functions with an iced-x86 decode and map offsets (mise run pair-builds -- [--ds 0x0542,0x8072@0x824] [--code 0x196C] [--unpaired])"
@@ -575,30 +583,46 @@ run = "uv run python python/scripts/pair_builds.py"
 description = "[re] Static reading of PLAYONE.EXE: disasm <start> <end> | xref <imm16> [--code-end 0xD510] | xref <exe> --string TEXT | --offset 0x22C2 --ds 0x163D | callers <offset> [--code-end 0xD510] (near call/jmp/jcc only) | vm-handler <opcode> [--vm-seg 0x824] [--work-seg 0x15D4]; disasm, callers, vm-handler and xref <imm16> take --image F (mise run re-tool -- disasm 0x7571 0x75DB)"
 run = "uv run python python/scripts/re_tool.py"
 
+[tasks."exe:scene"]
+depends = ["ensure"]
+description = "[re] PLAYONE's scene tree: compare its Ground with MAP.BIN, look for the patches it lacks, replay a film slot's draw walk, or list GVPOLY polygons (mise run exe:scene -- ground|patches|walk|polygons ...; --help after each lists its arguments)"
+run = "uv run python python/scripts/exe_scene.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.scene-ground]
-description = "[re] Walk PLAYONE's embedded scene tree and compare its Ground polygons with MAP.BIN (mise run scene-ground -- build/re/playone.img corpus/siarchive/Developer/FreeFlight/SIDATA/MAP.BIN)"
-run = "uv run python python/scripts/scene_ground.py"
+description = "[re] Old name of `exe:scene -- ground`"
+hide = true
+run = "uv run python python/scripts/exe_scene.py ground"
 
 [tasks.island-shapes]
-description = "[re] Census of every shape id the island scene tree places, joined with the film-shapes census (mise run island-shapes -- [--scn SCENERY.scn] [--out CSV] [--update-near])"
-run = "uv run python python/scripts/island_shapes.py"
+description = "[re] Old name of `shape:tables -- island`"
+hide = true
+run = "uv run python python/scripts/shape_tables.py island"
+
+[tasks."shape:tables"]
+description = "[re] Rewrite a committed shape table: shapes.csv's films_create column, the far stand-in shapes or the island's placement census and, with --update-near, shapes.csv's near column (mise run shape:tables -- created|far|island ...; --help after each lists its arguments)"
+run = "uv run python python/scripts/shape_tables.py"
 
 [tasks.films-create]
-description = "[re] Rewrite shapes.csv's films_create column from data/films/catalogue.csv (mise run films-create -- [--check])"
-run = "uv run python python/scripts/films_create.py"
+description = "[re] Old name of `shape:tables -- created`"
+hide = true
+run = "uv run python python/scripts/shape_tables.py created"
 
 [tasks.far-shapes]
-description = "[re] Table of far stand-in shapes and the finer shapes they replace, with the open-model rules (mise run far-shapes -- [--exe PLAYONE.EXE] [--out CSV])"
-run = "uv run python python/scripts/far_shapes.py"
+description = "[re] Old name of `shape:tables -- far`"
+hide = true
+run = "uv run python python/scripts/shape_tables.py far"
 
 [tasks.scene-patches]
-description = "[re] For each MAP.BIN patch with no polygon in PLAYONE's scene tree, check SCENERY.scn, byte scans, OP_TAP operands and the polygons under it (mise run scene-patches -- build/re/playone.img <MAP.BIN> --scn <SCENERY.scn> --scan <dir>)"
-run = "uv run python python/scripts/scene_patches.py"
+description = "[re] Old name of `exe:scene -- patches`"
+hide = true
+run = "uv run python python/scripts/exe_scene.py patches"
 
 [tasks.scene-walk]
-description = "[re] Print a film's slot and eye positions at a tick, and with --slot N replay that slot through PLAYONE's scenery draw walk (mise run scene-walk -- corpus/stisldem/VAULT/CTRY.FLM --tick 871 [--slot 11])"
+description = "[re] Old name of `exe:scene -- walk`"
+hide = true
 depends = ["ensure"]
-run = "uv run python python/scripts/scene_walk.py"
+run = "uv run python python/scripts/exe_scene.py walk"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.flm-events]
@@ -618,9 +642,10 @@ run = "uv run python python/scripts/readme_showcase.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.superset-all]
-description = "[capture] Build one .ALL holding every stock shape in the game's RES/, for rendering a film without its own archive (mise run superset-all -- [--game corpus/stuntisl] [--with-palettes] [-o target/linked/superset/SUPERSET.ALL])"
+description = "[capture] Old name of `film:archive -- superset`"
+hide = true
 depends = ["ensure"]
-run = "uv run python python/scripts/superset_all.py"
+run = "uv run python python/scripts/film_archive.py superset"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.cad-export]
@@ -662,12 +687,14 @@ description = "[capture] Compare two frame captures of one film page by page, pa
 run = "uv run python python/scripts/capture_compare.py"
 
 [tasks.pad-all]
-description = "[capture] Copy a film's .ALL with chunks added: those another archive has, or inert ones (mise run pad-all -- OWN.ALL -o OUT.ALL (--add-from SOURCE.ALL | --inert COUNT BYTES) [--first-id 0xF001] [--fill 0x00])"
-run = "uv run python python/scripts/pad_all.py"
+description = "[capture] Old name of `film:archive -- pad`"
+hide = true
+run = "uv run python python/scripts/film_archive.py pad"
 
 [tasks.stub-sound-samples]
-description = "[capture] Copy a .ALL with every sound sample stubbed, as captures play it, and print both hashes (mise run stub-sound-samples -- IN.ALL -o OUT.ALL [--sound-ids-from OWN.ALL])"
-run = "uv run python python/scripts/stub_sound_samples.py"
+description = "[capture] Old name of `film:archive -- stub-sounds`"
+hide = true
+run = "uv run python python/scripts/film_archive.py stub-sounds"
 
 [tasks.cloud-assets]
 description = "[session] Pack, upload, fetch or verify the game archives cloud sessions use (mise run cloud-assets -- [--data-root DIR] pack|upload|fetch|status|verify [ARCHIVE...]; fetch replays each folder's recorded per-file sha256 before skipping, verify downloads to a temp dir leaving the data root alone, verify --cache re-hashes the data root with no credentials or network; ADR 0039)"
@@ -717,7 +744,7 @@ start_rc=0
 { DSH_FOREGROUND=1 bash .claude/cloud-setup.sh --cloud &&
      mise run cloud-assets -- fetch --replace-unmarked &&
      mise run cloud-assets -- verify --cache && mise run game-builds &&
-     mise run superset-all; } >>"$log" 2>&1 || start_rc=$?
+     mise run film:archive -- superset; } >>"$log" 2>&1 || start_rc=$?
 # The identical smoke check install_dsh reports from, via the setup's
 # --dsh-smoke mode, so a missing or broken dsh is visible in the
 # session-start output with the same reason and not only in the log; the

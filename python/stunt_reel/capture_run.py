@@ -1,4 +1,4 @@
-"""The capture run lifecycle: frame capture, video capture and ``make-all`` share one run.
+"""The capture run lifecycle: frame capture, video capture and ``film:archive make`` share one run.
 
 A script hands :func:`execute` a :class:`Job` (a film, a kind of capture and the options the
 person typed) and a *plan*, the one function that differs: it drives the emulator and writes the

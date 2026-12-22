@@ -6,7 +6,7 @@ By default it is written outside the repository; keep a folder you pass with `--
 
 ## Generate it
 
-It needs `SUPERSET.ALL` (`mise run superset-all`).
+It needs `SUPERSET.ALL` (`mise run film:archive -- superset`).
 Film frames also need the game files, the free kit (`mise run public-assets -- fetch`) and a shape catalog ([Catalog the stock shapes](catalog-the-stock-shapes.md)).
 Community films in the catalog need their files too: in a cloud session, `mise run cloud-assets -- fetch corpus-community-films-all`.
 

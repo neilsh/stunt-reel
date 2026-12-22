@@ -315,8 +315,8 @@ pub(super) fn dodger_stadium(b: Box3, budget: &mut Budget, m: &mut Model) {
     grass.extend(WALL_ARC.iter().skip(1).map(|&[x, z]| [1.0 - x, z]));
     add_tier(m, budget, b, &grass, [0.0, 0.03], [1.0, 1.0], swatch::GRASS);
     // The seat decks and the walls between them.
-    // The two blue decks stop a station short of where they flatten into a walkway, since a
-    // level blue face draws as water.
+    // The two blue decks stop a station short of where they flatten into a walkway, since an
+    // unmarked level blue face draws as water.
     for ((row, reach), colour) in [(1, 5), (3, 5), (5, 4), (7, 3)].into_iter().zip(DECKS) {
         add(m, budget, band(b, row, -reach, reach), colour);
     }

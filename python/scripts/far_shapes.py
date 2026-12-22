@@ -4,7 +4,7 @@ Unpacks ``PLAYONE.EXE``, walks its embedded scene tree and writes one row per fa
 its id, relation to the finer shapes, the distinct finer shape ids and its placement count.
 Game-derived functional data (``NOTICE.md``): ids and counts only.
 
-Usage: mise run far-shapes -- [--exe PLAYONE.EXE] [--out CSV]
+Usage: mise run shape:tables -- far [--exe PLAYONE.EXE] [--out CSV]
 """
 
 from __future__ import annotations
@@ -27,9 +27,9 @@ KIT_FETCH = "mise run public-assets -- fetch"
 RELATIONS = ("one", "copies", "group", "varies", "none")
 
 
-def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None, prog: str | None = None) -> argparse.Namespace:
     """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
     parser.add_argument(
         "--exe",
         type=dataroot.data_path_arg,
@@ -40,9 +40,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     """Write the CSV and print the stand-in and relation counts; 0 on success."""
-    args = parse_args(argv)
+    args = parse_args(argv, prog)
     exe = args.exe or dataroot.data_root() / DEFAULT_EXE
     data = dataroot.read_data_file_or_report("far_shapes", exe)
     if data is None:

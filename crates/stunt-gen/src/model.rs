@@ -8,7 +8,7 @@
 
 use core::ops::Range;
 
-use stunt_core::contracts::{EmissiveMaterial, WindowMode};
+use stunt_core::contracts::{EmissiveMaterial, GroundKind, WindowMode};
 use stunt_core::world::{MeshJoint, NIGHT_FACE_ENTRIES, OpenModelMesh, SmoothTriangle};
 
 use crate::recipe::Budget;
@@ -66,11 +66,13 @@ pub enum Look {
 }
 
 /// The greatest `|normal.y|` of a face [`Look::Windows`] marks: the modern look's
-/// `WINDOW_VERTICAL` (`mode13h.wgsl`), past which it draws no window.
+/// `WINDOW_VERTICAL` (`mode13h.wgsl`), past which it draws no window. Only a face past it takes
+/// [`Model::ground`]'s kind.
 pub const UPRIGHT_COS: f32 = 0.1;
 
 /// The least `|normal.y|` of a level face: the modern look's `WATER_LEVEL_COS`
-/// (`mode13h.wgsl`), above which a face in a water-ramp blue draws as water.
+/// (`mode13h.wgsl`), above which an unmarked face in a water-ramp blue draws as water
+/// ([`Model::ground`]).
 pub const LEVEL_COS: f32 = 0.95;
 
 /// How much of a canopy leaf's normal is the canopy's, the rest its own.
@@ -141,9 +143,11 @@ pub enum FitMode {
 struct ShadedSolid {
     solid: Solid,
     rgb: [u8; 3],
-    /// One colour per face, in the faces' order, or empty when every face is `rgb`.
-    face_rgb: Vec<[u8; 3]>,
+    /// One colour and ground per face, in the faces' order, or empty when every face takes
+    /// `rgb` and `ground`.
+    face_paint: Vec<([u8; 3], GroundKind)>,
     look: Look,
+    ground: GroundKind,
 }
 
 /// A joint and the disjoint range of [`Model::solids`] that turns with it.
@@ -187,8 +191,9 @@ impl Model {
         self.solids.push(ShadedSolid {
             solid,
             rgb: colour.into(),
-            face_rgb: Vec::new(),
+            face_paint: Vec::new(),
             look,
+            ground: GroundKind::ByColour,
         });
         self
     }
@@ -199,9 +204,33 @@ impl Model {
         self.solids.push(ShadedSolid {
             solid,
             rgb: colours.first().copied().unwrap_or_default(),
-            face_rgb: colours,
+            face_paint: colours
+                .into_iter()
+                .map(|rgb| (rgb, GroundKind::ByColour))
+                .collect(),
             look,
+            ground: GroundKind::ByColour,
         });
+        self
+    }
+
+    /// Makes the modern look draw as `kind` the level and sloped faces (`|normal.y|` above
+    /// [`UPRIGHT_COS`]) of every solid added so far whose colour `matches_colour`.
+    pub fn ground(
+        &mut self,
+        kind: GroundKind,
+        matches_colour: impl Fn([u8; 3]) -> bool,
+    ) -> &mut Self {
+        for shaded in &mut self.solids {
+            if matches_colour(shaded.rgb) {
+                shaded.ground = kind;
+            }
+            for (rgb, ground) in &mut shaded.face_paint {
+                if matches_colour(*rgb) {
+                    *ground = kind;
+                }
+            }
+        }
         self
     }
 
@@ -444,8 +473,8 @@ impl Model {
     /// The model with every level face of the solids painted `from` repainted `to`.
     ///
     /// A face is level when `|normal.y|` is at least [`LEVEL_COS`], the cut the modern look uses
-    /// to draw a level face in a water-ramp blue as water. A solid holding level and other faces
-    /// is split in two over the same vertices; the solid count and joint ranges follow.
+    /// to draw an unmarked level face in a water-ramp blue as water. A solid holding level and
+    /// other faces is split in two over the same vertices; the solid count and joint ranges follow.
     /// Smooth normals are computed per solid, so a `Look::Smooth` or `Look::Canopy` solid stops
     /// blending across the cut; use it on `Look::Flat` solids.
     #[must_use]
@@ -455,8 +484,8 @@ impl Model {
         let mut starts = Vec::with_capacity(old.len() + 1);
         for mut shaded in old {
             starts.push(self.solids.len());
-            if !shaded.face_rgb.is_empty() {
-                for (face, rgb) in shaded.solid.faces.iter().zip(&mut shaded.face_rgb) {
+            if !shaded.face_paint.is_empty() {
+                for (face, (rgb, _)) in shaded.solid.faces.iter().zip(&mut shaded.face_paint) {
                     let normal = unit(facet(shaded.solid.corners(*face)));
                     if *rgb == from && normal[1].abs() >= LEVEL_COS {
                         *rgb = to;
@@ -478,7 +507,12 @@ impl Model {
                 self.solids.push(shaded);
                 continue;
             }
-            let ShadedSolid { solid, look, .. } = shaded;
+            let ShadedSolid {
+                solid,
+                look,
+                ground,
+                ..
+            } = shaded;
             if !rest.is_empty() {
                 self.solids.push(ShadedSolid {
                     solid: Solid {
@@ -486,8 +520,9 @@ impl Model {
                         faces: rest,
                     },
                     rgb: from,
-                    face_rgb: Vec::new(),
+                    face_paint: Vec::new(),
                     look,
+                    ground,
                 });
             }
             self.solids.push(ShadedSolid {
@@ -496,8 +531,9 @@ impl Model {
                     faces: flat,
                 },
                 rgb: to,
-                face_rgb: Vec::new(),
+                face_paint: Vec::new(),
                 look,
+                ground,
             });
         }
         starts.push(self.solids.len());
@@ -537,7 +573,7 @@ impl Model {
                 .filter(|_| keep.next() == Some(&true))
                 .collect();
             let mut keep = kept.iter();
-            shaded.face_rgb.retain(|_| keep.next() == Some(&true));
+            shaded.face_paint.retain(|_| keep.next() == Some(&true));
             shaded.solid = solid;
         }
         self.solids.retain(|shaded| !shaded.solid.faces.is_empty());
@@ -699,7 +735,14 @@ impl Model {
                 other => other,
             };
             emitted += solid.faces.len();
-            emit(&solid, shaded.rgb, &shaded.face_rgb, look, &mut mesh);
+            emit(
+                &solid,
+                shaded.rgb,
+                &shaded.face_paint,
+                look,
+                shaded.ground,
+                &mut mesh,
+            );
             starts.push(emitted);
         }
         append_mesh_joints(&mut mesh, &starts, &joints, settle);
@@ -730,8 +773,9 @@ impl Model {
             emit(
                 &shaded.solid,
                 shaded.rgb,
-                &shaded.face_rgb,
+                &shaded.face_paint,
                 shaded.look,
+                shaded.ground,
                 &mut mesh,
             );
             starts.push(emitted);
@@ -895,8 +939,16 @@ fn is_uniform_fit(factors: [f32; 3], source_lo: [f32; 3], source_hi: [f32; 3]) -
     true
 }
 
-/// Appends `solid`'s triangles to `mesh` in `rgb` with `look`.
-fn emit(solid: &Solid, rgb: [u8; 3], face_rgb: &[[u8; 3]], look: Look, mesh: &mut OpenModelMesh) {
+/// Appends `solid`'s triangles to `mesh` in `rgb` with `look` and `ground`, or in each face's
+/// own `face_paint`.
+fn emit(
+    solid: &Solid,
+    rgb: [u8; 3],
+    face_paint: &[([u8; 3], GroundKind)],
+    look: Look,
+    ground: GroundKind,
+    mesh: &mut OpenModelMesh,
+) {
     let smooth = smooth_normals(solid);
     for (at, (face, vertex_normals)) in solid
         .faces
@@ -904,7 +956,7 @@ fn emit(solid: &Solid, rgb: [u8; 3], face_rgb: &[[u8; 3]], look: Look, mesh: &mu
         .zip(face_normals(solid, &smooth))
         .enumerate()
     {
-        let rgb = face_rgb.get(at).copied().unwrap_or(rgb);
+        let (rgb, ground) = face_paint.get(at).copied().unwrap_or((rgb, ground));
         let corners = solid.corners(*face);
         let flat = unit(facet(corners));
         let (paint, normals) = match look {
@@ -952,14 +1004,21 @@ fn emit(solid: &Solid, rgb: [u8; 3], face_rgb: &[[u8; 3]], look: Look, mesh: &mu
                 ramp: [paint; 2],
             });
         }
-        let material = match look {
+        let upright = flat[1].abs() <= UPRIGHT_COS;
+        let mut material = match look {
             Look::Emissive(material) => Some(material),
-            Look::Windows(window) if flat[1].abs() <= UPRIGHT_COS => Some(EmissiveMaterial {
+            Look::Windows(window) if upright => Some(EmissiveMaterial {
                 window,
                 ..EmissiveMaterial::default()
             }),
             _ => None,
         };
+        if !upright && ground != GroundKind::ByColour {
+            material = Some(EmissiveMaterial {
+                ground,
+                ..material.unwrap_or_default()
+            });
+        }
         if let Some(material) = material {
             mesh.set_material(mesh.triangles.len().saturating_sub(1), material);
         }
@@ -1046,6 +1105,157 @@ fn face_normals<'a>(
 mod tests {
     use super::*;
     use crate::solid::{BallTier, Face, ball, cross, facing, unit};
+
+    /// Each triangle of `model`'s mesh: whether it faces away from upright, and its material.
+    fn materials_of(model: Model) -> Vec<(bool, EmissiveMaterial)> {
+        let mesh = model.finish_with([2.0, 3.0, 2.0], FitMode::Exact);
+        let table: Vec<EmissiveMaterial> = mesh.materials.slots().copied().collect();
+        mesh.triangles
+            .iter()
+            .enumerate()
+            .map(|(i, (c, _))| {
+                let level = unit(facet(*c))[1].abs() > UPRIGHT_COS;
+                (level, table[usize::from(mesh.material_slot(i))])
+            })
+            .collect()
+    }
+
+    const BLUE: [u8; 3] = [10, 20, 200];
+
+    fn cuboid_in(colour: [u8; 3], look: Look) -> Model {
+        let mut m = Model::new();
+        m.add(Solid::cuboid(2.0, 3.0, 2.0), colour, look);
+        m
+    }
+
+    #[test]
+    fn ground_marks_the_matching_solids_faces_past_upright() {
+        let mut m = cuboid_in(BLUE, Look::Flat);
+        m.add(Solid::cuboid(1.0, 1.0, 1.0), [200, 0, 0], Look::Flat);
+        m.ground(GroundKind::Plain, |c| c == BLUE);
+        let kinds: Vec<(bool, GroundKind)> = materials_of(m)
+            .into_iter()
+            .map(|(level, m)| (level, m.ground))
+            .collect();
+        let want: Vec<(bool, GroundKind)> = kinds
+            .iter()
+            .enumerate()
+            .map(|(i, &(level, _))| {
+                let blue = i < 12;
+                let kind = if blue && level {
+                    GroundKind::Plain
+                } else {
+                    GroundKind::ByColour
+                };
+                (level, kind)
+            })
+            .collect();
+        assert_eq!(kinds, want);
+        assert_eq!(
+            kinds.iter().filter(|k| k.1 == GroundKind::Plain).count(),
+            4,
+            "the blue cuboid's top and bottom"
+        );
+    }
+
+    #[test]
+    fn ground_marks_a_painted_solids_faces_by_their_own_colour() {
+        let slab = Solid::cuboid(1.0, 1.0, 1.0);
+        let colours: Vec<[u8; 3]> = (0..slab.faces.len())
+            .map(|i| if i % 2 == 0 { [200, 0, 0] } else { BLUE })
+            .collect();
+        let mut m = Model::new();
+        m.add_painted(slab, colours.clone(), Look::Flat);
+        m.ground(GroundKind::Water, |c| c == BLUE);
+        let marked: Vec<bool> = materials_of(m)
+            .into_iter()
+            .map(|(level, m)| level && m.ground == GroundKind::Water)
+            .collect();
+        let mut plain = cuboid_in(BLUE, Look::Flat);
+        plain.ground(GroundKind::Water, |c| c == BLUE);
+        let want: Vec<bool> = materials_of(plain)
+            .into_iter()
+            .zip(colours)
+            .map(|((level, _), c)| level && c == BLUE)
+            .collect();
+        assert!(want.iter().any(|w| *w), "a level blue face to mark");
+        assert_eq!(marked, want);
+    }
+
+    #[test]
+    fn ground_marks_only_the_solids_added_so_far() {
+        let mut m = Model::new();
+        m.ground(GroundKind::Sand, |_| true);
+        m.add(Solid::cuboid(1.0, 1.0, 1.0), BLUE, Look::Flat);
+        assert!(
+            materials_of(m)
+                .iter()
+                .all(|(_, m)| m.ground == GroundKind::ByColour)
+        );
+    }
+
+    #[test]
+    fn a_ground_kind_survives_push_transforms_and_a_level_recolour() {
+        let red = [200, 0, 0];
+        let mut child = cuboid_in(BLUE, Look::Flat);
+        child.ground(GroundKind::Water, |c| c == BLUE);
+        let mut m = Model::new();
+        m.push(child);
+        let m = m
+            .translate([1.0, 0.0, 0.0])
+            .scale([1.0, 2.0, 1.0])
+            .fit(Box3::try_new([0.0; 3], [2.0, 3.0, 2.0]).expect("a box"))
+            .yaw_deg(30.0)
+            .warp(|p| [p[0] + 0.1 * p[2], p[1], p[2]])
+            .recolour_level(BLUE, red);
+        assert_eq!(m.solids.len(), 2, "split in two");
+        assert!(m.solids.iter().all(|s| s.ground == GroundKind::Water));
+        let materials = materials_of(m);
+        assert!(
+            materials
+                .iter()
+                .all(|&(level, m)| level == (m.ground == GroundKind::Water))
+        );
+        assert_eq!(materials.iter().filter(|m| m.0).count(), 4);
+    }
+
+    #[test]
+    fn a_windowed_solid_keeps_its_window_upright_and_takes_the_kind_past_it() {
+        let mut m = cuboid_in(BLUE, Look::Windows(WindowMode::Grid));
+        m.ground(GroundKind::Plain, |_| true);
+        for (level, material) in materials_of(m) {
+            let want = if level {
+                (WindowMode::None, GroundKind::Plain)
+            } else {
+                (WindowMode::Grid, GroundKind::ByColour)
+            };
+            assert_eq!((material.window, material.ground), want);
+        }
+    }
+
+    #[test]
+    fn an_emissive_face_keeps_its_light_and_gains_the_kind() {
+        let glow = EmissiveMaterial::night([200, 100, 0]);
+        let mut m = cuboid_in(BLUE, Look::Emissive(glow));
+        m.ground(GroundKind::Tarmac, |_| true);
+        for (level, material) in materials_of(m) {
+            let ground = if level {
+                GroundKind::Tarmac
+            } else {
+                GroundKind::ByColour
+            };
+            assert_eq!(material, EmissiveMaterial { ground, ..glow });
+        }
+    }
+
+    #[test]
+    fn an_unmarked_model_has_no_materials() {
+        let mut m = cuboid_in(BLUE, Look::Flat);
+        m.ground(GroundKind::Grass, |_| false);
+        let mesh = m.finish_with([2.0, 3.0, 2.0], FitMode::Exact);
+        assert!(mesh.materials.is_empty());
+        assert!((0..mesh.triangles.len()).all(|i| mesh.material_slot(i) == 0));
+    }
 
     #[test]
     fn a_window_look_marks_the_upright_faces_only() {
@@ -1241,14 +1451,28 @@ mod tests {
             [[0.0, 1.0, 0.0]; 3],
         ];
         let mut smooth = OpenModelMesh::default();
-        emit(&solid, rgb, &[], Look::Smooth, &mut smooth);
+        emit(
+            &solid,
+            rgb,
+            &[],
+            Look::Smooth,
+            GroundKind::ByColour,
+            &mut smooth,
+        );
         assert_eq!(smooth.triangles.len(), solid.faces.len());
         assert_eq!(smooth.corner_normals, want_normals.to_vec());
         assert_eq!(smooth.corner_colours, vec![[rgb; 3]; solid.faces.len()]);
 
         let canopy = Canopy::new([0.5, 0.5, 0.5], [1.0; 3]);
         let mut shaded_mesh = OpenModelMesh::default();
-        emit(&solid, rgb, &[], Look::Canopy(canopy), &mut shaded_mesh);
+        emit(
+            &solid,
+            rgb,
+            &[],
+            Look::Canopy(canopy),
+            GroundKind::ByColour,
+            &mut shaded_mesh,
+        );
         assert_eq!(shaded_mesh.triangles.len(), solid.faces.len());
         assert_eq!(shaded_mesh.corner_colours.len(), solid.faces.len());
         assert_eq!(shaded_mesh.corner_normals.len(), solid.faces.len());
@@ -1635,7 +1859,14 @@ mod tests {
             }],
         };
         let mut mesh = OpenModelMesh::default();
-        emit(&near_top, rgb, &[], Look::Canopy(c), &mut mesh);
+        emit(
+            &near_top,
+            rgb,
+            &[],
+            Look::Canopy(c),
+            GroundKind::ByColour,
+            &mut mesh,
+        );
         for normals in &mesh.corner_normals {
             for normal in normals {
                 assert!(

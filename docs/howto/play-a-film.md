@@ -8,7 +8,7 @@ mise run play -- --film <path>.FLM [--game-root <data root>/builds/<build>]
 `--film` defaults to the demo's `CTRY.FLM`.
 
 * **Only the sibling archive.**
-  `play` does not read an archive `make-all` stored or one rebuilt from a manifest ([Make a film's archive](make-a-films-archive.md)), so a film without an `.ALL` beside it cannot be played.
+  `play` does not read an archive `film:archive make` stored or one rebuilt from a manifest ([Make a film's archive](make-a-films-archive.md)), so a film without an `.ALL` beside it cannot be played.
 * **Reference films are checked.**
   A film with a row in [`research/parity/references.toml`](../../research/parity/references.toml) is refused unless both the `PLAYONE.EXE` and the build that made its `.ALL` are the ones the row names.
   The rows name `patch3`, while the demo ships an unpatched player and unpatched archives, so the demo's `CTRY.FLM` and `INTRO.FLM` are refused as shipped, `--game-root <data root>/builds/patch3` included ([build the game builds](build-the-game-builds.md)).
