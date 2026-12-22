@@ -1153,36 +1153,91 @@ pub(super) fn cannon(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
     );
 }
 
-/// A separate field-gun barrel with a breech block and centre cradle hump.
-pub(super) fn barrel(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
-    let (paint, _) = colours(p);
-    // This separate field-gun barrel is near-black; the shared black reads blue at sheet scale.
-    let paint = if p.paint == Paint::Black {
-        Colour::rgb(24, 22, 20)
-    } else {
-        paint
-    };
-    if let Some(breech) = share_box(b, [0.22, 0.25, 0.04], [0.78, 0.75, 0.20]) {
-        add_box(m, budget, breech, paint);
+/// The charred black of a catapult's iron-shod frame; the shared black reads blue at sheet scale.
+const IRON: Colour = Colour::rgb(24, 22, 20);
+
+/// A medieval catapult's carriage: a low iron-grey frame on two axles, carrying a wooden cradle
+/// of two braced posts and a rear windlass roller.
+pub(super) fn catapult_base(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (frame, wood) = colours(p);
+    let frame = if p.paint == Paint::Black { IRON } else { frame };
+    let wheel = Wheel::for_detail(0.30 * b.height(), 0.11 * b.width(), 0.5, site.detail());
+    for z in [0.17, 0.83] {
+        m.try_add(
+            budget,
+            wheel::axle(b, z, wheel, swatch::BLACK, wood.darker(0.15)),
+        );
+    }
+    if let Some(deck) = share_box(b, [0.20, 0.22, 0.02], [0.80, 0.34, 0.98]) {
+        add_box(m, budget, deck, frame);
+    }
+    if let Some(seat) = share_box(b, [0.24, 0.34, 0.50], [0.76, 0.44, 0.66]) {
+        add_box(m, budget, seat, wood.darker(0.10));
+    }
+    for (lo, hi) in [(0.22, 0.38), (0.62, 0.78)] {
+        tapered_box(
+            m,
+            budget,
+            b,
+            [[lo, 0.34, 0.50], [hi, 1.0, 0.66]],
+            [0.10, 0.10, 0.0, 0.20],
+            wood,
+            true,
+        );
+        tapered_box(
+            m,
+            budget,
+            b,
+            [[lo + 0.02, 0.34, 0.28], [hi - 0.02, 0.78, 0.50]],
+            [0.0, 0.0, 1.0, 0.0],
+            wood.darker(0.25),
+            true,
+        );
     }
     share_rod(
         m,
         budget,
         site,
         b,
-        [[0.5, 0.50, 0.13], [0.5, 0.50, 0.96]],
-        0.24 * b.height(),
-        paint,
+        [[0.22, 0.56, 0.22], [0.78, 0.56, 0.22]],
+        0.07 * b.height(),
+        wood.darker(0.30),
+    );
+}
+
+/// A medieval catapult's throwing arm: a tapering plank, a raised pivot block and a dark bucket
+/// plate with a back lip at the nose.
+pub(super) fn catapult_arm(p: &Params, _site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (wood, bucket) = colours(p);
+    let bucket = if p.trim == Some(Paint::Black) {
+        IRON
+    } else {
+        bucket
+    };
+    tapered_box(
+        m,
+        budget,
+        b,
+        [[0.08, 0.10, 0.0], [0.92, 0.58, 0.84]],
+        [0.12, 0.12, 0.0, 0.0],
+        wood,
+        true,
     );
     tapered_box(
         m,
         budget,
         b,
-        [[0.28, 0.25, 0.32], [0.72, 0.82, 0.70]],
-        [0.12, 0.12, 0.14, 0.14],
-        Colour::rgb(96, 88, 79),
+        [[0.30, 0.58, 0.40], [0.70, 0.92, 0.64]],
+        [0.18, 0.18, 0.18, 0.18],
+        wood.darker(0.20),
         true,
     );
+    if let Some(plate) = share_box(b, [0.0, 0.08, 0.80], [1.0, 0.42, 1.0]) {
+        add_box(m, budget, plate, bucket);
+    }
+    if let Some(lip) = share_box(b, [0.0, 0.42, 0.80], [1.0, 1.0, 0.88]) {
+        add_box(m, budget, lip, bucket.lighter(0.08));
+    }
 }
 
 /// A tracked launcher vehicle with a small cab and a six-cell rack raised toward its nose.

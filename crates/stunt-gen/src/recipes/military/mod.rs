@@ -44,8 +44,10 @@ pub enum Kind {
     LauncherTruck,
     /// A tracked vehicle carrying a six-cell launcher rack.
     TrackedLauncher,
-    /// A separate gun barrel with a breech and central cradle hump.
-    Barrel,
+    /// A medieval catapult's wheeled carriage with a posted cradle.
+    CatapultBase,
+    /// A medieval catapult's throwing arm with a bucket plate at the nose.
+    CatapultArm,
 }
 
 /// What a military row adds to its kind.
@@ -277,7 +279,12 @@ impl Recipe for Military {
             Kind::TrackedLauncher => {
                 armour::tracked_launcher(p, site, local_box, &mut budget, &mut local);
             }
-            Kind::Barrel => armour::barrel(p, site, local_box, &mut budget, &mut local),
+            Kind::CatapultBase => {
+                armour::catapult_base(p, site, local_box, &mut budget, &mut local);
+            }
+            Kind::CatapultArm => {
+                armour::catapult_arm(p, site, local_box, &mut budget, &mut local);
+            }
         }
         m.place(&local, frame);
     }
@@ -306,7 +313,8 @@ impl Recipe for Military {
                         Kind::Cannon => "cannon",
                         Kind::LauncherTruck => "launcher_truck",
                         Kind::TrackedLauncher => "tracked_launcher",
-                        Kind::Barrel => "barrel",
+                        Kind::CatapultBase => "catapult_base",
+                        Kind::CatapultArm => "catapult_arm",
                     }
                 )));
             }
@@ -360,8 +368,11 @@ mod tests {
         r#"{ kind = "launcher_truck", paint = "desert", features = ["rack_raised", "camo"] }"#;
     /// The 0x3E2A tank hull row.
     const HULL_ROW: &str = r#"{ kind = "tank_hull", paint = "brown", trim = "olive" }"#;
-    /// The 0x3E0D separate barrel row.
-    const BARREL_ROW: &str = r#"{ kind = "barrel", paint = "black" }"#;
+    /// The 0x3E0C catapult carriage row.
+    const CATAPULT_BASE_ROW: &str =
+        r#"{ kind = "catapult_base", paint = "black", trim = "olive" }"#;
+    /// The 0x3E0D catapult arm row.
+    const CATAPULT_ARM_ROW: &str = r#"{ kind = "catapult_arm", paint = "olive", trim = "black" }"#;
 
     /// Params of a row with `kind`, no trim or front, and `features`.
     fn row(kind: Kind, features: &[Feature]) -> Params {
@@ -416,11 +427,8 @@ mod tests {
                 "cannon-3E0B",
                 r#"{ kind = "cannon", paint = "black", trim = "tan" }"#,
             ),
-            recipe_case::<Params>(
-                "field-gun-3E0C",
-                r#"{ kind = "towed_gun", paint = "olive", front = "n", features = ["shield"] }"#,
-            ),
-            recipe_case::<Params>("barrel-3E0D", BARREL_ROW),
+            recipe_case::<Params>("catapult-base-3E0C", CATAPULT_BASE_ROW),
+            recipe_case::<Params>("catapult-arm-3E0D", CATAPULT_ARM_ROW),
             recipe_case::<Params>("humvee-3E13", HUMVEE_ROW),
             recipe_case::<Params>(
                 "launcher-truck-3E1B",
