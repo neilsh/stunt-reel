@@ -10,18 +10,41 @@ outcome: ""
 The [approved buildings plan](https://github.com/neilsh/stunt-reel/issues/2520#issuecomment-7817633000) sets the shared building recipe and sample gate.
 The revised [port issue](https://github.com/neilsh/stunt-reel/issues/2522) assigns 31 checklist rows and the domed cylinder from #2521.
 
-## Row ledger at `697011e9`
+## Row ledger
 
-| Default winner | IDs |
-|---|---|
-| Generated | `0x0262 0x0263 0x02CE 0x02CF 0x0515 0x05AA 0x0602 0x0604 0x060A 0x0692 0x0745 0x4002 0x4017 0x401A 0x401F 0x4023 0x4024 0x402F 0x4032 0x4048 0x4051 0x4067 0x4069 0x4082 0x4084` |
-| Picks | `0x060C 0x063C 0x063E` |
-| Kenney | `0x059F 0x403A 0x4066` |
-| Sand3d | `0x4074` |
+Default pack winners before this branch, recomputed at `origin/main` `7904f2b8` for the 31 checklist ids and `0x4074`; they are the same at `697011e9`.
 
-All six `church` consumers (`0x0515 0x05AA 0x4017 0x401A 0x4032 0x4048`) and all four `barn:open` consumers (`0x0262 0x0263 0x4023 0x4024`) are in the ledger.
-The sample changes the default winner for three generated rows.
-The pack-count test on this base derives its expectations from the row tables, and the ignored `print_default_order_pack_counts` test prints totals for the PR.
+| Default winner | Count | IDs |
+|---|---|---|
+| Generated | 25 | `0x0262 0x0263 0x02CE 0x02CF 0x0515 0x05AA 0x0602 0x0604 0x060A 0x0692 0x0745 0x4002 0x4017 0x401A 0x401F 0x4023 0x4024 0x402F 0x4032 0x4048 0x4051 0x4067 0x4069 0x4082 0x4084` |
+| Picks | 3 | `0x060C 0x063C 0x063E` |
+| Kenney | 3 | `0x059F 0x403A 0x4066` |
+| Sand3d | 1 | `0x4074` |
+
+`stunt-gen` now wins all 32.
+The `generated`, `picks` and `kenney` rows stay as fallbacks, and so does the `0x4074` sand3d row until its own step deletes it.
+The pack-count test derives its expectations from the row tables, and the ignored `print_default_order_pack_counts` test prints totals for the PR.
+
+## Rebinding table for step 5
+
+These are all the `data/open/props/` rows that use `church` (six) or `barn:open` (four).
+Each takes a generator that already has a line in `data/open/rules/square-meshes.toml`, so the tie list only loses its `barn:open` and `church` lines.
+
+| ID | Now | Rebind to | File |
+|---|---|---|---|
+| `0x0262` | `barn:open` | `building:gable:brick` | `buildings.toml` |
+| `0x0263` | `barn:open` | `building:gable:brick` | `actors.toml`, moves to `actors-building.toml` |
+| `0x0515` | `church` | `building:gable:grey` | `buildings.toml` |
+| `0x05AA` | `church` | `hangar:truss:olive` | `structures.toml` |
+| `0x4017` | `church` | `building:gable:grey` | `actors.toml`, moves to `actors-building.toml` |
+| `0x401A` | `church` | `building:gable:grey` | `buildings.toml` |
+| `0x4023` | `barn:open` | `hangar:truss:olive` | `actors.toml` |
+| `0x4024` | `barn:open` | `hangar:truss:olive` | `actors.toml` |
+| `0x4032` | `church` | `building:gable:brick` | `buildings.toml` |
+| `0x4048` | `church` | `building:gable:grey` | `buildings.toml` |
+
+Tried on this branch and reverted: with the ten rows rebound and the two tie-list lines gone, the `stunt-scene` library tests pass, and `tests/test_open_props.py` asks only for the two file moves.
+`scenery:canopy:square` (for `0x05AA`) and `hangar:truss:grey` (for `0x4024`) draw closer but would be new tied generators, which the tie list forbids.
 
 ## Sample handoff
 
@@ -36,16 +59,38 @@ The square samples retain their full footprints and use explicit orientation, wh
 An independent Gemini Helium visual review found that the 0x02CE tower anchored to the city block's shorter secondary mass, that the block's accent read olive-khaki, and that 0x4017's entrance and spires needed clearer proportions.
 The feature anchor is now kind-scoped to the city-block peak, the accent uses warm brick/brown tones, and the church got a clear entrance and aisles that reach the rear wall (its lower spires and belfry break from that round were later dropped).
 The current prop sheets of the three samples are posted in the project thread.
-The 0x02CE tower render used a temporary local row that was reverted; 0x02CE remains unbound pending sample approval.
 The earlier film-frame comparisons are stale and are not current evidence.
-The other 29 rows and the generator and asset retirements follow Neil's sample approval.
 Neil [approved the samples](https://github.com/neilsh/stunt-reel/issues/2522#issuecomment-7906185076) at `a99c4df6`.
 After the later refinements he chose the current samples with the older tall spires on `0x4017`, so the church's twin spires are single tall cones again, without windows or tower doors.
 Review at `c26e3135` found that the windowless-mass rule redrew 96 existing rows; it now applies only to masses a design marks `blank`.
-Before binding `0x02CE`: its tower stands flush with the peak on two sides in another colour, which would z-fight.
-The full-port round requires a fresh Opus blind grade.
 
-`mise run check -- --step-timeout 600` passes 11/11 steps on the combined sample revisions.
+## The other 29 rows
+
+Kinds, seeds, fronts and features were chosen by eye from the prop sheets.
+
+- `0x02CE` is the far version of `0x02CF`, so it takes the same seed; its feature tower now stands on the lowered peak, since inside the peak it was flush with two walls in another colour.
+- `0x0263` is the far version of `0x0262`, and `0x0692` of `0x0691`, so `0x0692` is the same `house` on a `lawn` and not the plan's `low_block`.
+- A church has an end tower only when its row asks: `tower` for a belfry (`0x0515 0x4048`), `spire` for a steeple (`0x4051`); `0x401A` has neither, like its game shape.
+- `0x4032` has the `silo` feature.
+- `0x401F` has a `blade_sign` for the sign on its game shape, without words.
+
+Every row on `origin/main` and the three samples hash the same mesh as before.
+
+With `0x060C` and `0x063E` on `stunt-gen`, no default model reads the kit's `building-k.glb`, which both the `kenney` and `picks` orders still read; the web player's order zips held it for `kenney` alone, so a file two orders share now sits in the base zip, where it was before.
+
+### Far versions
+
+`0x0514 0x05A6 0x05AB 0x060B 0x060D` copy their near rows, as [the recipe guide](../../../docs/howto/write-a-stunt-gen-recipe.md#7-bind-the-rows) asks.
+`0x0603` and `0x0605` stay in `far-twins.toml`: they already have `stunt-gen` rows on main (`low_block`), which this round leaves as they are.
+
+## Still to do
+
+- Step 5: retire `church` and `barn:open` with the table above, and delete the `0x4074` sand3d row and model.
+- Step 6: a fresh Opus blind grade over every changed id, film frames, the budget gate and the full gate.
+
+## Earlier checks
+
+At the sample round, `mise run check -- --step-timeout 600` passes 11/11 steps on the combined sample revisions.
 Seven adapter-dependent GPU tests were skipped because this host has no usable adapter.
 
 The independent [redraw issue](https://github.com/neilsh/stunt-reel/issues/2593) covers seven existing rows.
