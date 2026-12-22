@@ -1,12 +1,14 @@
-//! Hot-air balloons (#2355): a twelve-gore envelope painted in panels, checks or bands, over a
-//! mouth collar, four ropes, a burner and a wicker basket.
+//! Hot-air balloons (#2355): a shaded envelope in one of six patterns of our own, over a mouth
+//! collar, four ropes, a burner and a wicker basket.
 //!
-//! The envelope's outline and the order of its colours are our own, chosen by eye.
+//! The envelope's outline, the patterns and the order of their colours are our own, chosen by eye.
+
+use std::f32::consts::{PI, TAU};
 
 use serde::Deserialize;
 
 use crate::prelude::*;
-use crate::solid::{BottomCap, PrismSpec, SideShading, facing, prism, rod};
+use crate::solid::{BottomCap, Face, PrismSpec, SideShading, prism, rod};
 
 /// The balloon recipe.
 #[derive(Clone, Copy, Debug)]
@@ -26,34 +28,63 @@ pub enum Paint {
     Maroon,
     /// Warm tan.
     Tan,
+    /// Signal red.
+    Red,
+    /// School-bus yellow.
+    Yellow,
 }
 
 /// What a balloon row says: its pattern and the colour of each of the pattern's roles.
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Params {
-    /// Upright panels two gores wide, taking turns.
-    Panels {
-        /// The panels beside the front one.
+    /// Six broad gores twisting from crown to mouth.
+    Swirl {
+        /// The front gore and every other one from it.
         first: Paint,
-        /// The front (`+z`) panel and every other one from it.
+        /// The gores between those.
         second: Paint,
     },
-    /// A checkerboard of one cell per gore and band.
-    Checks {
-        /// The colour of half of the cells.
+    /// A lattice of large diamonds.
+    Harlequin {
+        /// The colour of half of the diamonds.
         first: Paint,
         /// The colour of the other half.
         second: Paint,
     },
-    /// Level bands taking turns, with a ring of its own colour under the top cap.
-    Bands {
-        /// The band under the ring and every other one from it.
+    /// Level bands bent into six zigzags.
+    Chevron {
+        /// The band under the cap and every other one from it.
         first: Paint,
-        /// The top cap and the bands between those.
+        /// The bands between those.
         second: Paint,
-        /// The ring under the top cap.
-        crown: Paint,
+        /// The top cap.
+        trim: Paint,
+    },
+    /// An eight-pointed sun hanging from the crown.
+    Sunburst {
+        /// The sun's points.
+        first: Paint,
+        /// The sky around them.
+        second: Paint,
+        /// The crown's middle.
+        trim: Paint,
+    },
+    /// Level bands rippling in four waves.
+    Waves {
+        /// The second band from the crown and every third one from it.
+        first: Paint,
+        /// The third band from the crown and every third one from it.
+        second: Paint,
+        /// The top cap and every third band from it.
+        trim: Paint,
+    },
+    /// Three staggered rows of five round dots.
+    Dots {
+        /// The ground.
+        first: Paint,
+        /// The dots.
+        second: Paint,
     },
 }
 
@@ -64,12 +95,9 @@ const MAROON: Colour = Colour::rgb(124, 34, 52);
 /// Tan: the fabric's warm tan, between the wood and dirt swatches.
 const TAN: Colour = Colour::rgb(196, 160, 104);
 
-/// The gores around the envelope.
-const GORES: u32 = 12;
-
-/// The envelope's rings from crown to mouth, each a radius as a share of the half width and a
+/// The envelope's profile from crown to mouth, each a radius as a share of the half width and a
 /// height as a share of the box.
-const RINGS: [(f32, f32); 8] = [
+const PROFILE: [(f32, f32); 8] = [
     (0.0, 1.0),
     (0.50, 0.968),
     (0.84, 0.895),
@@ -80,6 +108,12 @@ const RINGS: [(f32, f32); 8] = [
     (0.19, 0.25),
 ];
 
+/// The half width over the height of the box the profile was drawn for.
+const ASPECT: f32 = 0.35;
+
+/// The columns and rows of the envelope a row with too small a budget for its pattern draws.
+const COARSE: (u32, u32) = (12, 7);
+
 impl Paint {
     /// The fabric's colour.
     const fn colour(self) -> Colour {
@@ -89,38 +123,145 @@ impl Paint {
             Self::Pink => PINK,
             Self::Maroon => MAROON,
             Self::Tan => TAN,
-        }
-    }
-}
-
-impl Params {
-    /// The paint of the cell at gore `gore` (from `+x` towards `+z`) and band `band` (from the
-    /// crown).
-    const fn cell(self, gore: u32, band: u32) -> Paint {
-        match self {
-            Self::Panels { first, second } => turn(gore / 2, first, second),
-            Self::Checks { first, second } => turn(gore + band, first, second),
-            Self::Bands {
-                first,
-                second,
-                crown,
-            } => match band {
-                0 => second,
-                1 => crown,
-                _ => turn(band, first, second),
-            },
+            Self::Red => swatch::RED,
+            Self::Yellow => swatch::YELLOW,
         }
     }
 }
 
 /// `first` for an even `n`, else `second`.
-const fn turn(n: u32, first: Paint, second: Paint) -> Paint {
-    if n.is_multiple_of(2) { first } else { second }
+const fn turn(n: i32, first: Paint, second: Paint) -> Paint {
+    if n.rem_euclid(2) == 0 { first } else { second }
+}
+
+/// The whole part of `v`, towards minus infinity.
+#[expect(
+    clippy::cast_possible_truncation,
+    reason = "grid coordinates are a few dozen"
+)]
+fn whole(v: f32) -> i32 {
+    v.floor() as i32
+}
+
+/// The dot of [`Params::Dots`] nearest column `x` and row `y`, as the offset from its middle.
+fn dot_offset(x: f32, y: f32) -> (f32, f32) {
+    // Rows of dots four high, one apart, from row 2; the middle row is staggered.
+    let row = whole((y - 1.5) / 5.0).clamp(0, 2);
+    let shift = if row == 1 { 3.0 } else { 0.0 };
+    (
+        (x - shift).rem_euclid(6.0) - 3.0,
+        y - (4.0 + 5.0 * row as f32),
+    )
+}
+
+impl Params {
+    /// The pattern's columns around and rows from crown to mouth.
+    const fn grid(self) -> (u32, u32) {
+        match self {
+            Self::Swirl { .. } | Self::Chevron { .. } => (24, 14),
+            Self::Harlequin { .. } => (24, 16),
+            Self::Sunburst { .. } | Self::Waves { .. } => (32, 14),
+            Self::Dots { .. } => (30, 17),
+        }
+    }
+
+    /// The share of the way from crown to mouth of the grid point at column `c` and row `k`.
+    fn depth(self, c: u32, k: u32) -> f32 {
+        let (_, rows) = self.grid();
+        let level = k as f32 / rows as f32;
+        // Bent rows flatten towards the crown and the mouth.
+        let ease = (k.min(rows - k) as f32 / 2.0).min(1.0);
+        match self {
+            Self::Chevron { .. } => {
+                let tooth = [-1.0, 0.0, 1.0, 0.0];
+                level + 0.07 * ease * tooth.get((c % 4) as usize).copied().unwrap_or(0.0)
+            }
+            Self::Waves { .. } => level + 0.05 * ease * (TAU * c as f32 / 8.0).sin(),
+            Self::Sunburst { .. } => {
+                // Eight rows down to the sun's edge, six from there to the mouth.
+                let edge = match c % 4 {
+                    0 => 0.76,
+                    2 => 0.30,
+                    _ => 0.53,
+                };
+                if k <= 8 {
+                    edge * k as f32 / 8.0
+                } else {
+                    edge + (1.0 - edge) * (k - 8) as f32 / 6.0
+                }
+            }
+            _ => level,
+        }
+    }
+
+    /// How far round, in radians, the pattern has turned at depth `v`.
+    fn twist(self, v: f32) -> f32 {
+        match self {
+            Self::Swirl { .. } => PI * v,
+            _ => 0.0,
+        }
+    }
+
+    /// Whether the cell at column `c` and row `k` splits from its top at `c` to its bottom at
+    /// `c + 1`, so the pattern's slanting edges run along the split.
+    fn split_down(self, c: u32, k: u32) -> bool {
+        match self {
+            Self::Dots { .. } => {
+                let (x, y) = dot_offset(c as f32 + 0.5, k as f32 + 0.5);
+                (x < 0.0) != (y < 0.0)
+            }
+            _ => (c + k).is_multiple_of(2),
+        }
+    }
+
+    /// The paint at column `x` and row `y` of the pattern's grid.
+    fn paint(self, x: f32, y: f32) -> Paint {
+        match self {
+            Self::Swirl { first, second } => turn(whole(x / 4.0), first, second),
+            Self::Harlequin { first, second } => {
+                turn(whole((x + y) / 4.0) + whole((x - y) / 4.0), first, second)
+            }
+            Self::Chevron {
+                first,
+                second,
+                trim,
+            } => match whole(y / 2.0) {
+                0 => trim,
+                band => turn(band - 1, first, second),
+            },
+            Self::Sunburst {
+                first,
+                second,
+                trim,
+            } => match whole(y) {
+                0..=2 => trim,
+                3..=7 => first,
+                _ => second,
+            },
+            Self::Waves {
+                first,
+                second,
+                trim,
+            } => match whole(y / 2.0) % 3 {
+                0 => trim,
+                1 => first,
+                _ => second,
+            },
+            Self::Dots { first, second } => {
+                let (x, y) = dot_offset(x, y);
+                if x.abs() < 2.0 && y.abs() < 2.0 && x.abs() + y.abs() < 3.0 {
+                    second
+                } else {
+                    first
+                }
+            }
+        }
+    }
 }
 
 impl Recipe for Balloon {
     const NAME: &'static str = "balloon";
-    /// The envelope and the basket.
+    /// The coarse envelope and the basket.
     const FLOOR: u32 = 168;
     type Params = Params;
 
@@ -129,7 +270,14 @@ impl Recipe for Balloon {
             return;
         };
         let mut budget = site.budget();
-        m.try_add(&mut budget, envelope(*p, bounds));
+        // The pattern's envelope leaves room for the rigging below it.
+        let fine = envelope(*p, bounds, p.grid());
+        let envelope = if fine.tris() + RIGGING <= site.budget {
+            fine
+        } else {
+            envelope(*p, bounds, COARSE)
+        };
+        m.try_add(&mut budget, envelope);
         m.try_add(
             &mut budget,
             block(
@@ -154,17 +302,35 @@ impl Recipe for Balloon {
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
-        let (Params::Panels { first, second }
-        | Params::Checks { first, second }
-        | Params::Bands { first, second, .. }) = *p;
-        if first == second {
-            return Err(RecipeError::invalid(
-                "a balloon's first and second colours must differ",
-            ));
+        let (first, second, trim) = match *p {
+            Params::Swirl { first, second }
+            | Params::Harlequin { first, second }
+            | Params::Dots { first, second } => (first, second, None),
+            Params::Chevron {
+                first,
+                second,
+                trim,
+            }
+            | Params::Sunburst {
+                first,
+                second,
+                trim,
+            }
+            | Params::Waves {
+                first,
+                second,
+                trim,
+            } => (first, second, Some(trim)),
+        };
+        if first == second || trim == Some(second) || trim == Some(first) {
+            return Err(RecipeError::invalid("a balloon's colours must differ"));
         }
         Ok(())
     }
 }
+
+/// The triangles of the basket, ropes, collar and burner.
+const RIGGING: u32 = 128;
 
 /// The point at `x` and `z` shares of the half width and length from the middle and `y` share of
 /// the height above the floor.
@@ -178,32 +344,82 @@ fn at(bounds: Box3, [x, y, z]: [f32; 3]) -> [f32; 3] {
     ]
 }
 
-/// The envelope, one flat cell per gore and band.
-fn envelope(p: Params, bounds: Box3) -> Model {
-    let mut model = Model::new();
-    let angle = |gore: f32| std::f32::consts::TAU * gore / GORES as f32;
-    let point = |(r, y): (f32, f32), gore: u32| {
-        let (sin, cos) = angle(gore as f32).sin_cos();
-        at(bounds, [r * cos, y, r * sin])
-    };
-    for (band, (&top, &low)) in (0..).zip(RINGS.iter().zip(RINGS.iter().skip(1))) {
-        for gore in 0..GORES {
-            let ring = [
-                point(low, gore),
-                point(low, gore + 1),
-                point(top, gore + 1),
-                point(top, gore),
-            ];
-            let (sin, cos) = angle(gore as f32 + 0.5).sin_cos();
-            // The crown's cells face mostly up, the rest mostly outward.
-            let out = if band == 0 {
-                [0.0, 1.0, 0.0]
+/// The profile's radius and height at share `v` of its length from crown to mouth.
+fn profile(v: f32) -> (f32, f32) {
+    let segments = || PROFILE.iter().zip(PROFILE.iter().skip(1));
+    let length =
+        |(&(r0, y0), &(r1, y1)): (&(f32, f32), &(f32, f32))| ((r1 - r0) * ASPECT).hypot(y1 - y0);
+    let mut left = v.clamp(0.0, 1.0) * segments().map(length).sum::<f32>();
+    for (from, to) in segments() {
+        let span = length((from, to));
+        if left <= span {
+            let t = left / span;
+            return (from.0 + (to.0 - from.0) * t, from.1 + (to.1 - from.1) * t);
+        }
+        left -= span;
+    }
+    let [.., mouth] = PROFILE;
+    mouth
+}
+
+/// The envelope of `p` on a grid of `columns` by `rows` sharing its corners, so it shades round
+/// across the pattern's colour changes.
+fn envelope(p: Params, bounds: Box3, (columns, rows): (u32, u32)) -> Model {
+    let (full_columns, full_rows) = p.grid();
+    // A coarse grid samples the pattern, unbent and unsplit, at its own cells.
+    let fine = (columns, rows) == (full_columns, full_rows);
+    let (across, down) = (
+        full_columns as f32 / columns as f32,
+        full_rows as f32 / rows as f32,
+    );
+    let mut solid = Solid::default();
+    solid.verts.push(at(bounds, [0.0, 1.0, 0.0]));
+    for k in 1..=rows {
+        for c in 0..columns {
+            let v = if fine {
+                p.depth(c, k)
             } else {
-                [cos, 0.0, sin]
+                k as f32 / rows as f32
             };
-            model.add(facing(&ring, out), p.cell(gore, band).colour(), Look::Flat);
+            let (r, y) = profile(v);
+            let (sin, cos) = (TAU * c as f32 / columns as f32 + p.twist(v)).sin_cos();
+            solid.verts.push(at(bounds, [r * cos, y, r * sin]));
         }
     }
+    let index = |c: u32, k: u32| {
+        if k == 0 {
+            0
+        } else {
+            1 + (k - 1) * columns + c % columns
+        }
+    };
+    let mut colours = Vec::new();
+    for k in 0..rows {
+        for c in 0..columns {
+            // Corners as (column, row) steps from the cell's top at `c`.
+            let halves: [[(u32, u32); 3]; 2] = if !fine || p.split_down(c, k) {
+                [[(0, 0), (1, 0), (1, 1)], [(0, 0), (1, 1), (0, 1)]]
+            } else {
+                [[(0, 0), (1, 0), (0, 1)], [(1, 0), (1, 1), (0, 1)]]
+            };
+            for half in halves {
+                // The crown is one point, so a half with two corners there has no area.
+                if k == 0 && half.iter().filter(|(_, row)| *row == 0).count() == 2 {
+                    continue;
+                }
+                let (x, y) = half.iter().fold((0.0, 0.0), |(x, y), &(dx, dy)| {
+                    (x + (c + dx) as f32 / 3.0, y + (k + dy) as f32 / 3.0)
+                });
+                solid.faces.push(Face {
+                    v: half.map(|(dx, dy)| index(c + dx, k + dy)),
+                    smooth: true,
+                });
+                colours.push(p.paint(x * across, y * down).colour().0);
+            }
+        }
+    }
+    let mut model = Model::new();
+    model.add_painted(solid, colours, Look::Gouraud);
     model
 }
 
@@ -224,7 +440,7 @@ fn collar(bounds: Box3) -> Model {
         at(bounds, [0.2, 0.256, 0.2]),
     ) {
         let ring = prism(PrismSpec {
-            sides: GORES as usize,
+            sides: 12,
             top_radius: 1.0,
             phase_radians: 0.0,
             side_shading: SideShading::Faceted,
@@ -275,33 +491,48 @@ fn burner(bounds: Box3) -> Model {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::solid::{dot, facet};
     use crate::testing::{CheckOpts, check_recipe, recipe_case, toml_row};
 
-    const PANELS: &str = r#"{ kind = "panels", first = "olive", second = "pink" }"#;
-    const CHECKS: &str = r#"{ kind = "checks", first = "maroon", second = "white" }"#;
-    const BANDS: &str = r#"{ kind = "bands", first = "maroon", second = "tan", crown = "pink" }"#;
+    const ROWS: [(&str, &str); 6] = [
+        (
+            "swirl",
+            r#"{ kind = "swirl", first = "olive", second = "pink" }"#,
+        ),
+        (
+            "harlequin",
+            r#"{ kind = "harlequin", first = "maroon", second = "white" }"#,
+        ),
+        (
+            "chevron",
+            r#"{ kind = "chevron", first = "maroon", second = "tan", trim = "pink" }"#,
+        ),
+        (
+            "sunburst",
+            r#"{ kind = "sunburst", first = "yellow", second = "red", trim = "white" }"#,
+        ),
+        (
+            "waves",
+            r#"{ kind = "waves", first = "olive", second = "white", trim = "tan" }"#,
+        ),
+        (
+            "dots",
+            r#"{ kind = "dots", first = "red", second = "white" }"#,
+        ),
+    ];
 
-    /// The envelope's triangles in `paint`, of the full-budget model of `row`.
-    fn painted(row: &str, paint: Paint) -> usize {
+    fn mesh(row: &str, budget: u32) -> stunt_core::world::OpenModelMesh {
         let site = Site {
             size: [7.0, 10.0, 7.0],
             seed: 0,
-            budget: 1680,
+            budget,
         };
-        let mesh = build_row(Balloon::NAME, toml_row(row), &site).expect("row");
-        mesh.corner_colours
-            .iter()
-            .filter(|corners| corners.first() == Some(&paint.colour().0))
-            .count()
+        build_row(Balloon::NAME, toml_row(row), &site).expect("row")
     }
 
     #[test]
     fn balloon_fills_its_box_within_its_budget() {
-        let cases = [
-            recipe_case("panels", PANELS),
-            recipe_case("checks", CHECKS),
-            recipe_case("bands", BANDS),
-        ];
+        let cases = ROWS.map(|(label, row)| recipe_case(label, row));
         check_recipe::<Balloon>(
             &cases,
             &[(168, 0)],
@@ -314,25 +545,46 @@ mod tests {
     }
 
     #[test]
-    fn each_pattern_shares_its_cells_among_its_colours() {
-        // The top cap is 12 triangles and each of the six bands below it 24.
-        assert_eq!(painted(PANELS, Paint::Olive), 78);
-        assert_eq!(painted(PANELS, Paint::Pink), 78);
-        assert_eq!(painted(CHECKS, Paint::Maroon), 78);
-        assert_eq!(painted(CHECKS, Paint::White), 78);
-        assert_eq!(painted(BANDS, Paint::Pink), 24);
-        assert_eq!(painted(BANDS, Paint::Maroon), 72);
-        assert_eq!(painted(BANDS, Paint::Tan), 60);
+    fn each_pattern_draws_every_colour_on_a_shaded_envelope_facing_out() {
+        for (label, row) in ROWS {
+            let mesh = mesh(row, 1680);
+            let envelope = mesh.smooth.len();
+            assert!(envelope > 500, "{label}: the fine envelope, {envelope}");
+            assert_eq!(mesh.triangles.len(), envelope + RIGGING as usize, "{label}");
+            let painted: std::collections::HashSet<_> = mesh
+                .smooth
+                .iter()
+                .filter_map(|s| mesh.corner_colours.get(s.triangle))
+                .map(|corners| corners[0])
+                .collect();
+            let want = if row.contains("trim") { 3 } else { 2 };
+            assert_eq!(painted.len(), want, "{label}");
+            for s in &mesh.smooth {
+                let (corners, _) = mesh.triangles[s.triangle];
+                let middle = [0, 2].map(|a| corners.iter().map(|p| p[a]).sum::<f32>());
+                let normal = facet(corners);
+                let out = dot(normal, [middle[0], 0.0, middle[1]]);
+                assert!(out > 0.0 || normal[1] > 0.0, "{label}: inward face");
+            }
+        }
     }
 
     #[test]
-    fn a_row_without_two_colours_or_with_an_unknown_one_is_refused() {
+    fn a_small_budget_draws_the_coarse_envelope() {
+        for (label, row) in ROWS {
+            assert_eq!(mesh(row, 200).smooth.len(), 156, "{label}");
+        }
+    }
+
+    #[test]
+    fn a_row_with_a_repeated_or_unknown_colour_or_kind_is_refused() {
         for row in [
-            r#"{ kind = "checks", first = "white", second = "white" }"#,
-            r#"{ kind = "checks", first = "white", second = "purple" }"#,
-            r#"{ kind = "panels", first = "white", second = "olive", crown = "pink" }"#,
-            r#"{ kind = "bands", first = "white", second = "olive" }"#,
-            r#"{ kind = "stripes", first = "white", second = "olive" }"#,
+            r#"{ kind = "swirl", first = "white", second = "white" }"#,
+            r#"{ kind = "swirl", first = "white", second = "purple" }"#,
+            r#"{ kind = "dots", first = "white", second = "olive", trim = "pink" }"#,
+            r#"{ kind = "waves", first = "white", second = "olive" }"#,
+            r#"{ kind = "chevron", first = "white", second = "olive", trim = "olive" }"#,
+            r#"{ kind = "checks", first = "white", second = "olive" }"#,
         ] {
             assert!(check_row(Balloon::NAME, toml_row(row)).is_err(), "{row}");
         }

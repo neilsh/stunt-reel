@@ -141,6 +141,8 @@ pub enum FitMode {
 struct ShadedSolid {
     solid: Solid,
     rgb: [u8; 3],
+    /// One colour per face, in the faces' order, or empty when every face is `rgb`.
+    face_rgb: Vec<[u8; 3]>,
     look: Look,
 }
 
@@ -185,6 +187,19 @@ impl Model {
         self.solids.push(ShadedSolid {
             solid,
             rgb: colour.into(),
+            face_rgb: Vec::new(),
+            look,
+        });
+        self
+    }
+
+    /// Adds `solid` with one of `colours` for each face, in order, so smooth normals blend
+    /// across the colour changes; a face past the end of `colours` takes the first.
+    pub fn add_painted(&mut self, solid: Solid, colours: Vec<[u8; 3]>, look: Look) -> &mut Self {
+        self.solids.push(ShadedSolid {
+            solid,
+            rgb: colours.first().copied().unwrap_or_default(),
+            face_rgb: colours,
             look,
         });
         self
@@ -438,8 +453,18 @@ impl Model {
         let (from, to) = (from.into(), to.into());
         let old = core::mem::take(&mut self.solids);
         let mut starts = Vec::with_capacity(old.len() + 1);
-        for shaded in old {
+        for mut shaded in old {
             starts.push(self.solids.len());
+            if !shaded.face_rgb.is_empty() {
+                for (face, rgb) in shaded.solid.faces.iter().zip(&mut shaded.face_rgb) {
+                    let normal = unit(facet(shaded.solid.corners(*face)));
+                    if *rgb == from && normal[1].abs() >= LEVEL_COS {
+                        *rgb = to;
+                    }
+                }
+                self.solids.push(shaded);
+                continue;
+            }
             let level = |face: &Face| {
                 let normal = unit(facet(shaded.solid.corners(*face)));
                 normal[1].abs() >= LEVEL_COS
@@ -461,6 +486,7 @@ impl Model {
                         faces: rest,
                     },
                     rgb: from,
+                    face_rgb: Vec::new(),
                     look,
                 });
             }
@@ -470,6 +496,7 @@ impl Model {
                     faces: flat,
                 },
                 rgb: to,
+                face_rgb: Vec::new(),
                 look,
             });
         }
@@ -497,13 +524,20 @@ impl Model {
         for shaded in &mut self.solids {
             let mut solid = core::mem::take(&mut shaded.solid).map(&f);
             let faces = core::mem::take(&mut solid.faces);
-            solid.faces = faces
-                .into_iter()
-                .filter(|face| {
+            let kept: Vec<bool> = faces
+                .iter()
+                .map(|face| {
                     let n = facet(solid.corners(*face));
                     dot(n, n) > 1e-12
                 })
                 .collect();
+            let mut keep = kept.iter();
+            solid.faces = faces
+                .into_iter()
+                .filter(|_| keep.next() == Some(&true))
+                .collect();
+            let mut keep = kept.iter();
+            shaded.face_rgb.retain(|_| keep.next() == Some(&true));
             shaded.solid = solid;
         }
         self.solids.retain(|shaded| !shaded.solid.faces.is_empty());
@@ -665,7 +699,7 @@ impl Model {
                 other => other,
             };
             emitted += solid.faces.len();
-            emit(&solid, shaded.rgb, look, &mut mesh);
+            emit(&solid, shaded.rgb, &shaded.face_rgb, look, &mut mesh);
             starts.push(emitted);
         }
         append_mesh_joints(&mut mesh, &starts, &joints, settle);
@@ -693,7 +727,13 @@ impl Model {
         let mut emitted = 0usize;
         for shaded in solids {
             emitted += shaded.solid.faces.len();
-            emit(&shaded.solid, shaded.rgb, shaded.look, &mut mesh);
+            emit(
+                &shaded.solid,
+                shaded.rgb,
+                &shaded.face_rgb,
+                shaded.look,
+                &mut mesh,
+            );
             starts.push(emitted);
         }
         append_mesh_joints(&mut mesh, &starts, &joints, |p| p);
@@ -856,9 +896,15 @@ fn is_uniform_fit(factors: [f32; 3], source_lo: [f32; 3], source_hi: [f32; 3]) -
 }
 
 /// Appends `solid`'s triangles to `mesh` in `rgb` with `look`.
-fn emit(solid: &Solid, rgb: [u8; 3], look: Look, mesh: &mut OpenModelMesh) {
+fn emit(solid: &Solid, rgb: [u8; 3], face_rgb: &[[u8; 3]], look: Look, mesh: &mut OpenModelMesh) {
     let smooth = smooth_normals(solid);
-    for (face, vertex_normals) in solid.faces.iter().zip(face_normals(solid, &smooth)) {
+    for (at, (face, vertex_normals)) in solid
+        .faces
+        .iter()
+        .zip(face_normals(solid, &smooth))
+        .enumerate()
+    {
+        let rgb = face_rgb.get(at).copied().unwrap_or(rgb);
         let corners = solid.corners(*face);
         let flat = unit(facet(corners));
         let (paint, normals) = match look {
@@ -1195,14 +1241,14 @@ mod tests {
             [[0.0, 1.0, 0.0]; 3],
         ];
         let mut smooth = OpenModelMesh::default();
-        emit(&solid, rgb, Look::Smooth, &mut smooth);
+        emit(&solid, rgb, &[], Look::Smooth, &mut smooth);
         assert_eq!(smooth.triangles.len(), solid.faces.len());
         assert_eq!(smooth.corner_normals, want_normals.to_vec());
         assert_eq!(smooth.corner_colours, vec![[rgb; 3]; solid.faces.len()]);
 
         let canopy = Canopy::new([0.5, 0.5, 0.5], [1.0; 3]);
         let mut shaded_mesh = OpenModelMesh::default();
-        emit(&solid, rgb, Look::Canopy(canopy), &mut shaded_mesh);
+        emit(&solid, rgb, &[], Look::Canopy(canopy), &mut shaded_mesh);
         assert_eq!(shaded_mesh.triangles.len(), solid.faces.len());
         assert_eq!(shaded_mesh.corner_colours.len(), solid.faces.len());
         assert_eq!(shaded_mesh.corner_normals.len(), solid.faces.len());
@@ -1589,7 +1635,7 @@ mod tests {
             }],
         };
         let mut mesh = OpenModelMesh::default();
-        emit(&near_top, rgb, Look::Canopy(c), &mut mesh);
+        emit(&near_top, rgb, &[], Look::Canopy(c), &mut mesh);
         for normals in &mesh.corner_normals {
             for normal in normals {
                 assert!(
