@@ -36,7 +36,9 @@ Use a pattern batch only after the maintainer approves the pattern once; a devia
   A `light` cluster routes to Ember; a `medium` one to Flash only with a dsh-ready plan, else Opus at `medium` ([harness.md](../harness.md), model routing).
   Subagents run in the foreground, in parallel across clusters, and stay read-only until the maintainer approves a move; a `needs-plan` issue's plan comment is the one planner action carved out of that.
   Each issue still gets its own packet from [Per-issue verification](#per-issue-verification).
+* *Opus check*: before a cluster's card posts, a fresh `Opus` reviewer (not the cluster's subagent) checks its packets and recommended picks, and the digest thread fixes what it finds.
 * *Card*: one card per cluster with a recommended pick per issue.
+  In cards and replies, refer to an option by its label, never by its number.
   `request_decision` takes one question and 2-4 options (label up to 40 bytes, consequence up to 200 bytes), so a cluster of several issues does not get one question per issue.
   Make each option a bundle: the label names the bundle (for example `2592 ready; rest needs-plan (rec.)`) and the consequence lists the pick for each issue in it, with the recommended bundle first.
   Add an option that lets the maintainer split one issue out, and a decision reserved to the maintainer is named as such in its consequence.
@@ -48,6 +50,8 @@ Use a pattern batch only after the maintainer approves the pattern once; a devia
   The card's consequence says this, so "ready" never reads as immediate.
 * *Dedupe*: an issue whose card is unanswered is carried into the next digest with its recommendation re-verified, not posted as a new question; an issue that changed state since is dropped.
 * *Size*: no card cap; a roster over about 30 issues splits by `area:` across two days.
+* *Waiting on you*: the digest adds a short "Waiting on you" section listing only sample PRs awaiting a go and clean-reviewed PRs with auto-merge unset; issues at `status:plan-review` stay off it.
+  The coordinator, or whoever else records a go or change request on a sample, relays it as [Three sample rows first](../open-models/README.md#three-sample-rows-first) says.
 
 ## Per-issue verification
 

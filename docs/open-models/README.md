@@ -68,6 +68,8 @@ The sample is three rows chosen to span the family: a common one, a mid one and 
 Each row is shown as our model beside the game shape on a prop sheet, and in film frames where films show the shape, drawn by `mise run open-compare -- --ids <ids>`; a row no film draws is listed as "not on screen in catalogued films" and gets its prop-sheet views alone; attach the PNGs to the issue and in the project thread.
 The sample rows live on a draft PR: nothing merges, and no other row is drafted, until **Neil** records a go on the issue (a comment, or a message the coordinator cites); only then is the PR marked ready.
 A change request from him is answered with a new sample of the same three rows, not by drafting on.
+Whoever records his go, or a change request, on a sample messages the thread that owns the sample PR right away, naming the PR and quoting his words.
+A thread whose sample is waiting posts its go card once, puts the PR number on the issue, and is then stopped or handed off.
 The sample is not blind-graded before the go, because his eye is the gate; after the go the family takes the normal path: blind grade, review, merge.
 Counter-example: PRs 2546 and 2549 merged 99 block-building rows before Neil saw their sheets; many were exact copies, and the #2559 redo took the rest of that day.
 
@@ -89,5 +91,6 @@ Each rule above and where it was decided or proved:
 - **Colour:** `the_darkest_browns_snap_blue_on_the_island`; the anchors and who picked each are in `palette.toml`'s header.
 - **One family first:** generator retro R3 (#2508, Neil 2026-12-12); the example is the `stunt-gen` tree spike [#2449](https://github.com/neilsh/stunt-reel/issues/2449) and its [go](https://github.com/neilsh/stunt-reel/issues/2449#issuecomment-7644227284); the counter-example is sand3d, five templates in one day, then paused (#2508).
 - **Three sample rows:** retro 2026-12-17 item 3 (Neil chose "sample three rows first"), [#2740](https://github.com/neilsh/stunt-reel/issues/2740); the counter-example is PRs 2546 and 2549, 99 block-building rows merged before Neil saw their sheets, redone in #2559.
+- **Go relay and waiting sample:** project retro 2026-12-21, [#2915](https://github.com/neilsh/stunt-reel/issues/2915): PR 2874 got Neil's go on its samples and its branch had no new commit for about ten hours after.
 
 What an open-model pull request attaches (prop sheet beside the game shape, `mise run open-model-stills`, film frames where films show the shape, a final Opus grade, with Haiku or dsh allowed on earlier rounds and Sonnet never (#2509, #2739)) is in [Write a stunt-gen recipe family § 9](../howto/write-a-stunt-gen-recipe.md#9-grade-blind-then-attach-the-evidence), and for a sand3d family in [Write a sand3d family template § 10](../howto/write-a-sand3d-family-template.md#10-grade-and-evidence); the grade itself is blind, by [Blind-grade an open-model PR](../howto/blind-grade-open-models.md), and the reviewer blocks a pull request without it, except a new family's three-row sample on a draft PR with no recorded go (deferred, § Three sample rows first).
