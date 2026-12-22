@@ -460,6 +460,13 @@ description = "[re] Print the song catalogue CSV of a game folder's MUSIC1 and M
 run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- xmidi-catalogue"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.sound-catalogue]
+# The corpus comes from run_with_corpus.py in STUNT_CORPUS; --game defaults to builds/patched beside it.
+depends = ["ensure"]
+description = "[re] Print a table of the effect and dialogue samples of a game folder's RES: sounds (names, types, lengths, levels), usage (films' 0x9C cues, needs --corpus) or other (corpus chunks no shipped item matches, needs --corpus); --wav-dir writes local WAV previews (mise run sound-catalogue -- [--game DIR] [--corpus DIR] [--table sounds|usage|other] [--out CSV] [--wav-dir DIR] [--only IDS])"
+run = "uv run python python/scripts/run_with_corpus.py cargo run --release --locked -p stunt-cli --bin stuntreel -- sound-catalogue"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.film-sweep]
 depends = ["ensure"]
 description = "[parity] Load every stock-only community film in data/films/catalogue.csv on open models, draw its middle tick, write data/films/loads.csv and contact sheets under build/scratch/film-sweep/ (mise run film-sweep -- [--jobs N] [--timeout S] [--only ID,..] [--no-build] [--out-dir DIR])"

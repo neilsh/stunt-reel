@@ -28,6 +28,7 @@ Invariants `[I1]`-`[I8]` are defined in [`docs/SPEC.md`](../../docs/SPEC.md#2-sy
 | `PFONT.BIN` | none (exactly 1,152 bytes) | Proportional bitmap font: credits text and UI dialogs | `[Established]` | [`auxiliary/pfont.md`](auxiliary/pfont.md) | [`pfont.bin.ksy`](auxiliary/pfont.bin.ksy) |
 | Sound chunk | none (type byte `0x00`-`0x04`) | One sound item, in a `RES\` sound file or a `.ALL` (`0xC000`-`0xCFFF`): PCM, delta-coded PCM, music or PC-speaker data | `[Established]` | [`audio/sound-chunk.md`](audio/sound-chunk.md) | [`sound_chunk.ksy`](audio/sound_chunk.ksy) |
 | XMIDI | `b"FORM"`, then `XDIR` | A song: the Miles XMIDI in a type-3 sound chunk | `[Established]` | [`audio/xmidi.md`](audio/xmidi.md) | [`xmidi.ksy`](audio/xmidi.ksy) |
+| `DRIVER*.BIN` | none (`Copyright` at `0x0002`) | Miles AIL music driver for one card: function table, description record, the code that plays the songs | `[Established]` | [`audio/music-driver.md`](audio/music-driver.md) | none (layout in the spec) |
 
 Byte layouts kept in Markdown because no schema covers them: the `.SOD` operand tables ([`sod-opcodes.md`](sod-opcodes.md)), the `.FLM` slice header and epilogue ([`flm.md` § 2](flm.md#2-header--memory-layout)), and the `.SET` prop field map, whose schema owns only the 64-byte stride ([`auxiliary/set-props.md` § 1](auxiliary/set-props.md#1-prop-record-table-exact-64-byte-stride-0x40)), and `REGIONS.BIN` ([`auxiliary/map.md` § 2.4](auxiliary/map.md#24-regionsbin-memory-layout)).
 Every specification follows the five-section template checked by `python/scripts/verify_formats_docs.py`, which also compiles the schemas against the synthetic fixtures; `mise run verify-corpus` runs them over the retail corpus.
@@ -75,8 +76,11 @@ flowchart TD
 | [`sod-opcodes.md`](sod-opcodes.md) | Authoritative `.SOD` opcode table |
 | [`sod-opcode-coverage.md`](sod-opcode-coverage.md) | Corpus coverage queue for `.SOD` opcodes |
 | [`stock-shapes.md`](stock-shapes.md) | Which stock shapes fill the vault films' screens: coverage ranking, polygon kinds, colour families |
+| [`shape-groups.md`](shape-groups.md) | How the game groups shapes: archive id ranges and title strings, no type field; which categories are ours |
 | [`audio/sound-files.md`](audio/sound-files.md) | Every `RES\` sound and music file, its res index, item types and sound setting |
 | [`audio/music-tracks.md`](audio/music-tracks.md) | The 29 songs: chunk id, length, tempo, bars, key, corpus use |
+| [`audio/sound-effects.md`](audio/sound-effects.md) | The 212 effect items: chunk id, name, length, category, corpus cues, shared recordings, chunks no item matches |
+| [`audio/sound-dialogue.md`](audio/sound-dialogue.md) | The 110 spoken lines of `DIALOG.RES`: id, text, length, how they group |
 | [`audio/music-analysis.md`](audio/music-analysis.md) | Each song's chords, form, instruments and a reading of its mood |
 
 Runtime memory offsets are in [`research/playone-exe/memory-map.md`](../playone-exe/memory-map.md); how the player plays sound is [`../playone-exe/sound.md`](../playone-exe/sound.md).
