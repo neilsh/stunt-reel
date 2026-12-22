@@ -11,9 +11,9 @@ subcommand lists its arguments.
 
 from __future__ import annotations
 
-import argparse
-import importlib
 import sys
+
+from stunt_reel.subcommands import dispatch
 
 #: Subcommand -> the script in this folder whose ``main`` takes the arguments that follow it.
 SUBCOMMANDS = {
@@ -26,14 +26,7 @@ SUBCOMMANDS = {
 
 def main(argv: list[str] | None = None) -> int:
     """Run the subcommand *argv* starts with; returns its exit code."""
-    args = list(sys.argv[1:] if argv is None else argv)
-    parser = argparse.ArgumentParser(prog="film_archive.py", description=__doc__.splitlines()[0])
-    parser.add_argument("command", choices=SUBCOMMANDS)
-    command = parser.parse_args(args[:1]).command
-    # Imported on demand: `make` pulls in the emulator stack, which the others do not need.
-    script = importlib.import_module(SUBCOMMANDS[command])
-    code: int = script.main(args[1:], prog=f"film_archive.py {command}")
-    return code
+    return dispatch("film_archive.py", __doc__.splitlines()[0], SUBCOMMANDS, argv)
 
 
 if __name__ == "__main__":

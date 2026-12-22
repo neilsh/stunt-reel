@@ -571,8 +571,9 @@ description = "[session] Build the pinned DOSBox-X with its debugger for Linux i
 run = "uv run python python/scripts/dosbox_x_build.py"
 
 [tasks.gvpoly-stream]
-description = "[re] List the GVPOLY polygons in a debug-x JSONL by object and ramp base (mise run gvpoly-stream -- <jsonl> [--handlers 0x995C,0x9A24] [--json out.json])"
-run = "uv run python python/scripts/gvpoly_stream.py"
+description = "[re] Old name of `exe:scene -- polygons`"
+hide = true
+run = "uv run python python/scripts/exe_scene.py polygons"
 
 [tasks.pair-builds]
 description = "[re] Pair two builds' functions with an iced-x86 decode and map offsets (mise run pair-builds -- [--ds 0x0542,0x8072@0x824] [--code 0x196C] [--unpaired])"
@@ -582,9 +583,16 @@ run = "uv run python python/scripts/pair_builds.py"
 description = "[re] Static reading of PLAYONE.EXE: disasm <start> <end> | xref <imm16> [--code-end 0xD510] | xref <exe> --string TEXT | --offset 0x22C2 --ds 0x163D | callers <offset> [--code-end 0xD510] (near call/jmp/jcc only) | vm-handler <opcode> [--vm-seg 0x824] [--work-seg 0x15D4]; disasm, callers, vm-handler and xref <imm16> take --image F (mise run re-tool -- disasm 0x7571 0x75DB)"
 run = "uv run python python/scripts/re_tool.py"
 
+[tasks."exe:scene"]
+depends = ["ensure"]
+description = "[re] PLAYONE's scene tree: compare its Ground with MAP.BIN, look for the patches it lacks, replay a film slot's draw walk, or list GVPOLY polygons (mise run exe:scene -- ground|patches|walk|polygons ...; --help after each lists its arguments)"
+run = "uv run python python/scripts/exe_scene.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.scene-ground]
-description = "[re] Walk PLAYONE's embedded scene tree and compare its Ground polygons with MAP.BIN (mise run scene-ground -- build/re/playone.img corpus/siarchive/Developer/FreeFlight/SIDATA/MAP.BIN)"
-run = "uv run python python/scripts/scene_ground.py"
+description = "[re] Old name of `exe:scene -- ground`"
+hide = true
+run = "uv run python python/scripts/exe_scene.py ground"
 
 [tasks.island-shapes]
 description = "[re] Census of every shape id the island scene tree places, joined with the film-shapes census (mise run island-shapes -- [--scn SCENERY.scn] [--out CSV] [--update-near])"
@@ -599,13 +607,15 @@ description = "[re] Table of far stand-in shapes and the finer shapes they repla
 run = "uv run python python/scripts/far_shapes.py"
 
 [tasks.scene-patches]
-description = "[re] For each MAP.BIN patch with no polygon in PLAYONE's scene tree, check SCENERY.scn, byte scans, OP_TAP operands and the polygons under it (mise run scene-patches -- build/re/playone.img <MAP.BIN> --scn <SCENERY.scn> --scan <dir>)"
-run = "uv run python python/scripts/scene_patches.py"
+description = "[re] Old name of `exe:scene -- patches`"
+hide = true
+run = "uv run python python/scripts/exe_scene.py patches"
 
 [tasks.scene-walk]
-description = "[re] Print a film's slot and eye positions at a tick, and with --slot N replay that slot through PLAYONE's scenery draw walk (mise run scene-walk -- corpus/stisldem/VAULT/CTRY.FLM --tick 871 [--slot 11])"
+description = "[re] Old name of `exe:scene -- walk`"
+hide = true
 depends = ["ensure"]
-run = "uv run python python/scripts/scene_walk.py"
+run = "uv run python python/scripts/exe_scene.py walk"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.flm-events]
