@@ -95,9 +95,9 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
         .map_err(|e| format!("{}: {e}", player.display()))?;
     let inputs = Inputs {
         sources: read_sources(&args.sources)?,
-        stock: csv_column(&args.stock, "id")?
+        stock: csv_cells(&args.stock, ["id"])?
             .iter()
-            .map(|id| parse_id(id))
+            .map(|[id]| parse_id(id))
             .collect::<Result<_, _>>()?,
         wrong_kind: wrong_kind(&args.verdicts)?,
         loads: if args.loads.exists() {
@@ -228,15 +228,20 @@ fn read_sources(path: &Path) -> Result<HashMap<String, String>, String> {
     Ok(sources)
 }
 
-/// The `column` cell of every row of the CSV at `path` (plain fields, no quoting); a row
+/// The `columns` cells of every row of the CSV at `path` (plain fields, no quoting); a row
 /// without one is an error, numbered as its line if no line above it is blank.
-fn csv_column(path: &Path, column: &str) -> Result<Vec<String>, String> {
+fn csv_cells<const N: usize>(path: &Path, columns: [&str; N]) -> Result<Vec<[String; N]>, String> {
     csv_rows(path)?
         .into_iter()
         .enumerate()
         .map(|(n, mut row)| {
-            row.remove(column)
-                .ok_or_else(|| format!("{}: row {} has no {column} column", path.display(), n + 2))
+            let mut cells = [const { String::new() }; N];
+            for (cell, column) in cells.iter_mut().zip(columns) {
+                *cell = row.remove(column).ok_or_else(|| {
+                    format!("{}: row {} has no {column} column", path.display(), n + 2)
+                })?;
+            }
+            Ok(cells)
         })
         .collect()
 }
@@ -262,10 +267,10 @@ fn parse_id(text: &str) -> Result<u16, String> {
 }
 
 fn wrong_kind(path: &Path) -> Result<BTreeSet<u16>, String> {
-    csv_rows(path)?
+    csv_cells(path, ["id", "verdict"])?
         .iter()
-        .filter(|row| row.get("verdict").is_some_and(|v| v == "wrong-kind"))
-        .map(|row| parse_id(row.get("id").map_or("", String::as_str)))
+        .filter(|[_, verdict]| verdict == "wrong-kind")
+        .map(|[id, _]| parse_id(id))
         .collect()
 }
 
@@ -275,22 +280,22 @@ fn read_loads(path: &Path) -> Result<HashMap<String, String>, String> {
 
 /// The `value` cell of each row of the CSV at `path`, by its `key` cell.
 fn column_map(path: &Path, key: &str, value: &str) -> Result<HashMap<String, String>, String> {
-    Ok(csv_rows(path)?
+    Ok(csv_cells(path, [key, value])?
         .into_iter()
-        .filter_map(|mut row| Some((row.remove(key)?, row.remove(value)?)))
+        .map(|[key, value]| (key, value))
         .collect())
 }
 
 fn creators(path: &Path) -> Result<HashMap<String, Creator>, String> {
-    Ok(csv_rows(path)?
+    Ok(csv_cells(path, ["id", "author", "year", "readme_title"])?
         .into_iter()
-        .filter_map(|mut row| {
+        .map(|[id, author, year, readme_title]| {
             let creator = Creator {
-                author: row.remove("author")?,
-                year: row.remove("year")?,
-                readme_title: row.remove("readme_title")?,
+                author,
+                year,
+                readme_title,
             };
-            Some((row.remove("id")?, creator))
+            (id, creator)
         })
         .collect())
 }
@@ -735,16 +740,61 @@ mod tests {
         );
     }
 
+    /// What `read` makes of a CSV holding `text`, the file's path written as `CSV` in an error.
+    fn read_csv<T>(
+        name: &str,
+        text: &str,
+        read: impl FnOnce(&Path) -> Result<T, String>,
+    ) -> Result<T, String> {
+        let path = std::env::temp_dir().join(format!("{name}-{}.csv", std::process::id()));
+        fs::write(&path, text).map_err(|e| e.to_string())?;
+        let out = read(&path);
+        fs::remove_file(&path).map_err(|e| e.to_string())?;
+        out.map_err(|e| e.replace(&path.display().to_string(), "CSV"))
+    }
+
     #[test]
     fn a_row_cut_off_before_the_column_is_an_error() {
-        let path = std::env::temp_dir().join(format!("csv-column-{}.csv", std::process::id()));
-        fs::write(&path, "res,id\nGAME,0x0101\nGAME\n").unwrap();
-        let cells = csv_column(&path, "id");
-        fs::remove_file(&path).unwrap();
+        let cells = read_csv("csv-cells", "res,id\nGAME,0x0101\nGAME\n", |p| {
+            csv_cells(p, ["id"])
+        });
+        assert_eq!(cells.unwrap_err(), "CSV: row 3 has no id column");
+    }
+
+    #[test]
+    fn a_verdict_row_cut_off_is_an_error() {
+        let text = "id,group,verdict\n0x0101,actors,wrong-kind\n0x0105,actors\n";
+        let ids = read_csv("csv-verdicts", text, wrong_kind);
+        assert_eq!(ids.unwrap_err(), "CSV: row 3 has no verdict column");
+    }
+
+    #[test]
+    fn a_loads_or_titles_row_cut_off_is_an_error_and_a_blank_cell_is_not() {
+        let titles = |text| read_csv("csv-titles", text, |p| column_map(p, "id", "title"));
         assert_eq!(
-            cells,
-            Err(format!("{}: row 3 has no id column", path.display()))
+            titles("id,title\naaaa,\n"),
+            Ok(HashMap::from([("aaaa".to_string(), String::new())]))
         );
+        assert_eq!(
+            titles("id,title\naaaa,\nbbbb\n").unwrap_err(),
+            "CSV: row 3 has no title column"
+        );
+        let loads = read_csv(
+            "csv-loads",
+            "id,commit,status\naaaa,c,ok\nbbbb,c\n",
+            read_loads,
+        );
+        assert_eq!(loads.unwrap_err(), "CSV: row 3 has no status column");
+    }
+
+    #[test]
+    fn a_creators_row_cut_off_is_an_error_and_a_blank_cell_is_not() {
+        let read = |text: String| read_csv("csv-creators", &text, creators);
+        let header = "id,author,year,readme_title\n";
+        let whole = read(format!("{header}aaaa,L.M.,,\n")).unwrap();
+        assert_eq!(whole["aaaa"].readme_title, "");
+        let cut = read(format!("{header}aaaa,L.M.,,\nbbbb,T.E.,1992\n"));
+        assert_eq!(cut.unwrap_err(), "CSV: row 3 has no readme_title column");
     }
 
     #[test]
