@@ -3,7 +3,8 @@
 Usage::
 
     mise run shape-atlas -- (--ids 0x..,.. | --group G,.. | --all) [--packs P,..] [--films N]
-        [--catalog DIR] [--out DIR] [--redraw] [--no-build] [--archive X.ALL] [--sidata DIR]
+        [--catalog DIR] [--out DIR] [--redraw] [--ref REF ..] [--pr N ..]
+        [--no-build] [--archive X.ALL] [--sidata DIR]
 
 Writes ``index.html``, and per id ``<ID>.html`` and the card ``<ID>.png``, under ``--out``
 (default ``<data root>/catalog/atlas/``). The output holds renders of game shapes and, from a
@@ -11,6 +12,11 @@ local catalogue, their game names: never commit or publish it (``NOTICE.md``).
 
 A lane or frame is redrawn when its ``shape-views --hash-only`` hashes differ from the last run's
 under ``--out``; ``--redraw`` draws everything, for changes the hashes do not cover.
+
+``--ref`` and ``--pr`` add one lane per commit: the shape as that commit's ``data/open`` and
+binary draw it.
+That builds and runs the commit's own code, a pull request's included
+(:mod:`stunt_reel.worktree_version`).
 """
 
 from __future__ import annotations
@@ -34,7 +40,14 @@ from typing import Any
 
 from PIL import Image, ImageDraw, ImageFont
 
-from stunt_reel import dataroot, open_packs, open_props, parity_pipeline, public_assets
+from stunt_reel import (
+    dataroot,
+    open_packs,
+    open_props,
+    parity_pipeline,
+    public_assets,
+    worktree_version,
+)
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.images import load_rgb
 from stunt_reel.link import binary_locked, binary_path
@@ -86,6 +99,19 @@ class Run:
     slug: str
     open_models: bool
     packs: tuple[str, ...] | None = None
+    #: The commit whose binary and ``data/open`` draw the lane, else the current tree's.
+    checkout: worktree_version.Checkout | None = None
+
+
+@dataclass(frozen=True)
+class Mapping:
+    """A commit's open-model tables, and why they could not be read when they could not."""
+
+    checkout: worktree_version.Checkout
+    props: dict[int, Any]
+    shapes: dict[int, dict[str, str]]
+    packs: list[tuple[str, list[Any]]]
+    unreadable: bool = False
 
 
 @dataclass(frozen=True)
@@ -204,13 +230,29 @@ def _read_csv(path: Path, key: str, notes: list[str]) -> list[dict[str, str]]:
         return []
 
 
-def default_order() -> list[str]:
+def default_order(open_dir: Path | None = None) -> list[str]:
     """The shared pack order, less any pack with no table: ``shape-views`` skips those too."""
+    packs = (open_dir or OPEN) / "packs"
     return [
         name
         for name in prop_sheet.DEFAULT_PACKS
-        if name == prop_sheet.GENERATED or open_packs.pack_files(OPEN / "packs", name)
+        if name == prop_sheet.GENERATED or open_packs.pack_files(packs, name)
     ]
+
+
+def read_mapping(checkout: worktree_version.Checkout, order: list[str] | None) -> Mapping:
+    """The tables a commit's lane is labelled from, read with this checkout's readers."""
+    open_dir = checkout.root / "data" / "open"
+    try:
+        return Mapping(
+            checkout,
+            {prop.id: prop for prop in prop_sheet.read_props(open_dir)},
+            open_props.read_shapes(open_dir),
+            prop_sheet.read_packs(open_dir / "packs", order or default_order(open_dir)),
+        )
+    except (OSError, TypeError, ValueError, KeyError) as err:
+        sys.stderr.write(f"shape-atlas: {checkout.label}: tables unreadable: {err}\n")
+        return Mapping(checkout, {}, {}, [], unreadable=True)
 
 
 def read_sources(order: list[str]) -> Sources:
@@ -260,28 +302,53 @@ def covering(prop: Any, packs: list[tuple[str, list[Any]]]) -> list[tuple[str, s
     return found
 
 
-def shape_lanes(shape: int, sources: Sources, order: tuple[str, ...] | None) -> list[Lane]:
-    """The game lane, the current open model's and one per covering pack.
+def mapped(
+    shape: int,
+    props: dict[int, Any],
+    shapes: dict[int, dict[str, str]],
+    packs: list[tuple[str, list[Any]]],
+) -> tuple[str, str]:
+    """What the tables draw a shape as, and why its lane has no picture when it has none.
 
     An id with no ``props/`` row is never called an open model: ``shape-views`` draws it as its
     ``shapes.csv`` box, or keeps the game shape.
     """
+    prop = props.get(shape)
+    if prop is None:
+        if shapes.get(shape, {}).get("min_x"):
+            return "box (the shapes.csv catch-all)", ""
+        return "no open model", "no open model"
+    found = covering(prop, packs)
+    if not found:
+        return "box (no pack draws this row)", ""
+    return f"{found[0][0]} ({found[0][1]})", ""
+
+
+def shape_lanes(
+    shape: int,
+    sources: Sources,
+    order: tuple[str, ...] | None,
+    versions: list[Mapping] | None = None,
+) -> list[Lane]:
+    """The game lane, the current open model's, one per commit and one per covering pack."""
     game = Lane(Run("game", open_models=False), "game original")
+    label, missing = mapped(shape, sources.props, sources.shapes, sources.packs)
     run = Run("current", open_models=True, packs=order)
+    lanes = [game, Lane(run, f"current: {label}", missing)]
+    for version in versions or []:
+        theirs, absent = mapped(shape, version.props, version.shapes, version.packs)
+        if version.unreadable:
+            theirs, absent = "tables unreadable by this checkout", ""
+        checkout = version.checkout
+        run = Run(checkout.slug, open_models=True, packs=order, checkout=checkout)
+        lanes.append(Lane(run, f"{checkout.label}: {theirs}", absent))
     prop = sources.props.get(shape)
     if prop is None:
-        if sources.shapes.get(shape, {}).get("min_x"):
-            return [game, Lane(run, "current: box (the shapes.csv catch-all)")]
-        return [game, Lane(run, "current: no open model", "no open model")]
-    found = covering(prop, sources.packs)
-    if not found:
-        return [game, Lane(run, "current: box (no pack draws this row)")]
-    lanes = [game, Lane(run, f"current: {found[0][0]} ({found[0][1]})")]
-    lanes += [
+        return lanes
+    return lanes + [
         Lane(Run(f"pack-{name}", open_models=True, packs=(name,)), f"pack {name} ({model})")
-        for name, model in found
+        for name, model in covering(prop, sources.packs)
     ]
-    return lanes
 
 
 def _views(
@@ -311,7 +378,12 @@ def _views(
             argv += ["--sidata", str(sidata)]
     if hash_only:
         argv.append("--hash-only")
-    code, tail = parity_pipeline.run_command(argv)
+    if run.checkout is None:
+        code, tail = parity_pipeline.run_command(argv)
+    else:
+        # The working directory is what makes the binary read that commit's data/open.
+        argv[0] = str(run.checkout.binary)
+        code, tail = worktree_version.run(argv, run.checkout.root)
     if code != 0:
         raise AtlasError(f"shape-views for the {run.slug} lane exited {code}:\n{tail.strip()}")
     manifest: dict[str, Any] = json.loads((out / "manifest.json").read_text(encoding="utf-8"))
@@ -325,11 +397,14 @@ def draw_lanes(
     cache: Cache,
     work: Path,
     sidata: Path | None,
-) -> tuple[dict[tuple[int, str], str], int]:
+) -> tuple[dict[tuple[int, str], str], int, dict[str, str]]:
     """Draws every lane whose hashes changed.
 
-    Returns each lane's key by ``(shape, slug)``, and how many lanes were drawn. ``universe`` is
-    the game run's manifest rows of every archive shape, by hex id.
+    Returns each lane's key by ``(shape, slug)``, how many lanes were drawn, and the error of
+    each commit's lane that ``shape-views`` failed on, by slug. ``universe`` is the game run's
+    manifest rows of every archive shape, by hex id.
+    A commit's lane is keyed by its SHA and the game shape's hash, not by hashes of its own:
+    the commit fixes its models, and its binary may predate ``--hash-only``.
     """
     wanted: dict[Run, list[int]] = {}
     for shape, own in lanes.items():
@@ -338,9 +413,11 @@ def draw_lanes(
                 wanted.setdefault(lane.run, []).append(shape)
     keys: dict[tuple[int, str], str] = {}
     drawn = 0
+    failures: dict[str, str] = {}
     for run, ids in wanted.items():
         shapes, palette = universe, None
-        if run.open_models:
+        commit = run.checkout.version.sha if run.checkout else None
+        if run.open_models and commit is None:
             folder = work / f"hash-{run.slug}"
             manifest = _views(archive, ids, run, folder, sidata, hash_only=True)
             shapes = {row["id"]: row for row in manifest["shapes"]}
@@ -356,6 +433,7 @@ def draw_lanes(
                 row.get("geometry_hash"),
                 row.get("error"),
                 palette,
+                commit,
             )
             keys[shape, run.slug] = key
             if not cache.current(lane_slot(shape, run.slug), key):
@@ -364,7 +442,15 @@ def draw_lanes(
             continue
         print(f"shape-atlas: drawing {len(todo)} shapes of the {run.slug} lane", flush=True)
         folder = work / f"draw-{run.slug}"
-        _views(archive, todo, run, folder, sidata, hash_only=False)
+        try:
+            _views(archive, todo, run, folder, sidata, hash_only=False)
+        except AtlasError as err:
+            if run.checkout is None:
+                raise
+            failures[run.slug] = str(err)
+            for shape in todo:
+                (cache.out / lane_slot(shape, run.slug)).unlink(missing_ok=True)
+            continue
         for shape in todo:
             slot = lane_slot(shape, run.slug)
             target = cache.out / slot
@@ -377,7 +463,7 @@ def draw_lanes(
             cache.put(slot, keys[shape, run.slug])
         drawn += len(todo)
         cache.save()
-    return keys, drawn
+    return keys, drawn, failures
 
 
 def lane_slot(shape: int, slug: str) -> str:
@@ -899,6 +985,21 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     )
     parser.add_argument("--out", type=Path, help="output (default <data root>/catalog/atlas)")
     parser.add_argument("--redraw", action="store_true", help="draw everything again")
+    parser.add_argument(
+        "--ref",
+        nargs="+",
+        action="extend",
+        default=[],
+        help="add a lane per commit; builds and runs that commit's code",
+    )
+    parser.add_argument(
+        "--pr",
+        nargs="+",
+        action="extend",
+        default=[],
+        type=int,
+        help="add a lane per pull request head; builds and runs the pull request's code",
+    )
     parser.add_argument("--no-build", action="store_true", help="reuse the release binary")
     parser.add_argument("--archive", type=Path, default=REPO_ROOT / prop_sheet.SUPERSET)
     parser.add_argument("--sidata", type=Path, help="directory searched first for ANCHORPT.DAT")
@@ -907,7 +1008,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Writes the atlas; 0 on success, 1 on a failed render, 2 on bad input."""
+    """Writes the atlas; 0 on success, 1 on a failed build or render, 2 on bad input."""
     args = parse_args(argv)
     root = dataroot.data_root_flag(args.data_root)
     out = (args.out or root / OUT).resolve()
@@ -926,6 +1027,11 @@ def main(argv: list[str] | None = None) -> int:
     if not archive.is_file():
         sys.stderr.write(f"shape-atlas: no archive {archive} (run mise run superset-all)\n")
         return 2
+    try:
+        commits = worktree_version.resolve(REPO_ROOT, args.ref, args.pr)
+    except dataroot.SharedDataError as err:
+        sys.stderr.write(f"shape-atlas: {err}\n")
+        return 2
     if not args.no_build:
         if binary_locked(binary_path()):
             sys.stderr.write("shape-atlas: release binary is in use; rerun with --no-build\n")
@@ -935,9 +1041,25 @@ def main(argv: list[str] | None = None) -> int:
         except parity_pipeline.CommandError as err:
             sys.stderr.write(f"shape-atlas: {err}\n")
             return 1
+    packs = tuple(args.packs) if args.packs else None
+    versions = []
+    try:
+        for commit in commits:
+            print(
+                f"shape-atlas: preparing {commit.name} ({commit.sha[:7]}); "
+                "this runs that commit's code",
+                flush=True,
+            )
+            checkout = worktree_version.prepare(REPO_ROOT, commit, build=not args.no_build)
+            versions.append(read_mapping(checkout, args.packs))
+    except dataroot.SharedDataError as err:
+        sys.stderr.write(f"shape-atlas: {err}\n")
+        return 2
+    except worktree_version.BuildError as err:
+        sys.stderr.write(f"shape-atlas: {err}\n")
+        return 1
     out.mkdir(parents=True, exist_ok=True)
     cache = Cache(out, redraw=args.redraw)
-    packs = tuple(args.packs) if args.packs else None
     try:
         with tempfile.TemporaryDirectory(prefix="shape-atlas-") as temp:
             work = Path(temp)
@@ -946,8 +1068,8 @@ def main(argv: list[str] | None = None) -> int:
             universe = {row["id"]: row for row in manifest["shapes"]}
             if args.all:
                 ids = set(sources.props) | {int(stem, 16) for stem in universe}
-            lanes = {shape: shape_lanes(shape, sources, packs) for shape in sorted(ids)}
-            lane_keys, drawn = draw_lanes(lanes, archive, universe, cache, work, sidata)
+            lanes = {shape: shape_lanes(shape, sources, packs, versions) for shape in sorted(ids)}
+            lane_keys, drawn, broken = draw_lanes(lanes, archive, universe, cache, work, sidata)
             catalog = args.catalog or root / open_compare.CATALOG
             sightings, catalogue_note, catalogued = read_catalogue(catalog, ids)
             chosen: dict[int, list[tuple[str, Any]]] = {}
@@ -966,6 +1088,10 @@ def main(argv: list[str] | None = None) -> int:
     items, issue_note = issue_listing(out)
     named = mentions(items, ids)
     notes = [note for note in (catalogue_note, issue_note, frame_note, *sources.notes) if note]
+    for version in versions:
+        if error := broken.get(version.checkout.slug):
+            lines = error.strip().splitlines()
+            notes.append(f"{version.checkout.label}: {' | '.join(lines[:1] + lines[1:][-1:])}")
     for note in notes:
         sys.stderr.write(f"shape-atlas: {note}\n")
     for shape, own in lanes.items():
@@ -980,8 +1106,12 @@ def main(argv: list[str] | None = None) -> int:
                 # shape-views swaps open models into decoded shapes only, so every lane is empty.
                 reason = reason or f"not drawn, the game shape does not decode: {error}"
             shown = png if not reason and png.is_file() else None
-            if shown is None:
-                reason = reason or "nothing to draw: the shape has no geometry"
+            if shown is None and not reason:
+                reason = "nothing to draw: the shape has no geometry"
+                if lane.run.slug in broken:
+                    reason = "shape-views failed at this commit (see Notes)"
+                elif lane.run.checkout:
+                    reason = "shape-views at this commit drew nothing for this shape"
             pictures.append((Lane(lane.run, lane.title, reason), shown))
         frames = [
             (out / frame_slot(shape, rank), open_compare.label(shape, pick))
@@ -1016,7 +1146,7 @@ def main(argv: list[str] | None = None) -> int:
     if len(lanes) <= 20:
         for shape in lanes:
             print(out / f"{shape:04X}.png")
-    return 1 if failed else 0
+    return 1 if failed or broken else 0
 
 
 if __name__ == "__main__":

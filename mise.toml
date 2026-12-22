@@ -505,7 +505,7 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.shape-atlas]
 depends = ["ensure"]
-description = "[re] Write a local HTML atlas of stock shapes, one page and card each: game original beside open-model lanes, game-vs-ours film frames and the notes on the id, into <data root>/catalog/atlas/ (mise run shape-atlas -- (--ids 0x..,.. | --group G,.. | --all) [--packs P,..] [--films N] [--catalog DIR] [--out DIR] [--redraw] [--no-build])"
+description = "[re] Write a local HTML atlas of stock shapes, one page and card each: game original beside open-model lanes, game-vs-ours film frames and the notes on the id, into <data root>/catalog/atlas/ (mise run shape-atlas -- (--ids 0x..,.. | --group G,.. | --all) [--packs P,..] [--films N] [--catalog DIR] [--out DIR] [--redraw] [--ref REF ..] [--pr N ..] [--no-build]); --ref and --pr build and run that commit's code"
 run = "uv run python python/scripts/shape_atlas.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
