@@ -27,6 +27,7 @@ from pathlib import Path
 import bpy  # first: the bpy wheel provides bmesh and mathutils
 import bmesh
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 # isort: on
 
@@ -199,6 +200,16 @@ def _cyl(bm, r, length, at=(0, 0, 0), axis="Z", segs=10) -> None:
     bmesh.ops.translate(bm, vec=at, verts=g["verts"])
 
 
+def _rod(bm, a: Vector, b: Vector, r: float, segs: int = 6) -> None:
+    """A thin prism from `a` to `b`."""
+    g = bmesh.ops.create_cone(
+        bm, cap_ends=True, segments=segs, radius1=r, radius2=r, depth=(b - a).length
+    )
+    q = Vector((0, 0, 1)).rotation_difference((b - a).normalized()).to_matrix()
+    bmesh.ops.rotate(bm, matrix=q, verts=g["verts"])
+    bmesh.ops.translate(bm, vec=(a + b) / 2, verts=g["verts"])
+
+
 def build_prop(kind: str, size: float, colours: dict, span: float = 0.0) -> list[bpy.types.Object]:
     """Prop parts, front along -Y, in the frame `place` puts them in; `span` is the hook bar's
     gap between the hands."""
@@ -222,13 +233,36 @@ def build_prop(kind: str, size: float, colours: dict, span: float = 0.0) -> list
         bm = bmesh.new()
         _box(bm, (0.02, 0.26, 0.04), (0, 0, 0.13))
         parts.append(_obj("clapper_sticks", bm, light))
-    elif kind == "hand_mic":
+    elif kind == "clipboard":  # held flat, the clip at the far end
         bm = bmesh.new()
-        _cyl(bm, 0.016, 0.16, (0, 0, 0.0))
-        parts.append(_obj("mic_handle", bm, dark))
+        _box(bm, (0.2, 0.28, 0.018))
+        parts.append(_obj("clipboard_board", bm, dark))
         bm = bmesh.new()
-        _cyl(bm, 0.03, 0.06, (0, 0, 0.09))
-        parts.append(_obj("mic_head", bm, metal))
+        _box(bm, (0.165, 0.225, 0.008), (0, 0.01, 0.012))
+        parts.append(_obj("clipboard_sheet", bm, light))
+        bm = bmesh.new()
+        _box(bm, (0.08, 0.035, 0.02), (0, -0.115, 0.022))
+        parts.append(_obj("clipboard_clip", bm, metal))
+    elif kind == "radio_set":  # radio control transmitter: box, two sticks, aerial forward
+        bm = bmesh.new()
+        _box(bm, (0.18, 0.11, 0.06))
+        parts.append(_obj("radio_body", bm, dark))
+        bm = bmesh.new()
+        for x in (-0.05, 0.05):
+            _cyl(bm, 0.012, 0.035, (x, 0, 0.047), segs=6)
+        _rod(bm, Vector((0.06, -0.05, 0.02)), Vector((0.06, -0.34, 0.12)), 0.007)
+        parts.append(_obj("radio_metal", bm, metal))
+    elif kind == "sound_kit":  # recorder bag; `place` adds the strap, headphones and mic
+        bm = bmesh.new()
+        _box(bm, (0.11, 0.24, 0.2))
+        parts.append(_obj("recorder_bag", bm, metal))
+        bm = bmesh.new()
+        _box(bm, (0.012, 0.25, 0.08), (0.058, 0, 0.065))  # flap on the outer face
+        parts.append(_obj("recorder_flap", bm, dark))
+        bm = bmesh.new()
+        for y in (-0.055, 0.055):  # reels
+            _cyl(bm, 0.038, 0.015, (0, y, 0.108), segs=8)
+        parts.append(_obj("recorder_reels", bm, light))
     elif kind == "boom":  # pole along +Z from the hand, `size` metres long, mic at the end
         bm = bmesh.new()
         _cyl(bm, 0.012, size, (0, 0, size / 2), segs=6)
@@ -258,19 +292,86 @@ def build_prop(kind: str, size: float, colours: dict, span: float = 0.0) -> list
             p0 = Vector((0, r + r * math.cos(t0), top + r * math.sin(t0)))
             p1 = Vector((0, r + r * math.cos(t1), top + r * math.sin(t1)))
             p0.y, p1.y = -p0.y, -p1.y  # forward is -Y
-            g = bmesh.ops.create_cone(
-                bm, cap_ends=True, segments=6, radius1=0.016, radius2=0.016, depth=(p1 - p0).length
-            )
-            q = Vector((0, 0, 1)).rotation_difference((p1 - p0).normalized()).to_matrix()
-            bmesh.ops.rotate(bm, matrix=q, verts=g["verts"])
-            bmesh.ops.translate(bm, vec=(p0 + p1) / 2, verts=g["verts"])
+            _rod(bm, p0, p1, 0.016)
         parts.append(_obj("hook", bm, colours["hook"]))
     elif kind:
         sys.exit(f"unknown prop kind {kind!r}")
     return parts
 
 
-def place(arm: bpy.types.Object, kind: str, parts: list, p: dict) -> None:
+def body_surface(skip: list) -> BVHTree:
+    """The posed figure's mesh, without the props in `skip`, for ray casts."""
+    dg = bpy.context.evaluated_depsgraph_get()
+    verts, polys = [], []
+    for o in bpy.data.objects:
+        if o.type == "MESH" and o not in skip:
+            e = o.evaluated_get(dg)
+            m = e.to_mesh()
+            polys += [[len(verts) + i for i in f.vertices] for f in m.polygons]
+            verts += [e.matrix_world @ v.co for v in m.vertices]
+            e.to_mesh_clear()
+    return BVHTree.FromPolygons(verts, polys)
+
+
+def on_body(body: BVHTree, origin: Vector, towards: Vector, gap: float = 0.015) -> Vector:
+    """The point `gap` metres off the body where a ray from `origin` along `towards` hits it."""
+    hit = body.ray_cast(origin, towards)[0]
+    if hit is None:
+        sys.exit(f"ray from {tuple(origin)} along {tuple(towards)} misses the body")
+    return hit - towards * gap
+
+
+def recorder_strap(body: BVHTree, bag: Vector, shoulder: Vector, colour: list[int]) -> list:
+    """A strap from the bag's top across the chest, over the right shoulder and down the back,
+    built about `bag`."""
+    top = bag + Vector((0, 0, 0.1))
+    low = Vector((0.11, 0, top.z + 0.03))
+    high = Vector((shoulder.x * 0.75, 0, shoulder.z))
+    steps = [low.lerp(high, i / 4) for i in range(5)]
+    front = [on_body(body, Vector((q.x, -2, q.z)), Vector((0, 1, 0))) for q in steps]
+    back = [on_body(body, Vector((q.x, 2, q.z)), Vector((0, -1, 0))) for q in steps]
+    mid = (front[-1] + back[-1]) / 2
+    # from just above the shoulder, under the raised right hand
+    crest = on_body(body, Vector((high.x, mid.y, high.z + 0.09)), Vector((0, 0, -1)))
+    path = [top, *front, crest, *reversed(back), top]
+    bm = bmesh.new()
+    for a, b in itertools.pairwise(path):
+        _rod(bm, a - bag, b - bag, 0.014, segs=4)
+    return [_obj("recorder_strap", bm, colour)]
+
+
+def headphones(body: BVHTree, head: Vector, at: Vector, colours: dict) -> list:
+    """A cup over each ear and a band over the hair, built about `at`; `head` is the Head bone."""
+    mid = Vector((head.x, head.y + 0.03, head.z + 0.07))
+    # the left ear: the right hand is at the other one
+    ear = on_body(body, Vector((2, mid.y, mid.z)), Vector((-1, 0, 0)), 0.02).x - mid.x
+    top = on_body(body, Vector((mid.x, mid.y, 3)), Vector((0, 0, -1)), 0.012)
+    cups, band = bmesh.new(), bmesh.new()
+    for s in (1, -1):
+        cup = mid + Vector((s * ear, 0, 0))
+        _cyl(cups, 0.055, 0.05, cup - at, "X", segs=8)
+        arc = [cup, Vector((mid.x + s * ear * 0.8, mid.y, top.z - 0.025)), top]
+        for a, b in itertools.pairwise(arc):
+            _rod(band, a - at, b - at, 0.016, segs=4)
+    return [
+        _obj("headphone_cups", cups, colours["metal"]),
+        _obj("headphone_band", band, colours["dark"]),
+    ]
+
+
+def microphone(hand: Vector, along: Vector, at: Vector, colours: dict) -> list:
+    """A hand microphone pointing along `along` from `hand`, built about `at`."""
+    grip, neck = hand - along * 0.04 - at, hand + along * 0.13 - at
+    handle, mesh = bmesh.new(), bmesh.new()
+    _rod(handle, grip, neck, 0.016)
+    _rod(mesh, neck, neck + along * 0.06, 0.038, segs=8)
+    return [
+        _obj("mic_handle", handle, colours["dark"]),
+        _obj("mic_head", mesh, colours["metal"]),
+    ]
+
+
+def place(arm: bpy.types.Object, kind: str, parts: list, p: dict, colours: dict) -> None:
     """Puts the prop against its bone and parents it there."""
     mw = arm.matrix_world
     bones = arm.pose.bones
@@ -281,9 +382,22 @@ def place(arm: bpy.types.Object, kind: str, parts: list, p: dict) -> None:
     elif kind == "clapperboard":
         at = mw @ bones["Wrist.R"].tail + Vector((0.0, -0.14, 0.0))
         bone = "Wrist.R"
-    elif kind == "hand_mic":
-        at = mw @ bones["Wrist.L"].tail + Vector((0, -0.01, -0.02))
-        bone = "Wrist.L"
+    elif kind in ("clipboard", "radio_set"):  # flat on the right hand, along the forearm
+        along = mw @ bones["Wrist.R"].tail - mw @ bones["Wrist.R"].head
+        along.z = 0
+        at = mw @ bones["Wrist.R"].tail + along.normalized() * 0.07 + Vector((0, 0, 0.035))
+        bone = "Wrist.R"
+    elif kind == "sound_kit":  # recorder at the left hip, mic in the left hand
+        body = body_surface(parts)
+        hip = mw @ bones["UpperLeg.L"].head
+        side = on_body(body, Vector((2, hip.y, hip.z - 0.02)), Vector((-1, 0, 0)), 0.05)
+        at = Vector((side.x, hip.y - 0.02, hip.z - 0.02))
+        wrist, hand = mw @ bones["Wrist.L"].head, mw @ bones["Wrist.L"].tail
+        along = (hand - wrist).normalized()
+        parts += recorder_strap(body, at, mw @ bones["UpperArm.R"].head, colours["dark"])
+        parts += headphones(body, mw @ bones["Head"].head, at, colours)
+        parts += microphone(hand + along * 0.06, along, at, colours)
+        bone = "Hips"
     elif kind == "boom":
         at = mw @ bones["Wrist.L"].tail
         bone = "Wrist.L"
@@ -301,6 +415,8 @@ def place(arm: bpy.types.Object, kind: str, parts: list, p: dict) -> None:
     if kind == "boom":
         d = adir(1, *p["boom_dir"])
         rot = Vector((0, 0, 1)).rotation_difference(d).to_matrix().to_4x4()
+    elif kind in ("clipboard", "radio_set"):
+        rot = Vector((0, -1, 0)).rotation_difference(along.normalized()).to_matrix().to_4x4()
     for o in parts:
         o.matrix_world = Matrix.Translation(at) @ rot
         w = o.matrix_world.copy()
@@ -379,7 +495,7 @@ def build(row: dict, colours: dict) -> bpy.types.Object:
         cols = dict(colours, cap=row.get("cap", colours["dark"]))
         mw = arm.matrix_world
         span = (mw @ arm.pose.bones["Wrist.L"].tail - mw @ arm.pose.bones["Wrist.R"].tail).length
-        place(arm, kind, build_prop(kind, row.get("prop_size", 0.0), cols, span), row)
+        place(arm, kind, build_prop(kind, row.get("prop_size", 0.0), cols, span), row, cols)
     recolour(row)
     arm.rotation_euler.z = R(row.get("yaw", 0))
     update()

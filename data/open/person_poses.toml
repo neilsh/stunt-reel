@@ -4,12 +4,12 @@
 # Each [[person]] row: `id`; `rig` (men or women, matching the game figure); limbs as
 # [out, fwd] degrees (out: up from hanging, negative crosses the body; fwd: towards the front):
 # `arm_l`, `arm_r` (upper arms), `fore_l`, `fore_r` (forearms, default straight on);
-# `stride` and `spread` (legs, degrees), `hang = true` for a figure hanging by its hands; or `run = <0-1>` for a
-# frame of the rig's own Run action. `prop` names a prop the script models (camera,
-# clapperboard, hand_mic, boom, cap, hook), `prop_size` its length in metres (for hook,
-# the line from the bar to the hook), `boom_dir` the
-# boom's [out, fwd]. Colours are data/open/palette.toml anchors: `skin`, `hair`, `shirt`,
-# `trousers`, `shoes`, `cap`. `fit` holds the grid `--fit` searched; the row values are its pick.
+# `stride` and `spread` (legs, degrees), `hang = true` for a figure hanging by its hands; or
+# `run = <0-1>` for a frame of the rig's own Run action. `prop` names a prop the script models
+# (camera, clapperboard, clipboard, radio_set, sound_kit, boom, cap, hook), `prop_size` its length in
+# metres (for hook, the line from the bar to the hook), `boom_dir` the boom's [out, fwd]. Colours
+# are data/open/palette.toml anchors: `skin`, `hair`, `shirt`, `trousers`, `shoes`, `cap`. `fit`
+# holds the grid `--fit` searched; the row values are its pick.
 
 # Prop colours, palette anchors.
 [props]
@@ -73,6 +73,7 @@ arm_r = [85, 40]
 fore_r = [85, 85]
 stride = 6
 spread = 21
+prop = "clipboard"
 skin = [238, 200, 170]
 hair = [130, 95, 70]
 shirt = [150, 60, 60]
@@ -152,6 +153,7 @@ arm_r = [20, 40]
 fore_r = [10, 80]
 stride = 5
 spread = 5
+prop = "radio_set"
 skin = [238, 200, 170]
 hair = [130, 95, 70]
 shirt = [58, 120, 62]
@@ -162,12 +164,12 @@ fit = {stride = [0, 5, 10, 15]}
 [[person]]
 id = 0x3B19
 rig = "men"
-arm_l = [110, 0]
-fore_l = [-120, 0]
-arm_r = [10, 80]
+arm_l = [10, 80]
+arm_r = [110, 0]
+fore_r = [-120, 0]
 stride = 5
 spread = 5
-prop = "hand_mic"
+prop = "sound_kit"
 skin = [130, 95, 70]
 hair = [81, 85, 102]
 shirt = [110, 118, 140]
@@ -178,12 +180,12 @@ fit = {stride = [0, 5, 10, 15]}
 [[person]]
 id = 0x3B1A
 rig = "men"
-arm_l = [110, 0]
-fore_l = [-120, 0]
-arm_r = [10, 80]
+arm_l = [10, 80]
+arm_r = [110, 0]
+fore_r = [-120, 0]
 stride = 5
 spread = 5
-prop = "hand_mic"
+prop = "sound_kit"
 skin = [205, 150, 115]
 hair = [130, 95, 70]
 shirt = [110, 118, 140]
@@ -240,6 +242,7 @@ arm_r = [85, 40]
 fore_r = [85, 85]
 stride = 6
 spread = 21
+prop = "clipboard"
 skin = [130, 95, 70]
 hair = [81, 85, 102]
 shirt = [58, 120, 62]
@@ -255,6 +258,7 @@ arm_r = [85, 40]
 fore_r = [85, 85]
 stride = 6
 spread = 21
+prop = "clipboard"
 skin = [238, 200, 170]
 hair = [130, 95, 70]
 shirt = [60, 110, 180]
@@ -366,6 +370,7 @@ arm_r = [20, 40]
 fore_r = [10, 80]
 stride = 5
 spread = 5
+prop = "radio_set"
 skin = [205, 150, 115]
 hair = [130, 95, 70]
 shirt = [130, 95, 70]
