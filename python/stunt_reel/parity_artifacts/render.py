@@ -103,7 +103,7 @@ class FilmId:
     flm_bytes: int | None = None
     flm_sha256: str | None = None
     #: Hash of the ``.ALL`` as made (a capture records the unstubbed archive, ADR 0043), so a
-    #: later ``make-all`` cannot hide which one was played.
+    #: later ``film:archive make`` cannot hide which one was played.
     all_sha256: str | None = None
 
     def conflicts(self, other: FilmId) -> tuple[str, ...]:

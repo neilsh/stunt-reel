@@ -5,7 +5,7 @@ Every chunk in `0xC000`-`0xCFFF` gets the one-byte payload the demo's `CTRY.ALL`
 sound ids another archive has and IN lacks, so a superset archive carries a film's sound ids.
 Prints the SHA-256 of IN and OUT. OUT must not exist and must not be IN.
 
-Usage: ``mise run stub-sound-samples -- IN.ALL -o OUT.ALL [--sound-ids-from OWN.ALL]``
+Usage: ``mise run film:archive -- stub-sounds IN.ALL -o OUT.ALL [--sound-ids-from OWN.ALL]``
 """
 
 from __future__ import annotations
@@ -23,9 +23,9 @@ def _refuse(message: str) -> int:
     return 2
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     """Write the stubbed archive; 0 when written, 2 when refused."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
     parser.add_argument("source", type=Path, metavar="IN.ALL", help="archive to read")
     parser.add_argument("-o", "--output", type=Path, required=True, help="archive to write")
     parser.add_argument(

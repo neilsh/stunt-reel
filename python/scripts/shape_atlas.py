@@ -1025,7 +1025,9 @@ def main(argv: list[str] | None = None) -> int:
         sys.stderr.write(f"shape-atlas: {err}\n")
         return 2
     if not archive.is_file():
-        sys.stderr.write(f"shape-atlas: no archive {archive} (run mise run superset-all)\n")
+        sys.stderr.write(
+            f"shape-atlas: no archive {archive} (run mise run film:archive -- superset)\n"
+        )
         return 2
     try:
         commits = worktree_version.resolve(REPO_ROOT, args.ref, args.pr)

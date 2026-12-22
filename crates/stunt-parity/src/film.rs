@@ -21,7 +21,7 @@ pub struct FilmId {
     /// SHA-256 of the `.FLM`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub flm_sha256: Option<String>,
-    /// SHA-256 of the `.ALL` as made, so a later `make-all` cannot hide which one was played.
+    /// SHA-256 of the `.ALL` as made, so a later `film:archive make` cannot hide which one was played.
     /// A capture records the unstubbed archive, not the sound-stubbed copy it plays (ADR 0043).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub all_sha256: Option<String>,

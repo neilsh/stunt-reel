@@ -57,9 +57,9 @@ def extract_with_binary(
     link.extract_manifest(archive, flm, game, makeone_sha256, out, cwd=cwd)
 
 
-def parse_args() -> argparse.Namespace:
-    """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+def parse_args(argv: list[str] | None = None, prog: str | None = None) -> argparse.Namespace:
+    """Parse *argv*, or the command line."""
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
     parser.add_argument("--film", type=data_path_arg, required=True, help="the film's .FLM file")
     parser.add_argument(
         "--name",
@@ -96,7 +96,7 @@ def parse_args() -> argparse.Namespace:
             "no manifest is written"
         ),
     )
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.out is not None and args.manifest_only:
         parser.error("--out and --manifest-only exclude each other: a backfill writes no archive")
     return args
@@ -170,7 +170,7 @@ def write_manifest(
 
 def manifest_only(film: Path, game_root: Path | None, slug: str, extract: Extract) -> int:
     """Write the manifest from the film's stored archive; 0, 1 when it fails, 2 when refused."""
-    make = f"run: mise run make-all -- --film {film}"
+    make = f"run: mise run film:archive -- make --film {film}"
     stored = capture_store.current(dataroot.data_root() / parity_layout.archive_path(slug))
     if stored is None:
         print(f"[make-all] no stored archive for {film}; {make}", file=sys.stderr)
@@ -285,7 +285,7 @@ def run(
     kept: dict[str, Any] = {}
     job = capture_run.Job(
         tag="make-all",
-        task="make-all",
+        task="film:archive -- make",
         kind="archive",
         film=film,
         name=args.name,
@@ -303,11 +303,11 @@ def run(
     return 0
 
 
-def main() -> int:
-    """Run one make-all and terminate the emulator."""
+def main(argv: list[str] | None = None, prog: str | None = None) -> int:
+    """Run one film:archive make and terminate the emulator."""
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
-    args = parse_args()
-    if dataroot.require_corpus_or_report("mise run make-all") is None:
+    args = parse_args(argv, prog)
+    if dataroot.require_corpus_or_report("mise run film:archive -- make") is None:
         return 2
     return run(args)
 
