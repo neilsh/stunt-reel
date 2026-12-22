@@ -50,6 +50,28 @@ def test_rewrite(text: str, expected: str) -> None:
     assert task_refs.rewrite(text.format(run=RUN), OLD) == expected.format(run=RUN)
 
 
+@pytest.mark.parametrize(
+    ("text", "expected"),
+    [
+        ("``{run}\nviews``", "``{run}\nshape:views``"),
+        ("/// `{run}\n/// views`", "/// `{run}\n/// shape:views`"),
+        ("{run} \\\n  views", "{run} \\\n  shape:views"),
+        ('["{mise}", "run", "views"]', '["{mise}", "run", "shape:views"]'),
+        ("['{mise}',\n 'run', '-q',\n 'views']", "['{mise}',\n 'run', '-q',\n 'shape:views']"),
+    ],
+)
+def test_rewrite_reads_a_wrapped_or_listed_command(text: str, expected: str) -> None:
+    text, expected = (s.replace("{run}", RUN).replace("{mise}", "mise") for s in (text, expected))
+    assert task_refs.rewrite(text, OLD) == expected
+    assert [name for _, name in task_refs.mentions(text)] == ["views"]
+
+
+def test_a_listed_wrapper_with_arguments_is_left_for_the_check() -> None:
+    text = '["{mise}", "run", "label-sync"]'.replace("{mise}", "mise")
+    assert task_refs.rewrite(text, OLD) == text
+    assert list(task_refs.mentions(text)) == [(1, "label-sync")]
+
+
 def test_rewrite_leaves_a_kept_name() -> None:
     text = f"{RUN} views"
     assert task_refs.rewrite(text, OLD, frozenset({"views"})) == text

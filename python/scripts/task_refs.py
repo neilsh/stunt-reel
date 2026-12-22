@@ -3,6 +3,8 @@
 An old name is a task's ``alias`` or a hidden wrapper in ``mise-tasks/old-names.toml``. Both
 still run, so only this check tells a live file that names one. ``work/`` and ``docs/adr/``
 are dated records and are skipped, as are the mentions ``ALLOWED`` lists.
+It reads the command on one line, wrapped onto the next, or as a list of arguments; one built
+any other way is not seen.
 
 Usage: ``mise run tasks:refs -- (--check | --write)``. ``--check`` exits 1 naming each
 mention. ``--write`` rewrites the old names, a wrapper's as its task and subcommand, and
@@ -39,9 +41,16 @@ ALLOWED: Mapping[str, frozenset[str]] = {
     "research/playone-exe/dosbox-x-legacy.md": frozenset({"mcp", "ensure-dosbox"}),
 }
 
+#: Between two words of a command: spaces, a shell ``\``, or a wrap with its comment marker.
+_SEP = r"(?:[ \t]+(?:\\\n[ \t]*)?|[ \t]*\n[ \t]*(?:(?:#|///?!?|>)[ \t]*)?)"
+_OPTION = r"(?:-q|--quiet|--raw|--silent)"
+_NAME = r"(?P<name>[A-Za-z](?:[\w:-]*\w)?)"
 _MENTION = re.compile(
-    r"mise run(?P<options>(?: +(?:-q|--quiet|--raw|--silent))*) +"
-    r"(?P<name>[A-Za-z](?:[\w:-]*\w)?)(?P<dashes> +--(?![\w-]))?"
+    rf"(?P<lead>mise{_SEP}run(?:{_SEP}{_OPTION})*{_SEP}){_NAME}(?P<dashes> +--(?![\w-]))?"
+)
+#: The same command as a list of arguments.
+_LISTED = re.compile(
+    rf"""(?P<lead>["']mise["'],\s*["']run["'],(?:\s*["']{_OPTION}["'],)*\s*["']){_NAME}(?=["'])"""
 )
 
 
@@ -73,23 +82,26 @@ def _aliases(task: Mapping[str, object]) -> list[str]:
 def rewrite(
     text: str, old: Mapping[str, tuple[str, str]], keep: frozenset[str] = frozenset()
 ) -> str:
-    """*text* with each ``mise run`` of an old name, except *keep*'s, naming its task instead."""
+    """*text* with each mention of an old name, except *keep*'s, naming its task instead."""
 
     def replace(match: re.Match[str]) -> str:
         if match["name"] not in old or match["name"] in keep:
             return match[0]
         task, arguments = old[match["name"]]
+        if match.re is _LISTED:
+            # A list holds one argument per item, so a wrapper's arguments are left to a person.
+            return match[0] if arguments else f"{match['lead']}{task}"
         tail = f" -- {arguments}" if arguments else match["dashes"] or ""
-        return f"mise run{match['options']} {task}{tail}"
+        return f"{match['lead']}{task}{tail}"
 
-    return _MENTION.sub(replace, text)
+    return _LISTED.sub(replace, _MENTION.sub(replace, text))
 
 
 def mentions(text: str) -> Iterator[tuple[int, str]]:
     """Each line number and task name *text* passes to ``mise run``."""
-    for number, line in enumerate(text.splitlines(), 1):
-        for match in _MENTION.finditer(line):
-            yield number, match["name"]
+    matches = [*_MENTION.finditer(text), *_LISTED.finditer(text)]
+    for match in sorted(matches, key=re.Match.start):
+        yield text.count("\n", 0, match.start()) + 1, match["name"]
 
 
 def bare_mentions(text: str, old: Mapping[str, tuple[str, str]]) -> Iterator[tuple[int, str]]:

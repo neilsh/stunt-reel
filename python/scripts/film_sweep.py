@@ -198,7 +198,7 @@ def head_commit() -> str:
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
-    """The ``film-sweep`` arguments."""
+    """The ``open-model:film-sweep`` arguments."""
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
