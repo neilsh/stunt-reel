@@ -16,8 +16,8 @@ lockfile = true
 rust = { version = "1.100.0", profile = "minimal", components = "llvm-tools,rustfmt,clippy", targets = "wasm32-unknown-unknown" }
 
 # Python & modern packaging toolchain
-python = "3.15.2"
-uv = "0.13.1"
+python = "3.15.3"
+uv = "0.14.0"
 
 # Supply-chain auditing for Cargo manifests (advisories, licenses, sources)
 "cargo:cargo-deny" = "0.22.3"
@@ -29,10 +29,10 @@ uv = "0.13.1"
 "cargo:cargo-sbom" = "0.10.0"
 
 # Runs the commit hooks (`mise run pre-commit`); they call mise tasks, never their own tools (ADR 0026).
-prek = "0.5.10"
+prek = "0.6.1"
 
 # The research site's build; site/package.json
-bun = "1.4.4"
+bun = "1.5.0"
 
 # Checks the docs' external links; the gardening routine runs it (ADR 0041).
 lychee = "0.24.2"

@@ -248,7 +248,7 @@ skip_empty = true
 # A floor, not an exact pin. `mise.toml` pins the exact uv for local and CI runs; this
 # refuses an older standalone uv. Renovate's `pep621` manager runs its own uv and stops
 # with `tool_version_not_supported` at an exact pin, so the floor moves with mise's pin.
-required-version = ">=0.13.1"
+required-version = ">=0.14.0"
 # uv's default `managed` preference downloads the newest interpreter the floor allows and
 # runs the gate on that, not on the Python `mise.toml` installs: a fresh worktree on
 # 2026-10 was running 3.14 against a 3.11 pin. `system` prefers the interpreter on PATH,
