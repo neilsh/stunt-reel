@@ -817,3 +817,16 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
   Limits left: a replacement is outlined as a shape is, not as the world outlines its props; a view-facing replacement's flat faces show where the film's own draw of such a face at ground height loses to the ground; a sprite the walk places draws over a replaced placement in front of it; the replacement draws only while the walk keeps some slice of the original, so a larger one can vanish at the screen's edge; a ground-snapped decal's replacement is not snapped; the lamps and collision of the original stay; an inset's lamp glow skips the replacement, as it does every shape.
 - **Verdict**: adopted; library scripts and a game folder were not tried in a browser, and the Chrome/WebGPU pass is left to a person.
 - **Lives in**: `crates/stunt-core/src/scene/shape_override.rs`, `crates/stunt-render/src/scene_renderer.rs`, `crates/stunt-player-wasm/src/alternate.rs`.
+
+## 2026-12-22: the inspector picks only the level of detail drawn (#3019)
+
+- **Question**: can the pick, and the diagnostic labels that share its list, leave out the world placements the scenery walk does not draw?
+- **Method**: `WorldPlacements::drawn` marks, once per frame and only while candidates are collected or a placement is swapped, each record the walk kept a slice of; `prepare_view` lists those alone.
+  An uncommitted native probe on `CTRY` in the classic look (lavapipe, 320x240, every 33rd tick, a pick every 4 pixels) swapped each picked placement for a 6 m square and compared the index plane, before and after.
+- **Result**: before, 86 placements were picked over 311 placement-frame pairs, and 48 of them changed no pixel on some frame (116 pairs), `0x0604`, `0x03DD` and `0x0263` among them.
+  After, 62 placements were picked over 210 pairs, and 1 changed no pixel on 1 frame: record 134 (shape `0x0395`) at tick 858.
+  There an empty replacement changed no pixel either, while a square 20 times as large changed 1381, so the walk keeps the record and its own geometry shows on no pixel; what hides it was not established.
+  `CTRY` mode 13h stores and unlabelled diagnostic stills at ticks 298, 694 and 1091 are byte-identical before and after; the labelled stills differ.
+- **Verdict**: adopted.
+  A swap stays on its own record: while the other level draws, the highlight hides and the other level draws as the film has it.
+- **Lives in**: `crates/stunt-render/src/scene_renderer.rs`.
