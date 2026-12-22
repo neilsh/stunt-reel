@@ -79,3 +79,37 @@ Both over-flag rows that Opus passes, though they catch most of the known-wrong 
 Sonnet never grades sheets (#2272), because it graded by what a label said.
 Every Claude grader is a fresh agent with only the `Read` tool, told to open only the sheet paths its brief names.
 A dsh grader gets only its task file, which names the sheet paths.
+
+## Regrade what changed since a commit
+
+The open-model sheet audit (#2513) regrades the rows that draw differently since the last audited commit, on the same blind sheets.
+
+1. Select the ids:
+
+   ```bash
+   mise run open-model-audit -- select --since <last audited commit> --out build/scratch/open-model-audit
+   ```
+
+   `manifest.json` lists each selected id with its reasons ([`open_model_audit.py`](../../python/scripts/open_model_audit.py)):
+   `winner`, another pack or model draws it;
+   `row`, its pack, composite, prop, plane or `shapes.csv` row changed;
+   `pack`, the winning pack's `[pack]` table changed;
+   `source`, its recipe, generator code, model file, texture or letter glyphs changed;
+   `shared`, stunt-gen code no single recipe owns, or the pack order, changed.
+   A change under `open_model*` in `stunt-core` selects every `generated` id, and shared stunt-gen code every recipe id; `conservative` counts such guesses.
+   Ids with no render left are listed under `triage`.
+   The census does not follow the `out_of_scope` paths (renderer, model assembly and some tables): read them and judge whether to draw more ids.
+   `--all` selects every mapped id, to set a new baseline, and `--pack-drawn` lists `generated` and `box` ids as `carried` instead, keeping their grades.
+   Ask Neil before grading more than about 300 ids.
+2. Draw from a clean checkout at the manifest's `at`, with `SUPERSET.ALL` built:
+
+   ```bash
+   mise run open-model-audit -- draw build/scratch/open-model-audit/manifest.json
+   ```
+
+   It draws batches of 150 ids into `coordinator/batch-NN/` and copies each batch's blind sheets to `grader/batch-NN/`.
+   A rerun resumes at the first batch with no key.
+3. Dispatch one fresh Opus `sheet-grader` per batch, its brief naming the sheets in `grader/batch-NN/`, and join each reply with `mise run blind-sheet -- join <out>/coordinator/batch-NN/key.csv <grades.csv> --all`.
+4. File each `wrong-kind`, `wrong-look`, `too-close` and `same-lettering` row on its family issue, one comment per id per audit revision.
+5. Record the manifest's `since` and `at` in the run's work folder; `at` is the next run's `--since`.
+   Sheets and keys stay out of git ([`NOTICE.md`](../../NOTICE.md)).
