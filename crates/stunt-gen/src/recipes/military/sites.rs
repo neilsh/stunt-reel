@@ -154,3 +154,62 @@ fn tapered(b: Box3, inset: f32) -> Solid {
         .scale(b.size())
         .translate([x, lift, z])
 }
+
+/// The bunker: a sloped concrete casemate with dark firing slits, a porch and door at the nose,
+/// sandbags beside it, a roof hatch and two aerials.
+pub(super) fn bunker(p: &Params, b: Box3, budget: &mut Budget, m: &mut Model) {
+    let (paint, _) = colours(p);
+    let slit = swatch::BLACK.lighter(0.1);
+
+    // 1. The casemate and its roof slab.
+    if let Some(hull) = share_box(b, [0.0, 0.0, 0.0], [1.0, 0.56, 0.82]) {
+        add(m, budget, tapered(hull, 0.20), paint);
+    }
+    if let Some(roof) = share_box(b, [0.19, 0.56, 0.15], [0.81, 0.62, 0.66]) {
+        add(m, budget, tapered(roof, 0.06), paint.darker(0.2));
+    }
+    // 2. The porch and door at the nose.
+    if let Some(porch) = share_box(b, [0.28, 0.0, 0.66], [0.72, 0.40, 0.98]) {
+        add(m, budget, tapered(porch, 0.06), paint.darker(0.1));
+    }
+    if let Some(door) = share_box(b, [0.40, 0.0, 0.955], [0.60, 0.30, 1.0]) {
+        add(m, budget, Solid::box_(door), swatch::ROOF_WOOD.darker(0.3));
+    }
+    // 3. Firing slits: one each side and one at the back, each under a lintel.
+    for (lo, hi) in [
+        ([0.04, 0.29, 0.30], [0.12, 0.37, 0.52]),
+        ([0.88, 0.29, 0.30], [0.96, 0.37, 0.52]),
+        ([0.40, 0.29, 0.04], [0.60, 0.37, 0.14]),
+    ] {
+        if let Some(opening) = share_box(b, lo, hi) {
+            add(m, budget, Solid::box_(opening), slit);
+        }
+        if let Some(lintel) = share_box(b, [lo[0], hi[1], lo[2]], [hi[0], hi[1] + 0.035, hi[2]]) {
+            add(m, budget, Solid::box_(lintel), paint.lighter(0.12));
+        }
+    }
+    // 4. A hatch on the roof.
+    if let Some(hatch) = share_box(b, [0.40, 0.62, 0.28], [0.60, 0.68, 0.46]) {
+        add(m, budget, tapered(hatch, 0.12), paint.lighter(0.08));
+    }
+    // 5. Sandbags stacked either side of the porch.
+    for (x0, x1) in [(0.08, 0.26), (0.74, 0.92)] {
+        for (row, inset) in [(0.0, 0.0), (0.075, 0.025), (0.15, 0.05)] {
+            if let Some(bag) =
+                share_box(b, [x0 + inset, row, 0.84], [x1 - inset, row + 0.075, 0.96])
+            {
+                add(m, budget, tapered(bag, 0.12), swatch::DESERT.darker(0.35));
+            }
+        }
+    }
+    // 6. Two aerials, the taller at the back corner.
+    for (x, z, top) in [(0.27, 0.22, 1.0), (0.70, 0.60, 0.84)] {
+        let aerial = solid::rod(
+            b.point_at([x, 0.56, z]),
+            b.point_at([x, top, z]),
+            0.008 * b.width(),
+            4,
+        );
+        add(m, budget, aerial, slit);
+    }
+}
