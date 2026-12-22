@@ -35,7 +35,7 @@ from dataclasses import dataclass
 from pathlib import Path
 lazy from collections.abc import Iterator
 
-from stunt_reel import link
+from stunt_reel import cli_args, link
 from stunt_reel.dataroot import REPO_ROOT, SharedDataError, corpus_root, require_corpus
 from stunt_reel.res_archive import SHAPE_INDEX_LIMIT, res_items
 
@@ -213,7 +213,16 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="add SPRITES.RES items 0x1E and 0x42, which PLAYONE needs and our renderer ignores",
     )
-    parser.add_argument("-o", "--output", type=Path, default=DEFAULT_OUT, help="archive to write")
+    cli_args.add_renamed(
+        parser,
+        "-o",
+        "--out",
+        old="--output",
+        dest="output",
+        type=Path,
+        default=DEFAULT_OUT,
+        help="archive to write",
+    )
     args = parser.parse_args(argv)
     try:
         game = args.game if args.game is not None else require_corpus() / "stuntisl"
