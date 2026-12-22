@@ -28,6 +28,10 @@ pub struct Params {
     pub kind: Kind,
 }
 
+/// The quay: a warm stone snapping to entry 148, outside the grey ramp (36-58) where the
+/// modern look paints windows on vertical faces.
+const QUAY_STONE: Colour = Colour::hex(0xa5_96_8e);
+
 impl Recipe for Harbour {
     const NAME: &'static str = "harbour";
     const FLOOR: u32 = 108;
@@ -246,7 +250,7 @@ fn breakwater(b: Box3, budget: &mut Budget, m: &mut Model) {
         b,
         [0.0, 0.0, 0.0],
         [0.28, 0.26, 0.52],
-        swatch::GREY,
+        QUAY_STONE,
     );
     add_ridge(m, budget, b, &ARM);
     add_ridge(m, budget, b, &HEAP);
@@ -412,7 +416,7 @@ mod tests {
                 z_lo = z_lo.min(p[2]);
                 z_hi = z_hi.max(p[2]);
             }
-            if painted(&finished, index, swatch::GREY) {
+            if painted(&finished, index, QUAY_STONE) {
                 for p in tri {
                     assert!(p[0] > 0.0, "quay corner {p:?} is not at mesh +x");
                 }
@@ -463,7 +467,7 @@ mod tests {
         let far = far.finish_with(size, Harbour::FIT);
         for colour in [
             swatch::WATER,
-            swatch::GREY,
+            QUAY_STONE,
             swatch::ROCK,
             swatch::RED,
             swatch::WOOD,
