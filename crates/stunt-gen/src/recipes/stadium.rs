@@ -1501,7 +1501,7 @@ fn side_stand(
     let top_tier = 3u8;
     let treads = (0u8..).zip(SIDE_TIERS);
 
-    // 1. The seat tiers; under a press gallery the top tier's middle half is dug down.
+    // 1. The seat tiers; a press gallery takes the top tier's middle half.
     let mut tiers = Model::new();
     for (k, top) in treads.clone() {
         let from = f32::from(k) * SIDE_TREAD;
@@ -1512,7 +1512,6 @@ fn side_stand(
             painted.seat_alt
         };
         let spans: &[(f32, f32)] = if gallery && k == top_tier {
-            tiers.push(block((0.25, 0.75), depth, (0.0, 0.75), shade));
             &split
         } else {
             &full
@@ -1539,25 +1538,9 @@ fn side_stand(
         );
     }
 
-    // 3. The press gallery: a band of glass under a pale roof, with mullions.
+    // 3. The press gallery.
     if gallery {
-        let glass = block((0.25, 0.75), (0.74, 0.90), (0.75, 0.93), STAND_GLASS);
-        add(m, budget, glass.recolour_level(STAND_GLASS, painted.wall));
-        add(
-            m,
-            budget,
-            block((0.25, 0.75), (0.70, 0.90), (0.93, 1.0), painted.wall),
-        );
-        let mut mullions = Model::new();
-        for across in [0.375, 0.5, 0.625] {
-            mullions.push(block(
-                (across - 0.004, across + 0.004),
-                (0.73, 0.74),
-                (0.75, 0.93),
-                painted.wall,
-            ));
-        }
-        add(m, budget, mullions);
+        press_booth(plan, painted, height, budget, m);
     }
 
     // 4. A pale walkway along the front of each tier behind the first.
@@ -1598,6 +1581,80 @@ fn side_stand(
 
 /// The press boxes' glass: a blue-grey outside the water ramp.
 const STAND_GLASS: Colour = Colour::hex(0x60_66_88);
+
+/// The press gallery's roof: a weathered-copper green.
+const BOOTH_ROOF: Colour = Colour::hex(0x3c_70_50);
+
+/// A closed slab between two `across` shares whose `top` and `bottom` each run from a front
+/// to a back `(depth, height share)`, so its faces can rake and slope.
+fn raked(
+    plan: Plan,
+    across: (f32, f32),
+    top: [(f32, f32); 2],
+    bottom: [(f32, f32); 2],
+    height: f32,
+    colour: Colour,
+) -> Model {
+    let ring = |[front, back]: [(f32, f32); 2]| {
+        let at = |a: f32, (depth, h): (f32, f32)| plan.point(a, 1.0 - depth, h, height);
+        [
+            at(across.0, front),
+            at(across.1, front),
+            at(across.1, back),
+            at(across.0, back),
+        ]
+    };
+    solid_model(hexa(ring(top), ring(bottom)), colour)
+}
+
+/// The side stand's press gallery: a booth jutting over the seats in front of the back
+/// wall, its raked windows and mullions under an overhanging roof that rises to the field.
+fn press_booth(plan: Plan, painted: Roles, height: f32, budget: &mut Budget, m: &mut Model) {
+    // Hairs of its own, past any the stand's other pieces take.
+    let mut hairs = Hairs(64);
+    let mut slab =
+        |across: (f32, f32), top: [(f32, f32); 2], bottom: [(f32, f32); 2], colour: Colour| {
+            let (low, high) = hairs.trim((0.0, 1.0));
+            let top = top.map(|(depth, h)| (depth, h - (1.0 - high)));
+            let bottom = bottom.map(|(depth, h)| (depth, h + low));
+            raked(plan, across, top, bottom, height, colour)
+        };
+    let middle = (0.25, 0.75);
+    // The roof's underside height share at `depth`.
+    let eaves = |depth: f32| 0.95 - 0.025 * (depth - 0.57) / 0.33;
+
+    let body = slab(
+        middle,
+        [(0.645, 0.78), (0.90, 0.78)],
+        [(0.645, 0.0), (0.90, 0.0)],
+        painted.wall,
+    );
+    add(m, budget, body);
+    let glass = slab(
+        middle,
+        [(0.62, eaves(0.62)), (0.90, eaves(0.90))],
+        [(0.645, 0.78), (0.90, 0.78)],
+        STAND_GLASS,
+    );
+    add(m, budget, glass.recolour_level(STAND_GLASS, painted.wall));
+    let roof = slab(
+        (0.23, 0.77),
+        [(0.57, 1.0), (0.90, 0.975)],
+        [(0.57, eaves(0.57)), (0.90, eaves(0.90))],
+        BOOTH_ROOF,
+    );
+    add(m, budget, roof);
+    let mut mullions = Model::new();
+    for across in [0.255, 0.35, 0.45, 0.55, 0.65, 0.745] {
+        mullions.push(slab(
+            (across - 0.005, across + 0.005),
+            [(0.605, eaves(0.605)), (0.62, eaves(0.62))],
+            [(0.63, 0.78), (0.645, 0.78)],
+            painted.wall,
+        ));
+    }
+    add(m, budget, mullions);
+}
 
 /// One joint of an end stand's banks: `(across, depth)` shares on the field edge and on
 /// the outer wall.
@@ -2077,6 +2134,28 @@ mod tests {
         let middle = highest(&corners, |c| c[0] < 0.15 && (c[1] - 0.5).abs() < 0.15);
         assert!((wings - 0.94).abs() < 1e-3, "wings at {wings}");
         assert!((middle - 1.0).abs() < 1e-3, "masts at {middle}");
+    }
+
+    #[test]
+    fn a_press_gallery_juts_over_the_seats_under_its_own_roof() {
+        let size = [48.0, 15.0, 81.0];
+        let params = Params {
+            features: vec![Feature::PressBox],
+            ..plain(Kind::SideStand, Side::E)
+        };
+        let mesh = exact_mesh(&params, &site(size, 300));
+        let roof: Vec<[f32; 3]> = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .filter(|(_, colours)| colours.contains(&BOOTH_ROOF.0))
+            .flat_map(|((corners, _), _)| corners.iter().copied())
+            .collect();
+        // Forward of the top tier's front, which stands at depth share 0.675.
+        let depth = |p: &[f32; 3]| 1.0 - front_fraction(*p, size, Side::E);
+        assert!(roof.iter().any(|p| depth(p) < 0.6), "{roof:?}");
+        // The whole stand fits the smaller of the two rows' budgets, aisles and all.
+        assert_eq!(mesh.triangles.len(), 300);
     }
 
     #[test]
