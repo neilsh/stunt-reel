@@ -181,6 +181,12 @@ pub(super) struct Cx {
 }
 
 impl Cx {
+    /// Whether the row is a patrol car: a trim paint and a light bar.
+    #[must_use]
+    pub(super) fn is_patrol(&self) -> bool {
+        self.has_trim && self.light_bar
+    }
+
     /// Whether the row names `feature`.
     #[must_use]
     pub(super) fn has(&self, feature: Feature) -> bool {

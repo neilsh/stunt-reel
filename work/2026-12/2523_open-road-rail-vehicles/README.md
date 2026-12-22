@@ -16,7 +16,8 @@ The history and Neil's directions are in [journal.md](journal.md).
 `final26` (41 `ok`) graded the designs before the police wagon and the van's wider band; `final25` (38 `ok`, 3 `wrong-look`) graded the designs before Neil's directions.
 The earlier `final21`-`final26` rounds predate the designs it grades.
 
-A follow-up to PR #2893 adds `0x4142`, the police sedan the plan left on a Kenney model, on Neil's ask (2026-12-22): kind `sedan`, white with black trim and a light bar, sharing the wagon's two-tone livery.
-`final28-blind-grades.csv` (seed 4113633629, fresh Opus `sheet-grader`) grades it `ok`, with five other road rows on the same sheet, all `ok`; its Kenney row stays as the fallback for pack orders without `stunt-gen`.
+A follow-up to PR #2893 adds `0x4142`, the police sedan the plan left on a Kenney model, on Neil's ask (2026-12-22): kind `sedan`, white with black trim and a light bar; its Kenney row stays as the fallback for pack orders without `stunt-gen`.
+Neil then asked, with a photo of a black-and-white patrol car in the project thread, for that colour scheme: the police sedan and the `0x4143` police wagon have a black nose and tail, white doors and roof, and a blue, white and red light bar (this replaces `0x4143`'s black lower doors).
+`final29-blind-grades.csv` (seed 539380416, fresh Opus `sheet-grader`) grades both `ok`, with four other road rows on the same sheet, all `ok`; `final28` graded the earlier paint.
 
 Remaining: PR C, the 27 rail and special ids (issue #2523 stays open).
