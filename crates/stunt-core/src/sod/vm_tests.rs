@@ -111,11 +111,11 @@ fn test_challenge_synthetic_minimal_fixture_precision() {
     assert_eq!(header.scale_factor, 0.5);
 
     // Root node
-    let root = ir.get_node(NodeId(0)).unwrap();
+    let root = ir.node(NodeId(0)).unwrap();
     assert_eq!(root.children, vec![NodeId(1), NodeId(2)]);
 
     // Base mesh
-    let base_node = ir.get_node(NodeId(1)).unwrap();
+    let base_node = ir.node(NodeId(1)).unwrap();
     match base_node.kind {
         NodeKind::Mesh {
             vertex_offset,
@@ -134,7 +134,7 @@ fn test_challenge_synthetic_minimal_fixture_precision() {
     }
 
     // Decal mesh
-    let decal_node = ir.get_node(NodeId(2)).unwrap();
+    let decal_node = ir.node(NodeId(2)).unwrap();
     match decal_node.kind {
         NodeKind::Mesh {
             vertex_offset,
