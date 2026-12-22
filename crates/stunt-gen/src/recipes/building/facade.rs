@@ -2,12 +2,12 @@
 
 use super::{
     ASPHALT, Awning, Axis, BLUE, Bands, BuildingParams, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT,
-    Emblem, Frame, GOLD, GREEN, Mass, ORANGE, RED, ROAD, ROCK, Roof, SAND, Site, Streams, Symbol,
-    Trim, WHITE, WOOD, grid, mass, params, pick, snap, storeys,
+    Emblem, Frame, GOLD, GREEN, Mass, ORANGE, RED, ROAD, ROCK, Rng, Roof, SAND, Site, Streams,
+    Symbol, Trim, WHITE, WOOD, grid, mass, params, pick, snap, storeys,
 };
 use crate::colour::Colour;
 use crate::parts::front::Shape;
-use crate::parts::wall::Plan;
+use crate::parts::wall::{Plan, TaperSide};
 
 /// The tower at the front end of a church's nave.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -654,8 +654,10 @@ pub(super) fn police_station(f: Frame, site: &Site, r: &mut Streams) -> Building
     p
 }
 
-/// A factory: a low hall under a sawtooth roof, with a loading canopy along the front.
-pub(super) fn factory(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams {
+/// A factory: a low hall under a sawtooth roof, with a loading canopy along the front, or a low
+/// block with a tapered wing at each end. The form comes from its own stream, so choosing it
+/// leaves the tone, plan and roof draws untouched.
+pub(super) fn factory(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     let (wall, roof) = pick(
         &mut r.tone,
         &[
@@ -669,6 +671,10 @@ pub(super) fn factory(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams
     );
     let wall = wall.darker(r.tone.range(0.0, 0.05));
     let glass = BLUE;
+    let mut form = Rng::new(site.seed, "form");
+    if pick(&mut form, &[0, 1]) == 0 {
+        return end_wings(f, wall, roof, glass, r);
+    }
     // The hall is one low storey; the bays above it are the sawtooth's glazed faces and slopes.
     let base_h = grid(&mut r.plan, 0.3, 0.35);
     let bays = pick(&mut r.plan, &[4u8, 5, 6]);
@@ -706,13 +712,220 @@ pub(super) fn factory(f: Frame, _site: &Site, r: &mut Streams) -> BuildingParams
     params(wall, roof, Some(glass), masses)
 }
 
+/// The end-wing factory: a low central block with a narrower, flat-roofed tapered wing at each
+/// end along the front axis (`u`), the low-end wing tapering its `x0` side and the high-end
+/// wing its `x1` side, so the pair reads from the top whichever way the front runs.
+fn end_wings(
+    f: Frame,
+    wall: Colour,
+    roof: Colour,
+    glass: Colour,
+    r: &mut Streams,
+) -> BuildingParams {
+    let centre_h = grid(&mut r.plan, 0.55, 0.7);
+    let wing_h = grid(&mut r.plan, 0.35, 0.5);
+    let mut centre = mass(f, [0.3, 0.0, 0.7, 1.0], centre_h);
+    centre.storeys = Some(1);
+    centre.door = Some(wall.darker(0.5));
+    centre.door_at = Some([0.3, 0.7, 0.6]);
+    let mut masses = vec![centre];
+    for (along, taper) in [([0.0, 0.3], TaperSide::X0), ([0.7, 1.0], TaperSide::X1)] {
+        let mut wing = mass(f, [along[0], 0.2, along[1], 0.8], wing_h);
+        wing.plan = Plan::Fan { taper };
+        wing.roof = Roof::Flat;
+        wing.wall = Some(wall.darker(0.12));
+        wing.storeys = Some(1);
+        masses.push(wing);
+    }
+    params(wall, roof, Some(glass), masses)
+}
+
 #[cfg(test)]
 mod tests {
-    use super::super::{Building, Kind, KindParams, design};
+    use super::super::{Building, Kind, KindParams, Mass, Style, design};
     use super::*;
+    use crate::colour::Colour;
     use crate::model::Model;
     use crate::recipe::Recipe as _;
     use crate::recipes::building::{DESIGN_MASSES, check_up_to};
+    use crate::space::Side;
+
+    /// A mass as the control test pins it: rect, base, height, roof, wall and storeys.
+    type MassSummary = ([f32; 4], f32, f32, Roof, Option<Colour>, Option<u8>);
+
+    fn factory_design(seed: u32, size: [f32; 3]) -> BuildingParams {
+        let p = KindParams {
+            kind: Kind::Factory,
+            front: None,
+            style: Some(Style::Industrial),
+            features: Vec::new(),
+        };
+        let site = Site {
+            size,
+            seed,
+            budget: 2000,
+        };
+        design(&p, &site)
+    }
+
+    fn taper_of(m: &Mass) -> TaperSide {
+        match m.plan {
+            Plan::Fan { taper } => taper,
+            plan => panic!("expected a fan wing, got {plan:?}"),
+        }
+    }
+
+    #[test]
+    #[expect(
+        clippy::float_cmp,
+        reason = "the box fractions compared here are exact snapped grid values"
+    )]
+    fn factory_seed_1730_takes_the_grounded_end_wing_form() {
+        // Both front orientations: the wings stay at the ends along the front axis.
+        for size in [[12.0, 7.0, 9.0], [9.0, 7.0, 12.0]] {
+            let d = factory_design(1730, size);
+            assert_eq!(d.masses.len(), 3, "centre block and two wings");
+            let fans: Vec<&Mass> = d
+                .masses
+                .iter()
+                .filter(|m| matches!(m.plan, Plan::Fan { .. }))
+                .collect();
+            assert_eq!(fans.len(), 2, "one tapered wing at each end");
+            for wing in &fans {
+                assert_eq!(wing.y0, 0.0, "wing grounded");
+                assert_eq!(wing.roof, Roof::Flat, "wing roof flat");
+                assert!(wing.h > 0.0, "wing has height");
+                assert!(
+                    wing.rect.iter().all(|v| (0.0..=1.0).contains(v)),
+                    "wing rect {:?} inside the box",
+                    wing.rect
+                );
+            }
+            // One wing touches a low box edge, the other a high one, whichever axis the
+            // front runs along.
+            let at_low = fans
+                .iter()
+                .find(|w| w.rect[0] == 0.0 || w.rect[1] == 0.0)
+                .expect("a low-end wing");
+            let at_high = fans
+                .iter()
+                .find(|w| w.rect[2] == 1.0 || w.rect[3] == 1.0)
+                .expect("a high-end wing");
+            assert_eq!(taper_of(at_low), TaperSide::X0, "low wing tapers x0");
+            assert_eq!(taper_of(at_high), TaperSide::X1, "high wing tapers x1");
+            let centre = d
+                .masses
+                .iter()
+                .find(|m| m.plan == Plan::Rect)
+                .expect("a central block");
+            assert!(
+                (centre.rect[0] == 0.0 && centre.rect[2] == 1.0)
+                    || (centre.rect[1] == 0.0 && centre.rect[3] == 1.0),
+                "centre spans across the box between the wings: {:?}",
+                centre.rect
+            );
+            assert_eq!(centre.y0, 0.0, "centre grounded");
+            for wing in &fans {
+                assert!(wing.h < centre.h, "wings sit below the centre block");
+            }
+            check_up_to(&d, DESIGN_MASSES).unwrap_or_else(|e| panic!("{size:?}: {e}"));
+            let p = KindParams {
+                kind: Kind::Factory,
+                front: None,
+                style: Some(Style::Industrial),
+                features: Vec::new(),
+            };
+            let site = Site {
+                size,
+                seed: 1730,
+                budget: 2000,
+            };
+            let mut m = Model::new();
+            Building::build(&p, &site, &mut m);
+            assert!(m.tris() > 0 && m.tris() <= 2000, "built within budget");
+        }
+    }
+
+    #[test]
+    fn factory_sawtooth_form_is_the_unchanged_control() {
+        // Seed 0 picks the sawtooth form; its design is pinned as it was before the
+        // end-wing form existed, so the form stream must not shift any shared draw.
+        let d = factory_design(0, [12.0, 7.0, 9.0]);
+        assert_eq!(d.wall, Colour([140, 150, 169]));
+        assert_eq!(d.roof_colour, Some(Colour([110, 118, 140])));
+        assert_eq!(d.windows, Some(Colour([90, 160, 220])));
+        assert_eq!(d.storeys, 1);
+        assert_eq!(d.front, Side::S);
+        assert!(
+            d.masses.iter().all(|m| m.plan == Plan::Rect),
+            "no fan wings in the sawtooth form"
+        );
+        let got: Vec<MassSummary> = d
+            .masses
+            .iter()
+            .map(|m| (m.rect, m.y0, m.h, m.roof, m.wall, m.storeys))
+            .collect();
+        let want = vec![
+            ([0.0, 0.0, 1.0, 1.0], 0.0, 0.35, Roof::Flat, None, Some(1)),
+            (
+                [0.0, 0.2, 1.0, 0.35],
+                0.35,
+                0.65,
+                Roof::Barrel,
+                Some(Colour([124, 133, 150])),
+                Some(0),
+            ),
+            (
+                [0.0, 0.35, 1.0, 0.450_000_02],
+                0.35,
+                0.65,
+                Roof::Shed,
+                Some(Colour([90, 160, 220])),
+                Some(0),
+            ),
+            (
+                [0.0, 0.450_000_02, 1.0, 0.6],
+                0.35,
+                0.65,
+                Roof::Barrel,
+                Some(Colour([115, 123, 139])),
+                Some(0),
+            ),
+            (
+                [0.0, 0.6, 1.0, 0.75],
+                0.35,
+                0.65,
+                Roof::Barrel,
+                Some(Colour([121, 129, 146])),
+                Some(0),
+            ),
+            (
+                [0.0, 0.75, 1.0, 0.85],
+                0.35,
+                0.65,
+                Roof::Shed,
+                Some(Colour([90, 160, 220])),
+                Some(0),
+            ),
+            (
+                [0.0, 0.85, 1.0, 1.0],
+                0.35,
+                0.65,
+                Roof::Barrel,
+                Some(Colour([114, 122, 137])),
+                Some(0),
+            ),
+            (
+                [0.0, 0.0, 1.0, 0.2],
+                0.0,
+                0.45,
+                Roof::Barrel,
+                Some(Colour([118, 126, 142])),
+                Some(0),
+            ),
+        ];
+        assert_eq!(got, want);
+    }
 
     #[test]
     fn the_revised_kinds_design_valid_buildings() {

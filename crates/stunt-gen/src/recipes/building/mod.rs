@@ -123,7 +123,7 @@ pub enum Kind {
     Soundstage,
     /// A two-storey police station: a block with one quadrant of its lot left empty.
     PoliceStation,
-    /// A single-storey factory with a sawtooth roof and a loading canopy.
+    /// A single-storey factory: a sawtooth hall with a loading canopy, or a low block with a tapered wing at each end.
     Factory,
     /// A depot building surrounded by an elevated loading dock.
     Depot,
