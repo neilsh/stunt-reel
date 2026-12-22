@@ -251,6 +251,7 @@ register_recipes!(
     crate::recipes::signboard::Signboard,
     crate::recipes::stadium::Stadium,
     crate::recipes::tree::Tree,
+    crate::recipes::vessel::Vessel,
     crate::recipes::wall::Wall,
 );
 
@@ -450,6 +451,7 @@ mod tests {
                 "signboard",
                 "stadium",
                 "tree",
+                "vessel",
                 "wall",
             ]
         );

@@ -14,7 +14,8 @@ Such values include:
 - a face or vertex colour copied into a row;
 - a piece's corners or a part's size measured off the faces.
 
-A kind-based family's row contract is `kind`, `seed` and optionally `front`, `style` and `features`: names chosen by eye, never a part's place or size ([#2559](https://github.com/neilsh/stunt-reel/issues/2559)).
+A kind-based family selects its style with `kind` and keeps `seed` as a row field.
+It may add family-specific parameters such as `front`, `style`, `features`, `paint` and `trim`; their names and values are chosen by eye, and never give a part's place or size ([#2559](https://github.com/neilsh/stunt-reel/issues/2559)).
 A blind-grade `too-close` verdict (a copy of the game shape's masses, roofs and colours) or `same-lettering` verdict (its words) fails a row; `too-close` is waived only by Neil's recorded answer, `same-lettering` by a written reason.
 
 Draft a row instead by kind and box: name what the object is, pick its pieces' kinds, place them by eye in fractions of the box, and choose each colour by eye from the prop sheet.
@@ -31,4 +32,4 @@ The [reviewer](../../.claude/agents/reviewer.md) reads the pull request body and
 ## Evidence
 
 - The rule: generator retro R2 (#2507), accepted by Neil on 2026-12-12; the sand3d tree rows measured off faces were deleted under it (PR 2526).
-- What the check of the existing families found (the `stunt-gen/` tree values and the sand3d house, tower and boat rows, now listed in `NOTICE.md` (the house rows are deleted)). _Source: [#2507 provenance check](../../work/2026-12/2507_open-model-provenance/README.md#provenance-check)._
+- What the check of the existing families found: the `stunt-gen/` tree values and the sand3d house, tower and boat rows. The house and boat rows have since been deleted; the tower values remain listed in `NOTICE.md`. _Source: [#2507 provenance check](../../work/2026-12/2507_open-model-provenance/README.md#provenance-check)._
