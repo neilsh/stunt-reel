@@ -28,7 +28,8 @@ The demo's `VAULT/` holds a complete `.FLM` + `.ALL` pair only for `INTRO` and `
 - `VAULT/` — Directory containing sample film reels (`.FLM`), takes (`.TKE`), and camera setups.
 - `DRIVER1.BIN`, `DRIVER2.BIN`, `DRIVER3.BIN` — Audio drivers.
 - `GAME.CFG`, `INSTALL.CFG`, `INSTALL.EXE` — Configuration tools.
-- `PFONT.BIN`, `VDATA.BIN` — Font and visual resources.
+- `PFONT.BIN` — The credits and dialog font.
+- `VDATA.BIN` — The AdLib timbre library ([`timbre-bank.md`](../research/formats/audio/timbre-bank.md)).
 - `SETUP.BAT`, `README.TXT` — Setup script and original release notes.
 
 ---

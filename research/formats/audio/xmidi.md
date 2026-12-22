@@ -15,7 +15,7 @@ The 29 songs themselves are catalogued in [`music-tracks.md`](music-tracks.md) a
 - **Where it ships:** `MUSIC1.*` (res index `0xC0`, 15 songs) and `MUSIC2.*` (`0xC1`, 14 songs) in `RES\`, and copied into films' `.ALL` archives.
 
 **Governing invariants:** [`[I7]`](../../../docs/SPEC.md#i7-asset-isolation--small-pure-rust-core-dependencies) (the songs are game data; no song, MIDI conversion or rendering is committed).
-**Code:** [`xmidi.rs`](../../../crates/stunt-core/src/xmidi.rs) reads a song's timbres, notes, program and controller changes and meta events (`read_song`), and parses and drops note-off, aftertouch, channel pressure, pitch bend and system exclusive.
+**Code:** [`xmidi.rs`](../../../crates/stunt-core/src/xmidi.rs) reads a song's timbres, notes, program and controller changes, pitch bend and meta events, keeping the stream order of all but the meta events (`read_song`), and parses and drops note-off, aftertouch, channel pressure and system exclusive.
 A synthetic song is built in [`test_audio_schemas.py`](../../../tests/test_audio_schemas.py).
 
 ---
