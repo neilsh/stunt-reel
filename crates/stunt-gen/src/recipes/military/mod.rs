@@ -377,8 +377,7 @@ mod tests {
     /// The 0x3E4E stationary fortress gun row.
     const EMPLACED_ROW: &str = r#"{ kind = "emplaced_gun", paint = "grey" }"#;
     /// The 0x3E0C catapult carriage row.
-    const CATAPULT_BASE_ROW: &str =
-        r#"{ kind = "catapult_base", paint = "black", trim = "olive" }"#;
+    const CATAPULT_BASE_ROW: &str = r#"{ kind = "catapult_base", paint = "olive", trim = "tan" }"#;
     /// The 0x3E0D catapult arm row.
     const CATAPULT_ARM_ROW: &str =
         r#"{ kind = "catapult_arm", paint = "olive", trim = "black", front = "w" }"#;

@@ -559,44 +559,62 @@ pub(super) fn launcher_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budg
         for z in [0.08, 0.24] {
             m.try_add(budget, wheel::axle(b, z, wheel, swatch::TYRE, swatch::GREY));
         }
-        for x in [0.32, 0.68] {
+        // The rocket rack lies on the trailer, hinged near its middle and tilted up toward the
+        // tail, its free end a block of rocket cells.
+        let pivot = b.point_at([0.5, 0.24, 0.64]);
+        let rack_len = 0.36 * b.length();
+        let rack_thick = 0.12 * b.height();
+        let (rx0, rx1) = (at(b, 0, 0.20), at(b, 0, 0.80));
+        let hinge = Frame::rotate_deg(Axis::X, 9.0).then(Frame::translate(pivot));
+        let Some(rack_box) = Box3::try_new([rx0, 0.0, -rack_len], [rx1, rack_thick, 0.0]).ok()
+        else {
+            return;
+        };
+        let mut rack = Model::new();
+        for (index, side) in taper_sides([0.0; 4], true).iter().enumerate() {
+            if index != 2 {
+                rack.add(
+                    in_box(side.clone(), rack_box),
+                    swatch::GREY.darker(0.20),
+                    Look::Flat,
+                );
+            }
+        }
+        m.try_add(budget, rack.apply(hinge));
+        let end = FaceFrame {
+            o: [rx1, 0.0, -rack_len],
+            u: [-(rx1 - rx0), 0.0, 0.0],
+            v: [0.0, rack_thick, 0.0],
+        };
+        let cells = bands::paint(
+            &end,
+            paint.darker(0.45),
+            &bands::checks(&[swatch::BLACK, paint.darker(0.45)], 4, 2),
+        );
+        m.try_add(budget, cells.apply(hinge));
+        // The rockets' backs show as stripes along the rack's top.
+        let top = FaceFrame {
+            o: [rx0, rack_thick, -rack_len],
+            u: [0.0, 0.0, rack_len],
+            v: [rx1 - rx0, 0.0, 0.0],
+        };
+        let rockets = bands::paint(
+            &top,
+            swatch::GREY.darker(0.20),
+            &bands::checks(&[swatch::ROCK, swatch::GREY.darker(0.40)], 1, 8),
+        );
+        m.try_add(budget, rockets.apply(hinge));
+        for x in [0.30, 0.70] {
             share_rod(
                 m,
                 budget,
                 site,
                 b,
-                [[x, 0.20, 0.10], [x, 0.40, 0.30]],
-                0.032 * b.width(),
-                paint,
-            );
-            share_rod(
-                m,
-                budget,
-                site,
-                b,
-                [[x, 0.40, 0.30], [x, 0.70, 0.72]],
-                0.032 * b.width(),
-                paint,
+                [[x, 0.22, 0.46], [x, 0.30, 0.64]],
+                0.02 * b.width(),
+                swatch::CHROME,
             );
         }
-        share_rod(
-            m,
-            budget,
-            site,
-            b,
-            [[0.32, 0.40, 0.30], [0.68, 0.40, 0.30]],
-            0.026 * b.width(),
-            paint,
-        );
-        share_rod(
-            m,
-            budget,
-            site,
-            b,
-            [[0.32, 0.70, 0.72], [0.68, 0.70, 0.72]],
-            0.026 * b.width(),
-            paint,
-        );
     }
 }
 
@@ -1213,11 +1231,26 @@ pub(super) fn catapult_base(p: &Params, site: &Site, b: Box3, budget: &mut Budge
             wheel::axle(b, z, wheel, swatch::BLACK, wood.darker(0.15)),
         );
     }
-    if let Some(deck) = share_box(b, [0.20, 0.22, 0.02], [0.80, 0.34, 0.98]) {
+    if let Some(deck) = share_box(b, [0.20, 0.22, 0.02], [0.80, 0.34, 0.84]) {
         add_box(m, budget, deck, frame);
     }
     if let Some(seat) = share_box(b, [0.24, 0.34, 0.50], [0.76, 0.44, 0.66]) {
         add_box(m, budget, seat, wood.darker(0.10));
+    }
+    // A draw pole stands out ahead of the deck, and two low side rails run along it.
+    share_rod(
+        m,
+        budget,
+        site,
+        b,
+        [[0.5, 0.28, 0.80], [0.5, 0.30, 1.0]],
+        0.03 * b.height(),
+        wood.darker(0.20),
+    );
+    for x in [0.20, 0.80] {
+        if let Some(rail) = share_box(b, [x - 0.03, 0.34, 0.02], [x + 0.03, 0.40, 0.84]) {
+            add_box(m, budget, rail, wood.darker(0.35));
+        }
     }
     for (lo, hi) in [(0.22, 0.38), (0.62, 0.78)] {
         tapered_box(

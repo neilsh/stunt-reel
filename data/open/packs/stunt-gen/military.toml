@@ -18,11 +18,11 @@ id = 0x3E0B
 recipe = "military"
 params = { kind = "cannon", paint = "black", trim = "tan" }
 
-# Medieval catapult carriage: an iron frame on two axles under a posted wooden cradle.
+# Medieval catapult carriage: an olive frame with a draw pole and side rails on two axles under a posted wooden cradle.
 [[recipe]]
 id = 0x3E0C
 recipe = "military"
-params = { kind = "catapult_base", paint = "black", trim = "olive" }
+params = { kind = "catapult_base", paint = "olive", trim = "tan" }
 
 # Medieval catapult throwing arm: a plank with a pivot block and a dark bucket plate at its west end.
 [[recipe]]
