@@ -13,6 +13,7 @@ use std::panic::{AssertUnwindSafe, catch_unwind};
 use common::rng::{XorShift64, mutate};
 use stunt_core::anchor::parse_anchor_table;
 use stunt_core::font::PFont;
+use stunt_core::gtl::TimbreBank;
 use stunt_core::set::SetFile;
 use stunt_core::sod::decode_collision;
 use stunt_core::sprite::SpriteImage;
@@ -86,6 +87,10 @@ fn exercise_xmidi(buf: &[u8], _: &mut XorShift64) {
     let mut item = vec![3];
     item.extend_from_slice(buf);
     drop(read_song(&item));
+}
+
+fn exercise_gtl(buf: &[u8], _: &mut XorShift64) {
+    drop(TimbreBank::parse(buf));
 }
 
 /// Runs `call` on `ITERATIONS` random buffers whose length `len` picks from the iteration.
@@ -281,4 +286,17 @@ fn xmidi_mutated_songs_never_panic() {
     read_song(&a).unwrap();
     read_song(&b).unwrap();
     mutated_never_panics("read_song", 0x31D1_0A7E, &[&a, &b], exercise_xmidi);
+}
+
+#[test]
+fn timbre_library_random_bytes_never_panic() {
+    random_never_panics("TimbreBank::parse", 0x6_71, any_len, exercise_gtl);
+}
+
+#[test]
+fn timbre_library_mutations_never_panic() {
+    let mut a = vec![1, 0, 8, 0, 0, 0, 0xFF, 0xFF, 14, 0];
+    a.extend_from_slice(&[0; 12]);
+    TimbreBank::parse(&a).unwrap();
+    mutated_never_panics("TimbreBank::parse", 0x671_0A7E, &[&a], exercise_gtl);
 }
