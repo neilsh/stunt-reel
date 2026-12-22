@@ -3,7 +3,7 @@
 The skills speak in terms of canonical triage roles.
 This file maps those roles to the actual label strings used in this repo's issue tracker.
 Every name is prefixed — `status:`, `priority:`, `type:`, `env:`, `area:`, `model-tier:` or `model-context:` — and the canonical catalog (names, hex colors, descriptions) lives in [`python/scripts/labels.py`](../../python/scripts/labels.py).
-Run `mise run labels -- sync` (`--apply` to write) to synchronize GitHub repository labels with that catalog.
+Run `mise run labels -- sync` (`--yes` to write) to synchronize GitHub repository labels with that catalog.
 Run `mise run labels -- audit` to report open issues whose labels drift from the invariants in this file and [issue-tracker.md](issue-tracker.md).
 
 Priority claims the warm urgency arc at high saturation (`#B60205` red, `#D93F0B` orange, `#DBAB09` amber) plus muted gray (`#6E7781`) for low intensity.

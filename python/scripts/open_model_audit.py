@@ -617,7 +617,7 @@ def _draw_command(args: argparse.Namespace) -> int:
                 str(TILE),
                 "--seed",
                 str(batch["seed"]),
-                "--out-dir",
+                "--out",
                 str(coordinator),
             ]
             for option, value in (("--archive", args.archive), ("--sidata", args.sidata)):

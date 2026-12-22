@@ -31,6 +31,9 @@ const STEEL: Colour = swatch::DARK_RED;
 /// The onramp banks.
 const BANK: Colour = Colour::rgb(50, 98, 46);
 
+/// The hills' greens other than `swatch::GRASS`.
+pub(super) const GREENS: [Colour; 5] = [KNOLL, OUTER, FLANK, CROWN, BANK];
+
 /// The hills' shoulders, the road's surface and the onramp's surface, height shares.
 const SHOULDER: f32 = 0.74;
 const SURFACE: f32 = 0.78;

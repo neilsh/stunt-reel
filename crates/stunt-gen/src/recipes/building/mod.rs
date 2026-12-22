@@ -72,8 +72,6 @@ pub enum Kind {
     CityBlock,
     /// A compound: several separate blocks on a shared lot.
     Compound,
-    /// A pad: a flat apron, slab or platform with a low block or shed on it.
-    Pad,
     /// A station: a low hall with a canopy or a small control tower.
     Station,
     /// A hospital: a white slab with a wing and an H sign.
@@ -392,7 +390,6 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Tower => block::tower(f, site, &mut r),
         Kind::CityBlock => block::city_block(f, site, &mut r),
         Kind::Compound => block::compound(f, site, &mut r),
-        Kind::Pad => block::pad(f, site, &mut r),
         Kind::Station => block::station(f, site, &mut r),
         Kind::Hospital => block::hospital(f, site, &mut r),
         Kind::Barn => gabled::barn(f, site, &mut r),
@@ -1195,6 +1192,7 @@ fn warehouse(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
             yard.wall = Some(ROAD);
             yard.roof_colour = Some(ASPHALT);
             yard.storeys = Some(0);
+            yard.open_ground = true;
             for (u0, u1) in [(0.0, 0.35), (0.35, 0.65), (0.65, 1.0)] {
                 let mut shed = mass(f, [u0, 0.5, u1, 1.0], 0.95);
                 shed.y0 = 0.05;
@@ -1592,7 +1590,7 @@ mod tests {
         r#"{ kind = "castle", style = "classical", features = ["twin_towers", "clock"] }"#,
     ];
 
-    const KINDS: [Kind; 44] = [
+    const KINDS: [Kind; 43] = [
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
@@ -1603,7 +1601,6 @@ mod tests {
         Kind::Tower,
         Kind::CityBlock,
         Kind::Compound,
-        Kind::Pad,
         Kind::Station,
         Kind::Hospital,
         Kind::Barn,

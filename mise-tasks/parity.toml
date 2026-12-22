@@ -46,7 +46,7 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [frame]
 depends = ["ensure"]
-description = "[parity] Render film ticks in one process per look and write each beside its reference capture frame (mise run frame -- (--film intro | --flm PATH [--open-models]) --ticks 48,92,1009 [--look mode13h|modern|both] [--crop x0,y0,x1,y1] [--scale N] [--no-build] [--software-only] [--var DBG_X=0,1] [-- <modern-look flags>]; --var draws one panel per value after the capture)"
+description = "[parity] Render film ticks in one process per look and write each beside its reference capture frame (mise run frame -- --film (intro | PATH [--open-models]) --ticks 48,92,1009 [--look mode13h|modern|both] [--crop x0,y0,x1,y1] [--scale N] [--no-build] [--software-only] [--var DBG_X=0,1] [-- <modern-look flags>]; --var draws one panel per value after the capture)"
 run = "uv run python python/scripts/parity_frame.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
@@ -58,13 +58,13 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [batch-parity]
 depends = ["ensure"]
-description = "[parity] Batch parity survey: every distinct corpus film through archive, capture, render and score, resumable from a ledger (mise run batch-parity -- [--only SLUG,...] [--limit N] [--stages archive,capture,render,score] [--retry-errors] [--summary] [--skip SLUG,...] [--jobs N] [--max-renders N] [--min-free-gb GB] [--archive-timeout S] [--capture-timeout S] [--data-root DIR] [--software-only] [--community-evidence])"
+description = "[parity] Batch parity survey: every distinct corpus film through archive, capture, render and score, resumable from a ledger (mise run batch-parity -- [--films SLUG,...] [--limit N] [--stages archive,capture,render,score] [--retry-errors] [--summary] [--skip SLUG,...] [--jobs N] [--max-renders N] [--min-free-gb GB] [--archive-timeout S] [--capture-timeout S] [--data-root DIR] [--software-only] [--community-evidence])"
 run = "uv run python python/scripts/batch_parity.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [community-parity]
 depends = ["ensure"]
-description = "[parity] Community pixel parity inventory, candidate collector and advisory comparator (#2624): mise run community-parity -- --data-root DIR inventory|collect --out FILE|compare --baseline FILE --candidate FILE [--mode pixel|open-model] [--only SLUG,...]; compare flags |delta SSIM| >= 0.002 for manual review (advisory, not a CI gate)"
+description = "[parity] Community pixel parity inventory, candidate collector and advisory comparator (#2624): mise run community-parity -- --data-root DIR inventory|collect --out FILE|compare --baseline FILE --candidate FILE [--mode pixel|open-model] [--films SLUG,...]; compare flags |delta SSIM| >= 0.002 for manual review (advisory, not a CI gate)"
 run = "uv run python python/scripts/community_parity.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 

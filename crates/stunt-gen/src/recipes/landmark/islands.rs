@@ -146,6 +146,7 @@ pub(super) fn alcatraz(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
     );
     let knoll = ellipse([0.42, 0.90], [0.19, 0.085], 10);
     add_tier(m, budget, b, &knoll, [SLOPE_TOP, SUMMIT], [1.0, 0.4], scrub);
+    m.ground(GroundKind::Grass, |c| c == scrub.0);
     lighthouse(b, [0.42, 0.90], SUMMIT, budget, m);
     // The cell house: a long three-storey block under a shallow grey skylight roof.
     add_box(
@@ -285,4 +286,5 @@ pub(super) fn alcatraz(b: Box3, far: bool, budget: &mut Budget, m: &mut Model) {
             swatch::GRASS,
         );
     }
+    m.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
 }

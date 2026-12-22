@@ -134,7 +134,7 @@ generator = "flat:plan:grey@0-48,0-48:none@p0,16/48,24/0,32:edge@0,2-48,2:edge@0
 
 [[prop]]
 id = 0x0458
-generator = "flat:road:diag2"
+generator = "flat:plan:grey@p0,0/48,0/48,48/30,30/36,24/42,6/24,12/18,18:none@p24,3/42,3/24,9:none@p45,6/45,24/39,24"
 
 [[prop]]
 id = 0x04AD

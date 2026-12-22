@@ -91,7 +91,7 @@ mise run ab -- --out work/2026-11/<issue>_<slug> --name two-builds     --variant
   During each timed run it samples every 0.25 s the CPU time of the machine and of the render, and records the rest, the share other processes used, as the row's `other_load`; a run over `--max-load` is kept in the CSV and the timing stops after it.
   Warm-up runs pass none of these checks.
   Other processes' load slows a lavapipe loop: on Span B, 8 spinning processes on the 16-thread laptop raised the median `19.3%`, and one run at `10.3%` other load ran `16.3%` slower than the slowest of the four quiet runs before it (`[Bounded Observation]`, `#1018`, [the timing-noise note](../../research/render-perf/lavapipe-timing-noise.md#1-one-binary-against-itself-on-span-b-1004-1018)).
-  `--force` skips all three checks.
+  `--allow-busy` skips all three checks.
 * **Output.**
   `<out>/<name>.csv` has one row per run: the cell, round, position in the round, variant, loop and wall ms (the loop from `--report-timing`, the wall from the runner's stopwatch), the `frames`, `layers`, `palettes` and `shapes` hashes, the adapter's name and class, and `other_load`.
   `<out>/<name>-summary.md` has, per cell, each variant's loop median, minimum, range, change against the baseline's median, "faster in N of M" rounds (a strictly smaller loop in the same round), the wall median, the largest `other_load` of its runs, and whether its stores match the baseline's.
