@@ -28,7 +28,7 @@ OPEN = REPO_ROOT / "data/open"
 #: Each family's generator names: a prop whose generator is one of these, or starts with one
 #: followed by ":", belongs to the family.
 FAMILIES: dict[str, tuple[str, ...]] = {
-    "car": ("vehicle:sports", "vehicle:van", "vehicle:pickup", "vehicle:limo", "vehicle:sedan"),
+    "car": ("vehicle:sports", "vehicle:van", "vehicle:limo", "vehicle:sedan"),
     "tower": ("building:tower",),
 }
 

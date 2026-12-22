@@ -1,12 +1,5 @@
 # The remaining car-family rows: templates/car.py draws each id (docs/howto/write-a-sand3d-family-template.md).
 
-# military Humvee, desert camouflage, roof gun
-[[row]]
-id = 0x3E13
-program = "templates/car.py"
-entry = "car"
-params = { seed = 15891, style = "suv", body = "#b89a62", camo = "#5a6a3a", roof_item = "gun" }
-
 # blue open-wheel racer; assigned to #2523
 [[row]]
 id = 0x4145

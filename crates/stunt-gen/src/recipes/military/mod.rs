@@ -1,0 +1,846 @@
+//! Ground vehicles and guns in the military catalog (#2524), built with their nose on `+z` in
+//! the box's own orientation.
+//!
+//! A row names the kind, its paint and trim, the side its front faces and its features.
+//! The recipe decides every size and place inside the box.
+//! Pieces are spent in table order, so a short budget drops the later pieces first.
+
+mod armour;
+
+use serde::Deserialize;
+
+use crate::parts::body;
+use crate::parts::paint::Paint;
+use crate::prelude::*;
+use crate::solid::Solid;
+
+/// The military recipe.
+#[derive(Clone, Copy, Debug)]
+pub struct Military;
+
+/// Which military vehicle a row names.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Kind {
+    /// A desert-camouflage 4x4 with a cabin and, with `roof_gun`, a gun ring and gun.
+    Humvee,
+    /// An eight-wheeled armoured car with a low, sloped hull.
+    ArmouredCar,
+    /// A tracked tank hull with a turret and long gun.
+    Tank,
+    /// A turretless tracked hull: painted tracks, a sloped hull and a striped deck.
+    TankHull,
+    /// A standalone turret on a ring, with hatch and gun.
+    Turret,
+    /// A low tracked personnel carrier, optionally carrying a small turret.
+    Apc,
+    /// A tracked self-propelled howitzer with an elevated barrel and rear spade.
+    SpGun,
+    /// A field gun on a split trail and two wheels.
+    TowedGun,
+    /// An older wheeled cannon with solid dark wheels and wooden trail.
+    Cannon,
+    /// A launcher truck: a low cab-over chassis carrying a hinged rocket rack.
+    LauncherTruck,
+    /// A tracked vehicle carrying a six-cell launcher rack.
+    TrackedLauncher,
+    /// A stationary fortress gun on a base plate with a crew booth.
+    EmplacedGun,
+    /// A medieval catapult's wheeled carriage with a posted cradle.
+    CatapultBase,
+    /// A medieval catapult's throwing arm with a basket at the nose and a counterweight at the tail.
+    CatapultArm,
+}
+
+/// What a military row adds to its kind.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Feature {
+    /// The humvee's roof gun ring and gun.
+    RoofGun,
+    /// Blotches of two darker shades over the vehicle's paint.
+    Camo,
+    /// The launcher truck's rack raised toward the nose; absent lays it flat on the bed.
+    RackRaised,
+    /// A turret ring and faceted roof on the armoured-car base variant.
+    Base,
+    /// A red bar wrapping over the rear edge of a tank turret.
+    Mark,
+    /// A second barrel beside the tank's main gun.
+    TwinGun,
+    /// A small turret and short gun on an APC.
+    Turret,
+    /// Two angled shield panels on a towed gun.
+    Shield,
+    /// Two missiles carried on a launcher truck.
+    Pods,
+    /// A two-axle trailer carrying an erector rail.
+    TrailerRail,
+    /// Two raised cab blocks at an armoured carrier's nose corners.
+    SplitCab,
+    /// A missile lying along an armoured carrier's centre line.
+    Missile,
+}
+
+/// What a military row says.
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
+#[serde(deny_unknown_fields)]
+pub struct Params {
+    /// Which vehicle it is.
+    pub kind: Kind,
+    /// The vehicle's paint.
+    pub paint: Paint,
+    /// The second colour, where the kind uses one; defaults to `paint`.
+    #[serde(default)]
+    pub trim: Option<Paint>,
+    /// The side the nose faces; the longer horizontal side when absent.
+    #[serde(default)]
+    pub front: Option<Side>,
+    /// What the vehicle carries.
+    #[serde(default)]
+    pub features: Vec<Feature>,
+}
+
+/// A flat face to blotch: a vertical side face on the plane `x = plane` facing `outward`
+/// (`+1` or `-1`), or, with `up`, a level face on the plane `y = plane` facing up.
+///
+/// `along` is its `z` span in metres and `span` its `y` span (a side face) or `x` span (a
+/// level face); `cols` by `rows` is its grid of cells, `cols` along `along`.
+struct Panel {
+    plane: f32,
+    outward: f32,
+    up: bool,
+    along: [f32; 2],
+    span: [f32; 2],
+    cols: usize,
+    rows: usize,
+}
+
+/// One camouflage slab: its `[z0, y0, z1, y1]` rectangle on its panel and its model.
+#[cfg_attr(
+    not(test),
+    expect(
+        dead_code,
+        reason = "panel and rect are read by the camo tests, which prove the slabs do not overlap"
+    )
+)]
+struct Slab {
+    panel: usize,
+    rect: [f32; 4],
+    model: Model,
+}
+
+/// The paint and trim colours of `p`: trim defaults to paint.
+fn colours(p: &Params) -> (Colour, Colour) {
+    let paint = p.paint.colour();
+    (paint, p.trim.unwrap_or(p.paint).colour())
+}
+
+/// Whether `p` carries `feature`.
+fn has(p: &Params, feature: Feature) -> bool {
+    p.features.contains(&feature)
+}
+
+/// The camouflage patches of `panels`, one irregular triangle per kept grid cell.
+///
+/// Each patch is a triangular plate inside its own cell, one cell edge as its base and its
+/// apex anywhere on the opposite side, so no two patches of a panel overlap and none is a
+/// box: the blotches read as angular splinters in a desert scheme.
+/// A patch sinks `thick` metres into the face and stands proud of it by `proud` metres, so no
+/// face of a patch shares a plane with the face it blotches.
+/// Colours alternate between a darker shade of the paint and olive drab by cell.
+fn camo_slabs(panels: &[Panel], paint: Colour, rng: &mut Rng, thick: f32, proud: f32) -> Vec<Slab> {
+    camo_slabs_with_slope(panels, paint, rng, thick, proud, None)
+}
+
+/// The camouflage patches of `panels`, sheared to follow a side face whose x changes with y.
+fn camo_slabs_with_slope(
+    panels: &[Panel],
+    paint: Colour,
+    rng: &mut Rng,
+    thick: f32,
+    proud: f32,
+    slope: Option<(f32, f32)>,
+) -> Vec<Slab> {
+    let mut out = Vec::new();
+    for (panel_index, panel) in panels.iter().enumerate() {
+        let cell_z = (panel.along[1] - panel.along[0]) / panel.cols.max(1) as f32;
+        let cell_y = (panel.span[1] - panel.span[0]) / panel.rows.max(1) as f32;
+        if cell_z <= 0.0 || cell_y <= 0.0 {
+            continue;
+        }
+        for row in 0..panel.rows.max(1) {
+            for col in 0..panel.cols.max(1) {
+                if rng.chance(0.1) {
+                    continue;
+                }
+                // Vary the size and placement within the cell so the paint does not form a
+                // regular grid. The margins keep neighbouring patches apart.
+                let patch_z = cell_z * rng.range(0.82, 0.98);
+                let patch_y = cell_y * rng.range(0.82, 0.98);
+                let cell_z0 = panel.along[0] + col as f32 * cell_z;
+                let cell_y0 = panel.span[0] + row as f32 * cell_y;
+                let (cz0, cy0) = (
+                    cell_z0 + rng.range(0.0, cell_z - patch_z),
+                    cell_y0 + rng.range(0.0, cell_y - patch_y),
+                );
+                let (cz1, cy1) = (cz0 + patch_z, cy0 + patch_y);
+                // The base along one of the four edges (its ends pulled in at random), the
+                // apex on the opposite edge, as (y, z) points.
+                let near = rng.range(0.0, 0.2);
+                let far = rng.range(0.8, 1.0);
+                let apex = rng.range(0.1, 0.9);
+                let lerp = |a: f32, b: f32, t: f32| a + (b - a) * t;
+                let edge = 2 * usize::from(rng.chance(0.5)) + usize::from(rng.chance(0.5));
+                let points = match edge {
+                    0 => [
+                        [cy0, lerp(cz0, cz1, near)],
+                        [cy0, lerp(cz0, cz1, far)],
+                        [cy1, lerp(cz0, cz1, apex)],
+                    ],
+                    1 => [
+                        [cy1, lerp(cz0, cz1, near)],
+                        [cy1, lerp(cz0, cz1, far)],
+                        [cy0, lerp(cz0, cz1, apex)],
+                    ],
+                    2 => [
+                        [lerp(cy0, cy1, near), cz0],
+                        [lerp(cy0, cy1, far), cz0],
+                        [lerp(cy0, cy1, apex), cz1],
+                    ],
+                    _ => [
+                        [lerp(cy0, cy1, near), cz1],
+                        [lerp(cy0, cy1, far), cz1],
+                        [lerp(cy0, cy1, apex), cz0],
+                    ],
+                };
+                let (d0, d1) = if panel.outward > 0.0 {
+                    (panel.plane - thick, panel.plane + proud)
+                } else {
+                    (panel.plane - proud, panel.plane + thick)
+                };
+                let axis = if panel.up { Axis::Y } else { Axis::X };
+                let Ok(profile) = Profile::poly(&points) else {
+                    continue;
+                };
+                let Ok(mut plate) = Solid::extrude(&profile, axis, d0..d1, Caps::Both) else {
+                    continue;
+                };
+                if let Some((anchor_y, dx_dy)) = slope.filter(|_| !panel.up) {
+                    for vertex in &mut plate.verts {
+                        vertex[0] += dx_dy * (vertex[1] - anchor_y);
+                    }
+                }
+                let ink = if rng.chance(0.5) {
+                    paint.darker(0.35)
+                } else {
+                    swatch::OLIVE_DRAB
+                };
+                let mut model = Model::new();
+                model.add(plate, ink, Look::Flat);
+                out.push(Slab {
+                    panel: panel_index,
+                    rect: [cz0, cy0, cz1, cy1],
+                    model,
+                });
+            }
+        }
+    }
+    out
+}
+
+impl Recipe for Military {
+    const NAME: &'static str = "military";
+    // The launcher truck's core at the 8-facet tier this budget selects (site.detail):
+    // chassis 12 tris + cab about 36 + five axles of 128 tris each (two 8-side wheels at
+    // 4*8-4 = 28 tris a rod, tyre and hub, plus a 16-tri axle rod) + rack 12 is about 700.
+    const FLOOR: u32 = 700;
+    const FIT: FitMode = FitMode::Stretch;
+    type Params = Params;
+
+    fn build(p: &Params, site: &Site, m: &mut Model) {
+        let (local_size, frame) = body::heading(site.size, p.front);
+        let Ok(local_box) = Box3::from_size(local_size) else {
+            return;
+        };
+        let mut budget = site.budget();
+        let mut local = Model::new();
+        match p.kind {
+            Kind::Humvee => armour::humvee(p, site, local_box, &mut budget, &mut local),
+            Kind::ArmouredCar => {
+                armour::armoured_car(p, site, local_box, &mut budget, &mut local);
+            }
+            Kind::Tank => armour::tank(p, site, local_box, &mut budget, &mut local),
+            Kind::TankHull => armour::tank_hull(p, site, local_box, &mut budget, &mut local),
+            Kind::Turret => armour::turret(p, site, local_box, &mut budget, &mut local),
+            Kind::Apc => armour::apc(p, site, local_box, &mut budget, &mut local),
+            Kind::SpGun => armour::sp_gun(p, site, local_box, &mut budget, &mut local),
+            Kind::TowedGun => armour::towed_gun(p, site, local_box, &mut budget, &mut local),
+            Kind::Cannon => armour::cannon(p, site, local_box, &mut budget, &mut local),
+            Kind::LauncherTruck => {
+                armour::launcher_truck(p, site, local_box, &mut budget, &mut local);
+            }
+            Kind::TrackedLauncher => {
+                armour::tracked_launcher(p, site, local_box, &mut budget, &mut local);
+            }
+            Kind::EmplacedGun => {
+                armour::emplaced_gun(p, site, local_box, &mut budget, &mut local);
+            }
+            Kind::CatapultBase => {
+                armour::catapult_base(p, site, local_box, &mut budget, &mut local);
+            }
+            Kind::CatapultArm => {
+                armour::catapult_arm(p, site, local_box, &mut budget, &mut local);
+            }
+        }
+        m.place(&local, frame);
+    }
+
+    fn check(p: &Params) -> Result<(), RecipeError> {
+        let mut seen: Vec<Feature> = Vec::new();
+        for feature in &p.features {
+            if seen.contains(feature) {
+                return Err(RecipeError::invalid("a feature is given twice"));
+            }
+            seen.push(*feature);
+        }
+        let misplaced = |feature: Feature, only: Kind, name: &str| {
+            if p.kind != only && has(p, feature) {
+                return Some(RecipeError::invalid(format!(
+                    "{name} is only for the {only_name}",
+                    only_name = match only {
+                        Kind::Humvee => "humvee",
+                        Kind::ArmouredCar => "armoured_car",
+                        Kind::Tank => "tank",
+                        Kind::TankHull => "tank_hull",
+                        Kind::Turret => "turret",
+                        Kind::Apc => "apc",
+                        Kind::SpGun => "sp_gun",
+                        Kind::TowedGun => "towed_gun",
+                        Kind::Cannon => "cannon",
+                        Kind::LauncherTruck => "launcher_truck",
+                        Kind::TrackedLauncher => "tracked_launcher",
+                        Kind::EmplacedGun => "emplaced_gun",
+                        Kind::CatapultBase => "catapult_base",
+                        Kind::CatapultArm => "catapult_arm",
+                    }
+                )));
+            }
+            None
+        };
+        if let Some(err) = misplaced(Feature::RoofGun, Kind::Humvee, "roof_gun") {
+            return Err(err);
+        }
+        if let Some(err) = misplaced(Feature::RackRaised, Kind::LauncherTruck, "rack_raised") {
+            return Err(err);
+        }
+        for (feature, only, name) in [
+            (Feature::Base, Kind::ArmouredCar, "base"),
+            (Feature::SplitCab, Kind::ArmouredCar, "split_cab"),
+            (Feature::Missile, Kind::ArmouredCar, "missile"),
+            (Feature::Mark, Kind::Tank, "mark"),
+            (Feature::TwinGun, Kind::Tank, "twin_gun"),
+            (Feature::Turret, Kind::Apc, "turret"),
+            (Feature::Shield, Kind::TowedGun, "shield"),
+            (Feature::Pods, Kind::LauncherTruck, "pods"),
+            (Feature::TrailerRail, Kind::LauncherTruck, "trailer_rail"),
+        ] {
+            if let Some(err) = misplaced(feature, only, name) {
+                return Err(err);
+            }
+        }
+        if has(p, Feature::RackRaised) && has(p, Feature::Pods) {
+            return Err(RecipeError::invalid(
+                "rack_raised and pods describe different launcher truck loads",
+            ));
+        }
+        if has(p, Feature::Pods) && has(p, Feature::TrailerRail) {
+            return Err(RecipeError::invalid(
+                "pods and trailer_rail describe different launcher truck loads",
+            ));
+        }
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::testing::{CheckOpts, check_recipe, recipe_case};
+    use stunt_core::world::OpenModelMesh;
+
+    /// The 0x3E13 humvee row.
+    const HUMVEE_ROW: &str =
+        r#"{ kind = "humvee", paint = "desert", features = ["roof_gun", "camo"] }"#;
+    /// The 0x3E1C launcher truck row.
+    const LAUNCHER_ROW: &str =
+        r#"{ kind = "launcher_truck", paint = "desert", features = ["rack_raised", "camo"] }"#;
+    /// The 0x3E2A tank hull row.
+    const HULL_ROW: &str = r#"{ kind = "tank_hull", paint = "brown", trim = "olive" }"#;
+    /// The 0x3E4E stationary fortress gun row.
+    const EMPLACED_ROW: &str = r#"{ kind = "emplaced_gun", paint = "grey" }"#;
+    /// The 0x3E0C catapult carriage row.
+    const CATAPULT_BASE_ROW: &str = r#"{ kind = "catapult_base", paint = "olive", trim = "tan" }"#;
+    /// The 0x3E0D catapult arm row.
+    const CATAPULT_ARM_ROW: &str =
+        r#"{ kind = "catapult_arm", paint = "olive", trim = "black", front = "w" }"#;
+
+    /// Params of a row with `kind`, no trim or front, and `features`.
+    fn row(kind: Kind, features: &[Feature]) -> Params {
+        Params {
+            kind,
+            paint: Paint::Desert,
+            trim: None,
+            front: None,
+            features: features.to_vec(),
+        }
+    }
+
+    /// The mesh of `params` built directly at `size` with `budget` triangles.
+    fn mesh_of(params: &Params, size: [f32; 3], budget: u32, fit: FitMode) -> OpenModelMesh {
+        let site = Site {
+            size,
+            seed: 0,
+            budget,
+        };
+        let mut m = Model::new();
+        Military::build(params, &site, &mut m);
+        m.finish_with(size, fit)
+    }
+
+    /// The least and greatest corners of `mesh`.
+    fn extents(mesh: &OpenModelMesh) -> ([f32; 3], [f32; 3]) {
+        let mut lo = [f32::INFINITY; 3];
+        let mut hi = [f32::NEG_INFINITY; 3];
+        for (corners, _) in &mesh.triangles {
+            for p in corners {
+                for axis in 0..3 {
+                    lo[axis] = lo[axis].min(p[axis]);
+                    hi[axis] = hi[axis].max(p[axis]);
+                }
+            }
+        }
+        (lo, hi)
+    }
+
+    #[test]
+    fn military_fills_its_box_within_its_budget() {
+        let cases = [
+            recipe_case::<Params>(
+                "armoured-car-05FB",
+                r#"{ kind = "armoured_car", paint = "olive", features = ["split_cab", "missile"] }"#,
+            ),
+            recipe_case::<Params>(
+                "field-gun-3E05",
+                r#"{ kind = "towed_gun", paint = "tan", features = ["shield"] }"#,
+            ),
+            recipe_case::<Params>(
+                "cannon-3E0B",
+                r#"{ kind = "cannon", paint = "black", trim = "tan" }"#,
+            ),
+            recipe_case::<Params>("emplaced-gun-3E4E", EMPLACED_ROW),
+            recipe_case::<Params>("catapult-base-3E0C", CATAPULT_BASE_ROW),
+            recipe_case::<Params>("catapult-arm-3E0D", CATAPULT_ARM_ROW),
+            recipe_case::<Params>("humvee-3E13", HUMVEE_ROW),
+            recipe_case::<Params>(
+                "launcher-truck-3E1B",
+                r#"{ kind = "launcher_truck", paint = "desert", features = ["camo"] }"#,
+            ),
+            recipe_case::<Params>("launcher-truck-3E1C", LAUNCHER_ROW),
+            recipe_case::<Params>(
+                "tank-hull-3E1E",
+                r#"{ kind = "tank_hull", paint = "olive" }"#,
+            ),
+            recipe_case::<Params>(
+                "turret-3E1F",
+                r#"{ kind = "turret", paint = "desert", trim = "grey" }"#,
+            ),
+            recipe_case::<Params>(
+                "armoured-car-3E20",
+                r#"{ kind = "armoured_car", paint = "olive", features = ["base", "split_cab", "missile"] }"#,
+            ),
+            recipe_case::<Params>(
+                "tank-3E28",
+                r#"{ kind = "tank", paint = "desert", features = ["mark"] }"#,
+            ),
+            recipe_case::<Params>(
+                "tank-3E29",
+                r#"{ kind = "tank", paint = "grey", features = ["twin_gun"] }"#,
+            ),
+            recipe_case::<Params>("tank-hull-3E2A", HULL_ROW),
+            recipe_case::<Params>(
+                "launcher-truck-3E32",
+                r#"{ kind = "launcher_truck", paint = "olive", features = ["pods"] }"#,
+            ),
+            recipe_case::<Params>("tank-3E33", r#"{ kind = "tank", paint = "olive" }"#),
+            recipe_case::<Params>("howitzer-3E35", r#"{ kind = "sp_gun", paint = "grey" }"#),
+            recipe_case::<Params>(
+                "launcher-truck-3E38",
+                r#"{ kind = "launcher_truck", paint = "olive", features = ["trailer_rail"] }"#,
+            ),
+            recipe_case::<Params>("apc-3E3F", r#"{ kind = "apc", paint = "brown" }"#),
+            recipe_case::<Params>(
+                "apc-3E40",
+                r#"{ kind = "apc", paint = "desert", features = ["turret"] }"#,
+            ),
+            recipe_case::<Params>(
+                "tracked-launcher-3E56",
+                r#"{ kind = "tracked_launcher", paint = "desert", features = ["camo"] }"#,
+            ),
+            recipe_case::<Params>(
+                "launcher-truck-416E",
+                r#"{ kind = "launcher_truck", paint = "olive", features = ["trailer_rail"] }"#,
+            ),
+        ];
+        check_recipe::<Military>(
+            &cases,
+            &[
+                (2093, 0),
+                (546, 0),
+                (872, 0),
+                (292, 0),
+                (60, 0),
+                (1186, 0),
+                (385, 0),
+                (879, 0),
+                (147, 0),
+                (40, 0),
+                (2093, 0),
+                (148, 0),
+                (134, 0),
+                (124, 0),
+                (2182, 0),
+                (2769, 0),
+                (3470, 0),
+                (2778, 0),
+                (1554, 0),
+                (2612, 0),
+                (914, 0),
+                (3340, 0),
+                (2778, 0),
+            ],
+            CheckOpts {
+                fit: Military::FIT,
+                // Bands-painted faces are sheets whose rims lie on neighbouring solids, and
+                // the gun tube is open at the bottom where it sits on the roof, so the
+                // whole mesh's edges cannot pair up (verified: true fails on the humvee).
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn a_humvee_is_longer_than_wide_and_its_wheels_touch_the_ground() {
+        let params = row(Kind::Humvee, &[Feature::RoofGun, Feature::Camo]);
+        let size = [0.86, 1.03, 2.2];
+        let mesh = mesh_of(&params, size, 2000, FitMode::Exact);
+        let (lo, hi) = extents(&mesh);
+        let (width, length) = (hi[0] - lo[0], hi[2] - lo[2]);
+        assert!(length > width, "humvee is {width} wide and {length} long");
+        assert!(
+            lo[1].abs() <= 1e-3,
+            "humvee's lowest corner is at {}",
+            lo[1]
+        );
+    }
+
+    #[test]
+    fn tracks_touch_the_ground() {
+        let params = Params {
+            kind: Kind::TankHull,
+            paint: Paint::Brown,
+            trim: Some(Paint::Olive),
+            front: None,
+            features: Vec::new(),
+        };
+        let mesh = mesh_of(&params, [1.22, 0.55, 1.83], 1240, FitMode::Exact);
+        let (lo, _) = extents(&mesh);
+        assert!(lo[1].abs() <= 1e-3, "hull's lowest corner is at {}", lo[1]);
+    }
+
+    #[test]
+    fn a_raised_rack_rises_toward_the_nose() {
+        let size = [0.96, 3.64, 6.36];
+        let raised = row(Kind::LauncherTruck, &[Feature::RackRaised, Feature::Camo]);
+        let stowed = row(Kind::LauncherTruck, &[Feature::Camo]);
+        let raised_mesh = mesh_of(&raised, size, 2000, FitMode::Exact);
+        let stowed_mesh = mesh_of(&stowed, size, 2000, FitMode::Exact);
+        let pivot_z = -size[2] / 2.0 + 0.20 * size[2];
+        let mut top = f32::NEG_INFINITY;
+        let mut top_z = f32::NEG_INFINITY;
+        for (corners, _) in &raised_mesh.triangles {
+            for p in corners {
+                if p[1] > top {
+                    top = p[1];
+                    top_z = p[2];
+                }
+            }
+        }
+        let top_share = top / size[1];
+        assert!(
+            (top_share - 0.96).abs() <= 0.04,
+            "raised rack top at {top_share} of the box height"
+        );
+        assert!(
+            top_z > pivot_z,
+            "raised rack's highest vertex at z {top_z}, pivot at {pivot_z}"
+        );
+        let (_, stowed_hi) = extents(&stowed_mesh);
+        assert!(
+            stowed_hi[1] < 0.60 * size[1],
+            "stowed top at {} of the box height",
+            stowed_hi[1] / size[1]
+        );
+    }
+
+    #[test]
+    fn camo_patches_do_not_overlap_and_add_triangles() {
+        let panels = [
+            Panel {
+                plane: 0.43,
+                outward: 1.0,
+                up: false,
+                along: [0.0, 1.8],
+                span: [0.3, 0.9],
+                cols: 3,
+                rows: 2,
+            },
+            Panel {
+                plane: -0.43,
+                outward: -1.0,
+                up: false,
+                along: [0.0, 1.8],
+                span: [0.3, 0.9],
+                cols: 3,
+                rows: 2,
+            },
+        ];
+        let mut rng = Rng::new(7, "camo");
+        let slabs = camo_slabs(&panels, swatch::DESERT, &mut rng, 0.013, 0.004);
+        assert!(!slabs.is_empty(), "camo drew no slabs");
+        assert!(
+            slabs.iter().all(|s| s.model.tris() == 8),
+            "every patch is an 8-triangle triangular plate"
+        );
+        for (i, a) in slabs.iter().enumerate() {
+            for b in slabs.iter().skip(i + 1) {
+                if a.panel != b.panel {
+                    continue;
+                }
+                let overlap = a.rect[0] < b.rect[2]
+                    && b.rect[0] < a.rect[2]
+                    && a.rect[1] < b.rect[3]
+                    && b.rect[1] < a.rect[3];
+                assert!(
+                    !overlap,
+                    "panel {} slabs {:?} and {:?} overlap",
+                    a.panel, a.rect, b.rect
+                );
+            }
+        }
+        let size = [0.86, 1.03, 2.2];
+        let camo = mesh_of(
+            &row(Kind::Humvee, &[Feature::Camo]),
+            size,
+            2000,
+            FitMode::Exact,
+        );
+        let plain = mesh_of(&row(Kind::Humvee, &[]), size, 2000, FitMode::Exact);
+        assert!(
+            camo.triangles.len() > plain.triangles.len(),
+            "camo adds triangles ({} with, {} without)",
+            camo.triangles.len(),
+            plain.triangles.len()
+        );
+    }
+
+    #[test]
+    fn desert_camo_covers_the_sides_and_top_of_each_vehicle() {
+        let rows = [
+            row(Kind::Humvee, &[Feature::RoofGun, Feature::Camo]),
+            row(Kind::TankHull, &[Feature::Camo]),
+            row(Kind::LauncherTruck, &[Feature::Camo]),
+            row(Kind::LauncherTruck, &[Feature::RackRaised, Feature::Camo]),
+        ];
+        let size = [1.0, 1.4, 2.5];
+        let axis_face_count = |mesh: &OpenModelMesh, axis: usize| {
+            mesh.triangles
+                .iter()
+                .filter(|(corners, _)| {
+                    let normal = crate::solid::facet(*corners);
+                    let length = normal.iter().map(|part| part * part).sum::<f32>().sqrt();
+                    length > 0.0 && normal[axis].abs() / length > 0.9
+                })
+                .count()
+        };
+        for params in rows {
+            let mut plain = params.clone();
+            plain.features.retain(|feature| *feature != Feature::Camo);
+            let mesh = mesh_of(&params, size, 3000, FitMode::Exact);
+            let plain_mesh = mesh_of(&plain, size, 3000, FitMode::Exact);
+            assert!(
+                axis_face_count(&mesh, 0) > axis_face_count(&plain_mesh, 0),
+                "{params:?} adds camouflage faces facing the sides"
+            );
+            assert!(
+                axis_face_count(&mesh, 1) > axis_face_count(&plain_mesh, 1),
+                "{params:?} adds camouflage faces facing upward"
+            );
+        }
+    }
+
+    #[test]
+    fn tank_mark_wraps_from_the_rear_face_onto_the_roof() {
+        let size = [1.0, 1.4, 2.5];
+        let mesh = mesh_of(
+            &row(Kind::Tank, &[Feature::Mark]),
+            size,
+            3000,
+            FitMode::Exact,
+        );
+        let red_normals: Vec<_> = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .filter(|(_, colours)| colours.iter().all(|colour| *colour == swatch::RED.0))
+            .map(|((corners, _), _)| {
+                let normal = crate::solid::facet(*corners);
+                let length = normal.iter().map(|part| part * part).sum::<f32>().sqrt();
+                normal.map(|part| part / length)
+            })
+            .collect();
+        assert_eq!(red_normals.len(), 4, "the wrap has two two-triangle faces");
+        assert!(
+            red_normals.iter().all(|normal| normal[0].abs() < 0.1),
+            "the mark stays off the turret's side walls"
+        );
+        assert!(
+            red_normals.iter().filter(|normal| normal[1] > 0.9).count() == 2,
+            "the mark continues onto the turret roof"
+        );
+        assert!(
+            red_normals.iter().filter(|normal| normal[2] < -0.8).count() == 2,
+            "the mark covers the rear sloped turret face"
+        );
+    }
+
+    #[test]
+    fn north_facing_field_gun_uses_a_thinner_barrel_and_trail() {
+        let mut params = row(Kind::TowedGun, &[Feature::Shield]);
+        params.paint = Paint::Olive;
+        params.trim = Some(Paint::Grey);
+        params.front = Some(Side::N);
+        let size = [2.34, 0.80, 1.32];
+        let mesh = mesh_of(&params, size, 3000, FitMode::Stretch);
+        let barrel_points: Vec<_> = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .filter(|(_, colours)| {
+                colours
+                    .iter()
+                    .all(|colour| *colour == Paint::Grey.colour().0)
+            })
+            .flat_map(|((corners, _), _)| corners.iter())
+            // The mesh is centred, so this keeps the front quarter.
+            .filter(|point| point[2] > 0.25 * size[2])
+            .collect();
+        let barrel_height = barrel_points
+            .iter()
+            .map(|point| point[1])
+            .fold(f32::NEG_INFINITY, f32::max)
+            - barrel_points
+                .iter()
+                .map(|point| point[1])
+                .fold(f32::INFINITY, f32::min);
+        assert!(
+            !barrel_points.is_empty() && barrel_height < 0.15 * size[1],
+            "the north-facing barrel stays slender after fit (height {barrel_height})"
+        );
+    }
+
+    #[test]
+    fn a_feature_a_kind_does_not_use_is_rejected() {
+        for (params, name) in [
+            (row(Kind::TankHull, &[Feature::RoofGun]), "roof_gun"),
+            (row(Kind::Humvee, &[Feature::RackRaised]), "rack_raised"),
+            (row(Kind::LauncherTruck, &[Feature::RoofGun]), "roof_gun"),
+            (row(Kind::TankHull, &[Feature::RackRaised]), "rack_raised"),
+            (row(Kind::Humvee, &[Feature::Pods]), "pods"),
+            (row(Kind::Tank, &[Feature::Shield]), "shield"),
+            (row(Kind::Apc, &[Feature::Base]), "base"),
+        ] {
+            let err = Military::check(&params).expect_err("the feature must be refused");
+            assert!(err.to_string().contains(name), "{name} refusal says: {err}");
+        }
+        let dup = row(Kind::Humvee, &[Feature::Camo, Feature::Camo]);
+        let err = Military::check(&dup).expect_err("a duplicate feature must be refused");
+        assert!(
+            err.to_string().contains("twice"),
+            "duplicate refusal says: {err}"
+        );
+        // Camo is allowed on the vehicle kinds that carry painted panels.
+        for kind in [
+            Kind::Humvee,
+            Kind::TankHull,
+            Kind::LauncherTruck,
+            Kind::TrackedLauncher,
+        ] {
+            Military::check(&row(kind, &[Feature::Camo])).expect("camo is allowed");
+        }
+    }
+
+    #[test]
+    fn a_tank_gun_points_plus_z() {
+        let size = [0.9, 0.8, 2.6];
+        let mesh = mesh_of(&row(Kind::Tank, &[]), size, 4000, FitMode::Exact);
+        let (lo, hi) = extents(&mesh);
+        let high = lo[1] + 0.55 * (hi[1] - lo[1]);
+        // The vertex furthest along +z is the muzzle, high on the turret; the one furthest
+        // along -z is the hull's tail, low.
+        let mut points: Vec<[f32; 3]> = mesh.triangles.iter().flat_map(|(c, _)| *c).collect();
+        points.sort_by(|a, b| a[2].total_cmp(&b[2]));
+        let (tail, nose) = (points[0], points[points.len() - 1]);
+        assert!(
+            nose[1] > high,
+            "the +z end of a tank is its gun (y {})",
+            nose[1]
+        );
+        assert!(
+            tail[1] < high,
+            "the -z end of a tank is its low hull (y {})",
+            tail[1]
+        );
+    }
+
+    #[test]
+    fn heading_turns_a_front_n_row_to_its_box() {
+        // An x-long site with front `e`: the local box is [z, y, x] and the nose turns to +x.
+        let mut params = row(Kind::Humvee, &[Feature::RoofGun]);
+        params.front = Some(Side::E);
+        let size = [2.2, 1.03, 0.86];
+        let mesh = mesh_of(&params, size, 2000, FitMode::Exact);
+        let (lo, hi) = extents(&mesh);
+        assert!(
+            hi[0] - lo[0] > hi[2] - lo[2],
+            "the vehicle runs along x ({} by {})",
+            hi[0] - lo[0],
+            hi[2] - lo[2]
+        );
+        // The black grille sits on the nose face, so a black corner reaches the +x end.
+        let nose = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .filter(|(_, colours)| colours.contains(&swatch::BLACK.0))
+            .flat_map(|((corners, _), _)| corners.iter())
+            .map(|p| p[0])
+            .fold(f32::NEG_INFINITY, f32::max);
+        assert!(
+            nose > 0.95 * size[0] / 2.0,
+            "a black grille corner reaches x {nose} of {}",
+            size[0] / 2.0
+        );
+    }
+}
