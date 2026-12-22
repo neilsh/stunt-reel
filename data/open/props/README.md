@@ -85,6 +85,9 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
 - Flat ground tiles (issue #2354): 0x02AA, 0x0227 and 0x05F6 are drawn by the `flat_tile` stunt-gen recipe (rows in `data/open/packs/stunt-gen/flat_tile.toml`).
   0x02AA keeps only the side touches its tile neighbours rely on (a corner, a stretch of one side and a point on another).
 - Last scenery residual (issue #2094): 22 rows reuse existing generators, each picked by eye from `shape-views` pictures of the shape and its neighbours, no geometry taken from it: the far Alcatraz 0x020E draws the `alcatraz` landmark recipe; `ramp:road` (a road across a grass bank) draws 0x025A, 0x025B, 0x025D, 0x025E, 0x0415, 0x0416, 0x0419, 0x041B, 0x0426, 0x0428, 0x0431, 0x0432, 0x0435, 0x0437, 0x043F and 0x0441; 0x0367 draws `hill:ridge:brown`, 0x047B `hill:crag:brown:flat:z`, 0x03CC and 0x065C `building:flat:brick` and 0x07D0 `scenery:blocks:pair`. 0x065E and 0x031A are in `data/open/skip.toml` (specks only). 0x03F4, 0x0729 and 0x0797 have no `MODEL_` chunk in the archives searched (stock and FreeFlight SIDATA), so they are in `data/open/skip.toml` too (Neil's call, 2026-12-20). The 14 hill panels 0x0202-0x0208 and 0x0402-0x0408 keep blank boxes in `shapes.csv` on purpose and are drawn from `data/open/hills.toml`: a boxed row with no props row would draw a catch-all box over them.
+- Far versions (issue #2931): a far row that replaces one near shape (`../far-shapes.csv`) and drew another legacy generator takes its near row's `generator` and `yaw`, 52 rows in all; `0x030D` adds `yaw = 1`, because its box is square where its near row's is long in z.
+  `0x05A5` and `0x05F4` keep their own generators, which are nearer their originals than their near rows' are.
+  `0x021C`, `0x0374` and `0x0653` keep theirs until their near rows are redrawn.
 
 ## Keys
 

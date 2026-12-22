@@ -89,18 +89,6 @@ id = 0x030B
 generator = "flat:footprint:step:t"
 
 [[prop]]
-id = 0x030D
-generator = "flat:triangle:olive"
-
-[[prop]]
-id = 0x030F
-generator = "flat:triangle:olive"
-
-[[prop]]
-id = 0x0313
-generator = "flat:triangle:olive"
-
-[[prop]]
 id = 0x031D
 generator = "flat:plan:concrete@0-48,0-48:pale@6-18,6-42:pale@30-42,6-42"
 

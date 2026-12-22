@@ -10,7 +10,7 @@ generator = "hill:peak:sand"
 
 [[prop]]
 id = 0x0214
-generator = "hill:crag:brown:capped:z"
+generator = "hill:peak:sand"
 
 [[prop]]
 id = 0x02A0
@@ -33,7 +33,16 @@ id = 0x030C
 generator = "hill:wedge:stone:turf:z"
 
 [[prop]]
+id = 0x030D
+generator = "hill:wedge:stone:turf:z"
+yaw = 1
+
+[[prop]]
 id = 0x030E
+generator = "hill:wedge:stone:turf:2"
+
+[[prop]]
+id = 0x030F
 generator = "hill:wedge:stone:turf:2"
 
 [[prop]]
@@ -42,6 +51,10 @@ generator = "hill:wedge:stone:ridge"
 
 [[prop]]
 id = 0x0312
+generator = "hill:corner:olive"
+
+[[prop]]
+id = 0x0313
 generator = "hill:corner:olive"
 
 [[prop]]
@@ -87,7 +100,7 @@ generator = "hill:crag:stone:shards"
 
 [[prop]]
 id = 0x03D7
-generator = "hill:tunnel:stone:1"
+generator = "hill:tunnel:stone:0"
 
 [[prop]]
 id = 0x03DA
@@ -145,7 +158,7 @@ generator = "hill:peak:olive"
 [[prop]]
 id = 0x0466
 solid = true
-generator = "hill:crag:brown:low:pad"
+generator = "hill:peak:olive"
 
 [[prop]]
 id = 0x0467
@@ -155,7 +168,7 @@ generator = "hill:peak:olive"
 [[prop]]
 id = 0x0468
 solid = true
-generator = "hill:crag:brown:low"
+generator = "hill:peak:olive"
 
 [[prop]]
 id = 0x0473
@@ -358,7 +371,7 @@ generator = "hill:shelf:sand"
 
 [[prop]]
 id = 0x05DF
-generator = "hill:mesa:steep"
+generator = "hill:shelf:sand"
 
 [[prop]]
 id = 0x05E7
@@ -372,7 +385,7 @@ generator = "hill:pass:sand"
 
 [[prop]]
 id = 0x05E9
-generator = "hill:mesa:sand"
+generator = "hill:pass:sand"
 
 [[prop]]
 id = 0x05EA
@@ -407,8 +420,7 @@ generator = "hill:spur:sand"
 id = 0x05F0
 min = [-12.0, 0.0, -6.0]
 max = [12.0, 15.0, 6.0]
-generator = "hill:corner:sand"
-yaw = 1
+generator = "hill:spur:sand"
 
 [[prop]]
 id = 0x05F5

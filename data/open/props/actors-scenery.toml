@@ -55,7 +55,7 @@ generator = "scenery:spikes:2"
 [[prop]]
 id = 0x02A8
 solid = true
-generator = "scenery:canopy:square"
+generator = "scenery:canopy:octagon"
 
 [[prop]]
 id = 0x02B8
@@ -70,7 +70,7 @@ generator = "scenery:park:pond"
 [[prop]]
 id = 0x0301
 solid = true
-generator = "scenery:plant:flat:0"
+generator = "scenery:plant:flat:1"
 
 [[prop]]
 id = 0x0302
@@ -138,11 +138,6 @@ solid = true
 generator = "scenery:complex:1"
 
 [[prop]]
-id = 0x03FC
-solid = true
-generator = "scenery:complex:2"
-
-[[prop]]
 id = 0x03FE
 solid = true
 generator = "scenery:complex:3"
@@ -205,12 +200,12 @@ generator = "scenery:roundabout"
 [[prop]]
 id = 0x0542
 solid = true
-generator = "scenery:roundabout:wide"
+generator = "scenery:roundabout"
 
 [[prop]]
 id = 0x0543
 solid = true
-generator = "scenery:roads:diamond"
+generator = "scenery:roundabout"
 
 [[prop]]
 id = 0x054A
@@ -230,7 +225,7 @@ generator = "scenery:roads:bend"
 [[prop]]
 id = 0x0559
 solid = true
-generator = "scenery:roads:bend:thin"
+generator = "scenery:roads:bend"
 
 [[prop]]
 id = 0x055E
@@ -300,7 +295,7 @@ generator = "scenery:trailer:flat:z"
 [[prop]]
 id = 0x05FA
 solid = true
-generator = "scenery:trailer:legs:z"
+generator = "scenery:trailer:flat:z"
 
 [[prop]]
 id = 0x0608
@@ -311,6 +306,18 @@ generator = "scenery:block:olive"
 id = 0x060B
 solid = true
 generator = "scenery:crate:red"
+
+[[prop]]
+id = 0x0648
+generator = "scenery:post:crossbar"
+
+[[prop]]
+id = 0x0658
+generator = "scenery:lamp:street:z"
+
+[[prop]]
+id = 0x065A
+generator = "scenery:lamp:street:z:t"
 
 [[prop]]
 id = 0x065D
@@ -326,6 +333,11 @@ generator = "scenery:posts:pair:z"
 id = 0x0662
 solid = true
 generator = "scenery:posts:pair:z"
+
+[[prop]]
+id = 0x0668
+solid = true
+generator = "scenery:tank:round"
 
 [[prop]]
 id = 0x06C7
@@ -355,7 +367,7 @@ generator = "scenery:rail:yard"
 [[prop]]
 id = 0x0741
 solid = true
-generator = "scenery:rail:outline"
+generator = "scenery:rail:bands"
 
 [[prop]]
 id = 0x0780
