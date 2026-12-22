@@ -85,10 +85,10 @@ What a per-polygon colour does not explain is the subject of section 3.
 
 ### 2.1 Walking the tree statically
 
-`[Bounded Observation]` (the unpacked image of the unpatched build and FreeFlight's `MAP.BIN`; `mise run scene-ground`).
+`[Bounded Observation]` (the unpacked image of the unpatched build and FreeFlight's `MAP.BIN`; `mise run exe:scene -- ground`).
 
 The tree can be walked from the image alone.
-`python/stunt_reel/scene_tree.py` starts at `SS:0000` and follows the node types of [`scenery.md`](../formats/auxiliary/scenery.md), and `mise run scene-ground` prints the result ([how-to](../../docs/howto/check-the-ground-against-playone.md#walk-the-tree-and-compare-it-with-mapbin)).
+`python/stunt_reel/scene_tree.py` starts at `SS:0000` and follows the node types of [`scenery.md`](../formats/auxiliary/scenery.md), and `mise run exe:scene -- ground` prints the result ([how-to](../../docs/howto/check-the-ground-against-playone.md#walk-the-tree-and-compare-it-with-mapbin)).
 It visits 7,009 nodes, with no node of an unknown type, and finds 158 Ground polygons: 146 `SP_GLEAF` leaves and 12 coarse `SP_GROUND` polygons.
 A type-12 node jumps into the leaf code at `0x23BC`, three bytes before the type-14 entry at `0x23BF`, so it draws through the same routine.
 
@@ -96,7 +96,7 @@ All 158 match a `MAP.BIN` record's vertices and colour once the records are read
 `MAP.BIN` records 52 to 55 and 62 to 65, eight sand patches, have no polygon in the tree.
 
 That accounts for the 20 active records with no leaf that section 2 counted: the 12 coarse `SP_GROUND` polygons, which that scan did not look for, and these 8 patches.
-`mise run scene-ground` lists the 12 as record and tree offset of the polygon, each with the record's colour:
+`mise run exe:scene -- ground` lists the 12 as record and tree offset of the polygon, each with the record's colour:
 
 | Records | Colour | Tree offsets (in record order) |
 |---|---|---|
@@ -130,7 +130,7 @@ _Source: [2026-11-05: walking the tree for the eight sand patches](../../work/20
 | 53 | 64 | 73, 22, 92 | `0x00DA` | 92 is `-32768` high in the image's own table too, so not a ground point | ruled out |
 | 54 | 87 | 73, 69, 20 | `0x00DA` | drawn by our renderer | ruled out |
 | 55 | 91 | 73, 20, 21 | `0x00DA`, `0x0420` (205) | drawn by our renderer; 2.1 km long, 10 m wide at one end | ruled out |
-| 62 | 82 | 22, 19, 72 | `0x00DA` | 22 as for 52; 19 is likewise `-32768` high in `ANCHORPT.DAT` and 0 in the image's table (`anchorpt.md` `[BK-MAP-08]`; `scene-patches` prints the image's value) | ruled out |
+| 62 | 82 | 22, 19, 72 | `0x00DA` | 22 as for 52; 19 is likewise `-32768` high in `ANCHORPT.DAT` and 0 in the image's table (`anchorpt.md` `[BK-MAP-08]`; `exe:scene patches` prints the image's value) | ruled out |
 | 63 | 77 | 22, 72, 92 | `0x00DA` | 92 as for 53 | ruled out |
 | 64 | 79 | 69, 72, 19 | none | 19 as for 62 | ruled out |
 | 65 | 82 | 69, 19, 20 | `0x00DA` | 19 as for 62 | ruled out |
@@ -288,7 +288,7 @@ _Source: [2026-10-23: the ground ops in CTRY.ALL](../../work/2026-11/distill-wor
 * **An eye-dependent order between the plaza and the stadium** (section 3.1): they part at an `SP_2NODE`, not an `SP_XPLANE` or `SP_ZPLANE`.
 * **A lift truncated to whole metres** (section 3.1): `SP_LEAF` keeps the fraction in the low word.
   _Source: [2026-11-18: the infield, the plaza under it and the order PLAYONE paints them](../../work/2026-11/701_location-infield/journal.md#2026-11-18-the-infield-the-plaza-under-it-and-the-order-playone-paints-them)._
-* **A leaf of `PLAYONE`'s tree that `MAP.BIN` lacks** (section 2.1, open question 1): `mise run scene-ground` finds no tree-only polygon; all 158 are `MAP.BIN` records.
+* **A leaf of `PLAYONE`'s tree that `MAP.BIN` lacks** (section 2.1, open question 1): `mise run exe:scene -- ground` finds no tree-only polygon; all 158 are `MAP.BIN` records.
 * **A resident display-list stream of `0x995C`/`0x9A24` words, or a loader-relocated template** (the earlier memory scans, 2026-10-23/24): the ground was never in that form, so "no resident list" was true but beside the point.
   `[Bounded Observation]` for the searches (one emulator, DOSBox-X; 72 and then 96 dumps of the 16 conventional-memory segments, EMS page frame and 4 KiB tail unscanned): the stream was not found.
   The image regions `0x23200-0x24E80`, `0x2D500-0x2F000` and `0x25xxx` that the notebook read as a serialised program or a template lie inside the tree copy, image `0x22860` to its end `0x30F4C` (`[Established]`, [`scenery.md`](../formats/auxiliary/scenery.md) section 1: 29,558 words from `0x22860`), so they are tree data; what the `0x2E380` tables are within the tree is undecoded.

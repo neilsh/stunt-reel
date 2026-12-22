@@ -1,4 +1,4 @@
-"""``mise run scene-walk``: extents from shape headers, the frame listing and the walk's report."""
+"""``mise run exe:scene -- walk``: extents from shape headers, the frame listing and the walk's report."""
 
 from __future__ import annotations
 

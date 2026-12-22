@@ -49,6 +49,7 @@ paths = [
     "stunt_reel.process_tree",
     "stunt_reel.res_archive",
     "stunt_reel.scratch",
+    "stunt_reel.subcommands",
 ]
 layer = "shared"
 utility = true
