@@ -59,7 +59,7 @@ emissive = [{ material = "windows", colour = [230, 160, 70] }]
 - A row that names a material the file lacks, or one with neither factor nor `colour`, fails to load; an `emissiveTexture` is ignored.
 - A scene holds 125 distinct glowing materials; `stuntreel` warns when they do not all fit, and the faces of the rest do not glow.
 
-A face has the modern look's windows only when it asks ([windows](../modern-look-finishes.md#building-windows)); a `stunt-gen` recipe asks with `Look::Windows`, and no palette entry or colour brings them.
+A face has the modern look's windows only when it asks ([windows](../modern-look-finishes.md#building-windows)); a `stunt-gen` recipe asks with `Look::Windows`, and a palette entry brings none.
 
 ## Three sample rows first
 

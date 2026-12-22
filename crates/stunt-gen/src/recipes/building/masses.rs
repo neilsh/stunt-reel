@@ -289,9 +289,11 @@ pub(crate) fn build(p: &BuildingParams, site: &Site, m: &mut Model) {
             && let Ok(bounds) = site.box3()
         {
             let solid = fallback.fit(bounds.min(), bounds.max());
-            let look = match p.windows {
-                Some(_) => Look::Windows(WindowMode::Grid),
-                None => Look::Flat,
+            let windowed = p.windows.is_some() || p.masses.iter().any(|m| m.windows.is_some());
+            let look = if windowed {
+                Look::Windows(WindowMode::Grid)
+            } else {
+                Look::Flat
             };
             m.add(solid, p.wall, look);
         }
@@ -835,12 +837,19 @@ mod tests {
             let [_, grid, glass] = drawn(&plain, windows);
             assert_eq!([grid, glass], [0, 0]);
         }
-        // The box a building too poor for any detail falls back to keeps the grid on its sides.
-        let mut model = Model::new();
-        build(&p, &Site { budget: 12, ..site }, &mut model);
-        let fallback = model.finish_with(site.size, FitMode::Exact);
-        assert_eq!(fallback.triangles.len(), 10, "no bottom");
-        assert_eq!(windows_of(&fallback), [2, 8, 0]);
+        // The box a building too poor for any detail falls back to keeps the grid on its sides,
+        // whether the row or a mass names the window colour.
+        let one_mass = parse_row(
+            r##"{ wall = "#8a5c3c", masses = [ { box = [0, 0, 1, 1], h = 1, windows = "#3c3c4c" } ] }"##,
+        )
+        .unwrap();
+        for p in [&p, &one_mass] {
+            let mut model = Model::new();
+            build(p, &Site { budget: 12, ..site }, &mut model);
+            let fallback = model.finish_with(site.size, FitMode::Exact);
+            assert_eq!(fallback.triangles.len(), 10, "no bottom");
+            assert_eq!(windows_of(&fallback), [2, 8, 0]);
+        }
     }
 
     /// A mass standing on a crenellated one starts at its lowered roof, so nothing floats.
