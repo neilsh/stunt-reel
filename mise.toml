@@ -81,6 +81,13 @@ version = "1.7.12"
 os = ["linux", "windows"]
 matching_regex = '^actionlint_[0-9.]+_(linux|windows)_amd64\.(tar\.gz|zip)$'
 
+# Scans the working tree for committed secrets (`mise run lint-secrets`: a commit hook and the CI
+# `lint-secrets` job, #2614). As for actionlint, the regex keeps the two archives mise.lock pins.
+[tools."github:gitleaks/gitleaks"]
+version = "8.30.1"
+os = ["linux", "windows"]
+matching_regex = '^gitleaks_[0-9.]+_(linux|windows)_x64\.(tar\.gz|zip)$'
+
 [env]
 # One shared, writable tool cache per primary checkout, named by absolute path from every
 # checkout, so a worktree needs no .cache link (ADR 0013, ADR 0036). Each worktree keeps uv's
@@ -775,6 +782,10 @@ description = "[gate] Lint the GitHub Actions workflows with actionlint"
 # actionlint with no arguments reads every workflow file under .github/workflows, as its
 # documented default; passing the directory or a glob fails on Windows.
 run = "actionlint"
+
+[tasks.lint-secrets]
+description = "[gate] Scan the working tree, not git history, for secrets with gitleaks and .gitleaks.toml, redacted; a commit hook and CI run it, `check` does not"
+run = "gitleaks dir . --config .gitleaks.toml --redact --no-banner --verbose"
 
 [tasks.fmt-rust]
 description = "[gate] Format Rust source files"

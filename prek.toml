@@ -51,6 +51,14 @@ language = "system"
 always_run = true
 pass_filenames = false
 
+[[repos.hooks]]
+id = "lint-secrets"
+name = "Secrets in the working tree (gitleaks)"
+entry = "mise run lint-secrets"
+language = "system"
+always_run = true
+pass_filenames = false
+
 [[repos]]
 repo = "builtin"
 
