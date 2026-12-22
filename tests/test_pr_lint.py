@@ -416,12 +416,14 @@ def test_the_parsed_fields_name_the_tier_the_reason_and_the_refactor() -> None:
 _TEMPLATE = re.compile(r"`(Route: built by <model> [^`]+)`")
 
 
+@pytest.mark.docs
 def test_the_harness_route_template_matches_the_lint_template() -> None:
     """The failure quotes the policy's template, so the two cannot drift (#1295)."""
     text = (REPO_ROOT / "docs" / "harness.md").read_text(encoding="utf-8")
     assert [match.group(1) for match in _TEMPLATE.finditer(text)] == [pr_lint.ROUTE_TEMPLATE]
 
 
+@pytest.mark.docs
 def test_the_pr_template_route_line_passes_once_filled_in() -> None:
     """The pull request template's line is the shape a body copies, so it fills to a pass."""
     text = (REPO_ROOT / ".github" / "pull_request_template.md").read_text(encoding="utf-8")
@@ -456,6 +458,7 @@ ROUTE_EXAMPLES = (
 )
 
 
+@pytest.mark.docs
 @pytest.mark.parametrize("line", ROUTE_EXAMPLES)
 def test_the_harness_route_examples_pass_and_stay_in_the_policy(line: str) -> None:
     """Each filled example in ``docs/harness.md`` passes the linter it documents."""

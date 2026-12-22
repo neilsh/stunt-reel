@@ -268,6 +268,7 @@ CREDIT_FIELDS = {
 }  # fmt: skip
 
 
+@pytest.mark.docs
 def test_adapted_rows_are_credited_everywhere() -> None:
     """Each adapted row has a full ``[credits.<id>]`` and each credit a row; licences are CC0-1.0
     or CC-BY-4.0, datasets CC-BY-4.0; ``CREDITS.md`` holds the generated list."""
