@@ -25,6 +25,6 @@ On 2 vCPUs, `modern::a_wide_page_widens_the_viewer_looks_view_and_keeps_its_midd
 
 ## Handing work to local-windows
 
-This VM runs `dosbox-automation`, so `capture-ref` and `make-all` are available when `$STUNT_DATA_ROOT` is outside `/root`.
+This VM runs `dosbox-automation`, so `capture-ref` and `film:archive make` are available when `$STUNT_DATA_ROOT` is outside `/root`.
 Work that needs an RTX 4070 GPU, its agreement-batch `expected/gpu.toml` repin, DOSBox-X (`debug-x`: `mise run dosbox-x-build` is untried on this VM), interactive `play`, Orca, dsh, `wrangler login`, or unarchived corpus files goes to [`local-windows`](local-windows.md) with the `env:local-only` label.
 Until the `captures` pin is on Drive, a repin of `expected/lavapipe.toml` goes to a Claude cloud session or `local-windows` WSL, on the canonical lavapipe ([§ Rendering](#rendering)).

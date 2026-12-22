@@ -26,6 +26,7 @@ mise run init  # optional: seed target/, set the hooks path and uv sync now
 ```
 
 Pinned versions live in [`mise.toml`](../mise.toml); `mise run init` runs `uv sync`, which installs the `kaitaistruct==0.11` runtime for the schema checks.
+Tasks live in [`mise-tasks/`](../mise-tasks/), one file per area; add a new file to the `[task_config]` list in `mise.toml`, or mise will not read it.
 It also points git's `core.hooksPath` at the committed [`.githooks/`](../.githooks/), whose pre-commit hook runs `mise run pre-commit` (see [quality gate](quality-gate.md)).
 
 > [!NOTE]
@@ -34,7 +35,7 @@ It also points git's `core.hooksPath` at the committed [`.githooks/`](../.githoo
 
 ### 2. dosbox-automation
 
-`mise install` puts `dosbox` on the `mise` path; `capture-ref`, `make-all` and `play` find it through `mise exec` (or `DOSBOX_AUTOMATION_EXE`).
+`mise install` puts `dosbox` on the `mise` path; `capture-ref`, `film:archive make` and `play` find it through `mise exec` (or `DOSBOX_AUTOMATION_EXE`).
 Nothing is registered with an agent: each run stages a mount and a conf under the data root (`<data>/stage/<film>-<label>/`), starts the emulator on a free web-server port with a random bearer token passed in the environment, and talks to it over REST.
 A capture is a plan, a trace pass and a dump pass of Lua that Python checks against each other ([ADR 0025](adr/0025-capture-runs-are-plans-not-sessions.md)), so two runs never collide.
 
@@ -52,14 +53,14 @@ Build outputs, the Python tool caches and `.venv` stay per worktree (see [Shared
 `STUNT_DATA_ROOT` names a different data root, and `mise run init -- --migrate` first converts an old-layout data root (`stisldem`, `si_archive`, `oracle`, `target_bin`, `reference`) to the layout above, refusing a root that holds both old and new names, then moves an existing in-checkout `corpus/` into it.
 Worktrees an older `init` linked keep their junctions until reaped: `reap` finds them as reparse points and unlinks them, and `LINK_TARGETS` in `python/stunt_reel/dataroot.py` names the old paths for `init`'s report and `--migrate`.
 
-A film needs an `.ALL` to be captured: one beside its `.FLM`, one rebuilt from its committed manifest, or one `make-all` stored ([Make a film's archive](howto/make-a-films-archive.md)).
+A film needs an `.ALL` to be captured: one beside its `.FLM`, one rebuilt from its committed manifest, or one `film:archive make` stored ([Make a film's archive](howto/make-a-films-archive.md)).
 Nothing writes `corpus/`.
 A film has one capture of each kind, and a successful `capture-video` replaces the old one by swap; the `capture-ref` replacement rule, `video-derive`, `stream-encode` and segmented replay are in [Manage a film's captures](howto/manage-a-films-captures.md).
 Parity scores a film against its frame capture only while the content hash [`research/parity/references.toml`](../research/parity/references.toml) pins still matches, so promoting a capture is a reviewed commit, and a machine without it, or with a replaced one, fails naming the film ([ADR 0022](adr/0022-captures-are-add-only-beside-a-read-only-corpus.md), [ADR 0028](adr/0028-a-film-has-one-capture-of-each-kind.md)).
 Retire a worktree the way its tool does, or an older linked one with `mise run reap -- --yes`, which unlinks the junctions before `git worktree remove` runs; `mise run clean -- --yes` only clears outputs of a checkout you are keeping.
 See [ADR 0008](adr/0008-worktrees-share-one-read-only-data-root.md) and [ADR 0018](adr/0018-reaping-unlinks-the-data-root-links-first.md).
 
-The corpus ships the unpatched 1992 executables; `mise run game-builds` makes an unpatched and a Patch #3 tree under `<data>/builds/`, which `capture-ref` and `make-all` pick by default (the build the film's `references.toml` row names, else `patch3`) and `play` runs with `--game-root`, and a capture records which `PLAYONE.EXE` it ran in `meta.json` ([Build the game builds](howto/build-the-game-builds.md), [`research/playone-exe/patch3.md`](../research/playone-exe/patch3.md)).
+The corpus ships the unpatched 1992 executables; `mise run game-builds` makes an unpatched and a Patch #3 tree under `<data>/builds/`, which `capture-ref` and `film:archive make` pick by default (the build the film's `references.toml` row names, else `patch3`) and `play` runs with `--game-root`, and a capture records which `PLAYONE.EXE` it ran in `meta.json` ([Build the game builds](howto/build-the-game-builds.md), [`research/playone-exe/patch3.md`](../research/playone-exe/patch3.md)).
 
 ---
 
@@ -78,7 +79,7 @@ The corpus ships the unpatched 1992 executables; `mise run game-builds` makes an
 | `python/scripts/` | Entry points for capture, parity, format and documentation checks (e.g. `capture_playone_reference.py`, `parity_run.py`, `parity_sweep.py`, `verify_schemas_corpus.py`, `verify_formats_docs.py`) plus maintenance tools |
 | `tests/` | Python suite and synthetic fixtures — [`tests/fixtures/README.md`](../tests/fixtures/README.md); Rust integration tests live in `crates/*/tests/it/` (one `it` binary per crate that has one: add a test as a module in `it/main.rs`, run one with `cargo test -p <crate> --test it -- <module>::`), apart from stunt-render's GPU tests in `tests/gpu/`, which stay a second binary so the hang-rate loop can run them alone, and the separate test files of `stunt-gen` and `stunt-plane-wasm` |
 | `docs/` | Living spec, architecture routing, ADRs, and guides (`howto/`, `agents/`) |
-| `manifests/all/` | One committed TOML manifest per film whose `.ALL` `make-all` stored: the game items the archive is rebuilt from, with their hashes ([ADR 0032](adr/0032-a-films-archive-is-committed-as-a-manifest.md)) |
+| `manifests/all/` | One committed TOML manifest per film whose `.ALL` `film:archive make` stored: the game items the archive is rebuilt from, with their hashes ([ADR 0032](adr/0032-a-films-archive-is-committed-as-a-manifest.md)) |
 | `research/` | Format specifications beside their `.ksy` layouts plus `PLAYONE.EXE` analysis notes — [`research/formats/INDEX.md`](../research/formats/INDEX.md) |
 | `corpus/` | Gitignored demo, full retail install (`stuntisl/`), patches and archive data, kept in the shared data root (`<data root>/corpus/`) and read through `stunt_reel.dataroot`; the checkout's `corpus/` holds only the tracked READMEs — [`corpus/README.md`](../corpus/README.md) |
 | `build/` | Gitignored outputs: `build/parity/{ours,report}/` and `build/gltf_output/`; the captures live in the data root, `<data root>/captures/` (ADR 0036); `build/oracle/` holds the synthetic oracle trajectory |
@@ -118,7 +119,7 @@ One task per file in [`docs/howto/`](howto/):
 - [Run the class agreement batch](howto/run-the-agreement-batch.md): measure and pin where lavapipe and the GPU differ
 - [Measure a headless render's memory](howto/measure-a-renders-memory.md): `--report-memory` prints the stage and peak resident set
 - [Time a headless render](howto/time-a-headless-render.md): `--report-timing` prints the start-up phases and the loop time
-- [Count a render's instructions](howto/count-a-renders-instructions.md): `mise run icount` gates a CPU-side perf change on a Valgrind count, and `mise run icount-suite` is the standard three-span check
+- [Count a render's instructions](howto/count-a-renders-instructions.md): `mise run icount` gates a CPU-side perf change on a Valgrind count, and `mise run icount -- --suite` is the standard three-span check
 - [Take a commit from another session's branch](howto/take-a-commit-from-another-session.md)
 - [Manage a film's captures](howto/manage-a-films-captures.md): replace, derive from and segment a stored capture
 - [Fix a branch another worktree holds](howto/fix-a-branch-another-worktree-holds.md): a stack layer or another session's open PR

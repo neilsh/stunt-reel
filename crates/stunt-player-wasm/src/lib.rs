@@ -5,6 +5,7 @@
 //! the page fetches and hands over whole; a dropped film brings its own `.FLM` and `.ALL`.
 //! Everything but the browser binding (`web`, wasm only) builds natively, so the gate tests it.
 
+pub mod alternate;
 pub mod film;
 pub mod open_models;
 #[cfg(target_arch = "wasm32")]

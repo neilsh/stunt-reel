@@ -1,4 +1,5 @@
-//! The stadium recipe (#2346): a bowl, a ballfield, a stand and a flat footprint.
+//! The stadium recipe (#2346): a bowl, a ballfield, a stand, a flat footprint and a
+//! floodlight tower (#2948).
 //!
 //! Each kind builds at yaw 0 in the box as given; `front` turns the kind's own plan
 //! (`n` is `+z`, `s` `-z`, `e` `+x`, `w` `-x`). Shares are of the box: `x` across,
@@ -30,6 +31,8 @@ pub enum Kind {
     Stand,
     /// A flat plan of the bowl's rings, floor and pitch.
     Footprint,
+    /// A floodlight tower on a tapered pole, its lamps facing `front`.
+    LightTower,
 }
 
 /// A stadium row's paint style.
@@ -62,6 +65,8 @@ pub enum Feature {
     Pitch,
     /// A footprint floor in dirt instead of field green.
     Bare,
+    /// Two struts bracing a light tower's pole.
+    Supports,
 }
 
 /// What a stadium row says.
@@ -84,7 +89,7 @@ pub struct Params {
 /// The seat colour: a mauve-blue likeness colour, chosen so it snaps outside the
 /// water ramp (palette 136-143), into which `swatch::DARK_BLUE` and the deeper
 /// mauve-blue `0x6c70a8` both fall (entries 141 and 142); every closed seat solid
-/// has a level underside, so a water-ramp seat would fail the level gate. This
+/// has a level underside, so an unmarked water-ramp seat would fail the level gate. This
 /// greyer mauve-blue snaps to entry 155.
 const SEAT_BLUE: Colour = Colour::hex(0x78_7d_a0);
 
@@ -163,6 +168,7 @@ impl Recipe for Stadium {
             Kind::Ballfield => ballfield(p, bounds, front, painted, &mut budget, m),
             Kind::Stand => stand(bounds, front, painted, &mut budget, m),
             Kind::Footprint => footprint(p, bounds, painted, &mut budget, m),
+            Kind::LightTower => light_tower(p, bounds, front, &mut budget, m),
         }
     }
 
@@ -179,6 +185,7 @@ impl Recipe for Stadium {
             Kind::Ballfield => &[Feature::Floodlights],
             Kind::Footprint => &[Feature::Bare, Feature::Rim, Feature::Pitch],
             Kind::Stand => &[],
+            Kind::LightTower => &[Feature::Supports],
         };
         for feature in &p.features {
             if !allowed.contains(feature) {
@@ -915,6 +922,86 @@ fn bowl_aisles(
     child
 }
 
+/// Builds the floodlight tower into `m`: a tapered pole on a footing, two supports when
+/// asked for, then two racks of five lamps each, spending from `budget` in that order.
+fn light_tower(p: &Params, bounds: Box3, front: Side, budget: &mut Budget, m: &mut Model) {
+    let [_, height, _] = bounds.size();
+    let plan = Plan::of_box(bounds, front);
+    let foot = 0.068 * plan.across_span;
+    let [x, z] = plan.xz(0.5, 0.45);
+    let pole = prism(PrismSpec {
+        sides: 8,
+        top_radius: 0.55,
+        phase_radians: 0.0,
+        side_shading: SideShading::Faceted,
+        bottom_cap: BottomCap::Capped,
+    })
+    .fit(
+        [x - foot, 0.0, z - foot],
+        [x + foot, 0.9 * height, z + foot],
+    );
+    add(m, budget, solid_model(pole, CONCRETE_COOL));
+    // The footing spans the box's depth.
+    add(
+        m,
+        budget,
+        plan_box(
+            plan,
+            (0.38, 0.62),
+            (0.0, 1.0),
+            (0.0, 0.025),
+            height,
+            swatch::GREY,
+        ),
+    );
+    if has(&p.features, Feature::Supports) {
+        for share in [0.16, 0.84] {
+            add(
+                m,
+                budget,
+                strut(
+                    plan.point(share, 0.45, 0.012, height),
+                    plan.point(0.5, 0.45, 0.34, height),
+                    0.45 * foot,
+                    CONCRETE_COOL,
+                ),
+            );
+        }
+    }
+    // Two racks of lamps with sky between them, each a steel back plate and five heads.
+    let steel = CONCRETE_COOL.darker(0.3);
+    for low in [0.79, 0.902] {
+        add(
+            m,
+            budget,
+            plan_box(
+                plan,
+                (0.0, 1.0),
+                (0.42, 0.58),
+                (low, low + 0.098),
+                height,
+                steel,
+            ),
+        );
+        for k in 0..5 {
+            let left = 0.012 + 0.2 * k as f32;
+            let mut head = plan_box(
+                plan,
+                (left, left + 0.176),
+                (0.58, 0.82),
+                (low + 0.012, low + 0.086),
+                height,
+                swatch::WHITE,
+            );
+            head.lamp(
+                plan.point(left + 0.088, 0.86, low + 0.049, height),
+                LAMP_INDEX,
+            );
+            add(m, budget, head);
+        }
+    }
+}
+
 /// Builds the ballfield into `m`, spending from `budget` in piece order.
 fn ballfield(
     p: &Params,
@@ -1386,6 +1473,12 @@ mod tests {
     const FOOTPRINT_RIM_PITCH_ROW: &str =
         r#"{ kind = "footprint", style = "rust", features = ["rim", "pitch"] }"#;
 
+    /// A floodlight tower with its lamps to the north.
+    const LIGHT_TOWER_ROW: &str = r#"{ kind = "light_tower", front = "n" }"#;
+    /// A floodlight tower with struts bracing its pole.
+    const LIGHT_TOWER_SUPPORTS_ROW: &str =
+        r#"{ kind = "light_tower", front = "n", features = ["supports"] }"#;
+
     #[test]
     fn stadium_fills_its_box_within_its_budget() {
         let cases = [
@@ -1401,6 +1494,8 @@ mod tests {
             recipe_case("stand-0270", STAND_NORTH_ROW),
             recipe_case("stand-0271", STAND_NORTH_ROW),
             recipe_case("bowl-0376", BOWL_RUST_PITCH_ROW),
+            recipe_case("light-tower-0650", LIGHT_TOWER_ROW),
+            recipe_case("light-tower-064E", LIGHT_TOWER_SUPPORTS_ROW),
         ];
         check_recipe::<Stadium>(
             &cases,
@@ -1417,6 +1512,8 @@ mod tests {
                 (42, 1),
                 (16, 0),
                 (26, 0),
+                (56, 1),
+                (56, 2),
             ],
             CheckOpts {
                 fit: Stadium::FIT,
@@ -1555,6 +1652,22 @@ mod tests {
                 (fz - 0.25).abs() < 0.02 || (fz - 0.75).abs() < 0.02,
                 "stand front corner {p:?} inset fraction {fz} is not 0.25"
             );
+        }
+    }
+
+    #[test]
+    fn a_light_tower_faces_its_lamps_front() {
+        for front in [Side::N, Side::S, Side::E, Side::W] {
+            let size = match front {
+                Side::N | Side::S => [8.0, 20.0, 2.0],
+                Side::E | Side::W => [2.0, 20.0, 8.0],
+            };
+            let mesh = exact_mesh(&plain(Kind::LightTower, front), &site(size, 560));
+            assert_eq!(mesh.lamps.len(), 10, "{front:?}: two rows of five lamps");
+            for &(p, _) in &mesh.lamps {
+                let f = front_fraction(p, size, front);
+                assert!(f > 0.8, "{front:?}: lamp front fraction {f}");
+            }
         }
     }
 

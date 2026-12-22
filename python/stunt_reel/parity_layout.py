@@ -271,7 +271,7 @@ def stage_root() -> Path:
 
 
 def timeout_root() -> Path:
-    """The directory holding the guest screens a timed-out ``make-all`` saved."""
+    """The directory holding the guest screens a timed-out ``film:archive make`` saved."""
     return _TIMEOUTS
 
 

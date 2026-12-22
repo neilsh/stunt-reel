@@ -1,23 +1,29 @@
-//! The interchange recipe (#2337): a slip road climbing a grass bank to a railed bridge
-//! over a local road, with a branch bank peeling away and flat edge roads on the ground.
+//! The interchange recipe: slip quadrants and diagonal hill fragments.
+//!
+//! The slip quadrant (#2337) is a slip road climbing a grass bank to a railed bridge over a
+//! local road, with a branch bank peeling away and flat edge roads on the ground. The
+//! diagonal fragments (#2330, in `diagonal`) are two hills joined across a gap.
 //!
 //! Every value is chosen by eye from the prop's box shape; nothing is read from the game
-//! faces. The short side `S` of the box sets every width in metres. A z-long box is the
-//! x-long design reflected across its box's anti-diagonal, done by mapping the input
-//! points (in the conceptual x-long frame) before any piece is built, so winding stays
-//! right and rails and road offsets are built after the mapping.
+//! faces. In the slip quadrant, the short side `S` of the box sets every width in metres.
+//! A z-long box is the x-long design reflected across its box's anti-diagonal, done by
+//! mapping the input points (in the conceptual x-long frame) before any piece is built, so
+//! winding stays right and rails and road offsets are built after the mapping.
 //!
-//! Piece order for the budget (`try_add` drops later pieces first): banks and the slip
-//! and branch roads (the outline), then the bridge parapets (the fullest railing that
-//! still leaves room for the flat roads), then the flat roads, then the marks, which
-//! the shipped rows' budgets leave no room for. Between the two plateau stations the
-//! slip road has no bank under it: that span is a bridge over the local road.
+//! The slip quadrant's piece order for the budget (`try_add` drops later pieces first):
+//! banks and the slip and branch roads (the outline), then the bridge parapets (the fullest
+//! railing that still leaves room for the flat roads), then the flat roads, then the marks,
+//! which the shipped rows' budgets leave no room for. Between the two plateau stations the
+//! slip road has no bank under it: that span is a bridge over the local road. The diagonal
+//! kinds' order is `diagonal::draw`'s.
 
 use serde::Deserialize;
 
 use crate::parts::railing::{Railing, railing};
 use crate::parts::ramp::{Bank, Flanks, Marks, Station, bank, road, road_marks};
 use crate::prelude::*;
+
+mod diagonal;
 
 /// The interchange recipe.
 #[derive(Clone, Copy, Debug)]
@@ -29,6 +35,12 @@ pub struct Interchange;
 pub enum Kind {
     /// A slip road climbing its bank to a railed bridge over a local road.
     SlipQuadrant,
+    /// Two corner hills joined by a raised road along the anti-diagonal.
+    Road,
+    /// The road with a lattice parapet along each edge.
+    TrussRoad,
+    /// The two hills joined only by a thin cable.
+    Cable,
 }
 
 /// What an interchange row says.
@@ -161,12 +173,15 @@ impl Recipe for Interchange {
         let mut budget = site.budget();
         match p.kind {
             Kind::SlipQuadrant => slip_quadrant(&frame, &mut budget, m),
+            Kind::Road | Kind::TrussRoad | Kind::Cable => {
+                diagonal::draw(p.kind, &frame, &mut budget, m);
+            }
         }
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
         match p.kind {
-            Kind::SlipQuadrant => Ok(()),
+            Kind::SlipQuadrant | Kind::Road | Kind::TrussRoad | Kind::Cable => Ok(()),
         }
     }
 }

@@ -80,7 +80,7 @@ reviews:
         (`requires-python` in pyproject.toml), so `lazy import x` and `lazy from x import y`
         (PEP 810 lazy imports) are valid syntax, not errors. Prefer the standard library and
         the dependencies already declared in pyproject.toml. A script under python/scripts/
-        reaches people through `mise run`, so a new one needs a task in mise.toml.
+        reaches people through `mise run`, so a new one needs a task in mise-tasks/.
 
 # AGENTS.md is read automatically; SPEC.md owns the invariants it cites and GLOSSARY.md the
 # vocabulary it uses, and neither is on CodeRabbit's default guideline list.

@@ -1,0 +1,35 @@
+# Power lines and suspension cables (#2353), the `line` recipe: a bridge's main cable spans
+# (`0x02EC`-`0x02EE`), a power-line span and the poles that end a line. Colours, pieces and places
+# were picked by eye from prop-sheet pictures of the shapes; no geometry taken from them.
+
+[[recipe]]
+id = 0x02EC                    # suspension cable span falling along z, far version of 0x0276
+recipe = "line"
+yaw = 2
+params = { kind = "suspension_cable" }
+
+[[recipe]]
+id = 0x02ED                    # suspension cable span rising along z, far version of 0x0277
+recipe = "line"
+params = { kind = "suspension_cable" }
+
+[[recipe]]
+id = 0x02EE                    # suspension cable span falling along z, far version of 0x0278
+recipe = "line"
+yaw = 2
+params = { kind = "suspension_cable" }
+
+[[recipe]]
+id = 0x05AD                    # power-line span from an A-frame pole
+recipe = "line"
+params = { kind = "power_span" }
+
+[[recipe]]
+id = 0x05AE                    # guyed end pole
+recipe = "line"
+params = { kind = "end_pole" }
+
+[[recipe]]
+id = 0x05AF                    # guyed end pole turned a quarter, far version of 0x05AD
+recipe = "line"
+params = { kind = "end_pole" }

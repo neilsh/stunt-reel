@@ -79,9 +79,9 @@ flowchart TD
 | [`sod-opcode-coverage.md`](sod-opcode-coverage.md) | Corpus coverage queue for `.SOD` opcodes |
 | [`stock-shapes.md`](stock-shapes.md) | Which stock shapes fill the vault films' screens: coverage ranking, polygon kinds, colour families |
 | [`shape-groups.md`](shape-groups.md) | How the game groups shapes: archive id ranges and title strings, no type field; which categories are ours |
-| [`audio/sound-files.md`](audio/sound-files.md) | Every `RES\` sound and music file, its res index, item types and sound setting |
+| [`audio/sound-files.md`](audio/sound-files.md) | Every `RES\` sound and music file, its res index, item types and sound setting; what corpus films carry and cue, chunks no item matches |
 | [`audio/music-tracks.md`](audio/music-tracks.md) | The 29 songs: chunk id, length, tempo, bars, key, corpus use |
-| [`audio/sound-effects.md`](audio/sound-effects.md) | The 212 effect items: chunk id, name, length, category, corpus cues, shared recordings, chunks no item matches |
+| [`audio/sound-effects.md`](audio/sound-effects.md) | The 212 effect items: chunk id, name, length, category, what it sounds like, corpus cues, shared recordings |
 | [`audio/sound-dialogue.md`](audio/sound-dialogue.md) | The 110 spoken lines of `DIALOG.RES`: id, text, length, how they group |
 | [`audio/sound-triggers.md`](audio/sound-triggers.md) | Which game events and editor commands write a film's sound cue, with which sound and flags |
 | [`audio/music-analysis.md`](audio/music-analysis.md) | Each song's chords, form, instruments and a reading of its mood |

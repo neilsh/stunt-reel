@@ -32,11 +32,11 @@ mise run icount -- --out work/2026-11/<issue>_<slug> --name span-b \
 
 ## 2. The standard suite
 
-A CPU-side perf change in a cloud session runs the suite: `mise run icount-suite` counts three 30-tick spans, `LOCATION 3680..=3709` (overhead world draws), `INTRO 2500..=2529` (forest and actor shadows) and `INTRO 1350..=1379` (the montage's actor churn), on a baseline and a new binary, three repeats each, the spans at once.
+A CPU-side perf change in a cloud session runs the suite: `mise run icount -- --suite` counts three 30-tick spans, `LOCATION 3680..=3709` (overhead world draws), `INTRO 2500..=2529` (forest and actor shadows) and `INTRO 1350..=1379` (the montage's actor churn), on a baseline and a new binary, three repeats each, the spans at once.
 Build both binaries first, then:
 
 ```bash
-mise run icount-suite -- --out work/2026-11/<issue>_<slug> --baseline build/old --new build/new
+mise run icount -- --suite --out work/2026-11/<issue>_<slug> --baseline build/old --new build/new
 ```
 
 It writes each span's CSV and summary into `--out` (`location-3680`, `intro-2500`, `intro-1350`) and prints one line a span: the change outside the allocator, the baseline's repeat range, the span's measured spread, and `moved down`, `moved up` or `inside the threshold`, or `stopped` for a span that did not count every repeat.

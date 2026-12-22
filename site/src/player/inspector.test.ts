@@ -1,6 +1,6 @@
 import { expect, test } from "bun:test";
 import type { Inspection, OpenModelRow } from "./inspector";
-import { inspectorPanel } from "./inspector";
+import { inspectorPanel, swapButton } from "./inspector";
 
 const sha = "0123456789abcdef0123456789abcdef01234567";
 const blob = `https://github.com/neilsh/stunt-reel/blob/${sha}/data/open`;
@@ -8,7 +8,7 @@ const blob = `https://github.com/neilsh/stunt-reel/blob/${sha}/data/open`;
 const row: OpenModelRow = { pack: "picks", draws: "kit/a.glb", file: "packs/picks.toml", line: 12, viaFile: null, viaLine: null };
 
 function picked(over: Partial<Inspection> = {}): Inspection {
-  return { shape: "0x02A7", archive: "SCENERY1 #166", role: "scenery", placements: 3, models: true, films: 202, openModel: row, rect: [0, 0, 1, 1], ...over };
+  return { shape: "0x02A7", archive: "SCENERY1 #166", role: "scenery", placements: 3, models: true, films: 202, openModel: row, shows: "game", swapped: false, swapReason: "", rect: [0, 0, 1, 1], ...over };
 }
 
 test("a counted shape says how many films create it, and zero is a count", () => {
@@ -63,5 +63,21 @@ test("a bad revision or path gives the label and no link", () => {
   }
   for (const file of ["../secrets.toml", "a b.toml", "packs/picks.json", "javascript:x.toml", ""]) {
     expect(inspectorPanel(picked({ openModel: { ...row, file } }), false, sha).row.href).toBe("");
+  }
+});
+
+test("the swap button offers the version the film does not draw", () => {
+  expect(swapButton(picked())).toEqual({ label: "Show open model", disabled: false, note: "" });
+  expect(swapButton(picked({ shows: "open" }))).toEqual({ label: "Show game shape", disabled: false, note: "" });
+});
+
+test("a shape that cannot be swapped says why", () => {
+  const swapReason = "Needs the film's .ALL or your game folder.";
+  expect(swapButton(picked({ shows: "open", swapReason }))).toEqual({ label: "Show game shape", disabled: true, note: swapReason });
+});
+
+test("a swapped object can be reverted, whatever became of its other version", () => {
+  for (const shows of ["game", "open"] as const) {
+    expect(swapButton(picked({ shows, swapped: true, swapReason: "gone" }))).toEqual({ label: "Revert", disabled: false, note: "" });
   }
 });

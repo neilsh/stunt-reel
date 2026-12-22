@@ -1,7 +1,7 @@
-"""Every cargo invocation in mise.toml tasks and python/ passes ``--locked`` or ``--frozen``.
+"""Every cargo invocation in mise tasks and python/ passes ``--locked`` or ``--frozen``.
 
 An unlocked cargo command can resolve dependencies or rewrite ``Cargo.lock`` (#2604). The
-scanner reads mise.toml task ``run`` strings and Python AST command lists or argv constants;
+scanner reads mise task ``run`` strings and Python AST command lists or argv constants;
 it ignores comments, docstrings and log or print text. Only two invocations are exempt:
 ``cargo update --workspace``, which exists to rewrite a lockfile (``mise run fuzz-lock``), and
 ``cargo +nightly fuzz`` commands (the separate ``fuzz/`` workspace).
@@ -16,6 +16,8 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+
+from stunt_reel import mise_tasks
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 PYTHON_ROOT = REPO_ROOT / "python"
@@ -73,12 +75,15 @@ def _commands(run: Any) -> list[str]:
 
 
 def _mise_offenders(text: str) -> list[str]:
-    tasks: dict[str, Any] = tomllib.loads(text)["tasks"]
+    return _task_offenders(tomllib.loads(text)["tasks"])
+
+
+def _task_offenders(tasks: dict[str, Any]) -> list[str]:
     offenders: list[str] = []
     for name, task in tasks.items():
         for command in _commands(task.get("run")):
             if "cargo" in command:
-                offenders.extend(_shell_offenders(command, f"mise.toml task {name}"))
+                offenders.extend(_shell_offenders(command, f"mise task {name}"))
     return offenders
 
 
@@ -120,15 +125,13 @@ def _python_offenders(source: str, filename: str) -> list[str]:
 
 
 def test_every_mise_cargo_invocation_is_locked() -> None:
-    offenders = _mise_offenders((REPO_ROOT / "mise.toml").read_text(encoding="utf-8"))
+    offenders = _task_offenders(mise_tasks.load())
     assert offenders == [], f"pass --locked or --frozen: {offenders}"
 
 
 def test_the_fmt_tasks_pass_locked_before_the_subcommand() -> None:
     """``cargo fmt`` rejects ``--locked`` after the subcommand, so it goes before it."""
-    tasks: dict[str, Any] = tomllib.loads((REPO_ROOT / "mise.toml").read_text(encoding="utf-8"))[
-        "tasks"
-    ]
+    tasks = mise_tasks.load()
     assert tasks["fmt-rust"]["run"] == "cargo --locked fmt"
     assert tasks["fmt-check-rust"]["run"] == "cargo --locked fmt --check"
 
@@ -154,7 +157,7 @@ def test_the_scanner_flags_an_unlocked_python_invocation() -> None:
 
 def test_the_scanner_flags_an_unlocked_mise_task() -> None:
     text = '[tasks.example]\nrun = "cargo doc --workspace"\n'
-    assert _mise_offenders(text) == ["mise.toml task example: cargo doc --workspace"]
+    assert _mise_offenders(text) == ["mise task example: cargo doc --workspace"]
 
 
 @pytest.mark.parametrize(
@@ -167,7 +170,7 @@ def test_the_scanner_flags_an_unlocked_mise_task() -> None:
     ],
 )
 def test_a_shell_separator_ends_a_cargo_invocation(text: str) -> None:
-    assert _mise_offenders(text) == ["mise.toml task example: cargo doc --workspace"]
+    assert _mise_offenders(text) == ["mise task example: cargo doc --workspace"]
 
 
 def test_a_line_continuation_keeps_one_cargo_invocation() -> None:
@@ -180,8 +183,8 @@ run = "cargo \\\n--locked fmt --check"
 def test_the_scanner_flags_an_unlocked_deny_and_update() -> None:
     text = '[tasks.example]\nrun = "cargo deny check && cargo update"\n'
     assert _mise_offenders(text) == [
-        "mise.toml task example: cargo deny check",
-        "mise.toml task example: cargo update",
+        "mise task example: cargo deny check",
+        "mise task example: cargo update",
     ]
 
 
@@ -189,7 +192,7 @@ def test_locked_after_a_double_dash_goes_to_the_binary() -> None:
     source = 'ARGV = ["cargo", "run", "--", "--locked"]\n'
     assert _python_offenders(source, "synthetic.py") == ["synthetic.py:1: cargo run -- --locked"]
     text = '[tasks.example]\nrun = "cargo run -- --locked"\n'
-    assert _mise_offenders(text) == ["mise.toml task example: cargo run -- --locked"]
+    assert _mise_offenders(text) == ["mise task example: cargo run -- --locked"]
 
 
 @pytest.mark.parametrize(

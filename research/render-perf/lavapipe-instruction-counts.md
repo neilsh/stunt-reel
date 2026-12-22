@@ -78,7 +78,7 @@ _Source: [WSL counts and perf runs](../../work/2026-11/1154_wsl-lavapipe-counts/
 
 ## 7. The standard suite
 
-`mise run icount-suite` counts three 30-tick spans on a baseline and a new binary at once ([how-to § 2](../../docs/howto/count-a-renders-instructions.md#2-the-standard-suite)): `LOCATION 3680..=3709` (Span B's first 30 ticks), `INTRO 2500..=2529` (Span C's) and `INTRO 1350..=1379`, the montage, where `flm-events` lists 42 slot creates.
+`mise run icount -- --suite` counts three 30-tick spans on a baseline and a new binary at once ([how-to § 2](../../docs/howto/count-a-renders-instructions.md#2-the-standard-suite)): `LOCATION 3680..=3709` (Span B's first 30 ticks), `INTRO 2500..=2529` (Span C's) and `INTRO 1350..=1379`, the montage, where `flm-events` lists 42 slot creates.
 Across the seven films' `view_obj` ops (`0x90`..`0x97`) no 30-tick window holds more than 2 switches, but `LOCATION 1777..=1780` with 4, so no span was chosen for cuts; the per-film counts are in `view-ops.txt` of the work folder (`mise run flm-events`, 2026-11-29).
 `[Bounded Observation]`: two sets of six counted runs each, on one release build of `e8e4284` in a 4-vCPU cloud container, the three spans at once, each set two labels of that one binary with three repeats each, stores identical in each.
 Set 1 is the spike run (its CSVs are in the work folder's `spike/`, the spans taking about 8 minutes together); set 2 is the suite's first run (CSVs in the work folder, `location-3680.csv` and the others; no timing taken).

@@ -14,7 +14,7 @@ With no arguments it unpacks the data root's `corpus/stuntisl/PLAYONE.EXE` to `<
 ## Walk the tree and compare it with `MAP.BIN`
 
 ```sh
-mise run scene-ground -- <data root>/build/re/playone.img <data root>/corpus/siarchive/Developer/FreeFlight/SIDATA/MAP.BIN
+mise run exe:scene -- ground <data root>/build/re/playone.img <data root>/corpus/siarchive/Developer/FreeFlight/SIDATA/MAP.BIN
 ```
 
 It walks the tree from `SS:0000` of the image and lists its Ground polygons against `MAP.BIN`'s records (note section 2.1).
@@ -23,7 +23,7 @@ A relative `corpus/` path is read from the data root; `build/` is not, so spell 
 ## Look for another route to the patches the tree lacks
 
 ```sh
-mise run scene-patches -- <data root>/build/re/playone.img <data root>/corpus/siarchive/Developer/FreeFlight/SIDATA/MAP.BIN --scn <data root>/corpus/siarchive/Developer/FreeFlight/SIDATA/SCENERY.scn --scan corpus/stuntisl --scan corpus/stisldem --scan corpus/siarchive/Films --scan corpus/siarchive/Developer/FreeFlight/SIDATA
+mise run exe:scene -- patches <data root>/build/re/playone.img <data root>/corpus/siarchive/Developer/FreeFlight/SIDATA/MAP.BIN --scn <data root>/corpus/siarchive/Developer/FreeFlight/SIDATA/SCENERY.scn --scan corpus/stuntisl --scan corpus/stisldem --scan corpus/siarchive/Films --scan corpus/siarchive/Developer/FreeFlight/SIDATA
 ```
 
 For each active `MAP.BIN` record with no Ground polygon it compares each `--scn` tree with the image's, byte-searches the image and every `--scan` file or directory (recursively) for its polygon and for `OP_TAP` operands naming its anchors, and lists the tree polygons and placed shapes over it.
@@ -48,7 +48,7 @@ Fixed linear addresses (`lin:` captures and `linear` watches) are not mapped: `g
 
 ```sh
 mise run debug-x -- --plan tools/dosbox-x/plans/ground-objects.toml
-mise run gvpoly-stream -- <ground-objects JSONL>
+mise run exe:scene -- polygons <ground-objects JSONL>
 ```
 
 `ground-objects` is the plan that breaks on the `GVPOLY` handlers; another plan's JSONL holds no records for this.

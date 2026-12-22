@@ -13,7 +13,7 @@ use crate::solid::{self, taper_sides};
 use super::{Feature, Kind, Panel, Params, camo_slabs, camo_slabs_with_slope, colours, has};
 
 /// The sub-box of `b` between shares `lo` and `hi` (`[x, y, z]`), if it is a real box.
-fn share_box(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Option<Box3> {
+pub(super) fn share_box(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Option<Box3> {
     Box3::try_new(b.point_at(lo), b.point_at(hi)).ok()
 }
 
@@ -37,19 +37,19 @@ fn in_box(solid: Solid, b: Box3) -> Solid {
 }
 
 /// Adds `solid` in `colour` to `m`, when `budget` can pay for it.
-fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
+pub(super) fn add(m: &mut Model, budget: &mut Budget, solid: Solid, colour: Colour) {
     let mut child = Model::new();
     child.add(solid, colour, Look::Flat);
     m.try_add(budget, child);
 }
 
 /// Adds the box `b` in `colour` to `m`, when `budget` can pay for it.
-fn add_box(m: &mut Model, budget: &mut Budget, b: Box3, colour: Colour) {
+pub(super) fn add_box(m: &mut Model, budget: &mut Budget, b: Box3, colour: Colour) {
     add(m, budget, Solid::box_(b), colour);
 }
 
 /// The metres of share `s` along `axis` (0 is x, 1 is y, anything else is z) of `b`.
-fn at(b: Box3, axis: usize, s: f32) -> f32 {
+pub(super) fn at(b: Box3, axis: usize, s: f32) -> f32 {
     let point = match axis {
         0 => [s, 0.0, 0.0],
         1 => [0.0, s, 0.0],
@@ -115,7 +115,8 @@ pub(super) fn humvee(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
             ),
         );
         // Side windows: small proud glass boxes on the cabin's slanted sides, in a blue-grey rather
-        // than the screen's blue, since a level blue face (the boxes' tops) draws as water.
+        // than the screen's blue, since an unmarked level blue face (the boxes' tops) draws as
+        // water.
         for glass in [
             share_box(b, [0.88, 0.62, 0.34], [0.905, 0.78, 0.66]),
             share_box(b, [0.095, 0.62, 0.34], [0.12, 0.78, 0.66]),

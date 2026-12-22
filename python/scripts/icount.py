@@ -12,6 +12,10 @@ with Mesa's shader cache off and one lavapipe thread (``docs/howto/count-a-rende
 Writes ``<out>/<name>.csv`` and ``<out>/<name>-summary.md`` and prints the summary; it refuses to
 overwrite either. Exit 0 on success, 1 on a failed run or a store that differs from the baseline's,
 2 on a refusal or bad arguments.
+
+``--suite`` counts the three standard spans instead (``icount_suite.py``)::
+
+    mise run icount -- --suite --out WORK_FOLDER --baseline build/old --new build/new
 """
 
 from __future__ import annotations
@@ -20,15 +24,15 @@ import argparse
 import platform
 import shutil
 import sys
+from pathlib import Path
 from typing import TYPE_CHECKING
 
-from stunt_reel import ab_timing, dataroot, icount
+from stunt_reel import ab_timing, dataroot, icount, subcommands
 from stunt_reel.link import binary_path
 from stunt_reel.parity_pipeline import SIDATA
 
 if TYPE_CHECKING:
     from collections.abc import Sequence
-    from pathlib import Path
 
 DEFAULT_SPAN = "3680..=3709"
 DEFAULT_ICD = "/usr/share/vulkan/icd.d/lvp_icd.json"
@@ -50,7 +54,13 @@ def _variant(text: str) -> ab_timing.Variant:
 
 
 def _parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__.splitlines()[0],
+        epilog=(
+            "With --suite, the three standard spans are counted instead, on --baseline and --new: "
+            "see --suite --help."
+        ),
+    )
     parser.add_argument("--out", type=dataroot.data_path_arg, help="the work folder to write into")
     parser.add_argument("--name", default="icount", help="file stem of the CSV and summary")
     parser.add_argument(
@@ -179,6 +189,11 @@ def run(args: argparse.Namespace, root: Path, runner: icount.Runner | None = Non
 
 
 def main(argv: Sequence[str] | None = None) -> int:
+    argv = list(sys.argv[1:] if argv is None else argv)
+    if "--suite" in argv:
+        # The suite has its own options, so icount's others are refused rather than ignored.
+        argv.remove("--suite")
+        return subcommands.run_script(Path(__file__).with_name("icount_suite.py"), argv)
     args = _parser().parse_args(argv)
     return run(args, dataroot.data_root_flag(args.data_root))
 

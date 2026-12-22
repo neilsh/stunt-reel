@@ -25,7 +25,7 @@ use crate::parts::text::letters;
 use crate::parts::wall::{Plan, facing, footprint, walls};
 use crate::prelude::*;
 use crate::solid::{facing as fan, taper_box};
-use stunt_core::contracts::WindowMode;
+use stunt_core::contracts::{GroundKind, WindowMode};
 
 /// The fewest triangles the masses design draws recognisably.
 pub(crate) const FLOOR: u32 = 10;
@@ -252,6 +252,21 @@ impl Roof {
 
 /// Adds the model of `p` at `site` to `m`.
 pub(crate) fn build(p: &BuildingParams, site: &Site, m: &mut Model) {
+    let mut own = building(p, site);
+    // A blue roof or awning is paint, not water.
+    own.ground(GroundKind::Plain, blue_paint);
+    m.push(own);
+}
+
+/// Whether `colour` is a blue paint: its blue above its red and at least 1.5 times it. That takes
+/// `BLUE`, `DARK_BLUE` and their darker shades, and leaves the bluish greys `ROCK`, `ROAD` and
+/// `ASPHALT`.
+fn blue_paint([r, _, b]: [u8; 3]) -> bool {
+    b > r && 2 * u16::from(b) >= 3 * u16::from(r)
+}
+
+/// The model of `p` at `site`, at the most detail its budget pays.
+fn building(p: &BuildingParams, site: &Site) -> Model {
     // Windows: panes, then strips, then none; lettering is dropped last.
     let levels = [
         BuildingDetail {
@@ -302,11 +317,13 @@ pub(crate) fn build(p: &BuildingParams, site: &Site, m: &mut Model) {
             } else {
                 Look::Flat
             };
-            m.add(solid, p.wall, look);
+            let mut own = Model::new();
+            own.add(solid, p.wall, look);
+            return own;
         }
-        return;
+        return Model::new();
     }
-    m.push(design(p, site, chosen));
+    design(p, site, chosen)
 }
 
 /// How much detail a building draws.

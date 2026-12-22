@@ -15,7 +15,7 @@ Chunks are written in ascending id order, as every shipped archive is (``linking
 Prints the SHA-256 of OWN and OUT, how many chunks and bytes were added, and the bytes `PLAYONE`'s
 id index takes for OUT (``research/playone-exe/film-load.md`` section 2). OUT must not exist.
 
-Usage: ``mise run pad-all -- OWN.ALL -o OUT.ALL (--add-from SOURCE.ALL | --inert COUNT BYTES)
+Usage: ``mise run film:archive -- pad OWN.ALL -o OUT.ALL (--add-from SOURCE.ALL | --inert COUNT BYTES)
 [--first-id 0xF001] [--fill 0x00]``
 """
 

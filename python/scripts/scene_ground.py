@@ -6,7 +6,7 @@ Reads proprietary files from the gitignored ``build/`` and ``corpus/``; it print
 indices and colour numbers only (see ``NOTICE.md``). Evidence:
 ``research/playone-exe/world-scene.md`` section 2.1.
 
-Usage: mise run scene-ground -- build/re/playone.img corpus/siarchive/Developer/FreeFlight/SIDATA/MAP.BIN
+Usage: mise run exe:scene -- ground build/re/playone.img corpus/siarchive/Developer/FreeFlight/SIDATA/MAP.BIN
 """
 
 from __future__ import annotations

@@ -12,11 +12,12 @@ from __future__ import annotations
 import json
 import re
 import sys
-import tomllib
 from pathlib import Path
 from typing import Any
 
 import pytest
+
+from stunt_reel import mise_tasks
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "python" / "scripts"))
@@ -369,5 +370,4 @@ def test_the_live_ci_deny_job_and_mise_task_are_wired() -> None:
     assert "mise run audit-py" in deny
     assert "python uv" in deny
 
-    mise = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))
-    assert "--service-url" not in mise["tasks"]["audit-py"]["run"]
+    assert "--service-url" not in mise_tasks.load()["audit-py"]["run"]

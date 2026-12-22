@@ -167,4 +167,4 @@ def test_main_needs_the_archive(tmp_path: Path, capsys: pytest.CaptureFixture[st
     missing = tmp_path / "NONE.ALL"
     code = shape_diff.main(["--var", "DBG_FLIP=0,1", "--archive", str(missing), "--no-build"])
     assert code == 2
-    assert "superset-all" in capsys.readouterr().err
+    assert "film:archive -- superset" in capsys.readouterr().err

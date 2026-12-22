@@ -9,7 +9,7 @@ Policy and per-harness capability notes live in [`harness.md`](harness.md); this
 
 | Item | Location | In Git? |
 | --- | --- | --- |
-| Tool versions and task definitions | [`mise.toml`](../mise.toml), `uv.lock`, `Cargo.toml` | yes |
+| Tool versions and task definitions | [`mise.toml`](../mise.toml), [`mise-tasks/`](../mise-tasks/), `uv.lock`, `Cargo.toml` | yes |
 | Installed tools (Rust, Python, uv, Java, dosbox-automation, cargo tools) | `%LOCALAPPDATA%\mise\installs` | no |
 | mise trust and tracked-config records | `%USERPROFILE%\.local\state\mise` | no |
 | mise global settings | `%USERPROFILE%\.config\mise\config.toml` | no |
@@ -54,7 +54,7 @@ Run these in a normal terminal, outside an agent sandbox.
    The Rust readers, `mise run sod-census` and `mise run test-corpus`, are handed the same corpus by `run_with_corpus.py`.
 
    The data root also holds `builds/`, which `mise run game-builds` writes: `builds/unpatched` and `builds/patch3` (an old `builds/patched` is no longer read and can be deleted).
-   Run `mise run game-builds` before invoking `capture-ref`, `capture-video`, `play`, `make-all`, `debug-x`, or `pair-builds` against those directories.
+   Run `mise run game-builds` before invoking `capture-ref`, `capture-video`, `play`, `film:archive make`, `debug-x`, or `pair-builds` against those directories.
 
 ## A new worktree
 
