@@ -12,7 +12,6 @@ use super::open_model_plane::{DARK, Paint};
 /// The vehicle kinds a `vehicle:<kind>:<colour>` row may name.
 pub const VEHICLE_KINDS: &[&str] = &[
     "sports",
-    "pickup",
     "box_truck",
     "tanker_truck",
     "dump_truck",
@@ -162,7 +161,6 @@ pub(super) fn vehicle_mesh(name: &str) -> Option<OpenModelMesh> {
     let mesh = &mut m;
     match kind {
         "sports" => car(mesh, p, 0.45, (0.30, 0.60)),
-        "pickup" => pickup(mesh, p),
         "box_truck" => truck(mesh, p, Load::Box),
         "tanker_truck" => truck(mesh, p, Load::Tank),
         "dump_truck" => truck(mesh, p, Load::Bin),
@@ -344,26 +342,6 @@ fn car(mesh: &mut OpenModelMesh, p: Paint, body_top: f32, (z0, z1): (f32, f32)) 
             WHITE,
         );
     }
-}
-
-/// The pickup: a low body, a rounded cab mid-way and an open bed behind it.
-fn pickup(mesh: &mut OpenModelMesh, p: Paint) {
-    axle(mesh, 0.18, 0.3);
-    axle(mesh, 0.82, 0.3);
-    shell(mesh, (0.0, 1.0), (0.14, 0.5), 0.44, 0.03, p);
-    rounded_loft(
-        mesh,
-        &[
-            (0.45, 0.42, 0.48, 1.0),
-            (0.66, 0.42, 0.48, 1.0),
-            (0.74, 0.42, 0.48, 0.6),
-        ],
-        0.35,
-        p,
-    );
-    cuboid(mesh, [0.12, 0.62, 0.67], [0.88, 0.9, 0.725], GLASS);
-    side_windows(mesh, 1, (0.5, 0.66), (0.62, 0.88));
-    cuboid(mesh, [0.12, 0.45, 0.04], [0.88, 0.52, 0.42], TYRE);
 }
 
 /// Appends a rounded truck cab from `z0` to the front, with a windscreen and side windows.

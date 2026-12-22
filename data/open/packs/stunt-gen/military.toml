@@ -1,18 +1,24 @@
 # Ground vehicles and guns in the military catalog (#2524), described by kind, paint and features.
 
+# Far version of 0x05FB, the same missile carrier.
+[[recipe]]
+id = 0x05F9
+recipe = "military"
+params = { kind = "armoured_car", paint = "olive", features = ["split_cab", "missile"] }
+
 # Olive eight-wheeled missile carrier: two cab blocks at the nose corners and a missile between them.
 [[recipe]]
 id = 0x05FB
 recipe = "military"
 params = { kind = "armoured_car", paint = "olive", features = ["split_cab", "missile"] }
 
-# Earth-brown field gun with a shield and level barrel.
+# Earth-brown field gun with a shield and a barrel raised toward the muzzle.
 [[recipe]]
 id = 0x3E05
 recipe = "military"
 params = { kind = "towed_gun", paint = "tan", features = ["shield"] }
 
-# Black old cannon with spoked wheels and a tan wooden trail.
+# Black old cannon with solid dark wheels and a tan wooden trail.
 [[recipe]]
 id = 0x3E0B
 recipe = "military"
@@ -24,7 +30,7 @@ id = 0x3E0C
 recipe = "military"
 params = { kind = "catapult_base", paint = "olive", trim = "tan" }
 
-# Medieval catapult throwing arm: a plank with a pivot block and a dark bucket plate at its west end.
+# Medieval catapult throwing arm: a tapering plank with a pivot hump, an open wooden basket at its west nose and a dark counterweight at the tail.
 [[recipe]]
 id = 0x3E0D
 recipe = "military"

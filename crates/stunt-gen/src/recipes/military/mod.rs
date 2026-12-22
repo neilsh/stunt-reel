@@ -48,7 +48,7 @@ pub enum Kind {
     EmplacedGun,
     /// A medieval catapult's wheeled carriage with a posted cradle.
     CatapultBase,
-    /// A medieval catapult's throwing arm with a bucket plate at the nose.
+    /// A medieval catapult's throwing arm with a basket at the nose and a counterweight at the tail.
     CatapultArm,
 }
 
@@ -72,8 +72,6 @@ pub enum Feature {
     Turret,
     /// Two angled shield panels on a towed gun.
     Shield,
-    /// A steep barrel elevation on a towed howitzer.
-    HighAngle,
     /// Two missiles carried on a launcher truck.
     Pods,
     /// A two-axle trailer carrying an erector rail.
@@ -344,7 +342,6 @@ impl Recipe for Military {
             (Feature::TwinGun, Kind::Tank, "twin_gun"),
             (Feature::Turret, Kind::Apc, "turret"),
             (Feature::Shield, Kind::TowedGun, "shield"),
-            (Feature::HighAngle, Kind::TowedGun, "high_angle"),
             (Feature::Pods, Kind::LauncherTruck, "pods"),
             (Feature::TrailerRail, Kind::LauncherTruck, "trailer_rail"),
         ] {
@@ -431,7 +428,7 @@ mod tests {
         let cases = [
             recipe_case::<Params>(
                 "armoured-car-05FB",
-                r#"{ kind = "armoured_car", paint = "olive" }"#,
+                r#"{ kind = "armoured_car", paint = "olive", features = ["split_cab", "missile"] }"#,
             ),
             recipe_case::<Params>(
                 "field-gun-3E05",
@@ -460,7 +457,7 @@ mod tests {
             ),
             recipe_case::<Params>(
                 "armoured-car-3E20",
-                r#"{ kind = "armoured_car", paint = "olive", features = ["base"] }"#,
+                r#"{ kind = "armoured_car", paint = "olive", features = ["base", "split_cab", "missile"] }"#,
             ),
             recipe_case::<Params>(
                 "tank-3E28",
@@ -485,10 +482,6 @@ mod tests {
             recipe_case::<Params>(
                 "apc-3E40",
                 r#"{ kind = "apc", paint = "desert", features = ["turret"] }"#,
-            ),
-            recipe_case::<Params>(
-                "towed-howitzer-3E4E",
-                r#"{ kind = "towed_gun", paint = "grey", features = ["shield", "high_angle"] }"#,
             ),
             recipe_case::<Params>(
                 "tracked-launcher-3E56",
@@ -774,7 +767,7 @@ mod tests {
             (row(Kind::Humvee, &[Feature::RackRaised]), "rack_raised"),
             (row(Kind::LauncherTruck, &[Feature::RoofGun]), "roof_gun"),
             (row(Kind::TankHull, &[Feature::RackRaised]), "rack_raised"),
-            (row(Kind::Humvee, &[Feature::HighAngle]), "high_angle"),
+            (row(Kind::Humvee, &[Feature::Pods]), "pods"),
             (row(Kind::Tank, &[Feature::Shield]), "shield"),
             (row(Kind::Apc, &[Feature::Base]), "base"),
         ] {
@@ -799,22 +792,25 @@ mod tests {
     }
 
     #[test]
-    fn high_angle_raises_a_towed_gun_barrel() {
-        let high = row(Kind::TowedGun, &[Feature::Shield, Feature::HighAngle]);
-        let level = row(Kind::TowedGun, &[Feature::Shield]);
-        let size = [1.0, 1.0, 2.5];
-        let max_y = |mesh: &OpenModelMesh| {
-            mesh.triangles
-                .iter()
-                .flat_map(|(corners, _)| corners.iter())
-                .map(|point| point[1])
-                .fold(f32::NEG_INFINITY, f32::max)
-        };
-        let high_y = max_y(&mesh_of(&high, size, 2000, FitMode::Exact));
-        let level_y = max_y(&mesh_of(&level, size, 2000, FitMode::Exact));
+    fn a_tank_gun_points_plus_z() {
+        let size = [0.9, 0.8, 2.6];
+        let mesh = mesh_of(&row(Kind::Tank, &[]), size, 4000, FitMode::Exact);
+        let (lo, hi) = extents(&mesh);
+        let high = lo[1] + 0.55 * (hi[1] - lo[1]);
+        // The vertex furthest along +z is the muzzle, high on the turret; the one furthest
+        // along -z is the hull's tail, low.
+        let mut points: Vec<[f32; 3]> = mesh.triangles.iter().flat_map(|(c, _)| *c).collect();
+        points.sort_by(|a, b| a[2].total_cmp(&b[2]));
+        let (tail, nose) = (points[0], points[points.len() - 1]);
         assert!(
-            high_y > level_y + 0.05,
-            "high-angle barrel reaches y {high_y}, level gun reaches {level_y}"
+            nose[1] > high,
+            "the +z end of a tank is its gun (y {})",
+            nose[1]
+        );
+        assert!(
+            tail[1] < high,
+            "the -z end of a tank is its low hull (y {})",
+            tail[1]
         );
     }
 

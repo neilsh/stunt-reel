@@ -1200,7 +1200,7 @@ pub(super) fn sp_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
     }
 }
 
-/// A field gun on two wheels and a split trail, with optional shield and high-angle barrel.
+/// A field gun on two wheels and a split trail, with an optional shield.
 pub(super) fn towed_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, trim) = colours(p);
     let rod_radius = 0.035 * b.width().min(b.height());
@@ -1229,11 +1229,7 @@ pub(super) fn towed_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
     if let Some(cradle) = share_box(b, [0.35, 0.35, 0.38], [0.65, 0.47, 0.61]) {
         add_box(m, budget, cradle, trim.darker(0.15));
     }
-    let end_y = if has(p, Feature::HighAngle) {
-        0.79
-    } else {
-        0.58
-    };
+    let end_y = 0.58;
     gun_barrel(
         m,
         budget,
@@ -1360,7 +1356,7 @@ pub(super) fn emplaced_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget
 /// The charred black of a catapult's iron-shod frame; the shared black reads blue at sheet scale.
 const IRON: Colour = Colour::rgb(24, 22, 20);
 
-/// A medieval catapult's carriage: a low iron-grey frame on two axles, carrying a wooden cradle
+/// A medieval catapult's carriage: a low frame on two axles, carrying a wooden cradle
 /// of two braced posts and a rear windlass roller.
 pub(super) fn catapult_base(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (frame, wood) = colours(p);

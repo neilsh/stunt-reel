@@ -48,12 +48,10 @@ generator = "vehicle:missile:grey"
 [[prop]]
 id = 0x3E13
 class = "car"
-generator = "vehicle:pickup:tan"
 
 [[prop]]
 id = 0x3E14
 class = "car"
-generator = "vehicle:pickup:olive"
 
 [[prop]]
 id = 0x3E15
