@@ -1337,6 +1337,18 @@ solid = true
 generator = "mast:radio"
 
 [[prop]]
+id = 0x4160
+
+[[prop]]
+id = 0x4172
+
+[[prop]]
+id = 0x4173
+
+[[prop]]
+id = 0x4174
+
+[[prop]]
 id = 0x7F0E
 min = [-0.2, 0.0, -0.1]
 max = [0.2, 0.2, 0.2]

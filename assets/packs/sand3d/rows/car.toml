@@ -1,8 +1,0 @@
-# The remaining car-family rows: templates/car.py draws each id (docs/howto/write-a-sand3d-family-template.md).
-
-# blue open-wheel racer; assigned to #2523
-[[row]]
-id = 0x4145
-program = "templates/car.py"
-entry = "car"
-params = { seed = 16709, style = "racer", body = "#3060b0", trim = "", glass = "glass", axles = 2 }

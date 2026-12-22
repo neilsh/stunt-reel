@@ -93,7 +93,7 @@ WATER_GROUND = (
     "flat:tile:field:water",
     "flat:tile:none:water",
 )
-AIR_KINDS = frozenset({"helicopter", "balloon", "zeppelin", "ufo", "paraglider", "satellite"})
+AIR_KINDS = frozenset({"helicopter", "balloon", "zeppelin", "paraglider", "satellite"})
 #: ``actors`` kinds that hold their own ``actors-<kind>.toml``; the group outgrew 24 KiB.
 ACTOR_SPLIT_KINDS = frozenset(
     {
