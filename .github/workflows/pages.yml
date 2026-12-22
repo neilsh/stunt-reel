@@ -15,6 +15,7 @@ on:
       - "docs/howto/**"
       - "docs/adr/**"
       - "site/**"
+      - "crates/stunt-audio/**"
       - "crates/stunt-core/**"
       - "crates/stunt-plane-wasm/**"
       - "crates/stunt-player/**"

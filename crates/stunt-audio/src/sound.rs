@@ -5,10 +5,10 @@ use std::collections::BTreeMap;
 use stunt_core::contracts::trajectory::AudioCue;
 use stunt_core::flm::FilmTimeline;
 use stunt_core::sound::{PcmSample, decode_sample};
-use stunt_core::vfs::all_chunks;
+use stunt_core::vfs::{ResRegions, all_chunks};
 
 /// The `.ALL` chunk ids that hold sounds and music.
-const SOUND_CHUNKS: std::ops::RangeInclusive<u16> = 0xC000..=0xCFFF;
+pub(crate) const SOUND_CHUNKS: std::ops::RangeInclusive<u16> = 0xC000..=0xCFFF;
 
 /// The decodable samples of one film's `.ALL`, by chunk id.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -53,6 +53,22 @@ impl SoundBank {
     }
 }
 
+/// The sound chunk of cue id `id` in the game's `RES` files: res index `id >> 8`, item
+/// `(id & 0xFF) - 1` of the first file with that index
+/// ([`sound-files.md`](../../../research/formats/audio/sound-files.md)).
+///
+/// `None` for an id ending in `00`, or in `01` (the name list), and for one no file holds.
+#[must_use]
+pub fn res_sound<'a>(files: &[ResRegions<'a>], id: u16) -> Option<&'a [u8]> {
+    let [index, item] = id.to_be_bytes();
+    let region = usize::from(item.checked_sub(1)?);
+    let file = files.iter().find(|file| file.index == index)?;
+    file.regions
+        .get(region)
+        .copied()
+        .filter(|chunk| region != 0 && !chunk.is_empty())
+}
+
 /// Which cues each frame starts: those the clock passed playing forward since the last frame.
 ///
 /// After a [`Self::reset`] (a seek, a step or a new film) the next frame starts nothing and
@@ -65,6 +81,12 @@ pub struct CueCursor {
 }
 
 impl CueCursor {
+    /// The whole tick the last frame reached; `None` after a reset.
+    #[must_use]
+    pub fn tick(&self) -> Option<u32> {
+        self.last
+    }
+
     /// Forgets the last frame: the next [`Self::advance`] starts nothing.
     pub fn reset(&mut self) {
         self.last = None;
@@ -204,5 +226,22 @@ mod tests {
         assert_eq!(bank.get(0xC56A).expect("raw").samples, [0x80, 0x81]);
         assert_eq!(bank.playable(&film()), (1, 2));
         assert_eq!(SoundBank::from_all(b"junk"), SoundBank::default());
+    }
+
+    #[test]
+    fn a_cue_id_names_a_res_item() {
+        let file = |index, regions| ResRegions { index, regions };
+        let files = [
+            file(0xC3, vec![&b"names"[..], b"two", b"", b"four"]),
+            file(0xC4, vec![&b"names"[..], b"other"]),
+            file(0xC3, vec![&b"names"[..], b"second copy"]),
+        ];
+        assert_eq!(res_sound(&files, 0xC302), Some(&b"two"[..]));
+        assert_eq!(res_sound(&files, 0xC304), Some(&b"four"[..]));
+        assert_eq!(res_sound(&files, 0xC402), Some(&b"other"[..]));
+        // No item 0 or name list, no empty item, nothing past the end or without its file.
+        for id in [0xC300, 0xC301, 0xC303, 0xC305, 0xC502] {
+            assert_eq!(res_sound(&files, id), None, "{id:04X}");
+        }
     }
 }

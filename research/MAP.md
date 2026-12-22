@@ -158,6 +158,7 @@
 - [`render-perf/lavapipe-world-draws.md`](render-perf/lavapipe-world-draws.md): What the world's draws cost a headless render on lavapipe: about half of LOCATION's loop (#920), where #1002's profile puts it, the frame-streamed world's size, and the no-go options.
 - [`render-perf/modern-look-frame-time.md`](render-perf/modern-look-frame-time.md): Modern-look ms/frame per reference film on cloud lavapipe with each effect switched (#1881): sun shadows cost 16% to 44% outside LAND; road pieces sit within run spread (#2015).
 - [`render-perf/open-model-load.md`](render-perf/open-model-load.md): Open-model load time natively, in wasm and in a browser: where it goes, cheap fixes (#2190, #2135), a bake's cost (#2369), the page's wait (#2445), lazy people zip (#2491), built trees (#2449).
+- [`render-perf/song-render-time.md`](render-perf/song-render-time.md): Time the web player's worker takes to render a song in wasm (#2920): 234 to 245 ms for songs of 27 to 32 s at 48 kHz, in headless Chromium on a 4-core cloud container.
 
 ## research
 

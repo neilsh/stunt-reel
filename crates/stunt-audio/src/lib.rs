@@ -1,10 +1,11 @@
-//! A film's sound: its samples ([`sound`]), and its songs through our version of the game's
-//! `AdLib` music driver on an emulated OPL2 chip
+//! A film's sound: its samples ([`sound`]), which song plays when ([`music`]), and the songs
+//! through our version of the game's `AdLib` music driver on an emulated OPL2 chip
 //! ([`music-driver.md`](../../../research/formats/audio/music-driver.md)).
 //!
 //! No I/O and no audio device: the native and web players take the PCM from here (#2894).
 
 mod driver;
+pub mod music;
 mod sequencer;
 pub mod sound;
 

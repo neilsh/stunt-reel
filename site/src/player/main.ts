@@ -8,6 +8,7 @@ import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
 import type { FitReply, FitRequest, FitZip } from "./fit-worker.ts";
 import { FpsMeter, formatFps } from "./fps";
 import { effectiveOrder, FitGeneration, orderZipsToFetch, zipsToFetch, type LazyZip, type OrderZip } from "./lazy-packs";
+import { limiter, Music } from "./music";
 import { isDefaultPacks, movePack, readPacks, serializePacks, setKept, type PackSetting } from "./packs";
 import { createPreviewStrip, type PreviewStrip } from "./previews";
 import { libraryBase } from "./remote";
@@ -209,18 +210,35 @@ let paused = false;
 let seeking = false; // the seek bar is held, so playback must not move it
 
 // Sound: the film's own effects, decoded from its .ALL archive into one buffer per sample,
-// played at their cue times through one voice per mixer channel.
+// played at their cue times through one voice per mixer channel, and its own songs, which a
+// worker renders, through one more. The wasm says what each voice does.
 let audio: AudioContext | null = null;
 let soundOn = false;
 let master: GainNode | null;
 let audioOut: MediaStreamAudioDestinationNode | null;
+/** The mix's limiter, which a film with songs plays through. */
+let limit: AudioNode | null = null;
 const buffers = new Map<number, AudioBuffer>();
 const voices: (AudioBufferSourceNode | null)[] = [null, null];
+/** The music voice, made with the audio context on the first Sound press. */
+let music: Music | null = null;
+
+/** Sends the mix to the speakers and the recorder: through the limiter for a film with songs,
+ *  and as it is for one without, whose effects then sound as they always have. */
+function routeMix() {
+  master!.disconnect();
+  if (player.has_songs()) master!.connect(limit!);
+  else {
+    master!.connect(audio!.destination);
+    master!.connect(audioOut!);
+  }
+}
 
 /** Fills `buffers` with a buffer per sample the loaded film can play, ready to start at a cue. */
 function buildBuffers() {
   buffers.clear();
   if (!audio) return;
+  routeMix();
   for (const id of player.sound_ids()) {
     const pcm = player.sound_samples(id);
     if (pcm.length === 0) continue;
@@ -230,15 +248,30 @@ function buildBuffers() {
   }
 }
 
-/** Stops every voice and forgets it: a seek, a step, a cut jump or a film load asks for it. */
+/** Stops the sample on mixer channel `channel` and forgets it. */
+function stopVoice(channel: number) {
+  try {
+    voices[channel]?.stop();
+  } catch {
+    // A source that already ended or stopped throws: there is nothing left to stop.
+  }
+  voices[channel] = null;
+}
+
+/** Stops every voice: a seek, a step, a cut jump, a wrap or a film load asks for it. */
 function stopVoices() {
-  for (let channel = 0; channel < voices.length; channel++) {
-    try {
-      voices[channel]?.stop();
-    } catch {
-      // A source that already ended or stopped throws: there is nothing left to stop.
-    }
-    voices[channel] = null;
+  for (let channel = 0; channel < voices.length; channel++) stopVoice(channel);
+  music?.stop();
+}
+
+/** Does what `Player.take_sound_actions` says, six numbers each. */
+function carryOut(actions: Float32Array) {
+  for (let i = 0; i + 5 < actions.length; i += 6) {
+    const [kind, a, b, c, d] = actions.subarray(i, i + 6);
+    if (kind === 0) stopVoice(a);
+    else if (kind === 1) playCue(a, b, c, d === 1);
+    else if (kind === 2) music?.stop();
+    else music?.start(actions.subarray(i + 1, i + 6));
   }
 }
 
@@ -246,12 +279,7 @@ function stopVoices() {
 function playCue(id: number, channel: number, gain: number, looped: boolean) {
   const buffer = buffers.get(id);
   if (!audio || !master || !buffer) return;
-  try {
-    voices[channel]?.stop();
-  } catch {
-    // Already ended or stopped.
-  }
-  voices[channel] = null;
+  stopVoice(channel);
   const source = audio.createBufferSource();
   source.buffer = buffer;
   source.loop = looped;
@@ -273,13 +301,21 @@ function toggleSound() {
     if (!audio) {
       audio = new AudioContext();
       master = audio.createGain();
-      master.connect(audio.destination);
       audioOut = audio.createMediaStreamDestination();
-      master.connect(audioOut);
+      limit = limiter(audio, audio.destination, audioOut);
+      const worker = new Worker(new URL("./music-worker.ts", import.meta.url), { type: "module" });
+      music = new Music(audio, master, worker, player, wasmModule!, Player.music_gain());
+      music.setSpeed(Number(speedSelect.value));
     }
     buildBuffers();
-    if (!paused) audio.resume().catch(() => {});
+    // A context made while the film is paused starts running: hold it until the film plays.
+    (paused ? audio.suspend() : audio.resume()).catch(() => {});
+    music!.sync();
+    music!.setOn(true);
+    // Mid-film, the song that would be playing starts where it would be.
+    player.resume_sound();
   } else {
+    music?.setOn(false);
     stopVoices();
     audio?.suspend().catch(() => {});
   }
@@ -416,8 +452,8 @@ async function load() {
   const soundNote = total === 0
     ? " It has no sound cues."
     : playable === 0
-      ? ` None of its ${total} sound cues has a sample in its archive, so it plays silent.`
-      : ` ${playable} of its ${total} sound cues have a sample${soundOn ? "" : "; click Sound off to turn sound on"}.`;
+      ? ` None of its ${total} sound cues has a sample or song in its archive, so it plays silent.`
+      : ` ${playable} of its ${total} sound cues can play${soundOn ? "" : "; click Sound off to turn sound on"}.`;
   say(`${filmSelect.selectedOptions[0].text}: ${(player.total_ticks() / Player.ticks_per_second()).toFixed(1)} s, loaded in ${Math.round(performance.now() - started)} ms.${shapesNote()}${soundNote}`);
 }
 
@@ -1119,12 +1155,16 @@ function stopRecording() {
 let last = performance.now();
 function tick(now: number) {
   fitCanvas();
-  player.frame(Math.min(0.25, (now - last) / 1000));
+  const seconds = (now - last) / 1000;
+  player.frame(Math.min(0.25, seconds));
   last = now;
+  // A longer frame left the film behind the sound: start the song again where the film is.
+  if (seconds > 0.25 && soundOn && !paused) player.resume_sound();
+  music?.sync();
   const stop = player.take_sound_stop();
-  const cues = player.take_cues();
+  const actions = player.take_sound_actions();
   if (stop) stopVoices();
-  if (soundOn && !paused) for (let i = 0; i + 3 < cues.length; i += 4) playCue(cues[i], cues[i + 1], cues[i + 2], cues[i + 3] === 1);
+  if (soundOn) carryOut(actions);
   const text = player.take_credits_image();
   if (text) credits.putImageData(new ImageData(new Uint8ClampedArray(text), 320, 200), 0, 0);
   showTime();
@@ -1221,6 +1261,7 @@ async function main() {
   speedSelect.addEventListener("change", () => {
     player.set_speed(Number(speedSelect.value));
     for (const voice of voices) if (voice) voice.playbackRate.value = Number(speedSelect.value);
+    music?.setSpeed(Number(speedSelect.value));
   });
   soundButton.addEventListener("click", toggleSound);
   playButton.addEventListener("click", () => setPaused(!paused));
