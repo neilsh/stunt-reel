@@ -1,9 +1,9 @@
 //! Structural towers (#2338): a tank or a rig on legs.
 //!
-//! Each kind builds in the box's own orientation: the water tank is an open-topped blue shell
-//! under a conical roof on four splayed legs, and the oil rig is a grey deck on thin legs
-//! carrying a lattice derrick toward `+x`, a hut toward `-z`, and a red helipad and a flag
-//! toward `-x` and `+z`. Kind is the only row parameter.
+//! Each kind builds in the box's own orientation: the water tank is a blue drum closed by a
+//! conical roof on four splayed legs, and the oil rig is a deck on thin legs carrying a light
+//! lattice derrick toward `+x`, a hut toward `-z`, and a red helipad and a flag toward `-x` and
+//! `+z`. Kind is the only row parameter.
 
 use core::f32::consts::{FRAC_PI_8, TAU};
 
@@ -42,19 +42,19 @@ pub struct Params {
 // Per-prop likeness colours, by eye; no role names them.
 
 /// The tank's bright blue shell, never on a level face.
-const TANK: Colour = Colour::hex(0x2a_8a_d8);
+const TANK: Colour = Colour::hex(0x1e_9c_f0);
 /// The tank's conical roof, a slate that does not draw as water.
 const TANK_ROOF: Colour = Colour::hex(0x6e_72_78);
 /// The legs, braces and flag pole of both kinds.
 const STEEL: Colour = Colour::hex(0x8a_8a_8a);
-/// The rig's grey deck.
+/// The rig's grey deck; it snaps blue-grey, and a warmer one snaps to a timber brown.
 const DECK: Colour = Colour::hex(0x6e_64_60);
-/// The rig's light derrick.
-const DERRICK: Colour = Colour::hex(0xc8_c8_c8);
+/// The rig's grey derrick.
+const DERRICK: Colour = Colour::hex(0xa8_a8_a8);
+/// The hut's pale blue window panes.
+const WINDOW: Colour = Colour::hex(0x9a_b4_d2);
 /// The hut's tan walls.
 const HUT: Colour = Colour::hex(0xaa_82_5f);
-/// The hut's dull brown roof.
-const HUT_ROOF: Colour = Colour::hex(0x56_50_50);
 
 impl Recipe for Tower {
     const NAME: &'static str = "tower";
@@ -163,7 +163,7 @@ fn water_tank(b: Box3, budget: &mut Budget, m: &mut Model) {
             b,
             [fx, 0.0, fz],
             [hx, LEG_TOP, hz],
-            width * 0.028,
+            width * 0.020,
             STEEL,
         );
     }
@@ -192,7 +192,7 @@ fn water_tank(b: Box3, budget: &mut Budget, m: &mut Model) {
         budget,
         b,
         [0.5, 0.0, 0.93],
-        [0.5, LEG_TOP, 0.89],
+        [0.5, LEG_TOP, 0.86],
         width * 0.012,
         TANK_ROOF,
     );
@@ -202,13 +202,13 @@ fn water_tank(b: Box3, budget: &mut Budget, m: &mut Model) {
 fn oil_rig(b: Box3, budget: &mut Budget, m: &mut Model) {
     const DECK_Y: [f32; 2] = [0.31, 0.46];
     let width = b.width();
-    for z in [0.15, 0.85] {
+    for z in [0.06, 0.94] {
         let row = post_row(
-            b.point_at([0.15, 0.0, z]),
-            b.point_at([0.85, 0.0, z]),
+            b.point_at([0.04, 0.0, z]),
+            b.point_at([0.96, 0.0, z]),
             3,
             b.height() * DECK_Y[0],
-            width * 0.010,
+            width * 0.005,
             STEEL,
         );
         m.try_add(budget, row);
@@ -217,41 +217,18 @@ fn oil_rig(b: Box3, budget: &mut Budget, m: &mut Model) {
         m,
         budget,
         b,
-        [0.05, DECK_Y[0], 0.05],
-        [0.95, DECK_Y[1], 0.95],
+        [0.0, DECK_Y[0], 0.0],
+        [1.0, DECK_Y[1], 1.0],
         DECK,
     );
     if let Ok(foot) = Box3::try_new(
-        b.point_at([0.62, DECK_Y[1], 0.34]),
-        b.point_at([0.82, 1.0, 0.64]),
+        b.point_at([0.61, DECK_Y[1], 0.38]),
+        b.point_at([0.77, 1.0, 0.61]),
     ) {
-        let derrick = lattice_tower(foot, 0.3, 3, Pattern::Cross, width * 0.006, DERRICK);
+        let derrick = lattice_tower(foot, 0.3, 2, Pattern::Warren, width * 0.0032, DERRICK);
         m.try_add(budget, derrick);
     }
-    add_box(
-        m,
-        budget,
-        b,
-        [0.25, DECK_Y[1], 0.04],
-        [0.37, 0.57, 0.23],
-        HUT,
-    );
-    if let Ok(top) = Box3::try_new(
-        b.point_at([0.24, 0.57, 0.03]),
-        b.point_at([0.38, 0.66, 0.24]),
-    ) {
-        let gable = roof(
-            top,
-            Roof::Gable,
-            Plan::Rect,
-            false,
-            Side::S,
-            HUT_ROOF,
-            HUT,
-            8,
-        );
-        m.try_add(budget, gable.model);
-    }
+    hut(b, DECK_Y[1], budget, m);
     helipad(b, DECK_Y[1], budget, m);
     member(
         m,
@@ -299,9 +276,73 @@ fn helipad(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
         (at(-0.5, 0.35), at(0.5, 0.35)),
         (at(0.0, -0.35), at(0.0, 0.35)),
     ];
+    let mut marking = Solid::default();
     for (from, to) in ring.map(|(&from, &to)| (from, to)).chain(letter) {
-        m.try_add(budget, strut(from, to, width * 0.0012, swatch::WHITE));
+        marking.append(stripe(from, to, width * 0.0012));
     }
+    add(m, budget, marking, swatch::WHITE);
+}
+
+/// A level stripe of half-width `half` metres from `from` to `to`, facing up.
+fn stripe(from: [f32; 3], to: [f32; 3], half: f32) -> Solid {
+    let (dx, dz) = (to[0] - from[0], to[2] - from[2]);
+    let scale = half / dx.hypot(dz).max(f32::EPSILON);
+    let (sx, sz) = (-dz * scale, dx * scale);
+    let side = |p: [f32; 3], sign: f32| [p[0] + sign * sx, p[1], p[2] + sign * sz];
+    let ring = [
+        side(from, -1.0),
+        side(to, -1.0),
+        side(to, 1.0),
+        side(from, 1.0),
+    ];
+    facing(&ring, [0.0, 1.0, 0.0])
+}
+
+/// The hut: tan walls under a gable, with a door and a window to `+z` and two windows on each
+/// long side.
+fn hut(b: Box3, deck: f32, budget: &mut Budget, m: &mut Model) {
+    const X: [f32; 2] = [0.25, 0.37];
+    const Z: [f32; 2] = [0.03, 0.24];
+    const EAVES: f32 = 0.57;
+    /// How far a window stands off its wall, as a share.
+    const PROUD: f32 = 0.0015;
+    let (lo, hi) = ([X[0], deck, Z[0]], [X[1], EAVES, Z[1]]);
+    add_box(m, budget, b, lo, hi, HUT);
+    if let Ok(top) = Box3::try_new(
+        b.point_at([X[0] - 0.01, EAVES, Z[0] - 0.01]),
+        b.point_at([X[1] + 0.01, 0.66, Z[1] + 0.01]),
+    ) {
+        let gable = roof(
+            top,
+            Roof::Gable,
+            Plan::Rect,
+            false,
+            Side::S,
+            swatch::ROOF_WOOD,
+            HUT,
+            8,
+        );
+        m.try_add(budget, gable.model);
+    }
+    let front = Z[1] + PROUD;
+    let on_front = |x: [f32; 2], y: [f32; 2]| {
+        let ring = [[x[0], y[0]], [x[1], y[0]], [x[1], y[1]], [x[0], y[1]]];
+        facing(
+            &ring.map(|[x, y]| b.point_at([x, y, front])),
+            [0.0, 0.0, 1.0],
+        )
+    };
+    let door = on_front([0.27, 0.295], [deck, 0.535]);
+    add(m, budget, door, swatch::DARK_WOOD);
+    let mut windows = on_front([0.315, 0.35], [0.505, 0.54]);
+    for (x, out) in [(X[0] - PROUD, -1.0), (X[1] + PROUD, 1.0)] {
+        for z in [0.07, 0.155] {
+            let ring = [[0.505, z], [0.505, z + 0.045], [0.54, z + 0.045], [0.54, z]];
+            let ring = ring.map(|[y, z]| b.point_at([x, y, z]));
+            windows.append(facing(&ring, [out, 0.0, 0.0]));
+        }
+    }
+    add(m, budget, windows, WINDOW);
 }
 
 #[cfg(test)]
@@ -345,6 +386,51 @@ mod tests {
                 allow_empty: false,
             },
         );
+    }
+
+    #[test]
+    fn no_piece_is_dropped_at_a_rows_budget() {
+        for (kind, size, tris, near) in [
+            (Kind::OilRig, [33.58, 18.9, 23.64], 79, 4),
+            (Kind::OilRig, [33.58, 18.9, 23.64], 79, 0),
+            (Kind::WaterTank, [2.44, 5.38, 2.44], 58, 0),
+        ] {
+            let count = |budget| {
+                let mut m = Model::new();
+                Tower::build(
+                    &Params { kind },
+                    &Site {
+                        size,
+                        seed: 0,
+                        budget,
+                    },
+                    &mut m,
+                );
+                m.tris()
+            };
+            let row = budget(tris, near);
+            assert_eq!(count(row), count(100_000), "{kind:?} is over its {row}");
+        }
+    }
+
+    #[test]
+    fn the_flag_flies_over_the_deck() {
+        let red = corners(Kind::OilRig, [30.0, 18.0, 20.0], swatch::DARK_RED);
+        let top = red.iter().map(|p| p[1]).fold(0.0, f32::max);
+        assert!(top > 0.5 * 18.0, "no flag above the helipad: {top}");
+    }
+
+    #[test]
+    fn the_ladder_leans_on_the_tank() {
+        let size = [2.0, 6.0, 2.0];
+        let ladder = corners(Kind::WaterTank, size, TANK_ROOF);
+        let tank = corners(Kind::WaterTank, size, TANK);
+        let reach = |points: &[[f32; 3]]| points.iter().map(|p| p[2]).fold(0.0, f32::max);
+        let head = ladder.iter().filter(|p| (3.0..5.0).contains(&p[1]));
+        let head: Vec<[f32; 3]> = head.copied().collect();
+        assert!(!head.is_empty(), "no ladder");
+        let near = head.iter().map(|p| p[2]).fold(f32::MAX, f32::min);
+        assert!(near <= reach(&tank), "the ladder stands off the tank");
     }
 
     #[test]

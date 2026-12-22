@@ -1763,6 +1763,9 @@ mod tests {
                 (12, 0),
                 (20, 0),
                 (36, 0),
+                (112, 2),
+                (145, 2),
+                (92, 0),
             ],
             CheckOpts {
                 fit: Bridge::FIT,
@@ -2505,19 +2508,90 @@ mod tests {
     }
 
     #[test]
-    fn the_twin_arches_are_open() {
+    fn the_sample_kinds_drop_no_piece_at_their_rows_budgets() {
+        for (text, size, tris, near) in [
+            (PYLON_ROW, [16.0, 19.06, 8.0], 145, 2),
+            (TOWER_WALL_ROW, [11.98, 15.98, 2.0], 112, 2),
+            (VIADUCT_ROW, [4.02, 6.9, 17.24], 92, 0),
+        ] {
+            let params: Params = row(text).try_into().expect("params");
+            let count = |mut left: Budget| {
+                let before = left.left();
+                let mut m = Model::new();
+                let b = Box3::try_new([0.0; 3], size).expect("box");
+                let detail = Detail::from_budget(budget(tris, near));
+                match params.kind {
+                    Kind::PylonFrame => {
+                        bridge_towers::pylon_frame(b, true, true, &mut left, &mut m);
+                    }
+                    Kind::TowerWall => bridge_towers::tower_wall(b, detail, &mut left, &mut m),
+                    _ => bridge_towers::viaduct(b, &mut left, &mut m),
+                }
+                assert_eq!(before - left.left(), m.tris(), "{text}");
+                m.tris()
+            };
+            let at = |budget| site(size, budget).budget();
+            assert_eq!(count(at(budget(tris, near))), count(at(100_000)), "{text}");
+        }
+    }
+
+    #[test]
+    fn the_twin_arches_are_open_down_to_the_road() {
         let size = [12.0, 16.0, 2.0];
         let mesh = built(TOWER_WALL_ROW, size);
+        let through = |x: f32, y: f32| segment_hits(&mesh, [x, y, -2.0], [x, y, 2.0]);
+        for x in [-4.0, -2.6, -0.5, 0.5, 2.6, 4.0] {
+            assert!(!through(x, 8.05), "a sill or pier blocks the road at x {x}");
+        }
         for x in [-2.6, 2.6] {
+            assert!(!through(x, 11.0), "the opening at x {x} is blocked");
             assert!(
-                !segment_hits(&mesh, [x, 11.0, -2.0], [x, 11.0, 2.0]),
-                "the opening at x {x} is blocked"
+                segment_hits(&mesh, [x, 8.1, -0.98], [x, 7.9, -0.98]),
+                "no road at the wall's face"
+            );
+            assert!(
+                segment_hits(&mesh, [x, 8.1, 0.0], [x, 7.9, 0.0]),
+                "no road under the arch"
             );
         }
         assert!(
-            segment_hits(&mesh, [0.0, 11.0, -2.0], [0.0, 11.0, 2.0]),
+            through(0.05, 11.0),
             "the pier between the openings is missing"
         );
+    }
+
+    #[test]
+    fn the_tower_walls_ends_are_solid() {
+        let mesh = built(TOWER_WALL_ROW, [12.0, 16.0, 2.0]);
+        let end = |y: f32| segment_hits(&mesh, [-7.0, y, 0.01], [-5.4, y, 0.01]);
+        assert!(end(1.0) && end(4.0) && end(7.0), "a slot runs up the end");
+    }
+
+    #[test]
+    fn the_pylons_stays_meet_the_next_spans_and_clear_the_road() {
+        let size = [16.0, 19.06, 8.0];
+        let mesh = built(PYLON_ROW, size);
+        // No piece crosses the traffic: the road is clear up to 4.5 m, but for the legs' lean.
+        for x in [-3.0, -2.0, 0.0, 2.0, 3.0] {
+            for y in [8.3, 10.0, 12.5] {
+                assert!(
+                    !segment_hits(&mesh, [x, y, -4.1], [x, y, 4.1]),
+                    "the road is blocked at x {x}, y {y}"
+                );
+            }
+        }
+        // The adjoining cables start 16 m up over both road edges.
+        for x in [-4.0f32, 4.0] {
+            for z in [-3.98, 3.98] {
+                assert!(
+                    segment_hits(&mesh, [x, 16.3, z], [x, 15.7, z]),
+                    "no stay end at x {x}, z {z}"
+                );
+            }
+        }
+        // The road ends level with the adjoining decks and no wider than them.
+        assert!(segment_hits(&mesh, [2.0, 8.1, 3.9], [2.0, 7.9, 3.9]));
+        assert!(!segment_hits(&mesh, [4.3, 9.0, 3.9], [4.3, 7.0, 3.9]));
     }
 
     #[test]
@@ -2527,6 +2601,24 @@ mod tests {
         let across = |z: f32| segment_hits(&mesh, [-3.0, 2.0, z], [3.0, 2.0, z]);
         assert!(!across(0.0), "the middle span is blocked");
         assert!(across(-6.0) && across(6.0), "a long post is missing");
+    }
+
+    #[test]
+    fn the_viaducts_braces_stand_on_the_ground_inside_its_posts() {
+        let size = [4.0, 6.9, 17.2];
+        let mesh = built(VIADUCT_ROW, size);
+        // A brace's corners at ground level, told from a post's by their x.
+        let feet: Vec<[f32; 3]> = mesh
+            .triangles
+            .iter()
+            .flat_map(|(corners, _)| *corners)
+            .filter(|p| p[1] < 0.01 && (p[0].abs() - 1.968).abs() < 0.005)
+            .collect();
+        assert!(!feet.is_empty(), "no brace reaches the ground");
+        for foot in feet {
+            let along = foot[2].abs() - 0.35 * size[2];
+            assert!(along.abs() <= 0.025 * size[2], "a foot is outside its post");
+        }
     }
 
     #[test]
