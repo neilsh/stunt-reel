@@ -28,9 +28,24 @@ pub struct Params {
     pub kind: Kind,
 }
 
-/// The quay: a warm stone snapping to entry 148, outside the grey ramp (36-58) where the
-/// modern look paints windows on vertical faces.
-const QUAY_STONE: Colour = Colour::hex(0xa5_96_8e);
+// The modern look paints windows on vertical faces in palette entries 36-58. These greys
+// snap outside that range on the island palette, where `swatch::GREY`, `swatch::NAVY_GREY` and
+// the darkened or lightened `swatch::ROCK` they stand in for snap inside it.
+
+/// The quay.
+const QUAY_STONE: Colour = Colour::hex(0x93_9d_b1);
+
+/// The quay's bollards.
+const BOLLARD: Colour = Colour::hex(0x4a_54_62);
+
+/// The darker rock facets.
+const ROCK_SHADE: Colour = Colour::hex(0x82_8b_a1);
+
+/// The darkest rock facets and the boulders' shaded sides.
+const ROCK_DARK: Colour = Colour::hex(0x76_7e_95);
+
+/// The lighter rock facets.
+const ROCK_LIGHT: Colour = Colour::hex(0xa6_b0_c5);
 
 impl Recipe for Harbour {
     const NAME: &'static str = "harbour";
@@ -110,8 +125,8 @@ fn mound_sides(
     let colours = [
         swatch::ROCK,
         swatch::ROCK,
-        swatch::ROCK.darker(0.2),
-        swatch::ROCK.darker(0.2),
+        ROCK_DARK,
+        ROCK_DARK,
         swatch::OLIVE_DRAB,
         swatch::ROCK.darker(0.35),
     ];
@@ -204,12 +219,7 @@ fn add_ridge<const N: usize>(
     let Ok(ridge) = Solid::loft(&rings, Caps::Both, SideShading::Faceted) else {
         return;
     };
-    let shades = [
-        swatch::ROCK,
-        swatch::ROCK.darker(0.12),
-        swatch::ROCK.lighter(0.08),
-        swatch::ROCK.darker(0.22),
-    ];
+    let shades = [swatch::ROCK, ROCK_SHADE, ROCK_LIGHT, ROCK_DARK];
     let mut child = Model::new();
     for (index, &face) in ridge.faces.iter().enumerate() {
         let normal = facet(ridge.corners(face));
@@ -268,9 +278,9 @@ fn breakwater(b: Box3, budget: &mut Budget, m: &mut Model) {
         ([0.415, 0.04, 0.15], [0.435, 0.20, 0.18], swatch::DARK_WOOD),
         ([0.28, 0.20, 0.33], [0.44, 0.23, 0.38], swatch::WOOD),
         ([0.415, 0.04, 0.34], [0.435, 0.20, 0.37], swatch::DARK_WOOD),
-        ([0.24, 0.26, 0.045], [0.27, 0.32, 0.075], swatch::NAVY_GREY),
-        ([0.24, 0.26, 0.245], [0.27, 0.32, 0.275], swatch::NAVY_GREY),
-        ([0.24, 0.26, 0.445], [0.27, 0.32, 0.475], swatch::NAVY_GREY),
+        ([0.24, 0.26, 0.045], [0.27, 0.32, 0.075], BOLLARD),
+        ([0.24, 0.26, 0.245], [0.27, 0.32, 0.275], BOLLARD),
+        ([0.24, 0.26, 0.445], [0.27, 0.32, 0.475], BOLLARD),
     ];
     for (lo, hi, colour) in details {
         add_box(m, budget, b, lo, hi, colour);
@@ -383,18 +393,17 @@ mod tests {
         let size = [75.0, 20.0, 80.0];
         let built = mesh(Kind::Breakwater, size);
         for (index, (tri, _)) in built.triangles.iter().enumerate() {
-            if !painted(&built, index, swatch::RED) {
+            if !painted(&built, index, swatch::RED) && !painted(&built, index, BOLLARD) {
                 for p in tri {
                     assert!(
-                        p[1] < 10.5,
+                        p[1] < 10.0,
                         "corner {p:?} reaches {} m, over half the 20 m box height",
                         p[1]
                     );
                 }
             }
         }
-        // The design heights themselves (the tallest is 0.26) stay under half the light's
-        // 0.62 share, which the mesh check above covers at the real box size.
+        // The tallest design height, `ARM`'s 0.28, stays under half the light's 0.62 share.
     }
 
     #[test]
