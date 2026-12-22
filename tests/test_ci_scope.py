@@ -171,6 +171,19 @@ def test_lint_workflows_job_installs_actionlint_and_runs_the_task() -> None:
     assert "run: mise run lint-workflows" in job
 
 
+def test_lint_secrets_job_runs_on_docs_only_pull_requests_too() -> None:
+    """Issue #2614: the secret scan has no skip condition, and installs gitleaks alone."""
+    job = _job("lint-secrets")
+    assert re.search(r"^    name: Secret scan$", job, re.MULTILINE), "display name"
+    assert not _job_if(job), "it runs on every event"
+    assert not re.search(r"^    needs:", job, re.MULTILINE), "no docs-only scope dependency"
+    assert re.search(r"^    permissions:\n      contents: read$", job, re.MULTILINE), "perms"
+    assert re.search(r'^      MISE_AUTO_INSTALL: "false"$', job, re.MULTILINE), "no auto install"
+    mise = _step(job, "jdx/mise-action@")
+    assert re.search(r"^          install_args: github:gitleaks/gitleaks$", mise, re.MULTILINE)
+    assert "run: mise run lint-secrets" in job
+
+
 def test_the_full_windows_gate_runs_only_on_manual_runs() -> None:
     """A push to main and a non-docs pull request run smoke; manual runs get the full gate."""
     assert _job_if(_job("windows")) == "github.event_name == 'workflow_dispatch'"

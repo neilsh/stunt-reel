@@ -1,0 +1,46 @@
+# gitleaks' config for `mise run lint-secrets`: its default rules over the working tree (#2614).
+# `gitleaks dir` does not read .gitignore, so the paths below repeat the ignored ones; a path is
+# relative to the repository root. A name that a tracked directory also uses is anchored to the
+# root (tests/fixtures holds a `capture/`). tests/test_secret_scan.py fails a tracked file these
+# paths skip, and a .gitignore directory they miss.
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Git's own directory and the paths .gitignore leaves out"
+paths = [
+  '''^\.git(/|$)''',
+  # Build outputs, environments and tool caches, at any depth.
+  '''(^|/)(target|build|dist|htmlcov|node_modules|__pycache__|[^/]+\.egg-info)(/|$)''',
+  '''(^|/)(\.venv|venv|env|ENV|\.pytest_cache|\.mypy_cache|\.ruff_cache|\.wrangler)(/|$)''',
+  '''^\.cache(/|$)''',
+  '''^site/(\.astro|src/content/docs|src/generated|src/wasm|public/media|public/open)(/|$)''',
+  '''^fuzz/(corpus|artifacts|coverage)(/|$)''',
+  # Other checkouts and per-machine state.
+  '''^\.claude/(worktrees(/|$)|settings\.local\.json$)''',
+  '''^\.agents/(worktrees|teamwork)(/|$)''',
+  '''(^|/)\.?mise\.local\.toml$''',
+  # The corpus (all but corpus/*.md), captures, logs and executables.
+  '''^corpus/[^/]+/''',
+  '''^corpus/[^/.]+$''',
+  '''^(capture|captures|captures-video)(/|$)''',
+  '''\.(log|exe)$''',
+]
+
+# The default rules' false positives in the tree: a package checksum, a test's keyword arguments
+# and a `DBG_*` setting a dated record quotes. Each needs its file and its text.
+[[allowlists]]
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = [
+  '''^\.claude/cloud-setup\.sh$''',
+  '''^tests/test_parity_agreement\.py$''',
+  '''^work/2026-12/1751_actor-painter-adoption/plan\.md$''',
+]
+regexTarget = "line"
+regexes = [
+  '''LAVAPIPE_DEB_SHA256=[0-9a-f]{64}''',
+  '''flips=self\.lavapipe_flips, ticks=self\.lavapipe_ticks''',
+  '''`DBG_ACTOR_PAINT=0`''',
+]
