@@ -506,7 +506,7 @@ params = { kind = "barn", front = "n" }
 [[recipe]]
 id = 0x0640                    # soundstage (kind-based, #2565)
 recipe = "building"
-seed = 1614
+seed = 1611
 params = { kind = "soundstage" }
 
 [[recipe]]
@@ -1319,10 +1319,10 @@ seed = 7
 params = { kind = "church", front = "n", features = ["spire"] }
 
 [[recipe]]
-id = 0x4052                    # shopfront (kind-based, #2565)
+id = 0x4052                    # storefront row (#2593)
 recipe = "building"
 seed = 171
-params = { kind = "town_hall", style = "rustic" }
+params = { kind = "storefront_row", front = "n" }
 
 [[recipe]]
 id = 0x4053                    # cafe (kind-based, #2565)

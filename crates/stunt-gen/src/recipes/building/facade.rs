@@ -625,6 +625,45 @@ pub(super) fn soundstage(f: Frame, _site: &Site, r: &mut Streams) -> BuildingPar
     p
 }
 
+/// Three western store fronts side by side under one porch roof: a gabled one in the middle
+/// between two with flat false fronts.
+pub(super) fn storefront_row(f: Frame, r: &mut Streams) -> BuildingParams {
+    let [left, middle, right] = pick(
+        &mut r.tone,
+        &[
+            [DARK_RED, SAND.darker(0.1), DARK_BLUE],
+            [WOOD, WHITE.darker(0.15), RED.darker(0.2)],
+            [BLUE.darker(0.2), DIRT, DARK_RED],
+        ],
+    );
+    let porch = Awning {
+        colours: vec![DARK_WOOD],
+        stripes: 1,
+        depth: 0.3,
+        at: 0.55,
+    };
+    let low = grid(&mut r.plan, 0.65, 0.75);
+    let mut masses = Vec::new();
+    for (u0, u1, wall, h) in [
+        (0.0, 0.3, left, low),
+        (0.3, 0.7, middle, 1.0),
+        (0.7, 1.0, right, low),
+    ] {
+        let mut unit = mass(f, [u0, 0.0, u1, 1.0], h);
+        unit.wall = Some(wall);
+        unit.storeys = Some(1);
+        unit.door = Some(DARK_WOOD.darker(0.3));
+        unit.awning = Some(porch.clone());
+        if h >= 1.0 {
+            unit.roof = Roof::Gable;
+            unit.ridge = Some(f.ridge(false));
+            unit.pitch = Some(0.3);
+        }
+        masses.push(unit);
+    }
+    params(left, ASPHALT, Some(ASPHALT), masses)
+}
+
 /// A police station: a two-storey block under a blue sign band with a white star, an engine bay
 /// with a wide door beside it, and a low glazed wing behind.
 pub(super) fn police_station(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
@@ -964,6 +1003,37 @@ mod tests {
             assert_eq!(block.symbol, Some(Symbol::Star), "seed {seed}");
             assert!(block.door.is_some() && bay.door.is_some(), "seed {seed}");
             assert!(bay.h < block.h && wing.h < block.h, "seed {seed}");
+        }
+    }
+
+    #[test]
+    fn storefront_row_has_three_porched_units_and_one_gable_in_the_middle() {
+        for seed in 0..8 {
+            let p = KindParams {
+                kind: Kind::StorefrontRow,
+                front: Some(Side::N),
+                style: None,
+                features: Vec::new(),
+            };
+            let site = Site {
+                size: [7.32, 3.66, 1.83],
+                seed,
+                budget: 2000,
+            };
+            let d = design(&p, &site);
+            let [left, middle, right] = &d.masses[..] else {
+                panic!("seed {seed}: expected three units");
+            };
+            assert!(
+                d.masses
+                    .iter()
+                    .all(|m| m.door.is_some() && m.awning.is_some()),
+                "seed {seed}"
+            );
+            assert_eq!(middle.roof, Roof::Gable, "seed {seed}");
+            assert_eq!([left.roof, right.roof], [Roof::Flat; 2], "seed {seed}");
+            assert!(left.h < middle.h && right.h < middle.h, "seed {seed}");
+            check_up_to(&d, DESIGN_MASSES).unwrap_or_else(|e| panic!("seed {seed}: {e}"));
         }
     }
 
