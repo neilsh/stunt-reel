@@ -319,20 +319,18 @@ Three groups of 0 bytes (`0xCC1A`, `0xCCD8`, `0xCCD9`) and two odd chunks in `FL
 
 - **Origin:** the unpatched build's `SNDFX2.SMP` and `COMMNSND.SMP` hold 40 items as type 1 where the patched build holds the same ids as type 2: `0xC31F` and `0xC544`-`0xC56A` (the `†` rows; `0xC542` is `Wind #2` there, renamed `Wind`).
   31 of the 40 unpatched items are byte-equal to a corpus chunk, so the type-1 chunks on effect ids are the unpatched game's items, `[Established]`.
-- **Songs:** the 102 type-1 chunks on song ids (66 and 36) match no `.XMA`, `.XMM` or `.XMP` item; by the same pattern they are the original `MUSIC1`/`MUSIC2` digital copies, which Patch #3 re-encoded as type 2 (`MUSIC1.ESS`, `MUSIC2.ESS`), `[Hypothesis]`: the unpatched `RES\` has no `.ESS` file to compare.
-  This narrows [`sound-files.md`](sound-files.md) open question 2 for the 102 unmatched music chunks.
-- **For the type-1 decoder (#2898):** the 31 pairs give the same sound in both forms, so a decoder can be checked against the patched type-2 decode.
+- **Songs:** the 102 type-1 chunks on song ids (66 and 36) match no `.XMA`, `.XMM` or `.XMP` item; they are the original `MUSIC1`/`MUSIC2` digital copies, which Patch #3 re-encoded as type 2 (`MUSIC1.ESS`, `MUSIC2.ESS`), `[Supported Inference]`: each decodes to the length and nearly the waveform of the patched item of its id ([`sound-chunk.md` § 3.3](sound-chunk.md#33-type-1-companded-blocks)), but the unpatched `RES\` has no `.ESS` file to compare.
+- **The two forms:** each of the 31 pairs decodes to the same sample count and nearly the same waveform ([`sound-chunk.md` § 3.3](sound-chunk.md#33-type-1-companded-blocks)).
 
-_Source: [the effect and dialogue catalogue](../../../work/2026-12/2899_sound-effects-catalogue/journal.md#2026-12-21-the-effect-and-dialogue-catalogue)._
+_Source: [the effect and dialogue catalogue](../../../work/2026-12/2899_sound-effects-catalogue/journal.md#2026-12-21-the-effect-and-dialogue-catalogue), [type 1 is block-companded PCM](../../../work/2026-12/2898_sound-chunk-types/journal.md#2026-12-22-type-1-is-block-companded-pcm)._
 
 ## Ruled out
 
-- **Type-1 chunks as add-on sounds or another release's recordings** ([`sound-files.md`](sound-files.md) opened that) for the effect ids: 31 of the 40 items the unpatched build holds as type 1 equal corpus chunks, so those chunks are the shipped game's own originals; the 102 song-id chunks stay open.
+- **Type-1 chunks as add-on sounds or another release's recordings** ([`sound-files.md`](sound-files.md) opened that) for the effect ids: 31 of the 40 items the unpatched build holds as type 1 equal corpus chunks, so those chunks are the shipped game's own originals.
   _Source: [the effect and dialogue catalogue](../../../work/2026-12/2899_sound-effects-catalogue/journal.md#2026-12-21-the-effect-and-dialogue-catalogue)._
 
 ## Open questions
 
 1. What the sounds are like to a listener: every category and waveform note above is from a name or a script, not an ear; Neil can confirm them from WAV previews (#2907).
-2. How the type-1 form encodes a sound (#2898), now checkable against 31 type-2 pairs.
-3. What a film means by a Silence cue with the loop bit (132 of `0xC31E`'s 870 cues loop).
-4. What the user-bank sounds are: the 1,180 ids and their sizes are listed, their names are in no file read.
+2. What a film means by a Silence cue with the loop bit (132 of `0xC31E`'s 870 cues loop).
+3. What the user-bank sounds are: the 1,180 ids and their sizes are listed, their names are in no file read.
