@@ -233,6 +233,7 @@ macro_rules! register_recipes {
 
 // One recipe per line, in name order (#2780).
 register_recipes!(
+    crate::recipes::balloon::Balloon,
     crate::recipes::bin::Bin,
     crate::recipes::bridge::Bridge,
     crate::recipes::building::Building,
@@ -435,6 +436,7 @@ mod tests {
         assert_eq!(
             RECIPES,
             [
+                "balloon",
                 "bin",
                 "bridge",
                 "building",
@@ -486,7 +488,7 @@ mod tests {
             );
             assert!(
                 err.to_string()
-                    .contains("the recipes are bin, bridge, building"),
+                    .contains("the recipes are balloon, bin, bridge, building"),
                 "{err}"
             );
         }

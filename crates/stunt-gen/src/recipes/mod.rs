@@ -1,5 +1,6 @@
 //! Built-in recipes by family.
 
+pub mod balloon;
 pub mod bin;
 pub mod bridge;
 mod bridge_arched;
