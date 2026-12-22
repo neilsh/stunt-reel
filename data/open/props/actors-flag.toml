@@ -10,7 +10,7 @@ generator = "flag:bands-h:red-white"
 [[prop]]
 id = 0x0702
 solid = true
-generator = "flag:plain:red"
+generator = "flag:bands-h:red-white"
 
 [[prop]]
 id = 0x0706
@@ -20,7 +20,7 @@ generator = "flag:ensign:navy-red-white"
 [[prop]]
 id = 0x0707
 solid = true
-generator = "flag:plain:navy"
+generator = "flag:ensign:navy-red-white"
 
 [[prop]]
 id = 0x070B
@@ -30,7 +30,7 @@ generator = "flag:hoist:white-red"
 [[prop]]
 id = 0x070C
 solid = true
-generator = "flag:plain:red"
+generator = "flag:hoist:white-red"
 
 [[prop]]
 id = 0x070E
@@ -40,7 +40,7 @@ generator = "flag:bands-v:blue-yellow"
 [[prop]]
 id = 0x070F
 solid = true
-generator = "flag:plain:blue"
+generator = "flag:bands-v:blue-yellow"
 
 [[prop]]
 id = 0x0711
@@ -50,7 +50,7 @@ generator = "flag:bands-v:black-yellow-red"
 [[prop]]
 id = 0x0712
 solid = true
-generator = "flag:plain:yellow"
+generator = "flag:bands-v:black-yellow-red"
 
 [[prop]]
 id = 0x0713
@@ -60,7 +60,7 @@ generator = "flag:chevron:black-blue-yellow"
 [[prop]]
 id = 0x0714
 solid = true
-generator = "flag:plain:blue"
+generator = "flag:chevron:black-blue-yellow"
 
 [[prop]]
 id = 0x0716
@@ -70,7 +70,7 @@ generator = "flag:diamond:green-yellow-navy"
 [[prop]]
 id = 0x0717
 solid = true
-generator = "flag:plain:green"
+generator = "flag:diamond:green-yellow-navy"
 
 [[prop]]
 id = 0x0719
@@ -80,7 +80,7 @@ generator = "flag:bands-v:red-white"
 [[prop]]
 id = 0x071A
 solid = true
-generator = "flag:plain:white"
+generator = "flag:bands-v:red-white"
 
 [[prop]]
 id = 0x071B
@@ -90,7 +90,7 @@ generator = "flag:cross:red-white"
 [[prop]]
 id = 0x071C
 solid = true
-generator = "flag:plain:red"
+generator = "flag:cross:red-white"
 
 [[prop]]
 id = 0x0722
@@ -100,7 +100,7 @@ generator = "flag:bands-h:green-yellow-red"
 [[prop]]
 id = 0x0723
 solid = true
-generator = "flag:plain:green"
+generator = "flag:bands-h:green-yellow-red"
 
 [[prop]]
 id = 0x0727
@@ -120,7 +120,7 @@ generator = "flag:union:navy-white-red"
 [[prop]]
 id = 0x072F
 solid = true
-generator = "flag:plain:navy"
+generator = "flag:union:navy-white-red"
 
 [[prop]]
 id = 0x0731
@@ -130,7 +130,7 @@ generator = "flag:canton:blue-red-white"
 [[prop]]
 id = 0x0732
 solid = true
-generator = "flag:plain:red"
+generator = "flag:canton:blue-red-white"
 
 [[prop]]
 id = 0x0734

@@ -456,8 +456,8 @@ pub struct BlastSite<'a> {
     pub centre: [f32; 3],
     /// The cel's side in metres.
     pub size: f32,
-    /// Index into `actors` of the slot's own draw.
-    pub own: usize,
+    /// Index into `actors` of the slot's own draw; `None` when it draws none.
+    pub own: Option<usize>,
     /// The frame's actor draws.
     pub actors: &'a [ActorDraw],
     /// Whether each of `actors` moved more than [`BLAST_REST_METRES`] over the tick before.
@@ -474,7 +474,9 @@ impl BlastSite<'_> {
         let Some(actor) = self.actors.get(index) else {
             return false;
         };
-        if index == self.own || length(sub(actor.position, self.centre)) < BLAST_OWN_ACTOR_METRES {
+        if self.own == Some(index)
+            || length(sub(actor.position, self.centre)) < BLAST_OWN_ACTOR_METRES
+        {
             return true;
         }
         let moving = self.moving.get(index).copied().unwrap_or(false);

@@ -517,8 +517,8 @@ fn read_op(
             0x90..=0x97 => Op::ViewObj(c & 0x0F),
             0x98 => Op::CreditsClear,
             0x99 => Op::CreditsSet {
-                line1: r.read_cstring()?,
-                line2: r.read_cstring()?,
+                line1: r.read_cstring()?.to_vec(),
+                line2: r.read_cstring()?.to_vec(),
             },
             0x9B => Op::MaxObj(r.read_u8()?),
             0x9C => Op::Sound {

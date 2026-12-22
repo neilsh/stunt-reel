@@ -88,6 +88,7 @@ def test_agents_md_rule_5_lists_the_words_and_paths() -> None:
     )
 
 
+@pytest.mark.docs
 @pytest.mark.parametrize(
     ("path", "expected"),
     [

@@ -15,12 +15,12 @@ generator = "bridge:cable:fall"
 [[prop]]
 id = 0x022B
 solid = true
-generator = "bridge:cable:fall"
+generator = "bridge:cable"
 
 [[prop]]
 id = 0x022C
 solid = true
-generator = "bridge:cable:fall"
+generator = "bridge:cable"
 
 [[prop]]
 id = 0x022E

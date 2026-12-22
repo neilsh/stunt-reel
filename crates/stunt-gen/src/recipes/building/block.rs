@@ -5,9 +5,9 @@ use crate::parts::wall::Plan;
 use crate::rng::Rng;
 
 use super::{
-    ASPHALT, Awning, Axis, BLUE, Bands, BuildingParams, DARK_BLUE, DARK_RED, DIRT, Frame, GOLD,
-    GREEN, ORANGE, RED, ROAD, ROCK, Roof, SAND, Site, Streams, Symbol, WHITE, WOOD, grid, mass,
-    params, pick, snap, storeys,
+    ASPHALT, Awning, Axis, BLUE, Bands, BuildingParams, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT,
+    Frame, GOLD, GREEN, ORANGE, RED, ROAD, ROCK, Roof, SAND, Site, Streams, Symbol, WHITE, WOOD,
+    grid, mass, params, pick, snap, storeys,
 };
 
 /// An office: a bar, an L, an H or a courtyard of storeys, under flat or hipped roofs.
@@ -153,6 +153,99 @@ pub(super) fn tower(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
     }
     let mut p = params(wall, roof, Some(windows), masses);
     p.storeys = storeys(h);
+    p
+}
+
+/// A city block: seven abutting grounded masses tiling the whole box, stepped from one
+/// narrow tower-like peak through a secondary mass to very low neighbours (#2522). Muted
+/// stone and grey walls in dark grey roofs; the secondary mass alone carries a restrained
+/// brick accent and the peak a single slim glazing band.
+pub(super) fn city_block(f: Frame, site: &Site, r: &mut Streams) -> BuildingParams {
+    let wall = pick(
+        &mut r.tone,
+        &[ROCK, ROAD, SAND.darker(0.38), ROCK.darker(0.18)],
+    )
+    .darker(r.tone.range(0.0, 0.05));
+    let windows = pick(&mut r.tone, &[ASPHALT, ROAD.darker(0.3)]);
+    // Muted warm brick and brown, as the doc comment promises: red clearly over green
+    // over blue, never the yellow-olive of darkened sand or dirt.
+    let accent = pick(
+        &mut r.tone,
+        &[
+            ORANGE.darker(0.08),
+            DARK_RED.darker(0.12),
+            WOOD.darker(0.22),
+            DARK_WOOD.darker(0.08),
+        ],
+    );
+    // Three columns cut at seeded positions. The peak column is cut into three along the
+    // depth instead of two, so the middle segment is a narrow cell in both directions
+    // (about a third of the box each way) with a low neighbour before and behind it; the
+    // other columns split in two. Seven grounded masses tile the box, leaving one mass
+    // under the cap for a feature tower.
+    let c1 = grid(&mut r.plan, 0.28, 0.38);
+    let c2 = grid(&mut r.plan, c1 + 0.28, 0.72);
+    let peak_col = pick(&mut r.plan, &[0usize, 1, 2]);
+    let mut uvs: Vec<[f32; 4]> = Vec::new();
+    let mut peak = 0usize;
+    for (col, (u0, u1)) in [(0.0, c1), (c1, c2), (c2, 1.0)].iter().enumerate() {
+        if col == peak_col {
+            let p1 = grid(&mut r.plan, 0.3, 0.38);
+            let p2 = snap(p1 + grid(&mut r.plan, 0.28, 0.34), p1 + 0.25, 0.8);
+            uvs.push([*u0, 0.0, *u1, p1]);
+            peak = uvs.len();
+            uvs.push([*u0, p1, *u1, p2]);
+            uvs.push([*u0, p2, *u1, 1.0]);
+        } else {
+            let d = grid(&mut r.plan, 0.42, 0.58);
+            uvs.push([*u0, 0.0, *u1, d]);
+            uvs.push([*u0, d, *u1, 1.0]);
+        }
+    }
+    let others: Vec<usize> = (0..uvs.len()).filter(|&i| i != peak).collect();
+    let secondary = pick(&mut r.plan, &others);
+    let mut masses = Vec::new();
+    for (i, &uv) in uvs.iter().enumerate() {
+        // One narrow peak at the top, one secondary at about half its height, and very
+        // low neighbours: a tower among low roofs, not a mid-rise cluster.
+        let h = if i == peak {
+            1.0
+        } else if i == secondary {
+            snap(r.plan.range(0.35, 0.5), 0.35, 0.5)
+        } else {
+            snap(r.plan.range(0.1, 0.22), 0.1, 0.22)
+        };
+        let m_wall = if i == secondary {
+            accent
+        } else {
+            wall.darker(r.tone.range(0.0, 0.1))
+        };
+        let mut m = mass(f, uv, h);
+        m.wall = Some(m_wall);
+        m.roof = Roof::Flat;
+        // Dark greys only, varied a little per mass so the divisions read from above.
+        m.roof_colour = Some(pick(
+            &mut r.tone,
+            &[ASPHALT, ASPHALT.darker(0.15), ROAD.darker(0.22)],
+        ));
+        m.storeys = Some(storeys(site.size[1] * h).clamp(1, 5));
+        if i == peak {
+            // One slim horizontal glazing stripe on the peak: wall over and under a dark band.
+            m.bands = Some(Bands {
+                colours: vec![m_wall, m_wall, m_wall, windows, m_wall, m_wall, m_wall],
+                n: 7,
+                across: Axis::Y,
+                check: false,
+                rows: 0,
+            });
+        }
+        if uv[1] == 0.0 {
+            m.door = Some(m_wall.darker(0.45));
+        }
+        masses.push(m);
+    }
+    let mut p = params(wall, ASPHALT, Some(windows), masses);
+    p.storeys = storeys(site.size[1]).clamp(2, 5);
     p
 }
 
@@ -908,5 +1001,412 @@ mod tests {
                 }
             }
         }
+    }
+
+    #[test]
+    fn city_block_tiles_its_box_with_a_stepped_skyline_and_one_banded_peak() {
+        use crate::space::Side;
+        for size in [[12.0, 9.0, 12.0], [12.0, 7.0, 9.0], [6.0, 14.0, 20.0]] {
+            for front in [None, Some(Side::E), Some(Side::N)] {
+                for seed in 0..12 {
+                    let p = KindParams {
+                        kind: Kind::CityBlock,
+                        front,
+                        style: None,
+                        features: Vec::new(),
+                    };
+                    let site = Site {
+                        size,
+                        seed,
+                        budget: 2000,
+                    };
+                    let d = design(&p, &site);
+                    let what = format!("{size:?} {front:?} seed {seed}");
+                    check_up_to(&d, DESIGN_MASSES).unwrap_or_else(|e| panic!("{what}: {e}"));
+                    assert_eq!(d.masses.len(), 7, "{what}: seven masses");
+                    // The masses tile the box: full extent on both ground axes, no gap or overlap.
+                    let area: f32 = d
+                        .masses
+                        .iter()
+                        .map(|m| (m.rect[2] - m.rect[0]) * (m.rect[3] - m.rect[1]))
+                        .sum();
+                    assert!((area - 1.0).abs() < 1e-3, "{what}: tiled area {area}");
+                    for (lo, hi) in [(0, 2), (1, 3)] {
+                        let lo_v = d.masses.iter().map(|m| m.rect[lo]).fold(f32::MAX, f32::min);
+                        let hi_v = d.masses.iter().map(|m| m.rect[hi]).fold(f32::MIN, f32::max);
+                        assert!(
+                            lo_v.abs() < 1e-4 && (hi_v - 1.0).abs() < 1e-4,
+                            "{what}: axis {lo} spans {lo_v}..{hi_v}"
+                        );
+                    }
+                    // Every mass abuts a neighbour along a shared edge segment.
+                    for (i, a) in d.masses.iter().enumerate() {
+                        let abuts = d.masses.iter().enumerate().any(|(j, b)| {
+                            if j == i {
+                                return false;
+                            }
+                            let side_by_side = (a.rect[2] - b.rect[0]).abs() < 1e-4
+                                || (b.rect[2] - a.rect[0]).abs() < 1e-4;
+                            let z_overlap =
+                                a.rect[1].max(b.rect[1]) < a.rect[3].min(b.rect[3]) - 1e-4;
+                            let front_to_back = (a.rect[3] - b.rect[1]).abs() < 1e-4
+                                || (b.rect[3] - a.rect[1]).abs() < 1e-4;
+                            let x_overlap =
+                                a.rect[0].max(b.rect[0]) < a.rect[2].min(b.rect[2]) - 1e-4;
+                            (side_by_side && z_overlap) || (front_to_back && x_overlap)
+                        });
+                        assert!(abuts, "{what}: mass {i} abuts a neighbour");
+                    }
+                    // A stepped skyline: one peak, one secondary, the rest low masses.
+                    let mut hs: Vec<f32> = d.masses.iter().map(|m| m.h).collect();
+                    hs.sort_by(f32::total_cmp);
+                    assert!(
+                        (hs.last().copied().unwrap_or(0.0) - 1.0).abs() < 1e-4,
+                        "{what}: tallest reaches the top"
+                    );
+                    let second = hs.iter().rev().nth(1).copied().unwrap_or(0.0);
+                    assert!(
+                        (0.35..=0.5).contains(&second),
+                        "{what}: secondary mass {second}"
+                    );
+                    for &h in hs.iter().take(hs.len() - 2) {
+                        assert!((0.1..=0.22).contains(&h), "{what}: low mass height {h}");
+                    }
+                    for m in &d.masses {
+                        assert_eq!(m.y0, 0.0, "{what}: every mass is grounded");
+                    }
+                    let mut distinct: Vec<u32> = hs.iter().map(|h| h.to_bits()).collect();
+                    distinct.dedup();
+                    assert!(
+                        distinct.len() >= 3,
+                        "{what}: {} distinct heights",
+                        distinct.len()
+                    );
+                    let tallest = d
+                        .masses
+                        .iter()
+                        .max_by(|a, b| a.h.total_cmp(&b.h))
+                        .expect("a mass");
+                    let t_area =
+                        (tallest.rect[2] - tallest.rect[0]) * (tallest.rect[3] - tallest.rect[1]);
+                    assert!(
+                        (0.05..=0.18).contains(&t_area),
+                        "{what}: narrow tallest mass area {t_area}"
+                    );
+                    assert!(
+                        tallest.rect[2] - tallest.rect[0] <= 0.45
+                            && tallest.rect[3] - tallest.rect[1] <= 0.45,
+                        "{what}: tallest mass spans {} by {}",
+                        tallest.rect[2] - tallest.rect[0],
+                        tallest.rect[3] - tallest.rect[1]
+                    );
+                    // Only the peak is banded, and no wall, band or roof is blue or striped
+                    // white: dark grey roofs, a quiet wall palette.
+                    let banded: Vec<_> = d.masses.iter().filter(|m| m.bands.is_some()).collect();
+                    assert_eq!(banded.len(), 1, "{what}: one banded mass");
+                    assert!(
+                        (banded.first().expect("one banded mass").h - 1.0).abs() < 1e-4,
+                        "{what}: the peak carries the band"
+                    );
+                    for m in &d.masses {
+                        assert_ne!(m.wall, Some(BLUE), "{what}: blue wall");
+                        assert_ne!(m.wall, Some(DARK_BLUE), "{what}: blue wall");
+                        assert_ne!(m.roof_colour, Some(BLUE), "{what}: blue roof");
+                        assert_ne!(m.roof_colour, Some(DARK_BLUE), "{what}: blue roof");
+                        assert!(m.roof_colour.is_some(), "{what}: grey roof set per mass");
+                        if let Some(b) = &m.bands {
+                            assert!(
+                                !b.colours.contains(&WHITE)
+                                    && !b.colours.contains(&BLUE)
+                                    && !b.colours.contains(&DARK_BLUE),
+                                "{what}: no white/blue stripes"
+                            );
+                        }
+                    }
+                    // The secondary mass (the one at half the peak's height) alone
+                    // carries the brick accent: muted and warm, red over green over
+                    // blue, never the yellow-olive of darkened sand or dirt.
+                    let secondaries: Vec<_> = d
+                        .masses
+                        .iter()
+                        .filter(|m| (0.35..=0.5).contains(&m.h))
+                        .collect();
+                    assert_eq!(secondaries.len(), 1, "{what}: one secondary mass");
+                    let accent = secondaries
+                        .first()
+                        .expect("the secondary mass")
+                        .wall
+                        .expect("the secondary mass has a wall");
+                    let [ar, ag, ab] = accent.0;
+                    assert!(
+                        ar > ag + 24 && ag >= ab && ar < 170,
+                        "{what}: muted warm brick accent {accent:?}"
+                    );
+                    // Deterministic, and within budget as a built model.
+                    assert_eq!(design(&p, &site), d, "{what}: repeats");
+                    let mut model = Model::new();
+                    Building::build(&p, &site, &mut model);
+                    assert!(model.tris() <= 2000, "{what}: within budget");
+                }
+            }
+        }
+    }
+
+    /// No wall of the feature tower lies in the plane of another mass's wall facing the same
+    /// way where the two overlap: in two colours they would z-fight.
+    fn assert_tower_shares_no_wall_plane() {
+        use crate::space::Side;
+        for front in [Side::S, Side::N, Side::E, Side::W] {
+            for seed in 0..64 {
+                let site = Site {
+                    size: [36.1, 20.0, 36.1],
+                    seed,
+                    budget: 2000,
+                };
+                let p = KindParams {
+                    kind: Kind::CityBlock,
+                    front: Some(front),
+                    style: None,
+                    features: vec![Feature::Tower],
+                };
+                let d = design(&p, &site);
+                let (tower, bodies) = d.masses.split_last().expect("the tower is last");
+                assert!(tower.blank && tower.y0 > 0.0, "{front:?} seed {seed}");
+                assert!(
+                    bodies.iter().any(|m| (m.y0 + m.h - tower.y0).abs() < 1e-4
+                        && m.rect[0] <= tower.rect[0] + 1e-4
+                        && m.rect[1] <= tower.rect[1] + 1e-4
+                        && m.rect[2] >= tower.rect[2] - 1e-4
+                        && m.rect[3] >= tower.rect[3] - 1e-4),
+                    "{front:?} seed {seed}: the tower stands on the peak's roof"
+                );
+                for m in bodies {
+                    let tall = m.y0.max(tower.y0) < (m.y0 + m.h).min(tower.y0 + tower.h) - 1e-4;
+                    for side in 0..4usize {
+                        let (lo, hi) = if side % 2 == 0 { (1, 3) } else { (0, 2) };
+                        let wide =
+                            m.rect[lo].max(tower.rect[lo]) < m.rect[hi].min(tower.rect[hi]) - 1e-4;
+                        let flush = (m.rect[side] - tower.rect[side]).abs() < 1e-4;
+                        assert!(
+                            !(flush && wide && tall),
+                            "{front:?} seed {seed}: the tower shares a wall plane on side {side}"
+                        );
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn city_block_tower_feature_adds_one_tower_within_the_mass_cap() {
+        use crate::space::Side;
+        // The 0x02CE row: its box from the prop row, its seed and explicit south front.
+        assert_tower_shares_no_wall_plane();
+        let site = Site {
+            size: [36.1, 20.0, 36.1],
+            seed: 35,
+            budget: 2000,
+        };
+        let row = |features| KindParams {
+            kind: Kind::CityBlock,
+            front: Some(Side::S),
+            style: None,
+            features,
+        };
+        let plain = design(&row(Vec::new()), &site);
+        let featured = design(&row(vec![Feature::Tower]), &site);
+        check_up_to(&featured, DESIGN_MASSES).unwrap_or_else(|e| panic!("featured: {e}"));
+        assert_eq!(
+            featured.masses.len(),
+            plain.masses.len() + 1,
+            "the tower feature adds exactly one mass"
+        );
+        assert_eq!(
+            featured.masses.len(),
+            DESIGN_MASSES,
+            "seven bodies and the tower"
+        );
+        // A plain city block sets a storey count on every mass, so the windowless mass
+        // reaching the top over a plain body's footprint is the feature tower.
+        let towers: Vec<_> = featured
+            .masses
+            .iter()
+            .filter(|m| m.storeys == Some(0))
+            .collect();
+        assert_eq!(towers.len(), 1, "exactly one windowless tower mass");
+        let tower = towers.first().expect("one tower mass");
+        assert!(tower.blank, "the city-block tower draws no windows");
+        assert!(
+            (tower.y0 + tower.h - 1.0).abs() < 1e-4,
+            "the tower reaches the top: {}",
+            tower.y0 + tower.h
+        );
+        // The peak is the plain block's one banded mass, and the tower must stand
+        // within that exact footprint, not within any mass's: anchoring on the
+        // secondary mass instead would still pass a looser any-mass check when the
+        // secondary shares the peak's column.
+        let peaks: Vec<_> = plain.masses.iter().filter(|m| m.bands.is_some()).collect();
+        assert_eq!(peaks.len(), 1, "exactly one banded peak mass");
+        let peak = peaks.first().expect("the one banded peak mass");
+        assert!(
+            (peak.h - 1.0).abs() < 1e-4,
+            "the banded mass is the peak reaching the top"
+        );
+        assert!(
+            tower.rect[0] >= peak.rect[0] - 1e-4
+                && tower.rect[1] >= peak.rect[1] - 1e-4
+                && tower.rect[2] <= peak.rect[2] + 1e-4
+                && tower.rect[3] <= peak.rect[3] + 1e-4,
+            "the tower {:?} stands within the exact peak footprint {:?}",
+            tower.rect,
+            peak.rect
+        );
+        // On a city block the tower takes most of the peak cell, flat-topped and
+        // darker than the peak in wall and roof, so it reads as a block tower over
+        // the low masses rather than a chimney on the peak.
+        let (pw, pd) = (peak.rect[2] - peak.rect[0], peak.rect[3] - peak.rect[1]);
+        let (tw, td) = (tower.rect[2] - tower.rect[0], tower.rect[3] - tower.rect[1]);
+        assert!(
+            tw >= 0.7 * pw && td >= 0.7 * pd && tw <= pw + 1e-4 && td <= pd + 1e-4,
+            "the tower spans {tw} by {td} of the peak's {pw} by {pd}"
+        );
+        assert_eq!(
+            tower.roof,
+            Roof::Flat,
+            "the city-block tower is flat-topped"
+        );
+        let ink =
+            |c: Option<Colour>| c.map_or(0, |c| c.0.iter().map(|b| u32::from(*b)).sum::<u32>());
+        assert!(
+            ink(tower.wall) < ink(peak.wall),
+            "the tower wall {:?} is darker than the peak wall {:?}",
+            tower.wall,
+            peak.wall
+        );
+        assert!(
+            ink(tower.roof_colour) < ink(peak.roof_colour),
+            "the tower roof {:?} is darker than the peak roof {:?}",
+            tower.roof_colour,
+            peak.roof_colour
+        );
+        // Other kinds keep the generic tower: a fifth to a third of their main body's
+        // width (and at most two fifths of its depth), never most of it.
+        let office = |features| KindParams {
+            kind: Kind::Office,
+            front: Some(Side::S),
+            style: None,
+            features,
+        };
+        let mut checked = false;
+        for seed in 0..40u32 {
+            let office_site = Site {
+                size: [36.1, 20.0, 36.1],
+                seed,
+                budget: 2000,
+            };
+            let office_plain = design(&office(Vec::new()), &office_site);
+            let Some(main_body) = office_plain
+                .masses
+                .iter()
+                .max_by(|a, b| a.h.total_cmp(&b.h))
+            else {
+                continue;
+            };
+            let (mw, md) = (
+                main_body.rect[2] - main_body.rect[0],
+                main_body.rect[3] - main_body.rect[1],
+            );
+            if mw < 0.9 || md < 0.9 {
+                continue;
+            }
+            let featured_office = design(&office(vec![Feature::Tower]), &office_site);
+            let generic: Vec<_> = featured_office
+                .masses
+                .iter()
+                .filter(|m| m.storeys == Some(0) && (m.y0 + m.h - 1.0).abs() < 1e-4)
+                .collect();
+            assert_eq!(generic.len(), 1, "seed {seed}: one generic tower mass");
+            let generic = generic.first().expect("one generic tower mass");
+            let (gw, gd) = (
+                generic.rect[2] - generic.rect[0],
+                generic.rect[3] - generic.rect[1],
+            );
+            assert!(
+                gw <= 0.3 * mw + 1e-4 && gd <= 0.4 * md + 1e-4,
+                "seed {seed}: generic tower spans {gw} by {gd} of its body's {mw} by {md}"
+            );
+            checked = true;
+            break;
+        }
+        assert!(checked, "some office seed has a whole-box main body");
+        let mut model = Model::new();
+        Building::build(&row(vec![Feature::Tower]), &site, &mut model);
+        assert!(model.tris() <= 2000, "featured design within budget");
+    }
+
+    #[test]
+    fn rising_features_anchor_on_the_city_block_peak_only() {
+        use crate::space::Side;
+        fn spires(d: &BuildingParams) -> Vec<&crate::recipes::building::Mass> {
+            d.masses
+                .iter()
+                .filter(|m| m.plan == Plan::Octagon && m.roof == Roof::Cone && m.pitch == Some(0.9))
+                .collect()
+        }
+        let site = |seed| Site {
+            size: [36.1, 20.0, 36.1],
+            seed,
+            budget: 2000,
+        };
+        let row = |kind, features| KindParams {
+            kind,
+            front: Some(Side::S),
+            style: None,
+            features,
+        };
+        let within = |inner: [f32; 4], outer: [f32; 4]| {
+            inner[0] >= outer[0] - 1e-4
+                && inner[1] >= outer[1] - 1e-4
+                && inner[2] <= outer[2] + 1e-4
+                && inner[3] <= outer[3] + 1e-4
+        };
+        // A spire (no tower to carry it) rises from the city block's banded peak,
+        // centred on that exact cell, for every seed tried.
+        for seed in 0..6u32 {
+            let plain = design(&row(Kind::CityBlock, Vec::new()), &site(seed));
+            let peak = plain
+                .masses
+                .iter()
+                .find(|m| m.bands.is_some())
+                .expect("the banded peak mass");
+            let featured = design(&row(Kind::CityBlock, vec![Feature::Spire]), &site(seed));
+            let found = spires(&featured);
+            assert_eq!(found.len(), 1, "seed {seed}: one spire mass");
+            let spire = found.first().expect("one spire mass");
+            assert!(
+                within(spire.rect, peak.rect),
+                "seed {seed}: spire {:?} within the peak {:?}",
+                spire.rect,
+                peak.rect
+            );
+        }
+        // The eligibility is the city block's alone: a plant's banded gantry frame
+        // stays a fixture, so its spire anchors on the tank beside it, not the frame.
+        let plant_plain = design(&row(Kind::Plant, Vec::new()), &site(3));
+        let frame = plant_plain
+            .masses
+            .iter()
+            .find(|m| m.bands.is_some())
+            .expect("the banded gantry frame");
+        let plant_featured = design(&row(Kind::Plant, vec![Feature::Spire]), &site(3));
+        let found = spires(&plant_featured);
+        assert_eq!(found.len(), 1, "plant: one spire mass");
+        let spire = found.first().expect("one spire mass");
+        assert!(
+            !within(spire.rect, frame.rect),
+            "plant: spire {:?} is not within the banded frame {:?}",
+            spire.rect,
+            frame.rect
+        );
     }
 }

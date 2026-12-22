@@ -24,11 +24,33 @@ pub(super) const IDENTITY_MATRIX: [f32; 16] = [
     1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
 ];
 
+/// The model of a placement that does not draw its shape's shared decode.
+#[expect(
+    clippy::large_enum_variant,
+    reason = "the size of an `Option<SodModelIr>`; boxing would add an allocation per placement"
+)]
+pub(super) enum PropModel {
+    /// Its own decode.
+    Own(SodModelIr),
+    /// Nothing: the placement is dropped.
+    Dropped,
+}
+
+impl PropModel {
+    /// The model drawn; `None` when the placement is dropped.
+    pub(super) fn model(&self) -> Option<&SodModelIr> {
+        match self {
+            Self::Own(model) => Some(model),
+            Self::Dropped => None,
+        }
+    }
+}
+
 /// Placed props' models: the shared decode of each shape, unless the placement at that
-/// index has its own (`Some`) or is dropped (`None`).
+/// index has its own [`PropModel`].
 pub(super) struct PropModels<'a> {
     pub(super) shapes: &'a HashMap<u16, SodModelIr>,
-    pub(super) own: HashMap<usize, Option<SodModelIr>>,
+    pub(super) own: HashMap<usize, PropModel>,
     /// The `SP_1NODE` gate chains placements index (`Placement::chain`).
     pub(super) chains: &'a [Vec<LodGate>],
 }
@@ -37,9 +59,14 @@ impl PropModels<'_> {
     /// The model drawn for placement `index`, of shape `shape_id`.
     fn get(&self, index: usize, shape_id: u16) -> Option<&SodModelIr> {
         match self.own.get(&index) {
-            Some(own) => own.as_ref(),
+            Some(own) => own.model(),
             None => self.shapes.get(&shape_id),
         }
+    }
+
+    /// Whether placement `index` draws its shape's shared decode.
+    fn is_shared(&self, index: usize) -> bool {
+        !self.own.contains_key(&index)
     }
 }
 
@@ -511,6 +538,8 @@ fn push_props(
             &Placement {
                 shape: shape_id,
                 position: pos,
+                chain,
+                reach,
                 ..
             },
             ground,
@@ -520,10 +549,7 @@ fn push_props(
         let Some(model) = ir_models.get(index, shape_id) else {
             continue;
         };
-        if instances
-            .get(index)
-            .is_some_and(|p| p.chain != 0 || p.reach.is_some())
-        {
+        if chain != 0 || reach.is_some() {
             continue;
         }
         let start = arena_index(ir.indices.len());
@@ -594,6 +620,8 @@ fn push_gated_props(
             &Placement {
                 shape: shape_id,
                 position: pos,
+                chain,
+                reach,
                 ..
             },
             ground,
@@ -604,7 +632,6 @@ fn push_gated_props(
             continue;
         };
         let offset = [pos[0], pos[1] + base_y, pos[2]];
-        let chain = instances.get(index).map_or(0, |p| p.chain);
         let mut parent = memo_lod_parent(
             ir,
             parent,
@@ -614,7 +641,7 @@ fn push_gated_props(
             &mut groups,
             &mut parents,
         );
-        if let Some(scale_index) = instances.get(index).and_then(|p| p.reach) {
+        if let Some(scale_index) = reach {
             parent = ir.allocate_node(
                 "WORLD_REACH",
                 Some(parent),
@@ -635,7 +662,7 @@ fn push_gated_props(
             rank_sphere: model.rank_spheres.first(),
         };
         let first_node = arena_index(ir.nodes.len());
-        let shared_decode = !ir_models.own.contains_key(&index) && ground.is_none();
+        let shared_decode = ir_models.is_shared(index) && ground.is_none();
         for (ordinal, mesh) in model.meshes().enumerate() {
             if mesh.indices.is_empty() {
                 continue;

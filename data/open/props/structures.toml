@@ -783,7 +783,7 @@ generator = "transformer"
 [[prop]]
 id = 0x05AA
 solid = true
-generator = "church"
+generator = "hangar:truss:olive"
 
 [[prop]]
 id = 0x05B3
@@ -937,7 +937,7 @@ yaw = 1
 [[prop]]
 id = 0x0643
 solid = true
-generator = "tunnel:booth"
+generator = "tunnel:block"
 yaw = 1
 
 [[prop]]

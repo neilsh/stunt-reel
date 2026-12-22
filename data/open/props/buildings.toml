@@ -30,7 +30,7 @@ generator = "prop:bar:bull"
 [[prop]]
 id = 0x0262
 solid = true
-generator = "barn:open"
+generator = "building:gable:brick"
 
 [[prop]]
 id = 0x035A
@@ -167,7 +167,7 @@ id = 0x0515
 min = [-1.5, 0.0, -2.0]
 max = [1.5, 2.5, 2.1]
 solid = true
-generator = "church"
+generator = "building:gable:grey"
 
 [[prop]]
 id = 0x057A
@@ -601,7 +601,7 @@ generator = "lot:house"
 id = 0x401A
 class = "building"
 solid = true
-generator = "church"
+generator = "building:gable:grey"
 
 [[prop]]
 id = 0x401B
@@ -643,7 +643,7 @@ generator = "building:flat:tan"
 id = 0x4032
 class = "building"
 solid = true
-generator = "church"
+generator = "building:gable:brick"
 
 [[prop]]
 id = 0x4037
@@ -720,7 +720,7 @@ generator = "building:gable:brick"
 id = 0x4048
 class = "building"
 solid = true
-generator = "church"
+generator = "building:gable:grey"
 
 [[prop]]
 id = 0x404A

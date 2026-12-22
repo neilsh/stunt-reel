@@ -72,13 +72,6 @@ program = "templates/tower.py"
 entry = "tower"
 params = { seed = 16403, pieces = [["side_y", 0, 0.313, 0.36, 1, 0, 0.84, "#64a044", [[0, 0], [0.799, 0], [1, 1], [0.403, 1]]], ["side_y", 0.25, 0.5, 0.36, 1, 0, 0.84, "#d4b470", [[0, 0], [1, 0], [1, 1], [0.252, 1]]], ["side_y", 0.5, 0.75, 0.36, 1, 0, 0.84, "#64a044", [[0, 0], [1, 0], [0.748, 1], [0, 1]]], ["side_y", 0.687, 1, 0.36, 1, 0, 0.84, "#d4b470", [[0.201, 0], [1, 0], [0.597, 1], [0, 1]]], ["pyramid", 0.13, 0.87, 0.44, 0.92, 0.84, 1, "#64a044"], ["block", 0.29, 0.5, 0, 0.07, 0.53, 0.74, "#fcd888"], ["block", 0.5, 0.71, 0, 0.07, 0.53, 0.74, "#64a044"], ["block", 0.29, 0.5, 0, 0.43, 0.72, 0.74, "#e0c078"], ["block", 0.5, 0.71, 0, 0.43, 0.72, 0.74, "#44782c"]] }
 
-# slim olive column with a grey stepped cap
-[[row]]
-id = 0x4074
-program = "templates/tower.py"
-entry = "tower"
-params = { seed = 16500, pieces = [["block", 0, 1, 0, 1, 0, 0.9, "#807848"], ["pyramid", 0, 1, 0, 1, 0.9, 1, "#a8a0a0"]] }
-
 # tall tapering octagonal spire, red base and top with grey middle
 [[row]]
 id = 0x4098

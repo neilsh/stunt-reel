@@ -126,6 +126,24 @@ fn a_rejected_slice_keeps_its_credits_out_of_the_timeline() {
 }
 
 #[test]
+fn unassigned_group_two_opcodes_are_invalid() {
+    for unknown in [0x9Au8, 0x9D, 0x9E, 0x9F] {
+        let mut film = Vec::from(&b"FILM"[..]);
+        push_slice_with_duration(&mut film, 0, 0, &[unknown, 0, 0, 0xFF]);
+
+        let mut player = FlmPlayer::new(&film).unwrap();
+        assert!(player.step_slice().is_none(), "0x{unknown:02X}");
+        assert!(
+            matches!(
+                player.take_last_error(),
+                Some(FlmError::InvalidOpcode { opcode, .. }) if opcode == unknown
+            ),
+            "0x{unknown:02X}"
+        );
+    }
+}
+
+#[test]
 fn all_sixteen_timeline_variables_are_addressable() {
     let mut film = Vec::from(&b"FILM"[..]);
     let mut var_body = Vec::new();

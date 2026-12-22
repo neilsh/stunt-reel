@@ -38,17 +38,18 @@ _Source: [the sound files in RES](../../../work/2026-12/2581_audio-docs/journal.
 `[Bounded Observation]`, the corpus archives.
 
 - **Music copies:** in the 264 distinct `.ALL` archives under `corpus/`, 120 hold music; of their music chunks that match a shipped item, 210 are `.ESS` copies, 142 `.XMA`, 20 `.XMM` and 18 `.XMP`, and none is `.XMI`.
-  102 match no item of the patched build: they are type-1 chunks on song ids ([`sound-effects.md`](sound-effects.md#chunks-no-item-matches)).
+  102 match no item of the patched build: they are type-1 chunks on song ids, the original `MUSIC*.ESS` recordings `[Supported Inference]` ([`sound-chunk.md` § 3.3](sound-chunk.md#33-type-1-companded-blocks)).
   Which songs films use: [`music-tracks.md`](music-tracks.md).
 - **Effects and dialogue:** [`sound-effects.md`](sound-effects.md) and [`sound-dialogue.md`](sound-dialogue.md) list every item, its length and which films cue it.
 - **Common sounds:** `MAKEONE` copied `COMMNSND.SMP` 300 times and `COMMNSND.ZCR` 31 times ([`linking.md` § 5](../../makeone-exe/linking.md#5-the-sound-setting)).
 - **Types across the corpus:** 7,579 chunks of type 2, 244 of type 1, 192 of type 0, 180 of type 3 and 31 of type 4 in the 276 corpus archives.
-  Type 1 occurs in no file of the patched `RES\`; it is how the unpatched build stores 40 effect items, which Patch #3 re-encoded as type 2 ([`sound-effects.md`](sound-effects.md#chunks-no-item-matches)).
+  Type 1 occurs in no file of the patched `RES\`; it is how the unpatched build stores 40 effect items, which Patch #3 re-encoded as type 2 ([`sound-effects.md`](sound-effects.md#chunks-no-item-matches)), and the form of the song-id chunks above.
+  Patch #3 has no player for it ([`sound.md` § 2](../../playone-exe/sound.md#2-from-cue-to-start)).
 - **The demo's films are silent through the mixer:** `CTRY.ALL`, `INTRO.ALL` and `SCENE01.ALL` hold only type-4 sound chunks besides their music.
   `CTRY.ALL` (`9de1bc1e`) holds `0xC302` and `0xC31E` as the 1-byte stub and `0xC319` as 1,839 bytes, all type 4, where `MAKEONE` writes `0xC302` as 16,978 bytes, `0xC319` as 17,005 and `0xC31E` as 12; it keeps its music chunk `0xC010` (Country, 3,561 bytes) whole and lacks `MAKEONE`'s `0xC56A`.
 - **Captures** replace every chunk in `0xC000`-`0xCFFF` with one byte ([ADR 0043](../../../docs/adr/0043-captures-play-with-the-archives-sound-samples-stubbed.md), [capture note](../../playone-exe/capture-dosbox-automation.md) § 4.4).
 
-_Source: [which films use which song](../../../work/2026-12/2581_audio-docs/journal.md#2026-12-12-which-films-use-which-song), [the sound chunks of the corpus archives](../../../work/2026-12/2247_web-player-sound/journal.md#2026-12-11-the-sound-chunks-of-the-corpus-archives)._
+_Source: [which films use which song](../../../work/2026-12/2581_audio-docs/journal.md#2026-12-12-which-films-use-which-song), [the sound chunks of the corpus archives](../../../work/2026-12/2247_web-player-sound/journal.md#2026-12-11-the-sound-chunks-of-the-corpus-archives), [type 1 is block-companded PCM](../../../work/2026-12/2898_sound-chunk-types/journal.md#2026-12-22-type-1-is-block-companded-pcm)._
 
 ## Ruled out
 
@@ -57,5 +58,4 @@ _Source: [which films use which song](../../../work/2026-12/2581_audio-docs/jour
 
 ## Open questions
 
-1. Whether the 102 type-1 chunks on song ids are the original release's `MUSIC*.ESS` (the effects' pattern says so; the unpatched `RES\` has no `.ESS` to compare).
-2. What the `Usersnd` bank files hold: the corpus chunks on `0xC8__`-`0xCC__` are type 2, but no bank file was read.
+1. What the `Usersnd` bank files hold: the corpus chunks on `0xC8__`-`0xCC__` are type 2, but no bank file was read.
