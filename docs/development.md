@@ -31,6 +31,7 @@ Tasks live in [`mise-tasks/`](../mise-tasks/), one file per area; add a new file
 Each task carries one tag, its file's name, which `mise run help` groups by, and a one-sentence description.
 A Python task's usage goes in its script's docstring, or a subcommand's in that subparser's `description`, which `--help` shows; `test-rust` passes its arguments to `cargo test` instead.
 A task that builds Rust takes `extends = "rust-build"`, the template in `mise.toml`.
+A new or renamed task is `family:name` or one word that is clear alone, and a renamed one keeps its old name as an `alias` ([ADR 0076](adr/0076-mise-task-names-tags-and-aliases.md)).
 
 > [!NOTE]
 > The quality gate (`mise run check`) runs on Linux, macOS and Windows.

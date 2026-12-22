@@ -2,7 +2,7 @@
 
 Usage::
 
-    mise run scene-compare -- <FILM.FLM> <TICK> --variant NAME[:ENV=VAL[,ENV=VAL...]]
+    mise run render:variants -- <FILM.FLM> <TICK> --variant NAME[:ENV=VAL[,ENV=VAL...]]
         [--variant ...] [--no-game] [--no-build] [--out PNG] [-- <extra stuntreel args>]
 
 Every panel is one headless ``stuntreel`` render of the same film tick: ``game`` plays the

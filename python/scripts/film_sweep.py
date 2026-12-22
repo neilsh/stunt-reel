@@ -2,7 +2,7 @@
 
 Usage::
 
-    mise run film-sweep [--jobs N] [--timeout S] [--films ID[,ID]] [--no-build] [--out DIR]
+    mise run open-model:film-sweep [--jobs N] [--timeout S] [--films ID[,ID]] [--no-build] [--out DIR]
 
 The films are the rows of ``data/films/catalogue.csv`` whose source is ``community``, that read,
 have actors and bind no custom shape. Each plays headless on the kit island with
