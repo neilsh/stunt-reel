@@ -521,6 +521,14 @@ id = 0x06CD
 generator = "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3"
 
 [[prop]]
+id = 0x06CE
+generator = "flat:fill:grey"
+
+[[prop]]
+id = 0x06CF
+generator = "flat:fill:grey"
+
+[[prop]]
 id = 0x06D9
 generator = "flat:road"
 yaw = 1
@@ -562,6 +570,10 @@ id = 0x07B5
 generator = "flat:cut:khaki:0:0:0:100"
 
 [[prop]]
+id = 0x07BC
+generator = "flat:fill:grey"
+
+[[prop]]
 id = 0x07BD
 generator = "flat:tile:grey:olive@69-75+165-171"
 
@@ -588,6 +600,10 @@ generator = "flat:tile:none:grey@52-68+172-188/three:olive@68-72+168-172:grey@72
 [[prop]]
 id = 0x07C4
 generator = "flat:tile:none:grey@56-72+168-184/three:olive@72-76+164-168:grey@76-92+148-164/three:moss@92-148:moss@184-248"
+
+[[prop]]
+id = 0x07C5
+generator = "flat:fill:grey"
 
 [[prop]]
 id = 0x3F16

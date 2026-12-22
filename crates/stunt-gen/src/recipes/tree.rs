@@ -333,13 +333,8 @@ fn round(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, lobe
 
 fn pine(m: &mut Model, b: &mut Budget, bounds: Box3, t: &Tones, bare: f32, tiers: u8) {
     trunk(m, b, bounds, t, bare + 0.15 * (1.0 - bare));
-    let sides: u32 = if b.left() >= 600 {
-        8
-    } else if b.left() >= 250 {
-        6
-    } else {
-        4
-    };
+    // Never four: a square tier is the game's own conifer (#2956).
+    let sides: u32 = if b.left() >= 600 { 8 } else { 6 };
     let cost = 2 * sides - 2;
     let n = afford(*b, cost, tiers);
     let canopy = band(bounds, bare, 1.0);

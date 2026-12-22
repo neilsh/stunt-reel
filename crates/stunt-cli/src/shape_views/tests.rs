@@ -32,7 +32,13 @@ fn modern_views_are_bare_and_mode13h_views_are_the_default_render() {
     assert_eq!(render_options(LookArg::Mode13h), RenderOptions::default());
     let modern = render_options(LookArg::Modern);
     assert_eq!(modern.look, Look::Modern);
-    assert_eq!(modern.effects, stunt_render::ModernEffects::default());
+    assert_eq!(
+        modern.effects,
+        ModernEffects {
+            atmosphere: Atmosphere::Off,
+            ..ModernEffects::default()
+        }
+    );
 }
 
 #[test]
@@ -248,10 +254,15 @@ fn finned_body() -> SodModelIr {
         Vec3::new(1.5, 0.5, 1.5),
         100,
     );
+    under_one_root(model, "BODY")
+}
+
+/// `model` with all its vertices and indices under one root mesh node named `name`.
+fn under_one_root(mut model: SodModelIr, name: &str) -> SodModelIr {
     let vertex_count = arena_index(model.vertices.len());
     let index_count = arena_index(model.indices.len());
     let node = model.allocate_node(
-        "BODY",
+        name,
         None,
         glam::Mat4::IDENTITY.to_cols_array(),
         VisibilityCondition::Always,
@@ -265,6 +276,58 @@ fn finned_body() -> SodModelIr {
     );
     model.root_nodes = vec![node];
     model
+}
+
+/// A slab 200 m wide and 100 m high, whose bounding radius is about 112 m.
+fn wide_slab() -> SodModelIr {
+    let mut model = SodModelIr::new("WIDE_SLAB");
+    add_box(
+        &mut model,
+        Vec3::new(-100.0, -50.0, -1.0),
+        Vec3::new(100.0, 50.0, 1.0),
+        40,
+    );
+    under_one_root(model, "WIDE_SLAB")
+}
+
+#[test]
+fn a_shape_past_80_metres_in_radius_is_drawn_in_its_modern_sheet() {
+    // A view's eye sits 100 bounding radii away, so a shape of 80 m radius or more lies past
+    // the modern fog's end (8 km) and the fog took the whole shape, leaving the sky (#3046).
+    const TILE: u32 = 96;
+    let out = temp_dir("wide_slab");
+    fs::create_dir_all(&out).expect("create out");
+    let shapes = BTreeMap::from([(0x7F01, wide_slab())]);
+    let entries = gpu_or_skip(|| {
+        draw_shapes(
+            shapes,
+            &BTreeMap::new(),
+            None,
+            &[View::Front],
+            TILE,
+            LookArg::Modern,
+            &out,
+        )
+    });
+    let sheet = image::open(out.join("7F01.png"));
+    drop(fs::remove_dir_all(&out));
+    let Some(entries) = entries else { return };
+    assert_eq!(entries.len(), 1);
+    let sheet = sheet.expect("7F01.png written").to_rgba8();
+    // The tile's top-left corner is the sky above the slab, its centre is the slab itself.
+    let sky = sheet.get_pixel(2, 2).0;
+    let slab = sheet.get_pixel(TILE / 2, TILE / 2).0;
+    let apart = sky
+        .iter()
+        .zip(slab)
+        .take(3)
+        .map(|(a, b)| a.abs_diff(b))
+        .max()
+        .unwrap_or(0);
+    assert!(
+        apart > 30,
+        "the slab {slab:?} is no different from the sky {sky:?} above it"
+    );
 }
 
 /// The inclusive bounds `[left, top, right, bottom]` of `colour` in a square view
