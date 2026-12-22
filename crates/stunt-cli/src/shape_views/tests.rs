@@ -510,6 +510,55 @@ fn the_manifest_lists_every_archive_shape_with_its_hash() {
 }
 
 #[test]
+fn hash_only_writes_the_hashes_of_a_drawing_run_and_no_images() {
+    let archive = fixture("synthetic_minimal.all");
+    for (name, extra) in [("game", &[][..]), ("open", &["--open-models"][..])] {
+        let run = |mode: &str, more: &[&str]| {
+            let out = temp_dir(&format!("hash_{name}_{mode}"));
+            let mut args = vec![
+                "--archive",
+                archive.to_str().expect("utf-8 path"),
+                "--tile",
+                "32",
+                "--out",
+                out.to_str().expect("utf-8 path"),
+            ];
+            args.extend_from_slice(extra);
+            args.extend_from_slice(more);
+            let result = draw_views(&options(&args));
+            let written = fs::read(out.join("manifest.json"));
+            let png = out.join("0001.png").is_file();
+            drop(fs::remove_dir_all(&out));
+            result.map(|_| {
+                let json: serde_json::Value =
+                    serde_json::from_slice(&written.expect("manifest written")).expect("JSON");
+                (json, png)
+            })
+        };
+        // No `gpu_or_skip`: hashing must work on a machine with no adapter at all.
+        let (hashed, png) = run("only", &["--hash-only"]).expect("hashes without a renderer");
+        assert!(!png, "{name}: --hash-only draws nothing");
+        let entry = &hashed["shapes"][0];
+        assert!(entry["geometry_hash"].is_string(), "{name}: {entry}");
+        assert!(entry.get("image").is_none(), "{name}: {entry}");
+        assert_eq!(
+            hashed["island_palette_hash"].is_string(),
+            name == "open",
+            "{name}: the palette is hashed only with --open-models"
+        );
+        let Some((drawn, png)) = gpu_or_skip(|| run("drawn", &[])) else {
+            continue;
+        };
+        assert!(png, "{name}: the drawing run draws");
+        assert_eq!(
+            hashed["shapes"][0]["geometry_hash"],
+            drawn["shapes"][0]["geometry_hash"]
+        );
+        assert_eq!(hashed["island_palette_hash"], drawn["island_palette_hash"]);
+    }
+}
+
+#[test]
 fn a_modern_run_draws_the_same_geometry_with_different_pixels() {
     let archive = fixture("synthetic_minimal.all");
     let draw = |name: &str, extra: &[&str]| {
