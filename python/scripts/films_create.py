@@ -6,7 +6,7 @@ custom overrides of it included. Ids and counts only (``NOTICE.md``).
 Exit status: 0 written or already current, 1 ``--check`` found a difference, 2 the catalogue or
 ``shapes.csv`` cannot be read.
 
-Usage: ``mise run films-create -- [--check]``
+Usage: ``mise run shape:tables -- created [--check]``
 """
 
 from __future__ import annotations
@@ -89,7 +89,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[films-create] {SHAPES.name} is current")
         return 0
     if args.check:
-        print(f"[films-create] {SHAPES.name} is stale: run mise run films-create", file=sys.stderr)
+        print(
+            f"[films-create] {SHAPES.name} is stale: run mise run shape:tables -- created",
+            file=sys.stderr,
+        )
         return 1
     SHAPES.write_bytes(new.encode())
     print(f"[films-create] wrote {SHAPES}")

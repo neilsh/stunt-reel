@@ -326,8 +326,8 @@ pub(crate) struct TaggedSlices {
 /// of the other nodes, each with its node.
 #[derive(Debug, Default)]
 pub(crate) struct WorldSlices {
-    /// Ground slices, in draw order.
-    pub(crate) ground: Vec<GpuMeshSlice>,
+    /// Ground slices with their nodes, in draw order.
+    pub(crate) ground: Vec<(NodeId, GpuMeshSlice)>,
     /// Base and decal slices of the other nodes.
     pub(crate) tagged: TaggedSlices,
 }
@@ -342,6 +342,19 @@ pub(crate) struct UnbakedSlices {
     /// by index offset. The slices are numbered past the end of the world's index arena and
     /// outline list, back to back in node order, so none names a real index or edge.
     pub(crate) slices: Vec<(GpuMeshSlice, u32)>,
+}
+
+impl UnbakedSlices {
+    /// The bytes of the outlines and slices held.
+    pub(crate) fn bytes(&self) -> usize {
+        self.outlines
+            .iter()
+            .map(|outline| size_of_val(&**outline))
+            .fold(
+                size_of_val(&*self.outlines).saturating_add(size_of_val(&*self.slices)),
+                usize::saturating_add,
+            )
+    }
 }
 
 /// GPU-resident representation of a transpiled `SodModelIr`.
@@ -532,6 +545,18 @@ impl GpuModel {
         Self::plan(ir, Some(outlined), unbaked)
     }
 
+    /// The bytes of the nodes held, their names and child lists included; the device buffers
+    /// are not counted.
+    pub(crate) fn node_bytes(&self) -> usize {
+        self.nodes
+            .iter()
+            .map(|node| node.name.len().saturating_add(size_of_val(&*node.children)))
+            .fold(
+                size_of_val(&*self.nodes).saturating_add(size_of_val(&*self.root_nodes)),
+                usize::saturating_add,
+            )
+    }
+
     /// Whether any vertex the model can draw may land inside `view_proj`'s view frustum, by
     /// [`Self::bounds`] and `frustum_keeps`; false for a model with no mesh. `view_proj` takes a
     /// model vertex to clip space, as the vertex shader does.
@@ -622,6 +647,36 @@ impl GpuModel {
             modern,
         }
         .collect()
+    }
+
+    /// [`Self::collect_visible_meshes`] with the slices of the [`GROUND_NODE`] nodes apart, in
+    /// draw order: the base and decal slices, then the ground's.
+    pub(crate) fn collect_ground_apart(
+        &self,
+        state_mask: u16,
+        distance_to_cam: f32,
+        eye: Vec3,
+        view: &CameraTransform,
+        modern: bool,
+    ) -> ((Vec<GpuMeshSlice>, Vec<GpuMeshSlice>), Vec<GpuMeshSlice>) {
+        let WorldSlices { ground, tagged } = VisibleWalk {
+            nodes: &self.nodes,
+            roots: &self.root_nodes,
+            state_mask,
+            dist_sq: distance_to_cam * distance_to_cam,
+            eye,
+            view: Some(view),
+            view_proj: None,
+            disc_depth_scale: 1.0,
+            flattened_by: None,
+            verdicts: &[],
+            modern,
+        }
+        .collect_world();
+        let untag = |tagged: Vec<(NodeId, GpuMeshSlice)>| -> Vec<GpuMeshSlice> {
+            tagged.into_iter().map(|(_, m)| m).collect()
+        };
+        ((untag(tagged.base), untag(tagged.decals)), untag(ground))
     }
 
     /// [`Self::collect_visible_meshes`] for the shadow draw of an actor whose eye-relative
@@ -1033,7 +1088,7 @@ impl VisibleWalk<'_> {
         });
         self.walk(true, gates.as_ref(), |node, mesh| {
             if is_ground(node) {
-                ground.push(mesh);
+                ground.push((node.id, mesh));
             } else if mesh.is_decal {
                 decals.push((node.id, mesh));
             }

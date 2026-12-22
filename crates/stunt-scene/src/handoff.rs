@@ -143,9 +143,9 @@ mod tests {
             .find(|m| m.exact_bounds)
             .expect("exact_bounds survives");
         assert_eq!(carried.joints.len(), 1);
-        assert_eq!(carried.material_slot(0), 3);
+        assert_eq!(carried.material_slot(0), 8);
         assert_eq!(
-            carried.materials.slots().nth(3),
+            carried.materials.slots().nth(8),
             Some(&EmissiveMaterial::night([10, 20, 200]))
         );
     }

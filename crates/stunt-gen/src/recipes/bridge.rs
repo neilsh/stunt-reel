@@ -348,7 +348,7 @@ const CABLE_SPAN_RIB_P_T: [[f32; 2]; 7] = [
 const CABLE_SPAN_MEMBER_HALF: f32 = 0.025;
 /// The hangers between the rib and the deck stand at these `p` shares.
 const CABLE_SPAN_HANGER_P: [f32; 4] = [0.21, 0.39, 0.61, 0.79];
-/// The bowstring truss's paint: blue fails the level-water gate on its level faces, so grey.
+/// The bowstring truss's paint: unmarked blue fails the level-water gate on level faces, so grey.
 const BOWSTRING_TRUSS: Colour = swatch::GREY;
 
 /// Portal legs, cap and arch extents, as shares of the box.

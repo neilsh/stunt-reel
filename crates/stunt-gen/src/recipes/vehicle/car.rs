@@ -352,8 +352,8 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
 }
 
 /// A police roof light bar: a black base under a red centre between ochre end lamps, with its
-/// base at height share `y0` and its tail edge at `z0`; no blue, which a level face would draw as
-/// water.
+/// base at height share `y0` and its tail edge at `z0`; no blue, which an unmarked level face
+/// would draw as water.
 fn roof_light_bar(cx: &Cx, y0: f32, z0: f32) -> Model {
     let mut bar = Model::new();
     bar.push(box_piece(

@@ -1,0 +1,52 @@
+{
+ "mode": "worker",
+ "film": "ACCIDENT",
+ "commit": "2e34d1e",
+ "chromium": "159.0.8154.112",
+ "adapter": {
+  "vendor": "google",
+  "architecture": "swiftshader",
+  "device": "",
+  "description": "",
+  "isFallbackAdapter": true
+ },
+ "measured": [
+  {
+   "index": 3,
+   "loadMs": 2769,
+   "buildMs": 2076,
+   "planMs": 386,
+   "heapBuildBytes": 502071296,
+   "heapBytes": 676659200,
+   "sourceBytes": 110524526,
+   "geometryBytes": 78256024,
+   "transferMs": 0.000244140625,
+   "copyMs": 39
+  },
+  {
+   "index": 26,
+   "loadMs": 2019,
+   "buildMs": 3907,
+   "planMs": 599,
+   "heapBuildBytes": 750714880,
+   "heapBytes": 1094123520,
+   "sourceBytes": 205190042,
+   "geometryBytes": 148029128,
+   "transferMs": 0.400146484375,
+   "copyMs": 86.90000000223517
+  },
+  {
+   "index": 6,
+   "loadMs": 2588,
+   "buildMs": 5723,
+   "planMs": 889,
+   "heapBuildBytes": 1145110528,
+   "heapBytes": 1935802368,
+   "sourceBytes": 412002339,
+   "geometryBytes": 313089992,
+   "transferMs": 1.300048828125,
+   "copyMs": 185.69999999925494
+  }
+ ],
+ "pageHeapBytes": 1142685696
+}

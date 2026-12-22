@@ -1,0 +1,204 @@
+[verify-docs]
+description = "[docs] Verify the formats catalog: structure, evidentiary tiers, links, asset isolation"
+run = "uv run python python/scripts/verify_formats_docs.py"
+
+[adversarial]
+description = "[gate] Adversarial stress suite over the formats catalog's constraints and claims"
+run = "uv run python python/scripts/adversarial_formats_challenge.py"
+
+# Development & Quality Assurance Tasks
+[lint-rust]
+depends = ["ensure"]
+description = "[gate] Run Rust Clippy lints across all crates"
+run = "cargo clippy --locked --workspace --all-targets --all-features -- -D warnings"
+# Check-profile artifacts live in their own target directory so the clippy lane and the
+# build-profile test lane can compile at the same time instead of queueing on one lock.
+# No incremental state here, in doc or in the matrix lane: it held 278 MB after a dozen edits and
+# saves under a second per re-check (ADR 0030). The test lane in target/ keeps it.
+env = { CARGO_HOME = "{{vars.cargo_home}}", CARGO_TARGET_DIR = "{{config_root}}/target/check", CARGO_INCREMENTAL = "0" }
+
+[lint-py]
+description = "[gate] Run Ruff linter on Python codebase"
+run = "uv run ruff check ."
+
+# The module layers of python/stunt_reel and the scripts above them, as tach.toml states them
+# (ADR 0050); a step of the gate's Python half.
+[check-layers]
+description = "[gate] Check python/stunt_reel's module layers against tach.toml (tach check, ADR 0050)"
+run = "uv run tach check"
+
+[lint]
+description = "[gate] Run all Rust and Python linters"
+depends = ["lint-rust", "lint-py"]
+
+[lint-workflows]
+description = "[gate] Lint the GitHub Actions workflows with actionlint"
+# actionlint with no arguments reads every workflow file under .github/workflows, as its
+# documented default; passing the directory or a glob fails on Windows.
+run = "actionlint"
+
+[lint-secrets]
+description = "[gate] Scan the working tree, not git history, for secrets with gitleaks and .gitleaks.toml, redacted; a commit hook and CI run it, `check` does not"
+run = "gitleaks dir . --config .gitleaks.toml --redact --no-banner --verbose"
+
+[fmt-rust]
+description = "[gate] Format Rust source files"
+run = "cargo --locked fmt"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[fmt-py]
+description = "[gate] Format Python source files"
+run = "uv run ruff format"
+
+[fmt]
+description = "[gate] Format all Rust and Python code"
+depends = ["fmt-rust", "fmt-py"]
+
+[fmt-check-rust]
+description = "[gate] Check Rust formatting"
+run = "cargo --locked fmt --check"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[fmt-check-py]
+description = "[gate] Check Python formatting"
+run = "uv run ruff format --check ."
+
+[fmt-check]
+description = "[gate] Verify all code formatting"
+depends = ["fmt-check-rust", "fmt-check-py"]
+
+# Applies every automatic fix the gate's lint and format steps can: the gate's `fmt-check-rust`,
+# `fmt-check-py` and `lint-py` failures (gate.py FIXABLE_STEPS) name this task. It reuses fmt-rust
+# and fmt-py and runs ruff over the same `.` as lint-py, so it fixes exactly what the gate checks.
+# Ruff's lint fixes run before `ruff format` because they can change layout. `--exit-zero` keeps
+# an unfixable finding from stopping the format; the next `check-py` still reports it. Last, it
+# regenerates research/MAP.md, which the docs test test_research_map_is_current checks.
+[fix]
+description = "[gate] Apply every automatic fix the gate's lint and format steps can (ruff check --fix, ruff format, cargo fmt) and regenerate research/MAP.md"
+run = [
+  { task = "fmt-rust" },
+  "uv run ruff check --fix --exit-zero .",
+  { task = "fmt-py" },
+  "uv run python python/scripts/knowledge_map.py --write",
+]
+
+[typecheck]
+description = "[gate] Run Python static type checking (mypy), once as Windows and once as Linux"
+# mypy prunes `sys.platform` branches for the platform it analyses, so a check on one OS
+# passes code the other reports as unreachable; CI typechecks on Linux, most work happens on
+# Windows. Each platform keeps its own cache so neither run invalidates the other.
+run = [
+  "uv run mypy --platform win32 --cache-dir .mypy_cache/win32",
+  "uv run mypy --platform linux --cache-dir .mypy_cache/linux",
+]
+
+[deny]
+description = "[gate] Check advisories, licences, duplicate versions and sources of the root and fuzz graphs against deny.toml; fetches the RustSec database, so it needs the network"
+# Both graphs are read locked. --locked, --manifest-path and --config are cargo-deny's global
+# options, so they go before `check`. fuzz_lock.py runs first on the fuzz graph, since cargo's own
+# stale-lockfile error does not name the task that fixes it.
+run = [
+  "cargo deny --locked check",
+  "python python/scripts/fuzz_lock.py --check",
+  "cargo deny --locked --manifest-path fuzz/Cargo.toml --config deny.toml check",
+]
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[audit-py]
+description = "[gate] Audit uv.lock against OSV advisories, failing on high or critical (online; CI's deny job runs it)"
+run = "python python/scripts/py_deps_audit.py"
+
+[py-licences]
+description = "[gate] Check every uv.lock package's licence against deny.toml and python-deps.toml (offline; the test suite runs it too)"
+run = "python python/scripts/python_deps.py"
+
+[doc]
+depends = ["ensure"]
+description = "[gate] Build rustdoc with warnings denied"
+run = "cargo doc --locked --workspace --no-deps --all-features"
+# rustdoc reads its dependencies' metadata, the same units clippy builds in target/check; in
+# target/ it would build a second copy of them (192 MB) beside the test lane's. It turns off
+# incremental state like clippy, whose units it reuses.
+env = { RUSTDOCFLAGS = "-D warnings", CARGO_HOME = "{{vars.cargo_home}}", CARGO_TARGET_DIR = "{{config_root}}/target/check", CARGO_INCREMENTAL = "0" }
+
+[check-rust-matrix]
+depends = ["ensure"]
+description = "[gate] Test stunt-core without optional features, in a target directory of its own"
+hide = true
+# cargo test also builds the plain library for the integration tests, so the old
+# `cargo check` prefix compiled the same no-default-features library a second time for no extra
+# coverage. The private directory keeps this build from invalidating the all-features
+# artifacts in target/ and lets it run beside the other lanes.
+run = "cargo test --locked -p stunt-core --no-default-features"
+env = { CARGO_HOME = "{{vars.cargo_home}}", CARGO_TARGET_DIR = "{{config_root}}/target/matrix", CARGO_INCREMENTAL = "0" }
+
+[check-wasm]
+depends = ["ensure"]
+description = "[gate] Check the web crates (stunt-audio, stunt-plane-wasm, stunt-player, stunt-player-wasm, stunt-render, stunt-scene) build for wasm32, in a target directory of its own"
+hide = true
+run = "cargo check --locked -p stunt-audio -p stunt-plane-wasm -p stunt-player -p stunt-player-wasm -p stunt-render -p stunt-scene --target wasm32-unknown-unknown"
+env = { CARGO_HOME = "{{vars.cargo_home}}", CARGO_TARGET_DIR = "{{config_root}}/target/wasm", CARGO_INCREMENTAL = "0" }
+
+# The three gate tasks dispatch one script (ADR 0014; lanes: ADR 0016). The step list is the
+# leaf tasks in python/scripts/gate.py, so the halves cannot run a shorter gate than the whole,
+# and every step there needs a lane in STEP_LANES or the gate refuses to start.
+# They launch bare `python` like init and ensure, so they work before a virtualenv exists; gate.py
+# hands itself to the pinned interpreter through python_pin.guard, then checks the uv on PATH
+# before any step uses it, which is why it is not `uv run` (issue #884).
+[check-rust]
+description = "[gate] Rust half of the gate (fmt, clippy, test, doc, no-default-features matrix, wasm32 check), one line per step"
+run = "python python/scripts/gate.py rust"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[check-py]
+description = "[gate] Python half of the gate (fmt, lint, module layers, mypy, pytest), one line per step"
+run = "python python/scripts/gate.py py"
+
+[check-docs]
+description = "[gate] Documentation half of the gate (the documentation tests, test-py-docs), one line per step"
+run = "python python/scripts/gate.py docs"
+
+[check]
+description = "[gate] Quality gate for what the branch changes (`mise run check -- --full` runs everything): one line per step, PASS/FAIL verdict, full log in target/check.log"
+run = "python python/scripts/gate.py all"
+
+[check-work-frozen]
+description = "[gate] Staged files added to a frozen work folder, or a staged change to its README outcome (python/scripts/check_work_frozen.py, work/README.md Lifecycle); a pre-commit hook. `-- --branch` checks the branch since the gate's base"
+hide = true
+run = "uv run python python/scripts/check_work_frozen.py"
+
+[commit-msg-check]
+description = "[gate] A commit message's Conventional Commit subject, and its Fresh-review trailer on a work spec or plan; with --subject, a pull request title's subject only (python/scripts/check_commit_msg.py, AGENTS.md, Committing); the commit-msg hook"
+hide = true
+# `python`, not `uv run`: check_commit_msg.py is standard-library only, so the PR title
+# workflow must not sync a virtualenv's dev group to run it.
+run = "python python/scripts/check_commit_msg.py"
+
+# The committed hook (.githooks/pre-commit, installed by mise run init) runs this and nothing
+# else. prek.toml's local hooks are leaf mise tasks like the gate's (ADR 0014): no second copy.
+[pre-commit]
+description = "[gate] What the pre-commit hook runs: prek over prek.toml (ADR 0026)"
+hide = true
+run = "prek run --quiet --config prek.toml"
+
+[check-windows]
+description = "[gate] Windows full gate (gate.py all --full: fmt, lint, module layers, typecheck, rustdoc, both test suites and the no-default-features matrix in parallel lanes; the Kaitai compiler and prek are required, and GPU tests skip without a driver)"
+run = "python python/scripts/gate.py all --full"
+
+# The Windows-specific Python tests — junctions, reparse points, the .cache link, the pytest
+# basetemp workaround, Cargo's build locks and robocopy in the target seed — are marked
+# `windows` (except a few JVM-backed schema suites), so pushes to main and non-docs pull
+# requests run this instead of the whole check-windows; the full task stays for manual CI runs.
+# A module carries the `windows` marker to run here, and tests/test_windows_marker.py fails one
+# that checks the platform without it. The module-layers test carries it too, so a push to main
+# or non-docs pull request proves tach runs on Windows (ADR 0050).
+[check-windows-smoke]
+description = "[gate] Windows-only smoke: the tests marked `windows` (junctions, reparse points, .cache links, build locks, tach's module layers)"
+hide = true
+# Across every core as the gate runs pytest (ADR 0040): serial, the ~1,550 tests took 7.7 min,
+# the Windows smoke job's slowest step.
+run = "uv run pytest -m windows -n auto --dist loadgroup --durations=20"
+
+[verify-corpus]
+description = "[session] Compile research/formats/**/*.ksy and check them against local corpus/ files (opt-in; corpus is gitignored)"
+run = "uv run python python/scripts/verify_schemas_corpus.py"

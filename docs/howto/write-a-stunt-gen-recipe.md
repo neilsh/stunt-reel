@@ -40,7 +40,7 @@ mise run prop-sheet -- --ids <ids> --out build/scratch/F-today.png
 mise run open-compare -- --ids <ids> --out-dir build/scratch/F-frames
 ```
 
-Both need `SUPERSET.ALL` (`mise run superset-all`), and `open-compare` also needs the shape catalog under the data root (`mise run shape-catalog -- --films all`).
+Both need `SUPERSET.ALL` (`mise run film:archive -- superset`), and `open-compare` also needs the shape catalog under the data root (`mise run shape-catalog -- --films all`).
 Look at the game shape on each sheet and write one line per group of ids: what it is, its outline, its colours and the markings a person would name it by.
 Those lines become your recipe's `kind` values.
 Prop-sheet and `shape-views` pictures are for looking at, not measuring.
@@ -52,7 +52,7 @@ Run these checks first; in the 2026-12-19 review of the uncertain game shapes, s
 1. Neighbours:
    for a shape no film draws or whose kind is unclear, put the ids `id-2` to `id+2` on one sheet beside it.
    `mise run prop-sheet -- --ids <ids>` draws only ids that have a `data/open/props/` row and drops the rest without an error, so check its "N props" count; for an id with no row use `stuntreel shape-views --archive <SUPERSET.ALL> --shapes <first>..=<last> --out <dir>` ([inspect a shape](inspect-a-shape.md)).
-   [`data/open/far-shapes.csv`](../../data/open/far-shapes.csv) says which shape replaces which: a `far` id is drawn from a distance in place of its `finer` ids (`mise run far-shapes`, #2918).
+   [`data/open/far-shapes.csv`](../../data/open/far-shapes.csv) says which shape replaces which: a `far` id is drawn from a distance in place of its `finer` ids (`mise run shape:tables -- far`, #2918).
    Find your ids in both columns.
 2. Both faces of a flat sign or board:
    look at `front` (from `+z`) and at `back` (from `-z`), because lettering can be on the face the default views never show, as on the ferry sign `0x0390`, whose words are on `-z`.
@@ -90,7 +90,7 @@ params = { kind = "footbridge" }
   A local constant is allowed only for a per-prop likeness colour or a colour no role names, with a comment saying why.
   Vary with `swatch::X.darker(..)`/`.lighter(..)` or row values.
   Add a role when a second recipe needs it.
-  Never put blue on a level face unless it is water: a level face below the eye in a water-ramp blue (entries 136-143) draws as rippling water in the modern look.
+  A level face below the eye in a water-ramp blue (entries 136-143) draws as rippling water in the modern look, so mark it with `Model::ground`: `GroundKind::Water` for water, `GroundKind::Plain` for paint ([ground](../open-models/README.md#ground)).
 
 ## 5. Write the recipe
 

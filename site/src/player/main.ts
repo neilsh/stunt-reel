@@ -3,11 +3,12 @@
 import init, { Player, default_packs, film_actor_shapes } from "../wasm/player/stunt_player_wasm.js";
 import { FilmCache, type CachesLike } from "./library/cache";
 import { readCatalogue, type Film } from "./library/catalogue";
+import { exposeDetailHooks } from "./detail-dev";
 import { Library } from "./library/dialog";
 import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
 import type { FitReply, FitRequest, FitZip } from "./fit-worker.ts";
 import { FpsMeter, formatFps } from "./fps";
-import { inspectorPanel, type Inspection, type RowLink } from "./inspector";
+import { inspectorPanel, swapButton, type Inspection, type RowLink } from "./inspector";
 import { effectiveOrder, FitGeneration, orderZipsToFetch, zipsToFetch, type LazyZip, type OrderZip } from "./lazy-packs";
 import { limiter, Music } from "./music";
 import { isDefaultPacks, movePack, readPacks, serializePacks, setKept, type PackSetting } from "./packs";
@@ -43,6 +44,12 @@ const previewsStrip = $<HTMLDivElement>("previews-strip");
 
 /** `?debug` in the address turns on the shape inspector (#2249): click an object to see its shape. */
 const debug = new URLSearchParams(location.search).has("debug");
+/** `?detail=dev` (#2494 P0): the modern look loads at classic detail and `window.playerDetail`
+ *  installs or measures a detail window's world, for the bench. */
+const detailDev = new URLSearchParams(location.search).get("detail") === "dev";
+/** Under `?detail=dev`, the fitted open models and the playing script, which a worker copies. */
+let devModels: Uint8Array | null = null;
+let devFlm: Uint8Array | null = null;
 /** `?noclip` opens the device without clip-distances, as an adapter lacking them does (#2136). */
 const noClip = new URLSearchParams(location.search).has("noclip");
 /** `?fps` in the address starts the frame-rate readout on (#2587); `g` toggles it. */
@@ -207,6 +214,15 @@ function mark(name: string, at = performance.now()) {
   stats[`${name}At`] = at;
   performance.mark(name, { startTime: at });
 }
+/** The tick the first moving frame after a load or a look switch must pass; `null` once it has. */
+let movingFrom: number | null = null;
+
+/** Marks `firstMovingFrame` at the first frame drawn with its tick past `tick`. */
+function awaitMoving(tick: number) {
+  delete stats.firstMovingFrameAt;
+  movingFrom = tick;
+}
+
 let paused = false;
 let seeking = false; // the seek bar is held, so playback must not move it
 
@@ -440,6 +456,8 @@ async function load(): Promise<boolean> {
   }
   stats.filmLoadMs = performance.now() - started;
   mark("filmLoaded");
+  awaitMoving(0);
+  if (detailDev) devFlm = (film.startsWith("lib:") ? scripts.get(film.slice(4)) : own?.flm) ?? null;
   if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
   // Which film the figures above are for, for the load bench (#2510).
   document.body.dataset.loadedFilm = film;
@@ -546,6 +564,7 @@ function takeOpenModels(bytes: Uint8Array) {
     return;
   }
   stats.decodeMs = performance.now() - started;
+  if (detailDev) devModels = bytes;
   mark("openOnPage");
   stats.modelsBytes = bytes.byteLength;
   if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
@@ -795,12 +814,16 @@ function wireSeekKeys() {
 
 function changeLook() {
   const started = performance.now();
+  const before = player.tick();
   try {
     player.set_look(lookSelect.value);
   } catch (error) {
     say(`Could not switch the look: ${error}`, true);
     return;
   }
+  stats.lookSwitchMs = performance.now() - started;
+  awaitMoving(before);
+  if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
   closeInspector();
   say(`${lookSelect.selectedOptions[0].text} look in ${Math.round(performance.now() - started)} ms; the first frames may stutter while the browser compiles its shaders.`);
 }
@@ -967,6 +990,16 @@ function showOpenModel(picked: Inspection) {
   if (panel.via) showRow("inspect-via", panel.via);
 }
 
+/** Labels the panel's swap button for `picked`, with why it is disabled under it. */
+function showSwap(picked: Inspection) {
+  const button = $<HTMLButtonElement>("inspect-swap");
+  const { label, disabled, note } = swapButton(picked);
+  button.textContent = label;
+  button.disabled = disabled;
+  $("inspect-swap-note").textContent = note;
+  $("inspect-swap-note").hidden = !note;
+}
+
 /** Puts the dashed box at `rect` (canvas CSS pixels), or hides it. */
 function placePickBox(rect: ArrayLike<number> | undefined) {
   pickBox.hidden = !rect;
@@ -987,6 +1020,8 @@ function wireInspector() {
   frameBox.classList.add("inspecting");
   player.set_inspecting(true);
   let down: { x: number; y: number } | null = null;
+  // What the panel shows, which its swap button acts on.
+  let shown: Inspection | null = null;
   frameBox.addEventListener("pointerdown", (event) => {
     down = { x: event.clientX, y: event.clientY };
   });
@@ -1005,8 +1040,16 @@ function wireInspector() {
     $("inspect-role").textContent = picked.role;
     $("inspect-placements").textContent = String(picked.placements);
     showOpenModel(picked);
+    shown = picked;
+    showSwap(picked);
     inspector.hidden = false;
     placePickBox(picked.rect);
+  });
+  // The player keeps its own pick, so the panel only flips what it shows.
+  $("inspect-swap").addEventListener("click", () => {
+    if (!shown || !(shown.swapped ? player.revert_swap() : player.swap_picked())) return;
+    shown.swapped = !shown.swapped;
+    showSwap(shown);
   });
   $("inspect-copy").addEventListener("click", () => {
     navigator.clipboard?.writeText($("inspect-shape").textContent ?? "").catch(() => say("Could not copy to the clipboard.", true));
@@ -1204,6 +1247,10 @@ function tick(now: number) {
   const seconds = (now - last) / 1000;
   player.frame(Math.min(0.25, seconds));
   last = now;
+  if (movingFrom !== null && player.tick() > movingFrom) {
+    movingFrom = null;
+    mark("firstMovingFrame");
+  }
   // A longer frame left the film behind the sound: start the song again where the film is.
   if (seconds > 0.25 && soundOn && !paused) player.resume_sound();
   music?.sync();
@@ -1274,6 +1321,10 @@ async function main() {
   player = await Player.open(canvas, kit, !noClip);
   mark("playerOpen");
   stats.clipDistances = player.clip_distances() ? 1 : 0;
+  if (detailDev) {
+    player.enable_detail_dev();
+    exposeDetailHooks(player, { module, kit, models: () => devModels, flm: () => devFlm });
+  }
   player.resize(canvas.width, canvas.height);
   if (quality !== "standard") player.set_quality(quality);
   if (openBytes) {

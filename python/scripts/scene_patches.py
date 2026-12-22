@@ -11,7 +11,7 @@ counts the matched records whose polygon the same byte search finds in the image
 ``corpus/``; it prints counts, offsets, indices and colour numbers only (see ``NOTICE.md``).
 Evidence: ``research/playone-exe/world-scene.md`` section 2.1.
 
-Usage: mise run scene-patches -- build/re/playone.img corpus/siarchive/Developer/FreeFlight/SIDATA/MAP.BIN
+Usage: mise run exe:scene -- patches build/re/playone.img corpus/siarchive/Developer/FreeFlight/SIDATA/MAP.BIN
     --scn corpus/siarchive/Developer/FreeFlight/SIDATA/SCENERY.scn --scan corpus/stuntisl
 """
 

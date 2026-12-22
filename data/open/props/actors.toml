@@ -326,6 +326,10 @@ solid = true
 generator = "hedge"
 
 [[prop]]
+id = 0x05D9
+solid = true
+
+[[prop]]
 id = 0x05F8
 solid = true
 

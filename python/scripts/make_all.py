@@ -170,7 +170,7 @@ def write_manifest(
 
 def manifest_only(film: Path, game_root: Path | None, slug: str, extract: Extract) -> int:
     """Write the manifest from the film's stored archive; 0, 1 when it fails, 2 when refused."""
-    make = f"run: mise run make-all -- --film {film}"
+    make = f"run: mise run film:archive -- make --film {film}"
     stored = capture_store.current(dataroot.data_root() / parity_layout.archive_path(slug))
     if stored is None:
         print(f"[make-all] no stored archive for {film}; {make}", file=sys.stderr)
@@ -285,7 +285,7 @@ def run(
     kept: dict[str, Any] = {}
     job = capture_run.Job(
         tag="make-all",
-        task="make-all",
+        task="film:archive -- make",
         kind="archive",
         film=film,
         name=args.name,
@@ -304,10 +304,10 @@ def run(
 
 
 def main() -> int:
-    """Run one make-all and terminate the emulator."""
+    """Run one film:archive make and terminate the emulator."""
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
     args = parse_args()
-    if dataroot.require_corpus_or_report("mise run make-all") is None:
+    if dataroot.require_corpus_or_report("mise run film:archive -- make") is None:
         return 2
     return run(args)
 

@@ -33,3 +33,8 @@ The driver is checked against the original by its OPL2 register writes, run from
 
 * A change to the driver's behaviour is checked by comparing register writes, not by ear.
 * `oplon` is young and has one maintainer; the chip is a small register interface, so another core can replace it.
+
+## Amendment 2026-12-22: the SoundFont switch is dropped
+
+After hearing AdLib renders beside sampled ones, Neil chose not to ship sampled music, and #2923 is closed.
+The option above names the General MIDI copy; the songs' program numbers read as MT-32 presets instead ([`xmidi.md` § 3.5](../../research/formats/audio/xmidi.md#35-program-numbers)).

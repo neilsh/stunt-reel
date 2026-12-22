@@ -60,6 +60,7 @@ impl Recipe for Harbour {
             Kind::Breakwater => breakwater(bounds, &mut budget, m),
             Kind::JettyTile => jetty_tile(bounds, &mut budget, m),
         }
+        m.ground(GroundKind::Water, |c| c == swatch::WATER.0);
     }
 }
 
