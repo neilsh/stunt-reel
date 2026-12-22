@@ -504,6 +504,12 @@ description = "[re] Draw blind open-model sheets (rows shuffled, labelled only b
 run = "uv run python python/scripts/blind_sheet.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.open-model-audit]
+depends = ["ensure"]
+description = "[re] The open-model sheet audit's increment: list the prop ids that draw differently since a commit, with reasons, then draw their blind sheets in batches, grader sheets apart from keys (mise run open-model-audit -- select (--since REV | --all) [--at REV] --out DIR [--pack-drawn] | draw DIR/manifest.json [--batch N] [--seed S] [--archive X.ALL] [--sidata DIR])"
+run = "uv run python python/scripts/open_model_audit.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.batch-parity]
 depends = ["ensure"]
 description = "[parity] Batch parity survey: every distinct corpus film through archive, capture, render and score, resumable from a ledger (mise run batch-parity -- [--only SLUG,...] [--limit N] [--stages archive,capture,render,score] [--retry-errors] [--summary] [--skip SLUG,...] [--jobs N] [--max-renders N] [--min-free-gb GB] [--archive-timeout S] [--capture-timeout S] [--data-root DIR] [--software-only] [--community-evidence])"
