@@ -11,9 +11,21 @@ AXES = ("x", "y", "z")
 # props/ boxes were rounded outward by hand, up to 0.2 m.
 SLACK = 0.21
 # Hand boxes kept after shapes.csv gained their measured rows (#2837), until #2523 replaces the rows;
-# 0x0353, a far stand-in drawn in its near version's box (#2358); and 0x0293 and 0x0294, deck
-# spans drawn in their far stand-ins' thin box (#2353).
-HAND_BOXES = {0x0293, 0x0294, 0x0353, 0x411E, 0x411F, 0x416A, 0x416D}
+# 0x0353 and the far light towers, stand-ins drawn in their near version's box (#2358, #2948);
+# and 0x0293 and 0x0294, deck spans drawn in their far stand-ins' thin box (#2353).
+HAND_BOXES = {
+    0x0293,
+    0x0294,
+    0x0353,
+    0x0651,
+    0x0653,
+    0x0655,
+    0x0656,
+    0x411E,
+    0x411F,
+    0x416A,
+    0x416D,
+}
 
 
 def _shapes() -> dict[int, dict[str, str]]:
