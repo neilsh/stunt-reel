@@ -1,6 +1,12 @@
 # Interchange rows: slip roads climbing grass banks to railed bridges over local roads (#2337),
 # and diagonal fragments of two hills joined across a gap (#2330).
 
+# two corner hills joined by a raised road: the far version of 0x044D, without the lattice
+[[recipe]]
+id = 0x044C
+recipe = "interchange"
+params = { kind = "road" }
+
 # two corner hills joined by a raised road with lattice parapets
 [[recipe]]
 id = 0x044D

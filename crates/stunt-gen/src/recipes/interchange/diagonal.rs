@@ -375,7 +375,7 @@ mod tests {
 
     /// The 0x044D box.
     const TRUSS_BOX: [f32; 3] = [64.0, 8.5, 64.0];
-    /// The 0x044E and 0x044F box.
+    /// The 0x044C, 0x044E and 0x044F box.
     const BOX: [f32; 3] = [64.0, 8.0, 64.0];
 
     #[test]
@@ -384,10 +384,11 @@ mod tests {
             recipe_case("truss-044D", r#"{ kind = "truss_road" }"#),
             recipe_case("road-044E", r#"{ kind = "road" }"#),
             recipe_case("cable-044F", r#"{ kind = "cable" }"#),
+            recipe_case("road-044C", r#"{ kind = "road" }"#),
         ];
         check_recipe::<Interchange>(
             &cases,
-            &[(312, 1), (42, 0), (8, 0)],
+            &[(312, 1), (42, 0), (8, 0), (292, 0)],
             CheckOpts {
                 fit: Interchange::FIT,
                 closed_solids: true,
@@ -420,11 +421,13 @@ mod tests {
 
     #[test]
     fn the_rows_draw_every_piece_at_their_budgets() {
-        // 044D (312 game tris, near 1), 044E (42, far only) and 044F (8, far only).
+        // 044D (312 game tris, near 1), 044E (42, far only), 044F (8, far only) and 044C
+        // (292, far only).
         for (kind, size, tris, near, full) in [
             (Kind::TrussRoad, TRUSS_BOX, 312, 1, 924),
             (Kind::Road, BOX, 42, 0, 276),
             (Kind::Cable, BOX, 8, 0, 120),
+            (Kind::Road, BOX, 292, 0, 276),
         ] {
             let built = mesh(kind, size, budget(tris, near));
             assert_eq!(built.triangles.len(), full, "{kind:?}");
