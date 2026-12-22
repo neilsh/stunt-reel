@@ -196,6 +196,7 @@
 0x0477 = "hill reads right beside the game's shape for the flat shapes it replaces (#2918)"
 0x0478 = "scenery:patches reads right beside the game's shape for the flat shapes it replaces (#2918)"
 0x04B9 = "scenery:yard reads right beside the game's shape for the flat shapes it replaces (#2918)"
+0x04D2 = "flat_tile draws the whole road loop its flat shapes make up (#2950)"
 0x04E4 = "same road with less paint: white dashes where the near taxiway draws doubled orange lines"
 0x04E5 = "same road and as many lines, drawn solid where the near tile dashes them"
 0x04E6 = "same road as the near tile with fewer markings"
