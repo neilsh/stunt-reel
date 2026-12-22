@@ -745,7 +745,6 @@ pub fn drop_town_roads(f: &mut IslandFeatures) {
 ///
 /// A district lot holding any of the `clear` points (with a
 /// 6 m margin, below its building's height plus that margin) stays empty.
-/// Lamp lights do not reach this island: its placement records list no lamps.
 #[must_use]
 pub fn build_open_model_world(f: &IslandFeatures, clear: &[[f32; 3]]) -> World {
     let mut ir = SodModelIr::new("WORLD");
@@ -1062,19 +1061,6 @@ pub struct MeshJoint {
     pub axis: [f32; 3],
     /// The bank operand whose word turns it.
     pub operand: u16,
-}
-
-/// Where the dots of `p`'s own lamps stand in [`open_model_shape`], each with its palette index;
-/// the lamps of its dressing and scatter are not listed.
-#[must_use]
-pub(crate) fn open_model_lamps(p: &PropOpenModel) -> Vec<([f32; 3], u8)> {
-    if super::open_model_sprites::open_model_sprite_shape(p.id).is_some() {
-        return Vec::new();
-    }
-    p.mesh
-        .as_ref()
-        .filter(|mesh| !mesh.lamps.is_empty())
-        .map_or_default(|mesh| mesh.fitted(p.min, p.max).lamps)
 }
 
 /// The shape drawing `p` in its colour, else its class colour: its sprite, plane model, flat quad or
@@ -3255,63 +3241,6 @@ mod tests {
             dressing: None,
             scatter: None,
         }
-    }
-
-    /// The centre of each `OP_DOT` quad of `ir`, in order: a line vertex whose vector to the
-    /// other end is zero, four to a dot.
-    fn dot_centres(ir: &SodModelIr) -> Vec<[u32; 3]> {
-        ir.vertices
-            .iter()
-            .filter(|v| {
-                v.flags & crate::contracts::VERTEX_FLAG_LINE != 0
-                    && v.normal.iter().all(|c| c.abs() <= 0.0)
-            })
-            .step_by(4)
-            .map(|v| v.position.map(f32::to_bits))
-            .collect()
-    }
-
-    #[test]
-    fn open_model_lamps_are_the_shapes_dot_centres() {
-        let mesh = |exact_bounds, yaw_quarters, flat: bool| OpenModelMesh {
-            triangles: vec![if flat {
-                ([[0.0, 0.0, 0.0], [1.0, 0.0, 1.0], [1.0, 0.0, 0.0]], 40)
-            } else {
-                ([[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 1.0, 3.0]], 40)
-            }],
-            yaw_quarters,
-            exact_bounds,
-            lamps: vec![([0.3, 0.7, 1.1], 218), ([0.9, 0.2, 0.4], 219)],
-            ..OpenModelMesh::default()
-        };
-        let (min, max) = ([-3.0, 1.5, 2.0], [7.3, 5.25, 9.0]);
-        for (name, p) in [
-            (
-                "stretched",
-                prop_with(mesh(false, 0, false), min, max, false),
-            ),
-            ("yawed", prop_with(mesh(false, 1, false), min, max, false)),
-            ("exact", prop_with(mesh(true, 1, false), min, max, false)),
-            (
-                "flat",
-                prop_with(mesh(false, 0, true), min, [7.3, 1.5, 9.0], true),
-            ),
-        ] {
-            let lamps = open_model_lamps(&p);
-            assert_eq!(lamps.len(), 2, "{name}");
-            let want: Vec<[u32; 3]> = lamps.iter().map(|(at, _)| at.map(f32::to_bits)).collect();
-            assert_eq!(dot_centres(&open_model_shape(&p)), want, "{name}");
-        }
-        let unlit = prop_with(
-            OpenModelMesh {
-                lamps: Vec::new(),
-                ..mesh(false, 0, false)
-            },
-            min,
-            max,
-            false,
-        );
-        assert!(open_model_lamps(&unlit).is_empty());
     }
 
     fn close3(a: [f32; 3], b: [f32; 3]) -> bool {
