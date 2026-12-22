@@ -90,6 +90,8 @@ Beyond each shape's bounding box and those flat tiles' edge spans, no names, sha
   `0x030D` adds `yaw = 1`, because its box is square where its near row's is long in z.
   `0x0214`, `0x03FC`, `0x05A5` and `0x05F4` keep their own generators, which are nearer their originals than their near rows' are.
   `0x021C`, `0x0374` and `0x0653` keep theirs until their near rows are redrawn.
+- Bridge spans (issue #2353), picked by eye from pictures of the shapes: the deck spans `0x0293` and `0x0294` are solid (they drew `wires`) and the stunt-gen pack draws them as `bridge` `strip`, a thin flat grey-brown deck with maroon edges, over their `bridge:deck` rows, in a `min`/`max` box that is their far stand-ins' (`0x0304`, `0x0305`), so the strip floats where the game's deck shows (`0x0292` and the near rows `0x03D8` and `0x03D9` keep `bridge:deck`); `0x0276` and `0x0278` take `yaw = 2`, as their near rows `0x02BB` and `0x02BD` have, so their cable slopes the game's way; `0x02EC` and `0x02EE`, the far versions of those two, name the same `bridge:hangers` with `yaw = 2` instead of `bridge:hangers:up` (the same mesh).
+  `0x0304` and `0x0305` stay `wires`: the game's own far shape there is two bare lines (`../rules/far-twins.toml`).
 
 ## Keys
 
