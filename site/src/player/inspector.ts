@@ -1,5 +1,5 @@
-// The text of the ?debug inspector's open-model rows (#2280), from the JSON `Player.pick`
-// returns. No DOM, so `bun test` covers it; main.ts only assigns it.
+// The text of the ?debug inspector's open-model rows and swap button (#2280), from the JSON
+// `Player.pick` returns. No DOM, so `bun test` covers it; main.ts only assigns it.
 
 /** What `Player.pick` returns, as JSON. */
 export interface Inspection {
@@ -11,6 +11,12 @@ export interface Inspection {
   models: boolean;
   films: number | null;
   openModel: OpenModelRow | null;
+  /** The version the film draws the shape in as loaded. */
+  shows: "game" | "open";
+  /** Whether the other version is drawn in this object's place now. */
+  swapped: boolean;
+  /** Why the other version cannot be drawn; empty when it can. */
+  swapReason: string;
   rect: [number, number, number, number];
 }
 
@@ -71,4 +77,18 @@ export function inspectorPanel(picked: Inspection, openFailed: boolean, revision
     row: rowLink(open.file, open.line, revision),
     via: open.viaFile === null ? null : rowLink(open.viaFile, open.viaLine, revision),
   };
+}
+
+/** The swap button, and the note under it that says why it is disabled. */
+export interface SwapButton {
+  label: string;
+  disabled: boolean;
+  note: string;
+}
+
+/** The swap button for `picked`: a swapped object can always be reverted. */
+export function swapButton({ shows, swapped, swapReason }: Pick<Inspection, "shows" | "swapped" | "swapReason">): SwapButton {
+  if (swapped) return { label: "Revert", disabled: false, note: "" };
+  const label = shows === "game" ? "Show open model" : "Show game shape";
+  return { label, disabled: swapReason !== "", note: swapReason };
 }

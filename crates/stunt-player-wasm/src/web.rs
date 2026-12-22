@@ -8,12 +8,12 @@ use stunt_audio::music::{Action, MUSIC_GAIN, Playback, SongNow, Songs, render_or
 use stunt_audio::sound::{SoundBank, pcm};
 use stunt_core::flm::TIMELINE_HZ;
 use stunt_core::gtl::TimbreBank;
-use stunt_core::scene::FilmScene;
+use stunt_core::scene::{DrawSource, FilmScene, OverrideTarget, ShapeOverride};
 use stunt_core::xmidi::read_song;
 use stunt_player::camera::{CameraChoice, PlayerCamera, hero_position};
 use stunt_player::events::{FilmEvent, next_cut, previous_cut, scene_events, stepped};
-use stunt_player::inspect::Inspection;
-use stunt_render::pick::PickedObject;
+use stunt_player::inspect::{Inspection, Swap};
+use stunt_render::pick::{Pick, PickedObject};
 use stunt_render::{InsetId, Renderer};
 use stunt_scene::clock::{FilmClock, TickRange};
 use wasm_bindgen::prelude::*;
@@ -23,6 +23,7 @@ use stunt_core::credits::CreditLines;
 use stunt_scene::handoff::decode_open_models;
 use stunt_scene::island_features::OpenModels;
 
+use crate::alternate::{alternate, replace_open_models, shown};
 use crate::film::{Drawn, FilmBytes, GameFiles, Kit, PlayerLook, Quality, credits_rgba};
 
 fn js_error(error: impl std::fmt::Display) -> JsValue {
@@ -106,11 +107,33 @@ struct Previews {
 }
 
 /// The debug inspector's state.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Debug)]
 enum Inspector {
     Off,
-    /// On, with the object it last picked, which its highlight follows.
-    On(Option<PickedObject>),
+    /// On, with what it last picked.
+    On(Option<Picked>),
+}
+
+/// The object last picked, which the highlight follows.
+#[derive(Debug)]
+struct Picked {
+    object: PickedObject,
+    /// The other version of its shape, which a swap draws; `None` when it cannot be swapped.
+    other: Option<ShapeOverride>,
+}
+
+/// The one occurrence `object`, picked on `renderer`, is; `None` for the loose model.
+fn override_target(renderer: &Renderer, object: PickedObject) -> Option<OverrideTarget> {
+    match object {
+        PickedObject::Actor(DrawSource::Actor(slot)) => Some(OverrideTarget::Actor(slot)),
+        PickedObject::ViewFacing(DrawSource::ViewFacing(prop)) => {
+            Some(OverrideTarget::ViewFacing(prop))
+        }
+        PickedObject::Placement(index) => renderer
+            .placement_record(index)
+            .map(OverrideTarget::Placement),
+        PickedObject::Actor(_) | PickedObject::ViewFacing(_) => None,
+    }
 }
 
 #[wasm_bindgen]
@@ -245,9 +268,17 @@ impl Player {
         self.game.has_shapes()
     }
 
-    /// Takes the open models the worker fitted, as `FittedModels::encode` encoded them.
+    /// Takes the open models the worker fitted, as `FittedModels::encode` encoded them. A swap
+    /// and a pick made before go.
     pub fn set_open_models(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
-        self.open_models = Some(decode_open_models(bytes).map_err(js_error)?);
+        let models = decode_open_models(bytes).map_err(js_error)?;
+        if replace_open_models(&mut self.open_models, models, self.scene.as_mut())
+            && let (Some(renderer), Some(scene)) = (self.renderer.as_mut(), self.scene.as_ref())
+        {
+            renderer.set_override(scene);
+        }
+        // What the pick keeps to swap to was built from the models before.
+        self.clear_pick();
         Ok(())
     }
 
@@ -555,20 +586,22 @@ impl Player {
 
     /// The object under (`x`, `y`) of the canvas, `width` x `height` CSS pixels, in the frame
     /// last drawn, as one JSON object (`shape`, `archive`, `role`, `placements`, `models`,
-    /// `films`, `openModel`, `rect`; [`Inspection::to_json`]); `None` over nothing or while not
-    /// inspecting. The highlight
+    /// `films`, `openModel`, `shows`, `swapped`, `swapReason`, `rect`;
+    /// [`Inspection::to_json`]); `None` over nothing or while not inspecting. The highlight
     /// then follows it ([`Self::picked_rect`]).
     #[must_use]
     pub fn pick(&mut self, x: f32, y: f32, width: f32, height: f32) -> Option<String> {
-        let (Some(scene), Some(renderer)) = (self.scene.as_ref(), self.renderer.as_ref()) else {
-            return None;
-        };
-        if self.inspector == Inspector::Off {
+        if matches!(self.inspector, Inspector::Off) {
             return None;
         }
-        let pick = renderer.pick(x, y, width, height);
-        self.inspector = Inspector::On(pick.map(|pick| pick.object));
-        pick.map(|pick| Inspection::of(scene, &pick, self.open_models.as_ref()).to_json())
+        let pick = self.renderer.as_ref()?.pick(x, y, width, height);
+        let Some(pick) = pick else {
+            self.inspector = Inspector::On(None);
+            return None;
+        };
+        let (json, picked) = self.inspect(&pick)?;
+        self.inspector = Inspector::On(Some(picked));
+        Some(json)
     }
 
     /// Where the picked object is in the frame last drawn, `[x, y, width, height]` in a
@@ -576,20 +609,42 @@ impl Player {
     /// not show it.
     #[must_use]
     pub fn picked_rect(&self, width: f32, height: f32) -> Option<Vec<f32>> {
-        let Inspector::On(Some(object)) = self.inspector else {
+        let Inspector::On(Some(picked)) = &self.inspector else {
             return None;
         };
         self.renderer
             .as_ref()?
-            .pick_rect(object, width, height)
+            .pick_rect(picked.object, width, height)
             .map(Vec::from)
     }
 
-    /// Forgets the picked object.
+    /// Forgets the picked object. A swap stays.
     pub fn clear_pick(&mut self) {
-        if self.inspector != Inspector::Off {
+        if !matches!(self.inspector, Inspector::Off) {
             self.inspector = Inspector::On(None);
         }
+    }
+
+    /// Draws the picked object in the other version of its shape, in place of any swap before
+    /// it; whether it did. The clock, camera, pause and sound stay.
+    pub fn swap_picked(&mut self) -> bool {
+        let Inspector::On(Some(Picked {
+            other: Some(other), ..
+        })) = &self.inspector
+        else {
+            return false;
+        };
+        let other = other.clone();
+        self.draw_override(Some(other))
+    }
+
+    /// Draws every object as the film loaded it; whether a swap was in force.
+    pub fn revert_swap(&mut self) -> bool {
+        let swapped = self
+            .scene
+            .as_ref()
+            .is_some_and(|scene| scene.active_override().is_some());
+        swapped && self.draw_override(None)
     }
 
     /// Pauses or resumes playback.
@@ -949,8 +1004,53 @@ impl Player {
         .map_err(js_error)?;
         // Configuring a surface sizes its canvas (1x1 at open), so pass the page's size on.
         renderer.resize(self.size.0, self.size.1);
-        renderer.set_picking(scene, self.inspector != Inspector::Off);
+        renderer.set_picking(scene, !matches!(self.inspector, Inspector::Off));
         Ok(renderer)
+    }
+
+    /// What the inspector shows of `pick`, a pick of the frame last drawn, as JSON, and what
+    /// it keeps; `None` with no film playing.
+    fn inspect(&self, pick: &Pick) -> Option<(String, Picked)> {
+        let scene = self.scene.as_ref()?;
+        let film = self.film.as_ref()?;
+        let target = override_target(self.renderer.as_ref()?, pick.object);
+        let other = target.map_or(Err("This object cannot be swapped."), |target| {
+            alternate(
+                film,
+                &self.game,
+                self.open_models.as_ref(),
+                scene,
+                self.look,
+                target,
+                pick.shape,
+            )
+        });
+        let swapped = scene
+            .active_override()
+            .is_some_and(|o| Some(o.target) == target && o.shape == pick.shape);
+        let swap = Swap {
+            shows: shown(film, &self.game, pick.shape).name(),
+            swapped,
+            refusal: other.as_ref().err().map_or("", |reason| *reason),
+        };
+        let json = Inspection::of(scene, pick, self.open_models.as_ref(), swap).to_json();
+        let picked = Picked {
+            object: pick.object,
+            other: other.ok(),
+        };
+        Some((json, picked))
+    }
+
+    /// Draws `to` over the loaded scene; whether the scene now holds it, or, for `None`,
+    /// whether there is a scene to restore.
+    fn draw_override(&mut self, to: Option<ShapeOverride>) -> bool {
+        let (Some(scene), Some(renderer)) = (self.scene.as_mut(), self.renderer.as_mut()) else {
+            return false;
+        };
+        let wanted = to.is_some();
+        scene.set_override(to);
+        renderer.set_override(scene);
+        scene.active_override().is_some() == wanted
     }
 }
 
