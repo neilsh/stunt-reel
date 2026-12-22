@@ -2364,6 +2364,7 @@ name = "stunt-player-wasm"
 version = "0.1.0"
 dependencies = [
  "js-sys",
+ "stunt-audio",
  "stunt-core",
  "stunt-player",
  "stunt-render",

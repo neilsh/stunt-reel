@@ -4,12 +4,12 @@
     reason = "every error goes to JavaScript as a message string"
 )]
 
+use stunt_audio::sound::{CueCursor, SoundBank};
 use stunt_core::flm::TIMELINE_HZ;
 use stunt_core::scene::FilmScene;
 use stunt_player::camera::{CameraChoice, PlayerCamera, hero_position};
 use stunt_player::events::{FilmEvent, next_cut, previous_cut, scene_events, stepped};
 use stunt_player::inspect::Inspection;
-use stunt_player::sound::{CueCursor, SoundBank};
 use stunt_render::pick::PickedObject;
 use stunt_render::{InsetId, Renderer};
 use stunt_scene::clock::{FilmClock, TickRange};

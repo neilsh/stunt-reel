@@ -1,10 +1,12 @@
-//! Turns a film's songs into sound: our version of the game's `AdLib` music driver on an
-//! emulated OPL2 chip ([`music-driver.md`](../../../research/formats/audio/music-driver.md)).
+//! A film's sound: its samples ([`sound`]), and its songs through our version of the game's
+//! `AdLib` music driver on an emulated OPL2 chip
+//! ([`music-driver.md`](../../../research/formats/audio/music-driver.md)).
 //!
 //! No I/O and no audio device: the native and web players take the PCM from here (#2894).
 
 mod driver;
 mod sequencer;
+pub mod sound;
 
 use oplon::Opl2;
 use stunt_core::gtl::TimbreBank;
