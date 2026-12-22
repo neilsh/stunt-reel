@@ -60,7 +60,7 @@ pub use open_model_gen::{ANIMAL_COLOURS, ANIMAL_KINDS, GENERATORS, LETTER_NAMES,
 pub use open_model_masses::{Masses, building_masses};
 pub use open_model_person::{PERSON_COLOURS, PERSON_POSES};
 pub use open_model_plane::{
-    Canopy, CanopyKind, Code, Dome, Engine, EngineKind, EngineOn, EnginePart, Fuselage,
+    Canopy, CanopyKind, Code, CodeError, Dome, Engine, EngineKind, EngineOn, EnginePart, Fuselage,
     GEAR_MIRROR_OPERAND, GEAR_OPERAND, Gear, Insignia, InsigniaKind, InsigniaOn, Markings, Nose,
     PROPELLER_OPERAND, PanelLines, Pilot, PlaneKind, PlaneSpec, Pose, Profile, Ramp, Rider, Tail,
     TailKind, Wing, WingPattern,

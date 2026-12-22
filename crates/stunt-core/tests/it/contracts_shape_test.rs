@@ -69,16 +69,16 @@ fn test_sod_model_ir_allocation_and_hierarchy() {
     assert_eq!(ir.root_nodes, vec![root_id]);
 
     // Verify parent-child links per Invariant [I2]
-    let root_node = ir.get_node(root_id).expect("root node exists");
+    let root_node = ir.node(root_id).expect("root node exists");
     assert_eq!(root_node.children, vec![child_id]);
     assert_eq!(root_node.parent, None);
 
-    let child_node = ir.get_node(child_id).expect("child node exists");
+    let child_node = ir.node(child_id).expect("child node exists");
     assert_eq!(child_node.parent, Some(root_id));
     assert!(child_node.children.is_empty());
 
     // Non-existent node lookup
-    assert!(ir.get_node(NodeId(999)).is_none());
+    assert!(ir.node(NodeId(999)).is_none());
 }
 
 #[test]

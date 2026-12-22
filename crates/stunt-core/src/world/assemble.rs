@@ -284,13 +284,13 @@ pub(crate) fn build_world_placed(
     for (index, p) in fixed.into_iter().enumerate() {
         let anchored = own.remove(&index);
         let shows = match &anchored {
-            Some(model) => visible(model.as_ref(), false, &p),
+            Some(own) => visible(own.model(), false, &p),
             None => visible(shapes.get(&p.shape), true, &p),
         };
         fixed_drawn.push(shows);
         if shows {
-            if let Some(model) = anchored {
-                kept_own.insert(kept.len(), model);
+            if let Some(own) = anchored {
+                kept_own.insert(kept.len(), own);
             }
             kept.push(p);
         }

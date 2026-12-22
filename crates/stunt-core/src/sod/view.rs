@@ -4,6 +4,7 @@
 //! (`research/playone-exe/lod.md` § 2.2).
 
 use super::light::sin_q15;
+use crate::contracts::trajectory::lens_words;
 
 /// `PLAYONE`'s zoomed view matrix at `work:0x80C0` for view words `[roll, pitch, yaw]`.
 ///
@@ -44,6 +45,7 @@ pub fn view_matrix(words: [u16; 3], lens: u16) -> [[i16; 3]; 3] {
         ],
     ];
     let (mantissa, shift) = lens_words(lens);
+    let shift = u32::from(shift);
     #[expect(
         clippy::cast_possible_truncation,
         reason = "a Q15 word times a Q15 factor below 1, or shifted right, fits in i16"
@@ -60,26 +62,6 @@ pub fn view_matrix(words: [u16; 3], lens: u16) -> [[i16; 3]; 3] {
         [r01, r11, r21].map(screen),
         [r02, r12, r22].map(depth),
     ]
-}
-
-/// The lens mantissa `0x229C` and shift `0x229E` for lens word `lens` (`0x11FC`):
-/// `lens · 0x7FFF` shifted left until bit 30 is set, at most three times; the mantissa is its
-/// high word and the shift the shifts left over.
-#[expect(
-    clippy::arithmetic_side_effects,
-    reason = "`lens` is a u16, so `lens * 0x7FFF` is below 2^31, and `shifts_left` is only decremented while above 0"
-)]
-fn lens_words(lens: u16) -> (u16, u32) {
-    let mut product = u32::from(lens) * 0x7FFF;
-    let mut shifts_left = 3;
-    while product & 0x4000_0000 == 0 && shifts_left > 0 {
-        product <<= 1;
-        shifts_left -= 1;
-    }
-    (
-        u16::try_from(product >> 16).unwrap_or(u16::MAX),
-        shifts_left,
-    )
 }
 
 #[cfg(test)]

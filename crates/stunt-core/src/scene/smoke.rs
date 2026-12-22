@@ -58,10 +58,21 @@ pub struct SmokeDraw {
     pub solids: Vec<BlastSolid>,
 }
 
+/// A smoke column's puffs and extent ([`smoke_column`]).
+#[derive(Debug, Clone, PartialEq)]
+pub struct SmokeColumn {
+    /// The puffs from the lowest centre to the highest.
+    pub puffs: Vec<SmokePuff>,
+    /// The lowest puff's centre, in world `[I1]` metres.
+    pub foot: [f32; 3],
+    /// The side in metres: the larger of the height, foot to top puff, and the largest puff.
+    pub size: f32,
+}
+
 /// The puffs of one column, sorted from the lowest centre to the highest (stable, so a tie
-/// keeps shape order), with the column's foot and side.
+/// keeps shape order), with the column's foot and side; `None` when `puffs` is empty.
 #[must_use]
-pub fn smoke_column(mut puffs: Vec<SmokePuff>) -> Option<(Vec<SmokePuff>, [f32; 3], f32)> {
+pub fn smoke_column(mut puffs: Vec<SmokePuff>) -> Option<SmokeColumn> {
     puffs.sort_by(|a, b| a.centre[1].total_cmp(&b.centre[1]));
     let foot = puffs.first()?.centre;
     let top = puffs.last()?.centre;
@@ -72,7 +83,11 @@ pub fn smoke_column(mut puffs: Vec<SmokePuff>) -> Option<(Vec<SmokePuff>, [f32; 
         .sum::<f32>()
         .sqrt();
     let widest = puffs.iter().map(|p| p.size).fold(0.0, f32::max);
-    Some((puffs, foot, height.max(widest)))
+    Some(SmokeColumn {
+        puffs,
+        foot,
+        size: height.max(widest),
+    })
 }
 
 #[cfg(test)]
@@ -113,7 +128,7 @@ mod tests {
             centre: [1.0, y, 2.0],
             size,
         };
-        let (puffs, foot, size) = smoke_column(vec![
+        let SmokeColumn { puffs, foot, size } = smoke_column(vec![
             puff(0, 0.2, 0.5),
             puff(2, 6.0, 0.4),
             puff(1, 3.0, 2.0),
@@ -125,7 +140,7 @@ mod tests {
         );
         assert_eq!(foot, [1.0, 0.2, 2.0]);
         assert!((size - 5.8).abs() < 1e-5);
-        let (_, _, size) = smoke_column(vec![puff(0, 0.0, 3.0)]).expect("one puff");
+        let SmokeColumn { size, .. } = smoke_column(vec![puff(0, 0.0, 3.0)]).expect("one puff");
         assert_eq!(size, 3.0);
         assert!(smoke_column(Vec::new()).is_none());
     }

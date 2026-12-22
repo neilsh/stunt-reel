@@ -302,7 +302,7 @@ fn decode_chunks_within<'a>(
     let mut retained = 0usize;
     for (shape_id, name, data) in chunks {
         let paint = painted(shape_id);
-        let decode_sod_lit = |data: &[u8], name: &str, anchors, mode, light| {
+        let decode = |data: &[u8], name: &str, anchors, mode, light| {
             if paint {
                 decode_sod_painted(data, name, anchors, mode, light, AngleBank::REST)
             } else {
@@ -310,14 +310,14 @@ fn decode_chunks_within<'a>(
             }
         };
         // Anchors only matter to `OP_TAP`; a first pass without them shows which shapes tap.
-        let mut decoded = decode_sod_lit(data, &name, None, DecodeMode::Lenient, light);
+        let mut decoded = decode(data, &name, None, DecodeMode::Lenient, light);
         let taps = decoded.as_ref().is_ok_and(|ir| {
             ir.decode()
                 .and_then(|record| record.stop.as_ref())
                 .is_some_and(|stop| stop.reason == SodStopReason::MissingAnchors)
         });
         if taps && anchor_slice.is_some() {
-            decoded = decode_sod_lit(data, &name, anchor_slice, DecodeMode::Lenient, light);
+            decoded = decode(data, &name, anchor_slice, DecodeMode::Lenient, light);
         }
         if let Ok(ir) = &decoded {
             let Some(total) = retained

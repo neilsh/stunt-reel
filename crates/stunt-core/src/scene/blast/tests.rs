@@ -209,7 +209,7 @@ fn solids_of(actors: &[ActorDraw], moving: &[bool]) -> Vec<BlastSolid> {
     let site = BlastSite {
         centre: [0.0, 0.0, 0.0],
         size: 8.0,
-        own: 0,
+        own: Some(0),
         actors,
         moving,
     };
@@ -342,7 +342,7 @@ fn a_placement_without_collision_lists_stands_as_its_extent_unless_it_holds_the_
     let site = BlastSite {
         centre: [0.0, 0.0, 0.0],
         size: 8.0,
-        own: 0,
+        own: Some(0),
         actors: &[],
         moving: &[],
     };

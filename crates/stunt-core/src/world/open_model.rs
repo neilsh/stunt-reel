@@ -415,11 +415,8 @@ fn road_piece(kit: &RoadKit, arms: Arms) -> Option<(&OpenModelMesh, u8)> {
     ];
     pieces.into_iter().find_map(|(mesh, open)| {
         (0..4u8).find_map(|q| {
-            let turned: Arms = core::array::from_fn(|i| {
-                open.get(i.wrapping_add(4).wrapping_sub(usize::from(q)) % 4)
-                    .copied()
-                    .unwrap_or(false)
-            });
+            let mut turned = open;
+            turned.rotate_right(usize::from(q));
             (turned == arms).then_some((mesh, q))
         })
     })
@@ -2006,6 +2003,16 @@ fn triangle_normal(a: [f32; 3], b: [f32; 3], c: [f32; 3]) -> [f32; 3] {
     }
 }
 
+/// What [`crease_normals`] knows of one triangle.
+struct TriInfo {
+    /// Each corner's weld id.
+    ids: [usize; 3],
+    /// The face's unit normal; `None` for a face with no area.
+    facing: Option<[f32; 3]>,
+    /// The angle at each corner; `None` where an edge there has no length.
+    angles: [Option<f32>; 3],
+}
+
 /// Each triangle's corner normals in `mesh`'s space, for [`OpenModelMesh::corner_normals`]: the
 /// angle-weighted mean of the faces meeting at that corner's position that lie within `crease_deg`
 /// of this triangle's face, so an edge sharper than the crease stays hard. A triangle in
@@ -2044,9 +2051,7 @@ pub(super) fn crease_normals(mesh: &OpenModelMesh, crease_deg: f32) -> Vec<[[f32
     // triangles once each, in index order, which fixes the order the sums below add in.
     let mut welds: HashMap<[i64; 3], usize> = HashMap::with_capacity(count.saturating_mul(3));
     let mut at: Vec<Vec<usize>> = Vec::new();
-    let mut ids: Vec<[usize; 3]> = Vec::with_capacity(count);
-    let mut facing: Vec<Option<[f32; 3]>> = Vec::with_capacity(count);
-    let mut angles: Vec<[Option<f32>; 3]> = Vec::with_capacity(count);
+    let mut infos: Vec<TriInfo> = Vec::with_capacity(count);
     for (index, (t, _)) in mesh.triangles.iter().enumerate() {
         let corner_ids = t.map(|q| {
             let next = at.len();
@@ -2063,18 +2068,17 @@ pub(super) fn crease_normals(mesh: &OpenModelMesh, crease_deg: f32) -> Vec<[[f32
             }
             id
         });
-        ids.push(corner_ids);
         let [a, b, c] = *t;
         let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
         let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-        facing.push(unit([
+        let facing = unit([
             u[1] * v[2] - u[2] * v[1],
             u[2] * v[0] - u[0] * v[2],
             u[0] * v[1] - u[1] * v[0],
-        ]));
+        ]);
         // Each corner's angle, so a face split into triangles counts the same at each of its
         // corners.
-        angles.push([0, 1, 2].map(|k| {
+        let angles = [0, 1, 2].map(|k| {
             let [p, a, b] = match k {
                 0 => [t[0], t[1], t[2]],
                 1 => [t[1], t[2], t[0]],
@@ -2087,7 +2091,12 @@ pub(super) fn crease_normals(mesh: &OpenModelMesh, crease_deg: f32) -> Vec<[[f32
                     .clamp(-1.0, 1.0)
                     .acos(),
             )
-        }));
+        });
+        infos.push(TriInfo {
+            ids: corner_ids,
+            facing,
+            angles,
+        });
     }
     let cos_crease = crease_deg.to_radians().cos();
     (0..count)
@@ -2095,30 +2104,32 @@ pub(super) fn crease_normals(mesh: &OpenModelMesh, crease_deg: f32) -> Vec<[[f32
             if let Some(Some(normals)) = smooth.get(index) {
                 return *normals;
             }
-            let own = facing.get(index).copied().flatten();
-            let Some(own) = own.filter(|_| !turning.get(index).copied().unwrap_or(false)) else {
+            let Some(info) = infos.get(index) else {
                 return [[0.0; 3]; 3];
             };
-            let Some(corner_ids) = ids.get(index) else {
+            let turns = turning.get(index).copied().unwrap_or(false);
+            let Some(own) = info.facing.filter(|_| !turns) else {
                 return [[0.0; 3]; 3];
             };
-            corner_ids.map(|weld| {
+            info.ids.map(|weld| {
                 let mut sum = [0.0f32; 3];
                 for &other in at.get(weld).into_iter().flatten() {
                     if turning.get(other).copied().unwrap_or(true) {
                         continue;
                     }
-                    let Some(n) = facing.get(other).copied().flatten() else {
+                    let Some(near) = infos.get(other) else {
                         continue;
                     };
+                    let Some(n) = near.facing else { continue };
                     if n[0] * own[0] + n[1] * own[1] + n[2] * own[2] < cos_crease {
                         continue;
                     }
                     // The angle at `other`'s first corner on this weld.
-                    let angle = ids.get(other).and_then(|o| {
-                        let k = o.iter().position(|&w| w == weld)?;
-                        angles.get(other)?.get(k).copied().flatten()
-                    });
+                    let angle = near
+                        .ids
+                        .iter()
+                        .position(|&w| w == weld)
+                        .and_then(|k| near.angles.get(k).copied().flatten());
                     let Some(angle) = angle else { continue };
                     for (s, v) in sum.iter_mut().zip(n) {
                         *s = v.mul_add(angle, *s);
