@@ -209,6 +209,9 @@ pub enum Feature {
     PyramidTop,
     /// The tallest body is set back to about half the footprint of a wider shoulder below it (#2521).
     NarrowTop,
+    /// A hangar stands open at both ends, sliding door leaves parked at the sides of its front;
+    /// other kinds draw it as before.
+    OpenFront,
 }
 
 /// What a kind-based row says.
@@ -393,7 +396,10 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::Station => block::station(f, site, &mut r),
         Kind::Hospital => block::hospital(f, site, &mut r),
         Kind::Barn => gabled::barn(f, site, &mut r),
-        Kind::Hangar => gabled::hangar(f, site, &mut r),
+        Kind::Hangar => {
+            let open = p.features.contains(&Feature::OpenFront);
+            gabled::hangar(f, open, site, &mut r)
+        }
         Kind::OpenShed => gabled::open_shed(f, site, &mut r),
         Kind::Silo => gabled::silo(f, &mut r),
         Kind::Pavilion => facade::pavilion(f, &mut r),
@@ -667,7 +673,8 @@ const fn rise(feature: Feature) -> f32 {
         | Feature::PyramidTop
         | Feature::NarrowTop
         | Feature::Lawn
-        | Feature::Plaza => 0.0,
+        | Feature::Plaza
+        | Feature::OpenFront => 0.0,
     }
 }
 
@@ -1646,7 +1653,7 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 16] = [
+    const FEATURES: [Feature; 17] = [
         Feature::Lawn,
         Feature::Plaza,
         Feature::TwinTowers,
@@ -1663,6 +1670,7 @@ mod tests {
         Feature::ChequerRoof,
         Feature::PyramidTop,
         Feature::NarrowTop,
+        Feature::OpenFront,
     ];
 
     /// Feature sets: none, each alone, every pair, and some threes.
@@ -1709,7 +1717,10 @@ mod tests {
     fn building_port_samples_fill_their_box_within_budget_and_repeat() {
         let cases = [
             case("city block", r#"{ kind = "city_block" }"#),
-            case("hangar", r#"{ kind = "hangar", front = "e" }"#),
+            case(
+                "hangar",
+                r#"{ kind = "hangar", front = "e", features = ["open_front"] }"#,
+            ),
             case(
                 "church with twin spires",
                 r#"{ kind = "church", front = "s", features = ["twin_spires"] }"#,
@@ -2010,6 +2021,24 @@ mod tests {
             }
         }
         assert!((24..72).contains(&aisled), "both forms are drawn: {aisled}");
+    }
+
+    #[test]
+    fn an_open_front_hangar_has_nothing_across_either_end_but_the_roof() {
+        for front in [Side::S, Side::N, Side::E, Side::W] {
+            for seed in 0..24 {
+                let f = Frame { front };
+                let open = [Feature::OpenFront];
+                let d = plan(Kind::Hangar, front, &open, [16.0, 4.0, 16.0], seed);
+                let what = format!("{front:?} seed {seed}");
+                let cover = &d.masses[0];
+                assert!(cover.y0 > 0.4, "{what}: the roof stands high");
+                for m in &d.masses[1..] {
+                    let [u0, _, u1, _] = f.uv(m.rect);
+                    assert!(u1 < 0.25 || u0 > 0.75, "{what}: {m:?}");
+                }
+            }
+        }
     }
 
     #[test]
