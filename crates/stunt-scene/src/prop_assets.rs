@@ -3011,10 +3011,9 @@ mod tests {
         }
     }
 
-    /// The #2576 named recipes still bound (0x07E1 left for the Stonehenge rows, #2769) resolve from `stunt-gen` in the default order, keep their
-    /// generated fallbacks, and follow pack precedence in forward, reverse and alternate orders.
+    /// The #2576 named recipes and #2525 vessels follow pack precedence in forward and reverse orders.
     #[test]
-    fn migrated_recipe_rows_resolve_by_pack_order_and_keep_the_generated_fallback() {
+    fn migrated_recipe_rows_resolve_by_pack_order_and_keep_available_fallbacks() {
         let root = crate::test_support::workspace_root();
         let props = crate::test_support::read_props(&root.join("data/open")).expect("props read");
         let source = crate::test_support::repo_source();
@@ -3041,8 +3040,8 @@ mod tests {
                 0x069C,
                 "building:gable:grey",
                 "building",
-                "lean_to",
-                1692,
+                "house",
+                1691,
                 200,
             ),
             (0x400F, "building:flat:tan", "monument", "tank", 16399, 2000),
@@ -3073,11 +3072,70 @@ mod tests {
                 360,
             ),
             (0x3F4C, "building:flat:tan", "bin", "trash_can", 16204, 500),
+            (
+                0x3E04,
+                "vehicle:carrier:grey",
+                "vessel",
+                "carrier",
+                15876,
+                670,
+            ),
+            (
+                0x3E19,
+                "vehicle:submarine:olive",
+                "vessel",
+                "submarine",
+                15897,
+                2000,
+            ),
+            (
+                0x3E25,
+                "vehicle:warship:grey",
+                "vessel",
+                "warship",
+                15909,
+                480,
+            ),
+            (
+                0x3E26,
+                "vehicle:warship:grey",
+                "vessel",
+                "gunboat",
+                15910,
+                2000,
+            ),
+            (
+                0x3E50,
+                "vehicle:carrier:grey",
+                "vessel",
+                "carrier",
+                15952,
+                760,
+            ),
+            (0x4132, "", "vessel", "junk", 16754, 690),
+            (0x413B, "", "vessel", "liner", 16763, 950),
+            (0x413C, "", "vessel", "tanker", 16764, 880),
+            (0x413E, "", "vessel", "riverboat", 16766, 2000),
+            (
+                0x4141,
+                "vehicle:tall_ship:brown",
+                "vessel",
+                "brigantine",
+                16769,
+                1370,
+            ),
+            (0x414C, "", "vessel", "rowboat", 16780, 680),
+            (0x414D, "", "vessel", "sailboat", 16781, 520),
+            (0x414E, "", "vessel", "sailboat", 16782, 500),
+            (0x4153, "", "vessel", "sailboat", 16787, 500),
+            (0x4154, "", "vessel", "speedboat", 16788, 610),
+            (0x415F, "", "vessel", "tugboat", 16799, 1780),
+            (0x4162, "", "vessel", "patrol_boat", 16802, 2000),
         ];
-        let kenney_covers = |id: u16| {
+        let table_covers = |pack_name: &str, id: u16| {
             packs_in_tables
                 .iter()
-                .find(|(name, _)| name == "kenney")
+                .find(|(name, _)| name == pack_name)
                 .is_some_and(|(_, pack)| pack.asset.iter().any(|row| row.maps(id)))
         };
         let orders = [
@@ -3121,7 +3179,7 @@ mod tests {
             assert_eq!(
                 prop.mesh,
                 generator_mesh(generator),
-                "{id:#06X} keeps its {generator} generated fallback"
+                "{id:#06X} has the expected generated fallback"
             );
             assert!(
                 features.asset.iter().all(|row| !row.maps(id)),
@@ -3136,23 +3194,53 @@ mod tests {
             let mut recipe_mesh: Option<OpenModelMesh> = None;
             for (label, order) in &orders {
                 let packs = read_packs(&assets, order).expect("packs read");
-                let kenney = kenney_covers(id);
-                let want =
-                    match *label {
-                        "default" | "stunt-gen" | "stunt-gen,generated" => "stunt-gen",
-                        "kenney,stunt-gen,generated" => {
-                            if kenney {
-                                "kenney"
-                            } else {
-                                "stunt-gen"
-                            }
+                let kenney = table_covers("kenney", id);
+                let sand3d = table_covers("sand3d", id);
+                let want = match *label {
+                    "default" | "stunt-gen" | "stunt-gen,generated" => "stunt-gen",
+                    "kenney,stunt-gen,generated" => {
+                        if kenney {
+                            "kenney"
+                        } else {
+                            "stunt-gen"
                         }
-                        "generated" | "generated,stunt-gen" => "generated",
-                        "kenney,generated,stunt-gen" | "reverse-default" | "alternate" => {
-                            if kenney { "kenney" } else { "generated" }
+                    }
+                    "generated" => {
+                        if prop.mesh.is_some() {
+                            "generated"
+                        } else {
+                            "floor"
                         }
-                        other => panic!("unexpected order label {other}"),
-                    };
+                    }
+                    "generated,stunt-gen" => {
+                        if prop.mesh.is_some() {
+                            "generated"
+                        } else {
+                            "stunt-gen"
+                        }
+                    }
+                    "kenney,generated,stunt-gen" | "reverse-default" => {
+                        if kenney {
+                            "kenney"
+                        } else if prop.mesh.is_some() {
+                            "generated"
+                        } else {
+                            "stunt-gen"
+                        }
+                    }
+                    "alternate" => {
+                        if kenney {
+                            "kenney"
+                        } else if sand3d {
+                            "sand3d"
+                        } else if prop.mesh.is_some() {
+                            "generated"
+                        } else {
+                            "stunt-gen"
+                        }
+                    }
+                    other => panic!("unexpected order label {other}"),
+                };
                 let winner = match resolve(&packs, prop) {
                     Resolved::Recipe { name, file, row } => {
                         assert_eq!(name, "stunt-gen", "{id:#06X} {label}");
@@ -3207,10 +3295,13 @@ mod tests {
                         "generated"
                     }
                     Resolved::Table { name, .. } => {
-                        assert_eq!(name, "kenney", "{id:#06X} {label}");
-                        "kenney"
+                        assert!(
+                            matches!(name, "kenney" | "sand3d"),
+                            "{id:#06X} {label}: table pack {name}"
+                        );
+                        name
                     }
-                    Resolved::Floor => panic!("{id:#06X} {label}: unexpected floor"),
+                    Resolved::Floor => "floor",
                 };
                 assert_eq!(winner, want, "{id:#06X} {label}");
                 assert!(
@@ -3243,6 +3334,11 @@ mod tests {
                         loaded_mesh,
                         prop.mesh.as_ref().expect("generated mesh"),
                         "{id:#06X} {label}: apply_prop_assets kept fallback mesh"
+                    ),
+                    "floor" => assert_eq!(
+                        loaded_mesh,
+                        &generator_mesh("wireframe").expect("floor wireframe"),
+                        "{id:#06X} {label}: apply_prop_assets drew the floor wireframe"
                     ),
                     _ => {}
                 }

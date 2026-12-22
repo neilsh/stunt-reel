@@ -46,7 +46,8 @@ A family's rows are in `rows/<family>.toml`, one template drawing them all: [Wri
 - **sRGB**: Blender writes `baseColorFactor` linear; the loader reads sRGB, so the bake re-encodes each colour and rounds it to 1/255.
 - **Orientation**: the pack's table declares `keep_orientation`, so the loader never turns a sand3d model to line its longer axis up with the box's (ADR 0069); a program builds its model in its box's orientation, and a row's `yaw` (0 or 2) is the only turn.
   sand3d's +Y becomes the GLB's -z, the game's -z: a vehicle the game draws facing +z (the car sheet's front views show its road vehicles do, as its [aircraft](../../research/parity/aircraft/hero-aircraft-orientation.md) do) is built facing -Y.
-- **Yellow**: the palette entries a model snaps to (below 200) offer no saturated yellow, so the sand3d trial's yellows (`#f0b818`, `#c8a030`) snapped far off; recolour a yellow part in the program (the palette gate measures every colour against `PALETTE_BAR` in `sand3d_gates.rs`).
+- **Yellow**: the raw `MODE_13H_PALETTE` entries below 200 hold no saturated yellow, so the trial's yellows (`#f0b818`, `#c8a030`) snapped far off; recolour a yellow part in the program.
+  The sand3d palette gate measures each model colour's distance to those raw entries against `PALETTE_BAR`, not to the island anchors in `data/open/palette.toml`.
 - **`HASHES.tsv`** has a third column, the program hash, which the other packs' two-column files lack.
 - **Python 3.13**: the programs and `bake.py` run on the wheel's Python, so they use no `lazy` import and never import `stunt_reel`; `pyproject.toml` lints them as 3.13.
 

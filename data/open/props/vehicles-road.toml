@@ -30,12 +30,10 @@ generator = "vehicle:box_truck:tan"
 [[prop]]
 id = 0x4105
 class = "car"
-generator = "vehicle:dozer:brown"
 
 [[prop]]
 id = 0x410E
 class = "car"
-generator = "vehicle:dozer:olive"
 
 [[prop]]
 id = 0x4111
@@ -56,7 +54,6 @@ generator = "vehicle:tanker_truck:grey"
 [[prop]]
 id = 0x4118
 class = "car"
-generator = "vehicle:tractor:black"
 
 [[prop]]
 id = 0x4119
@@ -73,7 +70,6 @@ generator = "vehicle:wagon:white"
 [[prop]]
 id = 0x411B
 class = "car"
-generator = "vehicle:van:olive"
 
 [[prop]]
 id = 0x411C
@@ -149,24 +145,20 @@ generator = "vehicle:sports:red"
 [[prop]]
 id = 0x4133
 class = "car"
-generator = "vehicle:limo:white"
 
 [[prop]]
 id = 0x4134
 class = "car"
-generator = "vehicle:limo:black"
 
 [[prop]]
 id = 0x4136
 class = "car"
-generator = "vehicle:van:white"
 
 [[prop]]
 id = 0x4137
 min = [-0.4, 0.0, -1.0]
 max = [0.4, 0.8, 1.0]
 class = "car"
-generator = "vehicle:van:white"
 
 [[prop]]
 id = 0x4138
@@ -181,7 +173,6 @@ generator = "vehicle:monster_truck:grey"
 [[prop]]
 id = 0x413F
 class = "car"
-generator = "vehicle:van:blue"
 
 [[prop]]
 id = 0x4140
@@ -197,7 +188,6 @@ class = "car"
 [[prop]]
 id = 0x4143
 class = "car"
-generator = "vehicle:van:olive"
 
 [[prop]]
 id = 0x4144
@@ -212,7 +202,6 @@ generator = "vehicle:sports:blue"
 [[prop]]
 id = 0x4146
 class = "car"
-generator = "vehicle:van:green"
 
 [[prop]]
 id = 0x4147
@@ -231,17 +220,14 @@ class = "car"
 [[prop]]
 id = 0x414A
 class = "car"
-generator = "vehicle:rig:brown"
 
 [[prop]]
 id = 0x414B
 class = "car"
-generator = "vehicle:rig:grey"
 
 [[prop]]
 id = 0x414F
 class = "car"
-generator = "vehicle:bus:yellow"
 
 [[prop]]
 id = 0x4150
@@ -253,12 +239,10 @@ generator = "vehicle:box_truck:grey"
 [[prop]]
 id = 0x4151
 class = "car"
-generator = "vehicle:van:blue"
 
 [[prop]]
 id = 0x4152
 class = "car"
-generator = "vehicle:van:brown"
 
 [[prop]]
 id = 0x4155
@@ -275,7 +259,6 @@ generator = "vehicle:box_truck:white"
 [[prop]]
 id = 0x4157
 class = "car"
-generator = "vehicle:van:brown"
 
 [[prop]]
 id = 0x4158
@@ -292,12 +275,10 @@ generator = "vehicle:box_truck:tan"
 [[prop]]
 id = 0x415C
 class = "car"
-generator = "vehicle:sedan:yellow"
 
 [[prop]]
 id = 0x415D
 class = "car"
-generator = "vehicle:tractor:olive"
 
 [[prop]]
 id = 0x4161

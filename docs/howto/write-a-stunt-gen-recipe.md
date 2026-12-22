@@ -1,6 +1,6 @@
 # Write a stunt-gen recipe family
 
-A family is one `Recipe` in `crates/stunt-gen/src/recipes/`, drawing every prop id of one kind (a bridge, a fence, a boat), and its `[[recipe]]` rows in its own file [`data/open/packs/stunt-gen/<recipe>.toml`](../../data/open/packs/stunt-gen/), one per id, ascending by id.
+A family is one `Recipe` in `crates/stunt-gen/src/recipes/`, drawing every prop id of one kind (a bridge, a fence or a vessel), and its `[[recipe]]` rows in its own file [`data/open/packs/stunt-gen/<recipe>.toml`](../../data/open/packs/stunt-gen/), one per id, ascending by id.
 This guide takes you from a family's ids to a merged pull request.
 The API is in [`crates/stunt-gen/README.md`](../../crates/stunt-gen/README.md) and the look rules are in [Open models](../open-models/README.md); this page is the order of work and what a plan must say.
 [`recipes/bin.rs`](../../crates/stunt-gen/src/recipes/bin.rs) is the worked example for a small family, [`recipes/bridge.rs`](../../crates/stunt-gen/src/recipes/bridge.rs) for a many-kind one, and [`recipes/building/`](../../crates/stunt-gen/src/recipes/building/mod.rs) for a kind-based one.
@@ -52,8 +52,8 @@ Run these checks first; in the 2026-12-19 review of the uncertain game shapes, s
 1. Neighbours:
    for a shape no film draws or whose kind is unclear, put the ids `id-2` to `id+2` on one sheet beside it.
    `mise run prop-sheet -- --ids <ids>` draws only ids that have a `data/open/props/` row and drops the rest without an error, so check its "N props" count; for an id with no row use `stuntreel shape-views --archive <SUPERSET.ALL> --shapes <first>..=<last> --out <dir>` ([inspect a shape](inspect-a-shape.md)).
-   Near and far level-of-detail twins can sit on nearby ids, one or two apart, such as `0x05BB` beside `0x05B9`, `0x046E` beside `0x046D` or `0x03F8` beside `0x03F7`.
-   A twin usually takes its neighbour's recipe row and kind.
+   [`data/open/far-shapes.csv`](../../data/open/far-shapes.csv) says which shape replaces which: a `far` id is drawn from a distance in place of its `finer` ids (`mise run far-shapes`, #2918).
+   Find your ids in both columns.
 2. Both faces of a flat sign or board:
    look at `front` (from `+z`) and at `back` (from `-z`), because lettering can be on the face the default views never show, as on the ferry sign `0x0390`, whose words are on `-z`.
    The blind grade's `same-lettering` verdict, defined in [Likeness](../open-models/README.md#likeness), is the risk.
@@ -80,12 +80,12 @@ params = { kind = "footbridge" }
 ```
 
 - `id`, `recipe`, `params` are required; `seed` defaults to the id; `yaw` is 0 or 2 ([`prop_assets.rs`](../../crates/stunt-scene/src/prop_assets.rs) rejects odd turns).
-- A new family's `params` is `kind` (a snake_case enum of the family) plus, only where it needs them, `front`, `style` and `features`, all named by eye; `seed` stays a row field.
+- A new family's `params` uses `kind` (a snake_case enum of the family) and may add family-specific fields such as `front`, `style`, `features`, `paint` and `trim`, named and chosen by eye; `seed` stays a row field.
   The older `tree` recipe predates this and takes `species`, `lobes` and colours instead.
   A row never gives a piece's size or place.
 - Colours, counts and boxes are chosen by eye from the prop sheet, never read from the game shape.
   A value read off a game shape's faces or vertices (a face dump, a copied face colour, a fraction measured off faces) needs Neil's recorded approval (asked on a decision card, linked in the PR body) and a line in `NOTICE.md` § Game-derived data before it merges ([provenance](../open-models/provenance.md), #2507).
-- Colours land in the island palette, which has no saturated yellow and snaps some dark browns blue ([colour](../open-models/README.md#colour)); check each on the sheet.
+- Colours land in the island palette, where the only yellow anchor is school-bus yellow (entry 95) and some dark browns snap blue ([colour](../open-models/README.md#colour)); check each on the sheet.
 - Take role colours from [`swatch`](../../crates/stunt-gen/src/colour.rs).
   A local constant is allowed only for a per-prop likeness colour or a colour no role names, with a comment saying why.
   Vary with `swatch::X.darker(..)`/`.lighter(..)` or row values.
@@ -115,7 +115,7 @@ The table, the pictures, the grade and the review stay with the lead.
 
 ## 6. Reuse parts, add shared ones
 
-Reuse what `crates/stunt-gen/` already holds before writing geometry in the recipe: `Profile`, `Box3`, `Frame`, `Layout`, `Path`, `Canvas`, `Joint`, `Look::NightLit` (amber at night), `Look::Emissive` (any colour), the `solid::{ball, prism, tube, strip, taper_box}` constructors, and the parts under `src/parts/` (`bands`, `front`, `roof`, `wall`, `ramp`, `stilts`, `tiers`, `sawtooth`, `symbol`, `text`, `curved_band`, and the structural `post`, `planks`, `railing`, `truss`, `cable` and `arcade`).
+Reuse what `crates/stunt-gen/` already holds before writing geometry in the recipe: `Profile`, `Box3`, `Frame`, `Layout`, `Path`, `Canvas`, `Joint`, `Look::NightLit` (amber at night), `Look::Emissive` (any colour), `Look::Windows` (the modern look's windows), the `solid::{ball, prism, tube, strip, taper_box}` constructors, and the parts under `src/parts/` (`bands`, `front`, `roof`, `wall`, `ramp`, `stilts`, `tiers`, `sawtooth`, `symbol`, `text`, `curved_band`, and the structural `post`, `planks`, `railing`, `truss`, `cable` and `arcade`).
 Read the README's [module table](../../crates/stunt-gen/README.md#current-public-surface-cratesstunt-gensrc) at the current head; it is the list.
 
 A shape that two or more recipes use goes in `src/parts/`, in the first port that needs it.
@@ -126,6 +126,9 @@ Caller-driven `loft`, `revolve` and `sweep` are deferred to #2634: start balloon
 
 `stunt-gen` is first in `PackOrder::DEFAULT` (then `sand3d`, `people`, `picks`, `generated`, `kenney`; [`packs/mod.rs`](../../crates/stunt-scene/src/packs/mod.rs)), so a new `[[recipe]]` row wins without editing `data/open/props/`.
 Keep the `generated` row as the fallback until the legacy deletion in § 10.
+A pull request that ports or redraws a near shape binds its far versions too, in every chain below it.
+A far row copies its near row's `recipe`, kind and, for `building` and `islet`, its seed (a legacy far row, the `generator` and, where the sheet needs it, the `yaw`).
+`tests/test_far_shapes.py` fails until [`far-twins.toml`](../../data/open/rules/far-twins.toml) lists exactly the ids that do not match, so remove the lines you fix.
 The per-pack counts are derived, not pinned (#2781): `cargo test -p stunt-scene --lib print_default_order_pack_counts -- --ignored --nocapture` prints them for the PR body.
 A row you add or change under `data/open/props/` must sit in the file `group_of` ([`open_props.py`](../../python/stunt_reel/open_props.py)) names for it; `tests/test_open_props.py` fails otherwise.
 
@@ -206,6 +209,7 @@ A line that does not apply says `none` and why; the reviewer sends back a plan w
 - **Recipe:** <new or existing recipe name>; kinds: <kind values this family adds or uses>.
 - **Boundary:** <stunt-gen recipe | open_model_gen rebinding only | open_model_gen narrow defect fix, with the other users checked>.
 - **Row contract:** <the params a row gives>; no sizes or places; every value chosen by eye, or <value> with Neil's recorded approval linked in the PR body and its NOTICE.md line.
+- **Far versions:** <the far ids that replace these rows, from `data/open/far-shapes.csv`, and how each is bound or waived, or none>.
 - **Orientation:** built at yaw 0 or 2 with a strict long axis, checked on the sheet.
 - **Sample ids:** <common id>, <mid id>, <unusual id>; drawn with `mise run open-compare -- --ids ...`; PR is a draft with `Blind grades: deferred` until Neil's go.
 - **Parts reused:** <existing parts>. **Parts added:** <new `src/parts/` items and which recipe also uses them, or none>; added by this PR or by issue #<n>.

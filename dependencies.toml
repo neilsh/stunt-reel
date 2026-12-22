@@ -794,3 +794,19 @@ category = "dev"
 admission = "baseline"
 usage = "TypeScript types for three"
 baseline = true
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-audio/Cargo.toml"
+name = "oplon"
+category = "runtime"
+admission = "docs/adr/0074-the-music-synth-is-our-driver-on-oplon.md"
+usage = "OPL2 (AdLib) chip emulator: integer-only, no_std, MIT"
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-audio/Cargo.toml"
+name = "sha2"
+category = "dev"
+admission = "docs/adr/0074-the-music-synth-is-our-driver-on-oplon.md"
+usage = "SHA-256 pin of a rendered song in the synth's tests"

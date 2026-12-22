@@ -9,6 +9,7 @@ mod halls;
 mod islands;
 mod monuments;
 mod skyline;
+mod stadiums;
 mod structures;
 mod towers;
 
@@ -152,6 +153,19 @@ pub enum Kind {
     /// each side round the inner cella, under a low-pitched gabled roof with a triangular
     /// pediment at each end.
     Parthenon,
+    /// Dodger Stadium, Chavez Ravine, Los Angeles (opened 1962, Emil Praeger): tiered decks
+    /// curving round home plate and out along both foul lines, an elevator tower behind home,
+    /// and outfield pavilions in left and right field under wavy roofs, each with a
+    /// hexagonal scoreboard above; the seats in the 1962 colours of yellow, light orange,
+    /// turquoise and sky blue.
+    /// Which level takes which colour, and the dimensions fitted to the box, are our choice.
+    DodgerStadium,
+    /// The Rose Bowl, Pasadena (opened 1922, Myron Hunt): built as a horseshoe open at the south
+    /// end, closed into one continuous bowl by the south stands in 1928, its field running nearly
+    /// north-south, the press box (the Terry Donahue Pavilion) over the west sideline, the main
+    /// entrance at the south end and red seat backs.
+    /// The field runs along `z`, south toward `+z`, and the entrance sign is left blank.
+    RoseBowl,
 }
 
 /// A feature some landmark kinds add.
@@ -216,6 +230,8 @@ impl Recipe for Landmark {
             Kind::WhiteHouse => civic::white_house(bounds, &mut budget, m),
             Kind::LaColiseum => civic::la_coliseum(bounds, &mut budget, m),
             Kind::Parthenon => civic::parthenon(bounds, &mut budget, m),
+            Kind::DodgerStadium => stadiums::dodger_stadium(bounds, &mut budget, m),
+            Kind::RoseBowl => stadiums::rose_bowl(bounds, &mut budget, m),
             Kind::Alcatraz => {
                 islands::alcatraz(bounds, p.features.contains(&Feature::Far), &mut budget, m);
             }
@@ -332,6 +348,19 @@ pub(super) fn ellipse(at: [f32; 2], half: [f32; 2], sides: usize) -> Vec<[f32; 2
         .collect()
 }
 
+/// The closed loop of 24 world points round the share centre of `b` with half extents
+/// `half` (`x`, `z` shares) at height share `y`, first point repeated.
+pub(super) fn loop_at(b: Box3, half: [f32; 2], y: f32) -> Vec<[f32; 3]> {
+    let n = 24;
+    (0..=n)
+        .map(|k| {
+            #[expect(clippy::cast_precision_loss, reason = "a few dozen loop points")]
+            let a = TAU * k as f32 / n as f32;
+            b.point_at([0.5 + half[0] * a.cos(), y, 0.5 + half[1] * a.sin()])
+        })
+        .collect()
+}
+
 /// An upright `sides`-sided prism at the share `at` (`x`, `z`) of `b`, from the height share
 /// `y[0]` to `y[1]`, `r` metres in radius at its foot and `top` times that at its head.
 pub(super) fn upright(b: Box3, at: [f32; 2], y: [f32; 2], r: f32, top: f32, sides: usize) -> Solid {
@@ -411,6 +440,10 @@ mod tests {
     const LA_COLISEUM_SIZE: [f32; 3] = [82.04, 21.48, 156.24];
     const PARTHENON: &str = r#"{ kind = "parthenon" }"#;
     const PARTHENON_SIZE: [f32; 3] = [4.88, 3.9, 4.88];
+    const DODGER: &str = r#"{ kind = "dodger_stadium" }"#;
+    const DODGER_SIZE: [f32; 3] = [59.82, 12.08, 46.44];
+    const ROSE_BOWL: &str = r#"{ kind = "rose_bowl" }"#;
+    const ROSE_BOWL_SIZE: [f32; 3] = [156.25, 39.06, 148.44];
     const SIZE: [f32; 3] = [3.9, 4.88, 7.81];
     const TOWER_SIZE: [f32; 3] = [96.7, 93.8, 85.9];
     const MOAI_SIZE: [f32; 3] = [0.22, 1.22, 0.44];
@@ -453,6 +486,8 @@ mod tests {
             recipe_case("white_house", WHITE_HOUSE),
             recipe_case("la_coliseum", LA_COLISEUM),
             recipe_case("parthenon", PARTHENON),
+            recipe_case("dodger_stadium", DODGER),
+            recipe_case("rose_bowl", ROSE_BOWL),
         ];
         check_recipe::<Landmark>(
             &cases,
@@ -484,6 +519,9 @@ mod tests {
                 (156, 0),
                 (195, 0),
                 (130, 0),
+                (330, 0),
+                (155, 0),
+                (172, 0),
             ],
             CheckOpts {
                 fit: Landmark::FIT,
@@ -1379,5 +1417,76 @@ mod tests {
             17,
             "side column z values fall into wrong clusters: {zs:?}"
         );
+    }
+
+    #[test]
+    fn the_ballpark_rises_behind_home_plate_and_opens_to_the_outfield() {
+        let mesh = built(DODGER, DODGER_SIZE, 2000);
+        let [w, h, l] = DODGER_SIZE;
+        assert!(
+            corners(&mesh).any(|c| c[1] > 0.9 * h && c[0].abs() < 0.1 * w && c[2] < -0.4 * l),
+            "nothing tall stands behind home plate at -z"
+        );
+        let over = corners(&mesh).find(|c| c[1] > 0.4 * h && c[0].abs() < 0.08 * w && c[2] > 0.0);
+        assert!(over.is_none(), "{over:?} stands over the outfield centre");
+    }
+
+    #[test]
+    fn the_ballpark_has_a_scoreboard_over_each_outfield_pavilion() {
+        let mesh = built(DODGER, DODGER_SIZE, 2000);
+        let [w, h, l] = DODGER_SIZE;
+        for side in [-1.0, 1.0] {
+            let found =
+                corners(&mesh).any(|c| c[1] > 0.95 * h && side * c[0] > 0.1 * w && c[2] > 0.4 * l);
+            assert!(found, "no scoreboard on the side {side}");
+        }
+    }
+
+    #[test]
+    fn the_rose_bowl_closes_round_its_field() {
+        let mesh = built(ROSE_BOWL, ROSE_BOWL_SIZE, 1550);
+        let [w, h, l] = ROSE_BOWL_SIZE;
+        let mut sectors = [false; 16];
+        for c in corners(&mesh).filter(|c| c[1] > 0.6 * h) {
+            let turn = (c[2] / l).atan2(c[0] / w).rem_euclid(TAU) / TAU;
+            #[expect(
+                clippy::cast_possible_truncation,
+                clippy::cast_sign_loss,
+                reason = "0..16"
+            )]
+            let sector = (turn * 16.0) as usize % 16;
+            sectors[sector] = true;
+        }
+        assert_eq!(sectors, [true; 16], "the rim has a gap");
+        let over = corners(&mesh)
+            .find(|c| c[1] > 0.3 * h && (c[0] / (0.2 * w)).hypot(c[2] / (0.15 * l)) < 1.0);
+        assert!(over.is_none(), "{over:?} stands over the field");
+    }
+
+    #[test]
+    fn the_rose_bowl_has_its_gate_at_plus_z_and_its_press_box_at_minus_x() {
+        let mesh = built(ROSE_BOWL, ROSE_BOWL_SIZE, 1550);
+        let [w, h, l] = ROSE_BOWL_SIZE;
+        let high: Vec<[f32; 3]> = corners(&mesh).filter(|c| c[1] > 0.75 * h).collect();
+        assert!(high.iter().any(|c| c[2] > 0.45 * l), "no sign at +z");
+        assert!(high.iter().any(|c| c[0] < -0.35 * w), "no press box at -x");
+        let stray = high.iter().find(|c| c[2] < -0.4 * l || c[0] > 0.3 * w);
+        assert!(stray.is_none(), "{stray:?} is as tall away from both");
+    }
+
+    #[test]
+    fn the_rose_bowl_field_runs_along_z() {
+        let mesh = built(ROSE_BOWL, ROSE_BOWL_SIZE, 1550);
+        let [w, _, l] = ROSE_BOWL_SIZE;
+        let field: Vec<[f32; 3]> = mesh
+            .triangles
+            .iter()
+            .zip(&mesh.corner_colours)
+            .filter(|(_, colours)| colours.iter().all(|c| *c == swatch::GRASS.0))
+            .flat_map(|((t, _), _)| t.iter().copied())
+            .collect();
+        let reach = |axis: usize| field.iter().map(|c| c[axis].abs()).fold(0.0, f32::max);
+        let (x, z) = (reach(0) / w, reach(2) / l);
+        assert!(z > 1.2 * x, "the field reaches {x} across and {z} along");
     }
 }

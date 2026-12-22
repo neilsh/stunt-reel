@@ -48,6 +48,11 @@ recipe = "landmark"
 params = { kind = "arc_de_triomphe" }
 
 [[recipe]]
+id = 0x4008                    # Dodger Stadium
+recipe = "landmark"
+params = { kind = "dodger_stadium" }
+
+[[recipe]]
 id = 0x400B                    # Big Ben
 recipe = "landmark"
 params = { kind = "big_ben" }
@@ -151,6 +156,16 @@ params = { kind = "great_sphinx" }
 id = 0x4078                    # Gateway Arch, St. Louis
 recipe = "landmark"
 params = { kind = "gateway_arch" }
+
+[[recipe]]
+id = 0x4079                    # Rose Bowl, Pasadena
+recipe = "landmark"
+params = { kind = "rose_bowl" }
+
+[[recipe]]
+id = 0x407A                    # Rose Bowl, Pasadena
+recipe = "landmark"
+params = { kind = "rose_bowl" }
 
 [[recipe]]
 id = 0x4080                    # Sydney Opera House

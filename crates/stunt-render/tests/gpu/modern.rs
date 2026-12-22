@@ -17,8 +17,9 @@ use crate::scene_renderer::world_of;
 use std::collections::HashMap;
 
 use stunt_core::contracts::{
-    ActorTransform, NodeKind, PaletteControls, SCENERY_OCEAN, SCENERY_PROP, SCENERY_TERRAIN,
-    SodModelIr, SodVertex, VERTEX_FLAG_PRESHADED, VisibilityCondition,
+    ActorTransform, EmissiveMaterial, MaterialTable, NodeKind, PaletteControls, SCENERY_OCEAN,
+    SCENERY_PROP, SCENERY_TERRAIN, SodModelIr, SodVertex, VERTEX_FLAG_PRESHADED,
+    VisibilityCondition, WindowMode,
 };
 use stunt_core::island_palette::IslandPalette;
 use stunt_core::scene::FilmScene;
@@ -2428,22 +2429,14 @@ fn a_wall_facing_the_dusk_sun_is_warmer_than_under_the_films() {
 #[test]
 fn dusk_and_a_night_sun_light_window_panes_and_dawn_and_noon_do_not() {
     common::gpu_test(|| {
-        let shot = |sky, sun| {
+        let shot = |mode, sky, sun| {
             let effects = ModernEffects { sun, ..DETAIL };
             shoot_scene_at(
-                &wall_scene_under(45, 40.0, sky),
+                &windowed_wall(45, 40.0, sky, mode),
                 Look::Modern,
                 effects,
                 25.0,
             )
-        };
-        let (Some(noon), Some(night), Some(dawn), Some(dusk)) = (
-            shot(0x002D, stunt_render::SunPreset::Film),
-            shot(0x4000, stunt_render::SunPreset::Film),
-            shot(0x002D, stunt_render::SunPreset::Dawn),
-            shot(0x002D, stunt_render::SunPreset::Dusk),
-        ) else {
-            return;
         };
         let lit = |page: &RenderedPage| {
             (0..page.height() as usize)
@@ -2454,10 +2447,28 @@ fn dusk_and_a_night_sun_light_window_panes_and_dawn_and_noon_do_not() {
                 })
                 .count()
         };
-        assert_eq!(lit(&noon), 0, "no pane is lit at noon");
-        assert_eq!(lit(&dawn), 0, "no pane is lit at dawn");
-        assert!(lit(&dusk) > 100, "{} lit pixels at dusk", lit(&dusk));
-        assert!(lit(&night) > 100, "{} lit pixels at night", lit(&night));
+        for mode in [WindowMode::Grid, WindowMode::Glass] {
+            let (Some(noon), Some(night), Some(dawn), Some(dusk)) = (
+                shot(mode, 0x002D, stunt_render::SunPreset::Film),
+                shot(mode, 0x4000, stunt_render::SunPreset::Film),
+                shot(mode, 0x002D, stunt_render::SunPreset::Dawn),
+                shot(mode, 0x002D, stunt_render::SunPreset::Dusk),
+            ) else {
+                return;
+            };
+            assert_eq!(lit(&noon), 0, "{mode:?}: no pane is lit at noon");
+            assert_eq!(lit(&dawn), 0, "{mode:?}: no pane is lit at dawn");
+            assert!(
+                lit(&dusk) > 100,
+                "{mode:?}: {} lit pixels at dusk",
+                lit(&dusk)
+            );
+            assert!(
+                lit(&night) > 100,
+                "{mode:?}: {} lit pixels at night",
+                lit(&night)
+            );
+        }
     });
 }
 
@@ -2589,15 +2600,35 @@ fn wall_scene(index: u8, height: f32) -> FilmScene {
 
 /// [`wall_scene`] in a film whose variable 13 is `sky`.
 fn wall_scene_under(index: u8, height: f32, sky: u16) -> FilmScene {
+    wall_scene_with(index, height, sky, 0)
+}
+
+/// [`wall_scene_under`] with the wall's face naming material `slot`.
+fn wall_scene_with(index: u8, height: f32, sky: u16, slot: u8) -> FilmScene {
     let mut ir = flat_world([[0.0; 2]; 4], index, SCENERY_PROP);
     ir.vertices = [[-40.0, 0.0], [-40.0, height], [40.0, height], [40.0, 0.0]]
-        .map(|[x, y]| vertex([x, y, -60.0], [0.0, 0.0, 1.0], index, SCENERY_PROP))
+        .map(|[x, y]| {
+            let mut v = vertex([x, y, -60.0], [0.0, 0.0, 1.0], index, SCENERY_PROP);
+            v.set_surface(slot);
+            v
+        })
         .to_vec();
     FilmScene::new(
         film_looking_at([0.0, 10.0, 0.0], [0.0, 10.0, -60.0], Vec::new(), sky),
         HashMap::new(),
         Some(world_of(ir)),
     )
+}
+
+/// [`wall_scene_under`] with the wall's face asking for `mode` windows.
+fn windowed_wall(index: u8, height: f32, sky: u16, mode: WindowMode) -> FilmScene {
+    let slot = MaterialTable::default()
+        .intern(EmissiveMaterial {
+            window: mode,
+            ..EmissiveMaterial::default()
+        })
+        .expect("a built-in slot");
+    wall_scene_with(index, height, sky, slot)
 }
 
 /// How many prop pixels surface detail changes in `scene`, and how many prop pixels it shows.
@@ -2616,25 +2647,41 @@ fn detail_changed_wall(scene: &FilmScene) -> Option<(usize, usize)> {
 }
 
 #[test]
-fn detail_puts_windows_on_grey_walls_above_the_ground_floor_only() {
+fn detail_puts_windows_only_on_walls_that_ask_for_them() {
     common::gpu_test(|| {
-        let (Some((grey, grey_wall)), Some((slate, slate_wall)), Some((low, low_wall))) = (
+        // Slate grey (150) walls ask, grey (45) walls do not: the palette entry plays no part.
+        let sky = 0x002D;
+        let (Some((bare, _)), Some((grid, grid_wall)), Some((pane, pane_wall))) = (
             detail_changed_wall(&wall_scene(45, 40.0)),
-            detail_changed_wall(&wall_scene(150, 40.0)),
-            detail_changed_wall(&wall_scene(45, 4.0)),
+            detail_changed_wall(&windowed_wall(150, 40.0, sky, WindowMode::Grid)),
+            detail_changed_wall(&windowed_wall(150, 40.0, sky, WindowMode::Glass)),
+        ) else {
+            return;
+        };
+        let (Some((low_grid, low_wall)), Some((low_pane, _))) = (
+            detail_changed_wall(&windowed_wall(150, 4.0, sky, WindowMode::Grid)),
+            detail_changed_wall(&windowed_wall(150, 4.0, sky, WindowMode::Glass)),
         ) else {
             return;
         };
         assert!(
-            grey_wall > 5000 && slate_wall > 5000 && low_wall > 500,
+            grid_wall > 5000 && pane_wall > 5000 && low_wall > 500,
             "walls too small"
         );
+        assert_eq!(bare, 0, "{bare} unmarked wall pixels took windows");
         assert!(
-            grey * 5 > grey_wall,
-            "windows changed only {grey} of {grey_wall} grey wall pixels"
+            grid * 5 > grid_wall,
+            "a grid changed only {grid} of {grid_wall} wall pixels"
         );
-        assert_eq!(slate, 0, "{slate} slate grey wall pixels took windows");
-        assert_eq!(low, 0, "{low} ground-floor wall pixels took windows");
+        assert!(
+            pane * 10 > pane_wall * 9,
+            "a pane changed only {pane} of {pane_wall} wall pixels"
+        );
+        assert_eq!(low_grid, 0, "{low_grid} ground-floor pixels took a grid");
+        assert!(
+            low_pane * 10 > low_wall * 9,
+            "a ground-floor pane changed only {low_pane} of {low_wall} pixels"
+        );
     });
 }
 

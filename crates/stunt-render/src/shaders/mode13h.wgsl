@@ -1628,7 +1628,7 @@ struct ModernUniform {
 // The scene's face materials (camera.rs `gpu_materials`, contracts/shape/material.rs
 // `MaterialTable`), a face naming its own by slot (`with_material`): `light.rgb` the linear light
 // it adds, strength included; `mode.x` 1 when it glows by day too, `mode.y` the windows drawn on
-// it, 0 none, 1 a grid and 2 a pane (none is drawn by it yet, #2857).
+// it, 0 none, 1 a grid and 2 a pane (`modern_windows`).
 struct FaceMaterial {
     light: vec4<f32>,
     mode: vec4<f32>,
@@ -2340,30 +2340,32 @@ fn modern_detail(
     return colour;
 }
 
-// The window grid surface detail puts on a building's walls ([#1763]): a scenery prop facet within
-// about 6 degrees of vertical drawn in the grey ramp's entries `WINDOW_FIRST..=WINDOW_LAST`,
-// which leaves out the slate greys (144-159: LAND's hangars), entries 160-166, the
-// ramp's darkest entries (LOCATION's oil platform) and its near-whites (BOMB's church spire). Panes sit on world-space cells
-// `WINDOW_COLUMN` wide and `WINDOW_FLOOR` tall, from one floor above world height `WINDOW_BASE`
-// (walls do not know their base, so the ground floor is measured from there), each a dark glass
-// mixed with the sky reflected about the wall and varied per cell. Where a cell spans under about
-// 12 pixels the grid fades toward its mean colour, gone by about 3, so far walls do not shimmer.
-// The grid is static, so a tick renders the same every time ([I4]).
+// The windows surface detail draws on a face whose material asks for them ([#2857]): an upright
+// facet of a scenery prop, within about 6 degrees of vertical. A grid ([#1763]) puts panes on
+// world-space cells `WINDOW_COLUMN` wide and `WINDOW_FLOOR` tall, from one floor above world
+// height `WINDOW_BASE` (walls do not know their base, so the ground floor is measured from
+// there); a pane (`WindowMode::Glass`) is all glass at any height. Glass is dark, mixed with the
+// sky reflected about the wall and varied per cell. Where a cell spans under about 12 pixels it
+// fades toward its mean colour, gone by about 3, so far walls do not shimmer. The windows are
+// static, so a tick renders the same every time ([I4]).
 const WINDOW_COLUMN: f32 = 3.2;
 const WINDOW_FLOOR: f32 = 3.6;
 const WINDOW_BASE: f32 = 1.0;
-const WINDOW_FIRST: u32 = 36u;
-const WINDOW_LAST: u32 = 58u;
 const WINDOW_VERTICAL: f32 = 0.1;
+// `FaceMaterial::mode.y`; 0 is no windows.
+const WINDOW_GRID: f32 = 1.0;
+const WINDOW_PANE: f32 = 2.0;
 const WINDOW_GLASS: vec3<f32> = vec3<f32>(0.10, 0.13, 0.17);
 // A lit pane's warm colour (`ModernUniform::tod`), before its emissive share.
 const WINDOW_LIT: vec3<f32> = vec3<f32>(1.0, 0.72, 0.38);
 
-// Whether the fragment `in` takes windows.
-fn window_wall(in: ModernVertexOutput) -> bool {
-    return in.layer == LAYER_PROP && dot(in.normal, in.normal) > 0.0
-        && abs(in.normal.y) <= WINDOW_VERTICAL
-        && in.palette_index >= WINDOW_FIRST && in.palette_index <= WINDOW_LAST;
+// The windows the fragment `in` takes: its material's, on an upright prop face.
+fn window_mode(in: ModernVertexOutput) -> f32 {
+    if (in.layer != LAYER_PROP || dot(in.normal, in.normal) == 0.0
+        || abs(in.normal.y) > WINDOW_VERTICAL) {
+        return 0.0;
+    }
+    return face_materials[in.light_level >> MATERIAL_SHIFT].mode.y;
 }
 
 // `colour` with the windows of the fragment `in` showing the eye-relative point `surface`, `fw`
@@ -2375,13 +2377,14 @@ fn modern_windows(
     fw: vec3<f32>,
     clear: f32,
 ) -> vec3<f32> {
-    if (!window_wall(in)) {
+    let mode = window_mode(in);
+    if (mode == 0.0) {
         return colour;
     }
     let world = surface + modern.eye.xyz;
     let along = normalize(vec2<f32>(-in.normal.z, in.normal.x));
     let uv = vec2<f32>(dot(world.xz, along) / WINDOW_COLUMN, (world.y - WINDOW_BASE) / WINDOW_FLOOR);
-    if (uv.y < 1.0) {
+    if (mode == WINDOW_GRID && uv.y < 1.0) {
         return colour;
     }
     let cell = vec2<i32>(floor(uv));
@@ -2395,8 +2398,11 @@ fn modern_windows(
     let far = smoothstep(0.08, 0.3, fpx);
     let h = mix(detail_hash(cell), 0.5, far);
     let glass = mix(WINDOW_GLASS, sky * 0.85, 0.45 + 0.3 * h);
-    // The panes cover 0.64 of a cell across and 0.55 up.
-    let mask = mix(wx * wy, 0.64 * 0.55, far);
+    // A grid's panes cover 0.64 of a cell across and 0.55 up; a pane is all glass.
+    var mask = 1.0;
+    if (mode == WINDOW_GRID) {
+        mask = mix(wx * wy, 0.64 * 0.55, far);
+    }
     // Lit panes at dusk and at night: a share of the cells, hashed, glow warm past bloom's pass,
     // the fog dimming them half as much as unlit glass.
     if (modern.tod[1].w > 0.0) {
