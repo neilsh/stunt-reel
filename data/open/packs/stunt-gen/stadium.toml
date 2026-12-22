@@ -103,53 +103,53 @@ params = { kind = "footprint", style = "rust", features = ["rim", "pitch"] }
 id = 0x064E
 recipe = "stadium"
 yaw = 0
-params = { kind = "light_tower", front = "s" }
+params = { kind = "light_tower", front = "s", features = ["supports"] }
 
 # floodlight tower, lamps to the north
 [[recipe]]
 id = 0x0650
 recipe = "stadium"
 yaw = 0
-params = { kind = "light_tower", front = "n" }
+params = { kind = "light_tower", front = "n", features = ["supports"] }
 
 # far version of 0x0650
 [[recipe]]
 id = 0x0651
 recipe = "stadium"
 yaw = 0
-params = { kind = "light_tower", front = "n" }
+params = { kind = "light_tower", front = "n", features = ["supports"] }
 
 # floodlight tower, lamps to the east
 [[recipe]]
 id = 0x0652
 recipe = "stadium"
 yaw = 0
-params = { kind = "light_tower", front = "e" }
+params = { kind = "light_tower", front = "e", features = ["supports"] }
 
 # far version of 0x0652
 [[recipe]]
 id = 0x0653
 recipe = "stadium"
 yaw = 0
-params = { kind = "light_tower", front = "e" }
+params = { kind = "light_tower", front = "e", features = ["supports"] }
 
 # floodlight tower, lamps to the west
 [[recipe]]
 id = 0x0654
 recipe = "stadium"
 yaw = 0
-params = { kind = "light_tower", front = "w" }
+params = { kind = "light_tower", front = "w", features = ["supports"] }
 
 # far version of 0x0654
 [[recipe]]
 id = 0x0655
 recipe = "stadium"
 yaw = 0
-params = { kind = "light_tower", front = "w" }
+params = { kind = "light_tower", front = "w", features = ["supports"] }
 
 # far version of 0x064E
 [[recipe]]
 id = 0x0656
 recipe = "stadium"
 yaw = 0
-params = { kind = "light_tower", front = "s" }
+params = { kind = "light_tower", front = "s", features = ["supports"] }
