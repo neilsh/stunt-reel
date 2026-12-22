@@ -30,7 +30,7 @@ pub struct Canal;
 pub enum Kind {
     /// The open channel.
     Cut,
-    /// The channel under a road on two splayed legs.
+    /// The channel under a road on two pairs of splayed legs.
     Crossing,
     /// A crossing whose water widens into a pool towards `-z`.
     PoolCrossing,
@@ -44,13 +44,13 @@ pub struct Params {
     pub kind: Kind,
 }
 
-/// Earth bank above the apron.
+/// Earth bank above the apron, browner than `swatch::DIRT`, the towpath's pale earth.
 const EARTH: Colour = Colour::rgb(156, 118, 84);
 /// The quay walls and the apron on them.
 const APRON: Colour = swatch::CONCRETE;
 /// The coping along the quay's edge.
 const STONE: Colour = swatch::ROCK;
-/// The verge, a darker grass.
+/// The verge, the approved sample's darker grass: no `swatch::GRASS.darker` share gives it.
 const VERGE_GRASS: Colour = Colour::rgb(46, 92, 44);
 
 /// The section at one `z` station, as `x` shares of the `-x` bank (`+x` mirrors it).
@@ -85,7 +85,8 @@ const APRON_TOP: f32 = 0.34;
 const COPING: f32 = 0.018;
 /// The underside of the grass shelves, a height share.
 const GRASS_BASE: f32 = 0.93;
-/// The bank's top edge, the verge's inner foot, the verge's outer edge and the towpath.
+/// `x` shares: the bank's top edge and the verge chamfer's foot, the chamfer's top, the
+/// verge's outer edge and the towpath.
 const SHELF: f32 = 0.18;
 const LIP: f32 = 0.161;
 const VERGE: f32 = 0.12;
@@ -463,7 +464,7 @@ mod tests {
 
     #[test]
     fn the_rows_draw_every_piece_at_their_budgets() {
-        // The cut's 169 near placements hold it to 240 triangles; its last piece, the piles,
+        // The cut's budget is ten times the game's 24 triangles; its last piece, the piles,
         // still fits. The crossings' last pieces fit too.
         for (kind, size, tris, near, full) in [
             (Kind::Cut, BOX, 24, 66, 228),
@@ -516,18 +517,47 @@ mod tests {
         );
     }
 
+    /// The `points` at `z` share `z`.
+    fn station(points: &[[f32; 3]], z: f32) -> Vec<[f32; 3]> {
+        let here = |p: &[f32; 3]| (p[2] - z).abs() < 0.001;
+        points.iter().copied().filter(here).collect()
+    }
+
+    #[test]
+    fn the_pool_water_stays_inside_the_bed() {
+        let built = mesh(Kind::PoolCrossing, BOX, 2000);
+        let [water, quays, earth] =
+            [swatch::WATER, APRON, EARTH].map(|colour| corners(&built, colour, BOX));
+        assert!(extent(&water, 1).1 < APRON_TOP, "water tops the apron");
+        // Both ends and both bends of the flare.
+        for (z, _) in FLARED {
+            let (x0, x1) = extent(&station(&water, z), 0);
+            // How far in from each side `points` reach.
+            let reach = |points: &[[f32; 3]]| {
+                let xs: Vec<f32> = station(points, z).iter().map(|p| p[0]).collect();
+                (
+                    xs.iter().copied().filter(|&x| x < 0.5).fold(0.0, f32::max),
+                    xs.iter().copied().filter(|&x| x > 0.5).fold(1.0, f32::min),
+                )
+            };
+            let (quay, bank) = (reach(&quays), reach(&earth));
+            assert!(x0 < x1, "no water at z {z}");
+            assert!(
+                x0 >= quay.0 - 1.5 * SEAT && x1 <= quay.1 + 1.5 * SEAT,
+                "water {x0}..{x1} past the quays {quay:?} at z {z}"
+            );
+            assert!(
+                x0 > bank.0 && x1 < bank.1,
+                "water {x0}..{x1} under the banks {bank:?} at z {z}"
+            );
+        }
+    }
+
     #[test]
     fn the_pool_widens_towards_minus_z_and_meets_the_cut_at_plus_z() {
         let built = mesh(Kind::PoolCrossing, BOX, 2000);
         let water = corners(&built, swatch::WATER, BOX);
-        let at = |z: f32| {
-            let here: Vec<[f32; 3]> = water
-                .iter()
-                .copied()
-                .filter(|p| (p[2] - z).abs() < 0.001)
-                .collect();
-            extent(&here, 0)
-        };
+        let at = |z: f32| extent(&station(&water, z), 0);
         let (wide, narrow) = (at(0.0), at(1.0));
         assert!(wide.0 < 0.30 && wide.1 > 0.70, "pool end {wide:?}");
         let cut = extent(&corners(&mesh(Kind::Cut, BOX, 2000), swatch::WATER, BOX), 0);

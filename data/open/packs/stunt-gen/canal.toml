@@ -12,7 +12,7 @@ id = 0x036D
 recipe = "canal"
 params = { kind = "pool_crossing" }
 
-# the channel under a road on two splayed legs
+# the channel under a road on two pairs of splayed legs
 [[recipe]]
 id = 0x0573
 recipe = "canal"
