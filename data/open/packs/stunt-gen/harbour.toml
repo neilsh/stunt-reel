@@ -9,6 +9,12 @@ yaw = 0
 params = { kind = "breakwater" }
 
 [[recipe]]
+id = 0x0352                    # far stand-in of 0x0351, the same breakwater
+recipe = "harbour"
+yaw = 0
+params = { kind = "breakwater" }
+
+[[recipe]]
 id = 0x0353                    # far stand-in of the breakwater, in 0x0351's box
 recipe = "harbour"
 yaw = 0
