@@ -15,8 +15,13 @@
 //!   view widened to match (Hor+, `widescreen`).
 //! - `[I7]` stays untouched: nothing here decodes or reads files.
 //!
-//! No public signature names a GPU handle type. The surface constructor bounds its window with
-//! the raw-window-handle windowing traits, the recorded exception.
+//! Public signatures name GPU handle types only in these recorded exceptions, the windowing
+//! seam:
+//! - [`Renderer::surface`] bounds its window with the raw-window-handle windowing traits.
+//! - [`Renderer::on_surface`] takes a surface, adapter, device and queue the caller acquired.
+//! - [`Renderer::open_inset`] takes a surface and its adapter.
+//! - [`acquire_async`] takes an instance and a surface and returns an adapter, device and queue.
+//! - [`required_limits`] takes an adapter and returns limits.
 
 use std::fmt;
 use std::sync::{Arc, Mutex};
@@ -30,7 +35,7 @@ use crate::camera::{
     CameraController, CameraGpuResources, edge_brush_instances, material_buffer, raster_columns,
 };
 use crate::palette::PaletteLut;
-use crate::pick::{self, Pick, PickedObject};
+use crate::pick::{self, Pick, PickedObject, ViewMapping};
 use crate::pipeline::{PLANE_FORMAT, RenderPipelines};
 use crate::scene_renderer::SceneRenderer;
 use crate::stream_buffers::StreamBytes;
@@ -274,6 +279,10 @@ pub struct ModernEffects {
     pub dust: bool,
     /// The time of day: [`SunPreset::Film`] keeps the film's own sun.
     pub sun: SunPreset,
+    /// Night lamp lights (`stuntreel --lamp-lights`): at most this many of the lamps on the
+    /// world's scenery open models light the surfaces near them, and the world then lays no ground
+    /// pool; 0 is off, and 16 the most kept. A scene with no such lamp draws as with 0.
+    pub lamp_lights: u8,
 }
 
 /// The modern look's time of day (`stuntreel --sun`): the film's own sun, or a low dawn or dusk
@@ -875,8 +884,8 @@ impl Renderer {
     /// Opens a renderer that presents every drawn frame to the window.
     ///
     /// The surface starts at 1x1; call `Renderer::resize` with the window's inner size before
-    /// drawing. `W` is bounded by the raw-window-handle traits, the recorded exception to the
-    /// no-GPU-types-in-signatures rule.
+    /// drawing. `W` is bounded by the raw-window-handle traits, one of the recorded exceptions to
+    /// the no-GPU-types-in-signatures rule in the module doc.
     ///
     /// # Errors
     /// - [`RenderError::SurfaceCreate`] if `window` cannot back a surface.
@@ -1220,15 +1229,7 @@ impl Renderer {
             sun_depth,
         } = inset;
         palette_lut.set_controls(queue, frame.palette);
-        let clear = |palette_lut: &PaletteLut| {
-            let (r, g, b) = palette_lut.rgb_float(*clear_palette_index);
-            wgpu::Color {
-                r: f64::from(r),
-                g: f64::from(g),
-                b: f64::from(b),
-                a: 1.0,
-            }
-        };
+        let clear_color = palette_lut.clear_color(*clear_palette_index);
         match target {
             InsetTarget::Surface(target) => {
                 let widen = target.widening();
@@ -1262,7 +1263,6 @@ impl Renderer {
                 let bars = letterbox::bars(target.config.width, target.config.height, scene_frame);
                 let (win_w, win_h) = (target.config.width as f32, target.config.height as f32);
                 let (vp_x, vp_y, vp_w, vp_h) = (sc_x as f32, sc_y as f32, sc_w as f32, sc_h as f32);
-                let clear_color = clear(palette_lut);
                 let chain = target.post.as_ref();
                 let scene_view = chain.map_or(&output, |(_, targets)| &targets.scene_view);
                 {
@@ -1379,7 +1379,6 @@ impl Renderer {
                 let view = target.view_rect();
                 camera_resources.upload_view(queue, view);
                 let edge_instances = edge_brush_instances(view[2], raster_columns(target.widen));
-                let clear_color = clear(palette_lut);
                 let queued = target.submit(
                     device,
                     queue,
@@ -1449,13 +1448,13 @@ impl Renderer {
     /// A coarse pick over bounding spheres ([`crate::pick`]).
     #[must_use]
     pub fn pick(&self, x: f32, y: f32, width: f32, height: f32) -> Option<Pick> {
-        let (surface, frame, grid) = self.view_mapping();
-        let at = pick::to_view([x, y], [width, height], surface, frame, grid);
+        let mapping = self.view_mapping();
+        let at = pick::to_view([x, y], [width, height], &mapping);
         let found = pick::pick(self.scene_pass.label_candidates(), at)?;
         Some(Pick {
             shape: found.shape,
             object: found.object,
-            rect: pick::to_canvas(found, [width, height], surface, frame, grid),
+            rect: pick::to_canvas(found, [width, height], &mapping),
         })
     }
 
@@ -1463,9 +1462,9 @@ impl Renderer {
     /// pixels; `None` when the frame does not draw it (or its sphere's centre is out of view).
     #[must_use]
     pub fn pick_rect(&self, object: PickedObject, width: f32, height: f32) -> Option<[f32; 4]> {
-        let (surface, frame, grid) = self.view_mapping();
+        let mapping = self.view_mapping();
         pick::find(self.scene_pass.label_candidates(), object)
-            .map(|found| pick::to_canvas(found, [width, height], surface, frame, grid))
+            .map(|found| pick::to_canvas(found, [width, height], &mapping))
     }
 
     /// The view's size in Mode 13h pixels, `[columns, rows]`, as the labels lay out in it.
@@ -1481,23 +1480,27 @@ impl Renderer {
 
     /// The destination's size in pixels, the rectangle the view fills in it, and the view's
     /// [`Self::view_grid`], for mapping points between them.
-    fn view_mapping(&self) -> ([f32; 2], [f32; 4], [f32; 2]) {
+    fn view_mapping(&self) -> ViewMapping {
         let [columns, rows] = self.view_grid();
         #[expect(clippy::cast_precision_loss, reason = "pixel counts a texture bounds")]
         let grid = [columns as f32, rows as f32];
         match &self.destination {
             Destination::Offscreen(target) => {
                 #[expect(clippy::cast_precision_loss, reason = "pixel counts a texture bounds")]
-                let size = [target.size.width as f32, target.size.height as f32];
-                (size, target.view_rect(), grid)
+                let surface = [target.size.width as f32, target.size.height as f32];
+                ViewMapping {
+                    surface,
+                    frame: target.view_rect(),
+                    grid,
+                }
             }
             Destination::Surface(target) => {
                 #[expect(clippy::cast_precision_loss, reason = "pixel counts a texture bounds")]
-                let mapping = (
-                    [target.config.width as f32, target.config.height as f32],
-                    target.frame().map(|v| v as f32),
+                let mapping = ViewMapping {
+                    surface: [target.config.width as f32, target.config.height as f32],
+                    frame: target.frame().map(|v| v as f32),
                     grid,
-                );
+                };
                 mapping
             }
         }
@@ -1570,13 +1573,7 @@ impl Renderer {
             labels.upload(queue, scene_pass.label_candidates());
         }
 
-        let (r, g, b) = palette_lut.rgb_float(*clear_palette_index);
-        let clear_color = wgpu::Color {
-            r: f64::from(r),
-            g: f64::from(g),
-            b: f64::from(b),
-            a: 1.0,
-        };
+        let clear_color = palette_lut.clear_color(*clear_palette_index);
         let frame_rect = credits_rect(target.frame, target.widen);
         let viewport_rows = target.viewport_rows;
         // The credits are painted when the page is read back, after this frame is gone, so the
@@ -1715,13 +1712,7 @@ impl Renderer {
         let (win_w, win_h) = (width as f32, height as f32);
         let (vp_x, vp_y, vp_w, vp_h) = (sc_x as f32, sc_y as f32, sc_w as f32, sc_h as f32);
 
-        let (cr, cg, cb) = palette_lut.rgb_float(*clear_palette_index);
-        let clear_color = wgpu::Color {
-            r: f64::from(cr),
-            g: f64::from(cg),
-            b: f64::from(cb),
-            a: 1.0,
-        };
+        let clear_color = palette_lut.clear_color(*clear_palette_index);
 
         // With a post chain the scene is drawn into its texture, and the chain then writes the
         // surface: the frame through its effects, the bars cleared black.

@@ -8,6 +8,7 @@ use std::collections::HashMap;
 
 use crate::LoadError;
 use crate::assets::OpenAssets;
+use crate::provenance::{Origin, PropSource, PropSources, RowRef, row_lines};
 use stunt_core::contracts::MODE_13H_PALETTE;
 use stunt_core::island_palette::IslandPalette;
 
@@ -16,6 +17,7 @@ use stunt_core::sprite::SpriteImage;
 use stunt_core::world::{
     Axis, CityGrid, Coast, IslandFeatures, OpenHill, OpenModelBox, OpenModelMesh, PlaneKind,
     PlaneSpec, PropClass, PropOpenModel, Rail, Runway, class_colour, generator_mesh,
+    open_model_sprites,
 };
 
 /// Palette index of an open-model tunnel's walls (`[I3]`).
@@ -37,6 +39,8 @@ pub struct OpenModels {
     pub cels: HashMap<u16, SpriteImage>,
     /// `palette.toml`'s recolouring; `None` when the directory has none.
     pub palette: Option<IslandPalette>,
+    /// What draws each prop and `hills.toml` hill, sorted by id ([`Self::origin`]).
+    pub origins: Vec<(u16, Origin)>,
 }
 
 /// One `shapes.csv` row: a stock shape's decoded box in its own axes, without the lift.
@@ -54,6 +58,10 @@ pub struct ShapeRow {
     pub tris: Option<u32>,
     /// Its near island placements, 0 when the file has none.
     pub near: u32,
+    /// How many distinct catalogued films create it; `None` when the file has no value.
+    pub films_create: Option<u32>,
+    /// The row's 1-based line in the file.
+    pub line: u32,
 }
 
 /// Height in `[I1]` metres below which a catch-all box draws as a flat quad.
@@ -90,6 +98,55 @@ pub fn family_colour(family: &str) -> u8 {
 }
 
 impl OpenModels {
+    /// What draws shape `id`: its `props/` row's winner or its `hills.toml` row, else, as
+    /// [`Self::lookup`] falls back, its `shapes.csv` catch-all box; `None` when none covers it.
+    /// An explosion or smoke shape draws the built-in sprite cels, whatever its `props/` or
+    /// `shapes.csv` row, which the origin still names.
+    #[must_use]
+    pub fn origin(&self, id: u16) -> Option<Origin> {
+        // `open_model_shape` takes the sprite table before any row's model, and an actor with a
+        // blank row has one to draw it on ([`Self::actors`]).
+        if !open_model_sprites(id).is_empty() {
+            let row = match self.covering(id) {
+                Some(origin) => origin.row,
+                None => Self::shape_row(self.shapes.iter().find(|r| r.id == id)?),
+            };
+            return Some(Origin {
+                pack: String::new(),
+                row,
+                via: None,
+                draws: "sprite cels".to_owned(),
+            });
+        }
+        if let Some(origin) = self.covering(id) {
+            return Some(origin);
+        }
+        let row = self
+            .shapes
+            .iter()
+            .find(|r| r.id == id && r.bounds.is_some())?;
+        Some(Origin {
+            pack: String::new(),
+            row: Self::shape_row(row),
+            via: None,
+            draws: "catch-all box".to_owned(),
+        })
+    }
+
+    /// The `props/` or `hills.toml` origin of `id`.
+    fn covering(&self, id: u16) -> Option<Origin> {
+        let at = self.origins.binary_search_by_key(&id, |&(i, _)| i).ok()?;
+        self.origins.get(at).map(|(_, origin)| origin.clone())
+    }
+
+    /// Where `row` sits.
+    fn shape_row(row: &ShapeRow) -> RowRef {
+        RowRef {
+            file: "shapes.csv".to_owned(),
+            line: Some(row.line),
+        }
+    }
+
     /// The open model shape `id` draws as in `role`, in lookup order: its `props/` row (a
     /// model the row names, `prop_assets.toml`'s, `planes.toml`'s or a `generator`, else the
     /// row's box), then its `shapes.csv` catch-all box in its family's colour. A `props/` box
@@ -197,8 +254,8 @@ impl OpenModels {
 /// Parses `shapes.csv` (header `id,res,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,...`).
 ///
 /// # Errors
-/// A required column is absent, a row ends before one, a row's id, bounds, lift, `tris` or
-/// `near` number does not parse, or its box's `min` exceeds its `max`.
+/// A required column is absent, a row ends before one, a row's id, bounds, lift,
+/// `films_create`, `tris` or `near` number does not parse, or its box's `min` exceeds its `max`.
 pub fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, LoadError> {
     let mut lines = text.lines();
     let header: Vec<&str> = lines.next().unwrap_or_default().split(',').collect();
@@ -220,6 +277,7 @@ pub fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, LoadError> {
     // Later columns (P3a, #2404): a file without them reads as no triangles and no placements.
     let tris_at = column("tris").ok();
     let near_at = column("near").ok();
+    let films_at = column("films_create").ok();
     lines
         .enumerate()
         .filter(|(_, line)| !line.trim().is_empty())
@@ -268,6 +326,8 @@ pub fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, LoadError> {
                 family: field(family_at).to_string(),
                 tris: count(tris_at)?,
                 near: count(near_at)?.unwrap_or(0),
+                films_create: count(films_at)?,
+                line: u32::try_from(n).unwrap_or(u32::MAX).saturating_add(2),
             })
         })
         .collect()
@@ -298,21 +358,33 @@ pub fn load_open_models(
     let snap = palette
         .as_ref()
         .map_or(MODE_13H_PALETTE, |p| p.apply(&MODE_13H_PALETTE));
-    let mut props = load_props(assets)?;
+    let (mut props, rows) = load_props_sourced(assets)?;
+    let mut sources = PropSources {
+        props: rows,
+        planes: HashMap::new(),
+    };
     if let Some(text) = optional("planes.toml")? {
-        apply_planes(&mut props, &text)
+        let applied = apply_planes(&mut props, &text)
             .map_err(|e| LoadError::at(assets.open_key("planes.toml"), e))?;
+        sources.planes = applied
+            .into_iter()
+            .map(|(id, line)| {
+                let file = "planes.toml".to_owned();
+                (id, RowRef { file, line })
+            })
+            .collect();
     }
     let features_key = assets.open_key("features.toml");
     let mut features = parse_island_features(&assets.required_text(&features_key)?)
         .map_err(|e| LoadError::at(features_key.clone(), e))?;
-    crate::prop_assets::apply_prop_assets(
+    let mut origins = crate::prop_assets::apply_prop_assets(
         &mut props,
         &mut features,
         assets,
         order,
         &snap,
         palette.as_ref(),
+        &sources,
     )?;
     let shapes = match optional("shapes.csv")? {
         Some(text) => {
@@ -320,12 +392,34 @@ pub fn load_open_models(
         }
         None => Vec::new(),
     };
-    let hills = match optional("hills.toml")? {
+    let hills_text = optional("hills.toml")?;
+    let hills = match &hills_text {
         Some(text) => {
-            parse_hills(&text).map_err(|e| LoadError::at(assets.open_key("hills.toml"), e))?
+            parse_hills(text).map_err(|e| LoadError::at(assets.open_key("hills.toml"), e))?
         }
         None => Vec::new(),
     };
+    let hill_lines = row_lines(
+        hills_text.as_deref().unwrap_or_default(),
+        "hill",
+        hills.len(),
+    );
+    for (hill, line) in hills.iter().zip(hill_lines) {
+        // A hill id with a prop row draws as the prop.
+        if !sources.props.contains_key(&hill.id) {
+            let origin = Origin {
+                pack: String::new(),
+                row: RowRef {
+                    file: "hills.toml".to_owned(),
+                    line,
+                },
+                via: None,
+                draws: "hill".to_owned(),
+            };
+            origins.push((hill.id, origin));
+        }
+    }
+    origins.sort_by_key(|&(id, _)| id);
     let pack = "kenney/smoke-particles";
     let cels = if assets
         .list(&format!("{}/", assets.pack_key(pack)))?
@@ -342,6 +436,7 @@ pub fn load_open_models(
         hills,
         cels,
         palette,
+        origins,
     })
 }
 
@@ -410,18 +505,25 @@ pub fn parse_hills(text: &str) -> Result<Vec<OpenHill>, LoadError> {
 
 /// Replaces each prop's plane preset with its spec from `planes.toml` (issue #1884).
 ///
+/// Returns each applied row's id and the line of its header, `None` when it could not be told.
+///
 /// # Errors
 /// `text` is malformed TOML, a row has an invalid spec or lacks a valid 16-bit unsigned `id`,
 /// an id appears in multiple rows, or a row's id has no prop in `props`.
-pub fn apply_planes(props: &mut [PropOpenModel], text: &str) -> Result<(), LoadError> {
+pub fn apply_planes(
+    props: &mut [PropOpenModel],
+    text: &str,
+) -> Result<Vec<(u16, Option<u32>)>, LoadError> {
     #[derive(Deserialize)]
     struct PlanesFile {
         #[serde(default)]
         plane: Vec<toml::Table>,
     }
     let file: PlanesFile = toml::from_str(text)?;
+    let lines = row_lines(text, "plane", file.plane.len());
+    let mut applied = Vec::with_capacity(lines.len());
     let mut seen = std::collections::BTreeSet::new();
-    for mut row in file.plane {
+    for (mut row, line) in file.plane.into_iter().zip(lines) {
         let id = row
             .remove("id")
             .and_then(|v| v.as_integer())
@@ -440,8 +542,9 @@ pub fn apply_planes(props: &mut [PropOpenModel], text: &str) -> Result<(), LoadE
             .find(|p| p.id == id)
             .ok_or_else(|| LoadError::message(format!("plane {id:#06x} has no prop in props/")))?;
         prop.plane = Some(spec);
+        applied.push((id, line));
     }
-    Ok(())
+    Ok(applied)
 }
 
 #[derive(Deserialize)]
@@ -829,6 +932,13 @@ fn props_of(
 /// Rejects simultaneous `props/` and `props.toml`, mismatched group names, out-of-order or
 /// duplicate group ids, and invalid prop rows (see [`parse_props`]).
 pub fn load_props(assets: &OpenAssets<'_>) -> Result<Vec<PropOpenModel>, LoadError> {
+    Ok(load_props_sourced(assets)?.0)
+}
+
+/// [`load_props`], with where each prop's row sits.
+fn load_props_sourced(
+    assets: &OpenAssets<'_>,
+) -> Result<(Vec<PropOpenModel>, HashMap<u16, PropSource>), LoadError> {
     let shapes_csv = assets.open_key("shapes.csv");
     let shapes = match assets.text(&shapes_csv)? {
         Some(text) => parse_shapes(&text).map_err(|e| LoadError::at(shapes_csv.clone(), e))?,
@@ -836,9 +946,14 @@ pub fn load_props(assets: &OpenAssets<'_>) -> Result<Vec<PropOpenModel>, LoadErr
     };
     let single = assets.open_key("props.toml");
     let listed = assets.list(&assets.open_key("props/"))?;
+    let mut sources = HashMap::new();
     if listed.is_empty() {
-        return parse_props(&assets.required_text(&single)?, &shapes)
-            .map_err(|e| LoadError::at(single.clone(), e));
+        let text = assets.required_text(&single)?;
+        let at = |e: LoadError| LoadError::at(single.clone(), e);
+        let file: PropsFile = toml::from_str(&text).map_err(|e| at(LoadError::from(e)))?;
+        prop_sources(&mut sources, "props.toml", &text, &file);
+        let props = props_of(file, &shapes, &mut HashMap::new()).map_err(at)?;
+        return Ok((props, sources));
     }
     if assets.bytes(&single)?.is_some() {
         return Err(LoadError::message(format!(
@@ -857,8 +972,8 @@ pub fn load_props(assets: &OpenAssets<'_>) -> Result<Vec<PropOpenModel>, LoadErr
         let name = path.rsplit('/').next().unwrap_or_default().to_owned();
         let stem = name.strip_suffix(".toml").unwrap_or(&name).to_owned();
         let at = |e: LoadError| LoadError::at(path.clone(), e);
-        let file: PropsFile =
-            toml::from_str(&assets.required_text(path)?).map_err(|e| at(LoadError::from(e)))?;
+        let text = assets.required_text(path)?;
+        let file: PropsFile = toml::from_str(&text).map_err(|e| at(LoadError::from(e)))?;
         if file.group.as_deref() != Some(stem.as_str()) {
             return Err(at(LoadError::message(format!(
                 "group must be {stem:?}, found {:?}",
@@ -882,9 +997,27 @@ pub fn load_props(assets: &OpenAssets<'_>) -> Result<Vec<PropOpenModel>, LoadErr
                 )));
             }
         }
+        let below = path.strip_prefix(assets.open.as_ref()).unwrap_or(path);
+        prop_sources(&mut sources, below, &text, &file);
         props.extend(props_of(file, &shapes, &mut built).map_err(at)?);
     }
-    Ok(props)
+    Ok((props, sources))
+}
+
+/// Adds the `[[prop]]` rows of `file`, parsed from `text`, to `sources`.
+fn prop_sources(sources: &mut HashMap<u16, PropSource>, name: &str, text: &str, file: &PropsFile) {
+    let lines = row_lines(text, "prop", file.prop.len());
+    for (row, line) in file.prop.iter().zip(lines) {
+        let row_ref = RowRef {
+            file: name.to_owned(),
+            line,
+        };
+        let source = PropSource {
+            row: row_ref,
+            generator: row.generator.clone(),
+        };
+        sources.insert(row.id, source);
+    }
 }
 
 #[cfg(test)]
@@ -1229,6 +1362,7 @@ mod tests {
             hills: Vec::new(),
             cels: HashMap::new(),
             palette: None,
+            origins: Vec::new(),
         };
         let car = open.lookup(0x0101, Role::Scenery).expect("props row");
         assert_eq!(
@@ -1300,10 +1434,13 @@ mod tests {
                 family: String::new(),
                 tris: None,
                 near: 0,
+                films_create: None,
+                line: 2,
             }],
             hills: Vec::new(),
             cels: HashMap::new(),
             palette: None,
+            origins: Vec::new(),
         };
         let scenic = open.lookup(0x0101, Role::Scenery).expect("scenery prop");
         let actor = open.lookup(0x0101, Role::Actor).expect("actor prop");
@@ -1463,5 +1600,100 @@ mod tests {
             None,
             "no anchors, no palette"
         );
+    }
+
+    /// A blank or absent `films_create` is unknown, a `0` is a count, and an id no prop or hill
+    /// covers takes its catch-all row's line; a blank row and an unlisted id have no origin.
+    #[test]
+    fn a_catch_all_row_gives_the_film_count_and_the_origin() {
+        let shapes = parse_shapes(concat!(
+            "id,res,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,films_create,tris,near\n",
+            "0x0101,GAME,-1,0,-1,1,1,1,0,gray,0,,\n",
+            "\n",
+            "0x0102,GAME,-1,0,-1,1,1,1,0,gray,7,,\n",
+            "0x0103,GAME,,,,,,,,,,,\n",
+        ))
+        .expect("shapes");
+        assert_eq!(
+            shapes
+                .iter()
+                .map(|r| (r.films_create, r.line))
+                .collect::<Vec<_>>(),
+            [(Some(0), 2), (Some(7), 4), (None, 5)]
+        );
+        let old = parse_shapes(concat!(
+            "id,res,min_x,min_y,min_z,max_x,max_y,max_z,lift,family\n",
+            "0x0101,GAME,-1,0,-1,1,1,1,0,gray\n",
+        ))
+        .expect("shapes without the column");
+        assert_eq!(old.first().and_then(|r| r.films_create), None);
+        let open = OpenModels {
+            features: parse_island_features("[coast]\ncentre = [0, 0]\nradius = 10\n")
+                .expect("features"),
+            props: Vec::new(),
+            shapes,
+            hills: Vec::new(),
+            cels: HashMap::new(),
+            palette: None,
+            origins: Vec::new(),
+        };
+        assert_eq!(
+            open.origin(0x0102),
+            Some(Origin {
+                pack: String::new(),
+                row: RowRef {
+                    file: "shapes.csv".to_owned(),
+                    line: Some(4),
+                },
+                via: None,
+                draws: "catch-all box".to_owned(),
+            })
+        );
+        assert_eq!(open.origin(0x0103), None);
+        assert_eq!(open.origin(0x7777), None);
+    }
+
+    /// Every committed prop and hill has an origin, and each origin's lines are row headers.
+    #[test]
+    fn every_committed_origin_points_at_a_row_header() {
+        let dir = default_dir();
+        let models = read_open_models(&dir).expect("committed open models");
+        let ids = models.props.iter().map(|p| p.id);
+        for id in ids.chain(models.hills.iter().map(|h| h.id)) {
+            assert!(models.origin(id).is_some(), "{id:#06X}");
+        }
+        let mut files: HashMap<String, String> = HashMap::new();
+        for (id, origin) in &models.origins {
+            for row in std::iter::once(&origin.row).chain(origin.via.as_ref()) {
+                let text = files.entry(row.file.clone()).or_insert_with(|| {
+                    std::fs::read_to_string(dir.join(&row.file)).expect("the named file reads")
+                });
+                let line = row
+                    .line
+                    .and_then(|n| text.lines().nth(n as usize - 1))
+                    .unwrap_or_else(|| panic!("{id:#06X}: {row:?} has no line"));
+                assert!(line.trim_start().starts_with("[["), "{id:#06X}: {line}");
+            }
+        }
+        assert!(
+            models.origins.iter().any(|(_, o)| o.via.is_some()),
+            "a composite or plane leads on"
+        );
+    }
+
+    /// A sprite-only shape draws its cels, not the box, pack or wireframe its row would give, and
+    /// an actor with a blank row draws them too.
+    #[test]
+    fn an_explosion_or_smoke_shape_draws_its_cels() {
+        let models = read_open_models(&default_dir()).expect("committed open models");
+        for id in [0x0105, 0x0108, 0x3A80] {
+            let origin = models.origin(id).unwrap_or_else(|| panic!("{id:#06X}"));
+            assert_eq!(
+                (origin.pack.as_str(), origin.draws.as_str(), origin.via),
+                ("", "sprite cels", None),
+                "{id:#06X}"
+            );
+            assert!(origin.row.line.is_some(), "{id:#06X}");
+        }
     }
 }

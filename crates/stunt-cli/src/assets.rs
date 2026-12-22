@@ -307,6 +307,7 @@ mod tests {
                 &stunt_scene::PackOrder::default(),
                 &stunt_core::contracts::MODE_13H_PALETTE,
                 None,
+                &stunt_scene::provenance::PropSources::default(),
             )
         };
         let letters: &[u8] = b"[letters]\ndir = \"x\"\n";

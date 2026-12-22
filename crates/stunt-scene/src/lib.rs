@@ -26,6 +26,7 @@ mod mem;
 pub mod open_model_cels;
 pub mod packs;
 pub mod prop_assets;
+pub mod provenance;
 mod source;
 #[cfg(test)]
 mod test_support;

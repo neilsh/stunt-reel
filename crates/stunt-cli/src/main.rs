@@ -13,7 +13,8 @@
 //! stock shape of a game tree with what each film shows of it; `map-contacts` surveys which
 //! island placements each film touches, passes near or frames and the ground runs under its
 //! actors; `link` records a film's `.ALL` as a manifest and rebuilds it; `set` prints and edits
-//! a `.SET`. Every film-to-frame
+//! a `.SET`; `palette-nearest` looks up a colour's
+//! nearest classic palette entry in the model snap range. Every film-to-frame
 //! decision goes through [`stunt_core::scene::FilmScene`] and
 //! [`stunt_render::Renderer`], the same path for headless and windowed playback.
 //!
@@ -25,6 +26,7 @@
 //!   widen a wider page's view (Hor+).
 
 mod assets;
+mod audio;
 mod cad_export;
 mod config;
 mod export;
@@ -38,6 +40,7 @@ mod map_contacts;
 mod memory_report;
 mod music_wav;
 mod page_slot;
+mod palette_nearest;
 mod parity;
 mod playback;
 mod scene;
@@ -106,6 +109,7 @@ fn dispatch(subcommand: Option<&str>, args: impl Iterator<Item = String>) -> Opt
         Some("shape-views") => report(shape_views::run(args)),
         Some("map-contacts") => report(map_contacts::run(args)),
         Some("shape-boxes") => report(shape_boxes::run(args)),
+        Some("palette-nearest") => report(palette_nearest::run(args)),
         Some("shape-catalog") => report(shape_catalog::run(args)),
         Some("export-gltf") => report(export::run(args)),
         Some("cad-export") => report(cad_export::run(args)),

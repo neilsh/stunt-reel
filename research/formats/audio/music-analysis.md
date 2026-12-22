@@ -10,7 +10,7 @@ The figures per song (length, tempo, key, use) are in [`music-tracks.md`](music-
 **How to read it.**
 Chords are one per bar of 4/4 at the song's tempo, the triad, seventh, sus4 or diminished chord nearest the bar's pitch classes weighted by sounding time; the bass is the bar's lowest note.
 Form gives bars the same letter when their notes per channel are nearly the same (cosine 0.93 or more); performances are not quantised, so few bars repeat exactly.
-Instruments are the `.XMM` program numbers read as General MIDI names, which the MT-32 may not honour ([`xmidi.md` § 4](xmidi.md#4-open-questions--analysis-backlog)), and the AdLib copy uses its own bank.
+Instruments are the `.XMM` program numbers read as General MIDI names, which is likely the wrong table: the numbers appear to be in MT-32 order ([`xmidi.md` § 3.5](xmidi.md#35-program-numbers)), so take no instrument name or palette remark here at its word.
 These are `[Supported Inference]`.
 The **Reading** of each song, its feel and the scenes it suits, is `[Hypothesis]`: no one has listened to a rendering yet.
 A bar list ends with `-` where the song's last bar is silent.
@@ -174,5 +174,6 @@ All five suit general background: scene changes, travel and light action.
 
 ## Open questions
 
-1. A listening pass on a rendering of each copy, to confirm or replace the readings.
-2. Theme's two versions: which the game plays in which setting, and how they differ musically.
+1. Read the instruments again by their MT-32 names; the readings that rest on them may change.
+2. A listening pass on a rendering of each copy, to confirm or replace the readings.
+3. Theme's two versions: which the game plays in which setting, and how they differ musically.

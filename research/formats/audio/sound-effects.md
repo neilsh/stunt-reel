@@ -281,7 +281,8 @@ Neil can confirm the uncertain ones by ear from WAV previews (issue #2907 tracks
 `[Bounded Observation]`, the 406 distinct corpus films.
 
 - **Cue counts by class:** `COMMNSND.SMP` ids 4,855 cues in 322 films (3,253 looping), `SNDFX1`/`SNDFX2` ids 9,300 in 321 (2,198 looping) of 170 distinct ids, user-bank ids 5,595 in 186 (436 looping) of 1,180 ids, songs 1,195 in 228 of 29 ids; no `0xBF` id.
-- **Loops:** `0xC302`-`0xC307` (the six starred props, jet and hang glider) carry 2,936 cues, 2,913 of them looping, in 226 films, so films use them as continuous engine loops; `[Hypothesis]` that the star marks aircraft engines held while a plane flies.
+- **Loops:** `0xC302`-`0xC307` (the six starred props, jet and hang glider) carry 2,936 cues, 2,913 of them looping, in 226 films, so films use them as continuous engine loops.
+  They are the engine ids `STUNT.EXE`'s cockpit scripts name, cued while a plane flies ([`sound-triggers.md` § 2](sound-triggers.md#2-the-trigger-table)) `[Established]`; that the star in the name marks this is `[Hypothesis]`.
   51 effect ids are cued with the loop bit at least half the time, among them `0xC31B` M.Gun Blast, Jet Idle, Taxiing Jet #1, Train, Wind and Blizzard.
 - **Silence is cued in more films than any other sound:** `0xC31E` in 178 films, 870 cues, and `0xC52C` in 59 films, 302 cues; a cue replaces what its mixer channel plays, so a Silence cue ends a sound, `[Supported Inference]` from the cue rule ([`flm.md` § 3.6](../flm.md#36-audio-cue-event-dispatch)).
 - **Never cued:** one non-stub effect, `0xC532` Train #7; 120 items in all (with the 9 stubs and 110 dialogue lines) have no cue.

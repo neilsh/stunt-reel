@@ -15,6 +15,14 @@
 [[admission]]
 ecosystem = "rust"
 manifest = "crates/stunt-cli/Cargo.toml"
+name = "cpal"
+category = "runtime"
+admission = "docs/adr/0074-the-music-synth-is-our-driver-on-oplon.md"
+usage = "The window's audio output stream: ALSA on Linux, WASAPI on Windows; behind the default `audio` feature"
+
+[[admission]]
+ecosystem = "rust"
+manifest = "crates/stunt-cli/Cargo.toml"
 name = "clap"
 category = "runtime"
 admission = "baseline"

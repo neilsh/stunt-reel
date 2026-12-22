@@ -9,6 +9,7 @@ use crate::sod::{ShadeLight, faces_view};
 
 use super::ground_order::GroundOrder;
 use super::ground_split;
+use super::lamps::{WorldLamp, WorldLamps};
 use super::map_bin::parse_map_bin_linked;
 use super::mesh::{Bake, PropModels, PropRun, build_world_ir_with, lod_condition};
 use super::open_hill::OpenHill;
@@ -19,7 +20,7 @@ use super::scenery::{
 };
 use super::tap_props::{TapFailure, anchored_models};
 use super::terrain::{GroundPlane, TerrainRun, TerrainSurface};
-use super::unbaked::UnbakedProps;
+use super::unbaked::{UnbakedProps, placed_position};
 
 /// Byte inputs for [`build_world`]; the caller supplies whatever it found on disk.
 #[derive(Clone, Copy, Debug)]
@@ -223,16 +224,18 @@ pub fn build_world_as(
     shapes: &HashMap<u16, SodModelIr>,
     bake: Bake,
 ) -> Option<World> {
-    build_world_placed(inputs, shapes, bake, None)
+    build_world_placed(inputs, shapes, bake, None, &HashMap::new())
 }
 
 /// [`build_world_as`] with the scenery's `placements` when the caller walked it already, with
-/// the keys of `shapes` placeable; `None` walks it here.
+/// the keys of `shapes` placeable; `None` walks it here. `lamps` holds each shape's lamps in
+/// shape space, for [`PlacementRecords::lamps`].
 pub(crate) fn build_world_placed(
     inputs: &WorldInputs<'_>,
     shapes: &HashMap<u16, SodModelIr>,
     bake: Bake,
     placements: Option<Placements>,
+    lamps: &HashMap<u16, Vec<([f32; 3], u8)>>,
 ) -> Option<World> {
     let pts = inputs.anchors;
     let (map_areas, map_links) = inputs
@@ -344,13 +347,14 @@ pub(crate) fn build_world_placed(
         &placements.ground_leaves,
         &map_areas,
     );
-    let records = PlacementRecords::new(
+    let mut records = PlacementRecords::new(
         &placements.props,
         std::mem::take(&mut placements.steps),
         shapes,
         &drawn,
         &mesh,
     );
+    records.lamps = world_lamps(&placements, &drawn, shapes, lamps, base_y);
     let terrain = terrain.with_cover(&ir);
     // `build_world_ir` always emits the ocean quad, so the extent exists.
     let bounds = unbaked.baked_extent(&ir)?;
@@ -405,54 +409,109 @@ fn split_view_facing(
         .partition(|p| shapes.get(&p.shape).is_some_and(faces_view))
 }
 
+/// The lamps (`lamps`, by shape) of each of `placements`' props that `drawn` marks and whose
+/// shape does not face the view, each behind the gates of its chain, in walk order.
+fn world_lamps(
+    placements: &Placements,
+    drawn: &[bool],
+    shapes: &HashMap<u16, SodModelIr>,
+    lamps: &HashMap<u16, Vec<([f32; 3], u8)>>,
+    base_y: f32,
+) -> WorldLamps {
+    let mut gates = GateTree::default();
+    let mut placed = Vec::new();
+    let fixed = placements
+        .props
+        .iter()
+        .zip(drawn)
+        .filter(|&(p, &shows)| shows && !shapes.get(&p.shape).is_some_and(faces_view));
+    for (p, _) in fixed {
+        let Some(own) = lamps.get(&p.shape) else {
+            continue;
+        };
+        let node = gates.node(p.chain, &placements.chains, base_y);
+        let reach = reach_condition(p, base_y);
+        placed.extend(own.iter().map(|&(at, index)| WorldLamp {
+            position: placed_position(at, p.position, base_y),
+            index,
+            node,
+            reach,
+        }));
+    }
+    WorldLamps {
+        lamps: placed,
+        gates: gates.nodes,
+    }
+}
+
+/// `p`'s distance cut as the frame tests it, at its position.
+fn reach_condition(p: &Placement, base_y: f32) -> Option<VisibilityCondition> {
+    p.reach.map(|scale_index| VisibilityCondition::ScaleReach {
+        point: [p.position[0], p.position[1] + base_y, p.position[2]],
+        scale_index,
+    })
+}
+
+/// The gate tree the chains asked of it make: a branch that several chains share, the same
+/// gate under the same parent, is one node.
+#[derive(Default)]
+struct GateTree {
+    nodes: Vec<GateNode>,
+    ids: HashMap<(u32, LodGate), u32>,
+    chain_nodes: HashMap<u32, u32>,
+}
+
+impl GateTree {
+    /// The node of the innermost gate of `chains[chain]`, or [`GateNode::ROOT`] when it has
+    /// none.
+    #[expect(
+        clippy::expect_used,
+        reason = "a node is stored for each gate the scenery walk visited, which its budget of 64 visits a word keeps far below `u32::MAX`; wrapping would make a branch the always-open root"
+    )]
+    fn node(&mut self, chain: u32, chains: &[Vec<LodGate>], base_y: f32) -> u32 {
+        let Self {
+            nodes,
+            ids,
+            chain_nodes,
+        } = self;
+        *chain_nodes.entry(chain).or_insert_with(|| {
+            let gates = chains.get(chain as usize).map_or(&[][..], Vec::as_slice);
+            gates.iter().fold(GateNode::ROOT, |parent, &gate| {
+                *ids.entry((parent, gate)).or_insert_with(|| {
+                    let id = u32::try_from(nodes.len()).expect("fewer than `u32::MAX` gate nodes");
+                    nodes.push(GateNode {
+                        gate: lod_condition(gate, base_y),
+                        parent,
+                    });
+                    id
+                })
+            })
+        })
+    }
+}
+
 /// `props`, whose shapes face the view, as drawn each frame, each behind the gates of its
 /// chain in `chains`, in walk order; and the gate tree those chains make.
 ///
-/// A branch that several chains share, the same gate under the same parent, is one node.
 /// A view-facing prop is drawn from its shape's shared decode, so it gets neither the
 /// per-placement `OP_TAP` decode nor the ground-decal snap of a baked prop; the type-8 trees
 /// of the reference archives run no `OP_TAP`.
-#[expect(
-    clippy::expect_used,
-    reason = "a node is stored for each gate the scenery walk visited, which its budget of 64 visits a word keeps far below `u32::MAX`; wrapping would make a branch the always-open root"
-)]
 fn facing_props(
     props: &[Placement],
     chains: &[Vec<LodGate>],
     base_y: f32,
 ) -> (Vec<FacingProp>, Vec<GateNode>) {
-    let mut nodes: Vec<GateNode> = Vec::new();
-    let mut ids: HashMap<(u32, LodGate), u32> = HashMap::new();
-    let mut chain_nodes: HashMap<u32, u32> = HashMap::new();
+    let mut gates = GateTree::default();
     let facing = props
         .iter()
-        .map(|p| {
-            let node = *chain_nodes.entry(p.chain).or_insert_with(|| {
-                let gates = chains.get(p.chain as usize).map_or(&[][..], Vec::as_slice);
-                gates.iter().fold(GateNode::ROOT, |parent, &gate| {
-                    *ids.entry((parent, gate)).or_insert_with(|| {
-                        let id =
-                            u32::try_from(nodes.len()).expect("fewer than `u32::MAX` gate nodes");
-                        nodes.push(GateNode {
-                            gate: lod_condition(gate, base_y),
-                            parent,
-                        });
-                        id
-                    })
-                })
-            });
-            FacingProp {
-                shape: p.shape,
-                position: p.position,
-                node,
-                reach: p.reach.map(|scale_index| VisibilityCondition::ScaleReach {
-                    point: [p.position[0], p.position[1] + base_y, p.position[2]],
-                    scale_index,
-                }),
-            }
+        .map(|p| FacingProp {
+            shape: p.shape,
+            position: p.position,
+            node: gates.node(p.chain, chains, base_y),
+            reach: reach_condition(p, base_y),
         })
         .collect();
-    (facing, nodes)
+    (facing, gates.nodes)
 }
 
 #[cfg(test)]

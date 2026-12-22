@@ -18,4 +18,5 @@ workspace = true
 [dependencies]
 stunt-core = { path = "../stunt-core" }
 stunt-render = { path = "../stunt-render" }
+stunt-scene = { path = "../stunt-scene" }
 glam.workspace = true
