@@ -109,8 +109,6 @@ pub struct DetailSource {
     pub(super) anchors: Vec<AnchorPoint>,
     pub(super) shapes: HashMap<u16, SodModelIr>,
     pub(super) anchored: HashMap<u16, Vec<u8>>,
-    /// Each open-model scenery shape's lamps, in shape space.
-    pub(super) lamps: HashMap<u16, Vec<([f32; 3], u8)>>,
     pub(super) open_hills: Vec<OpenHill>,
     pub(super) light: ShadeLight,
     /// The slices' cameras; empty when the world is not built from scenery.
@@ -169,7 +167,6 @@ impl DetailSource {
             &self.shapes,
             Bake::Shared,
             Some(placements),
-            &self.lamps,
         )?;
         let facing: BTreeSet<u16> = world.view_facing.iter().map(|prop| prop.shape).collect();
         let facing_shapes = facing
@@ -193,12 +190,10 @@ impl DetailSource {
             .open_hills
             .iter()
             .map(|hill| size_of_val(hill).saturating_add(size_of_val(&*hill.anchors)));
-        let lamps = self.lamps.values().map(|own| size_of_val(&**own));
         let held = self
             .anchored
             .values()
             .map(Vec::len)
-            .chain(lamps)
             .chain(self.shapes.values().map(shape_bytes));
         hills
             .chain(held)

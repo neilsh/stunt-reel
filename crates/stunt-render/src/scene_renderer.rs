@@ -53,18 +53,17 @@ use stunt_core::contracts::{
     VERTEX_FLAG_PRESHADED, VisibilityCondition,
 };
 use stunt_core::scene::{
-    ActiveOverride, FilmScene, GateView, OverrideTarget, RelitShapes, SceneFrame, SpriteDraw,
+    ActiveOverride, FilmScene, OverrideTarget, RelitShapes, SceneFrame, SpriteDraw,
 };
 use stunt_core::sod::{AngleBank, ShadeLight};
 use stunt_core::sprite::SpriteImage;
-use stunt_core::world::{ArenaSpan, MeshSpans, PlacementRecords, World, WorldLamps, WorldMesh};
+use stunt_core::world::{ArenaSpan, MeshSpans, PlacementRecords, World, WorldMesh};
 
 use crate::camera::{
     CameraController, CameraGpuResources, Projection, eye_relative_matrix, terrain_ranks,
 };
 use crate::gouraud::{GpuCorner, outlined_shape};
 use crate::labels::Candidate;
-use crate::lamp_light::{LampLights, lamp_lights};
 use crate::mesh::{GpuMeshSlice, GpuModel, NodeBounds, TaggedSlices, WorldSlices, frustum_keeps};
 use crate::outline::Outlined;
 use crate::paint::PaintRun;
@@ -195,13 +194,6 @@ impl PlannedWorld {
         }
         [vertices, indices]
     }
-}
-
-/// The lamps of `scene`'s world that light their surroundings when at most `cap` light a
-/// frame: `None` for a `cap` of 0 and a world with no lamp.
-fn lit_lamps(scene: &FilmScene, cap: usize) -> Option<WorldLamps> {
-    let lamps = &scene.world()?.placements.lamps;
-    (cap > 0 && !lamps.lamps.is_empty()).then(|| lamps.clone())
 }
 
 /// Which uploaded model a prepared draw uses.
@@ -842,12 +834,6 @@ pub(crate) struct SceneRenderer {
     /// The open-model island's recolouring, which the modern look's sprite and smoke light
     /// reads the film palette through, as the palette LUT does.
     island: Option<IslandPalette>,
-    /// The world's lamps when they light their surroundings ([`ModernEffects::lamp_lights`]):
-    /// the modern look on a scene that has some.
-    lamps: Option<WorldLamps>,
-    /// How many of [`Self::lamps`] light a frame at most; 0 when the option is off or the look
-    /// is not the modern one.
-    lamp_cap: usize,
     /// The scene's shape override, its spare shape among [`Self::shapes`].
     overridden: Option<ActiveOverride>,
     /// Where among the world's ground slices a prop's replacement paints its flat faces; past
@@ -971,11 +957,6 @@ impl SceneRenderer {
         } else {
             Duration::ZERO
         };
-        let lamp_cap = if pipelines.lamp_glow.is_some() {
-            usize::from(effects.lamp_lights)
-        } else {
-            0
-        };
         Self {
             shapes,
             images,
@@ -998,8 +979,6 @@ impl SceneRenderer {
             candidates: Vec::new(),
             paint: PaintIndices::default(),
             island: scene.island_palette().cloned(),
-            lamps: lit_lamps(scene, lamp_cap),
-            lamp_cap,
             overridden: scene.active_override(),
             stand_in_at: 0,
             upload_times: UploadTimes {
@@ -1032,7 +1011,6 @@ impl SceneRenderer {
             placements,
         } = next;
         let placements = std::mem::replace(&mut self.placements, placements);
-        self.lamps = lit_lamps(scene, self.lamp_cap);
         let previous = if let Some(world) = &mut self.world {
             world.reported = false;
             Some(PlannedWorld {
@@ -1089,12 +1067,6 @@ impl SceneRenderer {
             Some(o) if o.drawn == shape_id => o.shape,
             _ => shape_id,
         }
-    }
-
-    /// Whether the world's lamps light their surroundings ([`ModernEffects::lamp_lights`]), in
-    /// place of their ground pools.
-    pub(crate) fn lights_lamps(&self) -> bool {
-        self.lamps.is_some()
     }
 
     /// Starts collecting each frame's label candidates from `scene`, the scene this was opened
@@ -1234,21 +1206,6 @@ impl SceneRenderer {
             lens: frame.lens,
             ..CameraTransform::default()
         };
-        // Written even with no lamp, so a swapped-out world's lights do not stay.
-        if self.lamp_cap > 0 {
-            let lights = match &self.lamps {
-                Some(lamps) if frame.world => lamp_lights(
-                    lamps,
-                    &GateView::new(&lod_view),
-                    &palette,
-                    eye,
-                    camera_resources.night_share(),
-                    self.lamp_cap,
-                ),
-                _ => LampLights::default(),
-            };
-            camera_resources.upload_lamps(queue, &lights);
-        }
         let rotation_proj = Mat4::from_cols_array(&camera_uniform.rotation_proj);
 
         self.prepared.clear();
