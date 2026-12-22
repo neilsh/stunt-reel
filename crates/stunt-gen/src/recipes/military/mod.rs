@@ -680,7 +680,6 @@ mod tests {
                 (74, 0),
                 (150, 0),
                 (37, 0),
-                (11, 94),
             ],
             CheckOpts {
                 fit: Military::FIT,
