@@ -8,7 +8,8 @@ use clap::{CommandFactory as _, FromArgMatches as _, Parser};
 
 use stunt_core::scene::RotorArm;
 use stunt_render::{
-    Explosions, Look, ModernEffects, Offscreen, RenderOptions, Smoke, SparkBlend, Sparks, SunPreset,
+    Atmosphere, Explosions, Look, ModernEffects, Offscreen, RenderOptions, Smoke, SparkBlend,
+    Sparks, SunPreset,
 };
 
 use crate::{
@@ -755,6 +756,7 @@ impl CliConfig {
                     LookArg::Mode13h | LookArg::Diagnostic => Explosions::Cels,
                 },
                 dust: look == LookArg::Modern,
+                atmosphere: Atmosphere::Fade,
                 sun: sun.map_or(SunPreset::Film, Into::into),
                 sparks: Sparks {
                     blend: sparks.map_or(SparkBlend::Hot, Into::into),
