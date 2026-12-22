@@ -190,6 +190,7 @@ impl Recipe for Stadium {
             Kind::SideStand => side_stand(p, bounds, front, painted, &mut budget, m),
             Kind::EndStand => end_stand(p, bounds, front, painted, &mut budget, m),
         }
+        m.ground_swatches();
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {

@@ -474,6 +474,8 @@ pub(super) fn motorcycle(cx: &Cx) -> Vec<Model> {
     if cx.has(Feature::Rider) {
         let jacket = Paint::Brown.colour();
         let jeans = Paint::Navy.colour();
+        // Navy level faces would draw as water, so the jeans' tops take slate.
+        let dry = |m: Model| m.recolour_level(jeans, Paint::Slate.colour());
         // A block from the `[x0, x1, z0, z1]` shares at the foot to those at the head.
         let block = |y: [f32; 2], foot: [f32; 4], head: [f32; 4], colour: Colour| {
             let ring = |level: f32, [x0, x1, z0, z1]: [f32; 4]| {
@@ -498,6 +500,9 @@ pub(super) fn motorcycle(cx: &Cx) -> Vec<Model> {
             [0.30, 0.70, 0.32, 0.45],
             jeans,
         ));
+        if let Some(hips) = pieces.pop() {
+            pieces.push(dry(hips));
+        }
         pieces.push(block(
             [0.52, 0.77],
             [0.28, 0.72, 0.32, 0.45],
@@ -505,8 +510,18 @@ pub(super) fn motorcycle(cx: &Cx) -> Vec<Model> {
             jacket,
         ));
         for (hip, knee, foot) in [(0.36, 0.23, 0.22), (0.64, 0.77, 0.78)] {
-            pieces.push(tube([hip, 0.49, 0.39], [knee, 0.47, 0.58], 0.085, jeans));
-            pieces.push(tube([knee, 0.47, 0.58], [foot, 0.23, 0.69], 0.070, jeans));
+            pieces.push(dry(tube(
+                [hip, 0.49, 0.39],
+                [knee, 0.47, 0.58],
+                0.085,
+                jeans,
+            )));
+            pieces.push(dry(tube(
+                [knee, 0.47, 0.58],
+                [foot, 0.23, 0.69],
+                0.070,
+                jeans,
+            )));
             pieces.push(box_piece(
                 cx,
                 [foot - 0.07, foot + 0.07],
@@ -747,13 +762,8 @@ pub(super) fn cage_wagon(cx: &Cx) -> Vec<Model> {
         } else {
             [z - 0.07, z]
         };
-        pieces.push(box_piece(
-            cx,
-            [x - 0.008, x + 0.008],
-            [0.94, 0.995],
-            fly,
-            flag,
-        ));
+        let cloth = box_piece(cx, [x - 0.008, x + 0.008], [0.94, 0.995], fly, flag);
+        pieces.push(cloth.recolour_level(flag, shade(flag, 0.0)));
     }
     // Front bolster, draw pole and the carved drop under the floor.
     pieces.push(box_piece(

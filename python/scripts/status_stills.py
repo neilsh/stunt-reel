@@ -96,7 +96,9 @@ def draw(job: parity_pipeline.FilmJob, tick: int, scratch: Path, out: Path) -> s
 def main(argv: Sequence[str] | None = None) -> int:
     root = dataroot.data_root()
     films = references.reference_films(root)
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--films", default=",".join(films), help="comma list (default: all)")
     args = parser.parse_args(argv)
     wanted = [film for film in args.films.split(",") if film]

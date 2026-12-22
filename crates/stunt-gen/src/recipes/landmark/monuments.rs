@@ -154,6 +154,7 @@ pub(super) fn statue_of_liberty(b: Box3, budget: &mut Budget, m: &mut Model) {
         (11, 0.80, 0.92),
         swatch::GRASS,
     );
+    m.ground(GroundKind::Grass, |c| c == swatch::GRASS.0);
     // Everything below is drawn facing `+z`, then turned a quarter about the pedestal's axis so
     // she faces along `x` like the game's statue (`FACE` is the way: `-1` faces `-x`).
     let turn = |p: [f32; 3]| [cx + FACE * (p[2] - cz), p[1], cz - FACE * (p[0] - cx)];
@@ -285,6 +286,7 @@ pub(super) fn great_sphinx(b: Box3, budget: &mut Budget, m: &mut Model) {
         [1.0, 0.07, 1.0],
         swatch::SAND.darker(0.12),
     );
+    m.ground(GroundKind::Sand, |c| c == swatch::SAND.darker(0.12).0);
     // The body, a lion lying down: the haunch, the long back, the shoulders and the chest.
     let body = [
         [0.07, 0.02],

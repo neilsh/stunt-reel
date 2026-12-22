@@ -1,5 +1,6 @@
 [site-prep]
-description = "[site] Write the research site's Starlight content (site/src/content/docs, site/public/media, the sidebar) from the published set in site/published.toml; mise run site runs it first"
+description = "Write the research site's content from site/published.toml"
+tags = ["site"]
 # `python`, not `uv run`: site_prep.py imports only the standard library and the
 # repository's own Python package, so the Pages job must not sync a virtualenv's dev group.
 run = "python python/scripts/site_prep.py"
@@ -8,61 +9,70 @@ env = { PYTHONPATH = "{{config_root}}/python" }
 # Both tasks check the wasm-bindgen CLI on PATH against the Cargo.toml pin before invoking it
 # (python/stunt_reel/wasm_build.py, #2610); the player alone builds reproducibly.
 [wasm-plane]
-description = "[site] Build the web plane toy's WebAssembly (crates/stunt-plane-wasm) into site/src/wasm/plane; mise run site runs it first. Needs wasm-bindgen on PATH at the version Cargo.toml pins, which the task checks"
-depends = ["ensure"]
+description = "Build the web plane toy's WebAssembly"
+tags = ["site"]
+extends = "rust-build"
 # `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
 run = "python {{config_root}}/python/scripts/wasm_build.py --root {{config_root}} --package stunt-plane-wasm --wasm stunt_plane_wasm.wasm --out-dir site/src/wasm/plane"
-env = { CARGO_HOME = "{{vars.cargo_home}}", PYTHONPATH = "{{config_root}}/python" }
+env = { PYTHONPATH = "{{config_root}}/python" }
 
 [wasm-player]
-description = "[site] Build the film player's WebAssembly (crates/stunt-player-wasm) into site/src/wasm/player; mise run site runs it first. Needs wasm-bindgen on PATH at the version Cargo.toml pins, which the task checks; builds reproducibly (SOURCE_DATE_EPOCH from HEAD, checkout paths remapped)"
-depends = ["ensure"]
+description = "Build the film player's WebAssembly"
+tags = ["site"]
+extends = "rust-build"
 run = "python {{config_root}}/python/scripts/wasm_build.py --root {{config_root}} --package stunt-player-wasm --wasm stunt_player_wasm.wasm --out-dir site/src/wasm/player --reproducible"
-env = { CARGO_HOME = "{{vars.cargo_home}}", PYTHONPATH = "{{config_root}}/python" }
+env = { PYTHONPATH = "{{config_root}}/python" }
 
 [open-assets]
-description = "[site] Build the film player's open-assets zips (the files the open-model fit reads, licence- and hash-checked, with CREDITS.md: a base zip, the posed people's own zip fetched only for a film naming one, and per-pack order zips fetched only when the visitor orders the packs otherwise) into site/public/open and their manifest open-assets.json beside them; mise run site runs it first"
-depends = ["ensure"]
+description = "Build the film player's open-model asset zips"
+tags = ["site"]
+extends = "rust-build"
 # `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
 run = [
   "python python/scripts/open_assets.py --lazy people --out site/public/open --manifest site/public/open/open-assets.json",
 ]
-env = { CARGO_HOME = "{{vars.cargo_home}}", PYTHONPATH = "{{config_root}}/python" }
+env = { PYTHONPATH = "{{config_root}}/python" }
 
 [site]
-description = "[site] Build the research site into site/dist: mise run site-prep, open-assets, wasm-plane and wasm-player, then the site's own tests (mise run test-site) and Starlight, failing on a broken link or anchor; the Pages workflow deploys this build"
+description = "Build the research site into site/dist"
+tags = ["site"]
 depends = ["site-prep", "open-assets", "wasm-plane", "wasm-player"]
 dir = "{{config_root}}/site"
 run = ["bun install --frozen-lockfile", "bun test src", "bun run build"]
 
 [site-sbom]
-description = "[site] Write the Rust workspace's merged CycloneDX 1.6 JSON SBOM into the built site as site/dist/sbom.cdx.json (mise run site-sbom -- [OUT]); the Pages workflow calls it after mise run site (#2611)"
+description = "Write the Rust SBOM into the built site"
+tags = ["site"]
 hide = true
 # `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
 run = "python python/scripts/site_sbom.py"
 env = { PYTHONPATH = "{{config_root}}/python" }
 
 [player-release]
-description = "[site] Write the player release zip (site/dist/player/stunt-reel-player-<sha256[:16]>.zip) from the built site, rewritten to run from any static host and fetch the kit, catalogue and films from the remote base, and link the deployed player page at it (mise run player-release); the Pages workflow calls it after mise run site and before mise run site-checksums (#2428)"
+description = "Write the downloadable player zip into the built site"
+tags = ["site"]
 hide = true
 # `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
 run = "python python/scripts/player_release.py"
 env = { PYTHONPATH = "{{config_root}}/python" }
 
 [site-checksums]
-description = "[site] Write site/dist/SHA256SUMS covering every other file under site/dist in sha256sum format (mise run site-checksums -- [DIR]); the Pages workflow calls it after staging kit and films (#2611)"
+description = "Write SHA256SUMS for the built site"
+tags = ["site"]
 hide = true
 # `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
 run = "python python/scripts/site_checksums.py"
 env = { PYTHONPATH = "{{config_root}}/python" }
 
 [site-serve]
-description = "[site] Preview the research site at http://localhost:4321/stunt-reel/, after mise run site-prep, open-assets, wasm-plane and wasm-player"
+description = "Preview the research site from source with live reload"
+tags = ["site"]
 depends = ["site-prep", "open-assets", "wasm-plane", "wasm-player"]
 dir = "{{config_root}}/site"
 run = ["bun install --frozen-lockfile", "bun run dev"]
 
 [site-preview]
-description = "[site] Serve the built site/dist at http://localhost:4322/stunt-reel/, after mise run site; the site-dist entry in .claude/launch.json runs it"
+description = "Serve the built site/dist locally"
+tags = ["site"]
 dir = "{{config_root}}/site"
 run = "bun run preview --port 4322"

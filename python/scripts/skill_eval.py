@@ -110,7 +110,9 @@ def uncommitted_skill_files(root: Path) -> list[str]:
 
 def main(argv: list[str] | None = None) -> int:
     """Run the repetitions and print one line per run, then the total cost."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--skill", required=True)
     parser.add_argument("--model", required=True, choices=sorted(DEFAULT_BUDGET))
     parser.add_argument("--phase", required=True, choices=["baseline", "with"])

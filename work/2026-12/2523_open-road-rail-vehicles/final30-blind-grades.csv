@@ -1,28 +1,7 @@
 row,verdict,game,ours
-1,ok,flat wooden platform cart with thin push handle,flat cart with handle
-2,ok,"brown flying saucer, alien pilot, blue fins, red gun","alien saucer, twin red guns"
-3,ok,"red circus cage wagon, barred sides, ornate top",red barred cage wagon
-4,ok,motorcycle with rider in dark jacket and sunglasses,motorcycle with hunched rider
-5,ok,"blue and yellow open-wheel racing car, rear wing",blue-grey open-wheel racing car
-6,ok,"olive railcar, open roof flaps, long load inside",olive railcar carrying a missile
-7,ok,brown railway boxcar with side door,olive boxcar with side door
-8,ok,"dark red caboose, raised cupola, chimney",dark red caboose with cupola
-9,ok,"pinkish-grey railway passenger car, three windows",grey railway passenger car
-10,ok,"green streamlined diesel locomotive, yellow stripe",green and yellow diesel locomotive
-11,ok,"long low red dragster, exposed engine",dark red dragster
-12,ok,brown railway boxcar with side door,olive boxcar with side door
-13,ok,"blue and silver streamlined locomotive, red stripe",blue and silver streamlined locomotive
-14,ok,"plain olive railway freight car, peaked roof",plain olive freight car
-15,ok,"green open-wheel racing car, rear wing, red stripe",green open-wheel racing car
-16,ok,"blue-grey railway car, thin line along side",blue ribbed freight car
-17,ok,"brown railway passenger car, three windows",tan railway passenger car
-18,ok,"tan dragster, big rear wheels, wing, red trim",tan dragster with red wings
-19,ok,plain blue-grey railway freight car,plain grey freight car
-20,ok,"plain dark red caboose, raised cupola",dark red caboose with cupola
-21,ok,"brown flying saucer, alien pilot, blue fins, red gun","alien saucer, twin red guns"
-22,ok,"grey octagonal flying saucer, yellow top and four lights","grey saucer, yellow rim lights"
-23,ok,"long low blue dragster, exposed engine",blue and white dragster
-24,ok,"brown flying saucer, alien pilot, blue fins, red gun","alien saucer, twin red guns"
-25,ok,"blue-grey subway or passenger car, windows and doors",blue passenger rail car
-26,ok,"red caboose, raised end cab, blue windows","red caboose, cupola, blue windows"
-27,ok,blue-grey railway boxcar with side door,grey boxcar with side door
+1,ok,"blue and white police hatchback, roof light bar",black-and-white police wagon
+2,ok,"blue and white SWAT van, red roof light",black-and-white police van
+3,ok,"blue and white police sedan, roof light bar",black-and-white police sedan
+4,wrong-look,"grey-white stock car, big red 55, centre stripe","white car, red stripes, no number"
+5,ok,"red sports coupe, rear spoiler",red sports car with spoiler
+6,ok,"grey-green boxy SUV, rear spare wheel",green SUV

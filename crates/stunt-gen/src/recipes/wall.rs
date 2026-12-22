@@ -492,6 +492,7 @@ fn ruin_shell(bounds: Box3, style: Style, lawn: bool, budget: &mut Budget, m: &m
     };
     let base = if lawn {
         add_box(m, budget, bounds, [0.0, 0.0, 0.0], [1.0, 0.02, 1.0], LAWN);
+        m.ground(GroundKind::Grass, |c| c == LAWN.0);
         0.02
     } else {
         0.0

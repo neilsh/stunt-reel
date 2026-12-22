@@ -91,6 +91,7 @@ params = { kind = "footbridge" }
   Vary with `swatch::X.darker(..)`/`.lighter(..)` or row values.
   Add a role when a second recipe needs it.
   A level face below the eye in a water-ramp blue (entries 136-143) draws as rippling water in the modern look, so mark it with `Model::ground`: `GroundKind::Water` for water, `GroundKind::Plain` for paint ([ground](../open-models/README.md#ground)).
+  Mark painted ground (grass, sand, dirt, road, paving) the same way, with `Model::ground_swatches` where every face in those colours is ground.
 
 ## 5. Write the recipe
 

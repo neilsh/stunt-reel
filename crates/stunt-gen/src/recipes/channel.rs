@@ -9,6 +9,9 @@ use crate::recipes::building::{
     BuildingParams, MASSES, MASSES_FLOOR, Mass, build_masses, check_up_to,
 };
 
+/// The grass down the middle of a ditch.
+const DITCH_GRASS: Colour = Colour::hex(0x7c_9670);
+
 /// The channel recipe.
 #[derive(Clone, Copy, Debug)]
 pub struct Channel;
@@ -36,6 +39,7 @@ impl Recipe for Channel {
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
         build_masses(&design(p.kind), site, m);
+        m.ground(GroundKind::Grass, |c| c == DITCH_GRASS.0);
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {
@@ -46,7 +50,7 @@ impl Recipe for Channel {
 /// The design of `kind`: two shed-roofed banks sloping down to a low floor mass.
 fn design(kind: Kind) -> BuildingParams {
     let (brown, grass) = match kind {
-        Kind::Ditch => (Colour::hex(0x8c_5c3c), Colour::hex(0x7c_9670)),
+        Kind::Ditch => (Colour::hex(0x8c_5c3c), DITCH_GRASS),
     };
     let bank = |rect: [f32; 4], low: Side| Mass {
         rect,

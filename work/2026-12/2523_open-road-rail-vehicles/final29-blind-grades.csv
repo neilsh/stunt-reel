@@ -1,28 +1,7 @@
 row,verdict,game,ours
-1,ok,"dark red caboose, cupola near one end","red caboose, central cupola"
-2,ok,"olive green streamlined locomotive, yellow stripe","green locomotive, tan stripe"
-3,ok,"dark olive freight car, sloped roof edges",olive boxcar
-4,ok,"brown boxcar with centre door",plain khaki boxcar
-5,ok,"brown octagonal saucer, alien pilot, blue fins","brown saucer, green pilot, blue wings"
-6,ok,"brown octagonal saucer, alien pilot, blue fins","brown saucer, green pilot, blue wings"
-7,ok,"tan and red dragster with rear wing","tan dragster, red rear wing"
-8,ok,"green racing car, rear wing, red-white stripe",green open-wheel racing car
-9,ok,"grey octagonal flying saucer, yellow lights on top","grey saucer, yellow rim lights"
-10,ok,"beige railway passenger car, three windows",grey railway passenger car
-11,ok,"brown railway passenger car, three windows",tan railway passenger car
-12,ok,plain blue-grey boxcar,plain grey boxcar
-13,ok,"brown boxcar, dark centre door, small logo",olive boxcar with door
-14,ok,"blue and grey diesel locomotive, red stripe","blue locomotive, red stripe"
-15,ok,"short red caboose, blue windows, end cupola","red caboose, central cupola"
-16,ok,"flat wooden plank cart with thin handle",wooden cart with pull handle
-17,ok,"long low red dragster with exposed engine","dark red dragster, driver"
-18,ok,"motorcycle with rider in dark jacket and sunglasses",motorcycle with olive-clad rider
-19,ok,"plain dark red caboose, cupola near one end","red caboose, central cupola"
-20,ok,"brown octagonal saucer, alien pilot, blue fins","brown saucer, green pilot, blue wings"
-21,ok,"dark olive freight car, ridged top",olive boxcar with roof hatch
-22,ok,"blue-grey freight car with horizontal side seams","blue freight car, grey ribs"
-23,ok,"blue and yellow racing car, number 7","blue-grey racing car, tan wings"
-24,ok,"red circus cage wagon, bars, star crest","red circus cage wagon, bars"
-25,ok,"blue-grey boxcar with centre door",grey boxcar with centre door
-26,ok,"blue and grey subway car, windows and doors","blue passenger car, grey doors"
-27,ok,"long low blue dragster with exposed engine","blue-grey dragster, driver"
+1,ok,"grey-white stock car, red centre stripe, number 55","white race car, red stripes"
+2,ok,"blue and white police sedan, roof light bar",black and white police sedan
+3,ok,"green boxy station wagon or off-roader, rear spare wheel",green station wagon
+4,ok,"red sports coupe, sloping back, rear spoiler","red sports car, rear wing"
+5,ok,"blue and white SWAT van, red roof light","black and white police van"
+6,ok,"blue and white police station wagon, roof light bar",black and white police wagon

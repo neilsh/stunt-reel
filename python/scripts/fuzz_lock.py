@@ -55,7 +55,9 @@ def refresh(root: Path) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--check", action="store_true", help="check instead of rewriting")
     args = parser.parse_args(argv)
     return check(ROOT) if args.check else refresh(ROOT)

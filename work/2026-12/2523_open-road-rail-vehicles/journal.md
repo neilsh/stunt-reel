@@ -60,12 +60,12 @@ Neil's comments on the PR C sheet (2026-12-22), each a deliberate departure from
 - `0x416D`: the `0x416B` car with its roof doors open over a missile (`missile` feature, replacing `dome`); its prop box took the shape's true half-width, 0.55 (`data/open/shapes.csv`), from 0.37.
 
 No logo, lettering or number from any photo is modelled.
-Round 9 (not saved) graded five rows `wrong-look`, which added the swept saucer wings, `0x410A`'s door and roof flaps on the open car; round 10 (not saved) then graded the three finned saucers `too-close`, so the finned saucer became a sixteen-sided hull with a chrome rim, stub wings with upright tip fins, twin guns and thrusters, and `final30` graded it `ok`.
+Round 9 (not saved) graded five rows `wrong-look`, which added the swept saucer wings, `0x410A`'s door and roof flaps on the open car; round 10 (not saved) then graded the three finned saucers `too-close`, so the finned saucer became a sixteen-sided hull with a chrome rim, stub wings with upright tip fins, twin guns and thrusters, and `final33` graded it `ok`.
 
-Neil's later comments (2026-12-22), after `final30`:
+Neil's later comments (2026-12-22), after `final33`:
 
 - `0x401C`: after a carved circus wagon photo, with bars on all sides as Neil asked (corner figures, roof scrollwork, flags, spoked wheels).
 - `0x4170`: Neil asked for a better motorcycle and said it need not follow the game closely; now a red cruiser with a helmeted rider.
 
 Round 12 (not saved) graded the cart `too-close`; it took a steel rim, casters and an upright hoop handle.
-Round 13 (not saved) passed the cart and graded `0x416B`, `0x416D` and `0x4160` `too-close` and the two slab dragsters `wrong-look`, on designs rounds 10 to 12 had passed or barely changed; the box cars took ribs and `0x4160` portholes, the dragsters were left as Neil's photos have them, and `final31` graded all 27 `ok`.
+Round 13 (not saved) passed the cart and graded `0x416B`, `0x416D` and `0x4160` `too-close` and the two slab dragsters `wrong-look`, on designs rounds 10 to 12 had passed or barely changed; the box cars took ribs and `0x4160` portholes, the dragsters were left as Neil's photos have them, and `final34` graded all 27 `ok`.

@@ -235,6 +235,12 @@ pub(super) struct Cx {
 }
 
 impl Cx {
+    /// Whether the row is a patrol car: a trim paint and a light bar.
+    #[must_use]
+    pub(super) fn is_patrol(&self) -> bool {
+        self.has_trim && self.light_bar
+    }
+
     /// Whether the row names `feature`.
     #[must_use]
     pub(super) fn has(&self, feature: Feature) -> bool {
@@ -626,6 +632,10 @@ mod tests {
             recipe_case(
                 "monster-truck",
                 r#"{ kind = "monster_truck", paint = "blue", trim = "red", features = ["light_bar"] }"#,
+            ),
+            recipe_case(
+                "police-sedan",
+                r#"{ kind = "sedan", paint = "white", trim = "black", features = ["light_bar"] }"#,
             ),
             recipe_case(
                 "police-wagon",

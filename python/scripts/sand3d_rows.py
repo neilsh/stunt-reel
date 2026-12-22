@@ -203,7 +203,9 @@ def scaffold(family: str, ids: list[int]) -> int:
 
 def main(argv: list[str]) -> int:
     """The ``sand3d-rows`` command; the exit status."""
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--family", required=True, help="the family, such as car")
     parser.add_argument("--ids", help="comma-separated 0x-prefixed ids, such as 0x3E13")
     parser.add_argument("--list", action="store_true", help="print the family's ids, write nothing")
