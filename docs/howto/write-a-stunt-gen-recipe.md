@@ -1,6 +1,6 @@
 # Write a stunt-gen recipe family
 
-A family is one `Recipe` in `crates/stunt-gen/src/recipes/`, drawing every prop id of one kind (a bridge, a fence, a boat), and its `[[recipe]]` rows in its own file [`data/open/packs/stunt-gen/<recipe>.toml`](../../data/open/packs/stunt-gen/), one per id, ascending by id.
+A family is one `Recipe` in `crates/stunt-gen/src/recipes/`, drawing every prop id of one kind (a bridge, a fence or a vessel), and its `[[recipe]]` rows in its own file [`data/open/packs/stunt-gen/<recipe>.toml`](../../data/open/packs/stunt-gen/), one per id, ascending by id.
 This guide takes you from a family's ids to a merged pull request.
 The API is in [`crates/stunt-gen/README.md`](../../crates/stunt-gen/README.md) and the look rules are in [Open models](../open-models/README.md); this page is the order of work and what a plan must say.
 [`recipes/bin.rs`](../../crates/stunt-gen/src/recipes/bin.rs) is the worked example for a small family, [`recipes/bridge.rs`](../../crates/stunt-gen/src/recipes/bridge.rs) for a many-kind one, and [`recipes/building/`](../../crates/stunt-gen/src/recipes/building/mod.rs) for a kind-based one.
@@ -80,7 +80,7 @@ params = { kind = "footbridge" }
 ```
 
 - `id`, `recipe`, `params` are required; `seed` defaults to the id; `yaw` is 0 or 2 ([`prop_assets.rs`](../../crates/stunt-scene/src/prop_assets.rs) rejects odd turns).
-- A new family's `params` is `kind` (a snake_case enum of the family) plus, only where it needs them, `front`, `style` and `features`, all named by eye; `seed` stays a row field.
+- A new family's `params` uses `kind` (a snake_case enum of the family) and may add family-specific fields such as `front`, `style`, `features`, `paint` and `trim`, named and chosen by eye; `seed` stays a row field.
   The older `tree` recipe predates this and takes `species`, `lobes` and colours instead.
   A row never gives a piece's size or place.
 - Colours, counts and boxes are chosen by eye from the prop sheet, never read from the game shape.

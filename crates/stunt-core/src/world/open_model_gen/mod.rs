@@ -46,7 +46,6 @@ pub use letters::LETTER_NAMES;
 pub const GENERATORS: &[&str] = &[
     "balloon",
     "paraglider",
-    "boat",
     "bird",
     "camera_rig",
     "egg",
@@ -767,10 +766,7 @@ pub const GENERATORS: &[&str] = &[
     "flag:union:navy-white-red",
     "dock:basin",
     "dock:pier",
-    "dock:harbour",
-    "dock:harbour:blocks",
     "dock:basin:flat",
-    "dock:pier:flat",
 ];
 
 /// Gores around the balloon's envelope.
@@ -790,14 +786,6 @@ const RINGS: [(f32, f32); 8] = [
 
 /// Canopy cells across the paraglider's span.
 const CELLS: usize = 8;
-
-/// The boat hull's cross-sections along `z`, as `(z, bottom half-width, top half-width)`.
-const HULL_SECTIONS: [(f32, f32, f32); 4] = [
-    (0.00, 0.30, 0.45),
-    (0.60, 0.30, 0.48),
-    (0.85, 0.15, 0.35),
-    (1.00, 0.00, 0.02),
-];
 
 /// The bird's rings along `z`, as `(z, centre y, half-width, half-height)`.
 const BIRD_RINGS: [(f32, f32, f32, f32); 5] = [
@@ -973,7 +961,7 @@ pub fn generator_mesh(name: &str) -> Option<OpenModelMesh> {
         || name == "tower:chimney"
         || matches!(
             name,
-            "boat" | "balloon" | "paraglider" | "helicopter" | "helicopter:tandem" | "bird"
+            "balloon" | "paraglider" | "helicopter" | "helicopter:tandem" | "bird"
         )
     {
         mesh.corner_normals = crease_normals(&mesh, VEHICLE_CREASE_DEG);
@@ -993,7 +981,6 @@ fn generated_mesh(name: &str) -> Option<OpenModelMesh> {
         "blank" => Some(OpenModelMesh::default()),
         "balloon" => Some(balloon()),
         "paraglider" => Some(paraglider()),
-        "boat" => Some(boat()),
         "bird" => Some(bird()),
         "camera_rig" => Some(camera_rig()),
         "egg" => Some(egg()),
@@ -1119,27 +1106,6 @@ fn paraglider() -> OpenModelMesh {
 /// The paraglider canopy's centre height over cell `i`.
 fn canopy_height(i: usize) -> f32 {
     0.80 + 0.15 * (core::f32::consts::PI * (i as f32 + 0.5) / CELLS as f32).sin()
-}
-
-/// The boat as a cream-decked hull, a cabin and a roof, in a unit box.
-fn boat() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let rings = HULL_SECTIONS.map(hull_ring);
-    loft(&mut mesh, &rings, HULL, CREAM, HULL);
-    cuboid(&mut mesh, [0.25, 0.35, 0.15], [0.75, 0.75, 0.50], CREAM);
-    cuboid(&mut mesh, [0.24, 0.58, 0.20], [0.76, 0.66, 0.45], GLASS);
-    cuboid(&mut mesh, [0.22, 0.75, 0.12], [0.78, 0.80, 0.53], TAIL);
-    mesh
-}
-
-/// The four corners of a hull cross-section, counter-clockwise about `+z`.
-fn hull_ring((z, bottom, top): (f32, f32, f32)) -> [[f32; 3]; 4] {
-    [
-        [0.5 - bottom, 0.0, z],
-        [0.5 + bottom, 0.0, z],
-        [0.5 + top, 0.35, z],
-        [0.5 - top, 0.35, z],
-    ]
 }
 
 /// The bird as a lofted body with spread wings, a tail and a beak, in a unit box; both wings flap
