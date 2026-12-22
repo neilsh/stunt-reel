@@ -23,9 +23,9 @@ def _refuse(message: str) -> int:
     return 2
 
 
-def main(argv: list[str] | None = None, prog: str | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Write the stubbed archive; 0 when written, 2 when refused."""
-    parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("source", type=Path, metavar="IN.ALL", help="archive to read")
     parser.add_argument("-o", "--output", type=Path, required=True, help="archive to write")
     parser.add_argument(

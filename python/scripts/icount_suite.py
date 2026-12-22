@@ -2,7 +2,7 @@
 
 Usage::
 
-    mise run icount-suite -- --out work/2026-11/<issue>_<slug> \\
+    mise run icount -- --suite --out work/2026-11/<issue>_<slug> \\
         --baseline build/old --new build/new [--repeats 3] [--jobs 3]
 
 Runs ``mise run icount``'s counting (``python/scripts/icount.py``) on each span of :data:`SPANS`,

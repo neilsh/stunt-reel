@@ -3,8 +3,8 @@
 The skills speak in terms of canonical triage roles.
 This file maps those roles to the actual label strings used in this repo's issue tracker.
 Every name is prefixed — `status:`, `priority:`, `type:`, `env:`, `area:`, `model-tier:` or `model-context:` — and the canonical catalog (names, hex colors, descriptions) lives in [`python/scripts/labels.py`](../../python/scripts/labels.py).
-Run `mise run label-sync` (`-- --apply` to write) to synchronize GitHub repository labels with that catalog.
-Run `mise run label-audit` to report open issues whose labels drift from the invariants in this file and [issue-tracker.md](issue-tracker.md).
+Run `mise run labels -- sync` (`--apply` to write) to synchronize GitHub repository labels with that catalog.
+Run `mise run labels -- audit` to report open issues whose labels drift from the invariants in this file and [issue-tracker.md](issue-tracker.md).
 
 Priority claims the warm urgency arc at high saturation (`#B60205` red, `#D93F0B` orange, `#DBAB09` amber) plus muted gray (`#6E7781`) for low intensity.
 Every other prefix carries one muted color in the cool band (`status:` steel blue `#4A7BB5`, `type:` muted violet `#7A63B5`, `env:` muted teal `#3B867C`, `area:` sage green `#4E8A5C`, `model-tier:` slate teal `#4C8A9E`, `model-context:` orchid `#8A5FA8`), so high visual urgency belongs exclusively to `priority:`.
@@ -69,7 +69,7 @@ The older `type:tooling` label is retired in favor of `area:tooling` and `area:a
 | --- | --- |
 | `type:research` | Done when a `research/` note answers the question; no code fix required; the closing comment links the note |
 | `type:fidelity` | Visual parity change following [`improving-render-parity`](../../.agents/skills/improving-render-parity/SKILL.md); avoid running or merging two repinning PRs concurrently; a change only to the diagnostic look is not one, since it has no parity score |
-| `type:perf` | Performance change requiring A/B timing (`mise run ab`, which refuses concurrent `stuntreel`/`cargo` runs) and output equivalence; a CPU-side instruction-count change may gate on `mise run icount` while iterating, and a cloud session's CPU-side perf change runs the standard three-span `mise run icount-suite`, with `ab` kept for final confirmation and for memory, cache and parallelism changes and the GPU ([how-to](../howto/count-a-renders-instructions.md)) |
+| `type:perf` | Performance change requiring A/B timing (`mise run ab`, which refuses concurrent `stuntreel`/`cargo` runs) and output equivalence; a CPU-side instruction-count change may gate on `mise run icount` while iterating, and a cloud session's CPU-side perf change runs the standard three-span `mise run icount -- --suite`, with `ab` kept for final confirmation and for memory, cache and parallelism changes and the GPU ([how-to](../howto/count-a-renders-instructions.md)) |
 | `type:tracking` | A parent with no work of its own: done when every sub-issue is closed |
 
 A `type:tracking` parent carries no state, `area:`, `env:`, `model-` or other `type:` label, since its sub-issues carry those for the work; the only other label it may carry is a `priority:` the owner sets.
@@ -124,7 +124,7 @@ A model label says what capability an issue's implementation needs, never a mode
 | `model-context:wide` | The material will not fit a small context window |
 
 A planned issue other than a `type:tracking` parent carries exactly one `model-tier:` label, and `model-context:wide` is optional beside any tier.
-`mise run label-audit` reports a second tier but not a missing one, so a writer swaps the tier (removes the old label, adds the new one) and never adds a second.
+`mise run labels -- audit` reports a second tier but not a missing one, so a writer swaps the tier (removes the old label, adds the new one) and never adds a second.
 Later `model-context:` values (such as `visual`, for work that reads frames) join when a routable model lacks the capability.
 
 Both prefixes are set only once a plan or an Agent Brief exists, so they stay unset when filing and on `status:needs-triage`, `status:needs-info` and `status:needs-plan` issues; a tier found on a `status:needs-plan` issue is ignored and the planner confirms or replaces it.
