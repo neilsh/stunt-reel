@@ -113,12 +113,12 @@ recipe = "stadium"
 yaw = 0
 params = { kind = "side_stand", style = "rust", front = "w", features = ["press_box"] }
 
-# football stadium, north end stand: low back, press box
+# football stadium, north end stand: low back, press box with masts
 [[recipe]]
 id = 0x037A
 recipe = "stadium"
 yaw = 0
-params = { kind = "end_stand", style = "rust", front = "s", features = ["low_back", "press_box", "doorway"] }
+params = { kind = "end_stand", style = "rust", front = "s", features = ["low_back", "press_box", "masts", "doorway"] }
 
 # football stadium, south end stand
 [[recipe]]
@@ -141,7 +141,7 @@ recipe = "stadium"
 yaw = 0
 params = { kind = "side_stand", style = "rust", front = "w" }
 
-# far version of 0x037A, keeping its press box
+# far version of 0x037A, keeping its press box but not the masts
 [[recipe]]
 id = 0x0382
 recipe = "stadium"

@@ -71,8 +71,11 @@ pub enum Feature {
     Bare,
     /// Two struts bracing a light tower's pole.
     Supports,
-    /// A side stand's glazed press gallery, or an end stand's press box with two masts.
+    /// A side stand's glazed press gallery, or an end stand's press box.
     PressBox,
+    /// Two masts on an end stand's press box, to the top of the box, its wings stopping below
+    /// them.
+    Masts,
     /// Dark openings: a door in a side stand's outer back wall; gates in an end stand's, or,
     /// where its back is low, a player tunnel in a pale wall facing the field.
     Doorway,
@@ -204,7 +207,12 @@ impl Recipe for Stadium {
             Kind::Stand => &[],
             Kind::LightTower => &[Feature::Supports],
             Kind::SideStand => &[Feature::PressBox, Feature::Doorway],
-            Kind::EndStand => &[Feature::PressBox, Feature::LowBack, Feature::Doorway],
+            Kind::EndStand => &[
+                Feature::PressBox,
+                Feature::Masts,
+                Feature::LowBack,
+                Feature::Doorway,
+            ],
         };
         for feature in &p.features {
             if !allowed.contains(feature) {
@@ -221,6 +229,9 @@ impl Recipe for Stadium {
             return Err(RecipeError::invalid(
                 "a bowl paints a pitch or a diamond, not both",
             ));
+        }
+        if has(&p.features, Feature::Masts) && !has(&p.features, Feature::PressBox) {
+            return Err(RecipeError::invalid("masts stand on a press box"));
         }
         Ok(())
     }
@@ -1780,8 +1791,9 @@ fn end_stand(
     let plan = Plan::of_box(bounds, front);
     let low_back = has(&p.features, Feature::LowBack);
     let press = has(&p.features, Feature::PressBox);
-    // With a press box its masts reach the top of the box, so the wings stop below it.
-    let wing = if press { 0.94 } else { 1.0 };
+    let masts = has(&p.features, Feature::Masts);
+    // Masts reach the top of the box, so the wings stop below it.
+    let wing = if masts { 0.94 } else { 1.0 };
     let banks = end_banks(low_back, wing);
     // Three rows of seats behind the floor where the budget covers them and the wall, else two.
     let pieces = |rows: usize| 12 * (banks.len() * (rows + 1) + 1);
@@ -1861,10 +1873,13 @@ fn end_stand(
         );
     }
 
-    // 3. The press box on the back wall, and its two masts.
+    // 3. The press box on the back wall, and any masts.
     if press {
         let on = if low_back { 0.5 * wing } else { wing - 0.3 };
         press_box(plan, on, painted, height, &mut hairs, budget, m);
+        if masts {
+            press_masts(plan, on, painted, height, budget, m);
+        }
     }
 
     // 4. A pale walkway along the front of each row, the outermost first.
@@ -1947,8 +1962,8 @@ fn end_doors(
     doors
 }
 
-/// The end stand's press box standing at height share `on` at the back: pale body, glass,
-/// roof, and two masts to the top of the box.
+/// The end stand's press box standing at height share `on` at the back: pale body, glass
+/// and roof.
 fn press_box(
     plan: Plan,
     on: f32,
@@ -1988,6 +2003,18 @@ fn press_box(
         painted.concrete.darker(0.35),
     ));
     add(m, budget, body);
+}
+
+/// The two masts from the roof of the press box standing at height share `on` to the top of
+/// the box.
+fn press_masts(
+    plan: Plan,
+    on: f32,
+    painted: Roles,
+    height: f32,
+    budget: &mut Budget,
+    m: &mut Model,
+) {
     let mut masts = Model::new();
     for across in [0.44, 0.56] {
         let foot = plan.point(across, 0.09, on + 0.22, height);
@@ -2050,7 +2077,7 @@ mod tests {
         r#"{ kind = "side_stand", style = "rust", front = "e", features = ["doorway"] }"#;
     const SIDE_ROW: &str = r#"{ kind = "side_stand", style = "rust", front = "w" }"#;
     /// Its end stands.
-    const END_LOW_PRESS_ROW: &str = r#"{ kind = "end_stand", style = "rust", front = "s", features = ["low_back", "press_box", "doorway"] }"#;
+    const END_LOW_PRESS_ROW: &str = r#"{ kind = "end_stand", style = "rust", front = "s", features = ["low_back", "press_box", "masts", "doorway"] }"#;
     const END_LOW_PRESS_FAR_ROW: &str = r#"{ kind = "end_stand", style = "rust", front = "s", features = ["low_back", "press_box"] }"#;
     const END_LOW_ROW: &str =
         r#"{ kind = "end_stand", style = "rust", front = "s", features = ["low_back"] }"#;
@@ -2128,12 +2155,50 @@ mod tests {
             assert!((wings - 1.0).abs() < 1e-3, "wings at {wings}");
             assert!((back - 0.5).abs() < 1e-2, "back at {back}");
         }
-        // With a press box the wings stop short of the masts, which reach the top.
+        // A press box alone leaves the wings at the top of the box.
         let corners = end_shares(Side::S, &[Feature::LowBack, Feature::PressBox], 950);
+        let wings = highest(&corners, |c| (c[1] - 0.5).abs() > 0.3);
+        assert!((wings - 1.0).abs() < 1e-3, "wings at {wings}");
+        // With masts the wings stop short of them, and they reach the top.
+        let features = [Feature::LowBack, Feature::PressBox, Feature::Masts];
+        let corners = end_shares(Side::S, &features, 950);
         let wings = highest(&corners, |c| (c[1] - 0.5).abs() > 0.3);
         let middle = highest(&corners, |c| c[0] < 0.15 && (c[1] - 0.5).abs() < 0.15);
         assert!((wings - 0.94).abs() < 1e-3, "wings at {wings}");
         assert!((middle - 1.0).abs() < 1e-3, "masts at {middle}");
+    }
+
+    /// The stands meet, and the near end switches to its far rows, at one rim height.
+    #[test]
+    fn every_stand_row_has_its_rim_level_in_metres() {
+        let pack: toml::Value = toml::from_str(include_str!(
+            "../../../../data/open/packs/stunt-gen/stadium.toml"
+        ))
+        .unwrap();
+        let shapes = include_str!("../../../../data/open/shapes.csv");
+        let rows = pack.get("recipe").and_then(toml::Value::as_array).unwrap();
+        let mut seen = 0;
+        for row in rows {
+            let params: Params = row.get("params").cloned().unwrap().try_into().unwrap();
+            if !matches!(params.kind, Kind::SideStand | Kind::EndStand) {
+                continue;
+            }
+            let id = row.get("id").and_then(toml::Value::as_integer).unwrap();
+            let key = format!("0x{id:04X},");
+            let line = shapes.lines().find(|l| l.starts_with(&key)).unwrap();
+            let cells: Vec<&str> = line.split(',').collect();
+            let num = |i: usize| cells.get(i).and_then(|c| c.parse::<f32>().ok()).unwrap();
+            let size = [num(5) - num(2), num(6) - num(3), num(7) - num(4)];
+            let tris = cells.get(15).and_then(|c| c.parse().ok()).unwrap();
+            let near = cells.get(16).and_then(|c| c.parse().ok()).unwrap();
+            let front = params.front.unwrap();
+            let mesh = exact_mesh(&params, &site(size, budget(tris, near)));
+            let rim = highest(&shares(&mesh, size, front), |c| (c[1] - 0.5).abs() > 0.3);
+            let metres = rim * size[1];
+            assert!((metres - 15.0).abs() < 0.05, "{key} rim at {metres} m");
+            seen += 1;
+        }
+        assert_eq!(seen, 10);
     }
 
     #[test]
@@ -2213,11 +2278,15 @@ mod tests {
             (Kind::SideStand, Feature::LowBack),
             (Kind::EndStand, Feature::Supports),
             (Kind::Bowl, Feature::PressBox),
+            (Kind::SideStand, Feature::Masts),
         ] {
             let mut params = plain(kind, Side::S);
             params.features = vec![refused];
             assert!(Stadium::check(&params).is_err(), "{kind:?} {refused:?}");
         }
+        let mut params = plain(Kind::EndStand, Side::S);
+        params.features = vec![Feature::Masts];
+        assert!(Stadium::check(&params).is_err(), "masts with no press box");
     }
 
     #[test]
