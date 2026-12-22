@@ -155,7 +155,7 @@ pub enum Kind {
     Parthenon,
     /// Dodger Stadium, Chavez Ravine, Los Angeles (opened 1962, Emil Praeger): tiered decks
     /// curving round home plate and out along both foul lines, an elevator tower behind home,
-    /// and single-deck outfield pavilions in left and right field under wavy roofs, each with a
+    /// and outfield pavilions in left and right field under wavy roofs, each with a
     /// hexagonal scoreboard above; the seats in the 1962 colours of yellow, light orange,
     /// turquoise and sky blue.
     /// Which level takes which colour, and the dimensions fitted to the box, are our choice.
