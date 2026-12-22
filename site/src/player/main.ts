@@ -7,6 +7,7 @@ import { Library } from "./library/dialog";
 import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
 import type { FitReply, FitRequest, FitZip } from "./fit-worker.ts";
 import { FpsMeter, formatFps } from "./fps";
+import { inspectorPanel, type Inspection, type RowLink } from "./inspector";
 import { effectiveOrder, FitGeneration, orderZipsToFetch, zipsToFetch, type LazyZip, type OrderZip } from "./lazy-packs";
 import { limiter, Music } from "./music";
 import { isDefaultPacks, movePack, readPacks, serializePacks, setKept, type PackSetting } from "./packs";
@@ -537,6 +538,7 @@ function takeOpenModels(bytes: Uint8Array) {
   if (wasmMemory) stats.pageHeapBytes = wasmMemory.buffer.byteLength;
   openState = "ready";
   syncShapes();
+  closeInspector(); // the panel's rows are the old models'
   // The chosen film and shapes load afresh: the waiting choice may not be the film playing.
   if (waitingForModels) void load();
 }
@@ -625,6 +627,7 @@ function startFit(fresh: LazyZip[] = [], reorder = false) {
       if (reorder && !waitingForModels && openState === "ready" && player.on_open_models()) {
         try {
           player.reload_keeping_time();
+          closeInspector(); // the new scene's objects are not the old one's
           say("The open models follow the new pack order.");
         } catch (error) {
           say(`Could not redraw the film with the new pack order: ${error}`, true);
@@ -801,6 +804,7 @@ function changeQuality() {
     return;
   }
   quality = value;
+  closeInspector(); // the new scene's objects are not the old one's
   try {
     localStorage.setItem(QUALITY_KEY, value);
   } catch {
@@ -931,13 +935,23 @@ function wireSteering() {
   });
 }
 
-/** What `Player.pick` returns, as JSON. */
-interface Inspection {
-  shape: string;
-  archive: string;
-  role: string;
-  placements: number;
-  rect: [number, number, number, number];
+/** Fills the panel's link `id` with `row`; with no address it reads as plain text. */
+function showRow(id: string, row: RowLink) {
+  const link = $<HTMLAnchorElement>(id);
+  link.textContent = row.text;
+  if (row.href) link.href = row.href;
+  else link.removeAttribute("href");
+}
+
+/** Fills the panel's rows about the open model of `picked` (#2280). */
+function showOpenModel(picked: Inspection) {
+  const panel = inspectorPanel(picked, openState === "failed", document.body.dataset.revision ?? "");
+  $("inspect-films").textContent = panel.films;
+  $("inspect-films").title = panel.filmsTitle;
+  $("inspect-model").textContent = panel.model;
+  showRow("inspect-row", panel.row);
+  $("inspect-via-term").hidden = $("inspect-via-value").hidden = !panel.via;
+  if (panel.via) showRow("inspect-via", panel.via);
 }
 
 /** Puts the dashed box at `rect` (canvas CSS pixels), or hides it. */
@@ -977,6 +991,7 @@ function wireInspector() {
     $("inspect-archive").textContent = picked.archive;
     $("inspect-role").textContent = picked.role;
     $("inspect-placements").textContent = String(picked.placements);
+    showOpenModel(picked);
     inspector.hidden = false;
     placePickBox(picked.rect);
   });

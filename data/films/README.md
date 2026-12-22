@@ -15,6 +15,10 @@ The site build turns these files into the library's catalogue, `films/catalogue-
 
 Rerun `mise run film-catalogue` after the corpus, `sources.toml`, `loads.csv`, `data/open/shapes.csv` or the open-model audit's verdicts change.
 
+Then run `mise run films-create`, which rewrites `data/open/shapes.csv`'s `films_create` column, the count the web player's `?debug` inspector shows (#2280); a test fails while the column and `catalogue.csv` disagree.
+The count is taken over every catalogue row, hosted or not (407 today).
+`shapes` lists only ids that `shapes.csv` held when the catalogue was written, so a newly added id's count reads 0, and is stale, until `film-catalogue` has run again.
+
 ## Catalogue columns
 
 | Column | Meaning |

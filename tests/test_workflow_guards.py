@@ -99,6 +99,12 @@ def test_pages_pace_token_is_main_only() -> None:
     assert _MAIN in line.group(1)
 
 
+def test_pages_site_build_names_the_head_commit() -> None:
+    """The player's inspector links tables at PUBLIC_COMMIT_SHA, the pull request's head."""
+    step = PAGES.split("- run: mise run site\n", 1)[1].split("\n      - ", 1)[0]
+    assert "PUBLIC_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}" in step
+
+
 def test_pages_check_films_job_runs_only_on_main() -> None:
     check = _job(PAGES, "check-films")
     assert _job_if(check) == _MAIN, "check-films's R2 job is guarded to main"
