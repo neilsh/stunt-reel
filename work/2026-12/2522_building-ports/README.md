@@ -39,6 +39,9 @@ Local current evidence is under `build/scratch/2522/`: `revised-samples-v2.png`,
 The 0x02CE tower render used a temporary local row that was reverted; 0x02CE remains unbound pending sample approval.
 The earlier film-frame comparisons are stale and are not current evidence.
 The other 29 rows and the generator and asset retirements follow Neil's sample approval.
+Neil [approved the samples](https://github.com/neilsh/stunt-reel/issues/2522#issuecomment-7906185076) at `a99c4df6`; the two later refinements still need his go.
+Review at `c26e3135` found that the windowless-mass rule redrew 96 existing rows; it now applies only to masses a design marks `blank`.
+Before binding `0x02CE`: its tower stands flush with the peak on two sides in another colour, which would z-fight.
 The full-port round requires a fresh Opus blind grade.
 
 `mise run check -- --step-timeout 600` passes 11/11 steps on the combined sample revisions.
