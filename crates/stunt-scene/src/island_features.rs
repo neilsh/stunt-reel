@@ -254,8 +254,8 @@ impl OpenModels {
 /// Parses `shapes.csv` (header `id,res,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,...`).
 ///
 /// # Errors
-/// A required column is absent, a row ends before one, a row's id, bounds, lift, `tris` or
-/// `near` number does not parse, or its box's `min` exceeds its `max`.
+/// A required column is absent, a row ends before one, a row's id, bounds, lift,
+/// `films_create`, `tris` or `near` number does not parse, or its box's `min` exceeds its `max`.
 pub fn parse_shapes(text: &str) -> Result<Vec<ShapeRow>, LoadError> {
     let mut lines = text.lines();
     let header: Vec<&str> = lines.next().unwrap_or_default().split(',').collect();

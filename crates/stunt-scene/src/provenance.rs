@@ -16,13 +16,13 @@ pub struct RowRef {
 /// What draws a shape's open model.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Origin {
-    /// The winning pack, `generated`, or empty for a wireframe, catch-all box or hill.
+    /// The winning pack, `generated`, or empty for sprite cels, a wireframe, catch-all box or hill.
     pub pack: String,
-    /// The winning row.
+    /// The winning row; for sprite cels, the row the built-in sprite table overrides.
     pub row: RowRef,
     /// The `[[composite]]` or `planes.toml` row that `row` leads to.
     pub via: Option<RowRef>,
-    /// The model path, recipe, generator or box kind.
+    /// The model path, recipe, generator, box kind, `sprite cels` or `hill`.
     pub draws: String,
 }
 
