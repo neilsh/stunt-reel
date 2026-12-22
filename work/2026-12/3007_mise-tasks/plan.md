@@ -18,7 +18,7 @@ The counts here are of `mise.toml` at `054f780`; no commit up to the base change
 Throwaway copies on Linux, mise 2026.12.11.
 
 - **Split plus template**: `mise tasks ls --hidden --json` gave the same 161 tasks apart from the source fields and the order of `doc`'s environment variables. In the full Python suite 31 tests in 13 files failed, each of which passes on the base; the failures come from reading tasks out of `mise.toml` directly.
-- **Name quiz**: 40 requests written from descriptions with the names hidden, answered by Haiku agents. Names only, three runs each: 88 of 120 with today's names, 92 of 120 with a full `family:name` scheme. With descriptions, one run each: 40 of 40 and 38 of 40. So the full scheme was not adopted.
+- **Name quiz**: 40 requests written from descriptions with the names hidden, answered by Haiku agents. [`quiz/`](quiz/prompt.md) has the prompt, names and answers. Names only, three runs each: 88 of 120 with today's names, 92 of 120 with a full `family:name` scheme. With descriptions, one run each: 40 of 40 and 38 of 40. So the full scheme was not adopted.
 - **CI time**: the split saves at most about 10 s a job, judged from two logs. It is not a reason for the split.
 
 ## PR 1: hide and drop (light)
@@ -45,6 +45,7 @@ The old scripts stay as modules, because some are run by path: `python/stunt_ree
 
 - `film:archive` and `exe:scene` depend on `ensure` and set `CARGO_HOME`, since at least one subcommand of each builds Rust.
 - `shape-catalog` stays out of PR 4: it builds Rust and writes to the data root, while the other three write committed tables.
+- `icount --suite` adds `icount-suite`'s `--baseline`, `--new` and `--jobs`, keeps the flags both tools take (`--out`, `--repeats`, `--data-root`), and refuses `icount`'s other flags, such as `--variant`, `--span`, `--film` and `--all`.
 - `labels` is one clear word, so it takes no family. Its script needs another file name, such as `label_tool.py`: `python/scripts/labels.py` is the label catalogue.
 - `capture_run.py` prints `mise run {task}` with the name `make_all.py` passes it (`task="make-all"`). PR 2 changes that string, which no text scan for `mise run make-all` finds.
 
@@ -55,10 +56,10 @@ With PR 1, 161 tasks become 148 without counting wrappers, and the visible list 
 - Move the tasks to `mise-tasks/<area>.toml`, 13 files: `gate`, `test`, `session`, `worktree`, `work`, `docs`, `site`, `parity`, `perf`, `capture`, `film`, `exe`, `model`, plus `old-names.toml` for the hidden wrappers. The area of each task is the `file_and_tag` column of `names.csv` beside this plan; the merged tasks go to `film` (`film:archive`), `exe` (`exe:scene`), `model` (`shape:tables`), `work` (`labels`) and `capture` (`capture:pin`). Mise finds the folder without configuration; its files hold tables named `[name]`, with no `tasks.` prefix.
 - Compare the tasks before and after in two ways, and put both results in the PR: `mise tasks ls --hidden --json` without its source fields, and the parsed TOML tables, old `[tasks]` against the union of the new files. The JSON omits `run_windows`, which the two SessionStart hook tasks use.
 - In a worktree nested in the primary checkout, mise also lists the primary's tasks. Run mise with `MISE_CEILING_PATHS` set to the checkout's parent, in the comparison and the loader.
-- Add a loader in `python/stunt_reel/` that returns the tasks from `mise tasks ls --hidden --json`, cached for the test session, and move `task_help.py` and the 13 test files to it. It turns the JSON's `env` list into a dict and a one-item `run` list into a string, which the tests index today. It runs mise with the checkout trusted, and reports a missing mise by name.
+- Add a loader in `python/stunt_reel/` that returns the tasks from `mise tasks ls --hidden --json`, cached for the test session, and move `task_help.py` and the 13 test files to it. `mise run help` drops `--file`, which reads a single TOML file; its tests pass the tasks in directly. It turns the JSON's `env` list into a dict and a one-item `run` list into a string, which the tests index today. It runs mise with the checkout trusted, and reports a missing mise by name.
 - Add `mise-tasks/` to `GPU_INPUTS` in `gate.py` and to the path filter in `pages.yml`. The gate already classifies the new files as `other`, which runs everything.
 - Comments above a task move with it.
-- Correct the places that say the tasks live in `mise.toml`: the Project Setup row of `AGENTS.md` (5 bytes under its limit), `prek.toml` and the `gate.py` docstring.
+- Correct the places that say the tasks live in `mise.toml`: the Project Setup row of `AGENTS.md` (5 bytes under its limit), `docs/harness-setup.md`, `docs/quality-gate.md`, `docs/windows-acl.md`, `prek.toml`, the `tests/test_prek_config.py` docstring, and the docstring and comments of `gate.py`. Search live files for `mise.toml` for others.
 
 ## PR 7: consistent flags (medium)
 
@@ -81,16 +82,17 @@ The new spelling is added, the old one stays as an argparse alias, and `--help` 
 - In `ab` and `icount` a name also picks that film's default `--all`. Today `--all` defaults to LOCATION's archive whatever the film is.
 - `composite-video --film` keeps taking a name only, since it needs the film's reference capture. A path exits 2 and says so.
 - `--game` wins over `--game-root` because the `stuntreel` subcommands and `superset-all` already use it. The proposal had this the other way round.
+- `bake-people` forwards its arguments to `tools/bake-people/pose_people.py`, which reads `--only` from `argv` by hand, so that file accepts both spellings.
 - `letter-glbs --only` takes characters, neither films nor ids, so it stays. So do `sound-catalogue --only` and the `--force` of `reap`, `dosbox-x-build` and `parity-probe`.
 - Argparse accepts unique prefixes, so check that no new flag makes an abbreviation used in the repository ambiguous.
 
 ## PR 8: tags, template and descriptions (medium)
 
-- Give each task one tag equal to its file's name, and a test that they match. Drop the `[group]` prefix. `mise run help` groups by tag and keeps its options.
+- Give each task one tag equal to its file's name, and a test that they match. Drop the `[group]` prefix. `mise run help` groups by tag and keeps `--group` and `--hidden`.
 - Set `min_version` to 2026.11.2, which tags need.
 - Add the `rust-build` template (`depends = ["ensure"]` and `CARGO_HOME`) in `mise.toml`, and use it for each task that has both settings. Compare the resolved task list as in PR 6.
 - Cut each description to one sentence. Usage goes to the script's `--help`, checked to hold it before it is cut. `docs/tasks.md` keeps only what neither says.
-- Write clearer descriptions for the five tasks missed in all three runs under both lists of names: `icount`, `parity`, `parity-bench`, `commit-msg-check`, `bake-sand3d`. Repeat the quiz with descriptions from [`quiz/`](quiz/requests.md) (`key.json` holds the answers, in order). Map the answers of merged tasks to their new names, and replace the request for `commit-msg-check`, which is hidden by then. The target is no wrong answer.
+- Write clearer descriptions for the five tasks missed in all three runs under both lists of names: `icount`, `parity`, `parity-bench`, `commit-msg-check`, `bake-sand3d`. Repeat the quiz with descriptions from [`quiz/`](quiz/requests.md) (`answers.csv` holds the right task for each). Map the answers of merged tasks to their new names, and replace the request for `commit-msg-check`, which is hidden by then. The target is no wrong answer.
 
 ## PR 9: renames and the reference check (medium)
 
