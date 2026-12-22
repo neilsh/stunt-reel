@@ -1,12 +1,13 @@
-"""Write STUNT.EXE flight-test `.SET` variants of one set that change a subject and an object prop.
+r"""Write STUNT.EXE flight-test `.SET` variants of one set that change a subject and an object prop.
 
 Usage::
 
-    mise exec -- uv run python python/scripts/flight_sets.py \
-        [--set S] [--subject N] [--object N] [--out DIR]
+    mise exec -- env CARGO_HOME=<primary checkout>/.cache/cargo \
+        uv run python python/scripts/flight_sets.py [--set S] [--subject N] [--object N] [--out DIR]
 
-It builds the release binary, so set ``CARGO_HOME`` to the primary checkout's ``.cache/cargo``
-first, or cargo builds a second copy of each dependency (ADR 0030).
+It builds the release binary, and without that ``CARGO_HOME`` cargo builds a second copy of each
+dependency (ADR 0030). Set it inside ``mise exec``, not for mise itself (ADR 0013).
+On Windows, ``env`` needs Git Bash.
 The fields follow `research/stunt-exe/sets.md` § 7.1.
 """
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Sync the owner's project board's Status and Priority fields from each issue's labels and state.
+r"""Sync the owner's project board's Status and Priority fields from each issue's labels and state.
 
 The board is the owner's dashboard; labels stay the source of truth
 (``docs/agents/issue-tracker.md``). For each issue this adds it to the project, unarchives it if
