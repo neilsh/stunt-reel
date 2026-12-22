@@ -1228,7 +1228,7 @@ pub(super) fn towed_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
     }
 }
 
-/// An older cannon with a thick breech, spoked wheels and wooden trail.
+/// An older cannon with a thick breech, solid dark wheels and wooden trail.
 pub(super) fn cannon(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, trim) = colours(p);
     let wheel = Wheel::for_detail(0.23 * b.height(), 0.11 * b.width(), 0.48, site.detail());
@@ -1239,29 +1239,8 @@ pub(super) fn cannon(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
         let centre = [x, y, z];
         m.try_add(
             budget,
-            wheel::wheel(centre, wheel, side, swatch::BLACK, trim),
+            wheel::wheel(centre, wheel, side, swatch::BLACK, trim.darker(0.62)),
         );
-        let face_x = if side == Side::W {
-            x - wheel.width / 2.0
-        } else {
-            x + wheel.width / 2.0
-        };
-        for spoke in 0..8 {
-            let angle = std::f32::consts::TAU * spoke as f32 / 8.0;
-            let end_y = y + wheel.radius * angle.sin();
-            let end_z = z + wheel.radius * angle.cos();
-            let a = [
-                (face_x - b.min()[0]) / b.width(),
-                (y - b.min()[1]) / b.height(),
-                (z - b.min()[2]) / b.length(),
-            ];
-            let end = [
-                (face_x - b.min()[0]) / b.width(),
-                (end_y - b.min()[1]) / b.height(),
-                (end_z - b.min()[2]) / b.length(),
-            ];
-            share_rod(m, budget, site, b, [a, end], 0.008 * b.height(), trim);
-        }
     }
     share_rod(
         m,
@@ -1295,7 +1274,7 @@ pub(super) fn cannon(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
         site,
         b,
         [[0.5, 0.54, 0.52], [0.5, 0.57, 0.98]],
-        0.032 * b.width(),
+        0.05 * b.width(),
         paint,
     );
 }

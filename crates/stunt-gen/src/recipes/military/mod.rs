@@ -38,7 +38,7 @@ pub enum Kind {
     SpGun,
     /// A field gun on a split trail and two wheels.
     TowedGun,
-    /// An older wheeled cannon with spoked wheels and wooden trail.
+    /// An older wheeled cannon with solid dark wheels and wooden trail.
     Cannon,
     /// A launcher truck: a low cab-over chassis carrying a hinged rocket rack.
     LauncherTruck,
