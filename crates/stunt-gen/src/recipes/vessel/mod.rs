@@ -402,9 +402,9 @@ mod tests {
                 .flat_map(|((corners, _), _)| corners.iter().map(|p| p[1]))
                 .fold(f32::NEG_INFINITY, f32::max)
         };
-        // The hull's deck stands at 0.28 of the box or lower under the pad.
+        // The fit stretches the model, so the deck under the pad stands near y 2.11 of 6.
         assert!(
-            top_of(pink) > 0.29 * 6.0,
+            top_of(pink) > 2.15,
             "the marking is buried: {}",
             top_of(pink)
         );

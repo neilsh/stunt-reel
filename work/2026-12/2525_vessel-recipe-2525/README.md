@@ -29,10 +29,12 @@ Blind sheets (`mise run blind-sheet -- draw --tile 160`) over all 17 ids, each r
 - Round 2: 16 ok, 0x3E26 `wrong-look` (read as a ferry).
 - 0x3E26 gained a grey-green hull and a lower, darker bridge without portholes.
 - Round 3: 17 ok.
+- Round 4, after the PR review fixes below (at `27a3fa2`): 17 ok.
+- Neil's go on the rows is recorded on [#2525](https://github.com/neilsh/stunt-reel/issues/2525#issuecomment-7932047690).
 
 ## Result
 
 The full `mise run check` passed 11 of 11 steps in a cloud container on 2026-12-22, including the Python tests that had failed on Windows.
 An all-corpus `open-model-score` run did not finish on Windows (487 of 529 films loaded in about 2h18m), and neither the plan nor the recipe how-to asks for it.
-Against `main` at `8ef61d8` in the same container, the base zip was 3.3% smaller, placed island triangles were unchanged and the native and wasm fit timings overlapped.
+At `7976029`, against `main` at `8ef61d8` in the same container, the base zip was 3.3% smaller, placed island triangles were unchanged and the native and wasm fit timings overlapped.
 The PR's review then found the warship's helideck and the submarine's dive planes hidden inside their hulls, and the rowboat's well z-fighting; all three were fixed.
