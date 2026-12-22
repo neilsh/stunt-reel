@@ -493,30 +493,7 @@ pub(super) fn launcher_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budg
             let thick = 0.015 * b.width();
             let proud = 0.005 * b.width();
             let mut rng = site.rng("camo");
-            let cab_panels = [
-                Panel {
-                    plane: at(b, 0, 0.995),
-                    outward: 1.0,
-                    up: false,
-                    along: [at(b, 2, 0.82), at(b, 2, 0.94)],
-                    // The side glass starts at 45% of the cab height (global y = 0.179).
-                    span: [at(b, 1, 0.11), at(b, 1, 0.17)],
-                    cols: 3,
-                    rows: 1,
-                },
-                Panel {
-                    plane: at(b, 0, 0.005),
-                    outward: -1.0,
-                    up: false,
-                    along: [at(b, 2, 0.82), at(b, 2, 0.94)],
-                    span: [at(b, 1, 0.11), at(b, 1, 0.17)],
-                    cols: 3,
-                    rows: 1,
-                },
-            ];
-            for slab in camo_slabs(&cab_panels, paint, &mut rng, thick, proud) {
-                m.try_add(budget, slab.model);
-            }
+            // The cab's side panels are left plain: the wheels reach up into them.
             let cab_roof = [Panel {
                 plane: at(b, 1, 0.30),
                 outward: 1.0,
@@ -529,35 +506,29 @@ pub(super) fn launcher_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budg
             for slab in camo_slabs(&cab_roof, paint, &mut rng, thick, proud) {
                 m.try_add(budget, slab.model);
             }
-            let rack_panels = [
-                Panel {
-                    plane: rx1,
-                    outward: 1.0,
-                    up: false,
-                    along: [0.08 * rack_len, 0.92 * rack_len],
-                    span: [0.15 * rack_thick, 0.85 * rack_thick],
-                    cols: 3,
-                    rows: 2,
-                },
-                Panel {
-                    plane: rx0,
-                    outward: -1.0,
-                    up: false,
-                    along: [0.08 * rack_len, 0.92 * rack_len],
-                    span: [0.15 * rack_thick, 0.85 * rack_thick],
-                    cols: 3,
-                    rows: 2,
-                },
-                Panel {
-                    plane: rack_thick,
-                    outward: 1.0,
-                    up: true,
-                    along: [0.08 * rack_len, 0.92 * rack_len],
-                    span: [rx0, rx1],
-                    cols: 3,
-                    rows: 2,
-                },
-            ];
+            // A stowed rack's sides lie among the wheels, so camouflage covers only its top then.
+            let mut rack_panels = vec![Panel {
+                plane: rack_thick,
+                outward: 1.0,
+                up: true,
+                along: [0.08 * rack_len, 0.92 * rack_len],
+                span: [rx0, rx1],
+                cols: 3,
+                rows: 2,
+            }];
+            if raised {
+                for (plane, outward) in [(rx1, 1.0), (rx0, -1.0)] {
+                    rack_panels.push(Panel {
+                        plane,
+                        outward,
+                        up: false,
+                        along: [0.08 * rack_len, 0.92 * rack_len],
+                        span: [0.15 * rack_thick, 0.85 * rack_thick],
+                        cols: 3,
+                        rows: 2,
+                    });
+                }
+            }
             for slab in camo_slabs(&rack_panels, paint, &mut rng, thick, proud) {
                 m.try_add(budget, slab.model.apply(hinge));
             }
@@ -1104,6 +1075,62 @@ pub(super) fn apc(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut
     }
 }
 
+/// A rounded tank track run in `b`: a stadium-shaped belt extruded along x, with `road_wheels`
+/// discs standing proud of its `outer` face.
+///
+/// The belt's ends are arcs as tall as the run, so it wraps the first and last wheels the way a
+/// real track does; the discs end on the box edge so no two faces share a plane.
+fn rounded_track(b: Box3, road_wheels: usize, outer: Side, belt: Colour, wheel: Colour) -> Model {
+    let mut model = Model::new();
+    let proud = (0.02 * b.width()).min(0.04);
+    let (x0, x1, outer_x, inward) = if matches!(outer, Side::W) {
+        (b.min()[0] + proud, b.max()[0], b.min()[0], 1.0)
+    } else {
+        (b.min()[0], b.max()[0] - proud, b.max()[0], -1.0)
+    };
+    let (height, length) = (b.height(), b.length());
+    let r = (0.5 * height).min(0.5 * length);
+    let (y0, z0) = (b.min()[1], b.min()[2]);
+    let mut outline: Vec<[f32; 2]> = Vec::new();
+    let steps = 5;
+    // Front arc, bottom to top, then the rear arc, top to bottom: counter-clockwise in (z, y).
+    for (centre_z, start) in [
+        (z0 + length - r, -std::f32::consts::FRAC_PI_2),
+        (z0 + r, std::f32::consts::FRAC_PI_2),
+    ] {
+        for k in 0..=steps {
+            let angle = start + std::f32::consts::PI * k as f32 / steps as f32;
+            outline.push([y0 + r + r * angle.sin(), centre_z + r * angle.cos()]);
+        }
+    }
+    if let Ok(profile) = Profile::poly(&outline)
+        && let Ok(solid) = Solid::extrude(&profile, Axis::X, x0..x1, Caps::Both)
+    {
+        model.add(solid, belt, Look::Flat);
+    }
+    let embed = (0.05 * b.width()).min(0.1);
+    let radius = 0.30 * height;
+    for k in 0..road_wheels {
+        let t = if road_wheels == 1 {
+            0.5
+        } else {
+            r / length + (1.0 - 2.0 * r / length) * k as f32 / (road_wheels - 1) as f32
+        };
+        let z = z0 + t * length;
+        model.add(
+            solid::rod(
+                [outer_x + inward * (proud + embed), y0 + 0.5 * height, z],
+                [outer_x, y0 + 0.5 * height, z],
+                radius,
+                8,
+            ),
+            wheel,
+            Look::Flat,
+        );
+    }
+    model
+}
+
 /// A tracked self-propelled howitzer with an open mount, raised barrel and rear spade.
 pub(super) fn sp_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, trim) = colours(p);
@@ -1114,7 +1141,13 @@ pub(super) fn sp_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
         if let Some(track) = share_box(b, lo, hi) {
             m.try_add(
                 budget,
-                wheel::track_run(track, 6, outer, paint.darker(0.42), swatch::BLACK),
+                rounded_track(
+                    track,
+                    5,
+                    outer,
+                    swatch::BLACK.lighter(0.08),
+                    swatch::OLIVE_DRAB,
+                ),
             );
         }
     }
@@ -1199,7 +1232,7 @@ pub(super) fn towed_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
     let end_y = if has(p, Feature::HighAngle) {
         0.79
     } else {
-        0.42
+        0.58
     };
     gun_barrel(
         m,
