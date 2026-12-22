@@ -48,6 +48,23 @@ impl Version {
     }
 }
 
+/// Takes `new` as the page's open models `held`, and drops the swap `scene` holds.
+///
+/// The swap may draw from the old models whether or not the film is then redrawn. Returns
+/// whether `scene` held one, so its renderer must drop it too.
+pub fn replace_open_models(
+    held: &mut Option<OpenModels>,
+    new: OpenModels,
+    scene: Option<&mut FilmScene>,
+) -> bool {
+    *held = Some(new);
+    let Some(scene) = scene.filter(|s| s.active_override().is_some()) else {
+        return false;
+    };
+    scene.set_override(None);
+    true
+}
+
 /// The version `film`, as loaded, draws shape `shape` in: the game's on its own `.ALL`, the
 /// open model on [`Drawn::Open`], and on [`Drawn::Game`] the game's where `game`'s files hold
 /// the id.
@@ -334,6 +351,40 @@ mod tests {
         assert_eq!(shown(&film, &folder, 2), Version::Open);
         let models = models(&[1, 2]);
         assert_eq!(refusal(&film, &folder, Some(&models), 2), NOT_HELD);
+    }
+
+    /// A film on the game's shapes is not redrawn for a new pack order, so the swap goes here.
+    #[test]
+    fn new_open_models_drop_the_swap() {
+        let film = film(Some(MINIMAL_ALL), Drawn::Own);
+        let game = GameFiles::default();
+        let mut held = Some(models(&[1]));
+        let mut scene = scene();
+        let to = alternate(
+            &film,
+            &game,
+            held.as_ref(),
+            &scene,
+            PlayerLook::Classic,
+            ACTOR,
+            1,
+        )
+        .unwrap();
+        scene.set_override(Some(to));
+        assert!(scene.active_override().is_some(), "the swap is drawn");
+        assert!(replace_open_models(
+            &mut held,
+            models(&[2]),
+            Some(&mut scene)
+        ));
+        assert_eq!(scene.active_override(), None);
+        assert!(held.as_ref().unwrap().lookup(2, Role::Actor).is_some());
+        assert!(!replace_open_models(
+            &mut held,
+            models(&[1]),
+            Some(&mut scene)
+        ));
+        assert!(!replace_open_models(&mut held, models(&[1]), None));
     }
 
     #[test]

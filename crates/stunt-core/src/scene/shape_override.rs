@@ -5,13 +5,12 @@
 //! shape, actor or placement names, so a renderer's per-shape state (upload, relight, pose)
 //! works on it unchanged and every other occurrence of the shape keeps its own.
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
+use std::ops::Range;
 
-use crate::contracts::{
-    NodeId, NodeKind, SodModelIr, VisibilityCondition, arena_index, is_sphere_corner,
-};
+use crate::contracts::{NodeId, NodeKind, SodModelIr, VisibilityCondition, arena_index};
 use crate::sod::{AngleBank, faces_view};
-use crate::world::{GROUND_NODE, lies_on_ground_plane};
+use crate::world::{GROUND_NODE, as_placed_prop, face_lies_flat, on_plane};
 
 use super::film::{ActorDraw, DrawSource, FilmScene};
 use super::projection::{IDENTITY_MATRIX, distance, facing_matrix};
@@ -63,8 +62,12 @@ impl FilmScene {
     /// the world does not hold with `to.shape` sets nothing. A slot's override applies only
     /// while the slot's shape is `to.shape`.
     ///
-    /// A placement's faces on the ground plane go to [`GROUND_NODE`] nodes, as the world build
-    /// puts its own, so a renderer paints them in its ground walk, under what is laid over them.
+    /// The faces on the ground plane of a placement's or a view-facing prop's replacement go to
+    /// [`GROUND_NODE`] nodes, their corners put on the plane, so a renderer paints them in its
+    /// ground walk: a placement's where the world painted its original's, a view-facing prop's
+    /// after all the world's.
+    /// A placement's replacement takes the vertex class and keeps no true colour, smooth normal
+    /// or Gouraud shading, as the world build bakes the placement it stands for.
     /// A material the scene does not already hold does not glow, since a renderer uploads the
     /// material table once.
     pub fn set_override(&mut self, to: Option<ShapeOverride>) {
@@ -82,15 +85,18 @@ impl FilmScene {
         else {
             return;
         };
-        // The height a placement stands at, which tells its flat faces.
+        // The height a prop stands at, which tells its flat faces; `None` for an actor's.
         let height = match target {
             OverrideTarget::Actor(_) => None,
             OverrideTarget::ViewFacing(index) => {
-                let prop = self.world().and_then(|w| w.view_facing.get(index));
-                if prop.is_none_or(|p| p.shape != shape) {
+                let Some(prop) = self
+                    .world()
+                    .and_then(|w| w.view_facing.get(index))
+                    .filter(|p| p.shape == shape)
+                else {
                     return;
-                }
-                None
+                };
+                Some(prop.position[1])
             }
             OverrideTarget::Placement(index) => {
                 let Some(record) = self
@@ -111,6 +117,12 @@ impl FilmScene {
             if usize::from(v.surface()) >= known {
                 v.set_surface(0);
             }
+        }
+        if matches!(target, OverrideTarget::Placement(_)) {
+            for v in &mut ir.vertices {
+                *v = as_placed_prop(*v);
+            }
+            ir.gouraud.clear();
         }
         if let Some(height) = height {
             move_flat_to_ground(&mut ir, height);
@@ -206,22 +218,27 @@ impl FilmScene {
 }
 
 /// Whether the triangle of `ir`'s vertices `corners` lies on the ground plane with the shape
-/// standing `height` up, as the world build judges it; a sphere's never does.
+/// standing `height` up ([`face_lies_flat`]).
 fn lies_flat(ir: &SodModelIr, corners: &[u32; 3], height: f32) -> bool {
     let corners = corners.map(|i| ir.vertex(i));
-    corners
-        .iter()
-        .all(|v| v.is_some_and(|v| !is_sphere_corner(v.flags)))
-        && lies_on_ground_plane(corners.iter().flatten().map(|v| v.position[1] + height))
+    corners.iter().all(Option::is_some)
+        && face_lies_flat(
+            corners
+                .iter()
+                .flatten()
+                .map(|&v| (v, v.position[1] + height)),
+        )
 }
 
 /// Moves `ir`'s triangles that lie on the ground plane, the shape standing `height` up, to
-/// [`GROUND_NODE`] nodes.
+/// [`GROUND_NODE`] nodes, and puts their corners on the plane.
 ///
 /// A mesh node with both kinds keeps its raised triangles, in order, and hands the flat ones,
 /// in order, to a ground child walked before its other children, so the ground is painted in
 /// the shape's own order.
 fn move_flat_to_ground(ir: &mut SodModelIr, height: f32) {
+    // The ground nodes made, each with its run of `ir.indices`.
+    let mut ground: Vec<(NodeId, Range<usize>)> = Vec::new();
     for at in 0..ir.nodes.len() {
         let Some(node) = ir.nodes.get(at) else {
             continue;
@@ -257,6 +274,8 @@ fn move_flat_to_ground(ir: &mut SodModelIr, height: f32) {
         if raised > 0 {
             raise_first(ir, start / 3, &flat);
         }
+        let flat_run = start.saturating_add(raised.saturating_mul(3))
+            ..start.saturating_add(index_count as usize);
         let kind = |index_offset, triangles: usize, is_decal| NodeKind::Mesh {
             vertex_offset,
             vertex_count,
@@ -268,20 +287,91 @@ fn move_flat_to_ground(ir: &mut SodModelIr, height: f32) {
             if raised == 0 {
                 GROUND_NODE.clone_into(&mut node.name);
                 node.kind = kind(index_offset, flats, false);
+                ground.push((id, flat_run.clone()));
             } else {
                 node.kind = kind(index_offset, raised, is_decal);
             }
         }
         if raised > 0 {
             let offset = index_offset.saturating_add(arena_index(raised.saturating_mul(3)));
-            add_first_child(ir, id, kind(offset, flats, false));
+            let child = add_first_child(ir, id, kind(offset, flats, false));
+            ground.push((child, flat_run));
+        }
+    }
+    put_on_plane(ir, &ground, height);
+}
+
+/// Puts each corner of the `ground` nodes' triangles on the ground plane, the shape standing
+/// `height` up. A corner a raised triangle shares stays where it is, and the flat triangles
+/// take a copy of it, which their Gouraud fans follow.
+fn put_on_plane(ir: &mut SodModelIr, ground: &[(NodeId, Range<usize>)], height: f32) {
+    let mut flat = vec![false; ir.indices.len()];
+    for (_, run) in ground {
+        if let Some(slots) = flat.get_mut(run.clone()) {
+            slots.fill(true);
+        }
+    }
+    let raised: HashSet<u32> = ir
+        .indices
+        .iter()
+        .zip(&flat)
+        .filter(|&(_, &flat)| !flat)
+        .map(|(&corner, _)| corner)
+        .collect();
+    let before = arena_index(ir.vertices.len());
+    // Each flat corner, and the vertex on the plane its flat triangles take.
+    let mut moved: HashMap<u32, u32> = HashMap::new();
+    for (corner, _) in ir.indices.iter_mut().zip(&flat).filter(|&(_, &flat)| flat) {
+        *corner = *moved.entry(*corner).or_insert_with(|| {
+            let Some(&old) = ir.vertices.get(*corner as usize) else {
+                return *corner;
+            };
+            let mut vertex = old;
+            vertex.position = on_plane(old.position, -height);
+            if raised.contains(corner) {
+                ir.vertices.push(vertex);
+                return arena_index(ir.vertices.len().saturating_sub(1));
+            }
+            if let Some(slot) = ir.vertices.get_mut(*corner as usize) {
+                *slot = vertex;
+            }
+            *corner
+        });
+    }
+    for polygon in &mut ir.gouraud {
+        if flat.get(polygon.indices.start as usize) == Some(&true) {
+            for corner in &mut polygon.corners {
+                *corner = moved.get(corner).copied().unwrap_or(*corner);
+            }
+        }
+    }
+    let after = arena_index(ir.vertices.len());
+    if after == before {
+        return;
+    }
+    // The copies lie past the shape's vertices, so a flat node's window and a rank sphere over
+    // all of them stretch to hold them.
+    for &(id, _) in ground {
+        if let Some(NodeKind::Mesh {
+            vertex_offset,
+            vertex_count,
+            ..
+        }) = ir.nodes.get_mut(id.0 as usize).map(|node| &mut node.kind)
+        {
+            *vertex_offset = 0;
+            *vertex_count = after;
+        }
+    }
+    for sphere in &mut ir.rank_spheres {
+        if sphere.vertices.end == before {
+            sphere.vertices.end = after;
         }
     }
 }
 
 /// Adds a mesh node of `kind` as `parent`'s first child.
-fn add_first_child(ir: &mut SodModelIr, parent: NodeId, kind: NodeKind) {
-    ir.allocate_node(
+fn add_first_child(ir: &mut SodModelIr, parent: NodeId, kind: NodeKind) -> NodeId {
+    let child = ir.allocate_node(
         GROUND_NODE,
         Some(parent),
         IDENTITY_MATRIX,
@@ -293,6 +383,7 @@ fn add_first_child(ir: &mut SodModelIr, parent: NodeId, kind: NodeKind) {
     {
         node.children.rotate_right(1);
     }
+    child
 }
 
 /// Reorders the `flat.len()` triangles of `ir` from triangle `first` so those `flat` does not
@@ -362,7 +453,7 @@ mod tests {
     use super::*;
     use crate::contracts::{
         ActorTransform, BankVariables, CameraTransform, EmissiveMaterial, GouraudPolygon,
-        PaletteControls, ShapeExtent, SodVertex, TrajectoryRecord,
+        PaletteControls, RankSphere, SCENERY_PROP, ShapeExtent, SodVertex, TrajectoryRecord,
     };
     use crate::flm::{FilmTimeline, SliceKeyframe};
     use crate::scene::SceneFrame;
@@ -776,9 +867,9 @@ mod tests {
         assert_eq!(unchanged, raised);
     }
 
-    /// Only a placement's flat faces are painted with the ground, where the world's are.
+    /// A prop's flat faces are painted with the ground, as the world paints a placement's.
     #[test]
-    fn a_placements_flat_faces_move_to_the_ground_and_an_actors_do_not() {
+    fn a_props_flat_faces_move_to_the_ground_and_an_actors_do_not() {
         let mut scene = scene();
         let flat = |target| {
             Some(ShapeOverride {
@@ -793,11 +884,102 @@ mod tests {
             let ir = scene.shape(drawn).expect("uploaded");
             ir.meshes().map(|m| m.node.name.clone()).collect::<Vec<_>>()
         };
-        scene.set_override(flat(OverrideTarget::Placement(0)));
-        assert_eq!(names(&scene), [GROUND_NODE]);
-        for target in [OverrideTarget::Actor(1), OverrideTarget::ViewFacing(0)] {
+        for target in [OverrideTarget::Placement(0), OverrideTarget::ViewFacing(0)] {
             scene.set_override(flat(target));
-            assert_eq!(names(&scene), ["M"], "{target:?}");
+            assert_eq!(names(&scene), [GROUND_NODE], "{target:?}");
+        }
+        scene.set_override(flat(OverrideTarget::Actor(1)));
+        assert_eq!(names(&scene), ["M"]);
+    }
+
+    /// A face near the plane paints as ground from exactly on it, as the world build puts it,
+    /// and a corner it shares with a raised face stays for that face.
+    #[test]
+    fn flat_corners_go_to_the_plane_and_a_shared_one_is_copied() {
+        // A wall from 5 cm up, its two low corners shared with a flat triangle 5 cm up too,
+        // under a prop standing a metre up.
+        let mut ir = model(&[[[0.0, -0.95, 0.0], [0.0, 1.0, 0.0], [2.0, -0.95, 0.0]]]);
+        ir.vertices.push(vertex([1.0, -0.95, 1.0]));
+        ir.indices.extend([0, 3, 2]);
+        ir.nodes[0].kind = NodeKind::Mesh {
+            vertex_offset: 0,
+            vertex_count: 4,
+            index_offset: 0,
+            index_count: 6,
+            is_decal: false,
+        };
+        ir.rank_spheres.push(RankSphere {
+            vertices: 0..4,
+            centre: [0.0; 3],
+            radius: 1.0,
+        });
+        ir.gouraud = vec![GouraudPolygon {
+            corners: vec![0, 3, 2],
+            values: Vec::new(),
+            normals: Vec::new(),
+            indices: 3..6,
+        }];
+        move_flat_to_ground(&mut ir, 1.0);
+        let heights = |corners: &[u32]| -> Vec<f32> {
+            corners
+                .iter()
+                .map(|&i| ir.vertices[i as usize].position[1])
+                .collect()
+        };
+        assert_eq!(
+            drawn_order(&ir),
+            [(As::Base, vec![[0, 1, 2]]), (As::Ground, vec![[4, 3, 5]])]
+        );
+        assert_eq!(heights(&[0, 1, 2]), [-0.95, 1.0, -0.95], "the wall");
+        assert_eq!(heights(&[4, 3, 5]), [-1.0; 3], "the flat face");
+        assert_eq!(ir.gouraud[0].corners, [4, 3, 5]);
+        assert_eq!(ir.rank_spheres[0].vertices, 0..6);
+        assert_eq!(ir.meshes().map(|m| m.indices.len()).sum::<usize>(), 6);
+        for mesh in ir.meshes() {
+            let window = mesh.vertex_offset..mesh.vertex_offset + arena_index(mesh.vertices.len());
+            assert!(mesh.indices.iter().all(|i| window.contains(i)));
+        }
+    }
+
+    /// The world bakes a placement without true colour, smooth normal or Gouraud shading, so
+    /// its replacement has none either; an actor and a view-facing prop keep theirs.
+    #[test]
+    fn a_placements_replacement_is_shaded_as_the_world_bakes_it() {
+        let mut scene = scene();
+        let mut coloured = model(&[upright(0.0)]);
+        for v in &mut coloured.vertices {
+            v.true_colour = [200, 100, 50, 255];
+            v.smooth_normal = [1, 2, 3, 0];
+        }
+        coloured.gouraud = vec![GouraudPolygon {
+            corners: vec![0, 1, 2],
+            values: vec![0; 3],
+            normals: Vec::new(),
+            indices: 0..3,
+        }];
+        for (target, kept) in [
+            (OverrideTarget::Placement(0), false),
+            (OverrideTarget::ViewFacing(0), true),
+            (OverrideTarget::Actor(1), true),
+        ] {
+            scene.set_override(Some(ShapeOverride {
+                target,
+                shape: SHAPE,
+                ir: coloured.clone(),
+                stream: None,
+            }));
+            let drawn = scene.active_override().expect("set").drawn;
+            let ir = scene.shape(drawn).expect("uploaded");
+            let want = if kept {
+                ([200, 100, 50, 255], [1, 2, 3, 0])
+            } else {
+                ([0; 4], [0; 4])
+            };
+            let v = ir.vertices[0];
+            assert_eq!((v.true_colour, v.smooth_normal), want, "{target:?}");
+            let class = if kept { 0 } else { SCENERY_PROP };
+            assert_eq!(v.scenery_class, class, "{target:?}");
+            assert_eq!(ir.gouraud.is_empty(), !kept, "{target:?}");
         }
     }
 }

@@ -625,9 +625,15 @@ Not checked: Firefox and Safari, a copy served over https from a real host, or a
   The page's own build was driven in headless Chromium with WebGPU on lavapipe, on `CTRY` with its `.ALL`: pick, swap, revert, comparing canvas pixels.
 - **Result**: the plan's "flat faces draw as decals" was wrong.
   The world paints flat ground in walk order with no depth test, so a decal drawn afterwards covered a flat strip lying on a swapped field.
-  The replacement's flat faces are instead painted in the ground walk, where the original's were.
+  The replacement's flat faces are instead painted in the ground walk: a placement's where the original's were, a view-facing prop's after all the world's ground.
+  Their corners go exactly onto the plane, as the world build puts its own: left a few centimetres up, the ground's depth hid what stood on the original.
+  A placement's replacement takes the world build's vertex class and drops true colour, smooth normal and Gouraud shading.
+  On the synthetic tile, swapped for itself, the modern look's page is then unchanged in colour, layer and shape.
+  New open models (a new pack order, a later fit) drop the swap, since a film on the game's shapes is not redrawn for them.
   In Chromium, one field placement and one actor swapped in both directions; each revert left 0 differing pixels, the tick and pause state were unchanged, the page made no request and logged no error.
   `CTRY` refused `OP_TAP` shapes, and on open models one shape its `.ALL` lacks.
-  Limits left: the replacement's flat faces have no outline run, as no shape draw has; a sprite the walk places draws over a replaced placement in front of it; the replacement draws only while the walk keeps some slice of the original, so a larger one can vanish at the screen's edge; a ground-snapped decal's replacement is not snapped; the lamps and collision of the original stay; an inset's lamp glow skips the replacement, as it does every shape.
+  After review, the same page in the classic look swapped 21 picked occurrences: 18 changed pixels and 3 changed none, and a pack reorder dropped the swap.
+  Those 3 are picks of a level of detail the walk was not drawing (`0x0604` where its stand-in `0x0605` draws; a native GPU probe found that removing the picked record changed 0 pixels and removing its partner did not): the pick lists every placement the world mesh holds, and this entry's change leaves that as it was.
+  Limits left: a replacement is outlined as a shape is, not as the world outlines its props; a view-facing replacement's flat faces show where the film's own draw of such a face at ground height loses to the ground; a sprite the walk places draws over a replaced placement in front of it; the replacement draws only while the walk keeps some slice of the original, so a larger one can vanish at the screen's edge; a ground-snapped decal's replacement is not snapped; the lamps and collision of the original stay; an inset's lamp glow skips the replacement, as it does every shape.
 - **Verdict**: adopted; library scripts and a game folder were not tried in a browser, and the Chrome/WebGPU pass is left to a person.
 - **Lives in**: `crates/stunt-core/src/scene/shape_override.rs`, `crates/stunt-render/src/scene_renderer.rs`, `crates/stunt-player-wasm/src/alternate.rs`.

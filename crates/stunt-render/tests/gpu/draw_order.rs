@@ -36,7 +36,7 @@ use stunt_core::sod::{
     DecodeMode, OP_COLOR, OP_ID, OP_LINECOL, OP_MOVETO, OP_POLYZ, OP_RETURN, OP_VECTORS,
     OP_ZLINETO, ShadeLight, decode_sod,
 };
-use stunt_core::world::{LodSpan, WorldInputs, build_world};
+use stunt_core::world::{LodSpan, World, WorldInputs, build_world};
 use stunt_render::{CameraController, LAYER_NONE, Look, Offscreen, RenderOptions};
 
 /// Every look: the parity look snaps its vertices to Mode 13h pixels, the viewer looks leave
@@ -494,6 +494,16 @@ fn map_record(color: u8, verts: &[u16]) -> Vec<u8> {
 /// A level 3 km square of terrain under a tile of half-width `0.05 d` at the origin whose
 /// vertices stand `lift` metres off the ground, seen from `d` metres at 45 degrees.
 pub(crate) fn tile_on_terrain(d: f32, lift: f32) -> FilmScene {
+    let eye = d * std::f32::consts::FRAC_1_SQRT_2;
+    FilmScene::new(
+        film([0.0, eye, eye], Vec::new()),
+        HashMap::new(),
+        Some(terrain_world(tile(0.05 * d, lift))),
+    )
+}
+
+/// The world of [`tile_on_terrain`]: the square of terrain, `shape` placed once at the origin.
+pub(crate) fn terrain_world(shape: SodModelIr) -> World {
     let anchor = |x: i16, z: i16| AnchorPoint { x, y: 0, z };
     let anchors = [
         anchor(-1500, -1500),
@@ -521,15 +531,10 @@ pub(crate) fn tile_on_terrain(d: f32, lift: f32) -> FilmScene {
         open_hills: &[],
         light: ShadeLight::default(),
     };
-    let shapes = HashMap::from([(TILE_SHAPE, tile(0.05 * d, lift))]);
+    let shapes = HashMap::from([(TILE_SHAPE, shape)]);
     let world = build_world(&inputs, &shapes).expect("the synthetic world builds");
     assert_eq!(world.props_placed, 1, "the tile is placed");
-    let eye = d * std::f32::consts::FRAC_1_SQRT_2;
-    FilmScene::new(
-        film([0.0, eye, eye], Vec::new()),
-        HashMap::new(),
-        Some(world),
-    )
+    world
 }
 
 #[test]
@@ -591,7 +596,7 @@ const ACTOR: u8 = 90;
 const ACTOR_SHAPE: u16 = 7;
 
 /// A wall of half-width `0.3 d` in the plane `z = 0` and the world holding it.
-fn wall_world(d: f32) -> stunt_core::world::World {
+fn wall_world(d: f32) -> World {
     let w = 0.3 * d;
     let at = |x: f32, y: f32| vertex([x, y, 0.0], [0.0, 0.0, 1.0], WALL, SCENERY_PROP);
     let mut ir = SodModelIr::new("WORLD_SCENERY");
@@ -752,7 +757,7 @@ fn ramp_x(i: usize) -> f32 {
 /// ground 140 m behind the wall to just below the eye's height of 34.4 m 100 m behind it, as
 /// `location`'s mountain hides the legs of shape 0x644's far tunnel roof (#1684). Every face is
 /// wound both ways, so either side faces the eye.
-fn wall_before_ramps() -> stunt_core::world::World {
+fn wall_before_ramps() -> World {
     let toward = [0.0, 0.0, -1.0];
     let mut ir = SodModelIr::new("WORLD_SCENERY");
     let wall = |x: f32, y: f32| vertex([x, y, -100.0], toward, NEAR_FACE, SCENERY_PROP);
@@ -812,7 +817,7 @@ const TOWER_RAMPS: u8 = 16;
 /// 1.6 m above the eye's height of 34.4 m 350 m off, and behind them a tower 650 m off whose top
 /// lies far below every ramp's top in the view, as `location`'s mountain hides bridge tower
 /// 0x295 (#1692). Every face is wound both ways, so either side faces the eye.
-fn ramps_before_tower() -> stunt_core::world::World {
+fn ramps_before_tower() -> World {
     let toward = [0.0, 0.0, -1.0];
     let mut ir = SodModelIr::new("WORLD_SCENERY");
     let tower = |x: f32, y: f32| vertex([x, y, 200.0], toward, TOWER, SCENERY_PROP);

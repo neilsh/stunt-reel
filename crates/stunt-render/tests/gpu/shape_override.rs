@@ -2,7 +2,8 @@
 //! version of it and every other occurrence keeps its pixels, reverting gives the first page back
 //! byte for byte, a flat replacement paints in its original's place in the ground, over the
 //! terrain near and far in every look, the pick still finds the same object, and an inset shows
-//! the swap.
+//! the swap. The replacements' vertices name no scenery class, as a decoded shape's and an open
+//! model's do not.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
@@ -11,18 +12,18 @@ use std::collections::HashMap;
 
 use crate::common::{self, RecordingSink, TestRenderer};
 use crate::draw_order::{
-    RANGES, TERRAIN, TILE, assert_winners, film_looking_at, push_mesh, shoot_in, tile,
-    tile_on_terrain, vertex,
+    RANGES, TERRAIN, TILE, assert_winners, film, film_looking_at, push_mesh, shoot_in,
+    terrain_world, tile, tile_on_terrain, vertex,
 };
 use crate::scene_renderer::world_of;
 
-use stunt_core::contracts::{ActorTransform, PaletteControls, SCENERY_PROP, SodModelIr};
+use stunt_core::contracts::{ActorTransform, PaletteControls, SodModelIr};
 use stunt_core::flm::FilmTimeline;
 use stunt_core::scene::{DrawSource, FilmScene, OverrideTarget, SceneFrame, ShapeOverride};
 use stunt_core::sod::ShadeLight;
 use stunt_core::world::{FacingProp, GateNode, LodSpan, WorldInputs, build_world};
 use stunt_render::pick::{Pick, PickedObject};
-use stunt_render::{CameraController, Look, Offscreen, RenderOptions, RenderedPage};
+use stunt_render::{CameraController, Look, ModernEffects, Offscreen, RenderOptions, RenderedPage};
 
 /// The shape both occurrences draw, and the palette index of its faces.
 const SHAPE: u16 = 0x3E02;
@@ -38,7 +39,7 @@ const APART: f32 = 8.0;
 /// An upright square of half-width `half` in colour `index`, its bottom a metre up, facing +Z;
 /// `turned` winds it for a view-facing prop, which the camera's heading turns half round.
 fn square(half: f32, index: u8, turned: bool) -> SodModelIr {
-    let at = |x: f32, y: f32| vertex([x, y, 0.0], [0.0, 0.0, 1.0], index, SCENERY_PROP);
+    let at = |x: f32, y: f32| vertex([x, y, 0.0], [0.0, 0.0, 1.0], index, 0);
     let mut ir = SodModelIr::new("SQUARE");
     ir.vertices = vec![
         at(-half, 1.0),
@@ -52,6 +53,16 @@ fn square(half: f32, index: u8, turned: bool) -> SodModelIr {
         &[0, 1, 2, 0, 2, 3]
     };
     push_mesh(&mut ir, "SQUARE", 4, indices, false);
+    ir
+}
+
+/// [`tile`] in colour `index`, its vertices naming no scenery class.
+fn flat_shape(half: f32, lift: f32, index: u8) -> SodModelIr {
+    let mut ir = tile(half, lift);
+    for v in &mut ir.vertices {
+        v.palette_index = index;
+        v.scenery_class = 0;
+    }
     ir
 }
 
@@ -326,14 +337,10 @@ fn a_flat_tiles_replacement_wins_over_the_terrain_near_and_far() {
             let a = 0.05 * d;
             let mut scene = tile_on_terrain(d, 0.0);
             // A smaller tile of another colour in the tile's place.
-            let mut small = tile(0.6 * a, 0.0);
-            for v in &mut small.vertices {
-                v.palette_index = NEW;
-            }
             scene.set_override(Some(ShapeOverride {
                 target: OverrideTarget::Placement(0),
                 shape: 0x0105,
-                ir: small,
+                ir: flat_shape(0.6 * a, 0.0, NEW),
                 stream: None,
             }));
             assert!(scene.active_override().is_some(), "the override is set");
@@ -434,14 +441,10 @@ fn a_strip_on_a_field() -> FilmScene {
         open_hills: &[],
         light: ShadeLight::default(),
     };
-    let flat = |half, index| {
-        let mut ir = tile(half, 0.0);
-        for v in &mut ir.vertices {
-            v.palette_index = index;
-        }
-        ir
-    };
-    let shapes = HashMap::from([(SHAPE, flat(12.0, OLD)), (STRIP, flat(3.0, TILE))]);
+    let shapes = HashMap::from([
+        (SHAPE, flat_shape(12.0, 0.0, OLD)),
+        (STRIP, flat_shape(3.0, 0.0, TILE)),
+    ]);
     let world = build_world(&inputs, &shapes).expect("the synthetic world builds");
     assert_eq!(world.props_placed, 2, "both placements");
     let timeline = film_looking_at(
@@ -469,14 +472,10 @@ fn a_flat_replacement_paints_in_its_originals_place() {
                 return;
             };
             assert_winners(&format!("before, {look:?}"), &shot, &points);
-            let mut to = tile(half, 0.0);
-            for v in &mut to.vertices {
-                v.palette_index = NEW;
-            }
             scene.set_override(Some(ShapeOverride {
                 target: OverrideTarget::Placement(record),
                 shape,
-                ir: to,
+                ir: flat_shape(half, 0.0, NEW),
                 stream: None,
             }));
             assert!(scene.active_override().is_some(), "the override is set");
@@ -487,6 +486,171 @@ fn a_flat_replacement_paints_in_its_originals_place() {
                 &format!("record {record} swapped, {look:?}"),
                 &shot,
                 &[([0.0, 0.0, 0.0], centre), ([8.0, 0.0, 0.0], side)],
+            );
+        }
+    });
+}
+
+/// The page of `scene` in `look` with the modern look's surface detail on, as the player has it.
+fn page_in(scene: &FilmScene, look: Look) -> Option<RenderedPage> {
+    let mut test = common::gpu_or_skip_offscreen(
+        scene,
+        Offscreen::default(),
+        RenderOptions {
+            look,
+            effects: ModernEffects {
+                detail: true,
+                ..ModernEffects::default()
+            },
+            ..RenderOptions::default()
+        },
+    )?;
+    Some(test.draw(&scene.frame(0.0)))
+}
+
+/// A tile swapped for the same tile is drawn as the world drew it: in the modern look every
+/// pixel keeps its colour, layer and shape, so its ground material; in the diagnostic look its
+/// inside keeps a flat world prop's tint. Its outline is a shape's, not the world's.
+#[test]
+fn a_tile_swapped_for_the_same_tile_is_drawn_as_the_world_drew_it() {
+    common::gpu_test(|| {
+        let looks = [Look::Modern, Look::Diagnostic];
+        for ((label, d), look) in RANGES.into_iter().flat_map(|r| looks.map(|l| (r, l))) {
+            let mut scene = tile_on_terrain(d, 0.0);
+            let Some(before) = page_in(&scene, look) else {
+                return;
+            };
+            scene.set_override(Some(ShapeOverride {
+                target: OverrideTarget::Placement(0),
+                shape: 0x0105,
+                ir: flat_shape(0.05 * d, 0.0, TILE),
+                stream: None,
+            }));
+            assert!(scene.active_override().is_some(), "the override is set");
+            let Some(after) = page_in(&scene, look) else {
+                return;
+            };
+            assert_eq!(after.layers(), before.layers(), "{label}, {look:?}: layers");
+            assert_eq!(after.shapes(), before.shapes(), "{label}, {look:?}: shapes");
+            if look == Look::Modern {
+                assert!(after.rgba() == before.rgba(), "{label}: colours changed");
+                continue;
+            }
+            // The camera looks at the tile's centre, which the tile covers well past 5 pixels.
+            let (width, height) = (before.width() as usize, before.height() as usize);
+            for (row, col) in (0..11).flat_map(|r| (0..11).map(move |c| (r, c))) {
+                let at = 4 * ((height / 2 + row - 5) * width + width / 2 + col - 5);
+                assert_eq!(
+                    after.rgba()[at..at + 4],
+                    before.rgba()[at..at + 4],
+                    "{label}, {look:?}: {col}, {row} from the centre"
+                );
+            }
+        }
+    });
+}
+
+/// A replacement's face a few centimetres up paints from the plane, so what stood over the
+/// original still shows.
+#[test]
+fn a_face_off_the_plane_does_not_hide_what_stood_on_the_original() {
+    common::gpu_test(|| {
+        const D: f32 = 20.0;
+        const ON_TOP: u8 = 90;
+        const ACTOR_SHAPE: u16 = 0x3E04;
+        let a = 0.05 * D;
+        let actor = ActorTransform {
+            actor_id: 1,
+            model_name: String::new(),
+            shape_id: ACTOR_SHAPE,
+            rotation_quat: [0.0, 0.0, 0.0, 1.0],
+            position_meters: [0.0; 3],
+            state_mask: 0,
+            casts_shadow: false,
+            view: false,
+            joint_angles_bam: Vec::new(),
+        };
+        for look in LOOKS {
+            let eye = D * std::f32::consts::FRAC_1_SQRT_2;
+            let mut scene = FilmScene::new(
+                film([0.0, eye, eye], vec![actor.clone()]),
+                HashMap::from([(ACTOR_SHAPE, flat_shape(0.3 * a, 0.02, ON_TOP))]),
+                Some(terrain_world(tile(a, 0.0))),
+            );
+            let points = [([0.0, 0.02, 0.0], ON_TOP)];
+            let Some(shot) = shoot_in(&scene, look) else {
+                return;
+            };
+            assert_winners(&format!("before, {look:?}"), &shot, &points);
+            scene.set_override(Some(ShapeOverride {
+                target: OverrideTarget::Placement(0),
+                shape: 0x0105,
+                ir: flat_shape(a, 0.08, NEW),
+                stream: None,
+            }));
+            assert!(scene.active_override().is_some(), "the override is set");
+            let Some(shot) = shoot_in(&scene, look) else {
+                return;
+            };
+            assert_winners(&format!("swapped, {look:?}"), &shot, &points);
+            assert_winners(
+                &format!("swapped, {look:?}"),
+                &shot,
+                &[([0.7 * a, 0.0, 0.0], NEW)],
+            );
+        }
+    });
+}
+
+/// A view-facing prop's replacement paints its flat faces over the ground, near and at 2 km
+/// in every look.
+#[test]
+fn a_view_facing_props_flat_replacement_wins_over_the_terrain_near_and_far() {
+    common::gpu_test(|| {
+        for ((label, d), look) in RANGES.into_iter().flat_map(|r| LOOKS.map(|l| (r, l))) {
+            let a = 0.05 * d;
+            let mut world = terrain_world(tile(a, 0.0));
+            world.view_facing = vec![FacingProp {
+                shape: SHAPE,
+                position: [3.0 * a, 0.0, 0.0],
+                node: GateNode::ROOT,
+                reach: None,
+            }];
+            let eye = d * std::f32::consts::FRAC_1_SQRT_2;
+            let mut scene = FilmScene::new(
+                film([0.0, eye, eye], Vec::new()),
+                HashMap::from([(SHAPE, square(3.0, OLD, true))]),
+                Some(world),
+            );
+            // In front of where the upright original stands, so it hides neither probe.
+            let probes = [[3.0 * a, 0.0, 0.25 * a], [3.3 * a, 0.0, 0.25 * a]];
+            let Some(shot) = shoot_in(&scene, look) else {
+                return;
+            };
+            assert_winners(
+                &format!("before, {label}, {look:?}"),
+                &shot,
+                &probes.map(|p| (p, TERRAIN)),
+            );
+            scene.set_override(Some(ShapeOverride {
+                target: OverrideTarget::ViewFacing(0),
+                shape: SHAPE,
+                ir: flat_shape(0.5 * a, 0.0, NEW),
+                stream: None,
+            }));
+            assert!(scene.active_override().is_some(), "the override is set");
+            let Some(shot) = shoot_in(&scene, look) else {
+                return;
+            };
+            assert_winners(
+                &format!("swapped, {label}, {look:?}"),
+                &shot,
+                &probes.map(|p| (p, NEW)),
+            );
+            assert_winners(
+                &format!("swapped, {label}, {look:?}"),
+                &shot,
+                &[([0.0, 0.0, 0.0], TILE), ([5.0 * a, 0.0, 0.0], TERRAIN)],
             );
         }
     });

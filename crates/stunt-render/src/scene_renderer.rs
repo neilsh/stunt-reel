@@ -775,7 +775,8 @@ pub(crate) struct SceneRenderer {
     lamp_cap: usize,
     /// The scene's shape override, its spare shape among [`Self::shapes`].
     overridden: Option<ActiveOverride>,
-    /// Where among the world's ground slices a placement's replacement paints its flat faces.
+    /// Where among the world's ground slices a prop's replacement paints its flat faces; past
+    /// the end for a view-facing one.
     stand_in_at: usize,
 }
 
@@ -787,6 +788,28 @@ fn upload_shape(
     ir: &SodModelIr,
 ) -> GpuModel {
     let (shape, corners) = outlined_shape(ir);
+    GpuModel::from_outlined(device, queue, &shape).with_corners(device, corner_layout, &corners)
+}
+
+/// [`upload_shape`] for the scene's shape `id`. A placement's replacement in `overridden` is
+/// baked as a world prop, so its vertices take the shape word a world prop run would give them;
+/// it has no Gouraud corners for that word to displace.
+fn upload_scene_shape(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    corner_layout: &wgpu::BindGroupLayout,
+    (id, ir): (u16, &SodModelIr),
+    overridden: Option<ActiveOverride>,
+) -> GpuModel {
+    let placement =
+        overridden.filter(|o| o.drawn == id && matches!(o.target, OverrideTarget::Placement(_)));
+    let Some(placement) = placement else {
+        return upload_shape(device, queue, corner_layout, ir);
+    };
+    let (mut shape, corners) = outlined_shape(ir);
+    shape
+        .word
+        .fill(u32::from(placement.shape).saturating_add(1));
     GpuModel::from_outlined(device, queue, &shape).with_corners(device, corner_layout, &corners)
 }
 
@@ -820,7 +843,9 @@ impl SceneRenderer {
             .shapes()
             .map(|(id, ir)| {
                 let layout = &pipelines.gouraud_bind_group_layout;
-                (id, upload_shape(device, queue, layout, ir))
+                let overridden = scene.active_override();
+                let model = upload_scene_shape(device, queue, layout, (id, ir), overridden);
+                (id, model)
             })
             .collect();
         let atlas = pipelines
@@ -929,7 +954,8 @@ impl SceneRenderer {
         if let Some(new) = self.overridden
             && let Some(ir) = scene.shape(new.drawn)
         {
-            let model = upload_shape(device, queue, &self.corner_layout, ir);
+            let shape = (new.drawn, ir);
+            let model = upload_scene_shape(device, queue, &self.corner_layout, shape, Some(new));
             self.shapes.insert(new.drawn, model);
         }
         self.relit = scene.relit_shapes().clone();
@@ -1124,6 +1150,13 @@ impl SceneRenderer {
             _ => None,
         });
         let mut hidden_shown = false;
+        // A view-facing prop's replacement has its flat faces apart too, painted after all the
+        // world's ground; a placement's take the place its original's had.
+        let facing = self.overridden.and_then(|o| match o.target {
+            OverrideTarget::ViewFacing(_) => Some(o.drawn),
+            _ => None,
+        });
+        self.stand_in_at = usize::MAX;
         if frame.world
             && let Some(StreamedWorld { model: world, .. }) = &self.world
         {
@@ -1166,7 +1199,8 @@ impl SceneRenderer {
         for prop in &frame.view_facing {
             // A placement's replacement draws only where the walk draws the placement itself,
             // so the scenery's level of detail holds.
-            let stand_in = hidden.is_some_and(|(drawn, _)| drawn == prop.shape_id);
+            let shape_id = prop.shape_id;
+            let stand_in = hidden.is_some_and(|(drawn, _)| drawn == shape_id);
             if stand_in && !hidden_shown {
                 continue;
             }
@@ -1186,8 +1220,8 @@ impl SceneRenderer {
             let local_eye = to_model.transform_point3(eye);
             let view = model_view(&to_model, frame);
             let modern = camera_resources.look() == Look::Modern;
-            // A placement's replacement has its flat faces apart, to paint with the ground.
-            let (meshes, ground) = if stand_in {
+            // A prop's replacement has its flat faces apart, to paint with the ground.
+            let (meshes, ground) = if stand_in || facing == Some(shape_id) {
                 model.collect_ground_apart(prop.state_mask, prop.distance, local_eye, &view, modern)
             } else {
                 let meshes = model.collect_visible_meshes(
@@ -1203,7 +1237,6 @@ impl SceneRenderer {
             if meshes.0.is_empty() && meshes.1.is_empty() && ground.is_empty() {
                 continue;
             }
-            let shape_id = prop.shape_id;
             let original = self.original_shape(shape_id);
             // The placement's own candidate stands for its replacement.
             if candidates && !stand_in {
@@ -1220,7 +1253,10 @@ impl SceneRenderer {
                     }));
             }
             let caster_box = caster_box(model, &model_matrix);
-            let uniform = ModelUniform::new(model_matrix, LAYER_PROP).with_shape(original);
+            // A placement's replacement names the prop layer in its vertices' class, as the
+            // world it stands in does; any other shape's vertices name none.
+            let layer = if stand_in { 0 } else { LAYER_PROP };
+            let uniform = ModelUniform::new(model_matrix, layer).with_shape(original);
             let mut draw = self.stage(
                 |uniform| Target::Shape { shape_id, uniform },
                 &uniform,
@@ -1229,8 +1265,6 @@ impl SceneRenderer {
             draw.caster_box = caster_box;
             self.prepared.push(draw);
             if !ground.is_empty() {
-                // In the world's own layer, as the flat faces it stands for were drawn.
-                let uniform = ModelUniform::new(model_matrix, 0).with_shape(original);
                 let mut draw = self.stage(
                     |uniform| Target::Shape { shape_id, uniform },
                     &uniform,
@@ -1832,25 +1866,28 @@ impl SceneRenderer {
 
         // The world's flat ground first, each slice over what is there, then its outline:
         // a run of lines that follows is a slice of its own, so no outline covers it. A
-        // placement's replacement paints its flat faces where the walk painted the placement's.
+        // placement's replacement paints its flat faces where the walk painted the placement's,
+        // a view-facing prop's after them all, an order chosen here so that they show over it.
         let world = self
             .prepared
             .iter()
             .find(|draw| matches!(draw.target, Target::World { .. }));
-        if let Some(world) = world {
-            let stand_in = self.prepared.iter().find(|draw| {
-                matches!(draw.target, Target::Shape { .. }) && !draw.ground.is_empty()
-            });
-            let at = self.stand_in_at.min(world.ground.len());
-            let (under, over) = world.ground.split_at(at);
-            let runs = [
-                Some((world, under)),
-                stand_in.map(|draw| (draw, draw.ground.as_slice())),
-                Some((world, over)),
-            ];
-            for (draw, slices) in runs.into_iter().flatten() {
-                self.paint_ground(rpass, pipelines, draw, slices, edge_instances);
-            }
+        let stand_in = self
+            .prepared
+            .iter()
+            .find(|draw| matches!(draw.target, Target::Shape { .. }) && !draw.ground.is_empty());
+        let (under, over) = world.map_or((&[][..], &[][..]), |world| {
+            world
+                .ground
+                .split_at(self.stand_in_at.min(world.ground.len()))
+        });
+        let runs = [
+            world.map(|draw| (draw, under)),
+            stand_in.map(|draw| (draw, draw.ground.as_slice())),
+            world.map(|draw| (draw, over)),
+        ];
+        for (draw, slices) in runs.into_iter().flatten() {
+            self.paint_ground(rpass, pipelines, draw, slices, edge_instances);
         }
 
         rpass.set_bind_group(0, &camera_resources.bind_group, &[]);

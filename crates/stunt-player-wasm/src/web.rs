@@ -23,7 +23,7 @@ use stunt_core::credits::CreditLines;
 use stunt_scene::handoff::decode_open_models;
 use stunt_scene::island_features::OpenModels;
 
-use crate::alternate::{alternate, shown};
+use crate::alternate::{alternate, replace_open_models, shown};
 use crate::film::{Drawn, FilmBytes, GameFiles, Kit, PlayerLook, Quality, credits_rgba};
 
 fn js_error(error: impl std::fmt::Display) -> JsValue {
@@ -268,9 +268,17 @@ impl Player {
         self.game.has_shapes()
     }
 
-    /// Takes the open models the worker fitted, as `FittedModels::encode` encoded them.
+    /// Takes the open models the worker fitted, as `FittedModels::encode` encoded them. A swap
+    /// and a pick made before go.
     pub fn set_open_models(&mut self, bytes: &[u8]) -> Result<(), JsValue> {
-        self.open_models = Some(decode_open_models(bytes).map_err(js_error)?);
+        let models = decode_open_models(bytes).map_err(js_error)?;
+        if replace_open_models(&mut self.open_models, models, self.scene.as_mut())
+            && let (Some(renderer), Some(scene)) = (self.renderer.as_mut(), self.scene.as_ref())
+        {
+            renderer.set_override(scene);
+        }
+        // What the pick keeps to swap to was built from the models before.
+        self.clear_pick();
         Ok(())
     }
 
