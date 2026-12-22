@@ -1,0 +1,7 @@
+# Helicopters drawn by recipes/helicopter (#2869), nose toward +z.
+
+[[recipe]]
+id = 0x3E57                    # Black Hawk (#2869)
+recipe = "helicopter"
+yaw = 0
+params = { kind = "black_hawk" }

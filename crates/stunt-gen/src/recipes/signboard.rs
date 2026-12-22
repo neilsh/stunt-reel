@@ -1,7 +1,7 @@
 //! Signboard props: a green scoreboard on two tall legs, a framed notice board on three tall
-//! legs (#2341) and a road-sign gantry (#2353).
+//! legs (#2341), a road-sign gantry (#2353) and a ferry sign on one post (#2869).
 //!
-//! Each kind builds from closed flat-shaded boxes and [`post`] legs in the final box orientation;
+//! Each kind builds from closed flat-shaded solids in the final box orientation;
 //! the scoreboard's `pennants` feature adds three masts with flags above the board, and its `lit`
 //! feature makes the board and its bars and grid glow at night.
 
@@ -27,6 +27,8 @@ pub enum Kind {
     /// A road-sign gantry: a post on a footing at each end, a beam between them and a sign board
     /// hung over the road.
     Gantry,
+    /// A two-faced sign on one post: a car ferry pictogram on `-z`, plain blue on `+z`.
+    Ferry,
 }
 
 /// A feature some signboard kinds add.
@@ -88,6 +90,21 @@ const GANTRY_GREEN: Colour = Colour::rgb(0x1c, 0x6a, 0x48);
 /// The gantry board's off-white border, short of the white that blooms at dusk in the modern look.
 const GANTRY_BORDER: Colour = Colour::rgb(0xc4, 0xc8, 0xcc);
 
+/// The ferry sign's dark wood post and crossbar.
+const FERRY_POST: Colour = swatch::DARK_WOOD;
+/// The ferry sign's pale taupe face.
+const FERRY_FACE: Colour = Colour::rgb(0xac, 0x94, 0x88);
+/// The ferry sign's blue back, which the pictogram's hull and windows repeat.
+const FERRY_BACK: Colour = swatch::DARK_BLUE;
+/// The ferry pictogram's white cabin.
+const FERRY_CABIN: Colour = swatch::WHITE;
+/// The ferry pictogram's car.
+const FERRY_CAR: Colour = swatch::BLACK;
+/// The ferry pictogram's red funnel.
+const FERRY_FUNNEL: Colour = swatch::RED;
+/// The ferry pictogram's pale blue wave.
+const FERRY_WAVE: Colour = swatch::BLUE;
+
 impl Recipe for Signboard {
     const NAME: &'static str = "signboard";
     const FLOOR: u32 = 60;
@@ -103,6 +120,7 @@ impl Recipe for Signboard {
             Kind::Scoreboard => scoreboard(bounds, &mut budget, m, &p.features),
             Kind::Notice => notice(bounds, &mut budget, m),
             Kind::Gantry => gantry(bounds, &mut budget, m),
+            Kind::Ferry => ferry(bounds, &mut budget, m),
         }
     }
 
@@ -273,6 +291,116 @@ fn gantry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     part([0.095, 0.62, 0.3], [0.905, 0.645, 0.7], GANTRY_BEAM);
 }
 
+/// A closed flat-shaded solid whose `[x, y]` outline, in box shares, runs from `z[0]` to `z[1]`.
+fn slab(bounds: Box3, outline: &[[f32; 2]], z: [f32; 2], colour: Colour) -> Model {
+    let points: Vec<[f32; 2]> = outline
+        .iter()
+        .map(|&[x, y]| {
+            let p = at(bounds, [x, y, 0.0]);
+            [p[0], p[1]]
+        })
+        .collect();
+    let (z0, z1) = (
+        at(bounds, [0.0, 0.0, z[0]])[2],
+        at(bounds, [0.0, 0.0, z[1]])[2],
+    );
+    let mut child = Model::new();
+    let Ok(profile) = Profile::poly(&points) else {
+        return child;
+    };
+    if let Ok(solid) = Solid::extrude(&profile, Axis::Z, z0..z1, Caps::Both) {
+        child.add(solid, colour, Look::Flat);
+    }
+    child
+}
+
+/// Builds the ferry sign into `m`: the post, the taupe face, the blue back, then the car ferry
+/// pictogram on the face (hull, cabin, funnel, car, wave, windows) and the bar under the board.
+fn ferry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let mut post = Model::new();
+    if let Ok(shaft) = Box3::try_new(at(bounds, [0.43, 0.0, 0.35]), at(bounds, [0.57, 1.0, 1.0])) {
+        post.add(
+            taper_box([0.2, 0.2, 0.2, 0.2], true).fit_box(shaft),
+            FERRY_POST,
+            Look::Flat,
+        );
+    }
+    add(m, budget, post);
+    add_box(
+        m,
+        budget,
+        at(bounds, [0.0, 0.66, 0.15]),
+        at(bounds, [1.0, 0.90, 0.32]),
+        FERRY_FACE,
+    );
+    add_box(
+        m,
+        budget,
+        at(bounds, [0.015, 0.67, 0.30]),
+        at(bounds, [0.985, 0.89, 0.45]),
+        FERRY_BACK,
+    );
+    let hull = [[0.23, 0.715], [0.77, 0.715], [0.86, 0.768], [0.14, 0.768]];
+    add(m, budget, slab(bounds, &hull, [0.0, 0.17], FERRY_BACK));
+    add_box(
+        m,
+        budget,
+        at(bounds, [0.58, 0.76, 0.02]),
+        at(bounds, [0.80, 0.825, 0.17]),
+        FERRY_CABIN,
+    );
+    let funnel = [[0.64, 0.815], [0.725, 0.815], [0.75, 0.868], [0.665, 0.868]];
+    add(m, budget, slab(bounds, &funnel, [0.03, 0.17], FERRY_FUNNEL));
+    // A car on the open deck, its wheels the two notches below the body.
+    let car = [
+        [0.20, 0.782],
+        [0.235, 0.762],
+        [0.29, 0.762],
+        [0.315, 0.782],
+        [0.40, 0.782],
+        [0.425, 0.762],
+        [0.48, 0.762],
+        [0.505, 0.782],
+        [0.505, 0.806],
+        [0.43, 0.838],
+        [0.30, 0.838],
+        [0.20, 0.806],
+    ];
+    add(m, budget, slab(bounds, &car, [0.02, 0.17], FERRY_CAR));
+    let wave = [
+        [0.16, 0.694],
+        [0.33, 0.712],
+        [0.50, 0.694],
+        [0.67, 0.712],
+        [0.84, 0.694],
+        [0.84, 0.678],
+        [0.67, 0.696],
+        [0.50, 0.678],
+        [0.33, 0.696],
+        [0.16, 0.678],
+    ];
+    add(m, budget, slab(bounds, &wave, [0.04, 0.17], FERRY_WAVE));
+    for x in [[0.61f32, 0.68], [0.70, 0.77]] {
+        add_box(
+            m,
+            budget,
+            at(bounds, [x[0], 0.780, 0.0]),
+            at(bounds, [x[1], 0.808, 0.03]),
+            FERRY_BACK,
+        );
+    }
+    add_box(
+        m,
+        budget,
+        at(bounds, [0.12, 0.625, 0.20]),
+        at(bounds, [0.88, 0.650, 0.60]),
+        FERRY_POST,
+    );
+    m.ground(GroundKind::Plain, |c| {
+        c == FERRY_BACK.0 || c == FERRY_WAVE.0
+    });
+}
+
 /// Builds the notice board into `m`.
 fn notice(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let [width, height, _] = bounds.size();
@@ -327,6 +455,7 @@ mod tests {
     const NOTICE_ROW: &str = r#"{ kind = "notice" }"#;
     const SCOREBOARD_PLAIN_ROW: &str = r#"{ kind = "scoreboard" }"#;
     const GANTRY_ROW: &str = r#"{ kind = "gantry" }"#;
+    const FERRY_ROW: &str = r#"{ kind = "ferry" }"#;
 
     fn row(text: &str) -> toml::Value {
         let doc: toml::Value = toml::from_str(&format!("p = {text}")).expect("TOML row");
@@ -369,10 +498,11 @@ mod tests {
             case("scoreboard-pennants", SCOREBOARD_ROW),
             case("notice", NOTICE_ROW),
             case("gantry", GANTRY_ROW),
+            case("ferry", FERRY_ROW),
         ];
         check_recipe::<Signboard>(
             &cases,
-            &[(56, 0), (56, 0), (24, 8)],
+            &[(56, 0), (56, 0), (24, 8), (14, 1)],
             CheckOpts {
                 fit: Signboard::FIT,
                 closed_solids: true,
@@ -386,6 +516,7 @@ mod tests {
         for bad in [
             r#"{ kind = "notice", features = ["pennants"] }"#,
             r#"{ kind = "notice", features = ["lit"] }"#,
+            r#"{ kind = "ferry", features = ["lit"] }"#,
             "{}",
             r#"{ kind = "notice", rise = 1.0 }"#,
         ] {
@@ -469,6 +600,34 @@ mod tests {
             corners_with(&without, [0xd0, 0x30, 0x30]).is_empty(),
             "a scoreboard without pennants has no pennant geometry"
         );
+    }
+
+    /// The ferry pictogram stands proud of the face on `-z` only, and its level blue faces are
+    /// painted ground, not water.
+    #[test]
+    fn the_ferry_is_on_the_back_face_and_is_not_water() {
+        let size = [0.46, 0.80, 0.04];
+        let mesh = build_row(Signboard::NAME, row(FERRY_ROW), &site(size, 200)).expect("ferry");
+        let cabin = corners_with(&mesh, FERRY_CABIN.into());
+        assert!(!cabin.is_empty(), "cabin corners");
+        assert!(cabin.iter().all(|p| p[2] < 0.0), "cabin on -z");
+        let funnel = corners_with(&mesh, FERRY_FUNNEL.into());
+        assert!(funnel.iter().all(|p| p[2] < 0.0), "funnel on -z");
+        assert!(!funnel.is_empty(), "the funnel fits the row's budget");
+        let car = corners_with(&mesh, FERRY_CAR.into());
+        assert!(!car.is_empty(), "the car fits the row's budget");
+        assert!(car.iter().all(|p| p[2] < 0.0), "car on -z");
+        for (index, colours) in mesh.corner_colours.iter().enumerate() {
+            if colours[0] == FERRY_BACK.0 || colours[0] == FERRY_WAVE.0 {
+                let slot = usize::from(mesh.material_slot(index));
+                let ground = mesh.materials.slots().nth(slot).map(|m| m.ground);
+                let level = crate::solid::unit(crate::solid::facet(mesh.triangles[index].0))[1];
+                assert!(
+                    level.abs() <= crate::model::UPRIGHT_COS || ground == Some(GroundKind::Plain),
+                    "triangle {index} would draw as water"
+                );
+            }
+        }
     }
 
     /// `lit` makes the board and its figures, and nothing else, glow at night, and changes no

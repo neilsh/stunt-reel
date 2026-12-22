@@ -79,7 +79,7 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/wall.rs`](src/recipes/wall.rs) | Wall-like props, such as walls, backdrops and ruins. |
 | [`recipes/line.rs`](src/recipes/line.rs) | Line props, such as suspension cables and power-line spans, built in the box's own orientation. |
 | [`recipes/pole.rs`](src/recipes/pole.rs) | Pole props such as traffic lights, lamps and utility poles, built in the final box orientation. |
-| [`recipes/signboard.rs`](src/recipes/signboard.rs) | Boards on legs and gantries, such as scoreboards, built in the final box orientation. |
+| [`recipes/signboard.rs`](src/recipes/signboard.rs) | Boards on legs and gantries, such as scoreboards, built in the final box orientation, and the two-faced ferry sign. |
 | [`recipes/stadium.rs`](src/recipes/stadium.rs) | Stadium structures, built at yaw 0 in the box as given, with `front` turning the plan. |
 | [`recipes/interchange/mod.rs`](src/recipes/interchange/mod.rs) | Interchange pieces, such as slip quadrants and hills joined by a road. |
 | [`recipes/military/`](src/recipes/military/) | Military ground vehicles, guns, ordnance and installations, built nose on `+z` in the box's own orientation. |
@@ -93,6 +93,8 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/grounds.rs`](src/recipes/grounds.rs) | Earthworks and their landscaping. |
 | [`recipes/playground.rs`](src/recipes/playground.rs) | Playground structures. |
 | [`recipes/vehicle/mod.rs`](src/recipes/vehicle/mod.rs) | Vehicles, built nose `+z` in the local box. |
+| [`recipes/animal/`](src/recipes/animal/mod.rs) | Animals lofted through oval sections, head toward `+z`. |
+| [`recipes/helicopter/`](src/recipes/helicopter/mod.rs) | Helicopters in exact box metres, both rotors jointed on the propeller word. |
 
 ## Arched bridge pilot (#2637)
 

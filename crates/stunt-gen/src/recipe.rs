@@ -233,6 +233,7 @@ macro_rules! register_recipes {
 
 // One recipe per line, in name order (#2780).
 register_recipes!(
+    crate::recipes::animal::Animal,
     crate::recipes::bin::Bin,
     crate::recipes::bridge::Bridge,
     crate::recipes::building::Building,
@@ -242,6 +243,7 @@ register_recipes!(
     crate::recipes::flat_tile::FlatTile,
     crate::recipes::grounds::Grounds,
     crate::recipes::harbour::Harbour,
+    crate::recipes::helicopter::Helicopter,
     crate::recipes::interchange::Interchange,
     crate::recipes::islet::Islet,
     crate::recipes::landmark::Landmark,
@@ -437,6 +439,7 @@ mod tests {
         assert_eq!(
             RECIPES,
             [
+                "animal",
                 "bin",
                 "bridge",
                 "building",
@@ -446,6 +449,7 @@ mod tests {
                 "flat_tile",
                 "grounds",
                 "harbour",
+                "helicopter",
                 "interchange",
                 "islet",
                 "landmark",
@@ -490,7 +494,7 @@ mod tests {
             );
             assert!(
                 err.to_string()
-                    .contains("the recipes are bin, bridge, building"),
+                    .contains("the recipes are animal, bin, bridge, building"),
                 "{err}"
             );
         }

@@ -1,5 +1,6 @@
 //! Built-in recipes by family.
 
+pub mod animal;
 pub mod bin;
 pub mod bridge;
 mod bridge_arched;
@@ -10,6 +11,7 @@ pub mod fence;
 pub mod flat_tile;
 pub mod grounds;
 pub mod harbour;
+pub mod helicopter;
 pub mod interchange;
 pub mod islet;
 pub mod landmark;
