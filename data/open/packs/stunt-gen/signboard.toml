@@ -21,3 +21,13 @@ id = 0x3F3E                    # framed notice board on three tall legs (#2341)
 recipe = "signboard"
 yaw = 0
 params = { kind = "notice" }
+
+[[recipe]]
+id = 0x4034                    # road-sign gantry over the road (#2353)
+recipe = "signboard"
+params = { kind = "gantry" }
+
+[[recipe]]
+id = 0x4035                    # road-sign gantry over the road (#2353)
+recipe = "signboard"
+params = { kind = "gantry" }

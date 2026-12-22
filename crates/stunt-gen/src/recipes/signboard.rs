@@ -1,5 +1,5 @@
-//! Signboard props (#2341): a green scoreboard on two tall legs and a framed notice board on
-//! three tall legs.
+//! Signboard props: a green scoreboard on two tall legs, a framed notice board on three tall
+//! legs (#2341) and a road-sign gantry (#2353).
 //!
 //! Each kind builds from closed flat-shaded boxes and [`post`] legs in the final box orientation;
 //! the scoreboard's `pennants` feature adds three masts with flags above the board, and its `lit`
@@ -24,6 +24,9 @@ pub enum Kind {
     Scoreboard,
     /// A framed notice board on three tall legs.
     Notice,
+    /// A road-sign gantry: a post on a footing at each end, a beam between them and a sign board
+    /// hung over the road.
+    Gantry,
 }
 
 /// A feature some signboard kinds add.
@@ -74,6 +77,16 @@ const NOTICE_FRAME: Colour = Colour::rgb(0x84, 0x30, 0x38);
 const NOTICE_PANEL: Colour = Colour::rgb(0xf4, 0xf4, 0xf0);
 /// The notice board's grey bars.
 const NOTICE_BAR: Colour = Colour::rgb(0x9a, 0x9a, 0x9a);
+/// The gantry's concrete footings.
+const GANTRY_FOOTING: Colour = swatch::GREY;
+/// The gantry's steel posts.
+const GANTRY_POST: Colour = Colour::rgb(0x8c, 0x90, 0x94);
+/// The gantry's darker steel beam and walkway.
+const GANTRY_BEAM: Colour = swatch::NAVY_GREY;
+/// The gantry board's highway green, bluer than the scoreboard's.
+const GANTRY_GREEN: Colour = Colour::rgb(0x1c, 0x6a, 0x48);
+/// The gantry board's off-white border, short of the white that blooms at dusk in the modern look.
+const GANTRY_BORDER: Colour = Colour::rgb(0xc4, 0xc8, 0xcc);
 
 impl Recipe for Signboard {
     const NAME: &'static str = "signboard";
@@ -89,6 +102,7 @@ impl Recipe for Signboard {
         match p.kind {
             Kind::Scoreboard => scoreboard(bounds, &mut budget, m, &p.features),
             Kind::Notice => notice(bounds, &mut budget, m),
+            Kind::Gantry => gantry(bounds, &mut budget, m),
         }
     }
 
@@ -239,6 +253,26 @@ fn scoreboard(bounds: Box3, budget: &mut Budget, m: &mut Model, features: &[Feat
     }
 }
 
+/// Builds the road-sign gantry into `m`, spanning `x`: footings, posts, the beam, the board and
+/// both its faces, then the walkway ledge under it.
+fn gantry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let mut part = |lo: [f32; 3], hi: [f32; 3], colour| {
+        add_box(m, budget, at(bounds, lo), at(bounds, hi), colour);
+    };
+    for [x0, x1] in [[0.0f32, 0.12], [0.88, 1.0]] {
+        part([x0, 0.0, 0.0], [x1, 0.07, 1.0], GANTRY_FOOTING);
+    }
+    for [x0, x1] in [[0.025f32, 0.095], [0.905, 0.975]] {
+        part([x0, 0.07, 0.2], [x1, 0.89, 0.8], GANTRY_POST);
+    }
+    part([0.0, 0.88, 0.18], [1.0, 1.0, 0.82], GANTRY_BEAM);
+    part([0.23, 0.66, 0.42], [0.77, 0.89, 0.58], GANTRY_BORDER);
+    for z in [[0.575f32, 0.62], [0.38, 0.425]] {
+        part([0.245, 0.685, z[0]], [0.755, 0.855, z[1]], GANTRY_GREEN);
+    }
+    part([0.095, 0.62, 0.3], [0.905, 0.645, 0.7], GANTRY_BEAM);
+}
+
 /// Builds the notice board into `m`.
 fn notice(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let [width, height, _] = bounds.size();
@@ -292,6 +326,7 @@ mod tests {
     const SCOREBOARD_ROW: &str = r#"{ kind = "scoreboard", features = ["pennants"] }"#;
     const NOTICE_ROW: &str = r#"{ kind = "notice" }"#;
     const SCOREBOARD_PLAIN_ROW: &str = r#"{ kind = "scoreboard" }"#;
+    const GANTRY_ROW: &str = r#"{ kind = "gantry" }"#;
 
     fn row(text: &str) -> toml::Value {
         let doc: toml::Value = toml::from_str(&format!("p = {text}")).expect("TOML row");
@@ -333,10 +368,11 @@ mod tests {
         let cases = [
             case("scoreboard-pennants", SCOREBOARD_ROW),
             case("notice", NOTICE_ROW),
+            case("gantry", GANTRY_ROW),
         ];
         check_recipe::<Signboard>(
             &cases,
-            &[(56, 0), (56, 0)],
+            &[(56, 0), (56, 0), (24, 8)],
             CheckOpts {
                 fit: Signboard::FIT,
                 closed_solids: true,
@@ -385,6 +421,29 @@ mod tests {
                 lowest >= floor * size[1],
                 "{label}: board corner at {lowest} below {}",
                 floor * size[1]
+            );
+        }
+    }
+
+    /// The gantry's board hangs between its posts, under the beam and clear of the road.
+    #[test]
+    fn the_gantry_board_hangs_between_its_posts() {
+        let size = [10.66, 4.69, 2.14];
+        let mesh =
+            build_row(Signboard::NAME, row(GANTRY_ROW), &site(size, 240)).expect("gantry builds");
+        let board = corners_with(&mesh, GANTRY_GREEN.into());
+        assert!(!board.is_empty(), "board corners");
+        let posts = corners_with(&mesh, GANTRY_FOOTING.into());
+        assert!(
+            posts.iter().any(|p| p[0] < -0.4 * size[0])
+                && posts.iter().any(|p| p[0] > 0.4 * size[0]),
+            "a footing at each end"
+        );
+        for p in &board {
+            assert!(p[0].abs() < 0.3 * size[0], "board between the posts: {p:?}");
+            assert!(
+                p[1] > 0.55 * size[1] && p[1] < 0.9 * size[1],
+                "board height: {p:?}"
             );
         }
     }
