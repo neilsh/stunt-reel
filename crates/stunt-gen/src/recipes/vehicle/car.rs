@@ -247,15 +247,7 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
     }
 
     if cx.has_trim && cx.light_bar {
-        // Broad lower quarter panels make the police car's two-tone paint legible at sheet scale.
-        for x in [[0.0, 0.04], [0.96, 1.0]] {
-            for z in [[0.06, 0.28], [0.72, 0.94]] {
-                pieces.push(box_piece(cx, x, [0.18, 0.44], z, cx.trim));
-            }
-        }
-        for z in [[0.0, 0.06], [0.94, 1.0]] {
-            pieces.push(box_piece(cx, [0.08, 0.92], [0.12, 0.27], z, cx.trim));
-        }
+        pieces.extend(patrol_livery(cx));
     }
 
     if cx.light_bar {
@@ -349,6 +341,15 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
 
     pieces.push(lamps(cx, [0.33, 0.39]));
     pieces
+}
+
+/// A patrol car's two-tone paint: the lower doors, rear quarters and both bumpers in the trim.
+fn patrol_livery(cx: &Cx) -> Vec<Model> {
+    let sides =
+        [[0.0, 0.035], [0.965, 1.0]].map(|x| box_piece(cx, x, [0.16, 0.42], [0.04, 0.66], cx.trim));
+    let bumpers =
+        [[0.0, 0.05], [0.95, 1.0]].map(|z| box_piece(cx, [0.08, 0.92], [0.12, 0.27], z, cx.trim));
+    sides.into_iter().chain(bumpers).collect()
 }
 
 /// A police roof light bar: a black base under a red centre between ochre end lamps, with its
@@ -503,13 +504,7 @@ pub(super) fn wagon(cx: &Cx) -> Vec<Model> {
         ));
     }
     if cx.has_trim && cx.light_bar {
-        // Black lower doors and quarter panels make the police wagon's two-tone paint legible.
-        for x in [[0.0, 0.035], [0.965, 1.0]] {
-            pieces.push(box_piece(cx, x, [0.16, 0.42], [0.04, 0.66], cx.trim));
-        }
-        for z in [[0.0, 0.05], [0.95, 1.0]] {
-            pieces.push(box_piece(cx, [0.08, 0.92], [0.12, 0.27], z, cx.trim));
-        }
+        pieces.extend(patrol_livery(cx));
     }
     if cx.light_bar {
         pieces.push(roof_light_bar(cx, 0.82, 0.33));

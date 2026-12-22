@@ -533,6 +533,10 @@ mod tests {
                 r#"{ kind = "monster_truck", paint = "blue", trim = "red", features = ["light_bar"] }"#,
             ),
             recipe_case(
+                "police-sedan",
+                r#"{ kind = "sedan", paint = "white", trim = "black", features = ["light_bar"] }"#,
+            ),
+            recipe_case(
                 "police-wagon",
                 r#"{ kind = "wagon", paint = "white", trim = "black", features = ["light_bar"] }"#,
             ),

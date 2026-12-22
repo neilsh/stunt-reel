@@ -16,4 +16,6 @@ The history and Neil's directions are in [journal.md](journal.md).
 `final26` (41 `ok`) graded the designs before the police wagon and the van's wider band; `final25` (38 `ok`, 3 `wrong-look`) graded the designs before Neil's directions.
 The earlier `final21`-`final26` rounds predate the designs it grades.
 
-Remaining after PR #2893: PR C, the 27 rail and special ids (issue #2523 stays open).
+A follow-up to PR #2893 adds `0x4142`, the police sedan the plan left on a Kenney model, on Neil's ask (2026-12-22): kind `sedan`, white with black trim and a light bar, sharing the wagon's two-tone livery.
+
+Remaining: PR C, the 27 rail and special ids (issue #2523 stays open).
