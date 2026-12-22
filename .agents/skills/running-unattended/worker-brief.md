@@ -15,7 +15,7 @@ Then copy in this checklist:
    A worker that gets identical output after an edit stops and checks its render path before trying another edit.
    For render-based work, if the brief names no render command, ask before rendering.
    An open-model builder never reads, dumps or prints a game shape's vertex or face data, not even to debug a blank or odd render ([provenance](../../../docs/open-models/provenance.md)): it reports what it sees instead.
-   A thin shape that looks blank on a sheet is covered in [the blind-grade how-to](../../../docs/howto/blind-grade-open-models.md).
+   A view that comes out blank on a sheet is covered in [the blind-grade how-to](../../../docs/howto/blind-grade-open-models.md).
    Read gate logs and large files in ranges.
    Keep the turn open while a build, render or sweep runs, since a dsh worker whose turn ends mid-run stalls the item until the coordinator notices (a Claude worker is re-invoked when the run ends): wait inside the turn with a loop that polls for the process's exit, then read its log (in Claude Code, Monitor with an until-loop; the harness blocks a bare `sleep N`).
    Never poll for a log line, since a run that fails early may never print it: a worker waited 90 minutes on a failed WSL parity run on 2026-11-29.
