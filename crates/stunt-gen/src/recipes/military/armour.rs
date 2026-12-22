@@ -1421,8 +1421,8 @@ pub(super) fn catapult_base(p: &Params, site: &Site, b: Box3, budget: &mut Budge
     );
 }
 
-/// A medieval catapult's throwing arm: a tapering plank, a raised pivot block and a dark bucket
-/// plate with a back lip at the nose.
+/// A medieval catapult's throwing arm: a tapering plank with a raised pivot block, an open basket
+/// at the nose and a dark counterweight at the tail.
 pub(super) fn catapult_arm(p: &Params, _site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (wood, bucket) = colours(p);
     let bucket = if p.trim == Some(Paint::Black) {
@@ -1448,11 +1448,19 @@ pub(super) fn catapult_arm(p: &Params, _site: &Site, b: Box3, budget: &mut Budge
         wood.darker(0.20),
         true,
     );
-    if let Some(plate) = share_box(b, [0.0, 0.08, 0.80], [1.0, 0.42, 1.0]) {
-        add_box(m, budget, plate, bucket);
-    }
-    if let Some(lip) = share_box(b, [0.0, 0.42, 0.80], [1.0, 1.0, 0.88]) {
-        add_box(m, budget, lip, bucket.lighter(0.08));
+    // An open basket at the nose: a floor, two low side walls and a tall back wall, with a dark
+    // counterweight block at the tail.
+    let basket = wood.darker(0.30);
+    for (lo, hi, colour) in [
+        ([0.0, 0.08, 0.76], [1.0, 0.22, 1.0], basket),
+        ([0.0, 0.22, 0.78], [0.10, 0.62, 1.0], basket.lighter(0.06)),
+        ([0.90, 0.22, 0.78], [1.0, 0.62, 1.0], basket.lighter(0.06)),
+        ([0.10, 0.22, 0.76], [0.90, 0.95, 0.84], basket.darker(0.10)),
+        ([0.12, 0.0, 0.0], [0.88, 0.80, 0.12], bucket),
+    ] {
+        if let Some(part) = share_box(b, lo, hi) {
+            add_box(m, budget, part, colour);
+        }
     }
 }
 
