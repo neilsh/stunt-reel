@@ -15,7 +15,8 @@ lazy from types import ModuleType
 
 import pytest
 
-pytestmark = pytest.mark.windows
+# docs: the module reads sod-opcodes.md at import.
+pytestmark = [pytest.mark.windows, pytest.mark.docs]
 
 SCRIPTS = Path(__file__).resolve().parent.parent / "python" / "scripts"
 TABLE = 0x100
