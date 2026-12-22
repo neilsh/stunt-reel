@@ -113,9 +113,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     match name {
         "scenery:tower:suspension" => suspension_tower(m),
         "scenery:canopy:octagon" => canopy(m, 8, core::f32::consts::PI / 8.0),
-        "scenery:canopy:square" => canopy(m, 4, core::f32::consts::FRAC_PI_4),
         "scenery:plaza:figures" => plaza(m),
-        "scenery:plant:flat:0" => flat_plant(m, false),
         "scenery:plant:flat:1" => flat_plant(m, true),
         "scenery:plant:basin" => basin_plant(m),
         "scenery:statue:plinth" => plinth_statue(m),
@@ -135,7 +133,6 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "scenery:yard:lines" => yard_lines(m),
         "scenery:pad:cables" => cable_pad(m),
         "scenery:rail:yard" => rail_yard(m),
-        "scenery:rail:outline" => rail_outline(m),
         "scenery:lawn:triangle" => lawn_triangle(m),
         _ => return None,
     }
@@ -513,23 +510,6 @@ fn rail_yard(mesh: &mut OpenModelMesh) {
         block(mesh, [0.94, z], [0.96, z + 0.03], 0.6, ROOF_DARK);
     }
     cuboid(mesh, [0.94, 0.6, 0.22], [0.96, 0.65, 0.61], ROOF_DARK);
-}
-
-/// A rail outline drawn flat: a long main line, a siding loop and short stub tracks.
-fn rail_outline(mesh: &mut OpenModelMesh) {
-    let (h, dark) = (0.004, ROOF_DARK);
-    line(mesh, [0.0, 0.4], [1.0, 0.4], h, dark);
-    for (a, b) in [
-        ([0.1, 0.15], [0.9, 0.15]),
-        ([0.1, 0.6], [0.9, 0.6]),
-        ([0.1, 0.15], [0.1, 0.6]),
-        ([0.9, 0.15], [0.9, 0.6]),
-        ([0.15, 0.75], [0.25, 0.75]),
-        ([0.3, 0.75], [0.55, 0.75]),
-        ([0.55, 0.1], [0.55, 0.15]),
-    ] {
-        line(mesh, a, b, h, dark);
-    }
 }
 
 /// A right-triangle lawn slab, its right angle at `x = 1, z = 0`, drawn unturned.

@@ -5,22 +5,6 @@ group = "structures"
 [[prop]]
 id = 0x0219
 solid = true
-generator = "stadium:hall"
-
-[[prop]]
-id = 0x021A
-solid = true
-generator = "stadium:hall"
-
-[[prop]]
-id = 0x021B
-solid = true
-generator = "stadium:hall"
-
-[[prop]]
-id = 0x021C
-solid = true
-generator = "stadium:hall:plain"
 
 [[prop]]
 id = 0x022A
@@ -759,7 +743,6 @@ generator = "wires"
 [[prop]]
 id = 0x05A4
 solid = true
-generator = "scenery:pennant:orange:z"
 
 [[prop]]
 id = 0x05A7
@@ -877,32 +860,12 @@ id = 0x05F1
 min = [-2.0, 0.0, -6.0]
 max = [2.0, 12.0, 6.0]
 solid = true
-generator = "tunnel:portal"
-yaw = 1
 
 [[prop]]
 id = 0x05F2
 min = [-2.0, 0.0, -6.0]
 max = [2.0, 12.0, 6.0]
 solid = true
-generator = "tunnel:portal"
-yaw = 1
-
-[[prop]]
-id = 0x05F3
-min = [-2.0, 0.0, -6.0]
-max = [2.0, 12.0, 6.0]
-solid = true
-generator = "tunnel:portal"
-yaw = 1
-
-[[prop]]
-id = 0x05F4
-min = [-2.0, 0.0, -6.0]
-max = [2.0, 12.0, 6.0]
-solid = true
-generator = "tunnel:wing"
-yaw = 1
 
 [[prop]]
 id = 0x05F7
@@ -972,7 +935,6 @@ generator = "scenery:lamp:street:z:t"
 [[prop]]
 id = 0x065B
 solid = true
-generator = "sign"
 
 [[prop]]
 id = 0x065F

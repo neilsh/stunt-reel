@@ -1027,6 +1027,18 @@ seed = 1760
 params = { kind = "store", style = "modern", features = ["blade_sign", "chimney"] }
 
 [[recipe]]
+id = 0x06F0                    # row of pitched-roof houses on a paved lot (#2949)
+recipe = "building"
+seed = 1776
+params = { kind = "cottages", front = "e", features = ["plaza"] }
+
+[[recipe]]
+id = 0x06F1                    # far version of 0x06F0
+recipe = "building"
+seed = 1776
+params = { kind = "cottages", front = "e", features = ["plaza"] }
+
+[[recipe]]
 id = 0x06F2                    # low block (kind-based sample, #2559)
 recipe = "building"
 seed = 1778

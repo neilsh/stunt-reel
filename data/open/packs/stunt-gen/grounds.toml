@@ -65,3 +65,32 @@ recipe = "grounds"
 seed = 1239
 yaw = 0
 params = { kind = "paved_deck" }
+
+# Road-tunnel mouths (#2949): a rock face leaning back from a stone arch; `front` is the side the
+# arch faces.
+
+[[recipe]]
+id = 0x05F1
+recipe = "grounds"
+yaw = 0
+params = { kind = "tunnel_mouth", front = "e" }
+
+[[recipe]]
+id = 0x05F2
+recipe = "grounds"
+yaw = 0
+params = { kind = "tunnel_mouth", front = "w" }
+
+[[recipe]]
+id = 0x05F3                    # far twin of 0x05F2
+recipe = "grounds"
+seed = 1522
+yaw = 0
+params = { kind = "tunnel_mouth", front = "w" }
+
+[[recipe]]
+id = 0x05F4                    # far twin of 0x05F1
+recipe = "grounds"
+seed = 1521
+yaw = 0
+params = { kind = "tunnel_mouth", front = "e" }

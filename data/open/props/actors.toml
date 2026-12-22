@@ -47,6 +47,18 @@ id = 0x020F
 id = 0x0210
 
 [[prop]]
+id = 0x021A
+solid = true
+
+[[prop]]
+id = 0x021B
+solid = true
+
+[[prop]]
+id = 0x021C
+solid = true
+
+[[prop]]
 id = 0x021D
 min = [-30.0, 0.0, -30.0]
 max = [30.0, 0.0, 30.0]
@@ -308,7 +320,6 @@ generator = "ground:slab:stone"
 [[prop]]
 id = 0x05A5
 solid = true
-generator = "marker:triangle:orange"
 
 [[prop]]
 id = 0x05A8
@@ -330,12 +341,27 @@ id = 0x05D9
 solid = true
 
 [[prop]]
+id = 0x05F3
+min = [-2.0, 0.0, -6.0]
+max = [2.0, 12.0, 6.0]
+solid = true
+
+[[prop]]
+id = 0x05F4
+min = [-2.0, 0.0, -6.0]
+max = [2.0, 12.0, 6.0]
+solid = true
+
+[[prop]]
 id = 0x05F8
 solid = true
 
 [[prop]]
 id = 0x0607
 generator = "ground:slab:stone"
+
+[[prop]]
+id = 0x065C
 
 [[prop]]
 id = 0x0669

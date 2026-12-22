@@ -162,9 +162,9 @@ const STONE: Paint = Paint {
     bright: 16,
 };
 
-/// A pale summit cap: the grey ramp's top.
+/// A snow cap: the white signs' ramp.
 const CAP: Paint = Paint {
-    base: 0,
+    base: 48,
     dim: 12,
     bright: 15,
 };
@@ -321,20 +321,6 @@ const TABLE: &[(&str, &[Piece])] = &[
                 &[0.3, 0.2, 0.22, 0.22, 0.22, 0.05],
                 &[0.7, 0.45, 1.0, 0.75, 0.5, 0.05],
                 &[0.4, 0.3, 0.3, 0.25, 0.25, 0.05],
-            ],
-            Bore(3, 4, 0.13),
-            STONE,
-        )],
-    ),
-    (
-        "hill:tunnel:stone:1",
-        &[Bored(
-            &[0.0, 0.25, 0.5, 0.62, 0.75, 1.0],
-            &[0.0, 0.5, 1.0],
-            &[
-                &[0.25, 0.2, 0.2, 0.2, 0.2, 0.05],
-                &[0.7, 0.45, 1.0, 0.75, 0.5, 0.05],
-                &[0.25, 0.2, 0.2, 0.2, 0.2, 0.05],
             ],
             Bore(3, 4, 0.13),
             STONE,
@@ -623,21 +609,6 @@ const TABLE: &[(&str, &[Piece])] = &[
             [0.5, 0.92, 1.0],
             BROWN,
         )],
-    ),
-    (
-        "hill:crag:brown:low",
-        &[Peak(
-            octagon!(0.5, 0.5, 0.5, 0.5, 0.0),
-            [0.5, 0.5, 1.0],
-            BROWN,
-        )],
-    ),
-    (
-        "hill:crag:brown:low:pad",
-        &[
-            Peak(octagon!(0.5, 0.45, 0.5, 0.45, 0.0), [0.5, 0.45, 1.0], BROWN),
-            Slab(rect!(0.12, 0.88, 0.88, 1.0), 0.0, FLAT, 1.0, PAD),
-        ],
     ),
     ("hill:wedge:olive:road", WEDGE_ROAD),
     (
@@ -1539,7 +1510,7 @@ mod tests {
 
     #[test]
     fn a_peak_rises_to_its_apex() {
-        let mesh = mesh("hill:crag:brown:low").expect("known");
+        let mesh = mesh("hill:crag:brown:capped").expect("known");
         let top = mesh
             .triangles
             .iter()

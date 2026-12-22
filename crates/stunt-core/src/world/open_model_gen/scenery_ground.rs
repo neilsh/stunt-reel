@@ -366,27 +366,6 @@ const TABLE: &[(&str, &[Piece])] = &[
         ],
     ),
     ("scenery:roundabout", roundabout!(0.035)),
-    ("scenery:roundabout:wide", roundabout!(0.05)),
-    (
-        "scenery:roads:diamond",
-        &[
-            Line(
-                &[
-                    [0.46, 0.04],
-                    [0.7, 0.43],
-                    [0.51, 0.81],
-                    [0.22, 0.46],
-                    [0.46, 0.04],
-                ],
-                HAIR,
-                ROAD,
-            ),
-            Line(&[[0.0, 0.24], [0.33, 0.24]], HAIR, ROAD),
-            Line(&[[0.6, 0.24], [1.0, 0.24]], HAIR, ROAD),
-            Line(&[[0.46, 0.82], [0.52, 0.98]], HAIR, ROAD),
-            Line(&[[0.58, 0.75], [0.8, 0.98]], HAIR, ROAD),
-        ],
-    ),
     (
         "scenery:roads:pair",
         &[
@@ -399,13 +378,6 @@ const TABLE: &[(&str, &[Piece])] = &[
         &[
             Line(&[[0.07, 0.0], [0.5, 0.8], [1.0, 0.85]], 0.08, ROAD),
             Line(&[[0.45, 0.0], [0.62, 0.25], [1.0, 0.4]], 0.08, ROAD),
-        ],
-    ),
-    (
-        "scenery:roads:bend:thin",
-        &[
-            Line(&[[0.04, 0.0], [0.4, 0.6], [1.0, 0.95]], HAIR, ROAD),
-            Line(&[[0.45, 0.0], [0.6, 0.25], [1.0, 0.5]], HAIR, ROAD),
         ],
     ),
     (

@@ -1,5 +1,5 @@
 //! Signboard props: a green scoreboard on two tall legs, a framed notice board on three tall
-//! legs (#2341) and a road-sign gantry (#2353).
+//! legs (#2341), a road-sign gantry (#2353), a give-way sign and a road barrier (#2949).
 //!
 //! Each kind builds from closed flat-shaded boxes and [`post`] legs in the final box orientation;
 //! the scoreboard's `pennants` feature adds three masts with flags above the board, and its `lit`
@@ -27,6 +27,10 @@ pub enum Kind {
     /// A road-sign gantry: a post on a footing at each end, a beam between them and a sign board
     /// hung over the road.
     Gantry,
+    /// A thin post under a flat warm triangle with its point down.
+    YieldSign,
+    /// A red box under a long arm banded red and white.
+    Barrier,
 }
 
 /// A feature some signboard kinds add.
@@ -103,6 +107,8 @@ impl Recipe for Signboard {
             Kind::Scoreboard => scoreboard(bounds, &mut budget, m, &p.features),
             Kind::Notice => notice(bounds, &mut budget, m),
             Kind::Gantry => gantry(bounds, &mut budget, m),
+            Kind::YieldSign => yield_sign(bounds, &mut budget, m),
+            Kind::Barrier => barrier(bounds, &mut budget, m),
         }
     }
 
@@ -273,6 +279,52 @@ fn gantry(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     part([0.095, 0.62, 0.3], [0.905, 0.645, 0.7], GANTRY_BEAM);
 }
 
+/// The give-way sign's grey post.
+const YIELD_POST: Colour = swatch::CHROME;
+/// The give-way sign's warm face: the island palette has no orange a recipe can reach, so yellow.
+const YIELD_FACE: Colour = swatch::YELLOW;
+/// The barrier's box.
+const BARRIER_BOX: Colour = swatch::DARK_RED;
+
+/// Builds the give-way sign into `m`: the post, then the triangle across the box's long side `z`.
+fn yield_sign(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    add_box(
+        m,
+        budget,
+        at(bounds, [0.0, 0.0, 0.47]),
+        at(bounds, [1.0, 0.75, 0.53]),
+        YIELD_POST,
+    );
+    // The `(y, z)` corners of the triangle, its point down on the post.
+    let corners = [[0.73, 0.5], [1.0, 0.0], [1.0, 1.0]].map(|[y, z]| {
+        let point = at(bounds, [0.0, y, z]);
+        [point[1], point[2]]
+    });
+    let [lo, hi] = [0.0, 1.0].map(|x| at(bounds, [x, 0.0, 0.0])[0]);
+    if let Ok(profile) = Profile::poly(&corners)
+        && let Ok(solid) = Solid::extrude(&profile, Axis::X, lo..hi, Caps::Both)
+    {
+        let mut child = Model::new();
+        child.add(solid, YIELD_FACE, Look::Flat);
+        add(m, budget, child);
+    }
+}
+
+/// Builds the barrier into `m`: the box in the middle, the pin over it, the red arm, then four
+/// white sleeves round it.
+fn barrier(bounds: Box3, budget: &mut Budget, m: &mut Model) {
+    let mut part = |lo: [f32; 3], hi: [f32; 3], colour| {
+        add_box(m, budget, at(bounds, lo), at(bounds, hi), colour);
+    };
+    part([0.0, 0.0, 0.43], [1.0, 0.68, 0.57], BARRIER_BOX);
+    part([0.4, 0.68, 0.48], [0.6, 0.78, 0.52], swatch::GREY);
+    part([0.25, 0.78, 0.0], [0.75, 0.98, 1.0], swatch::RED);
+    for band in [1.0f32, 3.0, 5.0, 7.0] {
+        let z = [band, band + 1.0].map(|edge| edge / 9.0);
+        part([0.2, 0.77, z[0]], [0.8, 1.0, z[1]], swatch::WHITE);
+    }
+}
+
 /// Builds the notice board into `m`.
 fn notice(bounds: Box3, budget: &mut Budget, m: &mut Model) {
     let [width, height, _] = bounds.size();
@@ -327,6 +379,8 @@ mod tests {
     const NOTICE_ROW: &str = r#"{ kind = "notice" }"#;
     const SCOREBOARD_PLAIN_ROW: &str = r#"{ kind = "scoreboard" }"#;
     const GANTRY_ROW: &str = r#"{ kind = "gantry" }"#;
+    const YIELD_ROW: &str = r#"{ kind = "yield_sign" }"#;
+    const BARRIER_ROW: &str = r#"{ kind = "barrier" }"#;
 
     fn row(text: &str) -> toml::Value {
         let doc: toml::Value = toml::from_str(&format!("p = {text}")).expect("TOML row");
@@ -369,10 +423,12 @@ mod tests {
             case("scoreboard-pennants", SCOREBOARD_ROW),
             case("notice", NOTICE_ROW),
             case("gantry", GANTRY_ROW),
+            case("yield-sign", YIELD_ROW),
+            case("barrier", BARRIER_ROW),
         ];
         check_recipe::<Signboard>(
             &cases,
-            &[(56, 0), (56, 0), (24, 8)],
+            &[(56, 0), (56, 0), (24, 8), (30, 1), (34, 20)],
             CheckOpts {
                 fit: Signboard::FIT,
                 closed_solids: true,
@@ -446,6 +502,42 @@ mod tests {
                 "board height: {p:?}"
             );
         }
+    }
+
+    #[test]
+    fn the_give_way_sign_points_down() {
+        let size = [0.06, 4.0, 1.0];
+        let mesh =
+            build_row(Signboard::NAME, row(YIELD_ROW), &site(size, 300)).expect("sign builds");
+        let corners = corners_with(&mesh, YIELD_FACE.into());
+        let low = corners.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
+        let high = corners
+            .iter()
+            .map(|p| p[1])
+            .fold(f32::NEG_INFINITY, f32::max);
+        let widest = |y: f32| {
+            corners
+                .iter()
+                .filter(|p| (p[1] - y).abs() < 1e-3)
+                .map(|p| p[2].abs())
+                .fold(0.0, f32::max)
+        };
+        assert!(widest(low) < 0.01 * size[2], "a point at the bottom");
+        assert!(widest(high) > 0.45 * size[2], "a flat edge at the top");
+    }
+
+    #[test]
+    fn the_barrier_arm_is_longer_than_its_box() {
+        let size = [1.0, 3.0, 8.0];
+        let mesh =
+            build_row(Signboard::NAME, row(BARRIER_ROW), &site(size, 340)).expect("barrier builds");
+        let reach = |colour: Colour| {
+            corners_with(&mesh, colour.into())
+                .iter()
+                .map(|p| p[2].abs())
+                .fold(0.0, f32::max)
+        };
+        assert!(reach(swatch::WHITE) > 2.0 * reach(BARRIER_BOX));
     }
 
     #[test]

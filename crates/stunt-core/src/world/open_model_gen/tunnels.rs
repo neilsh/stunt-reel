@@ -1,7 +1,7 @@
 //! Generators for the tunnel walls, blocks, wing walls and portals of issue #2344 and the short overpass beside them,
 //! each a clean-room mesh in a unit box on `y = 0`, read from pictures of the game's shapes (no geometry).
 //!
-//! Mouths and bores face `±x` unless named otherwise, as `tunnel:portal` does: the rows turn them with `yaw`.
+//! Mouths and bores face `±x` unless named otherwise: the rows turn them with `yaw`.
 
 use super::{OpenModelMesh, Paint, cuboid, hexahedron};
 
@@ -18,13 +18,6 @@ const PINK: Paint = Paint {
     base: 144,
     dim: 1,
     bright: 5,
-};
-
-/// The olive-brown rock of the cutting's wing walls, as `tunnel:portal` paints it.
-const ROCK: Paint = Paint {
-    base: 64,
-    dim: 2,
-    bright: 12,
 };
 
 /// The arched portal's pale stone: the grey ramp's upper levels.
@@ -74,8 +67,6 @@ const NAMES: &[&str] = &[
     "tunnel:wall:slate:1",
     "tunnel:wall:slate:3:bent",
     "tunnel:block",
-    "tunnel:booth",
-    "tunnel:wing",
     "tunnel:portal:arched",
     "bridge:overpass",
 ];
@@ -84,8 +75,6 @@ const NAMES: &[&str] = &[
 pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
     match name {
         "tunnel:block" => Some(block()),
-        "tunnel:booth" => Some(booth()),
-        "tunnel:wing" => Some(wing()),
         "tunnel:portal:arched" => Some(portal_arched()),
         "bridge:overpass" => Some(overpass()),
         _ => {
@@ -221,33 +210,6 @@ fn block() -> OpenModelMesh {
     mesh
 }
 
-/// A small pink booth with a sloped roof and a small dark mouth high on its front: the tunnel block 0x0643, its mouth
-/// closed about 0.3 in.
-fn booth() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    let roof = |x: f32| 0.50 + 0.45 * x;
-    // A box whose top follows the roof line, 0.50 high at the front and 0.95 at the back.
-    let sloped = |mesh: &mut OpenModelMesh, x0: f32, x1: f32, z0: f32, z1: f32, y0: f32| {
-        hexahedron(
-            mesh,
-            |i, j, k| {
-                let x = if i { x1 } else { x0 };
-                let z = if k { z1 } else { z0 };
-                [x, if j { roof(x) } else { y0 }, z]
-            },
-            PINK,
-        );
-    };
-    // The piers beside the window, the sill under it and the head over it, then the solid behind the mouth.
-    sloped(&mut mesh, 0.0, 1.0, 0.0, 0.34, 0.0);
-    sloped(&mut mesh, 0.0, 1.0, 0.66, 1.0, 0.0);
-    cuboid(&mut mesh, [0.0, 0.0, 0.34], [1.0, 0.22, 0.66], PINK);
-    sloped(&mut mesh, 0.0, 1.0, 0.34, 0.66, 0.44);
-    cuboid(&mut mesh, [0.30, 0.22, 0.34], [1.0, 0.44, 0.66], PINK);
-    line_mouth(&mut mesh, (0.0, 0.30), (0.34, 0.66), (0.22, 0.44));
-    mesh
-}
-
 /// Appends the dark lining of a mouth running along `x` over `x0..x1` (its open end at `x0`), between `z0..z1` and
 /// `y0..y1`: thin walls, floor and roof that darken band by band toward `x1`, and a black back wall there.
 fn line_mouth(
@@ -282,24 +244,6 @@ fn line_mouth(
         [x1, y1, z1],
         lining(DEPTH_STEPS),
     );
-}
-
-/// One rock wing wall of a cutting: a panel running along `x`, slanted across `z` in plan, its top falling from the
-/// full height at `x = 0` to a little under half at `x = 1`.
-fn wing() -> OpenModelMesh {
-    let mut mesh = OpenModelMesh::default();
-    hexahedron(
-        &mut mesh,
-        |i, j, k| {
-            let x = if i { 1.0 } else { 0.0 };
-            let near = if i { 0.0 } else { 0.7 };
-            let z = if k { near + 0.3 } else { near };
-            let y = if j { 1.0 - 0.55 * x } else { 0.0 };
-            [x, y, z]
-        },
-        ROCK,
-    );
-    mesh
 }
 
 /// The arched portal's bore in the stone across `x`, to [`BORE_LOW`] over that width and to [`BORE_HIGH`] in a
@@ -500,16 +444,5 @@ mod tests {
             "the mouth is {} deep",
             nearest - FACE
         );
-    }
-
-    #[test]
-    fn the_booths_mouth_is_high_small_and_closed() {
-        let mesh = booth();
-        // Looking in along `x` through the window, the nearest face is the dark back of the mouth, about 0.3 in.
-        let nearest = covering(&mesh, (2, 1), (0.5, 0.33))
-            .map(|t| t[0][0])
-            .fold(f32::INFINITY, f32::min);
-        assert!(nearest > 0.2, "the mouth's back is {nearest} in");
-        assert!(nearest < 0.31, "the mouth's back is {nearest} in");
     }
 }
