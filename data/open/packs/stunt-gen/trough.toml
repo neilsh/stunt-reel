@@ -1,4 +1,4 @@
 [[recipe]]
-id = 0x3F4D                    # stone water trough with a hand pump (#2362)
+id = 0x3F4D                    # timber water trough with a hand pump (#2362)
 recipe = "trough"
 params = { kind = "water_trough" }
