@@ -273,10 +273,7 @@ pub(super) fn submarine(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mo
             paint,
         ),
     );
-    let planes = [
-        (at(b, 0.12, 0.20, 0.18), at(b, 0.88, 0.20, 0.18)),
-        (at(b, 0.12, 0.20, 0.82), at(b, 0.88, 0.20, 0.82)),
-    ];
+    let planes = [(at(b, 0.14, 0.42, 0.53), at(b, 0.86, 0.42, 0.53))];
     built.try_add(
         budget,
         rods_piece(&planes, 0.012 * b.width(), paint.darker(0.15)),
@@ -294,7 +291,7 @@ pub(super) fn submarine(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mo
 /// A carrier with a broad flight deck, offset island and deck markings.
 pub(super) fn carrier(p: &Params, b: Box3, budget: &mut Budget, built: &mut Model) {
     let paint = p.paint.colour();
-    let port_island = has(p, Feature::PortIsland);
+    let starboard_island = has(p, Feature::StarboardIsland);
     let hull = [
         sec(0.0, 0.0, 0.10, 0.40, 0.34, 0.86, 0.90),
         sec(0.12, 0.0, 0.08, 0.40, 0.78, 1.0, 1.0),
@@ -309,7 +306,7 @@ pub(super) fn carrier(p: &Params, b: Box3, budget: &mut Budget, built: &mut Mode
     let island_colour = swatch::WHITE.darker(0.1);
     let island_band = p.trim.map_or(swatch::BLACK, Paint::colour);
     let island_patches = [Patch::new([0.0, 0.32, 1.0, 0.43], island_band)];
-    let (island_x0, island_x1) = if port_island {
+    let (island_x0, island_x1) = if starboard_island {
         (0.10, 0.40)
     } else {
         (0.60, 0.90)

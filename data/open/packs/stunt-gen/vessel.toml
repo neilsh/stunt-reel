@@ -27,12 +27,12 @@ recipe = "vessel"
 seed = 15910
 params = { kind = "gunboat", paint = "sage", trim = "grey", features = ["rails"] }
 
-# 0x3E50: carrier with a port-side bridge island and blue band.
+# 0x3E50: carrier with a starboard-side bridge island and blue band.
 [[recipe]]
 id = 0x3E50
 recipe = "vessel"
 seed = 15952
-params = { kind = "carrier", paint = "navy_grey", trim = "blue", features = ["port_island"] }
+params = { kind = "carrier", paint = "navy_grey", trim = "blue", features = ["starboard_island"] }
 
 # 0x4132: two-masted junk with battened sails.
 [[recipe]]

@@ -34,4 +34,5 @@ Blind sheets (`mise run blind-sheet -- draw --tile 160`) over all 17 ids, each r
 
 The full `mise run check` passed 11 of 11 steps in a cloud container on 2026-12-22, including the Python tests that had failed on Windows.
 An all-corpus `open-model-score` run did not finish on Windows (487 of 529 films loaded in about 2h18m), and neither the plan nor the recipe how-to asks for it.
-CI's open-model budget at `f319fbe` reported the base zip 16.9% smaller, placed island triangles 0.9% higher and native fit 6.3% faster than the `main` baseline.
+Against `main` at `8ef61d8` in the same container, the base zip was 3.3% smaller, placed island triangles were unchanged and the native and wasm fit timings overlapped.
+The PR's review then found the warship's helideck and the submarine's dive planes hidden inside their hulls, and the rowboat's well z-fighting; all three were fixed.

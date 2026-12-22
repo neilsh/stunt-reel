@@ -68,8 +68,8 @@ pub enum Feature {
     Gaff,
     /// A marked landing pad on a warship.
     Helideck,
-    /// An aircraft-carrier island on the port side.
-    PortIsland,
+    /// An aircraft-carrier island on the starboard side (`-x`); it stands to port without this.
+    StarboardIsland,
     /// Gun mounts on a patrol boat.
     Guns,
 }
@@ -155,7 +155,7 @@ mod tests {
             ),
             (
                 "carrier band",
-                r#"{ kind = "carrier", paint = "navy_grey", trim = "blue", features = ["port_island"] }"#,
+                r#"{ kind = "carrier", paint = "navy_grey", trim = "blue", features = ["starboard_island"] }"#,
                 Paint::NavyGrey.colour(),
             ),
             (
@@ -206,7 +206,7 @@ mod tests {
             (
                 "speedboat red",
                 r#"{ kind = "speedboat", paint = "dark_red" }"#,
-                Paint::DarkRed.colour(),
+                Paint::DarkRed.colour().darker(0.3),
             ),
             (
                 "tugboat",
@@ -220,7 +220,7 @@ mod tests {
             ),
             (
                 "liner",
-                r#"{ kind = "liner", paint = "white", trim = "red" }"#,
+                r#"{ kind = "liner", paint = "white", trim = "dark_red" }"#,
                 Paint::White.colour(),
             ),
         ]
@@ -361,6 +361,56 @@ mod tests {
     }
 
     #[test]
+    fn the_hull_is_narrower_at_the_keel_than_the_deck() {
+        for (label, toml, hull) in cases() {
+            let params: Params = recipe_case(label, toml).params;
+            let mesh = mesh_for(&params, [4.0, 6.0, 16.0]);
+            let points: Vec<[f32; 3]> = mesh
+                .triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .filter(|(_, colours)| colours.first().copied().unwrap_or_default() == hull.0)
+                .flat_map(|((corners, _), _)| corners.iter().copied())
+                .collect();
+            let keel = points.iter().map(|p| p[1]).fold(f32::INFINITY, f32::min);
+            let width = |top: f32| {
+                let (lo, hi) = points
+                    .iter()
+                    .filter(|p| p[1] <= top)
+                    .fold((f32::INFINITY, f32::NEG_INFINITY), |(lo, hi), p| {
+                        (lo.min(p[0]), hi.max(p[0]))
+                    });
+                hi - lo
+            };
+            assert!(
+                width(keel + 1e-3) < width(f32::INFINITY),
+                "{label}: the keel is as wide as the deck"
+            );
+        }
+    }
+
+    #[test]
+    fn the_helideck_marking_shows_from_above() {
+        let params: Params = recipe_case("warship", cases()[2].1).params;
+        let mesh = mesh_for(&params, [4.0, 6.0, 16.0]);
+        let pink = Paint::Pink.colour().0;
+        let top_of = |want: [u8; 3]| {
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .filter(|(_, colours)| colours.first().copied().unwrap_or_default() == want)
+                .flat_map(|((corners, _), _)| corners.iter().map(|p| p[1]))
+                .fold(f32::NEG_INFINITY, f32::max)
+        };
+        // The hull's deck stands at 0.28 of the box or lower under the pad.
+        assert!(
+            top_of(pink) > 0.29 * 6.0,
+            "the marking is buried: {}",
+            top_of(pink)
+        );
+    }
+
+    #[test]
     fn sails_show_from_both_sides() {
         let params: Params = recipe_case(
             "junk",
@@ -382,7 +432,7 @@ mod tests {
     }
 
     #[test]
-    fn the_carrier_island_sits_to_starboard() {
+    fn the_carrier_island_sits_to_port() {
         let params: Params = recipe_case("carrier", cases()[0].1).params;
         let mesh = mesh_for(&params, [4.0, 6.0, 16.0]);
         let island_colour = swatch::WHITE.darker(0.1).0;
@@ -399,12 +449,12 @@ mod tests {
         }
         assert!(
             min_x > 0.0,
-            "carrier island is not on starboard: {min_x}..{max_x}"
+            "carrier island is not on port: {min_x}..{max_x}"
         );
     }
 
     #[test]
-    fn the_blue_band_carrier_island_sits_to_port() {
+    fn the_blue_band_carrier_island_sits_to_starboard() {
         let params: Params = recipe_case("carrier band", cases()[4].1).params;
         let mesh = mesh_for(&params, [4.0, 6.0, 16.0]);
         let island_colour = swatch::WHITE.darker(0.1).0;
@@ -417,7 +467,10 @@ mod tests {
                 max_x = max_x.max(point[0]);
             }
         }
-        assert!(max_x < 0.0, "carrier island is not on port: max x {max_x}");
+        assert!(
+            max_x < 0.0,
+            "carrier island is not on starboard: max x {max_x}"
+        );
     }
 
     #[test]
