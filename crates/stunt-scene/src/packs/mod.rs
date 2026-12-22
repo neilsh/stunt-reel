@@ -450,6 +450,12 @@ mod tests {
                 "{bad:?}"
             );
         }
+    }
+
+    /// `tests/test_open_model_audit.py` compares [`PackOrder::DEFAULT`] with the prop sheet's
+    /// order, so this is what holds the callers' `default()` to it.
+    #[test]
+    fn the_default_order_is_the_default_constant() {
         assert_eq!(PackOrder::default().names(), PackOrder::DEFAULT);
     }
 
