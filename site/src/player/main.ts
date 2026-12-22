@@ -8,7 +8,7 @@ import { Library } from "./library/dialog";
 import wasmUrl from "../wasm/player/stunt_player_wasm_bg.wasm?url";
 import type { FitReply, FitRequest, FitZip } from "./fit-worker.ts";
 import { FpsMeter, formatFps } from "./fps";
-import { inspectorPanel, type Inspection, type RowLink } from "./inspector";
+import { inspectorPanel, swapButton, type Inspection, type RowLink } from "./inspector";
 import { effectiveOrder, FitGeneration, orderZipsToFetch, zipsToFetch, type LazyZip, type OrderZip } from "./lazy-packs";
 import { limiter, Music } from "./music";
 import { isDefaultPacks, movePack, readPacks, serializePacks, setKept, type PackSetting } from "./packs";
@@ -990,6 +990,16 @@ function showOpenModel(picked: Inspection) {
   if (panel.via) showRow("inspect-via", panel.via);
 }
 
+/** Labels the panel's swap button for `picked`, with why it is disabled under it. */
+function showSwap(picked: Inspection) {
+  const button = $<HTMLButtonElement>("inspect-swap");
+  const { label, disabled, note } = swapButton(picked);
+  button.textContent = label;
+  button.disabled = disabled;
+  $("inspect-swap-note").textContent = note;
+  $("inspect-swap-note").hidden = !note;
+}
+
 /** Puts the dashed box at `rect` (canvas CSS pixels), or hides it. */
 function placePickBox(rect: ArrayLike<number> | undefined) {
   pickBox.hidden = !rect;
@@ -1010,6 +1020,8 @@ function wireInspector() {
   frameBox.classList.add("inspecting");
   player.set_inspecting(true);
   let down: { x: number; y: number } | null = null;
+  // What the panel shows, which its swap button acts on.
+  let shown: Inspection | null = null;
   frameBox.addEventListener("pointerdown", (event) => {
     down = { x: event.clientX, y: event.clientY };
   });
@@ -1028,8 +1040,16 @@ function wireInspector() {
     $("inspect-role").textContent = picked.role;
     $("inspect-placements").textContent = String(picked.placements);
     showOpenModel(picked);
+    shown = picked;
+    showSwap(picked);
     inspector.hidden = false;
     placePickBox(picked.rect);
+  });
+  // The player keeps its own pick, so the panel only flips what it shows.
+  $("inspect-swap").addEventListener("click", () => {
+    if (!shown || !(shown.swapped ? player.revert_swap() : player.swap_picked())) return;
+    shown.swapped = !shown.swapped;
+    showSwap(shown);
   });
   $("inspect-copy").addEventListener("click", () => {
     navigator.clipboard?.writeText($("inspect-shape").textContent ?? "").catch(() => say("Could not copy to the clipboard.", true));

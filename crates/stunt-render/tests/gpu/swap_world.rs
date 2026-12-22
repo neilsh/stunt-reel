@@ -1,6 +1,7 @@
 //! Pins `Renderer::swap_world`: the main view and an open inset draw the installed world as a
 //! renderer opened on it does, both ways, a shape the next world brings is uploaded, a pick
-//! names the installed world's placement, and `--lamp-lights` lights with its lamps alone.
+//! names the installed world's placement, `--lamp-lights` lights with its lamps alone, and an
+//! override of the old world's placement goes with it.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
@@ -17,7 +18,7 @@ use crate::scene_renderer::world_of;
 use stunt_core::contracts::{
     CameraTransform, NodeKind, PaletteControls, SodModelIr, SodVertex, VisibilityCondition,
 };
-use stunt_core::scene::{FilmScene, SceneFrame};
+use stunt_core::scene::{FilmScene, OverrideTarget, SceneFrame, ShapeOverride};
 use stunt_core::world::{
     ArenaSpan, FacingProp, GateNode, MeshSpans, PlacementRecord, PlacementRecords, ScnNode, World,
     WorldLamp, WorldLamps,
@@ -268,6 +269,49 @@ fn a_swapped_in_world_draws_as_on_a_renderer_opened_on_it() {
             if check_look(look).is_none() {
                 return;
             }
+        }
+    });
+}
+
+/// A placement's override names a record of the world it was set on: after a swap the next
+/// world's record of that index draws as loaded, in the main view and the inset.
+#[test]
+fn a_swap_drops_an_override_of_the_old_world_s_placement() {
+    common::gpu_test(|| {
+        for look in [Look::Mode13h, Look::Modern] {
+            let fresh = second_scene();
+            let Some((mut test, inset, sink)) = open(&fresh, in_look(look)) else {
+                return;
+            };
+            let (main_b, inset_b) = pages(&mut test, &fresh, inset, &sink);
+
+            let mut scene = first_scene();
+            let Some((mut test, inset, sink)) = open(&scene, in_look(look)) else {
+                return;
+            };
+            let (main_a, _) = pages(&mut test, &scene, inset, &sink);
+            scene.set_override(Some(ShapeOverride {
+                target: OverrideTarget::Placement(0),
+                shape: PLACED_A,
+                ir: facet(0.8, INDEX_FACING, UNSHADED),
+                stream: None,
+            }));
+            test.renderer.set_override(&scene);
+            let (main, _) = pages(&mut test, &scene, inset, &sink);
+            assert!(
+                main.indices() != main_a.indices(),
+                "{look:?}: the override draws"
+            );
+
+            let mut next = second_world();
+            let planned = PlannedWorld::take_from(&mut next);
+            scene.adopt_detail_shapes(second_shapes(), HashMap::new());
+            scene.swap_world(next).expect("the first world");
+            test.renderer.swap_world(&scene, planned).expect("its plan");
+            assert_eq!(scene.active_override(), None, "{look:?}");
+            let (main, small) = pages(&mut test, &scene, inset, &sink);
+            assert_same_page(&main, &main_b);
+            assert_same_page(&small, &inset_b);
         }
     });
 }

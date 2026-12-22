@@ -192,6 +192,8 @@
 0x03D0 = "scenery:truss reads right beside the game's shape for the bridge, flat, tunnel, wires shapes it replaces (#2918)"
 0x03EC = "scenery:ramp reads right beside the game's shape for the scenery:slab shapes it replaces (#2918)"
 0x0410 = "the game's far shape is a bare roof, which the pyramid matches and the near hut does not (#2918)"
+0x044C = "far draws the game's own far shape, the road between the two hills without the lattice parapets of the 0x044D it replaces (#2330)"
+0x044F = "far draws the game's own far shape, the two hills joined only by a thin cable, unlike the road of the 0x044E it replaces (#2330)"
 0x0454 = "interchange reads right beside the game's shape for the flat, hill, ramp shapes it replaces (#2918)"
 0x045C = "interchange reads right beside the game's shape for the flat, hill, ramp shapes it replaces (#2918)"
 0x0464 = "scenery:rubble reads right beside the game's shape for the ground, grounds, hill, scenery:trailer, vehicle shapes it replaces (#2918)"

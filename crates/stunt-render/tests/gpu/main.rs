@@ -38,6 +38,7 @@ mod open_model_lights;
 mod pick;
 mod renderer;
 mod scene_renderer;
+mod shape_override;
 mod sphere;
 mod sprite;
 mod swap_world;

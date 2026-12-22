@@ -106,6 +106,11 @@ impl Player {
         let planned = PlannedWorld::take_from(&mut built.world);
         let plan = now() - started;
         let bytes = planned.source_bytes();
+        // The inspector's swap goes: it may name an occurrence of the world replaced.
+        if scene.active_override().is_some() {
+            scene.set_override(None);
+            renderer.set_override(scene);
+        }
         let started = now();
         scene.adopt_detail_shapes(built.facing_shapes, built.placed_extents);
         let previous = scene.swap_world(built.world);

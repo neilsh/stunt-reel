@@ -120,6 +120,31 @@ impl RelitShapes {
         self
     }
 
+    /// Keeps shape `shape_id` as [`Self::new`] and [`Self::with_posable`] would: its game
+    /// `stream`, else `shape` when the bank poses it.
+    pub(super) fn insert(
+        &mut self,
+        shape_id: u16,
+        stream: Option<(String, Vec<u8>)>,
+        shape: &SodModelIr,
+    ) {
+        match stream {
+            Some(stream) => {
+                self.streams.insert(shape_id, stream);
+            }
+            None if shape.decode().is_none() && shape.joint_turns().next().is_some() => {
+                self.posable.insert(shape_id, shape.clone());
+            }
+            None => {}
+        }
+    }
+
+    /// Forgets shape `shape_id`.
+    pub(super) fn remove(&mut self, shape_id: u16) {
+        self.streams.remove(&shape_id);
+        self.posable.remove(&shape_id);
+    }
+
     /// The world light the scene's own shapes were decoded under.
     #[must_use]
     pub const fn light(&self) -> ShadeLight {

@@ -19,7 +19,8 @@ pub enum PickedObject {
     /// One of the frame's view-facing props (`SceneFrame::view_facing`), such as a flat tree.
     ViewFacing(DrawSource),
     /// A world placement the island's mesh holds, by its index among the scene's world
-    /// placements that have a mesh and a shape extent.
+    /// placements that have a mesh and a shape extent
+    /// ([`crate::Renderer::placement_record`]).
     Placement(usize),
 }
 

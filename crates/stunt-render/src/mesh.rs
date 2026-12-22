@@ -326,8 +326,8 @@ pub(crate) struct TaggedSlices {
 /// of the other nodes, each with its node.
 #[derive(Debug, Default)]
 pub(crate) struct WorldSlices {
-    /// Ground slices, in draw order.
-    pub(crate) ground: Vec<GpuMeshSlice>,
+    /// Ground slices with their nodes, in draw order.
+    pub(crate) ground: Vec<(NodeId, GpuMeshSlice)>,
     /// Base and decal slices of the other nodes.
     pub(crate) tagged: TaggedSlices,
 }
@@ -647,6 +647,36 @@ impl GpuModel {
             modern,
         }
         .collect()
+    }
+
+    /// [`Self::collect_visible_meshes`] with the slices of the [`GROUND_NODE`] nodes apart, in
+    /// draw order: the base and decal slices, then the ground's.
+    pub(crate) fn collect_ground_apart(
+        &self,
+        state_mask: u16,
+        distance_to_cam: f32,
+        eye: Vec3,
+        view: &CameraTransform,
+        modern: bool,
+    ) -> ((Vec<GpuMeshSlice>, Vec<GpuMeshSlice>), Vec<GpuMeshSlice>) {
+        let WorldSlices { ground, tagged } = VisibleWalk {
+            nodes: &self.nodes,
+            roots: &self.root_nodes,
+            state_mask,
+            dist_sq: distance_to_cam * distance_to_cam,
+            eye,
+            view: Some(view),
+            view_proj: None,
+            disc_depth_scale: 1.0,
+            flattened_by: None,
+            verdicts: &[],
+            modern,
+        }
+        .collect_world();
+        let untag = |tagged: Vec<(NodeId, GpuMeshSlice)>| -> Vec<GpuMeshSlice> {
+            tagged.into_iter().map(|(_, m)| m).collect()
+        };
+        ((untag(tagged.base), untag(tagged.decals)), untag(ground))
     }
 
     /// [`Self::collect_visible_meshes`] for the shadow draw of an actor whose eye-relative
@@ -1058,7 +1088,7 @@ impl VisibleWalk<'_> {
         });
         self.walk(true, gates.as_ref(), |node, mesh| {
             if is_ground(node) {
-                ground.push(mesh);
+                ground.push((node.id, mesh));
             } else if mesh.is_decal {
                 decals.push((node.id, mesh));
             }

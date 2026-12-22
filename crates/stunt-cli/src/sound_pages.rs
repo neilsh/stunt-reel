@@ -67,7 +67,7 @@ struct Label {
 enum Heard {
     /// The category and note were heard to be right (after any correction).
     Confirmed,
-    /// Listened to, but the note is still in doubt.
+    /// Still in doubt, not known to have been listened to, or reworded since.
     Unsure,
 }
 
@@ -233,7 +233,7 @@ fn note_cell(row: &Row, label: &Label, rows: &[Row]) -> Result<String, String> {
         parts.push(match label.heard {
             None => note.clone(),
             Some(Heard::Confirmed) => format!("{note} (heard)"),
-            Some(Heard::Unsure) => format!("{note} (heard: unsure)"),
+            Some(Heard::Unsure) => format!("{note} (?)"),
         });
     }
     for twin in rows
@@ -258,7 +258,7 @@ fn note_cell(row: &Row, label: &Label, rows: &[Row]) -> Result<String, String> {
 /// The table of effect file `file`, stubs in a row one line.
 fn effects_table(file: &str, rows: &[Row], labels: &Labels) -> Result<String, String> {
     let mut out = String::from(
-        "| Id | Name | Sec | Category | Films / cues | Waveform note [Hypothesis] |\n\
+        "| Id | Name | Sec | Category | Films / cues | Waveform note |\n\
          |---|---|---|---|---|---|\n",
     );
     let items: Vec<&Row> = rows.iter().filter(|row| row.file == file).collect();
@@ -444,7 +444,7 @@ mod tests {
             [sounds]
             0xC302 = { category = "voice" }
             0xC303 = { category = "explosion", note = "decaying", heard = "confirmed" }
-            0xC502 = { category = "explosion", note = "a|b", unpatched_type_1 = true }
+            0xC502 = { category = "explosion", note = "a|b", unpatched_type_1 = true, heard = "unsure" }
         "#;
         let (effects, dialogue) = pages();
         let (effects, dialogue) = render(&csv, labels, &effects, &dialogue).expect("render");
@@ -457,7 +457,7 @@ mod tests {
         );
         assert!(effects.contains("| `0xC402`-`0xC403` | (none) (2 items) | - | stub | - | 1-byte `02` stub, no sound |"), "{effects}");
         assert!(effects.contains("| `0xC502` | Bang #2 † |"), "{effects}");
-        assert!(effects.contains("| a\\|b; = `0xC303` |"), "{effects}");
+        assert!(effects.contains("| a\\|b (?); = `0xC303` |"), "{effects}");
         assert!(
             dialogue
                 .starts_with("# D\n\n<!-- sound-catalogue DIALOG.RES -->\n\n| Id | Line | Sec |"),

@@ -1128,10 +1128,11 @@ impl Renderer {
     /// Call it between frames, after [`FilmScene::swap_world`] installed on `scene`, the scene
     /// this was opened on, the world `next` was planned from: the next [`Self::draw`] and
     /// [`Self::draw_inset`] take frames sampled after it. Shapes `scene` gained are uploaded,
-    /// open insets need nothing of their own, and a pick finds nothing until a frame is drawn.
+    /// an override the swap dropped from `scene` goes, open insets need nothing of their own,
+    /// and a pick finds nothing until a frame is drawn.
     pub fn swap_world(&mut self, scene: &FilmScene, next: PlannedWorld) -> Option<PlannedWorld> {
         self.scene_pass
-            .swap_world(&self.device, &self.queue, &self.pipelines, scene, next)
+            .swap_world(&self.device, &self.queue, scene, next)
     }
 
     /// Draws the frame, exactly once, to the destination fixed at open.
@@ -1451,6 +1452,21 @@ impl Renderer {
         } else if self.labels.is_none() {
             self.scene_pass.disable_labels();
         }
+    }
+
+    /// Draws the override `scene`, the scene this was opened on, holds now
+    /// ([`FilmScene::set_override`]), from the next frame.
+    pub fn set_override(&mut self, scene: &FilmScene) {
+        self.scene_pass
+            .set_override(&self.device, &self.queue, scene);
+    }
+
+    /// The index into the world's placement records of the placement
+    /// [`PickedObject::Placement`] `index` names; `None` while neither picking nor labels are
+    /// on.
+    #[must_use]
+    pub fn placement_record(&self, index: usize) -> Option<usize> {
+        self.scene_pass.placement_record(index)
     }
 
     /// The object drawn under the point (`x`, `y`) of the last frame, in the pixels of a canvas

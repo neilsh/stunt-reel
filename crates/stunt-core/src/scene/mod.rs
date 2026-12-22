@@ -23,6 +23,7 @@ mod impact;
 mod labels;
 mod projection;
 mod shadow;
+mod shape_override;
 mod shapes;
 mod smoke;
 mod spinner;
@@ -46,6 +47,7 @@ pub use self::impact::{
 pub use self::labels::{ShapeNames, label_lines};
 pub(crate) use self::projection::OpenGates;
 pub use self::projection::{GateView, ViewCamera, film_prop_count};
+pub use self::shape_override::{ActiveOverride, OverrideTarget, ShapeOverride};
 pub use self::shapes::{
     ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes,
     decode_archive_shapes_painted, decode_res_shapes, decode_res_shapes_among,
