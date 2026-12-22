@@ -30,7 +30,7 @@ PR 2 is built on branch `build/2863-atlas-lanes`: `--ref REF ..` and `--pr N ..`
 
 Where it differs from the plan:
 
-- A commit's lane is keyed by its SHA and the game shape's hash, not by `--hash-only` hashes from its own binary, so a commit older than PR 1, which has no such flag, can be drawn.
+- A commit's lane is keyed by its SHA and the game shape's hash, not by `--hash-only` hashes from its own binary, so a commit older than PR 1, which has no such flag, can be drawn back to #2860.
 - A commit adds one lane, its current open model; the pack lanes and film frames stay the current tree's.
 - A commit with no `data/open/features.toml` is refused: its binary would search the parent folders and draw the primary checkout's models.
 - The worktrees are never removed by the atlas, and `mise run reap` does not remove them.

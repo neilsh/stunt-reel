@@ -105,7 +105,7 @@ class Run:
 
 @dataclass(frozen=True)
 class Mapping:
-    """A commit's open-model tables, and why they could not be read when they could not."""
+    """A commit's open-model tables, and whether they could be read."""
 
     checkout: worktree_version.Checkout
     props: dict[int, Any]
@@ -241,7 +241,7 @@ def default_order(open_dir: Path | None = None) -> list[str]:
 
 
 def read_mapping(checkout: worktree_version.Checkout, order: list[str] | None) -> Mapping:
-    """The tables a commit's lane is labelled from, read with this checkout's readers."""
+    """The tables a commit's lane is labelled from, read with this checkout's readers and default pack order."""
     open_dir = checkout.root / "data" / "open"
     try:
         return Mapping(

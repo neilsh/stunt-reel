@@ -41,6 +41,8 @@ mise run shape-atlas -- --group planes --pr 2975
 ```
 
 Each commit adds one lane after the current one: the shape as that commit's `data/open` and binary draw it, labelled from that commit's tables.
+The commit needs #2860 (2026-12-19), which added the `back` and `iso` views the atlas draws.
+Without `--packs` the label assumes this checkout's default pack order.
 `--pr N` fetches `pull/N/head` from `origin`; `--ref` resolves in your checkout, so a shallow clone may need `git fetch --deepen` first.
 `--packs` orders the commit's lane too.
 The film frames and the pack lanes stay the current tree's.
