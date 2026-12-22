@@ -879,6 +879,7 @@ mod tests {
             hills: Vec::new(),
             cels: std::collections::HashMap::new(),
             palette: IslandPalette::new(&[(90, 140, 60), (200, 200, 190)]),
+            origins: Vec::new(),
         }
     }
 

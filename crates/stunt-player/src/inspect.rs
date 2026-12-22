@@ -1,11 +1,16 @@
-//! What the player's debug inspector shows of a picked object (#2249): its shape id, archive
-//! line, role and how many island placements carry its shape.
+//! What the player's debug inspector shows of a picked object (#2249).
+//!
+//! That is its shape id, archive line, role, how many island placements carry its shape and,
+//! from the open models, how many catalogued films create it and which table row draws it
+//! (#2280).
 //!
 //! No game shape name: names come from the game's archives, which public pages do not show.
 
 use stunt_core::scene::{FilmScene, ShapeNames, label_lines};
 use stunt_core::world::PlacementRecords;
 use stunt_render::pick::{Pick, PickedObject};
+use stunt_scene::island_features::OpenModels;
+use stunt_scene::provenance::Origin;
 
 /// A picked object as the inspector panel shows it.
 #[derive(Clone, Debug, PartialEq)]
@@ -18,14 +23,22 @@ pub struct Inspection {
     pub role: &'static str,
     /// How many of the scene's world placements carry [`Self::shape`].
     pub placements: usize,
+    /// Whether open models were given, so [`Self::films`] and [`Self::open_model`] were looked
+    /// up in them.
+    pub models: bool,
+    /// How many distinct catalogued films create the shape id; `None` when not known.
+    pub films: Option<u32>,
+    /// The row that draws the shape's open model; `None` when none covers it.
+    pub open_model: Option<Origin>,
     /// [`Pick::rect`].
     pub rect: [f32; 4],
 }
 
 impl Inspection {
-    /// The inspection of `pick` in `scene`, the scene it was picked from.
+    /// The inspection of `pick` in `scene`, the scene it was picked from, against the open
+    /// `models`, when the page has them.
     #[must_use]
-    pub fn of(scene: &FilmScene, pick: &Pick) -> Self {
+    pub fn of(scene: &FilmScene, pick: &Pick, models: Option<&OpenModels>) -> Self {
         let (_, archive) = label_lines(pick.shape, &ShapeNames::default());
         Self {
             shape: pick.shape,
@@ -36,23 +49,53 @@ impl Inspection {
                 PickedObject::Placement(_) => "scenery",
             },
             placements: placement_count(scene, pick.shape),
+            models: models.is_some(),
+            films: models
+                .and_then(|m| m.shapes.iter().find(|row| row.id == pick.shape))
+                .and_then(|row| row.films_create),
+            open_model: models.and_then(|m| m.origin(pick.shape)),
             rect: pick.rect,
         }
     }
 
-    /// One JSON object: `shape` (`"0x02A7"`), `archive`, `role`, `placements` and `rect`
-    /// (`[x, y, width, height]`).
+    /// One JSON object: `shape` (`"0x02A7"`), `archive`, `role`, `placements`, `models`,
+    /// `films` (or `null`), `openModel` (`null`, or `pack`, `draws`, `file`, `line`, `viaFile`
+    /// and `viaLine`) and `rect` (`[x, y, width, height]`).
     #[must_use]
     pub fn to_json(&self) -> String {
         let [x, y, width, height] = self.rect.map(finite);
         format!(
-            r#"{{"shape":"0x{:04X}","archive":{},"role":{},"placements":{},"rect":[{x},{y},{width},{height}]}}"#,
+            r#"{{"shape":"0x{:04X}","archive":{},"role":{},"placements":{},"models":{},"films":{},"openModel":{},"rect":[{x},{y},{width},{height}]}}"#,
             self.shape,
             json_string(&self.archive),
             json_string(self.role),
-            self.placements
+            self.placements,
+            self.models,
+            json_number(self.films),
+            self.open_model
+                .as_ref()
+                .map_or_else(|| "null".to_owned(), origin_json)
         )
     }
+}
+
+/// `value` as a JSON number, or `null`.
+fn json_number(value: Option<u32>) -> String {
+    value.map_or_else(|| "null".to_owned(), |n| n.to_string())
+}
+
+/// `origin` as the JSON object [`Inspection::to_json`] holds.
+fn origin_json(origin: &Origin) -> String {
+    let via = origin.via.as_ref();
+    format!(
+        r#"{{"pack":{},"draws":{},"file":{},"line":{},"viaFile":{},"viaLine":{}}}"#,
+        json_string(&origin.pack),
+        json_string(&origin.draws),
+        json_string(&origin.row.file),
+        json_number(origin.row.line),
+        via.map_or_else(|| "null".to_owned(), |v| json_string(&v.file)),
+        json_number(via.and_then(|v| v.line))
+    )
 }
 
 /// `value`, or 0 when it is not finite, which JSON cannot write.
@@ -104,10 +147,13 @@ fn placements_of(records: &PlacementRecords, shape: u16) -> usize {
 #[cfg(test)]
 mod tests {
     use std::collections::HashMap;
+    use std::fmt::Write as _;
 
     use stunt_core::flm::FilmTimeline;
     use stunt_core::scene::DrawSource;
     use stunt_core::world::{PlacementRecord, ScnNode};
+    use stunt_scene::island_features::{parse_island_features, parse_shapes};
+    use stunt_scene::provenance::RowRef;
 
     use super::*;
 
@@ -149,18 +195,117 @@ mod tests {
         assert_eq!(placements_of(&records, 0x0303), 0);
     }
 
-    #[test]
-    fn an_inspection_is_one_json_object_without_a_name() {
-        let pick = Pick {
-            shape: 0x02A7,
+    /// Bare open models over `shapes.csv` rows `rows` (`id,films_create`, each with a box).
+    fn open_models(rows: &[(&str, &str)]) -> OpenModels {
+        let mut table =
+            "id,min_x,min_y,min_z,max_x,max_y,max_z,lift,family,films_create\n".to_owned();
+        for (id, films) in rows {
+            writeln!(table, "{id},-1,0,-1,1,1,1,0,gray,{films}").expect("a String takes it");
+        }
+        OpenModels {
+            features: parse_island_features("[coast]\ncentre = [0, 0]\nradius = 10\n")
+                .expect("features"),
+            props: Vec::new(),
+            shapes: parse_shapes(&table).expect("shapes"),
+            hills: Vec::new(),
+            cels: HashMap::new(),
+            palette: None,
+            origins: Vec::new(),
+        }
+    }
+
+    fn pick_of(shape: u16) -> Pick {
+        Pick {
+            shape,
             object: PickedObject::Placement(4),
             rect: [10.0, 20.5, 30.0, f32::NAN],
-        };
-        let inspection = Inspection::of(&empty_scene(), &pick);
+        }
+    }
+
+    fn json(shape: u16, models: Option<&OpenModels>) -> String {
+        Inspection::of(&empty_scene(), &pick_of(shape), models).to_json()
+    }
+
+    /// The fixed head and tail of every JSON line below.
+    fn line(shape: &str, archive: &str, middle: &str) -> String {
+        format!(
+            r#"{{"shape":"{shape}","archive":"{archive}","role":"scenery","placements":0,{middle},"rect":[10,20.5,30,0]}}"#
+        )
+    }
+
+    #[test]
+    fn an_inspection_is_one_json_object_without_a_name() {
+        let inspection = Inspection::of(&empty_scene(), &pick_of(0x02A7), None);
         assert_eq!(inspection.archive, "SCENERY1 #166");
         assert_eq!(
             inspection.to_json(),
-            r#"{"shape":"0x02A7","archive":"SCENERY1 #166","role":"scenery","placements":0,"rect":[10,20.5,30,0]}"#
+            line(
+                "0x02A7",
+                "SCENERY1 #166",
+                r#""models":false,"films":null,"openModel":null"#
+            )
+        );
+    }
+
+    /// A `0` count is a count, not the unknown `null` of a blank field or an unlisted id.
+    #[test]
+    fn the_film_count_tells_zero_from_unknown() {
+        let models = open_models(&[("0x02A7", "0"), ("0x02A8", "")]);
+        let films = |shape| Inspection::of(&empty_scene(), &pick_of(shape), Some(&models)).films;
+        assert_eq!(
+            (films(0x02A7), films(0x02A8), films(0x7777)),
+            (Some(0), None, None)
+        );
+        assert_eq!(
+            json(0x02A7, Some(&models)),
+            line(
+                "0x02A7",
+                "SCENERY1 #166",
+                r#""models":true,"films":0,"openModel":{"pack":"","draws":"catch-all box","file":"shapes.csv","line":2,"viaFile":null,"viaLine":null}"#
+            )
+        );
+    }
+
+    #[test]
+    fn a_row_and_what_it_leads_to_are_both_written() {
+        let mut models = open_models(&[("0x02A7", "202")]);
+        models.origins = vec![(
+            0x02A7,
+            Origin {
+                pack: "picks".to_owned(),
+                row: RowRef {
+                    file: "packs/picks.toml".to_owned(),
+                    line: Some(12),
+                },
+                via: Some(RowRef {
+                    file: "packs/picks.toml".to_owned(),
+                    line: None,
+                }),
+                draws: "composite:pair".to_owned(),
+            },
+        )];
+        assert_eq!(
+            json(0x02A7, Some(&models)),
+            line(
+                "0x02A7",
+                "SCENERY1 #166",
+                r#""models":true,"films":202,"openModel":{"pack":"picks","draws":"composite:pair","file":"packs/picks.toml","line":12,"viaFile":"packs/picks.toml","viaLine":null}"#
+            )
+        );
+    }
+
+    #[test]
+    fn an_uncovered_shape_has_no_open_model() {
+        let models = open_models(&[]);
+        let inspection = Inspection::of(&empty_scene(), &pick_of(0x02A7), Some(&models));
+        assert_eq!(
+            (inspection.models, inspection.open_model.clone()),
+            (true, None)
+        );
+        assert!(
+            inspection
+                .to_json()
+                .contains(r#""models":true,"films":null,"openModel":null"#)
         );
     }
 
@@ -176,11 +321,14 @@ mod tests {
             archive: "SCENERY \"1\" \\ #166\n".to_owned(),
             role: "role\t\"x\"",
             placements: 2,
+            models: false,
+            films: None,
+            open_model: None,
             rect: [0.0, f32::INFINITY, f32::NEG_INFINITY, f32::NAN],
         };
         assert_eq!(
             inspection.to_json(),
-            "{\"shape\":\"0x02A7\",\"archive\":\"SCENERY \\\"1\\\" \\\\ #166\\n\",\"role\":\"role\\t\\\"x\\\"\",\"placements\":2,\"rect\":[0,0,0,0]}"
+            "{\"shape\":\"0x02A7\",\"archive\":\"SCENERY \\\"1\\\" \\\\ #166\\n\",\"role\":\"role\\t\\\"x\\\"\",\"placements\":2,\"models\":false,\"films\":null,\"openModel\":null,\"rect\":[0,0,0,0]}"
         );
     }
 
@@ -192,7 +340,7 @@ mod tests {
                 object,
                 rect: [0.0; 4],
             };
-            Inspection::of(&empty_scene(), &pick).role
+            Inspection::of(&empty_scene(), &pick, None).role
         };
         assert_eq!(role(PickedObject::Actor(DrawSource::Actor(0))), "actor");
         assert_eq!(

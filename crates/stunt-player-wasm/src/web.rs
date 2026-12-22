@@ -554,8 +554,9 @@ impl Player {
     }
 
     /// The object under (`x`, `y`) of the canvas, `width` x `height` CSS pixels, in the frame
-    /// last drawn, as one JSON object (`shape`, `archive`, `role`, `placements`, `rect`;
-    /// [`Inspection::to_json`]); `None` over nothing or while not inspecting. The highlight
+    /// last drawn, as one JSON object (`shape`, `archive`, `role`, `placements`, `models`,
+    /// `films`, `openModel`, `rect`; [`Inspection::to_json`]); `None` over nothing or while not
+    /// inspecting. The highlight
     /// then follows it ([`Self::picked_rect`]).
     #[must_use]
     pub fn pick(&mut self, x: f32, y: f32, width: f32, height: f32) -> Option<String> {
@@ -567,7 +568,7 @@ impl Player {
         }
         let pick = renderer.pick(x, y, width, height);
         self.inspector = Inspector::On(pick.map(|pick| pick.object));
-        pick.map(|pick| Inspection::of(scene, &pick).to_json())
+        pick.map(|pick| Inspection::of(scene, &pick, self.open_models.as_ref()).to_json())
     }
 
     /// Where the picked object is in the frame last drawn, `[x, y, width, height]` in a

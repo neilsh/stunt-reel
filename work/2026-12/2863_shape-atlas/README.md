@@ -2,7 +2,7 @@
 title: "Browse each shape's game original, open-model versions and notes in one place"
 started: 2026-12-22
 issue: 2863
-outcome: ""
+outcome: "mise run shape-atlas draws each stock shape's game original, open models, film frames and notes on one local page, with --ref and --pr lanes for other commits"
 ---
 
 # Browse each shape's game original, open-model versions and notes in one place
@@ -26,7 +26,11 @@ Where it differs from the plan:
 - A film frame that fails to render is a note on the page and exit 1; the plan names only missing inputs as notes.
 - The film frames of an id with no `props/` row are still drawn, captioned with the current lane's `box` or `no open model`.
 
-For PR 2:
+PR 2 is built on branch `build/2863-atlas-lanes`: `--ref REF ..` and `--pr N ..`, with the commits built by [`worktree_version.py`](../../../python/stunt_reel/worktree_version.py).
 
-- Lanes are `Run` values in [`shape_atlas.py`](../../../python/scripts/shape_atlas.py), each keyed by its slug, packs and manifest hashes; a ref lane adds the commit SHA.
-- `parity_pipeline.run_command` runs with the checkout as its working directory and `_views` takes `binary_path()`, so a ref lane needs its own working directory and binary.
+Where it differs from the plan:
+
+- A commit's lane is keyed by its SHA and the game shape's hash, not by `--hash-only` hashes from its own binary, so a commit older than PR 1, which has no such flag, can be drawn back to #2860.
+- A commit adds one lane, its current open model; the pack lanes and film frames stay the current tree's.
+- A commit with no `data/open/features.toml` is refused: its binary would search the parent folders and draw the primary checkout's models.
+- The worktrees are never removed by the atlas, and `mise run reap` does not remove them.
