@@ -390,7 +390,8 @@ async function readOwn(film: OwnFilm) {
   return { flm: ownScripts.get(film) ?? (await film.flm.bytes()), all: film.all ? await film.all.bytes() : null };
 }
 
-async function load() {
+/** Loads the chosen film; whether it did, rather than failing or waiting for the open models. */
+async function load(): Promise<boolean> {
   const count = ++loadCount;
   const film = filmSelect.value;
   let own: { flm: Uint8Array; all: Uint8Array | null } | null = null;
@@ -400,9 +401,9 @@ async function load() {
       own = await readOwn(chosen);
     } catch (error) {
       say(`Could not read ${chosen.flm.path}: ${error}`, true);
-      return;
+      return false;
     }
-    if (count !== loadCount) return; // another film was chosen meanwhile
+    if (count !== loadCount) return false; // another film was chosen meanwhile
   }
   // Checked after the file is read: Look or Shapes may have changed meanwhile.
   syncShapes();
@@ -411,12 +412,12 @@ async function load() {
   if (needsOpenModels() && !player.has_open_models()) {
     waitingForModels = true;
     sayOpenModelsPending();
-    return;
+    return false;
   }
   if (lazyWait) {
     waitingForModels = true;
     say("Fetching the posed people this film needs; it starts as soon as they are fitted…");
-    return;
+    return false;
   }
   waitingForModels = false;
   const look = lookSelect.value;
@@ -434,7 +435,7 @@ async function load() {
     }
   } catch (error) {
     say(`Could not load the film: ${error}`, true);
-    return;
+    return false;
   }
   stats.filmLoadMs = performance.now() - started;
   mark("filmLoaded");
@@ -448,13 +449,25 @@ async function load() {
   player.set_paused(paused);
   player.set_speed(Number(speedSelect.value));
   if (audio) buildBuffers();
+  say(`${filmSelect.selectedOptions[0].text}: ${(player.total_ticks() / Player.ticks_per_second()).toFixed(1)} s, loaded in ${Math.round(performance.now() - started)} ms.${shapesNote()}${soundNote()}`);
+  return true;
+}
+
+/** What the status says of the loaded film's sound cues: how many can play, from its `.ALL` or,
+ *  without one, from the game folder's sound files. */
+function soundNote() {
   const [playable, total] = player.sound_cue_counts();
-  const soundNote = total === 0
-    ? " It has no sound cues."
-    : playable === 0
-      ? ` None of its ${total} sound cues has a sample or song in its archive, so it plays silent.`
-      : ` ${playable} of its ${total} sound cues can play${soundOn ? "" : "; click Sound off to turn sound on"}.`;
-  say(`${filmSelect.selectedOptions[0].text}: ${(player.total_ticks() / Player.ticks_per_second()).toFixed(1)} s, loaded in ${Math.round(performance.now() - started)} ms.${shapesNote()}${soundNote}`);
+  if (total === 0) return " It has no sound cues.";
+  const archive = player.has_own_shapes();
+  if (!archive && !player.has_game_sounds()) {
+    return ` None of its ${total} sound cues can play: it came without its .ALL, and no game sound files (MUSIC1.XMA, SNDFX1.SMP, …) are open.`;
+  }
+  if (playable === 0) {
+    const source = archive ? "has a sample or song in its archive" : "is in your game's sound files";
+    return ` None of its ${total} sound cues ${source}, so it plays silent.`;
+  }
+  const source = archive ? "" : " from your game's sound files";
+  return ` ${playable} of its ${total} sound cues can play${source}${soundOn ? "" : "; click Sound off to turn sound on"}.`;
 }
 
 /** What the status says of the loaded film's shapes: stand-ins, and shapes drawn as boxes. */
@@ -1053,29 +1066,43 @@ function playOwnFromLibrary(film: Film) {
 
 /**
  * Takes the visitor's own files (#2416): a game folder's `RES` files become the game's shapes,
- * and its films, or films given alone with their `.ALL`s, join the Film menu under Your files.
- * One film given alone plays at once. Nothing leaves the browser.
+ * its sound files the sounds of films without an `.ALL`, and its films, or films given alone
+ * with their `.ALL`s, join the Film menu under Your files. One film given alone plays at once.
+ * Nothing leaves the browser.
  */
 async function takeOwnFiles(files: OwnFile[]) {
-  const { films, res } = sortOwnFiles(files);
-  if (films.length === 0 && res.length === 0) {
+  const { films, res, sounds } = sortOwnFiles(files);
+  if (films.length === 0 && res.length === 0 && sounds.length === 0) {
     say("Give a film's .FLM, with its .ALL if it has one, or a folder holding the game or films.", true);
     return;
   }
   const problems: string[] = [];
-  if (res.length > 0) {
-    say(`Reading the game's ${res.length} .RES files…`);
+  const soundFiles = `${sounds.length} sound ${sounds.length === 1 ? "file" : "files"}`;
+  // Whether the film on screen may have to take other sounds.
+  let soundsChanged = sounds.length > 0;
+  if (res.length > 0 || sounds.length > 0) {
+    const reading = [res.length > 0 ? `${res.length} .RES files` : "", sounds.length > 0 ? soundFiles : ""].filter(Boolean);
+    say(`Reading the game's ${reading.join(" and ")}…`);
     // Read them all before swapping, so a film loading meanwhile never sees half a folder.
-    const read = await Promise.all(res.map((file) => file.bytes().then((bytes) => ({ file, bytes }), (error) => ({ file, error }))));
-    player.clear_game_files();
-    for (const one of read) {
-      try {
-        if ("error" in one) throw one.error;
-        player.add_game_file(one.file.path, one.bytes);
-      } catch (error) {
-        problems.push(`${one.file.path}: ${error}`);
+    const readAll = (list: OwnFile[]) =>
+      Promise.all(list.map((file) => file.bytes().then((bytes) => ({ file, bytes }), (error) => ({ file, error }))));
+    const [readRes, readSounds] = await Promise.all([readAll(res), readAll(sounds)]);
+    // A folder's RES files replace everything held; sound files alone replace only the sounds.
+    soundsChanged ||= player.has_game_sounds();
+    if (res.length > 0) player.clear_game_files();
+    else player.clear_game_sounds();
+    const add = (read: typeof readRes, keep: (name: string, bytes: Uint8Array) => void) => {
+      for (const one of read) {
+        try {
+          if ("error" in one) throw one.error;
+          keep(one.file.path, one.bytes);
+        } catch (error) {
+          problems.push(`${one.file.path}: ${error}`);
+        }
       }
-    }
+    };
+    add(readRes, (name, bytes) => player.add_game_file(name, bytes));
+    add(readSounds, (name, bytes) => player.add_game_sound_file(name, bytes));
   }
   // New films join those given before, one entry per script and .ALL (holdFilm).
   let changed = false;
@@ -1104,6 +1131,7 @@ async function takeOwnFiles(files: OwnFile[]) {
   const parts = [
     films.length > 0 ? `${films.length} ${films.length === 1 ? "film" : "films"} (${ownFilms.length - before} new) in the Film menu under Your files` : "",
     res.length > 0 ? (game ? "your game's shapes, which Shapes can choose" : "no game shapes: none of the .RES files holds any") : "",
+    sounds.length > 0 ? `your game's ${soundFiles} (${sounds.map((file) => file.path.slice(file.path.lastIndexOf("/") + 1)).join(", ")}), for films without an .ALL` : "",
   ].filter(Boolean);
   if (films.length === 1 && given) {
     // A film given with its .ALL starts on it, whatever Shapes was left on.
@@ -1113,9 +1141,12 @@ async function takeOwnFiles(files: OwnFile[]) {
     if (problems.length > 0) say(problems.join("; "), true);
     return;
   }
-  // A game folder changes the shapes a film can take: redraw the chosen film with them.
-  if (res.length > 0 && game) await load();
-  say(`Opened ${parts.join(" and ")}.${problems.length > 0 ? ` Some files could not be read: ${problems.join("; ")}` : ""}`, problems.length > 0);
+  // A game folder changes the shapes and sounds a film can take: redraw the chosen film with them.
+  const reloaded = ((res.length > 0 && game) || soundsChanged) && (await load());
+  // The load's own message is replaced below, so say again what a film without an .ALL now plays.
+  const note = reloaded && soundsChanged && !player.has_own_shapes() ? ` ${filmSelect.selectedOptions[0].text}:${soundNote()}` : "";
+  const opened = parts.length > 2 ? `${parts.slice(0, -1).join("; ")}; and ${parts[parts.length - 1]}` : parts.join(" and ");
+  say(`Opened ${opened}.${note}${problems.length > 0 ? ` Some files could not be read: ${problems.join("; ")}` : ""}`, problems.length > 0);
 }
 
 /** Records the canvas as it is drawn, from the moment of the click until the next click (#2246). */

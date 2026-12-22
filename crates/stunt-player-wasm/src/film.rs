@@ -3,6 +3,8 @@
 use std::collections::{BTreeSet, HashSet};
 use std::fmt;
 use std::str::FromStr;
+use stunt_audio::music::Songs;
+use stunt_audio::sound::{SoundBank, cued_res_sounds};
 use stunt_core::contracts::palette::MODE_13H_PALETTE;
 use stunt_core::credits::{ClipRect, CreditLines, draw_credits};
 use stunt_core::flm::{FILM_RETAINED_BYTES_LIMIT, FilmTimeline};
@@ -132,6 +134,32 @@ impl FilmBytes {
         })
     }
 
+    /// The samples and songs it plays: its `.ALL`'s, or, for a film without one, the stock
+    /// sounds `timeline`, its own, cues from `game`'s sound files. Songs can play only with a
+    /// timbre bank (`has_bank`).
+    #[must_use]
+    pub fn sounds(
+        &self,
+        timeline: &FilmTimeline,
+        game: &GameFiles,
+        has_bank: bool,
+    ) -> (SoundBank, Songs) {
+        if let Some(all) = &self.all {
+            return (SoundBank::from_all(all), Songs::from_all(all, has_bank));
+        }
+        // Each split as `GameFiles::add_sound` did.
+        let files: Vec<ResRegions<'_>> = game
+            .sounds
+            .iter()
+            .filter_map(|file| res_regions(&file.bytes).ok())
+            .collect();
+        let chunks = cued_res_sounds(&files, timeline);
+        (
+            SoundBank::from_chunks(chunks.iter().copied()),
+            Songs::from_chunks(chunks.iter().copied(), has_bank),
+        )
+    }
+
     /// The shapes it draws: its archive, `game`'s files, or `models`. The game's files need
     /// the open models too, which draw the shapes the files lack: a custom shape as a box.
     ///
@@ -157,10 +185,13 @@ impl FilmBytes {
     }
 }
 
-/// The visitor's game `RES` files (issue #2416), each split once to check it.
+/// The visitor's game files, each split once to check it: the `RES` files (issue #2416) and
+/// the stock sound files.
 #[derive(Debug, Default)]
 pub struct GameFiles {
     files: Vec<NamedBytes>,
+    /// `MUSIC1.XMA`, `SNDFX1.SMP` and the like, which a film without its `.ALL` plays from.
+    sounds: Vec<NamedBytes>,
 }
 
 impl GameFiles {
@@ -192,9 +223,34 @@ impl GameFiles {
         Ok(shapes)
     }
 
-    /// Forgets every file.
+    /// Keeps the sound file `bytes`, a `RES` file by another name, named `name` in messages.
+    ///
+    /// # Errors
+    /// [`PlayerError::Game`] when it is not a `RES` file.
+    pub fn add_sound(&mut self, name: &str, bytes: Vec<u8>) -> Result<(), PlayerError> {
+        res_regions(&bytes).map_err(|e| PlayerError::Game(format!("{name}: {e}")))?;
+        self.sounds.push(NamedBytes {
+            name: name.to_owned(),
+            bytes,
+        });
+        Ok(())
+    }
+
+    /// Forgets every file, sound files included.
     pub fn clear(&mut self) {
         self.files.clear();
+        self.clear_sounds();
+    }
+
+    /// Forgets the sound files, keeping the `RES` files.
+    pub fn clear_sounds(&mut self) {
+        self.sounds.clear();
+    }
+
+    /// Whether any sound file is kept.
+    #[must_use]
+    pub fn has_sounds(&self) -> bool {
+        !self.sounds.is_empty()
     }
 
     /// Whether any kept file holds shapes.
@@ -648,6 +704,13 @@ impl PlayerLook {
 
 #[cfg(test)]
 mod tests {
+    use stunt_core::contracts::palette::PaletteControls;
+    use stunt_core::contracts::trajectory::{
+        AudioCue, BankVariables, CameraTransform, TrajectoryRecord,
+    };
+    use stunt_core::flm::SliceKeyframe;
+    use stunt_core::vfs::write_all;
+
     use super::*;
 
     #[test]
@@ -929,6 +992,100 @@ mod tests {
             matches!(&error, PlayerError::Game(m) if m.contains("B.RES") && m.contains("A.RES")),
             "{error}"
         );
+    }
+
+    /// A film cueing `ids` at ticks 1, 2 and so on.
+    fn cueing(ids: &[u16]) -> FilmTimeline {
+        let slices = ids
+            .iter()
+            .zip(1..)
+            .map(|(&sample_id, tick)| SliceKeyframe {
+                tick,
+                tick_duration: 1,
+                record: TrajectoryRecord {
+                    tick,
+                    camera: CameraTransform::default(),
+                    actors: Vec::new(),
+                    audio_cues: vec![AudioCue {
+                        tick,
+                        sample_name: String::new(),
+                        sample_id,
+                        channel: 0,
+                        looped: false,
+                        volume: 1.0,
+                        pan: 0.0,
+                    }],
+                    palette: PaletteControls::default(),
+                    bank: BankVariables::default(),
+                },
+            })
+            .collect();
+        FilmTimeline::new(slices, Vec::new())
+    }
+
+    /// Raw PCM, the sound chunk of type 0.
+    const PCM: &[u8] = &[0x00, 0x80, 0x90];
+
+    #[test]
+    fn a_script_takes_the_sounds_it_cues_from_the_game_sound_files() {
+        let script = FilmBytes::script(MINIMAL_FLM.to_vec(), Drawn::Open).unwrap();
+        // A song, a stock effect, a sound no file holds and one on a user's bank.
+        let timeline = cueing(&[0xC002, 0xC302, 0xC402, 0xC802]);
+        let mut game = GameFiles::default();
+        let (samples, songs) = script.sounds(&timeline, &game, true);
+        assert_eq!(samples.playable(&timeline), (0, 4));
+        assert!(!songs.has_music());
+
+        // Item 0 is the name list; a music chunk has type 3.
+        let music = res_file(0xC0, &[b"names", &[0x03]]);
+        game.add_sound("MUSIC1.XMA", music).unwrap();
+        let effects = res_file(0xC3, &[b"names", PCM]);
+        game.add_sound("COMMNSND.SMP", effects).unwrap();
+        let (samples, songs) = script.sounds(&timeline, &game, true);
+        assert_eq!(samples.ids().collect::<Vec<_>>(), [0xC302]);
+        assert!(songs.has_music(), "0xC002 is music, though it cannot play");
+        assert!(songs.is_empty());
+
+        game.clear_sounds();
+        assert!(!game.has_sounds());
+        assert!(
+            script
+                .sounds(&timeline, &game, true)
+                .0
+                .ids()
+                .next()
+                .is_none()
+        );
+    }
+
+    #[test]
+    fn a_film_with_its_archive_ignores_the_game_sound_files() {
+        let all = write_all(&[(0xC302, PCM)]).unwrap();
+        let own = FilmBytes::with_archive(MINIMAL_FLM.to_vec(), all, Drawn::Own);
+        let timeline = cueing(&[0xC302, 0xC402]);
+        let mut game = GameFiles::default();
+        game.add_sound("SNDFX1.SMP", res_file(0xC4, &[b"names", PCM]))
+            .unwrap();
+        let (samples, _) = own.sounds(&timeline, &game, true);
+        assert_eq!(samples.ids().collect::<Vec<_>>(), [0xC302]);
+    }
+
+    #[test]
+    fn game_sound_files_must_be_res_files_and_clear_with_the_rest() {
+        let mut game = GameFiles::default();
+        let error = game
+            .add_sound("MUSIC1.XMA", b"not a RES file".to_vec())
+            .unwrap_err();
+        assert!(
+            matches!(&error, PlayerError::Game(m) if m.contains("MUSIC1.XMA")),
+            "{error}"
+        );
+        assert!(!game.has_sounds());
+        game.add_sound("MUSIC1.XMA", res_file(0xC0, &[b"names"]))
+            .unwrap();
+        assert!(game.has_sounds() && !game.has_shapes());
+        game.clear();
+        assert!(!game.has_sounds());
     }
 
     #[test]

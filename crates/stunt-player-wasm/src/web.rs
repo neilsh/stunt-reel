@@ -83,9 +83,9 @@ pub struct Player {
     size: (u32, u32),
     /// The debug inspector: while on, each frame collects its pickable objects.
     inspector: Inspector,
-    /// The loaded film's own samples.
+    /// The loaded film's samples, its archive's or the game folder's.
     sounds: SoundBank,
-    /// The loaded film's own songs.
+    /// The loaded film's songs, from where its samples are.
     songs: Songs,
     /// Goes up each time a load brings other songs, so the page drops those it rendered.
     song_set: u32,
@@ -210,14 +210,33 @@ impl Player {
     }
 
     /// Keeps the game folder's `RES` file `bytes`, named `name` in messages; whether it holds
-    /// shapes. A file that is not a `RES` file, or shares an index with one kept, is refused.
+    /// shapes. A file that is not a `RES` file, or holds shapes under the index of a shape
+    /// file kept, is refused.
     pub fn add_game_file(&mut self, name: &str, bytes: Vec<u8>) -> Result<bool, JsValue> {
         self.game.add(name, bytes).map_err(js_error)
     }
 
-    /// Forgets the game folder's files; the film playing keeps its shapes until it reloads.
+    /// Keeps the game folder's sound file `bytes` (`MUSIC1.XMA`, `SNDFX1.SMP` and the like),
+    /// named `name` in messages; a film without its `.ALL` plays from it once it (re)loads.
+    pub fn add_game_sound_file(&mut self, name: &str, bytes: Vec<u8>) -> Result<(), JsValue> {
+        self.game.add_sound(name, bytes).map_err(js_error)
+    }
+
+    /// Forgets the game folder's files, sound files included; the film playing keeps its
+    /// shapes and sounds until it reloads.
     pub fn clear_game_files(&mut self) {
         self.game.clear();
+    }
+
+    /// Forgets the game folder's sound files alone.
+    pub fn clear_game_sounds(&mut self) {
+        self.game.clear_sounds();
+    }
+
+    /// Whether any of the game folder's sound files is held.
+    #[must_use]
+    pub fn has_game_sounds(&self) -> bool {
+        self.game.has_sounds()
     }
 
     /// Whether a game folder's files hold shapes, so `game` shapes can draw.
@@ -828,13 +847,9 @@ impl Player {
                 let total = scene.timeline().total_ticks() as usize;
                 self.clock = FilmClock::new(TickRange::new(None, total));
                 self.events = scene_events(&scene);
-                self.sounds = film
-                    .all
-                    .as_deref()
-                    .map_or_else(SoundBank::default, SoundBank::from_all);
-                let songs = film.all.as_deref().map_or_else(Songs::default, |all| {
-                    Songs::from_all(all, self.kit.timbres().is_some())
-                });
+                let (sounds, songs) =
+                    film.sounds(scene.timeline(), &self.game, self.kit.timbres().is_some());
+                self.sounds = sounds;
                 if songs != self.songs {
                     self.song_set = self.song_set.wrapping_add(1);
                     self.songs = songs;
