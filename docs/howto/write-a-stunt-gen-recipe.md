@@ -52,8 +52,8 @@ Run these checks first; in the 2026-12-19 review of the uncertain game shapes, s
 1. Neighbours:
    for a shape no film draws or whose kind is unclear, put the ids `id-2` to `id+2` on one sheet beside it.
    `mise run prop-sheet -- --ids <ids>` draws only ids that have a `data/open/props/` row and drops the rest without an error, so check its "N props" count; for an id with no row use `stuntreel shape-views --archive <SUPERSET.ALL> --shapes <first>..=<last> --out <dir>` ([inspect a shape](inspect-a-shape.md)).
-   Near and far level-of-detail twins can sit on nearby ids, one or two apart, such as `0x05BB` beside `0x05B9`, `0x046E` beside `0x046D` or `0x03F8` beside `0x03F7`.
-   A twin usually takes its neighbour's recipe row and kind.
+   [`data/open/far-shapes.csv`](../../data/open/far-shapes.csv) says which shape replaces which: a `far` id is drawn from a distance in place of its `finer` ids (`mise run far-shapes`, #2918).
+   Find your ids in both columns.
 2. Both faces of a flat sign or board:
    look at `front` (from `+z`) and at `back` (from `-z`), because lettering can be on the face the default views never show, as on the ferry sign `0x0390`, whose words are on `-z`.
    The blind grade's `same-lettering` verdict, defined in [Likeness](../open-models/README.md#likeness), is the risk.
@@ -126,6 +126,9 @@ Caller-driven `loft`, `revolve` and `sweep` are deferred to #2634: start balloon
 
 `stunt-gen` is first in `PackOrder::DEFAULT` (then `sand3d`, `people`, `picks`, `generated`, `kenney`; [`packs/mod.rs`](../../crates/stunt-scene/src/packs/mod.rs)), so a new `[[recipe]]` row wins without editing `data/open/props/`.
 Keep the `generated` row as the fallback until the legacy deletion in § 10.
+A pull request that ports or redraws a near shape binds its far versions too, in every chain below it.
+A far row copies its near row's `recipe`, kind and, for `building` and `islet`, its seed (a legacy far row, the `generator` and, where the sheet needs it, the `yaw`).
+`tests/test_far_shapes.py` fails until [`far-twins.toml`](../../data/open/rules/far-twins.toml) lists exactly the ids that do not match, so remove the lines you fix.
 The per-pack counts are derived, not pinned (#2781): `cargo test -p stunt-scene --lib print_default_order_pack_counts -- --ignored --nocapture` prints them for the PR body.
 A row you add or change under `data/open/props/` must sit in the file `group_of` ([`open_props.py`](../../python/stunt_reel/open_props.py)) names for it; `tests/test_open_props.py` fails otherwise.
 
@@ -206,6 +209,7 @@ A line that does not apply says `none` and why; the reviewer sends back a plan w
 - **Recipe:** <new or existing recipe name>; kinds: <kind values this family adds or uses>.
 - **Boundary:** <stunt-gen recipe | open_model_gen rebinding only | open_model_gen narrow defect fix, with the other users checked>.
 - **Row contract:** <the params a row gives>; no sizes or places; every value chosen by eye, or <value> with Neil's recorded approval linked in the PR body and its NOTICE.md line.
+- **Far versions:** <the far ids that replace these rows, from `data/open/far-shapes.csv`, and how each is bound or waived, or none>.
 - **Orientation:** built at yaw 0 or 2 with a strict long axis, checked on the sheet.
 - **Sample ids:** <common id>, <mid id>, <unusual id>; drawn with `mise run open-compare -- --ids ...`; PR is a draft with `Blind grades: deferred` until Neil's go.
 - **Parts reused:** <existing parts>. **Parts added:** <new `src/parts/` items and which recipe also uses them, or none>; added by this PR or by issue #<n>.
