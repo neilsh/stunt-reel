@@ -1,5 +1,5 @@
 # Desert canyon tiles (#2332, recipes/canyon.rs): wide, low tiles of broad flat-topped rock with
-# narrow gorges between. A far row takes its near row's kind and seed.
+# open gorges between. A far row takes its near row's kind and seed.
 
 [[recipe]]
 id = 0x0479                    # two mesas and one long one, split by crossing gorges
@@ -12,6 +12,6 @@ recipe = "canyon"
 params = { kind = "twin_ridge" }
 
 [[recipe]]
-id = 0x0499                    # two buttes joined by a grey haunched arch
+id = 0x0499                    # two buttes joined by a haunched stone arch
 recipe = "canyon"
 params = { kind = "natural_bridge" }

@@ -1,5 +1,5 @@
 //! Desert canyon tiles (#2332): broad flat-topped rock mesas that fill a wide, low tile, with
-//! narrow V gorges between them.
+//! open V gorges between them.
 //!
 //! Each kind is a table of mesas, each a run of stations across a prop sheet's top view:
 //! `p` runs left to right and `q` bottom to top, so `x = 1 - p` and `z = q`.
@@ -8,7 +8,7 @@
 use serde::Deserialize;
 
 use crate::prelude::*;
-use crate::solid::facing;
+use crate::solid::{dot, facet, facing};
 
 /// The canyon recipe.
 #[derive(Clone, Copy, Debug)]
@@ -22,7 +22,7 @@ pub enum Kind {
     Quartered,
     /// Two long mesas with a zigzag gorge between them.
     TwinRidge,
-    /// Two buttes, one with a falling tail, joined over a gap by a grey haunched arch.
+    /// Two buttes, one with a falling tail, joined over a gap by a haunched stone arch.
     NaturalBridge,
 }
 
@@ -36,9 +36,8 @@ pub struct Params {
 
 impl Recipe for Canyon {
     const NAME: &'static str = "canyon";
-    /// The smallest real budget (`stunt_gen::budget` never gives less): each kind's main masses
-    /// fit within it.
-    const FLOOR: u32 = 200;
+    /// What the largest kind draws, and under every sample row's budget.
+    const FLOOR: u32 = 330;
     type Params = Params;
 
     fn build(p: &Params, site: &Site, m: &mut Model) {
@@ -63,7 +62,7 @@ struct Cut(f32, [f32; 4], f32);
 enum Piece {
     /// A flat-topped rock mass through its cuts, from the lowest `q` to the highest.
     Mesa(&'static [Cut]),
-    /// A grey haunched arch along `p` across the gap from `from` to `to` at `q`, `half` of the
+    /// A haunched stone arch along `p` across the gap from `from` to `to` at `q`, `half` of the
     /// box's `q` side either side: a level deck, a sloped haunch at each end and a jamb against
     /// each wall down to the ground.
     Span {
@@ -77,52 +76,63 @@ enum Piece {
 /// The pieces of `kind`.
 const fn pieces(kind: Kind) -> &'static [Piece] {
     match kind {
+        // The long gorge runs straight through, so the end view is a wide V.
         Kind::Quartered => &[
             // The long right-hand mesa.
             Piece::Mesa(&[
-                Cut(0.00, [0.50, 0.57, 0.86, 0.93], 1.00),
-                Cut(0.18, [0.52, 0.59, 0.91, 1.00], 1.00),
-                Cut(0.36, [0.51, 0.60, 0.89, 0.97], 1.00),
-                Cut(0.52, [0.45, 0.53, 0.84, 0.92], 1.00),
-                Cut(0.69, [0.44, 0.51, 0.93, 1.00], 1.00),
-                Cut(0.85, [0.51, 0.57, 0.94, 1.00], 1.00),
-                Cut(1.00, [0.63, 0.68, 0.86, 0.91], 1.00),
+                Cut(0.00, [0.55, 0.64, 0.86, 0.93], 1.00),
+                Cut(0.18, [0.56, 0.67, 0.91, 1.00], 1.00),
+                Cut(0.36, [0.55, 0.64, 0.88, 0.97], 1.00),
+                Cut(0.52, [0.54, 0.62, 0.82, 0.92], 1.00),
+                Cut(0.69, [0.55, 0.65, 0.91, 1.00], 1.00),
+                Cut(0.85, [0.56, 0.66, 0.92, 1.00], 1.00),
+                Cut(1.00, [0.62, 0.70, 0.84, 0.91], 1.00),
             ]),
             // The back left mesa.
             Piece::Mesa(&[
-                Cut(0.53, [0.05, 0.10, 0.32, 0.39], 1.00),
-                Cut(0.69, [0.01, 0.06, 0.37, 0.43], 1.00),
-                Cut(0.85, [0.00, 0.05, 0.42, 0.48], 1.00),
-                Cut(1.00, [0.00, 0.05, 0.50, 0.57], 1.00),
+                Cut(0.55, [0.05, 0.13, 0.28, 0.37], 1.00),
+                Cut(0.69, [0.01, 0.09, 0.33, 0.43], 1.00),
+                Cut(0.85, [0.00, 0.07, 0.38, 0.47], 1.00),
+                Cut(1.00, [0.00, 0.07, 0.42, 0.49], 1.00),
             ]),
             // The front left mesa.
             Piece::Mesa(&[
-                Cut(0.00, [0.00, 0.02, 0.42, 0.47], 1.00),
-                Cut(0.17, [0.00, 0.02, 0.43, 0.49], 1.00),
-                Cut(0.33, [0.00, 0.05, 0.41, 0.48], 1.00),
-                Cut(0.50, [0.08, 0.14, 0.36, 0.43], 1.00),
+                Cut(0.00, [0.00, 0.05, 0.37, 0.45], 1.00),
+                Cut(0.17, [0.00, 0.05, 0.41, 0.49], 1.00),
+                Cut(0.33, [0.00, 0.08, 0.37, 0.47], 1.00),
+                Cut(0.48, [0.08, 0.17, 0.32, 0.41], 1.00),
             ]),
         ],
         Kind::TwinRidge => &[
             // The left mesa.
             Piece::Mesa(&[
-                Cut(0.00, [0.10, 0.15, 0.34, 0.41], 1.00),
-                Cut(0.19, [0.14, 0.20, 0.39, 0.45], 1.00),
-                Cut(0.37, [0.00, 0.06, 0.37, 0.43], 1.00),
-                Cut(0.52, [0.00, 0.05, 0.33, 0.40], 1.00),
-                Cut(0.72, [0.08, 0.13, 0.34, 0.40], 1.00),
-                Cut(0.86, [0.03, 0.09, 0.31, 0.37], 1.00),
-                Cut(1.00, [0.00, 0.06, 0.29, 0.35], 1.00),
+                Cut(0.00, [0.10, 0.17, 0.29, 0.37], 1.00),
+                Cut(0.19, [0.12, 0.19, 0.32, 0.39], 1.00),
+                Cut(0.37, [0.00, 0.09, 0.31, 0.39], 1.00),
+                Cut(0.52, [0.00, 0.08, 0.28, 0.36], 1.00),
+                Cut(0.72, [0.08, 0.15, 0.30, 0.37], 1.00),
+                Cut(0.86, [0.03, 0.11, 0.27, 0.35], 1.00),
+                Cut(1.00, [0.00, 0.08, 0.25, 0.33], 1.00),
             ]),
-            // The right mesa, widest at its front shoulder.
+            // The right mesa.
             Piece::Mesa(&[
-                Cut(0.00, [0.45, 0.51, 0.73, 0.80], 1.00),
-                Cut(0.18, [0.47, 0.53, 0.86, 0.93], 1.00),
-                Cut(0.33, [0.46, 0.53, 0.93, 1.00], 1.00),
-                Cut(0.53, [0.43, 0.49, 0.81, 0.88], 1.00),
-                Cut(0.70, [0.45, 0.52, 0.77, 0.84], 1.00),
-                Cut(0.86, [0.44, 0.51, 0.80, 0.87], 1.00),
-                Cut(1.00, [0.43, 0.49, 0.84, 0.90], 1.00),
+                Cut(0.00, [0.45, 0.52, 0.62, 0.73], 1.00),
+                Cut(0.18, [0.47, 0.54, 0.65, 0.76], 1.00),
+                Cut(0.33, [0.46, 0.54, 0.65, 0.76], 1.00),
+                Cut(0.53, [0.43, 0.51, 0.63, 0.74], 1.00),
+                Cut(0.70, [0.44, 0.52, 0.62, 0.73], 1.00),
+                Cut(0.86, [0.43, 0.51, 0.64, 0.75], 1.00),
+                Cut(1.00, [0.43, 0.50, 0.63, 0.74], 1.00),
+            ]),
+            // Its shoulder, joined low down, so a notch stands between the two tops.
+            Piece::Mesa(&[
+                Cut(0.04, [0.68, 0.76, 0.80, 0.87], 0.80),
+                Cut(0.18, [0.69, 0.78, 0.89, 0.96], 0.92),
+                Cut(0.34, [0.69, 0.79, 0.93, 1.00], 1.00),
+                Cut(0.52, [0.68, 0.76, 0.86, 0.93], 0.94),
+                Cut(0.70, [0.68, 0.74, 0.80, 0.88], 0.78),
+                Cut(0.88, [0.69, 0.77, 0.84, 0.92], 0.88),
+                Cut(1.00, [0.68, 0.76, 0.82, 0.90], 0.88),
             ]),
         ],
         // Nothing stands under the span between the two buttes.
@@ -130,25 +140,25 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
             // The big butte and its tail, which falls away to the front.
             Piece::Mesa(&[
                 Cut(0.00, [0.13, 0.18, 0.27, 0.33], 0.14),
-                Cut(0.18, [0.09, 0.16, 0.31, 0.39], 0.48),
-                Cut(0.36, [0.14, 0.20, 0.31, 0.40], 0.82),
-                Cut(0.48, [0.00, 0.11, 0.50, 0.50], 1.00),
-                Cut(0.64, [0.00, 0.08, 0.52, 0.52], 1.00),
-                Cut(0.81, [0.07, 0.16, 0.50, 0.50], 1.00),
-                Cut(0.99, [0.27, 0.31, 0.37, 0.43], 1.00),
+                Cut(0.18, [0.09, 0.17, 0.30, 0.39], 0.48),
+                Cut(0.36, [0.12, 0.20, 0.32, 0.42], 0.82),
+                Cut(0.48, [0.00, 0.13, 0.46, 0.50], 1.00),
+                Cut(0.64, [0.00, 0.11, 0.52, 0.52], 1.00),
+                Cut(0.81, [0.07, 0.18, 0.45, 0.50], 1.00),
+                Cut(0.99, [0.25, 0.31, 0.37, 0.43], 1.00),
             ]),
             // The smaller butte.
             Piece::Mesa(&[
-                Cut(0.40, [0.79, 0.83, 0.90, 0.95], 1.00),
-                Cut(0.53, [0.70, 0.70, 0.95, 1.00], 1.00),
-                Cut(0.68, [0.69, 0.69, 0.95, 1.00], 1.00),
-                Cut(0.82, [0.70, 0.70, 0.93, 0.99], 1.00),
-                Cut(0.93, [0.79, 0.83, 0.88, 0.93], 1.00),
+                Cut(0.40, [0.77, 0.83, 0.90, 0.95], 1.00),
+                Cut(0.53, [0.70, 0.75, 0.93, 1.00], 1.00),
+                Cut(0.68, [0.69, 0.69, 0.92, 1.00], 1.00),
+                Cut(0.82, [0.70, 0.76, 0.90, 0.99], 1.00),
+                Cut(0.94, [0.78, 0.83, 0.88, 0.93], 1.00),
             ]),
             Piece::Span {
                 from: 0.52,
                 to: 0.69,
-                q: 0.64,
+                q: 0.65,
                 half: 0.028,
             },
         ],
@@ -161,21 +171,39 @@ fn point(b: Box3, p: f32, q: f32, t: f32) -> [f32; 3] {
 }
 
 /// How far the end rims stand in from the end feet, as a share of the box's `q` side.
-const END_SLOPE: f32 = 0.045;
+const END_SLOPE: f32 = 0.065;
 /// The most the seed moves a wall point across a mesa, as a share of the box's `p` side.
-const JITTER: f32 = 0.014;
-/// The plan direction of the sun the two wall tones are picked for.
+const JITTER: f32 = 0.008;
+/// How far a wall's foot and its rim fold back into the rock halfway between two cuts at
+/// most, as shares of the box's side. Folds only cut in, so they never narrow a gorge.
+const FOOT_FOLD: f32 = 0.05;
+const RIM_FOLD: f32 = 0.055;
+/// The heights, as shares of the wall's, between which a wall's middle breaks at a knee.
+const KNEE: [f32; 2] = [0.3, 0.65];
+/// The most a knee leans out toward the unfolded foot, as a share of the way there.
+const KNEE_OUT: f32 = 0.35;
+/// The plan direction of the sun the wall tones are picked for.
 const SUN: [f32; 2] = [0.6, 0.8];
+/// How far the seed moves a wall face's tone, on the scale of its cosine to [`SUN`].
+const TONE_JITTER: f32 = 0.6;
 
-/// The rock of a wall that faces the sun and of one turned away: two island entries picked by
-/// eye, as the island palette draws `swatch::OCHRE` pink or olive.
-/// A film draws these by entry and darkens them, which turns the olives and many browns green or
-/// blue-grey; these two and [`TOP`] drew brown in the sample's film frames.
-const WALL: [Colour; 2] = [Colour::hex(0xbc_93_6f), Colour::hex(0x85_62_49)];
-/// The one dark brown of every level top.
-const TOP: Colour = Colour::hex(0x77_55_3c);
-/// The bridge's grey stone.
-const BRIDGE: Colour = Colour::hex(0x9a_94_90);
+/// The rock of a wall face, from one that faces the sun to one turned away.
+///
+/// Local, as no swatch is olive-tan. A film draws a colour by its palette entry and darkens the
+/// palette at dusk, where most browns turn red and the darkest olives slate; these entries stay
+/// tan or olive.
+const WALL: [Colour; 4] = [
+    Colour::hex(0xcc_ae_7c),
+    Colour::hex(0xbc_9f_6e),
+    Colour::hex(0xb2_8a_66),
+    Colour::hex(0xa2_7a_58),
+];
+/// Every level top: the darkest olive that is not slate at dusk.
+const TOP: Colour = Colour::hex(0x70_6c_40);
+/// The bridge's stone, a warm taupe in its own shade: the island draws any truer grey blue.
+const BRIDGE: Colour = Colour::hex(0xbc_93_6f);
+/// The lowest top that is level enough for [`TOP`], as a share of the box height.
+const LEVEL: f32 = 0.7;
 
 /// The bridge's deck top, its underside and its haunches' feet, as shares of the box height.
 const DECK_TOP: f32 = 0.955;
@@ -185,16 +213,16 @@ const HAUNCH_FOOT: f32 = 0.84;
 /// wall, as shares of the box's `p` side.
 const HAUNCH_RUN: f32 = 0.045;
 const JAMB: f32 = 0.016;
-const BURIED: f32 = 0.022;
+const BURIED: f32 = 0.05;
 
-/// The [`WALL`] tone of a face looking out along the plan direction `out`: the sun stands
-/// toward `+x` and `+z`.
-fn wall_tone(out: [f32; 2]) -> Colour {
-    let [lit, shaded] = WALL;
-    if out[0] * SUN[0] + out[1] * SUN[1] > 0.0 {
-        lit
-    } else {
-        shaded
+/// The [`WALL`] tone of a face whose cosine to the sun in plan is `cosine`.
+fn wall_tone(cosine: f32) -> Colour {
+    let [bright, lit, warm, shaded] = WALL;
+    match cosine {
+        c if c > 0.6 => bright,
+        c if c > -0.3 => lit,
+        c if c > -0.7 => warm,
+        _ => shaded,
     }
 }
 
@@ -240,61 +268,119 @@ fn arch(b: Box3, [from, to]: [f32; 2], q: f32, half: f32) -> Model {
     model
 }
 
-/// One side of a cut: its foot and its rim.
+/// One side of a cut, or a fold halfway between two: its foot and its rim.
 type Column = [[f32; 3]; 2];
 
-/// The mesa through `cuts`: a broad sloping wall all round it and a top in one dark tone, where
-/// it falls away in wall rock.
-fn mesa(b: Box3, cuts: &[Cut], rng: &mut Rng) -> Model {
-    let last = cuts.len().saturating_sub(1);
-    let mut left: Vec<Column> = Vec::new();
-    let mut right: Vec<Column> = Vec::new();
-    for (i, cut) in cuts.iter().enumerate() {
-        let inset = match i {
-            0 => END_SLOPE,
-            i if i == last => -END_SLOPE,
-            _ => 0.0,
-        };
-        let &Cut(q, [lf, lr, rr, rf], top) = cut;
-        let mut column = |foot: f32, rim: f32| -> Column {
-            let mut moved = |p: f32| (p + rng.range(-JITTER, JITTER)).clamp(0.0, 1.0);
-            let (foot, rim) = (moved(foot), moved(rim));
-            [point(b, foot, q, 0.0), point(b, rim, q + inset, top)]
-        };
-        let (l, r) = (column(lf, lr), column(rf, rr));
-        left.push(l);
-        right.push(r);
-    }
+/// The point `share` of the way from `a` to `b`.
+fn between(a: [f32; 3], b: [f32; 3], share: f32) -> [f32; 3] {
+    let [ax, ay, az] = a;
+    let [bx, by, bz] = b;
+    [
+        ax + (bx - ax) * share,
+        ay + (by - ay) * share,
+        az + (bz - az) * share,
+    ]
+}
 
+/// The column halfway between `a` and `c`, its foot and rim moved along `axis` by `by`.
+fn fold([a, c]: [Column; 2], axis: Axis, [foot, rim]: [f32; 2]) -> Column {
+    let ([a_low, a_high], [c_low, c_high]) = (a, c);
+    let (mut low, mut high) = (between(a_low, c_low, 0.5), between(a_high, c_high, 0.5));
+    for (at, by) in [(&mut low, foot), (&mut high, rim)] {
+        if let Some(v) = at.get_mut(axis.index()) {
+            *v += by;
+        }
+    }
+    [low, high]
+}
+
+/// How deep one fold is, as a share of the deepest: mostly shallow, so the wall keeps some broad
+/// planes between its clefts.
+fn depth(rng: &mut Rng) -> f32 {
+    let share = rng.unit();
+    share * share
+}
+
+/// The mesa through `cuts`: a folded, faceted wall all round it and a dark top, or one in wall
+/// rock where it falls away.
+fn mesa(b: Box3, cuts: &[Cut], rng: &mut Rng) -> Model {
     let mut model = Model::new();
-    walls(&left, &right, &mut model);
-    for (i, pair) in cuts.windows(2).enumerate() {
-        let (Some(&[_, a]), Some(&[_, c]), Some(&[_, m]), Some(&[_, n])) =
-            (left.get(i), left.get(i + 1), right.get(i), right.get(i + 1))
-        else {
+    let last = cuts.len().saturating_sub(1);
+    let sides: Vec<[Column; 2]> = cuts
+        .iter()
+        .enumerate()
+        .map(|(i, &Cut(q, [lf, lr, rr, rf], top))| {
+            let inset = match i {
+                0 => END_SLOPE,
+                i if i == last => -END_SLOPE,
+                _ => 0.0,
+            };
+            [[lf, lr], [rf, rr]].map(|side| {
+                let [foot, rim] = side.map(|p| p + rng.range(-JITTER, JITTER));
+                [
+                    point(b, foot.clamp(0.0, 1.0), q, 0.0),
+                    point(b, rim.clamp(0.0, 1.0), q + inset, top),
+                ]
+            })
+        })
+        .collect();
+    let [wide, _, long] = b.size();
+    for (pair, cut) in sides.windows(2).zip(cuts.windows(2)) {
+        let (&[[l0, r0], [l1, r1]], &[near, far]) = (pair, cut) else {
             continue;
         };
-        let level = pair.iter().all(|cut| cut.2 >= 1.0);
-        let tone = if level { TOP } else { WALL[0] };
-        for corners in [[a, c, n], [a, n, m]] {
+        let top_width = (near.1[2] - near.1[1]).min(far.1[2] - far.1[1]);
+        // `+p` is `-x`, so the left side folds in along `-x` and the right one along `+x`.
+        let mut folded = |ends, inward: f32| {
+            let foot = FOOT_FOLD * depth(rng);
+            let rim = (RIM_FOLD * depth(rng)).min(top_width * 0.3);
+            fold(ends, Axis::X, [foot, rim].map(|by| by * wide * inward))
+        };
+        let (l, r) = (folded([l0, l1], -1.0), folded([r0, r1], 1.0));
+        wall([l0, l, l1], rng, &mut model);
+        wall([r1, r, r0], rng, &mut model);
+        let level = near.2 >= LEVEL && far.2 >= LEVEL;
+        let slope = if level { [TOP; 2] } else { [WALL[1], WALL[2]] };
+        // A strip of four triangles between the two rims and their folds.
+        let [l0, l, l1, r1, r, r0] = [l0, l, l1, r1, r, r0].map(|[_, rim]| rim);
+        for (tone, corners) in [
+            (slope[0], [l0, l, r0]),
+            (slope[1], [l, r, r0]),
+            (slope[0], [l, l1, r]),
+            (slope[1], [l1, r1, r]),
+        ] {
             model.add(facing(&corners, [0.0, 1.0, 0.0]), tone, Look::Flat);
         }
     }
+    // The two end walls: their rims stay straight, as the top ends on them.
+    if let (Some(&[l0, r0]), Some(&[l1, r1])) = (sides.first(), sides.last()) {
+        for (ends, inward) in [([r0, l0], 1.0), ([l1, r1], -1.0)] {
+            let foot = FOOT_FOLD * depth(rng) * long * inward;
+            let [a, c] = ends;
+            wall([a, fold(ends, Axis::Z, [foot, 0.0]), c], rng, &mut model);
+        }
+    }
+    model.ground(GroundKind::Plain, |colour| colour == TOP.0);
     model
 }
 
-/// Adds the walls round the mesa whose two sides are `left` and `right`.
-fn walls(left: &[Column], right: &[Column], model: &mut Model) {
-    // Once round the mesa: up the left side, then back down the right.
-    let ring: Vec<Column> = left.iter().chain(right.iter().rev()).copied().collect();
-    for (&[low, high], &[next_low, next_high]) in ring.iter().zip(ring.iter().cycle().skip(1)) {
-        // Square to the wall's foot and away from the mesa, which lies to the foot's right
-        // going this way round.
-        let out = [next_low[2] - low[2], 0.0, low[0] - next_low[0]];
-        let tone = wall_tone([out[0], out[2]]);
-        for corners in [[low, next_low, next_high], [low, next_high, high]] {
-            model.add(facing(&corners, out), tone, Look::Flat);
-        }
+/// Adds one stretch of wall through three columns, clockwise round the mesa seen from above: a
+/// fan of facets about a knee partway up the middle one.
+fn wall([start, middle, end]: [Column; 3], rng: &mut Rng, model: &mut Model) {
+    let ([low, high], [mid_low, mid_high], [next_low, next_high]) = (start, middle, end);
+    // Square to the wall's foot and away from the mesa, which lies to the foot's right going
+    // this way round.
+    let out = [next_low[2] - low[2], 0.0, low[0] - next_low[0]];
+    let knee = between(mid_low, mid_high, rng.range(KNEE[0], KNEE[1]));
+    let knee = between(knee, between(low, next_low, 0.5), rng.range(0.0, KNEE_OUT));
+    let ring = [low, mid_low, next_low, next_high, mid_high, high];
+    for (&a, &c) in ring.iter().zip(ring.iter().cycle().skip(1)) {
+        let normal = facet([knee, a, c]);
+        let side = if dot(normal, out) < 0.0 { -1.0 } else { 1.0 };
+        let along = normal[0].hypot(normal[2]).max(f32::EPSILON);
+        let cosine = side * (normal[0] * SUN[0] + normal[2] * SUN[1]) / along;
+        let tone = wall_tone(cosine * 0.5 + rng.range(-TONE_JITTER, TONE_JITTER));
+        model.add(facing(&[knee, a, c], out), tone, Look::Flat);
     }
 }
 
@@ -388,6 +474,86 @@ mod tests {
         }
     }
 
+    /// The longest run of open ground along `share`, as a share of the box's side.
+    fn widest_gap(tris: &[[[f32; 3]; 3]], at: impl Fn(f32) -> [f32; 2]) -> f32 {
+        const STEPS: u16 = 200;
+        let (mut run, mut widest) = (0u16, 0u16);
+        for i in 0..STEPS {
+            let [p, q] = at((f32::from(i) + 0.5) / f32::from(STEPS));
+            run = if heights_at(tris, p, q).is_empty() {
+                run + 1
+            } else {
+                0
+            };
+            widest = widest.max(run);
+        }
+        f32::from(widest) / f32::from(STEPS)
+    }
+
+    #[test]
+    fn no_gorge_pinches_shut_at_the_ground() {
+        const LEAST: f32 = 0.045;
+        for (kind, seed) in [(Kind::Quartered, 0x0479), (Kind::TwinRidge, 0x048A)] {
+            let tris = triangles(kind, seed);
+            for i in 1..40u16 {
+                let q = f32::from(i) / 40.0;
+                // From the middle of one mesa to the middle of the next.
+                let gap = widest_gap(&tris, |s| [0.2 + s * 0.4, q]) * 0.4;
+                assert!(gap >= LEAST, "{kind:?}'s long gorge is {gap} wide at q {q}");
+            }
+        }
+        let tris = triangles(Kind::Quartered, 0x0479);
+        for i in 0..=10u16 {
+            let p = 0.1 + f32::from(i) * 0.025;
+            let gap = widest_gap(&tris, |s| [p, 0.3 + s * 0.4]) * 0.4;
+            assert!(gap >= LEAST, "the cross gorge is {gap} wide at p {p}");
+        }
+    }
+
+    /// Seen from its end, each long-gorged tile shows sky between its tops all the way through.
+    #[test]
+    fn the_end_view_shows_open_notches() {
+        for (kind, seed, notch, wide) in [
+            (Kind::Quartered, 0x0479, [0.44, 0.60], 0.12),
+            (Kind::TwinRidge, 0x048A, [0.34, 0.49], 0.12),
+            (Kind::TwinRidge, 0x048A, [0.66, 0.77], 0.04),
+        ] {
+            let tris = triangles(kind, seed);
+            let [from, to] = notch;
+            let open = (0..50u16)
+                .map(|i| from + (to - from) * (f32::from(i) + 0.5) / 50.0)
+                .filter(|&p| {
+                    (0..50u16).all(|j| height_at(&tris, p, (f32::from(j) + 0.5) / 50.0) < 0.75)
+                })
+                .count();
+            let share = f32::from(u16::try_from(open).expect("at most 50")) / 50.0;
+            let open = share * (to - from);
+            assert!(open >= wide, "{kind:?}'s notch at {notch:?} is {open} wide");
+        }
+    }
+
+    #[test]
+    fn walls_are_broken_into_facets_of_every_tone() {
+        for (kind, seed) in KINDS.into_iter().zip([0x0479, 0x048A, 0x0499]) {
+            let site = Site {
+                size: TILE,
+                seed,
+                budget: 590,
+            };
+            let mut m = Model::new();
+            Canyon::build(&Params { kind }, &site, &mut m);
+            let mesh = m.finish_with(TILE, FitMode::Exact);
+            for tone in WALL {
+                let faces = mesh
+                    .corner_colours
+                    .iter()
+                    .filter(|corners| corners[0] == tone.0)
+                    .count();
+                assert!(faces >= 10, "{kind:?} draws {tone:?} on {faces} faces");
+            }
+        }
+    }
+
     #[test]
     fn the_long_gorged_tiles_are_mostly_rock() {
         const SIDE: u16 = 40;
@@ -401,7 +567,7 @@ mod tests {
             let cover =
                 f64::from(u32::try_from(high).expect("a small count")) / f64::from(SIDE * SIDE);
             assert!(
-                cover > 0.55,
+                cover > 0.5,
                 "{kind:?} stands over half height on only {cover}"
             );
         }
