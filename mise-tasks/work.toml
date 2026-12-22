@@ -14,6 +14,12 @@ run = "uv run python python/scripts/pr_wait.py"
 description = "[work] Fail a branch and its PR body on the defects reviewers check by hand, naming each: a changed research/parity/expected/<class>.toml whose crates pin is not git rev-parse HEAD:crates with crates/ clean, a YYYY-MM-DD added under work/, research/ or docs/ that is later than the local day or a journal heading before its issue folder started date, a body with no `Fixes`, `Closes` or `Part of #N` line, a body naming a local path (a Windows drive path, a UNC path, /Users/, /c/Users/ or \\Users\\) anywhere outside a URL, and a body with no prose `Route:` line whose model-tier, escalated (with its reason and clause), `(named)` mark and refactor values are the ones docs/harness.md gives, where `--hand` notes a route failure on Neil's own PR instead of failing it; a body whose last line is not a Claude Code attribution line only prints a `note attribution:` line, never a failure, and an evergreen doc the branch grows past its size budget or a changed research note whose summary: is over 200 characters only prints a `note budget:` line; CI runs the pin and date checks through pytest -m docs; reads the working tree, so run it in the implementer's checkout before a push (mise run pr-lint -- [--hand] <pr-body-file> [<base>])"
 run = "uv run python python/scripts/pr_lint.py"
 
+[pr-sections]
+depends = ["ensure"]
+description = "[work] Print a PR body's generated sections from the branch as it stands, for an open-model branch: per-pack counts, the budget table and the latest blind round's join, then what still needs a `Waived:` line, writing no reason itself; run after the last code change, and before --wasm run mise run wasm-player (mise run pr-sections -- [--body F] [--baseline main.json] [--wasm] [--blind-dir DIR])"
+run = "uv run python python/scripts/pr_sections.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [labels]
 description = "[work] GitHub issue labels: audit open issues against the triage invariants, or dry-run or apply the canonical set (mise run labels -- audit|sync ...; --help after each lists its arguments)"
 run = "uv run python python/scripts/label_tool.py"
