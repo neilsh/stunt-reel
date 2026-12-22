@@ -1,8 +1,9 @@
 //! Clean-room procedural open-model meshes by generator name (issue #1863), authored in a unit box; no game geometry.
 //!
 //! **Soft-frozen** (ADR 0072): only a data-only rebinding to an existing generator or a narrow
-//! defect fix that leaves its other users unchanged is allowed; add no new generators, families or
-//! changed shapes here.
+//! defect fix that leaves its other users unchanged is allowed, plus a ground mark
+//! ([`GroundKind`](crate::contracts::shape::GroundKind)) on faces a generator already paints that
+//! changes no geometry, colour or row; add no new generators, families or changed shapes here.
 //! All new procedural generators and reusable parts go in `crates/stunt-gen/`
 //! (`data/open/packs/stunt-gen/`) per `docs/adr/0072-new-procedural-open-models-consolidate-in-stunt-gen.md`.
 //! Legacy families may be deleted only after running the Legacy Deletion Pack-Compatibility
@@ -38,6 +39,7 @@ mod tunnels;
 use super::open_model::{MeshJoint, OpenModelMesh, crease_normals};
 use super::open_model_plane::PROPELLER_OPERAND;
 use super::open_model_plane::{BODY, DARK, GLASS, Paint, TAIL, shade};
+use crate::contracts::shape::{EmissiveMaterial, GroundKind};
 pub use animal::{ANIMAL_COLOURS, ANIMAL_KINDS};
 pub(super) use geometry::hexahedron;
 pub use letters::LETTER_NAMES;
@@ -2251,6 +2253,18 @@ pub(super) fn tri(mesh: &mut OpenModelMesh, a: [f32; 3], b: [f32; 3], c: [f32; 3
     mesh.triangles.push(([a, b, c], shade(normal, paint)));
 }
 
+/// Makes the modern look draw the triangles of `mesh` from `first` on as paving.
+fn mark_paving(mesh: &mut OpenModelMesh, first: usize) {
+    let paving = EmissiveMaterial {
+        ground: GroundKind::Tarmac,
+        ..Default::default()
+    };
+    for index in first..mesh.triangles.len() {
+        // A built-in slot, which the table always holds.
+        mesh.set_material(index, paving);
+    }
+}
+
 /// Appends the nonzero-area triangles of `corners` on `paint`.
 pub(super) fn quad(mesh: &mut OpenModelMesh, corners: [[f32; 3]; 4], paint: Paint) {
     let [a, b, c, d] = corners;
@@ -2718,5 +2732,64 @@ mod tests {
     )]
     fn round_corner(corner: [f32; 3]) -> [i32; 3] {
         corner.map(|value| (value * 10_000.0).round() as i32)
+    }
+
+    #[test]
+    fn flat_paving_is_marked_and_nothing_else_is() {
+        use crate::contracts::shape::GroundKind;
+
+        // Each name with the palette indices of its faces that stay unmarked.
+        let paved: &[(&str, &[u8])] = &[
+            ("flat:fill:grey", &[]),
+            ("flat:road:bend", &[]),
+            ("flat:road", &[63]),
+            ("flat:road:4m", &[63]),
+            ("flat:highway", &[63, 196]),
+            ("flat:tile:grey:olive@69-75+165-171", &[178]),
+            ("flat:apron:stands:48x80:2", &[63, 84]),
+            (
+                "flat:air:apron@0-24,0-13:roof@12-16,3-12:grey@0-48,13-16:grey@0-48,33-36:\
+                 grey@0-48,40-41:grey@41-43,13-41:apron@6-23,41-48:red@6-15,42-48:\
+                 red@16-20,45-48:runway@0-48,19-26",
+                &[22, 45, 63],
+            ),
+        ];
+        let plain = [
+            "flat:lake",
+            "flat:fill:lawn",
+            "flat:fill:sand",
+            "flat:footprint:l:t",
+            "flat:plan:tar@0-48,0-48:rust@0-1,9-39*16+3",
+            "town_block:0",
+        ];
+        let faces = |name: &str| {
+            let mesh = generator_mesh(name).expect(name);
+            (0..mesh.triangles.len())
+                .map(|i| {
+                    let slot = usize::from(mesh.material_slot(i));
+                    let ground = mesh.materials.slots().nth(slot).map(|m| m.ground);
+                    let colour = mesh.triangles.get(i).map(|&(_, colour)| colour);
+                    (colour.expect(name), ground.expect(name))
+                })
+                .collect::<Vec<_>>()
+        };
+        for &(name, unmarked) in paved {
+            let faces = faces(name);
+            assert!(faces.iter().any(|f| f.1 == GroundKind::Tarmac), "{name}");
+            for (colour, ground) in faces {
+                let expected = if unmarked.contains(&colour) {
+                    GroundKind::ByColour
+                } else {
+                    GroundKind::Tarmac
+                };
+                assert_eq!(ground, expected, "{name}: palette {colour}");
+            }
+        }
+        for name in plain {
+            assert!(
+                faces(name).iter().all(|f| f.1 == GroundKind::ByColour),
+                "{name}"
+            );
+        }
     }
 }

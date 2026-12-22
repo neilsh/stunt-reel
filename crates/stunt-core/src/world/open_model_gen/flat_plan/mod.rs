@@ -6,7 +6,7 @@
 //! faces share a point of the plane, and nothing fights for depth.
 
 use super::geometry::{Path, area, counter_clockwise, dedup};
-use super::{OpenModelMesh, Paint, cuboid, gable_roof, tri};
+use super::{OpenModelMesh, Paint, cuboid, gable_roof, mark_paving, tri};
 
 mod air;
 mod airfield;
@@ -214,6 +214,13 @@ const fn flat_paint(index: u8) -> Paint {
 const ASPHALT: Paint = flat_paint(38);
 const MARKING: Paint = flat_paint(63);
 const LAWN: Paint = flat_paint(196);
+const APRON: Paint = flat_paint(39);
+const CONCRETE: Paint = flat_paint(43);
+/// The airfield's light slabs.
+const SLAB_CONCRETE: Paint = flat_paint(46);
+
+/// The paints the modern look draws as paving ([`mark_paving`]).
+const PAVING: [Paint; 4] = [ASPHALT, APRON, CONCRETE, SLAB_CONCRETE];
 
 /// The named ground colours of this module's families, in the island palette (`[I3]`).
 const COLOURS: &[(&str, Paint)] = &[
@@ -236,7 +243,7 @@ const COLOURS: &[(&str, Paint)] = &[
     ("cyan", flat_paint(224)),
     // Airfield greys and roofs: a lighter apron, pale pads, hangar roofs, red brick, brown
     // earth and slate blue.
-    ("apron", flat_paint(39)),
+    ("apron", APRON),
     ("pale", flat_paint(48)),
     ("roof", flat_paint(45)),
     ("red", flat_paint(22)),
@@ -244,7 +251,7 @@ const COLOURS: &[(&str, Paint)] = &[
     ("slate", flat_paint(153)),
     // Lots, rails, parks and painted markings: concrete, dark tarmac, rust-brown ties, steel
     // rails, park grass, pale paths, red clay, white and grey paint and dune sand.
-    ("concrete", flat_paint(43)),
+    ("concrete", CONCRETE),
     ("tar", flat_paint(11)),
     ("rust", flat_paint(132)),
     ("rail", flat_paint(40)),
@@ -987,10 +994,14 @@ impl Canvas {
                 }
                 let lift = |[x, z]: [f32; 2]| [x.clamp(0.0, 1.0), 0.0, z.clamp(0.0, 1.0)];
                 // Upward runs from +x toward +z seen from above: a negative cross.
+                let start = mesh.triangles.len();
                 if cross < 0.0 {
                     tri(&mut mesh, lift(first), lift(b), lift(c), paint);
                 } else {
                     tri(&mut mesh, lift(first), lift(c), lift(b), paint);
+                }
+                if PAVING.contains(&paint) {
+                    mark_paving(&mut mesh, start);
                 }
             }
         }
