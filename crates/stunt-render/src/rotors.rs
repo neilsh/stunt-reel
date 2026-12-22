@@ -188,32 +188,27 @@ fn push_blades(
     for &first in &spinner.triangles {
         let Some(tri) = usize::try_from(first).ok().and_then(|f| {
             let end = f.checked_add(3)?;
-            ir.indices.get(f..end)
+            <[u32; 3]>::try_from(ir.indices.get(f..end)?).ok()
         }) else {
             continue;
         };
-        let Some(vertices): Option<Vec<_>> = tri
-            .iter()
-            .map(|&i| ir.vertices.get(usize::try_from(i).ok()?))
-            .collect()
-        else {
+        let [Some(a), Some(b), Some(c)] = tri.map(|i| {
+            let i = usize::try_from(i).ok()?;
+            ir.vertices.get(i)
+        }) else {
             continue;
         };
+        let vertices = [a, b, c];
         if vertices.iter().any(|v| v.flags & VERTEX_FLAG_LINE != 0) {
             continue;
         }
-        let points: Vec<Vec3> = vertices
-            .iter()
-            .map(|v| {
-                let p = turn_about(v.position, spinner.pivot, spinner.axis, angle);
-                matrix.transform_point3(Vec3::from_array(p))
-            })
-            .collect();
-        let [a, b, c] = points.as_slice() else {
-            continue;
-        };
-        let normal = (*b - *a).cross(*c - *a).normalize_or_zero();
-        for (p, v) in points.iter().zip(&vertices) {
+        let points = vertices.map(|v| {
+            let p = turn_about(v.position, spinner.pivot, spinner.axis, angle);
+            matrix.transform_point3(Vec3::from_array(p))
+        });
+        let [a, b, c] = points;
+        let normal = (b - a).cross(c - a).normalize_or_zero();
+        for (p, v) in points.iter().zip(vertices) {
             corners.push(RotorVertex {
                 position_alpha: [p.x, p.y, p.z, alpha],
                 normal_radial: [normal.x, normal.y, normal.z, 0.0],
