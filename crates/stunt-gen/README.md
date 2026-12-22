@@ -93,6 +93,8 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/fence.rs`](src/recipes/fence.rs) | Fence structures. |
 | [`recipes/grounds.rs`](src/recipes/grounds.rs) | Earthworks and their landscaping. |
 | [`recipes/playground.rs`](src/recipes/playground.rs) | Playground structures. |
+| [`recipes/trough.rs`](src/recipes/trough.rs) | Water troughs. |
+| [`recipes/windmill.rs`](src/recipes/windmill.rs) | Windmills. |
 | [`recipes/vehicle/mod.rs`](src/recipes/vehicle/mod.rs) | Vehicles, built nose `+z` in the local box. |
 
 ## Arched bridge pilot (#2637)

@@ -45,7 +45,7 @@ _Source: [the sound files in RES](../../../work/2026-12/2581_audio-docs/journal.
 - **Types across the corpus:** 7,579 chunks of type 2, 244 of type 1, 192 of type 0, 180 of type 3 and 31 of type 4 in the 276 corpus archives.
   Type 1 occurs in no file of the patched `RES\`; it is how the unpatched build stores 40 effect items, which Patch #3 re-encoded as type 2 ([below](#chunks-no-item-matches)), and the form of the song-id chunks above.
   Patch #3 has no player for it ([`sound.md` § 2](../../playone-exe/sound.md#2-from-cue-to-start)).
-- **The demo's films are silent through the mixer:** `CTRY.ALL`, `INTRO.ALL` and `SCENE01.ALL` hold only type-4 sound chunks besides their music.
+- **The demo's films hold no digital samples:** `CTRY.ALL`, `INTRO.ALL` and `SCENE01.ALL` hold only type-4 (PC speaker) sound chunks besides their music, so nothing of theirs plays through the mixer.
   `CTRY.ALL` (`9de1bc1e`) holds `0xC302` and `0xC31E` as the 1-byte stub and `0xC319` as 1,839 bytes, all type 4, where `MAKEONE` writes `0xC302` as 16,978 bytes, `0xC319` as 17,005 and `0xC31E` as 12; it keeps its music chunk `0xC010` (Country, 3,561 bytes) whole and lacks `MAKEONE`'s `0xC56A`.
 - **Captures** replace every chunk in `0xC000`-`0xCFFF` with one byte ([ADR 0043](../../../docs/adr/0043-captures-play-with-the-archives-sound-samples-stubbed.md), [capture note](../../playone-exe/capture-dosbox-automation.md) § 4.4).
 

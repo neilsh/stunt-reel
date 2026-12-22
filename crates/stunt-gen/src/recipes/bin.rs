@@ -1,5 +1,5 @@
-//! The bin recipe (#2576): an octagonal bin with a dark flat lid and a crate sign, and a red
-//! drum with two pale hoops.
+//! The bin recipe (#2576): an octagonal bin with a dark flat lid and a crate sign, a red drum
+//! with two pale hoops, and a grey street bin with a sloped hood (#2362).
 //!
 //! The trash can reuses the masses design's existing signage helper and preserves the authored
 //! proportions and colours.
@@ -26,6 +26,8 @@ pub enum Kind {
     TrashCan,
     /// A red drum with two pale hoops.
     Drum,
+    /// A grey street bin with a sloped hood and a dark opening facing `+z`.
+    HoodedBin,
 }
 
 /// What a bin row says.
@@ -34,7 +36,7 @@ pub enum Kind {
 pub struct Params {
     /// Which bin it is.
     pub kind: Kind,
-    /// The side its sign faces; `+z` when absent.
+    /// The side a trash can's sign faces; `+z` when absent.
     #[serde(default)]
     pub front: Option<Side>,
 }
@@ -48,6 +50,7 @@ impl Recipe for Bin {
         match p.kind {
             Kind::TrashCan => build_masses(&design(p.front.unwrap_or(Side::N)), site, m),
             Kind::Drum => drum(site, m),
+            Kind::HoodedBin => hooded_bin(site, m),
         }
     }
 
@@ -56,7 +59,7 @@ impl Recipe for Bin {
             Kind::TrashCan => {
                 check_up_to(&design(p.front.unwrap_or(Side::N)), MASSES).map_err(RecipeError::from)
             }
-            Kind::Drum => Ok(()),
+            Kind::Drum | Kind::HoodedBin => Ok(()),
         }
     }
 }
@@ -148,6 +151,94 @@ fn drum(site: &Site, m: &mut Model) {
         child.add(
             taper_box([0.0; 4], false).fit_box(bounds),
             swatch::RED,
+            Look::Flat,
+        );
+        m.try_add(&mut budget, child);
+    }
+}
+
+/// A grey street bin: a square body on a dark plinth under a collar and a sloped hood with a
+/// dark opening on its `+z` slope.
+fn hooded_bin(site: &Site, m: &mut Model) {
+    let Ok(bounds) = site.box3() else {
+        return;
+    };
+    let mut budget = site.budget();
+    let size = bounds.size();
+    let at = |x: f32, y: f32, z: f32| [x * size[0], y * size[1], z * size[2]];
+    let block = |lo: [f32; 3], hi: [f32; 3], colour: Colour| {
+        let mut model = Model::new();
+        if let Ok(b) = Box3::try_new(at(lo[0], lo[1], lo[2]), at(hi[0], hi[1], hi[2])) {
+            model.add(Solid::box_(b), colour, Look::Flat);
+        }
+        model
+    };
+    // A slice of the hood from `x[0]` to `x[1]`, its side outline given as `[y, z]` shares.
+    let slice = |x: [f32; 2], outline: &[[f32; 2]], colour: Colour| {
+        let mut model = Model::new();
+        let points: Vec<[f32; 2]> = outline
+            .iter()
+            .map(|&[y, z]| [y * size[1], z * size[2]])
+            .collect();
+        if let Ok(profile) = Profile::poly(&points)
+            && let Ok(solid) = Solid::extrude(
+                &profile,
+                Axis::X,
+                x[0] * size[0]..x[1] * size[0],
+                Caps::Both,
+            )
+        {
+            model.add(solid, colour, Look::Flat);
+        }
+        model
+    };
+
+    m.try_add(
+        &mut budget,
+        block([-0.46, 0.05, -0.46], [0.46, 0.66, 0.46], swatch::GREY),
+    );
+    m.try_add(
+        &mut budget,
+        block([-0.5, 0.0, -0.5], [0.5, 0.05, 0.5], swatch::NAVY_GREY),
+    );
+    // The cheeks stand proud of the middle's sloped front, which holds the dark opening.
+    let outline = |lip: f32| {
+        [
+            [0.70, -0.48],
+            [0.90, -0.48],
+            [1.00, -0.22],
+            [0.96, 0.08],
+            [0.90, 0.30 + lip],
+            [0.70, 0.48 + lip],
+        ]
+    };
+    let mut hood = slice([-0.48, -0.36], &outline(0.02), swatch::CHROME);
+    hood.push(slice([-0.36, 0.36], &outline(0.0), swatch::CHROME));
+    hood.push(slice([0.36, 0.48], &outline(0.02), swatch::CHROME));
+    m.try_add(&mut budget, hood);
+    let opening = [[0.73, 0.433], [0.87, 0.307], [0.87, 0.337], [0.73, 0.463]];
+    m.try_add(&mut budget, slice([-0.36, 0.36], &opening, swatch::BLACK));
+    m.try_add(
+        &mut budget,
+        block([-0.5, 0.66, -0.5], [0.5, 0.70, 0.5], swatch::NAVY_GREY),
+    );
+    m.try_add(
+        &mut budget,
+        block([-0.24, 0.30, 0.46], [0.24, 0.52, 0.48], swatch::GREEN),
+    );
+    let mut handles = block([-0.5, 0.54, -0.18], [-0.46, 0.58, 0.18], swatch::NAVY_GREY);
+    handles.push(block(
+        [0.46, 0.54, -0.18],
+        [0.5, 0.58, 0.18],
+        swatch::NAVY_GREY,
+    ));
+    m.try_add(&mut budget, handles);
+    // Below one box's triangles, the drum's ten-triangle fallback still fills the box.
+    if m.bounds().is_none() {
+        let mut child = Model::new();
+        child.add(
+            taper_box([0.0; 4], false).fit_box(bounds),
+            swatch::GREY,
             Look::Flat,
         );
         m.try_add(&mut budget, child);
@@ -251,6 +342,59 @@ mod tests {
         }
         assert!(hoops[0] > 0, "the lower hoop is painted");
         assert!(hoops[1] > 0, "the upper hoop is painted");
+    }
+
+    #[test]
+    fn hooded_bin_fills_its_box_within_its_budget() {
+        let cases = [recipe_case("hooded-bin", r#"{ kind = "hooded_bin" }"#)];
+        check_recipe::<Bin>(
+            &cases,
+            &[(33, 0)],
+            CheckOpts {
+                fit: Bin::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    #[test]
+    fn the_hooded_bin_opens_on_plus_z_under_a_sloped_hood() {
+        let size = [0.32, 0.56, 0.32];
+        let site = Site {
+            size,
+            seed: 0,
+            budget: budget(33, 0),
+        };
+        let mut m = Model::new();
+        Bin::build(
+            &Params {
+                kind: Kind::HoodedBin,
+                front: None,
+            },
+            &site,
+            &mut m,
+        );
+        let mesh = m.finish_with(size, Bin::FIT);
+        let corners = |colour: Colour| -> Vec<[f32; 3]> {
+            mesh.triangles
+                .iter()
+                .zip(&mesh.corner_colours)
+                .flat_map(|((corners, _), colours)| corners.iter().zip(colours))
+                .filter(|(_, c)| **c == colour.0)
+                .map(|(p, _)| *p)
+                .collect()
+        };
+        let opening = corners(swatch::BLACK);
+        assert!(!opening.is_empty());
+        assert!(opening.iter().all(|p| p[2] > 0.0 && p[1] > 0.7 * size[1]));
+        let hood = corners(swatch::CHROME);
+        let front_top = hood
+            .iter()
+            .filter(|p| p[2] > 0.37 * size[2])
+            .map(|p| p[1])
+            .fold(0.0f32, f32::max);
+        assert!(front_top < 0.92 * size[1], "the hood slopes down to +z");
     }
 
     #[test]
