@@ -75,6 +75,7 @@ def run(
         command.append("--software-only")
     done = subprocess.run(  # noqa: S603 - our own binary and fixed arguments
         command,
+        cwd=ROOT,  # data/open is read from the working directory, so it must match the build
         check=False,
         env=dict(os.environ, STUNT_PILOT_CSV=str(table)),
         capture_output=True,
