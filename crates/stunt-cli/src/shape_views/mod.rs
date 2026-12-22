@@ -31,7 +31,9 @@ use stunt_core::scene::{
     ActorDraw, DrawSource, FilmScene, SceneFrame, ViewCamera, decode_archive_shapes,
 };
 use stunt_core::sod::{AngleBank, ShadeLight};
-use stunt_render::{CameraController, Offscreen, Projection, RenderError, RenderOptions, Renderer};
+use stunt_render::{
+    CameraController, Look, Offscreen, Projection, RenderError, RenderOptions, Renderer,
+};
 
 use crate::page_slot::PageSlot;
 use crate::scene::read_anchor_table;
@@ -62,6 +64,10 @@ struct Options {
     /// Edge of one square view tile, in pixels
     #[arg(long, value_name = "PX", default_value_t = 256, value_parser = clap::value_parser!(u32).range(16..=4096))]
     tile: u32,
+    /// How the views are shaded; modern is bare, with none of the film's finishes (no
+    /// grade, vignette, detail, antialias or bloom)
+    #[arg(long, value_name = "LOOK", default_value = "mode13h")]
+    look: LookArg,
     /// Directory searched first for ANCHORPT.DAT
     #[arg(long, value_name = "DIR")]
     sidata: Option<PathBuf>,
@@ -97,6 +103,25 @@ enum View {
     Back,
     /// Looks from (+x, +y, +z), the eye on the shape's near, right, upper corner.
     Iso,
+}
+
+/// The `--look` choices.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, ValueEnum)]
+enum LookArg {
+    Mode13h,
+    Modern,
+}
+
+/// The renderer options `--look` selects, every modern finish off.
+fn render_options(look: LookArg) -> RenderOptions {
+    let look = match look {
+        LookArg::Mode13h => Look::Mode13h,
+        LookArg::Modern => Look::Modern,
+    };
+    RenderOptions {
+        look,
+        ..RenderOptions::default()
+    }
 }
 
 /// Tilt of the top view's eye toward −z, in radians: the renderer's look-at keeps world +y
@@ -339,6 +364,7 @@ fn draw_views(options: &Options) -> Result<Manifest, ViewsError> {
         island,
         &options.views,
         options.tile,
+        options.look,
         &options.out,
     )?;
     let manifest = Manifest {
@@ -439,14 +465,15 @@ fn views_scene(shapes: BTreeMap<u16, SodModelIr>, island: Option<IslandPalette>)
     }
 }
 
-/// Draws each shape's `views`, in `island`'s palette when given, into `out/<ID>.png` and
-/// returns the manifest rows of the shapes and the failed decodes, by id.
+/// Draws each shape's `views` in `look`, and in `island`'s palette when given, into
+/// `out/<ID>.png` and returns the manifest rows of the shapes and the failed decodes, by id.
 fn draw_shapes(
     shapes: BTreeMap<u16, SodModelIr>,
     errors: &BTreeMap<u16, String>,
     island: Option<IslandPalette>,
     views: &[View],
     tile: u32,
+    look: LookArg,
     out: &Path,
 ) -> Result<Vec<ShapeEntry>, ViewsError> {
     let mut entries: BTreeMap<u16, ShapeEntry> = errors
@@ -491,7 +518,7 @@ fn draw_shapes(
                         &mut scene,
                         Offscreen::new(tile, tile).edge_to_edge(),
                         Box::new(sink.clone()),
-                        RenderOptions::default(),
+                        render_options(look),
                     )
                     .map_err(ViewsError::Render)?,
                 ),
