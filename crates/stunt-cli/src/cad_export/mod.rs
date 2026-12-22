@@ -35,7 +35,8 @@ const PLATE_SHARE: f32 = 0.002;
 /// The clear space between two models side by side, as a share of the wider one.
 const GAP_SHARE: f32 = 0.25;
 
-/// Generator families that model weapons, which this command does not export.
+/// Generator families this command does not export: weapons, and every `ship:` section, those
+/// being the generators made for carrier and warship hulls (#2154).
 const WEAPON_GENERATORS: [&str; 16] = [
     "prop:gun",
     "ship",

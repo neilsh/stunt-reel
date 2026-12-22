@@ -149,8 +149,7 @@ fn the_project_lists_one_part_a_colour() {
     fs::remove_dir_all(dir).expect("removed");
 }
 
-/// Committed models that once exported open meshes (a tree, a plane and baked rows among them)
-/// and two dock rows match every edge of every colour's mesh by its reverse.
+/// A stadium hall, a hangar, a road sign, a plane, a breakwater and a jetty tile.
 #[test]
 fn committed_open_models_export_closed_meshes() {
     let dir = crate::test_support::workspace_root().join("data/open");
@@ -185,7 +184,7 @@ fn a_plate_closes_over_an_edge_three_faces_share() {
 #[test]
 fn a_weapon_model_is_refused() {
     let out = std::env::temp_dir().join(format!("cad-export-weapon-{}", std::process::id()));
-    // A bomb, a warship section, a gun-pit bunker and a tank monument.
+    // A bomb, a ship's bow section, a gun-pit bunker and a tank monument.
     for id in ["0x3E07", "0x032F", "0x046D", "0x400F"] {
         let args = ["--ids", id, "--out", out.to_str().unwrap()].map(String::from);
         let error = run(args).unwrap_err();
