@@ -173,6 +173,7 @@ fn water_trough(bounds: Box3, budget: &mut Budget, m: &mut Model) {
         }
         m.try_add(budget, handle);
     }
+    m.ground(GroundKind::Water, |rgb| rgb == swatch::WATER.0);
 }
 
 #[cfg(test)]
