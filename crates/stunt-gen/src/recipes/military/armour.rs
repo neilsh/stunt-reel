@@ -63,7 +63,7 @@ fn at(b: Box3, axis: usize, s: f32) -> f32 {
     }
 }
 
-/// The humvee: a lofted body, a raked cabin, two axles, camouflage, a roof gun and a grille.
+/// The humvee: a lofted body, a raked cabin, two axles, camouflage, a roof gun and shield, a bull bar, a spare tyre and a grille.
 pub(super) fn humvee(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, _) = colours(p);
     // 1. The body, lofted through three hexagon sections (at, y0, belt, y1, bottom, shoulder, top).
@@ -108,7 +108,10 @@ pub(super) fn humvee(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
             bands::paint(
                 &screen,
                 paint,
-                &[Patch::new([0.12, 0.25, 0.88, 0.88], swatch::BLUE)],
+                &[Patch::new(
+                    [0.12, 0.25, 0.88, 0.88],
+                    swatch::ROCK.darker(0.25),
+                )],
             ),
         );
         // Side windows: small proud glass boxes on the cabin's slanted sides, in a blue-grey rather
@@ -191,6 +194,9 @@ pub(super) fn humvee(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
             site.detail().facets,
         );
         add(m, budget, barrel, swatch::BLACK);
+        if let Some(shield) = share_box(b, [0.37, 0.88, 0.64], [0.63, 1.0, 0.67]) {
+            add_box(m, budget, shield, paint.darker(0.30));
+        }
     }
 
     // 7. The grille and lamps on the nose face, standing a little proud of it.
@@ -206,6 +212,32 @@ pub(super) fn humvee(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
     {
         add_box(m, budget, lamp, swatch::WHITE);
     }
+
+    // A bull bar across the nose and a spare tyre on the tail.
+    share_rod(
+        m,
+        budget,
+        site,
+        b,
+        [[0.10, 0.20, 0.985], [0.90, 0.20, 0.985]],
+        0.02 * b.width(),
+        swatch::CHROME,
+    );
+    let spare = solid::tube(
+        &[
+            (
+                [at(b, 0, 0.5), at(b, 1, 0.60), at(b, 2, 0.0)],
+                0.13 * b.width(),
+            ),
+            (
+                [at(b, 0, 0.5), at(b, 1, 0.60), at(b, 2, 0.05)],
+                0.13 * b.width(),
+            ),
+        ],
+        site.detail().facets,
+        0.0,
+    );
+    add(m, budget, spare, swatch::TYRE);
 
     // The tail: a dark plate between two ochre lamps, standing a little proud of the rear face.
     if let Some(plate) = share_box(b, [0.30, 0.30, -0.003], [0.70, 0.42, 0.02]) {
