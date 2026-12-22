@@ -83,6 +83,8 @@ CI's Mesa shader cache is keyed by the runner's CPU flags.
 `[Hypothesis]` lavapipe's entries are machine code for the CPU that saved them, and restoring another runner model's entries is why GPU shards crashed with SIGILL (exit -4) after a cache restore.
 _Source: [journal, 2026-12-07](../work/2026-12/distill-quality-gate/journal.md#2026-12-07-sharing-a-gpu-device-and-sigill-after-a-cache-restore)._
 
+`mise run check` leaves the binary out when the branch's changed paths cannot reach it, and says so; `GPU_INPUTS` and `gpu_needed` in [`gate.py`](../python/scripts/gate.py) hold the rule ([ADR 0038](adr/0038-the-local-gate-runs-what-a-change-touches.md#amendment-2026-12-22-the-gpu-binary-is-skipped-when-no-changed-path-reaches-it)).
+
 ## A PermissionError on Windows
 
 On the local Windows Dev Drive (`E:`, ReFS), the gate now and then fails a Python test with `PermissionError: [Errno 13] Permission denied` or `[WinError 5] Access is denied` on a file the test does not hold, and a rerun passes (`[Bounded Observation]`: 43 such minutes in session transcripts between 2026-10-29 and 2026-11-09, across many worktrees, under both `mise run check` and `mise run regate`).

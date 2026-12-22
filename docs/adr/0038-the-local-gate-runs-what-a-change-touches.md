@@ -11,6 +11,7 @@ accepted 2026-11-06. Designed in the
 Superseded in part 2026-11-17 by [ADR 0047](0047-ci-scopes-a-docs-only-pull-request.md): CI's
 `quality` job runs the docs half, not the full gate, for a docs-only pull request.
 Amended 2026-11-28 for [#1050](https://github.com/neilsh/stunt-reel/issues/1050): the Rust tools' configs, `prek.toml` and the parity data join a language half, and the debugger plans and a work folder's data files join docs (below).
+Amended 2026-12-22 for [#2824](https://github.com/neilsh/stunt-reel/issues/2824): the `gpu` test binary is skipped when no changed path reaches it ([below](#amendment-2026-12-22-the-gpu-binary-is-skipped-when-no-changed-path-reaches-it)).
 
 ## Context
 
@@ -99,3 +100,17 @@ line the commit body closes with, in the form the commit-msg hook already accept
   documentation-only run took 22-25 s (pytest alone, 14-15 s: worker startup and the formats
   catalog's 4 s tests) and a Rust-only run 21-27 s, both bounded by `test-py-docs`, against 50-66 s
   for the full gate the same day.
+
+## Amendment 2026-12-22: the `gpu` binary is skipped when no changed path reaches it
+
+`test-rust` ran stunt-render's `gpu` test binary whenever the Rust half ran, though a branch that changes nothing the binary is built or run from cannot change its result ([#2824](https://github.com/neilsh/stunt-reel/issues/2824)).
+`gate.py all` now decides that apart from the halves (`gpu_needed`).
+The binary runs when a changed path is in `gate.py`'s `GPU_INPUTS`, or is in the other category and outside `data/`, and also on `--full`, with `CI` set, with unreadable paths and with no changes.
+Otherwise `test-rust` gets `STUNT_GPU_PART=0/1`, so it runs `cargo test --workspace` alone, and the scope lines and the PASS line say the binary did not run.
+A `data/`-only branch therefore runs the full gate without the binary.
+A change to `python/scripts/gate.py` or `python/scripts/test_rust.py` now runs the Rust half too: both are GPU inputs that the table above sorts as python, so without this no `gpu` test would run for them.
+`check-rust`, `test-rust` and CI run the binary as before, and `check-rust-matrix` stays unconditional, since it takes a few seconds warm.
+
+`GPU_INPUTS` is kept by hand, not derived, so a path the table above does not sort runs the tests; `data/` is the one exempt tree of the other category.
+`tests/test_gate_plan.py` fails when a crate that stunt-render depends on by path is not listed, when one of those crates gains a build script, or when their `src/` or stunt-render's `tests/gpu/` names an unlisted file through an `include!` macro, `#[path]`, `workspace_root()` or a `..` literal.
+It does not see a path put together some other way at run time; CI, which runs the binary for every pull request but a docs-only one, stays the backstop.
