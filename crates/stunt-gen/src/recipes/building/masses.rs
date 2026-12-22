@@ -167,6 +167,9 @@ pub struct Mass {
     /// Battlements along the top of a flat roof, inside the mass's height (#2565).
     #[serde(default)]
     pub crenel: bool,
+    /// Draws no windows; set by designs, never by a row.
+    #[serde(skip)]
+    pub blank: bool,
 }
 
 /// What a building row says.
@@ -374,8 +377,7 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
         let front = facing(&faces, p.front);
         let storeys = mass.storeys.unwrap_or(p.storeys);
         let win = mass.windows.or(p.windows);
-        // An explicit 0 means no windows; only the row's 0 defaults to one.
-        let storeys = if mass.storeys.is_none() && win.is_some() && storeys == 0 {
+        let storeys = if win.is_some() && storeys == 0 {
             1
         } else {
             storeys
@@ -386,7 +388,7 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
             let mut patches: Vec<Patch> = Vec::new();
             if let Some(bands_) = &mass.bands {
                 patches.extend(wall_bands(bands_));
-            } else if let (Some(ink), true) = (win, d.windows) {
+            } else if let (Some(ink), true) = (win, d.windows && !mass.blank) {
                 let panes = if d.panes {
                     (fw / PANE_PITCH).round().clamp(1.0, 10.0)
                 } else {
@@ -818,10 +820,9 @@ mod tests {
         assert!(top > site.size[1]);
     }
 
-    /// An explicit mass `storeys = 0` draws no windows; an omitted mass storeys with a row
-    /// `storeys` of 0 still defaults to one storey of windows.
+    /// A blank mass draws no windows; without the mark a storeys of 0 still draws one storey.
     #[test]
-    fn explicit_zero_storeys_suppress_windows_but_row_zero_defaults_to_one() {
+    fn a_blank_mass_draws_no_windows() {
         let site = Site {
             size: [10.0; 3],
             seed: 0,
@@ -833,24 +834,20 @@ mod tests {
             text: true,
             crenel: true,
         };
-        let draws_windows = |text: &str| -> bool {
-            let p: BuildingParams = toml::Value::try_into(toml_row(text)).unwrap();
-            let ink = p.windows.expect("the row gives a window colour");
-            let mesh = design(&p, &site, detail).finish_with(site.size, FitMode::Exact);
+        let mut p: BuildingParams = toml::Value::try_into(toml_row(
+            r##"{ wall = "#808080", windows = "#102030", storeys = 2, masses = [ { box = [0, 0, 1, 1], h = 1, storeys = 0 } ] }"##,
+        ))
+        .unwrap();
+        let ink = p.windows.expect("the row gives a window colour");
+        let draws_windows = |p: &BuildingParams| {
+            let mesh = design(p, &site, detail).finish_with(site.size, FitMode::Exact);
             mesh.corner_colours.iter().any(|c| c.contains(&ink.0))
         };
-        assert!(
-            !draws_windows(
-                r##"{ wall = "#808080", windows = "#102030", storeys = 2, masses = [ { box = [0, 0, 1, 1], h = 1, storeys = 0 } ] }"##
-            ),
-            "an explicit mass storeys of 0 draws no windows"
-        );
-        assert!(
-            draws_windows(
-                r##"{ wall = "#808080", windows = "#102030", storeys = 0, masses = [ { box = [0, 0, 1, 1], h = 1 } ] }"##
-            ),
-            "an omitted mass storeys with a row storeys of 0 defaults to one"
-        );
+        assert!(draws_windows(&p), "0 storeys still draws one");
+        for mass in &mut p.masses {
+            mass.blank = true;
+        }
+        assert!(!draws_windows(&p), "a blank mass draws none");
     }
 
     #[test]

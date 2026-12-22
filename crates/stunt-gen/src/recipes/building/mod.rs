@@ -66,7 +66,7 @@ pub enum Kind {
     Office,
     /// A tower: a tall stepped or slab block, often on a base.
     Tower,
-    /// A compact city block: four to seven adjoining masses of varied heights split at staggered depths (#2522).
+    /// A compact city block: seven adjoining masses of varied heights split at staggered depths (#2522).
     CityBlock,
     /// A compound: several separate blocks on a shared lot.
     Compound,
@@ -80,7 +80,7 @@ pub enum Kind {
     Barn,
     /// A wide aircraft shed with a large end door.
     Hangar,
-    /// A gabled nave with lower aisles and an entrance bay or bell tower.
+    /// A gabled nave with lower side aisles and a door under a diamond.
     Church,
     /// A house: one or two gabled volumes with a porch.
     House,
@@ -688,6 +688,7 @@ fn apply_features(b: &mut BuildingParams, kind: Kind, features: &[Feature], f: F
                 shaft.roof = Roof::Flat;
                 shaft.wall = Some(wall.darker(0.12));
                 shaft.storeys = Some(0);
+                shaft.blank = true;
                 let mut belfry = mass(f, rect, snap(1.0 - shaft_top, 0.05, 1.0 - shaft_top));
                 belfry.y0 = shaft_top;
                 belfry.plan = crate::parts::wall::Plan::Octagon;
@@ -696,6 +697,7 @@ fn apply_features(b: &mut BuildingParams, kind: Kind, features: &[Feature], f: F
                 belfry.wall = Some(wall.darker(0.24));
                 belfry.roof_colour = Some(roof_colour);
                 belfry.storeys = Some(0);
+                belfry.blank = true;
                 towers.push(shaft);
                 towers.push(belfry);
             } else {
@@ -706,6 +708,7 @@ fn apply_features(b: &mut BuildingParams, kind: Kind, features: &[Feature], f: F
                 tower.wall = Some(wall.darker(0.12));
                 tower.roof_colour = Some(roof_colour);
                 tower.storeys = Some(0);
+                tower.blank = true;
                 tower.door = Some(ASPHALT);
                 tower.door_at = Some([0.33, 0.67, 0.35]);
                 towers.push(tower);
@@ -774,6 +777,7 @@ fn apply_features(b: &mut BuildingParams, kind: Kind, features: &[Feature], f: F
             t.roof_colour = Some(peak_roof.or(b.roof_colour).unwrap_or(ASPHALT).darker(0.25));
         }
         t.storeys = Some(0);
+        t.blank = block_tower;
         if has(Feature::Clock) {
             t.emblem = Some(Emblem {
                 shape: Shape::Disc,
