@@ -26,6 +26,7 @@ mod outline;
 mod paint;
 mod palette;
 mod particles;
+pub mod pilot;
 mod pipeline;
 mod rotors;
 mod scene_renderer;

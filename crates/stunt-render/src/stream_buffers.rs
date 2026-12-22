@@ -411,6 +411,10 @@ impl StreamBuffers {
         self.cap = cap;
     }
 
+    pub(crate) fn capacity(&self) -> u64 {
+        self.chunks.iter().map(|c| c.capacity).sum()
+    }
+
     /// What this stream's writes have carried and copied so far.
     pub(crate) fn bytes(&self) -> StreamBytes {
         self.bytes

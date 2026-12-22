@@ -771,6 +771,18 @@ impl SceneRenderer {
         // streamed prop vertex carries its shape word, which the plane's shape word reads.
         let (placements, world) = scene.world().map_or_default(|w| {
             let (model, source, placements) = plan_stream(w, taken);
+            if crate::pilot::counting() {
+                let meshes = &source.unbaked.meshes;
+                let v: usize = meshes.iter().map(|m| m.vertices.len()).sum();
+                let i: usize = meshes.iter().map(|m| m.indices.len()).sum();
+                let e: usize = source.unbaked_slices.outlines.iter().map(Vec::len).sum();
+                let ranked = meshes.iter().filter(|m| m.rank_sphere.is_some()).count();
+                eprintln!(
+                    "[pilot] shared meshes {} ({} ranked), nodes {}, vertices {v}, indices {i}, edge indices {e}, bytes {}",
+                    meshes.len(), ranked, source.unbaked.nodes.len(),
+                    v * 68 + 4 * (i + e)
+                );
+            }
             let world = StreamedWorld {
                 model,
                 source,
@@ -961,6 +973,7 @@ impl SceneRenderer {
             // space by, in the shader's order: the cull sees what the draw would.
             let world_matrix = eye_relative_matrix(eye, &Mat4::IDENTITY.to_cols_array());
             let view_proj = rotation_proj * Mat4::from_cols_array(&world_matrix);
+            let walk_started = std::time::Instant::now();
             let WorldSlices { ground, tagged } = {
                 let lod_view = CameraTransform {
                     eye: frame.view.eye,
@@ -976,6 +989,7 @@ impl SceneRenderer {
                     camera_resources.look() == Look::Modern,
                 )
             };
+            crate::pilot::with(|p| p.walk_ns += walk_started.elapsed().as_nanos() as u64);
             let TaggedSlices { base, decals } = tagged;
             let uniform = self.uniforms.push(&ModelUniform::new(world_matrix, 0));
             let untag =
@@ -1335,8 +1349,17 @@ impl SceneRenderer {
             lists.extend([&mut step.props.base, &mut step.props.decals]);
         }
         let source = streamed.source.source();
+        let restage_started = std::time::Instant::now();
         if streamed.stream.restage(&source, &mut lists, &clips).is_ok() {
+            let restaged = restage_started.elapsed();
+            let write_started = std::time::Instant::now();
             streamed.buffers.write(device, queue, &streamed.stream);
+            let written = write_started.elapsed();
+            crate::pilot::with(|p| {
+                p.restage_ns += restaged.as_nanos() as u64;
+                p.write_ns += written.as_nanos() as u64;
+                p.stream_capacity = streamed.buffers.capacity();
+            });
             return;
         }
         for list in lists {

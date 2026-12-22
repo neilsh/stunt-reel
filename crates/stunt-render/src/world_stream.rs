@@ -456,7 +456,50 @@ impl WorldStream {
             && slice.index_offset >= first.index_offset
         {
             let node = source.unbaked_node(slice).ok_or(SliceOutsideSource)?;
-            return self.append_unbaked(source, node, slice);
+            if !crate::pilot::counting() {
+                return self.append_unbaked(source, node, slice);
+            }
+            let before = (self.vertices.len(), self.indices.len(), self.edges.len());
+            let started = std::time::Instant::now();
+            let out = self.append_unbaked(source, node, slice)?;
+            let took = started.elapsed().as_nanos() as u64;
+            let v = (self.vertices.len() - before.0) as u64;
+            let i = (self.indices.len() - before.1) as u64;
+            let e = (self.edges.len() - before.2) as u64;
+            let ranked = source
+                .unbaked
+                .meshes
+                .get(node.mesh as usize)
+                .is_some_and(|m| {
+                    m.rank_sphere.is_some()
+                        || slice.is_decal
+                        || m.vertices
+                            .iter()
+                            .any(|v| v.flags & (VERTEX_FLAG_LINE | VERTEX_FLAG_DISC) != 0)
+                });
+            let mesh_bytes =
+                v * (size_of::<SodVertex>() + size_of::<ApexVertex>()) as u64 + 4 * (i + e);
+            let fresh = crate::pilot::SEEN.with(|s| s.borrow_mut().insert(node.mesh));
+            if crate::pilot::EVER.with(|s| s.borrow_mut().insert(node.mesh)) {
+                crate::pilot::EVER_BYTES.with(|b| *b.borrow_mut() += mesh_bytes);
+            }
+            let ever = crate::pilot::EVER_BYTES.with(|b| *b.borrow());
+            crate::pilot::with(|p| {
+                p.unbaked_ns += took;
+                p.unbaked_nodes += 1;
+                p.unbaked_meshes += u64::from(fresh);
+                p.unbaked_vertices += v;
+                p.unbaked_indices += i;
+                p.unbaked_edges += e;
+                p.mesh_bytes_seen = ever;
+                if ranked {
+                    p.ranked_nodes += 1;
+                    p.ranked_vertices += v;
+                    p.ranked_indices += i;
+                    p.ranked_edges += e;
+                }
+            });
+            return Ok(out);
         }
         let indices = window(source.indices, slice.index_offset, slice.index_count)?;
         let edges = window(source.edges, slice.edge_offset, slice.edge_count)?;
@@ -507,6 +550,14 @@ impl WorldStream {
             .collect::<Result<Vec<_>, _>>()?;
         self.indices.extend(rebased_indices);
         self.edges.extend(rebased_edges);
+        if crate::pilot::counting() {
+            crate::pilot::with(|p| {
+                p.baked_slices += 1;
+                p.baked_vertices += vertices.len() as u64;
+                p.baked_indices += u64::from(slice.index_count);
+                p.baked_edges += u64::from(slice.edge_count);
+            });
+        }
         self.vertices.extend_from_slice(vertices);
         let streamed_apex = self.apex.len();
         match source.apex {
