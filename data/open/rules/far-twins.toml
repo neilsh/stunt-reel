@@ -171,6 +171,8 @@
 0x023B = "flat reads right beside the game's shape for the bridge shapes it replaces (#2918)"
 0x024F = "bridge reads right beside the game's shape for the wall shapes it replaces (#2918)"
 0x0250 = "scenery:bridge reads right beside the game's shape for the bridge, ramp shapes it replaces (#2918)"
+0x0293 = "bridge:strip reads right beside the game's shape, a thin flat strip, unlike the deep bridge:deck of the 0x03D8 it replaces (#2353)"
+0x0294 = "bridge:strip reads right beside the game's shape, a thin flat strip, unlike the deep bridge:deck of the 0x03D9 it replaces (#2353)"
 0x02F9 = "flat reads right beside the game's shape for the building, hangar, town_block shapes it replaces (#2918)"
 0x02FA = "scenery:park reads right beside the game's shape for the building, fence, flat, scenery:lawn shapes it replaces (#2918)"
 0x02FE = "flat reads right beside the game's shape for the building shapes it replaces (#2918)"

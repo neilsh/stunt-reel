@@ -154,11 +154,15 @@ generator = "bridge:deck"
 
 [[prop]]
 id = 0x0293
+min = [-4.0, 19.98, -92.0]
+max = [4.0, 21.02, 92.0]
 solid = true
 generator = "bridge:deck"
 
 [[prop]]
 id = 0x0294
+min = [-4.0, 19.98, -92.0]
+max = [4.0, 21.02, 92.0]
 solid = true
 generator = "bridge:deck"
 
