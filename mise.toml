@@ -205,13 +205,19 @@ run = "uv run python python/scripts/pr_wait.py"
 description = "[work] Fail a branch and its PR body on the defects reviewers check by hand, naming each: a changed research/parity/expected/<class>.toml whose crates pin is not git rev-parse HEAD:crates with crates/ clean, a YYYY-MM-DD added under work/, research/ or docs/ that is later than the local day or a journal heading before its issue folder started date, a body with no `Fixes`, `Closes` or `Part of #N` line, a body naming a local path (a Windows drive path, a UNC path, /Users/, /c/Users/ or \\Users\\) anywhere outside a URL, and a body with no prose `Route:` line whose model-tier, escalated (with its reason and clause), `(named)` mark and refactor values are the ones docs/harness.md gives, where `--hand` notes a route failure on Neil's own PR instead of failing it; a body whose last line is not a Claude Code attribution line only prints a `note attribution:` line, never a failure, and an evergreen doc the branch grows past its size budget or a changed research note whose summary: is over 200 characters only prints a `note budget:` line; CI runs the pin and date checks through pytest -m docs; reads the working tree, so run it in the implementer's checkout before a push (mise run pr-lint -- [--hand] <pr-body-file> [<base>])"
 run = "uv run python python/scripts/pr_lint.py"
 
+[tasks.labels]
+description = "[work] GitHub issue labels: audit open issues against the triage invariants, or dry-run or apply the canonical set (mise run labels -- audit|sync ...; --help after each lists its arguments)"
+run = "uv run python python/scripts/label_tool.py"
+
 [tasks.label-sync]
-description = "[work] Dry-run or apply the canonical GitHub issue labels from python/scripts/labels.py via REST (mise run label-sync [-- --apply])"
-run = "uv run python python/scripts/label_sync.py"
+description = "[work] Old name of `labels -- sync`"
+hide = true
+run = "uv run python python/scripts/label_tool.py sync"
 
 [tasks.label-audit]
-description = "[work] Report open GitHub issues whose labels drift from the triage invariants in docs/agents/triage-labels.md (mise run label-audit [-- --strict] [--repo OWNER/NAME])"
-run = "uv run python python/scripts/label_audit.py"
+description = "[work] Old name of `labels -- audit`"
+hide = true
+run = "uv run python python/scripts/label_tool.py audit"
 
 [tasks.now]
 description = "[session] The UTC time to the minute and the local day, for a stop time or a dated record; the same command in Bash and PowerShell"
@@ -347,13 +353,19 @@ run = "uv run python python/scripts/stream_encode.py"
 description = "[capture] Derive a video capture's render_tick and palette_step columns into derived.json beside its meta.json (local only), check it against the pinned frames, compare two recordings, test the pairing rule on run-end frames, derive a pinned capture's previous-frame slot words, or read bank word 0x12 at its pages (mise run video-derive -- derive ctry | reference-check ctry | replay A B | pairing --dir D [--render STORE] [--stream | --drop-held] | whole --dir D [--rows 0,184] | prev-words ctry [--out DIR | --replace] | bank-words ctry --dir D [--table FILE] [--out DIR | --replace])"
 run = "uv run python python/scripts/video_derive.py"
 
+[tasks."capture:pin"]
+description = "[capture] A capture's references.toml pin: print its content hash and the entry that would promote it, or swap a finished --out capture into the store (mise run capture:pin -- digest|swap ...; --help after each lists its arguments)"
+run = "uv run python python/scripts/capture_pin.py"
+
 [tasks.capture-swap]
-description = "[capture] Swap a finished --out capture into a film's store capture, keeping the replaced one at <data root>/bench/<film>/pinned-<digest8> (mise run capture-swap -- vault-ctry <run dir>)"
-run = "uv run python python/scripts/capture_swap.py"
+description = "[capture] Old name of `capture:pin -- swap`"
+hide = true
+run = "uv run python python/scripts/capture_pin.py swap"
 
 [tasks.capture-digest]
-description = "[capture] Print a capture's content hash and the references.toml entry that would promote it (mise run capture-digest -- vault-ctry)"
-run = "uv run python python/scripts/capture_digest.py"
+description = "[capture] Old name of `capture:pin -- digest`"
+hide = true
+run = "uv run python python/scripts/capture_pin.py digest"
 
 [tasks."film:archive"]
 depends = ["ensure"]
@@ -396,14 +408,15 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 [tasks.icount]
 # Builds nothing, but imports parity_pipeline through ab_timing, so it names the shared cargo home like ab.
 depends = ["ensure"]
-description = "[perf] Count a headless lavapipe render's instructions under Cachegrind on two or more builds, several repeats each; writes a CSV and a summary (whole run, outside glibc's allocator, change against the baseline's median and its repeat range, top functions) into a work folder and fails when a store differs from the baseline's (mise run icount -- --out WORK_FOLDER --name NAME --variant NAME [--variant 'NAME binary=PATH VAR=VALUE'] [--span A..=B] [--repeats N] [--top N])"
+description = "[perf] Count a headless lavapipe render's instructions under Cachegrind on two or more builds, several repeats each; writes a CSV and a summary (whole run, outside glibc's allocator, change against the baseline's median and its repeat range, top functions) into a work folder and fails when a store differs from the baseline's (mise run icount -- --out WORK_FOLDER --name NAME --variant NAME [--variant 'NAME binary=PATH VAR=VALUE'] [--span A..=B] [--repeats N] [--top N]). With --suite, counts the three standard spans (LOCATION 3680..=3709, INTRO 2500..=2529, INTRO 1350..=1379) on a baseline and a new binary and prints a verdict for each: the standard cloud check for a CPU-side perf change (mise run icount -- --suite --out WORK_FOLDER --baseline PATH --new PATH [--repeats N] [--jobs N])"
 run = "uv run python python/scripts/icount.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.icount-suite]
 depends = ["ensure"]
-description = "[perf] Count the three standard spans (LOCATION 3680..=3709, INTRO 2500..=2529, INTRO 1350..=1379) on a baseline and a new binary in parallel and print each span's change outside glibc's allocator against its repeat range and measured spread, with a verdict; the standard cloud check for a CPU-side perf change (mise run icount-suite -- --out WORK_FOLDER --baseline PATH --new PATH [--repeats N] [--jobs N])"
-run = "uv run python python/scripts/icount_suite.py"
+description = "[perf] Old name of `icount -- --suite`"
+hide = true
+run = "uv run python python/scripts/icount.py --suite"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.judge]

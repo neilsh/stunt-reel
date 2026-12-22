@@ -17,7 +17,6 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import prop_sheet  # noqa: E402
-import shape_tables  # noqa: E402
 
 from stunt_reel import far_shapes, open_packs, open_props, scene_tree  # noqa: E402
 
@@ -243,7 +242,7 @@ def test_script_a_bad_tree_exits_one(
     exe = tmp_path / "PLAYONE.EXE"
     exe.write_bytes(b"MZ")
     out = tmp_path / "out.csv"
-    assert shape_tables.main(["far", "--exe", str(exe), "--out", str(out)]) == 1
+    assert script.main(["--exe", str(exe), "--out", str(out)]) == 1
     assert "[far-shapes] unknown node type 7" in capsys.readouterr().err
     assert not out.exists()
 
