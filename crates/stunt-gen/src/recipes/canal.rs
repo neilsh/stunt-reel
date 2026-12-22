@@ -413,9 +413,9 @@ mod tests {
     use crate::testing::{CheckOpts, check_recipe, recipe_case};
     use stunt_core::world::OpenModelMesh;
 
-    /// The box of every row but the long one.
+    /// The box of the short rows.
     const BOX: [f32; 3] = [40.0, 9.0, 16.0];
-    /// The box of 0x034D, long in `z`.
+    /// The box of 0x034C and 0x034D, long in `z`.
     const LONG: [f32; 3] = [40.0, 9.0, 80.0];
 
     #[test]
@@ -426,10 +426,22 @@ mod tests {
             recipe_case("pool-036D", r#"{ kind = "pool_crossing" }"#),
             recipe_case("cut-0575", r#"{ kind = "cut" }"#),
             recipe_case("crossing-034D", r#"{ kind = "crossing" }"#),
+            recipe_case("cut-0216", r#"{ kind = "cut" }"#),
+            recipe_case("cut-0218", r#"{ kind = "cut" }"#),
+            recipe_case("cut-034C", r#"{ kind = "cut" }"#),
         ];
         check_recipe::<Canal>(
             &cases,
-            &[(24, 66), (54, 33), (66, 1), (24, 70), (66, 0)],
+            &[
+                (24, 66),
+                (54, 33),
+                (66, 1),
+                (24, 70),
+                (66, 0),
+                (14, 0),
+                (19, 0),
+                (20, 0),
+            ],
             CheckOpts {
                 fit: Canal::FIT,
                 closed_solids: true,
