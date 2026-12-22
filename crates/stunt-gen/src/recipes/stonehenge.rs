@@ -38,14 +38,14 @@ pub enum Kind {
     Upright,
     /// Two uprights under one lintel.
     Trilithon,
-    /// Three uprights under two lintels, bending south at the east end, and a lone stone off
-    /// the west end; [`Layout::Straight`] is a straight run with no lone stone.
+    /// Three unlike uprights under a thick and a thin lintel, bending south at the east end,
+    /// and a slant-topped lone stone off the west end; [`Layout::Straight`] is a straight run with no lone stone.
     LintelRun,
     /// A stretch of the ring seen from afar, picked by [`Layout`].
     Arc,
     /// Two or three fallen stones, picked by `lie` and [`Feature::Standing`].
     Fallen,
-    /// A pointed stone at each end of the box, with open ground between.
+    /// A sharp-pointed stone at each end of the box, with open ground between.
     Pointed,
 }
 
@@ -292,7 +292,8 @@ fn stone(outline: &[[f32; 2]], height: f32, taper: Taper, rng: &mut Rng, rough: 
                         0.0
                     };
                     let p = mix2(p, centre, pull);
-                    let dip = if t >= 1.0 && !taper.level {
+                    // A top shrunk to nothing stays one point.
+                    let dip = if t >= 1.0 && !taper.level && taper.top > 0.0 {
                         rng.range(0.0, 0.09)
                     } else {
                         0.0
@@ -828,7 +829,40 @@ fn lintel_run(site: &Site, plan: Plan, h: f32, rough: bool) -> Model {
     let width = 0.33 * plan.l;
     let under = h * (1.0 - LINTEL);
     let mut m = Model::new();
-    let mut add = |name: &str, foot: [[f32; 2]; 4], height: f32, about: [f32; 2], level: bool| {
+    // The west, middle and east uprights: middle, way, length as a box share, depth as a share
+    // of `width`, the outer face to keep plumb and the westward lean of the top.
+    let stones = [
+        (
+            "west",
+            run_stone(plan, 0.380, 0.17, [0.50, 0.17]),
+            0.19,
+            1.0,
+            Some(0.285),
+            0.0,
+        ),
+        (
+            "middle",
+            run_stone(plan, 0.650, 0.352, [0.79, 0.60]),
+            0.092,
+            0.9,
+            None,
+            0.45,
+        ),
+        (
+            "east",
+            run_stone(plan, 0.9325, 0.82, [1.0, 0.82]),
+            0.135,
+            0.95,
+            Some(1.0),
+            0.0,
+        ),
+    ];
+    for (name, (centre, way), length, depth, outer, lean) in stones {
+        let about = match outer {
+            Some(u) => [plan.at(u, 0.0)[0], centre[1]],
+            None => centre,
+        };
+        let foot = rect(centre, way, length * plan.w, depth * width);
         let mut rng = site.rng(name);
         let outline = if rough {
             weathered(&foot, &mut rng)
@@ -836,65 +870,80 @@ fn lintel_run(site: &Site, plan: Plan, h: f32, rough: bool) -> Model {
             foot.to_vec()
         };
         let taper = Taper {
-            top: rng.range(0.80, 0.90),
+            top: rng.range(0.82, 0.90),
             about,
-            lean: [0.0; 2],
-            level,
+            lean: [lean, 0.0],
+            level: true,
         };
-        let solid = stone(&outline, height, taper, &mut rng, rough);
+        let solid = stone(&outline, under, taper, &mut rng, rough);
         weather(&mut m, &solid, STONE, &mut rng);
-    };
-    // West, middle and east uprights; the end ones keep their outer faces plumb.
-    let stones = [
-        (
-            "west",
-            run_stone(plan, 0.357, 0.17, [0.50, 0.17]),
-            Some(0.285),
-        ),
-        ("middle", run_stone(plan, 0.645, 0.35, [0.79, 0.60]), None),
-        ("east", run_stone(plan, 0.928, 0.82, [1.0, 0.82]), Some(1.0)),
-    ];
-    for (name, (centre, way), outer) in stones {
-        let about = match outer {
-            Some(u) => [plan.at(u, 0.0)[0], centre[1]],
-            None => centre,
-        };
-        let foot = rect(centre, way, 0.145 * plan.w, width);
-        add(name, foot, under, about, true);
     }
-    // The lone stone off the west end, its east end turned a little north.
-    let (centre, way) = run_stone(plan, 0.072, 0.33, [0.15, 0.27]);
-    let foot = rect(centre, way, 0.14 * plan.w, 0.7 * width);
-    add("lone", foot, 0.82 * h, centre, false);
 
-    // A lintel station: the run's middle line at `(u, v)`, its edges square to `towards`.
-    let station = |u: f32, v: f32, from: [f32; 2], towards: [f32; 2]| {
+    // The lone stone off the west end, narrow, its top slanting down towards the run.
+    let (centre, way) = run_stone(plan, 0.052, 0.33, [0.15, 0.27]);
+    let length = 0.09 * plan.w;
+    let foot = rect(centre, way, length, 0.65 * width);
+    let mut rng = site.rng("lone");
+    let outline = if rough {
+        weathered(&foot, &mut rng)
+    } else {
+        foot.to_vec()
+    };
+    let taper = Taper {
+        top: rng.range(0.78, 0.84),
+        about: centre,
+        lean: [0.0; 2],
+        level: true,
+    };
+    let tall = 0.90 * h;
+    let solid = stone(&outline, tall, taper, &mut rng, rough).map(|p| {
+        // West is `+x`, the high side.
+        let east = (0.5 - (p[0] - centre[0]) / length).clamp(0.0, 1.0);
+        let drop = if p[1] > tall - 1e-4 {
+            0.28 * h * east
+        } else {
+            0.0
+        };
+        [p[0], p[1] - drop, p[2]]
+    });
+    weather(&mut m, &solid, STONE, &mut rng);
+
+    // A lintel station: the run's middle line at `(u, v)`, moved `shift` metres on towards
+    // `towards`, its edges `half` apart either side and square to the way from `from`.
+    let station = |u: f32, v: f32, from: [f32; 2], towards: [f32; 2], half: f32, shift: f32| {
         let c = plan.at(u, v);
         let (a, b) = (plan.at(from[0], from[1]), plan.at(towards[0], towards[1]));
         let d = [b[0] - a[0], b[1] - a[1]];
         let n = d[0].hypot(d[1]).max(f32::EPSILON);
-        let side = [-d[1] / n * 0.42 * width, d[0] / n * 0.42 * width];
+        let way = [d[0] / n, d[1] / n];
+        let c = [c[0] + way[0] * shift, c[1] + way[1] * shift];
+        let side = [-way[1] * half, way[0] * half];
         [
             [c[0] + side[0], c[1] + side[1]],
             [c[0] - side[0], c[1] - side[1]],
         ]
     };
-    let joint = station(0.645, 0.35, [0.50, 0.19], [0.79, 0.60]);
+    // The two lintels stop short of each other over the middle upright.
+    let joint = |half, shift| station(0.625, 0.33, [0.50, 0.19], [0.79, 0.60], half, shift);
+    let (thick, thin) = (0.48 * width, 0.31 * width);
     let west = [
-        station(0.285, 0.17, [0.285, 0.17], [0.50, 0.17]),
-        station(0.50, 0.19, [0.36, 0.17], [0.645, 0.35]),
-        joint,
+        station(0.285, 0.17, [0.285, 0.17], [0.50, 0.17], thick, 0.0),
+        station(0.50, 0.19, [0.36, 0.17], [0.645, 0.35], thick, 0.0),
+        joint(thick, -0.16),
     ];
     let east = [
-        joint,
-        station(0.79, 0.60, [0.645, 0.35], [0.90, 0.81]),
-        station(0.90, 0.81, [0.79, 0.60], [1.0, 0.82]),
-        station(1.0, 0.82, [0.90, 0.82], [1.0, 0.82]),
+        joint(thin, 0.16),
+        station(0.79, 0.60, [0.645, 0.35], [0.90, 0.81], thin, 0.0),
+        station(0.90, 0.81, [0.79, 0.60], [1.0, 0.82], thin, 0.0),
+        station(1.0, 0.82, [0.90, 0.82], [1.0, 0.82], thin, 0.0),
     ];
     let mut rng = site.rng("lintel");
-    for stations in [&west[..], &east[..]] {
-        let solid = lintel(stations, under, h, &mut rng, rough);
-        weather(&mut m, &solid, CAP, &mut rng);
+    // The thin lintel is a darker stone, so the joint shows from above.
+    let dark = [CAP[2], CAP[2], CAP[1]];
+    let low = under + 0.55 * (h - under);
+    for (stations, top, tones) in [(&west[..], h, CAP), (&east[..], low, dark)] {
+        let solid = lintel(stations, under, top, &mut rng, rough);
+        weather(&mut m, &solid, tones, &mut rng);
     }
     m
 }
@@ -916,12 +965,12 @@ fn pointed(sides: u8, site: &Site, plan: Plan, h: f32, rough: bool) -> Model {
             })
             .collect();
         let taper = Taper {
-            top: rng.range(0.28, 0.36),
+            top: 0.0,
             about: centre,
-            // West is `+x`, so each stone leans away from the other.
+            // West is `+x`, so each point leans away from the other.
             lean: [
-                outward * rng.range(0.04, 0.12) * radius,
-                rng.range(-0.08, 0.08) * radius,
+                outward * rng.range(0.16, 0.28) * radius,
+                rng.range(-0.12, 0.12) * radius,
             ],
             level: false,
         };
@@ -1390,6 +1439,63 @@ mod tests {
             stones.iter().any(|p| p[0] > west_end + 2.0),
             "a lone stone stands off the west end"
         );
+    }
+
+    #[test]
+    fn the_lintel_run_lintels_meet_over_the_middle_with_a_joint_and_a_step() {
+        for id in [0x07D3, 0x07D4] {
+            let r = row(id);
+            let (lintels, stones) = split(&built(&r));
+            let mut lintels = pieces(&lintels);
+            assert_eq!(lintels.len(), 2, "{id:#06X}");
+            // West is `+x`.
+            let reach = |g: &[[f32; 3]]| most(g.iter().map(|p| p[0]));
+            lintels.sort_by(|a, b| reach(b).total_cmp(&reach(a)));
+            let (west, east) = (&lintels[0], &lintels[1]);
+            let top = |g: &[[f32; 3]]| most(g.iter().map(|p| p[1]));
+            assert!(top(west) - top(east) > 0.1 * LINTEL * r.site.size[1] + 0.1);
+            let gap = west
+                .iter()
+                .flat_map(|a| east.iter().map(move |b| (a[0] - b[0]).hypot(a[2] - b[2])))
+                .fold(f32::INFINITY, f32::min);
+            assert!((0.05..0.6).contains(&gap), "{id:#06X}: joint {gap}");
+            // Some upright carries both ends.
+            let under = least(west.iter().map(|p| p[1]));
+            let carries = |g: &Vec<[f32; 3]>| {
+                let head: Vec<_> = g.iter().filter(|p| p[1] > under - 1e-3).collect();
+                let (lo, hi) = (
+                    least(head.iter().map(|p| p[0])),
+                    most(head.iter().map(|p| p[0])),
+                );
+                !head.is_empty() && lo < least(west.iter().map(|p| p[0])) && hi > reach(east)
+            };
+            assert!(pieces(&stones).iter().any(carries), "{id:#06X}");
+        }
+    }
+
+    #[test]
+    fn each_pointed_stone_ends_in_one_off_centre_point() {
+        for id in [0x07D8, 0x07D9] {
+            let r = row(id);
+            let (_, stones) = split(&built(&r));
+            let stones = pieces(&stones);
+            assert_eq!(stones.len(), 2, "{id:#06X}");
+            for g in stones {
+                let top = most(g.iter().map(|p| p[1]));
+                let tip: Vec<_> = g.iter().filter(|p| p[1] > 0.95 * top).collect();
+                for axis in [0, 2] {
+                    let span =
+                        most(tip.iter().map(|p| p[axis])) - least(tip.iter().map(|p| p[axis]));
+                    assert!(span < 1e-3, "{id:#06X}: a flat top {span} wide");
+                }
+                let foot = |k: usize| {
+                    let low = g.iter().filter(|p| p[1] < 1e-3).map(move |p| p[k]);
+                    f32::midpoint(least(low.clone()), most(low))
+                };
+                let off = (tip[0][0] - foot(0)).hypot(tip[0][2] - foot(2));
+                assert!(off > 0.03, "{id:#06X}: a centred point {off}");
+            }
+        }
     }
 
     #[test]
