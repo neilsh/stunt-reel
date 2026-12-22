@@ -880,8 +880,8 @@ impl Renderer {
     /// Opens a renderer that presents every drawn frame to the window.
     ///
     /// The surface starts at 1x1; call `Renderer::resize` with the window's inner size before
-    /// drawing. `W` is bounded by the raw-window-handle traits, the recorded exception to the
-    /// no-GPU-types-in-signatures rule.
+    /// drawing. `W` is bounded by the raw-window-handle traits, one of the recorded exceptions to
+    /// the no-GPU-types-in-signatures rule in the module doc.
     ///
     /// # Errors
     /// - [`RenderError::SurfaceCreate`] if `window` cannot back a surface.
