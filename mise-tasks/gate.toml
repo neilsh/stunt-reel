@@ -45,7 +45,7 @@ tags = ["gate"]
 run = "actionlint"
 
 [lint-secrets]
-description = "Scan the working tree for committed secrets with gitleaks"
+description = "Scan the working tree, not git history, for secrets with gitleaks"
 tags = ["gate"]
 run = "gitleaks dir . --config .gitleaks.toml --redact --no-banner --verbose"
 
@@ -189,7 +189,7 @@ tags = ["gate"]
 run = "python python/scripts/gate.py all"
 
 [check-work-frozen]
-description = "Reject changes to a frozen work folder, as a pre-commit hook"
+description = "Reject a file added to a frozen work folder, or a change to its outcome"
 tags = ["gate"]
 hide = true
 run = "uv run python python/scripts/check_work_frozen.py"

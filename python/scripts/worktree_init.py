@@ -55,18 +55,41 @@ def main(argv: list[str] | None = None) -> int:
     )
     commands = parser.add_subparsers(dest="command", required=True)
     init = commands.add_parser(
-        "init", help="seed target/, set core.hooksPath and uv sync now, and report old links"
+        "init",
+        help="seed target/, set core.hooksPath and uv sync now, and report old links",
+        description=(
+            "Seed target/, set core.hooksPath and sync .venv now, rather than at the first task."
+            " Links nothing; --migrate moves an in-checkout corpus into the data root."
+        ),
     )
     init.add_argument(
         "--migrate",
         action="store_true",
         help="convert an old-layout shared root, then move existing in-checkout data into it",
     )
-    commands.add_parser("seed", help="clone another checkout's built target/ into an empty one")
     commands.add_parser(
-        "ensure", help="seed an empty target/ and set core.hooksPath and the merge driver, quietly"
+        "seed",
+        help="clone another checkout's built target/ into an empty one",
+        description=(
+            "Clone a built target/ from another checkout into this one's empty target/ (ADR 0030)."
+        ),
     )
-    clean = commands.add_parser("clean", help="report or remove per-worktree build outputs")
+    commands.add_parser(
+        "ensure",
+        help="seed an empty target/ and set core.hooksPath and the merge driver, quietly",
+        description=(
+            "Seed an empty target/ and set core.hooksPath and blame.ignoreRevsFile, under a lock."
+            " Every task that builds Rust runs it first (ADR 0036)."
+        ),
+    )
+    clean = commands.add_parser(
+        "clean",
+        help="report or remove per-worktree build outputs",
+        description=(
+            "Report this worktree's build outputs and remove them with --yes, or rotate only the"
+            " parity render trees with --parity --keep N --yes."
+        ),
+    )
     clean.add_argument("--yes", action="store_true", help="actually remove them")
     clean.add_argument(
         "--parity",
@@ -77,6 +100,12 @@ def main(argv: list[str] | None = None) -> int:
     review = commands.add_parser(
         "review",
         help="make a detached review worktree for a PR number or commit SHA under the primary checkout",
+        description=(
+            "Make a review's detached worktree at <primary>/.claude/worktrees/review-<PR or sha7>,"
+            " from any checkout or worktree. A PR number fetches its head from origin. A SHA is"
+            " taken locally, an unpushed one included, else a full SHA is fetched from origin. An"
+            " existing path gets a suffix (review-977b). The last output line is the absolute path."
+        ),
     )
     review.add_argument(
         "target", help="a PR number (its head is fetched from origin) or a commit SHA"
@@ -84,6 +113,14 @@ def main(argv: list[str] | None = None) -> int:
     reap = commands.add_parser(
         "reap",
         help="remove merged or squash-merged worktrees after unlinking their data-root links",
+        description=(
+            "Remove worktrees whose branch is already in main or was squash-merged (a merged PR"
+            " whose head is the branch tip, read with gh), unlinking their links first. Orca"
+            " workspaces are included, through `orca worktree rm`; live or nested ones are skipped."
+            " With --reviews, also a detached review-* checkout nothing has changed for 1 hour."
+            f" Removes nothing while {DEFAULT_MIN_FREE_GB:g} GB or more is free unless --force, or"
+            " while the files it runs differ from origin/main's unless --allow-stale-script."
+        ),
     )
     reap.add_argument("--yes", action="store_true", help="actually remove them")
     reap.add_argument(
