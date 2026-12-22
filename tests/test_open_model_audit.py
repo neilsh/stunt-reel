@@ -120,7 +120,8 @@ FILES = {
     "assets/packs/kit/glb/Textures/colormap.png": "pixels",
     "assets/packs/other/glb/c.glb": "model",
     "assets/packs/letters/Models/A.glb": "model",
-    f"{SRC}/lib.rs": "mod recipes;\n",
+    f"{SRC}/lib.rs": "mod recipes;\npub use recipes::{building, tree};\n",
+    f"{SRC}/recipe.rs": "use crate::recipes::building::MassesError;\nuse crate::recipes::tree;\n",
     f"{SRC}/parts/roof.rs": "// roof\n",
     f"{SRC}/recipes/mod.rs": "pub mod building;\npub mod tree;\npub mod wall;\n",
     f"{SRC}/recipes/tree.rs": "// tree\n",
@@ -290,12 +291,15 @@ def test_a_removed_row_falls_back_to_the_next_pack(repo: Repo, tmp_path: Path) -
     assert selected(manifest) == {0x1103: ["winner"]}
 
 
-def test_removal_to_box_and_a_removed_prop_go_to_triage(repo: Repo, tmp_path: Path) -> None:
+def test_removal_to_box_and_a_removed_prop_go_to_triage(
+    repo: Repo, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
     rows = {k: v for k, v in PROP_ROWS.items() if k != 0x1104}
     edits = {PROPS: props_toml({**rows, 0x1106: ""})}
     manifest = select(repo, edits, tmp_path)
     assert manifest["selected"] == {}
     assert manifest["triage"] == {"0x1104": ["winner"], "0x1106": ["row", "winner"]}
+    assert "2 for triage (removed, or drawn only as their box)" in capsys.readouterr().out
 
 
 def test_a_recipe_file_edit_selects_its_recipe_and_its_importers(
@@ -312,8 +316,10 @@ def test_a_recipe_file_edit_selects_its_recipe_and_its_importers(
         "use crate::recipes::building::{Mass};",
         "use crate::recipes::{\n    building, tree::Tree,\n};",
         "use super::building::Mass;",
+        "use crate::building::Mass;",
+        "use crate::{\n    building::Mass, prelude::*,\n};",
     ],
-    ids=["path", "grouped", "super"],
+    ids=["path", "grouped", "super", "reexport", "grouped-reexport"],
 )
 def test_a_recipe_another_recipe_imports_selects_both(repo: Repo, tmp_path: Path, use: str) -> None:
     repo.commit({f"{SRC}/recipes/wall.rs": f"{use}\n"})
@@ -321,6 +327,36 @@ def test_a_recipe_another_recipe_imports_selects_both(repo: Repo, tmp_path: Path
     manifest = select(repo, edits, tmp_path)
     assert selected(manifest) == {0x1101: ["source"], 0x1102: ["source"]}
     assert manifest["conservative"] == {"source": 1}
+
+
+@pytest.mark.parametrize(
+    "use",
+    ["use crate::recipes::building::Mass;", "use crate::{building, colour::Colour};"],
+    ids=["path", "reexport"],
+)
+def test_a_recipe_a_shared_file_imports_counts_as_shared_code(
+    repo: Repo, tmp_path: Path, use: str
+) -> None:
+    repo.commit({f"{SRC}/parts/roof.rs": f"{use}\n"})
+    manifest = select(repo, {f"{SRC}/recipes/building/mod.rs": "// building 2\n"}, tmp_path)
+    assert selected(manifest) == {
+        0x1100: ["shared"],
+        0x1101: ["shared", "source"],
+        0x1102: ["shared", "source"],
+    }
+
+
+@pytest.mark.parametrize(
+    "use",
+    ["use crate::{parts::wall::strip, colour::Colour};", "use super::wall::strip;"],
+    ids=["grouped-part", "sibling-part"],
+)
+def test_a_part_named_like_a_recipe_is_not_an_import_of_it(
+    repo: Repo, tmp_path: Path, use: str
+) -> None:
+    repo.commit({f"{SRC}/parts/roof.rs": f"{use}\n"})
+    manifest = select(repo, {f"{SRC}/recipes/wall.rs": "// wall 2\n"}, tmp_path)
+    assert selected(manifest) == {0x1102: ["source"]}
 
 
 @pytest.mark.parametrize(
@@ -377,6 +413,38 @@ def test_a_letter_glyph_edit_selects_the_letter_props(repo: Repo, tmp_path: Path
     assert selected(manifest) == {0x1106: ["source"]}
 
 
+def test_a_letter_folder_change_selects_the_letter_props(repo: Repo, tmp_path: Path) -> None:
+    repo.commit({PROPS: props_toml({**PROP_ROWS, 0x1106: 'generator = "letter:A"\n'})})
+    edits = {"data/open/prop_assets.toml": LETTERS_TOML.replace("letters/Models", "serif/Models")}
+    manifest = select(repo, edits, tmp_path)
+    assert selected(manifest) == {0x1106: ["source"]}
+    assert manifest["out_of_scope"] == ["data/open/prop_assets.toml"]
+
+
+@pytest.mark.parametrize(
+    "anchors",
+    ["[[1, 2, 4]]", "[[1, 2, 3], [254, 217, 99]]", "[]"],
+    ids=["edited", "added", "emptied"],
+)
+def test_a_palette_anchor_change_selects_every_winner(
+    repo: Repo, tmp_path: Path, anchors: str
+) -> None:
+    repo.commit({"data/open/palette.toml": "anchors = [[1, 2, 3]]\n"})
+    manifest = select(repo, {"data/open/palette.toml": f"anchors = {anchors}\n"}, tmp_path)
+    assert selected(manifest) == {i: ["shared"] for i in range(0x1100, 0x1107)}
+    assert manifest["conservative"] == {"shared": 7}
+    assert manifest["triage"] == {"0x1107": ["shared"]}
+    assert manifest["out_of_scope"] == []
+
+
+def test_a_palette_comment_edit_selects_nothing(repo: Repo, tmp_path: Path) -> None:
+    repo.commit({"data/open/palette.toml": "anchors = [[1, 2, 3]]\n"})
+    edits = {"data/open/palette.toml": "# olive\nanchors = [\n  [1, 2, 3], # one\n]\n"}
+    manifest = select(repo, edits, tmp_path)
+    assert manifest["selected"] == {}
+    assert manifest["triage"] == {}
+
+
 def test_a_default_order_change_selects_the_ids_it_moves(repo: Repo, tmp_path: Path) -> None:
     repo.commit({KENNEY: KENNEY_TOML + '\n[[asset]]\nid = 0x1106\nmodels = ["kit/glb/a.glb"]\n'})
     order = (
@@ -389,14 +457,21 @@ def test_a_default_order_change_selects_the_ids_it_moves(repo: Repo, tmp_path: P
 def test_renderer_and_assembly_edits_are_listed_out_of_scope(repo: Repo, tmp_path: Path) -> None:
     edits = {
         "crates/stunt-scene/src/lib.rs": "// scene 2\n",
-        "data/open/palette.toml": "anchors = []\n",
+        "data/open/hills.toml": "# hills\n",
     }
     manifest = select(repo, edits, tmp_path)
     assert manifest["selected"] == {}
     assert manifest["out_of_scope"] == [
         "crates/stunt-scene/src/lib.rs",
-        "data/open/palette.toml",
+        "data/open/hills.toml",
     ]
+
+
+def test_assembly_code_beside_the_generator_is_also_listed(repo: Repo, tmp_path: Path) -> None:
+    assembly = "crates/stunt-core/src/world/open_model.rs"
+    manifest = select(repo, {assembly: "// assembly\n", GEN_CODE: "// generator 2\n"}, tmp_path)
+    assert selected(manifest) == {0x1106: ["source"]}
+    assert manifest["out_of_scope"] == [assembly]
 
 
 @pytest.mark.usefixtures("repo")

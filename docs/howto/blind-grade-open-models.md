@@ -94,11 +94,14 @@ The open-model sheet audit (#2513) regrades the rows that draw differently since
    `winner`, another pack or model draws it;
    `row`, its pack, composite, prop, plane or `shapes.csv` row changed;
    `pack`, the winning pack's `[pack]` table changed;
-   `source`, its recipe, generator code, model file, texture or letter glyphs changed;
-   `shared`, stunt-gen code no single recipe owns, or the pack order, changed.
-   A change under `open_model*` in `stunt-core` selects every `generated` id, and shared stunt-gen code every recipe id; `conservative` counts such guesses.
-   Ids with no render left are listed under `triage`.
-   The census does not follow the `out_of_scope` paths (renderer, model assembly and some tables): read them and judge whether to draw more ids.
+   `source`, its recipe, generator code, model file, texture, letter glyphs or glyph folder changed;
+   `shared`, stunt-gen code no single recipe owns, the pack order or `palette.toml`'s anchors changed.
+   A change under `open_model*` in `stunt-core` selects every `generated` id, shared stunt-gen code every recipe id and a changed anchor every id; `conservative` counts such guesses.
+   A recipe that a stunt-gen file outside `recipes/` imports counts as shared code (the re-exports in `lib.rs` and the registry in `recipe.rs` aside).
+   Ids removed, or drawn only as their box, are listed under `triage`.
+   The census does not fully follow the `out_of_scope` paths: renderer and model-assembly code, `hills.toml`, `features.toml` and `prop_assets.toml`.
+   `open_model*` files outside `open_model_gen/` are listed there as well as selecting `generated` ids, since some of that code also assembles table winners' shapes.
+   Read them and judge whether to draw more ids.
    `--all` selects every mapped id, to set a new baseline, and `--pack-drawn` lists `generated` and `box` ids as `carried` instead, keeping their grades.
    Ask Neil before grading more than about 300 ids.
 2. Draw from a clean checkout at the manifest's `at`, with `SUPERSET.ALL` built:

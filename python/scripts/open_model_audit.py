@@ -5,8 +5,8 @@ Usage::
     uv run python python/scripts/open_model_audit.py select (--since REV | --all) [--at REV] --out DIR
     uv run python python/scripts/open_model_audit.py draw DIR/manifest.json
 
-``select`` compares the pack tables, prop rows, shape boxes, model code and committed assets
-of two revisions and writes ``DIR/manifest.json``: each selected id with its reasons.
+``select`` compares the pack tables, prop rows, shape boxes, palette anchors, model code and
+committed assets of two revisions and writes ``DIR/manifest.json``: each selected id with its reasons.
 ``draw`` draws the selected ids' blind sheets in batches, from a checkout at the manifest's
 ``at`` revision: ``DIR/grader/`` holds only the sheets a grader may see, ``DIR/coordinator/``
 the keys and labelled copies.
@@ -50,9 +50,13 @@ ORDER_SCRIPT = "python/scripts/prop_sheet.py"
 ASSETS = "assets/packs/"
 STUNT_GEN_SRC = "crates/stunt-gen/src/"
 RECIPES = "crates/stunt-gen/src/recipes/"
+#: The stunt-gen files that name recipes to register or re-export them.
+REGISTRIES = (f"{STUNT_GEN_SRC}lib.rs", f"{STUNT_GEN_SRC}recipe.rs")
 #: Every file or folder under this prefix is ``generated`` model code.
 GENERATOR_CODE = "crates/stunt-core/src/world/open_model"
-#: Changed paths no reason covers, listed in the manifest: renderer and model-assembly code,
+#: The part of it that builds only generator meshes; the rest also assembles table winners' shapes.
+GENERATOR_ONLY = f"{GENERATOR_CODE}_gen/"
+#: Changed paths no reason fully covers, listed in the manifest: renderer and model-assembly code,
 #: and the open-model tables the census does not compare.
 OUT_OF_SCOPE = (
     "crates/stunt-cli/src/shape_views",
@@ -62,7 +66,6 @@ OUT_OF_SCOPE = (
     "crates/stunt-scene/",
     "data/open/features.toml",
     "data/open/hills.toml",
-    "data/open/palette.toml",
     "data/open/prop_assets.toml",
 )
 #: The ``shapes.csv`` columns the loader reads: box, colour family and triangle budget.
@@ -124,6 +127,8 @@ class Snapshot:
     #: Per id, its ``[[prop]]`` row, ``[[plane]]`` row and ``shapes.csv`` columns.
     by_id: dict[int, tuple[Any, ...]]
     letters_dir: str | None
+    #: ``palette.toml``'s anchors, which every open model's colours snap to.
+    anchors: list[Any]
 
 
 @dataclass(frozen=True)
@@ -262,32 +267,48 @@ def load_snapshot(rev: str, into: Path) -> Snapshot:
                     rows.setdefault((name, ident), compared)
             composites.update({(name, c["name"]): c for c in data.get("composite", [])})
     letters = _toml(open_dir / "prop_assets.toml").get("letters", {}).get("dir")
+    anchors = _toml(open_dir / "palette.toml").get("anchors", [])
     return Snapshot(
-        open_dir, order, winners, pack_tables, rows, composites, _by_id(open_dir), letters
+        open_dir, order, winners, pack_tables, rows, composites, _by_id(open_dir), letters, anchors
     )
 
 
-def _recipe_imports(rev: str) -> dict[str, set[str]]:
-    """Each module of ``rev``'s recipes folder with the sibling modules it names."""
-    texts: dict[str, str] = {}
-    for path in _paths("ls-tree", "-r", "-z", "--name-only", rev, "--", RECIPES):
-        module = path[len(RECIPES) :].split("/")[0].removesuffix(".rs")
-        if module != "mod":
-            texts[module] = texts.get(module, "") + _git("show", f"{rev}:{path}")
+def _named(text: str, roots: str, modules: set[str]) -> set[str]:
+    """The ``modules`` that ``text`` names by a path from one of ``roots``."""
     return {
-        module: {
-            other
-            for other in texts
-            if other != module
-            and re.search(rf"\b(?:recipes|super)::(?:{other}\b|\{{[^;]*?\b{other}\b)", text)
-        }
+        module
+        for module in modules
+        if re.search(rf"\b(?:{roots})::(?:{module}\b|\{{[^;]*?(?<![:\w]){module}\b)", text)
+    }
+
+
+def _recipe_imports(rev: str) -> tuple[dict[str, set[str]], set[str]]:
+    """Each module of ``rev``'s recipes folder with the sibling modules it names, and the modules
+    that stunt-gen files outside them name, :data:`REGISTRIES` aside."""
+    texts: dict[str, str] = {}
+    outside: list[str] = []
+    for path in _paths("ls-tree", "-r", "-z", "--name-only", rev, "--", STUNT_GEN_SRC):
+        if path in REGISTRIES:
+            continue
+        inside = path.startswith(RECIPES)
+        module = path[len(RECIPES) :].split("/")[0].removesuffix(".rs") if inside else "mod"
+        text = _git("show", f"{rev}:{path}")
+        if module == "mod":
+            outside.append(text)
+        else:
+            texts[module] = texts.get(module, "") + text
+    modules = set(texts)
+    imports = {
+        module: _named(text, "crate|recipes|super", modules - {module})
         for module, text in texts.items()
     }
+    # ``super::`` outside the recipes folder names no recipe.
+    return imports, _named("\n".join(outside), "crate|recipes", modules)
 
 
 def read_edits(changed: list[str], rev: str, recipes: set[str]) -> Edits:
     """What ``changed`` can reach, ``recipes`` naming the recipes either revision's rows call."""
-    imports = _recipe_imports(rev)
+    imports, borrowed = _recipe_imports(rev)
     own: dict[str, bool] = {}
     shared = False
     for path in changed:
@@ -309,7 +330,7 @@ def read_edits(changed: list[str], rev: str, recipes: set[str]) -> Edits:
     return Edits(
         assets=frozenset(p[len(ASSETS) :] for p in changed if p.startswith(ASSETS)),
         recipes=own,
-        shared=shared,
+        shared=shared or not borrowed.isdisjoint(own),
         generator=any(p.startswith(GENERATOR_CODE) for p in changed),
     )
 
@@ -381,7 +402,7 @@ def reasons_for(
             add(ROW)
     if after.from_table and old.pack_tables.get(after.pack) != new.pack_tables.get(after.pack):
         add(PACK, conservative=True)
-    if old.order != new.order and moved[ident] != after:
+    if old.anchors != new.anchors or (old.order != new.order and moved[ident] != after):
         add(SHARED, conservative=True)
     if after.model.startswith("recipe:"):
         recipe = after.model.removeprefix("recipe:")
@@ -397,7 +418,10 @@ def reasons_for(
     if (
         after.pack == prop_sheet.GENERATED
         and after.model.startswith("letter:")
-        and any(path.startswith(f"{new.letters_dir}/") for path in edits.assets)
+        and (
+            old.letters_dir != new.letters_dir
+            or any(path.startswith(f"{new.letters_dir}/") for path in edits.assets)
+        )
     ):
         add(SOURCE, conservative=True)
     return reasons
@@ -407,7 +431,7 @@ def _increment(
     since: str, at: str, work: Path
 ) -> tuple[Snapshot, dict[int, dict[str, bool]], list[str]]:
     """``at``'s snapshot, the reasons of each id that changed since ``since``, and the changed
-    paths no reason covers."""
+    paths no reason fully covers."""
     require_ancestor(since, at)
     if not _git("ls-tree", "-d", "--name-only", since, "data/open/packs"):
         raise AuditError(
@@ -436,7 +460,7 @@ def _increment(
     outside = [
         path
         for path in changed
-        if path.startswith(OUT_OF_SCOPE) and not path.startswith(GENERATOR_CODE)
+        if path.startswith(OUT_OF_SCOPE) and not path.startswith(GENERATOR_ONLY)
     ]
     return new, found, sorted(outside)
 
@@ -504,8 +528,9 @@ def _select_command(args: argparse.Namespace) -> int:
     for reason, count in manifest["conservative"].most_common():
         print(f"{count} of them by a conservative {reason!r}")
     print(
-        f"{len(manifest['triage'])} for triage (no render left), {len(manifest['carried'])} "
-        f"carried, {len(manifest['out_of_scope'])} changed paths out of scope -> {path}"
+        f"{len(manifest['triage'])} for triage (removed, or drawn only as their box), "
+        f"{len(manifest['carried'])} carried, "
+        f"{len(manifest['out_of_scope'])} changed paths out of scope -> {path}"
     )
     return 0
 
