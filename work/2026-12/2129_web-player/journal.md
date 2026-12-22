@@ -778,4 +778,7 @@ The clip is in the project's files, `2494-detail-stream/accident-cut-6691-before
 
 **Deviations from the plan**: `PlannedWorld::geometry_bytes` in `stunt-render` gives the worker its arrays; `Kit::detail_scene` and `Kit::window_world` hold the windowed load, so `stunt-scene`'s callers are unchanged; the bench also has `windows`, `worker` and `clip` modes.
 
+**Native stores** with and without this change (the build from its tree against 2e34d1e's), since it also removes the duplicate `SpanChunks` build the entry above left in `place_props_within`: `mise run parity-residue` between their `mise run parity -- --no-build --software-only` roots, 0 differing pixels on each of the seven reference films; `cmp` identical for `frames.zst` and `layers.zst` on the `ACCIDENT` (`--frame-step 3`) and `BACKSTAB` (`--frame-step 7`) open-model stores, rendered with `--player` naming the patch3 `PLAYONE.EXE`.
+`mise run icount-suite` was not rerun, so the instructions that removal saves were not measured.
+
 **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5.
