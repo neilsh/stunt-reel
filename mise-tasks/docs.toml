@@ -17,3 +17,8 @@ run = "uv run python python/scripts/claim_words.py"
 description = "Check the docs' external links with lychee; needs the network"
 tags = ["docs"]
 run = "lychee --no-progress --scheme http --scheme https ."
+
+["tasks:refs"]
+description = "Find docs and code that run a task by an old or unknown name, and rewrite the old ones"
+tags = ["docs"]
+run = "uv run python python/scripts/task_refs.py"

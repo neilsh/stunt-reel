@@ -6,7 +6,7 @@ _Source: [`plan-film-picker.md`](../../work/2026-12/2129_web-player/plan-film-pi
 - `catalogue.csv`: one row per distinct `.FLM` under the corpus's `siarchive/Films/`, keyed by the sha256 of its bytes, written by `mise run film-catalogue` (`stuntreel film-catalogue`).
 - `sources.toml`: the films sorted by hand as `disney`, `kit` or `unknown`, with the evidence; every other film is `community`.
 - `held.toml`: films kept off the project site whatever the catalogue says, each with why ([Take down a hosted film](../../docs/howto/take-down-a-hosted-film.md)).
-- `loads.csv`: whether each stock-only community film loads and draws on open models, written by `mise run film-sweep`, with the commit it ran on.
+- `loads.csv`: whether each stock-only community film loads and draws on open models, written by `mise run open-model:film-sweep`, with the commit it ran on.
 - `start-here.csv`: the web player library's "Start here" films (#2415), in the order shown, by hand.
   Each is hosted, has a title and no stock shape the open-model audit graded `wrong-kind`, and its still on step 1's contact sheets (#2413) draws as the film means; `name` and `title` are for the reader.
   The site build fails on an id here that is neither hosted nor held.
