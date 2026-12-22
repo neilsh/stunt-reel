@@ -21,8 +21,13 @@ impl SoundBank {
     /// unreadable or holds none, since a silent film still plays.
     #[must_use]
     pub fn from_all(all: &[u8]) -> Self {
-        let samples = all_chunks(all)
-            .unwrap_or_default()
+        Self::from_chunks(all_chunks(all).unwrap_or_default())
+    }
+
+    /// Every sound chunk of `chunks`, `(cue id, chunk)`, that decodes.
+    #[must_use]
+    pub fn from_chunks<'a>(chunks: impl IntoIterator<Item = (u16, &'a [u8])>) -> Self {
+        let samples = chunks
             .into_iter()
             .filter(|(id, _)| SOUND_CHUNKS.contains(id))
             .filter_map(|(id, payload)| decode_sample(payload).map(|sample| (id, sample)))
@@ -51,6 +56,16 @@ impl SoundBank {
             .count();
         (playable, cues.len())
     }
+}
+
+/// The samples of `sample` in -1 to 1.
+#[must_use]
+pub fn pcm(sample: &PcmSample) -> Vec<f32> {
+    sample
+        .samples
+        .iter()
+        .map(|&byte| (f32::from(byte) - 128.0) / 128.0)
+        .collect()
 }
 
 /// The sound chunk of cue id `id` in the game's `RES` files: res index `id >> 8`, item

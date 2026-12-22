@@ -105,8 +105,7 @@ To add one, a player would need:
 
 - to detect the event itself, from the actors or the set, since the film names none;
 - an id to play: the original ties an id to an event in the fixed rows of § 2 and in a set's rules, so an impact with neither, such as a prop hitting the ground, has none;
-- the sample: the web player decodes only the film's own `.ALL`, which need not hold an id the film never cues;
-- in the native window, sound output at all, which it does not have.
+- the sample: our players decode the film's own `.ALL`, which need not hold an id the film never cues (the native window, for a film with no `.ALL`, reads the ids the film cues from the `--game` folder).
 
 ## Ruled out
 

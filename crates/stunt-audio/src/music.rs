@@ -20,7 +20,8 @@ use crate::sound::{CueCursor, SOUND_CHUNKS};
 /// Sets music against effects as the original does under Sound Blaster with `AdLib` music,
 /// which quarters the effects: from one DOSBox-X recording of `FARMWAR.FLM`
 /// (`work/2026-12/2920_song-playback`). Effects are sent at their own gains, so a loud mix
-/// passes full scale: a front end limits its output, and a limiter turns effects down with it.
+/// passes full scale: both front ends limit a film with songs, and a limiter turns effects
+/// down with it.
 pub const MUSIC_GAIN: f32 = 6.3;
 
 /// The type byte of a music chunk.
@@ -70,8 +71,16 @@ impl Songs {
     /// ([`is_playable`]) and there is a timbre bank (`has_bank`).
     #[must_use]
     pub fn from_all(all: &[u8], has_bank: bool) -> Self {
-        let songs = all_chunks(all)
-            .unwrap_or_default()
+        Self::from_chunks(all_chunks(all).unwrap_or_default(), has_bank)
+    }
+
+    /// The music chunks of `chunks`, `(cue id, chunk)`, as [`Self::from_all`] takes them.
+    #[must_use]
+    pub fn from_chunks<'a>(
+        chunks: impl IntoIterator<Item = (u16, &'a [u8])>,
+        has_bank: bool,
+    ) -> Self {
+        let songs = chunks
             .into_iter()
             .filter(|(id, chunk)| SOUND_CHUNKS.contains(id) && chunk.first() == Some(&MUSIC_TYPE))
             .map(|(id, chunk)| {
@@ -86,6 +95,12 @@ impl Songs {
             })
             .collect();
         Self { songs }
+    }
+
+    /// Whether there is a music chunk at all, playable or not.
+    #[must_use]
+    pub fn has_music(&self) -> bool {
+        !self.songs.is_empty()
     }
 
     /// Whether no song can play.
@@ -357,6 +372,12 @@ impl Playback {
         self.deck = deck;
         self.actions
             .push(song.map_or(Action::StopSong, Action::StartSong));
+    }
+
+    /// The whole tick the last frame reached; `None` after a [`Self::reset`].
+    #[must_use]
+    pub fn tick(&self) -> Option<u32> {
+        self.cursor.tick()
     }
 
     /// The song that should be sounding at the last frame's tick.

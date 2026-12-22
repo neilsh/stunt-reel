@@ -1,12 +1,15 @@
 //! A film's sound: its samples ([`sound`]), which song plays when ([`music`]), and the songs
 //! through our version of the game's `AdLib` music driver on an emulated OPL2 chip
-//! ([`music-driver.md`](../../../research/formats/audio/music-driver.md)).
+//! ([`music-driver.md`](../../../research/formats/audio/music-driver.md)). The native player
+//! also takes its voices from here ([`mixer`], driven by [`session`]).
 //!
 //! No I/O and no audio device: the native and web players take the PCM from here (#2894).
 
 mod driver;
+pub mod mixer;
 pub mod music;
 mod sequencer;
+pub mod session;
 pub mod sound;
 
 use oplon::Opl2;

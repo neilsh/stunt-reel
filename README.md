@@ -36,11 +36,11 @@ https://github.com/user-attachments/assets/247e58bd-f4c1-44cb-9f64-92ccfcba8f1f
 | --- | --- |
 | File formats (`.RES`, `.ALL`, `.SOD`, `.FLM`, `.SET` and auxiliaries) | Documented in [`research/formats/`](research/formats/INDEX.md) with Kaitai Struct layouts; parsed in `stunt-core`. Some fields are still hypotheses — each claim carries an evidentiary tier. |
 | `.SOD` display-list VM and film timeline | Implemented; a few opcodes and timing details are still open. |
-| Native renderer (`stuntreel`) | Plays the demo films `CTRY.FLM` and `INTRO.FLM` at 50 Hz with a free camera. Terrain colours, some actor placement and level of detail do not yet match the original. |
+| Native renderer (`stuntreel`) | Plays the demo films `CTRY.FLM` and `INTRO.FLM` at 50 Hz with a free camera, and with their effects and music on `M`. Terrain colours, some actor placement and level of detail do not yet match the original. |
 | glTF export | Shapes and single film frames. |
 | Parity loop | Scores rendered frames against frames captured from the original player, by the method in [`research/parity/measurement/method.md`](research/parity/measurement/method.md). |
 | Platforms | The build and test gate runs on Linux, macOS and Windows. Capture needs dosbox-automation (Windows locally, Linux in a cloud session) and your own copy of the demo; parity also needs a capture. |
-| Not planned | The interactive flight simulator and authoring tools (`STUNT.EXE`); audio output is deferred. See [`docs/SPEC.md`](docs/SPEC.md#21-explicit-scope-boundaries--non-goals). |
+| Not planned | The interactive flight simulator and authoring tools (`STUNT.EXE`). See [`docs/SPEC.md`](docs/SPEC.md#21-explicit-scope-boundaries--non-goals). |
 
 ---
 
@@ -60,7 +60,8 @@ To render a film you need the *Stunt Island* demo (`stisldem`) in the shared dat
 cargo run -p stunt-cli -- "<data root>/corpus/stisldem/VAULT/CTRY.FLM" --all "<data root>/corpus/stisldem/VAULT/CTRY.ALL"
 ```
 
-Space pauses, C toggles authored/free camera, WASD/QE fly the free camera, Esc exits.
+Space pauses, M turns sound on and off (off at start), C toggles authored/free camera, WASD/QE fly the free camera, Esc exits.
+On Linux, building `stuntreel`'s sound needs the ALSA headers (`sudo apt install libasound2-dev pkg-config`); see the [development guide](docs/development.md#requirements).
 Headless rendering, video and glTF export, reference capture and the parity loop are in the [development guide](docs/development.md).
 
 ---

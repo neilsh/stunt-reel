@@ -124,6 +124,29 @@ fi
 "$MISE_BIN" install rust python uv prek github:gitleaks/gitleaks lychee github:kaitai-io/kaitai_struct_compiler http:dosbox-automation
 "$MISE_BIN" exec -- uv sync --locked --all-groups
 
+# The apt-get to run a system install with, set in apt_cmd: as root, or through sudo on an
+# Antigravity VM. $1 names the install for the message when neither is possible. Inside the hook
+# stdin is the hook's JSON, so every apt call reads /dev/null and never prompts.
+set_apt_cmd() {
+    if [ "$(id -u)" -eq 0 ]; then
+        apt_cmd=(env DEBIAN_FRONTEND=noninteractive apt-get)
+    elif [ "$MODE" = --antigravity ] && command -v sudo >/dev/null; then
+        apt_cmd=(sudo env DEBIAN_FRONTEND=noninteractive apt-get)
+    else
+        need_root "$1"
+    fi
+}
+
+# The ALSA headers cpal builds against, for the window's sound (ADR 0074), before the first
+# cargo build below. Unpinned, as ci.yml installs them: a small package that moves no pixel.
+if ! dpkg -s libasound2-dev >/dev/null 2>&1; then
+    set_apt_cmd "install libasound2-dev"
+    "${apt_cmd[@]}" install -y --no-install-recommends libasound2-dev </dev/null || {
+        "${apt_cmd[@]}" update </dev/null
+        "${apt_cmd[@]}" install -y --no-install-recommends libasound2-dev </dev/null
+    }
+fi
+
 # Cloud sessions only: a Rust build cache, kache 2.5.1 (#814). The gate, mise's tasks and local
 # worktrees keep none (ADR 0017, ADR 0030); the R2 remote that would share it with Jules is #878.
 # A session starts warm whatever checkout path it gets, from the snapshot's store if it kept one
@@ -206,15 +229,8 @@ if [ "$(dpkg-query -W -f '${Version}' mesa-vulkan-drivers 2>/dev/null)" != "$LAV
     [ "$(dpkg-query -W -f '${Version}' libllvm20 2>/dev/null)" != "$LAVAPIPE_LLVM_VERSION" ] ||
     [ "$(dpkg-query -W -f '${Version}' libvulkan1 2>/dev/null)" != "$LAVAPIPE_LIBVULKAN_VERSION" ]; then
     # Lavapipe, as CI renders (ADR 0006), at the canonical version CI pins too
-    # (research/parity/lavapipe/lavapipe.md section 6). Inside the hook stdin is the hook's JSON, so apt
-    # reads /dev/null and never prompts.
-    if [ "$(id -u)" -eq 0 ]; then
-        apt_cmd=(env DEBIAN_FRONTEND=noninteractive apt-get)
-    elif [ "$MODE" = --antigravity ] && command -v sudo >/dev/null; then
-        apt_cmd=(sudo env DEBIAN_FRONTEND=noninteractive apt-get)
-    else
-        need_root "install lavapipe"
-    fi
+    # (research/parity/lavapipe/lavapipe.md section 6).
+    set_apt_cmd "install lavapipe"
     "${apt_cmd[@]}" update </dev/null
     "${apt_cmd[@]}" install -y --no-install-recommends --allow-downgrades \
         "mesa-vulkan-drivers=$LAVAPIPE_VERSION" "libllvm20=$LAVAPIPE_LLVM_VERSION" \
