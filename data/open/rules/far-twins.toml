@@ -121,6 +121,7 @@
 0x0514 = 2522
 0x0521 = 2918
 0x0525 = 2918
+0x0531 = 2918
 0x0532 = 2918
 0x0533 = 2918
 0x0542 = 2918
@@ -333,8 +334,7 @@
 0x04F1 = "same road as the near tile with fewer markings"
 0x0516 = "scenery:blocks reads right beside the game's shape for the flat shapes it replaces (#2918)"
 0x051F = "same road as the near tile with fewer markings"
-0x0524 = "same road and median with fewer markings; drops the near tile's thin moss shoulder"
-0x0531 = "same road and median with fewer markings; drops the near tile's thin moss shoulder"
+0x0524 = "same road and median; drops the near tile's thin moss shoulders"
 0x053E = "scenery:roundabout reads right beside the game's shape for the flat shapes it replaces (#2918)"
 0x0548 = "same road as the near tile with fewer markings"
 0x054D = "same road as the near tile with fewer markings"
