@@ -8,11 +8,12 @@
 //! ramp, an approach ramp on a two-leg bent, a braced span, a trestle bent, a notched pier wall,
 //! a pier block, a stepped abutment with an arch opening, an arched pier portal, a humped
 //! footbridge and an arched two-leg trestle bent. The newer kinds add post, pier and trestle
-//! ramps, a bowstring deck and a cable span. Kind is the only row parameter.
+//! ramps, a bowstring deck and a cable span. The towers and the viaduct are in `bridge_towers`.
+//! A row names its kind, and a tower kind also names its features.
 
 use serde::Deserialize;
 
-use super::bridge_arched;
+use super::{bridge_arched, bridge_towers};
 use crate::parts::cable::{cable, sag_curve};
 use crate::parts::curved_band::curved_band;
 use crate::parts::planks::{BOARD_TRIS, planks};
@@ -73,14 +74,35 @@ pub enum Kind {
     Bowstring,
     /// A long level deck under a symmetric tied arch rib on one side, like the half-arch span.
     CableSpan,
+    /// A grey A-frame pylon with crossbeams; `deck` and `stays` add to it.
+    PylonFrame,
+    /// An olive tower wall pierced high up, with buttresses on both faces.
+    TowerWall,
+    /// A grey stone viaduct section along `z`: two piers, an arch and two half arches.
+    Viaduct,
+}
+
+/// A feature a tower kind adds.
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "snake_case")]
+pub enum Feature {
+    /// A road stub through a pylon.
+    Deck,
+    /// Four stay cables from a pylon's head.
+    Stays,
+    /// Two pointed openings in a tower wall.
+    TwinArches,
 }
 
 /// What a bridge row says.
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Eq)]
 #[serde(deny_unknown_fields)]
 pub struct Params {
     /// Which bridge structure it is.
     pub kind: Kind,
+    /// The features of a pylon or a tower wall; a tower wall names its opening.
+    #[serde(default)]
+    pub features: Vec<Feature>,
 }
 
 /// The truss deck's grey road slab.
@@ -366,7 +388,34 @@ impl Recipe for Bridge {
             Kind::TrestleRamp => trestle_ramp(bounds, &mut budget, m),
             Kind::Bowstring => bowstring(bounds, &mut budget, m),
             Kind::CableSpan => cable_span(bounds, &mut budget, m),
+            Kind::PylonFrame => bridge_towers::pylon_frame(
+                bounds,
+                p.features.contains(&Feature::Deck),
+                p.features.contains(&Feature::Stays),
+                &mut budget,
+                m,
+            ),
+            Kind::TowerWall => bridge_towers::tower_wall(bounds, site.detail(), &mut budget, m),
+            Kind::Viaduct => bridge_towers::viaduct(bounds, site.detail(), &mut budget, m),
         }
+    }
+
+    fn check(p: &Params) -> Result<(), RecipeError> {
+        for feature in &p.features {
+            let kind = match feature {
+                Feature::Deck | Feature::Stays => Kind::PylonFrame,
+                Feature::TwinArches => Kind::TowerWall,
+            };
+            if p.kind != kind {
+                return Err(RecipeError::invalid(
+                    "a bridge feature is on the wrong kind",
+                ));
+            }
+        }
+        if p.kind == Kind::TowerWall && !p.features.contains(&Feature::TwinArches) {
+            return Err(RecipeError::invalid("a tower_wall names its opening"));
+        }
+        Ok(())
     }
 }
 
@@ -1438,8 +1487,11 @@ mod tests {
     const TRESTLE_RAMP_ROW: &str = r#"{ kind = "trestle_ramp" }"#;
     const BOWSTRING_ROW: &str = r#"{ kind = "bowstring" }"#;
     const CABLE_SPAN_ROW: &str = r#"{ kind = "cable_span" }"#;
+    const PYLON_ROW: &str = r#"{ kind = "pylon_frame", features = ["deck", "stays"] }"#;
+    const TOWER_WALL_ROW: &str = r#"{ kind = "tower_wall", features = ["twin_arches"] }"#;
+    const VIADUCT_ROW: &str = r#"{ kind = "viaduct" }"#;
 
-    const ALL_ROWS: [&str; 21] = [
+    const ALL_ROWS: [&str; 24] = [
         TRUSS_DECK_ROW,
         PILLAR_PAIR_ROW,
         ROPE_FOOTBRIDGE_ROW,
@@ -1461,6 +1513,9 @@ mod tests {
         TRESTLE_RAMP_ROW,
         BOWSTRING_ROW,
         CABLE_SPAN_ROW,
+        PYLON_ROW,
+        TOWER_WALL_ROW,
+        VIADUCT_ROW,
     ];
 
     fn row(text: &str) -> toml::Value {
@@ -1648,6 +1703,9 @@ mod tests {
             case("trestle-ramp", TRESTLE_RAMP_ROW),
             case("bowstring", BOWSTRING_ROW),
             case("cable-span", CABLE_SPAN_ROW),
+            case("pylon", PYLON_ROW),
+            case("tower-wall", TOWER_WALL_ROW),
+            case("viaduct", VIADUCT_ROW),
         ];
         check_recipe::<Bridge>(
             &cases,
@@ -2316,6 +2374,7 @@ mod tests {
         Bridge::build(
             &Params {
                 kind: Kind::Footbridge,
+                features: Vec::new(),
             },
             &site([4.0, 6.0, 4.0], 440),
             &mut footbridge,
@@ -2345,6 +2404,7 @@ mod tests {
         Bridge::build(
             &Params {
                 kind: Kind::PierBent,
+                features: Vec::new(),
             },
             &site([4.0, 6.0, 4.0], 440),
             &mut bent,
@@ -2388,7 +2448,10 @@ mod tests {
         for kind in [Kind::Footbridge, Kind::PierBent] {
             for size in [[1.0, 2.0, 10.0], [3.0, 10.3, 12.0]] {
                 for budget in [Bridge::FLOOR, 200, 440, 1740, 2000] {
-                    let params = Params { kind };
+                    let params = Params {
+                        kind,
+                        features: Vec::new(),
+                    };
                     let site = site(size, budget);
                     let mut m = Model::new();
                     Bridge::build(&params, &site, &mut m);
@@ -2400,6 +2463,49 @@ mod tests {
                     assert!(closed_and_outward(&mesh), "{kind:?} {budget}");
                 }
             }
+        }
+    }
+
+    fn built(text: &'static str, size: [f32; 3]) -> OpenModelMesh {
+        let params: Params = row(text).try_into().expect("params");
+        let mut m = Model::new();
+        Bridge::build(&params, &site(size, 1500), &mut m);
+        m.finish_with(size, FitMode::Stretch)
+    }
+
+    #[test]
+    fn the_twin_arches_are_open() {
+        let size = [12.0, 16.0, 2.0];
+        let mesh = built(TOWER_WALL_ROW, size);
+        for x in [-2.6, 2.6] {
+            assert!(
+                !segment_hits(&mesh, [x, 11.0, -2.0], [x, 11.0, 2.0]),
+                "the opening at x {x} is blocked"
+            );
+        }
+        assert!(
+            segment_hits(&mesh, [0.0, 11.0, -2.0], [0.0, 11.0, 2.0]),
+            "the pier between the openings is missing"
+        );
+    }
+
+    #[test]
+    fn the_viaduct_arch_is_open_between_solid_piers() {
+        let size = [4.0, 6.9, 17.2];
+        let mesh = built(VIADUCT_ROW, size);
+        let across = |z: f32| segment_hits(&mesh, [-3.0, 2.0, z], [3.0, 2.0, z]);
+        assert!(!across(0.0), "the middle arch is blocked");
+        assert!(across(-4.6) && across(4.6), "a pier is missing");
+    }
+
+    #[test]
+    fn a_bridge_feature_belongs_to_its_kind() {
+        for bad in [
+            r#"{ kind = "viaduct", features = ["deck"] }"#,
+            r#"{ kind = "pylon_frame", features = ["twin_arches"] }"#,
+            r#"{ kind = "tower_wall" }"#,
+        ] {
+            assert!(check_row(Bridge::NAME, row(bad)).is_err(), "{bad}");
         }
     }
 }

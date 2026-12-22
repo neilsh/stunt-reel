@@ -47,10 +47,22 @@ yaw = 0
 params = { kind = "ramp_deck" }
 
 [[recipe]]
+id = 0x0244                    # olive bridge tower wall with two pointed openings (#2338 sample)
+recipe = "bridge"
+yaw = 0
+params = { kind = "tower_wall", features = ["twin_arches"] }
+
+[[recipe]]
 id = 0x0246                    # narrower grey ramp deck through two A-frame trestles
 recipe = "bridge"
 yaw = 0
 params = { kind = "trestle_ramp" }
+
+[[recipe]]
+id = 0x024A                    # grey A-frame bridge pylon with a road stub and stays (#2338 sample)
+recipe = "bridge"
+yaw = 0
+params = { kind = "pylon_frame", features = ["deck", "stays"] }
 
 [[recipe]]
 id = 0x024F                    # long level grey deck on four corner legs under a bowstring truss
@@ -139,3 +151,9 @@ params = { kind = "plank_deck" }
 id = 0x406A                    # brown plank footbridge between four corner posts with hand ropes
 recipe = "bridge"
 params = { kind = "rope_footbridge" }
+
+[[recipe]]
+id = 0x407F                    # grey stone viaduct section (#2338 sample)
+recipe = "bridge"
+yaw = 0
+params = { kind = "viaduct" }

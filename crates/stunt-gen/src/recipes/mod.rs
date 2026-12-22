@@ -3,6 +3,7 @@
 pub mod bin;
 pub mod bridge;
 mod bridge_arched;
+mod bridge_towers;
 pub mod building;
 pub mod channel;
 pub mod fence;
@@ -19,6 +20,7 @@ pub mod pole;
 pub mod ramp;
 pub mod signboard;
 pub mod stadium;
+pub mod tower;
 pub mod tree;
 pub mod vehicle;
 pub mod vessel;
