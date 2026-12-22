@@ -163,6 +163,7 @@ depends_on = ["stunt_reel.pr_body", "stunt_reel.pr_threads"]
 # display list's `GVPOLY` records.
 [[modules]]
 paths = [
+    "stunt_reel.far_shapes",
     "stunt_reel.gvpoly_stream",
     "stunt_reel.scene_tree",
     "stunt_reel.unlzexe",
@@ -170,7 +171,7 @@ paths = [
     "stunt_reel.build_pairing",
 ]
 layer = "tooling"
-depends_on = ["stunt_reel.unlzexe"]
+depends_on = ["stunt_reel.scene_tree", "stunt_reel.unlzexe"]
 
 # Tooling: dbx. Allowed the capture modules it needs to boot a game build in the emulator:
 # `game_builds` and `tac`.
