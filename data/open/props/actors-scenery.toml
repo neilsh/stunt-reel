@@ -345,6 +345,11 @@ solid = true
 generator = "scenery:tank:round"
 
 [[prop]]
+id = 0x06B8
+solid = true
+generator = "scenery:statue:gold"
+
+[[prop]]
 id = 0x06C7
 solid = true
 generator = "scenery:lines:grid"

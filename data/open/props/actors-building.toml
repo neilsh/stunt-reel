@@ -271,11 +271,6 @@ solid = true
 generator = "building:gable:grey"
 
 [[prop]]
-id = 0x06B8
-solid = true
-generator = "building:tower:pyramid"
-
-[[prop]]
 id = 0x06BC
 solid = true
 generator = "building:gable:brick"

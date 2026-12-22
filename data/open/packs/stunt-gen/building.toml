@@ -53,9 +53,9 @@ seed = 35
 params = { kind = "city_block", front = "s" }
 
 [[recipe]]
-id = 0x02D4                    # tower (kind-based, #2565)
+id = 0x02D4                    # tall slab tower (#3059)
 recipe = "building"
-seed = 724
+seed = 9
 params = { kind = "tower", style = "modern" }
 
 [[recipe]]
@@ -520,6 +520,11 @@ recipe = "building"
 params = { kind = "low_block", features = ["lawn", "tower"] }
 
 [[recipe]]
+id = 0x0674                    # ridge tent with an open flap (#3059)
+recipe = "building"
+params = { kind = "tent", front = "n" }
+
+[[recipe]]
 id = 0x0675                    # low octagonal building with a window band
 recipe = "building"
 seed = 1
@@ -570,15 +575,16 @@ recipe = "building"
 params = { kind = "barn", features = ["lawn"] }
 
 [[recipe]]
-id = 0x067F                    # low building on a lawn
+id = 0x067F                    # house on a lawn (#3059)
 recipe = "building"
-params = { kind = "low_block", features = ["lawn"] }
+seed = 15
+params = { kind = "house", features = ["lawn"] }
 
 [[recipe]]
 id = 0x0680                    # far version of 0x067F
 recipe = "building"
-seed = 1663
-params = { kind = "low_block", features = ["lawn"] }
+seed = 15
+params = { kind = "house", features = ["lawn"] }
 
 [[recipe]]
 id = 0x0681                    # house on a lawn (C2)
@@ -696,15 +702,16 @@ seed = 1685
 params = { kind = "house", features = ["lawn"] }
 
 [[recipe]]
-id = 0x0697                    # lawn with one L-shaped low building
+id = 0x0697                    # house on a lawn (#3059)
 recipe = "building"
-params = { kind = "low_block", features = ["lawn"] }
+seed = 22
+params = { kind = "house", features = ["lawn"] }
 
 [[recipe]]
 id = 0x0698                    # far version of 0x0697
 recipe = "building"
-seed = 1687
-params = { kind = "low_block", features = ["lawn"] }
+seed = 22
+params = { kind = "house", features = ["lawn"] }
 
 [[recipe]]
 id = 0x0699                    # house on a lawn (C2)
@@ -740,15 +747,15 @@ seed = 1693
 params = { kind = "house", features = ["lawn"] }
 
 [[recipe]]
-id = 0x069F                    # low building on a lawn
+id = 0x069F                    # house on a lawn (#3059)
 recipe = "building"
-params = { kind = "low_block", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"] }
 
 [[recipe]]
 id = 0x06A0                    # far version of 0x069F
 recipe = "building"
 seed = 1695
-params = { kind = "low_block", features = ["lawn"] }
+params = { kind = "house", features = ["lawn"] }
 
 [[recipe]]
 id = 0x06A1                    # house on a lawn
@@ -856,15 +863,16 @@ seed = 1716
 params = { kind = "house", features = ["lawn"] }
 
 [[recipe]]
-id = 0x06B8                    # tower with a pyramid top on a lawn (#2521)
+id = 0x06B9                    # court office round a court (#3059)
 recipe = "building"
-seed = 3
-params = { kind = "turret", features = ["lawn"] }
+seed = 13
+params = { kind = "court_office", front = "w" }
 
 [[recipe]]
-id = 0x06BA                    # paved square with a low block
+id = 0x06BA                    # far version of 0x06B9 (#3059)
 recipe = "building"
-params = { kind = "low_block", features = ["plaza"] }
+seed = 13
+params = { kind = "court_office", front = "w" }
 
 [[recipe]]
 id = 0x06BB                    # office (kind-based, #2565)
@@ -1099,9 +1107,9 @@ seed = 1791
 params = { kind = "compound" }
 
 [[recipe]]
-id = 0x0725                    # dark flat canopy on posts (C2)
+id = 0x0725                    # low dark block at the foot of the UN Secretariat (#3059)
 recipe = "building"
-params = { kind = "kiosk" }
+params = { kind = "low_block", style = "modern" }
 
 [[recipe]]
 id = 0x072C                    # tower with an annex (#2521)
@@ -1197,9 +1205,9 @@ seed = 6
 params = { kind = "church", front = "s" }
 
 [[recipe]]
-id = 0x401F                    # bar with a hanging cocktail sign (#2522)
+id = 0x401F                    # bar with a hanging cocktail sign (#2522, #3059)
 recipe = "building"
-seed = 1
+seed = 2
 params = { kind = "bar", front = "n" }
 
 [[recipe]]
