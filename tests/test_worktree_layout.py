@@ -335,7 +335,7 @@ def test_rust_corpus_readers_take_the_corpus_python_resolves(name: str) -> None:
     """dataroot is the one place that finds the corpus; Rust is handed it (ADR 0036).
 
     The path travels in ``STUNT_CORPUS``, never a shell command line, where a ``$(...)``, a
-    quote or an ``&`` in it would run, and no template in mise.toml repeats the rule.
+    quote or an ``&`` in it would run, and no task template repeats the rule.
     """
     tasks = mise_tasks.load()
     task = tasks[name]

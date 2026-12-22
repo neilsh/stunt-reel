@@ -978,8 +978,9 @@ def test_the_wasm_tasks_check_the_cli_and_only_the_player_builds_reproducibly() 
     assert '"--locked"' in script, "the wasm builds must stay locked"
     pin = _wasm_bindgen_pin()
     files = [Path("mise.toml"), *(REPO_ROOT / "mise-tasks").glob("*.toml")]
-    assert not any(pin in _repo_text(file) for file in files), (
-        f"mise.toml must not restate the wasm-bindgen pin {pin}; Cargo.toml owns it and the "
+    restating = [file.as_posix() for file in files if pin in _repo_text(file)]
+    assert not restating, (
+        f"{restating} must not restate the wasm-bindgen pin {pin}; Cargo.toml owns it and the "
         "tasks read it there"
     )
 
