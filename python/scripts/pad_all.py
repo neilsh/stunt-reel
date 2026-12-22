@@ -117,7 +117,9 @@ def _refuse(message: str) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     """Write the padded archive; 0 when written, 2 when refused."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("own", type=Path, metavar="OWN.ALL", help="the film's own archive")
     cli_args.add_renamed(
         parser,

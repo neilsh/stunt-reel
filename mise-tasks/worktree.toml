@@ -31,7 +31,7 @@ tags = ["worktree"]
 run = "uv run python python/scripts/worktree_init.py clean"
 
 [reap]
-description = "Remove worktrees whose branch has merged"
+description = "Report worktrees whose branch has merged, and remove them with --yes"
 tags = ["worktree"]
 run = "uv run python python/scripts/worktree_init.py reap"
 

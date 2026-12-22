@@ -32,7 +32,7 @@ from stunt_reel.formats_docs.runner import default_repo_root, run_all_verificati
 def main() -> int:
     """CLI entry point for verification script."""
     parser = argparse.ArgumentParser(
-        description="Verify Stunt Island Technical Reference Catalog & Format Specifications"
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
     parser.add_argument(
         "--root",

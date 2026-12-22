@@ -125,7 +125,7 @@ extends = "rust-build"
 run = "cargo run --release --locked -p stunt-cli --bin stuntreel -- shape-boxes --box-only"
 
 [palette-swatch]
-description = "Print the nearest classic palette index for an RGB colour"
+description = "Print the nearest permitted classic palette index (not the island palette) for an RGB colour"
 tags = ["model"]
 extends = "rust-build"
 run = "cargo run --release --locked -p stunt-cli --bin stuntreel -- palette-nearest"
