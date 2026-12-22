@@ -409,6 +409,9 @@ pub struct RenderOptions {
     /// `None` (the default) is the device's. A smaller cap cuts the stream into more buffers,
     /// which draws the same page.
     pub stream_buffer_cap: Option<u64>,
+    /// The #2263 pilot: draw the world's eligible shared props once a mesh, instanced. It acts
+    /// in the modern look without sun shadows alone, and draws the same page. Off by default.
+    pub instance_props: bool,
 }
 
 impl Default for RenderOptions {
@@ -420,6 +423,7 @@ impl Default for RenderOptions {
             effects: ModernEffects::default(),
             labels: false,
             stream_buffer_cap: None,
+            instance_props: false,
         }
     }
 }
@@ -695,6 +699,7 @@ pub struct GpuContext {
 struct PipelineKey {
     look: Look,
     effects: ModernEffects,
+    instance_props: bool,
 }
 
 impl fmt::Debug for GpuContext {
@@ -740,8 +745,13 @@ impl GpuContext {
         palette_layout: &wgpu::BindGroupLayout,
         look: Look,
         effects: ModernEffects,
+        instance_props: bool,
     ) -> Arc<RenderPipelines> {
-        let key = PipelineKey { look, effects };
+        let key = PipelineKey {
+            look,
+            effects,
+            instance_props,
+        };
         let mut cache = self
             .pipelines
             .lock()
@@ -757,6 +767,7 @@ impl GpuContext {
             palette_layout,
             look,
             effects,
+            instance_props,
         ));
         cache.push((key, Arc::clone(&pipelines)));
         pipelines
@@ -833,6 +844,7 @@ impl Renderer {
             &palette_lut.bind_group_layout,
             options.look,
             options.effects,
+            options.instance_props,
         );
         let mut scene_pass =
             SceneRenderer::new(&device, &queue, &pipelines, scene, taken, &options.effects);
@@ -969,6 +981,7 @@ impl Renderer {
             &palette_lut.bind_group_layout,
             options.look,
             options.effects,
+            options.instance_props,
         ));
         let mut scene_pass =
             SceneRenderer::new(&device, &queue, &pipelines, scene, taken, &options.effects);

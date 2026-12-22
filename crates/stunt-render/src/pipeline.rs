@@ -413,6 +413,7 @@ impl RenderPipelines {
         palette_layout: &wgpu::BindGroupLayout,
         look: Look,
         effects: ModernEffects,
+        instance_props: bool,
     ) -> Self {
         Self::build(
             device,
@@ -423,6 +424,7 @@ impl RenderPipelines {
             palette_layout,
             look,
             effects,
+            instance_props,
         )
     }
 
@@ -436,6 +438,7 @@ impl RenderPipelines {
         palette_layout: &wgpu::BindGroupLayout,
         look: Look,
         effects: ModernEffects,
+        instance_props: bool,
     ) -> Self {
         Self::build(
             device,
@@ -446,6 +449,7 @@ impl RenderPipelines {
             palette_layout,
             look,
             effects,
+            instance_props,
         )
     }
 
@@ -462,6 +466,7 @@ impl RenderPipelines {
         palette_layout: &wgpu::BindGroupLayout,
         look: Look,
         effects: ModernEffects,
+        _instance_props: bool,
     ) -> Self {
         let fragment_entry = if plane_format.is_some() {
             "fs_main_plane"

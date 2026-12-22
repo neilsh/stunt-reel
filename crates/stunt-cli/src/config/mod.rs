@@ -456,6 +456,8 @@ impl CliConfig {
             effects: self.effects,
             labels: self.labels,
             stream_buffer_cap: None,
+            // Branch-only #2263 pilot switch.
+            instance_props: env::var_os("STUNT_PILOT_INSTANCING").is_some_and(|v| v == "1"),
         }
     }
 
