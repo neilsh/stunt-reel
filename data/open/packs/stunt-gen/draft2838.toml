@@ -1,0 +1,96 @@
+# Draft shapes for #2838, to agree the look; each kind moves to its own recipe when its PR is built.
+
+[[recipe]]
+id = 0x07B9
+recipe = "draft2838"
+params = { kind = "aa_tank", front = "s" }
+
+[[recipe]]
+id = 0x07BA
+recipe = "draft2838"
+params = { kind = "aa_tank", front = "s" }
+
+[[recipe]]
+id = 0x07BB
+recipe = "draft2838"
+params = { kind = "aa_tank", front = "s" }
+
+[[recipe]]
+id = 0x3E03
+recipe = "draft2838"
+params = { kind = "angled_carrier" }
+
+[[recipe]]
+id = 0x3E0F
+recipe = "draft2838"
+params = { kind = "staged_missile" }
+
+[[recipe]]
+id = 0x3E15
+recipe = "draft2838"
+params = { kind = "static_launcher" }
+
+[[recipe]]
+id = 0x3E16
+recipe = "draft2838"
+params = { kind = "medic_tent", front = "n" }
+
+[[recipe]]
+id = 0x3E1A
+recipe = "draft2838"
+params = { kind = "mortar" }
+
+[[recipe]]
+id = 0x3E27
+recipe = "draft2838"
+params = { kind = "wedge_tank" }
+
+[[recipe]]
+id = 0x3E39
+recipe = "draft2838"
+params = { kind = "missile_carrier" }
+
+[[recipe]]
+id = 0x3E48
+recipe = "draft2838"
+params = { kind = "minesweeper" }
+
+[[recipe]]
+id = 0x3E4D
+recipe = "draft2838"
+params = { kind = "twin_gun" }
+
+[[recipe]]
+id = 0x4119
+recipe = "draft2838"
+params = { kind = "crate_truck" }
+
+[[recipe]]
+id = 0x411C
+recipe = "draft2838"
+params = { kind = "step_van" }
+
+[[recipe]]
+id = 0x4122
+recipe = "draft2838"
+params = { kind = "dumper" }
+
+[[recipe]]
+id = 0x412A
+recipe = "draft2838"
+params = { kind = "gas_truck" }
+
+[[recipe]]
+id = 0x412C
+recipe = "draft2838"
+params = { kind = "horse_wagon" }
+
+[[recipe]]
+id = 0x4159
+recipe = "draft2838"
+params = { kind = "street_sweeper" }
+
+[[recipe]]
+id = 0x4168
+recipe = "draft2838"
+params = { kind = "coach" }

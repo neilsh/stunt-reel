@@ -237,6 +237,7 @@ register_recipes!(
     crate::recipes::bridge::Bridge,
     crate::recipes::building::Building,
     crate::recipes::channel::Channel,
+    crate::recipes::draft2838::Draft2838,
     crate::recipes::fence::Fence,
     crate::recipes::flat_tile::FlatTile,
     crate::recipes::grounds::Grounds,

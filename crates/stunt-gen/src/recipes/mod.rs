@@ -5,6 +5,7 @@ pub mod bridge;
 mod bridge_arched;
 pub mod building;
 pub mod channel;
+pub mod draft2838;
 pub mod fence;
 pub mod flat_tile;
 pub mod grounds;

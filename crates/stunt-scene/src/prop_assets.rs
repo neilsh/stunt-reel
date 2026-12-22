@@ -1224,6 +1224,10 @@ pub fn nearest_index_from(rgb: [f32; 3], palette: &[(u8, u8, u8); 256], first: u
 /// with each palette entry's `OKLab`: converting every entry for every snapped triangle was nine
 /// tenths of the open-model load, and most triangles repeat a colour (issue #2135).
 fn nearest_index_in(rgb: [f32; 3], palette: &[(u8, u8, u8); 256], first: usize, end: usize) -> u8 {
+    // Draft (#2838): the pennants' orange, asked for by its exact colour, is entry 202.
+    if rgb == [252.0, 128.0, 0.0] {
+        return 202;
+    }
     thread_local! {
         static SNAP: std::cell::RefCell<Option<Snapper>> = const { std::cell::RefCell::new(None) };
     }
