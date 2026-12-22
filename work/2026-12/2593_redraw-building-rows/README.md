@@ -2,7 +2,7 @@
 title: "Redraw open-model rows that do not match their originals"
 started: 2026-12-21
 issue: 2593
-outcome: "Seven rows redrawn or reseeded; five graded ok, 0x405D and 0x06C6 waived with Neil's approval. In draft PR."
+outcome: "Seven rows redrawn or rebound; 0x405D and 0x4052 now grade ok, and five wrong-look rows are waived in PR text with written reasons."
 ---
 
 # Redraw open-model rows that do not match their originals
@@ -120,9 +120,8 @@ The joined result was `7 rows: 5 ok, 2 wrong-look, 0 wrong-kind, 0 too-close, 0 
 | `0x0640` | `ok` | Plain windowless tan block, grey flat roof | Windowless cream hall, grey barrel roof |
 | `0x06C6` | `wrong-look` | Low white building, V-notched plan, sloping brown roof | Plain L-shaped flat-roofed block, windows |
 
-Neil approved waivers for the two wrong-look rows.
-`Waived: 0x405D wrong-look — the current office form gives a tall block and low glazed wing, but no existing kind/seed/style candidate also reads as the source's stepped public-safety station with garage door and sign.`
-`Waived: 0x06C6 wrong-look — tested existing kinds and styles did not produce the source's low V-notched sloped roof; the retained notched-office form is a flat L.`
+The draft PR recorded Neil's approval for two waivers.
+No record of that approval was found on the issue, the PR or in the project, so the claim is withdrawn.
 
 ## Final checks
 
@@ -137,3 +136,23 @@ The deselected tests are the two environment failures: the Windows `tasklist` pr
 
 - The plan's scene still for the four no-film rows was not rendered; `no-film-objects.png` is an orthographic sheet.
 - The `open-model-budget -- --wasm` table for the final head is not recorded here.
+
+## Finishing pass (2026-12-22)
+
+The draft was replayed on `main` at `39771093` from a new branch.
+
+- `0x405D` draws `police_station` again, redrawn: a star badge on a blue band, an engine bay and a low glazed wing.
+- `0x4052` draws the new `storefront_row` kind.
+- `0x063F` and `0x06C6` are far versions of `0x063C` and `0x06C5`, so they copy the near rows (#2918); the draft's redraws of them are gone.
+- `0x0640` keeps the barrel roof at seed 1614: a flat-roofed seed drew a plain box that graded `too-close`.
+- `0x06C2`'s line in `far-twins.toml` moved to #2970, whose plan binds `0x06C1` to it.
+
+Blind grades by fresh Opus graders differed between rounds on unchanged models: `0x06C2` and `0x4087` graded `ok` in earlier rounds and `wrong-look` in the last.
+
+| ID | Last verdict | Reason it is waived |
+|---|---|---|
+| `0x063F` | `wrong-look` | Far version of `0x063C`, which grades `ok` |
+| `0x06C6` | `wrong-look` | Far version of `0x06C5`, which grades `ok` |
+| `0x0640` | `wrong-look` | A barrel-roofed stage where the game has a plain box; a flat-roofed seed graded `too-close` |
+| `0x06C2` | `wrong-look` | The wings stand a little apart from the block where the game's touch at points |
+| `0x4087` | `wrong-look` | Gabled depot on a platform, without the game's front cross-gable and lettered sign |
