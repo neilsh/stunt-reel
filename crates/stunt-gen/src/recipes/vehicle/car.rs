@@ -23,28 +23,18 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
     } else if cx.has(Feature::Stripes) {
         // The race sedan has a longer, flatter roof between steep windscreens.
         (0.13, 0.24, 0.80, 0.91)
-    } else if cx.has(Feature::Cruiser) {
-        // A Crown Victoria's upright pillars and near-flat roof, set slightly toward the tail.
-        (0.22, 0.27, 0.69, 0.76)
     } else {
         (0.28, 0.38, 0.62, 0.74)
     };
     let race_profile = cx.has(Feature::Stripes);
-    let cruiser = cx.has(Feature::Cruiser);
-    let glass_peak = if cruiser { 0.86 } else { 0.84 };
-    let glass_roof = if race_profile {
-        0.76
-    } else if cruiser {
-        0.84
-    } else {
-        0.72
-    };
+    let glass_peak = 0.84;
+    let glass_roof = if race_profile { 0.76 } else { 0.72 };
     let glass_colour = if stretched && cx.paint == Paint::Black.colour() {
         swatch::NAVY_GREY
     } else {
         swatch::GLASS
     };
-    let roof_panel = if cruiser { [0.84, 0.88] } else { [0.82, 0.86] };
+    let roof_panel = [0.82, 0.86];
     let lower_body = if race_profile {
         vec![
             Section {
@@ -91,46 +81,6 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
                 bottom: 0.98,
                 shoulder: 0.98,
                 top: 0.90,
-            },
-        ]
-    } else if cruiser {
-        // A tall, flat-topped three-box body: level hood and trunk with square ends.
-        vec![
-            Section {
-                at: 0.015,
-                y0: 0.14,
-                belt: 0.44,
-                y1: 0.54,
-                bottom: 0.94,
-                shoulder: 0.97,
-                top: 0.95,
-            },
-            Section {
-                at: 0.06,
-                y0: 0.12,
-                belt: 0.44,
-                y1: 0.56,
-                bottom: 0.98,
-                shoulder: 0.98,
-                top: 0.97,
-            },
-            Section {
-                at: 0.90,
-                y0: 0.12,
-                belt: 0.44,
-                y1: 0.54,
-                bottom: 0.98,
-                shoulder: 0.98,
-                top: 0.97,
-            },
-            Section {
-                at: 0.985,
-                y0: 0.15,
-                belt: 0.40,
-                y1: 0.48,
-                bottom: 0.94,
-                shoulder: 0.95,
-                top: 0.92,
             },
         ]
     } else if stretched {
@@ -277,7 +227,7 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
             cx,
             [0.13, 0.87],
             roof_panel,
-            if race_profile || cruiser {
+            if race_profile {
                 [glass_front_shoulder, glass_back_shoulder]
             } else {
                 [0.38, 0.62]
@@ -309,32 +259,7 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
     }
 
     if cx.light_bar {
-        // A red centre between ochre end lamps; no blue, which a level face would draw as water.
-        let mut bar = Model::new();
-        bar.push(box_piece(
-            cx,
-            [0.27, 0.73],
-            [0.84, 0.87],
-            [0.44, 0.58],
-            swatch::BLACK,
-        ));
-        bar.push(box_piece(
-            cx,
-            [0.40, 0.60],
-            [0.90, 0.96],
-            [0.48, 0.56],
-            swatch::RED,
-        ));
-        for x in [[0.30, 0.40], [0.60, 0.70]] {
-            bar.push(box_piece(
-                cx,
-                x,
-                [0.87, 0.93],
-                [0.48, 0.56],
-                Paint::Ochre.colour(),
-            ));
-        }
-        pieces.push(bar);
+        pieces.push(roof_light_bar(cx, 0.84, 0.44));
     }
 
     if cx.has(Feature::Stripes) {
@@ -424,6 +349,37 @@ fn sedan_shape(cx: &Cx, stretched: bool) -> Vec<Model> {
 
     pieces.push(lamps(cx, [0.33, 0.39]));
     pieces
+}
+
+/// A police roof light bar: a black base under a red centre between ochre end lamps, with its
+/// base at height share `y0` and its tail edge at `z0`; no blue, which a level face would draw as
+/// water.
+fn roof_light_bar(cx: &Cx, y0: f32, z0: f32) -> Model {
+    let mut bar = Model::new();
+    bar.push(box_piece(
+        cx,
+        [0.27, 0.73],
+        [y0, y0 + 0.03],
+        [z0, z0 + 0.14],
+        swatch::BLACK,
+    ));
+    bar.push(box_piece(
+        cx,
+        [0.40, 0.60],
+        [y0 + 0.06, y0 + 0.12],
+        [z0 + 0.04, z0 + 0.12],
+        swatch::RED,
+    ));
+    for x in [[0.30, 0.40], [0.60, 0.70]] {
+        bar.push(box_piece(
+            cx,
+            x,
+            [y0 + 0.03, y0 + 0.09],
+            [z0 + 0.04, z0 + 0.12],
+            Paint::Ochre.colour(),
+        ));
+    }
+    bar
 }
 
 /// A sedan body with a longer, flat-roofed cabin and roof rails.
@@ -545,6 +501,18 @@ pub(super) fn wagon(cx: &Cx) -> Vec<Model> {
             6,
             swatch::BLACK,
         ));
+    }
+    if cx.has_trim && cx.light_bar {
+        // Black lower doors and quarter panels make the police wagon's two-tone paint legible.
+        for x in [[0.0, 0.035], [0.965, 1.0]] {
+            pieces.push(box_piece(cx, x, [0.16, 0.42], [0.04, 0.66], cx.trim));
+        }
+        for z in [[0.0, 0.05], [0.95, 1.0]] {
+            pieces.push(box_piece(cx, [0.08, 0.92], [0.12, 0.27], z, cx.trim));
+        }
+    }
+    if cx.light_bar {
+        pieces.push(roof_light_bar(cx, 0.82, 0.33));
     }
     pieces.push(lamps(cx, [0.30, 0.42]));
     pieces

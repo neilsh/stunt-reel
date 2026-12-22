@@ -119,9 +119,9 @@ recipe = "vehicle"
 params = { kind = "pickup", paint = "tan", features = ["light_bar", "jib"] }
 
 [[recipe]]
-id = 0x4143                    # black-and-white Crown Victoria police sedan with light bar
+id = 0x4143                    # black-and-white police station wagon with light bar
 recipe = "vehicle"
-params = { kind = "sedan", paint = "white", trim = "black", features = ["cruiser", "light_bar"] }
+params = { kind = "wagon", paint = "white", trim = "black", features = ["light_bar"] }
 
 [[recipe]]
 id = 0x4144                    # red sports car

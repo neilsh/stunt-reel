@@ -181,7 +181,15 @@ fn van(cx: &Cx) -> Vec<Model> {
     }
     if cx.light_bar {
         if cx.has_trim {
-            pieces.push(side_band(cx, [0.22, 0.46], [0.08, 0.97], cx.trim));
+            pieces.push(side_band(cx, [0.20, 0.54], [0.08, 0.97], cx.trim));
+            // A white cab door breaks the wide black band, like a police van's.
+            pieces.push(side_band_at(
+                cx,
+                [[0.055, 0.065], [0.935, 0.945]],
+                [0.24, 0.62],
+                [0.74, 0.90],
+                Paint::White.colour(),
+            ));
             let slate = Paint::Slate.colour();
             pieces.push(box_piece(
                 cx,
@@ -193,14 +201,14 @@ fn van(cx: &Cx) -> Vec<Model> {
             pieces.push(box_piece(
                 cx,
                 [0.09, 0.91],
-                [0.46, 0.50],
+                [0.54, 0.58],
                 [0.84, 1.0],
                 slate,
             ));
             pieces.push(box_piece(
                 cx,
                 [0.08, 0.92],
-                [0.36, 0.46],
+                [0.36, 0.54],
                 [0.97, 1.0],
                 cx.trim,
             ));

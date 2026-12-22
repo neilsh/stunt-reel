@@ -134,8 +134,6 @@ pub enum Feature {
     RearFins,
     /// A white side panel bearing a red cross.
     Mark,
-    /// A Crown Victoria's boxy three-box sedan profile.
-    Cruiser,
 }
 
 /// What a vehicle row says.
@@ -389,7 +387,6 @@ impl Recipe for Vehicle {
     fn check(p: &Params) -> Result<(), RecipeError> {
         let allowed: &[Feature] = match p.kind {
             Kind::Sedan => &[
-                Feature::Cruiser,
                 Feature::LightBar,
                 Feature::Stripes,
                 Feature::TaxiSign,
@@ -422,9 +419,8 @@ impl Recipe for Vehicle {
                 Feature::Mark,
             ],
             Kind::Sports => &[Feature::RearFins],
-            Kind::MonsterTruck => &[Feature::LightBar],
-            Kind::Wagon
-            | Kind::Limo
+            Kind::MonsterTruck | Kind::Wagon => &[Feature::LightBar],
+            Kind::Limo
             | Kind::Supercar
             | Kind::Jeep
             | Kind::Semi
@@ -537,8 +533,8 @@ mod tests {
                 r#"{ kind = "monster_truck", paint = "blue", trim = "red", features = ["light_bar"] }"#,
             ),
             recipe_case(
-                "police-sedan",
-                r#"{ kind = "sedan", paint = "white", trim = "black", features = ["cruiser", "light_bar"] }"#,
+                "police-wagon",
+                r#"{ kind = "wagon", paint = "white", trim = "black", features = ["light_bar"] }"#,
             ),
             recipe_case(
                 "tow-truck",
@@ -779,9 +775,14 @@ mod tests {
                 Kind::Sedan,
                 Paint::White,
                 Some(Paint::Black),
-                vec![Feature::Cruiser, Feature::LightBar],
+                vec![Feature::LightBar],
             ),
-            row_params(Kind::Wagon, Paint::Sage, None, Vec::new()),
+            row_params(
+                Kind::Wagon,
+                Paint::White,
+                Some(Paint::Black),
+                vec![Feature::LightBar],
+            ),
             row_params(Kind::Limo, Paint::Black, None, Vec::new()),
             row_params(Kind::Sports, Paint::Red, None, Vec::new()),
             row_params(Kind::Supercar, Paint::Tan, None, Vec::new()),
