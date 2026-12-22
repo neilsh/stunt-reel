@@ -3,7 +3,8 @@
 
 ``created`` rewrites the ``films_create`` column of ``shapes.csv`` (``films_create.py``), ``far``
 the far stand-in table (``far_shapes.py``) and ``island`` the island placement census
-(``island_shapes.py``).
+(``island_shapes.py``), which with ``--update-near`` also rewrites ``shapes.csv``'s ``near``
+column.
 
 Usage: ``mise run shape:tables -- {created,far,island} ARG...``; ``--help`` after a subcommand
 lists its arguments.

@@ -600,7 +600,7 @@ hide = true
 run = "uv run python python/scripts/shape_tables.py island"
 
 [tasks."shape:tables"]
-description = "[re] Rewrite a committed shape table: shapes.csv's films_create column, the far stand-in shapes or the island's placement census (mise run shape:tables -- created|far|island ...; --help after each lists its arguments)"
+description = "[re] Rewrite a committed shape table: shapes.csv's films_create column, the far stand-in shapes or the island's placement census and, with --update-near, shapes.csv's near column (mise run shape:tables -- created|far|island ...; --help after each lists its arguments)"
 run = "uv run python python/scripts/shape_tables.py"
 
 [tasks.films-create]
