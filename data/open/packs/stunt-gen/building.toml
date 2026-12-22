@@ -53,9 +53,9 @@ seed = 35
 params = { kind = "city_block", front = "s" }
 
 [[recipe]]
-id = 0x02D4                    # tall slab tower (#3059)
+id = 0x02D4                    # tower on a low podium (#3059)
 recipe = "building"
-seed = 9
+seed = 10
 params = { kind = "tower", style = "modern" }
 
 [[recipe]]
