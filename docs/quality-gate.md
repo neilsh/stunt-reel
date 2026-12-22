@@ -7,14 +7,15 @@ A failing run's last line says what to run next: `fix: mise run fix` when a form
 
 A GPU test that finds no usable adapter writes `[test] Skipping ...` straight to stderr, past `cargo test`'s capture, and passes; the gate counts those lines and prints `[gate] NOTE <n> adapter-test skip(s)` before the verdict when it counts any (some tests need a software adapter and skip on a GPU-only machine too); [Render on lavapipe](howto/render-on-lavapipe.md) names the driver that runs them.
 
-`mise run check` runs only what the branch touches ([ADR 0038](adr/0038-the-local-gate-runs-what-a-change-touches.md)).
+`mise run check` runs only what the branch touches ([ADR 0038](adr/0038-the-local-gate-runs-what-a-change-touches.md), which gives the reasons).
 It reads the paths changed since the merge base with `origin/main` (with `main` when there is no `origin/main`), untracked files included.
-The gate sorts each changed path into Rust, Python, docs or other: [ADR 0038](adr/0038-the-local-gate-runs-what-a-change-touches.md) gives the reasons and [`gate.py`'s `classify`](../python/scripts/gate.py) the exact rules.
+The gate sorts each changed path into Rust, Python, docs or other by the rules in [`gate.py`'s `classify`](../python/scripts/gate.py).
 Rust paths run the Rust half, Python paths the Python half, and a run without the Python half adds the docs half.
-It runs the full gate, and prints why, on `mise run check -- --full`, when `CI` is set, for any other path, when nothing changed, and when git cannot say (neither `origin/main` nor `main`); `-- --base <ref>` counts from another branch.
+`gate.py` and `test_rust.py`, though Python, run the Rust half too ([ADR 0038](adr/0038-the-local-gate-runs-what-a-change-touches.md#amendment-2026-12-22-the-gpu-binary-is-skipped-when-no-changed-path-reaches-it)).
+It runs the full gate, and prints why, on `mise run check -- --full`, when `CI` is set, for any other path, when nothing changed, and when git cannot say; `-- --base <ref>` counts from another branch.
 The gate prints its scope and the paths behind it first.
-CI's `quality` job runs the full gate as parallel lanes, `mise run check-rust` (with the non-GPU tests), three `mise run test-rust` lanes that each run a third of the GPU tests, and `mise run check-py`, and `quality-result` passes under the required name `Quality gate (ubuntu)` only when every lane does; on a docs-only pull request the Python lane calls `check-docs` instead ([ADR 0047](adr/0047-ci-scopes-a-docs-only-pull-request.md)).
-Each lane uploads its `target/check.log`, which holds per-step timings, and in the Python lane pytest's 25 slowest tests.
+CI's `quality` job runs the full gate as parallel lanes, `mise run check-rust` (with the non-GPU tests), three `mise run test-rust` lanes that each run a third of the GPU tests ([#1898](https://github.com/neilsh/stunt-reel/issues/1898)), and `mise run check-py`, and `quality-result` passes under the required name `Quality gate (ubuntu)` only when every lane does.
+Each lane uploads its `target/check.log`, with per-step timings, and in the Python lane pytest's 25 slowest tests.
 
 The pre-commit hook is installed by `mise run init` (`core.hooksPath = .githooks`) and holds no command of its own: it runs `mise run pre-commit`, which is [prek](https://github.com/j178/prek) over [`prek.toml`](../prek.toml) ([ADR 0026](adr/0026-commit-hooks-run-the-gates-own-tasks.md)). prek sets unstaged edits aside first, so the hooks check what is being committed.
 Its local hooks are leaf tasks of `mise.toml` — `test-docs` and `check-work-frozen` (a file added to a frozen work folder, or its outcome changed) on every commit, `fmt-check-rust` when Rust is staged, `fmt-check-py` and `lint-py` when Python is — so they cannot drift from the gate the way the deleted `.pre-commit-config.yaml` did; the rest are prek built-ins (large files, Windows-illegal names, case conflicts, merge conflicts, TOML and YAML syntax, private keys, trailing whitespace and final newlines, and others listed in ADR 0026).
@@ -24,9 +25,9 @@ Setting `core.hooksPath` turns off untracked hooks in `.git/hooks`, so `.githook
 `git commit --no-verify` skips the hook once.
 
 The gate's lanes build the check profile into `target/check` and the no-default-features matrix into `target/matrix`, so those builds can run beside the `target/` build instead of waiting on its lock.
-All three directories sit under `target/`, which `.gitignore`, ruff's exclude, the recursive walkers and `mise run clean` already cover.
+All three sit under `target/`, which `.gitignore`, ruff's exclude, the recursive walkers and `mise run clean` cover.
 
-CI ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)) invokes the mise tasks instead of restating them.
+CI ([`ci.yml`](../.github/workflows/ci.yml)) invokes the mise tasks instead of restating them.
 A push to `main` and a pull request that is not docs-only (below) run the full `mise run check` gate on Ubuntu, with Mesa's lavapipe installed and `STUNT_REQUIRE_GPU=1` set so a missing adapter fails the GPU tests instead of skipping them ([ADR 0006](adr/0006-ci-renders-on-lavapipe.md)), and `check-windows-smoke` on Windows for the tests marked `windows`, and the module-layers test that runs tach there.
 Windows gets the smoke suite rather than the whole gate on pushes to `main` and non-docs pull requests because the Python tests that check the platform are marked `windows` (a few JVM-backed schema suites are excepted) — `crates/` has no `#[cfg(windows)]`, though a few Rust branches use `cfg!(windows)` or a target-OS check — while a warm Windows Rust build costs about nine minutes.
 Routine CI therefore loses Windows-native Rust compile, link and runtime coverage, and the Python suites outside the smoke selection.
@@ -34,9 +35,9 @@ Routine CI therefore loses Windows-native Rust compile, link and runtime coverag
 Run `workflow_dispatch` on the branch before merging a change that touches Windows toolchains, linking or platform behaviour.
 A separate job checks the declared MSRV (`1.100`), with a Cargo cache keyed on the lockfile and that toolchain, skipping on pull requests when `Cargo.toml`'s `rust-version` and `mise.toml`'s rust pin name the same major.minor; the `deny` job enforces the Rust dependency policy with `cargo deny`, and audits the research site's Bun dependencies and the glTF validator's npm dependencies, failing on any advisory at high severity or above.
 It also audits `uv.lock` with `mise run audit-py` ([ADR 0073](adr/0073-python-dependencies-are-audited-and-licence-checked.md)).
-A `dependency-review` job compares the dependency graphs of a pull request's base and head on every pull request (docs-only included) and fails on high-severity advisories.
-A `coverage` job on Ubuntu, on pushes to `main` and manual runs but never on a pull request ([issue #1776](https://github.com/neilsh/stunt-reel/issues/1776)), runs the Rust tests under coverage in three parallel parts (`mise run cov-rust-part` with `STUNT_GPU_PART` 0/2, 1/2 and 2/2: the workspace tests, then half the `gpu` tests each; [issue #1967](https://github.com/neilsh/stunt-reel/issues/1967)) and `cov-py` in the first, with lavapipe and `STUNT_REQUIRE_GPU=1`.
-A `coverage-report` job sums the parts' lcov tracefiles (`mise run cov-merge`), appends a Rust table with a row per crate and a Python table with a row per package to the job summary and keeps the lcov, XML and JSON files as an artifact ([issue #860](https://github.com/neilsh/stunt-reel/issues/860)).
+A `dependency-review` job compares the base and head dependency graphs of every pull request (docs-only included) and fails on high-severity advisories.
+A `coverage` job on Ubuntu, on pushes to `main` and manual runs but never on a pull request ([#1776](https://github.com/neilsh/stunt-reel/issues/1776)), runs the Rust tests under coverage in three parallel parts (`mise run cov-rust-part` with `STUNT_GPU_PART` 0/2, 1/2 and 2/2: the workspace tests, then half the `gpu` tests each; [#1967](https://github.com/neilsh/stunt-reel/issues/1967)) and `cov-py` in the first, with lavapipe and `STUNT_REQUIRE_GPU=1`.
+A `coverage-report` job sums the parts' lcov tracefiles (`mise run cov-merge`), appends a Rust table with a row per crate and a Python table with a row per package to the job summary and keeps the lcov, XML and JSON files as an artifact ([#860](https://github.com/neilsh/stunt-reel/issues/860)).
 It reports absolute figures only: no floor, no outside service, and it is not a required check, since `quality` decides whether the tests pass.
 Its instrumented build has a cargo cache key of its own.
 The cargo cache falls back to the newest previous lockfile through `restore-keys`, so a dependency bump rebuilds a delta instead of the whole workspace — a cold gate run measured 10m40 against 4m19 warm.
@@ -48,16 +49,16 @@ Pushes to `main` stay full on Ubuntu, so a failure only the full Ubuntu gate cat
 A ruleset on `main` requires five checks by display name — `Quality gate (ubuntu)`, `Windows smoke`, `MSRV check`, `Dependency policy` and `PR title` — and blocks force pushes and deletion; repository admins may bypass it to push straight to `main`.
 GitHub documents that a job skipped by its own `if:` reports as passing, while a workflow-level `paths:` filter would leave a required check pending, so the scoping lives in job conditions, and those display names must not change.
 The skip, a failed `scope` and a run cancelled during `scope` each ran on GitHub as ADR 0047 records, and skipped jobs did not block a docs-only pull request.
-The full Windows gate runs only on manual runs, so it is not a required check.
-A separate workflow, [`.github/workflows/pr-title.yml`](../.github/workflows/pr-title.yml), checks the pull request's title as a Conventional Commit (job `PR title`).
+The manual-only full Windows gate is not a required check.
+A separate workflow, [`pr-title.yml`](../.github/workflows/pr-title.yml), checks the pull request's title as a Conventional Commit (job `PR title`).
 Actions are pinned to commit SHAs with the release in a trailing comment, and Renovate bumps them ([Dependency updates](toolchain.md#dependency-updates)).
 
 ## Gate duration and harness timeouts
 
 Three limits bind a long gate run, and they are not interchangeable.
-`STEP_TIMEOUT_S = 1800` in [gate.py](../python/scripts/gate.py) is the gate's per-step kill limit: a step past it is killed, and it is neither a whole-gate budget nor a harness limit.
-Several lanes still have to finish inside whatever outer deadline the harness imposes, so a step can pass its own limit and the run can still be killed by the harness.
-On one local host two passing gates took 386 s and 571 s, `test-rust` nearly all of each, and a third was killed at 900 s with `test-rust` still running (no logs, cache state unknown); CI's cold and warm figures above (10m40 against 4m19) are no local expectation either.
+`STEP_TIMEOUT_S = 1800` in [gate.py](../python/scripts/gate.py) is the gate's per-step kill limit, neither a whole-gate budget nor a harness limit.
+Several lanes must still finish inside the harness's outer deadline, so a step can pass its limit and the harness still kill the run.
+On one local host two passing gates took 386 s and 571 s, `test-rust` nearly all of each, and a third was killed at 900 s with `test-rust` still running (no logs, cache state unknown); CI's cold and warm figures above are no local expectation either.
 Background timeouts depend on the mechanism, and neither case here holds for every harness: one command started in the background with an explicit 120 s timeout was SIGTERMed at it, while DeepSeek Harness (dsh)'s `run_in_background` job carries no deadline ([Timeouts](harness/deepseek.md#timeouts)).
 _Source: [journal, 2026-12-15](../work/2026-12/distill-quality-gate/journal.md#2026-12-15-gate-durations-and-a-background-timeout-on-one-host)._
 To run the gate under such a deadline, see [Run the gate under a harness deadline](howto/run-the-gate-under-a-harness-deadline.md).
@@ -72,7 +73,7 @@ On `main` pushes and `main` workflow dispatches it attests both files with `acti
 
 The `gpu` test binary (`crates/stunt-render/tests/gpu/`, kept apart from the merged `it` binary so the hang-rate loop can run it alone) exercises the Vulkan/DX12/GL loader and vendor driver locks, and a wedge there leaves a plain `cargo test` waiting forever without printing a result; [run it with the per-test deadline](howto/run-the-gpu-tests.md).
 `mise run test-rust` runs it as `STUNT_GPU_SHARDS` (default 3) child processes, each given a disjoint `--exact` set of its tests, beside `cargo test --workspace`, which skips it (`test = false`); the lock below is per process ([ADR 0016](adr/0016-the-gate-runs-independent-lanes.md#amendment-2026-12-04-test-rust-runs-the-gpu-binary-as-parallel-processes)).
-`STUNT_GPU_PART=k/n` runs only part *k* of *n* of those tests and not `cargo test --workspace`, and `0/n` only `cargo test --workspace`; CI deals them across three jobs this way ([#1898](https://github.com/neilsh/stunt-reel/issues/1898)).
+`STUNT_GPU_PART=k/n` runs only part *k* of *n* of those tests and not `cargo test --workspace`, and `0/n` only `cargo test --workspace`.
 Every test in it wraps its body in `common::gpu_test`, which holds one process-wide lock and runs the body on a thread it joins before releasing the lock; opening a renderer outside it panics.
 The join is the point (`[Bounded Observation]`, one NVIDIA RTX 4070 laptop): a thread that had used NVIDIA's OpenGL driver (`nvoglv64.dll`, reached through the software-only adapter's all-backends instance, or a dropped GL instance's `wgpu-hal WGL Instance Thread`) and exited after the lock was released ran its `DllMain` detach holding the loader lock, and deadlocked against the next test's Vulkan `request_device` loading a DLL (12 hangs in 150 runs without the join, none in 200 with it).
 For the same reason a test that builds its own `wgpu::Instance` leaves out `Backends::GL`: wgpu ends the WGL thread after the instance drops, outside any lock.
@@ -83,7 +84,7 @@ CI's Mesa shader cache is keyed by the runner's CPU flags.
 `[Hypothesis]` lavapipe's entries are machine code for the CPU that saved them, and restoring another runner model's entries is why GPU shards crashed with SIGILL (exit -4) after a cache restore.
 _Source: [journal, 2026-12-07](../work/2026-12/distill-quality-gate/journal.md#2026-12-07-sharing-a-gpu-device-and-sigill-after-a-cache-restore)._
 
-`mise run check` leaves the binary out when the branch's changed paths cannot reach it, and says so; `GPU_INPUTS` and `gpu_needed` in [`gate.py`](../python/scripts/gate.py) hold the rule ([ADR 0038](adr/0038-the-local-gate-runs-what-a-change-touches.md#amendment-2026-12-22-the-gpu-binary-is-skipped-when-no-changed-path-reaches-it)).
+`mise run check` leaves the binary out when no changed path reaches it, and says so ([`gpu_needed`](../python/scripts/gate.py), [ADR 0038](adr/0038-the-local-gate-runs-what-a-change-touches.md)).
 
 ## A PermissionError on Windows
 

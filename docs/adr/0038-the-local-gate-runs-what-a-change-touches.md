@@ -106,6 +106,7 @@ line the commit body closes with, in the form the commit-msg hook already accept
 `test-rust` ran stunt-render's `gpu` test binary whenever the Rust half ran, though a branch that changes nothing the binary is built or run from cannot change its result ([#2824](https://github.com/neilsh/stunt-reel/issues/2824)).
 `gate.py all` now decides that apart from the halves (`gpu_needed`).
 The binary runs when a changed path is in `gate.py`'s `GPU_INPUTS`, or is in the other category and outside `data/`, and also on `--full`, with `CI` set, with unreadable paths and with no changes.
+`GPU_INPUTS` names every crate's `Cargo.toml`, those of crates stunt-render does not depend on included: the binary is built with `--workspace`, and cargo unifies features across the workspace, so such a manifest can change the build and leave `Cargo.lock` as it was.
 Otherwise `test-rust` gets `STUNT_GPU_PART=0/1`, so it runs `cargo test --workspace` alone, and the scope lines and the PASS line say the binary did not run.
 A `data/`-only branch therefore runs the full gate without the binary.
 A change to `python/scripts/gate.py` or `python/scripts/test_rust.py` now runs the Rust half too: both are GPU inputs that the table above sorts as python, so without this no `gpu` test would run for them.

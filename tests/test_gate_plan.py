@@ -991,11 +991,20 @@ def test_the_gpu_binary_is_skipped_when_no_path_reaches_it(paths: list[str]) -> 
 @pytest.mark.parametrize("entry", gate.GPU_INPUTS)
 def test_each_gpu_input_alone_runs_the_gpu_binary(entry: str) -> None:
     """The Rust half runs too, a Python-classified input's run included."""
-    path = f"{entry}x.rs" if entry.endswith("/") else entry
+    path = f"{entry}x.rs" if entry.endswith("/") else entry.replace("*", "stunt-gen")
     scope = gate.scope_for([path], full_flag=False, ci=False)
 
     assert (scope.gpu, scope.gpu_reason) == (True, f"GPU input: {path}")
     assert "rust" in scope.halves
+
+
+@pytest.mark.parametrize("crate", ["stunt-gen", "stunt-scene"])
+def test_the_manifest_of_a_crate_outside_the_gpu_binary_runs_it(crate: str) -> None:
+    """Cargo unifies features across the workspace, so any manifest can change the build."""
+    path = f"crates/{crate}/Cargo.toml"
+    scope = gate.scope_for([path], full_flag=False, ci=False)
+
+    assert (scope.gpu, scope.gpu_reason) == (True, f"GPU input: {path}")
 
 
 @pytest.mark.parametrize(

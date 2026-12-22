@@ -86,7 +86,7 @@ import time
 import tomllib
 from concurrent.futures import ThreadPoolExecutor, wait
 from dataclasses import dataclass, field
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Literal, TextIO
 
 import python_pin
@@ -278,10 +278,13 @@ SKIP_MARKER = "[test] Skipping"
 SKIP_HOWTO = "docs/howto/render-on-lavapipe.md"
 
 #: What stunt-render's ``gpu`` test binary is built or run from (ADR 0038); a trailing ``/`` names
-#: a tree. tests/test_gate_plan.py checks its crates and the files they read against this list.
+#: a tree and ``*`` one path segment. Every crate's manifest is in it, because cargo unifies
+#: features across the workspace. tests/test_gate_plan.py checks the binary's crates and the files
+#: they read against this list.
 GPU_INPUTS = (
     "crates/stunt-render/",
     "crates/stunt-core/",
+    "crates/*/Cargo.toml",
     "tests/fixtures/",
     ".cargo/",
     "Cargo.toml",
@@ -384,7 +387,8 @@ def classify(path: str) -> Category:
 def is_gpu_input(path: str) -> bool:
     """Whether ``GPU_INPUTS`` names the changed *path*."""
     return any(
-        path.startswith(entry) if entry.endswith("/") else path == entry for entry in GPU_INPUTS
+        path.startswith(entry) if entry.endswith("/") else PurePosixPath(path).full_match(entry)
+        for entry in GPU_INPUTS
     )
 
 
