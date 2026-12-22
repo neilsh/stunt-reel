@@ -1131,7 +1131,7 @@ params = { kind = "theatre", front = "s", style = "modern", features = ["chequer
 id = 0x0745                    # shallow-roof hangar sample (#2522)
 recipe = "building"
 seed = 20
-params = { kind = "hangar", front = "e" }
+params = { kind = "hangar", front = "e", features = ["open_front"] }
 
 [[recipe]]
 id = 0x0751                    # low block (kind-based, #2565)

@@ -23,13 +23,12 @@ use stunt_scene::assemble::{
     synthetic_orbit,
 };
 
-use std::collections::BTreeSet;
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use stunt_audio::music::Songs;
-use stunt_audio::sound::{SoundBank, res_sound};
+use stunt_audio::sound::{SoundBank, cued_res_sounds};
 use stunt_core::anchor::{AnchorPoint, parse_anchor_table};
 use stunt_core::contracts::SodModelIr;
 use stunt_core::flm::{FilmTimeline, TIMELINE_HZ};
@@ -483,15 +482,7 @@ fn game_sounds(tree: &Path, timeline: &FilmTimeline, has_bank: bool) -> (SoundBa
             }
         })
         .collect();
-    let cued: BTreeSet<u16> = timeline
-        .cues_between(0, timeline.total_ticks().saturating_add(1))
-        .iter()
-        .map(|cue| cue.sample_id)
-        .collect();
-    let chunks: Vec<(u16, &[u8])> = cued
-        .into_iter()
-        .filter_map(|id| res_sound(&regions, id).map(|chunk| (id, chunk)))
-        .collect();
+    let chunks = cued_res_sounds(&regions, timeline);
     (
         SoundBank::from_chunks(chunks.iter().copied()),
         Songs::from_chunks(chunks.iter().copied(), has_bank),

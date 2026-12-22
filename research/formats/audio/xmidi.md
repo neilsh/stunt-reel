@@ -104,7 +104,7 @@ The preset names used here are ScummVM's ([`Mt32PresetTimbreMaps`](https://githu
   Of nine film copies that play an `.XMA` song's notes under other program numbers, one plays program 68, in one part of 96 notes at median key 42, a bass's register again; they were not matched against the `.XMM` files, which were not at hand.
 
 A General MIDI instrument set therefore needs each number translated by its MT-32 name.
-No rendering has been compared by ear.
+The two readings have not been compared by ear.
 
 _Source: [which instruments the songs' program numbers mean](../../../work/2026-12/2937_modern-music-bank/journal.md#2026-12-22-which-instruments-the-songs-program-numbers-mean)._
 

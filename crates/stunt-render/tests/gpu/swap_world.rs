@@ -1,6 +1,6 @@
 //! Pins `Renderer::swap_world`: the main view and an open inset draw the installed world as a
-//! renderer opened on it does, both ways, a shape the next world brings is uploaded, and a pick
-//! names the installed world's placement.
+//! renderer opened on it does, both ways, a shape the next world brings is uploaded, a pick
+//! names the installed world's placement, and `--lamp-lights` lights with its lamps alone.
 //!
 //! Skips when no GPU adapter is available (see common); fails instead of skipping under
 //! `STUNT_REQUIRE_GPU=1` (ADR 0006).
@@ -11,6 +11,7 @@ use crate::common::{self, RecordingSink, TestRenderer};
 use crate::draw_order::film_looking_at;
 use crate::inset::assert_same_page;
 use crate::modern::{UNSHADED, facet};
+use crate::modern_lamps::{LAMP_INDEX, PLAIN};
 use crate::scene_renderer::world_of;
 
 use stunt_core::contracts::{
@@ -19,9 +20,12 @@ use stunt_core::contracts::{
 use stunt_core::scene::{FilmScene, SceneFrame};
 use stunt_core::world::{
     ArenaSpan, FacingProp, GateNode, MeshSpans, PlacementRecord, PlacementRecords, ScnNode, World,
+    WorldLamp, WorldLamps,
 };
 use stunt_render::pick::PickedObject;
-use stunt_render::{Look, Offscreen, PlannedWorld, RenderOptions, RenderedPage};
+use stunt_render::{
+    Look, ModernEffects, Offscreen, PlannedWorld, RenderOptions, RenderedPage, SunPreset,
+};
 
 /// The shape the first world places, the one the second places, and the second's view-facing
 /// prop's shape, which no scene holds until adopted.
@@ -154,12 +158,8 @@ fn pages(
 /// A renderer opened on `scene` with one inset and picking on.
 fn open(
     scene: &FilmScene,
-    look: Look,
+    options: RenderOptions,
 ) -> Option<(TestRenderer, stunt_render::InsetId, RecordingSink)> {
-    let options = RenderOptions {
-        look,
-        ..RenderOptions::default()
-    };
     let mut test = common::gpu_or_skip_offscreen(scene, Offscreen::new(320, 240), options)?;
     test.renderer.set_picking(scene, true);
     let sink = RecordingSink::default();
@@ -167,6 +167,14 @@ fn open(
         .renderer
         .open_inset_offscreen(Offscreen::new(160, 120), Box::new(sink.clone()));
     Some((test, inset, sink))
+}
+
+/// `look` with nothing else asked for.
+fn in_look(look: Look) -> RenderOptions {
+    RenderOptions {
+        look,
+        ..RenderOptions::default()
+    }
 }
 
 /// The pixels of `page` drawn in `index`.
@@ -186,7 +194,7 @@ fn centre(pixels: &[usize], width: usize) -> (f32, f32) {
 
 fn check_look(look: Look) -> Option<()> {
     let fresh = |scene: &FilmScene| {
-        let (mut test, inset, sink) = open(scene, look)?;
+        let (mut test, inset, sink) = open(scene, in_look(look))?;
         Some(pages(&mut test, scene, inset, &sink))
     };
     let (main_a, inset_a) = fresh(&first_scene())?;
@@ -205,7 +213,7 @@ fn check_look(look: Look) -> Option<()> {
     );
 
     let mut scene = first_scene();
-    let (mut test, inset, sink) = open(&scene, look)?;
+    let (mut test, inset, sink) = open(&scene, in_look(look))?;
     let (main, small) = pages(&mut test, &scene, inset, &sink);
     assert_same_page(&main, &main_a);
     assert_same_page(&small, &inset_a);
@@ -267,13 +275,14 @@ fn a_swapped_in_world_draws_as_on_a_renderer_opened_on_it() {
 #[test]
 fn a_renderer_with_no_world_takes_the_first_one_swapped_in() {
     common::gpu_test(|| {
-        let Some((mut test, inset, sink)) = open(&second_scene(), Look::Mode13h) else {
+        let options = in_look(Look::Mode13h);
+        let Some((mut test, inset, sink)) = open(&second_scene(), options) else {
             return;
         };
         let (main_b, inset_b) = pages(&mut test, &second_scene(), inset, &sink);
 
         let mut scene = FilmScene::new(film(), HashMap::new(), None);
-        let Some((mut test, inset, sink)) = open(&scene, Look::Mode13h) else {
+        let Some((mut test, inset, sink)) = open(&scene, options) else {
             return;
         };
         let mut next = second_world();
@@ -284,5 +293,71 @@ fn a_renderer_with_no_world_takes_the_first_one_swapped_in() {
         let (main, small) = pages(&mut test, &scene, inset, &sink);
         assert_same_page(&main, &main_b);
         assert_same_page(&small, &inset_b);
+    });
+}
+
+/// Both shapes placed by the world holding the first, with a lamp in front of the squares when
+/// `lamp`: a scene that already has all either world needs.
+fn lamp_world(lamp: bool) -> World {
+    let mut world = placed_world(PLACED_A, -2.5, INDEX_A);
+    if lamp {
+        world.placements.lamps = WorldLamps {
+            lamps: vec![WorldLamp {
+                position: [0.0, 1.5, 2.0],
+                index: LAMP_INDEX,
+                node: GateNode::ROOT,
+                reach: None,
+            }],
+            gates: Vec::new(),
+        };
+    }
+    world
+}
+
+fn lamp_scene(lamp: bool) -> FilmScene {
+    let shapes = HashMap::from([(PLACED_A, facet(1.5, INDEX_A, UNSHADED))]);
+    FilmScene::new(film(), shapes, Some(lamp_world(lamp)))
+}
+
+/// At dusk, a swap to or from a world with lamps lights as a renderer opened on the installed
+/// world does, in the main view and the inset.
+#[test]
+fn a_swap_leaves_only_the_installed_world_s_lamp_lights() {
+    common::gpu_test(|| {
+        let options = RenderOptions {
+            look: Look::Modern,
+            effects: ModernEffects {
+                sun: SunPreset::Dusk,
+                lamp_lights: 8,
+                ..PLAIN
+            },
+            ..RenderOptions::default()
+        };
+        let fresh = |lamp| {
+            let scene = lamp_scene(lamp);
+            let (mut test, inset, sink) = open(&scene, options.clone())?;
+            Some(pages(&mut test, &scene, inset, &sink))
+        };
+        let (Some(lit), Some(dark)) = (fresh(true), fresh(false)) else {
+            return;
+        };
+        assert!(lit.0.rgba() != dark.0.rgba(), "the lamp lights the view");
+        assert!(lit.1.rgba() != dark.1.rgba(), "and the inset");
+
+        for (from, to) in [(true, false), (false, true)] {
+            let mut scene = lamp_scene(from);
+            let Some((mut test, inset, sink)) = open(&scene, options.clone()) else {
+                return;
+            };
+            pages(&mut test, &scene, inset, &sink);
+            let mut next = lamp_world(to);
+            let planned = PlannedWorld::take_from(&mut next);
+            scene.swap_world(next).expect("the world swapped out");
+            test.renderer.swap_world(&scene, planned).expect("its plan");
+            let (main, small) = pages(&mut test, &scene, inset, &sink);
+            let want = if to { &lit } else { &dark };
+            assert_same_page(&main, &want.0);
+            assert_same_page(&small, &want.1);
+        }
     });
 }

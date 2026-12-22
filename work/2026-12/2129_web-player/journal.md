@@ -603,6 +603,19 @@ The kit, `films/catalogue.json` and the film script came from a second local ser
 Our own page, served by that second server at `/stunt-reel/player/`, still registers its service worker, fetches the hashed catalogue and links the release zip.
 Not checked: Firefox and Safari, a copy served over https from a real host, or a remote base other than GitHub Pages.
 
+## 2026-12-22: the inspector's open-model row, permalink and film count (#2280)
+
+- **Question**: can the `?debug` inspector name the table row that draws a picked shape's open model, and say how many catalogued films create the shape?
+- **Method**: PR 1 of the [implementation plan](https://github.com/neilsh/stunt-reel/issues/2280#issuecomment-7949742720), built on `030664c`.
+  `stunt_scene::provenance` records each winner where `apply_prop_assets` picks it and the line of its row's header; the origins ride in `OpenModels` to the page.
+  `mise run films-create` writes `shapes.csv`'s `films_create` from the catalogue, and the Pages build passes the head commit as `PUBLIC_COMMIT_SHA`.
+- **Result**: 407 catalogue rows give 2,467 ids: 837 created by at least one film, 1,630 by no film that reads (`SR71FLM.FLM` is unreadable); `0x0105` 202, `0x0101` 94, `0x02A7` 0.
+  `film-catalogue` rerun to a scratch file in a cloud session on 2026-12-22, over the fetched `corpus-community-films` archive, gave the committed `shapes` and `custom` values in all 407 rows, so no id added since the catalogue was committed, such as #2839's five, reads a stale 0 today.
+  The plan missed one reader of `shapes.csv` by position: a `stunt-gen` ramp test read `tris` and `near` by index.
+  Not run: the page in a browser, since the container has no `wasm-bindgen`.
+- **Verdict**: adopted; the native and `bun` tests pass, and the Chrome/WebGPU pass is left to a person.
+- **Lives in**: [`data/films/README.md`](../../../data/films/README.md) and [`NOTICE.md`](../../../NOTICE.md) for the count; the code for the rest.
+
 ## 2026-12-22: Detail windows proved natively (#2494)
 
 **Question**: does a Modern world built for one cut-bounded window of a film, swapped in between frames, draw what the film-wide world draws, and what does a window cost?

@@ -503,6 +503,12 @@ description = "[re] Draw one labelled contact sheet of every open-model prop bes
 run = "uv run python python/scripts/prop_sheet.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.shape-atlas]
+depends = ["ensure"]
+description = "[re] Write a local HTML atlas of stock shapes, one page and card each: game original beside open-model lanes, game-vs-ours film frames and the notes on the id, into <data root>/catalog/atlas/ (mise run shape-atlas -- (--ids 0x..,.. | --group G,.. | --all) [--packs P,..] [--films N] [--catalog DIR] [--out DIR] [--redraw] [--ref REF ..] [--pr N ..] [--no-build]); --ref and --pr build and run that commit's code"
+run = "uv run python python/scripts/shape_atlas.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.blind-sheet]
 depends = ["ensure"]
 description = "[re] Draw blind open-model sheets (rows shuffled, labelled only by row number), a key and id-labelled copies for people under labelled/, or join a grader's row,verdict,game,ours CSV back to prop ids (mise run blind-sheet -- draw (--ids 0x..,.. | --group G,..) [--rows 10] [--tile 160] [--sidata DIR] [--seed N] [--out-dir DIR] [--no-build] | join <key.csv> <grades.csv> [--all])"
@@ -584,6 +590,10 @@ run = "uv run python python/scripts/scene_ground.py"
 [tasks.island-shapes]
 description = "[re] Census of every shape id the island scene tree places, joined with the film-shapes census (mise run island-shapes -- [--scn SCENERY.scn] [--out CSV] [--update-near])"
 run = "uv run python python/scripts/island_shapes.py"
+
+[tasks.films-create]
+description = "[re] Rewrite shapes.csv's films_create column from data/films/catalogue.csv (mise run films-create -- [--check])"
+run = "uv run python python/scripts/films_create.py"
 
 [tasks.far-shapes]
 description = "[re] Table of far stand-in shapes and the finer shapes they replace, with the open-model rules (mise run far-shapes -- [--exe PLAYONE.EXE] [--out CSV])"

@@ -8,6 +8,7 @@ use std::sync::OnceLock;
 
 use crate::contracts::{ShapeCollision, SodModelIr};
 
+use super::lamps::WorldLamps;
 use super::scenery::{PartitionStep, Placement, ScnNode};
 
 /// One placement the scenery walk and dedup leave, sub-pixel ones included.
@@ -90,6 +91,8 @@ pub struct PlacementRecords {
     /// [`Self::collision_bearing`], built on first use; set it with `..Default::default()`.
     /// A cache: `==` ignores it, and a clone keeps it.
     pub collision_index: OnceLock<Vec<u32>>,
+    /// The lamps of the world's placed open models; empty for game shapes.
+    pub lamps: WorldLamps,
 }
 
 /// Equal when the records and the arenas they index are; the cached
@@ -100,6 +103,7 @@ impl PartialEq for PlacementRecords {
             && self.steps == other.steps
             && self.collisions == other.collisions
             && self.collision_scales == other.collision_scales
+            && self.lamps == other.lamps
     }
 }
 
@@ -155,6 +159,7 @@ impl PlacementRecords {
             collisions,
             collision_scales,
             collision_index: OnceLock::new(),
+            lamps: WorldLamps::default(),
         }
     }
 

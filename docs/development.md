@@ -102,6 +102,7 @@ One task per file in [`docs/howto/`](howto/):
 - [Export a set to glTF](howto/export-a-set.md)
 - [Edit a set in Blender](howto/edit-a-set-in-blender.md)
 - [Inspect a shape's geometry](howto/inspect-a-shape.md): `sod-trace`, `shape-views`, `shape-diff`
+- [Browse shapes in the shape atlas](howto/browse-shapes-in-the-shape-atlas.md): each shape's game original, open models, film frames and notes, with `mise run shape-atlas`
 - [Review open models in 3D Builds](howto/review-open-models-in-3d-builds.md): spin, measure and comment on a model with `mise run cad-export`
 - [Catalog the stock shapes](howto/catalog-the-stock-shapes.md): names, polygon kinds, colour families and screen coverage in the vault films
 - [Validate the format catalog against the corpus](howto/validate-formats-against-the-corpus.md)

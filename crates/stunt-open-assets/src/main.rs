@@ -468,6 +468,8 @@ mod tests {
             family: String::new(),
             tris: None,
             near,
+            films_create: None,
+            line: 0,
         };
         models.shapes = vec![row(a.id, 2), row(b.id, 3), row(c.id, 9)];
         models.props = vec![a, b, c];

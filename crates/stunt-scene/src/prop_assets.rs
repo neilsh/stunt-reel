@@ -7,7 +7,8 @@
 
 use crate::assets::OpenAssets;
 use crate::glb_import::{Import, Texture};
-use crate::packs::{PackOrder, Resolved, read_packs, resolve};
+use crate::packs::{GENERATED, PackOrder, Resolved, read_packs, resolve};
+use crate::provenance::{Origin, PropSources, RowRef, row_lines};
 use crate::{AssetError, LoadError};
 
 use serde::Deserialize;
@@ -82,6 +83,9 @@ pub(crate) struct RecipeRow {
     /// The seed the recipe varies the model by; the id when absent.
     #[serde(default)]
     pub(crate) seed: Option<u32>,
+    /// The row's header line in its file.
+    #[serde(skip)]
+    pub(crate) line: Option<u32>,
     /// Half turns as quarter turns about `+y`: 0 or 2, since the model is built at its box's
     /// size and an odd turn would swap its width and length.
     #[serde(default)]
@@ -102,11 +106,28 @@ pub(crate) struct PackHeader {
 
 /// Parses and checks a table pack ([`PackFile`]).
 pub(crate) fn parse_pack(text: &str) -> Result<PackFile, LoadError> {
-    let file: PackFile = toml::from_str(text)?;
+    let mut file: PackFile = toml::from_str(text)?;
     check_composites(&file.composite, &file.asset)?;
     check_pack_rows(&file.asset)?;
     check_recipe_rows(&file.recipe, &file.asset)?;
+    let lines = row_lines(text, "asset", file.asset.len());
+    for (row, line) in file.asset.iter_mut().zip(lines) {
+        row.line = line;
+    }
+    let lines = row_lines(text, "composite", file.composite.len());
+    for (row, line) in file.composite.iter_mut().zip(lines) {
+        row.line = line;
+    }
+    number_recipes(text, &mut file.recipe);
     Ok(file)
+}
+
+/// Gives each of `rows`, parsed from `text`, its header line.
+fn number_recipes(text: &str, rows: &mut [RecipeRow]) {
+    let lines = row_lines(text, "recipe", rows.len());
+    for (row, line) in rows.iter_mut().zip(lines) {
+        row.line = line;
+    }
 }
 
 /// Parses and checks a folder pack (#2782): `header` is its `pack.toml`, holding the `[pack]`
@@ -136,7 +157,8 @@ pub(crate) fn parse_pack_dir(
             .next()
             .and_then(|f| f.strip_suffix(".toml"))
             .unwrap_or(key);
-        let shard: ShardFile = toml::from_str(text).map_err(|e| at(LoadError::from(e)))?;
+        let mut shard: ShardFile = toml::from_str(text).map_err(|e| at(LoadError::from(e)))?;
+        number_recipes(text, &mut shard.recipe);
         for row in &shard.recipe {
             if row.recipe != stem {
                 return Err(at(LoadError::message(format!(
@@ -211,6 +233,9 @@ struct CompositePlacement {
 struct CompositeRow {
     name: String,
     placements: Vec<CompositePlacement>,
+    /// The row's header line in its file.
+    #[serde(skip)]
+    line: Option<u32>,
 }
 
 /// The prefix of a `models` entry that names a [`CompositeRow`].
@@ -328,6 +353,9 @@ struct DistrictRow {
 #[derive(Deserialize)]
 #[serde(deny_unknown_fields)]
 pub(crate) struct AssetRow {
+    /// The row's header line in its file.
+    #[serde(skip)]
+    pub(crate) line: Option<u32>,
     #[serde(default)]
     pub(crate) id: Option<u16>,
     /// Several prop ids the row maps alike, in place of one `id`.
@@ -660,6 +688,36 @@ impl Loader<'_, '_> {
     }
 }
 
+/// The origin of pack `name`'s `[[asset]]` `row` drawing `draws`, via the first composite of
+/// `pack` that `models` name.
+fn table_origin(
+    name: &str,
+    pack: &PackFile,
+    row: &AssetRow,
+    models: &[String],
+    draws: String,
+) -> Origin {
+    // `[[asset]]` and `[[composite]]` rows are only ever in a pack's one file.
+    let file = format!("packs/{name}.toml");
+    let via = models
+        .iter()
+        .filter_map(|m| m.strip_prefix(COMPOSITE_PREFIX))
+        .find_map(|wanted| pack.composite.iter().find(|c| c.name == wanted))
+        .map(|composite| RowRef {
+            file: file.clone(),
+            line: composite.line,
+        });
+    Origin {
+        pack: name.to_owned(),
+        row: RowRef {
+            file,
+            line: row.line,
+        },
+        via,
+        draws,
+    }
+}
+
 /// Gives each of `props` the model of the first pack of `order` covering it ([`crate::packs`]).
 ///
 /// That is a table pack's row model, its `split` row's lots over the prop's generator mesh,
@@ -668,6 +726,8 @@ impl Loader<'_, '_> {
 /// Then `prop_assets.toml`, when present, gives a `generated` prop its `[letters]` glyph and
 /// its dress model, any prop with a mesh its scatter, and each city grid a `district` row
 /// names its buildings.
+/// Returns what draws each of `props`, in their order; `sources` says where the prop and plane
+/// rows sit, which the origins of those name.
 /// Models are read from `packs`; their colours snap to `snap`, the palette the island draws
 /// in, and their modern-look corner colours take `island`'s hues
 /// ([`IslandPalette::recolour`]).
@@ -683,7 +743,8 @@ pub fn apply_prop_assets(
     order: &PackOrder,
     snap: &[(u8, u8, u8); 256],
     island: Option<&IslandPalette>,
-) -> Result<(), LoadError> {
+    sources: &PropSources,
+) -> Result<Vec<(u16, Origin)>, LoadError> {
     let packs = read_packs(assets, order)?;
     let mapping = assets.open_key("prop_assets.toml");
     let file = match assets.text(&mapping)? {
@@ -709,11 +770,23 @@ pub fn apply_prop_assets(
     };
     // Each prop id's `(tris, near)` from `shapes.csv`, read once the first recipe row needs it.
     let mut budgets: Option<HashMap<u16, (u32, u32)>> = None;
+    let mut origins = Vec::with_capacity(props.len());
     for p in props.iter_mut() {
         let resolved = resolve(&packs, p);
         let generated = matches!(resolved, Resolved::Generated);
-        match resolved {
+        let source = sources.props.get(&p.id);
+        let prop_row = || {
+            source.map_or_else(
+                || RowRef {
+                    file: String::new(),
+                    line: None,
+                },
+                |s| s.row.clone(),
+            )
+        };
+        let origin = match resolved {
             Resolved::Generated => {
+                let mut glyph = None;
                 if let Some((row, tokens)) = &letters
                     && let Some(token) = tokens.get(&p.id)
                     && let Some(mesh) = &p.mesh
@@ -721,7 +794,27 @@ pub fn apply_prop_assets(
                     let path = format!("{}/{}", row.dir, letter_file(token));
                     if assets.bytes(&assets.pack_key(&path))?.is_some() {
                         p.mesh = Some(loader.file(&path, mesh.yaw_quarters, None, None, &[])?);
+                        glyph = Some(path);
                     }
+                }
+                // In the order `open_model_shape` picks: a mesh, a sprite, a plane, a flat quad.
+                let generator = source.and_then(|s| s.generator.clone());
+                let plane = p.mesh.is_none() && !p.sprite && p.plane.is_some();
+                let draws = glyph.or(generator).unwrap_or_else(|| {
+                    let kind = if p.sprite {
+                        "sprite"
+                    } else if plane {
+                        "plane"
+                    } else {
+                        "flat quad"
+                    };
+                    kind.to_owned()
+                });
+                Origin {
+                    pack: GENERATED.to_owned(),
+                    row: prop_row(),
+                    via: sources.planes.get(&p.id).filter(|_| plane).cloned(),
+                    draws,
                 }
             }
             Resolved::Table {
@@ -749,6 +842,7 @@ pub fn apply_prop_assets(
                     snap,
                 )?);
                 p.plane = None;
+                table_origin(name, pack, row, &row.models, row.models.join(", "))
             }
             Resolved::Table {
                 name,
@@ -766,6 +860,7 @@ pub fn apply_prop_assets(
                 mesh.keep_orientation = pack.pack.keep_orientation;
                 p.mesh = Some(mesh);
                 p.plane = None;
+                table_origin(name, pack, row, std::slice::from_ref(model), model.clone())
             }
             Resolved::Recipe {
                 name,
@@ -782,12 +877,28 @@ pub fn apply_prop_assets(
                 mesh.keep_orientation = pack.pack.keep_orientation;
                 p.mesh = Some(mesh);
                 p.plane = None;
+                Origin {
+                    pack: name.to_owned(),
+                    row: RowRef {
+                        file: pack.row_key(name, row),
+                        line: row.line,
+                    },
+                    via: None,
+                    draws: format!("recipe {}", row.recipe),
+                }
             }
             Resolved::Floor => {
                 p.mesh = generator_mesh("wireframe");
                 p.plane = None;
+                Origin {
+                    pack: String::new(),
+                    row: prop_row(),
+                    via: None,
+                    draws: "wireframe box".to_owned(),
+                }
             }
-        }
+        };
+        origins.push((p.id, origin));
         let Some(file) = &file else {
             continue;
         };
@@ -825,7 +936,7 @@ pub fn apply_prop_assets(
         }
     }
     let Some(file) = file else {
-        return Ok(());
+        return Ok(origins);
     };
     features.districts = vec![None; features.grids.len()];
     for row in &file.district {
@@ -858,7 +969,7 @@ pub fn apply_prop_assets(
             })
         })
         .transpose()?;
-    Ok(())
+    Ok(origins)
 }
 
 /// `row`'s model built at `p`'s box within `budget` triangles, turned by its `yaw`, each
@@ -902,6 +1013,67 @@ pub(crate) fn build_recipe(
     Ok(snap_recipe_mesh(mesh, row.yaw, snap, island))
 }
 
+/// How far, in palette entries, a Gouraud ramp reaches each side of its face's own entry.
+const RAMP_REACH: u8 = 5;
+
+/// The widest ramp a Gouraud face snapped to palette `index` can shade along, among the entries
+/// of nearly that colour: a palette holds some colours twice, once alone and once inside a ramp.
+fn gouraud_ramp(index: u8, snap: &[(u8, u8, u8); 256]) -> [u8; 2] {
+    let own = snap.get(usize::from(index)).copied().unwrap_or_default();
+    let close = |i: &u8| {
+        let other = snap.get(usize::from(*i)).copied().unwrap_or_default();
+        [(own.0, other.0), (own.1, other.1), (own.2, other.2)]
+            .iter()
+            .all(|&(a, b)| a.abs_diff(b) <= RAMP_TWIN)
+    };
+    (0..=u8::MAX)
+        .take(SNAP_ENTRIES)
+        .filter(close)
+        .map(|i| ramp_around(i, snap))
+        .max_by_key(|&[low, high]| high - low)
+        .unwrap_or([index; 2])
+}
+
+/// The most a channel may differ for two palette entries to count as one colour.
+const RAMP_TWIN: u8 = 8;
+
+/// The ends of the ramp a Gouraud face snapped to palette `index` shades along.
+///
+/// The ramp grows from `index` over neighbouring entries of `snap` while each is a darker (below)
+/// or lighter (above) shade of the face's own colour: a palette's groups are not all even ramps.
+fn ramp_around(index: u8, snap: &[(u8, u8, u8); 256]) -> [u8; 2] {
+    let colour = |i: u8| {
+        let (r, g, b) = snap.get(usize::from(i)).copied().unwrap_or_default();
+        [f32::from(r), f32::from(g), f32::from(b)]
+    };
+    let luma = |[r, g, b]: [f32; 3]| 0.299 * r + 0.587 * g + 0.114 * b;
+    let hue = |c: [f32; 3]| c.map(|v| v / (c[0] + c[1] + c[2]).max(1.0));
+    let own = colour(index);
+    let shade = |i: u8| {
+        let ratio = luma(colour(i)) / luma(own).max(1.0);
+        let drift = hue(colour(i)).into_iter().zip(hue(own));
+        (0.7..=1.35).contains(&ratio) && drift.map(|(a, b)| (a - b).abs()).all(|d| d <= 0.04)
+    };
+    let mut low = index;
+    while let Some(next) = low.checked_sub(1)
+        && index - next <= RAMP_REACH
+        && shade(next)
+        && luma(colour(next)) <= luma(colour(low))
+    {
+        low = next;
+    }
+    let mut high = index;
+    while let Some(next) = high.checked_add(1)
+        && usize::from(next) < SNAP_ENTRIES
+        && next - index <= RAMP_REACH
+        && shade(next)
+        && luma(colour(next)) >= luma(colour(high))
+    {
+        high = next;
+    }
+    [low, high]
+}
+
 /// Snaps `mesh`'s triangles to `snap` and recolours its corner colours to `island`, leaving
 /// night-lit faces and their corner colours untouched.
 fn snap_recipe_mesh(
@@ -911,7 +1083,14 @@ fn snap_recipe_mesh(
     island: Option<&IslandPalette>,
 ) -> OpenModelMesh {
     let mut recoloured = HashMap::new();
-    for ((_, index), colours) in mesh.triangles.iter_mut().zip(&mut mesh.corner_colours) {
+    let mut smooth = mesh.smooth.iter_mut().peekable();
+    for (triangle, ((_, index), colours)) in mesh
+        .triangles
+        .iter_mut()
+        .zip(&mut mesh.corner_colours)
+        .enumerate()
+    {
+        let shaded = smooth.next_if(|s| s.triangle == triangle);
         if stunt_core::world::is_night_face(*index) {
             continue;
         }
@@ -925,6 +1104,9 @@ fn snap_recipe_mesh(
                 ]
             });
         *index = nearest_index_in(mean, snap, 0, SNAP_ENTRIES);
+        if let Some(shaded) = shaded {
+            shaded.ramp = gouraud_ramp(*index, snap);
+        }
         if let Some(island) = island {
             for c in colours.iter_mut() {
                 let (r, g, b) = *recoloured
@@ -1777,7 +1959,7 @@ mod tests {
         crate::packs::pack_names(&assets)
             .expect("pack names")
             .into_iter()
-            .filter(|name| name != crate::packs::GENERATED)
+            .filter(|name| name != GENERATED)
             .map(|name| {
                 let file = crate::packs::read_pack(&assets, &name)
                     .unwrap_or_else(|e| panic!("{name}: {e}"))
@@ -1826,6 +2008,7 @@ mod tests {
             &order.parse()?,
             &MODE_13H_PALETTE,
             None,
+            &PropSources::default(),
         )?;
         Ok(props)
     }
@@ -2067,6 +2250,22 @@ mod tests {
         }
     }
 
+    #[test]
+    fn a_gouraud_ramp_stops_where_the_palette_stops_being_a_shade() {
+        let mut snap = [(0, 0, 0); 256];
+        for (i, v) in [(10, 80), (11, 90), (12, 100), (13, 110), (14, 120)] {
+            snap[i] = (v, v, v / 2);
+        }
+        // Too light at 15, and another hue below 10.
+        snap[15] = (216, 198, 146);
+        snap[9] = (40, 40, 120);
+        assert_eq!(ramp_around(12, &snap), [10, 14]);
+        assert_eq!(ramp_around(10, &snap), [10, 12]);
+        // A lone copy of 12's colour takes 12's ramp.
+        snap[100] = snap[12];
+        assert_eq!(gouraud_ramp(100, &snap), [10, 14]);
+    }
+
     /// The modern look's corner colours keep the texture's own colours, unsnapped (#1950): a
     /// Kenney building holds more distinct corner colours than palette entries it snaps to, and
     /// colours no palette entry has; its corner normals are unit length.
@@ -2228,6 +2427,7 @@ mod tests {
                 &PackOrder::default(),
                 &MODE_13H_PALETTE,
                 None,
+                &PropSources::default(),
             )
             .expect("applies");
             props[0].mesh.clone()
@@ -2729,7 +2929,7 @@ mod tests {
     /// `floor`.
     fn resolved_pack_name<'a>(packs: &'a [crate::packs::Pack], p: &PropOpenModel) -> &'a str {
         match resolve(packs, p) {
-            Resolved::Generated => crate::packs::GENERATED,
+            Resolved::Generated => GENERATED,
             Resolved::Table { name, .. } | Resolved::Recipe { name, .. } => name,
             Resolved::Floor => "floor",
         }
@@ -3010,6 +3210,7 @@ mod tests {
                     &order,
                     &MODE_13H_PALETTE,
                     None,
+                    &PropSources::default(),
                 )
                 .unwrap_or_else(|e| panic!("{id:#06X} {label} apply_prop_assets: {e}"));
                 let loaded = &loaded_props[0];
@@ -3340,6 +3541,7 @@ mod tests {
                     order,
                     &MODE_13H_PALETTE,
                     None,
+                    &PropSources::default(),
                 )
                 .unwrap_or_else(|e| panic!("{id:#06X} {label} apply_prop_assets: {e}"));
                 let loaded = &loaded_props[0];
@@ -3838,6 +4040,7 @@ mod tests {
 
     fn tree_recipe_row() -> RecipeRow {
         RecipeRow {
+            line: None,
             id: 1,
             recipe: "tree".to_owned(),
             seed: Some(7),
@@ -3911,6 +4114,7 @@ mod tests {
     #[test]
     fn night_lit_recipe_faces_skip_snapping_and_recolouring() {
         let row = RecipeRow {
+            line: None,
             id: 1,
             recipe: "test_mixed_night".to_owned(),
             seed: Some(7),
@@ -4020,6 +4224,7 @@ mod tests {
             assert_ne!(width, depth, "the yawed box is genuinely non-square");
             let floor = min[1];
             let row = RecipeRow {
+                line: None,
                 id: 1,
                 recipe: "test_flat_canvas".to_owned(),
                 seed: Some(7),
@@ -4360,5 +4565,129 @@ mod tests {
         let err = compose_masses(&prop, &generator, &[jointed(model)], 1, &MODE_13H_PALETTE)
             .expect_err("jointed replacement rejected");
         assert!(err.to_string().contains("jointed"), "{err}");
+    }
+
+    /// Each winner's origin names its own row: a grouped `ids` row, the pack the order picks, a
+    /// sharded recipe row, a composite, a generator, a plane and the floor.
+    #[test]
+    fn an_origin_names_the_winning_row_and_its_line() {
+        let car = "kenney/Car Kit/Models/GLB format/police.glb";
+        let cave = "kenney/Nature Kit/Models/GLTF format/cliff_cave_stone.glb";
+        // Five lines a row, so the `n`th row's header is on line `5 n + 1`.
+        let prop = |id: u16, extra: &str| {
+            format!(
+                "[[prop]]\nid = {id}\nmin = [-1.0, 0.0, -1.0]\nmax = [1.0, 2.0, 1.0]\n{extra}\n"
+            )
+        };
+        let props = [
+            prop(0x0201, "generator = \"hedge\""),
+            prop(0x0202, ""),
+            prop(0x0203, ""),
+            prop(0x0204, ""),
+            prop(0x0205, ""),
+            prop(0x0206, "plane = \"jet\""),
+            prop(0x0207, ""),
+        ]
+        .concat();
+        let planes = std::fs::read_to_string(
+            crate::test_support::workspace_root().join("data/open/planes.toml"),
+        )
+        .expect("planes");
+        let first = planes.split("[[plane]]").nth(1).expect("a plane row");
+        let planes = format!("# ours\n\n[[plane]]{}", first.replace("0x7F02", "0x0206"));
+        let a = format!(
+            "[[asset]]\nids = [0x0202, 0x0203]\nmodels = [\"{car}\"]\n\n\
+             [[asset]]\nid = 0x0205\nmodels = [\"composite:pair\"]\n\n\
+             [[composite]]\nname = \"pair\"\nplacements = [{{ model = \"{cave}\", \
+             min = [0.0, 0.0, 0.0], max = [1.0, 1.0, 1.0] }}]\n"
+        );
+        let b = format!("# b\n[[asset]]\nid = 0x0202\nmodels = [\"{cave}\"]\n");
+        let source = mem_source(
+            &[
+                (
+                    "open/features.toml",
+                    "[coast]\ncentre = [0, 0]\nradius = 10\n",
+                ),
+                ("open/props.toml", &props),
+                ("open/planes.toml", &planes),
+                ("open/packs/a.toml", &a),
+                ("open/packs/b.toml", &b),
+                (
+                    "open/packs/r/pack.toml",
+                    "[pack]\nkeep_orientation = true\n",
+                ),
+                (
+                    "open/packs/r/tree.toml",
+                    "# one tree\n[[recipe]]\nid = 0x0204\nrecipe = \"tree\"\nparams = { species = \
+                     \"round\", leaf = \"#69781c\", bark = \"#839383\", trunk = 0.2, lobes = 4 }\n",
+                ),
+            ],
+            &[
+                car,
+                cave,
+                "kenney/Car Kit/Models/GLB format/Textures/colormap.png",
+            ],
+        );
+        let load = |order: &str| {
+            crate::island_features::load_open_models(
+                &mem_assets(&source),
+                &order.parse().expect("order"),
+            )
+            .expect("loads")
+        };
+        let at = |file: &str, line: u32| RowRef {
+            file: file.to_owned(),
+            line: Some(line),
+        };
+        let origin = |pack: &str, row: RowRef, via: Option<RowRef>, draws: &str| {
+            Some(Origin {
+                pack: pack.to_owned(),
+                row,
+                via,
+                draws: draws.to_owned(),
+            })
+        };
+        let models = load("a,b,r,generated");
+        for (id, want) in [
+            (
+                0x0201,
+                origin("generated", at("props.toml", 1), None, "hedge"),
+            ),
+            (0x0202, origin("a", at("packs/a.toml", 1), None, car)),
+            (0x0203, origin("a", at("packs/a.toml", 1), None, car)),
+            (
+                0x0204,
+                origin("r", at("packs/r/tree.toml", 2), None, "recipe tree"),
+            ),
+            (
+                0x0205,
+                origin(
+                    "a",
+                    at("packs/a.toml", 5),
+                    Some(at("packs/a.toml", 9)),
+                    "composite:pair",
+                ),
+            ),
+            (
+                0x0206,
+                origin(
+                    "generated",
+                    at("props.toml", 26),
+                    Some(at("planes.toml", 3)),
+                    "plane",
+                ),
+            ),
+            (
+                0x0207,
+                origin("", at("props.toml", 31), None, "wireframe box"),
+            ),
+        ] {
+            assert_eq!(models.origin(id), want, "{id:#06X}");
+        }
+        assert_eq!(
+            load("b,a,r,generated").origin(0x0202),
+            origin("b", at("packs/b.toml", 2), None, cave),
+            "the origin follows the winner"
+        );
     }
 }

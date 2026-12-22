@@ -12,7 +12,6 @@
 0x0218 = 2918
 0x021C = 2949
 0x021D = 2918
-0x0232 = 2918
 0x023A = 2345
 0x023C = 2918
 0x024C = 2918
@@ -22,8 +21,6 @@
 0x025E = 2884
 0x0261 = 2869
 0x0268 = 2345
-0x0293 = 2353
-0x0294 = 2353
 0x0295 = 2918
 0x0296 = 2918
 0x02A2 = 2918
@@ -32,8 +29,6 @@
 0x02B8 = 2918
 0x02C7 = 2819
 0x02D4 = 2918
-0x02EC = 2353
-0x02EE = 2353
 0x02F0 = 2918
 0x02F2 = 2918
 0x0303 = 2918
@@ -46,7 +41,6 @@
 0x036A = 2918
 0x036C = 2918
 0x0373 = 2918
-0x0374 = 2948
 0x0377 = 2918
 0x0380 = 2819
 0x0381 = 2819
@@ -111,7 +105,6 @@
 0x058B = 2918
 0x05A5 = 2949
 0x05A9 = 2918
-0x05AD = 2353
 0x05C4 = 2918
 0x05C9 = 2918
 0x05CE = 2918
@@ -123,7 +116,6 @@
 0x05F4 = 2949
 0x05FA = 2918
 0x063F = 2593
-0x0653 = 2948
 0x0660 = 2918
 0x0662 = 2918
 0x0673 = 2918
@@ -175,10 +167,17 @@
 0x023B = "flat reads right beside the game's shape for the bridge shapes it replaces (#2918)"
 0x024F = "bridge reads right beside the game's shape for the wall shapes it replaces (#2918)"
 0x0250 = "scenery:bridge reads right beside the game's shape for the bridge, ramp shapes it replaces (#2918)"
+0x0293 = "bridge:strip reads right beside the game's shape, a thin flat strip, unlike the deep bridge:deck of the 0x03D8 it replaces (#2353)"
+0x0294 = "bridge:strip reads right beside the game's shape, a thin flat strip, unlike the deep bridge:deck of the 0x03D9 it replaces (#2353)"
+0x02EC = "line reads right beside the game's shape, a sloped cable with four sparse hangers, where the near 0x0276 draws its denser bridge:hangers (#2353)"
+0x02ED = "line reads right beside the game's shape, a sloped cable with four sparse hangers, where the near 0x0277 draws its denser bridge:hangers (#2353)"
+0x02EE = "line reads right beside the game's shape, a sloped cable with four sparse hangers, where the near 0x0278 draws its denser bridge:hangers (#2353)"
 0x02F9 = "flat reads right beside the game's shape for the building, hangar, town_block shapes it replaces (#2918)"
 0x02FA = "scenery:park reads right beside the game's shape for the building, fence, flat, scenery:lawn shapes it replaces (#2918)"
 0x02FE = "flat reads right beside the game's shape for the building shapes it replaces (#2918)"
 0x0302 = "scenery:plant reads right beside the game's shape for the building, dock, scenery:ramp, scenery:slab, town_block shapes it replaces (#2918)"
+0x0304 = "far draws the game's own far shape, the deck's two edges as bare lines (#2353)"
+0x0305 = "far draws the game's own far shape, the deck's two edges as bare lines (#2353)"
 0x0306 = "flat reads right beside the game's shape for the scenery:tower shapes it replaces (#2918)"
 0x0319 = "scenery:lot reads right beside the game's shape for the fence shapes it replaces (#2918)"
 0x031D = "far draws the game's own far shape, two light bays on the same concrete"
@@ -186,7 +185,8 @@
 0x0351 = "harbour reads right beside the game's shape for the hill, scenery:plant shapes it replaces (#2918)"
 0x035D = "scenery:legs reads right beside the game's shape for the monument shapes it replaces (#2918)"
 0x036F = "scenery:blocks reads right beside the game's shape for the barn, building, ground, scenery:crate, scenery:lot, scenery:sign, scenery:tank shapes it replaces (#2918)"
-0x0371 = "scenery:camo reads right beside the game's shape for the flat, scenery:blocks, tree shapes it replaces (#2918)"
+0x0371 = "one flat farmland tile with its farm, standing for the field tiles, trees and farm buildings it replaces (#2948)"
+0x0374 = "the game draws one shade of tan beside the green and no farm this far out, so it drops the lighter fields and farmstead of 0x0371"
 0x0376 = "stadium reads right beside the game's shape for the channel shapes it replaces (#2918)"
 0x0386 = "channel reads right beside the game's shape for the building, flat, stadium shapes it replaces (#2918)"
 0x03D0 = "scenery:truss reads right beside the game's shape for the bridge, flat, tunnel, wires shapes it replaces (#2918)"
@@ -222,6 +222,8 @@
 0x057C = "scenery:lawn reads right beside the game's shape for the building, flat, tree shapes it replaces (#2918)"
 0x0586 = "scenery:lawn reads right beside the game's shape for the flat shapes it replaces (#2918)"
 0x05A3 = "scenery:block reads right beside the game's shape for the building shapes it replaces (one drawn by a kenney model) (#2918)"
+0x05AD = "the game's far shape is one A-frame pole and its cable, which line's power_span draws; the near 0x05B8 it replaces is a lattice pylon (#2353)"
+0x05AF = "the game's far shape is the end pole alone, which line's end_pole draws; the near 0x05AD adds the cable to the next pole (#2353)"
 0x05D2 = "scenery:line reads right beside the game's shape for the scenery:strip shapes it replaces (#2918)"
 0x05D4 = "scenery:line reads right beside the game's shape for the scenery:strip shapes it replaces (#2918)"
 0x065D = "scenery:posts reads right beside the game's shape for the sign shape it replaces (#2918)"

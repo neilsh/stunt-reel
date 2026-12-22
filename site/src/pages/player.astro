@@ -17,6 +17,10 @@ const field = (name: string) => {
 };
 const kitUrl = `${base}kit/${field("key")}`;
 const kitSha256 = field("sha256");
+// The commit the site is built from, which the ?debug inspector links the open-model tables at;
+// empty in a build that does not say (#2280).
+const sha = import.meta.env.PUBLIC_COMMIT_SHA ?? "";
+const revision = /^[0-9a-f]{40}$/.test(sha) ? sha : "";
 // The open-assets zip and its pin, which mise run open-assets writes before the build (#2136),
 // and the lazy packs' zips a film fetches only when it names one of their ids (#2491); a build
 // without them still plays films with their own .ALL.
@@ -93,15 +97,17 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       #frame.steerable { touch-action: none; cursor: grab; }
       #frame.steerable.steering { cursor: grabbing; }
       /* The ?debug inspector (#2249): a dashed box round the picked object's bounding sphere and
-         a panel over the picture's top right corner with its shape id, archive line, role and
-         island placement count. Hidden without ?debug. */
+         a panel over the picture's top right corner with its shape id, archive line, role,
+         island placement count, film count and open-model row (#2280). Hidden without ?debug. */
       #pick-box { position: absolute; border: 2px dashed #ff0; box-shadow: 0 0 0 1px rgb(0 0 0 / 70%); pointer-events: none; }
-      #inspector { position: absolute; right: 8px; top: 8px; min-width: 190px; padding: 8px 10px; background: rgb(16 16 24 / 88%); border: 1px solid #556; border-radius: 4px; font-size: 12px; }
+      #inspector { position: absolute; right: 8px; top: 8px; min-width: 190px; max-width: min(380px, calc(100% - 32px)); overflow-wrap: anywhere; padding: 8px 10px; background: rgb(16 16 24 / 88%); border: 1px solid #556; border-radius: 4px; font-size: 12px; }
       #inspector h2 { font-size: 12px; margin: 0 0 6px; color: #aaa; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
       #inspector dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; margin: 0 0 8px; }
       #inspector dt { color: #999; }
       #inspector dd { margin: 0; font-family: ui-monospace, monospace; }
       #inspector button { font-size: 12px; }
+      #inspector a { color: #9cf; }
+      #inspector a:not([href]) { color: inherit; }
       #frame.inspecting { cursor: crosshair; }
       #frame.inspecting.steerable { cursor: grab; }
       #frame.inspecting.steerable.steering { cursor: grabbing; }
@@ -136,7 +142,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
       footer p { margin: 2px 0; }
     </style>
   </head>
-  <body data-kit-url={kitUrl} data-kit-sha256={kitSha256} data-catalogue-url={catalogueUrl} data-open-url={openUrl} data-open-sha256={openSha256} data-open-lazy={openLazy} data-open-order={openOrder} data-open-packs={openPacks} data-remote-base="">
+  <body data-kit-url={kitUrl} data-kit-sha256={kitSha256} data-catalogue-url={catalogueUrl} data-open-url={openUrl} data-open-sha256={openSha256} data-open-lazy={openLazy} data-open-order={openOrder} data-open-packs={openPacks} data-remote-base="" data-revision={revision}>
     <main id="player">
     <header>
       <h1>Stunt Reel film player</h1>
@@ -206,6 +212,10 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
         <dt>Archive</dt><dd id="inspect-archive"></dd>
         <dt>Role</dt><dd id="inspect-role"></dd>
         <dt>Island placements</dt><dd id="inspect-placements"></dd>
+        <dt>Films creating this id</dt><dd id="inspect-films"></dd>
+        <dt>Open model</dt><dd id="inspect-model"></dd>
+        <dt>Model row</dt><dd><a id="inspect-row" target="_blank" rel="noopener"></a></dd>
+        <dt id="inspect-via-term" hidden>Leads to</dt><dd id="inspect-via-value" hidden><a id="inspect-via" target="_blank" rel="noopener"></a></dd>
       </dl>
       <button id="inspect-copy" type="button">Copy id</button> <button id="inspect-close" type="button">Close</button>
     </aside></div></div>
@@ -249,7 +259,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
         Free flies: drag to look, <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> move, <kbd>Q</kbd> and <kbd>E</kbd> go down and up, <kbd>Shift</kbd> is faster, and the wheel or a two-finger pinch moves forward and back.</p>
       <p>The marks above the seek bar show the film's camera cuts, explosions (a crash shows as one) and titles; hover for the time, click to jump there.
         The keys <kbd>←</kbd> and <kbd>→</kbd> pause and step one tick (a fiftieth of a second); <kbd>,</kbd> and <kbd>.</kbd> jump to the previous and next camera cut.</p>
-      <p>Add <code>?debug</code> to the address to inspect: click an object to box it and see its shape id, archive item, role and how many times the island places it; the box is its bounding sphere's, so a pick is coarse where objects overlap.</p>
+      <p>Add <code>?debug</code> to the address to inspect: click an object to box it and see its shape id, archive item, role, how many times the island places it, how many catalogued films create it and which open-model row draws it; the box is its bounding sphere's, so a pick is coarse where objects overlap.</p>
       <p>Press <kbd>f</kbd> or use the Fullscreen button to fill the screen.</p>
       <p>Press <kbd>g</kbd> (or open the page with <code>?fps</code>) for a small frame-rate readout in the picture's corner; it is off by default and also fills <code>window.playerStats.fps</code>.</p>
       <p>Your own files: drop a film's <code>.FLM</code>, with its <code>.ALL</code> if it has one, on the picture, or use Your files to open a folder holding your copy of the game, or films with their <code>.ALL</code>s; they stay in your browser and nothing is uploaded.
@@ -259,6 +269,7 @@ const catalogueUrl = `${base}films/${catalogueFile().file}.json`;
         Shapes switches between whichever of these a film can take.
         The island comes from the free <em>Stunt Island</em> demo's <code>PLAYONE.EXE</code>, which the page downloads.</p>
       <p>Sound: press Sound to hear a film's own sound effects and music, from its <code>.ALL</code> archive, at the film's cue times; speed and pitch follow the playback speed, where the original plays sound only at normal speed.
+        A film with no <code>.ALL</code>, such as a community film from the library, plays the stock effects and music it cues from your game folder once you open it with Your files; a sound from a user's own bank stays silent.
         A seek starts the song that would be playing where it would be.
         The music is our version of the game's AdLib driver on an emulated chip.
         The demo's CTRY and INTRO films have music and no effects, since their archives keep no digital samples; drop a film built with digital sound to hear effects.</p>
