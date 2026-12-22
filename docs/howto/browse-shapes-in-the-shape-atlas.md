@@ -45,5 +45,5 @@ Each shape has `<ID>.html` and the card `<ID>.png`, the same content as one pict
 
 A rerun compares `shape-views --hash-only` hashes of each lane with the last run's, and draws what differs.
 A frame is drawn again when the game or current lane's hashes, or its catalogued film, tick, box or pixel count, differ.
-The hashes cover each vertex's position, normal, palette index, flags and scenery class, the triangle indices and nodes, and the island palette the open models snap to.
-Pass `--redraw` after any other change, such as renderer code, textures, the modern look's colors and smooth normals, sprites, or another shape in a film frame.
+The hashes cover each vertex's position, normal, palette index, flags except the pre-shaded one, and scenery class, the triangle indices and nodes, and the island palette the open models snap to.
+Pass `--redraw` after any other change, such as renderer code, textures, the pre-shaded flag, the modern look's colors and smooth normals, sprites, or another shape in a film frame.
