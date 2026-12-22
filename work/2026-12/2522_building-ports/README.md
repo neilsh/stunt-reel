@@ -2,7 +2,7 @@
 title: "Open models: 30 hangars, churches and barns draw the wrong building or look"
 started: 2026-12-19
 issue: 2522
-outcome: "Landed in PR 2874: all 31 checklist ids and 0x4074 draw from `building` recipe rows with five far versions, `church` and `barn:open` are deleted, and the final blind grade passed 34 of 37 with three waivers"
+outcome: "Landed in PR 2874: all 31 checklist ids and 0x4074 draw from `building` recipe rows with seven far versions, `church` and `barn:open` are deleted, and the final blind grade passed 37 of 39 with two waivers"
 ---
 
 # Open models: 30 hangars, churches and barns draw the wrong building or look
@@ -114,8 +114,9 @@ No other row's mesh changed.
 `church` and `barn:open` are gone from `open_model_gen`, with the ten rows rebound by the table above and the `0x4074` sand3d row and model deleted.
 
 The third grade flagged `0x059F` as `too-close`, which only Neil could waive, so its roof, turret and door changed before the fourth.
-The fourth round, a fresh Opus `sheet-grader` over all 37 changed ids, graded 34 `ok`.
-The three waivers and their reasons are in the PR body.
+The review then found that `0x0603` and `0x0605` had not followed their near rows.
+The fifth and final round, a fresh Opus `sheet-grader` over all 39 changed ids, graded 37 `ok`.
+The two waivers and their reasons are in the PR body.
 
 ## Earlier checks
 
