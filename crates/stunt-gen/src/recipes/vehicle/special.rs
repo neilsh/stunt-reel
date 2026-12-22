@@ -848,12 +848,14 @@ fn spoked_wheels(cx: &Cx, z: f32, radius: f32) -> Vec<Model> {
     pieces
 }
 
-/// A twelve-sided saucer disc with a dome, standing on its lower disc; no wheels.
+/// A saucer disc standing on its lower disc; no wheels.
 ///
-/// With `fins` the hull narrows to the middle of the box so the tip fins and guns reach the box edges.
+/// The hull is twelve-sided.
+/// With `fins` it is sixteen-sided with a chrome rim, and narrows so the tip fins and guns reach
+/// the box edges.
 pub(super) fn saucer(cx: &Cx) -> Vec<Model> {
     let finned = cx.has(Feature::Fins);
-    let dodecagon = |top_radius: f32| PrismSpec {
+    let hull_prism = |top_radius: f32| PrismSpec {
         sides: if finned { 16 } else { 12 },
         top_radius,
         phase_radians: std::f32::consts::PI / 12.0,
@@ -871,7 +873,7 @@ pub(super) fn saucer(cx: &Cx) -> Vec<Model> {
     let sz = |t: f32| lerp(hz, t);
     let mut disc = Model::new();
     disc.add(
-        prism(dodecagon(0.85)).fit_box(cx.at(hx, [0.0, 0.14], hz)),
+        prism(hull_prism(0.85)).fit_box(cx.at(hx, [0.0, 0.14], hz)),
         shade(cx.paint, 0.25),
         Look::Flat,
     );
@@ -879,7 +881,7 @@ pub(super) fn saucer(cx: &Cx) -> Vec<Model> {
     if finned {
         let mut rim = Model::new();
         rim.add(
-            prism(dodecagon(1.0)).fit_box(cx.at(hx, [0.13, 0.16], hz)),
+            prism(hull_prism(1.0)).fit_box(cx.at(hx, [0.13, 0.16], hz)),
             swatch::CHROME,
             Look::Flat,
         );
@@ -887,7 +889,7 @@ pub(super) fn saucer(cx: &Cx) -> Vec<Model> {
     }
     let mut hull = Model::new();
     hull.add(
-        prism(dodecagon(0.70)).fit_box(cx.at(
+        prism(hull_prism(0.70)).fit_box(cx.at(
             [sx(0.10), sx(0.90)],
             [0.14, 0.30],
             [sz(0.10), sz(0.90)],

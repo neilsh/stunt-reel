@@ -81,9 +81,9 @@ pub enum Kind {
     Motorcycle,
     /// A platform cart with a push handle at its tail.
     Cart,
-    /// A circus cage wagon, open between its bars, under a canopy.
+    /// A carved circus cage wagon, barred all round.
     CageWagon,
-    /// A twelve-sided flying saucer standing on its lower disc.
+    /// A flying saucer standing on its lower disc.
     Saucer,
 }
 
@@ -182,7 +182,7 @@ pub enum Feature {
     HighWing,
     /// Yellow lamps on a saucer.
     Lights,
-    /// An alien pilot inside a saucer's dome.
+    /// An alien pilot seated on top of a saucer.
     Pilot,
     /// Stub wings with upright tip fins, twin guns and twin thrusters on a saucer.
     Fins,
@@ -784,7 +784,6 @@ mod tests {
                 r#"{ kind = "locomotive", paint = "silver", trim = "navy", features = ["wedge_cab"] }"#,
             ),
             recipe_case("slate-box-car", r#"{ kind = "box_car", paint = "slate" }"#),
-            recipe_case("khaki-box-car", r#"{ kind = "box_car", paint = "khaki" }"#),
             recipe_case(
                 "ribbed-box-car",
                 r#"{ kind = "box_car", paint = "blue", features = ["ribs"] }"#,
@@ -842,14 +841,17 @@ mod tests {
                 "grey-coach",
                 r#"{ kind = "coach", paint = "grey", trim = "tan" }"#,
             ),
-            recipe_case("olive-box-car", r#"{ kind = "box_car", paint = "olive" }"#),
+            recipe_case(
+                "olive-box-car",
+                r#"{ kind = "box_car", paint = "olive", features = ["ribs"] }"#,
+            ),
             recipe_case(
                 "missile-box-car",
-                r#"{ kind = "box_car", paint = "olive", features = ["missile"] }"#,
+                r#"{ kind = "box_car", paint = "olive", features = ["ribs", "missile"] }"#,
             ),
             recipe_case(
                 "chopper",
-                r#"{ kind = "motorcycle", paint = "black", features = ["rider"] }"#,
+                r#"{ kind = "motorcycle", paint = "red", features = ["rider"] }"#,
             ),
             recipe_case(
                 "pilot-saucer",
