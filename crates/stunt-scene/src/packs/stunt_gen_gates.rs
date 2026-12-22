@@ -267,9 +267,11 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
             }
             seen.push(*corner);
             let index = snap_index(corner.map(f32::from), &snap);
-            // Rock in the slate greys (144-159) takes the modern look's blue steel shine.
-            let slate = row.recipe == "canyon" && (144..=159).contains(&index);
-            if blue.contains(&index) || slate {
+            // A darkened film palette draws rock in the rust ramp (129-135) red at some light,
+            // and in the slate greys (144-159) blue-grey.
+            let off_rock = row.recipe == "canyon"
+                && ((129..=135).contains(&index) || (144..=159).contains(&index));
+            if blue.contains(&index) || off_rock {
                 snapped_blue.push(format!(
                     "prop {:#06X} colour #{:02x}{:02x}{:02x} snaps to blue-snap entry {index}",
                     prop.id, corner[0], corner[1], corner[2]
