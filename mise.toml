@@ -1020,6 +1020,12 @@ depends = ["ensure"]
 run = "cargo run --release --locked -p stunt-cli --bin stuntreel -- shape-boxes --box-only"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
+[tasks.palette-swatch]
+description = "[re] Print the nearest permitted classic palette index and colour (not the island palette) for each --rgb R,G,B (mise run palette-swatch -- --rgb R,G,B [--rgb ...])"
+depends = ["ensure"]
+run = "cargo run --release --locked -p stunt-cli --bin stuntreel -- palette-nearest"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
 [tasks.test-corpus]
 depends = ["ensure"]
 description = "[gate] Run the Rust tests that read the game files, which test-rust skips (opt-in; corpus is gitignored)"

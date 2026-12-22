@@ -785,3 +785,8 @@ fn after_help_lists_xmidi_catalogue() {
 fn after_help_lists_sound_catalogue() {
     assert!(after_help().contains("stuntreel sound-catalogue"));
 }
+
+#[test]
+fn after_help_lists_palette_nearest() {
+    assert!(after_help().contains("stuntreel palette-nearest"));
+}
