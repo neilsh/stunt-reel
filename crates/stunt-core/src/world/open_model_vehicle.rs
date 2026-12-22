@@ -32,15 +32,9 @@ pub const VEHICLE_KINDS: &[&str] = &[
     "winged_missile",
     "bomb",
     "warship",
-    "liner",
-    "tanker_ship",
     "carrier",
     "submarine",
-    "sailboat",
     "tall_ship",
-    "rowboat",
-    "tugboat",
-    "riverboat",
     "landing_craft",
     "hovercraft",
     "locomotive",
@@ -189,15 +183,9 @@ pub(super) fn vehicle_mesh(name: &str) -> Option<OpenModelMesh> {
         "winged_missile" => winged_missile(mesh, p),
         "bomb" => missile(mesh, p, 0.36, Axis::Z),
         "warship" => warship(mesh, p),
-        "liner" => liner(mesh, p),
-        "tanker_ship" => tanker_ship(mesh, p),
         "carrier" => carrier(mesh, p),
         "submarine" => submarine(mesh, p),
-        "sailboat" => sailboat(mesh, p),
         "tall_ship" => tall_ship(mesh, p),
-        "rowboat" => hull(mesh, 1.0, p, BROWN),
-        "tugboat" => tugboat(mesh, p),
-        "riverboat" => riverboat(mesh, p),
         "landing_craft" => landing_craft(mesh, p),
         "hovercraft" => hovercraft(mesh, p),
         "locomotive" => locomotive(mesh, p),
@@ -623,24 +611,6 @@ fn warship(mesh: &mut OpenModelMesh, p: Paint) {
     }
 }
 
-/// The ocean liner: a dark hull, white decks and red funnels.
-fn liner(mesh: &mut OpenModelMesh, p: Paint) {
-    hull(mesh, 0.45, p, WHITE);
-    cuboid(mesh, [0.12, 0.45, 0.12], [0.88, 0.72, 0.78], WHITE);
-    cuboid(mesh, [0.18, 0.72, 0.18], [0.82, 0.82, 0.7], WHITE);
-    for z in [0.32, 0.5] {
-        prism(mesh, (0.5, z), 0.08, 0.82, 1.0, 8, RED);
-    }
-}
-
-/// The oil tanker: a long low hull with its bridge and funnel at the stern.
-fn tanker_ship(mesh: &mut OpenModelMesh, p: Paint) {
-    hull(mesh, 0.5, p, GREY);
-    cuboid(mesh, [0.2, 0.5, 0.03], [0.8, 0.85, 0.16], WHITE);
-    prism(mesh, (0.5, 0.06), 0.05, 0.85, 1.0, 8, DARK);
-    cuboid(mesh, [0.47, 0.5, 0.2], [0.53, 0.56, 0.92], GREY);
-}
-
 /// The aircraft carrier: a hull under a full-width flight deck and an island to starboard.
 fn carrier(mesh: &mut OpenModelMesh, p: Paint) {
     hull(mesh, 0.45, p, p);
@@ -664,13 +634,6 @@ fn submarine(mesh: &mut OpenModelMesh, p: Paint) {
     cuboid(mesh, [0.2, 0.28, 0.0], [0.8, 0.32, 0.06], p);
 }
 
-/// The sailboat: a small hull, a mast and a white sail.
-fn sailboat(mesh: &mut OpenModelMesh, p: Paint) {
-    hull(mesh, 0.18, p, BROWN);
-    prism(mesh, (0.5, 0.58), 0.015, 0.18, 1.0, 6, DARK);
-    cuboid(mesh, [0.49, 0.24, 0.2], [0.51, 0.95, 0.56], WHITE);
-}
-
 /// The square-rigger: a wooden hull, three masts and their sails.
 fn tall_ship(mesh: &mut OpenModelMesh, p: Paint) {
     hull(mesh, 0.28, p, BROWN);
@@ -686,25 +649,6 @@ fn tall_ship(mesh: &mut OpenModelMesh, p: Paint) {
             );
         }
     }
-}
-
-/// The tugboat: a deep hull, a tall wheelhouse and a funnel.
-fn tugboat(mesh: &mut OpenModelMesh, p: Paint) {
-    hull(mesh, 0.4, p, BROWN);
-    cuboid(mesh, [0.25, 0.4, 0.35], [0.75, 0.72, 0.7], WHITE);
-    cuboid(mesh, [0.28, 0.72, 0.5], [0.72, 0.85, 0.68], GLASS);
-    prism(mesh, (0.5, 0.42), 0.07, 0.72, 1.0, 8, RED);
-}
-
-/// The paddle steamer: a shallow hull, two decks, twin stacks and a stern wheel.
-fn riverboat(mesh: &mut OpenModelMesh, p: Paint) {
-    hull(mesh, 0.2, p, WHITE);
-    cuboid(mesh, [0.1, 0.2, 0.1], [0.9, 0.45, 0.8], WHITE);
-    cuboid(mesh, [0.18, 0.45, 0.25], [0.82, 0.62, 0.72], WHITE);
-    for x in [0.38, 0.62] {
-        prism(mesh, (x, 0.7), 0.04, 0.45, 1.0, 6, DARK);
-    }
-    cuboid(mesh, [0.2, 0.05, 0.0], [0.8, 0.5, 0.08], RED);
 }
 
 /// The landing craft: a box hull with high walls and a bow ramp.

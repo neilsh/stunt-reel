@@ -62,45 +62,5 @@ id = 0x4098
 models = ["sand3d/glb/4098.glb"]
 
 [[asset]]
-id = 0x4132
-models = ["sand3d/glb/4132.glb"]
-
-[[asset]]
-id = 0x413B
-models = ["sand3d/glb/413b.glb"]
-
-[[asset]]
-id = 0x413E
-models = ["sand3d/glb/413e.glb"]
-
-[[asset]]
 id = 0x4145
 models = ["sand3d/glb/4145.glb"]
-
-[[asset]]
-id = 0x414C
-models = ["sand3d/glb/414c.glb"]
-
-[[asset]]
-id = 0x414D
-models = ["sand3d/glb/414d.glb"]
-
-[[asset]]
-id = 0x414E
-models = ["sand3d/glb/414e.glb"]
-
-[[asset]]
-id = 0x4153
-models = ["sand3d/glb/4153.glb"]
-
-[[asset]]
-id = 0x4154
-models = ["sand3d/glb/4154.glb"]
-
-[[asset]]
-id = 0x415F
-models = ["sand3d/glb/415f.glb"]
-
-[[asset]]
-id = 0x4162
-models = ["sand3d/glb/4162.glb"]

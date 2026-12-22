@@ -1,6 +1,6 @@
 # Write a sand3d family template
 
-A family is one template, `assets/packs/sand3d/templates/<family>.py`, drawing every prop id of one kind (cars, towers, boats), and one rows file, `assets/packs/sand3d/rows/<family>.toml`, naming each id and its parameters.
+A family is one template, `assets/packs/sand3d/templates/<family>.py`, drawing every prop id of one kind, and one rows file, `assets/packs/sand3d/rows/<family>.toml`, naming each id and its parameters.
 This guide takes you from a family's ids to a merged pull request; [Bake the sand3d pack](bake-the-sand3d-pack.md) covers the bake itself, and [`templates/car.py`](../../assets/packs/sand3d/templates/car.py) is the worked example.
 
 ## 1. What you are making
@@ -28,7 +28,8 @@ Those lines become your styles and parameters.
 Draft every row by kind and box: name what the object is, pick its pieces' kinds and place them by eye in fractions of the box, and choose each colour by eye from the sheet.
 Never measure a value off the game shape's faces or vertices (an `export-gltf` face dump, a face colour copied, a fraction read off faces): see [Open models § Provenance](../open-models/provenance.md).
 When the ids share no handful of styles (the tower lots: plazas, wedge towers, gravestones, tents), copy `tower` instead: each row lists its pieces, and the template draws each kind of piece into its box (`tower` also shares out the budget its other pieces leave among its shafts' windows).
-The committed tower and boat rows were drafted from face dumps before this rule, which NOTICE.md records; do not copy that method.
+The committed tower rows' earlier face-dump provenance is recorded in NOTICE.md.
+The old boat rows were drafted from face dumps before this rule, but have since been removed; do not copy that method.
 
 ## 3. Pick a reference template
 
@@ -38,9 +39,9 @@ Copy the structure of the template nearest yours:
 |---|---|
 | `car` | build styles as tables of side-view outlines; wheels; optional extras (stripe, camouflage, emblem, roof items) |
 | `tower` | add kinds of piece of your own (`tower`, a windowed shaft with a lobby and roof kit; `tower_plan`, a shaped shaft banded with windows) to the shared lot pieces, and share what the row's other pieces leave of the budget among them, spending it on detail in a fixed order |
-| `boat` | draw a family of a few kinds as a table of pieces per kind (each a box in fractions and a colour role), so a row names its kind and colours; a lofted hull in bands of colour, deckhouses, sails, spars |
 
-The head function is the table of contents ([guidelines](https://github.com/Sandflow-ai/sand3d/blob/main/docs/guidelines.md) §1): it asserts its enum params, cuts the box, calls one function per sub-assembly and returns an `s3d.assembly` (`car` turns it with `s3d.transform`, since its styles face +Y); `tower` and `boat` instead loop over pieces (the row's, or its kind's), drawing each into its box.
+The retired sand3d boat template is not a reference for a new family; new vessel rows use the [`stunt-gen` vessel recipe](../../crates/stunt-gen/src/recipes/vessel/mod.rs).
+The head function is the table of contents ([guidelines](https://github.com/Sandflow-ai/sand3d/blob/main/docs/guidelines.md) §1): it asserts its enum params, cuts the box, calls one function per sub-assembly and returns an `s3d.assembly` (`car` turns it with `s3d.transform`, since its styles face +Y); `tower` loops over each row's pieces and draws each into its box.
 Keep a template short: a style is a row of numbers in a table, not a new branch of code; `car.py`, with nine styles and four optional extras, runs to about 330 lines.
 
 ## 4. The parts library
@@ -62,7 +63,6 @@ walls = box.inset(dx=10, dy=10)  # shrunk each side; dz comes off the top only
 | `gable`, `hip`, `pyramid`, `flat_parapet` (`roof`) | roofs |
 | `window_band`, `pane_grid` (`window`) | glass slabs on a box's faces |
 | `door` (`door`) | a slab on one face |
-| `hull`, `deckhouse`, `junk_sail`, `spar` (`hull`) | a hull lofted from a pointed plan outline, its bow at -Y, one solid per band of colour (such as bottom, topsides and deck); walls with a window band and a roof; a battened sail; a square rod between two points, its corners clamped into a box (an oar, a gun barrel) |
 | `piece`, `fraction`, `check`, `cost` (`lot`) | a row's piece of a given kind (block, roofs, sheds, round, cone, mound, outlined `plan`, `side_x`, `side_y`) in its box in fractions, its checks and its rough triangle cost |
 
 Every part takes `colour=` (a swatch name or `#rrggbb`) and builds inside its box; `block`, `cylinder_in`, `cone_in` and the roofs fill it exactly, and `prism` fills each axis its outline spans from 0 to 1, so a template's size flows from L, W and H alone.
@@ -135,7 +135,7 @@ The pull request posts, as PNGs in its project thread and never committed: the f
 - Open models draw in the island palette, so a drafted colour can land on another hue: see [Open models § Colour](../open-models/README.md#colour) and check each new colour on the sheet.
 - A 16-triangle ringed ball cannot take lumps: pushing its corners out makes shards; turn each ball instead, so neighbouring lobes do not line up into a square plan (found building the `stunt-gen` `tree` recipe, which now draws the trees, #2449).
 - A game shape's box can reach past what its sheet shows, to lines the game draws (an aerial, a wire): `0x06B8`'s solid part stops at half its height, so its row adds a thin mast to the top; place each piece against the box.
-- A parameter named like a part you import (`boat`'s `hull` colour beside `parts.hull.hull`) hides the part inside the head function: import the part under another name.
+- Do not give a parameter the same name as an imported part; alias the import so the parameter does not hide the part inside the head function.
 - A stripe, emblem or lamp must stay inside the box: inset the body it sits on (`car.py` narrows the body to `body_w` for its stripes and camouflage, and shortens it by `LAMP` at each end for its lamps).
 
 ## 12. Worked example: `car`

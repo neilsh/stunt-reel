@@ -19,4 +19,5 @@ pub mod signboard;
 pub mod stadium;
 pub mod tree;
 pub mod vehicle;
+pub mod vessel;
 pub mod wall;
