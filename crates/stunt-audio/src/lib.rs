@@ -113,10 +113,10 @@ pub fn render_song(
     if !played {
         return Vec::new();
     }
-    for _ in 0..u64::from(TAIL_SECONDS) * u64::from(rate) {
-        if !chip.any_active() {
-            break;
-        }
+    // Counted from the song's end, not from the end of its last interval.
+    let longest = u64::from(song.end_tick) * u64::from(rate) / u64::from(TICKS_PER_SECOND)
+        + u64::from(TAIL_SECONDS) * u64::from(rate);
+    while (pcm.len() as u64) < longest && chip.any_active() {
         pcm.push(sample(&mut chip));
     }
     pcm

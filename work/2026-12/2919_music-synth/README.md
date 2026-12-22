@@ -2,7 +2,7 @@
 title: "Nothing turns a film's XMIDI songs into sound"
 started: 2026-12-21
 issue: 2919
-outcome: ""
+outcome: "stunt-audio and `stuntreel music-wav` write the same OPL2 registers as DRIVER3.BIN for every .XMA, .XMP and .XMM song (PR 2927)."
 ---
 
 # Nothing turns a film's XMIDI songs into sound

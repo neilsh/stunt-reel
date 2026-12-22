@@ -160,6 +160,14 @@ fn a_song_renders_its_length_plus_a_short_tail() {
 }
 
 #[test]
+fn a_note_outlasting_the_song_is_cut_after_the_longest_tail() {
+    // A note of 200 intervals (`0x81 0x48`) in a song that ends at interval 120.
+    let events = [0x91, 69, 100, 0x81, 0x48, 120];
+    let pcm = render_song(&song(&events), &bank(), 100, 48_000);
+    assert_eq!(pcm.len(), (1 + TAIL_SECONDS as usize) * 48_000);
+}
+
+#[test]
 fn channels_play_their_default_programs_without_a_program_change() {
     for (channel, &program) in (1u8..).zip(DEFAULT_PROGRAMS.iter()) {
         let events = [note(channel, 69, 100, 10).as_slice(), &[20]].concat();

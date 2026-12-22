@@ -6,6 +6,9 @@ use stunt_core::xmidi::{Event, XmidiSong};
 use crate::driver::Driver;
 
 /// Notes the driver can hold at once; a further one takes the first place.
+///
+/// With all 32 held, the original's scan (`DRIVER3` `0x2DD5`) differs from ours when the
+/// last place's note ends, and can leave the others ringing; no shipped song is affected.
 const HELD_NOTES: usize = 32;
 
 /// XMIDI's own controllers, which the driver handles itself and never passes to the synth:
