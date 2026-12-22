@@ -9,7 +9,7 @@
 use core::ops::Range;
 
 use stunt_core::contracts::{EmissiveMaterial, WindowMode};
-use stunt_core::world::{MeshJoint, NIGHT_FACE_ENTRIES, OpenModelMesh};
+use stunt_core::world::{MeshJoint, NIGHT_FACE_ENTRIES, OpenModelMesh, SmoothTriangle};
 
 use crate::recipe::Budget;
 use crate::solid::{Face, Solid, bounds, dot, facet, unit};
@@ -50,6 +50,8 @@ pub enum Look {
     Flat,
     /// The solid's own smooth normals on its smooth faces, one colour.
     Smooth,
+    /// As [`Self::Smooth`], and Mode 13h shades the smooth faces too, as Gouraud polygons.
+    Gouraud,
     /// Normals leaning to the canopy's, and corners darker low and inside it.
     Canopy(Canopy),
     /// Facet normals, and corners darker low and inside the canopy.
@@ -864,7 +866,7 @@ fn emit(solid: &Solid, rgb: [u8; 3], look: Look, mesh: &mut OpenModelMesh) {
             Look::Flat | Look::FlatShaded(_) | Look::Emissive(_) | Look::Windows(_) => {
                 (0, [flat; 3])
             }
-            Look::Smooth => (0, vertex_normals),
+            Look::Smooth | Look::Gouraud => (0, vertex_normals),
             Look::Canopy(c) => {
                 let mut n = [[0.0; 3]; 3];
                 for (k, p) in corners.iter().enumerate() {
@@ -888,11 +890,22 @@ fn emit(solid: &Solid, rgb: [u8; 3], look: Look, mesh: &mut OpenModelMesh) {
         };
         let colours = match look {
             Look::Canopy(c) | Look::FlatShaded(c) => corners.map(|p| shaded(rgb, p, c)),
-            Look::Flat | Look::Smooth | Look::NightLit | Look::Emissive(_) | Look::Windows(_) => {
-                [rgb; 3]
-            }
+            Look::Flat
+            | Look::Smooth
+            | Look::Gouraud
+            | Look::NightLit
+            | Look::Emissive(_)
+            | Look::Windows(_) => [rgb; 3],
         };
         emit_face(mesh, corners, paint, colours, normals);
+        if look == Look::Gouraud && face.smooth {
+            // The pack loader sets the ramp once it has snapped the face to the palette.
+            mesh.smooth.push(SmoothTriangle {
+                triangle: mesh.triangles.len().saturating_sub(1),
+                normals,
+                ramp: [paint; 2],
+            });
+        }
         let material = match look {
             Look::Emissive(material) => Some(material),
             Look::Windows(window) if flat[1].abs() <= UPRIGHT_COS => Some(EmissiveMaterial {
