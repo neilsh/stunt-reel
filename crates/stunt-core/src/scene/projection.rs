@@ -198,17 +198,17 @@ impl GateView {
 
 /// Which of the world's [`GateNode`]s a camera leaves open on one frame.
 #[derive(Debug, Default)]
-pub(crate) struct OpenGates(Vec<bool>);
+pub(super) struct OpenGates(Vec<bool>);
 
 impl OpenGates {
     /// The nodes of `nodes` open under `view`.
-    pub(crate) fn new(view: &GateView, nodes: &[GateNode]) -> Self {
+    pub(super) fn new(view: &GateView, nodes: &[GateNode]) -> Self {
         Self(open_nodes(nodes, |gate| view.holds(gate)))
     }
 
     /// Whether the branch at `node` is open; [`GateNode::ROOT`] always is, and a node past the
     /// tree never is.
-    pub(crate) fn is_open(&self, node: u32) -> bool {
+    pub(super) fn is_open(&self, node: u32) -> bool {
         node == GateNode::ROOT || self.0.get(node as usize).copied().unwrap_or(false)
     }
 }
