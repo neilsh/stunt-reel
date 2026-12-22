@@ -5,6 +5,8 @@ use crate::parts::body::{Section, body, cab};
 use crate::parts::paint::Paint;
 use crate::parts::wheel::axle;
 use crate::prelude::*;
+use crate::profile::Profile;
+use crate::solid::{Axis, Caps, Solid};
 
 /// The sedan's pieces in budget order: body first, lamps last.
 ///
@@ -393,7 +395,7 @@ fn slice_sections(sections: &[Section], from: f32, to: f32) -> Vec<Section> {
     cut(from).into_iter().chain(inner).chain(cut(to)).collect()
 }
 
-/// White door and rear pillars up a patrol sedan's glass cabin.
+/// Door and rear pillars in the paint up a patrol sedan's glass cabin.
 fn patrol_pillars(cx: &Cx) -> Vec<Model> {
     let mut pillars = Vec::new();
     for (low, high) in [(0.075, 0.14), (0.925, 0.86)] {
@@ -409,6 +411,85 @@ fn patrol_pillars(cx: &Cx) -> Vec<Model> {
         }
     }
     pillars
+}
+
+/// Length shares where a patrol wagon's painted front door begins and ends.
+const WAGON_DOOR: [f32; 2] = [0.48, 0.71];
+
+/// The lower body through `sections`: one loft in the paint, or for a patrol wagon the paint
+/// above the belt line and, below it, the trim everywhere but the front door.
+fn wagon_shell(cx: &Cx, sections: &[Section]) -> Vec<Model> {
+    let (Some(first), Some(last)) = (sections.first(), sections.last()) else {
+        return Vec::new();
+    };
+    if !cx.is_patrol() {
+        return vec![body(cx.b, sections, cx.paint)];
+    }
+    let upper: Vec<Section> = sections
+        .iter()
+        .map(|s| Section {
+            y0: s.belt,
+            bottom: s.shoulder,
+            belt: f32::midpoint(s.belt, s.y1),
+            shoulder: f32::midpoint(s.shoulder, s.top),
+            ..*s
+        })
+        .collect();
+    let lower: Vec<Section> = sections
+        .iter()
+        .map(|s| Section {
+            y1: s.belt,
+            top: s.shoulder,
+            belt: f32::midpoint(s.y0, s.belt),
+            shoulder: f32::midpoint(s.bottom, s.shoulder),
+            ..*s
+        })
+        .collect();
+    let [rear, front] = WAGON_DOOR;
+    let mut pieces = vec![body(cx.b, &upper, cx.paint)];
+    for (from, to, colour) in [
+        (first.at, rear, cx.trim),
+        (rear, front, cx.paint),
+        (front, last.at, cx.trim),
+    ] {
+        pieces.push(body(cx.b, &slice_sections(&lower, from, to), colour));
+    }
+    pieces
+}
+
+/// A seven-pointed star badge, blue on a gold rim and without lettering, on each front door.
+fn patrol_badges(cx: &Cx) -> Vec<Model> {
+    let [_, height, _] = cx.b.size();
+    let [_, y, z] = cx.pt(0.0, 0.36, 0.595);
+    let mut badges = Model::new();
+    for (radius, colour, spans) in [
+        (
+            0.17,
+            Paint::Ochre.colour(),
+            [[0.004, 0.012], [0.988, 0.996]],
+        ),
+        (0.13, swatch::DARK_BLUE, [[0.0, 0.008], [0.992, 1.0]]),
+    ] {
+        let points: Vec<[f32; 2]> = (0..14u8)
+            .map(|i| {
+                let r = radius * height * if i % 2 == 0 { 1.0 } else { 0.55 };
+                let (sin, cos) = (f32::from(i) * std::f32::consts::PI / 7.0).sin_cos();
+                [y + r * cos, z + r * sin]
+            })
+            .collect();
+        let Ok(star) = Profile::poly(&points) else {
+            continue;
+        };
+        for [x0, x1] in spans {
+            let span = cx.pt(x0, 0.0, 0.0)[0]..cx.pt(x1, 0.0, 0.0)[0];
+            if let Ok(solid) = Solid::extrude(&star, Axis::X, span, Caps::Both) {
+                badges.add(solid, colour, Look::Flat);
+            }
+        }
+    }
+    // Any near-level blue edge would otherwise draw as water.
+    badges.ground(GroundKind::Plain, |c| c == swatch::DARK_BLUE.0);
+    vec![badges]
 }
 
 /// A police roof light bar: a black base under a blue lamp, a white centre and a red lamp, with
@@ -442,7 +523,7 @@ fn roof_light_bar(cx: &Cx, y0: f32, z0: f32) -> Model {
 
 /// A sedan body with a longer, flat-roofed cabin and roof rails.
 pub(super) fn wagon(cx: &Cx) -> Vec<Model> {
-    let mut pieces = lower_shell(
+    let mut pieces = wagon_shell(
         cx,
         &[
             Section {
@@ -545,7 +626,13 @@ pub(super) fn wagon(cx: &Cx) -> Vec<Model> {
         swatch::GLASS,
     ));
     for x in [[0.065, 0.09], [0.91, 0.935]] {
-        for z in [[0.11, 0.27], [0.30, 0.46], [0.49, 0.64]] {
+        // A patrol wagon has one long pane behind its front-door window.
+        let panes: &[[f32; 2]] = if cx.is_patrol() {
+            &[[0.14, 0.46], [0.50, 0.64]]
+        } else {
+            &[[0.11, 0.27], [0.30, 0.46], [0.49, 0.64]]
+        };
+        for &z in panes {
             pieces.push(box_piece(cx, x, [0.56, 0.73], z, swatch::GLASS));
         }
     }
@@ -558,6 +645,9 @@ pub(super) fn wagon(cx: &Cx) -> Vec<Model> {
             6,
             swatch::BLACK,
         ));
+    }
+    if cx.is_patrol() {
+        pieces.extend(patrol_badges(cx));
     }
     if cx.light_bar {
         pieces.push(roof_light_bar(cx, 0.82, 0.33));
