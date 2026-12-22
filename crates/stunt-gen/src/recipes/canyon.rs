@@ -22,7 +22,7 @@ pub enum Kind {
     Quartered,
     /// Two long mesas with a zigzag gorge between them.
     TwinRidge,
-    /// Two buttes, one with a falling tail, joined over a gap by a haunched stone arch.
+    /// Two buttes, one with a falling tail, joined over a gap by a natural rock arch.
     NaturalBridge,
 }
 
@@ -57,20 +57,19 @@ impl Recipe for Canyon {
 #[derive(Clone, Copy, Debug)]
 struct Cut(f32, [f32; 4], f32);
 
+/// One section through an arch, square to its curve: the `p` and height of its top edge, the `p`
+/// and height of its underside, then the `q` of its front and back edges on top and below.
+#[derive(Clone, Copy, Debug)]
+struct Rib([f32; 2], [f32; 2], [f32; 2], [f32; 2]);
+
 /// One piece of a tile, in shares of its box.
 #[derive(Clone, Copy, Debug)]
 enum Piece {
     /// A flat-topped rock mass through its cuts, from the lowest `q` to the highest.
     Mesa(&'static [Cut]),
-    /// A haunched stone arch along `p` across the gap from `from` to `to` at `q`, `half` of the
-    /// box's `q` side either side: a level deck, a sloped haunch at each end and a jamb against
-    /// each wall down to the ground.
-    Span {
-        from: f32,
-        to: f32,
-        q: f32,
-        half: f32,
-    },
+    /// A worn rock arch through its ribs, from the lowest `p` to the highest. The first and last
+    /// rib stand inside the rock either side, so the arch has no ends.
+    Arch(&'static [Rib]),
 }
 
 /// The pieces of `kind`.
@@ -155,12 +154,49 @@ const fn pieces(kind: Kind) -> &'static [Piece] {
                 Cut(0.82, [0.70, 0.76, 0.90, 0.99], 1.00),
                 Cut(0.94, [0.78, 0.83, 0.88, 0.93], 1.00),
             ]),
-            Piece::Span {
-                from: 0.52,
-                to: 0.69,
-                q: 0.65,
-                half: 0.028,
-            },
+            // The arch: thinnest off the middle, and swelling into both buttes.
+            Piece::Arch(&[
+                Rib([0.480, 1.00], [0.500, 0.00], [0.588, 0.735], [0.600, 0.715]),
+                Rib([0.524, 1.00], [0.534, 0.34], [0.604, 0.708], [0.612, 0.692]),
+                Rib(
+                    [0.546, 0.955],
+                    [0.546, 0.62],
+                    [0.626, 0.688],
+                    [0.622, 0.684],
+                ),
+                Rib(
+                    [0.572, 0.975],
+                    [0.560, 0.80],
+                    [0.618, 0.676],
+                    [0.634, 0.672],
+                ),
+                Rib(
+                    [0.604, 0.925],
+                    [0.600, 0.87],
+                    [0.636, 0.680],
+                    [0.640, 0.668],
+                ),
+                Rib(
+                    [0.634, 0.940],
+                    [0.630, 0.85],
+                    [0.630, 0.676],
+                    [0.636, 0.674],
+                ),
+                Rib(
+                    [0.656, 0.965],
+                    [0.652, 0.79],
+                    [0.616, 0.690],
+                    [0.630, 0.680],
+                ),
+                Rib(
+                    [0.672, 0.955],
+                    [0.668, 0.54],
+                    [0.622, 0.704],
+                    [0.620, 0.692],
+                ),
+                Rib([0.690, 1.00], [0.676, 0.26], [0.602, 0.716], [0.612, 0.704]),
+                Rib([0.745, 1.00], [0.715, 0.00], [0.594, 0.730], [0.606, 0.716]),
+            ]),
         ],
     }
 }
@@ -200,20 +236,13 @@ const WALL: [Colour; 4] = [
 ];
 /// Every level top: the darkest olive that is not slate at dusk.
 const TOP: Colour = Colour::hex(0x70_6c_40);
-/// The bridge's stone, a warm taupe in its own shade: the island draws any truer grey blue.
-const BRIDGE: Colour = Colour::hex(0xbc_93_6f);
 /// The lowest top that is level enough for [`TOP`], as a share of the box height.
 const LEVEL: f32 = 0.7;
 
-/// The bridge's deck top, its underside and its haunches' feet, as shares of the box height.
-const DECK_TOP: f32 = 0.955;
-const DECK_UNDER: f32 = 0.915;
-const HAUNCH_FOOT: f32 = 0.84;
-/// How far a haunch runs along the deck, a jamb stands into the gap and a jamb is buried in its
-/// wall, as shares of the box's `p` side.
-const HAUNCH_RUN: f32 = 0.045;
-const JAMB: f32 = 0.016;
-const BURIED: f32 = 0.05;
+/// The most the seed moves an arch's edge along `q`, as a share of the box's side.
+const EDGE_JITTER: f32 = 0.004;
+/// How much darker the facets along an arch's underside are, on the scale of [`TONE_JITTER`].
+const UNDERCUT: f32 = 0.5;
 
 /// The [`WALL`] tone of a face whose cosine to the sun in plan is `cosine`.
 fn wall_tone(cosine: f32) -> Colour {
@@ -231,40 +260,53 @@ impl Piece {
     fn model(self, b: Box3, rng: &mut Rng) -> Model {
         match self {
             Self::Mesa(cuts) => mesa(b, cuts, rng),
-            Self::Span { from, to, q, half } => arch(b, [from, to], q, half),
+            Self::Arch(ribs) => arch(b, ribs, rng),
         }
     }
 }
 
-/// The haunched arch across the gap between the shares `ends` of `p`, at `q`.
-fn arch(b: Box3, [from, to]: [f32; 2], q: f32, half: f32) -> Model {
-    // The elevation as (p, height) shares, once round from the deck's `from` end.
-    let outline = [
-        [from - BURIED, DECK_TOP],
-        [to + BURIED, DECK_TOP],
-        [to + BURIED, 0.0],
-        [to - JAMB, 0.0],
-        [to - JAMB, HAUNCH_FOOT],
-        [to - JAMB - HAUNCH_RUN, DECK_UNDER],
-        [from + JAMB + HAUNCH_RUN, DECK_UNDER],
-        [from + JAMB, HAUNCH_FOOT],
-        [from + JAMB, 0.0],
-        [from - BURIED, 0.0],
-    ];
-    let points: Vec<[f32; 2]> = outline
-        .iter()
-        .map(|&[p, t]| {
-            let [x, y, _] = point(b, p, q, t);
-            [x, y]
-        })
-        .collect();
-    let span = point(b, from, q - half, 0.0)[2]..point(b, from, q + half, 0.0)[2];
+/// The arch through `ribs`: a caprock top that runs on from the mesas' own, faceted sides and an
+/// underside in shaded rock.
+fn arch(b: Box3, ribs: &[Rib], rng: &mut Rng) -> Model {
     let mut model = Model::new();
-    if let Ok(profile) = Profile::poly(&points)
-        && let Ok(solid) = Solid::extrude(&profile, Axis::Z, span, Caps::Both)
-    {
-        model.add(solid, BRIDGE, Look::Flat);
+    let edges: Vec<[Column; 2]> = ribs
+        .iter()
+        .map(
+            |&Rib([top_p, top], [low_p, low], [front, back], [low_front, low_back])| {
+                [[low_front, front], [low_back, back]].map(|side| {
+                    let [q_low, q_top] = side.map(|q| q + rng.range(-EDGE_JITTER, EDGE_JITTER));
+                    [point(b, low_p, q_low, low), point(b, top_p, q_top, top)]
+                })
+            },
+        )
+        .collect();
+    for (i, pair) in edges.windows(2).enumerate() {
+        let &[[front0, back0], [front1, back1]] = pair else {
+            continue;
+        };
+        for ([low0, top0], [low1, top1], out) in [(front0, front1, -1.0), (back0, back1, 1.0)] {
+            // The diagonals alternate, so the facets do not all lean one way.
+            let halves = if i % 2 == 0 {
+                [[low0, low1, top0], [low1, top1, top0]]
+            } else {
+                [[low0, low1, top1], [low0, top1, top0]]
+            };
+            for (corners, shade) in halves.into_iter().zip([UNDERCUT, 0.0]) {
+                rock(corners, [0.0, 0.0, out], shade, rng, &mut model);
+            }
+        }
+        let ring = [front0, front1, back1, back0];
+        for (ring, out, tones) in [
+            (ring.map(|[_, top]| top), 1.0, [TOP; 2]),
+            (ring.map(|[low, _]| low), -1.0, [WALL[2], WALL[3]]),
+        ] {
+            let [a, c, d, e] = ring;
+            for (corners, tone) in [[a, c, d], [a, d, e]].into_iter().zip(tones) {
+                model.add(facing(&corners, [0.0, out, 0.0]), tone, Look::Flat);
+            }
+        }
     }
+    model.ground(GroundKind::Plain, |colour| colour == TOP.0);
     model
 }
 
@@ -375,13 +417,19 @@ fn wall([start, middle, end]: [Column; 3], rng: &mut Rng, model: &mut Model) {
     let knee = between(knee, between(low, next_low, 0.5), rng.range(0.0, KNEE_OUT));
     let ring = [low, mid_low, next_low, next_high, mid_high, high];
     for (&a, &c) in ring.iter().zip(ring.iter().cycle().skip(1)) {
-        let normal = facet([knee, a, c]);
-        let side = if dot(normal, out) < 0.0 { -1.0 } else { 1.0 };
-        let along = normal[0].hypot(normal[2]).max(f32::EPSILON);
-        let cosine = side * (normal[0] * SUN[0] + normal[2] * SUN[1]) / along;
-        let tone = wall_tone(cosine * 0.5 + rng.range(-TONE_JITTER, TONE_JITTER));
-        model.add(facing(&[knee, a, c], out), tone, Look::Flat);
+        rock([knee, a, c], out, 0.0, rng, model);
     }
+}
+
+/// Adds one facet of bare rock that faces `out`, in the [`WALL`] tone its lie to the sun gives,
+/// `shade` darker on the scale of [`TONE_JITTER`].
+fn rock(corners: [[f32; 3]; 3], out: [f32; 3], shade: f32, rng: &mut Rng, model: &mut Model) {
+    let normal = facet(corners);
+    let side = if dot(normal, out) < 0.0 { -1.0 } else { 1.0 };
+    let along = normal[0].hypot(normal[2]).max(f32::EPSILON);
+    let cosine = side * (normal[0] * SUN[0] + normal[2] * SUN[1]) / along;
+    let tone = wall_tone(cosine * 0.5 - shade + rng.range(-TONE_JITTER, TONE_JITTER));
+    model.add(facing(&corners, out), tone, Look::Flat);
 }
 
 #[cfg(test)]
@@ -585,6 +633,73 @@ mod tests {
             under.iter().all(|&t| !(0.05..0.80).contains(&t)),
             "something stands under the span: {under:?}"
         );
+    }
+
+    /// The gap between the two buttes at the bridge, as shares of `p`.
+    const GAP: [f32; 2] = [0.52, 0.69];
+
+    /// The bridge's underside and top at the share `s` of the way over its gap, at `q`; `None`
+    /// where `q` lies off the bridge.
+    fn bridge_at(tris: &[[[f32; 3]; 3]], s: f32, q: f32) -> Option<[f32; 2]> {
+        let heights = heights_at(tris, GAP[0] + s * (GAP[1] - GAP[0]), q);
+        let low = heights.iter().copied().reduce(f32::min)?;
+        Some([low, heights.into_iter().fold(low, f32::max)])
+    }
+
+    #[test]
+    fn films_can_fly_under_the_natural_bridge() {
+        for seed in [1, 7, 0x0499] {
+            let tris = triangles(Kind::NaturalBridge, seed);
+            for i in 0..=20u16 {
+                let s = 0.25 + f32::from(i) / 40.0;
+                for j in 0..=40u16 {
+                    let q = 0.55 + f32::from(j) / 200.0;
+                    if let Some([under, _]) = bridge_at(&tris, s, q) {
+                        assert!(under >= 0.75, "rock hangs to {under} at {s}, {q}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn the_natural_bridge_is_a_worn_arch_not_a_beam() {
+        for seed in [1, 7, 0x0499] {
+            let tris = triangles(Kind::NaturalBridge, seed);
+            let at = |s| bridge_at(&tris, s, 0.655).expect("the bridge crosses its gap");
+            let spans: Vec<[f32; 2]> = (2..=18u16).map(|i| at(f32::from(i) / 20.0)).collect();
+            let thick = |[under, top]: [f32; 2]| top - under;
+            let thinnest = spans.iter().copied().map(thick).fold(1.0, f32::min);
+            let (Some(&left), Some(&right)) = (spans.first(), spans.last()) else {
+                panic!("no spans");
+            };
+            for end in [left, right] {
+                assert!(
+                    thick(end) > 4.0 * thinnest,
+                    "{end:?} does not swell from {thinnest}"
+                );
+            }
+            // Curved all the way: no two neighbouring stretches of the underside are level.
+            let unders = [0.1, 0.25, 0.5, 0.75, 0.9].map(|s| at(s)[0]);
+            for (a, b) in unders.iter().zip(unders.iter().skip(1)) {
+                assert!((a - b).abs() > 0.03, "level at {unders:?}");
+            }
+            let tops = spans.iter().map(|&[_, top]| top);
+            let (low, high) = tops.fold((1.0, 0.0), |(low, high): (f32, f32), top| {
+                (low.min(top), high.max(top))
+            });
+            assert!(high - low > 0.03, "the top is ruled: {low} to {high}");
+            // Ragged in plan: wide at the buttes and narrow between them.
+            let width = |s| {
+                let on = (0..200u16)
+                    .filter(|&j| bridge_at(&tris, s, 0.55 + f32::from(j) / 1000.0).is_some());
+                on.count()
+            };
+            let waist = width(0.5);
+            for s in [0.1, 0.9] {
+                assert!(width(s) * 2 > waist * 3, "{} at {s}, {waist}", width(s));
+            }
+        }
     }
 
     #[test]
