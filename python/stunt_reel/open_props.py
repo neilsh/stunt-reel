@@ -28,7 +28,7 @@ GROUPS: dict[str, str] = {
     "actors": "vault and actor shapes that are no vehicle or letter: eggs, birds, the camera rig, plates, spheres",
     "actors-building": "the actors' building rows, split out when actors outgrew 24 KiB",
     "actors-flat": "the actors' flat ground and fill rows, split out when actors outgrew 24 KiB",
-    "actors-dock": "the actors' dock and pier rows, split out when actors outgrew 24 KiB",
+    "actors-dock": "the actors' dock rows, split out when actors outgrew 24 KiB",
     "actors-scenery": "the actors' one-off scenery rows (#2121), split out when actors outgrew 24 KiB",
     "actors-letters": "the block letters and symbols, drawn by letter generators",
     "actors-ramp": "the actors' ramp rows, split out when actors outgrew 24 KiB",
