@@ -1636,7 +1636,7 @@ mod tests {
         );
     }
 
-    /// The `params` the far rows took from their near rows (#2930) that no list above holds.
+    /// The changed far rows' `params` (#2930) that no list above holds.
     const FAR_ROWS: [&str; 14] = [
         r#"{ kind = "big_box", style = "modern" }"#,
         r#"{ kind = "big_box", style = "modern", features = ["roof_sign"] }"#,
