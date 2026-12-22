@@ -1171,12 +1171,12 @@ pub(super) fn sp_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
 pub(super) fn towed_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, trim) = colours(p);
     let rod_radius = 0.035 * b.width().min(b.height());
-    let wheel = Wheel::for_detail(0.16 * b.height(), 0.13 * b.width(), 0.52, site.detail());
+    let wheel = Wheel::for_detail(0.21 * b.height(), 0.13 * b.width(), 0.52, site.detail());
     m.try_add(
         budget,
         wheel::axle(b, 0.33, wheel, swatch::TYRE, trim.darker(0.18)),
     );
-    if let Some(carriage) = share_box(b, [0.40, 0.27, 0.28], [0.60, 0.37, 0.63]) {
+    if let Some(carriage) = share_box(b, [0.30, 0.27, 0.28], [0.70, 0.37, 0.63]) {
         add_box(m, budget, carriage, trim.darker(0.18));
     }
     for x in [0.37, 0.63] {
@@ -1212,20 +1212,16 @@ pub(super) fn towed_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
         },
     );
     if has(p, Feature::Shield) {
-        for (lo, hi, inset) in [
-            (
-                [0.12, 0.34, 0.44],
-                [0.36, 0.60, 0.55],
-                [0.0, 0.12, 0.0, 0.08],
-            ),
-            (
-                [0.64, 0.34, 0.44],
-                [0.88, 0.60, 0.55],
-                [0.12, 0.0, 0.08, 0.0],
-            ),
-        ] {
-            tapered_box(m, budget, b, [lo, hi], inset, paint.darker(0.2), true);
-        }
+        // One wide shield over the breech, its front face sloped back.
+        tapered_box(
+            m,
+            budget,
+            b,
+            [[0.24, 0.33, 0.44], [0.76, 0.62, 0.55]],
+            [0.16, 0.16, 0.0, 0.32],
+            paint.darker(0.2),
+            true,
+        );
     }
 }
 
@@ -1356,10 +1352,7 @@ pub(super) fn catapult_base(p: &Params, site: &Site, b: Box3, budget: &mut Budge
     let frame = if p.paint == Paint::Black { IRON } else { frame };
     let wheel = Wheel::for_detail(0.30 * b.height(), 0.11 * b.width(), 0.5, site.detail());
     for z in [0.17, 0.83] {
-        m.try_add(
-            budget,
-            wheel::axle(b, z, wheel, swatch::BLACK, wood.darker(0.15)),
-        );
+        m.try_add(budget, wheel::axle(b, z, wheel, wood.darker(0.38), wood));
     }
     if let Some(deck) = share_box(b, [0.20, 0.22, 0.02], [0.80, 0.34, 0.84]) {
         add_box(m, budget, deck, frame);
