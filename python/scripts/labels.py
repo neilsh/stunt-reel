@@ -242,7 +242,7 @@ CATALOG: tuple[LabelSpec, ...] = (
     LabelSpec(
         AREA_TOOLING,
         AREA_COLOR,
-        "gate.py, CI, mise.toml, worktrees, cloud setup, PR and doc scripts",
+        "gate.py, CI, mise.toml, mise-tasks/, worktrees, cloud setup, PR and doc scripts",
     ),
     LabelSpec(
         AREA_DOCS,
