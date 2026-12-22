@@ -6,7 +6,7 @@ import json
 import struct
 lazy from pathlib import Path
 
-import exe_scene
+import gvpoly_stream as cli
 
 from stunt_reel.gvpoly_stream import Polygon, decode_record
 
@@ -68,7 +68,7 @@ def test_cli_groups_by_es(tmp_path: Path, capsys) -> None:  # type: ignore[no-un
     ]
     path = tmp_path / "g.jsonl"
     path.write_text("".join(json.dumps(r) + "\n" for r in rows), encoding="utf-8")
-    assert exe_scene.main(["polygons", str(path)]) == 0
+    assert cli.main([str(path)]) == 0
     out = capsys.readouterr().out
     assert "6B71: 2 polygons" in out
     assert "6BC2: 1 polygons" in out
@@ -81,7 +81,7 @@ def test_cli_reports_records_the_forty_byte_capture_cut_short(tmp_path: Path, ca
     path = tmp_path / "g.jsonl"
     path.write_text(json.dumps(big) + "\n", encoding="utf-8")
 
-    assert exe_scene.main(["polygons", str(path)]) == 0
+    assert cli.main([str(path)]) == 0
 
     out = capsys.readouterr().out
     assert "skipped 1 record(s)" in out
@@ -93,5 +93,5 @@ def test_cli_counts_a_record_hit_twice_once(tmp_path: Path, capsys) -> None:  # 
     again = hit(0x6B71, 0x000E, 0x171C, G168, record(0xC4, [1, 2], 0x1241))
     path = tmp_path / "g.jsonl"
     path.write_text(json.dumps(again) + "\n" + json.dumps(again) + "\n", encoding="utf-8")
-    assert exe_scene.main(["polygons", str(path)]) == 0
+    assert cli.main([str(path)]) == 0
     assert "6B71: 1 polygons; 0xc4 x1" in capsys.readouterr().out

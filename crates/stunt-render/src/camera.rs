@@ -11,7 +11,7 @@ use std::mem::offset_of;
 use glam::{DMat4, DVec3, Mat4, Vec3, camera::rh};
 use stunt_core::contracts::trajectory::{CameraTransform, PLAYONE_FOV_Y_DEGREES};
 use stunt_core::contracts::{
-    Activation, DrawWords, MATERIAL_SLOTS, MaterialTable, RegisterTape, WindowMode,
+    Activation, DrawWords, GroundKind, MATERIAL_SLOTS, MaterialTable, RegisterTape, WindowMode,
 };
 use stunt_core::scene::ViewCamera;
 use stunt_core::sod::ShadeLight;
@@ -1142,7 +1142,8 @@ impl CameraController {
 }
 
 /// One slot of `FaceMaterials` (`mode13h.wgsl`): the linear light a face adds, times its strength,
-/// then `[1 when it always glows, 1 for a window grid and 2 for a pane, 0, 0]`.
+/// then `[1 when it always glows, 1 for a window grid and 2 for a pane, the ground kind, 0]`,
+/// the kind 0 (by colour) to 5 (water) in the order of [`GroundKind`].
 type GpuMaterial = [[f32; 4]; 2];
 
 /// `table` as `mode13h.wgsl`'s `FaceMaterials` holds it, the slots past its end dark.
@@ -1159,7 +1160,15 @@ fn gpu_materials(table: &MaterialTable) -> [GpuMaterial; MATERIAL_SLOTS] {
             WindowMode::Grid => 1.0,
             WindowMode::Glass => 2.0,
         };
-        *slot = [[r, g, b, 0.0], [always, window, 0.0, 0.0]];
+        let ground = match m.ground {
+            GroundKind::ByColour => 0.0,
+            GroundKind::Plain => 1.0,
+            GroundKind::Grass => 2.0,
+            GroundKind::Sand => 3.0,
+            GroundKind::Tarmac => 4.0,
+            GroundKind::Water => 5.0,
+        };
+        *slot = [[r, g, b, 0.0], [always, window, ground, 0.0]];
     }
     slots
 }
@@ -2182,12 +2191,18 @@ mod tests {
             strength: 2.0,
             activation: Activation::Always,
             window: WindowMode::Grid,
+            ground: GroundKind::Water,
         });
         let slots = gpu_materials(&table);
         assert_eq!(size_of_val(&slots), 4096, "the WGSL array's size");
-        let window = |w: f32| [[0.0; 4], [0.0, w, 0.0, 0.0]];
-        assert_eq!(slots[..3], [window(0.0), window(1.0), window(2.0)]);
-        assert_eq!(slots[3], [[1.0, 0.5, 0.0, 0.0], [1.0, 1.0, 0.0, 0.0]]);
-        assert!(slots[4..].iter().all(|s| *s == window(0.0)));
+        let unlit = |window: f32, ground: f32| [[0.0; 4], [0.0, window, ground, 0.0]];
+        let built_in: Vec<_> = [(0.0, 0.0), (1.0, 0.0), (2.0, 0.0)]
+            .into_iter()
+            .chain((1..=5u8).map(|g| (0.0, f32::from(g))))
+            .map(|(window, ground)| unlit(window, ground))
+            .collect();
+        assert_eq!(slots[..8], built_in[..]);
+        assert_eq!(slots[8], [[1.0, 0.5, 0.0, 0.0], [1.0, 1.0, 5.0, 0.0]]);
+        assert!(slots[9..].iter().all(|s| *s == unlit(0.0, 0.0)));
     }
 }

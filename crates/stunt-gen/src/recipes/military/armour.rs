@@ -115,7 +115,8 @@ pub(super) fn humvee(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
             ),
         );
         // Side windows: small proud glass boxes on the cabin's slanted sides, in a blue-grey rather
-        // than the screen's blue, since a level blue face (the boxes' tops) draws as water.
+        // than the screen's blue, since an unmarked level blue face (the boxes' tops) draws as
+        // water.
         for glass in [
             share_box(b, [0.88, 0.62, 0.34], [0.905, 0.78, 0.66]),
             share_box(b, [0.095, 0.62, 0.34], [0.12, 0.78, 0.66]),

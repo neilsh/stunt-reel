@@ -53,6 +53,8 @@ The sky, actors and the planes are unchanged; of walls, only the upright prop fa
 
 Surface detail gives the ground a material chosen by the lit base colour's family (`ground_material` in `mode13h.wgsl`), as a colour multiplier applied before the fog mix, so distance fades it.
 It takes the terrain layer and a prop facet turned within about 18 degrees of straight up (`abs(normal.y) > 0.95`), which includes roofs and flat-topped props; water facets take the water detail instead (below).
+A face whose `MaterialTable` slot names a ground kind (`GroundKind`) takes it instead of the colour's family: grass, sand and tarmac take the green, warm and grey patterns below whatever the colour, plain takes none, and water takes the water detail.
+`stunt-gen` recipes name kinds ([ground](open-models/README.md#ground)); the game's shapes, `.glb` pack models and every other open model name none.
 
 - Green (grass, fields): hue patches of about 160 m between yellow-green and blue-green at unchanged luma, a brightness swell with them, clumps of about 6 m and a fine speckle.
 - Warm (sand, dirt): wind ripples of 1.3 m, warped, with dune-scale shading of about 70 m and a speckle.
@@ -82,7 +84,8 @@ The windows are static, so a tick renders the same every time.
 ### Water ripples, glint and sky reflection
 
 On water surface detail draws moving ripples and a sun glint instead (`modern_detail`).
-Water is the ocean, plus any terrain or prop facet within about 18 degrees of level (`abs(normal.y) > 0.95`) drawn in a water entry (`water_index`), so rivers and lakes take it; a blue flat roof would too, though none showed in a sample of 17 frames across the seven reference films.
+Water is the ocean, plus any terrain or prop facet within about 18 degrees of level (`abs(normal.y) > 0.95`) whose ground kind is water, or that names no kind and is drawn in a water entry (`water_index`), so rivers and lakes take it.
+A blue flat roof that names no kind takes it too, though none showed in a sample of 17 frames across the seven reference films.
 A water entry is one of the deep-blue ramp 136-143, or an entry from 200 whose unlit colour is in the blue family (`water_colour`: blue over red by more than 0.08 and not under green), as the sky-water ramp from 208 is.
 Entries below 200 are judged by index because the open-model island's palette gives every grey a blue cast: by colour, its roads and asphalt (which snap to the slate greys, 144-159) drew as water (#2469).
 The ripples are three octaves of the same noise as a height field over the world's x and z, cells of 11 m, 4 m and 1.5 m, each drifting in its own direction at 0.4 to 1 m a second; each octave fades out by cell size as the ground materials do, and their slope tilts the water's normal.

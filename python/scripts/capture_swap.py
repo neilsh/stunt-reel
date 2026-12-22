@@ -7,7 +7,7 @@ make that capture the film's one, its directory is swapped in here under the sto
 :func:`stunt_reel.references.capture_digest`, so a rejected candidate can be swapped back. The
 run directory is copied, not moved, so the run is left as it was.
 
-Usage: ``mise run capture-swap -- vault-ctry <run dir>``. It prints the swap-back command.
+Usage: ``mise run capture:pin -- swap vault-ctry <run dir>``. It prints the swap-back command.
 """
 
 from __future__ import annotations
@@ -62,7 +62,7 @@ def main(argv: Sequence[str] | None = None, root: Path | None = None) -> int:
         print("no capture was replaced, so none was kept aside")
     else:
         print(f"the replaced capture is kept at {kept[0]}")
-        print(f"to swap it back: mise run capture-swap -- {slug} {kept[0]}")
+        print(f"to swap it back: mise run capture:pin -- swap {slug} {kept[0]}")
     return 0
 
 

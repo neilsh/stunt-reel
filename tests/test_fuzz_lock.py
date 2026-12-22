@@ -15,6 +15,8 @@ from typing import Any
 
 import pytest
 
+from stunt_reel import mise_tasks
+
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = ROOT / "python" / "scripts"
 if str(SCRIPTS_DIR) not in sys.path:
@@ -78,7 +80,7 @@ def test_a_failed_refresh_keeps_the_old_lockfile(workspace: Path) -> None:
 
 
 def test_the_deny_task_checks_both_graphs_locked() -> None:
-    tasks: dict[str, Any] = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    tasks: dict[str, Any] = mise_tasks.load()
     assert tasks["deny"]["run"] == [
         "cargo deny --locked check",
         "python python/scripts/fuzz_lock.py --check",

@@ -12,10 +12,11 @@ import re
 import shlex
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 
 import pytest
+
+from stunt_reel import mise_tasks
 
 ROOT = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = ROOT / "python" / "scripts"
@@ -31,7 +32,7 @@ OUTPUTS = {
 
 
 def _first_command(task: str) -> list[str]:
-    tasks = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    tasks = mise_tasks.load()
     argv = shlex.split(tasks[task]["run"][0])
     assert argv[0] == "python"
     return [sys.executable, *argv[1:]]
@@ -92,6 +93,6 @@ def test_cov_merge_names_every_part_of_the_coverage_matrix() -> None:
     match = re.search(r"part: \[([^\]]+)\]", job)
     assert match is not None, "the coverage job must have a part matrix"
     parts = [p.strip().strip('"').split("/")[0] for p in match.group(1).split(",")]
-    tasks = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    tasks = mise_tasks.load()
     argv = shlex.split(tasks["cov-merge"]["run"])
     assert argv[3:] == [f"target/coverage/lcov-part-{k}.info" for k in parts]

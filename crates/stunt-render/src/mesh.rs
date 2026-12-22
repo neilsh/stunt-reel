@@ -344,6 +344,19 @@ pub(crate) struct UnbakedSlices {
     pub(crate) slices: Vec<(GpuMeshSlice, u32)>,
 }
 
+impl UnbakedSlices {
+    /// The bytes of the outlines and slices held.
+    pub(crate) fn bytes(&self) -> usize {
+        self.outlines
+            .iter()
+            .map(|outline| size_of_val(&**outline))
+            .fold(
+                size_of_val(&*self.outlines).saturating_add(size_of_val(&*self.slices)),
+                usize::saturating_add,
+            )
+    }
+}
+
 /// GPU-resident representation of a transpiled `SodModelIr`.
 #[derive(Debug)]
 pub(crate) struct GpuModel {
@@ -530,6 +543,18 @@ impl GpuModel {
         outlined: fn(&SodVertex) -> bool,
     ) -> (Self, Vec<u32>, UnbakedSlices) {
         Self::plan(ir, Some(outlined), unbaked)
+    }
+
+    /// The bytes of the nodes held, their names and child lists included; the device buffers
+    /// are not counted.
+    pub(crate) fn node_bytes(&self) -> usize {
+        self.nodes
+            .iter()
+            .map(|node| node.name.len().saturating_add(size_of_val(&*node.children)))
+            .fold(
+                size_of_val(&*self.nodes).saturating_add(size_of_val(&*self.root_nodes)),
+                usize::saturating_add,
+            )
     }
 
     /// Whether any vertex the model can draw may land inside `view_proj`'s view frustum, by

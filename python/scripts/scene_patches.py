@@ -30,9 +30,9 @@ from stunt_reel.dataroot import data_path_arg, read_data_file_or_report
 PLACED_SHOWN = 16
 
 
-def parse_args(argv: list[str] | None = None, prog: str | None = None) -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("image", type=Path, help="unpacked PLAYONE.EXE load image")
     parser.add_argument("map_bin", type=Path, help="MAP.BIN to compare against")
     parser.add_argument(
@@ -200,9 +200,9 @@ def run(args: argparse.Namespace) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None, prog: str | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Entry point."""
-    return run(parse_args(argv, prog))
+    return run(parse_args(argv))
 
 
 if __name__ == "__main__":

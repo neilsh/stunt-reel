@@ -545,8 +545,8 @@ def restore_route(slug: str) -> str:
     beside = BENCH_RECAPTURE.format(slug=slug)
     return (
         f"recapture it with --out {beside}, set {capture_store.META_FILE}'s captured_on and "
-        f"checkout to the pinned capture's, confirm `mise run capture-digest -- --dir {beside}` "
-        f"prints the pin, then swap it in with `mise run capture-swap -- {slug} {beside}`"
+        f"checkout to the pinned capture's, confirm `mise run capture:pin -- digest --dir {beside}` "
+        f"prints the pin, then swap it in with `mise run capture:pin -- swap {slug} {beside}`"
     )
 
 

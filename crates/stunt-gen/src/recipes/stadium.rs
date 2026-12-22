@@ -100,7 +100,7 @@ pub struct Params {
 /// The seat colour: a mauve-blue likeness colour, chosen so it snaps outside the
 /// water ramp (palette 136-143), into which `swatch::DARK_BLUE` and the deeper
 /// mauve-blue `0x6c70a8` both fall (entries 141 and 142); every closed seat solid
-/// has a level underside, so a water-ramp seat would fail the level gate. This
+/// has a level underside, so an unmarked water-ramp seat would fail the level gate. This
 /// greyer mauve-blue snaps to entry 155.
 const SEAT_BLUE: Colour = Colour::hex(0x78_7d_a0);
 
