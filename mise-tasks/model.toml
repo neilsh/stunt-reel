@@ -3,7 +3,7 @@ description = "[re] Check one .glb with no GPU: the Khronos glTF validator, then
 run = "uv run python python/scripts/glb_check.py"
 
 [letter-glbs]
-description = "[re] Generate the extruded Quantico Bold letter glyphs in assets/packs/quantico-letters/ with Blender's bpy, set up in build/bpy-venv on first use (mise run letter-glbs -- [--only A,g,arrow_up] [--check])"
+description = "[re] Generate the extruded Quantico Bold letter glyphs in assets/packs/quantico-letters/ with Blender's bpy, set up in build/bpy-venv on first use (mise run letter-glbs -- [--only A,g,arrow_up] [--check-size])"
 run = "uv run python python/scripts/letter_glbs.py"
 
 [runway-glyphs]
@@ -11,11 +11,11 @@ description = "[re] Bake the Open Runway Numbers glyphs that runway designators 
 run = "uv run python python/scripts/runway_glyphs.py"
 
 [bake-people]
-description = "[re] Bake the posed people (assets/packs/quaternius/posed/<id>.glb) from the Modular rigs and data/open/person_poses.toml with Blender and refresh their HASHES.tsv lines; --fit prints grid-searched pose values instead (mise run bake-people -- [--only 0x3B02,..] [--fit]); needs bpy 5.3.1 (BAKE_PYTHON, a python with the bpy wheel) or blender on PATH"
+description = "[re] Bake the posed people (assets/packs/quaternius/posed/<id>.glb) from the Modular rigs and data/open/person_poses.toml with Blender and refresh their HASHES.tsv lines; --fit prints grid-searched pose values instead (mise run bake-people -- [--ids 0x3B02,..] [--fit]); needs bpy 5.3.1 (BAKE_PYTHON, a python with the bpy wheel) or blender on PATH"
 run = "uv run python python/scripts/bake_people.py"
 
 [bake-sand3d]
-description = "[re] Bake the sand3d pack's stale rows (assets/packs/sand3d/rows.toml and rows/*.toml) to glb/<id>.glb at each prop's box and rewrite HASHES.tsv, data/open/packs/sand3d.toml and the credits; --force rebakes unchanged rows, --verify compares fresh bakes with the committed GLBs and writes nothing, --credits only rewrites the credits in assets/packs/CREDITS.md (mise run bake-sand3d -- [--only 0x3F53,..] [--family NAME] [--force] [--verify] [--credits]); needs BAKE_PYTHON, a Python 3.13 with bpy 5.3.1 and sand3d 1.7.0, except --credits"
+description = "[re] Bake the sand3d pack's stale rows (assets/packs/sand3d/rows.toml and rows/*.toml) to glb/<id>.glb at each prop's box and rewrite HASHES.tsv, data/open/packs/sand3d.toml and the credits; --rerun rebakes unchanged rows, --verify compares fresh bakes with the committed GLBs and writes nothing, --credits only rewrites the credits in assets/packs/CREDITS.md (mise run bake-sand3d -- [--ids 0x3F53,..] [--family NAME] [--rerun] [--verify] [--credits]); needs BAKE_PYTHON, a Python 3.13 with bpy 5.3.1 and sand3d 1.7.0, except --credits"
 run = "uv run python python/scripts/bake_sand3d.py"
 
 [sand3d-rows]
@@ -30,19 +30,19 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [film-sweep]
 depends = ["ensure"]
-description = "[parity] Load every stock-only community film in data/films/catalogue.csv on open models, draw its middle tick, write data/films/loads.csv and contact sheets under build/scratch/film-sweep/ (mise run film-sweep -- [--jobs N] [--timeout S] [--only ID,..] [--no-build] [--out-dir DIR])"
+description = "[parity] Load every stock-only community film in data/films/catalogue.csv on open models, draw its middle tick, write data/films/loads.csv and contact sheets under build/scratch/film-sweep/ (mise run film-sweep -- [--jobs N] [--timeout S] [--films ID,..] [--no-build] [--out DIR])"
 run = "uv run python python/scripts/film_sweep.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [open-model-stills]
 depends = ["ensure"]
-description = "[parity] Render the fixed open-model reference stills, each film's game render beside its open-model render (LOCATION 2000, CTRY 1000, INTRO 1009, INTRUD2 9700, TRAINTNL 584), for an open-model PR's project thread (mise run open-model-stills -- [--out-dir DIR] [--only FILM,..] [--packs P,..] [--no-build] [-- <extra stuntreel args>])"
+description = "[parity] Render the fixed open-model reference stills, each film's game render beside its open-model render (LOCATION 2000, CTRY 1000, INTRO 1009, INTRUD2 9700, TRAINTNL 584), for an open-model PR's project thread (mise run open-model-stills -- [--out DIR] [--films FILM,..] [--packs P,..] [--no-build] [-- <extra stuntreel args>])"
 run = "uv run python python/scripts/open_model_stills.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [open-compare]
 depends = ["ensure"]
-description = "[parity] Draw game-vs-open film-frame sheets at each shape's catalogued peak frame, boxed, plus its prop-sheet views, for an open-model PR's project thread (mise run open-compare -- (--group G,.. | --ids 0x..,..) [--catalog DIR] [--per-group N] [--out-dir DIR] [--open-models DIR] [--packs P,..] [--no-build] [-- <extra stuntreel args>])"
+description = "[parity] Draw game-vs-open film-frame sheets at each shape's catalogued peak frame, boxed, plus its prop-sheet views, for an open-model PR's project thread (mise run open-compare -- (--group G,.. | --ids 0x..,..) [--catalog DIR] [--per-group N] [--out DIR] [--open-models DIR] [--packs P,..] [--no-build] [-- <extra stuntreel args>])"
 run = "uv run python python/scripts/open_compare.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
@@ -60,7 +60,7 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [blind-sheet]
 depends = ["ensure"]
-description = "[re] Draw blind open-model sheets (rows shuffled, labelled only by row number), a key and id-labelled copies for people under labelled/, or join a grader's row,verdict,game,ours CSV back to prop ids (mise run blind-sheet -- draw (--ids 0x..,.. | --group G,..) [--rows 10] [--tile 160] [--sidata DIR] [--seed N] [--out-dir DIR] [--no-build] | join <key.csv> <grades.csv> [--all])"
+description = "[re] Draw blind open-model sheets (rows shuffled, labelled only by row number), a key and id-labelled copies for people under labelled/, or join a grader's row,verdict,game,ours CSV back to prop ids (mise run blind-sheet -- draw (--ids 0x..,.. | --group G,..) [--rows 10] [--tile 160] [--sidata DIR] [--seed N] [--out DIR] [--no-build] | join <key.csv> <grades.csv> [--all])"
 run = "uv run python python/scripts/blind_sheet.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
