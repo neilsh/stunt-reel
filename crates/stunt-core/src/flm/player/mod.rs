@@ -504,55 +504,60 @@ impl<'a> FlmPlayer<'a> {
                 }
                 2 => {
                     // Group 2: MISC Controls
-                    if c < 0x90 {
-                        let var_idx = (c & 0x0F) as usize;
-                        let val = self.read_u16_le()?;
-                        *self
-                            .variables
-                            .get_mut(var_idx)
-                            .ok_or(FlmError::InvalidOpcode {
-                                opcode: c,
-                                offset: op_offset,
-                            })? = val;
-                    } else if c < 0x98 {
-                        self.view_obj = c & 0x0F;
-                    } else if c == 0x98 {
-                        credits.push(CreditsChange {
+                    match c {
+                        0x80..=0x8F => {
+                            let var_idx = (c & 0x0F) as usize;
+                            let val = self.read_u16_le()?;
+                            *self
+                                .variables
+                                .get_mut(var_idx)
+                                .ok_or(FlmError::InvalidOpcode {
+                                    opcode: c,
+                                    offset: op_offset,
+                                })? = val;
+                        }
+                        0x90..=0x97 => self.view_obj = c & 0x0F,
+                        0x98 => credits.push(CreditsChange {
                             tick: self.current_tick,
                             lines: None,
-                        });
-                    } else if c == 0x99 {
-                        let first = self.read_cstring()?;
-                        let second = self.read_cstring()?;
-                        credits.push(CreditsChange {
-                            tick: self.current_tick,
-                            lines: Some(CreditLines::new(first, second)),
-                        });
-                    } else if c == 0x9B {
+                        }),
+                        0x99 => {
+                            let first = self.read_cstring()?;
+                            let second = self.read_cstring()?;
+                            credits.push(CreditsChange {
+                                tick: self.current_tick,
+                                lines: Some(CreditLines::new(first, second)),
+                            });
+                        }
                         // `max_obj` bounds the original engine's slot scan, not this one.
-                        self.read_u8()?;
-                    } else if c == 0x9C {
-                        // `arg1` flags, then `arg2` the sample's chunk id (flm.md § 3.6).
-                        let arg1 = self.read_u8()?;
-                        let arg2 = self.read_u16_le()?;
-                        sound_cues.push(AudioCue {
-                            tick: self.current_tick,
-                            sample_name: format!("SND_{arg2:04X}.VOC"),
-                            sample_id: arg2,
-                            channel: u8::from(arg1 & 0x10 != 0),
-                            looped: arg1 & 0x80 != 0,
-                            volume: crate::sound::cue_gain(arg1),
-                            // `PLAYONE`'s mixer is mono: the channel bit picks a voice, not a side.
-                            pan: 0.0,
-                        });
-                    } else if c >= 0xA0 {
+                        0x9B => {
+                            self.read_u8()?;
+                        }
+                        0x9C => {
+                            // `arg1` flags, then `arg2` the sample's chunk id (flm.md § 3.6).
+                            let arg1 = self.read_u8()?;
+                            let arg2 = self.read_u16_le()?;
+                            sound_cues.push(AudioCue {
+                                tick: self.current_tick,
+                                sample_name: format!("SND_{arg2:04X}.VOC"),
+                                sample_id: arg2,
+                                channel: u8::from(arg1 & 0x10 != 0),
+                                looped: arg1 & 0x80 != 0,
+                                volume: crate::sound::cue_gain(arg1),
+                                // `PLAYONE`'s mixer is mono: the channel bit picks a voice, not a side.
+                                pan: 0.0,
+                            });
+                        }
                         // Before-state word (prior variable value)
-                        self.read_u16_le()?;
-                    } else {
-                        return Err(FlmError::InvalidOpcode {
-                            opcode: c,
-                            offset: op_offset,
-                        });
+                        0xA0..=0xBF => {
+                            self.read_u16_le()?;
+                        }
+                        _ => {
+                            return Err(FlmError::InvalidOpcode {
+                                opcode: c,
+                                offset: op_offset,
+                            });
+                        }
                     }
                 }
                 _ => {
@@ -724,7 +729,7 @@ impl<'a> FlmPlayer<'a> {
     }
 
     /// Read a null-terminated C string as raw bytes.
-    fn read_cstring(&mut self) -> Result<Vec<u8>, FlmError> {
+    fn read_cstring(&mut self) -> Result<&'a [u8], FlmError> {
         Ok(self.reader.read_cstring()?)
     }
 }

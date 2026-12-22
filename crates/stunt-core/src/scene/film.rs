@@ -44,7 +44,7 @@ use super::shapes::{
     ArchiveShapes, RelitShapes, ShapeSource, SkippedChunk, decode_archive_shapes_painted,
     decode_res_shapes_among,
 };
-use super::smoke::{SmokeDraw, SmokePuff, is_smoke, smoke_column};
+use super::smoke::{SmokeColumn, SmokeDraw, SmokePuff, is_smoke, smoke_column};
 use super::spinner::SpinClock;
 use super::sprite::{cel_blend, sprite_gate_open};
 
@@ -1414,7 +1414,7 @@ impl FilmScene {
                 let site = BlastSite {
                     centre: blast.centre,
                     size: blast.size,
-                    own: blast.actor,
+                    own: Some(blast.actor),
                     actors: draws,
                     moving,
                 };
@@ -1466,11 +1466,11 @@ impl FilmScene {
         columns
             .into_iter()
             .filter_map(|(actor, (id, puffs))| {
-                let (puffs, foot, size) = smoke_column(puffs)?;
+                let SmokeColumn { puffs, foot, size } = smoke_column(puffs)?;
                 let site = BlastSite {
                     centre: foot,
                     size,
-                    own: actor,
+                    own: Some(actor),
                     actors: draws,
                     moving,
                 };
@@ -1516,8 +1516,7 @@ impl FilmScene {
             .map(|impact| {
                 let own = draws
                     .iter()
-                    .position(|d| d.source == DrawSource::Actor(impact.slot))
-                    .unwrap_or(usize::MAX);
+                    .position(|d| d.source == DrawSource::Actor(impact.slot));
                 let site = BlastSite {
                     centre: impact.at,
                     size: IMPACT_DUST_SIZE,

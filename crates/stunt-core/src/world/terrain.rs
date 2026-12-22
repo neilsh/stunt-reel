@@ -134,9 +134,6 @@ pub(super) fn terrain_overlays(anchors: &[AnchorPoint], map_areas: &[MapArea]) -
     overlays
 }
 
-/// A point on a shared edge counts for both triangles.
-const EDGE_SLACK: f32 = -1e-4;
-
 /// Whether every corner of `poly` is over a triangle of `base`'s fan, within
 /// [`GROUND_LIE_TOLERANCE`] of its height there.
 fn lies_on(poly: &[[f32; 3]], base: &[[f32; 3]]) -> bool {
@@ -145,23 +142,8 @@ fn lies_on(poly: &[[f32; 3]], base: &[[f32; 3]]) -> bool {
     };
     poly.iter().all(|p| {
         rest.iter().zip(rest.iter().skip(1)).any(|(b, c)| {
-            let t = [*first, *b, *c];
-            let denom = (t[1][2] - t[2][2]) * (t[0][0] - t[2][0])
-                + (t[2][0] - t[1][0]) * (t[0][2] - t[2][2]);
-            if denom.abs() < 1e-9 {
-                return false;
-            }
-            let a = ((t[1][2] - t[2][2]) * (p[0] - t[2][0])
-                + (t[2][0] - t[1][0]) * (p[2] - t[2][2]))
-                / denom;
-            let b2 = ((t[2][2] - t[0][2]) * (p[0] - t[2][0])
-                + (t[0][0] - t[2][0]) * (p[2] - t[2][2]))
-                / denom;
-            let c2 = 1.0 - a - b2;
-            a >= EDGE_SLACK
-                && b2 >= EDGE_SLACK
-                && c2 >= EDGE_SLACK
-                && (a * t[0][1] + b2 * t[1][1] + c2 * t[2][1] - p[1]).abs() <= GROUND_LIE_TOLERANCE
+            height_over(&[*first, *b, *c], p[0], p[2])
+                .is_some_and(|h| (h - p[1]).abs() <= GROUND_LIE_TOLERANCE)
         })
     })
 }
@@ -670,7 +652,9 @@ impl TerrainSurface {
             let [first, rest @ ..] = corners.as_slice() else {
                 continue;
             };
-            let index = u16::try_from(index).unwrap_or(u16::MAX);
+            let Ok(index) = u16::try_from(index) else {
+                continue;
+            };
             for (&b, &c) in rest.iter().zip(rest.iter().skip(1)) {
                 triangles.push([*first, b, c]);
                 colours.push((index, area.color));
@@ -861,6 +845,23 @@ mod tests {
             [0.0, 0.0, 10.0],
         );
         (vec![[a, b, c], [a, c, d]], vec![(area, colour); 2])
+    }
+
+    /// A patch past the last `u16` area index is left out, as [`push_terrain`] leaves out
+    /// its run.
+    #[test]
+    fn a_patch_past_the_last_area_index_is_skipped() {
+        let anchors = [(0, 0), (10, 0), (0, 10)].map(|(x, z)| AnchorPoint { x, y: 0, z });
+        // One more area than `u16` indices: the last has index 65536.
+        let areas: Vec<MapArea> = std::iter::repeat_with(|| MapArea {
+            color: 1,
+            verts: vec![0, 1, 2],
+        })
+        .take(usize::from(u16::MAX) + 2)
+        .collect();
+        let surface = TerrainSurface::new(&anchors, &areas, 0.0);
+        assert_eq!(surface.colours.len(), 1 << 16);
+        assert_eq!(surface.colours.last(), Some(&(u16::MAX, 1)));
     }
 
     /// The old full scan over every triangle, for the grid to match.
