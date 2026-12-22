@@ -1,0 +1,17 @@
+# Desert canyon tiles (#2332, recipes/canyon.rs): wide, low tiles of rock ridges and buttes with
+# gorges between them. A far row takes its near row's kind and seed.
+
+[[recipe]]
+id = 0x0479                    # a block of rock split into four masses by crossing gorges
+recipe = "canyon"
+params = { kind = "quartered" }
+
+[[recipe]]
+id = 0x048A                    # two long zigzag ridges with a gorge between them
+recipe = "canyon"
+params = { kind = "twin_ridge" }
+
+[[recipe]]
+id = 0x0499                    # two buttes joined at the top by a thin rock bridge
+recipe = "canyon"
+params = { kind = "natural_bridge" }

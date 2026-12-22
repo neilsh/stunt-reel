@@ -252,7 +252,12 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
     for (row, (prop, _, mesh)) in pack.recipe.iter().zip(stunt_gen_models()) {
         let kind = row.params.get("kind").and_then(toml::Value::as_str);
         let bridge = row.recipe == "bridge" && matches!(kind, Some("footbridge" | "pier_bent"));
-        if !bridge && !matches!(row.recipe.as_str(), "pole" | "signboard" | "islet") {
+        if !bridge
+            && !matches!(
+                row.recipe.as_str(),
+                "canyon" | "pole" | "signboard" | "islet"
+            )
+        {
             continue;
         }
         let mut seen: Vec<[u8; 3]> = Vec::new();
@@ -262,7 +267,9 @@ fn every_swatch_is_inside_the_palette_bar_and_avoids_blue_snaps() {
             }
             seen.push(*corner);
             let index = snap_index(corner.map(f32::from), &snap);
-            if blue.contains(&index) {
+            // Rock in the slate greys (144-159) takes the modern look's blue steel shine.
+            let slate = row.recipe == "canyon" && (144..=159).contains(&index);
+            if blue.contains(&index) || slate {
                 snapped_blue.push(format!(
                     "prop {:#06X} colour #{:02x}{:02x}{:02x} snaps to blue-snap entry {index}",
                     prop.id, corner[0], corner[1], corner[2]
