@@ -156,6 +156,9 @@ jobs:
           # ~56 API calls take about 75 s, so PR builds skip them and say pace is unavailable.
           # A non-main `workflow_dispatch` runs branch code, so only `main` gets the token.
           SITE_PACE_TOKEN: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && github.token || '' }}
+          # The commit the player's ?debug inspector links the open-model tables at (#2280): a
+          # pull request's head, since github.sha there is a merge commit that is not kept.
+          PUBLIC_COMMIT_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       # The downloadable player release zip (#2428), packed from the built site after
       # mise run site and before the SBOM, kit and film staging and SHA256SUMS, so the
       # deployed player page's "Host your own copy" link points at a zip in the same deploy.

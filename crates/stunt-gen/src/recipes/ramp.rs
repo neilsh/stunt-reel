@@ -1901,8 +1901,8 @@ mod tests {
             let cells: Vec<&str> = line.split(',').collect();
             let num = |i: usize| cells.get(i).and_then(|c| c.parse::<f32>().ok()).unwrap();
             let size = [num(5) - num(2), num(6) - num(3), num(7) - num(4)];
-            let tris = cells.get(14).and_then(|c| c.parse().ok()).unwrap();
-            let near = cells.get(15).and_then(|c| c.parse().ok()).unwrap();
+            let tris = cells.get(15).and_then(|c| c.parse().ok()).unwrap();
+            let near = cells.get(16).and_then(|c| c.parse().ok()).unwrap();
             let params = row.get("params").cloned().unwrap();
             check_row(Ramp::NAME, params.clone()).unwrap();
             let p: Params = params.try_into().unwrap();
