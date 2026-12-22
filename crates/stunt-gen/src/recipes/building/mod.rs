@@ -615,17 +615,7 @@ const fn rise(feature: Feature) -> f32 {
 #[expect(clippy::too_many_lines, reason = "one arm per feature")]
 fn apply_features(b: &mut BuildingParams, kind: Kind, features: &[Feature], f: Frame, r: &mut Rng) {
     let has = |x: Feature| features.contains(&x);
-    // A church's twin spires rise less than the generic ones (0.35, not 0.5), so the
-    // towers do not dwarf the nave; every other kind keeps the generic rise.
-    let church_spires = kind == Kind::Church && has(Feature::TwinSpires);
-    let rise_of = |feature: Feature| {
-        if church_spires && feature == Feature::TwinSpires {
-            0.35
-        } else {
-            rise(feature)
-        }
-    };
-    let lift = features.iter().map(|x| rise_of(*x)).fold(0.0, f32::max);
+    let lift = features.iter().map(|x| rise(*x)).fold(0.0, f32::max);
     let body = snap(1.0 - lift, 0.4, 1.0);
     if lift > 0.0 {
         for m in &mut b.masses {
@@ -660,7 +650,7 @@ fn apply_features(b: &mut BuildingParams, kind: Kind, features: &[Feature], f: F
     }
     let mid = |a: f32, b: f32| snap(f32::midpoint(a, b), 0.0, 1.0);
     let wall = b.wall;
-    let top_of = |x: Feature| (body + rise_of(x)).min(1.0);
+    let top_of = |x: Feature| (body + rise(x)).min(1.0);
     if has(Feature::TwinSpires) {
         let width = snap((mu1 - mu0) * 0.28, 0.1, 0.25);
         // Clear of the body when it is inset from the box, so the towers do not overlap it.
@@ -676,43 +666,17 @@ fn apply_features(b: &mut BuildingParams, kind: Kind, features: &[Feature], f: F
         let mut towers = Vec::new();
         for u0 in [mu0 - width, mu1] {
             let u0 = u0.clamp(0.0, 1.0 - width);
-            let rect = [u0, mv0, u0 + width, mv0 + depth];
-            // A church's towers are a plain shaft under a darker belfry stage
-            // carrying the cone, with no door: a door on the octagon's front facet
-            // reads as a sliver at the tower's edge, and window panes on its
-            // diagonal facets read as thin strips in iso.
-            if church_spires {
-                let shaft_top = snap(body + 0.1, 0.05, 0.9);
-                let mut shaft = mass(f, rect, shaft_top);
-                shaft.plan = crate::parts::wall::Plan::Octagon;
-                shaft.roof = Roof::Flat;
-                shaft.wall = Some(wall.darker(0.12));
-                shaft.storeys = Some(0);
-                shaft.blank = true;
-                let mut belfry = mass(f, rect, snap(1.0 - shaft_top, 0.05, 1.0 - shaft_top));
-                belfry.y0 = shaft_top;
-                belfry.plan = crate::parts::wall::Plan::Octagon;
-                belfry.roof = Roof::Cone;
-                belfry.pitch = Some(0.55);
-                belfry.wall = Some(wall.darker(0.24));
-                belfry.roof_colour = Some(roof_colour);
-                belfry.storeys = Some(0);
-                belfry.blank = true;
-                towers.push(shaft);
-                towers.push(belfry);
-            } else {
-                let mut tower = mass(f, rect, 1.0);
-                tower.plan = crate::parts::wall::Plan::Octagon;
-                tower.roof = Roof::Cone;
-                tower.pitch = Some(0.34);
-                tower.wall = Some(wall.darker(0.12));
-                tower.roof_colour = Some(roof_colour);
-                tower.storeys = Some(0);
-                tower.blank = true;
-                tower.door = Some(ASPHALT);
-                tower.door_at = Some([0.33, 0.67, 0.35]);
-                towers.push(tower);
-            }
+            // Windowless and doorless: panes and a door on an octagon's facets read as
+            // slivers.
+            let mut tower = mass(f, [u0, mv0, u0 + width, mv0 + depth], 1.0);
+            tower.plan = crate::parts::wall::Plan::Octagon;
+            tower.roof = Roof::Cone;
+            tower.pitch = Some(0.34);
+            tower.wall = Some(wall.darker(0.12));
+            tower.roof_colour = Some(roof_colour);
+            tower.storeys = Some(0);
+            tower.blank = true;
+            towers.push(tower);
         }
         add_all(b, towers);
     }
@@ -1698,60 +1662,33 @@ mod tests {
         let frame = Frame { front: d.front };
         let nave_mass = &d.masses[0];
         let nave = frame.uv(nave_mass.rect);
-        // The church's spires rise 0.35 over the nave, not the generic 0.5.
+        // The nave comes down to half so the spires stand tall over it.
         let nave_top = nave_mass.y0 + nave_mass.h;
         assert!(
-            (nave_top - 0.65).abs() < 1e-4,
-            "the nave is scaled to 0.65 for the church spires, at {nave_top}"
+            (nave_top - 0.5).abs() < 1e-4,
+            "the nave is scaled to 0.5 under the spires, at {nave_top}"
         );
-        // Each tower is a plain shaft under a darker belfry stage carrying the cone.
-        let belfries: Vec<_> = d.masses.iter().filter(|m| m.roof == Roof::Cone).collect();
-        assert_eq!(belfries.len(), 2);
-        let shafts: Vec<_> = d
-            .masses
-            .iter()
-            .filter(|m| m.plan == crate::parts::wall::Plan::Octagon && m.roof == Roof::Flat)
-            .collect();
-        assert_eq!(shafts.len(), 2);
-        let left = frame.uv(belfries[0].rect);
-        let right = frame.uv(belfries[1].rect);
+        let towers: Vec<_> = d.masses.iter().filter(|m| m.roof == Roof::Cone).collect();
+        assert_eq!(towers.len(), 2);
+        let left = frame.uv(towers[0].rect);
+        let right = frame.uv(towers[1].rect);
         assert!(left[0] < nave[0] && right[2] > nave[2]);
         assert!(left[2] <= nave[0] + 1e-4 && right[0] >= nave[2] - 1e-4);
         let church_roof = nave_mass.roof_colour.or(d.roof_colour).unwrap_or(ASPHALT);
-        for (shaft, belfry) in shafts.iter().zip(belfries.iter()) {
+        for tower in &towers {
+            assert_eq!(tower.plan, crate::parts::wall::Plan::Octagon);
+            assert!(tower.y0 == 0.0 && (tower.h - 1.0).abs() < 1e-4);
+            let spire = tower.h * tower.pitch.expect("a spire pitch");
+            assert!(spire > 0.3, "a tall spire, {spire} of the box");
+            assert!(
+                tower.h - spire > nave_top,
+                "the spire starts above the nave"
+            );
+            assert!(tower.blank && tower.door.is_none(), "a plain tower");
             assert_eq!(
-                shaft.rect, belfry.rect,
-                "shaft and belfry share a footprint"
-            );
-            assert_eq!(shaft.storeys, Some(0), "the shaft is windowless");
-            assert!(
-                shaft.door.is_none() && belfry.door.is_none(),
-                "no tower doors"
-            );
-            assert!(
-                (belfry.y0 - (shaft.y0 + shaft.h)).abs() < 1e-4,
-                "the belfry stands on the shaft"
-            );
-            assert!(belfry.y0 > nave_top, "the belfry break is above the nave");
-            assert!(
-                (belfry.y0 + belfry.h - 1.0).abs() < 1e-4,
-                "the cone reaches the top"
-            );
-            assert!(belfry.pitch.is_some_and(|p| p > 0.3));
-            assert_eq!(belfry.storeys, Some(0), "the belfry stage is windowless");
-            assert!(shaft.blank && belfry.blank, "the towers draw no windows");
-            assert_eq!(
-                belfry.roof_colour,
+                tower.roof_colour,
                 Some(church_roof),
                 "twin-spire cones inherit the church roof colour"
-            );
-            let (sw, bw) = (
-                shaft.wall.expect("the shaft has a wall").0,
-                belfry.wall.expect("the belfry has a wall").0,
-            );
-            assert!(
-                bw.iter().zip(sw).all(|(b, s)| *b <= s) && bw != sw,
-                "the belfry {bw:?} is a shade darker than its shaft {sw:?}"
             );
         }
         // The entrance reads cleanly: the door's head is below the window sill
@@ -1778,46 +1715,6 @@ mod tests {
                 "an aisle reaches the back: {uv:?}"
             );
         }
-    }
-
-    #[test]
-    fn the_lower_church_rise_is_scoped_to_the_church() {
-        // Another kind with twin spires keeps the generic single-mass towers:
-        // full height, a 0.34 cone and a door, over a body scaled to 0.5.
-        let site = Site {
-            size: [18.0, 27.0, 31.0],
-            seed: 31,
-            budget: 2000,
-        };
-        let p: KindParams = row(r#"{ kind = "town_hall", features = ["twin_spires"] }"#)
-            .try_into()
-            .unwrap();
-        let d = design(&p, &site);
-        let towers: Vec<_> = d
-            .masses
-            .iter()
-            .filter(|m| m.plan == crate::parts::wall::Plan::Octagon && m.roof == Roof::Cone)
-            .collect();
-        assert_eq!(towers.len(), 2);
-        for tower in towers {
-            assert_eq!(
-                tower.y0, 0.0,
-                "a generic twin-spire tower stands on the ground"
-            );
-            assert!((tower.h - 1.0).abs() < 1e-4);
-            assert_eq!(tower.pitch, Some(0.34));
-            assert!(tower.door.is_some(), "a generic tower keeps its door");
-        }
-        let body_top = d
-            .masses
-            .iter()
-            .filter(|m| m.plan != crate::parts::wall::Plan::Octagon)
-            .map(|m| m.y0 + m.h)
-            .fold(0.0, f32::max);
-        assert!(
-            (body_top - 0.5).abs() < 1e-4,
-            "a generic body is scaled to 0.5, at {body_top}"
-        );
     }
 
     #[test]

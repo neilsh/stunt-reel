@@ -27,19 +27,20 @@ The pack-count test on this base derives its expectations from the row tables, a
 
 - `0x02CF` uses a stepped city block in masonry and slate, with one muted brick-brown accent and a glazing band on the high mass.
 - `0x0745` uses a low arched roof, a warm neutral wall and a charcoal sliding door.
-- `0x4017` uses a gabled nave, full-length side aisles, a diamond in the clear gable area and two octagonal shafts with darker belfry stages under dark spires.
+- `0x4017` uses a gabled nave, full-length side aisles, a diamond in the clear gable area and two octagonal towers under tall dark spires.
 
 The sample forms and materials were designed by eye from the prop sheets.
 The rows supply kinds, seeds, fronts and a feature, with placement through the existing exact-bounds path.
 The square samples retain their full footprints and use explicit orientation, which the exact-bounds path applies without a long-axis heuristic.
 
 An independent Gemini Helium visual review found that the 0x02CE tower anchored to the city block's shorter secondary mass, that the block's accent read olive-khaki, and that 0x4017's entrance and spires needed clearer proportions.
-The feature anchor is now kind-scoped to the city-block peak, the accent uses warm brick/brown tones, and the church has a lower church-only rise, a clear entrance, a belfry break and aisles that reach the rear wall.
-Local current evidence is under `build/scratch/2522/`: `revised-samples-v2.png`, `church-review-v2.png`, and `city-block-2522/prop-sheet-02CE-cityblock-tower-local.png`.
+The feature anchor is now kind-scoped to the city-block peak, the accent uses warm brick/brown tones, and the church got a clear entrance and aisles that reach the rear wall (its lower spires and belfry break from that round were later dropped).
+The current prop sheets of the three samples are posted in the project thread.
 The 0x02CE tower render used a temporary local row that was reverted; 0x02CE remains unbound pending sample approval.
 The earlier film-frame comparisons are stale and are not current evidence.
 The other 29 rows and the generator and asset retirements follow Neil's sample approval.
-Neil [approved the samples](https://github.com/neilsh/stunt-reel/issues/2522#issuecomment-7906185076) at `a99c4df6`; the two later refinements still need his go.
+Neil [approved the samples](https://github.com/neilsh/stunt-reel/issues/2522#issuecomment-7906185076) at `a99c4df6`.
+After the later refinements he chose the current samples with the older tall spires on `0x4017`, so the church's twin spires are single tall cones again, without windows or tower doors.
 Review at `c26e3135` found that the windowless-mass rule redrew 96 existing rows; it now applies only to masses a design marks `blank`.
 Before binding `0x02CE`: its tower stands flush with the peak on two sides in another colour, which would z-fight.
 The full-port round requires a fresh Opus blind grade.
