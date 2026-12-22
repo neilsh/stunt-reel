@@ -142,6 +142,7 @@ Its log, replay, tears, stream and pairing results are in [`video-capture.md`](v
 * **Patch #3's `PLAYONE.EXE` stalls on the retail `NewPLAY` archives of `TOD.FLM` and `INTRO.FLM`** (`[Supported Inference]`, one run per pairing): `TOD.FLM`'s clock falls to 0 near tick 200, `INTRO.FLM` holds its title card, so the trace spends its budget waiting for a held clock.
   Changing only the executable or only the archive makes each play; the engine files did not matter on `TOD.FLM`.
   Compare `BIGMAN` in [`patch3.md` § 3](patch3.md#3-which-build-each-film-needs).
+  The type-1 sound item each archive holds, which Patch #3 cannot play, is a likely cause for `TOD.FLM` and a possible one for `INTRO.FLM`: [`patch3.md` § 3](patch3.md#3-which-build-each-film-needs) tiers it per film.
   Such a film needs a pairing that plays, not an end test, which would turn a stall into a valid-looking capture of the wrong picture.
 * **`LOCATION.FLM` failed on length** (`[Supported Inference]`): it plays, but its 8,266 ticks outlast one per-frame trace; it captures on § 4.8's passes.
 * **Build choice** (`[Established]` from the code): [`staging._engine_root`](../../python/stunt_reel/tac/staging.py) uses a film's own `PLAYONE.EXE`, and [`capture_run`](../../python/stunt_reel/capture_run.py) retries a stalled patch3 capture on the unpatched build.

@@ -16,6 +16,7 @@ import io
 import subprocess
 import tomllib
 import zipfile
+from collections import Counter
 from dataclasses import dataclass, field
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any
@@ -306,8 +307,9 @@ def split(
     is the fit with ``generated`` alone; *only* maps each table pack to the fit with that pack
     alone.
     The film zip holds what only its pack reads under the default order; the base holds the
-    rest of the default fit, the ``generated``-alone fit and every non-film table; an order zip
-    holds what a pack's own fit reads that the base and its film zip do not.
+    rest of the default fit, the ``generated``-alone fit, every non-film table and what the own
+    fits of two or more packs read beyond those; an order zip holds what only its pack's own fit
+    reads that the base and its film zip do not.
     A file sits in one zip.
     """
     default_set = set(default)
@@ -319,15 +321,18 @@ def split(
         if pack not in without
         for path in pack_files(root / "data/open/packs", pack)
     }
-    base = sorted((default_set | set(generated) | tables) - film_all)
-    held = set(base) | film_all
-    order = {}
-    for pack, files in sorted(only.items()):
-        rest = sorted(set(files) - held - set(film.get(pack, ())))
-        if rest:
-            order[pack] = rest
-            held |= set(rest)
-    return Split(base=base, film=film, order=order)
+    held = (default_set | set(generated) | tables) - film_all
+    beyond = {pack: set(files) - held - film_all for pack, files in only.items()}
+    # A page fetches the order zips of the packs it draws alone, so a file two of them read has
+    # to be in the base.
+    readers = Counter(f for files in beyond.values() for f in files)
+    shared = {f for f, n in readers.items() if n > 1}
+    order = {pack: sorted(files - shared) for pack, files in sorted(beyond.items())}
+    return Split(
+        base=sorted(held | shared),
+        film=film,
+        order={pack: files for pack, files in order.items() if files},
+    )
 
 
 def fit_files(root: Path, *args: str) -> list[str]:

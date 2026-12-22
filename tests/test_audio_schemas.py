@@ -59,8 +59,6 @@ def xmidi(compiled_schemas: CompiledSchemas) -> Any:
     [
         (b"\x00\x80\x90\x70", "raw_pcm"),
         (b"\x02\x05\xf1\x88", "delta_pcm"),
-        (b"\x04", "pc_speaker"),
-        (b"\x01\x00\x00", "banked"),
     ],
 )
 def test_the_type_byte_comes_first_and_the_data_follows(
@@ -70,6 +68,51 @@ def test_the_type_byte_comes_first_and_the_data_follows(
 
     assert root.kind == getattr(sound_chunk.Kind, kind)
     assert bytes(root.data) == data[1:]
+
+
+def test_a_banked_chunk_walks_its_blocks_to_the_last_one(sound_chunk: Any) -> None:
+    index = bytes.fromhex("0100 0000 08000000")
+    blocks = bytes.fromhex("f1f0 020f0000 0f")  # silence, play the run at 15, end
+    root = _parse(sound_chunk, b"\x01" + index + blocks + bytes.fromhex("907000"))
+
+    (sound,) = root.data.sounds
+    silence, play, _ = sound.blocks
+    assert [block.op.name for block in sound.blocks] == ["silence", "play", "end"]
+    assert [block.is_last for block in sound.blocks] == [False, False, True]
+    assert silence.body.num_samples == 16
+    assert (play.arg, play.body.ofs_codes) == (0, 15)
+
+
+def test_a_stretch_block_gives_its_runs_and_plays(sound_chunk: Any) -> None:
+    index = bytes.fromhex("0100 0000 08000000")
+    root = _parse(sound_chunk, b"\x01" + index + bytes.fromhex("330e00f03a 0f 00"))
+
+    stretch, _ = root.data.sounds[0].blocks
+    assert stretch.op.name == "stretch"
+    assert stretch.arg == 3
+    assert stretch.body.ofs_codes == 14
+    assert stretch.body.num_runs == 2
+    assert stretch.body.plays_quarters == 10
+    assert stretch.body.last_frame == 1
+
+
+def test_each_sound_of_a_banked_chunk_has_its_own_blocks(sound_chunk: Any) -> None:
+    index = bytes.fromhex("0200 0000 0c000000 0d000000")
+    root = _parse(sound_chunk, b"\x01" + index + b"\x0f\x0f")
+
+    assert [[block.op.name for block in sound.blocks] for sound in root.data.sounds] == [
+        ["end"],
+        ["end"],
+    ]
+
+
+@pytest.mark.parametrize(("data", "intervals"), [(b"\x10\x00", [16, 0]), (b"", [])])
+def test_a_pc_speaker_chunk_is_a_list_of_intervals(
+    sound_chunk: Any, data: bytes, intervals: list[int]
+) -> None:
+    root = _parse(sound_chunk, b"\x04" + data)
+
+    assert list(root.data.intervals) == intervals
 
 
 def test_a_music_chunk_holds_an_xmidi_song(sound_chunk: Any, xmidi: Any) -> None:

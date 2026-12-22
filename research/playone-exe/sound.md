@@ -6,7 +6,7 @@ sidebar_label: "Sound playback"
 
 How the player turns a `.FLM` `sound` cue ([`flm.md` § 3.6](../formats/flm.md#36-audio-cue-event-dispatch)) into sound.
 What the chunks hold is in [`sound-chunk.md`](../formats/audio/sound-chunk.md) and [`xmidi.md`](../formats/audio/xmidi.md), the driver files in [`music-driver.md`](../formats/audio/music-driver.md); the offsets are in [`memory-map.md`](memory-map.md#1-dgroup-memory-reference-table) and [`memory-map-main.md`](memory-map-main.md).
-Static reading of both builds' load images (unpatched `corpus/stuntisl/PLAYONE.EXE` and the patched build), `[Established]` unless marked; the two builds differ where § 1, § 2 and § 4.2 say.
+Static reading of both builds' load images (unpatched `corpus/stuntisl/PLAYONE.EXE` and the patched build), `[Established]` unless marked; the two builds differ where § 1, § 2 (the type-1 entry too) and § 4.2 say, and § 5 reads the PC-speaker path of both.
 
 _Source: [the 0x9C handler, the cue's start and the mixer](../../work/2026-12/2247_web-player-sound/journal.md#2026-12-11-the-0x9c-handler-the-cues-start-and-the-mixer), [how the player picks its devices](../../work/2026-12/2897_music-driver/journal.md#2026-12-21-how-the-player-picks-its-devices)._
 
@@ -61,10 +61,17 @@ _Source: [how the player picks its devices](../../work/2026-12/2897_music-driver
 | Type | Path |
 |---|---|
 | 0 | Mixer mode 0, length `len - 1` |
-| 1 | Mixer mode 1, length 0 (its own table gives the lengths) |
+| 1 | Mixer mode 1, sound 0 of the chunk's index; Patch #3: none (below) |
 | 2 | Mixer mode 5, length `len - 1` |
 | 3 | The music driver (§ 4), with the cue's flag byte |
-| 4 | Stored at `cs:0x53A6..0x53AE` for the PC-speaker path |
+| 4 | Stored at `cs:0x53A6..0x53AE` for the PC-speaker path (§ 5) |
+
+**Patch #3 has no type-1 path.**
+Its table (`DS:0x0C72`) gives type 1 a bare `ret` (`0x50F3`), reached by a jump while the `ES` saved at `0x5087`, before the chunk load, is still on the stack, so the `ret` takes that segment value as its return offset.
+`[Established]` for the table and the stack; type 1 gets there only under a sound device that starts the mixer.
+That the player then stalls or crashes is `[Supported Inference]`: `TOD.FLM`'s shipped archive stalls near tick 200 and its one type-1 chunk is cued at tick 201; [`patch3.md` § 3](patch3.md#3-which-build-each-film-needs) has the other films, on weaker evidence.
+
+_Source: [Patch #3 has no type-1 player](../../work/2026-12/2898_sound-chunk-types/journal.md#2026-12-22-patch-3-has-no-type-1-player)._
 
 ## 3. The Mixer
 
@@ -74,6 +81,7 @@ _Source: [how the player picks its devices](../../work/2026-12/2897_music-driver
 - **Volume:** flag bits `0x0C` pick one of four 256-byte tables (`cs:0x2087 + 256 * (3 - volume)`), gains 0.22, 0.36, 0.6 and 1.0, or a quarter of those under Sound Blaster with AdLib music (§ 1).
 - **Rate:** one rate for every sample, the DSP time constant: `0xB8`, 13,889 Hz, in the unpatched build; `0xB9`, 14,085 Hz, in Patch #3's; no resampling.
   Mode 0 plays one byte per output sample; mode 5 decodes one output sample per 4-bit code.
+- **Mode 1:** plays a banked chunk's blocks, one output sample per code, through a level table and then the volume table ([`sound-chunk.md` § 3.3](../formats/audio/sound-chunk.md#33-type-1-companded-blocks)).
 - **Queued samples:** each voice has a second block for a queued next sample, copied over the live one at its end; a film cue never queues one.
 
 ## 4. Music
@@ -115,7 +123,16 @@ _Source: [the DRIVER files and the AIL calls](../../work/2026-12/2897_music-driv
 
 ## 5. PC Speaker
 
-Type-4 data waits at `cs:0x53A6` for the PC-speaker path, which the PC Speaker sound device (7) sets up with its own INT 8 handler at `0x5325`; not followed further.
+The PC Speaker sound device (7) installs its own INT 8 handler at `0x5325` (Patch #3 `0x551C`, the same instructions with operands moved).
+A type-4 cue stores the chunk's segment, the offset of its first data byte, its length and the cue's flag byte at `cs:0x53A6..0x53AE`; the path makes no AIL call, so `DRIVER2.BIN` does not play it.
+
+- Each interrupt, while bytes remain, takes one byte, loads PIT channel 0 (control word `0x36`, `0x3704`) with its interval and, for a nonzero byte, flips the speaker ([`sound-chunk.md` § 3.4](../formats/audio/sound-chunk.md#34-type-4-pc-speaker-intervals)).
+- At the last byte, flag bit `0x80` restarts the sound; else the handler falls idle.
+- Idle, the timer runs at `cs:0x4E41` (`0x5D38`, about 20 ms, or the rate the AIL set-up returned), and the old handler is chained at that rate.
+- The cue's volume is not used, and one sound is stored: a new type-4 cue replaces it.
+- Bit 0 of port `0x61`, the timer 2 gate, is not set by this path; its state was not traced.
+
+_Source: [type 4 is a list of speaker edge times](../../work/2026-12/2898_sound-chunk-types/journal.md#2026-12-22-type-4-is-a-list-of-speaker-edge-times)._
 
 ## Ruled out
 
@@ -125,6 +142,6 @@ Type-4 data waits at `cs:0x53A6` for the PC-speaker path, which the PC Speaker s
 
 ## Open questions
 
-1. What the PC-speaker path (types 4 at `cs:0x53A6`, handler `0x5325`) plays; #2898.
+1. Whether the type-1 chunk is what stalls Patch #3: play `TOD.FLM` with only that chunk of its `TOD.ALL` stubbed and the other sounds kept.
 2. Which program writes `GAME.VAR`'s byte 8, the sound switch (`STUNT.EXE` loads the same file).
 3. What `INSTALL.EXE` writes for a sound device with no entry (MT-32, AdLib, Tandy 3-Voice): a call through such an entry would land at image 0.

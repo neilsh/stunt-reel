@@ -3,6 +3,11 @@
 group = "actors-building"
 
 [[prop]]
+id = 0x0263
+solid = true
+generator = "building:gable:brick"
+
+[[prop]]
 id = 0x0307
 solid = true
 generator = "building:flat:grey"
@@ -504,6 +509,11 @@ generator = "building:tower:grey"
 id = 0x3F4C
 solid = true
 generator = "building:flat:tan"
+
+[[prop]]
+id = 0x4017
+solid = true
+generator = "building:gable:grey"
 
 [[prop]]
 id = 0x401D
