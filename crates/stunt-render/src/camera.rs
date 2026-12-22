@@ -16,7 +16,7 @@ use stunt_core::contracts::{
 use stunt_core::scene::ViewCamera;
 use stunt_core::sod::ShadeLight;
 
-use crate::renderer::{Look, ModernEffects, SunPreset};
+use crate::renderer::{Atmosphere, Look, ModernEffects, SunPreset};
 use crate::sky::{SkyCamera, SkyLayout};
 use crate::sprite_light::{SPRITE_LIGHTS, SpriteLights};
 
@@ -52,8 +52,9 @@ pub struct ModernUniform {
     /// The unit direction toward the sun in `[I1]` axes (`ShadeLight::sun_direction`), then
     /// [`SUN`](Self::SUN): the share of full brightness a facet facing the sun gains.
     pub sun: [f32; 4],
-    /// Fog start and end distance from the eye in metres, then padding: the fog colour mixes
-    /// in linearly between them.
+    /// Fog start and end distance from the eye in metres, then 1 when the atmosphere is
+    /// [`Atmosphere::Off`] and 0 when it fades. The fog colour mixes in linearly between the two
+    /// distances; off, neither the fog nor the haze takes a fragment.
     pub fog: [f32; 4],
     /// The sky fill: [`FILL_UP`](Self::FILL_UP), [`FILL_DOWN`](Self::FILL_DOWN) and
     /// [`FILL_TINT`](Self::FILL_TINT), then the share, `0.0..=1.0`, by which faces in palette
@@ -264,10 +265,14 @@ impl ModernUniform {
     }
 
     /// This uniform with the `effects` that are on: the grade's constants and flag, the
-    /// vignette's strength, and the surface detail's and the clouds' flags. Off leaves the
-    /// identity grade, a vignette of zero, no detail and no clouds.
+    /// vignette's strength, the surface detail's and the clouds' flags, and the fog flag when the
+    /// atmosphere is [`Atmosphere::Off`]. Off leaves the identity grade, a vignette of zero, no
+    /// detail, no clouds and the atmosphere's fog and haze on.
     #[must_use]
     pub fn with_effects(mut self, effects: ModernEffects) -> Self {
+        if effects.atmosphere == Atmosphere::Off {
+            self.fog[2] = 1.0;
+        }
         if effects.grade {
             self.grade = [
                 Self::GRADE_SATURATION,
@@ -1623,6 +1628,27 @@ mod tests {
         );
         assert_eq!(film.grade[2], ModernUniform::GRADE_WARM);
         assert_eq!(film.tod, [[0.0; 4]; 4]);
+    }
+
+    #[test]
+    #[expect(
+        clippy::float_cmp_const,
+        reason = "each field is copied from a constant, never recomputed"
+    )]
+    fn the_atmosphere_is_on_in_a_film_and_its_fog_flag_is_set_only_when_off() {
+        let film = ModernUniform::for_sun(0x002D).with_effects(ModernEffects::default());
+        assert_eq!(
+            film.fog,
+            [ModernUniform::FOG_START, ModernUniform::FOG_END, 0.0, 0.0]
+        );
+        let sheet = ModernUniform::for_sun(0x002D).with_effects(ModernEffects {
+            atmosphere: Atmosphere::Off,
+            ..ModernEffects::default()
+        });
+        assert_eq!(
+            sheet.fog,
+            [ModernUniform::FOG_START, ModernUniform::FOG_END, 1.0, 0.0]
+        );
     }
 
     #[test]
