@@ -1592,6 +1592,12 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
+name = "oplon"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "0df1044d4a29bc6db30e653b263b80599bcb4f15c0c0e2c61f9ac32f71d58de3"
+
+[[package]]
 name = "orbclient"
 version = "0.3.55"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2253,6 +2259,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7da8b5736845d9f2fcb837ea5d9e2628564b3b043a70948a3f0b778838c5fb4f"
 
 [[package]]
+name = "stunt-audio"
+version = "0.1.0"
+dependencies = [
+ "oplon",
+ "sha2",
+ "stunt-core",
+]
+
+[[package]]
 name = "stunt-cli"
 version = "0.1.0"
 dependencies = [
@@ -2264,6 +2279,7 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "stunt-audio",
  "stunt-core",
  "stunt-gltf",
  "stunt-parity",

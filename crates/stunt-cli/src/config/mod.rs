@@ -930,6 +930,7 @@ fn after_help() -> String {
         indent(&crate::film_catalogue::usage()),
         indent(&crate::xmidi_catalogue::usage()),
         indent(&crate::sound_catalogue::usage()),
+        indent(&crate::music_wav::usage()),
         indent(&film_shapes::usage()),
         indent(&set_cmd::usage()),
         indent(&link::usage()),

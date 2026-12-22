@@ -36,6 +36,7 @@ mod island_features;
 mod link;
 mod map_contacts;
 mod memory_report;
+mod music_wav;
 mod page_slot;
 mod parity;
 mod playback;
@@ -96,6 +97,7 @@ fn dispatch(subcommand: Option<&str>, args: impl Iterator<Item = String>) -> Opt
         Some("film-catalogue") => report(film_catalogue::run(args)),
         Some("xmidi-catalogue") => report(xmidi_catalogue::run(args)),
         Some("sound-catalogue") => report(sound_catalogue::run(args)),
+        Some("music-wav") => report(music_wav::run(args)),
         Some("film-shapes") => report(film_shapes::run(args)),
         Some("film-slots") => report(film_slots::run(args)),
         Some("set") => report(set_cmd::run(args)),
