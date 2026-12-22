@@ -2,7 +2,7 @@
 
 ``budget`` is R7's triangle budget for a model standing in for one stock shape; its inputs
 are ``data/open/shapes.csv``'s ``tris`` (``stuntreel shape-boxes``) and ``near``
-(``mise run island-shapes -- --update-near``) columns, which ``budget_inputs`` reads.
+(``mise run shape:tables -- island --update-near``) columns, which ``budget_inputs`` reads.
 
 The pack is ``assets/packs/sand3d/``: ``rows.toml`` names each id's program, ``PACK.toml`` the
 licence, tool pins and credits, ``glb/`` the baked models and ``HASHES.tsv`` each model's

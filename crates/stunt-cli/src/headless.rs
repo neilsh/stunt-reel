@@ -16,6 +16,7 @@ use stunt_render::{
 };
 
 use crate::config::CliConfig;
+use crate::detail_window::DetailRender;
 use crate::memory_report::MemoryReport;
 use crate::page_slot::PageSlot;
 use stunt_scene::clock::capture_tick;
@@ -195,12 +196,13 @@ fn write_landed_pages(
 /// Executes headless rendering without window creation; a render store records `film`, the
 /// identity of the bytes `scene` was built from. The renderer takes `scene`'s world mesh
 /// ([`FilmScene::take_world_mesh`]). `scene_times` is how long `scene` took to
-/// build, for `--report-timing`.
+/// build, for `--report-timing`. With `detail`, each sample draws from its window's world.
 pub(crate) fn run_headless(
     config: &CliConfig,
     scene: &mut FilmScene,
     film: FilmId,
     scene_times: SceneTimes,
+    mut detail: Option<DetailRender>,
 ) -> Result<(), String> {
     println!("[stuntreel] Starting headless offscreen presentation...");
     let memory = MemoryReport::new(config.report_memory);
@@ -246,8 +248,6 @@ pub(crate) fn run_headless(
             .clone()
             .unwrap_or_else(|| PathBuf::from("stuntreel_capture.png"));
 
-        let frame = scene.frame(start_tick as f32);
-        let cam = frame.view;
         println!(
             "[stuntreel] camera forward: {}",
             if CAMERA_FORWARD[2] < 0.0 { "-Z" } else { "+Z" }
@@ -264,6 +264,11 @@ pub(crate) fn run_headless(
         .map_err(|e| format!("Headless renderer failed: {e}"))?;
         timing.renderer_opened(open_started.elapsed(), renderer.upload_times());
         memory.stage("renderer opened");
+        if let Some(detail) = &mut detail {
+            detail.install(scene, &mut renderer, start_tick as f32)?;
+        }
+        let frame = scene.frame(start_tick as f32);
+        let cam = frame.view;
         println!(
             "[stuntreel] tick {start_tick} camera: eye={:?}, target={:?}, fov={}; {} actor draws",
             cam.eye,
@@ -343,6 +348,9 @@ pub(crate) fn run_headless(
             ),
             SampleKey::Index(_) => (0, None),
         };
+        if let Some(detail) = &mut detail {
+            detail.install(scene, &mut renderer, capture_tick(tick))?;
+        }
         let frame = scene.frame_spanned(capture_tick(tick), bank_span, arm);
         renderer
             .submit(&frame, None)

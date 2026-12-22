@@ -6,7 +6,7 @@
 use super::sand3d_gates::{PALETTE_BAR, budget_inputs, extent};
 use crate::prop_assets::{PackFile, build_recipe, snap_distance, snap_index};
 use crate::test_support::{read_props, workspace_root};
-use stunt_core::contracts::{MODE_13H_PALETTE, WindowMode};
+use stunt_core::contracts::{GroundKind, MODE_13H_PALETTE, WindowMode};
 use stunt_core::world::{OpenModelMesh, PropOpenModel};
 
 /// How far a stunt-gen model may stray outside its local box, in metres.
@@ -405,15 +405,13 @@ fn flat_pack_gates_check_lamps_and_exact_vertices() {
     }
 }
 
-/// The palette entries the modern look draws as rippling water on a level prop face: the
-/// shader's `WATER_RAMP_FIRST..=WATER_RAMP_LAST` (`mode13h.wgsl:2102-2103`, `water_index`).
+/// The palette entries the modern look draws as rippling water on a level prop face of no
+/// ground kind: the shader's `WATER_RAMP_FIRST..=WATER_RAMP_LAST` (`water_index`,
+/// `mode13h.wgsl`).
 const WATER_RAMP: std::ops::RangeInclusive<usize> = 136..=143;
 /// The least `|normal.y|` that makes a prop face level enough to draw as water: the shader's
-/// `WATER_LEVEL_COS` (`mode13h.wgsl:2097`).
+/// `WATER_LEVEL_COS`.
 const WATER_LEVEL_COS: f32 = 0.95;
-/// Ids whose model has a level face in the water ramp on `main`; each is fixed by a #2767 step 3
-/// follow-up and removed here, and the gate fails when a listed id no longer offends.
-const KNOWN_LEVEL_WATER: &[u16] = &[0x057A, 0x05A2, 0x06EA, 0x06FE, 0x0736, 0x4037, 0x4053];
 
 /// The island-recoloured snap palette the loader snaps pack models against
 /// (`island_features.rs`): `data/open/palette.toml` applied to the mode 13h palette.
@@ -452,67 +450,45 @@ fn stunt_gen_island_models() -> Vec<(PropOpenModel, OpenModelMesh)> {
         .collect()
 }
 
-/// The `swatch::WATER` colour snaps into the water ramp, so the level-face gate's exception for
-/// it is the only way water reaches a level face.
+/// No level face of a stunt-gen model draws as rippling water in the modern look unless its
+/// recipe marks it `Water`: a blue (or other) colour that snaps into the water ramp stays on
+/// walls, slopes and faces of another ground kind. Only `swatch::WATER` faces are marked.
 #[test]
-fn water_swatch_draws_as_water() {
-    let index = snap_index(
-        stunt_gen::colour::swatch::WATER.0.map(f32::from),
-        &island_snap(),
-    );
-    assert!(WATER_RAMP.contains(&index), "WATER snaps to entry {index}");
-}
-
-/// No level face of a stunt-gen model draws as rippling water in the modern look, unless every
-/// corner is `swatch::WATER`: a blue (or other) colour that snaps into the water ramp stays on
-/// walls and slopes only.
-#[test]
-fn no_level_stunt_gen_face_draws_as_water() {
+fn no_level_stunt_gen_face_draws_as_water_unmarked() {
     let water = stunt_gen::colour::swatch::WATER.0;
-    let mut offending: Vec<u16> = Vec::new();
+    let mut offending: Vec<String> = Vec::new();
+    let mut marked = 0;
     for (prop, mesh) in stunt_gen_island_models() {
-        let level_water = mesh.triangles.iter().enumerate().any(|(i, (tri, index))| {
-            let [a, b, c] = *tri;
-            let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-            let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-            let normal = [
-                u[1] * v[2] - u[2] * v[1],
-                u[2] * v[0] - u[0] * v[2],
-                u[0] * v[1] - u[1] * v[0],
-            ];
-            let length = normal.iter().map(|n| n * n).sum::<f32>().sqrt();
-            length > 0.0
-                && (normal[1] / length).abs() > WATER_LEVEL_COS
-                && WATER_RAMP.contains(&usize::from(*index))
-                && !mesh
-                    .corner_colours
-                    .get(i)
-                    .is_some_and(|corners| corners.iter().all(|c| *c == water))
-        });
-        if level_water {
-            offending.push(prop.id);
+        let kinds: Vec<GroundKind> = mesh.materials.slots().map(|m| m.ground).collect();
+        let mut unmarked = false;
+        for (i, (tri, index)) in mesh.triangles.iter().enumerate() {
+            let kind = kinds[usize::from(mesh.material_slot(i))];
+            if kind == GroundKind::Water {
+                marked += 1;
+                assert!(
+                    mesh.corner_colours
+                        .get(i)
+                        .is_some_and(|corners| corners.iter().all(|c| *c == water)),
+                    "{:#06X}: face {i} is marked water but not painted swatch::WATER",
+                    prop.id
+                );
+            }
+            let normal = stunt_gen::solid::unit(stunt_gen::solid::facet(*tri));
+            unmarked |= kind == GroundKind::ByColour
+                && normal[1].abs() > WATER_LEVEL_COS
+                && WATER_RAMP.contains(&usize::from(*index));
+        }
+        if unmarked {
+            offending.push(format!("{:#06X}", prop.id));
         }
     }
-    let unexpected: Vec<String> = offending
-        .iter()
-        .filter(|id| !KNOWN_LEVEL_WATER.contains(id))
-        .map(|id| format!("{id:#06X}"))
-        .collect();
-    let stale: Vec<String> = KNOWN_LEVEL_WATER
-        .iter()
-        .filter(|id| !offending.contains(id))
-        .map(|id| format!("{id:#06X}"))
-        .collect();
     assert!(
-        unexpected.is_empty(),
-        "level faces draw as water in props {}",
-        unexpected.join(", ")
+        offending.is_empty(),
+        "level faces draw as water in props {}: mark them with `Model::ground` (`Water` for \
+         water, `Plain` for paint)",
+        offending.join(", ")
     );
-    assert!(
-        stale.is_empty(),
-        "KNOWN_LEVEL_WATER lists props that no longer offend: {}",
-        stale.join(", ")
-    );
+    assert!(marked > 0, "no face is marked water");
 }
 
 /// Windows are opt-in (#2857): only the `building` recipe marks faces for them, and only upright

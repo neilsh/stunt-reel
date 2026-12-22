@@ -1,0 +1,41 @@
+# init, ensure and seed run bare `python`, so they work before this checkout has a virtualenv;
+# the script re-runs itself on mise's pinned Python when the `python` PATH finds is older than
+# pyproject.toml's requires-python floor, and otherwise reports the interpreter it found and the
+# version needed (#854). "uv run" would sync .venv before the first task, which ensure must not.
+[init]
+description = "[worktree] Seed target/, set core.hooksPath and sync .venv now, rather than at the first task; links nothing (mise run init -- --migrate moves an in-checkout corpus into the data root)"
+# Plain python, not "uv run": init runs uv sync itself, and works before any environment
+# exists. PYTHONPATH names the package source, which is all it imports.
+# STUNT_CARGO_HOME is the cache path the seed judges donors by: the one cargo tasks use.
+run = "python python/scripts/worktree_init.py init"
+env = { PYTHONPATH = "{{config_root}}/python", STUNT_CARGO_HOME = "{{vars.cargo_home}}" }
+
+[ensure]
+description = "[worktree] Seed an empty target/ and set core.hooksPath and blame.ignoreRevsFile, under a lock; every task that builds Rust runs it first (ADR 0036)"
+hide = true
+quiet = true
+run = "python python/scripts/worktree_init.py ensure"
+env = { PYTHONPATH = "{{config_root}}/python", STUNT_CARGO_HOME = "{{vars.cargo_home}}" }
+
+[seed]
+description = "[worktree] Clone a built target/ from another checkout into this one's empty target/ (ADR 0030)"
+run = "python python/scripts/worktree_init.py seed"
+env = { PYTHONPATH = "{{config_root}}/python", STUNT_CARGO_HOME = "{{vars.cargo_home}}" }
+
+[clean]
+description = "[worktree] Report this worktree's build outputs; remove them with --yes (mise run clean -- --yes), or rotate parity render trees only (mise run clean -- --parity --keep 3 --yes)"
+run = "uv run python python/scripts/worktree_init.py clean"
+
+[reap]
+description = "[worktree] Remove worktrees, Orca workspaces included (through orca worktree rm; live or nested ones are skipped), whose branch is already in main or was squash-merged (a merged PR whose head is the branch tip, read with gh), or, with --reviews, a detached review-* checkout nothing under it or in its git dir changed for 1 hour, unlinking their links first; with --targets, the target/ of a worktree outside the pool (T3 Code's included) whose branch has merged or whose HEAD is detached; removes nothing while 20 GB or more is free unless --force, or while the files it runs differ from origin/main's unless --allow-stale-script (mise run reap -- --yes [--force] [--min-free-gb N] [--allow-stale-script] [--cherry] [--prune] [--stash-dirty] [--discard-untracked] [--reviews] [--targets])"
+run = "uv run python python/scripts/worktree_init.py reap"
+
+[review-worktree]
+description = "[worktree] Make a review's detached worktree at <primary>/.claude/worktrees/review-<PR or sha7> from any checkout or worktree (a PR number fetches its head from origin; a SHA is taken locally, an unpushed one included, else a full SHA is fetched from origin); an existing path gets a suffix (review-977b); the last output line is the absolute path (mise run review-worktree -- <PR number | SHA>)"
+run = "uv run python python/scripts/worktree_init.py review"
+
+[build-at]
+depends = ["ensure"]
+description = "[worktree] Build stunt-cli from a git revision with an isolated target dir (mise run build-at -- <rev> <out>)"
+run = "uv run python python/scripts/build_at.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }

@@ -14,7 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from stunt_reel import bake_env
+from stunt_reel import bake_env, mise_tasks
 
 ROOT = Path(__file__).resolve().parents[1]
 PACK_TOML = ROOT / "assets/packs/sand3d/PACK.toml"
@@ -235,7 +235,7 @@ def test_glyph_bake_runs_from_the_locked_dev_dependencies() -> None:
     lock = tomllib.loads((ROOT / "uv.lock").read_text(encoding="utf-8"))
     locked = {package["name"] for package in lock["package"]}
     assert {"fonttools", "shapely"} <= locked
-    task = tomllib.loads((ROOT / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    task = mise_tasks.load()
     run = task["runway-glyphs"]["run"]
     assert "--with" not in run
     assert run == "uv run python python/scripts/runway_glyphs.py"

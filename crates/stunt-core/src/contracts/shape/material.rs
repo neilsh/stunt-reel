@@ -1,4 +1,4 @@
-//! Emissive materials of open-model faces, and the table a [`SodVertex`]'s surface slot names.
+//! Modern-look materials of open-model faces, and the table a [`SodVertex`]'s surface slot names.
 
 use super::{SodModelIr, SodVertex};
 
@@ -28,7 +28,28 @@ pub enum WindowMode {
     Glass,
 }
 
-/// What a face adds to its lit colour in the modern look; no other look reads it (`[I3]`).
+/// What the modern look's surface detail draws a level face of terrain or a scenery prop as.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
+#[cfg_attr(feature = "serde", serde(rename_all = "kebab-case"))]
+pub enum GroundKind {
+    /// By its palette colour: a water-ramp blue is water, other colours take their family's
+    /// ground pattern.
+    #[default]
+    ByColour,
+    /// No ground pattern and no water.
+    Plain,
+    /// The green family's pattern, whatever the colour.
+    Grass,
+    /// The warm family's pattern, whatever the colour.
+    Sand,
+    /// The grey family's pattern, whatever the colour.
+    Tarmac,
+    /// Rippling water, whatever the colour.
+    Water,
+}
+
+/// What the modern look adds to or draws on a face; no other look reads it (`[I3]`).
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct EmissiveMaterial {
@@ -40,6 +61,9 @@ pub struct EmissiveMaterial {
     pub activation: Activation,
     /// The windows drawn on the face.
     pub window: WindowMode,
+    /// What a level face is drawn as.
+    #[cfg_attr(feature = "serde", serde(default))]
+    pub ground: GroundKind,
 }
 
 impl EmissiveMaterial {
@@ -64,27 +88,30 @@ fn srgb_to_linear(v: u8) -> f32 {
     }
 }
 
-/// The slots every [`MaterialTable`] starts with: slot 0, a face with no material, then an
-/// unlit window grid and an unlit pane.
-const BUILT_IN: [EmissiveMaterial; 3] = {
-    let plain = EmissiveMaterial {
+/// An unlit material of `window` and `ground`.
+const fn unlit(window: WindowMode, ground: GroundKind) -> EmissiveMaterial {
+    EmissiveMaterial {
         colour: [0.0; 3],
         strength: 0.0,
         activation: Activation::NightGated,
-        window: WindowMode::None,
-    };
-    [
-        plain,
-        EmissiveMaterial {
-            window: WindowMode::Grid,
-            ..plain
-        },
-        EmissiveMaterial {
-            window: WindowMode::Glass,
-            ..plain
-        },
-    ]
-};
+        window,
+        ground,
+    }
+}
+
+/// The slots every [`MaterialTable`] starts with: slot 0, a face with no material, then an
+/// unlit window grid and pane, then an unlit face of each named [`GroundKind`], so that a full
+/// table never drops one.
+const BUILT_IN: [EmissiveMaterial; 8] = [
+    unlit(WindowMode::None, GroundKind::ByColour),
+    unlit(WindowMode::Grid, GroundKind::ByColour),
+    unlit(WindowMode::Glass, GroundKind::ByColour),
+    unlit(WindowMode::None, GroundKind::Plain),
+    unlit(WindowMode::None, GroundKind::Grass),
+    unlit(WindowMode::None, GroundKind::Sand),
+    unlit(WindowMode::None, GroundKind::Tarmac),
+    unlit(WindowMode::None, GroundKind::Water),
+];
 
 /// How many slots a [`MaterialTable`] has: a slot is a non-negative `i8`
 /// ([`SodVertex::surface`]).
@@ -92,8 +119,10 @@ pub const MATERIAL_SLOTS: usize = 128;
 
 /// The distinct materials a mesh's, a shape's or a scene's faces name by slot.
 ///
-/// The first three slots are the same in every table: 0 no material, 1 [`WindowMode::Grid`]
-/// and 2 [`WindowMode::Glass`], both unlit. The rest are added by [`Self::intern`].
+/// The first eight slots are the same in every table, all unlit: 0 no material, 1
+/// [`WindowMode::Grid`], 2 [`WindowMode::Glass`], then 3 to 7 [`GroundKind::Plain`],
+/// [`GroundKind::Grass`], [`GroundKind::Sand`], [`GroundKind::Tarmac`] and
+/// [`GroundKind::Water`]. The rest are added by [`Self::intern`].
 #[derive(Clone, Debug, Default, PartialEq)]
 #[cfg_attr(feature = "serde", derive(serde::Serialize, serde::Deserialize))]
 pub struct MaterialTable(Vec<EmissiveMaterial>);
@@ -235,50 +264,58 @@ mod tests {
     fn a_table_starts_with_the_unlit_slots_and_keeps_one_of_each_material() {
         let mut table = MaterialTable::default();
         assert!(table.is_empty());
-        let windows: Vec<_> = table.slots().map(|m| (m.window, m.strength)).collect();
+        let built_in: Vec<_> = table
+            .slots()
+            .map(|m| (m.window, m.ground, m.strength))
+            .collect();
         assert_eq!(
-            windows,
+            built_in,
             [
-                (WindowMode::None, 0.0),
-                (WindowMode::Grid, 0.0),
-                (WindowMode::Glass, 0.0)
+                (WindowMode::None, GroundKind::ByColour, 0.0),
+                (WindowMode::Grid, GroundKind::ByColour, 0.0),
+                (WindowMode::Glass, GroundKind::ByColour, 0.0),
+                (WindowMode::None, GroundKind::Plain, 0.0),
+                (WindowMode::None, GroundKind::Grass, 0.0),
+                (WindowMode::None, GroundKind::Sand, 0.0),
+                (WindowMode::None, GroundKind::Tarmac, 0.0),
+                (WindowMode::None, GroundKind::Water, 0.0),
             ]
         );
-        assert_eq!(table.intern(lit(1)), Some(3));
-        assert_eq!(table.intern(lit(2)), Some(4));
-        assert_eq!(table.intern(lit(1)), Some(3), "the same material again");
-        assert_eq!(table.slots().count(), 5);
+        assert_eq!(table.intern(lit(1)), Some(8));
+        assert_eq!(table.intern(lit(2)), Some(9));
+        assert_eq!(table.intern(lit(1)), Some(8), "the same material again");
+        assert_eq!(table.slots().count(), 10);
     }
 
     #[test]
     fn a_full_table_takes_no_more_materials() {
         let mut table = MaterialTable::default();
-        for n in 0..125 {
-            assert_eq!(table.intern(lit(n)), Some(n + 3));
+        for n in 0..120 {
+            assert_eq!(table.intern(lit(n)), Some(n + 8));
         }
         assert_eq!(table.intern(lit(200)), None);
-        assert_eq!(table.intern(lit(7)), Some(10), "one it has still resolves");
+        assert_eq!(table.intern(lit(7)), Some(15), "one it has still resolves");
         assert_eq!(table.slots().count(), MATERIAL_SLOTS);
 
-        let mut ir = shape(&[lit(7), lit(200)], &[3, 4]);
+        let mut ir = shape(&[lit(7), lit(200)], &[8, 9]);
         assert_eq!(table.adopt(&mut ir), 1, "one material did not fit");
-        assert_eq!(surfaces(&ir), [10, 0], "whose faces lose it");
+        assert_eq!(surfaces(&ir), [15, 0], "whose faces lose it");
     }
 
     #[test]
     fn adopting_shapes_renumbers_their_faces_once() {
         let mut table = MaterialTable::default();
-        let mut first = shape(&[lit(1), lit(2)], &[0, 1, 3, 4]);
-        let mut second = shape(&[lit(3), lit(2)], &[2, 3, 4]);
+        let mut first = shape(&[lit(1), lit(2)], &[0, 1, 8, 9]);
+        let mut second = shape(&[lit(3), lit(2)], &[7, 8, 9]);
         assert_eq!(table.adopt(&mut first), 0);
         assert_eq!(table.adopt(&mut second), 0);
-        assert_eq!(surfaces(&first), [0, 1, 3, 4]);
-        assert_eq!(surfaces(&second), [2, 5, 4], "lit(2) is shared");
+        assert_eq!(surfaces(&first), [0, 1, 8, 9]);
+        assert_eq!(surfaces(&second), [7, 10, 9], "lit(2) is shared");
         assert!(second.materials.is_empty());
         assert_eq!(table.adopt(&mut second), 0);
         assert_eq!(
             surfaces(&second),
-            [2, 5, 4],
+            [7, 10, 9],
             "a second call changes nothing"
         );
         assert!(
@@ -286,6 +323,26 @@ mod tests {
                 .vertices
                 .iter()
                 .all(|v| v.smooth_normal[..3] == [1, 2, 3])
+        );
+    }
+
+    #[cfg(feature = "serde")]
+    #[test]
+    fn a_material_written_without_a_ground_kind_loads_as_by_colour() {
+        let water = EmissiveMaterial {
+            ground: GroundKind::Water,
+            ..lit(1)
+        };
+        let mut json = serde_json::to_value(water).expect("serializes");
+        assert_eq!(json["ground"], "water");
+        assert_eq!(
+            serde_json::from_value::<EmissiveMaterial>(json.clone()).expect("loads"),
+            water
+        );
+        json.as_object_mut().expect("an object").remove("ground");
+        assert_eq!(
+            serde_json::from_value::<EmissiveMaterial>(json).expect("loads"),
+            lit(1)
         );
     }
 

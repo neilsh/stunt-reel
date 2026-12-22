@@ -16,7 +16,7 @@ The site build turns these files into the library's catalogue, `films/catalogue-
 Rerun `mise run film-catalogue` after the corpus, `sources.toml`, `loads.csv`, `titles.csv`, `creators.csv`, `data/open/shapes.csv`, the open-model audit's verdicts, the kit's `PLAYONE.EXE` or the scenery walk change.
 The command needs the playone-dist kit in the data root for the `props` count (`mise run public-assets -- fetch`), or `--player <PLAYONE.EXE>`.
 
-Then run `mise run films-create`, which rewrites `data/open/shapes.csv`'s `films_create` column, the count the web player's `?debug` inspector shows (#2280); a test fails while the column and `catalogue.csv` disagree.
+Then run `mise run shape:tables -- created`, which rewrites `data/open/shapes.csv`'s `films_create` column, the count the web player's `?debug` inspector shows (#2280); a test fails while the column and `catalogue.csv` disagree.
 The count is taken over every catalogue row, hosted or not (407 today); a film whose shapes could not be read (one today) adds nothing.
 `shapes` lists only ids that `shapes.csv` held when the catalogue was written, so a newly added id's count reads 0, and is stale, until `film-catalogue` has run again.
 

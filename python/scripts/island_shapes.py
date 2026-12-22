@@ -9,7 +9,7 @@ With ``--update-near`` it also rewrites ``shapes.csv``'s ``near`` column, the tr
 placement count (``sand3d_pack.budget``), and leaves its other bytes as they were.
 Evidence: ``work/2026-12/1928_playone-island-models/island-census.md``.
 
-Usage: mise run island-shapes -- [--scn SCENERY.scn] [--out island-shapes.csv] [--update-near]
+Usage: mise run shape:tables -- island [--scn SCENERY.scn] [--out island-shapes.csv] [--update-near]
 """
 
 from __future__ import annotations

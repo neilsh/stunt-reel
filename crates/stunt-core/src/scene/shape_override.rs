@@ -696,6 +696,27 @@ mod tests {
         assert_eq!(scene.frame(0.0), before);
     }
 
+    /// A prop's or a placement's index names an occurrence of one world only; a slot is the
+    /// film's.
+    #[test]
+    fn swapping_the_world_drops_a_world_override_and_keeps_a_slots() {
+        let mut scene = scene();
+        let world = scene.world().expect("a world").clone();
+        for target in [OverrideTarget::ViewFacing(1), OverrideTarget::Placement(1)] {
+            scene.set_override(Some(swap(target)));
+            let drawn = scene.active_override().expect("set").drawn;
+            scene.swap_world(world.clone());
+            assert_eq!(scene.active_override(), None, "{target:?}");
+            assert!(scene.shape(drawn).is_none(), "{target:?}");
+        }
+        scene.set_override(Some(swap(OverrideTarget::Actor(2))));
+        let held = scene.active_override();
+        let frame = scene.frame(0.0);
+        scene.swap_world(world);
+        assert_eq!(scene.active_override(), held);
+        assert_eq!(scene.frame(0.0), frame);
+    }
+
     #[test]
     fn an_occurrence_the_world_does_not_hold_sets_nothing() {
         let mut scene = scene();

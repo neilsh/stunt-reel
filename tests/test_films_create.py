@@ -82,5 +82,5 @@ def test_the_committed_column_is_a_recount_of_the_committed_catalogue() -> None:
     catalogue = films_create.CATALOGUE.read_text(encoding="utf-8")
     text = (ROOT / "data/open/shapes.csv").read_bytes().decode()
     assert films_create.with_films_create(text, films_create.counts(catalogue)) == text, (
-        "data/open/shapes.csv is stale: run mise run films-create"
+        "data/open/shapes.csv is stale: run mise run shape:tables -- created"
     )

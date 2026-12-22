@@ -13,7 +13,8 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import task_help  # noqa: E402
 
-REPO = Path(__file__).resolve().parent.parent
+from stunt_reel import mise_tasks  # noqa: E402
+
 TASKS: dict[str, dict[str, object]] = {
     "site-build": {"description": "[site] Build the site (fast)"},
     "zebra": {"description": "[gate] Zebra: last"},
@@ -24,7 +25,7 @@ TASKS: dict[str, dict[str, object]] = {
 
 
 def test_every_real_task_has_a_group() -> None:
-    tasks = task_help.load_tasks(REPO / "mise.toml")
+    tasks = mise_tasks.load()
     for name, task in tasks.items():
         description = task.get("description")
         assert isinstance(description, str), name
@@ -34,7 +35,7 @@ def test_every_real_task_has_a_group() -> None:
 
 
 def test_every_group_has_at_least_one_task() -> None:
-    tasks = task_help.load_tasks(REPO / "mise.toml")
+    tasks = mise_tasks.load()
     counts = dict.fromkeys(task_help.GROUPS, 0)
     for task in tasks.values():
         description = task.get("description")
@@ -83,8 +84,6 @@ def test_render_takes_one_group_when_named() -> None:
     )
 
 
-def test_main_reports_an_untagged_task(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
-    path = tmp_path / "mise.toml"
-    path.write_text('[tasks.foo]\ndescription = "No tag here"\nrun = "true"\n', encoding="utf-8")
-    assert task_help.main(["--file", str(path)]) == 1
+def test_main_reports_an_untagged_task(capsys: pytest.CaptureFixture[str]) -> None:
+    assert task_help.main([], {"foo": {"description": "No tag here"}}) == 1
     assert "untagged task: foo" in capsys.readouterr().err

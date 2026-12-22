@@ -57,9 +57,9 @@ def extract_with_binary(
     link.extract_manifest(archive, flm, game, makeone_sha256, out, cwd=cwd)
 
 
-def parse_args(argv: list[str] | None = None, prog: str | None = None) -> argparse.Namespace:
-    """Parse *argv*, or the command line."""
-    parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
+def parse_args() -> argparse.Namespace:
+    """Parse command-line arguments."""
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--film", type=data_path_arg, required=True, help="the film's .FLM file")
     parser.add_argument(
         "--name",
@@ -96,7 +96,7 @@ def parse_args(argv: list[str] | None = None, prog: str | None = None) -> argpar
             "no manifest is written"
         ),
     )
-    args = parser.parse_args(argv)
+    args = parser.parse_args()
     if args.out is not None and args.manifest_only:
         parser.error("--out and --manifest-only exclude each other: a backfill writes no archive")
     return args
@@ -303,10 +303,10 @@ def run(
     return 0
 
 
-def main(argv: list[str] | None = None, prog: str | None = None) -> int:
+def main() -> int:
     """Run one film:archive make and terminate the emulator."""
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stdout)
-    args = parse_args(argv, prog)
+    args = parse_args()
     if dataroot.require_corpus_or_report("mise run film:archive -- make") is None:
         return 2
     return run(args)

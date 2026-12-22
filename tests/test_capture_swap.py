@@ -1,4 +1,4 @@
-"""``mise run capture-swap``: a finished capture swapped in, the replaced one kept aside (#1389)."""
+"""``mise run capture:pin -- swap``: a finished capture swapped in, the replaced one kept aside (#1389)."""
 
 from __future__ import annotations
 
@@ -46,7 +46,7 @@ def test_the_replaced_capture_is_kept_aside_and_swapping_it_back_restores_it(
     assert references.capture_digest(kept) == old_digest
     assert references.capture_digest(run) == run_before, "the run directory is left as it was"
     out = capsys.readouterr().out
-    assert f"to swap it back: mise run capture-swap -- vault-ctry {kept}" in out
+    assert f"to swap it back: mise run capture:pin -- swap vault-ctry {kept}" in out
 
     # Swapping the kept capture back restores the old digest; the candidate is kept aside.
     assert capture_swap.main(["vault-ctry", str(kept)], root=store) == 0

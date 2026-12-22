@@ -204,9 +204,9 @@ def build(
     return sum(len(source.items) for source in files), len(archive)
 
 
-def main(argv: list[str] | None = None, prog: str | None = None) -> int:
+def main(argv: list[str] | None = None) -> int:
     """Command-line entry point; returns the exit code."""
-    parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--game", type=Path, help="game tree holding RES/ [corpus/stuntisl]")
     parser.add_argument(
         "--with-palettes",

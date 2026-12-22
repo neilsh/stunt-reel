@@ -41,3 +41,4 @@ mod scene_renderer;
 mod shape_override;
 mod sphere;
 mod sprite;
+mod swap_world;
