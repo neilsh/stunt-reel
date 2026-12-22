@@ -316,6 +316,49 @@ fn edit_hidden_sets_bit_6_of_0x34() {
 }
 
 #[test]
+fn edit_locked_and_display_flags_change_only_byte_0x34() {
+    let base = fixture("synthetic_minimal.set");
+    let bytes = fs::read(&base).expect("read base");
+    let at = 0x54 + 67 * usize::from(bytes[0x53]) + 0x34;
+    let original = bytes[at];
+    assert_eq!(
+        original & 0x8C,
+        0,
+        "fixture prop already sets bit 2, 3 or 7"
+    );
+    let dir = scratch("edit-locked");
+    let edit = |input: &Path, name: &str, spec: &str| {
+        let out = dir.join(name);
+        let output = run_set(&["edit", text(input), text(&out), "--prop", spec]);
+        assert!(
+            output.status.success(),
+            "edit {spec} failed: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        out
+    };
+    let assert_byte = |path: &Path, want: u8| {
+        let after = fs::read(path).expect("read output");
+        assert_eq!(differing_offsets(&bytes, &after), vec![at]);
+        assert_eq!(after[at], want);
+    };
+
+    let spec = format!("0.display_flags={}", original | 0x0C);
+    let flagged = edit(&base, "flagged.set", &spec);
+    assert_byte(&flagged, original | 0x0C);
+
+    let locked = edit(&flagged, "locked.set", "0.locked=true");
+    assert_byte(&locked, original | 0x8C);
+
+    let unlocked = edit(&locked, "unlocked.set", "0.locked=false");
+    assert_byte(&unlocked, original | 0x0C);
+
+    let spec = format!("0.display_flags={original}");
+    let cleared = edit(&unlocked, "cleared.set", &spec);
+    assert_eq!(fs::read(cleared).expect("read output"), bytes);
+}
+
+#[test]
 fn apply_inserts_and_removes_props() {
     let base = fixture("synthetic_prop_gap.set");
     let dir = scratch("apply-insert-remove");
