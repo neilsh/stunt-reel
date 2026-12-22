@@ -3,7 +3,7 @@
 use super::{
     ASPHALT, Awning, Axis, BLUE, Bands, BuildingParams, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT,
     Emblem, Frame, GOLD, GREEN, Mass, ORANGE, RED, ROAD, ROCK, Roof, SAND, Site, Streams, Symbol,
-    WHITE, WOOD, grid, mass, params, pick, snap, storeys,
+    Trim, WHITE, WOOD, grid, mass, params, pick, snap, storeys,
 };
 use crate::colour::Colour;
 use crate::parts::front::Shape;
@@ -118,49 +118,90 @@ fn stand_tower(masses: &mut Vec<Mass>, f: Frame, end: EndTower, wall: Colour, r:
     }
 }
 
-/// A pavilion: an octagonal roof over a low plinth, on one thick post or a ring of four.
+/// A pavilion: an octagonal platform with a step round its middle, and a post under open ribs.
 pub(super) fn pavilion(f: Frame, r: &mut Streams) -> BuildingParams {
-    let (timber, roof) = pick(
+    let (stone, timber) = pick(
         &mut r.tone,
         &[
-            (WHITE, DARK_RED),
-            (WOOD, ROAD),
-            (SAND, GREEN.darker(0.15)),
-            (ROCK, ASPHALT),
+            (ROCK.darker(0.1), DARK_WOOD),
+            (SAND.darker(0.2), DARK_RED),
+            (ROAD, WOOD),
         ],
     );
-    let base = pick(&mut r.plan, &[0.05, 0.1]);
-    let eave = grid(&mut r.plan, 0.5, 0.65);
-    let mut plinth = mass(f, [0.0, 0.0, 1.0, 1.0], base);
-    plinth.plan = Plan::Octagon;
-    plinth.wall = Some(ROCK.darker(0.1));
-    plinth.roof_colour = Some(SAND.darker(0.12));
-    plinth.storeys = Some(0);
-    let mut cover = mass(f, [0.0, 0.0, 1.0, 1.0], 1.0 - eave);
-    cover.y0 = eave;
-    cover.plan = Plan::Octagon;
-    cover.roof = Roof::Cone;
-    // What is left of the height is the roof's rim.
-    cover.pitch = Some(grid(&mut r.roof, 0.75, 0.9));
-    cover.storeys = Some(0);
-    let mut masses = vec![plinth, cover];
-    let stand = |uv: [f32; 4]| {
-        let mut m = mass(f, uv, eave - base);
-        m.y0 = base;
-        m.wall = Some(timber.darker(0.1));
+    let octagon = |inset: f32, y0: f32, h: f32| {
+        let mut m = mass(f, [inset, inset, 1.0 - inset, 1.0 - inset], h);
+        m.y0 = y0;
+        m.plan = Plan::Octagon;
         m.storeys = Some(0);
         m
     };
-    if r.plan.chance(0.5) {
-        let mut post = stand([0.4, 0.4, 0.6, 0.6]);
-        post.plan = Plan::Octagon;
-        masses.push(post);
-    } else {
-        for [u, v] in [[0.15, 0.15], [0.8, 0.15], [0.15, 0.8], [0.8, 0.8]] {
-            masses.push(stand([u, v, u + 0.05, v + 0.05]));
+    let base = 0.15;
+    let mut step = octagon(grid(&mut r.plan, 0.2, 0.3), base, 0.05);
+    step.roof_colour = Some(stone.lighter(0.35));
+    let mut post = octagon(0.45, base + 0.05, 0.9 - base);
+    post.wall = Some(timber);
+    let mut ribs = octagon(0.0, base, 1.0 - base);
+    ribs.wall = Some(WHITE.darker(0.1));
+    ribs.roof_colour = Some(WHITE.darker(0.2));
+    ribs.trim = Some(Trim::Ribs);
+    let masses = vec![octagon(0.0, 0.0, base), step, post, ribs];
+    params(stone.darker(0.1), stone.lighter(0.1), None, masses)
+}
+
+/// A firehouse: a red hall under a hipped roof, a gabled engine bay before it and a square bell
+/// tower at a rear corner.
+pub(super) fn firehouse(f: Frame, r: &mut Streams) -> BuildingParams {
+    let (brick, roof) = pick(
+        &mut r.tone,
+        &[
+            (RED.darker(0.15), ROAD),
+            (DARK_RED, ROCK.darker(0.2)),
+            (RED.darker(0.25), ASPHALT),
+        ],
+    );
+    let left = r.plan.chance(0.5);
+    // The rectangle over `u0..u1` from the tower's end, whichever that is.
+    let span = |u0: f32, v0: f32, u1: f32, v1: f32| {
+        if left {
+            [u0, v0, u1, v1]
+        } else {
+            [1.0 - u1, v0, 1.0 - u0, v1]
         }
-    }
-    params(timber, roof, None, masses)
+    };
+    let hall_h = grid(&mut r.plan, 0.45, 0.55);
+    // The tower stands a step proud of the hall's back and end walls.
+    let mut hall = mass(f, span(0.05, 0.15, 1.0, 0.95), hall_h);
+    hall.roof = Roof::Hip;
+    hall.ridge = Some(f.ridge(true));
+    hall.pitch = Some(0.35);
+    hall.storeys = Some(1);
+    let mut bay = mass(f, span(0.4, 0.0, 0.75, 0.55), hall_h);
+    bay.roof = Roof::Gable;
+    bay.ridge = Some(f.ridge(false));
+    bay.pitch = Some(0.35);
+    bay.wall = Some(SAND.darker(0.1));
+    bay.storeys = Some(0);
+    bay.blank = true;
+    bay.door = Some(brick.darker(0.35));
+    bay.door_at = Some([0.15, 0.85, 0.72]);
+    let tower = span(0.0, 0.5, 0.25, 1.0);
+    let mut shaft = mass(f, tower, 0.7);
+    shaft.storeys = Some(0);
+    shaft.blank = true;
+    // The bell stage: pale piers under a cap, dark louvres between them.
+    let mut bell = mass(f, tower, 0.3);
+    bell.y0 = 0.7;
+    bell.roof = Roof::Cone;
+    bell.pitch = Some(0.55);
+    bell.storeys = Some(0);
+    bell.bands = Some(Bands {
+        colours: vec![SAND.darker(0.1), ASPHALT],
+        n: 5,
+        across: f.ridge(true),
+        check: false,
+        rows: 0,
+    });
+    params(brick, roof, Some(ASPHALT), vec![hall, bay, shaft, bell])
 }
 
 /// A shopfront: a false front before a low body, two units, or one striped wall.

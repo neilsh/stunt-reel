@@ -2,8 +2,8 @@
 
 use super::{
     ASPHALT, Axis, BLUE, Bands, BuildingParams, DARK_BLUE, DARK_RED, DARK_WOOD, DIRT, Frame, GOLD,
-    MASSES_MAX, Mass, ROAD, ROCK, Roof, SAND, Side, Site, Streams, Symbol, WHITE, WOOD, grid,
-    ground, mass, params, pick, snap, storeys,
+    Mass, ROAD, ROCK, Roof, SAND, Side, Site, Streams, Symbol, Trim, WHITE, WOOD, grid, mass,
+    params, pick, storeys,
 };
 use crate::colour::{Colour, swatch};
 use crate::parts::wall::Plan;
@@ -88,38 +88,108 @@ fn hangar_shell(f: Frame, r: &mut Rng) -> BuildingParams {
     params(wall, roof, Some(ASPHALT), vec![shed, frame])
 }
 
-/// An open shed: a gable or round roof on two rows of posts, with nothing under it.
+/// An open shed: a gable roof with a ridge vent on two solid long walls, open at both ends.
 pub(super) fn open_shed(f: Frame, r: &mut Streams) -> BuildingParams {
-    let (timber, roof) = pick(
+    let (wall, roof) = pick(
         &mut r.tone,
         &[
-            (WOOD, ASPHALT),
-            (DARK_RED, ROAD),
-            (DIRT, DARK_RED),
-            (DARK_WOOD, ROCK),
-            (SAND, DARK_WOOD),
+            (OLIVE_BOARD, OLIVE_BOARD.darker(0.15)),
+            (DARK_RED, DARK_WOOD),
+            (WOOD, DARK_RED),
+            (ROCK, ASPHALT),
         ],
     );
-    let eave = grid(&mut r.plan, 0.55, 0.7);
-    let mut cover = mass(f, [0.0, 0.0, 1.0, 1.0], 1.0 - eave);
+    let eave = grid(&mut r.plan, 0.55, 0.65);
+    let mut cover = mass(f, [0.0, 0.0, 1.0, 1.0], 0.95 - eave);
     cover.y0 = eave;
-    cover.roof = pick(&mut r.roof, &[Roof::Gable, Roof::Gable, Roof::Barrel]);
+    cover.roof = Roof::Gable;
     cover.ridge = Some(f.ridge(false));
     // What is left of the height is the eaves' fascia board.
-    cover.pitch = Some(grid(&mut r.roof, 0.8, 0.9));
+    cover.pitch = Some(0.9);
+    cover.wall = Some(wall.darker(0.2));
     cover.storeys = Some(0);
-    let mut masses = vec![cover];
-    let rows: &[f32] = if r.plan.chance(0.6) {
-        &[0.05, 0.5, 0.9]
-    } else {
-        &[0.05, 0.9]
-    };
-    for &v in rows {
-        for u in [0.05, 0.9] {
-            masses.push(post(f, [u, v], eave, timber.darker(0.15)));
-        }
+    let mut vent = mass(f, [0.4, 0.2, 0.6, 0.8], 0.15);
+    vent.y0 = 0.85;
+    vent.roof = Roof::Gable;
+    vent.ridge = Some(f.ridge(false));
+    vent.pitch = Some(0.4);
+    vent.wall = Some(wall.darker(0.35));
+    vent.storeys = Some(0);
+    let mut masses = vec![cover, vent];
+    for u in [0.05, 0.9] {
+        let mut side = mass(f, [u, 0.0, u + 0.05, 1.0], eave);
+        side.roof_colour = Some(wall);
+        side.storeys = Some(0);
+        // A dark skirting board along the foot.
+        side.bands = Some(Bands {
+            colours: vec![wall.darker(0.3), wall, wall, wall, wall, wall],
+            n: 6,
+            across: Axis::Y,
+            check: false,
+            rows: 0,
+        });
+        masses.push(side);
     }
-    params(timber, roof, None, masses)
+    params(wall, roof, None, masses)
+}
+
+/// An open shed's olive boards, which no swatch names; a sandier olive snaps to a tan on the
+/// island.
+const OLIVE_BOARD: Colour = Colour::rgb(140, 128, 68);
+
+/// A ridge tent in pale canvas.
+pub(super) fn tent(f: Frame, r: &mut Streams) -> BuildingParams {
+    // Warmer pale tones, such as `swatch::WALL`, snap to a peach on the island.
+    let canvas = pick(
+        &mut r.tone,
+        &[WHITE.darker(0.04), WHITE.darker(0.1), SAND.lighter(0.4)],
+    );
+    let canvas = canvas.darker(r.tone.range(0.0, 0.03));
+    let mut body = mass(f, [0.0, 0.0, 1.0, 1.0], 1.0);
+    body.trim = Some(Trim::Tent {
+        strips: pick(&mut r.plan, &[3, 5, 7]),
+    });
+    body.wall = Some(canvas.darker(0.18));
+    body.roof_colour = Some(canvas);
+    params(canvas.darker(0.18), canvas, None, vec![body])
+}
+
+/// A bar: a brown hall under a low gable, a door beside a lit window, and a neon cocktail glass
+/// on a board hanging out from the front.
+pub(super) fn bar(f: Frame, r: &mut Streams) -> BuildingParams {
+    let (wall, roof) = pick(
+        &mut r.tone,
+        &[
+            (WOOD.darker(0.1), DARK_WOOD.darker(0.1)),
+            (DARK_WOOD, ROAD),
+            (swatch::BRICK, ASPHALT),
+        ],
+    );
+    let left = r.plan.chance(0.5);
+    let mut hall = mass(f, [0.0, 0.2, 1.0, 1.0], 0.9);
+    hall.roof = Roof::Gable;
+    hall.ridge = Some(f.ridge(false));
+    hall.pitch = Some(grid(&mut r.roof, 0.1, 0.2));
+    hall.storeys = Some(0);
+    hall.blank = true;
+    hall.door = Some(swatch::BLACK);
+    // The window's glass is the sign patch, plain.
+    hall.sign = Some(GOLD);
+    let (door, window) = if left {
+        ([0.5, 0.75], [0.2, 0.38])
+    } else {
+        ([0.25, 0.5], [0.62, 0.8])
+    };
+    hall.door_at = Some([door[0], door[1], 0.6]);
+    hall.sign_at = Some([window[0], 0.32, window[1], 0.58]);
+    // Over the window, clear of the door's head.
+    let u0 = if left { 0.1 } else { 0.8 };
+    let mut sign = mass(f, [u0, 0.0, u0 + 0.1, 0.2], 0.55);
+    sign.y0 = 0.45;
+    sign.wall = Some(swatch::BLACK);
+    sign.roof_colour = Some(ROAD);
+    sign.trim = Some(Trim::CocktailSign);
+    params(wall, roof, None, vec![hall, sign])
 }
 
 /// A silo's wall, hoops and cap, each drawn by the seed.
@@ -176,57 +246,6 @@ pub(super) fn silo(f: Frame, r: &mut Streams) -> BuildingParams {
         (m.wall.unwrap_or(ROCK), m.roof_colour.unwrap_or(ROAD))
     });
     params(wall, roof, None, masses)
-}
-
-/// Stands a silo at one end of the building's longer side: the building shrinks along that side
-/// and comes down, and the silo rises above it.
-///
-/// It keeps off the end the building's front faces. Does nothing at [`MASSES_MAX`] masses.
-pub(super) fn add_silo(b: &mut BuildingParams, f: Frame, site: &Site, r: &mut Rng) {
-    if b.masses.len() >= MASSES_MAX {
-        return;
-    }
-    let [along_u, along_v] = f.span(site.size);
-    let u_long = along_u >= along_v;
-    let (long, short) = if u_long {
-        (along_u, along_v)
-    } else {
-        (along_v, along_u)
-    };
-    let across = (long * r.range(0.24, 0.3)).min(short * 0.8);
-    let s = snap(across / long.max(1e-3), 0.15, 0.35);
-    let t = snap(across / short.max(1e-3), 0.15, 0.8);
-    // Behind the front when it faces the long way, else at either end.
-    let far = !u_long || r.chance(0.5);
-    let (end, rest) = if far {
-        ([1.0 - s, 1.0], [0.0, 1.0 - s])
-    } else {
-        ([0.0, s], [s, 1.0])
-    };
-    let side = if r.chance(0.5) {
-        [0.0, t]
-    } else {
-        [1.0 - t, 1.0]
-    };
-    let (spot, lot) = if u_long {
-        (
-            [end[0], side[0], end[1], side[1]],
-            [rest[0], 0.0, rest[1], 1.0],
-        )
-    } else {
-        (
-            [side[0], end[0], side[1], end[1]],
-            [0.0, rest[0], 1.0, rest[1]],
-        )
-    };
-    let body = grid(r, 0.6, 0.7);
-    for m in &mut b.masses {
-        ground::fit_plan(m, f.rect(lot));
-        m.y0 = snap(m.y0 * body, 0.0, 0.95);
-        m.h = snap(m.h * body, 0.05, 1.0 - m.y0);
-    }
-    let pitch = grid(r, 0.15, 0.25);
-    b.masses.push(tank(f, spot, 1.0, pitch, r));
 }
 
 /// The side `u`'s end faces: `u = 0` or `u = 1` along the frame's front.

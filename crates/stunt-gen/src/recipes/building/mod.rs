@@ -14,11 +14,13 @@ mod gabled;
 mod ground;
 mod landmark;
 mod masses;
+mod trim;
 mod variants;
 
 pub use crate::space::Axis;
 pub use masses::{Awning, Bands, BuildingParams, DESIGN_MASSES, Emblem, MASSES, Mass, MassesError};
 pub(crate) use masses::{FLOOR as MASSES_FLOOR, check_up_to};
+pub use trim::Trim;
 
 use crate::colour::Colour;
 use crate::model::Model;
@@ -83,12 +85,18 @@ pub enum Kind {
     /// A gabled nave with lower side aisles and a door under a diamond; `tower` or `spire` stands
     /// a belfry or a spired tower at its front end.
     Church,
-    /// A gable or round roof on posts, without walls (#2522).
+    /// A gable roof on two solid long walls, open at both ends (#2522).
     OpenShed,
-    /// An octagonal roof over a low plinth, on a central post or a ring of posts (#2522).
+    /// An octagonal platform with a central post under thin arched ribs, without a roof (#2522).
     Pavilion,
     /// A round tank under a low cone or a domed cap (#2522).
     Silo,
+    /// A ridge tent in pale canvas, its front flaps folded back (#2522).
+    Tent,
+    /// A brown bar with a neon cocktail glass on a hanging board (#2522).
+    Bar,
+    /// A red firehouse: a hipped hall, a gabled engine bay and a corner bell tower (#2522).
+    Firehouse,
     /// A house: one or two gabled volumes with a porch.
     House,
     /// A row of small gabled cottages.
@@ -185,8 +193,6 @@ pub enum Feature {
     TwinTowers,
     /// Two spired bell towers at the entrance.
     TwinSpires,
-    /// A silo beside the building, taller than it (#2522).
-    Silo,
     /// A sign standing on the roof's front edge.
     RoofSign,
     /// Grass round the building, which stands on part of its box (#2520).
@@ -375,6 +381,9 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         Kind::OpenShed => gabled::open_shed(f, &mut r),
         Kind::Silo => gabled::silo(f, &mut r),
         Kind::Pavilion => facade::pavilion(f, &mut r),
+        Kind::Tent => gabled::tent(f, &mut r),
+        Kind::Bar => gabled::bar(f, &mut r),
+        Kind::Firehouse => facade::firehouse(f, &mut r),
         Kind::Church => facade::church(f, end_tower, &mut r),
         Kind::House => gabled::house(f, site, &mut r),
         Kind::Cottages => gabled::cottages(f, site, &mut r),
@@ -420,9 +429,6 @@ pub fn design(p: &KindParams, site: &Site) -> BuildingParams {
         f,
         &mut Rng::new(site.seed, "feature"),
     );
-    if p.features.contains(&Feature::Silo) {
-        gabled::add_silo(&mut b, f, site, &mut Rng::new(site.seed, "silo"));
-    }
     let ground = match (
         p.features.contains(&Feature::Lawn),
         p.features.contains(&Feature::Plaza),
@@ -644,9 +650,7 @@ const fn rise(feature: Feature) -> f32 {
         | Feature::PyramidTop
         | Feature::NarrowTop
         | Feature::Lawn
-        | Feature::Plaza
-        // Its own design makes the room.
-        | Feature::Silo => 0.0,
+        | Feature::Plaza => 0.0,
     }
 }
 
@@ -1571,7 +1575,7 @@ mod tests {
         r#"{ kind = "castle", style = "classical", features = ["twin_towers", "clock"] }"#,
     ];
 
-    const KINDS: [Kind; 40] = [
+    const KINDS: [Kind; 43] = [
         Kind::Warehouse,
         Kind::TownHall,
         Kind::Theatre,
@@ -1591,6 +1595,9 @@ mod tests {
         Kind::OpenShed,
         Kind::Pavilion,
         Kind::Silo,
+        Kind::Tent,
+        Kind::Bar,
+        Kind::Firehouse,
         Kind::House,
         Kind::Cottages,
         Kind::Shopfront,
@@ -1628,12 +1635,11 @@ mod tests {
         Some(Style::Western),
     ];
 
-    const FEATURES: [Feature; 17] = [
+    const FEATURES: [Feature; 16] = [
         Feature::Lawn,
         Feature::Plaza,
         Feature::TwinTowers,
         Feature::TwinSpires,
-        Feature::Silo,
         Feature::RoofSign,
         Feature::Clock,
         Feature::Tower,
@@ -1889,13 +1895,13 @@ mod tests {
 
     /// Every distinct `params` of the hangar, barn and church rows (#2522); its three samples have
     /// their own test above.
-    const BUILDING_PORT_ROWS: [&str; 24] = [
+    const BUILDING_PORT_ROWS: [&str; 26] = [
         r#"{ kind = "barn", front = "w" }"#,
         r#"{ kind = "barn", front = "e" }"#,
         r#"{ kind = "barn", front = "n" }"#,
         r#"{ kind = "barn", front = "s" }"#,
-        r#"{ kind = "barn", front = "n", features = ["blade_sign"] }"#,
-        r#"{ kind = "barn", front = "e", features = ["silo"] }"#,
+        r#"{ kind = "bar", front = "n" }"#,
+        r#"{ kind = "firehouse", front = "n" }"#,
         r#"{ kind = "city_block", front = "s", features = ["tower"] }"#,
         r#"{ kind = "church", front = "s" }"#,
         r#"{ kind = "church", front = "s", features = ["tower"] }"#,
@@ -1908,13 +1914,15 @@ mod tests {
         r#"{ kind = "pavilion", front = "s" }"#,
         r#"{ kind = "silo", front = "s" }"#,
         r#"{ kind = "station", front = "s" }"#,
-        // Not rows: the new kinds with the silo, and without a front.
+        r#"{ kind = "tent", front = "n" }"#,
+        // Not rows: the new kinds without a front.
         r#"{ kind = "hangar" }"#,
         r#"{ kind = "open_shed" }"#,
         r#"{ kind = "pavilion" }"#,
         r#"{ kind = "silo" }"#,
-        r#"{ kind = "plant", features = ["silo"] }"#,
-        r#"{ kind = "open_shed", features = ["silo"] }"#,
+        r#"{ kind = "bar" }"#,
+        r#"{ kind = "firehouse" }"#,
+        r#"{ kind = "tent" }"#,
     ];
 
     #[test]
@@ -1956,67 +1964,69 @@ mod tests {
     }
 
     #[test]
-    fn open_sheds_and_pavilions_have_only_posts_under_a_closed_roof() {
-        for (kind, size) in [
-            (Kind::OpenShed, [6.0, 5.0, 12.0]),
-            (Kind::Pavilion, [30.0, 10.0, 30.0]),
-        ] {
-            for seed in 0..40 {
-                let d = plan(kind, Side::N, &[], size, seed);
-                let covers: Vec<&Mass> = d
+    fn an_open_shed_has_two_long_walls_and_open_ends() {
+        for front in [Side::S, Side::N, Side::E, Side::W] {
+            for seed in 0..24 {
+                let f = Frame { front };
+                let d = plan(Kind::OpenShed, front, &[], [6.0, 5.0, 12.0], seed);
+                let eave = d.masses[0].y0;
+                assert!(eave > 0.4, "{front:?} seed {seed}: the roof stands high");
+                let under: Vec<[f32; 4]> = d
                     .masses
                     .iter()
-                    .filter(|m| (m.y0 + m.h - 1.0).abs() < 1e-4)
+                    .filter(|m| m.y0 == 0.0)
+                    .map(|m| f.uv(m.rect))
                     .collect();
-                assert_eq!(covers.len(), 1, "{kind:?} seed {seed}: one roof");
-                let eave = covers[0].y0;
-                assert!(eave > 0.4, "{kind:?} seed {seed}: the roof stands high");
-                let mut posts = 0;
-                for m in d.masses.iter().filter(|m| m.y0 + m.h < 1.0 - 1e-4) {
-                    let (w, l) = (m.rect[2] - m.rect[0], m.rect[3] - m.rect[1]);
-                    let plinth = m.y0 == 0.0 && m.h <= 0.1 + 1e-4;
-                    if plinth {
-                        continue;
-                    }
-                    assert!(
-                        w <= 0.2 + 1e-4 && l <= 0.2 + 1e-4,
-                        "{kind:?} seed {seed}: a wall {w} by {l} under the roof"
-                    );
-                    assert!(
-                        (m.y0 + m.h - eave).abs() < 1e-4,
-                        "{kind:?} seed {seed}: a post meets the roof"
-                    );
-                    posts += 1;
+                assert_eq!(under.len(), 2, "{front:?} seed {seed}: two walls");
+                for [u0, v0, u1, v1] in under {
+                    assert!(v0 < 1e-4 && v1 > 1.0 - 1e-4, "each runs the whole length");
+                    assert!(u1 <= 0.1 + 1e-4 || u0 >= 0.9 - 1e-4, "at the sides only");
                 }
-                assert!(posts > 0, "{kind:?} seed {seed}: something holds the roof");
-                // The roof is closed underneath: level faces look down at its eave.
-                let site = Site {
-                    size,
-                    seed,
-                    budget: 2000,
-                };
-                let mut model = Model::new();
-                build_masses(&d, &site, &mut model);
-                let mesh = model.finish_with(size, crate::model::FitMode::Exact);
-                let y = eave * size[1];
-                let area: f32 = mesh
-                    .triangles
-                    .iter()
-                    .map(|(c, _)| c)
-                    .filter(|c| c.iter().all(|p| (p[1] - y).abs() < 1e-2))
-                    .map(|c| {
-                        // Downward faces have a negative upward cross product.
-                        let (a, b) = (
-                            [c[1][0] - c[0][0], c[1][2] - c[0][2]],
-                            [c[2][0] - c[0][0], c[2][2] - c[0][2]],
-                        );
-                        -(a[1] * b[0] - a[0] * b[1]) / 2.0
-                    })
-                    .filter(|down| *down > 0.0)
-                    .sum();
+            }
+        }
+    }
+
+    #[test]
+    fn a_pavilion_has_only_a_post_and_ribs_over_its_platform() {
+        for seed in 0..24 {
+            let d = plan(Kind::Pavilion, Side::N, &[], [30.0, 10.0, 30.0], seed);
+            for m in d.masses.iter().filter(|m| m.y0 + m.h > 0.2 + 1e-4) {
+                let slim = m.rect[2] - m.rect[0] <= 0.1 + 1e-4;
+                assert!(slim || m.trim == Some(Trim::Ribs), "seed {seed}: {m:?}");
+            }
+        }
+    }
+
+    #[test]
+    fn a_firehouse_tower_stands_at_a_rear_corner_over_the_hall() {
+        for front in [Side::S, Side::N, Side::E, Side::W] {
+            for seed in 0..24 {
+                let f = Frame { front };
+                let d = plan(Kind::Firehouse, front, &[], [8.5, 5.0, 4.0], seed);
+                let what = format!("{front:?} seed {seed}");
+                let bell = d.masses.last().expect("masses");
+                let [u0, _, u1, v1] = f.uv(bell.rect);
+                assert!((bell.y0 + bell.h - 1.0).abs() < 1e-4, "{what}");
+                assert!((v1 - 1.0).abs() < 1e-4, "{what}: at the back");
+                assert!(u0 < 1e-4 || u1 > 1.0 - 1e-4, "{what}: at an end");
+                assert!(d.masses[0].h < 0.6, "{what}: the tower rises over the hall");
+            }
+        }
+    }
+
+    #[test]
+    fn a_bars_sign_hangs_before_its_wall_off_the_ground() {
+        for front in [Side::S, Side::N, Side::E, Side::W] {
+            for seed in 0..24 {
+                let f = Frame { front };
+                let d = plan(Kind::Bar, front, &[], [2.0, 2.5, 5.0], seed);
+                let what = format!("{front:?} seed {seed}");
+                let (hall, sign) = (&d.masses[0], &d.masses[1]);
+                assert_eq!(sign.trim, Some(Trim::CocktailSign), "{what}");
+                assert!(sign.y0 > 0.3, "{what}: it hangs");
                 assert!(
-                    area > 0.8 * size[0] * size[2],
-                    "{kind:?} seed {seed}: {area} of the roof's underside is closed"
+                    (f.uv(sign.rect)[3] - f.uv(hall.rect)[1]).abs() < 1e-4,
+                    "{what}: its brackets meet the wall"
                 );
             }
         }
@@ -2057,37 +2067,6 @@ mod tests {
                 let both = [Feature::TwinSpires, Feature::Tower];
                 assert_eq!(plan(Kind::Church, front, &both, size, seed).masses.len(), 5);
                 assert_eq!(twin.masses.len(), 5);
-            }
-        }
-    }
-
-    #[test]
-    fn a_silo_stands_beside_the_building_and_over_it() {
-        for kind in [Kind::Barn, Kind::Plant, Kind::Warehouse] {
-            for front in [Side::S, Side::E] {
-                for size in [[8.5, 5.0, 4.0], [6.0, 7.0, 15.0]] {
-                    for seed in 0..24 {
-                        let what = format!("{kind:?} {front:?} {size:?} seed {seed}");
-                        let plain = plan(kind, front, &[], size, seed);
-                        let d = plan(kind, front, &[Feature::Silo], size, seed);
-                        assert_eq!(d.masses.len(), plain.masses.len() + 1, "{what}");
-                        let (silo, bodies) = d.masses.split_last().expect("masses");
-                        assert_eq!(silo.plan, crate::parts::wall::Plan::Octagon);
-                        assert!((silo.y0 + silo.h - 1.0).abs() < 1e-4, "{what}");
-                        // Round, within the design grid: about as wide as it is deep.
-                        let w = (silo.rect[2] - silo.rect[0]) * size[0];
-                        let l = (silo.rect[3] - silo.rect[1]) * size[2];
-                        assert!((0.6..1.7).contains(&(w / l)), "{what}: {w} by {l} m");
-                        for m in bodies {
-                            assert!(m.y0 + m.h < 0.8, "{what}: the silo rises over it");
-                            let apart = m.rect[0] >= silo.rect[2] - 1e-4
-                                || m.rect[2] <= silo.rect[0] + 1e-4
-                                || m.rect[1] >= silo.rect[3] - 1e-4
-                                || m.rect[3] <= silo.rect[1] + 1e-4;
-                            assert!(apart, "{what}: the silo stands clear of the building");
-                        }
-                    }
-                }
             }
         }
     }

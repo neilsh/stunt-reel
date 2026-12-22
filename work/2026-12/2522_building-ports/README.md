@@ -71,8 +71,6 @@ Kinds, seeds, fronts and features were chosen by eye from the prop sheets.
 - `0x02CE` is the far version of `0x02CF`, so it takes the same seed; its feature tower now stands on the lowered peak, since inside the peak it was flush with two walls in another colour.
 - `0x0263` is the far version of `0x0262`, and `0x0692` of `0x0691`, so `0x0692` is the same `house` on a `lawn` and not the plan's `low_block`.
 - A church has an end tower only when its row asks: `tower` for a belfry (`0x0515 0x4048`), `spire` for a steeple (`0x4051`); `0x401A` has neither, like its game shape.
-- `0x4032` has the `silo` feature.
-- `0x401F` has a `blade_sign` for the sign on its game shape, without words.
 
 Every row on `origin/main` and the three samples hash the same mesh as before.
 
@@ -83,10 +81,23 @@ With `0x060C` and `0x063E` on `stunt-gen`, no default model reads the kit's `bui
 `0x0514 0x05A6 0x05AB 0x060B 0x060D` copy their near rows, as [the recipe guide](../../../docs/howto/write-a-stunt-gen-recipe.md#7-bind-the-rows) asks.
 `0x0603` and `0x0605` stay in `far-twins.toml`: they already have `stunt-gen` rows on main (`low_block`), which this round leaves as they are.
 
+### Redrawn after the first blind grade
+
+The first blind grade failed six rows, four `wrong-look` and two `wrong-kind`; each has a new design, not yet graded again:
+
+- `0x4069` (`pavilion`): an octagonal platform and a centre post under eight thin arched ribs and a hoop, without a roof.
+- `0x401F` (`bar`, a new kind): a brown hall with a door and a lit window, and a neon cocktail glass on a hanging board, without words.
+- `0x4032` (`firehouse`, a new kind): a red hipped hall, a gabled engine bay and a square bell tower at a rear corner; the `silo` feature it had is gone, since no other row used it.
+- `0x4023` and `0x4024` (`open_shed`): a gable roof with a ridge vent on two solid long walls, olive and red, open at both ends.
+- `0x4082` (`tent`, a new kind): a pale ridge tent with its flaps folded back from a dark opening.
+
+The ribs, the sign and the tent are drawn by [`trim.rs`](../../../crates/stunt-gen/src/recipes/building/trim.rs), in the box of a mass that has no walls or roof of its own.
+No other row's mesh changed.
+
 ## Still to do
 
 - Step 5: retire `church` and `barn:open` with the table above, and delete the `0x4074` sand3d row and model.
-- Step 6: a fresh Opus blind grade over every changed id, film frames, the budget gate and the full gate.
+- Step 6: a fresh Opus blind grade over every changed id, the six redrawn rows included, film frames, the budget gate and the full gate.
 
 ## Earlier checks
 

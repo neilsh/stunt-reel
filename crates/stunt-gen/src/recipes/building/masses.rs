@@ -16,6 +16,7 @@
 
 use serde::Deserialize;
 
+use super::trim::{self, Trim};
 use crate::parts::bands::{Patch, checks, paint, stripes, windows};
 use crate::parts::front::{SIGN, Shape, awning, door, emblem};
 use crate::parts::roof::{Roof, roof};
@@ -170,6 +171,9 @@ pub struct Mass {
     /// Draws no windows; set by designs, never by a row.
     #[serde(skip)]
     pub blank: bool,
+    /// Drawn in the mass's box in place of its walls and roof; set by designs, never by a row.
+    #[serde(skip)]
+    pub trim: Option<Trim>,
 }
 
 /// What a building row says.
@@ -345,6 +349,18 @@ fn design(p: &BuildingParams, site: &Site, d: BuildingDetail) -> Model {
             if overlaps && mass.y0 > 0.0 && (under.y0 + under.h - mass.y0).abs() < 1e-3 {
                 y0 -= merlon_height(under, h, d);
             }
+        }
+        if let Some(trim) = mass.trim {
+            if let Ok(bounds) = Box3::try_new([rect[0], y0, rect[1]], [rect[2], top, rect[3]]) {
+                let placed = trim::Placed {
+                    bounds,
+                    front: p.front,
+                    wall,
+                    roof: roof_colour,
+                };
+                out.push(trim::draw(trim, &placed, d.text));
+            }
+            continue;
         }
         let merlon_top = top;
         top -= merlon_h;

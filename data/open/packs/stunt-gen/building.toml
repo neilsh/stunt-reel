@@ -1132,21 +1132,21 @@ seed = 6
 params = { kind = "church", front = "s" }
 
 [[recipe]]
-id = 0x401F                    # brown shed with an upright sign (#2522)
+id = 0x401F                    # bar with a hanging cocktail sign (#2522)
 recipe = "building"
-seed = 224
-params = { kind = "barn", front = "n", features = ["blade_sign"] }
+seed = 1
+params = { kind = "bar", front = "n" }
 
 [[recipe]]
-id = 0x4023                    # open shed on posts (#2522)
+id = 0x4023                    # olive shed open at both ends (#2522)
 recipe = "building"
-seed = 23
+seed = 4
 params = { kind = "open_shed", front = "n" }
 
 [[recipe]]
-id = 0x4024                    # red open shed on posts (#2522)
+id = 0x4024                    # red shed open at both ends (#2522)
 recipe = "building"
-seed = 16
+seed = 5
 params = { kind = "open_shed", front = "n" }
 
 [[recipe]]
@@ -1161,10 +1161,10 @@ seed = 24
 params = { kind = "barn", front = "s" }
 
 [[recipe]]
-id = 0x4032                    # red barn and a silo (#2522)
+id = 0x4032                    # red firehouse with a corner bell tower (#2522)
 recipe = "building"
-seed = 85
-params = { kind = "barn", front = "e", features = ["silo"] }
+seed = 1
+params = { kind = "firehouse", front = "n" }
 
 [[recipe]]
 id = 0x4037                    # station (kind-based, #2565)
@@ -1301,9 +1301,9 @@ seed = 16488
 params = { kind = "hotel", front = "n", style = "art_deco" }
 
 [[recipe]]
-id = 0x4069                    # octagonal pavilion (#2522)
+id = 0x4069                    # octagonal platform under open ribs (#2522)
 recipe = "building"
-seed = 33
+seed = 12
 params = { kind = "pavilion", front = "s" }
 
 [[recipe]]
@@ -1335,10 +1335,10 @@ recipe = "building"
 params = { kind = "warehouse", style = "industrial", features = ["roof_sign"] }
 
 [[recipe]]
-id = 0x4082                    # small gabled hangar (#2522)
+id = 0x4082                    # pale tent with parted flaps (#2522)
 recipe = "building"
-seed = 37
-params = { kind = "hangar", front = "n" }
+seed = 1
+params = { kind = "tent", front = "n" }
 
 [[recipe]]
 id = 0x4084                    # small gabled barn (#2522)
