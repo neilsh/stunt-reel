@@ -38,7 +38,13 @@ def read_wav(path: Path) -> tuple[int, list[float]]:
     raw = path.read_bytes()
     channels = int.from_bytes(raw[22:24], "little")
     rate = int.from_bytes(raw[24:28], "little")
-    body = raw[raw.index(b"data") + 8 :]
+    at = 12  # past `RIFF <length> WAVE`; another chunk's bytes may hold `data`
+    while raw[at : at + 4] != b"data":
+        if at + 8 > len(raw):
+            raise ValueError(f"{path}: no data chunk")
+        size = int.from_bytes(raw[at + 4 : at + 8], "little")
+        at += 8 + size + size % 2
+    body = raw[at + 8 :]
     samples = array.array("h", body[: len(body) - len(body) % (2 * channels)])
     return rate, [s / 32768 for s in samples[::channels]]
 

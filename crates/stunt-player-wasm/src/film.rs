@@ -225,7 +225,7 @@ impl Kit {
     /// without a readable `VDATA.BIN` still opens, with music silent.
     ///
     /// # Errors
-    /// [`PlayerError::Kit`] when the zip is unreadable or lacks either file.
+    /// [`PlayerError::Kit`] when the zip is unreadable or lacks `PLAYONE.EXE` or `PFONT.BIN`.
     pub fn from_zip(bytes: &[u8]) -> Result<Self, PlayerError> {
         let source = MemSource::from_zip(bytes).map_err(kit_error)?;
         let need = |key: &str| {

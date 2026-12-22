@@ -53,7 +53,7 @@
   A look change, Sound off and on, and the film's wrap each started it at the film's place, with no second render.
   `TERROR.FLM` (17 songs): the press took 12 ms, no long task followed, the 17th was rendered 994 ms after it, and the page's thread ran 50 ms longer over 8 s than over 8 s before the press.
   Those figures are from a build without the limiter.
-  Run again on the final build, with the limiter and on `main` at `aec5e0e`: the same behaviour, Country starting at tick 268 and offset 4.42 s after a 45 ms press, and for `TERROR.FLM` a 3 ms press, the 17th render 1,111 ms after it, no long task, and the thread 29 ms shorter than before the press.
+  Run again on the final build, with the limiter and on `main` at `aec5e0e`: the same behaviour, Country starting at offset 4.42 s (tick 267; the tick logged, 268, was read a frame later) after a 45 ms press, and for `TERROR.FLM` a 3 ms press, the 17th render 1,111 ms after it, no long task, and the thread 29 ms shorter than before the press.
   This machine draws on a software GPU: frames past 0.25 s restarted the song at the film's place a few times a film.
 - **Verdict:** control: the checks pass.
 - **Lives in:** the tests in `crates/stunt-audio/tests/playback.rs` and `site/src/player/music.test.ts` hold the rules.

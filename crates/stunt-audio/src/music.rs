@@ -19,8 +19,8 @@ use crate::sound::{CueCursor, SOUND_CHUNKS};
 ///
 /// Sets music against effects as the original does under Sound Blaster with `AdLib` music,
 /// which quarters the effects: from one DOSBox-X recording of `FARMWAR.FLM`
-/// (`work/2026-12/2920_song-playback`). Effects keep their own loudness, so a loud mix
-/// passes full scale: a front end limits its output.
+/// (`work/2026-12/2920_song-playback`). Effects are sent at their own gains, so a loud mix
+/// passes full scale: a front end limits its output, and a limiter turns effects down with it.
 pub const MUSIC_GAIN: f32 = 6.3;
 
 /// The type byte of a music chunk.

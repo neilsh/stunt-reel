@@ -126,7 +126,7 @@ _Source: [the DRIVER files and the AIL calls](../../work/2026-12/2897_music-driv
 `[Bounded Observation]`, one DOSBox-X v2026.10.01 recording (`sbtype=sb16`, its mixer as it starts) of `FARMWAR.FLM` on Patch #3 under the shipped `GAME.CFG`.
 With each mean removed, the RMS of the song `0xC004` at 81 percent alone (film 6.9-9.8 s) is 3.44 dB below that of the effect `0xC306` alone (2.8-6.7 s, gain 1.0, quartered).
 Of that, the effect measures 0.238 of its level unquartered (the quartering is 0.25), and the song 1.50 times `stunt-audio`'s render of it, which is DOSBox-X's mixing of the chip and need not be a real card's.
-The web player keeps the effects at full loudness and so plays a song at 6.3 times its render, with a limiter on the mix.
+The web player keeps the effects at full loudness and so plays a song at 6.3 times its render, with a limiter on the mix, which takes 0.8 to 1.4 dB off the effects-alone RMS over a whole film (four films measured).
 
 _Source: [the music level against the effects](../../work/2026-12/2920_song-playback/journal.md#2026-12-22-the-music-level-against-the-effects)._
 

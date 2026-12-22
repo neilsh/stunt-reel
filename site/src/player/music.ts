@@ -32,7 +32,8 @@ const MAKE_UP = (10 ** ((LIMIT_DB - LIMIT_DB / LIMIT_RATIO) / 20)) ** 0.6;
 /**
  * A limiter for the whole mix, into `outputs`; returns its input. Music at the game's level
  * beside effects at full loudness passes full scale, which the output would clip: this turns
- * the mix down for those moments and leaves it as it is below -2 dBFS.
+ * the mix down for those moments and the 0.25 s release after them, so quieter sound just after
+ * a peak is turned down too.
  */
 export function limiter(
   context: Pick<AudioContext, "createDynamicsCompressor" | "createGain">,
