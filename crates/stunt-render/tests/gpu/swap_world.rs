@@ -12,7 +12,8 @@ use crate::common::{self, RecordingSink, TestRenderer};
 use crate::draw_order::film_looking_at;
 use crate::inset::assert_same_page;
 use crate::modern::{UNSHADED, facet};
-use crate::modern_lamps::{LAMP_INDEX, PLAIN};
+use crate::modern_lamp_lights::push_dots;
+use crate::modern_lamps::PLAIN;
 use crate::scene_renderer::world_of;
 
 use stunt_core::contracts::{
@@ -21,7 +22,6 @@ use stunt_core::contracts::{
 use stunt_core::scene::{FilmScene, OverrideTarget, SceneFrame, ShapeOverride};
 use stunt_core::world::{
     ArenaSpan, FacingProp, GateNode, MeshSpans, PlacementRecord, PlacementRecords, ScnNode, World,
-    WorldLamp, WorldLamps,
 };
 use stunt_render::pick::PickedObject;
 use stunt_render::{
@@ -345,15 +345,7 @@ fn a_renderer_with_no_world_takes_the_first_one_swapped_in() {
 fn lamp_world(lamp: bool) -> World {
     let mut world = placed_world(PLACED_A, -2.5, INDEX_A);
     if lamp {
-        world.placements.lamps = WorldLamps {
-            lamps: vec![WorldLamp {
-                position: [0.0, 1.5, 2.0],
-                index: LAMP_INDEX,
-                node: GateNode::ROOT,
-                reach: None,
-            }],
-            gates: Vec::new(),
-        };
+        push_dots(&mut world.ir, &[[-2.5, 0.3, 1.0]]);
     }
     world
 }
@@ -372,7 +364,7 @@ fn a_swap_leaves_only_the_installed_world_s_lamp_lights() {
             look: Look::Modern,
             effects: ModernEffects {
                 sun: SunPreset::Dusk,
-                lamp_lights: 8,
+                lamp_lights: true,
                 ..PLAIN
             },
             ..RenderOptions::default()
