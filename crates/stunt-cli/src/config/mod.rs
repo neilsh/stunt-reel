@@ -909,7 +909,7 @@ fn parse_fps(text: &str) -> Result<f32, String> {
 fn after_help() -> String {
     let indent = |usage: &str| format!("  {}", usage.replace('\n', "\n  "));
     format!(
-        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
+        "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
          Interactive Keyboard Controls:\n  \
          Space   Pause / Resume timeline playback\n  \
          C       Toggle between Authored Camera and Free-Cam\n  \
