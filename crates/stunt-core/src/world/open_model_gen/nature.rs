@@ -67,7 +67,6 @@ pub(super) const SOLID: &[&str] = &[
     "bridge:hangers:up",
     "bridge:truss",
     "ramp",
-    "ramp:road",
     "hill:peak:sand",
     "hill:peak:grass",
     "hill:peak:olive",
@@ -240,8 +239,7 @@ pub(super) fn mesh(name: &str) -> Option<OpenModelMesh> {
         "bridge:hangers" => bridge_hangers(false),
         "bridge:hangers:up" => bridge_hangers(true),
         "bridge:truss" => bridge_truss(),
-        "ramp" => ramp(false),
-        "ramp:road" => ramp(true),
+        "ramp" => ramp(),
         "hill:peak:sand" => hill_peak(HILL_SAND),
         "hill:peak:grass" => hill_peak(GRASS_HILL),
         "hill:peak:olive" => hill_peak(OLIVE_HILL),
@@ -899,10 +897,9 @@ fn bridge_truss() -> OpenModelMesh {
 }
 
 /// An earth ramp along `x` from the ground at `x = 0` to full height at `x = 1`, its top the
-/// middle of its width; with `road`, a roadbed strip paved along its top.
-fn ramp(road: bool) -> OpenModelMesh {
+/// middle of its width.
+fn ramp() -> OpenModelMesh {
     let mut mesh = OpenModelMesh::default();
-    let top = if road { 0.97 } else { 1.0 };
     hexahedron(
         &mut mesh,
         |i, j, k| {
@@ -910,28 +907,12 @@ fn ramp(road: bool) -> OpenModelMesh {
             match (j, k) {
                 (false, false) => [x, 0.0, 0.0],
                 (false, true) => [x, 0.0, 1.0],
-                (true, false) => [x, if i { top } else { 0.02 }, 0.3],
-                (true, true) => [x, if i { top } else { 0.02 }, 0.7],
+                (true, false) => [x, if i { 1.0 } else { 0.02 }, 0.3],
+                (true, true) => [x, if i { 1.0 } else { 0.02 }, 0.7],
             }
         },
         LEAF,
     );
-    if road {
-        hexahedron(
-            &mut mesh,
-            |i, j, k| {
-                let x = if i { 1.0 } else { 0.0 };
-                let y = match (i, j) {
-                    (false, false) => 0.0,
-                    (false, true) => 0.03,
-                    (true, false) => 0.96,
-                    (true, true) => 1.0,
-                };
-                [x, y, if k { 0.68 } else { 0.32 }]
-            },
-            ROADBED,
-        );
-    }
     mesh
 }
 

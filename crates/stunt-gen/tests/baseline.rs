@@ -188,7 +188,6 @@ fn generated_cases() -> Vec<(String, OpenModelMesh)> {
         "bridge:hangers",
         "bridge:truss",
         "ramp",
-        "ramp:road",
         "hill:pass:sand",
         "hill:shelf:sand",
         "hill:mesa:ramp",
@@ -221,7 +220,7 @@ fn generated_cases() -> Vec<(String, OpenModelMesh)> {
 }
 
 /// The pinned digests of [`generated_cases`], captured at `0115f731` before the migration.
-const PINNED_GENERATED: [(&str, &str); 22] = [
+const PINNED_GENERATED: [(&str, &str); 21] = [
     ("ship:deck:narrow", "1a6c4e67eaae0a15b754006f43bf9d84"),
     ("ship:bow:thin", "7aa4d81e9f64ab050ac25f84b8401580"),
     ("bridge:deck", "75918ef0f757af5d5f7a44647e07e490"),
@@ -230,7 +229,6 @@ const PINNED_GENERATED: [(&str, &str); 22] = [
     ("bridge:hangers", "b57def9be6946be5411202278771f2fc"),
     ("bridge:truss", "1f388ad386cbb0a300acc180eff4499e"),
     ("ramp", "5a3eba1ed131284215203f92dc6b2d13"),
-    ("ramp:road", "87348b992c9624b544a475378c1b73fc"),
     ("hill:pass:sand", "21a1135de1c7102ffe188443341179ba"),
     ("hill:shelf:sand", "31c0107831a8329f8d1a8d135496cd2e"),
     ("hill:mesa:ramp", "7e3c0ba8b214a58a20db88a1a9b6a02b"),
