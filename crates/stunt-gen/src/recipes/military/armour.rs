@@ -194,6 +194,14 @@ pub(super) fn humvee(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
             site.detail().facets,
         );
         add(m, budget, barrel, swatch::BLACK);
+        let tip = [0.0, at(b, 1, 0.92), at(b, 2, 0.80)];
+        let bore = solid::rod(
+            [tip[0], tip[1], tip[2] - 0.016 * b.length()],
+            [tip[0], tip[1], tip[2] + 0.004 * b.length()],
+            0.021 * b.width(),
+            site.detail().facets,
+        );
+        add(m, budget, bore, swatch::GREY.darker(0.55));
         if let Some(shield) = share_box(b, [0.37, 0.88, 0.64], [0.63, 1.0, 0.67]) {
             add_box(m, budget, shield, paint.darker(0.30));
         }
@@ -692,6 +700,45 @@ fn share_rod(
     );
 }
 
+/// A gun barrel from `endpoints[0]` to its muzzle `endpoints[1]`, capped there by a black bore.
+///
+/// A short black collar a little wider than the barrel ends a hair past the muzzle, so the
+/// barrel's end reads as a black circle.
+fn gun_barrel(
+    m: &mut Model,
+    budget: &mut Budget,
+    site: &Site,
+    b: Box3,
+    endpoints: [[f32; 3]; 2],
+    radius: f32,
+    colour: Colour,
+) {
+    share_rod(m, budget, site, b, endpoints, radius, colour);
+    let (from, tip) = (b.point_at(endpoints[0]), b.point_at(endpoints[1]));
+    let d = [tip[0] - from[0], tip[1] - from[1], tip[2] - from[2]];
+    let len = (d[0] * d[0] + d[1] * d[1] + d[2] * d[2]).sqrt();
+    if len <= f32::EPSILON {
+        return;
+    }
+    let at_tip = |back: f32| {
+        let k = back / len;
+        [tip[0] + d[0] * k, tip[1] + d[1] * k, tip[2] + d[2] * k]
+    };
+    let reach = 0.004 * b.length();
+    let collar = 0.016 * b.length();
+    add(
+        m,
+        budget,
+        solid::rod(
+            at_tip(-collar),
+            at_tip(reach),
+            1.05 * radius,
+            site.detail().facets,
+        ),
+        swatch::BLACK,
+    );
+}
+
 /// A long armoured car with a sloped hull and four wheel axles.
 pub(super) fn armoured_car(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, trim) = colours(p);
@@ -839,7 +886,7 @@ pub(super) fn tank(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mu
         } else {
             0.65
         };
-        share_rod(
+        gun_barrel(
             m,
             budget,
             site,
@@ -936,7 +983,7 @@ pub(super) fn turret(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
     if let Some(mantlet) = share_box(b, [0.39, 0.48, 0.69], [0.61, 0.62, 0.77]) {
         add_box(m, budget, mantlet, trim.darker(0.12));
     }
-    share_rod(
+    gun_barrel(
         m,
         budget,
         site,
@@ -1025,7 +1072,7 @@ pub(super) fn apc(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut
         if let Some(hatch) = share_box(b, [0.45, 0.94, 0.46], [0.55, 0.98, 0.58]) {
             add_box(m, budget, hatch, trim.darker(0.48));
         }
-        share_rod(
+        gun_barrel(
             m,
             budget,
             site,
@@ -1086,7 +1133,7 @@ pub(super) fn sp_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
     if let Some(breech) = share_box(b, [0.44, 0.56, 0.34], [0.56, 0.68, 0.52]) {
         add_box(m, budget, breech, trim.darker(0.15));
     }
-    share_rod(
+    gun_barrel(
         m,
         budget,
         site,
@@ -1142,7 +1189,7 @@ pub(super) fn towed_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
     } else {
         0.42
     };
-    share_rod(
+    gun_barrel(
         m,
         budget,
         site,
@@ -1234,7 +1281,7 @@ pub(super) fn cannon(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
     if let Some(breech) = share_box(b, [0.40, 0.44, 0.37], [0.60, 0.62, 0.55]) {
         add_box(m, budget, breech, paint);
     }
-    share_rod(
+    gun_barrel(
         m,
         budget,
         site,
@@ -1276,7 +1323,7 @@ pub(super) fn emplaced_gun(p: &Params, site: &Site, b: Box3, budget: &mut Budget
         0.032 * b.height(),
         paint,
     );
-    share_rod(
+    gun_barrel(
         m,
         budget,
         site,
