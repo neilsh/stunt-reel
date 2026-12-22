@@ -121,7 +121,7 @@ fi
 
 # The pinned binary, not whichever mise comes first on PATH.
 "$MISE_BIN" trust
-"$MISE_BIN" install rust python uv prek github:gitleaks/gitleaks lychee github:kaitai-io/kaitai_struct_compiler http:dosbox-automation
+"$MISE_BIN" install rust python uv prek github:gitleaks/gitleaks github:EmbarkStudios/cargo-deny lychee github:kaitai-io/kaitai_struct_compiler http:dosbox-automation
 "$MISE_BIN" exec -- uv sync --locked --all-groups
 
 # Cloud sessions only: a Rust build cache, kache 2.5.1 (#814). The gate, mise's tasks and local
