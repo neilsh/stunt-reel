@@ -22,7 +22,10 @@ if str(SCRIPTS_DIR) not in sys.path:
 import gh_api  # noqa: E402
 import shape_atlas  # noqa: E402
 
-from stunt_reel import dataroot, parity_pipeline  # noqa: E402
+from git_helpers import run_git  # noqa: E402
+from stunt_reel import dataroot, parity_pipeline, worktree_version  # noqa: E402
+from stunt_reel.git_env import git_location_vars  # noqa: E402
+from stunt_reel.link import BUILD_ARGV, binary_path  # noqa: E402
 
 PROPS = """\
 [[prop]]
@@ -487,3 +490,193 @@ def test_an_id_is_named_by_its_hex_spellings_not_by_plain_numbers() -> None:
         0x3A80: [2, 1],
         0x7F02: [1],
     }
+
+
+def _git(repo: Path, *args: str) -> str:
+    return run_git(repo, *args, check=True).stdout.strip()
+
+
+def _commit_tables(repo: Path, model: str) -> str:
+    """Commits open-model tables whose kenney pack draws 0x1100 as ``model``."""
+    open_dir = repo / "data" / "open"
+    _write(open_dir / "features.toml", "")
+    # With no generator, the kenney row is what draws 0x1100.
+    rows = PROPS.replace('generator = "building:tower:grey"\n', "")
+    _write(open_dir / "props" / "structures.toml", rows)
+    _write(open_dir / "shapes.csv", SHAPES)
+    _write(open_dir / "packs" / "kenney.toml", KENNEY.replace("kenney/tower.glb", model))
+    _git(repo, "add", "data")
+    _git(repo, "commit", "-qm", model)
+    return _git(repo, "rev-parse", "HEAD")
+
+
+@dataclass
+class Commits:
+    """A two-commit checkout with an origin holding PR 5, and a stand-in for cargo and the
+    binary each commit builds, which draws from the tables in its working directory."""
+
+    repo: Path
+    old: str
+    new: str
+    #: The worktree of each build.
+    builds: list[Path] = field(default_factory=list)
+    #: The worktree of each drawing run.
+    draws: list[Path] = field(default_factory=list)
+    #: Exit codes of a build and of a drawing run.
+    build_code: int = 0
+    draw_code: int = 0
+
+    def worktree(self, sha: str) -> Path:
+        return self.repo / ".agents" / "worktrees" / f"shape-atlas-{sha[:12]}"
+
+    def __call__(
+        self, argv: list[str], cwd: Path, env: dict[str, str] | None = None
+    ) -> tuple[int, str]:
+        name = binary_path().name
+        if argv == list(BUILD_ARGV):
+            assert env is not None
+            assert env["CARGO_TARGET_DIR"] == str(cwd / "target")
+            if self.build_code:
+                return self.build_code, "error: it does not compile"
+            _write(cwd / "target" / "release" / name, "")
+            self.builds.append(cwd)
+            return 0, ""
+        assert argv[0] == str(cwd / "target" / "release" / name)
+        assert "--hash-only" not in argv, "an older binary has no such flag"
+        if self.draw_code:
+            return self.draw_code, "error: unexpected argument '--views'"
+        out = Path(argv[argv.index("--out") + 1])
+        ids = argv[argv.index("--shapes") + 1].split(",")
+        table = (cwd / "data" / "open" / "packs" / "kenney.toml").read_text(encoding="utf-8")
+        colour = (0, 0, 200) if "tower-v2" in table else (0, 0, 100)
+        out.mkdir(parents=True, exist_ok=True)
+        _write(out / "manifest.json", json.dumps({"shapes": [{"id": i} for i in ids]}))
+        for i in ids:
+            Image.new("RGB", (40, 10), colour).save(out / f"{i}.png")
+        self.draws.append(cwd)
+        return 0, ""
+
+
+@pytest.fixture
+def commits(atlas: Atlas, monkeypatch: pytest.MonkeyPatch) -> Commits:
+    for var in git_location_vars():
+        monkeypatch.delenv(var, raising=False)
+    origin = atlas.tmp / "origin"
+    origin.mkdir()
+    _git(origin, "init", "-q", "--bare")
+    repo = atlas.tmp / "repo"
+    repo.mkdir()
+    _git(repo, "init", "-q", "-b", "main")
+    _write(repo / ".gitignore", "target/\n.agents/\n")
+    _git(repo, "add", ".gitignore")
+    old = _commit_tables(repo, "kenney/tower.glb")
+    new = _commit_tables(repo, "kenney/tower-v2.glb")
+    _git(repo, "remote", "add", "origin", str(origin))
+    _git(repo, "push", "-q", "origin", "main", f"{old}:refs/pull/5/head")
+    stand_in = Commits(repo, old, new)
+    monkeypatch.setattr(shape_atlas, "REPO_ROOT", repo)
+    monkeypatch.setattr(worktree_version, "run", stand_in)
+    # The current tree has a binary to build; only the commits' builds are under test.
+    monkeypatch.setattr(parity_pipeline, "build_release", lambda: None)
+    return stand_in
+
+
+def _versions(atlas: Atlas, *args: str, ids: str = "0x1100,0x1200") -> int:
+    base = ["--ids", ids, "--archive", str(atlas.tmp / "X.ALL"), "--out", str(atlas.out)]
+    catalogue = ["--catalog", str(atlas.tmp / "catalog"), "--films", "0"]
+    return shape_atlas.main([*base, *catalogue, *args])
+
+
+def _colour(atlas: Atlas, shape: str, sha: str) -> object:
+    with Image.open(atlas.out / "lanes" / f"{shape}-ref-{sha[:12]}.png") as image:
+        return image.convert("RGB").getpixel((0, 0))
+
+
+def test_a_ref_lane_is_built_once_and_draws_that_commits_tables(
+    atlas: Atlas, commits: Commits
+) -> None:
+    old, new = commits.old, commits.new
+    assert _versions(atlas, "--ref", "HEAD~1", old, "--ref", "HEAD") == 0
+    assert commits.builds == [commits.worktree(old), commits.worktree(new)]
+    assert commits.draws == commits.builds, "one run per commit, for every id"
+    assert _colour(atlas, "1100", old) == (0, 0, 100)
+    assert _colour(atlas, "1100", new) == (0, 0, 200)
+    page = atlas.page("1100")
+    assert f"HEAD~1, {old} ({old[:7]}): kenney (kenney/tower.glb)" in page
+    assert f"HEAD ({new[:7]}): kenney (kenney/tower-v2.glb)" in page
+    assert f"HEAD ({new[:7]}): box (the shapes.csv catch-all)" in atlas.page("1200")
+
+    commits.draws.clear()
+    assert _versions(atlas, "--ref", "HEAD~1", "HEAD") == 0
+    assert commits.draws == [], "a commit's picture is keyed by its SHA"
+    assert atlas.stuntreel.draws()["game"] == {"1100", "1200"}
+
+    atlas.stuntreel.hashes["game", "1100"] = "moved"
+    assert _versions(atlas, "--ref", "HEAD~1") == 0
+    assert commits.draws == [commits.worktree(old)]
+    assert "kenney/tower-v2.glb" not in atlas.page("1100")
+
+    commits.draws.clear()
+    assert _versions(atlas, "--ref", "HEAD~1", "--no-build", "--redraw") == 0
+    assert commits.draws == [commits.worktree(old)]
+
+
+def test_a_pr_lane_fetches_the_pull_requests_head(atlas: Atlas, commits: Commits) -> None:
+    assert _versions(atlas, "--pr", "5") == 0
+    assert commits.builds == [commits.worktree(commits.old)]
+    assert f"PR 5 ({commits.old[:7]}): kenney (kenney/tower.glb)" in atlas.page("1100")
+
+
+@pytest.mark.parametrize("args", [("--ref", "no-such-ref"), ("--pr", "6")])
+def test_a_commit_that_does_not_exist_is_bad_input(
+    atlas: Atlas, commits: Commits, args: tuple[str, str]
+) -> None:
+    assert _versions(atlas, *args) == 2
+    assert commits.builds == []
+
+
+def test_a_commit_without_open_models_is_refused(
+    atlas: Atlas, commits: Commits, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _git(commits.repo, "rm", "-rq", "data")
+    _git(commits.repo, "commit", "-qm", "gone")
+    assert _versions(atlas, "--ref", "HEAD") == 2
+    assert "has no data/open/features.toml" in capsys.readouterr().err
+    assert commits.builds == []
+
+
+def test_a_folder_that_is_not_a_clean_worktree_of_the_commit_is_left_alone(
+    atlas: Atlas, commits: Commits, capsys: pytest.CaptureFixture[str]
+) -> None:
+    folder = commits.worktree(commits.old)
+    _write(folder / "theirs.txt", "keep")
+    assert _versions(atlas, "--ref", "HEAD~1") == 2
+    assert "left as it is" in capsys.readouterr().err
+    assert (folder / "theirs.txt").read_text(encoding="utf-8") == "keep"
+
+    (folder / "theirs.txt").unlink()
+    folder.rmdir()
+    assert _versions(atlas, "--ref", "HEAD~1") == 0
+    _write(folder / "data" / "open" / "shapes.csv", "edited")
+    assert _versions(atlas, "--ref", "HEAD~1") == 2
+    assert "has local changes" in capsys.readouterr().err
+    assert (folder / "data" / "open" / "shapes.csv").read_text(encoding="utf-8") == "edited"
+
+
+def test_a_commit_that_does_not_build_stops_the_run(
+    atlas: Atlas, commits: Commits, capsys: pytest.CaptureFixture[str]
+) -> None:
+    commits.build_code = 101
+    assert _versions(atlas, "--ref", "HEAD") == 1
+    assert "it does not compile" in capsys.readouterr().err
+
+
+def test_a_commit_whose_binary_cannot_draw_is_a_note_and_exit_1(
+    atlas: Atlas, commits: Commits
+) -> None:
+    commits.draw_code = 2
+    assert _versions(atlas, "--ref", "HEAD") == 1
+    page = atlas.page("1100")
+    assert "shape-views failed at this commit (see Notes)" in page
+    assert "unexpected argument" in page
+    assert "lanes/1100-current.png" in page, "the other lanes are still drawn"
