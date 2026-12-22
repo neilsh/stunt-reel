@@ -149,7 +149,8 @@ fn the_project_lists_one_part_a_colour() {
     fs::remove_dir_all(dir).expect("removed");
 }
 
-/// The committed open models, a recipe row among them, export with every mesh closed.
+/// Committed models that once exported open meshes (a tree, a plane and baked rows among them)
+/// and two dock rows match every edge of every colour's mesh by its reverse.
 #[test]
 fn committed_open_models_export_closed_meshes() {
     let dir = crate::test_support::workspace_root().join("data/open");
@@ -158,7 +159,7 @@ fn committed_open_models_export_closed_meshes() {
         .palette
         .as_ref()
         .map_or(MODE_13H_PALETTE, |p| p.apply(&MODE_13H_PALETTE));
-    for id in [0x0351, 0x03E7] {
+    for id in [0x0351, 0x03E7, 0x021C, 0x05C5, 0x3D10, 0x7F02] {
         let prop = open.lookup(id, Role::Actor).expect("a prop");
         let meshes = colour_meshes(solid_triangles(&open_model_shape(&prop), &palette));
         assert!(!meshes.is_empty(), "{id:04X}");
@@ -166,4 +167,36 @@ fn committed_open_models_export_closed_meshes() {
             assert!(closed(&mesh), "{id:04X} {colour:?}");
         }
     }
+}
+
+/// Two faces run the shared edge one way and a third the other: one still needs a wall.
+#[test]
+fn a_plate_closes_over_an_edge_three_faces_share() {
+    let spine = [[0.0, 0.0, 0.0], [1000.0, 0.0, 0.0]];
+    let face = |tip: [f32; 3]| [spine[0], spine[1], tip];
+    let faces = [
+        face([0.0, 1000.0, 0.0]),
+        face([0.0, 0.0, 1000.0]),
+        [spine[1], spine[0], [0.0, -1000.0, 500.0]],
+    ];
+    assert!(closed(&plate(&faces, 2.0)));
+}
+
+#[test]
+fn a_weapon_model_is_refused() {
+    let out = std::env::temp_dir().join(format!("cad-export-weapon-{}", std::process::id()));
+    // A bomb, a warship section, a gun-pit bunker and a tank monument.
+    for id in ["0x3E07", "0x032F", "0x046D", "0x400F"] {
+        let args = ["--ids", id, "--out", out.to_str().unwrap()].map(String::from);
+        let error = run(args).unwrap_err();
+        assert!(error.contains("weapon"), "{id}: {error}");
+        assert!(!out.join("project").exists(), "{id}");
+    }
+}
+
+#[test]
+fn a_rail_tank_car_is_no_weapon() {
+    assert!(!is_weapon_generator("vehicle:tank_car:grey"));
+    assert!(!is_weapon_generator("scenery:tank:round"));
+    assert!(is_weapon_generator("vehicle:tank:olive"));
 }

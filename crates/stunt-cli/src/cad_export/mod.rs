@@ -3,9 +3,11 @@
 //! Each prop is drawn as [`open_model_shape`] draws it, and its triangles become one binary STL
 //! and one Partdown part per colour, because an imported mesh takes one colour.
 //! A colour's faces that do not close a solid by themselves are thickened inward into a plate,
-//! so the mesh importer has nothing to patch.
+//! so every edge of a mesh is matched by its reverse.
+//! A thin or many-faced plate can still be one the viewer's importer patches.
 //! Screen-space geometry (lines, discs, lamp dots) has no size in the world and is left out.
 
+use std::cmp::Ordering;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::fmt::Write as _;
 use std::fs;
@@ -19,6 +21,7 @@ use stunt_core::contracts::{
 use stunt_core::world::open_model_shape;
 
 use crate::island_features::{Role, default_dir, read_open_models};
+use crate::sod_census::civil_date;
 
 #[cfg(test)]
 mod tests;
@@ -31,6 +34,30 @@ const PLATE_SHARE: f32 = 0.002;
 
 /// The clear space between two models side by side, as a share of the wider one.
 const GAP_SHARE: f32 = 0.25;
+
+/// Generator families that model weapons, which this command does not export.
+const WEAPON_GENERATORS: [&str; 16] = [
+    "prop:gun",
+    "ship",
+    "vehicle:apc",
+    "vehicle:artillery",
+    "vehicle:bomb",
+    "vehicle:carrier",
+    "vehicle:field_gun",
+    "vehicle:launcher",
+    "vehicle:missile",
+    "vehicle:missile_up",
+    "vehicle:submarine",
+    "vehicle:tank",
+    "vehicle:tank_hull",
+    "vehicle:turret",
+    "vehicle:warship",
+    "vehicle:winged_missile",
+];
+
+/// Weapon models whose row's generator does not say so: a gun-pit bunker, a tank monument and
+/// a warship that packs draw.
+const WEAPON_IDS: [u16; 3] = [0x046D, 0x400F, 0x4162];
 
 /// `cad-export` options as clap parses them.
 #[derive(Debug, Parser)]
@@ -69,13 +96,14 @@ fn parse_id(text: &str) -> Result<u16, String> {
 /// Runs `stuntreel cad-export` with `args` (without the subcommand name).
 ///
 /// # Errors
-/// An id with no open model or no solid geometry, unloadable open models, an existing
-/// `project/` folder, or a failed write.
+/// A weapon model's id, an id with no open model or no solid geometry, unloadable open models,
+/// an existing `project/` folder, or a failed write.
 pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> {
     let argv = std::iter::once("stuntreel cad-export".to_string()).chain(args);
     let options = Options::try_parse_from(argv).unwrap_or_else(|e| e.exit());
     let dir = options.open_models.clone().unwrap_or_else(default_dir);
     let open = read_open_models(&dir, &options.packs.clone().unwrap_or_default())?;
+    refuse_weapons(&dir, &options.ids)?;
     let palette = open
         .palette
         .as_ref()
@@ -99,6 +127,48 @@ pub(crate) fn run(args: impl IntoIterator<Item = String>) -> Result<(), String> 
     }
     write_project(&project, &side_by_side(models))?;
     println!("wrote {}", project.display());
+    Ok(())
+}
+
+fn is_weapon_generator(generator: &str) -> bool {
+    WEAPON_GENERATORS.iter().any(|family| {
+        generator
+            .strip_prefix(family)
+            .is_some_and(|rest| rest.is_empty() || rest.starts_with(':'))
+    })
+}
+
+/// Errors if one of `ids` is a weapon model by [`WEAPON_IDS`] or its `props/` row under `dir`.
+fn refuse_weapons(dir: &Path, ids: &[u16]) -> Result<(), String> {
+    let refuse = |id: u16| {
+        Err(format!(
+            "0x{id:04X} is a weapon model, which is not exported"
+        ))
+    };
+    if let Some(&id) = ids.iter().find(|id| WEAPON_IDS.contains(id)) {
+        return refuse(id);
+    }
+    let props = dir.join("props");
+    let fail = |e: &dyn std::fmt::Display| format!("{}: {e}", props.display());
+    for entry in fs::read_dir(&props).map_err(|e| fail(&e))? {
+        let path = entry.map_err(|e| fail(&e))?.path();
+        if path.extension().is_none_or(|ext| ext != "toml") {
+            continue;
+        }
+        let text = fs::read_to_string(&path).map_err(|e| fail(&e))?;
+        let table: toml::Table = toml::from_str(&text).map_err(|e| fail(&e))?;
+        let rows = table.get("prop").and_then(toml::Value::as_array);
+        for row in rows.into_iter().flatten() {
+            let id = row.get("id").and_then(toml::Value::as_integer);
+            let weapon = row
+                .get("generator")
+                .and_then(toml::Value::as_str)
+                .is_some_and(is_weapon_generator);
+            if weapon && let Some(&id) = ids.iter().find(|&&i| id == Some(i64::from(i))) {
+                return refuse(id);
+            }
+        }
+    }
     Ok(())
 }
 
@@ -257,18 +327,34 @@ fn edges(corners: [[f32; 3]; 3]) -> [([f32; 3], [f32; 3]); 3] {
     EDGES.map(|(i, j)| (corners[i], corners[j]))
 }
 
-/// Whether every directed edge of `triangles` is matched by its reverse, as a solid's are.
-fn closed(triangles: &[[[f32; 3]; 3]]) -> bool {
-    let mut balance: HashMap<(Key, Key), i32> = HashMap::new();
+/// An edge's net run from its lower end, and its two ends, lower first.
+type Balance = (i32, [f32; 3], [f32; 3]);
+
+/// How often each edge of `triangles` runs one way more than the other, with its two ends in
+/// that order; matched edges, and edges with both ends at one place, are left out.
+fn unmatched(triangles: &[[[f32; 3]; 3]]) -> Vec<(u32, [f32; 3], [f32; 3])> {
+    let mut balance: BTreeMap<(Key, Key), Balance> = BTreeMap::new();
     for (a, b) in triangles.iter().flat_map(|&t| edges(t)) {
-        let (a, b) = (key(a), key(b));
-        if a < b {
-            *balance.entry((a, b)).or_default() += 1;
-        } else {
-            *balance.entry((b, a)).or_default() -= 1;
+        let (from, to) = (key(a), key(b));
+        match from.cmp(&to) {
+            Ordering::Less => balance.entry((from, to)).or_insert((0, a, b)).0 += 1,
+            Ordering::Greater => balance.entry((to, from)).or_insert((0, b, a)).0 -= 1,
+            Ordering::Equal => {}
         }
     }
-    balance.values().all(|&n| n == 0)
+    balance
+        .into_values()
+        .filter(|&(n, ..)| n != 0)
+        .map(|(n, low, high)| {
+            let (from, to) = if n > 0 { (low, high) } else { (high, low) };
+            (n.unsigned_abs(), from, to)
+        })
+        .collect()
+}
+
+/// Whether every directed edge of `triangles` is matched by its reverse, as a solid's are.
+fn closed(triangles: &[[[f32; 3]; 3]]) -> bool {
+    unmatched(triangles).is_empty()
 }
 
 /// The open `faces` with a copy of them `thickness` behind, walled round the rim.
@@ -294,20 +380,16 @@ fn plate(faces: &[[[f32; 3]; 3]], thickness: f32) -> Vec<[[f32; 3]; 3]> {
             corner
         }
     };
-    let directed: BTreeSet<(Key, Key)> = faces
-        .iter()
-        .flat_map(|&t| edges(t))
-        .map(|(a, b)| (key(a), key(b)))
-        .collect();
     let mut out = faces.to_vec();
-    for &face in faces {
+    out.extend(faces.iter().map(|&face| {
         let [a, b, c] = face.map(behind);
-        out.push([a, c, b]);
-        for (from, to) in edges(face) {
-            if !directed.contains(&(key(to), key(from))) {
-                out.push([to, from, behind(from)]);
-                out.push([to, behind(from), behind(to)]);
-            }
+        [a, c, b]
+    }));
+    // An edge more than two faces share needs as many walls as it is short of reverses.
+    for (count, from, to) in unmatched(faces) {
+        for _ in 0..count {
+            out.push([to, from, behind(from)]);
+            out.push([to, behind(from), behind(to)]);
         }
     }
     out
@@ -369,14 +451,16 @@ fn merge_colours(triangles: &mut [Triangle], max: usize) {
     }
 }
 
-/// Each colour's closed meshes of one model.
+/// Each colour's meshes of one model, every edge matched by its reverse.
 fn colour_meshes(mut triangles: Vec<Triangle>) -> BTreeMap<[u8; 3], Vec<[[f32; 3]; 3]>> {
     // A two-sided face is the same three corners twice; one copy, thickened, stands for both.
     let mut seen = BTreeSet::new();
+    // A sliver with two corners at one place has no face to keep.
     triangles.retain(|t| {
         let mut corners = t.corners.map(key);
         corners.sort_unstable();
-        seen.insert(corners)
+        let [a, b, c] = corners;
+        a != b && b != c && seen.insert(corners)
     });
     merge_colours(&mut triangles, MAX_COLOURS);
     let (lo, hi) = bounds(&triangles);
@@ -457,20 +541,12 @@ fn base64(bytes: &[u8]) -> String {
     out
 }
 
-/// `seconds` after the Unix epoch as `YYYY-MM-DDThh:mm:ssZ` (Hinnant's `civil_from_days`).
+/// `seconds` after the Unix epoch as `YYYY-MM-DDThh:mm:ssZ`.
 fn utc(seconds: u64) -> String {
-    let (days, rest) = (seconds / 86_400, seconds % 86_400);
-    let z = days + 719_468;
-    let era = z / 146_097;
-    let doe = z % 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    let year = yoe + era * 400 + u64::from(month <= 2);
+    let date = civil_date(i64::try_from(seconds / 86_400).unwrap_or(0));
+    let rest = seconds % 86_400;
     format!(
-        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}Z",
+        "{date}T{:02}:{:02}:{:02}Z",
         rest / 3600,
         rest / 60 % 60,
         rest % 60
