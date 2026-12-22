@@ -609,7 +609,7 @@ def test_a_film_with_no_archive_names_make_all_and_starts_nothing(
 
     assert _run(script, staged_repo, monkeypatch, emulator) == 2
 
-    assert "mise run make-all -- --film" in capsys.readouterr().err
+    assert "mise run film:archive -- make --film" in capsys.readouterr().err
     assert emulator.launches == 0
 
 

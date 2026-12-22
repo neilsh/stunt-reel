@@ -41,7 +41,7 @@ java = "temurin-21"
 "github:kaitai-io/kaitai_struct_compiler" = { version = "0.11", asset_pattern = "kaitai-struct-compiler-0.11.zip", strip_components = 1, bin_path = "bin", checksum = "sha256:ff89389d9dc9e770d78a24af328763cb1f8e7b31ce7766c9edf10669a060f2a2" }
 
 # dosbox-automation (DOSBox Staging fork with a REST/Lua automation API): the emulator behind
-# capture-ref, make-all and play. Windows portable zip, pinned by checksum.
+# capture-ref, film:archive make and play. Windows portable zip, pinned by checksum.
 [tools."github:dosbox-automation/dosbox-automation"]
 version = "0.85.1"
 os = ["windows"]
@@ -205,10 +205,6 @@ run = "uv run python python/scripts/pr_wait.py"
 description = "[work] Fail a branch and its PR body on the defects reviewers check by hand, naming each: a changed research/parity/expected/<class>.toml whose crates pin is not git rev-parse HEAD:crates with crates/ clean, a YYYY-MM-DD added under work/, research/ or docs/ that is later than the local day or a journal heading before its issue folder started date, a body with no `Fixes`, `Closes` or `Part of #N` line, a body naming a local path (a Windows drive path, a UNC path, /Users/, /c/Users/ or \\Users\\) anywhere outside a URL, and a body with no prose `Route:` line whose model-tier, escalated (with its reason and clause), `(named)` mark and refactor values are the ones docs/harness.md gives, where `--hand` notes a route failure on Neil's own PR instead of failing it; a body whose last line is not a Claude Code attribution line only prints a `note attribution:` line, never a failure, and an evergreen doc the branch grows past its size budget or a changed research note whose summary: is over 200 characters only prints a `note budget:` line; CI runs the pin and date checks through pytest -m docs; reads the working tree, so run it in the implementer's checkout before a push (mise run pr-lint -- [--hand] <pr-body-file> [<base>])"
 run = "uv run python python/scripts/pr_lint.py"
 
-[tasks.project-sync]
-description = "[work] Set the owner's Issue Radar project's Status and Priority from each issue's labels and state, as the project-sync workflow does; needs gh with project scope (mise run project-sync -- <issue>... | --all)"
-run = "uv run python python/scripts/project_sync.py --repo neilsh/stunt-reel --owner neilsh --project 1"
-
 [tasks.label-sync]
 description = "[work] Dry-run or apply the canonical GitHub issue labels from python/scripts/labels.py via REST (mise run label-sync [-- --apply])"
 run = "uv run python python/scripts/label_sync.py"
@@ -272,18 +268,21 @@ run = ["bun install --frozen-lockfile", "bun test src", "bun run build"]
 
 [tasks.site-sbom]
 description = "[site] Write the Rust workspace's merged CycloneDX 1.6 JSON SBOM into the built site as site/dist/sbom.cdx.json (mise run site-sbom -- [OUT]); the Pages workflow calls it after mise run site (#2611)"
+hide = true
 # `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
 run = "python python/scripts/site_sbom.py"
 env = { PYTHONPATH = "{{config_root}}/python" }
 
 [tasks.player-release]
 description = "[site] Write the player release zip (site/dist/player/stunt-reel-player-<sha256[:16]>.zip) from the built site, rewritten to run from any static host and fetch the kit, catalogue and films from the remote base, and link the deployed player page at it (mise run player-release); the Pages workflow calls it after mise run site and before mise run site-checksums (#2428)"
+hide = true
 # `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
 run = "python python/scripts/player_release.py"
 env = { PYTHONPATH = "{{config_root}}/python" }
 
 [tasks.site-checksums]
 description = "[site] Write site/dist/SHA256SUMS covering every other file under site/dist in sha256sum format (mise run site-checksums -- [DIR]); the Pages workflow calls it after staging kit and films (#2611)"
+hide = true
 # `python`, not `uv run`, as site-prep: the Pages job has no virtualenv.
 run = "python python/scripts/site_checksums.py"
 env = { PYTHONPATH = "{{config_root}}/python" }
@@ -327,7 +326,7 @@ run = "uv run python python/scripts/build_at.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.capture-ref]
-# This and capture-video and make-all build the release binary that `stuntreel link` needs to
+# This and capture-video and film:archive make build the release binary that `stuntreel link` needs to
 # rebuild a film's .ALL.
 depends = ["ensure"]
 description = "[capture] Capture PLAYONE.EXE Mode 13h frames for visual parity into captures/<film>/frames/ (default CTRY; mise run capture-ref -- --film corpus/stisldem/VAULT/INTRO.FLM)"
@@ -356,10 +355,17 @@ run = "uv run python python/scripts/capture_swap.py"
 description = "[capture] Print a capture's content hash and the references.toml entry that would promote it (mise run capture-digest -- vault-ctry)"
 run = "uv run python python/scripts/capture_digest.py"
 
-[tasks.make-all]
-description = "[capture] Generate a film's .ALL with MAKEONE.EXE on dosbox-automation into captures/<film>/archives/, or --out DIR (mise run make-all -- --film corpus/stuntisl/VAULT/BALLOON.FLM [--game-root builds/unpatched] [--out DIR])"
+[tasks."film:archive"]
 depends = ["ensure"]
-run = "uv run python python/scripts/make_all.py"
+description = "[capture] A film's .ALL: make it with MAKEONE.EXE, pad it, stub its sound samples, or build the superset of every stock shape (mise run film:archive -- make|pad|superset|stub-sounds ...; --help after each lists its arguments)"
+run = "uv run python python/scripts/film_archive.py"
+env = { CARGO_HOME = "{{vars.cargo_home}}" }
+
+[tasks.make-all]
+description = "[capture] Old name of `film:archive -- make`"
+hide = true
+depends = ["ensure"]
+run = "uv run python python/scripts/film_archive.py make"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.game-builds]
@@ -552,13 +558,6 @@ description = "[re] Flip .SET prop-record or header bytes, print each variant wi
 run = "uv run python python/scripts/typeset_flip.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
-[tasks.flight-sets]
-# Builds the release binary: variants come from `stuntreel set edit`.
-depends = ["ensure"]
-description = "[re] Write STUNT.EXE flight-test set variants for the method handlers (mise run flight-sets -- [--set S] [--out DIR])"
-run = "uv run python python/scripts/flight_sets.py"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
-
 [tasks.ghidra-sod-table]
 description = "[re] Create a function at each .SOD VM dispatch handler in Ghidra headless, name it from the opcode table, and save the project under build/re/ghidra/ (mise run ghidra-sod-table -- [--build unpatched|patch3] [--parse-only] [--exe PATH]; needs Ghidra 12.1.x with analyzeHeadless on PATH or in GHIDRA_INSTALL_DIR)"
 run = "uv run python python/scripts/ghidra_sod_dispatch.py"
@@ -626,9 +625,10 @@ run = "uv run python python/scripts/readme_showcase.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.superset-all]
-description = "[capture] Build one .ALL holding every stock shape in the game's RES/, for rendering a film without its own archive (mise run superset-all -- [--game corpus/stuntisl] [--with-palettes] [-o target/linked/superset/SUPERSET.ALL])"
+description = "[capture] Old name of `film:archive -- superset`"
+hide = true
 depends = ["ensure"]
-run = "uv run python python/scripts/superset_all.py"
+run = "uv run python python/scripts/film_archive.py superset"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.cad-export]
@@ -670,12 +670,14 @@ description = "[capture] Compare two frame captures of one film page by page, pa
 run = "uv run python python/scripts/capture_compare.py"
 
 [tasks.pad-all]
-description = "[capture] Copy a film's .ALL with chunks added: those another archive has, or inert ones (mise run pad-all -- OWN.ALL -o OUT.ALL (--add-from SOURCE.ALL | --inert COUNT BYTES) [--first-id 0xF001] [--fill 0x00])"
-run = "uv run python python/scripts/pad_all.py"
+description = "[capture] Old name of `film:archive -- pad`"
+hide = true
+run = "uv run python python/scripts/film_archive.py pad"
 
 [tasks.stub-sound-samples]
-description = "[capture] Copy a .ALL with every sound sample stubbed, as captures play it, and print both hashes (mise run stub-sound-samples -- IN.ALL -o OUT.ALL [--sound-ids-from OWN.ALL])"
-run = "uv run python python/scripts/stub_sound_samples.py"
+description = "[capture] Old name of `film:archive -- stub-sounds`"
+hide = true
+run = "uv run python python/scripts/film_archive.py stub-sounds"
 
 [tasks.cloud-assets]
 description = "[session] Pack, upload, fetch or verify the game archives cloud sessions use (mise run cloud-assets -- [--data-root DIR] pack|upload|fetch|status|verify [ARCHIVE...]; fetch replays each folder's recorded per-file sha256 before skipping, verify downloads to a temp dir leaving the data root alone, verify --cache re-hashes the data root with no credentials or network; ADR 0039)"
@@ -725,7 +727,7 @@ start_rc=0
 { DSH_FOREGROUND=1 bash .claude/cloud-setup.sh --cloud &&
      mise run cloud-assets -- fetch --replace-unmarked &&
      mise run cloud-assets -- verify --cache && mise run game-builds &&
-     mise run superset-all; } >>"$log" 2>&1 || start_rc=$?
+     mise run film:archive -- superset; } >>"$log" 2>&1 || start_rc=$?
 # The identical smoke check install_dsh reports from, via the setup's
 # --dsh-smoke mode, so a missing or broken dsh is visible in the
 # session-start output with the same reason and not only in the log; the
@@ -900,11 +902,13 @@ env = { CARGO_HOME = "{{vars.cargo_home}}" }
 [tasks.cov-rust-part]
 depends = ["ensure"]
 description = "[coverage] One part of a sharded Rust coverage run: STUNT_GPU_PART=0/n the workspace tests, k/n the k-th deal of the gpu tests; writes target/coverage/lcov-part-<k>.info (the CI `coverage` matrix, python/scripts/cov_rust_part.py)"
+hide = true
 run = "python python/scripts/cov_rust_part.py"
 env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [tasks.cov-merge]
 description = "[coverage] Sum the target/coverage/lcov-part-{0,1,2}.info files cov-rust-part wrote into target/coverage/lcov.info (python/scripts/lcov_merge.py)"
+hide = true
 # The three part names follow ci.yml's coverage matrix (STUNT_GPU_PART 0/2, 1/2, 2/2): a missing
 # part fails the merge instead of understating the table.
 run = "python python/scripts/lcov_merge.py target/coverage/lcov.info target/coverage/lcov-part-0.info target/coverage/lcov-part-1.info target/coverage/lcov-part-2.info"
@@ -954,6 +958,7 @@ env = { RUSTDOCFLAGS = "-D warnings", CARGO_HOME = "{{vars.cargo_home}}", CARGO_
 [tasks.check-rust-matrix]
 depends = ["ensure"]
 description = "[gate] Test stunt-core without optional features, in a target directory of its own"
+hide = true
 # cargo test also builds the plain library for the integration tests, so the old
 # `cargo check` prefix compiled the same no-default-features library a second time for no extra
 # coverage. The private directory keeps this build from invalidating the all-features
@@ -964,6 +969,7 @@ env = { CARGO_HOME = "{{vars.cargo_home}}", CARGO_TARGET_DIR = "{{config_root}}/
 [tasks.check-wasm]
 depends = ["ensure"]
 description = "[gate] Check the web crates (stunt-audio, stunt-plane-wasm, stunt-player, stunt-player-wasm, stunt-render, stunt-scene) build for wasm32, in a target directory of its own"
+hide = true
 run = "cargo check --locked -p stunt-audio -p stunt-plane-wasm -p stunt-player -p stunt-player-wasm -p stunt-render -p stunt-scene --target wasm32-unknown-unknown"
 env = { CARGO_HOME = "{{vars.cargo_home}}", CARGO_TARGET_DIR = "{{config_root}}/target/wasm", CARGO_INCREMENTAL = "0" }
 
@@ -979,6 +985,7 @@ run = [
 
 [tasks.cov-summary]
 description = "[coverage] The coverage tables (per crate, per package) from the files cov-rust (or cov-merge) and cov-py wrote, as Markdown for a job summary (python/scripts/cov_summary.py)"
+hide = true
 run = "python python/scripts/cov_summary.py"
 
 # The three gate tasks dispatch one script (ADR 0014; lanes: ADR 0016). The step list is the
@@ -1015,10 +1022,12 @@ run = "uv run pytest -m docs"
 
 [tasks.check-work-frozen]
 description = "[gate] Staged files added to a frozen work folder, or a staged change to its README outcome (python/scripts/check_work_frozen.py, work/README.md Lifecycle); a pre-commit hook. `-- --branch` checks the branch since the gate's base"
+hide = true
 run = "uv run python python/scripts/check_work_frozen.py"
 
 [tasks.commit-msg-check]
 description = "[gate] A commit message's Conventional Commit subject, and its Fresh-review trailer on a work spec or plan; with --subject, a pull request title's subject only (python/scripts/check_commit_msg.py, AGENTS.md, Committing); the commit-msg hook"
+hide = true
 # `python`, not `uv run`: check_commit_msg.py is standard-library only, so the PR title
 # workflow must not sync a virtualenv's dev group to run it.
 run = "python python/scripts/check_commit_msg.py"
@@ -1027,6 +1036,7 @@ run = "python python/scripts/check_commit_msg.py"
 # else. prek.toml's local hooks are leaf tasks of this file like the gate's (ADR 0014): no second copy.
 [tasks.pre-commit]
 description = "[gate] What the pre-commit hook runs: prek over prek.toml (ADR 0026)"
+hide = true
 run = "prek run --quiet --config prek.toml"
 
 [tasks.check-windows]
@@ -1042,6 +1052,7 @@ run = "python python/scripts/gate.py all --full"
 # or non-docs pull request proves tach runs on Windows (ADR 0050).
 [tasks.check-windows-smoke]
 description = "[gate] Windows-only smoke: the tests marked `windows` (junctions, reparse points, .cache links, build locks, tach's module layers)"
+hide = true
 # Across every core as the gate runs pytest (ADR 0040): serial, the ~1,550 tests took 7.7 min,
 # the Windows smoke job's slowest step.
 run = "uv run pytest -m windows -n auto --dist loadgroup --durations=20"

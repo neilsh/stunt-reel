@@ -32,7 +32,7 @@ DEFAULT_CONTEXT = 3
 #: The ``.SOD`` header: ``OP_ID``, ``bounding_size`` (word at 2), ``ground_y_offset``, ``scale_index`` (byte at 6).
 SOD_HEADER = 7
 
-#: Where ``mise run superset-all`` writes the stock shapes, from the repository root.
+#: Where ``mise run film:archive -- superset`` writes the stock shapes, from the repository root.
 SUPERSET_ALL = Path("target/linked/superset/SUPERSET.ALL")
 
 #: Runs ``stuntreel film-slots`` for a film and a tick, returning its JSON text.

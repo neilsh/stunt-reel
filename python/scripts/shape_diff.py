@@ -11,7 +11,7 @@ hash or decode failure differs from the first value's is listed, and
 ``build/scratch/shape-diff/sheet.png`` shows only those shapes, one row each: the first
 value's views, then each later value's, split by a magenta divider, under a strip naming each
 column's value. The archive defaults to
-``target/linked/superset/SUPERSET.ALL``, every stock shape (``mise run superset-all``).
+``target/linked/superset/SUPERSET.ALL``, every stock shape (``mise run film:archive -- superset``).
 """
 
 from __future__ import annotations
@@ -35,7 +35,7 @@ from stunt_reel.parity_cli import parse_var
 
 #: Where each value's views and the sheet go, relative to the checkout.
 DIFF_DIR = Path("build") / "scratch" / "shape-diff"
-#: The archive of every stock shape that ``mise run superset-all`` writes.
+#: The archive of every stock shape that ``mise run film:archive -- superset`` writes.
 SUPERSET = Path("target") / "linked" / "superset" / "SUPERSET.ALL"
 #: The divider between a row's panels and between rows.
 DIVIDER = (255, 0, 255)
@@ -156,7 +156,10 @@ def main(argv: list[str] | None = None) -> int:
         print(f"shape_diff: {err}", file=sys.stderr)
         return 2
     if not args.archive.is_file():
-        print(f"shape_diff: no archive {args.archive} (run mise run superset-all)", file=sys.stderr)
+        print(
+            f"shape_diff: no archive {args.archive} (run mise run film:archive -- superset)",
+            file=sys.stderr,
+        )
         return 2
     if not args.no_build:
         if binary_locked(binary_path()):

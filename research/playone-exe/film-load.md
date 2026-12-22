@@ -60,7 +60,7 @@ _Source: [the loader preloads every chunk](../../work/2026-11/609_archive-load-s
 
 ## 3. What an Added Chunk Costs
 
-The counts below follow from sections 1 and 2 for the own `CTRY.ALL` (147 chunks) and each arm of [`superset.md`](../makeone-exe/superset.md) § 3, with ids as `pad-all` assigns them:
+The counts below follow from sections 1 and 2 for the own `CTRY.ALL` (147 chunks) and each arm of [`superset.md`](../makeone-exe/superset.md) § 3, with ids as `film:archive pad` assigns them:
 
 * **Index bytes**: 2 × the sum, over runs of equal high byte, of the run's last low byte + 1.
 * **Nodes**: `(10,000 - index bytes) / 10`, rounded down.

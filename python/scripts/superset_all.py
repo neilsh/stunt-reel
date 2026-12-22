@@ -22,7 +22,7 @@ linker (ADR 0032) stays the one writer. The manifest is written beside the archi
 item numbers and hashes of game files, no game bytes, but stays in ``target/``, which is
 uncommitted.
 
-Usage: ``mise run superset-all -- [--game corpus/stuntisl] [--with-palettes] [-o target/linked/superset/SUPERSET.ALL]``
+Usage: ``mise run film:archive -- superset [--game corpus/stuntisl] [--with-palettes] [-o target/linked/superset/SUPERSET.ALL]``
 """
 
 from __future__ import annotations
@@ -204,9 +204,9 @@ def build(
     return sum(len(source.items) for source in files), len(archive)
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     """Command-line entry point; returns the exit code."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
     parser.add_argument("--game", type=Path, help="game tree holding RES/ [corpus/stuntisl]")
     parser.add_argument(
         "--with-palettes",
