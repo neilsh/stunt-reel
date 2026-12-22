@@ -1640,6 +1640,22 @@ mod tests {
     }
 
     #[test]
+    fn a_light_tower_faces_its_lamps_front() {
+        for front in [Side::N, Side::S, Side::E, Side::W] {
+            let size = match front {
+                Side::N | Side::S => [8.0, 20.0, 2.0],
+                Side::E | Side::W => [2.0, 20.0, 8.0],
+            };
+            let mesh = exact_mesh(&plain(Kind::LightTower, front), &site(size, 560));
+            assert_eq!(mesh.lamps.len(), 10, "{front:?}: two rows of five lamps");
+            for &(p, _) in &mesh.lamps {
+                let f = front_fraction(p, size, front);
+                assert!(f > 0.8, "{front:?}: lamp front fraction {f}");
+            }
+        }
+    }
+
+    #[test]
     fn a_stand_faces_its_front() {
         for front in [Side::N, Side::S, Side::E, Side::W] {
             let size = match front {

@@ -279,6 +279,10 @@ pub struct ModernEffects {
     pub dust: bool,
     /// The time of day: [`SunPreset::Film`] keeps the film's own sun.
     pub sun: SunPreset,
+    /// Night lamp lights (`stuntreel --lamp-lights`): at most this many of the lamps on the
+    /// world's scenery open models light the surfaces near them, and the world then lays no ground
+    /// pool; 0 is off, and 16 the most kept. A scene with no such lamp draws as with 0.
+    pub lamp_lights: u8,
 }
 
 /// The modern look's time of day (`stuntreel --sun`): the film's own sun, or a low dawn or dusk

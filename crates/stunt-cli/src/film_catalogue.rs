@@ -22,6 +22,7 @@ use stunt_core::world::{EXPLOSION_SHAPES, SceneryTree, scenery_shape_ids};
 use stunt_player::events::{EventKind, film_events};
 
 use crate::film_shapes::shape_counts;
+use crate::sound_pages::split_line;
 
 /// The catalogue's header row.
 pub(crate) const HEADER: &str = "id,sha256,flm_bytes,gz_bytes,collection,source,hosting,names,alls,ticks,cuts,explosions,titles,props,shapes,custom,wrong_kind,title,author,year";
@@ -228,8 +229,8 @@ fn read_sources(path: &Path) -> Result<HashMap<String, String>, String> {
     Ok(sources)
 }
 
-/// The `columns` cells of every row of the CSV at `path` (plain fields, no quoting); a row
-/// without one is an error, numbered as its line if no line above it is blank.
+/// The `columns` cells of every row of the CSV at `path`; a row without one is an error,
+/// numbered as its line if no line above it is blank.
 fn csv_cells<const N: usize>(path: &Path, columns: [&str; N]) -> Result<Vec<[String; N]>, String> {
     csv_rows(path)?
         .into_iter()
@@ -246,19 +247,17 @@ fn csv_cells<const N: usize>(path: &Path, columns: [&str; N]) -> Result<Vec<[Str
         .collect()
 }
 
-/// Every row of the CSV at `path` as a header-keyed map (plain fields, no quoting).
+/// Every row of the CSV at `path` as a header-keyed map, quoted fields read whole; a field
+/// cannot span lines.
 fn csv_rows(path: &Path) -> Result<Vec<HashMap<String, String>>, String> {
     let text = fs::read_to_string(path).map_err(|e| format!("read {}: {e}", path.display()))?;
+    let split = |line| split_line(line).map_err(|e| format!("{}: {e}", path.display()));
     let mut lines = text.lines();
-    let header: Vec<&str> = lines.next().unwrap_or_default().split(',').collect();
-    Ok(lines
+    let header = split(lines.next().unwrap_or_default())?;
+    lines
         .filter(|line| !line.is_empty())
-        .map(|line| {
-            (header.iter().map(|h| (*h).to_string()))
-                .zip(line.split(',').map(str::to_string))
-                .collect()
-        })
-        .collect())
+        .map(|line| Ok(header.iter().cloned().zip(split(line)?).collect()))
+        .collect()
 }
 
 fn parse_id(text: &str) -> Result<u16, String> {
@@ -795,6 +794,33 @@ mod tests {
         assert_eq!(whole["aaaa"].readme_title, "");
         let cut = read(format!("{header}aaaa,L.M.,,\nbbbb,T.E.,1992\n"));
         assert_eq!(cut.unwrap_err(), "CSV: row 3 has no readme_title column");
+    }
+
+    #[test]
+    fn a_quoted_field_with_a_comma_reads_whole() {
+        let text = "id,author,year,readme_title\naaaa,L.M.,1992,\"Truck Wars, Part 2\"\n";
+        let creators = read_csv("csv-comma-title", text, creators).unwrap();
+        assert_eq!(creators["aaaa"].readme_title, "Truck Wars, Part 2");
+        let text = "id,shape,verdict\n0x0101,\"a box, open\",wrong-kind\n";
+        let ids = read_csv("csv-comma-verdict", text, wrong_kind);
+        assert_eq!(ids, Ok(BTreeSet::from([0x0101])));
+    }
+
+    #[test]
+    fn a_doubled_quote_in_a_quoted_field_reads_as_one() {
+        let text = "id,title\naaaa,\"The \"\"Big\"\" One\"\n";
+        let titles = read_csv("csv-quotes", text, |p| column_map(p, "id", "title"));
+        assert_eq!(titles.unwrap()["aaaa"], "The \"Big\" One");
+    }
+
+    #[test]
+    fn an_unclosed_quote_is_an_error() {
+        let text = "id,title\naaaa,\"Truck Wars\n";
+        let titles = read_csv("csv-unclosed", text, |p| column_map(p, "id", "title"));
+        assert_eq!(
+            titles.unwrap_err(),
+            "CSV: unclosed quote in `aaaa,\"Truck Wars`"
+        );
     }
 
     #[test]

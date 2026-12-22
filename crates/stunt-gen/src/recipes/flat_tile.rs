@@ -209,9 +209,10 @@ mod tests {
     use stunt_core::world::OpenModelMesh;
 
     /// One prop row's test data: kind, id, real `shapes.csv` box and `budget(tris, near)`.
-    const ROWS: [(Kind, u16, [f32; 3], u32); 3] = [
+    const ROWS: [(Kind, u16, [f32; 3], u32); 4] = [
         (Kind::Threshold, 0x0227, [20.0, 0.0, 10.5], 200),
         (Kind::PondField, 0x02AA, [1056.0, 0.0, 1472.0], 250),
+        (Kind::Farmland, 0x0371, [1536.0, 0.0, 1536.0], 570),
         (Kind::CentreDashes, 0x05F6, [35.0, 0.0, 1.0], 200),
     ];
 
