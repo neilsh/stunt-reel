@@ -150,11 +150,11 @@ id = 0x3E2D
 recipe = "military"
 params = { kind = "cruise_missile", paint = "olive", trim = "red" }
 
-# Thin olive missile standing over a black pit.
+# Thin olive launch tube standing over a black pit.
 [[recipe]]
 id = 0x3E2E
 recipe = "military"
-params = { kind = "standing_missile", paint = "olive", features = ["pit"] }
+params = { kind = "standing_missile", paint = "olive", features = ["tube", "pit"] }
 
 # Thin olive upright missile.
 [[recipe]]

@@ -112,6 +112,8 @@ pub enum Feature {
     Flame,
     /// A black octagonal pit under a standing missile.
     Pit,
+    /// A standing missile's casing left as an open launch tube.
+    Tube,
     /// A short fat standing missile with a flared fin skirt.
     Skirt,
 }
@@ -408,6 +410,7 @@ impl Recipe for Military {
             (Feature::Pitched, Kind::Missile, "pitched"),
             (Feature::Flame, Kind::Missile, "flame"),
             (Feature::Pit, Kind::StandingMissile, "pit"),
+            (Feature::Tube, Kind::StandingMissile, "tube"),
             (Feature::Skirt, Kind::StandingMissile, "skirt"),
         ] {
             if let Some(err) = misplaced(feature, only, name) {
@@ -493,7 +496,7 @@ mod tests {
         ),
         (
             "standing-missile-3E2E",
-            r#"{ kind = "standing_missile", paint = "olive", features = ["pit"] }"#,
+            r#"{ kind = "standing_missile", paint = "olive", features = ["tube", "pit"] }"#,
         ),
         (
             "standing-missile-3E2F",
