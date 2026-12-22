@@ -71,24 +71,28 @@ The `register_recipes!` list in [`recipe.rs`](src/recipe.rs) names the registere
 | [`recipes/tree.rs`](src/recipes/tree.rs) | Trees by species, built from balls, pyramids and a tube. |
 | [`recipes/vessel/mod.rs`](src/recipes/vessel/mod.rs) | Low-polygon vessels, built bow-first in the local box each row names. |
 | [`recipes/building/mod.rs`](src/recipes/building/mod.rs) | Buildings, each drawn by a seeded design from the row's kind, style and features and the prop's box. |
-| [`recipes/canal.rs`](src/recipes/canal.rs) | Canal cuts and their road crossings along `z`, built from one shared cross-section. |
+| [`recipes/canal.rs`](src/recipes/canal.rs) | Canal pieces such as cuts and road crossings, built along `z` from one shared cross-section. |
 | [`recipes/channel.rs`](src/recipes/channel.rs) | Channel-shaped ground features built on one shared sloped-bank construction. |
-| [`recipes/monument.rs`](src/recipes/monument.rs) | A tank monument on a chequered base. |
-| [`recipes/ramp.rs`](src/recipes/ramp.rs) | Low platforms and highway pieces built on grass banks. |
-| [`recipes/bin.rs`](src/recipes/bin.rs) | Trash cans and drums. |
-| [`recipes/wall.rs`](src/recipes/wall.rs) | Walls, painted backdrops, theatre flats, mural stages and ruins. |
-| [`recipes/line.rs`](src/recipes/line.rs) | Suspension cables, power-line spans and end poles, built in the box's own orientation. |
+| [`recipes/monument.rs`](src/recipes/monument.rs) | Monument props, such as a tank on a chequered base. |
+| [`recipes/ramp.rs`](src/recipes/ramp.rs) | Ramp pieces, such as low platforms and highway pieces on grass banks. |
+| [`recipes/bin.rs`](src/recipes/bin.rs) | Bin props, such as trash cans. |
+| [`recipes/wall.rs`](src/recipes/wall.rs) | Wall-like props, such as walls, backdrops and ruins. |
+| [`recipes/line.rs`](src/recipes/line.rs) | Line props, such as suspension cables and power-line spans, built in the box's own orientation. |
 | [`recipes/pole.rs`](src/recipes/pole.rs) | Pole props such as traffic lights, lamps and utility poles, built in the final box orientation. |
-| [`recipes/signboard.rs`](src/recipes/signboard.rs) | Scoreboards, notice boards and road-sign gantries, built in the final box orientation. |
+| [`recipes/signboard.rs`](src/recipes/signboard.rs) | Boards on legs and gantries, such as scoreboards, built in the final box orientation. |
 | [`recipes/stadium.rs`](src/recipes/stadium.rs) | Stadium structures, built at yaw 0 in the box as given, with `front` turning the plan. |
-| [`recipes/interchange/mod.rs`](src/recipes/interchange/mod.rs) | Interchange pieces: slip quadrants, whose z-long boxes are the x-long design reflected across the anti-diagonal, and diagonal hills. |
+| [`recipes/interchange/mod.rs`](src/recipes/interchange/mod.rs) | Interchange pieces, such as slip quadrants, whose z-long boxes are the x-long design reflected across the anti-diagonal. |
 | [`recipes/military/`](src/recipes/military/) | Military ground vehicles, guns, ordnance and installations, built nose on `+z` in the box's own orientation. |
 | [`recipes/islet.rs`](src/recipes/islet.rs) | Rocks and islands carrying a landmark, built in the box's own orientation. |
 | [`recipes/landmark/mod.rs`](src/recipes/landmark/mod.rs) | Real-world landmarks, one kind per place, built in the box's own orientation from closed solids. |
 | [`recipes/bridge_arched.rs`](src/recipes/bridge_arched.rs) | Arched footbridge and trestle-bent geometry for `bridge`, built from the shared `curved_band` part. |
 | [`recipes/flat_tile.rs`](src/recipes/flat_tile.rs) | Flat ground tiles, painted in layers with `Canvas`. |
-| [`recipes/harbour.rs`](src/recipes/harbour.rs) | Harbour quays, breakwaters and a flat jetty tile on water. |
-| [`recipes/bridge.rs`](src/recipes/bridge.rs) | Bridge decks, ramps, trestle bents, piers, abutments and portals, built in the final box orientation with `z` along the length. |
+| [`recipes/harbour.rs`](src/recipes/harbour.rs) | Waterside pieces, such as quays and jetties. |
+| [`recipes/bridge.rs`](src/recipes/bridge.rs) | Bridge pieces, such as decks, ramps and piers, built in the final box orientation with `z` along the length. |
+| [`recipes/fence.rs`](src/recipes/fence.rs) | Fence structures. |
+| [`recipes/grounds.rs`](src/recipes/grounds.rs) | Earthworks and their landscaping. |
+| [`recipes/playground.rs`](src/recipes/playground.rs) | Playground structures. |
+| [`recipes/vehicle/mod.rs`](src/recipes/vehicle/mod.rs) | Road and farm vehicles, built nose `+z` in the local box. |
 
 ## Arched bridge pilot (#2637)
 
