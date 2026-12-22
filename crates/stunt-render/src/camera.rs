@@ -10,7 +10,9 @@ use std::mem::offset_of;
 
 use glam::{DMat4, DVec3, Mat4, Vec3, camera::rh};
 use stunt_core::contracts::trajectory::{CameraTransform, PLAYONE_FOV_Y_DEGREES};
-use stunt_core::contracts::{DrawWords, RegisterTape};
+use stunt_core::contracts::{
+    Activation, DrawWords, MATERIAL_SLOTS, MaterialTable, RegisterTape, WindowMode,
+};
 use stunt_core::scene::ViewCamera;
 use stunt_core::sod::ShadeLight;
 
@@ -1135,6 +1137,52 @@ impl CameraController {
     }
 }
 
+/// One slot of `FaceMaterials` (`mode13h.wgsl`): the linear light a face adds, times its strength,
+/// then `[1 when it always glows, 1 for a window grid and 2 for a pane, 0, 0]`.
+type GpuMaterial = [[f32; 4]; 2];
+
+/// `table` as `mode13h.wgsl`'s `FaceMaterials` holds it, the slots past its end dark.
+fn gpu_materials(table: &MaterialTable) -> [GpuMaterial; MATERIAL_SLOTS] {
+    let mut slots = [[[0.0; 4]; 2]; MATERIAL_SLOTS];
+    for (slot, m) in slots.iter_mut().zip(table.slots()) {
+        let [r, g, b] = m.colour.map(|c| c * m.strength);
+        let always = match m.activation {
+            Activation::NightGated => 0.0,
+            Activation::Always => 1.0,
+        };
+        let window = match m.window {
+            WindowMode::None => 0.0,
+            WindowMode::Grid => 1.0,
+            WindowMode::Glass => 2.0,
+        };
+        *slot = [[r, g, b, 0.0], [always, window, 0.0, 0.0]];
+    }
+    slots
+}
+
+/// The uniform buffer holding `table`, which a renderer's cameras share
+/// ([`CameraGpuResources::new`]).
+#[expect(
+    clippy::expect_used,
+    reason = "the buffer is created with `mapped_at_creation: true`, so its range is mapped"
+)]
+pub(crate) fn material_buffer(device: &wgpu::Device, table: &MaterialTable) -> wgpu::Buffer {
+    let slots = gpu_materials(table);
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: Some("stunt_material_uniform_buffer"),
+        size: size_of_val(&slots) as u64,
+        usage: wgpu::BufferUsages::UNIFORM,
+        mapped_at_creation: true,
+    });
+    buffer
+        .slice(..)
+        .get_mapped_range_mut()
+        .expect("the material uniform buffer is mapped at creation")
+        .copy_from_slice(bytemuck::bytes_of(&slots));
+    buffer.unmap();
+    buffer
+}
+
 /// GPU-resident buffer and bind group manager for camera uniforms.
 #[derive(Debug)]
 pub(crate) struct CameraGpuResources {
@@ -1143,13 +1191,16 @@ pub(crate) struct CameraGpuResources {
     /// Uniform buffer containing `ModernUniform`, bound for every look and read by the modern one
     /// and, for its view, by every look's outline brush.
     pub(crate) modern_buffer: wgpu::Buffer,
+    /// The scene's materials ([`material_buffer`]), read by the modern look.
+    pub(crate) materials: wgpu::Buffer,
     /// The look the renderer draws in; every look but [`Look::Mode13h`] refreshes `modern_buffer`
     /// all but its view, which every look writes ([`Self::upload_view`]).
     look: Look,
     /// The finish the modern look applies; both off for any other look.
     effects: ModernEffects,
-    /// Bind group layout for `@group(0) @binding(0)` and `@binding(1)`, and the sun shadow map
-    /// and its comparison sampler at `@binding(2)` and `@binding(3)`.
+    /// Bind group layout for `@group(0) @binding(0)` and `@binding(1)`, the sun shadow map
+    /// and its comparison sampler at `@binding(2)` and `@binding(3)`, and the materials at
+    /// `@binding(5)`.
     pub(crate) bind_group_layout: wgpu::BindGroupLayout,
     /// Bind group containing the buffer.
     pub(crate) bind_group: wgpu::BindGroup,
@@ -1225,6 +1276,19 @@ impl CameraGpuResources {
                     ty: wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Comparison),
                     count: None,
                 },
+                // Binding 4 is the sun depth passes' own ([`SunMap::layout`]).
+                wgpu::BindGroupLayoutEntry {
+                    binding: 5,
+                    visibility: wgpu::ShaderStages::FRAGMENT,
+                    ty: wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: wgpu::BufferSize::new(size_of::<
+                            [GpuMaterial; MATERIAL_SLOTS],
+                        >() as u64),
+                    },
+                    count: None,
+                },
             ],
         })
     }
@@ -1236,7 +1300,7 @@ impl CameraGpuResources {
     }
 
     /// Instantiates buffer and bind group on the device, sizing the sun maps for a page
-    /// `page_height` rows tall ([`SunShadows::new`]).
+    /// `page_height` rows tall ([`SunShadows::new`]); `materials` is a [`material_buffer`].
     #[expect(
         clippy::expect_used,
         reason = "the buffer is created with `mapped_at_creation: true`, so its range is mapped"
@@ -1246,6 +1310,7 @@ impl CameraGpuResources {
         look: Look,
         effects: ModernEffects,
         page_height: u32,
+        materials: wgpu::Buffer,
     ) -> Self {
         let bind_group_layout = Self::create_bind_group_layout(device);
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
@@ -1326,6 +1391,10 @@ impl CameraGpuResources {
                     binding: 3,
                     resource: wgpu::BindingResource::Sampler(&sampler),
                 },
+                wgpu::BindGroupEntry {
+                    binding: 5,
+                    resource: materials.as_entire_binding(),
+                },
             ],
         });
         let sun = shadows.map(|shadows| {
@@ -1382,6 +1451,7 @@ impl CameraGpuResources {
         Self {
             buffer,
             modern_buffer,
+            materials,
             look,
             effects,
             bind_group_layout,
@@ -2069,5 +2139,22 @@ mod tests {
         assert_eq!(controller.mode, CameraMode::Authored);
         // The free camera keeps its place for the next seeding decision.
         assert_eq!(controller.free_cam.position, Vec3::new(10.0, 20.0, 30.0));
+    }
+
+    #[test]
+    fn a_material_reaches_the_shader_as_its_light_and_modes() {
+        let mut table = MaterialTable::default();
+        table.intern(stunt_core::contracts::EmissiveMaterial {
+            colour: [0.5, 0.25, 0.0],
+            strength: 2.0,
+            activation: Activation::Always,
+            window: WindowMode::Grid,
+        });
+        let slots = gpu_materials(&table);
+        assert_eq!(size_of_val(&slots), 4096, "the WGSL array's size");
+        let window = |w: f32| [[0.0; 4], [0.0, w, 0.0, 0.0]];
+        assert_eq!(slots[..3], [window(0.0), window(1.0), window(2.0)]);
+        assert_eq!(slots[3], [[1.0, 0.5, 0.0, 0.0], [1.0, 1.0, 0.0, 0.0]]);
+        assert!(slots[4..].iter().all(|s| *s == window(0.0)));
     }
 }

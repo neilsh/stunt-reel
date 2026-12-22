@@ -43,6 +43,18 @@ So a colour can land on another hue than the one drafted.
   Variety comes from `swatch::X.darker(..)` or `.lighter(..)`, or from row values.
   Blue never goes on a level face unless it is water: a level face below the eye in a water-ramp blue (entries 136-143) draws as rippling water in the modern look.
   Add a role when a second recipe needs it.
+  A solid that must be blue on its walls repaints its level faces with `Model::recolour_level(from, to)` ([`model.rs`](../../crates/stunt-gen/src/model.rs)), which splits level faces off at the same `0.95` cut the shader uses.
+
+A face may also glow at night in a colour of its own, in the modern look alone ([modern look](../modern-look.md#time-of-day)); its day colour is still the one above, and the light's colour snaps to nothing.
+A `stunt-gen` recipe gives it with `Look::Emissive`; a pack's `[[asset]]` row names the materials of its `.glb` that glow, each in the file's `emissiveFactor` or the row's own sRGB `colour`:
+
+```toml
+emissive = [{ material = "windows", colour = [230, 160, 70] }]
+```
+
+- `activation = "always"` makes it glow by day too.
+- A row that names a material the file lacks, or one with neither factor nor `colour`, fails to load; an `emissiveTexture` is ignored.
+- A scene holds 125 distinct glowing materials; `stuntreel` warns when they do not all fit, and the faces of the rest do not glow.
 
 ## Three sample rows first
 

@@ -72,6 +72,7 @@ AREA_AGENTS = "area:agents"
 AREA_TOOLING = "area:tooling"
 AREA_DOCS = "area:docs"
 AREA_SITE = "area:site"
+AREA_AUDIO = "area:audio"
 #: Created by ``parity_agreement.py`` for a flag no open agreement issue covers.
 CLASS_AGREEMENT = "area:class-agreement"
 
@@ -252,6 +253,11 @@ CATALOG: tuple[LabelSpec, ...] = (
         AREA_SITE,
         AREA_COLOR,
         "site/: research site, Starlight, and guides",
+    ),
+    LabelSpec(
+        AREA_AUDIO,
+        AREA_COLOR,
+        "Music and sound effects: decoding, synthesis, playback, research/formats/audio/",
     ),
     LabelSpec(
         CLASS_AGREEMENT,
