@@ -1851,7 +1851,7 @@ mod tests {
         }
     }
 
-    /// Every distinct `params` of the house and lot rows (#2520).
+    /// The house and lot rows' `params` as #2520 added them.
     const HOUSE_LOT_ROWS: [&str; 24] = [
         r#"{ kind = "barn" }"#,
         r#"{ kind = "barn", features = ["lawn"] }"#,
@@ -2109,6 +2109,38 @@ mod tests {
     #[test]
     fn tower_block_rows_fill_their_box_within_budget_and_repeat() {
         let cases: Vec<_> = TOWER_ROWS.iter().map(|t| case(t, t)).collect();
+        check_recipe::<Building>(
+            &cases,
+            &[(20, 1), (100, 2000), (200, 1), (2500, 1)],
+            CheckOpts {
+                fit: Building::FIT,
+                closed_solids: false,
+                allow_empty: false,
+            },
+        );
+    }
+
+    /// The changed far rows' `params` (#2930) that no list above holds.
+    const FAR_ROWS: [&str; 14] = [
+        r#"{ kind = "big_box", style = "modern" }"#,
+        r#"{ kind = "big_box", style = "modern", features = ["roof_sign"] }"#,
+        r#"{ kind = "castle" }"#,
+        r#"{ kind = "cottages", style = "rustic" }"#,
+        r#"{ kind = "fast_food", style = "modern", features = ["roof_sign"] }"#,
+        r#"{ kind = "hotel", front = "w", style = "victorian" }"#,
+        r#"{ kind = "low_block", style = "modern" }"#,
+        r#"{ kind = "low_block", style = "modern", features = ["chequer_roof", "mast"] }"#,
+        r#"{ kind = "office", style = "art_deco", features = ["spire"] }"#,
+        r#"{ kind = "office", style = "modern" }"#,
+        r#"{ kind = "stilt_huts" }"#,
+        r#"{ kind = "store", front = "w", style = "modern" }"#,
+        r#"{ kind = "store", style = "modern", features = ["blade_sign", "chimney"] }"#,
+        r#"{ kind = "town_hall", style = "classical" }"#,
+    ];
+
+    #[test]
+    fn far_rows_fill_their_box_within_budget_and_repeat() {
+        let cases: Vec<_> = FAR_ROWS.iter().map(|t| case(t, t)).collect();
         check_recipe::<Building>(
             &cases,
             &[(20, 1), (100, 2000), (200, 1), (2500, 1)],

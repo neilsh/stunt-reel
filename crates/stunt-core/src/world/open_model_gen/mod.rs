@@ -872,8 +872,7 @@ const WALL_BRICK: Paint = Paint {
     bright: 6,
 };
 
-/// A chimney's white tiers: the grey ramp's near-whites (59-63), outside the palette range 36-58 the modern look cuts
-/// building windows into (#2216).
+/// A chimney's white tiers: the grey ramp's near-whites (59-63).
 const CHIMNEY_CONCRETE: Paint = Paint {
     base: 59,
     dim: 0,

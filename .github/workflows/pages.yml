@@ -133,14 +133,21 @@ jobs:
             exit 1
           fi
       # wasm-bindgen's CLI, built from crates.io at the version Cargo.toml pins the crate to.
+      - name: Read the wasm-bindgen pin from Cargo.toml
+        id: wasm-bindgen-pin
+        run: |
+          version=$(mise config get -f Cargo.toml workspace.dependencies.wasm-bindgen)
+          echo "version=${version#=}" >> "$GITHUB_OUTPUT"
       - name: Cache wasm-bindgen
         id: wasm-bindgen
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: ~/.local/wasm-bindgen
-          key: ${{ runner.os }}-wasm-bindgen-0.2.129
+          key: ${{ runner.os }}-wasm-bindgen-${{ steps.wasm-bindgen-pin.outputs.version }}
       - if: steps.wasm-bindgen.outputs.cache-hit != 'true'
-        run: mise exec -- cargo install --locked wasm-bindgen-cli --version 0.2.129 --root ~/.local/wasm-bindgen
+        env:
+          WASM_BINDGEN_VERSION: ${{ steps.wasm-bindgen-pin.outputs.version }}
+        run: mise exec -- cargo install --locked wasm-bindgen-cli --version "$WASM_BINDGEN_VERSION" --root ~/.local/wasm-bindgen
       - run: echo "$HOME/.local/wasm-bindgen/bin" >> "$GITHUB_PATH"
       - run: mise run site
         env:

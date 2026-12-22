@@ -28,9 +28,8 @@ pub struct Params {
     pub kind: Kind,
 }
 
-// The modern look paints windows on vertical faces in palette entries 36-58. These greys
-// snap outside that range on the island palette, where `swatch::GREY`, `swatch::NAVY_GREY` and
-// the darkened or lightened `swatch::ROCK` they stand in for snap inside it.
+// Harbour greys, in place of `swatch::GREY`, `swatch::NAVY_GREY` and darkened or lightened
+// `swatch::ROCK`.
 
 /// The quay.
 const QUAY_STONE: Colour = Colour::hex(0x93_9d_b1);

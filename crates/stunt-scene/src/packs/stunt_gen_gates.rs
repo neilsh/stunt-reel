@@ -6,7 +6,7 @@
 use super::sand3d_gates::{PALETTE_BAR, budget_inputs, extent};
 use crate::prop_assets::{PackFile, build_recipe, snap_distance, snap_index};
 use crate::test_support::{read_props, workspace_root};
-use stunt_core::contracts::MODE_13H_PALETTE;
+use stunt_core::contracts::{MODE_13H_PALETTE, WindowMode};
 use stunt_core::world::{OpenModelMesh, PropOpenModel};
 
 /// How far a stunt-gen model may stray outside its local box, in metres.
@@ -414,7 +414,7 @@ const WATER_LEVEL_COS: f32 = 0.95;
 /// Ids whose model has a level face in the water ramp on `main`; each is fixed by a #2767 step 3
 /// follow-up and removed here, and the gate fails when a listed id no longer offends.
 const KNOWN_LEVEL_WATER: &[u16] = &[
-    0x057A, 0x05A2, 0x069D, 0x06AB, 0x06EA, 0x06F7, 0x06FE, 0x0736, 0x4037, 0x4053,
+    0x057A, 0x05A2, 0x069D, 0x06EA, 0x06FE, 0x0736, 0x4037, 0x4053,
 ];
 
 /// The island-recoloured snap palette the loader snaps pack models against
@@ -517,34 +517,39 @@ fn no_level_stunt_gen_face_draws_as_water() {
     );
 }
 
-/// No upright face of a harbour draws windows in the modern look (`window_wall` in
-/// `mode13h.wgsl`: near-vertical faces in palette entries 36-58).
+/// Windows are opt-in (#2857): only the `building` recipe marks faces for them, and only upright
+/// ones, which are all the modern look draws them on.
 #[test]
-fn harbour_walls_stay_out_of_the_window_ramp() {
-    let mut checked = 0;
-    for (prop, mesh) in stunt_gen_island_models() {
-        if ![0x0351, 0x0352, 0x0353].contains(&prop.id) {
-            continue;
-        }
-        checked += 1;
-        for (tri, index) in &mesh.triangles {
-            let [a, b, c] = *tri;
-            let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-            let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-            let normal = [
-                u[1] * v[2] - u[2] * v[1],
-                u[2] * v[0] - u[0] * v[2],
-                u[0] * v[1] - u[1] * v[0],
-            ];
-            let length = normal.iter().map(|n| n * n).sum::<f32>().sqrt();
+fn only_upright_building_faces_ask_for_windows() {
+    let pack = stunt_gen_pack();
+    let (mut panes, mut grids) = (0, 0);
+    for (row, (prop, mesh)) in pack.recipe.iter().zip(stunt_gen_island_models()) {
+        assert_eq!(row.id, prop.id, "one model per row, in row order");
+        let windows: Vec<WindowMode> = mesh.materials.slots().map(|m| m.window).collect();
+        for (i, (tri, _)) in mesh.triangles.iter().enumerate() {
+            let window = windows[usize::from(mesh.material_slot(i))];
+            match window {
+                WindowMode::None => continue,
+                WindowMode::Grid => grids += 1,
+                WindowMode::Glass => panes += 1,
+            }
+            assert_eq!(
+                row.recipe, "building",
+                "{:#06X}: {window:?} windows",
+                prop.id
+            );
+            let normal = stunt_gen::solid::unit(stunt_gen::solid::facet(*tri));
             assert!(
-                (normal[1] / length).abs() > 0.1 || !(36..=58).contains(index),
-                "{:#06X}: a wall in entry {index} would take windows: {tri:?}",
+                normal[1].abs() <= stunt_gen::model::UPRIGHT_COS,
+                "{:#06X}: {window:?} windows on a face with normal {normal:?}",
                 prop.id
             );
         }
     }
-    assert_eq!(checked, 3, "the three breakwater rows are built");
+    assert!(
+        panes > 0 && grids > 0,
+        "{panes} pane, {grids} grid triangles"
+    );
 }
 
 /// Swatches too grey to keep a hue (`OKLab` chroma up to `GREY_CHROMA`) draw as greys that differ
