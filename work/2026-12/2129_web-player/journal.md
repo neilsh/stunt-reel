@@ -666,7 +666,7 @@ The first run, before fixes 2 and 3, had median builds of 495 ms (`ACCIDENT`) an
 **Native stores unchanged**: `mise run parity-residue` between `mise run parity -- --no-build --software-only` roots of the two builds, 0 differing pixels on all seven reference films; `cmp frames.zst layers.zst` identical on `ACCIDENT` (`--frame-step 3`) and `BACKSTAB` (`--frame-step 7`) open-model stores; `mise run icount-suite --repeats 2` of the two builds ran past its time limit after one repeat of each: the three spans' stores matched, and the count outside the allocator rose by 0.015% (`INTRO` 1350..=1379), 0.033% (`INTRO` 2500..=2529) and 0.032% (`LOCATION` 3680..=3709), not profiled ([rows](detail-windows-icount/)); `LOCATION`'s is above three times that span's measured spread of 0.006%, so it needs a full run before the PR.
 The parity and store comparisons used the branch before fix 3, which changes `DetailSource::build`, a path a render without `--detail-window` does not take; the instruction count used the final build.
 
-**Verdict**: adopted for P0; no sampled still of the final build differs from the film-wide one.
+**Verdict**: adopted for P0; no still rendered with the final build differs from the film-wide one, and the sets not rerun with it rest on the comparison above.
 Against the long-task cap of 100 ms, build plus plan is far over it on the long films, so the build belongs in a worker, and install plus impacts is over it too, so P1 must keep the ground impacts across a swap or compute them off the page's thread.
 
 **Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 7.
