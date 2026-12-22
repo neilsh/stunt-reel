@@ -627,7 +627,7 @@ seed = 1691
 params = { kind = "house", features = ["plaza"] }
 
 [[recipe]]
-id = 0x069D                    # low building with a patterned roof
+id = 0x069D                    # house on a lawn
 recipe = "building"
 params = { kind = "house", features = ["lawn"] }
 
