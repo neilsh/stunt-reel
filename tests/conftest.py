@@ -36,7 +36,7 @@ if TYPE_CHECKING:
     from collections.abc import Generator, Iterator, Mapping
     from types import ModuleType
 
-pytest_plugins = ["tac_mock"]
+pytest_plugins = ["docs_reads", "tac_mock"]
 
 SCHEMA_ROOT = Path(__file__).resolve().parent.parent / "research" / "formats"
 # Every test that consumes `compiled_schemas` carries this group, which the gate's
