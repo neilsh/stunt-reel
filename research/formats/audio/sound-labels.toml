@@ -3,12 +3,13 @@
 # sound-effects.md; a test fails if a page's tables differ, so edit here, not in the tables.
 #
 # Per chunk id:
-# - category: one of `categories`, from the name or corrected by ear ([Supported Inference]).
-# - note: what it sounds like, [Hypothesis] until heard. Leave it out where a DIALOG.RES line
+# - category: one of `categories`, from the name, or from the note where the two disagree ([Supported Inference]).
+# - note: what it sounds like: [Hypothesis] until heard, [Bounded Observation] once confirmed
+#   (one listener). Leave it out where a DIALOG.RES line
 #   has the same bytes: the page quotes that line instead.
 # - unpatched_type_1: the unpatched build holds the item as a type-1 chunk (`†` on the page).
 # - heard: "confirmed" once someone has listened and the category and note are right (fix them
-#   first), "unsure" if listened to and still in doubt (#2907); it needs a `note`.
+#   first), "unsure" if still in doubt, not known to have been listened to, or reworded since (#2907); it needs a `note`.
 
 categories = [
   "aircraft engine",
@@ -46,11 +47,11 @@ categories = [
 0xC311 = { category = "voice" }
 0xC312 = { category = "voice" }
 0xC313 = { category = "voice" }
-0xC314 = { category = "voice", note = "You missed your last mark.", heard = "confirmed" }
-0xC315 = { category = "voice", note = "Hold, we're not ready yet.", heard = "confirmed" }
-0xC316 = { category = "voice", note = "OK, we're ready.", heard = "confirmed" }
-0xC317 = { category = "voice", note = "Cut! Let's try it again.", heard = "confirmed" }
-0xC318 = { category = "voice", note = "Great flying, kid!", heard = "confirmed" }
+0xC314 = { category = "voice", note = "You missed your last mark.", heard = "unsure" }
+0xC315 = { category = "voice", note = "Hold, we're not ready yet.", heard = "unsure" }
+0xC316 = { category = "voice", note = "OK, we're ready.", heard = "unsure" }
+0xC317 = { category = "voice", note = "Cut! Let's try it again.", heard = "unsure" }
+0xC318 = { category = "voice", note = "Great flying, kid!", heard = "unsure" }
 0xC319 = { category = "explosion", note = "decaying, low-mid sharp blast with rumbling tail", heard = "confirmed" }
 0xC31A = { category = "crash / impact", note = "decaying, mid sharp crunching crash with debris rattle", heard = "confirmed" }
 0xC31B = { category = "gunfire", note = "mid rapid-fire popping with sharp transients, meant to loop", heard = "confirmed" }
@@ -58,174 +59,174 @@ categories = [
 0xC31D = { category = "prop / signal", note = "short crisp single mid-pitch electronic beep tone", heard = "confirmed" }
 0xC31E = { category = "silence", note = "12 bytes, 1 ms; cues replace what a mixer channel plays [Supported Inference]" }
 0xC31F = { category = "ordnance", note = "decaying, bright, noisy hiss and whoosh of a missile firing", unpatched_type_1 = true, heard = "confirmed" }
-0xC320 = { category = "crowd", note = "lively crowd applause mixed with cheers and whoops", heard = "confirmed" }
+0xC320 = { category = "crowd", note = "lively crowd applause mixed with cheers and whoops", heard = "unsure" }
 0xC321 = { category = "crowd", note = "steady bright crowd applause with scattered rhythmic clapping", heard = "confirmed" }
 0xC409 = { category = "explosion", note = "rolling explosion, second boom at 0.95 s and a louder one at 1.25 s", heard = "confirmed" }
 0xC40A = { category = "ordnance", note = "soft muffled distant low boom, gentle roll, no crisp crack", heard = "confirmed" }
-0xC40B = { category = "ordnance", note = "loud bright cracking blast with sizzling debris decay", heard = "confirmed" }
+0xC40B = { category = "ordnance", note = "loud bright cracking blast with sizzling debris decay", heard = "unsure" }
 0xC40C = { category = "explosion", note = "sharp low explosion boom with gritty crackling debris tail", heard = "confirmed" }
-0xC40D = { category = "ordnance", note = "sharp bright blast with harsh crackling debris hiss tail", heard = "confirmed" }
+0xC40D = { category = "ordnance", note = "sharp bright blast with harsh crackling debris hiss tail", heard = "unsure" }
 0xC40E = { category = "aircraft fly-by", note = "buzzing prop plane roar sweeping past with a slight pitch drop and fade", heard = "confirmed" }
 0xC40F = { category = "aircraft fly-by", note = "mid sweeping jet roar rising to a peak then decaying", heard = "confirmed" }
 0xC410 = { category = "aircraft engine", note = "rising turbine whistle ramping into loud rushing jet roar", heard = "confirmed" }
 0xC411 = { category = "aircraft engine", note = "loud harsh bright rough jet roar and hiss, loop", heard = "confirmed" }
-0xC412 = { category = "aircraft engine", note = "rising turbine whine into loud roaring jet blast fading out", heard = "confirmed" }
-0xC413 = { category = "animal", note = "busy chorus of birds chirping, warbling and trilling", heard = "confirmed" }
+0xC412 = { category = "aircraft engine", note = "rising turbine whine into loud roaring jet blast, still loud at the end", heard = "unsure" }
+0xC413 = { category = "animal", note = "busy chorus of birds chirping, warbling and trilling", heard = "unsure" }
 0xC414 = { category = "animal", note = "bright lively outdoor birdsong with overlapping chirps and trills, loop", heard = "confirmed" }
 0xC415 = { category = "vehicle / machine", note = "low muffled chugging motor rumble with soft burble, loop", heard = "confirmed" }
 0xC416 = { category = "prop / signal", note = "short deep low brassy foghorn blast", heard = "confirmed" }
-0xC417 = { category = "vehicle / machine", note = "heavy rhythmic railcar clatter and wheel-joint beats over tracks", heard = "confirmed" }
-0xC418 = { category = "vehicle / machine", note = "heavy rhythmic metallic railcar clack and low-mid rumble", heard = "confirmed" }
+0xC417 = { category = "vehicle / machine", note = "heavy rhythmic railcar clatter and wheel-joint beats over tracks", heard = "unsure" }
+0xC418 = { category = "vehicle / machine", note = "heavy rhythmic metallic railcar clack and low-mid rumble", heard = "unsure" }
 0xC419 = { category = "vehicle / machine", note = "short rushing whoosh swelling into one loud roar and quickly fading out", heard = "confirmed" }
 0xC41A = { category = "aircraft engine", note = "steady, mid gritty jet turbine hum and hiss loop", heard = "confirmed" }
 0xC41B = { category = "ordnance", note = "deep heavy cannon boom with thunderous low rumble decay", heard = "confirmed" }
 0xC41C = { category = "ordnance", note = "punchy deep cannon blast with hollow booming decay", heard = "confirmed" }
-0xC41D = { category = "vehicle / machine", note = "steady low-mid mechanical chugging hum and rattle loop", heard = "confirmed" }
+0xC41D = { category = "vehicle / machine", note = "steady low-mid mechanical chugging hum and rattle loop", heard = "unsure" }
 0xC41E = { category = "aircraft engine", note = "steady low muffled jet cockpit turbine hum loop", heard = "confirmed" }
 0xC41F = { category = "vehicle / machine", note = "brief raspy gritty mid-range skid chirp", heard = "confirmed" }
-0xC420 = { category = "prop / signal", note = "very brief crisp bright metallic tick", heard = "confirmed" }
-0xC421 = { category = "ambience", note = "echoing indoor crowd murmur and terminal hall bustle loop", heard = "confirmed" }
-0xC422 = { category = "aircraft fly-by", note = "decaying, low-mid roaring sweep with bright harsh peak", heard = "confirmed" }
+0xC420 = { category = "prop / signal", note = "very brief crisp bright metallic tick", heard = "unsure" }
+0xC421 = { category = "ambience", note = "echoing indoor crowd murmur and terminal hall bustle loop", heard = "unsure" }
+0xC422 = { category = "aircraft fly-by", note = "low-mid roaring sweep swelling to a bright harsh peak, then fading", heard = "unsure" }
 0xC423 = { category = "aircraft fly-by", note = "low-mid roaring jet whoosh sweeping downward in pitch", heard = "confirmed" }
 0xC424 = { category = "aircraft engine", note = "muffled dark low cabin jet rumble, loop", heard = "confirmed" }
 0xC425 = { category = "vehicle / machine", note = "heavy engine rumble approaching, loud rushing pass-by, then fading out", heard = "confirmed" }
-0xC426 = { category = "animal", note = "repeated loud nasal animal bawls or bleating calls", heard = "confirmed" }
+0xC426 = { category = "animal", note = "repeated loud nasal animal bawls or bleating calls", heard = "unsure" }
 0xC427 = { category = "crash / impact", note = "heavy crash impact followed by tumbling metallic wreckage", heard = "confirmed" }
 0xC428 = { category = "crash / impact", note = "decaying, mid sharp crunching crash with debris rattle", heard = "confirmed" }
 0xC429 = { category = "crash / impact", note = "brief sharp metallic crunching crash impact burst", heard = "confirmed" }
 0xC42A = { category = "crowd", note = "loud continuous crowd cheering with bright whistling, loop", heard = "confirmed" }
-0xC42B = { category = "crowd", note = "sustained low-mid crowd roar and noisy city rumble loop", heard = "confirmed" }
-0xC42C = { category = "crowd", note = "loud sharp vocal scream decaying abruptly", heard = "confirmed" }
-0xC42D = { category = "crowd", note = "short loud unison crowd roar sounding like a cheer", heard = "confirmed" }
+0xC42B = { category = "crowd", note = "sustained low-mid crowd roar and noisy city rumble loop", heard = "unsure" }
+0xC42C = { category = "crowd", note = "loud sharp vocal scream decaying abruptly", heard = "unsure" }
+0xC42D = { category = "crowd", note = "short loud unison crowd roar sounding like a cheer", heard = "unsure" }
 0xC42E = { category = "prop / signal", note = "short heavy metallic clunk and resonant hatch slam", heard = "confirmed" }
 0xC42F = { category = "prop / signal", note = "single short dull wooden door slam or heavy low thud", heard = "confirmed" }
-0xC430 = { category = "prop / signal", note = "heavy solid low-mid slam with brief hollow thud decay", heard = "confirmed" }
+0xC430 = { category = "prop / signal", note = "heavy solid low-mid slam with brief hollow thud decay", heard = "unsure" }
 0xC431 = { category = "prop / signal", note = "rough mechanical creaking and rattling grind ending in a heavy thud", heard = "confirmed" }
-0xC432 = { category = "vehicle / machine", note = "resonant low-mid echoing metallic roar and hollow drone", heard = "confirmed" }
-0xC433 = { category = "vehicle / machine", note = "steady heavy freight train rumble and rhythmic rail clatter loop", heard = "confirmed" }
-0xC434 = { category = "animal", note = "steady raspy buzzing insect hum loop", heard = "confirmed" }
-0xC435 = { category = "animal", note = "single short nasal duck quack", heard = "confirmed" }
+0xC432 = { category = "vehicle / machine", note = "resonant low-mid echoing metallic roar and hollow drone", heard = "unsure" }
+0xC433 = { category = "vehicle / machine", note = "steady heavy freight train rumble and rhythmic rail clatter loop", heard = "unsure" }
+0xC434 = { category = "animal", note = "steady raspy buzzing insect hum loop", heard = "unsure" }
+0xC435 = { category = "animal", note = "single short nasal duck quack", heard = "unsure" }
 0xC436 = { category = "explosion", note = "very short dull low boom, muffled thump with little crackle", heard = "confirmed" }
 0xC437 = { category = "explosion", note = "medium punchy blast with rough crackling mid-range decay", heard = "confirmed" }
 0xC438 = { category = "explosion", note = "sharp dry pop-blast with crisp crack and brisk low-mid decay", heard = "confirmed" }
 0xC439 = { category = "explosion", note = "decaying, low-mid sharp blast with rumbling tail", heard = "confirmed" }
 0xC43A = { category = "explosion", note = "crisp booming explosion with crackling debris and low tail", heard = "confirmed" }
 0xC43B = { category = "explosion", note = "crisp sharp detonation crack with gritty fizzy debris tail", heard = "confirmed" }
-0xC43C = { category = "explosion", note = "short punchy low-mid boom with brief tail", heard = "confirmed" }
+0xC43C = { category = "explosion", note = "short punchy low-mid boom with brief tail", heard = "unsure" }
 0xC43D = { category = "explosion", note = "single deep rumbling blast with heavy gritty crumbling tail", heard = "confirmed" }
 0xC43E = { category = "explosion", note = "single punchy explosive boom with crisp crack and brief decay", heard = "confirmed" }
 0xC43F = { category = "explosion", note = "heavy boom, more blasts at 0.22 s and 0.95 s, crumbling debris tail", heard = "confirmed" }
-0xC440 = { category = "explosion", note = "explosion boom with rough rolling rumble and crackly decay", heard = "confirmed" }
-0xC441 = { category = "explosion", note = "heavy blast then a stronger second boom at 1.02 s, rolling rumble tail", heard = "confirmed" }
-0xC442 = { category = "ambience", note = "steady bright outdoor buzz with faint barnyard bird calls", heard = "confirmed" }
+0xC440 = { category = "explosion", note = "explosion boom with rough rolling rumble and crackly decay", heard = "unsure" }
+0xC441 = { category = "explosion", note = "heavy blast then a stronger second boom at 1.02 s, rolling rumble tail", heard = "unsure" }
+0xC442 = { category = "ambience", note = "steady bright outdoor buzz with faint barnyard bird calls", heard = "unsure" }
 0xC443 = { category = "vehicle / machine", note = "rough low-mid buzzy diesel drone, loop", heard = "confirmed" }
 0xC444 = { category = "ordnance", note = "single sharp explosive crack and boom with gritty debris decay", heard = "confirmed" }
-0xC445 = { category = "ordnance", note = "short sharp low-mid blast with quick decaying tail", heard = "confirmed" }
+0xC445 = { category = "ordnance", note = "short sharp low-mid blast with quick decaying tail", heard = "unsure" }
 0xC446 = { category = "sound effect", note = "smooth rising buzzy whine sweeping upward, no blast despite the name", heard = "confirmed" }
 0xC447 = { category = "aircraft engine", note = "deep chunky rotor chop with slow heavy thump, loop", heard = "confirmed" }
 0xC448 = { category = "aircraft engine", note = "fast buzzy bright rotor-turbine drone, loop", heard = "confirmed" }
 0xC449 = { category = "sound effect", note = "harsh bright sizzling electric arc crackling static loop", heard = "confirmed" }
 0xC44A = { category = "animal", note = "single bright high-pitched horse whinny squealing upward and wavering", heard = "confirmed" }
 0xC44B = { category = "sound effect", note = "short deep muffled heartbeat thump pulse, loop", heard = "confirmed" }
-0xC44C = { category = "animal", note = "steady harsh cicada-like insect buzz loop", heard = "confirmed" }
-0xC502 = { category = "aircraft fly-by", note = "jet hiss starting quiet and swelling into a loud close roar", heard = "confirmed" }
+0xC44C = { category = "animal", note = "steady harsh cicada-like insect buzz loop", heard = "unsure" }
+0xC502 = { category = "aircraft fly-by", note = "jet hiss starting quiet and swelling into a loud close roar", heard = "unsure" }
 0xC503 = { category = "aircraft engine", note = "loud rushing jet turbine whine and roaring exhaust loop", heard = "confirmed" }
 0xC504 = { category = "aircraft engine", note = "rising jet whine surging into loud roaring afterburner blast", heard = "confirmed" }
-0xC505 = { category = "aircraft engine", note = "rising high-pitched jet turbine whine with building hiss", heard = "confirmed" }
-0xC506 = { category = "aircraft engine", note = "loud jet engine roar building to a peak then fading away", heard = "confirmed" }
-0xC507 = { category = "ambience", note = "dense high-pitched insect and cricket buzzing bed loop", heard = "confirmed" }
-0xC508 = { category = "animal", note = "loud shrill animal shriek followed by shorter squawks", heard = "confirmed" }
+0xC505 = { category = "aircraft engine", note = "rising high-pitched jet turbine whine with building hiss", heard = "unsure" }
+0xC506 = { category = "aircraft engine", note = "loud jet engine roar building to a peak then fading away", heard = "unsure" }
+0xC507 = { category = "ambience", note = "dense high-pitched insect and cricket buzzing bed loop", heard = "unsure" }
+0xC508 = { category = "animal", note = "loud shrill animal shriek followed by shorter squawks", heard = "unsure" }
 0xC509 = { category = "explosion", note = "heavy booming blast, sharp crack into full bassy rumble tail", heard = "confirmed" }
 0xC50A = { category = "gunfire", note = "short rapid burst of rattling low-mid automatic gunfire", heard = "confirmed" }
-0xC50B = { category = "gunfire", note = "steady rapid low-mid machine-gun burst with metallic bite", heard = "confirmed" }
-0xC50C = { category = "gunfire", note = "short heavy low-pitched rapid gunfire burst", heard = "confirmed" }
-0xC50D = { category = "gunfire", note = "very short fast stuttering gunfire burst", heard = "confirmed" }
-0xC50E = { category = "gunfire", note = "sustained steady rapid low-mid machine-gun rattle", heard = "confirmed" }
-0xC50F = { category = "gunfire", note = "sustained rapid burst of heavy rattling low-mid machine gun fire", heard = "confirmed" }
-0xC510 = { category = "gunfire", note = "steady rhythmic low-pitched machine-gun burst", heard = "confirmed" }
-0xC511 = { category = "gunfire", note = "brief decaying burst of rapid low-mid shots", heard = "confirmed" }
+0xC50B = { category = "gunfire", note = "steady rapid low-mid machine-gun burst with metallic bite", heard = "unsure" }
+0xC50C = { category = "gunfire", note = "short heavy low-pitched rapid gunfire burst", heard = "unsure" }
+0xC50D = { category = "gunfire", note = "very short fast stuttering gunfire burst", heard = "unsure" }
+0xC50E = { category = "gunfire", note = "three rapid low-mid machine-gun bursts, starting at 0, 0.80 and 1.35 s", heard = "unsure" }
+0xC50F = { category = "gunfire", note = "heavy rattling low-mid machine-gun burst, then shorter ones at 0.70, 1.15 and 1.52 s", heard = "unsure" }
+0xC510 = { category = "gunfire", note = "steady rhythmic low-pitched machine-gun burst", heard = "unsure" }
+0xC511 = { category = "gunfire", note = "brief decaying burst of rapid low-mid shots", heard = "unsure" }
 0xC512 = { category = "explosion", note = "heavy muffled explosion boom with low rolling rumble tail", heard = "confirmed" }
-0xC513 = { category = "gunfire", note = "short snappy rapid gunfire burst tapering slightly", heard = "confirmed" }
+0xC513 = { category = "gunfire", note = "short snappy rapid gunfire burst tapering slightly", heard = "unsure" }
 0xC514 = { category = "ordnance", note = "short gritty low-mid ignition roar or whoosh fading quickly", heard = "confirmed" }
 0xC515 = { category = "ordnance", note = "single short hollow low-mid metallic clunk or thud", heard = "confirmed" }
-0xC516 = { category = "ordnance", note = "very short hollow mid-range thump launch pop", heard = "confirmed" }
-0xC517 = { category = "animal", note = "thin high-pitched wavering mosquito whine loop", heard = "confirmed" }
+0xC516 = { category = "ordnance", note = "very short hollow mid-range thump launch pop", heard = "unsure" }
+0xC517 = { category = "animal", note = "thin high-pitched wavering mosquito whine loop", heard = "unsure" }
 0xC518 = { category = "ordnance", note = "crisp ignition burst into rushing noisy rocket hiss", heard = "confirmed" }
 0xC519 = { category = "explosion", note = "heavy crackling blast and deep low boom with rumbling debris fade", heard = "confirmed" }
-0xC51A = { category = "ambience", note = "bustling terminal crowd chatter with muffled PA voice loop", heard = "confirmed" }
-0xC51B = { category = "animal", note = "throaty pig grunts, snorts and oinks", heard = "confirmed" }
-0xC51E = { category = "animal", note = "short burst of rapid high-pitched cricket chirps", heard = "confirmed" }
+0xC51A = { category = "ambience", note = "bustling terminal crowd chatter with muffled PA voice loop", heard = "unsure" }
+0xC51B = { category = "animal", note = "throaty pig grunts, snorts and oinks", heard = "unsure" }
+0xC51E = { category = "animal", note = "short burst of rapid high-pitched cricket chirps", heard = "unsure" }
 0xC51F = { category = "prop / signal", note = "bright shrill police siren wail sweeping up and down, loop", heard = "confirmed" }
-0xC520 = { category = "aircraft engine", note = "uneven cranking starter and sputtering propeller engine", heard = "confirmed" }
+0xC520 = { category = "aircraft engine", note = "uneven cranking starter and sputtering propeller engine", heard = "unsure" }
 0xC521 = { category = "aircraft fly-by", note = "propeller buzz rising to close peak with Doppler drop and fade", heard = "confirmed" }
 0xC522 = { category = "aircraft fly-by", note = "loud buzzing prop pass rising to peak with sharp Doppler drop", heard = "confirmed" }
 0xC523 = { category = "aircraft engine", note = "steady rhythmic chugging low-mid propeller engine idle loop", heard = "confirmed" }
-0xC524 = { category = "aircraft engine", note = "steady low-mid chugging propeller idle rumble loop", heard = "confirmed" }
-0xC525 = { category = "aircraft engine", note = "propeller engine sputtering to life and revving up loudly", heard = "confirmed" }
-0xC526 = { category = "sound effect", note = "high-pitched metallic screeching groan twisting and bending", heard = "confirmed" }
+0xC524 = { category = "aircraft engine", note = "steady low-mid chugging propeller idle rumble loop", heard = "unsure" }
+0xC525 = { category = "aircraft engine", note = "propeller engine sputtering to life and revving up loudly", heard = "unsure" }
+0xC526 = { category = "sound effect", note = "high-pitched metallic screeching groan twisting and bending", heard = "unsure" }
 0xC527 = { category = "prop / signal", note = "garbled rapid radio voice chatter through static squelch", heard = "confirmed" }
 0xC528 = { category = "prop / signal", note = "harsh crackly radio static with irregular popping interference", heard = "confirmed" }
 0xC529 = { category = "ordnance", note = "bright rushing rocket ignition hiss and roaring whoosh", heard = "confirmed" }
-0xC52A = { category = "sound effect", note = "short harsh mechanical valve hiss like a respirator exhale puff", heard = "confirmed" }
-0xC52B = { category = "ambience", note = "low distant urban hum ending with a loud muffled swell", heard = "confirmed" }
+0xC52A = { category = "sound effect", note = "short harsh mechanical valve hiss like a respirator exhale puff", heard = "unsure" }
+0xC52B = { category = "ambience", note = "low distant urban hum ending with a loud muffled swell", heard = "unsure" }
 0xC52C = { category = "silence", note = "12 bytes, 1 ms; cues replace what a mixer channel plays [Supported Inference]" }
-0xC52D = { category = "sound effect", note = "harsh rapid buzzing electrical crackle and pulsing arc hum", heard = "confirmed" }
-0xC52E = { category = "gunfire", note = "single sharp punchy gunshot with short decaying tail", heard = "confirmed" }
-0xC52F = { category = "gunfire", note = "single short muffled gunshot pop with brief crack and low-mid decay", heard = "confirmed" }
-0xC530 = { category = "vehicle / machine", note = "steady noisy mid-range rhythmic train chug loop", heard = "confirmed" }
-0xC531 = { category = "vehicle / machine", note = "steady harsh noisy mid-range train chug loop", heard = "confirmed" }
-0xC532 = { category = "vehicle / machine", note = "sustained rapid noisy mid-range rhythmic chugging and clatter", heard = "confirmed" }
+0xC52D = { category = "sound effect", note = "harsh rapid buzzing electrical crackle and pulsing arc hum", heard = "unsure" }
+0xC52E = { category = "gunfire", note = "single sharp punchy gunshot with short decaying tail", heard = "unsure" }
+0xC52F = { category = "gunfire", note = "two short muffled gunshot pops about 0.05 s apart, brief crack and low-mid decay", heard = "unsure" }
+0xC530 = { category = "vehicle / machine", note = "steady noisy mid-range rhythmic train chug loop", heard = "unsure" }
+0xC531 = { category = "vehicle / machine", note = "steady harsh noisy mid-range train chug loop", heard = "unsure" }
+0xC532 = { category = "vehicle / machine", note = "sustained rapid noisy mid-range rhythmic chugging and clatter", heard = "unsure" }
 0xC533 = { category = "vehicle / machine", note = "steady, low-mid dense churning rumble, like a freeway or machinery, loop", heard = "confirmed" }
 0xC534 = { category = "vehicle / machine", note = "steady, low-mid dense churning rumble, like a freeway or machinery, loop", heard = "confirmed" }
-0xC535 = { category = "vehicle / machine", note = "fast noisy mid-range rhythmic train chug and clatter loop", heard = "confirmed" }
-0xC536 = { category = "vehicle / machine", note = "noisy mid-range rhythmic chug and rattle decaying to silence", heard = "confirmed" }
-0xC537 = { category = "vehicle / machine", note = "short steady noisy mid-range train chug loop", heard = "confirmed" }
-0xC538 = { category = "vehicle / machine", note = "steady noisy mid-range rhythmic train chug loop", heard = "confirmed" }
-0xC539 = { category = "vehicle / machine", note = "deep low combustion thump and ignition whoosh fading out", heard = "confirmed" }
+0xC535 = { category = "vehicle / machine", note = "fast noisy mid-range rhythmic train chug and clatter loop", heard = "unsure" }
+0xC536 = { category = "vehicle / machine", note = "noisy mid-range rhythmic chug and rattle decaying to silence", heard = "unsure" }
+0xC537 = { category = "vehicle / machine", note = "short steady noisy mid-range train chug loop", heard = "unsure" }
+0xC538 = { category = "vehicle / machine", note = "steady noisy mid-range rhythmic train chug loop", heard = "unsure" }
+0xC539 = { category = "vehicle / machine", note = "deep low combustion thump and ignition whoosh fading out", heard = "unsure" }
 0xC53A = { category = "vehicle / machine", note = "deep muffled combustion thump with brief decaying rumble", heard = "confirmed" }
 0xC53B = { category = "explosion", note = "single short muffled explosion or combustion pop with quick decay", heard = "confirmed" }
 0xC53C = { category = "vehicle / machine", note = "sharp high-pitched tire screech fading slightly at the end", heard = "confirmed" }
-0xC53D = { category = "sound effect", note = "two sharp high-pitched tire screech chirps fading quickly", heard = "confirmed" }
-0xC53E = { category = "sound effect", note = "two short heavy tire screech chirps fading quickly", heard = "confirmed" }
-0xC53F = { category = "vehicle / machine", note = "loud metallic bang and noisy tumbling rattle fading out", heard = "confirmed" }
+0xC53D = { category = "vehicle / machine", note = "two sharp high-pitched tire screech chirps fading quickly", heard = "unsure" }
+0xC53E = { category = "vehicle / machine", note = "two short heavy tire screech chirps fading quickly", heard = "unsure" }
+0xC53F = { category = "vehicle / machine", note = "loud metallic bang and noisy tumbling rattle fading out", heard = "unsure" }
 0xC540 = { category = "vehicle / machine", note = "deep smooth warm low engine rumble, loop", heard = "confirmed" }
-0xC541 = { category = "ambience", note = "very short quiet low muffled watery rumble", heard = "confirmed" }
+0xC541 = { category = "ambience", note = "very short quiet low muffled watery rumble", heard = "unsure" }
 0xC542 = { category = "ambience", note = "steady airy mid-range rushing wind hiss, smooth ambience, loop", heard = "confirmed" }
-0xC543 = { category = "ambience", note = "steady harsh rushing wind hiss with howling whistle loop", heard = "confirmed" }
-0xC544 = { category = "animal", note = "short bright sizzling hiss and insect buzz loop", unpatched_type_1 = true, heard = "confirmed" }
+0xC543 = { category = "ambience", note = "steady harsh rushing wind hiss with howling whistle loop", heard = "unsure" }
+0xC544 = { category = "animal", note = "short bright sizzling hiss and insect buzz loop", unpatched_type_1 = true, heard = "unsure" }
 0xC545 = { category = "prop / signal", note = "short bright pulsing electronic warning beep", unpatched_type_1 = true, heard = "confirmed" }
-0xC546 = { category = "vehicle / machine", note = "steady noisy mid-range motor whir and buzz loop", unpatched_type_1 = true, heard = "confirmed" }
-0xC547 = { category = "aircraft engine", note = "short steady mid-pitched propeller buzz loop", unpatched_type_1 = true, heard = "confirmed" }
+0xC546 = { category = "vehicle / machine", note = "steady noisy mid-range motor whir and buzz loop", unpatched_type_1 = true, heard = "unsure" }
+0xC547 = { category = "aircraft engine", note = "short steady mid-pitched propeller buzz loop", unpatched_type_1 = true, heard = "unsure" }
 0xC548 = { category = "vehicle / machine", note = "bright piercing high tire squeal with wavering metallic whine", unpatched_type_1 = true, heard = "confirmed" }
-0xC549 = { category = "crash / impact", note = "loud cluttered cartoon smash with rattling debris", unpatched_type_1 = true, heard = "confirmed" }
-0xC54A = { category = "sound effect", note = "four-note descending brassy sad trombone sting ending in a low vibrato", unpatched_type_1 = true, heard = "confirmed" }
-0xC54B = { category = "crash / impact", note = "hollow resonant cartoon clunk impact with brief ring", unpatched_type_1 = true, heard = "confirmed" }
-0xC54C = { category = "sound effect", note = "short bright upward-bending rubbery boing bounce blip", unpatched_type_1 = true, heard = "confirmed" }
-0xC54D = { category = "sound effect", note = "bright rushing spray of water with bubbling hiss tapering off", unpatched_type_1 = true, heard = "confirmed" }
-0xC54E = { category = "sound effect", note = "fast bright high-pitched rising-then-falling slide whistle squeak", unpatched_type_1 = true, heard = "confirmed" }
+0xC549 = { category = "crash / impact", note = "loud cluttered cartoon smash with rattling debris", unpatched_type_1 = true, heard = "unsure" }
+0xC54A = { category = "sound effect", note = "four-note descending brassy sad trombone sting ending in a low vibrato", unpatched_type_1 = true, heard = "unsure" }
+0xC54B = { category = "crash / impact", note = "hollow resonant cartoon clunk impact with brief ring", unpatched_type_1 = true, heard = "unsure" }
+0xC54C = { category = "sound effect", note = "short bright upward-bending rubbery boing bounce blip", unpatched_type_1 = true, heard = "unsure" }
+0xC54D = { category = "sound effect", note = "bright rushing spray of water with bubbling hiss tapering off", unpatched_type_1 = true, heard = "unsure" }
+0xC54E = { category = "sound effect", note = "fast bright high-pitched rising-then-falling slide whistle squeak", unpatched_type_1 = true, heard = "unsure" }
 0xC54F = { category = "sound effect", note = "short wet rubbery comic squish and squelch", unpatched_type_1 = true, heard = "confirmed" }
-0xC550 = { category = "sound effect", note = "rapid shimmering warbling electronic trill sweeping like a beaming tone", unpatched_type_1 = true, heard = "confirmed" }
-0xC551 = { category = "sound effect", note = "twangy metallic spring boing with a fast decaying pitch wobble", unpatched_type_1 = true, heard = "confirmed" }
-0xC552 = { category = "sound effect", note = "quick fluttering high-pitched warbling whistle zipping upward", unpatched_type_1 = true, heard = "confirmed" }
-0xC553 = { category = "sound effect", note = "short airy rising suction hiss ending in a crisp wet pop", unpatched_type_1 = true, heard = "confirmed" }
-0xC554 = { category = "sound effect", note = "quick rising sharp whiz ending in a vibrating metallic twang", unpatched_type_1 = true, heard = "confirmed" }
-0xC555 = { category = "sound effect", note = "sharp watery plop into a bright fizzy splash burst that decays", unpatched_type_1 = true, heard = "confirmed" }
-0xC556 = { category = "sound effect", note = "single hollow mid-high bong knock decaying with resonant pitch", unpatched_type_1 = true, heard = "confirmed" }
-0xC557 = { category = "sound effect", note = "sharp bright buzzing metallic spring twang snapping and vibrating", unpatched_type_1 = true, heard = "confirmed" }
-0xC558 = { category = "crash / impact", note = "short wet sloppy cartoon splat impact", unpatched_type_1 = true, heard = "confirmed" }
-0xC559 = { category = "sound effect", note = "brief bright airy swoosh zip swelling and fading quickly", unpatched_type_1 = true, heard = "confirmed" }
-0xC55A = { category = "crash / impact", note = "rattling cascade of tumbling clattering impacts", unpatched_type_1 = true, heard = "confirmed" }
-0xC55B = { category = "sound effect", note = "deep resonant rubbery upward-bending bass boing bounce", unpatched_type_1 = true, heard = "confirmed" }
-0xC55C = { category = "crash / impact", note = "sharp brittle glass shatter with tinkling shards", unpatched_type_1 = true, heard = "confirmed" }
-0xC55D = { category = "crash / impact", note = "crisp punchy cartoon smack impact", unpatched_type_1 = true, heard = "confirmed" }
-0xC55E = { category = "crash / impact", note = "harsh crunching and crumpling crush impact", unpatched_type_1 = true, heard = "confirmed" }
-0xC55F = { category = "ambience", note = "very short bright watery splash burst fading quickly", unpatched_type_1 = true, heard = "confirmed" }
-0xC560 = { category = "sound effect", note = "very fast bright rhythmic patter like rapid cartoon running feet", unpatched_type_1 = true, heard = "confirmed" }
-0xC561 = { category = "aircraft engine", note = "rising sci-fi oscillating warble with quick cutoff", unpatched_type_1 = true, heard = "confirmed" }
+0xC550 = { category = "sound effect", note = "rapid shimmering warbling electronic trill sweeping like a beaming tone", unpatched_type_1 = true, heard = "unsure" }
+0xC551 = { category = "sound effect", note = "twangy metallic spring boing with a fast decaying pitch wobble", unpatched_type_1 = true, heard = "unsure" }
+0xC552 = { category = "sound effect", note = "quick fluttering high-pitched warbling whistle zipping upward", unpatched_type_1 = true, heard = "unsure" }
+0xC553 = { category = "sound effect", note = "short airy rising suction hiss ending in a crisp wet pop", unpatched_type_1 = true, heard = "unsure" }
+0xC554 = { category = "sound effect", note = "quick rising sharp whiz ending in a vibrating metallic twang", unpatched_type_1 = true, heard = "unsure" }
+0xC555 = { category = "sound effect", note = "sharp watery plop into a bright fizzy splash burst that decays", unpatched_type_1 = true, heard = "unsure" }
+0xC556 = { category = "sound effect", note = "single hollow mid-high bong knock decaying with resonant pitch", unpatched_type_1 = true, heard = "unsure" }
+0xC557 = { category = "sound effect", note = "sharp bright buzzing metallic spring twang snapping and vibrating", unpatched_type_1 = true, heard = "unsure" }
+0xC558 = { category = "crash / impact", note = "short wet sloppy cartoon splat impact", unpatched_type_1 = true, heard = "unsure" }
+0xC559 = { category = "sound effect", note = "brief bright airy swoosh zip swelling and fading quickly", unpatched_type_1 = true, heard = "unsure" }
+0xC55A = { category = "crash / impact", note = "rattling cascade of tumbling clattering impacts", unpatched_type_1 = true, heard = "unsure" }
+0xC55B = { category = "sound effect", note = "deep resonant rubbery upward-bending bass boing bounce", unpatched_type_1 = true, heard = "unsure" }
+0xC55C = { category = "crash / impact", note = "sharp brittle glass shatter with tinkling shards", unpatched_type_1 = true, heard = "unsure" }
+0xC55D = { category = "crash / impact", note = "crisp punchy cartoon smack impact", unpatched_type_1 = true, heard = "unsure" }
+0xC55E = { category = "crash / impact", note = "harsh crunching and crumpling crush impact", unpatched_type_1 = true, heard = "unsure" }
+0xC55F = { category = "ambience", note = "very short bright watery splash burst fading quickly", unpatched_type_1 = true, heard = "unsure" }
+0xC560 = { category = "sound effect", note = "very fast bright rhythmic patter like rapid cartoon running feet", unpatched_type_1 = true, heard = "unsure" }
+0xC561 = { category = "aircraft engine", note = "rising sci-fi oscillating warble with quick cutoff", unpatched_type_1 = true, heard = "unsure" }
 0xC562 = { category = "sound effect", note = "short bright high-pitched noisy whoosh swelling and fading fast", unpatched_type_1 = true, heard = "confirmed" }
 0xC563 = { category = "vehicle / machine", note = "short rough mechanical clatter and engine sputter", unpatched_type_1 = true, heard = "confirmed" }
 0xC564 = { category = "crash / impact", note = "very short dull low-mid blunt thud with quick decay", unpatched_type_1 = true, heard = "confirmed" }
-0xC565 = { category = "crash / impact", note = "short dull punchy thud impact", unpatched_type_1 = true, heard = "confirmed" }
+0xC565 = { category = "crash / impact", note = "short dull punchy thud impact", unpatched_type_1 = true, heard = "unsure" }
 0xC566 = { category = "ordnance", note = "decaying, bright, noisy hiss and whoosh of a missile firing", unpatched_type_1 = true, heard = "confirmed" }
 0xC567 = { category = "sound effect", note = "very brief high-pitched breathy chirp with airy hiss and sharp cutoff", unpatched_type_1 = true, heard = "confirmed" }
 0xC568 = { category = "voice", note = "high-pitched descending male vocal falling scream", unpatched_type_1 = true, heard = "confirmed" }

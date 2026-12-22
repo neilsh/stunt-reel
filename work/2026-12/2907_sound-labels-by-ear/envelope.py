@@ -1,10 +1,13 @@
-"""RMS envelope of three explosion effects in 25 ms windows, from their WAV previews."""
+"""RMS envelope of effects in 25 ms windows, from their WAV previews.
+
+Usage: envelope.py WAV_DIR [ID ...], for example C412; the three explosions without an ID.
+"""
 
 import sys
 import wave
 from pathlib import Path
 
-for cid in ("C409", "C43F", "C441"):
+for cid in sys.argv[2:] or ("C409", "C43F", "C441"):
     with wave.open(str(Path(sys.argv[1]) / f"{cid}.wav")) as clip:
         rate, data = clip.getframerate(), clip.readframes(clip.getnframes())
     step = int(rate * 0.025)
