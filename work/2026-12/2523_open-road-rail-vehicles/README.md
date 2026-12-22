@@ -12,12 +12,7 @@ outcome: ""
 PR #2893 holds the 41 road rows (PR B); the other 27 ids of the issue are outside it.
 The history and Neil's directions are in [journal.md](journal.md).
 
-`final24-blind-grades.csv` is the last saved blind grade and predates the current designs.
-A later round, not saved here, flagged `0x4136`, `0x4158`, `0x3E4F` and `0x4131`; their corrections are in the recipes but not yet rendered or graded.
-Neil's directions from that round: `0x4134` is a black limo (this supersedes the postal truck), `0x4136` carries a generic postal emblem, `0x4137` is plain.
+`final25-blind-grades.csv` (seed 800399786, fresh Opus `sheet-grader`, 2026-12-22) is the last blind round, drawn at the current designs: 38 `ok`, 3 `wrong-look` (`0x3E36`, `0x4158`, `0x3E47`), each waived in the PR body.
+The earlier `final21`-`final24` rounds predate the designs it grades.
 
-Remaining, in order:
-
-1. Render the 41 rows, grade them blind and fix what the grade finds.
-2. Run `open-model-stills` and the budget gate, and record the results.
-3. Rewrite the PR body with the final grades and evidence, then get the review.
+Remaining after PR #2893: PR C, the 27 rail and special ids (issue #2523 stays open).
