@@ -177,7 +177,6 @@ class = "car"
 [[prop]]
 id = 0x4140
 class = "car"
-generator = "vehicle:pickup:tan"
 
 [[prop]]
 id = 0x4142
