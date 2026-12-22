@@ -400,7 +400,16 @@ pub(super) fn launcher_truck(p: &Params, site: &Site, b: Box3, budget: &mut Budg
 
     // 2. The cab at the nose.
     if let Some(cab) = share_box(b, [0.04, 0.08, 0.80], [0.96, 0.30, 1.0]) {
-        m.try_add(budget, body::cab(cab, 0.25, paint, swatch::BLUE));
+        m.try_add(
+            budget,
+            body::cab(cab, 0.25, paint, swatch::ROCK.darker(0.25)),
+        );
+    }
+    // Two stowage boxes hang from the chassis between the axles.
+    for (x0, x1) in [(0.03, 0.14), (0.86, 0.97)] {
+        if let Some(locker) = share_box(b, [x0, 0.09, 0.52], [x1, 0.20, 0.74]) {
+            add_box(m, budget, locker, paint.darker(0.32));
+        }
     }
 
     // 3. The wheels: five axles along the truck.
