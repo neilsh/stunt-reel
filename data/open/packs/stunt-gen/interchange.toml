@@ -1,4 +1,23 @@
-# Interchange rows (#2337): slip roads climbing grass banks to railed bridges over local roads.
+# Interchange rows: slip roads climbing grass banks to railed bridges over local roads (#2337),
+# and diagonal fragments of two hills joined across a gap (#2330).
+
+# two corner hills joined by a raised road with lattice parapets
+[[recipe]]
+id = 0x044D
+recipe = "interchange"
+params = { kind = "truss_road" }
+
+# the same hills and road without the lattice
+[[recipe]]
+id = 0x044E
+recipe = "interchange"
+params = { kind = "road" }
+
+# the same hills joined only by a thin cable
+[[recipe]]
+id = 0x044F
+recipe = "interchange"
+params = { kind = "cable" }
 
 # x-long slip quadrant: the slip road climbs to a railed bridge over the local road
 [[recipe]]
