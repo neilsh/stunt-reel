@@ -3,7 +3,9 @@
 //!
 //! Both rotors turn on the propeller word.
 
-use super::parts::{self, BLADE, GLASS, Rotor, TIP, add, block, lofted};
+use super::parts::{
+    self, BLADE, CROSS, GLASS, OVAL, Rotor, SECTION, TIP, add, block, hull, lofted,
+};
 use crate::prelude::*;
 use crate::solid::{SideShading, rod};
 
@@ -11,56 +13,6 @@ use crate::solid::{SideShading, rod};
 const BODY: Colour = Colour::hex(0x44_4b_53);
 /// The engine nacelles' darker grey.
 const NACELLE: Colour = Colour::hex(0x34_39_40);
-
-/// The fuselage section, `[across, up]`: across in half widths, up from belly to roof, with a
-/// flat belly and chamfered shoulders.
-const SECTION: [[f32; 2]; 10] = [
-    [0.6, 0.0],
-    [1.0, 0.2],
-    [1.0, 0.55],
-    [0.75, 0.85],
-    [0.35, 1.0],
-    [-0.35, 1.0],
-    [-0.75, 0.85],
-    [-1.0, 0.55],
-    [-1.0, 0.2],
-    [-0.6, 0.0],
-];
-
-/// An eight-sided section for glass, engines and fairing.
-const OVAL: [[f32; 2]; 8] = [
-    [0.45, 0.0],
-    [1.0, 0.3],
-    [1.0, 0.7],
-    [0.45, 1.0],
-    [-0.45, 1.0],
-    [-1.0, 0.7],
-    [-1.0, 0.3],
-    [-0.45, 0.0],
-];
-
-/// The ring of `section` at the share `z`, from `bottom` to `top`, `half` wide about `x`.
-fn ring(
-    b: Box3,
-    section: &[[f32; 2]],
-    [x, z]: [f32; 2],
-    [bottom, top]: [f32; 2],
-    half: f32,
-) -> Vec<[f32; 3]> {
-    section
-        .iter()
-        .map(|&[across, up]| b.point_at([x + across * half, bottom + up * (top - bottom), z]))
-        .collect()
-}
-
-/// A loft of `section` through `stations` of `[z, bottom, top, half width]` about `x`.
-fn hull(b: Box3, section: &[[f32; 2]], x: f32, stations: &[[f32; 4]]) -> Solid {
-    let rings: Vec<_> = stations
-        .iter()
-        .map(|&[z, bottom, top, half]| ring(b, section, [x, z], [bottom, top], half))
-        .collect();
-    lofted(&rings, SideShading::Smooth)
-}
 
 /// Builds the Black Hawk into `m`, in budget order.
 pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
@@ -88,9 +40,15 @@ pub(super) fn build(b: Box3, budget: &mut Budget, m: &mut Model) {
         hub: [0.5, 0.83, 1.0 - radius / b.length()],
         radius,
         coning: 0.03,
+        arms: &CROSS,
+        chord: 0.4,
+        thickness: 0.06,
+        sweep: 0.16,
+        hub_radius: 0.42,
+        tip: Some(TIP),
     };
     parts::main_rotor(b, budget, m, rotor);
-    parts::mast(b, budget, m, rotor, 0.6);
+    parts::mast(b, budget, m, rotor, 0.6, 0.14);
     tail(b, budget, m);
 
     let glass = hull(

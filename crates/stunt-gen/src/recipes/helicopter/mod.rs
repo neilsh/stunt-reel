@@ -1,8 +1,8 @@
-//! Helicopters (#2869): the Black Hawk.
+//! Helicopters (#2869): the Black Hawk, a light skid scout and a twin-rotor tandem.
 //!
-//! Each kind builds in the final box orientation in exact box metres, nose at `+z` and tail
-//! rotor on the `-x` side. Both rotors are joints on the propeller word, so a film turns them;
-//! the main rotor is a `+` so its blade tips fill the box's width and front.
+//! Each kind builds in the final box orientation in exact box metres, nose at `+z`, and a tail
+//! rotor on the `-x` side where it has one. Every rotor is a joint on the propeller word, so a
+//! film turns it.
 
 use serde::Deserialize;
 
@@ -10,6 +10,8 @@ use crate::prelude::*;
 
 mod black_hawk;
 mod parts;
+mod scout;
+mod tandem;
 
 /// The helicopter recipe.
 #[derive(Clone, Copy, Debug)]
@@ -21,6 +23,10 @@ pub struct Helicopter;
 pub enum Kind {
     /// A dark twin-engine transport with red blade tips and a wheeled undercarriage.
     BlackHawk,
+    /// A light utility helicopter with a bubble nose and skids.
+    Scout,
+    /// A transport with a rotor on a pylon at each end.
+    Tandem,
 }
 
 /// What a helicopter row says.
@@ -44,6 +50,8 @@ impl Recipe for Helicopter {
         let mut budget = site.budget();
         match p.kind {
             Kind::BlackHawk => black_hawk::build(bounds, &mut budget, m),
+            Kind::Scout => scout::build(bounds, &mut budget, m),
+            Kind::Tandem => tandem::build(bounds, &mut budget, m),
         }
     }
 
@@ -59,17 +67,23 @@ mod tests {
     use stunt_core::world::{OpenModelMesh, PROPELLER_OPERAND};
 
     const BLACK_HAWK_ROW: &str = r#"{ kind = "black_hawk" }"#;
+    const SCOUT_ROW: &str = r#"{ kind = "scout" }"#;
+    const TANDEM_ROW: &str = r#"{ kind = "tandem" }"#;
     const SIZE: [f32; 3] = [8.8, 2.7, 12.7];
 
     fn built(budget: u32) -> OpenModelMesh {
-        let doc: toml::Value = toml::from_str(&format!("p = {BLACK_HAWK_ROW}")).expect("TOML row");
+        built_row(BLACK_HAWK_ROW, SIZE, budget)
+    }
+
+    fn built_row(row: &str, size: [f32; 3], budget: u32) -> OpenModelMesh {
+        let doc: toml::Value = toml::from_str(&format!("p = {row}")).expect("TOML row");
         let row = doc.get("p").cloned().expect("row value");
         let site = Site {
-            size: SIZE,
+            size,
             seed: 0,
             budget,
         };
-        build_row(Helicopter::NAME, row, &site).expect("black hawk builds")
+        build_row(Helicopter::NAME, row, &site).expect("helicopter builds")
     }
 
     fn corners_with(mesh: &OpenModelMesh, colour: Colour) -> Vec<[f32; 3]> {
@@ -85,8 +99,12 @@ mod tests {
     #[test]
     fn rows_fill_their_boxes_with_closed_solids() {
         check_recipe::<Helicopter>(
-            &[recipe_case("black-hawk", BLACK_HAWK_ROW)],
-            &[(891, 0)],
+            &[
+                recipe_case("black-hawk", BLACK_HAWK_ROW),
+                recipe_case("scout", SCOUT_ROW),
+                recipe_case("tandem", TANDEM_ROW),
+            ],
+            &[(891, 0), (863, 0), (847, 0)],
             CheckOpts {
                 fit: Helicopter::FIT,
                 closed_solids: true,
@@ -146,6 +164,52 @@ mod tests {
             ("wheels", swatch::TYRE),
         ] {
             assert!(!corners_with(&mesh, colour).is_empty(), "{label}");
+        }
+    }
+
+    #[test]
+    fn the_scout_turns_two_rotors_and_the_tandem_two_main_rotors() {
+        let scout = built_row(SCOUT_ROW, [8.68, 2.28, 11.9], Helicopter::FLOOR);
+        let [main, tail] = scout.joints.as_slice() else {
+            panic!("two rotors, got {:?}", scout.joints);
+        };
+        assert_eq!(main.axis, [0.0, -1.0, 0.0]);
+        assert_eq!(tail.axis, [1.0, 0.0, 0.0]);
+        assert!(
+            main.pivot[2] > tail.pivot[2] && tail.pivot[0] < 0.0,
+            "tail on -x, aft"
+        );
+        let tandem = built_row(TANDEM_ROW, [2.94, 1.92, 4.0], Helicopter::FLOOR);
+        let [aft, fore] = tandem.joints.as_slice() else {
+            panic!("two rotors, got {:?}", tandem.joints);
+        };
+        assert!(aft.pivot[2] < 0.0 && fore.pivot[2] > 0.0, "one at each end");
+        assert!(aft.pivot[1] > fore.pivot[1], "the aft pylon is taller");
+        for joint in [main, tail, aft, fore] {
+            assert_eq!(joint.operand, PROPELLER_OPERAND);
+            assert!(!joint.triangles.is_empty(), "{joint:?}");
+        }
+        for joint in [aft, fore] {
+            assert_eq!(joint.axis, [0.0, -1.0, 0.0]);
+        }
+    }
+
+    #[test]
+    fn the_new_kinds_lead_with_glass_and_keep_their_gear_at_the_floor() {
+        for (row, size, gear) in [
+            (SCOUT_ROW, [8.68, 2.28, 11.9], parts::BLADE),
+            (TANDEM_ROW, [2.94, 1.92, 4.0], swatch::TYRE),
+        ] {
+            let mesh = built_row(row, size, Helicopter::FLOOR);
+            let glass = corners_with(&mesh, parts::GLASS);
+            assert!(
+                glass.iter().any(|p| p[2] > 0.35 * size[2]),
+                "{row}: nose glass"
+            );
+            assert!(
+                corners_with(&mesh, gear).iter().any(|p| p[1] < 1e-3),
+                "{row}: stands on its gear"
+            );
         }
     }
 }

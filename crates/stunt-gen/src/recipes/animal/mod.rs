@@ -1,4 +1,4 @@
-//! Animals (#2869): the horse.
+//! Animals (#2869): the horse and the duck.
 //!
 //! Each kind builds in the final box orientation, head at `+z` and standing on the floor, from
 //! lofts through oval sections rather than boxes.
@@ -7,6 +7,7 @@ use serde::Deserialize;
 
 use crate::prelude::*;
 
+mod duck;
 mod horse;
 
 /// The animal recipe.
@@ -19,6 +20,8 @@ pub struct Animal;
 pub enum Kind {
     /// A standing bay horse with a dark mane, tail and hooves.
     Horse,
+    /// A sitting white duck with folded wings, a dark cap and a yellow bill.
+    Duck,
 }
 
 /// What an animal row says.
@@ -42,6 +45,7 @@ impl Recipe for Animal {
         let mut budget = site.budget();
         match p.kind {
             Kind::Horse => horse::build(bounds, &mut budget, m),
+            Kind::Duck => duck::build(bounds, &mut budget, m),
         }
     }
 
@@ -57,6 +61,7 @@ mod tests {
     use stunt_core::world::OpenModelMesh;
 
     const HORSE_ROW: &str = r#"{ kind = "horse" }"#;
+    const DUCK_ROW: &str = r#"{ kind = "duck" }"#;
     const SIZE: [f32; 3] = [0.24, 1.0, 1.31];
 
     fn built(budget: u32) -> OpenModelMesh {
@@ -83,8 +88,11 @@ mod tests {
     #[test]
     fn rows_fill_their_boxes_with_closed_solids() {
         check_recipe::<Animal>(
-            &[recipe_case("horse", HORSE_ROW)],
-            &[(67, 0)],
+            &[
+                recipe_case("horse", HORSE_ROW),
+                recipe_case("duck", DUCK_ROW),
+            ],
+            &[(67, 0), (56, 0)],
             CheckOpts {
                 fit: Animal::FIT,
                 closed_solids: true,
@@ -119,5 +127,25 @@ mod tests {
         assert!(coat.iter().any(|p| p[1] < 0.2 * SIZE[1]), "legs");
         assert!(coat.iter().any(|p| p[2] > 0.4 * SIZE[2]), "head");
         assert!(!corners_with(&mesh, horse::HAIR).is_empty(), "tail");
+    }
+
+    #[test]
+    fn the_duck_keeps_its_bill_at_plus_z_and_wings_at_the_floor_budget() {
+        let row = toml::from_str::<toml::Value>(&format!("p = {DUCK_ROW}"))
+            .expect("TOML row")
+            .get("p")
+            .cloned()
+            .expect("row value");
+        let size = [0.1, 0.11, 0.2];
+        let site = Site {
+            size,
+            seed: 0,
+            budget: Animal::FLOOR,
+        };
+        let mesh = build_row(Animal::NAME, row, &site).expect("duck builds");
+        let bill = corners_with(&mesh, duck::BILL);
+        assert!(!bill.is_empty(), "bill");
+        assert!(bill.iter().all(|p| p[2] > 0.25 * size[2]), "bill at +z");
+        assert!(!corners_with(&mesh, duck::WING).is_empty(), "wings");
     }
 }

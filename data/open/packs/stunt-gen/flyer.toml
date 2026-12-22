@@ -1,0 +1,13 @@
+# Flying creatures drawn by recipes/flyer (#2869), head toward +z.
+
+[[recipe]]
+id = 0x7F0E                    # soaring eagle (#2869)
+recipe = "flyer"
+yaw = 0
+params = { kind = "raptor" }
+
+[[recipe]]
+id = 0x7F31                    # pterosaur (#2869)
+recipe = "flyer"
+yaw = 0
+params = { kind = "pterosaur" }
