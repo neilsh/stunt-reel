@@ -877,12 +877,12 @@ pub(super) fn tank(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mu
         m,
         budget,
         b,
-        [[0.27, 0.65, 0.35], [0.73, 0.86, 0.68]],
+        [[0.27, 0.65, 0.35], [0.73, 0.92, 0.68]],
         [0.12, 0.12, 0.18, 0.18],
-        paint,
+        paint.darker(0.14),
         true,
     );
-    if let Some(mantlet) = share_box(b, [0.42, 0.69, 0.64], [0.58, 0.80, 0.72]) {
+    if let Some(mantlet) = share_box(b, [0.42, 0.72, 0.64], [0.58, 0.85, 0.72]) {
         add_box(m, budget, mantlet, trim.darker(0.18));
     }
     let twin_gun = has(p, Feature::TwinGun);
@@ -901,8 +901,8 @@ pub(super) fn tank(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mu
             site,
             b,
             [
-                [x, 0.75, if twin_gun { 0.48 } else { 0.55 }],
-                [x, 0.75, 1.0],
+                [x, 0.79, if twin_gun { 0.48 } else { 0.55 }],
+                [x, 0.79, 1.0],
             ],
             if twin_gun {
                 0.06 * b.width()
@@ -915,9 +915,9 @@ pub(super) fn tank(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mu
     if has(p, Feature::Mark) {
         let vector =
             |to: [f32; 3], from: [f32; 3]| [to[0] - from[0], to[1] - from[1], to[2] - from[2]];
-        let rear_z = |y: f32| 0.35 + 0.18 * (0.68 - 0.35) * (y - 0.65) / (0.86 - 0.65);
-        let side_x = |y: f32| 0.27 + 0.12 * (0.73 - 0.27) * (y - 0.65) / (0.86 - 0.65);
-        let (y0, y1) = (0.79, 0.86);
+        let rear_z = |y: f32| 0.35 + 0.18 * (0.68 - 0.35) * (y - 0.65) / (0.92 - 0.65);
+        let side_x = |y: f32| 0.27 + 0.12 * (0.73 - 0.27) * (y - 0.65) / (0.92 - 0.65);
+        let (y0, y1) = (0.85, 0.92);
         let mark_width = 0.08;
         let proud = 0.002 * b.width();
         let painted_face = |origin: [f32; 3], u: [f32; 3], v: [f32; 3]| {
