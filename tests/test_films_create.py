@@ -4,6 +4,7 @@ from pathlib import Path
 
 import films_create
 import pytest
+import shape_tables
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -59,13 +60,13 @@ def test_main_writes_once_and_check_reports_a_difference(
 ) -> None:
     catalogue, shapes = _files(tmp_path, monkeypatch)
     catalogue.write_text(CATALOGUE)
-    assert films_create.main(["--check"]) == 1
+    assert shape_tables.main(["created", "--check"]) == 1
     assert shapes.read_bytes() == SHAPES.encode()
-    assert films_create.main([]) == 0
+    assert shape_tables.main(["created"]) == 0
     written = shapes.read_bytes()
     assert b"films_create,tris,near\r\n" in written
-    assert films_create.main([]) == 0
-    assert films_create.main(["--check"]) == 0
+    assert shape_tables.main(["created"]) == 0
+    assert shape_tables.main(["created", "--check"]) == 0
     assert shapes.read_bytes() == written
 
 
@@ -73,7 +74,7 @@ def test_a_missing_catalogue_exits_2_and_leaves_the_table(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     _, shapes = _files(tmp_path, monkeypatch)
-    assert films_create.main([]) == 2
+    assert shape_tables.main(["created"]) == 2
     assert shapes.read_bytes() == SHAPES.encode()
     assert "films-create" in capsys.readouterr().err
 
@@ -82,5 +83,5 @@ def test_the_committed_column_is_a_recount_of_the_committed_catalogue() -> None:
     catalogue = films_create.CATALOGUE.read_text(encoding="utf-8")
     text = (ROOT / "data/open/shapes.csv").read_bytes().decode()
     assert films_create.with_films_create(text, films_create.counts(catalogue)) == text, (
-        "data/open/shapes.csv is stale: run mise run films-create"
+        "data/open/shapes.csv is stale: run mise run shape:tables -- created"
     )

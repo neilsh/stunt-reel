@@ -9,7 +9,7 @@ With ``--update-near`` it also rewrites ``shapes.csv``'s ``near`` column, the tr
 placement count (``sand3d_pack.budget``), and leaves its other bytes as they were.
 Evidence: ``work/2026-12/1928_playone-island-models/island-census.md``.
 
-Usage: mise run island-shapes -- [--scn SCENERY.scn] [--out island-shapes.csv] [--update-near]
+Usage: mise run shape:tables -- island [--scn SCENERY.scn] [--out island-shapes.csv] [--update-near]
 """
 
 from __future__ import annotations
@@ -156,9 +156,9 @@ def with_near(text: str, near: dict[int, int]) -> str:
     return "".join(out)
 
 
-def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+def parse_args(argv: list[str] | None = None, prog: str | None = None) -> argparse.Namespace:
     """Parse command-line arguments."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(prog=prog, description=__doc__.splitlines()[0])
     parser.add_argument("--scn", type=dataroot.data_path_arg, default=None, help="SCENERY.scn")
     parser.add_argument("--out", type=Path, default=WORK / "island-shapes.csv")
     parser.add_argument("--films", type=Path, default=WORK / "film-shapes.csv")
@@ -168,9 +168,9 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     return parser.parse_args(argv)
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, prog: str | None = None) -> int:
     """Write the CSV and print the headline counts; 0 on success."""
-    args = parse_args(argv)
+    args = parse_args(argv, prog)
     scn_path = args.scn or dataroot.corpus_root() / SIDATA / "SCENERY.scn"
     data = dataroot.read_data_file_or_report("island_shapes", scn_path)
     if data is None:
