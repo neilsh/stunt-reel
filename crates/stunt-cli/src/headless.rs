@@ -329,6 +329,8 @@ pub(crate) fn run_headless(
     // The renderer keeps two frames in flight: submitting a frame retires the page of the one
     // before it, so each page lands here one submission after its frame.
     let mut pending: VecDeque<(SampleKey, FrameFacts)> = VecDeque::new();
+    let gpu = renderer.adapter();
+    eprintln!("[pilot] adapter {} (cpu {})", gpu.name, gpu.is_cpu);
     let loop_started = Instant::now();
     let mut pilot_rows = String::from(
         "tick,frame_ns,build_ns,submit_ns,sink_ns,walk_ns,restage_ns,unbaked_ns,write_ns,baked_slices,baked_v,baked_i,baked_e,nodes,meshes,unbaked_v,unbaked_i,unbaked_e,ranked_nodes,ranked_v,ranked_i,ranked_e,mesh_bytes_seen,stream_capacity,encode_ns,finish_ns\n",
