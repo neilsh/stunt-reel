@@ -838,16 +838,17 @@ mod tests {
             assert_eq!([grid, glass], [0, 0]);
         }
         // The box a building too poor for any detail falls back to keeps the grid on its sides,
-        // whether the row or a mass names the window colour.
-        let one_mass = parse_row(
-            r##"{ wall = "#8a5c3c", masses = [ { box = [0, 0, 1, 1], h = 1, windows = "#3c3c4c" } ] }"##,
-        )
-        .unwrap();
-        for p in [&p, &one_mass] {
+        // whether the row or a mass names the window colour. Two masses cost more than it does.
+        let rows = [
+            r##"{ wall = "#8a5c3c", windows = "#3c3c4c", masses = [ { box = [0, 0, 0.5, 1], h = 1 }, { box = [0.5, 0, 1, 1], h = 0.5 } ] }"##,
+            r##"{ wall = "#8a5c3c", masses = [ { box = [0, 0, 0.5, 1], h = 1, windows = "#3c3c4c" }, { box = [0.5, 0, 1, 1], h = 0.5 } ] }"##,
+        ];
+        for text in rows {
+            let p = parse_row(text).unwrap();
             let mut model = Model::new();
-            build(p, &Site { budget: 12, ..site }, &mut model);
+            build(&p, &Site { budget: 12, ..site }, &mut model);
             let fallback = model.finish_with(site.size, FitMode::Exact);
-            assert_eq!(fallback.triangles.len(), 10, "no bottom");
+            assert_eq!(fallback.triangles.len(), 10, "one box, no bottom");
             assert_eq!(windows_of(&fallback), [2, 8, 0]);
         }
     }
