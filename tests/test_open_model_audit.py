@@ -671,14 +671,64 @@ def test_an_empty_selection_draws_nothing(repo: Repo, tmp_path: Path, draws: Dra
     assert draws.calls == []
 
 
+def rust_default_order(source: str) -> tuple[str, ...]:
+    """``PackOrder::DEFAULT``'s names, as ``source``, the text of ``packs/mod.rs``, defines them.
+
+    Fails unless every entry is a string literal or a ``&str`` constant of ``source``, and they
+    number what the array's type declares.
+    """
+    block = re.search(
+        r"^ *pub const DEFAULT: \[&str; (\d+)\] = \[(.*?)\];", source, re.DOTALL | re.MULTILINE
+    )
+    assert block is not None, "no PackOrder::DEFAULT array"
+    constants = dict(
+        re.findall(r'^(?:pub(?:\(\w+\))? )?const (\w+): &str = "([^"\\]*)";', source, re.MULTILINE)
+    )
+    names = []
+    for item in filter(None, (part.strip() for part in block[2].split(","))):
+        literal = re.fullmatch(r'"([^"\\]*)"', item)
+        assert literal or item in constants, f"cannot resolve DEFAULT entry {item!r}"
+        names.append(literal[1] if literal else constants[item])
+    assert len(names) == int(block[1]), f"read {len(names)} of {block[1]} DEFAULT entries: {names}"
+    return tuple(names)
+
+
+def test_the_rust_order_reader_resolves_a_constant_from_the_rust_source() -> None:
+    source = """
+pub const BUILT_IN: &str = "other";
+    pub const DEFAULT: [&str; 2] = [
+        "first",
+        BUILT_IN,
+    ];
+"""
+    assert rust_default_order(source) == ("first", "other")
+
+
+@pytest.mark.parametrize(
+    ("source", "message"),
+    [
+        ('pub const DEFAULT: &[&str] = &["a"];', "no PackOrder::DEFAULT"),
+        ('pub const DEFAULT: [&str; 2] = ["a", other::B];', "cannot resolve"),
+        ('pub const DEFAULT: [&str; 2] = ["a"];', "read 1 of 2"),
+    ],
+    ids=["shape", "constant", "count"],
+)
+def test_the_rust_order_reader_fails_closed(source: str, message: str) -> None:
+    with pytest.raises(AssertionError, match=message):
+        rust_default_order(source)
+
+
 @pytest.mark.docs
 def test_the_rust_default_order_matches_the_python_one() -> None:
+    """The player's default packs are the prop sheet's, in membership and precedence.
+
+    ``stunt-scene``'s ``the_default_order_is_the_default_constant`` ties ``PackOrder::default()``
+    to the constant read here.
+    """
     source = (REPO / "crates/stunt-scene/src/packs/mod.rs").read_text(encoding="utf-8")
-    block = re.search(r"pub const DEFAULT: \[&str; \d+\] = \[(.*?)\];", source, re.DOTALL)
-    assert block is not None
-    names = tuple(
-        prop_sheet.GENERATED if item == "GENERATED" else item.strip('"')
-        for item in (part.strip() for part in block.group(1).split(","))
-        if item
+    rust = rust_default_order(source)
+    python = prop_sheet.DEFAULT_PACKS
+    assert rust == python, (
+        f"default pack orders differ\nRust PackOrder::DEFAULT: {rust}\n"
+        f"Python prop_sheet.DEFAULT_PACKS: {python}"
     )
-    assert names == prop_sheet.DEFAULT_PACKS
