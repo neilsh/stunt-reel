@@ -32,4 +32,4 @@ The repository had 161 tasks in one `mise.toml`, with descriptions of up to 1,23
 ## Considered options
 
 * **Rename every task to `family:name`.**
-  In a quiz of 40 requests, agents that saw descriptions gained nothing from it (`work/2026-12/3007_mise-tasks/plan.md`).
+  In one run each of a 40-request quiz, agents that saw descriptions got 38 right with it and 40 without (`work/2026-12/3007_mise-tasks/plan.md`).
