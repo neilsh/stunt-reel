@@ -175,7 +175,7 @@ pub struct Mass {
     /// Drawn in the mass's box in place of its walls and roof; set by designs, never by a row.
     #[serde(skip)]
     pub trim: Option<Trim>,
-    /// Open ground (a lawn, plaza, drive or dirt patch) whose flat faces are marked as what
+    /// Open ground (a lawn, plaza, drive, dirt patch or paved lot) whose flat faces are marked as what
     /// they are painted; set by designs, never by a row.
     #[serde(skip)]
     pub open_ground: bool,
