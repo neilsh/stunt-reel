@@ -10,7 +10,7 @@ use crate::parts::wheel::{self, Wheel};
 use crate::prelude::*;
 use crate::solid::{self, taper_sides};
 
-use super::{Feature, Panel, Params, camo_slabs, camo_slabs_with_slope, colours, has};
+use super::{Feature, Kind, Panel, Params, camo_slabs, camo_slabs_with_slope, colours, has};
 
 /// The sub-box of `b` between shares `lo` and `hi` (`[x, y, z]`), if it is a real box.
 fn share_box(b: Box3, lo: [f32; 3], hi: [f32; 3]) -> Option<Box3> {
@@ -226,7 +226,13 @@ pub(super) fn humvee(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &
 pub(super) fn tank_hull(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m: &mut Model) {
     let (paint, trim) = colours(p);
 
-    // 1. The tracks, one run a side.
+    // 1. The tracks, one run a side: black rubber on a tank (as the game's tanks draw them),
+    // the hull's own flank colour on a bare hull.
+    let belt = if p.kind == Kind::Tank {
+        swatch::BLACK.lighter(0.08)
+    } else {
+        flank(paint, p.paint == Paint::Brown)
+    };
     for (lo, hi, outer) in [
         ([0.0, 0.0, 0.0], [0.24, 0.50, 1.0], Side::W),
         ([0.76, 0.0, 0.0], [1.0, 0.50, 1.0], Side::E),
@@ -234,13 +240,7 @@ pub(super) fn tank_hull(p: &Params, site: &Site, b: Box3, budget: &mut Budget, m
         if let Some(track) = share_box(b, lo, hi) {
             m.try_add(
                 budget,
-                wheel::track_run(
-                    track,
-                    6,
-                    outer,
-                    flank(paint, p.paint == Paint::Brown),
-                    swatch::BLACK,
-                ),
+                wheel::track_run(track, 6, outer, belt, swatch::BLACK),
             );
         }
     }
