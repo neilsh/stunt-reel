@@ -26,6 +26,7 @@ mise run init  # optional: seed target/, set the hooks path and uv sync now
 ```
 
 Pinned versions live in [`mise.toml`](../mise.toml); `mise run init` runs `uv sync`, which installs the `kaitaistruct==0.11` runtime for the schema checks.
+Tasks live in [`mise-tasks/`](../mise-tasks/), one file per area; add a new file to the `[task_config]` list in `mise.toml`, or mise will not read it.
 It also points git's `core.hooksPath` at the committed [`.githooks/`](../.githooks/), whose pre-commit hook runs `mise run pre-commit` (see [quality gate](quality-gate.md)).
 
 > [!NOTE]

@@ -94,7 +94,7 @@ A `local-windows` session that finds the resource unavailable (a lapsed login, n
 ## Area roles
 
 Area labels name the primary owned subsystem(s) of an issue; apply one or more when an issue spans subsystems, and use disjoint `area:` sets to pick parallel work without reading issue bodies.
-Do not add an `area:` label for incidental updates to cross-cutting index or routing files (`research/MAP.md`, `mise.toml`, `docs/ARCHITECTURE.md`, `docs/architecture-python.md`, `docs/development.md`, `Cargo.toml`), or for `research/parity/` repins and findings attached to a `type:fidelity` or `type:perf` code change (which already carry those concurrency constraints).
+Do not add an `area:` label for incidental updates to cross-cutting index or routing files (`research/MAP.md`, `mise.toml`, `mise-tasks/`, `docs/ARCHITECTURE.md`, `docs/architecture-python.md`, `docs/development.md`, `Cargo.toml`), or for `research/parity/` repins and findings attached to a `type:fidelity` or `type:perf` code change (which already carry those concurrency constraints).
 
 | Label | Meaning |
 | --- | --- |
@@ -104,7 +104,7 @@ Do not add an `area:` label for incidental updates to cross-cutting index or rou
 | `area:parity` | `crates/stunt-score/`, `stunt-parity/`, `bench`, `tac`, parity scripts, and `research/parity/`-owned work |
 | `area:re` | `research/formats/`, `research/*-exe/`, `.ksy` schemas, and RE scripts (`re_tool`, `debug_x`, `pair_builds`) |
 | `area:agents` | `.agents/`, `.claude/agents/`, `docs/agents/`, `docs/harness*`: skills, agent policy, triage workflow |
-| `area:tooling` | `gate.py`, CI workflows, `mise.toml`, worktrees, cloud setup, PR and doc scripts |
+| `area:tooling` | `gate.py`, CI workflows, `mise.toml`, `mise-tasks/`, worktrees, cloud setup, PR and doc scripts |
 | `area:docs` | `docs/` (spec, architecture, ADRs, how-tos), `AGENTS.md`, and `GLOSSARY.md` |
 | `area:site` | `site/`: research site, Starlight, and guides |
 | `area:audio` | Music and sound effects: sound and XMIDI decoding (`crates/stunt-core/src/sound.rs`, `xmidi.rs`), synthesis, playback in the web player and native app, `research/formats/audio/` and `research/playone-exe/sound.md` |

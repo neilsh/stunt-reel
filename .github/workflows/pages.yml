@@ -67,6 +67,7 @@ on:
       - "pyproject.toml"
       - "uv.lock"
       - "mise.toml"
+      - "mise-tasks/**"
       - "mise.lock"
       - ".github/workflows/pages.yml"
   pull_request:

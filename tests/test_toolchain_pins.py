@@ -24,6 +24,8 @@ from typing import Any
 
 import pytest
 
+from stunt_reel import mise_tasks
+
 REPO_ROOT = Path(__file__).resolve().parent.parent
 
 #: Rustup spells the component `llvm-tools-preview`; mise accepts `llvm-tools`.
@@ -325,7 +327,7 @@ def test_the_cloud_setup_exports_kache_to_every_login_shell() -> None:
 
 def test_the_cloud_session_exports_kache_inside_the_wrapper_guard() -> None:
     """A setup that failed leaves cargo uncached, rather than pointing it at no wrapper."""
-    task = str(_toml("mise.toml")["tasks"]["cloud-session-start"]["run"])
+    task = str(mise_tasks.load()["cloud-session-start"]["run"])
     [guarded] = re.findall(
         r'^if \[ -x /opt/kache/bin/kache \] && \[ -n "\$\{CLAUDE_ENV_FILE:-\}" \]; then\n(.*?)^fi$',
         task,
@@ -813,7 +815,7 @@ def test_a_missing_cloud_dsh_is_visible_and_never_fails_the_session() -> None:
     assert 'echo "[dsh-setup] $(dsh_smoke_state)"' in script, (
         "the --dsh-smoke mode must print the shared smoke's state"
     )
-    task = str(_toml("mise.toml")["tasks"]["cloud-session-start"]["run"])
+    task = str(mise_tasks.load()["cloud-session-start"]["run"])
     assert "bash .claude/cloud-setup.sh --dsh-smoke" in task
     assert "dsh --version" not in task, (
         "the hook must not weaker-check dsh with dsh --version alone"
@@ -966,7 +968,7 @@ def test_the_workflows_install_and_cache_the_cargo_wasm_bindgen_pin(workflow: Pa
 
 def test_the_wasm_tasks_check_the_cli_and_only_the_player_builds_reproducibly() -> None:
     """Both wasm tasks share the pin check; `--reproducible` scopes the epoch/remap to the player."""
-    tasks = _toml("mise.toml")["tasks"]
+    tasks = mise_tasks.load()
     plane, player = str(tasks["wasm-plane"]["run"]), str(tasks["wasm-player"]["run"])
     for run in (plane, player):
         assert "python/scripts/wasm_build.py" in run
@@ -975,7 +977,8 @@ def test_the_wasm_tasks_check_the_cli_and_only_the_player_builds_reproducibly() 
     script = _repo_text(Path("python") / "scripts" / "wasm_build.py")
     assert '"--locked"' in script, "the wasm builds must stay locked"
     pin = _wasm_bindgen_pin()
-    assert pin not in _repo_text(Path("mise.toml")), (
+    files = [Path("mise.toml"), *(REPO_ROOT / "mise-tasks").glob("*.toml")]
+    assert not any(pin in _repo_text(file) for file in files), (
         f"mise.toml must not restate the wasm-bindgen pin {pin}; Cargo.toml owns it and the "
         "tasks read it there"
     )

@@ -6,14 +6,13 @@ import os
 import re
 import subprocess
 import sys
-import tomllib
 from datetime import date, timedelta
 from pathlib import Path
 
 import pr_lint
 import pytest
 
-from stunt_reel import pr_body
+from stunt_reel import mise_tasks, pr_body
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = REPO_ROOT / "python" / "scripts" / "pr_lint.py"
@@ -632,8 +631,7 @@ def test_an_issue_less_folder_may_hold_entries_older_than_its_start(repo: Repo) 
 
 
 def test_mise_defines_the_pr_lint_task() -> None:
-    config = tomllib.loads((REPO_ROOT / "mise.toml").read_text(encoding="utf-8"))
-    assert "pr_lint.py" in config["tasks"]["pr-lint"]["run"]
+    assert "pr_lint.py" in mise_tasks.load()["pr-lint"]["run"]
 
 
 def test_a_missing_attribution_is_a_note_not_a_failure(repo: Repo, tmp_path: Path) -> None:

@@ -9,7 +9,7 @@ Policy and per-harness capability notes live in [`harness.md`](harness.md); this
 
 | Item | Location | In Git? |
 | --- | --- | --- |
-| Tool versions and task definitions | [`mise.toml`](../mise.toml), `uv.lock`, `Cargo.toml` | yes |
+| Tool versions and task definitions | [`mise.toml`](../mise.toml), [`mise-tasks/`](../mise-tasks/), `uv.lock`, `Cargo.toml` | yes |
 | Installed tools (Rust, Python, uv, Java, dosbox-automation, cargo tools) | `%LOCALAPPDATA%\mise\installs` | no |
 | mise trust and tracked-config records | `%USERPROFILE%\.local\state\mise` | no |
 | mise global settings | `%USERPROFILE%\.config\mise\config.toml` | no |

@@ -5,12 +5,13 @@ from __future__ import annotations
 import contextlib
 import subprocess
 import sys
-import tomllib
 from pathlib import Path
 from typing import override
 lazy from types import ModuleType
 
 import pytest
+
+from stunt_reel import mise_tasks
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPTS_DIR = REPO / "python" / "scripts"
@@ -103,7 +104,7 @@ def test_a_missing_or_unknown_subcommand_is_refused(module: ModuleType, argv: li
 @pytest.mark.parametrize("module", COMMANDS)
 def test_each_old_task_name_runs_its_subcommand(module: ModuleType) -> None:
     task, old_names = COMMANDS[module]
-    tasks = tomllib.loads((REPO / "mise.toml").read_text(encoding="utf-8"))["tasks"]
+    tasks = mise_tasks.load()
     assert sorted(old_names.values()) == sorted(module.SUBCOMMANDS)
     for name, command in old_names.items():
         assert tasks[name]["hide"] is True, name
