@@ -138,6 +138,11 @@ solid = true
 generator = "scenery:complex:1"
 
 [[prop]]
+id = 0x03FC
+solid = true
+generator = "scenery:complex:2"
+
+[[prop]]
 id = 0x03FE
 solid = true
 generator = "scenery:complex:3"

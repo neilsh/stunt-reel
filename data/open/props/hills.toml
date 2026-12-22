@@ -10,7 +10,7 @@ generator = "hill:peak:sand"
 
 [[prop]]
 id = 0x0214
-generator = "hill:peak:sand"
+generator = "hill:crag:brown:capped:z"
 
 [[prop]]
 id = 0x02A0
