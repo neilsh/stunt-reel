@@ -7,11 +7,20 @@ cargo run -p stunt-cli -- "<data root>/corpus/stisldem/VAULT/CTRY.FLM" --all "<d
     --sidata "<data root>/corpus/siarchive/Developer/FreeFlight/SIDATA"
 ```
 
-Opens the interactive presentation (Space pauses, C toggles authored/free camera, WASD/QE fly the free camera, Esc exits).
+Opens the interactive presentation (Space pauses, M turns sound on and off, C toggles authored/free camera, WASD/QE fly the free camera, Esc exits).
 Interactive playback follows the authored 50 Hz timeline and interpolates between slices.
 `--help` lists the headless flags, `--tick-range <A..=B>` (0-based, inclusive 50 Hz ticks), `--at-ticks`, and the `parity` subcommand.
 
 `ANCHORPT.DAT`, `MAP.BIN`, and `SCENERY.scn` are searched for in `--sidata <dir>` first, then the archive's directory, its parent and grandparent, then `sidata/` or `SIDATA/` inside the parent (filename case ignored); the demo's `corpus/siarchive/Developer/FreeFlight/SIDATA` needs an explicit `--sidata`.
+
+## Hear it
+
+Sound is off at start; `M` turns the film's effects and music on and off.
+A film's sounds are its `.ALL`'s; a film without one takes the stock sounds it cues from the `--game` tree's `RES/` (`MUSIC1.XMA`, `MUSIC2.XMA`, `COMMNSND.SMP`, `SNDFX1.SMP` and `SNDFX2.SMP`), and is silent without `--game`.
+A cue on a user sound bank stays silent.
+Music needs the game's instruments, `VDATA.BIN`, searched for as `PFONT.BIN` is: from `--sidata`, the archive, the `--game` tree and the film.
+A PC-speaker effect (type 4) is silent, so CTRY's own `.ALL` plays its song only.
+On Linux the build needs the ALSA headers ([requirements](../development.md#requirements)); `cargo build -p stunt-cli --no-default-features` builds without sound and without them.
 
 ## Watch it on the island in `PLAYONE.EXE`
 

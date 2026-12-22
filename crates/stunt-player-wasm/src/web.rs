@@ -5,7 +5,7 @@
 )]
 
 use stunt_audio::music::{Action, MUSIC_GAIN, Playback, SongNow, Songs, render_order};
-use stunt_audio::sound::SoundBank;
+use stunt_audio::sound::{SoundBank, pcm};
 use stunt_core::flm::TIMELINE_HZ;
 use stunt_core::gtl::TimbreBank;
 use stunt_core::scene::FilmScene;
@@ -706,13 +706,7 @@ impl Player {
     /// The samples of chunk `id` in -1 to 1, at [`Self::sound_rate`]; empty for an unknown id.
     #[must_use]
     pub fn sound_samples(&self, id: u16) -> Vec<f32> {
-        self.sounds.get(id).map_or_else(Vec::new, |sample| {
-            sample
-                .samples
-                .iter()
-                .map(|&byte| (f32::from(byte) - 128.0) / 128.0)
-                .collect()
-        })
+        self.sounds.get(id).map_or_else(Vec::new, pcm)
     }
 
     /// The rate every sample plays at, in samples a second.

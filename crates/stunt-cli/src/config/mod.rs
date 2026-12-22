@@ -912,6 +912,7 @@ fn after_help() -> String {
         "Subcommands:\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n{}\n\n\
          Interactive Keyboard Controls:\n  \
          Space   Pause / Resume timeline playback\n  \
+         M       Sound on / off (off at start)\n  \
          C       Toggle between Authored Camera and Free-Cam\n  \
          W / S   Free-Cam: Move Forward / Backward\n  \
          A / D   Free-Cam: Strafe Left / Right\n  \

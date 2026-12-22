@@ -777,6 +777,11 @@ fn a_malformed_pack_order_fails_at_parse() {
 }
 
 #[test]
+fn after_help_lists_the_window_s_sound_key() {
+    assert!(after_help().contains("M       Sound on / off (off at start)"));
+}
+
+#[test]
 fn after_help_lists_xmidi_catalogue() {
     assert!(after_help().contains("stuntreel xmidi-catalogue"));
 }

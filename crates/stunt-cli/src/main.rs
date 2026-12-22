@@ -26,6 +26,7 @@
 //!   widen a wider page's view (Hor+).
 
 mod assets;
+mod audio;
 mod cad_export;
 mod config;
 mod export;

@@ -32,6 +32,14 @@ from stunt_reel.worktree_git import (
 
 #: Whether this host is Windows; a seam for tests.
 IS_WINDOWS = sys.platform == "win32"
+#: Whether this host is Linux; a seam for tests.
+IS_LINUX = sys.platform == "linux"
+
+#: The line for a Linux host where ``stuntreel``'s default build cannot find the ALSA headers.
+ALSA_HINT = (
+    "ALSA headers not found, which stuntreel's sound builds against: "
+    "sudo apt install libasound2-dev pkg-config (or build with --no-default-features)"
+)
 
 
 def _rustc_vv() -> str | None:
@@ -114,10 +122,22 @@ CACHEDIR_TAG = (
 )
 
 
+def _alsa_warning() -> Line | None:
+    """:data:`ALSA_HINT` when this is Linux and ``pkg-config`` finds no ``alsa`` (ADR 0074)."""
+    if not IS_LINUX:
+        return None
+    pkg_config = shutil.which("pkg-config")
+    if pkg_config is not None:
+        found = subprocess.run([pkg_config, "--exists", "alsa"], check=False)  # noqa: S603 - fixed argv
+        if found.returncode == 0:
+            return None
+    return Line("!", ALSA_HINT, news=True)
+
+
 def _ensure(*, report: bool = False) -> int:
     """Make the scratch folder, seed an empty target/ and set ``core.hooksPath``; quiet when no
     seed or hooks change was needed; on Windows it also warns when a checkout or shim path
-    carries a Low integrity label.
+    carries a Low integrity label, and on Linux when the ALSA headers are missing.
 
     Every task that builds Rust depends on this (ADR 0036), so it is the step a new worktree
     used to need ``init`` for; *report* prints every line, as ``init`` does. A failed seed, a
@@ -155,9 +175,7 @@ def _ensure(*, report: bool = False) -> int:
         (REPO_ROOT / scratch).mkdir(parents=True, exist_ok=True)
     except OSError as err:
         lines.append(Line("!", f"ensure: {err}; {scratch.as_posix()}/ not made", news=True))
-    label = _low_label_warning()
-    if label is not None:
-        lines.append(label)
+    lines += [line for line in (_alsa_warning(), _low_label_warning()) if line is not None]
     for line in lines:
         print(line)
     return 0
