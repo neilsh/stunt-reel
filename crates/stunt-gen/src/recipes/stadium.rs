@@ -1994,6 +1994,7 @@ mod tests {
     const SIDE_ROW: &str = r#"{ kind = "side_stand", style = "rust", front = "w" }"#;
     /// Its end stands.
     const END_LOW_PRESS_ROW: &str = r#"{ kind = "end_stand", style = "rust", front = "s", features = ["low_back", "press_box", "doorway"] }"#;
+    const END_LOW_PRESS_FAR_ROW: &str = r#"{ kind = "end_stand", style = "rust", front = "s", features = ["low_back", "press_box"] }"#;
     const END_LOW_ROW: &str =
         r#"{ kind = "end_stand", style = "rust", front = "s", features = ["low_back"] }"#;
     const END_ROW: &str = r#"{ kind = "end_stand", style = "rust", front = "n" }"#;
@@ -2163,7 +2164,7 @@ mod tests {
             recipe_case("side-stand-0381", SIDE_ROW),
             recipe_case("end-stand-037A", END_LOW_PRESS_ROW),
             recipe_case("end-stand-037B", END_GATES_ROW),
-            recipe_case("end-stand-0382", END_LOW_ROW),
+            recipe_case("end-stand-0382", END_LOW_PRESS_FAR_ROW),
             recipe_case("end-stand-0383", END_LOW_ROW),
             recipe_case("end-stand-0384", END_GATES_ROW),
             recipe_case("end-stand-0385", END_ROW),

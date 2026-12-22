@@ -141,12 +141,12 @@ recipe = "stadium"
 yaw = 0
 params = { kind = "side_stand", style = "rust", front = "w" }
 
-# far version of 0x037A
+# far version of 0x037A, keeping its press box
 [[recipe]]
 id = 0x0382
 recipe = "stadium"
 yaw = 0
-params = { kind = "end_stand", style = "rust", front = "s", features = ["low_back"] }
+params = { kind = "end_stand", style = "rust", front = "s", features = ["low_back", "press_box"] }
 
 # far version of 0x0382
 [[recipe]]
