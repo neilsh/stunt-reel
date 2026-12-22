@@ -611,7 +611,8 @@ Not checked: Firefox and Safari, a copy served over https from a real host, or a
 `stuntreel <film> --headless --software-only --look modern --width W --height H --at-ticks <ticks> --out-dir D`, with and without `--detail-window 500`, each still compared by bytes and its differing pixels counted.
 The ticks are every 1/120th of the film, its last tick, and each window's first tick and the one after.
 Cost: `--width 64 --height 48 --report-timing --report-memory --at-ticks` at half-window steps with `--detail-window` 250, 500 and 1000; the film-wide figures are three runs of `--ticks 1` without the flag.
-Per-window figures: [`detail-windows.csv`](detail-windows.csv); per-still-set figures: [`detail-window-frames.csv`](detail-window-frames.csv).
+The branch was then merged with `main` a63d85c (894b77e), and the frame proof, the parity render, the stores, the instruction counts and `mise run test-gpu` were run on that merge; the cost figures were not remeasured.
+Per-window figures: [`detail-windows.csv`](detail-windows.csv); per-still-set figures: [`detail-window-frames.csv`](detail-window-frames.csv), whose `build` column says which run each row is from.
 
 **Result: three differences in the window world as first built, each fixed.**
 
@@ -623,9 +624,7 @@ Per-window figures: [`detail-windows.csv`](detail-windows.csv); per-still-set fi
    Each culled prop was, but together they were not: on `ACCIDENT` 640x480 tick 6692, the far forest disappeared (8,322 pixels, 9,031 with sun shadows); `ACCIDENT` differed on 33 stills of 184 at 640x480 and 41 at 960x270, `BACKSTAB` on 64 of 266 at 640x480 (up to 1,792 pixels) and 86 at 960x270 (up to 889), `CTRY` on 9 and 39 of 125 (up to 9 and 56 pixels).
    Every such still was identical to the film-wide one when the same window was culled against the film's cameras and largest zoom, which is what a window now does.
 
-**After the three fixes**, the final build's stills compared identical on every set rerun with it: 704 stills, 0 differing (`CTRY` 960x270, `CTRY` 640x480, `INTRO` 960x270, `INTRO` 640x480, `ACCIDENT` 640x480, without sun shadows).
-The other sets were not rerun with the final build; on each, every still that differed under the window's cull had compared identical under the film's, which is the code the final build runs.
-`BACKSTAB` was not rendered with sun shadows.
+**After the three fixes**, on the merged build, every still compared identical to the film-wide one: 24 sets (`CTRY`, `INTRO`, `ACCIDENT` and `BACKSTAB` on open models, `CTRY.ALL` and `INTRO.ALL`, each at 640x480 and 960x270, with and without sun shadows), 3,880 stills, 0 differing.
 
 The stand-in a window world may draw for a node behind the camera (the gate tests view depth, placement tests distance to the path) did not reach the screen in any sampled still: every difference left after fixes 1 and 2 went away when only the sub-pixel cull changed, sun shadows included (`CTRY`, `INTRO`, `ACCIDENT`).
 
@@ -663,10 +662,26 @@ Film-wide, one frame: `CTRY` 344-545 ms `world_build` (peak 720-724 MiB); `CTRY.
 Culling against the film's cameras rather than the window's (the fix to 3) grew the windows, 500-tick target, bytes summed over a film's windows: `CTRY` +0.5% (largest window 73.7 to 74.1 MiB), `CTRY.ALL` +0.0% (largest window 1.5 to 1.5 MiB), `INTRO` +4.1% (largest window 193.0 to 193.2 MiB), `INTRO.ALL` +1.8% (largest window 68.7 to 68.7 MiB), `ACCIDENT` +11.7% (largest window 400.2 to 400.3 MiB), `BACKSTAB` +25.6% (largest window 201.6 to 206.6 MiB).
 The first run, before fixes 2 and 3, had median builds of 495 ms (`ACCIDENT`) and 433 ms (`BACKSTAB`); the cull now measures each prop against every camera of the film with no index, the likely cause of the difference, not profiled.
 
-**Native stores unchanged**: `mise run parity-residue` between `mise run parity -- --no-build --software-only` roots of the two builds, 0 differing pixels on all seven reference films; `cmp frames.zst layers.zst` identical on `ACCIDENT` (`--frame-step 3`) and `BACKSTAB` (`--frame-step 7`) open-model stores; `mise run icount-suite --repeats 2` of the two builds ran past its time limit after one repeat of each: the three spans' stores matched, and the count outside the allocator rose by 0.015% (`INTRO` 1350..=1379), 0.033% (`INTRO` 2500..=2529) and 0.032% (`LOCATION` 3680..=3709), not profiled ([rows](detail-windows-icount/)); `LOCATION`'s is above three times that span's measured spread of 0.006%, so it needs a full run before the PR.
-The parity and store comparisons used the branch before fix 3, which changes `DetailSource::build`, a path a render without `--detail-window` does not take; the instruction count used the final build.
+**Native stores unchanged**, merged build against `main` a63d85c: `mise run parity-residue` between their `mise run parity -- --no-build --software-only` roots, 0 differing pixels on all seven reference films; `cmp` identical for `frames.zst` and `layers.zst` on `ACCIDENT` (`--frame-step 3`) and `BACKSTAB` (`--frame-step 7`) open-model stores.
+`mise run check` passed, and `mise run test-gpu` ran 266 tests with 0 failures and 1 ignored.
 
-**Verdict**: adopted for P0; no still rendered with the final build differs from the film-wide one, and the sets not rerun with it rest on the comparison above.
+**Instruction counts**: `mise run icount-suite`, three repeats, stores the same as the baseline's ([rows](detail-windows-icount/)); outside glibc's allocator, change of the medians:
+
+| Span | Change | Baseline repeat range | Suite's verdict |
+|---|---|---|---|
+| `LOCATION` 3680..=3709 | +9,047,303 (+0.0249%) | 0.0094% | inside the threshold |
+| `INTRO` 2500..=2529 | −4,684,208 (−0.0153%) | 0.0039% | inside the threshold |
+| `INTRO` 1350..=1379 | −2,018,662 (−0.0074%) | 0.0199% | inside the threshold |
+
+`LOCATION`'s rise is real although inside the threshold: its three counts on the branch all lie above its three baseline counts.
+It is paid at load, not per tick: Cachegrind on tick 3680 alone already differed by 4.7 M instructions on the branch binary as linked and 8.1 M on it relinked (whole run), against 9.2 M over the 30 ticks.
+Callgrind on that tick put 5.8 M of a 7.0 M difference on the main thread, 4.4 M of it in scene assembly (`build_world_placed` 4.5 M).
+The work looks the same (`SpanChunks::any_within` 51,502 calls on both, `malloc` 4,602,293 on `main` and 4,602,124 on the branch), and the functions whose counts moved include ones in `world/terrain.rs`, `world/mesh.rs`, `world/placed.rs` and `world/tap_props.rs`, which the branch does not edit, inlined differently on the two builds.
+So the rise is taken to be the compiler's code generation for the changed crate, which our source does not control `[Hypothesis]`.
+The one piece of added work found is that `place_props_within` builds the same `SpanChunks` twice on a load's walk, about 86,000 instructions, left as is.
+Valgrind 3.22 read no symbols from the branch binary as linked, so the Callgrind run and one of the Cachegrind runs used it relinked with `-C relro-level=off`.
+
+**Verdict**: adopted for P0; no sampled still on the merged build differs from the film-wide one.
 Against the long-task cap of 100 ms, build plus plan is far over it on the long films, so the build belongs in a worker, and install plus impacts is over it too, so P1 must keep the ground impacts across a swap or compute them off the page's thread.
 
-**Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 7.
+**Lives in**: [`open-model-load.md`](../../../research/render-perf/open-model-load.md) section 5.

@@ -82,8 +82,8 @@ _Source: [The open models' 3.3 s wait traced (#2445)](../../work/2026-12/2129_we
 A Modern world can also be built for one detail window (whole shots, merged to at least 500 ticks) and swapped in between frames (`--detail-window`, #2494).
 As first built it differed from the film-wide world on screen until three culls were taken over the whole film rather than the window: the fog's reach, what a node's own split distance keeps, and the sub-pixel cull.
 The last matters most: each prop it drops is under a pixel from the window's cameras, yet together they were a far forest (8,322 pixels of one 640x480 still on `ACCIDENT`).
-With all three, the 704 stills rerun on the final build compared identical to the film-wide ones; the journal entry lists which sets were rerun and which rest on the earlier comparison.
-Natively on lavapipe, `ACCIDENT` then has 32 windows of at most 400 MiB planned and `BACKSTAB` 73 of at most 207 MiB, each taking a median 1.5 and 1.8 s to build and plan (95th percentile 2.7 and 3.6 s), with the swap and the ground impacts it drops another 105 and 127 ms.
+With all three, on the branch merged with `main` a63d85c, 3,880 sampled stills of `CTRY`, `INTRO`, `ACCIDENT` and `BACKSTAB` on open models and of `CTRY.ALL` and `INTRO.ALL`, with and without sun shadows, compared identical to the film-wide ones.
+Natively on lavapipe, measured before that merge, `ACCIDENT` then has 32 windows of at most 400 MiB planned and `BACKSTAB` 73 of at most 207 MiB, each taking a median 1.5 and 1.8 s to build and plan (95th percentile 2.7 and 3.6 s), with the swap and the ground impacts it drops another 105 and 127 ms.
 So on long films the build belongs off the page's thread, and the impacts must survive a swap to keep a 100 ms long-task cap.
 `[Bounded Observation]`, one 4-core cloud container, sampled stills.
 _Source: [2026-12-22: Detail windows proved natively (#2494)](../../work/2026-12/2129_web-player/journal.md#2026-12-22-detail-windows-proved-natively-2494)._
