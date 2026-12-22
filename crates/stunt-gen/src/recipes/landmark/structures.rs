@@ -154,6 +154,7 @@ pub(super) fn arc_de_triomphe(b: Box3, budget: &mut Budget, m: &mut Model) {
     let height = b.height();
     // Paving, then the piers with a lower arch through each.
     add_box(m, budget, b, [0.0; 3], [1.0, 0.012, 1.0], swatch::GREY);
+    m.ground(GroundKind::Tarmac, |c| c == swatch::GREY.0);
     for centre in [PIER / 2.0, 1.0 - PIER / 2.0] {
         if let Ok(pier) = Solid::arch_opening(
             depth,
@@ -289,6 +290,7 @@ pub(super) fn giza_pyramid(b: Box3, cap: bool, granite: bool, budget: &mut Budge
 /// Spends `budget` in the order below, so the last pieces drop first.
 pub(super) fn randys_donuts(b: Box3, budget: &mut Budget, m: &mut Model) {
     add_box(m, budget, b, [0.0; 3], [1.0, 0.02, 1.0], swatch::ASPHALT);
+    m.ground(GroundKind::Tarmac, |c| c == swatch::ASPHALT.0);
     add_box(
         m,
         budget,

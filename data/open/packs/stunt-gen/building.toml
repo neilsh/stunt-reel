@@ -82,18 +82,6 @@ seed = 882
 params = { kind = "house", style = "rustic", features = ["lawn"] }
 
 [[recipe]]
-id = 0x0380                    # pad (kind-based, #2565)
-recipe = "building"
-seed = 896
-params = { kind = "pad", style = "rustic" }
-
-[[recipe]]
-id = 0x0381                    # pad (kind-based, #2565)
-recipe = "building"
-seed = 897
-params = { kind = "pad", style = "rustic" }
-
-[[recipe]]
 id = 0x0387                    # house on paving
 recipe = "building"
 params = { kind = "house", features = ["plaza"] }

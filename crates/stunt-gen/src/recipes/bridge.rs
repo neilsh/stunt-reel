@@ -411,6 +411,8 @@ impl Recipe for Bridge {
             Kind::TowerWall => bridge_towers::tower_wall(bounds, site.detail(), &mut budget, m),
             Kind::Viaduct => bridge_towers::viaduct(bounds, &mut budget, m),
         }
+        // Each piece in these greys is a road deck, or the slab one rests on.
+        m.ground(GroundKind::Tarmac, |c| c == ROAD_GREY.0 || c == DECK.0);
     }
 
     fn check(p: &Params) -> Result<(), RecipeError> {

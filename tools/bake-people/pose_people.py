@@ -3,7 +3,7 @@
 Runs inside Blender's Python: ``blender -b --python pose_people.py -- ARGS`` or, with the ``bpy``
 wheel, ``python pose_people.py ARGS``. Usually run through ``mise run bake-people``.
 
-ARGS: ``<poses.toml> <out-dir> [--only 0x3B02,..] [--fit]``.
+ARGS: ``<poses.toml> <out-dir> [--ids 0x3B02,..] [--fit]``.
 
 Each ``[[person]]`` row of the poses file names a rig, a pose, a prop and colours; the script
 poses the rig, adds the prop modelled here (parented to a hand or head bone), sets every material
@@ -431,13 +431,20 @@ def fit(row: dict, colours: dict, box: list[float]) -> tuple[float, dict]:
     return best[1], best[2]
 
 
+def take_ids(args: list[str]) -> set[int] | None:
+    """Removes ``--ids`` (or its old spelling ``--only``) and its list from *args*."""
+    ids = None
+    for flag in ("--only", "--ids"):
+        if flag in args:
+            i = args.index(flag)
+            ids = {int(x, 16) for x in args[i + 1].split(",")}
+            del args[i : i + 2]
+    return ids
+
+
 def main(argv: list[str]) -> None:
     args = argv[argv.index("--") + 1 :] if "--" in argv else argv[1:]
-    only = None
-    if "--only" in args:
-        i = args.index("--only")
-        only = {int(x, 16) for x in args[i + 1].split(",")}
-        del args[i : i + 2]
+    only = take_ids(args)
     do_fit = "--fit" in args
     if do_fit:
         args.remove("--fit")

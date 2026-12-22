@@ -162,7 +162,9 @@ def render(directory: Path) -> tuple[str, bool]:
 
 def main(argv: list[str] | None = None) -> int:
     """Print the summary; ``1`` when a coverage file is missing or does not parse."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("--dir", type=Path, default=DEFAULT_DIR, help="where the files are")
     args = parser.parse_args(argv)
     text, ok = render(args.dir)

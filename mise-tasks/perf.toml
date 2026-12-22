@@ -1,21 +1,21 @@
 [ab]
 # Builds nothing, but imports parity_pipeline, so it names the shared cargo home and seeds target/ like
 # the tasks that do (tests/test_worktree_layout.py).
-depends = ["ensure"]
-description = "[perf] Time variants of a headless render in interleaved rounds (two binaries, or one binary under env-var variants) on lavapipe or the GPU; writes a CSV of every run and a summary into a work folder, refusing while another stuntreel, cargo or rustc runs or other processes load the CPUs (mise run ab -- --out WORK_FOLDER --name NAME --variant NAME [--variant 'NAME binary=PATH VAR=VALUE'] [--span A..=B] [--adapter lavapipe|gpu] [--rounds N] [--order alternate|rotate] [--warmup N] [--max-load SHARE] [--force] | --summarize CSV)"
+description = "Time render variants against each other in interleaved rounds"
+tags = ["perf"]
+extends = "rust-build"
 run = "uv run python python/scripts/ab.py"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [modern-bench]
 # Imports parity_pipeline, so it names the shared cargo home like ab (tests/test_worktree_layout.py).
-depends = ["ensure"]
-description = "[perf] Time the modern look per reference film with defaults and each effect switched, on lavapipe or the GPU; writes figures.json and table.md and flags a ms/frame regression past --margin over --baseline (mise run modern-bench -- --out DIR [--films A,B] [--variants A,B] [--rounds N] [--adapter lavapipe|gpu] [--baseline FILE] [--margin 0.20] | --compare FILE --baseline FILE)"
+description = "Time the modern look per film and flag regressions against a baseline"
+tags = ["perf"]
+extends = "rust-build"
 run = "uv run python python/scripts/modern_bench.py"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }
 
 [icount]
 # Builds nothing, but imports parity_pipeline through ab_timing, so it names the shared cargo home like ab.
-depends = ["ensure"]
-description = "[perf] Count a headless lavapipe render's instructions under Cachegrind on two or more builds, several repeats each; writes a CSV and a summary (whole run, outside glibc's allocator, change against the baseline's median and its repeat range, top functions) into a work folder and fails when a store differs from the baseline's (mise run icount -- --out WORK_FOLDER --name NAME --variant NAME [--variant 'NAME binary=PATH VAR=VALUE'] [--span A..=B] [--repeats N] [--top N]). With --suite, counts the three standard spans (LOCATION 3680..=3709, INTRO 2500..=2529, INTRO 1350..=1379) on a baseline and a new binary and prints a verdict for each: the standard cloud check for a CPU-side perf change (mise run icount -- --suite --out WORK_FOLDER --baseline PATH --new PATH [--repeats N] [--jobs N])"
+description = "Count a render's CPU instructions to compare the speed of two builds"
+tags = ["perf"]
+extends = "rust-build"
 run = "uv run python python/scripts/icount.py"
-env = { CARGO_HOME = "{{vars.cargo_home}}" }

@@ -2,7 +2,7 @@
 
 Usage::
 
-    mise run frame -- (--film intro | --flm PATH [--open-models]) --ticks 48,92,1009
+    mise run frame -- --film (intro | PATH [--open-models]) --ticks 48,92,1009
         [--look mode13h|modern|both] [--crop x0,y0,x1,y1] [--scale N] [--no-build]
         [--software-only] [--var DBG_NAME=v1,v2] [-- <modern-look flags>]
 
@@ -21,9 +21,9 @@ value, in the order given (the before-and-after picture for a candidate change).
 ``<film>/modern`` (the arguments after ``--`` go to that render, such as ``--clouds``), and
 writes ``<film>_<tick>_looks.png``: the capture, then ours. ``--look both`` renders both looks
 and writes the Mode 13h strip and the looks sheet, whose panels are the capture, ours in
-Mode 13h and ours in the modern look. ``--flm PATH`` renders any film, such as one on the
-stand-in island (``--open-models``), instead of a reference film: its sheets have no capture
-panel, and it takes no ``--var``.
+Mode 13h and ours in the modern look. ``--film`` also takes a ``.FLM``'s path, which renders any
+film, such as one on the stand-in island (``--open-models``), instead of a reference film: its
+sheets have no capture panel, and it takes no ``--var``.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ import numpy as np
 from numpy.typing import NDArray
 from PIL import Image
 
-from stunt_reel import dataroot, parity_pipeline, parity_probe, references
+from stunt_reel import cli_args, dataroot, parity_pipeline, parity_probe
 from stunt_reel.dataroot import REPO_ROOT
 from stunt_reel.link import binary_path
 from stunt_reel.parity_artifacts import RenderStore, read_capture
@@ -192,10 +192,17 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     if "--" in argv:
         at = argv.index("--")
         argv, extra = argv[:at], argv[at + 1 :]
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    film = parser.add_mutually_exclusive_group(required=True)
-    film.add_argument("--film", choices=references.reference_films(dataroot.data_root()))
-    film.add_argument("--flm", type=Path, help="any film to render, with no capture panel")
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    cli_args.add_renamed(
+        parser,
+        "--film",
+        old="--flm",
+        type=cli_args.film_arg,
+        required=True,
+        help="a reference film's name, or a .FLM's path to render with no capture panel",
+    )
     parser.add_argument("--ticks", required=True, help="comma list of 0-based film ticks")
     parser.add_argument(
         "--look",
@@ -204,7 +211,7 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
         help="mode13h: the parity strip; modern: capture | ours-modern; both: both sheets",
     )
     parser.add_argument(
-        "--open-models", action="store_true", help="with --flm: play it with open models"
+        "--open-models", action="store_true", help="with a .FLM's path: play it with open models"
     )
     parser.add_argument("--crop", default=None, help="x0,y0,x1,y1 (default: the whole viewport)")
     parser.add_argument("--scale", type=int, default=1)
@@ -221,16 +228,16 @@ def parse_args(argv: list[str] | None) -> argparse.Namespace:
     args.extra = extra
     if extra and args.look == "mode13h":
         parser.error("arguments after -- go to the modern render; add --look modern or both")
-    if args.var is not None and (args.flm is not None or args.look != "mode13h"):
+    if args.var is not None and (args.film.path is not None or args.look != "mode13h"):
         parser.error("--var takes a reference --film in --look mode13h")
-    if args.open_models and args.flm is None:
-        parser.error("--open-models takes --flm")
+    if args.open_models and args.film.path is None:
+        parser.error("--open-models takes a .FLM's path as --film")
     return args
 
 
 def main(argv: list[str] | None = None) -> int:
     args = parse_args(argv)
-    name = args.film or args.flm.stem.lower()
+    name = args.film.stem
     try:
         ticks = parse_ticks(args.ticks)
         box = parse_box(args.crop) if args.crop else None
@@ -238,21 +245,21 @@ def main(argv: list[str] | None = None) -> int:
     except ValueError as err:
         print(f"parity_frame: {err}", file=sys.stderr)
         return 2
-    if args.flm is not None:
-        if not args.flm.is_file():
-            print(f"parity_frame: {args.flm} is not a file", file=sys.stderr)
+    if args.film.path is not None:
+        if not args.film.path.is_file():
+            print(f"parity_frame: {args.film.path} is not a file", file=sys.stderr)
             return 2
         if not args.no_build:
             parity_pipeline.build_release()
         return _draw_flm(args, name, ticks, box)
     root = dataroot.data_root()
-    problems = parity_pipeline.preflight(root, [args.film], build_required=not args.no_build)
+    problems = parity_pipeline.preflight(root, [name], build_required=not args.no_build)
     if problems:
         print("parity_frame: " + "\n  ".join(problems), file=sys.stderr)
         return 2
     if not args.no_build:
         parity_pipeline.build_release()
-    with parity_pipeline.reference_job(root, args.film) as job:
+    with parity_pipeline.reference_job(root, name) as job:
         return _draw(job, args, ticks, box, variants)
 
 
@@ -274,14 +281,14 @@ def _draw_flm(
     ticks: list[int],
     box: tuple[int, int, int, int] | None,
 ) -> int:
-    """Render ``--flm``'s ticks in each asked look and write one sheet per tick; the exit code."""
+    """Render a ``.FLM`` path's ticks in each asked look and write one sheet per tick; the exit code."""
     out = REPO_ROOT / FRAME_DIR / name
     clear_previous(out, name)
     want_13h, want_modern = looks_of(args.look)
     runs = [("mode13h", out / "store")] * want_13h + [("modern", out / "modern")] * want_modern
     for look, directory in runs:
         argv = flm_argv(
-            args.flm,
+            args.film.path,
             directory,
             ticks,
             look=look,
@@ -339,8 +346,9 @@ def _draw(
     reference = job.capture
     found, missing = locate(read_capture(reference), ticks)
 
-    out = REPO_ROOT / FRAME_DIR / args.film
-    clear_previous(out, args.film)
+    film = args.film.reference
+    out = REPO_ROOT / FRAME_DIR / film
+    clear_previous(out, film)
     paired = parity_probe.paired_ticks(read_capture(reference), ticks)
     wanted = sorted({*paired.values(), *ticks})
     want_13h, want_modern = looks_of(args.look)
@@ -381,7 +389,7 @@ def _draw(
             print(describe_missing(tick, (None, None), rendered=False))
             continue
         if store is not None:
-            png = out / f"{args.film}_{tick}.png"
+            png = out / f"{film}_{tick}.png"
             parity_probe.make_strip(reference, stores, ordinal, shown, box, args.scale, png)
             print(png)
         if want_modern:
@@ -389,7 +397,7 @@ def _draw(
             if store is not None:
                 pictures.append(store_picture(store, shown))
             pictures.append(png_picture(still))
-            png = out / f"{args.film}_{tick}_looks.png"
+            png = out / f"{film}_{tick}_looks.png"
             write_sheet(pictures, box, args.scale, png)
             print(png)
     for tick, nearest in missing.items():

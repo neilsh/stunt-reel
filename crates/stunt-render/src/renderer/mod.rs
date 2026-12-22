@@ -279,10 +279,9 @@ pub struct ModernEffects {
     pub dust: bool,
     /// The time of day: [`SunPreset::Film`] keeps the film's own sun.
     pub sun: SunPreset,
-    /// Night lamp lights (`stuntreel --lamp-lights`): at most this many of the lamps on the
-    /// world's scenery open models light the surfaces near them, and the world then lays no ground
-    /// pool; 0 is off, and 16 the most kept. A scene with no such lamp draws as with 0.
-    pub lamp_lights: u8,
+    /// The summed light pool (`stuntreel --lamp-lights`): at night the world's lamps light the
+    /// surfaces facing them in place of their ground pools.
+    pub lamp_lights: bool,
 }
 
 /// The modern look's time of day (`stuntreel --sun`): the film's own sun, or a low dawn or dusk
@@ -631,6 +630,8 @@ pub struct Renderer {
     labels: Option<LabelPass>,
     /// The modern look's shadow masks, made at the first frame with a shadow.
     shadow_mask: Option<ShadowMask>,
+    /// The summed light pool's light image (`--lamp-lights`), made at the first night frame.
+    lamp_image: Option<lamps::LampImage>,
     /// The sun shadow maps' depth pipeline, when the camera has sun maps (`--sun-shadows`).
     sun_depth: Option<wgpu::RenderPipeline>,
     /// The colour format the scene pipelines were built for.
@@ -873,6 +874,7 @@ impl Renderer {
             font: scene.font().cloned(),
             labels,
             shadow_mask: None,
+            lamp_image: None,
             sun_depth,
             color_format: COLOR_FORMAT,
             options,
@@ -1006,6 +1008,7 @@ impl Renderer {
             font: scene.font().cloned(),
             labels,
             shadow_mask: None,
+            lamp_image: None,
             sun_depth,
             options,
             insets: Vec::new(),
@@ -1226,6 +1229,7 @@ impl Renderer {
             font: _,
             labels: _,
             shadow_mask,
+            lamp_image,
             sun_depth: _,
             color_format: _,
             options: _,
@@ -1349,6 +1353,7 @@ impl Renderer {
                     &mut encoder,
                     device,
                     pipelines,
+                    lamp_image,
                     &shadow_target,
                     scene_pass,
                     camera_resources,
@@ -1425,6 +1430,7 @@ impl Renderer {
                             encoder,
                             device,
                             pipelines,
+                            lamp_image,
                             shadow_target,
                             scene_pass,
                             camera_resources,
@@ -1562,6 +1568,7 @@ impl Renderer {
             font,
             labels,
             shadow_mask,
+            lamp_image,
             sun_depth,
             color_format: _,
             options: _,
@@ -1653,6 +1660,7 @@ impl Renderer {
                     encoder,
                     device,
                     pipelines,
+                    lamp_image,
                     shadow_target,
                     scene_pass,
                     camera_resources,
@@ -1677,6 +1685,7 @@ impl Renderer {
             font,
             labels,
             shadow_mask,
+            lamp_image,
             sun_depth,
             color_format: _,
             options: _,
@@ -1824,6 +1833,7 @@ impl Renderer {
             &mut encoder,
             device,
             pipelines,
+            lamp_image,
             &shadow_target,
             scene_pass,
             camera_resources,

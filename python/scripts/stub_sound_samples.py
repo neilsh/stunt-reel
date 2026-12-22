@@ -15,6 +15,7 @@ import hashlib
 import sys
 from pathlib import Path
 
+from stunt_reel import cli_args
 from stunt_reel.all_archive import ArchiveError, stub_sound_samples
 
 
@@ -25,9 +26,20 @@ def _refuse(message: str) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     """Write the stubbed archive; 0 when written, 2 when refused."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     parser.add_argument("source", type=Path, metavar="IN.ALL", help="archive to read")
-    parser.add_argument("-o", "--output", type=Path, required=True, help="archive to write")
+    cli_args.add_renamed(
+        parser,
+        "-o",
+        "--out",
+        old="--output",
+        dest="output",
+        type=Path,
+        required=True,
+        help="archive to write",
+    )
     parser.add_argument(
         "--sound-ids-from",
         type=Path,

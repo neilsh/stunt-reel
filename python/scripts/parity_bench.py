@@ -205,7 +205,7 @@ def _batch_capture(root: Path, slug: str) -> Path:
     capture = capture_store.current(directory)
     if capture is None:
         raise BenchError(
-            f"{directory} holds no complete capture; run mise run batch-parity -- --only {slug}"
+            f"{directory} holds no complete capture; run mise run batch-parity -- --films {slug}"
         )
     return capture
 
@@ -353,7 +353,9 @@ def errors_table(args: argparse.Namespace) -> int:
 
 def parse_args(argv: list[str] | None) -> argparse.Namespace:
     """Parse the bench subcommand and its arguments."""
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
     sub = parser.add_subparsers(dest="command", required=True)
     run_p = sub.add_parser("run", help="bench the metrics on one film")
     which = run_p.add_mutually_exclusive_group(required=True)

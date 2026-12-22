@@ -796,7 +796,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     if prepared is not None:
         return prepared
     # `_is_scope_argv` matches flags by exact name, so a prefix must not parse here as the flag.
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0], allow_abbrev=False)
+    parser = argparse.ArgumentParser(
+        description=__doc__,
+        formatter_class=argparse.RawDescriptionHelpFormatter,
+        allow_abbrev=False,
+    )
     parser.add_argument(
         "half",
         choices=("all", "rust", "py", "docs", "scope"),

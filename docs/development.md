@@ -26,8 +26,11 @@ mise run init  # optional: seed target/, set the hooks path and uv sync now
 ```
 
 Pinned versions live in [`mise.toml`](../mise.toml); `mise run init` runs `uv sync`, which installs the `kaitaistruct==0.11` runtime for the schema checks.
+`mise run init` also points git's `core.hooksPath` at the committed [`.githooks/`](../.githooks/), whose pre-commit hook runs `mise run pre-commit` (see [quality gate](quality-gate.md)).
 Tasks live in [`mise-tasks/`](../mise-tasks/), one file per area; add a new file to the `[task_config]` list in `mise.toml`, or mise will not read it.
-It also points git's `core.hooksPath` at the committed [`.githooks/`](../.githooks/), whose pre-commit hook runs `mise run pre-commit` (see [quality gate](quality-gate.md)).
+Each task carries one tag, its file's name, which `mise run help` groups by, and a one-sentence description.
+A Python task's usage goes in its script's docstring, or a subcommand's in that subparser's `description`, which `--help` shows; `test-rust` passes its arguments to `cargo test` instead.
+A task that builds Rust takes `extends = "rust-build"`, the template in `mise.toml`.
 
 > [!NOTE]
 > The quality gate (`mise run check`) runs on Linux, macOS and Windows.
@@ -60,7 +63,7 @@ Parity scores a film against its frame capture only while the content hash [`res
 Retire a worktree the way its tool does, or an older linked one with `mise run reap -- --yes`, which unlinks the junctions before `git worktree remove` runs; `mise run clean -- --yes` only clears outputs of a checkout you are keeping.
 See [ADR 0008](adr/0008-worktrees-share-one-read-only-data-root.md) and [ADR 0018](adr/0018-reaping-unlinks-the-data-root-links-first.md).
 
-The corpus ships the unpatched 1992 executables; `mise run game-builds` makes an unpatched and a Patch #3 tree under `<data>/builds/`, which `capture-ref` and `film:archive make` pick by default (the build the film's `references.toml` row names, else `patch3`) and `play` runs with `--game-root`, and a capture records which `PLAYONE.EXE` it ran in `meta.json` ([Build the game builds](howto/build-the-game-builds.md), [`research/playone-exe/patch3.md`](../research/playone-exe/patch3.md)).
+The corpus ships the unpatched 1992 executables; `mise run game-builds` makes an unpatched and a Patch #3 tree under `<data>/builds/`, which `capture-ref` and `film:archive make` pick by default (the build the film's `references.toml` row names, else `patch3`) and `play` runs with `--game`, and a capture records which `PLAYONE.EXE` it ran in `meta.json` ([Build the game builds](howto/build-the-game-builds.md), [`research/playone-exe/patch3.md`](../research/playone-exe/patch3.md)).
 
 ---
 

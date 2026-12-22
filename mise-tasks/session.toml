@@ -1,30 +1,37 @@
 [now]
-description = "[session] The UTC time to the minute and the local day, for a stop time or a dated record; the same command in Bash and PowerShell"
+description = "Print the UTC time and the local day"
+tags = ["session"]
 run = '''python -c "import datetime as d; print(d.datetime.now(d.UTC).isoformat(timespec='minutes'), 'local day', d.date.today())"'''
 
 [help]
-description = "[session] The tasks by group, each with its description's first clause (mise run help -- [--group NAME] [--hidden])"
+description = "List the tasks by group"
+tags = ["session"]
 run = "uv run python python/scripts/task_help.py"
 
 [cloud-assets]
-description = "[session] Pack, upload, fetch or verify the game archives cloud sessions use (mise run cloud-assets -- [--data-root DIR] pack|upload|fetch|status|verify [ARCHIVE...]; fetch replays each folder's recorded per-file sha256 before skipping, verify downloads to a temp dir leaving the data root alone, verify --cache re-hashes the data root with no credentials or network; ADR 0039)"
+description = "Pack, upload, fetch or verify the game archives cloud sessions use"
+tags = ["session"]
 run = "uv run python python/scripts/cloud_assets.py"
 
 [film-hosting]
-description = "[session] Stage the community film scripts the site serves from the pinned corpus-community-films archive, or check the deployed site serves each intact (mise run film-hosting -- [--data-root DIR] stage DIR|check URL|list; ADR 0070)"
+description = "Stage or check the community film scripts the site serves"
+tags = ["session"]
 run = "uv run python python/scripts/film_hosting.py"
 
 [public-assets]
-description = "[session] Build or fetch the handbook's free PLAYONE kit zip in the public R2 bucket; fetch needs no credentials and replays its recorded per-file sha256 before skipping a cached folder (mise run public-assets -- [--data-root DIR] build|fetch|status; ADR 0067)"
+description = "Build or fetch the free PLAYONE kit zip"
+tags = ["session"]
 run = "uv run python python/scripts/public_assets.py"
 
 [doctor]
-description = "[session] Check the environment without starting or fetching anything, one line per tool: dsh, blender, the lavapipe Vulkan ICD, uv, cargo (failing on Windows when its shared cache shim carries a Low integrity label), checkout (failing on Windows when the primary checkout root, its .cache/uv or this checkout's .venv carries a Low integrity label) and the data root's archives; --cloud makes dsh, the ICD and the archives required (mise run doctor -- [--cloud])"
+description = "Check this checkout's tools and data, one line each"
+tags = ["session"]
 # mise appends task arguments (`mise run doctor -- --cloud`); "$@" is literal under Windows cmd.
 run = "uv run python python/scripts/doctor.py"
 
 [cloud-session-start]
-description = "[session] The SessionStart hook: in a cloud session only, rerun the cloud setup, fetch the game archives, verify the cached folders' recorded per-file hashes, build the game trees and SUPERSET.ALL (ADR 0039)"
+description = "Set up a cloud session, as its SessionStart hook"
+tags = ["session"]
 hide = true
 # The hook runs at session startup and resume; outside a cloud session it does nothing, so a local
 # machine never reaches the cloud setup's apt or mise install. It reruns .claude/cloud-setup.sh
@@ -83,7 +90,8 @@ mise run doctor -- --cloud >>"$log" 2>&1 || true
 run_windows = "exit 0"
 
 [session-environment]
-description = "[session] The SessionStart hook's environment line: which environment of the working-in-an-environment skill this session runs in"
+description = "Print which environment this session runs in, as a SessionStart hook"
+tags = ["session"]
 hide = true
 # Runs at startup, resume, clear and compact, so the line survives compaction in a long run.
 # Only a cloud session is told to read its file at once; local-windows reads it on demand.
