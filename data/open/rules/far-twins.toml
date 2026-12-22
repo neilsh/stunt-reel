@@ -42,7 +42,6 @@
 0x036A = 2918
 0x036C = 2918
 0x0373 = 2918
-0x0374 = 2948
 0x0377 = 2918
 0x0380 = 2819
 0x0381 = 2819
@@ -119,7 +118,6 @@
 0x05F4 = 2949
 0x05FA = 2918
 0x063F = 2593
-0x0653 = 2948
 0x0660 = 2918
 0x0662 = 2918
 0x0673 = 2918
@@ -186,7 +184,8 @@
 0x0351 = "harbour reads right beside the game's shape for the hill, scenery:plant shapes it replaces (#2918)"
 0x035D = "scenery:legs reads right beside the game's shape for the monument shapes it replaces (#2918)"
 0x036F = "scenery:blocks reads right beside the game's shape for the barn, building, ground, scenery:crate, scenery:lot, scenery:sign, scenery:tank shapes it replaces (#2918)"
-0x0371 = "scenery:camo reads right beside the game's shape for the flat, scenery:blocks, tree shapes it replaces (#2918)"
+0x0371 = "one flat farmland tile with its farm, standing for the field tiles, trees and farm buildings it replaces (#2948)"
+0x0374 = "the game draws one shade of tan beside the green and no farm this far out, so it drops the lighter fields and farmstead of 0x0371"
 0x0376 = "stadium reads right beside the game's shape for the channel shapes it replaces (#2918)"
 0x0386 = "channel reads right beside the game's shape for the building, flat, stadium shapes it replaces (#2918)"
 0x03D0 = "scenery:truss reads right beside the game's shape for the bridge, flat, tunnel, wires shapes it replaces (#2918)"

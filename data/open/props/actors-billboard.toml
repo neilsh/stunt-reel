@@ -3,11 +3,29 @@
 group = "actors-billboard"
 
 [[prop]]
+id = 0x0651
+min = [-3.9, 0.0, -0.9]
+max = [3.9, 19.5, 0.9]
+solid = true
+generator = "billboard:maroon:maroon:3"
+
+[[prop]]
 id = 0x0653
+min = [-0.9, 0.0, -3.9]
+max = [0.9, 19.5, 3.9]
 solid = true
 generator = "billboard:maroon:maroon:3"
 
 [[prop]]
 id = 0x0655
+min = [-0.9, 0.0, -3.9]
+max = [0.9, 19.5, 3.9]
 solid = true
 generator = "billboard"
+
+[[prop]]
+id = 0x0656
+min = [-3.9, 0.0, -0.9]
+max = [3.9, 19.5, 0.9]
+solid = true
+generator = "billboard:maroon:maroon:3"
