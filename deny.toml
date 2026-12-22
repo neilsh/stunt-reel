@@ -7,10 +7,6 @@ targets = [
 [advisories]
 version = 2
 yanked = "deny"
-# ttf-parser is reachable only through winit 0.30's Wayland decorations (sctk-adwaita)
-# and has no safe upgrade; tracked upstream at
-# https://github.com/harfbuzz/ttf-parser/issues/217 (RUSTSEC-2026-0192).
-ignore = ["RUSTSEC-2026-0192"]
 
 # python/scripts/python_deps.py reads this list for Python too (ADR 0073).
 [licenses]
@@ -30,14 +26,30 @@ allow = [
     "0BSD",
     "MIT-CMU",
     "PSF-2.0",
+    "NCSA", # libfuzzer-sys, in the fuzz graph
 ]
 confidence-threshold = 0.93
 
 [bans]
-multiple-versions = "warn"
+multiple-versions = "deny"
 wildcards = "deny"
 # Workspace path dependencies are local crates, not registry wildcards.
 allow-wildcard-paths = true
+# The older versions of the crates the root graph holds more than once (the fuzz graph holds
+# none, 2026-12-22). Each pin is exact and the newest version stays unlisted, so a further version
+# makes two unlisted and fails (#2615). When a listed version moves, move its pin with it.
+skip = [
+    "hashbrown@0.16.1",
+    "linux-raw-sys@0.4.15",
+    "miniz_oxide@0.8.9",
+    "rustix@0.38.44",
+    "syn@2.0.119",
+    "thiserror@1.0.69",
+    "thiserror-impl@1.0.69",
+    "windows-link@0.2.1",
+    "windows-sys@0.52.0",
+    "windows-sys@0.59.0",
+]
 
 [sources]
 unknown-registry = "deny"

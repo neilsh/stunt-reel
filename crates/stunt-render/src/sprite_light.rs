@@ -35,6 +35,38 @@ const SPRITE_LUMA: [f32; 2] = [0.75, 0.90];
 /// them.
 pub(crate) type SpriteLights = [[f32; 4]; 2 * SPRITE_LIGHTS];
 
+/// A light competing for one of the [`SPRITE_LIGHTS`] places.
+pub(crate) struct RankedLight {
+    /// The greater is kept first: the light's strength over its distance from the eye.
+    pub(crate) rank: f32,
+    /// Its eye-relative position, metres.
+    pub(crate) at: Vec3,
+    /// Its reach, metres.
+    pub(crate) reach: f32,
+    /// Its colour times its strength.
+    pub(crate) colour: [f32; 3],
+}
+
+/// The [`SPRITE_LIGHTS`] lights of `lit` with the highest ranks, highest first, a tie to the
+/// earlier, so a tick keeps the same ones every time (`[I4]`).
+#[must_use]
+pub(crate) fn pack_lights(mut lit: Vec<RankedLight>) -> SpriteLights {
+    // A stable sort: equal ranks keep their order.
+    lit.sort_by(|a, b| b.rank.total_cmp(&a.rank));
+    let mut lights = [[0.0; 4]; 2 * SPRITE_LIGHTS];
+    for ([place, colour], light) in lights.as_chunks_mut::<2>().0.iter_mut().zip(lit) {
+        let RankedLight {
+            at,
+            reach,
+            colour: [r, g, b],
+            ..
+        } = light;
+        *place = [at.x, at.y, at.z, reach];
+        *colour = [r, g, b, 0.0];
+    }
+    lights
+}
+
 /// One cel's palette indices counted, for its light under any palette.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct CelCounts {
@@ -116,35 +148,28 @@ pub(crate) fn emissive([r, g, b]: [f32; 3]) -> f32 {
 /// [`SPRITE_LIGHTS`] are kept, the strongest for their distance from the eye, a tie to the
 /// earlier sprite, so a tick keeps the same ones every time (`[I4]`).
 #[must_use]
-pub(crate) fn sprite_lights(
-    sprites: &[SpriteDraw],
+pub(crate) fn sprite_lights<'a>(
+    sprites: impl IntoIterator<Item = &'a SpriteDraw>,
     cels: &HashMap<u16, CelCounts>,
     palette: &[(u8, u8, u8); 256],
     eye: Vec3,
 ) -> SpriteLights {
-    let mut lit: Vec<(f32, Vec3, f32, [f32; 3])> = sprites
-        .iter()
+    let lit = sprites
+        .into_iter()
         .filter_map(|sprite| {
             let (share, colour) = cels.get(&sprite.image_id)?.light(palette)?;
             let at = Vec3::from_array(sprite.centre) - eye;
             let strength = SPRITE_LIGHT_GAIN * share;
             let reach = SPRITE_LIGHT_REACH * sprite.size;
-            (reach > 0.0).then(|| {
-                let rank = strength / at.length().max(1.0);
-                (rank, at, reach, colour.map(|c| c * strength))
+            (reach > 0.0).then(|| RankedLight {
+                rank: strength / at.length().max(1.0),
+                at,
+                reach,
+                colour: colour.map(|c| c * strength),
             })
         })
         .collect();
-    // A stable sort: equal ranks keep the sprites' order.
-    lit.sort_by(|a, b| b.0.total_cmp(&a.0));
-    let mut lights = [[0.0; 4]; 2 * SPRITE_LIGHTS];
-    for ([place, colour], (_, at, reach, [r, g, b])) in
-        lights.as_chunks_mut::<2>().0.iter_mut().zip(lit)
-    {
-        *place = [at.x, at.y, at.z, reach];
-        *colour = [r, g, b, 0.0];
-    }
-    lights
+    pack_lights(lit)
 }
 
 #[cfg(test)]
@@ -297,7 +322,7 @@ mod tests {
             lights.get(4..),
             Some(&[[0.0; 4]; 2 * SPRITE_LIGHTS - 4][..])
         );
-        let none = sprite_lights(&[], &cels, &day(), Vec3::ZERO);
+        let none = sprite_lights(std::iter::empty(), &cels, &day(), Vec3::ZERO);
         assert_eq!(none, [[0.0; 4]; 2 * SPRITE_LIGHTS]);
     }
 }

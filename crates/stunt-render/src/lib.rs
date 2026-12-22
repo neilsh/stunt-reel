@@ -18,9 +18,10 @@ pub mod pick;
 pub mod renderer;
 pub mod video;
 
-// Renderer plumbing: crate-private, so no GPU handle type is reachable from outside the crate.
+// Renderer plumbing: crate-private; `renderer`'s module doc lists the public GPU handle types.
 mod gouraud;
 mod labels;
+mod lamp_light;
 mod mesh;
 mod outline;
 mod paint;

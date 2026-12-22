@@ -18,6 +18,7 @@ workspace = true
 crate-type = ["cdylib", "rlib"]
 
 [dependencies]
+stunt-audio = { path = "../stunt-audio" }
 stunt-core = { path = "../stunt-core" }
 stunt-render = { path = "../stunt-render" }
 stunt-scene = { path = "../stunt-scene" }

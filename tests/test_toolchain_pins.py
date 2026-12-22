@@ -210,6 +210,8 @@ _CLOUD_DOWNLOADS = (
     "python",
     "uv",
     "prek",
+    "github:gitleaks/gitleaks",
+    "github:EmbarkStudios/cargo-deny",
     "lychee",
     "github:kaitai-io/kaitai_struct_compiler",
     "http:dosbox-automation",
@@ -377,6 +379,20 @@ def test_the_actionlint_pin_locks_linux_and_windows_downloads() -> None:
         assert locked["checksum"].startswith("sha256:")
 
 
+def test_the_gitleaks_pin_locks_linux_and_windows_downloads() -> None:
+    """Issue #2614: the secret scanner installs on Linux and Windows from the lock."""
+    [entry] = _lock()["github:gitleaks/gitleaks"]
+    version = _pin(_mise_tools()["github:gitleaks/gitleaks"])
+    expected = {
+        "linux-x64": f"gitleaks_{version}_linux_x64.tar.gz",
+        "windows-x64": f"gitleaks_{version}_windows_x64.zip",
+    }
+    for platform, asset in expected.items():
+        locked = entry[f"platforms.{platform}"]
+        assert locked["url"].endswith(f"/{asset}")
+        assert locked["checksum"].startswith("sha256:")
+
+
 #: The workflow and setup files whose pins are checked below.
 _CI = Path(".github") / "workflows" / "ci.yml"
 _PAGES = Path(".github") / "workflows" / "pages.yml"
@@ -387,7 +403,21 @@ def _repo_text(relative: Path) -> str:
     return (REPO_ROOT / relative).read_text(encoding="utf-8")
 
 
-@pytest.mark.parametrize("tool", ["cargo-deny", "cargo-llvm-cov"])
+def test_the_cargo_deny_pin_locks_linux_and_windows_prebuilts() -> None:
+    """Issue #2615: `deny` is a gate step, so Linux and Windows install its prebuilt from the lock."""
+    [entry] = _lock()["github:EmbarkStudios/cargo-deny"]
+    version = _pin(_mise_tools()["github:EmbarkStudios/cargo-deny"])
+    expected = {
+        "linux-x64": f"cargo-deny-{version}-x86_64-unknown-linux-musl.tar.gz",
+        "windows-x64": f"cargo-deny-{version}-x86_64-pc-windows-msvc.tar.gz",
+    }
+    for platform, asset in expected.items():
+        locked = entry[f"platforms.{platform}"]
+        assert locked["url"].endswith(f"/{asset}")
+        assert locked["checksum"].startswith("sha256:")
+
+
+@pytest.mark.parametrize("tool", ["cargo-llvm-cov"])
 def test_the_ci_cargo_tool_reads_the_mise_pin(tool: str) -> None:
     """CI hands taiki-e/install-action the version mise.toml pins, never its own copy.
 

@@ -499,19 +499,39 @@ impl SetProp {
         crate::flm::dos_to_i1_actor_quat(slot.rotation_quat_dos())
     }
 
-    /// True when display bit 6 hides the prop.
+    word_field!(
+        /// The whole `display_flags` byte (`set-props.md` § 4).
+        display_flags,
+        set_display_flags,
+        0x34,
+        u8
+    );
+
+    /// True when display bit 6 hides the prop (`set-props.md` § 4).
     #[must_use]
     pub fn hidden(&self) -> bool {
-        self.0[0x34] & 0x40 != 0
+        self.display_flags() & 0x40 != 0
     }
 
-    /// Sets or clears display bit 6, leaving the other bits.
+    /// Sets or clears [`Self::hidden`], leaving the other bits.
     pub fn set_hidden(&mut self, hidden: bool) {
-        if hidden {
-            self.0[0x34] |= 0x40;
-        } else {
-            self.0[0x34] &= !0x40;
-        }
+        self.set_display_bit(0x40, hidden);
+    }
+
+    /// True when display bit 7 locks the prop (`set-props.md` § 4).
+    #[must_use]
+    pub fn locked(&self) -> bool {
+        self.display_flags() & 0x80 != 0
+    }
+
+    /// Sets or clears [`Self::locked`], leaving the other bits.
+    pub fn set_locked(&mut self, locked: bool) {
+        self.set_display_bit(0x80, locked);
+    }
+
+    fn set_display_bit(&mut self, mask: u8, on: bool) {
+        let flags = self.display_flags();
+        self.set_display_flags(if on { flags | mask } else { flags & !mask });
     }
 
     word_field!(
@@ -778,6 +798,26 @@ mod tests {
         let prop = SetProp::new(0);
         assert_eq!(prop.world_translation(), [0.0, 0.0, 0.0]);
         assert_eq!(prop.world_rotation(), [0.0, 0.0, 0.0, 1.0]);
+    }
+
+    #[test]
+    fn each_display_accessor_leaves_the_other_bits_alone() {
+        let mut bytes = [0xA5; PROP_LEN];
+        bytes[0x34] = 0x0C;
+        let mut prop = SetProp::from_raw(bytes);
+        prop.set_locked(true);
+        assert_eq!(prop.display_flags(), 0x8C);
+        assert!(prop.locked() && !prop.hidden());
+        prop.set_hidden(true);
+        assert_eq!(prop.display_flags(), 0xCC);
+        prop.set_locked(false);
+        assert_eq!(prop.display_flags(), 0x4C);
+        assert!(prop.hidden() && !prop.locked());
+        prop.set_hidden(false);
+        assert_eq!(*prop.as_bytes(), bytes);
+        prop.set_display_flags(0xF3);
+        bytes[0x34] = 0xF3;
+        assert_eq!(*prop.as_bytes(), bytes);
     }
 
     #[test]

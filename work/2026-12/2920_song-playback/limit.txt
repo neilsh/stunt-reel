@@ -1,0 +1,5 @@
+chromium 159.0.8154.112
+FARMWAR [without, with the limiter] {"peak":["1.447","0.871"],"over":[6223,0],"filmChangeDb":"-1.12","effectsOnlyChangeDb":"-0.75","effectWindowDb":["-19.70","-19.69"],"musicWindowDb":["-23.12","-23.10"]}
+AIRSHOW [without, with the limiter] {"peak":["1.708","0.896"],"over":[90421,0],"filmChangeDb":"-1.65","effectsOnlyChangeDb":"-1.42"}
+DRUGLORD [without, with the limiter] {"peak":["2.514","0.949"],"over":[90203,0],"filmChangeDb":"-2.32","effectsOnlyChangeDb":"-0.87"}
+JOYRIDE [without, with the limiter] {"peak":["3.749","1.017"],"over":[271383,8],"filmChangeDb":"-3.49","effectsOnlyChangeDb":"-0.99"}

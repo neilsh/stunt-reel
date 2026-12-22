@@ -209,14 +209,13 @@ impl ZoomedRows {
 }
 
 impl SkyCamera {
-    /// The pixel `direction` projects to, and its depth along [`Self::forward`].
-    fn project(&self, direction: DVec3) -> ([f64; 2], f64) {
+    /// The pixel `direction` projects to, from the view's centre.
+    fn project(&self, direction: DVec3) -> [f64; 2] {
         let depth = self.forward.dot(direction);
-        let offset = [
+        [
             self.focal[0] * self.right.dot(direction) / depth,
             -self.focal[1] * self.up.dot(direction) / depth,
-        ];
-        (offset, depth)
+        ]
     }
 
     /// [`ZoomedRows`] for this view: [`Self::matrix`], or the axes in `DOS` axes rounded to
@@ -378,7 +377,7 @@ impl SkyCamera {
         }
         let mantissa = (self.zoom * 32768.0 / scale).round().min(32767.0);
         let radius = ((f64::from(0x600) * mantissa / 256.0).floor() / depth).trunc();
-        let (offset, _) = self.project(sun);
+        let offset = self.project(sun);
         #[expect(
             clippy::cast_possible_truncation,
             reason = "a radius of a disc in front of the eye fits in i32"
