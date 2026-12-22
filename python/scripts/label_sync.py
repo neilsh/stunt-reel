@@ -4,7 +4,7 @@ Compares ``labels.CATALOG`` against the repository's existing labels over GitHub
 (so cloud sessions' GraphQL-blocking proxy allows it). Creates missing labels and updates
 drifted color, description, or case; never deletes extra labels already on the remote.
 
-Usage: ``mise run labels -- sync [-- --apply] [--repo OWNER/NAME]``.
+Usage: ``mise run labels -- sync [--apply] [--repo OWNER/NAME]``.
 Exit status: ``0`` on success, ``2`` when ``gh`` fails.
 """
 

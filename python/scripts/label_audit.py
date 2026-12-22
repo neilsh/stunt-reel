@@ -5,7 +5,7 @@ and reports labels outside ``labels.CATALOG_BY_NAME``, bad status/type/priority/
 shapes, and ``type:tracking`` parent violations. Report-only by default; ``--strict`` exits 1
 when any finding is reported.
 
-Usage: ``mise run labels -- audit [-- --strict] [--repo OWNER/NAME]``.
+Usage: ``mise run labels -- audit [--strict] [--repo OWNER/NAME]``.
 Exit status: ``0`` on success, ``1`` with ``--strict`` and findings, ``2`` when ``gh`` fails.
 """
 
